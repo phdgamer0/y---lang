@@ -1,3 +1,30 @@
+warning[W0044 never-changed]: 'v' is never changed
+ --> feature_collections.Y:8:8
+  |
+8 |    for v in l do: { println(v) }
+  |        ^ only read
+  = help: write `for const v in ...`
+  = suggestion: make it const: `for const`
+8 ~    for const v in l do: { println(v) }
+
+warning[W0044 never-changed]: 't' is never changed
+  --> feature_collections.Y:13:8
+   |
+13 |    let t = (1,2,3)
+   |        ^ only read
+   = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const t`
+13 ~    let const t = (1,2,3)
+
+warning[W0044 never-changed]: 'r' is never changed
+  --> feature_collections.Y:24:8
+   |
+24 |    for r in 0...4 do: { if r == 1: { continue } if r == 3: { break } println(r) }
+   |        ^ only read
+   = help: write `for const r in ...`
+   = suggestion: make it const: `for const`
+24 ~    for const r in 0...4 do: { if r == 1: { continue } if r == 3: { break } println(r) }
+
 warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
   --> feature_collections.Y:24:30
    |
@@ -23,7 +50,7 @@ warning[W0029 duplicate-key]: element 2 appears twice in this literal
    |                        ^
    = help: a set keeps one copy; remove the repeat
 
-warning: feature_collections.Y (3 warnings)
+warning: feature_collections.Y (6 warnings)
 [1, 2, 3, 4]
 2
 1

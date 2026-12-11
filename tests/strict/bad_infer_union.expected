@@ -1,9 +1,54 @@
+warning[W0044 never-changed]: 'flag' is never changed
+ --> bad_infer_union.Y:2:22
+  |
+2 | define function pick(flag: bool) -> int | None: {
+  |                      ^^^^ only read
+  = help: write `const flag` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const flag`
+2 ~ define function pick(const flag: bool) -> int | None: {
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> bad_infer_union.Y:7:8
+  |
+7 |    let a := pick(true)
+  |        ^ only read
+  = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const a`
+7 ~    let const a := pick(true)
+
 error[S0023 cannot-infer-type]: the type of 'a' cannot be inferred: the value is int | None
  --> bad_infer_union.Y:7:8
   |
 7 |    let a := pick(true)
   |        ^ int | None
   = help: write the type: `let a: int | None = ...` (`:=` would lock the variable to the type of the first value)
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> bad_infer_union.Y:8:8
+  |
+8 |    let b := 2 ** 10
+  |        ^ only read
+  = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const b`
+8 ~    let const b := 2 ** 10
+
+warning[W0044 never-changed]: 'n' is never changed
+ --> bad_infer_union.Y:9:8
+  |
+9 |    let n: int = 3
+  |        ^ only read
+  = help: a variable that is only read can be `let const n = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const n`
+9 ~    let const n: int = 3
+
+warning[W0044 never-changed]: 'c' is never changed
+  --> bad_infer_union.Y:10:8
+   |
+10 |    let c := 2 ** n
+   |        ^ only read
+   = help: a variable that is only read can be `let const c = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const c`
+10 ~    let const c := 2 ** n
 
 error[S0023 cannot-infer-type]: the type of 'c' cannot be inferred: the value is int | float, depending on run-time values
   --> bad_infer_union.Y:10:8
@@ -12,5 +57,5 @@ error[S0023 cannot-infer-type]: the type of 'c' cannot be inferred: the value is
    |        ^ int | float
    = help: write the type: `let c: float = ...` (an int result is widened), or `let c: int = ...` when it is always an int
 
-error: could not compile bad_infer_union.Y (2 errors)
+error: could not compile bad_infer_union.Y (2 errors, 5 warnings)
 rc=1

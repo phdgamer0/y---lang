@@ -1,3 +1,13 @@
+warning[W0044 never-changed]: 'o' is never changed
+  --> attr_caches.Y:35:23
+   |
+35 | define function readp(o): {
+   |                       ^ only read
+   = help: write `const o` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const o`
+35 ~ define function readp(const o): {
+
+warning: attr_caches.Y (1 warning)
 A 2
 B 2
 C 3.5

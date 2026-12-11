@@ -1,0 +1,9 @@
+error[S0035 unsafe-narrowing]: 'x' cannot be narrowed by this test: a reference to it is taken in this function (`@x`), so its type could change behind the test
+ --> bad_s18_unsafe_ref.Y:5:9
+  |
+5 |    if x is not None: {
+  |         ^^ not a stable name
+  = help: bind the checked value with `as`: `if x is int as n:` and use n inside
+
+error: could not compile bad_s18_unsafe_ref.Y (1 error)
+rc=1

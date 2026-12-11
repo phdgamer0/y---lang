@@ -1,3 +1,21 @@
+warning[W0044 never-changed]: 'x' is never changed
+ --> typed_functions.Y:4:8
+  |
+4 |    for x in xs do: { s += x }
+  |        ^ only read
+  = help: write `for const x in ...`
+  = suggestion: make it const: `for const`
+4 ~    for const x in xs do: { s += x }
+
+warning[W0044 never-changed]: 'k' is never changed
+ --> typed_functions.Y:7:22
+  |
+7 | define function pick(k: int()) -> list()[int(), str()]|list()[list()[int()]]: {
+  |                      ^ only read
+  = help: write `const k` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const k`
+7 ~ define function pick(const k: int()) -> list()[int(), str()]|list()[list()[int()]]: {
+
 warning[W0024 unused-parameter]: parameter 'xs' is never read
   --> typed_functions.Y:17:22
    |
@@ -12,7 +30,7 @@ warning[W0024 unused-parameter]: parameter 'xs' is never read
    |                      ^^
    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
 
-warning: typed_functions.Y (2 warnings)
+warning: typed_functions.Y (4 warnings)
 6
 param checked
 [1, "a", 2]

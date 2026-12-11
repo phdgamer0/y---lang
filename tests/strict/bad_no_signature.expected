@@ -12,6 +12,15 @@ error[S0027 no-signature]: the library 'Regex' has no strict signatures yet
   |        ^^^^^ no signatures
   = help: covered: Math, Random, Time, Os (see docs/strict-mode-log-s2.md); the rest need a file without `#mode=strict`
 
+warning[W0044 never-changed]: 'f' is never changed
+ --> bad_no_signature.Y:3:23
+  |
+3 | define function apply(f: function, x: int) -> int: { return f(x) }
+  |                       ^ only read
+  = help: write `const f` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const f`
+3 ~ define function apply(const f: function, x: int) -> int: { return f(x) }
+
 error[S0027 no-signature]: the type of parameter 'f' of 'apply' is a bare 'function': it has no signature
  --> bad_no_signature.Y:3:23
   |
@@ -54,5 +63,5 @@ error[S0031 unsupported-in-strict]: the built-in function 'length' cannot be use
 7 |    let g := length
   |             ^^^^^^ built-in
 
-error: could not compile bad_no_signature.Y (6 errors, 2 warnings)
+error: could not compile bad_no_signature.Y (6 errors, 3 warnings)
 rc=1

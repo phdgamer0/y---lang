@@ -1,3 +1,12 @@
+warning[W0044 never-changed]: 'flag' is never changed
+  --> bad_possibly_none.Y:10:22
+   |
+10 | define function find(flag: bool) -> Node | None: {
+   |                      ^^^^ only read
+   = help: write `const flag` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const flag`
+10 ~ define function find(const flag: bool) -> Node | None: {
+
 error[S0024 possibly-none]: '+' on a value that may be None (int | None)
   --> bad_possibly_none.Y:17:14
    |
@@ -18,6 +27,15 @@ error[S0024 possibly-none]: '.hi()' on a value that may be None (Node | None)
 17 |    println(x + 1, n.v, n.hi())
    |                          ^^ may be None
    = help: test `x is not None` first
+
+warning[W0044 never-changed]: 'xs' is never changed
+  --> bad_possibly_none.Y:18:8
+   |
+18 |    let xs: list[int] | None = None
+   |        ^^ only read
+   = help: a variable that is only read can be `let const xs = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const xs`
+18 ~    let const xs: list[int] | None = None
 
 error[S0024 possibly-none]: cannot index a value that may be None (list[int] | None)
   --> bad_possibly_none.Y:19:14
@@ -42,5 +60,5 @@ error[S0017 type-mismatch]: cannot initialise 'y': found int | None, expected in
    |                 ^ int | None
    = help: the value may be None: test `x is not None` first, or declare the target `int | None`
 
-error: could not compile bad_possibly_none.Y (5 errors, 1 warning)
+error: could not compile bad_possibly_none.Y (5 errors, 3 warnings)
 rc=1

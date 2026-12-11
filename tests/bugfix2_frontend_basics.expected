@@ -12,6 +12,15 @@ warning[W0024 unused-parameter]: parameter 'o' is never read
    |                   ^
    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
 
+warning[W0044 never-changed]: 'w' is never changed
+  --> bugfix2_frontend_basics.Y:36:8
+   |
+36 |    let w = 10
+   |        ^ only read
+   = help: a variable that is only read can be `let const w = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const w`
+36 ~    let const w = 10
+
 warning[W0001 unused-variable]: 'u' is never read
   --> bugfix2_frontend_basics.Y:39:8
    |
@@ -26,7 +35,7 @@ warning[W0001 unused-variable]: 't' is never read
    |           ^
    = help: remove it, or start its name with '_' if it is unused on purpose
 
-warning: bugfix2_frontend_basics.Y (4 warnings)
+warning: bugfix2_frontend_basics.Y (5 warnings)
 6
 2
 1 instance 2

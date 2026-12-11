@@ -1,0 +1,9 @@
+error[S0035 unsafe-narrowing]: 'g' cannot be narrowed by this test: it is a global, any function can change it, so its type could change behind the test
+ --> bad_s18_plain_global.Y:5:9
+  |
+5 |    if g is not None: {
+  |         ^^ not a stable name
+  = help: bind the checked value with `as`: `if g is int as n:` and use n inside
+
+error: could not compile bad_s18_plain_global.Y (1 error)
+rc=1

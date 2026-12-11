@@ -1,8 +1,17 @@
+warning[W0044 never-changed]: 'rs' is never changed
+ --> bad_h15_ref_in_list.Y:4:8
+  |
+4 |    let rs: list[int] = [@a]
+  |        ^^ only read
+  = help: a variable that is only read can be `let const rs = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const rs`
+4 ~    let const rs: list[int] = [@a]
+
 error[S0017 type-mismatch]: a reference (@x) cannot be put in a list: a typed list holds values (the VM raises TypeError)
  --> bad_h15_ref_in_list.Y:4:25
   |
 4 |    let rs: list[int] = [@a]
   |                         ^ reference value
 
-error: could not compile bad_h15_ref_in_list.Y (1 error)
+error: could not compile bad_h15_ref_in_list.Y (1 error, 1 warning)
 rc=1

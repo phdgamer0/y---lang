@@ -1,3 +1,12 @@
+warning[W0044 never-changed]: 'n' is never changed
+  --> bugfix2_classes_errors.Y:18:26
+   |
+18 | define cached function d(n): {
+   |                          ^ only read
+   = help: write `const n` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const n`
+18 ~ define cached function d(const n): {
+
 warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
   --> bugfix2_classes_errors.Y:19:9
    |
@@ -6,6 +15,15 @@ warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
    = help: `x == 0` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
    = suggestion: compare the values with `===`
 19 ~    if n === 0: { return 0 }
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> bugfix2_classes_errors.Y:22:22
+   |
+22 | define function wide(n): {
+   |                      ^ only read
+   = help: write `const n` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const n`
+22 ~ define function wide(const n): {
 
 warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
   --> bugfix2_classes_errors.Y:27:9
@@ -16,7 +34,7 @@ warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
    = suggestion: compare the values with `===`
 27 ~    if n === 0: { return 0 }
 
-warning: bugfix2_classes_errors.Y (2 warnings)
+warning: bugfix2_classes_errors.Y (4 warnings)
 caught at scope end: __destruct__ of Boom failed: ValueError: boom
 caught on delete: __destruct__ of Boom failed: ValueError: boom
 caught on return: __destruct__ of Boom failed: ValueError: boom

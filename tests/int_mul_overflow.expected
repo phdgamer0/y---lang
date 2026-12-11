@@ -1,3 +1,13 @@
+warning[W0044 never-changed]: 'a' is never changed
+ --> int_mul_overflow.Y:2:8
+  |
+2 |    let a = 3037000500
+  |        ^ only read
+  = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const a`
+2 ~    let const a = 3037000500
+
+warning: int_mul_overflow.Y (1 warning)
 9223372037000250000
 1180591620717411303424
 Program finished successfully in X seconds with code 0

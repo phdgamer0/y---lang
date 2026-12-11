@@ -1985,7 +1985,7 @@ public:
 	// ---- S18: type tests and `as` bindings on unions of scalars and optionals
 	static std::string altCpp(TypeP a) { return a->k == TK::Class ? "ys::sp<C_" + a->name + ">" : a->k == TK::Int ? "long long" : a->k == TK::Float ? "double" : a->k == TK::Bool ? "bool" : a->k == TK::Str ? "std::string" : "std::monostate"; }
 	std::set<LetStmt *> asElide; // an `as n` of a string that is never written, in a block where its source does not change: n is a const reference, not a copy
-	static bool tagKind(K k) { return k == K::U || k == K::P || k == K::NM || k == K::I || k == K::F || k == K::B || k == K::S || k == K::NL; }
+	static bool tagKind(K k) { return k == K::N || k == K::U || k == K::P || k == K::NM || k == K::I || k == K::F || k == K::B || k == K::S || k == K::NL; }
 	// one tag test per member that passes: `v is int` on `int | str` is one std::holds_alternative
 	Em tagTest(const StrictTest &t, int line, int col) {
 		TypeP st = t.src->sty;

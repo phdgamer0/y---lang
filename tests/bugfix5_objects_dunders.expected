@@ -1,3 +1,13 @@
+warning[W0044 never-changed]: 'z' is never changed
+  --> bugfix5_objects_dunders.Y:11:15
+   |
+11 |    try: { for z in T() do: { println(z) } } catch TypeError as e do: { println(e.message) }
+   |               ^ only read
+   = help: write `for const z in ...`
+   = suggestion: make it const: `for const`
+11 ~    try: { for const z in T() do: { println(z) } } catch TypeError as e do: { println(e.message) }
+
+warning: bugfix5_objects_dunders.Y (1 warning)
 __count__ must return a non-negative int that fits in 64 bits
 __count__ must return a non-negative int that fits in 64 bits
 float

@@ -1,3 +1,13 @@
+warning[W0044 never-changed]: 'r' is never changed
+ --> ok_import_from_dynamic.Y:5:8
+  |
+5 |    let r = bump(5)
+  |        ^ only read
+  = help: a variable that is only read can be `let const r = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const r`
+5 ~    let const r = bump(5)
+
+warning: ok_import_from_dynamic.Y (1 warning)
 105
 Program finished successfully in X seconds with code 0
 rc=0

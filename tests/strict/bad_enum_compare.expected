@@ -1,3 +1,12 @@
+warning[W0044 never-changed]: 's' is never changed
+  --> bad_enum_compare.Y:25:8
+   |
+25 |    let s: Shape = Shape.SQUARE
+   |        ^ only read
+   = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const s`
+25 ~    let const s: Shape = Shape.SQUARE
+
 error[S0022 operator-type]: '===' does not work on Color and Shape
   --> bad_enum_compare.Y:26:14
    |
@@ -19,6 +28,15 @@ error[S0022 operator-type]: '<' does not work on Color and Shape
    |                                ^ unsupported operands
    = help: these are members of different enums; compare Color with Color (or convert one side to an int / str on purpose)
 
+warning[W0044 never-changed]: 'w' is never changed
+  --> bad_enum_compare.Y:27:8
+   |
+27 |    let w: Color = Warm.ORANGE
+   |        ^ only read
+   = help: a variable that is only read can be `let const w = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const w`
+27 ~    let const w: Color = Warm.ORANGE
+
 error[S0017 type-mismatch]: cannot initialise 'w': found Warm, expected Color
   --> bad_enum_compare.Y:27:23
    |
@@ -33,5 +51,5 @@ error[S0017 type-mismatch]: this case is a Shape but the switch value is a Color
    |                 ^ Shape
    = help: a case that can never match: the VM compares by value and type
 
-error: could not compile bad_enum_compare.Y (5 errors)
+error: could not compile bad_enum_compare.Y (5 errors, 2 warnings)
 rc=1

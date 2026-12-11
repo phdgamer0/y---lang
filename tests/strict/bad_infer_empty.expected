@@ -1,9 +1,27 @@
+warning[W0044 never-changed]: 'a' is never changed
+ --> bad_infer_empty.Y:3:8
+  |
+3 |    let a := []
+  |        ^ only read
+  = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const a`
+3 ~    let const a := []
+
 error[S0023 cannot-infer-type]: the element type of `[]` cannot be inferred
  --> bad_infer_empty.Y:3:13
   |
 3 |    let a := []
   |             ^ empty list
   = help: write the type where the list is stored: `let xs: list[int] = []`, or pass it where a `list[int]` is expected
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> bad_infer_empty.Y:4:8
+  |
+4 |    let b := {}
+  |        ^ only read
+  = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const b`
+4 ~    let const b := {}
 
 error[S0023 cannot-infer-type]: the key and value types of `{}` cannot be inferred
  --> bad_infer_empty.Y:4:13
@@ -12,12 +30,30 @@ error[S0023 cannot-infer-type]: the key and value types of `{}` cannot be inferr
   |             ^ empty dict
   = help: write the type where the dict is stored: `let d: dict[str, int] = {}`
 
+warning[W0044 never-changed]: 'c' is never changed
+ --> bad_infer_empty.Y:5:8
+  |
+5 |    let c := {,}
+  |        ^ only read
+  = help: a variable that is only read can be `let const c = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const c`
+5 ~    let const c := {,}
+
 error[S0023 cannot-infer-type]: the element type of `{,}` cannot be inferred
  --> bad_infer_empty.Y:5:13
   |
 5 |    let c := {,}
   |             ^ empty set
   = help: write the type where the set is stored: `let s: set[int] = {,}`
+
+warning[W0044 never-changed]: 'd' is never changed
+ --> bad_infer_empty.Y:6:8
+  |
+6 |    let d := [1, [2]]
+  |        ^ only read
+  = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const d`
+6 ~    let const d := [1, [2]]
 
 error[S0023 cannot-infer-type]: the elements of this list have different types (int and list[int])
  --> bad_infer_empty.Y:6:17
@@ -26,11 +62,29 @@ error[S0023 cannot-infer-type]: the elements of this list have different types (
   |                 ^ list[int]
   = help: make them one type, or declare the list `list[int | list[int]]`
 
+warning[W0044 never-changed]: 'e' is never changed
+ --> bad_infer_empty.Y:7:8
+  |
+7 |    let e := None
+  |        ^ only read
+  = help: a variable that is only read can be `let const e = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const e`
+7 ~    let const e := None
+
 error[S0023 cannot-infer-type]: 'e' would have the type None: write the type, for example `let e: int | None = None`
  --> bad_infer_empty.Y:7:8
   |
 7 |    let e := None
   |        ^ None only
+
+warning[W0044 never-changed]: 'f' is never changed
+ --> bad_infer_empty.Y:8:8
+  |
+8 |    let f := list()
+  |        ^ only read
+  = help: a variable that is only read can be `let const f = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const f`
+8 ~    let const f := list()
 
 error[S0023 cannot-infer-type]: list() creates an empty list whose element type cannot be inferred
  --> bad_infer_empty.Y:8:13
@@ -39,5 +93,5 @@ error[S0023 cannot-infer-type]: list() creates an empty list whose element type 
   |             ^^^^ empty list
   = help: write the type where it is stored: `let x: list[int] = list()`
 
-error: could not compile bad_infer_empty.Y (6 errors)
+error: could not compile bad_infer_empty.Y (6 errors, 6 warnings)
 rc=1

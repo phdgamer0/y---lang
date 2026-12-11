@@ -33,7 +33,16 @@ warning[W0024 unused-parameter]: parameter 'depth0' is never read
    |                                    ^^^^^^
    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
 
-warning: bugfix2_values_refs.Y (5 warnings)
+warning[W0044 never-changed]: 'v' is never changed
+  --> bugfix2_values_refs.Y:38:16
+   |
+38 |    try: { for @v in d do: { println(v) } } catch OwnershipError as e do: { println(e.message) }
+   |                ^ only read
+   = help: write `for @const v in ...`
+   = suggestion: make it const: `@const `
+38 ~    try: { for @const v in d do: { println(v) } } catch OwnershipError as e do: { println(e.message) }
+
+warning: bugfix2_values_refs.Y (6 warnings)
 [[1], [2]] [[1, 2], [2]]
 Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)
 Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)

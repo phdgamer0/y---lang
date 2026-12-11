@@ -92,7 +92,7 @@ fixdir="$(mktemp -d)"
 printf 'define function main(): {\n   let s = "abc"\n   let n = 2\n   let t = s.upper()\n   if n == 2 && n != 5: { println(s, t, f"done") }\n   let unused = 1\n}\n' > "$fixdir/f.ymm"
 $to "$ymm" fix --dry-run "$fixdir/f.ymm" >/dev/null 2>&1; cp "$fixdir/f.ymm" "$fixdir/dry.ymm"
 $to "$ymm" fix "$fixdir/f.ymm" >/dev/null 2>&1
-if [ "$(cat "$fixdir/f.ymm")" != "$(printf 'define function main(): {\n   let s = "abc"\n   let n = 2\n   let t = ($s).upper()\n   if n === 2 & n !== 5: { println(s, t, "done") }\n   let _unused = 1\n}')" ] ||
+if [ "$(cat "$fixdir/f.ymm")" != "$(printf 'define function main(): {\n   let const s = "abc"\n   let const n = 2\n   let const t = ($s).upper()\n   if n === 2 & n !== 5: { println(s, t, "done") }\n   let _unused = 1\n}')" ] ||
 	! grep -q 'n == 2 &&' "$fixdir/dry.ymm" || [ "$($to "$ymm" fix "$fixdir/f.ymm")" != "f.ymm: nothing to fix" ] ||
 	[ "$($to "$ymm" "$fixdir/f.ymm" 2>&1 </dev/null | head -1)" != "abc ABC done" ]; then
 	echo "FAIL fix: unexpected result:"; cat "$fixdir/f.ymm"; fail=$((fail + 1))

@@ -1,3 +1,12 @@
+warning[W0044 never-changed]: 'r' is never changed
+  --> bugfix_calls_refs.Y:13:7
+   |
+13 |   let r = [@l[0]]
+   |       ^ only read
+   = help: a variable that is only read can be `let const r = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const r`
+13 ~   let const r = [@l[0]]
+
 warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
   --> bugfix_calls_refs.Y:16:16
    |
@@ -16,7 +25,7 @@ warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
    = suggestion: compare the values with `===`
 16 ~   println(r[0] == 1, r[0] === 0, r[0] === None)
 
-warning: bugfix_calls_refs.Y (2 warnings)
+warning: bugfix_calls_refs.Y (3 warnings)
 NoType
 a dead reference is NoType: no arithmetic
 NoType

@@ -1,3 +1,130 @@
+warning[W0044 never-changed]: 'name' is never changed
+ --> ok_functions.Y:3:23
+  |
+3 | define function greet(name: str, greeting: str = "hello", punct: str = "!") -> str: {
+  |                       ^^^^ only read
+  = help: write `const name` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const name`
+3 ~ define function greet(const name: str, greeting: str = "hello", punct: str = "!") -> str: {
+
+warning[W0044 never-changed]: 'greeting' is never changed
+ --> ok_functions.Y:3:34
+  |
+3 | define function greet(name: str, greeting: str = "hello", punct: str = "!") -> str: {
+  |                                  ^^^^^^^^ only read
+  = help: write `const greeting` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const greeting`
+3 ~ define function greet(name: str, const greeting: str = "hello", punct: str = "!") -> str: {
+
+warning[W0044 never-changed]: 'punct' is never changed
+ --> ok_functions.Y:3:59
+  |
+3 | define function greet(name: str, greeting: str = "hello", punct: str = "!") -> str: {
+  |                                                           ^^^^^ only read
+  = help: write `const punct` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const punct`
+3 ~ define function greet(name: str, greeting: str = "hello", const punct: str = "!") -> str: {
+
+warning[W0044 never-changed]: 'n' is never changed
+ --> ok_functions.Y:9:8
+  |
+9 |    for n in nums do: { t += n }
+  |        ^ only read
+  = help: write `for const n in ...`
+  = suggestion: make it const: `for const`
+9 ~    for const n in nums do: { t += n }
+
+warning[W0044 never-changed]: 'label' is never changed
+  --> ok_functions.Y:13:21
+   |
+13 | define function tag(label: str, **attrs: str) -> str: {
+   |                     ^^^^^ only read
+   = help: write `const label` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const label`
+13 ~ define function tag(const label: str, **attrs: str) -> str: {
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> ok_functions.Y:19:26
+   |
+19 | define function describe(x: int) -> str: { return "int " + string(x) }
+   |                          ^ only read
+   = help: write `const x` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const x`
+19 ~ define function describe(const x: int) -> str: { return "int " + string(x) }
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> ok_functions.Y:20:26
+   |
+20 | define function describe(x: str) -> str: { return "str " + x }
+   |                          ^ only read
+   = help: write `const x` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const x`
+20 ~ define function describe(const x: str) -> str: { return "str " + x }
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> ok_functions.Y:21:26
+   |
+21 | define function describe(x: float) -> str: { return "float " + string(x) }
+   |                          ^ only read
+   = help: write `const x` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const x`
+21 ~ define function describe(const x: float) -> str: { return "float " + string(x) }
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> ok_functions.Y:22:26
+   |
+22 | define function describe(x: list[int]) -> str: { return "list of " + string(length(x)) }
+   |                          ^ only read
+   = help: write `const x` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const x`
+22 ~ define function describe(const x: list[int]) -> str: { return "list of " + string(length(x)) }
+
+warning[W0044 never-changed]: 'f' is never changed
+  --> ok_functions.Y:24:23
+   |
+24 | define function apply(f: function[(int) -> int], x: int) -> int: { return f(x) }
+   |                       ^ only read
+   = help: write `const f` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const f`
+24 ~ define function apply(const f: function[(int) -> int], x: int) -> int: { return f(x) }
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> ok_functions.Y:28:23
+   |
+28 | define function twice(x: int) -> int: { return x * 2 }
+   |                       ^ only read
+   = help: write `const x` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const x`
+28 ~ define function twice(const x: int) -> int: { return x * 2 }
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> ok_functions.Y:35:32
+   |
+35 | define cached function slow_sq(n: int) -> int: { return n * n }
+   |                                ^ only read
+   = help: write `const n` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const n`
+35 ~ define cached function slow_sq(const n: int) -> int: { return n * n }
+
+warning[W0044 never-changed]: 's' is never changed
+  --> ok_functions.Y:37:28
+   |
+37 | define function first_word(s: str) -> str | None: {
+   |                            ^ only read
+   = help: write `const s` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const s`
+37 ~ define function first_word(const s: str) -> str | None: {
+
+warning[W0044 never-changed]: 'g' is never changed
+  --> ok_functions.Y:63:8
+   |
+63 |    let g := compose(f, twice)
+   |        ^ only read
+   = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const g`
+63 ~    let const g := compose(f, twice)
+
+warning: ok_functions.Y (14 warnings)
 hello, ann! hi, bob! hello, cy? hello, di. hello, ed~
 0 1 6 9
 a: b:x=1,y=2 c:z=9

@@ -33,6 +33,15 @@ warning[W0024 unused-parameter]: parameter 'b' is never read
   |                        ^
   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
 
+warning[W0044 never-changed]: 'x' is never changed
+ --> bugfix3_front_lints.Y:3:22
+  |
+3 | define function spin(x): {
+  |                      ^ only read
+  = help: write `const x` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const x`
+3 ~ define function spin(const x): {
+
 warning[W0010 switch-without-exit]: this default body is empty, so the switch repeats forever for a value no case matches
  --> bugfix3_front_lints.Y:4:5
   |
@@ -54,6 +63,24 @@ warning[W0035 infinite-loop]: this loop never ends
    |     ^^^^^
    = help: the condition is always true and the body has no break, return or throw; add a way out
 
+warning[W0044 never-changed]: 'x' is never changed
+  --> bugfix3_front_lints.Y:15:9
+   |
+15 |     let x = 2
+   |         ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+15 ~     let const x = 2
+
+warning[W0044 never-changed]: 'y' is never changed
+  --> bugfix3_front_lints.Y:16:9
+   |
+16 |     let y = true
+   |         ^ only read
+   = help: a variable that is only read can be `let const y = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const y`
+16 ~     let const y = true
+
 warning[W0018 truthiness-comparison]: `!=` compares truthiness, not values
   --> bugfix3_front_lints.Y:17:10
    |
@@ -70,7 +97,7 @@ warning[W0031 redundant-bool-comparison]: comparing with a boolean literal adds 
    |          ^^
    = help: `!=` already compares truthiness: write the condition alone (or `not ...` for the opposite); use `!==` to compare the boolean value itself
 
-warning: bugfix3_front_lints.Y (10 warnings)
+warning: bugfix3_front_lints.Y (13 warnings)
 yes
 a
 Program finished successfully in X seconds with code 0

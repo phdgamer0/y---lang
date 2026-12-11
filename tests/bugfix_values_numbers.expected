@@ -1,3 +1,12 @@
+warning[W0044 never-changed]: 'dd' is never changed
+   --> bugfix_values_numbers.Y:136:6
+    |
+136 |  let dd = {"k": 5}
+    |      ^^ only read
+    = help: a variable that is only read can be `let const dd = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const dd`
+136 ~  let const dd = {"k": 5}
+
 warning[W0030 division-by-zero]: division by zero
    --> bugfix_values_numbers.Y:233:13
     |
@@ -19,6 +28,24 @@ warning[W0030 division-by-zero]: division by zero
     |             ^
     = help: this raises DivisionByZeroError every time it runs
 
+warning[W0044 never-changed]: 'a' is never changed
+   --> bugfix_values_numbers.Y:284:6
+    |
+284 |  let a = 7
+    |      ^ only read
+    = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const a`
+284 ~  let const a = 7
+
+warning[W0044 never-changed]: 'b' is never changed
+   --> bugfix_values_numbers.Y:285:6
+    |
+285 |  let b = 2
+    |      ^ only read
+    = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const b`
+285 ~  let const b = 2
+
 warning[W0020 chained-comparison]: a chained comparison does not test a range
    --> bugfix_values_numbers.Y:288:16
     |
@@ -32,6 +59,24 @@ warning[W0020 chained-comparison]: a chained comparison does not test a range
 288 |  println(1 < 2 < 3, 3 > 2 > 1)
     |                           ^
     = help: `a < b < c` is `(a < b) < c`: the true/false result of the first comparison is compared with c; write `a < b & b < c`
+
+warning[W0044 never-changed]: 'p' is never changed
+   --> bugfix_values_numbers.Y:503:6
+    |
+503 |  let p = 2 ** 70
+    |      ^ only read
+    = help: a variable that is only read can be `let const p = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const p`
+503 ~  let const p = 2 ** 70
+
+warning[W0044 never-changed]: 'q' is never changed
+   --> bugfix_values_numbers.Y:504:6
+    |
+504 |  let q = 2 ** 71
+    |      ^ only read
+    = help: a variable that is only read can be `let const q = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const q`
+504 ~  let const q = 2 ** 71
 
 warning[W0030 division-by-zero]: division by zero
    --> bugfix_values_numbers.Y:508:15
@@ -54,7 +99,7 @@ warning[W0030 division-by-zero]: division by zero
     |               ^
     = help: this raises DivisionByZeroError every time it runs
 
-warning: bugfix_values_numbers.Y (8 warnings)
+warning: bugfix_values_numbers.Y (13 warnings)
 2.0 2.5 0.30000000000000004 0.3333333333333333 1.4142135623730951 1000000.0 0.00001
 2.5 2.0 x1.5 2.5 3.0
 [1.5, 2.0] (1.0, 2.5) {"k" : 2.0}

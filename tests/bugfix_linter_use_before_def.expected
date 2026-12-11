@@ -1,3 +1,12 @@
+warning[W0044 never-changed]: 'table' is never changed
+ --> bugfix_linter_use_before_def.Y:2:5
+  |
+2 | let table = make_table()
+  |     ^^^^^ only read
+  = help: a variable that is only read can be `let const table = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const table`
+2 ~ let const table = make_table()
+
 warning[W0007 use-before-definition]: 'make_table' is called before it is defined
  --> bugfix_linter_use_before_def.Y:2:13
   |
@@ -5,7 +14,7 @@ warning[W0007 use-before-definition]: 'make_table' is called before it is define
   |             ^^^^^^^^^^
   = help: functions are not hoisted: move `define function make_table` (line 3) above this line
 
-warning: bugfix_linter_use_before_def.Y (1 warning)
+warning: bugfix_linter_use_before_def.Y (2 warnings)
 error[E0013 NameError]: Undefined variable 'make_table'
  --> bugfix_linter_use_before_def.Y:2:13
   |

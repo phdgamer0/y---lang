@@ -12,6 +12,24 @@ error[S0005 missing-return-type]: 'hello' has no return type
    |                 ^^^^^ no return type
    = help: write `-> T` after the parameters; a function that returns nothing is written `-> None`
 
+warning[W0044 never-changed]: 'n' is never changed
+  --> bad_missing_return.Y:15:24
+   |
+15 | define function double(n: int) -> int: {
+   |                        ^ only read
+   = help: write `const n` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const n`
+15 ~ define function double(const n: int) -> int: {
+
+warning[W0044 never-changed]: 'f' is never changed
+  --> bad_missing_return.Y:19:8
+   |
+19 |    let f := define lambda function(x: int): { return x }
+   |        ^ only read
+   = help: a variable that is only read can be `let const f = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const f`
+19 ~    let const f := define lambda function(x: int): { return x }
+
 error[S0005 missing-return-type]: 'lambda' has no return type
   --> bad_missing_return.Y:19:13
    |
@@ -19,5 +37,5 @@ error[S0005 missing-return-type]: 'lambda' has no return type
    |             ^^^^^^ no return type
    = help: write `-> T` after the parameters; a function that returns nothing is written `-> None`
 
-error: could not compile bad_missing_return.Y (3 errors)
+error: could not compile bad_missing_return.Y (3 errors, 2 warnings)
 rc=1

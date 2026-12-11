@@ -1,3 +1,22 @@
+warning[W0044 never-changed]: 't' is never changed
+  --> bugfix4_objects_refs.Y:27:15
+   |
+27 |    try: { let t = (@a, 2)  println(t) } catch Error as e do: { println(e) }
+   |               ^ only read
+   = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const t`
+27 ~    try: { let const t = (@a, 2)  println(t) } catch Error as e do: { println(e) }
+
+warning[W0044 never-changed]: 's' is never changed
+  --> bugfix4_objects_refs.Y:28:15
+   |
+28 |    try: { let s = {@a, 2}  println(s) } catch Error as e do: { println(e) }
+   |               ^ only read
+   = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const s`
+28 ~    try: { let const s = {@a, 2}  println(s) } catch Error as e do: { println(e) }
+
+warning: bugfix4_objects_refs.Y (2 warnings)
 TypeError: List index must be an integer
 TypeError: List index must be an integer
 ["A", "b"]

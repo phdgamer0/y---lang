@@ -1,3 +1,13 @@
+warning[W0044 never-changed]: 'x' is never changed
+ --> return_const_local.Y:6:28
+  |
+6 | define cached function mk3(x): { let const k = x + 1 return k }
+  |                            ^ only read
+  = help: write `const x` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const x`
+6 ~ define cached function mk3(const x): { let const k = x + 1 return k }
+
+warning: return_const_local.Y (1 warning)
 6
 18446744073709551617
 8

@@ -1,0 +1,27 @@
+warning[W0044 never-changed]: 'v' is never changed
+ --> bad_s18_as_wrong_type.Y:3:8
+  |
+3 |    let v: int | str = 5
+  |        ^ only read
+  = help: a variable that is only read can be `let const v = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const v`
+3 ~    let const v: int | str = 5
+
+warning[W0044 never-changed]: 'q' is never changed
+ --> bad_s18_as_wrong_type.Y:5:11
+  |
+5 |       let q: str = n
+  |           ^ only read
+  = help: a variable that is only read can be `let const q = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const q`
+5 ~       let const q: str = n
+
+error[S0017 type-mismatch]: cannot initialise 'q': found int, expected str
+ --> bad_s18_as_wrong_type.Y:5:20
+  |
+5 |       let q: str = n
+  |                    ^ int
+  = help: the only implicit conversion is int to float (and int to bigint)
+
+error: could not compile bad_s18_as_wrong_type.Y (1 error, 2 warnings)
+rc=1

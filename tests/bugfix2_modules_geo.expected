@@ -5,5 +5,23 @@ warning[W0012 missing-main]: this program has no main() function
   | ^^^
   = help: the program runs `define function main(): { ... }`; without it only the top-level declarations are executed
 
-warning: bugfix2_modules_geo.Y (1 warning)
+warning[W0044 never-changed]: 'w' is never changed
+ --> bugfix2_modules_geo.Y:4:22
+  |
+4 | define function area(w, h): { return w * h }
+  |                      ^ only read
+  = help: write `const w` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const w`
+4 ~ define function area(const w, h): { return w * h }
+
+warning[W0044 never-changed]: 'h' is never changed
+ --> bugfix2_modules_geo.Y:4:25
+  |
+4 | define function area(w, h): { return w * h }
+  |                         ^ only read
+  = help: write `const h` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const h`
+4 ~ define function area(w, const h): { return w * h }
+
+warning: bugfix2_modules_geo.Y (3 warnings)
 rc=0

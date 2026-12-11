@@ -1,3 +1,67 @@
+warning[W0044 never-changed]: 'y' is never changed
+  --> bugfix_values_collections.Y:24:6
+   |
+24 |  let y = "ab"
+   |      ^ only read
+   = help: a variable that is only read can be `let const y = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const y`
+24 ~  let const y = "ab"
+
+warning[W0044 never-changed]: 'rg' is never changed
+  --> bugfix_values_collections.Y:55:6
+   |
+55 |  let rg = 2...6
+   |      ^^ only read
+   = help: a variable that is only read can be `let const rg = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const rg`
+55 ~  let const rg = 2...6
+
+warning[W0044 never-changed]: 'big' is never changed
+   --> bugfix_values_collections.Y:110:6
+    |
+110 |  let big = dc.select(define lambda function(k): { return DC[k] > 2 })
+    |      ^^^ only read
+    = help: a variable that is only read can be `let const big = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const big`
+110 ~  let const big = dc.select(define lambda function(k): { return DC[k] > 2 })
+
+warning[W0044 never-changed]: 'small' is never changed
+   --> bugfix_values_collections.Y:112:6
+    |
+112 |  let small = dc.reject(define lambda function(k): { return DC[k] > 2 })
+    |      ^^^^^ only read
+    = help: a variable that is only read can be `let const small = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const small`
+112 ~  let const small = dc.reject(define lambda function(k): { return DC[k] > 2 })
+
+warning[W0044 never-changed]: 'parts' is never changed
+   --> bugfix_values_collections.Y:114:6
+    |
+114 |  let parts = dc.partition(define lambda function(k): { return DC[k] % 2 === 0 })
+    |      ^^^^^ only read
+    = help: a variable that is only read can be `let const parts = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const parts`
+114 ~  let const parts = dc.partition(define lambda function(k): { return DC[k] % 2 === 0 })
+
+warning[W0044 never-changed]: 'f1' is never changed
+   --> bugfix_values_collections.Y:132:6
+    |
+132 |  let f1 = same
+    |      ^^ only read
+    = help: a variable that is only read can be `let const f1 = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const f1`
+132 ~  let const f1 = same
+
+warning[W0044 never-changed]: 'f2' is never changed
+   --> bugfix_values_collections.Y:133:6
+    |
+133 |  let f2 = same
+    |      ^^ only read
+    = help: a variable that is only read can be `let const f2 = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const f2`
+133 ~  let const f2 = same
+
+warning: bugfix_values_collections.Y (7 warnings)
 go! go! go!
 abc ab
 hello Jello

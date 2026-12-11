@@ -1,3 +1,13 @@
+warning[W0044 never-changed]: 'x' is never changed
+  --> hunt_vm_union_lock.Y:40:21
+   |
+40 | define function ret(x) -> Node | None: {
+   |                     ^ only read
+   = help: write `const x` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const x`
+40 ~ define function ret(const x) -> Node | None: {
+
+warning: hunt_vm_union_lock.Y (1 warning)
 param into union: None 5 None
 local: None
 field: None

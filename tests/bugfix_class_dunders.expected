@@ -1,3 +1,30 @@
+warning[W0044 never-changed]: 'o' is never changed
+ --> bugfix_class_dunders.Y:8:35
+  |
+8 |       define function __plus_eq__(o): { self.v += o }
+  |                                   ^ only read
+  = help: write `const o` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const o`
+8 ~       define function __plus_eq__(const o): { self.v += o }
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> bugfix_class_dunders.Y:29:31
+   |
+29 |       define function __has__(x): { return x is in self.items }
+   |                               ^ only read
+   = help: write `const x` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const x`
+29 ~       define function __has__(const x): { return x is in self.items }
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> bugfix_class_dunders.Y:36:33
+   |
+36 |       define function __lacks__(x): { return x is not in self.items }
+   |                                 ^ only read
+   = help: write `const x` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const x`
+36 ~       define function __lacks__(const x): { return x is not in self.items }
+
 warning[W0038 missing-super-call]: this constructor never calls the constructor of 'Error'
   --> bugfix_class_dunders.Y:74:23
    |
@@ -5,7 +32,97 @@ warning[W0038 missing-super-call]: this constructor never calls the constructor 
    |                       ^^^^^^^^^^^^^
    = help: the fields 'Error' sets up are missing from the new object; call `super().__construct__(...)` first
 
-warning: bugfix_class_dunders.Y (1 warning)
+warning[W0044 never-changed]: 'p' is never changed
+  --> bugfix_class_dunders.Y:96:8
+   |
+96 |    let p = Plain(1)
+   |        ^ only read
+   = help: a variable that is only read can be `let const p = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const p`
+96 ~    let const p = Plain(1)
+
+warning[W0044 never-changed]: 'b' is never changed
+   --> bugfix_class_dunders.Y:101:8
+    |
+101 |    let b = Bag()
+    |        ^ only read
+    = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const b`
+101 ~    let const b = Bag()
+
+warning[W0044 never-changed]: 'g' is never changed
+   --> bugfix_class_dunders.Y:103:8
+    |
+103 |    let g = Gap()
+    |        ^ only read
+    = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const g`
+103 ~    let const g = Gap()
+
+warning[W0044 never-changed]: 'y' is never changed
+   --> bugfix_class_dunders.Y:111:8
+    |
+111 |    let y = x
+    |        ^ only read
+    = help: a variable that is only read can be `let const y = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const y`
+111 ~    let const y = x
+
+warning[W0044 never-changed]: 't' is never changed
+   --> bugfix_class_dunders.Y:117:8
+    |
+117 |    let t = (1, [2])
+    |        ^ only read
+    = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const t`
+117 ~    let const t = (1, [2])
+
+warning[W0044 never-changed]: 't2' is never changed
+   --> bugfix_class_dunders.Y:118:8
+    |
+118 |    let t2 = $t
+    |        ^^ only read
+    = help: a variable that is only read can be `let const t2 = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const t2`
+118 ~    let const t2 = $t
+
+warning[W0044 never-changed]: 'objs' is never changed
+   --> bugfix_class_dunders.Y:120:8
+    |
+120 |    let objs = [Holder()]
+    |        ^^^^ only read
+    = help: a variable that is only read can be `let const objs = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const objs`
+120 ~    let const objs = [Holder()]
+
+warning[W0044 never-changed]: 'snap' is never changed
+   --> bugfix_class_dunders.Y:127:8
+    |
+127 |    let snap = $h.__variable_pairs__
+    |        ^^^^ only read
+    = help: a variable that is only read can be `let const snap = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const snap`
+127 ~    let const snap = $h.__variable_pairs__
+
+warning[W0044 never-changed]: 'l' is never changed
+   --> bugfix_class_dunders.Y:133:15
+    |
+133 |    try: { let l = [1]
+    |               ^ only read
+    = help: a variable that is only read can be `let const l = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const l`
+133 ~    try: { let const l = [1]
+
+warning[W0044 never-changed]: 'q' is never changed
+   --> bugfix_class_dunders.Y:138:8
+    |
+138 |    let q = Eq()
+    |        ^ only read
+    = help: a variable that is only read can be `let const q = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const q`
+138 ~    let const q = Eq()
+
+warning: bugfix_class_dunders.Y (14 warnings)
 N(-5)
 N(1005)
 xor

@@ -5,6 +5,69 @@ warning[W0003 shadowed-builtin]: 'pair' hides the built-in of the same name
    |                 ^^^^
    = help: rename it; while it exists, calls to the built-in 'pair' reach this variable instead
 
+warning[W0044 never-changed]: 'a' is never changed
+  --> bugfix3_containers.Y:15:8
+   |
+15 |    let a = f()
+   |        ^ only read
+   = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const a`
+15 ~    let const a = f()
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> bugfix3_containers.Y:19:8
+   |
+19 |    let x = d()
+   |        ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+19 ~    let const x = d()
+
+warning[W0044 never-changed]: 't1' is never changed
+  --> bugfix3_containers.Y:23:8
+   |
+23 |    let t1 = s()
+   |        ^^ only read
+   = help: a variable that is only read can be `let const t1 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const t1`
+23 ~    let const t1 = s()
+
+warning[W0044 never-changed]: 't2' is never changed
+  --> bugfix3_containers.Y:24:8
+   |
+24 |    let t2 = s()
+   |        ^^ only read
+   = help: a variable that is only read can be `let const t2 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const t2`
+24 ~    let const t2 = s()
+
+warning[W0044 never-changed]: 'w1' is never changed
+  --> bugfix3_containers.Y:26:8
+   |
+26 |    let w1 = v()
+   |        ^^ only read
+   = help: a variable that is only read can be `let const w1 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const w1`
+26 ~    let const w1 = v()
+
+warning[W0044 never-changed]: 'w2' is never changed
+  --> bugfix3_containers.Y:27:8
+   |
+27 |    let w2 = v()
+   |        ^^ only read
+   = help: a variable that is only read can be `let const w2 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const w2`
+27 ~    let const w2 = v()
+
+warning[W0044 never-changed]: 'm' is never changed
+  --> bugfix3_containers.Y:30:8
+   |
+30 |    let m = grid()
+   |        ^ only read
+   = help: a variable that is only read can be `let const m = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const m`
+30 ~    let const m = grid()
+
 warning[W0042 negative-step-range]: this range is empty
   --> bugfix3_containers.Y:38:19
    |
@@ -25,6 +88,15 @@ warning[W0042 negative-step-range]: this range is empty
 38 |    println([1, 2][2..2], (1, 2)[1..1], "abc"[0..0] === "")
    |                                              ^
    = help: an exclusive range with equal bounds is always empty; use 0...0 to include the value
+
+warning[W0044 never-changed]: 't' is never changed
+  --> bugfix3_containers.Y:40:8
+   |
+40 |    for t in [[1, 2], (1, 2), "ab", <1, 2>, range(0, 3)] do: {
+   |        ^ only read
+   = help: write `for const t in ...`
+   = suggestion: make it const: `for const`
+40 ~    for const t in [[1, 2], (1, 2), "ab", <1, 2>, range(0, 3)] do: {
 
 warning[W0001 unused-variable]: 'q1' is never read
   --> bugfix3_containers.Y:51:15
@@ -53,7 +125,7 @@ warning[W0001 unused-variable]: 'q3' is never read
    = suggestion: mark it as unused on purpose: `_q3`
 51 ~    try: { let q1, q2, _q3 = pair() } catch ValueError as err do: { println(err.message) }
 
-warning: bugfix3_containers.Y (7 warnings)
+warning: bugfix3_containers.Y (15 warnings)
 [[0]] [[9]]
 {"k" : [0]} {"k" : [7]}
 ([0], [1]) ([0], [1])

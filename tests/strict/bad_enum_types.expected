@@ -5,6 +5,15 @@ error[S0017 type-mismatch]: cannot return from 'pick': found int, expected Color
    |                                                 ^ int
    = help: only a member of Color fits; get one from its name with `Color.value("NAME")`, or from a number with `Color.value(Color.name(n))` (raises KeyError when n is not a member)
 
+warning[W0044 never-changed]: 'a' is never changed
+  --> bad_enum_types.Y:19:8
+   |
+19 |    let a: Color = 5
+   |        ^ only read
+   = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const a`
+19 ~    let const a: Color = 5
+
 error[S0017 type-mismatch]: cannot initialise 'a': found int, expected Color
   --> bad_enum_types.Y:19:19
    |
@@ -12,12 +21,30 @@ error[S0017 type-mismatch]: cannot initialise 'a': found int, expected Color
    |                   ^ int
    = help: only a member of Color fits; get one from its name with `Color.value("NAME")`, or from a number with `Color.value(Color.name(n))` (raises KeyError when n is not a member)
 
+warning[W0044 never-changed]: 'b' is never changed
+  --> bad_enum_types.Y:20:8
+   |
+20 |    let b: Color = "RED"
+   |        ^ only read
+   = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const b`
+20 ~    let const b: Color = "RED"
+
 error[S0017 type-mismatch]: cannot initialise 'b': found str, expected Color
   --> bad_enum_types.Y:20:19
    |
 20 |    let b: Color = "RED"
    |                   ^^^^^ str
    = help: only a member of Color fits; get one from its name with `Color.value("NAME")`, or from a number with `Color.value(Color.name(n))` (raises KeyError when n is not a member)
+
+warning[W0044 never-changed]: 'c' is never changed
+  --> bad_enum_types.Y:21:8
+   |
+21 |    let c: Color = Shape.CIRCLE
+   |        ^ only read
+   = help: a variable that is only read can be `let const c = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const c`
+21 ~    let const c: Color = Shape.CIRCLE
 
 error[S0017 type-mismatch]: cannot initialise 'c': found Shape, expected Color
   --> bad_enum_types.Y:21:24
@@ -40,12 +67,30 @@ error[S0017 type-mismatch]: cannot call 'paint': argument 1 ('c') is Shape but t
    |                      ^^^^^
    = help: the definition is paint(c: Color) -> str
 
+warning[W0044 never-changed]: 'xs' is never changed
+  --> bad_enum_types.Y:24:8
+   |
+24 |    let xs: list[Color] = [Color.RED, Shape.CIRCLE]
+   |        ^^ only read
+   = help: a variable that is only read can be `let const xs = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const xs`
+24 ~    let const xs: list[Color] = [Color.RED, Shape.CIRCLE]
+
 error[S0017 type-mismatch]: cannot put this in a list[Color]: found Shape, expected Color
   --> bad_enum_types.Y:24:43
    |
 24 |    let xs: list[Color] = [Color.RED, Shape.CIRCLE]
    |                                           ^ Shape
    = help: members of different enums are different types; Color takes only its own members (and those of its parent enums)
+
+warning[W0044 never-changed]: 'ys' is never changed
+  --> bad_enum_types.Y:25:8
+   |
+25 |    let ys: list[Color] = [0, 1]
+   |        ^^ only read
+   = help: a variable that is only read can be `let const ys = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const ys`
+25 ~    let const ys: list[Color] = [0, 1]
 
 error[S0017 type-mismatch]: cannot put this in a list[Color]: found int, expected Color
   --> bad_enum_types.Y:25:27
@@ -61,5 +106,5 @@ error[S0017 type-mismatch]: cannot put this in a list[Color]: found int, expecte
    |                              ^ int
    = help: only a member of Color fits; get one from its name with `Color.value("NAME")`, or from a number with `Color.value(Color.name(n))` (raises KeyError when n is not a member)
 
-error: could not compile bad_enum_types.Y (9 errors)
+error: could not compile bad_enum_types.Y (9 errors, 5 warnings)
 rc=1

@@ -1,3 +1,13 @@
+warning[W0044 never-changed]: 'ok' is never changed
+ --> bugfix7_nesting.Y:8:8
+  |
+8 |    let ok = deep(900)
+  |        ^^ only read
+  = help: a variable that is only read can be `let const ok = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const ok`
+8 ~    let const ok = deep(900)
+
+warning: bugfix7_nesting.Y (1 warning)
 list 1802 true
 string: Maximum nesting depth exceeded (1000 nested containers). Does a container hold itself, or is the nesting far too deep?
 copy: Maximum nesting depth exceeded (1000 nested containers). Does a container hold itself, or is the nesting far too deep?

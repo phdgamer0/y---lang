@@ -1,3 +1,12 @@
+warning[W0044 never-changed]: 'p' is never changed
+  --> custom_errors.Y:21:23
+   |
+21 | define function fetch(p): {
+   |                       ^ only read
+   = help: write `const p` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const p`
+21 ~ define function fetch(const p): {
+
 warning[W0001 unused-variable]: 'z' is never read
   --> custom_errors.Y:28:15
    |
@@ -7,7 +16,7 @@ warning[W0001 unused-variable]: 'z' is never read
    = suggestion: mark it as unused on purpose: `_z`
 28 ~    try: { let _z = [1][5] } catch LookupError as e do: { println("lookup:", e.message, e.code) }
 
-warning: custom_errors.Y (1 warning)
+warning: custom_errors.Y (2 warnings)
 NotFound: missing /x
 missing /x 4404 404 22
 got Plain: plain one -3050000

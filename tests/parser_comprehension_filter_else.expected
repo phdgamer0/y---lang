@@ -1,3 +1,75 @@
+warning[W0044 never-changed]: 'l' is never changed
+ --> parser_comprehension_filter_else.Y:3:8
+  |
+3 |    let l = [q for q in range(5) if q > 1]
+  |        ^ only read
+  = help: a variable that is only read can be `let const l = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const l`
+3 ~    let const l = [q for q in range(5) if q > 1]
+
+warning[W0044 never-changed]: 'i' is never changed
+ --> parser_comprehension_filter_else.Y:4:8
+  |
+4 |    let i = (1 if true else 2)
+  |        ^ only read
+  = help: a variable that is only read can be `let const i = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const i`
+4 ~    let const i = (1 if true else 2)
+
+warning[W0044 never-changed]: 'm' is never changed
+ --> parser_comprehension_filter_else.Y:6:8
+  |
+6 |    let m = {k: k * 2 for k in range(4) if k > 2}
+  |        ^ only read
+  = help: a variable that is only read can be `let const m = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const m`
+6 ~    let const m = {k: k * 2 for k in range(4) if k > 2}
+
+warning[W0044 never-changed]: 'n' is never changed
+ --> parser_comprehension_filter_else.Y:7:8
+  |
+7 |    let n = {k for k in range(6) if k > 3}
+  |        ^ only read
+  = help: a variable that is only read can be `let const n = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const n`
+7 ~    let const n = {k for k in range(6) if k > 3}
+
+warning[W0044 never-changed]: 'o' is never changed
+ --> parser_comprehension_filter_else.Y:8:8
+  |
+8 |    let o = (k for k in range(6) if k > 4)
+  |        ^ only read
+  = help: a variable that is only read can be `let const o = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const o`
+8 ~    let const o = (k for k in range(6) if k > 4)
+
+warning[W0044 never-changed]: 'p' is never changed
+ --> parser_comprehension_filter_else.Y:9:8
+  |
+9 |    let p = [x if x > 2 else 0 for x in range(5)]
+  |        ^ only read
+  = help: a variable that is only read can be `let const p = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const p`
+9 ~    let const p = [x if x > 2 else 0 for x in range(5)]
+
+warning[W0044 never-changed]: 'r' is never changed
+  --> parser_comprehension_filter_else.Y:10:8
+   |
+10 |    let r = [x for x in range(6) if (x if x > 3 else 0)]
+   |        ^ only read
+   = help: a variable that is only read can be `let const r = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const r`
+10 ~    let const r = [x for x in range(6) if (x if x > 3 else 0)]
+
+warning[W0044 never-changed]: 's' is never changed
+  --> parser_comprehension_filter_else.Y:11:8
+   |
+11 |    let s = [x * 2 if x > 1 else x for x in range(4) if x != 2]
+   |        ^ only read
+   = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const s`
+11 ~    let const s = [x * 2 if x > 1 else x for x in range(4) if x != 2]
+
 warning[W0018 truthiness-comparison]: `!=` compares truthiness, not values
   --> parser_comprehension_filter_else.Y:11:58
    |
@@ -7,7 +79,43 @@ warning[W0018 truthiness-comparison]: `!=` compares truthiness, not values
    = suggestion: compare the values with `!==`
 11 ~    let s = [x * 2 if x > 1 else x for x in range(4) if x !== 2]
 
-warning: parser_comprehension_filter_else.Y (1 warning)
+warning[W0044 never-changed]: 't' is never changed
+  --> parser_comprehension_filter_else.Y:13:8
+   |
+13 |    let t = [a + b for a in range(3) if a > 0 for b in range(2) if b === 1]
+   |        ^ only read
+   = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const t`
+13 ~    let const t = [a + b for a in range(3) if a > 0 for b in range(2) if b === 1]
+
+warning[W0044 never-changed]: 'u' is never changed
+  --> parser_comprehension_filter_else.Y:14:8
+   |
+14 |    let u = 5 if t[0] > 1 else 6
+   |        ^ only read
+   = help: a variable that is only read can be `let const u = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const u`
+14 ~    let const u = 5 if t[0] > 1 else 6
+
+warning[W0044 never-changed]: 'v' is never changed
+  --> parser_comprehension_filter_else.Y:16:8
+   |
+16 |    let v = [y for y in range(4) if y > 1]
+   |        ^ only read
+   = help: a variable that is only read can be `let const v = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const v`
+16 ~    let const v = [y for y in range(4) if y > 1]
+
+warning[W0044 never-changed]: 'w' is never changed
+  --> parser_comprehension_filter_else.Y:17:8
+   |
+17 |    let w = (7 if length(v) > 1 else 8)
+   |        ^ only read
+   = help: a variable that is only read can be `let const w = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const w`
+17 ~    let const w = (7 if length(v) > 1 else 8)
+
+warning: parser_comprehension_filter_else.Y (13 warnings)
 [2, 3, 4] 1
 {3 : 6} {5, 4} (5,) [0, 0, 0, 3, 4] [4, 5] [0]
 [2, 3] 5

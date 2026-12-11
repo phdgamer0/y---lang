@@ -1,3 +1,40 @@
+warning[W0044 never-changed]: 'f' is never changed
+ --> bugfix4_values_checks.Y:1:25
+  |
+1 | define function attempt(f): {
+  |                         ^ only read
+  = help: write `const f` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const f`
+1 ~ define function attempt(const f): {
+
+warning[W0044 never-changed]: 't' is never changed
+  --> bugfix4_values_checks.Y:17:8
+   |
+17 |    let t: tuple[float, int] = (1, 2)
+   |        ^ only read
+   = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const t`
+17 ~    let const t: tuple[float, int] = (1, 2)
+
+warning[W0044 never-changed]: 'w' is never changed
+  --> bugfix4_values_checks.Y:22:8
+   |
+22 |    let w: list[list[float]] = [[1], [2]]
+   |        ^ only read
+   = help: a variable that is only read can be `let const w = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const w`
+22 ~    let const w: list[list[float]] = [[1], [2]]
+
+warning[W0044 never-changed]: 'mixed' is never changed
+  --> bugfix4_values_checks.Y:24:8
+   |
+24 |    let mixed: list[int|float] = [1, 2.5]
+   |        ^^^^^ only read
+   = help: a variable that is only read can be `let const mixed = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const mixed`
+24 ~    let const mixed: list[int|float] = [1, 2.5]
+
+warning: bugfix4_values_checks.Y (4 warnings)
 float float float
 float integer
 float float

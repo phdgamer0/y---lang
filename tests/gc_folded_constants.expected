@@ -1,3 +1,12 @@
+warning[W0044 never-changed]: 'n' is never changed
+  --> gc_folded_constants.Y:12:23
+   |
+12 | define function churn(n): {
+   |                       ^ only read
+   = help: write `const n` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const n`
+12 ~ define function churn(const n): {
+
 warning[W0001 unused-variable]: 't' is never read
   --> gc_folded_constants.Y:15:11
    |
@@ -7,7 +16,25 @@ warning[W0001 unused-variable]: 't' is never read
    = suggestion: mark it as unused on purpose: `_t`
 15 ~       let _t = [i]
 
-warning: gc_folded_constants.Y (1 warning)
+warning[W0044 never-changed]: 'tag' is never changed
+  --> gc_folded_constants.Y:19:22
+   |
+19 | define function show(tag): {
+   |                      ^^^ only read
+   = help: write `const tag` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const tag`
+19 ~ define function show(const tag): {
+
+warning[W0044 never-changed]: 'a' is never changed
+  --> gc_folded_constants.Y:20:8
+   |
+20 |    let a = mkd()
+   |        ^ only read
+   = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const a`
+20 ~    let const a = mkd()
+
+warning: gc_folded_constants.Y (4 warnings)
 first 1 2 [1, 2, 3] (1, [2, 3]) [1, 2, 3]
 second 1 2 [1, 2, 3] (1, [2, 3]) [1, 2, 3]
 [1, 2, 3]

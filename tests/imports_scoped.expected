@@ -1,3 +1,30 @@
+warning[W0044 never-changed]: 'k' is never changed
+  --> imports_scoped.Y:37:8
+   |
+37 |    for k in 0..2 do: {
+   |        ^ only read
+   = help: write `for const k in ...`
+   = suggestion: make it const: `for const`
+37 ~    for const k in 0..2 do: {
+
+warning[W0044 never-changed]: 'make' is never changed
+  --> imports_scoped.Y:45:8
+   |
+45 |    let make = define lambda function(cls, n): { return cls(n) }
+   |        ^^^^ only read
+   = help: a variable that is only read can be `let const make = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const make`
+45 ~    let const make = define lambda function(cls, n): { return cls(n) }
+
+warning[W0044 never-changed]: 'peek' is never changed
+  --> imports_scoped.Y:52:11
+   |
+52 |       let peek = define lambda function(n): { return Box(n) }
+   |           ^^^^ only read
+   = help: a variable that is only read can be `let const peek = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const peek`
+52 ~       let const peek = define lambda function(n): { return Box(n) }
+
 warning[W0002 undefined-name]: 'Box' is not defined
   --> imports_scoped.Y:52:54
    |
@@ -19,6 +46,15 @@ warning[W0002 undefined-name]: 'imports_scoped_mod' is not defined
    |                   ^^^^^^^^^^^^^^^^^^ not found in this scope
    = help: define it with `let imports_scoped_mod = ...` before this line
 
+warning[W0044 never-changed]: 'later' is never changed
+  --> imports_scoped.Y:73:8
+   |
+73 |    let later = captured()
+   |        ^^^^^ only read
+   = help: a variable that is only read can be `let const later = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const later`
+73 ~    let const later = captured()
+
 warning[W0009 constant-condition]: this if condition is always true
   --> imports_scoped.Y:75:7
    |
@@ -33,7 +69,7 @@ warning[W0002 undefined-name]: 'Time' is not defined
    |                   ^^^^ not found in this scope
    = help: define it with `let Time = ...` before this line
 
-warning: imports_scoped.Y (5 warnings)
+warning: imports_scoped.Y (9 warnings)
 module body runs
 ConstError Cannot assign to const variable
 hi

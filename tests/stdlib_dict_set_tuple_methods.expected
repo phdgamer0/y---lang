@@ -1,3 +1,12 @@
+warning[W0044 never-changed]: 'x' is never changed
+ --> stdlib_dict_set_tuple_methods.Y:4:25
+  |
+4 | define function is_even(x): { return x % 2 == 0 }
+  |                         ^ only read
+  = help: write `const x` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const x`
+4 ~ define function is_even(const x): { return x % 2 == 0 }
+
 warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
  --> stdlib_dict_set_tuple_methods.Y:4:44
   |
@@ -7,7 +16,52 @@ warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
   = suggestion: compare the values with `===`
 4 ~ define function is_even(x): { return x % 2 === 0 }
 
-warning: stdlib_dict_set_tuple_methods.Y (1 warning)
+warning[W0044 never-changed]: 'a' is never changed
+ --> stdlib_dict_set_tuple_methods.Y:5:21
+  |
+5 | define function add(a, b): { return a + b }
+  |                     ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+5 ~ define function add(const a, b): { return a + b }
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> stdlib_dict_set_tuple_methods.Y:5:24
+  |
+5 | define function add(a, b): { return a + b }
+  |                        ^ only read
+  = help: write `const b` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const b`
+5 ~ define function add(a, const b): { return a + b }
+
+warning[W0044 never-changed]: 'x' is never changed
+ --> stdlib_dict_set_tuple_methods.Y:6:26
+  |
+6 | define function plus_one(x): { return x + 1 }
+  |                          ^ only read
+  = help: write `const x` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const x`
+6 ~ define function plus_one(const x): { return x + 1 }
+
+warning[W0044 never-changed]: 'r' is never changed
+  --> stdlib_dict_set_tuple_methods.Y:15:6
+   |
+15 |  let r = d.merge(m)
+   |      ^ only read
+   = help: a variable that is only read can be `let const r = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const r`
+15 ~  let const r = d.merge(m)
+
+warning[W0044 never-changed]: 'two' is never changed
+  --> stdlib_dict_set_tuple_methods.Y:46:6
+   |
+46 |  let two = define lambda function(k, v): { return v > 2 }
+   |      ^^^ only read
+   = help: a variable that is only read can be `let const two = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const two`
+46 ~  let const two = define lambda function(k, v): { return v > 2 }
+
+warning: stdlib_dict_set_tuple_methods.Y (7 warnings)
 1 26 4 26
 ["a", "b", "c", "x"] 10 5 4
 [("a", 1), ("c", 3), ("b", 42)] ["a", "b", "c"]

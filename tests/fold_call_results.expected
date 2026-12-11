@@ -1,3 +1,40 @@
+warning[W0044 never-changed]: 'BASE' is never changed
+  --> fold_call_results.Y:15:24
+   |
+15 | define function shadow(BASE): { return BASE + 1 }
+   |                        ^^^^ only read
+   = help: write `const BASE` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const BASE`
+15 ~ define function shadow(const BASE): { return BASE + 1 }
+
+warning[W0044 never-changed]: 'BASE' is never changed
+  --> fold_call_results.Y:16:28
+   |
+16 | define function shadow_acc(BASE): {
+   |                            ^^^^ only read
+   = help: write `const BASE` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const BASE`
+16 ~ define function shadow_acc(const BASE): {
+
+warning[W0044 never-changed]: 'r' is never changed
+  --> fold_call_results.Y:23:8
+   |
+23 |    let r = leak()
+   |        ^ only read
+   = help: a variable that is only read can be `let const r = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const r`
+23 ~    let const r = leak()
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> fold_call_results.Y:25:8
+   |
+25 |    let n = nested_leak()
+   |        ^ only read
+   = help: a variable that is only read can be `let const n = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const n`
+25 ~    let const n = nested_leak()
+
+warning: fold_call_results.Y (4 warnings)
 [] [1, 2] {:}
 NoType Reference
 NoType Reference

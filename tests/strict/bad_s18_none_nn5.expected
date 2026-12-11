@@ -1,0 +1,9 @@
+error[S0035 unsafe-narrowing]: 'head' cannot be narrowed by this test: it is a global, any function can change it, so its type could change behind the test
+  --> bad_s18_none_nn5.Y:14:12
+   |
+14 |    if head is not None: {
+   |            ^^ not a stable name
+   = help: bind the checked value with `as`: `if head is int as n:` and use n inside
+
+error: could not compile bad_s18_none_nn5.Y (1 error)
+rc=1

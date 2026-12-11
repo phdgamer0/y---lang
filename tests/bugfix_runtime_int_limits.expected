@@ -1,3 +1,49 @@
+warning[W0044 never-changed]: 'x' is never changed
+ --> bugfix_runtime_int_limits.Y:2:20
+  |
+2 | define function sq(x: int()): { return x * x }
+  |                    ^ only read
+  = help: write `const x` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const x`
+2 ~ define function sq(const x: int()): { return x * x }
+
+warning[W0044 never-changed]: 'x' is never changed
+ --> bugfix_runtime_int_limits.Y:4:22
+  |
+4 | define function wide(x: bigint()): { return x * x }
+  |                      ^ only read
+  = help: write `const x` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const x`
+4 ~ define function wide(const x: bigint()): { return x * x }
+
+warning[W0044 never-changed]: 'big' is never changed
+ --> bugfix_runtime_int_limits.Y:7:8
+  |
+7 |    let big = 9223372036854775807
+  |        ^^^ only read
+  = help: a variable that is only read can be `let const big = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const big`
+7 ~    let const big = 9223372036854775807
+
+warning[W0044 never-changed]: 'w' is never changed
+  --> bugfix_runtime_int_limits.Y:33:15
+   |
+33 |    try: { let w: int() = 92233720368547758070 println(w) } catch TypeError as e do: { println("big value", e.message) }
+   |               ^ only read
+   = help: a variable that is only read can be `let const w = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const w`
+33 ~    try: { let const w: int() = 92233720368547758070 println(w) } catch TypeError as e do: { println("big value", e.message) }
+
+warning[W0044 never-changed]: 'fits' is never changed
+  --> bugfix_runtime_int_limits.Y:34:8
+   |
+34 |    let fits: int() = u - u + 5
+   |        ^^^^ only read
+   = help: a variable that is only read can be `let const fits = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const fits`
+34 ~    let const fits: int() = u - u + 5
+
+warning: bugfix_runtime_int_limits.Y (5 warnings)
 9223372036854775807 -9223372036854775808 18446744073709551615
 := Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)
 9223372036854775808 9223372036854775807 0

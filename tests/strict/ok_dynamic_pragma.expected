@@ -1,3 +1,22 @@
+warning[W0044 never-changed]: 'x' is never changed
+ --> ok_dynamic_pragma.Y:3:23
+  |
+3 | define function twice(x): {
+  |                       ^ only read
+  = help: write `const x` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const x`
+3 ~ define function twice(const x): {
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> ok_dynamic_pragma.Y:7:8
+  |
+7 |    let a = twice(4)
+  |        ^ only read
+  = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const a`
+7 ~    let const a = twice(4)
+
+warning: ok_dynamic_pragma.Y (2 warnings)
 8 abab
 Program finished successfully in X seconds with code 0
 rc=0

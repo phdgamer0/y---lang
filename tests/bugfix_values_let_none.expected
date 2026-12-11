@@ -5,11 +5,20 @@ warning[W0003 shadowed-builtin]: 'None' hides the built-in of the same name
   |      ^^^^
   = help: rename it; while it exists, calls to the built-in 'None' reach this variable instead
 
+warning[W0044 never-changed]: 'None' is never changed
+ --> bugfix_values_let_none.Y:3:6
+  |
+3 |  let None = 3
+  |      ^^^^ only read
+  = help: a variable that is only read can be `let const None = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const None`
+3 ~  let const None = 3
+
 error[E0008 SyntaxError]: 'None' is a built-in value and cannot be redefined
  --> bugfix_values_let_none.Y:3:2
   |
 3 |  let None = 3
   |  ^^^
 
-error: could not compile bugfix_values_let_none.Y (1 error, 1 warning)
+error: could not compile bugfix_values_let_none.Y (1 error, 2 warnings)
 rc=1

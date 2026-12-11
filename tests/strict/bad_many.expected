@@ -30,6 +30,15 @@ error[S0005 missing-return-type]: 'cost' has no return type
    |                       ^^^^ no return type
    = help: write `-> T` after the parameters; a function that returns nothing is written `-> None`
 
+warning[W0044 never-changed]: 'qty' is never changed
+  --> bad_many.Y:11:28
+   |
+11 |       define function cost(qty): { return self.price * qty }
+   |                            ^^^ only read
+   = help: write `const qty` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const qty`
+11 ~       define function cost(const qty): { return self.price * qty }
+
 error[S0004 untyped-parameter]: parameter 'qty' of 'cost' has no type
   --> bad_many.Y:11:28
    |
@@ -76,5 +85,5 @@ error[S0011 delete-variable]: 'delete junk' leaves the name with no value: a str
    |           ^^^^
    = help: declare it `junk: T | None` and assign None to drop its value; `delete xs[i]` and `delete d[k]` stay allowed
 
-error: could not compile bad_many.Y (10 errors)
+error: could not compile bad_many.Y (10 errors, 1 warning)
 rc=1

@@ -1,3 +1,31 @@
+warning[W0044 never-changed]: 'b' is never changed
+  --> bugfix_parser_syntax.Y:10:8
+   |
+10 |    let b = 3
+   |        ^ only read
+   = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const b`
+10 ~    let const b = 3
+
+warning[W0044 never-changed]: 'c' is never changed
+  --> bugfix_parser_syntax.Y:11:8
+   |
+11 |    let c = 2
+   |        ^ only read
+   = help: a variable that is only read can be `let const c = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const c`
+11 ~    let const c = 2
+
+warning[W0044 never-changed]: 'r' is never changed
+  --> bugfix_parser_syntax.Y:39:8
+   |
+39 |    let r = 2 * (3 + 4) ** 2 // 7
+   |        ^ only read
+   = help: a variable that is only read can be `let const r = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const r`
+39 ~    let const r = 2 * (3 + 4) ** 2 // 7
+
+warning: bugfix_parser_syntax.Y (3 warnings)
 18 2 3 12
 true false
 -4 4

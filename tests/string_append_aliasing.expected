@@ -1,3 +1,12 @@
+warning[W0044 never-changed]: 't' is never changed
+ --> string_append_aliasing.Y:3:8
+  |
+3 |    let t = s
+  |        ^ only read
+  = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const t`
+3 ~    let const t = s
+
 warning[W0001 unused-variable]: 'u' is never read
  --> string_append_aliasing.Y:7:8
   |
@@ -7,7 +16,16 @@ warning[W0001 unused-variable]: 'u' is never read
   = suggestion: mark it as unused on purpose: `_u`
 7 ~    let _u = s + "c"
 
-warning: string_append_aliasing.Y (1 warning)
+warning[W0044 never-changed]: 'm' is never changed
+  --> string_append_aliasing.Y:10:8
+   |
+10 |    let m = l[0]
+   |        ^ only read
+   = help: a variable that is only read can be `let const m = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const m`
+10 ~    let const m = l[0]
+
+warning: string_append_aliasing.Y (3 warnings)
 a
 ab
 ab

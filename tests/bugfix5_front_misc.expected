@@ -1,3 +1,13 @@
+warning[W0044 never-changed]: 'd' is never changed
+  --> bugfix5_front_misc.Y:16:8
+   |
+16 |    let d = {1: "a", 1.0: "b"}
+   |        ^ only read
+   = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const d`
+16 ~    let const d = {1: "a", 1.0: "b"}
+
+warning: bugfix5_front_misc.Y (1 warning)
 10000000000000000000 -10000000000000000000 3
 inf: Floor division result is inf, which is not an int
 slice: Slice bounds and steps must be int, got string()

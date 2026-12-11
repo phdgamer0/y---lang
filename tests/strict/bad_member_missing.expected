@@ -30,6 +30,15 @@ error[S0027 no-signature]: 'Math.Sqrtt' has no strict signature yet
 13 |    println(p.y, p.nrom(), [1].appnd(2), "a".nope(), Math.Sqrtt(4))
    |                                                          ^^^^^ no signature
 
+warning[W0044 never-changed]: 'n' is never changed
+  --> bad_member_missing.Y:14:8
+   |
+14 |    let n := 5
+   |        ^ only read
+   = help: a variable that is only read can be `let const n = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const n`
+14 ~    let const n := 5
+
 error[S0020 no-such-member]: a int has no field 'length'
   --> bad_member_missing.Y:15:14
    |
@@ -37,5 +46,5 @@ error[S0020 no-such-member]: a int has no field 'length'
    |              ^^^^^^ int
    = help: built-in types have methods, not fields: call `length()` if it is one
 
-error: could not compile bad_member_missing.Y (6 errors)
+error: could not compile bad_member_missing.Y (6 errors, 1 warning)
 rc=1

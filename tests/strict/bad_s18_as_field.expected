@@ -1,0 +1,9 @@
+error[S0036 narrow-alias]: `as @n` needs a plain local variable, found a field or an element
+  --> bad_s18_as_field.Y:11:8
+   |
+11 |    if b.v is int as @n: {
+   |        ^ not a local
+   = help: copy it instead (`as n`), or bind the local first: `let t = ...`
+
+error: could not compile bad_s18_as_field.Y (1 error)
+rc=1

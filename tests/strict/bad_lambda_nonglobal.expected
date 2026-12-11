@@ -7,6 +7,15 @@ warning[W0001 unused-variable]: 'k' is never read
   = suggestion: mark it as unused on purpose: `_k`
 3 ~    let _k := 3
 
+warning[W0044 never-changed]: 'add' is never changed
+ --> bad_lambda_nonglobal.Y:4:8
+  |
+4 |    let add := define lambda function(a: int) -> int: { return a + k }
+  |        ^^^ only read
+  = help: a variable that is only read can be `let const add = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const add`
+4 ~    let const add := define lambda function(a: int) -> int: { return a + k }
+
 warning[W0002 undefined-name]: 'k' is not defined
  --> bad_lambda_nonglobal.Y:4:67
   |
@@ -21,5 +30,5 @@ error[S0018 unknown-name]: 'k' is not defined
   |                                                                   ^ not declared
   = help: declare it first: `let k := ...`
 
-error: could not compile bad_lambda_nonglobal.Y (1 error, 2 warnings)
+error: could not compile bad_lambda_nonglobal.Y (1 error, 3 warnings)
 rc=1

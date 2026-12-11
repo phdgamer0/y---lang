@@ -1,0 +1,18 @@
+warning[W0044 never-changed]: 'k' is never changed
+ --> bad_s18_none_nn2.Y:6:27
+  |
+6 |       define function get(k: int) -> int: { return self.value + k }
+  |                           ^ only read
+  = help: write `const k` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const k`
+6 ~       define function get(const k: int) -> int: { return self.value + k }
+
+error[S0035 unsafe-narrowing]: 'x' cannot be narrowed by this test: a reference to it is taken in this function (`@x`), so its type could change behind the test
+  --> bad_s18_none_nn2.Y:15:9
+   |
+15 |    if x is not None: {
+   |         ^^ not a stable name
+   = help: bind the checked value with `as`: `if x is int as n:` and use n inside
+
+error: could not compile bad_s18_none_nn2.Y (1 error, 1 warning)
+rc=1

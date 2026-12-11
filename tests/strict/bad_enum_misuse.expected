@@ -10,6 +10,24 @@ error[S0019 bad-call]: Enum.names() takes 0 arguments, got 1
 10 |    println(Color.BLUE, Color.names(1))
    |                              ^^^^^
 
+warning[W0044 never-changed]: 'c' is never changed
+  --> bad_enum_misuse.Y:11:8
+   |
+11 |    let c: int = Color.RED
+   |        ^ only read
+   = help: a variable that is only read can be `let const c = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const c`
+11 ~    let const c: int = Color.RED
+
+warning[W0044 never-changed]: 's' is never changed
+  --> bad_enum_misuse.Y:12:8
+   |
+12 |    let s: str = Color.GREEN
+   |        ^ only read
+   = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const s`
+12 ~    let const s: str = Color.GREEN
+
 error[S0017 type-mismatch]: cannot initialise 's': found Color, expected str
   --> bad_enum_misuse.Y:12:22
    |
@@ -23,5 +41,5 @@ error[S0019 bad-call]: the enum 'Color' cannot be created: its members are `Colo
 13 |    println(c, s, Color())
    |                  ^^^^^ enum
 
-error: could not compile bad_enum_misuse.Y (4 errors)
+error: could not compile bad_enum_misuse.Y (4 errors, 2 warnings)
 rc=1

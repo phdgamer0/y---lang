@@ -1,3 +1,12 @@
+warning[W0044 never-changed]: 'total' is never changed
+ --> bugfix_diag_assign_undeclared.Y:3:8
+  |
+3 |    let total = 1
+  |        ^^^^^ only read
+  = help: a variable that is only read can be `let const total = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const total`
+3 ~    let const total = 1
+
 warning[W0002 undefined-name]: 'totl' is not defined
  --> bugfix_diag_assign_undeclared.Y:4:4
   |
@@ -7,7 +16,7 @@ warning[W0002 undefined-name]: 'totl' is not defined
   = suggestion: rename it to `total`
 4 ~    total = 5
 
-warning: bugfix_diag_assign_undeclared.Y (1 warning)
+warning: bugfix_diag_assign_undeclared.Y (2 warnings)
 error[E0013 NameError]: Undefined variable 'totl'
  --> bugfix_diag_assign_undeclared.Y:4:4  in main()
   |

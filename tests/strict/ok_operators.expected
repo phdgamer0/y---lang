@@ -1,3 +1,616 @@
+warning[W0044 never-changed]: 'label' is never changed
+ --> ok_operators.Y:3:22
+  |
+3 | define function show(label: str, v: int) -> None: { println(label, v) }
+  |                      ^^^^^ only read
+  = help: write `const label` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const label`
+3 ~ define function show(const label: str, v: int) -> None: { println(label, v) }
+
+warning[W0044 never-changed]: 'v' is never changed
+ --> ok_operators.Y:3:34
+  |
+3 | define function show(label: str, v: int) -> None: { println(label, v) }
+  |                                  ^ only read
+  = help: write `const v` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const v`
+3 ~ define function show(label: str, const v: int) -> None: { println(label, v) }
+
+warning[W0044 never-changed]: 'o' is never changed
+  --> ok_operators.Y:10:32
+   |
+10 |       define function __plus__(o: Vec) -> Vec: { return Vec(self.x + o.x, self.y + o.y) }
+   |                                ^ only read
+   = help: write `const o` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const o`
+10 ~       define function __plus__(const o: Vec) -> Vec: { return Vec(self.x + o.x, self.y + o.y) }
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> ok_operators.Y:11:33
+   |
+11 |       define function __times__(k: int) -> Vec: { return Vec(self.x * k, self.y * k) }
+   |                                 ^ only read
+   = help: write `const k` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const k`
+11 ~       define function __times__(const k: int) -> Vec: { return Vec(self.x * k, self.y * k) }
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> ok_operators.Y:12:35
+   |
+12 |       define function __r_times__(k: int) -> Vec: { return Vec(self.x * k, self.y * k) }
+   |                                   ^ only read
+   = help: write `const k` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const k`
+12 ~       define function __r_times__(const k: int) -> Vec: { return Vec(self.x * k, self.y * k) }
+
+warning[W0044 never-changed]: 'o' is never changed
+  --> ok_operators.Y:14:32
+   |
+14 |       define function __less__(o: Vec) -> bool: { return self.x < o.x }
+   |                                ^ only read
+   = help: write `const o` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const o`
+14 ~       define function __less__(const o: Vec) -> bool: { return self.x < o.x }
+
+warning[W0044 never-changed]: 'a' is never changed
+  --> ok_operators.Y:21:8
+   |
+21 |    let a: int = 7
+   |        ^ only read
+   = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const a`
+21 ~    let const a: int = 7
+
+warning[W0044 never-changed]: 'b' is never changed
+  --> ok_operators.Y:22:8
+   |
+22 |    let b: int = 2
+   |        ^ only read
+   = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const b`
+22 ~    let const b: int = 2
+
+warning[W0044 never-changed]: 'f' is never changed
+  --> ok_operators.Y:23:8
+   |
+23 |    let f: float = 2.5
+   |        ^ only read
+   = help: a variable that is only read can be `let const f = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const f`
+23 ~    let const f: float = 2.5
+
+warning[W0044 never-changed]: 's' is never changed
+  --> ok_operators.Y:24:8
+   |
+24 |    let s: str = "ab"
+   |        ^ only read
+   = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const s`
+24 ~    let const s: str = "ab"
+
+warning[W0044 never-changed]: 'big' is never changed
+  --> ok_operators.Y:25:8
+   |
+25 |    let big: bigint = 10
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const big = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const big`
+25 ~    let const big: bigint = 10
+
+warning[W0044 never-changed]: 'flag' is never changed
+  --> ok_operators.Y:26:8
+   |
+26 |    let flag: bool = true
+   |        ^^^^ only read
+   = help: a variable that is only read can be `let const flag = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const flag`
+26 ~    let const flag: bool = true
+
+warning[W0044 never-changed]: 'xs' is never changed
+  --> ok_operators.Y:27:8
+   |
+27 |    let xs: list[int] = [1, 2]
+   |        ^^ only read
+   = help: a variable that is only read can be `let const xs = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const xs`
+27 ~    let const xs: list[int] = [1, 2]
+
+warning[W0044 never-changed]: 't' is never changed
+  --> ok_operators.Y:28:8
+   |
+28 |    let t: tuple[int, str] = (1, "a")
+   |        ^ only read
+   = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const t`
+28 ~    let const t: tuple[int, str] = (1, "a")
+
+warning[W0044 never-changed]: 'st' is never changed
+  --> ok_operators.Y:29:8
+   |
+29 |    let st: set[int] = {1, 2}
+   |        ^^ only read
+   = help: a variable that is only read can be `let const st = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const st`
+29 ~    let const st: set[int] = {1, 2}
+
+warning[W0044 never-changed]: 'i1' is never changed
+  --> ok_operators.Y:31:8
+   |
+31 |    let i1 := a + b
+   |        ^^ only read
+   = help: a variable that is only read can be `let const i1 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const i1`
+31 ~    let const i1 := a + b
+
+warning[W0044 never-changed]: 'i2' is never changed
+  --> ok_operators.Y:32:8
+   |
+32 |    let i2 := a - b * 2
+   |        ^^ only read
+   = help: a variable that is only read can be `let const i2 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const i2`
+32 ~    let const i2 := a - b * 2
+
+warning[W0044 never-changed]: 'i3' is never changed
+  --> ok_operators.Y:33:8
+   |
+33 |    let i3 := a // b
+   |        ^^ only read
+   = help: a variable that is only read can be `let const i3 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const i3`
+33 ~    let const i3 := a // b
+
+warning[W0044 never-changed]: 'i4' is never changed
+  --> ok_operators.Y:34:8
+   |
+34 |    let i4 := a % b
+   |        ^^ only read
+   = help: a variable that is only read can be `let const i4 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const i4`
+34 ~    let const i4 := a % b
+
+warning[W0044 never-changed]: 'i5' is never changed
+  --> ok_operators.Y:35:8
+   |
+35 |    let i5 := a ** 2
+   |        ^^ only read
+   = help: a variable that is only read can be `let const i5 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const i5`
+35 ~    let const i5 := a ** 2
+
+warning[W0044 never-changed]: 'i6' is never changed
+  --> ok_operators.Y:36:8
+   |
+36 |    let i6 := a << 2
+   |        ^^ only read
+   = help: a variable that is only read can be `let const i6 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const i6`
+36 ~    let const i6 := a << 2
+
+warning[W0044 never-changed]: 'i7' is never changed
+  --> ok_operators.Y:37:8
+   |
+37 |    let i7 := a >> 1
+   |        ^^ only read
+   = help: a variable that is only read can be `let const i7 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const i7`
+37 ~    let const i7 := a >> 1
+
+warning[W0044 never-changed]: 'i8' is never changed
+  --> ok_operators.Y:38:8
+   |
+38 |    let i8 := a && b
+   |        ^^ only read
+   = help: a variable that is only read can be `let const i8 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const i8`
+38 ~    let const i8 := a && b
+
+warning[W0044 never-changed]: 'f1' is never changed
+  --> ok_operators.Y:39:8
+   |
+39 |    let f1 := a / b
+   |        ^^ only read
+   = help: a variable that is only read can be `let const f1 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const f1`
+39 ~    let const f1 := a / b
+
+warning[W0044 never-changed]: 'f2' is never changed
+  --> ok_operators.Y:40:8
+   |
+40 |    let f2 := a + f
+   |        ^^ only read
+   = help: a variable that is only read can be `let const f2 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const f2`
+40 ~    let const f2 := a + f
+
+warning[W0044 never-changed]: 'f3' is never changed
+  --> ok_operators.Y:41:8
+   |
+41 |    let f3 := f * 2
+   |        ^^ only read
+   = help: a variable that is only read can be `let const f3 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const f3`
+41 ~    let const f3 := f * 2
+
+warning[W0044 never-changed]: 'f4' is never changed
+  --> ok_operators.Y:42:8
+   |
+42 |    let f4 := f % 2
+   |        ^^ only read
+   = help: a variable that is only read can be `let const f4 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const f4`
+42 ~    let const f4 := f % 2
+
+warning[W0044 never-changed]: 'f5' is never changed
+  --> ok_operators.Y:43:8
+   |
+43 |    let f5 := f ** 2
+   |        ^^ only read
+   = help: a variable that is only read can be `let const f5 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const f5`
+43 ~    let const f5 := f ** 2
+
+warning[W0044 never-changed]: 'f6' is never changed
+  --> ok_operators.Y:44:8
+   |
+44 |    let f6 := a ** -1
+   |        ^^ only read
+   = help: a variable that is only read can be `let const f6 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const f6`
+44 ~    let const f6 := a ** -1
+
+warning[W0044 never-changed]: 'i9' is never changed
+  --> ok_operators.Y:45:8
+   |
+45 |    let i9 := f // b
+   |        ^^ only read
+   = help: a variable that is only read can be `let const i9 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const i9`
+45 ~    let const i9 := f // b
+
+warning[W0044 never-changed]: 'g1' is never changed
+  --> ok_operators.Y:46:8
+   |
+46 |    let g1 := big + a
+   |        ^^ only read
+   = help: a variable that is only read can be `let const g1 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const g1`
+46 ~    let const g1 := big + a
+
+warning[W0044 never-changed]: 'g2' is never changed
+  --> ok_operators.Y:47:8
+   |
+47 |    let g2 := a * big
+   |        ^^ only read
+   = help: a variable that is only read can be `let const g2 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const g2`
+47 ~    let const g2 := a * big
+
+warning[W0044 never-changed]: 'g3' is never changed
+  --> ok_operators.Y:48:8
+   |
+48 |    let g3 := big // b
+   |        ^^ only read
+   = help: a variable that is only read can be `let const g3 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const g3`
+48 ~    let const g3 := big // b
+
+warning[W0044 never-changed]: 'g4' is never changed
+  --> ok_operators.Y:49:8
+   |
+49 |    let g4 := big / a
+   |        ^^ only read
+   = help: a variable that is only read can be `let const g4 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const g4`
+49 ~    let const g4 := big / a
+
+warning[W0044 never-changed]: 'g5' is never changed
+  --> ok_operators.Y:50:8
+   |
+50 |    let g5 := big + f
+   |        ^^ only read
+   = help: a variable that is only read can be `let const g5 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const g5`
+50 ~    let const g5 := big + f
+
+warning[W0044 never-changed]: 's1' is never changed
+  --> ok_operators.Y:51:8
+   |
+51 |    let s1 := s + "c"
+   |        ^^ only read
+   = help: a variable that is only read can be `let const s1 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const s1`
+51 ~    let const s1 := s + "c"
+
+warning[W0044 never-changed]: 's2' is never changed
+  --> ok_operators.Y:52:8
+   |
+52 |    let s2 := s + 1
+   |        ^^ only read
+   = help: a variable that is only read can be `let const s2 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const s2`
+52 ~    let const s2 := s + 1
+
+warning[W0044 never-changed]: 's3' is never changed
+  --> ok_operators.Y:53:8
+   |
+53 |    let s3 := 1 + s
+   |        ^^ only read
+   = help: a variable that is only read can be `let const s3 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const s3`
+53 ~    let const s3 := 1 + s
+
+warning[W0044 never-changed]: 's4' is never changed
+  --> ok_operators.Y:54:8
+   |
+54 |    let s4 := s * 3
+   |        ^^ only read
+   = help: a variable that is only read can be `let const s4 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const s4`
+54 ~    let const s4 := s * 3
+
+warning[W0044 never-changed]: 's5' is never changed
+  --> ok_operators.Y:55:8
+   |
+55 |    let s5 := s + xs
+   |        ^^ only read
+   = help: a variable that is only read can be `let const s5 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const s5`
+55 ~    let const s5 := s + xs
+
+warning[W0044 never-changed]: 'l1' is never changed
+  --> ok_operators.Y:56:8
+   |
+56 |    let l1 := xs + [3]
+   |        ^^ only read
+   = help: a variable that is only read can be `let const l1 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const l1`
+56 ~    let const l1 := xs + [3]
+
+warning[W0044 never-changed]: 'l2' is never changed
+  --> ok_operators.Y:57:8
+   |
+57 |    let l2 := xs * 2
+   |        ^^ only read
+   = help: a variable that is only read can be `let const l2 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const l2`
+57 ~    let const l2 := xs * 2
+
+warning[W0044 never-changed]: 't1' is never changed
+  --> ok_operators.Y:58:8
+   |
+58 |    let t1 := t + (2.5,)
+   |        ^^ only read
+   = help: a variable that is only read can be `let const t1 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const t1`
+58 ~    let const t1 := t + (2.5,)
+
+warning[W0044 never-changed]: 'st1' is never changed
+  --> ok_operators.Y:59:8
+   |
+59 |    let st1 := st - {1}
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const st1 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const st1`
+59 ~    let const st1 := st - {1}
+
+warning[W0044 never-changed]: 'b1' is never changed
+  --> ok_operators.Y:60:8
+   |
+60 |    let b1 := a < b
+   |        ^^ only read
+   = help: a variable that is only read can be `let const b1 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const b1`
+60 ~    let const b1 := a < b
+
+warning[W0044 never-changed]: 'b2' is never changed
+  --> ok_operators.Y:61:8
+   |
+61 |    let b2 := s < "b"
+   |        ^^ only read
+   = help: a variable that is only read can be `let const b2 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const b2`
+61 ~    let const b2 := s < "b"
+
+warning[W0044 never-changed]: 'b3' is never changed
+  --> ok_operators.Y:62:8
+   |
+62 |    let b3 := flag < true
+   |        ^^ only read
+   = help: a variable that is only read can be `let const b3 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const b3`
+62 ~    let const b3 := flag < true
+
+warning[W0044 never-changed]: 'b4' is never changed
+  --> ok_operators.Y:63:8
+   |
+63 |    let b4 := a === b
+   |        ^^ only read
+   = help: a variable that is only read can be `let const b4 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const b4`
+63 ~    let const b4 := a === b
+
+warning[W0044 never-changed]: 'b5' is never changed
+  --> ok_operators.Y:64:8
+   |
+64 |    let b5 := a == f
+   |        ^^ only read
+   = help: a variable that is only read can be `let const b5 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const b5`
+64 ~    let const b5 := a == f
+
+warning[W0044 never-changed]: 'b6' is never changed
+  --> ok_operators.Y:65:8
+   |
+65 |    let b6 := a is in xs
+   |        ^^ only read
+   = help: a variable that is only read can be `let const b6 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const b6`
+65 ~    let const b6 := a is in xs
+
+warning[W0044 never-changed]: 'b7' is never changed
+  --> ok_operators.Y:66:8
+   |
+66 |    let b7 := "a" is in s
+   |        ^^ only read
+   = help: a variable that is only read can be `let const b7 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const b7`
+66 ~    let const b7 := "a" is in s
+
+warning[W0044 never-changed]: 'b8' is never changed
+  --> ok_operators.Y:67:8
+   |
+67 |    let b8 := !a
+   |        ^^ only read
+   = help: a variable that is only read can be `let const b8 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const b8`
+67 ~    let const b8 := !a
+
+warning[W0044 never-changed]: 'b9' is never changed
+  --> ok_operators.Y:68:8
+   |
+68 |    let b9 := xs < [1, 2, 3]
+   |        ^^ only read
+   = help: a variable that is only read can be `let const b9 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const b9`
+68 ~    let const b9 := xs < [1, 2, 3]
+
+warning[W0044 never-changed]: 'b10' is never changed
+  --> ok_operators.Y:69:8
+   |
+69 |    let b10 := t < (2, "b")
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const b10 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const b10`
+69 ~    let const b10 := t < (2, "b")
+
+warning[W0044 never-changed]: 'n1' is never changed
+  --> ok_operators.Y:70:8
+   |
+70 |    let n1 := -a
+   |        ^^ only read
+   = help: a variable that is only read can be `let const n1 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const n1`
+70 ~    let const n1 := -a
+
+warning[W0044 never-changed]: 'n2' is never changed
+  --> ok_operators.Y:71:8
+   |
+71 |    let n2 := -f
+   |        ^^ only read
+   = help: a variable that is only read can be `let const n2 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const n2`
+71 ~    let const n2 := -f
+
+warning[W0044 never-changed]: 'n3' is never changed
+  --> ok_operators.Y:72:8
+   |
+72 |    let n3 := -flag
+   |        ^^ only read
+   = help: a variable that is only read can be `let const n3 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const n3`
+72 ~    let const n3 := -flag
+
+warning[W0044 never-changed]: 'n4' is never changed
+  --> ok_operators.Y:73:8
+   |
+73 |    let n4 := !!a
+   |        ^^ only read
+   = help: a variable that is only read can be `let const n4 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const n4`
+73 ~    let const n4 := !!a
+
+warning[W0044 never-changed]: 'n5' is never changed
+  --> ok_operators.Y:74:8
+   |
+74 |    let n5 := flag + flag
+   |        ^^ only read
+   = help: a variable that is only read can be `let const n5 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const n5`
+74 ~    let const n5 := flag + flag
+
+warning[W0044 never-changed]: 'c1' is never changed
+  --> ok_operators.Y:75:8
+   |
+75 |    let c1: int | float = a and f
+   |        ^^ only read
+   = help: a variable that is only read can be `let const c1 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const c1`
+75 ~    let const c1: int | float = a and f
+
+warning[W0044 never-changed]: 'c2' is never changed
+  --> ok_operators.Y:76:8
+   |
+76 |    let c2: int | bool = flag or a
+   |        ^^ only read
+   = help: a variable that is only read can be `let const c2 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const c2`
+76 ~    let const c2: int | bool = flag or a
+
+warning[W0044 never-changed]: 'c3' is never changed
+  --> ok_operators.Y:77:8
+   |
+77 |    let c3 := a xor b
+   |        ^^ only read
+   = help: a variable that is only read can be `let const c3 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const c3`
+77 ~    let const c3 := a xor b
+
+warning[W0044 never-changed]: 'u1' is never changed
+  --> ok_operators.Y:78:8
+   |
+78 |    let u1 := a & b
+   |        ^^ only read
+   = help: a variable that is only read can be `let const u1 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const u1`
+78 ~    let const u1 := a & b
+
+warning[W0044 never-changed]: 'v1' is never changed
+  --> ok_operators.Y:79:8
+   |
+79 |    let v1 := Vec(1, 2) + Vec(3, 4)
+   |        ^^ only read
+   = help: a variable that is only read can be `let const v1 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const v1`
+79 ~    let const v1 := Vec(1, 2) + Vec(3, 4)
+
+warning[W0044 never-changed]: 'v2' is never changed
+  --> ok_operators.Y:80:8
+   |
+80 |    let v2 := Vec(1, 2) * 3
+   |        ^^ only read
+   = help: a variable that is only read can be `let const v2 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const v2`
+80 ~    let const v2 := Vec(1, 2) * 3
+
+warning[W0044 never-changed]: 'v3' is never changed
+  --> ok_operators.Y:81:8
+   |
+81 |    let v3 := 3 * Vec(1, 2)
+   |        ^^ only read
+   = help: a variable that is only read can be `let const v3 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const v3`
+81 ~    let const v3 := 3 * Vec(1, 2)
+
+warning[W0044 never-changed]: 'v4' is never changed
+  --> ok_operators.Y:82:8
+   |
+82 |    let v4 := -Vec(1, 2)
+   |        ^^ only read
+   = help: a variable that is only read can be `let const v4 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const v4`
+82 ~    let const v4 := -Vec(1, 2)
+
+warning[W0044 never-changed]: 'v5' is never changed
+  --> ok_operators.Y:83:8
+   |
+83 |    let v5 := Vec(1, 2) < Vec(2, 0)
+   |        ^^ only read
+   = help: a variable that is only read can be `let const v5 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const v5`
+83 ~    let const v5 := Vec(1, 2) < Vec(2, 0)
+
+warning: ok_operators.Y (68 warnings)
 integer integer integer integer integer integer integer integer
 float float float float float float integer
 integer integer integer float float

@@ -1378,6 +1378,8 @@ struct ConstLint {
 			d->written = true;
 	}
 	static Expr *root(Expr *e) {
+		while (e && e->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(e)->mode == CopyMode::DEEP)
+			return nullptr; // `($x).m()` works on a copy
 		while (e && (e->type == ExprType::INDEX || e->type == ExprType::GET || e->type == ExprType::OWNERSHIP || e->type == ExprType::METHOD_CALL))
 			e = e->type == ExprType::INDEX ? static_cast<IndexExpr *>(e)->base : e->type == ExprType::GET ? static_cast<GetExpr *>(e)->object : e->type == ExprType::OWNERSHIP ? static_cast<OwnershipExpr *>(e)->expr : static_cast<MethodCallExpr *>(e)->object;
 		return e && e->type == ExprType::VAR ? e : nullptr;

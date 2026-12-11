@@ -1,3 +1,49 @@
+warning[W0044 never-changed]: 'o' is never changed
+  --> bugfix2_classes_dunders.Y:21:35
+   |
+21 |       define function __r_minus__(o): { return "r_minus " + string(o) }
+   |                                   ^ only read
+   = help: write `const o` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const o`
+21 ~       define function __r_minus__(const o): { return "r_minus " + string(o) }
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> bugfix2_classes_dunders.Y:34:27
+   |
+34 |       define function two(x, y): { return x + y }
+   |                           ^ only read
+   = help: write `const x` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const x`
+34 ~       define function two(const x, y): { return x + y }
+
+warning[W0044 never-changed]: 'y' is never changed
+  --> bugfix2_classes_dunders.Y:34:30
+   |
+34 |       define function two(x, y): { return x + y }
+   |                              ^ only read
+   = help: write `const y` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const y`
+34 ~       define function two(x, const y): { return x + y }
+
+warning[W0044 never-changed]: 's' is never changed
+  --> bugfix2_classes_dunders.Y:55:8
+   |
+55 |    let s = Sig(true)
+   |        ^ only read
+   = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const s`
+55 ~    let const s = Sig(true)
+
+warning[W0044 never-changed]: 't' is never changed
+  --> bugfix2_classes_dunders.Y:68:8
+   |
+68 |    let t = Text()
+   |        ^ only read
+   = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const t`
+68 ~    let const t = Text()
+
+warning: bugfix2_classes_dunders.Y (5 warnings)
 nand dunder nor dunder r_nand dunder r_nor dunder
 right side evaluated
 right side evaluated

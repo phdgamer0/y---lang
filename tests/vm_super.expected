@@ -1,3 +1,210 @@
+warning[W0044 never-changed]: 'a' is never changed
+  --> vm_super.Y:20:22
+   |
+20 | define function add2(a, b): { return a + b }
+   |                      ^ only read
+   = help: write `const a` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const a`
+20 ~ define function add2(const a, b): { return a + b }
+
+warning[W0044 never-changed]: 'b' is never changed
+  --> vm_super.Y:20:25
+   |
+20 | define function add2(a, b): { return a + b }
+   |                         ^ only read
+   = help: write `const b` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const b`
+20 ~ define function add2(a, const b): { return a + b }
+
+warning[W0044 never-changed]: 'a' is never changed
+  --> vm_super.Y:21:23
+   |
+21 | define function typed(a: int, b: int): { return a * b }
+   |                       ^ only read
+   = help: write `const a` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const a`
+21 ~ define function typed(const a: int, b: int): { return a * b }
+
+warning[W0044 never-changed]: 'b' is never changed
+  --> vm_super.Y:21:31
+   |
+21 | define function typed(a: int, b: int): { return a * b }
+   |                               ^ only read
+   = help: write `const b` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const b`
+21 ~ define function typed(a: int, const b: int): { return a * b }
+
+warning[W0044 never-changed]: 'a' is never changed
+  --> vm_super.Y:27:23
+   |
+27 | define function arith(a, b): {
+   |                       ^ only read
+   = help: write `const a` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const a`
+27 ~ define function arith(const a, b): {
+
+warning[W0044 never-changed]: 'b' is never changed
+  --> vm_super.Y:27:26
+   |
+27 | define function arith(a, b): {
+   |                          ^ only read
+   = help: write `const b` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const b`
+27 ~ define function arith(a, const b): {
+
+warning[W0044 never-changed]: 'a' is never changed
+  --> vm_super.Y:31:22
+   |
+31 | define function modk(a): { return a % 7 }
+   |                      ^ only read
+   = help: write `const a` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const a`
+31 ~ define function modk(const a): { return a % 7 }
+
+warning[W0044 never-changed]: 'a' is never changed
+  --> vm_super.Y:32:22
+   |
+32 | define function modl(a, b): { return a % b }
+   |                      ^ only read
+   = help: write `const a` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const a`
+32 ~ define function modl(const a, b): { return a % b }
+
+warning[W0044 never-changed]: 'b' is never changed
+  --> vm_super.Y:32:25
+   |
+32 | define function modl(a, b): { return a % b }
+   |                         ^ only read
+   = help: write `const b` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const b`
+32 ~ define function modl(a, const b): { return a % b }
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> vm_super.Y:34:8
+   |
+34 |    let x = 10
+   |        ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+34 ~    let const x = 10
+
+warning[W0044 never-changed]: 'y' is never changed
+  --> vm_super.Y:35:8
+   |
+35 |    let y = 3
+   |        ^ only read
+   = help: a variable that is only read can be `let const y = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const y`
+35 ~    let const y = 3
+
+warning[W0044 never-changed]: 'f' is never changed
+  --> vm_super.Y:38:8
+   |
+38 |    let f = 2.5
+   |        ^ only read
+   = help: a variable that is only read can be `let const f = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const f`
+38 ~    let const f = 2.5
+
+warning[W0044 never-changed]: 'g' is never changed
+  --> vm_super.Y:39:8
+   |
+39 |    let g = 0.5
+   |        ^ only read
+   = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const g`
+39 ~    let const g = 0.5
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> vm_super.Y:41:8
+   |
+41 |    let n = -7
+   |        ^ only read
+   = help: a variable that is only read can be `let const n = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const n`
+41 ~    let const n = -7
+
+warning[W0044 never-changed]: 'big' is never changed
+  --> vm_super.Y:46:8
+   |
+46 |    let big = 9223372036854775807
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const big = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const big`
+46 ~    let const big = 9223372036854775807
+
+warning[W0044 never-changed]: 'u' is never changed
+  --> vm_super.Y:51:8
+   |
+51 |    let u = 4611686018427387904
+   |        ^ only read
+   = help: a variable that is only read can be `let const u = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const u`
+51 ~    let const u = 4611686018427387904
+
+warning[W0044 never-changed]: 'm' is never changed
+  --> vm_super.Y:53:8
+   |
+53 |    let m = 3037000500
+   |        ^ only read
+   = help: a variable that is only read can be `let const m = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const m`
+53 ~    let const m = 3037000500
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> vm_super.Y:57:8
+   |
+57 |    let i = 3
+   |        ^ only read
+   = help: a variable that is only read can be `let const i = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const i`
+57 ~    let const i = 3
+
+warning[W0044 never-changed]: 'f' is never changed
+  --> vm_super.Y:58:8
+   |
+58 |    let f = 1.5
+   |        ^ only read
+   = help: a variable that is only read can be `let const f = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const f`
+58 ~    let const f = 1.5
+
+warning[W0044 never-changed]: 's' is never changed
+  --> vm_super.Y:60:8
+   |
+60 |    let s = "ab"
+   |        ^ only read
+   = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const s`
+60 ~    let const s = "ab"
+
+warning[W0044 never-changed]: 't' is never changed
+  --> vm_super.Y:61:8
+   |
+61 |    let t = "cd"
+   |        ^ only read
+   = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const t`
+61 ~    let const t = "cd"
+
+warning[W0044 never-changed]: 'l' is never changed
+  --> vm_super.Y:63:8
+   |
+63 |    let l = [1]
+   |        ^ only read
+   = help: a variable that is only read can be `let const l = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const l`
+63 ~    let const l = [1]
+
+warning[W0044 never-changed]: 'm' is never changed
+  --> vm_super.Y:64:8
+   |
+64 |    let m = [2]
+   |        ^ only read
+   = help: a variable that is only read can be `let const m = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const m`
+64 ~    let const m = [2]
+
 warning[W0030 division-by-zero]: division by zero
   --> vm_super.Y:68:21
    |
@@ -11,6 +218,42 @@ warning[W0030 division-by-zero]: division by zero
 71 |    try: { println(1.5 % 0.0) } catch Error as e do: { println(e.message, e.line, e.col) }
    |                       ^
    = help: this raises DivisionByZeroError every time it runs
+
+warning[W0044 never-changed]: 'a' is never changed
+  --> vm_super.Y:74:8
+   |
+74 |    let a = V(3)
+   |        ^ only read
+   = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const a`
+74 ~    let const a = V(3)
+
+warning[W0044 never-changed]: 'b' is never changed
+  --> vm_super.Y:75:8
+   |
+75 |    let b = V(9)
+   |        ^ only read
+   = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const b`
+75 ~    let const b = V(9)
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> vm_super.Y:78:8
+   |
+78 |    let k = 4
+   |        ^ only read
+   = help: a variable that is only read can be `let const k = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const k`
+78 ~    let const k = 4
+
+warning[W0044 never-changed]: 'd' is never changed
+  --> vm_super.Y:89:8
+   |
+89 |    let d = 2
+   |        ^ only read
+   = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const d`
+89 ~    let const d = 2
 
 warning[W0039 const-reassignment]: 'c' is const and cannot be assigned
   --> vm_super.Y:91:15
@@ -26,6 +269,15 @@ warning[W0039 const-reassignment]: 'c' is const and cannot be assigned
    |             ^
    = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
 
+warning[W0044 never-changed]: 'i' is never changed
+  --> vm_super.Y:93:8
+   |
+93 |    for i in range(2) do: {
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+93 ~    for const i in range(2) do: {
+
 warning[W0039 const-reassignment]: 'c' is const and cannot be assigned
   --> vm_super.Y:94:18
    |
@@ -39,6 +291,114 @@ warning[W0039 const-reassignment]: 'f' is const and cannot be assigned
 98 |    try: { f = f * 2.0 } catch Error as e do: { println(e.message, e.line, e.col) }
    |               ^
    = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
+
+warning[W0044 never-changed]: 'i' is never changed
+   --> vm_super.Y:106:8
+    |
+106 |    for i in range(3) do: {
+    |        ^ only read
+    = help: write `for const i in ...`
+    = suggestion: make it const: `for const`
+106 ~    for const i in range(3) do: {
+
+warning[W0044 never-changed]: 'n' is never changed
+   --> vm_super.Y:129:8
+    |
+129 |    let n: int = 5
+    |        ^ only read
+    = help: a variable that is only read can be `let const n = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const n`
+129 ~    let const n: int = 5
+
+warning[W0044 never-changed]: 'i' is never changed
+   --> vm_super.Y:133:8
+    |
+133 |    for i in range(10) do: { tot = tot + i % 3 }
+    |        ^ only read
+    = help: write `for const i in ...`
+    = suggestion: make it const: `for const`
+133 ~    for const i in range(10) do: { tot = tot + i % 3 }
+
+warning[W0044 never-changed]: 'i' is never changed
+   --> vm_super.Y:148:8
+    |
+148 |    for i in range(4) do: { q = q + i }
+    |        ^ only read
+    = help: write `for const i in ...`
+    = suggestion: make it const: `for const`
+148 ~    for const i in range(4) do: { q = q + i }
+
+warning[W0044 never-changed]: 'i' is never changed
+   --> vm_super.Y:179:8
+    |
+179 |    for i in range(1000) do: { total = total + i % 7 }
+    |        ^ only read
+    = help: write `for const i in ...`
+    = suggestion: make it const: `for const`
+179 ~    for const i in range(1000) do: { total = total + i % 7 }
+
+warning[W0044 never-changed]: 'n' is never changed
+   --> vm_super.Y:182:8
+    |
+182 |    let n = 10
+    |        ^ only read
+    = help: a variable that is only read can be `let const n = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const n`
+182 ~    let const n = 10
+
+warning[W0044 never-changed]: 'a' is never changed
+   --> vm_super.Y:186:8
+    |
+186 |    for a in range(30) do: {
+    |        ^ only read
+    = help: write `for const a in ...`
+    = suggestion: make it const: `for const`
+186 ~    for const a in range(30) do: {
+
+warning[W0044 never-changed]: 'b' is never changed
+   --> vm_super.Y:187:11
+    |
+187 |       for b in range(30) do: {
+    |           ^ only read
+    = help: write `for const b in ...`
+    = suggestion: make it const: `for const`
+187 ~       for const b in range(30) do: {
+
+warning[W0044 never-changed]: 'k' is never changed
+   --> vm_super.Y:201:8
+    |
+201 |    for k in range(5) do: { xs.append(k * k) }
+    |        ^ only read
+    = help: write `for const k in ...`
+    = suggestion: make it const: `for const`
+201 ~    for const k in range(5) do: { xs.append(k * k) }
+
+warning[W0044 never-changed]: 'k' is never changed
+   --> vm_super.Y:203:8
+    |
+203 |    for k in range(5) do: { s = s + xs[k] }
+    |        ^ only read
+    = help: write `for const k in ...`
+    = suggestion: make it const: `for const`
+203 ~    for const k in range(5) do: { s = s + xs[k] }
+
+warning[W0044 never-changed]: 'k' is never changed
+   --> vm_super.Y:206:8
+    |
+206 |    for k in range(5) do: {
+    |        ^ only read
+    = help: write `for const k in ...`
+    = suggestion: make it const: `for const`
+206 ~    for const k in range(5) do: {
+
+warning[W0044 never-changed]: 'lim' is never changed
+   --> vm_super.Y:227:8
+    |
+227 |    let lim = 2.5
+    |        ^^^ only read
+    = help: a variable that is only read can be `let const lim = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const lim`
+227 ~    let const lim = 2.5
 
 warning[W0036 argument-count]: 'typed' is called with 1 argument, but it takes 2
    --> vm_super.Y:235:11
@@ -61,7 +421,25 @@ warning[W0002 undefined-name]: 'nosuch' is not defined
     |           ^^^^^^ not found in this scope
     = help: define it with `let nosuch = ...` before this line
 
-warning: vm_super.Y (9 warnings)
+warning[W0044 never-changed]: 'x' is never changed
+   --> vm_super.Y:253:23
+    |
+253 | define function other(x): { return x * 10 }
+    |                       ^ only read
+    = help: write `const x` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const x`
+253 ~ define function other(const x): { return x * 10 }
+
+warning[W0044 never-changed]: 'n' is never changed
+   --> vm_super.Y:254:22
+    |
+254 | define function deep(n): {
+    |                      ^ only read
+    = help: write `const n` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const n`
+254 ~ define function deep(const n): {
+
+warning: vm_super.Y (51 warnings)
 13 7 30 1 14 6 40 2 1
 false false true true false true false true false
 3.0 2.0 1.25 false true false 4.0 true

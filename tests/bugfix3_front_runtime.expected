@@ -1,9 +1,36 @@
+warning[W0044 never-changed]: 'd' is never changed
+ --> bugfix3_front_runtime.Y:2:9
+  |
+2 |     let d = {"a": 1, "b": 2, "a": 3}
+  |         ^ only read
+  = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const d`
+2 ~     let const d = {"a": 1, "b": 2, "a": 3}
+
 warning[W0029 duplicate-key]: key "a" appears twice in this literal
  --> bugfix3_front_runtime.Y:2:30
   |
 2 |     let d = {"a": 1, "b": 2, "a": 3}
   |                              ^^^
   = help: the later value replaces the earlier one; remove one of the two entries
+
+warning[W0044 never-changed]: 'i' is never changed
+ --> bugfix3_front_runtime.Y:4:16
+  |
+4 |     try: { for i in range(4) do: { skip 1.5
+  |                ^ only read
+  = help: write `for const i in ...`
+  = suggestion: make it const: `for const`
+4 ~     try: { for const i in range(4) do: { skip 1.5
+
+warning[W0044 never-changed]: 'g' is never changed
+ --> bugfix3_front_runtime.Y:8:9
+  |
+8 |     let g = 5
+  |         ^ only read
+  = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const g`
+8 ~     let const g = 5
 
 warning[W0001 unused-variable]: 'e' is never read
  --> bugfix3_front_runtime.Y:9:44
@@ -14,7 +41,7 @@ warning[W0001 unused-variable]: 'e' is never read
   = suggestion: mark it as unused on purpose: `_e`
 9 ~     try: { g() } catch NotCallableError as _e do: { println("not callable") }
 
-warning: bugfix3_front_runtime.Y (2 warnings)
+warning: bugfix3_front_runtime.Y (5 warnings)
 3
 skip amount must be an int, got float()
 Invalid literal for bigint(): 'x1'

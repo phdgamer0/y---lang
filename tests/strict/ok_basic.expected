@@ -1,3 +1,112 @@
+warning[W0044 never-changed]: 'greeting' is never changed
+ --> ok_basic.Y:4:5
+  |
+4 | let greeting: str = "hello"
+  |     ^^^^^^^^ only read
+  = help: a variable that is only read can be `let const greeting = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const greeting`
+4 ~ let const greeting: str = "hello"
+
+warning[W0044 never-changed]: 'counter' is never changed
+ --> ok_basic.Y:5:5
+  |
+5 | let counter := 0
+  |     ^^^^^^^ only read
+  = help: a variable that is only read can be `let const counter = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const counter`
+5 ~ let const counter := 0
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> ok_basic.Y:7:21
+  |
+7 | define function add(a: int, b: int) -> int: {
+  |                     ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+7 ~ define function add(const a: int, b: int) -> int: {
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> ok_basic.Y:7:29
+  |
+7 | define function add(a: int, b: int) -> int: {
+  |                             ^ only read
+  = help: write `const b` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const b`
+7 ~ define function add(a: int, const b: int) -> int: {
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> ok_basic.Y:13:8
+   |
+13 |    for x in xs do: {
+   |        ^ only read
+   = help: write `for const x in ...`
+   = suggestion: make it const: `for const`
+13 ~    for const x in xs do: {
+
+warning[W0044 never-changed]: 'word' is never changed
+  --> ok_basic.Y:19:24
+   |
+19 | define function repeat(word: str, times: int = 2) -> str: {
+   |                        ^^^^ only read
+   = help: write `const word` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const word`
+19 ~ define function repeat(const word: str, times: int = 2) -> str: {
+
+warning[W0044 never-changed]: 'times' is never changed
+  --> ok_basic.Y:19:35
+   |
+19 | define function repeat(word: str, times: int = 2) -> str: {
+   |                                   ^^^^^ only read
+   = help: write `const times` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const times`
+19 ~ define function repeat(word: str, const times: int = 2) -> str: {
+
+warning[W0044 never-changed]: 'label' is never changed
+  --> ok_basic.Y:36:22
+   |
+36 | define function show(label: str, value: float) -> None: {
+   |                      ^^^^^ only read
+   = help: write `const label` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const label`
+36 ~ define function show(const label: str, value: float) -> None: {
+
+warning[W0044 never-changed]: 'value' is never changed
+  --> ok_basic.Y:36:34
+   |
+36 | define function show(label: str, value: float) -> None: {
+   |                                  ^^^^^ only read
+   = help: write `const value` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const value`
+36 ~ define function show(label: str, const value: float) -> None: {
+
+warning[W0044 never-changed]: 'squares' is never changed
+  --> ok_basic.Y:46:8
+   |
+46 |    let squares: list[int] = [n * n for n in [1, 2, 3]]
+   |        ^^^^^^^ only read
+   = help: a variable that is only read can be `let const squares = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const squares`
+46 ~    let const squares: list[int] = [n * n for n in [1, 2, 3]]
+
+warning[W0044 never-changed]: 'tags' is never changed
+  --> ok_basic.Y:48:8
+   |
+48 |    let tags: set[str] = {"a", "b"}
+   |        ^^^^ only read
+   = help: a variable that is only read can be `let const tags = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const tags`
+48 ~    let const tags: set[str] = {"a", "b"}
+
+warning[W0044 never-changed]: 'p' is never changed
+  --> ok_basic.Y:50:8
+   |
+50 |    let p := mk_pair(1, "one")
+   |        ^ only read
+   = help: a variable that is only read can be `let const p = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const p`
+50 ~    let const p := mk_pair(1, "one")
+
+warning: ok_basic.Y (12 warnings)
 5 10 hello 0
 10
 abab xxx

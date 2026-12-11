@@ -1,3 +1,12 @@
+warning[W0044 never-changed]: 'greeting' is never changed
+ --> bugfix_driver_missing_main.Y:2:5
+  |
+2 | let greeting = "hello"
+  |     ^^^^^^^^ only read
+  = help: a variable that is only read can be `let const greeting = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const greeting`
+2 ~ let const greeting = "hello"
+
 warning[W0012 missing-main]: this program has no main() function
  --> bugfix_driver_missing_main.Y:3:17
   |
@@ -5,5 +14,5 @@ warning[W0012 missing-main]: this program has no main() function
   |                 ^^^^
   = help: 'Main' is not 'main': the name is lower case
 
-warning: bugfix_driver_missing_main.Y (1 warning)
+warning: bugfix_driver_missing_main.Y (2 warnings)
 rc=0

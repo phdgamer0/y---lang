@@ -5,6 +5,24 @@ warning[W0012 missing-main]: this program has no main() function
   | ^^^^^^
   = help: the program runs `define function main(): { ... }`; without it only the top-level declarations are executed
 
+warning[W0044 never-changed]: 'x' is never changed
+  --> bugfix_imports_mod_a.Y:17:24
+   |
+17 | define function square(x): { return x * x }
+   |                        ^ only read
+   = help: write `const x` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const x`
+17 ~ define function square(const x): { return x * x }
+
+warning[W0044 never-changed]: 'r' is never changed
+  --> bugfix_imports_mod_a.Y:23:24
+   |
+23 | define function circle(r): { return Math.PI * r * r }
+   |                        ^ only read
+   = help: write `const r` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const r`
+23 ~ define function circle(const r): { return Math.PI * r * r }
+
 warning[W0030 division-by-zero]: division by zero
   --> bugfix_imports_mod_a.Y:25:36
    |
@@ -12,5 +30,5 @@ warning[W0030 division-by-zero]: division by zero
    |                                    ^
    = help: this raises DivisionByZeroError every time it runs
 
-warning: bugfix_imports_mod_a.Y (2 warnings)
+warning: bugfix_imports_mod_a.Y (4 warnings)
 rc=0

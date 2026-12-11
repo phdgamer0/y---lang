@@ -1,3 +1,12 @@
+warning[W0044 never-changed]: 'k' is never changed
+ --> refs_functions.Y:3:25
+  |
+3 | define function rec(@n, k): { if k == 0: return n  n = n + k  return rec(@n, k-1) }
+  |                         ^ only read
+  = help: write `const k` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const k`
+3 ~ define function rec(@n, const k): { if k == 0: return n  n = n + k  return rec(@n, k-1) }
+
 warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
  --> refs_functions.Y:3:36
   |
@@ -7,6 +16,15 @@ warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
   = suggestion: compare the values with `===`
 3 ~ define function rec(@n, k): { if k === 0: return n  n = n + k  return rec(@n, k-1) }
 
+warning[W0044 never-changed]: 'r' is never changed
+ --> refs_functions.Y:9:7
+  |
+9 |   let r = dangling() println(r)
+  |       ^ only read
+  = help: a variable that is only read can be `let const r = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const r`
+9 ~   let const r = dangling() println(r)
+
 warning[W0002 undefined-name]: 's' is not defined
   --> refs_functions.Y:12:11
    |
@@ -14,7 +32,7 @@ warning[W0002 undefined-name]: 's' is not defined
    |           ^ not found in this scope
    = help: define it with `let s = ...` before this line
 
-warning: refs_functions.Y (2 warnings)
+warning: refs_functions.Y (4 warnings)
 [1, 2]
 55
 55
