@@ -1,0 +1,9 @@
+#mode=strict
+let g: int | None = 5
+define function bump() -> None: { g = None }
+define function main() -> None: {
+   if g is not None: {
+      bump()
+      println(g + 1)
+   }
+}

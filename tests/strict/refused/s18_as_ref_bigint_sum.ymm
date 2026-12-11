@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   let v: int | float = 5
+   if v is int as n: {
+      println(n)
+   }
+}

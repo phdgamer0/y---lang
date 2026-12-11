@@ -1,0 +1,44 @@
+#mode=strict
+define class Circle: {
+   #public:
+      let self.r: int = 0
+      define function __construct__(r: int) -> object: { self.r = r }
+      define function area() -> int: { return 3 * self.r * self.r }
+   #protected:
+   #private:
+}
+define class Square: {
+   #public:
+      let self.s: int = 0
+      define function __construct__(s: int) -> object: { self.s = s }
+      define function area() -> int: { return self.s * self.s }
+      define function grow() -> None: { self.s = self.s + 1 }
+   #protected:
+   #private:
+}
+define function describe(sh: Circle | Square | None) -> str: {
+   if sh is Circle as c: {
+      return "circle " + string(c.area())
+   } elif sh is Square as q: {
+      q.grow()
+      return "square " + string(q.area())
+   }
+   return "nothing"
+}
+define function main() -> None: {
+   let a: Circle | Square = Circle(2)
+   let b: Circle | Square | None = Square(3)
+   let n: Circle | Square | None = None
+   println(describe(a), describe(b), describe(n))
+   println(describe(b))
+   if b is Square as @sq: {
+      sq.s = 10
+   }
+   println(describe(b))
+   if a is Circle: {
+      println(a.area())
+   }
+   if b is not None as keep: {
+      println(describe(keep))
+   }
+}

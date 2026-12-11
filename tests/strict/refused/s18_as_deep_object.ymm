@@ -1,0 +1,27 @@
+#mode=strict
+define class Circle: {
+   #public:
+      let self.r: int = 0
+      define function __construct__(r: int) -> object: { self.r = r }
+   #protected:
+   #private:
+}
+define class Square: {
+   #public:
+      let self.s: int = 0
+      define function __construct__(s: int) -> object: { self.s = s }
+   #protected:
+   #private:
+}
+define class Big: inherits Square: {
+   #public:
+      define function __construct__(s: int) -> object: { super().__construct__(s) }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let a: Circle | Square = Circle(1)
+   if a is Circle as $c: {
+      println(c.r)
+   }
+}

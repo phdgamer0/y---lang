@@ -1,0 +1,15 @@
+#mode=strict
+define class Box: {
+   #public:
+      let self.v: int | str = 1
+      define function __construct__() -> object: { }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let b := Box()
+   if b.v is int as @n: {
+      n = 2
+   }
+   println(b.v)
+}

@@ -27,6 +27,17 @@ enum class K { I, F, B, S, N, LI, LF, LB, G, X, O, LO, NL, P, ER, D, T, SE, FN, 
 
 std::map<std::string, K> gEnumKind; // enum class -> the kind its members have at run time (int or str)
 std::set<std::string> gUserClasses; // classes the emitter compiles (filled before any type is looked at)
+std::map<std::string, std::vector<std::string>> gClassParents;
+bool classRelated(const std::string &a, const std::string &b) { // one descends from the other (or they are the same class)
+	std::function<bool(const std::string &, const std::string &, int)> up = [&](const std::string &x, const std::string &y, int d) {
+		if (x == y) return true;
+		auto it = gClassParents.find(x);
+		if (it == gClassParents.end() || d > 50) return false;
+		for (auto &p : it->second) if (up(p, y, d + 1)) return true;
+		return false;
+	};
+	return up(a, b, 0) || up(b, a, 0);
+}
 const SType *classOfType(TypeP t) { // the class a value of type t holds: `C` or `C | None`
 	if (!t) return nullptr;
 	if (t->k == TK::Class && gUserClasses.count(t->name)) return t;
@@ -53,6 +64,18 @@ bool dictCell(TypeP vt) {
 bool isScalarUnion(TypeP t) { // int, float, bool, str and None only, two or more of them (a std::variant, S17)
 	if (!t || t->k != TK::Union || t->args.size() < 2) return false;
 	for (auto *a : t->args) if (!(a->k == TK::Int || a->k == TK::Float || a->k == TK::Bool || a->k == TK::Str || a->k == TK::None)) return false;
+	return true;
+}
+bool isClassUnion(TypeP t) { // two or more user classes that are unrelated to each other, and maybe None (a std::variant of handles, S18)
+	if (!t || t->k != TK::Union) return false;
+	std::vector<TypeP> cs;
+	for (auto *a : t->args) {
+		if (a->k == TK::None) continue;
+		if (!(a->k == TK::Class && gUserClasses.count(a->name))) return false;
+		cs.push_back(a);
+	}
+	if (cs.size() < 2) return false;
+	for (size_t i = 0; i < cs.size(); i++) for (size_t j = i + 1; j < cs.size(); j++) if (classRelated(cs[i]->name, cs[j]->name)) return false;
 	return true;
 }
 bool bigT(TypeP t) { return t && t->k == TK::BigInt; }
@@ -82,7 +105,7 @@ K kindOf(TypeP t) {
 	case TK::None: return K::N;
 	case TK::Class: return classOfType(t) ? K::O : K::X;
 	case TK::Union: if (strictFloatBeforeInt() && hasMember(t, TK::Int) && hasMember(t, TK::Float)) return K::X; // the VM stores an int as a float there (written order, S17)
-		return classOfType(t) ? K::O : optInner(t) ? K::P : isNumUnion(t) ? K::NM : isScalarUnion(t) ? K::U : K::X;
+		return classOfType(t) ? K::O : optInner(t) ? K::P : isNumUnion(t) ? K::NM : (isScalarUnion(t) || isClassUnion(t)) ? K::U : K::X;
 	case TK::Enum: { auto it = gEnumKind.find(t->name); return it == gEnumKind.end() ? K::X : it->second; }
 	case TK::Func: {
 		if (!t->ret || bigT(t->ret)) return K::X;
@@ -144,7 +167,7 @@ std::string cppT(TypeP t) {
 		std::string r = "std::variant<";
 		for (size_t i = 0; i < t->args.size(); i++) {
 			TK a = t->args[i]->k;
-			r += (i ? ", " : "") + std::string(a == TK::Int ? "long long" : a == TK::Float ? "double" : a == TK::Bool ? "bool" : a == TK::Str ? "std::string" : "std::monostate");
+			r += (i ? ", " : "") + (a == TK::Class ? "ys::sp<C_" + t->args[i]->name + ">" : std::string(a == TK::Int ? "long long" : a == TK::Float ? "double" : a == TK::Bool ? "bool" : a == TK::Str ? "std::string" : "std::monostate"));
 		}
 		return r + ">";
 	}
@@ -704,6 +727,7 @@ public:
 				ci.decl = c;
 				ci.name = c->name;
 				gUserClasses.insert(c->name);
+				gClassParents[c->name] = c->parents;
 			}
 		std::map<std::string, size_t> classPos;
 		for (size_t k = 0; k < program.size(); k++) if (program[k]->type == StmtType::CLASS) classPos[static_cast<ClassStmt *>(program[k])->name] = k;
@@ -1158,6 +1182,7 @@ public:
 
 	bool run(const std::vector<Stmt *> &program0, const std::string &script, std::string &cpp) {
 		gUserClasses.clear();
+		gClassParents.clear();
 		gEnumKind.clear();
 		push(); // globals
 		loadModules(program0, 0, 0);
@@ -1928,6 +1953,16 @@ public:
 				return "ys::to_un_none<" + T + ">()";
 			}
 			if (e.k == K::P) return "ys::to_un<" + T + ">(" + e.c + ")";
+			if (e.k == K::O && isClassUnion(wty)) {
+				const SType *sc = classOfType(e.ty);
+				if (!sc) unsup("object of this type into a union", line, col);
+				TypeP mem = nullptr;
+				for (auto *m : wty->args) if (m->k == TK::Class && classRelated(m->name, sc->name)) mem = m;
+				if (!mem) unsup("object of another class into a union", line, col);
+				std::string P = altCpp(mem);
+				if (e.ty->k == TK::Union) { if (!hasMember(wty, TK::None)) unsup("a nullable object into a union without None", line, col); return "ys::to_un_obj<" + T + ", " + P + ">(" + e.c + ")"; }
+				return T + "(std::in_place_type<" + P + ">, " + e.c + ")";
+			}
 			if (e.big) unsup("bigint into a union of scalars", line, col);
 			auto in = [&](const char *ct, const std::string &v) { return T + "(std::in_place_type<" + ct + ">, " + v + ")"; };
 			if (e.k == K::I && hasMember(wty, TK::Int)) return in("long long", "(long long)(" + e.c + ")");
@@ -1948,7 +1983,7 @@ public:
 	std::string convE(Expr *x, K want, const Sink &sk, TypeP wty = nullptr) { return conv(ex(x), want, sk, x->line, x->col, wty); }
 
 	// ---- S18: type tests and `as` bindings on unions of scalars and optionals
-	static const char *altCpp(TypeP a) { return a->k == TK::Int ? "long long" : a->k == TK::Float ? "double" : a->k == TK::Bool ? "bool" : a->k == TK::Str ? "std::string" : "std::monostate"; }
+	static std::string altCpp(TypeP a) { return a->k == TK::Class ? "ys::sp<C_" + a->name + ">" : a->k == TK::Int ? "long long" : a->k == TK::Float ? "double" : a->k == TK::Bool ? "bool" : a->k == TK::Str ? "std::string" : "std::monostate"; }
 	std::set<LetStmt *> asElide; // an `as n` of a string that is never written, in a block where its source does not change: n is a const reference, not a copy
 	static bool tagKind(K k) { return k == K::U || k == K::P || k == K::NM || k == K::I || k == K::F || k == K::B || k == K::S || k == K::NL; }
 	// one tag test per member that passes: `v is int` on `int | str` is one std::holds_alternative
@@ -2020,7 +2055,8 @@ public:
 		TypeP st = src->sty, nt = l->sty;
 		if (!st || !nt) unsup("`as` binding without types", l->line, l->col);
 		K nk = kindOf(nt);
-		if (!(nk == K::I || nk == K::F || nk == K::B || nk == K::S || nk == K::U)) unsup("`as` binding of type " + nt->str(), l->line, l->col);
+		if (!(nk == K::I || nk == K::F || nk == K::B || nk == K::S || nk == K::U || nk == K::O)) unsup("`as` binding of type " + nt->str(), l->line, l->col);
+		if (val->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(val)->mode == CopyMode::DEEP && (nk == K::O || nk == K::U)) unsup("`as $n` of an object", l->line, l->col);
 		if (bigT(nt)) unsup("`as` binding of a bigint", l->line, l->col);
 		if (isRef && src->type != ExprType::VAR) unsup("`as @n` of a field or an element", l->line, l->col);
 		if (effectful(src) && src->type != ExprType::GET) unsup("`as` binding of a value with effects", l->line, l->col);
@@ -2029,7 +2065,8 @@ public:
 		bool lval = true;
 		if (L.k == K::U) {
 			if (nk == K::U) { if (isRef) unsup("`as @n` of a part of a union", l->line, l->col); get = "ys::un_narrow<" + cppT(nt) + ">(" + L.c + ")"; lval = false; }
-			else get = std::string("std::get<") + altCpp(nt) + ">(" + L.c + ")";
+			else if (nt->k == TK::Class || nk != K::U) get = "std::get<" + altCpp(nt) + ">(" + L.c + ")";
+			else unsup("`as` binding of this union", l->line, l->col);
 		} else if (L.k == K::P) {
 			if (nk == K::U || kindOf(st) != K::P) unsup("`as` binding of this optional", l->line, l->col);
 			get = "(*" + L.c + ")";
@@ -2293,7 +2330,7 @@ public:
 		case K::LO: case K::LI: case K::LF: case K::LB: case K::G: case K::D: case K::SE: return "(!(" + v.c + ").empty())";
 		case K::T: case K::FN: return "((void)(" + v.c + "), true)";
 		case K::NM: return "ys::ntruthy(" + v.c + ")";
-		case K::U: return "ys::utruthy(" + v.c + ")";
+		case K::U: if (isClassUnion(v.ty)) unsup("truthiness of a union of objects", 0, 0); return "ys::utruthy(" + v.c + ")";
 		default: unsup("truth value of this type", 0, 0);
 		}
 	}
@@ -3084,7 +3121,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			case K::T: return "ys::dfmt(" + v.c + ")";
 			case K::FN: return "ys::fmt_fn(" + v.c + ")";
 			case K::NM: return "ys::fmt_num(" + v.c + ")";
-			case K::U: return "ys::fmt_un(" + v.c + ")";
+			case K::U: if (isClassUnion(v.ty)) unsup("printing a union of objects", 0, 0); return "ys::fmt_un(" + v.c + ")";
 			case K::O: return "ys::fmt_o(" + v.c + ")";
 			case K::LO: return "ys::fmt_lo(" + v.c + ")";
 			case K::NL: return "std::string(\"None\")";
@@ -3146,7 +3183,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		case K::G: return "ys::vof(" + v.c + ")";
 		case K::T: return "ys::vof(" + v.c + ")";
 		case K::FN: return "ys::vfn(" + v.c + ")";
-		case K::NM: case K::U: return "ys::vof(" + v.c + ")";
+		case K::NM: case K::U: if (isClassUnion(v.ty)) unsup("a union of objects as a library argument", line, col); return "ys::vof(" + v.c + ")";
 		default: unsup("argument of this type for a library call", line, col);
 		}
 	}
@@ -3165,7 +3202,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		case K::LB: r.c = "ys::as_lb(" + v + ")"; break;
 		case K::G: r.c = "ys::from<" + cppT(t) + ">(" + v + ")"; break;
 		case K::NM: r.c = "ys::from<ys::Num>(" + v + ")"; break;
-		case K::U: r.c = "ys::from<" + cppT(t) + ">(" + v + ")"; break;
+		case K::U: if (isClassUnion(t)) unsup("a union of objects from a library call", line, col); r.c = "ys::from<" + cppT(t) + ">(" + v + ")"; break;
 		case K::T: r.c = "ys::from<" + cppT(t) + ">(" + v + ")"; break;
 		case K::P: r.c = "ys::from_opt<" + cppT(optInner(t)) + ">(" + v + ")"; break;
 		case K::N: r.c = "((void)" + v + ")"; break;
@@ -3222,7 +3259,8 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			if (want == K::N || want == K::NL) return Em{"nullptr", K::NL};
 			if (want != K::P) return Em{"ys::unopt(" + vi->cpp + ")", want, false, e->sty};
 		}
-		if (vi->k == K::U && vi->ty && e->sty && (kindOf(e->sty) == K::I || kindOf(e->sty) == K::F || kindOf(e->sty) == K::B || kindOf(e->sty) == K::S) && !bigT(e->sty)) return Em{std::string("std::get<") + altCpp(e->sty) + ">(" + vi->cpp + ")", kindOf(e->sty)}; // the checker narrowed the name to one member (S18)
+		if (vi->k == K::U && vi->ty && e->sty && (kindOf(e->sty) == K::I || kindOf(e->sty) == K::F || kindOf(e->sty) == K::B || kindOf(e->sty) == K::S || (kindOf(e->sty) == K::O && e->sty->k == TK::Class)) && !bigT(e->sty)) return Em{"std::get<" + altCpp(e->sty) + ">(" + vi->cpp + ")", kindOf(e->sty), false, kindOf(e->sty) == K::O ? e->sty : nullptr}; // the checker narrowed the name to one member (S18)
+		if (vi->k == K::U && vi->ty && e->sty && e->sty->k == TK::Union && kindOf(e->sty) == K::O && isClassUnion(vi->ty)) return Em{"ys::un_opt_obj<" + cppT(classOfType(e->sty)) + ">(" + vi->cpp + ")", K::O, false, e->sty}; // the union of objects narrowed to one class and None
 		if (vi->k == K::U && vi->ty && e->sty && kindOf(e->sty) == K::U && cppT(e->sty) != cppT(vi->ty)) return Em{"ys::un_narrow<" + cppT(e->sty) + ">(" + vi->cpp + ")", K::U, false, e->sty}; // the checker narrowed the name (None removed)
 		return Em{vi->cpp, vi->k, false, vi->k == K::U ? vi->ty : nullptr};
 	}
@@ -3743,6 +3781,18 @@ Em Emitter::binExpr(BinExpr *b) {
 			bool neg = b->op == TokenType::IS_NOT;
 			Expr *r = b->right;
 			{ StrictTest st; if (strictTestParse(b, st) && st.src->sty && tagKind(kindOf(st.src->sty))) return tagTest(st, b->line, b->col); }
+			if (r->type == ExprType::VAR && gUserClasses.count(static_cast<VarExpr *>(r)->name) && b->left->sty && isClassUnion(b->left->sty)) {
+				std::string cn = static_cast<VarExpr *>(r)->name;
+				bool exact = false, related = false;
+				for (auto *m : b->left->sty->args) if (m->k == TK::Class) { if (m->name == cn) exact = true; else if (classRelated(m->name, cn)) related = true; }
+				if (related) unsup("`is` against a class related to a member of the union", b->line, b->col);
+				StrictTest st;
+				st.src = b->left;
+				st.neg = neg;
+				st.pick = [cn](TypeP a) { return a->k == TK::Class && a->name == cn; };
+				(void)exact;
+				return tagTest(st, b->line, b->col);
+			}
 			if (r->type == ExprType::VAR && ylang_tt::isTypeName(static_cast<VarExpr *>(r)->name)) unsup("`is " + static_cast<VarExpr *>(r)->name + "` on this type", b->line, b->col);
 			Em L = ex(b->left);
 			if (L.k == K::P && r->type == ExprType::VAR && static_cast<VarExpr *>(r)->name == "None" && r->sty && r->sty->k == TK::None)
@@ -3838,6 +3888,7 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 			return fn ? Em{r, K::SE, false, L.ty} : Em{r, K::B};
 		}
 	}
+	if ((L.k == K::U && isClassUnion(L.ty)) || (R.k == K::U && isClassUnion(R.ty))) unsup("operator on a union of objects", line, col);
 	if (L.k == K::U || R.k == K::U) { // a union of scalars: the VM's own comparison (arithmetic can leave 64 bits, whose store wording per place was not probed: refused)
 		switch (op) {
 		case TokenType::EQ: case TokenType::NEQ: case TokenType::STRICT_EQ: case TokenType::STRICT_NEQ:
@@ -4991,7 +5042,7 @@ Em Emitter::callExpr(CallExpr *c) {
 				if (v.k == K::S) for (size_t j = i + 1; j < c->args.size(); j++)
 					visit(c->args[j], [&](Expr *x) { if (x->type == ExprType::METHOD_CALL && static_cast<MethodCallExpr *>(x)->object->sty && static_cast<MethodCallExpr *>(x)->object->sty->k == TK::Str) strShared = true; });
 				s += (v.big ? "ys::IT " : (v.k == K::I || v.k == K::F || v.k == K::B || (v.k == K::S && !strShared)) ? "auto " : "auto &&") + t + " = " + v.c + "; ";
-				post += (i ? "ys::out_sp(); ys::out(" : "ys::out(") + fmtAny(Em{t, v.k, v.big}, c->line, c->col) + "); ";
+				post += (i ? "ys::out_sp(); ys::out(" : "ys::out(") + fmtAny(Em{t, v.k, v.big, v.ty}, c->line, c->col) + "); ";
 			}
 			s += post;
 			if (n == "println") s += "ys::out_nl(); ";

@@ -153,6 +153,7 @@ void StrictTc::narrowedBlock(std::vector<Stmt *> &body, Expr *cond, const std::m
 	Expr *val = as->value;
 	bool isRef = val && val->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(val)->mode == CopyMode::REF;
 	std::string v;
+	bool pushed = false;
 	if (isRef) {
 		Expr *src = static_cast<OwnershipExpr *>(val)->expr;
 		Expr *r = rootVar(src);
@@ -174,11 +175,12 @@ void StrictTc::narrowedBlock(std::vector<Stmt *> &body, Expr *cond, const std::m
 					}
 				pendingAsRef.push_back({v, as->name, as->line, as->col});
 				asRefAll.push_back({v, as->name, as->line, as->col});
+				pushed = true;
 			}
 		}
 	}
 	std::vector<Stmt *> rest(body.begin() + 1, body.end());
-	if (isRef && !v.empty()) {
+	if (pushed) {
 		TypeP nt = as->sty ? as->sty : tInvalid();
 		for (Stmt *s : rest)
 			stmt(s);

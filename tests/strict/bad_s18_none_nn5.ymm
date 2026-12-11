@@ -1,0 +1,21 @@
+#mode=strict
+define class Node: {
+   #public:
+      let self.value: int = 0
+      define function __construct__(v: int) -> object: { self.value = v }
+      define function get() -> int: { return self.value }
+   #protected:
+   #private:
+}
+let head: Node | None = None
+define function clear() -> None: { head = None }
+define function main() -> None: {
+   head = Node(7)
+   if head is not None: {
+      println(head.value, head.get())
+      clear()
+      try: { println(head.value) } catch AttributeError as e do: { println(e.message, e.line, e.col) }
+      try: { println(head.get()) } catch AttributeError as e do: { println(e.message, e.line, e.col) }
+      head.value = 3
+   }
+}

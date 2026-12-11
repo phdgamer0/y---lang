@@ -294,6 +294,37 @@ ymm says: cannot assign to 'n': it is const
 How to fix:
 Remove `const`, or do not write to it.
 )TXT"},
+		{"unsafe-narrowing", R"TXT(`if x is int:` makes `x` an int inside the block. That is only true while nothing else can change `x` behind the test: a global (any function can write it), a reference parameter (`@x`, its owner can write it), or a local that has `@x` taken somewhere in the function (the other name can write it). Strict mode refuses to narrow such a name; the same holds for `typeof(x) === "integer"` and `x !== None`.
+
+Example:
+    define function clear(@n: int | None) -> None: { n = None }
+    define function main() -> None: {
+        let x: int | None = 5
+        if x is not None: {
+            clear(@x)
+            println(x + 1)
+        }
+    }
+
+ymm says: 'x' cannot be narrowed by this test: a reference to it is taken in this function
+
+How to fix:
+Bind the checked value with `as` and use the new name: `if x is not None as n: { println(n + 1) }`. `as n` is a copy, `as const n` a copy that cannot change, `as @n` a reference into x (writes go to x), `as @const n` a reference that cannot write, `as $n` a deep copy.
+)TXT"},
+		{"narrow-alias", R"TXT(`if v is int as @n:` makes `n` a reference into `v`, typed int. While it is in scope nothing may make `v` hold another alternative, or `n` would lie. Strict mode refuses: assigning `v` a value of another type, passing `@v` to a parameter that could store another type, a second reference to `v`, a reference to a global, a field or an element, and a `v` that already has another alias (`r := @v`).
+
+Example:
+    let v: int | str = 5
+    if v is int as @n: {
+        v = "text"
+        println(n)
+    }
+
+ymm says: 'v' is assigned a str while a reference holds it as int
+
+How to fix:
+Copy instead (`as n`, `as const n`), or end the block before changing `v`. A reference is only for writing through (`n = n + 1` changes `v`) or reading what `v` becomes.
+)TXT"},
 		{"no-signature", R"TXT(Built-in functions, methods and library modules need a static signature. Those without one are refused; a bare `function` type also has none.
 
 Example:

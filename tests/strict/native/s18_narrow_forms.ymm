@@ -1,0 +1,50 @@
+#mode=strict
+define function kind(v: int | float | str | bool | None) -> str: {
+   if v is int: { return "int" }
+   elif v is float: { return "float" }
+   elif v is bool: { return "bool" }
+   elif typeof(v) === "string": { return "str" }
+   return "none"
+}
+define function twice(v: int | str) -> str: {
+   if v is int as n: { return string(n * 2) }
+   if v is str as const s: { return s + s }
+   return "?"
+}
+define function total(items: list[int | str]) -> int: {
+   let acc := 0
+   for it in items do: {
+      if it is int as n: { acc += n }
+      elif it is str as s: { acc += length(s) }
+   }
+   return acc
+}
+define function bump(v: int | str) -> str: {
+   if v is int as @r: { r += 100 }
+   if v is int as n: { return "int " + string(n) }
+   return "str"
+}
+define function readonly(v: int | str) -> int: {
+   let out := 0
+   if v is int as @const r: { out = r + 1 }
+   return out
+}
+define function main() -> None: {
+   println(kind(1), kind(2.5), kind(true), kind("s"), kind(None))
+   println(twice(4), twice("ab"))
+   println(total([1, "abc", 5, "z"]))
+   println(bump(1), bump("q"), readonly(9), readonly("x"))
+   let w: int | str | None = 3
+   let steps := 0
+   while w is int as k do: {
+      steps += 1
+      if steps >= 3: { w = None } else: { w = k }
+   }
+   println(steps, w is None, w is not None)
+   let u: int | str = "text"
+   if u is not int: { println("not an int") }
+   if u is str as @t: { println(t) }
+   let o: str | None = "here"
+   if o !== None as p: { println(p + "!") }
+   if o is not None: { println(length(o)) }
+}
