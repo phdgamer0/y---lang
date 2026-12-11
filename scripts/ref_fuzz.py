@@ -55,6 +55,13 @@ define function fin(@x): {
       return 1
    } finally do: { x.append(@t) }
 }
+define function churn(n): {
+   let i = 0
+   while i < n do: {
+      let t = [i]
+      i += 1
+   }
+}
 define function grow(@l): {
    let k = 0
    while k < 3 do: {
@@ -163,7 +170,7 @@ class Gen:
         self.emit("} catch Error do: { println(\"E\") }")
 
     def stmt(self, depth=0):
-        k = self.r.randint(0, 22)
+        k = self.r.randint(0, 25)
         if k <= 3:  # take a ref, change things, use it
             self.try_open()
             rn = self.fresh("r")
@@ -402,6 +409,31 @@ class Gen:
             self.emit("let pb = 2")
             self.emit("pp(pa, @pb)")
             self.emit("println(refs, pa, pb)")
+            self.try_close()
+        elif k == 23:  # garbage collections while references live in containers
+            self.try_open()
+            self.emit("refs.append(@%s)" % self.target())
+            self.emit("churn(%d)" % self.ch([30000, 60000, 120000]))
+            self.emit("println(refs, %s)" % self.ch(NAMES_L + NAMES_D + ["GL", "GD"]))
+            self.try_close()
+        elif k == 24:  # a dict / list built by a function and only reachable through a reference
+            self.try_open()
+            self.emit("define function mkc(): {")
+            self.emit("   let d = {\"k\": Box(5), \"j\": [1]}")
+            self.emit("   let l = [Box(6), [2]]")
+            self.emit("   return [@d[\"k\"], @l[0], @d[\"j\"], @l[1]]")
+            self.emit("}")
+            self.emit("let held = mkc()")
+            self.emit("churn(%d)" % self.ch([60000, 120000]))
+            self.emit("println(held, sink)")
+            self.try_close()
+        elif k == 25:  # loops over temporaries while collections run
+            self.try_open()
+            self.emit("for e in mk(2) do: {")
+            self.emit("   churn(60000)")
+            self.emit("   refs.append(@e)")
+            self.emit("}")
+            self.emit("println(refs)")
             self.try_close()
         else:
             self.try_open()

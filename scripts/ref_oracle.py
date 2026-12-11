@@ -32,6 +32,14 @@ define function junk(): {
    let j4 = 9005
    return j0 + j1 + j2 + j4
 }
+define function churn(n): {
+   let i = 0
+   while i < n do: {
+      let t = [i]
+      i += 1
+   }
+}
+define function fl(): { return [1, 2, 3] }
 define function junk2(a, b): {
    let k0 = 9101
    let k1 = 9102
@@ -78,7 +86,7 @@ class Gen:
 
     def one(self, n):
         r = self.r
-        k = r.randint(0, 24)
+        k = r.randint(0, 26)
         self.k = k
         v = self.t()
         f = "f%d" % n
@@ -158,6 +166,13 @@ class Gen:
             out.append("%s()" % f)
         elif k == 23:  # do-while body local
             out += ["let d%d = 0" % n, "do: {", "   let v = %d" % v, "   %s" % self.dead("@v"), "   d%d += 1" % n, "} while d%d < 2" % n]
+        elif k == 25:  # containers reachable only through references must survive garbage collections
+            self.funcs.append("define function %s(): {\n   let d = {\"k\": %d}\n   let l = [%d, [%d]]\n   return [@d[\"k\"], @l[0], @l[1][0]]\n}" % (f, v, self.t(), self.t()))
+            t2, t3 = self.tag - 1, self.tag
+            out += ["let hold%d = %s()" % (n, f), "churn(60000)",
+                    "live.append(hold%d[0])  livet.append(%d)" % (n, v), "live.append(hold%d[1])  livet.append(%d)" % (n, t2), "live.append(hold%d[2])  livet.append(%d)" % (n, t3)]
+        elif k == 26:  # folded call results (containers) must survive too
+            out += ["churn(60000)", "let fc%d = fl()" % n, "live.append(fc%d[0])  livet.append(1)" % n, "churn(60000)", "live.append(fl()[2])  livet.append(3)"]
         else:  # method local
             out += ["let o%d = Holder()" % n, "o%d.meth()" % n]
             out.append(self.dead("o%d.last" % n))
