@@ -1373,3 +1373,25 @@ modes, `typeof` narrowing, `as` / `as @` / `as $` / `as const` / `as @const`, th
 needs the compiler, which the VM audit of references and folding (branch `vm/audit-refs-fold`, running) owns now;
 it becomes S18 after that merge. S17 does the strict-only part now: unions as `std::variant` natively, inferred
 unions, and the S16 leftovers.
+
+## Strict mode stage S17: unions as std::variant, inferred unions, __clone__: merged (2026-12-11, `feature-transpiler`)
+
+Branch `strict/s17` (3 commits), log `docs/strict-mode-log-s17.md`. Merged with `--no-ff`. Checks chosen by
+`scripts/checks_for_change.sh` (strict only; the script now ignores `tests/transpile/bench/`, which no check reads):
+`tests/strict/run.sh` 159 passed; `tests/strict/native/run.sh` all pass; `strict_examples_check.py --all` 3,870 rows,
+0 verification failures, `ALL 3870 2226 1493 1016 124 20 484`; `strict_native_all.py` exit 0, only the known
+non-deterministic `ch01/p7/b78` reported.
+Result: strict 2,222 -> 2,226, native 1,485 -> 1,493. Unions of int, float, bool, str and None are one `std::variant`
+in a fixed member order (`None` = `std::monostate`; `T | None` of one scalar stays `std::optional`);
+`dict[str, int | float]` and `dict[str, int | str]` compile natively; mixed scalar list and dict literals get an
+inferred union type; a `__clone__` hook of a simple class runs natively. Agent's numbers, not rerun by me: union
+benchmarks 2,414 -> 188 M, 3,527 -> 318 M, 12,116 -> 1,210 M instructions (-90% to -92%), no other benchmark worse
+than 1%; fuzz 1,740 programs, 0 differences.
+Found: a `$x: C` parameter was passed natively as the caller's own object (native printed 9, the VM 1): such `$`
+parameters are refused now. VM quirk: a union written `float | int` stores an int as a float (`let x: float | int =
+1` is 1.0), `int | float` keeps 1; native refuses int+float unions in such files.
+Not done: unions of classes (need `is` narrowing, S18), union dict keys, list elements by value, reference loops,
+destructor shapes, `range` values, `__copy__`; `input` stays refused (typing it `str | None` would make
+`let l: str = input()` an error the VM does not raise); the `list[bigint]` comprehension ruling (overflow knowledge
+lives in the emitter; two stages found it not contained).
+Decision D79: S18 waits for the VM audit (`vm/audit-refs-fold`), then does the owner's narrowing design.

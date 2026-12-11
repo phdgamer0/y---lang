@@ -20,6 +20,7 @@ while IFS= read -r f; do
 	src/strict_rt.cpp | include/ylang/strict_rt.hpp | src/transpiler/strict_emit.cpp | include/ylang/strict_emit.hpp) native=1 ;;
 	src/strict_* | include/ylang/strict_*) checker=1 ;;
 	tests/strict/*) strict_tests=1 ;;
+	tests/transpile/bench/*) ;; # benchmark programs: scripts/strict_bench.py measures them, no check reads them
 	include/ylang/transpiler_runtime.hpp | src/transpiler/* | include/ylang/transpiler.hpp | tests/transpile/*) old=1 ;;
 	src/* | include/* | CMakeLists.txt) vm=1 ;; # the VM, compiler, parser, objects, stdlib: everything runs on them
 	tests/*.ymm | tests/*.expected | tests/run.sh) vm=1 ;;
