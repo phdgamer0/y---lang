@@ -3336,7 +3336,7 @@ void VM::run(Chunk &chunk) {
 											dup = dup || sameSig(o);
 									if (dup)
 									{
-										NameError dupErr("Function '" + name + "' is already defined with the same parameters", line, col);
+										NameError dupErr("Function '" + name.substr(0, name.find('@')) + "' is already defined with the same parameters", line, col);
 										dupErr.kindDoc = "a function was defined twice with the same parameters";
 										throw dupErr;
 									}

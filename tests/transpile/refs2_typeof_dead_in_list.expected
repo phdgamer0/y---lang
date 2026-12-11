@@ -1,0 +1,58 @@
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+ --> refs2_typeof_dead_in_list.Y:5:17
+  |
+5 |    println(r[0] == 1, r[0] == 2, r[0] == 0, r[0] === 1)
+  |                 ^^
+  = help: `x == 1` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+  = suggestion: compare the values with `===`
+5 ~    println(r[0] === 1, r[0] == 2, r[0] == 0, r[0] === 1)
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+ --> refs2_typeof_dead_in_list.Y:5:28
+  |
+5 |    println(r[0] == 1, r[0] == 2, r[0] == 0, r[0] === 1)
+  |                            ^^
+  = help: `x == 2` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+  = suggestion: compare the values with `===`
+5 ~    println(r[0] == 1, r[0] === 2, r[0] == 0, r[0] === 1)
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+ --> refs2_typeof_dead_in_list.Y:5:39
+  |
+5 |    println(r[0] == 1, r[0] == 2, r[0] == 0, r[0] === 1)
+  |                                       ^^
+  = help: `x == 0` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+  = suggestion: compare the values with `===`
+5 ~    println(r[0] == 1, r[0] == 2, r[0] === 0, r[0] === 1)
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+ --> refs2_typeof_dead_in_list.Y:8:14
+  |
+8 |    println(d == None, d === None, d + 5, d == 1)
+  |              ^^
+  = help: `x == None` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+  = suggestion: compare the values with `===`
+8 ~    println(d === None, d === None, d + 5, d == 1)
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+ --> refs2_typeof_dead_in_list.Y:8:44
+  |
+8 |    println(d == None, d === None, d + 5, d == 1)
+  |                                            ^^
+  = help: `x == 1` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+  = suggestion: compare the values with `===`
+8 ~    println(d == None, d === None, d + 5, d === 1)
+
+warning: refs2_typeof_dead_in_list.Y (5 warnings)
+NoType
+false false true false
+NoType NoType NoType
+error[E0017 TypeError]: Unsupported operand types for +: NoType and int()
+ --> refs2_typeof_dead_in_list.Y:8:37  in main()
+  |
+8 |    println(d == None, d === None, d + 5, d == 1)
+  |                                     ^
+  = note: TypeError (code -3030000): a value has the wrong type for the operation
+
+Program crashed: error code -3030000, process exit status 1
+rc=1

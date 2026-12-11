@@ -1,0 +1,12 @@
+warning[W0001 unused-variable]: 'r' is never read
+ --> refs2_nested_return_local.Y:6:8
+  |
+6 |    let r = good(@n)
+  |        ^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+
+warning: refs2_nested_return_local.Y (1 warning)
+5
+OwnershipError
+Program finished successfully in X seconds with code 0
+rc=0

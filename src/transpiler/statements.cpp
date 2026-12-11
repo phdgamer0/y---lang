@@ -876,6 +876,8 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 				lastRetKind = 'T';
 				break;
 			}
+			if (it == varDecl.end() && lambdaBodyDepth > 0) // a nested function / lambda is not analysed: the run decides whether the name lives in this call's own scopes
+				output += "    __y_ret_local(current_env, " + cppStr(static_cast<VarExpr *>(refTarget)->name) + ", __y_env_base);\n";
 		}
 		string valStr;
 		if (currentFuncReturnsRef && ret->value) {
@@ -1171,7 +1173,7 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 				output += "    " + fenv + "->parent = y_transpile_globals;\n";
 			}
 			// a function defined inside a block outlives the block: the VM binds it in the enclosing function's own scope
-			output += "    { Value _fv = " + code + "; " + fenv + "->set(" + cppStr(func->name) + ", _fv, false, false); current_env->set(" + cppStr(func->name) + ", _fv, false, false);" + (shared ? " _topenv->set(" + cppStr(func->name) + ", _fv, false, false);" : "") + " }\n";
+			output += "    { Value _fv = " + code + "; " + (shared ? "static const char __ds = 0; __y_nested_dup(*" + fenv + ", " + cppStr(func->name) + ", _fv, &__ds); " : std::string()) + fenv + "->set(" + cppStr(func->name) + ", _fv, false, false); current_env->set(" + cppStr(func->name) + ", _fv, false, false);" + (shared ? " _topenv->set(" + cppStr(func->name) + ", _fv, false, false);" : "") + " }\n";
 			shadowWithEnv(func->name);
 			break;
 		}

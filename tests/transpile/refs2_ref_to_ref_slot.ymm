@@ -1,0 +1,13 @@
+~ a reference to a list slot that holds a reference: a write through it replaces the slot, the variable the stored reference names keeps its value
+define function put(@x, y): { x = y }
+define function main(): {
+   let a = 1
+   let refs = [@a]
+   put(@refs[0], 5)
+   println(a, refs)
+   let c = 3
+   let rm = [@c]
+   let g = @rm[0]
+   put(@g, 8)
+   println(c, rm)
+}

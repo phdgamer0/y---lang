@@ -1,0 +1,38 @@
+warning[W0002 undefined-name]: 'inner' is not defined
+ --> refs2_nested_local.Y:6:11
+  |
+6 |    return inner()
+  |           ^^^^^ not found in this scope
+  = help: define it with `let inner = ...` before this line
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> refs2_nested_local.Y:10:49
+   |
+10 |    try: { println(other()) } catch NameError as e do: { println("NameError") }
+   |                                                 ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+10 ~    try: { println(other()) } catch NameError as _e do: { println("NameError") }
+
+warning[W0002 undefined-name]: 'inner' is not defined
+  --> refs2_nested_local.Y:11:19
+   |
+11 |    try: { println(inner()) } catch NameError as e do: { println("NameError") }
+   |                   ^^^^^ not found in this scope
+   = help: define it with `let inner = ...` before this line
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> refs2_nested_local.Y:11:49
+   |
+11 |    try: { println(inner()) } catch NameError as e do: { println("NameError") }
+   |                                                 ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+11 ~    try: { println(inner()) } catch NameError as _e do: { println("NameError") }
+
+warning: refs2_nested_local.Y (4 warnings)
+inner
+NameError
+NameError
+Program finished successfully in X seconds with code 0
+rc=0

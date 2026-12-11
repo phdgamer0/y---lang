@@ -634,7 +634,7 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 			lambdaStr += "        { auto _hit = __memo.find(_memo_key); if (_hit != __memo.end()) return _hit->second; }\n";
 			lambdaStr += "        Value _memo_res = [&]() -> Value {\n";
 		}
-		lambdaStr += "        __YFrame __y_frame;\n        EnvRestorer env_restorer(current_env);\n"; // a lambda is a call frame of its own in the VM
+		lambdaStr += "        __YFrame __y_frame;\n        const size_t __y_env_base = __y_live_envs.size();\n        EnvRestorer env_restorer(current_env);\n"; // a lambda is a call frame of its own in the VM
 
 		constScopes.push_back({});
 
@@ -681,11 +681,13 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 		string saved_output = output;
 		output = ""; // Temporary redirect
 
+		lambdaBodyDepth++;
 		for (auto stmt : lambda->body) {
 			transpileStmt(stmt);
 		}
 		ReturnStmt fallOff(nullptr); // None, or the declared default
 		transpileStmt(&fallOff);
+		lambdaBodyDepth--;
 
 		string bodyOutput = output;
 		output = saved_output; // Restore
