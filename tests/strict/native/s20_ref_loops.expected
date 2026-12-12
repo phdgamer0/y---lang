@@ -1,0 +1,13 @@
+{"a" : 10, "b" : 20}
+{1 : 2.5, 2 : 3.5}
+{"x" : false, "y" : true}
+instance Cannot put bigint() into dict()[string(), int()] as a value
+instance Cannot put bigint() into dict()[int(), int()] as a value
+{"a" : 9223372036854775807} {1 : 9223372036854775807}
+[11, 22, 33] [10, 20, 30, 40]
+[11, 22, 33] [110, 440, 990, 40]
+[1.0, 3.0] [false, true]
+instance Cannot put bigint() into list()[int()]
+[9223372036854775807, 1]
+Program finished successfully in X seconds with code 0
+rc=0

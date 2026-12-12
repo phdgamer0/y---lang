@@ -1,0 +1,17 @@
+#mode=strict
+~ S20 benchmark: the same loop through a reference that can die (the list is appended to once: an ERef with a liveness check per access).
+~ the loop may only write the reference (a read of it in arithmetic is refused natively), so it stores constants
+define function main() -> None: {
+   let l: list[int] = [0, 1, 2, 3]
+   let q: int = @l[2]
+   l.append(4)
+   let n: int = 0
+   for i in 0..20000000 do: {
+      q = i
+      n = n + 1
+   }
+   l.pop()
+   println(n, l)
+   q = 5
+   println(typeof(q), l)
+}

@@ -1,0 +1,11 @@
+#mode=strict
+~ S20 benchmark: writes through an element reference of a list that nothing changes (a plain C++ reference)
+define function main() -> None: {
+   let l: list[int] = [0, 1, 2, 3]
+   let q: int = @l[2]
+   for i in 0..20000000 do: {
+      q = q + 1
+      if q > 1000000: { q = 0 }
+   }
+   println(q, l)
+}

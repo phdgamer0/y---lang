@@ -1,0 +1,32 @@
+#mode=strict
+define function main() -> None: {
+   let d: dict[str, int] = {"a": 1, "b": 2}
+   for k, @v in d do: { v = v * 10 }
+   println(d)
+   let f: dict[int, float] = {1: 1.5, 2: 2.5}
+   for k, @v in f do: { v += 1.0 }
+   println(f)
+   let b: dict[str, bool] = {"x": true, "y": false}
+   for k, @v in b do: { v = not v }
+   println(b)
+   let big: dict[str, int] = {"a": 9223372036854775807}
+   try: { for k, @v in big do: { v = v + 1 } } catch Error as e do: { println(typeof(e), e.message) }
+   let bi: dict[int, int] = {1: 9223372036854775807}
+   try: { for k, @v in bi do: { v = v + 1 } } catch Error as e do: { println(typeof(e), e.message) }
+   println(big, bi)
+   let xs: list[int] = [1, 2, 3]
+   let ys: list[int] = [10, 20, 30, 40]
+   for @a, @c in xs, ys do: { a = a + c }
+   println(xs, ys)
+   for @a, c in ys, xs do: { a = a * c }
+   println(xs, ys)
+   let fs: list[float] = [0.5, 1.5]
+   let bs: list[bool] = [true, false]
+   for @p, @q in fs, bs do: { p = p * 2.0
+      q = not q }
+   println(fs, bs)
+   let ls: list[int] = [9223372036854775807, 1]
+   let ms: list[int] = [1, 1]
+   try: { for @a, c in ls, ms do: { a = a + c } } catch Error as e do: { println(typeof(e), e.message) }
+   println(ls)
+}

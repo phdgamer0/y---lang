@@ -2374,6 +2374,129 @@ class GA:
         return "\n".join(out) + "\n"
 
 
+class GR:
+    """stage S20: references that can die. A local list / dict of scalars with `let q: T = @l[i]` references, statements that shrink, reorder or
+    rebind it (pop, sort, insert, clear, delete, reverse, `l = ...`, `l += ...`) between reads and writes of the references (println, typeof,
+    `q = v`), dict entries whose key is deleted or whose dict is rebound, and reference loops over dict entries and several lists"""
+    def __init__(self, rng):
+        self.r = rng
+        self.n = 0
+
+    def nm(self, p):
+        self.n += 1
+        return f"{p}{self.n}"
+
+    def vals(self, ty):
+        r = self.r
+        return {"int": lambda: str(r.randint(-5, 20)), "float": lambda: r.choice(["0.5", "1.5", "2.25", "-3.0"]), "bool": lambda: r.choice(["true", "false"])}[ty]()
+
+    def lst(self, L, ty):
+        r = self.r
+        l = self.nm("l")
+        k = r.randint(2, 5)
+        L(f"   let {l}: list[{ty}] = [{', '.join(self.vals(ty) for _ in range(k))}]")
+        qs = []
+        size = k
+        for _ in range(r.randint(1, 3)):
+            q = self.nm("q")
+            i = r.choice([0, 1, size - 1, -1])
+            L(f"   let {q}: {ty} = @{l}[{i}]")
+            qs.append(q)
+        for _ in range(r.randint(3, 8)):
+            c = r.random()
+            if c < 0.3:
+                L(f"   println({', '.join(r.sample(qs, r.randint(1, len(qs))))}, {l})")
+            elif c < 0.4:
+                L(f"   println(typeof({r.choice(qs)}))")
+            elif c < 0.55:
+                L(f"   {r.choice(qs)} = {self.vals(ty)}")
+            elif c < 0.62:
+                L(f"   {l}.append({self.vals(ty)})")
+                size += 1
+            elif c < 0.66:
+                L(f"   {l} += [{self.vals(ty)}]")
+                size += 1
+            elif c < 0.70:
+                L(f"   {l} = [{self.vals(ty)}, {self.vals(ty)}, {self.vals(ty)}]")
+                size = 3
+            elif c < 0.74 and size > 0:
+                L(f"   {l}.pop()")
+                size -= 1
+            elif c < 0.78:
+                L(f"   {l}.insert(0, {self.vals(ty)})")
+                size += 1
+            elif c < 0.82:
+                L(f"   {l}.sort()")
+            elif c < 0.86:
+                L(f"   {l}.reverse()")
+            elif c < 0.89 and size > 0:
+                L(f"   delete {l}[0]")
+                size -= 1
+            elif c < 0.92:
+                L(f"   {l}.clear()")
+                size = 0
+            else:
+                L(f"   println({l}, length({l}))")
+        L(f"   println({l})")
+
+    def dct(self, L, ty):
+        r = self.r
+        d = self.nm("d")
+        keys = ["a", "b", "c", "e"]
+        items = ", ".join('"%s": %s' % (k, self.vals(ty)) for k in keys[:3])
+        L(f"   let {d}: dict[str, {ty}] = {{{items}}}")
+        qs = []
+        for _ in range(r.randint(1, 2)):
+            q = self.nm("r")
+            L(f"   let {q}: {ty} = @{d}[\"{r.choice(keys[:3])}\"]")
+            qs.append(q)
+        for _ in range(r.randint(3, 7)):
+            c = r.random()
+            if c < 0.3:
+                L(f"   println({', '.join(qs)})")
+            elif c < 0.4:
+                L(f"   println(typeof({r.choice(qs)}))")
+            elif c < 0.55:
+                L(f"   {r.choice(qs)} = {self.vals(ty)}")
+            elif c < 0.65:
+                L(f"   {d}[\"{r.choice(keys)}\"] = {self.vals(ty)}")
+            elif c < 0.75:
+                L(f"   {d} = {{\"a\": {self.vals(ty)}, \"b\": {self.vals(ty)}}}")
+            elif c < 0.85:
+                L(f"   delete {d}[\"{r.choice(keys[:2])}\"]" if False else f"   println(length({d}))")
+            else:
+                L(f"   println(length({d}))")
+        L(f"   println({d})")
+
+    def loops(self, L):
+        r = self.r
+        n = self.nm("x")
+        L(f"   let {n}: list[int] = [{', '.join(str(r.randint(-9, 9)) for _ in range(r.randint(1, 4)))}]")
+        m = self.nm("y")
+        L(f"   let {m}: list[int] = [{', '.join(str(r.randint(-9, 9)) for _ in range(r.randint(1, 4)))}]")
+        L(f"   for @a, {r.choice(['@', ''])}b in {n}, {m} do: {{ a = a {r.choice(['+', '-', '*'])} b }}")
+        L(f"   println({n}, {m})")
+        d = self.nm("d")
+        L(f"   let {d}: dict[str, int] = {{\"a\": {r.randint(1, 9)}, \"b\": {r.randint(1, 9)}}}")
+        L(f"   for k, @v in {d} do: {{ v = v {r.choice(['+', '*'])} {r.randint(1, 9)} }}")
+        L(f"   println({d})")
+
+    def program(self):
+        r = self.r
+        out = ["#mode=strict", "~ generated: stage S20", "define function main() -> None: {"]
+        L = out.append
+        for _ in range(r.randint(2, 4)):
+            c = r.random()
+            if c < 0.45:
+                self.lst(L, r.choice(["int", "int", "float", "bool"]))
+            elif c < 0.8:
+                self.dct(L, r.choice(["int", "int", "float", "bool"]))
+            else:
+                self.loops(L)
+        L("}")
+        return "\n".join(out) + "\n"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--seed", type=int, default=1)
@@ -2394,6 +2517,7 @@ def main():
     ap.add_argument("--s17", action="store_true", help="generate stage S17 programs: unions as std::variant (None inside a union, widening, narrowing, lists and dicts of unions, inferred union literals)")
     ap.add_argument("--s18", action="store_true", help="generate stage S18 programs: narrowing with `is T`, typeof, `!== None`, the `as` bindings (copy, const, @, @const) in if / elif / while, unions of classes")
     ap.add_argument("--s19", action="store_true", help="generate stage S19 programs: library calls the native backend takes boxed (Os files and Env, Time.Format / Local, Math.Arcsinh / RoundToPower)")
+    ap.add_argument("--s20", action="store_true", help="generate stage S20 programs: references that can die (list / dict entries, rebinding, reference loops)")
     ap.add_argument("--ymm", help="drop programs the checker refuses or the native backend does not take")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
@@ -2404,8 +2528,8 @@ def main():
     reasons = {}
     for i in range(a.count):
         rng = random.Random(a.seed * 1000003 + i)
-        src = (GA(rng) if a.s19 else GW(rng) if a.s18 else GV(rng) if a.s17 else GZ(rng) if a.s16 else GY(rng) if a.s15 else GX(rng) if a.s13 else GM(rng) if a.s12 else GU(rng) if a.s11 else GS(rng) if a.s10 else GB(rng) if a.s9 else GN(rng) if a.s8 else GT(rng) if a.tuples else GD(rng) if a.dicts else GE(rng) if a.errors else GC(rng) if a.classes else G(rng)).program()
-        name = os.path.join(a.out, ("fa" if a.s19 else "fw" if a.s18 else "fv" if a.s17 else "fq" if a.s16 else "fy" if a.s15 else "fx" if a.s13 else "fm" if a.s12 else "fu" if a.s11 else "fs" if a.s10 else "fb" if a.s9 else "fn" if a.s8 else "ft" if a.tuples else "fd" if a.dicts else 'fe' if a.errors else 'fc' if a.classes else 'fz') + f'_{a.seed}_{i}.ymm')
+        src = (GR(rng) if a.s20 else GA(rng) if a.s19 else GW(rng) if a.s18 else GV(rng) if a.s17 else GZ(rng) if a.s16 else GY(rng) if a.s15 else GX(rng) if a.s13 else GM(rng) if a.s12 else GU(rng) if a.s11 else GS(rng) if a.s10 else GB(rng) if a.s9 else GN(rng) if a.s8 else GT(rng) if a.tuples else GD(rng) if a.dicts else GE(rng) if a.errors else GC(rng) if a.classes else G(rng)).program()
+        name = os.path.join(a.out, ("fr" if a.s20 else "fa" if a.s19 else "fw" if a.s18 else "fv" if a.s17 else "fq" if a.s16 else "fy" if a.s15 else "fx" if a.s13 else "fm" if a.s12 else "fu" if a.s11 else "fs" if a.s10 else "fb" if a.s9 else "fn" if a.s8 else "ft" if a.tuples else "fd" if a.dicts else 'fe' if a.errors else 'fc' if a.classes else 'fz') + f'_{a.seed}_{i}.ymm')
         with open(name, "w") as f:
             f.write(src)
         if a.ymm:

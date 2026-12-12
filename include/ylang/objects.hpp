@@ -1710,8 +1710,8 @@ struct Chunk {
 		if (scalar) {
 			auto range = scalarIndex.equal_range(scalarKey(v));
 			for (auto it = range.first; it != range.second; ++it)
-				if (constants[it->second].strictEquals(v))
-					return it->second;
+				if (constants[it->second].strictEquals(v) && !(v.type == ValueType::FLOAT && std::signbit(constants[it->second].fVal) != std::signbit(v.fVal)))
+					return it->second; // 0.0 and -0.0 are two constants
 		} else {
 			for (int i : otherIndex)
 				if (constants[i].strictEquals(v))

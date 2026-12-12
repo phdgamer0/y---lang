@@ -1,0 +1,36 @@
+#mode=strict
+define function main() -> None: {
+   let d: dict[str, int] = {"a": 1, "b": 2}
+   let r: int = @d["a"]
+   d["a"] = 5
+   println(r, d["a"])
+   r = 6
+   println(d["a"])
+   d["c"] = 3
+   d["e"] = 4
+   println(r, d["a"], length(d))
+   delete d["b"]
+   println(r, typeof(r))
+   r = 100
+   println(d["a"])
+   d["a"] = 7
+   println(r, d["a"])
+   let s: int = @d["c"]
+   delete d["c"]
+   println(s, length(d))
+   d["c"] = 1
+   println(s, d["c"])
+   s = 4
+   println(d["c"])
+   let e: dict[int, float] = {1: 1.5}
+   let f: float = @e[1]
+   f = 2.5
+   println(f, e[1])
+   e = {1: 9.5}
+   println(f, e[1])
+   f = 3.5
+   println(f, e[1])
+   try: { let z: int = @d["missing"] println(z) } catch KeyError as k do: { println(k.message) }
+   delete d["a"]
+   println(r, typeof(r))
+}
