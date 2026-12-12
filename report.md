@@ -1536,3 +1536,18 @@ object: 5 programs). Benchmarks not timed: the agent showed the C++ of all 58 be
 the base.
 Decision D83: gains per stage are falling (+69, +37, +19); asked the owner whether to keep the strict loop or turn to
 the VM rulings of 2026-12-03.
+
+## VM rulings of 2026-12-03 merged (D84)
+
+Branch `vm/rulings` (from `b7e58b3`) merged as `2eeedd8`; details, benchmarks and the list of changed outputs in `docs/vm-rulings-2026-12-03.md`.
+
+- Ruling 1: `<`, `<=`, `>`, `>=` were already exact for int, bigint and float; `x is in vector` fixed. `==` stays truthiness (owner, 2026-12-12).
+- Ruling 2: unary minus of `0.0` gives `-0.0` in the VM, the constant fold and both native backends.
+- Ruling 3: a const argument passed by value is not const in the callee unless the parameter is `const`. Owner amendment (`36807de`): a const object (class instance) stays const, because it is shared, not copied.
+- Ruling 4: `ymm --max-depth N`, `"max_call_depth"` in `ymm.json`, `YMM_MAX_DEPTH`; native programs read only the env var.
+- Ruling 5: `throw` reaches its handler without a C++ exception: about 90% fewer instructions on throw benchmarks; call-heavy programs 1 to 4% slower.
+- Ruling 6: closure capture lists `<<@a, $b, c, *>>` in the VM, `.ymc`/`.yb` and the strict checker; both native backends refuse them with a reason.
+
+Checks after the merge and the amendment: tests/run.sh 259; transpile 191 + 11; strict 191; strict native suite pass; strict examples `ALL 3870 2299 1630 1039 41 20 471`, 0 failures; strict native all 0 differences; quick fuzz 5 x 60 pass; corpus `{'pass': 3753, 'vm_skip': 88, 'module': 30, 'by_nature': 5}`, 0 differences.
+
+The owner then asked for the book to follow all rulings and new features; chapters updated and `BOOK.md` rebuilt (backup `../ylang-book-work-backup-2026-12-12.tgz`). Found there: W0044 false positive on an object whose `__call__` changes its fields (`let const c` then raises ConstError).
