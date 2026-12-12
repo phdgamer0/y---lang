@@ -2,6 +2,7 @@
 #include "objects.hpp"
 #include "types.hpp"
 #include "ylang/stdlib_args.hpp"
+#include "ylang/lib_typed.hpp"
 
 #ifdef _WIN32
 #include <shellapi.h>
@@ -9,16 +10,6 @@
 #else
 #include <dlfcn.h>
 #endif
-
-// libstdc++ sometimes reports the wrong reason (a leading '*' says "Mismatched '(' and ')'"): trust only what the pattern shows
-static string regexMessage(const string &pattern, const std::regex_error &e) {
-	if (e.code() == std::regex_constants::error_paren && pattern.find_first_of("()") == string::npos)
-		return "Regex error: invalid pattern '" + pattern + "' (for example nothing before a repeat like '*')";
-	for (size_t i = pattern.find("(?"); i != string::npos; i = pattern.find("(?", i + 1))
-		if (i + 2 < pattern.size() && string(":=!<").find(pattern[i + 2]) == string::npos)
-			return "Regex error: unsupported syntax '(?" + string(1, pattern[i + 2]) + "...' in '" + pattern + "' (inline flags such as (?i) are not supported; only (?: (?= (?! groups are)";
-	return string("Regex error: ") + e.what();
-}
 
 void Interpreter::registerRegexModule() {
 
@@ -66,12 +57,7 @@ void Interpreter::registerRegexModule() {
 				throw ArgumentError("Regex.match(pattern, string/file)", l, c);
 			string pattern = args[0].asString();
 			string subject = getSubject(args[1], l, c);
-			try {
-				std::regex re(pattern);
-				return Value::Bool(std::regex_match(subject, re));
-			} catch (const std::regex_error &e) {
-				throw RuntimeError(regexMessage(pattern, e), l, c);
-			}
+			return Value::Bool(ylt::RegexMatch(pattern, subject, l, c));
 		}, "pattern:s, subject:a");
 
 		define("search", [=](const vector<Value> &args, int l, int c) {
@@ -79,20 +65,9 @@ void Interpreter::registerRegexModule() {
 				throw ArgumentError("Regex.search(pattern, string/file)", l, c);
 			string pattern = args[0].asString();
 			string subject = getSubject(args[1], l, c);
-			try {
-				std::regex re(pattern);
-				std::smatch m;
-				if (std::regex_search(subject, m, re)) {
-					std::vector<Value> results;
-					for (auto &match : m) {
-						results.push_back(Value::String(match.str()));
-					}
-					return Value::List(results);
-				}
-				return Value::List({});
-			} catch (const std::regex_error &e) {
-				throw RuntimeError(regexMessage(pattern, e), l, c);
-			}
+			std::vector<Value> results;
+			for (auto &m : ylt::RegexSearch(pattern, subject, l, c)) results.push_back(Value::String(m));
+			return Value::List(results);
 		}, "pattern:s, subject:a");
 
 		define("find_all", [=](const vector<Value> &args, int l, int c) {
@@ -100,20 +75,9 @@ void Interpreter::registerRegexModule() {
 				throw ArgumentError("Regex.find_all(pattern, string/file)", l, c);
 			string pattern = args[0].asString();
 			string subject = getSubject(args[1], l, c);
-			try {
-				std::regex re(pattern);
-				std::sregex_iterator next(subject.begin(), subject.end(), re);
-				std::sregex_iterator end;
-				std::vector<Value> results;
-				while (next != end) {
-					std::smatch match = *next;
-					results.push_back(Value::String(match.str()));
-					next++;
-				}
-				return Value::List(results);
-			} catch (const std::regex_error &e) {
-				throw RuntimeError(regexMessage(pattern, e), l, c);
-			}
+			std::vector<Value> results;
+			for (auto &m : ylt::RegexFindAll(pattern, subject, l, c)) results.push_back(Value::String(m));
+			return Value::List(results);
 		}, "pattern:s, subject:a");
 
 		define("replace", [=](const vector<Value> &args, int l, int c) {
@@ -122,13 +86,7 @@ void Interpreter::registerRegexModule() {
 			string pattern = args[0].asString();
 			string subject = getSubject(args[1], l, c);
 			string repl = args[2].asString();
-			try {
-				std::regex re(pattern);
-				string result = std::regex_replace(subject, re, repl);
-				return Value::String(result);
-			} catch (const std::regex_error &e) {
-				throw RuntimeError(regexMessage(pattern, e), l, c);
-			}
+			return Value::String(ylt::RegexReplace(pattern, subject, repl, l, c));
 		}, "pattern:s, subject:a, replacement:s");
 
 		Value modVal;

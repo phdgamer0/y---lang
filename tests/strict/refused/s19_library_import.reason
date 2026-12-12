@@ -1,1 +1,1 @@
-strict-native: no: import of Regex
+strict-native: no: import of FileStream

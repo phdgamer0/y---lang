@@ -2,6 +2,7 @@
 #include "methods_ext.hpp"
 #include "ylang/stdlib_args.hpp"
 #include <numeric>
+#include "ylang/lib_typed.hpp"
 
 using Args = const vector<Value> &;
 static Value normBig(const Value &v) { // a BigInt that fits comfortably in an int becomes an int again
@@ -230,13 +231,17 @@ void registerMathExt(const std::function<void(string, NativeFunc, const char *)>
 			throw ValueError("Math.Factorial() needs 0 <= n <= 20000, got " + std::to_string(n), l, c);
 		return numFactorial(n);
 	}, "n:a");
-	define("IsPrime", [=](Args a, int l, int c) { long long n = intArg(a[0], "Math.IsPrime", "n", l, c); return Value::Bool(n > 1 && isPrime64(n)); }, "n:a");
+	define("IsPrime", [=](Args a, int l, int c) { long long n = intArg(a[0], "Math.IsPrime", "n", l, c); return Value::Bool(ylt::IsPrime(n)); }, "n:a");
 	define("Clamp", [](Args a, int l, int c) {
+		if (a[0].type == ValueType::INT && a[1].type == ValueType::INT && a[2].type == ValueType::INT)
+			return Value::Int(ylt::ClampI(a[0].iVal, a[1].iVal, a[2].iVal, l, c));
+		if (a[0].type == ValueType::FLOAT && a[1].type == ValueType::FLOAT && a[2].type == ValueType::FLOAT)
+			return Value::Float(ylt::ClampF(a[0].fVal, a[1].fVal, a[2].fVal, l, c));
 		if (a[1].asFloat() > a[2].asFloat())
 			throw ValueError("Math.Clamp() needs lo <= hi, got " + valueToString(a[1]) + " and " + valueToString(a[2]), l, c);
 		return a[0].asFloat() < a[1].asFloat() ? a[1] : a[0].asFloat() > a[2].asFloat() ? a[2] : a[0];
 	}, "x:n, lo:n, hi:n");
-	define("Lerp", [](Args a, int, int) { return Value::Float(a[0].asFloat() + (a[1].asFloat() - a[0].asFloat()) * a[2].asFloat()); }, "a:n, b:n, t:n");
+	define("Lerp", [](Args a, int, int) { return Value::Float(ylt::Lerp(a[0].asFloat(), a[1].asFloat(), a[2].asFloat())); }, "a:n, b:n, t:n");
 	define("Hypot", [](Args a, int, int) { return Value::Float(std::hypot(a[0].asFloat(), a[1].asFloat())); }, "x:n, y:n");
 	define("Exp", [](Args a, int, int) { return Value::Float(std::exp(a[0].asFloat())); }, "x:n");
 	define("Sign", [](Args a, int, int) { double v = a[0].asFloat(); return Value::Int(v > 0 ? 1 : v < 0 ? -1 : 0); }, "x:n");

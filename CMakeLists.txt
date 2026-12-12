@@ -148,6 +148,7 @@ set(CORE_SOURCES
     src/stdlib/regex.cpp
     src/stdlib/serial.cpp
     src/stdlib/time.cpp
+    src/stdlib/lib_typed.cpp
 )
 
 # Windows: static, since MinGW can't import data (globals) from a DLL without dllimport annotations

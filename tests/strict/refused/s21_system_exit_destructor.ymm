@@ -1,0 +1,18 @@
+#mode=strict
+import System
+
+define class R: {
+   #public:
+      define function __construct__(n: int) -> object: {
+         let self.n: int = n
+      }
+      define function __destruct__() -> None: { println("close", self.n) }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+	let const a: R = R(1)
+	println("before")
+	System.Exit(3)
+	println(a.n)
+}

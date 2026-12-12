@@ -2,6 +2,7 @@
 #include "objects.hpp"
 #include "types.hpp"
 #include "ylang/stdlib_args.hpp"
+#include "ylang/lib_typed.hpp"
 
 #ifdef _WIN32
 #include <shellapi.h>
@@ -31,37 +32,19 @@ void Interpreter::registerTimeModule() {
 		define("Sleep", [](const vector<Value> &args, int l, int c) {
 			if (args.size() != 1)
 				throw ArgumentError("Sleep(milliseconds)", l, c);
-			double ms = args[0].asFloat();
-			if (ms < 0)
-				throw ValueError("Sleep() cannot wait a negative time", l, c);
-			std::this_thread::sleep_for(std::chrono::duration<double, std::milli>(ms));
+			ylt::TimeSleep(args[0].asFloat(), l, c);
 			return Value::None();
 		}, "milliseconds:n");
 		define("Now", [](const vector<Value> &args, int l, int c) {
-			auto now = std::chrono::system_clock::now();
-			auto duration = now.time_since_epoch();
-			double seconds = std::chrono::duration<double>(duration).count();
-			return Value::Float(seconds);
+			return Value::Float(ylt::TimeNow());
 		}, "");
 		define("Clock", [](const vector<Value> &args, int l, int c) {
-			auto now = std::chrono::high_resolution_clock::now();
-			double ms =
-				std::chrono::duration<double, std::milli>(now.time_since_epoch())
-					.count();
-			return Value::Float(ms);
+			return Value::Float(ylt::TimeClock());
 		}, "");
 		define("Format", [](const vector<Value> &args, int l, int c) {
 			if (args.size() != 2)
 				throw ArgumentError("Format(timestamp, formatStr)", l, c);
-			time_t rawTime = (time_t)args[0].asFloat();
-			string fmt = valueToString(args[1]);
-			struct tm *timeInfo = std::localtime(&rawTime);
-			if (!timeInfo)
-				throw ValueError("Format() timestamp is out of range", l, c);
-			string buffer(fmt.size() * 8 + 64, '\0');
-			size_t n = std::strftime(&buffer[0], buffer.size(), fmt.c_str(), timeInfo);
-			buffer.resize(n);
-			return Value::String(buffer);
+			return Value::String(ylt::TimeFormat(args[0].asFloat(), valueToString(args[1]), l, c));
 		}, "timestamp:n, format:s");
 		define("Local", [](const vector<Value> &args, int l, int c) {
 			if (args.size() != 1)

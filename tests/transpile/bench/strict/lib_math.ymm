@@ -1,0 +1,10 @@
+#mode=strict
+import Math
+define function main() -> None: {
+   let x: float = 0.0
+   for i in range(300000) do: {
+      let t: float = i * 0.001
+      x = x + Math.Sqrt(i) + Math.Sin(t) * Math.Cos(t) + Math.Hypot(t, 2.0) + Math.MapRange(t, 0, 300, 0, 1)
+   }
+   println(x)
+}

@@ -23,6 +23,7 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
+#include "ylang/lib_typed.hpp"
 
 namespace ys {
 // Reference counts of objects and list cells. A generated program runs on one thread (it can only import Random, Time, Os), so the counts
@@ -524,7 +525,15 @@ std::vector<B8> as_lb(const V &v);
 V call_method(V &recv, const char *name, std::initializer_list<V> args, int line, int col);
 V call_func(const char *name, std::initializer_list<V> args, int line, int col);
 V call_mod(const char *mod, const char *fn, std::initializer_list<V> args, int line, int col);
+inline std::vector<std::shared_ptr<std::string>> strvec(const std::vector<std::string> &v) { // list[str] from a library result
+	std::vector<std::shared_ptr<std::string>> r;
+	r.reserve(v.size());
+	for (const auto &s : v) r.push_back(std::make_shared<std::string>(s));
+	return r;
+}
+bool in_range(const V &item, const V &range); // `x is in r` for a range value
 V get_mod(const char *mod, const char *name);
+V range_v(std::initializer_list<V> startEndStep, bool startInclusive, bool endInclusive, int line, int col); // `a..b` as a value: the VM's OP_BUILD_RANGE
 V binop(int tok, const V &a, const V &b, int line, int col);
 void read_back(const V &v, std::string &dst);
 void read_back(const V &v, std::vector<i64> &dst);

@@ -2,6 +2,7 @@
 #include "objects.hpp"
 #include "types.hpp"
 #include "ylang/stdlib_args.hpp"
+#include "ylang/lib_typed.hpp"
 
 #ifdef _WIN32
 #include <shellapi.h>
@@ -28,12 +29,7 @@ long long exitStatus(int raw) {
 	return raw;
 }
 [[noreturn]] void ioFail(int err, const string &what, const string &path, int l, int c) {
-	string msg = what + " '" + path + "': " + std::strerror(err);
-	if (err == ENOENT || err == ENOTDIR)
-		throw FileNotFoundError(msg, l, c);
-	if (err == EACCES || err == EPERM || err == EROFS)
-		throw PermissionError(msg, l, c);
-	throw IOError(msg, l, c);
+	ylt::io_fail(err, what, path, l, c);
 }
 } // namespace
 
@@ -146,14 +142,7 @@ void Interpreter::registerIoModules() {
 		define("Exists", [](const vector<Value> &args, int l, int c) {
 			if (args.size() != 2)
 				throw ArgumentError("Exists() expects 2 arguments (path, name)", l, c);
-			string loc = valueToString(args[0]);
-			string name = valueToString(args[1]);
-			string fullPath = loc;
-			if (!fullPath.empty() && fullPath.back() != '/' && fullPath.back() != '\\')
-				fullPath += "/";
-			fullPath += name;
-			std::ifstream f(fullPath);
-			return Value::Bool(f.good());
+			return Value::Bool(ylt::OsExists(valueToString(args[0]), valueToString(args[1])));
 		}, "path:s, name:s");
 		define("ListNames", [](const vector<Value> &args, int l, int c) {
 			if (args.size() != 1)
@@ -205,7 +194,7 @@ void Interpreter::registerIoModules() {
 			return Value::None();
 		}, "path:s, ?recursive:b");
 		define("Cwd", [](const vector<Value> &args, int l, int c) {
-			return Value::String(fs::current_path().string());
+			return Value::String(ylt::OsCwd());
 		}, "");
 		define("Cd", [](const vector<Value> &args, int l, int c) {
 			if (args.size() != 1)
@@ -265,15 +254,13 @@ void Interpreter::registerIoModules() {
 			return Value::None();
 		}, "from:s, to:s");
 		define("FileSize", [](const vector<Value> &args, int l, int c) {
-			return Value::Int(fs::file_size(args[0].asString()));
+			return Value::Int(ylt::OsFileSize(args[0].asString(), l, c));
 		}, "path:s");
 		define("IsDir", [](const vector<Value> &args, int l, int c) {
-			std::error_code ec;
-			return Value::Bool(fs::is_directory(args[0].asString(), ec));
+			return Value::Bool(ylt::OsIsDir(args[0].asString()));
 		}, "path:s");
 		define("IsFile", [](const vector<Value> &args, int l, int c) {
-			std::error_code ec;
-			return Value::Bool(fs::is_regular_file(args[0].asString(), ec));
+			return Value::Bool(ylt::OsIsFile(args[0].asString()));
 		}, "path:s");
 		define("Direct", [](const vector<Value> &args, int l, int c) {
 			string cmd = args[0].asString();
@@ -366,22 +353,10 @@ void Interpreter::registerIoModules() {
 			return Value::List(argsList);
 		}, "");
 		define("ProcessId", [](const vector<Value> &args, int l, int c) {
-#ifdef _WIN32
-			return Value::Int((int)GetCurrentProcessId());
-#else
-			return Value::Int((int)getpid());
-#endif
+			return Value::Int(ylt::SysProcessId());
 		}, "");
 		define("Platform", [](const vector<Value> &args, int l, int c) {
-#ifdef _WIN32
-			return Value::String("windows");
-#elif __APPLE__
-			return Value::String("macos");
-#elif __linux__
-			return Value::String("linux");
-#else
-			return Value::String("unknown");
-#endif
+			return Value::String(ylt::SysPlatform());
 		}, "");
 		define("Color", [](const vector<Value> &args, int l, int c) {
 			if (args.size() != 2)
@@ -389,26 +364,7 @@ void Interpreter::registerIoModules() {
 					l, c);
 			string text = valueToString(args[0]);
 			string color = valueToString(args[1]);
-			string code = "37";
-			if (color == "red")
-				code = "31";
-			else if (color == "green")
-				code = "32";
-			else if (color == "yellow")
-				code = "33";
-			else if (color == "blue")
-				code = "34";
-			else if (color == "magenta")
-				code = "35";
-			else if (color == "cyan")
-				code = "36";
-			else if (color == "white")
-				code = "37";
-			else if (color == "reset")
-				code = "0";
-			else
-				throw ValueError("invalid color '" + color + "'", l, c).help("use one of: red, green, yellow, blue, magenta, cyan, white, reset");
-			return Value::String("\033[" + code + "m" + text + "\033[0m");
+			return Value::String(ylt::SysColor(text, color, l, c));
 		}, "text:s, color:s");
 		define("Beep", [](const vector<Value> &args, int l, int c) {
 			if (args.size() != 2)

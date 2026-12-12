@@ -1,6 +1,7 @@
 #mode=strict
-import Regex
+import FileStream
 
 define function main() -> None: {
-   println(Regex.match("\\d+", "123"))
+   let const f := FileStream.Open("/etc/hostname")
+   println(f.IsOpen())
 }
