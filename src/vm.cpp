@@ -393,10 +393,10 @@ void VM::run(Chunk &chunk) {
 				a.isConst = true;
 			else if (a.type != ValueType::REFERENCE && !(fn->owner && i == 0) && !fn->keepArgFlags)
 				a.isConst = false; // (a const receiver stays const) a const argument is not const in the callee unless the parameter says `const` (ruling 3)
-		}
-		if (frame)
 			if (p.type != ValueType::NOTYPE)
 				a.isLocked = true;
+		}
+		if (frame)
 			frame->ip = retIp;
 		frames.emplace_back();
 		CallFrame &nf = frames.back();
@@ -773,8 +773,6 @@ void VM::run(Chunk &chunk) {
 			slotVal.isLocked = wasLocked;
 		}
 	};
-	while (true) {
-		currentChunk = frame->function ? frame->function->chunk : &chunk;
 	// PROTOTYPE: the body of `catch (LangError &)` as a function, so OP_THROW can run it without throwing.
 	// Returns when a handler of this run() took the error (ip and frame are set); otherwise the error leaves run().
 	auto handleLangError = [&](LangError &e, bool inCatch) {
@@ -841,6 +839,8 @@ void VM::run(Chunk &chunk) {
 				}
 			}
 	};
+	while (true) {
+		currentChunk = frame->function ? frame->function->chunk : &chunk;
 		try {
 			OpCode instruction;
 #ifdef USE_COMPUTED_GOTOS
@@ -4667,8 +4667,6 @@ void VM::run(Chunk &chunk) {
 							}
 #endif
 							throwErrorValue(thrown, line, col);
-						throw makeError(typeVal.asString(), thrown.type == ValueType::STRING ? thrown.asString() : valueToString(thrown), line, col);
-					}
 						}
 #ifdef USE_COMPUTED_GOTOS
 						{ // PROTOTYPE: find the handler directly; a C++ throw costs about 2 microseconds of unwinding
@@ -4678,8 +4676,10 @@ void VM::run(Chunk &chunk) {
 						currentChunk = frame->function ? frame->function->chunk : &chunk;
 						goto dispatch_scoped;
 #else
-					DISPATCH();
+						throw makeError(typeVal.asString(), thrown.type == ValueType::STRING ? thrown.asString() : valueToString(thrown), line, col);
 #endif
+					}
+					DISPATCH();
 				}
 				OP(OP_CATCH) : {
 					{
@@ -4697,8 +4697,6 @@ void VM::run(Chunk &chunk) {
 				OP(OP_RETHROW) : {
 					{
 						Value errorVal = pop();
-						throwErrorValue(errorVal, line, col, true);
-					}
 #ifdef USE_COMPUTED_GOTOS
 						if (isThrowableValue(errorVal)) {
 							LangError err = *buildThrownError(errorVal, line, col, true);
@@ -4707,6 +4705,8 @@ void VM::run(Chunk &chunk) {
 							goto dispatch_scoped;
 						}
 #endif
+						throwErrorValue(errorVal, line, col, true);
+					}
 					DISPATCH();
 				}
 				OP(OP_END_FINALLY) : {
@@ -4716,8 +4716,6 @@ void VM::run(Chunk &chunk) {
 							isHandlingError = false;
 							Value err = pendingError;
 							pendingError = Value::NoType();
-							throwErrorValue(err, line, col, true);
-						}
 #ifdef USE_COMPUTED_GOTOS
 							if (isThrowableValue(err)) {
 								LangError le = *buildThrownError(err, line, col, true);
@@ -4726,6 +4724,8 @@ void VM::run(Chunk &chunk) {
 								goto dispatch_scoped;
 							}
 #endif
+							throwErrorValue(err, line, col, true);
+						}
 						if (isReturning) {
 							isReturning = false;
 							stack.push_back(pendingReturn);

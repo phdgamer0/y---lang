@@ -1328,6 +1328,7 @@ static int numCompare(const Value &a, const Value &b) {
 	return *bx < *by ? -1 : (*by < *bx ? 1 : 0);
 }
 
+bool numExactEqual(const Value &a, const Value &b) { return numCompare(a, b) == 0; }
 static bool isIntLike(const Value &v) { return v.type == ValueType::INT || v.type == ValueType::BIGINT; }
 
 // floor of a float quotient as an int; one that does not fit 64 bits becomes a BigInt (like int(1e19)), inf and nan are errors
@@ -1341,7 +1342,6 @@ static Value floorToInt(double q) {
 	ss << std::fixed << std::setprecision(0) << std::abs(q);
 	return Value::BigInt((q < 0 ? "-" : "") + ss.str());
 }
-bool numExactEqual(const Value &a, const Value &b) { return numCompare(a, b) == 0; }
 
 Value EvaluateConstBinary(TokenType op, const Value &a0, const Value &b0) {
 	const Value *pa = &a0, *pb = &b0;

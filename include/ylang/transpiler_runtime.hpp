@@ -1943,9 +1943,9 @@ struct __YOp {
         for (int i = 0; i < nargs + 2; i++) ps.push_back({i == 0 ? "self" : i == 1 ? "obj" : "x", (op == OpCode::OP_INC_INDEX || (refVal && i == nargs + 1)) ? CopyMode::REF : CopyMode::SHALLOW /* the binder must not copy the container it updates, nor read through the reference a field is given (`o.f = @v`) */, ValueType::NOTYPE, nullptr, nullptr, false, false, false});
         auto *f = new FunctionObject(ps, ValueType::NOTYPE, {}, false, {}, nullptr, false, ch, false);
         f->name = "<" + (named ? name : OpCodeToString(op)) + ">";
+        f->keepArgFlags = true;
         f->owner = owner ? *owner : nullptr;
         // a NoType result (a field that holds none) must stay NoType: OP_RETURN would make it None
-        f->keepArgFlags = true;
         auto *keep = new Chunk();
         keep->write(OpCode::OP_NOTYPE, line, col);
         keep->write(OpCode::OP_RETURN, line, col);
@@ -2698,11 +2698,11 @@ inline Value __y_neg(const Value &v) {
     case ValueType::INT: case ValueType::BIGINT: case ValueType::FLOAT: case ValueType::BOOL: case ValueType::VECTOR: case ValueType::INSTANCE: break;
     default: throw TypeError("Unsupported operand type for unary -: " + (d.type == ValueType::NONE ? std::string("None") : std::string(typeName(d.type)) + "()"), 0, 0);
     }
+    if (d.type == ValueType::FLOAT) return Value::Float(-d.fVal); // IEEE negation: -(0.0) is -0.0
     return __y_sub(Value::Int(0), v);
 }
 
 // `x op= v` on a variable: an object runs its in-place dunder
-    if (d.type == ValueType::FLOAT) return Value::Float(-d.fVal); // IEEE negation: -(0.0) is -0.0
 // int/int and float/float answer directly (the plain operator's own result, overflow into a BigInt included); everything else goes the long way
 inline Value __y_iadd(const Value &a, const Value &b) {
     if (a.type == ValueType::INT && b.type == ValueType::INT) { long long r; if (!__builtin_add_overflow(a.iVal, b.iVal, &r)) return Value::Int(r); }
