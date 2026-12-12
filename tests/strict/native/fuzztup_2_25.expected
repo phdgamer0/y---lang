@@ -33,7 +33,7 @@ true false
 t
 (1.5, 1099511627776, 1.5, false)
 (1.5, 100, 10000000000.0, false) 4
-{"héllo", "a", "x y"} 3 true false {"x y", "a", "héllo"}
+{"héllo", "a", "x y"} 3 true false {"héllo", "a", "x y"}
 {"héllo", "a", "x y"} set
 Program finished successfully in X seconds with code 0
 rc=0

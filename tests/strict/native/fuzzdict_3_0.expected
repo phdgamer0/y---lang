@@ -14,14 +14,14 @@ false true
 false true
 has 1
 {12 : "x y", 7 : "a", 9 : "", 30 : "x y"} {7 : "a", 9 : "", 30 : "x y"} 1
-{30 : "x y", 9 : "", 7 : "a"}
+{7 : "a", 9 : "", 30 : "x y"}
 false true
 KeyError: Cannot delete key 16: it is not in the dictionary
 false true
 {7 : "a", 9 : "", 30 : "x y"} 3
 KeyError: Cannot delete key -429811807211: it is not in the dictionary
 {1 : "", 97 : "q", 7 : "a", 9 : "", 30 : "x y"} {97 : "q", 7 : "a", 9 : "", 30 : "x y"} 1
-{8 : "", 30 : "x y", 9 : "", 7 : "a", 97 : "q"}
+{8 : "", 97 : "q", 7 : "a", 9 : "", 30 : "x y"}
 None 
 {97 : "q", 7 : "a", 9 : "", 30 : "x y"}
 Program finished successfully in X seconds with code 0

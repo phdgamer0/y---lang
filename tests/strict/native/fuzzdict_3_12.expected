@@ -7,7 +7,7 @@ b false
 KeyError: Cannot delete key e80: it is not in the dictionary
 None false
 {"x2" : false, "d" : false, "ab93" : true, "b" : false} {"d" : false, "ab93" : true, "b" : false} 1
-{"b" : false, "ba" : true, "ab93" : true, "d" : false}
+{"ba" : true, "d" : false, "ab93" : true, "b" : false}
 {"d" : false, "ab93" : true, "b" : false}
 Program finished successfully in X seconds with code 0
 rc=0

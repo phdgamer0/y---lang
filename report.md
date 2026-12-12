@@ -1465,3 +1465,26 @@ Cost: in the old dynamic backend a call with an `@` argument of a plain local is
 1.03 s -> 2.57 s); strict native code is not affected.
 Open: two nested functions of one name with different parameters (VM overload, native keeps the second); a function
 nested two levels deep sees only itself natively, the whole chain on the VM.
+
+## Strict mode stage S19: escape analysis, library signatures, dynamic imports: merged (2026-12-12, `feature-transpiler`)
+
+Branch `strict/s19` (3 commits), log `docs/strict-mode-log-s19.md`. Merged with `--no-ff`. My checks (against
+`2c2b8af`, so they also cover commit `6bdf680`): `tests/transpile/run.sh` 187 + 11; `tests/strict/run.sh` 182;
+`tests/strict/native/run.sh` all pass; strict examples `ALL 3870 2299 1505 1039 41 20 471`, 0 failures;
+`strict_native_all.py` no difference; strict fuzz 5 modes x 60, 0 differences; corpus `{'pass': 3753, 'vm_skip': 88,
+'module': 30, 'by_nature': 5}`.
+A (escape fix, owner's request): the old backend passes a raw pointer for an `@` parameter that cannot escape
+(per-parameter analysis in `src/transpiler/prepass.cpp`); benchmark `tests/transpile/bench/refs_call.ymm` 1.74 s ->
+0.72 s; one more hole fixed (a callee passing its own `@x` on handed out the caller's raw pointer). B: strict
+signatures for Os, Time, Math, Random, System, Regex, FileStream, Vector: library rows 124 -> 41 (left: Raylib,
+Serial, Events, Socket, FFI, OpenNN). C: a non-strict file imported by a strict one is untyped (checked at run time on
+the VM; native refuses): 17 of 22 programs strict. D (native shapes) and E (`list[bigint]`) not done.
+Found by me: the fuzz differences S19 reported (dicts 45, tuples 80) were on the base already: the reference
+follow-up made the VM's `$set`/`$dict` copies keep the original order, strict native did not. Fixed in
+`include/ylang/strict_rt.hpp` (commit `6bdf680`, test `deepcopy_order`); 17 `.expected` files of
+`tests/strict/native` held the old order (program output only; their warning sections kept). `checks_for_change.sh`
+now runs a quick strict fuzz (5 modes x 60) for VM and native changes, since the suites missed this.
+Decision D81 (owner, 2026-12-12): `list[bigint]` for an overflowing comprehension: option (b), an int comprehension
+whose expression uses `*` or `**` gets `list[bigint]`; `input`: option (b), stays refused natively. S20: references
+that can die natively, reference loops, destructor shapes, `range` values, `__copy__`, related class unions, union
+dict keys, the two nested-function differences, `-0.0` folding, checker default of 4 jobs.

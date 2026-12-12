@@ -12,7 +12,7 @@ warning: fuzzdict_3_81.Y (1 warning)
 KeyError: Cannot delete key hello: it is not in the dictionary
 has 2
 {"Key53" : -2.25, "key" : -2.25, "x2" : 10000000000.0} {"key" : -2.25, "x2" : 10000000000.0} 1
-{"e191" : 3.0, "x2" : 10000000000.0, "key" : -2.25}
+{"e191" : 3.0, "key" : -2.25, "x2" : 10000000000.0}
 KeyError: Cannot delete key x1: it is not in the dictionary
 {:}
 {"key" : -2.25, "x2" : 10000000000.0}

@@ -17,7 +17,7 @@ false true
 KeyError: Key not found: 740242334129 44 21
 6
 {1 : false, 6 : true, 11 : true, 7 : false} {6 : true, 11 : true, 7 : false} 1
-{4 : true, 7 : false, 11 : true, 6 : true}
+{4 : true, 6 : true, 11 : true, 7 : false}
 {6 : true, 11 : true, 7 : false}
 Program finished successfully in X seconds with code 0
 rc=0
