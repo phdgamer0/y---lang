@@ -156,7 +156,7 @@ inline long long __y_ffloordiv(double a, double b) {
     if (q >= 9223372036854775808.0 || q < -9223372036854775808.0) __y_int_overflow(); // only reached when the result is stored into a typed int
     return (long long)q;
 }
-inline double __y_negd(double x) { return x == 0.0 ? 0.0 : -x; }
+inline double __y_negd(double x) { return -x; }
 inline double __y_fmod(double a, double b) {
     if (b == 0.0) throw DivisionByZeroError("Modulo by zero", 0, 0);
     double r = std::fmod(a, b);
@@ -2698,6 +2698,7 @@ inline Value __y_neg(const Value &v) {
 }
 
 // `x op= v` on a variable: an object runs its in-place dunder
+    if (d.type == ValueType::FLOAT) return Value::Float(-d.fVal); // IEEE negation: -(0.0) is -0.0
 // int/int and float/float answer directly (the plain operator's own result, overflow into a BigInt included); everything else goes the long way
 inline Value __y_iadd(const Value &a, const Value &b) {
     if (a.type == ValueType::INT && b.type == ValueType::INT) { long long r; if (!__builtin_add_overflow(a.iVal, b.iVal, &r)) return Value::Int(r); }

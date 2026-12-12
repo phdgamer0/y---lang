@@ -15,7 +15,7 @@ warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
 69 ~    try: { println(bint(-7) + 0.5, bint(6) / 4, bint(7) // 2, float(bint(5)), bint(4) === 4, bint(3) == bint(0)) } catch Error as e22 do: { println("E", e22.message) }
 
 warning: fuzzb_11_35.Y (2 warnings)
-12 121393 0.0  false 31
+12 121393 -0.0  false 31
 6 184551825793033096366333 2.0 zedzed false 122
 -6 591286729879 0.0  true 126
 cnone 1
@@ -36,7 +36,7 @@ x [-9] 1
 36.5 8.0
 -9 514229 0.0 kiwikiwi false 131
 0 2584 0.0 zedzedzed false 133
-9 1548008755920 0.0 appleappleapple false 135
+9 1548008755920 -0.0 appleappleapple false 135
 cnone 2
 cnone 3
 137

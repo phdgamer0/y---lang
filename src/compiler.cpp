@@ -1912,7 +1912,6 @@ bool ByteCodeCompiler::tryExtractConstant(Expr *e, Value &outVal) {
 					Value l = extract(bin->left);
 					return l.isTruthy() ? l : extract(bin->right);
 				}
-				case TokenType::PLUS:
 				case TokenType::MINUS:
 				case TokenType::STAR:
 				case TokenType::SLASH:
@@ -1922,6 +1921,13 @@ bool ByteCodeCompiler::tryExtractConstant(Expr *e, Value &outVal) {
 				case TokenType::BITWISE_AND:
 				case TokenType::BITWISE_OR:
 				case TokenType::BITWISE_XOR:
+					if (bin->unary) { // `-x` is IEEE negation: -(0.0) is -0.0, as OP_NEGATE computes it
+						Value v = extract(bin->right);
+						if (v.type == ValueType::FLOAT)
+							return Value::Float(-v.fVal);
+					}
+					return EvaluateConstBinary(bin->op, extract(bin->left), extract(bin->right));
+				case TokenType::PLUS:
 				case TokenType::BITWISE_SHL:
 				case TokenType::BITWISE_SHR:
 				case TokenType::LT:

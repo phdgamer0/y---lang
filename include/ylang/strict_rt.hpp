@@ -122,17 +122,7 @@ struct I {
 	Big *b;
 };
 inline I mk(i64 v) { return I{v, nullptr}; }
-// the VM computes `-x` as `0 - x` (so -(0.0) is +0.0); the compiler would turn `0.0 - x` into `-x`
-inline double fneg(double x) {
-	double z = 0.0;
-#if defined(__x86_64__) || defined(__i386__)
-	__asm__("" : "+x"(z));
-#else
-	volatile double vz = 0.0;
-	z = vz;
-#endif
-	return z - x;
-}
+inline double fneg(double x) { return -x; } // IEEE negation: -(0.0) is -0.0, as in the VM
 I slow_clone(I a);
 I big_lit(const char *dec); // an integer literal that does not fit 64 bits
 I to_bg(I x); // a value entering a `bigint` parameter or result: a small int becomes a (small) BigInt, as the VM's coercion does

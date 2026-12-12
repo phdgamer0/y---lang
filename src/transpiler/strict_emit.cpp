@@ -253,6 +253,7 @@ bool foldConst(Expr *e, Value &out) {
 			}
 			Value l, r;
 			if (!foldConst(b->left, l) || !foldConst(b->right, r)) return false;
+			if (b->unary && b->op == TokenType::MINUS && r.type == ValueType::FLOAT) { out = Value::Float(-r.fVal); return true; } // IEEE negation: -0.0 stays -0.0
 			out = EvaluateConstBinary(b->op, l, r);
 			return true;
 		}

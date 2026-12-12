@@ -1,3 +1,31 @@
-0.0 0.0 0.0 0.0 0.0 0.0
+warning[W0044 never-changed]: 'm7' is never changed
+ --> r16_neg_zero.Y:3:8
+  |
+3 |    let m7: float = 0.3
+  |        ^^ only read
+  = help: a variable that is only read can be `let const m7 = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const m7`
+3 ~    let const m7: float = 0.3
+
+warning[W0044 never-changed]: 'm8' is never changed
+ --> r16_neg_zero.Y:4:8
+  |
+4 |    let m8: int = 0
+  |        ^^ only read
+  = help: a variable that is only read can be `let const m8 = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const m8`
+4 ~    let const m8: int = 0
+
+warning[W0044 never-changed]: 'z' is never changed
+ --> r16_neg_zero.Y:5:8
+  |
+5 |    let z: float = -(m8 * 1.0)
+  |        ^ only read
+  = help: a variable that is only read can be `let const z = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const z`
+5 ~    let const z: float = -(m8 * 1.0)
+
+warning: r16_neg_zero.Y (3 warnings)
+-0.0 -0.0 -0.0 0.0 -0.0 0.0
 Program finished successfully in X seconds with code 0
 rc=0

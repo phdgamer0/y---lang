@@ -3129,7 +3129,7 @@ void VM::run(Chunk &chunk) {
 							}
 							stack.push_back(Value::Vector(res));
 						} else if (v.type == ValueType::FLOAT) {
-							stack.push_back(Value::Float(0.0 - v.fVal)); // like 0 - x: -0.0 stays 0.0
+							stack.push_back(Value::Float(-v.fVal)); // IEEE negation: -(0.0) is -0.0
 						} else if (v.type == ValueType::BOOL) {
 							stack.push_back(Value::Int(v.asBool() ? -1 : 0));
 						} else
