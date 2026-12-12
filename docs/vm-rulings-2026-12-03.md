@@ -128,11 +128,11 @@ new one (5,157 programs, a second base run filters out programs with unstable ou
 tests of the rulings. The rest:
 
 Ruling 2 (`-0.0`):
-- `book/examples/ch01/p4/e4.ymm`: `3 2 4 0.0 1e20 ...` becomes `3 2 4 -0.0 ...` (a negated zero in the fourth column)
+- `book/examples/ch01/p4/e4.ymm`: `3 2 4 0.0 100000000000000000000.00` becomes `3 2 4 -0.0 100000000000000000000.00`
 - `book/examples/ch01/p6/z2.ymm`: `0.0 0.0 -0.0 0.0 0.0 0.0 true true` becomes `-0.0 -0.0 -0.0 -0.0 -0.0 -0.0 true true`
 - `book/examples/ch15/p7/d/c08.ymm`: `inf 0.0 3` becomes `inf -0.0 3`
-- `book/examples/ch01/p6/z1.ymm`: same kind (a `0.0` that is the negation of zero prints `-0.0`)
-- `tests/strict/native/` (35 programs, only the sign of a zero changes; `.expected` updated): `float_basic`, `neg_zero`,
+- `book/examples/ch01/p6/z1.ymm`: line 39 `0.1 100.0 1e+16 0.00001 0.0 1000000000000000.0 123456789.0` becomes `... 0.00001 -0.0 ...`
+- `tests/strict/native/` (36 programs, only the sign of a zero changes; `.expected` updated): `float_basic`, `neg_zero`,
   `print_forms`, `conversions`, `fuzzb_11_{0,1,2,10,14,16,19,21,22,26,27,35,40,43,45}`, `fuzzn_2_{3,8,14,16,18}`,
   `fuzzn_3_{1,8,9,10,11,12}`, `fuzztup_2_{50,75,175,200,275,325}`
 - `tests/transpile/r16_neg_zero.ymm`: `0.0 0.0 0.0 0.0 0.0 0.0` becomes `-0.0 -0.0 -0.0 0.0 -0.0 0.0`
