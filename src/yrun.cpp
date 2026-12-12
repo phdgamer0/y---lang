@@ -704,9 +704,6 @@ int main(int argc, char *argv[]) {
 				return 0;
 			}
 			std::filesystem::path outBinPath = emitPath.empty() ? p.parent_path() / p.stem() : std::filesystem::path(emitPath);
-#ifdef _WIN32
-			if (outBinPath.extension() != ".exe") outBinPath += ".exe"; // what the linker and the shell expect
-#endif
 			std::filesystem::path outCpp = emitPath.empty() ? p.parent_path() / (p.stem().string() + ".cpp") : std::filesystem::path(emitPath + ".cpp");
 			if (std::filesystem::is_directory(outBinPath)) {
 				std::cerr << "FATAL ERROR: cannot write the executable " << outBinPath.string() << ": a directory has that name\n";

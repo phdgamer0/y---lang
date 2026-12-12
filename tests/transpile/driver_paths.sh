@@ -7,6 +7,8 @@ B=${2:+$(readlink -f "$2")}
 D=$(mktemp -d)
 trap 'chmod -R u+w "$D"; rm -rf "$D"' EXIT
 fail=0
+# Windows (MSYS2): file names with a quote or a newline cannot exist, and chmod a-w does not make a directory read-only
+win=0; case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) win=1 ;; esac
 check() { if [ "$2" != "$3" ]; then echo "FAIL $1: got '$2' expected '$3'"; fail=1; fi; }
 modes=("$Y")
 if [ -n "$B" ]; then cmake --install "$B" --prefix "$D/inst" >/dev/null 2>&1 && modes+=("$D/inst/bin/ymm"); fi
@@ -15,6 +17,7 @@ for ymm in "${modes[@]}"; do
 	n=$((n+1)); W="$D/w$n"; mkdir -p "$W"; cd "$W" || exit 1
 	for name in '$(touch PWNED).ymm' '`touch PWNED`.ymm' 'a;touch PWNED;.ymm' 'q"uo te.ymm' "sq'uote.ymm" 'new
 line.ymm' 'sp ace $x.ymm'; do
+		if [ $win = 1 ]; then case "$name" in *'"'*|*$'\n'*) continue ;; esac; fi
 		echo 'define function main(): { println("hi") }' > "$name"
 		"$ymm" -t "$name" >/dev/null 2>&1
 		check "[$n] built '$name'" "$(./"${name%.ymm}" 2>&1)" "hi"
@@ -24,7 +27,7 @@ line.ymm' 'sp ace $x.ymm'; do
 	check "[$n] -o" "$("$W/out bin" 2>&1)" "hi"
 	# read-only source directory: a clear error, not an internal one
 	mkdir ro; echo 'define function main(): { println("hi") }' > ro/p.ymm; chmod a-w ro
-	if [ "$(id -u)" != 0 ]; then
+	if [ "$(id -u)" != 0 ] && [ $win = 0 ]; then
 		msg=$("$ymm" -t ro/p.ymm 2>&1); rc=$?
 		check "[$n] ro rc" "$rc" 1
 		case "$msg" in *"Internal C++ Error"*) echo "FAIL [$n] ro: internal error"; fail=1;; esac
