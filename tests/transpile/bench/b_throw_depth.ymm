@@ -1,0 +1,11 @@
+define function down(n): {
+   if n === 0: { throw RangeError, "bottom" }
+   return down(n - 1) + 1
+}
+define function main(): {
+   let caught = 0
+   for i in range(30000) do: {
+      try: { down(i % 20) } catch RangeError as e do: { caught += 1 }
+   }
+   println(caught)
+}

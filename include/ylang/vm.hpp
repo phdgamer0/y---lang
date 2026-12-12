@@ -5,12 +5,13 @@
 #include "parser.hpp"
 #include <algorithm>
 #include <deque>
+#include <optional>
 struct VM;
 inline std::vector<VM *> activeVMs;
-inline bool g_pendingWarning = false; // a destructor failed under a `catch Warning`: VM::raisePendingWarning() throws it
 // nested calls the program may make before RecursionError (`ymm --max-depth N`, ymm.json "max_call_depth", env YMM_MAX_DEPTH)
 inline long g_maxCallDepth = 20000;
 inline std::string recursionText() { return "Maximum recursion depth exceeded (" + std::to_string(g_maxCallDepth) + " nested calls). Check the base case of the recursive function."; }
+inline bool g_pendingWarning = false; // a destructor failed under a `catch Warning`: VM::raisePendingWarning() throws it
 inline HeapObject *gcKillTarget = nullptr; // set only while `delete` sweeps the program for references to the deleted object
 
 struct VM {
@@ -161,6 +162,8 @@ bool enumFitsValue(ClassObject *cls, const Value &v); // `x: Color`: v is one of
 Value errorInstance(const LangError &e);								// the error as a program sees it in `catch ... as e`
 bool errorValueMatches(const Value &err, const string &catchType); // `catch catchType` takes err
 // passThrough: the error only travels on (no catch matched / a finally ended), it was not caught and thrown again
+std::optional<LangError> buildThrownError(const Value &v, int line, int col, bool passThrough); // v must be an error value
+bool isThrowableValue(const Value &v);
 [[noreturn]] void throwErrorValue(const Value &v, int line, int col, bool passThrough = false);
 // __function_names__, __variable_names__, __variable_pairs__, __parents__ of a class or instance (src/reflection.cpp)
 bool reflectProperty(const Value &obj, const string &name, Value &out);

@@ -1,0 +1,57 @@
+~ ruling 5: `throw` reaches its handler without a C++ exception; catch, finally, destructors, warnings, positions and traces behave as before
+define class Guard: {
+   #public:
+      let self.name = ""
+      define function __construct__(n): { self.name = n }
+      define function __destruct__(): { println("destroy", self.name) }
+   #protected:
+   #private:
+}
+define class AppError: inherits Error: {
+   #public:
+      define function __construct__(m): { super().__construct__(m) }
+   #protected:
+   #private:
+}
+define class Careful: inherits Warning: {
+   #public:
+      define function __construct__(m): { super().__construct__(m) }
+   #protected:
+   #private:
+}
+define function deep(n): {
+   let g = Guard(f"deep{n}")
+   if n === 0: { throw ValueError, "bottom" }
+   return deep(n - 1)
+}
+define function by_instance(): { throw AppError("custom") }
+define function with_finally(): {
+   try: { throw KeyError, "k" } finally do: { println("finally runs") }
+}
+define function rethrow(): {
+   try: { throw IndexError, "first" } catch IndexError as e do: { println("caught", e.message) throw e }
+}
+define function nested(): {
+   try: {
+      try: { throw TypeError, "inner" } finally do: { println("inner finally") }
+   } catch ValueError do: { println("wrong handler") }
+}
+define function main(): {
+   try: { deep(3) } catch ValueError as e do: { println("main got", e.message, e.line) }
+   try: { by_instance() } catch AppError as e do: { println("instance", e.message) }
+   try: { with_finally() } catch KeyError as e do: { println("key", e.message) }
+   try: { rethrow() } catch IndexError as e do: { println("again", e.message, e.line) }
+   try: { nested() } catch TypeError as e do: { println("outer", e.message) }
+   try: { throw Careful("soft") } catch Careful as e do: { println("warning caught", e.message) }
+   try: { throw NoSuchError, "x" } catch Error as e do: { println("unknown type:", e.message) }
+   try: { throw 5 } catch TypeError as e do: { println(e.message) }
+   let count = 0
+   for i in 0..100 do: {
+      try: { throw RangeError, "r" } catch RangeError do: { count += 1 }
+   }
+   println(count)
+   throw Careful("uncaught warning continues")
+   println("after the warning")
+   let g = Guard("main")
+   throw ValueError, "uncaught"
+}

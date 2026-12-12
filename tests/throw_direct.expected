@@ -1,0 +1,68 @@
+warning[W0044 never-changed]: 'n' is never changed
+  --> throw_direct.Y:22:22
+   |
+22 | define function deep(n): {
+   |                      ^ only read
+   = help: write `const n` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const n`
+22 ~ define function deep(const n): {
+
+warning[W0001 unused-variable]: 'g' is never read
+  --> throw_direct.Y:23:8
+   |
+23 |    let g = Guard(f"deep{n}")
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_g`
+23 ~    let _g = Guard(f"deep{n}")
+
+warning[W0002 undefined-name]: 'NoSuchError' is not defined
+  --> throw_direct.Y:46:17
+   |
+46 |    try: { throw NoSuchError, "x" } catch Error as e do: { println("unknown type:", e.message) }
+   |                 ^^^^^^^^^^^ not found in this scope
+   = help: define it with `let NoSuchError = ...` before this line
+
+warning[W0001 unused-variable]: 'g' is never read
+  --> throw_direct.Y:55:8
+   |
+55 |    let g = Guard("main")
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_g`
+55 ~    let _g = Guard("main")
+
+warning: throw_direct.Y (4 warnings)
+destroy deep0
+destroy deep1
+destroy deep2
+destroy deep3
+main got bottom 24
+instance custom
+finally runs
+key k
+caught first
+again first 32
+inner finally
+outer inner
+warning caught soft
+unknown type: Undefined variable 'NoSuchError'
+only errors can be thrown, got 5
+100
+warning[Careful]: uncaught warning continues
+  --> throw_direct.Y:53:4
+   |
+53 |    throw Careful("uncaught warning continues")
+   |    ^^^^^
+
+after the warning
+destroy main
+error[E0023 ValueError]: uncaught
+  --> throw_direct.Y:56:4  in main()
+   |
+56 |    throw ValueError, "uncaught"
+   |    ^^^^^
+   = note: ValueError (code -3050000): a value has the right type but an invalid content
+
+Program crashed: error code -3050000, process exit status 1
+rc=1
