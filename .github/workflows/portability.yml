@@ -71,6 +71,11 @@ jobs:
           ../../../build/release/ymm -t mixed_bigint_float.ymm || true
           cat mixed_bigint_float.expected
 
+      - name: Debug native diffs (macOS only)
+        if: failure() && matrix.name == 'macos'
+        run: |
+          python3 scripts/transpile_check.py --ymm build/release/ymm --expected --strict tests/strict/native 2>&1 | grep -v "^|" | head -150
+
       - name: Regression - main() without params
         run: |
           printf 'define function main():{\n   print(7)\n}\n' > nomain.ymm

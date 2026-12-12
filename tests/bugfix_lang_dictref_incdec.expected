@@ -185,7 +185,7 @@ warning: bugfix_lang_dictref_incdec.Y (21 warnings)
 21
 10 21 30
 ConstError
-a 10
+true
 [2, 3, 4]
 __increment__
 6 6

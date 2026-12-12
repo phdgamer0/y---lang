@@ -63,7 +63,7 @@ define function dict_loops(): {
       println("ConstError")
    }
    for k, @const v in d do: {
-      println(k, v)
+      println(d[k] === v)
       break
    }
    let l = [1, 2, 3]

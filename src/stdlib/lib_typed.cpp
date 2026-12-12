@@ -182,7 +182,7 @@ std::string SysColor(const std::string &text, const std::string &color, int l, i
 // ---- Regex
 // libstdc++ sometimes reports the wrong reason (a leading '*' says "Mismatched '(' and ')'"): trust only what the pattern shows
 static std::string regexMessage(const std::string &pattern, const std::regex_error &e) {
-	if ((e.code() == std::regex_constants::error_paren && pattern.find_first_of("()") == std::string::npos) || e.code() == std::regex_constants::error_badrepeat) // libc++ names this one correctly
+	if ((e.code() == std::regex_constants::error_paren && pattern.find_first_of("()") == std::string::npos) || (e.code() == std::regex_constants::error_badrepeat && !pattern.empty() && std::string("*+?{").find(pattern[0]) != std::string::npos)) // libc++ names this one correctly
 		return "Regex error: invalid pattern '" + pattern + "' (for example nothing before a repeat like '*')";
 	for (size_t i = pattern.find("(?"); i != std::string::npos; i = pattern.find("(?", i + 1))
 		if (i + 2 < pattern.size() && std::string(":=!<").find(pattern[i + 2]) == std::string::npos)
