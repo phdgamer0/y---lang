@@ -1,0 +1,49 @@
+#mode=strict
+define function grow() -> None: {
+   let l : list[int] = [1, 2]
+   for @v in l do: {
+      if l[0] === 1: { l.append(3) }
+      v = v + 10
+   }
+   println(l)
+}
+define function stop_early() -> None: {
+   let xs : list[int] = [1, 2, 3]
+   for @x in xs do: {
+      xs.append(x)
+      x = x * 2
+      if length(xs) > 7: break
+   }
+   println(xs)
+}
+define function floats() -> None: {
+   let fs : list[float] = [1.5]
+   for @f in fs do: {
+      if length(fs) < 4: fs.append(f + 1.0)
+      f = f * 2.0
+   }
+   println(fs)
+}
+define function bools() -> None: {
+   let bs : list[bool] = [true, false]
+   for @b in bs do: {
+      if length(bs) < 4: bs.extend([true])
+      b = !b
+   }
+   println(bs)
+}
+define function store_other() -> None: {
+   let l : list[int] = [5, 6, 7]
+   for @v in l do: {
+      l[2] = 100
+      v = v + l[0]
+   }
+   println(l)
+}
+define function main() -> None: {
+   grow()
+   stop_early()
+   floats()
+   bools()
+   store_other()
+}

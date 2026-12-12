@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+   let t := (1, 2, 3)
+   for @v in t do: { println(v) }
+   let u : tuple[float, float] = (1.5, 2.5)
+   for @w in u do: { println(w, isConst(w)) }
+   try: { for @x in t do: { x = 0 } } catch ConstError as e do: { println("caught", e.message) }
+   println(t)
+}

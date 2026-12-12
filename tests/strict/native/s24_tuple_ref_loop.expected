@@ -1,0 +1,19 @@
+warning[W0044 never-changed]: 'v' is never changed
+ --> s24_tuple_ref_loop.Y:4:9
+  |
+4 |    for @v in t do: { println(v) }
+  |         ^ only read
+  = help: write `for @const v in ...`
+  = suggestion: make it const: `@const `
+4 ~    for @const v in t do: { println(v) }
+
+warning: s24_tuple_ref_loop.Y (1 warning)
+1
+2
+3
+1.5 true
+2.5 true
+caught Cannot assign to const variable
+(1, 2, 3)
+Program finished successfully in X seconds with code 0
+rc=0

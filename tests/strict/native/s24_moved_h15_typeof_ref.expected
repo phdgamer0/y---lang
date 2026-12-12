@@ -1,0 +1,13 @@
+warning[W0044 never-changed]: 's' is never changed
+ --> s24_moved_h15_typeof_ref.Y:3:8
+  |
+3 |    let s: str = "hi"
+  |        ^ only read
+  = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const s`
+3 ~    let const s: str = "hi"
+
+warning: s24_moved_h15_typeof_ref.Y (1 warning)
+Reference
+Program finished successfully in X seconds with code 0
+rc=0

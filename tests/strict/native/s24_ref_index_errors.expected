@@ -1,0 +1,14 @@
+1
+[1, 2, 3] [1, 2, 3]
+caught List index must be an integer
+caught List index must be an integer
+caught List index must be an integer
+caught Cannot put @int() into list()[int()]
+caught List assignment index out of range
+caught List index out of range
+caught Cannot put @float() into list()[float()]
+caught Cannot put @bool() into list()[bool()]
+Reference Reference false false
+true false
+Program finished successfully in X seconds with code 0
+rc=0

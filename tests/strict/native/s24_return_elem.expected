@@ -1,0 +1,43 @@
+warning[W0044 never-changed]: 'i' is never changed
+ --> s24_return_elem.Y:4:37
+  |
+4 | define function pick(@l: list[int], i: int) -> int: {
+  |                                     ^ only read
+  = help: write `const i` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const i`
+4 ~ define function pick(@l: list[int], const i: int) -> int: {
+
+warning[W0044 never-changed]: 'r' is never changed
+  --> s24_return_elem.Y:54:15
+   |
+54 |    try: { let r : int = second(@nums)  println(r) } catch IndexError as e do: { println("caught", e.message) }
+   |               ^ only read
+   = help: a variable that is only read can be `let const r = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const r`
+54 ~    try: { let const r : int = second(@nums)  println(r) } catch IndexError as e do: { println("caught", e.message) }
+
+warning[W0044 never-changed]: 'r2' is never changed
+  --> s24_return_elem.Y:55:15
+   |
+55 |    try: { let r2 : int = pick(@nums, 5)  println(r2) } catch IndexError as e do: { println("caught", e.message) }
+   |               ^^ only read
+   = help: a variable that is only read can be `let const r2 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const r2`
+55 ~    try: { let const r2 : int = pick(@nums, 5)  println(r2) } catch IndexError as e do: { println("caught", e.message) }
+
+warning: s24_return_elem.Y (3 warnings)
+2
+NoType
+NoType
+[1]
+[4, 50, 6, 7, 8, 9] 50
+[7, 8] 40
+NoType
+[2, 3]
+[2, 3] NoType
+[10, 22, 30] 22
+caught List index out of range
+caught List index out of range
+[1]
+Program finished successfully in X seconds with code 0
+rc=0

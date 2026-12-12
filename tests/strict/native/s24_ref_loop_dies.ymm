@@ -1,0 +1,51 @@
+#mode=strict
+define function popping() -> None: {
+   let l : list[int] = [1, 2, 3]
+   for @v in l do: { l.pop() }
+   println(l)
+}
+define function clearing() -> None: {
+   let xs : list[int] = [1, 2, 3]
+   for @x in xs do: {
+      xs.clear()
+      println(x)
+      println(typeof(x))
+      x = 5
+   }
+   println(xs)
+}
+define function sorting() -> None: {
+   let l : list[int] = [3, 1, 2]
+   for @v in l do: {
+      println(typeof(v))
+      l.sort()
+      println(typeof(v))
+      v = 99
+      println(v)
+   }
+   println(l)
+}
+define function removing() -> None: {
+   let l : list[int] = [1, 2, 3, 4]
+   for @v in l do: {
+      println(v)
+      if length(l) === 4: l.remove(2)
+      println(typeof(v))
+   }
+   println(l)
+}
+define function inserting() -> None: {
+   let l : list[int] = [1, 2]
+   for @v in l do: {
+      if length(l) < 5: l.insert(0, 9)
+      println(typeof(v))
+   }
+   println(l)
+}
+define function main() -> None: {
+   popping()
+   clearing()
+   sorting()
+   removing()
+   inserting()
+}

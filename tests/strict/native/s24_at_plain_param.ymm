@@ -1,0 +1,38 @@
+#mode=strict
+define function bump(x: int) -> None: { x = x + 1 }
+define function bump_ref(@x: int) -> None: { x = x + 1 }
+define function two(a: int, b: str) -> int: {
+   a = a * 2
+   b = b + "!"
+   return a
+}
+define function deep($x: int) -> int: { x = 1  return x }
+define function suffix(s: str) -> None: { s += "?" }
+define function scale(f: float, k: float) -> None: { f = f * k }
+define function main() -> None: {
+   let a : int = 1
+   bump(a)
+   println(a)
+   bump(@a)
+   println(a)
+   bump_ref(a)
+   println(a)
+   let s : str = "hi"
+   let r : int = two(@a, @s)
+   println(a, s, r)
+   let r2 : int = two(a, @s)
+   println(a, s, r2)
+   let q : int = 0
+   println(deep(@q), q)
+   let t : str = "x"
+   suffix(@t)
+   suffix(t)
+   suffix(@t)
+   println(t)
+   let f : float = 1.5
+   scale(@f, 2.0)
+   println(f)
+   let l : list[int] = [1, 2, 3]
+   bump(@l[1])
+   println(l)
+}
