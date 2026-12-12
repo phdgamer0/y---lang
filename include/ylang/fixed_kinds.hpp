@@ -17,6 +17,7 @@ enum : uint8_t {
 	FW_F32,
 	FW_F64,
 	FW_KIND_MASK = 0x0F,
+	FW_LITERAL = 0x40, // on a plain INT / FLOAT constant that is an operand written in the source: it adopts a fixed-width partner silently; a variable does not
 	FW_PROMOTE = 0x80, // the value was stored under a `T | bigint` type: overflow widens it (8 -> 16 -> 32 -> 64 bits -> bigint) instead of raising
 };
 inline bool fwIsFloat(uint8_t k) { return k == FW_F32 || k == FW_F64; }

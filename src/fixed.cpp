@@ -249,7 +249,9 @@ struct Num {
 	__int128 i;
 	double d;
 	uint8_t promote;
-	const char *label() const { return plain ? (flt ? "float" : "int") : fwName(k); }
+	bool lit = false;	  // a plain operand written as a number in the source (FW_LITERAL)
+	bool varAdopted = false; // a plain variable that took the other operand's kind
+	const char *label() const { return plain || varAdopted ? (flt ? (varAdopted ? "float variable" : "float") : (varAdopted ? "int variable" : "int")) : fwName(k); }
 };
 bool load(const Value &v, Num &n) {
 	n.promote = 0;
@@ -263,11 +265,11 @@ bool load(const Value &v, Num &n) {
 		return true;
 	}
 	if (v.type == ValueType::INT) {
-		n.k = FW_I64, n.plain = true, n.flt = false, n.i = v.iVal, n.d = 0;
+		n.k = FW_I64, n.plain = true, n.flt = false, n.i = v.iVal, n.d = 0, n.lit = (v.fw & FW_LITERAL) != 0;
 		return true;
 	}
 	if (v.type == ValueType::FLOAT) {
-		n.k = FW_F64, n.plain = true, n.flt = true, n.i = 0, n.d = v.fVal;
+		n.k = FW_F64, n.plain = true, n.flt = true, n.i = 0, n.d = v.fVal, n.lit = (v.fw & FW_LITERAL) != 0;
 		return true;
 	}
 	return false;
@@ -429,15 +431,26 @@ bool fixedBinary(TokenType op, const Value &a, const Value &b, Value &out) {
 	}
 	bool mixed = false;
 	bool widened = false; // a plain int took a wider kind because the other operand may widen: not a mix
-	if (x.plain)
-		widened = adopt(x, y) && x.k != y.k;
-	else if (y.plain)
-		widened = adopt(y, x) && x.k != y.k;
+	bool varAdopt = false; // a plain variable (not a literal) met a fixed-width value: it adopts the kind but the VM warns
+	if (x.plain) {
+		bool lit = x.lit;
+		bool ad = adopt(x, y);
+		widened = ad && x.k != y.k;
+		if (ad && !lit && !widened)
+			varAdopt = x.varAdopted = true;
+	} else if (y.plain) {
+		bool lit = y.lit;
+		bool ad = adopt(y, x);
+		widened = ad && x.k != y.k;
+		if (ad && !lit && !widened)
+			varAdopt = y.varAdopted = true;
+	}
 	uint8_t k = x.k;
 	if (x.plain != y.plain || x.k != y.k || x.plain) {
 		k = commonKind(x.k, y.k);
 		mixed = !widened;
-	}
+	} else if (varAdopt)
+		mixed = true;
 	if (mixed)
 		warnMix(x, y, k, opSym(op));
 	bool flt = fwIsFloat(k);

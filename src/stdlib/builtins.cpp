@@ -900,7 +900,7 @@ void Interpreter::registerBuiltins() {
 			if (!num && v.type != ValueType::VECTOR && v.type != ValueType::LIST && v.type != ValueType::TUPLE)
 				throw TypeError("sum() encountered non-numeric type: " + (v.type == ValueType::NONE ? string("None") : string(typeName(v.type)) + "()"), l, c);
 			if (!have) {
-				total = num ? EvaluateConstBinary(TokenType::PLUS, Value::Int(0), v) : deepCopy(v);
+				{ Value zero = Value::Int(0); zero.fw = 0x40; total = num ? EvaluateConstBinary(TokenType::PLUS, zero, v) : deepCopy(v); }
 				have = true;
 				return;
 			}

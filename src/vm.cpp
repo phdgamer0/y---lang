@@ -662,6 +662,7 @@ void VM::run(Chunk &chunk) {
 	// Objects: __increment__ / __decrement__, else __plus_eq__ / __minus_eq__, else __plus__ / __minus__
 	auto incDecValue = [&](const Value &v, bool inc, int line, int col) {
 		Value one = Value::Int(1);
+		one.fw = 0x40; // FW_LITERAL: `x++` counts as a literal 1
 		if (v.type == ValueType::INSTANCE) {
 			if (!invokeInplaceDunder(v, one, inc ? "__increment__" : "__decrement__", line, col, true) &&
 				 !invokeInplaceDunder(v, one, inc ? "__plus_eq__" : "__minus_eq__", line, col) &&
@@ -2192,6 +2193,7 @@ void VM::run(Chunk &chunk) {
 						} else if (ip++, target->type == ValueType::INSTANCE) { // x++ / x += 1 on an object: __increment__, else __plus_eq__, else __plus__
 							Value self = *target;
 							Value one = Value::Int(1);
+		one.fw = 0x40; // FW_LITERAL: `x++` counts as a literal 1
 							if (!invokeInplaceDunder(self, one, "__increment__", line, col, true) && !invokeInplaceDunder(self, one, "__plus_eq__", line, col) &&
 								 !invokeInplaceDunder(self, one, "__plus__", line, col))
 								throw TypeError("Unsupported operand type for ++ (or += 1): " + static_cast<InstanceObject *>(self.ref.get())->klass->name, line, col)
@@ -2209,7 +2211,7 @@ void VM::run(Chunk &chunk) {
 						} else { // same as `x += 1`: BigInt on overflow, string concatenation, errors for the rest
 							Value r;
 							try {
-								r = EvaluateConstBinary(TokenType::PLUS, *target, Value::Int(1));
+								{ Value one1 = Value::Int(1); one1.fw = 0x40; r = EvaluateConstBinary(TokenType::PLUS, *target, one1); }
 							} catch (const std::runtime_error &e) {
 								throwOpError(e, line, col);
 							}
@@ -2475,17 +2477,17 @@ void VM::run(Chunk &chunk) {
 								long long r;
 								if (!__builtin_add_overflow(fa.iVal, fb.iVal, &r)) {
 									fa.iVal = r;
-									fa.isConst = fa.isLocked = fa.isAddress = false;
+									fa.isConst = fa.isLocked = fa.isAddress = false, fa.fw = 0;
 									stack.pop_back();
 									DISPATCH();
 								}
 							} else if (fa.type == ValueType::FLOAT && fb.type == ValueType::FLOAT) {
 								fa.fVal = fa.fVal + fb.fVal;
-								fa.isConst = fa.isLocked = false;
+								fa.isConst = fa.isLocked = false, fa.fw &= 0x8F;
 								stack.pop_back();
 								DISPATCH();
 							} else if (fixedFast('+', fa, fb)) {
-								fa.isConst = fa.isLocked = false;
+								fa.isConst = fa.isLocked = false, fa.fw &= 0x8F;
 								stack.pop_back();
 								DISPATCH();
 							}
@@ -2528,17 +2530,17 @@ void VM::run(Chunk &chunk) {
 								long long r;
 								if (!__builtin_sub_overflow(fa.iVal, fb.iVal, &r)) {
 									fa.iVal = r;
-									fa.isConst = fa.isLocked = fa.isAddress = false;
+									fa.isConst = fa.isLocked = fa.isAddress = false, fa.fw = 0;
 									stack.pop_back();
 									DISPATCH();
 								}
 							} else if (fa.type == ValueType::FLOAT && fb.type == ValueType::FLOAT) {
 								fa.fVal = fa.fVal - fb.fVal;
-								fa.isConst = fa.isLocked = false;
+								fa.isConst = fa.isLocked = false, fa.fw &= 0x8F;
 								stack.pop_back();
 								DISPATCH();
 							} else if (fixedFast('-', fa, fb)) {
-								fa.isConst = fa.isLocked = false;
+								fa.isConst = fa.isLocked = false, fa.fw &= 0x8F;
 								stack.pop_back();
 								DISPATCH();
 							}
@@ -2612,13 +2614,13 @@ void VM::run(Chunk &chunk) {
 								long long r;
 								if (!__builtin_mul_overflow(fa.iVal, fb.iVal, &r)) {
 									fa.iVal = r;
-									fa.isConst = fa.isLocked = fa.isAddress = false;
+									fa.isConst = fa.isLocked = fa.isAddress = false, fa.fw = 0;
 									stack.pop_back();
 									DISPATCH();
 								}
 							} else if (fa.type == ValueType::FLOAT && fb.type == ValueType::FLOAT) {
 								fa.fVal = fa.fVal * fb.fVal;
-								fa.isConst = fa.isLocked = false;
+								fa.isConst = fa.isLocked = false, fa.fw &= 0x8F;
 								stack.pop_back();
 								DISPATCH();
 							}
@@ -2761,7 +2763,7 @@ void VM::run(Chunk &chunk) {
 							if (fa.type == ValueType::INT && fb.type == ValueType::INT && fb.iVal != 0 && fb.iVal != -1) {
 								long long r = fa.iVal % fb.iVal;
 								fa.iVal = (r != 0 && ((r ^ fb.iVal) < 0)) ? r + fb.iVal : r; // floored, like //
-								fa.isConst = fa.isLocked = fa.isAddress = false;
+								fa.isConst = fa.isLocked = fa.isAddress = false, fa.fw = 0;
 								stack.pop_back();
 								DISPATCH();
 							}
@@ -2895,7 +2897,7 @@ void VM::run(Chunk &chunk) {
 							if (fast) {
 								fa.type = ValueType::BOOL;
 								fa.bVal = res;
-								fa.isConst = fa.isLocked = fa.isAddress = false;
+								fa.isConst = fa.isLocked = fa.isAddress = false, fa.fw = 0;
 								stack.pop_back();
 								DISPATCH();
 							}
@@ -2925,7 +2927,7 @@ void VM::run(Chunk &chunk) {
 							if (fast) {
 								fa.type = ValueType::BOOL;
 								fa.bVal = res;
-								fa.isConst = fa.isLocked = fa.isAddress = false;
+								fa.isConst = fa.isLocked = fa.isAddress = false, fa.fw = 0;
 								stack.pop_back();
 								DISPATCH();
 							}
@@ -2955,7 +2957,7 @@ void VM::run(Chunk &chunk) {
 							if (fast) {
 								fa.type = ValueType::BOOL;
 								fa.bVal = res;
-								fa.isConst = fa.isLocked = fa.isAddress = false;
+								fa.isConst = fa.isLocked = fa.isAddress = false, fa.fw = 0;
 								stack.pop_back();
 								DISPATCH();
 							}
@@ -2985,7 +2987,7 @@ void VM::run(Chunk &chunk) {
 							if (fast) {
 								fa.type = ValueType::BOOL;
 								fa.bVal = res;
-								fa.isConst = fa.isLocked = fa.isAddress = false;
+								fa.isConst = fa.isLocked = fa.isAddress = false, fa.fw = 0;
 								stack.pop_back();
 								DISPATCH();
 							}

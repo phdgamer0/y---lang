@@ -24,6 +24,7 @@ struct NumberExpr : Expr {
 	double val;
 	bool isFloat;
 	string raw;
+	bool lit = false; // an operand written as a number (`x + 5`): the constant is marked so the VM can tell it from a variable (FW_LITERAL)
 	uint8_t fw = 0; // a suffixed literal (`255u8`): the kind (FW_*); raw holds the digits without the suffix
 	NumberExpr(double v, bool f, const string& r = "") : Expr(ExprType::NUMBER), val(v), isFloat(f), raw(r) {}
 };

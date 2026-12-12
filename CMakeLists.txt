@@ -138,6 +138,7 @@ set(CORE_SOURCES
     src/methods_ext.cpp
     src/methods_ext_str.cpp
     src/methods_ext_misc.cpp
+    src/methods_fixed.cpp
     src/stdlib/ext.cpp
     src/vm.cpp
     src/vm_ops.cpp

@@ -449,6 +449,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 					compileCompoundLogical(as->op, as->value, as->line, as->col);
 				else {
 					pushTemp();
+					if (as->op != TokenType::ASSIGN && as->op != TokenType::COLON_EQ) markLiteralOperand(as->value); // a compound operand: `x[i] += 5`
 					compile(as->value);
 					popTemps(1);
 				}
@@ -500,6 +501,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 						as->line, as->col);
 				}
 			} else
+				if (as->op != TokenType::ASSIGN && as->op != TokenType::COLON_EQ) markLiteralOperand(as->value); // a compound operand: `x[i] += 5`
 				compile(as->value); // Stack: [obj, val]
 			popTemps(1);
 			emitIdentifier(OpCode::OP_SET_PROPERTY, get->name, as->line, as->col);
@@ -519,6 +521,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 					compileCompoundLogical(as->op, as->value, as->line, as->col);
 				else {
 					pushTemp();
+					if (as->op != TokenType::ASSIGN && as->op != TokenType::COLON_EQ) markLiteralOperand(as->value); // a compound operand: `x[i] += 5`
 					compile(as->value);
 					popTemps(1);
 				}
@@ -576,6 +579,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 			pushTemp();
 			compile(idx->index);
 			pushTemp();
+			if (as->op != TokenType::ASSIGN && as->op != TokenType::COLON_EQ) markLiteralOperand(as->value); // a compound operand: `x[i] += 5`
 			compile(as->value);
 			popTemps(2);
 			emitByte(OpCode::OP_SET_INDEX, as->line, as->col);
@@ -620,6 +624,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 		if (arg != -1 && (as->op == TokenType::PLUS_EQ || as->op == TokenType::MINUS_EQ || as->op == TokenType::STAR_EQ) &&
 			 locals[arg].hasKnownType && (locals[arg].knownType == ValueType::INT || locals[arg].knownType == ValueType::FLOAT) &&
 			 (!targetSpec || targetSpec->isPlain()) && isStaticNumeric(as->value)) {
+			markLiteralOperand(as->value);
 			compile(as->value);
 			emitByte(OpCode::OP_ARITH_LOCAL, as->line, as->col);
 			chunk->write((uint8_t)arg, as->line, as->col);
@@ -644,6 +649,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 				compileCompoundLogical(as->op, as->value, as->line, as->col);
 			else {
 				pushTemp();
+				markLiteralOperand(as->value);
 				compile(as->value);
 				popTemps(1);
 			}
@@ -2378,7 +2384,10 @@ void ByteCodeCompiler::compile(Expr *e) {
 		}
 		case ExprType::NUMBER: {
 			auto n = static_cast<NumberExpr *>(e);
-			emitConstant(numberLiteralValue(n), n->line, n->col);
+			Value cv = numberLiteralValue(n);
+			if (n->lit && !n->fw && (cv.type == ValueType::INT || cv.type == ValueType::FLOAT))
+				cv.fw = FW_LITERAL;
+			emitConstant(cv, n->line, n->col);
 			break;
 		}
 		case ExprType::BOOL: {
@@ -2808,8 +2817,10 @@ void ByteCodeCompiler::compileBinary(BinExpr *b) {
 		(void)lt;
 		(void)rt;
 		const bool isFastInt = false, isFastFloat = false, isFastStr = false;
+		markLiteralOperand(b->left);
 		compile(b->left);
 		pushTemp();
+		markLiteralOperand(b->right);
 		compile(b->right);
 		popTemps(1);
 		switch (b->op) {
@@ -2929,6 +2940,10 @@ void ByteCodeCompiler::compileLogical(BinExpr *l) {
 
 void ByteCodeCompiler::emitByte(OpCode op, int line, int col) { chunk->write(op, line, col); }
 
+void ByteCodeCompiler::markLiteralOperand(Expr *e) {
+	if (e && e->type == ExprType::NUMBER)
+		static_cast<NumberExpr *>(e)->lit = true;
+}
 void ByteCodeCompiler::emitConstant(Value v, int line, int col) {
 		int index = chunk->addConstant(v);
 		if (index > 255) {

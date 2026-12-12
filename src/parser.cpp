@@ -133,6 +133,13 @@ Stmt *Parser::parseAsBinding(Expr *cond) {
 	consume(TokenType::IDENTIFIER, "Expected a name after `as`");
 	Token nameTok = tokens[pos - 1];
 	Expr *val = copy;
+	if (mode == CopyMode::SHALLOW)
+		if (auto *b = dynamic_cast<BinExpr *>(cond); b && b->op == TokenType::IS)
+			if (auto *tv = dynamic_cast<VarExpr *>(b->right); tv && fwFromName(tv->name) != FW_NONE) { // `v is uint8 as n`: n is a plain uint8 (it raises on overflow even if v widens)
+				vector<CopyMode> cm(1, CopyMode::SHALLOW);
+				val = new CallExpr(tv->name, {copy}, cm);
+				val->line = at.line; val->col = at.col;
+			}
 	if (mode != CopyMode::SHALLOW) {
 		val = new OwnershipExpr(mode, copy);
 		val->line = at.line; val->col = at.col;

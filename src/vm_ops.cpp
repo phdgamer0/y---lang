@@ -2297,18 +2297,26 @@ static std::shared_ptr<TypeSpec> shareAlt(const TypeSpec *alt, const std::shared
 }
 
 // `list[float]` holds floats, like a `float` variable: an int that fits only by widening is widened in place
-static void widenForSpec(const Value &e, const TypeSpec *alt) {
+static void widenForSpec(const Value &e, const TypeSpec *alt, bool promote = false) {
 	if (alt->base == ValueType::FLOAT && (e.type == ValueType::INT || e.type == ValueType::BIGINT))
 		const_cast<Value &>(e) = Value::Float(e.asFloat());
 	else if (alt->base == ValueType::FIXED && e.type != ValueType::FIXED && e.type != ValueType::REFERENCE)
 		const_cast<Value &>(e) = toFixedKind(e, alt->fw);
+	if (alt->base == ValueType::FIXED && e.type == ValueType::FIXED && !fwIsFloat(fwKind(e))) { // `list[uint8 | bigint]`: the element widens; `list[uint8]`: it raises
+		Value &m = const_cast<Value &>(e);
+		m.fw = (m.fw & ~FW_PROMOTE) | (promote ? FW_PROMOTE : 0);
+	}
 }
 
 static void attachElements(const Value &e, const vector<std::shared_ptr<TypeSpec>> &specs, const std::shared_ptr<TypeSpec> &owner, bool widen = true) {
 	for (const auto &s : specs)
 		if (const TypeSpec *alt = fitSpec(e, *s, true)) {
-			if (widen)
-				widenForSpec(e, alt);
+			if (widen) {
+				bool big = false;
+				for (const auto &sp : specs)
+					big = big || sp->base == ValueType::BIGINT || hasBigintAlt(*sp);
+				widenForSpec(e, alt, big);
+			}
 			attachSpec(e, alt, owner);
 			return;
 		}
@@ -2380,6 +2388,7 @@ const TypeSpec *enforceType(Value &v, const std::shared_ptr<TypeSpec> &spec, con
 		v = Value::Float(v.asFloat()); // same widening as a float() param
 	else if (alt->base == ValueType::FIXED && v.type != ValueType::REFERENCE) {
 		v = toFixedKind(v, alt->fw);
+		v.fw &= ~FW_PROMOTE; // the destination's own declared type decides: it widens only when that type has a bigint in it
 		if (!spec->alts.empty() && hasBigintAlt(*spec) && !fwIsFloat(alt->fw))
 			v.fw |= FW_PROMOTE; // `T | bigint`: this value widens on overflow
 	}
@@ -2393,7 +2402,10 @@ bool valueFitsType(const Value &v, const TypeSpec &spec) { return fitSpec(v, spe
 static void checkWrite(const std::shared_ptr<TypeSpec> &spec, const vector<std::shared_ptr<TypeSpec>> &allowed, const Value &v, const string &where, int line, int col) {
 	for (const auto &s : allowed)
 		if (const TypeSpec *alt = fitSpec(v, *s, true)) {
-			widenForSpec(v, alt);
+			bool big = false;
+			for (const auto &sp : allowed)
+				big = big || sp->base == ValueType::BIGINT || hasBigintAlt(*sp);
+			widenForSpec(v, alt, big);
 			attachSpec(v, alt, spec);
 			return;
 		}

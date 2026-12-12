@@ -278,6 +278,8 @@ FunctionObject *loadFunction(std::istream &is) {
 
 void saveValue(const Value &v, std::ostream &os) {
 	uint8_t type = static_cast<uint8_t>(v.type);
+	if ((v.type == ValueType::INT || v.type == ValueType::FLOAT) && (v.fw & 0x40))
+		type |= 0x80; // a literal operand (FW_LITERAL)
 	os.write(reinterpret_cast<const char *>(&type), sizeof(type));
 	os.write(reinterpret_cast<const char *>(&v.isConst), sizeof(v.isConst));
 
@@ -360,6 +362,8 @@ std::vector<Value> loadValues(std::istream &is) {
 Value loadValue(std::istream &is) {
 	DepthGuard depth;
 	uint8_t typeByte = rdv<uint8_t>(is);
+	bool litMark = (typeByte & 0x80) != 0;
+	typeByte &= 0x7F;
 	ValueType type = static_cast<ValueType>(typeByte);
 	bool isConst = rdv<bool>(is);
 
@@ -368,11 +372,13 @@ Value loadValue(std::istream &is) {
 	case ValueType::INT: {
 		long long i = rdv<long long>(is);
 		v = Value::Int(i);
+		if (litMark) v.fw = 0x40;
 		break;
 	}
 	case ValueType::FLOAT: {
 		double d = rdv<double>(is);
 		v = Value::Float(d);
+		if (litMark) v.fw = 0x40;
 		break;
 	}
 	case ValueType::FIXED: {

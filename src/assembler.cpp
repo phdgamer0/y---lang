@@ -169,7 +169,7 @@ static void writeConst(std::ostream &os, const Value &v, AssemblyState &state) {
 	};
 	switch (v.type) {
 	case ValueType::INT:
-		os << "INT " << v.iVal;
+		os << ((v.fw & 0x40) ? "LINT " : "INT ") << v.iVal; // LINT: a literal operand
 		break;
 	case ValueType::FIXED:
 		if (fwIsFloat(fwKind(v))) {
@@ -186,9 +186,9 @@ static void writeConst(std::ostream &os, const Value &v, AssemblyState &state) {
 		if (std::isfinite(v.fVal)) {
 			char buf[40];
 			std::snprintf(buf, sizeof buf, "%.17g", v.fVal); // exact round trip
-			os << "FLOAT " << buf;
+			os << ((v.fw & 0x40) ? "LFLOAT " : "FLOAT ") << buf;
 		} else
-			os << "FLOAT " << (std::isnan(v.fVal) ? "nan" : (v.fVal > 0 ? "inf" : "-inf"));
+			os << ((v.fw & 0x40) ? "LFLOAT " : "FLOAT ") << (std::isnan(v.fVal) ? "nan" : (v.fVal > 0 ? "inf" : "-inf"));
 		break;
 	case ValueType::BOOL:
 		os << "BOOL " << (v.bVal ? "true" : "false");
@@ -411,13 +411,16 @@ static Value readConst(const std::vector<std::string> &t, size_t &k, std::map<in
 			el.push_back(readConst(t, k, funcs));
 		return el;
 	};
-	if (tag == "INT") {
+	if (tag == "INT" || tag == "LINT") {
 		const std::string &s = next();
 		size_t used = 0;
 		long long n = std::stoll(s, &used);
 		if (used != s.size())
 			throw std::runtime_error("bad INT constant '" + s + "' in .yb file");
-		return Value::Int(n);
+		Value iv = Value::Int(n);
+		if (tag == "LINT")
+			iv.fw = 0x40; // a literal operand
+		return iv;
 	}
 	if (tag == "FIXED") { // FIXED uint8 255 / FIXED float32 1.5
 		const std::string kindName = next();
@@ -443,7 +446,7 @@ static Value readConst(const std::vector<std::string> &t, size_t &k, std::map<in
 			throw std::runtime_error("FIXED constant '" + s + "' does not fit " + kindName + " in .yb file");
 		return Value::Fixed(fk, (long long)(unsigned long long)n);
 	}
-	if (tag == "FLOAT") {
+	if (tag == "FLOAT" || tag == "LFLOAT") {
 		const std::string &s = next();
 		char *end = nullptr;
 		double d = std::strtod(s.c_str(), &end);
@@ -451,7 +454,10 @@ static Value readConst(const std::vector<std::string> &t, size_t &k, std::map<in
 			throw std::runtime_error("bad FLOAT constant '" + s + "' in .yb file");
 		if (std::isinf(d) && s.find_first_of("iI") == std::string::npos) // a source literal that overflows is an error too
 			throw std::runtime_error("FLOAT constant '" + s + "' is out of range in .yb file");
-		return Value::Float(d);
+		Value fv = Value::Float(d);
+		if (tag == "LFLOAT")
+			fv.fw = 0x40;
+		return fv;
 	}
 	if (tag == "BOOL") {
 		const std::string &s = next();
