@@ -1328,6 +1328,7 @@ static Value floorToInt(double q) {
 	ss << std::fixed << std::setprecision(0) << std::abs(q);
 	return Value::BigInt((q < 0 ? "-" : "") + ss.str());
 }
+bool numExactEqual(const Value &a, const Value &b) { return numCompare(a, b) == 0; }
 
 Value EvaluateConstBinary(TokenType op, const Value &a0, const Value &b0) {
 	const Value *pa = &a0, *pb = &b0;

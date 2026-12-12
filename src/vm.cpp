@@ -3159,7 +3159,7 @@ void VM::run(Chunk &chunk) {
 								const auto &els = rhs.type == ValueType::TUPLE ? static_cast<TupleObject *>(rhs.ref.get())->elements
 																							  : static_cast<VectorObject *>(rhs.ref.get())->elements;
 								for (const auto &item : els) {
-									if (item.strictEquals(lhs) || (rhs.type == ValueType::VECTOR && item.isNumber() && lhs.isNumber() && item.asFloat() == lhs.asFloat())) {
+									if (item.strictEquals(lhs) || (rhs.type == ValueType::VECTOR && item.isNumber() && lhs.isNumber() && numExactEqual(item, lhs))) {
 										found = true;
 										break;
 									}
@@ -3222,7 +3222,7 @@ void VM::run(Chunk &chunk) {
 								const auto &els = rhs.type == ValueType::TUPLE ? static_cast<TupleObject *>(rhs.ref.get())->elements
 																							  : static_cast<VectorObject *>(rhs.ref.get())->elements;
 								for (const auto &item : els) {
-									if (item.strictEquals(lhs) || (rhs.type == ValueType::VECTOR && item.isNumber() && lhs.isNumber() && item.asFloat() == lhs.asFloat())) {
+									if (item.strictEquals(lhs) || (rhs.type == ValueType::VECTOR && item.isNumber() && lhs.isNumber() && numExactEqual(item, lhs))) {
 										found = true;
 										break;
 									}

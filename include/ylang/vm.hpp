@@ -134,6 +134,7 @@ Value EvaluateConstBinary(TokenType op, const Value &a, const Value &b);
 
 Value indexValue(Value base, const Value &index, int line, int col);
 // declared types: throw TypeError unless v fits; returns the alternative it matched
+bool numExactEqual(const Value &a, const Value &b); // int / bigint / float equal by value, no rounding
 std::string typeSpecName(ValueType t);
 int typeFitScore(ValueType want, ValueType got);
 bool coerceToType(Value &v, ValueType want);
