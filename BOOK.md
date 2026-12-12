@@ -54330,10 +54330,10 @@ false
 
 Walk through the output.
 
-1. `write` adds text at the end and never adds a newline. That is why the program writes `"first\n"` itself. `write(42)` writes the characters `42`, because any value is converted to text.
+1. `write` puts the text at the current position of the handle (a new handle starts at the beginning, and the position moves past each write) and never adds a newline. That is why the program writes `"first\n"` itself. `write(42)` writes the characters `42`, because any value is converted to text.
 2. `read()` returns everything, and you can call it again; it always starts at the beginning. The file ends with `42` and no newline.
 3. `read_lines()` splits into a list of three strings. With `true`, each line keeps its `\n`, which the printed list shows as a line break inside the element. The last line, `"42"`, has none because the file has none after it.
-4. `write("fresh", true)` replaced the **whole content**: the file held three lines and now holds only `fresh`. The second argument means "replace what is there". Without it, `write` appends.
+4. `write("fresh", true)` replaced the **whole content**: the file held three lines and now holds only `fresh`. The second argument means "replace what is there". Without it, `write` continues at the current position.
 5. `clear()` leaves a file of zero bytes, and `FileSize` confirms it after `close()`.
 6. After `close()`, `is_open()` is `false`.
 
@@ -54398,7 +54398,7 @@ closed twice, no error
 
 The method calls check their arguments too: the replace flag of `write` and the flag of `read_lines` must be bools, and a string there is an error. `write()` with nothing to write, `read(1)` and `read_lines(1, 2)` raise an `ArgumentError`, and an unknown method name raises an `AttributeError`.
 
-Two more behaviours worth knowing. Opening a file does not lock it, and `write` appends to what the file already contains, so opening an existing file and writing adds to the end:
+Two more behaviours worth knowing. Opening a file does not lock it. And a new handle starts at position 0, so `write` on an existing file overwrites from the start; `read()` and `read_lines()` leave the position at the end, so a `write` after them adds to the end. To add to a file without reading it first, open it with `Direction.APPEND`. In the program below the `read()` and `read_lines()` calls come before the `write`, so it adds to the end:
 
 ```ymm
 import FileStream
@@ -55166,7 +55166,7 @@ Program crashed: error code -3020000, process exit status 1
 5. Classes from files can be imported by name, through the dictionary (`shape.Box(3, 4)`) or with a star import.
 6. Compare strings with `===`.
 7. Every standard function checks its arguments and raises a specific error; catch `IOError` to handle every file-system failure of `Os` and `FileStream` at once.
-8. `FileStream.open` without flags needs an existing file; `write` appends (until you `seek`), `write(x, true)` replaces the content, `close` flushes, and a second `close` does nothing.
+8. `FileStream.open` without flags needs an existing file; `write` writes at the current position (0 after `open`, the end with `Direction.APPEND`), `write(x, true)` replaces the content, `close` flushes, and a second `close` does nothing.
 9. `RandChoice(1..6)` never returns 6.
 10. Floats print with every digit that distinguishes them, so `33.300000000000004` is a normal result; format with `{x:.1f}` for display.
 11. `Os.Console` and `Os.Direct` return the exit status; `Time.Sleep` takes fractions of a millisecond; `input()` returns `""` for a blank line and `None` at the end of the input.

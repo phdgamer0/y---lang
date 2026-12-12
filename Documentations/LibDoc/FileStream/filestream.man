@@ -67,10 +67,12 @@ SYNOPSIS
     Permission(bits: int = 0)
 
 DESCRIPTION
-    An immutable object holding the nine rwx bits.  bits is an octal number
-    from 0 to 0o777 (anything else raises ValueError).  Constants: OWNER_READ,
-    OWNER_WRITE, OWNER_EXEC, OWNER_ALL, GROUP_*, OTHERS_*, ALL (0o777), NONE.
-    println shows the ls form: rw\-r\-\-r\-\-.
+    An immutable object holding the permission bits.  bits is an octal number
+    from 0 to 0o7777 (anything else raises ValueError).  Constants: OWNER_READ,
+    OWNER_WRITE, OWNER_EXEC, OWNER_ALL, GROUP_*, OTHERS_*, ALL (0o777), SETUID
+    (0o4000), SETGID (0o2000), STICKY (0o1000), NONE.  println shows the ls form:
+    rw\-r\-\-r\-\-, and rws, rwS, t, T for the special bits (rwsr-xr-x is 0o4755).
+    Combine constants with several arguments (add, set_permissions...), there is no | operator.
 
 METHODS
     owner_can_read() owner_can_write() owner_can_exec()    (also group_ and others_)
@@ -78,7 +80,7 @@ METHODS
     add(*p)       a new Permission with the bits added
     remove(*p)    a new Permission with the bits removed
     to_int()      the number: 420 for rw\-r\-\-r\-\-
-    to_octal()    the text "0o644"
+    to_octal()    the text "0o644" ("0o4755" with a special bit)
     to_string()   the text "rw\-r\-\-r\-\-"
     ===           compares with a Permission or an int: Permission(0o644) === 0o644
 
@@ -93,13 +95,19 @@ HANDLE METHODS (see ValueTypeDoc/file/file.txt for the first six)
     seek(offset[, whence]) tell() rewind() eof() flush() size() truncate([n])
     read_line([keep]) read_bytes([n]) read_raw([n]) write_bytes(x)
     permissions() set_permissions() add_permissions() remove_permissions()
+    owner_id() group_id() set_owner(uid[, gid])
     modified_time() set_modified_time(secs) copy_to() move_to() remove()
     path() is_binary() flags()
 
-    write(x) appends to the end until the program calls seek() or rewind();
-    from then on it writes at the current position, like other languages.  A
-    handle opened with Direction.APPEND always appends.  write(x, true) replaces
-    the whole content.
+    write(x) and write_bytes(x) write at the current position: 0 after open,
+    moved by reads and seek().  A handle opened with Direction.APPEND starts at
+    the end and always writes there.  write(x, true) replaces the whole content.
+    (Before 2026-12-13 a plain write appended until the first seek; add
+    Direction.APPEND to an old program that relied on it.)
+
+    owner_id() and group_id() (file and Path) give the numeric uid and gid as
+    plain ints (-1 on Windows); set_owner(uid[, gid]) changes them (IOError on
+    Windows, PermissionError without the right to chown).
 
 Path: FileStream.Path(part...) is an object; p / "x" joins.  See docs/filestream\-proto.md.
 

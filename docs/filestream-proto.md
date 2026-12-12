@@ -258,3 +258,20 @@ Decided in round 2: naming (snake_case, no aliases, helpful error and lint), `sa
 * The repository copy `BOOK.md` and `docs/book/*.html`: `BOOK.md` got the renames only (no new 13.10.4 section, no W0045 text); the generated html was not rebuilt (no mdbook run). The book in `ylang-book-work` has the round-3 text.
 * Windows: `owner_id` / `group_id` / `set_owner` and the special bits (only the read-only attribute is real there) are not run.
 * `LibDoc` (`Documentations/LibDoc/FileStream`), `ValueTypeDoc/file` and the book in `ylang-book-work` are updated.
+
+## 9. Programs affected by the position rule (round 3)
+
+How it was found: every `.ymm` under the repository (`example programs/`, `tests/`, `strict_examples/`) and the book (`examples/`, and
+every `ymm` block of `chapters/`) that uses `FileStream` and `write` / `write_bytes` was run twice in a scratch folder, once with the old
+rule (append until the first `seek`, switched on by a temporary environment variable that is not in the commit) and once with the new one;
+standard output, exit code and the md5 of every file left behind were compared (23 repository programs, 13 book example files, 7 book blocks).
+
+Changed: only `tests/strict/native/s22_filestream.ymm`: `scoped()` opened an existing file and wrote without a seek (it used to append). It now opens with
+`Direction.APPEND`, so the expected output is unchanged. `tests/filestream_handle.ymm` changed on purpose (new cases for the position rule,
+special bits and owner ids; `0o1000` is a valid permission now, the range test uses `0o10000`).
+
+Unchanged on purpose: programs that open an existing file, then call `read()`, `read_lines()` (they leave the position at the end) or `seek` before
+they write, and programs that open with `CREATE`/`TRUNCATE`/`APPEND` or write to a fresh empty file: same output and same files. The book
+prose that described the old rule (ch13: the `write` table row, the walk-through of the first example, the "opening an existing file" paragraph and
+its example, the position paragraph of 13.10.4, the summary list) was rewritten; the "13.10.2" example's output is the same (it reads before it writes), a new example
+shows the overwrite.

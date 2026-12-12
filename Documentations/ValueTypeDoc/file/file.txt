@@ -7,9 +7,9 @@ METHODS
 is_open() -> bool()               - Returns true if the file is currently open and accessible.
 write(message, [replace=false]) -> none()
                                   - Writes the string representation of `message` to the file.
-                                    Appends to the end until the program calls seek() or rewind(); after that it
-                                    writes at the current position.  A handle opened with Direction.APPEND
-                                    always appends.  If `replace` is true, the old contents are dropped first.
+                                    Writes at the current position: 0 after open, moved by reads and seek().
+                                    A handle opened with Direction.APPEND starts at the end and always
+                                    writes there.  If `replace` is true, the old contents are dropped first.
 clear() -> none()                 - Clears the entire contents of the file, setting it to 0 bytes.
 read() -> string()                - Reads the entire contents of the file into a single string.
 read_lines([include_newline=false]) -> list()
