@@ -1,0 +1,70 @@
+~ fixture of tests/run.sh: `ymm fix --dry-run` on this file must report exactly the lines in removed_file_name.expected.
+~ The program is never run (it uses removed names). A user class with methods Read / Write / Open must get no W0045.
+import FileStream
+
+define class Doc: {
+   #public:
+      let self.name = "doc"
+      define function __construct__(n): {
+         self.name = n
+      }
+      define function Read(): {
+         return "read " + self.name
+      }
+      define function Write(x): {
+         println("write", x)
+      }
+      define function Open(): {
+         return self
+      }
+   #private:
+   #protected:
+}
+
+define class Log: {
+   #public:
+      let self.out: file = FileStream.open("log.tmp", FileStream.Direction.CREATE)
+      let self.last = Doc("x")
+      define function put(s: str) -> None: {
+         self.out.Write(s)
+         self.last.Write(s)
+      }
+   #private:
+   #protected:
+}
+
+define function get(p): {
+   return FileStream.open(p, FileStream.Direction.CREATE)
+}
+
+define function typed(p: str) -> file: {
+   return FileStream.open(p, FileStream.Direction.CREATE)
+}
+
+define function either(flag, p): {
+   if flag: { return FileStream.open(p, FileStream.Direction.CREATE) }
+   return Doc("d")
+}
+
+define function main(): {
+   let d = Doc("a")
+   println(d.Read())
+   d.Write(1)
+   d.Open()
+   let f = FileStream.Open("a.tmp")
+   f.Write("x")
+   let g = get("b.tmp")
+   g.Write("y")
+   let t = typed("c.tmp")
+   t.Close()
+   let xs = [FileStream.open("a.tmp")]
+   xs[0].Read()
+   for h in xs do: { h.Close() }
+   let lg = Log()
+   lg.out.Close()
+   lg.last.Write("z")
+   let e = either(true, "d.tmp")
+   e.Write("q")
+   let m = [Doc("l"), Doc("m")]
+   m[0].Read()
+}

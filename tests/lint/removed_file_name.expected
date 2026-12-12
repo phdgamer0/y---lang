@@ -1,0 +1,8 @@
+29: removed-file-name: use the new name: `write`
+54: removed-file-name: use the new name: `open`
+57: removed-file-name: use the new name: `write`
+59: removed-file-name: use the new name: `close`
+61: removed-file-name: use the new name: `read`
+62: removed-file-name: use the new name: `close`
+64: removed-file-name: use the new name: `close`
+55: removed-file-name: use the new name: `write`

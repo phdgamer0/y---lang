@@ -1,6 +1,7 @@
 #include "ylang/linter.hpp"
 #include "ylang/vm.hpp"
 #include "ylang/type_test.hpp"
+#include "ylang/strict_check.hpp"
 #include <algorithm>
 #include <deque>
 #include <set>
@@ -23,7 +24,7 @@ struct Linter {
 	bool fileImport = false; // `import "f.ymm"`: its error classes are unknown to the linter
 	bool dynamicNames = false;							// `import *`: names can appear from anywhere
 	std::unordered_set<string> importedNames;		// `import X from "file.ymm"`: could be an error class the linter cannot see
-	std::unordered_set<string> fileVars; // variables bound to the result of FileStream.open(...) / safe_open(...) (removed-file-name)
+	bool typed = false; // the strict type checker ran over the file without finding a type problem: Expr::sty is trustworthy (removed-file-name)
 	std::unordered_set<string> topClasses;				// classes of the program (Class.sort() is not a collection method)
 	std::unordered_set<string> constGlobals;			// top-level `let const` names
 	std::unordered_map<string, std::vector<const FuncStmt *>> topFuncs; // top-level functions, every overload
@@ -549,10 +550,12 @@ struct Linter {
 			break;
 		case ExprType::METHOD_CALL: {
 			auto m = static_cast<MethodCallExpr *>(e);
-			if (m->object && m->object->type == ExprType::VAR) { // FileStream.Open(...) and handle.Write(...): the removed PascalCase names
-				const string &recv = static_cast<VarExpr *>(m->object)->name;
+			if (typed && m->object && m->object->sty) { // FileStream.Open(...) and handle.Write(...): the removed PascalCase names, by static type only
+				const SType *t = m->object->sty;
 				string now = removedFileName(m->method);
-				if (!now.empty() && ((recv == "FileStream" && (m->method == "Open" || m->method == "SafeOpen")) || (recv != "FileStream" && fileVars.count(recv))))
+				bool onModule = t->k == TK::Module && t->name == "FileStream" && (m->method == "Open" || m->method == "SafeOpen");
+				bool onHandle = t->k == TK::Class && t->name == "file";
+				if (!now.empty() && (onModule || onHandle))
 					addFix(warn("removed-file-name", "'" + m->method + "' was renamed '" + now + "'", m->line, m->col + 1, "the PascalCase FileStream names were removed; use '" + now + "'", "", m->method),
 						m->line, m->col + 1, m->method, now, "use the new name: `" + now + "`");
 			}
@@ -977,14 +980,6 @@ struct Linter {
 									 "methods work in place and return the receiver, so '" + l->name + "' and '" + recv + "' both hold the new value; `($" + recv + ")." + m->method + "(...)` works on a copy", "", recv),
 							m->object->line, m->object->col, recv, "($" + recv + ")", "work on a copy: `($" + recv + ")." + m->method + "(...)`");
 				}
-			}
-			if (l->value && l->value->type == ExprType::METHOD_CALL) {
-				auto m = static_cast<MethodCallExpr *>(l->value);
-				bool fileCall = m->object && m->object->type == ExprType::VAR && static_cast<VarExpr *>(m->object)->name == "FileStream" && (m->method == "open" || m->method == "Open" || m->method == "safe_open" || m->method == "SafeOpen");
-				if (fileCall)
-					fileVars.insert(l->name);
-				else
-					fileVars.erase(l->name);
 			}
 			expr(l->value);
 			declare(l->name, s->line, s->col, true, false, true);
@@ -1967,9 +1962,72 @@ struct ConstLint {
 };
 } // namespace
 
+// removed-file-name needs the static type of a receiver, and the strict checker is the one place that infers it. It also types
+// non-strict files, but only while the file obeys its rules: one type problem (a list that also gets a user object, a
+// variable that changes type...) and the file's types are not a promise about the run, so the lint stays silent for the file.
+// What does not count as a type problem: values the checker cannot type at all (they have no type, so no lint, no false alarm),
+// and the uses of the removed names themselves (a file "has no method 'Read'", which is what the lint is about).
+// A function written without `-> T` whose every `return` is a file is taken as returning a file: the checker runs again with that.
+static bool fileTypesTrusted(const std::vector<Stmt *> &program, const std::vector<string> &knownNames) {
+	try {
+		StrictOptions o;
+		o.knownBuiltins = knownNames;
+		std::map<const FuncStmt *, const SType *> inferred;
+		auto isFile = [](const SType *t) { return t && t->k == TK::Class && t->name == "file"; };
+		std::function<void(const std::vector<Stmt *> &)> scan = [&](const std::vector<Stmt *> &ss) { // every function and method (not the nested ones) whose returns are all files
+			for (Stmt *s : ss) {
+				if (!s)
+					continue;
+				if (s->type == StmtType::CLASS) {
+					auto c = static_cast<ClassStmt *>(s);
+					scan(c->publicBody);
+					scan(c->privateBody);
+					scan(c->protectedBody);
+				} else if (s->type == StmtType::FUNC) {
+					auto f = static_cast<FuncStmt *>(s);
+					if (f->retWritten || inferred.count(f))
+						continue;
+					int n = 0;
+					bool all = true;
+					const SType *t = nullptr;
+					sw::visitStmts(f->body, [&](Stmt *r) {
+						if (r->type != StmtType::RETURN)
+							return;
+						n++;
+						Expr *v = static_cast<ReturnStmt *>(r)->value;
+						if (v && isFile(v->sty))
+							t = v->sty;
+						else
+							all = false;
+					}, [](Expr *) {});
+					if (n > 0 && all && t)
+						inferred[f] = t;
+				}
+			}
+		};
+		bool ok = true;
+		for (int round = 0; round < 3; round++) {
+			size_t before = inferred.size();
+			o.inferredReturns = &inferred;
+			ok = true;
+			for (auto &d : strictTypeCheck(program, o))
+				if (d.kind != "interop-import" && d.kind != "cannot-infer-type" && d.kind != "no-signature" && d.kind != "possibly-none" &&
+					 !(d.kind == "no-such-member" && d.title.rfind("a file has no method", 0) == 0))
+					ok = false;
+			scan(program);
+			if (inferred.size() == before)
+				break;
+		}
+		return ok;
+	} catch (...) {
+		return false;
+	}
+}
+
 std::vector<Diagnostic> lintProgram(const std::vector<Stmt *> &program, const std::vector<string> &knownNames) {
 	Linter l;
 	l.builtins.insert(knownNames.begin(), knownNames.end());
+	l.typed = fileTypesTrusted(program, knownNames);
 	// top-level names exist before any code runs (functions may call ones defined further down)
 	for (Stmt *s : program) {
 		if (!s)
