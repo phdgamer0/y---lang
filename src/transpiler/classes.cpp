@@ -115,7 +115,7 @@ std::string CppTranspiler::transpileMethod(const std::string &className, FuncStm
 	for (size_t i = 0; i < params.size(); i++) { // a const argument is not const in the callee unless the parameter says `const`; `self` stays const
 		const auto &p = params[i];
 		if (!p.isConst && p.mode != CopyMode::REF && !p.isVariadic && !p.isKwargs && p.name != "self" && info.paramTypeStrs[i] == "Value")
-			funcDef += "    if (" + cppParam(p) + ".type != ValueType::REFERENCE) const_cast<Value &>(" + cppParam(p) + ").isConst = false;\n";
+			funcDef += "    if (" + cppParam(p) + ".type != ValueType::REFERENCE && " + cppParam(p) + ".type != ValueType::INSTANCE) const_cast<Value &>(" + cppParam(p) + ").isConst = false;\n";
 	}
 	funcDef += "    auto current_env = std::make_shared<Env>();\n";
 	funcDef += "    current_env->parent = y_transpile_globals;\n";

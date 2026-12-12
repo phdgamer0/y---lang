@@ -31,7 +31,7 @@ list ok [1, 2, 9]
 list set ok [7, 2]
 list rebind ok [5]
 dict ok {"k" : 1, "a" : 1}
-obj ok 5
+obj const: Cannot change property 'v' of a const object
 nested const: Cannot call mutating method 'append' on const object
 typed ok 2
 -- const param
@@ -45,7 +45,7 @@ deep num ok 2
 deep list ok [1, 2, 9]
 deep nested ok [[1, 4], [2]]
 deep obj ok 5
--- originals 1 a [1, 2] {"a" : 1} 5 [[1], [2]]
+-- originals 1 a [1, 2] {"a" : 1} 1 [[1], [2]]
 -- via lambda and function value
 2
 num ok 2

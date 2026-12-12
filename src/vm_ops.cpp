@@ -622,7 +622,7 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 						a = shallowCopy(a); // a no-op for anything but list/set/tuple/dict
 					if (p.isConst)
 						a.isConst = true;
-					else if (a.type != ValueType::REFERENCE && !(function->owner && i == 0) && !function->keepArgFlags)
+					else if (a.type != ValueType::REFERENCE && a.type != ValueType::INSTANCE && !(function->owner && i == 0) && !function->keepArgFlags)
 						a.isConst = false; // see inlineCall: const does not travel by value
 					if (p.type != ValueType::NOTYPE)
 						a.isLocked = true;
@@ -756,7 +756,7 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 							val = deepCopy(val);
 						}
 						checkElement(val, p);
-						if (!p.isConst && val.type != ValueType::REFERENCE)
+						if (!p.isConst && val.type != ValueType::REFERENCE && val.type != ValueType::INSTANCE)
 							val.isConst = false;
 						dict->items[key] = val;
 						usedKeys.insert(entry.first.asString());
@@ -776,7 +776,7 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 					if (p.mode == CopyMode::DEEP)
 						v = applyMode(v, p);
 					checkElement(v, p);
-					if (!p.isConst && v.type != ValueType::REFERENCE)
+					if (!p.isConst && v.type != ValueType::REFERENCE && v.type != ValueType::INSTANCE)
 						v.isConst = false; // const does not travel by value
 					tupleItems.push_back(v);
 					argIndex++;
@@ -844,7 +844,7 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 			}
 			if (p.isConst)
 				argVal.isConst = true;
-			else if (!specConst && argVal.type != ValueType::REFERENCE && !(function->owner && i == 0) && !function->keepArgFlags)
+			else if (!specConst && argVal.type != ValueType::REFERENCE && argVal.type != ValueType::INSTANCE && !(function->owner && i == 0) && !function->keepArgFlags)
 				argVal.isConst = false; // see inlineCall: const does not travel by value
 			if (p.type != ValueType::NOTYPE)
 				argVal.isLocked = true;

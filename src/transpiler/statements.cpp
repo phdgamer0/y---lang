@@ -1204,7 +1204,7 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 		for (size_t pi = 0; pi < info.params.size(); pi++) { // a const argument is not const in the callee unless the parameter says `const`; the receiver of a method stays const
 			const auto &p = info.params[pi];
 			if (!p.isConst && p.mode != CopyMode::REF && !p.isVariadic && !p.isKwargs && p.name != "self" && info.paramTypeStrs[pi] == "Value")
-				funcDef += "    if (" + cppParam(p) + ".type != ValueType::REFERENCE) const_cast<Value &>(" + cppParam(p) + ").isConst = false;\n";
+				funcDef += "    if (" + cppParam(p) + ".type != ValueType::REFERENCE && " + cppParam(p) + ".type != ValueType::INSTANCE) const_cast<Value &>(" + cppParam(p) + ").isConst = false;\n";
 		}
 		for (size_t pi = 0; pi < info.params.size(); pi++) { // `$p`: the callee works on its own deep copy (an object's __clone__ runs)
 			const auto &p = info.params[pi];

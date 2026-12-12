@@ -391,7 +391,7 @@ void VM::run(Chunk &chunk) {
 				a = shallowCopy(a); // a no-op for anything but list/set/tuple/dict
 			if (p.isConst)
 				a.isConst = true;
-			else if (a.type != ValueType::REFERENCE && !(fn->owner && i == 0) && !fn->keepArgFlags)
+			else if (a.type != ValueType::REFERENCE && a.type != ValueType::INSTANCE && !(fn->owner && i == 0) && !fn->keepArgFlags)
 				a.isConst = false; // (a const receiver stays const) a const argument is not const in the callee unless the parameter says `const` (ruling 3)
 			if (p.type != ValueType::NOTYPE)
 				a.isLocked = true;
