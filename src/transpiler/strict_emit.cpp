@@ -2427,10 +2427,19 @@ public:
 		if (ix->base->type != ExprType::VAR || ix->index->type == ExprType::RANGE || ix->index->type == ExprType::SLICE) unsup("reference expression", l->line, l->col);
 		const std::string &ln = static_cast<VarExpr *>(ix->base)->name;
 		VarInfo *lv = ln == "self" ? nullptr : find(ln);
-		if (!lv || lv->global || !lv->aliasOk || lv->boxed || lv->isAlias || !(lv->k == K::LI || lv->k == K::LF || lv->k == K::LB || (lv->k == K::D && !lv->gcnt.empty()))) unsup("reference into this list", l->line, l->col);
+		// S23: the VM refuses a reference to a character or to an element of a tuple when it is taken
+		if (lv && ix->base->sty && (ix->base->sty->k == TK::Str || ix->base->sty->k == TK::Tuple) && !lv->boxed && !lv->dyn && lv->k != K::X && lv->k != K::P) {
+			K dk = kindOf(l->sty);
+			if (!(dk == K::I || dk == K::F || dk == K::B || dk == K::S) || bigT(l->sty)) unsup("reference of this type", l->line, l->col);
+			out += ind(1) + "ys::raise(\"OwnershipError\", " + quote(std::string("Cannot take reference of this type (") + (ix->base->sty->k == TK::Str ? "string()" : "tuple()") + " elements cannot be referenced)") + ", " + std::to_string(l->line) + ", " + std::to_string(l->col) + ");\n";
+			finishLet(l->name, dk, l->spec == nullptr, (dk == K::S ? std::string("std::string()") : "(" + cppK(dk, l->sty) + ")0"), l->line, l->col, out, false, false, l->sty); // never reached: the name stays known to the code after it
+			return;
+		}
+		bool gElem = lv && lv->k == K::G && lv->ty && lv->ty->args.size() == 1 && (kindOf(lv->ty->args[0]) == K::LI || kindOf(lv->ty->args[0]) == K::LF || kindOf(lv->ty->args[0]) == K::LB || kindOf(lv->ty->args[0]) == K::S) && !bigT(lv->ty->args[0]);
+		if (!lv || lv->global || !lv->aliasOk || lv->boxed || lv->isAlias || !(lv->k == K::LI || lv->k == K::LF || lv->k == K::LB || gElem || (lv->k == K::D && !lv->gcnt.empty()))) unsup("reference into this list", l->line, l->col);
 		if (!lv->gcnt.empty()) { elemERef(l, ix, lv, out); return; }
-		K ek = elemOf(lv->k);
-		if (kindOf(l->sty) != ek || (l->sty && l->sty->k == TK::Union) || constNames.count(ln) || constNames.count(l->name)) unsup("reference of this type", l->line, l->col);
+		K ek = gElem ? kindOf(lv->ty->args[0]) : elemOf(lv->k);
+		if (kindOf(l->sty) != ek || (gElem && cppT(l->sty) != cppT(lv->ty->args[0])) || (l->sty && l->sty->k == TK::Union) || constNames.count(ln) || constNames.count(l->name)) unsup("reference of this type", l->line, l->col);
 		bool bad = false;
 		std::set<Expr *> okUse;
 		int decls = 0;
@@ -2466,10 +2475,15 @@ public:
 		if (bad || decls > 2 || (ln == l->name && decls > 1)) unsup("reference into a list that the function changes, passes on or reassigns", l->line, l->col);
 		Em idx = ex(ix->index);
 		if (idx.k != K::I || idx.big) unsup("reference index of this type", l->line, l->col);
-		VarInfo &vi = declare(l->name, ek, l->spec == nullptr, l->line, l->col, nullptr);
+		VarInfo &vi = declare(l->name, ek, l->spec == nullptr, l->line, l->col, gElem ? lv->ty->args[0] : nullptr);
 		vi.viaRef = l->spec == nullptr;
 		vi.isAlias = true;
 		vi.aliasOk = false;
+		if (gElem) { // the reference follows the slot of the list: `r = [0]` replaces the element, a later `l[0] = ...` shows through r
+			vi.boxed = true;
+			out += ind(1) + "std::shared_ptr<" + cppT(lv->ty->args[0]) + "> &" + vi.cpp + " = ys::at(" + lv->cpp + ", " + idx.c + ", " + loc(ix) + ");\n";
+			return;
+		}
 		out += ind(1) + (ek == K::B ? "ys::B8" : cppOf(ek)) + " &" + vi.cpp + " = ys::at(" + lv->cpp + ", " + idx.c + ", " + loc(ix) + ");\n";
 	}
 	void aliasLet(LetStmt *l, std::string &out, bool global) {

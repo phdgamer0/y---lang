@@ -1,0 +1,9 @@
+[[1, 9], [2]]
+[7] [[7], [2]]
+[[0, 0], [2]]
+["a", "b!"]
+z
+Cannot take reference of this type (string() elements cannot be referenced)
+Cannot take reference of this type (tuple() elements cannot be referenced)
+Program finished successfully in X seconds with code 0
+rc=0

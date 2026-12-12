@@ -1,0 +1,21 @@
+#mode=strict
+define function main() -> None: {
+   let l : list[list[int]] = [[1], [2]]
+   let r : list[int] = @l[0]
+   r.append(9)
+   println(l)
+   l[0] = [7]
+   println(r, l)
+   r = [0, 0]
+   println(l)
+   let names : list[str] = ["a", "b"]
+   let n : str = @names[1]
+   n = n + "!"
+   println(names)
+   names[1] = "z"
+   println(n)
+   let s : str = "abc"
+   let t : tuple[int, int] = (1, 2)
+   try: { let c := @s[0]  println(c) } catch OwnershipError as e do: { println(e.message) }
+   try: { let c := @t[0]  println(c) } catch OwnershipError as e do: { println(e.message) }
+}
