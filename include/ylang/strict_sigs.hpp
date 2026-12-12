@@ -13,6 +13,7 @@ TypeP tStr();
 TypeP tBigInt();
 TypeP tNone();
 TypeP tRange();
+TypeP tRangeOf(TypeP elem);
 TypeP tAny(const std::string &name = ""); // signature patterns only: "" any value, T K V U W type variables, num, iter, seq, sized
 TypeP tList(TypeP e);
 TypeP tSet(TypeP e);

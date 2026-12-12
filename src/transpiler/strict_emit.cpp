@@ -1826,6 +1826,8 @@ public:
 		if (e->type == ExprType::VAR) return intRangeVars.count(static_cast<VarExpr *>(e)->name) > 0;
 		return false;
 	}
+	// S22: the checker types a range's elements from its bounds (`range[int]` / `range[float]`); a declared `range` (no element type) is still refused where its elements matter
+	bool rangeKnown(Expr *e) { return (e->sty && e->sty->k == TK::Range && !e->sty->args.empty()) || intRangeExpr(e); }
 	void emitFunc(FnInfo &fi) {
 		FuncStmt *f = fi.f;
 		intRangeVars.clear();
@@ -5504,7 +5506,7 @@ Em Emitter::callExpr(CallExpr *c) {
 		std::string list;
 		for (size_t i = 0; i < c->args.size(); i++) {
 			Em av = ex(c->args[i]);
-			if (av.k == K::RG && !intRangeExpr(c->args[i])) unsup("range whose bounds are not known to be ints passed to " + n + "()", c->line, c->col);
+			if (av.k == K::RG && !rangeKnown(c->args[i])) unsup("range of unknown element type passed to " + n + "()", c->line, c->col);
 			list += (i ? ", " : "") + vOf(av, c->line, c->col);
 		}
 		return fromV("ys::call_func(" + quote(n) + ", {" + list + "}, " + where + ")", c->sty, c->line, c->col);
@@ -5697,7 +5699,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 	if (recv.k == K::I || recv.k == K::F || recv.k == K::B || recv.k == K::NM || recv.k == K::RG) { // a method of a number (or a range value, S21): the VM's own, on a copy (numbers are values)
 		bool mutating = m->res && !m->res->sig.empty() && m->res->sig[0] == '!';
 		if (mutating) unsup("in-place method on a number", m->line, m->col);
-		if (recv.k == K::RG && !intRangeExpr(m->object)) unsup("method of a range whose bounds are not known to be ints", m->line, m->col);
+		if (recv.k == K::RG && !rangeKnown(m->object)) unsup("method of a range of unknown element type", m->line, m->col);
 		std::string list;
 		for (size_t i = 0; i < m->args.size(); i++) list += (i ? ", " : "") + vOf(ex(m->args[i]), m->line, m->col);
 		std::string rv = tmp();

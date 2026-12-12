@@ -1,0 +1,12 @@
+#mode=strict
+define function main() -> None: {
+   let const e := 0.0...1.0..0.25
+   let const g := range(1.5, 4.0, 0.5)
+   let const h := 1...5..2
+   let const k := 0..3
+   let const xs: list[float] := list(e)
+   println(e, list(e), xs, sum(e), min(e), max(e))
+   println(e.min(), e.max(), list(g), sum(g), length(list(g)))
+   println(h, list(h), h.min(), h.max(), h.step(), sum(h), list(k))
+   println(2.5 is in g, 0.3 is in e, 3 is in h)
+}

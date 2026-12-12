@@ -230,13 +230,16 @@ TypeP StrictTc::exprInner(Expr *e, TypeP expected) {
 	case ExprType::COMPREHENSION: return comprehension(static_cast<CompExpr *>(e), expected);
 	case ExprType::RANGE: {
 		auto *r = static_cast<RangeExpr *>(e);
+		bool anyFloat = false, unsure = false;
 		for (Expr *x : {r->start, r->end, r->step})
 			if (x) {
 				TypeP t = strictEnumUnder(expr(x));
 				if (t->k != TK::Invalid && !t->isNum() && t->k != TK::Bool)
 					err("type-mismatch", "range bounds must be numbers, found " + t->str(), x->line, x->col, "", t->str());
+				if (t->k == TK::Float) anyFloat = true;
+				else if (t->k != TK::Int && t->k != TK::Bool && t->k != TK::BigInt) unsure = true;
 			}
-		return tRange();
+		return anyFloat ? tRangeOf(tFloat()) : unsure ? tRange() : tRangeOf(tInt());
 	}
 	case ExprType::INDEX: return index(static_cast<IndexExpr *>(e));
 	case ExprType::SLICE: return tInvalid(); // only inside an IndexExpr

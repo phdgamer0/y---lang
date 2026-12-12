@@ -1,0 +1,7 @@
+#mode=strict
+define function show(r: range) -> None: {
+   println(list(r))
+}
+define function main() -> None: {
+   show(0.0...1.0..0.5)
+}
