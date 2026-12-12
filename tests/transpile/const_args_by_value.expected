@@ -1,0 +1,53 @@
+warning[W0039 const-reassignment]: 'x' is const and cannot be assigned
+  --> const_args_by_value.Y:17:45
+   |
+17 | define function cnum(const x): { try: { x = x + 1 println("cnum ok", x) } catch ConstError as e do: { println("cnum const:", e.message) } }
+   |                                             ^
+   = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
+
+warning[W0044 never-changed]: 'f' is never changed
+  --> const_args_by_value.Y:43:8
+   |
+43 |    let f = define lambda function(x): { return x + 1 }
+   |        ^ only read
+   = help: a variable that is only read can be `let const f = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const f`
+43 ~    let const f = define lambda function(x): { return x + 1 }
+
+warning[W0044 never-changed]: 'g' is never changed
+  --> const_args_by_value.Y:45:8
+   |
+45 |    let g = num
+   |        ^ only read
+   = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const g`
+45 ~    let const g = num
+
+warning: const_args_by_value.Y (3 warnings)
+-- by value
+num ok 2
+str ok a!
+list ok [1, 2, 9]
+list set ok [7, 2]
+list rebind ok [5]
+dict ok {"k" : 1, "a" : 1}
+obj ok 5
+nested const: Cannot call mutating method 'append' on const object
+typed ok 2
+-- const param
+cnum const: Cannot assign to const variable
+-- by @
+ref num const: Cannot assign to const reference
+ref list const: Cannot call mutating method 'append' on const object
+ref obj const: Cannot change property 'v' of a const object
+-- by $
+deep num ok 2
+deep list ok [1, 2, 9]
+deep nested ok [[1, 4], [2]]
+deep obj ok 5
+-- originals 1 a [1, 2] {"a" : 1} 5 [[1], [2]]
+-- via lambda and function value
+2
+num ok 2
+Program finished successfully in X seconds with code 0
+rc=0

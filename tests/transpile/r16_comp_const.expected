@@ -1,10 +1,10 @@
-E1 Cannot assign to const variable
-E2 Cannot assign to const variable
-E3 Cannot assign to const variable
 true
-E5 Cannot assign to const variable
-E6 Cannot assign to const variable
-E7 Cannot assign to const variable
+true
+true
+true
+true
+true
+[true, true]
 true
 true
 Program finished successfully in X seconds with code 0

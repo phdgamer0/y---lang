@@ -1,0 +1,47 @@
+~ ruling 3 (2026-12-03): a const argument passed by value is not const in the callee unless the parameter is const; @ keeps const
+define class Box: {
+   #public:
+      let self.v = 1
+      define function __construct__(): { }
+   #protected:
+   #private:
+}
+define function num(x): { try: { x = x + 1 println("num ok", x) } catch ConstError as e do: { println("num const:", e.message) } }
+define function str_(x): { try: { x = x + "!" println("str ok", x) } catch ConstError as e do: { println("str const:", e.message) } }
+define function lst(x): { try: { x.append(9) println("list ok", x) } catch ConstError as e do: { println("list const:", e.message) } }
+define function lst_set(x): { try: { x[0] = 7 println("list set ok", x) } catch ConstError as e do: { println("list set const:", e.message) } }
+define function lst_re(x): { try: { x = [5] println("list rebind ok", x) } catch ConstError as e do: { println("list rebind const:", e.message) } }
+define function dct(x): { try: { x["k"] = 1 println("dict ok", x) } catch ConstError as e do: { println("dict const:", e.message) } }
+define function obj(x): { try: { x.v = 5 println("obj ok", x.v) } catch ConstError as e do: { println("obj const:", e.message) } }
+define function nest(x): { try: { x[0].append(4) println("nested ok", x) } catch ConstError as e do: { println("nested const:", e.message) } }
+define function cnum(const x): { try: { x = x + 1 println("cnum ok", x) } catch ConstError as e do: { println("cnum const:", e.message) } }
+define function rnum(@x): { try: { x = x + 1 println("ref num ok", x) } catch ConstError as e do: { println("ref num const:", e.message) } }
+define function rlst(@x): { try: { x.append(9) println("ref list ok", x) } catch ConstError as e do: { println("ref list const:", e.message) } }
+define function robj(@x): { try: { x.v = 5 println("ref obj ok", x.v) } catch ConstError as e do: { println("ref obj const:", e.message) } }
+define function dnum($x): { try: { x = x + 1 println("deep num ok", x) } catch ConstError as e do: { println("deep num const:", e.message) } }
+define function dlst($x): { try: { x.append(9) println("deep list ok", x) } catch ConstError as e do: { println("deep list const:", e.message) } }
+define function dnest($x): { try: { x[0].append(4) println("deep nested ok", x) } catch ConstError as e do: { println("deep nested const:", e.message) } }
+define function dobj($x): { try: { x.v = 5 println("deep obj ok", x.v) } catch ConstError as e do: { println("deep obj const:", e.message) } }
+define function typed(x: int): { try: { x = x + 1 println("typed ok", x) } catch ConstError as e do: { println("typed const:", e.message) } }
+define function main(): {
+   let const n = 1
+   let const s = "a"
+   let const l = [1, 2]
+   let const d = {"a": 1}
+   let const o = Box()
+   let const nl = [[1], [2]]
+   println("-- by value")
+   num(n) str_(s) lst(l) lst_set(l) lst_re(l) dct(d) obj(o) nest(nl) typed(n)
+   println("-- const param")
+   cnum(n)
+   println("-- by @")
+   rnum(@n) rlst(@l) robj(@o)
+   println("-- by $")
+   dnum($n) dlst($l) dnest($nl) dobj($o)
+   println("-- originals", n, s, l, d, o.v, nl)
+   println("-- via lambda and function value")
+   let f = define lambda function(x): { return x + 1 }
+   println(f(n))
+   let g = num
+   g(n)
+}

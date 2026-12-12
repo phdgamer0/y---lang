@@ -391,6 +391,8 @@ void VM::run(Chunk &chunk) {
 				a.isConst = true;
 			if (p.type != ValueType::NOTYPE)
 				a.isLocked = true;
+			else if (a.type != ValueType::REFERENCE && !(fn->owner && i == 0) && !fn->keepArgFlags)
+				a.isConst = false; // (a const receiver stays const) a const argument is not const in the callee unless the parameter says `const` (ruling 3)
 		}
 		if (frame)
 			frame->ip = retIp;

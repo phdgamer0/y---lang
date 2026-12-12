@@ -1,4 +1,4 @@
-~ A const or type-locked variable passed as an argument keeps its flags in the callee: the VM's binder never clears them (scalars; a copied container is a new, unflagged object). Every call shape and parameter kind.
+~ A const variable passed as an argument is not const in the callee unless the parameter is `const` (owner ruling 2026-12-03; before it, the flag travelled with the value). A type-locked variable keeps its lock. Every call shape and parameter kind.
 define function inner(a): { a += 1 return a }
 define function inner_set(a): { a = 5 return a }
 define function inner_inc(a): { a++ return a }
