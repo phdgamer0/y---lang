@@ -1049,8 +1049,8 @@ TypeP StrictTc::binaryTypes(TokenType op, TypeP L, TypeP R, BinExpr *node, bool 
 		switch (op) {
 		case TokenType::PLUS: case TokenType::MINUS: case TokenType::STAR: case TokenType::MOD: case TokenType::POW:
 			return L;
-		case TokenType::SLASH: return flt ? L : tFixed("float64");
-		case TokenType::FLOOR_DIV: return flt ? tInt() : L;
+		case TokenType::SLASH: return tFixed("float64");
+		case TokenType::FLOOR_DIV: return tFixed("int64");
 		case TokenType::BITWISE_AND: case TokenType::BITWISE_OR: case TokenType::BITWISE_XOR: case TokenType::BITWISE_SHL: case TokenType::BITWISE_SHR:
 			return flt ? bad("bit operators need an integer kind") : L;
 		default: return bad();

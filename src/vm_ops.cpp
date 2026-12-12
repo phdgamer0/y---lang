@@ -1843,7 +1843,8 @@ Value EvaluateConstBinary(TokenType op, const Value &a0, const Value &b0) {
 // `catch X` matches X and every error type below it (also used by transpiled code)
 
 // base[index] without dunders: the VM's OP_GET_INDEX, also called by transpiled code
-Value indexValue(Value base, const Value &index, int line, int col) {
+Value indexValue(Value base, const Value &index0, int line, int col) {
+	const Value index = index0.type == ValueType::FIXED && (index0.fw & 0x0F) < 9 ? fixedToPlain(index0) : index0;
 	while (base.type == ValueType::REFERENCE) {
 		if (!base.get_ptr_safe())
 			throw RuntimeError("Dead-end reference", line, col);

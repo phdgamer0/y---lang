@@ -1,0 +1,47 @@
+~ fixed-width numbers (prototype): overflow-style methods, library functions keep or default the type, indexing, NaN, / and // defaults
+import Math
+define function show(label, f): {
+   try: { println(label, f()) }
+   catch OverflowError as e then do: { println(label, "OverflowError:", e.message) }
+   catch TypeError as e then do: { println(label, "TypeError:", e.message) }
+   catch ValueError as e then do: { println(label, "ValueError:", e.message) }
+   catch Error as e do: { println(label, "Error:", e.message) }
+}
+define function main(): {
+   println("-- wrapping / checked / saturating / overflowing")
+   let a = uint8(250)
+   println(a.wrapping_add(10), a.checked_add(10), a.checked_add(5), a.saturating_add(10), a.overflowing_add(10), a.overflowing_add(5))
+   println(a.wrapping_sub(251), a.checked_sub(251), a.saturating_sub(251), a.overflowing_sub(251))
+   println(a.wrapping_mul(2), a.checked_mul(2), a.saturating_mul(2), a.overflowing_mul(2))
+   let m = int8(-128)
+   println(m.wrapping_neg(), m.checked_neg(), m.saturating_neg(), m.overflowing_neg(), int8(5).checked_neg())
+   println(uint8(0).wrapping_neg(), uint8(1).checked_neg(), uint8(1).saturating_neg(), uint8(1).overflowing_neg())
+   println(uint8(129).wrapping_shl(1), uint8(129).checked_shl(1), uint8(1).checked_shl(8), uint8(1).wrapping_shl(9), uint8(1).overflowing_shl(8))
+   println(int16(30000).wrapping_add(int16(30000)), int16(-30000).saturating_sub(int16(30000)), uint64(18446744073709551615).wrapping_add(2), int64(9223372036854775807).overflowing_add(1))
+   println(typeof(a.wrapping_add(1)), typeof(a.overflowing_add(1)[0]), a.wrapping_add(1) === uint8(251))
+   show("float kind:", define lambda function(): { return float32(1.5).wrapping_add(1) })
+   show("wrong kind:", define lambda function(): { return uint8(250).wrapping_add(int16(1)) })
+   show("no fit:", define lambda function(): { return uint8(250).wrapping_add(300) })
+   show("neg count:", define lambda function(): { return uint8(250).checked_shl(-1) })
+   println("-- / gives float64, // gives int64")
+   println(typeof(uint8(7) / uint8(2)), typeof(float32(7) / float32(2)), typeof(uint8(7) // uint8(2)), typeof(float32(7) // float32(2)), uint8(7) // uint8(2), float32(7.5) // float32(2))
+   println("-- library functions")
+   println(abs(int8(-5)), typeof(abs(int8(-5))), abs(float32(-2.5)), typeof(abs(float32(-2.5))))
+   show("abs min:", define lambda function(): { return abs(int8(-128)) })
+   println(min(uint8(3), uint8(9)), typeof(min(uint8(3), uint8(9))), max(int16(-3), int16(-9)), typeof(max(int16(-3), int16(-9))))
+   println(round(float32(2.5)), typeof(round(float32(2.5))))
+   println(Math.Sqrt(uint8(16)), typeof(Math.Sqrt(uint8(16))), Math.Floor(float32(2.7)), typeof(Math.Floor(float32(2.7))), typeof(Math.Abs(int8(-3))))
+   let xs = [10, 20, 30, 40]
+   println(xs[uint8(2)], xs[int8(-1)])
+   xs[uint16(0)] = 99
+   println(xs)
+   let ys = [uint16(5), uint16(1), uint16(9), uint16(3)]
+   println(sorted(ys), typeof(sorted(ys)[0]), max(ys), min(ys), sum(ys), typeof(sum(ys)))
+   println(typeof(ys[0]), (uint8(200)).to_string(), typeof(uint8(9).sqrt()), uint8(12).bit_count(), typeof(uint8(12).bit_count()))
+   println("-- NaN")
+   let nan = float32("nan")
+   let n64 = float64("nan")
+   println(nan < 1.0f32, nan <= 1.0f32, nan > 1.0f32, nan >= 1.0f32, n64 <= 1.0f64, n64 >= 1.0f64, 1.0f32 <= nan, 1.0f32 >= nan, nan === nan)
+   let pn = float("nan")
+   println(pn <= 1.0, pn >= 1.0, pn < 1.0, pn > 1.0)
+}

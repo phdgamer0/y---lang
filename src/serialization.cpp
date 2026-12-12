@@ -62,13 +62,13 @@ uint64_t hashSource(const std::string &text) {
 
 void saveCompiled(Chunk *chunk, std::ostream &os, const CompiledSource &src) {
 	os.write(YMC_MAGIC, 4);
-	uint32_t version = src.strict ? YMC_FORMAT_VERSION_FLAGS : YMC_FORMAT_VERSION;
+	uint32_t version = src.strict || src.release ? YMC_FORMAT_VERSION_FLAGS : YMC_FORMAT_VERSION;
 	os.write(reinterpret_cast<const char *>(&version), sizeof version);
 	saveString(src.path, os);
 	os.write(reinterpret_cast<const char *>(&src.size), sizeof src.size);
 	os.write(reinterpret_cast<const char *>(&src.hash), sizeof src.hash);
-	if (src.strict) {
-		uint8_t flags = 1;
+	if (src.strict || src.release) {
+		uint8_t flags = (src.strict ? 1 : 0) | (src.release ? 2 : 0);
 		os.write(reinterpret_cast<const char *>(&flags), 1);
 	}
 	saveChunk(chunk, os);
@@ -86,7 +86,11 @@ Chunk *loadCompiled(std::istream &is, CompiledSource &src) {
 	src.size = rdv<uint64_t>(is);
 	src.hash = rdv<uint64_t>(is);
 	if (version == YMC_FORMAT_VERSION_FLAGS)
-		src.strict = (rdv<uint8_t>(is) & 1) != 0;
+	{
+		uint8_t fl = rdv<uint8_t>(is);
+		src.strict = (fl & 1) != 0;
+		src.release = (fl & 2) != 0;
+	}
 	std::unique_ptr<Chunk> chunk(loadChunk(is));
 	if (is.peek() != std::char_traits<char>::eof())
 		throw std::runtime_error("damaged compiled file: unexpected bytes after the program; recompile it from the .ymm source with `ymm -c`");

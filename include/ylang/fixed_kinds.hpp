@@ -40,4 +40,7 @@ std::string fwArithOverflowMsg(uint8_t k, const char *op, const std::string &a, 
 std::string fwNegOverflowMsg(uint8_t k, const std::string &a);
 std::string fwCtorOverflowMsg(uint8_t k, const std::string &shown);
 
+// `ymm -c --release`: a build without overflow checks, fixed-width results wrap (two's complement) like a Rust release build.
+// Set from the .ymc / .yb header when such a file is run; the default (every other run and build) checks and raises OverflowError.
+inline bool g_fixedRelease = false;
 #endif

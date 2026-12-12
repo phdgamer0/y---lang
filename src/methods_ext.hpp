@@ -7,6 +7,10 @@
 #include "types.hpp"
 #include <unordered_map>
 
+inline const char *fwNameOf(const Value &v) {
+	static const char *n[] = {"", "int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64", "float32", "float64"};
+	return n[v.fw & 0x0F];
+}
 struct XCtx {
 	Interpreter &in;
 	MethodCallExpr *m;
@@ -18,7 +22,7 @@ struct XCtx {
 	XCtx(Interpreter &i, MethodCallExpr *mc, Value &s, bool cv) : in(i), m(mc), self(s), constView(cv) {}
 
 	template <class E> [[noreturn]] void fail(const string &msg) const { throw E(msg, m->line, m->col); }
-	string recv() const { return string(typeName(self.type)) + "." + m->method + "()"; }
+	string recv() const { return string(self.type == ValueType::FIXED ? fwNameOf(self) : typeName(self.type)) + "." + m->method + "()"; }
 	void argc(size_t lo, size_t hi) const;
 	void mut() const;
 	long long intArg(size_t i, const char *what) const;
@@ -51,6 +55,7 @@ const XTable &extStringTable();
 const XTable &extDictTable();
 const XTable &extSetTable();
 const XTable &extNumberTable();
+const XTable &extFixedTable(); // wrapping_ / checked_ / saturating_ / overflowing_ add sub mul neg shl on fixed-width ints
 const vector<string> &extMethodNames(const string &kind);
 bool extDispatch(Interpreter &in, MethodCallExpr *m, Value &target, bool constView, Value &out);
 

@@ -343,6 +343,7 @@ int main(int argc, char *argv[]) {
 	bool humanReadable = false;
 	bool transpileToCpp = false;
 	bool emitOnly = false; // --emit-cpp: write the C++ and stop
+	bool releaseBuild = false; // --release (with -c / -t): fixed-width overflow wraps instead of raising
 	bool dumpTypes = false; // --dump-types: print the static types of a strict file (undocumented, for tests)
 	bool strictReport = std::getenv("YMM_STRICT_REPORT") != nullptr; // --strict-report: say on stderr whether a strict file took the native backend
 	std::string emitPath;
@@ -372,6 +373,8 @@ int main(int argc, char *argv[]) {
 			humanReadable = true;
 		} else if (scriptArgs.empty() && (arg == "-t" || arg == "--transpile")) {
 			transpileToCpp = true;
+		} else if (scriptArgs.empty() && arg == "--release") {
+			releaseBuild = true;
 		} else if (scriptArgs.empty() && arg == "--dump-types") {
 			dumpTypes = true;
 		} else if (scriptArgs.empty() && arg == "--max-depth") {
@@ -459,6 +462,7 @@ int main(int argc, char *argv[]) {
 				chunk.reset(ext == ".ymc" ? loadCompiled(file, from) : loadAssembly(file, &from));
 				if (chunk)
 					verifyChunk(chunk.get());
+				g_fixedRelease = from.release; // a `--release` build: fixed-width arithmetic wraps
 			} catch (const std::invalid_argument &) {
 				std::cerr << "FATAL ERROR: cannot load " << p.filename().string() << ": corrupt or truncated file (a number is missing or malformed)\n";
 				return 1;
@@ -765,6 +769,7 @@ int main(int argc, char *argv[]) {
 			from.path = std::filesystem::absolute(p).string();
 			from.size = code.size();
 			from.hash = hashSource(code);
+			from.release = releaseBuild;
 			from.strict = pragma.strict; // checked now; running the compiled file does not check again
 			if (humanReadable)
 				saveAssembly(&chunk, buf, &from);

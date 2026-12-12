@@ -1,13 +1,13 @@
 #mode=strict
 ~ fixed-width numbers in strict mode (prototype): literal suffixes, constructors, same-kind arithmetic, explicit casts
-define function add8(a: uint8, b: uint8) -> uint8: {
+define function add8(const a: uint8, const b: uint8) -> uint8: {
    return a + b
 }
 define function main() -> None: {
-   let a: uint8 = 200
-   let b: uint8 = 50u8
-   let c: int16 = -300
-   let f: float32 = 1.5
+   let const a: uint8 = 200
+   let const b: uint8 = 50u8
+   let const c: int16 = -300
+   let const f: float32 = 1.5
    println(a, b, c, f, add8(a, b), a + 5, f * 2.0)
    println(int16(a) + c, float64(f) / 4.0, int(a) + 1000)
    println(typeof(a), typeof(c), typeof(f))

@@ -1,5 +1,6 @@
 #include "ylang/vm.hpp"
 #include "ylang/fixed.hpp"
+static inline bool isNanValue(const Value &v) { return (v.type == ValueType::FLOAT || (v.type == ValueType::FIXED && (v.fw & 0x0F) >= 9)) && std::isnan(v.fVal); }
 #include "ylang/strict_check.hpp"
 #include "ylang/diagnostics.hpp"
 #include "objects.hpp"
@@ -2933,7 +2934,7 @@ void VM::run(Chunk &chunk) {
 						Value a = pop();
 						if (!invokeBinaryDunder(a, b, "__greater_eq__", "__less_eq__", line, col)) {
 							requireOrderable(a, b, line, col);
-								bool result; if ((a.type == ValueType::FLOAT && std::isnan(a.fVal)) || (b.type == ValueType::FLOAT && std::isnan(b.fVal))) result = false; /* NaN: every ordering is false */ else if (!setOrder(a, b, 3, result)) result = !orderLess(a, b, this->globals, this->methodResolver, this->importResolver);
+								bool result; if (isNanValue(a) || isNanValue(b)) result = false; /* NaN: every ordering is false */ else if (!setOrder(a, b, 3, result)) result = !orderLess(a, b, this->globals, this->methodResolver, this->importResolver);
 							stack.push_back(Value::Bool(result));
 						}
 					}
@@ -2993,7 +2994,7 @@ void VM::run(Chunk &chunk) {
 						Value a = pop();
 						if (!invokeBinaryDunder(a, b, "__less_eq__", "__greater_eq__", line, col)) {
 							requireOrderable(a, b, line, col);
-								bool result; if ((a.type == ValueType::FLOAT && std::isnan(a.fVal)) || (b.type == ValueType::FLOAT && std::isnan(b.fVal))) result = false; /* NaN: every ordering is false */ else if (!setOrder(a, b, 1, result)) result = !orderLess(b, a, this->globals, this->methodResolver, this->importResolver);
+								bool result; if (isNanValue(a) || isNanValue(b)) result = false; /* NaN: every ordering is false */ else if (!setOrder(a, b, 1, result)) result = !orderLess(b, a, this->globals, this->methodResolver, this->importResolver);
 							stack.push_back(Value::Bool(result));
 						}
 					}
@@ -4164,6 +4165,8 @@ void VM::run(Chunk &chunk) {
 					}
 					{
 						Value index = pop();
+						if (index.type == ValueType::FIXED && (index.fw & 0x0F) < 9)
+							index = fixedToPlain(index); // a fixed-width int indexes like the plain int it holds
 						Value base = pop();
 						bool baseConst = isConstView(base);
 						while (base.type == ValueType::REFERENCE) {
@@ -4202,6 +4205,8 @@ void VM::run(Chunk &chunk) {
 					{
 						Value val = pop();
 						Value index = pop();
+						if (index.type == ValueType::FIXED && (index.fw & 0x0F) < 9)
+							index = fixedToPlain(index);
 						Value base = pop();
 						if (isConstView(base))
 							throw ConstError("Cannot modify a const value", line, col);

@@ -43,6 +43,7 @@ struct CompiledSource {
 	std::string path;
 	uint64_t size = 0, hash = 0;
 	bool strict = false; // made from a `#mode=strict` file that passed the strict checks
+	bool release = false; // `-c --release`: fixed-width arithmetic wraps instead of raising OverflowError
 };
 uint64_t hashSource(const std::string &text);
 void saveCompiled(Chunk *chunk, std::ostream &os, const CompiledSource &src);

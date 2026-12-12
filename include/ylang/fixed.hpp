@@ -23,6 +23,12 @@ inline bool fixedFast(char op, Value &fa, const Value &fb) {
 	fa.iVal = (long long)(unsigned long long)r;
 	return true;
 }
+long long fixedWrapBits(uint8_t k, __int128 r);
+struct FixedArith { // the result of `a op b` for an integer kind in each overflow style (checked_/saturating_/wrapping_/overflowing_ methods)
+	Value wrap, sat;
+	bool over = false;
+};
+FixedArith fixedArith(char op, const Value &a, const Value &b); // op: + - * n (negate) < (shift left)
 Value fixedFromInt128(uint8_t k, __int128 v, uint8_t flags = 0); // OverflowError when v does not fit (never for float kinds: they round)
 Value fixedFromDouble(uint8_t k, double d);							  // float kinds only
 // the explicit conversion `uint8(x)` / `float32(x)`: x is a fixed, int, bigint, float or bool (a string is parsed by the caller first)
@@ -34,6 +40,10 @@ Value fixedNegate(const Value &v);
 Value fixedBitNot(const Value &v);
 // binary operators with at least one FIXED operand. false: not a number pair (a string `+`, a vector ...): the generic code goes on
 bool fixedBinary(TokenType op, const Value &a, const Value &b, Value &out);
+// a library function called with a fixed-width argument: the arguments go in as plain numbers; abs / round / floor / ceil / trunc / min / max / clamp
+// give back the first fixed argument's kind (abs(int8(-128)) raises OverflowError), every other result is int64 / float64
+Value fixedAwareCall(const std::string &fn, const std::vector<Value> &args, const NativeFunc &core, int l, int c);
+Value fixedResult(const std::string &fn, uint8_t k, const Value &r); // the result policy above, for a method or function `fn` called on / with kind k
 Value floorToInt(double q); // vm_ops.cpp
 void printWarning(const LangError &w);
 #endif

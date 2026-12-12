@@ -11,7 +11,7 @@ Exit status 1 when a variable has another dynamic type than its static one.
 import argparse, os, re, subprocess, sys, tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-BASE = {"int": "integer", "bigint": "integer", "float": "float", "str": "string", "bool": "boolean", "None": "None",
+BASE = {**{k: k for k in ("int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64", "float32", "float64")}, "int": "integer", "bigint": "integer", "float": "float", "str": "string", "bool": "boolean", "None": "None",
         "list": "list", "dict": "dictionary", "set": "set", "tuple": "tuple", "vector": "vector", "file": "file", "range": "range",
         "function": "function"}
 
@@ -29,7 +29,7 @@ def dyn_names(static):
             cur += ch
     alts.append(cur.strip())
     for a in alts:
-        m = re.match(r"[A-Za-z_]+", a)
+        m = re.match(r"[A-Za-z_][A-Za-z_0-9]*", a)
         base = m.group(0) if m else a
         out.update([BASE[base]] if base in BASE else ["instance", "integer", "string"])  # a class name: an object, or an enum (its members are plain ints / strs)
     return out

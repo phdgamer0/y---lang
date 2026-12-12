@@ -144,6 +144,8 @@ Value fixedNegate(const Value &v) {
 	uint8_t k = fwKind(v);
 	if (fwIsFloat(k))
 		return Value::FixedFloat(k, -v.fVal);
+	if (g_fixedRelease)
+		return Value::Fixed(k, fixedWrapBits(k, -fixedInt(v)));
 	if (!fwIsSigned(k))
 		throw OverflowError(std::string("cannot negate ") + fwName(k) + ": an unsigned value has no negative", 0, 0);
 	__int128 r = -fixedInt(v);
@@ -171,6 +173,72 @@ Value fixedBitNot(const Value &v) {
 	Value out = Value::Fixed(k, (long long)(unsigned long long)(fwIsSigned(k) ? -fixedInt(v) - 1 : fwMax(k) - fixedInt(v)));
 	out.fw |= v.fw & FW_PROMOTE;
 	return out;
+}
+
+// the low bits of r as kind k (two's complement), as the long long stored in the Value
+long long fixedWrapBits(uint8_t k, __int128 r) {
+	int bits = fwBits(k);
+	unsigned long long u = (unsigned long long)(unsigned __int128)r;
+	if (bits < 64) {
+		u &= (1ULL << bits) - 1;
+		if (fwIsSigned(k) && (u >> (bits - 1)))
+			u |= ~((1ULL << bits) - 1);
+	}
+	return (long long)u;
+}
+FixedArith fixedArith(char op, const Value &a, const Value &b) {
+	uint8_t k = fwKind(a);
+	__int128 x = fixedInt(a), y = op == 'n' || op == '<' ? 0 : fixedInt(b), r = 0;
+	FixedArith o;
+	switch (op) {
+	case '+': r = x + y; break;
+	case '-': r = x - y; break;
+	case '*': if (__builtin_mul_overflow(x, y, &r)) r = (__int128)1 << 126; break;
+	case 'n': r = -x; break;
+	case '<': { // shl by b (a count; the caller validated it): the bits shifted out are lost, `over` means the count reached the width
+		unsigned long long n = (unsigned long long)fixedInt(b) % fwBits(k);
+		o.wrap = Value::Fixed(k, fixedWrapBits(k, (__int128)((unsigned __int128)x << n)));
+		o.sat = o.wrap;
+		o.over = (unsigned long long)fixedInt(b) >= (unsigned long long)fwBits(k);
+		return o;
+	}
+	}
+	o.over = !fwFits(k, r);
+	o.wrap = Value::Fixed(k, fixedWrapBits(k, r));
+	o.sat = Value::Fixed(k, (long long)(unsigned long long)(r < fwMin(k) ? fwMin(k) : r > fwMax(k) ? fwMax(k) : r));
+	return o;
+}
+
+Value fixedAwareCall(const std::string &fn, const std::vector<Value> &args, const NativeFunc &core, int l, int c) {
+	std::vector<Value> plain;
+	const Value *first = nullptr;
+	for (const auto &a : args) {
+		if (a.type == ValueType::FIXED) {
+			if (!first)
+				first = &a;
+			plain.push_back(fixedToPlain(a));
+		} else
+			plain.push_back(a);
+	}
+	return fixedResult(fn, fwKind(*first), core(plain, l, c));
+}
+Value fixedResult(const std::string &fn, uint8_t k, const Value &r) {
+	std::string base = fn.substr(fn.rfind('.') == std::string::npos ? 0 : fn.rfind('.') + 1);
+	for (auto &ch : base)
+		ch = (char)tolower((unsigned char)ch);
+	static const std::set<std::string> keep = {"abs", "round", "floor", "ceil", "trunc", "min", "max", "clamp"};
+	if (r.type != ValueType::INT && r.type != ValueType::FLOAT)
+		return r; // bigint, containers, bools, strings stay as they are
+	if (keep.count(base)) {
+		if (fwIsFloat(k))
+			return Value::FixedFloat(k, r.asFloat());
+		if (r.type == ValueType::INT)
+			return fixedFromInt128(k, r.iVal); // abs(int8(-128)) does not fit: OverflowError
+		return Value::FixedFloat(FW_F64, r.fVal);
+	}
+	if (r.type == ValueType::INT)
+		return Value::Fixed(FW_I64, r.iVal);
+	return Value::FixedFloat(FW_F64, r.fVal);
 }
 
 namespace {
@@ -283,6 +351,8 @@ Value finish(uint8_t k, __int128 r, uint8_t promote, TokenType op, const Num &a,
 		v.fw |= promote;
 		return v;
 	}
+	if (g_fixedRelease)
+		return Value::Fixed(k, fixedWrapBits(k, r));
 	if (promote) {
 		for (uint8_t n = k; n != FW_I64 && n != FW_U64;) {
 			n++;
@@ -388,7 +458,7 @@ bool fixedBinary(TokenType op, const Value &a, const Value &b, Value &out) {
 			if (__builtin_mul_overflow(p, q, &r))
 				r = (__int128)1 << 126;
 			break;
-		case TokenType::SLASH: { // int / int is a float, as for plain ints
+		case TokenType::SLASH: { // int / int is a float64, as plain ints give a float
 			if (q == 0)
 				throw std::runtime_error("Division by zero");
 			return out = Value::FixedFloat(FW_F64, (double)p / (double)q), true;
@@ -399,6 +469,7 @@ bool fixedBinary(TokenType op, const Value &a, const Value &b, Value &out) {
 			r = p / q;
 			if ((p % q != 0) && ((p < 0) != (q < 0)))
 				r -= 1;
+			k = FW_I64; // `//` gives int64 unless the operands are cast
 			break;
 		}
 		case TokenType::MOD: {
@@ -442,11 +513,11 @@ bool fixedBinary(TokenType op, const Value &a, const Value &b, Value &out) {
 	case TokenType::SLASH:
 		if (q == 0.0)
 			throw std::runtime_error("Division by zero");
-		return out = Value::FixedFloat(k, p / q), true;
+		return out = Value::FixedFloat(FW_F64, p / q), true; // `/` gives float64 unless the operands are cast
 	case TokenType::FLOOR_DIV:
 		if (q == 0.0)
 			throw std::runtime_error("Division by zero");
-		return out = floorToInt(p / q), true; // like plain floats: the quotient is an int
+		return out = fixedConvert(FW_I64, floorToInt(p / q)), true; // `//` gives int64 (OverflowError when the quotient does not fit)
 	case TokenType::MOD:
 		if (q == 0.0)
 			throw std::runtime_error("Modulo by zero");
