@@ -1,0 +1,32 @@
+~ W0044 must not call a variable const when a class has __call__ that changes the object (let const c would raise ConstError)
+define class Counter: {
+   #public:
+      define function __construct__(start): {
+         let self.n = start
+      }
+      define function __call__(): {
+         self.n += 1
+         return self.n
+      }
+   #private:
+   #protected:
+}
+
+define class Adder: {
+   #public:
+      define function __construct__(amount): {
+         let self.amount = amount
+      }
+      define function __call__(const x): {
+         return x + self.amount
+      }
+   #private:
+   #protected:
+}
+
+define function main(): {
+   let c = Counter(10)
+   println(c(), c(), c())
+   let const add5 = Adder(5)
+   println(add5(10), add5(20))
+}

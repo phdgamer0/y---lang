@@ -1461,10 +1461,16 @@ struct ConstLint {
 		case ExprType::CALL: {
 			auto *c = static_cast<CallExpr *>(e);
 			bool pure = !c->callee && pureBuiltin(c->name) && !userFuncs.count(c->name) && !find(c->name) && builtins.count(c->name);
-			if (c->callee)
+			bool callable = userMethods.count("__call__") > 0; // calling a variable may run a `__call__` that changes the object
+			if (c->callee) {
 				ex(c->callee, false);
-			else if (D *d = find(c->name))
+				if (callable)
+					writeRoot(c->callee);
+			} else if (D *d = find(c->name)) {
 				d->read = true;
+				if (callable)
+					d->written = true;
+			}
 			auto f = funcs.find(c->name);
 			for (size_t i = 0; i < c->args.size(); i++) {
 				bool ref = false;

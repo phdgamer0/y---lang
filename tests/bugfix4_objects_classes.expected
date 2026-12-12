@@ -7,15 +7,6 @@ warning[W0044 never-changed]: 'x' is never changed
    = suggestion: make it const: `const x`
 25 ~       define function __call__(const x): { return x * 2 }
 
-warning[W0044 never-changed]: 'h' is never changed
-  --> bugfix4_objects_classes.Y:38:8
-   |
-38 |    let h = A.f
-   |        ^ only read
-   = help: a variable that is only read can be `let const h = ...`; the compiler then refuses a later write
-   = suggestion: make it const: `let const h`
-38 ~    let const h = A.f
-
 warning[W0044 never-changed]: 'v' is never changed
   --> bugfix4_objects_classes.Y:41:8
    |
@@ -34,7 +25,7 @@ warning[W0044 never-changed]: 'm' is never changed
    = suggestion: make it const: `let const m`
 48 ~    let const m = Bad().g
 
-warning: bugfix4_objects_classes.Y (4 warnings)
+warning: bugfix4_objects_classes.Y (3 warnings)
 TypeError: Cannot order A objects: the class defines no __less__ or __greater__
 TypeError: Cannot order A objects: the class defines no __less__ or __greater__
 TypeError: Cannot order A objects: the class defines no __less__ or __greater__
