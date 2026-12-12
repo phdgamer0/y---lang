@@ -32,11 +32,21 @@ between two things with the same range and give `bytes` indexing nothing it need
 ### What is not changed
 
 `isNumber()` stays `INT | FLOAT | BIGINT`: a lot of library code assumes that after `isNumber()` the value is
-one of those three (a cast of `ref` to `BigIntObject` in the else branch). So library functions (`abs`, `round`,
-`Math.*`, indexing with a fixed value, `range(uint8(5))`, `.sum()` on a list method) do not accept fixed values
-and say so; convert with `int(x)` / `float(x)`. `sum()`, `min`, `max`, `sorted`, `==`, `===`, `<`, hashing,
-`string()`, `bool()`, `int()`, `float()`, `typeof`, `is`, f-strings and printing do accept them.
-`asInt()` / `asFloat()` do read them (uint64 above `LLONG_MAX` saturates in `asInt()`).
+one of those three (a cast of `ref` to `BigIntObject` in the else branch). Library functions get fixed values
+through a wrapper instead (next section). `asInt()` / `asFloat()` do read them (uint64 above `LLONG_MAX` saturates in `asInt()`).
+
+### Library functions and methods (owner ruling 2026-12-13)
+
+Every function registered through `guardNative` (all of `Math.*`, `Random.*`, `abs`, `round`, `min`, `max`, `clamp`, ...)
+and every number method accepts fixed-width values: the argument goes in as the plain number, and the result is
+converted back by `fixedResult`. `abs round floor ceil trunc min max clamp` return the kind of the first fixed argument
+(`abs(int8(-5))` is `int8`; `abs(int8(-128))` raises OverflowError; `Math.Floor(float32(2.7))` is `2.0` float32);
+every other result becomes `int64` / `float64` (`Math.Sqrt(uint8(16))` is `4.0` float64, `uint8(12).bit_count()` is int64).
+Containers keep their elements untouched (`sort`, `reverse`, `shuffle`, `Random.RandChoice`, `Random.Sample`, `sorted`,
+`min`/`max` of a list), `sum()` of a list adds in the element kind (overflow raises), `average()` is float64.
+Indexing (`xs[uint8(2)]`, also stores) accepts a fixed-width int. `range(a, b[, step])` and `a..b` need one fixed kind for
+all fixed bounds (TypeError otherwise), a plain bound must fit that kind (OverflowError), float kinds are a TypeError; the
+range counts in plain ints.
 
 ## Rules chosen
 
@@ -58,10 +68,9 @@ and say so; convert with `int(x)` / `float(x)`. `sum()`, `min`, `max`, `sorted`,
 - Same kind op same kind gives that kind. Every int result is range-checked (`+ - * ** << //` of min by -1, `-x`).
   Overflow raises `OverflowError`, text `uint8 overflow: 200 + 56 does not fit uint8 (0 to 255)`
   (unary minus: `int8 overflow: -(-128) does not fit int8 (-128 to 127)`; unsigned minus: `cannot negate uint8: an unsigned value has no negative`, always, also for 0).
-- `/` on ints gives a float, as plain ints do: `uint8(7) / uint8(2)` is `3.5` of kind `float64`
-  (float32 / float32 stays float32). `**` with a negative exponent gives float64.
-- `//` floors (`int8(-7) // int8(2)` is `-4`), `%` takes the sign of the divisor, as for plain ints.
-  `//` on float kinds gives a plain int (the language's rule for float `//`).
+- `/` always gives `float64` (owner ruling), `//` always gives `int64` (a quotient that does not fit int64, only for uint64, raises),
+  unless the operands are cast first. `**` with a negative exponent gives float64.
+- `//` floors (`int8(-7) // int8(2)` is `-4`), `%` takes the sign of the divisor and keeps the kind, as for plain ints.
 - Zero divisors keep the existing `DivisionByZeroError` texts. Float arithmetic follows IEEE: no overflow error, `inf` appears.
   float32 computes in double and rounds, which is exact for `+ - * /`.
 - Bit operators `&& || ^^ !!` and shifts: integer kinds only. Shifts keep the left operand's kind; a shifted-out bit is
@@ -74,12 +83,14 @@ and say so; convert with `int(x)` / `float(x)`. `sum()`, `min`, `max`, `sorted`,
 
 ### Mixing kinds, plain numbers
 
-1. **Plain number that fits adopts the fixed type, in both modes, with no cast and no warning.** `x + 1` with
-   `x: uint8` is a uint8 add; `float32 * 2.5` is float32. "Fits": an int by range; an int against a float kind when it
+1. **A plain number *literal* that fits adopts the fixed type, in both modes, with no cast and no warning.** `x + 1` with
+   `x: uint8` is a uint8 add; a plain int *variable* (`x + n`) gets the RuntimeWarning even when its value fits (the VM tells
+   them apart by a mark, `FW_LITERAL`, on a constant that is written as an operand: stored in `.ymc`/`.yb` as the high bit of the
+   type byte / the tags `LINT`, `LFLOAT`; `x++`, `x += 1` and the `sum()` seed count as literals). The result kind is the same either way; `float32 * 2.5` is float32. "Fits": an int by range; an int against a float kind when it
    is exactly representable (2^24 for float32, 2^53 for float64); a plain float against float32 when its magnitude is
    within float32's range (it is rounded), against float64 always. A plain float never adopts an int kind.
    This is the same rule that makes `let x: uint8 = 5`, `x += 250`, `list[uint8]` elements and typed parameters work.
-   In the VM the test is on the value (a variable holding 5 adopts too); strict tests the literal.
+   Typed stores (`let x: uint8 = n`, parameters, list elements) convert by value in the VM and are not warned about; strict refuses a plain variable there.
 2. **Anything else mixed** (two fixed kinds, or a fixed value with a plain int/float that does not fit):
    - strict: compile error `operator-type`, "needs an explicit cast", and a plain `int`/`float` variable never mixes.
    - VM: a `RuntimeWarning` on stderr, once per distinct mix per run, computed in the *common kind*:
@@ -88,18 +99,24 @@ and say so; convert with `int(x)` / `float(x)`. `sum()`, `min`, `max`, `sorted`,
      capped at 64 (uint8 + int8 gives int16; uint32 + int32 gives int64; uint64 + int64 gives int64 and may overflow).
      A plain int that did not fit counts as int64, a plain float as float64.
      A fixed value with a bigint: both leave the fixed world and compute as plain numbers.
+   - Unsigned meets signed (`uint8 + int8`): the same warning in a plain run; `ymm -c` (and so any build) refuses the file with a
+     TypeError when both kinds are evident from the source (a suffix literal, a constructor call, or a variable declared with the
+     kind); strict mode refuses it as `operator-type`.
    The warning is a `RuntimeWarning`, so `catch Warning` turns it into an exception like other warnings.
 
-### Widening under `T | bigint`
+### Widening under `T | bigint` (rewritten 2026-12-13)
 
 `let x: uint8 | bigint = 250`: when a value is stored under a union that contains `bigint`, its `FW_PROMOTE` bit is set
 (`enforceType`). Arithmetic whose operand has the bit and whose result does not fit widens instead of raising:
 8 -> 16 -> 32 -> 64 bits, same signedness, then a BigInt. The result keeps the bit. A plain int that does not fit
 the promoting operand takes the smallest same-signedness kind that holds it (no warning). A widened value
 (uint16, ...) still fits the declared union (`fitWidened`: needs a `bigint` alternative and a fixed alternative of the
-same signedness that is not wider). Without `bigint` in the type, overflow raises. The bit travels with the value
-(it also reaches untyped variables that receive the result; it is ignored by `===`, hashing and printing).
-Open question 3 below.
+same signedness that is not wider). Without `bigint` in the type, overflow raises. The rule follows unions elsewhere in the language: an untyped `let b = x` takes x's declared type, so `b` keeps widening;
+a destination with its own declared type decides for itself and clears the mark unless its type also has `bigint`
+(`let z: uint8 = x`, a parameter typed `uint8`, a `list[uint8]` element); narrowing (`x is uint8 as n`) gives a plain
+uint8 that raises. A `list[uint8 | bigint]` element widens. The strict checker types `x + 1` on `uint8 | bigint` as the same union
+(untyped `let b = x` is refused in strict as for every union: write `let b: uint8 | bigint = x`) and refuses `let z: uint8 = x` without
+narrowing, where the VM converts by value at run time.
 
 ### Printing and conversion
 
@@ -120,6 +137,24 @@ A new type kind `TK::Fixed` (name = kind). Annotations, literals with suffix, co
 `.uint8(any) -> uint8` ...), same-kind operators, ordering across kinds, narrowing by `is`, and the rules above
 (plain literal takes the expected type; `x += 1`; unary minus on a signed literal; unsigned minus refused) are checked.
 Not typed in strict: library signatures other than `int/float/string/typeof/println`-style `any` parameters.
+
+### Overflow style, `--release`, and the Rust-style methods (owner ruling 2026-12-13)
+
+Default everywhere: overflow raises OverflowError, like a Rust debug build. `ymm -c --release f.ymm` (also `-c -h`) writes a
+build without overflow checks: fixed-width `+ - * <<`, unary minus and `**` wrap in two's complement. The flag is bit 1 of the
+`.ymc` flags byte (format version 2, as for strict) and a `.release` line in `.yb`; the VM reads it when it loads the file
+(`g_fixedRelease`). A program that overflows therefore prints different numbers in a release build. Division by zero, `uint8(300)`
+constructors and conversions still raise in both builds (a checked conversion, like Rust's `try_from`, not an `as` cast).
+`--release` with `-t` is accepted and has no effect yet: the native backends refuse fixed types (below). When strict native supports them,
+a release build must use plain C++ arithmetic (unsigned wrap; signed wrap through unsigned casts, never UB).
+Every fixed-width int has, with the same result in every build: `wrapping_`, `checked_` (None on overflow), `saturating_`,
+`overflowing_` (a `(result, bool)` tuple) for `add sub mul neg`, and `wrapping_shl`, `checked_shl`, `overflowing_shl`
+(the count is reduced modulo the width; checked / overflowing flag a count of at least the width). The argument is the same
+kind or a plain int that fits. Strict has signatures for all of them (`fixed.*` rows); tests use `===`.
+
+### NaN
+
+`<= >= < >` with a float32 or float64 NaN are false, like a plain float (`OP_LTE` / `OP_GTE` use `isNanValue`). Test: `tests/fixed_width_lib.ymm`.
 
 ### Native backends
 
@@ -165,39 +200,28 @@ See the hand-back report (numbers are recorded there, run at the final commit).
 ## Tests
 
 `tests/fixed_width_basic.ymm`, `tests/fixed_width_mixed.ymm` (also run as `.ymc` and `.yb` by `tests/run.sh`),
-`tests/strict/ok_fixed_width.ymm`, `tests/strict/bad_fixed_width.ymm`.
+`tests/fixed_width_lib.ymm`, `tests/fixed_width_lib2.ymm`, `tests/fixed_width_widen.ymm`, `tests/fixed_width_signmix.ymm` (rejected by `-c`),
+`tests/strict/ok_fixed_width.ymm`, `ok_fixed_width_widen`, `ok_fixed_width_methods`, `bad_fixed_width`, `bad_fixed_width_widen` (all in `tests/strict/`).
+A release build is checked by hand (`ymm -c --release f.ymm`, run the `.ymc` and the `.yb`): `uint8(250) + uint8(10)` prints 4 there and raises in a default build.
 The deliberate `==` uses in `fixed_width_basic.ymm` (truthiness) are marked with a comment.
-
-## Open questions for the owner
-
-1. Should a plain int *variable* that fits adopt silently in the VM (value-based, as now), or should the VM warn
-   unless the operand is a literal, matching strict exactly? The VM cannot see "literal" at run time without a
-   compiler flag on the constant operand; the value-based rule is simpler and never wrong, but it is laxer than strict.
-2. Unary minus on any unsigned (also `-uint8(0)`) raises. Wanted, or only for non-zero?
-3. The widening flag travels with the value. The alternative is a per-variable rule (the store re-checks), which
-   would raise on `let y = x + 10` for an untyped `y` that gets the widened value. Which do you prefer?
-4. `isNumber()` excludes fixed values, so library functions refuse them (use `int(x)`). Letting `Math.*`, `abs`, `round`,
-   indexing and `range` accept them needs an audit of 67 `isNumber()` call sites. Do it now, or per library as they are written?
-5. `//` on float kinds returns a plain int, `/` on int kinds returns float64. Should a fixed operand keep a fixed result
-   (`//` -> same float kind truncated; needs an overflow rule)?
-6. `uint64 + int64` computes as int64 (may raise OverflowError for values above 2^63): wanted, or refuse always?
-7. NaN with `<=` / `>=` on float32: `OP_LTE` only checks plain floats for NaN, so `float32(nan) <= 1` is true. Fix before merge.
-8. Bytes in the native backends and in `FileStream.read_bytes`: below.
 
 ## Not done
 
-- **Strict native backend** (`strict_emit.cpp`, `strict_rt.hpp`: `int8_t .. double`, `__builtin_add_overflow`) is not
-  written. The emitter is 6,400 lines keyed on a closed set of kinds (`K::I`, `K::F`, ...); a fixed kind needs a new
-  `K` family, a C++ type map, checked operators printing the same text (`fwArithOverflowMsg` etc. in
-  `fixed_kinds`/`fixed.cpp` are written to be shared), constructors, printing (float32 shortest text), and typed
-  parameters and containers. Estimated two to three days. Today both native backends refuse with a reason.
-- **Packed `bytes` value** (one `std::vector<uint8_t>` in one heap object): not added. It needs a new `ValueType`,
-  an object, and changes in indexing (read/write), slicing, `length`, iteration, `==`/`===`, `list`/`str`
-  conversions, printing, copy, hashing, GC marking, `.ymc` (none, no constants), plus methods: roughly 15 places
-  in `vm.cpp`, `vm_ops.cpp`, `objects.cpp`, `methods*.cpp`, `builtins.cpp` and the strict signatures. Doable, about a
-  day, and the memory win above (32x) is the reason to do it before the native types. Indexing a `bytes` returns `uint8`.
-- Library functions accepting fixed values (open question 4); indexing with a fixed index (`xs[uint8(1)]` is a
-  TypeError: use `int(i)`); `.sum()`/`.min()` list methods; `Math.*`.
-- Strict library signatures for fixed values (`sum(list[uint8])` ...).
-- No lint for "could use a smaller type"; no `ymm explain` code for the literal range error (it is a SyntaxError).
-- `catch Warning` around a mixed-kind operation was not tested.
+- **Strict native backend** (`strict_emit.cpp`, `strict_rt.hpp`: `int8_t .. double`, `__builtin_add_overflow`) is not written, so
+  `--release` has no native part. The emitter is 6,400 lines keyed on a closed set of kinds (`K::I`, `K::F`, ...); a fixed kind needs a new
+  `K` family, a C++ type map, checked operators printing the same text (`fwArithOverflowMsg` etc. are written to be shared), constructors,
+  printing (float32 shortest text), typed parameters and containers, and the release arithmetic above. Estimated two to three days.
+  Today both native backends refuse with a reason.
+- **Packed `bytes` value**: not added. It needs a new `ValueType`, an object, and changes in indexing, slicing, `length`, iteration,
+  `==`/`===`, `list`/`str` conversions, printing, copy, hashing, GC marking and methods: about 15 places and about a day; the 32x memory
+  win above is the reason to do it before the native types.
+- Strict signatures for library *functions* with fixed arguments (`abs(x)`, `sum(list[uint8])`, `Math.*`): only the methods have rows.
+- Typed stores (`let x: uint8 = n`) of a plain int *variable* do not warn in the VM (they convert by value); strict refuses them.
+- `catch Warning` around a mixed-kind operation was not tested. The sign-mix compile error only sees kinds evident in the source
+  (literal, constructor call, declared variable), not kinds that arrive through calls.
+
+## Open questions (remaining)
+
+1. `uint64 + int64` computes as int64 in a plain run (may raise OverflowError above 2^63); builds refuse the mix when it is evident.
+2. The mark `FW_LITERAL` leaks in one way: a literal that is the left operand of an in-place int op is cleared, but a marked constant
+   stored by a native that copies its argument keeps the mark; none is known today.
