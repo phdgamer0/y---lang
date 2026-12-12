@@ -868,7 +868,7 @@ book/ch04/delete_alias.ymm	dynamic-by-purpose	no	the program deletes a variable:
 book/ch04/delete_basic.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete temp' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
 book/ch04/delete_const_obj.ymm	dynamic-by-purpose	no	the program writes a const: cannot delete from 'xs': it is const (ConstError at run time) (the original catches an error and prints it)
 book/ch04/delete_destruct.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete a' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
-book/ch04/delete_dict.ymm	strict	no	delete of this target at 8:11
+book/ch04/delete_dict.ymm	strict	yes	
 book/ch04/delete_field.ymm	dynamic-by-purpose	no	the program deletes a field: 'delete .y' removes a field: the fields of a strict class are fixed (the original catches an error and prints it)
 book/ch04/delete_missing.ymm	dynamic-by-purpose	no	the program deletes a field: 'delete .a' removes a field: the fields of a strict class are fixed (the original ends with E0015 AttributeError)
 book/ch04/delete_scope.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot assign to 'a': found int, expected Tracer
@@ -979,13 +979,13 @@ book/ch05/ex/dead_block.ymm	dynamic-by-purpose	no	the program builds lists / dic
 book/ch05/ex/dead_compare.ymm	failed	no	checker: error[S0017 type-mismatch]: a reference (@x) cannot be put in a list: a typed list holds values (the VM raises TypeError)
 book/ch05/ex/dead_delete.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete x' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
 book/ch05/ex/dead_delete_write.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete x' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
-book/ch05/ex/dead_dict_entry.ymm	strict	no	reference into this list at 4:4
+book/ch05/ex/dead_dict_entry.ymm	strict	yes	
 book/ch05/ex/dead_loop.ymm	dynamic-by-purpose	no	the program builds lists / dicts of references (@x values): a typed collection refuses them (VM TypeError: error[E0017 TypeError]: Cannot put @int() into list()[int()])
 book/ch05/ex/dead_object_delete.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete o' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
-book/ch05/ex/dead_pop.ymm	strict	no	reference into a list that the function changes, passes on or reassigns at 4:4
-book/ch05/ex/dead_reorder.ymm	strict	no	reference into a list that the function changes, passes on or reassigns at 4:4
+book/ch05/ex/dead_pop.ymm	strict	yes	
+book/ch05/ex/dead_reorder.ymm	strict	yes	
 book/ch05/ex/dead_returned_local.ymm	failed	no	checker: error[S0017 type-mismatch]: a reference (@x) cannot be put in a list: a typed list holds values (the VM raises TypeError)
-book/ch05/ex/dead_revive.ymm	strict	no	reference into a list that the function changes, passes on or reassigns at 4:4
+book/ch05/ex/dead_revive.ymm	strict	yes	
 book/ch05/ex/dead_use.ymm	dynamic-by-purpose	no	the program shows NoType slots (resize / dead references): a typed list cannot hold them
 book/ch05/ex/deep_cycle.ymm	failed	no	checker: error[S0028 overload-resolution]: no signature of list[int].append() takes (list[int]) on a list[int]
 book/ch05/ex/deep_forms.ymm	strict	yes	
@@ -1064,7 +1064,7 @@ book/ch05/ex/ref_chain.ymm	strict	yes
 book/ch05/ex/ref_container.ymm	strict	yes	
 book/ch05/ex/ref_copy_out.ymm	strict	yes	
 book/ch05/ex/ref_dict_entry.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot initialise 'r': found int | list[str], expected int
-book/ch05/ex/ref_dict_pins.ymm	strict	no	reference into this list at 4:4
+book/ch05/ex/ref_dict_pins.ymm	strict	yes	
 book/ch05/ex/ref_equality.ymm	strict	no	an @ argument to a parameter that is not a reference parameter at 8:12
 book/ch05/ex/ref_field.ymm	strict	no	reference expression at 12:4
 book/ch05/ex/ref_float_elem.ymm	strict	yes	
@@ -1107,7 +1107,7 @@ book/ch05/n/b1.ymm	strict	no	a `$` parameter that holds objects or shared cells 
 book/ch05/n/c1.ymm	strict	yes	
 book/ch05/n/c2.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete rr' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
 book/ch05/n/c3.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'isconst' is not defined (the original ends with E0013 NameError)
-book/ch05/n/d1.ymm	strict	no	reference into a list that the function changes, passes on or reassigns at 4:4
+book/ch05/n/d1.ymm	strict	yes	
 book/ch05/n/d2.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete r' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
 book/ch05/n/d3.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to 'rn': found float, expected int (the original ends with E0017 TypeError)
 book/ch05/n/e1.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to 'n': found float, expected int (the original ends with E0017 TypeError)
@@ -1115,7 +1115,7 @@ book/ch05/n/e2.ymm	dynamic-by-purpose	no	the program gives a name a value of ano
 book/ch05/p01.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to field 'v': found int, expected list[int] (the original ends with E0027 ConstError)
 book/ch05/p02.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'type' is not defined (the original ends with E0013 NameError)
 book/ch05/p03.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'x' of 'f' has no type [the traced run saw: list[?]]
-book/ch05/p04.ymm	strict	no	reference into this list at 4:4
+book/ch05/p04.ymm	strict	yes	
 book/ch05/p05.ymm	strict	no	reference variable that is assigned a reference again at 4:4
 book/ch05/p06.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0029 OwnershipError too (Cannot take reference of non-lvalue (only variables, list/dict elements and prop)
 book/ch05/p07.ymm	strict	no	reference into this list at 4:4
@@ -1126,13 +1126,13 @@ book/ch05/p11.ymm	strict	no	variable type vector[int] at 3:4
 book/ch05/p12.ymm	strict	no	magic method __copy__ at 5:7
 book/ch05/p13.ymm	strict	no	magic method __copy__ at 5:7
 book/ch05/p4/a01.ymm	strict	yes	
-book/ch05/p4/a02.ymm	strict	no	reference into this list at 3:35
+book/ch05/p4/a02.ymm	strict	yes	
 book/ch05/p4/a03.ymm	strict	no	reference into this list at 3:40
 book/ch05/p4/a04.ymm	strict	yes	
 book/ch05/p4/a05.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete x' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
 book/ch05/p4/a06.ymm	strict	yes	
 book/ch05/p4/a07.ymm	strict	yes	
-book/ch05/p4/a08.ymm	strict	no	reference into a list that the function changes, passes on or reassigns at 3:30
+book/ch05/p4/a08.ymm	strict	yes	
 book/ch05/p4/a09.ymm	strict	no	variable type tuple[int, list[int]] at 3:1
 book/ch05/p4/a10.ymm	strict	no	reference into this list at 3:22
 book/ch05/p4/a11.ymm	strict	yes	
@@ -1181,8 +1181,8 @@ book/ch05/p4/c03.ymm	strict	yes
 book/ch05/p4/c04.ymm	strict	yes	
 book/ch05/p4/c05.ymm	strict	no	element assignment on this type at 2:103
 book/ch05/p4/c06.ymm	strict	no	$ copy of a dict of lists at 2:182
-book/ch05/p4/c07.ymm	strict	no	reference into a list that the function changes, passes on or reassigns at 2:64
-book/ch05/p4/c08.ymm	strict	no	reference into a list that the function changes, passes on or reassigns at 2:64
+book/ch05/p4/c07.ymm	strict	yes	
+book/ch05/p4/c08.ymm	strict	yes	
 book/ch05/p4/c09.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot assign to the element: found list[int], expected int
 book/ch05/p4/c10.ymm	strict	no	reference into this list at 2:72
 book/ch05/p4/c11.ymm	strict	no	a name of a reference declared more than once at 2:52
@@ -1222,7 +1222,7 @@ book/ch05/p4/f10.ymm	strict	yes
 book/ch05/p4/f11.ymm	strict	yes	
 book/ch05/p4/f12.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete x' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
 book/ch05/p4/f13.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete x' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
-book/ch05/p4/f14.ymm	strict	no	reference into a list that the function changes, passes on or reassigns at 2:64
+book/ch05/p4/f14.ymm	strict	yes	
 book/ch05/p4/f15.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete r' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
 book/ch05/p4/f16.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete r' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
 book/ch05/p4/f17.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 't' is not defined (the original ends with E0013 NameError)
@@ -1246,7 +1246,7 @@ book/ch05/p4/g08.ymm	strict	no	swap of this argument at 2:52
 book/ch05/p4/g09.ymm	strict	no	swap of this argument at 2:69
 book/ch05/p4/g10.ymm	strict	yes	
 book/ch05/p4/g11.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete v' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
-book/ch05/p4/g12.ymm	strict	no	reference into this list at 2:69
+book/ch05/p4/g12.ymm	strict	yes	
 book/ch05/p4/g13.ymm	dynamic-by-purpose	no	the program indexes with the wrong type: an index must be an int, found str (the original ends with E0017 TypeError)
 book/ch05/p4/g14.ymm	dynamic-by-purpose	no	the program indexes with the wrong type: an index must be an int, found float (the original ends with E0017 TypeError)
 book/ch05/p4/g15.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
@@ -1262,13 +1262,13 @@ book/ch05/p4/h04.ymm	strict	no	reference index of this type at 2:64
 book/ch05/p4/h05.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to 'r': found int, expected list[int] (the original ends with E0017 TypeError)
 book/ch05/p4/i01.ymm	strict	no	__clone__ that does not return its own class at 5:7
 book/ch05/p4/i02.ymm	strict	no	a `$` parameter that holds objects or shared cells (the VM copies the argument, with its __clone__ hook) at 9:1
-book/ch05/p5/a01.ymm	strict	no	reference into a list that the function changes, passes on or reassigns at 2:64
+book/ch05/p5/a01.ymm	strict	yes	
 book/ch05/p5/a02.ymm	strict	yes	
 book/ch05/p5/a03.ymm	strict	yes	
 book/ch05/p5/a04.ymm	strict	yes	
 book/ch05/p5/a05.ymm	dynamic-by-purpose	no	the program builds lists / dicts of references (@x values): a typed collection refuses them (VM TypeError: error[E0017 TypeError]: Type mismatch for 'rs': expected list()[int()], got list)
-book/ch05/p5/a06.ymm	strict	no	reference into this list at 2:70
-book/ch05/p5/a07.ymm	strict	no	reference into this list at 2:70
+book/ch05/p5/a06.ymm	strict	yes	
+book/ch05/p5/a07.ymm	strict	yes	
 book/ch05/p5/a08.ymm	strict	yes	
 book/ch05/p5/a09.ymm	strict	yes	
 book/ch05/p5/a10.ymm	failed	no	checker: error[S0020 no-such-member]: a tuple[int, int] has no method 'append'
@@ -1294,8 +1294,8 @@ book/ch05/p5/a29.ymm	failed	no	checker: error[S0023 cannot-infer-type]: 'x' woul
 book/ch05/p5/a30.ymm	strict	yes	
 book/ch05/p5/a31.ymm	strict	no	function returning a reference at 2:43
 book/ch05/p5/a32.ymm	strict	no	function returning a reference at 2:44
-book/ch05/p5/a33.ymm	strict	no	reference into a list that the function changes, passes on or reassigns at 2:64
-book/ch05/p5/a34.ymm	strict	no	reference into a list that the function changes, passes on or reassigns at 2:64
+book/ch05/p5/a33.ymm	strict	yes	
+book/ch05/p5/a34.ymm	strict	yes	
 book/ch05/p5/a35.ymm	strict	yes	
 book/ch05/p5/a36.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Increment/Decrement only supported on assignable expressions)
 book/ch05/p5/a37.ymm	failed	no	checker: error[S0028 overload-resolution]: no signature of list[int].append() takes (str) on a list[int]
@@ -1321,17 +1321,17 @@ book/ch05/p5/b06.ymm	dynamic-by-purpose	no	deliberate error test: the original f
 book/ch05/p5/b07.ymm	strict	yes	
 book/ch05/p5/b08.ymm	strict	no	reference expression at 2:76
 book/ch05/p5/b09.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete x' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
-book/ch05/p5/b10.ymm	strict	no	reference into a list that the function changes, passes on or reassigns at 2:64
-book/ch05/p5/b11.ymm	strict	no	reference into a list that the function changes, passes on or reassigns at 2:64
-book/ch05/p5/b12.ymm	strict	no	reference into a list that the function changes, passes on or reassigns at 2:64
-book/ch05/p5/b13.ymm	strict	no	reference into a list that the function changes, passes on or reassigns at 2:64
+book/ch05/p5/b10.ymm	strict	yes	
+book/ch05/p5/b11.ymm	strict	yes	
+book/ch05/p5/b12.ymm	strict	yes	
+book/ch05/p5/b13.ymm	strict	yes	
 book/ch05/p5/b14.ymm	strict	yes	
-book/ch05/p5/b15.ymm	strict	no	reference into a list that the function changes, passes on or reassigns at 2:64
+book/ch05/p5/b15.ymm	strict	yes	
 book/ch05/p5/b16.ymm	dynamic-by-purpose	no	the program shows NoType slots (resize / dead references): a typed list cannot hold them
-book/ch05/p5/b17.ymm	strict	no	reference into a list that the function changes, passes on or reassigns at 2:64
-book/ch05/p5/b18.ymm	strict	no	reference into a list that the function changes, passes on or reassigns at 2:64
+book/ch05/p5/b17.ymm	strict	yes	
+book/ch05/p5/b18.ymm	strict	yes	
 book/ch05/p5/b19.ymm	strict	no	reference into this list at 2:72
-book/ch05/p5/b20.ymm	strict	no	reference into a list that the function changes, passes on or reassigns at 2:64
+book/ch05/p5/b20.ymm	strict	yes	
 book/ch05/p5/b21.ymm	strict	yes	
 book/ch05/p5/b22.ymm	strict	yes	
 book/ch05/p5/b23.ymm	dynamic-by-purpose	no	the program indexes with the wrong type: an index must be an int, found bigint (the original ends with E0031 IndexError)
@@ -1365,11 +1365,11 @@ book/ch05/p5/b50.ymm	dynamic-by-purpose	no	the program gives a name a value of a
 book/ch05/p5/c01.ymm	dynamic-by-purpose	no	the program indexes with the wrong type: an index must be an int, found bigint (the original ends with E0031 IndexError)
 book/ch05/p5/c02.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to the element: found str, expected int (the original ends with E0017 TypeError)
 book/ch05/p5/c03.ymm	dynamic-by-purpose	no	the program shows NoType slots (resize / dead references): a typed list cannot hold them
-book/ch05/p5/c04.ymm	strict	no	reference into a list that the function changes, passes on or reassigns at 2:64
+book/ch05/p5/c04.ymm	strict	yes	
 book/ch05/p5/c05.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete x' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
 book/ch05/p5/c06.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete l' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
-book/ch05/p5/c07.ymm	strict	no	reference into a list that the function changes, passes on or reassigns at 2:64
-book/ch05/p5/c08.ymm	strict	no	reference into this list at 2:70
+book/ch05/p5/c07.ymm	strict	yes	
+book/ch05/p5/c08.ymm	strict	yes	
 book/ch05/p5/c09.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to 'r': found str, expected int (the original ends with E0017 TypeError)
 book/ch05/p5/c10.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to 'v': found str, expected int (the original ends with E0017 TypeError)
 book/ch05/p5/c11.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to 'a': found str, expected int (the original ends with E0017 TypeError)
@@ -1378,13 +1378,13 @@ book/ch05/p6/a02.ymm	dynamic-by-purpose	no	the program gives a name a value of a
 book/ch05/p6/a03.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to 'v': found str, expected int (the original ends with E0017 TypeError)
 book/ch05/p6/a04.ymm	dynamic-by-purpose	no	the program indexes with the wrong type: an index must be an int, found bigint (the original ends with E0031 IndexError)
 book/ch05/p6/a05.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete x' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
-book/ch05/p6/a06.ymm	strict	no	reference into a list that the function changes, passes on or reassigns at 4:1
-book/ch05/p6/a07.ymm	strict	no	reference into a list that the function changes, passes on or reassigns at 4:1
+book/ch05/p6/a06.ymm	strict	yes	
+book/ch05/p6/a07.ymm	strict	yes	
 book/ch05/p6/a08.ymm	strict	yes	
 book/ch05/p6/a09.ymm	failed	no	checker: error[E0010 UnexpectedTokenError]: unexpected character '?'
 book/ch05/p6/a10.ymm	strict	yes	
 book/ch05/p6/a11.ymm	strict	yes	
-book/ch05/p6/a12.ymm	strict	no	reference into a list that the function changes, passes on or reassigns at 5:1
+book/ch05/p6/a12.ymm	strict	yes	
 book/ch05/p6/a13.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot put this in a list[int]: found list[int], expected int
 book/ch05/p6/a14.ymm	strict	no	variable type tuple[list[int], list[int]] at 3:1
 book/ch05/p6/a15.ymm	strict	yes	
@@ -1393,18 +1393,18 @@ book/ch05/p6/a17.ymm	strict	yes
 book/ch05/p6/a18.ymm	strict	no	element assignment on this type at 7:5
 book/ch05/p6/a19.ymm	strict	yes	
 book/ch05/p6/a20.ymm	strict	no	reference to this variable at 5:1
-book/ch05/p6/a21.ymm	strict	no	reference into a list that the function changes, passes on or reassigns at 4:1
-book/ch05/p6/a22.ymm	strict	no	reference into a list that the function changes, passes on or reassigns at 4:1
-book/ch05/p6/a23.ymm	strict	no	reference into a list that the function changes, passes on or reassigns at 4:1
-book/ch05/p6/a24.ymm	strict	no	reference into a list that the function changes, passes on or reassigns at 4:1
-book/ch05/p6/a25.ymm	strict	no	reference into a list that the function changes, passes on or reassigns at 4:1
-book/ch05/p6/a26.ymm	strict	no	reference into a list that the function changes, passes on or reassigns at 4:1
+book/ch05/p6/a21.ymm	strict	yes	
+book/ch05/p6/a22.ymm	strict	yes	
+book/ch05/p6/a23.ymm	strict	yes	
+book/ch05/p6/a24.ymm	strict	yes	
+book/ch05/p6/a25.ymm	strict	no	resize / reserve (the VM raises a Warning) at 5:2
+book/ch05/p6/a26.ymm	strict	yes	
 book/ch05/p6/a27.ymm	strict	yes	
 book/ch05/p6/a28.ymm	strict	no	reference into this list at 4:1
 book/ch05/p6/a29.ymm	strict	no	reference expression at 4:1
-book/ch05/p6/a30.ymm	strict	no	reference into this list at 4:1
-book/ch05/p6/a31.ymm	strict	no	reference into this list at 4:1
-book/ch05/p6/a32.ymm	strict	no	reference into this list at 5:1
+book/ch05/p6/a30.ymm	strict	yes	
+book/ch05/p6/a31.ymm	strict	yes	
+book/ch05/p6/a32.ymm	strict	yes	
 book/ch05/p6/a33.ymm	strict	yes	
 book/ch05/p6/a34.ymm	strict	no	reference loop over a list that the body mentions at 4:1
 book/ch05/p6/a35.ymm	strict	yes	
@@ -1429,14 +1429,14 @@ book/ch05/p6/a53.ymm	strict	no	variable type range at 3:1
 book/ch05/p6/a54.ymm	strict	no	reference to this variable at 4:1
 book/ch05/p6/a55.ymm	strict	yes	
 book/ch05/p6/a56.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete r' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
-book/ch05/p6/a57.ymm	strict	no	reference into a list that the function changes, passes on or reassigns at 4:1
+book/ch05/p6/a57.ymm	strict	yes	
 book/ch05/p6/a58.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete l' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
-book/ch05/p6/a59.ymm	strict	no	reference into a list that the function changes, passes on or reassigns at 4:1
-book/ch05/p6/a60.ymm	strict	no	reference into a list that the function changes, passes on or reassigns at 4:1
+book/ch05/p6/a59.ymm	strict	yes	
+book/ch05/p6/a60.ymm	strict	yes	
 book/ch05/p6/a61.ymm	strict	no	reference variable that is assigned a reference again at 5:1
 book/ch05/p6/a62.ymm	strict	no	reference variable that is assigned a reference again at 5:1
-book/ch05/p6/a63.ymm	strict	no	reference into a list that the function changes, passes on or reassigns at 4:1
-book/ch05/p6/a64.ymm	strict	no	reference into a list that the function changes, passes on or reassigns at 4:1
+book/ch05/p6/a63.ymm	strict	yes	
+book/ch05/p6/a64.ymm	strict	yes	
 book/ch05/p6/a65.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'raise' is not defined (the original ends with E0013 NameError)
 book/ch05/p6/a66.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected 'do' after finally)
 book/ch05/p6/a67.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: the built-in method 'sort' does not take named arguments in a strict file (the original ends with E0017 TypeError)
@@ -1513,8 +1513,8 @@ book/ch05/p6/c17.ymm	strict	no	__destruct__ outside the one matched shape: not e
 book/ch05/p6/c18.ymm	strict	no	__destruct__ outside the one matched shape: not exactly one construction at 5:7
 book/ch05/p6/c19.ymm	strict	no	__destruct__ outside the one matched shape: not exactly one construction at 5:7
 book/ch05/p6/c20.ymm	strict	yes	
-book/ch05/p6/c21.ymm	strict	no	reference into a list that the function changes, passes on or reassigns at 4:1
-book/ch05/p6/c22.ymm	strict	no	reference into a list that the function changes, passes on or reassigns at 4:1
+book/ch05/p6/c21.ymm	strict	yes	
+book/ch05/p6/c22.ymm	strict	yes	
 book/ch05/p6/c23.ymm	strict	yes	
 book/ch05/p6/c24.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot assign to 'x': found str, expected int
 book/ch05/p6/c25.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to 'r': found float, expected int (the original ends with E0017 TypeError)
@@ -1582,12 +1582,12 @@ book/ch05/p7/a02.ymm	strict	no	reference expression at 4:15
 book/ch05/p7/a03.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
 book/ch05/p7/a04.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot assign to 'r': found str, expected int
 book/ch05/p7/a05.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected expression)
-book/ch05/p7/a06.ymm	strict	no	reference into a list that the function changes, passes on or reassigns at 4:4
+book/ch05/p7/a06.ymm	strict	no	for with a reference variable at 8:4
 book/ch05/p7/a07.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0010 UnexpectedTokenError too (y-- has no statement separator, so ';' is not allowed)
 book/ch05/p7/b11.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
 book/ch05/p7/b12.ymm	strict	yes	
-book/ch05/p7/b13.ymm	strict	no	reference into this list at 4:4
-book/ch05/p7/b14.ymm	strict	no	reference into a list that the function changes, passes on or reassigns at 4:4
+book/ch05/p7/b13.ymm	strict	no	reference to a dict entry of this type at 4:4
+book/ch05/p7/b14.ymm	strict	yes	
 book/ch05/p7/b15.ymm	strict	no	reference into this list at 4:4
 book/ch05/p7/b16.ymm	strict	yes	
 book/ch05/p7/b17.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete b' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
@@ -1619,8 +1619,8 @@ book/ch05/p7/b42.ymm	strict	yes
 book/ch05/p7/b43.ymm	strict	yes	
 book/ch05/p7/b44.ymm	failed	no	checker: error[S0028 overload-resolution]: no signature of list[int].append() takes (list[int]) on a list[int]
 book/ch05/p7/b45.ymm	failed	no	checker: error[S0017 type-mismatch]: a reference (@x) cannot be put in a list[int]: a typed collection holds values (the VM raises TypeError)
-book/ch05/p7/b46.ymm	strict	no	reference into a list that the function changes, passes on or reassigns at 4:4
-book/ch05/p7/b47.ymm	strict	no	reference into a list that the function changes, passes on or reassigns at 4:4
+book/ch05/p7/b46.ymm	strict	yes	
+book/ch05/p7/b47.ymm	strict	yes	
 book/ch05/p7/b48.ymm	strict	yes	
 book/ch05/p7/b49.ymm	strict	yes	
 book/ch05/p7/b50.ymm	strict	no	variable type dict[str, dict[str, list[int]]] at 3:4
@@ -1653,10 +1653,10 @@ book/ch05/p7/c103.ymm	strict	no	reference into this list at 4:4
 book/ch05/p7/c104.ymm	strict	no	reference to this variable at 6:4
 book/ch05/p7/c105.ymm	failed	no	checker: error[S0028 overload-resolution]: no signature of list[int].append() takes (str) on a list[int]
 book/ch05/p7/c106.ymm	strict	yes	
-book/ch05/p7/c107.ymm	strict	no	reference into a list that the function changes, passes on or reassigns at 4:4
+book/ch05/p7/c107.ymm	strict	yes	
 book/ch05/p7/c108.ymm	strict	yes	
-book/ch05/p7/c109.ymm	strict	no	reference into this list at 4:4
-book/ch05/p7/c110.ymm	strict	no	reference into this list at 4:4
+book/ch05/p7/c109.ymm	strict	yes	
+book/ch05/p7/c110.ymm	strict	yes	
 book/ch05/p7/c111.ymm	strict	yes	
 book/ch05/p7/c112.ymm	strict	yes	
 book/ch05/p7/c113.ymm	strict	yes	
@@ -1672,7 +1672,7 @@ book/ch05/q03.ymm	dynamic-by-purpose	no	deliberate error test: the original fail
 book/ch05/q04.ymm	dynamic-by-purpose	no	the program writes a const: cannot assign to 'v': it is const (ConstError at run time) (the original ends with E0027 ConstError)
 book/ch05/q05.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected expression)
 book/ch05/q06.ymm	failed	no	checker: error[S0017 type-mismatch]: a reference (@x) cannot be put in a list: a typed list holds values (the VM raises TypeError)
-book/ch05/q07.ymm	strict	no	reference into this list at 4:4
+book/ch05/q07.ymm	strict	no	reference to a dict entry of this type at 4:4
 book/ch05/q08.ymm	strict	no	reference expression at 10:4
 book/ch05/r01.ymm	strict	no	reference argument that is not a variable at 9:4
 book/ch05/r02.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Cannot assign to a function call; the left side of '=' must be a variable, an in)
@@ -1686,7 +1686,7 @@ book/ch05/s01.ymm	dynamic-by-purpose	no	deliberate error test: the original fail
 book/ch05/s02.ymm	strict	no	a name of a reference declared more than once at 4:4
 book/ch05/s03.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
 book/ch05/s04.ymm	strict	yes	
-book/ch05/s05.ymm	strict	no	reference into a list that the function changes, passes on or reassigns at 4:4
+book/ch05/s05.ymm	strict	yes	
 book/ch05/s06.ymm	dynamic-by-purpose	no	the program builds lists / dicts of references (@x values): a typed collection refuses them (VM TypeError: error[E0017 TypeError]: Type mismatch for 'l': expected list()[int()], got list()
 book/ch05/t01.ymm	strict	no	for with a reference variable at 6:4
 book/ch05/t02.ymm	strict	no	for with a reference variable at 4:4
@@ -1737,8 +1737,8 @@ book/ch06/b03_mutators.ymm	strict	no	argument of this type for a library call at
 book/ch06/b04_extend_errors.ymm	failed	no	checker: error[S0028 overload-resolution]: no signature of list[int].extend() takes (int) on a list[int]
 book/ch06/b05_pop_remove_errors.ymm	strict	yes	
 book/ch06/b06_same_list.ymm	strict	yes	
-book/ch06/b07_delete.ymm	strict	no	delete of this target at 4:4
-book/ch06/b07b_delete_ref.ymm	strict	no	reference into a list that the function changes, passes on or reassigns at 4:4
+book/ch06/b07_delete.ymm	strict	yes	
+book/ch06/b07b_delete_ref.ymm	strict	yes	
 book/ch06/b08_concat.ymm	failed	no	checker: error[S0022 operator-type]: '+' does not work on list[int] and list[int | list[int]]
 book/ch06/b09_search.ymm	strict	yes	
 book/ch06/b10_sort.ymm	strict	yes	
@@ -1885,7 +1885,7 @@ book/ch06/p13.ymm	dynamic-by-purpose	no	the program uses a name that is not defi
 book/ch06/p14.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: wrong number of arguments for str.center(): got 3 on a str (the original ends with E0023 ValueError)
 book/ch06/p15.ymm	failed	no	checker: error[S0020 no-such-member]: a str has no field 'join'
 book/ch06/p16.ymm	failed	no	checker: error[S0031 unsupported-in-strict]: a tuple comprehension has no static length
-book/ch06/p17.ymm	strict	no	delete of this target at 8:4
+book/ch06/p17.ymm	strict	no	element assignment on this type at 17:16
 book/ch06/p18.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to the element: found str, expected int (the original catches an error and prints it)
 book/ch06/p19.ymm	strict	yes	
 book/ch06/p2.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of list[int].get() takes (int, str) on a list[int] (the original catches an error and prints it)
@@ -3745,7 +3745,7 @@ book/ch15/p7/d/c12.ymm	strict	no	slice assignment at 7:15
 book/ch15/p7/d/c13.ymm	strict	yes	
 book/ch15/p7/d/c14.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
 book/ch15/p7/d/c15.ymm	strict	yes	
-book/ch15/p7/d/c16.ymm	strict	no	reference into a list that the function changes, passes on or reassigns at 4:5
+book/ch15/p7/d/c16.ymm	strict	yes	
 book/ch15/p7/d/c17.ymm	strict	yes	
 book/ch15/p7/d/c18.ymm	failed	no	checker: error[S0023 cannot-infer-type]: 'x' would have the type None: write the type, for example `let x: int | None = None`
 book/ch15/p7/d/c19.ymm	strict	no	reference argument that is not a variable at 9:5
