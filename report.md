@@ -1551,3 +1551,11 @@ Branch `vm/rulings` (from `b7e58b3`) merged as `2eeedd8`; details, benchmarks an
 Checks after the merge and the amendment: tests/run.sh 259; transpile 191 + 11; strict 191; strict native suite pass; strict examples `ALL 3870 2299 1630 1039 41 20 471`, 0 failures; strict native all 0 differences; quick fuzz 5 x 60 pass; corpus `{'pass': 3753, 'vm_skip': 88, 'module': 30, 'by_nature': 5}`, 0 differences.
 
 The owner then asked for the book to follow all rulings and new features; chapters updated and `BOOK.md` rebuilt (backup `../ylang-book-work-backup-2026-12-12.tgz`). Found there: W0044 false positive on an object whose `__call__` changes its fields (`let const c` then raises ConstError).
+
+## Strict stage S23 merged (D85)
+
+Branch `strict/s23` (from `635b9f9`) merged as `90f547d`; log in `docs/strict-mode-log-s23.md`. References and `main` with parameters in strict native: 1,630 -> 1,775 of 2,299 strict programs (+145, 77%).
+
+- Now native: `main` with parameters (24/26), `for @v` (28/33), reference expressions (23/33), references into lists (13/16), reseated references (12/15), references to const (11/11), functions returning a reference parameter (9/25), `@l[i]`/`@o.f` arguments (9/12), redeclared reference names (6/6).
+- Still refused, because C++ could read freed memory where the VM reads NoType: a reference loop over a list the body changes (13), a function returning a reference into a list element or field (15), a reference into a list the function changes or passes on (10); and `@` to a non-reference parameter (7), where the VM binds the caller's variable.
+- Checks after the merge: strict 186 (7 tests moved to native); strict native suite pass; strict_native_all 0 differences; quick fuzz pass; agent's `--s23` fuzz 115 programs 0 differences; manifest `ALL 3870 2299 1775 1039 41 20 471`. The generated C++ of all 39 benchmark programs differs from the base only in `main` storing `argc`/`argv`, so speed is unchanged.
