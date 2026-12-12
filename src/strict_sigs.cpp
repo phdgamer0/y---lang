@@ -184,7 +184,7 @@ std::string SType::str() const {
 	case TK::Vector: return list("vector[");
 	case TK::Dict: return list("dict[");
 	case TK::Tuple: return flex ? "tuple[" + args[0]->str() + ", ...]" : list("tuple[");
-	case TK::Class: return name;
+	case TK::Class: return name == "path" ? "Path" : name == "permission" ? "Permission" : name; // the FileStream types are written with a capital
 	case TK::ClassObj: return "class " + name;
 	case TK::Enum: return name;
 	case TK::Module: return "module " + name;
@@ -959,6 +959,10 @@ file.permissions() -> permission
 file.set_permissions(*int | permission) -> None
 file.add_permissions(*int | permission) -> None
 file.remove_permissions(*int | permission) -> None
+file.owner_id() -> int
+file.group_id() -> int
+file.set_owner(int) -> None
+file.set_owner(int, int) -> None
 file.modified_time() -> float
 file.set_modified_time(num) -> None
 file.copy_to(str | path) -> path
@@ -993,6 +997,10 @@ path.permissions() -> permission
 path.set_permissions(*int | permission) -> None
 path.add_permissions(*int | permission) -> None
 path.remove_permissions(*int | permission) -> None
+path.owner_id() -> int
+path.group_id() -> int
+path.set_owner(int) -> None
+path.set_owner(int, int) -> None
 path.modified_time() -> float
 path.set_modified_time(num) -> None
 path.copy_to(str | path) -> path
@@ -1023,7 +1031,7 @@ static const std::map<std::string, std::map<std::string, TypeP>> &moduleConstant
 		{"FileStream.Direction", {{"READ", tInt()}, {"WRITE", tInt()}, {"READ_WRITE", tInt()}, {"APPEND", tInt()}, {"CREATE", tInt()}, {"TRUNCATE", tInt()}, {"EXCLUSIVE", tInt()}}},
 		{"FileStream.PathOption", {{"FOLLOW_SYMLINKS", tInt()}, {"NO_FOLLOW", tInt()}, {"CREATE_PARENTS", tInt()}}},
 		{"FileStream.Whence", {{"START", tInt()}, {"CURRENT", tInt()}, {"END", tInt()}}},
-		{"FileStream.Permission", {{"OWNER_READ", tClass("permission")}, {"OWNER_WRITE", tClass("permission")}, {"OWNER_EXEC", tClass("permission")}, {"OWNER_ALL", tClass("permission")}, {"GROUP_READ", tClass("permission")}, {"GROUP_WRITE", tClass("permission")}, {"GROUP_EXEC", tClass("permission")}, {"GROUP_ALL", tClass("permission")}, {"OTHERS_READ", tClass("permission")}, {"OTHERS_WRITE", tClass("permission")}, {"OTHERS_EXEC", tClass("permission")}, {"OTHERS_ALL", tClass("permission")}, {"ALL", tClass("permission")}, {"NONE", tClass("permission")}}},
+		{"FileStream.Permission", {{"OWNER_READ", tClass("permission")}, {"OWNER_WRITE", tClass("permission")}, {"OWNER_EXEC", tClass("permission")}, {"OWNER_ALL", tClass("permission")}, {"GROUP_READ", tClass("permission")}, {"GROUP_WRITE", tClass("permission")}, {"GROUP_EXEC", tClass("permission")}, {"GROUP_ALL", tClass("permission")}, {"OTHERS_READ", tClass("permission")}, {"OTHERS_WRITE", tClass("permission")}, {"OTHERS_EXEC", tClass("permission")}, {"OTHERS_ALL", tClass("permission")}, {"ALL", tClass("permission")}, {"SETUID", tClass("permission")}, {"SETGID", tClass("permission")}, {"STICKY", tClass("permission")}, {"NONE", tClass("permission")}}},
 		{"Math", {{"PI", tFloat()}, {"E", tFloat()}, {"PHI", tFloat()}, {"G", tFloat()}, {"G_EARTH", tFloat()}, {"EPSILON_0", tFloat()}, {"PLANCK_H", tFloat()}, {"TAU", tFloat()}, {"NAN", tFloat()}, {"INF", tFloat()}}},
 	};
 	return m;

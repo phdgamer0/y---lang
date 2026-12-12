@@ -1,0 +1,52 @@
+#mode=strict
+~ file, Path and Permission as written types: parameters, results, variables, element types, fields
+import FileStream
+
+define class Journal: {
+   #public:
+      let self.where: Path = FileStream.Path(".")
+      let self.mode: Permission = FileStream.Permission.OWNER_READ
+      define function __construct__(where: Path) -> object: {
+         self.where = where
+      }
+      define function target() -> Path: {
+         return self.where / "strict_types_journal.tmp"
+      }
+   #private:
+   #protected:
+}
+
+define function mode_of(p: Path) -> Permission: {
+   return p.permissions()
+}
+
+define function open_all(names: list[str]) -> list[file]: {
+   let handles: list[file] = []
+   for const n in names do: {
+      handles.append(FileStream.open(n, FileStream.Direction.CREATE, FileStream.Direction.TRUNCATE))
+   }
+   return handles
+}
+
+define function first(hs: list[file]) -> file | None: {
+   if length(hs) === 0: { return None }
+   return hs[0]
+}
+
+define function main() -> None: {
+   let const j := Journal(FileStream.Path("."))
+   let const t: Path = j.target()
+   let const handles: list[file] = open_all([t.text()])
+   let const h: file | None = first(handles)
+   if h is not None: {
+      h.write("a")
+      h.write_bytes("bc")
+   }
+   handles[0].close()
+   let const m: Permission = mode_of(t)
+   let const special: Permission = FileStream.Permission.SETUID.add(FileStream.Permission.OWNER_ALL)
+   println(t.size(), m.owner_can_read(), special, special.to_octal(), FileStream.Permission(0o1777))
+   let const uid: int = t.owner_id()
+   println(uid >= 0, t.group_id() >= 0)
+   t.remove()
+}

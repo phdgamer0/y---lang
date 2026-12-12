@@ -139,6 +139,8 @@ TypeP StrictTc::resolveSpec(const TypeSpec *s, ValueType base, bool havePlain, i
 		if (s->className.empty() || s->className == "object")
 			return tClass("object");
 		ClassData *cd = findClass(s->className);
+		if (!cd && (s->className == "Path" || s->className == "Permission")) // the FileStream handle types (a user class of the same name wins)
+			return tClass(s->className == "Path" ? "path" : "permission");
 		if (!cd) {
 			err("unknown-name", "unknown type '" + s->className + "' in the type of " + what, line, col, s->className, "not a class")
 				.helps.push_back("types are int, float, bool, str, bigint, None, list[T], set[T], dict[K, V], tuple[...], function[(...) -> R] and class names");
@@ -230,6 +232,7 @@ bool StrictTc::accessible(AccessLevel a, const std::string &owner) {
 	return descends(fn.cls->name, owner) || descends(owner, fn.cls->name);
 }
 
+static const std::map<const FuncStmt *, const SType *> *gInferredReturns = nullptr;
 static std::shared_ptr<FuncInfo> makeInfo(StrictTc &ck, FuncStmt *f, const std::string &owner, AccessLevel acc) {
 	auto fi = std::make_shared<FuncInfo>();
 	fi->name = f->name;
@@ -259,6 +262,8 @@ static std::shared_ptr<FuncInfo> makeInfo(StrictTc &ck, FuncStmt *f, const std::
 		fi->ret = tNone();
 	else if (f->retWritten)
 		fi->ret = ck.resolveSpec(f->returnSpec.get(), f->returnType, true, f->nameLine ? f->nameLine : f->line, f->nameLine ? f->nameCol : f->col, "the result of '" + f->name + "'");
+	else if (gInferredReturns && gInferredReturns->count(f))
+		fi->ret = gInferredReturns->at(f);
 	else
 		fi->ret = tInvalid();
 	fi->type = tFunc(pts, fi->ret);
@@ -1733,7 +1738,9 @@ std::vector<Diagnostic> strictTypeCheck(const std::vector<Stmt *> &prog, const S
 	ck.file = opts.file;
 	ck.dumping = opts.dump;
 	ck.knownBuiltins = opts.knownBuiltins;
+	gInferredReturns = opts.inferredReturns;
 	ck.program(prog);
+	gInferredReturns = nullptr;
 	if (opts.dumpOut)
 		*opts.dumpOut = ck.renderDump();
 	std::stable_sort(ck.out.begin(), ck.out.end(), [](const Diagnostic &a, const Diagnostic &b) {
