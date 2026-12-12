@@ -373,7 +373,6 @@ struct FileObject : HeapObject {
 	std::ios::openmode mode = std::ios::in | std::ios::out | std::ios::binary;
 	long long flags = 0; // the FileStream flag bits it was opened with (0: opened the old way)
 	bool canRead = true, canWrite = true, append = false, binary = false;
-	bool positioned = false; // seek()/rewind() was called: write() then writes at the position, before that it appends (the old behaviour)
 	FileObject(const string &p) : HeapObject(ValueType::FILE), path(p) {
 		stream.open(p, mode);
 		isOpen = stream.is_open();

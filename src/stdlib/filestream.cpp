@@ -14,6 +14,10 @@
 #include <cerrno>
 #include <chrono>
 #include <cstring>
+#ifndef _WIN32
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
 
 ClassObject *builtinClass(const string &name); // error_runtime.cpp
 
@@ -92,7 +96,7 @@ string pathArg(const Args &g, size_t k, const char *nm) {
 }
 
 
-// ---- the Permission class: an immutable object holding the nine rwx bits (0..0o777)
+// ---- the Permission class: an immutable object holding the permission bits (0..0o7777: rwx for three classes, plus setuid, setgid and sticky)
 ClassObject *permClass();
 bool isPerm(const Value &v) { return v.type == ValueType::INSTANCE && static_cast<InstanceObject *>(v.ref.get())->klass == permClass(); }
 Value makePermOf(ClassObject *cls, long long bits) {
@@ -105,28 +109,35 @@ Value makePermOf(ClassObject *cls, long long bits) {
 }
 Value makePerm(long long bits) { return makePermOf(permClass(), bits); }
 long long permBitsOf(const Value &v) { return static_cast<InstanceObject *>(v.ref.get())->fields["bits"].iVal; }
-// a Permission, or an octal int 0..0o777
+// a Permission, or an octal int 0..0o7777
 long long permValue(const Value &v, const string &who, int l, int c) {
 	if (isPerm(v))
 		return permBitsOf(v);
 	if (v.type != ValueType::INT)
 		throw TypeError(who + " needs a Permission or an octal int, got " + nativeTypeName(v), l, c);
-	if (v.iVal < 0 || v.iVal > 0777)
-		throw ValueError(who + " needs permission bits between 0 and 0o777, got " + std::to_string(v.iVal), l, c).help("use FileStream.Permission members, or an octal number such as 0o644");
+	if (v.iVal < 0 || v.iVal > 07777)
+		throw ValueError(who + " needs permission bits between 0 and 0o7777, got " + std::to_string(v.iVal), l, c).help("use FileStream.Permission members, or an octal number such as 0o644");
 	return v.iVal;
 }
+// like ls -l: setuid shows in the owner x place (s, or S without x), setgid in the group one, sticky in the others one (t / T)
 string permString(long long b) {
 	string r;
 	for (int sh = 6; sh >= 0; sh -= 3) {
 		r += (b >> sh) & 4 ? 'r' : '-';
 		r += (b >> sh) & 2 ? 'w' : '-';
-		r += (b >> sh) & 1 ? 'x' : '-';
+		bool x = (b >> sh) & 1;
+		long long special = sh == 6 ? 04000 : sh == 3 ? 02000 : 01000;
+		if (b & special)
+			r += sh == 0 ? (x ? 't' : 'T') : (x ? 's' : 'S');
+		else
+			r += x ? 'x' : '-';
 	}
 	return r;
 }
+// "0o644", or four digits when a special bit is set: "0o4755"
 string permOctal(long long b) {
 	string r = "0o";
-	for (int sh = 6; sh >= 0; sh -= 3)
+	for (int sh = b > 0777 ? 9 : 6; sh >= 0; sh -= 3)
 		r += (char)('0' + ((b >> sh) & 7));
 	return r;
 }
@@ -196,7 +207,7 @@ ClassObject *permClass() {
 		add("__identical__", same);
 		add("__differs__", [same](const vector<Value> &args, int l, int cc) -> Value { return Value::Bool(!same(args, l, cc).bVal); });
 		add("__distinct__", [same](const vector<Value> &args, int l, int cc) -> Value { return Value::Bool(!same(args, l, cc).bVal); });
-		static const std::pair<const char *, long long> consts[] = {{"OWNER_READ", 0400}, {"OWNER_WRITE", 0200}, {"OWNER_EXEC", 0100}, {"OWNER_ALL", 0700}, {"GROUP_READ", 040}, {"GROUP_WRITE", 020}, {"GROUP_EXEC", 010}, {"GROUP_ALL", 070}, {"OTHERS_READ", 04}, {"OTHERS_WRITE", 02}, {"OTHERS_EXEC", 01}, {"OTHERS_ALL", 07}, {"ALL", 0777}, {"NONE", 0}};
+		static const std::pair<const char *, long long> consts[] = {{"OWNER_READ", 0400}, {"OWNER_WRITE", 0200}, {"OWNER_EXEC", 0100}, {"OWNER_ALL", 0700}, {"GROUP_READ", 040}, {"GROUP_WRITE", 020}, {"GROUP_EXEC", 010}, {"GROUP_ALL", 070}, {"OTHERS_READ", 04}, {"OTHERS_WRITE", 02}, {"OTHERS_EXEC", 01}, {"OTHERS_ALL", 07}, {"ALL", 0777}, {"SETUID", 04000}, {"SETGID", 02000}, {"STICKY", 01000}, {"NONE", 0}};
 		for (auto &k : consts) {
 			c->staticFields[k.first] = makePermOf(c.get(), k.second);
 			c->staticOrder.push_back(k.first);
@@ -276,6 +287,8 @@ std::shared_ptr<FileObject> openFile(const string &path, long long flags, const 
 	f->canRead = r;
 	f->canWrite = w;
 	f->append = flags & F_APPEND;
+	if (f->append)
+		f->stream.seekp(0, std::ios::end); // an APPEND handle starts at the end, every other handle at 0
 	f->binary = flags & F_BINARY;
 	return f;
 }
@@ -313,7 +326,7 @@ bool commonOp(const string &name, FileObject *f, const string &path, const Args 
 		} else if (name == "permissions") {
 			g.argc(0, 0);
 			notThere();
-			out = makePerm((long long)(fs::status(p).permissions() & fs::perms::all));
+			out = makePerm((long long)(fs::status(p).permissions() & fs::perms::mask));
 		} else if (name == "set_permissions" || name == "add_permissions" || name == "remove_permissions") {
 			g.argc(1, 16);
 			fs::perms bits = permBits();
@@ -321,6 +334,30 @@ bool commonOp(const string &name, FileObject *f, const string &path, const Args 
 			fs::perm_options how = name == "set_permissions" ? fs::perm_options::replace : name == "add_permissions" ? fs::perm_options::add : fs::perm_options::remove;
 			fs::permissions(p, bits, how);
 			out = Value::None();
+		} else if (name == "owner_id" || name == "group_id") { // the numeric uid / gid as a plain int (a uint32 once fixed-width types exist); -1 on Windows
+			g.argc(0, 0);
+			notThere();
+#ifdef _WIN32
+			out = Value::Int(-1);
+#else
+			struct stat st;
+			if (::stat(path.c_str(), &st) != 0)
+				ioFail(errno, "cannot read the owner of", path, g.l, g.c);
+			out = Value::Int(name == "owner_id" ? (long long)st.st_uid : (long long)st.st_gid);
+#endif
+		} else if (name == "set_owner") { // set_owner(uid[, gid]): without gid the group stays
+			g.argc(1, 2);
+			long long uid = g.i(0, "uid"), gid = g.a.size() == 2 ? g.i(1, "gid") : -1;
+			if (uid < 0 || (g.a.size() == 2 && gid < 0))
+				throw ValueError(g.who + " needs ids of 0 or more", g.l, g.c);
+			notThere();
+#ifdef _WIN32
+			throw IOError(g.who + " is not supported on Windows", g.l, g.c).help("owner_id() and group_id() return -1 there");
+#else
+			if (::chown(path.c_str(), (uid_t)uid, (gid_t)gid) != 0) // (gid_t)-1 leaves the group alone
+				ioFail(errno, "cannot change the owner of", path, g.l, g.c);
+			out = Value::None();
+#endif
 		} else if (name == "modified_time") {
 			g.argc(0, 0);
 			if (f)
@@ -493,7 +530,7 @@ ClassObject *pathClass() {
 		auto add = [&](const string &name, NativeFunc f) { c->methods[name] = ClassObject::MethodInfo{Value::Native(f), AccessLevel::PUBLIC}; };
 		static const char *const names[] = {"text", "parent", "name", "stem", "extension", "is_absolute", "parts", "join", "absolute", "normalize", "canonical", "relative",
 			"with_name", "with_extension", "exists", "is_file", "is_dir", "is_symlink", "list", "make_dir", "open", "safe_open",
-			"size", "permissions", "set_permissions", "add_permissions", "remove_permissions", "modified_time", "set_modified_time", "copy_to", "move_to", "remove"};
+			"size", "permissions", "set_permissions", "add_permissions", "remove_permissions", "owner_id", "group_id", "set_owner", "modified_time", "set_modified_time", "copy_to", "move_to", "remove"};
 		for (const char *nm : names) {
 			string name = nm;
 			add(name, [name](const vector<Value> &args, int l, int cc) -> Value {
@@ -577,7 +614,7 @@ Value handleMethod(XCtx &x) {
 			throw PermissionError("file was not opened for writing: " + f->path, g.l, g.c).help("open it with Direction.WRITE or Direction.READ_WRITE");
 	};
 	Value out;
-	if (name == "size" || name == "modified_time" || name == "permissions" || name == "set_permissions" || name == "add_permissions" || name == "remove_permissions" ||
+	if (name == "size" || name == "modified_time" || name == "permissions" || name == "set_permissions" || name == "add_permissions" || name == "remove_permissions" || name == "owner_id" || name == "group_id" || name == "set_owner" ||
 		 name == "set_modified_time" || name == "copy_to" || name == "move_to" || name == "remove") {
 		commonOp(name, f, f->path, g, out);
 		return out;
@@ -589,7 +626,7 @@ Value handleMethod(XCtx &x) {
 	if (name == "flags") { g.argc(0, 0); return Value::Int(f->flags); }
 	if (name == "flush") { g.argc(0, 0); f->stream.flush(); return Value::None(); }
 	if (name == "tell") { g.argc(0, 0); return Value::Int((long long)f->stream.tellg()); }
-	if (name == "rewind") { g.argc(0, 0); f->stream.seekg(0); f->stream.seekp(0); f->positioned = true; return Value::None(); }
+	if (name == "rewind") { g.argc(0, 0); f->stream.seekg(0); f->stream.seekp(0); return Value::None(); }
 	if (name == "eof") { g.argc(0, 0); needRead(); return Value::Bool(f->stream.peek() == std::char_traits<char>::eof()); }
 	if (name == "seek") {
 		g.argc(1, 2);
@@ -601,7 +638,6 @@ Value handleMethod(XCtx &x) {
 			throw ValueError("file.seek() cannot go before the start of the file (position " + std::to_string(base + off) + ")", g.l, g.c);
 		f->stream.seekg(base + off);
 		f->stream.seekp(base + off);
-		f->positioned = true;
 		return Value::Int(base + off);
 	}
 	if (name == "read_line") { // the next line; None at the end
@@ -691,7 +727,7 @@ Value handleMethod(XCtx &x) {
 const XTable &extFileTable() {
 	static const XTable t = [] {
 		XTable m;
-		for (const char *n : {"size", "modified_time", "permissions", "set_permissions", "add_permissions", "remove_permissions", "set_modified_time", "copy_to", "move_to", "remove",
+		for (const char *n : {"size", "modified_time", "permissions", "set_permissions", "add_permissions", "remove_permissions", "owner_id", "group_id", "set_owner", "set_modified_time", "copy_to", "move_to", "remove",
 				  "path", "is_binary", "flags", "flush", "tell", "rewind", "eof", "seek", "read_line", "read_bytes", "read_raw", "write_bytes", "truncate"})
 			m[n] = handleMethod;
 		return m;

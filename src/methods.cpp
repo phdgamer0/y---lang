@@ -2014,10 +2014,9 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			if (replace)
 				f->Reset(); // replace means the old contents go, not just the first bytes
 			f->stream.clear();
-			if (f->append || !f->positioned || replace) // appends until the program seeks (the old behaviour); after seek() it writes at the position
+			if (f->append || replace) // APPEND handles always write at the end; replace starts from an empty file
 				f->stream.seekp(0, std::ios::end);
-			else
-				f->stream.seekp(f->stream.tellg()); // one file position for reads and writes
+			// otherwise at the current position: reads and writes share one file position
 			if (!(f->stream << msg))
 				throw PermissionError("Failed to write to file", m->line, m->col);
 			f->stream.flush();

@@ -38,19 +38,34 @@ perm: true true 0o640
 add: true rw-r----- 416
 remove: true r--------
 object: rwxr-xr-- 0o754
-too many bits -> ValueError: file.set_permissions() needs permission bits between 0 and 0o777, got 512
+too many bits -> ValueError: file.set_permissions() needs permission bits between 0 and 0o7777, got 4096
 perm type -> TypeError: file.set_permissions() needs a Permission or an octal int, got string()
+on disk: rwxr-s--- 0o2750 true
+owner ids: true true true integer
+owner negative -> ValueError: file.set_owner() needs ids of 0 or more
+owner type -> TypeError: file.set_owner() needs an int for 'uid', got string()
 pm: rw-r----- 0o640 416 true true true Permission
 who: true true false true false false
 has: true false rw-r--rwx ---r----- rw-r-----
 consts: rwxrwxrwx --------- --x------ 0o070 0
-perm range -> ValueError: Permission() needs permission bits between 0 and 0o777, got 512
-perm negative -> ValueError: Permission() needs permission bits between 0 and 0o777, got -1
+perm range -> ValueError: Permission() needs permission bits between 0 and 0o7777, got 4096
+perm negative -> ValueError: Permission() needs permission bits between 0 and 0o7777, got -1
 perm ctor type -> TypeError: Permission() needs a Permission or an octal int, got string()
+special: rwsr-xr-x 0o4755 rw-r-Sr-- rwSr--r-- rwxrwxrwt rwxrwxrwT --S--S--T rwsrwsrwt 0o1000 1024
+special has: true false true
 append first: hello world!
 at position: Jello World! 12
 after seek: Jello World!?
 APPEND: Jello World!?+
+fresh handle overwrites: 4 YYzzo World!?+
+after read_line: ab 3
+write after read_line: ab
+##
+ef
+
+APPEND starts at the end: 14 14
+APPEND write and write_bytes: YYzzo World!?+12 16
+replace then write: AB
 mtime: true
 newer: true
 copy: fs_handle_work/copy.txt true true

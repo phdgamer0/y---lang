@@ -106,9 +106,17 @@ define function main(): {
       println("remove:", g.permissions() === P.OWNER_READ, g.permissions())
       g.set_permissions(FileStream.Permission(0o754))
       println("object:", g.permissions(), g.permissions().to_octal())
-      try: { g.set_permissions(0o1000) } catch ValueError as e do: { report("too many bits", e) }
+      try: { g.set_permissions(0o10000) } catch ValueError as e do: { report("too many bits", e) }
       try: { g.set_permissions("rw") } catch TypeError as e do: { report("perm type", e) }
       g.set_permissions(P.ALL)
+      g.set_permissions(0o2750)
+      println("on disk:", g.permissions(), g.permissions().to_octal(), g.permissions().has(P.SETGID))
+      g.set_permissions(P.ALL)
+      println("owner ids:", g.owner_id() >= 0, g.group_id() >= 0, g.owner_id() === g.path().owner_id(), typeof(g.owner_id()))
+      g.set_owner(g.owner_id())
+      g.set_owner(g.owner_id(), g.group_id())
+      try: { g.set_owner(-1) } catch ValueError as e do: { report("owner negative", e) }
+      try: { g.set_owner("me") } catch TypeError as e do: { report("owner type", e) }
       g.close()
    }
 
@@ -119,11 +127,14 @@ define function main(): {
    println("who:", pm.owner_can_read(), pm.owner_can_write(), pm.owner_can_exec(), pm.group_can_read(), pm.group_can_write(), pm.others_can_read())
    println("has:", pm.has(Q.OWNER_READ), pm.has(Q.OWNER_READ, Q.GROUP_WRITE), pm.add(Q.OTHERS_ALL), pm.remove(Q.OWNER_ALL), pm)
    println("consts:", Q.ALL, Q.NONE, Q.OWNER_EXEC, Q.GROUP_ALL.to_octal(), Q().to_int())
-   try: { Q(0o1000) } catch ValueError as e do: { report("perm range", e) }
+   try: { Q(0o10000) } catch ValueError as e do: { report("perm range", e) }
    try: { Q(-1) } catch ValueError as e do: { report("perm negative", e) }
    try: { Q("x") } catch TypeError as e do: { report("perm ctor type", e) }
+   let sp = Q.SETUID.add(Q.OWNER_ALL, Q.GROUP_READ, Q.GROUP_EXEC, Q.OTHERS_READ, Q.OTHERS_EXEC)
+   println("special:", sp, sp.to_octal(), Q(0o2644), Q(0o4644), Q(0o1777), Q(0o1776), Q(0o7000), Q(0o7777), Q.STICKY.to_octal(), Q.SETGID.to_int())
+   println("special has:", sp.has(Q.SETUID), sp.has(Q.SETGID), sp.remove(Q.SETUID) === 0o755)
 
-   ~ write(x) appends until the program seeks, then it writes at the position; APPEND always appends
+   ~ write(x) and write_bytes(x) write at the current position (0 on open); APPEND starts at the end and always writes there
    let const wpath = dir + "/w.txt"
    let w = FileStream.open(wpath, D.CREATE, D.TRUNCATE)
    w.write("hello world")
@@ -143,6 +154,29 @@ define function main(): {
    ap.write("+")
    println("APPEND:", ap.read())
    ap.close()
+   let ov = FileStream.open(wpath)
+   ov.write("YY")
+   ov.write_bytes("zz")
+   println("fresh handle overwrites:", ov.tell(), ov.read())
+   ov.close()
+   let ln = FileStream.open(dir + "/l.txt", D.CREATE, D.TRUNCATE)
+   ln.write("ab\ncd\nef\n")
+   ln.seek(0)
+   println("after read_line:", ln.read_line(), ln.tell())
+   ln.write("##")
+   println("write after read_line:", ln.read())
+   ln.close()
+   let ap2 = FileStream.open(wpath, D.APPEND)
+   println("APPEND starts at the end:", ap2.tell(), ap2.size())
+   ap2.write("1")
+   ap2.write_bytes("2")
+   println("APPEND write and write_bytes:", ap2.read(), ap2.tell())
+   ap2.close()
+   let rp = FileStream.open(wpath)
+   rp.write("A", true)
+   rp.write("B")
+   println("replace then write:", rp.read())
+   rp.close()
 
    ~ times
    let const h = FileStream.open(a)

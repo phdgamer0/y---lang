@@ -11,7 +11,7 @@ define function open_it(path: str) -> file: {
 }
 
 define function scoped(path: str) -> None: {
-   let const tmp := FileStream.open(path)
+   let const tmp := FileStream.open(path, FileStream.Direction.APPEND) ~ since 2026-12-13 a plain open writes from the start
    tmp.write("from scoped\n")
 }
 
