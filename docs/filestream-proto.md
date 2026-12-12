@@ -1,17 +1,46 @@
 # FileStream redesign: prototype
 
 Branch `proto/filestream` (base `153b600`, merged with `b7c75dc`). Prototype for the owner to review; not for merge without approval.
-Round 2 (2026-12-12) applies the owner's answers: section 0 lists the decisions, the rest of the text is updated to match.
+Round 2 (2026-12-12) applied the owner's first answers, round 3 (2026-12-13) the second ones: section 0 lists the decisions, the rest of the text is updated to match.
 Code: `src/stdlib/filestream.cpp` (new), `include/ylang/objects.hpp` (`FileObject`), `src/methods.cpp` (permission
 checks of the old methods), `src/strict_sigs.cpp` (strict rows). Tests: `tests/filestream_{flags,path,handle}.ymm`,
 `tests/strict/ok_filestream_proto.ymm`.
 
-## 0. Owner decisions of 2026-12-12 (applied in round 2)
+## 0. Owner decisions of 2026-12-13 (applied in round 3)
+
+1. **`open` starts at position 0 unless `Direction.APPEND` is given; the "positioned" mark is gone.** `write(x)` always writes at the
+   current position. A handle with `APPEND` starts at the end of the file and always writes at the end (`seek` moves the read
+   position only; the next write goes to the end again). Everything else, including the one-argument `open(path)`, starts at 0. A read
+   moves the position: `read()` and `read_lines()` leave it at the end, so `read()` followed by `write(x)` still appends, but a fresh
+   handle that writes without a read or a `seek` now overwrites from the start. `write(x, true)` still empties the file and writes at 0.
+   This **changes old programs** that opened an existing file and wrote without seeking (they appended). Section 9 lists every
+   program of the repository and the book that was affected and what was done.
+2. **`write` and `write_bytes` follow the same rule**, always: one writes a value, the other bytes, both at the current position
+   (`APPEND`: at the end). They share one position with the reads.
+3. **Special bits.** `Permission` now covers `0..0o7777`: new constants `SETUID` (0o4000), `SETGID` (0o2000), `STICKY` (0o1000). `to_string()`
+   and printing show them like `ls -l` does (`rwsr-xr-x`, `rwSr--r--`, `rwxrwxrwt`, `--S--S--T`: lower case when the execute bit is also set,
+   upper case when it is not); `to_octal()` gives four digits when a special bit is set (`0o4755`). `f.permissions()` / `p.permissions()` return all
+   twelve bits. New `owner_id()` and `group_id()` on handles and on `Path`: the numeric uid / gid as plain `int` (they become `uint32` when
+   the fixed-width types land); and `set_owner(uid[, gid])` (without `gid` the group stays; needs the right to `chown`, so a normal user can only
+   give a file to themself). **Windows:** `owner_id()` and `group_id()` return `-1`; `set_owner()` raises `IOError` ("is not supported on Windows"). Untested there (not built).
+4. **Several arguments to combine permission constants stays** (`f.set_permissions(P.OWNER_READ, P.OWNER_WRITE)`, `p.add(P.A, P.B)`); there is no `|` operator.
+5. **`removed-file-name` (W0045) follows the type, never the name.** It fires only when the receiver's static type, inferred by the
+   strict checker (it also types plain files), is exactly `file`: a handle from `FileStream.open`, from a function (annotated `-> file`, or
+   unannotated with every `return` a file), from a list element, a loop variable over a list of files, or a typed field. It is silent for a
+   user class with `Read` / `Write` / `Open`, for a value of unknown type (the runtime `AttributeError` and its help line still tell), and
+   for a whole file that has a real type problem (the types are then no promise about the run). The old rule (a variable bound by
+   `let x = FileStream.open(...)`, matched by name) is gone, so the lint no longer confuses two variables of the same name in different scopes.
+6. **`file`, `Path` and `Permission` are writable types in strict mode**: `define function f(p: Path) -> Permission`, `list[file]`,
+   `let const q: Permission = ...`, fields. The spelling is `file` (as before, a keyword type), `Path` and `Permission` (the class
+   names as the program sees them after `import FileStream`; the dotted form `FileStream.Path` is not a type name because type names are single
+   words). A user class with the same name wins. Diagnostics print `Path` / `Permission`.
+
+## 0b. Owner decisions of 2026-12-12 (applied in round 2)
 
 1. **`safe_open(path, fail, *flags)`**: the failure value comes first, then the flags. Same for `Path.safe_open(fail, *flags)`.
    `fail` is optional (default `None`). The "leftover argument" rule of round 1 is gone, so any value, a flag number included,
    can be the failure value.
-2. **`write(x)` writes at the current position**, like other languages, and a handle opened with `Direction.APPEND` still appends.
+2. (superseded by the 2026-12-13 decisions above: no `positioned` mark any more) **`write(x)` writes at the current position**, like other languages, and a handle opened with `Direction.APPEND` still appends.
    What the old `Write` did: `Write(x)` cleared the stream state, moved to the end of the file, wrote and flushed, so it
    **always appended**, wherever earlier reads had left the position; `Write(x, true)` first emptied the file (reopen with
    `trunc`) and then wrote. A handle from the one-argument `Open` has no append flag, and its position starts at 0. To keep the
@@ -27,10 +56,10 @@ checks of the old methods), `src/strict_sigs.cpp` (strict rows). Tests: `tests/f
    describes it. The lint follows only `let x = FileStream.open(...)`: a handle that comes from a function or a list has no lint, only the
    runtime message (a user class with a `Read` method is never reported, so `ymm fix` cannot damage it). Every user of the old names in the repository was
    updated and the book too.
-4. **`Permission` is an object**, not an int (section 2, "Permission"). Range `0..0o777`: the owner said it fits a `uint8`, but
+4. **`Permission` is an object**, not an int (section 2, "Permission"). Range `0..0o777` (extended to `0o7777` on 2026-12-13, see above): the owner said it fits a `uint8`, but
    `0o777` is 511 and needs 9 bits, so the value is validated (`ValueError` outside the range) and stored as a plain int for
    now. A fixed-width `uint16` type is being prototyped separately (branch `proto/fixed-width`) and is the natural storage type
-   later. The setuid, setgid and sticky bits (`0o7000`) are no longer representable: `SETUID`, `SETGID`, `STICKY` were removed.
+   later. The setuid, setgid and sticky bits were removed in round 2 and came back in round 3.
 5. **Bytes type: not in this round** (`proto/fixed-width` covers `byte` and packed bytes). `read_bytes` and `read_raw` are unchanged.
 
 ## 1. What it looks like
@@ -82,22 +111,22 @@ Owner ruling: **snake_case** everywhere (module functions, handle methods, Path 
 
 ### `Permission` (an object, immutable)
 
-`FileStream.Permission(0o644)`: the argument is an int from `0` to `0o777` (default 0); another number is a `ValueError`, a
+`FileStream.Permission(0o644)`: the argument is an int from `0` to `0o7777` (default 0); another number is a `ValueError`, a
 non-int a `TypeError`. The class carries constants that are themselves `Permission` objects: `OWNER_READ` 0o400,
-`OWNER_WRITE` 0o200, `OWNER_EXEC` 0o100, `OWNER_ALL`, `GROUP_READ/WRITE/EXEC/ALL`, `OTHERS_READ/WRITE/EXEC/ALL`, `ALL` 0o777, `NONE` 0.
+`OWNER_WRITE` 0o200, `OWNER_EXEC` 0o100, `OWNER_ALL`, `GROUP_READ/WRITE/EXEC/ALL`, `OTHERS_READ/WRITE/EXEC/ALL`, `ALL` 0o777, `SETUID` 0o4000, `SETGID` 0o2000, `STICKY` 0o1000, `NONE` 0.
 
 | Method | Result |
 |---|---|
 | `owner_can_read()`, `owner_can_write()`, `owner_can_exec()`, and `group_...`, `others_...` | bool |
 | `has(*p)` | every bit of every argument is set |
 | `add(*p)`, `remove(*p)` | a **new** `Permission` (the constants are shared, so nothing changes in place) |
-| `to_int()`, `to_octal()`, `to_string()` | `420`, `"0o644"`, `"rw-r--r--"` |
+| `to_int()`, `to_octal()`, `to_string()` | `420`, `"0o644"`, `"rw-r--r--"`; with special bits `"0o4755"`, `"rwsr-xr-x"` |
 | `println(p)`, `string(p)` | `rw-r--r--`; `inspect` gives `Permission(0o644)` |
 | `p === q`, `p == q`, `!==`, `!=` | compare with a `Permission` or an int: `p === 0o644`. `==` here is exact equality too (the class defines `__equals__`), unlike `==` on plain ints (truthiness); write `===` as always |
 
 `set_permissions`, `add_permissions`, `remove_permissions` take `*flags` of `Permission` objects or octal ints (also several
-constants), or-ed together; ints outside `0..0o777` raise `ValueError`, other types `TypeError`. `f.permissions()` and
-`p.permissions()` return a `Permission` (the nine bits; setuid/setgid/sticky are masked off). `P.OWNER_READ.add(P.OWNER_WRITE)` replaces
+constants), or-ed together; ints outside `0..0o7777` raise `ValueError`, other types `TypeError`. `f.permissions()` and
+`p.permissions()` return a `Permission` (all twelve bits). `P.OWNER_READ.add(P.OWNER_WRITE)` replaces
 the old `P.OWNER_READ || P.OWNER_WRITE`: the constants are objects now, so `||` (an int operator) is not defined on them.
 
 ### `Path` (an object; `p / "x"`, `"x" / p`, `p / q` give a new Path; `===` compares after tidying `a/./b`)
@@ -112,7 +141,7 @@ the old `P.OWNER_READ || P.OWNER_WRITE`: the constants are objects now, so `||` 
 | `list()` | the entries of a directory as Paths, sorted by name |
 | `make_dir()` | like `mkdir -p` |
 | `open(*flags)`, `safe_open(fail, *flags)` | same as the module functions |
-| `size()`, `permissions()`, `set_permissions(*flags)`, `add_permissions(*flags)`, `remove_permissions(*flags)`, `modified_time()`, `set_modified_time(secs)`, `copy_to(dest[, overwrite])`, `move_to(dest)`, `remove()` | same as the handle's, without opening |
+| `size()`, `permissions()`, `set_permissions(*flags)`, `add_permissions(*flags)`, `remove_permissions(*flags)`, `owner_id()`, `group_id()`, `set_owner(uid[, gid])`, `modified_time()`, `set_modified_time(secs)`, `copy_to(dest[, overwrite])`, `move_to(dest)`, `remove()` | same as the handle's, without opening |
 
 `CopyTo` and `MoveTo` into an existing directory keep the file name; they return the new `Path`.
 
@@ -127,10 +156,12 @@ the old `P.OWNER_READ || P.OWNER_WRITE`: the constants are objects now, so `||` 
 | `for line in f` | the lines from the current position to the end (a list is built first) |
 | `read_bytes([n])` | `list[int]`, at most `n` bytes (default: the rest) |
 | `read_raw([n])` | `str` holding the raw bytes: the fast path (section 5) |
-| `write_bytes(x)` | `x` is a `list`/`tuple` of ints 0..255 or a `str`; returns the byte count. Writes at the current position (at the end with `APPEND`). Not flushed until `flush`, `close` or the handle dies. |
+| `write(x[, replace])` | the old method: writes `str(x)` at the current position (at the end with `APPEND`); `write(x, true)` empties the file first. Flushed at once. |
+| `write_bytes(x)` | `x` is a `list`/`tuple` of ints 0..255 or a `str`; returns the byte count. Same position rule as `write`. Not flushed until `flush`, `close` or the handle dies. |
 | `truncate([n])` | cut to `n` bytes (default 0) |
 | `permissions()` | a `Permission` |
 | `set_permissions(*flags)`, `add_permissions(*flags)`, `remove_permissions(*flags)` | `flags` are `Permission` objects or octal ints, or-ed together |
+| `owner_id()`, `group_id()`, `set_owner(uid[, gid])` | numeric uid / gid as plain ints (`uint32` later); `-1` on Windows, `set_owner` raises `IOError` there |
 | `modified_time()`, `set_modified_time(secs)` | float seconds since 1970 |
 | `copy_to(dest[, overwrite])`, `move_to(dest)`, `remove()` | `move_to` updates the handle's path; `remove` closes the handle, then deletes |
 | `path()`, `is_binary()`, `flags()` (the open flags as one int) | metadata (still answer after `close`) |
@@ -138,11 +169,11 @@ the old `P.OWNER_READ || P.OWNER_WRITE`: the constants are objects now, so `||` 
 ## 3. Flag semantics
 
 * Nothing, or a handle opened the old way: read and write, the file must exist, binary stream, `\r` dropped by the
-  line functions. `write(x)` appends until the first `seek`/`rewind`, then writes at the position; `write(x, true)` replaces.
+  line functions. The position starts at 0; `write(x)` writes at the position; `write(x, true)` replaces everything.
 * No `READ`/`WRITE` named (only `Mode`, `APPEND`, `CREATE`, ...): read and write.
 * `READ` alone: read only; `APPEND`, `TRUNCATE`, `CREATE`, `EXCLUSIVE` with it are a `ValueError`.
 * `WRITE` alone: write only. `read`, `read_lines`, `read_line`, `read_bytes`, `eof`, `for` raise `PermissionError`; so does a write on a `READ` handle.
-* `CREATE`: make the file when it is missing. `EXCLUSIVE` (needs `CREATE`): fail when it exists. `TRUNCATE`: empty it on open. `APPEND`: `WriteBytes` goes to the end. `CREATE_PARENTS` (needs `CREATE`): make missing folders. `NO_FOLLOW`: refuse a symbolic link. `FOLLOW_SYMLINKS` is the default and only documents intent.
+* `CREATE`: make the file when it is missing. `EXCLUSIVE` (needs `CREATE`): fail when it exists. `TRUNCATE`: empty it on open. `APPEND`: the position starts at the end and every `write` / `write_bytes` goes to the end. `CREATE_PARENTS` (needs `CREATE`): make missing folders. `NO_FOLLOW`: refuse a symbolic link. `FOLLOW_SYMLINKS` is the default and only documents intent.
 * `TEXT` with `BINARY`, `FOLLOW_SYMLINKS` with `NO_FOLLOW`, an unknown number, a non-int: `ValueError` / `TypeError`, also from `safe_open`.
 * A directory: `IOError`. A missing file without `CREATE`: `FileNotFoundError` (same text as before).
 
@@ -197,7 +228,7 @@ new `ValueType::BYTES` (a `std::string` inside, like `StringObject`) only if pro
 * **Errors reuse existing types**: `FileNotFoundError`, `PermissionError`, `IOError`, `FileClosedError`, `ValueError`,
   `TypeError`. No new error class, so no new `ymm explain` page; the `PermissionError` and `FileClosedError` pages got a
   paragraph.
-* **Strict mode.** Rows for everything in `src/strict_sigs.cpp`. `Path` is the opaque class `path` and `Permission` the opaque class `permission` (like `file`); `/`
+* **Strict mode.** Rows for everything in `src/strict_sigs.cpp`. `Path` is the opaque class `path` and `Permission` the opaque class `permission` (like `file`), written `file`, `Path`, `Permission` as types (round 3); `/`
   on paths is typed; `for line in f` yields `str`; `length(f)` is accepted. The enum members of Mode, Direction, PathOption and Whence are typed `int`, the `Permission` constants `permission`
   (`FileStream.Direction.READ` resolves through a nested module table). `strict_emit.cpp` and `strict_rt.hpp` are untouched:
   a strict program using the new API transpiles and the native executable runs it through the VM's own objects (checked
@@ -206,26 +237,16 @@ new `ValueType::BYTES` (a `std::string` inside, like `StringObject`) only if pro
 ## 7. Open questions for the owner
 
 Decided in round 2: naming (snake_case, no aliases, helpful error and lint), `safe_open(path, fail, *flags)`, `write` at the position,
-`Permission` as an object, no bytes type now.
+`Permission` as an object, no bytes type now. Decided in round 3: the position rule, special bits and ids, the combined-constants rule, the lint's reach, the type names.
 
-1. **`write` before the first `seek`.** It still appends (so that no old program changes). Should a fresh handle instead start
-   in "write at the position" mode for new-style opens (any open with flags), leaving only the flagless `open(path)` on the old
-   append rule? That would match other languages more closely, at the price of two rules.
-2. **`write_bytes` and `write` differ before a seek**: `write_bytes` writes at the position (0 on a fresh handle), `write` appends. Unify
-   on the new rule for `write_bytes` only, or give `write_bytes` the same `positioned` rule?
-3. **Permission storage.** An int field today; move it to `uint16` once `proto/fixed-width` lands (`0o777` needs 9 bits, not 8).
-   Setuid, setgid and sticky are gone from `Permission`; say if they should return as a separate `SpecialBits` object.
-4. **`Permission` and `||`.** The constants are objects, so `P.A || P.B` is not defined; use `P.A.add(P.B)` or the variadic
-   `*flags`. A `__bit_or__` could give `||` back if wanted.
-5. **Lint reach.** `removed-file-name` follows only variables bound by `let x = FileStream.open/safe_open(...)`. Handles that
-   come from functions get the runtime message only. Fine, or run the lint on any receiver named in a `.Read(`-style call (risk: user classes)?
-6. **`for line in f`** builds the list of the remaining lines first (50 MB of text = one big list). A lazy iterator needs
-   an iterator protocol for natives.
-7. **`Path` and `Permission` as type names.** In strict mode there is no way to write the type of a `Path` or `Permission` parameter yet
-   (`file` has a keyword). Inference works.
-8. **`length(f)`** flushes and asks the file system each call; a file that another process grows gives the new size.
-9. Path options only exist for `open`. `exists` and friends on `Path` follow symlinks; `is_symlink` does not.
-10. **Bytes type**: `read_raw` (str) stays; the real `byte` / packed bytes are the other prototype (`proto/fixed-width`).
+1. **`Permission` storage.** An int field today; move it to `uint16` once `proto/fixed-width` lands (`0o7777` needs 12 bits). `owner_id()` / `group_id()` become `uint32` then.
+2. **Typed `read` after `write`.** `read()` and `read_lines()` still rewind to 0 first (old behaviour) and leave the position at the end, so `write` after them appends. Only `read_line()`, `read_bytes()` and `read_raw()` continue from the position. Make `read()` start at the position too? (It would change old programs that read twice.)
+3. **Lint gate.** W0045 stays silent for a file with any real strict type problem (a heterogeneous list, a variable that changes type, a wrong call). That is deliberate (no false positive), but a program with such a problem gets no `ymm fix` rename; the runtime message still names the new name.
+4. **`for line in f`** builds the list of the remaining lines first (50 MB of text = one big list). A lazy iterator needs an iterator protocol for natives.
+5. **`length(f)`** flushes and asks the file system each call; a file that another process grows gives the new size.
+6. Path options only exist for `open`. `exists` and friends on `Path` follow symlinks; `is_symlink` does not.
+7. **Bytes type**: `read_raw` (str) stays; the real `byte` / packed bytes are the other prototype (`proto/fixed-width`).
+8. **Dotted type names** (`FileStream.Path` in an annotation) are not supported: the type parser reads single words. `Path` needs no import of the name to be written as a type (the checker knows it); at run time an annotation with a name that is not a class in scope is the VM's business as before.
 
 ## 8. Not done
 
@@ -234,5 +255,6 @@ Decided in round 2: naming (snake_case, no aliases, helpful error and lint), `sa
 * A `bytes` type; lazy line iteration; file locking; `mmap`; async; `Os` module functions are not changed or deprecated
   (`Os.Copy`, `Os.Rename`, `Os.ListNames` overlap with `Path`).
 * Strict rows list parameter types only, so the variadic parameter is not named `flags` there; the diagnostics print the row text.
-* The repository copy `BOOK.md` and `docs/book/*.html`: `BOOK.md` got the renames only (no new 13.10.4 section, no W0045 text); the generated html was not rebuilt (no mdbook run).
+* The repository copy `BOOK.md` and `docs/book/*.html`: `BOOK.md` got the renames only (no new 13.10.4 section, no W0045 text); the generated html was not rebuilt (no mdbook run). The book in `ylang-book-work` has the round-3 text.
+* Windows: `owner_id` / `group_id` / `set_owner` and the special bits (only the read-only attribute is real there) are not run.
 * `LibDoc` (`Documentations/LibDoc/FileStream`), `ValueTypeDoc/file` and the book in `ylang-book-work` are updated.
