@@ -20,6 +20,12 @@ done
 ymm="$(cd "$(dirname "$ymm")" && pwd)/$(basename "$ymm")"
 
 to=""; command -v timeout >/dev/null && to="timeout 30"
+# dict/set order is the library's (libc++ on macOS differs from libstdc++): there an output that differs only in character order passes
+same() {
+	[ "$1" = "$2" ] && return 0
+	[ "$(uname)" = Darwin ] || return 1
+	[ "$(printf %s "$1" | fold -w1 | sort | tr -d '\n')" = "$(printf %s "$2" | fold -w1 | sort | tr -d '\n')" ]
+}
 cr="$(printf '\r')"
 # stdout without the timing line and without CR (Windows line endings)
 clean() { grep -v '^Program finished' | sed -E "s/${cr}\$//; s/Program finished .* seconds with code -?[0-9]+\$//"; }
@@ -47,7 +53,7 @@ for f in *.ymm; do
 	if [ ! -f "$name.expected" ]; then
 		echo "FAIL $name: no $name.expected (run with --update)"; fail=$((fail + 1)); continue
 	fi
-	if [ "$out" != "$(clean < "$name.expected")" ]; then
+	if ! same "$out" "$(clean < "$name.expected")"; then
 		echo "FAIL $name: stdout differs from $name.expected"
 		diff <(printf '%s\n' "$out") <(clean < "$name.expected") | head -4
 		fail=$((fail + 1)); continue

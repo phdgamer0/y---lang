@@ -221,7 +221,7 @@ add_executable(transpiled_bin EXCLUDE_FROM_ALL "${TRANSPILED_SRC}")
 target_include_directories(transpiled_bin PRIVATE include/ylang include src)
 target_link_libraries(transpiled_bin PUBLIC ylang_core)
 set_target_properties(transpiled_bin PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}")
-if (NOT MSVC)
+if (NOT MSVC AND NOT WIN32) # on Windows ylang_core is a static library of LTO objects: -fno-lto at the link would leave its symbols undefined
     target_compile_options(transpiled_bin PRIVATE -fno-lto)
     target_link_options(transpiled_bin PRIVATE -fno-lto)
 endif()

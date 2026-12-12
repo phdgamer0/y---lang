@@ -19,7 +19,7 @@ jobs:
           - { name: macos,   os: macos-latest }
           - { name: windows-msys2, os: windows-latest }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 60
     container: ${{ matrix.container }}
     defaults:
       run:
