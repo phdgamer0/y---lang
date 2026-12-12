@@ -177,3 +177,4 @@ No program of `example programs/` changes. No book example changes because of ru
 - The Windows path (`ymm.json` read, `std::getenv`) was not built.
 - ASan was not run with the native suites (they build C++ with the ASan `ymm`); the two ASan failures are pre-existing.
 - `ymm.json` is found by scanning the file for `"max_call_depth"`; a key of that name inside a string or comment would be read.
+- The old native backend's refusal of a capture list was checked by hand (`ymm -t tests/closures_capture.ymm` prints `error[unsupported]` with the reason); no suite covers it.
