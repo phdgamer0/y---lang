@@ -1,0 +1,5 @@
+#mode=strict
+define function main() -> None: {
+   let const e := 0.0...1.0..0.25
+   println(e, list(e))
+}

@@ -15,6 +15,7 @@ ap.add_argument("--runs", type=int, default=5)
 ap.add_argument("--scratch", default=os.environ.get("YMM_BENCH_SCRATCH", "build/strict_bench"))
 ap.add_argument("--no-vm", action="store_true")
 ap.add_argument("--no-old", action="store_true", help="skip the old backend (its compile takes ~10 s a program)")
+ap.add_argument("--boxed", action="store_true", help="also build with every library call boxed (YMM_STRICT_BOXED_LIB=1, the S20 path)")
 ap.add_argument("--no-o0", action="store_true", help="skip the -O0 compiles")
 ap.add_argument("progs", nargs="*")
 a = ap.parse_args()
@@ -75,13 +76,17 @@ for p in progs:
         res["vm"] = run_best([YMM, p], a.runs)
     ref = (res.get("vm") or (None, None, ""))[2]
     ref = "\n".join(l for l in ref.split("\n") if not l.startswith("Program finished"))
-    for tag, forced in (("old", True), ("new", False)):
+    for tag, forced in (("old", True), ("new", False), ("boxed", False)):
         if forced and a.no_old:
+            continue
+        if tag == "boxed" and not a.boxed:
             continue
         cpp = f"{S}/{n}.{tag}.cpp"
         e = dict(os.environ)
         if forced:
             e["YMM_STRICT_OLD"] = "1"
+        if tag == "boxed":
+            e["YMM_STRICT_BOXED_LIB"] = "1"
         subprocess.run([YMM, "--emit-cpp", p, "-o", cpp], check=True, capture_output=True, env=e)
         for opt in (("-O3",) if a.no_o0 else ("-O0", "-O3")):
             out = f"{S}/{n}.{tag}{opt}.bin"
@@ -104,13 +109,13 @@ def f(v):
     return "-" if v is None else f"{v[0]:.3f}s {v[1] / 1e6:.0f}Mi" if v[1] else f"{v[0]:.3f}s"
 
 
-print("| program | VM | old backend | new backend | hand C++ | new / hand | output same (old, new) |")
-print("|---|---|---|---|---|---|---|")
+print("| program | VM | old backend | new backend | boxed lib calls | hand C++ | new / hand | output same (old, new, boxed) |")
+print("|---|---|---|---|---|---|---|---|")
 for r in rows:
     ratio = "-"
     if r.get("new") and r.get("hand"):
         ratio = f"{r['new'][0] / r['hand'][0]:.2f}x time, {r['new'][1] / r['hand'][1]:.2f}x ins" if r["hand"][1] else f"{r['new'][0] / r['hand'][0]:.2f}x"
-    print(f"| {r['name']} | {f(r.get('vm'))} | {f(r.get('old'))} | {f(r.get('new'))} | {f(r.get('hand'))} | {ratio} | {r.get('old_same')}, {r.get('new_same')} |")
+    print(f"| {r['name']} | {f(r.get('vm'))} | {f(r.get('old'))} | {f(r.get('new'))} | {f(r.get('boxed'))} | {f(r.get('hand'))} | {ratio} | {r.get('old_same')}, {r.get('new_same')}, {r.get('boxed_same')} |")
 print()
 print("| program | old -O0 | new -O0 | old -O3 | new -O3 |")
 print("|---|---|---|---|---|")

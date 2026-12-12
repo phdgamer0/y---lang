@@ -1,0 +1,13 @@
+#mode=strict
+import Os
+import System
+import Regex
+define function main() -> None: {
+   let k: int = 0
+   for i in range(2000) do: {
+      if Regex.match("[0-9]+", "12345"): { k = k + 1 }
+      if Os.IsDir("."): { k = k + 1 }
+      k = k + length(System.Color("x", "red"))
+   }
+   println(k)
+}

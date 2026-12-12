@@ -531,7 +531,9 @@ inline std::vector<std::shared_ptr<std::string>> strvec(const std::vector<std::s
 	for (const auto &s : v) r.push_back(std::make_shared<std::string>(s));
 	return r;
 }
+bool in_range(const V &item, const V &range); // `x is in r` for a range value
 V get_mod(const char *mod, const char *name);
+V range_v(std::initializer_list<V> startEndStep, bool startInclusive, bool endInclusive, int line, int col); // `a..b` as a value: the VM's OP_BUILD_RANGE
 V binop(int tok, const V &a, const V &b, int line, int col);
 void read_back(const V &v, std::string &dst);
 void read_back(const V &v, std::vector<i64> &dst);

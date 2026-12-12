@@ -699,6 +699,27 @@ V call_mod(const char *mod, const char *fn, std::initializer_list<V> args, int l
 	});
 	return V();
 }
+V range_v(std::initializer_list<V> se, bool si, bool ei, int line, int col) {
+	GUARD(line, col, {
+		std::vector<Value> a;
+		for (const V &x : se) a.push_back(*vp(x));
+		checkRangeBounds(a[0], a[1], a[2], line, col);
+		bool isFloat = a[0].type == ValueType::FLOAT || a[1].type == ValueType::FLOAT || a[2].type == ValueType::FLOAT;
+		if (a[2].asFloat() == 0) throw ValueError("range step must not be zero", line, col);
+		return mk(Value::Range(a[0].asFloat(), a[1].asFloat(), a[2].asFloat(), si, ei, isFloat));
+	});
+	return V();
+}
+bool in_range(const V &item, const V &range) { // the VM's OP_IS_IN on a RangeObject
+	const Value &lhs = *vp(item);
+	auto *rng = static_cast<RangeObject *>(vp(range)->ref.get());
+	if (!lhs.isNumber()) return false;
+	double val = lhs.asFloat();
+	bool inBounds = (rng->step > 0) ? (val >= rng->start && (rng->endInclusive ? val <= rng->end : val < rng->end))
+												 : (val <= rng->start && (rng->endInclusive ? val >= rng->end : val > rng->end));
+	if (inBounds && !rng->isFloat && lhs.type == ValueType::INT) return ((long long)(val - rng->start) % (long long)rng->step == 0);
+	return inBounds;
+}
 V get_mod(const char *mod, const char *name) {
 	GUARD(0, 0, {
 		Boot &b = boot();

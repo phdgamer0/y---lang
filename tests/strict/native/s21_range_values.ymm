@@ -1,0 +1,29 @@
+#mode=strict
+define function show(const r: range) -> None: {
+   println("show", r, typeof(r))
+}
+define function mk(const n: int) -> range: {
+   return 0..n
+}
+define function main() -> None: {
+   let const a := 1...5
+   let const b := 1..5
+   let const c := 0...10..2
+   let const d := 10...0..-3
+   let const f := ..4
+   println(a, b, c, d)
+   println(f)
+   println(list(a), list(b), list(c), list(d))
+   println(list(f))
+   println(d.min(), d.max(), list(d))
+   println(min(d), max(d), sum(d), length(d))
+   println(range(1, 4), list(1...4), length(0..1000000))
+   println(3 is in (1..5) and 7 is not in (1..5))
+   let const r := 1 + 1 .. 4
+   println(r, typeof(r))
+   println(0 .. 6 .. 2, 6 .. 0 .. -2)
+   show(r)
+   println(mk(3), length(mk(7)))
+   try: { println(1..5..0) } catch Error as e do: { println(e.message) }
+   try: { println(1.0..1e300) } catch Error as e do: { println(e.message) }
+}

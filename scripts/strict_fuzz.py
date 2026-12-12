@@ -2374,6 +2374,55 @@ class GA:
         return "\n".join(out) + "\n"
 
 
+class GL:
+    """stage S21: library calls through the typed entry points (Math, Time.Format, Os, System, Regex) with random arguments, domain errors included
+    (negative Sqrt / Log, Clamp with lo > hi, bad bases and colors, bad patterns, missing files), every call inside its own try so the error text is compared too"""
+    def __init__(self, rng):
+        self.r = rng
+
+    def num(self):
+        r = self.r
+        return r.choice(["0", "1", "-1", "2", "-7", "16", "27", "100", "0.0", "0.5", "-0.5", "2.0", "-2.5", "3.14159", "1e10", "1e-5", "-1e300", "1e300", "123456789"])
+
+    def program(self):
+        r = self.r
+        out = ["#mode=strict", "~ generated: stage S21", "import Math", "import Os", "import Time", "import System", "import Regex", "define function main() -> None: {"]
+        L = out.append
+        un = ["Sqrt", "Cbrt", "Sgn", "Sign", "RadToDeg", "DegToRad", "Sin", "Cos", "Tan", "Sinh", "Cosh", "Tanh", "Arcsin", "Arccos", "Arctan", "Arcsinh", "Arccosh", "Arctanh", "Log", "Log2", "Log10", "Exp"]
+        for k in range(r.randint(8, 16)):
+            c = r.random()
+            if c < 0.45:
+                call = f"Math.{r.choice(un)}({self.num()})"
+            elif c < 0.55:
+                call = f"Math.{r.choice(['Atan2', 'Hypot'])}({self.num()}, {self.num()})"
+            elif c < 0.62:
+                call = f"Math.Lerp({self.num()}, {self.num()}, {self.num()})"
+            elif c < 0.68:
+                call = f"Math.MapRange({self.num()}, {self.num()}, {self.num()}, {self.num()}, {self.num()})"
+            elif c < 0.74:
+                v = r.choice(["1", "5", "15", "-3", "9"])
+                call = f"Math.Clamp({v}, {r.choice(['0', '3', '10'])}, {r.choice(['4', '8', '2', '-5'])})" if r.random() < 0.5 else f"Math.Clamp({r.choice(['0.5', '-1.5', '9.0'])}, {r.choice(['0.0', '1.0', '5.0'])}, {r.choice(['2.0', '4.5', '-1.0'])})"
+            elif c < 0.78:
+                call = f"Math.IsPrime({r.choice(['0', '1', '2', '97', '100', '7919', '-5', '1000000007'])})"
+            elif c < 0.83:
+                call = f"Math.ConvertToBase(\"{r.choice(['ff', '101', 'zz', '7', '', 'Z9'])}\", {r.choice(['2', '8', '10', '16', '36', '1', '37'])}, {r.choice(['2', '10', '16', '36', '0'])})"
+            elif c < 0.87:
+                call = f"Time.Format({r.choice(['0', '86400', '1700000000', '951782400', '1234567890.5', '-1'])}, \"{r.choice(['%Y-%m-%d', '%H:%M', '%A', '%j', '%%'])}\")"
+            elif c < 0.91:
+                call = f"Regex.{r.choice(['match', 'search', 'find_all'])}(\"{r.choice(['a+b', '[0-9]+', '(a)(b)?', '*', '(', 'x.z', '\\\\d'])}\", \"{r.choice(['aab', 'x1y22', 'xyz', '', 'ab'])}\")"
+            elif c < 0.94:
+                call = f"Regex.replace(\"{r.choice(['a', '[0-9]+', '(', 'o+'])}\", \"{r.choice(['banana', 'x1y22', 'foo'])}\", \"{r.choice(['_', '<$&>', ''])}\")"
+            elif c < 0.97:
+                call = f"System.Color(\"hi\", \"{r.choice(['red', 'green', 'reset', 'pink', 'white'])}\")"
+            else:
+                call = r.choice(["Os.IsDir(\".\")", "Os.IsFile(\".\")", "Os.Exists(\".\", \"nope\")", "Os.FileSize(\"/no/such/file\")", "Os.IsFile(\"/etc/hostname\")", "System.Platform()"])
+            L(f"   try: {{ println({call}) }} catch Error as e do: {{ println(e.message) }}")
+            if r.random() < 0.3 and call.startswith("Math.") and not any(w in call for w in ("Sgn", "Sign", "IsPrime", "Clamp(1", "ConvertToBase")):
+                L(f"   try: {{ let const v{k}: float = {call}\n   println(v{k} * 2.0, typeof(v{k})) }} catch Error as e do: {{ println(e.message) }}")
+        L("}")
+        return "\n".join(out) + "\n"
+
+
 class GR:
     """stage S20: references that can die. A local list / dict of scalars with `let q: T = @l[i]` references, statements that shrink, reorder or
     rebind it (pop, sort, insert, clear, delete, reverse, `l = ...`, `l += ...`) between reads and writes of the references (println, typeof,
@@ -2518,6 +2567,7 @@ def main():
     ap.add_argument("--s18", action="store_true", help="generate stage S18 programs: narrowing with `is T`, typeof, `!== None`, the `as` bindings (copy, const, @, @const) in if / elif / while, unions of classes")
     ap.add_argument("--s19", action="store_true", help="generate stage S19 programs: library calls the native backend takes boxed (Os files and Env, Time.Format / Local, Math.Arcsinh / RoundToPower)")
     ap.add_argument("--s20", action="store_true", help="generate stage S20 programs: references that can die (list / dict entries, rebinding, reference loops)")
+    ap.add_argument("--s21", action="store_true", help="generate stage S21 programs: typed library calls (Math, Time.Format, Os, System, Regex) with random arguments and domain errors")
     ap.add_argument("--ymm", help="drop programs the checker refuses or the native backend does not take")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
@@ -2528,8 +2578,8 @@ def main():
     reasons = {}
     for i in range(a.count):
         rng = random.Random(a.seed * 1000003 + i)
-        src = (GR(rng) if a.s20 else GA(rng) if a.s19 else GW(rng) if a.s18 else GV(rng) if a.s17 else GZ(rng) if a.s16 else GY(rng) if a.s15 else GX(rng) if a.s13 else GM(rng) if a.s12 else GU(rng) if a.s11 else GS(rng) if a.s10 else GB(rng) if a.s9 else GN(rng) if a.s8 else GT(rng) if a.tuples else GD(rng) if a.dicts else GE(rng) if a.errors else GC(rng) if a.classes else G(rng)).program()
-        name = os.path.join(a.out, ("fr" if a.s20 else "fa" if a.s19 else "fw" if a.s18 else "fv" if a.s17 else "fq" if a.s16 else "fy" if a.s15 else "fx" if a.s13 else "fm" if a.s12 else "fu" if a.s11 else "fs" if a.s10 else "fb" if a.s9 else "fn" if a.s8 else "ft" if a.tuples else "fd" if a.dicts else 'fe' if a.errors else 'fc' if a.classes else 'fz') + f'_{a.seed}_{i}.ymm')
+        src = (GL(rng) if a.s21 else GR(rng) if a.s20 else GA(rng) if a.s19 else GW(rng) if a.s18 else GV(rng) if a.s17 else GZ(rng) if a.s16 else GY(rng) if a.s15 else GX(rng) if a.s13 else GM(rng) if a.s12 else GU(rng) if a.s11 else GS(rng) if a.s10 else GB(rng) if a.s9 else GN(rng) if a.s8 else GT(rng) if a.tuples else GD(rng) if a.dicts else GE(rng) if a.errors else GC(rng) if a.classes else G(rng)).program()
+        name = os.path.join(a.out, ("fl" if a.s21 else "fr" if a.s20 else "fa" if a.s19 else "fw" if a.s18 else "fv" if a.s17 else "fq" if a.s16 else "fy" if a.s15 else "fx" if a.s13 else "fm" if a.s12 else "fu" if a.s11 else "fs" if a.s10 else "fb" if a.s9 else "fn" if a.s8 else "ft" if a.tuples else "fd" if a.dicts else 'fe' if a.errors else 'fc' if a.classes else 'fz') + f'_{a.seed}_{i}.ymm')
         with open(name, "w") as f:
             f.write(src)
         if a.ymm:

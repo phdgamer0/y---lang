@@ -423,7 +423,7 @@ book/ch01/p6/x9.ymm	dynamic-by-purpose	no	the program uses a bad conversion: can
 book/ch01/p6/y1.ymm	dynamic-by-purpose	no	the program uses a bad conversion: cannot throw a value of type str: only errors can be thrown (the original ends with E0017 TypeError)
 book/ch01/p6/y2.ymm	dynamic-by-purpose	no	the program uses a bad conversion: cannot throw a value of type None: only errors can be thrown (the original ends with E0017 TypeError)
 book/ch01/p6/y3.ymm	dynamic-by-purpose	no	the program uses a bad conversion: cannot throw a value of type E2: only errors can be thrown (the original ends with E0017 TypeError)
-book/ch01/p6/z1.ymm	strict	no	expression kind at 7:11
+book/ch01/p6/z1.ymm	strict	yes	
 book/ch01/p6/z2.ymm	strict	no	built-in function repr at 5:47
 book/ch01/p6/zw.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0010 UnexpectedTokenError too (unexpected non-ASCII text '​')
 book/ch01/p7/b01.ymm	strict	yes	
@@ -460,9 +460,9 @@ book/ch01/p7/b63.ymm	strict	yes
 book/ch01/p7/b64.ymm	strict	no	__destruct__ outside the one matched shape: a derived class at 4:7
 book/ch01/p7/b65.ymm	strict	yes	
 book/ch01/p7/b66.ymm	strict	yes	
-book/ch01/p7/b67.ymm	strict	no	built-in function range at 2:43
+book/ch01/p7/b67.ymm	strict	yes	
 book/ch01/p7/b69.ymm	strict	yes	
-book/ch01/p7/b70.ymm	strict	no	expression kind at 2:47
+book/ch01/p7/b70.ymm	strict	yes	
 book/ch01/p7/b71.ymm	strict	no	__destruct__ outside the one matched shape: not exactly one construction at 5:7
 book/ch01/p7/b72.ymm	strict	no	__destruct__ outside the one matched shape: a try with finally in a file with a destructor at 5:7
 book/ch01/p7/b73.ymm	strict	yes	
@@ -476,7 +476,7 @@ book/ch01/p7/b80.ymm	dynamic-by-purpose	no	the program calls with the wrong argu
 book/ch01/p7/b81.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: the built-in 'println' does not take named arguments in a strict file (the original ends with E0022 UnknownArgumentError)
 book/ch01/p7/b82.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: the built-in 'print' does not take named arguments in a strict file (the original ends with E0022 UnknownArgumentError)
 book/ch01/p7/b83.ymm	strict	yes	
-book/ch01/p7/b84.ymm	strict	no	variable type range at 3:2
+book/ch01/p7/b84.ymm	strict	no	indexing this type at 4:14
 book/ch01/p7/b85.ymm	strict	yes	
 book/ch01/p7/b86.ymm	strict	yes	
 book/ch01/p7/b87.ymm	strict	no	main with parameters at 2:1
@@ -742,7 +742,7 @@ book/ch03/ident8.ymm	dynamic-by-purpose	no	deliberate error test: the original f
 book/ch03/ident9.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0010 UnexpectedTokenError too (unexpected non-ASCII text 'é')
 book/ch03/idx1.ymm	dynamic-by-purpose	no	the program indexes with the wrong type: an index must be an int, found float (the original catches an error and prints it)
 book/ch03/in1.ymm	failed	no	checker: error[S0022 operator-type]: 'is in' does not work on int and int
-book/ch03/in2.ymm	strict	no	expression kind at 3:21
+book/ch03/in2.ymm	strict	yes	
 book/ch03/in3.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (A range after 'is in' needs parentheses: write 'x is in (a..b)', since '..' bind)
 book/ch03/in4.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too ('in' cannot be used on its own; write 'is in' to test membership (and 'is not in)
 book/ch03/in5.ymm	strict	no	expression kind at 4:20
@@ -798,11 +798,11 @@ book/ch03/pow2.ymm	strict	yes
 book/ch03/pow3.ymm	strict	yes	
 book/ch03/pow4.ymm	strict	no	** with a run-time exponent at 8:14
 book/ch03/pow5.ymm	strict	yes	
-book/ch03/prec1.ymm	strict	no	expression kind at 18:32
+book/ch03/prec1.ymm	strict	yes	
 book/ch03/prec2.ymm	strict	yes	
-book/ch03/range1.ymm	strict	no	expression kind at 3:12
+book/ch03/range1.ymm	strict	yes	
 book/ch03/range2.ymm	strict	yes	
-book/ch03/range3.ymm	strict	no	variable type range at 3:4
+book/ch03/range3.ymm	strict	yes	
 book/ch03/stmt1.ymm	strict	yes	
 book/ch03/str1.ymm	strict	yes	
 book/ch03/str2.ymm	strict	yes	
@@ -1425,7 +1425,7 @@ book/ch05/p6/a49.ymm	strict	yes
 book/ch05/p6/a50.ymm	strict	yes	
 book/ch05/p6/a51.ymm	failed	no	checker: error[S0023 cannot-infer-type]: 'x' would have the type None: write the type, for example `let x: int | None = None`
 book/ch05/p6/a52.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected expression)
-book/ch05/p6/a53.ymm	strict	no	variable type range at 3:1
+book/ch05/p6/a53.ymm	strict	yes	
 book/ch05/p6/a54.ymm	strict	no	reference to this variable at 4:1
 book/ch05/p6/a55.ymm	strict	yes	
 book/ch05/p6/a56.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete r' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
@@ -1808,13 +1808,13 @@ book/ch06/f06_vector_methods.ymm	strict	no	variable type vector[int] at 3:4
 book/ch06/f07_vector_errors.ymm	strict	no	expression kind at 3:19
 book/ch06/f08_vector_functional.ymm	failed	no	checker: error[S0020 no-such-member]: a vector[int] has no method 'select'
 book/ch06/f09_vector_compare.ymm	strict	no	variable type vector[int] at 3:4
-book/ch06/g01_range_syntax.ymm	strict	no	variable type range at 3:4
-book/ch06/g02_range_empty.ymm	strict	no	expression kind at 3:32
+book/ch06/g01_range_syntax.ymm	strict	no	range whose bounds are not known to be ints passed to list() at 11:12
+book/ch06/g02_range_empty.ymm	strict	yes	
 book/ch06/g03_range_precedence.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (A range after 'is in' needs parentheses: write 'x is in (a..b)', since '..' bind)
-book/ch06/g03b_range_in.ymm	strict	no	expression kind at 3:21
+book/ch06/g03b_range_in.ymm	strict	yes	
 book/ch06/g04_range_read.ymm	dynamic-by-purpose	no	the program indexes with the wrong type: an index must be an int, found str (the original catches an error and prints it)
 book/ch06/g05_range_methods.ymm	failed	no	checker: error[S0019 bad-call]: wrong number of arguments for range.reverse(): got 1 on a range
-book/ch06/g06_range_min_max.ymm	strict	no	variable type range at 3:4
+book/ch06/g06_range_min_max.ymm	strict	no	method of a range whose bounds are not known to be ints at 4:13
 book/ch06/g07_range_functional.ymm	failed	no	checker: error[S0020 no-such-member]: a range has no method 'map'
 book/ch06/g08_range_loop.ymm	strict	yes	
 book/ch06/g09_mistake_exclusive.ymm	strict	yes	
@@ -1867,7 +1867,7 @@ book/ch06/l06_typed_copies.ymm	failed	no	checker: error[S0028 overload-resolutio
 book/ch06/l07_typed_float.ymm	strict	yes	
 book/ch06/m01_for_forms.ymm	strict	yes	
 book/ch06/m01b_dict_ref.ymm	dynamic-by-purpose	no	the program writes a const: cannot assign to 'v': it is const (ConstError at run time) (the original catches an error and prints it)
-book/ch06/m02_index_loops.ymm	strict	no	expression kind at 6:16
+book/ch06/m02_index_loops.ymm	strict	no	for over several collections of this type at 6:4
 book/ch06/m02b_enumerate.ymm	failed	no	checker: error[S0019 bad-call]: wrong number of arguments for list[str].enumerate(): got 1 on a list[str]
 book/ch06/m03_change_elements.ymm	strict	yes	
 book/ch06/m04_modify_during.ymm	strict	yes	
@@ -1895,7 +1895,7 @@ book/ch06/p22.ymm	failed	no	checker: error[S0027 no-signature]: the built-in 'di
 book/ch06/p23.ymm	failed	no	checker: error[S0023 cannot-infer-type]: list() creates an empty list whose element type cannot be inferred
 book/ch06/p3.ymm	failed	no	checker: error[S0028 overload-resolution]: no signature of list[int].extend() takes (int) on a list[int]
 book/ch06/p4.ymm	failed	no	checker: error[S0023 cannot-infer-type]: the elements of this list have different types (int and list[int])
-book/ch06/p5.ymm	strict	no	variable type range at 4:4
+book/ch06/p5.ymm	strict	yes	
 book/ch06/p6.ymm	failed	no	checker: error[S0019 bad-call]: wrong number of arguments for range.reverse(): got 1 on a range
 book/ch06/p7.ymm	failed	no	checker: error[S0019 bad-call]: wrong number of arguments for 'sum': got 2
 book/ch06/p8.ymm	failed	no	checker: error[S0023 cannot-infer-type]: the elements of this set have different types (int and float)
@@ -1993,7 +1993,7 @@ book/ch07/foreach_dict_ref.ymm	strict	yes
 book/ch07/foreach_dict_ref_more.ymm	strict	no	loop over the lists of a dict (the VM shares them) at 9:5
 book/ch07/foreach_fixed_passes.ymm	strict	yes	
 book/ch07/foreach_growing.ymm	strict	yes	
-book/ch07/foreach_index.ymm	strict	no	built-in function range at 4:17
+book/ch07/foreach_index.ymm	strict	no	for over several collections of this type at 4:5
 book/ch07/foreach_keys_values.ymm	strict	yes	
 book/ch07/foreach_kinds.ymm	strict	yes	
 book/ch07/foreach_mismatch.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0023 ValueError too (Mismatch between loop variables and collections.)
@@ -2028,7 +2028,7 @@ book/ch07/if_basic.ymm	strict	yes
 book/ch07/if_colon.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected ':' after the if condition)
 book/ch07/if_in_error.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too ('in' cannot be used on its own; write 'is in' to test membership (and 'is not in)
 book/ch07/if_in_range_bare.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (A range after 'is in' needs parentheses: write 'x is in (a..b)', since '..' bind)
-book/ch07/if_in_tuple.ymm	strict	no	expression kind at 6:17
+book/ch07/if_in_tuple.ymm	strict	yes	
 book/ch07/if_membership.ymm	strict	yes	
 book/ch07/if_nested.ymm	strict	yes	
 book/ch07/if_no_condition.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too ('if' needs a condition before ':')
@@ -2088,7 +2088,7 @@ book/ch07/p01.ymm	strict	yes
 book/ch07/p02.ymm	strict	yes	
 book/ch07/p03.ymm	strict	yes	
 book/ch07/p04.ymm	strict	yes	
-book/ch07/p05.ymm	strict	no	variable type range at 4:5
+book/ch07/p05.ymm	strict	no	conversion to int at 6:26
 book/ch07/p06.ymm	strict	yes	
 book/ch07/p7/a01.ymm	strict	yes	
 book/ch07/p7/a02.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to 'x': found str, expected int (the original ends with E0017 TypeError)
@@ -2103,7 +2103,7 @@ book/ch07/p7/a10.ymm	strict	yes
 book/ch07/p7/a11.ymm	strict	yes	
 book/ch07/p7/a12.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'len' is not defined (the original ends with E0013 NameError)
 book/ch07/p7/a13.ymm	strict	yes	
-book/ch07/p7/a14.ymm	strict	no	variable type range at 3:1
+book/ch07/p7/a14.ymm	strict	no	for over this type at 4:1
 book/ch07/p7/a15.ymm	strict	yes	
 book/ch07/p7/a16.ymm	strict	yes	
 book/ch07/p7/a17.ymm	strict	yes	
@@ -2194,8 +2194,8 @@ book/ch07/p7/h04.ymm	strict	yes
 book/ch07/p7/h05.ymm	strict	yes	
 book/ch07/p7/h06.ymm	strict	yes	
 book/ch07/p7/h07.ymm	strict	yes	
-book/ch07/p7/h08.ymm	strict	no	variable type range at 3:1
-book/ch07/p7/h09.ymm	strict	no	variable type range at 3:1
+book/ch07/p7/h08.ymm	strict	no	for over this type at 4:1
+book/ch07/p7/h09.ymm	strict	no	for over this type at 4:1
 book/ch07/p7/h10.ymm	strict	yes	
 book/ch07/p7/h11.ymm	strict	yes	
 book/ch07/p7/h12.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete x' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
@@ -2229,7 +2229,7 @@ book/ch07/p7/m07.ymm	strict	yes
 book/ch07/p7/m08.ymm	strict	yes	
 book/ch07/p7/m09.ymm	strict	yes	
 book/ch07/p7/m10.ymm	strict	yes	
-book/ch07/p7/m11.ymm	strict	no	expression kind at 4:21
+book/ch07/p7/m11.ymm	strict	yes	
 book/ch07/p7/m12.ymm	strict	no	loop over a string the body changes at 4:1
 book/ch07/p7/n01.ymm	strict	yes	
 book/ch07/p7/n02.ymm	strict	no	for with a reference variable at 3:9
@@ -2246,7 +2246,7 @@ book/ch07/pattern_accumulate.ymm	strict	yes
 book/ch07/pattern_bubble.ymm	strict	yes	
 book/ch07/pattern_matrix.ymm	strict	yes	
 book/ch07/pattern_retry.ymm	strict	yes	
-book/ch07/pattern_sieve.ymm	strict	no	built-in function range at 14:20
+book/ch07/pattern_sieve.ymm	strict	no	for over several collections of this type at 14:5
 book/ch07/print_pair.ymm	strict	yes	
 book/ch07/q01.ymm	strict	yes	
 book/ch07/q02.ymm	strict	yes	
@@ -2268,7 +2268,7 @@ book/ch07/s02.ymm	strict	yes
 book/ch07/s03.ymm	strict	yes	
 book/ch07/search_nested.ymm	failed	no	checker: error[S0032 bad-subscript]: cannot loop over a value of type str | list[str]
 book/ch07/short_circuit.ymm	strict	yes	
-book/ch07/sieve.ymm	strict	no	built-in function range at 14:20
+book/ch07/sieve.ymm	strict	no	for over several collections of this type at 14:5
 book/ch07/skip_basic.ymm	strict	yes	
 book/ch07/skip_before_start.ymm	strict	no	skip with a computed count at 7:24
 book/ch07/skip_continue.ymm	strict	yes	
@@ -2321,7 +2321,7 @@ book/ch07/truthy.ymm	dynamic-by-purpose	no	an empty collection literal with no s
 book/ch07/u01.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0003 ControlFlowError too (skip statement is only valid in for-each loops.)
 book/ch07/u02.ymm	strict	yes	
 book/ch07/u03.ymm	strict	yes	
-book/ch07/v01.ymm	strict	no	built-in function range at 4:17
+book/ch07/v01.ymm	strict	no	for over several collections of this type at 4:5
 book/ch07/v02.ymm	strict	yes	
 book/ch07/v03.ymm	strict	yes	
 book/ch07/v04.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (A for loop takes at most 7 loop variables)
@@ -3115,7 +3115,7 @@ book/ch12/q04.ymm	dynamic-by-purpose	no	deliberate error test: the original fail
 book/ch12/q05.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too ('let m.x' only works inside a class body; to set a field of an existing object w)
 book/ch12/q06.ymm	dynamic-by-purpose	no	the program uses an operator on the wrong types: '*' does not work on int and None (the original ends with E0013 NameError)
 book/ch12/q07.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected ':' after try)
-book/ch12/q08.ymm	strict	no	expression kind at 3:21
+book/ch12/q08.ymm	strict	yes	
 book/ch12/q09.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected ')' to close grouping)
 book/ch12/r01.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected ':' after 'else')
 book/ch12/r02.ymm	strict	yes	
@@ -3245,7 +3245,7 @@ book/ch13/builtins_new.ymm	dynamic-by-purpose	no	an empty collection literal wit
 book/ch13/builtins_pass4.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of 'max' takes (int, str) (the original catches an error and prints it)
 book/ch13/c1.ymm	failed	no	checker: error[S0028 overload-resolution]: no signature of Random.Shuffle takes (tuple[int, int, int])
 book/ch13/c2.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
-book/ch13/c3.ymm	strict	no	expression kind at 6:39
+book/ch13/c3.ymm	strict	yes	
 book/ch13/ca.ymm	strict	yes	
 book/ch13/casts.ymm	failed	no	checker: error[S0019 bad-call]: wrong number of arguments for 'float': got 0
 book/ch13/catchimport.ymm	library	no	the library 'Nope' has no strict signatures yet
@@ -3340,7 +3340,7 @@ book/ch13/l6.ymm	library	no	the library 'pure' has no strict signatures yet
 book/ch13/l7.ymm	strict	no	import of /home/phd/../phd/Desktop/CppStuff/Projects/y--lang/y---lang/BOOK.md (module not available or named two files) at 2:1
 book/ch13/leak.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'Math' is not defined (the original ends with E0013 NameError)
 book/ch13/leaky.ymm	failed	no	checker: error[S0005 missing-return-type]: 'greet' has no return type [the traced run never reached it]
-book/ch13/length_demo.ymm	strict	no	expression kind at 4:37
+book/ch13/length_demo.ymm	strict	yes	
 book/ch13/length_error.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of 'length' takes (int) (the original ends with E0017 TypeError)
 book/ch13/lib/bank.ymm	failed	no	checker: error[S0005 missing-return-type]: 'check' has no return type [the traced run never reached it]
 book/ch13/localimport.ymm	strict	yes	
@@ -3365,7 +3365,7 @@ book/ch13/math_pi_full.ymm	strict	yes
 book/ch13/math_radians.ymm	strict	yes	
 book/ch13/math_round.ymm	strict	yes	
 book/ch13/math_sqrt_neg.ymm	strict	yes	
-book/ch13/math_stats.ymm	strict	no	expression kind at 7:104
+book/ch13/math_stats.ymm	strict	yes	
 book/ch13/math_string.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of Math.Sqrt takes (str) (the original ends with E0017 TypeError)
 book/ch13/math_triangle.ymm	strict	yes	
 book/ch13/math_trig.ymm	strict	yes	
@@ -3425,11 +3425,11 @@ book/ch13/r3.ymm	library	no	'Nada' of the library 'Math' has no strict signature
 book/ch13/r4.ymm	strict	yes	
 book/ch13/r5.ymm	strict	yes	
 book/ch13/random_deck.ymm	strict	yes	
-book/ch13/random_dice.ymm	strict	no	expression kind at 7:39
+book/ch13/random_dice.ymm	strict	yes	
 book/ch13/random_errors.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
 book/ch13/random_range.ymm	skip	no	output is random (the original differs between runs; it passed one comparison by chance)
 book/ch13/random_tour.ymm	failed	no	checker: error[S0028 overload-resolution]: no signature of Random.Shuffle takes (tuple[int, int, int])
-book/ch13/range_builder.ymm	strict	no	built-in function range at 3:12
+book/ch13/range_builder.ymm	strict	no	range bound at 4:12
 book/ch13/range_limits.ymm	failed	no	checker: error[S0019 bad-call]: wrong number of arguments for 'range': got 0
 book/ch13/raylib_missing.ymm	library	no	the library 'Raylib' has no strict signatures yet
 book/ch13/rc.ymm	dynamic-by-purpose	no	the program writes a const: cannot assign to 'Random': it is const (ConstError at run time) (the original ends with E0027 ConstError)
@@ -3679,8 +3679,8 @@ book/ch15/p4/d/d02.ymm	dynamic-by-purpose	no	deliberate error test: the original
 book/ch15/p4/d/d03.ymm	failed	no	checker: error[S0031 unsupported-in-strict]: the built-in function 'abs' cannot be used as a value in a strict file: call it
 book/ch15/p4/d/d04.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Typed, const or locked names cannot be unpacked from one value)
 book/ch15/p4/d/d05.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0010 UnexpectedTokenError too (y-- has no statement separator, so ';' is not allowed)
-book/ch15/p4/d/d06.ymm	strict	no	built-in function range at 8:13
-book/ch15/p4/d/d07.ymm	strict	no	expression kind at 7:33
+book/ch15/p4/d/d06.ymm	strict	yes	
+book/ch15/p4/d/d07.ymm	strict	yes	
 book/ch15/p4/d/d08.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (All class statements must be inside a #public, #private, or #protected block.)
 book/ch15/p4/d/d09.ymm	dynamic-by-purpose	no	the program uses a member that does not exist: the library 'Math' has no 'Pi' with a strict signature (the original ends with E0015 AttributeError)
 book/ch15/p4/d/d10.ymm	strict	yes	
@@ -3731,7 +3731,7 @@ book/ch15/p6/base_imp.ymm	strict	yes
 book/ch15/p6/base_inh.ymm	failed	no	checker: error[S0005 missing-return-type]: 'fib' has no return type [the traced run never reached it]
 book/ch15/p6/base_misc.ymm	strict	no	spread argument at 8:13
 book/ch15/p7/d/c01.ymm	dynamic-by-purpose	no	the program uses a member that does not exist: a list[int] has no method 'push' (the original ends with E0015 AttributeError)
-book/ch15/p7/d/c02.ymm	strict	no	built-in function range at 7:13
+book/ch15/p7/d/c02.ymm	strict	yes	
 book/ch15/p7/d/c03.ymm	strict	no	magic method __delete__ at 5:9
 book/ch15/p7/d/c04.ymm	strict	no	variable type dict[str, tuple[int, int] | list[int]] at 5:5
 book/ch15/p7/d/c05.ymm	strict	no	skip with a computed count at 5:20
@@ -3751,7 +3751,7 @@ book/ch15/p7/d/c18.ymm	failed	no	checker: error[S0023 cannot-infer-type]: 'x' wo
 book/ch15/p7/d/c19.ymm	strict	no	reference argument that is not a variable at 9:5
 book/ch15/p7/d/c20.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected expression after 'skip')
 book/ch15/p7/d/c21.ymm	strict	yes	
-book/ch15/p7/d/c22.ymm	strict	no	variable type range at 3:5
+book/ch15/p7/d/c22.ymm	strict	no	indexing this type at 4:25
 book/ch15/p7/d/c23.ymm	strict	yes	
 book/ch15/p7/d/c24.ymm	strict	yes	
 book/ch15/p7/d/c25.ymm	failed	no	checker: error[S0005 missing-return-type]: 'lambda' has no return type [the traced run never reached it]
@@ -3781,7 +3781,7 @@ book/ch15/p7/d/c48.ymm	strict	no	element assignment on this type at 4:17
 book/ch15/p7/d/c49.ymm	strict	no	built-in function input at 3:14
 book/ch15/p7/d/c50.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'ZeroDivisionError' is not an error class (the original ends with E0050 DivisionByZeroError)
 book/ch15/refs.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete c' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
-book/ch15/rng.ymm	strict	no	variable type range at 3:5
+book/ch15/rng.ymm	strict	yes	
 book/ch15/tfret.ymm	strict	yes	
 book/ch15/tour/t_args.ymm	strict	no	a variadic parameter used as a whole (only a loop, an index and length() are native) at 3:19
 book/ch15/tour/t_arith.ymm	strict	yes	

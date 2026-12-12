@@ -1,0 +1,11 @@
+#mode=strict
+import Math
+define function main() -> None: {
+   let n: int = 0
+   let s: int = 0
+   for i in range(2000000) do: {
+      s = s + Math.Clamp(i % 100, 10, 90)
+      n = n + Math.Sgn(i - 1000)
+   }
+   println(s, n)
+}
