@@ -1,10 +1,4 @@
 #mode=strict
-define class Box: {
-   #public:
-      define function __construct__(v: int) -> object: { let self.v : int = v  let self.items : list[int] = [1] }
-   #private:
-   #protected:
-}
 define function main() -> None: {
    let a : int = 1
    let b : int = @a + 1
@@ -25,15 +19,5 @@ define function main() -> None: {
    let c : int = $@x
    c = 2
    println(x)
-   let bx : Box = Box(1)
-   let r : int = @bx.v
-   bx.v = 5
-   println(r)
-   bx = Box(9)
-   r = 6
-   println(r, bx.v)
-   let it : list[int] = @bx.items
-   it.append(2)
-   println(bx.items)
    try: { let t := (@a, 2)  println(t) } catch OwnershipError as e do: { println(e.message) }
 }
