@@ -295,6 +295,7 @@ struct VarInfo {
 	bool aliasOk = false; // declared by a plain `let` or a by-value / reference parameter: a `let r = @x` may alias it (S16)
 	bool viaRef = false; // a reference parameter or a `let r := @x`: a failed store says "...locked variable via reference" (S16)
 	bool isAlias = false; // a `let r = @x` variable: a C++ reference to x
+	const char *refSink = nullptr; // a reference loop variable of a dict: the sink of a failed store (S_DVALS / S_DVALI); empty: S_ELEM
 	bool eref = false;	  // `let q = @l[i]` of a list the function shrinks or reorders (S20): a ys::ERef, read only by println / print / typeof, written by `q = v`
 	std::string gcnt;	  // a local scalar list that has such references: the C++ name of its generation counter (bumped after each statement in bumpAfter)
 	double bound = INFINITY; // |value| never exceeds this (a range-loop variable the body does not assign)
@@ -2919,7 +2920,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		if (!vi) unsup("assignment to an unknown name", a->line, a->col);
 		K k = vi->k;
 		if (vi->eref && a->op != TokenType::ASSIGN) unsup("compound assignment to a reference that can die", a->line, a->col);
-		Sink sk{vi->refElem ? "ys::S_ELEM" : vi->viaRef && (vi->isAlias || a->op == TokenType::ASSIGN) ? "ys::S_LOCKREF" : vi->viaRef ? "ys::S_LOCKED" : vi->locked || vi->lockedDecl ? "ys::S_LOCKED" : "ys::S_TYPED", vi->refElem ? std::string() : v->name, a->line, a->col};
+		Sink sk{vi->refElem ? (vi->refSink ? vi->refSink : "ys::S_ELEM") : vi->viaRef && (vi->isAlias || a->op == TokenType::ASSIGN) ? "ys::S_LOCKREF" : vi->viaRef ? "ys::S_LOCKED" : vi->locked || vi->lockedDecl ? "ys::S_LOCKED" : "ys::S_TYPED", vi->refElem ? std::string() : v->name, a->line, a->col};
 		if (vi->typedBig) { // a declared bigint: any int or BigInt is stored as it is
 			if (a->op == TokenType::ASSIGN) {
 				Em e = ex(a->value);
@@ -4402,8 +4403,8 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 	// being the element itself; every other reference loop is refused (also `for k, @v in d`: S15 n01)
 	bool refLoop = false;
 	for (bool b : f->isRef) if (b) refLoop = true;
-	if (refLoop) {
-		Expr *rc = f->collections.size() == 1 ? f->collections[0] : nullptr;
+	if (refLoop && f->collections.size() == 1 && !(f->collections[0]->sty && kindOf(f->collections[0]->sty) == K::D)) {
+		Expr *rc = f->collections[0];
 		K rk = rc && rc->sty ? kindOf(rc->sty) : K::X;
 		if (!rc || f->loopVars.size() != 1 || rc->type != ExprType::VAR || !(rk == K::LI || rk == K::LF || rk == K::LB)) unsup("for with a reference variable", f->line, f->col);
 		VarInfo *cv = find(static_cast<VarExpr *>(rc)->name);
@@ -4436,7 +4437,22 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 		if (f->loopVars.size() > 2 || f->varStys.size() != f->loopVars.size()) unsup("dict loop variables", f->line, f->col);
 		if (bigT(f->collections[0]->sty->args[1])) unsup("loop over a dict with bigint values", f->line, f->col);
 		if (dictCell(f->collections[0]->sty->args[1]) && f->loopVars.size() != 1) unsup("loop over the lists of a dict (the VM shares them)", f->line, f->col);
-		if (f->isRef.size() && f->isRef[0]) unsup("for with a reference variable", f->line, f->col);
+		// S20: `for k, @v in d` over a local dict of scalars that the body never mentions: v is the entry itself (a C++ reference), the loop runs over a snapshot of the keys
+		bool dictRef = false;
+		if (f->isRef.size() && (f->isRef[0] || (f->isRef.size() > 1 && f->isRef[1]))) {
+			Expr *dc = f->collections[0];
+			TypeP vt = dc->sty->args[1];
+			K vk0 = kindOf(vt);
+			if (f->loopVars.size() != 2 || f->isRef[0] || !f->isRef[1] || dc->type != ExprType::VAR || !(vk0 == K::I || vk0 == K::F || vk0 == K::B) || bigT(vt)) unsup("for with a reference variable", f->line, f->col);
+			const std::string &dn = static_cast<VarExpr *>(dc)->name;
+			VarInfo *dv = find(dn);
+			if (!dv || dv->global || dv->boxed || dv->isAlias || dv->eref || !dv->gcnt.empty()) unsup("reference loop over a global or shared dict", f->line, f->col);
+			bool mentioned = false;
+			visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) { if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == dn) mentioned = true; });
+			if (mentioned) unsup("reference loop over a dict that the body mentions", f->line, f->col);
+			if (!cur || !cur->f || reassigns(cur->f->body, dn)) unsup("reference loop over a dict that is reassigned or passed by reference in the function", f->line, f->col);
+			dictRef = true;
+		}
 		Em c = ex(f->collections[0]);
 		TypeP dt = c.ty;
 		std::string snap = tmp(), kv = tmp();
@@ -4448,6 +4464,12 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 			if (f->varStys[i] != want && cppT(f->varStys[i]) != cppT(want)) unsup("dict loop variable type", f->line, f->col);
 			VarInfo &vi = declare(f->loopVars[i], kindOf(want), false, f->line, f->col, want);
 			if (vi.boxed) unsup("dict loop variable that is put in a list", f->line, f->col);
+			if (dictRef && i == 1) {
+				vi.refElem = true;
+				vi.refSink = kindOf(dt->args[0]) == K::S ? "ys::S_DVALS" : "ys::S_DVALI";
+				out += I + "        " + cppT(want) + " &" + vi.cpp + " = ys::dat(" + c.c + ", " + kv + ".first, " + std::to_string(f->line) + ", " + std::to_string(f->col) + ");\n";
+				continue;
+			}
 			out += I + "        " + cppT(want) + " " + vi.cpp + " = " + kv + (f->loopVars.size() == 1 || i == 0 ? ".first" : ".second") + ";\n";
 		}
 		loops.push_back({});
@@ -4510,7 +4532,23 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 		// `for a, b in xs, ys`: by index; the lengths of all collections are tested at EVERY step, so a body that changes one of them changes the count
 		// of rounds (probed: docs/strict-mode-log-s13.md). Lists of scalars / strings / objects and strings; a list the body reassigns is refused.
 		if (f->loopVars.size() != f->collections.size() || f->varStys.size() != f->loopVars.size()) unsup("for over several collections with another number of variables", f->line, f->col);
-		for (size_t i = 0; i < f->isRef.size(); i++) if (f->isRef[i]) unsup("for with a reference variable", f->line, f->col);
+		// S20: `for @a, @b in xs, ys`: a reference variable over a local list of scalars that the body never mentions is the element itself
+		std::set<std::string> refCols;
+		for (size_t i = 0; i < f->isRef.size(); i++) if (f->isRef[i]) {
+			Expr *rc = f->collections[i];
+			K rk = rc->sty ? kindOf(rc->sty) : K::X;
+			if (rc->type != ExprType::VAR || !(rk == K::LI || rk == K::LF || rk == K::LB)) unsup("for with a reference variable", f->line, f->col);
+			const std::string &rn = static_cast<VarExpr *>(rc)->name;
+			VarInfo *cv = find(rn);
+			if (!cv || cv->global || cv->boxed || cv->isAlias || cv->eref || !cv->gcnt.empty()) unsup("reference loop over a global or shared list", f->line, f->col);
+			bool mentioned = false;
+			visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) { if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == rn) mentioned = true; });
+			if (mentioned) unsup("reference loop over a list that the body mentions", f->line, f->col);
+			if (!cur || !cur->f || reassigns(cur->f->body, rn)) unsup("reference loop over a list that is reassigned or passed by reference in the function", f->line, f->col);
+			for (size_t j = 0; j < f->collections.size(); j++)
+				if (j != i && f->collections[j]->type == ExprType::VAR && static_cast<VarExpr *>(f->collections[j])->name == rn) unsup("reference loop over a list that is another collection of the loop", f->line, f->col);
+			refCols.insert(rn);
+		}
 		if (compBodies.count(f)) unsup("comprehension over several collections", f->line, f->col);
 		std::string ii = tmp();
 		out += I + "{\n";
@@ -4549,6 +4587,7 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 			if (ks[i] == K::S) out += I + "        std::string " + vi.cpp + "(1, " + at + ");\n";
 			else if (ks[i] == K::G) out += I + "        " + cppT(ets[i]) + " " + vi.cpp + " = ys::dr(" + at + ");\n";
 			else if (ks[i] == K::LO) out += I + "        " + cppT(f->varStys[i]) + " " + vi.cpp + " = " + at + ";\n";
+			else if (i < f->isRef.size() && f->isRef[i]) { vi.refElem = true; out += I + "        " + (vk == K::B ? std::string("ys::B8") : cppOf(vk)) + " &" + vi.cpp + " = " + at + ";\n"; }
 			else out += I + "        " + cppOf(vk) + " " + vi.cpp + " = " + (vk == K::B ? "(bool)" : "") + at + ";\n";
 		}
 		loops.push_back({});
