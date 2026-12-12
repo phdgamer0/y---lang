@@ -1488,3 +1488,19 @@ Decision D81 (owner, 2026-12-12): `list[bigint]` for an overflowing comprehensio
 whose expression uses `*` or `**` gets `list[bigint]`; `input`: option (b), stays refused natively. S20: references
 that can die natively, reference loops, destructor shapes, `range` values, `__copy__`, related class unions, union
 dict keys, the two nested-function differences, `-0.0` folding, checker default of 4 jobs.
+
+## Strict mode stage S20: references that can die, reference loops, small fixes: merged (2026-12-12, `feature-transpiler`)
+
+Branch `strict/s20` (9 commits), log `docs/strict-mode-log-s20.md`. Merged with `--no-ff`. My run of everything:
+`tests/run.sh` 250; `tests/transpile/run.sh` 189 + 11; `tests/strict/run.sh` 181; `tests/strict/native/run.sh` all
+pass; strict examples `ALL 3870 2299 1574 1039 41 20 471`, 0 failures; `strict_native_all.py` no difference; strict
+fuzz 0 differences; corpus `{'pass': 3753, 'vm_skip': 88, 'module': 30, 'by_nature': 5}`.
+Native 1,505 -> 1,574. Done: references to elements of local scalar lists and dicts that can die (a plain C++
+reference when nothing changes the container, else a generation check: 2.3x the instructions of a hot store, 1.2x the
+time); `for k, @v in d` and parallel scalar-list reference loops; nested functions in the old backend (same-name
+overload, the enclosing chain; siblings two levels deep still do not see each other natively); the `-0.0` constant
+pool (owner's ruling; unary minus of `0.0` still gives `0.0`, unchanged); `transpile_check.py` default `-j 4`.
+Not done (carried for the second or third time): destructor shapes, `range` values, `__copy__`, related class unions,
+union dict keys, the D81 `list[bigint]` rule. Not verified by the agent: ASan over the new reference code.
+Decision D82: progress per stage is slowing (+69 native); S21 takes fewer items: typed native entry points for the
+built-in libraries (the owner's native-types library idea) plus `range` values and destructor shapes.
