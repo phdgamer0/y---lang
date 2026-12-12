@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+   try: { println(<1, 2>.cross(<1, 2, 3>)) } catch Error as e do: { println(e.message) }
+   try: { println(<1, 2, 3, 4>.cross(<1, 2, 3, 4>)) } catch Error as e do: { println(e.message) }
+   try: { println(<0, 0>.unitVec()) } catch Error as e do: { println(e.message) }
+   try: { println(<1, 2>.dot(<1>)) } catch Error as e do: { println(e.message) }
+   try: { println(<1, 2>.projectOnto(<0, 0>)) } catch Error as e do: { println(e.message) }
+   try: { <1, 2>.shrink(2) } catch Error as e do: { println(e.message) }
+   try: { println(<1, 2>[7]) } catch IndexError as e do: { println(e.message) }
+}

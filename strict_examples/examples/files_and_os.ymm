@@ -1,0 +1,53 @@
+#mode=strict
+`
+  Files and the operating system: Os and FileStream.
+  Shows: creating a directory and a file, writing and appending with
+  FileStream, reading it back whole and by lines, Os queries (Exists, IsFile,
+  IsDir, FileSize, ListNames), rename/copy, errors for a missing file, and
+  cleaning everything up. All files live in a scratch folder next to this
+  program and are removed at the end, so the program leaves nothing behind.
+`
+
+import Os
+import FileStream
+
+let const DIR : str = "scratch_files_demo"
+
+define function main() -> None: {
+   ~ A leftover folder from an interrupted run would break the demo.
+   if Os.Exists(".", DIR): { Os.RmDir(DIR, true) }
+
+   Os.MkDir(DIR)
+   Os.Make(DIR, "notes.txt")
+   println(Os.IsDir(DIR), Os.IsFile(DIR + "/notes.txt"), Os.Exists(DIR, "notes.txt"), Os.Exists(DIR, "nope.txt"))
+
+   ~ Write(text, true) replaces the contents; Write(text) appends.
+   let f := FileStream.Open(DIR + "/notes.txt")
+   f.Write("first line\n", true)
+   f.Write("second line\n")
+   f.Write("third line\n")
+   f.Close()
+
+   ~ Read it back all at once, or as a list of lines.
+   let g := FileStream.Open(DIR + "/notes.txt")
+   println(g.ReadLines())
+   g.Close()
+   let h := FileStream.Open(DIR + "/notes.txt")
+   let text : str = h.Read()
+   h.Close()
+   println(length(text), text.upper().lines())
+
+   ~ File size, copying, renaming, listing.
+   println(Os.FileSize(DIR + "/notes.txt"))
+   Os.Copy(DIR + "/notes.txt", DIR + "/copy.txt")
+   Os.Rename(DIR + "/copy.txt", DIR + "/renamed.txt")
+   println(Os.ListNames(DIR).sorted())
+
+   ~ SafeOpen returns a fallback instead of raising; Open raises FileNotFoundError.
+   println(FileStream.SafeOpen(DIR + "/missing.txt", "no such file"))
+   try: { FileStream.Open(DIR + "/missing.txt") } catch FileNotFoundError as e do: { println("Open failed:", e.message) }
+
+   ~ Remove the folder and everything in it.
+   Os.RmDir(DIR, true)
+   println("cleaned up:", Os.Exists(".", DIR) === false)
+}

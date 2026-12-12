@@ -1,0 +1,7 @@
+#mode=strict
+import Math
+
+define function main() -> None: {
+   println(Math.RoundToPower(1234, 2), Math.RoundToPower(1.2345, -2))
+   println(Math.RoundToPower(1250, 2), Math.RoundToPower(1250, 3), Math.RoundToPower(3.14159, -3))
+}

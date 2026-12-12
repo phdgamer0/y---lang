@@ -1,0 +1,6 @@
+#mode=strict
+import double from "badconst.ymm"
+
+define function main() -> None: {
+   println(double(2))
+}

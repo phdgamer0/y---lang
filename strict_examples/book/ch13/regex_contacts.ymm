@@ -1,0 +1,11 @@
+#mode=strict
+import Regex
+
+define function main() -> None: {
+   let text : str = "ada: 555-0100, bob: 555-0199, cy: none"
+   let numbers : list[str] = Regex.find_all("\\d{3}-\\d{4}", text)
+   println(numbers, length(numbers))
+   let first : list[str] = Regex.search("(\\w+): (\\d{3})-(\\d{4})", text)
+   println(first)
+   println(first[1], first[2] + first[3])
+}

@@ -1,5 +1,5 @@
 #mode=strict
-import Regex
+import Serial
 define function apply(f: function, x: int) -> int: { return f(x) }
 define function main() -> None: {
    let t := (3, 1, 2)

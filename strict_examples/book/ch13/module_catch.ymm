@@ -1,0 +1,12 @@
+#mode=strict
+import deposit from "lib/bank.ymm"
+
+define function main() -> None: {
+   println(deposit(30))
+   println(deposit(60))
+   try: {
+      deposit(50)
+   } catch ValueError as e do: {
+      println(e.message, e.line)
+   }
+}

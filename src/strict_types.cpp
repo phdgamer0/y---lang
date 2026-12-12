@@ -490,8 +490,7 @@ std::shared_ptr<StrictModule> StrictTc::loadModule(const std::string &path, Impo
 	ss << in.rdbuf();
 	PragmaInfo pragma = scanPragma(ss.str());
 	if (!pragma.strict) {
-		err("interop-import", "\"" + path + "\" is not a strict file: importing from it into a strict file comes in a later stage", at->line, at->col, "", "not strict")
-			.helps.push_back("add `#mode=strict` to the module and type it, or keep this file out of strict mode");
+		dynImport = true; // S19 rule: a file that is not strict is imported untyped; the VM checks every use at run time, the native backend refuses the program
 		return modules[path] = nullptr;
 	}
 	auto mod = std::make_shared<StrictModule>();
@@ -507,7 +506,7 @@ std::shared_ptr<StrictModule> StrictTc::loadModule(const std::string &path, Impo
 	bool bad = !lexErrors.empty() || !parser.errors.empty();
 	lexErrors = saveLex;
 	if (bad) {
-		err("interop-import", "the module \"" + path + "\" has syntax errors", at->line, at->col, "", "bad module");
+		dynImport = true; // the import fails (or not) at run time, like any other import of a file the checker cannot type
 		return modules[path] = nullptr;
 	}
 	modules[path] = mod; // before checking: a module importing itself cycles once
@@ -592,13 +591,15 @@ void StrictTc::checkImport(ImportStmt *s) {
 	}
 	if (!strictKnownModule(lib)) {
 		err("no-signature", "the library '" + lib + "' has no strict signatures yet", s->line, s->col, lib, "no signatures")
-			.helps.push_back("covered: Math, Random, Time, Os (see docs/strict-mode-log-s2.md); the rest need a file without `#mode=strict`");
+			.helps.push_back("covered: Math, Random, Time, Os, System, Regex, FileStream, Vector (see docs/strict-mode-log-s2.md and -s19.md); the rest need a file without `#mode=strict`");
 		for (auto &n : s->symbols)
 			if (n != "*")
 				declare(n, VarInfo{VarInfo::Local, tInvalid()});
 		declare(lib, VarInfo{VarInfo::Local, tInvalid()});
 		return;
 	}
+	if (lib == "Vector" && (s->symbols.empty() || std::find(s->symbols.begin(), s->symbols.end(), "vector") != s->symbols.end() || (s->symbols.size() == 1 && s->symbols[0] == "*")))
+		vectorLib = true;
 	if (s->symbols.empty()) {
 		VarInfo vi;
 		vi.kind = VarInfo::Module;
@@ -617,6 +618,7 @@ void StrictTc::checkImport(ImportStmt *s) {
 			names.push_back(kv.first);
 	}
 	for (auto &n : names) {
+		if (lib == "Vector" && n == "vector") continue; // the constructor: a built-in name once imported
 		VarInfo vi;
 		vi.isConst = true;
 		vi.module = lib;

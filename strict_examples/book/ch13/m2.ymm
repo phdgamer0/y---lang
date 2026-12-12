@@ -1,0 +1,6 @@
+#mode=strict
+import "circular.ymm"
+
+define function two() -> int: {
+   return 2
+}

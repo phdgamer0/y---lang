@@ -1,0 +1,24 @@
+#mode=strict
+import FileStream
+import Os
+
+define function main() -> None: {
+   Os.MkDir("/tmp/ymm_ch13")
+   Os.Make("/tmp/ymm_ch13", "notes.txt")
+   let f := FileStream.Open("/tmp/ymm_ch13/notes.txt")
+   println(f.IsOpen(), typeof(f))
+   f.Write("first\n")
+   f.Write("second\n")
+   f.Write(42)
+   println(f.Read())
+   println(f.ReadLines())
+   println(f.ReadLines(true))
+   f.Write("fresh", true)
+   println(f.Read())
+   f.Clear()
+   println(length(f.Read()))
+   f.Close()
+   println(f.IsOpen())
+   println(Os.FileSize("/tmp/ymm_ch13/notes.txt"))
+   Os.RmDir("/tmp/ymm_ch13", true)
+}

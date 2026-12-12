@@ -1,0 +1,8 @@
+#mode=strict
+import Exit from System
+
+define function main() -> None: {
+   println("before")
+   Exit(3)
+   println("never")
+}

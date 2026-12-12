@@ -1,0 +1,7 @@
+#mode=strict
+import System
+
+define function main() -> None: {
+   println(System.Platform() === "linux")
+   println(System.ProcessId() > 0)
+}

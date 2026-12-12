@@ -1,0 +1,5 @@
+#mode=strict
+import bad_name from "errmod.ymm"
+define function main() -> None: {
+   println(bad_name())
+}

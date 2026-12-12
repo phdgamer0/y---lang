@@ -1,0 +1,10 @@
+#mode=strict
+import System
+define function main(*args: str) -> None: {
+   println(System.Platform())
+   println(typeof(System.ProcessId()), System.ProcessId() > 0)
+   println(System.Args())
+   println(args)
+   println(System.Color("ok", "green") == "\033[32mok\033[0m")
+   println(length(System.Color("hi", "red")))
+}

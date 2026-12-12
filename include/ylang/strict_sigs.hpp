@@ -69,5 +69,6 @@ std::vector<std::string> strictRowNames(const std::string &scopeKey);
 std::string strictScopeKey(TypeP t);
 const std::map<std::string, TypeP> &strictModuleConstants(const std::string &module); // `Math.PI`
 bool strictKnownModule(const std::string &module);
+bool strictOpaqueClass(const std::string &name); // `file`: the handle FileStream.Open returns
 
 #endif

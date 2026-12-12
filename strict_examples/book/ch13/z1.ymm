@@ -1,0 +1,7 @@
+#mode=strict
+import Os
+import System
+define function main() -> None: {
+   try: { Os.FileSize("/no/such/file") } catch Error as e do: { println("caught", e.message) }
+   println("after")
+}

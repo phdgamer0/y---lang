@@ -1,0 +1,9 @@
+#mode=strict
+import System
+define function main(*args: str) -> None: {
+   println(System.Color("x", "chartreuse") == System.Color("x", "white"))
+   println(System.Color("x", "reset") == "\033[0mx\033[0m")
+   let a := System.Args()
+   println(length(a), a[1], a[2], a[3])
+   println(args)
+}

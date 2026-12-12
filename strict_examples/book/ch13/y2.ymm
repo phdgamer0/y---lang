@@ -1,0 +1,8 @@
+#mode=strict
+import System
+import Os
+define function main() -> None: {
+   println(System.Platform() === "linux")
+   println(System.ProcessId() > 0)
+   println(Os.Exec("echo " + string(System.ProcessId())) == string(System.ProcessId()) + "\n")
+}

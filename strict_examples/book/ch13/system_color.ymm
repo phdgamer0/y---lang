@@ -1,0 +1,13 @@
+#mode=strict
+import System
+
+define function main() -> None: {
+   let c : str = System.Color("ok", "green")
+   println(length(c), c[1], c[2], c[3])
+   println(length(System.Color("hi", "red")))
+   try: {
+      println(System.Color("x", "chartreuse"))
+   } catch ValueError as e do: {
+      println("error:", e.message)
+   }
+}

@@ -1,0 +1,3 @@
+#mode=strict
+import "/home/phd/../phd/Desktop/CppStuff/Projects/y--lang/y---lang/BOOK.md"
+define function main() -> None: { println(1) }

@@ -1,0 +1,6 @@
+#mode=strict
+import Regex
+
+define function main() -> None: {
+   println(Regex.match("\\d+", "123"))
+}

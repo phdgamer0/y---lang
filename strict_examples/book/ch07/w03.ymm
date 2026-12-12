@@ -1,0 +1,5 @@
+#mode=strict
+define function main() -> None: {
+    let x : int = 3
+    println(x is int, x is int(), x is string, x is float, "s" is string, [1] is list, [1] is not list)
+}

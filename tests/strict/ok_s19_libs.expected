@@ -1,0 +1,17 @@
+true
+["alpha", "beta"]
+["alpha
+", "beta
+"]
+11
+["alpha", "beta"]
+true ["user@host", "user", "host"]
+world hello
+false
+true
+true true true
+true
+5.0 2 <0.6, 0.8>
+4
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1,0 +1,6 @@
+#mode=strict
+import Vector
+
+define function main() -> None: {
+   println(vector(3, 4))
+}

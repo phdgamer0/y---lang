@@ -1,0 +1,9 @@
+#mode=strict
+import Time
+
+define function main() -> None: {
+   let stamp : float = 1000000000.0
+   println(Time.Format(stamp, "%Y-%m-%d"))
+   println(Time.Format(stamp, "%A, %d %B %Y"))
+   println(Time.Format(stamp, "%j"))
+}

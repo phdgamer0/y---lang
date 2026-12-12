@@ -1,0 +1,15 @@
+#mode=strict
+import Regex
+
+define function main() -> None: {
+   println(Regex.match("\\d+", "123"), Regex.match("\\d+", "12abc"))
+   println(Regex.search("(\\w+)@(\\w+)", "mail user@host.com now"))
+   println(Regex.search("\\d+", "no digits"))
+   println(Regex.find_all("\\d+", "a1 b22 c333"))
+   println(Regex.replace("\\d+", "abc 123 def 456", "NUM"))
+   println(Regex.replace("(\\w+)", "hello", "[$1]"))
+   println(Regex.replace("(\\w+) (\\w+)", "hello world", "$2 $1"))
+   println(Regex.find_all("[aeiou]", "education"))
+   println(length(Regex.find_all("\\s+", "a b  c   d")))
+   println(Regex.match("[A-Z][a-z]+", "Hello"))
+}

@@ -170,6 +170,7 @@ TypeP StrictTc::exprInner(Expr *e, TypeP expected) {
 				err("no-signature", "'" + v->name + "' is a built-in without a strict signature yet", e->line, e->col, v->name, "no signature");
 				return tInvalid();
 			}
+		if (dynImport) return tInvalid(); // may come from the file imported without types
 		Diagnostic &d = err("unknown-name", "'" + v->name + "' is not defined", e->line, e->col, v->name, "not declared");
 		std::vector<std::string> names;
 		for (auto &sc : scopes)

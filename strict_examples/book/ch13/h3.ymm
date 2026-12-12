@@ -1,0 +1,5 @@
+#mode=strict
+import System
+define function main() -> None: {
+   System.Beep(0.0, 10.0)
+}

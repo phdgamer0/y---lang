@@ -1,0 +1,12 @@
+#mode=strict
+import Math
+define function main() -> None: {
+   try: { Math.ConvertToBase("12", 2, 10) } catch ValueError as e do: { println(e.message) }
+   try: { Math.ConvertToBase("12", 1, 10) } catch ValueError as e do: { println(e.message) }
+   try: { Math.ConvertToBase("-5", 10, 2) } catch Error as e do: { println(typeof(e), e.message) }
+   println(Math.ConvertToBase("FF", 16, 2), Math.ConvertToBase("zz", 36, 10))
+   println(Math.RoundToPower(1250, 2), Math.RoundToPower(1250, 3), Math.RoundToPower(3.14159, -3))
+   println(Math.MapRange(5.0, 3.0, 3.0, 0.0, 10.0))
+   println(Math.Floor(-0.5), Math.Ceil(-0.5), Math.Sgn(-0.0))
+   println(Math.Abs(-100000000000000000000000000))
+}

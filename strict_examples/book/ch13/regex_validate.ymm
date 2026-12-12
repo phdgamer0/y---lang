@@ -1,0 +1,15 @@
+#mode=strict
+import Regex
+
+define function is_number(text: str) -> bool: {
+   return Regex.match("-?\\d+", text)
+}
+
+define function is_ident(text: str) -> bool: {
+   return Regex.match("[A-Za-z_][A-Za-z0-9_]*", text)
+}
+
+define function main() -> None: {
+   println(is_number("42"), is_number("-7"), is_number("4x"), is_number(""))
+   println(is_ident("total_2"), is_ident("2total"))
+}

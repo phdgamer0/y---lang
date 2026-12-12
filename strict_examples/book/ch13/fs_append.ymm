@@ -1,0 +1,19 @@
+#mode=strict
+import FileStream
+import Os
+
+define function main() -> None: {
+   Os.MkDir("/tmp/ymm_ch13e")
+   Os.Make("/tmp/ymm_ch13e", "t.txt")
+   let f := FileStream.Open("/tmp/ymm_ch13e/t.txt")
+   f.Write("one\ntwo\n")
+   f.Close()
+   let g := FileStream.Open("/tmp/ymm_ch13e/t.txt")
+   println(g.Read())
+   println(g.ReadLines())
+   g.Write("three\n")
+   println(g.ReadLines())
+   g.Close()
+   println(Os.ListNames("/tmp/ymm_ch13e/t.txt"))
+   Os.RmDir("/tmp/ymm_ch13e", true)
+}

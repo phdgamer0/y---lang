@@ -1,0 +1,6 @@
+#mode=strict
+import triple from "../mod_dynamic.ymm"
+
+define function main() -> None: {
+   println(triple(4))
+}

@@ -1,0 +1,6 @@
+#mode=strict
+import is_even from "even.ymm"
+
+define function main() -> None: {
+   println(is_even(4))
+}

@@ -1,0 +1,13 @@
+#mode=strict
+import Os
+define function main() -> None: {
+   let code : int = Os.Console("echo from the shell")
+   println("code:", code)
+   let out : str = Os.Exec("echo captured")
+   println(out == "captured\n", length(out))
+   println(Os.Exec("printf 'a\\nb\\n'").split("\n"))
+   let rc : int = Os.Direct("echo to-a-file", "/tmp/ymm_direct.txt")
+   println(rc, Os.ListNames("/tmp/ymm_direct.txt"))
+   Os.Remove("/tmp/ymm_direct.txt")
+   println(Os.Console("exit 3"))
+}

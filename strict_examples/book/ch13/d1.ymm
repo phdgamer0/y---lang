@@ -1,0 +1,16 @@
+#mode=strict
+import Time
+define function main() -> None: {
+   let t : float = Time.Now()
+   println(typeof(t), t > 1700000000.0)
+   println(Time.Format(0.0, "%Y"))
+   println(Time.Format(86400.0 * 365, "%j"))
+   let d : dict[str, int] = Time.Local(0.0)
+   println(d["year"], d["month"], d["day"], d["weekday"], d["min"], d["sec"])
+   let a : float = Time.Clock()
+   Time.Sleep(50)
+   let b : float = Time.Clock()
+   println(b - a >= 49.0, b - a < 500.0)
+   println(typeof(Time.Clock()))
+   println(length(Time.Format(Time.Now(), "%Y-%m-%d %H:%M:%S")))
+}
