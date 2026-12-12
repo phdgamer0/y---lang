@@ -1,0 +1,3 @@
+#mode=strict
+import "cb.ymm"
+define function fa() -> int: { return 1 }

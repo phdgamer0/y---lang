@@ -1,0 +1,34 @@
+#mode=strict
+`
+  The Regex module (ECMAScript regular expressions).
+  Shows: match (whole string), search (first hit with capture groups), find_all,
+  replace with $1 back-references, and a tiny log parser that combines them.
+  Remember to double the backslashes inside y-- string literals.
+`
+
+import match, search, find_all, replace from Regex
+
+define function main() -> None: {
+   ~ match: the WHOLE subject must fit the pattern.
+   println(match("\\d+", "12345"), match("\\d+", "12a45"), match("[a-z]+@[a-z]+\\.com", "ann@site.com"))
+
+   ~ search: [whole match, group 1, group 2, ...] or [] when nothing matches.
+   println(search("(\\w+)@(\\w+)", "mail bob@host now"), search("\\d+", "no digits"))
+
+   ~ find_all: every non-overlapping match.
+   println(find_all("\\d+", "a1 b22 c333"), find_all("[A-Z]", "Hello World"))
+
+   ~ replace: all matches, with $1 inserting a captured group.
+   println(replace("\\s+", "too   many    spaces", " "))
+   println(replace("(\\w+) (\\w+)", "hello world", "$2 $1"))
+
+   ~ A small log parser.
+   let log : list[str] = ["2024-03-01 ERROR disk full", "2024-03-02 INFO started", "2024-03-05 ERROR timeout"]
+   for line in log do: {
+      let const parts : list[str] = search("(\\d+)-(\\d+)-(\\d+) (\\w+) (.*)", line)
+      if parts[4] === "ERROR": { println("day", parts[3], "->", parts[5]) }
+   }
+
+   ~ An invalid pattern raises an error.
+   try: { match("(", "x") } catch Error do: { println("bad pattern raised an error") }
+}

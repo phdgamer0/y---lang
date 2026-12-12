@@ -12,7 +12,7 @@ import argparse, os, re, subprocess, sys, tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BASE = {"int": "integer", "bigint": "integer", "float": "float", "str": "string", "bool": "boolean", "None": "None",
-        "list": "list", "dict": "dictionary", "set": "set", "tuple": "tuple", "vector": "vector", "range": "range",
+        "list": "list", "dict": "dictionary", "set": "set", "tuple": "tuple", "vector": "vector", "file": "file", "range": "range",
         "function": "function"}
 
 

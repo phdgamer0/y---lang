@@ -1,0 +1,7 @@
+#mode=strict
+import System
+define function main() -> None: {
+   let c : str = System.Color("ok", "green")
+   println(length(c), c[0] === "\033", c[1], c[2], c[3])
+   println(length("\033"), length("\x1b"))
+}

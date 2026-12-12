@@ -1,0 +1,19 @@
+#mode=strict
+import Random
+
+define function same_items(a: list[str], b: list[str]) -> bool: {
+   let x : list[str] = list(a)
+   let y : list[str] = list(b)
+   x.sort()
+   y.sort()
+   return x == y
+}
+
+define function main() -> None: {
+   let deck : list[str] = ["A", "K", "Q", "J"]
+   let shuffled : list[str] = Random.Shuffle(deck)
+   println(deck)
+   println(length(shuffled), same_items(deck, shuffled))
+   let hand : list[str] = Random.Sample(deck, 2)
+   println(length(hand), hand[0] !== hand[1])
+}

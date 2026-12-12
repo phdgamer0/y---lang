@@ -1,0 +1,5 @@
+#mode=strict
+import broken from "badmod.ymm"
+define function main() -> None: {
+   println(broken())
+}

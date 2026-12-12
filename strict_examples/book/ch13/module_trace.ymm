@@ -1,0 +1,6 @@
+#mode=strict
+import check from "lib/bank.ymm"
+
+define function main() -> None: {
+   check(0)
+}

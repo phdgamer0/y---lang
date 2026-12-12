@@ -1,0 +1,3 @@
+#mode=strict
+import "m1.ymm"
+define function main() -> None: { println(m1.twice(4), m1.K) }

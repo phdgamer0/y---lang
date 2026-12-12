@@ -1,0 +1,6 @@
+#mode=strict
+import Time
+define function main() -> None: {
+   println(Time.Local(Time.Now()).keys())
+   println(Time.Format(1000000000.0, "%A"))
+}

@@ -1,0 +1,36 @@
+~ S19: a by-reference parameter that the callee cannot let escape is passed as a raw pointer; every way of letting it escape keeps the reference object (the reference dies with the variable)
+let refs = []
+let slot = 0
+define function viaAppend(@x): { refs.append(@x) }
+define function viaPass(@x): { viaAppend(@x) }
+define function viaPlain(@x): { viaAppend(x) }
+define function viaGlobal(@x): { slot = @x }
+define function viaLet(@x): { let r = @x  refs.append(@r) }
+define function viaList(@x): { let l = [@x]  refs.append(l) }
+define function readOnly(@x): { x = x + 1  println(x) }
+define function chainSafe(@x): { readOnly(@x)  readOnly(x) }
+define function selfRec(@x, const n): { if n > 0: { x = x + n  selfRec(@x, n - 1) } }
+define function bump(@a, @b): { let t = a  a = b  b = t }
+define function main(): {
+   let c = 1
+   chainSafe(@c)
+   println(c)
+   let d = 0
+   selfRec(@d, 4)
+   println(d)
+   let p = 1
+   let q = 2
+   bump(@p, @q)
+   println(p, q)
+   try: { let v1 = 10  viaAppend(@v1) } catch Error do: { println("E1") }
+   try: { let v2 = 20  viaPass(@v2) } catch Error do: { println("E2") }
+   try: { let v3 = 30  viaPlain(v3) } catch Error do: { println("E3") }
+   try: { let v4 = 40  viaGlobal(@v4) } catch Error do: { println("E4") }
+   try: { let v5 = 50  viaLet(@v5) } catch Error do: { println("E5") }
+   try: { let v7 = 70  viaList(@v7) } catch Error do: { println("E7") }
+   println(length(refs))
+   for const i in range(length(refs)) do: {
+      try: { println(typeof(refs[i])) } catch Error do: { println("dead", i) }
+   }
+   println(typeof(slot))
+}

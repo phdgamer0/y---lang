@@ -1,0 +1,6 @@
+#mode=strict
+import fail from "errmod.ymm"
+define function main() -> None: {
+   println(fail(1))
+   println(fail(7))
+}

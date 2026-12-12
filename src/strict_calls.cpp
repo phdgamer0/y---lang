@@ -403,6 +403,29 @@ TypeP StrictTc::call(CallExpr *c, TypeP expected) {
 			break;
 		}
 	}
+	if (name == "vector" && vectorLib) { // S19 library Vector: `vector(1, 2, 3)`; no arguments gives [0.0, 0.0, 0.0]
+		TypeP el = c->args.empty() ? tFloat() : nullptr;
+		for (auto *a : c->args) {
+			if (isNamedArg(a)) {
+				expr(static_cast<BinExpr *>(a)->right);
+				err("bad-call", "'vector' does not take named arguments", a->line, a->col, "", "named argument");
+				return tInvalid();
+			}
+			TypeP t = expr(a);
+			if (t->k == TK::Invalid)
+				continue;
+			if (!t->isNum()) {
+				err("type-mismatch", "a vector holds numbers, found " + t->str(), a->line, a->col, "", t->str());
+				continue;
+			}
+			el = el ? (strictJoin(el, t) ? strictJoin(el, t) : tFloat()) : t;
+		}
+		if (!el)
+			return tInvalid();
+		TypeP r = tVector(el);
+		c->res = newRes(Resolved::Builtin, name, "", nullptr, 0, "vector(...) -> " + r->str());
+		return r;
+	}
 	// built-in functions
 	if (name == "list" || name == "dict" || name == "set" || name == "tuple" || name == "vector") {
 		if (c->args.empty()) {
@@ -425,6 +448,7 @@ TypeP StrictTc::call(CallExpr *c, TypeP expected) {
 					.helps.push_back("covered built-ins: " + std::string("println print length input int float bool bigint string list set typeof isConst isLocked repr exit range max min sum abs round chr ord divmod clamp sorted reversed enumerate any all zip swap"));
 				return tInvalid();
 			}
+		if (dynImport) return tInvalid();
 		Diagnostic &d = err("unknown-name", "'" + name + "' is not defined", c->line, c->col, name, "not declared");
 		std::vector<std::string> names;
 		for (auto &sc : scopes)
@@ -676,7 +700,7 @@ TypeP StrictTc::methodCall(MethodCallExpr *m, TypeP expected) {
 		}
 		return tInvalid();
 	}
-	if (ot->k == TK::Class) {
+	if (ot->k == TK::Class && !strictOpaqueClass(ot->name)) {
 		ClassData *cd = findClass(ot->name);
 		std::string where;
 		auto *ms = findMethods(ot->name, m->method, &where);

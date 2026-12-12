@@ -1,0 +1,9 @@
+#mode=strict
+import Time
+
+define function main() -> None: {
+   let parts : dict[str, int] = Time.Local(1000000000.0)
+   println(parts["year"], parts["month"], parts["day"], parts["weekday"])
+   let days : list[str] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+   println(days[parts["weekday"]])
+}

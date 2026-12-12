@@ -498,6 +498,249 @@ void CppTranspiler::demoteWrittenParams(FuncStmt *func, UserFunctionInfo &info, 
 	}
 }
 
+
+// Can the reference bound to the `@p` parameter outlive the call? Conservative, a whitelist: `p` may only be read as an operand, indexed, have a
+// field read / written, be assigned to or `++`ed, or be passed on (with or without `@`) to a user function whose parameter provably does not escape.
+// Anything else (stored in a variable, list, dict, field, returned, `@p`, captured by a lambda / nested function / comprehension, passed to an
+// unknown callee, a method call on it, ...) is an escape. Calls to the listed built-ins only read their arguments (a name the program binds is not one).
+struct EscWalk {
+	CppTranspiler &T;
+	const std::string &p;
+	const std::set<std::string> &bound;
+	bool esc = false, retRaw = false; // retRaw: the function returns a reference (`-> @`)
+	int cap = 0; // > 0 inside a lambda, nested function or comprehension: any mention of p is an escape
+	EscWalk(CppTranspiler &t, const std::string &name, const std::set<std::string> &b) : T(t), p(name), bound(b) {}
+	static bool pureBuiltin(const std::string &n) {
+		static const std::set<std::string> names = {"print", "println", "len", "length", "str", "int", "float", "bool", "abs", "min", "max", "typeof", "sqrt", "floor", "ceil", "round", "pow"};
+		return names.count(n) > 0;
+	}
+	void expr(Expr *e, bool raw) {
+		if (!e || esc)
+			return;
+		switch (e->type) {
+		case ExprType::NUMBER: case ExprType::STRING: case ExprType::BOOL: case ExprType::OMIT_MARKER_EXPR:
+			return;
+		case ExprType::VAR:
+			if (static_cast<VarExpr *>(e)->name == p && (raw || cap))
+				esc = true;
+			return;
+		case ExprType::BINARY: {
+			auto b = static_cast<BinExpr *>(e);
+			bool pass = b->op == TokenType::AND || b->op == TokenType::OR; // `a or p` gives an operand
+			expr(b->left, pass && raw);
+			expr(b->right, pass && raw);
+			return;
+		}
+		case ExprType::TERNARY: {
+			auto t = static_cast<TernaryExpr *>(e);
+			expr(t->condition, false);
+			expr(t->trueBranch, raw);
+			expr(t->falseBranch, raw);
+			return;
+		}
+		case ExprType::INC_DEC: expr(static_cast<IncDecExpr *>(e)->expr, false); return;
+		case ExprType::FSTRING: for (auto x : static_cast<FStringExpr *>(e)->parts) expr(x, false); return;
+		case ExprType::INDEX: expr(static_cast<IndexExpr *>(e)->base, false); expr(static_cast<IndexExpr *>(e)->index, false); return;
+		case ExprType::GET: expr(static_cast<GetExpr *>(e)->object, false); return;
+		case ExprType::SLICE: {
+			auto s = static_cast<SliceExpr *>(e);
+			expr(s->start, false); expr(s->end, false); expr(s->step, false);
+			return;
+		}
+		case ExprType::RANGE: {
+			auto r = static_cast<RangeExpr *>(e);
+			expr(r->start, false); expr(r->end, false); expr(r->step, false);
+			return;
+		}
+		case ExprType::OWNERSHIP: {
+			auto o = static_cast<OwnershipExpr *>(e);
+			expr(o->expr, o->mode != CopyMode::DEEP);
+			return;
+		}
+		case ExprType::LIST: for (auto x : static_cast<ListExpr *>(e)->elements) expr(x, false); return;
+		case ExprType::SET: for (auto x : static_cast<SetExpr *>(e)->elements) expr(x, false); return;
+		case ExprType::TUPLE: for (auto x : static_cast<TupleExpr *>(e)->elements) expr(x, false); return;
+		case ExprType::VECTOR: for (auto x : static_cast<VectorExpr *>(e)->elements) expr(x, false); return;
+		case ExprType::DICT: for (auto &kv : static_cast<DictExpr *>(e)->items) { expr(kv.first, false); expr(kv.second, false); } return;
+		case ExprType::SPREAD: expr(static_cast<SpreadExpr *>(e)->expr, true); return;
+		case ExprType::METHOD_CALL: {
+			auto m = static_cast<MethodCallExpr *>(e);
+			expr(m->object, true); // `p.m()`: the method may keep `self`
+			for (auto a : m->args) expr(a, true);
+			return;
+		}
+		case ExprType::COMPREHENSION: {
+			auto c = static_cast<CompExpr *>(e);
+			cap++;
+			expr(c->expression, true); expr(c->valueExpr, true); expr(c->iterable, true); expr(c->filter, true);
+			for (auto &cl : c->rest) { expr(cl.iterable, true); expr(cl.cond, true); }
+			cap--;
+			return;
+		}
+		case ExprType::LAMBDA: {
+			auto l = static_cast<LambdaExpr *>(e);
+			cap++;
+			for (auto &pr : l->params) expr(pr.defaultValue, true);
+			stmts(l->body);
+			cap--;
+			return;
+		}
+		case ExprType::CALL: call(static_cast<CallExpr *>(e)); return;
+		default: esc = true; return;
+		}
+	}
+	void call(CallExpr *c) {
+		if (c->callee) { // a call on an expression: unknown target
+			expr(c->callee, true);
+			for (auto a : c->args) expr(a, true);
+			return;
+		}
+		auto it = T.findUserFn(c->name);
+		if (it == T.userFunctions.end()) {
+			bool pure = pureBuiltin(c->name) && !bound.count(c->name) && !T.userFunctions.count(c->name);
+			for (size_t i = 0; i < c->args.size(); i++) {
+				bool refMode = i < c->modes.size() && c->modes[i] != CopyMode::SHALLOW;
+				expr(c->args[i], !pure || refMode);
+			}
+			return;
+		}
+		const auto &info = it->second;
+		bool plain = info.variadicIdx < 0 && info.kwargsIdx < 0 && c->args.size() <= info.params.size();
+		for (size_t i = 0; i < c->args.size(); i++) {
+			Expr *a = c->args[i];
+			CopyMode m = i < c->modes.size() ? c->modes[i] : CopyMode::SHALLOW;
+			bool kw = a && a->type == ExprType::BINARY && static_cast<BinExpr *>(a)->op == TokenType::COLON;
+			if (a && a->type == ExprType::VAR && static_cast<VarExpr *>(a)->name == p) {
+				if (cap || !plain || kw) { esc = true; return; }
+				bool calleeRef = info.params[i].mode == CopyMode::REF;
+				if (calleeRef ? (i >= info.refEscapes.size() || info.refEscapes[i]) : m != CopyMode::SHALLOW) { esc = true; return; }
+			} else
+				expr(a, kw || m != CopyMode::SHALLOW || !plain);
+		}
+	}
+	void stmts(const std::vector<Stmt *> &b) {
+		for (Stmt *s : b) stmt(s);
+	}
+	void stmt(Stmt *st) {
+		if (!st || esc)
+			return;
+		switch (st->type) {
+		case StmtType::BREAK: case StmtType::CONTINUE: return;
+		case StmtType::SKIP: expr(static_cast<SkipStmt *>(st)->count, false); return;
+		case StmtType::EXPR: expr(static_cast<ExprStmt *>(st)->expr, false); return;
+		case StmtType::RETURN: expr(static_cast<ReturnStmt *>(st)->value, retRaw); return;
+		case StmtType::LET: {
+			auto l = static_cast<LetStmt *>(st);
+			if (l->name == p) esc = true;
+			if (l->spec) for (auto d : l->spec->defaults) expr(d, true);
+			expr(l->value, false);
+			return;
+		}
+		case StmtType::MULTI_LET: {
+			auto l = static_cast<MultiLetStmt *>(st);
+			for (auto &n : l->names) if (n == p) esc = true;
+			for (auto v : l->values) expr(v, false);
+			return;
+		}
+		case StmtType::ASSIGN: {
+			auto a = static_cast<AssignStmt *>(st);
+			expr(a->target, false);
+			expr(a->value, false);
+			return;
+		}
+		case StmtType::MULTI_ASSIGN: {
+			auto a = static_cast<MultiAssignStmt *>(st);
+			for (auto t : a->targets) expr(t, false);
+			for (auto v : a->values) expr(v, false);
+			return;
+		}
+		case StmtType::DELETE: expr(static_cast<DeleteStmt *>(st)->target, true); return;
+		case StmtType::THROW: expr(static_cast<ThrowStmt *>(st)->message, false); return;
+		case StmtType::ASSERT: expr(static_cast<AssertStmt *>(st)->condition, false); expr(static_cast<AssertStmt *>(st)->message, false); return;
+		case StmtType::IF: {
+			auto i = static_cast<IfStmt *>(st);
+			expr(i->condition, false); stmts(i->body);
+			for (auto &el : i->elifs) { expr(el.first, false); stmts(el.second); }
+			stmts(i->elseBody);
+			return;
+		}
+		case StmtType::WHILE: expr(static_cast<WhileStmt *>(st)->condition, false); stmts(static_cast<WhileStmt *>(st)->body); return;
+		case StmtType::DO_WHILE: expr(static_cast<DoWhileStmt *>(st)->condition, false); stmts(static_cast<DoWhileStmt *>(st)->body); return;
+		case StmtType::FOR: {
+			auto f = static_cast<ForStmt *>(st);
+			stmts(f->inits); expr(f->condition, false); stmts(f->steps); stmts(f->body);
+			return;
+		}
+		case StmtType::FOR_EACH: {
+			auto f = static_cast<ForEachStmt *>(st);
+			for (auto &v : f->loopVars) if (v == p) esc = true;
+			bool anyRef = false;
+			for (bool r : f->isRef) anyRef = anyRef || r;
+			for (auto c : f->collections) expr(c, anyRef);
+			stmts(f->body);
+			return;
+		}
+		case StmtType::SWITCH: {
+			auto sw = static_cast<SwitchStmt *>(st);
+			expr(sw->target, false);
+			for (auto &c : sw->cases) { expr(c.value, false); stmts(c.body); }
+			stmts(sw->defaultBody);
+			return;
+		}
+		case StmtType::TRY: {
+			auto t = static_cast<TryStmt *>(st);
+			stmts(t->tryBlock); stmts(t->elseBlock); stmts(t->finallyBlock);
+			for (auto &c : t->catches) { if (c.binding == p) esc = true; stmts(c.body); }
+			return;
+		}
+		case StmtType::FUNC: { // a nested function sees the enclosing locals
+			auto f = static_cast<FuncStmt *>(st);
+			cap++;
+			for (auto &pr : f->params) expr(pr.defaultValue, true);
+			stmts(f->body);
+			cap--;
+			return;
+		}
+		default: esc = true; return; // CLASS, IMPORT, ...
+		}
+	}
+};
+
+// per `@` parameter of every top-level function: can the reference escape? (greatest fixed point: all start as "no", an escape only ever turns one to "yes")
+void CppTranspiler::computeRefEscapes(const std::vector<Stmt *> &program) {
+	std::set<std::string> bound;
+	collectBoundNames(program, bound);
+	std::vector<FuncStmt *> fns;
+	for (Stmt *s : program)
+		if (s && s->type == StmtType::FUNC)
+			fns.push_back(static_cast<FuncStmt *>(s));
+	for (auto f : fns) {
+		auto &info = userFunctions[g_funcKey[f]];
+		info.refEscapes.assign(f->params.size(), true);
+		bool defaults = false; // a default expression receives earlier parameters by reference (refMaskStr)
+		for (auto &p : f->params) defaults = defaults || p.defaultValue || p.defaultChunk;
+		if (f->isCached || defaults) continue;
+		for (size_t i = 0; i < f->params.size(); i++) {
+			auto &p = f->params[i];
+			if (p.mode == CopyMode::REF && !p.isVariadic && !p.isKwargs)
+				info.refEscapes[i] = false;
+		}
+	}
+	for (bool changed = true; changed;) {
+		changed = false;
+		for (auto f : fns) {
+			auto &info = userFunctions[g_funcKey[f]];
+			for (size_t i = 0; i < f->params.size(); i++) {
+				if (info.refEscapes[i]) continue;
+				EscWalk w(*this, f->params[i].name, bound);
+				w.retRaw = f->returnsRef;
+				w.stmts(f->body);
+				if (w.esc) info.refEscapes[i] = changed = true;
+			}
+		}
+	}
+}
+
 void CppTranspiler::prePass(const std::vector<Stmt *> &program) {
 	programHasDelete = containsDelete(program);
 	// every per-program static starts empty: `-t` may transpile twice in one process (g_funcKey is keyed by AST pointers a new program can reuse)
@@ -664,4 +907,5 @@ void CppTranspiler::prePass(const std::vector<Stmt *> &program) {
 		if (at != std::string::npos)
 			userFunctionDecls.replace(at, oldDecl.size(), declOf(info.paramTypeStrs));
 	}
+	computeRefEscapes(program);
 }

@@ -1,0 +1,20 @@
+#mode=strict
+import Os
+
+define function main() -> None: {
+   let base : str = "/tmp/ymm_ch13c"
+   Os.MkDir(base + "/sub/deeper")
+   println(Os.IsDir(base), Os.IsFile(base), Os.Exists(base, "nothing"))
+   Os.Make(base, "one.txt")
+   Os.Make(base + "/", "two.txt")
+   println(Os.Exists(base, "one.txt"), Os.IsFile(base + "/one.txt"))
+   println(Os.ListNames(base).sort())
+   Os.Rename(base + "/one.txt", base + "/uno.txt")
+   Os.Copy(base + "/uno.txt", base + "/sub/copy.txt")
+   println(Os.ListNames(base).sort(), Os.ListNames(base + "/sub").sort())
+   println(Os.FileSize(base + "/uno.txt"))
+   Os.Remove(base + "/uno.txt")
+   println(Os.Exists(base, "uno.txt"))
+   Os.RmDir(base, true)
+   println(Os.IsDir(base))
+}

@@ -1,0 +1,38 @@
+#mode=strict
+`
+  The Time module, kept deterministic.
+  Real clocks change on every run, so only stable facts are printed: that Now()
+  looks like a recent Unix time, that Sleep really waits (measured with Clock,
+  compared to a minimum), Format and Local applied to FIXED timestamps (taken
+  in mid-year so every time zone gives the same year), and a stopwatch helper.
+`
+
+import Time
+
+~ Runs f and returns how many milliseconds it took.
+define function stopwatch(const f: function[() -> None]) -> float: {
+   let const start : float = Time.Clock()
+   f()
+   return Time.Clock() - start
+}
+
+define function nap() -> None: { Time.Sleep(20) }
+
+define function main() -> None: {
+   let const now : float = Time.Now()
+   println("Now is after 2020:", now > 1577836800.0, "and is a", typeof(now))
+
+   ~ Sleep(ms) pauses; Clock() measures in milliseconds.
+   println("slept at least 15 ms:", stopwatch(nap) >= 15.0)
+
+   ~ Format uses strftime patterns on a Unix timestamp (local time zone).
+   let midyear : float = 15552000.0      ~ about 30 June 1970
+   println(Time.Format(midyear, "%Y"), Time.Format(midyear, "%m") )
+
+   ~ Local splits a timestamp into calendar fields.
+   let parts : dict[str, int] = Time.Local(midyear)
+   println(parts["year"], parts["month"], parts.sorted_keys())
+
+   ~ Sleep rejects negative times.
+   try: { Time.Sleep(-1) } catch ValueError as e do: { println("error:", e.message) }
+}

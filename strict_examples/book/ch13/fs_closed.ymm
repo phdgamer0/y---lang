@@ -1,0 +1,17 @@
+#mode=strict
+import FileStream
+import Os
+
+define function main() -> None: {
+   Os.MkDir("/tmp/ymm_ch13b")
+   Os.Make("/tmp/ymm_ch13b", "a.txt")
+   let f := FileStream.Open("/tmp/ymm_ch13b/a.txt")
+   f.Write("x")
+   f.Close()
+   println(f.IsOpen())
+   try: { f.Write("y") } catch FileClosedError as e do: { println(e.message, e.code) }
+   try: { println(f.Read()) } catch Error as e do: { println(e.message) }
+   f.Close()
+   println("closed twice, no error")
+   Os.RmDir("/tmp/ymm_ch13b", true)
+}

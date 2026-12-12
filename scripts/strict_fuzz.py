@@ -2317,6 +2317,63 @@ class GW:
         return "\n".join(out) + "\n"
 
 
+class GA:
+    """stage S19: the library rows added in S19 that the native backend takes through the boxed call: Os (files in a private folder, Env, SetEnv, Cwd),
+    Time.Format / Time.Local on fixed timestamps, Math.Arcsinh / Arccosh / RoundToPower (an `int | float` result), with typed stores and printing"""
+    def __init__(self, rng):
+        self.r = rng
+        self.n = 0
+
+    def nm(self):
+        self.n += 1
+        return str(self.n)
+
+    def program(self):
+        r = self.r
+        out = ["#mode=strict", "~ generated: stage S19", "import Os", "import Time", "import Math", "define function main() -> None: {"]
+        L = out.append
+        d = f"s19_dir_{r.randint(0, 99999)}"
+        L(f"   let const d: str = \"{d}\"")
+        L("   Os.MkDir(d)")
+        names = ["a.txt", "b.txt", "c.txt"]
+        r.shuffle(names)
+        for nme in names[: r.randint(1, 3)]:
+            L(f"   Os.Make(d, \"{nme}\")")
+            L(f"   println(Os.Exists(d, \"{nme}\"), Os.IsFile(d + \"/{nme}\"), Os.FileSize(d + \"/{nme}\"))")
+        if r.random() < 0.7:
+            L(f"   Os.Rename(d + \"/{names[0]}\", d + \"/z_{names[0]}\")")
+            L(f"   println(Os.Exists(d, \"{names[0]}\"), Os.Exists(d, \"z_{names[0]}\"))")
+        if r.random() < 0.5:
+            L(f"   Os.Copy(d + \"/z_{names[0]}\", d + \"/copy.txt\")")
+        L("   let const l: list[str] = Os.ListNames(d)")
+        L("   println(length(l))")
+        L("   Os.RmDir(d, true)")
+        L("   println(Os.IsDir(d))")
+        key = f"S19_FUZZ_{r.randint(0, 999)}"
+        L(f"   let const e0: str | None = Os.Env(\"{key}\")")
+        L("   println(e0 is None)")
+        L(f"   Os.SetEnv(\"{key}\", \"{r.choice(['x', 'yy', '42'])}\")")
+        L(f"   let const e: str | None = Os.Env(\"{key}\")")
+        L("   if e is not None: { println(e) }")
+        L(f"   println(length(Os.Cwd()) > 0, Os.Console(\"exit {r.randint(0, 3)}\"))")
+        for _ in range(r.randint(2, 4)):
+            ts = r.choice(["0", "86400", "1700000000", "951782400", "1234567890.5", "31536000"])
+            fm = r.choice(["%Y-%m-%d", "%H:%M:%S", "%A", "%j", "%Y"])
+            L(f"   println(Time.Format({ts}, \"{fm}\"))")
+        for _ in range(r.randint(2, 5)):
+            x = r.choice(["0", "1", "-2", "0.5", "3.75", "10"])
+            L(f"   println(Math.Arcsinh({x}), Math.Arccosh({r.choice(['1', '2', '3.5', '10'])}), Math.Arctanh({r.choice(['0', '0.5', '-0.25'])}))")
+            iv = r.choice(["1234", "-77", "15", "999999"])
+            pw = r.choice(["0", "1", "2", "-1", "0.5", "3"])
+            L(f"   let const q{self.nm()}: int | float = Math.RoundToPower({iv}, {pw})")
+            L(f"   println(q{self.n}, typeof(q{self.n}))")
+            fv = r.choice(["12.34", "-0.56", "1e3", "7.5"])
+            L(f"   let const w{self.nm()}: float = Math.RoundToPower({fv}, {pw})")
+            L(f"   println(w{self.n})")
+        L("}")
+        return "\n".join(out) + "\n"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--seed", type=int, default=1)
@@ -2336,6 +2393,7 @@ def main():
     ap.add_argument("--s16", action="store_true", help="generate stage S16 programs: reference aliases and element references, return @local, swap, list(range), main(args), Warnings met at run time")
     ap.add_argument("--s17", action="store_true", help="generate stage S17 programs: unions as std::variant (None inside a union, widening, narrowing, lists and dicts of unions, inferred union literals)")
     ap.add_argument("--s18", action="store_true", help="generate stage S18 programs: narrowing with `is T`, typeof, `!== None`, the `as` bindings (copy, const, @, @const) in if / elif / while, unions of classes")
+    ap.add_argument("--s19", action="store_true", help="generate stage S19 programs: library calls the native backend takes boxed (Os files and Env, Time.Format / Local, Math.Arcsinh / RoundToPower)")
     ap.add_argument("--ymm", help="drop programs the checker refuses or the native backend does not take")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
@@ -2346,8 +2404,8 @@ def main():
     reasons = {}
     for i in range(a.count):
         rng = random.Random(a.seed * 1000003 + i)
-        src = (GW(rng) if a.s18 else GV(rng) if a.s17 else GZ(rng) if a.s16 else GY(rng) if a.s15 else GX(rng) if a.s13 else GM(rng) if a.s12 else GU(rng) if a.s11 else GS(rng) if a.s10 else GB(rng) if a.s9 else GN(rng) if a.s8 else GT(rng) if a.tuples else GD(rng) if a.dicts else GE(rng) if a.errors else GC(rng) if a.classes else G(rng)).program()
-        name = os.path.join(a.out, ("fw" if a.s18 else "fv" if a.s17 else "fq" if a.s16 else "fy" if a.s15 else "fx" if a.s13 else "fm" if a.s12 else "fu" if a.s11 else "fs" if a.s10 else "fb" if a.s9 else "fn" if a.s8 else "ft" if a.tuples else "fd" if a.dicts else 'fe' if a.errors else 'fc' if a.classes else 'fz') + f'_{a.seed}_{i}.ymm')
+        src = (GA(rng) if a.s19 else GW(rng) if a.s18 else GV(rng) if a.s17 else GZ(rng) if a.s16 else GY(rng) if a.s15 else GX(rng) if a.s13 else GM(rng) if a.s12 else GU(rng) if a.s11 else GS(rng) if a.s10 else GB(rng) if a.s9 else GN(rng) if a.s8 else GT(rng) if a.tuples else GD(rng) if a.dicts else GE(rng) if a.errors else GC(rng) if a.classes else G(rng)).program()
+        name = os.path.join(a.out, ("fa" if a.s19 else "fw" if a.s18 else "fv" if a.s17 else "fq" if a.s16 else "fy" if a.s15 else "fx" if a.s13 else "fm" if a.s12 else "fu" if a.s11 else "fs" if a.s10 else "fb" if a.s9 else "fn" if a.s8 else "ft" if a.tuples else "fd" if a.dicts else 'fe' if a.errors else 'fc' if a.classes else 'fz') + f'_{a.seed}_{i}.ymm')
         with open(name, "w") as f:
             f.write(src)
         if a.ymm:

@@ -1,0 +1,11 @@
+#mode=strict
+import Vector
+
+define function main() -> None: {
+   let a := <3, 4>
+   let x : float = 1.5
+   let b := vector(x, 2, 3)
+   println(a, b, typeof(a))
+   println(vector(), vector(1.5, 2))
+   println(a.dimension(), b.dimension())
+}

@@ -1,0 +1,3 @@
+#mode=strict
+import "ca.ymm"
+define function fb() -> int: { return 2 }

@@ -1,0 +1,72 @@
+error[S0020 no-such-member]: a file has no method 'Nope'
+ --> bad_s19_library_misuse.Y:9:6
+  |
+9 |    f.Nope()
+  |      ^^^^ no such method
+
+error[S0019 bad-call]: wrong number of arguments for file.Write(): got 0 on a file
+  --> bad_s19_library_misuse.Y:10:5
+   |
+10 |    f.Write()
+   |     ^
+   = help: the signatures are:
+  file.Write(any) -> None
+  file.Write(any, bool) -> None
+
+error[S0028 overload-resolution]: no signature of Regex.match takes (int, str)
+  --> bad_s19_library_misuse.Y:11:17
+   |
+11 |    println(Regex.match(1, "x"))
+   |                 ^
+   = help: the signatures are:
+  @Regex.match(str, str | file) -> bool
+
+error[S0019 bad-call]: wrong number of arguments for Regex.replace: got 2
+  --> bad_s19_library_misuse.Y:12:17
+   |
+12 |    println(Regex.replace("a", "b"))
+   |                 ^
+   = help: the signatures are:
+  @Regex.replace(str, str | file, str) -> str
+
+error[S0019 bad-call]: wrong number of arguments for System.Platform: got 1
+  --> bad_s19_library_misuse.Y:13:18
+   |
+13 |    println(System.Platform(1))
+   |                  ^
+   = help: the signatures are:
+  @System.Platform() -> str
+
+warning[W0001 unused-variable]: 'n' is never read
+  --> bad_s19_library_misuse.Y:14:14
+   |
+14 |    let const n: int = Regex.search("a", "b")
+   |              ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_n`
+14 ~    let const _n: int = Regex.search("a", "b")
+
+error[S0017 type-mismatch]: cannot initialise 'n': found list[str], expected int
+  --> bad_s19_library_misuse.Y:14:28
+   |
+14 |    let const n: int = Regex.search("a", "b")
+   |                            ^ list[str]
+   = help: the only implicit conversion is int to float (and int to bigint)
+
+error[S0017 type-mismatch]: a vector holds numbers, found str
+  --> bad_s19_library_misuse.Y:15:29
+   |
+15 |    let const v := vector(1, "x")
+   |                             ^^^ str
+
+error[S0028 overload-resolution]: no signature of vector[int].dot() takes (int) on a vector[int]
+  --> bad_s19_library_misuse.Y:16:13
+   |
+16 |    println(v.dot(5))
+   |             ^
+   = help: the signatures are:
+  vector[int].dot(vector[int]) -> int
+  vector[T].dot(vector[U]) -> float
+
+error: could not compile bad_s19_library_misuse.Y (8 errors, 1 warning)
+rc=1

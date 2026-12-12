@@ -1,0 +1,9 @@
+#mode=strict
+import Regex
+
+define function main() -> None: {
+   let messy : str = "  too    many   spaces  "
+   println(Regex.replace("\\s+", messy, " "))
+   println(Regex.replace("[^0-9]", "tel: (555) 010-0199", ""))
+   println(Regex.replace("(\\d+)-(\\d+)-(\\d+)", "2026-11-27", "$3/$2/$1"))
+}

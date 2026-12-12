@@ -1,0 +1,15 @@
+#mode=strict
+import Math
+define function main() -> None: {
+   println(Math.E, Math.PHI, Math.G, Math.G_EARTH, Math.EPSILON_0, Math.PLANCK_H)
+   println(Math.Sqrt(2), Math.Cbrt(27), Math.Cbrt(-8))
+   println(Math.Abs(-5), Math.Abs(-3.5), Math.Abs(0))
+   println(Math.Floor(3.7), Math.Floor(-3.7), Math.Ceil(3.2), Math.Ceil(-3.2))
+   println(Math.Sgn(5.0), Math.Sgn(-3), Math.Sgn(0))
+   println(typeof(Math.Floor(3.7)), typeof(Math.Sqrt(4)), typeof(Math.Abs(-2)))
+   println(Math.RadToDeg(Math.PI), Math.DegToRad(90.0))
+   println(Math.MapRange(0.5, 0.0, 1.0, 0.0, 100.0), Math.MapRange(5.0, 0.0, 10.0, -1.0, 1.0))
+   println(Math.RoundToPower(1234, 2), Math.RoundToPower(1.2345, -2))
+   println(Math.ConvertToBase("ff", 16, 10), Math.ConvertToBase("255", 10, 2), Math.ConvertToBase("0", 10, 16))
+   println(Math.ConvertToBase("255", 10, 36))
+}

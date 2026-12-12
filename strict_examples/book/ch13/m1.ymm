@@ -1,0 +1,3 @@
+#mode=strict
+import "m2.ymm"
+define function main() -> None: { println(1) }

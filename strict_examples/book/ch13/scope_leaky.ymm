@@ -1,0 +1,9 @@
+#mode=strict
+import greet from "leaky.ymm"
+
+let prefix : str = "Hello"
+
+define function main() -> None: {
+   println(prefix)
+   println(greet("Ada"))
+}

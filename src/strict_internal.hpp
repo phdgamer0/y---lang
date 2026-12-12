@@ -102,6 +102,8 @@ struct StrictTc {
 	std::map<std::string, std::shared_ptr<ClassData>> classes;
 	std::map<std::string, std::vector<std::shared_ptr<FuncInfo>>> funcs;
 	std::map<std::string, std::shared_ptr<StrictModule>> modules; // imported strict modules by path
+	bool dynImport = false; // S19: the file imports a file that is not strict (or is broken): names it brings in are unknown here, typed Invalid, and checked by the VM at run time
+	bool vectorLib = false; // `import Vector` (or `import vector from Vector`): the constructor `vector(...)` exists
 	std::map<std::string, std::string> importedFrom;			  // local name -> module name (built-in) for `import x from Math`
 	std::vector<std::map<std::string, VarInfo>> scopes;
 	std::vector<Narrow> narrows;

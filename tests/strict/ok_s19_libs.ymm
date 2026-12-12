@@ -1,0 +1,34 @@
+#mode=strict
+import FileStream
+import Os
+import Regex
+import System
+import Vector
+
+define function main() -> None: {
+   let const path: str = "s19_libs_tmp.txt"
+   Os.Make(".", path)
+   let const f := FileStream.Open(path)
+   println(f.IsOpen())
+   f.Write("alpha\n")
+   f.Write("beta\n")
+   println(f.ReadLines())
+   println(f.ReadLines(true))
+   let const text: str = f.Read()
+   println(length(text))
+   println(Regex.find_all("[a-z]+", f))
+   println(Regex.match("\\d+", "123"), Regex.search("(\\w+)@(\\w+)", "x user@host y"))
+   println(Regex.replace("(\\w+) (\\w+)", "hello world", "$2 $1"))
+   f.Clear()
+   f.Close()
+   println(f.IsOpen())
+   Os.Remove(path)
+   println(Os.Env("S19_NOT_SET_VARIABLE") is None)
+   println(length(System.Platform()) > 0, System.ProcessId() > 0, length(System.Args()) > 0)
+   println(System.Color("ok", "green") === "\033[32mok\033[0m")
+   let const v := vector(3, 4)
+   println(v.magnitude(), v.dimension(), v.unitVec())
+   println(Math_free(2))
+}
+
+define function Math_free(const x: int) -> int: { return x * 2 }

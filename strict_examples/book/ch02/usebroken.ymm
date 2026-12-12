@@ -1,0 +1,6 @@
+#mode=strict
+import "broken.ymm"
+
+define function main() -> None: {
+   println(broken.half(4))
+}

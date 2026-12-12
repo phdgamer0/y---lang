@@ -856,6 +856,68 @@ range.reverse() -> range
 @Os.FileSize(str) -> int
 @Os.Cwd() -> str
 @Os.ListNames(str) -> list[str]
+# ---- vector (library Vector)
+vector[T].dimension() -> int
+vector[T].magnitude() -> float
+vector[T].unitVec() -> vector[float]
+!vector[T].vector_reversal() -> self
+!vector[int].expand(int) -> self
+!vector[T].shrink(int) -> self
+vector[int].dot(vector[int]) -> int
+vector[T].dot(vector[U]) -> float
+vector[int].cross(vector[int]) -> vector[int]
+vector[T].cross(vector[U]) -> vector[float]
+vector[T].projectOnto(vector[U]) -> vector[float]
+# ---- module Math, rest
+@Math.Arcsinh(num) -> float
+@Math.Arccosh(num) -> float
+@Math.Arctanh(num) -> float
+@Math.RoundToPower(int, num) -> int | float
+@Math.RoundToPower(float, num) -> float
+# ---- module Random, rest
+@Random.Shuffle(list[T]) -> list[T]
+@Random.Shuffle(str) -> str
+# ---- module Time, rest
+@Time.Format(num, str) -> str
+@Time.Local(num) -> dict[str, int]
+# ---- module Os, rest
+@Os.Make(str, str) -> None
+@Os.Remove(str) -> None
+@Os.MkDir(str) -> None
+@Os.RmDir(str, bool?) -> None
+@Os.Cd(str) -> None
+@Os.Rename(str, str) -> None
+@Os.Env(str) -> str | None
+@Os.SetEnv(str, str) -> None
+@Os.Copy(str, str) -> None
+@Os.Direct(str, str) -> int
+@Os.Console(str) -> int
+@Os.Exec(str) -> str
+# ---- module System
+@System.Exit(int?) -> None
+@System.Args() -> list[str]
+@System.ProcessId() -> int
+@System.Platform() -> str
+@System.Color(str, str) -> str
+@System.Beep(num, num) -> None
+@System.ReadKey() -> str
+# ---- module Regex
+@Regex.match(str, str | file) -> bool
+@Regex.search(str, str | file) -> list[str]
+@Regex.find_all(str, str | file) -> list[str]
+@Regex.replace(str, str | file, str) -> str
+# ---- module FileStream and the file handle it returns
+@FileStream.Open(str) -> file
+@FileStream.SafeOpen(str) -> file | None
+@FileStream.SafeOpen(str, T) -> file | T
+file.IsOpen() -> bool
+file.Write(any) -> None
+file.Write(any, bool) -> None
+file.Clear() -> None
+file.Read() -> str
+file.ReadLines() -> list[str]
+file.ReadLines(bool) -> list[str]
+file.Close() -> None
 )ROWS";
 
 static const std::map<std::string, std::map<std::string, TypeP>> &moduleConstants() {
@@ -869,7 +931,9 @@ const std::map<std::string, TypeP> &strictModuleConstants(const std::string &mod
 	auto it = moduleConstants().find(module);
 	return it == moduleConstants().end() ? none : it->second;
 }
-bool strictKnownModule(const std::string &module) { return module == "Math" || module == "Random" || module == "Time" || module == "Os"; }
+bool strictKnownModule(const std::string &module) { return module == "Math" || module == "Random" || module == "Time" || module == "Os" || module == "System" || module == "Regex" || module == "FileStream" || module == "Vector"; }
+// S19: handles of the libraries, typed as a class that no user class can have; their methods are rows of the scope `file`
+bool strictOpaqueClass(const std::string &name) { return name == "file"; }
 
 TypeP strictAnyWith(const std::string &name, const std::vector<TypeP> &args);
 namespace {
@@ -945,6 +1009,7 @@ struct RowParser {
 		if (n == "list") return tList(a[0]);
 		if (n == "set") return tSet(a[0]);
 		if (n == "vector") return tVector(a[0]);
+		if (n == "file") return tClass("file");
 		if (n == "dict") return tDict(a[0], a[1]);
 		if (n == "tuple") return tTuple(a);
 		if (n == "iter" || n == "seq") {
@@ -1043,6 +1108,8 @@ struct Tables {
 		else if (sc.compare(0, 3, "set") == 0) add("set", raw);
 		else if (sc == "num" || sc == "int" || sc == "float" || sc == "bigint") add("num", raw);
 		else if (sc == "range") add("range", raw);
+		else if (sc.compare(0, 6, "vector") == 0) add("vector", raw);
+		else if (strictOpaqueClass(sc)) add(sc, raw);
 	}
 };
 Tables &tables() {
@@ -1080,6 +1147,7 @@ std::string strictScopeKey(TypeP t) {
 	case TK::BigInt: return "num";
 	case TK::Range: return "range";
 	case TK::Vector: return "vector";
+	case TK::Class: return strictOpaqueClass(t->name) ? t->name : "";
 	default: return "";
 	}
 }

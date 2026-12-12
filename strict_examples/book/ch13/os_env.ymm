@@ -1,0 +1,14 @@
+#mode=strict
+import Os
+
+define function main() -> None: {
+   let start : str = Os.Cwd()
+   Os.Cd("/tmp")
+   println(Os.Cwd())
+   Os.Cd(start)
+   println(Os.Cwd() === start)
+   println(Os.Env("ABSENT_VAR_XYZ"))
+   Os.SetEnv("YMM_DEMO", "hello")
+   println(Os.Env("YMM_DEMO"))
+   println(typeof(Os.Env("HOME")))
+}

@@ -1,0 +1,13 @@
+#mode=strict
+import FileStream
+import Os
+define function main() -> None: {
+   Os.MkDir("/tmp/ymm_ch13b")
+   Os.Make("/tmp/ymm_ch13b", "a.txt")
+   let f := FileStream.Open("/tmp/ymm_ch13b/a.txt")
+   f.Write("x")
+   f.Close()
+   try: { f.Write("y") } catch Error as e do: { println(typeof(e), e.message) }
+   try: { println(f.Read()) } catch Error as e do: { println(typeof(e), e.message) }
+   Os.RmDir("/tmp/ymm_ch13b", true)
+}

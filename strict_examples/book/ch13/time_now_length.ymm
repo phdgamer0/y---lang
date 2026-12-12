@@ -1,0 +1,6 @@
+#mode=strict
+import Time
+
+define function main() -> None: {
+   println(length(Time.Format(Time.Now(), "%Y-%m-%d %H:%M:%S")))
+}

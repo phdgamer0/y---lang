@@ -1,0 +1,31 @@
+#mode=strict
+import FileStream
+import Os
+import Regex
+import count_levels, percent, LEVELS from "logtools.ymm"
+
+define function main() -> None: {
+   let dir : str = "/tmp/ymm_logbook"
+   Os.MkDir(dir)
+   Os.Make(dir, "app.log")
+   let log := FileStream.Open(dir + "/app.log")
+   log.Write("INFO started\n")
+   log.Write("INFO user ada logged in\n")
+   log.Write("WARN disk at 91%\n")
+   log.Write("ERROR cannot open db\n")
+   log.Write("INFO user bob logged in\n")
+   log.Write("ERROR timeout after 30s\n")
+   log.Close()
+
+   let lines : list[str] = Os.ListNames(dir + "/app.log")
+   let counts : dict[str, int] = count_levels(lines)
+   for level in LEVELS do: {
+      if level is in counts: {
+         let pct : float = percent(counts[level], length(lines))
+         println(level, counts[level], f"{pct:.1f}%")
+      }
+   }
+   let errors : list[str] = Regex.find_all("ERROR [a-z ]+", lines[3] + " " + lines[5])
+   println(errors)
+   Os.RmDir(dir, true)
+}

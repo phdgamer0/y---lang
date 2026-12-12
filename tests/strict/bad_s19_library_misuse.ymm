@@ -1,0 +1,17 @@
+#mode=strict
+import FileStream
+import Regex
+import System
+import Vector
+
+define function main() -> None: {
+   let const f := FileStream.Open("x.txt")
+   f.Nope()
+   f.Write()
+   println(Regex.match(1, "x"))
+   println(Regex.replace("a", "b"))
+   println(System.Platform(1))
+   let const n: int = Regex.search("a", "b")
+   let const v := vector(1, "x")
+   println(v.dot(5))
+}
