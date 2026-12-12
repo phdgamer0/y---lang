@@ -88,7 +88,8 @@ struct ByteCodeCompiler {
 	bool tryExtractConstant(Expr *e, Value &outVal);
 };
 // 1. Detect the Compiler
-#if defined(__GNUC__) || defined(__clang__)
+// clang refuses `goto *table[..]` that leaves the scope of a local with a destructor (the VM loop does that in places), so it uses the switch loop
+#if defined(__GNUC__) && !defined(__clang__) && !defined(YLANG_NO_COMPUTED_GOTOS)
 #define USE_COMPUTED_GOTOS
 #endif
 #ifdef VM_DEBUG_MODE

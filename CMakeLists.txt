@@ -51,6 +51,9 @@ else()
     else()
         set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -w -O3")
     endif()
+    # the VM runs one operation at a time: a compiler that fuses a*b+c into one fma (aarch64 GCC does by default,
+    # clang on arm64 too) rounds once where the VM and the native code must round twice
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -ffp-contract=off")
     if(YLANG_LTO)
         # =auto runs the LTO link on all cores instead of one
         if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")

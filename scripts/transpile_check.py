@@ -49,7 +49,7 @@ class Env:
         self.scratch = os.path.abspath(scratch)
         self.batcher = None  # set by main() for --batch
         inc = os.path.join(self.repo, "include")
-        self.flags = ["-w", "-O0", "-std=c++17", "-fPIE", "-DYLANG_NO_HEAVY_INCLUDES",
+        self.flags = ["-w", "-O0", "-std=c++17", "-fPIE", "-ffp-contract=off", "-DYLANG_NO_HEAVY_INCLUDES",
                       "-I" + os.path.join(inc, "ylang"), "-I" + inc, "-I" + os.path.join(self.repo, "src")]
         self.flags += os.environ.get("YMM_CHECK_CXXFLAGS", "").split()  # e.g. -DYS_ATOMIC_RC (the strict runtime's atomic reference counts)
         self.extra_obj = []

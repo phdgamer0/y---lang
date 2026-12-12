@@ -1913,9 +1913,9 @@ void VM::run(Chunk &chunk) {
 										std::vector<std::string> names;
 										for (auto &kv : static_cast<DictObject *>(moduleResult.ref.get())->items)
 											names.push_back(kv.first.asString());
-										string near = closestMatch(key, names);
-										if (!near.empty())
-											err.help("did you mean '" + near + "'?");
+										string nearest = closestMatch(key, names);
+										if (!nearest.empty())
+											err.help("did you mean '" + nearest + "'?");
 									}
 									throw err;
 								};

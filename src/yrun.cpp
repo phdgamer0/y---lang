@@ -719,7 +719,7 @@ int main(int argc, char *argv[]) {
 				// no source tree needed: the installed headers and library, the compiler found by CXX or `c++`
 				const char *cxx = getenv("CXX");
 				std::cout << "Successfully transpiled C++ code to " << outCpp.string() << "\nCompiling with " << (cxx ? cxx : "c++") << " (linking y-- core from " << instLib.string() << ")...\n";
-				std::vector<std::string> cmd = {cxx ? cxx : "c++", "-std=c++17", "-O3", "-w", "-fPIE", "-DYLANG_NO_HEAVY_INCLUDES", "-I" + (instInc / "ylang").string(), "-I" + instInc.string(),
+				std::vector<std::string> cmd = {cxx ? cxx : "c++", "-std=c++17", "-O3", "-w", "-fPIE", "-ffp-contract=off", "-DYLANG_NO_HEAVY_INCLUDES", "-I" + (instInc / "ylang").string(), "-I" + instInc.string(),
 					outCpp.string(), "-o", outBinPath.string(), "-pthread"};
 #if defined(__linux__)
 				for (const char *f : {"-no-pie", "-rdynamic"}) cmd.push_back(f);
