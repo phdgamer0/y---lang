@@ -405,14 +405,14 @@ book/ch01/p6/strs300.ymm	strict	yes
 book/ch01/p6/tab.ymm	strict	yes	
 book/ch01/p6/uid.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0010 UnexpectedTokenError too (unexpected non-ASCII text 'é')
 book/ch01/p6/uni é.ymm	strict	yes	
-book/ch01/p6/x1.ymm	strict	no	__destruct__ outside the one matched shape: exit() or a call of main at 9:51
+book/ch01/p6/x1.ymm	strict	yes	
 book/ch01/p6/x2.ymm	strict	no	__destruct__ outside the one matched shape: call in the constructor / destructor at 5:62
 book/ch01/p6/x2b.ymm	strict	no	__destruct__ outside the one matched shape: call in the constructor / destructor at 5:62
 book/ch01/p6/x2c.ymm	strict	no	__destruct__ outside the one matched shape: statement kind in the constructor / destructor at 5:62
 book/ch01/p6/x2d.ymm	strict	yes	
 book/ch01/p6/x2e.ymm	strict	no	__destruct__ outside the one matched shape: exit() or a call of main at 9:96
 book/ch01/p6/x2f.ymm	strict	no	__destruct__ outside the one matched shape: not exactly one construction at 5:5
-book/ch01/p6/x2g.ymm	strict	no	__destruct__ outside the one matched shape: exit() or a call of main at 9:48
+book/ch01/p6/x2g.ymm	strict	yes	
 book/ch01/p6/x3.ymm	strict	yes	
 book/ch01/p6/x4.ymm	strict	yes	
 book/ch01/p6/x5.ymm	strict	yes	
@@ -431,7 +431,7 @@ book/ch01/p7/b02.ymm	dynamic-by-purpose	no	deliberate error test: the original f
 book/ch01/p7/b03.ymm	strict	yes	
 book/ch01/p7/b04.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Unreachable catch block: the catch before it ends with 'do', which closes the tr)
 book/ch01/p7/b05.ymm	strict	no	__destruct__ outside the one matched shape: exit() or a call of main at 12:2
-book/ch01/p7/b06.ymm	strict	no	__destruct__ outside the one matched shape: not exactly one construction at 5:7
+book/ch01/p7/b06.ymm	strict	no	__destruct__ outside the one matched shape: several constructions in a program that can fail (a statement that can end the frame early or fail) at 5:7
 book/ch01/p7/b07.ymm	strict	yes	
 book/ch01/p7/b08.ymm	strict	yes	
 book/ch01/p7/b09.ymm	strict	yes	
@@ -463,10 +463,10 @@ book/ch01/p7/b66.ymm	strict	yes
 book/ch01/p7/b67.ymm	strict	yes	
 book/ch01/p7/b69.ymm	strict	yes	
 book/ch01/p7/b70.ymm	strict	yes	
-book/ch01/p7/b71.ymm	strict	no	__destruct__ outside the one matched shape: not exactly one construction at 5:7
+book/ch01/p7/b71.ymm	strict	no	__destruct__ outside the one matched shape: the construction is not a `let` statement of a plain function at 5:7
 book/ch01/p7/b72.ymm	strict	no	__destruct__ outside the one matched shape: a try with finally in a file with a destructor at 5:7
 book/ch01/p7/b73.ymm	strict	yes	
-book/ch01/p7/b74.ymm	strict	no	__destruct__ outside the one matched shape: exit() or a call of main at 10:2
+book/ch01/p7/b74.ymm	strict	yes	
 book/ch01/p7/b75.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete a' leaves the name with no value: a strict variable always has its type (the original ends with E0015 AttributeError)
 book/ch01/p7/b76.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with duplicate-definition too ('main' is defined twice)
 book/ch01/p7/b77.ymm	strict	no	built-in function input at 2:43
@@ -538,7 +538,7 @@ book/ch02/ctle.ymm	strict	yes
 book/ch02/deep.ymm	strict	yes	
 book/ch02/deep2.ymm	failed	no	checker: error[S0005 missing-return-type]: 'down' has no return type [the traced run never reached it]
 book/ch02/destruct1.ymm	failed	no	checker: error[S0024 possibly-none]: '.name' on a value that may be None (Node | None)
-book/ch02/destruct2.ymm	strict	no	__destruct__ outside the one matched shape: not exactly one construction at 8:7
+book/ch02/destruct2.ymm	strict	no	__destruct__ outside the one matched shape: several constructions in a program that can fail (an expression that can fail) at 8:7
 book/ch02/destruct3.ymm	failed	no	checker: error[S0024 possibly-none]: '.id' on a value that may be None (Fragile | None)
 book/ch02/destruct4.ymm	failed	no	checker: error[S0024 possibly-none]: '.name' on a value that may be None (Res | None)
 book/ch02/destruct5.ymm	strict	no	__destruct__ outside the one matched shape: statement kind in the constructor / destructor at 5:10
@@ -1006,7 +1006,7 @@ book/ch05/ex/hook_ref.ymm	strict	no	magic method __ref__ at 5:7
 book/ch05/ex/instance_shared.ymm	strict	yes	
 book/ch05/ex/inventory.ymm	strict	yes	
 book/ch05/ex/list_of_const.ymm	strict	yes	
-book/ch05/ex/loop_break.ymm	strict	no	__destruct__ outside the one matched shape: not exactly one construction at 5:7
+book/ch05/ex/loop_break.ymm	strict	no	__destruct__ outside the one matched shape: the construction is not a `let` statement of a plain function at 5:7
 book/ch05/ex/loop_comprehension.ymm	strict	no	comprehension with an int expression that can overflow (the VM keeps the BigInt in an untyped list) at 4:33
 book/ch05/ex/loop_const.ymm	dynamic-by-purpose	no	the program writes a const: cannot assign to 'v': it is const (ConstError at run time) (the original catches an error and prints it)
 book/ch05/ex/loop_copy_default.ymm	strict	yes	
@@ -1509,9 +1509,9 @@ book/ch05/p6/c13.ymm	strict	no	variable type set[list[int]] at 4:1
 book/ch05/p6/c14.ymm	strict	yes	
 book/ch05/p6/c15.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete b' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
 book/ch05/p6/c16.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete c' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
-book/ch05/p6/c17.ymm	strict	no	__destruct__ outside the one matched shape: not exactly one construction at 5:7
-book/ch05/p6/c18.ymm	strict	no	__destruct__ outside the one matched shape: not exactly one construction at 5:7
-book/ch05/p6/c19.ymm	strict	no	__destruct__ outside the one matched shape: not exactly one construction at 5:7
+book/ch05/p6/c17.ymm	strict	no	__destruct__ outside the one matched shape: the construction is not a `let` statement of a plain function at 5:7
+book/ch05/p6/c18.ymm	strict	no	__destruct__ outside the one matched shape: the construction is not a `let` statement of a plain function at 5:7
+book/ch05/p6/c19.ymm	strict	no	__destruct__ outside the one matched shape: the construction is not a `let` statement of a plain function at 5:7
 book/ch05/p6/c20.ymm	strict	yes	
 book/ch05/p6/c21.ymm	strict	yes	
 book/ch05/p6/c22.ymm	strict	yes	
@@ -1808,13 +1808,13 @@ book/ch06/f06_vector_methods.ymm	strict	no	variable type vector[int] at 3:4
 book/ch06/f07_vector_errors.ymm	strict	no	expression kind at 3:19
 book/ch06/f08_vector_functional.ymm	failed	no	checker: error[S0020 no-such-member]: a vector[int] has no method 'select'
 book/ch06/f09_vector_compare.ymm	strict	no	variable type vector[int] at 3:4
-book/ch06/g01_range_syntax.ymm	strict	no	range whose bounds are not known to be ints passed to list() at 11:12
+book/ch06/g01_range_syntax.ymm	strict	yes	
 book/ch06/g02_range_empty.ymm	strict	yes	
 book/ch06/g03_range_precedence.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (A range after 'is in' needs parentheses: write 'x is in (a..b)', since '..' bind)
 book/ch06/g03b_range_in.ymm	strict	yes	
 book/ch06/g04_range_read.ymm	dynamic-by-purpose	no	the program indexes with the wrong type: an index must be an int, found str (the original catches an error and prints it)
 book/ch06/g05_range_methods.ymm	failed	no	checker: error[S0019 bad-call]: wrong number of arguments for range.reverse(): got 1 on a range
-book/ch06/g06_range_min_max.ymm	strict	no	method of a range whose bounds are not known to be ints at 4:13
+book/ch06/g06_range_min_max.ymm	strict	yes	
 book/ch06/g07_range_functional.ymm	failed	no	checker: error[S0020 no-such-member]: a range has no method 'map'
 book/ch06/g08_range_loop.ymm	strict	yes	
 book/ch06/g09_mistake_exclusive.ymm	strict	yes	
@@ -2088,7 +2088,7 @@ book/ch07/p01.ymm	strict	yes
 book/ch07/p02.ymm	strict	yes	
 book/ch07/p03.ymm	strict	yes	
 book/ch07/p04.ymm	strict	yes	
-book/ch07/p05.ymm	strict	no	conversion to int at 6:26
+book/ch07/p05.ymm	strict	no	range loop variable type at 6:5
 book/ch07/p06.ymm	strict	yes	
 book/ch07/p7/a01.ymm	strict	yes	
 book/ch07/p7/a02.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to 'x': found str, expected int (the original ends with E0017 TypeError)
@@ -2149,7 +2149,7 @@ book/ch07/p7/c07.ymm	failed	no	checker: error[S0023 cannot-infer-type]: 'x' woul
 book/ch07/p7/c08.ymm	strict	yes	
 book/ch07/p7/c09.ymm	strict	yes	
 book/ch07/p7/d01.ymm	strict	yes	
-book/ch07/p7/d02.ymm	strict	no	__destruct__ outside the one matched shape: not exactly one construction at 5:7
+book/ch07/p7/d02.ymm	strict	no	__destruct__ outside the one matched shape: the construction is not a `let` statement of a plain function at 5:7
 book/ch07/p7/d03.ymm	strict	yes	
 book/ch07/p7/d04.ymm	strict	yes	
 book/ch07/p7/d05.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0010 UnexpectedTokenError too (unexpected character '?')
@@ -2211,13 +2211,13 @@ book/ch07/p7/i01.ymm	strict	yes
 book/ch07/p7/i02.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
 book/ch07/p7/i03.ymm	strict	yes	
 book/ch07/p7/j.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (A conditional expression needs 'else' (value if condition else other))
-book/ch07/p7/k01.ymm	strict	no	__destruct__ outside the one matched shape: not exactly one construction at 5:7
-book/ch07/p7/k02.ymm	strict	no	__destruct__ outside the one matched shape: not exactly one construction at 5:7
+book/ch07/p7/k01.ymm	strict	no	__destruct__ outside the one matched shape: the construction is not a `let` statement of a plain function at 5:7
+book/ch07/p7/k02.ymm	strict	no	__destruct__ outside the one matched shape: several constructions in a program that can fail (a statement that can end the frame early or fail) at 5:7
 book/ch07/p7/k03.ymm	strict	yes	
 book/ch07/p7/k04.ymm	strict	no	__destruct__ outside the one matched shape: the construction is not a `let` statement of a plain function at 5:7
 book/ch07/p7/k05.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot assign to 'x': found R, expected int
 book/ch07/p7/k06.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete x' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
-book/ch07/p7/k07.ymm	strict	no	__destruct__ outside the one matched shape: not exactly one construction at 5:7
+book/ch07/p7/k07.ymm	strict	no	__destruct__ outside the one matched shape: the construction is not a `let` statement of a plain function at 5:7
 book/ch07/p7/k08.ymm	strict	yes	
 book/ch07/p7/m01.ymm	strict	yes	
 book/ch07/p7/m02.ymm	strict	no	for with a reference variable at 4:1
@@ -2260,7 +2260,7 @@ book/ch07/r04.ymm	strict	yes
 book/ch07/r05.ymm	strict	yes	
 book/ch07/r06.ymm	strict	yes	
 book/ch07/range_bound_limit.ymm	strict	yes	
-book/ch07/range_edges.ymm	strict	no	conversion to int at 8:26
+book/ch07/range_edges.ymm	strict	no	range loop variable type at 8:5
 book/ch07/retry.ymm	strict	yes	
 book/ch07/return_in_loop.ymm	strict	yes	
 book/ch07/s01.ymm	strict	yes	
@@ -2622,15 +2622,15 @@ book/ch10/disp4.ymm	strict	no	__display__ / __to_string__ that does not return a
 book/ch10/display1.ymm	strict	yes	
 book/ch10/display2.ymm	strict	no	variable type dict[str, Point] at 22:4
 book/ch10/dt_a.ymm	strict	no	__destruct__ outside the one matched shape: statement kind in the constructor / destructor at 5:49
-book/ch10/dtor1.ymm	strict	no	__destruct__ outside the one matched shape: not exactly one construction at 8:7
-book/ch10/dtor2.ymm	strict	no	__destruct__ outside the one matched shape: not exactly one construction at 5:7
+book/ch10/dtor1.ymm	strict	no	__destruct__ outside the one matched shape: the construction is not a `let` statement of a plain function at 8:7
+book/ch10/dtor2.ymm	strict	yes	
 book/ch10/dtor3.ymm	failed	no	checker: error[S0024 possibly-none]: '.name' on a value that may be None (Node | None)
-book/ch10/dtor4.ymm	strict	no	__destruct__ outside the one matched shape: not exactly one construction at 5:7
+book/ch10/dtor4.ymm	strict	no	__destruct__ outside the one matched shape: the construction is not a `let` statement of a plain function at 5:7
 book/ch10/dtor5.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete a' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
 book/ch10/dtor6.ymm	strict	no	__destruct__ outside the one matched shape: statement kind in the constructor / destructor at 5:49
 book/ch10/dtor7.ymm	strict	no	__destruct__ outside the one matched shape: self used as a value at 7:23
 book/ch10/dtor8.ymm	strict	no	__destruct__ outside the one matched shape: two classes with a destructor at 5:7
-book/ch10/dtor9.ymm	strict	no	__destruct__ outside the one matched shape: not exactly one construction at 5:7
+book/ch10/dtor9.ymm	strict	no	__destruct__ outside the one matched shape: the construction is not a `let` statement of a plain function at 5:7
 book/ch10/enum1.ymm	strict	yes	
 book/ch10/enum2.ymm	strict	no	enum member value at 17:7
 book/ch10/enum3.ymm	strict	yes	
@@ -3265,26 +3265,26 @@ book/ch13/dotcall.ymm	failed	no	checker: error[S0018 unknown-name]: 'geometry' i
 book/ch13/dotclass.ymm	failed	no	checker: error[S0018 unknown-name]: 'shape' is not defined
 book/ch13/e1.ymm	strict	yes	
 book/ch13/e2.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: wrong number of arguments for Regex.match: got 1 (the original catches an error and prints it)
-book/ch13/e3.ymm	strict	no	import of FileStream at 3:1
+book/ch13/e3.ymm	strict	yes	
 book/ch13/even.ymm	failed	no	checker: error[S0005 missing-return-type]: 'is_even' has no return type [the traced run never reached it]
 book/ch13/events_args.ymm	library	no	the library 'Events' has no strict signatures yet
 book/ch13/events_import.ymm	library	no	the library 'Events' has no strict signatures yet
 book/ch13/exit_demo.ymm	strict	yes	
-book/ch13/f1.ymm	strict	no	import of FileStream at 2:1
+book/ch13/f1.ymm	strict	yes	
 book/ch13/f2.ymm	failed	no	checker: error[S0023 cannot-infer-type]: the type of 'f' cannot be inferred: the value is file | None
-book/ch13/f3.ymm	strict	no	import of FileStream at 2:1
+book/ch13/f3.ymm	strict	yes	
 book/ch13/ffi_errors.ymm	dynamic-by-purpose	no	the program has a C++ compile error: 'cppCompile' is not available in strict files (the original catches an error and prints it)
 book/ch13/ffi_lists.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred [after a missing annotation the checker also reports it]
 book/ch13/ffi_sum.ymm	failed	no	checker: error[S0013 cpp-compile]: 'cppCompile' is not available in strict files
 book/ch13/flags.ymm	strict	yes	
 book/ch13/float_error.ymm	strict	yes	
-book/ch13/fs1.ymm	strict	no	import of FileStream at 2:1
-book/ch13/fs2.ymm	strict	no	import of FileStream at 2:1
-book/ch13/fs_append.ymm	strict	no	import of FileStream at 2:1
-book/ch13/fs_closed.ymm	strict	no	import of FileStream at 2:1
-book/ch13/fs_methods.ymm	strict	no	import of FileStream at 2:1
+book/ch13/fs1.ymm	strict	yes	
+book/ch13/fs2.ymm	strict	yes	
+book/ch13/fs_append.ymm	strict	yes	
+book/ch13/fs_closed.ymm	strict	yes	
+book/ch13/fs_methods.ymm	strict	yes	
 book/ch13/fs_safeopen.ymm	failed	no	checker: error[S0023 cannot-infer-type]: the type of 'f' cannot be inferred: the value is file | None
-book/ch13/fs_truncate.ymm	strict	no	import of FileStream at 2:1
+book/ch13/fs_truncate.ymm	strict	no	argument of this type for a library call at 15:5
 book/ch13/g1.ymm	strict	no	list method sort on a list of lists or strings (the VM keeps the element objects) at 10:30
 book/ch13/g2.ymm	strict	no	argument of this type for a library call at 12:12
 book/ch13/g3.ymm	strict	yes	
@@ -3429,14 +3429,14 @@ book/ch13/random_dice.ymm	strict	yes
 book/ch13/random_errors.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
 book/ch13/random_range.ymm	skip	no	output is random (the original differs between runs; it passed one comparison by chance)
 book/ch13/random_tour.ymm	failed	no	checker: error[S0028 overload-resolution]: no signature of Random.Shuffle takes (tuple[int, int, int])
-book/ch13/range_builder.ymm	strict	no	range bound at 4:12
+book/ch13/range_builder.ymm	strict	yes	
 book/ch13/range_limits.ymm	failed	no	checker: error[S0019 bad-call]: wrong number of arguments for 'range': got 0
 book/ch13/raylib_missing.ymm	library	no	the library 'Raylib' has no strict signatures yet
 book/ch13/rc.ymm	dynamic-by-purpose	no	the program writes a const: cannot assign to 'Random': it is const (ConstError at run time) (the original ends with E0027 ConstError)
 book/ch13/regex_clean.ymm	strict	yes	
 book/ch13/regex_contacts.ymm	strict	yes	
 book/ch13/regex_errors.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: wrong number of arguments for Regex.match: got 1 (the original catches an error and prints it)
-book/ch13/regex_file.ymm	strict	no	import of FileStream at 3:1
+book/ch13/regex_file.ymm	strict	yes	
 book/ch13/regex_tour.ymm	strict	yes	
 book/ch13/regex_validate.ymm	strict	yes	
 book/ch13/s1.ymm	strict	yes	
@@ -3546,13 +3546,13 @@ book/ch14/depth3.ymm	strict	yes
 book/ch14/depth4.ymm	strict	yes	
 book/ch14/fx/fixme.ymm	strict	yes	
 book/ch14/fx/orig.ymm	strict	yes	
-book/ch14/gc/cycle1.ymm	strict	no	__destruct__ outside the one matched shape: not exactly one construction at 9:9
-book/ch14/gc/cycle2.ymm	strict	no	__destruct__ outside the one matched shape: not exactly one construction at 7:9
+book/ch14/gc/cycle1.ymm	strict	no	__destruct__ outside the one matched shape: the object is used as a value at 18:15
+book/ch14/gc/cycle2.ymm	strict	no	__destruct__ outside the one matched shape: several constructions in a program that can fail (a statement that can end the frame early or fail) at 7:9
 book/ch14/gc/dtor_catch.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete f' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
 book/ch14/gc/dtor_err.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete f' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
 book/ch14/gc/life.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete a' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
 book/ch14/kw.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected variable name)
-book/ch14/life.ymm	strict	no	__destruct__ outside the one matched shape: not exactly one construction at 6:9
+book/ch14/life.ymm	strict	yes	
 book/ch14/life2.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete r' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
 book/ch14/lints.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'missing' is not defined (the original ends with E0013 NameError) [after a missing annotation the checker also reports it]
 book/ch14/lints2.ymm	failed	no	checker: error[S0005 missing-return-type]: 'twice' has no return type [the traced run never reached it]
@@ -3582,7 +3582,7 @@ book/ch14/proj/main3.ymm	dynamic-by-purpose	no	the program uses a name that is n
 book/ch14/proj/main4.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'Session' is not defined (the original ends with E0013 NameError)
 book/ch14/proj/main6.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'Session' is not defined (the original ends with E0013 NameError)
 book/ch14/proj/main7.ymm	failed	no	checker: error[E0008 SyntaxError]: Expected 'if' in for loop
-book/ch14/proj/p0.ymm	strict	no	import of FileStream at 2:1
+book/ch14/proj/p0.ymm	strict	yes	
 book/ch14/proj/p1.ymm	failed	no	checker: error[S0005 missing-return-type]: '__plus__' has no return type [the traced run never reached it]
 book/ch14/proj/p2.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred [after a missing annotation the checker also reports it]
 book/ch14/proj/p3.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred [after a missing annotation the checker also reports it]
@@ -3604,7 +3604,7 @@ book/ch14/proj_old/main3.ymm	dynamic-by-purpose	no	the program uses a name that 
 book/ch14/proj_old/main4.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'Session' is not defined (the original ends with E0013 NameError)
 book/ch14/proj_old/main6.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'Session' is not defined (the original ends with E0013 NameError)
 book/ch14/proj_old/main7.ymm	failed	no	checker: error[E0008 SyntaxError]: Expected 'if' in for loop
-book/ch14/proj_old/p0.ymm	strict	no	import of FileStream at 2:1
+book/ch14/proj_old/p0.ymm	strict	yes	
 book/ch14/proj_old/p1.ymm	failed	no	checker: error[S0005 missing-return-type]: '__plus__' has no return type [the traced run never reached it]
 book/ch14/proj_old/p2.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred [after a missing annotation the checker also reports it]
 book/ch14/proj_old/p3.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred [after a missing annotation the checker also reports it]
@@ -3820,7 +3820,7 @@ example programs/digital_clock.ymm	library	no	the library 'Raylib' has no strict
 example programs/enums.ymm	dynamic-by-purpose	no	the program writes a const: cannot assign to 'Color.RED': it is const (ConstError at run time) (the original catches an error and prints it)
 example programs/errors_custom_classes.ymm	strict	yes	
 example programs/errors_try_catch_finally.ymm	failed	no	lookup(items, key) is called with a list and with a dict: no single parameter type exists
-example programs/files_and_os.ymm	strict	no	import of FileStream at 12:1
+example programs/files_and_os.ymm	strict	no	library result of type file | str at 47:22
 example programs/float_formatting.ymm	strict	no	float.clamp with a bound that is not a float (the VM returns the bound as it is) at 23:14
 example programs/fstring_format_specs.ymm	strict	yes	
 example programs/functions_defaults_keywords.ymm	dynamic-by-purpose	no	deliberate MissingArgument / TooManyArguments / UnknownArgument errors through spread calls the checker refuses
