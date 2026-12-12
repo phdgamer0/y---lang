@@ -48,7 +48,7 @@ jobs:
         run: cmake -S . -B b -GNinja -DCMAKE_BUILD_TYPE=Release
 
       - name: Build ymm
-        run: cmake --build b --target ymm --parallel 4
+        run: cmake --build b --target ymm --parallel 4 -- -k 0
 
       - name: Smoke test
         run: |

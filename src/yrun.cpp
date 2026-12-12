@@ -825,10 +825,12 @@ void runREPL() {
 	int openBraces = 0;
 	int openParens = 0;
 	int openBrackets = 0;
+#ifndef _WIN32
 	if (fcntl(0, F_GETFD) == -1) {
 		std::cerr << "ymm: no standard input, so the interactive shell cannot start (pass a file to run: ymm program.ymm)\n";
 		return;
 	}
+#endif
 	int deadReads = 0;
 	while (true) {
 		std::string prompt = codeBuffer.empty() ? "\033[38;2;100;180;255m>>>\033[38;2;0m " : "\033[38;2;100;180;255m...\033[38;2;0m ";
