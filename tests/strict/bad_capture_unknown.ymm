@@ -1,0 +1,10 @@
+#mode=strict
+~ a capture list names a variable that does not exist, one that clashes with a parameter, and a body that uses a captured name with the wrong type
+define function main() -> None: {
+   let const a: int = 1
+   let const g: function[() -> int] = define lambda function<<nope>>() -> int: { return 1 }
+   let const h: function[(int) -> int] = define lambda function<<a>>(a: int) -> int: { return a }
+   let const s: str = "x"
+   let const w: function[() -> int] = define lambda function<<s>>() -> int: { return s + 1 }
+   println(g(), h(1), w())
+}

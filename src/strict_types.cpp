@@ -1,6 +1,7 @@
 // Stage S2 of `#mode=strict`: the static type checker. Declarations, types, scopes and statements live here;
 // expressions are in strict_expr.cpp and calls in strict_calls.cpp.
 #include "strict_internal.hpp"
+#include "strict_walk.hpp"
 #include "ylang/lexer.hpp"
 #include "ylang/parser.hpp"
 #include <algorithm>
@@ -1302,10 +1303,12 @@ void StrictTc::stmt(Stmt *s) {
 		if (fn.name.empty())
 			break; // top-level functions are checked by program()
 		FnCtx saved = fn;
+		auto caps = captureVars(f->captures, f->params, f->body, f->line, f->col); // looked up before the scopes are set aside
 		auto savedScopes = std::move(scopes);
 		auto savedNarrows = std::move(narrows);
 		scopes.assign(1, savedScopes[0]);
 		narrows.assign(1, Narrow());
+		pendingCaptures = caps;
 		auto fi = makeInfo(*this, f, "", AccessLevel::PUBLIC);
 		scopes[0][f->name] = VarInfo{VarInfo::Function, fi->type, true, "", {fi}};
 		checkFunc(f, nullptr);
@@ -1454,6 +1457,47 @@ void StrictTc::stmt(Stmt *s) {
 }
 
 // ------------------------------------------------------------------ functions
+std::vector<std::pair<std::string, VarInfo>> StrictTc::captureVars(const std::vector<CaptureSpec> &caps, const std::vector<ParamSpec> &params, std::vector<Stmt *> &body, int line, int col) {
+	std::vector<std::pair<std::string, VarInfo>> out;
+	std::set<std::string> seen;
+	for (auto &p : params)
+		seen.insert(p.name);
+	auto add = [&](const std::string &n, CopyMode mode, bool must, int l, int c) {
+		if (seen.count(n)) {
+			if (must)
+				err("capture-name", "'" + n + "' is both a parameter and a capture", l, c, n, "");
+			return;
+		}
+		VarInfo *vi = lookup(n);
+		bool value = vi && (vi->kind == VarInfo::Local || vi->kind == VarInfo::Param || vi->kind == VarInfo::Global);
+		if (!value) {
+			if (must)
+				err("capture-unknown", "cannot capture '" + n + "': no variable of that name is visible here", l, c, n, "no such variable");
+			return;
+		}
+		seen.insert(n);
+		VarInfo cv;
+		cv.kind = VarInfo::Local;
+		cv.type = varType(n, vi);
+		cv.isConst = mode == CopyMode::REF && vi->isConst; // a reference to a const stays const; a copy is a new, writable variable
+		out.push_back({n, cv});
+	};
+	for (auto &c : caps)
+		if (!c.wildcard)
+			add(c.name, c.mode, true, c.line ? c.line : line, c.col ? c.col : col);
+	for (auto &c : caps)
+		if (c.wildcard) {
+			std::set<std::string> names;
+			sw::visitStmts(body, [](Stmt *) {}, [&](Expr *x) {
+				if (x->type == ExprType::VAR)
+					names.insert(static_cast<VarExpr *>(x)->name);
+			});
+			for (auto &n : names)
+				add(n, c.mode, false, line, col);
+		}
+	return out;
+}
+
 void StrictTc::checkFunc(FuncStmt *f, ClassData *cls) {
 	fn = FnCtx();
 	fn.name = f->name;
@@ -1481,6 +1525,9 @@ void StrictTc::checkFunc(FuncStmt *f, ClassData *cls) {
 			dumpOrder.push_back(curFn);
 		dumpHeaders[curFn] = header;
 	}
+	for (auto &cv : pendingCaptures)
+		declare(cv.first, cv.second);
+	pendingCaptures.clear();
 	if (cls) {
 		VarInfo self;
 		self.type = tClass(cls->name);

@@ -3,6 +3,7 @@
 #include "ylang/type_test.hpp"
 #include <algorithm>
 #include <deque>
+#include <set>
 #include "strict_walk.hpp"
 #include <functional>
 #include <unordered_map>
@@ -579,7 +580,8 @@ struct Linter {
 			break;
 		case ExprType::LAMBDA: {
 			auto l = static_cast<LambdaExpr *>(e);
-			function(l->params, l->body, e->line, e->col);
+			captureReads(l->captures, l->body, e->line, e->col);
+			function(l->params, l->body, e->line, e->col, l->captures);
 			break;
 		}
 		default:
@@ -658,7 +660,26 @@ struct Linter {
 			popScope();
 		}
 	}
-	void function(const std::vector<ParamSpec> &params, const std::vector<Stmt *> &body, int line, int col) {
+	// `function<<a, @b, *>>(...)`: the capture list reads the names at the place that makes the closure
+	void captureReads(const std::vector<CaptureSpec> &caps, const std::vector<Stmt *> &body, int line, int col) {
+		for (auto &c : caps) {
+			if (!c.wildcard)
+				use(c.name, c.line ? c.line : line, c.col ? c.col : col);
+			else
+				sw::visitStmts(body, [](Stmt *) {}, [&](Expr *x) {
+					if (x->type != ExprType::VAR)
+						return;
+					for (auto it = scopes.rbegin(); it != scopes.rend(); ++it) { // only names that exist here (the others are the body's own or global)
+						auto f = it->find(static_cast<VarExpr *>(x)->name);
+						if (f != it->end()) {
+							f->second.used = true;
+							return;
+						}
+					}
+				});
+		}
+	}
+	void function(const std::vector<ParamSpec> &params, const std::vector<Stmt *> &body, int line, int col, const std::vector<CaptureSpec> &caps = {}) {
 		// functions and lambdas see globals, not the locals of the function around them (no closures)
 		auto outer = std::move(scopes);
 		scopes.clear();
@@ -669,6 +690,30 @@ struct Linter {
 					scopes.back()[kv.first] = {kv.second.line, kv.second.col, true, false, false, true};
 		bool report = reportParams;
 		reportParams = false;
+		{ // captured names are variables of the function (taken from the scope around it)
+			std::set<string> names;
+			for (auto &c : caps) {
+				if (!c.wildcard)
+					names.insert(c.name);
+				else
+					sw::visitStmts(body, [](Stmt *) {}, [&](Expr *x) {
+						if (x->type != ExprType::VAR)
+							return;
+						const string &n = static_cast<VarExpr *>(x)->name;
+						for (auto &sc : outer)
+							if (sc.count(n))
+								names.insert(n);
+					});
+			}
+			for (auto &n : names) {
+				declare(n, line, col, false, true);
+				auto d = scopes.back().find(n);
+				if (d != scopes.back().end()) {
+					d->second.isArg = true;
+					d->second.used = true;
+				}
+			}
+		}
 		for (auto &p : params) {
 			expr(p.defaultValue);
 			declare(p.name, line, col, false, true);
@@ -1015,7 +1060,8 @@ struct Linter {
 				scopes.back()[f->name].isFunc = true;
 			// stubs (empty, or only a throw) keep their parameters for the signature's sake
 			reportParams = scopes.empty() && f->name != "main" && !f->body.empty() && !(f->body.size() == 1 && f->body[0] && f->body[0]->type == StmtType::THROW);
-			function(f->params, f->body, s->line, s->col);
+			captureReads(f->captures, f->body, s->line, s->col);
+			function(f->params, f->body, s->line, s->col, f->captures);
 			break;
 		}
 		case StmtType::CLASS: {
@@ -1818,6 +1864,16 @@ struct ConstLint {
 		}
 	}
 	void func(FuncStmt *f) {
+		for (auto &c : f->captures) // an `@` capture lets the function change the name
+			if (c.mode == CopyMode::REF) {
+				if (!c.wildcard)
+					write(c.name);
+				else
+					sw::visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) {
+						if (x->type == ExprType::VAR)
+							write(static_cast<VarExpr *>(x)->name);
+					});
+			}
 		scopes.emplace_back();
 		for (auto &p : f->params) {
 			D *d = declare(p.name, p.line, p.col, 1);

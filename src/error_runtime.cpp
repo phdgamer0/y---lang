@@ -300,17 +300,19 @@ bool errorValueMatches(const Value &err, const string &catchType) {
 	return false;
 }
 
-void throwErrorValue(const Value &v, int line, int col, bool passThrough) {
+// the error `throw v` raises, built without throwing (v is an error value: the caller checked); the VM hands it to its handler directly
+bool isThrowableValue(const Value &v) {
+	if (v.type == ValueType::ERROR)
+		return true;
+	InstanceObject *inst = asInstance(v);
+	return inst && classIsA(inst->klass, "Error");
+}
+std::optional<LangError> buildThrownError(const Value &v, int line, int col, bool passThrough) {
 	if (v.type == ValueType::ERROR) {
 		auto *e = static_cast<ErrorObject *>(v.ref.get());
-		throw LangError(e->errType, e->message, e->code, e->line, e->col);
+		return LangError(e->errType, e->message, e->code, e->line, e->col);
 	}
 	InstanceObject *inst = asInstance(v);
-	if (!inst || !classIsA(inst->klass, "Error")) {
-		string what = v.type == ValueType::CLASS ? "the class " + static_cast<ClassObject *>(v.ref.get())->name : valueToString(v);
-		throw TypeError("only errors can be thrown, got " + what, line, col)
-			.help("throw an instance of a class that inherits Error, e.g. `throw ValueError(\"bad input\")` or `throw ValueError, \"bad input\"`");
-	}
 	// a rethrown error keeps where it first happened
 	bool rethrown = false;
 	auto pos = [&](const char *f, int fallback) {
@@ -330,5 +332,16 @@ void throwErrorValue(const Value &v, int line, int col, bool passThrough) {
 	err.rethrown = rethrown && !passThrough;
 	for (auto *c2 : inst->klass->mro)
 		err.lineage.push_back(c2->name);
-	throw err;
+	return err;
+}
+
+void throwErrorValue(const Value &v, int line, int col, bool passThrough) {
+	{
+		if (!isThrowableValue(v)) {
+			string what = v.type == ValueType::CLASS ? "the class " + static_cast<ClassObject *>(v.ref.get())->name : valueToString(v);
+			throw TypeError("only errors can be thrown, got " + what, line, col)
+				.help("throw an instance of a class that inherits Error, e.g. `throw ValueError(\"bad input\")` or `throw ValueError, \"bad input\"`");
+		}
+	}
+	throw *buildThrownError(v, line, col, passThrough);
 }

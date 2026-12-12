@@ -168,7 +168,17 @@ struct ParamSpec {
 	bool written = false;  // `: T` was written (spec/type alone cannot tell `x` from `x: NoType`)
 	const SType *sty = nullptr; // strict files: the parameter's static type
 };
+// `function<<@a, $b, c, *>>(...)`: what a lambda or nested function takes from the scope that creates it, when it is created
+struct CaptureSpec {
+	string name; // empty for `*`
+	CopyMode mode = CopyMode::SHALLOW; // REF `@`, DEEP `$`, plain: shallow copy
+	bool wildcard = false; // `*`, `@*`, `$*`: every name the body uses from the enclosing and global scope
+	int line = 0, col = 0;
+};
 struct LambdaExpr : Expr {
+	vector<CaptureSpec> captures;
+	bool hasCaptures = false; // a capture list was written (it may be empty: `<<>>`)
+	bool captureTemplate = false; // set by the compiler: compile as the plain function value, the captures are bound by the caller
 	vector<ParamSpec> params;
 	ValueType returnType;
 	vector<Expr *> defaultRetArgs;
@@ -306,6 +316,8 @@ struct ReturnStmt : Stmt {
 	ReturnStmt(Expr *v) : Stmt(StmtType::RETURN), value(v) {}
 };
 struct FuncStmt : Stmt {
+	vector<CaptureSpec> captures;
+	bool hasCaptures = false;
 	string name;
 	vector<ParamSpec> params;
 	vector<Expr *> defaultRetArgs;

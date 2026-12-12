@@ -33,7 +33,7 @@ E Division by zero
 E Modulo by zero
 false
 false
--2.5 false 6.25 2.5 0.0 2.5|   0.0
+-2.5 false 6.25 2.5 -0.0 2.5|  -0.0
 error[E0017 TypeError]: Return type mismatch in 'sq': expected int(), got bigint()
  --> fuzzn_3_12.Y:6:38  in sq()
   |

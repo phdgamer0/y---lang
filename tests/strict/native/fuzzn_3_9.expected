@@ -33,18 +33,18 @@ true
 [1, 36, 49, 900] [9, 19, 21, 67] [1, 7] 44
 ["1!", "6!", "7!", "30!"] [false, true, true, true] [0.25, 1.5, 1.75, 7.5]
 [30, 7, 6, 1] 30
-0.0
+-0.0
 true
 true
 -7.0
-0.0 true 0.0 7.0 -7 0.0|    -7
+0.0 true 0.0 7.0 -7 -0.0|    -7
 false 49 <function isodd> <function sq> function
 true
 0
 false
 -0.0
 1.0
-0.0 true 0.0 1.0 -1 0.0|    -1
+-0.0 true 0.0 1.0 -1 0.0|    -1
 true
 false
 0

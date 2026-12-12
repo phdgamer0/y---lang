@@ -65,7 +65,7 @@ warning[W0005 self-comparison]: 'b5' is compared with itself
 
 warning: fuzzb_11_16.Y (9 warnings)
 12 10284720757613717413913 4.0 bb false 112
-9 2046711111473984623691759 0.0 x yx y false 127
+9 2046711111473984623691759 -0.0 x yx y false 127
 -9 832040 6.0  false 130
 9 37889062373143906 0.0 kiwi false 132
 15 32951280099 4.5  false 135

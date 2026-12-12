@@ -1,0 +1,4 @@
+~ no-compile: a captured name that does not exist fails when the function value is made (ymm -c refuses an unknown global at compile time)
+define function main(): {
+   try: { let missing = define lambda function<<nope>>(): { return nope } println(missing()) } catch NameError as e do: { println("missing:", e.message) }
+}

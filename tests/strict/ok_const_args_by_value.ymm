@@ -1,0 +1,12 @@
+#mode=strict
+~ ruling 3: a const argument passed by value is not const in the callee
+define function bump(x: int) -> int: { x = x + 1 return x }
+define function bump_const(const x: int) -> int: { return x + 1 }
+define function bump_ref(@x: int) -> None: { x = x + 1 }
+define function main() -> None: {
+   let const n: int = 1
+   println(bump(n), bump_const(n), n)
+   let m: int = 1
+   bump_ref(@m)
+   println(m)
+}

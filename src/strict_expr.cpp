@@ -1,5 +1,6 @@
 // Stage S2 of `#mode=strict`: the static type of every expression (operators, literals, indexing, fields).
 #include "strict_internal.hpp"
+#include "strict_walk.hpp"
 #include "ylang/type_test.hpp"
 #include <algorithm>
 #include <cmath>
@@ -705,7 +706,8 @@ TypeP StrictTc::lambda(LambdaExpr *l, TypeP expected) {
 	TypeP ret = l->retWritten ? resolveSpec(l->returnSpec.get(), l->returnType, true, l->line, l->col, "the result of the lambda") : tInvalid();
 	l->retSty = ret;
 	TypeP ft = tFunc(pts, ret);
-	// the body sees only globals: y-- has no closures
+	// the body sees only globals and what its capture list names
+	auto caps = captureVars(l->captures, l->params, l->body, l->line, l->col);
 	FnCtx saved = fn;
 	auto savedScopes = std::move(scopes); // moved, not copied: pointers into the outer scopes stay valid
 	auto savedNarrows = std::move(narrows);
@@ -724,6 +726,8 @@ TypeP StrictTc::lambda(LambdaExpr *l, TypeP expected) {
 		vi.isConst = p.isConst;
 		declare(p.name, vi);
 	}
+	for (auto &cv : caps)
+		declare(cv.first, cv.second);
 	std::string saveCur = curFn;
 	for (auto &p : l->params)
 		if (p.defaultValue) {

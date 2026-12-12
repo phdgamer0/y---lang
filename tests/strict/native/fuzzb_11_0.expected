@@ -108,11 +108,11 @@ E List index out of range
 E Slice step cannot be zero
  [-7, -1, 3, -3, -8, -4] 6
 3628800 false false
-12 19740274219868223167 0.0 bb false 99
+12 19740274219868223167 -0.0 bb false 99
 15 433494437 1.5  true 103
 -3 433494437 2.0  false 107
--6 34 0.0 x yx y false 110
-0 28657 0.0 kiwi true 113
+-6 34 -0.0 x yx y false 110
+0 28657 -0.0 kiwi true 113
 cnone 0
 114
 39614081257132168796771975168 false false
@@ -127,8 +127,8 @@ x [-5, 1, 8, 0, 6, 7] 6
 x [-1, 8, -5, 1, 8, 0, 6, 7] 8
  [6, 0, 8, 1] 4
 E List index out of range
--3 1346269 0.0  false 116
-15 21 0.0 apple false 118
+-3 1346269 -0.0  false 116
+15 21 -0.0 apple false 118
 cnone 1
 119
 340282366920938463479186102352090684270 false false

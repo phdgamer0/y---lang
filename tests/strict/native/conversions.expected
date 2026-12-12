@@ -11,7 +11,7 @@ warning: conversions.Y (1 warning)
 3 -3 0 0 10000000000 1 0 42 -7 8
 3.0 1.0 2.5 1000.0 -2.0 0.5
 false true true false true false true true
-5 2.5 true 0.0 1e+21 [1, 2] 3
+5 2.5 true -0.0 1e+21 [1, 2] 3
 10000000000000000000 -10000000000000000000 9200000000000000000
 big Type mismatch for 'z': expected int(), got bigint()
 int(x) Invalid literal for int(): 'x'

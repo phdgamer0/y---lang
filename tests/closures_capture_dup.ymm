@@ -1,0 +1,6 @@
+~ no-compile: a name that is both a parameter and a capture is a compile error
+define function main(): {
+   let a = 1
+   let f = define lambda function<<a>>(a): { return a }
+   println(f(2))
+}

@@ -372,6 +372,8 @@ void VM::run(Chunk &chunk) {
 			for (const ParamSpec &p : fn->params)
 				if (p.isVariadic || p.isKwargs || p.spec || p.mode == CopyMode::DEEP)
 					fn->plainCall = 0;
+			if (!fn->captured.empty())
+				fn->plainCall = 0; // a closure's call pushes its captured values: general path
 		}
 		const size_t base = stack.size() - argCount;
 		if (!fn->plainCall || fn->isCached || (size_t)argCount != fn->params.size() || (fn->owner && argCount >= 2 && stack[base + 1].type != ValueType::CLASS))
@@ -389,6 +391,8 @@ void VM::run(Chunk &chunk) {
 				a = shallowCopy(a); // a no-op for anything but list/set/tuple/dict
 			if (p.isConst)
 				a.isConst = true;
+			else if (a.type != ValueType::REFERENCE && !(fn->owner && i == 0) && !fn->keepArgFlags)
+				a.isConst = false; // (a const receiver stays const) a const argument is not const in the callee unless the parameter says `const` (ruling 3)
 			if (p.type != ValueType::NOTYPE)
 				a.isLocked = true;
 		}
@@ -768,6 +772,72 @@ void VM::run(Chunk &chunk) {
 			slotVal.isConst = wasConst;
 			slotVal.isLocked = wasLocked;
 		}
+	};
+	// PROTOTYPE: the body of `catch (LangError &)` as a function, so OP_THROW can run it without throwing.
+	// Returns when a handler of this run() took the error (ip and frame are set); otherwise the error leaves run().
+	auto handleLangError = [&](LangError &e, bool inCatch) {
+			if (e.line == 0) { // thrown by code that does not know the position (Env::set, a stdlib loader): this instruction
+				e.line = line;
+				e.col = col;
+			}
+			if (isWarningError(e) && !warningCaught(e)) { // a warning no try catches: shown, and the code after the throw runs
+				if (isCTLE)
+					{ if (inCatch) throw; else throw e; } // not folded: the real run prints it, once
+				std::cout.flush();
+				renderDiagnostic(std::cerr, toDiagnostic(e, true), diagSourceText, diagSourceName);
+			} else {
+				// the nearest caller with a try handles it: drop the frames of the functions in between
+				size_t handlerFrame = frames.size() - 1;
+				while (handlerFrame > runBase && frames[handlerFrame].handlerStack.empty())
+					handlerFrame--;
+				if (frames[handlerFrame].handlerStack.empty()) {
+					if (!inCatch)
+						throw e; // no handler: the catch around the dispatch loop records the trace and leaves run(), as for any error
+					// escaping this run(): record the calls it passes through (innermost first) for the traceback
+					if (!isCTLE) {
+						for (size_t i = frames.size(); i-- > runBase;) {
+							const CallFrame &f = frames[i];
+							Chunk *fc = f.function ? f.function->chunk : &chunk;
+							const uint8_t *at = i + 1 == frames.size() ? instrStart : f.ip - 1;
+							size_t off = at && fc && at >= fc->code.data() ? (size_t)(at - fc->code.data()) : 0;
+							int fl = off < fc->lines.size() ? fc->lines[off] : 0, fcol = off < fc->columns.size() ? fc->columns[off] : 0;
+							e.trace.push_back({f.function ? f.function->name : "", fl, fcol, f.function && f.function->module ? f.function->module->file : ""});
+						}
+						if (e.file.empty() && !e.trace.empty())
+							e.file = e.trace[0].file;
+					}
+					{ if (inCatch) throw; else throw e; }
+				}
+				size_t switched = 0; // frames dropped here that had switched globals: the outermost one's caller is where the handler runs
+				for (size_t i = frames.size(); i-- > handlerFrame + 1;)
+					switched += frames[i].switchedGlobals;
+				if (switched) {
+					globals = std::move(globalsStack[globalsStack.size() - switched]);
+					globalsStack.resize(globalsStack.size() - switched);
+				}
+				frames.resize(handlerFrame + 1);
+				frame = &frames.back();
+				ExceptionHandler h = frame->handlerStack.back();
+				frame->handlerStack.pop_back();
+				stackLife->kill(h.stackDepth);
+				while ((int)stack.size() > h.stackDepth)
+					stack.pop_back();
+				Value errVal = errorInstance(e); // what `catch ... as name` binds
+				if (h.catchAddress != -1) {
+					stack.push_back(errVal);
+					Chunk *currentChunk =
+						frame->function ? frame->function->chunk : &chunk;
+					ip = currentChunk->code.data() + h.catchAddress;
+				} else if (h.finallyAddress != -1) {
+					pendingError = errVal;
+					isHandlingError = true;
+					Chunk *currentChunk =
+						frame->function ? frame->function->chunk : &chunk;
+					ip = currentChunk->code.data() + h.finallyAddress;
+				} else {
+					{ if (inCatch) throw; else throw e; }
+				}
+			}
 	};
 	while (true) {
 		currentChunk = frame->function ? frame->function->chunk : &chunk;
@@ -1555,10 +1625,8 @@ void VM::run(Chunk &chunk) {
 						gc_collect();
 					}
 					{
-						if (frames.size() >= 20000) // call depth, not slot count; the check below only guards the fixed value stack
-							throw RecursionError(
-								"Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.",
-								line, col);
+						if ((long)frames.size() >= g_maxCallDepth) // call depth, not slot count; the check below only guards the fixed value stack
+							throw RecursionError(recursionText(), line, col);
 						if (stack.size() > stackLimit)
 							throw RecursionError(
 								"Value stack exhausted: too many live values (deep recursion with many locals).",
@@ -3129,7 +3197,7 @@ void VM::run(Chunk &chunk) {
 							}
 							stack.push_back(Value::Vector(res));
 						} else if (v.type == ValueType::FLOAT) {
-							stack.push_back(Value::Float(0.0 - v.fVal)); // like 0 - x: -0.0 stays 0.0
+							stack.push_back(Value::Float(-v.fVal)); // IEEE negation: -(0.0) is -0.0
 						} else if (v.type == ValueType::BOOL) {
 							stack.push_back(Value::Int(v.asBool() ? -1 : 0));
 						} else
@@ -3159,7 +3227,7 @@ void VM::run(Chunk &chunk) {
 								const auto &els = rhs.type == ValueType::TUPLE ? static_cast<TupleObject *>(rhs.ref.get())->elements
 																							  : static_cast<VectorObject *>(rhs.ref.get())->elements;
 								for (const auto &item : els) {
-									if (item.strictEquals(lhs) || (rhs.type == ValueType::VECTOR && item.isNumber() && lhs.isNumber() && item.asFloat() == lhs.asFloat())) {
+									if (item.strictEquals(lhs) || (rhs.type == ValueType::VECTOR && item.isNumber() && lhs.isNumber() && numExactEqual(item, lhs))) {
 										found = true;
 										break;
 									}
@@ -3222,7 +3290,7 @@ void VM::run(Chunk &chunk) {
 								const auto &els = rhs.type == ValueType::TUPLE ? static_cast<TupleObject *>(rhs.ref.get())->elements
 																							  : static_cast<VectorObject *>(rhs.ref.get())->elements;
 								for (const auto &item : els) {
-									if (item.strictEquals(lhs) || (rhs.type == ValueType::VECTOR && item.isNumber() && lhs.isNumber() && item.asFloat() == lhs.asFloat())) {
+									if (item.strictEquals(lhs) || (rhs.type == ValueType::VECTOR && item.isNumber() && lhs.isNumber() && numExactEqual(item, lhs))) {
 										found = true;
 										break;
 									}
@@ -4589,9 +4657,27 @@ void VM::run(Chunk &chunk) {
 						Value typeVal = pop();
 						Value thrown = pop();
 						// `throw ValueError, "msg"` names a built-in type; `throw expr` (type "") throws an error instance
-						if (typeVal.asString().empty())
+						if (typeVal.asString().empty()) {
+#ifdef USE_COMPUTED_GOTOS
+							if (isThrowableValue(thrown)) { // `throw err`: also straight to the handler
+								LangError err = *buildThrownError(thrown, line, col, false);
+								handleLangError(err, false);
+								currentChunk = frame->function ? frame->function->chunk : &chunk;
+								goto dispatch_scoped;
+							}
+#endif
 							throwErrorValue(thrown, line, col);
+						}
+#ifdef USE_COMPUTED_GOTOS
+						{ // PROTOTYPE: find the handler directly; a C++ throw costs about 2 microseconds of unwinding
+							LangError err = makeError(typeVal.asString(), thrown.type == ValueType::STRING ? thrown.asString() : valueToString(thrown), line, col);
+							handleLangError(err, false);
+						}
+						currentChunk = frame->function ? frame->function->chunk : &chunk;
+						goto dispatch_scoped;
+#else
 						throw makeError(typeVal.asString(), thrown.type == ValueType::STRING ? thrown.asString() : valueToString(thrown), line, col);
+#endif
 					}
 					DISPATCH();
 				}
@@ -4611,6 +4697,14 @@ void VM::run(Chunk &chunk) {
 				OP(OP_RETHROW) : {
 					{
 						Value errorVal = pop();
+#ifdef USE_COMPUTED_GOTOS
+						if (isThrowableValue(errorVal)) {
+							LangError err = *buildThrownError(errorVal, line, col, true);
+							handleLangError(err, false);
+							currentChunk = frame->function ? frame->function->chunk : &chunk;
+							goto dispatch_scoped;
+						}
+#endif
 						throwErrorValue(errorVal, line, col, true);
 					}
 					DISPATCH();
@@ -4622,6 +4716,14 @@ void VM::run(Chunk &chunk) {
 							isHandlingError = false;
 							Value err = pendingError;
 							pendingError = Value::NoType();
+#ifdef USE_COMPUTED_GOTOS
+							if (isThrowableValue(err)) {
+								LangError le = *buildThrownError(err, line, col, true);
+								handleLangError(le, false);
+								currentChunk = frame->function ? frame->function->chunk : &chunk;
+								goto dispatch_scoped;
+							}
+#endif
 							throwErrorValue(err, line, col, true);
 						}
 						if (isReturning) {
@@ -5231,7 +5333,7 @@ void VM::run(Chunk &chunk) {
 						if (!slot.var || slot.shape != g_envShape || slot.env != globals.get())
 							QFALLBACK();
 						Var &v = *slot.var;
-						if (v.alias || v.value.type != ValueType::FUNCTION || gc_alloc_count > 50000 || frames.size() >= 20000 || stack.size() >= stackLimit)
+						if (v.alias || v.value.type != ValueType::FUNCTION || gc_alloc_count > 50000 || (long)frames.size() >= g_maxCallDepth || stack.size() >= stackLimit)
 							QFALLBACK();
 						if (!inlineCall(static_cast<FunctionObject *>(v.value.ref.get()), ip[2], ip + 3))
 							QFALLBACK();
@@ -5252,66 +5354,7 @@ void VM::run(Chunk &chunk) {
 #endif
 			}
 		} catch (LangError &e) {
-			if (e.line == 0) { // thrown by code that does not know the position (Env::set, a stdlib loader): this instruction
-				e.line = line;
-				e.col = col;
-			}
-			if (isWarningError(e) && !warningCaught(e)) { // a warning no try catches: shown, and the code after the throw runs
-				if (isCTLE)
-					throw; // not folded: the real run prints it, once
-				std::cout.flush();
-				renderDiagnostic(std::cerr, toDiagnostic(e, true), diagSourceText, diagSourceName);
-			} else {
-				// the nearest caller with a try handles it: drop the frames of the functions in between
-				size_t handlerFrame = frames.size() - 1;
-				while (handlerFrame > runBase && frames[handlerFrame].handlerStack.empty())
-					handlerFrame--;
-				if (frames[handlerFrame].handlerStack.empty()) {
-					// escaping this run(): record the calls it passes through (innermost first) for the traceback
-					if (!isCTLE) {
-						for (size_t i = frames.size(); i-- > runBase;) {
-							const CallFrame &f = frames[i];
-							Chunk *fc = f.function ? f.function->chunk : &chunk;
-							const uint8_t *at = i + 1 == frames.size() ? instrStart : f.ip - 1;
-							size_t off = at && fc && at >= fc->code.data() ? (size_t)(at - fc->code.data()) : 0;
-							int fl = off < fc->lines.size() ? fc->lines[off] : 0, fcol = off < fc->columns.size() ? fc->columns[off] : 0;
-							e.trace.push_back({f.function ? f.function->name : "", fl, fcol, f.function && f.function->module ? f.function->module->file : ""});
-						}
-						if (e.file.empty() && !e.trace.empty())
-							e.file = e.trace[0].file;
-					}
-					throw;
-				}
-				size_t switched = 0; // frames dropped here that had switched globals: the outermost one's caller is where the handler runs
-				for (size_t i = frames.size(); i-- > handlerFrame + 1;)
-					switched += frames[i].switchedGlobals;
-				if (switched) {
-					globals = std::move(globalsStack[globalsStack.size() - switched]);
-					globalsStack.resize(globalsStack.size() - switched);
-				}
-				frames.resize(handlerFrame + 1);
-				frame = &frames.back();
-				ExceptionHandler h = frame->handlerStack.back();
-				frame->handlerStack.pop_back();
-				stackLife->kill(h.stackDepth);
-				while ((int)stack.size() > h.stackDepth)
-					stack.pop_back();
-				Value errVal = errorInstance(e); // what `catch ... as name` binds
-				if (h.catchAddress != -1) {
-					stack.push_back(errVal);
-					Chunk *currentChunk =
-						frame->function ? frame->function->chunk : &chunk;
-					ip = currentChunk->code.data() + h.catchAddress;
-				} else if (h.finallyAddress != -1) {
-					pendingError = errVal;
-					isHandlingError = true;
-					Chunk *currentChunk =
-						frame->function ? frame->function->chunk : &chunk;
-					ip = currentChunk->code.data() + h.finallyAddress;
-				} else {
-					throw;
-				}
-			}
+			handleLangError(e, true);
 		}
 	}
 }

@@ -43,6 +43,8 @@ const std::vector<LintInfo> &strictTable() {
 		{"duplicate-overload", "two definitions with the same name and the same parameter types"},
 		{"unsafe-narrowing", "a type test narrows a name that something else can change (a global, a reference parameter, a name with `@x` taken)"},
 		{"narrow-alias", "an `as @n` reference into a union that something could change to another alternative"},
+		{"capture-unknown", "a closure capture list (`function<<a, b>>`) that names a variable which is not visible where the function is made"},
+		{"capture-name", "a closure capture list that names a parameter of the same function"},
 	};
 	return table;
 }

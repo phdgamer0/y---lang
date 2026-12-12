@@ -119,7 +119,7 @@ warning[W0029 duplicate-key]: element "x y" appears twice in this literal
 
 warning: fuzztup_2_275.Y (17 warnings)
 t
-("q"z", 4611686018427387904, 0.0) 3
+("q"z", 4611686018427387904, -0.0) 3
 {"a", "héllo", "q"z", "x y", ""} 5 true false {"a", "héllo", "q"z", "x y", ""}
 {"a", "héllo", "q"z", "x y", ""} set
 0

@@ -411,6 +411,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 		} else {
 			emitIdentifier(OpCode::OP_DEFINE_VAR, let->name, let->line,
 				let->col);
+			globalLets.insert(let->name);
 			if (let->spec)
 				globalSpecs[let->name] = let->spec;
 			else
@@ -890,7 +891,12 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 	*/
 	case StmtType::FUNC: {
 		auto f = static_cast<FuncStmt *>(s);
+		lastCaptures.clear();
 		emitFunction(f);
+		if (!lastCaptures.empty()) {
+			auto bound = lastCaptures;
+			emitClosureBind(bound, f->line, f->col);
+		}
 		if (inFunction && scopeDepth > 0 && nestedAlias.count(f->name)) { // a nested function is local: stored under its hidden key, seen by name only inside the function that defines it
 			emitIdentifier(OpCode::OP_DEFINE_VAR, nestedAlias[f->name], f->line, f->col);
 			chunk->write((uint8_t)0, f->line, f->col);
@@ -969,9 +975,11 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 				locals.back().spec = specAt(i);
 			}
 		} else {
-			for (size_t i = 0; i < m->names.size(); i++)
+			for (size_t i = 0; i < m->names.size(); i++) {
+				globalLets.insert(m->names[i]);
 				if (specAt(i))
 					globalSpecs[m->names[i]] = specAt(i);
+			}
 		}
 		if (scopeDepth > 0) {
 		} else {
@@ -1912,8 +1920,14 @@ bool ByteCodeCompiler::tryExtractConstant(Expr *e, Value &outVal) {
 					Value l = extract(bin->left);
 					return l.isTruthy() ? l : extract(bin->right);
 				}
-				case TokenType::PLUS:
 				case TokenType::MINUS:
+					if (bin->unary) { // `-x` is IEEE negation: -(0.0) is -0.0, as OP_NEGATE computes it
+						Value v = extract(bin->right);
+						if (v.type == ValueType::FLOAT)
+							return Value::Float(-v.fVal);
+					}
+					return EvaluateConstBinary(bin->op, extract(bin->left), extract(bin->right));
+				case TokenType::PLUS:
 				case TokenType::STAR:
 				case TokenType::SLASH:
 				case TokenType::FLOOR_DIV:
@@ -2291,6 +2305,11 @@ void ByteCodeCompiler::compile(Expr *e) {
 			subCompiler.isCompileOnly = this->isCompileOnly;
 			subCompiler.interp = this->interp;
 			subCompiler.nestedAlias = this->nestedAlias;
+			subCompiler.globalLets = this->globalLets;
+			subCompiler.freeNames = this->freeNames;
+			vector<CaptureSpec> caps;
+			if (lam->hasCaptures)
+				caps = resolveCaptures(lam->captures, lam->params, lam->body, lam->line, lam->col);
 			subCompiler.beginScope();
 			for (size_t pi = 0; pi < lam->params.size(); pi++) {
 				auto &param = lam->params[pi];
@@ -2312,6 +2331,8 @@ void ByteCodeCompiler::compile(Expr *e) {
 				subCompiler.addLocal(param.name);
 				subCompiler.locals.back().spec = param.spec;
 			}
+			for (const auto &c : caps) // captured values sit in the slots after the parameters (the call pushes them)
+				subCompiler.addLocal(c.name);
 			for (auto *stmt : lam->body)
 				subCompiler.compileStmt(stmt);
 			subCompiler.emitByte(OpCode::OP_NOTYPE, lam->line, 0);
@@ -2321,6 +2342,7 @@ void ByteCodeCompiler::compile(Expr *e) {
 				lam->returnsConst, lam->body, nullptr, lam->isCached,
 				funcChunk, lam->returnsRef);
 			funcObj->returnSpec = lam->returnSpec;
+			funcObj->captureSlots = (int)caps.size();
 			for (auto *retArg : lam->defaultRetArgs) {
 				Chunk *retChunk = new Chunk();
 				ByteCodeCompiler retCompiler(retChunk);
@@ -2334,6 +2356,8 @@ void ByteCodeCompiler::compile(Expr *e) {
 			funcVal.type = ValueType::FUNCTION;
 			funcVal.ref = std::shared_ptr<HeapObject>(funcObj);
 			emitConstant(funcVal, lam->line, 0);
+			if (!caps.empty())
+				emitClosureBind(caps, lam->line, lam->col);
 			break;
 		}
 		case ExprType::NUMBER: {
@@ -2936,7 +2960,91 @@ void ByteCodeCompiler::compileWithMode(Expr *expr, int line, int col) {
 		}
 	}
 
+vector<CaptureSpec> ByteCodeCompiler::resolveCaptures(const vector<CaptureSpec> &caps, const vector<ParamSpec> &params, const vector<Stmt *> &body, int line, int col) {
+	vector<CaptureSpec> out;
+	std::set<string> taken;
+	for (auto &p : params)
+		taken.insert(p.name);
+	CaptureSpec wild;
+	bool hasWild = false;
+	for (auto &c : caps) {
+		if (c.wildcard) {
+			wild = c;
+			hasWild = true;
+			continue;
+		}
+		if (taken.count(c.name))
+			throw SyntaxError("'" + c.name + "' is both a parameter and a capture", c.line ? c.line : line, c.col ? c.col : col);
+		taken.insert(c.name);
+		out.push_back(c);
+	}
+	if (hasWild) { // `*`: the names the body uses from outside. A probe compile of the body finds them (it emits a global access for each)
+		std::set<string> freeSet;
+		Chunk *probeChunk = new Chunk();
+		ByteCodeCompiler probe(probeChunk);
+		probe.inFunction = true;
+		probe.knownGlobals = knownGlobals;
+		probe.knownEnums = knownEnums;
+		probe.nestedAlias = nestedAlias;
+		probe.globalSpecs = globalSpecs;
+		probe.globalLets = globalLets;
+		probe.noFold = noFold;
+		probe.freeNames = &freeSet;
+		probe.beginScope();
+		for (auto &p : params)
+			probe.addLocal(p.name);
+		for (auto &c : out)
+			probe.addLocal(c.name);
+		try {
+			for (auto *st : body)
+				probe.compileStmt(st);
+		} catch (...) { // a real error is reported by the real compile
+		}
+		for (const string &n : freeSet) {
+			if (taken.count(n))
+				continue;
+			if (resolveLocal(n) != -1 || globalLets.count(n)) {
+				CaptureSpec c = wild;
+				c.name = n;
+				c.wildcard = false;
+				out.push_back(c);
+			}
+		}
+	}
+	if (out.size() > 120)
+		throw SyntaxError("A closure captures at most 120 variables", line, col);
+	return out;
+}
+
+// stack: [function value]. Leaves one function value: a copy of it that holds the captured values (`__closure` builds it)
+void ByteCodeCompiler::emitClosureBind(const vector<CaptureSpec> &resolved, int line, int col) {
+	pushTemp(); // the function value
+	for (const auto &c : resolved) {
+		auto *v = new VarExpr(c.name);
+		v->line = line;
+		v->col = col;
+		int local = resolveLocal(c.name);
+		if (c.mode == CopyMode::REF) {
+			if (local != -1) {
+				emitByte(OpCode::OP_REF_LOCAL, line, col);
+				chunk->write((uint8_t)local, line, col);
+			} else
+				emitIdentifier(OpCode::OP_REF_VAR, c.name, line, col);
+		} else {
+			compile(v);
+			emitByte(c.mode == CopyMode::DEEP ? OpCode::OP_DEEP_COPY : OpCode::OP_SHALLOW_COPY, line, col);
+		}
+		pushTemp();
+	}
+	popTemps((int)resolved.size() + 1);
+	emitIdentifier(OpCode::OP_GET_VAR, "__closure", line, col);
+	emitByte(OpCode::OP_CALL, line, col);
+	chunk->write(countByte(resolved.size() + 1, line, col), line, col);
+}
+
 void ByteCodeCompiler::emitIdentifier(OpCode op, const string &name0, int line, int col) {
+		if (freeNames && (op == OpCode::OP_GET_VAR || op == OpCode::OP_SET_VAR || op == OpCode::OP_REF_VAR))
+			freeNames->insert(name0);
 		string name = name0;
 		if (!nestedAlias.empty() && (op == OpCode::OP_GET_VAR || op == OpCode::OP_SET_VAR || op == OpCode::OP_REF_VAR)) {
 			auto al = nestedAlias.find(name0);
@@ -3031,6 +3139,15 @@ void ByteCodeCompiler::emitFunction(FuncStmt *f, bool isMethod, const vector<Stm
 		subCompiler.globalSpecs = this->globalSpecs;
 		subCompiler.sectionAccess = sectionAccess;
 		subCompiler.nestedAlias = nestedAlias; // the nested functions of the enclosing functions stay visible
+		subCompiler.globalLets = globalLets;
+		subCompiler.freeNames = freeNames;
+		vector<CaptureSpec> caps;
+		if (f->hasCaptures) {
+			if (isMethod)
+				throw SyntaxError("A method has no capture list: its object is `self`", f->line, f->col);
+			caps = resolveCaptures(f->captures, f->params, f->body, f->line, f->col);
+		}
+		lastCaptures = caps;
 		{
 			static int nestedSeq = 0; // every definition site gets its own keys: two functions may each define a `helper`
 			vector<string> own;
@@ -3076,6 +3193,8 @@ void ByteCodeCompiler::emitFunction(FuncStmt *f, bool isMethod, const vector<Stm
 				subCompiler.locals.back().knownType = param.type;
 			}
 		}
+		for (const auto &c : caps) // captured values sit in the slots after the parameters (the call pushes them)
+			subCompiler.addLocal(c.name);
 		subCompiler.sectionAccess = AccessLevel::PUBLIC; // body-level fields already carry their section's access
 		for (auto *init : fieldInits)
 			subCompiler.compileStmt(init);
@@ -3088,6 +3207,7 @@ void ByteCodeCompiler::emitFunction(FuncStmt *f, bool isMethod, const vector<Stm
 			actualParams, f->returnType, f->defaultRetArgs, f->returnsConst,
 			f->body, nullptr, f->isCached, funcChunk, f->returnsRef);
 		funcObj->returnSpec = f->returnSpec;
+		funcObj->captureSlots = (int)caps.size();
 		for (auto *retArg : f->defaultRetArgs) {
 			Chunk *retChunk = new Chunk();
 			ByteCodeCompiler subCompiler(retChunk);
@@ -3108,6 +3228,6 @@ void ByteCodeCompiler::emitFunction(FuncStmt *f, bool isMethod, const vector<Stm
 		emitConstant(funcVal, f->line, f->col);
 		// a function that defines another one is never run at compile time: the definition would land in the throw-away VM
 		// (a nested function is visible to the rest of the program once the outer function has run)
-		if (!isMethod && !noFold.count(f->name) && !definesNested(f->body) && !nestedAlias.count(f->name))
+		if (!isMethod && caps.empty() && !noFold.count(f->name) && !definesNested(f->body) && !nestedAlias.count(f->name))
 			knownGlobals[f->name] = funcVal;
 	}

@@ -7,22 +7,40 @@ warning[W0001 unused-variable]: 'l' is never read
    = suggestion: mark it as unused on purpose: `_l`
 21 ~    let const _l = [1, 2]
 
-warning: r13_const_lock_args.Y (1 warning)
-direct call: Cannot assign to const variable
-direct set: Cannot assign to const variable
-direct inc: Cannot assign to const variable
-const parameter passed on: Cannot assign to const variable
+warning[W0044 never-changed]: 'fv' is never changed
+  --> r13_const_lock_args.Y:34:8
+   |
+34 |    let fv = inner
+   |        ^^ only read
+   = help: a variable that is only read can be `let const fv = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const fv`
+34 ~    let const fv = inner
+
+warning[W0044 never-changed]: 'lam' is never changed
+  --> r13_const_lock_args.Y:36:8
+   |
+36 |    let lam = define lambda function(a): { a += 1 return a }
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const lam = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const lam`
+36 ~    let const lam = define lambda function(a): { a += 1 return a }
+
+warning: r13_const_lock_args.Y (3 warnings)
+6
+5
+6
+2
 typed parameter passed on: Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)
 4
 2.5
 5
 2
-constructor: Cannot assign to const variable
-method: Cannot assign to const variable
-function value: Cannot assign to const variable
-lambda: Cannot assign to const variable
-map: Cannot assign to const variable
-global const: Cannot assign to const variable
+<K instance>
+6
+6
+6
+[6]
+8
 6
 5
 6 5

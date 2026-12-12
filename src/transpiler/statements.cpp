@@ -1158,6 +1158,8 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 	}
 	case StmtType::FUNC: {
 		auto func = reinterpret_cast<struct FuncStmt *>(s);
+		if (func->hasCaptures)
+			unsupportedAt("a capture list `function<<...>>` (closures run in the VM only; remove the capture list or run the program with ymm)", s->line, s->col);
 		if (funcDepth > 0) {
 			LambdaExpr lam(func->params, func->returnType, func->defaultRetArgs, func->returnsConst, func->body, func->isCached, func->returnsRef);
 			lam.returnSpec = func->returnSpec;
@@ -1198,6 +1200,11 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 			const auto &p = info.params[pi];
 			if (!p.spec && p.type != ValueType::NOTYPE && !p.isVariadic && !p.isKwargs && baseCppType(info.paramTypeStrs[pi]) == "Value")
 				funcDef += "    __y_check_param(" + cppParam(p) + ", static_cast<ValueType>(" + std::to_string((int)p.type) + "), " + cppStr(p.name) + ");\n";
+		}
+		for (size_t pi = 0; pi < info.params.size(); pi++) { // a const argument is not const in the callee unless the parameter says `const`; the receiver of a method stays const
+			const auto &p = info.params[pi];
+			if (!p.isConst && p.mode != CopyMode::REF && !p.isVariadic && !p.isKwargs && p.name != "self" && info.paramTypeStrs[pi] == "Value")
+				funcDef += "    if (" + cppParam(p) + ".type != ValueType::REFERENCE) const_cast<Value &>(" + cppParam(p) + ").isConst = false;\n";
 		}
 		for (size_t pi = 0; pi < info.params.size(); pi++) { // `$p`: the callee works on its own deep copy (an object's __clone__ runs)
 			const auto &p = info.params[pi];
@@ -1246,9 +1253,9 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 				bool isLocked = (p.type != ValueType::NOTYPE);
 				if (p.mode == CopyMode::REF) {
 					funcDef += "    if (" + cppParam(p) + ".type == ValueType::REFERENCE && " + cppParam(p) + ".get_ptr_safe()) {\n";
-					funcDef += "        __y_bind_refparam(current_env, \"" + p.name + "\", " + cppParam(p) + ", " + (isLocked ? "true" : "false") + ", " + (p.isConst ? std::string("true") : cppParam(p) + ".isConst") + ");\n";
+					funcDef += "        __y_bind_refparam(current_env, \"" + p.name + "\", " + cppParam(p) + ", " + (isLocked ? "true" : "false") + ", " + (p.isConst ? std::string("true") : "__y_ref_const(" + cppParam(p) + ")") + ");\n";
 					funcDef += "    } else {\n";
-					funcDef += "        current_env->setAlias(\"" + p.name + "\", const_cast<Value*>(&" + cppParam(p) + "), " + (isLocked ? "true" : "false") + ", " + (p.isConst ? std::string("true") : cppParam(p) + ".isConst") + ");\n";
+					funcDef += "        current_env->setAlias(\"" + p.name + "\", const_cast<Value*>(&" + cppParam(p) + "), " + (isLocked ? "true" : "false") + ", " + (p.isConst ? std::string("true") : "__y_ref_const(" + cppParam(p) + ")") + ");\n";
 					funcDef += "    }\n";
 				} else {
 					funcDef += "    __y_bind(current_env, \"" + p.name + "\", " + cppParam(p) + ", " + (isLocked ? "true" : "false") + ", " + (p.isConst ? "true" : "false") + ");\n";

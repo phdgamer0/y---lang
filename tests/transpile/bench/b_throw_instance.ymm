@@ -1,0 +1,18 @@
+define class AppError: inherits Error: {
+   #public:
+      define function __construct__(m): { super().__construct__(m) }
+   #protected:
+   #private:
+}
+define function fail(i): {
+   if i % 2 === 0: { throw AppError("even") }
+   throw KeyError, "odd"
+}
+define function main(): {
+   let a = 0
+   let b = 0
+   for i in range(150000) do: {
+      try: { fail(i) } catch AppError as e then do: { a += 1 } catch KeyError as e do: { b += 1 } finally do: { a += 0 }
+   }
+   println(a, b)
+}

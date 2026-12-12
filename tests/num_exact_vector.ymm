@@ -1,0 +1,6 @@
+~ ruling 1: `x is in vector` compares by value, an int above 2**53 is not the float it rounds to
+import Vector
+define function main(): {
+   let const v = vector(9007199254740993, 2)
+   println(9007199254740992.0 is in v, 9007199254740993 is in v, 2.0 is in v, 3 is in v)
+}

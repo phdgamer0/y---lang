@@ -212,7 +212,10 @@ void saveFunction(FunctionObject *func, std::ostream &os) {
 
 	os.write(reinterpret_cast<const char *>(&func->returnsConst), sizeof(func->returnsConst));
 	os.write(reinterpret_cast<const char *>(&func->isCached), sizeof(func->isCached));
-	os.write(reinterpret_cast<const char *>(&func->returnsRef), sizeof(func->returnsRef));
+	{ // bit 0: returnsRef; the bits above: closure capture slots (0 for every other function: such a file is byte-identical to an older one)
+		uint8_t rr = (func->returnsRef ? 1 : 0) | (uint8_t)(func->captureSlots << 1);
+		os.write(reinterpret_cast<const char *>(&rr), 1);
+	}
 	saveString(func->name, os);
 
 	bool hasChunk = func->chunk != nullptr;
@@ -253,7 +256,9 @@ FunctionObject *loadFunction(std::istream &is) {
 
 	bool returnsConst = rdv<bool>(is);
 	bool isCached = rdv<bool>(is);
-	bool returnsRef = rdv<bool>(is);
+	uint8_t rrByte = rdv<uint8_t>(is);
+	bool returnsRef = (rrByte & 1) != 0;
+	int captureSlots = rrByte >> 1;
 	std::string name = loadString(is);
 
 	bool hasChunk = rdv<bool>(is);
@@ -263,6 +268,7 @@ FunctionObject *loadFunction(std::istream &is) {
 	func->defaultRetChunks = defaultRetChunks;
 	func->returnSpec = returnSpec;
 	func->name = name;
+	func->captureSlots = captureSlots;
 	return func;
 }
 

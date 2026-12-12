@@ -156,7 +156,7 @@ inline long long __y_ffloordiv(double a, double b) {
     if (q >= 9223372036854775808.0 || q < -9223372036854775808.0) __y_int_overflow(); // only reached when the result is stored into a typed int
     return (long long)q;
 }
-inline double __y_negd(double x) { return x == 0.0 ? 0.0 : -x; }
+inline double __y_negd(double x) { return -x; }
 inline double __y_fmod(double a, double b) {
     if (b == 0.0) throw DivisionByZeroError("Modulo by zero", 0, 0);
     double r = std::fmod(a, b);
@@ -275,6 +275,8 @@ inline void __y_stack_check() {
 
 // the VM allows 20,000 nested calls and then raises this error; a call guard counts them the same way
 inline long __y_depth = 0;
+// the same limit as the VM's (20,000 by default); YMM_MAX_DEPTH=N changes it at run time. The native stack must hold that many frames (else the stack guard below raises first).
+inline long __y_max_depth = [] { const char *e = std::getenv("YMM_MAX_DEPTH"); long n = e ? std::atol(e) : 0; return n > 0 ? n : 20000L; }();
 // The VM checks a return value after the return left its try blocks: the error is not seen by a catch of the same function. The check here runs inside
 // the C++ try, so it marks the depth of the function; the catch clauses of that function rethrow (a catch that lets an error through clears the mark).
 inline long g_retChkDepth = -1;
@@ -300,7 +302,7 @@ struct __YDefer {
 inline void __y_retchk_mark() { g_retChkDepth = __y_depth; }
 struct __YFrame {
     __YFrame() {
-        if (__y_depth >= 20000) throw RecursionError("Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.", 0, 0);
+        if (__y_depth >= __y_max_depth) throw RecursionError("Maximum recursion depth exceeded (" + std::to_string(__y_max_depth) + " nested calls). Check the base case of the recursive function.", 0, 0);
         __y_depth++;
         __y_stack_check();
     }
@@ -388,7 +390,8 @@ inline void __y_assign_param(Value &var, Value v) {
     __y_store_val(var, var.isConst, var.isLocked, v);
 }
 // binds a parameter in the Env: the flags of the argument join those of the parameter
-inline void __y_bind(const std::shared_ptr<Env> &env, const char *name, const Value &v, bool locked, bool isConst) { env->set(name, v, locked || v.isLocked, isConst || v.isConst); }
+inline void __y_bind(const std::shared_ptr<Env> &env, const char *name, const Value &v, bool locked, bool isConst) { env->set(name, v, locked || v.isLocked, isConst || (v.isConst && name[0] == 's' && !__builtin_strcmp(name, "self"))); } // a const argument is not const in the callee, but a const receiver stays const
+inline bool __y_ref_const(const Value &v) { const Value *t = v.type == ValueType::REFERENCE ? v.get_ptr_safe() : nullptr; return v.isConst || (t && t->isConst); }
 inline Value __y_flagged(Value v, bool isConst, bool isLocked) { v.isConst |= isConst; v.isLocked |= isLocked; return v; }
 inline void __y_plain(Value &v) {
     static_assert(offsetof(Value, isLocked) == offsetof(Value, isConst) + 1, "the two flags are tested with one load");
@@ -1940,6 +1943,7 @@ struct __YOp {
         for (int i = 0; i < nargs + 2; i++) ps.push_back({i == 0 ? "self" : i == 1 ? "obj" : "x", (op == OpCode::OP_INC_INDEX || (refVal && i == nargs + 1)) ? CopyMode::REF : CopyMode::SHALLOW /* the binder must not copy the container it updates, nor read through the reference a field is given (`o.f = @v`) */, ValueType::NOTYPE, nullptr, nullptr, false, false, false});
         auto *f = new FunctionObject(ps, ValueType::NOTYPE, {}, false, {}, nullptr, false, ch, false);
         f->name = "<" + (named ? name : OpCodeToString(op)) + ">";
+        f->keepArgFlags = true;
         f->owner = owner ? *owner : nullptr;
         // a NoType result (a field that holds none) must stay NoType: OP_RETURN would make it None
         auto *keep = new Chunk();
@@ -2694,6 +2698,7 @@ inline Value __y_neg(const Value &v) {
     case ValueType::INT: case ValueType::BIGINT: case ValueType::FLOAT: case ValueType::BOOL: case ValueType::VECTOR: case ValueType::INSTANCE: break;
     default: throw TypeError("Unsupported operand type for unary -: " + (d.type == ValueType::NONE ? std::string("None") : std::string(typeName(d.type)) + "()"), 0, 0);
     }
+    if (d.type == ValueType::FLOAT) return Value::Float(-d.fVal); // IEEE negation: -(0.0) is -0.0
     return __y_sub(Value::Int(0), v);
 }
 

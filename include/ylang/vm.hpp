@@ -5,8 +5,12 @@
 #include "parser.hpp"
 #include <algorithm>
 #include <deque>
+#include <optional>
 struct VM;
 inline std::vector<VM *> activeVMs;
+// nested calls the program may make before RecursionError (`ymm --max-depth N`, ymm.json "max_call_depth", env YMM_MAX_DEPTH)
+inline long g_maxCallDepth = 20000;
+inline std::string recursionText() { return "Maximum recursion depth exceeded (" + std::to_string(g_maxCallDepth) + " nested calls). Check the base case of the recursive function."; }
 inline bool g_pendingWarning = false; // a destructor failed under a `catch Warning`: VM::raisePendingWarning() throws it
 inline HeapObject *gcKillTarget = nullptr; // set only while `delete` sweeps the program for references to the deleted object
 
@@ -39,8 +43,10 @@ struct VM {
 		globals = std::make_shared<Env>();
 		// the outermost VM runs the program: room for 20,000 nested calls with a few dozen locals each; nested VMs (dunders) stay small
 		const bool outermost = activeVMs.size() == 1;
-		stackLimit = outermost ? 520000 : 65000;
-		stack.reserve(outermost ? 524288 : 65536);
+		// 26 slots per frame at the default depth; a larger --max-depth gets a longer value stack (reserved once: references point into it)
+		const size_t slots = std::max<size_t>(520000, (size_t)g_maxCallDepth * 26);
+		stackLimit = outermost ? slots : 65000;
+		stack.reserve(outermost ? slots + 4288 : 65536);
 		stackLife = std::make_shared<StackLife>(&stack);
 		frame = nullptr;
 		ip = nullptr;
@@ -128,6 +134,7 @@ void initErrorFields(InstanceObject *inst);
 // list(obj) for an object with __traverse__ (a list/tuple/string, or an iterator object driven through __advance__(step))
 std::pair<bool, Value> traverseToList(Value obj, std::shared_ptr<Env> globals, std::function<Value(MethodCallExpr *)> methodResolver, std::function<void(std::string, std::vector<std::string>, std::shared_ptr<Env>)> importResolver, int l, int c);
 bool setOrder(const Value &a, const Value &b, int mode, bool &res);
+bool numExactEqual(const Value &a, const Value &b); // int / bigint / float equal by value, no rounding
 bool orderLess(const Value &a, const Value &b, const std::shared_ptr<Env> &globals, const std::function<Value(MethodCallExpr *)> &methodResolver, const std::function<void(std::string, std::vector<std::string>, std::shared_ptr<Env>)> &importResolver);
 bool lessValue(const Value &a, const Value &b, const std::shared_ptr<Env> &globals, const std::function<Value(MethodCallExpr *)> &methodResolver, const std::function<void(std::string, std::vector<std::string>, std::shared_ptr<Env>)> &importResolver);
 Value EvaluateConstBinary(TokenType op, const Value &a, const Value &b);
@@ -155,6 +162,8 @@ bool enumFitsValue(ClassObject *cls, const Value &v); // `x: Color`: v is one of
 Value errorInstance(const LangError &e);								// the error as a program sees it in `catch ... as e`
 bool errorValueMatches(const Value &err, const string &catchType); // `catch catchType` takes err
 // passThrough: the error only travels on (no catch matched / a finally ended), it was not caught and thrown again
+std::optional<LangError> buildThrownError(const Value &v, int line, int col, bool passThrough); // v must be an error value
+bool isThrowableValue(const Value &v);
 [[noreturn]] void throwErrorValue(const Value &v, int line, int col, bool passThrough = false);
 // __function_names__, __variable_names__, __variable_pairs__, __parents__ of a class or instance (src/reflection.cpp)
 bool reflectProperty(const Value &obj, const string &name, Value &out);

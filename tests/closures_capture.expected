@@ -1,0 +1,46 @@
+warning[W0044 never-changed]: 'g' is never changed
+  --> closures_capture.Y:19:8
+   |
+19 |    let g = make()
+   |        ^ only read
+   = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const g`
+19 ~    let const g = make()
+
+warning[W0044 never-changed]: 'h' is never changed
+  --> closures_capture.Y:22:8
+   |
+22 |    let h = define lambda function<<*>>(x): { return x + k }
+   |        ^ only read
+   = help: a variable that is only read can be `let const h = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const h`
+22 ~    let const h = define lambda function<<*>>(x): { return x + k }
+
+warning[W0044 never-changed]: 'y' is never changed
+  --> closures_capture.Y:26:31
+   |
+26 |    define function inner<<w>>(y): { return y * w }
+   |                               ^ only read
+   = help: write `const y` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const y`
+26 ~    define function inner<<w>>(const y): { return y * w }
+
+warning[W0044 never-changed]: 'h2' is never changed
+  --> closures_capture.Y:30:8
+   |
+30 |    let h2 = define lambda function<<@*>>(): { n = n + 1 return n }
+   |        ^^ only read
+   = help: a variable that is only read can be `let const h2 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const h2`
+30 ~    let const h2 = define lambda function<<@*>>(): { n = n + 1 return n }
+
+warning: closures_capture.Y (4 warnings)
+2311 11 [1, 2] [3]
+3413 13 [1, 2] [3]
+4553 53
+dead capture: Unsupported operand types for +: NoType and int()
+8
+10
+3
+Program finished successfully in X seconds with code 0
+rc=0

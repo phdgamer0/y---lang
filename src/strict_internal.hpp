@@ -144,6 +144,9 @@ struct StrictTc {
 	void push();
 	void pop();
 	VarInfo *lookup(const std::string &n);
+	// closures: the variables a capture list takes from the scope around (typed like the original); declared as locals of the function that captures
+	std::vector<std::pair<std::string, VarInfo>> captureVars(const std::vector<CaptureSpec> &caps, const std::vector<ParamSpec> &params, std::vector<Stmt *> &body, int line, int col);
+	std::vector<std::pair<std::string, VarInfo>> pendingCaptures;
 	TypeP varType(const std::string &n, VarInfo *vi);
 	void declare(const std::string &n, VarInfo vi);
 	void setNarrow(const std::string &n, TypeP t);

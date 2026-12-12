@@ -298,6 +298,8 @@ void saveAssembly(Chunk *mainChunk, std::ostream &os, const CompiledSource *src)
 		os << "  .returnsConst " << f->returnsConst << "\n";
 		os << "  .isCached " << f->isCached << "\n";
 		os << "  .returnsRef " << f->returnsRef << "\n";
+		if (f->captureSlots)
+			os << "  .captures " << f->captureSlots << "\n";
 		os << "  .retChunks " << f->defaultRetChunks.size() << "\n";
 		for (auto *rc : f->defaultRetChunks) {
 			os << "    .retchunk\n";
@@ -689,6 +691,8 @@ Chunk *loadAssembly(std::istream &is, CompiledSource *src) {
 					f->returnsConst = directiveInt(13, 0, 1);
 				} else if (line.substr(0, 11) == ".returnsRef") {
 					f->returnsRef = directiveInt(11, 0, 1);
+				} else if (line.substr(0, 9) == ".captures") {
+					f->captureSlots = directiveInt(9, 0, 120);
 				} else if (line.substr(0, 9) == ".isCached") {
 					f->isCached = directiveInt(9, 0, 1);
 				} else if (line.substr(0, 10) == ".retChunks") {
@@ -717,7 +721,7 @@ static void verifyFunction(FunctionObject *f, std::vector<Chunk *> &seen, int de
 	// a function frame starts with its parameters on the stack; a default expression sees the parameters before it
 	if (!f->chunk)
 		throw std::runtime_error("corrupt bytecode: function '" + f->name + "' has no code");
-	verifyOne(f->chunk, seen, depth, (int)f->params.size());
+	verifyOne(f->chunk, seen, depth, (int)f->params.size() + f->captureSlots);
 	for (size_t i = 0; i < f->params.size(); i++)
 		if (f->params[i].defaultChunk)
 			verifyOne(f->params[i].defaultChunk, seen, depth, (int)i);

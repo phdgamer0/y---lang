@@ -187,6 +187,15 @@ if [ $update = 0 ]; then
 	fi
 fi
 
+# the call depth limit (--max-depth, ymm.json, YMM_MAX_DEPTH); NATIVE=1 tests/depth_limit.sh also checks the native backends
+if [ $update = 0 ]; then
+	if depth_out="$(bash "$here/depth_limit.sh" "$ymm" 2>&1)"; then
+		pass=$((pass + 1))
+	else
+		echo "FAIL depth limit:"; echo "$depth_out" | tail -15; fail=$((fail + 1))
+	fi
+fi
+
 # the example programs: each one exits 0, prints no warnings and matches its .expected file
 if [ $update = 0 ]; then
 	if examples_out="$(bash "$here/../example programs/run_examples.sh" "$ymm" 2>&1)"; then

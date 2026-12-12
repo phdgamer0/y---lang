@@ -1,0 +1,30 @@
+warning[W0002 undefined-name]: 'nope' is not defined
+ --> bad_capture_unknown.Y:5:63
+  |
+5 |    let const g: function[() -> int] = define lambda function<<nope>>() -> int: { return 1 }
+  |                                                               ^^^^ not found in this scope
+  = help: did you mean 'None'?
+  = suggestion: rename it to `None`
+5 ~    let const g: function[() -> int] = define lambda function<<None>>() -> int: { return 1 }
+
+error[S0037 capture-unknown]: cannot capture 'nope': no variable of that name is visible here
+ --> bad_capture_unknown.Y:5:63
+  |
+5 |    let const g: function[() -> int] = define lambda function<<nope>>() -> int: { return 1 }
+  |                                                               ^^^^ no such variable
+
+error[S0038 capture-name]: 'a' is both a parameter and a capture
+ --> bad_capture_unknown.Y:6:66
+  |
+6 |    let const h: function[(int) -> int] = define lambda function<<a>>(a: int) -> int: { return a }
+  |                                                                  ^
+
+error[S0017 type-mismatch]: cannot return from 'lambda': found str, expected int
+ --> bad_capture_unknown.Y:8:88
+  |
+8 |    let const w: function[() -> int] = define lambda function<<s>>() -> int: { return s + 1 }
+  |                                                                                        ^ str
+  = help: the only implicit conversion is int to float (and int to bigint)
+
+error: could not compile bad_capture_unknown.Y (3 errors, 1 warning)
+rc=1

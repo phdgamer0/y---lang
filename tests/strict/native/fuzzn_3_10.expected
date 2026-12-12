@@ -58,7 +58,7 @@ false
 E Division by zero
 1000.0
 false
--1000 false 1000000 1000.0 0.0 1000|   0.0
+-1000 false 1000000 1000.0 -0.0 1000|  -0.0
 137 11 1 11 49 3
 <function> <function> <function addk> function
 [("fig", 67), ("pear", 89), ("a", 47), ("zed", 14), ("bb", 14)] 5 ("fig", 67)
