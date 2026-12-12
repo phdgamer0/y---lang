@@ -275,6 +275,8 @@ inline void __y_stack_check() {
 
 // the VM allows 20,000 nested calls and then raises this error; a call guard counts them the same way
 inline long __y_depth = 0;
+// the same limit as the VM's (20,000 by default); YMM_MAX_DEPTH=N changes it at run time. The native stack must hold that many frames (else the stack guard below raises first).
+inline long __y_max_depth = [] { const char *e = std::getenv("YMM_MAX_DEPTH"); long n = e ? std::atol(e) : 0; return n > 0 ? n : 20000L; }();
 // The VM checks a return value after the return left its try blocks: the error is not seen by a catch of the same function. The check here runs inside
 // the C++ try, so it marks the depth of the function; the catch clauses of that function rethrow (a catch that lets an error through clears the mark).
 inline long g_retChkDepth = -1;
@@ -300,7 +302,7 @@ struct __YDefer {
 inline void __y_retchk_mark() { g_retChkDepth = __y_depth; }
 struct __YFrame {
     __YFrame() {
-        if (__y_depth >= 20000) throw RecursionError("Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.", 0, 0);
+        if (__y_depth >= __y_max_depth) throw RecursionError("Maximum recursion depth exceeded (" + std::to_string(__y_max_depth) + " nested calls). Check the base case of the recursive function.", 0, 0);
         __y_depth++;
         __y_stack_check();
     }

@@ -1557,10 +1557,8 @@ void VM::run(Chunk &chunk) {
 						gc_collect();
 					}
 					{
-						if (frames.size() >= 20000) // call depth, not slot count; the check below only guards the fixed value stack
-							throw RecursionError(
-								"Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.",
-								line, col);
+						if ((long)frames.size() >= g_maxCallDepth) // call depth, not slot count; the check below only guards the fixed value stack
+							throw RecursionError(recursionText(), line, col);
 						if (stack.size() > stackLimit)
 							throw RecursionError(
 								"Value stack exhausted: too many live values (deep recursion with many locals).",
@@ -5233,7 +5231,7 @@ void VM::run(Chunk &chunk) {
 						if (!slot.var || slot.shape != g_envShape || slot.env != globals.get())
 							QFALLBACK();
 						Var &v = *slot.var;
-						if (v.alias || v.value.type != ValueType::FUNCTION || gc_alloc_count > 50000 || frames.size() >= 20000 || stack.size() >= stackLimit)
+						if (v.alias || v.value.type != ValueType::FUNCTION || gc_alloc_count > 50000 || (long)frames.size() >= g_maxCallDepth || stack.size() >= stackLimit)
 							QFALLBACK();
 						if (!inlineCall(static_cast<FunctionObject *>(v.value.ref.get()), ip[2], ip + 3))
 							QFALLBACK();

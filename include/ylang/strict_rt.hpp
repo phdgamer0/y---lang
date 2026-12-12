@@ -96,10 +96,11 @@ void flush();
 [[noreturn]] void exit_program(i64 code, int line, int col); // `exit(n)`: output flushed, no finally block runs (the VM's exit)
 
 // ---------------------------------------------------------------------------------------------------- frames
+extern long max_depth; // 20,000 unless YMM_MAX_DEPTH says otherwise (read at start-up)
 extern long depth; // starts at 1: the VM counts the frame of the script itself
 struct Frame {
 	Frame() {
-		if (__builtin_expect(depth >= 20000, 0)) raise_recursion();
+		if (__builtin_expect(depth >= max_depth, 0)) raise_recursion();
 		++depth;
 	}
 	~Frame() { --depth; }
@@ -111,7 +112,7 @@ struct FileScope {
 	explicit FileScope(const char *f) : saved(gCurFile) { gCurFile = f; }
 	~FileScope() { gCurFile = saved; }
 };
-inline void leaf_check() { if (__builtin_expect(depth >= 20000, 0)) raise_recursion(); }
+inline void leaf_check() { if (__builtin_expect(depth >= max_depth, 0)) raise_recursion(); }
 
 // ---------------------------------------------------------------------------------------------------- ints with growth
 // Every int expression that can leave 64 bits is evaluated as an I: v is the value, b (non-null) a boxed BigInt that

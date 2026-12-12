@@ -118,6 +118,8 @@ static void printUsage(std::ostream &out) {
 		 << "       ymm fix --dry-run file.ymm   show what `fix` would change\n"
 		 << "       ymm explain E0012            explain an error code, an error type or a lint in depth\n"
 		 << "       ymm explain                  list every error code and lint\n"
+		 << "       ymm --max-depth N file.ymm   allow N nested calls before RecursionError (default 20000; also ymm.json\n"
+		 << "                                    \"max_call_depth\" next to the program, or the environment variable YMM_MAX_DEPTH)\n"
 		 << "       ymm -h, --help               show this help\n"
 		 << "       ymm --version                show the version\n";
 }
@@ -343,6 +345,7 @@ int main(int argc, char *argv[]) {
 	bool dumpTypes = false; // --dump-types: print the static types of a strict file (undocumented, for tests)
 	bool strictReport = std::getenv("YMM_STRICT_REPORT") != nullptr; // --strict-report: say on stderr whether a strict file took the native backend
 	std::string emitPath;
+	long flagDepth = 0; // --max-depth
 	std::vector<std::string> scriptArgs;
 
 	// flags only before the script path; everything after it belongs to the script
@@ -370,6 +373,15 @@ int main(int argc, char *argv[]) {
 			transpileToCpp = true;
 		} else if (scriptArgs.empty() && arg == "--dump-types") {
 			dumpTypes = true;
+		} else if (scriptArgs.empty() && arg == "--max-depth") {
+			char *endp = nullptr;
+			long n = i + 1 < argc ? std::strtol(argv[i + 1], &endp, 10) : 0;
+			if (i + 1 >= argc || *endp != 0 || n < 100 || n > 5000000) {
+				std::cerr << "FATAL ERROR: --max-depth needs a whole number from 100 to 5000000\n";
+				return 1;
+			}
+			flagDepth = n;
+			i++;
 		} else if (scriptArgs.empty() && arg == "--strict-report") {
 			strictReport = true;
 		} else if (scriptArgs.empty() && arg == "--emit-cpp") {
@@ -409,6 +421,20 @@ int main(int argc, char *argv[]) {
 		return 1;
 	}
 
+	{ // call depth limit: --max-depth, else ymm.json beside the program, else YMM_MAX_DEPTH, else 20000 (shortcut: the manifest is scanned for the key, not parsed)
+		long depth = flagDepth;
+		if (!depth) {
+			std::ifstream mf((p.has_parent_path() ? p.parent_path() : std::filesystem::path(".")) / "ymm.json");
+			std::string txt((std::istreambuf_iterator<char>(mf)), std::istreambuf_iterator<char>());
+			size_t k = txt.find("\"max_call_depth\"");
+			if (k != std::string::npos && (k = txt.find(':', k)) != std::string::npos)
+				depth = std::atol(txt.c_str() + k + 1);
+		}
+		if (!depth && std::getenv("YMM_MAX_DEPTH"))
+			depth = std::atol(std::getenv("YMM_MAX_DEPTH"));
+		if (depth >= 100 && depth <= 5000000)
+			g_maxCallDepth = depth;
+	}
 	std::ifstream file(path, std::ios::binary);
 	std::error_code isDirEc;
 	if (!file || std::filesystem::is_directory(p, isDirEc)) {

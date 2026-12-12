@@ -411,8 +411,8 @@ bool coerceToType(Value &v, ValueType want) {
 	return true;
 }
 void VM::callValue(Value callee, int argCount, int line, int col) {
-	if (frames.size() >= 20000) // same limit as OP_CALL: methods and constructors go through here too
-		throw RecursionError("Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.", line, col);
+	if ((long)frames.size() >= g_maxCallDepth) // same limit as OP_CALL: methods and constructors go through here too
+		throw RecursionError(recursionText(), line, col);
 		FunctionObject *function = nullptr;
 		NativeFunctionObject *nativeObj = nullptr;
 		if (callee.type == ValueType::CLASS) { // reached through a module's dict (`mod.Box(1)`); OP_CALL builds instances inline

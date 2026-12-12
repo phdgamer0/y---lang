@@ -19,6 +19,7 @@
 extern "C" const int YS_RC_MARKER = 0;
 
 namespace ys {
+long max_depth = [] { const char *e = std::getenv("YMM_MAX_DEPTH"); long n = e ? std::atol(e) : 0; return n > 0 ? n : 20000L; }();
 long depth = 1;
 static std::string gScript = "program.ymm";
 
@@ -90,7 +91,7 @@ void warn_or_raise(const char *type, const std::string &msg, int line, int col) 
 [[noreturn]] void raise_none_call(const char *name, int line, int col) { raise("AttributeError", std::string("None() has no method '") + name + "'", line, col); }
 [[noreturn]] void raise_none_set(int line, int col) { raise("AttributeError", "Cannot set property on non-object", line, col); }
 [[noreturn]] void raise_recursion() {
-	raise("RecursionError", "Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.");
+	raise("RecursionError", "Maximum recursion depth exceeded (" + std::to_string(max_depth) + " nested calls). Check the base case of the recursive function.");
 }
 [[noreturn]] void raise_key(const std::string &key, bool del, int line, int col) {
 	raise("KeyError", del ? "Cannot delete key " + key + ": it is not in the dictionary" : "Key not found: " + key, line, col);

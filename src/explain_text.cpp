@@ -1254,7 +1254,9 @@ ymm says:
 
 How to fix:
 Give the function a case that returns without recursing, and move the arguments towards
-it. For very deep problems use a loop.
+it. For very deep problems use a loop, or raise the limit: `ymm --max-depth 100000 file.ymm`, a
+"max_call_depth" entry in ymm.json next to the program, or the environment variable
+YMM_MAX_DEPTH (compiled native programs read only YMM_MAX_DEPTH). The default is 20000.
     define function count(n): {
         if n >= 10: { return n }
         return count(n + 1)
