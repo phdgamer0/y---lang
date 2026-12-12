@@ -1,0 +1,16 @@
+#mode=strict
+~ the else branch of `is bigint` still holds a widened kind (uint16 ...): a uint8 slot, return or list needs `is uint8 as n` first
+define function ret8(const v: uint8 | bigint) -> uint8: {
+   return v
+}
+define function main() -> None: {
+   let b: uint8 | bigint = 200u8
+   b += 100
+   if b is bigint: {
+      println("big")
+   } else: {
+      let const z: uint8 = b
+      let const xs: list[uint8] = [b]
+      println(typeof(z), z, xs, ret8(b))
+   }
+}

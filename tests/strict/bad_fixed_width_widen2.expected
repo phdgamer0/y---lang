@@ -1,0 +1,23 @@
+error[S0017 type-mismatch]: cannot return from 'ret8': found uint16 | uint32 | uint64 | uint8 | bigint, expected uint8
+ --> bad_fixed_width_widen2.Y:4:11
+  |
+4 |    return v
+  |           ^ uint16 | uint32 | uint64 | uint8 | bigint
+  = help: the only implicit conversion is int to float (and int to bigint)
+
+error[S0017 type-mismatch]: cannot initialise 'z': found uint16 | uint32 | uint64 | uint8, expected uint8
+  --> bad_fixed_width_widen2.Y:12:28
+   |
+12 |       let const z: uint8 = b
+   |                            ^ uint16 | uint32 | uint64 | uint8
+   = help: the only implicit conversion is int to float (and int to bigint)
+
+error[S0017 type-mismatch]: cannot put this in a list[uint8]: found uint16 | uint32 | uint64 | uint8, expected uint8
+  --> bad_fixed_width_widen2.Y:13:36
+   |
+13 |       let const xs: list[uint8] = [b]
+   |                                    ^ uint16 | uint32 | uint64 | uint8
+   = help: the only implicit conversion is int to float (and int to bigint)
+
+error: could not compile bad_fixed_width_widen2.Y (3 errors)
+rc=1

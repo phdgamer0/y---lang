@@ -153,10 +153,14 @@ TypeP StrictTc::exprInner(Expr *e, TypeP expected) {
 		auto *n = static_cast<NumberExpr *>(e);
 		if (n->fw)
 			return tFixed(fwName(n->fw));
-		if (expected) // a plain literal takes the fixed-width type wanted here when its value fits (`let x: uint8 = 5`)
+		if (expected) { // a plain literal takes the fixed-width type wanted here when its value fits (`let x: uint8 = 5`); in a union the smallest kind that fits
+			TypeP best = nullptr;
 			for (TypeP alt : expected->k == TK::Union ? expected->args : std::vector<TypeP>{expected})
-				if (alt->k == TK::Fixed && fixedLiteralFits(n, alt->name, false))
-					return alt;
+				if (alt->k == TK::Fixed && fixedLiteralFits(n, alt->name, false) && (!best || fwBits(fwFromName(alt->name)) < fwBits(fwFromName(best->name))))
+					best = alt;
+			if (best)
+				return best;
+		}
 		if (n->isFloat)
 			return tFloat();
 		// an integer literal that does not fit 64 bits is a bigint
