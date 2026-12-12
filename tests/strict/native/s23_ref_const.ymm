@@ -1,0 +1,17 @@
+#mode=strict
+define function main() -> None: {
+   let const original : list[int] = [1, 2, 3]
+   let ref : list[int] = @original
+   println(ref, length(ref), ref[1])
+   try: { ref.append(5) } catch ConstError as e do: { println("through a reference:", e.message) }
+   let const k : int = 2
+   let cr : int = @k
+   let a : int = 1
+   let r : int = @a
+   println(isConst(a), isConst(k), isConst(r), isConst(cr), cr + 1)
+   try: { cr = 3 } catch ConstError as e do: { println(e.message) }
+   let const s : str = "ab"
+   let rs : str = @s
+   try: { rs.upper() } catch ConstError as e do: { println(e.message) }
+   println(s, original, k)
+}

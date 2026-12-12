@@ -1,0 +1,31 @@
+#mode=strict
+let counter : int = 10
+let alias : int = @counter
+define function larger(@a: int, @b: int) -> @int(): {
+   if a > b: return a
+   return b
+}
+define function pass_on(@a: int) -> int: { return @a }
+define function pass_list(@l: list[int]) -> list[int]: { return @l }
+define function bad() -> @int(): { let z : int = 5  return z }
+define function main() -> None: {
+   let x : int = 3
+   let y : int = 8
+   let r : int = larger(@x, @y)
+   r = 0
+   println(x, y, r)
+   let c : int = $larger(@x, @y)
+   c = 5
+   println(x, y, c)
+   println(pass_on(@x), x)
+   let p : int = pass_on(@x)
+   p = 77
+   println(x)
+   let l : list[int] = [1]
+   let m : list[int] = pass_list(@l)
+   m.append(2)
+   println(l)
+   alias += 1
+   println(counter, alias)
+   try: { let q : int = bad()  println(q) } catch OwnershipError as e do: { println("caught", e.message) }
+}

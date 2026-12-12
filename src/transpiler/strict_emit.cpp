@@ -301,6 +301,7 @@ struct VarInfo {
 	const char *refSink = nullptr; // a reference loop variable of a dict: the sink of a failed store (S_DVALS / S_DVALI); empty: S_ELEM
 	bool eref = false;	  // `let q = @l[i]` of a list the function shrinks or reorders (S20): a ys::ERef, read only by println / print / typeof, written by `q = v`
 	std::string gcnt;	  // a local scalar list that has such references: the C++ name of its generation counter (bumped after each statement in bumpAfter)
+	bool constRef = false; // S23: a reference to a const variable (or to an element of a const list): a write through it raises ConstError
 	double bound = INFINITY; // |value| never exceeds this (a range-loop variable the body does not assign)
 };
 
@@ -314,6 +315,7 @@ struct FnInfo {
 	CInfo *cls = nullptr;	// a method or constructor of this class
 	bool isCtor = false;
 	bool isVirtual = false;
+	bool retRef = false; // S23: the function hands back one of its reference parameters: the C++ function returns it by reference
 	bool wide = false; // an override group whose declared results differ (int / float / int | float): the C++ method returns ys::Num and a call site narrows it
 	std::string params;		// the C++ parameter list
 	std::vector<std::string> argNames; // the parameters' C++ names, in order (forwarding)
@@ -998,7 +1000,24 @@ public:
 	void prepFn(FnInfo &fi) {
 		FuncStmt *f = fi.f;
 		if (f->isCached) checkCached(f->params, f->retSty, !!fi.cls, f->line, f->col);
-		if (f->returnsRef) unsup("function returning a reference", f->line, f->col);
+		{ // S23: `return @p` / `return p` of a reference parameter gives the caller its variable; `return <local>` raises OwnershipError when it runs
+			bool atRet = false, paramRet = false, other = false;
+			visitStmts(f->body, [&](Stmt *st) {
+				if (st->type != StmtType::RETURN || !static_cast<ReturnStmt *>(st)->value) return;
+				Expr *v = static_cast<ReturnStmt *>(st)->value;
+				bool at = v->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(v)->mode == CopyMode::REF;
+				if (at) { atRet = true; v = static_cast<OwnershipExpr *>(v)->expr; }
+				bool isP = false;
+				if (v->type == ExprType::VAR) for (auto &p : f->params) if (p.name == static_cast<VarExpr *>(v)->name && p.mode == CopyMode::REF) isP = true;
+				if (isP) paramRet = true;
+				else if (v->type != ExprType::VAR && (f->returnsRef || at)) other = true;
+			}, [](Expr *) {});
+			if (f->returnsRef || atRet) {
+				K rk = fi.ret;
+				if (fi.cls || f->isCached || other || !(rk == K::I || rk == K::F || rk == K::B || rk == K::S || rk == K::LI || rk == K::LF || rk == K::LB) || bigT(f->retSty)) unsup("function returning a reference", f->line, f->col);
+				fi.retRef = paramRet;
+			}
+		}
 		if (fi.cls) { // methods: overrides with other result types, constructors (not probed)
 			bool b = bigT(f->retSty);
 			for (auto &p : f->params) b = b || bigT(p.sty);
@@ -1997,7 +2016,7 @@ public:
 		std::string sig;
 		if (fi.cls) sig = (fi.isCtor ? std::string("void") : fi.wide ? std::string("ys::Num") : cppK(fi.ret, fi.retTy)) + " C_" + fi.cls->name + "::" + fi.cpp + "(" + fi.params + ")";
 		else {
-			sig = std::string("static ") + cppK(fi.ret, fi.retTy) + " " + fi.cpp + "(" + fi.params + ")";
+			sig = std::string("static ") + cppK(fi.ret, fi.retTy) + (fi.retRef ? " &" : "") + " " + fi.cpp + "(" + fi.params + ")";
 			protos += sig + ";\n";
 		}
 		cur = &fi;
@@ -2270,6 +2289,21 @@ public:
 			}
 		}
 		if (l->value->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(l->value)->mode == CopyMode::REF) { aliasLet(l, out, global); return; }
+		if (l->value->type == ExprType::CALL && !global && cur && cur->f) { // S23: `let r = f(@x)` of a function that returns its reference parameter: r is that variable
+			auto *c = static_cast<CallExpr *>(l->value);
+			if (c->res && c->res->kind == Resolved::UserFunction && c->res->decl) {
+				auto it = fns.find(c->res->decl);
+				if (it != fns.end() && it->second.retRef) {
+					Em e = ex(c);
+					if (e.c.compare(0, 2, "({") == 0 || e.big || e.k != k || cppK(k, l->sty) != cppK(e.k, e.ty ? e.ty : l->sty)) unsup("function returning a reference called with computed arguments or into another type", l->line, l->col);
+					redeclNames.insert(l->name);
+					VarInfo &vi = declare(l->name, k, l->spec == nullptr, l->line, l->col, l->sty);
+					vi.isAlias = true; vi.aliasOk = true; vi.viaRef = l->spec == nullptr; vi.locked = vi.viaRef;
+					out += ind(1) + cppK(k, l->sty) + " &" + vi.cpp + " = " + e.c + ";\n";
+					return;
+				}
+			}
+		}
 		bool locked = l->spec == nullptr; // `:=`
 		if (locked && k == K::I) {
 			Em e = ex(l->value);
@@ -2515,6 +2549,27 @@ public:
 		}
 		out += ind(1) + (ek == K::B ? "ys::B8" : cppOf(ek)) + " &" + vi.cpp + " = ys::at(" + lv->cpp + ", " + idx.c + ", " + loc(ix) + ");\n";
 	}
+	// S23: the uses of a const reference that stay native: a scalar is read anywhere (a write raises ConstError, a reference to it is refused when passed on);
+	// a list or string is read through an index, length / println / print / typeof / isConst, or a method (an in-place one raises ConstError)
+	bool constRefUsesOk(const std::string &name, K k) {
+		if (!cur || !cur->f) return false;
+		bool ok = true;
+		std::set<Expr *> good;
+		visitStmts(cur->f->body, [&](Stmt *st) {
+			if (st->type == StmtType::ASSIGN) { auto *a = static_cast<AssignStmt *>(st); if (a->target->type == ExprType::VAR && static_cast<VarExpr *>(a->target)->name == name) { if (a->op != TokenType::ASSIGN) ok = false; good.insert(a->target); } }
+			else if (st->type == StmtType::MULTI_ASSIGN || st->type == StmtType::DELETE) ok = false;
+			else if (st->type == StmtType::FOR_EACH) { for (auto *c : static_cast<ForEachStmt *>(st)->collections) if (c->type == ExprType::VAR && static_cast<VarExpr *>(c)->name == name) ok = false; }
+		}, [&](Expr *x) {
+			if (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->expr->type == ExprType::VAR && static_cast<VarExpr *>(static_cast<OwnershipExpr *>(x)->expr)->name == name && static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF) ok = false;
+			if (x->type == ExprType::INDEX && static_cast<IndexExpr *>(x)->base->type == ExprType::VAR) good.insert(static_cast<IndexExpr *>(x)->base);
+			if (x->type == ExprType::CALL) { auto *c = static_cast<CallExpr *>(x); if (!c->callee && (c->name == "println" || c->name == "print" || c->name == "length" || c->name == "typeof" || c->name == "isConst")) for (auto *a : c->args) good.insert(a); }
+			if (x->type == ExprType::METHOD_CALL) { auto *m = static_cast<MethodCallExpr *>(x); good.insert(m->object); for (auto *a : m->args) if (effectful(a)) ok = false; }
+			if (x->type == ExprType::LAMBDA) ok = false;
+		});
+		bool scalar = k == K::I || k == K::F || k == K::B;
+		visitStmts(cur->f->body, [](Stmt *) {}, [&](Expr *x) { if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == name && !scalar && !good.count(x)) ok = false; });
+		return ok;
+	}
 	// S23: `let r = @obj.f` of a scalar / list field: r is the field's storage; it holds the object (a later `obj = ...` leaves r on the old object, as in the VM)
 	void fieldAlias(LetStmt *l, GetExpr *g, std::string &out) {
 		StaticRef sr;
@@ -2533,6 +2588,18 @@ public:
 	}
 	void aliasLet(LetStmt *l, std::string &out, bool global) {
 		auto *o = static_cast<OwnershipExpr *>(l->value);
+		if (global && o->expr->type == ExprType::VAR) { // S23: `let alias = @counter` at the top level of the file: a C++ reference bound where it is defined
+			const std::string &gn = static_cast<VarExpr *>(o->expr)->name;
+			VarInfo *gv = gn == "self" ? nullptr : find(gn);
+			K gk = kindOf(l->sty);
+			if (!gv || !gv->global || gv->dyn || gv->boxed || gv->eref || gv->isAlias || gv->bound != INFINITY || gk != gv->k || cppK(gk, l->sty) != cppK(gv->k, gv->ty) || !(gk == K::I || gk == K::F || gk == K::B || gk == K::S || gk == K::LI || gk == K::LF || gk == K::LB) || constNames.count(gn) || constNames.count(l->name) || gn == l->name) unsup("reference expression at the top level", l->line, l->col);
+			redeclNames.insert(gn); redeclNames.insert(l->name);
+			VarInfo &vi = declare(l->name, gk, l->spec == nullptr, l->line, l->col, gv->ty);
+			vi.isAlias = true; vi.aliasOk = false; vi.viaRef = l->spec == nullptr; vi.locked = vi.viaRef;
+			vi.boxed = false;
+			globals += "static " + cppK(gk, gv->ty) + " &" + vi.cpp + " = " + gv->cpp + ";\n";
+			return;
+		}
 		if (global || !cur || !cur->f) unsup("reference expression at the top level", l->line, l->col);
 		if (o->expr->type == ExprType::INDEX) { elemAlias(l, o, out); return; }
 		if (o->expr->type == ExprType::GET) { fieldAlias(l, static_cast<GetExpr *>(o->expr), out); return; }
@@ -2540,10 +2607,18 @@ public:
 		const std::string &xn = static_cast<VarExpr *>(o->expr)->name;
 		VarInfo *xv = xn == "self" ? nullptr : find(xn);
 		bool globalOk = xv && xv->global && !xv->dyn && (xv->k == K::I || xv->k == K::F || xv->k == K::B || xv->k == K::S || xv->k == K::LI || xv->k == K::LF || xv->k == K::LB || xv->k == K::G);
-		if (!xv || !(xv->aliasOk || globalOk) || xv->boxed || xv->bound != INFINITY) unsup("reference to this variable", l->line, l->col);
+		if (!xv || !(xv->aliasOk || globalOk) || xv->bound != INFINITY || (xv->boxed && xv->global)) unsup("reference to this variable", l->line, l->col);
 		K k = kindOf(l->sty);
 		if (k != xv->k || cppK(k, l->sty) != cppK(xv->k, xv->ty) || k == K::P || k == K::X || (l->sty && l->sty->k == TK::Union) || (xv->ty && xv->ty->k == TK::Union)) unsup("reference of this type", l->line, l->col);
-		if (constNames.count(xn) || constNames.count(l->name)) unsup("reference to or of a const variable", l->line, l->col);
+		bool xConst = false; // a variable declared `let const` exactly once: a reference to it is a const reference
+		if (constNames.count(xn)) {
+			auto bi = binds.find(xn);
+			if (anyLambda || bi == binds.end() || bi->second.n != 1 || bi->second.odd || !bi->second.isConst || xn == l->name) unsup("reference to or of a const variable", l->line, l->col);
+			xConst = true;
+		}
+		if (constNames.count(l->name)) unsup("reference to or of a const variable", l->line, l->col);
+		if (xv->constRef) xConst = true;
+		if (xConst && !constRefUsesOk(l->name, k)) unsup("reference to or of a const variable", l->line, l->col);
 		if (xn == l->name) unsup("a name of a reference declared more than once", l->line, l->col);
 		redeclNames.insert(xn);
 		redeclNames.insert(l->name);
@@ -2557,7 +2632,8 @@ public:
 		vi.viaRef = l->spec == nullptr;
 		vi.locked = vi.viaRef;
 		vi.lockedDecl = false;
-		out += ind(1) + cppK(copy.k, copy.ty) + " &" + vi.cpp + " = " + copy.cpp + ";\n";
+		vi.constRef = xConst;
+		out += ind(1) + (copy.boxed ? "std::shared_ptr<" + cppK(copy.k, copy.ty) + ">" : cppK(copy.k, copy.ty)) + " &" + vi.cpp + " = " + copy.cpp + ";\n";
 	}
 	void finishLet(const std::string &name, K k, bool locked, const std::string &val0, int line, int col, std::string &out, bool global, bool dyn = false, TypeP sty = nullptr) {
 		VarInfo &vi = declare(name, k, locked, line, col, sty);
@@ -2764,12 +2840,13 @@ public:
 				unsup("return of a variable or element that is not a number, bool or object inside try with finally (the VM returns the very object: the finally block's change shows in the result)", s->line, s->col);
 			if (!fins.empty() && (cur->wide || bigT(cur->retTy))) unsup("return of this result type inside try with finally", s->line, s->col);
 			if (cur->ret == K::N) unsup("value returned from a None function", s->line, s->col);
-		if (r->value->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(r->value)->mode == CopyMode::REF) {
+		if ((r->value->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(r->value)->mode == CopyMode::REF) || (cur->f->returnsRef && r->value->type == ExprType::VAR)) {
 			// `return @x` of a local variable or a by-value parameter: the VM raises OwnershipError when the return runs
-			Expr *rx = static_cast<OwnershipExpr *>(r->value)->expr;
+			Expr *rx = r->value->type == ExprType::OWNERSHIP ? static_cast<OwnershipExpr *>(r->value)->expr : r->value;
 			VarInfo *rv = rx->type == ExprType::VAR ? find(static_cast<VarExpr *>(rx)->name) : nullptr;
 			bool refParam = false;
 			if (rv) for (auto &p : cur->f->params) if (p.name == static_cast<VarExpr *>(rx)->name && p.mode == CopyMode::REF) refParam = true;
+			if (refParam && cur->retRef && fins.empty() && rv->k == cur->ret && !rv->boxed && !rv->dyn && cppK(rv->k, rv->ty) == cppK(cur->ret, cur->retTy)) { out += I + "return " + rv->cpp + ";\n"; return; }
 			if (!rv || rv->global || rv->isAlias || refParam || !rv->aliasOk || !fins.empty()) unsup("function returning a reference", s->line, s->col);
 			out += I + "ys::raise(\"OwnershipError\", \"Cannot return a reference to a local variable\", " + std::to_string(s->line) + ", " + std::to_string(s->col) + ");\n";
 			return;
@@ -3117,6 +3194,10 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		VarInfo *vi = find(v->name);
 		if (!vi) unsup("assignment to an unknown name", a->line, a->col);
 		K k = vi->k;
+		if (vi->constRef) { // S23
+			if (a->op != TokenType::ASSIGN) unsup("compound assignment to a const reference", a->line, a->col);
+			return "ys::raise(\"ConstError\", \"Cannot assign to const reference\", " + std::to_string(a->line) + ", " + std::to_string(a->col) + ")";
+		}
 		if (vi->eref && a->op != TokenType::ASSIGN) unsup("compound assignment to a reference that can die", a->line, a->col);
 		Sink sk{vi->refElem ? (vi->refSink ? vi->refSink : "ys::S_ELEM") : vi->viaRef && (vi->isAlias || a->op == TokenType::ASSIGN) ? "ys::S_LOCKREF" : vi->viaRef ? "ys::S_LOCKED" : vi->locked || vi->lockedDecl ? "ys::S_LOCKED" : "ys::S_TYPED", vi->refElem ? std::string() : v->name, a->line, a->col};
 		if (vi->typedBig) { // a declared bigint: any int or BigInt is stored as it is
@@ -3186,6 +3267,8 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 				return;
 			}
 		}
+		{ Expr *root = tg; while (root && (root->type == ExprType::INDEX || root->type == ExprType::GET)) root = root->type == ExprType::INDEX ? static_cast<IndexExpr *>(root)->base : static_cast<GetExpr *>(root)->object;
+		  if (tg->type != ExprType::VAR && root && root->type == ExprType::VAR) { VarInfo *rv0 = find(static_cast<VarExpr *>(root)->name); if (rv0 && rv0->constRef) unsup("store through a const reference", a->line, a->col); } }
 		if (tg->type == ExprType::VAR && !(a->op != TokenType::ASSIGN && tg->sty && kindOf(tg->sty) == K::O)) {
 			out += I + varAssignExpr(a) + ";\n";
 			return;
@@ -5289,6 +5372,7 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 				}
 				if (constNames.count(static_cast<VarExpr *>(x)->name)) unsup("a const variable passed with @ (the VM raises ConstError)", line, col);
 				VarInfo *vi = find(static_cast<VarExpr *>(x)->name);
+				if (vi && vi->constRef) unsup("a const reference passed with @ (the VM raises ConstError)", line, col);
 				if (!vi || vi->k != ar.want) unsup("reference argument of another type", line, col);
 				if (vi->k == K::P) unsup("reference argument of an optional type (the checker's narrowing would not hold)", line, col);
 				if (vi->boxed) unsup("reference argument that is put in a list", line, col);
@@ -5763,6 +5847,7 @@ Em Emitter::callExpr(CallExpr *c) {
 			const std::string &vn = static_cast<VarExpr *>(c->args[0])->name;
 			auto it = binds.find(vn);
 			if (anyLambda || it == binds.end() || it->second.n != 1 || it->second.odd) unsup(n + " of a name that is not bound exactly once by a let, a parameter or a loop variable", c->line, c->col);
+			if (n == "isConst") if (VarInfo *cv = find(vn)) if (cv->constRef) return Em{"true", K::B};
 			return Em{(n == "isConst" ? it->second.isConst : it->second.locked) ? "true" : "false", K::B};
 		}
 		if (n == "exit") { // the VM leaves at once: no finally block runs, the status is the argument (0..255, else ValueError); an object with __destruct__ keeps the file refused (checkDestructors)
@@ -5895,6 +5980,20 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		return libCall(m->res->owner, m->res->name, m->args, m->sty, m->line, m->col);
 	}
 	if (m->res->kind != Resolved::BuiltinMethod) unsup("method call kind", m->line, m->col);
+	if (m->object->type == ExprType::VAR && m->res && !m->res->sig.empty()) { // S23: a method that changes a const reference raises ConstError
+		VarInfo *cr = find(static_cast<VarExpr *>(m->object)->name);
+		if (cr && cr->constRef) {
+			bool inPlace = m->res->sig[0] == '!' || (m->object->sty && m->object->sty->k == TK::Str && m->sty && m->sty->k == TK::Str && !(!m->args.empty() && m->args[0]->type == ExprType::BOOL && !static_cast<BoolExpr *>(m->args[0])->value));
+			if (inPlace) {
+				K rk2 = m->sty ? kindOf(m->sty) : K::N;
+				std::string rz = "ys::raise(\"ConstError\", " + quote("Cannot call mutating method '" + m->method + "' on const object") + ", " + std::to_string(m->line) + ", " + std::to_string(m->col) + ")";
+				if (rk2 == K::N) return Em{rz, K::N};
+				if (rk2 == K::S || rk2 == K::LI || rk2 == K::LF || rk2 == K::LB || rk2 == K::G || rk2 == K::I || rk2 == K::F || rk2 == K::B)
+					return Em{"ys::raise_v<" + cppK(rk2, m->sty) + ">" + rz.substr(9), rk2, false, m->sty}; // never returns; the value is discarded or the program ends first
+				unsup("in-place method on a const reference with a result", m->line, m->col);
+			}
+		}
+	}
 	if (m->res && !m->res->sig.empty() && m->res->sig[0] == '!' && m->object->type == ExprType::VAR && constNames.count(static_cast<VarExpr *>(m->object)->name)) unsup("in-place method on a const variable (the VM raises ConstError)", m->line, m->col);
 	if (m->object->sty && m->object->sty->k == TK::Str && m->sty && m->sty->k == TK::Str && m->object->type == ExprType::VAR && constNames.count(static_cast<VarExpr *>(m->object)->name) && !(!m->args.empty() && m->args[0]->type == ExprType::BOOL && !static_cast<BoolExpr *>(m->args[0])->value))
 		unsup("string method on a const variable that is not a copy (most string methods work in place and the VM raises ConstError)", m->line, m->col);

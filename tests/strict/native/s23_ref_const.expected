@@ -1,0 +1,8 @@
+[1, 2, 3] 3 2
+through a reference: Cannot call mutating method 'append' on const object
+false true false true 3
+Cannot assign to const reference
+Cannot call mutating method 'upper' on const object
+ab [1, 2, 3] 2
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1,0 +1,26 @@
+warning[W0001 unused-variable]: 'p' is never read
+  --> s23_ref_return.Y:21:8
+   |
+21 |    let p : int = pass_on(@x)
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+
+warning[W0044 never-changed]: 'q' is never changed
+  --> s23_ref_return.Y:30:15
+   |
+30 |    try: { let q : int = bad()  println(q) } catch OwnershipError as e do: { println("caught", e.message) }
+   |               ^ only read
+   = help: a variable that is only read can be `let const q = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const q`
+30 ~    try: { let const q : int = bad()  println(q) } catch OwnershipError as e do: { println("caught", e.message) }
+
+warning: s23_ref_return.Y (2 warnings)
+3 0 0
+3 0 5
+3 3
+77
+[1, 2]
+11 11
+caught Cannot return a reference to a local variable
+Program finished successfully in X seconds with code 0
+rc=0

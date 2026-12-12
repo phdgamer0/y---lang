@@ -68,6 +68,7 @@ struct Error {
 	int col() const;
 };
 [[noreturn]] void raise(const char *type, const std::string &msg, int line = 0, int col = 0);
+template <class T> T raise_v(const char *type, const std::string &msg, int line = 0, int col = 0) { raise(type, msg, line, col); } // an expression of type T that raises
 [[noreturn]] void rethrow(const Error &e);
 // S16: `throw Warning, "m"`: a handler of an active try that takes it gets it, else it is shown on stderr and execution goes on (the VM looks at the try blocks of every frame)
 extern std::vector<const std::vector<const char *> *> try_regs;
