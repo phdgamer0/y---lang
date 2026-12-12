@@ -244,10 +244,31 @@ def cached(env, key):
     return None
 
 
+def core_lib_name():
+    """the y-- core library next to ymm: shared on Linux/macOS, static on Windows (CMakeLists.txt)"""
+    return {"darwin": "libylang_core.dylib", "win32": "libylang_core.a", "cygwin": "libylang_core.a", "msys": "libylang_core.a"}.get(sys.platform, "libylang_core.so")
+
+
+def link_flags(env):
+    if sys.platform == "darwin":
+        return ["-Wl,-rpath," + env.libdir]  # no -no-pie / -rdynamic / -Wl,-s there
+    if sys.platform in ("win32", "cygwin", "msys"):
+        return ["-Wl,-s"]
+    return ["-no-pie", "-rdynamic", "-Wl,-s", "-Wl,-rpath," + env.libdir]
+
+
+def link_libs():
+    if sys.platform == "darwin":
+        return []  # dlopen/dlsym live in libSystem; there is no librt
+    if sys.platform in ("win32", "cygwin", "msys"):
+        return ["-pthread"]
+    return ["-ldl", "-lrt"]
+
+
 def run_compiler(env, cpp_path, out, timeout):
     """-> (exit status or None on timeout, stderr)."""
     cmd = (["c++"] + env.flags + ["-I" + env.pch_dir, "-include", "pch.hpp", "-pipe", cpp_path, "-o", out,  # -pipe: no assembler temp file on disk
-            "-no-pie", "-rdynamic", "-Wl,-s", "-Wl,-rpath," + env.libdir] + env.extra_obj + [os.path.join(env.libdir, "libylang_core.so"), "-lm", "-ldl", "-lrt"])
+            ] + link_flags(env) + env.extra_obj + [os.path.join(env.libdir, core_lib_name()), "-lm"] + link_libs())
     with SLOTS:
         proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=dict(os.environ, TMPDIR=env.tmp), start_new_session=True)
         try:

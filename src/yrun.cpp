@@ -297,6 +297,16 @@ static int fixCommand(const std::string &path, bool dryRun) {
 // `ymm -t` without the source tree: the headers and the core library are looked for next to the executable first
 // (`<exe dir>/../include` or `<exe dir>/include`; `<exe dir>` or `<exe dir>/../lib`, as `cmake --install` lays them out).
 // YMM_TEST_NO_SOURCE_TREE=1 makes the compiled-in build paths unusable (a test hook).
+// the core library next to ymm: shared on Linux/macOS, static on Windows (see CMakeLists.txt)
+static const char *coreLibName() {
+#if defined(_WIN32)
+	return "libylang_core.a";
+#elif defined(__APPLE__)
+	return "libylang_core.dylib";
+#else
+	return "libylang_core.so";
+#endif
+}
 static bool installedLayout(const char *argv0, std::filesystem::path &inc, std::filesystem::path &lib) {
 	namespace fs = std::filesystem;
 	std::error_code ec;
@@ -306,7 +316,7 @@ static bool installedLayout(const char *argv0, std::filesystem::path &inc, std::
 	for (const fs::path &i : {dir / ".." / "include", dir / "include"})
 		if (fs::exists(i / "ylang" / "transpiler_runtime.hpp", ec)) { inc = fs::weakly_canonical(i, ec); break; }
 	for (const fs::path &l : {dir, dir / ".." / "lib"})
-		if (fs::exists(l / "libylang_core.so", ec)) { lib = fs::weakly_canonical(l, ec); break; }
+		if (fs::exists(l / coreLibName(), ec)) { lib = fs::weakly_canonical(l, ec); break; }
 	return !inc.empty() && !lib.empty();
 }
 static bool sourceTreeUsable() {
@@ -710,7 +720,19 @@ int main(int argc, char *argv[]) {
 				const char *cxx = getenv("CXX");
 				std::cout << "Successfully transpiled C++ code to " << outCpp.string() << "\nCompiling with " << (cxx ? cxx : "c++") << " (linking y-- core from " << instLib.string() << ")...\n";
 				std::vector<std::string> cmd = {cxx ? cxx : "c++", "-std=c++17", "-O3", "-w", "-fPIE", "-DYLANG_NO_HEAVY_INCLUDES", "-I" + (instInc / "ylang").string(), "-I" + instInc.string(),
-					outCpp.string(), "-o", outBinPath.string(), "-no-pie", "-rdynamic", "-pthread", "-Wl,-rpath," + instLib.string(), (instLib / "libylang_core.so").string(), "-lm", "-ldl", "-lrt"};
+					outCpp.string(), "-o", outBinPath.string(), "-pthread"};
+#if defined(__linux__)
+				for (const char *f : {"-no-pie", "-rdynamic"}) cmd.push_back(f);
+#endif
+#if !defined(_WIN32)
+				cmd.push_back("-Wl,-rpath," + instLib.string());
+#endif
+				cmd.push_back((instLib / coreLibName()).string());
+				cmd.push_back("-lm");
+#if defined(__linux__)
+				cmd.push_back("-ldl");
+				cmd.push_back("-lrt");
+#endif
 				if (runArgv(cmd, true) != 0) {
 					std::cerr << "C++ compilation of the transpiled code failed (run this to see the errors: " << joinArgs(cmd) << ")\n";
 					return 1;
@@ -719,7 +741,7 @@ int main(int argc, char *argv[]) {
 				return 0;
 			}
 			if (!sourceTreeUsable()) {
-				std::cerr << "error: `ymm -t` needs the y-- headers and libylang_core.so next to the executable (<exe dir>/../include/ylang and <exe dir> or <exe dir>/../lib; `cmake --install` puts them there) or the source tree ymm was built from\n";
+				std::cerr << "error: `ymm -t` needs the y-- headers and the y-- core library (libylang_core) next to the executable (<exe dir>/../include/ylang and <exe dir> or <exe dir>/../lib; `cmake --install` puts them there) or the source tree ymm was built from\n";
 				return 1;
 			}
 			// the cached transpiled_bin target always builds this one file, so runs take a lock: write, build and copy happen under it
