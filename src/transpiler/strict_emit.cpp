@@ -2251,6 +2251,24 @@ public:
 		K k = kindOf(l->sty);
 		if (k == K::X || k == K::N) unsup("variable type " + (l->sty ? l->sty->str() : std::string("?")), l->line, l->col);
 		if (!l->value) unsup("declaration without a value", l->line, l->col);
+		if (l->value->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(l->value)->mode == CopyMode::DEEP) { // `$@x` copies the value of x
+			auto *dv = static_cast<OwnershipExpr *>(l->value);
+			if (dv->expr->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(dv->expr)->mode == CopyMode::REF && static_cast<OwnershipExpr *>(dv->expr)->expr->type == ExprType::VAR) dv->expr = static_cast<OwnershipExpr *>(dv->expr)->expr;
+		}
+		if (l->value->type == ExprType::TUPLE && (k == K::T) && !global) { // S23: the VM refuses a reference into a tuple when the tuple is built
+			auto &els = static_cast<TupleExpr *>(l->value)->elements;
+			bool hasRef = false, simple = true;
+			for (Expr *e : els) {
+				if (e->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(e)->mode == CopyMode::REF) { hasRef = true; break; }
+				if (!(e->type == ExprType::NUMBER || e->type == ExprType::STRING || e->type == ExprType::BOOL || e->type == ExprType::VAR)) simple = false;
+			}
+			if (hasRef) {
+				if (!simple) unsup("reference expression", l->line, l->col);
+				out += ind(1) + "ys::raise(\"OwnershipError\", \"Cannot take a reference into a tuple (tuple elements cannot be referenced)\", " + std::to_string(l->line) + ", " + std::to_string(l->col) + ");\n";
+				finishLet(l->name, k, l->spec == nullptr, cppT(l->sty) + "{}", l->line, l->col, out, false, false, l->sty);
+				return;
+			}
+		}
 		if (l->value->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(l->value)->mode == CopyMode::REF) { aliasLet(l, out, global); return; }
 		bool locked = l->spec == nullptr; // `:=`
 		if (locked && k == K::I) {
@@ -2497,10 +2515,27 @@ public:
 		}
 		out += ind(1) + (ek == K::B ? "ys::B8" : cppOf(ek)) + " &" + vi.cpp + " = ys::at(" + lv->cpp + ", " + idx.c + ", " + loc(ix) + ");\n";
 	}
+	// S23: `let r = @obj.f` of a scalar / list field: r is the field's storage; it holds the object (a later `obj = ...` leaves r on the old object, as in the VM)
+	void fieldAlias(LetStmt *l, GetExpr *g, std::string &out) {
+		StaticRef sr;
+		K fk = kindOf(g->sty);
+		if (staticRefOf(g, sr) || !g->object->sty || !classOfType(g->object->sty) || g->object->type != ExprType::VAR || mayBeNull(g->object)) unsup("reference to a field of this object", l->line, l->col);
+		if (!(fk == K::I || fk == K::F || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB) || bigT(g->sty) || kindOf(l->sty) != fk || cppK(fk, l->sty) != cppK(fk, g->sty) || constNames.count(l->name)) unsup("reference of this type", l->line, l->col);
+		for (CInfo *ci : classOrder) for (FuncStmt *m : ci->methods) if (m->name == "__destruct__") unsup("reference to a field in a program with destructors (the reference would keep the object alive)", l->line, l->col);
+		std::string keep = tmp();
+		out += ind(1) + "auto " + keep + " = " + ex(g->object).c + ";\n";
+		redeclNames.insert(l->name);
+		VarInfo &vi = declare(l->name, fk, l->spec == nullptr, l->line, l->col, g->sty);
+		vi.isAlias = true;
+		vi.aliasOk = true;
+		vi.viaRef = l->spec == nullptr;
+		out += ind(1) + cppK(fk, g->sty) + " &" + vi.cpp + " = " + keep + "->f_" + g->name + ";\n";
+	}
 	void aliasLet(LetStmt *l, std::string &out, bool global) {
 		auto *o = static_cast<OwnershipExpr *>(l->value);
 		if (global || !cur || !cur->f) unsup("reference expression at the top level", l->line, l->col);
 		if (o->expr->type == ExprType::INDEX) { elemAlias(l, o, out); return; }
+		if (o->expr->type == ExprType::GET) { fieldAlias(l, static_cast<GetExpr *>(o->expr), out); return; }
 		if (o->expr->type != ExprType::VAR) unsup("reference expression", l->line, l->col);
 		const std::string &xn = static_cast<VarExpr *>(o->expr)->name;
 		VarInfo *xv = xn == "self" ? nullptr : find(xn);
@@ -2547,6 +2582,21 @@ public:
 		}
 	}
 	void multiLet(MultiLetStmt *l, std::string &out, bool global) {
+		if (!l->unpack && l->names.size() == l->values.size() && !l->values.empty()) { // S23: `let a, b := @x, @l[0]`: one reference variable per name
+			bool allRef = true;
+			for (Expr *v : l->values) if (!(v && v->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(v)->mode == CopyMode::REF)) allRef = false;
+			if (allRef && l->stys.size() == l->names.size()) {
+				for (size_t i = 0; i < l->names.size(); i++) {
+					LetStmt one(l->names[i], l->values[i], l->isConsts.size() > i && l->isConsts[i], l->isLocked, AccessLevel::PUBLIC);
+					one.line = l->line; one.col = l->col;
+					one.spec = l->specs.size() > i ? l->specs[i] : nullptr;
+					one.sty = l->stys[i];
+					letNow = &one;
+					aliasLet(&one, out, global);
+				}
+				return;
+			}
+		}
 		if (l->unpack) { // `let a, b = t`: one tuple value, one name per element
 			if (l->values.empty() || !l->values[0]) unsup("tuple unpacking shape", l->line, l->col);
 			Em t = ex(l->values[0]);
@@ -4061,6 +4111,13 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 }
 
 Em Emitter::binExpr(BinExpr *b) {
+	// S23: an operand written `@a` is the value of a (scalar variable): `@a + 1`, `-@a`, `@a === 1`
+	for (Expr **opd : {&b->left, &b->right})
+		if (*opd && (*opd)->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(*opd)->mode == CopyMode::REF) {
+			Expr *in = static_cast<OwnershipExpr *>(*opd)->expr;
+			K ik = in->sty ? kindOf(in->sty) : K::X;
+			if (in->type == ExprType::VAR && (ik == K::I || ik == K::F || ik == K::B) && !bigT(in->sty)) *opd = in;
+		}
 	if ((!b->left || b->unary) && b->res && b->res->kind == Resolved::Magic) {
 		auto it = fns.find(b->res->decl);
 		if (it == fns.end() || !it->second.cls || !classOfType(b->right->sty)) unsup("operator method outside the file", b->line, b->col);
