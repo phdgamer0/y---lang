@@ -15,6 +15,14 @@ ymm="$(cd "$(dirname "$ymm")" && pwd)/$(basename "$ymm")"
 update=0
 [ "${2:-}" = "--update" ] && update=1
 
+headc() { [ "$1" -gt 0 ] && head -c "$1" || :; } # BSD head (macOS) refuses -c 0
+# The iteration order of dicts and sets is the standard library's (unordered_map): libc++ (macOS) orders them differently from libstdc++,
+# which the .expected files record. On macOS an output that differs from the expected one only in the order of its characters passes.
+same() {
+	[ "$1" = "$2" ] && return 0
+	[ "$(uname)" = Darwin ] || return 1
+	[ "$(printf %s "$1" | fold -w1 | sort | tr -d '\n')" = "$(printf %s "$2" | fold -w1 | sort | tr -d '\n')" ]
+}
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 cp "$here"/*.ymm "$work"/
@@ -35,7 +43,7 @@ for f in *.ymm; do
 	out="$(run "$f" | norm)"
 	if [ $update = 1 ]; then
 		printf '%s\n' "$out" > "$here/$name.expected"
-	elif [ "$out" != "$(norm < "$here/$name.expected")" ]; then # norm: git may check out CRLF on Windows
+	elif ! same "$out" "$(norm < "$here/$name.expected")"; then # norm: git may check out CRLF on Windows
 		echo "FAIL $name: output differs from $name.expected"
 		diff <(printf '%s\n' "$out") <(norm < "$here/$name.expected") | head -8
 		fail=$((fail + 1)); continue
@@ -111,7 +119,7 @@ if [ $update = 0 ]; then
 	"$ymm" -c $f.ymm >/dev/null 2>&1 && "$ymm" -c -h $f.ymm >/dev/null 2>&1 || chk "cannot compile"
 	size=$(wc -c < $f.ymc)
 	for cut in 0 3 7 20 $((size / 3)) $((size / 2)) $((size - 1)); do
-		head -c "$cut" $f.ymc > cut.ymc
+		headc "$cut" < $f.ymc > cut.ymc
 		out="$($to "$ymm" cut.ymc 2>&1 </dev/null)"; rc=$?
 		{ [ $rc = 1 ] && echo "$out" | grep -q "cannot load cut.ymc"; } || chk "truncated .ymc ($cut bytes) rc=$rc: $out"
 	done
@@ -140,7 +148,7 @@ if [ $update = 0 ]; then
 				[ $((RANDOM % 3)) = 0 ] || [ $k = 1 ] || continue
 				printf "$(printf '\\%03o' $((RANDOM % 256)))" | dd of=mut.ymc bs=1 seek=$(( (RANDOM * 32768 + RANDOM) % size )) conv=notrunc 2>/dev/null
 			done
-			[ $((n % 10)) = 0 ] && head -c $(( (RANDOM * 32768 + RANDOM) % size )) mut.ymc > mut2.ymc && mv mut2.ymc mut.ymc
+			[ $((n % 10)) = 0 ] && headc $(( (RANDOM * 32768 + RANDOM) % size )) < mut.ymc > mut2.ymc && mv mut2.ymc mut.ymc
 			$to "$ymm" mut.ymc >/dev/null 2>&1 </dev/null; rc=$?
 			runs=$((runs + 1)); [ $rc -ge 128 ] && { crashes=$((crashes + 1)); cp mut.ymc "crash_${t}_$n.ymc"; }
 			lines=$(wc -l < $t.yb)

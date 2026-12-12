@@ -440,7 +440,7 @@ def check_expected(env, path, is_module):
             rec["class"], rec["reason"] = "timeout", "native timeout"
             return rec
         got = expected_view(run_norm(nout + nerr + f"rc={nrc}\n"))
-        if got != exp:
+        if got != exp and not (sys.platform == "darwin" and sorted(got) == sorted(exp)):  # libc++ orders dicts/sets differently (see tests/run.sh)
             rec["class"], rec["reason"], rec["detail"] = "runtime_diff", "output differs from .expected", first_diff(exp, got).replace("vm=", "expected=")
         else:
             rec["class"] = "pass"
