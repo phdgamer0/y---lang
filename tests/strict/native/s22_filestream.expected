@@ -1,0 +1,24 @@
+true file
+line 0
+line 1
+line 2
+
+["line 0", "line 1", "line 2"] ["line 0
+", "line 1
+", "line 2
+"]
+line 0
+line 1
+line 2
+from scoped
+
+via g 5
+false true
+instance Cannot perform operation on closed file -3300400
+Cannot perform operation on closed file
+Cannot perform operation on closed file
+0 0
+421.5true
+Open failed: Cannot find or open file: s22_fs_scratch/missing.txt
+Program finished successfully in X seconds with code 0
+rc=0
