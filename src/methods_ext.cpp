@@ -214,6 +214,7 @@ bool extDispatch(Interpreter &in, MethodCallExpr *m, Value &target, bool cv, Val
 	case ValueType::STRING: t = &extStringTable(); break;
 	case ValueType::DICT: t = &extDictTable(); break;
 	case ValueType::SET: t = &extSetTable(); break;
+	case ValueType::FILE: t = &extFileTable(); break;
 	case ValueType::INT:
 	case ValueType::BIGINT:
 	case ValueType::FLOAT: t = &extNumberTable(); break;
@@ -237,7 +238,7 @@ const vector<string> &extMethodNames(const string &kind) {
 	auto it = cache.find(kind);
 	if (it != cache.end())
 		return it->second;
-	const XTable *t = kind == "list" ? &extListTable() : kind == "tuple" ? &extTupleTable() : kind == "string" ? &extStringTable() : kind == "dict" ? &extDictTable() : kind == "set" ? &extSetTable() : kind == "int" ? &extNumberTable() : nullptr;
+	const XTable *t = kind == "list" ? &extListTable() : kind == "tuple" ? &extTupleTable() : kind == "string" ? &extStringTable() : kind == "dict" ? &extDictTable() : kind == "set" ? &extSetTable() : kind == "int" ? &extNumberTable() : kind == "file" ? &extFileTable() : nullptr;
 	vector<string> names;
 	if (t)
 		for (auto &p : *t)

@@ -1989,6 +1989,10 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		if (!f->isOpen && m->method != "IsOpen" && m->method != "Close") // closing twice is harmless
 			throw FileClosedError("Cannot perform operation on closed file",
 				m->line, m->col);
+		// a handle opened with Direction.READ / WRITE only does what it was opened for
+		if (f->isOpen && ((!f->canRead && (m->method == "Read" || m->method == "ReadLines")) || (!f->canWrite && (m->method == "Write" || m->method == "Clear"))))
+			throw PermissionError(string("file was not opened for ") + (f->canRead ? "writing" : "reading") + ": " + f->path, m->line, m->col)
+				.help(f->canRead ? "open it with Direction.WRITE or Direction.READ_WRITE" : "open it with Direction.READ or Direction.READ_WRITE");
 		if (m->method == "IsOpen") {
 			if (!m->args.empty())
 				error("IsOpen() takes no arguments", "ArgumentError");
@@ -2043,7 +2047,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			vector<Value> lines;
 			string line;
 			while (std::getline(f->stream, line)) {
-				if (!line.empty() && line.back() == '\r')
+				if (!f->binary && !line.empty() && line.back() == '\r')
 					line.pop_back();
 				if (includeN && !f->stream.eof()) // the last line has no newline to show when the file has none
 					line += "\n";

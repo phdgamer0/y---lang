@@ -850,6 +850,8 @@ void Interpreter::registerBuiltins() {
 			return Value::Int(d->items.size());
 		} else if (v.type == ValueType::PAIRED) {
 			return Value::Int(static_cast<PairedObject *>(v.ref.get())->pairs.size());
+		} else if (v.type == ValueType::FILE) {
+			return Value::Int(fileSizeOf(static_cast<FileObject *>(v.ref.get()), l, c)); // size in bytes
 		} else if (v.type == ValueType::RANGE) {
 				return Value::Int(rangeLength(static_cast<RangeObject *>(v.ref.get())));
 		} else {

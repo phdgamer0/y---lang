@@ -1,0 +1,62 @@
+write: 14 14 14 14
+whence: 0 1 2
+seek: 4 4 two 9
+seek end: 9 three None true
+seek cur: 1 3 2 2
+rewind: None 0 false
+seek before start -> ValueError: file.Seek() cannot go before the start of the file (position -1)
+bad whence -> ValueError: file.Seek() whence must be FileStream.Whence.START, CURRENT or END
+seek type -> TypeError: file.Seek() needs an int for 'offset', got string()
+line: one 3
+line: two 3
+line: three 5
+keep: one
+ two
+ three None
+for: two
+for: three
+lines: 3
+bytes: [111, 110, 101] [] 3
+rest: 11 [] []
+write list: 4 18
+read back: [33, 34, 255, 0]
+raw: one true 15 true
+raw bytes: 4
+negative count -> ValueError: file.ReadRaw() needs a count of 0 or more, got -1
+negative bytes -> ValueError: file.ReadBytes() needs a count of 0 or more, got -1
+byte range -> ValueError: file.WriteBytes() needs bytes between 0 and 255, got 256
+byte type -> TypeError: file.WriteBytes() needs ints, got string() in the list
+bytes type -> TypeError: file.WriteBytes() needs a list of ints or a string, got int()
+overwrite: ONE
+truncate: 7 None 0 true
+truncate all: 0
+negative size -> ValueError: file.Truncate() needs a size of 0 or more, got -1
+write bytes on READ -> PermissionError: file was not opened for writing: fs_handle_work/a.txt
+truncate on READ -> PermissionError: file was not opened for writing: fs_handle_work/a.txt
+path: fs_handle_work/a.txt a.txt true
+perm: true true
+add: true
+remove: true
+too many bits -> ValueError: file.SetPermissions() needs permission bits between 0 and 0o7777, got 32767
+perm type -> TypeError: file.SetPermissions() needs an int for 'permissions', got string()
+names: OWNER_EXEC ALL
+mtime: true
+newer: true
+copy: fs_handle_work/copy.txt true true
+copy into dir: fs_handle_work/into/a.txt
+move: fs_handle_work/moved.txt fs_handle_work/moved.txt true false
+still usable: 2 3
+removed: false false
+after Remove -> FileClosedError: Cannot perform operation on closed file
+closed: false fs_handle_work/copy.txt false
+tell -> FileClosedError: Cannot perform operation on closed file
+readline -> FileClosedError: Cannot perform operation on closed file
+readbytes -> FileClosedError: Cannot perform operation on closed file
+seek -> FileClosedError: Cannot perform operation on closed file
+length -> FileClosedError: Cannot perform operation on closed file
+for -> FileClosedError: Cannot perform operation on closed file
+read -> FileClosedError: Cannot perform operation on closed file
+raii: buffered but never flushed or closed
+raii assign: second
+Program finished successfully in X seconds with code 0
+rc=0

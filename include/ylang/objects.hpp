@@ -369,16 +369,24 @@ struct FileObject : HeapObject {
 	std::fstream stream;
 	string path;
 	bool isOpen;
+	// FileStream.Open(path, flags...): what the handle may do. The old one-argument Open is read/write, binary stream, no flags.
+	std::ios::openmode mode = std::ios::in | std::ios::out | std::ios::binary;
+	long long flags = 0; // the FileStream flag bits it was opened with (0: opened the old way)
+	bool canRead = true, canWrite = true, append = false, binary = false;
 	FileObject(const string &p) : HeapObject(ValueType::FILE), path(p) {
-		stream.open(p, std::ios::in | std::ios::out | std::ios::binary);
+		stream.open(p, mode);
+		isOpen = stream.is_open();
+	}
+	FileObject(const string &p, std::ios::openmode m) : HeapObject(ValueType::FILE), path(p), mode(m) {
+		stream.open(p, mode);
 		isOpen = stream.is_open();
 	}
 	void Reset() {
 		stream.close();
-		stream.open(path, std::ios::in | std::ios::out | std::ios::binary |
-									std::ios::trunc);
+		stream.open(path, mode | std::ios::in | std::ios::out | std::ios::trunc);
 		isOpen = stream.is_open();
 	}
+	// RAII: the handle closes when its last reference dies, Close() is optional
 	~FileObject() {
 		if (isOpen)
 			stream.close();
@@ -1816,6 +1824,7 @@ struct Interpreter {
 	bool runInstanceMethod(const Value &v, const std::string &method, std::string &out, int l, int c);
 	void registerStdLib();
 	void registerIoModules();
+	void registerFileStreamModule();
 	void registerTimeModule();
 	void registerSerialModule();
 	void registerEventsModule();

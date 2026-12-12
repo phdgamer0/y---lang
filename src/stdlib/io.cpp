@@ -34,60 +34,7 @@ long long exitStatus(int raw) {
 } // namespace
 
 void Interpreter::registerIoModules() {
-	modules["FileStream"] = [](std::shared_ptr<Env> env, const vector<string> &symbols) {
-		auto moduleNamespace = std::make_shared<ClassObject>("FileStream");
-		moduleNamespace->mro.push_back(moduleNamespace.get());
-		auto define = [&](string name, NativeFunc f, const char *spec = nullptr) {
-			if (spec)
-				f = guardNative("FileStream." + name, spec, f);
-			moduleNamespace->staticFields[name] = Value::Native(f);
-			if (symbols.size() == 1 && symbols[0] == "*") {
-				env->set(name, Value::Native(f), true);
-				return;
-			}
-			for (const auto &s : symbols)
-				if (s == name) {
-					env->set(name, Value::Native(f), true);
-					break;
-				}
-		};
-		define("Open", [](const vector<Value> &args, int l, int c) {
-			if (args.size() != 1)
-				throw ArgumentError("Open() expects exactly 1 argument (path)", l,
-					c);
-			string path = valueToString(args[0]);
-			auto *fObj = new FileObject(path);
-			if (!fObj->isOpen) {
-				delete fObj;
-				throw FileNotFoundError("Cannot find or open file: " + path, l, c);
-			}
-			Value v;
-			v.type = ValueType::FILE;
-			v.ref = std::shared_ptr<HeapObject>(fObj);
-			return v;
-		}, "path:s");
-		define("SafeOpen", [](const vector<Value> &args, int l, int c) {
-			if (args.size() < 1 || args.size() > 2)
-				throw ArgumentError(
-					"SafeOpen() expects path and optional failure value", l, c);
-			string path = valueToString(args[0]);
-			Value failVal = (args.size() == 2) ? args[1] : Value::None();
-			auto *fObj = new FileObject(path);
-			if (!fObj->isOpen) {
-				delete fObj;
-				return failVal;
-			}
-			Value v;
-			v.type = ValueType::FILE;
-			v.ref = std::shared_ptr<HeapObject>(fObj);
-			return v;
-		}, "path:s, ?failure:a");
-		Value modVal;
-		modVal.type = ValueType::CLASS;
-		modVal.ref = moduleNamespace;
-		if (symbols.empty())
-			env->set("FileStream", modVal, true, true);
-	};
+	registerFileStreamModule(); // src/stdlib/filestream.cpp
 	modules["Os"] = [](std::shared_ptr<Env> env, const vector<string> &symbols) {
 		auto moduleNamespace = std::make_shared<ClassObject>("Os");
 		moduleNamespace->mro.push_back(moduleNamespace.get());
