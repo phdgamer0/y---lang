@@ -98,3 +98,82 @@ backends refuse a capture list with a reason (`tests/strict/refused/closure_capt
 unsupported construct).
 Tests: `tests/closures_capture*.ymm`, `tests/strict/ok_closure_capture.ymm`, `tests/strict/bad_capture_unknown.ymm`,
 `tests/strict/refused/closure_capture.ymm`.
+
+## Throw benchmarks (ruling 5)
+
+`perf stat -e instructions:u`, median of 3 runs, release build, base = `b7e58b3`, new = this branch (instructions in
+millions, task-clock in ms). `b_throw_depth` and `b_throw_instance` are new (`tests/transpile/bench/`); the others are
+no-throw controls to see the layout effect the audit warned about.
+
+| program | base instr | new instr | change | base ms | new ms |
+|---|---:|---:|---:|---:|---:|
+| b_trycatch | 18,372 | 1,921 | -89.5% | 1,219 | 192 |
+| b_throw_depth (throw 0 to 19 frames deep) | 2,772 | 304 | -89.0% | 189 | 31 |
+| b_throw_instance (`throw AppError(..)` and `throw KeyError, ".."`, finally) | 17,936 | 1,573 | -91.2% | 1,210 | 161 |
+| fib_untyped (control) | 3,905 | 4,053 | +3.8% | 308 | 350 |
+| method_calls (control) | 2,598 | 2,667 | +2.7% | 213 | 222 |
+| b_recobj (control) | 3,588 | 3,626 | +1.1% | 368 | 374 |
+| loop_sum_untyped (control) | 3,556 | 3,606 | +1.4% | 275 | 264 |
+| n_queens (control) | 3,569 | 3,579 | +0.3% | 303 | 306 |
+| b_listops (control) | 2,111 | 2,122 | +0.5% | 190 | 188 |
+| refs_call (control) | 7,625 | 7,504 | -1.6% | 638 | 637 |
+
+The call-heavy controls got 1 to 4% slower: the binder now clears the const flag of each argument (ruling 3, one more
+branch per argument) and the code moved. Not chased.
+
+## Programs whose output changes
+
+Found by running every program of `example programs/`, the book examples (`ch*`), and `tests/` with the base binary and the
+new one (5,157 programs, a second base run filters out programs with unstable output): 64 differ. 15 of them are new
+tests of the rulings. The rest:
+
+Ruling 2 (`-0.0`):
+- `book/examples/ch01/p4/e4.ymm`: `3 2 4 0.0 1e20 ...` becomes `3 2 4 -0.0 ...` (a negated zero in the fourth column)
+- `book/examples/ch01/p6/z2.ymm`: `0.0 0.0 -0.0 0.0 0.0 0.0 true true` becomes `-0.0 -0.0 -0.0 -0.0 -0.0 -0.0 true true`
+- `book/examples/ch15/p7/d/c08.ymm`: `inf 0.0 3` becomes `inf -0.0 3`
+- `book/examples/ch01/p6/z1.ymm`: same kind (a `0.0` that is the negation of zero prints `-0.0`)
+- `tests/strict/native/` (35 programs, only the sign of a zero changes; `.expected` updated): `float_basic`, `neg_zero`,
+  `print_forms`, `conversions`, `fuzzb_11_{0,1,2,10,14,16,19,21,22,26,27,35,40,43,45}`, `fuzzn_2_{3,8,14,16,18}`,
+  `fuzzn_3_{1,8,9,10,11,12}`, `fuzztup_2_{50,75,175,200,275,325}`
+- `tests/transpile/r16_neg_zero.ymm`: `0.0 0.0 0.0 0.0 0.0 0.0` becomes `-0.0 -0.0 -0.0 0.0 -0.0 0.0`
+
+Ruling 3 (const arguments; the programs are the tests written for the old rule, `.expected` updated; the old output
+was `... Cannot assign to const variable`, the new one is the value the callee computes):
+- `tests/transpile/r13_const_lock_args.ymm` (its header comment said the flag travels; rewritten), `r15_bigint_const`,
+  `r15_constargs`, `r15_constparam`, `r15_let_copy`, `r15_none_const`, `r16_comp_const`, `r16_ternary_const_arg`.
+  Example: `r15_constargs` line 5 `w6 Cannot assign to const variable` becomes `5`.
+
+Not caused by a ruling: `tests/transpile_todo/gc_cycle_destructor_timing.ymm` prints `true 199858` (base) and
+`true 199856` (new): its own header says the collector schedule differs between runs of the VM and native; the new
+`__closure` built-in is one more global object. `book/examples/ch13/h1.ymm` prints the path of the ymm binary.
+No program of `example programs/` changes. No book example changes because of ruling 1, 3, 4, 5 or 6.
+
+## Check results (final build, commit `3916575` plus the docs commit)
+
+| check | result |
+|---|---|
+| `tests/run.sh` (VM suite, `.ymc` and `.yb` round trips, transpile suite, strict suite, depth limit, example programs) | 259 passed, 0 failed (start value 250; +9 files: 6 closure/const/numeric tests, throw_direct, depth_limit, ...) |
+| `tests/transpile/run.sh` | 191 pass + 11 typed pass, 0 differences (start 189 + 11) |
+| `tests/strict/run.sh` (includes `refused/`, `native/`) | 191 passed, 0 failed (start 186) |
+| `scripts/strict_examples_check.py --all` | 3,870 rows, 0 verification failures |
+| `scripts/strict_native_all.py` | 0 differences; 2 programs skipped because their VM output is not deterministic (as before) |
+| quick strict fuzz (`checks_for_change.sh`, 60 each x 5 modes, seed 4242) | 300 pass, 0 differences |
+| full strict fuzz (`strict_fuzz.py` plain, --classes, --errors, --dicts, --tuples; seed 4242, 130 each, built natively and compared) | 650 pass, 0 differences (642 strict native, 8 old backend) |
+| corpus (`example programs` + book examples, `transpile_check.py`) | `{'pass': 3747, 'vm_skip': 88, 'module': 30, 'by_nature': 5}`, 0 differences (this worktree lacks 6 ignored programs) |
+| `ref_fuzz.py` seeds 1-300 (release, `.ymc`, `YMM_NO_FOLD=1`) | 300 programs, 0 crashes, 0 sanitizer reports, 0 differing |
+| `ref_oracle.py` seeds 1-300 | 300 programs, 0 violations |
+| `fold_fuzz.py` seeds 1-300 (release, no-fold, `.ymc`, no-fold `.ymc`) | 300 programs, 0 differing |
+| ASan+UBSan `tests/run.sh build/asan/ymm` (`YMM_NO_TRANSPILE=1 STRICT_NATIVE=0`, `ASAN_OPTIONS=detect_leaks=0`) | 256 passed, 2 failed: `bugfix3_runtime_values` (stack overflow of the native stack in nested `VM::run`) and `bugfix3_front_lints` (60 s timeout); both fail the same way on an ASan build of the base `b7e58b3`; no other sanitizer report |
+
+## Not verified
+
+- Intermediate commits are not built one by one: the per-ruling commits were cut from one working tree by hunk, the last
+  commit moves hunks that landed in the wrong place. Only the final tree was built and tested.
+- The fuzzers do not generate capture lists, `--max-depth`, or const arguments passed to callee-written parameters; the
+  ruling 3 and 6 coverage is the hand-written tests only.
+- Ruling 3 for sets and tuples passed by value was not probed.
+- `--max-depth` above a few hundred thousand was not run on the VM (the value stack reserves `26 * N` slots up front);
+  native programs with a large limit are bounded by their C stack.
+- The Windows path (`ymm.json` read, `std::getenv`) was not built.
+- ASan was not run with the native suites (they build C++ with the ASan `ymm`); the two ASan failures are pre-existing.
+- `ymm.json` is found by scanning the file for `"max_call_depth"`; a key of that name inside a string or comment would be read.
