@@ -5096,7 +5096,7 @@ Em Emitter::bindCall(FnInfo &fi, const std::vector<Expr *> &cargs, int line, int
 				bound[vIdx] = le;
 			}
 		}
-struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = false; std::string refName; };
+struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = false; std::string refName; std::string refDecl; };
 		std::vector<Arg> args(np);
 		for (size_t i = 0; i < np; i++) {
 			const ParamSpec &p = fd->params[i];
@@ -5137,9 +5137,58 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 				// measured: with a plain argument a scalar or string is a copy, a list / dict / set is shared by in-place changes but not by an assignment to the parameter
 				bool contParam = isList(ar.want) || ar.want == K::G || ar.want == K::D || ar.want == K::SE;
 				if (contParam && !reassigns(fd->body, p.name)) passRef = true;
-				if (fi.cls && !fi.isCtor && !passRef && !(x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF)) unsup("argument to a reference parameter that is not written with @", line, col);
-				if (x->type == ExprType::OWNERSHIP) x = static_cast<OwnershipExpr *>(x)->expr;
-				if (x->type != ExprType::VAR) unsup("reference argument that is not a variable", line, col);
+				bool atMark = x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF;
+				if (atMark) x = static_cast<OwnershipExpr *>(x)->expr;
+				bool scalarP = ar.want == K::I || ar.want == K::F || ar.want == K::S;
+				// S23: a plain argument of a method to an `@` scalar parameter, and any value that is not a place, is a copy: the callee changes a temporary
+				bool copyArg = !(x->type == ExprType::VAR || x->type == ExprType::INDEX || x->type == ExprType::GET) || (fi.cls && !fi.isCtor && !passRef && !atMark);
+				if (copyArg) {
+					if (!scalarP || bigT(p.sty)) {
+						if (fi.cls && !fi.isCtor && !passRef && !atMark) unsup("argument to a reference parameter that is not written with @", line, col);
+						unsup("reference argument that is not a variable", line, col);
+					}
+					Em v = ex(x);
+					if (v.k != ar.want || v.big) unsup("reference argument of another type", line, col);
+					std::string t = tmp();
+					ar.refDecl = cppK(ar.want, p.sty) + " " + t + " = " + conv(v, ar.want, ar.sk, line, col, p.sty) + "; ";
+					ar.ref = true;
+					ar.refName = t;
+					continue;
+				}
+				if (x->type == ExprType::INDEX || x->type == ExprType::GET) { // S23: `@l[i]` of a local list of ints / floats, `@o.f` of an object field: a C++ reference that lives for the call
+					if (!scalarP || bigT(p.sty)) unsup("reference argument that is not a variable", line, col);
+					if (x->type == ExprType::INDEX) {
+						auto *ix = static_cast<IndexExpr *>(x);
+						if (ix->base->type != ExprType::VAR || ix->index->type == ExprType::RANGE || ix->index->type == ExprType::SLICE || !(ar.want == K::I || ar.want == K::F)) unsup("reference argument that is not a variable", line, col);
+						const std::string &ln = static_cast<VarExpr *>(ix->base)->name;
+						VarInfo *lv = find(ln);
+						K lk = ar.want == K::I ? K::LI : K::LF;
+						if (!lv || lv->k != lk || lv->global || lv->boxed || lv->isAlias || lv->dyn || lv->eref || !lv->aliasOk || !cur || !cur->f) unsup("reference into this list", line, col);
+						for (auto &cp : cur->f->params) if (cp.name == ln) unsup("reference into this list", line, col);
+						bool bad = false; // the callee can reach the list only through another name of it: an `@` / alias of it, or a lambda
+						visitStmts(cur->f->body, [](Stmt *) {}, [&](Expr *y) {
+							if (y->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(y)->mode == CopyMode::REF) { Expr *t = static_cast<OwnershipExpr *>(y)->expr; if (t->type == ExprType::VAR && static_cast<VarExpr *>(t)->name == ln) bad = true; }
+							if (y->type == ExprType::LAMBDA) bad = true;
+							const std::vector<Expr *> *as = nullptr;
+							if (y->type == ExprType::CALL && y->res && y->res->decl) as = &static_cast<CallExpr *>(y)->args;
+							else if (y->type == ExprType::METHOD_CALL && y->res && y->res->decl) as = &static_cast<MethodCallExpr *>(y)->args;
+							if (as) for (size_t q = 0; q < as->size() && q < y->res->decl->params.size(); q++) if (y->res->decl->params[q].mode == CopyMode::REF && (*as)[q]->type == ExprType::VAR && static_cast<VarExpr *>((*as)[q])->name == ln) bad = true;
+						});
+						if (bad) unsup("reference into a list that the function changes, passes on or reassigns", line, col);
+						Em idx = ex(ix->index);
+						if (idx.k != K::I) unsup("reference index of this type", line, col);
+						std::string t = tmp();
+						ar.refDecl = std::string(ar.want == K::I ? "long long" : "double") + " &" + t + " = ys::at(" + lv->cpp + ", " + idx.c + ", " + loc(ix) + "); ";
+						ar.refName = t;
+					} else {
+						auto *g = static_cast<GetExpr *>(x);
+						StaticRef sr;
+						if (staticRefOf(g, sr) || !g->object->sty || !classOfType(g->object->sty) || !simpleObj(g->object) || mayBeNull(g->object) || kindOf(g->sty) != ar.want || cppK(ar.want, g->sty) != cppK(ar.want, p.sty)) unsup("reference to a field of this kind", line, col);
+						ar.refName = objRef(g->object) + "->f_" + g->name;
+					}
+					ar.ref = true;
+					continue;
+				}
 				if (constNames.count(static_cast<VarExpr *>(x)->name)) unsup("a const variable passed with @ (the VM raises ConstError)", line, col);
 				VarInfo *vi = find(static_cast<VarExpr *>(x)->name);
 				if (!vi || vi->k != ar.want) unsup("reference argument of another type", line, col);
@@ -5174,7 +5223,9 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 			if (effectful(bound[i])) eff++;
 			if (args[i].e.big) anyBig = true;
 		}
-		bool temps = eff >= 2 || anyBig || (!recv.empty() && recv != "this" && eff >= 1) || gd.on;
+		bool anyDecl = false;
+		for (auto &ar : args) if (!ar.refDecl.empty()) anyDecl = true;
+		bool temps = eff >= 2 || anyBig || (!recv.empty() && recv != "this" && eff >= 1) || gd.on || anyDecl;
 		std::string pre, call;
 		std::string recvT = recv;
 		if (!recv.empty() && recv != "this") { recvT = tmp(); }
@@ -5185,7 +5236,7 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 			for (size_t k : evalOrder) seen[k] = true;
 			for (size_t i = 0; i < np; i++) if (!seen[i]) evalOrder.push_back(i);
 			for (size_t i : evalOrder) {
-				if (args[i].ref) continue;
+				if (args[i].ref) { pre += args[i].refDecl; args[i].refDecl.clear(); continue; }
 				Em &e = args[i].e;
 				std::string t = tmp();
 				std::string ty = e.k == K::NL ? "std::nullptr_t" : e.big ? "ys::IT" : e.k == K::B ? "bool" : e.k == K::I ? "long long" : e.k == K::F ? "double" : cppK(e.k, e.ty);

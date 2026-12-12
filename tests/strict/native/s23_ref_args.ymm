@@ -1,0 +1,50 @@
+#mode=strict
+define class Acct: {
+   #public:
+      define function __construct__() -> object: { let self.balance : int = 100  let self.rate : float = 0.5  let self.name : str = "a" }
+      define function adjust(@v: int, d: int) -> None: { v += d }
+      define function self_adjust() -> None: { bump(@self.balance) }
+   #private:
+   #protected:
+}
+define function bump(@x: int) -> None: { x += 1 }
+define function scale(@x: float) -> None: { x = x * 2.0 }
+define function shout(@s: str) -> None: { s += "!" }
+define function exchange(@a: int, @b: int) -> None: {
+   let t : int = a
+   a = b
+   b = t
+}
+define function with_default(@a: int = 3) -> None: { a = a + 1  println(a) }
+define function main() -> None: {
+   let l : list[int] = [10, 20, 30]
+   bump(@l[1])
+   exchange(@l[0], @l[2])
+   println(l)
+   let fl : list[float] = [1.5, 2.5]
+   scale(@fl[1])
+   println(fl)
+   let a : Acct = Acct()
+   bump(@a.balance)
+   bump(a.balance)
+   scale(@a.rate)
+   shout(@a.name)
+   println(a.balance, a.rate, a.name)
+   a.adjust(a.balance, 5)
+   println(a.balance)
+   a.adjust(@a.balance, 5)
+   println(a.balance)
+   a.self_adjust()
+   println(a.balance)
+   with_default()
+   with_default()
+   let n : int = 1
+   bump(n)
+   println(n)
+   exchange(@l[0], @l[0])
+   println(l)
+   try: { bump(@l[7]) } catch IndexError as e do: { println("index", e.message) }
+   let i : int = 2
+   bump(@l[i - 1])
+   println(l)
+}
