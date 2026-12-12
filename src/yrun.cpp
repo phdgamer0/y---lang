@@ -14,6 +14,8 @@ const std::vector<std::string> &builtinMethodNames(const std::string &kind);
 #include "ylang/strict_emit.hpp"
 #include "ylang/vm.hpp"
 #include <cerrno>
+#include <chrono>
+#include <thread>
 #include <fcntl.h>
 #include <fstream>
 #include <iostream>
@@ -756,6 +758,19 @@ int main(int argc, char *argv[]) {
 #ifndef _WIN32
 			int lockFd = open((runDir / "transpiled.lock").c_str(), O_CREAT | O_RDWR, 0644);
 			if (lockFd >= 0) flock(lockFd, LOCK_EX); // released when the process exits
+#else
+			// no flock here: whoever creates the directory holds the lock; a lock older than 10 minutes belongs to a killed process
+			struct DirLock {
+				std::filesystem::path dir;
+				~DirLock() { std::error_code e; std::filesystem::remove(dir, e); }
+			} dirLock{runDir / "transpiled.lock.d"};
+			for (;;) {
+				std::error_code e;
+				if (std::filesystem::create_directory(dirLock.dir, e)) break;
+				auto t = std::filesystem::last_write_time(dirLock.dir, e);
+				if (!e && std::filesystem::file_time_type::clock::now() - t > std::chrono::minutes(10)) std::filesystem::remove(dirLock.dir, e);
+				std::this_thread::sleep_for(std::chrono::milliseconds(100));
+			}
 #endif
 			std::ofstream(runDir / "transpiled.cpp", std::ios::binary) << cppOut;
 			std::cout << "Successfully transpiled C++ code to " << outCpp.string() << "\n";
