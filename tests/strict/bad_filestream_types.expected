@@ -7,35 +7,35 @@ warning[W0044 never-changed]: 'p' is never changed
   = suggestion: make it const: `const p`
 9 ~ define function bits(const p: Permission) -> int: {
 
-error[S0017 type-mismatch]: cannot call 'name_of': argument 1 ('p') is str but the parameter is path
+error[S0017 type-mismatch]: cannot call 'name_of': argument 1 ('p') is str but the parameter is Path
   --> bad_filestream_types.Y:19:12
    |
 19 |    println(name_of("x.txt"))
    |            ^^^^^^^
-   = help: the definition is name_of(p: path) -> str
+   = help: the definition is name_of(p: Path) -> str
 
-error[S0017 type-mismatch]: cannot call 'bits': argument 1 ('p') is path but the parameter is permission
+error[S0017 type-mismatch]: cannot call 'bits': argument 1 ('p') is Path but the parameter is Permission
   --> bad_filestream_types.Y:20:12
    |
 20 |    println(bits(p))
    |            ^^^^
-   = help: the definition is bits(p: permission) -> int
+   = help: the definition is bits(p: Permission) -> int
 
-error[S0017 type-mismatch]: cannot initialise 'f': found file, expected path
+error[S0017 type-mismatch]: cannot initialise 'f': found file, expected Path
   --> bad_filestream_types.Y:21:24
    |
 21 |    let const f: Path = open_one(p)
    |                        ^^^^^^^^ file
    = help: the only implicit conversion is int to float (and int to bigint)
 
-error[S0017 type-mismatch]: cannot put this in a list[file]: found path, expected file
+error[S0017 type-mismatch]: cannot put this in a list[file]: found Path, expected file
   --> bad_filestream_types.Y:22:32
    |
 22 |    let const hs: list[file] = [p]
-   |                                ^ path
+   |                                ^ Path
    = help: the only implicit conversion is int to float (and int to bigint)
 
-error[S0017 type-mismatch]: cannot initialise 'q': found int, expected permission
+error[S0017 type-mismatch]: cannot initialise 'q': found int, expected Permission
   --> bad_filestream_types.Y:23:30
    |
 23 |    let const q: Permission = 0o644
