@@ -315,6 +315,7 @@ struct FnInfo {
 	CInfo *cls = nullptr;	// a method or constructor of this class
 	bool isCtor = false;
 	bool isVirtual = false;
+	int retElem = -1; // S24: every `return` is `@l[e]` / `l[e]` of this reference parameter (a list of scalars): a second C++ function `<name>__slot` returns the index
 	bool retRef = false; // S23: the function hands back one of its reference parameters: the C++ function returns it by reference
 	bool wide = false; // an override group whose declared results differ (int / float / int | float): the C++ method returns ys::Num and a call site narrows it
 	std::string params;		// the C++ parameter list
@@ -1012,7 +1013,31 @@ public:
 				if (isP) paramRet = true;
 				else if (v->type != ExprType::VAR && (f->returnsRef || at)) other = true;
 			}, [](Expr *) {});
-			if (f->returnsRef || atRet) {
+			if ((f->returnsRef || atRet) && !fi.cls && !f->isCached && !paramRet) { // S24
+				int pi = -1;
+				bool allElem = true, any = false;
+				visitStmts(f->body, [&](Stmt *st) {
+					if (st->type != StmtType::RETURN || !static_cast<ReturnStmt *>(st)->value) return;
+					any = true;
+					Expr *v = static_cast<ReturnStmt *>(st)->value;
+					if (v->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(v)->mode == CopyMode::REF) v = static_cast<OwnershipExpr *>(v)->expr;
+					if (v->type != ExprType::INDEX || static_cast<IndexExpr *>(v)->base->type != ExprType::VAR || static_cast<IndexExpr *>(v)->index->type == ExprType::RANGE || static_cast<IndexExpr *>(v)->index->type == ExprType::SLICE) { allElem = false; return; }
+					const std::string &bn = static_cast<VarExpr *>(static_cast<IndexExpr *>(v)->base)->name;
+					int q = -1;
+					for (size_t i = 0; i < f->params.size(); i++) if (f->params[i].name == bn && f->params[i].mode == CopyMode::REF && !f->params[i].isVariadic && !f->params[i].isKwargs) q = (int)i;
+					if (q < 0 || (pi >= 0 && pi != q)) allElem = false; else pi = q;
+				}, [](Expr *) {});
+				K rk = fi.ret;
+				if (any && allElem && pi >= 0 && (rk == K::I || rk == K::F || rk == K::B) && !bigT(f->retSty)) {
+					K lk = kindOf(f->params[pi].sty);
+					bool innocent = (lk == K::LI || lk == K::LF || lk == K::LB) && !bigT(f->params[pi].sty) && growSafeBody(f->body, f->params[pi].name, "", f->body);
+					bool lam = false;
+					visitStmts(f->body, [&](Stmt *st) { if (st->type == StmtType::FUNC) lam = true; }, [&](Expr *x) { if (x->type == ExprType::LAMBDA) lam = true; });
+					if (innocent && !lam && elemOf(lk) == rk) fi.retElem = pi;
+				}
+			}
+			if (fi.retElem >= 0) { /* handled: the function returns a value, a second one the slot */ }
+			else if (f->returnsRef || atRet) {
 				K rk = fi.ret;
 				if (fi.cls || f->isCached || other || !(rk == K::I || rk == K::F || rk == K::B || rk == K::S || rk == K::LI || rk == K::LF || rk == K::LB) || bigT(f->retSty)) unsup("function returning a reference", f->line, f->col);
 				fi.retRef = paramRet;
@@ -1966,7 +1991,12 @@ public:
 	}
 	// S22: the checker types a range's elements from its bounds (`range[int]` / `range[float]`); a declared `range` (no element type) is still refused where its elements matter
 	bool rangeKnown(Expr *e) { return (e->sty && e->sty->k == TK::Class) || (e->sty && e->sty->k == TK::Range && !e->sty->args.empty()) || intRangeExpr(e); }
+	bool slotMode = false; // S24: emitting the `__slot` variant of a function that returns an element reference
 	void emitFunc(FnInfo &fi) {
+		if (fi.retElem >= 0 && !slotMode) { emitFunc0(fi); slotMode = true; emitFunc0(fi); slotMode = false; return; }
+		emitFunc0(fi);
+	}
+	void emitFunc0(FnInfo &fi) {
 		FuncStmt *f = fi.f;
 		intRangeVars.clear();
 		std::string prologue;
@@ -2016,7 +2046,7 @@ public:
 		std::string sig;
 		if (fi.cls) sig = (fi.isCtor ? std::string("void") : fi.wide ? std::string("ys::Num") : cppK(fi.ret, fi.retTy)) + " C_" + fi.cls->name + "::" + fi.cpp + "(" + fi.params + ")";
 		else {
-			sig = std::string("static ") + cppK(fi.ret, fi.retTy) + (fi.retRef ? " &" : "") + " " + fi.cpp + "(" + fi.params + ")";
+			sig = slotMode ? "static size_t " + fi.cpp + "__slot(" + fi.params + ")" : std::string("static ") + cppK(fi.ret, fi.retTy) + (fi.retRef ? " &" : "") + " " + fi.cpp + "(" + fi.params + ")";
 			protos += sig + ";\n";
 		}
 		cur = &fi;
@@ -2293,6 +2323,24 @@ public:
 			auto *c = static_cast<CallExpr *>(l->value);
 			if (c->res && c->res->kind == Resolved::UserFunction && c->res->decl) {
 				auto it = fns.find(c->res->decl);
+				if (it != fns.end() && it->second.retElem >= 0) { // S24: r is a checked reference into the caller's list (the callee gives the slot)
+					FnInfo &cf = it->second;
+					Expr *ae = refArgVar(c, cf.retElem);
+					VarInfo *lv = nullptr;
+					std::string ln;
+					if (ae) { ln = static_cast<VarExpr *>(ae)->name; lv = find(ln); }
+					if (!lv || lv->gcnt.empty() || lv->global || lv->boxed || lv->isAlias || lv->dyn || lv->k == K::D || elemOf(lv->k) != k) unsup("function returning a reference into a list that the caller can resize (the list has no generation counter)", l->line, l->col);
+					if (k == K::I && bigT(l->sty)) unsup("reference of this type", l->line, l->col);
+					if ((l->sty && l->sty->k == TK::Union) || cppK(k, l->sty) != cppK(cf.ret, cf.retTy) || constNames.count(l->name) || constNames.count(ln) || global) unsup("reference of this type", l->line, l->col);
+					erefCheck(l, ln, lv);
+					Em e = ex(c);
+					std::string pre = cf.cpp + "(";
+					if (e.c.compare(0, pre.size(), pre) != 0 || e.big) unsup("function returning a reference called with computed arguments", l->line, l->col);
+					VarInfo &vi = declare(l->name, k, l->spec == nullptr, l->line, l->col, nullptr);
+					vi.viaRef = l->spec == nullptr; vi.eref = true; vi.aliasOk = false;
+					out += ind(1) + "ys::ERef<std::decay_t<decltype(" + lv->cpp + ")>> " + vi.cpp + "{" + lv->gcnt + ", " + cf.cpp + "__slot(" + e.c.substr(pre.size()) + ", " + lv->gcnt + "->g};\n";
+					return;
+				}
 				if (it != fns.end() && it->second.retRef) {
 					Em e = ex(c);
 					if (e.c.compare(0, 2, "({") == 0 || e.big || e.k != k || cppK(k, l->sty) != cppK(e.k, e.ty ? e.ty : l->sty)) unsup("function returning a reference called with computed arguments or into another type", l->line, l->col);
@@ -2339,6 +2387,14 @@ public:
 		VarInfo *v = find(static_cast<VarExpr *>(e)->name);
 		return v && v->eref ? v : nullptr;
 	}
+	// S24: the variable that is argument i of a call and bound by reference (`@x`, or a plain `x` for a reference parameter): the VarExpr, else null
+	static Expr *refArgVar(CallExpr *c, int i) {
+		if (i < 0 || (size_t)i >= c->args.size()) return nullptr;
+		Expr *a = c->args[i];
+		if (a->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(a)->mode == CopyMode::REF) a = static_cast<OwnershipExpr *>(a)->expr;
+		else if (a->type == ExprType::OWNERSHIP) return nullptr;
+		return a->type == ExprType::VAR ? a : nullptr;
+	}
 	std::map<Stmt *, std::vector<std::string>> bumpAfter;
 	std::map<Stmt *, std::pair<std::string, std::string>> rebindList; // `l = ...` of a list with references: counter, list
 	std::map<std::string, std::vector<Stmt *>> bumpStmts; // counter name -> the statements that bump it
@@ -2354,6 +2410,10 @@ public:
 		auto isL = [&](Expr *b) { return b && b->type == ExprType::VAR && static_cast<VarExpr *>(b)->name == ln; };
 		visitStmts(cur->f->body, [&](Stmt *st) {
 			if (st->type == StmtType::FUNC) bad = true;
+			if (st->type == StmtType::FOR_EACH) { // S24: `for @v in l` whose body can kill the elements of l: the loop's references are ERefs of l's counter
+				auto *fe = static_cast<ForEachStmt *>(st);
+				if (fe->collections.size() == 1 && fe->loopVars.size() == 1 && fe->isRef.size() && fe->isRef[0] && isL(fe->collections[0]) && !isDict && !growSafeBody(fe->body, ln, fe->loopVars[0], cur->f->body)) { hasRef = true; okU.insert(fe->collections[0]); }
+			}
 			if (st->type == StmtType::EXPR || st->type == StmtType::LET || st->type == StmtType::ASSIGN || st->type == StmtType::DELETE) simple.push_back(st);
 			if (st->type == StmtType::ASSIGN) {
 				auto *a = static_cast<AssignStmt *>(st);
@@ -2371,6 +2431,16 @@ public:
 				if (t->type == ExprType::INDEX && isL(static_cast<IndexExpr *>(t)->base)) hasRef = true;
 			}
 			if (x->type == ExprType::LAMBDA) bad = true;
+			if (x->type == ExprType::CALL) { // S24: the argument of a function that returns a reference into that list
+				auto *c = static_cast<CallExpr *>(x);
+				if (c->res && c->res->kind == Resolved::UserFunction && c->res->decl) {
+					auto fit = fns.find(c->res->decl);
+					if (fit != fns.end() && fit->second.retElem >= 0 && (size_t)fit->second.retElem < c->args.size()) {
+						Expr *ae = refArgVar(c, fit->second.retElem);
+						if (ae && isL(ae)) { hasRef = true; touch = true; okU.insert(ae); }
+					}
+				}
+			}
 			if (x->type == ExprType::BINARY && (static_cast<BinExpr *>(x)->op == TokenType::PLUS || static_cast<BinExpr *>(x)->op == TokenType::STAR)) { // a new list
 				if (isL(static_cast<BinExpr *>(x)->left)) okU.insert(static_cast<BinExpr *>(x)->left);
 				if (isL(static_cast<BinExpr *>(x)->right)) okU.insert(static_cast<BinExpr *>(x)->right);
@@ -2422,13 +2492,7 @@ public:
 	}
 	// the reference `q` of a list with a generation counter: q may be mentioned only as an argument of println / print / typeof, or as the target of `q = v`,
 	// and no statement that bumps the counter mentions q (the VM's order of the kill and the read inside one statement is not matched)
-	void elemERef(LetStmt *l, IndexExpr *ix, VarInfo *lv, std::string &out) {
-		const bool isDict = lv->k == K::D;
-		K ek = isDict ? kindOf(lv->ty->args[1]) : elemOf(lv->k);
-		if (isDict && !(ek == K::I || ek == K::F || ek == K::B)) unsup("reference to a dict entry of this type", l->line, l->col);
-		if (isDict && bigT(lv->ty->args[1])) unsup("reference to a dict entry of this type", l->line, l->col);
-		const std::string &ln = static_cast<VarExpr *>(ix->base)->name;
-		if (kindOf(l->sty) != ek || (l->sty && l->sty->k == TK::Union) || constNames.count(l->name) || constNames.count(ln)) unsup("reference of this type", l->line, l->col);
+	void erefCheck(LetStmt *l, const std::string &ln, VarInfo *lv) {
 		const std::string &qn = l->name;
 		int decls = 0;
 		for (auto &p : cur->f->params) if (p.name == qn || p.name == ln) decls++;
@@ -2459,6 +2523,16 @@ public:
 			else if (st->type == StmtType::DELETE) E(static_cast<DeleteStmt *>(st)->target);
 		}
 		if (bad || decls > 2) unsup("reference into a list that the function changes, passes on or reassigns", l->line, l->col);
+	}
+	void elemERef(LetStmt *l, IndexExpr *ix, VarInfo *lv, std::string &out) {
+		const bool isDict = lv->k == K::D;
+		K ek = isDict ? kindOf(lv->ty->args[1]) : elemOf(lv->k);
+		if (isDict && !(ek == K::I || ek == K::F || ek == K::B)) unsup("reference to a dict entry of this type", l->line, l->col);
+		if (isDict && bigT(lv->ty->args[1])) unsup("reference to a dict entry of this type", l->line, l->col);
+		const std::string &ln = static_cast<VarExpr *>(ix->base)->name;
+		if (kindOf(l->sty) != ek || (l->sty && l->sty->k == TK::Union) || constNames.count(l->name) || constNames.count(ln)) unsup("reference of this type", l->line, l->col);
+		const std::string &qn = l->name;
+		erefCheck(l, ln, lv);
 		Em idx = ex(ix->index);
 		if (!isDict && (idx.k != K::I || idx.big)) unsup("reference index of this type", l->line, l->col);
 		if (isDict && (idx.k != kindOf(lv->ty->args[0]) || idx.big)) unsup("dict key of this kind", l->line, l->col);
@@ -2484,6 +2558,66 @@ public:
 			if (x->res && (x->res->kind == Resolved::Method || x->res->kind == Resolved::SuperCall || x->res->kind == Resolved::UserFunction || x->res->kind == Resolved::ImportedFunction || x->res->kind == Resolved::Constructor || x->res->kind == Resolved::Magic || x->res->kind == Resolved::MagicReverse)) quiet = false;
 		});
 		return quiet;
+	}
+	// S24: a body whose uses of the list `ln` cannot kill an element reference of a loop over it: index reads and stores, length / println / print, append / extend / fill and
+	// non-mutating built-in methods. Nothing else: no delete, no other in-place method, no call that gets the list, no lambda, no nested function, no redeclared name.
+	bool growSafeBody(const std::vector<Stmt *> &body, const std::string &ln, const std::string &vn, const std::vector<Stmt *> &fbody) {
+		bool ok = true;
+		std::set<Expr *> good;
+		auto chk = [&](Stmt *st) {
+			if (st->type == StmtType::FUNC || st->type == StmtType::DELETE || st->type == StmtType::MULTI_ASSIGN || st->type == StmtType::MULTI_LET) ok = false;
+			if (st->type == StmtType::LET && (static_cast<LetStmt *>(st)->name == ln || static_cast<LetStmt *>(st)->name == vn)) ok = false;
+			if (st->type == StmtType::FOR_EACH) for (auto &n : static_cast<ForEachStmt *>(st)->loopVars) if (n == ln || n == vn) ok = false;
+		};
+		visitStmts(fbody, [&](Stmt *st) { if (st->type == StmtType::FUNC) ok = false; }, [&](Expr *x) { if (x->type == ExprType::LAMBDA) ok = false; });
+		visitStmts(body, chk, [&](Expr *x) {
+			if (x->type == ExprType::INDEX) {
+				auto *ix = static_cast<IndexExpr *>(x);
+				if (ix->index->type == ExprType::RANGE || ix->index->type == ExprType::SLICE) { if (ix->base->type == ExprType::VAR && static_cast<VarExpr *>(ix->base)->name == ln) ok = false; }
+				else if (ix->base->type == ExprType::VAR) good.insert(ix->base);
+			} else if (x->type == ExprType::CALL) {
+				auto *c = static_cast<CallExpr *>(x);
+				if (!c->callee && c->res && c->res->kind == Resolved::Builtin && (c->name == "println" || c->name == "print" || c->name == "length")) for (auto *a : c->args) good.insert(a);
+			} else if (x->type == ExprType::METHOD_CALL) {
+				auto *m = static_cast<MethodCallExpr *>(x);
+				if (m->res && m->res->kind == Resolved::BuiltinMethod && !m->res->sig.empty() && (m->res->sig[0] != '!' || m->method == "append" || m->method == "extend" || m->method == "fill")) good.insert(m->object);
+			}
+		});
+		visitStmts(body, [](Stmt *) {}, [&](Expr *x) { if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == ln && !good.count(x)) ok = false; });
+		return ok;
+	}
+	// S24: the loop variable of `for @v in l` that can die: mentioned only as an argument of println / print / typeof or as the target of `v = x`, and by no statement that bumps l's counter
+	bool erefLoopOk(ForEachStmt *f) {
+		const std::string &qn = f->loopVars[0];
+		const std::string &ln = static_cast<VarExpr *>(f->collections[0])->name;
+		VarInfo *lv = find(ln);
+		if (!lv || lv->gcnt.empty() || lv->k == K::D || kindOf(f->varStys[0]) != elemOf(lv->k) || (f->varStys[0] && f->varStys[0]->k == TK::Union) || constNames.count(qn) || constNames.count(ln)) return false;
+		bool bad = false;
+		std::set<Expr *> okQ;
+		visitStmts(f->body, [&](Stmt *st) {
+			if (st->type == StmtType::LET && static_cast<LetStmt *>(st)->name == qn) bad = true;
+			else if (st->type == StmtType::MULTI_LET) { for (auto &n : static_cast<MultiLetStmt *>(st)->names) if (n == qn) bad = true; }
+			else if (st->type == StmtType::FOR_EACH) { for (auto &n : static_cast<ForEachStmt *>(st)->loopVars) if (n == qn) bad = true; }
+			else if (st->type == StmtType::MULTI_ASSIGN) { for (auto *t : static_cast<MultiAssignStmt *>(st)->targets) if (t->type == ExprType::VAR && static_cast<VarExpr *>(t)->name == qn) bad = true; }
+			else if (st->type == StmtType::ASSIGN) {
+				auto *a = static_cast<AssignStmt *>(st);
+				if (a->target->type == ExprType::VAR && static_cast<VarExpr *>(a->target)->name == qn) { if (a->op == TokenType::ASSIGN && a->value->type != ExprType::OWNERSHIP) okQ.insert(a->target); else bad = true; }
+			}
+		}, [&](Expr *x) {
+			if (x->type == ExprType::CALL) {
+				auto *c = static_cast<CallExpr *>(x);
+				if (!c->callee && c->res && c->res->kind == Resolved::Builtin && (c->name == "println" || c->name == "print" || c->name == "typeof")) for (auto *a : c->args) okQ.insert(a);
+			}
+		});
+		visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) { if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == qn && !okQ.count(x)) bad = true; });
+		for (Stmt *st : bumpStmts[lv->gcnt]) {
+			auto E = [&](Expr *e) { visit(e, [&](Expr *x) { if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == qn) bad = true; }); };
+			if (st->type == StmtType::EXPR) E(static_cast<ExprStmt *>(st)->expr);
+			else if (st->type == StmtType::LET) E(static_cast<LetStmt *>(st)->value);
+			else if (st->type == StmtType::ASSIGN) { E(static_cast<AssignStmt *>(st)->target); E(static_cast<AssignStmt *>(st)->value); }
+			else if (st->type == StmtType::DELETE) E(static_cast<DeleteStmt *>(st)->target);
+		}
+		return !bad;
 	}
 	void elemAlias(LetStmt *l, OwnershipExpr *o, std::string &out) {
 		auto *ix = static_cast<IndexExpr *>(o->expr);
@@ -2840,6 +2974,22 @@ public:
 				unsup("return of a variable or element that is not a number, bool or object inside try with finally (the VM returns the very object: the finally block's change shows in the result)", s->line, s->col);
 			if (!fins.empty() && (cur->wide || bigT(cur->retTy))) unsup("return of this result type inside try with finally", s->line, s->col);
 			if (cur->ret == K::N) unsup("value returned from a None function", s->line, s->col);
+		if (cur->retElem >= 0) { // S24: `return @l[e]` of a reference parameter that is a list of scalars
+			Expr *rx = r->value;
+			if (rx->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(rx)->mode == CopyMode::REF) rx = static_cast<OwnershipExpr *>(rx)->expr;
+			if (!fins.empty()) unsup("function returning a reference inside try with finally", s->line, s->col);
+			auto *ix = static_cast<IndexExpr *>(rx);
+			if (slotMode) {
+				VarInfo *lv = find(static_cast<VarExpr *>(ix->base)->name);
+				Em idx = ex(ix->index);
+				if (!lv || idx.k != K::I || idx.big) unsup("reference index of this type", s->line, s->col);
+				out += I + "return ys::at_idx(" + idx.c + ", " + lv->cpp + ".size(), " + loc(ix) + ");\n";
+				return;
+			}
+			Sink sk{"ys::S_RETURN", cur->f->name, s->line, s->col};
+			emitJump('r', I, out, convE(rx, cur->ret, sk, cur->retTy), s->line, s->col);
+			return;
+		}
 		if ((r->value->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(r->value)->mode == CopyMode::REF) || (cur->f->returnsRef && r->value->type == ExprType::VAR)) {
 			// `return @x` of a local variable or a by-value parameter: the VM raises OwnershipError when the return runs
 			Expr *rx = r->value->type == ExprType::OWNERSHIP ? static_cast<OwnershipExpr *>(r->value)->expr : r->value;
@@ -4748,6 +4898,8 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 			return;
 		}
 	}
+	bool ergLoop = false; // S24: the body kills elements of the list: the variable is an ERef (reads: println / print / typeof; writes: `v = x`)
+	bool growLoop = false; // S24: the body mentions the list but only in ways that cannot kill a reference (append / extend / fill / reads / element stores): the variable is the expression `l[i]`
 	if (refLoop && f->collections.size() == 1 && !(f->collections[0]->sty && kindOf(f->collections[0]->sty) == K::D)) {
 		Expr *rc = f->collections[0];
 		K rk = rc && rc->sty ? kindOf(rc->sty) : K::X;
@@ -4761,7 +4913,12 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 			if (!cv || cv->global || (cv->boxed && !rowOk)) unsup("reference loop over a global or shared list", f->line, f->col);
 			bool mentioned = false;
 			visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) { if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == static_cast<VarExpr *>(rc)->name) mentioned = true; });
-			if (mentioned) unsup("reference loop over a list that the body mentions", f->line, f->col);
+			if (mentioned) {
+				if (!scalarsOk || cv->isAlias || cv->boxed || cv->eref || cv->dyn) unsup("reference loop over a list that the body mentions", f->line, f->col);
+				if (cur && cur->f && growSafeBody(f->body, static_cast<VarExpr *>(rc)->name, f->loopVars[0], cur->f->body)) growLoop = true;
+				else if (!cv->gcnt.empty() && erefLoopOk(f)) ergLoop = true;
+				else unsup("reference loop over a list that the body changes in a way the generation counter cannot follow", f->line, f->col);
+			}
 			if (!cur || !cur->f || reassigns(cur->f->body, static_cast<VarExpr *>(rc)->name)) unsup("reference loop over a list that is reassigned or passed by reference in the function", f->line, f->col);
 			if (cv->isAlias && !rowOk) unsup("reference loop over a global or shared list", f->line, f->col);
 		}
@@ -5080,6 +5237,12 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 				out += I + "        " + (vi.boxed ? "auto " + vi.cpp + " = " + ref + "[" + ii + "]" : "auto &" + vi.cpp + " = " + val) + ";\n";
 			else
 			out += I + "        " + (vi.boxed ? "auto " + vi.cpp + " = ys::mkc<" + T + ">(" + val + ")" : T + " " + vi.cpp + " = " + val) + ";\n";
+		} else if (ergLoop) {
+			vi.eref = true; vi.aliasOk = false; vi.refElem = false;
+			const std::string &gc = find(static_cast<VarExpr *>(col)->name)->gcnt;
+			out += I + "        ys::ERef<std::decay_t<decltype(" + ref + ")>> " + vi.cpp + "{" + gc + ", " + ii + ", " + gc + "->g};\n";
+		} else if (growLoop) { // S24: the list may grow in the body (a C++ reference would dangle): the variable is the slot expression
+			vi.cpp = "(" + ref + "[" + ii + "])";
 		} else if (refLoop) { // the variable IS the element: a store writes the list (an int store that grows into a BigInt raises the list's TypeError)
 			out += I + "        " + (vk == K::B ? "ys::B8" : cppOf(vk)) + " &" + vi.cpp + " = " + ref + "[" + ii + "];\n";
 		} else
