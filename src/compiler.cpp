@@ -2817,6 +2817,8 @@ void ByteCodeCompiler::compileBinary(BinExpr *b) {
 		(void)lt;
 		(void)rt;
 		const bool isFastInt = false, isFastFloat = false, isFastStr = false;
+		if (isCompileOnly)
+			checkSignMix(b);
 		markLiteralOperand(b->left);
 		compile(b->left);
 		pushTemp();
@@ -2940,6 +2942,37 @@ void ByteCodeCompiler::compileLogical(BinExpr *l) {
 
 void ByteCodeCompiler::emitByte(OpCode op, int line, int col) { chunk->write(op, line, col); }
 
+// the fixed-width kind an operand certainly has (a suffix literal, a constructor call, a variable declared with one), or FW_NONE
+static uint8_t staticFixedKind(ByteCodeCompiler &cc, Expr *e) {
+	if (!e)
+		return FW_NONE;
+	if (e->type == ExprType::NUMBER)
+		return static_cast<NumberExpr *>(e)->fw;
+	if (e->type == ExprType::CALL) {
+		auto *call = static_cast<CallExpr *>(e);
+		if (!call->callee && call->args.size() == 1)
+			return fwFromName(call->name);
+	}
+	if (e->type == ExprType::VAR)
+		if (auto sp = cc.specOf(static_cast<VarExpr *>(e)->name); sp && sp->alts.empty() && sp->base == ValueType::FIXED)
+			return sp->fw;
+	return FW_NONE;
+}
+// `ymm -c`: an unsigned and a signed fixed-width operand together is a compile error (a plain run only warns)
+void ByteCodeCompiler::checkSignMix(BinExpr *b) {
+	switch (b->op) {
+	case TokenType::PLUS: case TokenType::MINUS: case TokenType::STAR: case TokenType::SLASH: case TokenType::FLOOR_DIV: case TokenType::MOD: case TokenType::POW:
+	case TokenType::BITWISE_AND: case TokenType::BITWISE_OR: case TokenType::BITWISE_XOR:
+		break;
+	default:
+		return;
+	}
+	uint8_t l = staticFixedKind(*this, b->left), r = staticFixedKind(*this, b->right);
+	if (l == FW_NONE || r == FW_NONE || fwIsFloat(l) || fwIsFloat(r) || fwIsSigned(l) == fwIsSigned(r))
+		return;
+	throw TypeError(std::string("cannot mix ") + fwName(l) + " and " + fwName(r) + ": an unsigned and a signed fixed-width number need an explicit cast", b->line, b->col)
+		.help(std::string("write ") + fwName(fwIsSigned(l) ? r : l) + "-to-signed conversion yourself, e.g. int64(x) + y; a plain `ymm file` run only warns, a build (`ymm -c`) refuses");
+}
 void ByteCodeCompiler::markLiteralOperand(Expr *e) {
 	if (e && e->type == ExprType::NUMBER)
 		static_cast<NumberExpr *>(e)->lit = true;

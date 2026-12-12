@@ -1,0 +1,10 @@
+#mode=strict
+~ a union with bigint does not convert to a plain fixed-width type without narrowing
+define function plain8(const v: uint8) -> uint8: {
+   return v + 10
+}
+define function main() -> None: {
+   let const w: uint8 | bigint = 250
+   let z: uint8 = w
+   println(plain8(w), z)
+}

@@ -134,6 +134,18 @@ static bool fixedLiteralFits(NumberExpr *n, const std::string &kindName, bool ne
 	return fwFits(k, neg ? -v : v);
 }
 
+// `uint8 | bigint`: a fixed-width int next to a bigint. Arithmetic on it widens at run time (uint16, uint32, ... then a bigint), so the result has the same type
+static bool isWideningUnion(TypeP t) {
+	if (!t || t->k != TK::Union)
+		return false;
+	bool big = false, fixedInt = false;
+	for (TypeP a : t->args) {
+		big |= a->k == TK::BigInt;
+		fixedInt |= a->k == TK::Fixed && !fwIsFloat(fwFromName(a->name));
+	}
+	return big && fixedInt;
+}
+
 // ------------------------------------------------------------------ expressions
 TypeP StrictTc::exprInner(Expr *e, TypeP expected) {
 	switch (e->type) {
@@ -972,6 +984,13 @@ TypeP StrictTc::binaryTypes(TokenType op, TypeP L, TypeP R, BinExpr *node, bool 
 	R = strictEnumUnder(R);
 	if (L->k == TK::None || R->k == TK::None)
 		return bad("None has no operators; test `x is not None` first");
+	if (isWideningUnion(L) || isWideningUnion(R)) {
+		TypeP u = isWideningUnion(L) ? L : R, o = u == L ? R : L;
+		bool arithOp = op == TokenType::PLUS || op == TokenType::MINUS || op == TokenType::STAR || op == TokenType::POW || op == TokenType::BITWISE_SHL;
+		bool partner = o == u || o->k == TK::BigInt || o->k == TK::Int || (o->k == TK::Fixed && std::find(u->args.begin(), u->args.end(), o) != u->args.end());
+		if (arithOp && partner)
+			return u; // widening: the result is again `T | bigint`
+	}
 	// unions: apply to every combination
 	if (L->k == TK::Union || R->k == TK::Union) {
 		if (L->hasNone() || R->hasNone()) {
@@ -1250,7 +1269,7 @@ TypeP StrictTc::binary(BinExpr *b, TypeP expected) {
 		b->right->sty = R;
 	} else {
 		bool hint = isEmptyLiteral(b->right) && (L->k == TK::List || L->k == TK::Set || L->k == TK::Dict);
-		R = expr(b->right, hint || L->k == TK::Fixed ? L : nullptr); // a literal next to a fixed-width operand takes its type
+		R = expr(b->right, hint || L->k == TK::Fixed || isWideningUnion(L) ? L : nullptr); // a literal next to a fixed-width operand takes its type
 		if (R->k == TK::Fixed && L->k != TK::Fixed && b->left->type == ExprType::NUMBER)
 			L = expr(b->left, R);
 	}

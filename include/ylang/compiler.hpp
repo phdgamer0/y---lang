@@ -68,6 +68,7 @@ struct ByteCodeCompiler {
 	// exact integer from the literal text; n->val is a double and loses precision above 2^53
 	static Value numberLiteralValue(NumberExpr *n);
 	void markLiteralOperand(Expr *e);
+	void checkSignMix(BinExpr *b);
 	ValueType tryExtractType(Expr *e);
 	ByteCodeCompiler(Chunk *c);
 	int resolveLocal(string name);

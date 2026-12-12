@@ -1,0 +1,8 @@
+~ no-compile: an unsigned and a signed fixed-width operand: a plain run only warns, `ymm -c` refuses
+define function main(): {
+   let a = uint8(200) + int8(5)
+   println(a, typeof(a))
+   let b: uint16 = 7
+   let c: int16 = -3
+   println(b * c)
+}
