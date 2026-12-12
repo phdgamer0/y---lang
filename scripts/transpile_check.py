@@ -633,7 +633,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("paths", nargs="+")
     ap.add_argument("--ymm", required=True)
-    ap.add_argument("-j", type=int, default=os.cpu_count() or 4)
+    ap.add_argument("-j", type=int, default=4)
     ap.add_argument("--scratch", default=None, help="default: $YMM_CHECK_SCRATCH, else <repo>/build/transpile_check")
     ap.add_argument("--json", default=None)
     ap.add_argument("--md", default=None)
