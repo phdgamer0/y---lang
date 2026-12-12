@@ -63,6 +63,14 @@ jobs:
       - name: Regression tests (source, .ymc and .yb)
         run: bash tests/run.sh build/release/ymm
 
+      - name: Debug mixed_bigint_float (ARM only)
+        if: failure() && matrix.name == 'ubuntu-arm'
+        run: |
+          cd tests/strict/native
+          ../../../build/release/ymm mixed_bigint_float.ymm || true
+          ../../../build/release/ymm -t mixed_bigint_float.ymm || true
+          cat mixed_bigint_float.expected
+
       - name: Regression - main() without params
         run: |
           printf 'define function main():{\n   print(7)\n}\n' > nomain.ymm

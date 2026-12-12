@@ -1,6 +1,11 @@
 // Out-of-line half of include/ylang/strict_rt.hpp: the slow paths of the native backend for strict files. Everything here
 // goes through the VM's own library (values, operators, built-in functions and methods, error types, number formatting),
 // so a native program prints what the VM prints. Generated code never sees a VM type.
+#if defined(__APPLE__)
+// macOS hides getcontext/makecontext/swapcontext unless _XOPEN_SOURCE is set; _DARWIN_C_SOURCE keeps MAP_ANON etc. visible
+#define _XOPEN_SOURCE 600
+#define _DARWIN_C_SOURCE
+#endif
 #include <unistd.h>
 #include "ylang/strict_rt.hpp"
 #include "ylang/diagnostics.hpp"
@@ -802,6 +807,15 @@ int run_main(const char *script, void (*body)()) {
 	MainArgs a{body, 1};
 #if !defined(_WIN32)
 	const size_t sz = (size_t)1 << 30;
+#ifndef MAP_ANONYMOUS
+#define MAP_ANONYMOUS MAP_ANON
+#endif
+#ifndef MAP_NORESERVE
+#define MAP_NORESERVE 0
+#endif
+#ifndef MAP_STACK
+#define MAP_STACK 0 // not on macOS/BSD
+#endif
 	void *stk = mmap(nullptr, sz, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_STACK, -1, 0);
 	if (!getenv("YS_THREAD_MAIN") && stk != MAP_FAILED && getcontext(&gBodyCtx) == 0) {
 		gBodyCtx.uc_stack.ss_sp = stk;
