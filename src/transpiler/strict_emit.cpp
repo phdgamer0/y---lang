@@ -301,6 +301,7 @@ struct VarInfo {
 	const char *refSink = nullptr; // a reference loop variable of a dict: the sink of a failed store (S_DVALS / S_DVALI); empty: S_ELEM
 	bool eref = false;	  // `let q = @l[i]` of a list the function shrinks or reorders (S20): a ys::ERef, read only by println / print / typeof, written by `q = v`
 	std::string gcnt;	  // a local scalar list that has such references: the C++ name of its generation counter (bumped after each statement in bumpAfter)
+	std::string constMsg; // S24: the ConstError text of a write when it is not "Cannot assign to const reference" (the variable of `for @v in <tuple>`)
 	bool constRef = false; // S23: a reference to a const variable (or to an element of a const list): a write through it raises ConstError
 	double bound = INFINITY; // |value| never exceeds this (a range-loop variable the body does not assign)
 };
@@ -2619,7 +2620,30 @@ public:
 		}
 		return !bad;
 	}
+	// S24: `@l[a..b]` and `@l[true]` / `@l[1.5]` / `@l["a"]` of a list: the VM raises TypeError "List index must be an integer" when the reference is taken
+	bool badRefIndex(Expr *e) {
+		if (!e || e->type != ExprType::OWNERSHIP || static_cast<OwnershipExpr *>(e)->mode != CopyMode::REF) return false;
+		Expr *x = static_cast<OwnershipExpr *>(e)->expr;
+		if (x->type != ExprType::INDEX) return false;
+		auto *ix = static_cast<IndexExpr *>(x);
+		if (ix->base->type != ExprType::VAR || !ix->base->sty || ix->base->sty->k != TK::List) return false;
+		bool bad = ix->index->type == ExprType::RANGE || ix->index->type == ExprType::SLICE || (ix->index->sty && (ix->index->sty->k == TK::Bool || ix->index->sty->k == TK::Float || ix->index->sty->k == TK::Str));
+		if (!bad) return false;
+		bool eff = false;
+		visit(ix->index, [&](Expr *y) { if (y->type == ExprType::CALL || y->type == ExprType::METHOD_CALL || y->type == ExprType::LAMBDA || y->type == ExprType::COMPREHENSION) eff = true; });
+		return !eff;
+	}
+	std::string refIndexRaise(Expr *e) {
+		return "ys::raise(\"TypeError\", \"List index must be an integer\", " + loc(static_cast<OwnershipExpr *>(e)->expr) + ")";
+	}
 	void elemAlias(LetStmt *l, OwnershipExpr *o, std::string &out) {
+		if (badRefIndex(o)) {
+			K dk = kindOf(l->sty);
+			if (!l->sty || !(dk == K::I || dk == K::F || dk == K::B || dk == K::S || dk == K::LI || dk == K::LF || dk == K::LB) || bigT(l->sty)) unsup("reference of this type", l->line, l->col);
+			out += ind(1) + refIndexRaise(o) + ";\n";
+			finishLet(l->name, dk, l->spec == nullptr, dk == K::S ? std::string("std::string()") : isList(dk) ? cppK(dk, l->sty) + "()" : "(" + cppK(dk, l->sty) + ")0", l->line, l->col, out, false, false, l->sty); // never reached: the name stays known to the code after it
+			return;
+		}
 		auto *ix = static_cast<IndexExpr *>(o->expr);
 		if (ix->base->type != ExprType::VAR || ix->index->type == ExprType::RANGE || ix->index->type == ExprType::SLICE) unsup("reference expression", l->line, l->col);
 		const std::string &ln = static_cast<VarExpr *>(ix->base)->name;
@@ -3346,7 +3370,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		K k = vi->k;
 		if (vi->constRef) { // S23
 			if (a->op != TokenType::ASSIGN) unsup("compound assignment to a const reference", a->line, a->col);
-			return "ys::raise(\"ConstError\", \"Cannot assign to const reference\", " + std::to_string(a->line) + ", " + std::to_string(a->col) + ")";
+			return "ys::raise(\"ConstError\", \"" + (vi->constMsg.empty() ? std::string("Cannot assign to const reference") : vi->constMsg) + "\", " + std::to_string(a->line) + ", " + std::to_string(a->col) + ")";
 		}
 		if (vi->eref && a->op != TokenType::ASSIGN) unsup("compound assignment to a reference that can die", a->line, a->col);
 		Sink sk{vi->refElem ? (vi->refSink ? vi->refSink : "ys::S_ELEM") : vi->viaRef && (vi->isAlias || a->op == TokenType::ASSIGN) ? "ys::S_LOCKREF" : vi->viaRef ? "ys::S_LOCKED" : vi->locked || vi->lockedDecl ? "ys::S_LOCKED" : "ys::S_TYPED", vi->refElem ? std::string() : v->name, a->line, a->col};
@@ -3414,6 +3438,30 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			if (cur && cur->f) for (auto &cp : cur->f->params) if (cp.name == static_cast<VarExpr *>(tg)->name && cp.mode == CopyMode::REF) refParam = true;
 			if (sv && !sv->isAlias && !sv->viaRef && !refParam && !sv->eref) {
 				out += I + "ys::raise(\"RuntimeError\", \"A reference cannot refer to the place it is stored in\", " + std::to_string(a->line) + ", " + std::to_string(a->col) + ");\n";
+				return;
+			}
+			if (sv && !sv->eref && !sv->refElem && (sv->isAlias || refParam)) return; // S24: a reference variable or parameter made a reference to itself: the VM does nothing
+		}
+		// S24: `x[i] = @y[j]` / `x[i] = @y` of a list: the VM refuses to put a reference into a typed list (after the operands' own index checks)
+		if (tg->type == ExprType::INDEX && a->op == TokenType::ASSIGN && a->value && a->value->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(a->value)->mode == CopyMode::REF) {
+			auto *tix = static_cast<IndexExpr *>(tg);
+			Expr *vx = static_cast<OwnershipExpr *>(a->value)->expr;
+			bool simpleV = vx->type == ExprType::VAR || (vx->type == ExprType::INDEX && static_cast<IndexExpr *>(vx)->base->type == ExprType::VAR && static_cast<IndexExpr *>(vx)->index->type != ExprType::RANGE && static_cast<IndexExpr *>(vx)->index->type != ExprType::SLICE);
+			bool pure = true;
+			visit(a->value, [&](Expr *y) { if (y->type == ExprType::CALL || y->type == ExprType::METHOD_CALL || y->type == ExprType::LAMBDA || y->type == ExprType::COMPREHENSION) pure = false; });
+			visit(tix->index, [&](Expr *y) { if (y->type == ExprType::CALL || y->type == ExprType::METHOD_CALL || y->type == ExprType::LAMBDA || y->type == ExprType::COMPREHENSION) pure = false; });
+			if (simpleV && pure && tix->base->type == ExprType::VAR && tix->base->sty && tix->base->sty->k == TK::List && tix->index->type != ExprType::RANGE && tix->index->type != ExprType::SLICE && vx->sty && tg->sty
+				&& kindOf(tix->base->sty) != K::LO && kindOf(tix->base->sty) != K::G) {
+				std::function<std::string(TypeP)> tw = [&](TypeP t) -> std::string {
+					if (t->k == TK::List && t->args.size() == 1) return "list()[" + tw(t->args[0]) + "]";
+					return vmTypeWord(t);
+				};
+				Em base = ex(tix->base), idx = ex(tix->index);
+				if (idx.k != K::I || idx.big) unsup("reference index of this type", a->line, a->col);
+				Em val = ex(vx);
+				out += I + "(void)(" + val.c + ");\n";
+				out += I + "(void)ys::at_w(" + base.c + ", " + idx.c + ", " + loc(tix) + ");\n";
+				out += I + "ys::raise(\"TypeError\", " + quote("Cannot put @" + tw(vx->sty) + " into list()[" + tw(tg->sty) + "]") + ", " + std::to_string(a->line) + ", " + std::to_string(a->col) + ");\n";
 				return;
 			}
 		}
@@ -3909,6 +3957,13 @@ Em Emitter::ex0(Expr *e, bool discard) {
 	case ExprType::COMPREHENSION: return compExpr(static_cast<CompExpr *>(e));
 	case ExprType::OWNERSHIP: {
 		auto *o = static_cast<OwnershipExpr *>(e);
+		if (o->mode == CopyMode::REF && badRefIndex(e) && e->sty) {
+			K rk = kindOf(e->sty);
+			if (rk == K::I || rk == K::F || rk == K::B || rk == K::S || rk == K::LI || rk == K::LF || rk == K::LB) {
+				std::string rz = refIndexRaise(e);
+				return Em{"ys::raise_v<" + cppK(rk, e->sty) + ">" + rz.substr(9), rk, false, e->sty};
+			}
+		}
 		if (o->mode == CopyMode::REF) unsup("reference expression", e->line, e->col);
 			Em v = ex(o->expr);
 			if (v.k == K::O || v.k == K::LO) v.c = "ys::dp(" + v.c + ")";
@@ -4900,7 +4955,7 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 	}
 	bool ergLoop = false; // S24: the body kills elements of the list: the variable is an ERef (reads: println / print / typeof; writes: `v = x`)
 	bool growLoop = false; // S24: the body mentions the list but only in ways that cannot kill a reference (append / extend / fill / reads / element stores): the variable is the expression `l[i]`
-	if (refLoop && f->collections.size() == 1 && !(f->collections[0]->sty && kindOf(f->collections[0]->sty) == K::D)) {
+	if (refLoop && f->collections.size() == 1 && !(f->collections[0]->sty && (kindOf(f->collections[0]->sty) == K::D || kindOf(f->collections[0]->sty) == K::T))) {
 		Expr *rc = f->collections[0];
 		K rk = rc && rc->sty ? kindOf(rc->sty) : K::X;
 		bool cellsOk = rk == K::LO || (rk == K::G && rc->sty->args.size() == 1 && !bigT(rc->sty->args[0]) && (kindOf(rc->sty->args[0]) == K::LI || kindOf(rc->sty->args[0]) == K::LF || kindOf(rc->sty->args[0]) == K::LB || kindOf(rc->sty->args[0]) == K::S));
@@ -5019,7 +5074,12 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 		return;
 	}
 	if (f->collections.size() == 1 && f->loopVars.size() == 1 && f->collections[0]->sty && kindOf(f->collections[0]->sty) == K::T) { // `for x in tuple`: the elements all have the loop variable's type
-		if (f->isRef.size() && f->isRef[0]) unsup("for with a reference variable", f->line, f->col);
+		// S24: the VM makes the variable of `for @v in <tuple>` a const copy: a read is a read, a write raises ConstError
+		bool tupRef = f->isRef.size() && f->isRef[0];
+		if (tupRef) {
+			K ek = f->varStys.empty() ? K::X : kindOf(f->varStys[0]);
+			if (!(ek == K::I || ek == K::F || ek == K::B) || bigT(f->varStys[0]) || (f->varStys[0] && f->varStys[0]->k == TK::Union) || constNames.count(f->loopVars[0]) || !constRefUsesOk(f->loopVars[0], ek)) unsup("for with a reference variable", f->line, f->col);
+		}
 		Em c = ex(f->collections[0]);
 		TypeP want = f->varStys.empty() ? nullptr : f->varStys[0];
 		for (auto *a : c.ty->args) if (!want || cppT(a) != cppT(want)) unsup("loop over a tuple with elements of different types", f->line, f->col);
@@ -5029,6 +5089,7 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 		push();
 		VarInfo &vi = declare(f->loopVars[0], kindOf(want), false, f->line, f->col, want);
 		if (vi.boxed) unsup("loop variable that is put in a list", f->line, f->col);
+		if (tupRef) { vi.constRef = true; vi.constMsg = "Cannot assign to const variable"; }
 		out += I + "        " + cppT(want) + " " + vi.cpp + " = " + cc + "[" + ii + "];\n";
 		loops.push_back({ii + " += "});
 		bodyOf(f, out, d + 2);
