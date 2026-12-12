@@ -9,6 +9,9 @@
 #include <windows.h>
 #else
 #include <dlfcn.h>
+#ifdef __APPLE__
+#include <crt_externs.h>
+#endif
 #endif
 
 #ifndef _WIN32
@@ -343,6 +346,12 @@ void Interpreter::registerIoModules() {
 				}
 				LocalFree(szArglist);
 			}
+#elif defined(__APPLE__)
+			// macOS has no /proc: the C runtime keeps argc/argv
+			int nArgs = *_NSGetArgc();
+			char **av = *_NSGetArgv();
+			for (int i = 0; i < nArgs; i++)
+				argsList.push_back(Value::String(av[i]));
 #else
 			std::ifstream cmdline("/proc/self/cmdline");
 			std::string arg;
