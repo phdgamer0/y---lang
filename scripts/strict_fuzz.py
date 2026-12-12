@@ -2423,6 +2423,132 @@ class GL:
         return "\n".join(out) + "\n"
 
 
+class GQ:
+    """stage S22: float / int ranges as values (list, sum, min, max, `is in`, methods), FileStream handles in a scratch folder (writes, reads, replace, clear,
+    close and use after close, missing files, a handle dropped by a function), and destructor timing (several objects in frames, blocks and calls)"""
+    def __init__(self, rng):
+        self.r = rng
+        self.n = 0
+
+    def nm(self, p):
+        self.n += 1
+        return f"{p}{self.n}"
+
+    def rest(self, out, L, mode, d):
+        r = self.r
+        for k in range(r.randint(2, 5) if mode == "range" else 0):
+            kind = r.choice(["int", "float", "fstep", "call", "callf"])
+            a, b = r.randint(-3, 3), r.randint(4, 9)
+            if kind == "int":
+                e = f"{a}..{b}" if r.random() < 0.5 else f"{a}...{b}..{r.choice([1, 2, 3])}"
+            elif kind == "float":
+                e = f"{a}.0...{b}.0..{r.choice(['0.5', '1.5', '2.0'])}"
+            elif kind == "fstep":
+                e = f"{a}...{b}..{r.choice(['0.5', '0.25', '2.5'])}"
+            elif kind == "call":
+                e = f"range({a}, {b}, {r.choice([1, 2])})"
+            else:
+                e = f"range({a}.5, {b}.0, {r.choice(['0.5', '1.25'])})"
+            v = self.nm("rg")
+            L(f"   let const {v} := {e}")
+            L(f"   println({v}, list({v}), sum({v}), min({v}), max({v}))")
+            L(f"   println({v}.min(), {v}.max(), {r.choice(['0.5', '1', '2.5', '3'])} is in {v})")
+        if mode == "file":
+            return self.files(out, L, d)
+        L("}")
+        return "\n".join(out) + "\n"
+
+    def files(self, out, L, d):
+        r = self.r
+        L(f"   Os.MkDir(\"{d}\")")
+        L(f"   Os.Make(\"{d}\", \"a.txt\")")
+        L(f"   let const fh := FileStream.Open(\"{d}/a.txt\")")
+        for k in range(r.randint(3, 9)):
+            c = r.random()
+            if c < 0.25:
+                L(f"   fh.Write({r.choice(['"x\\n"', '"line"', '7', '2.5', 'true', '"a b\\n"'])})")
+            elif c < 0.4:
+                L("   println(fh.Read())")
+            elif c < 0.5:
+                L(f"   println(fh.ReadLines({r.choice(['', 'true', 'false'])}))")
+            elif c < 0.58:
+                L(f"   fh.Write(\"fresh\", {r.choice(['true', 'false'])})")
+            elif c < 0.64:
+                L("   fh.Clear()")
+            elif c < 0.72:
+                L("   println(length(fh.Read()), fh.IsOpen())")
+            elif c < 0.8:
+                L("   fh.Close()")
+            elif c < 0.9:
+                L("   try: { fh.Write(\"z\") } catch Error as e do: { println(typeof(e), e.message) }")
+            else:
+                L(f"   try: {{ let const g := FileStream.Open(\"{d}/{r.choice(['a.txt', 'nope.txt'])}\")\n   println(g.Read())\n   g.Close() }} catch Error as e do: {{ println(typeof(e), e.message) }}")
+        L("   try: { fh.Close() } catch Error as e do: { println(e.message) }")
+        L(f"   println(Os.FileSize(\"{d}/a.txt\"))")
+        L(f"   Os.RmDir(\"{d}\", true)")
+        L("}")
+        return "\n".join(out) + "\n"
+
+    def program(self):
+        r = self.r
+        dk = r.randint(0, 10 ** 9)
+        d = f"fz22_{dk}"
+        mode = r.choice(["range", "file", "dtor", "dtor"])  # a destructor program must be free of anything that can fail (checkDestructors), so the modes are separate
+        out = ["#mode=strict", "~ generated: stage S22"]
+        if mode != "dtor":
+            out += ["import FileStream", "import Os", "define function main() -> None: {"]
+        else:
+            out += ["define class Res: {", "   #public:",
+               "      define function __construct__(name: str) -> object: { let self.name : str = name\n         println(\"open\", name) }",
+               "      define function __destruct__() -> None: { println(\"close\", self.name) }",
+               "      define function show() -> None: { println(\"using\", self.name) }",
+               "   #protected:", "   #private:", "}"]
+        L = out.append
+        if mode != "dtor":
+            return self.rest(out, L, mode, d)
+        # ---- destructor functions: only objects, println, calls of other generated functions (nothing that can fail)
+        nf = r.randint(1, 4)
+        fnames = [f"fn{i}" for i in range(nf)]
+        for i, fn in enumerate(fnames):
+            L(f"define function {fn}(const k: int) -> None: {{")
+            objs = []
+            for j in range(r.randint(0, 3)):
+                v = f"_o{j}"
+                L(f"   let const {v} : Res = Res(\"{fn} o{j} \" + string(k))")
+                objs.append(v)
+                c = r.random()
+                if c < 0.3 and objs:
+                    L(f"   {r.choice(objs)}.show()")
+                elif c < 0.5 and i + 1 < nf:
+                    L(f"   {fnames[i + 1]}(k + {j})")
+                elif c < 0.7:
+                    L(f"   println(\"{fn} step {j}\", k)")
+            if r.random() < 0.5:
+                L(f"   if k > {r.randint(0, 3)}: {{")
+                for j in range(r.randint(1, 3)):
+                    L(f"      let const _b{j} : Res = Res(\"{fn} block {j}\")")
+                L(f"      println(\"{fn} in block\")")
+                L("   }")
+            if r.random() < 0.4:
+                L(f"   for const i in 0..{r.randint(1, 3)} do: {{")
+                for j in range(r.randint(1, 2)):
+                    L(f"      let const _l{j} : Res = Res(\"{fn} loop {j} \" + string(i))")
+                L("   }")
+            if i + 1 < nf and r.random() < 0.5:
+                L(f"   {fnames[i + 1]}(k + 10)")
+            L(f"   println(\"end {fn}\")")
+            L("}")
+        L("define function main() -> None: {")
+        # ---- destructor calls from main
+        for k in range(r.randint(1, 3)):
+            L(f"   {r.choice(fnames)}({r.randint(0, 4)})")
+        for j in range(r.randint(0, 3)):
+            L(f"   let const _m{j} : Res = Res(\"main {j}\")")
+        L("   println(\"end main\")")
+        L("}")
+        return "\n".join(out) + "\n"
+
+
 class GR:
     """stage S20: references that can die. A local list / dict of scalars with `let q: T = @l[i]` references, statements that shrink, reorder or
     rebind it (pop, sort, insert, clear, delete, reverse, `l = ...`, `l += ...`) between reads and writes of the references (println, typeof,
@@ -2568,6 +2694,7 @@ def main():
     ap.add_argument("--s19", action="store_true", help="generate stage S19 programs: library calls the native backend takes boxed (Os files and Env, Time.Format / Local, Math.Arcsinh / RoundToPower)")
     ap.add_argument("--s20", action="store_true", help="generate stage S20 programs: references that can die (list / dict entries, rebinding, reference loops)")
     ap.add_argument("--s21", action="store_true", help="generate stage S21 programs: typed library calls (Math, Time.Format, Os, System, Regex) with random arguments and domain errors")
+    ap.add_argument("--s22", action="store_true", help="generate stage S22 programs: float ranges, FileStream handles in a scratch folder, destructor timing with several objects")
     ap.add_argument("--ymm", help="drop programs the checker refuses or the native backend does not take")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
@@ -2578,8 +2705,8 @@ def main():
     reasons = {}
     for i in range(a.count):
         rng = random.Random(a.seed * 1000003 + i)
-        src = (GL(rng) if a.s21 else GR(rng) if a.s20 else GA(rng) if a.s19 else GW(rng) if a.s18 else GV(rng) if a.s17 else GZ(rng) if a.s16 else GY(rng) if a.s15 else GX(rng) if a.s13 else GM(rng) if a.s12 else GU(rng) if a.s11 else GS(rng) if a.s10 else GB(rng) if a.s9 else GN(rng) if a.s8 else GT(rng) if a.tuples else GD(rng) if a.dicts else GE(rng) if a.errors else GC(rng) if a.classes else G(rng)).program()
-        name = os.path.join(a.out, ("fl" if a.s21 else "fr" if a.s20 else "fa" if a.s19 else "fw" if a.s18 else "fv" if a.s17 else "fq" if a.s16 else "fy" if a.s15 else "fx" if a.s13 else "fm" if a.s12 else "fu" if a.s11 else "fs" if a.s10 else "fb" if a.s9 else "fn" if a.s8 else "ft" if a.tuples else "fd" if a.dicts else 'fe' if a.errors else 'fc' if a.classes else 'fz') + f'_{a.seed}_{i}.ymm')
+        src = (GQ(rng) if a.s22 else GL(rng) if a.s21 else GR(rng) if a.s20 else GA(rng) if a.s19 else GW(rng) if a.s18 else GV(rng) if a.s17 else GZ(rng) if a.s16 else GY(rng) if a.s15 else GX(rng) if a.s13 else GM(rng) if a.s12 else GU(rng) if a.s11 else GS(rng) if a.s10 else GB(rng) if a.s9 else GN(rng) if a.s8 else GT(rng) if a.tuples else GD(rng) if a.dicts else GE(rng) if a.errors else GC(rng) if a.classes else G(rng)).program()
+        name = os.path.join(a.out, ("fq22_" if a.s22 else "fl" if a.s21 else "fr" if a.s20 else "fa" if a.s19 else "fw" if a.s18 else "fv" if a.s17 else "fq" if a.s16 else "fy" if a.s15 else "fx" if a.s13 else "fm" if a.s12 else "fu" if a.s11 else "fs" if a.s10 else "fb" if a.s9 else "fn" if a.s8 else "ft" if a.tuples else "fd" if a.dicts else 'fe' if a.errors else 'fc' if a.classes else 'fz') + f'_{a.seed}_{i}.ymm')
         with open(name, "w") as f:
             f.write(src)
         if a.ymm:

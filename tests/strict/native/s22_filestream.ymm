@@ -1,0 +1,48 @@
+#mode=strict
+import FileStream
+import Os
+
+define function fill(h: file, const n: int) -> None: {
+   for const i in 0..n do: h.Write("line " + string(i) + "\n")
+}
+
+define function open_it(path: str) -> file: {
+   return FileStream.Open(path)
+}
+
+define function scoped(path: str) -> None: {
+   let const tmp := FileStream.Open(path)
+   tmp.Write("from scoped\n")
+}
+
+define function main() -> None: {
+   let const dir := "s22_fs_scratch"
+   Os.MkDir(dir)
+   Os.Make(dir, "a.txt")
+   let const path := dir + "/a.txt"
+   let const f := open_it(path)
+   println(f.IsOpen(), typeof(f))
+   fill(f, 3)
+   println(f.Read())
+   println(f.ReadLines(), f.ReadLines(true))
+   scoped(path)
+   println(f.Read())
+   let const g := FileStream.Open(path)
+   g.Write("via g", true)
+   println(f.Read(), length(f.Read()))
+   g.Close()
+   println(g.IsOpen(), f.IsOpen())
+   try: { g.Write("x") } catch FileClosedError as e do: { println(typeof(e), e.message, e.code) }
+   try: { println(g.Read()) } catch Error as e do: { println(e.message) }
+   try: { println(g.ReadLines()) } catch Error as e do: { println(e.message) }
+   g.Close()
+   f.Clear()
+   println(length(f.Read()), Os.FileSize(path))
+   f.Write(42)
+   f.Write(1.5)
+   f.Write(true)
+   println(f.Read())
+   f.Close()
+   try: { FileStream.Open(dir + "/missing.txt") } catch FileNotFoundError as e do: { println("Open failed:", e.message) }
+   Os.RmDir(dir, true)
+}

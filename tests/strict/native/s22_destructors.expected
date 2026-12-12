@@ -1,0 +1,45 @@
+open if p
+open if q
+in if
+close if q
+close if p
+after if
+open loop r 0
+open loop s 0
+loop 0
+close loop s 0
+close loop r 0
+open loop r 1
+open loop s 1
+loop 1
+close loop s 1
+close loop r 1
+open middle
+open inner a 1
+open inner b 1
+using inner a 1
+inner body
+using inner b 1
+close inner a 1
+close inner b 1
+middle after inner
+open middle 2
+open inner a 2
+open inner b 2
+using inner a 2
+inner body
+using inner b 2
+close inner a 2
+close inner b 2
+middle middle 2
+close middle
+close middle 2
+open main x
+open main y
+open main z
+end of main main x
+close main x
+close main y
+close main z
+Program finished successfully in X seconds with code 0
+rc=0

@@ -44,7 +44,13 @@ TypeP tBool() { static TypeP t = simple(TK::Bool); return t; }
 TypeP tStr() { static TypeP t = simple(TK::Str); return t; }
 TypeP tBigInt() { static TypeP t = simple(TK::BigInt); return t; }
 TypeP tNone() { static TypeP t = simple(TK::None); return t; }
-TypeP tRange() { static TypeP t = simple(TK::Range); return t; }
+TypeP tRange() { static TypeP t = simple(TK::Range); return t; } // element type unknown (a declared `range`)
+TypeP tRangeOf(TypeP elem) { // S22: element type follows the bounds and step (int, or float when any is float)
+	SType t;
+	t.k = TK::Range;
+	t.args = {elem};
+	return intern(t);
+}
 TypeP tAny(const std::string &name) {
 	SType t;
 	t.k = TK::Any;
@@ -172,7 +178,7 @@ std::string SType::str() const {
 	case TK::Str: return "str";
 	case TK::BigInt: return "bigint";
 	case TK::None: return "None";
-	case TK::Range: return "range";
+	case TK::Range: return args.empty() ? "range" : list("range[");
 	case TK::List: return list("list[");
 	case TK::Set: return list("set[");
 	case TK::Vector: return list("vector[");
@@ -239,6 +245,8 @@ bool strictAssignable(TypeP from, TypeP to) {
 	}
 	if (from->k == TK::Int && (to->k == TK::Float || to->k == TK::BigInt))
 		return true;
+	if (from->k == TK::Range && to->k == TK::Range)
+		return to->args.empty() || (!from->args.empty() && from->args[0] == to->args[0]);
 	if (from->k == TK::Class && to->k == TK::Class)
 		return classAssignable(from->name, to->name);
 	// an enum member is its int / str at run time: it goes where that is wanted. Into an enum only an enum fits, and only
@@ -271,7 +279,7 @@ TypeP strictIterElem(TypeP c) {
 	case TK::Dict:
 		return c->args[0];
 	case TK::Range:
-		return tInt();
+		return c->args.empty() ? tUnion({tInt(), tFloat()}) : c->args[0];
 	case TK::Str:
 		return tStr();
 	case TK::Tuple: {
@@ -790,8 +798,8 @@ num.to_string() -> str
 num.to_string(int) -> str
 
 # ---- range
-range.min() -> int
-range.max() -> int
+range.min() -> int | float
+range.max() -> int | float
 range.step() -> int
 range.reverse() -> range
 

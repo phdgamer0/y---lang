@@ -1,7 +1,6 @@
 #mode=strict
-import FileStream
+import Vector
 
 define function main() -> None: {
-   let const f := FileStream.Open("/etc/hostname")
-   println(f.IsOpen())
+   println(1)
 }

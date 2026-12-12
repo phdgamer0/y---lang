@@ -1,0 +1,8 @@
+#mode=strict
+import FileStream
+
+define function main() -> None: {
+   let const m: file | None := FileStream.SafeOpen("no_such_dir_s22/x.txt")
+   println(m)
+   println(FileStream.SafeOpen("no_such_dir_s22/x.txt", "fallback"))
+}

@@ -1,1 +1,0 @@
-strict-native: no: range whose bounds are not known to be ints passed to list()

@@ -44,7 +44,7 @@ function main() -> None
    18:7 call None
    20:36 number int
    20:39 number int
-   20:30 call range
+   20:30 call range[int]
    20:45 name int
    20:49 number int
    20:47 operator bool

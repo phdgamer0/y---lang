@@ -467,7 +467,17 @@ TypeP StrictTc::call(CallExpr *c, TypeP expected) {
 			return tInvalid();
 		}
 	bool found = true;
-	return sigCall("", name, "'" + name + "'", c->args, nullptr, c, &found, Resolved::Builtin, "", false);
+	TypeP r = sigCall("", name, "'" + name + "'", c->args, nullptr, c, &found, Resolved::Builtin, "", false);
+	if (name == "range" && r->k == TK::Range) { // S22: the element type follows the arguments (as for `a..b..s`)
+		bool anyFloat = false, unsure = false;
+		for (auto *a : c->args) {
+			TypeP t = a->sty ? strictEnumUnder(a->sty) : tInvalid();
+			if (t->k == TK::Float) anyFloat = true;
+			else if (t->k != TK::Int && t->k != TK::Bool && t->k != TK::BigInt) unsure = true;
+		}
+		return anyFloat ? tRangeOf(tFloat()) : unsure ? r : tRangeOf(tInt());
+	}
+	return r;
 }
 
 TypeP StrictTc::sigCall(const std::string &scope, const std::string &name, const std::string &shown, std::vector<Expr *> &args, TypeP recv, Expr *node, bool *found, Resolved::Kind kind, const std::string &owner, bool constRecv) {
