@@ -3098,6 +3098,16 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		std::string I = ind(d);
 		if (a->lockType) unsup("typed field assignment", a->line, a->col);
 		Expr *tg = a->target;
+		if (tg->type == ExprType::VAR && a->op == TokenType::ASSIGN && a->value && a->value->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(a->value)->mode == CopyMode::REF
+			&& static_cast<OwnershipExpr *>(a->value)->expr->type == ExprType::VAR && static_cast<VarExpr *>(static_cast<OwnershipExpr *>(a->value)->expr)->name == static_cast<VarExpr *>(tg)->name) { // S23: `x = @x`
+			VarInfo *sv = find(static_cast<VarExpr *>(tg)->name);
+			bool refParam = false;
+			if (cur && cur->f) for (auto &cp : cur->f->params) if (cp.name == static_cast<VarExpr *>(tg)->name && cp.mode == CopyMode::REF) refParam = true;
+			if (sv && !sv->isAlias && !sv->viaRef && !refParam && !sv->eref) {
+				out += I + "ys::raise(\"RuntimeError\", \"A reference cannot refer to the place it is stored in\", " + std::to_string(a->line) + ", " + std::to_string(a->col) + ");\n";
+				return;
+			}
+		}
 		if (tg->type == ExprType::VAR && !(a->op != TokenType::ASSIGN && tg->sty && kindOf(tg->sty) == K::O)) {
 			out += I + varAssignExpr(a) + ";\n";
 			return;
@@ -4557,6 +4567,19 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 	// being the element itself; every other reference loop is refused (also `for k, @v in d`: S15 n01)
 	bool refLoop = false;
 	for (bool b : f->isRef) if (b) refLoop = true;
+	// S23: the VM refuses a reference loop over a string, a range or a set (its items are not stored places) and over the keys of a dict, when the loop starts
+	if (refLoop && f->collections.size() == 1 && f->loopVars.size() == 1 && f->isRef[0] && f->collections[0]->sty) {
+		TK ck = f->collections[0]->sty->k;
+		const char *nm = ck == TK::Str ? "string()" : ck == TK::Range ? "range()" : ck == TK::Set ? "set()" : nullptr;
+		if (nm || ck == TK::Dict) {
+			bool eff = false;
+			visit(f->collections[0], [&](Expr *x) { if (x->type == ExprType::METHOD_CALL || (x->type == ExprType::CALL && !(static_cast<CallExpr *>(x)->name == "range" && !static_cast<CallExpr *>(x)->callee))) eff = true; });
+			if (eff) unsup("reference loop over a collection that is computed by a call", f->line, f->col);
+			std::string l = std::to_string(f->line), c = std::to_string(f->col);
+			out += I + (nm ? "ys::raise(\"TypeError\", " + quote(std::string("Cannot loop by reference over a ") + nm + ": its items are not stored places") : "ys::raise(\"OwnershipError\", " + quote("Cannot loop over the keys of a dictionary by reference")) + ", " + l + ", " + c + ");\n";
+			return;
+		}
+	}
 	if (refLoop && f->collections.size() == 1 && !(f->collections[0]->sty && kindOf(f->collections[0]->sty) == K::D)) {
 		Expr *rc = f->collections[0];
 		K rk = rc && rc->sty ? kindOf(rc->sty) : K::X;

@@ -1,0 +1,15 @@
+#mode=strict
+let g: int = 1
+define function main() -> None: {
+   let s: str = "abc"
+   let st: set[int] = {1, 2}
+   let d: dict[str, int] = {"a": 1}
+   let x: list[int] = [1]
+   try: { for @c in s do: { println(c) } } catch TypeError as e do: { println("str", e.message) }
+   try: { for @c in range(3) do: { println(c) } } catch TypeError as e do: { println("range", e.message) }
+   try: { for @c in st do: { println(c) } } catch TypeError as e do: { println("set", e.message) }
+   try: { for @c in d do: { println(c) } } catch OwnershipError as e do: { println("dict", e.message) }
+   try: { x = @x } catch RuntimeError as e do: { println("self", e.message) }
+   try: { g = @g } catch RuntimeError as e do: { println("global", e.message) }
+   println(x, g)
+}
