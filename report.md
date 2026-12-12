@@ -1523,3 +1523,16 @@ native file kind), BigInt-capable results (Floor, Ceil, Abs, Gcd, Factorial stay
 Findings: `Random` has no seed function in the VM either, so its sequences cannot be compared; the checker types
 every range element `int` (`list(0.0...1.0..0.25)` is `list[int]` but holds floats): native refuses those shapes,
 the checker is not fixed.
+
+## Strict mode stage S22: range element types, FileStream, destructor shapes: merged (2026-12-12, `feature-transpiler`)
+
+Branch `strict/s22` (5 commits), log `docs/strict-mode-log-s22.md`. Merged with `--no-ff`. Checks chosen by
+`checks_for_change.sh` (strict only): `tests/strict/run.sh` 186; `tests/strict/native/run.sh` all pass; strict
+examples `ALL 3870 2299 1630 1039 41 20 471`, 0 failures; `strict_native_all.py` no difference; strict fuzz 0
+differences. Native 1,611 -> 1,630. Ranges are typed `range[int]` / `range[float]` from their bounds (fixes the S21
+checker hole); FileStream handles natively (the VM's own `FileObject`; 11 of 14 programs; `SafeOpen` and writing a
+list stay refused); two destructor shapes (several objects in a function that cannot fail, `exit()` with one live
+object: 5 programs). Benchmarks not timed: the agent showed the C++ of all 58 benchmark programs byte-identical to
+the base.
+Decision D83: gains per stage are falling (+69, +37, +19); asked the owner whether to keep the strict loop or turn to
+the VM rulings of 2026-12-03.
