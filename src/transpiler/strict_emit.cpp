@@ -481,8 +481,9 @@ public:
 	}
 	std::set<std::string> boxedNames; // names that appear where the VM shares a string or list with a list element
 	std::string cppK(K k, TypeP t) { return k == K::I && bigT(t) ? "ys::I" : (k == K::G || k == K::O || k == K::LO || k == K::P || k == K::D || k == K::T || k == K::SE || k == K::FN || k == K::NM || k == K::U || k == K::RG) ? cppT(t) : cppOf(k); }
+	std::set<std::string> redeclNames; // S23: names of references and of what they refer to: a `let` of the same name again in the same scope is a new variable (the reference keeps the old one)
 	VarInfo &declare(const std::string &n, K k, bool locked, int line, int col, TypeP ty = nullptr) {
-		if (scopes.back().count(n)) unsup("a name declared twice in one scope: '" + n + "'", line, col);
+		if (scopes.back().count(n) && !redeclNames.count(n)) unsup("a name declared twice in one scope: '" + n + "'", line, col);
 		VarInfo v;
 		v.cpp = "v_" + n;
 		if (find(n)) v.cpp += "_s" + std::to_string(++uniq); // a name that hides an outer one: its initialiser reads the OUTER one (S15 n02), C++ `T v_x = v_x * 2` would read itself
@@ -2503,26 +2504,14 @@ public:
 		if (o->expr->type != ExprType::VAR) unsup("reference expression", l->line, l->col);
 		const std::string &xn = static_cast<VarExpr *>(o->expr)->name;
 		VarInfo *xv = xn == "self" ? nullptr : find(xn);
-		if (!xv || xv->global || !xv->aliasOk || xv->boxed || xv->dyn || xv->typedBig || xv->bound != INFINITY) unsup("reference to this variable", l->line, l->col);
+		bool globalOk = xv && xv->global && !xv->dyn && (xv->k == K::I || xv->k == K::F || xv->k == K::B || xv->k == K::S || xv->k == K::LI || xv->k == K::LF || xv->k == K::LB || xv->k == K::G);
+		if (!xv || !(xv->aliasOk || globalOk) || xv->boxed || xv->bound != INFINITY) unsup("reference to this variable", l->line, l->col);
 		K k = kindOf(l->sty);
 		if (k != xv->k || cppK(k, l->sty) != cppK(xv->k, xv->ty) || k == K::P || k == K::X || (l->sty && l->sty->k == TK::Union) || (xv->ty && xv->ty->k == TK::Union)) unsup("reference of this type", l->line, l->col);
 		if (constNames.count(xn) || constNames.count(l->name)) unsup("reference to or of a const variable", l->line, l->col);
-		int decls = 0;
-		bool rebound = false;
-		for (auto &p : cur->f->params) if (p.name == xn || p.name == l->name) decls++;
-		visitStmts(cur->f->body, [&](Stmt *st) {
-			if (st->type == StmtType::LET && (static_cast<LetStmt *>(st)->name == xn || static_cast<LetStmt *>(st)->name == l->name)) decls++;
-			else if (st->type == StmtType::MULTI_LET) { for (auto &n : static_cast<MultiLetStmt *>(st)->names) if (n == xn || n == l->name) decls++; }
-			else if (st->type == StmtType::FOR_EACH) { for (auto &n : static_cast<ForEachStmt *>(st)->loopVars) if (n == xn || n == l->name) decls++; }
-			else if (st->type == StmtType::ASSIGN) {
-				auto *a = static_cast<AssignStmt *>(st);
-				if (a->target->type == ExprType::VAR && static_cast<VarExpr *>(a->target)->name == l->name && a->value && a->value->type == ExprType::OWNERSHIP) rebound = true;
-			} else if (st->type == StmtType::MULTI_ASSIGN) {
-				for (auto *t : static_cast<MultiAssignStmt *>(st)->targets) if (t->type == ExprType::VAR && static_cast<VarExpr *>(t)->name == l->name) rebound = true;
-			}
-		}, [](Expr *) {});
-		if (decls > 2 || (xn == l->name && decls > 1)) unsup("a name of a reference declared more than once", l->line, l->col);
-		if (rebound) unsup("reference variable that is assigned a reference again", l->line, l->col);
+		if (xn == l->name) unsup("a name of a reference declared more than once", l->line, l->col);
+		redeclNames.insert(xn);
+		redeclNames.insert(l->name);
 		VarInfo copy = *xv;
 		VarInfo &vi = declare(l->name, copy.k, copy.locked, l->line, l->col, copy.ty);
 		std::string cpp = vi.cpp;
@@ -3122,6 +3111,21 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		std::string I = ind(d);
 		if (a->lockType) unsup("typed field assignment", a->line, a->col);
 		Expr *tg = a->target;
+		if (tg->type == ExprType::VAR && a->op == TokenType::ASSIGN && a->value && a->value->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(a->value)->mode == CopyMode::REF
+			&& static_cast<OwnershipExpr *>(a->value)->expr->type == ExprType::VAR && static_cast<VarExpr *>(static_cast<OwnershipExpr *>(a->value)->expr)->name != static_cast<VarExpr *>(tg)->name) {
+			// S23: `r = @y` for a reference variable r of the same block: r names y from here on (a new C++ reference; the code before keeps the old one)
+			const std::string &tn = static_cast<VarExpr *>(tg)->name, &yn = static_cast<VarExpr *>(static_cast<OwnershipExpr *>(a->value)->expr)->name;
+			VarInfo *rv = find(tn), *yv = yn == "self" ? nullptr : find(yn);
+			if (!rv || !rv->isAlias || !rv->aliasOk || rv->boxed || rv->refElem || rv->eref || rv->global || !scopes.back().count(tn)) unsup("reference variable that is assigned a reference again", a->line, a->col);
+			bool globalOk = yv && yv->global && !yv->dyn && (yv->k == K::I || yv->k == K::F || yv->k == K::B || yv->k == K::S || yv->k == K::LI || yv->k == K::LF || yv->k == K::LB || yv->k == K::G);
+			if (!yv || !(yv->aliasOk || globalOk) || yv->boxed || yv->bound != INFINITY || yv->k != rv->k || cppK(yv->k, yv->ty) != cppK(rv->k, rv->ty) || yv->k == K::P || constNames.count(yn) || constNames.count(tn) || (yv->ty && yv->ty->k == TK::Union)) unsup("reference variable that is assigned a reference again", a->line, a->col);
+			VarInfo copy = *yv;
+			copy.cpp = "v_" + tn + "_r" + std::to_string(++uniq);
+			copy.isAlias = true; copy.aliasOk = true; copy.viaRef = rv->viaRef; copy.locked = rv->locked; copy.lockedDecl = false;
+			out += I + cppK(copy.k, copy.ty) + " &" + copy.cpp + " = " + yv->cpp + ";\n";
+			scopes.back()[tn] = copy;
+			return;
+		}
 		if (tg->type == ExprType::VAR && a->op == TokenType::ASSIGN && a->value && a->value->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(a->value)->mode == CopyMode::REF
 			&& static_cast<OwnershipExpr *>(a->value)->expr->type == ExprType::VAR && static_cast<VarExpr *>(static_cast<OwnershipExpr *>(a->value)->expr)->name == static_cast<VarExpr *>(tg)->name) { // S23: `x = @x`
 			VarInfo *sv = find(static_cast<VarExpr *>(tg)->name);
