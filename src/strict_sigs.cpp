@@ -292,6 +292,8 @@ TypeP strictIterElem(TypeP c) {
 		return same ? r : tUnion(c->args);
 	}
 	case TK::Class:
+		if (c->name == "file")
+			return tStr(); // `for line in f`
 		return gStrictClassIter ? gStrictClassIter(c->name) : nullptr;
 	default:
 		return nullptr;
@@ -309,7 +311,7 @@ bool strictUnify(TypeP p, TypeP a, Bindings &b) {
 		if (n == "num")
 			return a->isNum();
 		if (n == "sized")
-			return a->k == TK::List || a->k == TK::Set || a->k == TK::Dict || a->k == TK::Tuple || a->k == TK::Str || a->k == TK::Range || a->k == TK::Vector;
+			return a->k == TK::List || a->k == TK::Set || a->k == TK::Dict || a->k == TK::Tuple || a->k == TK::Str || a->k == TK::Range || a->k == TK::Vector || (a->k == TK::Class && a->name == "file");
 		if (n == "iter" || n == "seq") {
 			if (n == "seq" && a->k != TK::List && a->k != TK::Tuple)
 				return false;
@@ -915,9 +917,19 @@ vector[T].projectOnto(vector[U]) -> vector[float]
 @Regex.find_all(str, str | file) -> list[str]
 @Regex.replace(str, str | file, str) -> str
 # ---- module FileStream and the file handle it returns
-@FileStream.Open(str) -> file
-@FileStream.SafeOpen(str) -> file | None
-@FileStream.SafeOpen(str, T) -> file | T
+@FileStream.Open(str | path, *int) -> file
+@FileStream.SafeOpen(str | path) -> file | None
+@FileStream.SafeOpen(str | path, int) -> file | None | int
+@FileStream.SafeOpen(str | path, T) -> file | T
+@FileStream.SafeOpen(str | path, int, T) -> file | None | T
+@FileStream.SafeOpen(str | path, int, int, T) -> file | None | T
+@FileStream.SafeOpen(str | path, int, int, int, T) -> file | None | T
+@FileStream.Path(*str | path) -> path
+@FileStream.Mode.name(int) -> str
+@FileStream.Direction.name(int) -> str
+@FileStream.PathOption.name(int) -> str
+@FileStream.Whence.name(int) -> str
+@FileStream.Permission.name(int) -> str
 file.IsOpen() -> bool
 file.Write(any) -> None
 file.Write(any, bool) -> None
@@ -926,10 +938,84 @@ file.Read() -> str
 file.ReadLines() -> list[str]
 file.ReadLines(bool) -> list[str]
 file.Close() -> None
+file.Size() -> int
+file.Seek(int) -> int
+file.Seek(int, int) -> int
+file.Tell() -> int
+file.Rewind() -> None
+file.Eof() -> bool
+file.Flush() -> None
+file.ReadLine() -> str | None
+file.ReadLine(bool) -> str | None
+file.ReadBytes() -> list[int]
+file.ReadBytes(int) -> list[int]
+file.ReadRaw() -> str
+file.ReadRaw(int) -> str
+file.WriteBytes(str) -> int
+file.WriteBytes(list[int]) -> int
+file.Truncate() -> None
+file.Truncate(int) -> None
+file.IsBinary() -> bool
+file.Flags() -> int
+file.Path() -> path
+file.Permissions() -> int
+file.SetPermissions(int) -> None
+file.AddPermissions(int) -> None
+file.RemovePermissions(int) -> None
+file.ModifiedTime() -> float
+file.SetModifiedTime(num) -> None
+file.CopyTo(str | path) -> path
+file.CopyTo(str | path, bool) -> path
+file.MoveTo(str | path) -> path
+file.Remove() -> None
+path.Str() -> str
+path.Parent() -> path
+path.Name() -> str
+path.Stem() -> str
+path.Extension() -> str
+path.IsAbsolute() -> bool
+path.Parts() -> list[str]
+path.Join(*str | path) -> path
+path.Absolute() -> path
+path.Normalize() -> path
+path.Canonical() -> path
+path.Relative(str | path) -> path
+path.WithName(str | path) -> path
+path.WithExtension(str | path) -> path
+path.Exists() -> bool
+path.IsFile() -> bool
+path.IsDir() -> bool
+path.IsSymlink() -> bool
+path.List() -> list[path]
+path.MakeDir() -> None
+path.Open(*int) -> file
+path.SafeOpen() -> file | None
+path.SafeOpen(int) -> file | None | int
+path.SafeOpen(T) -> file | T
+path.SafeOpen(int, T) -> file | None | T
+path.SafeOpen(int, int, T) -> file | None | T
+path.SafeOpen(int, int, int, T) -> file | None | T
+path.Size() -> int
+path.Permissions() -> int
+path.SetPermissions(int) -> None
+path.AddPermissions(int) -> None
+path.RemovePermissions(int) -> None
+path.ModifiedTime() -> float
+path.SetModifiedTime(num) -> None
+path.CopyTo(str | path) -> path
+path.CopyTo(str | path, bool) -> path
+path.MoveTo(str | path) -> path
+path.Remove() -> None
 )ROWS";
 
 static const std::map<std::string, std::map<std::string, TypeP>> &moduleConstants() {
 	static const std::map<std::string, std::map<std::string, TypeP>> m = {
+		{"FileStream", {{"Mode", tModule("FileStream.Mode")}, {"Direction", tModule("FileStream.Direction")}, {"PathOption", tModule("FileStream.PathOption")}, {"Whence", tModule("FileStream.Whence")}, {"Permission", tModule("FileStream.Permission")}}},
+		{"FileStream.Mode", {{"TEXT", tInt()}, {"BINARY", tInt()}}},
+		{"FileStream.Direction", {{"READ", tInt()}, {"WRITE", tInt()}, {"READ_WRITE", tInt()}, {"APPEND", tInt()}, {"CREATE", tInt()}, {"TRUNCATE", tInt()}, {"EXCLUSIVE", tInt()}}},
+		{"FileStream.PathOption", {{"FOLLOW_SYMLINKS", tInt()}, {"NO_FOLLOW", tInt()}, {"CREATE_PARENTS", tInt()}}},
+		{"FileStream.Whence", {{"START", tInt()}, {"CURRENT", tInt()}, {"END", tInt()}}},
+		{"FileStream.Permission", {{"OWNER_READ", tInt()}, {"OWNER_WRITE", tInt()}, {"OWNER_EXEC", tInt()}, {"OWNER_ALL", tInt()}, {"GROUP_READ", tInt()}, {"GROUP_WRITE", tInt()}, {"GROUP_EXEC", tInt()}, {"GROUP_ALL", tInt()}, {"OTHERS_READ", tInt()}, {"OTHERS_WRITE", tInt()}, {"OTHERS_EXEC", tInt()}, {"OTHERS_ALL", tInt()}, {"ALL", tInt()}, {"SETUID", tInt()}, {"SETGID", tInt()}, {"STICKY", tInt()}}},
 		{"Math", {{"PI", tFloat()}, {"E", tFloat()}, {"PHI", tFloat()}, {"G", tFloat()}, {"G_EARTH", tFloat()}, {"EPSILON_0", tFloat()}, {"PLANCK_H", tFloat()}, {"TAU", tFloat()}, {"NAN", tFloat()}, {"INF", tFloat()}}},
 	};
 	return m;
@@ -941,7 +1027,7 @@ const std::map<std::string, TypeP> &strictModuleConstants(const std::string &mod
 }
 bool strictKnownModule(const std::string &module) { return module == "Math" || module == "Random" || module == "Time" || module == "Os" || module == "System" || module == "Regex" || module == "FileStream" || module == "Vector"; }
 // S19: handles of the libraries, typed as a class that no user class can have; their methods are rows of the scope `file`
-bool strictOpaqueClass(const std::string &name) { return name == "file"; }
+bool strictOpaqueClass(const std::string &name) { return name == "file" || name == "path"; }
 
 TypeP strictAnyWith(const std::string &name, const std::vector<TypeP> &args);
 namespace {
@@ -1018,6 +1104,7 @@ struct RowParser {
 		if (n == "set") return tSet(a[0]);
 		if (n == "vector") return tVector(a[0]);
 		if (n == "file") return tClass("file");
+		if (n == "path") return tClass("path");
 		if (n == "dict") return tDict(a[0], a[1]);
 		if (n == "tuple") return tTuple(a);
 		if (n == "iter" || n == "seq") {

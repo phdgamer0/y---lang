@@ -1137,7 +1137,7 @@ void StrictTc::checkForEach(ForEachStmt *f) {
 	} else if (f->collections.size() == 1) {
 		Expr *col = f->collections[0];
 		TypeP ct = expr(col);
-		if (ct->k == TK::Class) {
+		if (ct->k == TK::Class && ct->name != "file") {
 			// __traverse__: the elements come from the collection it returns
 			auto *ms = findMethods(ct->name, "__traverse__");
 			if (ms && !ms->empty() && (*ms)[0]->ret) {

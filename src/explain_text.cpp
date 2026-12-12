@@ -1518,6 +1518,11 @@ Use a folder you may write to, or change the permissions outside the program.
         Os.Make(".", "x.txt")
     }
 
+A file handle can also refuse by itself: one opened with FileStream.Direction.READ cannot be
+written ("file was not opened for writing"), one opened with WRITE cannot be read. Open it
+with READ_WRITE, or leave the direction out (read and write). Permissions of a file are read
+and changed with f.Permissions() and f.SetPermissions(FileStream.Permission.OWNER_READ || ...).
+
 To catch it: try: { ... } catch PermissionError as e do: { ... }
 Also caught by: IOError, RuntimeError, Error.
 )TXT"},
@@ -1557,6 +1562,10 @@ Example:
     }
 
 ymm says: Cannot perform operation on closed file
+
+Close() is optional: a file closes by itself when the last variable that holds it goes away
+(the end of the function that opened it, or the variable set to None). Only an explicit
+Close(), or Remove(), makes the handle unusable while it is still reachable.
 
 How to fix:
 Close the file after the last use, or open it again:
