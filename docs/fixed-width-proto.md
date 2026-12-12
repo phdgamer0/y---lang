@@ -138,6 +138,11 @@ A new type kind `TK::Fixed` (name = kind). Annotations, literals with suffix, co
 (plain literal takes the expected type; `x += 1`; unary minus on a signed literal; unsigned minus refused) are checked.
 Not typed in strict: library signatures other than `int/float/string/typeof/println`-style `any` parameters.
 
+The static type `uint8 | bigint` is the *widening family*: the checker and `scripts/strict_soundness.py` read it as covering
+`uint8`, `uint16`, `uint32`, `uint64` and `bigint` (same signedness, not narrower), since a value stored under it widens at run time and
+`typeof` then says `uint16`. A union without `bigint` covers only its own kinds. Test: `tests/strict/ok_fixed_width_widen.ymm`, the line
+`let b: uint8 | bigint = x` after `b += 70000` (checked by the soundness spot-check in `tests/strict/run.sh`).
+
 ### Overflow style, `--release`, and the Rust-style methods (owner ruling 2026-12-13)
 
 Default everywhere: overflow raises OverflowError, like a Rust debug build. `ymm -c --release f.ymm` (also `-c -h`) writes a
