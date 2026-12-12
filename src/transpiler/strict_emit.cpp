@@ -342,7 +342,57 @@ public:
 	FnInfo *cur = nullptr;
 	int uniq = 0;
 	bool hasMain = false;
-	std::string mainArg; // the C++ type of the one parameter of main (an empty list is passed)
+	FuncStmt *mainF = nullptr;
+	// S23: the VM runs `ymm script words...`: `main(*args)` gets the script name and each word, `main(args)` ONE list of the words (the others take their defaults); a first parameter
+	// that a list does not fit is a TypeError at the call, a later one without a default a MissingArgumentError (probed: build/tmp/p/m*.ymm)
+	std::string vmTypeName(TypeP t, FuncStmt *f) {
+		switch (t->k) {
+		case TK::Int: return "int()";
+		case TK::Float: return "float()";
+		case TK::Bool: return "bool()";
+		case TK::Str: return "string()";
+		case TK::Dict: return "dict()";
+		case TK::Tuple: return "tuple()";
+		case TK::List: if (t->args.size() == 1) return "list()[" + vmTypeName(t->args[0], f) + "]"; break;
+		default: break;
+		}
+		unsup("main with a parameter of type " + t->str(), f->line, f->col);
+		return "";
+	}
+	std::string mainCall(FuncStmt *f, const std::string &script) {
+		if (f->params.empty()) return "    f_main_0();\n";
+		auto &p0 = f->params[0];
+		std::string pre, args;
+		auto line = std::to_string(f->line), col = std::to_string(f->col);
+		if (p0.isKwargs) unsup("main with parameters", f->line, f->col);
+		if (p0.isVariadic) {
+			if (kindOf(p0.sty) != K::S || bigT(p0.sty)) unsup("main with parameters", f->line, f->col);
+			args = "[] { auto w = ys::main_words(); w.insert(w.begin(), " + quote(script) + "); return ys::strvec(w); }()";
+		} else {
+			TypeP t = p0.sty;
+			K pk = kindOf(t);
+			if (bigT(t) || (pk == K::G && bigT(t->args[0]))) unsup("main with parameters", f->line, f->col);
+			if (!(pk == K::LI || pk == K::LF || pk == K::LB || pk == K::G)) {
+				return "    ys::raise(\"TypeError\", " + quote("Type mismatch for '" + p0.name + "': expected " + vmTypeName(t, f) + ", got list()") + ", " + line + ", " + col + ");\n";
+			}
+			if (pk == K::G && kindOf(t->args[0]) == K::S) args = "ys::strvec(ys::main_words())";
+			else args = "(ys::has_words() ? (ys::raise(\"TypeError\", " + quote("Type mismatch for '" + p0.name + "': expected " + vmTypeName(t, f) + ", got list()[string()]") + ", " + line + ", " + col + "), " + cppK(pk, t) + "{}) : " + cppK(pk, t) + "{})";
+		}
+		pre = "    auto _m0 = " + args + ";\n";
+		std::string call = "f_main_0(_m0";
+		for (size_t i = 1; i < f->params.size(); i++) {
+			auto &p = f->params[i];
+			if (p.mode == CopyMode::REF) unsup("main with parameters", f->line, f->col);
+			if (p.isVariadic) { TypeP lt = variadicList(p); if (!lt) unsup("main with parameters", f->line, f->col); call += ", " + cppT(lt) + "{}"; continue; }
+			if (p.isKwargs) { TypeP dt = kwargsDict(p); if (!dt) unsup("main with parameters", f->line, f->col); call += ", " + cppT(dt) + "{}"; continue; }
+			if (!p.defaultValue) return pre + "    ys::raise(\"MissingArgumentError\", " + quote("Missing required argument '" + p.name + "'") + ", " + line + ", " + col + ");\n";
+			visit(p.defaultValue, [&](Expr *x) {
+				if ((x->type == ExprType::VAR && !(static_cast<VarExpr *>(x)->name == "None" && x->sty && x->sty->k == TK::None)) || x->type == ExprType::CALL || x->type == ExprType::METHOD_CALL) unsup("main with a default value that is not a constant", f->line, f->col);
+			});
+			call += ", " + conv(ex(p.defaultValue), kindOf(p.sty), Sink{"ys::S_PARAM", p.name, f->line, f->col}, f->line, f->col, p.sty);
+		}
+		return pre + "    " + call + ");\n";
+	}
 	struct ModInfo { std::string path; std::vector<Stmt *> program; int id = 0; std::string body; };
 	std::vector<ModInfo> mods; // strict modules the file imports (docs/strict-mode-log-s9.md), each emitted once as `ymod_<id>()` that runs its top level when first imported
 	std::map<std::string, int> modId;
@@ -1267,13 +1317,7 @@ public:
 			fi.retTy = f->retSty;
 			if (f->name == "main") {
 				// S16: `main(args: list[...])`: the VM passes the list of the script's own arguments, empty when the program runs without any
-				if (!f->params.empty()) {
-					auto &p0 = f->params[0];
-					K pk = kindOf(p0.sty);
-					if (f->params.size() != 1 || p0.isVariadic || p0.isKwargs || p0.mode == CopyMode::REF || p0.defaultValue || !(pk == K::LI || pk == K::LF || pk == K::LB || pk == K::G) || bigT(p0.sty) || (pk == K::G && bigT(p0.sty->args[0])))
-						unsup("main with parameters", f->line, f->col);
-					mainArg = cppK(pk, p0.sty);
-				}
+				mainF = f;
 				hasMain = true;
 			}
 			fi.leaf = !hasCalls(f);
@@ -1354,8 +1398,8 @@ public:
 			o << " } } _free;\n";
 		}
 		o << top;
-		if (hasMain) o << "    f_main_0(" << (mainArg.empty() ? "" : mainArg + "{}") << ");\n";
-		o << "}\nint main(int argc, char* argv[]) { (void)argc; (void)argv; return ys::run_main(" << quote(script + ".ymm") << ", y_top); }\n";
+		if (hasMain) o << mainCall(mainF, script + ".ymm");
+		o << "}\nint main(int argc, char* argv[]) { ys::g_argc = argc; ys::g_argv = argv; return ys::run_main(" << quote(script + ".ymm") << ", y_top); }\n";
 		cpp = o.str();
 		return true;
 	}
@@ -1827,6 +1871,7 @@ public:
 		K k = kindOf(p.sty);
 		return (k == K::I || k == K::F || k == K::B || k == K::S) ? tList(p.sty) : nullptr;
 	}
+	std::set<Expr *> varTuple; // S23: a variadic parameter that is an argument of println / print / typeof: shown as the tuple it is in the VM
 	void variadicGuard(FuncStmt *f, const std::string &name, TypeP lt) {
 		std::set<Expr *> ok;
 		auto isVar = [&](Expr *e) { return e && e->type == ExprType::VAR && static_cast<VarExpr *>(e)->name == name; };
@@ -1835,6 +1880,8 @@ public:
 			if (st->type == StmtType::FOR_EACH) for (auto *c : static_cast<ForEachStmt *>(st)->collections) allow(c);
 		}, [&](Expr *x) {
 			if (x->type == ExprType::CALL && static_cast<CallExpr *>(x)->name == "length" && static_cast<CallExpr *>(x)->args.size() == 1 && !static_cast<CallExpr *>(x)->callee) allow(static_cast<CallExpr *>(x)->args[0]);
+			else if (x->type == ExprType::CALL && !static_cast<CallExpr *>(x)->callee && (static_cast<CallExpr *>(x)->name == "println" || static_cast<CallExpr *>(x)->name == "print" || static_cast<CallExpr *>(x)->name == "typeof")) // S23: printed as a tuple
+			{ for (Expr *a : static_cast<CallExpr *>(x)->args) if (isVar(a)) { ok.insert(a); varTuple.insert(a); } }
 			else if (x->type == ExprType::INDEX) allow(static_cast<IndexExpr *>(x)->base);
 			else if (x->type == ExprType::METHOD_CALL && static_cast<MethodCallExpr *>(x)->method == "to_list" && static_cast<MethodCallExpr *>(x)->args.empty()) allow(static_cast<MethodCallExpr *>(x)->object);
 			else if (x->type == ExprType::COMPREHENSION) {
@@ -5467,6 +5514,7 @@ Em Emitter::callExpr(CallExpr *c) {
 					continue;
 				}
 				Em v = ex(c->args[i]);
+				if (varTuple.count(c->args[i])) v = Em{"ys::tuple_fix(" + fmtAny(v, c->line, c->col) + ", (long long)(" + v.c + ").size())", K::S};
 				std::string t = tmp();
 				// ys::IT: a BigInt temporary is freed if a later argument raises. A scalar is copied now (a string stays shared: a later argument can change it in place) (`println(c.tick().n, c.tick().n)`: the VM pushes the value of each argument in turn, S15 n05)
 				// a string is copied too unless a later argument calls a method on a string (an in-place change shows in the earlier argument: `fuzz_regress`); `s += x` makes a new string (fuzz --s15)
@@ -5523,6 +5571,7 @@ Em Emitter::callExpr(CallExpr *c) {
 			}
 		}
 		if (n == "typeof" && c->args.size() == 1) {
+			if (varTuple.count(c->args[0])) return Em{"std::string(\"tuple\")", K::S};
 			if (VarInfo *ev = erefOf(c->args[0])) return Em{"std::string(" + ev->cpp + ".ok() ? \"" + (ev->k == K::I ? "integer" : ev->k == K::F ? "float" : "boolean") + "\" : \"NoType\")", K::S};
 			Em v = ex(c->args[0]);
 			if (v.k == K::O) return Em{"ys::typeof_o(" + v.c + ")", K::S};

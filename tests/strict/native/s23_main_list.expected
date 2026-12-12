@@ -1,0 +1,22 @@
+warning[W0044 never-changed]: 'n' is never changed
+ --> s23_main_list.Y:2:46
+  |
+2 | define function main(const words: list[str], n: int = 3, label: str = "w", *rest: int) -> None: {
+  |                                              ^ only read
+  = help: write `const n` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const n`
+2 ~ define function main(const words: list[str], const n: int = 3, label: str = "w", *rest: int) -> None: {
+
+warning[W0044 never-changed]: 'label' is never changed
+ --> s23_main_list.Y:2:58
+  |
+2 | define function main(const words: list[str], n: int = 3, label: str = "w", *rest: int) -> None: {
+  |                                                          ^^^^^ only read
+  = help: write `const label` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const label`
+2 ~ define function main(const words: list[str], n: int = 3, const label: str = "w", *rest: int) -> None: {
+
+warning: s23_main_list.Y (2 warnings)
+[] 0 3 w ()
+Program finished successfully in X seconds with code 0
+rc=0

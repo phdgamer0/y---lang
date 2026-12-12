@@ -91,7 +91,22 @@ long long err_code(const char *type); // the default code of a built-in error ty
 [[noreturn]] void raise_zero_mod(int line, int col);			// "Modulo by zero"
 [[noreturn]] void raise_str_index(const char *msg, int line, int col);
 [[noreturn]] void raise_assert(const std::string &msg, bool hasMsg, int line, int col);
-int run_main(const char *script, void (*body)()); // runs on a big stack; prints an uncaught error like the VM; returns the exit status
+int run_main(const char *script, void (*body)());
+// S23: the words of the command line. The VM runs `ymm script words...`: `main(*args)` gets the script name and the words, `main(args)` one list of the words
+inline int g_argc = 1;
+inline char **g_argv = nullptr;
+inline std::vector<std::string> main_words(size_t from = 1) {
+	std::vector<std::string> r;
+	for (int i = (int)from; i < g_argc; i++) r.push_back(g_argv[i]);
+	return r;
+}
+inline bool has_words() { return g_argc > 1; }
+// a tuple prints as the list does with parentheses and a comma after a single element
+inline std::string tuple_fix(std::string s, long long n) {
+	if (s.size() >= 2) { s.front() = '('; s.back() = ')'; if (n == 1) s.insert(s.size() - 1, ","); }
+	return s;
+}
+ // runs on a big stack; prints an uncaught error like the VM; returns the exit status
 void flush();
 [[noreturn]] void exit_program(i64 code, int line, int col); // `exit(n)`: output flushed, no finally block runs (the VM's exit)
 
