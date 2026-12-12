@@ -40,6 +40,7 @@ struct Value {
 	std::string __DEBUGGING__NAME__ = "";
 #endif
 	bool isAddress = false; // an INT made by pInt: print it as an address
+	uint8_t fw = 0;			// FIXED only: the kind (FW_*, see fixed.hpp) | FW_PROMOTE; sits in the padding byte, Value stays 32 bytes
 	union { // a value is a scalar or a raw reference, never both
 		long long iVal;
 		double fVal;
@@ -64,6 +65,7 @@ struct Value {
 		__DEBUGGING__NAME__ = o.__DEBUGGING__NAME__;
 #endif
 		isAddress = o.isAddress;
+		fw = o.fw;
 		std::memcpy(&iVal, &o.iVal, sizeof(iVal)); // the whole union
 		ref = std::move(incoming);
 		return *this;
@@ -78,6 +80,7 @@ struct Value {
 		__DEBUGGING__NAME__ = std::move(o.__DEBUGGING__NAME__);
 #endif
 		isAddress = o.isAddress;
+		fw = o.fw;
 		std::memcpy(&iVal, &o.iVal, sizeof(iVal));
 		ref = std::move(incoming);
 		return *this;
@@ -90,6 +93,9 @@ struct Value {
 	static Value BigInt(std::shared_ptr<BigIntObject> obj);
 	static Value BigInt(const std::string &str);
 	static Value Float(double v, bool locked = false, bool isConst = false);
+	static Value Fixed(uint8_t kind, long long bits); // bits: sign-extended (signed kinds) or zero-extended (unsigned); floats use FixedFloat
+	static Value FixedFloat(uint8_t kind, double v);
+	bool isFixed() const { return type == ValueType::FIXED; }
 	static Value Bool(bool v, bool locked = false, bool isConst = false);
 	static Value String(const string &v, bool locked = false,
 		bool isConst = false);
@@ -937,6 +943,12 @@ inline long long Value::asInt() const {
 		return bVal ? 1 : 0;
 	if (type == ValueType::BIGINT) // saturate: a BigInt never fits, so an index with it is out of range
 		return static_cast<BigIntObject *>(ref.get())->isNegative ? LLONG_MIN : LLONG_MAX;
+	if (type == ValueType::FIXED) { // kinds 1-4 signed, 5-8 unsigned, 9-10 float (fixed.hpp)
+		int k = fw & 0x0F;
+		if (k >= 9)
+			return (long long)fVal;
+		return k == 8 && iVal < 0 ? LLONG_MAX : iVal;
+	}
 	return 0;
 }
 inline void *Value::aspInt() const { return adress; }
@@ -949,6 +961,10 @@ inline double Value::asFloat() const {
 		return bVal ? 1.0 : 0.0;
 	if (type == ValueType::BIGINT)
 		return static_cast<BigIntObject *>(ref.get())->toDouble();
+	if (type == ValueType::FIXED) {
+		int k = fw & 0x0F;
+		return k >= 9 ? fVal : k == 8 ? (double)(unsigned long long)iVal : (double)iVal;
+	}
 	return 0.0;
 }
 inline bool Value::asBool() const {
@@ -1154,7 +1170,7 @@ static inline uint32_t divMod1e9(std::vector<uint32_t> &chunks) {
 }
 std::string bigIntToString(BigIntObject *big);
 // shortest text that reads back as the same double; whole numbers keep a ".0" (2.0 -> "2.0")
-static inline std::string formatNumber(double val) {
+static inline std::string formatNumber(double val, bool f32 = false) { // f32: val is a float32 value, print the shortest text that reads back as that float
 	if (std::isnan(val))
 		return "nan";
 	if (std::isinf(val))
@@ -1165,7 +1181,7 @@ static inline std::string formatNumber(double val) {
 	{ // the shortest text that reads back as val has this many digits, so no shorter precision can pass the test below:
 	  // start the search there (same result as starting at 1, one snprintf instead of up to 16)
 		char sb[40];
-		auto r = std::to_chars(sb, sb + sizeof sb, val, std::chars_format::scientific);
+		auto r = f32 ? std::to_chars(sb, sb + sizeof sb, (float)val, std::chars_format::scientific) : std::to_chars(sb, sb + sizeof sb, val, std::chars_format::scientific);
 		if (r.ec == std::errc()) {
 			int digits = 0;
 			for (const char *q = sb; q < r.ptr && *q != 'e'; q++)
@@ -1177,7 +1193,7 @@ static inline std::string formatNumber(double val) {
 #endif
 	for (; prec < 17; prec++) {
 		snprintf(buf, sizeof buf, "%.*e", prec - 1, val);
-		if (strtod(buf, nullptr) == val)
+		if (f32 ? strtof(buf, nullptr) == (float)val : strtod(buf, nullptr) == val)
 			break;
 	}
 	snprintf(buf, sizeof buf, "%.*e", prec - 1, val);

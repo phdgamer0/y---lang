@@ -1,4 +1,5 @@
 #include "ylang/assembler.hpp"
+#include "ylang/fixed.hpp"
 
 // Mnemonics are the opcode names without "OP_", so every opcode has a unique one.
 std::string opToMnemonic(OpCode op) {
@@ -169,6 +170,17 @@ static void writeConst(std::ostream &os, const Value &v, AssemblyState &state) {
 	switch (v.type) {
 	case ValueType::INT:
 		os << "INT " << v.iVal;
+		break;
+	case ValueType::FIXED:
+		if (fwIsFloat(fwKind(v))) {
+			char buf[40];
+			if (std::isfinite(v.fVal))
+				std::snprintf(buf, sizeof buf, "%.17g", v.fVal);
+			else
+				std::snprintf(buf, sizeof buf, "%s", std::isnan(v.fVal) ? "nan" : (v.fVal > 0 ? "inf" : "-inf"));
+			os << "FIXED " << fwName(fwKind(v)) << " " << buf;
+		} else
+			os << "FIXED " << fwName(fwKind(v)) << " " << fwI128ToString(fixedInt(v));
 		break;
 	case ValueType::FLOAT:
 		if (std::isfinite(v.fVal)) {
@@ -404,6 +416,30 @@ static Value readConst(const std::vector<std::string> &t, size_t &k, std::map<in
 		if (used != s.size())
 			throw std::runtime_error("bad INT constant '" + s + "' in .yb file");
 		return Value::Int(n);
+	}
+	if (tag == "FIXED") { // FIXED uint8 255 / FIXED float32 1.5
+		const std::string kindName = next();
+		uint8_t fk = fwFromName(kindName);
+		const std::string &s = next();
+		if (fk == FW_NONE)
+			throw std::runtime_error("bad FIXED constant kind '" + kindName + "' in .yb file");
+		char *end = nullptr;
+		if (fwIsFloat(fk)) {
+			double d = std::strtod(s.c_str(), &end);
+			if (s.empty() || *end)
+				throw std::runtime_error("bad FIXED constant '" + s + "' in .yb file");
+			return Value::FixedFloat(fk, d);
+		}
+		if (s.empty() || s.size() > 30 || s.find_first_not_of("-0123456789") != std::string::npos)
+			throw std::runtime_error("bad FIXED constant '" + s + "' in .yb file");
+		__int128 n = 0;
+		for (size_t i = s[0] == '-'; i < s.size(); i++)
+			n = n * 10 + (s[i] - '0');
+		if (s[0] == '-')
+			n = -n;
+		if (!fwFits(fk, n))
+			throw std::runtime_error("FIXED constant '" + s + "' does not fit " + kindName + " in .yb file");
+		return Value::Fixed(fk, (long long)(unsigned long long)n);
 	}
 	if (tag == "FLOAT") {
 		const std::string &s = next();

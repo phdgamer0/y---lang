@@ -16,6 +16,7 @@ struct NativeParam {
 inline std::string nativeTypeName(const Value &v) {
 	switch (v.type) {
 	case ValueType::INT: return "int()";
+	case ValueType::FIXED: return "a fixed-width number";
 	case ValueType::FLOAT: return "float()";
 	case ValueType::BOOL: return "bool()";
 	case ValueType::STRING: return "string()";

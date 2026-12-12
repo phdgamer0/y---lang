@@ -235,7 +235,7 @@ FunctionObject *loadFunction(std::istream &is) {
 		p.isConst = rdv<bool>(is);
 		p.isVariadic = rdv<bool>(is);
 		p.isKwargs = rdv<bool>(is);
-		if ((int)p.mode < 0 || (int)p.mode > (int)CopyMode::REF || (int)p.type < 0 || (int)p.type > (int)ValueType::INSTANCE)
+		if ((int)p.mode < 0 || (int)p.mode > (int)CopyMode::REF || (int)p.type < 0 || (int)p.type > (int)ValueType::FIXED)
 			throw std::runtime_error("damaged compiled file: bad parameter type");
 		p.spec = loadSpec(is);
 		bool hasDefault = rdv<bool>(is);
@@ -245,7 +245,7 @@ FunctionObject *loadFunction(std::istream &is) {
 	}
 
 	ValueType returnType = rdv<ValueType>(is);
-	if ((int)returnType < 0 || (int)returnType > (int)ValueType::INSTANCE)
+	if ((int)returnType < 0 || (int)returnType > (int)ValueType::FIXED)
 		throw std::runtime_error("damaged compiled file: bad return type");
 	std::shared_ptr<TypeSpec> returnSpec = loadSpec(is);
 
@@ -283,6 +283,10 @@ void saveValue(const Value &v, std::ostream &os) {
 		break;
 	case ValueType::FLOAT:
 		os.write(reinterpret_cast<const char *>(&v.fVal), sizeof(v.fVal));
+		break;
+	case ValueType::FIXED: // kind byte, then the 8 bytes of the union
+		os.write(reinterpret_cast<const char *>(&v.fw), sizeof(v.fw));
+		os.write(reinterpret_cast<const char *>(&v.iVal), sizeof(v.iVal));
 		break;
 	case ValueType::BOOL:
 		os.write(reinterpret_cast<const char *>(&v.bVal), sizeof(v.bVal));
@@ -365,6 +369,14 @@ Value loadValue(std::istream &is) {
 	case ValueType::FLOAT: {
 		double d = rdv<double>(is);
 		v = Value::Float(d);
+		break;
+	}
+	case ValueType::FIXED: {
+		uint8_t fk = rdv<uint8_t>(is) & 0x0F;
+		long long bits = rdv<long long>(is);
+		if (fk < 1 || fk > 10)
+			corrupt("bad fixed-width kind");
+		v = Value::Fixed(fk, bits);
 		break;
 	}
 	case ValueType::BOOL: {

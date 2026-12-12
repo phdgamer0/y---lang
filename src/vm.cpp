@@ -1,4 +1,5 @@
 #include "ylang/vm.hpp"
+#include "ylang/fixed.hpp"
 #include "ylang/strict_check.hpp"
 #include "ylang/diagnostics.hpp"
 #include "objects.hpp"
@@ -2482,6 +2483,10 @@ void VM::run(Chunk &chunk) {
 								fa.isConst = fa.isLocked = false;
 								stack.pop_back();
 								DISPATCH();
+							} else if (fixedFast('+', fa, fb)) {
+								fa.isConst = fa.isLocked = false;
+								stack.pop_back();
+								DISPATCH();
 							}
 						}
 						Value b = pop();
@@ -2528,6 +2533,10 @@ void VM::run(Chunk &chunk) {
 								}
 							} else if (fa.type == ValueType::FLOAT && fb.type == ValueType::FLOAT) {
 								fa.fVal = fa.fVal - fb.fVal;
+								fa.isConst = fa.isLocked = false;
+								stack.pop_back();
+								DISPATCH();
+							} else if (fixedFast('-', fa, fb)) {
 								fa.isConst = fa.isLocked = false;
 								stack.pop_back();
 								DISPATCH();
@@ -3150,6 +3159,13 @@ void VM::run(Chunk &chunk) {
 							stack.push_back(Value::Int(~(long long)v.bVal)); // a bool is 0/1, as in the binary bitwise operators
 						} else if (v.type == ValueType::BIGINT) {
 							stack.push_back(EvaluateConstBinary(TokenType::MINUS, Value::Int(-1), v)); // ~v == -1 - v
+						} else if (v.type == ValueType::FIXED) {
+							try {
+								stack.push_back(fixedBitNot(v));
+							} catch (LangError &e) {
+								if (e.line == 0) e.line = line, e.col = col;
+								throw;
+							}
 						} else {
 							throw TypeError("Bitwise NOT requires an integer", line, col);
 						}
@@ -3200,6 +3216,8 @@ void VM::run(Chunk &chunk) {
 							stack.push_back(Value::Float(-v.fVal)); // IEEE negation: -(0.0) is -0.0
 						} else if (v.type == ValueType::BOOL) {
 							stack.push_back(Value::Int(v.asBool() ? -1 : 0));
+						} else if (v.type == ValueType::FIXED) {
+							stack.push_back(fixedNegate(v)); // an unsigned or the minimum of a signed kind raises OverflowError (the catch below adds the position)
 						} else
 							throw TypeError("Unsupported operand type for unary -: " + (v.type == ValueType::NONE ? string("None") : string(typeName(v.type)) + "()"), line, col);
 					}
@@ -4774,6 +4792,7 @@ void VM::run(Chunk &chunk) {
 						} else if (t->type == ValueType::FLOAT && (r.type == ValueType::FLOAT || r.type == ValueType::INT)) {
 							double d = r.type == ValueType::FLOAT ? r.fVal : (double)r.iVal;
 							t->fVal = kind == 0 ? t->fVal + d : kind == 1 ? t->fVal - d : t->fVal * d;
+						} else if (fixedFast(kind == 0 ? '+' : kind == 1 ? '-' : '*', *t, r)) {
 						} else { // overflow into BigInt, mixed types: same result as `x = x op e`, then the lock check
 							Value v;
 							try {

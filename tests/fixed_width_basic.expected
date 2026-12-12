@@ -1,0 +1,160 @@
+warning[W0044 never-changed]: 'label' is never changed
+ --> fixed_width_basic.Y:2:22
+  |
+2 | define function show(label, f): {
+  |                      ^^^^^ only read
+  = help: write `const label` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const label`
+2 ~ define function show(const label, f): {
+
+warning[W0044 never-changed]: 'f' is never changed
+ --> fixed_width_basic.Y:2:29
+  |
+2 | define function show(label, f): {
+  |                             ^ only read
+  = help: write `const f` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const f`
+2 ~ define function show(label, const f): {
+
+warning[W0044 never-changed]: 'a' is never changed
+  --> fixed_width_basic.Y:11:8
+   |
+11 |    let a = 255u8
+   |        ^ only read
+   = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const a`
+11 ~    let const a = 255u8
+
+warning[W0044 never-changed]: 'b' is never changed
+  --> fixed_width_basic.Y:12:8
+   |
+12 |    let b = -128i8
+   |        ^ only read
+   = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const b`
+12 ~    let const b = -128i8
+
+warning[W0044 never-changed]: 'c' is never changed
+  --> fixed_width_basic.Y:13:8
+   |
+13 |    let c = 1.5f32
+   |        ^ only read
+   = help: a variable that is only read can be `let const c = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const c`
+13 ~    let const c = 1.5f32
+
+warning[W0044 never-changed]: 'd' is never changed
+  --> fixed_width_basic.Y:14:8
+   |
+14 |    let d = 7u64
+   |        ^ only read
+   = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const d`
+14 ~    let const d = 7u64
+
+warning[W0044 never-changed]: 'e' is never changed
+  --> fixed_width_basic.Y:15:8
+   |
+15 |    let e = -3i16
+   |        ^ only read
+   = help: a variable that is only read can be `let const e = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const e`
+15 ~    let const e = -3i16
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> fixed_width_basic.Y:55:103
+   |
+55 |    println(uint8(5) === uint8(5), uint8(5) === int8(5), uint8(5) === 5, uint8(5) == int8(5), uint8(0) == 0, uint8(0) == false)
+   |                                                                                                       ^^
+   = help: `x == 0` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+55 ~    println(uint8(5) === uint8(5), uint8(5) === int8(5), uint8(5) === 5, uint8(5) == int8(5), uint8(0) === 0, uint8(0) == false)
+
+warning[W0031 redundant-bool-comparison]: comparing with a boolean literal adds nothing
+  --> fixed_width_basic.Y:55:118
+   |
+55 |    println(uint8(5) === uint8(5), uint8(5) === int8(5), uint8(5) === 5, uint8(5) == int8(5), uint8(0) == 0, uint8(0) == false)
+   |                                                                                                                      ^^
+   = help: `==` already compares truthiness: write the condition alone (or `not ...` for the opposite); use `===` to compare the boolean value itself
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> fixed_width_basic.Y:56:46
+   |
+56 |    println(float32(0.5) < 0.75, float32(0.1) == 0.1, float32(0.1) === float32(0.1), float32(1) < uint8(2))
+   |                                              ^^
+   = help: `x == 0.1` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+56 ~    println(float32(0.5) < 0.75, float32(0.1) === 0.1, float32(0.1) === float32(0.1), float32(1) < uint8(2))
+
+warning[W0044 never-changed]: 'd1' is never changed
+  --> fixed_width_basic.Y:63:8
+   |
+63 |    let d1 = {uint8(1): "a", int8(1): "b", 1: "c"}
+   |        ^^ only read
+   = help: a variable that is only read can be `let const d1 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const d1`
+63 ~    let const d1 = {uint8(1): "a", int8(1): "b", 1: "c"}
+
+warning[W0044 never-changed]: 's' is never changed
+  --> fixed_width_basic.Y:65:8
+   |
+65 |    let s = {uint8(1), uint8(1), int8(1), uint8(2)}
+   |        ^ only read
+   = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const s`
+65 ~    let const s = {uint8(1), uint8(1), int8(1), uint8(2)}
+
+warning: fixed_width_basic.Y (12 warnings)
+255 -128 1.5 7 -3
+uint8 int8 float32 uint64 int16 float64 uint32 uint8
+200 -5 65535 -2147483648 18446744073709551615 -9223372036854775807
+0.1 0.1 16777216.0 3.3000002 0.33333334
+255 5 1000.0 5.0
+ctor big: OverflowError: uint8(256) does not fit uint8 (0 to 255)
+ctor neg: OverflowError: uint8(-1) does not fit uint8 (0 to 255)
+ctor float: OverflowError: int8(200.5) does not fit int8 (-128 to 127)
+ctor f32: OverflowError: float32(1e+39) does not fit float32 (about +-3.4e38)
+ctor str: 13
+ctor bad str: ValueError: Invalid literal for uint8(): 'x'
+ctor nan: ValueError: Cannot convert nan to int8
+-- arithmetic
+255 0 127 -128
+add: OverflowError: uint8 overflow: 200 + 56 does not fit uint8 (0 to 255)
+sub: OverflowError: uint8 overflow: 0 - 1 does not fit uint8 (0 to 255)
+mul: OverflowError: int16 overflow: 300 * 200 does not fit int16 (-32768 to 32767)
+neg: OverflowError: cannot negate uint8: an unsigned value has no negative
+neg min: OverflowError: int8 overflow: -(-128) does not fit int8 (-128 to 127)
+pow: OverflowError: uint8 overflow: 2 ** 8 does not fit uint8 (0 to 255)
+128 81 3 -4 2 3
+3.5 float64 3.5 float32
+div0: DivisionByZeroError: Division by zero
+fdiv0: DivisionByZeroError: Division by zero
+mod0: DivisionByZeroError: Modulo by zero
+-- bits
+8 15 6 250 -6 128 25 -4
+shl: OverflowError: uint8 overflow: 1 << 8 does not fit uint8 (0 to 255)
+shift neg: ValueError: Negative shift count
+-- plain numbers adopt the fixed type when they fit
+uint8 6 uint8 float32 float32
+lit overflow: OverflowError: uint8 overflow: 250 + 10 does not fit uint8 (0 to 255)
+255 uint8
+typed store: OverflowError: uint8 overflow: 1 + 255 does not fit uint8 (0 to 255)
+-- comparisons
+true false true true true
+true false false true true true
+true true true true
+true true
+-- conversions
+7 7.0 7 false true 2 18446744073709551615
+0.1 5 and 2.5 5x
+true false false true false
+-- keys and containers
+3 a b c
+3 true false
+[3, 1, 2] 6 uint8 [1, 2, 3] 3 1
+sum overflow: OverflowError: uint8 overflow: 200 + 100 does not fit uint8 (0 to 255)
+[1.5, 2.5] (1, 2) ababab
+-- int / float literal forms
+-0.5 300.0 18446744073709551615 -9223372036854775808 0 2147483647
+Program finished successfully in X seconds with code 0
+rc=0

@@ -3,6 +3,23 @@
 #include <cmath>
 #include <cstdlib>
 
+// a fixed-width suffix right after a number: i8 i16 i32 i64 u8 u16 u32 u64 f32 f64 (`255u8`, `-3i16`, `1.5f32`); "" when there is none
+static string takeFwSuffix(const string &code, size_t &i, int &col) {
+	if (i >= code.size() || (code[i] != 'i' && code[i] != 'u' && code[i] != 'f'))
+		return "";
+	size_t j = i + 1;
+	while (j < code.size() && isdigit((unsigned char)code[j]))
+		j++;
+	string bits = code.substr(i + 1, j - i - 1);
+	bool ok = code[i] == 'f' ? (bits == "32" || bits == "64") : (bits == "8" || bits == "16" || bits == "32" || bits == "64");
+	if (!ok || (j < code.size() && (isalnum((unsigned char)code[j]) || code[j] == '_')))
+		return "";
+	string s = code.substr(i, j - i);
+	col += (int)(j - i);
+	i = j;
+	return s;
+}
+
 TokenType keywordType(const string &w) {
 	if (w == "let")
 		return TokenType::LET;
@@ -464,6 +481,7 @@ vector<Token> tokenize(const string &code, std::unordered_map<std::string, std::
 					num += code[i++];
 					col++;
 				}
+				string hexSuffix = (i < code.size() && (code[i] == 'u' || code[i] == 'i')) ? takeFwSuffix(code, i, col) : ""; // `0xFFu8`
 				if (i < code.size() && isalnum((unsigned char)code[i])) { // `0b102`, `0o8`: one error naming the bad digit, not a cascade
 					lexErrors.push_back(SyntaxError(string("invalid digit '") + code[i] + "' in number literal '0" + kind + "'", line, col)
 												  .help(base == 2 ? "a binary literal uses only 0 and 1" : base == 8 ? "an octal literal uses only 0 to 7" : "a hex literal uses 0-9 and a-f"));
@@ -482,7 +500,7 @@ vector<Token> tokenize(const string &code, std::unordered_map<std::string, std::
 				}
 				size_t nz = num.find_first_not_of('0');
 				num = nz == string::npos ? "0" : num.substr(nz);
-				tokens.push_back({TokenType::NUMBER, digitsToDecimal(num, base), line, startCol});
+				tokens.push_back({TokenType::NUMBER, digitsToDecimal(num, base) + hexSuffix, line, startCol});
 				continue;
 			}
 			if (c == '.') {
@@ -542,6 +560,15 @@ vector<Token> tokenize(const string &code, std::unordered_map<std::string, std::
 				lexErrors.push_back(SyntaxError("float literal out of range", line, startCol)
 											  .help("the largest float is about 1.8e308"));
 				tokens.push_back({TokenType::NUMBER, "0.0", line, startCol});
+				continue;
+			}
+			if (string fws = takeFwSuffix(code, i, col); !fws.empty()) {
+				if (isFloat && fws[0] != 'f') {
+					lexErrors.push_back(SyntaxError("integer suffix '" + fws + "' on the float literal '" + num + "'", line, startCol).help("an integer suffix goes on a whole number; use f32 or f64 for a float"));
+					tokens.push_back({TokenType::NUMBER, "0.0", line, startCol});
+					continue;
+				}
+				tokens.push_back({TokenType::NUMBER, num + fws, line, startCol});
 				continue;
 			}
 			if (i < code.size() && (code[i] == 'f' || code[i] == 'F') &&

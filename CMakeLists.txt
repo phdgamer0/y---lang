@@ -121,6 +121,7 @@ set(CORE_SOURCES
     src/ast.cpp
     src/parser.cpp
     src/objects.cpp
+    src/fixed.cpp
     src/compiler.cpp
     src/assembler.cpp
     src/serialization.cpp

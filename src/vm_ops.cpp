@@ -1,4 +1,5 @@
 #include "ylang/vm.hpp"
+#include "ylang/fixed.hpp"
 #include "ylang/diagnostics.hpp"
 #include <cstdlib>
 #include <unistd.h>
@@ -1092,6 +1093,12 @@ bool lessValue(const Value &a, const Value &b, const std::shared_ptr<Env> &globa
 			}
 		}
 	}
+	if (a.type == ValueType::FIXED || b.type == ValueType::FIXED) { // exact across kinds and against plain numbers
+		auto num = [](const Value &v) { return v.isNumber() || v.type == ValueType::FIXED || v.type == ValueType::BOOL; };
+		if (!num(a) || !num(b))
+			throw TypeError("Cannot order " + opTypeName(a) + " and " + opTypeName(b), 0, 0);
+		return EvaluateConstBinary(TokenType::LT, a, b).bVal;
+	}
 	if (a.type != b.type) {
 		bool aIsNum = (a.type == ValueType::INT || a.type == ValueType::FLOAT || a.type == ValueType::BIGINT || a.type == ValueType::BOOL);
 		bool bIsNum = (b.type == ValueType::INT || b.type == ValueType::FLOAT || b.type == ValueType::BIGINT || b.type == ValueType::BOOL);
@@ -1176,6 +1183,7 @@ bool lessValue(const Value &a, const Value &b, const std::shared_ptr<Env> &globa
 static std::string opTypeName(const Value &v) {
 	switch (v.type) {
 	case ValueType::INT: return "int()";
+	case ValueType::FIXED: return std::string(fwName(fwKind(v))) + "()";
 	case ValueType::BIGINT: return "bigint()";
 	case ValueType::FLOAT: return "float()";
 	case ValueType::BOOL: return "bool()";
@@ -1269,7 +1277,7 @@ void requireOrderable(const Value &a0, const Value &b0, int line, int col) {
 	const Value &b = b0.type == ValueType::REFERENCE && b0.get_ptr_safe() ? *b0.get_ptr_safe() : b0;
 	if (a.type == b.type || a.type == ValueType::INSTANCE || b.type == ValueType::INSTANCE)
 		return;
-	auto numeric = [](const Value &v) { return v.isNumber() || v.type == ValueType::BOOL; };
+	auto numeric = [](const Value &v) { return v.isNumber() || v.type == ValueType::BOOL || v.type == ValueType::FIXED; };
 	if (numeric(a) && numeric(b))
 		return;
 	throw TypeError("Cannot order " + opTypeName(a) + " and " + opTypeName(b), line, col);
@@ -1307,7 +1315,7 @@ bool setOrder(const Value &a0, const Value &b0, int mode, bool &res) {
 }
 
 // -1 / 0 / 1, or 2 when unordered (nan); exact for BigInt
-static Value floorToInt(double q);
+Value floorToInt(double q);
 static int numCompare(const Value &a, const Value &b) {
 	if (a.type == ValueType::INT && b.type == ValueType::INT)
 		return a.iVal < b.iVal ? -1 : (a.iVal > b.iVal ? 1 : 0);
@@ -1332,7 +1340,7 @@ bool numExactEqual(const Value &a, const Value &b) { return numCompare(a, b) == 
 static bool isIntLike(const Value &v) { return v.type == ValueType::INT || v.type == ValueType::BIGINT; }
 
 // floor of a float quotient as an int; one that does not fit 64 bits becomes a BigInt (like int(1e19)), inf and nan are errors
-static Value floorToInt(double q) {
+Value floorToInt(double q) {
 	q = std::floor(q);
 	if (std::isnan(q) || std::isinf(q))
 		throw std::runtime_error("Floor division result is " + std::string(std::isnan(q) ? "nan" : q < 0 ? "-inf" : "inf") + ", which is not an int");
@@ -1362,6 +1370,11 @@ Value EvaluateConstBinary(TokenType op, const Value &a0, const Value &b0) {
 	}
 	const Value &a = *pa;
 	const Value &b = *pb;
+	if (a.type == ValueType::FIXED || b.type == ValueType::FIXED) { // fixed-width numbers: fixed.cpp
+		Value r;
+		if (fixedBinary(op, a, b, r))
+			return r;
+	}
 	// sets: + and || union, - difference, && intersection, ^^ symmetric difference (all give a new set)
 	if (a.type == ValueType::SET && b.type == ValueType::SET &&
 		 (op == TokenType::PLUS || op == TokenType::MINUS || op == TokenType::BITWISE_OR || op == TokenType::BITWISE_AND || op == TokenType::BITWISE_XOR)) {
@@ -2065,6 +2078,51 @@ static bool baseFits(ValueType have, ValueType want) {
 }
 
 static const TypeSpec *fitAlt(const Value &v, const TypeSpec &a, bool element);
+// a plain int or float takes a fixed-width type when the value fits (`let x: uint8 = 5`); a fixed value must have exactly that kind
+static bool fixedAccepts(const Value &x, const TypeSpec &a) {
+	if (a.base != ValueType::FIXED)
+		return a.base == ValueType::NOTYPE;
+	if (x.type == ValueType::FIXED)
+		return fwKind(x) == a.fw;
+	if (x.type == ValueType::INT) {
+		if (!fwIsFloat(a.fw))
+			return fwFits(a.fw, x.iVal);
+		long long lim = a.fw == FW_F32 ? (1LL << 24) : (1LL << 53);
+		return x.iVal >= -lim && x.iVal <= lim;
+	}
+	if (x.type == ValueType::FLOAT)
+		return fwIsFloat(a.fw) && (a.fw == FW_F64 || !std::isfinite(x.fVal) || std::fabs(x.fVal) <= 3.4028234663852886e38);
+	return false;
+}
+// the value converted to the fixed type of alt (only after fixedAccepts)
+static Value toFixedKind(const Value &x, uint8_t k) {
+	if (x.type == ValueType::FIXED)
+		return x;
+	if (fwIsFloat(k))
+		return Value::FixedFloat(k, x.asFloat());
+	return Value::Fixed(k, x.iVal);
+}
+static bool hasBigintAlt(const TypeSpec &s) {
+	for (const auto &a : s.alts)
+		if (a->base == ValueType::BIGINT)
+			return true;
+	return false;
+}
+// `uint8 | bigint`: a value that widened past uint8 (uint16, uint32, ...) still fits the union
+static const TypeSpec *fitWidened(const Value &v, const TypeSpec &s) {
+	const Value &x = v.type == ValueType::REFERENCE && v.get_ptr_safe() ? *v.get_ptr_safe() : v;
+	if (x.type != ValueType::FIXED || !(x.fw & FW_PROMOTE) || fwIsFloat(fwKind(x)))
+		return nullptr;
+	const TypeSpec *big = nullptr;
+	bool kind = false;
+	for (const auto &a : s.alts) {
+		if (a->base == ValueType::BIGINT)
+			big = a.get();
+		else if (a->base == ValueType::FIXED && !fwIsFloat(a->fw) && fwIsSigned(a->fw) == fwIsSigned(fwKind(x)) && fwBits(a->fw) <= fwBits(fwKind(x)))
+			kind = true;
+	}
+	return big && kind ? big : nullptr;
+}
 static ClassObject *classNamed(const string &name);
 __attribute__((noinline)) static const TypeSpec *fitEnumValue(const Value &x, const TypeSpec &a); // out of line: fitAlt stays small
 __attribute__((noinline)) static const TypeSpec *fitEnumValue(const Value &x, const TypeSpec &a) {
@@ -2097,7 +2155,7 @@ static const TypeSpec *fitSpec(const Value &v, const TypeSpec &s, bool element) 
 	for (const auto &a : s.alts)
 		if (fitAlt(v, *a, element))
 			return a.get();
-	return nullptr;
+	return fitWidened(v, s);
 }
 
 static bool fitsAny(const Value &v, const vector<std::shared_ptr<TypeSpec>> &specs) {
@@ -2121,6 +2179,11 @@ static const TypeSpec *fitAlt(const Value &v, const TypeSpec &a, bool element) {
 	}
 	if (a.base == ValueType::INSTANCE && !a.className.empty() && x.type != ValueType::INSTANCE) // `Color`: a member's (untagged) value
 		return fitEnumValue(x, a);
+	if (a.base == ValueType::FIXED || x.type == ValueType::FIXED) {
+		if (!fixedAccepts(x, a))
+			return nullptr;
+		return &a;
+	}
 	if (!baseFits(x.type, a.base))
 		return nullptr;
 	if (!a.className.empty()) { // a class name: the instance's class or one of its ancestors
@@ -2181,7 +2244,7 @@ static string describeValue(const Value &v, int depth = 0) {
 	}
 	if (x.type == ValueType::INSTANCE && static_cast<InstanceObject *>(x.ref.get())->klass)
 		return prefix + static_cast<InstanceObject *>(x.ref.get())->klass->name; // the class, as the annotation spells it
-	string out = prefix + (x.type == ValueType::BIGINT ? "bigint" : typeName(x.type)) + "()";
+	string out = prefix + (x.type == ValueType::BIGINT ? "bigint" : x.type == ValueType::FIXED ? fwName(fwKind(x)) : typeName(x.type)) + "()";
 	const vector<Value> *seq = nullptr;
 	vector<Value> tmp;
 	if (x.type == ValueType::LIST)
@@ -2236,6 +2299,8 @@ static std::shared_ptr<TypeSpec> shareAlt(const TypeSpec *alt, const std::shared
 static void widenForSpec(const Value &e, const TypeSpec *alt) {
 	if (alt->base == ValueType::FLOAT && (e.type == ValueType::INT || e.type == ValueType::BIGINT))
 		const_cast<Value &>(e) = Value::Float(e.asFloat());
+	else if (alt->base == ValueType::FIXED && e.type != ValueType::FIXED && e.type != ValueType::REFERENCE)
+		const_cast<Value &>(e) = toFixedKind(e, alt->fw);
 }
 
 static void attachElements(const Value &e, const vector<std::shared_ptr<TypeSpec>> &specs, const std::shared_ptr<TypeSpec> &owner, bool widen = true) {
@@ -2312,6 +2377,11 @@ const TypeSpec *enforceType(Value &v, const std::shared_ptr<TypeSpec> &spec, con
 	}
 	if (alt->base == ValueType::FLOAT && (v.type == ValueType::INT || v.type == ValueType::BIGINT))
 		v = Value::Float(v.asFloat()); // same widening as a float() param
+	else if (alt->base == ValueType::FIXED && v.type != ValueType::REFERENCE) {
+		v = toFixedKind(v, alt->fw);
+		if (!spec->alts.empty() && hasBigintAlt(*spec) && !fwIsFloat(alt->fw))
+			v.fw |= FW_PROMOTE; // `T | bigint`: this value widens on overflow
+	}
 	attachSpec(v, alt, spec);
 	return alt;
 }

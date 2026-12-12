@@ -4,6 +4,7 @@
 #include "ylang/vm.hpp"
 #include "ylang/diagnostics.hpp"
 #include "ylang/type_test.hpp"
+#include "ylang/fixed.hpp"
 
 // an operand count is one byte in the bytecode; refuse instead of wrapping modulo 256
 static uint8_t countByte(size_t n, int line, int col) {
@@ -609,7 +610,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 			bool isInc = (as->op == TokenType::PLUS_EQ);
 			if (isInc) {
 				if (auto num = dynamic_cast<NumberExpr *>(as->value)) {
-					if (num->val == 1 && !num->isFloat) {
+					if (num->val == 1 && !num->isFloat && !num->fw) {
 						emitIncLocal(arg, as->line, as->col);
 						break;
 					}
@@ -635,7 +636,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 				emitIdentifier(OpCode::OP_GET_VAR, v->name, as->line,
 					as->col);
 			auto oneLit = dynamic_cast<NumberExpr *>(as->value); // `x += 1` / `x -= 1` act like `x++` / `x--`
-			const bool incDec = (as->op == TokenType::PLUS_EQ || as->op == TokenType::MINUS_EQ) && oneLit && oneLit->val == 1 && !oneLit->isFloat;
+			const bool incDec = (as->op == TokenType::PLUS_EQ || as->op == TokenType::MINUS_EQ) && oneLit && oneLit->val == 1 && !oneLit->isFloat && !oneLit->fw;
 			if (incDec) {
 				emitByte(OpCode::OP_INCDEC, as->line, as->col);
 				chunk->write(as->op == TokenType::PLUS_EQ ? 1 : 0, as->line, as->col);
@@ -1871,6 +1872,11 @@ bool ByteCodeCompiler::tryEvaluateCompileTimeLoop(Stmt *s) {
 bool ByteCodeCompiler::tryExtractConstant(Expr *e, Value &outVal) {
 	if (foldingOff())
 		return false;
+	auto foldBinary = [](TokenType op, const Value &l, const Value &r) {
+		if (l.type == ValueType::FIXED || r.type == ValueType::FIXED)
+			throw std::runtime_error("Not a constant"); // see unary minus below
+		return EvaluateConstBinary(op, l, r);
+	};
 	try {
 		std::function<Value(Expr *)> extract = [&](Expr *expr) -> Value {
 			if (expr->type == ExprType::NUMBER) {
@@ -1923,10 +1929,12 @@ bool ByteCodeCompiler::tryExtractConstant(Expr *e, Value &outVal) {
 				case TokenType::MINUS:
 					if (bin->unary) { // `-x` is IEEE negation: -(0.0) is -0.0, as OP_NEGATE computes it
 						Value v = extract(bin->right);
+						if (v.type == ValueType::FIXED)
+							throw std::runtime_error("Not a constant"); // fixed-width values are never folded: OverflowError and the mixed-type warning belong to run time
 						if (v.type == ValueType::FLOAT)
 							return Value::Float(-v.fVal);
 					}
-					return EvaluateConstBinary(bin->op, extract(bin->left), extract(bin->right));
+					return foldBinary(bin->op, extract(bin->left), extract(bin->right));
 				case TokenType::PLUS:
 				case TokenType::STAR:
 				case TokenType::SLASH:
@@ -1946,7 +1954,7 @@ bool ByteCodeCompiler::tryExtractConstant(Expr *e, Value &outVal) {
 				case TokenType::NEQ:
 				case TokenType::STRICT_EQ:
 				case TokenType::STRICT_NEQ:
-					return EvaluateConstBinary(bin->op, extract(bin->left), extract(bin->right));
+					return foldBinary(bin->op, extract(bin->left), extract(bin->right));
 				default:
 					throw std::runtime_error("Not a constant");
 				}
@@ -2121,6 +2129,14 @@ bool ByteCodeCompiler::switchKey(Expr *e, long long &out) {
 }
 
 Value ByteCodeCompiler::numberLiteralValue(NumberExpr *n) {
+		if (n->fw) { // `255u8`: the parser already checked the range
+			if (fwIsFloat(n->fw))
+				return Value::FixedFloat(n->fw, n->val);
+			__int128 v = 0; // raw holds the checked digits (a double would lose bits past 2**53)
+			for (size_t i = n->raw[0] == '-'; i < n->raw.size(); i++)
+				v = v * 10 + (n->raw[i] - '0');
+			return fixedFromInt128(n->fw, n->raw[0] == '-' ? -v : v);
+		}
 		if (n->isFloat)
 			return Value::Float(n->val);
 		if (n->raw.empty())

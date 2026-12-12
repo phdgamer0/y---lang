@@ -24,6 +24,7 @@ struct NumberExpr : Expr {
 	double val;
 	bool isFloat;
 	string raw;
+	uint8_t fw = 0; // a suffixed literal (`255u8`): the kind (FW_*); raw holds the digits without the suffix
 	NumberExpr(double v, bool f, const string& r = "") : Expr(ExprType::NUMBER), val(v), isFloat(f), raw(r) {}
 };
 struct StringExpr : Expr {
@@ -138,6 +139,7 @@ struct Chunk;
 // tuple positional types, dict key and value. defaults: what was inside the ().
 struct TypeSpec {
 	ValueType base = ValueType::NOTYPE; // NOTYPE: any value
+	uint8_t fw = 0;										// base is FIXED: which kind (FW_*, fixed.hpp)
 	bool isRef = false;   // param: binds by reference; element: must be a reference
 	bool isConst = false; // param/variable: bound as const
 	vector<Expr *> defaults;
@@ -148,7 +150,7 @@ struct TypeSpec {
 	bool hasSig = false;
 	vector<std::shared_ptr<TypeSpec>> fnParams;
 	std::shared_ptr<TypeSpec> fnRet;
-	bool isPlain() const { return alts.empty() && args.empty() && className.empty() && !hasSig; } // fits the old single ValueType (+ @/const flags)
+	bool isPlain() const { return alts.empty() && args.empty() && className.empty() && !hasSig && fw == 0; } // fits the old single ValueType (+ @/const flags)
 	bool hasRef() const;
 	string str() const; // canonical text, parsed back when loading .ymc/.yb
 };

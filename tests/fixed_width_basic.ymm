@@ -1,0 +1,73 @@
+~ fixed-width numbers (prototype): literals, constructors, printing, typeof, conversions, overflow, comparisons, keys
+define function show(label, f): {
+   try: { println(label, f()) }
+   catch OverflowError as e then do: { println(label, "OverflowError:", e.message) }
+   catch DivisionByZeroError as e then do: { println(label, "DivisionByZeroError:", e.message) }
+   catch ValueError as e then do: { println(label, "ValueError:", e.message) }
+   catch TypeError as e then do: { println(label, "TypeError:", e.message) }
+   catch Error as e do: { println(label, "Error:", e.message) }
+}
+define function main(): {
+   let a = 255u8
+   let b = -128i8
+   let c = 1.5f32
+   let d = 7u64
+   let e = -3i16
+   println(a, b, c, d, e)
+   println(typeof(a), typeof(b), typeof(c), typeof(d), typeof(e), typeof(2.5f64), typeof(uint32(9)), typeof(byte(3)))
+   println(uint8(200), int8(-5), uint16(65535), int32(-2147483648), uint64(18446744073709551615), int64(-9223372036854775807))
+   println(float32(0.1), float64(0.1), float32(16777216), float32(1.1) * float32(3.0), float32(1) / float32(3))
+   println(0xFFu8, 0b101u8, 1e3f32, 5f32)
+   show("ctor big:", define lambda function(): { return uint8(256) })
+   show("ctor neg:", define lambda function(): { return uint8(-1) })
+   show("ctor float:", define lambda function(): { return int8(200.5) })
+   show("ctor f32:", define lambda function(): { return float32(1e39) })
+   show("ctor str:", define lambda function(): { return uint8("12") + 1 })
+   show("ctor bad str:", define lambda function(): { return uint8("x") })
+   show("ctor nan:", define lambda function(): { return int8(float("nan")) })
+   println("-- arithmetic")
+   println(uint8(200) + uint8(55), uint8(10) - uint8(10), int8(100) + int8(27), int8(-100) - int8(28))
+   show("add:", define lambda function(): { return uint8(200) + uint8(56) })
+   show("sub:", define lambda function(): { return uint8(0) - uint8(1) })
+   show("mul:", define lambda function(): { return int16(300) * int16(200) })
+   show("neg:", define lambda function(): { return -uint8(1) })
+   show("neg min:", define lambda function(): { return -int8(-128) })
+   show("pow:", define lambda function(): { return uint8(2) ** 8 })
+   println(uint8(2) ** 7, int32(3) ** 4, uint8(7) // uint8(2), int8(-7) // int8(2), int8(-7) % int8(3), uint8(7) % uint8(4))
+   println(uint8(7) / uint8(2), typeof(uint8(7) / uint8(2)), float32(7) / float32(2), typeof(float32(7) / float32(2)))
+   show("div0:", define lambda function(): { return uint8(1) // uint8(0) })
+   show("fdiv0:", define lambda function(): { return float32(1) / float32(0) })
+   show("mod0:", define lambda function(): { return uint8(1) % uint8(0) })
+   println("-- bits")
+   println(uint8(12) && uint8(10), uint8(12) || uint8(3), uint8(12) ^^ uint8(10), !!uint8(5), !!int8(5), uint8(1) << 7, uint8(200) >> 3, int8(-8) >> 1)
+   show("shl:", define lambda function(): { return uint8(1) << 8 })
+   show("shift neg:", define lambda function(): { return uint8(1) << -1 })
+   println("-- plain numbers adopt the fixed type when they fit")
+   println(typeof(uint8(5) + 1), uint8(5) + 1, typeof(1 + uint8(5)), typeof(float32(1.5) * 2), typeof(float32(1.5) * 2.5))
+   show("lit overflow:", define lambda function(): { return uint8(250) + 10 })
+   let x: uint8 = 5
+   x += 250
+   println(x, typeof(x))
+   show("typed store:", define lambda function(): { return uint8(1) + 255 })
+   println("-- comparisons")
+   println(uint8(5) < 6, uint8(5) < int16(4), uint64(18446744073709551615) > int64(9223372036854775807), uint8(255) < 256, int8(-1) < uint8(0))
+   ~ on purpose: `==` on fixed-width numbers is truthiness as everywhere else (uint8(5) == int8(5) is true); `===` needs the same kind
+   println(uint8(5) === uint8(5), uint8(5) === int8(5), uint8(5) === 5, uint8(5) == int8(5), uint8(0) == 0, uint8(0) == false)
+   println(float32(0.5) < 0.75, float32(0.1) == 0.1, float32(0.1) === float32(0.1), float32(1) < uint8(2))
+   println(uint8(255) > 254.5, uint64(18446744073709551615) < 1.8446744073709552e19)
+   println("-- conversions")
+   println(int(uint8(7)), float(uint8(7)), string(uint8(7)), bool(uint8(0)), bool(uint8(2)), int(float32(2.75)), int(uint64(18446744073709551615)))
+   println(string(float32(0.1)), f"{uint8(5)} and {float32(2.5)}", uint8(5) + "x")
+   println(uint8(65) is uint8, uint8(65) is int, 5 is uint8, 3i8 is int8, 3i8 is uint8)
+   println("-- keys and containers")
+   let d1 = {uint8(1): "a", int8(1): "b", 1: "c"}
+   println(length(d1), d1[uint8(1)], d1[int8(1)], d1[1])
+   let s = {uint8(1), uint8(1), int8(1), uint8(2)}
+   println(length(s), uint8(2) is in s, uint8(3) is in s)
+   let xs = [uint8(3), uint8(1), uint8(2)]
+   println(xs, sum(xs), typeof(sum(xs)), sorted(xs), max(xs), min(xs))
+   show("sum overflow:", define lambda function(): { return sum([uint8(200), uint8(100)]) })
+   println([1.5f32, 2.5f32], (1u8, 2i8), "ab" * 3u8)
+   println("-- int / float literal forms")
+   println(-0.5f32, 3e2f64, 18446744073709551615u64, -9223372036854775808i64, 0i8, 2147483647i32)
+}

@@ -17,6 +17,7 @@ static void checkAssignTarget(Expr *e, int line, int col) {
 }
 
 #include "ylang/diagnostics.hpp"
+#include "ylang/fixed_kinds.hpp"
 
 static bool startsStatement(TokenType t) {
 	switch (t) {
@@ -484,9 +485,58 @@ Expr *Parser::parsePower() {
 		return left;
 	}
 
+static size_t fwSuffixAt(const string &v) { // where the fixed-width suffix of a number token starts (npos: none)
+	if (v.empty() || !isdigit((unsigned char)v.back()))
+		return string::npos;
+	size_t j = v.size();
+	while (j > 0 && isdigit((unsigned char)v[j - 1]))
+		j--;
+	if (j == 0 || j == v.size() || (v[j - 1] != 'i' && v[j - 1] != 'u' && v[j - 1] != 'f'))
+		return string::npos;
+	if (v.find_first_of("xXbBoO") == 1 && v[j - 1] == 'f' && v[0] == '0')
+		return string::npos; // `0x1f32` is a hex number
+	return j - 1;
+}
+bool Parser::hasFwSuffix(const string &v) { return fwSuffixAt(v) != string::npos; }
+// `255u8`, `-3i16`, `1.5f32`: the value is checked here, so a literal that does not fit is a compile-time error
+Expr *Parser::fixedLiteral(const string &text, const Token &tok) {
+	size_t at = fwSuffixAt(text);
+	string digits = text.substr(0, at), suffix = text.substr(at);
+	uint8_t k = fwFromName(suffix[0] == 'i' ? "int" + suffix.substr(1) : suffix[0] == 'u' ? "uint" + suffix.substr(1) : "float" + suffix.substr(1));
+	if (fwIsFloat(k)) {
+		double d = std::strtod(digits.c_str(), nullptr);
+		if (std::isinf(d) || (k == FW_F32 && std::fabs(d) > 3.4028234663852886e38))
+			throw SyntaxError("float literal '" + text + "' is out of range for " + fwName(k), tok.line, tok.col).help("the largest " + string(fwName(k)) + " is about " + (k == FW_F32 ? "3.4e38" : "1.8e308"));
+		auto *n = new NumberExpr(d, true, digits);
+		n->fw = k;
+		return setPos(n, tok);
+	}
+	if (digits.find_first_of(".eE") != string::npos)
+		throw SyntaxError("integer suffix '" + suffix + "' on the float literal '" + digits + "'", tok.line, tok.col).help("an integer suffix goes on a whole number");
+	bool neg = digits[0] == '-';
+	string mag = neg ? digits.substr(1) : digits;
+	size_t nz = mag.find_first_not_of('0');
+	mag = nz == string::npos ? "0" : mag.substr(nz);
+	__int128 v = 0;
+	bool big = mag.size() > 38;
+	for (size_t i = 0; !big && i < mag.size(); i++)
+		v = v * 10 + (mag[i] - '0');
+	if (neg)
+		v = -v;
+	if (big || !fwFits(k, v))
+		throw SyntaxError("integer literal '" + text + "' does not fit " + fwRangeText(k), tok.line, tok.col).help("use a wider type, or a plain int literal");
+	auto *n = new NumberExpr((double)v, false, fwI128ToString(v));
+	n->fw = k;
+	return setPos(n, tok);
+}
+
 Expr *Parser::parseUnary() {
 		if (match(TokenType::MINUS)) {
 			Token opToken = tokens[pos - 1];
+			if (peek().type == TokenType::NUMBER && hasFwSuffix(peek().value) && !(pos + 1 < tokens.size() && tokens[pos + 1].type == TokenType::POW)) {
+				advance(); // `-128i8`: the sign belongs to the literal (128i8 alone does not fit), but `-2u8 ** 2` stays -(2u8 ** 2)
+				return fixedLiteral("-" + tokens[pos - 1].value, tokens[pos - 1]);
+			}
 			Expr *right = parsePower();
 			auto *neg = new BinExpr(setPos(new NumberExpr(0, false), opToken), right, TokenType::MINUS);
 			neg->unary = true;
@@ -875,6 +925,9 @@ Expr *Parser::parsePrimary() {
 		}
 		if (match(TokenType::FSTRING)) {
 			expr = parseFString();
+		} else if (peek().type == TokenType::NUMBER && hasFwSuffix(peek().value)) {
+			advance();
+			expr = fixedLiteral(tokens[pos - 1].value, tokens[pos - 1]);
 		} else if (match(TokenType::NUMBER)) {
 			string v = tokens[pos - 1].value;
 			bool isFloat = v.find_first_of(".eE") != string::npos;
@@ -1185,8 +1238,11 @@ ValueType Parser::typeNameToValueType(const string &t, const Token &at) {
 		{"function", ValueType::FUNCTION}, {"lambda", ValueType::FUNCTION}, {"object", ValueType::INSTANCE},
 		{"None", ValueType::NONE}, {"file", ValueType::FILE}, {"NoType", ValueType::NOTYPE}};
 	auto it = names.find(t);
-	if (it == names.end())
+	if (it == names.end()) {
+		if (fwFromName(t) != FW_NONE)
+			return ValueType::FIXED; // int8 .. float64, byte: the kind is set by parseTypeSpec
 		throw SyntaxError("Unknown type '" + t + "'", at.line, at.col);
+	}
 	return it->second;
 }
 
@@ -1217,6 +1273,8 @@ std::shared_ptr<TypeSpec> Parser::parseTypeSpec(bool topLevel) {
 		}
 		try {
 			a->base = typeNameToValueType(t, nameTok);
+			if (a->base == ValueType::FIXED)
+				a->fw = fwFromName(t);
 		} catch (SyntaxError &) {
 			if (!anyClassType && !classNames.count(t) && !isupper((unsigned char)t[0]))
 				throw;
@@ -2169,6 +2227,7 @@ const char *typeName(ValueType t) {
 	case ValueType::NONE: return "None";
 	case ValueType::FILE: return "file";
 	case ValueType::NOTYPE: return "NoType";
+	case ValueType::FIXED: return "fixed-width number";
 	case ValueType::REFERENCE: return "reference";
 	default: return "value";
 	}
@@ -2193,7 +2252,7 @@ string TypeSpec::str() const {
 		out += "const ";
 	if (isRef)
 		out += "@";
-	out += !className.empty() ? className : (base == ValueType::BIGINT ? "bigint" : typeName(base)) + string("()");
+	out += !className.empty() ? className : base == ValueType::FIXED ? fwName(fw) + string("()") : (base == ValueType::BIGINT ? "bigint" : typeName(base)) + string("()");
 	if (!args.empty()) {
 		out += "[";
 		for (size_t i = 0; i < args.size(); i++)
