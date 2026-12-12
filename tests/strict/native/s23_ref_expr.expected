@@ -49,25 +49,25 @@ warning[W0001 unused-variable]: 'q' is never read
    = help: remove it, or start its name with '_' if it is unused on purpose
 
 warning[W0001 unused-variable]: 'c' is never read
-  --> s23_ref_expr.Y:24:8
+  --> s23_ref_expr.Y:25:8
    |
-24 |    let c : int = $@x
+25 |    let c : int = $@x
    |        ^
    = help: remove it, or start its name with '_' if it is unused on purpose
 
 warning[W0044 never-changed]: 't' is never changed
-  --> s23_ref_expr.Y:37:15
+  --> s23_ref_expr.Y:38:15
    |
-37 |    try: { let t := (@a, 2)  println(t) } catch OwnershipError as e do: { println(e.message) }
+38 |    try: { let t := (@a, 2)  println(t) } catch OwnershipError as e do: { println(e.message) }
    |               ^ only read
    = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
    = suggestion: make it const: `let const t`
-37 ~    try: { let const t := (@a, 2)  println(t) } catch OwnershipError as e do: { println(e.message) }
+38 ~    try: { let const t := (@a, 2)  println(t) } catch OwnershipError as e do: { println(e.message) }
 
 warning: s23_ref_expr.Y (8 warnings)
 2 -1 true true
 [9, 8, 3]
-[9, 8, 3, 1]
+[4, 1]
 1
 5
 6 9

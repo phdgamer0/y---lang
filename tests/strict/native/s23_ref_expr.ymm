@@ -17,7 +17,8 @@ define function main() -> None: {
    p = 9
    q = 8
    println(l)
-   let m, n := @l, @l
+   let l2 : list[int] = [4]
+   let m, n := @l2, @l2
    m.append(1)
    println(n)
    let x : int = 1
