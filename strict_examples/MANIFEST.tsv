@@ -1013,7 +1013,7 @@ book/ch05/ex/loop_copy_default.ymm	strict	yes
 book/ch05/ex/loop_dict_keys_ref.ymm	strict	no	for with a reference variable at 4:4
 book/ch05/ex/loop_dict_ref.ymm	dynamic-by-purpose	no	the program writes a const: cannot assign to 'v': it is const (ConstError at run time) (the original catches an error and prints it)
 book/ch05/ex/loop_grow.ymm	strict	no	reference loop over a list that the body mentions at 4:4
-book/ch05/ex/loop_multi.ymm	strict	no	for with a reference variable at 5:4
+book/ch05/ex/loop_multi.ymm	strict	yes	
 book/ch05/ex/loop_multi_literals.ymm	strict	no	for with a reference variable at 3:4
 book/ch05/ex/loop_objects.ymm	strict	no	for with a reference variable at 18:4
 book/ch05/ex/loop_ref.ymm	strict	no	variable type vector[int] at 7:4
@@ -1139,7 +1139,7 @@ book/ch05/p4/a11.ymm	strict	yes
 book/ch05/p4/a12.ymm	strict	yes	
 book/ch05/p4/a13.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (A conditional expression needs 'else' (value if condition else other))
 book/ch05/p4/a14.ymm	strict	no	reference loop over a list that the body mentions at 3:19
-book/ch05/p4/a15.ymm	strict	no	for with a reference variable at 3:25
+book/ch05/p4/a15.ymm	strict	yes	
 book/ch05/p4/a16.ymm	strict	no	for with a reference variable at 3:17
 book/ch05/p4/a17.ymm	strict	no	for with a reference variable at 3:17
 book/ch05/p4/a18.ymm	strict	no	for with a reference variable at 3:1
@@ -1350,7 +1350,7 @@ book/ch05/p5/b35.ymm	strict	yes
 book/ch05/p5/b36.ymm	strict	no	reference argument that is not a variable at 3:35
 book/ch05/p5/b37.ymm	strict	yes	
 book/ch05/p5/b38.ymm	dynamic-by-purpose	no	the program builds lists / dicts of references (@x values): a typed collection refuses them (VM TypeError: error[E0017 TypeError]: Type mismatch for 'l': expected list()[int()], got list()
-book/ch05/p5/b39.ymm	strict	no	for with a reference variable at 2:54
+book/ch05/p5/b39.ymm	strict	yes	
 book/ch05/p5/b40.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete v' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
 book/ch05/p5/b41.ymm	strict	no	reference loop over a list that the body mentions at 2:53
 book/ch05/p5/b42.ymm	strict	no	reference loop over a list that the body mentions at 2:53
@@ -1582,7 +1582,7 @@ book/ch05/p7/a02.ymm	strict	no	reference expression at 4:15
 book/ch05/p7/a03.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
 book/ch05/p7/a04.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot assign to 'r': found str, expected int
 book/ch05/p7/a05.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected expression)
-book/ch05/p7/a06.ymm	strict	no	for with a reference variable at 8:4
+book/ch05/p7/a06.ymm	strict	no	loop over the lists of a dict (the VM shares them) at 8:4
 book/ch05/p7/a07.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0010 UnexpectedTokenError too (y-- has no statement separator, so ';' is not allowed)
 book/ch05/p7/b11.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
 book/ch05/p7/b12.ymm	strict	yes	
@@ -1604,7 +1604,7 @@ book/ch05/p7/b27.ymm	dynamic-by-purpose	no	deliberate error test: the original f
 book/ch05/p7/b28.ymm	strict	yes	
 book/ch05/p7/b29.ymm	strict	yes	
 book/ch05/p7/b30.ymm	strict	yes	
-book/ch05/p7/b31.ymm	strict	no	for with a reference variable at 4:4
+book/ch05/p7/b31.ymm	strict	no	reference loop over a dict that the body mentions at 4:4
 book/ch05/p7/b32.ymm	strict	no	reference expression at 4:16
 book/ch05/p7/b33.ymm	strict	yes	
 book/ch05/p7/b34.ymm	strict	no	statement kind at 3:4
@@ -1688,13 +1688,13 @@ book/ch05/s03.ymm	dynamic-by-purpose	no	an empty collection literal with no stat
 book/ch05/s04.ymm	strict	yes	
 book/ch05/s05.ymm	strict	yes	
 book/ch05/s06.ymm	dynamic-by-purpose	no	the program builds lists / dicts of references (@x values): a typed collection refuses them (VM TypeError: error[E0017 TypeError]: Type mismatch for 'l': expected list()[int()], got list()
-book/ch05/t01.ymm	strict	no	for with a reference variable at 6:4
+book/ch05/t01.ymm	strict	yes	
 book/ch05/t02.ymm	strict	no	for with a reference variable at 4:4
 book/ch05/t03.ymm	strict	no	for with a reference variable at 14:4
 book/ch05/t04.ymm	strict	no	for with a reference variable at 9:4
 book/ch05/t05.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (A conditional expression needs 'else' (value if condition else other))
-book/ch05/t06.ymm	strict	no	for with a reference variable at 5:4
-book/ch05/t07.ymm	strict	no	for with a reference variable at 5:4
+book/ch05/t06.ymm	strict	no	for with a reference variable at 7:4
+book/ch05/t07.ymm	strict	yes	
 book/ch05/u01.ymm	failed	no	checker: error[S0005 missing-return-type]: 'sum_copy' has no return type [the traced run never reached it]
 book/ch05/v01.ymm	failed	no	checker: error[S0019 bad-call]: cannot call 'inc': 'x' is a reference parameter (@x): pass a variable
 book/ch05/v02.ymm	strict	no	an @ argument to a parameter that is not a reference parameter at 10:23
@@ -1946,8 +1946,8 @@ book/ch07/continue_workaround.ymm	strict	yes
 book/ch07/d01.ymm	strict	yes	
 book/ch07/d02.ymm	strict	yes	
 book/ch07/d03.ymm	strict	yes	
-book/ch07/dict_update.ymm	strict	no	for with a reference variable at 4:5
-book/ch07/dict_update_nested.ymm	strict	no	for with a reference variable at 4:5
+book/ch07/dict_update.ymm	strict	yes	
+book/ch07/dict_update_nested.ymm	strict	no	loop over the lists of a dict (the VM shares them) at 4:5
 book/ch07/double_else.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too ('else' without a matching 'if' (an if-statement can have only one 'else', and it)
 book/ch07/dowhile_basic.ymm	strict	yes	
 book/ch07/dowhile_continue.ymm	strict	yes	
@@ -1987,10 +1987,10 @@ book/ch07/foreach_const_error.ymm	dynamic-by-purpose	no	the program writes a con
 book/ch07/foreach_copy.ymm	strict	yes	
 book/ch07/foreach_dict.ymm	strict	yes	
 book/ch07/foreach_dict_const.ymm	dynamic-by-purpose	no	the program writes a const: cannot assign to 'v': it is const (ConstError at run time) (the original ends with E0027 ConstError)
-book/ch07/foreach_dict_copy.ymm	strict	no	for with a reference variable at 6:5
+book/ch07/foreach_dict_copy.ymm	strict	yes	
 book/ch07/foreach_dict_keys_assign.ymm	strict	yes	
-book/ch07/foreach_dict_ref.ymm	strict	no	for with a reference variable at 4:5
-book/ch07/foreach_dict_ref_more.ymm	strict	no	for with a reference variable at 4:5
+book/ch07/foreach_dict_ref.ymm	strict	yes	
+book/ch07/foreach_dict_ref_more.ymm	strict	no	loop over the lists of a dict (the VM shares them) at 9:5
 book/ch07/foreach_fixed_passes.ymm	strict	yes	
 book/ch07/foreach_growing.ymm	strict	yes	
 book/ch07/foreach_index.ymm	strict	no	built-in function range at 4:17
@@ -2322,8 +2322,8 @@ book/ch07/u01.ymm	dynamic-by-purpose	no	deliberate error test: the original fail
 book/ch07/u02.ymm	strict	yes	
 book/ch07/u03.ymm	strict	yes	
 book/ch07/v01.ymm	strict	no	built-in function range at 4:17
-book/ch07/v02.ymm	strict	no	for with a reference variable at 5:5
-book/ch07/v03.ymm	strict	no	for with a reference variable at 4:5
+book/ch07/v02.ymm	strict	yes	
+book/ch07/v03.ymm	strict	yes	
 book/ch07/v04.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (A for loop takes at most 7 loop variables)
 book/ch07/w01.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'x' of 'describe' has no type [the traced run saw: float, int, list[int], str]
 book/ch07/w02.ymm	strict	no	`is in` on these types at 5:50
@@ -3790,7 +3790,7 @@ book/ch15/tour/t_import.ymm	strict	yes
 book/ch15/tour/t_logic.ymm	strict	yes	
 book/ch15/tour/t_loops.ymm	strict	yes	
 book/ch15/tour/t_many.ymm	failed	no	checker: error[E0033 RangeError]: Too many typed declarations in one function
-book/ch15/tour/t_multi.ymm	strict	no	for with a reference variable at 12:5
+book/ch15/tour/t_multi.ymm	strict	yes	
 book/ch15/tour/t_skip.ymm	strict	yes	
 book/ch15/tour/t_skipn.ymm	strict	yes	
 book/ch15/tour/t_super.ymm	strict	no	static field KIND at 16:9
