@@ -347,6 +347,48 @@ template <class V> inline V &&spread_check(V &&v, int line, int col) {
 	if (__builtin_expect(v.size() > 255, 0)) raise("TooManyArgumentsError", "Too many arguments in a call with '*' / '**' (" + std::to_string(v.size()) + "; the limit is 255)", line, col);
 	return std::forward<V>(v);
 }
+// `let q = @l[i]` of a local list that the function shrinks or reorders (S20): the VM's reference dies when the list's generation changes
+// (every in-place method but append / extend / fill, `delete l[i]`, a slice store); a dead reference reads NoType and drops a write.
+// A reference that outlives `l = new list` keeps the old list: the statement detaches it first (LDetach) and the variable gets a new core.
+template <class T> inline void ldel(std::vector<T> &v, i64 i, int line, int col) { // `delete l[i]`
+	i64 n = (i64)v.size(), j = i < 0 ? i + n : i;
+	if (j < 0 || j >= n) raise("IndexError", "Cannot delete index " + std::to_string(i) + ": the list has " + std::to_string(n) + " elements", line, col);
+	v.erase(v.begin() + j);
+}
+template <class V> struct LCore {
+	V *v;
+	std::shared_ptr<V> own; // set when the variable was rebound: the old list lives on here
+	unsigned g = 0;
+	explicit LCore(V *p) : v(p) {}
+};
+template <class V> using LG = std::shared_ptr<LCore<V>>;
+template <class V> struct LDetach {
+	std::shared_ptr<V> held;
+	explicit LDetach(const V &l) : held(std::make_shared<V>(l)) {}
+	void commit(LG<V> &c, V &l) { c->own = held; c->v = held.get(); c = std::make_shared<LCore<V>>(&l); }
+};
+template <class V> struct ERef {
+	using T = typename V::value_type;
+	LG<V> c;
+	size_t i;
+	unsigned g;
+	bool ok() const { return c->g == g && i < c->v->size(); }
+	T val() const { return (*c->v)[i]; }
+	ERef &operator=(const T &x) { if (ok()) (*c->v)[i] = x; return *this; }
+};
+template <class V> struct DRef { // `let q = @d["k"]` (S20): dead when a key was removed from the dict (generation) or this key is gone
+	using T = typename V::mapped_type;
+	LG<V> c;
+	typename V::key_type key;
+	unsigned g;
+	bool ok() const { return c->g == g && c->v->find(key) != c->v->end(); }
+	T val() const { return c->v->find(key)->second; }
+	DRef &operator=(const T &x) { if (ok()) c->v->find(key)->second = x; return *this; }
+};
+template <class V, class K> inline DRef<V> dref_new(const LG<V> &c, const K &k, int line, int col) {
+	if (c->v->find(k) == c->v->end()) raise("KeyError", "Cannot take a reference to a missing dictionary key", line, col);
+	return DRef<V>{c, k, c->g};
+}
 template <class T> inline T &at(std::vector<T> &v, i64 i, int line, int col) { return v[at_idx(i, v.size(), line, col)]; }
 template <class T> inline const T &at(const std::vector<T> &v, i64 i, int line, int col) { return v[at_idx(i, v.size(), line, col)]; }
 template <class T> inline T &at(std::vector<T> &v, I i, int line, int col) { return v[at_idx_big(i, v.size(), line, col)]; }

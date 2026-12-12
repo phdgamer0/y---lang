@@ -1,0 +1,85 @@
+#mode=strict
+define function bump_all() -> None: {
+   let l: list[int] = [3, 1, 2]
+   let a: int = @l[0]
+   let b: int = @l[-1]
+   l.append(4)
+   a = 10
+   println(a, b, l)
+   l.sort()
+   println(a, b, typeof(a), l)
+   a = 99
+   b = 98
+   println(l, a, b)
+   l.append(7)
+   println(a, typeof(b), l)
+}
+
+define function pops() -> None: {
+   let l: list[int] = [1, 2, 3]
+   let q: int = @l[1]
+   let w: int = @l[2]
+   l.pop()
+   println(q, w, typeof(q), typeof(w))
+   l.append(5)
+   l.append(6)
+   println(q, w, l)
+   q = 77
+   println(l, q)
+}
+
+define function rebinding() -> None: {
+   let l: list[int] = [1, 2, 3]
+   let q: int = @l[1]
+   l = [7, 8, 9]
+   println(q, l)
+   q = 20
+   println(q, l)
+   l += [4]
+   let r: int = @l[0]
+   l += [5]
+   r = 3
+   println(l, r)
+   l = l + [1]
+   r = 4
+   println(l, r)
+}
+
+define function deleting() -> None: {
+   let l: list[float] = [1.5, 2.5, 3.5]
+   let q: float = @l[1]
+   delete l[0]
+   println(q, l)
+   q = 9.5
+   println(l, typeof(q))
+   let m: list[bool] = [true, false]
+   let z: bool = @m[1]
+   z = true
+   println(m, z)
+   m.insert(0, false)
+   println(m, z)
+   z = false
+   println(m, typeof(z))
+}
+
+define function copies() -> None: {
+   let l: list[int] = [1, 2, 3]
+   let r: int = @l[0]
+   let t: list[int] = l
+   t[0] = 9
+   println(r, l, t)
+   let u: list[int] = $l
+   u[0] = 5
+   r = 4
+   println(r, l, u)
+   l.clear()
+   println(r)
+}
+
+define function main() -> None: {
+   bump_all()
+   pops()
+   rebinding()
+   deleting()
+   copies()
+}
