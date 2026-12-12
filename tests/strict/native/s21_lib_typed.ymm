@@ -1,0 +1,40 @@
+#mode=strict
+import Math
+import Os
+import Time
+import System
+import Regex
+import Random
+
+define function main() -> None: {
+	let const x: float = 2.0
+	println(Math.Sqrt(x))
+	println(Math.Sqrt(16))
+	println(Math.Sin(0.5) + Math.Cos(0.5))
+	println(Math.Sgn(-3.5))
+	println(Math.Log(10))
+	println(Math.MapRange(5, 0, 10, 0, 100))
+	println(Math.Clamp(15, 0, 10))
+	println(Math.Clamp(0.5, 1.0, 2.0))
+	println(Math.IsPrime(97))
+	println(Math.ConvertToBase("ff", 16, 2))
+	println(Math.Cbrt(27))
+	println(Math.RadToDeg(1.0))
+	println(Regex.match("a+b", "aab"))
+	println(Regex.replace("a", "banana", "o"))
+	println(Regex.search("(a)(b)", "xaby"))
+	println(Regex.find_all("an", "banana"))
+	println(System.Platform())
+	println(System.Color("hi", "red"))
+	println(Os.IsDir("."))
+	println(Os.Exists(".", "nonexistent"))
+	println(Time.Format(0, "%Y") !== "")
+	let const r: float = Random.RandFloat()
+	println(r >= 0.0)
+	try: { println(Math.Sqrt(-1.0)) } catch Error as e do: { println(e.message) }
+	try: { println(Math.Clamp(1, 5, 2)) } catch Error as e do: { println(e.message) }
+	try: { println(Math.ConvertToBase("zz", 10, 2)) } catch Error as e do: { println(e.message) }
+	try: { println(Regex.match("*", "a")) } catch Error as e do: { println(e.message) }
+	try: { println(Os.FileSize("/nonexistent/x")) } catch Error as e do: { println(e.message) }
+	try: { println(System.Color("x", "pink")) } catch Error as e do: { println(e.message) }
+}

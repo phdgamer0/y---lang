@@ -3,6 +3,7 @@
 #include "types.hpp"
 #include "ylang/stdlib_args.hpp"
 #include "methods_ext.hpp"
+#include "ylang/lib_typed.hpp"
 
 #ifdef _WIN32
 #include <shellapi.h>
@@ -139,42 +140,30 @@ void Interpreter::registerMathModules() {
 			if (args.size() != 1)
 				throw ArgumentError("Sqrt() expects 1 argument (num)", l, c);
 			double val = valueToFloat(args[0], l, c);
-			if (val < 0.0)
-				throw ValueError("argument cannot be negative", l, c);
 			if (hugeBig(args[0], val))
 				return Value::Float(std::exp2(bigLog2(args[0]) / 2));
-			return Value::Float(std::sqrt(val));
+			return Value::Float(ylt::Sqrt(val, l, c));
 		}, "x:a");
 		define("Cbrt", [&](const vector<Value> &args, int l, int c) {
 			if (args.size() != 1)
 				throw ArgumentError("Cbrt() expects 1 argument (num)", l, c);
-			double x = valueToFloat(args[0], l, c), r = std::cbrt(x);
-			double n = std::nearbyint(r); // glibc's cbrt(27) is 3.0000000000000004: snap exact cubes
-			return Value::Float(n * n * n == x ? n : r);
+			return Value::Float(ylt::Cbrt(valueToFloat(args[0], l, c)));
 		}, "x:a");
 		define("Sgn", [&](const vector<Value> &args, int l, int c) {
 			if (args.size() != 1)
 				throw ArgumentError("Sgn() expects 1 argument (num)", l, c);
 			double val = valueToFloat(args[0], l, c);
-			if (std::isnan(val))
-				throw ValueError("Math.Sgn() needs a number that is not NaN", l, c);
-			if (val > 0.0)
-				return Value::Int(1);
-			else if (val < 0.0)
-				return Value::Int(-1);
-			else
-				return Value::Int(0);
+			return Value::Int(ylt::Sgn(val, l, c));
 		}, "x:a");
 		define("RadToDeg", [&](const vector<Value> &args, int l, int c) {
 			if (args.size() != 1)
 				throw ArgumentError("RadToDeg() expects 1 argument (num)", l, c);
-			return Value::Float(valueToFloat(args[0], l, c) * (long double)180 / 3.141592653589793);
+			return Value::Float(ylt::RadToDeg(valueToFloat(args[0], l, c)));
 		}, "x:a");
 		define("DegToRad", [&](const vector<Value> &args, int l, int c) {
 			if (args.size() != 1)
 				throw ArgumentError("DegToRad() expects 1 argument (num)", l, c);
-			return Value::Float(valueToFloat(args[0], l, c) * 3.141592653589793 /
-									  (long double)180);
+			return Value::Float(ylt::DegToRad(valueToFloat(args[0], l, c)));
 		}, "x:a");
 		define("MapRange", [&](const vector<Value> &args, int l, int c) {
 			if (args.size() != 5)
@@ -184,20 +173,14 @@ void Interpreter::registerMathModules() {
 			double in_max = valueToFloat(args[2], l, c);
 			double out_min = valueToFloat(args[3], l, c);
 			double out_max = valueToFloat(args[4], l, c);
-			double in_range = in_max - in_min;
-			if (in_range == 0.0) {
-				return Value::Float(out_min);
-			}
-			double result = out_min + ((num - in_min) * (out_max - out_min)) / in_range;
-			return Value::Float(result);
+			return Value::Float(ylt::MapRange(num, in_min, in_max, out_min, out_max));
 		}, "num:a, in_min:a, in_max:a, out_min:a, out_max:a");
 		define("RoundToPower", [&](const vector<Value> &args, int l, int c) {
 			if (args.size() != 2)
 				throw ArgumentError("RoundToPower() expects exactly 2 arguments (number, power)", l, c);
 			double num = valueToFloat(args[0], l, c);
 			double power = valueToFloat(args[1], l, c);
-			double scale = std::pow(10.0, power);
-			double result = std::isinf(scale) ? (power > 0 ? 0.0 : num) : std::round(num / scale) * scale;
+			double result = ylt::RoundToPower(num, power);
 			if (power >= 0.0 && (args[0].type == ValueType::INT || args[0].type == ValueType::BIGINT)) {
 				if (std::fabs(result) >= 9.2e18)
 					throw OverflowError("Math.RoundToPower() result does not fit in an int, pass a float", l, c);
@@ -208,43 +191,7 @@ void Interpreter::registerMathModules() {
 		define("ConvertToBase", [&](const vector<Value> &args, int l, int c) {
 			if (args.size() != 3)
 				throw ArgumentError("ConvertToBase() expects exactly 3 arguments (string_num, curr_base, target_base)", l, c);
-			auto CharToVal = [](char c) -> int {
-				if (c >= '0' && c <= '9')
-					return c - '0';
-				if (c >= 'A' && c <= 'Z')
-					return c - 'A' + 10;
-				if (c >= 'a' && c <= 'z')
-					return c - 'a' + 10;
-				return -1;
-			};
-			auto ValToChar = [](long long v) -> char {
-				if (v >= 0 && v <= 9)
-					return v + '0';
-				return v - 10 + 'A';
-			};
-			std::string num = args[0].asString();
-			long long n = args[1].asInt();
-			long long m = args[2].asInt();
-			if (n < 2 || n > 36 || m < 2 || m > 36)
-				throw ValueError("ConvertToBase(): bases must be between 2 and 36", l, c);
-			unsigned __int128 decimalVal = 0;
-			for (size_t i = 0; i < num.length(); i++) {
-				int val = CharToVal(num[i]);
-				if (val < 0 || val >= n)
-					throw ValueError("ConvertToBase(): '" + num + "' is not a valid base-" + std::to_string(n) + " number", l, c);
-				if (decimalVal > (~(unsigned __int128)0 - val) / n)
-					throw OverflowError("ConvertToBase(): '" + num + "' is too large (limit 2**128)", l, c);
-				decimalVal = decimalVal * n + val;
-			}
-			if (decimalVal == 0)
-				return Value::String("0");
-			std::string result = "";
-			while (decimalVal > 0) {
-				result += ValToChar((long long)(decimalVal % m));
-				decimalVal /= m;
-			}
-			std::reverse(result.begin(), result.end());
-			return Value::String(result);
+			return Value::String(ylt::ConvertToBase(args[0].asString(), args[1].asInt(), args[2].asInt(), l, c));
 		}, "num_str:s, curr_base:i, target_base:i");
 		// Trig
 		define("Sin", [&](const vector<Value> &args, int l, int c) {
@@ -318,31 +265,25 @@ void Interpreter::registerMathModules() {
 			if (args.size() != 1)
 				throw ArgumentError("Log() expects 1 argument (num)", l, c);
 			double val = valueToFloat(args[0], l, c);
-			if (val < 0.0)
-				throw ValueError("argument cannot be negative", l, c);
 			if (hugeBig(args[0], val))
 				return Value::Float(bigLog2(args[0]) * 0.6931471805599453);
-			return Value::Float(std::log(val));
+			return Value::Float(ylt::Log(val, l, c));
 		}, "x:a");
 		define("Log2", [&](const vector<Value> &args, int l, int c) {
 			if (args.size() != 1)
 				throw ArgumentError("Log2() expects 1 argument (num)", l, c);
 			double val = valueToFloat(args[0], l, c);
-			if (val < 0.0)
-				throw ValueError("argument cannot be negative", l, c);
 			if (hugeBig(args[0], val))
 				return Value::Float(bigLog2(args[0]));
-			return Value::Float(std::log2(val));
+			return Value::Float(ylt::Log2(val, l, c));
 		}, "x:a");
 		define("Log10", [&](const vector<Value> &args, int l, int c) {
 			if (args.size() != 1)
 				throw ArgumentError("Log10() expects 1 argument (num)", l, c);
 			double val = valueToFloat(args[0], l, c);
-			if (val < 0.0)
-				throw ValueError("argument cannot be negative", l, c);
 			if (hugeBig(args[0], val))
 				return Value::Float(bigLog2(args[0]) * 0.3010299956639812);
-			return Value::Float(std::log10(val));
+			return Value::Float(ylt::Log10(val, l, c));
 		}, "x:a");
 		registerMathExt(define, defineValue); // methods_ext / stdlib/ext.cpp
 		Value modVal;
@@ -369,14 +310,9 @@ void Interpreter::registerMathModules() {
 					break;
 				}
 		};
-		auto getGen = []() -> std::mt19937 & {
-			static std::random_device rd;
-			static std::mt19937 gen(rd());
-			return gen;
-		};
+		auto getGen = []() -> std::mt19937 & { return ylt::rng(); };
 		define("RandFloat", [=](const vector<Value> &args, int l, int c) {
-			std::uniform_real_distribution<> dis(0.0, 1.0);
-			return Value::Float(dis(getGen()));
+			return Value::Float(ylt::RandFloat());
 		}, "");
 		define("RandChoice", [=](const vector<Value> &args, int l, int c) {
 			if (args.size() != 1)

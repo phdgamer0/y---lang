@@ -1,0 +1,94 @@
+// Typed entry points of the built-in libraries (strict mode, stage S21).
+// The VM's library functions (src/stdlib/*.cpp) and the native strict backend call the same code here, so both give
+// the same results and the same error texts. No VM types: this header is included by native programs.
+#pragma once
+#include <cmath>
+#include <random>
+#include <string>
+#include <vector>
+
+namespace ylt {
+// An error raised by a typed entry. The VM throws its own LangError (lib_typed.cpp); a native program installs a hook
+// (ys::run_main) that raises a ys::Error instead.
+using FailHook = void (*)(const char *type, const std::string &msg, int line, int col);
+extern FailHook fail_hook;
+[[noreturn]] void fail(const char *type, const std::string &msg, int line, int col);
+
+// ---- Math: plain C++ for everything that is one libm call
+inline double Sin(double x) { return std::sin(x); }
+inline double Cos(double x) { return std::cos(x); }
+inline double Tan(double x) { return std::tan(x); }
+inline double Sinh(double x) { return std::sinh(x); }
+inline double Cosh(double x) { return std::cosh(x); }
+inline double Tanh(double x) { return std::tanh(x); }
+inline double Arcsin(double x) { return std::asin(x); }
+inline double Arccos(double x) { return std::acos(x); }
+inline double Arctan(double x) { return std::atan(x); }
+inline double Arcsinh(double x) { return std::asinh(x); }
+inline double Arccosh(double x) { return std::acosh(x); }
+inline double Arctanh(double x) { return std::atanh(x); }
+inline double Atan2(double y, double x) { return std::atan2(y, x); }
+inline double Exp(double x) { return std::exp(x); }
+inline double Hypot(double x, double y) { return std::hypot(x, y); }
+inline double Sqrt(double x, int l, int c) {
+	if (x < 0.0) fail("ValueError", "Math.Sqrt() argument cannot be negative", l, c);
+	return std::sqrt(x);
+}
+inline double Log(double x, int l, int c) {
+	if (x < 0.0) fail("ValueError", "Math.Log() argument cannot be negative", l, c);
+	return std::log(x);
+}
+inline double Log2(double x, int l, int c) {
+	if (x < 0.0) fail("ValueError", "Math.Log2() argument cannot be negative", l, c);
+	return std::log2(x);
+}
+inline double Log10(double x, int l, int c) {
+	if (x < 0.0) fail("ValueError", "Math.Log10() argument cannot be negative", l, c);
+	return std::log10(x);
+}
+inline long long Sign(double v) { return v > 0 ? 1 : v < 0 ? -1 : 0; }
+inline long long Sgn(double v, int l, int c) {
+	if (std::isnan(v)) fail("ValueError", "Math.Sgn() needs a number that is not NaN", l, c);
+	return Sign(v);
+}
+// compiled once (lib_typed.cpp), so the VM and a native program round the same way
+double Cbrt(double x);
+double RadToDeg(double x);
+double DegToRad(double x);
+double Lerp(double a, double b, double t);
+double MapRange(double num, double in_min, double in_max, double out_min, double out_max);
+double RoundToPower(double num, double power);
+long long ClampI(long long x, long long lo, long long hi, int l, int c);
+double ClampF(double x, double lo, double hi, int l, int c);
+bool IsPrime(long long n);
+std::string ConvertToBase(const std::string &num, long long n, long long m, int l, int c);
+
+// ---- Time
+double TimeNow();
+double TimeClock();
+void TimeSleep(double ms, int l, int c);
+std::string TimeFormat(double ts, const std::string &fmt, int l, int c);
+
+// ---- Os
+bool OsExists(const std::string &path, const std::string &name);
+bool OsIsDir(const std::string &path);
+bool OsIsFile(const std::string &path);
+long long OsFileSize(const std::string &path, int l, int c);
+std::string OsCwd();
+[[noreturn]] void io_fail(int err, const std::string &what, const std::string &path, int l, int c);
+
+// ---- System
+long long SysProcessId();
+std::string SysPlatform();
+std::string SysColor(const std::string &text, const std::string &color, int l, int c);
+
+// ---- Regex (subject given as text)
+bool RegexMatch(const std::string &pattern, const std::string &subject, int l, int c);
+std::string RegexReplace(const std::string &pattern, const std::string &subject, const std::string &repl, int l, int c);
+std::vector<std::string> RegexSearch(const std::string &pattern, const std::string &subject, int l, int c);
+std::vector<std::string> RegexFindAll(const std::string &pattern, const std::string &subject, int l, int c);
+
+// ---- Random: one generator, seeded from std::random_device (the library has no seed function)
+double RandFloat();
+std::mt19937 &rng();
+} // namespace ylt

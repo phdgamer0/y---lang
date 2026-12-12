@@ -3263,9 +3263,9 @@ book/ch13/d2.ymm	strict	no	library result of type dict[str, int] at 4:16
 book/ch13/d3.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: wrong number of arguments for Time.Local: got 0 (the original ends with E0020 MissingArgumentError)
 book/ch13/dotcall.ymm	failed	no	checker: error[S0018 unknown-name]: 'geometry' is not defined
 book/ch13/dotclass.ymm	failed	no	checker: error[S0018 unknown-name]: 'shape' is not defined
-book/ch13/e1.ymm	strict	no	import of Regex at 2:1
+book/ch13/e1.ymm	strict	yes	
 book/ch13/e2.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: wrong number of arguments for Regex.match: got 1 (the original catches an error and prints it)
-book/ch13/e3.ymm	strict	no	import of Regex at 2:1
+book/ch13/e3.ymm	strict	no	import of FileStream at 3:1
 book/ch13/even.ymm	failed	no	checker: error[S0005 missing-return-type]: 'is_even' has no return type [the traced run never reached it]
 book/ch13/events_args.ymm	library	no	the library 'Events' has no strict signatures yet
 book/ch13/events_import.ymm	library	no	the library 'Events' has no strict signatures yet
@@ -3293,8 +3293,8 @@ book/ch13/g5.ymm	strict	yes
 book/ch13/g6.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: wrong number of arguments for Os.IsDir: got 0 (the original ends with E0020 MissingArgumentError)
 book/ch13/geometry.ymm	strict	yes	
 book/ch13/h1.ymm	strict	no	main with parameters at 3:1
-book/ch13/h2.ymm	strict	no	import of System at 2:1
-book/ch13/h3.ymm	strict	no	import of System at 2:1
+book/ch13/h2.ymm	strict	yes	
+book/ch13/h3.ymm	strict	yes	
 book/ch13/i1.ymm	strict	no	import of Vector at 2:1
 book/ch13/i2.ymm	strict	no	expression kind at 3:12
 book/ch13/i3.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'vector' is not defined (the original ends with E0017 TypeError)
@@ -3433,12 +3433,12 @@ book/ch13/range_builder.ymm	strict	no	built-in function range at 3:12
 book/ch13/range_limits.ymm	failed	no	checker: error[S0019 bad-call]: wrong number of arguments for 'range': got 0
 book/ch13/raylib_missing.ymm	library	no	the library 'Raylib' has no strict signatures yet
 book/ch13/rc.ymm	dynamic-by-purpose	no	the program writes a const: cannot assign to 'Random': it is const (ConstError at run time) (the original ends with E0027 ConstError)
-book/ch13/regex_clean.ymm	strict	no	import of Regex at 2:1
-book/ch13/regex_contacts.ymm	strict	no	import of Regex at 2:1
+book/ch13/regex_clean.ymm	strict	yes	
+book/ch13/regex_contacts.ymm	strict	yes	
 book/ch13/regex_errors.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: wrong number of arguments for Regex.match: got 1 (the original catches an error and prints it)
-book/ch13/regex_file.ymm	strict	no	import of Regex at 2:1
-book/ch13/regex_tour.ymm	strict	no	import of Regex at 2:1
-book/ch13/regex_validate.ymm	strict	no	import of Regex at 2:1
+book/ch13/regex_file.ymm	strict	no	import of FileStream at 3:1
+book/ch13/regex_tour.ymm	strict	yes	
+book/ch13/regex_validate.ymm	strict	yes	
 book/ch13/s1.ymm	strict	yes	
 book/ch13/s2.ymm	dynamic-by-purpose	no	the program writes a const: cannot assign to 'Math': it is const (ConstError at run time) (the original ends with E0027 ConstError)
 book/ch13/s3.ymm	dynamic-by-purpose	no	the program writes a const: cannot assign to 'Math': it is const (ConstError at run time) (the original ends with E0027 ConstError)
@@ -3476,10 +3476,10 @@ book/ch13/swap_noref.ymm	strict	no	swap of this argument at 5:4
 book/ch13/swap_refs.ymm	strict	yes	
 book/ch13/system_args.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'args' of 'main' has no type [the traced run saw: list[?]]
 book/ch13/system_args_star.ymm	strict	no	main with parameters at 2:1
-book/ch13/system_basics.ymm	strict	no	import of System at 2:1
-book/ch13/system_beep.ymm	strict	no	import of System at 2:1
-book/ch13/system_color.ymm	strict	no	import of System at 2:1
-book/ch13/system_exit.ymm	strict	no	import of System at 2:1
+book/ch13/system_basics.ymm	strict	yes	
+book/ch13/system_beep.ymm	strict	yes	
+book/ch13/system_color.ymm	strict	yes	
+book/ch13/system_exit.ymm	strict	yes	
 book/ch13/time_clock.ymm	strict	yes	
 book/ch13/time_format.ymm	strict	yes	
 book/ch13/time_fraction.ymm	strict	yes	
@@ -3502,9 +3502,9 @@ book/ch13/whole.ymm	strict	no	name 'Math' at 6:19
 book/ch13/withmodule.ymm	strict	yes	
 book/ch13/x1.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
 book/ch13/y1.ymm	strict	no	main with parameters at 3:1
-book/ch13/y2.ymm	strict	no	import of System at 2:1
-book/ch13/z1.ymm	strict	no	import of System at 3:1
-book/ch13/z2.ymm	strict	no	import of System at 2:1
+book/ch13/y2.ymm	strict	yes	
+book/ch13/z1.ymm	strict	yes	
+book/ch13/z2.ymm	strict	yes	
 book/ch14/b/a.ymm	strict	yes	
 book/ch14/b/a2.ymm	strict	no	main with parameters at 2:1
 book/ch14/b/bit.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected ')' to close the call)
@@ -3852,7 +3852,7 @@ example programs/ranges_and_vectors.ymm	failed	no	checker: error[S0019 bad-call]
 example programs/ray_caster.ymm	library	no	the library 'Raylib' has no strict signatures yet
 example programs/references_and_copies.ymm	strict	no	a `$` parameter that holds objects or shared cells (the VM copies the argument, with its __clone__ hook) at 14:1
 example programs/reflection_properties.ymm	failed	no	checker: error[S0027 no-signature]: the reflection value '__variable_pairs__' has no static type (its length or its value types depend on run-time values)
-example programs/regex_module.ymm	strict	no	import of Regex at 9:1
+example programs/regex_module.ymm	strict	yes	
 example programs/rgb_guessing.ymm	library	no	the library 'Raylib' has no strict signatures yet
 example programs/rpn_calculator.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred [after a missing annotation the checker also reports it]
 example programs/serial_module.ymm	library	no	the library 'Serial' has no strict signatures yet

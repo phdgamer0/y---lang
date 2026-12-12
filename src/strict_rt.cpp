@@ -775,6 +775,7 @@ static MainArgs *gArgs;
 static void bodyEntry() { gArgs->rc = runBody(gArgs->body); }
 #endif
 int run_main(const char *script, void (*body)()) {
+	ylt::fail_hook = [](const char *type, const std::string &msg, int line, int col) { raise(type, msg, line, col); };
 	gScript = script;
 	MainArgs a{body, 1};
 #if !defined(_WIN32)

@@ -1426,8 +1426,9 @@ public:
 				if (x->type == ExprType::CALL) {
 					const std::string &n = static_cast<CallExpr *>(x)->name;
 					if (n == d->name) sites++;
-					if (n == "exit" || n == "main") bad("exit() or a call of main", x->line, x->col);
+					if (n == "exit" || n == "main" || n == "Exit") bad("exit() or a call of main", x->line, x->col);
 				}
+				if (x->type == ExprType::METHOD_CALL && static_cast<MethodCallExpr *>(x)->method == "Exit") bad("exit() or a call of main", x->line, x->col); // System.Exit (S21)
 			});
 		for (Stmt *st : program)
 			if (st->type == StmtType::LET || st->type == StmtType::MULTI_LET) {
@@ -1680,7 +1681,7 @@ public:
 		case StmtType::FUNC: case StmtType::CLASS: return;
 		case StmtType::IMPORT: {
 			auto *im = static_cast<ImportStmt *>(s);
-			static const std::set<std::string> ok = {"Math", "Random", "Time", "Os"};
+			static const std::set<std::string> ok = {"Math", "Random", "Time", "Os", "System", "Regex"};
 			if (modId.count(im->libName)) { top += "    " + fileImport(im, false) + "\n"; return; }
 			if (!ok.count(im->libName)) unsup("import of " + im->libName, s->line, s->col);
 			return;
@@ -2660,7 +2661,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		case StmtType::IMPORT: {
 			auto *im = static_cast<ImportStmt *>(s);
 			if (modId.count(im->libName)) { out += I + fileImport(im, true) + "\n"; return; }
-			if (im->libName != "Math") unsup("import of " + im->libName, s->line, s->col);
+			if (!std::set<std::string>{"Math", "Random", "Time", "Os", "System", "Regex"}.count(im->libName)) unsup("import of " + im->libName, s->line, s->col);
 			return;
 		}
 		default: unsup("statement kind", s->line, s->col);
@@ -3387,6 +3388,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		return r;
 	}
 	std::string loc(Expr *e) { return std::to_string(e->line) + ", " + std::to_string(e->col); }
+	Em libCall(const std::string &owner, const std::string &name, const std::vector<Expr *> &args, TypeP sty, int line, int col);
 };
 
 // ======================================================================================================= expressions
@@ -5199,6 +5201,78 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 	return Em{code, K::FN, false, ft};
 }
 
+// ---- library calls (S21): a typed C++ entry point (include/ylang/lib_typed.hpp, the code the VM's library runs too) when the arguments are plain
+// scalars, else the boxed ys::call_mod. Argument letters: n = a number (an int that is not a BigInt is converted to double, as the VM's valueToFloat does),
+// F float, I int (not a BigInt), S string, B bool. Result letters: F I S B N (none), V = list[str] from a vector of std::string. `l` = the entry also takes the
+// position of the call (it can raise).
+namespace {
+struct TypedLib { const char *key, *args; char ret; const char *fn; bool pos; };
+const TypedLib typedLibs[] = {
+	{"Math.Sqrt", "n", 'F', "ylt::Sqrt", true}, {"Math.Cbrt", "n", 'F', "ylt::Cbrt", false}, {"Math.Sgn", "n", 'I', "ylt::Sgn", true}, {"Math.Sign", "n", 'I', "ylt::Sign", false},
+	{"Math.RadToDeg", "n", 'F', "ylt::RadToDeg", false}, {"Math.DegToRad", "n", 'F', "ylt::DegToRad", false},
+	{"Math.MapRange", "nnnnn", 'F', "ylt::MapRange", false}, {"Math.RoundToPower", "Fn", 'F', "ylt::RoundToPower", false},
+	{"Math.Sin", "n", 'F', "ylt::Sin", false}, {"Math.Cos", "n", 'F', "ylt::Cos", false}, {"Math.Tan", "n", 'F', "ylt::Tan", false},
+	{"Math.Sinh", "n", 'F', "ylt::Sinh", false}, {"Math.Cosh", "n", 'F', "ylt::Cosh", false}, {"Math.Tanh", "n", 'F', "ylt::Tanh", false},
+	{"Math.Arcsin", "n", 'F', "ylt::Arcsin", false}, {"Math.Arccos", "n", 'F', "ylt::Arccos", false}, {"Math.Arctan", "n", 'F', "ylt::Arctan", false},
+	{"Math.Arcsinh", "n", 'F', "ylt::Arcsinh", false}, {"Math.Arccosh", "n", 'F', "ylt::Arccosh", false}, {"Math.Arctanh", "n", 'F', "ylt::Arctanh", false},
+	{"Math.Atan2", "nn", 'F', "ylt::Atan2", false}, {"Math.Log", "n", 'F', "ylt::Log", true}, {"Math.Log2", "n", 'F', "ylt::Log2", true}, {"Math.Log10", "n", 'F', "ylt::Log10", true},
+	{"Math.Exp", "n", 'F', "ylt::Exp", false}, {"Math.Hypot", "nn", 'F', "ylt::Hypot", false}, {"Math.Lerp", "nnn", 'F', "ylt::Lerp", false},
+	{"Math.IsPrime", "I", 'B', "ylt::IsPrime", false}, {"Math.Clamp", "III", 'I', "ylt::ClampI", true}, {"Math.Clamp", "FFF", 'F', "ylt::ClampF", true},
+	{"Math.ConvertToBase", "SII", 'S', "ylt::ConvertToBase", true},
+	{"Time.Now", "", 'F', "ylt::TimeNow", false}, {"Time.Clock", "", 'F', "ylt::TimeClock", false}, {"Time.Sleep", "n", 'N', "ylt::TimeSleep", true},
+	{"Time.Format", "nS", 'S', "ylt::TimeFormat", true},
+	{"Os.Exists", "SS", 'B', "ylt::OsExists", false}, {"Os.IsDir", "S", 'B', "ylt::OsIsDir", false}, {"Os.IsFile", "S", 'B', "ylt::OsIsFile", false},
+	{"Os.FileSize", "S", 'I', "ylt::OsFileSize", true}, {"Os.Cwd", "", 'S', "ylt::OsCwd", false},
+	{"System.ProcessId", "", 'I', "ylt::SysProcessId", false}, {"System.Platform", "", 'S', "ylt::SysPlatform", false}, {"System.Color", "SS", 'S', "ylt::SysColor", true},
+	{"Regex.match", "SS", 'B', "ylt::RegexMatch", true}, {"Regex.replace", "SSS", 'S', "ylt::RegexReplace", true},
+	{"Regex.search", "SS", 'V', "ylt::RegexSearch", true}, {"Regex.find_all", "SS", 'V', "ylt::RegexFindAll", true},
+	{"Random.RandFloat", "", 'F', "ylt::RandFloat", false},
+};
+} // namespace
+Em Emitter::libCall(const std::string &owner, const std::string &name, const std::vector<Expr *> &args, TypeP sty, int line, int col) {
+	std::vector<Em> ems;
+	for (auto *a : args) ems.push_back(ex(a));
+	const std::string where = std::to_string(line) + ", " + std::to_string(col);
+	const std::string key = owner + "." + name;
+	for (const TypedLib &t : typedLibs) {
+		if (key != t.key || strlen(t.args) != ems.size()) continue;
+		std::string list;
+		bool ok = true;
+		int impure = 0;
+		for (size_t i = 0; i < ems.size() && ok; i++) {
+			const Em &e = ems[i];
+			std::string v;
+			switch (t.args[i]) {
+			case 'n': if (e.k == K::F) v = e.c; else if (e.k == K::I && !e.big) v = "(double)(" + e.c + ")"; else ok = false; break;
+			case 'F': if (e.k == K::F) v = e.c; else ok = false; break;
+			case 'I': if (e.k == K::I && !e.big) v = e.c; else ok = false; break;
+			case 'S': if (e.k == K::S) v = e.c; else ok = false; break;
+			default: ok = false;
+			}
+			bool leaf = args[i]->type == ExprType::NUMBER || args[i]->type == ExprType::STRING || args[i]->type == ExprType::VAR;
+			if (!leaf) impure++;
+			list += (i ? ", " : "") + v;
+		}
+		if (!ok || impure > 1) continue; // C++ does not order the arguments of a call: at most one may be an expression that can have effects
+		if (t.pos) list += std::string(list.empty() ? "" : ", ") + where;
+		std::string call = std::string(t.fn) + "(" + list + ")";
+		Em r;
+		switch (t.ret) {
+		case 'F': r.k = K::F; r.c = call; break;
+		case 'I': r.k = K::I; r.c = call; break;
+		case 'B': r.k = K::B; r.c = call; break;
+		case 'S': r.k = K::S; r.c = call; break;
+		case 'N': r.k = K::N; r.c = "((void)" + call + ")"; break;
+		case 'V': if (kindOf(sty) != K::G || cppT(sty) != "std::vector<std::shared_ptr<std::string>>") continue; r.k = K::G; r.c = "ys::strvec(" + call + ")"; break;
+		}
+		if (kindOf(sty) != r.k) continue;
+		return r;
+	}
+	std::string list;
+	for (size_t i = 0; i < ems.size(); i++) list += (i ? ", " : "") + vOf(ems[i], line, col);
+	return fromV("ys::call_mod(" + quote(owner) + ", " + quote(name) + ", {" + list + "}, " + where + ")", sty, line, col);
+}
+
 Em Emitter::callExpr(CallExpr *c) {
 	if (c->res && c->res->kind == Resolved::FunctionValue) return callValue(c);
 	if (c->callee) unsup("call of a value", c->line, c->col);
@@ -5371,9 +5445,7 @@ Em Emitter::callExpr(CallExpr *c) {
 	case Resolved::ModuleFunction: { // `import Hypot, Gcd from Math` / `import * from Random`: the plain name calls the library function, as `Math.Hypot(...)` does
 		for (auto *a : c->args)
 			if (named(a)) unsup("named argument to a library function", c->line, c->col);
-		std::string list;
-		for (size_t i = 0; i < c->args.size(); i++) list += (i ? ", " : "") + vOf(ex(c->args[i]), c->line, c->col);
-		return fromV("ys::call_mod(" + quote(c->res->owner) + ", " + quote(c->res->name) + ", {" + list + "}, " + where + ")", c->sty, c->line, c->col);
+		return libCall(c->res->owner, c->res->name, c->args, c->sty, c->line, c->col);
 	}
 	default: unsup("call kind", c->line, c->col);
 	}
@@ -5452,9 +5524,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 	for (auto *a : m->args)
 		if (a->type == ExprType::BINARY && static_cast<BinExpr *>(a)->op == TokenType::COLON) unsup("named argument to a method", m->line, m->col);
 	if (m->res->kind == Resolved::ModuleFunction) {
-		std::string list;
-		for (size_t i = 0; i < m->args.size(); i++) list += (i ? ", " : "") + vOf(ex(m->args[i]), m->line, m->col);
-		return fromV("ys::call_mod(" + quote(m->res->owner) + ", " + quote(m->res->name) + ", {" + list + "}, " + where + ")", m->sty, m->line, m->col);
+		return libCall(m->res->owner, m->res->name, m->args, m->sty, m->line, m->col);
 	}
 	if (m->res->kind != Resolved::BuiltinMethod) unsup("method call kind", m->line, m->col);
 	if (m->res && !m->res->sig.empty() && m->res->sig[0] == '!' && m->object->type == ExprType::VAR && constNames.count(static_cast<VarExpr *>(m->object)->name)) unsup("in-place method on a const variable (the VM raises ConstError)", m->line, m->col);

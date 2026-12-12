@@ -1,0 +1,30 @@
+1.4142135623730951
+4.0
+1.3570081004945758
+-1
+2.302585092994046
+50.0
+10
+1.0
+true
+11111111
+3.0
+57.29577951308232
+true
+bonono
+["ab", "a", "b"]
+["an", "an"]
+linux
+hi
+true
+false
+true
+true
+Math.Sqrt() argument cannot be negative
+Math.Clamp() needs lo <= hi, got 5 and 2
+ConvertToBase(): 'zz' is not a valid base-10 number
+Regex error: invalid pattern '*' (for example nothing before a repeat like '*')
+cannot access '/nonexistent/x': No such file or directory
+invalid color 'pink'
+Program finished successfully in X seconds with code 0
+rc=0
