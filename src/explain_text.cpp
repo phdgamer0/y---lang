@@ -1523,7 +1523,8 @@ written ("file was not opened for writing"), one opened with WRITE cannot be rea
 with READ_WRITE, or leave the direction out (read and write). Permissions of a file are read
 and changed with f.permissions() (a FileStream.Permission object: println shows rw-r--r--, to_octal()
 gives 0o644) and f.set_permissions(FileStream.Permission.OWNER_READ, ...), which also takes an octal
-number such as 0o644 or a Permission(0o644). Permission bits go from 0 to 0o777.
+number such as 0o644 or a Permission(0o644). Permission bits go from 0 to 0o7777 (the setuid, setgid and
+sticky bits are Permission.SETUID, SETGID and STICKY).
 
 To catch it: try: { ... } catch PermissionError as e do: { ... }
 Also caught by: IOError, RuntimeError, Error.
@@ -2919,11 +2920,18 @@ for `import Open from FileStream`) whose help line names the new name.
 
 Two more changes came with the rename. safe_open takes the failure value first and the flags after
 it: FileStream.safe_open(path, fail, *flags) (a Path has path.safe_open(fail, *flags)). And write(x)
-writes at the current file position once the program has called seek() or rewind(); until then it
-appends, as it always did. A file opened with Direction.APPEND always appends.
+and write_bytes(x) write at the current file position: 0 after open (the end for a file opened with
+Direction.APPEND, which always writes at the end), moved by reads and by seek(). Programs that open an
+existing file and write without seeking used to append; add Direction.APPEND to keep that.
 
-False alarm: the check only follows variables that were bound straight from FileStream.open(...)
-or FileStream.safe_open(...).
+The check goes by the type of the receiver, which ymm works out from the code (the strict checker
+infers it, also for files that are not strict): a handle from FileStream.open(...), from a function that
+returns one, from a list of handles or from a field that holds one. A value whose type is not known,
+and a class of your own with a method called Read or Write, are never reported.
+
+False alarm: none expected. The check stays silent when it cannot be sure: a file with a type
+problem of its own (a list of handles that also gets another object, a variable that changes type) is
+not checked, and the run-time AttributeError still names the new name.
 )TXT"},
 		{"negative-step-range", R"TXT(A literal range whose bounds make it empty: `5..1` goes from 5 up to 1 and has no
 elements, so a loop over it never runs. `..` excludes the end, `...` includes it.

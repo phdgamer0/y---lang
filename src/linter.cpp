@@ -1969,6 +1969,43 @@ struct ConstLint {
 // and the uses of the removed names themselves (a file "has no method 'Read'", which is what the lint is about).
 // A function written without `-> T` whose every `return` is a file is taken as returning a file: the checker runs again with that.
 static bool fileTypesTrusted(const std::vector<Stmt *> &program, const std::vector<string> &knownNames) {
+	// `FileStream.Open(...)` has no type (the name was removed), so a handle bound from it would have none either; the lint is
+	// about exactly such programs. Type them as if the call said `open` / `safe_open`, and put the old names back afterwards.
+	std::vector<MethodCallExpr *> renamed;
+	std::function<void(const std::vector<Stmt *> &)> collect = [&](const std::vector<Stmt *> &ss) {
+		for (Stmt *s : ss) {
+			if (!s)
+				continue;
+			if (s->type == StmtType::CLASS) {
+				auto c = static_cast<ClassStmt *>(s);
+				collect(c->publicBody);
+				collect(c->privateBody);
+				collect(c->protectedBody);
+			} else if (s->type == StmtType::FUNC)
+				collect(static_cast<FuncStmt *>(s)->body);
+			else
+				sw::visitStmt(s, [&](Stmt *st) {
+					if (st != s && (st->type == StmtType::FUNC || st->type == StmtType::CLASS))
+						collect({st});
+				}, [&](Expr *e) {
+					if (e->type != ExprType::METHOD_CALL)
+						return;
+					auto m = static_cast<MethodCallExpr *>(e);
+					if (m->object && m->object->type == ExprType::VAR && static_cast<VarExpr *>(m->object)->name == "FileStream" && (m->method == "Open" || m->method == "SafeOpen"))
+						renamed.push_back(m);
+				});
+		}
+	};
+	collect(program);
+	for (auto *m : renamed)
+		m->method = m->method == "Open" ? "open" : "safe_open";
+	struct Restore {
+		std::vector<MethodCallExpr *> &v;
+		~Restore() {
+			for (auto *m : v)
+				m->method = m->method == "open" ? "Open" : "SafeOpen";
+		}
+	} restore{renamed};
 	try {
 		StrictOptions o;
 		o.knownBuiltins = knownNames;
