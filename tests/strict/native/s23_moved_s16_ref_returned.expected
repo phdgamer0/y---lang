@@ -1,0 +1,11 @@
+warning[W0001 unused-variable]: 'r' is never read
+ --> s23_moved_s16_ref_returned.Y:3:56
+  |
+3 | define function main() -> None: { let x : int = 1  let r : int = f(@x)  r = 9  println(x) }
+  |                                                        ^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+
+warning: s23_moved_s16_ref_returned.Y (1 warning)
+9
+Program finished successfully in X seconds with code 0
+rc=0
