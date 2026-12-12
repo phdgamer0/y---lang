@@ -11,6 +11,8 @@ cd "$here" || exit 1
 base=origin/feature-transpiler dry=0
 for a in "$@"; do [ "$a" = --dry-run ] && dry=1 || base=$a; done
 ymm=build/release/ymm
+# the book examples sit next to the main checkout; from a worktree `..` is .claude/worktrees, so go through the common git dir
+book="$(cd "$(git rev-parse --git-common-dir)/../.." && pwd)/ylang-book-work"
 # program sandboxes on the real disk: the default /tmp is a small RAM disk that a full run (12 jobs) can fill
 export YMM_CHECK_RUN="${YMM_CHECK_RUN:-$here/build/check_run}"
 mkdir -p "$YMM_CHECK_RUN"
@@ -40,7 +42,7 @@ checks=()
 [ $vm = 1 ] || [ $native = 1 ] && checks+=("nice python3 scripts/strict_native_all.py build/strict_native_all -j 4")
 # VM against strict native on generated programs (they found what the suites missed: set/dict copy order, 2026-12-12)
 [ $vm = 1 ] || [ $native = 1 ] && checks+=("rm -rf build/fuzz_check && for m in plain --classes --errors --dicts --tuples; do nice python3 scripts/strict_fuzz.py \$( [ \$m = plain ] || echo \$m ) --seed 4242 --count 60 --out build/fuzz_check/\${m#--} >/dev/null || exit 1; done && nice python3 scripts/transpile_check.py --ymm $ymm -j 4 --strict build/fuzz_check")
-[ $vm = 1 ] || [ $old = 1 ] && checks+=("nice python3 scripts/transpile_check.py --ymm $ymm -j 4 --json build/corpus.json \"example programs\" ../ylang-book-work/examples/ch*")
+[ $vm = 1 ] || [ $old = 1 ] && checks+=("nice python3 scripts/transpile_check.py --ymm $ymm -j 4 --json build/corpus.json \"example programs\" \"$book\"/examples/ch*")
 
 echo "changed since $base: $(echo "$changed" | wc -l) files (vm=$vm old-transpiler=$old checker=$checker native=$native strict-tests=$strict_tests)"
 [ ${#checks[@]} = 0 ] && { echo "no program output can change: no checks needed"; exit 0; }

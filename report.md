@@ -1504,3 +1504,22 @@ Not done (carried for the second or third time): destructor shapes, `range` valu
 union dict keys, the D81 `list[bigint]` rule. Not verified by the agent: ASan over the new reference code.
 Decision D82: progress per stage is slowing (+69 native); S21 takes fewer items: typed native entry points for the
 built-in libraries (the owner's native-types library idea) plus `range` values and destructor shapes.
+
+## Strict mode stage S21: typed library calls, range values: merged (2026-12-12, `feature-transpiler`)
+
+Branch `strict/s21` (3 commits), log `docs/strict-mode-log-s21.md`. Merged with `--no-ff`. My run of everything:
+`tests/run.sh` 250; `tests/transpile/run.sh` 189 + 11; `tests/strict/run.sh` 183; `tests/strict/native/run.sh` all
+pass; strict examples `ALL 3870 2299 1611 1039 41 20 471`, 0 failures; `strict_native_all.py` no difference (the
+agent's own full run reported 1 cpp_error and 1 runtime_diff it did not name; they do not appear here); strict fuzz 0
+differences; corpus `{'pass': 3753, 'vm_skip': 88, 'module': 30, 'by_nature': 5}`. Also fixed by me:
+`checks_for_change.sh` found the book examples through `..`, which from an agent worktree is `.claude/worktrees`
+(its corpus step saw 66 programs there); it now goes through the common git dir.
+Native 1,574 -> 1,611. Typed library entry points (`include/ylang/lib_typed.hpp`, `src/stdlib/lib_typed.cpp`,
+namespace `ylt`) used by both the VM libraries and native code, so results and error texts are shared: Math, Time,
+Os, System, Regex scalar functions, `Random.RandFloat`. Instructions, typed native vs the old boxed `ys::call_mod`
+path vs hand C++: lib_math 80 M vs 439,837 M vs 74 M; lib_int 99 M vs 1,176,095 M vs 48 M; lib_text 43 M vs 354 M vs
+43 M. `range` values natively (kind `K::RG`, the VM's own RangeObject). Not done: FileStream (11 programs, needs a
+native file kind), BigInt-capable results (Floor, Ceil, Abs, Gcd, Factorial stay boxed), destructor shapes.
+Findings: `Random` has no seed function in the VM either, so its sequences cannot be compared; the checker types
+every range element `int` (`list(0.0...1.0..0.25)` is `list[int]` but holds floats): native refuses those shapes,
+the checker is not fixed.
