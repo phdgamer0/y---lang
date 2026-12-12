@@ -2422,6 +2422,16 @@ public:
 		(void)T;
 		out += ind(1) + "ys::ERef<std::decay_t<decltype(" + lv->cpp + ")>> " + vi.cpp + "{" + lv->gcnt + ", ys::at_idx(" + idx.c + ", " + lv->cpp + ".size(), " + loc(ix) + "), " + lv->gcnt + "->g};\n";
 	}
+	// S23: a body that cannot resize or reassign any list: no user call, no lambda, no in-place method (a row of a reference loop may be a cell that other lists share)
+	bool quietBody(const std::vector<Stmt *> &body) {
+		bool quiet = true;
+		visitStmts(body, [&](Stmt *st) { if (st->type == StmtType::DELETE || st->type == StmtType::FUNC) quiet = false; }, [&](Expr *x) {
+			if (x->type == ExprType::LAMBDA) quiet = false;
+			if (x->type == ExprType::METHOD_CALL) { auto *m = static_cast<MethodCallExpr *>(x); if (!m->res || m->res->sig.empty() || m->res->sig[0] == '!') quiet = false; }
+			if (x->res && (x->res->kind == Resolved::Method || x->res->kind == Resolved::SuperCall || x->res->kind == Resolved::UserFunction || x->res->kind == Resolved::ImportedFunction || x->res->kind == Resolved::Constructor || x->res->kind == Resolved::Magic || x->res->kind == Resolved::MagicReverse)) quiet = false;
+		});
+		return quiet;
+	}
 	void elemAlias(LetStmt *l, OwnershipExpr *o, std::string &out) {
 		auto *ix = static_cast<IndexExpr *>(o->expr);
 		if (ix->base->type != ExprType::VAR || ix->index->type == ExprType::RANGE || ix->index->type == ExprType::SLICE) unsup("reference expression", l->line, l->col);
@@ -4597,13 +4607,20 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 	if (refLoop && f->collections.size() == 1 && !(f->collections[0]->sty && kindOf(f->collections[0]->sty) == K::D)) {
 		Expr *rc = f->collections[0];
 		K rk = rc && rc->sty ? kindOf(rc->sty) : K::X;
-		if (!rc || f->loopVars.size() != 1 || rc->type != ExprType::VAR || !(rk == K::LI || rk == K::LF || rk == K::LB)) unsup("for with a reference variable", f->line, f->col);
-		VarInfo *cv = find(static_cast<VarExpr *>(rc)->name);
-		if (!cv || cv->global || cv->boxed) unsup("reference loop over a global or shared list", f->line, f->col);
-		bool mentioned = false;
-		visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) { if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == static_cast<VarExpr *>(rc)->name) mentioned = true; });
-		if (mentioned) unsup("reference loop over a list that the body mentions", f->line, f->col);
-		if (!cur || !cur->f || reassigns(cur->f->body, static_cast<VarExpr *>(rc)->name)) unsup("reference loop over a list that is reassigned or passed by reference in the function", f->line, f->col);
+		bool cellsOk = rk == K::LO || (rk == K::G && rc->sty->args.size() == 1 && !bigT(rc->sty->args[0]) && (kindOf(rc->sty->args[0]) == K::LI || kindOf(rc->sty->args[0]) == K::LF || kindOf(rc->sty->args[0]) == K::LB || kindOf(rc->sty->args[0]) == K::S));
+		bool scalarsOk = rk == K::LI || rk == K::LF || rk == K::LB;
+		if (!rc || f->loopVars.size() != 1 || !((rc->type == ExprType::VAR && (scalarsOk || cellsOk)) || (rc->type == ExprType::LIST && scalarsOk))) unsup("for with a reference variable", f->line, f->col);
+		if (rc->type == ExprType::VAR) {
+			VarInfo *cv = find(static_cast<VarExpr *>(rc)->name);
+			// a list that is itself the variable of an enclosing reference loop (a row): its cell can be shared, so the body must be unable to resize anything
+			bool rowOk = cv && cv->boxed && cv->isAlias && !cv->global && quietBody(f->body);
+			if (!cv || cv->global || (cv->boxed && !rowOk)) unsup("reference loop over a global or shared list", f->line, f->col);
+			bool mentioned = false;
+			visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) { if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == static_cast<VarExpr *>(rc)->name) mentioned = true; });
+			if (mentioned) unsup("reference loop over a list that the body mentions", f->line, f->col);
+			if (!cur || !cur->f || reassigns(cur->f->body, static_cast<VarExpr *>(rc)->name)) unsup("reference loop over a list that is reassigned or passed by reference in the function", f->line, f->col);
+			if (cv->isAlias && !rowOk) unsup("reference loop over a global or shared list", f->line, f->col);
+		}
 	}
 	if (f->collections.size() == 1 && f->loopVars.size() == 1 && f->collections[0]->sty && kindOf(f->collections[0]->sty) == K::SE) { // over a snapshot of the elements, in the set's order
 		if (f->isRef.size() && f->isRef[0]) unsup("for with a reference variable", f->line, f->col);
@@ -4728,7 +4745,8 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 		for (size_t i = 0; i < f->isRef.size(); i++) if (f->isRef[i]) {
 			Expr *rc = f->collections[i];
 			K rk = rc->sty ? kindOf(rc->sty) : K::X;
-			if (rc->type != ExprType::VAR || !(rk == K::LI || rk == K::LF || rk == K::LB)) unsup("for with a reference variable", f->line, f->col);
+			if (!(rc->type == ExprType::VAR || rc->type == ExprType::LIST) || !(rk == K::LI || rk == K::LF || rk == K::LB)) unsup("for with a reference variable", f->line, f->col);
+			if (rc->type == ExprType::LIST) continue; // a literal list is a temporary of the loop: nothing else can see its elements
 			const std::string &rn = static_cast<VarExpr *>(rc)->name;
 			VarInfo *cv = find(rn);
 			if (!cv || cv->global || cv->boxed || cv->isAlias || cv->eref || !cv->gcnt.empty()) unsup("reference loop over a global or shared list", f->line, f->col);
@@ -4877,7 +4895,7 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 		out += I + "    for (size_t " + ii + " = 0; " + ii + " < " + ref + ".size(); ++" + ii + ") {\n";
 		push();
 		VarInfo &vi = declare(name, vk, false, f->line, f->col, f->varStys[0]);
-		out += I + "        " + cppT(f->varStys[0]) + " " + vi.cpp + " = " + ref + "[" + ii + "];\n";
+		out += I + "        " + cppT(f->varStys[0]) + (refLoop ? " &" : " ") + vi.cpp + " = " + ref + "[" + ii + "];\n"; // a reference variable is the slot of the list
 		loops.push_back({ii + " += "});
 		bodyOf(f, out, d + 2);
 		loops.pop_back();
@@ -4896,7 +4914,7 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 		out += I + "    for (size_t " + ii + " = 0; " + ii + " < " + ref + ".size(); ++" + ii + ") {\n";
 		push();
 		VarInfo &vi = declare(name, vk, false, f->line, f->col, c.k == K::G ? elTy : nullptr);
-		if (refLoop) vi.refElem = true;
+		if (refLoop && c.k != K::G) vi.refElem = true;
 		if (col->type == ExprType::LIST && vk == K::I && !reassigns(f->body, name)) { // a loop over a literal list of numbers: the variable stays within them
 			double mx = 0;
 			for (Expr *x : static_cast<ListExpr *>(col)->elements) mx = std::max(mx, x->type == ExprType::NUMBER ? std::fabs(static_cast<NumberExpr *>(x)->val) : (double)INFINITY);
@@ -4909,6 +4927,11 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 		} else if (c.k == K::G) {
 			// the loop variable is a copy of the element (shallow for a list of lists)
 			std::string T = cppT(elTy), val = "ys::dr(" + ref + "[" + ii + "])";
+			if (refLoop) { // the variable is the slot of the list: `v = [..]` replaces the element, a change of the cell shows in the list
+				vi.boxed = true;
+				vi.isAlias = true;
+				out += I + "        auto &" + vi.cpp + " = " + ref + "[" + ii + "];\n";
+			} else
 			if (compBodies.count(f)) // a comprehension variable is the element itself (shared with the list)
 				out += I + "        " + (vi.boxed ? "auto " + vi.cpp + " = " + ref + "[" + ii + "]" : "auto &" + vi.cpp + " = " + val) + ";\n";
 			else
