@@ -164,6 +164,10 @@ set_target_properties(ylang_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_include_directories(ylang_core PUBLIC include/ylang include src ${replxx_SOURCE_DIR}/include)
 
 add_executable(ymm src/yrun.cpp)
+if(WIN32 AND NOT MSVC)
+    # the VM recurses on the C stack (nested native-to-VM calls, __display__ chains): Windows' default 1 MB main stack is too small
+    target_link_options(ymm PRIVATE -Wl,--stack,268435456)
+endif()
 # ymm -t rebuilds transpiled_bin in this tree, whatever the caller's working directory
 target_compile_definitions(ymm PRIVATE YLANG_SOURCE_DIR="${CMAKE_SOURCE_DIR}" YLANG_BUILD_DIR="${CMAKE_BINARY_DIR}" YLANG_RUNTIME_DIR="${CMAKE_RUNTIME_OUTPUT_DIRECTORY}")
 set_target_properties(ymm PROPERTIES BUILD_WITH_INSTALL_RPATH ON INSTALL_RPATH "${YLANG_RPATH}")
@@ -222,6 +226,9 @@ if (NOT MSVC)
     target_link_options(transpiled_bin PRIVATE -fno-lto)
 endif()
 target_compile_definitions(transpiled_bin PRIVATE YLANG_NO_HEAVY_INCLUDES)
+if(WIN32 AND NOT MSVC)
+    target_link_options(transpiled_bin PRIVATE -Wl,--stack,268435456)
+endif()
 
 # Use precompiled headers for massive speedup during repeated transpilation!
 target_precompile_headers(transpiled_bin PRIVATE include/ylang/objects.hpp include/ylang/vm.hpp)

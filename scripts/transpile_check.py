@@ -253,7 +253,7 @@ def link_flags(env):
     if sys.platform == "darwin":
         return ["-Wl,-rpath," + env.libdir]  # no -no-pie / -rdynamic / -Wl,-s there
     if sys.platform in ("win32", "cygwin", "msys"):
-        return ["-Wl,-s"]
+        return ["-Wl,-s", "-Wl,--stack,268435456"]
     return ["-no-pie", "-rdynamic", "-Wl,-s", "-Wl,-rpath," + env.libdir]
 
 

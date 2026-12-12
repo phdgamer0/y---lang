@@ -99,7 +99,7 @@ if [ "$(cat "$fixdir/f.ymm")" != "$(printf 'define function main(): {\n   let co
 else pass=$((pass + 1)); fi
 rm -rf "$fixdir"
 # the REPL: no -> None after print, strings quoted, `x +` continues on the next line
-repl="$(printf 'let x = 5\nprintln("hi")\n"s"\nx +\n3\nexit\n' | $to "$ymm" 2>&1 | tail -n +5)"
+repl="$(printf 'let x = 5\nprintln("hi")\n"s"\nx +\n3\nexit\n' | $to "$ymm" 2>&1 | tr -d '\r' | tail -n +5)"
 if [ "$repl" != "$(printf 'hi\n-> "s"\n-> 8\nExiting the interactive shell...')" ]; then
 	echo "FAIL repl: unexpected echo:"; echo "$repl" | head -8; fail=$((fail + 1))
 else pass=$((pass + 1)); fi

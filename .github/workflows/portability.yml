@@ -42,7 +42,7 @@ jobs:
           msystem: UCRT64
           install: >-
             mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja
-            git diffutils
+            git diffutils python
 
       - name: Configure (fresh clone)
         run: cmake -S . -B b -GNinja -DCMAKE_BUILD_TYPE=Release

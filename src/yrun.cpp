@@ -297,6 +297,11 @@ static int fixCommand(const std::string &path, bool dryRun) {
 // `ymm -t` without the source tree: the headers and the core library are looked for next to the executable first
 // (`<exe dir>/../include` or `<exe dir>/include`; `<exe dir>` or `<exe dir>/../lib`, as `cmake --install` lays them out).
 // YMM_TEST_NO_SOURCE_TREE=1 makes the compiled-in build paths unusable (a test hook).
+#ifdef _WIN32
+#define EXE_SUFFIX ".exe"
+#else
+#define EXE_SUFFIX ""
+#endif
 // the core library next to ymm: shared on Linux/macOS, static on Windows (see CMakeLists.txt)
 static const char *coreLibName() {
 #if defined(_WIN32)
@@ -699,6 +704,9 @@ int main(int argc, char *argv[]) {
 				return 0;
 			}
 			std::filesystem::path outBinPath = emitPath.empty() ? p.parent_path() / p.stem() : std::filesystem::path(emitPath);
+#ifdef _WIN32
+			if (outBinPath.extension() != ".exe") outBinPath += ".exe"; // what the linker and the shell expect
+#endif
 			std::filesystem::path outCpp = emitPath.empty() ? p.parent_path() / (p.stem().string() + ".cpp") : std::filesystem::path(emitPath + ".cpp");
 			if (std::filesystem::is_directory(outBinPath)) {
 				std::cerr << "FATAL ERROR: cannot write the executable " << outBinPath.string() << ": a directory has that name\n";
@@ -761,7 +769,7 @@ int main(int argc, char *argv[]) {
 				return 1;
 			}
 			std::error_code copyEc;
-			std::filesystem::copy_file(runDir / "transpiled_bin", outBinPath, std::filesystem::copy_options::overwrite_existing, copyEc);
+			std::filesystem::copy_file(runDir / "transpiled_bin" EXE_SUFFIX, outBinPath, std::filesystem::copy_options::overwrite_existing, copyEc);
 			if (copyEc) {
 				std::cerr << "FATAL ERROR: cannot write the executable " << outBinPath.string() << ": " << copyEc.message() << "\n";
 				return 1;
