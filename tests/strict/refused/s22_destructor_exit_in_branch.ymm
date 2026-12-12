@@ -1,0 +1,16 @@
+#mode=strict
+define class Res: {
+   #public:
+      define function __construct__() -> object: { }
+      define function __destruct__() -> None: { println("close") }
+   #protected:
+   #private:
+}
+
+define function main() -> None: {
+   let const _r : Res = Res()
+   if length("ab") === 2: {
+      exit(2)
+   }
+   println("not reached")
+}

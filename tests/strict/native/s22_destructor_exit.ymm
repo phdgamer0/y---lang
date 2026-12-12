@@ -1,0 +1,26 @@
+#mode=strict
+define class Res: {
+   #public:
+      define function __construct__(name: str) -> object: {
+         let self.name : str = name
+         println("open", name)
+      }
+      define function __destruct__() -> None: { println("close", self.name) }
+      define function show() -> None: { println("using", self.name) }
+   #protected:
+   #private:
+}
+
+define function work() -> None: {
+   let const r : Res = Res("work")
+   r.show()
+   println("about to leave")
+   exit(5)
+   println("never printed")
+}
+
+define function main() -> None: {
+   println("start")
+   work()
+   println("never reached")
+}

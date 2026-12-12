@@ -1,0 +1,48 @@
+#mode=strict
+define class Res: {
+   #public:
+      define function __construct__(name: str) -> object: {
+         let self.name : str = name
+         println("open", name)
+      }
+      define function __destruct__() -> None: { println("close", self.name) }
+      define function show() -> None: { println("using", self.name) }
+   #protected:
+   #private:
+}
+
+define function inner(const k: int) -> None: {
+   let const a : Res = Res("inner a " + string(k))
+   let const b : Res = Res("inner b " + string(k))
+   a.show()
+   println("inner body")
+   b.show()
+}
+
+define function middle() -> None: {
+   let const m : Res = Res("middle")
+   inner(1)
+   println("middle after inner")
+   let const n : Res = Res("middle 2")
+   inner(2)
+   println(m.name, n.name)
+}
+
+define function main() -> None: {
+   if length("x") === 1: {
+      let const _p : Res = Res("if p")
+      let const _q : Res = Res("if q")
+      println("in if")
+   }
+   println("after if")
+   for const i in 0..2 do: {
+      let const _r : Res = Res("loop r " + string(i))
+      let const _s : Res = Res("loop s " + string(i))
+      println("loop", i)
+   }
+   middle()
+   let const x : Res = Res("main x")
+   let const _y : Res = Res("main y")
+   let const _z : Res = Res("main z")
+   println("end of main", x.name)
+}
