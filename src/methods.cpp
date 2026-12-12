@@ -31,7 +31,7 @@ static const std::vector<string> &methodNames(const string &kind) {
 		{"set", {"add", "remove", "discard", "pop", "clear", "union", "intersection", "difference", "symmetric_difference", "issubset", "issuperset", "isdisjoint", "join"}},
 		{"tuple", {"count", "index", "join", "sum", "min", "max", "average", "sample"}},
 		{"dict", {"get", "get_default", "clear", "update", "pop", "keys", "values", "items"}},
-		{"file", {"IsOpen", "Write", "Clear", "Read", "ReadLines", "Close"}},
+		{"file", {"IsOpen", "Write", "Clear", "Read", "ReadLines", "Close", "is_open", "write", "clear", "read", "read_lines", "close"}},
 		{"vector", {"dimension", "magnitude", "vector_reversal", "expand", "shrink", "unitVec", "projectOnto", "dot", "cross"}},
 	};
 	static const std::vector<string> none;
@@ -1986,6 +1986,12 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 	// ------------------ FILE METHODS ------------------
 	if (target.type == ValueType::FILE) {
 		auto *f = static_cast<FileObject *>(target.ref.get());
+		{ // snake_case names; IsOpen, Write, Clear, Read, ReadLines, Close are the old names of the same methods
+			static const std::map<string, string> oldNames = {{"is_open", "IsOpen"}, {"write", "Write"}, {"clear", "Clear"}, {"read", "Read"}, {"read_lines", "ReadLines"}, {"close", "Close"}};
+			auto o = oldNames.find(m->method);
+			if (o != oldNames.end())
+				m->method = o->second;
+		}
 		if (!f->isOpen && m->method != "IsOpen" && m->method != "Close") // closing twice is harmless
 			throw FileClosedError("Cannot perform operation on closed file",
 				m->line, m->col);

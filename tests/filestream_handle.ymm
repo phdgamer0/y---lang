@@ -9,8 +9,8 @@ define function report(const label, const e): {
 }
 
 define function write_and_forget(const path): {
-   let h = FileStream.Open(path, FileStream.Direction.CREATE)
-   h.WriteBytes("buffered but never flushed or closed")
+   let h = FileStream.open(path, FileStream.Direction.CREATE)
+   h.write_bytes("buffered but never flushed or closed")
 }
 
 define function main(): {
@@ -21,138 +21,138 @@ define function main(): {
    let const D = FileStream.Direction
    let const W = FileStream.Whence
 
-   let f = FileStream.Open(a, D.CREATE || D.TRUNCATE)
-   println("write:", f.WriteBytes("one\ntwo\r\nthree"), f.Tell(), f.Size(), length(f))
+   let f = FileStream.open(a, D.CREATE, D.TRUNCATE)
+   println("write:", f.write_bytes("one\ntwo\r\nthree"), f.tell(), f.size(), length(f))
    println("whence:", W.START, W.CURRENT, W.END)
 
    ~ Seek and Tell
-   println("seek:", f.Seek(4), f.Tell(), f.ReadLine(), f.Tell())
-   println("seek end:", f.Seek(-5, W.END), f.ReadLine(), f.ReadLine(), f.Eof())
-   println("seek cur:", f.Seek(1), f.Seek(2, W.CURRENT), f.Seek(-1, W.CURRENT), f.Tell())
-   println("rewind:", f.Rewind(), f.Tell(), f.Eof())
-   try: { f.Seek(-1) } catch ValueError as e do: { report("seek before start", e) }
-   try: { f.Seek(0, 7) } catch ValueError as e do: { report("bad whence", e) }
-   try: { f.Seek("x") } catch TypeError as e do: { report("seek type", e) }
+   println("seek:", f.seek(4), f.tell(), f.read_line(), f.tell())
+   println("seek end:", f.seek(-5, W.END), f.read_line(), f.read_line(), f.eof())
+   println("seek cur:", f.seek(1), f.seek(2, W.CURRENT), f.seek(-1, W.CURRENT), f.tell())
+   println("rewind:", f.rewind(), f.tell(), f.eof())
+   try: { f.seek(-1) } catch ValueError as e do: { report("seek before start", e) }
+   try: { f.seek(0, 7) } catch ValueError as e do: { report("bad whence", e) }
+   try: { f.seek("x") } catch TypeError as e do: { report("seek type", e) }
 
    ~ ReadLine: None at the end, "\r" dropped, keep adds the newline back
-   f.Rewind()
-   let line = f.ReadLine()
+   f.rewind()
+   let line = f.read_line()
    while line !== None do: {
       println("line:", line, length(line))
-      line = f.ReadLine()
+      line = f.read_line()
    }
-   f.Rewind()
-   println("keep:", f.ReadLine(true), f.ReadLine(true), f.ReadLine(true), f.ReadLine(true))
+   f.rewind()
+   println("keep:", f.read_line(true), f.read_line(true), f.read_line(true), f.read_line(true))
 
    ~ iteration reads from the current position to the end
-   f.Seek(4)
+   f.seek(4)
    for const l in f do: { println("for:", l) }
    for l in f do: { println("never") }
-   f.Rewind()
+   f.rewind()
    let count = 0
    for l in f do: { count += 1 }
    println("lines:", count)
 
    ~ bytes
-   f.Rewind()
-   println("bytes:", f.ReadBytes(3), f.ReadBytes(0), f.Tell())
-   println("rest:", length(f.ReadBytes()), f.ReadBytes(5), f.ReadBytes())
-   f.Seek(0, W.END)
-   println("write list:", f.WriteBytes([33, 34, 255, 0]), f.Size())
-   f.Seek(-4, W.END)
-   println("read back:", f.ReadBytes(10))
-   f.Rewind()
-   println("raw:", f.ReadRaw(3), f.ReadRaw(0) === "", length(f.ReadRaw()), f.ReadRaw(4) === "")
-   f.Seek(-4, W.END)
-   println("raw bytes:", length(f.ReadRaw(10)))
-   f.Seek(0, W.END)
-   try: { f.ReadRaw(-1) } catch ValueError as e do: { report("negative count", e) }
-   try: { f.ReadBytes(-1) } catch ValueError as e do: { report("negative bytes", e) }
-   try: { f.WriteBytes([256]) } catch ValueError as e do: { report("byte range", e) }
-   try: { f.WriteBytes(["a"]) } catch TypeError as e do: { report("byte type", e) }
-   try: { f.WriteBytes(5) } catch TypeError as e do: { report("bytes type", e) }
+   f.rewind()
+   println("bytes:", f.read_bytes(3), f.read_bytes(0), f.tell())
+   println("rest:", length(f.read_bytes()), f.read_bytes(5), f.read_bytes())
+   f.seek(0, W.END)
+   println("write list:", f.write_bytes([33, 34, 255, 0]), f.size())
+   f.seek(-4, W.END)
+   println("read back:", f.read_bytes(10))
+   f.rewind()
+   println("raw:", f.read_raw(3), f.read_raw(0) === "", length(f.read_raw()), f.read_raw(4) === "")
+   f.seek(-4, W.END)
+   println("raw bytes:", length(f.read_raw(10)))
+   f.seek(0, W.END)
+   try: { f.read_raw(-1) } catch ValueError as e do: { report("negative count", e) }
+   try: { f.read_bytes(-1) } catch ValueError as e do: { report("negative bytes", e) }
+   try: { f.write_bytes([256]) } catch ValueError as e do: { report("byte range", e) }
+   try: { f.write_bytes(["a"]) } catch TypeError as e do: { report("byte type", e) }
+   try: { f.write_bytes(5) } catch TypeError as e do: { report("bytes type", e) }
 
    ~ writing in the middle
-   f.Seek(0)
-   f.WriteBytes("ONE")
-   f.Seek(0)
-   println("overwrite:", f.ReadLine())
+   f.seek(0)
+   f.write_bytes("ONE")
+   f.seek(0)
+   println("overwrite:", f.read_line())
 
    ~ Truncate and Flush
-   f.Truncate(7)
-   println("truncate:", f.Size(), f.Flush(), f.Seek(0), f.Read() === "ONE\ntwo")
-   f.Truncate()
+   f.truncate(7)
+   println("truncate:", f.size(), f.flush(), f.seek(0), f.read() === "ONE\ntwo")
+   f.truncate()
    println("truncate all:", length(f))
-   try: { f.Truncate(-1) } catch ValueError as e do: { report("negative size", e) }
-   f.Close()
+   try: { f.truncate(-1) } catch ValueError as e do: { report("negative size", e) }
+   f.close()
 
    ~ a handle opened for reading cannot change the file
-   let const r = FileStream.Open(a, D.READ)
-   try: { r.WriteBytes("x") } catch PermissionError as e do: { report("write bytes on READ", e) }
-   try: { r.Truncate() } catch PermissionError as e do: { report("truncate on READ", e) }
-   println("path:", r.Path(), r.Path().Name(), r.Flags() === D.READ)
-   r.Close()
+   let const r = FileStream.open(a, D.READ)
+   try: { r.write_bytes("x") } catch PermissionError as e do: { report("write bytes on READ", e) }
+   try: { r.truncate() } catch PermissionError as e do: { report("truncate on READ", e) }
+   println("path:", r.path(), r.path().name(), r.flags() === D.READ)
+   r.close()
 
    ~ Permissions: bits as an int; the members combine like flags
    if System.Platform() !== "windows": {
-      let const g = FileStream.Open(a)
+      let const g = FileStream.open(a)
       let const P = FileStream.Permission
-      g.SetPermissions(P.OWNER_READ || P.OWNER_WRITE || P.GROUP_READ)
-      println("perm:", g.Permissions() === 0o640, g.Permissions() === (P.OWNER_READ || P.OWNER_WRITE || P.GROUP_READ))
-      g.SetPermissions(0o600)
-      g.AddPermissions(P.GROUP_READ)
-      println("add:", g.Permissions() === 0o640)
-      g.RemovePermissions(P.GROUP_READ || P.OWNER_WRITE)
-      println("remove:", g.Permissions() === 0o400)
-      try: { g.SetPermissions(0o77777) } catch ValueError as e do: { report("too many bits", e) }
-      try: { g.SetPermissions("rw") } catch TypeError as e do: { report("perm type", e) }
-      g.SetPermissions(P.ALL)
+      g.set_permissions(P.OWNER_READ, P.OWNER_WRITE, P.GROUP_READ)
+      println("perm:", g.permissions() === 0o640, g.permissions() === (P.OWNER_READ || P.OWNER_WRITE || P.GROUP_READ))
+      g.set_permissions(0o600)
+      g.add_permissions(P.GROUP_READ)
+      println("add:", g.permissions() === 0o640)
+      g.remove_permissions(P.GROUP_READ, P.OWNER_WRITE)
+      println("remove:", g.permissions() === 0o400)
+      try: { g.set_permissions(0o77777) } catch ValueError as e do: { report("too many bits", e) }
+      try: { g.set_permissions("rw") } catch TypeError as e do: { report("perm type", e) }
+      g.set_permissions(P.ALL)
       println("names:", P.name(P.OWNER_EXEC), P.name(P.ALL))
-      g.Close()
+      g.close()
    }
 
    ~ times
-   let const h = FileStream.Open(a)
-   h.SetModifiedTime(1000000000)
-   println("mtime:", h.ModifiedTime() > 999999990 and h.ModifiedTime() < 1000000010)
-   h.WriteBytes("x")
-   h.Flush()
-   println("newer:", h.ModifiedTime() > 1000000010)
+   let const h = FileStream.open(a)
+   h.set_modified_time(1000000000)
+   println("mtime:", h.modified_time() > 999999990 and h.modified_time() < 1000000010)
+   h.write_bytes("x")
+   h.flush()
+   println("newer:", h.modified_time() > 1000000010)
 
    ~ copy and move
-   let const copy = h.CopyTo(dir + "/copy.txt")
-   println("copy:", copy, copy.Size() === h.Size(), copy.Exists())
+   let const copy = h.copy_to(dir + "/copy.txt")
+   println("copy:", copy, copy.size() === h.size(), copy.exists())
    Os.MkDir(dir + "/into")
-   println("copy into dir:", h.CopyTo(dir + "/into"))
-   println("move:", h.MoveTo(dir + "/moved.txt"), h.Path(), Os.Exists(dir, "moved.txt"), Os.Exists(dir, "a.txt"))
-   println("still usable:", h.WriteBytes("yz"), h.Size())
+   println("copy into dir:", h.copy_to(dir + "/into"))
+   println("move:", h.move_to(dir + "/moved.txt"), h.path(), Os.Exists(dir, "moved.txt"), Os.Exists(dir, "a.txt"))
+   println("still usable:", h.write_bytes("yz"), h.size())
 
    ~ Remove closes the handle and deletes the file
-   h.Remove()
-   println("removed:", h.IsOpen(), Os.Exists(dir, "moved.txt"))
-   try: { h.Size() } catch FileClosedError as e do: { report("after Remove", e) }
+   h.remove()
+   println("removed:", h.is_open(), Os.Exists(dir, "moved.txt"))
+   try: { h.size() } catch FileClosedError as e do: { report("after Remove", e) }
 
    ~ use after Close is an error; Close twice is not; Path and IsBinary still answer
-   let const c = FileStream.Open(dir + "/copy.txt")
-   c.Close()
-   c.Close()
-   println("closed:", c.IsOpen(), c.Path(), c.IsBinary())
-   try: { c.Tell() } catch FileClosedError as e do: { report("tell", e) }
-   try: { c.ReadLine() } catch FileClosedError as e do: { report("readline", e) }
-   try: { c.ReadBytes(1) } catch FileClosedError as e do: { report("readbytes", e) }
-   try: { c.Seek(0) } catch FileClosedError as e do: { report("seek", e) }
+   let const c = FileStream.open(dir + "/copy.txt")
+   c.close()
+   c.close()
+   println("closed:", c.is_open(), c.path(), c.is_binary())
+   try: { c.tell() } catch FileClosedError as e do: { report("tell", e) }
+   try: { c.read_line() } catch FileClosedError as e do: { report("readline", e) }
+   try: { c.read_bytes(1) } catch FileClosedError as e do: { report("readbytes", e) }
+   try: { c.seek(0) } catch FileClosedError as e do: { report("seek", e) }
    try: { println(length(c)) } catch FileClosedError as e do: { report("length", e) }
    try: { for const l in c do: { println(l) } } catch FileClosedError as e do: { report("for", e) }
-   try: { c.Read() } catch FileClosedError as e do: { report("read", e) }
+   try: { c.read() } catch FileClosedError as e do: { report("read", e) }
 
    ~ no Close at all: the handle closes (and flushes) when nothing refers to it any more
    let const b = dir + "/raii.txt"
    write_and_forget(b)
-   println("raii:", FileStream.Open(b).Read())
-   let tmp = FileStream.Open(b, D.TRUNCATE)
-   tmp.WriteBytes("second")
+   println("raii:", FileStream.open(b).read())
+   let tmp = FileStream.open(b, D.TRUNCATE)
+   tmp.write_bytes("second")
    tmp = None
-   println("raii assign:", FileStream.Open(b).Read())
+   println("raii assign:", FileStream.open(b).read())
 
    Os.RmDir(dir, true)
 }

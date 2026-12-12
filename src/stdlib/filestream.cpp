@@ -1,10 +1,10 @@
-// FileStream: Open / SafeOpen with OR-able flag enums, the Path object, and the methods of a file handle.
+// FileStream: open / safe_open with variadic flag enums, the Path object, and the methods of a file handle.
 // Prototype design: docs/filestream-proto.md
 //  * Flags are plain ints. Every member of Mode, Direction and PathOption is its own bit (all >= 1 << 8), so a
 //    combination written with `||` can be taken apart again, and no small int (0, -1, 1...) is ever mistaken for one.
 //  * Path is a class with native methods (like Serial): an InstanceObject holding the text in the field "p".
 //  * The handle is still the VM's FileObject; its new methods live in extFileTable (methods_ext.hpp), the old ones
-//    (Read, ReadLines, Write, Clear, Close, IsOpen) stay in methods.cpp.
+//    (read, read_lines, write, clear, close, is_open and their PascalCase names) stay in methods.cpp.
 #include "ylang/vm.hpp"
 #include "objects.hpp"
 #include "types.hpp"
@@ -179,14 +179,18 @@ bool commonOp(const string &name, FileObject *f, const string &path, const Args 
 		if (!fs::exists(p, ec))
 			throw FileNotFoundError("Cannot find file: " + path, g.l, g.c);
 	};
-	auto permBits = [&](size_t k) {
-		long long v = g.i(k, "permissions");
-		if (v < 0 || v > 07777)
-			throw ValueError(g.who + " needs permission bits between 0 and 0o7777, got " + std::to_string(v), g.l, g.c).help("use FileStream.Permission members joined with ||, or an octal number such as 0o644");
+	auto permBits = [&]() { // *flags: Permission members (or octal ints), or-ed
+		long long v = 0;
+		for (size_t k = 0; k < g.a.size(); k++) {
+			long long one = g.i(k, "flags");
+			if (one < 0 || one > 07777)
+				throw ValueError(g.who + " needs permission bits between 0 and 0o7777, got " + std::to_string(one), g.l, g.c).help("use FileStream.Permission members, or an octal number such as 0o644");
+			v |= one;
+		}
 		return (fs::perms)v;
 	};
 	try {
-		if (name == "Size") {
+		if (name == "size") {
 			g.argc(0, 0);
 			if (f)
 				f->stream.flush();
@@ -194,18 +198,18 @@ bool commonOp(const string &name, FileObject *f, const string &path, const Args 
 			if (fs::is_directory(p, ec))
 				throw IOError("'" + path + "' is a directory: it has no size in bytes", g.l, g.c);
 			out = Value::Int((long long)fs::file_size(p));
-		} else if (name == "Permissions") {
+		} else if (name == "permissions") {
 			g.argc(0, 0);
 			notThere();
 			out = Value::Int((long long)(fs::status(p).permissions() & fs::perms::mask));
-		} else if (name == "SetPermissions" || name == "AddPermissions" || name == "RemovePermissions") {
-			g.argc(1, 1);
-			fs::perms bits = permBits(0);
+		} else if (name == "set_permissions" || name == "add_permissions" || name == "remove_permissions") {
+			g.argc(1, 16);
+			fs::perms bits = permBits();
 			notThere();
-			fs::perm_options how = name == "SetPermissions" ? fs::perm_options::replace : name == "AddPermissions" ? fs::perm_options::add : fs::perm_options::remove;
+			fs::perm_options how = name == "set_permissions" ? fs::perm_options::replace : name == "add_permissions" ? fs::perm_options::add : fs::perm_options::remove;
 			fs::permissions(p, bits, how);
 			out = Value::None();
-		} else if (name == "ModifiedTime") {
+		} else if (name == "modified_time") {
 			g.argc(0, 0);
 			if (f)
 				f->stream.flush();
@@ -213,14 +217,14 @@ bool commonOp(const string &name, FileObject *f, const string &path, const Args 
 			auto ft = fs::last_write_time(p);
 			auto sys = std::chrono::system_clock::now() + std::chrono::duration_cast<std::chrono::system_clock::duration>(ft - fs::file_time_type::clock::now());
 			out = Value::Float(std::chrono::duration<double>(sys.time_since_epoch()).count());
-		} else if (name == "SetModifiedTime") {
+		} else if (name == "set_modified_time") {
 			g.argc(1, 1);
 			double secs = g.n(0, "seconds");
 			notThere();
 			auto sys = std::chrono::system_clock::time_point(std::chrono::duration_cast<std::chrono::system_clock::duration>(std::chrono::duration<double>(secs)));
 			fs::last_write_time(p, fs::file_time_type::clock::now() + std::chrono::duration_cast<fs::file_time_type::duration>(sys - std::chrono::system_clock::now()));
 			out = Value::None();
-		} else if (name == "CopyTo") {
+		} else if (name == "copy_to") {
 			g.argc(1, 2);
 			string dest = pathArg(g, 0, "dest");
 			bool overwrite = g.a.size() == 2 ? g.b(1, "overwrite") : true;
@@ -236,7 +240,7 @@ bool commonOp(const string &name, FileObject *f, const string &path, const Args 
 				throw IOError("cannot copy to '" + to.string() + "': it already exists", g.l, g.c).help("pass true (or nothing) as the second argument to replace it");
 			fs::copy_file(p, to, fs::copy_options::overwrite_existing);
 			out = makePath(to.string());
-		} else if (name == "MoveTo") {
+		} else if (name == "move_to") {
 			g.argc(1, 1);
 			string dest = pathArg(g, 0, "dest");
 			if (f)
@@ -254,7 +258,7 @@ bool commonOp(const string &name, FileObject *f, const string &path, const Args 
 			if (f)
 				f->path = to.string();
 			out = makePath(to.string());
-		} else if (name == "Remove") {
+		} else if (name == "remove") {
 			g.argc(0, 0);
 			if (f && f->isOpen) { // a handle on a removed file would keep it alive on some systems and fail the removal on others
 				f->stream.close();
@@ -279,58 +283,58 @@ Value pathMethod(const string &name, const string &path, const Args &g) {
 	if (commonOp(name, nullptr, path, g, out))
 		return out;
 	try {
-		if (name == "Str") {
+		if (name == "text") {
 			g.argc(0, 0);
 			return Value::String(path);
 		}
-		if (name == "Parent") {
+		if (name == "parent") {
 			g.argc(0, 0);
 			fs::path par = p.parent_path();
 			return makePath(par.empty() ? (p.is_absolute() ? path : ".") : par.string());
 		}
-		if (name == "Name") { g.argc(0, 0); return Value::String(p.filename().string()); }
-		if (name == "Stem") { g.argc(0, 0); return Value::String(p.stem().string()); }
-		if (name == "Extension") { g.argc(0, 0); return Value::String(p.extension().string()); }
-		if (name == "IsAbsolute") { g.argc(0, 0); return Value::Bool(p.is_absolute()); }
-		if (name == "Parts") {
+		if (name == "name") { g.argc(0, 0); return Value::String(p.filename().string()); }
+		if (name == "stem") { g.argc(0, 0); return Value::String(p.stem().string()); }
+		if (name == "extension") { g.argc(0, 0); return Value::String(p.extension().string()); }
+		if (name == "is_absolute") { g.argc(0, 0); return Value::Bool(p.is_absolute()); }
+		if (name == "parts") {
 			g.argc(0, 0);
 			vector<Value> parts;
 			for (auto &e : p)
 				parts.push_back(Value::String(e.string()));
 			return Value::List(parts);
 		}
-		if (name == "Join") {
+		if (name == "join") {
 			g.argc(1, 64);
 			fs::path r = p;
 			for (size_t k = 0; k < g.a.size(); k++)
 				r /= pathArg(g, k, "part");
 			return makePath(r.string());
 		}
-		if (name == "Absolute") { g.argc(0, 0); return makePath(fs::absolute(p).string()); }
-		if (name == "Normalize") { g.argc(0, 0); return makePath(p.lexically_normal().string()); } // text only: "a/../b" becomes "b"
-		if (name == "Canonical") { // follows symbolic links; the path must exist
+		if (name == "absolute") { g.argc(0, 0); return makePath(fs::absolute(p).string()); }
+		if (name == "normalize") { g.argc(0, 0); return makePath(p.lexically_normal().string()); } // text only: "a/../b" becomes "b"
+		if (name == "canonical") { // follows symbolic links; the path must exist
 			g.argc(0, 0);
 			if (!fs::exists(p, ec))
 				throw FileNotFoundError("Cannot find file: " + path, g.l, g.c);
 			return makePath(fs::canonical(p).string());
 		}
-		if (name == "Relative") {
+		if (name == "relative") {
 			g.argc(1, 1);
 			return makePath(p.lexically_relative(pathArg(g, 0, "base")).string());
 		}
-		if (name == "WithName") {
+		if (name == "with_name") {
 			g.argc(1, 1);
 			return makePath(fs::path(p).replace_filename(pathArg(g, 0, "name")).string());
 		}
-		if (name == "WithExtension") {
+		if (name == "with_extension") {
 			g.argc(1, 1);
 			return makePath(fs::path(p).replace_extension(pathArg(g, 0, "extension")).string());
 		}
-		if (name == "Exists") { g.argc(0, 0); return Value::Bool(fs::exists(p, ec)); }
-		if (name == "IsFile") { g.argc(0, 0); return Value::Bool(fs::is_regular_file(p, ec)); }
-		if (name == "IsDir") { g.argc(0, 0); return Value::Bool(fs::is_directory(p, ec)); }
-		if (name == "IsSymlink") { g.argc(0, 0); return Value::Bool(fs::is_symlink(p, ec)); }
-		if (name == "List") { // the entries of a directory, sorted by name
+		if (name == "exists") { g.argc(0, 0); return Value::Bool(fs::exists(p, ec)); }
+		if (name == "is_file") { g.argc(0, 0); return Value::Bool(fs::is_regular_file(p, ec)); }
+		if (name == "is_dir") { g.argc(0, 0); return Value::Bool(fs::is_directory(p, ec)); }
+		if (name == "is_symlink") { g.argc(0, 0); return Value::Bool(fs::is_symlink(p, ec)); }
+		if (name == "list") { // the entries of a directory, sorted by name
 			g.argc(0, 0);
 			if (!fs::exists(p, ec))
 				throw FileNotFoundError("Cannot find directory: " + path, g.l, g.c);
@@ -345,21 +349,21 @@ Value pathMethod(const string &name, const string &path, const Args &g) {
 				out2.push_back(makePath(n));
 			return Value::List(out2);
 		}
-		if (name == "MakeDir") { // with the parents; already there is fine
+		if (name == "make_dir") { // with the parents; already there is fine
 			g.argc(0, 0);
 			fs::create_directories(p);
 			return Value::None();
 		}
-		if (name == "Open") {
-			auto f = openFile(path, flagArgs(g, 0), "Path.Open()", g.l, g.c);
+		if (name == "open") {
+			auto f = openFile(path, flagArgs(g, 0), "Path.open()", g.l, g.c);
 			return fileValue(f);
 		}
-		if (name == "SafeOpen") { // SafeOpen(flags..., fail)
+		if (name == "safe_open") { // SafeOpen(flags..., fail)
 			size_t n = 0;
 			while (n < g.a.size() && isFlagSet(g.a[n]))
 				n++;
 			if (g.a.size() - n > 1)
-				throw ArgumentError("Path.SafeOpen() expects flags and one optional failure value", g.l, g.c);
+				throw ArgumentError("Path.safe_open() expects *flags and one optional failure value", g.l, g.c);
 			Value fail = g.a.size() > n ? g.a[n] : Value::None();
 			vector<Value> fl(g.a.begin(), g.a.begin() + n);
 			try {
@@ -380,9 +384,9 @@ ClassObject *pathClass() {
 	static std::shared_ptr<ClassObject> cls = [] {
 		auto c = std::make_shared<ClassObject>("Path");
 		auto add = [&](const string &name, NativeFunc f) { c->methods[name] = ClassObject::MethodInfo{Value::Native(f), AccessLevel::PUBLIC}; };
-		static const char *const names[] = {"Str", "Parent", "Name", "Stem", "Extension", "IsAbsolute", "Parts", "Join", "Absolute", "Normalize", "Canonical", "Relative",
-			"WithName", "WithExtension", "Exists", "IsFile", "IsDir", "IsSymlink", "List", "MakeDir", "Open", "SafeOpen",
-			"Size", "Permissions", "SetPermissions", "AddPermissions", "RemovePermissions", "ModifiedTime", "SetModifiedTime", "CopyTo", "MoveTo", "Remove"};
+		static const char *const names[] = {"text", "parent", "name", "stem", "extension", "is_absolute", "parts", "join", "absolute", "normalize", "canonical", "relative",
+			"with_name", "with_extension", "exists", "is_file", "is_dir", "is_symlink", "list", "make_dir", "open", "safe_open",
+			"size", "permissions", "set_permissions", "add_permissions", "remove_permissions", "modified_time", "set_modified_time", "copy_to", "move_to", "remove"};
 		for (const char *nm : names) {
 			string name = nm;
 			add(name, [name](const vector<Value> &args, int l, int cc) -> Value {
@@ -455,7 +459,7 @@ Value handleMethod(XCtx &x) {
 	auto *f = static_cast<FileObject *>(x.self.ref.get());
 	const string &name = x.m->method;
 	Args g{x.a, "file." + name + "()", x.m->line, x.m->col};
-	if (!f->isOpen && name != "Path" && name != "IsBinary" && name != "Flags")
+	if (!f->isOpen && name != "path" && name != "is_binary" && name != "flags")
 		throw FileClosedError("Cannot perform operation on closed file", g.l, g.c);
 	auto needRead = [&]() {
 		if (!f->canRead)
@@ -466,33 +470,33 @@ Value handleMethod(XCtx &x) {
 			throw PermissionError("file was not opened for writing: " + f->path, g.l, g.c).help("open it with Direction.WRITE or Direction.READ_WRITE");
 	};
 	Value out;
-	if (name == "Size" || name == "ModifiedTime" || name == "Permissions" || name == "SetPermissions" || name == "AddPermissions" || name == "RemovePermissions" ||
-		 name == "SetModifiedTime" || name == "CopyTo" || name == "MoveTo" || name == "Remove") {
+	if (name == "size" || name == "modified_time" || name == "permissions" || name == "set_permissions" || name == "add_permissions" || name == "remove_permissions" ||
+		 name == "set_modified_time" || name == "copy_to" || name == "move_to" || name == "remove") {
 		commonOp(name, f, f->path, g, out);
 		return out;
 	}
 	f->stream.clear();
 	auto size = [&]() { f->stream.flush(); return (long long)fs::file_size(f->path); };
-	if (name == "Path") { g.argc(0, 0); return makePath(f->path); }
-	if (name == "IsBinary") { g.argc(0, 0); return Value::Bool(f->binary); }
-	if (name == "Flags") { g.argc(0, 0); return Value::Int(f->flags); }
-	if (name == "Flush") { g.argc(0, 0); f->stream.flush(); return Value::None(); }
-	if (name == "Tell") { g.argc(0, 0); return Value::Int((long long)f->stream.tellg()); }
-	if (name == "Rewind") { g.argc(0, 0); f->stream.seekg(0); f->stream.seekp(0); return Value::None(); }
-	if (name == "Eof") { g.argc(0, 0); needRead(); return Value::Bool(f->stream.peek() == std::char_traits<char>::eof()); }
-	if (name == "Seek") {
+	if (name == "path") { g.argc(0, 0); return makePath(f->path); }
+	if (name == "is_binary") { g.argc(0, 0); return Value::Bool(f->binary); }
+	if (name == "flags") { g.argc(0, 0); return Value::Int(f->flags); }
+	if (name == "flush") { g.argc(0, 0); f->stream.flush(); return Value::None(); }
+	if (name == "tell") { g.argc(0, 0); return Value::Int((long long)f->stream.tellg()); }
+	if (name == "rewind") { g.argc(0, 0); f->stream.seekg(0); f->stream.seekp(0); return Value::None(); }
+	if (name == "eof") { g.argc(0, 0); needRead(); return Value::Bool(f->stream.peek() == std::char_traits<char>::eof()); }
+	if (name == "seek") {
 		g.argc(1, 2);
 		long long off = g.i(0, "offset"), whence = g.a.size() == 2 ? g.i(1, "whence") : 0;
 		if (whence < 0 || whence > 2)
-			throw ValueError("file.Seek() whence must be FileStream.Whence.START, CURRENT or END", g.l, g.c);
+			throw ValueError("file.seek() whence must be FileStream.Whence.START, CURRENT or END", g.l, g.c);
 		long long base = whence == 0 ? 0 : whence == 1 ? (long long)f->stream.tellg() : size();
 		if (base + off < 0)
-			throw ValueError("file.Seek() cannot go before the start of the file (position " + std::to_string(base + off) + ")", g.l, g.c);
+			throw ValueError("file.seek() cannot go before the start of the file (position " + std::to_string(base + off) + ")", g.l, g.c);
 		f->stream.seekg(base + off);
 		f->stream.seekp(base + off);
 		return Value::Int(base + off);
 	}
-	if (name == "ReadLine") { // the next line; None at the end
+	if (name == "read_line") { // the next line; None at the end
 		g.argc(0, 1);
 		needRead();
 		bool keep = g.a.size() == 1 && g.b(0, "keep");
@@ -506,7 +510,7 @@ Value handleMethod(XCtx &x) {
 			line += "\n";
 		return Value::String(line);
 	}
-	if (name == "ReadBytes" || name == "ReadRaw") { // n bytes (fewer at the end of the file) as a list of ints, or (ReadRaw) as a string of raw bytes: 30 times faster and 16 times smaller; no argument: the rest of the file
+	if (name == "read_bytes" || name == "read_raw") { // n bytes (fewer at the end of the file) as a list of ints, or (ReadRaw) as a string of raw bytes: 30 times faster and 16 times smaller; no argument: the rest of the file
 		g.argc(0, 1);
 		needRead();
 		long long left = 0;
@@ -518,13 +522,13 @@ Value handleMethod(XCtx &x) {
 			throw ValueError(g.who + " needs a count of 0 or more, got " + std::to_string(n), g.l, g.c);
 		if (n > left)
 			n = left;
-		if (name == "ReadBytes")
+		if (name == "read_bytes")
 			x.sizeCap(n, sizeof(Value));
 		string buf((size_t)n, '\0');
 		f->stream.read(&buf[0], n);
 		buf.resize((size_t)f->stream.gcount());
 		f->stream.clear();
-		if (name == "ReadRaw")
+		if (name == "read_raw")
 			return Value::String(buf);
 		vector<Value> bytes;
 		bytes.reserve(buf.size());
@@ -532,7 +536,7 @@ Value handleMethod(XCtx &x) {
 			bytes.push_back(Value::Int(ch));
 		return Value::List(bytes);
 	}
-	if (name == "WriteBytes") { // a list or tuple of ints 0..255, or a string (its bytes); returns how many bytes it wrote
+	if (name == "write_bytes") { // a list or tuple of ints 0..255, or a string (its bytes); returns how many bytes it wrote
 		g.argc(1, 1);
 		needWrite();
 		string buf;
@@ -544,13 +548,13 @@ Value handleMethod(XCtx &x) {
 			buf.reserve(el.size());
 			for (auto &e : el) {
 				if (e.type != ValueType::INT)
-					throw TypeError("file.WriteBytes() needs ints, got " + nativeTypeName(e) + " in the list", g.l, g.c);
+					throw TypeError("file.write_bytes() needs ints, got " + nativeTypeName(e) + " in the list", g.l, g.c);
 				if (e.iVal < 0 || e.iVal > 255)
-					throw ValueError("file.WriteBytes() needs bytes between 0 and 255, got " + std::to_string(e.iVal), g.l, g.c);
+					throw ValueError("file.write_bytes() needs bytes between 0 and 255, got " + std::to_string(e.iVal), g.l, g.c);
 				buf.push_back((char)(unsigned char)e.iVal);
 			}
 		} else
-			throw TypeError("file.WriteBytes() needs a list of ints or a string, got " + nativeTypeName(d), g.l, g.c);
+			throw TypeError("file.write_bytes() needs a list of ints or a string, got " + nativeTypeName(d), g.l, g.c);
 		if (f->append) {
 			f->stream.seekp(0, std::ios::end);
 		}
@@ -558,12 +562,12 @@ Value handleMethod(XCtx &x) {
 			throw PermissionError("Failed to write to file", g.l, g.c);
 		return Value::Int((long long)buf.size());
 	}
-	if (name == "Truncate") { // cut the file to n bytes (default 0); the position stays where it was
+	if (name == "truncate") { // cut the file to n bytes (default 0); the position stays where it was
 		g.argc(0, 1);
 		needWrite();
 		long long n = g.a.size() == 1 ? g.i(0, "size") : 0;
 		if (n < 0)
-			throw ValueError("file.Truncate() needs a size of 0 or more, got " + std::to_string(n), g.l, g.c);
+			throw ValueError("file.truncate() needs a size of 0 or more, got " + std::to_string(n), g.l, g.c);
 		f->stream.flush();
 		try {
 			fs::resize_file(f->path, (std::uintmax_t)n);
@@ -579,8 +583,8 @@ Value handleMethod(XCtx &x) {
 const XTable &extFileTable() {
 	static const XTable t = [] {
 		XTable m;
-		for (const char *n : {"Size", "ModifiedTime", "Permissions", "SetPermissions", "AddPermissions", "RemovePermissions", "SetModifiedTime", "CopyTo", "MoveTo", "Remove",
-				  "Path", "IsBinary", "Flags", "Flush", "Tell", "Rewind", "Eof", "Seek", "ReadLine", "ReadBytes", "ReadRaw", "WriteBytes", "Truncate"})
+		for (const char *n : {"size", "modified_time", "permissions", "set_permissions", "add_permissions", "remove_permissions", "set_modified_time", "copy_to", "move_to", "remove",
+				  "path", "is_binary", "flags", "flush", "tell", "rewind", "eof", "seek", "read_line", "read_bytes", "read_raw", "write_bytes", "truncate"})
 			m[n] = handleMethod;
 		return m;
 	}();
@@ -633,32 +637,38 @@ void Interpreter::registerFileStreamModule() {
 					break;
 				}
 		};
-		auto define = [&](const string &name, NativeFunc f) { exported(name, Value::Native(f)); };
-		const string usage = "usage: FileStream.Open(path[, flags...])";
-		define("Open", [usage](const vector<Value> &args, int l, int c) {
-			Args g{args, "FileStream.Open()", l, c};
+		auto define = [&](const string &name, NativeFunc f) {
+			exported(name, Value::Native(f));
+			if (name == "open") // the old PascalCase names stay as aliases
+				exported("Open", Value::Native(f));
+			if (name == "safe_open")
+				exported("SafeOpen", Value::Native(f));
+		};
+		const string usage = "usage: FileStream.open(path, *flags)";
+		define("open", [usage](const vector<Value> &args, int l, int c) {
+			Args g{args, "FileStream.open()", l, c};
 			if (args.empty())
-				throw MissingArgumentError("FileStream.Open() is missing the argument 'path'", l, c).help(usage);
+				throw MissingArgumentError("FileStream.open() is missing the argument 'path'", l, c).help(usage);
 			if (args.size() > 9)
-				throw TooManyArgumentsError("FileStream.Open() takes a path and up to 8 flags, got " + std::to_string(args.size()), l, c).help(usage);
+				throw TooManyArgumentsError("FileStream.open() takes a path and up to 8 flags, got " + std::to_string(args.size()), l, c).help(usage);
 			if (args[0].type != ValueType::STRING && !isPath(args[0]))
-				throw TypeError("FileStream.Open() needs a string or a Path for 'path', got " + nativeTypeName(args[0]), l, c).help(usage);
+				throw TypeError("FileStream.open() needs a string or a Path for 'path', got " + nativeTypeName(args[0]), l, c).help(usage);
 			string path = pathArg(g, 0, "path");
 			return fileValue(openFile(path, flagArgs(g, 1), g.who, l, c));
 		});
-		define("SafeOpen", [](const vector<Value> &args, int l, int c) {
-			Args g{args, "FileStream.SafeOpen()", l, c};
-			const string usage = "usage: FileStream.SafeOpen(path[, flags...][, failure])";
+		define("safe_open", [](const vector<Value> &args, int l, int c) {
+			Args g{args, "FileStream.safe_open()", l, c};
+			const string usage = "usage: FileStream.safe_open(path, *flags, fail)";
 			if (args.empty())
-				throw MissingArgumentError("FileStream.SafeOpen() is missing the argument 'path'", l, c).help(usage);
+				throw MissingArgumentError("FileStream.safe_open() is missing the argument 'path'", l, c).help(usage);
 			if (args[0].type != ValueType::STRING && !isPath(args[0]))
-				throw TypeError("FileStream.SafeOpen() needs a string or a Path for 'path', got " + nativeTypeName(args[0]), l, c).help(usage);
+				throw TypeError("FileStream.safe_open() needs a string or a Path for 'path', got " + nativeTypeName(args[0]), l, c).help(usage);
 			// leading flag sets are flags, the one value left over is the failure value
 			size_t n = 1;
 			while (n < args.size() && isFlagSet(args[n]))
 				n++;
 			if (args.size() - n > 1)
-				throw ArgumentError("SafeOpen() expects path, flags and one optional failure value", l, c);
+				throw ArgumentError("safe_open() expects path, *flags and one optional failure value", l, c);
 			Value fail = args.size() > n ? args[n] : Value::None();
 			string path = pathArg(g, 0, "path");
 			try {

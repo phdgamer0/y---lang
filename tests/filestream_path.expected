@@ -8,7 +8,7 @@ a/c/d b/c
 true false false
 join int -> TypeError: Path / needs a string or a Path for 'part', got int()
 no method -> AttributeError: 'Path' object has no attribute 'Bogus'
-arguments -> TooManyArgumentsError: Path.Name() takes 0 arguments, got 1
+arguments -> TooManyArgumentsError: Path.name() takes 0 arguments, got 1
 false false false false false
 true true false
 true true 10

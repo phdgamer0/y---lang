@@ -1521,7 +1521,7 @@ Use a folder you may write to, or change the permissions outside the program.
 A file handle can also refuse by itself: one opened with FileStream.Direction.READ cannot be
 written ("file was not opened for writing"), one opened with WRITE cannot be read. Open it
 with READ_WRITE, or leave the direction out (read and write). Permissions of a file are read
-and changed with f.Permissions() and f.SetPermissions(FileStream.Permission.OWNER_READ || ...).
+and changed with f.permissions() and f.set_permissions(FileStream.Permission.OWNER_READ, ...).
 
 To catch it: try: { ... } catch PermissionError as e do: { ... }
 Also caught by: IOError, RuntimeError, Error.

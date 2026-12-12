@@ -917,12 +917,19 @@ vector[T].projectOnto(vector[U]) -> vector[float]
 @Regex.find_all(str, str | file) -> list[str]
 @Regex.replace(str, str | file, str) -> str
 # ---- module FileStream and the file handle it returns
+@FileStream.open(str | path, *int) -> file
 @FileStream.Open(str | path, *int) -> file
+@FileStream.safe_open(str | path) -> file | None
 @FileStream.SafeOpen(str | path) -> file | None
+@FileStream.safe_open(str | path, int) -> file | None | int
 @FileStream.SafeOpen(str | path, int) -> file | None | int
+@FileStream.safe_open(str | path, T) -> file | T
 @FileStream.SafeOpen(str | path, T) -> file | T
+@FileStream.safe_open(str | path, int, T) -> file | None | T
 @FileStream.SafeOpen(str | path, int, T) -> file | None | T
+@FileStream.safe_open(str | path, int, int, T) -> file | None | T
 @FileStream.SafeOpen(str | path, int, int, T) -> file | None | T
+@FileStream.safe_open(str | path, int, int, int, T) -> file | None | T
 @FileStream.SafeOpen(str | path, int, int, int, T) -> file | None | T
 @FileStream.Path(*str | path) -> path
 @FileStream.Mode.name(int) -> str
@@ -930,82 +937,90 @@ vector[T].projectOnto(vector[U]) -> vector[float]
 @FileStream.PathOption.name(int) -> str
 @FileStream.Whence.name(int) -> str
 @FileStream.Permission.name(int) -> str
+file.is_open() -> bool
 file.IsOpen() -> bool
+file.write(any) -> None
 file.Write(any) -> None
+file.write(any, bool) -> None
 file.Write(any, bool) -> None
+file.clear() -> None
 file.Clear() -> None
+file.read() -> str
 file.Read() -> str
+file.read_lines() -> list[str]
 file.ReadLines() -> list[str]
+file.read_lines(bool) -> list[str]
 file.ReadLines(bool) -> list[str]
+file.close() -> None
 file.Close() -> None
-file.Size() -> int
-file.Seek(int) -> int
-file.Seek(int, int) -> int
-file.Tell() -> int
-file.Rewind() -> None
-file.Eof() -> bool
-file.Flush() -> None
-file.ReadLine() -> str | None
-file.ReadLine(bool) -> str | None
-file.ReadBytes() -> list[int]
-file.ReadBytes(int) -> list[int]
-file.ReadRaw() -> str
-file.ReadRaw(int) -> str
-file.WriteBytes(str) -> int
-file.WriteBytes(list[int]) -> int
-file.Truncate() -> None
-file.Truncate(int) -> None
-file.IsBinary() -> bool
-file.Flags() -> int
-file.Path() -> path
-file.Permissions() -> int
-file.SetPermissions(int) -> None
-file.AddPermissions(int) -> None
-file.RemovePermissions(int) -> None
-file.ModifiedTime() -> float
-file.SetModifiedTime(num) -> None
-file.CopyTo(str | path) -> path
-file.CopyTo(str | path, bool) -> path
-file.MoveTo(str | path) -> path
-file.Remove() -> None
-path.Str() -> str
-path.Parent() -> path
-path.Name() -> str
-path.Stem() -> str
-path.Extension() -> str
-path.IsAbsolute() -> bool
-path.Parts() -> list[str]
-path.Join(*str | path) -> path
-path.Absolute() -> path
-path.Normalize() -> path
-path.Canonical() -> path
-path.Relative(str | path) -> path
-path.WithName(str | path) -> path
-path.WithExtension(str | path) -> path
-path.Exists() -> bool
-path.IsFile() -> bool
-path.IsDir() -> bool
-path.IsSymlink() -> bool
-path.List() -> list[path]
-path.MakeDir() -> None
-path.Open(*int) -> file
-path.SafeOpen() -> file | None
-path.SafeOpen(int) -> file | None | int
-path.SafeOpen(T) -> file | T
-path.SafeOpen(int, T) -> file | None | T
-path.SafeOpen(int, int, T) -> file | None | T
-path.SafeOpen(int, int, int, T) -> file | None | T
-path.Size() -> int
-path.Permissions() -> int
-path.SetPermissions(int) -> None
-path.AddPermissions(int) -> None
-path.RemovePermissions(int) -> None
-path.ModifiedTime() -> float
-path.SetModifiedTime(num) -> None
-path.CopyTo(str | path) -> path
-path.CopyTo(str | path, bool) -> path
-path.MoveTo(str | path) -> path
-path.Remove() -> None
+file.size() -> int
+file.seek(int) -> int
+file.seek(int, int) -> int
+file.tell() -> int
+file.rewind() -> None
+file.eof() -> bool
+file.flush() -> None
+file.read_line() -> str | None
+file.read_line(bool) -> str | None
+file.read_bytes() -> list[int]
+file.read_bytes(int) -> list[int]
+file.read_raw() -> str
+file.read_raw(int) -> str
+file.write_bytes(str) -> int
+file.write_bytes(list[int]) -> int
+file.truncate() -> None
+file.truncate(int) -> None
+file.is_binary() -> bool
+file.flags() -> int
+file.path() -> path
+file.permissions() -> int
+file.set_permissions(*int) -> None
+file.add_permissions(*int) -> None
+file.remove_permissions(*int) -> None
+file.modified_time() -> float
+file.set_modified_time(num) -> None
+file.copy_to(str | path) -> path
+file.copy_to(str | path, bool) -> path
+file.move_to(str | path) -> path
+file.remove() -> None
+path.text() -> str
+path.parent() -> path
+path.name() -> str
+path.stem() -> str
+path.extension() -> str
+path.is_absolute() -> bool
+path.parts() -> list[str]
+path.join(*str | path) -> path
+path.absolute() -> path
+path.normalize() -> path
+path.canonical() -> path
+path.relative(str | path) -> path
+path.with_name(str | path) -> path
+path.with_extension(str | path) -> path
+path.exists() -> bool
+path.is_file() -> bool
+path.is_dir() -> bool
+path.is_symlink() -> bool
+path.list() -> list[path]
+path.make_dir() -> None
+path.open(*int) -> file
+path.safe_open() -> file | None
+path.safe_open(int) -> file | None | int
+path.safe_open(T) -> file | T
+path.safe_open(int, T) -> file | None | T
+path.safe_open(int, int, T) -> file | None | T
+path.safe_open(int, int, int, T) -> file | None | T
+path.size() -> int
+path.permissions() -> int
+path.set_permissions(*int) -> None
+path.add_permissions(*int) -> None
+path.remove_permissions(*int) -> None
+path.modified_time() -> float
+path.set_modified_time(num) -> None
+path.copy_to(str | path) -> path
+path.copy_to(str | path, bool) -> path
+path.move_to(str | path) -> path
+path.remove() -> None
 )ROWS";
 
 static const std::map<std::string, std::map<std::string, TypeP>> &moduleConstants() {
