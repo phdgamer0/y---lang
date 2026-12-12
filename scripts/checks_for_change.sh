@@ -38,6 +38,8 @@ checks=()
 [ $vm = 1 ] || [ $old = 1 ] || [ $checker = 1 ] || [ $native = 1 ] || [ $strict_tests = 1 ] && checks+=("bash tests/strict/run.sh $ymm" "bash tests/strict/native/run.sh $ymm")
 [ $vm = 1 ] || [ $checker = 1 ] && checks+=("nice python3 scripts/strict_examples_check.py -j 4 --all")
 [ $vm = 1 ] || [ $native = 1 ] && checks+=("nice python3 scripts/strict_native_all.py build/strict_native_all -j 4")
+# VM against strict native on generated programs (they found what the suites missed: set/dict copy order, 2026-12-12)
+[ $vm = 1 ] || [ $native = 1 ] && checks+=("rm -rf build/fuzz_check && for m in plain --classes --errors --dicts --tuples; do nice python3 scripts/strict_fuzz.py \$( [ \$m = plain ] || echo \$m ) --seed 4242 --count 60 --out build/fuzz_check/\${m#--} >/dev/null || exit 1; done && nice python3 scripts/transpile_check.py --ymm $ymm -j 4 --strict build/fuzz_check")
 [ $vm = 1 ] || [ $old = 1 ] && checks+=("nice python3 scripts/transpile_check.py --ymm $ymm -j 4 --json build/corpus.json \"example programs\" ../ylang-book-work/examples/ch*")
 
 echo "changed since $base: $(echo "$changed" | wc -l) files (vm=$vm old-transpiler=$old checker=$checker native=$native strict-tests=$strict_tests)"

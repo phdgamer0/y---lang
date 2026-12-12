@@ -1,0 +1,12 @@
+#mode=strict
+~ `$s` / `$d` iterate like the original (the VM's deep copy keeps the order since the reference follow-up)
+define function main() -> None: {
+   let const s: set[int] = {12923, -5, 6, -531358382768, 56795, 35422, 10, 44844, 26, 4, 30, 0, 1015357078247, 2, 76715319164}
+   let const c := $s
+   println(s)
+   println(c)
+   let const d: dict[str, int] = {"a": 1, "q": 2, "x y": 3, "héllo": 4, "": 5, "zz": 6}
+   let const e := $d
+   println(d)
+   println(e)
+}

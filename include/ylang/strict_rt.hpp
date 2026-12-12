@@ -793,7 +793,11 @@ template <class K> inline std::string fmt_set(const Set<K> &s) {
 	for (auto &e : s) { if (!first) r += ", "; first = false; r += dfmt(e); }
 	return r + "}";
 }
-template <class K> inline Set<K> scopy(const Set<K> &s) { Set<K> r; for (auto &e : s) r.insert(e); return r; } // `$s`: the VM's deepCopy re-inserts in iteration order
+// `$s` / `$d`: as the VM's deepCopy, the same bucket count and the elements inserted last to first, so the copy iterates like the original
+template <class K> inline Set<K> scopy(const Set<K> &s) {
+	std::vector<const K *> v; v.reserve(s.size()); for (auto &e : s) v.push_back(&e);
+	Set<K> r; r.rehash(s.bucket_count()); for (size_t i = v.size(); i-- > 0;) r.insert(*v[i]); return r;
+}
 template <class K> inline std::vector<K> ssnap(const Set<K> &s) { return std::vector<K>(s.begin(), s.end()); }
 inline std::string skey_str(i64 k) { return std::to_string(k); }
 inline std::string skey_str(const std::string &k) { return k; }
@@ -868,7 +872,10 @@ template <class V> inline bool lseq(const V &a, const V &b) {
 template <class D, class V> inline void kw_add(D &d, const std::string &k, V &&v) { d[k] = std::forward<V>(v); }
 template <class D> inline void kw_add(D &d, const D &src) { for (auto &kv : src) d[kv.first] = kv.second; }
 // `$d`: the VM's deepCopy fills a fresh map in the iteration order of the old one (so the copy can print in another order than the original)
-template <class K, class V> inline Dict<K, V> dcopy(const Dict<K, V> &d) { Dict<K, V> r; for (auto &kv : d) r[kv.first] = kv.second; return r; }
+template <class K, class V> inline Dict<K, V> dcopy(const Dict<K, V> &d) {
+	std::vector<const std::pair<const K, V> *> v; v.reserve(d.size()); for (auto &kv : d) v.push_back(&kv);
+	Dict<K, V> r; r.rehash(d.bucket_count()); for (size_t i = v.size(); i-- > 0;) r[v[i]->first] = v[i]->second; return r;
+}
 // `d.clear()`: the VM moves the map out and clears the moved-from one, which leaves a single bucket (clear() alone keeps the bucket count)
 template <class K, class V> inline void dclear(Dict<K, V> &d) { Dict<K, V> dying(std::move(d)); d.clear(); }
 template <class K, class V> inline bool dhas_key(const K &k, const Dict<K, V> &d) { return d.find(k) != d.end(); }
