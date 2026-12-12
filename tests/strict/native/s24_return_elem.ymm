@@ -1,0 +1,65 @@
+#mode=strict
+define function second(@l: list[int]) -> int: { return @l[1] }
+define function first(@l: list[int]) -> @int(): { return l[0] }
+define function pick(@l: list[int], i: int) -> int: {
+   return @l[i]
+}
+define function shrunk() -> None: {
+   let nums : list[int] = [1, 2, 3]
+   let r : int = second(@nums)
+   println(r)
+   nums.pop()
+   nums.pop()
+   println(r)
+   println(typeof(r))
+   r = 5
+   println(nums)
+}
+define function grown() -> None: {
+   let nums : list[int] = [4, 5, 6]
+   let r : int = second(@nums)
+   nums.append(7)
+   nums.extend([8, 9])
+   r = 50
+   println(nums, r)
+}
+define function reassigned() -> None: {
+   let nums : list[int] = [1, 2, 3]
+   let r : int = first(@nums)
+   nums = [7, 8]
+   r = 40
+   println(nums, r)
+}
+define function removed() -> None: {
+   let nums : list[int] = [1, 2, 3]
+   let r : int = pick(@nums, 2)
+   delete nums[0]
+   println(r)
+   r = 1
+   println(nums)
+   let q : int = pick(@nums, 0)
+   nums.sort()
+   q = 3
+   println(nums, typeof(q))
+}
+define function writes() -> None: {
+   let nums : list[int] = [10, 20, 30]
+   let r : int = second(@nums)
+   r = 21
+   nums[1] = nums[1] + 1
+   println(nums, r)
+}
+define function out_of_range() -> None: {
+   let nums : list[int] = [1]
+   try: { let r : int = second(@nums)  println(r) } catch IndexError as e do: { println("caught", e.message) }
+   try: { let r2 : int = pick(@nums, 5)  println(r2) } catch IndexError as e do: { println("caught", e.message) }
+   println(nums)
+}
+define function main() -> None: {
+   shrunk()
+   grown()
+   reassigned()
+   removed()
+   writes()
+   out_of_range()
+}

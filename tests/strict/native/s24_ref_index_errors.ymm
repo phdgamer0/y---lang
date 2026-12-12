@@ -1,0 +1,26 @@
+#mode=strict
+define function f(@a: int) -> None: { a = @a }
+define function g(@l: list[int]) -> None: { l = @l }
+define function main() -> None: {
+   let x : int = 1
+   f(@x)
+   println(x)
+   let l : list[int] = [1, 2, 3]
+   g(@l)
+   let m : list[int] = @l
+   m = @m
+   println(l, m)
+   try: { let c := @l[0..2]  println(c) } catch TypeError as e do: { println("caught", e.message) }
+   try: { let c : list[int] = @l[1..3]  println(c) } catch TypeError as e do: { println("caught", e.message) }
+   try: { let c : int = @l[true]  println(c) } catch TypeError as e do: { println("caught", e.message) }
+   try: { l[0] = @l[1]  println(l) } catch TypeError as e do: { println("caught", e.message) }
+   try: { l[5] = @l[1]  println(l) } catch IndexError as e do: { println("caught", e.message) }
+   try: { l[0] = @l[7]  println(l) } catch IndexError as e do: { println("caught", e.message) }
+   let fl : list[float] = [1.5]
+   try: { fl[0] = @fl[0]  println(fl) } catch TypeError as e do: { println("caught", e.message) }
+   let bl : list[bool] = [true]
+   try: { bl[0] = @bl[0]  println(bl) } catch TypeError as e do: { println("caught", e.message) }
+   println(typeof(@x), typeof(@l), isConst(@x), isLocked(@x))
+   let const k : int = 3
+   println(isConst(@k), isConst(@x))
+}
