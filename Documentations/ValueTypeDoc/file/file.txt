@@ -1,16 +1,22 @@
 VALUE TYPE: File
-PURPOSE: Represents an open file handle, typically returned by `FileStream.Open` or `FileStream.SafeOpen`.
+PURPOSE: Represents an open file handle, returned by `FileStream.open` or `FileStream.safe_open`.
 
 ────────────────────────────────────────────────────────────────────────────
 METHODS
 ────────────────────────────────────────────────────────────────────────────
-IsOpen() -> bool()                - Returns true if the file is currently open and accessible.
-Write(message, [replace=false]) -> none()
+is_open() -> bool()               - Returns true if the file is currently open and accessible.
+write(message, [replace=false]) -> none()
                                   - Writes the string representation of `message` to the file.
-                                    If `replace` is true, overwrites from the beginning; otherwise appends.
-Clear() -> none()                 - Clears the entire contents of the file, setting it to 0 bytes.
-Read() -> string()                - Reads the entire contents of the file into a single string.
-ReadLines([include_newline=false]) -> list()
+                                    Appends to the end until the program calls seek() or rewind(); after that it
+                                    writes at the current position.  A handle opened with Direction.APPEND
+                                    always appends.  If `replace` is true, the old contents are dropped first.
+clear() -> none()                 - Clears the entire contents of the file, setting it to 0 bytes.
+read() -> string()                - Reads the entire contents of the file into a single string.
+read_lines([include_newline=false]) -> list()
                                   - Reads the file line by line and returns a list of strings.
                                     If `include_newline` is true, keeps the trailing '\n' on each line.
-Close() -> none()                 - Closes the file handle, flushing pending writes and releasing resources.
+close() -> none()                 - Closes the file handle, flushing pending writes and releasing resources.
+                                    Optional: the handle closes by itself when its last reference goes away.
+
+More methods (seek, tell, size, read_line, permissions, ...): Documentations/LibDoc/FileStream/filestream.txt.
+The PascalCase names (IsOpen, Write, Clear, Read, ReadLines, Close) were removed.

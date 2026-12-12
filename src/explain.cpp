@@ -50,6 +50,7 @@ const std::vector<LintInfo> &lintTable() {
 		{"negative-step-range", "a literal range whose bounds make it empty"},
 		{"nested-function-clash", "a nested function has the name of a global function"},
 		{"never-changed", "a variable, parameter, loop variable or `as` binding that is only read could be const"},
+		{"removed-file-name", "a PascalCase FileStream name (Open, SafeOpen, Read, Write, ...) that was renamed to snake_case"},
 	};
 	return table;
 }

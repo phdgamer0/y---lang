@@ -9,7 +9,7 @@
 
 ~ PARTIAL IMPORTS: Instead of importing entire modules, we selectively grab 
 ~ only the specific functions/classes we need to keep the global scope clean.
-import SafeOpen from FileStream
+import safe_open from FileStream
 import RandChoice from Random
 import Color from System
 
@@ -70,15 +70,15 @@ define function ask(const chances:int()):{
 }
 
 define function main():{
-    ~ FILE I/O: SafeOpen wraps file streams securely.
-	let File = SafeOpen('src/valid-wordle-words.txt')
-	if File === None: File = SafeOpen('example programs/src/valid-wordle-words.txt')
+    ~ FILE I/O: safe_open wraps file streams securely.
+	let File = safe_open('src/valid-wordle-words.txt')
+	if File === None: File = safe_open('example programs/src/valid-wordle-words.txt')
 	
 	~ MULTI-ASSIGNMENT: Assigning multiple variables of different types in a single, clean line.
 	let words, inp, gameOver, word, chances = [], "", true, "", 6
 	
-	if File.IsOpen(): words = File.ReadLines()
-	File.Close() ~ Always close file streams when done!
+	if File.is_open(): words = File.read_lines()
+	File.close() ~ Always close file streams when done!
 	
 	while true do:{
 		if gameOver:{

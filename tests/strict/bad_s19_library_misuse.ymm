@@ -5,9 +5,9 @@ import System
 import Vector
 
 define function main() -> None: {
-   let const f := FileStream.Open("x.txt")
+   let const f := FileStream.open("x.txt")
    f.Nope()
-   f.Write()
+   f.write()
    println(Regex.match(1, "x"))
    println(Regex.replace("a", "b"))
    println(System.Platform(1))

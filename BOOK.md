@@ -54238,28 +54238,28 @@ Exercise 13-31. Write a program that copies a file to a backup name, and prints 
 
 ## 13.10 FileStream
 
-`Os` can list and move files. `FileStream` reads and writes their contents. It has two functions, `Open` and `SafeOpen`, and both return a **file handle**, a value of type `file` with its own methods.
+`Os` can list and move files. `FileStream` reads and writes their contents. It has two functions, `open` and `safe_open`, and both return a **file handle**, a value of type `file` with its own methods.
 
 | Function | Arguments | Result |
 |---|---|---|
-| `Open(path)` | a string path | a file handle; `FileNotFoundError` if the file cannot be opened |
-| `SafeOpen(path, fallback)` | a path and an optional fallback value | a file handle, or `fallback` (default `None`) |
+| `open(path)` | a string path | a file handle; `FileNotFoundError` if the file cannot be opened |
+| `safe_open(path, fallback)` | a path and an optional fallback value | a file handle, or `fallback` (default `None`) |
 
-There is one rule that catches newcomers: **the file must already exist**. `Open` does not create files. Create an empty one first with `Os.Make(dir, name)` (section 13.9) and then open it.
+There is one rule that catches newcomers: **the file must already exist**. `open` does not create files. Create an empty one first with `Os.Make(dir, name)` (section 13.9) and then open it.
 
 ### 13.10.1 Opening and failing
 
-`SafeOpen` is the non-throwing variant, handy for optional files:
+`safe_open` is the non-throwing variant, handy for optional files:
 
 ```ymm
 import FileStream
 
 define function main(): {
-   let f = FileStream.SafeOpen("/tmp/definitely_missing.txt")
+   let f = FileStream.safe_open("/tmp/definitely_missing.txt")
    println(f)
-   println(FileStream.SafeOpen("/tmp/definitely_missing.txt", false))
+   println(FileStream.safe_open("/tmp/definitely_missing.txt", false))
    try: {
-      FileStream.Open("/tmp/definitely_missing.txt")
+      FileStream.open("/tmp/definitely_missing.txt")
    } catch FileNotFoundError as e do: {
       println(e.message)
    }
@@ -54272,20 +54272,20 @@ false
 Cannot find or open file: /tmp/definitely_missing.txt
 ```
 
-`SafeOpen` returned `None` for the missing file, `false` when given `false` as the fallback, and `Open` raised `FileNotFoundError`. The fallback can be any value, so you can pass a sentinel your code understands. A directory is not a file you can open: `Open("/tmp")` is a `FileNotFoundError` too. Both functions check their arguments like the rest of the standard library: the path must be a string (a number is a `TypeError`), and a missing path is a `MissingArgumentError`.
+`safe_open` returned `None` for the missing file, `false` when given `false` as the fallback, and `open` raised `FileNotFoundError`. The fallback can be any value, so you can pass a sentinel your code understands. A directory is not a file you can open: `open("/tmp")` is a `FileNotFoundError` too. Both functions check their arguments like the rest of the standard library: the path must be a string (a number is a `TypeError`), and a missing path is a `MissingArgumentError`.
 
 ### 13.10.2 The file handle methods
 
 | Method | Arguments | Result |
 |---|---|---|
-| `Write(value)` | any value | appends the text form of `value` at the end; no newline is added |
-| `Write(value, true)` | any value and `true` | **replaces** the whole content with the text form of `value` |
-| `Read()` | none | the whole file as one string |
-| `ReadLines()` | none | a list of lines without their newline |
-| `ReadLines(true)` | `true` | the lines with their newline kept |
-| `Clear()` | none | empties the file |
-| `Close()` | none | flushes and closes the handle |
-| `IsOpen()` | none | boolean |
+| `write(value)` | any value | appends the text form of `value` at the end; no newline is added |
+| `write(value, true)` | any value and `true` | **replaces** the whole content with the text form of `value` |
+| `read()` | none | the whole file as one string |
+| `read_lines()` | none | a list of lines without their newline |
+| `read_lines(true)` | `true` | the lines with their newline kept |
+| `clear()` | none | empties the file |
+| `close()` | none | flushes and closes the handle |
+| `is_open()` | none | boolean |
 
 ```ymm
 import FileStream
@@ -54294,20 +54294,20 @@ import Os
 define function main(): {
    Os.MkDir("/tmp/ymm_ch13")
    Os.Make("/tmp/ymm_ch13", "notes.txt")
-   let f = FileStream.Open("/tmp/ymm_ch13/notes.txt")
-   println(f.IsOpen(), typeof(f))
-   f.Write("first\n")
-   f.Write("second\n")
-   f.Write(42)
-   println(f.Read())
-   println(f.ReadLines())
-   println(f.ReadLines(true))
-   f.Write("fresh", true)
-   println(f.Read())
-   f.Clear()
-   println(length(f.Read()))
-   f.Close()
-   println(f.IsOpen())
+   let f = FileStream.open("/tmp/ymm_ch13/notes.txt")
+   println(f.is_open(), typeof(f))
+   f.write("first\n")
+   f.write("second\n")
+   f.write(42)
+   println(f.read())
+   println(f.read_lines())
+   println(f.read_lines(true))
+   f.write("fresh", true)
+   println(f.read())
+   f.clear()
+   println(length(f.read()))
+   f.close()
+   println(f.is_open())
    println(Os.FileSize("/tmp/ymm_ch13/notes.txt"))
    Os.RmDir("/tmp/ymm_ch13", true)
 }
@@ -54330,14 +54330,14 @@ false
 
 Walk through the output.
 
-1. `Write` adds text at the end and never adds a newline. That is why the program writes `"first\n"` itself. `Write(42)` writes the characters `42`, because any value is converted to text.
-2. `Read()` returns everything, and you can call it again; it always starts at the beginning. The file ends with `42` and no newline.
-3. `ReadLines()` splits into a list of three strings. With `true`, each line keeps its `\n`, which the printed list shows as a line break inside the element. The last line, `"42"`, has none because the file has none after it.
-4. `Write("fresh", true)` replaced the **whole content**: the file held three lines and now holds only `fresh`. The second argument means "replace what is there". Without it, `Write` appends.
-5. `Clear()` leaves a file of zero bytes, and `FileSize` confirms it after `Close()`.
-6. After `Close()`, `IsOpen()` is `false`.
+1. `write` adds text at the end and never adds a newline. That is why the program writes `"first\n"` itself. `write(42)` writes the characters `42`, because any value is converted to text.
+2. `read()` returns everything, and you can call it again; it always starts at the beginning. The file ends with `42` and no newline.
+3. `read_lines()` splits into a list of three strings. With `true`, each line keeps its `\n`, which the printed list shows as a line break inside the element. The last line, `"42"`, has none because the file has none after it.
+4. `write("fresh", true)` replaced the **whole content**: the file held three lines and now holds only `fresh`. The second argument means "replace what is there". Without it, `write` appends.
+5. `clear()` leaves a file of zero bytes, and `FileSize` confirms it after `close()`.
+6. After `close()`, `is_open()` is `false`.
 
-Replacing and appending can be mixed on one handle, in any order. This short program shows the difference between `Write(x)` and `Write(x, true)` step by step:
+Replacing and appending can be mixed on one handle, in any order. This short program shows the difference between `write(x)` and `write(x, true)` step by step:
 
 ```ymm
 import FileStream
@@ -54346,16 +54346,16 @@ import Os
 define function main(): {
    Os.MkDir("/tmp/ymm_ch13f")
    Os.Make("/tmp/ymm_ch13f", "t.txt")
-   let f = FileStream.Open("/tmp/ymm_ch13f/t.txt")
-   f.Write("abcdef")
-   f.Write("zz", true)
-   println(f.Read(), length(f.Read()))
-   f.Write("tail")
-   println(f.Read())
-   f.Write(["a", 1])
-   f.Write(None)
-   println(f.Read())
-   f.Close()
+   let f = FileStream.open("/tmp/ymm_ch13f/t.txt")
+   f.write("abcdef")
+   f.write("zz", true)
+   println(f.read(), length(f.read()))
+   f.write("tail")
+   println(f.read())
+   f.write(["a", 1])
+   f.write(None)
+   println(f.read())
+   f.close()
    Os.RmDir("/tmp/ymm_ch13f", true)
 }
 ```
@@ -54366,9 +54366,9 @@ zztail
 zztail["a", 1]None
 ```
 
-The file held `abcdef`; `Write("zz", true)` left exactly `zz`, two bytes, not `zzcdef`. The next plain `Write` appended `tail`. Any value can be written: a list is written as its printed text (`["a", 1]`) and `None` as the text `None`.
+The file held `abcdef`; `write("zz", true)` left exactly `zz`, two bytes, not `zzcdef`. The next plain `write` appended `tail`. Any value can be written: a list is written as its printed text (`["a", 1]`) and `None` as the text `None`.
 
-Using a closed handle raises a `FileClosedError` that you can catch. It applies to every method except `IsOpen` and `Close`. A second `Close()` is allowed and does nothing:
+Using a closed handle raises a `FileClosedError` that you can catch. It applies to every method except `is_open` and `close`. A second `close()` is allowed and does nothing:
 
 ```ymm
 import FileStream
@@ -54377,13 +54377,13 @@ import Os
 define function main(): {
    Os.MkDir("/tmp/ymm_ch13b")
    Os.Make("/tmp/ymm_ch13b", "a.txt")
-   let f = FileStream.Open("/tmp/ymm_ch13b/a.txt")
-   f.Write("x")
-   f.Close()
-   println(f.IsOpen())
-   try: { f.Write("y") } catch FileClosedError as e do: { println(e.message, e.code) }
-   try: { println(f.Read()) } catch Error as e do: { println(e.message) }
-   f.Close()
+   let f = FileStream.open("/tmp/ymm_ch13b/a.txt")
+   f.write("x")
+   f.close()
+   println(f.is_open())
+   try: { f.write("y") } catch FileClosedError as e do: { println(e.message, e.code) }
+   try: { println(f.read()) } catch Error as e do: { println(e.message) }
+   f.close()
    println("closed twice, no error")
    Os.RmDir("/tmp/ymm_ch13b", true)
 }
@@ -54396,9 +54396,9 @@ Cannot perform operation on closed file
 closed twice, no error
 ```
 
-The method calls check their arguments too: the replace flag of `Write` and the flag of `ReadLines` must be bools, and a string there is an error. `Write()` with nothing to write, `Read(1)` and `ReadLines(1, 2)` raise an `ArgumentError`, and an unknown method name raises an `AttributeError`.
+The method calls check their arguments too: the replace flag of `write` and the flag of `read_lines` must be bools, and a string there is an error. `write()` with nothing to write, `read(1)` and `read_lines(1, 2)` raise an `ArgumentError`, and an unknown method name raises an `AttributeError`.
 
-Two more behaviours worth knowing. Opening a file does not lock it, and `Write` appends to what the file already contains, so opening an existing file and writing adds to the end:
+Two more behaviours worth knowing. Opening a file does not lock it, and `write` appends to what the file already contains, so opening an existing file and writing adds to the end:
 
 ```ymm
 import FileStream
@@ -54407,15 +54407,15 @@ import Os
 define function main(): {
    Os.MkDir("/tmp/ymm_ch13e")
    Os.Make("/tmp/ymm_ch13e", "t.txt")
-   let f = FileStream.Open("/tmp/ymm_ch13e/t.txt")
-   f.Write("one\ntwo\n")
-   f.Close()
-   let g = FileStream.Open("/tmp/ymm_ch13e/t.txt")
-   println(g.Read())
-   println(g.ReadLines())
-   g.Write("three\n")
-   println(g.ReadLines())
-   g.Close()
+   let f = FileStream.open("/tmp/ymm_ch13e/t.txt")
+   f.write("one\ntwo\n")
+   f.close()
+   let g = FileStream.open("/tmp/ymm_ch13e/t.txt")
+   println(g.read())
+   println(g.read_lines())
+   g.write("three\n")
+   println(g.read_lines())
+   g.close()
    println(Os.ListNames("/tmp/ymm_ch13e/t.txt"))
    Os.RmDir("/tmp/ymm_ch13e", true)
 }
@@ -54430,17 +54430,17 @@ two
 ["one", "two", "three"]
 ```
 
-The last line shows that `Os.ListNames` on a file gives the same lines as `ReadLines`.
+The last line shows that `Os.ListNames` on a file gives the same lines as `read_lines`.
 
-Always call `Close()` when you finish writing, and only once: the handle flushes pending output when it closes, and closing it again is an error. A file handle is also not a context manager (no `with`), so you must pair open and close yourself; wrap the work in `try`/`finally` when failure is possible (Chapter 11).
+Always call `close()` when you finish writing, and only once: the handle flushes pending output when it closes, and closing it again is an error. A file handle is also not a context manager (no `with`), so you must pair open and close yourself; wrap the work in `try`/`finally` when failure is possible (Chapter 11).
 
 ### Exercises
 
-Exercise 13-32. Write a program that creates a file, writes the numbers 1 to 10 one per line, reads them back with `ReadLines`, converts them with `int`, and prints their sum.
+Exercise 13-32. Write a program that creates a file, writes the numbers 1 to 10 one per line, reads them back with `read_lines`, converts them with `int`, and prints their sum.
 
-Exercise 13-33. Write `read_or_default(path, text)` that returns the file's contents, or `text` when the file does not exist, using `SafeOpen`.
+Exercise 13-33. Write `read_or_default(path, text)` that returns the file's contents, or `text` when the file does not exist, using `safe_open`.
 
-Exercise 13-34. What happens if you call `Write("zz", true)` on a file that holds `abcdef`? Predict the content, then check with `Read()`. Then write a function `append_line(path, text)` that adds a line to the end of a file and closes the handle even when `Write` fails.
+Exercise 13-34. What happens if you call `write("zz", true)` on a file that holds `abcdef`? Predict the content, then check with `read()`. Then write a function `append_line(path, text)` that adds a line to the end of a file and closes the handle even when `write` fails.
 
 ## 13.11 Regex
 
@@ -54577,10 +54577,10 @@ import Os
 define function main(): {
    Os.MkDir("/tmp/ymm_ch13")
    Os.Make("/tmp/ymm_ch13", "log.txt")
-   let f = FileStream.Open("/tmp/ymm_ch13/log.txt")
-   f.Write("ERROR disk full\nINFO ok\nERROR net down\n")
+   let f = FileStream.open("/tmp/ymm_ch13/log.txt")
+   f.write("ERROR disk full\nINFO ok\nERROR net down\n")
    println(Regex.find_all("ERROR \\w+", f))
-   f.Close()
+   f.close()
    Os.RmDir("/tmp/ymm_ch13", true)
 }
 ```
@@ -55039,14 +55039,14 @@ define function main(): {
    let dir = "/tmp/ymm_logbook"
    Os.MkDir(dir)
    Os.Make(dir, "app.log")
-   let log = FileStream.Open(dir + "/app.log")
-   log.Write("INFO started\n")
-   log.Write("INFO user ada logged in\n")
-   log.Write("WARN disk at 91%\n")
-   log.Write("ERROR cannot open db\n")
-   log.Write("INFO user bob logged in\n")
-   log.Write("ERROR timeout after 30s\n")
-   log.Close()
+   let log = FileStream.open(dir + "/app.log")
+   log.write("INFO started\n")
+   log.write("INFO user ada logged in\n")
+   log.write("WARN disk at 91%\n")
+   log.write("ERROR cannot open db\n")
+   log.write("INFO user bob logged in\n")
+   log.write("ERROR timeout after 30s\n")
+   log.close()
 
    let lines = Os.ListNames(dir + "/app.log")
    let counts = count_levels(lines)
@@ -55147,7 +55147,7 @@ Program crashed: error code -3020000, process exit status 1
 | `Time` | `Sleep`, `Now`, `Clock`, `Format`, `Local` |
 | `System` | `Exit`, `Args`, `ProcessId`, `Platform`, `Color`, `Beep`, `ReadKey` |
 | `Os` | `Make`, `Remove`, `Exists`, `ListNames`, `MkDir`, `RmDir`, `Cwd`, `Cd`, `Rename`, `Env`, `SetEnv`, `Copy`, `FileSize`, `IsDir`, `IsFile`, `Direct`, `Console`, `Exec` |
-| `FileStream` | `Open`, `SafeOpen` |
+| `FileStream` | `open`, `safe_open`, `Path`, `Permission`, `Mode`, `Direction`, `PathOption`, `Whence` |
 | `Regex` | `match`, `search`, `find_all`, `replace` |
 | `Vector` | `vector` |
 | `Events` | `key_down`, `key_up`, `key_press`, `mouse_move`, `mouse_down`, `mouse_up`, `mouse_click`, `mouse_click_every` |
@@ -55166,7 +55166,7 @@ Program crashed: error code -3020000, process exit status 1
 5. Classes from files can be imported by name, through the dictionary (`shape.Box(3, 4)`) or with a star import.
 6. Compare strings with `===`.
 7. Every standard function checks its arguments and raises a specific error; catch `IOError` to handle every file-system failure of `Os` and `FileStream` at once.
-8. `FileStream.Open` needs an existing file; `Write` appends, `Write(x, true)` replaces the content, `Close` flushes, and a second `Close` does nothing.
+8. `FileStream.open` without flags needs an existing file; `write` appends (until you `seek`), `write(x, true)` replaces the content, `close` flushes, and a second `close` does nothing.
 9. `RandChoice(1..6)` never returns 6.
 10. Floats print with every digit that distinguishes them, so `33.300000000000004` is a normal result; format with `{x:.1f}` for display.
 11. `Os.Console` and `Os.Direct` return the exit status; `Time.Sleep` takes fractions of a millisecond; `input()` returns `""` for a blank line and `None` at the end of the input.
@@ -58627,10 +58627,10 @@ With `main(args)` the list holds only `"a"` and `"b"`. With a variadic `main(*ar
 
 ### 14.7.5 Stage 5: files, a self-test and reflection
 
-The last layer is the entry point: it reads a script file, offers a `--test` switch that checks the program against known answers, and an `--about` switch that uses reflection. The file begins with one import, `import Open from FileStream` (`p0.ymm`); imports are among the few things allowed at the top level.
+The last layer is the entry point: it reads a script file, offers a `--test` switch that checks the program against known answers, and an `--about` switch that uses reflection. The file begins with one import, `import open from FileStream` (`p0.ymm`); imports are among the few things allowed at the top level.
 
 ```ymm
-import Open from FileStream
+import open from FileStream
 ```
 
 ```ymm
@@ -58659,14 +58659,14 @@ define function run_file(path: string) -> int: {
     let session = Session()
     let file = None
     try: {
-        file = Open(path)
-        for line in file.ReadLines() do: { session.run_line(line) }
+        file = open(path)
+        for line in file.read_lines() do: { session.run_line(line) }
         return session.failed()
     } catch FileNotFoundError do: {
         println("cannot open " + path)
         return 2
     } finally do: {
-        if file !== None: file.Close()
+        if file !== None: file.close()
         println(session.summary())
     }
 }

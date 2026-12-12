@@ -4,7 +4,7 @@
 //    combination written with `||` can be taken apart again, and no small int (0, -1, 1...) is ever mistaken for one.
 //  * Path is a class with native methods (like Serial): an InstanceObject holding the text in the field "p".
 //  * The handle is still the VM's FileObject; its new methods live in extFileTable (methods_ext.hpp), the old ones
-//    (read, read_lines, write, clear, close, is_open and their PascalCase names) stay in methods.cpp.
+//    (read, read_lines, write, clear, close, is_open) stay in methods.cpp.
 #include "ylang/vm.hpp"
 #include "objects.hpp"
 #include "types.hpp"
@@ -89,6 +89,122 @@ string pathArg(const Args &g, size_t k, const char *nm) {
 	if (isPath(v))
 		return pathText(v);
 	throw TypeError(g.who + " needs a string or a Path for '" + nm + "', got " + nativeTypeName(v), g.l, g.c);
+}
+
+
+// ---- the Permission class: an immutable object holding the nine rwx bits (0..0o777)
+ClassObject *permClass();
+bool isPerm(const Value &v) { return v.type == ValueType::INSTANCE && static_cast<InstanceObject *>(v.ref.get())->klass == permClass(); }
+Value makePermOf(ClassObject *cls, long long bits) {
+	auto obj = std::make_shared<InstanceObject>(cls);
+	obj->fields["bits"] = Value::Int(bits);
+	Value v;
+	v.type = ValueType::INSTANCE;
+	v.ref = obj;
+	return v;
+}
+Value makePerm(long long bits) { return makePermOf(permClass(), bits); }
+long long permBitsOf(const Value &v) { return static_cast<InstanceObject *>(v.ref.get())->fields["bits"].iVal; }
+// a Permission, or an octal int 0..0o777
+long long permValue(const Value &v, const string &who, int l, int c) {
+	if (isPerm(v))
+		return permBitsOf(v);
+	if (v.type != ValueType::INT)
+		throw TypeError(who + " needs a Permission or an octal int, got " + nativeTypeName(v), l, c);
+	if (v.iVal < 0 || v.iVal > 0777)
+		throw ValueError(who + " needs permission bits between 0 and 0o777, got " + std::to_string(v.iVal), l, c).help("use FileStream.Permission members, or an octal number such as 0o644");
+	return v.iVal;
+}
+string permString(long long b) {
+	string r;
+	for (int sh = 6; sh >= 0; sh -= 3) {
+		r += (b >> sh) & 4 ? 'r' : '-';
+		r += (b >> sh) & 2 ? 'w' : '-';
+		r += (b >> sh) & 1 ? 'x' : '-';
+	}
+	return r;
+}
+string permOctal(long long b) {
+	string r = "0o";
+	for (int sh = 6; sh >= 0; sh -= 3)
+		r += (char)('0' + ((b >> sh) & 7));
+	return r;
+}
+ClassObject *permClass() {
+	static std::shared_ptr<ClassObject> cls = [] {
+		auto c = std::make_shared<ClassObject>("Permission");
+		auto add = [&](const string &name, NativeFunc f) { c->methods[name] = ClassObject::MethodInfo{Value::Native(f), AccessLevel::PUBLIC}; };
+		// every native method gets (self, <unused>, args...)
+		auto method = [&](const string &name, size_t lo, size_t hi, std::function<Value(long long, const Args &)> f) {
+			add(name, [name, lo, hi, f](const vector<Value> &args, int l, int cc) -> Value {
+				vector<Value> rest(args.begin() + 2, args.end());
+				Args g{rest, "Permission." + name + "()", l, cc};
+				g.argc(lo, hi);
+				return f(permBitsOf(args[0]), g);
+			});
+		};
+		add("__construct__", [](const vector<Value> &args, int l, int cc) -> Value {
+			vector<Value> rest(args.begin() + 2, args.end());
+			Args g{rest, "Permission()", l, cc};
+			g.argc(0, 1);
+			long long bits = rest.empty() ? 0 : permValue(rest[0], g.who, l, cc);
+			static_cast<InstanceObject *>(args[0].ref.get())->fields["bits"] = Value::Int(bits);
+			return args[0];
+		});
+		const char *who[] = {"owner", "group", "others"};
+		for (int k = 0; k < 3; k++) {
+			int sh = 6 - 3 * k;
+			method(string(who[k]) + "_can_read", 0, 0, [sh](long long b, const Args &) { return Value::Bool((b >> sh) & 4); });
+			method(string(who[k]) + "_can_write", 0, 0, [sh](long long b, const Args &) { return Value::Bool((b >> sh) & 2); });
+			method(string(who[k]) + "_can_exec", 0, 0, [sh](long long b, const Args &) { return Value::Bool((b >> sh) & 1); });
+		}
+		method("has", 1, 16, [](long long b, const Args &g) { // every bit of every argument is set
+			for (size_t k = 0; k < g.a.size(); k++) {
+				long long w = permValue(g.a[k], g.who, g.l, g.c);
+				if ((b & w) != w)
+					return Value::Bool(false);
+			}
+			return Value::Bool(true);
+		});
+		method("add", 1, 16, [](long long b, const Args &g) { // a new Permission: the constants are shared, so none is changed in place
+			for (size_t k = 0; k < g.a.size(); k++)
+				b |= permValue(g.a[k], g.who, g.l, g.c);
+			return makePerm(b);
+		});
+		method("remove", 1, 16, [](long long b, const Args &g) {
+			for (size_t k = 0; k < g.a.size(); k++)
+				b &= ~permValue(g.a[k], g.who, g.l, g.c);
+			return makePerm(b);
+		});
+		method("to_int", 0, 0, [](long long b, const Args &) { return Value::Int(b); });
+		method("to_octal", 0, 0, [](long long b, const Args &) { return Value::String(permOctal(b)); });
+		method("to_string", 0, 0, [](long long b, const Args &) { return Value::String(permString(b)); });
+		auto text = [](const vector<Value> &args, int, int) -> Value { return Value::String(permString(permBitsOf(args[0]))); };
+		add("__display__", text);
+		add("__to_string__", text);
+		add("__to_int__", [](const vector<Value> &args, int, int) -> Value { return Value::Int(permBitsOf(args[0])); });
+		add("__inspect__", [](const vector<Value> &args, int, int) -> Value { return Value::String("Permission(" + permOctal(permBitsOf(args[0])) + ")"); });
+		auto same = [](const vector<Value> &args, int l, int cc) -> Value { // a Permission or an int on the other side
+			vector<Value> rest(args.begin() + 2, args.end());
+			Args g{rest, "Permission ===", l, cc};
+			g.argc(1, 1);
+			if (!isPerm(rest[0]) && rest[0].type != ValueType::INT)
+				return Value::Bool(false);
+			return Value::Bool(permBitsOf(args[0]) == (isPerm(rest[0]) ? permBitsOf(rest[0]) : rest[0].iVal));
+		};
+		add("__equals__", same);
+		add("__identical__", same);
+		add("__differs__", [same](const vector<Value> &args, int l, int cc) -> Value { return Value::Bool(!same(args, l, cc).bVal); });
+		add("__distinct__", [same](const vector<Value> &args, int l, int cc) -> Value { return Value::Bool(!same(args, l, cc).bVal); });
+		static const std::pair<const char *, long long> consts[] = {{"OWNER_READ", 0400}, {"OWNER_WRITE", 0200}, {"OWNER_EXEC", 0100}, {"OWNER_ALL", 0700}, {"GROUP_READ", 040}, {"GROUP_WRITE", 020}, {"GROUP_EXEC", 010}, {"GROUP_ALL", 070}, {"OTHERS_READ", 04}, {"OTHERS_WRITE", 02}, {"OTHERS_EXEC", 01}, {"OTHERS_ALL", 07}, {"ALL", 0777}, {"NONE", 0}};
+		for (auto &k : consts) {
+			c->staticFields[k.first] = makePermOf(c.get(), k.second);
+			c->staticOrder.push_back(k.first);
+			c->fieldAccess[k.first] = AccessLevel::PUBLIC;
+		}
+		return c;
+	}();
+	return cls.get();
 }
 
 // ---- opening
@@ -179,14 +295,10 @@ bool commonOp(const string &name, FileObject *f, const string &path, const Args 
 		if (!fs::exists(p, ec))
 			throw FileNotFoundError("Cannot find file: " + path, g.l, g.c);
 	};
-	auto permBits = [&]() { // *flags: Permission members (or octal ints), or-ed
+	auto permBits = [&]() { // *flags: Permissions or octal ints, or-ed
 		long long v = 0;
-		for (size_t k = 0; k < g.a.size(); k++) {
-			long long one = g.i(k, "flags");
-			if (one < 0 || one > 07777)
-				throw ValueError(g.who + " needs permission bits between 0 and 0o7777, got " + std::to_string(one), g.l, g.c).help("use FileStream.Permission members, or an octal number such as 0o644");
-			v |= one;
-		}
+		for (size_t k = 0; k < g.a.size(); k++)
+			v |= permValue(g.a[k], g.who, g.l, g.c);
 		return (fs::perms)v;
 	};
 	try {
@@ -201,7 +313,7 @@ bool commonOp(const string &name, FileObject *f, const string &path, const Args 
 		} else if (name == "permissions") {
 			g.argc(0, 0);
 			notThere();
-			out = Value::Int((long long)(fs::status(p).permissions() & fs::perms::mask));
+			out = makePerm((long long)(fs::status(p).permissions() & fs::perms::all));
 		} else if (name == "set_permissions" || name == "add_permissions" || name == "remove_permissions") {
 			g.argc(1, 16);
 			fs::perms bits = permBits();
@@ -358,14 +470,9 @@ Value pathMethod(const string &name, const string &path, const Args &g) {
 			auto f = openFile(path, flagArgs(g, 0), "Path.open()", g.l, g.c);
 			return fileValue(f);
 		}
-		if (name == "safe_open") { // SafeOpen(flags..., fail)
-			size_t n = 0;
-			while (n < g.a.size() && isFlagSet(g.a[n]))
-				n++;
-			if (g.a.size() - n > 1)
-				throw ArgumentError("Path.safe_open() expects *flags and one optional failure value", g.l, g.c);
-			Value fail = g.a.size() > n ? g.a[n] : Value::None();
-			vector<Value> fl(g.a.begin(), g.a.begin() + n);
+		if (name == "safe_open") { // safe_open(fail, *flags): the failure value first, then the flags
+			Value fail = g.a.empty() ? Value::None() : g.a[0];
+			vector<Value> fl(g.a.begin() + (g.a.empty() ? 0 : 1), g.a.end());
 			try {
 				return fileValue(openFile(path, flagArgs(Args{fl, g.who, g.l, g.c}, 0), g.who, g.l, g.c));
 			} catch (const LangError &e) {
@@ -482,7 +589,7 @@ Value handleMethod(XCtx &x) {
 	if (name == "flags") { g.argc(0, 0); return Value::Int(f->flags); }
 	if (name == "flush") { g.argc(0, 0); f->stream.flush(); return Value::None(); }
 	if (name == "tell") { g.argc(0, 0); return Value::Int((long long)f->stream.tellg()); }
-	if (name == "rewind") { g.argc(0, 0); f->stream.seekg(0); f->stream.seekp(0); return Value::None(); }
+	if (name == "rewind") { g.argc(0, 0); f->stream.seekg(0); f->stream.seekp(0); f->positioned = true; return Value::None(); }
 	if (name == "eof") { g.argc(0, 0); needRead(); return Value::Bool(f->stream.peek() == std::char_traits<char>::eof()); }
 	if (name == "seek") {
 		g.argc(1, 2);
@@ -494,6 +601,7 @@ Value handleMethod(XCtx &x) {
 			throw ValueError("file.seek() cannot go before the start of the file (position " + std::to_string(base + off) + ")", g.l, g.c);
 		f->stream.seekg(base + off);
 		f->stream.seekp(base + off);
+		f->positioned = true;
 		return Value::Int(base + off);
 	}
 	if (name == "read_line") { // the next line; None at the end
@@ -639,10 +747,6 @@ void Interpreter::registerFileStreamModule() {
 		};
 		auto define = [&](const string &name, NativeFunc f) {
 			exported(name, Value::Native(f));
-			if (name == "open") // the old PascalCase names stay as aliases
-				exported("Open", Value::Native(f));
-			if (name == "safe_open")
-				exported("SafeOpen", Value::Native(f));
 		};
 		const string usage = "usage: FileStream.open(path, *flags)";
 		define("open", [usage](const vector<Value> &args, int l, int c) {
@@ -658,21 +762,15 @@ void Interpreter::registerFileStreamModule() {
 		});
 		define("safe_open", [](const vector<Value> &args, int l, int c) {
 			Args g{args, "FileStream.safe_open()", l, c};
-			const string usage = "usage: FileStream.safe_open(path, *flags, fail)";
+			const string usage = "usage: FileStream.safe_open(path, fail, *flags)";
 			if (args.empty())
 				throw MissingArgumentError("FileStream.safe_open() is missing the argument 'path'", l, c).help(usage);
 			if (args[0].type != ValueType::STRING && !isPath(args[0]))
 				throw TypeError("FileStream.safe_open() needs a string or a Path for 'path', got " + nativeTypeName(args[0]), l, c).help(usage);
-			// leading flag sets are flags, the one value left over is the failure value
-			size_t n = 1;
-			while (n < args.size() && isFlagSet(args[n]))
-				n++;
-			if (args.size() - n > 1)
-				throw ArgumentError("safe_open() expects path, *flags and one optional failure value", l, c);
-			Value fail = args.size() > n ? args[n] : Value::None();
+			Value fail = args.size() > 1 ? args[1] : Value::None();
 			string path = pathArg(g, 0, "path");
 			try {
-				vector<Value> fl(args.begin() + 1, args.begin() + n);
+				vector<Value> fl(args.begin() + (args.size() > 1 ? 2 : 1), args.end());
 				return fileValue(openFile(path, flagArgs(Args{fl, g.who, l, c}, 0), g.who, l, c));
 			} catch (const LangError &e) {
 				if (e.type == "FileNotFoundError" || e.type == "PermissionError" || e.type == "IOError")
@@ -684,7 +782,10 @@ void Interpreter::registerFileStreamModule() {
 		exported("Direction", makeEnum("Direction", {{"READ", F_READ}, {"WRITE", F_WRITE}, {"READ_WRITE", F_READ | F_WRITE}, {"APPEND", F_APPEND}, {"CREATE", F_CREATE}, {"TRUNCATE", F_TRUNCATE}, {"EXCLUSIVE", F_EXCLUSIVE}}));
 		exported("PathOption", makeEnum("PathOption", {{"FOLLOW_SYMLINKS", F_FOLLOW}, {"NO_FOLLOW", F_NOFOLLOW}, {"CREATE_PARENTS", F_PARENTS}}));
 		exported("Whence", makeEnum("Whence", {{"START", 0}, {"CURRENT", 1}, {"END", 2}}));
-		exported("Permission", makeEnum("Permission", {{"OWNER_READ", 0400}, {"OWNER_WRITE", 0200}, {"OWNER_EXEC", 0100}, {"OWNER_ALL", 0700}, {"GROUP_READ", 040}, {"GROUP_WRITE", 020}, {"GROUP_EXEC", 010}, {"GROUP_ALL", 070}, {"OTHERS_READ", 04}, {"OTHERS_WRITE", 02}, {"OTHERS_EXEC", 01}, {"OTHERS_ALL", 07}, {"ALL", 0777}, {"SETUID", 04000}, {"SETGID", 02000}, {"STICKY", 01000}}));
+		Value permc;
+		permc.type = ValueType::CLASS;
+		permc.ref = std::shared_ptr<HeapObject>(permClass(), [](HeapObject *) {});
+		exported("Permission", permc);
 		Value pc;
 		pc.type = ValueType::CLASS;
 		pc.ref = std::shared_ptr<HeapObject>(pathClass(), [](HeapObject *) {});
@@ -695,4 +796,11 @@ void Interpreter::registerFileStreamModule() {
 		if (symbols.empty())
 			env->set("FileStream", modVal, true, true);
 	};
+}
+
+// the PascalCase names that were removed (FileStream functions and file handle methods), and what replaced them
+string removedFileName(const string &name) {
+	static const std::map<string, string> names = {{"Open", "open"}, {"SafeOpen", "safe_open"}, {"IsOpen", "is_open"}, {"Write", "write"}, {"Clear", "clear"}, {"Read", "read"}, {"ReadLines", "read_lines"}, {"Close", "close"}};
+	auto it = names.find(name);
+	return it == names.end() ? "" : it->second;
 }

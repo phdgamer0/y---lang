@@ -93,23 +93,56 @@ define function main(): {
    println("path:", r.path(), r.path().name(), r.flags() === D.READ)
    r.close()
 
-   ~ Permissions: bits as an int; the members combine like flags
+   ~ Permissions: a Permission object; set/add/remove take Permissions, octal ints or constants
    if System.Platform() !== "windows": {
       let const g = FileStream.open(a)
       let const P = FileStream.Permission
       g.set_permissions(P.OWNER_READ, P.OWNER_WRITE, P.GROUP_READ)
-      println("perm:", g.permissions() === 0o640, g.permissions() === (P.OWNER_READ || P.OWNER_WRITE || P.GROUP_READ))
+      println("perm:", g.permissions() === 0o640, g.permissions() === P.OWNER_READ.add(P.OWNER_WRITE, P.GROUP_READ), g.permissions().to_octal())
       g.set_permissions(0o600)
       g.add_permissions(P.GROUP_READ)
-      println("add:", g.permissions() === 0o640)
+      println("add:", g.permissions() === 0o640, g.permissions().to_string(), g.permissions().to_int())
       g.remove_permissions(P.GROUP_READ, P.OWNER_WRITE)
-      println("remove:", g.permissions() === 0o400)
-      try: { g.set_permissions(0o77777) } catch ValueError as e do: { report("too many bits", e) }
+      println("remove:", g.permissions() === P.OWNER_READ, g.permissions())
+      g.set_permissions(FileStream.Permission(0o754))
+      println("object:", g.permissions(), g.permissions().to_octal())
+      try: { g.set_permissions(0o1000) } catch ValueError as e do: { report("too many bits", e) }
       try: { g.set_permissions("rw") } catch TypeError as e do: { report("perm type", e) }
       g.set_permissions(P.ALL)
-      println("names:", P.name(P.OWNER_EXEC), P.name(P.ALL))
       g.close()
    }
+
+   ~ The Permission object itself
+   let const Q = FileStream.Permission
+   let pm = Q(0o640)
+   println("pm:", pm, pm.to_octal(), pm.to_int(), pm === 0o640, pm === Q(0o640), pm !== Q.ALL, pm.__class_name__)
+   println("who:", pm.owner_can_read(), pm.owner_can_write(), pm.owner_can_exec(), pm.group_can_read(), pm.group_can_write(), pm.others_can_read())
+   println("has:", pm.has(Q.OWNER_READ), pm.has(Q.OWNER_READ, Q.GROUP_WRITE), pm.add(Q.OTHERS_ALL), pm.remove(Q.OWNER_ALL), pm)
+   println("consts:", Q.ALL, Q.NONE, Q.OWNER_EXEC, Q.GROUP_ALL.to_octal(), Q().to_int())
+   try: { Q(0o1000) } catch ValueError as e do: { report("perm range", e) }
+   try: { Q(-1) } catch ValueError as e do: { report("perm negative", e) }
+   try: { Q("x") } catch TypeError as e do: { report("perm ctor type", e) }
+
+   ~ write(x) appends until the program seeks, then it writes at the position; APPEND always appends
+   let const wpath = dir + "/w.txt"
+   let w = FileStream.open(wpath, D.CREATE, D.TRUNCATE)
+   w.write("hello world")
+   w.write("!")
+   println("append first:", w.read())
+   w.seek(0)
+   w.write("J")
+   w.seek(6)
+   w.write("W")
+   println("at position:", w.read(), w.tell())
+   w.seek(0, W.END)
+   w.write("?")
+   println("after seek:", w.read())
+   w.close()
+   let ap = FileStream.open(wpath, D.APPEND)
+   ap.seek(0)
+   ap.write("+")
+   println("APPEND:", ap.read())
+   ap.close()
 
    ~ times
    let const h = FileStream.open(a)

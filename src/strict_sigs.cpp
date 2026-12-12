@@ -918,41 +918,23 @@ vector[T].projectOnto(vector[U]) -> vector[float]
 @Regex.replace(str, str | file, str) -> str
 # ---- module FileStream and the file handle it returns
 @FileStream.open(str | path, *int) -> file
-@FileStream.Open(str | path, *int) -> file
 @FileStream.safe_open(str | path) -> file | None
-@FileStream.SafeOpen(str | path) -> file | None
-@FileStream.safe_open(str | path, int) -> file | None | int
-@FileStream.SafeOpen(str | path, int) -> file | None | int
-@FileStream.safe_open(str | path, T) -> file | T
-@FileStream.SafeOpen(str | path, T) -> file | T
-@FileStream.safe_open(str | path, int, T) -> file | None | T
-@FileStream.SafeOpen(str | path, int, T) -> file | None | T
-@FileStream.safe_open(str | path, int, int, T) -> file | None | T
-@FileStream.SafeOpen(str | path, int, int, T) -> file | None | T
-@FileStream.safe_open(str | path, int, int, int, T) -> file | None | T
-@FileStream.SafeOpen(str | path, int, int, int, T) -> file | None | T
+@FileStream.safe_open(str | path, T, *int) -> file | T
 @FileStream.Path(*str | path) -> path
+@FileStream.Permission() -> permission
+@FileStream.Permission(int) -> permission
 @FileStream.Mode.name(int) -> str
 @FileStream.Direction.name(int) -> str
 @FileStream.PathOption.name(int) -> str
 @FileStream.Whence.name(int) -> str
-@FileStream.Permission.name(int) -> str
 file.is_open() -> bool
-file.IsOpen() -> bool
 file.write(any) -> None
-file.Write(any) -> None
 file.write(any, bool) -> None
-file.Write(any, bool) -> None
 file.clear() -> None
-file.Clear() -> None
 file.read() -> str
-file.Read() -> str
 file.read_lines() -> list[str]
-file.ReadLines() -> list[str]
 file.read_lines(bool) -> list[str]
-file.ReadLines(bool) -> list[str]
 file.close() -> None
-file.Close() -> None
 file.size() -> int
 file.seek(int) -> int
 file.seek(int, int) -> int
@@ -973,10 +955,10 @@ file.truncate(int) -> None
 file.is_binary() -> bool
 file.flags() -> int
 file.path() -> path
-file.permissions() -> int
-file.set_permissions(*int) -> None
-file.add_permissions(*int) -> None
-file.remove_permissions(*int) -> None
+file.permissions() -> permission
+file.set_permissions(*int | permission) -> None
+file.add_permissions(*int | permission) -> None
+file.remove_permissions(*int | permission) -> None
 file.modified_time() -> float
 file.set_modified_time(num) -> None
 file.copy_to(str | path) -> path
@@ -1005,22 +987,33 @@ path.list() -> list[path]
 path.make_dir() -> None
 path.open(*int) -> file
 path.safe_open() -> file | None
-path.safe_open(int) -> file | None | int
-path.safe_open(T) -> file | T
-path.safe_open(int, T) -> file | None | T
-path.safe_open(int, int, T) -> file | None | T
-path.safe_open(int, int, int, T) -> file | None | T
+path.safe_open(T, *int) -> file | T
 path.size() -> int
-path.permissions() -> int
-path.set_permissions(*int) -> None
-path.add_permissions(*int) -> None
-path.remove_permissions(*int) -> None
+path.permissions() -> permission
+path.set_permissions(*int | permission) -> None
+path.add_permissions(*int | permission) -> None
+path.remove_permissions(*int | permission) -> None
 path.modified_time() -> float
 path.set_modified_time(num) -> None
 path.copy_to(str | path) -> path
 path.copy_to(str | path, bool) -> path
 path.move_to(str | path) -> path
 path.remove() -> None
+permission.owner_can_read() -> bool
+permission.owner_can_write() -> bool
+permission.owner_can_exec() -> bool
+permission.group_can_read() -> bool
+permission.group_can_write() -> bool
+permission.group_can_exec() -> bool
+permission.others_can_read() -> bool
+permission.others_can_write() -> bool
+permission.others_can_exec() -> bool
+permission.has(*int | permission) -> bool
+permission.add(*int | permission) -> permission
+permission.remove(*int | permission) -> permission
+permission.to_int() -> int
+permission.to_octal() -> str
+permission.to_string() -> str
 )ROWS";
 
 static const std::map<std::string, std::map<std::string, TypeP>> &moduleConstants() {
@@ -1030,7 +1023,7 @@ static const std::map<std::string, std::map<std::string, TypeP>> &moduleConstant
 		{"FileStream.Direction", {{"READ", tInt()}, {"WRITE", tInt()}, {"READ_WRITE", tInt()}, {"APPEND", tInt()}, {"CREATE", tInt()}, {"TRUNCATE", tInt()}, {"EXCLUSIVE", tInt()}}},
 		{"FileStream.PathOption", {{"FOLLOW_SYMLINKS", tInt()}, {"NO_FOLLOW", tInt()}, {"CREATE_PARENTS", tInt()}}},
 		{"FileStream.Whence", {{"START", tInt()}, {"CURRENT", tInt()}, {"END", tInt()}}},
-		{"FileStream.Permission", {{"OWNER_READ", tInt()}, {"OWNER_WRITE", tInt()}, {"OWNER_EXEC", tInt()}, {"OWNER_ALL", tInt()}, {"GROUP_READ", tInt()}, {"GROUP_WRITE", tInt()}, {"GROUP_EXEC", tInt()}, {"GROUP_ALL", tInt()}, {"OTHERS_READ", tInt()}, {"OTHERS_WRITE", tInt()}, {"OTHERS_EXEC", tInt()}, {"OTHERS_ALL", tInt()}, {"ALL", tInt()}, {"SETUID", tInt()}, {"SETGID", tInt()}, {"STICKY", tInt()}}},
+		{"FileStream.Permission", {{"OWNER_READ", tClass("permission")}, {"OWNER_WRITE", tClass("permission")}, {"OWNER_EXEC", tClass("permission")}, {"OWNER_ALL", tClass("permission")}, {"GROUP_READ", tClass("permission")}, {"GROUP_WRITE", tClass("permission")}, {"GROUP_EXEC", tClass("permission")}, {"GROUP_ALL", tClass("permission")}, {"OTHERS_READ", tClass("permission")}, {"OTHERS_WRITE", tClass("permission")}, {"OTHERS_EXEC", tClass("permission")}, {"OTHERS_ALL", tClass("permission")}, {"ALL", tClass("permission")}, {"NONE", tClass("permission")}}},
 		{"Math", {{"PI", tFloat()}, {"E", tFloat()}, {"PHI", tFloat()}, {"G", tFloat()}, {"G_EARTH", tFloat()}, {"EPSILON_0", tFloat()}, {"PLANCK_H", tFloat()}, {"TAU", tFloat()}, {"NAN", tFloat()}, {"INF", tFloat()}}},
 	};
 	return m;
@@ -1042,7 +1035,7 @@ const std::map<std::string, TypeP> &strictModuleConstants(const std::string &mod
 }
 bool strictKnownModule(const std::string &module) { return module == "Math" || module == "Random" || module == "Time" || module == "Os" || module == "System" || module == "Regex" || module == "FileStream" || module == "Vector"; }
 // S19: handles of the libraries, typed as a class that no user class can have; their methods are rows of the scope `file`
-bool strictOpaqueClass(const std::string &name) { return name == "file" || name == "path"; }
+bool strictOpaqueClass(const std::string &name) { return name == "file" || name == "path" || name == "permission"; }
 
 TypeP strictAnyWith(const std::string &name, const std::vector<TypeP> &args);
 namespace {
@@ -1120,6 +1113,7 @@ struct RowParser {
 		if (n == "vector") return tVector(a[0]);
 		if (n == "file") return tClass("file");
 		if (n == "path") return tClass("path");
+		if (n == "permission") return tClass("permission");
 		if (n == "dict") return tDict(a[0], a[1]);
 		if (n == "tuple") return tTuple(a);
 		if (n == "iter" || n == "seq") {

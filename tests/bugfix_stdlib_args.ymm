@@ -43,16 +43,16 @@ define function main(): {
    ~ Time.Sleep takes fractions
    Time.Sleep(0.5)
    println(Time.Format(15552000, "%Y") === "1970")
-   ~ FileStream.Write(text, true) replaces the whole file
+   ~ FileStream.write(text, true) replaces the whole file
    let name = "bugfix_stdlib_args.tmp"
    Os.Make(".", name)
-   let f = FileStream.Open(name)
-   f.Write("hello world")
-   f.Write("hi", true)
-   println(f.Read())
-   f.Write("\nsecond")
-   println(f.ReadLines(true))
-   println(f.ReadLines())
-   f.Close()
+   let f = FileStream.open(name)
+   f.write("hello world")
+   f.write("hi", true)
+   println(f.read())
+   f.write("\nsecond")
+   println(f.read_lines(true))
+   println(f.read_lines())
+   f.close()
    Os.Remove(name)
 }

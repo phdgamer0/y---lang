@@ -1,4 +1,4 @@
-~ FileStream.Path: an object around a file path. `/` joins, Open and SafeOpen take it as well as a string.
+~ FileStream.Path: an object around a file path. `/` joins, open and safe_open take it as well as a string.
 import FileStream
 import Os
 
@@ -34,8 +34,8 @@ define function main(): {
    f.close()
    println(p.exists(), p.is_file(), p.size())
    println("opened by Path:", FileStream.open(p).read(), "|", p.open(D.READ).read(), "|", FileStream.open(string(p)).path())
-   println("safe:", FileStream.safe_open(p).is_open(), FileStream.safe_open(FileStream.Path(dir) / "none.txt", "gone"), p.safe_open(D.READ, 0).is_open())
-   println("safe on dir:", FileStream.Path(dir).safe_open(D.READ, "is a directory"))
+   println("safe:", FileStream.safe_open(p).is_open(), FileStream.safe_open(FileStream.Path(dir) / "none.txt", "gone"), p.safe_open(0, D.READ).is_open())
+   println("safe on dir:", FileStream.Path(dir).safe_open("is a directory", D.READ))
 
    ~ listing
    (FileStream.Path(dir) / "b.txt").open(D.CREATE).close()

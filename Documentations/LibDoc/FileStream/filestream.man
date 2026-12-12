@@ -2,75 +2,104 @@
 .SH NAME
 FileStream \- file I/O module
 .SH DESCRIPTION
-Opens files for reading and writing.
-A file handle returned by \fBOpen\fR or \fBSafeOpen\fR exposes the methods
-\fBRead\fR, \fBReadLines\fR, \fBWrite\fR, \fBClear\fR, \fBClose\fR, and \fBIsOpen\fR
-(documented in the \fBfile\fR value-type reference).
-.SH FUNCTIONS
-.SS Open
-.TP
-\fBSYNOPSIS\fR
-.br
-file() Open(path: string())
-.TP
-\fBDESCRIPTION\fR
-Opens the file at
-.I path
-for reading and writing.
-Returns a file handle.
-Raises \fBFileNotFoundError\fR if the file cannot be opened.
-.TP
-\fBARGUMENTS\fR
-.TP
-path (string())
-Filesystem path to open.
-.TP
-\fBRETURN VALUE\fR
-file() \- an open file handle.
-.TP
-\fBERRORS\fR
-.br
-\fBArgumentError\fR \- wrong number of arguments (must be 1).
-.br
-\fBFileNotFoundError\fR \- file not found or permission denied.
-.TP
-\fBEXAMPLES\fR
-.EX
-Open("data.txt")       -> <file handle>
-.EE
-.SS SafeOpen
-.TP
-\fBSYNOPSIS\fR
-.br
-file() SafeOpen(path: string(), fallback: any() = none())
-.TP
-\fBDESCRIPTION\fR
-Tries to open the file at
-.I path .
-Returns
-.I fallback
-(default: none()) instead of throwing if the file cannot be opened.
-.TP
-\fBARGUMENTS\fR
-.TP
-path (string())
-Filesystem path to open.
-.TP
-fallback (any())
-Returned on failure; defaults to none().
-.TP
-\fBRETURN VALUE\fR
-file() on success, or
-.I fallback
-on failure.
-.TP
-\fBERRORS\fR
-\fBArgumentError\fR \- if called with 0 or more than 2 arguments.
-.TP
-\fBEXAMPLES\fR
-.EX
-SafeOpen("maybe.txt")            -> <file handle> or none()
-SafeOpen("missing.txt", false)   -> false
-.EE
-.SH "SEE ALSO"
-file(3), Os(3)
+.nf
+MODULE: FileStream
+PURPOSE: File I/O: open files with flags, the Path object, the Permission object,
+         and the methods of the returned file handle.  Names are snake_case.  The
+         old PascalCase names (Open, SafeOpen, IsOpen, Write, Clear, Read, ReadLines,
+         Close) were removed; using one gives an error that names the new name, and
+         `ymm fix` renames them.
+
+Import examples:
+    import FileStream
+    import open, safe_open from FileStream
+
+.fi
+.nf
+NAME
+    open \- FileStream module
+
+SYNOPSIS
+    file() open(path: string() | Path, *flags)
+
+DESCRIPTION
+    Opens the file at path.  With no flags the file must exist and is opened
+    for reading and writing as a binary stream.  Flags are members of
+    FileStream.Mode (TEXT, BINARY), FileStream.Direction (READ, WRITE,
+    READ_WRITE, APPEND, CREATE, TRUNCATE, EXCLUSIVE) and FileStream.PathOption
+    (FOLLOW_SYMLINKS, NO_FOLLOW, CREATE_PARENTS).  Each flag has its own bit;
+    pass them as separate arguments.
+
+ERRORS
+    FileNotFoundError \- the file is missing and CREATE was not given.
+    PermissionError, IOError \- the disk refused, or the path is a directory.
+    ValueError, TypeError \- contradicting flags, an unknown number, a non\-int.
+
+EXAMPLES
+    open("data.txt")
+    open("log.txt", Direction.CREATE, Direction.APPEND)
+
+.fi
+.nf
+NAME
+    safe_open \- FileStream module
+
+SYNOPSIS
+    file() safe_open(path: string() | Path, fail: any() = none(), *flags)
+    file() Path.safe_open(fail: any() = none(), *flags)
+
+DESCRIPTION
+    Like open, but a failure that comes from the disk (missing file, permission
+    denied, file exists, path is a directory) returns fail instead of raising.
+    The failure value comes first, then the flags.  Wrong flags still raise.
+
+EXAMPLES
+    safe_open("maybe.txt")                         \-> <file handle> or none()
+    safe_open("missing.txt", false)                \-> false
+    safe_open("new.txt", "exists", Direction.CREATE, Direction.EXCLUSIVE)
+
+.fi
+.nf
+NAME
+    Permission \- FileStream module
+
+SYNOPSIS
+    Permission(bits: int = 0)
+
+DESCRIPTION
+    An immutable object holding the nine rwx bits.  bits is an octal number
+    from 0 to 0o777 (anything else raises ValueError).  Constants: OWNER_READ,
+    OWNER_WRITE, OWNER_EXEC, OWNER_ALL, GROUP_*, OTHERS_*, ALL (0o777), NONE.
+    println shows the ls form: rw\-r\-\-r\-\-.
+
+METHODS
+    owner_can_read() owner_can_write() owner_can_exec()    (also group_ and others_)
+    has(*p)       every bit of every argument is set
+    add(*p)       a new Permission with the bits added
+    remove(*p)    a new Permission with the bits removed
+    to_int()      the number: 420 for rw\-r\-\-r\-\-
+    to_octal()    the text "0o644"
+    to_string()   the text "rw\-r\-\-r\-\-"
+    ===           compares with a Permission or an int: Permission(0o644) === 0o644
+
+    f.permissions() and path.permissions() return a Permission.
+    set_permissions(*p), add_permissions(*p), remove_permissions(*p) take
+    Permissions, octal ints or constants, combined.
+
+.fi
+.nf
+HANDLE METHODS (see ValueTypeDoc/file/file.txt for the first six)
+    is_open() write(x[, replace]) clear() read() read_lines([keep]) close()
+    seek(offset[, whence]) tell() rewind() eof() flush() size() truncate([n])
+    read_line([keep]) read_bytes([n]) read_raw([n]) write_bytes(x)
+    permissions() set_permissions() add_permissions() remove_permissions()
+    modified_time() set_modified_time(secs) copy_to() move_to() remove()
+    path() is_binary() flags()
+
+    write(x) appends to the end until the program calls seek() or rewind();
+    from then on it writes at the current position, like other languages.  A
+    handle opened with Direction.APPEND always appends.  write(x, true) replaces
+    the whole content.
+
+Path: FileStream.Path(part...) is an object; p / "x" joins.  See docs/filestream\-proto.md.
+

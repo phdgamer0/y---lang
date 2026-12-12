@@ -1,5 +1,5 @@
 ~ FileStream flags: Mode, Direction and PathOption members are plain ints that combine with ||.
-~ The old one-argument Open / SafeOpen keep their behaviour.
+~ The old one-argument open / safe_open keep their behaviour.
 import FileStream
 import Os
 import System
@@ -26,12 +26,12 @@ define function main(): {
    Os.Make(dir, "a.txt")
    let f = FileStream.open(a)
    f.write("old form")
-   println("legacy:", f.Read(), f.is_binary())
-   f.Write(" more")
-   println("legacy names:", f.IsOpen(), f.ReadLines(), f.Clear(), f.Read() === "", f.is_open())
+   println("legacy:", f.read(), f.is_binary())
+   f.write(" more")
+   println("legacy names:", f.is_open(), f.read_lines(), f.clear(), f.read() === "", f.is_open())
    f.close()
-   try: { println("legacy missing", "->", FileStream.Open(dir + "/nope.txt")) } catch Error as e do: { report("legacy missing", e) }
-   println("legacy safe:", FileStream.SafeOpen(dir + "/nope.txt"), FileStream.SafeOpen(dir + "/nope.txt", "fallback"), FileStream.SafeOpen(dir + "/nope.txt", 7))
+   try: { println("legacy missing", "->", FileStream.open(dir + "/nope.txt")) } catch Error as e do: { report("legacy missing", e) }
+   println("legacy safe:", FileStream.safe_open(dir + "/nope.txt"), FileStream.safe_open(dir + "/nope.txt", "fallback"), FileStream.safe_open(dir + "/nope.txt", 7))
 
    ~ READ: reading only
    let r = FileStream.open(a, D.READ)
@@ -81,12 +81,12 @@ define function main(): {
    println("text:", txt.is_binary())
    txt.close()
 
-   ~ SafeOpen with flags: the failure value comes last
-   println("safe flags:", FileStream.safe_open(dir + "/gone.txt", D.READ), FileStream.safe_open(dir + "/gone.txt", D.READ, "none here"))
-   println("safe ok:", FileStream.safe_open(a, D.READ, "unused").is_open())
-   println("safe exclusive:", FileStream.safe_open(b, D.CREATE, D.EXCLUSIVE, "exists"))
+   ~ safe_open with flags: the failure value comes first, then the flags
+   println("safe flags:", FileStream.safe_open(dir + "/gone.txt", None, D.READ), FileStream.safe_open(dir + "/gone.txt", "none here", D.READ))
+   println("safe ok:", FileStream.safe_open(a, "unused", D.READ).is_open())
+   println("safe exclusive:", FileStream.safe_open(b, "exists", D.CREATE, D.EXCLUSIVE))
 
-   ~ contradicting or wrong flags are programming errors: SafeOpen raises them too
+   ~ contradicting or wrong flags are programming errors: safe_open raises them too
    try: { println("text and binary", "->", FileStream.open(a, M.TEXT, M.BINARY)) } catch Error as e do: { report("text and binary", e) }
    try: { println("follow and nofollow", "->", FileStream.open(a, P.FOLLOW_SYMLINKS, P.NO_FOLLOW)) } catch Error as e do: { report("follow and nofollow", e) }
    try: { println("read and truncate", "->", FileStream.open(a, D.READ, D.TRUNCATE)) } catch Error as e do: { report("read and truncate", e) }
@@ -94,7 +94,7 @@ define function main(): {
    try: { println("parents alone", "->", FileStream.open(a, P.CREATE_PARENTS)) } catch Error as e do: { report("parents alone", e) }
    try: { println("not a flag", "->", FileStream.open(a, 12345)) } catch Error as e do: { report("not a flag", e) }
    try: { println("not a number", "->", FileStream.open(a, "r")) } catch Error as e do: { report("not a number", e) }
-   try: { println("safe bad combo", "->", FileStream.safe_open(a, M.TEXT, M.BINARY, "x")) } catch Error as e do: { report("safe bad combo", e) }
+   try: { println("safe bad combo", "->", FileStream.safe_open(a, "x", M.TEXT, M.BINARY)) } catch Error as e do: { report("safe bad combo", e) }
    try: { println("no path", "->", FileStream.open()) } catch Error as e do: { report("no path", e) }
    try: { println("path type", "->", FileStream.open(5)) } catch Error as e do: { report("path type", e) }
 

@@ -8,6 +8,7 @@
 #include <functional>
 #include <unordered_map>
 #include <unordered_set>
+std::string removedFileName(const std::string &name); // stdlib/filestream.cpp
 
 namespace {
 struct Linter {
@@ -22,6 +23,7 @@ struct Linter {
 	bool fileImport = false; // `import "f.ymm"`: its error classes are unknown to the linter
 	bool dynamicNames = false;							// `import *`: names can appear from anywhere
 	std::unordered_set<string> importedNames;		// `import X from "file.ymm"`: could be an error class the linter cannot see
+	std::unordered_set<string> fileVars; // variables bound to the result of FileStream.open(...) / safe_open(...) (removed-file-name)
 	std::unordered_set<string> topClasses;				// classes of the program (Class.sort() is not a collection method)
 	std::unordered_set<string> constGlobals;			// top-level `let const` names
 	std::unordered_map<string, std::vector<const FuncStmt *>> topFuncs; // top-level functions, every overload
@@ -547,6 +549,13 @@ struct Linter {
 			break;
 		case ExprType::METHOD_CALL: {
 			auto m = static_cast<MethodCallExpr *>(e);
+			if (m->object && m->object->type == ExprType::VAR) { // FileStream.Open(...) and handle.Write(...): the removed PascalCase names
+				const string &recv = static_cast<VarExpr *>(m->object)->name;
+				string now = removedFileName(m->method);
+				if (!now.empty() && ((recv == "FileStream" && (m->method == "Open" || m->method == "SafeOpen")) || (recv != "FileStream" && fileVars.count(recv))))
+					addFix(warn("removed-file-name", "'" + m->method + "' was renamed '" + now + "'", m->line, m->col + 1, "the PascalCase FileStream names were removed; use '" + now + "'", "", m->method),
+						m->line, m->col + 1, m->method, now, "use the new name: `" + now + "`");
+			}
 			expr(m->object);
 			for (auto a : m->args)
 				expr(a);
@@ -968,6 +977,14 @@ struct Linter {
 									 "methods work in place and return the receiver, so '" + l->name + "' and '" + recv + "' both hold the new value; `($" + recv + ")." + m->method + "(...)` works on a copy", "", recv),
 							m->object->line, m->object->col, recv, "($" + recv + ")", "work on a copy: `($" + recv + ")." + m->method + "(...)`");
 				}
+			}
+			if (l->value && l->value->type == ExprType::METHOD_CALL) {
+				auto m = static_cast<MethodCallExpr *>(l->value);
+				bool fileCall = m->object && m->object->type == ExprType::VAR && static_cast<VarExpr *>(m->object)->name == "FileStream" && (m->method == "open" || m->method == "Open" || m->method == "safe_open" || m->method == "SafeOpen");
+				if (fileCall)
+					fileVars.insert(l->name);
+				else
+					fileVars.erase(l->name);
 			}
 			expr(l->value);
 			declare(l->name, s->line, s->col, true, false, true);

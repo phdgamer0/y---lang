@@ -34,12 +34,23 @@ negative size -> ValueError: file.truncate() needs a size of 0 or more, got -1
 write bytes on READ -> PermissionError: file was not opened for writing: fs_handle_work/a.txt
 truncate on READ -> PermissionError: file was not opened for writing: fs_handle_work/a.txt
 path: fs_handle_work/a.txt a.txt true
-perm: true true
-add: true
-remove: true
-too many bits -> ValueError: file.set_permissions() needs permission bits between 0 and 0o7777, got 32767
-perm type -> TypeError: file.set_permissions() needs an int for 'flags', got string()
-names: OWNER_EXEC ALL
+perm: true true 0o640
+add: true rw-r----- 416
+remove: true r--------
+object: rwxr-xr-- 0o754
+too many bits -> ValueError: file.set_permissions() needs permission bits between 0 and 0o777, got 512
+perm type -> TypeError: file.set_permissions() needs a Permission or an octal int, got string()
+pm: rw-r----- 0o640 416 true true true Permission
+who: true true false true false false
+has: true false rw-r--rwx ---r----- rw-r-----
+consts: rwxrwxrwx --------- --x------ 0o070 0
+perm range -> ValueError: Permission() needs permission bits between 0 and 0o777, got 512
+perm negative -> ValueError: Permission() needs permission bits between 0 and 0o777, got -1
+perm ctor type -> TypeError: Permission() needs a Permission or an octal int, got string()
+append first: hello world!
+at position: Jello World! 12
+after seek: Jello World!?
+APPEND: Jello World!?+
 mtime: true
 newer: true
 copy: fs_handle_work/copy.txt true true

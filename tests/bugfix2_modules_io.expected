@@ -44,8 +44,8 @@ warning[W0044 never-changed]: 'q' is never changed
 warning: bugfix2_modules_io.Y (5 warnings)
 IOError true
 IOError true
-TypeError ReadLines() flag must be a bool
-TypeError Write() replace flag must be a bool
+TypeError read_lines() flag must be a bool
+TypeError write() replace flag must be a bool
 ["a"]
 false
 Regex error: invalid pattern '*' (for example nothing before a repeat like '*')
