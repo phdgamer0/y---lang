@@ -3019,19 +3019,44 @@ inline void __y_define_function(const char *name, const Value &val) {
 }
 // a nested function defined a second time in the same function, by another `define function` with the same parameters, is an error (as in the VM);
 // the same definition running again (a loop) is not. `site` identifies the definition statement.
-inline void __y_nested_dup(Env &env, const char *name, const Value &val, const void *site) {
+inline void __y_nested_dup(Env &env, const char *name, Value &val, const void *site) {
     static std::unordered_map<const HeapObject *, const void *> sites;
+    auto sameSig = [](const Value &x, const Value &y) {
+        auto &a = static_cast<FunctionObject *>(x.ref.get())->params;
+        auto &b = static_cast<FunctionObject *>(y.ref.get())->params;
+        if (a.size() != b.size()) return false;
+        for (size_t k = 0; k < a.size(); k++)
+            if (a[k].type != b[k].type || a[k].isVariadic != b[k].isVariadic || a[k].isKwargs != b[k].isKwargs ||
+                (a[k].spec ? a[k].spec->str() : "") != (b[k].spec ? b[k].spec->str() : "")) return false;
+        return true;
+    };
     auto it = env.vars.find(name);
-    if (it != env.vars.end() && it->second.value.type == ValueType::FUNCTION && val.type == ValueType::FUNCTION) {
-        auto s = sites.find(it->second.value.ref.get());
-        if (s == sites.end() || s->second != site) {
-            auto &a = static_cast<FunctionObject *>(it->second.value.ref.get())->params;
-            auto &b = static_cast<FunctionObject *>(val.ref.get())->params;
-            bool same = a.size() == b.size();
-            for (size_t k = 0; same && k < a.size(); k++)
-                same = a[k].type == b[k].type && a[k].isVariadic == b[k].isVariadic && a[k].isKwargs == b[k].isKwargs &&
-                       (a[k].spec ? a[k].spec->str() : "") == (b[k].spec ? b[k].spec->str() : "");
-            if (same) throw NameError("Function '" + std::string(name) + "' is already defined with the same parameters", 0, 0);
+    if (it != env.vars.end() && val.type == ValueType::FUNCTION &&
+        (it->second.value.type == ValueType::FUNCTION || it->second.value.type == ValueType::OVERLOAD)) {
+        // the members of what the name holds now; the same definition running again (a loop) replaces its member, another one with the
+        // same parameters is an error, one with other parameters makes an overload (as in the VM)
+        std::vector<Value> members;
+        if (it->second.value.type == ValueType::OVERLOAD) members = static_cast<OverloadObject *>(it->second.value.ref.get())->overloads;
+        else members.push_back(it->second.value);
+        bool replaced = false;
+        for (auto &m : members) {
+            auto s = sites.find(m.ref.get());
+            if (s != sites.end() && s->second == site) { m = val; replaced = true; break; }
+        }
+        if (!replaced) {
+            for (auto &m : members)
+                if (m.type == ValueType::FUNCTION && sameSig(m, val)) throw NameError("Function '" + std::string(name) + "' is already defined with the same parameters", 0, 0);
+            members.push_back(val);
+        }
+        if (members.size() > 1) {
+            auto ov = std::make_shared<OverloadObject>(members[0]);
+            for (size_t k = 1; k < members.size(); k++) ov->overloads.push_back(members[k]);
+            Value ovVal;
+            ovVal.type = ValueType::OVERLOAD;
+            ovVal.ref = ov;
+            if (val.ref) sites[val.ref.get()] = site;
+            val = ovVal;
+            return;
         }
     }
     if (val.ref) sites[val.ref.get()] = site;

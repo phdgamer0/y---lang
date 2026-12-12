@@ -1,0 +1,11 @@
+warning[W0002 undefined-name]: 'helper' is not defined
+ --> s20_nested_chain.Y:4:51
+  |
+4 |          define function inner() -> int: { return helper() + 1 }
+  |                                                   ^^^^^^ not found in this scope
+  = help: define it with `let helper = ...` before this line
+
+warning: s20_nested_chain.Y (1 warning)
+42
+Program finished successfully in X seconds with code 0
+rc=0

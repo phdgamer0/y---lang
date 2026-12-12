@@ -1,0 +1,11 @@
+define function main(): {
+   define function outer() -> int: {
+      define function mid() -> int: {
+         define function inner() -> int: { return helper() + 1 }
+         return inner()
+      }
+      return mid()
+   }
+   define function helper() -> int: { return 41 }
+   println(outer())
+}

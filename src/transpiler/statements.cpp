@@ -1170,7 +1170,7 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 			if (shared) nestedEnvUsed = true;
 			else {
 				output += "    auto " + fenv + " = std::make_shared<Env>();\n";
-				output += "    " + fenv + "->parent = y_transpile_globals;\n";
+				output += "    " + fenv + "->parent = " + (funcDepth > 1 ? "__lam_env" : "y_transpile_globals") + ";\n"; // the enclosing function's nested functions stay visible (VM: the whole chain)
 			}
 			// a function defined inside a block outlives the block: the VM binds it in the enclosing function's own scope
 			output += "    { Value _fv = " + code + "; " + (shared ? "static const char __ds = 0; __y_nested_dup(*" + fenv + ", " + cppStr(func->name) + ", _fv, &__ds); " : std::string()) + fenv + "->set(" + cppStr(func->name) + ", _fv, false, false); current_env->set(" + cppStr(func->name) + ", _fv, false, false);" + (shared ? " _topenv->set(" + cppStr(func->name) + ", _fv, false, false);" : "") + " }\n";

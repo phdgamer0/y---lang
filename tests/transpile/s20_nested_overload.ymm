@@ -1,0 +1,6 @@
+define function main(): {
+   define function f(const a: int) -> int: { return a + 1 }
+   define function f(const a: int, const b: int) -> int: { return a + b }
+   println(f(1))
+   println(f(1, 2))
+}
