@@ -1,0 +1,28 @@
+~ fixed-width numbers (prototype): range bounds, list methods and Random keep the kind
+import Random
+define function show(label, f): {
+   try: { println(label, f()) }
+   catch OverflowError as e then do: { println(label, "OverflowError:", e.message) }
+   catch TypeError as e do: { println(label, "TypeError:", e.message) }
+}
+define function main(): {
+   println("-- range")
+   let total = 0
+   for i in uint8(1)..uint8(5) do: { total += i }
+   println(total, length(range(uint16(0), uint16(4))), range(int8(-2), int8(2)))
+   show("mismatch:", define lambda function(): { return range(uint8(1), int16(5)) })
+   show("mismatch ..:", define lambda function(): { return uint8(1)..int16(5) })
+   show("no fit:", define lambda function(): { return range(uint8(1), 300) })
+   show("float bound:", define lambda function(): { return range(float32(1), float32(3)) })
+   println("-- list methods keep the elements")
+   let xs = [uint16(30), uint16(10), uint16(20)]
+   xs.sort()
+   println(xs, typeof(xs[0]))
+   xs.reverse()
+   println(xs, typeof(xs[0]), xs.min(), xs.max(), typeof(xs.min()))
+   println(xs.sum(), typeof(xs.sum()), xs.average(), typeof(xs.average()))
+   xs.shuffle()
+   println(length(xs), typeof(xs[0]), typeof(xs[1]), typeof(xs[2]), sorted(xs))
+   println("-- Random")
+   println(typeof(Random.RandChoice(xs)), length(Random.Sample(xs, 2)), typeof(Random.Sample(xs, 2)[0]))
+}

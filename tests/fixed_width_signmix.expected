@@ -1,0 +1,34 @@
+warning[W0044 never-changed]: 'a' is never changed
+ --> fixed_width_signmix.Y:3:8
+  |
+3 |    let a = uint8(200) + int8(5)
+  |        ^ only read
+  = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const a`
+3 ~    let const a = uint8(200) + int8(5)
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> fixed_width_signmix.Y:5:8
+  |
+5 |    let b: uint16 = 7
+  |        ^ only read
+  = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const b`
+5 ~    let const b: uint16 = 7
+
+warning[W0044 never-changed]: 'c' is never changed
+ --> fixed_width_signmix.Y:6:8
+  |
+6 |    let c: int16 = -3
+  |        ^ only read
+  = help: a variable that is only read can be `let const c = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const c`
+6 ~    let const c: int16 = -3
+
+warning: fixed_width_signmix.Y (3 warnings)
+RuntimeWarning: mixed number types in '+': uint8 and int8 computed as int16; write an explicit cast (strict mode requires one)
+205 int16
+RuntimeWarning: mixed number types in '*': uint16 and int16 computed as int32; write an explicit cast (strict mode requires one)
+-21
+Program finished successfully in X seconds with code 0
+rc=0

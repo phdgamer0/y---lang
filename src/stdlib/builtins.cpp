@@ -460,6 +460,24 @@ void Interpreter::registerBuiltins() {
 			if (safeArgs[0].type == ValueType::RANGE)
 				return safeArgs[0];
 		}
+		{ // fixed-width bounds must be one kind; a plain int next to them must fit it. The range itself counts in plain ints.
+			uint8_t fk = FW_NONE;
+			for (const auto &a : safeArgs)
+				if (a.type == ValueType::FIXED) {
+					if (fwIsFloat(fwKind(a)))
+						throw TypeError("range() needs integer bounds, got " + std::string(fwName(fwKind(a))), l, c);
+					if (fk != FW_NONE && fk != fwKind(a))
+						throw TypeError(std::string("range() arguments have different fixed-width types (") + fwName(fk) + " and " + fwName(fwKind(a)) + "): cast them to one type", l, c);
+					fk = fwKind(a);
+				}
+			if (fk != FW_NONE)
+				for (auto &a : safeArgs) {
+					if (a.type == ValueType::INT && !fwFits(fk, a.iVal))
+						throw OverflowError(fwCtorOverflowMsg(fk, std::to_string(a.iVal)), l, c);
+					if (a.type == ValueType::FIXED)
+						a = fixedToPlain(a);
+				}
+		}
 		for (const auto &a : safeArgs)
 			if (a.type != ValueType::INT && a.type != ValueType::FLOAT && a.type != ValueType::BOOL && a.type != ValueType::BIGINT)
 				throw TypeError("range() arguments must be numbers, got " + std::string(typeName(a.type)) + "()", l, c);

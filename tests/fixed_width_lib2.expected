@@ -1,0 +1,43 @@
+warning[W0044 never-changed]: 'label' is never changed
+ --> fixed_width_lib2.Y:3:22
+  |
+3 | define function show(label, f): {
+  |                      ^^^^^ only read
+  = help: write `const label` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const label`
+3 ~ define function show(const label, f): {
+
+warning[W0044 never-changed]: 'f' is never changed
+ --> fixed_width_lib2.Y:3:29
+  |
+3 | define function show(label, f): {
+  |                             ^ only read
+  = help: write `const f` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const f`
+3 ~ define function show(label, const f): {
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> fixed_width_lib2.Y:11:8
+   |
+11 |    for i in uint8(1)..uint8(5) do: { total += i }
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+11 ~    for const i in uint8(1)..uint8(5) do: { total += i }
+
+warning: fixed_width_lib2.Y (3 warnings)
+-- range
+10 4 [-2..2)
+mismatch: TypeError: range() arguments have different fixed-width types (uint8 and int16): cast them to one type
+mismatch ..: TypeError: range bounds have different fixed-width types (uint8 and int16): cast them to one type
+no fit: OverflowError: uint8(300) does not fit uint8 (0 to 255)
+float bound: TypeError: range() needs integer bounds, got float32
+-- list methods keep the elements
+[10, 20, 30] uint16
+[30, 20, 10] uint16 10 30 uint16
+60 uint16 20.0 float64
+3 uint16 uint16 uint16 [10, 20, 30]
+-- Random
+uint16 2 uint16
+Program finished successfully in X seconds with code 0
+rc=0

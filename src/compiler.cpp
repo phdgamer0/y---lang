@@ -500,9 +500,10 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 						"Unknown/Unsupported augmented assignment operator",
 						as->line, as->col);
 				}
-			} else
+			} else {
 				if (as->op != TokenType::ASSIGN && as->op != TokenType::COLON_EQ) markLiteralOperand(as->value); // a compound operand: `x[i] += 5`
 				compile(as->value); // Stack: [obj, val]
+			}
 			popTemps(1);
 			emitIdentifier(OpCode::OP_SET_PROPERTY, get->name, as->line, as->col);
 			chunk->write((uint8_t)AccessLevel::PUBLIC | (as->lockType ? 8 : 0), as->line, as->col); // `:=` locks the type

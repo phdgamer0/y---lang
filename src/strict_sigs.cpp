@@ -769,6 +769,27 @@ set[T].sum() -> T
 set[T].to_list() -> list[T]
 
 # ---- numbers
+fixed.wrapping_add(self) -> self
+fixed.checked_add(self) -> self | None
+fixed.saturating_add(self) -> self
+fixed.overflowing_add(self) -> tuple[self, bool]
+fixed.wrapping_sub(self) -> self
+fixed.checked_sub(self) -> self | None
+fixed.saturating_sub(self) -> self
+fixed.overflowing_sub(self) -> tuple[self, bool]
+fixed.wrapping_mul(self) -> self
+fixed.checked_mul(self) -> self | None
+fixed.saturating_mul(self) -> self
+fixed.overflowing_mul(self) -> tuple[self, bool]
+fixed.wrapping_neg() -> self
+fixed.checked_neg() -> self | None
+fixed.saturating_neg() -> self
+fixed.overflowing_neg() -> tuple[self, bool]
+fixed.wrapping_shl(any) -> self
+fixed.checked_shl(any) -> self | None
+fixed.overflowing_shl(any) -> tuple[self, bool]
+fixed.abs() -> self
+fixed.to_string() -> str
 num.abs() -> self
 num.bit_count() -> int
 num.bit_length() -> int
@@ -1011,6 +1032,7 @@ struct RowParser {
 		if (n == "None") return tNone();
 		if (n == "range") return tRange();
 		if (n == "any") return tAny("");
+		if (n == "fixed") return tAny("fixed");
 		if (n == "num" || n == "sized" || n == "self") return tAny(n);
 		if (n == "T" || n == "K" || n == "V" || n == "U" || n == "W" || n == "A" || n == "B" || n == "C") return tAny(n);
 		if (n == "function") {
@@ -1131,6 +1153,7 @@ struct Tables {
 		else if (sc.compare(0, 3, "set") == 0) add("set", raw);
 		else if (sc == "num" || sc == "int" || sc == "float" || sc == "bigint") add("num", raw);
 		else if (sc == "range") add("range", raw);
+		else if (sc == "fixed") add("fixed", raw);
 		else if (sc.compare(0, 6, "vector") == 0) add("vector", raw);
 		else if (strictOpaqueClass(sc)) add(sc, raw);
 	}
@@ -1169,6 +1192,7 @@ std::string strictScopeKey(TypeP t) {
 	case TK::Float:
 	case TK::BigInt: return "num";
 	case TK::Range: return "range";
+	case TK::Fixed: return "fixed";
 	case TK::Vector: return "vector";
 	case TK::Class: return strictOpaqueClass(t->name) ? t->name : "";
 	default: return "";

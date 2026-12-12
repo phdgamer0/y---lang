@@ -4090,6 +4090,8 @@ void VM::run(Chunk &chunk) {
 						Value step = pop();
 						Value end = pop();
 						Value start = pop();
+						if (start.type == ValueType::FIXED || end.type == ValueType::FIXED || step.type == ValueType::FIXED)
+							fixedRangeBounds(start, end, step); // one kind for all fixed-width bounds, then plain ints
 						checkRangeBounds(start, end, step, line, col);
 						bool isFloat = (start.type == ValueType::FLOAT || end.type == ValueType::FLOAT || step.type == ValueType::FLOAT);
 						if (step.asFloat() == 0)

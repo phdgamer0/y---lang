@@ -1,3 +1,4 @@
+#include "ylang/fixed.hpp"
 #include "ylang/vm.hpp"
 #include "ylang/diagnostics.hpp"
 #include <cstring>
@@ -1289,8 +1290,9 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		}
 		if (m->method == "sum") {
 			Value total = Value::Int(0); // exact: int overflow becomes a BigInt, a float makes the result a float
+			total.fw = 0x40; // FW_LITERAL: the seed adopts the first fixed-width element silently
 			for (const auto &el : elems) {
-				if (el.type != ValueType::INT && el.type != ValueType::FLOAT && el.type != ValueType::BIGINT)
+				if (el.type != ValueType::INT && el.type != ValueType::FLOAT && el.type != ValueType::BIGINT && el.type != ValueType::FIXED)
 					error("sum() requires numeric values", "TypeError");
 				total = EvaluateConstBinary(TokenType::PLUS, total, el);
 			}
@@ -1305,6 +1307,8 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 				if (elems[i].type == ValueType::INT &&
 					 minVal.type == ValueType::INT)
 					smaller = elems[i].asInt() < minVal.asInt();
+				else if (elems[i].type == ValueType::FIXED || minVal.type == ValueType::FIXED)
+					smaller = EvaluateConstBinary(TokenType::LT, elems[i], minVal).bVal;
 				else if (elems[i].type == ValueType::FLOAT ||
 							minVal.type == ValueType::FLOAT)
 					smaller = elems[i].asFloat() < minVal.asFloat();
@@ -1325,6 +1329,8 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 				if (elems[i].type == ValueType::INT &&
 					 maxVal.type == ValueType::INT)
 					larger = elems[i].asInt() > maxVal.asInt();
+				else if (elems[i].type == ValueType::FIXED || maxVal.type == ValueType::FIXED)
+					larger = EvaluateConstBinary(TokenType::GT, elems[i], maxVal).bVal;
 				else if (elems[i].type == ValueType::FLOAT ||
 							maxVal.type == ValueType::FLOAT)
 					larger = elems[i].asFloat() > maxVal.asFloat();
@@ -1342,10 +1348,12 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 				return Value::Float(0);
 			Value total = Value::Int(0);
 			for (const auto &el : elems) {
-				if (el.type != ValueType::INT && el.type != ValueType::FLOAT && el.type != ValueType::BIGINT)
+				if (el.type != ValueType::INT && el.type != ValueType::FLOAT && el.type != ValueType::BIGINT && el.type != ValueType::FIXED)
 					error("average() requires numeric values", "TypeError");
-				total = EvaluateConstBinary(TokenType::PLUS, total, el);
+				total = EvaluateConstBinary(TokenType::PLUS, total, el.type == ValueType::FIXED ? fixedToPlain(el) : el);
 			}
+			if (!elems.empty() && elems[0].type == ValueType::FIXED)
+				return Value::FixedFloat(FW_F64, total.asFloat() / elems.size());
 			return Value::Float(total.asFloat() / elems.size());
 		}
 		if (m->method == "shuffle") {
@@ -1785,8 +1793,9 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		auto elems = tObj->elements;
 		if (m->method == "sum") {
 			Value total = Value::Int(0); // exact: int overflow becomes a BigInt, a float makes the result a float
+			total.fw = 0x40; // FW_LITERAL: the seed adopts the first fixed-width element silently
 			for (const auto &el : elems) {
-				if (el.type != ValueType::INT && el.type != ValueType::FLOAT && el.type != ValueType::BIGINT)
+				if (el.type != ValueType::INT && el.type != ValueType::FLOAT && el.type != ValueType::BIGINT && el.type != ValueType::FIXED)
 					error("sum() requires numeric values", "TypeError");
 				total = EvaluateConstBinary(TokenType::PLUS, total, el);
 			}
@@ -1801,6 +1810,8 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 				if (elems[i].type == ValueType::INT &&
 					 minVal.type == ValueType::INT)
 					smaller = elems[i].asInt() < minVal.asInt();
+				else if (elems[i].type == ValueType::FIXED || minVal.type == ValueType::FIXED)
+					smaller = EvaluateConstBinary(TokenType::LT, elems[i], minVal).bVal;
 				else if (elems[i].type == ValueType::FLOAT ||
 							minVal.type == ValueType::FLOAT)
 					smaller = elems[i].asFloat() < minVal.asFloat();
@@ -1821,6 +1832,8 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 				if (elems[i].type == ValueType::INT &&
 					 maxVal.type == ValueType::INT)
 					larger = elems[i].asInt() > maxVal.asInt();
+				else if (elems[i].type == ValueType::FIXED || maxVal.type == ValueType::FIXED)
+					larger = EvaluateConstBinary(TokenType::GT, elems[i], maxVal).bVal;
 				else if (elems[i].type == ValueType::FLOAT ||
 							maxVal.type == ValueType::FLOAT)
 					larger = elems[i].asFloat() > maxVal.asFloat();
@@ -1838,10 +1851,12 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 				return Value::Float(0);
 			Value total = Value::Int(0);
 			for (const auto &el : elems) {
-				if (el.type != ValueType::INT && el.type != ValueType::FLOAT && el.type != ValueType::BIGINT)
+				if (el.type != ValueType::INT && el.type != ValueType::FLOAT && el.type != ValueType::BIGINT && el.type != ValueType::FIXED)
 					error("average() requires numeric values", "TypeError");
-				total = EvaluateConstBinary(TokenType::PLUS, total, el);
+				total = EvaluateConstBinary(TokenType::PLUS, total, el.type == ValueType::FIXED ? fixedToPlain(el) : el);
 			}
+			if (!elems.empty() && elems[0].type == ValueType::FIXED)
+				return Value::FixedFloat(FW_F64, total.asFloat() / elems.size());
 			return Value::Float(total.asFloat() / elems.size());
 		}
 		if (m->method == "sample") {

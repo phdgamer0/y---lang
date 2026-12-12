@@ -241,6 +241,25 @@ Value fixedResult(const std::string &fn, uint8_t k, const Value &r) {
 	return Value::FixedFloat(FW_F64, r.fVal);
 }
 
+void fixedRangeBounds(Value &start, Value &end, Value &step) {
+	Value *a[3] = {&start, &end, &step};
+	uint8_t fk = FW_NONE;
+	for (Value *v : a)
+		if (v->type == ValueType::FIXED) {
+			if (fwIsFloat(fwKind(*v)))
+				throw TypeError(std::string("range needs integer bounds, got ") + fwName(fwKind(*v)), 0, 0);
+			if (fk != FW_NONE && fk != fwKind(*v))
+				throw TypeError(std::string("range bounds have different fixed-width types (") + fwName(fk) + " and " + fwName(fwKind(*v)) + "): cast them to one type", 0, 0);
+			fk = fwKind(*v);
+		}
+	for (Value *v : a) {
+		if (v->type == ValueType::INT && !fwFits(fk, v->iVal))
+			throw OverflowError(fwCtorOverflowMsg(fk, std::to_string(v->iVal)), 0, 0);
+		if (v->type == ValueType::FIXED)
+			*v = fixedToPlain(*v);
+	}
+}
+
 namespace {
 struct Num {
 	uint8_t k;	 // FW_* ; a plain int counts as int64 and a plain float as float64 until it adopts the other operand's kind

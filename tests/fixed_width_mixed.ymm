@@ -1,11 +1,11 @@
 ~ fixed-width numbers (prototype): mixed kinds warn once and compute in the common type; `T | bigint` widens step by step; typed slots
 define function main(): {
    println("-- mixing kinds (a RuntimeWarning goes to stderr, once per distinct mix)")
-   let a = uint8(200) + int16(100)
+   let a = uint8(200) + uint16(100)
    println(a, typeof(a))
-   let b = uint8(200) + int8(-5)
+   let b = int8(100) + int16(-500)
    println(b, typeof(b))
-   let c = uint32(4000000000) + int32(5)
+   let c = uint32(4000000000) + uint16(5)
    println(c, typeof(c))
    let d = float32(1.5) + float64(2.25)
    println(d, typeof(d))
@@ -17,7 +17,7 @@ define function main(): {
    println(g, typeof(g))
    let h = uint8(200) + 300
    println(h, typeof(h))
-   let k = uint8(200) + int16(100)
+   let k = uint8(200) + uint16(100)
    println(k)
    println("-- widening with a bigint in the type")
    let x: uint8 | bigint = 250
