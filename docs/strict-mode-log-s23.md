@@ -78,14 +78,14 @@ Release build of the final tree, `-j 4`, one heavy check at a time.
 | `tests/run.sh` | 260 passed (the strict-mode part counts the strict suite as one test) |
 | `tests/transpile/run.sh` | 191 + 11 pass |
 | `tests/strict/run.sh` | 186 passed, 0 failed (start 191: +2 refused tests, -7 moved to native) |
-| `tests/strict/native/run.sh` | all programs pass (22 new tests and 7 moved ones) |
+| `tests/strict/native/run.sh` | all programs pass (15 new tests and 7 moved ones) |
 | `strict_manifest_native.py -j 4` | 169 rows changed, 145 became native, 0 problems |
 | `strict_examples_check.py -j 4 --all` | `ALL 3870 2299 1775 1039 41 20 471`, 3870 rows checked, 0 verification failures |
 | `strict_native_all.py -j 4` | 1,775 staged; all equal the VM except the 2 programs whose VM output is not deterministic, `ch14/depth3` (VM 19997 / native 19996: the same difference with the base build `635b9f9` in this environment) and `ch01/p5/l3` (a 100,003-line program: the C++ compile passes the 120 s limit on a loaded machine) |
 | quick fuzz (plain, classes, errors, dicts, tuples, 60 each, seed 4242) | 300 pass, 0 differences |
 | `strict_fuzz.py --s23`, seed 4242, 130 asked | 115 kept, 115 pass, 0 differences |
 | `--s15 / --s16 / --s20 / --s23`, seed 4243, 130 asked | 98 / 130 / 129 / 112 kept, all pass, 0 differences |
-| corpus (`example programs` + book examples, not changed by this stage) | see the hand-back message |
+| corpus (`example programs` + book examples; nothing in the VM or the old transpiler changed) | 3,747 pass, 0 differences (88 vm_skip, 5 by_nature) |
 
 ## VM bugs met
 
