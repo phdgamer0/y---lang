@@ -1,0 +1,45 @@
+#mode=strict
+let counter : int = 0
+let names : list[str] = ["g"]
+define function bump(@n: int) -> None: { n = n + 1 }
+define function main() -> None: {
+   let x : int = 1
+   let y : int = 10
+   let r : int = @x
+   r = 2
+   println(x, y)
+   r = @y
+   r = 20
+   println(x, y)
+   let rr : int = @r
+   rr = 21
+   println(x, y, r)
+   bump(@counter)
+   let c : int = @counter
+   c = 40
+   bump(@c)
+   println(counter)
+   let a : list[int] = [1, 2]
+   let b : list[int] = [3]
+   let la : list[int] = @a
+   la = @b
+   la.append(4)
+   println(a, b)
+   let big : bigint = 2 ** 70
+   let rb : bigint = @big
+   rb += 1
+   println(big)
+   let z : int = 1
+   let q : int = @z
+   let z : int = 5
+   q = 7
+   println(q, z)
+   let w : int = 1
+   let t : int = @w
+   w := 2
+   t = 3
+   println(t, w)
+   let gs : list[str] = @names
+   gs.append("h")
+   println(names)
+}

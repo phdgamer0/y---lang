@@ -1,0 +1,74 @@
+warning[W0044 never-changed]: 'b' is never changed
+ --> s23_ref_expr.Y:4:8
+  |
+4 |    let b : int = @a + 1
+  |        ^ only read
+  = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const b`
+4 ~    let const b : int = @a + 1
+
+warning[W0044 never-changed]: 'e' is never changed
+ --> s23_ref_expr.Y:5:8
+  |
+5 |    let e : bool = @a === 1
+  |        ^ only read
+  = help: a variable that is only read can be `let const e = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const e`
+5 ~    let const e : bool = @a === 1
+
+warning[W0044 never-changed]: 'f' is never changed
+ --> s23_ref_expr.Y:6:8
+  |
+6 |    let f : bool = @a < 2
+  |        ^ only read
+  = help: a variable that is only read can be `let const f = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const f`
+6 ~    let const f : bool = @a < 2
+
+warning[W0044 never-changed]: 'g' is never changed
+ --> s23_ref_expr.Y:7:8
+  |
+7 |    let g : int = -@a
+  |        ^ only read
+  = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const g`
+7 ~    let const g : int = -@a
+
+warning[W0001 unused-variable]: 'p' is never read
+  --> s23_ref_expr.Y:10:8
+   |
+10 |    let p, q := @l[0], @l[1]
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+
+warning[W0001 unused-variable]: 'q' is never read
+  --> s23_ref_expr.Y:10:11
+   |
+10 |    let p, q := @l[0], @l[1]
+   |           ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+
+warning[W0001 unused-variable]: 'c' is never read
+  --> s23_ref_expr.Y:19:8
+   |
+19 |    let c : int = $@x
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+
+warning[W0044 never-changed]: 't' is never changed
+  --> s23_ref_expr.Y:22:15
+   |
+22 |    try: { let t := (@a, 2)  println(t) } catch OwnershipError as e do: { println(e.message) }
+   |               ^ only read
+   = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const t`
+22 ~    try: { let const t := (@a, 2)  println(t) } catch OwnershipError as e do: { println(e.message) }
+
+warning: s23_ref_expr.Y (8 warnings)
+2 -1 true true
+[9, 8, 3]
+[4, 1]
+1
+Cannot take a reference into a tuple (tuple elements cannot be referenced)
+Program finished successfully in X seconds with code 0
+rc=0

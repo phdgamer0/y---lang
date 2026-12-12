@@ -1,0 +1,9 @@
+error[E0020 MissingArgumentError]: Missing required argument 'b'
+ --> s23_main_missing.Y:2:1
+  |
+2 | define function main(const a: list[str], b: int) -> None: {
+  | ^^^^^^
+  = note: MissingArgumentError (code -3040100): a required argument was not passed
+
+Program crashed: error code -3040100, process exit status 1
+rc=1

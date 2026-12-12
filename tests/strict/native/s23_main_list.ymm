@@ -1,0 +1,4 @@
+#mode=strict
+define function main(const words: list[str], n: int = 3, label: str = "w", *rest: int) -> None: {
+   println(words, length(words), n, label, rest)
+}

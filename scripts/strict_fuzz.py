@@ -7,7 +7,7 @@ Every program has a few typed functions (int, float, bool and str values, loops,
 checkpoints, each inside its own try/catch so one error does not hide the next. Values are chosen near the int and float edges.
 With --ymm a program the strict checker refuses, or the native backend would not take, is dropped (and counted).
 Run the checker on DIR: scripts/transpile_check.py --ymm build/release/ymm -j 3 DIR (VM output against native output)."""
-import argparse, os, random, subprocess, sys
+import re, argparse, os, random, subprocess, sys
 
 EDGE_INTS = [0, 1, 2, 3, 5, 7, 10, 16, 31, 32, 63, 64, 100, 255, 1000, 65536, 2**31 - 1, 2**31, 2**32, 3037000499, 3037000500,
              2**53 - 1, 2**53, 2**53 + 1, 2**62 - 1, 2**62, 2**62 + 1, 2**63 - 2, 2**63 - 1]
@@ -2672,6 +2672,286 @@ class GR:
         return "\n".join(out) + "\n"
 
 
+class GK:
+    """stage S23: reference programs. Each block is a function of its own (a function that calls other functions loses its element references): aliases with writes,
+    reseating and redeclared names, `@l[i]` / `@o.f` arguments, reference loops over lists of lists / strings / objects / literals, const references (ConstError),
+    functions that return a reference parameter, errors the VM raises for references (string / range / set loops, `x = @x`, references into tuples and strings),
+    references into a list that shrinks (dead references read NoType), and main with a parameter"""
+    def __init__(self, rng):
+        self.r = rng
+        self.n = 0
+
+    def nm(self, p):
+        self.n += 1
+        return f"{p}{self.n}"
+
+    def num(self):
+        return str(self.r.randint(-9, 40))
+
+    def exp(self, names):
+        r = self.r
+        a = r.choice(names + [self.num()])
+        b = r.choice(names + [self.num()])
+        return f"{a} {r.choice(['+', '-', '*'])} {b}"
+
+    def blk_alias(self, out):
+        r = self.r
+        f = self.nm("alias")
+        L = out.append
+        L(f"define function {f}() -> None: {{")
+        L(f"   let x : int = {self.num()}")
+        L(f"   let y : int = {self.num()}")
+        L("   let r : int = @x")
+        L(f"   r = {self.exp(['x', 'y', 'r'])}")
+        L("   println(x, y, r)")
+        if r.random() < 0.6:
+            L("   r = @y")
+            L(f"   r = {self.exp(['x', 'y', 'r'])}")
+            L("   println(x, y, r)")
+        if r.random() < 0.5:
+            L("   let rr : int = @r")
+            L(f"   rr += {self.num()}")
+            L("   println(x, y, r, rr)")
+        if r.random() < 0.4:
+            L(f"   let x : int = {self.num()}")
+            L(f"   r = {self.num()}")
+            L("   println(x, y, r)")
+        if r.random() < 0.5:
+            L("   let a : list[int] = [1, 2]")
+            L("   let b : list[int] = [3]")
+            L("   let la : list[int] = @a")
+            L(f"   la.append({self.num()})")
+            if r.random() < 0.5:
+                L("   la = @b")
+                L(f"   la.append({self.num()})")
+            L("   println(a, b)")
+        if r.random() < 0.4:
+            L('   let s : str = "ab"')
+            L("   let t : str = @s")
+            L(f'   t = t + "{r.choice(["!", "?", "z"])}"')
+            L("   println(s, t)")
+        if r.random() < 0.3:
+            L(f"   let f1 : float = {r.randint(1, 9)}.5")
+            L("   let g1 : float = @f1")
+            L("   g1 = g1 * 2.0")
+            L("   println(f1, g1)")
+        L("}")
+        return f
+
+    def blk_args(self, out):
+        r = self.r
+        f = self.nm("args")
+        L = out.append
+        n = r.randint(2, 4)
+        L(f"define function {f}() -> None: {{")
+        L(f"   let l : list[int] = {[r.randint(-5, 20) for _ in range(n)]}")
+        L("   let fl : list[float] = [1.5, 2.5, 3.5]")
+        L("   let a : Cell = Cell()")
+        for _ in range(r.randint(2, 5)):
+            c = r.random()
+            if c < 0.25:
+                L(f"   bump(@l[{r.randint(0, n - 1)}])")
+            elif c < 0.45:
+                L(f"   exchange(@l[{r.randint(0, n - 1)}], @l[{r.randint(0, n - 1)}])")
+            elif c < 0.55:
+                L(f'   try: {{ bump(@l[{r.randint(n, n + 3)}]) }} catch IndexError as e do: {{ println("idx", e.message) }}')
+            elif c < 0.65:
+                L(f"   scale(@fl[{r.randint(0, 2)}])")
+            elif c < 0.8:
+                L(f"   bump(@a.{r.choice(['balance', 'extra'])})")
+            elif c < 0.9:
+                L(f"   a.adjust(a.balance, {self.num()})")
+            else:
+                L(f"   a.adjust(@a.balance, {self.num()})")
+            L("   println(l, fl, a.balance, a.extra)")
+        L("}")
+        return f
+
+    def blk_loops(self, out):
+        r = self.r
+        f = self.nm("loops")
+        L = out.append
+        L(f"define function {f}() -> None: {{")
+        L(f"   let rows : list[list[int]] = {[[r.randint(0, 9) for _ in range(r.randint(1, 3))] for _ in range(r.randint(1, 3))]}")
+        L('   let words : list[str] = ["a", "bb", "c"]')
+        L("   let ps : list[Cell] = [Cell(), Cell()]")
+        for _ in range(r.randint(2, 4)):
+            c = r.random()
+            if c < 0.2:
+                L(f"   for @row in rows do: {{ row.append({self.num()}) }}")
+            elif c < 0.35:
+                L(f"   for @row in rows do: {{ for @cell in row do: {{ cell = {self.exp(['cell'])} }} }}")
+            elif c < 0.45:
+                L(f"   for @row in rows do: {{ row = [{self.num()}] }}")
+            elif c < 0.55:
+                L(f"   for row in rows do: {{ for @cell in row do: {{ cell = {self.num()} }} }}")
+            elif c < 0.65:
+                L('   for @w in words do: { w = w + "!" }')
+            elif c < 0.72:
+                L("   for @w in words do: { w.upper() }")
+            elif c < 0.8:
+                L(f"   for @p in ps do: {{ p = Cell() p.balance = {self.num()} }}")
+            elif c < 0.87:
+                L("   for @a, @b in [1, 2, 3], [4, 5] do: { a = a + b  println(a, b) }")
+            elif c < 0.94:
+                L("   for @a in [1.5, 2.5] do: { a = a * 2.0  println(a) }")
+            else:
+                L(f"   for p in ps do: {{ p.balance += {self.num()} }}")
+            L("   println(rows, words, ps[0].balance, ps[1].balance)")
+        L("}")
+        return f
+
+    def blk_const(self, out):
+        r = self.r
+        f = self.nm("const")
+        L = out.append
+        L(f"define function {f}() -> None: {{")
+        L(f"   let const k : int = {self.num()}")
+        L(f"   let const cl : list[int] = {[r.randint(0, 9) for _ in range(r.randint(1, 3))]}")
+        L('   let const cs : str = "hey"')
+        L("   let ck : int = @k")
+        L("   let ccl : list[int] = @cl")
+        L("   let ccs : str = @cs")
+        L("   let a : int = 1")
+        L("   let ra : int = @a")
+        for _ in range(r.randint(2, 4)):
+            c = r.random()
+            if c < 0.2:
+                L(f"   try: {{ ck = {self.num()} }} catch ConstError as e do: {{ println(e.message) }}")
+            elif c < 0.4:
+                L(f"   try: {{ ccl.append({self.num()}) }} catch ConstError as e do: {{ println(e.message) }}")
+            elif c < 0.5:
+                L("   try: { ccs.upper() } catch ConstError as e do: { println(e.message) }")
+            elif c < 0.7:
+                L("   println(isConst(a), isConst(k), isConst(ra), isConst(ck), ck + 1, length(ccl), ccl[0], ccs)")
+            else:
+                L(f"   ra = {self.num()}")
+                L("   println(a)")
+        L("}")
+        return f
+
+    def blk_ret(self, out):
+        r = self.r
+        f = self.nm("ret")
+        L = out.append
+        L(f"define function {f}() -> None: {{")
+        L(f"   let x : int = {self.num()}")
+        L(f"   let y : int = {self.num()}")
+        for _ in range(r.randint(2, 4)):
+            c = r.random()
+            if c < 0.3:
+                L("   let q : int = larger(@x, @y)")
+                L(f"   q = {self.num()}")
+                L("   println(x, y, q)")
+            elif c < 0.5:
+                L("   let c : int = $larger(@x, @y)")
+                L(f"   c = {self.num()}")
+                L("   println(x, y, c)")
+            elif c < 0.7:
+                L("   println(pass_on(@x), x)")
+            elif c < 0.85:
+                L("   let p : int = pass_on(@y)")
+                L("   p += 1")
+                L("   println(y)")
+            else:
+                L('   try: { let z : int = bad() println(z) } catch OwnershipError as e do: { println("caught", e.message) }')
+        L("}")
+        return f
+
+    def blk_err(self, out):
+        r = self.r
+        f = self.nm("err")
+        L = out.append
+        L(f"define function {f}() -> None: {{")
+        L('   let s : str = "abc"')
+        L("   let st : set[int] = {1, 2}")
+        L('   let d : dict[str, int] = {"a": 1}')
+        L("   let t : tuple[int, int] = (1, 2)")
+        L("   let x : list[int] = [1]")
+        L("   let n : int = 4")
+        for _ in range(r.randint(2, 4)):
+            c = r.choice(["str", "range", "set", "dict", "self", "selfi", "tupref", "strref"])
+            if c == "str":
+                L("   try: { for @c in s do: { println(c) } } catch TypeError as e do: { println(e.message) }")
+            elif c == "range":
+                L(f"   try: {{ for @c in range({r.randint(1, 4)}) do: {{ println(c) }} }} catch TypeError as e do: {{ println(e.message) }}")
+            elif c == "set":
+                L("   try: { for @c in st do: { println(c) } } catch TypeError as e do: { println(e.message) }")
+            elif c == "dict":
+                L("   try: { for @c in d do: { println(c) } } catch OwnershipError as e do: { println(e.message) }")
+            elif c == "self":
+                L("   try: { x = @x } catch RuntimeError as e do: { println(e.message) }")
+            elif c == "selfi":
+                L("   try: { n = @n } catch RuntimeError as e do: { println(e.message) }")
+            elif c == "tupref":
+                L("   try: { let u := @t[0]  println(u) } catch OwnershipError as e do: { println(e.message) }")
+            else:
+                L("   try: { let u := @s[1]  println(u) } catch OwnershipError as e do: { println(e.message) }")
+        L("   println(x, n)")
+        L("}")
+        return f
+
+    def blk_dead(self, out):
+        r = self.r
+        f = self.nm("dead")
+        L = out.append
+        L(f"define function {f}() -> None: {{")
+        L(f"   let l : list[int] = {[r.randint(0, 9) for _ in range(r.randint(3, 5))]}")
+        L(f"   let q : int = @l[{r.randint(0, 2)}]")
+        for _ in range(r.randint(1, 3)):
+            c = r.random()
+            if c < 0.3:
+                L("   l.pop()")
+            elif c < 0.5:
+                L(f"   l.append({self.num()})")
+            elif c < 0.65:
+                L(f"   q = {self.num()}")
+            elif c < 0.8:
+                L("   l.clear()")
+            else:
+                L("   l.sort()")
+            L("   println(l, q, typeof(q))")
+        L("}")
+        return f
+
+    def program(self):
+        r = self.r
+        mainp = r.choice(["", "", "", "*args: str", "const w: list[str]", "const w: list[str], n: int = 2", "const a: int"])
+        out = ["#mode=strict", "~ generated: stage S23",
+               "define class Cell: {", "   #public:",
+               "      define function __construct__() -> object: { let self.balance : int = 100  let self.extra : int = 7 }",
+               "      define function adjust(@v: int, d: int) -> None: { v += d }",
+               "   #private:", "   #protected:", "}",
+               "define function bump(@x: int) -> None: { x += 1 }",
+               "define function scale(@x: float) -> None: { x = x * 2.0 }",
+               "define function exchange(@a: int, @b: int) -> None: {", "   let t : int = a", "   a = b", "   b = t", "}",
+               "define function larger(@a: int, @b: int) -> @int(): {", "   if a > b: return a", "   return b", "}",
+               "define function pass_on(@a: int) -> int: { return @a }",
+               "define function bad() -> @int(): { let z : int = 5  return z }"]
+        fns = []
+        for _ in range(r.randint(2, 5)):
+            blk = r.choice([self.blk_alias, self.blk_args, self.blk_loops, self.blk_const, self.blk_ret, self.blk_err, self.blk_dead])
+            start = len(out)
+            fns.append(blk(out))
+            # the checker's name tables (isConst, const references) are per program: give every block names of its own
+            tag = f"_{len(fns)}"
+            names = re.compile(r"\b(x|y|r|rr|a|b|la|s|t|f1|g1|l|fl|rows|words|ps|k|cl|cs|ck|ccl|ccs|ra|q|c|p|z|st|d|u|n|row|cell|w)\b")
+            for i in range(start, len(out)):
+                if not out[i].startswith("define function"):
+                    out[i] = names.sub(lambda m: m.group(1) + tag, out[i])
+        out.append(f"define function main({mainp}) -> None: {{")
+        if mainp.startswith("*"):
+            out.append("   println(length(args))")
+        elif mainp.startswith("const w"):
+            out.append("   println(w, length(w))")
+        elif mainp.startswith("const a"):
+            out.append("   println(a)")
+        for fn in fns:
+            out.append(f"   {fn}()")
+        out.append("}")
+        return "\n".join(out) + "\n"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--seed", type=int, default=1)
@@ -2695,6 +2975,7 @@ def main():
     ap.add_argument("--s20", action="store_true", help="generate stage S20 programs: references that can die (list / dict entries, rebinding, reference loops)")
     ap.add_argument("--s21", action="store_true", help="generate stage S21 programs: typed library calls (Math, Time.Format, Os, System, Regex) with random arguments and domain errors")
     ap.add_argument("--s22", action="store_true", help="generate stage S22 programs: float ranges, FileStream handles in a scratch folder, destructor timing with several objects")
+    ap.add_argument("--s23", action="store_true", help="generate stage S23 programs: reference aliases (reseat, redeclare), @l[i] / @o.f arguments, reference loops over lists of lists / strings / objects, const references, functions returning a reference, reference errors, dead references, main with parameters")
     ap.add_argument("--ymm", help="drop programs the checker refuses or the native backend does not take")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
@@ -2705,8 +2986,8 @@ def main():
     reasons = {}
     for i in range(a.count):
         rng = random.Random(a.seed * 1000003 + i)
-        src = (GQ(rng) if a.s22 else GL(rng) if a.s21 else GR(rng) if a.s20 else GA(rng) if a.s19 else GW(rng) if a.s18 else GV(rng) if a.s17 else GZ(rng) if a.s16 else GY(rng) if a.s15 else GX(rng) if a.s13 else GM(rng) if a.s12 else GU(rng) if a.s11 else GS(rng) if a.s10 else GB(rng) if a.s9 else GN(rng) if a.s8 else GT(rng) if a.tuples else GD(rng) if a.dicts else GE(rng) if a.errors else GC(rng) if a.classes else G(rng)).program()
-        name = os.path.join(a.out, ("fq22_" if a.s22 else "fl" if a.s21 else "fr" if a.s20 else "fa" if a.s19 else "fw" if a.s18 else "fv" if a.s17 else "fq" if a.s16 else "fy" if a.s15 else "fx" if a.s13 else "fm" if a.s12 else "fu" if a.s11 else "fs" if a.s10 else "fb" if a.s9 else "fn" if a.s8 else "ft" if a.tuples else "fd" if a.dicts else 'fe' if a.errors else 'fc' if a.classes else 'fz') + f'_{a.seed}_{i}.ymm')
+        src = (GK(rng) if a.s23 else GQ(rng) if a.s22 else GL(rng) if a.s21 else GR(rng) if a.s20 else GA(rng) if a.s19 else GW(rng) if a.s18 else GV(rng) if a.s17 else GZ(rng) if a.s16 else GY(rng) if a.s15 else GX(rng) if a.s13 else GM(rng) if a.s12 else GU(rng) if a.s11 else GS(rng) if a.s10 else GB(rng) if a.s9 else GN(rng) if a.s8 else GT(rng) if a.tuples else GD(rng) if a.dicts else GE(rng) if a.errors else GC(rng) if a.classes else G(rng)).program()
+        name = os.path.join(a.out, ("fk23_" if a.s23 else "fq22_" if a.s22 else "fl" if a.s21 else "fr" if a.s20 else "fa" if a.s19 else "fw" if a.s18 else "fv" if a.s17 else "fq" if a.s16 else "fy" if a.s15 else "fx" if a.s13 else "fm" if a.s12 else "fu" if a.s11 else "fs" if a.s10 else "fb" if a.s9 else "fn" if a.s8 else "ft" if a.tuples else "fd" if a.dicts else 'fe' if a.errors else 'fc' if a.classes else 'fz') + f'_{a.seed}_{i}.ymm')
         with open(name, "w") as f:
             f.write(src)
         if a.ymm:

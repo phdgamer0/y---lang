@@ -1,0 +1,5 @@
+#mode=strict
+define function main(@words: list[str]) -> None: {
+   words.append("added")
+   println(words)
+}

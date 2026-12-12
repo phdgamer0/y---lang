@@ -1,0 +1,4 @@
+#mode=strict
+define function main(const words: list[int]) -> None: {
+   println(words)
+}

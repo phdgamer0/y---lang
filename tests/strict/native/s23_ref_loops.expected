@@ -1,0 +1,44 @@
+warning[W0040 loop-variable-reassigned]: the loop variable 'p' is overwritten
+  --> s23_ref_loops.Y:31:22
+   |
+31 |    for p in ps do: { p = P(0) }
+   |                      ^
+   = help: it is a copy of the element: the collection does not change and the next pass replaces the value; loop with `for @p in ...` to change the elements, or use another name
+
+warning[W0044 never-changed]: 'p' is never changed
+  --> s23_ref_loops.Y:32:8
+   |
+32 |    for p in ps do: { println(p.n) }
+   |        ^ only read
+   = help: write `for const p in ...`
+   = suggestion: make it const: `for const`
+32 ~    for const p in ps do: { println(p.n) }
+
+warning[W0044 never-changed]: 'p' is never changed
+  --> s23_ref_loops.Y:34:8
+   |
+34 |    for p in ps do: { println(p.n) }
+   |        ^ only read
+   = help: write `for const p in ...`
+   = suggestion: make it const: `for const`
+34 ~    for const p in ps do: { println(p.n) }
+
+warning: s23_ref_loops.Y (3 warnings)
+[[1], [2]]
+[[1, 9], [2, 9]]
+[[5], [5]]
+[[1, 4], [9, 16]]
+[[1, 4], [9, 16]]
+["a!", "bb!"]
+["A!", "BB!"]
+1
+2
+7
+7
+4 3
+6 4
+3.0
+5.0
+[4, 6] [3, 4]
+Program finished successfully in X seconds with code 0
+rc=0

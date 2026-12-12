@@ -1,0 +1,46 @@
+warning[W0044 never-changed]: 'c' is never changed
+ --> s23_ref_errors.Y:8:16
+  |
+8 |    try: { for @c in s do: { println(c) } } catch TypeError as e do: { println("str", e.message) }
+  |                ^ only read
+  = help: write `for @const c in ...`
+  = suggestion: make it const: `@const `
+8 ~    try: { for @const c in s do: { println(c) } } catch TypeError as e do: { println("str", e.message) }
+
+warning[W0044 never-changed]: 'c' is never changed
+ --> s23_ref_errors.Y:9:16
+  |
+9 |    try: { for @c in range(3) do: { println(c) } } catch TypeError as e do: { println("range", e.message) }
+  |                ^ only read
+  = help: write `for @const c in ...`
+  = suggestion: make it const: `@const `
+9 ~    try: { for @const c in range(3) do: { println(c) } } catch TypeError as e do: { println("range", e.message) }
+
+warning[W0044 never-changed]: 'c' is never changed
+  --> s23_ref_errors.Y:10:16
+   |
+10 |    try: { for @c in st do: { println(c) } } catch TypeError as e do: { println("set", e.message) }
+   |                ^ only read
+   = help: write `for @const c in ...`
+   = suggestion: make it const: `@const `
+10 ~    try: { for @const c in st do: { println(c) } } catch TypeError as e do: { println("set", e.message) }
+
+warning[W0044 never-changed]: 'c' is never changed
+  --> s23_ref_errors.Y:11:16
+   |
+11 |    try: { for @c in d do: { println(c) } } catch OwnershipError as e do: { println("dict", e.message) }
+   |                ^ only read
+   = help: write `for @const c in ...`
+   = suggestion: make it const: `@const `
+11 ~    try: { for @const c in d do: { println(c) } } catch OwnershipError as e do: { println("dict", e.message) }
+
+warning: s23_ref_errors.Y (4 warnings)
+str Cannot loop by reference over a string(): its items are not stored places
+range Cannot loop by reference over a range(): its items are not stored places
+set Cannot loop by reference over a set(): its items are not stored places
+dict Cannot loop over the keys of a dictionary by reference
+self A reference cannot refer to the place it is stored in
+global A reference cannot refer to the place it is stored in
+[1] 1
+Program finished successfully in X seconds with code 0
+rc=0

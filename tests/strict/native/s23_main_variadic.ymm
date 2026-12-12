@@ -1,0 +1,8 @@
+#mode=strict
+define function main(*args: str, **kw: int) -> None: {
+   println(typeof(args), length(args))
+   println(args)
+   println(kw)
+   for const a in args do: println("arg:", a)
+   println(args[0])
+}

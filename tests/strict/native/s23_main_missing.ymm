@@ -1,0 +1,4 @@
+#mode=strict
+define function main(const a: list[str], b: int) -> None: {
+   println(a)
+}

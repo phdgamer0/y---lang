@@ -1,0 +1,43 @@
+warning[W0004 redeclared-variable]: 'z' is declared again in the same scope
+  --> s23_ref_alias.Y:34:8
+   |
+34 |    let z : int = 5
+   |        ^
+   = help: the second `let` replaces the first; assign with `z = ...` instead, or use another name
+
+warning[W0044 never-changed]: 'z' is never changed
+  --> s23_ref_alias.Y:34:8
+   |
+34 |    let z : int = 5
+   |        ^ only read
+   = help: a variable that is only read can be `let const z = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const z`
+34 ~    let const z : int = 5
+
+warning[W0004 redeclared-variable]: 'w' is declared again in the same scope
+  --> s23_ref_alias.Y:39:4
+   |
+39 |    w := 2
+   |    ^
+   = help: the second `let` replaces the first; assign with `w = ...` instead, or use another name
+
+warning[W0044 never-changed]: 'w' is never changed
+  --> s23_ref_alias.Y:39:4
+   |
+39 |    w := 2
+   |    ^ only read
+   = help: a variable that is only read can be `let const w = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const w`
+
+warning: s23_ref_alias.Y (4 warnings)
+2 10
+2 20
+2 21 21
+41
+[1, 2] [3, 4]
+1180591620717411303425
+7 5
+3 2
+["g", "h"]
+Program finished successfully in X seconds with code 0
+rc=0

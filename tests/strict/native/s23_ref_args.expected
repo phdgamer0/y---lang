@@ -1,0 +1,33 @@
+warning[W0044 never-changed]: 'd' is never changed
+ --> s23_ref_args.Y:5:39
+  |
+5 |       define function adjust(@v: int, d: int) -> None: { v += d }
+  |                                       ^ only read
+  = help: write `const d` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const d`
+5 ~       define function adjust(@v: int, const d: int) -> None: { v += d }
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> s23_ref_args.Y:47:8
+   |
+47 |    let i : int = 2
+   |        ^ only read
+   = help: a variable that is only read can be `let const i = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const i`
+47 ~    let const i : int = 2
+
+warning: s23_ref_args.Y (2 warnings)
+[30, 21, 10]
+[1.5, 5.0]
+102 1.0 a!
+102
+107
+108
+4
+4
+2
+[30, 21, 10]
+index List index out of range
+[30, 22, 10]
+Program finished successfully in X seconds with code 0
+rc=0
