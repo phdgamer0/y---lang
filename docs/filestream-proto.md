@@ -266,8 +266,8 @@ every `ymm` block of `chapters/`) that uses `FileStream` and `write` / `write_by
 rule (append until the first `seek`, switched on by a temporary environment variable that is not in the commit) and once with the new one;
 standard output, exit code and the md5 of every file left behind were compared (23 repository programs, 13 book example files, 7 book blocks).
 
-Changed: only `tests/strict/native/s22_filestream.ymm`: `scoped()` opened an existing file and wrote without a seek (it used to append). It now opens with
-`Direction.APPEND`, so the expected output is unchanged. `tests/filestream_handle.ymm` changed on purpose (new cases for the position rule,
+Changed: only `tests/strict/native/s22_filestream.ymm`: `scoped()` opened an existing file and wrote without a seek (it used to append). It now calls `seek(0, 2)` first (a native-strict test: the native backend cannot take the nested name `FileStream.Direction.APPEND`; `Direction.APPEND` is the usual fix),
+so the expected output is unchanged. `tests/filestream_handle.ymm` changed on purpose (new cases for the position rule,
 special bits and owner ids; `0o1000` is a valid permission now, the range test uses `0o10000`).
 
 Unchanged on purpose: programs that open an existing file, then call `read()`, `read_lines()` (they leave the position at the end) or `seek` before
