@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   let l: list[bool] = [true, false]
+   let q: bool = @l[1]
+   q = true
+   println(typeof(q), typeof(l[0]), l)
+}

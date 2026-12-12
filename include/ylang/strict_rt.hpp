@@ -493,6 +493,7 @@ public:
 	static V of(I x) { return I_(x); }
 	static V of(double x) { return f(x); }
 	static V of(bool x) { return b(x); }
+	static V of(const B8 &x) { return b((bool)x); }
 	static V of(const std::string &x) { return s(x); }
 	static V of(const char *x) { return s(x); }
 	static V of(const std::vector<i64> &x) { return li(x); }
