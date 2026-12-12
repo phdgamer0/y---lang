@@ -11,6 +11,7 @@ TypeP tFloat();
 TypeP tBool();
 TypeP tStr();
 TypeP tBigInt();
+TypeP tFixed(const std::string &kindName); // int8 .. float64
 TypeP tNone();
 TypeP tRange();
 TypeP tRangeOf(TypeP elem);

@@ -2,6 +2,7 @@
 #include <cstring>
 #include <replxx.hxx>
 #include "ylang/assembler.hpp"
+#include "ylang/fixed_kinds.hpp"
 #include "ylang/compiler.hpp"
 #include "ylang/diagnostics.hpp"
 #include "ylang/linter.hpp"
@@ -657,6 +658,15 @@ int main(int argc, char *argv[]) {
 				}
 			if (std::getenv("YMM_TP_POS"))
 				transpiler.posTracking = true; // forced on: used to check that the wrappers compile everywhere
+			if (!nativeStrict) { // fixed-width numbers (int8 .. float64, `255u8`) exist in the VM only; both native backends refuse them with this reason (prototype, docs/fixed-width-proto.md)
+				std::vector<Token> toks = tokenize(code);
+				for (size_t i = 0; i < toks.size(); i++) {
+					const Token &t = toks[i];
+					bool ctor = t.type == TokenType::IDENTIFIER && fwFromName(t.value) != FW_NONE && (t.value != "byte" || (i + 1 < toks.size() && toks[i + 1].type == TokenType::LPAREN));
+					if (ctor || (t.type == TokenType::NUMBER && Parser::hasFwSuffix(t.value)))
+						transpiler.unsupportedAt("fixed-width numbers (`" + t.value + "`: the native backends do not have int8 .. float64 yet)", t.line, t.col);
+				}
+			}
 			if (!nativeStrict) onBigStack([&] {
 				transpiler.prePass(program);
 				for (Stmt *stmt : program)

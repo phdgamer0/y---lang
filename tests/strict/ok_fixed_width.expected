@@ -1,0 +1,36 @@
+warning[W0044 never-changed]: 'a' is never changed
+ --> ok_fixed_width.Y:3:22
+  |
+3 | define function add8(a: uint8, b: uint8) -> uint8: {
+  |                      ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+3 ~ define function add8(const a: uint8, b: uint8) -> uint8: {
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> ok_fixed_width.Y:3:32
+  |
+3 | define function add8(a: uint8, b: uint8) -> uint8: {
+  |                                ^ only read
+  = help: write `const b` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const b`
+3 ~ define function add8(a: uint8, const b: uint8) -> uint8: {
+
+warning[W0044 never-changed]: 'c' is never changed
+ --> ok_fixed_width.Y:9:8
+  |
+9 |    let c: int16 = -300
+  |        ^ only read
+  = help: a variable that is only read can be `let const c = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const c`
+9 ~    let const c: int16 = -300
+
+warning: ok_fixed_width.Y (3 warnings)
+200 50 -300 1.5 250 205 3.0
+-100 0.375 1200
+uint8 int16 float32
+false false true true
+uint8 overflow: 200 + 100 does not fit uint8 (0 to 255)
+uint8(300) does not fit uint8 (0 to 255)
+Program finished successfully in X seconds with code 0
+rc=0

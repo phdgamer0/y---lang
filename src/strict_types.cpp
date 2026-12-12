@@ -3,6 +3,7 @@
 #include "strict_internal.hpp"
 #include "strict_walk.hpp"
 #include "ylang/lexer.hpp"
+#include "ylang/fixed_kinds.hpp"
 #include "ylang/parser.hpp"
 #include <algorithm>
 #include <fstream>
@@ -150,6 +151,8 @@ TypeP StrictTc::resolveSpec(const TypeSpec *s, ValueType base, bool havePlain, i
 	}
 	case ValueType::NOTYPE:
 		return tInvalid();
+	case ValueType::FIXED:
+		return tFixed(fwName(s->fw));
 	default:
 		if (TypeP p = plain(s->base))
 			return p;
@@ -1045,7 +1048,7 @@ void StrictTc::checkAssign(AssignStmt *a) {
 		return;
 	}
 	// compound assignment `x += v`: the operator applied to the target's type and the value's type, result stored back
-	TypeP vt = expr(a->value);
+	TypeP vt = expr(a->value, target->k == TK::Fixed ? target : nullptr); // `x += 1` with x: uint8: the literal takes the type
 	TokenType binop;
 	switch (a->op) {
 	case TokenType::PLUS_EQ: binop = TokenType::PLUS; break;

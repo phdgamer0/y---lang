@@ -2,6 +2,7 @@
 //   if v is int as n: ...     n is a copy of v typed int; v keeps its union type
 //   if v is int as @n: ...    n is a reference into v
 // Safety: a narrowing of a plain name only holds while nothing can change the alternative behind it.
+#include "ylang/fixed_kinds.hpp"
 #include "strict_internal.hpp"
 #include "strict_walk.hpp"
 #include "ylang/type_test.hpp"
@@ -61,6 +62,7 @@ bool strictTestParse(Expr *c, StrictTest &t) {
 			case TK::Tuple: return nn == "tuple";
 			case TK::Vector: return nn == "vector";
 			case TK::Range: return nn == "range";
+			case TK::Fixed: return fwFromName(nn) != FW_NONE && fwName(fwFromName(nn)) == a->name;
 			default: return false;
 			}
 		};

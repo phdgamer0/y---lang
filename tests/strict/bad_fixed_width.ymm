@@ -1,0 +1,15 @@
+#mode=strict
+~ fixed-width numbers in strict mode: mixed kinds, plain variables, literals that do not fit, unsigned minus
+define function main() -> None: {
+   let a: uint8 = 200
+   let b: int16 = 5
+   let n: int = 7
+   let f: float32 = 1.5
+   let d: float = 2.5
+   println(a + b)
+   println(a + n)
+   println(f * d)
+   let c: uint8 = 300
+   let e: uint8 = n
+   println(-a)
+}

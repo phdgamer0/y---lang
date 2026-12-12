@@ -1,6 +1,7 @@
 // Stage S2 of `#mode=strict`: interned static types, assignability, and the built-in signature tables.
 // The tables are text, one row per signature, parsed once. The method names are checked against the VM's own method
 // tables by tests/strict/run.sh (ymm --dump-methods) so a method added to the VM without a row shows up as "uncovered".
+#include "ylang/fixed_kinds.hpp"
 #include "ylang/strict_sigs.hpp"
 #include <algorithm>
 #include <cstring>
@@ -43,6 +44,7 @@ TypeP tFloat() { static TypeP t = simple(TK::Float); return t; }
 TypeP tBool() { static TypeP t = simple(TK::Bool); return t; }
 TypeP tStr() { static TypeP t = simple(TK::Str); return t; }
 TypeP tBigInt() { static TypeP t = simple(TK::BigInt); return t; }
+TypeP tFixed(const std::string &n) { return simple(TK::Fixed, n.c_str()); }
 TypeP tNone() { static TypeP t = simple(TK::None); return t; }
 TypeP tRange() { static TypeP t = simple(TK::Range); return t; } // element type unknown (a declared `range`)
 TypeP tRangeOf(TypeP elem) { // S22: element type follows the bounds and step (int, or float when any is float)
@@ -177,6 +179,7 @@ std::string SType::str() const {
 	case TK::Bool: return "bool";
 	case TK::Str: return "str";
 	case TK::BigInt: return "bigint";
+	case TK::Fixed: return name;
 	case TK::None: return "None";
 	case TK::Range: return args.empty() ? "range" : list("range[");
 	case TK::List: return list("list[");
@@ -425,6 +428,17 @@ static const char *kRows = R"ROWS(
 .float(any) -> float
 .bool(any) -> bool
 .bigint(any) -> bigint
+.int8(any) -> int8
+.int16(any) -> int16
+.int32(any) -> int32
+.int64(any) -> int64
+.uint8(any) -> uint8
+.uint16(any) -> uint16
+.uint32(any) -> uint32
+.uint64(any) -> uint64
+.byte(any) -> uint8
+.float32(any) -> float32
+.float64(any) -> float64
 .string(any) -> str
 .list(iter[T]) -> list[T]
 .set(iter[T]) -> set[T]
@@ -993,6 +1007,7 @@ struct RowParser {
 		if (n == "bool") return tBool();
 		if (n == "str") return tStr();
 		if (n == "bigint") return tBigInt();
+		if (fwFromName(n) != FW_NONE && n != "byte") return tFixed(n);
 		if (n == "None") return tNone();
 		if (n == "range") return tRange();
 		if (n == "any") return tAny("");
