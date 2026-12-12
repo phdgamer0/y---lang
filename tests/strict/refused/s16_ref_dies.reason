@@ -1,1 +1,0 @@
-strict-native: no: reference into a list that the function changes, passes on or reassigns
