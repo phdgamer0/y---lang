@@ -325,6 +325,26 @@ ymm says: 'v' is assigned a str while a reference holds it as int
 How to fix:
 Copy instead (`as n`, `as const n`), or end the block before changing `v`. A reference is only for writing through (`n = n + 1` changes `v`) or reading what `v` becomes.
 )TXT"},
+		{"capture-unknown", R"TXT(A capture list `function<<a, @b, $c>>(...)` names a variable that does not exist where the lambda or nested function is made. Captures are taken when the function value is created, so every name must be a local variable, a parameter or a top-level `let` that is visible there.
+
+Example:
+    let f = define lambda function<<total>>(x: int) -> int: { return x + total }
+
+ymm says: cannot capture 'total': no variable of that name is visible here
+
+How to fix:
+Declare the variable before the function, or remove the name from the capture list.
+)TXT"},
+		{"capture-name", R"TXT(A name cannot be both a parameter and a capture: the body would not know which one `a` means.
+
+Example:
+    define lambda function<<a>>(a: int) -> int: { return a }
+
+ymm says: 'a' is both a parameter and a capture
+
+How to fix:
+Rename the parameter or remove the name from the capture list.
+)TXT"},
 		{"no-signature", R"TXT(Built-in functions, methods and library modules need a static signature. Those without one are refused; a bare `function` type also has none.
 
 Example:

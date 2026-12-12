@@ -372,6 +372,8 @@ void VM::run(Chunk &chunk) {
 			for (const ParamSpec &p : fn->params)
 				if (p.isVariadic || p.isKwargs || p.spec || p.mode == CopyMode::DEEP)
 					fn->plainCall = 0;
+			if (!fn->captured.empty())
+				fn->plainCall = 0; // a closure's call pushes its captured values: general path
 		}
 		const size_t base = stack.size() - argCount;
 		if (!fn->plainCall || fn->isCached || (size_t)argCount != fn->params.size() || (fn->owner && argCount >= 2 && stack[base + 1].type != ValueType::CLASS))

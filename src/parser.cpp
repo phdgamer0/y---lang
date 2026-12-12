@@ -692,6 +692,37 @@ void Parser::parseCompClauses(string &varName, Expr *&iterable, Expr *&filter, v
 	}
 }
 
+bool Parser::parseCaptureList(vector<CaptureSpec> &out) {
+	if (!match(TokenType::BITWISE_SHL))
+		return false;
+	std::set<string> seen;
+	bool wildcard = false;
+	if (peek().type != TokenType::BITWISE_SHR) {
+		do {
+			CaptureSpec c;
+			c.line = peek().line;
+			c.col = peek().col;
+			if (match(TokenType::AT))
+				c.mode = CopyMode::REF;
+			else if (match(TokenType::DOLLAR))
+				c.mode = CopyMode::DEEP;
+			if (match(TokenType::STAR)) {
+				if (wildcard)
+					throw SyntaxError("A capture list has one wildcard (`*`, `@*` or `$*`)", c.line, c.col);
+				c.wildcard = wildcard = true;
+			} else {
+				consume(TokenType::IDENTIFIER, "Expected a name, `*`, `@*` or `$*` in the capture list");
+				c.name = tokens[pos - 1].value;
+				if (!seen.insert(c.name).second)
+					throw SyntaxError("'" + c.name + "' is captured twice", c.line, c.col);
+			}
+			out.push_back(c);
+		} while (match(TokenType::COMMA));
+	}
+	consume(TokenType::BITWISE_SHR, "Expected '>>' at the end of the capture list");
+	return true;
+}
+
 Expr *Parser::parsePrimary() {
 		Expr *expr = nullptr;
 		Token startTok = peek();
@@ -712,6 +743,8 @@ Expr *Parser::parsePrimary() {
 			}
 		}
 		if (isLambda) {
+			vector<CaptureSpec> captures;
+			bool hasCaptures = parseCaptureList(captures);
 			consume(TokenType::LPAREN, "Expected '(' after lambda signature");
 			vector<ParamSpec> params;
 			bool seenDefault = false;
@@ -831,6 +864,8 @@ Expr *Parser::parsePrimary() {
 			consume(TokenType::COLON, "Expected ':' before lambda body");
 			vector<Stmt *> body = parseBlock();
 			auto *lam = new LambdaExpr(params, retType, retArgs, retConst, body, isCached, retRef);
+			lam->captures = captures;
+			lam->hasCaptures = hasCaptures;
 			lam->returnSpec = returnSpec;
 			lam->retWritten = retWritten;
 			return setPos(lam, startTok);
@@ -1625,6 +1660,8 @@ Stmt *Parser::parseStmt() {
 			consume(TokenType::IDENTIFIER, "Expected function name");
 			string fname = tokens[pos - 1].value;
 			int fnameLine = tokens[pos - 1].line, fnameCol = tokens[pos - 1].col;
+			vector<CaptureSpec> fcaptures;
+			bool fHasCaptures = parseCaptureList(fcaptures);
 			ValueType retType = ValueType::NOTYPE;
 			std::shared_ptr<TypeSpec> returnSpec = nullptr;
 			match(TokenType::LPAREN);
@@ -1751,6 +1788,8 @@ Stmt *Parser::parseStmt() {
 			}
 			vector<Stmt *> body = parseBlock();
 			auto *fn = new FuncStmt(fname, params, retArgs, body, retType, retConst, isCached, retRef);
+			fn->captures = fcaptures;
+			fn->hasCaptures = fHasCaptures;
 			fn->returnSpec = returnSpec;
 			fn->retWritten = retWritten;
 			fn->nameLine = fnameLine;

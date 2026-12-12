@@ -1,0 +1,33 @@
+~ ruling 6 (2026-12-03): closures with a capture list: @ reference, $ deep copy, plain shallow copy, * every used name; dead reference reads NoType
+define function make(): {
+   let a = 10
+   let b = [1, 2]
+   let c = [3]
+   let f = define lambda function<<@a, $b, c>>(x: int) -> int: {
+      a = a + x
+      b.append(x)
+      c.append(x)
+      return a + length(b) * 100 + length(c) * 1000
+   }
+   println(f(1), a, b, c)
+   println(f(2), a, b, c)
+   a = 50
+   println(f(3), a)
+   return f
+}
+define function main(): {
+   let g = make()
+   try: { println(g(1)) } catch TypeError as e do: { println("dead capture:", e.message) }
+   let k = 7
+   let h = define lambda function<<*>>(x): { return x + k }
+   k = 100
+   println(h(1))
+   let w = 5
+   define function inner<<w>>(y): { return y * w }
+   w = 6
+   println(inner(2))
+   let n = 1
+   let h2 = define lambda function<<@*>>(): { n = n + 1 return n }
+   h2() h2()
+   println(n)
+}

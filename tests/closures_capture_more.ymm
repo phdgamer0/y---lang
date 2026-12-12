@@ -1,0 +1,21 @@
+~ capture lists: mixing, `$*`, `<<>>`, no list (nested functions stay local), a shallow copy shares its elements
+define function maker(): {
+   let items = [[1], [2]]
+   let n = 5
+   let s = define lambda function<<items, n>>(): { items[0].append(9) items.append([3]) n = n + 1 return n }
+   println(s(), s(), items)
+   let d = define lambda function<<$*>>(): { items[0].append(7) return items }
+   println(d(), items)
+   let e = define lambda function<<>>(x): { return x * 2 }
+   println(e(4))
+   return 0
+}
+define function nolist(): {
+   let q = 1
+   define function peek(): { return 5 }
+   return peek()
+}
+define function main(): {
+   maker()
+   println(nolist())
+}

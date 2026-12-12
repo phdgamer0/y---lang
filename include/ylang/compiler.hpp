@@ -52,6 +52,12 @@ struct ByteCodeCompiler {
 	bool switchKey(Expr *e, long long &out); // a case value the compiler knows as an int, for OP_SWITCH_TABLE
 	// names the program assigns to (`greet = shout`): calls to a function of such a name are never folded at compile time
 	std::set<string> noFold;
+	// closures (`function<<@a, c, *>>(...)`): names a function body reads or writes that are not its own locals (filled while compiling a probe copy of the body)
+	std::set<string> *freeNames = nullptr;
+	std::set<string> globalLets; // top-level `let` names compiled so far: what `*` may capture from the global scope
+	vector<CaptureSpec> resolveCaptures(const vector<CaptureSpec> &caps, const vector<ParamSpec> &params, const vector<Stmt *> &body, int line, int col);
+	void emitClosureBind(const vector<CaptureSpec> &resolved, int line, int col); // the function value is on the stack: bind the captures to a copy of it
+	vector<CaptureSpec> lastCaptures; // the resolved captures of the function emitFunction just emitted
 	void scanAssignments(const vector<Stmt *> &stmts);
 	std::map<string, std::shared_ptr<TypeSpec>> globalSpecs; // `let g: T` at the top level
 	void emitTypeCheck(const std::shared_ptr<TypeSpec> &spec, const string &name, int line, int col);

@@ -1,0 +1,1 @@
+strict-native: no: a capture list `function<<...>>` (closures run in the VM only; remove the capture list or run it with ymm)

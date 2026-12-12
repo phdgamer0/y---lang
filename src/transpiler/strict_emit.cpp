@@ -1748,7 +1748,10 @@ public:
 
 	void topStmt(Stmt *s) {
 		switch (s->type) {
-		case StmtType::FUNC: case StmtType::CLASS: return;
+		case StmtType::FUNC:
+			if (static_cast<FuncStmt *>(s)->hasCaptures) unsup("a capture list `function<<...>>` (closures run in the VM only)", s->line, s->col);
+			return;
+		case StmtType::CLASS: return;
 		case StmtType::IMPORT: {
 			auto *im = static_cast<ImportStmt *>(s);
 			static const std::set<std::string> ok = {"Math", "Random", "Time", "Os", "System", "Regex", "FileStream"};
@@ -5204,6 +5207,7 @@ Em Emitter::namedFnValue(const std::string &name, Expr *e) {
 
 // `define lambda function(...) -> T: { ... }`: a captureless C++ lambda; the checker refuses a captured local, so the body sees its parameters and the globals
 Em Emitter::lambdaExpr(LambdaExpr *l) {
+	if (l->hasCaptures) unsup("a capture list `function<<...>>` (closures run in the VM only; remove the capture list or run it with ymm)", l->line, l->col);
 	TypeP ft = l->sty;
 	if (!ft || kindOf(ft) != K::FN || !l->retSty) unsup("lambda of type " + (ft ? ft->str() : std::string("?")), l->line, l->col);
 	if (l->isCached) checkCached(l->params, l->retSty, false, l->line, l->col);

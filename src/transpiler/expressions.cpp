@@ -598,6 +598,8 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 	}
 	case ExprType::LAMBDA: {
 		auto lambda = static_cast<LambdaExpr *>(e);
+		if (lambda->hasCaptures)
+			unsupportedAt("a capture list `function<<...>>` (closures run in the VM only; remove the capture list or run the program with ymm)", e->line, e->col);
 		// taken now: a lambda inside a default value or the body must not pick up this definition's name / Env
 		const std::string lamName = std::move(pendingLambdaName);
 		// a lambda in a top-level function starts in the Env its nested functions share, so it can call them by name (the VM's dynamic scope);

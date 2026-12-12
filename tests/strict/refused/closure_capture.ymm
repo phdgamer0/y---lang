@@ -1,0 +1,15 @@
+#mode=strict
+~ ruling 6: a capture list is typed; `@` writes the original, `$` copies it deeply, a plain name copies shallowly, `*` takes what the body uses
+define function main() -> None: {
+   let a: int = 10
+   let const b: list[int] = [1, 2]
+   let const f: function[(int) -> int] = define lambda function<<@a, $b>>(x: int) -> int: {
+      a = a + x
+      b.append(x)
+      return a + length(b)
+   }
+   println(f(1), a, b)
+   let const k: int = 3
+   define function inner<<*>>(const y: int) -> int: { return y * k }
+   println(inner(2))
+}

@@ -726,6 +726,23 @@ void Interpreter::registerBuiltins() {
 	}),
 		false);
 	// ======= INTROSPECTION =======
+	env->set("__closure", Value::Native([](const vector<Value> &args, int, int) { // `function<<a, @b>>(...)`: the compiler passes the function and the captured values
+		auto *t = static_cast<FunctionObject *>(args[0].ref.get());
+		auto *fo = new FunctionObject(t->params, t->returnType, t->defaultRetArgs, t->returnsConst, t->body, nullptr, t->isCached, t->chunk, t->returnsRef);
+		fo->returnSpec = t->returnSpec;
+		fo->defaultRetChunks = t->defaultRetChunks;
+		fo->name = t->name;
+		fo->owner = t->owner;
+		fo->module = t->module;
+		fo->origin = args[0].ref;
+		fo->captureSlots = t->captureSlots;
+		fo->captured.assign(args.begin() + 1, args.end());
+		Value v;
+		v.type = ValueType::FUNCTION;
+		v.ref = std::shared_ptr<HeapObject>(fo);
+		return v;
+	}),
+		false);
 	env->set("__istype", Value::Native([](const vector<Value> &args, int, int) { // `x is int`: the compiler rewrites it to this
 		return Value::Bool(ylang_tt::valueIsType(args[0], args[1].asString()));
 	}),

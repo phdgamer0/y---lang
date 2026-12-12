@@ -1,0 +1,43 @@
+warning[W0044 never-changed]: 's' is never changed
+ --> closures_capture_more.Y:5:8
+  |
+5 |    let s = define lambda function<<items, n>>(): { items[0].append(9) items.append([3]) n = n + 1 return n }
+  |        ^ only read
+  = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const s`
+5 ~    let const s = define lambda function<<items, n>>(): { items[0].append(9) items.append([3]) n = n + 1 return n }
+
+warning[W0044 never-changed]: 'd' is never changed
+ --> closures_capture_more.Y:7:8
+  |
+7 |    let d = define lambda function<<$*>>(): { items[0].append(7) return items }
+  |        ^ only read
+  = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const d`
+7 ~    let const d = define lambda function<<$*>>(): { items[0].append(7) return items }
+
+warning[W0044 never-changed]: 'e' is never changed
+ --> closures_capture_more.Y:9:8
+  |
+9 |    let e = define lambda function<<>>(x): { return x * 2 }
+  |        ^ only read
+  = help: a variable that is only read can be `let const e = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const e`
+9 ~    let const e = define lambda function<<>>(x): { return x * 2 }
+
+warning[W0001 unused-variable]: 'q' is never read
+  --> closures_capture_more.Y:14:8
+   |
+14 |    let q = 1
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_q`
+14 ~    let _q = 1
+
+warning: closures_capture_more.Y (4 warnings)
+6 6 [[1, 9, 9], [2]]
+[[1, 9, 9, 7], [2]] [[1, 9, 9], [2]]
+8
+5
+Program finished successfully in X seconds with code 0
+rc=0

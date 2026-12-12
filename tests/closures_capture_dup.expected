@@ -1,0 +1,17 @@
+warning[W0044 never-changed]: 'f' is never changed
+ --> closures_capture_dup.Y:4:8
+  |
+4 |    let f = define lambda function<<a>>(a): { return a }
+  |        ^ only read
+  = help: a variable that is only read can be `let const f = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const f`
+4 ~    let const f = define lambda function<<a>>(a): { return a }
+
+error[E0008 SyntaxError]: 'a' is both a parameter and a capture
+ --> closures_capture_dup.Y:4:36
+  |
+4 |    let f = define lambda function<<a>>(a): { return a }
+  |                                    ^
+
+error: could not compile closures_capture_dup.Y (1 error, 1 warning)
+rc=1

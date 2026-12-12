@@ -1,0 +1,22 @@
+warning[W0044 never-changed]: 'missing' is never changed
+ --> closures_capture_missing.Y:3:15
+  |
+3 |    try: { let missing = define lambda function<<nope>>(): { return nope } println(missing()) } catch NameError as e do: { println("missing:", e.message) }
+  |               ^^^^^^^ only read
+  = help: a variable that is only read can be `let const missing = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const missing`
+3 ~    try: { let const missing = define lambda function<<nope>>(): { return nope } println(missing()) } catch NameError as e do: { println("missing:", e.message) }
+
+warning[W0002 undefined-name]: 'nope' is not defined
+ --> closures_capture_missing.Y:3:49
+  |
+3 |    try: { let missing = define lambda function<<nope>>(): { return nope } println(missing()) } catch NameError as e do: { println("missing:", e.message) }
+  |                                                 ^^^^ not found in this scope
+  = help: did you mean 'None'?
+  = suggestion: rename it to `None`
+3 ~    try: { let missing = define lambda function<<None>>(): { return nope } println(missing()) } catch NameError as e do: { println("missing:", e.message) }
+
+warning: closures_capture_missing.Y (2 warnings)
+missing: Undefined variable 'nope'
+Program finished successfully in X seconds with code 0
+rc=0
