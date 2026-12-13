@@ -1,0 +1,40 @@
+warning[W0044 never-changed]: 's' is never changed
+ --> input_eof.Y:4:11
+  |
+4 |       let s = input("name? ")
+  |           ^ only read
+  = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const s`
+4 ~       let const s = input("name? ")
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> input_eof.Y:10:38
+   |
+10 |    try: { input() } catch IOError as e do: { println("also an IOError") }
+   |                                      ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+10 ~    try: { input() } catch IOError as _e do: { println("also an IOError") }
+
+warning[W0001 unused-variable]: 'r' is never read
+  --> input_eof.Y:11:8
+   |
+11 |    let r = input("x? ")
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_r`
+11 ~    let _r = input("x? ")
+
+warning: input_eof.Y (3 warnings)
+name? 
+EOFError caught: true
+also an IOError
+x? error[E0047 EOFError]: input ended: no more lines to read
+  --> input_eof.Y:11:12  in main()
+   |
+11 |    let r = input("x? ")
+   |            ^^^^^
+   = note: EOFError (code -3300300): input ended early
+
+Program crashed: error code -3300300, process exit status 1
+rc=1

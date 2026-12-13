@@ -1146,11 +1146,12 @@ void Interpreter::registerBuiltins() {
 		if (!args.empty())
 			prompt = valueToString(args[0]);
 		std::cout << prompt;
+		std::cout.flush();
 		if (std::cin.fail())
 			std::cin.clear();
 		string line;
 		if (!std::getline(std::cin, line))
-			return Value::None();
+			throw EOFError("input ended: no more lines to read", l, c);
 			if (args.size() > 1) {
 				ValueType targetType = args[1].type;
 				if (targetType == ValueType::INT) {

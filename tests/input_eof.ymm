@@ -1,0 +1,13 @@
+~ ruling 1 (2026-12-14): input prints the prompt, flushes it, and raises EOFError at end of input (stdin is /dev/null in tests/run.sh)
+define function main(): {
+   try: {
+      let s = input("name? ")
+      println("got", s)
+   } catch EOFError as e do: {
+      println()
+      println("EOFError caught:", e.__class_name__ === "EOFError")
+   }
+   try: { input() } catch IOError as e do: { println("also an IOError") }
+   let r = input("x? ")
+   println("not reached")
+}
