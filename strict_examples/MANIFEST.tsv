@@ -3284,7 +3284,7 @@ book/ch13/fs_append.ymm	strict	yes
 book/ch13/fs_closed.ymm	strict	yes	
 book/ch13/fs_methods.ymm	strict	yes	
 book/ch13/fs_safeopen.ymm	failed	no	checker: error[S0023 cannot-infer-type]: the type of 'f' cannot be inferred: the value is file | None
-book/ch13/fs_truncate.ymm	strict	no	argument of this type for a library call at 15:5
+book/ch13/fs_truncate.ymm	strict	no	argument of this type for a library call at 18:5
 book/ch13/g1.ymm	strict	no	list method sort on a list of lists or strings (the VM keeps the element objects) at 10:30
 book/ch13/g2.ymm	strict	no	argument of this type for a library call at 12:12
 book/ch13/g3.ymm	strict	yes	
