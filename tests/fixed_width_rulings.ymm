@@ -1,0 +1,32 @@
+~ no-compile: mixes unsigned and signed kinds (ymm -c refuses); a typed let from a plain int variable warns in a plain run
+~ ruling 14 (2026-12-14): uint64 + int64 is computed exactly and raises OverflowError when the result does not fit the left operand's type;
+~ `let x: uint8 = n` with n a plain int variable warns (literals do not; strict mode refuses it)
+define function main(): {
+   let const big: uint64 = 18446744073709551615u64
+   let const one: int64 = 1
+   let const neg: int64 = -5
+   let const small: uint64 = 10u64
+   let const m: int64 = 9223372036854775807
+   println(small + neg, typeof(small + neg))
+   println(neg + small, typeof(neg + small))
+   println(big + neg)
+   try: { println(m + small) } catch OverflowError as e do: { println("OverflowError int64 + uint64 (left int64):", e.message) }
+   println(small * one, small - one)
+   try: { println(big + one) } catch OverflowError as e do: { println("OverflowError uint64 + int64:", e.message) }
+   try: { println(small + int64(-11)) } catch OverflowError as e do: { println("OverflowError negative result:", e.message) }
+   try: { println(neg + big) } catch OverflowError as e do: { println("OverflowError int64 + uint64:", e.message) }
+   try: { println(int64(-1) * big) } catch OverflowError as e do: { println("OverflowError mul:", e.message) }
+   println(uint32(7) + int32(-2), typeof(uint32(7) + int32(-2)))
+
+   let n = 200
+   let const lit: uint8 = 200
+   let const neg_lit: int8 = -5
+   let const ok: uint8 = n
+   println(lit, neg_lit, ok, typeof(ok))
+   let c = 4
+   let const f: float32 = c
+   let const two: uint16 = 2 + 3
+   println(f, two)
+   let wide = 300
+   try: { let const bad: uint8 = wide println(bad) } catch Error as e do: { println(e.__class_name__) }
+}

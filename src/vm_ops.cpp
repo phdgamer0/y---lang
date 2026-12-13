@@ -1363,6 +1363,9 @@ Value floorToInt(double q) {
 
 int g_warnLine = 0, g_warnCol = 0; // where the VM is, for a warning raised below it with no position of its own (printWarning)
 Value EvaluateConstBinaryAt(int line, int col, TokenType op, const Value &a, const Value &b) {
+	struct Reset { // the position is only good while this operation runs
+		~Reset() { g_warnLine = g_warnCol = 0; }
+	} reset;
 	g_warnLine = line;
 	g_warnCol = col;
 	return EvaluateConstBinary(op, a, b);
@@ -2407,6 +2410,8 @@ const TypeSpec *enforceType(Value &v, const std::shared_ptr<TypeSpec> &spec, con
 	if (alt->base == ValueType::FLOAT && (v.type == ValueType::INT || v.type == ValueType::BIGINT))
 		v = Value::Float(v.asFloat()); // same widening as a float() param
 	else if (alt->base == ValueType::FIXED && v.type != ValueType::REFERENCE) {
+		if (spec->warnPlain && (v.type == ValueType::INT || v.type == ValueType::FLOAT) && !(v.fw & FW_LITERAL))
+			printWarning(RuntimeWarning(std::string("a plain ") + (v.type == ValueType::INT ? "int" : "float") + " variable is stored as " + fwName(alt->fw) + " without a cast: write " + fwName(alt->fw) + "(value) (strict mode requires one)", line, col));
 		v = toFixedKind(v, alt->fw);
 		v.fw &= ~FW_PROMOTE; // the destination's own declared type decides: it widens only when that type has a bigint in it
 		if (!spec->alts.empty() && hasBigintAlt(*spec) && !fwIsFloat(alt->fw))

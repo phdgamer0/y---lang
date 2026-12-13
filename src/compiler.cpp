@@ -365,8 +365,22 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 			hasDefault = true; // `let b: int(5)`: the declared default is the value
 		else
 			emitByte(OpCode::OP_NOTYPE, let->line, let->col);
-		if (let->spec && (let->value || hasDefault))
-			emitTypeCheck(let->spec, let->name, let->line, let->col);
+		if (let->spec && (let->value || hasDefault)) {
+			std::shared_ptr<TypeSpec> checkSpec = let->spec;
+			// ruling 14: `let x: uint8 = n` with n a plain int variable warns at run time (strict mode refuses it)
+			bool fixedTarget = checkSpec->base == ValueType::FIXED;
+			for (auto &alt : checkSpec->alts)
+				fixedTarget = fixedTarget || alt->base == ValueType::FIXED;
+			if (fixedTarget && let->value && !hasDefault && let->value->type != ExprType::NUMBER &&
+				 !(let->value->type == ExprType::BINARY && static_cast<BinExpr *>(let->value)->unary && static_cast<BinExpr *>(let->value)->right->type == ExprType::NUMBER)) {
+				Value folded;
+				if (!tryExtractConstant(let->value, folded)) {
+					checkSpec = std::make_shared<TypeSpec>(*let->spec);
+					checkSpec->warnPlain = true;
+				}
+			}
+			emitTypeCheck(checkSpec, let->name, let->line, let->col);
+		}
 		// `let a: int()` without a value: the declared type is enforced on assignment, so the first assignment may set it
 		const bool lockNow = let->isLocked && (let->value || hasDefault || !let->spec);
 		if (scopeDepth > 0) {
