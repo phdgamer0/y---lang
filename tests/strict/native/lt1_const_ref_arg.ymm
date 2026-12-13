@@ -1,0 +1,28 @@
+#mode=strict
+define function peek(@n: int) -> int: { return n * 2 }
+define function maybe(@n: int, flag: bool) -> int: {
+   if flag: { n = 100 }
+   return n + 1
+}
+define function grow(@n: int) -> None: { n += 1 }
+define function tag(@t: str) -> None: { t += "!" }
+define function half(@f: float) -> float: {
+   println("in half", f)
+   f = f / 2.0
+   return f
+}
+define function main() -> None: {
+   let const k : int = 5
+   let const s : str = "abc"
+   let const x : float = 3.0
+   println(peek(@k), peek(k), maybe(@k, false))
+   try: { maybe(@k, true) } catch ConstError as e do: { println("1", e.message) }
+   try: { grow(@k) } catch ConstError as e do: { println("2", e.message) }
+   try: { grow(k) } catch ConstError as e do: { println("3", e.message) }
+   try: { tag(@s) } catch ConstError as e do: { println("4", e.message) }
+   try: { half(@x) } catch ConstError as e do: { println("5", e.message) }
+   println(k, s, x)
+   let m : int = 1
+   grow(@m)
+   tag(@s)
+}

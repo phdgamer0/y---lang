@@ -170,6 +170,7 @@ struct ParamSpec {
 	int line = 0, col = 0; // where the name is written (strict mode points here)
 	bool written = false;  // `: T` was written (spec/type alone cannot tell `x` from `x: NoType`)
 	const SType *sty = nullptr; // strict files: the parameter's static type
+	bool constRefArg = false; // strict native (LT1): a copy of the function whose reference parameter is bound to a const variable: a write raises ConstError
 };
 // `function<<@a, $b, c, *>>(...)`: what a lambda or nested function takes from the scope that creates it, when it is created
 struct CaptureSpec {

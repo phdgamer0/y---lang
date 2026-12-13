@@ -2144,6 +2144,7 @@ public:
 		}
 		if (p.mode == CopyMode::REF) {
 			if (boxed) unsup("a reference parameter that is put in a list", line, col);
+			if (p.constRefArg) return "const " + t + " &v_" + p.name;
 			return t + " &v_" + p.name;
 		}
 		if (k == K::D || k == K::T || k == K::SE || k == K::FN || k == K::NM || k == K::U) return mut.count(p.name) ? t + " v_" + p.name : "const " + t + " &v_" + p.name;
@@ -2175,6 +2176,38 @@ public:
 		FnInfo fi = base;
 		fi.f = nf;
 		fi.cpp = base.cpp + "_r" + std::to_string(mask);
+		fi.params.clear();
+		fi.argNames.clear();
+		prepFn(fi);
+		if (funcFile.count(base.f)) funcFile[nf] = funcFile[base.f];
+		fns[nf] = fi;
+		variantF[key] = nf;
+		pendingVariants.push_back(nf);
+		return &fns[nf];
+	}
+	// LT1: the copy of a plain function whose reference parameters in `mask` are bound to a const variable of the caller: reads work, a write raises ConstError
+	FnInfo *constVariant(FnInfo &base, unsigned mask, int line, int col) {
+		auto key = std::make_pair((const FuncStmt *)base.f, 0x80000000u | mask);
+		auto it = variantF.find(key);
+		if (it != variantF.end()) return &fns[it->second];
+		if (base.cls || base.f->isCached || base.retRef || base.retElem >= 0 || base.f->returnsRef || base.f->hasCaptures || fwdRelease.count(base.f) || !base.f->defaultRetArgs.empty()) unsup("a const variable passed with @ (the VM raises ConstError)", line, col);
+		for (size_t i = 0; i < base.f->params.size() && i < 31; i++) if (mask & (1u << i)) {
+			const std::string &pn = base.f->params[i].name;
+			bool bad = false;
+			visitStmts(base.f->body, [&](Stmt *st) {
+				if (st->type == StmtType::ASSIGN) { auto *a = static_cast<AssignStmt *>(st); if (a->target->type == ExprType::VAR && static_cast<VarExpr *>(a->target)->name == pn && a->op != TokenType::ASSIGN) { Expr *r = a->value; if (!(r->type == ExprType::NUMBER || r->type == ExprType::STRING || r->type == ExprType::BOOL || r->type == ExprType::VAR)) bad = true; } }
+				if (st->type == StmtType::MULTI_ASSIGN || st->type == StmtType::FUNC) bad = true;
+			}, [&](Expr *x) {
+				if (x->type == ExprType::LAMBDA || x->type == ExprType::OWNERSHIP || x->type == ExprType::INC_DEC) bad = true;
+				if (x->type == ExprType::METHOD_CALL && static_cast<MethodCallExpr *>(x)->object->type == ExprType::VAR && static_cast<VarExpr *>(static_cast<MethodCallExpr *>(x)->object)->name == pn) bad = true;
+			});
+			if (bad) unsup("a const variable passed with @ to a parameter the function uses in another way than reading or assigning", line, col);
+		}
+		FuncStmt *nf = new FuncStmt(*base.f);
+		for (size_t i = 0; i < nf->params.size() && i < 31; i++) if (mask & (1u << i)) nf->params[i].constRefArg = true;
+		FnInfo fi = base;
+		fi.f = nf;
+		fi.cpp = base.cpp + "_c" + std::to_string(mask);
 		fi.params.clear();
 		fi.argNames.clear();
 		prepFn(fi);
@@ -2230,6 +2263,7 @@ public:
 			}
 			v.aliasOk = !p.isVariadic && !p.isKwargs && !bigT(p.sty);
 			v.viaRef = p.mode == CopyMode::REF;
+			v.constRef = p.constRefArg;
 			v.locked = p.mode == CopyMode::REF; // a reference parameter is the caller's variable: the VM words a failed store as for a locked variable
 			v.boxed = isCellKind(v.k) && boxedNames.count(p.name) && p.mode != CopyMode::REF;
 			if (bigT(p.sty)) { v.dyn = true; v.typedBig = true; prologue += "    ys::IOwn v_" + p.name + "(ys::to_bg(pi_" + p.name + "));\n"; }
@@ -3603,7 +3637,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		if (!vi) unsup("assignment to an unknown name", a->line, a->col);
 		K k = vi->k;
 		if (vi->constRef) { // S23
-			if (a->op != TokenType::ASSIGN) unsup("compound assignment to a const reference", a->line, a->col);
+			if (a->op != TokenType::ASSIGN && !(a->value->type == ExprType::NUMBER || a->value->type == ExprType::STRING || a->value->type == ExprType::BOOL || a->value->type == ExprType::VAR)) unsup("compound assignment to a const reference", a->line, a->col);
 			return "ys::raise(\"ConstError\", \"" + (vi->constMsg.empty() ? std::string("Cannot assign to const reference") : vi->constMsg) + "\", " + std::to_string(a->line) + ", " + std::to_string(a->col) + ")";
 		}
 		if (vi->eref && a->op != TokenType::ASSIGN) unsup("compound assignment to a reference that can die", a->line, a->col);
@@ -5976,7 +6010,7 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 					ar.ref = true;
 					continue;
 				}
-				if (constNames.count(static_cast<VarExpr *>(x)->name)) unsup("a const variable passed with @ (the VM raises ConstError)", line, col);
+				if (constNames.count(static_cast<VarExpr *>(x)->name) && !p.constRefArg) unsup("a const variable passed with @ (the VM raises ConstError)", line, col);
 				VarInfo *vi = find(static_cast<VarExpr *>(x)->name);
 				if (vi && vi->constRef) unsup("a const reference passed with @ (the VM raises ConstError)", line, col);
 				if (!vi || vi->k != ar.want) unsup("reference argument of another type", line, col);
@@ -6347,8 +6381,24 @@ Em Emitter::callExpr(CallExpr *c) {
 	case Resolved::UserFunction: case Resolved::ImportedFunction: {
 		auto it = fns.find(c->res->decl);
 		if (it == fns.end()) unsup("call of a function outside the file", c->line, c->col);
+		unsigned cmask = 0; // LT1: a const variable given to a plain scalar reference parameter
+		if (it->second.f && !refMask) for (size_t i = 0; i < c->args.size() && i < it->second.f->params.size() && i < 31; i++) {
+			Expr *x = c->args[i];
+			if (x->type == ExprType::OWNERSHIP) x = static_cast<OwnershipExpr *>(x)->expr;
+			const ParamSpec &pp = it->second.f->params[i];
+			if (pp.mode != CopyMode::REF || x->type != ExprType::VAR || !constNames.count(static_cast<VarExpr *>(x)->name)) continue;
+			K pk = kindOf(pp.sty);
+			auto bi = binds.find(static_cast<VarExpr *>(x)->name);
+			VarInfo *cv = find(static_cast<VarExpr *>(x)->name);
+			if (anyLambda || bi == binds.end() || bi->second.n != 1 || bi->second.odd || !bi->second.isConst || !cv || cv->constRef || cv->k != pk || !(pk == K::I || pk == K::F || pk == K::B || pk == K::S) || bigT(pp.sty) || pp.isVariadic || pp.isKwargs || cv->boxed || cv->dyn) unsup("a const variable passed with @ (the VM raises ConstError)", c->line, c->col);
+			cmask |= 1u << i;
+		}
 		if (refMask) {
 			FnInfo *v = refVariant(it->second, refMask, c->line, c->col);
+			return bindCall(*v, c->args, c->line, c->col, "", v->cpp, v->ret);
+		}
+		if (cmask) {
+			FnInfo *v = constVariant(it->second, cmask, c->line, c->col);
 			return bindCall(*v, c->args, c->line, c->col, "", v->cpp, v->ret);
 		}
 		return bindCall(it->second, c->args, c->line, c->col, "", it->second.cpp, it->second.ret);
