@@ -2222,6 +2222,7 @@ public:
 	}
 	std::string paramDecl(const ParamSpec &p, const std::set<std::string> &mut, int line, int col) {
 		K k = kindOf(p.sty);
+		if (k == K::N && p.sty && p.sty->k == TK::None && p.mode != CopyMode::REF && !p.isVariadic && !p.isKwargs) return "std::nullptr_t v_" + p.name; // LT2: a parameter of type None
 		if (k == K::X || k == K::N) unsup("parameter type " + (p.sty ? p.sty->str() : std::string("?")), line, col);
 		if ((p.isVariadic || p.isKwargs) && k != K::I && k != K::F && k != K::B && k != K::S) unsup("variadic parameter of type " + p.sty->str(), line, col);
 		if (p.isKwargs) {
@@ -2482,6 +2483,7 @@ public:
 			if (e.k == K::S && hasMember(wty, TK::Str)) return in("std::string", e.c);
 			unsup("conversion to a union of scalars", line, col);
 		}
+		if (want == K::N && e.k == K::NL) return "nullptr"; // LT2: the argument of a None parameter
 		if (want == K::O) {
 			if (e.k == K::O) return e.c;
 			if (e.k == K::NL) return "nullptr";
@@ -4381,6 +4383,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			return r;
 		}
 		if (!vi) unsup("name '" + v->name + "'", e->line, e->col);
+		if (vi->k == K::N && e->sty && e->sty->k == TK::None) return Em{"nullptr", K::NL}; // LT2
 		if (vi->eref) unsup("read of a reference that can die", e->line, e->col);
 		if (vi->k == K::X && errVars.count(v->name)) return Em{vi->cpp, K::ER};
 		if (vi->k == K::X) unsup("use of an error value", e->line, e->col);
