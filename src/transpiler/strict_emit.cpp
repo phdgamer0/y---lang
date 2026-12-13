@@ -3768,7 +3768,17 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			}
 			if (!nm) unsup("compound assignment on an object", a->line, a->col);
 			FnInfo *fi = dunderOn(tg->sty, nm);
-			if (!fi) unsup("compound assignment on an object whose class has no " + std::string(nm), a->line, a->col);
+			if (!fi) {
+				// LT1: no in-place method: `b += k` is `b = b + k` (the VM rebinds the variable to what __plus__ returns, probed)
+				const char *bn = a->op == TokenType::PLUS_EQ ? "__plus__" : a->op == TokenType::MINUS_EQ ? "__minus__" : a->op == TokenType::STAR_EQ ? "__times__" : a->op == TokenType::DIV_EQ ? "__divide__" : a->op == TokenType::FLOOR_DIV_EQ ? "__int_divide__" : a->op == TokenType::MOD_EQ ? "__modulo__" : "__power__";
+				FnInfo *bf = dunderOn(tg->sty, bn);
+				VarInfo *bv = tg->type == ExprType::VAR ? find(static_cast<VarExpr *>(tg)->name) : nullptr;
+				if (!bf || !bv || bv->boxed || bv->isAlias || bv->eref || bv->viaRef || bv->constRef || constNames.count(static_cast<VarExpr *>(tg)->name) || tg->sty->k != TK::Class || bf->ret != K::O || !bf->retTy || bf->retTy->k != TK::Class || bf->retTy->name != tg->sty->name || bf->wide)
+					unsup("compound assignment on an object whose class has no " + std::string(nm), a->line, a->col);
+				Em call = bindCall(*bf, {a->value}, a->line, a->col, bv->cpp, bf->cpp, bf->ret);
+				out += I + bv->cpp + " = " + call.c + ";\n";
+				return;
+			}
 			if (!simpleObj(tg)) unsup("compound assignment through a computed object", a->line, a->col);
 			Em call = bindCall(*fi, {a->value}, a->line, a->col, objRef(tg), fi->cpp, fi->ret);
 			out += I + dropOf(call) + ";\n";
