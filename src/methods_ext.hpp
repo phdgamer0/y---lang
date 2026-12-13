@@ -51,6 +51,9 @@ const XTable &extStringTable();
 const XTable &extDictTable();
 const XTable &extSetTable();
 const XTable &extNumberTable();
+const XTable &extFileTable(); // src/stdlib/filestream.cpp
+long long fileSizeOf(FileObject *f, int l, int c); // length(file)
+Value fileLines(FileObject *f, int l, int c);		 // for line in file
 const vector<string> &extMethodNames(const string &kind);
 bool extDispatch(Interpreter &in, MethodCallExpr *m, Value &target, bool constView, Value &out);
 

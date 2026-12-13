@@ -1,0 +1,66 @@
+~ FileStream.Path: an object around a file path. `/` joins, open and safe_open take it as well as a string.
+import FileStream
+import Os
+
+define function report(const label, const e): {
+   println(label, "->", e.__class_name__ + ":", e.message)
+}
+
+define function main(): {
+   let const dir = "fs_path_work"
+   if Os.Exists(".", dir): { Os.RmDir(dir, true) }
+   let const D = FileStream.Direction
+
+   ~ building and taking apart
+   let const p = FileStream.Path(dir) / "sub" / "report.final.txt"
+   println(p, "|", p.text(), "|", string(p))
+   println(p.name(), p.stem(), p.extension(), p.parent(), p.parts())
+   println(p.is_absolute(), p.absolute().is_absolute(), FileStream.Path("/usr/lib").is_absolute())
+   println(p.join("x", "y.txt"), FileStream.Path("a", "b", "c"), FileStream.Path())
+   println(dir / FileStream.Path("name.txt"))
+   println(p.with_name("other.md"), p.with_extension(".csv"), p.parent().parent())
+   println(FileStream.Path("a/b/../c/./d").normalize(), FileStream.Path("a/b/c").relative("a"))
+   println(FileStream.Path("a/./b") === "a/b", FileStream.Path("a/b") === FileStream.Path("a/c"), FileStream.Path("a") === 5)
+   try: { println(p / 5) } catch TypeError as e do: { report("join int", e) }
+   try: { p.Bogus() } catch Error as e do: { report("no method", e) }
+   try: { p.name(1) } catch Error as e do: { report("arguments", e) }
+
+   ~ what is on disk
+   println(p.exists(), p.parent().exists(), p.is_file(), p.is_dir(), p.is_symlink())
+   p.parent().make_dir()
+   println(p.parent().exists(), p.parent().is_dir(), p.parent().is_file())
+   let const f = FileStream.open(p, D.CREATE)
+   f.write("hello path")
+   f.close()
+   println(p.exists(), p.is_file(), p.size())
+   println("opened by Path:", FileStream.open(p).read(), "|", p.open(D.READ).read(), "|", FileStream.open(string(p)).path())
+   println("safe:", FileStream.safe_open(p).is_open(), FileStream.safe_open(FileStream.Path(dir) / "none.txt", "gone"), p.safe_open(0, D.READ).is_open())
+   println("safe on dir:", FileStream.Path(dir).safe_open("is a directory", D.READ))
+
+   ~ listing
+   (FileStream.Path(dir) / "b.txt").open(D.CREATE).close()
+   (FileStream.Path(dir) / "a.txt").open(D.CREATE).close()
+   let names = []
+   for entry in FileStream.Path(dir).list() do: { names.append(entry.name()) }
+   println(names)
+   try: { p.list() } catch IOError as e do: { report("list a file", e) }
+   try: { (FileStream.Path(dir) / "nodir").list() } catch FileNotFoundError as e do: { report("list missing", e) }
+
+   ~ canonical needs the file, normalize does not
+   println(FileStream.Path(dir + "/sub/../sub/report.final.txt").canonical() === FileStream.Path(dir + "/sub/report.final.txt").absolute())
+   try: { (FileStream.Path(dir) / "missing").canonical() } catch FileNotFoundError as e do: { report("canonical", e) }
+
+   ~ file operations on the path itself
+   let const q = FileStream.Path(dir) / "copy.txt"
+   println(p.copy_to(q), q.size(), p.copy_to(q), p.size())
+   try: { p.copy_to(q, false) } catch IOError as e do: { report("no overwrite", e) }
+   let const moved = q.move_to(FileStream.Path(dir) / "moved.txt")
+   println(moved, q.exists(), moved.exists())
+   moved.remove()
+   println(moved.exists())
+   try: { moved.remove() } catch FileNotFoundError as e do: { report("remove twice", e) }
+   try: { moved.size() } catch FileNotFoundError as e do: { report("size of missing", e) }
+   println(p.copy_to(FileStream.Path(dir)), (FileStream.Path(dir) / "report.final.txt").exists())
+
+   Os.RmDir(dir, true)
+}

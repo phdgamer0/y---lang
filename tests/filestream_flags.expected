@@ -1,0 +1,41 @@
+members: 1024 2048 3072 4096 8192 16384 32768
+members: 256 512 65536 131072 262144
+names: READ READ_WRITE BINARY NO_FOLLOW
+combine: true true
+legacy: old form false
+legacy names: true ["old form more"] None true true
+legacy missing -> FileNotFoundError: Cannot find or open file: fs_flags_work/nope.txt
+legacy safe: None fallback 7
+read:  true
+write on READ -> PermissionError: file was not opened for writing: fs_flags_work/a.txt
+clear on READ -> PermissionError: file was not opened for writing: fs_flags_work/a.txt
+read on WRITE -> PermissionError: file was not opened for reading: fs_flags_work/a.txt
+lines on WRITE -> PermissionError: file was not opened for reading: fs_flags_work/a.txt
+after write: written
+append: written + more
+truncate: 0 true
+no create -> FileNotFoundError: Cannot find or open file: fs_flags_work/b.txt
+created: fresh
+exclusive on existing -> IOError: cannot create 'fs_flags_work/b.txt': it already exists (Direction.EXCLUSIVE)
+no parents -> FileNotFoundError: cannot create 'fs_flags_work/x/y/z.txt': No such file or directory
+parents: deep
+a directory -> IOError: cannot open 'fs_flags_work/x': it is a directory
+two args: true true
+text: false
+safe flags: None none here
+safe ok: true
+safe exclusive: exists
+text and binary -> ValueError: FileStream.open(): Mode.TEXT and Mode.BINARY together
+follow and nofollow -> ValueError: FileStream.open(): PathOption.FOLLOW_SYMLINKS and PathOption.NO_FOLLOW together
+read and truncate -> ValueError: FileStream.open(): APPEND, TRUNCATE, CREATE and EXCLUSIVE need write access
+exclusive alone -> ValueError: FileStream.open(): Direction.EXCLUSIVE only means something together with Direction.CREATE
+parents alone -> ValueError: FileStream.open(): PathOption.CREATE_PARENTS only means something together with Direction.CREATE
+not a flag -> ValueError: FileStream.open() got 12345, which is not a flag or a combination of flags
+not a number -> TypeError: FileStream.open() flags must come from FileStream.Mode, Direction or PathOption, got string()
+safe bad combo -> ValueError: FileStream.safe_open(): Mode.TEXT and Mode.BINARY together
+no path -> MissingArgumentError: FileStream.open() is missing the argument 'path'
+path type -> TypeError: FileStream.open() needs a string or a Path for 'path', got int()
+follow: true
+no follow -> IOError: cannot open 'fs_flags_work/link.txt': it is a symbolic link (PathOption.NO_FOLLOW)
+Program finished successfully in X seconds with code 0
+rc=0

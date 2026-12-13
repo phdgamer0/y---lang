@@ -1518,6 +1518,14 @@ Use a folder you may write to, or change the permissions outside the program.
         Os.Make(".", "x.txt")
     }
 
+A file handle can also refuse by itself: one opened with FileStream.Direction.READ cannot be
+written ("file was not opened for writing"), one opened with WRITE cannot be read. Open it
+with READ_WRITE, or leave the direction out (read and write). Permissions of a file are read
+and changed with f.permissions() (a FileStream.Permission object: println shows rw-r--r--, to_octal()
+gives 0o644) and f.set_permissions(FileStream.Permission.OWNER_READ, ...), which also takes an octal
+number such as 0o644 or a Permission(0o644). Permission bits go from 0 to 0o7777 (the setuid, setgid and
+sticky bits are Permission.SETUID, SETGID and STICKY).
+
 To catch it: try: { ... } catch PermissionError as e do: { ... }
 Also caught by: IOError, RuntimeError, Error.
 )TXT"},
@@ -1543,7 +1551,7 @@ Test the result of input() for None before use:
 To catch it: try: { ... } catch EOFError as e do: { ... }
 Also caught by: IOError, RuntimeError, Error.
 )TXT"},
-		{"FileClosedError", R"TXT(FileClosedError means a file object was used after Close(). Every operation on the
+		{"FileClosedError", R"TXT(FileClosedError means a file object was used after close(). Every operation on the
 closed file raises it.
 
 Example:
@@ -1551,12 +1559,16 @@ Example:
     import Os
     define function main(): {
         Os.Make(".", "tmp_out.txt")
-        let f = FileStream.Open("tmp_out.txt")
-        f.Close()
-        f.Write("x")
+        let f = FileStream.open("tmp_out.txt")
+        f.close()
+        f.write("x")
     }
 
 ymm says: Cannot perform operation on closed file
+
+close() is optional: a file closes by itself when the last variable that holds it goes away
+(the end of the function that opened it, or the variable set to None). Only an explicit
+close(), or remove(), makes the handle unusable while it is still reachable.
 
 How to fix:
 Close the file after the last use, or open it again:
@@ -1564,9 +1576,9 @@ Close the file after the last use, or open it again:
     import Os
     define function main(): {
         Os.Make(".", "tmp_out.txt")
-        let f = FileStream.Open("tmp_out.txt")
-        f.Write("x")
-        f.Close()
+        let f = FileStream.open("tmp_out.txt")
+        f.write("x")
+        f.close()
     }
 
 To catch it: try: { ... } catch FileClosedError as e do: { ... }
@@ -2877,6 +2889,51 @@ change the object), stored in another variable, a list or a field, or returned. 
 that is not known to be read-only counts as a write too.
 
 False alarm: The check works without types. A name that starts with `_` is never reported.
+)TXT"},
+		{"removed-file-name", R"TXT(FileStream and its file handles used to have PascalCase names. They were renamed to
+snake_case like every other library name, and the old names were removed (no aliases):
+
+    FileStream.Open      -> FileStream.open
+    FileStream.SafeOpen  -> FileStream.safe_open
+    f.IsOpen() f.Write() f.Clear() f.Read() f.ReadLines() f.Close()
+                         -> f.is_open() f.write() f.clear() f.read() f.read_lines() f.close()
+
+Example:
+    import FileStream
+    define function main(): {
+        let f = FileStream.Open("notes.txt")
+        println(f.ReadLines())
+    }
+
+ymm says: 'Open' was renamed 'open'
+
+How to fix:
+Use the new name (`ymm fix file.ymm` applies it to FileStream.Open / SafeOpen calls and to the
+methods of variables that hold the result of FileStream.open(...)):
+    import FileStream
+    define function main(): {
+        let f = FileStream.open("notes.txt")
+        println(f.read_lines())
+    }
+A program that still runs the old name stops with an AttributeError (or an InvalidImportError
+for `import Open from FileStream`) whose help line names the new name.
+
+Two more changes came with the rename. safe_open takes the failure value first and the flags after
+it: FileStream.safe_open(path, fail, *flags) (a Path has path.safe_open(fail, *flags)). And write(x)
+and write_bytes(x) write at the current file position: 0 after open (the end for a file opened with
+Direction.APPEND, which always writes at the end), moved by reads and by seek(). Programs that open an
+existing file and write without seeking used to append; add Direction.APPEND to keep that. Reads
+follow the same position: read() and read_lines() start where the last read or write left the
+handle (they used to go back to 0 first); call rewind() before reading a handle again.
+
+The check goes by the type of the receiver, which ymm works out from the code (the strict checker
+infers it, also for files that are not strict): a handle from FileStream.open(...), from a function that
+returns one, from a list of handles or from a field that holds one. A value whose type is not known,
+and a class of your own with a method called Read or Write, are never reported.
+
+False alarm: none expected. The check stays silent when it cannot be sure: a file with a type
+problem of its own (a list of handles that also gets another object, a variable that changes type) is
+not checked, and the run-time AttributeError still names the new name.
 )TXT"},
 		{"negative-step-range", R"TXT(A literal range whose bounds make it empty: `5..1` goes from 5 up to 1 and has no
 elements, so a loop over it never runs. `..` excludes the end, `...` includes it.

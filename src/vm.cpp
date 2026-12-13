@@ -56,6 +56,7 @@ static std::string replRepr(const Value &v) {
 }
 
 bool isMethodName(const string &name); // methods.cpp
+string removedFileName(const string &name); // stdlib/filestream.cpp: the snake_case name that replaced a PascalCase FileStream / file name, or ""
 
 // AttributeError with a "did you mean" over the fields and methods the object does have
 static LangError noAttribute(const string &what, const string &name, ClassObject *cls, InstanceObject *inst, int line, int col) {
@@ -71,7 +72,10 @@ static LangError noAttribute(const string &what, const string &name, ClassObject
 	}
 	LangError err = AttributeError(what + " has no attribute '" + name + "'", line, col);
 	string guess = closestMatch(name, names);
-	if (!guess.empty())
+	string renamed = cls->name == "FileStream" ? removedFileName(name) : "";
+	if (!renamed.empty())
+		err.help("'" + name + "' was renamed '" + renamed + "'");
+	else if (!guess.empty())
 		err.help("did you mean '" + guess + "'?");
 	return err;
 }
@@ -1914,7 +1918,9 @@ void VM::run(Chunk &chunk) {
 										for (auto &kv : static_cast<DictObject *>(moduleResult.ref.get())->items)
 											names.push_back(kv.first.asString());
 										string near = closestMatch(key, names);
-										if (!near.empty())
+										if (libName == "FileStream" && !removedFileName(key).empty())
+											err.help("'" + key + "' was renamed '" + removedFileName(key) + "'");
+										else if (!near.empty())
 											err.help("did you mean '" + near + "'?");
 									}
 									throw err;

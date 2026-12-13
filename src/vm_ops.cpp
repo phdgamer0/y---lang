@@ -2,6 +2,7 @@
 #include "ylang/diagnostics.hpp"
 #include <cstdlib>
 #include <unistd.h>
+Value fileLines(FileObject *f, int l, int c); // src/stdlib/filestream.cpp
 
 void VM::markChunk(Chunk *c) {
 	if (!c)
@@ -907,6 +908,8 @@ Value VM::prepareIterable(Value collection, int line, int col) {
 		if (collection.type == ValueType::REFERENCE) {
 			return *(collection.get_ptr_safe());
 		}
+		if (collection.type == ValueType::FILE) // `for line in f`
+			return fileLines(static_cast<FileObject *>(collection.ref.get()), line, col);
 		auto list = std::make_shared<ListObject>();
 		if (collection.type == ValueType::DICT) {
 			auto *dict = static_cast<DictObject *>(collection.ref.get());

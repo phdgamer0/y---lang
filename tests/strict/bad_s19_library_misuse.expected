@@ -4,14 +4,14 @@ error[S0020 no-such-member]: a file has no method 'Nope'
 9 |    f.Nope()
   |      ^^^^ no such method
 
-error[S0019 bad-call]: wrong number of arguments for file.Write(): got 0 on a file
+error[S0019 bad-call]: wrong number of arguments for file.write(): got 0 on a file
   --> bad_s19_library_misuse.Y:10:5
    |
-10 |    f.Write()
+10 |    f.write()
    |     ^
    = help: the signatures are:
-  file.Write(any) -> None
-  file.Write(any, bool) -> None
+  file.write(any) -> None
+  file.write(any, bool) -> None
 
 error[S0028 overload-resolution]: no signature of Regex.match takes (int, str)
   --> bad_s19_library_misuse.Y:11:17

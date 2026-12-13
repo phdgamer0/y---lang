@@ -142,6 +142,7 @@ set(CORE_SOURCES
     src/vm_ops.cpp
     src/stdlib/builtins.cpp
     src/stdlib/events.cpp
+    src/stdlib/filestream.cpp
     src/stdlib/ffi.cpp
     src/stdlib/io.cpp
     src/stdlib/math.cpp

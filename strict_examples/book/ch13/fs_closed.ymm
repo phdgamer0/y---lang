@@ -5,13 +5,13 @@ import Os
 define function main() -> None: {
    Os.MkDir("/tmp/ymm_ch13b")
    Os.Make("/tmp/ymm_ch13b", "a.txt")
-   let f := FileStream.Open("/tmp/ymm_ch13b/a.txt")
-   f.Write("x")
-   f.Close()
-   println(f.IsOpen())
-   try: { f.Write("y") } catch FileClosedError as e do: { println(e.message, e.code) }
-   try: { println(f.Read()) } catch Error as e do: { println(e.message) }
-   f.Close()
+   let f := FileStream.open("/tmp/ymm_ch13b/a.txt")
+   f.write("x")
+   f.close()
+   println(f.is_open())
+   try: { f.write("y") } catch FileClosedError as e do: { println(e.message, e.code) }
+   try: { println(f.read()) } catch Error as e do: { println(e.message) }
+   f.close()
    println("closed twice, no error")
    Os.RmDir("/tmp/ymm_ch13b", true)
 }

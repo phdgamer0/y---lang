@@ -98,6 +98,14 @@ if [ "$(cat "$fixdir/f.ymm")" != "$(printf 'define function main(): {\n   let co
 	echo "FAIL fix: unexpected result:"; cat "$fixdir/f.ymm"; fail=$((fail + 1))
 else pass=$((pass + 1)); fi
 rm -rf "$fixdir"
+# removed-file-name (W0045) goes by the inferred type of the receiver: handles from functions, lists and fields get it, a user class
+# with Read / Write / Open never does, and a file whose types are broken (a list of files that also gets a user object) is left alone
+cp "$here/lint/removed_file_name.ymm" "$here/lint/removed_file_name_mixed.ymm" "$work/"
+got="$($to "$ymm" fix --dry-run removed_file_name.ymm 2>&1 | grep removed-file-name | sed 's/^removed_file_name.ymm://' | sort -n)"
+mixed="$($to "$ymm" fix --dry-run removed_file_name_mixed.ymm 2>&1)"
+if [ "$got" != "$(norm < "$here/lint/removed_file_name.expected")" ] || [ "$mixed" != "removed_file_name_mixed.ymm: nothing to fix" ]; then
+	echo "FAIL removed-file-name lint:"; echo "$got"; echo "$mixed"; fail=$((fail + 1))
+else pass=$((pass + 1)); fi
 # the REPL: no -> None after print, strings quoted, `x +` continues on the next line
 repl="$(printf 'let x = 5\nprintln("hi")\n"s"\nx +\n3\nexit\n' | $to "$ymm" 2>&1 | tail -n +5)"
 if [ "$repl" != "$(printf 'hi\n-> "s"\n-> 8\nExiting the interactive shell...')" ]; then

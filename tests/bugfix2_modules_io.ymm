@@ -14,14 +14,15 @@ define function main(): {
    Os.Make("bugfix2_io_dir", "a.txt")
    try: { Os.RmDir("bugfix2_io_dir/a.txt") } catch IOError as e do: { println("IOError", Os.IsFile("bugfix2_io_dir/a.txt")) }
    try: { Os.Remove("bugfix2_io_dir") } catch IOError as e do: { println("IOError", Os.IsDir("bugfix2_io_dir")) }
-   let f = FileStream.Open("bugfix2_io_dir/a.txt")
-   try: { f.ReadLines("x") } catch TypeError as e do: { println("TypeError", e.message) }
-   try: { f.Write("a", "b") } catch TypeError as e do: { println("TypeError", e.message) }
-   f.Write("a", true)
-   println(f.ReadLines(true))
-   f.Close()
-   f.Close()
-   println(f.IsOpen())
+   let f = FileStream.open("bugfix2_io_dir/a.txt")
+   try: { f.read_lines("x") } catch TypeError as e do: { println("TypeError", e.message) }
+   try: { f.write("a", "b") } catch TypeError as e do: { println("TypeError", e.message) }
+   f.write("a", true)
+   f.rewind()
+   println(f.read_lines(true))
+   f.close()
+   f.close()
+   println(f.is_open())
    Os.RmDir("bugfix2_io_dir", true)
    try: { Regex.match("*", "x") } catch Error as e do: { println(e.message) }
    let q = Quiet()

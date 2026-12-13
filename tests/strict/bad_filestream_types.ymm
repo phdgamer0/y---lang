@@ -1,0 +1,25 @@
+#mode=strict
+~ the written types file, Path and Permission are checked like any other type
+import FileStream
+
+define function name_of(p: Path) -> str: {
+   return p.name()
+}
+
+define function bits(p: Permission) -> int: {
+   return p.to_int()
+}
+
+define function open_one(p: Path) -> file: {
+   return FileStream.open(p, FileStream.Direction.CREATE)
+}
+
+define function main() -> None: {
+   let const p: Path = FileStream.Path("x.txt")
+   println(name_of("x.txt"))
+   println(bits(p))
+   let const f: Path = open_one(p)
+   let const hs: list[file] = [p]
+   let const q: Permission = 0o644
+   println(f, hs, q)
+}

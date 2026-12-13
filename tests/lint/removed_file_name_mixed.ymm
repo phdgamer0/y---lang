@@ -1,0 +1,18 @@
+~ fixture of tests/run.sh: no removed-file-name lint here. The list is typed as files, but a user object is added to it,
+~ so the types of this file are no promise about the run and the lint stays silent (the runtime message covers it).
+import FileStream
+
+define class Doc: {
+   #public:
+      define function Read(): {
+         return "read"
+      }
+   #private:
+   #protected:
+}
+
+define function main(): {
+   let xs = [FileStream.open("a.tmp")]
+   xs.append(Doc())
+   xs[1].Read()
+}

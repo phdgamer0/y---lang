@@ -1,0 +1,13 @@
+strict_fs_proto_work/data.bin data.bin .bin strict_fs_proto_work ["strict_fs_proto_work", "data.bin"]
+4 4 4 4 true
+0 hi x None true
+line: hi
+line: x
+2 [10, 120] 
+2 strict_fs_proto_work/data.bin true
+rw-r----- true READ 0o640 rw-r--r--
+strict_fs_proto_work/copy.bin 2 true true false
+true true fallback
+[Path("strict_fs_proto_work/copy.bin"), Path("strict_fs_proto_work/data.bin")] 2
+Program finished successfully in X seconds with code 0
+rc=0

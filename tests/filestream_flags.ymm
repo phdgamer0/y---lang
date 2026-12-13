@@ -1,0 +1,111 @@
+~ FileStream flags: Mode, Direction and PathOption members are plain ints that combine with ||.
+~ The old one-argument open / safe_open keep their behaviour.
+import FileStream
+import Os
+import System
+
+define function report(const label, const e): {
+   println(label, "->", e.__class_name__ + ":", e.message)
+}
+
+define function main(): {
+   let dir = "fs_flags_work"
+   if Os.Exists(".", dir): { Os.RmDir(dir, true) }
+   Os.MkDir(dir)
+   let a = dir + "/a.txt"
+   let D = FileStream.Direction
+   let M = FileStream.Mode
+   let P = FileStream.PathOption
+
+   println("members:", D.READ, D.WRITE, D.READ_WRITE, D.APPEND, D.CREATE, D.TRUNCATE, D.EXCLUSIVE)
+   println("members:", M.TEXT, M.BINARY, P.FOLLOW_SYMLINKS, P.NO_FOLLOW, P.CREATE_PARENTS)
+   println("names:", D.name(D.READ), D.name(D.READ_WRITE), M.name(M.BINARY), P.name(P.NO_FOLLOW))
+   println("combine:", ((D.READ || M.BINARY) && D.READ) === D.READ, D.READ_WRITE === (D.READ || D.WRITE))
+
+   ~ the old forms
+   Os.Make(dir, "a.txt")
+   let f = FileStream.open(a)
+   f.write("old form")
+   f.rewind()
+   println("legacy:", f.read(), f.is_binary())
+   f.write(" more")
+   f.rewind()
+   println("legacy names:", f.is_open(), f.read_lines(), f.clear(), f.read() === "", f.is_open())
+   f.close()
+   try: { println("legacy missing", "->", FileStream.open(dir + "/nope.txt")) } catch Error as e do: { report("legacy missing", e) }
+   println("legacy safe:", FileStream.safe_open(dir + "/nope.txt"), FileStream.safe_open(dir + "/nope.txt", "fallback"), FileStream.safe_open(dir + "/nope.txt", 7))
+
+   ~ READ: reading only
+   let r = FileStream.open(a, D.READ)
+   println("read:", r.read(), r.flags() === D.READ)
+   try: { println("write on READ", "->", r.write("x")) } catch Error as e do: { report("write on READ", e) }
+   try: { println("clear on READ", "->", r.clear()) } catch Error as e do: { report("clear on READ", e) }
+   r.close()
+
+   ~ WRITE: writing only
+   let w = FileStream.open(a, D.WRITE, D.TRUNCATE)
+   w.write("written")
+   try: { println("read on WRITE", "->", w.read()) } catch Error as e do: { report("read on WRITE", e) }
+   try: { println("lines on WRITE", "->", w.read_lines()) } catch Error as e do: { report("lines on WRITE", e) }
+   w.close()
+   println("after write:", FileStream.open(a).read())
+
+   ~ APPEND keeps the old text, TRUNCATE drops it
+   let ap = FileStream.open(a, D.APPEND)
+   ap.write(" + more")
+   ap.close()
+   println("append:", FileStream.open(a).read())
+   let t = FileStream.open(a, D.TRUNCATE)
+   println("truncate:", length(t), t.read() === "")
+   t.close()
+
+   ~ CREATE, EXCLUSIVE, CREATE_PARENTS
+   let b = dir + "/b.txt"
+   try: { println("no create", "->", FileStream.open(b, D.READ_WRITE)) } catch Error as e do: { report("no create", e) }
+   let c = FileStream.open(b, D.CREATE)
+   c.write("fresh")
+   c.close()
+   println("created:", FileStream.open(b).read())
+   try: { println("exclusive on existing", "->", FileStream.open(b, D.CREATE, D.EXCLUSIVE)) } catch Error as e do: { report("exclusive on existing", e) }
+   let deep = dir + "/x/y/z.txt"
+   try: { println("no parents", "->", FileStream.open(deep, D.CREATE)) } catch Error as e do: { report("no parents", e) }
+   let z = FileStream.open(deep, D.CREATE, P.CREATE_PARENTS)
+   z.write("deep")
+   z.close()
+   println("parents:", FileStream.open(deep).read())
+   try: { println("a directory", "->", FileStream.open(dir + "/x", D.READ)) } catch Error as e do: { report("a directory", e) }
+
+   ~ several flag arguments are or-ed too
+   let two = FileStream.open(a, D.READ, M.BINARY)
+   println("two args:", two.is_binary(), two.flags() === (D.READ || M.BINARY))
+   two.close()
+   let txt = FileStream.open(a, M.TEXT)
+   println("text:", txt.is_binary())
+   txt.close()
+
+   ~ safe_open with flags: the failure value comes first, then the flags
+   println("safe flags:", FileStream.safe_open(dir + "/gone.txt", None, D.READ), FileStream.safe_open(dir + "/gone.txt", "none here", D.READ))
+   println("safe ok:", FileStream.safe_open(a, "unused", D.READ).is_open())
+   println("safe exclusive:", FileStream.safe_open(b, "exists", D.CREATE, D.EXCLUSIVE))
+
+   ~ contradicting or wrong flags are programming errors: safe_open raises them too
+   try: { println("text and binary", "->", FileStream.open(a, M.TEXT, M.BINARY)) } catch Error as e do: { report("text and binary", e) }
+   try: { println("follow and nofollow", "->", FileStream.open(a, P.FOLLOW_SYMLINKS, P.NO_FOLLOW)) } catch Error as e do: { report("follow and nofollow", e) }
+   try: { println("read and truncate", "->", FileStream.open(a, D.READ, D.TRUNCATE)) } catch Error as e do: { report("read and truncate", e) }
+   try: { println("exclusive alone", "->", FileStream.open(a, D.EXCLUSIVE)) } catch Error as e do: { report("exclusive alone", e) }
+   try: { println("parents alone", "->", FileStream.open(a, P.CREATE_PARENTS)) } catch Error as e do: { report("parents alone", e) }
+   try: { println("not a flag", "->", FileStream.open(a, 12345)) } catch Error as e do: { report("not a flag", e) }
+   try: { println("not a number", "->", FileStream.open(a, "r")) } catch Error as e do: { report("not a number", e) }
+   try: { println("safe bad combo", "->", FileStream.safe_open(a, "x", M.TEXT, M.BINARY)) } catch Error as e do: { report("safe bad combo", e) }
+   try: { println("no path", "->", FileStream.open()) } catch Error as e do: { report("no path", e) }
+   try: { println("path type", "->", FileStream.open(5)) } catch Error as e do: { report("path type", e) }
+
+   ~ NO_FOLLOW refuses a symbolic link (where the platform has them)
+   if System.Platform() !== "windows": {
+      Os.Console("ln -s a.txt " + dir + "/link.txt")
+      println("follow:", FileStream.open(dir + "/link.txt", D.READ).is_open())
+      try: { println("no follow", "->", FileStream.open(dir + "/link.txt", D.READ, P.NO_FOLLOW)) } catch Error as e do: { report("no follow", e) }
+   }
+
+   Os.RmDir(dir, true)
+}

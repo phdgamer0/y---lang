@@ -824,6 +824,13 @@ static const char *inplaceFor(TokenType op) {
 // operator on a class operand: __plus__ on the left, or __r_plus__ on the right when the left is not a class
 TypeP StrictTc::magicBinary(TokenType op, TypeP L, TypeP R, BinExpr *node, bool *handled, bool inplace) {
 	*handled = false;
+	if (op == TokenType::SLASH && !inplace) { // FileStream.Path: `path / "name"`, `"dir" / path`, `path / path`
+		auto isPath = [](TypeP t) { return t->k == TK::Class && t->name == "path"; };
+		if ((isPath(L) && (isPath(R) || R->k == TK::Str)) || (L->k == TK::Str && isPath(R))) {
+			*handled = true;
+			return tClass("path");
+		}
+	}
 	const char *d = dunderFor(op);
 	std::string base = d ? std::string(d).substr(2) : "";
 	auto pick = [&](const std::string &cls, const std::string &name, TypeP arg, Resolved::Kind kind) -> TypeP {

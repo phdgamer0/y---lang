@@ -3,6 +3,7 @@
 #define YLANG_STRICT_TYPES_HPP
 #include "ast.hpp"
 #include <functional>
+#include <map>
 #include "diagnostics.hpp"
 
 // Stage S2 of `#mode=strict` (docs/strict-mode-log-s2.md): the static types of a strict file.
@@ -58,6 +59,7 @@ struct StrictOptions {
 	bool dump = false;
 	std::string *dumpOut = nullptr; // when set: filled with the type dump
 	std::vector<std::string> knownBuiltins; // the global names of the interpreter (built-in functions and classes)
+	const std::map<const FuncStmt *, const SType *> *inferredReturns = nullptr; // the linter's second pass: the result type of functions written without `-> T`
 };
 
 // The type checker. Returns every error of the file, sorted by position. On success every Expr has `sty` set.

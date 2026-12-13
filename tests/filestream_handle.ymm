@@ -1,0 +1,234 @@
+~ methods of the file handle: Seek, Tell, Size, ReadLine, ReadBytes, WriteBytes, Truncate, Flush, iteration,
+~ length(file), Permissions, ModifiedTime, CopyTo, MoveTo, Remove, and closing (explicit or when the last reference dies).
+import FileStream
+import Os
+import System
+
+define function report(const label, const e): {
+   println(label, "->", e.__class_name__ + ":", e.message)
+}
+
+define function write_and_forget(const path): {
+   let h = FileStream.open(path, FileStream.Direction.CREATE)
+   h.write_bytes("buffered but never flushed or closed")
+}
+
+define function main(): {
+   let const dir = "fs_handle_work"
+   if Os.Exists(".", dir): { Os.RmDir(dir, true) }
+   Os.MkDir(dir)
+   let const a = dir + "/a.txt"
+   let const D = FileStream.Direction
+   let const W = FileStream.Whence
+
+   let f = FileStream.open(a, D.CREATE, D.TRUNCATE)
+   println("write:", f.write_bytes("one\ntwo\r\nthree"), f.tell(), f.size(), length(f))
+   println("whence:", W.START, W.CURRENT, W.END)
+
+   ~ Seek and Tell
+   println("seek:", f.seek(4), f.tell(), f.read_line(), f.tell())
+   println("seek end:", f.seek(-5, W.END), f.read_line(), f.read_line(), f.eof())
+   println("seek cur:", f.seek(1), f.seek(2, W.CURRENT), f.seek(-1, W.CURRENT), f.tell())
+   println("rewind:", f.rewind(), f.tell(), f.eof())
+   try: { f.seek(-1) } catch ValueError as e do: { report("seek before start", e) }
+   try: { f.seek(0, 7) } catch ValueError as e do: { report("bad whence", e) }
+   try: { f.seek("x") } catch TypeError as e do: { report("seek type", e) }
+
+   ~ ReadLine: None at the end, "\r" dropped, keep adds the newline back
+   f.rewind()
+   let line = f.read_line()
+   while line !== None do: {
+      println("line:", line, length(line))
+      line = f.read_line()
+   }
+   f.rewind()
+   println("keep:", f.read_line(true), f.read_line(true), f.read_line(true), f.read_line(true))
+
+   ~ iteration reads from the current position to the end
+   f.seek(4)
+   for const l in f do: { println("for:", l) }
+   for l in f do: { println("never") }
+   f.rewind()
+   let count = 0
+   for l in f do: { count += 1 }
+   println("lines:", count)
+
+   ~ bytes
+   f.rewind()
+   println("bytes:", f.read_bytes(3), f.read_bytes(0), f.tell())
+   println("rest:", length(f.read_bytes()), f.read_bytes(5), f.read_bytes())
+   f.seek(0, W.END)
+   println("write list:", f.write_bytes([33, 34, 255, 0]), f.size())
+   f.seek(-4, W.END)
+   println("read back:", f.read_bytes(10))
+   f.rewind()
+   println("raw:", f.read_raw(3), f.read_raw(0) === "", length(f.read_raw()), f.read_raw(4) === "")
+   f.seek(-4, W.END)
+   println("raw bytes:", length(f.read_raw(10)))
+   f.seek(0, W.END)
+   try: { f.read_raw(-1) } catch ValueError as e do: { report("negative count", e) }
+   try: { f.read_bytes(-1) } catch ValueError as e do: { report("negative bytes", e) }
+   try: { f.write_bytes([256]) } catch ValueError as e do: { report("byte range", e) }
+   try: { f.write_bytes(["a"]) } catch TypeError as e do: { report("byte type", e) }
+   try: { f.write_bytes(5) } catch TypeError as e do: { report("bytes type", e) }
+
+   ~ writing in the middle
+   f.seek(0)
+   f.write_bytes("ONE")
+   f.seek(0)
+   println("overwrite:", f.read_line())
+
+   ~ Truncate and Flush
+   f.truncate(7)
+   println("truncate:", f.size(), f.flush(), f.seek(0), f.read() === "ONE\ntwo")
+   f.truncate()
+   println("truncate all:", length(f))
+   try: { f.truncate(-1) } catch ValueError as e do: { report("negative size", e) }
+   f.close()
+
+   ~ a handle opened for reading cannot change the file
+   let const r = FileStream.open(a, D.READ)
+   try: { r.write_bytes("x") } catch PermissionError as e do: { report("write bytes on READ", e) }
+   try: { r.truncate() } catch PermissionError as e do: { report("truncate on READ", e) }
+   println("path:", r.path(), r.path().name(), r.flags() === D.READ)
+   r.close()
+
+   ~ Permissions: a Permission object; set/add/remove take Permissions, octal ints or constants
+   if System.Platform() !== "windows": {
+      let const g = FileStream.open(a)
+      let const P = FileStream.Permission
+      g.set_permissions(P.OWNER_READ, P.OWNER_WRITE, P.GROUP_READ)
+      println("perm:", g.permissions() === 0o640, g.permissions() === P.OWNER_READ.add(P.OWNER_WRITE, P.GROUP_READ), g.permissions().to_octal())
+      g.set_permissions(0o600)
+      g.add_permissions(P.GROUP_READ)
+      println("add:", g.permissions() === 0o640, g.permissions().to_string(), g.permissions().to_int())
+      g.remove_permissions(P.GROUP_READ, P.OWNER_WRITE)
+      println("remove:", g.permissions() === P.OWNER_READ, g.permissions())
+      g.set_permissions(FileStream.Permission(0o754))
+      println("object:", g.permissions(), g.permissions().to_octal())
+      try: { g.set_permissions(0o10000) } catch ValueError as e do: { report("too many bits", e) }
+      try: { g.set_permissions("rw") } catch TypeError as e do: { report("perm type", e) }
+      g.set_permissions(P.ALL)
+      g.set_permissions(0o2750)
+      println("on disk:", g.permissions(), g.permissions().to_octal(), g.permissions().has(P.SETGID))
+      g.set_permissions(P.ALL)
+      println("owner ids:", g.owner_id() >= 0, g.group_id() >= 0, g.owner_id() === g.path().owner_id(), typeof(g.owner_id()))
+      g.set_owner(g.owner_id())
+      g.set_owner(g.owner_id(), g.group_id())
+      try: { g.set_owner(-1) } catch ValueError as e do: { report("owner negative", e) }
+      try: { g.set_owner("me") } catch TypeError as e do: { report("owner type", e) }
+      g.close()
+   }
+
+   ~ The Permission object itself
+   let const Q = FileStream.Permission
+   let pm = Q(0o640)
+   println("pm:", pm, pm.to_octal(), pm.to_int(), pm === 0o640, pm === Q(0o640), pm !== Q.ALL, pm.__class_name__)
+   println("who:", pm.owner_can_read(), pm.owner_can_write(), pm.owner_can_exec(), pm.group_can_read(), pm.group_can_write(), pm.others_can_read())
+   println("has:", pm.has(Q.OWNER_READ), pm.has(Q.OWNER_READ, Q.GROUP_WRITE), pm.add(Q.OTHERS_ALL), pm.remove(Q.OWNER_ALL), pm)
+   println("consts:", Q.ALL, Q.NONE, Q.OWNER_EXEC, Q.GROUP_ALL.to_octal(), Q().to_int())
+   try: { Q(0o10000) } catch ValueError as e do: { report("perm range", e) }
+   try: { Q(-1) } catch ValueError as e do: { report("perm negative", e) }
+   try: { Q("x") } catch TypeError as e do: { report("perm ctor type", e) }
+   let sp = Q.SETUID.add(Q.OWNER_ALL, Q.GROUP_READ, Q.GROUP_EXEC, Q.OTHERS_READ, Q.OTHERS_EXEC)
+   println("special:", sp, sp.to_octal(), Q(0o2644), Q(0o4644), Q(0o1777), Q(0o1776), Q(0o7000), Q(0o7777), Q.STICKY.to_octal(), Q.SETGID.to_int())
+   println("special has:", sp.has(Q.SETUID), sp.has(Q.SETGID), sp.remove(Q.SETUID) === 0o755)
+
+   ~ write(x) and write_bytes(x) write at the current position (0 on open); APPEND starts at the end and always writes there
+   let const wpath = dir + "/w.txt"
+   let w = FileStream.open(wpath, D.CREATE, D.TRUNCATE)
+   w.write("hello world")
+   w.write("!")
+   w.rewind()
+   println("append first:", w.read())
+   w.seek(0)
+   w.write("J")
+   w.seek(6)
+   w.write("W")
+   w.rewind()
+   println("at position:", w.read(), w.tell())
+   w.seek(0, W.END)
+   w.write("?")
+   w.rewind()
+   println("after seek:", w.read())
+   w.close()
+   let ap = FileStream.open(wpath, D.APPEND)
+   ap.seek(0)
+   ap.write("+")
+   ap.rewind()
+   println("APPEND:", ap.read())
+   ap.close()
+   let ov = FileStream.open(wpath)
+   ov.write("YY")
+   ov.write_bytes("zz")
+   let const ovt = ov.tell()
+   ov.rewind()
+   println("fresh handle overwrites:", ovt, ov.read())
+   ov.close()
+   let ln = FileStream.open(dir + "/l.txt", D.CREATE, D.TRUNCATE)
+   ln.write("ab\ncd\nef\n")
+   ln.seek(0)
+   println("after read_line:", ln.read_line(), ln.tell())
+   ln.write("##")
+   ln.rewind()
+   println("write after read_line:", ln.read())
+   ln.close()
+   let ap2 = FileStream.open(wpath, D.APPEND)
+   println("APPEND starts at the end:", ap2.tell(), ap2.size())
+   ap2.write("1")
+   ap2.write_bytes("2")
+   ap2.rewind()
+   println("APPEND write and write_bytes:", ap2.read(), ap2.tell())
+   ap2.close()
+   let rp = FileStream.open(wpath)
+   rp.write("A", true)
+   rp.write("B")
+   rp.rewind()
+   println("replace then write:", rp.read())
+   rp.close()
+
+   ~ times
+   let const h = FileStream.open(a)
+   h.set_modified_time(1000000000)
+   println("mtime:", h.modified_time() > 999999990 and h.modified_time() < 1000000010)
+   h.write_bytes("x")
+   h.flush()
+   println("newer:", h.modified_time() > 1000000010)
+
+   ~ copy and move
+   let const copy = h.copy_to(dir + "/copy.txt")
+   println("copy:", copy, copy.size() === h.size(), copy.exists())
+   Os.MkDir(dir + "/into")
+   println("copy into dir:", h.copy_to(dir + "/into"))
+   println("move:", h.move_to(dir + "/moved.txt"), h.path(), Os.Exists(dir, "moved.txt"), Os.Exists(dir, "a.txt"))
+   println("still usable:", h.write_bytes("yz"), h.size())
+
+   ~ Remove closes the handle and deletes the file
+   h.remove()
+   println("removed:", h.is_open(), Os.Exists(dir, "moved.txt"))
+   try: { h.size() } catch FileClosedError as e do: { report("after Remove", e) }
+
+   ~ use after Close is an error; Close twice is not; Path and IsBinary still answer
+   let const c = FileStream.open(dir + "/copy.txt")
+   c.close()
+   c.close()
+   println("closed:", c.is_open(), c.path(), c.is_binary())
+   try: { c.tell() } catch FileClosedError as e do: { report("tell", e) }
+   try: { c.read_line() } catch FileClosedError as e do: { report("readline", e) }
+   try: { c.read_bytes(1) } catch FileClosedError as e do: { report("readbytes", e) }
+   try: { c.seek(0) } catch FileClosedError as e do: { report("seek", e) }
+   try: { println(length(c)) } catch FileClosedError as e do: { report("length", e) }
+   try: { for const l in c do: { println(l) } } catch FileClosedError as e do: { report("for", e) }
+   try: { c.read() } catch FileClosedError as e do: { report("read", e) }
+
+   ~ no Close at all: the handle closes (and flushes) when nothing refers to it any more
+   let const b = dir + "/raii.txt"
+   write_and_forget(b)
+   println("raii:", FileStream.open(b).read())
+   let tmp = FileStream.open(b, D.TRUNCATE)
+   tmp.write_bytes("second")
+   tmp = None
+   println("raii assign:", FileStream.open(b).read())
+
+   Os.RmDir(dir, true)
+}

@@ -1,0 +1,31 @@
+fs_path_work/sub/report.final.txt | fs_path_work/sub/report.final.txt | fs_path_work/sub/report.final.txt
+report.final.txt report.final .txt fs_path_work/sub ["fs_path_work", "sub", "report.final.txt"]
+false true true
+fs_path_work/sub/report.final.txt/x/y.txt a/b/c .
+fs_path_work/name.txt
+fs_path_work/sub/other.md fs_path_work/sub/report.final.csv fs_path_work
+a/c/d b/c
+true false false
+join int -> TypeError: Path / needs a string or a Path for 'part', got int()
+no method -> AttributeError: 'Path' object has no attribute 'Bogus'
+arguments -> TooManyArgumentsError: Path.name() takes 0 arguments, got 1
+false false false false false
+true true false
+true true 10
+opened by Path: hello path | hello path | fs_path_work/sub/report.final.txt
+safe: true gone true
+safe on dir: is a directory
+["a.txt", "b.txt", "sub"]
+list a file -> IOError: 'fs_path_work/sub/report.final.txt' is not a directory
+list missing -> FileNotFoundError: Cannot find directory: fs_path_work/nodir
+true
+canonical -> FileNotFoundError: Cannot find file: fs_path_work/missing
+fs_path_work/copy.txt 10 fs_path_work/copy.txt 10
+no overwrite -> IOError: cannot copy to 'fs_path_work/copy.txt': it already exists
+fs_path_work/moved.txt false true
+false
+remove twice -> FileNotFoundError: Cannot find file: fs_path_work/moved.txt
+size of missing -> FileNotFoundError: Cannot find file: fs_path_work/moved.txt
+fs_path_work/report.final.txt true
+Program finished successfully in X seconds with code 0
+rc=0

@@ -20,7 +20,7 @@ define function main(): {
    println(s, v)
    try: { Os.Rename("/nonexistent", "/tmp/zz") } catch FileNotFoundError as e do: { println(e.message) }
    try: { Os.Copy("/nonexistent", "/tmp/zz") } catch FileNotFoundError as e do: { println(e.message) }
-   let f = FileStream.Open("bugfix5_runtime_stdlib.ymm")
+   let f = FileStream.open("bugfix5_runtime_stdlib.ymm")
    try: { println(f.Nope) } catch AttributeError as e do: { println(e.message) }
-   f.Close()
+   f.close()
 }

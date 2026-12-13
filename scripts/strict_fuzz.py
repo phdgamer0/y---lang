@@ -2462,28 +2462,28 @@ class GQ:
         r = self.r
         L(f"   Os.MkDir(\"{d}\")")
         L(f"   Os.Make(\"{d}\", \"a.txt\")")
-        L(f"   let const fh := FileStream.Open(\"{d}/a.txt\")")
+        L(f"   let const fh := FileStream.open(\"{d}/a.txt\")")
         for k in range(r.randint(3, 9)):
             c = r.random()
             if c < 0.25:
-                L(f"   fh.Write({r.choice(['"x\\n"', '"line"', '7', '2.5', 'true', '"a b\\n"'])})")
+                L(f"   fh.write({r.choice(['"x\\n"', '"line"', '7', '2.5', 'true', '"a b\\n"'])})")
             elif c < 0.4:
-                L("   println(fh.Read())")
+                L("   println(fh.read())")
             elif c < 0.5:
-                L(f"   println(fh.ReadLines({r.choice(['', 'true', 'false'])}))")
+                L(f"   println(fh.read_lines({r.choice(['', 'true', 'false'])}))")
             elif c < 0.58:
-                L(f"   fh.Write(\"fresh\", {r.choice(['true', 'false'])})")
+                L(f"   fh.write(\"fresh\", {r.choice(['true', 'false'])})")
             elif c < 0.64:
-                L("   fh.Clear()")
+                L("   fh.clear()")
             elif c < 0.72:
-                L("   println(length(fh.Read()), fh.IsOpen())")
+                L("   println(length(fh.read()), fh.is_open())")
             elif c < 0.8:
-                L("   fh.Close()")
+                L("   fh.close()")
             elif c < 0.9:
-                L("   try: { fh.Write(\"z\") } catch Error as e do: { println(typeof(e), e.message) }")
+                L("   try: { fh.write(\"z\") } catch Error as e do: { println(typeof(e), e.message) }")
             else:
-                L(f"   try: {{ let const g := FileStream.Open(\"{d}/{r.choice(['a.txt', 'nope.txt'])}\")\n   println(g.Read())\n   g.Close() }} catch Error as e do: {{ println(typeof(e), e.message) }}")
-        L("   try: { fh.Close() } catch Error as e do: { println(e.message) }")
+                L(f"   try: {{ let const g := FileStream.open(\"{d}/{r.choice(['a.txt', 'nope.txt'])}\")\n   println(g.read())\n   g.close() }} catch Error as e do: {{ println(typeof(e), e.message) }}")
+        L("   try: { fh.close() } catch Error as e do: { println(e.message) }")
         L(f"   println(Os.FileSize(\"{d}/a.txt\"))")
         L(f"   Os.RmDir(\"{d}\", true)")
         L("}")

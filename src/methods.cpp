@@ -23,6 +23,7 @@ static bool isCallable(const Value &v) {
 	return v.type == ValueType::FUNCTION || v.type == ValueType::NATIVE_FUNCTION;
 }
 
+string removedFileName(const string &name); // stdlib/filestream.cpp
 static const std::vector<string> &methodNames(const string &kind) {
 	static const std::map<string, std::vector<string>> names = {
 		{"string", {"ascii", "capitalize", "chars", "casefold", "center", "count", "endswith", "index", "isalnum", "isalpha", "isdecimal", "islower", "isupper", "ljust", "lower", "lstrip", "rstrip", "rjust", "strip", "split", "upper", "reverse", "reserve", "resize", "append", "sort", "All_Of", "Any_Of", "None_Of", "One_Of", "find", "select", "reject", "partition", "map"}},
@@ -31,7 +32,7 @@ static const std::vector<string> &methodNames(const string &kind) {
 		{"set", {"add", "remove", "discard", "pop", "clear", "union", "intersection", "difference", "symmetric_difference", "issubset", "issuperset", "isdisjoint", "join"}},
 		{"tuple", {"count", "index", "join", "sum", "min", "max", "average", "sample"}},
 		{"dict", {"get", "get_default", "clear", "update", "pop", "keys", "values", "items"}},
-		{"file", {"IsOpen", "Write", "Clear", "Read", "ReadLines", "Close"}},
+		{"file", {"is_open", "write", "clear", "read", "read_lines", "close"}},
 		{"vector", {"dimension", "magnitude", "vector_reversal", "expand", "shrink", "unitVec", "projectOnto", "dot", "cross"}},
 	};
 	static const std::vector<string> none;
@@ -1986,15 +1987,19 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 	// ------------------ FILE METHODS ------------------
 	if (target.type == ValueType::FILE) {
 		auto *f = static_cast<FileObject *>(target.ref.get());
-		if (!f->isOpen && m->method != "IsOpen" && m->method != "Close") // closing twice is harmless
+		if (!f->isOpen && m->method != "is_open" && m->method != "close") // closing twice is harmless
 			throw FileClosedError("Cannot perform operation on closed file",
 				m->line, m->col);
-		if (m->method == "IsOpen") {
+		// a handle opened with Direction.READ / WRITE only does what it was opened for
+		if (f->isOpen && ((!f->canRead && (m->method == "read" || m->method == "read_lines")) || (!f->canWrite && (m->method == "write" || m->method == "clear"))))
+			throw PermissionError(string("file was not opened for ") + (f->canRead ? "writing" : "reading") + ": " + f->path, m->line, m->col)
+				.help(f->canRead ? "open it with Direction.WRITE or Direction.READ_WRITE" : "open it with Direction.READ or Direction.READ_WRITE");
+		if (m->method == "is_open") {
 			if (!m->args.empty())
-				error("IsOpen() takes no arguments", "ArgumentError");
+				error("is_open() takes no arguments", "ArgumentError");
 			return Value::Bool(f->isOpen);
 		}
-		if (m->method == "Write") {
+		if (m->method == "write") {
 			if (m->args.empty() || m->args.size() > 2)
 				error("write() expects message and optional replace bool",
 					"ArgumentError");
@@ -2003,61 +2008,64 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			if (m->args.size() == 2) {
 				Value r = eval(m->args[1]);
 				if (r.type != ValueType::BOOL)
-					throw TypeError("Write() replace flag must be a bool", m->line, m->col);
+					throw TypeError("write() replace flag must be a bool", m->line, m->col);
 				replace = r.asBool();
 			}
 			if (replace)
 				f->Reset(); // replace means the old contents go, not just the first bytes
 			f->stream.clear();
-			f->stream.seekp(0, std::ios::end);
+			if (f->append || replace) // APPEND handles always write at the end; replace starts from an empty file
+				f->stream.seekp(0, std::ios::end);
+			// otherwise at the current position: reads and writes share one file position
 			if (!(f->stream << msg))
 				throw PermissionError("Failed to write to file", m->line, m->col);
 			f->stream.flush();
 			return Value::None();
 		}
-		if (m->method == "Clear") {
+		if (m->method == "clear") {
 			needArgs(0, 0);
 			f->Reset();
 			return Value::None();
 		}
-		if (m->method == "Read") {
+		if (m->method == "read") {
 			if (!m->args.empty())
-				error("Read() takes no arguments", "ArgumentError");
+				error("read() takes no arguments", "ArgumentError");
 			f->stream.clear();
-			f->stream.seekg(0, std::ios::beg);
 			std::stringstream buffer;
 			buffer << f->stream.rdbuf();
 			return Value::String(buffer.str());
 		}
-		if (m->method == "ReadLines") {
+		if (m->method == "read_lines") {
 			bool includeN = false;
 			if (m->args.size() == 1) {
 				Value r = eval(m->args[0]);
 				if (r.type != ValueType::BOOL)
-					throw TypeError("ReadLines() flag must be a bool", m->line, m->col);
+					throw TypeError("read_lines() flag must be a bool", m->line, m->col);
 				includeN = r.asBool();
 			} else if (m->args.size() > 1)
-				error("ReadLines() takes optional boolean", "ArgumentError");
+				error("read_lines() takes optional boolean", "ArgumentError");
 			f->stream.clear();
-			f->stream.seekg(0, std::ios::beg);
 			vector<Value> lines;
 			string line;
 			while (std::getline(f->stream, line)) {
-				if (!line.empty() && line.back() == '\r')
+				if (!f->binary && !line.empty() && line.back() == '\r')
 					line.pop_back();
 				if (includeN && !f->stream.eof()) // the last line has no newline to show when the file has none
 					line += "\n";
 				lines.push_back(Value::String(line));
 			}
+			f->stream.clear(); // the position stays at the end, so tell() and write() work
 			return Value::List(lines);
 		}
-		if (m->method == "Close") {
+		if (m->method == "close") {
 			if (f->isOpen) {
 				f->stream.close();
 				f->isOpen = false;
 			}
 			return Value::None();
 		}
+		if (!removedFileName(m->method).empty())
+			throw AttributeError("file() has no method '" + m->method + "'", m->line, m->col + 1).help("'" + m->method + "' was renamed '" + removedFileName(m->method) + "'");
 		noMethod("file");
 	}
 	//-------- VECTOR METHODS --------

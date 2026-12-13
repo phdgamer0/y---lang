@@ -184,7 +184,7 @@ std::string SType::str() const {
 	case TK::Vector: return list("vector[");
 	case TK::Dict: return list("dict[");
 	case TK::Tuple: return flex ? "tuple[" + args[0]->str() + ", ...]" : list("tuple[");
-	case TK::Class: return name;
+	case TK::Class: return name == "path" ? "Path" : name == "permission" ? "Permission" : name; // the FileStream types are written with a capital
 	case TK::ClassObj: return "class " + name;
 	case TK::Enum: return name;
 	case TK::Module: return "module " + name;
@@ -292,6 +292,8 @@ TypeP strictIterElem(TypeP c) {
 		return same ? r : tUnion(c->args);
 	}
 	case TK::Class:
+		if (c->name == "file")
+			return tStr(); // `for line in f`
 		return gStrictClassIter ? gStrictClassIter(c->name) : nullptr;
 	default:
 		return nullptr;
@@ -309,7 +311,7 @@ bool strictUnify(TypeP p, TypeP a, Bindings &b) {
 		if (n == "num")
 			return a->isNum();
 		if (n == "sized")
-			return a->k == TK::List || a->k == TK::Set || a->k == TK::Dict || a->k == TK::Tuple || a->k == TK::Str || a->k == TK::Range || a->k == TK::Vector;
+			return a->k == TK::List || a->k == TK::Set || a->k == TK::Dict || a->k == TK::Tuple || a->k == TK::Str || a->k == TK::Range || a->k == TK::Vector || (a->k == TK::Class && a->name == "file");
 		if (n == "iter" || n == "seq") {
 			if (n == "seq" && a->k != TK::List && a->k != TK::Tuple)
 				return false;
@@ -915,21 +917,121 @@ vector[T].projectOnto(vector[U]) -> vector[float]
 @Regex.find_all(str, str | file) -> list[str]
 @Regex.replace(str, str | file, str) -> str
 # ---- module FileStream and the file handle it returns
-@FileStream.Open(str) -> file
-@FileStream.SafeOpen(str) -> file | None
-@FileStream.SafeOpen(str, T) -> file | T
-file.IsOpen() -> bool
-file.Write(any) -> None
-file.Write(any, bool) -> None
-file.Clear() -> None
-file.Read() -> str
-file.ReadLines() -> list[str]
-file.ReadLines(bool) -> list[str]
-file.Close() -> None
+@FileStream.open(str | path, *int) -> file
+@FileStream.safe_open(str | path) -> file | None
+@FileStream.safe_open(str | path, T, *int) -> file | T
+@FileStream.Path(*str | path) -> path
+@FileStream.Permission() -> permission
+@FileStream.Permission(int) -> permission
+@FileStream.Mode.name(int) -> str
+@FileStream.Direction.name(int) -> str
+@FileStream.PathOption.name(int) -> str
+@FileStream.Whence.name(int) -> str
+file.is_open() -> bool
+file.write(any) -> None
+file.write(any, bool) -> None
+file.clear() -> None
+file.read() -> str
+file.read_lines() -> list[str]
+file.read_lines(bool) -> list[str]
+file.close() -> None
+file.size() -> int
+file.seek(int) -> int
+file.seek(int, int) -> int
+file.tell() -> int
+file.rewind() -> None
+file.eof() -> bool
+file.flush() -> None
+file.read_line() -> str | None
+file.read_line(bool) -> str | None
+file.read_bytes() -> list[int]
+file.read_bytes(int) -> list[int]
+file.read_raw() -> str
+file.read_raw(int) -> str
+file.write_bytes(str) -> int
+file.write_bytes(list[int]) -> int
+file.truncate() -> None
+file.truncate(int) -> None
+file.is_binary() -> bool
+file.flags() -> int
+file.path() -> path
+file.permissions() -> permission
+file.set_permissions(*int | permission) -> None
+file.add_permissions(*int | permission) -> None
+file.remove_permissions(*int | permission) -> None
+file.owner_id() -> int
+file.group_id() -> int
+file.set_owner(int) -> None
+file.set_owner(int, int) -> None
+file.modified_time() -> float
+file.set_modified_time(num) -> None
+file.copy_to(str | path) -> path
+file.copy_to(str | path, bool) -> path
+file.move_to(str | path) -> path
+file.remove() -> None
+path.text() -> str
+path.parent() -> path
+path.name() -> str
+path.stem() -> str
+path.extension() -> str
+path.is_absolute() -> bool
+path.parts() -> list[str]
+path.join(*str | path) -> path
+path.absolute() -> path
+path.normalize() -> path
+path.canonical() -> path
+path.relative(str | path) -> path
+path.with_name(str | path) -> path
+path.with_extension(str | path) -> path
+path.exists() -> bool
+path.is_file() -> bool
+path.is_dir() -> bool
+path.is_symlink() -> bool
+path.list() -> list[path]
+path.make_dir() -> None
+path.open(*int) -> file
+path.safe_open() -> file | None
+path.safe_open(T, *int) -> file | T
+path.size() -> int
+path.permissions() -> permission
+path.set_permissions(*int | permission) -> None
+path.add_permissions(*int | permission) -> None
+path.remove_permissions(*int | permission) -> None
+path.owner_id() -> int
+path.group_id() -> int
+path.set_owner(int) -> None
+path.set_owner(int, int) -> None
+path.modified_time() -> float
+path.set_modified_time(num) -> None
+path.copy_to(str | path) -> path
+path.copy_to(str | path, bool) -> path
+path.move_to(str | path) -> path
+path.remove() -> None
+permission.owner_can_read() -> bool
+permission.owner_can_write() -> bool
+permission.owner_can_exec() -> bool
+permission.group_can_read() -> bool
+permission.group_can_write() -> bool
+permission.group_can_exec() -> bool
+permission.others_can_read() -> bool
+permission.others_can_write() -> bool
+permission.others_can_exec() -> bool
+permission.has(*int | permission) -> bool
+permission.add(*int | permission) -> permission
+permission.remove(*int | permission) -> permission
+permission.to_int() -> int
+permission.to_octal() -> str
+permission.to_string() -> str
 )ROWS";
 
 static const std::map<std::string, std::map<std::string, TypeP>> &moduleConstants() {
 	static const std::map<std::string, std::map<std::string, TypeP>> m = {
+		{"FileStream", {{"Mode", tModule("FileStream.Mode")}, {"Direction", tModule("FileStream.Direction")}, {"PathOption", tModule("FileStream.PathOption")}, {"Whence", tModule("FileStream.Whence")}, {"Permission", tModule("FileStream.Permission")}}},
+		{"FileStream.Mode", {{"TEXT", tInt()}, {"BINARY", tInt()}}},
+		{"FileStream.Direction", {{"READ", tInt()}, {"WRITE", tInt()}, {"READ_WRITE", tInt()}, {"APPEND", tInt()}, {"CREATE", tInt()}, {"TRUNCATE", tInt()}, {"EXCLUSIVE", tInt()}}},
+		{"FileStream.PathOption", {{"FOLLOW_SYMLINKS", tInt()}, {"NO_FOLLOW", tInt()}, {"CREATE_PARENTS", tInt()}}},
+		{"FileStream.Whence", {{"START", tInt()}, {"CURRENT", tInt()}, {"END", tInt()}}},
+		{"FileStream.Permission", {{"OWNER_READ", tClass("permission")}, {"OWNER_WRITE", tClass("permission")}, {"OWNER_EXEC", tClass("permission")}, {"OWNER_ALL", tClass("permission")}, {"GROUP_READ", tClass("permission")}, {"GROUP_WRITE", tClass("permission")}, {"GROUP_EXEC", tClass("permission")}, {"GROUP_ALL", tClass("permission")}, {"OTHERS_READ", tClass("permission")}, {"OTHERS_WRITE", tClass("permission")}, {"OTHERS_EXEC", tClass("permission")}, {"OTHERS_ALL", tClass("permission")}, {"ALL", tClass("permission")}, {"SETUID", tClass("permission")}, {"SETGID", tClass("permission")}, {"STICKY", tClass("permission")}, {"NONE", tClass("permission")}}},
 		{"Math", {{"PI", tFloat()}, {"E", tFloat()}, {"PHI", tFloat()}, {"G", tFloat()}, {"G_EARTH", tFloat()}, {"EPSILON_0", tFloat()}, {"PLANCK_H", tFloat()}, {"TAU", tFloat()}, {"NAN", tFloat()}, {"INF", tFloat()}}},
 	};
 	return m;
@@ -941,7 +1043,7 @@ const std::map<std::string, TypeP> &strictModuleConstants(const std::string &mod
 }
 bool strictKnownModule(const std::string &module) { return module == "Math" || module == "Random" || module == "Time" || module == "Os" || module == "System" || module == "Regex" || module == "FileStream" || module == "Vector"; }
 // S19: handles of the libraries, typed as a class that no user class can have; their methods are rows of the scope `file`
-bool strictOpaqueClass(const std::string &name) { return name == "file"; }
+bool strictOpaqueClass(const std::string &name) { return name == "file" || name == "path" || name == "permission"; }
 
 TypeP strictAnyWith(const std::string &name, const std::vector<TypeP> &args);
 namespace {
@@ -1018,6 +1120,8 @@ struct RowParser {
 		if (n == "set") return tSet(a[0]);
 		if (n == "vector") return tVector(a[0]);
 		if (n == "file") return tClass("file");
+		if (n == "path") return tClass("path");
+		if (n == "permission") return tClass("permission");
 		if (n == "dict") return tDict(a[0], a[1]);
 		if (n == "tuple") return tTuple(a);
 		if (n == "iter" || n == "seq") {

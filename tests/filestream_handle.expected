@@ -1,0 +1,88 @@
+write: 14 14 14 14
+whence: 0 1 2
+seek: 4 4 two 9
+seek end: 9 three None true
+seek cur: 1 3 2 2
+rewind: None 0 false
+seek before start -> ValueError: file.seek() cannot go before the start of the file (position -1)
+bad whence -> ValueError: file.seek() whence must be FileStream.Whence.START, CURRENT or END
+seek type -> TypeError: file.seek() needs an int for 'offset', got string()
+line: one 3
+line: two 3
+line: three 5
+keep: one
+ two
+ three None
+for: two
+for: three
+lines: 3
+bytes: [111, 110, 101] [] 3
+rest: 11 [] []
+write list: 4 18
+read back: [33, 34, 255, 0]
+raw: one true 15 true
+raw bytes: 4
+negative count -> ValueError: file.read_raw() needs a count of 0 or more, got -1
+negative bytes -> ValueError: file.read_bytes() needs a count of 0 or more, got -1
+byte range -> ValueError: file.write_bytes() needs bytes between 0 and 255, got 256
+byte type -> TypeError: file.write_bytes() needs ints, got string() in the list
+bytes type -> TypeError: file.write_bytes() needs a list of ints or a string, got int()
+overwrite: ONE
+truncate: 7 None 0 true
+truncate all: 0
+negative size -> ValueError: file.truncate() needs a size of 0 or more, got -1
+write bytes on READ -> PermissionError: file was not opened for writing: fs_handle_work/a.txt
+truncate on READ -> PermissionError: file was not opened for writing: fs_handle_work/a.txt
+path: fs_handle_work/a.txt a.txt true
+perm: true true 0o640
+add: true rw-r----- 416
+remove: true r--------
+object: rwxr-xr-- 0o754
+too many bits -> ValueError: file.set_permissions() needs permission bits between 0 and 0o7777, got 4096
+perm type -> TypeError: file.set_permissions() needs a Permission or an octal int, got string()
+on disk: rwxr-s--- 0o2750 true
+owner ids: true true true integer
+owner negative -> ValueError: file.set_owner() needs ids of 0 or more
+owner type -> TypeError: file.set_owner() needs an int for 'uid', got string()
+pm: rw-r----- 0o640 416 true true true Permission
+who: true true false true false false
+has: true false rw-r--rwx ---r----- rw-r-----
+consts: rwxrwxrwx --------- --x------ 0o070 0
+perm range -> ValueError: Permission() needs permission bits between 0 and 0o7777, got 4096
+perm negative -> ValueError: Permission() needs permission bits between 0 and 0o7777, got -1
+perm ctor type -> TypeError: Permission() needs a Permission or an octal int, got string()
+special: rwsr-xr-x 0o4755 rw-r-Sr-- rwSr--r-- rwxrwxrwt rwxrwxrwT --S--S--T rwsrwsrwt 0o1000 1024
+special has: true false true
+append first: hello world!
+at position: Jello World! 12
+after seek: Jello World!?
+APPEND: Jello World!?+
+fresh handle overwrites: 4 YYzzo World!?+
+after read_line: ab 3
+write after read_line: ab
+##
+ef
+
+APPEND starts at the end: 14 14
+APPEND write and write_bytes: YYzzo World!?+12 16
+replace then write: AB
+mtime: true
+newer: true
+copy: fs_handle_work/copy.txt true true
+copy into dir: fs_handle_work/into/a.txt
+move: fs_handle_work/moved.txt fs_handle_work/moved.txt true false
+still usable: 2 3
+removed: false false
+after Remove -> FileClosedError: Cannot perform operation on closed file
+closed: false fs_handle_work/copy.txt false
+tell -> FileClosedError: Cannot perform operation on closed file
+readline -> FileClosedError: Cannot perform operation on closed file
+readbytes -> FileClosedError: Cannot perform operation on closed file
+seek -> FileClosedError: Cannot perform operation on closed file
+length -> FileClosedError: Cannot perform operation on closed file
+for -> FileClosedError: Cannot perform operation on closed file
+read -> FileClosedError: Cannot perform operation on closed file
+raii: buffered but never flushed or closed
+raii assign: second
+Program finished successfully in X seconds with code 0
+rc=0

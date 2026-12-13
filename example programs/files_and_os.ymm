@@ -21,19 +21,19 @@ define function main(): {
    println(Os.IsDir(DIR), Os.IsFile(DIR + "/notes.txt"), Os.Exists(DIR, "notes.txt"), Os.Exists(DIR, "nope.txt"))
 
    ~ Write(text, true) replaces the contents; Write(text) appends.
-   let f = FileStream.Open(DIR + "/notes.txt")
-   f.Write("first line\n", true)
-   f.Write("second line\n")
-   f.Write("third line\n")
-   f.Close()
+   let f = FileStream.open(DIR + "/notes.txt")
+   f.write("first line\n", true)
+   f.write("second line\n")
+   f.write("third line\n")
+   f.close()
 
    ~ Read it back all at once, or as a list of lines.
-   let g = FileStream.Open(DIR + "/notes.txt")
-   println(g.ReadLines())
-   g.Close()
-   let h = FileStream.Open(DIR + "/notes.txt")
-   let text = h.Read()
-   h.Close()
+   let g = FileStream.open(DIR + "/notes.txt")
+   println(g.read_lines())
+   g.close()
+   let h = FileStream.open(DIR + "/notes.txt")
+   let text = h.read()
+   h.close()
    println(length(text), text.upper().lines())
 
    ~ File size, copying, renaming, listing.
@@ -42,9 +42,9 @@ define function main(): {
    Os.Rename(DIR + "/copy.txt", DIR + "/renamed.txt")
    println(Os.ListNames(DIR).sorted())
 
-   ~ SafeOpen returns a fallback instead of raising; Open raises FileNotFoundError.
-   println(FileStream.SafeOpen(DIR + "/missing.txt", "no such file"))
-   try: { FileStream.Open(DIR + "/missing.txt") } catch FileNotFoundError as e do: { println("Open failed:", e.message) }
+   ~ safe_open returns a fallback instead of raising; open raises FileNotFoundError.
+   println(FileStream.safe_open(DIR + "/missing.txt", "no such file"))
+   try: { FileStream.open(DIR + "/missing.txt") } catch FileNotFoundError as e do: { println("Open failed:", e.message) }
 
    ~ Remove the folder and everything in it.
    Os.RmDir(DIR, true)
