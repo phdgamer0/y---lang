@@ -3332,11 +3332,7 @@ public:
 			if (x->type == ExprType::INC_DEC) {
 				auto *inc = static_cast<IncDecExpr *>(x);
 				if (inc->expr->sty && kindOf(inc->expr->sty) == K::O) {
-					FnInfo *fi = dunderOn(inc->expr->sty, inc->isIncrement ? "__increment__" : "__decrement__");
-					if (!fi) unsup("++/-- on an object whose class has no __increment__/__decrement__", inc->line, inc->col);
-					if (!simpleObj(inc->expr)) unsup("++ through a computed object", inc->line, inc->col);
-					Em call = bindCall(*fi, {}, inc->line, inc->col, objRef(inc->expr), fi->cpp, fi->ret);
-					out += I + dropOf(call) + ";\n";
+					out += I + dropOf(incObj(inc)) + ";\n";
 					return;
 				}
 				out += incCheck(inc, I);
@@ -4235,6 +4231,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		if (want == 'F') { if (e.big) unsup("bigint into a float vector", line, col); return "ys::V::f((double)(" + e.c + "))"; }
 		return "ys::V::i(" + (e.big ? "ys::vec_small(" + e.c + ", " + std::to_string(line) + ", " + std::to_string(col) + ")" : e.c) + ")";
 	}
+	Em incObj(IncDecExpr *inc, bool value = false);
 	Em tlLit(TupleExpr *t);
 	Em tlMutCall(MethodCallExpr *m);
 	Em tlBinary(BinExpr *b);
@@ -4708,6 +4705,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 	case ExprType::INC_DEC: { // `x++` / `++xs[i]` as a value (S13): the old / the new value of an int variable or list element; the target is read twice, so it must be pure
 		auto *inc = static_cast<IncDecExpr *>(e);
 		Expr *t = inc->expr;
+		if (t->sty && kindOf(t->sty) == K::O) return incObj(inc, true);
 		if (!t->sty || kindOf(t->sty) != K::I || bigT(t->sty) || !(t->type == ExprType::VAR || t->type == ExprType::INDEX)) unsup("++/-- as a value on this target", e->line, e->col);
 		bool pure = true;
 		visit(t, [&](Expr *x) {
@@ -5545,6 +5543,34 @@ bool reassigns(const std::vector<Stmt *> &body, const std::string &name) {
 }
 
 }  // namespace
+
+// `x++` / `++x` / `x--` / `--x` on an object (LT3): the VM calls __increment__ / __decrement__ and stores what it returns into the place (a None result keeps the object);
+// the postfix value is a deep copy taken before the call, the prefix value is the place afterwards (probed: ch10/inc2).
+Em Emitter::incObj(IncDecExpr *inc, bool value) {
+	Expr *t = inc->expr;
+	if (!t->sty || t->sty->k != TK::Class || kindOf(t->sty) != K::O) unsup("++/-- on this object", inc->line, inc->col);
+	FnInfo *fi = dunderOn(t->sty, inc->isIncrement ? "__increment__" : "__decrement__");
+	if (!fi) unsup("++/-- on an object whose class has no __increment__/__decrement__", inc->line, inc->col);
+	if (!simpleObj(t) || !(t->type == ExprType::VAR || t->type == ExprType::INDEX)) unsup("++ through a computed object", inc->line, inc->col);
+	if (t->type == ExprType::INDEX && kindOf(static_cast<IndexExpr *>(t)->base->sty) != K::LO) unsup("++ on an element of this collection", inc->line, inc->col);
+	const bool rebind = fi->ret == K::O;
+	if (rebind && (!fi->retTy || cppT(fi->retTy) != cppT(t->sty))) unsup("__increment__ / __decrement__ that does not return its own class", inc->line, inc->col);
+	if (!rebind && fi->ret != K::N) unsup("__increment__ / __decrement__ with this result", inc->line, inc->col);
+	Em call = bindCall(*fi, {}, inc->line, inc->col, objRef(t), fi->cpp, fi->ret);
+	std::string place;
+	if (t->type == ExprType::VAR) place = ex(t).c;
+	else {
+		auto *ix = static_cast<IndexExpr *>(t);
+		Em idx = ex(ix->index);
+		if (idx.k != K::I || idx.big) unsup("++ on an element with this index", inc->line, inc->col);
+		place = "ys::at_w(" + ex(ix->base).c + ", " + idx.c + ", " + loc(ix) + ")";
+	}
+	std::string st = rebind ? place + " = " + call.c + ";" : "(void)" + call.c + ";";
+	if (!value) return Em{"({ " + st + " 0; })", K::N};
+	if (inc->isPrefix) return Em{"({ " + st + " " + place + "; })", K::O, false, t->sty};
+	std::string o = tmp();
+	return Em{"({ auto " + o + " = ys::dp(" + place + "); " + st + " " + o + "; })", K::O, false, t->sty};
+}
 
 // ---------------------------------------------------------------------------------------------------- tuples that hold lists (LT3)
 // The VM's own tuple in a ys::V. A plain tuple's elements are const (a mutating method raises ConstError), a `$` copy's are not (probed: every tuple that was not made by `$` is const).
