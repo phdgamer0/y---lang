@@ -835,6 +835,45 @@ bool vec_ord(int mode, const V &a, const V &b, int line, int col) {
 	});
 	return false;
 }
+V tl_new(const std::vector<V> &elems, bool isConst) {
+	std::vector<Value> e;
+	e.reserve(elems.size());
+	for (const V &x : elems) e.push_back(*vp(x));
+	Value t = Value::Tuple(e);
+	t.isConst = isConst;
+	return mk(t);
+}
+V tl_copy(const V &t) { // `let u := t`: a new tuple (its elements are const: Value::Tuple marks them)
+	Value r = shallowCopy(*vp(t));
+	r.isConst = false;
+	r.isLocked = false;
+	return mk(r);
+}
+V tl_deep(const V &t) {
+	CloneDunderScope keepFlags; // OP_DEEP_COPY: the elements of a `$` copy keep the flags of their own copies (not const)
+	Value r = deepCopy(*vp(t));
+	r.isConst = false;
+	r.isLocked = false;
+	return mk(r);
+}
+V tl_at(const V &t, long long i, int line, int col) {
+	const Value &tv = *vp(t);
+	auto &el = static_cast<TupleObject *>(tv.ref.get())->elements;
+	if (i < 0 || i >= (long long)el.size()) raise("IndexError", "Tuple index out of range", line, col);
+	Value e = el[i];
+	if (tv.isConst) e.isConst = true; // an element of a const value is const
+	return mk(e);
+}
+V tl_call(const V &t, long long i, const char *name, std::initializer_list<V> args, int line, int col) {
+	V e = tl_at(t, i, line, col);
+	return call_method(e, name, args, line, col);
+}
+bool tl_has(const V &x, const V &t) { // OP_IS_IN on a tuple
+	const Value &lhs = *vp(x);
+	for (const auto &item : static_cast<TupleObject *>(vp(t)->ref.get())->elements)
+		if (item.strictEquals(lhs)) return true;
+	return false;
+}
 bool vec_has(const V &x, const Vec &v) { // OP_IS_IN on a vector
 	const Value &lhs = *vp(x);
 	for (const auto &item : vo(v.v)->elements)

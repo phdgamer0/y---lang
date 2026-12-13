@@ -611,6 +611,13 @@ long long vec_len(const Vec &v);
 V vec_at(const Vec &v, long long i, int line, int col);	// `v[i]`: the VM's checks and errors
 void vec_set(Vec &v, long long i, const V &x, int line, int col); // `v[i] = x`
 bool vec_has(const V &x, const Vec &v); // `x is in v`
+// LT3: a tuple that holds lists (the VM's TupleObject in a ys::V; the elements are the VM's lists, const unless the tuple came from `$`)
+V tl_new(const std::vector<V> &elems, bool isConst);
+V tl_deep(const V &t); // `$t`
+V tl_copy(const V &t); // `let u := t`
+V tl_at(const V &t, long long i, int line, int col); // `t[i]`: an element of a const tuple is const
+V tl_call(const V &t, long long i, const char *name, std::initializer_list<V> args, int line, int col); // an in-place method of a list element
+bool tl_has(const V &x, const V &t); // `x is in t`
 bool vec_ord(int mode /*0 < 1 <= 2 > 3 >=*/, const V &a, const V &b, int line, int col); // OP_LT / OP_LTE / OP_GT / OP_GTE on two vectors (the VM orders them by length of the vector)
 long long vec_geti(const Vec &v, long long i, int line, int col); // `v[i]` of an int vector (an element that is not a small int: internal error)
 double vec_getf(const Vec &v, long long i, int line, int col);

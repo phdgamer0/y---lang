@@ -1,0 +1,85 @@
+warning[W0001 unused-variable]: 'e' is never read
+ --> lt3_tuple_lists.Y:7:49
+  |
+7 |    try: { t2[0].append(5) } catch ConstError as e do: { println("t2 const") }
+  |                                                 ^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_e`
+7 ~    try: { t2[0].append(5) } catch ConstError as _e do: { println("t2 const") }
+
+warning[W0001 unused-variable]: 'e' is never read
+ --> lt3_tuple_lists.Y:9:49
+  |
+9 |    try: { u1[0].append(5) } catch ConstError as e do: { println("u1 const") }
+  |                                                 ^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_e`
+9 ~    try: { u1[0].append(5) } catch ConstError as _e do: { println("u1 const") }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> lt3_tuple_lists.Y:11:49
+   |
+11 |    try: { u2[0].append(6) } catch ConstError as e do: { println("u2 const") }
+   |                                                 ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+11 ~    try: { u2[0].append(6) } catch ConstError as _e do: { println("u2 const") }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> lt3_tuple_lists.Y:13:49
+   |
+13 |    try: { t3[0].append(7) } catch ConstError as e do: { println("t3 const", t3, a) }
+   |                                                 ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+13 ~    try: { t3[0].append(7) } catch ConstError as _e do: { println("t3 const", t3, a) }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> lt3_tuple_lists.Y:22:48
+   |
+22 |    try: { v[0].append(1) } catch ConstError as e do: { println("copy of a copy is const") }
+   |                                                ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+22 ~    try: { v[0].append(1) } catch ConstError as _e do: { println("copy of a copy is const") }
+
+warning[W0044 never-changed]: 'm' is never changed
+  --> lt3_tuple_lists.Y:27:8
+   |
+27 |    let m : tuple[float, list[float], bool, str, list[bool]] = (1.5, [2.5], true, "x", [false])
+   |        ^ only read
+   = help: a variable that is only read can be `let const m = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const m`
+27 ~    let const m : tuple[float, list[float], bool, str, list[bool]] = (1.5, [2.5], true, "x", [false])
+
+warning[W0005 self-comparison]: 't5' is compared with itself
+  --> lt3_tuple_lists.Y:33:37
+   |
+33 |    println(t1 === u1, t1 !== t5, t5 === t5, t1 == t5)
+   |                                     ^^^
+   = help: the result never depends on the value; compare it with something else
+
+warning: lt3_tuple_lists.Y (7 warnings)
+t1 const Cannot call mutating method 'append' on const object
+t2 const
+u1 const
+u2 const
+t3 const ([1], 2) [1]
+t5 ([1, 9, 10], 2) ([1], 2)
+t6 ([1, 9], 2) ([1], 2)
+copy of a copy is const
+([1, 9, 10], 2) ([1, 9, 10], 2)
+[1, 100] ([1], 2) 2 1 2 tuple ([1], 2) ([1, 9, 10], 2)
+(1.5, [2.5], true, "x", [false]) (1.5, [2.5, 3.5], true, "x", [false, true]) xy [2.5, 3.5]
+true false false false
+true true true true
+Tuple object does not support item assignment
+error[E0029 OwnershipError]: Cannot take reference of this type (tuple() elements cannot be referenced)
+  --> lt3_tuple_lists.Y:35:13  in main()
+   |
+35 |    let r := @t1[0]
+   |             ^
+   = note: OwnershipError (code -3070000): a value was used after its owner gave it up
+
+Program crashed: error code -3070000, process exit status 1
+rc=1

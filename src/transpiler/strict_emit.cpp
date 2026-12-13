@@ -23,7 +23,7 @@ struct Unsup {
 };
 [[noreturn]] void unsup(const std::string &what, int line, int col) { throw Unsup{what, line, col}; }
 
-enum class K { I, F, B, S, N, LI, LF, LB, G, X, O, LO, NL, P, ER, D, T, SE, FN, NM, U, RG, VC }; // VC: a vector (LT3: the VM's own VectorObject held in a ys::Vec, every operation through the VM); // U: a union of scalars with no cheaper kind (ys::Un, the VM's value); // NM: `int | float` (ys::Num); FN: a function value (ys::Fn: captureless, a lambda sees only its parameters and the globals); // SE: a set[int | str] (ys::Set, the VM's hash); T: a tuple of int, float, bool, str or tuples (a std::tuple); D: a dict[K, V] (K int or str, V int, float, bool or str) held as ys::Dict, the VM's hash and order; ER: a caught error held as a ys::Error (printing and `.message`/`.code`/`.line`/`.col` only); P: `T | None` for an int, float, bool, str or enum T (a std::optional of the scalar); G: a list whose elements are cells (strings or lists); O: a class instance (or None: the null handle); LO: a list of them; NL: the literal None
+enum class K { I, F, B, S, N, LI, LF, LB, G, X, O, LO, NL, P, ER, D, T, SE, FN, NM, U, RG, VC, TL }; // TL: a tuple that holds lists (LT3: the VM's tuple in a ys::V); VC: a vector (LT3: the VM's own VectorObject held in a ys::Vec, every operation through the VM); // U: a union of scalars with no cheaper kind (ys::Un, the VM's value); // NM: `int | float` (ys::Num); FN: a function value (ys::Fn: captureless, a lambda sees only its parameters and the globals); // SE: a set[int | str] (ys::Set, the VM's hash); T: a tuple of int, float, bool, str or tuples (a std::tuple); D: a dict[K, V] (K int or str, V int, float, bool or str) held as ys::Dict, the VM's hash and order; ER: a caught error held as a ys::Error (printing and `.message`/`.code`/`.line`/`.col` only); P: `T | None` for an int, float, bool, str or enum T (a std::optional of the scalar); G: a list whose elements are cells (strings or lists); O: a class instance (or None: the null handle); LO: a list of them; NL: the literal None
 
 std::map<std::string, K> gEnumKind; // enum class -> the kind its members have at run time (int or str)
 std::set<std::string> gUserClasses; // classes the emitter compiles (filled before any type is looked at)
@@ -120,8 +120,8 @@ K kindOf(TypeP t) {
 		if (!t->ret || bigT(t->ret)) return K::X;
 		for (auto *a : t->args) if (bigT(a)) return K::X;
 		K r = kindOf(t->ret);
-		if (r == K::X || r == K::NL || r == K::VC) return K::X;
-		for (auto *a : t->args) { K ak = kindOf(a); if (ak == K::X || ak == K::N || ak == K::NL || ak == K::ER || ak == K::VC) return K::X; }
+		if (r == K::X || r == K::NL || r == K::VC || r == K::TL) return K::X;
+		for (auto *a : t->args) { K ak = kindOf(a); if (ak == K::X || ak == K::N || ak == K::NL || ak == K::ER || ak == K::VC || ak == K::TL) return K::X; }
 		return K::FN;
 	}
 	case TK::Vector: return t->args.size() == 1 && (t->args[0]->k == TK::Int || t->args[0]->k == TK::Float) ? K::VC : K::X;
@@ -129,6 +129,14 @@ K kindOf(TypeP t) {
 	case TK::Set:
 		return t->args.size() == 1 && (t->args[0]->k == TK::Int || t->args[0]->k == TK::Str) ? K::SE : K::X;
 	case TK::Tuple: {
+		if (!t->flex && !t->args.empty()) { // LT3: scalars and lists of scalars, at least one list
+			bool lists = false, ok = true;
+			for (auto *a : t->args) {
+				if (a->k == TK::List && a->args.size() == 1 && (a->args[0]->k == TK::Int || a->args[0]->k == TK::Float || a->args[0]->k == TK::Bool)) lists = true;
+				else if (!(a->k == TK::Int || a->k == TK::Float || a->k == TK::Bool || a->k == TK::Str)) ok = false;
+			}
+			if (lists && ok) return K::TL;
+		}
 		if (t->flex) return K::X; // (LT2: the empty tuple `()` is std::tuple<>) a flex tuple is the value of a variadic parameter: only its parameter uses it (variadicList)
 		for (auto *a : t->args)
 			if (!(a->k == TK::Int || a->k == TK::Float || a->k == TK::Bool || a->k == TK::Str || (a->k == TK::Enum && (kindOf(a) == K::I || kindOf(a) == K::S)) || (a->k == TK::Tuple && kindOf(a) == K::T))) return K::X;
@@ -177,6 +185,7 @@ std::string cppT(TypeP t) {
 	case K::ER: return "ys::Error";
 	case K::RG: return "ys::V";
 	case K::VC: return "ys::Vec";
+	case K::TL: return "ys::V";
 	case K::U: { // one std::variant per union: the alternatives in the checker's fixed order (int | str and str | int are one type), None = std::monostate
 		std::string r = "std::variant<";
 		for (size_t i = 0; i < t->args.size(); i++) {
@@ -505,7 +514,7 @@ public:
 		return nullptr;
 	}
 	std::set<std::string> boxedNames; // names that appear where the VM shares a string or list with a list element
-	std::string cppK(K k, TypeP t) { return k == K::I && bigT(t) ? "ys::I" : (k == K::G || k == K::O || k == K::LO || k == K::P || k == K::D || k == K::T || k == K::SE || k == K::FN || k == K::NM || k == K::U || k == K::RG || k == K::VC || k == K::ER) ? cppT(t) : cppOf(k); }
+	std::string cppK(K k, TypeP t) { return k == K::I && bigT(t) ? "ys::I" : (k == K::G || k == K::O || k == K::LO || k == K::P || k == K::D || k == K::T || k == K::SE || k == K::FN || k == K::NM || k == K::U || k == K::RG || k == K::VC || k == K::TL || k == K::ER) ? cppT(t) : cppOf(k); }
 	std::set<std::string> redeclNames; // S23: names of references and of what they refer to: a `let` of the same name again in the same scope is a new variable (the reference keeps the old one)
 	VarInfo &declare(const std::string &n, K k, bool locked, int line, int col, TypeP ty = nullptr) {
 		if (scopes.back().count(n) && !redeclNames.count(n)) {
@@ -1478,7 +1487,7 @@ public:
 			fi.f = f;
 			fi.cpp = "f_" + f->name + "_" + std::to_string(counts[f->name]++);
 			fi.ret = kindOf(f->retSty);
-			if (fi.ret == K::VC) unsup("vector result", f->line, f->col);
+			if (fi.ret == K::VC || fi.ret == K::TL) unsup("vector or list-tuple result", f->line, f->col);
 			fi.retTy = f->retSty;
 			if (f->name == "main") {
 				// S16: `main(args: list[...])`: the VM passes the list of the script's own arguments, empty when the program runs without any
@@ -1508,7 +1517,7 @@ public:
 					if (!sigIds.count(k)) { int n = (int)sigIds.size(); sigIds[k] = n; }
 					fi.cpp = "m_" + f->name + "_" + std::to_string(sigIds[k]);
 					fi.ret = kindOf(f->retSty);
-			if (fi.ret == K::VC) unsup("vector result", f->line, f->col);
+			if (fi.ret == K::VC || fi.ret == K::TL) unsup("vector or list-tuple result", f->line, f->col);
 					fi.retTy = f->retSty;
 					if (fi.ret == K::X) unsup("method result type " + (f->retSty ? f->retSty->str() : std::string("?")), f->line, f->col);
 					if (fi.ret == K::D) unsup("method returning a dict (see functions)", f->line, f->col);
@@ -2235,7 +2244,7 @@ public:
 		K k = kindOf(p.sty);
 		if (k == K::N && p.sty && p.sty->k == TK::None && p.mode != CopyMode::REF && !p.isVariadic && !p.isKwargs) return "std::nullptr_t v_" + p.name; // LT2: a parameter of type None
 		if (k == K::X || k == K::N) unsup("parameter type " + (p.sty ? p.sty->str() : std::string("?")), line, col);
-		if (k == K::VC) unsup("vector parameter", line, col);
+		if (k == K::VC || k == K::TL) unsup("vector or list-tuple parameter", line, col);
 		if ((p.isVariadic || p.isKwargs) && k != K::I && k != K::F && k != K::B && k != K::S) unsup("variadic parameter of type " + p.sty->str(), line, col);
 		if (p.isKwargs) {
 			TypeP dt = kwargsDict(p);
@@ -2646,6 +2655,23 @@ public:
 		if (k == K::X || k == K::N) unsup("variable type " + (l->sty ? l->sty->str() : std::string("?")), l->line, l->col);
 		if (k == K::VC && (global || l->isConst)) unsup(global ? "vector in a global variable" : "const vector", l->line, l->col);
 		if (k == K::VC && l->value && l->value->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(l->value)->mode == CopyMode::REF) unsup("reference to a vector", l->line, l->col);
+		if (l->value && l->value->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(l->value)->mode == CopyMode::REF) { // LT3: `let r := @t[i]` of a tuple that holds lists: the VM refuses (probed)
+			Expr *in = static_cast<OwnershipExpr *>(l->value)->expr;
+			if (in->type == ExprType::INDEX && static_cast<IndexExpr *>(in)->base->type == ExprType::VAR && static_cast<IndexExpr *>(in)->base->sty && kindOf(static_cast<IndexExpr *>(in)->base->sty) == K::TL && !global) {
+				out += ind(1) + "ys::raise(\"OwnershipError\", \"Cannot take reference of this type (tuple() elements cannot be referenced)\", " + std::to_string(l->value->line) + ", " + std::to_string(l->value->col) + ");\n";
+				finishLet(l->name, k, l->spec == nullptr, cppT(l->sty) + "{}", l->line, l->col, out, false, false, l->sty);
+				return;
+			}
+		}
+		bool tlCopy = false; // LT3: `let u := t` makes a new tuple (its elements are const again)
+		if (k == K::TL) {
+			if (global || l->isConst || !l->value) unsup("list-holding tuple in a global or const variable", l->line, l->col);
+			Expr *iv = l->value;
+			if (iv->type == ExprType::TUPLE) {}
+			else if (iv->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(iv)->mode == CopyMode::DEEP) {}
+			else if (iv->type == ExprType::VAR && find(static_cast<VarExpr *>(iv)->name) && find(static_cast<VarExpr *>(iv)->name)->k == K::TL) tlCopy = true;
+			else unsup("tuple that holds lists from this expression", l->line, l->col);
+		}
 		if (!l->value) unsup("declaration without a value", l->line, l->col);
 		if (l->value->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(l->value)->mode == CopyMode::DEEP) { // `$@x` copies the value of x
 			auto *dv = static_cast<OwnershipExpr *>(l->value);
@@ -2719,11 +2745,13 @@ public:
 		if (k == K::VC && l->spec) vecTarget = l->sty;
 		std::string v = convE(l->value, k, sk, l->sty);
 		vecTarget = nullptr;
+		if (tlCopy) v = "ys::tl_copy(" + v + ")";
 		bool vmx = k == K::VC && isMixed(l->value); // after the value is emitted: a literal records there that its kinds are mixed
 		tupSinkExpr = nullptr;
 		compSinkExpr = nullptr;
 		finishLet(l->name, k, locked, v, l->line, l->col, out, global, bigT(l->sty) && !locked, l->sty);
 		if (vmx) find(l->name)->vmixed = true;
+
 		if (l->isLocked && !locked && !bigT(l->sty)) scopes.back()[l->name].lockedDecl = true;
 	}
 	// `let r = @x` (S16): r is another name of the local variable x (a C++ reference), for a plain variable of the same function that stays alive as long as r
@@ -3831,6 +3859,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		Expr *tg = a->target;
 		if (tg->type == ExprType::VAR) {
 			VarInfo *vv = find(static_cast<VarExpr *>(tg)->name);
+			if (vv && vv->k == K::TL) unsup("assignment to a variable that holds a tuple of lists", a->line, a->col);
 			if (vv && (vv->k == K::VC || !vv->vrefVec.empty())) { vecAssign(a, out, d); return; }
 		} else if (tg->type == ExprType::INDEX && static_cast<IndexExpr *>(tg)->base->sty && static_cast<IndexExpr *>(tg)->base->sty->k == TK::Vector) { vecAssign(a, out, d); return; }
 		if (tg->type == ExprType::VAR && a->op == TokenType::ASSIGN && a->value && a->value->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(a->value)->mode == CopyMode::REF
@@ -4053,7 +4082,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 				return;
 			}
 			// S25: `t[i] = v` of a tuple: the VM evaluates the index and the value, then raises
-			if (base.k == K::T && a->op == TokenType::ASSIGN) {
+			if ((base.k == K::T || base.k == K::TL) && a->op == TokenType::ASSIGN) {
 				Em idx = ex(ix->index), val = ex(a->value);
 				auto drop = [](const Em &e) { return e.big ? "ys::drop(" + e.c + ")" : "(void)(" + e.c + ")"; };
 				out += I + drop(idx) + ";\n" + I + drop(val) + ";\n";
@@ -4206,6 +4235,9 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		if (want == 'F') { if (e.big) unsup("bigint into a float vector", line, col); return "ys::V::f((double)(" + e.c + "))"; }
 		return "ys::V::i(" + (e.big ? "ys::vec_small(" + e.c + ", " + std::to_string(line) + ", " + std::to_string(col) + ")" : e.c) + ")";
 	}
+	Em tlLit(TupleExpr *t);
+	Em tlMutCall(MethodCallExpr *m);
+	Em tlBinary(BinExpr *b);
 	Em vecLit(VectorExpr *v);
 	Em vecCall(CallExpr *c);
 	Em vecBinary(BinExpr *b);
@@ -4305,6 +4337,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			case K::FN: return "ys::fmt_fn(" + v.c + ")";
 			case K::RG: return "ys::V::str(" + v.c + ")";
 			case K::VC: return "ys::V::str((" + v.c + ").v)";
+			case K::TL: return "ys::V::str(" + v.c + ")";
 			case K::NM: return "ys::fmt_num(" + v.c + ")";
 			case K::U: if (isClassUnion(v.ty)) unsup("printing a union of objects", 0, 0); return "ys::fmt_un(" + v.c + ")";
 			case K::O: return "ys::fmt_o(" + v.c + ")";
@@ -4370,6 +4403,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		case K::FN: return "ys::vfn(" + v.c + ")";
 		case K::RG: return v.c;
 		case K::VC: return "(" + v.c + ").v";
+		case K::TL: return v.c;
 		case K::NM: case K::U: if (isClassUnion(v.ty)) unsup("a union of objects as a library argument", line, col); return "ys::vof(" + v.c + ")";
 		default: unsup("argument of this type for a library call", line, col);
 		}
@@ -4482,6 +4516,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			else if (isList(v.k) || v.k == K::S) v.c = std::string(cppOf(v.k)) + "(" + v.c + ")";
 			else if (v.k == K::D) { if (dictCell(v.ty->args[1])) unsup("$ copy of a dict of lists", e->line, e->col); v.c = "ys::dcopy(" + v.c + ")"; }
 			else if (v.k == K::SE) v.c = "ys::scopy(" + v.c + ")";
+			else if (v.k == K::TL) v.c = "ys::tl_deep(" + v.c + ")";
 			else if (v.k == K::VC) v.c = "ys::Vec(" + v.c + ")"; // a new VectorObject (a temporary is the copy already)
 			// a tuple is immutable: `$t` is the tuple
 			return v;
@@ -4602,6 +4637,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 	}
 	case ExprType::TUPLE: {
 		auto *tl = static_cast<TupleExpr *>(e);
+		if (kindOf(e->sty) == K::TL) return tlLit(tl);
 		if (kindOf(e->sty) != K::T || tl->elements.size() != e->sty->args.size()) unsup("tuple literal of type " + e->sty->str(), e->line, e->col);
 		Sink sk{"ys::S_TYPED", "", e->line, e->col};
 		bool anyBig = false;
@@ -4872,6 +4908,12 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 		return Em{code, base.k, false, base.ty};
 	}
 	Em base = ex(ix->base);
+	if (base.k == K::TL) { // LT3: a literal index (the checker has checked it) of a tuple that holds lists
+		Expr *ie = ix->index;
+		if (ie->type != ExprType::NUMBER || static_cast<NumberExpr *>(ie)->isFloat || static_cast<NumberExpr *>(ie)->val < 0 || static_cast<NumberExpr *>(ie)->val >= (double)base.ty->args.size()) unsup("index of a tuple that holds lists that is not a literal in range", ix->line, ix->col);
+		size_t at = (size_t)static_cast<NumberExpr *>(ie)->val;
+		return fromV("ys::tl_at(" + base.c + ", " + std::to_string(at) + ", " + where + ")", base.ty->args[at], ix->line, ix->col);
+	}
 	if (base.k == K::VC) { // LT3
 		noMixed(ix->base);
 		Em idx = ex(ix->index);
@@ -4999,7 +5041,8 @@ Em Emitter::binExpr(BinExpr *b) {
 			}
 		}
 	}
-	if (b->left && !b->unary && ((b->left->sty && b->left->sty->k == TK::Vector) || (b->right->sty && b->right->sty->k == TK::Vector))) return vecBinary(b);
+	if (b->left && !b->unary && ((b->left->sty && kindOf(b->left->sty) == K::TL) || (b->right->sty && kindOf(b->right->sty) == K::TL))) return tlBinary(b);
+	if (b->left && !b->unary && ((b->left->sty && b->left->sty->k == TK::Vector) || (b->right->sty && b->right->sty->k == TK::Vector) || b->left->type == ExprType::VECTOR || b->right->type == ExprType::VECTOR)) return vecBinary(b);
 	if (!b->left) { // unary ! and !!
 		Em v = ex(b->right);
 		if (b->op == TokenType::NOT) return Em{"(!" + truthy(v) + ")", K::B};
@@ -5503,12 +5546,79 @@ bool reassigns(const std::vector<Stmt *> &body, const std::string &name) {
 
 }  // namespace
 
+// ---------------------------------------------------------------------------------------------------- tuples that hold lists (LT3)
+// The VM's own tuple in a ys::V. A plain tuple's elements are const (a mutating method raises ConstError), a `$` copy's are not (probed: every tuple that was not made by `$` is const).
+// The lists inside are fresh (a literal, a `$x`), or a variable the function never changes (so sharing it with the tuple cannot be seen).
+Em Emitter::tlLit(TupleExpr *t) {
+	TypeP ty = t->sty;
+	if (t->elements.size() != ty->args.size()) unsup("tuple literal of type " + ty->str(), t->line, t->col);
+	std::string pre, parts;
+	std::map<std::string, std::string> shared;
+	for (size_t i = 0; i < t->elements.size(); i++) {
+		Expr *x = t->elements[i];
+		TypeP et = ty->args[i];
+		Em e = ex(x);
+		std::string v;
+		if (et->k == TK::List) {
+			if (e.k != kindOf(et)) unsup("list element of another type in a tuple", x->line, x->col);
+			if (x->type == ExprType::VAR) {
+				const std::string &n = static_cast<VarExpr *>(x)->name;
+				VarInfo *vi = find(n);
+				if (!cur || !cur->f || !vi || vi->boxed || vi->isAlias || vi->global || mutatedNames(cur->f->body).count(n)) unsup("a list variable put in a tuple that the function also changes (the VM shares the list)", x->line, x->col);
+				auto it = shared.find(n);
+				if (it == shared.end()) { std::string tv = tmp(); pre += "ys::V " + tv + " = ys::V::of(" + e.c + "); "; it = shared.emplace(n, tv).first; }
+				v = it->second;
+			} else if (x->type == ExprType::LIST || (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::DEEP)) v = "ys::V::of(" + e.c + ")";
+			else unsup("list element of this form in a tuple", x->line, x->col);
+		} else {
+			if (!(e.k == K::I || e.k == K::F || e.k == K::B || e.k == K::S) || e.k != kindOf(et)) unsup("tuple element of this type", x->line, x->col);
+			v = vOf(e, x->line, x->col);
+		}
+		parts += (i ? ", " : "") + v;
+	}
+	return Em{"({ " + pre + "ys::tl_new({" + parts + "}, true); })", K::TL, false, ty};
+}
+Em Emitter::tlMutCall(MethodCallExpr *m) { // `t[i].append(x)`: the VM's method on the list inside the tuple (ConstError when the tuple is plain)
+	auto *ix = static_cast<IndexExpr *>(m->object);
+	Expr *ie = ix->index;
+	if (ix->base->type != ExprType::VAR || ie->type != ExprType::NUMBER || static_cast<NumberExpr *>(ie)->isFloat || static_cast<NumberExpr *>(ie)->val < 0 || static_cast<NumberExpr *>(ie)->val >= (double)ix->base->sty->args.size()) unsup("in-place method on an element of this tuple expression", m->line, m->col);
+	if (m != discardExpr) unsup("in-place method on a tuple element whose result is used", m->line, m->col);
+	VarInfo *vi = find(static_cast<VarExpr *>(ix->base)->name);
+	if (!vi || vi->k != K::TL) unsup("in-place method on an element of this tuple", m->line, m->col);
+	if (ix->base->sty->args[(size_t)static_cast<NumberExpr *>(ie)->val]->k != TK::List) unsup("in-place method on a tuple element that is not a list", m->line, m->col);
+	std::string list;
+	for (size_t i = 0; i < m->args.size(); i++) {
+		if (!vecPure(m->args[i])) unsup("in-place method with a call in its argument", m->line, m->col);
+		list += (i ? ", " : "") + vOf(ex(m->args[i]), m->line, m->col);
+	}
+	return Em{"((void)ys::tl_call(" + vi->cpp + ", " + std::to_string((size_t)static_cast<NumberExpr *>(ie)->val) + ", " + quote(m->method) + ", {" + list + "}, " + loc(m) + "))", K::N};
+}
+Em Emitter::tlBinary(BinExpr *b) {
+	const TokenType op = b->op;
+	if (!vecPure(b->left) || !vecPure(b->right)) unsup("operator on a tuple with a call in an operand", b->line, b->col);
+	Em L = ex(b->left), R = ex(b->right);
+	if (op == TokenType::IS_IN || op == TokenType::IS_NOT_IN) {
+		if (R.k != K::TL || L.k == K::TL || !(L.k == K::I || L.k == K::F || L.k == K::B || L.k == K::S || L.k == K::LI || L.k == K::LF || L.k == K::LB)) unsup("`is in` a tuple that holds lists with this left operand", b->line, b->col);
+		std::string r = "ys::tl_has(" + vOf(L, b->line, b->col) + ", " + R.c + ")";
+		return Em{op == TokenType::IS_IN ? r : "(!" + r + ")", K::B};
+	}
+	if (op == TokenType::EQ || op == TokenType::NEQ || op == TokenType::STRICT_EQ || op == TokenType::STRICT_NEQ) {
+		if (L.k != K::TL || R.k != K::TL || cppT(L.ty) != cppT(R.ty) || L.ty->str() != R.ty->str()) unsup("comparison of a tuple that holds lists with another type", b->line, b->col);
+		return Em{"ys::as_b(ys::vec_vcall(" + std::to_string((int)op) + ", " + L.c + ", " + R.c + ", " + loc(b) + "))", K::B};
+	}
+	unsup("operator on a tuple that holds lists", b->line, b->col);
+}
+
 // ---------------------------------------------------------------------------------------------------- vectors (LT3, docs/strict-mode-log-lt3.md)
 // A vector is the VM's own VectorObject in a ys::Vec: every operator and method runs in the VM. The checker's element type is trusted only for a vector that is
 // built from values of one kind (isMixed says when it is not); a bind copies (`let b := a` makes a new object, probed), which is what the C++ copy of a Vec does.
 Em Emitter::vecLit(VectorExpr *v) {
 	TypeP target = vecTarget;
 	vecTarget = nullptr;
+	if (v->sty && v->sty->k == TK::Invalid && v->elements.empty()) { // `1 is in <>`: the checker has no element type for it; only printed, measured and searched
+		mixedVec.insert(v);
+		return Em{"ys::vec_new({})", K::VC, false, v->sty};
+	}
 	if (!v->sty || kindOf(v->sty) != K::VC) unsup("vector literal of this type", v->line, v->col);
 	std::vector<Em> es;
 	bool allI = true, allF = true;
@@ -6979,6 +7089,7 @@ Em Emitter::callExpr(CallExpr *c) {
 			if (v.k == K::S || isList(v.k) || v.k == K::G || v.k == K::LO || v.k == K::D || v.k == K::SE) return Em{"((long long)(" + v.c + ").size())", K::I};
 			if (v.k == K::T) return Em{"ys::tlen(" + v.c + ")", K::I};
 			if (v.k == K::VC) return Em{"ys::vec_len(" + v.c + ")", K::I};
+			if (v.k == K::TL) return Em{"((void)(" + v.c + "), (long long)" + std::to_string(v.ty->args.size()) + ")", K::I};
 			if (v.k == K::RG) return fromV("ys::call_func(\"length\", {" + v.c + "}, " + where + ")", c->sty, c->line, c->col);
 			unsup("length of this type", c->line, c->col);
 		}
@@ -7031,6 +7142,7 @@ Em Emitter::callExpr(CallExpr *c) {
 			if (v.k == K::SE) return Em{"((void)(" + v.c + "), std::string(\"set\"))", K::S};
 			if (v.k == K::FN) return Em{"((void)(" + v.c + "), std::string(\"function\"))", K::S};
 			if (v.k == K::VC) return Em{"((void)(" + v.c + "), std::string(\"vector\"))", K::S};
+			if (v.k == K::TL) return Em{"((void)(" + v.c + "), std::string(\"tuple\"))", K::S};
 			if (v.k == K::RG && v.ty && v.ty->k == TK::Class) return Em{"ys::as_s(ys::call_func(\"typeof\", {" + v.c + "}, " + where + "))", K::S}; // a file handle
 			if (v.k == K::RG) return Em{"((void)(" + v.c + "), std::string(\"range\"))", K::S};
 		}
@@ -7094,7 +7206,7 @@ Em Emitter::callExpr(CallExpr *c) {
 		if (n == "repr") { // LT1: the VM's own repr for a scalar or a flat list (an object would call its magic methods)
 			if (c->args.size() != 1) unsup("built-in function repr", c->line, c->col);
 			Em av = ex(c->args[0]);
-			if (!(av.k == K::I || av.k == K::F || av.k == K::B || av.k == K::S || av.k == K::LI || av.k == K::LF || av.k == K::LB)) unsup("built-in function repr of this type", c->line, c->col);
+			if (!(av.k == K::I || av.k == K::F || av.k == K::B || av.k == K::S || av.k == K::LI || av.k == K::LF || av.k == K::LB || av.k == K::TL)) unsup("built-in function repr of this type", c->line, c->col);
 			return fromV("ys::call_func(\"repr\", {" + vOf(av, c->line, c->col) + "}, " + where + ")", c->sty, c->line, c->col);
 		}
 		if (n == "range" && kindOf(c->sty) != K::RG) unsup("built-in function range", c->line, c->col);
@@ -7236,6 +7348,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 	if (m->res && !m->res->sig.empty() && m->res->sig[0] == '!' && m->object->type == ExprType::VAR && constNames.count(static_cast<VarExpr *>(m->object)->name)) unsup("in-place method on a const variable (the VM raises ConstError)", m->line, m->col);
 	if (m->object->sty && m->object->sty->k == TK::Str && m->sty && m->sty->k == TK::Str && m->object->type == ExprType::VAR && constNames.count(static_cast<VarExpr *>(m->object)->name) && !(!m->args.empty() && m->args[0]->type == ExprType::BOOL && !static_cast<BoolExpr *>(m->args[0])->value))
 		unsup("string method on a const variable that is not a copy (most string methods work in place and the VM raises ConstError)", m->line, m->col);
+	if (m->object->type == ExprType::INDEX && static_cast<IndexExpr *>(m->object)->base->sty && kindOf(static_cast<IndexExpr *>(m->object)->base->sty) == K::TL && m->res && !m->res->sig.empty() && m->res->sig[0] == '!') return tlMutCall(m);
 	Em recv = ex(m->object);
 	if (recv.k == K::VC) return vecMethod(m, recv);
 	if (recv.k == K::LO) {
