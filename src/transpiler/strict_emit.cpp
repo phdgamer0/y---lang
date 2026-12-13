@@ -2154,7 +2154,7 @@ public:
 		}
 		if (p.mode == CopyMode::REF) {
 			if (boxed) unsup("a reference parameter that is put in a list", line, col);
-			if (p.constRefArg) return "const " + t + " &v_" + p.name;
+			if (constRefP.count(&p)) return "const " + t + " &v_" + p.name;
 			return t + " &v_" + p.name;
 		}
 		if (k == K::D || k == K::T || k == K::SE || k == K::FN || k == K::NM || k == K::U) return mut.count(p.name) ? t + " v_" + p.name : "const " + t + " &v_" + p.name;
@@ -2196,6 +2196,7 @@ public:
 		return &fns[nf];
 	}
 	// LT1: the copy of a plain function whose reference parameters in `mask` are bound to a const variable of the caller: reads work, a write raises ConstError
+	std::set<const ParamSpec *> constRefP; // LT1: the reference parameters (of a constVariant copy) bound to a const variable of the caller
 	FnInfo *constVariant(FnInfo &base, unsigned mask, int line, int col) {
 		auto key = std::make_pair((const FuncStmt *)base.f, 0x80000000u | mask);
 		auto it = variantF.find(key);
@@ -2214,7 +2215,7 @@ public:
 			if (bad) unsup("a const variable passed with @ to a parameter the function uses in another way than reading or assigning", line, col);
 		}
 		FuncStmt *nf = new FuncStmt(*base.f);
-		for (size_t i = 0; i < nf->params.size() && i < 31; i++) if (mask & (1u << i)) nf->params[i].constRefArg = true;
+		for (size_t i = 0; i < nf->params.size() && i < 31; i++) if (mask & (1u << i)) constRefP.insert(&nf->params[i]);
 		FnInfo fi = base;
 		fi.f = nf;
 		fi.cpp = base.cpp + "_c" + std::to_string(mask);
@@ -2273,7 +2274,7 @@ public:
 			}
 			v.aliasOk = !p.isVariadic && !p.isKwargs && !bigT(p.sty);
 			v.viaRef = p.mode == CopyMode::REF;
-			v.constRef = p.constRefArg;
+			v.constRef = constRefP.count(&p);
 			v.locked = p.mode == CopyMode::REF; // a reference parameter is the caller's variable: the VM words a failed store as for a locked variable
 			v.boxed = isCellKind(v.k) && boxedNames.count(p.name) && p.mode != CopyMode::REF;
 			if (bigT(p.sty)) { v.dyn = true; v.typedBig = true; prologue += "    ys::IOwn v_" + p.name + "(ys::to_bg(pi_" + p.name + "));\n"; }
@@ -6032,7 +6033,7 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 					ar.ref = true;
 					continue;
 				}
-				if (constNames.count(static_cast<VarExpr *>(x)->name) && !p.constRefArg) unsup("a const variable passed with @ (the VM raises ConstError)", line, col);
+				if (constNames.count(static_cast<VarExpr *>(x)->name) && !constRefP.count(&p)) unsup("a const variable passed with @ (the VM raises ConstError)", line, col);
 				VarInfo *vi = find(static_cast<VarExpr *>(x)->name);
 				if (vi && vi->constRef) unsup("a const reference passed with @ (the VM raises ConstError)", line, col);
 				if (!vi || vi->k != ar.want) unsup("reference argument of another type", line, col);
