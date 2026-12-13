@@ -128,7 +128,7 @@ K kindOf(TypeP t) {
 	case TK::Set:
 		return t->args.size() == 1 && (t->args[0]->k == TK::Int || t->args[0]->k == TK::Str) ? K::SE : K::X;
 	case TK::Tuple: {
-		if (t->args.empty() || t->flex) return K::X; // a flex tuple is the value of a variadic parameter: only its parameter uses it (variadicList)
+		if (t->flex) return K::X; // (LT2: the empty tuple `()` is std::tuple<>) a flex tuple is the value of a variadic parameter: only its parameter uses it (variadicList)
 		for (auto *a : t->args)
 			if (!(a->k == TK::Int || a->k == TK::Float || a->k == TK::Bool || a->k == TK::Str || (a->k == TK::Enum && (kindOf(a) == K::I || kindOf(a) == K::S)) || (a->k == TK::Tuple && kindOf(a) == K::T))) return K::X;
 		return K::T;
@@ -3205,7 +3205,7 @@ public:
 		case K::P: return "ys::opt_truthy(" + v.c + ")";
 		case K::NL: return "false";
 		case K::LO: case K::LI: case K::LF: case K::LB: case K::G: case K::D: case K::SE: return "(!(" + v.c + ").empty())";
-		case K::T: case K::FN: return "((void)(" + v.c + "), true)";
+		case K::T: case K::FN: return std::string("((void)(") + v.c + "), " + (v.k == K::T && v.ty && v.ty->args.empty() ? "false" : "true") + ")"; // LT2: an empty tuple is falsy
 		case K::NM: return "ys::ntruthy(" + v.c + ")";
 		case K::U: if (isClassUnion(v.ty)) unsup("truthiness of a union of objects", 0, 0); return "ys::utruthy(" + v.c + ")";
 		default: unsup("truth value of this type", 0, 0);
@@ -5092,7 +5092,7 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 	if (L.k == K::T || R.k == K::T) { // docs/strict-mode-log-s7.md: `===` is structural, `==` compares truthiness (a tuple is always truthy), `<` `>` `<=` `>=` look at the first element only
 		if (L.k != K::T || R.k != K::T) unsup("operator between a tuple and another value", line, col);
 		if (op == TokenType::EQ || op == TokenType::NEQ) {
-			std::string r = seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string b) { return "((void)(" + a + "), (void)(" + b + "), " + (op == TokenType::EQ ? "true" : "false") + ")"; });
+			std::string r = seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string b) { bool same = (L.ty && L.ty->args.empty()) == (R.ty && R.ty->args.empty()); return "((void)(" + a + "), (void)(" + b + "), " + ((op == TokenType::EQ) == same ? "true" : "false") + ")"; }); // LT2: `==` is truthiness, an empty tuple is falsy
 			return Em{r, K::B};
 		}
 		if (op == TokenType::STRICT_EQ || op == TokenType::STRICT_NEQ) {
@@ -5101,6 +5101,7 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 			return Em{r, K::B};
 		}
 		if (op == TokenType::LT || op == TokenType::LTE || op == TokenType::GT || op == TokenType::GTE) {
+			if (L.ty->args.empty() || R.ty->args.empty()) unsup("ordering of an empty tuple", line, col); // LT2
 			TypeP t0 = L.ty->args[0], t1 = R.ty->args[0];
 			if (kindOf(t0) == K::T || kindOf(t1) == K::T) unsup("ordering of tuples whose first element is a tuple", line, col);
 			std::string r = seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string b) {
@@ -5505,6 +5506,7 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 			if (!(ek == K::I || ek == K::F || ek == K::B) || bigT(f->varStys[0]) || (f->varStys[0] && f->varStys[0]->k == TK::Union) || constNames.count(f->loopVars[0]) || !constRefUsesOk(f->loopVars[0], ek)) unsup("for with a reference variable", f->line, f->col);
 		}
 		Em c = ex(f->collections[0]);
+		if (c.ty && c.ty->args.empty()) unsup("loop over an empty tuple", f->line, f->col); // LT2
 		TypeP want = f->varStys.empty() ? nullptr : f->varStys[0];
 		for (auto *a : c.ty->args) if (!want || cppT(a) != cppT(want)) unsup("loop over a tuple with elements of different types", f->line, f->col);
 		std::string ii = tmp(), cc = tmp();

@@ -1,0 +1,43 @@
+warning[W0044 never-changed]: 't' is never changed
+ --> lt2_empty_tuple.Y:2:22
+  |
+2 | define function pick(t: tuple[int, int]) -> int: { return t[0] + t[1] }
+  |                      ^ only read
+  = help: write `const t` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const t`
+2 ~ define function pick(const t: tuple[int, int]) -> int: { return t[0] + t[1] }
+
+warning[W0044 never-changed]: 'w' is never changed
+  --> lt2_empty_tuple.Y:10:8
+   |
+10 |    let w := (e, e)
+   |        ^ only read
+   = help: a variable that is only read can be `let const w = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const w`
+10 ~    let const w := (e, e)
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> lt2_empty_tuple.Y:14:8
+   |
+14 |    let k : int = 0
+   |        ^ only read
+   = help: a variable that is only read can be `let const k = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const k`
+14 ~    let const k : int = 0
+
+warning: lt2_empty_tuple.Y (3 warnings)
+() tuple 0 true false
+()
+tuple 0 true
+(3, 4) 7 true
+((), ()) 2 ()
+()
+falsy
+0
+(1, 2) (3,) ()
+false
+true false true false true
+true
+max() of an empty collection
+Program finished successfully in X seconds with code 0
+rc=0

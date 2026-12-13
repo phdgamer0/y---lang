@@ -1,0 +1,25 @@
+#mode=strict
+define function pick(t: tuple[int, int]) -> int: { return t[0] + t[1] }
+define function main() -> None: {
+   let e := ()
+   println(e, typeof(e), length(e), e === (,), e !== (,))
+   println(())
+   println(typeof(()), length(()), () === (,))
+   let u : tuple[int, int] = (3, 4)
+   println(u, pick(u), e === ())
+   let w := (e, e)
+   println(w, length(w), w[0])
+   println(string(e))
+   if e: { println("truthy") } else: { println("falsy") }
+   let k : int = 0
+   println(k)
+   more()
+}
+define function more() -> None: {
+   let e := ()
+   println(e + (1, 2), (3,) + e, e + e)
+   println(1 is in e)
+   println(e == (,), e == (1,), e != (1,), (1,) != (2,), not e)
+   println(e is in [e])
+   try: { println(max(e)) } catch Error as err do: { println(err.message) }
+}
