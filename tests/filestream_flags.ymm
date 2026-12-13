@@ -26,8 +26,10 @@ define function main(): {
    Os.Make(dir, "a.txt")
    let f = FileStream.open(a)
    f.write("old form")
+   f.rewind()
    println("legacy:", f.read(), f.is_binary())
    f.write(" more")
+   f.rewind()
    println("legacy names:", f.is_open(), f.read_lines(), f.clear(), f.read() === "", f.is_open())
    f.close()
    try: { println("legacy missing", "->", FileStream.open(dir + "/nope.txt")) } catch Error as e do: { report("legacy missing", e) }

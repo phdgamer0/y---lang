@@ -11,8 +11,8 @@ define function open_it(path: str) -> file: {
 }
 
 define function scoped(path: str) -> None: {
-   let const tmp := FileStream.open(path)
-   tmp.seek(0, 2) ~ since 2026-12-13 a plain open writes from the start: go to the end first
+   let const tmp := FileStream.open(path, FileStream.Direction.READ_WRITE, FileStream.Direction.APPEND)
+   ~ APPEND starts at the end
    tmp.write("from scoped\n")
 }
 
@@ -24,13 +24,20 @@ define function main() -> None: {
    let const f := open_it(path)
    println(f.is_open(), typeof(f))
    fill(f, 3)
+   f.rewind()
    println(f.read())
-   println(f.read_lines(), f.read_lines(true))
+   f.rewind()
+   let const l1 := f.read_lines()
+   f.rewind()
+   println(l1, f.read_lines(true))
    scoped(path)
+   f.rewind()
    println(f.read())
    let const g := FileStream.open(path)
    g.write("via g", true)
-   println(f.read(), length(f.read()))
+   f.rewind()
+   let const s := f.read()
+   println(s, length(s))
    g.close()
    println(g.is_open(), f.is_open())
    try: { g.write("x") } catch FileClosedError as e do: { println(typeof(e), e.message, e.code) }
@@ -42,6 +49,7 @@ define function main() -> None: {
    f.write(42)
    f.write(1.5)
    f.write(true)
+   f.rewind()
    println(f.read())
    f.close()
    try: { FileStream.open(dir + "/missing.txt") } catch FileNotFoundError as e do: { println("Open failed:", e.message) }

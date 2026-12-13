@@ -1,7 +1,11 @@
 # FileStream redesign: prototype
 
 Branch `proto/filestream` (base `153b600`, merged with `b7c75dc`). Prototype for the owner to review; not for merge without approval.
-Round 2 (2026-12-12) applied the owner's first answers, round 3 (2026-12-13) the second ones: section 0 lists the decisions, the rest of the text is updated to match.
+Round 2 (2026-12-12) applied the owner's first answers, round 3 (2026-12-13) the second ones, round 4 (2026-12-13) the third: section 0 lists the decisions, the rest of the text is updated to match.
+
+## 00. Owner decision of 2026-12-13 (applied in round 4)
+
+**Every read starts at the current position**, like `write`: `read()` and `read_lines()` no longer rewind to 0 first. `read_line`, `read_bytes`, `read_raw` and `for line in f` already did. A fresh `open` starts at 0 (so a program that reads a handle once is unchanged); `rewind()` or `seek(0)` reads again. `read()` leaves the position at the end, so `write` after it appends as before. Section 9b lists the programs it changed. W0045 is unchanged. Also: the strict native backend now takes library enums nested in a module (`FileStream.Direction.APPEND`, `FileStream.Mode.BINARY`, `FileStream.Whence.END`): `ys::get_mod` accepts a dotted module name and looks the member up in the same enum objects the VM uses (`src/strict_rt.cpp`); test `tests/strict/native/s22_filestream_enums.ymm`.
 Code: `src/stdlib/filestream.cpp` (new), `include/ylang/objects.hpp` (`FileObject`), `src/methods.cpp` (permission
 checks of the old methods), `src/strict_sigs.cpp` (strict rows). Tests: `tests/filestream_{flags,path,handle}.ymm`,
 `tests/strict/ok_filestream_proto.ymm`.
@@ -11,7 +15,7 @@ checks of the old methods), `src/strict_sigs.cpp` (strict rows). Tests: `tests/f
 1. **`open` starts at position 0 unless `Direction.APPEND` is given; the "positioned" mark is gone.** `write(x)` always writes at the
    current position. A handle with `APPEND` starts at the end of the file and always writes at the end (`seek` moves the read
    position only; the next write goes to the end again). Everything else, including the one-argument `open(path)`, starts at 0. A read
-   moves the position: `read()` and `read_lines()` leave it at the end, so `read()` followed by `write(x)` still appends, but a fresh
+   moves the position (round 4: reads start at the position, see section 00): `read()` and `read_lines()` leave it at the end, so `read()` followed by `write(x)` still appends, but a fresh
    handle that writes without a read or a `seek` now overwrites from the start. `write(x, true)` still empties the file and writes at 0.
    This **changes old programs** that opened an existing file and wrote without seeking (they appended). Section 9 lists every
    program of the repository and the book that was affected and what was done.
@@ -152,6 +156,7 @@ the old `P.OWNER_READ || P.OWNER_WRITE`: the constants are objects now, so `||` 
 | `seek(offset[, whence])` | new position. Before the start is a `ValueError`. |
 | `tell()`, `rewind()`, `eof()`, `flush()` | |
 | `size()`, `length(f)` | size in bytes (flushes first) |
+| `read()`, `read_lines([keep])` | the rest of the file from the current position (round 4: no rewind to 0 first); they leave the position at the end |
 | `read_line([keep])` | next line, `None` at the end. `\r` dropped unless binary. |
 | `for line in f` | the lines from the current position to the end (a list is built first) |
 | `read_bytes([n])` | `list[int]`, at most `n` bytes (default: the rest) |
@@ -240,7 +245,7 @@ Decided in round 2: naming (snake_case, no aliases, helpful error and lint), `sa
 `Permission` as an object, no bytes type now. Decided in round 3: the position rule, special bits and ids, the combined-constants rule, the lint's reach, the type names.
 
 1. **`Permission` storage.** An int field today; move it to `uint16` once `proto/fixed-width` lands (`0o7777` needs 12 bits). `owner_id()` / `group_id()` become `uint32` then.
-2. **Typed `read` after `write`.** `read()` and `read_lines()` still rewind to 0 first (old behaviour) and leave the position at the end, so `write` after them appends. Only `read_line()`, `read_bytes()` and `read_raw()` continue from the position. Make `read()` start at the position too? (It would change old programs that read twice.)
+2. **Typed `read` after `write`.** Decided in round 4: `read()` and `read_lines()` start at the position like every other read. `Regex.*(pattern, file)` still reads the file from 0 (it takes the handle as a subject, not as a stream) and leaves the position at the end; say if it should follow the position too.
 3. **Lint gate.** W0045 stays silent for a file with any real strict type problem (a heterogeneous list, a variable that changes type, a wrong call). That is deliberate (no false positive), but a program with such a problem gets no `ymm fix` rename; the runtime message still names the new name.
 4. **`for line in f`** builds the list of the remaining lines first (50 MB of text = one big list). A lazy iterator needs an iterator protocol for natives.
 5. **`length(f)`** flushes and asks the file system each call; a file that another process grows gives the new size.
@@ -251,7 +256,7 @@ Decided in round 2: naming (snake_case, no aliases, helpful error and lint), `sa
 ## 8. Not done
 
 * Windows (not built or run; `NO_FOLLOW`, permissions, `SetModifiedTime` and rename-while-open are POSIX-tested only).
-* Native strict backend support (`strict_emit.cpp`): runs through the VM's objects.
+* Native strict backend: runs through the VM's objects (round 4 added the nested library enums).
 * A `bytes` type; lazy line iteration; file locking; `mmap`; async; `Os` module functions are not changed or deprecated
   (`Os.Copy`, `Os.Rename`, `Os.ListNames` overlap with `Path`).
 * Strict rows list parameter types only, so the variadic parameter is not named `flags` there; the diagnostics print the row text.
@@ -275,3 +280,12 @@ they write, and programs that open with `CREATE`/`TRUNCATE`/`APPEND` or write to
 prose that described the old rule (ch13: the `write` table row, the walk-through of the first example, the "opening an existing file" paragraph and
 its example, the position paragraph of 13.10.4, the summary list) was rewritten; the "13.10.2" example's output is the same (it reads before it writes), a new example
 shows the overwrite.
+
+## 9b. Programs affected by "reads start at the position" (round 4)
+
+Found like round 3: every `.ymm` that uses `FileStream` under `example programs/`, `tests/`, `strict_examples/` and the book (`examples/` and the `ymm` blocks of `chapters/`) was run twice in a scratch copy of its folder, with the old rule (a temporary environment variable, removed before the commit) and the new one; stdout (the timing line and temp paths masked), exit code and the md5 of every file left behind were compared. Every case was a handle that wrote and then read, or read twice, without a `seek`. Each got a `rewind()` before the read, so the output is unchanged:
+
+* tests: `filestream_flags`, `filestream_handle`, `bugfix_stdlib_args`, `bugfix2_modules_io`, `strict/ok_s19_libs`, `strict/native/s22_filestream` (the nested-enum native case now uses `Direction.APPEND` in `scoped()` instead of `seek(0, 2)`).
+* strict_examples/book/ch13: `f1`, `fs1`, `fs2`, `fs_append`, `fs_methods`, `fs_truncate`.
+* book: `examples/ch13` `f1`, `fs1`, `fs2`, `fs_append`, `fs_existing`, `fs_flags_perm`, `fs_methods`, `fs_new`, `fs_truncate`; the matching blocks in `chapters/ch13.md` and their prose (the method table, the walk-through, the "two more behaviours" paragraph, the position paragraph, two exercises). Outputs are unchanged and were re-run.
+* `example programs/` and `examples/ch14/proj*`: no change (`proj_old/stage6,7` differ only in the printed milliseconds).

@@ -96,6 +96,12 @@ HANDLE METHODS (see ValueTypeDoc/file/file.txt for the first six)
     (Before 2026-12-13 a plain write appended until the first seek; add
     Direction.APPEND to an old program that relied on it.)
 
+    Every read (read, read_lines, read_line, read_bytes, read_raw, for line in f)
+    starts at the current position and moves it, like write.  A fresh open
+    starts at 0; after writing, or to read a handle a second time, call
+    rewind() (or seek(0)).  Before 2026-12-13 read() and read_lines() went back
+    to 0 first.
+
     owner_id() and group_id() (file and Path) give the numeric uid and gid as
     plain ints (-1 on Windows); set_owner(uid[, gid]) changes them (IOError on
     Windows, PermissionError without the right to chown).

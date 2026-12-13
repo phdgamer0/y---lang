@@ -2922,7 +2922,9 @@ Two more changes came with the rename. safe_open takes the failure value first a
 it: FileStream.safe_open(path, fail, *flags) (a Path has path.safe_open(fail, *flags)). And write(x)
 and write_bytes(x) write at the current file position: 0 after open (the end for a file opened with
 Direction.APPEND, which always writes at the end), moved by reads and by seek(). Programs that open an
-existing file and write without seeking used to append; add Direction.APPEND to keep that.
+existing file and write without seeking used to append; add Direction.APPEND to keep that. Reads
+follow the same position: read() and read_lines() start where the last read or write left the
+handle (they used to go back to 0 first); call rewind() before reading a handle again.
 
 The check goes by the type of the receiver, which ymm works out from the code (the strict checker
 infers it, also for files that are not strict): a handle from FileStream.open(...), from a function that

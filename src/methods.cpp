@@ -2031,7 +2031,6 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			if (!m->args.empty())
 				error("read() takes no arguments", "ArgumentError");
 			f->stream.clear();
-			f->stream.seekg(0, std::ios::beg);
 			std::stringstream buffer;
 			buffer << f->stream.rdbuf();
 			return Value::String(buffer.str());
@@ -2046,7 +2045,6 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			} else if (m->args.size() > 1)
 				error("read_lines() takes optional boolean", "ArgumentError");
 			f->stream.clear();
-			f->stream.seekg(0, std::ios::beg);
 			vector<Value> lines;
 			string line;
 			while (std::getline(f->stream, line)) {
@@ -2056,6 +2054,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 					line += "\n";
 				lines.push_back(Value::String(line));
 			}
+			f->stream.clear(); // the position stays at the end, so tell() and write() work
 			return Value::List(lines);
 		}
 		if (m->method == "close") {
