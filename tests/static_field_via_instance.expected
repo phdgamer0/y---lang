@@ -1,0 +1,24 @@
+warning[W0001 unused-variable]: 'e' is never read
+  --> static_field_via_instance.Y:46:45
+   |
+46 |    try: { a.fixed = 6 } catch ConstError as e do: { println("ConstError", C.fixed) }
+   |                                             ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+46 ~    try: { a.fixed = 6 } catch ConstError as _e do: { println("ConstError", C.fixed) }
+
+warning: static_field_via_instance.Y (1 warning)
+50 50 50
+7 7 7
+8 8 8
+18 18 18
+118 118 118
+9 2
+1
+99 99 99 99
+99 11 99 11
+x x
+ConstError 5
+3 3 true
+Program finished successfully in X seconds with code 0
+rc=0

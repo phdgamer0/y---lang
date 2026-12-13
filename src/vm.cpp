@@ -1395,6 +1395,27 @@ void VM::run(Chunk &chunk) {
 							const bool cached = slot.cls == instance->klass && slot.epoch == g_classEpoch && slot.caller == callerCls;
 							if (!cached)
 								checkFieldAccess(instance->klass, name, line, col);
+							if (!isDecl && instance->fields.find(name) == instance->fields.end()) {
+								// ruling 6 (2026-12-14): a static class field written through an instance is the class-wide field (no instance attribute)
+								ClassObject *owner = nullptr;
+								for (auto *anc : instance->klass->mro)
+									if (anc->staticFields.count(name)) {
+										owner = anc;
+										break;
+									}
+								if (owner) {
+									Value &cur = owner->staticFields[name];
+									if (owner->mro.size() > 1 && classIsA(owner, "Enum"))
+										throw ConstError("Cannot change member '" + name + "' of enum '" + owner->name + "'", line, col).help("declare every member inside the enum body");
+									if (cur.isConst)
+										throw ConstError("Cannot assign to const field '" + owner->name + "." + name + "'", line, col);
+									checkFieldWrite(owner, name, &cur, val, owner->name + "." + name, line, col);
+									if (auto sp = fieldSpecOf(owner, name))
+										enforceType(val, sp, "field '" + owner->name + "." + name + "'", line, col);
+									owner->staticFields[name] = val;
+									break;
+								}
+							}
 							if (!isDecl && cached && slot.flags == 0 && !slot.hasSpec && !(accessByte & 8) && val.type != ValueType::REFERENCE) {
 								// plain store over an existing field of the same type: no const, lock or declared-type rule can fire
 								auto old = instance->fields.find(name);

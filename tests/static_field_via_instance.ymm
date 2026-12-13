@@ -1,0 +1,51 @@
+~ ruling 6 (2026-12-14): a static class field written through an instance writes the class-wide field (no instance attribute)
+define class C: {
+   #public:
+      let shared = 1
+      let const fixed = 5
+      define function __construct__(): { let self.mine = 2 }
+      define function bump(): { obj.shared += 1 }
+      define function bump_self(): { self.shared += 100 }
+      define function set_mine(v): { self.mine = v }
+   #protected:
+   #private:
+}
+define class D: inherits C: {
+   #public:
+      let own = "d"
+   #protected:
+   #private:
+}
+define function main(): {
+   let a = C()
+   let b = C()
+   a.shared = 50
+   println(a.shared, b.shared, C.shared)
+   b.shared = 7
+   println(a.shared, b.shared, C.shared)
+   a.bump()
+   println(a.shared, b.shared, C.shared)
+   a.shared += 10
+   println(a.shared, b.shared, C.shared)
+   b.bump_self()
+   println(a.shared, b.shared, C.shared)
+   ~ an instance attribute is still an instance attribute
+   a.set_mine(9)
+   println(a.mine, b.mine)
+   a.extra = 1
+   println(a.extra)
+   ~ a subclass instance writes the field of the class that declares it
+   let d = D()
+   d.shared = 99
+   println(C.shared, D.shared, a.shared, d.shared)
+   D.shared = 11
+   println(C.shared, D.shared, a.shared, d.shared)
+   d.own = "x"
+   println(D.own, d.own)
+   ~ const static fields stay const
+   try: { a.fixed = 6 } catch ConstError as e do: { println("ConstError", C.fixed) }
+   ~ copies and === see the class-wide field only
+   let c = $a
+   c.shared = 3
+   println(a.shared, c.shared, a === c)
+}
