@@ -4681,6 +4681,8 @@ void VM::run(Chunk &chunk) {
 				}
 				OP(OP_TRY_ENTER) : {
 					{
+						if (isCTLE)
+							throw CTLEAbort(); // ruling 12: a try (its finally may return and swallow an abort, losing the output of the try part) is never folded
 						uint8_t cHi = *ip++;
 						uint8_t cLo = *ip++;
 						uint8_t fHi = *ip++;
