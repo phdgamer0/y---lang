@@ -1,0 +1,105 @@
+~ ruling 3 (2026-12-14): every plain binding (let, =, argument, loop variable, field or element store, append, insert, add, extend) runs __copy__; @ runs __ref__; $ runs __clone__.
+~ An object that nothing else holds yet (a call or constructor result) is moved in: no hook. Lists, tuples, dict and set literals share their elements.
+define class H: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+      define function __copy__(): { println("  __copy__", self.n) return H(self.n + "'") }
+      define function __ref__(): { println("  __ref__", self.n) return self }
+      define function __clone__(): { println("  __clone__", self.n) return H(self.n + "$") }
+      define function hello(): { println("  hello", self.n) return self.n }
+   #protected:
+   #private:
+}
+define class R: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+      define function __ref__(): { println("  R.__ref__", self.n) return R(self.n + "~") }
+   #protected:
+   #private:
+}
+define class Box: {
+   #public:
+      define function __construct__(o): { let self.f = o }
+      define function take(o): { self.f = o }
+   #protected:
+   #private:
+}
+define function byval(x): { println("  byval got", x.n) }
+define function byref(@x): { println("  byref got", x.n) }
+define function byclone($x): { println("  byclone got", x.n) }
+define function defaulted(x, y = None): { println("  defaulted got", x.n) }
+define function varargs(*xs): { println("  varargs got", length(xs)) }
+define function ret(x): { return x }
+define function main(): {
+   let a = H("a")
+   println("let b = a")
+   let b = a
+   println("b = a")
+   b = a
+   println("let c := a")
+   let c := a
+   println("let d = H(d): a fresh object is moved in, no hook")
+   let d = H("d")
+   println("byval(a)")
+   byval(a)
+   println("byval(x = a)")
+   byval(x = a)
+   println("defaulted(a)")
+   defaulted(a)
+   println("byval(H(t)): no hook")
+   byval(H("t"))
+   println("keyword and default calls with fresh objects: no hook")
+   byval(x = H("kw"))
+   defaulted(H("dflt"))
+   println("a.hello(): the receiver is not copied")
+   a.hello()
+   println("varargs(a)")
+   varargs(a)
+   println("byref(@a)")
+   byref(@a)
+   println("byclone($a)")
+   byclone($a)
+   println("let r = @a")
+   let r = @a
+   println("let k = $a")
+   let k = $a
+   println("append, insert, element store, dict store, add")
+   let l = []
+   l.append(a)
+   l.insert(0, a)
+   l[0] = a
+   let m = {}
+   m["x"] = a
+   let s = set()
+   s.add(a)
+   println("append(H(t)): no hook")
+   l.append(H("t"))
+   println("field set, constructor argument, method argument")
+   let bx = Box(H("in box"))
+   bx.f = a
+   let b2 = Box(a)
+   bx.take(a)
+   println("literals share their elements")
+   let l2 = [a]
+   let t = (a, 1)
+   let m2 = {"k": a}
+   println("extend")
+   l.extend([a])
+   println("for loop")
+   let two = [a, d]
+   for x in two do: { println("  loop var", x.n) }
+   println("for @x in two")
+   for @x in two do: { println("  ref loop var", x.n) }
+   println("ret(a)")
+   let z = ret(a)
+   println("a reference that returns a new object")
+   let rr = R("r")
+   let rl = [rr]
+   let r1 = @rr
+   let r2 = @rl[0]
+   let rd = {"k": rr}
+   let r3 = @rd["k"]
+   for @q in rl do: { println("  loop ref", q.n) }
+   println(r1.n, r2.n, r3.n)
+   println("end")
+}

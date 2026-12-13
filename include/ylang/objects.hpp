@@ -617,6 +617,16 @@ struct ClassObject : HeapObject {
 	bool hasFieldInit = false;      // methods["__fields__"]: the body-level `let self.x` of a class without a constructor
 	bool inheritsFieldInit = false; // an ancestor has one
 	bool isErrorClass = false;      // Error or a class inheriting it: instances start with message and code
+	int8_t copyState = -1;          // -1 unknown, 0/1: does the class or an ancestor define __copy__ (cached on the first binding)
+	bool hasCopyHook() {
+		if (copyState < 0) {
+			copyState = 0;
+			for (auto *c : mro)
+				if (c->methods.count("__copy__"))
+					copyState = 1;
+		}
+		return copyState == 1;
+	}
 	int8_t destructState = -1;      // -1 unknown, 0/1: does the class or an ancestor define __destruct__ (cached on first instance)
 	bool hasDestructor() {
 		if (destructState < 0) {
@@ -646,6 +656,7 @@ struct InstanceObject : HeapObject, std::enable_shared_from_this<InstanceObject>
 	ClassObject *klass;
 	std::shared_ptr<HeapObject> klassHold; // keeps a class alive that was defined in a function that has returned
 	unordered_map<string, Value> fields;
+	unsigned long long dseq = 0; // creation order of an object with a __destruct__ (registerDestructible): fields and survivors are destroyed newest first
 	bool needsDestruct = false; // klass has __destruct__ and it has not run yet (a class without one pays one byte)
 	bool destructed = false;
 	bool deleted = false; // `delete obj`: the references to its fields (PropRefObject) are dead
@@ -656,7 +667,6 @@ struct InstanceObject : HeapObject, std::enable_shared_from_this<InstanceObject>
 		return it == fieldDel->end() ? 0 : it->second;
 	}
 	InstanceObject(ClassObject *k, bool track = true) : HeapObject(ValueType::INSTANCE), klass(k) {
-	unsigned long long dseq = 0; // creation order of an object with a __destruct__ (registerDestructible): fields and survivors are destroyed newest first
 		if (track && k->hasDestructor()) {
 			needsDestruct = true;
 			registerDestructible(this);
@@ -1837,6 +1847,12 @@ struct OperandTypeError : std::runtime_error {
 void requireOrderable(const Value &a, const Value &b, int line, int col);
 void printWarning(const LangError &w); // a Warning: thrown if an enclosing try catches it, else printed and execution continues
 extern std::vector<std::string> g_scriptArgs; // System.Args(): the script path and the words after it (set by ymm; empty in a native program)
+// ruling 3 (2026-12-14): a plain binding of an object that something else already holds runs its __copy__ and binds the result (the object that
+// the call or the constructor just made, held by nothing else, is moved in: no copy). True when v was replaced.
+bool bindCopyHook(Value &v, int line = 0, int col = 0, long extraHolders = 0);
+// `@` binding of an object with __ref__ from inside an instruction that cannot hand the call to the main loop: true and `out` = what __ref__ returned
+// when it names another object (the object itself means a plain reference)
+bool bindRefHook(const Value &v, Value &out, int line = 0, int col = 0);
 void runExitDestructors(); // program end: __destruct__ of every object still alive, oldest first
 bool warningCaught(const LangError &w); // does a try anywhere on the call stack catch it?
 long long rangeLength(const RangeObject *r);

@@ -393,8 +393,11 @@ void VM::run(Chunk &chunk) {
 		for (int i = 0; i < argCount; i++) {
 			Value &a = stack[base + i];
 			const ParamSpec &p = fn->params[i];
-			if (p.mode == CopyMode::SHALLOW && a.ref)
+			if (p.mode == CopyMode::SHALLOW && a.ref) {
 				a = shallowCopy(a); // a no-op for anything but list/set/tuple/dict
+				if (a.type == ValueType::INSTANCE && !(fn->owner && i == 0))
+					bindCopyHook(a); // a plain argument runs __copy__ (ruling 3)
+			}
 			if (p.isConst)
 				a.isConst = true;
 			else if (a.type != ValueType::REFERENCE && a.type != ValueType::INSTANCE && !(fn->owner && i == 0) && !fn->keepArgFlags)
@@ -1377,7 +1380,10 @@ void VM::run(Chunk &chunk) {
 									throw AttributeError("Cannot delete '" + name + "': " + instance->klass->name + " has no field '" + name + "'", line, col);
 								instance->fields[name] = Value::None();
 							}
-							stack.push_back(Value::FromExisting(std::make_shared<PropRefObject>(std::static_pointer_cast<InstanceObject>(obj.ref), name), ValueType::REFERENCE));
+							if (!mustExist && instance->fields[name].type == ValueType::INSTANCE && invokeRefHook(&instance->fields[name], line, col)) {
+								// `@o.f` of an object with __ref__: the hook's result is bound (ruling 3, 2026-12-14)
+							} else
+								stack.push_back(Value::FromExisting(std::make_shared<PropRefObject>(std::static_pointer_cast<InstanceObject>(obj.ref), name), ValueType::REFERENCE));
 						} else if (obj.type == ValueType::CLASS) {
 							auto *cls = static_cast<ClassObject *>(obj.ref.get());
 							checkFieldAccess(cls, name, line, col);
@@ -1406,6 +1412,8 @@ void VM::run(Chunk &chunk) {
 						Value obj = pop();
 						if (isConstView(obj))
 							throw ConstError("Cannot change property '" + name + "' of a const object", line, col);
+						if (val.type == ValueType::INSTANCE)
+							bindCopyHook(val, line, col); // a field store runs __copy__ (ruling 3)
 						if (isDecl) {
 							val.isConst = accessByte & 4;
 							val.isLocked = accessByte & 8;
@@ -2205,8 +2213,12 @@ void VM::run(Chunk &chunk) {
 								idx += (long long)list->elements.size();
 							if (idx < 0 || idx >= (long long)list->elements.size())
 								throw IndexError("List index out of range", line, col);
-							stack.push_back(Value::FromExisting(std::make_shared<ListRefObject>(std::static_pointer_cast<ListObject>(base.ref), idx), ValueType::REFERENCE));
-							stack.back().isConst = base.isConst;
+							if (list->elements[idx].type == ValueType::INSTANCE && invokeRefHook(&list->elements[idx], line, col)) {
+								// `@xs[i]` of an object with __ref__: the hook's result is bound (ruling 3, 2026-12-14)
+							} else {
+								stack.push_back(Value::FromExisting(std::make_shared<ListRefObject>(std::static_pointer_cast<ListObject>(base.ref), idx), ValueType::REFERENCE));
+								stack.back().isConst = base.isConst;
+							}
 						} else if (base.type == ValueType::VECTOR) {
 							auto *vec = static_cast<VectorObject *>(base.ref.get());
 							long long idx = index.asInt();
@@ -2220,8 +2232,12 @@ void VM::run(Chunk &chunk) {
 							auto dictObj = std::static_pointer_cast<DictObject>(base.ref);
 							if (dictObj->items.find(index) == dictObj->items.end())
 								throw KeyError("Cannot take a reference to a missing dictionary key", line, col);
-							stack.push_back(Value::FromExisting(std::make_shared<DictRefObject>(dictObj, index), ValueType::REFERENCE));
-							stack.back().isConst = base.isConst;
+							if (dictObj->items.find(index)->second.type == ValueType::INSTANCE && invokeRefHook(&dictObj->items.find(index)->second, line, col)) {
+								// `@d[k]` of an object with __ref__: the hook's result is bound (ruling 3)
+							} else {
+								stack.push_back(Value::FromExisting(std::make_shared<DictRefObject>(dictObj, index), ValueType::REFERENCE));
+								stack.back().isConst = base.isConst;
+							}
 						} else {
 							throw OwnershipError("Cannot take reference of this type (" + typeSpecName(base.type) + " elements cannot be referenced)", line, col);
 						}
@@ -3863,10 +3879,12 @@ void VM::run(Chunk &chunk) {
 										v = shallowCopy(v);
 									v.isLocked = false;
 									v.isConst = false;
+									if (v.type == ValueType::INSTANCE)
+										bindCopyHook(v, line, col); // the loop variable is a bound copy: __copy__ runs (ruling 3, 2026-12-14)
 								}
 								if (constMask & 1)
 									v.isConst = true;
-								indexVal.iVal++;
+								stack.back().iVal++; // (the loop counter is on top; a __copy__ above may have moved the stack, so indexVal can dangle)
 								stack.push_back(std::move(v));
 								DISPATCH();
 							}
@@ -3886,7 +3904,10 @@ void VM::run(Chunk &chunk) {
 									valid = false;
 									break;
 								}
-								if (refMask & (1u << i)) // index-based: survives the list growing, reads NoType once the element is gone
+								Value hookedRef;
+								if ((refMask & (1u << i)) && list->elements[stepCount].type == ValueType::INSTANCE && bindRefHook(list->elements[stepCount], hookedRef, line, col))
+									nextValues.push_back(hookedRef); // `for @x in xs` of objects with __ref__: the hook's result is the loop variable (ruling 3, 2026-12-14)
+								else if (refMask & (1u << i)) // index-based: survives the list growing, raises ReferenceError once the element is gone
 									nextValues.push_back(Value::FromExisting(std::make_shared<ListRefObject>(std::static_pointer_cast<ListObject>(stream.ref), (int)stepCount), ValueType::REFERENCE));
 								else
 									nextValues.push_back(list->elements[stepCount]);
@@ -4233,7 +4254,7 @@ void VM::run(Chunk &chunk) {
 							Value &fb = stack[n - 3];
 							const Value &fi = stack[n - 2];
 							const Value &fv = stack[n - 1];
-							if (fb.type == ValueType::LIST && !fb.isConst && fi.type == ValueType::INT && fv.type != ValueType::REFERENCE) {
+							if (fb.type == ValueType::LIST && !fb.isConst && fi.type == ValueType::INT && fv.type != ValueType::REFERENCE && fv.type != ValueType::INSTANCE) {
 								auto *fl = static_cast<ListObject *>(fb.ref.get());
 								long long k = fi.iVal < 0 ? fi.iVal + (long long)fl->elements.size() : fi.iVal;
 								if (!fl->elemSpec && k >= 0 && k < (long long)fl->elements.size()) {
@@ -4253,6 +4274,8 @@ void VM::run(Chunk &chunk) {
 						Value base = pop();
 						if (isConstView(base))
 							throw ConstError("Cannot modify a const value", line, col);
+						if (val.type == ValueType::INSTANCE && base.type != ValueType::INSTANCE)
+							bindCopyHook(val, line, col); // an element store runs __copy__ (ruling 3)
 						bool dunderFound = false;
 						if (base.type == ValueType::INSTANCE) {
 							auto *inst = static_cast<InstanceObject *>(base.ref.get());
@@ -4650,6 +4673,11 @@ void VM::run(Chunk &chunk) {
 						// push, the list is the result), without the mock AST node. Anything else (const list, string, reference)
 						// takes the general path below, so its errors and messages are unchanged.
 						if (!shouldDispatch && argCount == 1 && receiver.type == ValueType::LIST && !receiver.isConst && methodName == "append") {
+							if (stack.back().type == ValueType::INSTANCE) { // append stores a bound copy: __copy__ runs (ruling 3, 2026-12-14)
+								Value av = pop();
+								bindCopyHook(av, line, col);
+								stack.push_back(std::move(av));
+							}
 							checkElementWrite(receiver, stack.back(), line, col);
 							static_cast<ListObject *>(receiver.ref.get())->elements.push_back(stack.back());
 							stack.pop_back(); // the receiver stays on the stack: append() gives the list back

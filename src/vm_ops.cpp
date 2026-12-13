@@ -311,6 +311,39 @@ InstanceObject::~InstanceObject() {
 }
 
 std::vector<std::string> g_scriptArgs;
+bool bindCopyHook(Value &v, int line, int col, long extraHolders) {
+	if (v.type != ValueType::INSTANCE || !v.ref || v.ref.use_count() <= 1 + extraHolders || activeVMs.empty())
+		return false;
+	auto *inst = static_cast<InstanceObject *>(v.ref.get());
+	if (!inst->klass->hasCopyHook())
+		return false;
+	VM *vm = activeVMs.back();
+	auto r = tryCastDunder(v, "__copy__", line, col, vm->globals, vm->methodResolver, vm->importResolver);
+	if (!r.first)
+		return false;
+	Value made = r.second;
+	made.isLocked = false;
+	v = made;
+	return true;
+}
+
+bool bindRefHook(const Value &v, Value &out, int line, int col) {
+	if (v.type != ValueType::INSTANCE || !v.ref || activeVMs.empty())
+		return false;
+	auto *inst = static_cast<InstanceObject *>(v.ref.get());
+	bool has = false;
+	for (auto *c : inst->klass->mro)
+		has = has || c->methods.count("__ref__");
+	if (!has)
+		return false;
+	VM *vm = activeVMs.back();
+	auto r = tryCastDunder(v, "__ref__", line, col, vm->globals, vm->methodResolver, vm->importResolver);
+	if (!r.first || (r.second.type == ValueType::INSTANCE && r.second.ref == v.ref))
+		return false;
+	out = r.second;
+	return true;
+}
+
 void runExitDestructors() {
 	for (int round = 0; round < 100; round++) { // a destructor may create more destructible objects: they get their turn too
 		std::vector<std::pair<unsigned long long, std::shared_ptr<InstanceObject>>> live;
@@ -660,8 +693,11 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 				for (size_t i = 0; i < params.size(); i++) {
 					Value &a = stack[base + i];
 					const ParamSpec &p = params[i];
-					if (p.mode == CopyMode::SHALLOW && a.ref)
+					if (p.mode == CopyMode::SHALLOW && a.ref) {
 						a = shallowCopy(a); // a no-op for anything but list/set/tuple/dict
+						if (a.type == ValueType::INSTANCE && !(function->owner && i == 0))
+							bindCopyHook(a, line, col); // a plain argument runs __copy__ (ruling 3)
+					}
 					if (p.isConst)
 						a.isConst = true;
 					else if (a.type != ValueType::REFERENCE && a.type != ValueType::INSTANCE && !(function->owner && i == 0) && !function->keepArgFlags)
@@ -731,8 +767,11 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 					copy.isConst = copy.isLocked = false; // a number is its own copy: `$b` must not stay const because the argument was
 				return copy;
 			}
-			if (p.mode == CopyMode::SHALLOW)
+			if (p.mode == CopyMode::SHALLOW) {
+				if (v.type == ValueType::INSTANCE)
+					bindCopyHook(v, line, col, 1); // a plain argument runs __copy__ (ruling 3); the copy of v held by this call does not count as an owner
 				return shallowCopy(v);
+			}
 			return v;
 		};
 		auto typeMismatch = [&](const ParamSpec &p, const Value &v) {

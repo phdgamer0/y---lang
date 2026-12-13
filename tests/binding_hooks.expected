@@ -1,0 +1,208 @@
+warning[W0044 never-changed]: 'x' is never changed
+  --> binding_hooks.Y:27:23
+   |
+27 | define function byval(x): { println("  byval got", x.n) }
+   |                       ^ only read
+   = help: write `const x` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const x`
+27 ~ define function byval(const x): { println("  byval got", x.n) }
+
+warning[W0024 unused-parameter]: parameter 'y' is never read
+  --> binding_hooks.Y:30:30
+   |
+30 | define function defaulted(x, y = None): { println("  defaulted got", x.n) }
+   |                              ^
+   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> binding_hooks.Y:30:27
+   |
+30 | define function defaulted(x, y = None): { println("  defaulted got", x.n) }
+   |                           ^ only read
+   = help: write `const x` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const x`
+30 ~ define function defaulted(const x, y = None): { println("  defaulted got", x.n) }
+
+warning[W0001 unused-variable]: 'b' is never read
+  --> binding_hooks.Y:36:8
+   |
+36 |    let b = a
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+
+warning[W0001 unused-variable]: 'c' is never read
+  --> binding_hooks.Y:40:8
+   |
+40 |    let c := a
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_c`
+40 ~    let _c := a
+
+warning[W0001 unused-variable]: 'r' is never read
+  --> binding_hooks.Y:63:8
+   |
+63 |    let r = @a
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_r`
+63 ~    let _r = @a
+
+warning[W0001 unused-variable]: 'k' is never read
+  --> binding_hooks.Y:65:8
+   |
+65 |    let k = $a
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_k`
+65 ~    let _k = $a
+
+warning[W0001 unused-variable]: 'b2' is never read
+  --> binding_hooks.Y:80:8
+   |
+80 |    let b2 = Box(a)
+   |        ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_b2`
+80 ~    let _b2 = Box(a)
+
+warning[W0001 unused-variable]: 'l2' is never read
+  --> binding_hooks.Y:83:8
+   |
+83 |    let l2 = [a]
+   |        ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_l2`
+83 ~    let _l2 = [a]
+
+warning[W0001 unused-variable]: 't' is never read
+  --> binding_hooks.Y:84:8
+   |
+84 |    let t = (a, 1)
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_t`
+84 ~    let _t = (a, 1)
+
+warning[W0001 unused-variable]: 'm2' is never read
+  --> binding_hooks.Y:85:8
+   |
+85 |    let m2 = {"k": a}
+   |        ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_m2`
+85 ~    let _m2 = {"k": a}
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> binding_hooks.Y:90:8
+   |
+90 |    for x in two do: { println("  loop var", x.n) }
+   |        ^ only read
+   = help: write `for const x in ...`
+   = suggestion: make it const: `for const`
+90 ~    for const x in two do: { println("  loop var", x.n) }
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> binding_hooks.Y:92:9
+   |
+92 |    for @x in two do: { println("  ref loop var", x.n) }
+   |         ^ only read
+   = help: write `for @const x in ...`
+   = suggestion: make it const: `@const `
+92 ~    for @const x in two do: { println("  ref loop var", x.n) }
+
+warning[W0001 unused-variable]: 'z' is never read
+  --> binding_hooks.Y:94:8
+   |
+94 |    let z = ret(a)
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_z`
+94 ~    let _z = ret(a)
+
+warning[W0044 never-changed]: 'q' is never changed
+   --> binding_hooks.Y:102:9
+    |
+102 |    for @q in rl do: { println("  loop ref", q.n) }
+    |         ^ only read
+    = help: write `for @const q in ...`
+    = suggestion: make it const: `@const `
+102 ~    for @const q in rl do: { println("  loop ref", q.n) }
+
+warning: binding_hooks.Y (15 warnings)
+let b = a
+  __copy__ a
+b = a
+  __copy__ a
+let c := a
+  __copy__ a
+let d = H(d): a fresh object is moved in, no hook
+byval(a)
+  __copy__ a
+  byval got a'
+byval(x = a)
+  __copy__ a
+  byval got a'
+defaulted(a)
+  __copy__ a
+  defaulted got a'
+byval(H(t)): no hook
+  byval got t
+keyword and default calls with fresh objects: no hook
+  byval got kw
+  defaulted got dflt
+a.hello(): the receiver is not copied
+  hello a
+varargs(a)
+  varargs got 1
+byref(@a)
+  __ref__ a
+  byref got a
+byclone($a)
+  __clone__ a
+  __clone__ a$
+  byclone got a$$
+let r = @a
+  __ref__ a
+let k = $a
+  __clone__ a
+append, insert, element store, dict store, add
+  __copy__ a
+  __copy__ a
+  __copy__ a
+  __copy__ a
+  __copy__ a
+append(H(t)): no hook
+field set, constructor argument, method argument
+  __copy__ in box
+  __copy__ in box'
+  __copy__ a
+  __copy__ a
+  __copy__ a'
+  __copy__ a
+  __copy__ a'
+literals share their elements
+extend
+  __copy__ a
+for loop
+  __copy__ a
+  loop var a'
+  __copy__ d
+  loop var d'
+for @x in two
+  __ref__ a
+  ref loop var a
+  __ref__ d
+  ref loop var d
+ret(a)
+  __copy__ a
+a reference that returns a new object
+  R.__ref__ r
+  R.__ref__ r
+  R.__ref__ r
+  R.__ref__ r
+  loop ref r~
+r~ r~ r~
+end
+Program finished successfully in X seconds with code 0
+rc=0

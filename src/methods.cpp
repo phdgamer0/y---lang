@@ -476,6 +476,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		Value v = eval(m->args[0]);
 		if (target.type == ValueType::LIST) {
 			auto *list = static_cast<ListObject *>(target.ref.get());
+			bindCopyHook(v, m->line, m->col); // append stores a bound copy: __copy__ runs (ruling 3, 2026-12-14)
 			checkElementWrite(target, v, m->line, m->col);
 			list->elements.push_back(v);
 			return target;
@@ -1201,6 +1202,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 					"ArgumentError");
 			long long idx = intArg(0);
 			Value val = eval(m->args[1]);
+			bindCopyHook(val, m->line, m->col); // ruling 3
 			if (idx < 0)
 				idx += (long long)elems.size();
 			if (idx < 0 || idx > (long long)elems.size())
@@ -1282,8 +1284,11 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 				}
 			} else
 				error("extend() requires an iterable (list, tuple, set, vector, or range)", "TypeError");
-			for (size_t k = before; k < elems.size(); k++)
+			for (size_t k = before; k < elems.size(); k++) {
+				if (elems[k].type == ValueType::INSTANCE)
+					bindCopyHook(elems[k], m->line, m->col); // each stored element is a bound copy (ruling 3); the source container still holds the original
 				checkElementWrite(target, elems[k], m->line, m->col);
+			}
 			undo.done = true;
 			elems.gen = gen0; // like append: nothing moved, element references stay alive
 			return target;
@@ -1576,6 +1581,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			if (m->args.size() != 1)
 				error("add() takes exactly one argument", "ArgumentError");
 			Value v = eval(m->args[0]);
+			bindCopyHook(v, m->line, m->col); // ruling 3
 			checkElementWrite(target, v, m->line, m->col);
 			setAdd(setObj->elements, v);
 			return target;
