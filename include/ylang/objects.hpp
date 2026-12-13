@@ -309,6 +309,8 @@ struct RangeObject : HeapObject {
 			isFloat(f),
 			isValid(valid) {}
 };
+// the k-th value of a range (k from 0): start + step * k computed fresh each time, so loops, list(range()), sum() and indexing agree (ruling 10, 2026-12-14)
+inline double rangeNth(const RangeObject *r, long long k) { return r->start + r->step * (double)(k + (r->startInclusive ? 0 : 1)); }
 struct SetObject : HeapObject {
 	std::unordered_set<Value, ValueHash, ValueEqual> elements;
 	std::shared_ptr<TypeSpec> elemSpec; // set once bound to a typed name: writes must fit it

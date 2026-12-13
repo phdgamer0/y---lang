@@ -4305,9 +4305,13 @@ void VM::run(Chunk &chunk) {
 									auto *r = static_cast<RangeObject *>(index.ref.get());
 									if (r->isFloat || (r->isValid && r->step <= 0))
 										throw IndexError("A range used as an index must be a non-empty integer range with a positive step", line, col);
-									long long lo = (long long)r->start + (r->startInclusive ? 0 : (long long)r->step); // an empty range inserts at its start
-									long long hi = r->isValid ? (long long)r->end + (r->endInclusive ? 1 : 0) : lo;
-									index = Value::Slice(Value::Int(lo), Value::Int(hi), Value::Int((long long)(r->isValid ? r->step : 1)));
+									// ruling 10: the bounds are slice bounds, a negative one counts from the back at either end (`a[0..-1] = v` is `a[0:-1] = v`);
+									// a range that runs backwards (start past end) replaces nothing and inserts at its start
+									long long lo = (long long)r->start + (r->startInclusive ? 0 : (long long)r->step);
+									Value hiV = Value::Int((long long)r->end + (r->endInclusive ? 1 : 0));
+									if (r->endInclusive && r->end == -1)
+										hiV = Value::None(); // `a[1...-1] = v` replaces through the last element
+									index = Value::Slice(Value::Int(lo), hiV, Value::Int((long long)(r->step > 0 ? r->step : 1)));
 								}
 								if (index.type == ValueType::SLICE) {
 									// xs[a:b] = values replaces that part (steps other than 1 are not supported)

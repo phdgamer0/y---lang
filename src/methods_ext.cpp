@@ -160,12 +160,11 @@ bool iterToVec(const Value &v, vector<Value> &out) {
 		out.clear();
 		if (!r->isValid)
 			return true;
-		double cur = r->start;
-		if (!r->startInclusive)
-			cur += r->step;
+		long long rk = 0; // ruling 10: start + step * k
+		double cur = rangeNth(r, 0);
 		while (r->step > 0 ? (r->endInclusive ? cur <= r->end : cur < r->end) : (r->endInclusive ? cur >= r->end : cur > r->end)) {
 			out.push_back(r->isFloat ? Value::Float(cur) : Value::Int((long long)cur));
-			cur += r->step;
+			cur = rangeNth(r, ++rk);
 		}
 		return true;
 	}

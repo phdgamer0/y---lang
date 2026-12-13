@@ -1869,13 +1869,17 @@ Value indexValue(Value base, const Value &index0, int line, int col) {
 	if (index.type == ValueType::RANGE && (base.type == ValueType::LIST || base.type == ValueType::TUPLE || base.type == ValueType::VECTOR || base.type == ValueType::STRING)) {
 		// a range index slices like a[lo:hi:step]; an inclusive end becomes hi + 1
 		auto *r = static_cast<RangeObject *>(index.ref.get());
-		if (!r->isFloat && !r->isValid) // an empty range selects nothing, like an empty slice
+		if (!r->isFloat && !r->isValid && r->step <= 0) // an empty range selects nothing, like an empty slice
 			return indexValue(base, Value::Slice(Value::Int(0), Value::Int(0), Value::Int(1)), line, col);
 		if (r->isFloat || r->step <= 0)
 			throw IndexError("A range used as an index must be a non-empty integer range with a positive step", line, col);
+		// ruling 10 (2026-12-14): the bounds are slice bounds, a negative one counts from the back at either end (`a[0..-1]` is `a[0:-1]`);
+		// a range that runs backwards (start past end) selects nothing, as the slice does
 		long long lo = (long long)r->start + (r->startInclusive ? 0 : (long long)r->step);
-		long long hi = (long long)r->end + (r->endInclusive ? 1 : 0);
-		return indexValue(base, Value::Slice(Value::Int(lo), Value::Int(hi), Value::Int((long long)r->step)), line, col);
+		Value hi = Value::Int((long long)r->end + (r->endInclusive ? 1 : 0));
+		if (r->endInclusive && r->end == -1)
+			hi = Value::None(); // `a[1...-1]` includes the last element
+		return indexValue(base, Value::Slice(Value::Int(lo), hi, Value::Int((long long)r->step)), line, col);
 	}
 	auto getSliceIndices = [&](size_t rawLen) -> std::vector<long long> {
 		auto *s = static_cast<SliceObject *>(index.ref.get());

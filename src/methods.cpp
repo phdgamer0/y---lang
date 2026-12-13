@@ -1271,15 +1271,14 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 				elems.insert(elems.end(), o->elements.begin(), o->elements.end());
 			} else if (other.type == ValueType::RANGE) {
 				auto *r = static_cast<RangeObject *>(other.ref.get());
-				double current = r->start;
-				if (!r->startInclusive)
-					current += r->step;
+				long long rk = 0; // ruling 10: start + step * k
+				double current = rangeNth(r, 0);
 				while (true) {
 					bool cond = (r->step > 0) ? (r->endInclusive ? current <= r->end : current < r->end) : (r->endInclusive ? current >= r->end : current > r->end);
 					if (!cond)
 						break;
 					elems.push_back(r->isFloat ? Value::Float(current) : Value::Int((long long)current));
-					current += r->step;
+					current = rangeNth(r, ++rk);
 				}
 			} else
 				error("extend() requires an iterable (list, tuple, set, vector, or range)", "TypeError");

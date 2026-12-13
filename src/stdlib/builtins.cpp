@@ -532,9 +532,8 @@ void Interpreter::registerBuiltins() {
 			if (src.type == ValueType::RANGE) {
 				auto *r = static_cast<RangeObject *>(src.ref.get());
 				vector<Value> elems;
-				double current = r->start;
-				if (!r->startInclusive)
-					current += r->step;
+				long long rk = 0; // ruling 10: element k is start + step * k, never a running sum
+				double current = rangeNth(r, 0);
 				if ((r->step > 0 && r->start > r->end) || (r->step < 0 && r->start < r->end) || r->step == 0)
 					return Value::List({});
 				double diff = std::abs(r->end - r->start);
@@ -547,7 +546,7 @@ void Interpreter::registerBuiltins() {
 					if (!cond)
 						break;
 					elems.push_back(r->isFloat ? Value::Float(current) : Value::Int((long long)current));
-					current += r->step;
+					current = rangeNth(r, ++rk);
 				}
 				return Value::List(elems);
 			}
@@ -621,16 +620,15 @@ void Interpreter::registerBuiltins() {
 					setAdd(elems, e);
 			} else if (src.type == ValueType::RANGE) {
 				auto *r = static_cast<RangeObject *>(src.ref.get());
-				double current = r->start;
-				if (!r->startInclusive)
-					current += r->step;
+				long long rk = 0; // ruling 10: element k is start + step * k, never a running sum
+				double current = rangeNth(r, 0);
 				while (true) {
 					bool cond = (r->step > 0) ? (r->endInclusive ? (current <= r->end) : (current < r->end))
 													  : (r->endInclusive ? (current >= r->end) : (current > r->end));
 					if (!cond)
 						break;
 					setAdd(elems, r->isFloat ? Value::Float(current) : Value::Int((long long)current));
-					current += r->step;
+					current = rangeNth(r, ++rk);
 				}
 			} else if (src.type == ValueType::VECTOR) {
 				for (auto d : static_cast<VectorObject *>(src.ref.get())->elements)
@@ -690,16 +688,15 @@ void Interpreter::registerBuiltins() {
 			if (src.type == ValueType::RANGE) {
 				auto *r = static_cast<RangeObject *>(src.ref.get());
 				vector<Value> elems;
-				double current = r->start;
-				if (!r->startInclusive)
-					current += r->step;
+				long long rk = 0; // ruling 10: element k is start + step * k, never a running sum
+				double current = rangeNth(r, 0);
 				while (true) {
 					bool cond = (r->step > 0) ? (r->endInclusive ? current <= r->end : current < r->end)
 													  : (r->endInclusive ? current >= r->end : current > r->end);
 					if (!cond)
 						break;
 					elems.push_back(r->isFloat ? Value::Float(current) : Value::Int((long long)current));
-					current += r->step;
+					current = rangeNth(r, ++rk);
 				}
 				return Value::Tuple(elems);
 			}
@@ -957,11 +954,10 @@ void Interpreter::registerBuiltins() {
 				break;
 			case ValueType::RANGE: {
 				auto *r = static_cast<RangeObject *>(v.ref.get());
-				double current = r->start;
-				if (!r->startInclusive)
-					current += r->step;
+				long long rk = 0; // ruling 10: element k is start + step * k, never a running sum
+				double current = rangeNth(r, 0);
 				long long n = rangeLength(r);
-				for (long long i = 0; i < n; i++, current += r->step)
+				for (long long i = 0; i < n; i++, current = rangeNth(r, ++rk))
 					add(r->isFloat ? Value::Float(current) : Value::Int((long long)current));
 				break;
 			}
@@ -999,9 +995,8 @@ void Interpreter::registerBuiltins() {
 			if (v.type == ValueType::RANGE) {
 				auto *r = static_cast<RangeObject *>(v.ref.get());
 				vector<Value> rvals;
-				double current = r->start;
-				if (!r->startInclusive)
-					current += r->step;
+				long long rk = 0; // ruling 10: element k is start + step * k, never a running sum
+				double current = rangeNth(r, 0);
 				while (true) {
 					bool cond = (r->step > 0)
 										? (r->endInclusive ? current <= r->end
@@ -1012,7 +1007,7 @@ void Interpreter::registerBuiltins() {
 						break;
 					rvals.push_back(r->isFloat ? Value::Float(current)
 														: Value::Int((long long)current));
-					current += r->step;
+					current = rangeNth(r, ++rk);
 				}
 				return rvals;
 			}
@@ -1093,9 +1088,9 @@ void Interpreter::registerBuiltins() {
 					items.push_back(kv.first);
 			} else if (src.type == ValueType::RANGE) {
 				auto *r = static_cast<RangeObject *>(src.ref.get());
-				double cur = r->start + (r->startInclusive ? 0 : r->step);
-				long long n = rangeLength(r);
-				for (long long i = 0; i < n; i++, cur += r->step)
+				double cur = rangeNth(r, 0);
+				long long n = rangeLength(r), rk = 0;
+				for (long long i = 0; i < n; i++, cur = rangeNth(r, ++rk))
 					items.push_back(r->isFloat ? Value::Float(cur) : Value::Int((long long)cur));
 			} else
 				throw ArgumentError(std::string(fn) + "() takes a collection or at least 2 arguments", l, c);
