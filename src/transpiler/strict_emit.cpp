@@ -823,6 +823,7 @@ public:
 				for (Stmt *m : *body) {
 					if (m->type == StmtType::LET) {
 						auto *l = static_cast<LetStmt *>(m);
+						if (l->name.compare(0, 5, "self.") != 0 && l->name.compare(0, 4, "obj.") != 0 && l->name.find('.') == std::string::npos) l->name = "obj." + l->name; // LT2: a class-level `let X` is the static field `let obj.X` (probed: same VM output)
 						if (l->name.compare(0, 4, "obj.") == 0) {
 							// a static field: an own slot per class (docs/strict-mode-log-s13.md); the initial value is a literal of a scalar kind
 							K sk0 = kindOf(l->sty);
@@ -4542,6 +4543,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 					if (m.first == g->name) return m.second.isStr ? Em{strLit(m.second.s), K::S} : Em{intLit(m.second.i), K::I};
 				unsup("enum member " + g->name, e->line, e->col);
 			}
+			if (g->name == "__class_name__" && g->object->type == ExprType::VAR && static_cast<VarExpr *>(g->object)->name == "obj" && cur && cur->cls && g->object->sty && g->object->sty->k == TK::ClassObj) return Em{"std::string(this->ys_cname())", K::S}; // LT2
 			if (g->name == "__class_name__" && g->object->sty && classOfType(g->object->sty)) return Em{"std::string(" + guardObj(g->object, 'g', g->name, g->line, g->col) + "->ys_cname())", K::S};
 			if (g->name == "__class_name__" && g->object->type == ExprType::VAR && g->object->sty && g->object->sty->k == TK::ClassObj && classes.count(static_cast<VarExpr *>(g->object)->name)) return Em{strLit(static_cast<VarExpr *>(g->object)->name), K::S}; // S25: `Cls.__class_name__`
 			if (g->name == "__mro__" && g->object->type == ExprType::VAR && g->object->sty && g->object->sty->k == TK::ClassObj && classes.count(static_cast<VarExpr *>(g->object)->name)) {
@@ -6735,6 +6737,23 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		if (a->type == ExprType::BINARY && static_cast<BinExpr *>(a)->op == TokenType::COLON) unsup("named argument to a method", m->line, m->col);
 	if (m->res->kind == Resolved::ModuleFunction) {
 		return libCall(m->res->owner, m->res->name, m->args, m->sty, m->line, m->col);
+	}
+	if (m->res->kind == Resolved::StaticMethod && m->object->type == ExprType::VAR && classes.count(static_cast<VarExpr *>(m->object)->name) && fns.count(m->res->decl)) {
+		// LT2: `Util.area(2)`: the method runs with `obj` = the named class and no instance; native: on a throw-away object of that class when the body touches neither `self` nor a method of `obj`
+		FnInfo &fi = fns[m->res->decl];
+		CInfo &ci = classes[static_cast<VarExpr *>(m->object)->name];
+		bool bad = !fi.cls || fi.isCtor || m->res->decl->name == "__destruct__";
+		for (CInfo *x = &ci; x; x = x->par) for (FuncStmt *f : x->methods) if (f->name == "__destruct__") bad = true;
+		if (!bad) {
+			bool usesSelf = false;
+			visitStmts(fi.f->body, [](Stmt *) {}, [&](Expr *x) {
+				if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == "self") usesSelf = true;
+				if (x->type == ExprType::METHOD_CALL) { Expr *o = static_cast<MethodCallExpr *>(x)->object; if (o->type == ExprType::VAR && static_cast<VarExpr *>(o)->name == "obj") usesSelf = true; if (x->res && x->res->kind == Resolved::SuperCall) usesSelf = true; }
+			});
+			bad = usesSelf;
+		}
+		if (bad) unsup("class-called method that uses self or obj methods", m->line, m->col);
+		return bindCall(fi, m->args, m->line, m->col, "ys::mksp<C_" + ci.name + ">()", fi.cpp, fi.ret);
 	}
 	if (m->res->kind != Resolved::BuiltinMethod) unsup("method call kind", m->line, m->col);
 	if (m->object->type == ExprType::VAR && m->res && !m->res->sig.empty()) { // S23: a method that changes a const reference raises ConstError

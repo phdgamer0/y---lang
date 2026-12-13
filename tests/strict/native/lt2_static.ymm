@@ -1,0 +1,29 @@
+#mode=strict
+define class Counted: {
+   #public:
+      let count : int = 0
+      let PI : int = 3
+      let name : str = "base"
+      define function __construct__() -> object: { obj.count += 1 }
+      define function kind() -> str: { return obj.__class_name__ }
+      define function area(r: int) -> int: { return obj.PI * r * r }
+      define function twice(x: int) -> int: { return x * 2 }
+      define function who() -> str: { return obj.__class_name__ + ":" + obj.name }
+   #protected:
+   #private:
+}
+define class Kid: inherits Counted: { #public: let PI : int = 4 #protected: #private: }
+define class Kid2: inherits Counted: { #public: #protected: #private: }
+define function main() -> None: {
+   let a : Counted = Counted()
+   let b : Kid = Kid()
+   let c : Kid = Kid()
+   let d : Kid2 = Kid2()
+   println(a.kind(), b.kind(), d.kind())
+   println(Counted.count, Kid.count, Kid2.count)
+   println(Counted.area(2), Kid.area(2), Kid2.area(2), b.area(3))
+   println(Counted.twice(21), Kid.twice(4))
+   println(Counted.who(), Kid.who(), c.who())
+   Kid.PI = 10
+   println(Kid.area(2), Counted.area(2), Kid2.area(1))
+}
