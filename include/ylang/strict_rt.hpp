@@ -470,6 +470,10 @@ template <class T, class E> inline bool tup_eq(const T &x, const E &e) { if cons
 template <class T, class... E> inline bool tup_has(const T &x, const std::tuple<E...> &t) { bool r = false; std::apply([&](const auto &...e) { ((r = r || tup_eq(x, e)), ...); }, t); return r; }
 template <class T> inline bool list_has(const T &x, const std::vector<T> &v) { return std::find(v.begin(), v.end(), x) != v.end(); }
 // `range(a, b, step)` bounds as the VM checks them
+inline i64 range_count(i64 a, i64 b, i64 s, bool inclusive) { // the number of values of a..b..s (bounds already checked: |x| <= 2**53, s != 0)
+	if (s > 0) return b < a || (!inclusive && b == a) ? 0 : inclusive ? (b - a) / s + 1 : (b - a + s - 1) / s;
+	return b > a || (!inclusive && b == a) ? 0 : inclusive ? (a - b) / (-s) + 1 : (a - b + (-s) - 1) / (-s);
+}
 void range_check(i64 a, i64 b, i64 s, int line, int col, bool call = false); // call: from range(...), not from a..b
 std::vector<i64> range_list(I a, I b, I s, bool inclusive, int line, int col, bool call = false); // call: from range(...) (its own step message)
 

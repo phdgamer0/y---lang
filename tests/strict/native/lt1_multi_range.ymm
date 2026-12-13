@@ -1,0 +1,30 @@
+#mode=strict
+define function main() -> None: {
+   let xs : list[int] = [10, 20, 30, 40]
+   let w : str = "abc"
+   for i, x in 0..length(xs), xs do: println(i, x)
+   for i, c in range(10), w do: println(i, c)
+   for i, c in range(5, 0, -2), w do: println(i, c)
+   for i, c in 0...2, w do: println(i, c)
+   for i, c in 3...1..-1, xs do: println(i, c)
+   for i, c in 5..2, xs do: println("never", i, c)
+   for i, c in 2..8..3, xs do: println(i, c)
+   for i, c in 1...10..4, xs do: println(i, c)
+   for i, c in 9...0..-3, xs do: println(i, c)
+   for i, j, c in range(3), 7..10, w do: println(i, j, c)
+   let n : int = 3
+   for i, x in range(n * 2), xs do: {
+      if i === 1: { skip 1 }
+      println("skip", i, x)
+   }
+   for i, x in range(100), xs do: {
+      if i === 2: { xs.append(5) }
+      if i > 6: { break }
+      println("grow", i, x)
+   }
+   try: { for i, x in range(0, 5, 0), xs do: { println(i) } } catch ValueError as e do: { println(e.message) }
+   try: { for i, x in 0..5..0, xs do: { println(i) } } catch ValueError as e do: { println(e.message) }
+   let total : int = 0
+   for i, x in 0..1000000, xs do: { total += i * x }
+   println(total)
+}

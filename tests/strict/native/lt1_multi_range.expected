@@ -1,0 +1,58 @@
+warning[W0042 negative-step-range]: this range is empty
+  --> lt1_multi_range.Y:10:16
+   |
+10 |    for i, c in 5..2, xs do: println("never", i, c)
+   |                ^
+   = help: a range counts upwards: 5 to 2 holds nothing; swap the bounds, or count down with range(5, 2, -1)
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> lt1_multi_range.Y:15:8
+   |
+15 |    let n : int = 3
+   |        ^ only read
+   = help: a variable that is only read can be `let const n = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const n`
+15 ~    let const n : int = 3
+
+warning: lt1_multi_range.Y (2 warnings)
+0 10
+1 20
+2 30
+3 40
+0 a
+1 b
+2 c
+5 a
+3 b
+1 c
+0 a
+1 b
+2 c
+3 10
+2 20
+1 30
+2 10
+5 20
+1 10
+5 20
+9 30
+9 10
+6 20
+3 30
+0 40
+0 7 a
+1 8 b
+2 9 c
+skip 0 10
+skip 1 20
+skip 3 40
+grow 0 10
+grow 1 20
+grow 2 30
+grow 3 40
+grow 4 5
+range() step must not be zero
+range step must not be zero
+220
+Program finished successfully in X seconds with code 0
+rc=0

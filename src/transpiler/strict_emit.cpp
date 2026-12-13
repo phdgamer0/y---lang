@@ -5414,8 +5414,41 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 		std::vector<K> ks;
 		std::string cond;
 		std::vector<TypeP> ets;
+		std::vector<std::string> rngStart(f->collections.size()), rngStep(f->collections.size()); // LT1: a range among the collections: counted, never built
 		for (size_t i = 0; i < f->collections.size(); i++) {
 			Expr *col = f->collections[i];
+			{
+				Expr *ra = nullptr, *rb = nullptr, *rs = nullptr;
+				bool isRng = false, incl = false;
+				if (col->type == ExprType::RANGE) {
+					auto *r = static_cast<RangeExpr *>(col);
+					if (!r->startInclusive) unsup("range with an open start", f->line, f->col);
+					ra = r->start; rb = r->end; rs = r->step; incl = r->endInclusive; isRng = true;
+				} else if (col->type == ExprType::CALL && static_cast<CallExpr *>(col)->res && static_cast<CallExpr *>(col)->res->kind == Resolved::Builtin && static_cast<CallExpr *>(col)->name == "range") {
+					auto *c = static_cast<CallExpr *>(col);
+					for (auto *x : c->args) if (x->type == ExprType::BINARY && static_cast<BinExpr *>(x)->op == TokenType::COLON) unsup("named range argument", f->line, f->col);
+					if (c->args.size() == 1) rb = c->args[0];
+					else if (c->args.size() == 2) { ra = c->args[0]; rb = c->args[1]; }
+					else if (c->args.size() == 3) { ra = c->args[0]; rb = c->args[1]; rs = c->args[2]; }
+					else unsup("range arguments", f->line, f->col);
+					isRng = true;
+				}
+				if (isRng) {
+					if (kindOf(f->varStys[i]) != K::I || bigT(f->varStys[i]) || (i < f->isRef.size() && f->isRef[i])) unsup("range loop variable type", f->line, f->col);
+					Sink sk{"ys::S_RANGE", "", f->line, f->col};
+					std::string A = ra ? convE(ra, K::I, sk) : "0LL", B = convE(rb, K::I, sk), S = rs ? convE(rs, K::I, sk) : "1LL";
+					std::string ia = tmp(), ib = tmp(), is = tmp(), cn = tmp();
+					out += I + "    long long " + ia + " = " + A + ", " + ib + " = " + B + ", " + is + " = " + S + ";\n";
+					out += I + "    ys::range_check(" + ia + ", " + ib + ", " + is + ", " + std::to_string(f->line) + ", " + std::to_string(f->col) + (col->type == ExprType::RANGE ? "" : ", true") + ");\n";
+					out += I + "    const long long " + cn + " = ys::range_count(" + ia + ", " + ib + ", " + is + ", " + (incl ? "true" : "false") + ");\n";
+					rngStart[i] = ia; rngStep[i] = is;
+					refs.push_back(cn);
+					ks.push_back(K::I);
+					ets.push_back(nullptr);
+					cond += (i ? " && " : "") + std::string("(long long)") + ii + " < " + cn;
+					continue;
+				}
+			}
 			Em c = ex(col);
 			bool plainVar = col->type == ExprType::VAR;
 			if (plainVar && reassigns(f->body, static_cast<VarExpr *>(col)->name)) unsup("loop over a list the body reassigns", f->line, f->col);
@@ -5438,6 +5471,12 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 		for (size_t i = 0; i < f->loopVars.size(); i++) {
 			K vk = kindOf(f->varStys[i]);
 			const std::string ref = refs[i], at = ref + "[" + ii + "]";
+			if (!rngStart[i].empty()) {
+				VarInfo &vi = declare(f->loopVars[i], K::I, false, f->line, f->col, f->varStys[i]);
+				if (vi.boxed) unsup("loop variable that is put in a list", f->line, f->col);
+				out += I + "        long long " + vi.cpp + " = " + rngStart[i] + " + (long long)" + ii + " * " + rngStep[i] + ";\n";
+				continue;
+			}
 			K want = ks[i] == K::S ? K::S : ks[i] == K::LO ? K::O : ks[i] == K::G ? kindOf(ets[i]) : elemOf(ks[i]);
 			if (vk != want) unsup("list loop variable type", f->line, f->col);
 			VarInfo &vi = declare(f->loopVars[i], vk, false, f->line, f->col, ks[i] == K::G ? ets[i] : ks[i] == K::LO ? f->varStys[i] : nullptr);
