@@ -590,6 +590,8 @@ inline std::vector<std::shared_ptr<std::string>> strvec(const std::vector<std::s
 	return r;
 }
 bool in_range(const V &item, const V &range); // `x is in r` for a range value
+struct RngInfo { double s, e, st; bool incl, isF; };
+RngInfo range_info(const V &range); // the fields of the VM's RangeObject (a loop over a range value, LT2)
 V get_mod(const char *mod, const char *name);
 V range_v(std::initializer_list<V> startEndStep, bool startInclusive, bool endInclusive, int line, int col); // `a..b` as a value: the VM's OP_BUILD_RANGE
 V binop(int tok, const V &a, const V &b, int line, int col);
@@ -733,6 +735,14 @@ template <class R, class... A, size_t... Ix> inline V vfn_call(const Fn<R(A...)>
 }
 template <class R, class... A> inline V vfn(const Fn<R(A...)> &fn) { return V::native([fn](const std::vector<V> &a) -> V { return vfn_call(fn, a, std::index_sequence_for<A...>{}); }); }
 template <class T> inline std::string fmt_g(const T &x) { return V::str(vof(x)); }
+// `xs[s..e] = r` (LT2): the elements [s, e) clamped to the length, an empty or reversed span inserts at s, are replaced by those of r
+template <class T> inline void splice(std::vector<T> &v, size_t s, size_t e, std::vector<T> r) {
+	s = std::min(s, v.size());
+	e = std::min(e, v.size());
+	if (e < s) e = s;
+	v.erase(v.begin() + s, v.begin() + e);
+	v.insert(v.begin() + s, r.begin(), r.end());
+}
 template <class T> inline T list_pop(std::vector<T> &v, int line, int col) {
 	if (__builtin_expect(v.empty(), 0)) {
 		V r = V::newlist();
@@ -980,6 +990,21 @@ template <class K> inline Set<K> set_union(const Set<K> &x, const Set<K> &y) { S
 template <class K> inline Set<K> set_diff(const Set<K> &x, const Set<K> &y) { Set<K> out; for (auto &v : x) if (!y.count(v)) out.insert(v); return out; }
 template <class K> inline Set<K> set_inter(const Set<K> &x, const Set<K> &y) { Set<K> out; for (auto &v : x) if (y.count(v)) out.insert(v); return out; }
 template <class K> inline bool set_subset(const Set<K> &x, const Set<K> &y) { for (auto &v : x) if (!y.count(v)) return false; return true; }
+template <class K> inline void set_clear(Set<K> &s) { auto dying = std::move(s); s.clear(); }
+template <class K> inline K set_pop(Set<K> &s, int line, int col) { // LT2: the first element of the table, as the VM's pop
+	if (__builtin_expect(s.empty(), 0)) raise("EmptyContainerError", "pop from empty set", line, col);
+	auto it = s.begin();
+	K v = *it;
+	s.erase(it);
+	return v;
+}
+inline std::string set_join(const Set<std::string> &s, const std::string &sep) {
+	std::string r;
+	size_t i = 0;
+	for (const auto &e : s) { r += e; if (++i < s.size()) r += sep; }
+	return r;
+}
+template <class K> inline bool set_same(const Set<K> &x, const Set<K> &y) { return x.size() == y.size() && set_subset(x, y); }
 template <class K> inline bool set_superset(const Set<K> &x, const Set<K> &y) { return set_subset(y, x); }
 template <class K> inline bool set_disjoint(const Set<K> &x, const Set<K> &y) { for (auto &v : x) if (y.count(v)) return false; return true; }
 template <class K> inline Set<K> set_symdiff(const Set<K> &x, const Set<K> &y) { Set<K> out; for (auto &v : x) if (!y.count(v)) out.insert(v); for (auto &v : y) if (!x.count(v)) out.insert(v); return out; }

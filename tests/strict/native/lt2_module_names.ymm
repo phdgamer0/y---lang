@@ -1,0 +1,13 @@
+#mode=strict
+import bump, peek, bump_by from "mod_lt2_counter.ymm"
+
+let count : int = 100
+let label : str = "file"
+
+define function main() -> None: {
+   println(peek())
+   println(bump(), bump())
+   println(count, label)
+   count += 5
+   println(bump_by(3), count, peek())
+}

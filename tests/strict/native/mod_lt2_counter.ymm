@@ -1,0 +1,17 @@
+#mode=strict
+let count : int = 10
+let label : str = "mod"
+
+define function bump() -> int: {
+   count += 1
+   return count
+}
+
+define function peek() -> str: {
+   return f"{label}:{count}"
+}
+
+define function bump_by(n: int) -> int: {
+   count += n
+   return count
+}

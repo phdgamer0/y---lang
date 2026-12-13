@@ -1,0 +1,88 @@
+warning[W0044 never-changed]: 'a' is never changed
+ --> lt2_none_param.Y:2:19
+  |
+2 | define function f(a: list[int] = [1, 2], b: tuple[int, int] = (3, 4), c: dict[str, int] = {"k": 5}, d: set[int] = {7, 8}, e: None = None, g: float = 2.5, h: bool = true) -> None: {
+  |                   ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+2 ~ define function f(const a: list[int] = [1, 2], b: tuple[int, int] = (3, 4), c: dict[str, int] = {"k": 5}, d: set[int] = {7, 8}, e: None = None, g: float = 2.5, h: bool = true) -> None: {
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> lt2_none_param.Y:2:42
+  |
+2 | define function f(a: list[int] = [1, 2], b: tuple[int, int] = (3, 4), c: dict[str, int] = {"k": 5}, d: set[int] = {7, 8}, e: None = None, g: float = 2.5, h: bool = true) -> None: {
+  |                                          ^ only read
+  = help: write `const b` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const b`
+2 ~ define function f(a: list[int] = [1, 2], const b: tuple[int, int] = (3, 4), c: dict[str, int] = {"k": 5}, d: set[int] = {7, 8}, e: None = None, g: float = 2.5, h: bool = true) -> None: {
+
+warning[W0044 never-changed]: 'c' is never changed
+ --> lt2_none_param.Y:2:71
+  |
+2 | define function f(a: list[int] = [1, 2], b: tuple[int, int] = (3, 4), c: dict[str, int] = {"k": 5}, d: set[int] = {7, 8}, e: None = None, g: float = 2.5, h: bool = true) -> None: {
+  |                                                                       ^ only read
+  = help: write `const c` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const c`
+2 ~ define function f(a: list[int] = [1, 2], b: tuple[int, int] = (3, 4), const c: dict[str, int] = {"k": 5}, d: set[int] = {7, 8}, e: None = None, g: float = 2.5, h: bool = true) -> None: {
+
+warning[W0044 never-changed]: 'd' is never changed
+ --> lt2_none_param.Y:2:101
+  |
+2 | define function f(a: list[int] = [1, 2], b: tuple[int, int] = (3, 4), c: dict[str, int] = {"k": 5}, d: set[int] = {7, 8}, e: None = None, g: float = 2.5, h: bool = true) -> None: {
+  |                                                                                                     ^ only read
+  = help: write `const d` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const d`
+2 ~ define function f(a: list[int] = [1, 2], b: tuple[int, int] = (3, 4), c: dict[str, int] = {"k": 5}, const d: set[int] = {7, 8}, e: None = None, g: float = 2.5, h: bool = true) -> None: {
+
+warning[W0044 never-changed]: 'e' is never changed
+ --> lt2_none_param.Y:2:123
+  |
+2 | define function f(a: list[int] = [1, 2], b: tuple[int, int] = (3, 4), c: dict[str, int] = {"k": 5}, d: set[int] = {7, 8}, e: None = None, g: float = 2.5, h: bool = true) -> None: {
+  |                                                                                                                           ^ only read
+  = help: write `const e` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const e`
+2 ~ define function f(a: list[int] = [1, 2], b: tuple[int, int] = (3, 4), c: dict[str, int] = {"k": 5}, d: set[int] = {7, 8}, const e: None = None, g: float = 2.5, h: bool = true) -> None: {
+
+warning[W0044 never-changed]: 'g' is never changed
+ --> lt2_none_param.Y:2:139
+  |
+2 | define function f(a: list[int] = [1, 2], b: tuple[int, int] = (3, 4), c: dict[str, int] = {"k": 5}, d: set[int] = {7, 8}, e: None = None, g: float = 2.5, h: bool = true) -> None: {
+  |                                                                                                                                           ^ only read
+  = help: write `const g` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const g`
+2 ~ define function f(a: list[int] = [1, 2], b: tuple[int, int] = (3, 4), c: dict[str, int] = {"k": 5}, d: set[int] = {7, 8}, e: None = None, const g: float = 2.5, h: bool = true) -> None: {
+
+warning[W0044 never-changed]: 'h' is never changed
+ --> lt2_none_param.Y:2:155
+  |
+2 | define function f(a: list[int] = [1, 2], b: tuple[int, int] = (3, 4), c: dict[str, int] = {"k": 5}, d: set[int] = {7, 8}, e: None = None, g: float = 2.5, h: bool = true) -> None: {
+  |                                                                                                                                                           ^ only read
+  = help: write `const h` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const h`
+2 ~ define function f(a: list[int] = [1, 2], b: tuple[int, int] = (3, 4), c: dict[str, int] = {"k": 5}, d: set[int] = {7, 8}, e: None = None, g: float = 2.5, const h: bool = true) -> None: {
+
+warning[W0044 never-changed]: 'x' is never changed
+ --> lt2_none_param.Y:5:19
+  |
+5 | define function g(x: None, n: int) -> int: {
+  |                   ^ only read
+  = help: write `const x` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const x`
+5 ~ define function g(const x: None, n: int) -> int: {
+
+warning[W0044 never-changed]: 'n' is never changed
+ --> lt2_none_param.Y:5:28
+  |
+5 | define function g(x: None, n: int) -> int: {
+  |                            ^ only read
+  = help: write `const n` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const n`
+5 ~ define function g(x: None, const n: int) -> int: {
+
+warning: lt2_none_param.Y (9 warnings)
+[1, 2] (3, 4) {"k" : 5} {7, 8} None 2.5 true
+[9] (1, 2) {"z" : 1} {1} None 0.5 false
+None true false
+5
+Program finished successfully in X seconds with code 0
+rc=0

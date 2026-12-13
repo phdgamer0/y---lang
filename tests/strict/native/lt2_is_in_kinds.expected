@@ -1,0 +1,79 @@
+warning[W0044 never-changed]: 'xs' is never changed
+ --> lt2_is_in_kinds.Y:3:8
+  |
+3 |    let xs : list[int] = [1, 2, 3]
+  |        ^^ only read
+  = help: a variable that is only read can be `let const xs = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const xs`
+3 ~    let const xs : list[int] = [1, 2, 3]
+
+warning[W0044 never-changed]: 'vs' is never changed
+ --> lt2_is_in_kinds.Y:4:8
+  |
+4 |    let vs : list[str] = ["a", "b"]
+  |        ^^ only read
+  = help: a variable that is only read can be `let const vs = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const vs`
+4 ~    let const vs : list[str] = ["a", "b"]
+
+warning[W0044 never-changed]: 'fs' is never changed
+ --> lt2_is_in_kinds.Y:5:8
+  |
+5 |    let fs : list[float] = [1.0, 2.5]
+  |        ^^ only read
+  = help: a variable that is only read can be `let const fs = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const fs`
+5 ~    let const fs : list[float] = [1.0, 2.5]
+
+warning[W0044 never-changed]: 'bs' is never changed
+ --> lt2_is_in_kinds.Y:6:8
+  |
+6 |    let bs : list[bool] = [true]
+  |        ^^ only read
+  = help: a variable that is only read can be `let const bs = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const bs`
+6 ~    let const bs : list[bool] = [true]
+
+warning[W0044 never-changed]: 'd' is never changed
+ --> lt2_is_in_kinds.Y:9:8
+  |
+9 |    let d : dict[int, str] = {1: "a"}
+  |        ^ only read
+  = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const d`
+9 ~    let const d : dict[int, str] = {1: "a"}
+
+warning[W0044 never-changed]: 'e' is never changed
+  --> lt2_is_in_kinds.Y:10:8
+   |
+10 |    let e : dict[str, int] = {"z": 26}
+   |        ^ only read
+   = help: a variable that is only read can be `let const e = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const e`
+10 ~    let const e : dict[str, int] = {"z": 26}
+
+warning[W0044 never-changed]: 's' is never changed
+  --> lt2_is_in_kinds.Y:11:8
+   |
+11 |    let s : set[int] = {1, 2}
+   |        ^ only read
+   = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const s`
+11 ~    let const s : set[int] = {1, 2}
+
+warning[W0044 never-changed]: 't' is never changed
+  --> lt2_is_in_kinds.Y:12:8
+   |
+12 |    let t : set[str] = {"q"}
+   |        ^ only read
+   = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const t`
+12 ~    let const t : set[str] = {"q"}
+
+warning: lt2_is_in_kinds.Y (8 warnings)
+false true false false false true true
+false false true
+false false false false false true true
+false false false false true true true
+Program finished successfully in X seconds with code 0
+rc=0

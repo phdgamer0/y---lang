@@ -1,0 +1,92 @@
+warning[W0044 never-changed]: 'a' is never changed
+ --> lt2_rebind_fn.Y:4:21
+  |
+4 | define function add(a: int, b: int) -> int: { return a + b }
+  |                     ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+4 ~ define function add(const a: int, b: int) -> int: { return a + b }
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> lt2_rebind_fn.Y:4:29
+  |
+4 | define function add(a: int, b: int) -> int: { return a + b }
+  |                             ^ only read
+  = help: write `const b` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const b`
+4 ~ define function add(a: int, const b: int) -> int: { return a + b }
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> lt2_rebind_fn.Y:5:21
+  |
+5 | define function mul(a: int, b: int) -> int: { return a * b }
+  |                     ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+5 ~ define function mul(const a: int, b: int) -> int: { return a * b }
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> lt2_rebind_fn.Y:5:29
+  |
+5 | define function mul(a: int, b: int) -> int: { return a * b }
+  |                             ^ only read
+  = help: write `const b` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const b`
+5 ~ define function mul(a: int, const b: int) -> int: { return a * b }
+
+warning[W0044 never-changed]: 's' is never changed
+ --> lt2_rebind_fn.Y:6:21
+  |
+6 | define function say(s: str) -> None: { println("say", s) }
+  |                     ^ only read
+  = help: write `const s` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const s`
+6 ~ define function say(const s: str) -> None: { println("say", s) }
+
+warning[W0044 never-changed]: 'a' is never changed
+  --> lt2_rebind_fn.Y:11:24
+   |
+11 | define function apply2(a: int, b: int) -> int: { return a - b }
+   |                        ^ only read
+   = help: write `const a` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const a`
+11 ~ define function apply2(const a: int, b: int) -> int: { return a - b }
+
+warning[W0044 never-changed]: 'b' is never changed
+  --> lt2_rebind_fn.Y:11:32
+   |
+11 | define function apply2(a: int, b: int) -> int: { return a - b }
+   |                                ^ only read
+   = help: write `const b` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const b`
+11 ~ define function apply2(a: int, const b: int) -> int: { return a - b }
+
+warning[W0044 never-changed]: 'f' is never changed
+  --> lt2_rebind_fn.Y:12:23
+   |
+12 | define function apply(f: function[(int, int) -> int], x: int) -> int: { return f(x, x) }
+   |                       ^ only read
+   = help: write `const f` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const f`
+12 ~ define function apply(const f: function[(int, int) -> int], x: int) -> int: { return f(x, x) }
+
+warning[W0044 never-changed]: 'before' is never changed
+  --> lt2_rebind_fn.Y:16:8
+   |
+16 |    let before : function[() -> str] = greet
+   |        ^^^^^^ only read
+   = help: a variable that is only read can be `let const before = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const before`
+16 ~    let const before : function[() -> str] = greet
+
+warning: lt2_rebind_fn.Y (9 warnings)
+hello <function greet> function
+HELLO HELLO <function shout>
+hello <function greet>
+7 10
+12 25 <function mul>
+say a
+YELL B
+-1
+Program finished successfully in X seconds with code 0
+rc=0

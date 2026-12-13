@@ -1,0 +1,39 @@
+warning[W0044 never-changed]: 'a' is never changed
+ --> lt2_set_pop_join.Y:4:8
+  |
+4 |    let a : int = s.pop()
+  |        ^ only read
+  = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const a`
+4 ~    let const a : int = s.pop()
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> lt2_set_pop_join.Y:5:8
+  |
+5 |    let b : int = s.pop()
+  |        ^ only read
+  = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const b`
+5 ~    let const b : int = s.pop()
+
+warning[W0044 never-changed]: 'first' is never changed
+  --> lt2_set_pop_join.Y:17:8
+   |
+17 |    let first : str = w.pop()
+   |        ^^^^^ only read
+   = help: a variable that is only read can be `let const first = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const first`
+17 ~    let const first : str = w.pop()
+
+warning: lt2_set_pop_join.Y (3 warnings)
+3 2 {1, 40, 17, 25, 8} 5
+{7, 100, 1, 40, 17, 25, 8}
+{,} 0
+{16, 23, 1, 30, 8, 29, 0, 18, 5, 25, 12, 19, 26, 15, 2, 22, 9, 11, 4, 28, 21, 14, 7, 24, 17, 10, 3, 27, 20, 13, 6}
+pear,apple,fig,kiwi,plum pearapplefigkiwiplum
+pear apple-fig-kiwi-plum
+{"a", "m", "z"} a m z
+pop from empty set
+only
+Program finished successfully in X seconds with code 0
+rc=0

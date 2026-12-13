@@ -1,0 +1,16 @@
+warning[W0044 never-changed]: 'label' is never changed
+ --> lt2_module_names.Y:5:5
+  |
+5 | let label : str = "file"
+  |     ^^^^^ only read
+  = help: a variable that is only read can be `let const label = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const label`
+5 ~ let const label : str = "file"
+
+warning: lt2_module_names.Y (1 warning)
+mod:10
+11 12
+100 file
+15 105 mod:15
+Program finished successfully in X seconds with code 0
+rc=0

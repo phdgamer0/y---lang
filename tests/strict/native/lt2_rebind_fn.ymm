@@ -1,0 +1,32 @@
+#mode=strict
+define function greet() -> str: { return "hello" }
+define function shout() -> str: { return "HELLO" }
+define function add(a: int, b: int) -> int: { return a + b }
+define function mul(a: int, b: int) -> int: { return a * b }
+define function say(s: str) -> None: { println("say", s) }
+define function yell(s: str) -> None: { println("YELL", s.upper()) }
+
+define function run() -> str: { return greet() }
+define function total() -> int: { return add(3, 4) }
+define function apply2(a: int, b: int) -> int: { return a - b }
+define function apply(f: function[(int, int) -> int], x: int) -> int: { return f(x, x) }
+
+define function main() -> None: {
+   println(run(), greet, typeof(greet))
+   let before : function[() -> str] = greet
+   greet = shout
+   println(run(), greet(), greet)
+   println(before(), before)
+   println(total(), apply(add, 5))
+   add = mul
+   println(total(), apply(add, 5), add)
+   say("a")
+   say = yell
+   say("b")
+   let n : int = 0
+   while n < 2 do: {
+      if n === 0: { add = mul } else: { add = apply2 }
+      n += 1
+   }
+   println(add(6, 7))
+}

@@ -1,0 +1,60 @@
+warning[W0044 never-changed]: 'a' is never changed
+ --> lt2_set_equal.Y:3:8
+  |
+3 |    let a : set[int] = {1, 2, 3}
+  |        ^ only read
+  = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const a`
+3 ~    let const a : set[int] = {1, 2, 3}
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> lt2_set_equal.Y:4:8
+  |
+4 |    let b : set[int] = {3, 2, 1}
+  |        ^ only read
+  = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const b`
+4 ~    let const b : set[int] = {3, 2, 1}
+
+warning[W0044 never-changed]: 'c' is never changed
+ --> lt2_set_equal.Y:5:8
+  |
+5 |    let c : set[int] = {1, 2}
+  |        ^ only read
+  = help: a variable that is only read can be `let const c = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const c`
+5 ~    let const c : set[int] = {1, 2}
+
+warning[W0044 never-changed]: 's' is never changed
+ --> lt2_set_equal.Y:6:8
+  |
+6 |    let s : set[str] = {"x", "y"}
+  |        ^ only read
+  = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const s`
+6 ~    let const s : set[str] = {"x", "y"}
+
+warning[W0044 never-changed]: 'l' is never changed
+ --> lt2_set_equal.Y:9:8
+  |
+9 |    let l : list[int] = [1, 2]
+  |        ^ only read
+  = help: a variable that is only read can be `let const l = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const l`
+9 ~    let const l : list[int] = [1, 2]
+
+warning[W0044 never-changed]: 't' is never changed
+  --> lt2_set_equal.Y:10:8
+   |
+10 |    let t : tuple[int, int] = (1, 2)
+   |        ^ only read
+   = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const t`
+10 ~    let const t : tuple[int, int] = (1, 2)
+
+warning: lt2_set_equal.Y (6 warnings)
+true false true false true true
+true true false
+false false true true true
+Program finished successfully in X seconds with code 0
+rc=0
