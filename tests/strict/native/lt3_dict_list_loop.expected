@@ -1,0 +1,24 @@
+warning[W0044 never-changed]: 'x' is never changed
+  --> lt3_dict_list_loop.Y:35:11
+   |
+35 |       for x in v do: { total += x }
+   |           ^ only read
+   = help: write `for const x in ...`
+   = suggestion: make it const: `for const`
+35 ~       for const x in v do: { total += x }
+
+warning: lt3_dict_list_loop.Y (1 warning)
+{"a" : [1, 2, 3], "b" : [0], "c" : [1, 9]}
+a [1, 2, 3, 100]
+b [0, 100]
+c [1, 9, 100]
+{"a" : [1, 2, 3], "b" : [0], "c" : [1, 9]}
+{1 : ["reset"], 2 : ["n{k}"]}
+1 ["reset", "z"] 2
+2 ["n{k}", "z"] 2
+{1 : ["reset"], 2 : ["n{k}"]}
+{"p" : [1.5, 2.5], "q" : [2.5]}
+{:}
+16
+Program finished successfully in X seconds with code 0
+rc=0

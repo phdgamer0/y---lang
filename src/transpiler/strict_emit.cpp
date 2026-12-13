@@ -5897,14 +5897,15 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 	if (f->collections.size() == 1 && f->collections[0]->sty && kindOf(f->collections[0]->sty) == K::D) { // a loop runs over a snapshot of the pairs (probed: docs/strict-mode-log-s7.md)
 		if (f->loopVars.size() > 2 || f->varStys.size() != f->loopVars.size()) unsup("dict loop variables", f->line, f->col);
 		if (bigT(f->collections[0]->sty->args[1])) unsup("loop over a dict with bigint values", f->line, f->col);
-		if (dictCell(f->collections[0]->sty->args[1]) && f->loopVars.size() != 1) unsup("loop over the lists of a dict (the VM shares them)", f->line, f->col);
+		const bool cellVals = dictCell(f->collections[0]->sty->args[1]); // LT3: `for k, v in d` / `for k, @v in d` over a dict of lists: v is a copy of the list / the list itself
+		if (cellVals && f->loopVars.size() == 2 && !(f->isRef.size() > 1 && f->isRef[1]) && f->collections[0]->type != ExprType::VAR) unsup("loop over the lists of a computed dict (the VM shares them)", f->line, f->col);
 		// S20: `for k, @v in d` over a local dict of scalars that the body never mentions: v is the entry itself (a C++ reference), the loop runs over a snapshot of the keys
 		bool dictRef = false;
 		if (f->isRef.size() && (f->isRef[0] || (f->isRef.size() > 1 && f->isRef[1]))) {
 			Expr *dc = f->collections[0];
 			TypeP vt = dc->sty->args[1];
 			K vk0 = kindOf(vt);
-			if (f->loopVars.size() != 2 || f->isRef[0] || !f->isRef[1] || dc->type != ExprType::VAR || !(vk0 == K::I || vk0 == K::F || vk0 == K::B) || bigT(vt)) unsup("for with a reference variable", f->line, f->col);
+			if (f->loopVars.size() != 2 || f->isRef[0] || !f->isRef[1] || dc->type != ExprType::VAR || !(vk0 == K::I || vk0 == K::F || vk0 == K::B || cellVals) || bigT(vt)) unsup("for with a reference variable", f->line, f->col);
 			const std::string &dn = static_cast<VarExpr *>(dc)->name;
 			VarInfo *dv = find(dn);
 			if (!dv || dv->global || dv->boxed || dv->isAlias || dv->eref || !dv->gcnt.empty()) unsup("reference loop over a global or shared dict", f->line, f->col);
@@ -5925,6 +5926,10 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 			if (f->varStys[i] != want && cppT(f->varStys[i]) != cppT(want)) unsup("dict loop variable type", f->line, f->col);
 			VarInfo &vi = declare(f->loopVars[i], kindOf(want), false, f->line, f->col, want);
 			if (vi.boxed) unsup("dict loop variable that is put in a list", f->line, f->col);
+			if (cellVals && f->loopVars.size() == 2 && i == 1) { // the list the dict holds (the snapshot keeps the cell)
+				out += I + "        " + cppT(want) + (dictRef ? " &" : " ") + vi.cpp + " = *" + kv + ".second;\n";
+				continue;
+			}
 			if (dictRef && i == 1) {
 				vi.refElem = true;
 				vi.refSink = kindOf(dt->args[0]) == K::S ? "ys::S_DVALS" : "ys::S_DVALI";
