@@ -1320,6 +1320,7 @@ public:
 		for (Stmt *s : program) {
 			if (s->type == StmtType::FUNC) funcs.push_back(static_cast<FuncStmt *>(s));
 		}
+		hoistNested(program, funcs);
 		{
 			auto scanW = [&](const std::vector<Stmt *> &body) {
 				visitStmts(body, [&](Stmt *st) {
@@ -1875,6 +1876,43 @@ public:
 	// every constructor of a class, every magic method) must already be defined, and every global it names must already be declared (otherwise the VM raises
 	// NameError and the native program would read the zero-initialised global).
 	const std::vector<Stmt *> *mainTop = nullptr;
+	// S25: a function defined in a function body (no capture list): hoisted to a plain function. The VM defines it when the statement runs and only the code of the enclosing
+	// function can call it (probed: another function's call of the name is a NameError), so it must be a direct statement of the body and every call of it must come after
+	// the `define` inside that body.
+	std::set<FuncStmt *> nestedOk;
+	void hoistNested(const std::vector<Stmt *> &program, std::vector<FuncStmt *> &funcs) {
+		std::vector<FuncStmt *> roots = funcs;
+		for (Stmt *st : program) if (st->type == StmtType::CLASS) {
+			auto *c = static_cast<ClassStmt *>(st);
+			for (auto *body : {&c->publicBody, &c->privateBody, &c->protectedBody}) for (Stmt *ms : *body) if (ms->type == StmtType::FUNC) roots.push_back(static_cast<FuncStmt *>(ms));
+		}
+		std::vector<FuncStmt *> outers = funcs; // top-level functions, then the nested ones found (a nested function may hold another)
+		for (size_t oi = 0; oi < outers.size(); oi++) {
+			FuncStmt *outer = outers[oi];
+			std::vector<FuncStmt *> found;
+			visitStmts(outer->body, [&](Stmt *st) { if (st->type == StmtType::FUNC) found.push_back(static_cast<FuncStmt *>(st)); }, [](Expr *) {});
+			for (FuncStmt *n : found) {
+				size_t idx = 0;
+				bool direct = false;
+				for (size_t i = 0; i < outer->body.size(); i++) if (outer->body[i] == n) { direct = true; idx = i; }
+				if (!direct) unsup("function defined inside a block of a function", n->line, n->col);
+				if (n->hasCaptures) unsup("a capture list `function<<...>>` (closures run in the VM only)", n->line, n->col);
+				std::set<const Expr *> okCalls;
+				std::vector<Stmt *> after(outer->body.begin() + idx, outer->body.end());
+				visitStmts(after, [](Stmt *) {}, [&](Expr *x) { if (x->type == ExprType::CALL) okCalls.insert(x); });
+				int total = 0, ok = 0;
+				for (FuncStmt *r : roots) visitStmts(r->body, [](Stmt *) {}, [&](Expr *x) {
+					if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == n->name) unsup("a nested function used as a value", x->line, x->col);
+					if (x->type == ExprType::CALL && static_cast<CallExpr *>(x)->res && static_cast<CallExpr *>(x)->res->decl == n) { total++; if (okCalls.count(x)) ok++; }
+				});
+				if (total != ok) unsup("call of a nested function outside its function or before its definition (the VM raises NameError)", n->line, n->col);
+				nestedOk.insert(n);
+				funcs.push_back(n);
+				outers.push_back(n);
+				roots.push_back(n);
+			}
+		}
+	}
 	void checkNoCalls(Expr *e, Stmt *at = nullptr) {
 		visit(e, [&](Expr *x) {
 			if (x->type == ExprType::METHOD_CALL) unsup("call in a top-level initialiser", x->line, x->col);
@@ -3192,6 +3230,9 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			if (!std::set<std::string>{"Math", "Random", "Time", "Os", "System", "Regex", "FileStream"}.count(im->libName)) unsup("import of " + im->libName, s->line, s->col);
 			return;
 		}
+		case StmtType::FUNC:
+			if (!nestedOk.count(static_cast<FuncStmt *>(s))) unsup("function defined in this place", s->line, s->col);
+			return;
 		default: unsup("statement kind", s->line, s->col);
 		}
 	}

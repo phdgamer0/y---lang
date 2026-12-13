@@ -1,0 +1,78 @@
+warning[W0044 never-changed]: 'x' is never changed
+ --> s25_nested_func.Y:2:23
+  |
+2 | define function early(x: int) -> int: { return x + 100 }
+  |                       ^ only read
+  = help: write `const x` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const x`
+2 ~ define function early(const x: int) -> int: { return x + 100 }
+
+warning[W0044 never-changed]: 'x' is never changed
+ --> s25_nested_func.Y:3:24
+  |
+3 | define function helper(x: int) -> int: { return x * 2 }
+  |                        ^ only read
+  = help: write `const x` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const x`
+3 ~ define function helper(const x: int) -> int: { return x * 2 }
+
+warning[W0044 never-changed]: 'n' is never changed
+ --> s25_nested_func.Y:4:23
+  |
+4 | define function outer(n: int) -> int: {
+  |                       ^ only read
+  = help: write `const n` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const n`
+4 ~ define function outer(const n: int) -> int: {
+
+warning[W0044 never-changed]: 'x' is never changed
+ --> s25_nested_func.Y:5:26
+  |
+5 |    define function plus1(x: int) -> int: { return x + 1 }
+  |                          ^ only read
+  = help: write `const x` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const x`
+5 ~    define function plus1(const x: int) -> int: { return x + 1 }
+
+warning[W0044 never-changed]: 'k' is never changed
+ --> s25_nested_func.Y:6:25
+  |
+6 |    define function fact(k: int) -> int: {
+  |                         ^ only read
+  = help: write `const k` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const k`
+6 ~    define function fact(const k: int) -> int: {
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> s25_nested_func.Y:18:29
+   |
+18 |       define function inner(x: int) -> int: { return x * 10 }
+   |                             ^ only read
+   = help: write `const x` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const x`
+18 ~       define function inner(const x: int) -> int: { return x * 10 }
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> s25_nested_func.Y:28:22
+   |
+28 |    define function f(n: int) -> int: {
+   |                      ^ only read
+   = help: write `const n` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const n`
+28 ~    define function f(const n: int) -> int: {
+
+warning[W0030 division-by-zero]: division by zero
+  --> s25_nested_func.Y:35:25
+   |
+35 |    try: { println(f(-1) / 0) } catch Error as e do: { println(e.message) }
+   |                         ^
+   = help: this raises DivisionByZeroError every time it runs
+
+warning: s25_nested_func.Y (8 warnings)
+103
+3
+49 8
+30
+Division by zero
+Program finished successfully in X seconds with code 0
+rc=0

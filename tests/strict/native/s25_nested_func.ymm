@@ -1,0 +1,36 @@
+#mode=strict
+define function early(x: int) -> int: { return x + 100 }
+define function helper(x: int) -> int: { return x * 2 }
+define function outer(n: int) -> int: {
+   define function plus1(x: int) -> int: { return x + 1 }
+   define function fact(k: int) -> int: {
+      if k <= 1: { return 1 }
+      return k * fact(k - 1)
+   }
+   let total : int = 0
+   for i in 0..n do: { total += plus1(i) + fact(i) }
+   return total
+}
+define function bump(n: int) -> None: {
+   define function f(@a: int, @b: int) -> None: { a += 1
+   b += 1 }
+   define function g(@a: int) -> None: {
+      define function inner(x: int) -> int: { return x * 10 }
+      a = inner(a)
+   }
+   let x : int = n
+   f(@x, @x)
+   g(@x)
+   println(x)
+}
+define function main() -> None: {
+   println(early(3))
+   define function f(n: int) -> int: {
+      if n <= 0: { return 0 }
+      return 1 + f(n - 1)
+   }
+   println(f(3))
+   println(outer(5), helper(4))
+   bump(1)
+   try: { println(f(-1) / 0) } catch Error as e do: { println(e.message) }
+}
