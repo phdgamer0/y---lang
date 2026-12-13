@@ -733,6 +733,8 @@ int main(int argc, char *argv[]) {
 #endif
 #if !defined(_WIN32)
 				cmd.push_back("-Wl,-rpath," + instLib.string());
+#else
+				cmd.push_back("-Wl,--stack,268435456"); // the runtime's stack guard assumes this size
 #endif
 				cmd.push_back((instLib / coreLibName()).string());
 				cmd.push_back("-lm");

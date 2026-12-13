@@ -260,7 +260,7 @@ inline long __y_stack_room = 0;
 inline long __y_thread_stack = 0; // size of the stack __y_run_big_stack gave the program (0: the process stack)
 inline void __y_stack_init(char *base) {
     __y_stack_base = base;
-    long size = 1L << 20; // Windows default
+    long size = 256L << 20; // Windows: what the program is linked with (-Wl,--stack,268435456 in CMakeLists.txt, ymm -t and the test harness)
 #if !defined(_WIN32)
     struct rlimit rl;
     size = (getrlimit(RLIMIT_STACK, &rl) == 0 && rl.rlim_cur != RLIM_INFINITY) ? (long)rl.rlim_cur : 8L << 20;
