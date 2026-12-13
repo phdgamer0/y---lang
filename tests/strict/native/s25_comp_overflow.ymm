@@ -1,0 +1,18 @@
+#mode=strict
+define function mk(l: list[int]) -> list[int]: {
+   return [x * 4 for x in l]
+}
+define function main() -> None: {
+   let big : list[int] = [4611686018427387904, 2]
+   let small : list[int] = [2, 4611686018427387904]
+   let both : list[int] = [4611686018427387904, 4611686018427387904]
+   let tiny : list[int] = [1, 2, 3]
+   try: { let a : list[int] = [x * 4 for x in small] println(a) } catch Error as e do: { println(e.message) }
+   try: { let a : list[int] = [x * 4 for x in both] println(a) } catch Error as e do: { println(e.message) }
+   try: { let a : list[int] = [x * 4 for x in tiny] println(a) } catch Error as e do: { println(e.message) }
+   try: { println(mk(big)) } catch Error as e do: { println(e.message) }
+   try: { println(mk(tiny)) } catch Error as e do: { println(e.message) }
+   println([x * 4 for x in big])
+   println([x * x for x in tiny], [x * 4 for x in both], 1)
+   println([x * 3 for x in tiny if x > 1], [x * 4 for x in big if x > 5])
+}

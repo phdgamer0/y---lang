@@ -1,0 +1,32 @@
+#mode=strict
+define class DiskFull: inherits IOError: {
+   #public:
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   try: {
+      throw DiskFull("no space left", 28)
+   } catch IOError as e do: {
+      println(e.__class_name__)
+      println(e.__class_name__ === "DiskFull")
+      println(e is DiskFull, e is IOError, e is RuntimeError, e is not ValueError)
+      println(DiskFull.__class_name__)
+   }
+   try: {
+      throw IndexError, "position 9"
+   } catch Error as e do: {
+      println(e is IndexError)
+      println(e is LookupError)
+      println(e is Error)
+      println(e is KeyError)
+      println(e is not KeyError)
+      println(e.__class_name__)
+   }
+   try: {
+      let l : list[int] = []
+      println(l[3])
+   } catch Error as e do: {
+      println(e is IndexError, e.__class_name__)
+   }
+}

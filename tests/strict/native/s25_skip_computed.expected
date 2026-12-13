@@ -1,0 +1,123 @@
+warning[W0044 never-changed]: 'step' is never changed
+ --> s25_skip_computed.Y:4:9
+  |
+4 |     let step : int = 2
+  |         ^^^^ only read
+  = help: a variable that is only read can be `let const step = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const step`
+4 ~     let const step : int = 2
+
+warning[W0044 never-changed]: 'it' is never changed
+ --> s25_skip_computed.Y:5:9
+  |
+5 |     for it in items do: {
+  |         ^^ only read
+  = help: write `for const it in ...`
+  = suggestion: make it const: `for const`
+5 ~     for const it in items do: {
+
+warning[W0044 never-changed]: 'w' is never changed
+  --> s25_skip_computed.Y:11:9
+   |
+11 |     for w in ["a", "b", "c"] do: {
+   |         ^ only read
+   = help: write `for const w in ...`
+   = suggestion: make it const: `for const`
+11 ~     for const w in ["a", "b", "c"] do: {
+
+warning[W0044 never-changed]: 'w' is never changed
+  --> s25_skip_computed.Y:18:9
+   |
+18 |     for w in ["a", "b", "c", "d"] do: {
+   |         ^ only read
+   = help: write `for const w in ...`
+   = suggestion: make it const: `for const`
+18 ~     for const w in ["a", "b", "c", "d"] do: {
+
+warning[W0044 never-changed]: 's' is never changed
+  --> s25_skip_computed.Y:25:9
+   |
+25 |     for s in "hello" do: {
+   |         ^ only read
+   = help: write `for const s in ...`
+   = suggestion: make it const: `for const`
+25 ~     for const s in "hello" do: {
+
+warning[W0044 never-changed]: 'big' is never changed
+  --> s25_skip_computed.Y:30:9
+   |
+30 |     let big : int = 4611686018427387904
+   |         ^^^ only read
+   = help: a variable that is only read can be `let const big = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const big`
+30 ~     let const big : int = 4611686018427387904
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> s25_skip_computed.Y:31:9
+   |
+31 |     for x in {1, 2, 3} do: {
+   |         ^ only read
+   = help: write `for const x in ...`
+   = suggestion: make it const: `for const`
+31 ~     for const x in {1, 2, 3} do: {
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> s25_skip_computed.Y:42:9
+   |
+42 |     for i in 0..10 do: {
+   |         ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+42 ~     for const i in 0..10 do: {
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> s25_skip_computed.Y:50:9
+   |
+50 |     for i in 20...0...-3 do: {
+   |         ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+50 ~     for const i in 20...0...-3 do: {
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> s25_skip_computed.Y:55:9
+   |
+55 |     for i in 3...9 do: {
+   |         ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+55 ~     for const i in 3...9 do: {
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> s25_skip_computed.Y:63:13
+   |
+63 |         for i in 1...5 do: {
+   |             ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+63 ~         for const i in 1...5 do: {
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> s25_skip_computed.Y:69:9
+   |
+69 |     for x in (7, 8, 9, 10) do: {
+   |         ^ only read
+   = help: write `for const x in ...`
+   = suggestion: make it const: `for const`
+69 ~     for const x in (7, 8, 9, 10) do: {
+
+warning: s25_skip_computed.Y (12 warnings)
+a c e 
+a a a b c 
+a b c a b c passes: 6
+h 
+1 
+1 5 4 8 
+0 2 3 5 6 8 9 
+20 14 8 2 
+3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 
+1 skip amount is too large (it must fit a 64-bit int)
+
+7 9 
+Program finished successfully in X seconds with code 0
+rc=0

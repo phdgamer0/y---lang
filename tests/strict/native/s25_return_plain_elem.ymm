@@ -1,0 +1,21 @@
+#mode=strict
+define function first(l: list[int]) -> int: { return @l[0] }
+define function pick(l: list[float], i: int) -> float: {
+   l.append(2.5)
+   return @l[i]
+}
+define function flag(l: list[bool], i: int) -> bool: { return @l[i] }
+define function main() -> None: {
+   let l : list[int] = [1, 7]
+   let r : int = first(l)
+   r = 5
+   println(l, r, first(l) + 1)
+   let f : list[float] = [0.5]
+   let p : float = pick(f, 1)
+   p = 9.0
+   println(f, p)
+   let b : list[bool] = [true, false]
+   println(flag(b, 1), b)
+   try: { println(first([])) } catch Error as e do: { println(e.message) }
+   try: { println(pick(f, 5)) } catch Error as e do: { println(e.message) }
+}

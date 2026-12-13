@@ -1,0 +1,8 @@
+#mode=strict
+import * from Math
+
+define function area(r: float) -> float: { return PI * r * r }
+define function main() -> None: {
+   println(Sqrt(81), Abs(-3), PI, E, PHI, G, G_EARTH, EPSILON_0, PLANCK_H)
+   println(area(2.0), PI * 2)
+}

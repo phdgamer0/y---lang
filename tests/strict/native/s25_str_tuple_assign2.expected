@@ -1,0 +1,32 @@
+warning[W0044 never-changed]: 'i' is never changed
+  --> s25_str_tuple_assign2.Y:16:8
+   |
+16 |    let i : int = 2
+   |        ^ only read
+   = help: a variable that is only read can be `let const i = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const i`
+16 ~    let const i : int = 2
+
+warning: s25_str_tuple_assign2.Y (1 warning)
+abc xbc
+String element assignment needs a one-character string (strings keep their length)
+String element assignment needs a one-character string (strings keep their length)
+abz
+String assignment index out of range
+String assignment index out of range
+String element assignment needs a one-character string (strings keep their length)
+String assignment index out of range
+abQ
+ZbQ ZbQ
+a! c! ["ab", "cd"]
+Tuple object does not support item assignment
+(1, 2)
+error[E0028 MutationError]: Tuple object does not support item assignment
+  --> s25_str_tuple_assign2.Y:32:9  in main()
+   |
+32 |    p[1] = 7
+   |         ^
+   = note: MutationError (code -3060100): a container was changed while it could not be
+
+Program crashed: error code -3060100, process exit status 1
+rc=1

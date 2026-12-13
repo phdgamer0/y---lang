@@ -1,0 +1,14 @@
+#mode=strict
+define function f(s: str) -> int: { println("idx", s)
+   return 1 }
+define function g(s: str) -> str: { println("val", s)
+   return "x" }
+define function main() -> None: {
+   let s : str = "abc"
+   s[f("a")] = g("b")
+   println(s)
+   let t : tuple[int, int] = (1, 2)
+   try: { t[f("c")] = f("e") } catch Error as e do: { println(e.message) }
+   try: { s[f("d")] = g("ww") } catch Error as e do: { println(e.message) }
+   try: { s[f("g")] = g("ww") + "w" } catch Error as e do: { println(e.message) }
+}

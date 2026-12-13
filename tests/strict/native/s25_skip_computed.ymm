@@ -1,0 +1,74 @@
+#mode=strict
+define function main() -> None: {
+    let items : list[str] = ["a", "b", "c", "d", "e", "f"]
+    let step : int = 2
+    for it in items do: {
+        print(it, "")
+        skip step - 1
+    }
+    println("")
+    let tries : int = 0
+    for w in ["a", "b", "c"] do: {
+        print(w, "")
+        tries += 1
+        if tries < 3: skip -1
+    }
+    println("")
+    let seen : int = 0
+    for w in ["a", "b", "c", "d"] do: {
+        print(w, "")
+        seen += 1
+        if seen === 3: skip -10
+        if seen === 6: break
+    }
+    println("passes:", seen)
+    for s in "hello" do: {
+        print(s, "")
+        skip step * 100000000000
+    }
+    println("")
+    let big : int = 4611686018427387904
+    for x in {1, 2, 3} do: {
+        print(x, "")
+        skip big + big - 1
+    }
+    println("")
+    for x, y in [1, 2, 3, 4], [5, 6, 7, 8] do: {
+        print(x, y, "")
+        skip step
+    }
+    println("")
+    let n : int = 0
+    for i in 0..10 do: {
+        print(i, "")
+        n += 1
+        if n > 12: break
+        if n % 2 === 0: skip step - 3
+        skip step - 1
+    }
+    println("")
+    for i in 20...0...-3 do: {
+        print(i, "")
+        skip step * 2 - 3
+    }
+    println("")
+    for i in 3...9 do: {
+        print(i, "")
+        n += 1
+        if n > 30: break
+        skip -step * 100
+    }
+    println("")
+    try: {
+        for i in 1...5 do: {
+            print(i, "")
+            skip big + big
+        }
+    } catch Error as e do: { println(e.message) }
+    println("")
+    for x in (7, 8, 9, 10) do: {
+        print(x, "")
+        skip step - 1
+    }
+    println("")
+}

@@ -3142,6 +3142,216 @@ class GJ:
         return "\n".join(out) + "\n"
 
 
+class GH:
+    """stage S25: `skip` with a computed count, calls in top-level initialisers, `s[i] = c` on strings and `t[i] = v` on tuples, `is` against type names and between objects,
+    functions defined in functions, caught errors against error classes, `return @g[i]` of a global list, int comprehensions that overflow (typed let, return, println)"""
+    BIG = ["4611686018427387904", "9223372036854775807", "3037000500", "-4611686018427387905"]
+
+    def __init__(self, rng):
+        self.r = rng
+        self.n = 0
+        self.tops = []  # top-level statements that go after every function
+        self.globs = []  # top-level declarations that go before the functions
+
+    def nm(self, p):
+        self.n += 1
+        return f"{p}{self.n}"
+
+    def num(self, lo=-9, hi=40):
+        return str(self.r.randint(lo, hi))
+
+    def blk_skip(self, out):
+        r = self.r
+        f, n, st = self.nm("sk"), self.nm("n"), self.nm("st")
+        coll = r.choice(['["a", "b", "c", "d", "e", "f"]', "[1, 2, 3, 4, 5, 6, 7]", '"abcdefg"', "{1, 2, 3, 4, 5}", "(7, 8, 9, 10, 11)", "0..9", "2...12...3", "9...0...-2", "0..9", "[1, 2, 3, 4, 5, 6, 7].append(1)"])
+        if coll.endswith(".append(1)"):
+            coll = "[1, 2, 3, 4, 5, 6, 7]"
+        expr = r.choice([f"{st} - 1", f"{st} * 2", f"-{r.randint(1, 3)}", f"{st} - {r.randint(0, 4)}", f"{st} * {r.choice(self.BIG[:2])}", f"{r.choice(self.BIG)}", f"{st} + {st}", "0", f"-{st}"])
+        L = out.append
+        L(f"define function {f}() -> None: {{")
+        L(f"   let {n} : int = 0")
+        L(f"   let {st} : int = {r.randint(1, 3)}")
+        L(f"   for it in {coll} do: {{")
+        L(f"      {n} += 1")
+        L(f"      if {n} > 14: break")
+        L("      print(it, \"\")")
+        L(f"      if {n} % {r.randint(1, 3)} === 0: skip {expr}")
+        L("   }")
+        L("   println(\"\")")
+        if r.random() < 0.4:
+            L(f"   for a, b in [1, 2, 3, 4, 5], [6, 7, 8, 9, 10] do: {{")
+            L(f"      {n} += 1")
+            L(f"      if {n} > 30: break")
+            L(f"      print(a, b, \"\")")
+            L(f"      skip {st} - 1")
+            L("   }")
+            L("   println(\"\")")
+        L("}")
+        return f
+
+    def blk_stredit(self, out):
+        r = self.r
+        f, s, t = self.nm("se"), self.nm("s"), self.nm("t")
+        L = out.append
+        L(f"define function {f}() -> None: {{")
+        L(f"   let {s} : str = {r.choice(['\"abcdef\"', '\"x\"', '\"\"', '\"hello world\"'])}")
+        L(f"   let {t} : str = {s}")
+        for _ in range(r.randint(2, 5)):
+            idx = r.choice([str(r.randint(-8, 8)), "0", "-1", "length(" + s + ") - 1", "length(" + s + ")"])
+            val = r.choice(['"z"', '"Q"', '""', '"ab"', '"é"', '" "'])
+            L(f"   try: {{ {s}[{idx}] = {val} }} catch Error as e do: {{ println(e.message) }}")
+            L(f"   println({s}, {t}, length({s}))")
+        if r.random() < 0.5:
+            L(f"   let r{s} : str = @{s}")
+            L(f"   try: {{ r{s}[0] = \"R\" }} catch Error as e do: {{ println(e.message) }}")
+            L(f"   println({s}, r{s})")
+        L("}")
+        return f
+
+    def blk_tuple(self, out):
+        r = self.r
+        f, t = self.nm("tu"), self.nm("t")
+        L = out.append
+        L(f"define function {f}() -> None: {{")
+        L(f"   let {t} : tuple[int, int] = ({self.num()}, {self.num()})")
+        for _ in range(r.randint(1, 3)):
+            L(f"   try: {{ {t}[{r.randint(0, 1)}] = {self.num()} }} catch Error as e do: {{ println(e.message) }}")
+        L(f"   println({t})")
+        L("}")
+        return f
+
+    def blk_istype(self, out):
+        r = self.r
+        f = self.nm("it")
+        vals = [("int", "3"), ("float", "1.5"), ("bool", "true"), ("str", '"x"'), ("list[int]", "[1, 2]"), ("dict[str, int]", '{"a": 1}'), ("tuple[int, int]", "(1, 2)"), ("set[int]", "{1, 2}")]
+        names = ["int", "float", "bool", "str", "string", "list", "dict", "tuple", "set"]
+        L = out.append
+        L(f"define function {f}() -> None: {{")
+        for ty, v in r.sample(vals, r.randint(2, 4)):
+            x = self.nm("v")
+            L(f"   let {x} : {ty} = {v}")
+            ns = r.sample(names, 4)
+            L("   println(" + ", ".join(f"{x} is {k}" if r.random() < 0.7 else f"{x} is not {k}" for k in ns) + ")")
+        L("}")
+        return f
+
+    def blk_objs(self, out):
+        r = self.r
+        f, c = self.nm("ob"), self.nm("C")
+        out.insert(1, f"define class {c}: {{\n   #public:\n      define function __construct__(v: int) -> object: {{ let self.v : int = v }}\n   #private:\n   #protected:\n}}\ndefine class {c}D: inherits {c}: {{\n   #public:\n   #private:\n   #protected:\n}}")
+        L = out.append
+        L(f"define function {f}() -> None: {{")
+        L(f"   let a : {c} = {c}({self.num()})")
+        L(f"   let b : {c} = a")
+        L(f"   let c1 : {c} = $a")
+        L(f"   let d : {c} = {c}D({self.num()})")
+        L(f"   let e : {c} = d")
+        L(f"   println(a is b, a is c1, b is not c1, d is e, e is a, a is {c}, d is {c}D, a is {c}D, d is {c})")
+        L("}")
+        return f
+
+    def blk_nested(self, out):
+        r = self.r
+        f, g, h = self.nm("ne"), self.nm("in"), self.nm("fa")
+        L = out.append
+        L(f"define function {f}(n: int) -> int: {{")
+        L(f"   define function {g}(x: int) -> int: {{ return x * {self.num(1, 5)} + {self.num(0, 9)} }}")
+        L(f"   define function {h}(k: int) -> int: {{")
+        L(f"      if k <= 1: {{ return 1 }}")
+        L(f"      return k + {h}(k - 1)")
+        L("   }")
+        L("   let t : int = 0")
+        L(f"   for i in 0..n do: {{ t += {g}(i) + {h}(i) }}")
+        L("   return t")
+        L("}")
+        L(f"define function {f}_main() -> None: {{ println({f}({r.randint(0, 6)})) }}")
+        return f + "_main"
+
+    def blk_errors(self, out):
+        r = self.r
+        f = self.nm("er")
+        throws = ['throw IndexError, "i"', 'throw KeyError, "k"', 'throw ValueError, "v"', 'throw TypeError, "t"', 'println([1][5])', 'println(1 / 0)', 'throw RuntimeError, "r"']
+        names = ["IndexError", "LookupError", "Error", "KeyError", "ValueError", "TypeError", "RuntimeError", "DivisionByZeroError"]
+        L = out.append
+        L(f"define function {f}() -> None: {{")
+        for _ in range(r.randint(1, 3)):
+            L(f"   try: {{ {r.choice(throws)} }} catch Error as e do: {{")
+            ns = r.sample(names, 4)
+            L("      println(" + ", ".join(f"e is {k}" if r.random() < 0.7 else f"e is not {k}" for k in ns) + ", e.__class_name__)")
+            L("   }")
+        L("}")
+        return f
+
+    def blk_globelem(self, out):
+        r = self.r
+        f, g, w = self.nm("slot"), self.nm("tbl"), self.nm("gl")
+        kind = r.choice(["int", "float"])
+        vals = [self.num(0, 9) if kind == "int" else f"{r.randint(0, 9)}.{r.randint(0, 9)}" for _ in range(r.randint(2, 5))]
+        self.globs.append(f"let {g} : list[{kind}] = [{', '.join(vals)}]")
+        L = out.append
+        L(f"define function {f}(i: int) -> {kind}: {{ return @{g}[i] }}")
+        L(f"define function {w}() -> None: {{")
+        for _ in range(r.randint(2, 4)):
+            c = r.random()
+            if c < 0.4:
+                L(f"   try: {{ let s : {kind} = {f}({r.randint(-6, 6)}) s = {vals[0]} println(s, {g}) }} catch Error as e do: {{ println(e.message) }}")
+            elif c < 0.6:
+                L(f"   try: {{ let s := {f}({r.randint(0, 2)}) s = {vals[-1]} println(s, {g}) }} catch Error as e do: {{ println(e.message) }}")
+            elif c < 0.8:
+                L(f"   try: {{ {g}[{r.randint(0, 3)}] = {vals[0]} println({g}, {f}({r.randint(0, 2)})) }} catch Error as e do: {{ println(e.message) }}")
+            else:
+                L(f"   println(length({g}), {g}[0])")
+        L("}")
+        return w
+
+    def blk_topcall(self, out):
+        r = self.r
+        f, g = self.nm("mk"), self.nm("tg")
+        out.append(f"define function {f}(n: int) -> int: {{")
+        out.append(f"   println(\"{f}\", n)")
+        out.append(f"   return n * {self.num(1, 5)} + {self.num(0, 9)}")
+        out.append("}")
+        self.tops.append(f"let {g} : int = {f}({self.num()})")
+        if r.random() < 0.5:
+            self.tops.append(f"let {g}b := {f}({g}) + 1")
+        w = self.nm("tc")
+        out.append(f"define function {w}() -> None: {{ println({g}) }}")
+        return w
+
+    def blk_comp(self, out):
+        r = self.r
+        f, l = self.nm("cp"), self.nm("l")
+        els = ", ".join(r.choice(self.BIG + [self.num(0, 9)] * 3) for _ in range(r.randint(1, 3)))
+        k = r.choice(["2", "4", "x", "3", "x + 1"])
+        L = out.append
+        L(f"define function {f}(l: list[int]) -> list[int]: {{ return [x * {k} for x in l] }}")
+        w = self.nm("cw")
+        L(f"define function {w}() -> None: {{")
+        L(f"   let {l} : list[int] = [{els}]")
+        L(f"   try: {{ let a : list[int] = [x * {k} for x in {l}] println(a) }} catch Error as e do: {{ println(e.message) }}")
+        L(f"   try: {{ println({f}({l})) }} catch Error as e do: {{ println(e.message) }}")
+        L(f"   println([x * {k} for x in {l}])")
+        L("}")
+        return w
+
+    def program(self):
+        r = self.r
+        out = ["#mode=strict", "~ generated: stage S25"]
+        fns = []
+        for _ in range(r.randint(2, 5)):
+            blk = r.choice([self.blk_skip, self.blk_skip, self.blk_stredit, self.blk_stredit, self.blk_tuple, self.blk_istype, self.blk_objs, self.blk_nested, self.blk_errors, self.blk_globelem, self.blk_topcall, self.blk_comp, self.blk_comp])
+            fns.append(blk(out))
+        head = out[:2] + self.globs
+        body = out[2:]
+        # class definitions inserted at index 1 by blk_objs stay in front
+        res = head + body + self.tops
+        res.append("define function main() -> None: {")
+        for fn in fns:
+            res.append(f"   {fn}()")
+        res.append("}")
+        return "\n".join(res) + "\n"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--seed", type=int, default=1)
@@ -3167,6 +3377,7 @@ def main():
     ap.add_argument("--s22", action="store_true", help="generate stage S22 programs: float ranges, FileStream handles in a scratch folder, destructor timing with several objects")
     ap.add_argument("--s23", action="store_true", help="generate stage S23 programs: reference aliases (reseat, redeclare), @l[i] / @o.f arguments, reference loops over lists of lists / strings / objects, const references, functions returning a reference, reference errors, dead references, main with parameters")
     ap.add_argument("--s24", action="store_true", help="generate stage S24 programs: reference loops over a list the body changes, functions returning an element reference, @ arguments to plain parameters, reference errors, tuple reference loops")
+    ap.add_argument("--s25", action="store_true", help="generate stage S25 programs: skip with a computed count, calls in top-level initialisers, string / tuple element assignment, is against types and objects, nested functions, caught errors against classes, return @g[i] of a global list, overflowing int comprehensions")
     ap.add_argument("--ymm", help="drop programs the checker refuses or the native backend does not take")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
@@ -3177,8 +3388,8 @@ def main():
     reasons = {}
     for i in range(a.count):
         rng = random.Random(a.seed * 1000003 + i)
-        src = (GJ(rng) if a.s24 else GK(rng) if a.s23 else GQ(rng) if a.s22 else GL(rng) if a.s21 else GR(rng) if a.s20 else GA(rng) if a.s19 else GW(rng) if a.s18 else GV(rng) if a.s17 else GZ(rng) if a.s16 else GY(rng) if a.s15 else GX(rng) if a.s13 else GM(rng) if a.s12 else GU(rng) if a.s11 else GS(rng) if a.s10 else GB(rng) if a.s9 else GN(rng) if a.s8 else GT(rng) if a.tuples else GD(rng) if a.dicts else GE(rng) if a.errors else GC(rng) if a.classes else G(rng)).program()
-        name = os.path.join(a.out, ("fj24_" if a.s24 else "fk23_" if a.s23 else "fq22_" if a.s22 else "fl" if a.s21 else "fr" if a.s20 else "fa" if a.s19 else "fw" if a.s18 else "fv" if a.s17 else "fq" if a.s16 else "fy" if a.s15 else "fx" if a.s13 else "fm" if a.s12 else "fu" if a.s11 else "fs" if a.s10 else "fb" if a.s9 else "fn" if a.s8 else "ft" if a.tuples else "fd" if a.dicts else 'fe' if a.errors else 'fc' if a.classes else 'fz') + f'_{a.seed}_{i}.ymm')
+        src = (GH(rng) if a.s25 else GJ(rng) if a.s24 else GK(rng) if a.s23 else GQ(rng) if a.s22 else GL(rng) if a.s21 else GR(rng) if a.s20 else GA(rng) if a.s19 else GW(rng) if a.s18 else GV(rng) if a.s17 else GZ(rng) if a.s16 else GY(rng) if a.s15 else GX(rng) if a.s13 else GM(rng) if a.s12 else GU(rng) if a.s11 else GS(rng) if a.s10 else GB(rng) if a.s9 else GN(rng) if a.s8 else GT(rng) if a.tuples else GD(rng) if a.dicts else GE(rng) if a.errors else GC(rng) if a.classes else G(rng)).program()
+        name = os.path.join(a.out, ("fh25_" if a.s25 else "fj24_" if a.s24 else "fk23_" if a.s23 else "fq22_" if a.s22 else "fl" if a.s21 else "fr" if a.s20 else "fa" if a.s19 else "fw" if a.s18 else "fv" if a.s17 else "fq" if a.s16 else "fy" if a.s15 else "fx" if a.s13 else "fm" if a.s12 else "fu" if a.s11 else "fs" if a.s10 else "fb" if a.s9 else "fn" if a.s8 else "ft" if a.tuples else "fd" if a.dicts else 'fe' if a.errors else 'fc' if a.classes else 'fz') + f'_{a.seed}_{i}.ymm')
         with open(name, "w") as f:
             f.write(src)
         if a.ymm:

@@ -130,6 +130,7 @@ void warn_or_raise(const char *type, const std::string &msg, int line, int col) 
 	case S_DVALS: raise("TypeError", "Cannot put bigint() into dict()[string(), int()] as a value", line, col);
 	case S_DVALI: raise("TypeError", "Cannot put bigint() into dict()[int(), int()] as a value", line, col);
 	case S_INDEX: raise("IndexError", "List index out of range", line, col);
+	case S_SKIP: raise("ValueError", "skip amount is too large (it must fit a 64-bit int)", line, col);
 	default: raise("OverflowError", "range bound is too large (limit 2**53)", line, col);
 	}
 }

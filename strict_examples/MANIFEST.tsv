@@ -322,7 +322,7 @@ book/ch01/p6/b9.ymm	strict	yes
 book/ch01/p6/badutf.ymm	skip	no	source is not UTF-8
 book/ch01/p6/bom.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0010 UnexpectedTokenError too (unexpected non-ASCII text '﻿')
 book/ch01/p6/c1.ymm	strict	yes	
-book/ch01/p6/c2.ymm	strict	no	call in a top-level initialiser at 2:10
+book/ch01/p6/c2.ymm	strict	no	call in a top-level initialiser of a function defined later (the VM raises NameError) at 2:10
 book/ch01/p6/c255.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: wrong number of arguments for 'max': got 255 (the original ends with E0033 RangeError)
 book/ch01/p6/c256.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: wrong number of arguments for 'max': got 256 (the original ends with E0033 RangeError)
 book/ch01/p6/c3.ymm	strict	yes	
@@ -586,13 +586,13 @@ book/ch02/modglobals2.ymm	strict	no	name 'count' declared by the file and a modu
 book/ch02/modtwice.ymm	failed	no	checker: error[S0018 unknown-name]: 'counter' is not defined
 book/ch02/neg.ymm	strict	yes	
 book/ch02/nested2.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with nested-function-clash too (nested function 'speak' has the same name as a global function)
-book/ch02/nested_scope.ymm	strict	no	statement kind at 3:4
+book/ch02/nested_scope.ymm	strict	no	call of a nested function outside its function or before its definition (the VM raises NameError) at 3:4
 book/ch02/noargs.ymm	strict	yes	
 book/ch02/noclosure.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'secret' is not defined (the original ends with E0013 NameError) [after a missing annotation the checker also reports it]
 book/ch02/nomain.ymm	strict	yes	
 book/ch02/ops.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
 book/ch02/order.ymm	failed	no	checker: error[S0005 missing-return-type]: 'make_table' has no return type [the traced run never reached it]
-book/ch02/order2.ymm	strict	no	call in a top-level initialiser at 6:25
+book/ch02/order2.ymm	strict	yes	
 book/ch02/overload.ymm	strict	yes	
 book/ch02/p1.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too ('try' needs at least one 'catch' or a 'finally' block)
 book/ch02/p2.ymm	strict	yes	
@@ -622,7 +622,7 @@ book/ch02/syn2.ymm	dynamic-by-purpose	no	deliberate error test: the original fai
 book/ch02/ten.ymm	strict	yes	
 book/ch02/timeline.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'oops' is not defined (the original ends with E0013 NameError)
 book/ch02/top_stmt.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Only 'let', 'define' (functions and classes) and 'import' may appear at the top )
-book/ch02/toperr.ymm	strict	no	call in a top-level initialiser at 6:14
+book/ch02/toperr.ymm	strict	yes	
 book/ch02/toperr2.ymm	strict	yes	
 book/ch02/topvars.ymm	strict	yes	
 book/ch02/trace.ymm	strict	yes	
@@ -923,7 +923,7 @@ book/ch04/scope_lifetime.ymm	strict	yes
 book/ch04/scope_loopvar.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'item' is not defined (the original catches an error and prints it)
 book/ch04/scope_nested.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'local' is not defined (the original catches an error and prints it)
 book/ch04/scope_order_bad.ymm	failed	no	checker: error[S0005 missing-return-type]: 'double' has no return type [the traced run never reached it]
-book/ch04/scope_order_ok.ymm	strict	no	call in a top-level initialiser at 4:15
+book/ch04/scope_order_ok.ymm	strict	yes	
 book/ch04/scope_shadow.ymm	strict	yes	
 book/ch04/str_basic.ymm	strict	yes	
 book/ch04/str_concat_err.ymm	strict	yes	
@@ -1007,7 +1007,7 @@ book/ch05/ex/instance_shared.ymm	strict	yes
 book/ch05/ex/inventory.ymm	strict	yes	
 book/ch05/ex/list_of_const.ymm	strict	yes	
 book/ch05/ex/loop_break.ymm	strict	no	__destruct__ outside the one matched shape: the construction is not a `let` statement of a plain function at 5:7
-book/ch05/ex/loop_comprehension.ymm	strict	no	comprehension with an int expression that can overflow (the VM keeps the BigInt in an untyped list) at 4:33
+book/ch05/ex/loop_comprehension.ymm	strict	yes	
 book/ch05/ex/loop_const.ymm	dynamic-by-purpose	no	the program writes a const: cannot assign to 'v': it is const (ConstError at run time) (the original catches an error and prints it)
 book/ch05/ex/loop_copy_default.ymm	strict	yes	
 book/ch05/ex/loop_dict_keys_ref.ymm	strict	yes	
@@ -1086,12 +1086,12 @@ book/ch05/ex/return_ref_copied_param.ymm	strict	yes
 book/ch05/ex/return_ref_copy.ymm	strict	yes	
 book/ch05/ex/return_ref_element.ymm	strict	yes	
 book/ch05/ex/return_ref_first.ymm	strict	yes	
-book/ch05/ex/return_ref_global.ymm	strict	no	function returning a reference at 4:1
+book/ch05/ex/return_ref_global.ymm	strict	yes	
 book/ch05/ex/return_ref_local.ymm	strict	yes	
 book/ch05/ex/return_ref_method.ymm	strict	no	function returning a reference at 5:7
 book/ch05/ex/return_ref_param.ymm	strict	yes	
 book/ch05/ex/return_ref_type_local.ymm	strict	yes	
-book/ch05/ex/string_copy_index.ymm	strict	no	element assignment on this type at 5:9
+book/ch05/ex/string_copy_index.ymm	strict	yes	
 book/ch05/ex/string_inplace_result.ymm	strict	yes	
 book/ch05/ex/three_forms.ymm	strict	yes	
 book/ch05/ex/tuple_elements_const.ymm	strict	no	variable type tuple[list[int], int] at 4:4
@@ -1179,7 +1179,7 @@ book/ch05/p4/c01.ymm	dynamic-by-purpose	no	the program builds lists / dicts of r
 book/ch05/p4/c02.ymm	strict	yes	
 book/ch05/p4/c03.ymm	strict	yes	
 book/ch05/p4/c04.ymm	strict	yes	
-book/ch05/p4/c05.ymm	strict	no	element assignment on this type at 2:103
+book/ch05/p4/c05.ymm	strict	yes	
 book/ch05/p4/c06.ymm	strict	no	$ copy of a dict of lists at 2:182
 book/ch05/p4/c07.ymm	strict	yes	
 book/ch05/p4/c08.ymm	strict	yes	
@@ -1292,7 +1292,7 @@ book/ch05/p5/a27.ymm	strict	yes
 book/ch05/p5/a28.ymm	strict	yes	
 book/ch05/p5/a29.ymm	failed	no	checker: error[S0023 cannot-infer-type]: 'x' would have the type None: write the type, for example `let x: int | None = None`
 book/ch05/p5/a30.ymm	strict	yes	
-book/ch05/p5/a31.ymm	strict	no	function returning a reference at 2:1
+book/ch05/p5/a31.ymm	strict	yes	
 book/ch05/p5/a32.ymm	strict	yes	
 book/ch05/p5/a33.ymm	strict	yes	
 book/ch05/p5/a34.ymm	strict	yes	
@@ -1390,7 +1390,7 @@ book/ch05/p6/a14.ymm	strict	no	variable type tuple[list[int], list[int]] at 3:1
 book/ch05/p6/a15.ymm	strict	yes	
 book/ch05/p6/a16.ymm	strict	no	$ copy of a dict of lists at 6:30
 book/ch05/p6/a17.ymm	strict	yes	
-book/ch05/p6/a18.ymm	strict	no	element assignment on this type at 7:5
+book/ch05/p6/a18.ymm	strict	yes	
 book/ch05/p6/a19.ymm	strict	yes	
 book/ch05/p6/a20.ymm	strict	no	reference to this variable at 5:1
 book/ch05/p6/a21.ymm	strict	yes	
@@ -1607,11 +1607,11 @@ book/ch05/p7/b30.ymm	strict	yes
 book/ch05/p7/b31.ymm	strict	no	reference loop over a dict that the body mentions at 4:4
 book/ch05/p7/b32.ymm	strict	yes	
 book/ch05/p7/b33.ymm	strict	yes	
-book/ch05/p7/b34.ymm	strict	no	statement kind at 3:4
-book/ch05/p7/b35.ymm	strict	no	statement kind at 3:4
-book/ch05/p7/b36.ymm	strict	no	statement kind at 3:4
-book/ch05/p7/b37.ymm	strict	no	statement kind at 3:4
-book/ch05/p7/b38.ymm	strict	no	statement kind at 3:4
+book/ch05/p7/b34.ymm	strict	yes	
+book/ch05/p7/b35.ymm	strict	yes	
+book/ch05/p7/b36.ymm	strict	yes	
+book/ch05/p7/b37.ymm	strict	yes	
+book/ch05/p7/b38.ymm	strict	yes	
 book/ch05/p7/b39.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected expression)
 book/ch05/p7/b40.ymm	strict	yes	
 book/ch05/p7/b41.ymm	strict	no	slice assignment at 4:12
@@ -1678,7 +1678,7 @@ book/ch05/r01.ymm	strict	yes
 book/ch05/r02.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Cannot assign to a function call; the left side of '=' must be a variable, an in)
 book/ch05/r03.ymm	strict	yes	
 book/ch05/r04.ymm	strict	yes	
-book/ch05/r05.ymm	strict	no	function returning a reference at 3:1
+book/ch05/r05.ymm	strict	yes	
 book/ch05/r06.ymm	dynamic-by-purpose	no	the program writes a const: cannot assign to 'x': it is const (ConstError at run time) (the original catches an error and prints it)
 book/ch05/r07.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete x' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
 book/ch05/r08.ymm	strict	no	reference into a list that the function changes, passes on or reassigns at 7:4
@@ -1772,7 +1772,7 @@ book/ch06/c04b_tuple_extended.ymm	failed	no	checker: error[S0027 no-signature]: 
 book/ch06/c04c_tuple_order.ymm	strict	yes	
 book/ch06/c05_tuple_keys.ymm	strict	no	variable type dict[tuple[int, int], str] at 3:4
 book/ch06/c06_mistake_one_tuple.ymm	strict	yes	
-book/ch06/c07_mistake_assign.ymm	strict	no	element assignment on this type at 4:13
+book/ch06/c07_mistake_assign.ymm	strict	yes	
 book/ch06/d01_set_basics.ymm	failed	no	checker: error[S0019 bad-call]: wrong number of arguments for 'set': got 5
 book/ch06/d02_set_order.ymm	strict	no	argument of this type for a library call at 4:30
 book/ch06/d02b_set_object_copy.ymm	strict	no	variable type set[Box] at 12:4
@@ -1823,7 +1823,7 @@ book/ch06/h02_string_bytes.ymm	strict	yes
 book/ch06/h03_no_method.ymm	dynamic-by-purpose	no	the program uses a member that does not exist: a str has no method 'format' (the original ends with E0015 AttributeError)
 book/ch06/h04_modify_original.ymm	strict	yes	
 book/ch06/h05_literal_mutation.ymm	strict	yes	
-book/ch06/h06_literal_fix.ymm	strict	no	element assignment on this type at 6:9
+book/ch06/h06_literal_fix.ymm	strict	yes	
 book/ch06/h07_case.ymm	strict	yes	
 book/ch06/h08_padding.ymm	failed	no	checker: error[S0019 bad-call]: wrong number of arguments for str.center(): got 3 on a str
 book/ch06/h09_strip.ymm	failed	no	checker: error[S0019 bad-call]: wrong number of arguments for str.strip(): got 2 on a str
@@ -1885,7 +1885,7 @@ book/ch06/p13.ymm	dynamic-by-purpose	no	the program uses a name that is not defi
 book/ch06/p14.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: wrong number of arguments for str.center(): got 3 on a str (the original ends with E0023 ValueError)
 book/ch06/p15.ymm	failed	no	checker: error[S0020 no-such-member]: a str has no field 'join'
 book/ch06/p16.ymm	failed	no	checker: error[S0031 unsupported-in-strict]: a tuple comprehension has no static length
-book/ch06/p17.ymm	strict	no	element assignment on this type at 17:16
+book/ch06/p17.ymm	strict	yes	
 book/ch06/p18.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to the element: found str, expected int (the original catches an error and prints it)
 book/ch06/p19.ymm	strict	yes	
 book/ch06/p2.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of list[int].get() takes (int, str) on a list[int] (the original catches an error and prints it)
@@ -1921,7 +1921,7 @@ book/ch07/break_nested_foreach.ymm	strict	yes
 book/ch07/break_return_foreach.ymm	strict	yes	
 book/ch07/break_while.ymm	strict	yes	
 book/ch07/break_workaround_function.ymm	strict	yes	
-book/ch07/break_workaround_skip.ymm	strict	no	skip with a computed count at 7:13
+book/ch07/break_workaround_skip.ymm	strict	yes	
 book/ch07/break_workaround_while.ymm	strict	yes	
 book/ch07/bubble.ymm	strict	yes	
 book/ch07/c01.ymm	strict	yes	
@@ -1932,12 +1932,12 @@ book/ch07/c05.ymm	strict	yes
 book/ch07/collatz.ymm	strict	yes	
 book/ch07/colon_else.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected ':' after 'else')
 book/ch07/command_loop.ymm	strict	yes	
-book/ch07/comp_dict.ymm	strict	no	comprehension with an int expression that can overflow (the VM keeps the BigInt in an untyped list) at 4:16
+book/ch07/comp_dict.ymm	strict	yes	
 book/ch07/comp_if_between.ymm	strict	yes	
 book/ch07/comp_pairs.ymm	strict	yes	
 book/ch07/comp_pairs_loops.ymm	strict	yes	
 book/ch07/comp_triples.ymm	strict	yes	
-book/ch07/comp_two.ymm	strict	no	comprehension with an int expression that can overflow (the VM keeps the BigInt in an untyped list) at 5:16
+book/ch07/comp_two.ymm	strict	yes	
 book/ch07/cont_switch.ymm	strict	yes	
 book/ch07/continue_filter.ymm	strict	yes	
 book/ch07/continue_foreach.ymm	strict	yes	
@@ -1966,7 +1966,7 @@ book/ch07/f01.ymm	strict	yes
 book/ch07/f02.ymm	skip	no	original times out (60 s)
 book/ch07/f03.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0003 ControlFlowError too (skip statement is only valid in for-each loops.)
 book/ch07/f04.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0003 ControlFlowError too (skip statement outside of loop)
-book/ch07/f05.ymm	strict	no	skip outside a range/list loop at 7:9
+book/ch07/f05.ymm	strict	yes	
 book/ch07/f06.ymm	strict	no	skip outside a range/list loop at 6:9
 book/ch07/first_primes.ymm	strict	yes	
 book/ch07/fix_demo.ymm	strict	yes	
@@ -2016,8 +2016,8 @@ book/ch07/g04.ymm	strict	yes
 book/ch07/grade.ymm	strict	yes	
 book/ch07/guards.ymm	strict	yes	
 book/ch07/h01.ymm	strict	yes	
-book/ch07/h02.ymm	strict	no	skip with a computed count at 7:23
-book/ch07/h03.ymm	strict	no	skip with a computed count at 7:9
+book/ch07/h02.ymm	strict	yes	
+book/ch07/h03.ymm	strict	yes	
 book/ch07/h04.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0003 ControlFlowError too (skip statement is only valid in for-each loops.)
 book/ch07/i01.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred [after a missing annotation the checker also reports it]
 book/ch07/i02.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected ':' after the if condition)
@@ -2074,7 +2074,7 @@ book/ch07/loose_vs_strict.ymm	strict	yes
 book/ch07/m01.ymm	strict	yes	
 book/ch07/m02.ymm	strict	yes	
 book/ch07/m03.ymm	strict	yes	
-book/ch07/m04.ymm	strict	no	skip with a computed count at 7:13
+book/ch07/m04.ymm	strict	yes	
 book/ch07/m05.ymm	strict	yes	
 book/ch07/matrix.ymm	strict	yes	
 book/ch07/mult_table.ymm	strict	yes	
@@ -2121,7 +2121,7 @@ book/ch07/p7/a28.ymm	strict	yes
 book/ch07/p7/a29.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
 book/ch07/p7/a30.ymm	strict	yes	
 book/ch07/p7/a31.ymm	strict	yes	
-book/ch07/p7/a32.ymm	strict	no	comprehension with an int expression that can overflow (the VM keeps the BigInt in an untyped list) at 4:24
+book/ch07/p7/a32.ymm	strict	yes	
 book/ch07/p7/a33.ymm	strict	yes	
 book/ch07/p7/a34.ymm	strict	yes	
 book/ch07/p7/a35.ymm	strict	yes	
@@ -2233,7 +2233,7 @@ book/ch07/p7/m11.ymm	strict	yes
 book/ch07/p7/m12.ymm	strict	no	loop over a string the body changes at 4:1
 book/ch07/p7/n01.ymm	strict	yes	
 book/ch07/p7/n02.ymm	strict	yes	
-book/ch07/p7/n03.ymm	strict	no	skip with a computed count at 4:3
+book/ch07/p7/n03.ymm	strict	yes	
 book/ch07/p7/s01.ymm	strict	yes	
 book/ch07/p7/s02.ymm	strict	yes	
 book/ch07/p7/s03.ymm	strict	yes	
@@ -2270,18 +2270,18 @@ book/ch07/search_nested.ymm	failed	no	checker: error[S0032 bad-subscript]: canno
 book/ch07/short_circuit.ymm	strict	yes	
 book/ch07/sieve.ymm	strict	no	for over several collections of this type at 14:5
 book/ch07/skip_basic.ymm	strict	yes	
-book/ch07/skip_before_start.ymm	strict	no	skip with a computed count at 7:24
+book/ch07/skip_before_start.ymm	strict	yes	
 book/ch07/skip_continue.ymm	strict	yes	
 book/ch07/skip_continues.ymm	strict	yes	
 book/ch07/skip_edges.ymm	strict	yes	
-book/ch07/skip_expr.ymm	strict	no	skip with a computed count at 7:9
+book/ch07/skip_expr.ymm	strict	yes	
 book/ch07/skip_in_for.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0003 ControlFlowError too (skip statement is only valid in for-each loops.)
 book/ch07/skip_in_switch.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0003 ControlFlowError too (skip statement is only valid in for-each loops.)
-book/ch07/skip_negative.ymm	strict	no	skip with a computed count at 7:23
+book/ch07/skip_negative.ymm	strict	yes	
 book/ch07/skip_not_foreach.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0003 ControlFlowError too (skip statement is only valid in for-each loops.)
 book/ch07/skip_outside.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0003 ControlFlowError too (skip statement outside of loop)
 book/ch07/skip_runs.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
-book/ch07/skip_zip.ymm	strict	no	skip outside a range/list loop at 7:9
+book/ch07/skip_zip.ymm	strict	yes	
 book/ch07/smallest_divisor.ymm	strict	yes	
 book/ch07/switch_basic.ymm	strict	yes	
 book/ch07/switch_case_after_do.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Unreachable case: the case before it ends with 'do', which closes the switch. Wr)
@@ -2412,8 +2412,8 @@ book/ch08/minmax.ymm	strict	yes
 book/ch08/missingparen.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected ')' to close the call)
 book/ch08/mutual.ymm	strict	yes	
 book/ch08/namedarg.ymm	failed	no	checker: error[S0005 missing-return-type]: 'apply' has no return type [the traced run saw: int, str]
-book/ch08/nested.ymm	strict	no	statement kind at 4:4
-book/ch08/nested_scope.ymm	strict	no	statement kind at 3:4
+book/ch08/nested.ymm	strict	yes	
+book/ch08/nested_scope.ymm	strict	no	call of a nested function outside its function or before its definition (the VM raises NameError) at 3:4
 book/ch08/nestedclash.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with nested-function-clash too (nested function 'helper' has the same name as a global function)
 book/ch08/noclosure.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'local' is not defined (the original ends with E0013 NameError) [after a missing annotation the checker also reports it]
 book/ch08/noclosure2.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'local' is not defined (the original ends with E0013 NameError) [after a missing annotation the checker also reports it]
@@ -2454,7 +2454,7 @@ book/ch08/returncollection.ymm	failed	no	checker: error[S0017 type-mismatch]: ca
 book/ch08/returnconst.ymm	failed	no	checker: error[S0007 bare-collection-type]: the type of the result of 'whole' is a bare 'list': it has no element types
 book/ch08/returnfn.ymm	failed	no	checker: error[S0005 missing-return-type]: 'make_doubler' has no return type [the traced run saw: function]
 book/ch08/returnlocal.ymm	strict	yes	
-book/ch08/returnref.ymm	strict	no	function returning a reference at 4:1
+book/ch08/returnref.ymm	strict	yes	
 book/ch08/returntwo.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected expression)
 book/ch08/shadow.ymm	strict	yes	
 book/ch08/shallow.ymm	strict	yes	
@@ -2479,7 +2479,7 @@ book/ch09/ex01.ymm	strict	no	name 'Point' at 21:30
 book/ch09/ex02.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Class definition must contain #public, #private, and #protected blocks.)
 book/ch09/ex04.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Class definition must contain #public, #private, and #protected blocks.)
 book/ch09/ex05.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (All class statements must be inside a #public, #private, or #protected block.)
-book/ch09/ex06.ymm	strict	no	call in a top-level initialiser at 8:22
+book/ch09/ex06.ymm	strict	yes	
 book/ch09/ex07.ymm	failed	no	checker: error[S0033 not-callable]: 'p' is a class Point, not a function
 book/ch09/ex08.ymm	failed	no	checker: error[S0008 field-outside-constructor]: 'let self.badge' adds a field outside the class body and the constructor
 book/ch09/ex09.ymm	strict	no	static field total at 4:7
@@ -2524,9 +2524,9 @@ book/ch09/ex21.ymm	strict	yes
 book/ch09/ex25.ymm	strict	yes	
 book/ch09/ex26.ymm	dynamic-by-purpose	no	the program touches a private member: 'record' is protected in class 'Account' (the original catches an error and prints it)
 book/ch09/ex30.ymm	dynamic-by-purpose	no	the program touches a private member: 'helper' is private in class 'Base' (the original catches an error and prints it)
-book/ch09/ex32.ymm	strict	no	`is` against this operand at 14:24
+book/ch09/ex32.ymm	strict	yes	
 book/ch09/ex33.ymm	strict	no	field of this type at 7:18
-book/ch09/ex34.ymm	strict	no	`is` against this operand at 19:27
+book/ch09/ex34.ymm	strict	yes	
 book/ch09/ex35.ymm	dynamic-by-purpose	no	the program writes a const: cannot assign to 'c': it is const (ConstError at run time) (the original catches an error and prints it)
 book/ch09/ex36.ymm	strict	no	variable type dict[str, Item] at 20:4
 book/ch09/ex37.ymm	failed	no	checker: error[S0020 no-such-member]: class 'Animal' has no method 'fetch'
@@ -2557,7 +2557,7 @@ book/ch09/ex76.ymm	strict	no	a method whose override has another default value f
 book/ch09/ex77.ymm	strict	yes	
 book/ch09/ex78.ymm	strict	no	constructor of NoSuper that does not call super().__construct__ as a statement at 21:7
 book/ch09/ex81.ymm	strict	no	field of type None at 4:52
-book/ch09/ex82.ymm	strict	no	attribute .__class_name__ at 18:53
+book/ch09/ex82.ymm	strict	no	name 'Point' at 20:12
 book/ch09/ex83.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to field 'typed': found str, expected int (the original catches an error and prints it)
 book/ch09/ex84.ymm	strict	yes	
 book/ch09/ex85.ymm	strict	yes	
@@ -2595,10 +2595,10 @@ book/ch10/comp1.ymm	failed	no	checker: error[S0005 missing-return-type]: '__plus
 book/ch10/comp2.ymm	strict	no	compound assignment on an object whose class has no __plus_eq__ at 12:6
 book/ch10/comp3.ymm	strict	no	compound assignment on an object whose class has no __plus_eq__ at 25:6
 book/ch10/comp4.ymm	strict	yes	
-book/ch10/comp5.ymm	strict	no	`is` against this operand at 16:28
+book/ch10/comp5.ymm	strict	yes	
 book/ch10/comp6.ymm	strict	yes	
 book/ch10/comp7.ymm	failed	no	output differs from the original (rc 1 against 0): -text warning[W0044 never-changed]: 'k' is never changed
-book/ch10/comp8.ymm	strict	no	`is` against this operand at 16:24
+book/ch10/comp8.ymm	strict	yes	
 book/ch10/comp9.ymm	dynamic-by-purpose	no	the program uses an operator on the wrong types: '+' does not work on P and int (the original catches an error and prints it)
 book/ch10/cont1.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of 'length' takes (Bag) (the original catches an error and prints it)
 book/ch10/cont2.ymm	failed	no	checker: error[S0022 operator-type]: 'is not in' does not work on str and Gap
@@ -2611,9 +2611,9 @@ book/ch10/conv5.ymm	failed	no	checker: error[S0028 overload-resolution]: no sign
 book/ch10/copy1.ymm	strict	no	magic method __copy__ at 5:7
 book/ch10/copy2.ymm	strict	no	magic method __copy__ at 5:7
 book/ch10/copy3.ymm	strict	no	magic method __copy__ at 5:7
-book/ch10/copy4.ymm	strict	no	`is` against this operand at 13:19
+book/ch10/copy4.ymm	strict	yes	
 book/ch10/copy5.ymm	failed	no	output differs from the original (rc 1 against 0): -None warning[W0044 never-changed]: 'b' is never changed
-book/ch10/deep1.ymm	strict	no	`is` against this operand at 25:14
+book/ch10/deep1.ymm	strict	yes	
 book/ch10/deep2.ymm	failed	no	checker: error[S0024 possibly-none]: '.n' on a value that may be None (Node | None)
 book/ch10/del1.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete p' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
 book/ch10/del2.ymm	strict	no	magic method __delete__ at 6:7
@@ -2658,7 +2658,7 @@ book/ch10/info1.ymm	failed	no	checker: error[S0027 no-signature]: the reflection
 book/ch10/inh1.ymm	strict	no	comparison derived from another method (__less__) at 37:28
 book/ch10/insp1.ymm	strict	no	magic method __inspect__ at 9:7
 book/ch10/insp2.ymm	strict	no	magic method __inspect__ at 4:7
-book/ch10/isop.ymm	strict	no	`is` against this operand at 16:14
+book/ch10/isop.ymm	strict	yes	
 book/ch10/isop2.ymm	strict	no	name 'Dog' at 23:12
 book/ch10/iter1.ymm	dynamic-by-purpose	no	the program indexes with the wrong type: class 'Countdown' cannot be looped over: it has no __traverse__ (the original ends with E0017 TypeError)
 book/ch10/iter2.ymm	strict	no	string method on a field (the VM does not change a field string in place consistently) at 5:70
@@ -2799,11 +2799,11 @@ book/ch11p3/ex004.ymm	failed	no	output differs: the program prints line numbers 
 book/ch11p3/ex005.ymm	strict	yes	
 book/ch11p3/ex006.ymm	strict	no	variable type IndexError at 3:4
 book/ch11p3/ex007.ymm	failed	no	output differs from the original (rc 0 against 0): -6 7 +7 7 
-book/ch11p3/ex008.ymm	strict	no	error attribute .__class_name__ at 11:16
+book/ch11p3/ex008.ymm	strict	yes	
 book/ch11p3/ex009.ymm	failed	no	checker: error[S0027 no-signature]: the reflection value '__parents__' has no static type (its length or its value types depend on run-time values)
 book/ch11p3/ex010.ymm	strict	yes	
 book/ch11p3/ex011.ymm	strict	yes	
-book/ch11p3/ex012.ymm	strict	no	`is` on this type at 6:17
+book/ch11p3/ex012.ymm	strict	yes	
 book/ch11p3/ex013.ymm	dynamic-by-purpose	no	the program uses a member that does not exist: class 'Box' has no field 'missing' (the original catches an error and prints it) [after a missing annotation the checker also reports it]
 book/ch11p3/ex014.ymm	dynamic-by-purpose	no	the program uses an operator on the wrong types: '-' does not work on str and int (the original catches an error and prints it)
 book/ch11p3/ex015.ymm	dynamic-by-purpose	no	the program uses a member that does not exist: a FormatError | OverflowError | TypeError | ValueError has no field '__class_name__' (the original catches an error and prints it)
@@ -2839,7 +2839,7 @@ book/ch11p3/ex044.ymm	strict	yes
 book/ch11p3/ex045.ymm	strict	yes	
 book/ch11p3/ex046.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot return from 'first_even': found None, expected int
 book/ch11p3/ex047.ymm	strict	yes	
-book/ch11p3/ex048.ymm	strict	no	error attribute .__class_name__ at 19:72
+book/ch11p3/ex048.ymm	strict	yes	
 book/ch11p3/ex049.ymm	strict	yes	
 book/ch11p3/ex050.ymm	strict	yes	
 book/ch11p3/ex051.ymm	strict	yes	
@@ -2894,7 +2894,7 @@ book/ch11x/binding_scope.ymm	dynamic-by-purpose	no	the program uses a name that 
 book/ch11x/by_hand.ymm	strict	no	variable type IndexError at 3:4
 book/ch11x/catch_order.ymm	strict	yes	
 book/ch11x/change_message.ymm	dynamic-by-purpose	no	the program uses a value that may be None: '.message' on a value that may be None (Error | None) (the original catches an error and prints it)
-book/ch11x/class_name.ymm	strict	no	error attribute .__class_name__ at 11:16
+book/ch11x/class_name.ymm	strict	yes	
 book/ch11x/class_values.ymm	failed	no	checker: error[S0027 no-signature]: the reflection value '__parents__' has no static type (its length or its value types depend on run-time values)
 book/ch11x/cleanup_finally.ymm	strict	yes	
 book/ch11x/cleanup_manual.ymm	strict	yes	
@@ -2931,12 +2931,12 @@ book/ch11x/finally_paths.ymm	strict	yes
 book/ch11x/finally_return.ymm	strict	no	return/break/continue inside a finally block at 10:4
 book/ch11x/finally_return_loop.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot return from 'first_even': found None, expected int
 book/ch11x/finally_swallow.ymm	strict	no	return/break/continue inside a finally block at 3:4
-book/ch11x/finally_throws.ymm	strict	no	error attribute .__class_name__ at 19:72
+book/ch11x/finally_throws.ymm	strict	yes	
 book/ch11x/finally_uncaught.ymm	strict	yes	
 book/ch11x/first_catch.ymm	failed	no	output differs: the program prints line numbers and the pragma line moves it down one line (-line:    4 +line:    5)
 book/ch11x/first_crash.ymm	strict	yes	
 book/ch11x/forms.ymm	strict	no	throw of a value at 5:11
-book/ch11x/is_test.ymm	strict	no	`is` on this type at 6:17
+book/ch11x/is_test.ymm	strict	yes	
 book/ch11x/lambda_err.ymm	strict	yes	
 book/ch11x/ledger.ymm	strict	yes	
 book/ch11x/lints_demo.ymm	failed	no	checker: error[S0018 unknown-name]: 'Zero' is not an error class
@@ -3154,10 +3154,10 @@ book/ch12/u02.ymm	strict	yes
 book/ch12/u03.ymm	strict	yes	
 book/ch12/u04.ymm	strict	yes	
 book/ch12/u05.ymm	strict	yes	
-book/ch12/u06.ymm	strict	no	comprehension with an int expression that can overflow (the VM keeps the BigInt in an untyped list) at 10:28
+book/ch12/u06.ymm	strict	yes	
 book/ch12/u06_bad.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0010 UnexpectedTokenError too (y-- has no statement separator, so ';' is not allowed)
 book/ch12/u07.ymm	strict	yes	
-book/ch12/u08.ymm	strict	no	statement kind at 5:4
+book/ch12/u08.ymm	strict	yes	
 book/ch12/u09.ymm	strict	yes	
 book/ch12/u10.ymm	strict	yes	
 book/ch12/u11.ymm	strict	yes	
@@ -3168,7 +3168,7 @@ book/ch12/u15.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete 
 book/ch12/u16.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'a' of 'lambda_test' has no type [the traced run never reached it]
 book/ch12/v01.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to 'x': found str, expected int (the original ends with E0017 TypeError)
 book/ch12/v02.ymm	dynamic-by-purpose	no	the program writes a const: cannot assign to 'limit': it is const (ConstError at run time) (the original ends with E0027 ConstError)
-book/ch12/v03.ymm	strict	no	element assignment on this type at 4:9
+book/ch12/v03.ymm	strict	yes	
 book/ch12/v04.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'undefined_fn' is not defined (the original ends with E0013 NameError)
 book/ch12/v05.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: cannot call 'add': 'add' is missing the argument 'b' (the original ends with E0020 MissingArgumentError) [after a missing annotation the checker also report
 book/ch12/v06.ymm	strict	yes	
@@ -3193,7 +3193,7 @@ book/ch12/y04.ymm	skip	no	original times out (60 s)
 book/ch12/y05.ymm	strict	yes	
 book/ch12/y06.ymm	dynamic-by-purpose	no	the program uses a member that does not exist: a int has no field 'length' (the original ends with E0015 AttributeError)
 book/ch12/y07.ymm	failed	no	checker: error[S0005 missing-return-type]: 'compute' has no return type [the traced run never reached it]
-book/ch12/y07b.ymm	strict	no	call in a top-level initialiser at 6:19
+book/ch12/y07b.ymm	strict	yes	
 book/ch12/y07c.ymm	strict	yes	
 book/ch12/y08.ymm	strict	no	name 'g' declared by the file and a module (or two modules) at 3:1
 book/ch12/y09.ymm	strict	yes	
@@ -3202,7 +3202,7 @@ book/ch12/y10b.ymm	failed	no	checker: error[S0025 missing-return-value]: 'f' is 
 book/ch12/y11.ymm	strict	no	throw of a Warning that no catch of its own try block takes (the VM shows it and goes on) at 9:4
 book/ch12/y12.ymm	failed	no	checker: error[S0031 unsupported-in-strict]: class 'C' has several parents (A, B): multiple inheritance is not available in strict files
 book/ch12/y13.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'inner' is not defined (the original ends with E0015 AttributeError)
-book/ch12/y14.ymm	strict	no	call in a top-level initialiser at 6:17
+book/ch12/y14.ymm	strict	yes	
 book/ch12/y15.ymm	strict	yes	
 book/ch12/y16.ymm	strict	yes	
 book/ch12/z01.ymm	dynamic-by-purpose	no	the program uses a member that does not exist: a str has no method 'uper' (the original ends with E0015 AttributeError)
@@ -3219,7 +3219,7 @@ book/ch12/z11.ymm	dynamic-by-purpose	no	the program uses a member that does not 
 book/ch13/a1.ymm	strict	no	name 'Math' at 5:19
 book/ch13/a2.ymm	library	no	'Pow' of the library 'Math' has no strict signature yet
 book/ch13/a3.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'Math' is not defined (the original ends with E0013 NameError)
-book/ch13/a4.ymm	strict	no	name 'PI' at 4:31
+book/ch13/a4.ymm	strict	yes	
 book/ch13/a5.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Only 'let', 'define' (functions and classes) and 'import' may appear at the top )
 book/ch13/a6.ymm	library	no	the library 'Nope' has no strict signatures yet
 book/ch13/a7.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: cannot find the module "nofile.ymm" (the original ends with E0041 ModuleNotFoundError)
@@ -3453,7 +3453,7 @@ book/ch13/scope_const_dict.ymm	dynamic-by-purpose	no	the program uses a name tha
 book/ch13/scope_const_star.ymm	dynamic-by-purpose	no	the program writes a const: cannot assign to 'SIDES': it is const (ConstError at run time) (the original ends with E0027 ConstError)
 book/ch13/scope_d.ymm	dynamic-by-purpose	no	the program writes a const: cannot assign to 'total': it is const (ConstError at run time) (the original catches an error and prints it)
 book/ch13/scope_leaky.ymm	strict	no	import of leaky.ymm (module not available or named two files) at 2:1
-book/ch13/scope_mod.ymm	strict	no	call in a top-level initialiser at 6:21
+book/ch13/scope_mod.ymm	strict	yes	
 book/ch13/scope_mod_shadow.ymm	strict	yes	
 book/ch13/scope_named.ymm	strict	yes	
 book/ch13/scope_sibling.ymm	strict	yes	
@@ -3465,7 +3465,7 @@ book/ch13/serial_fail.ymm	library	no	the library 'Serial' has no strict signatur
 book/ch13/shape.ymm	strict	yes	
 book/ch13/socket_missing.ymm	library	no	the library 'Socket' has no strict signatures yet
 book/ch13/sr.ymm	library	no	the library 'Serial' has no strict signatures yet
-book/ch13/star.ymm	strict	no	name 'PI' at 5:31
+book/ch13/star.ymm	strict	yes	
 book/ch13/star_collision.ymm	strict	no	import of the variable count (a copy taken at import time; only constants are native) at 6:1
 book/ch13/string_floats.ymm	strict	yes	
 book/ch13/sub/user.ymm	strict	yes	
@@ -3523,7 +3523,7 @@ book/ch14/b/r.ymm	strict	yes
 book/ch14/b/r2.ymm	strict	yes	
 book/ch14/b/r3.ymm	strict	yes	
 book/ch14/b/t.ymm	strict	yes	
-book/ch14/b2/comp.ymm	strict	no	comprehension with an int expression that can overflow (the VM keeps the BigInt in an untyped list) at 3:15
+book/ch14/b2/comp.ymm	strict	yes	
 book/ch14/b2/fin.ymm	strict	yes	
 book/ch14/b2/spread.ymm	failed	no	checker: error[S0019 bad-call]: cannot call 'add3': 'add3' takes 3 arguments, got more
 book/ch14/big.ymm	strict	yes	
@@ -3697,7 +3697,7 @@ book/ch15/p4/d/e13.ymm	dynamic-by-purpose	no	deliberate error test: the original
 book/ch15/p4/d/e15.ymm	strict	yes	
 book/ch15/p4/d/e16.ymm	strict	no	list method sort on a list of lists or strings (the VM keeps the element objects) at 4:7
 book/ch15/p4/d/e17.ymm	dynamic-by-purpose	no	the program calls something that is not a function: 'f' is a int, not a function (the original ends with E0018 NotCallableError)
-book/ch15/p4/d/e18.ymm	strict	no	element assignment on this type at 4:10
+book/ch15/p4/d/e18.ymm	strict	yes	
 book/ch15/p4/d/e19.ymm	strict	yes	
 book/ch15/p4/d/e20.ymm	strict	yes	
 book/ch15/p4/d/e21.ymm	strict	no	dict method update at 6:6
@@ -3734,7 +3734,7 @@ book/ch15/p7/d/c01.ymm	dynamic-by-purpose	no	the program uses a member that does
 book/ch15/p7/d/c02.ymm	strict	yes	
 book/ch15/p7/d/c03.ymm	strict	no	magic method __delete__ at 5:9
 book/ch15/p7/d/c04.ymm	strict	no	variable type dict[str, tuple[int, int] | list[int]] at 5:5
-book/ch15/p7/d/c05.ymm	strict	no	skip with a computed count at 5:20
+book/ch15/p7/d/c05.ymm	strict	no	skip with a count that is not an int at 5:20
 book/ch15/p7/d/c06.ymm	strict	no	list method sort on a list of objects at 12:7
 book/ch15/p7/d/c07.ymm	strict	yes	
 book/ch15/p7/d/c08.ymm	strict	yes	
@@ -3777,7 +3777,7 @@ book/ch15/p7/d/c44.ymm	strict	yes
 book/ch15/p7/d/c45.ymm	strict	yes	
 book/ch15/p7/d/c46.ymm	strict	yes	
 book/ch15/p7/d/c47.ymm	failed	no	checker: error[S0032 bad-subscript]: a int | dict[str, int] cannot be indexed
-book/ch15/p7/d/c48.ymm	strict	no	element assignment on this type at 4:17
+book/ch15/p7/d/c48.ymm	strict	yes	
 book/ch15/p7/d/c49.ymm	strict	no	built-in function input at 3:14
 book/ch15/p7/d/c50.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'ZeroDivisionError' is not an error class (the original ends with E0050 DivisionByZeroError)
 book/ch15/refs.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete c' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)

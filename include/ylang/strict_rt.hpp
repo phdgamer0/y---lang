@@ -6,6 +6,7 @@
 // libylang_core.so implements (src/strict_rt.cpp). Generated code includes only this file.
 #include <algorithm>
 #include <array>
+#include <climits>
 #include <cmath>
 #include <functional>
 #include <cstdint>
@@ -166,7 +167,7 @@ struct IT {
 };
 inline void drop(I x) { if (x.b) big_free(x.b); } // evaluated and thrown away
 // where an int is stored: decides the TypeError text
-enum Sink { S_LOCKED, S_TYPED, S_PARAM, S_RETURN, S_ELEM, S_INDEX, S_RANGE, S_FIELD, S_OTYPED, S_OPARAM, S_ORETURN, S_OFIELD, S_DVALS, S_DVALI, S_LOCKREF }; // S_DVAL*: a value stored in a dict with str / int keys; S_O*: the target is `int | None`
+enum Sink { S_LOCKED, S_TYPED, S_PARAM, S_RETURN, S_ELEM, S_INDEX, S_RANGE, S_FIELD, S_OTYPED, S_OPARAM, S_ORETURN, S_OFIELD, S_DVALS, S_DVALI, S_LOCKREF, S_SKIP }; // S_DVAL*: a value stored in a dict with str / int keys; S_O*: the target is `int | None`
 [[noreturn]] void raise_big(Big *box, int sink, const char *name, int line, int col);
 // an inferred (`:=`) int variable that holds an I: the VM refuses a BigInt only while the variable holds a small int
 inline void assign_locked(I &var, I nv, int line, int col) {
@@ -401,6 +402,38 @@ template <class T> inline T &at(std::vector<T> &v, i64 i, int line, int col) { r
 template <class T> inline const T &at(const std::vector<T> &v, i64 i, int line, int col) { return v[at_idx(i, v.size(), line, col)]; }
 template <class T> inline T &at(std::vector<T> &v, I i, int line, int col) { return v[at_idx_big(i, v.size(), line, col)]; }
 [[noreturn]] void raise_index_w(int line, int col); // "List assignment index out of range"
+inline void str_set(std::string &s, i64 i, const std::string &c, int line, int col) { // `s[i] = c`: a negative index counts from the end, c is one byte
+	if (i < 0) i += (i64)s.size();
+	if (i < 0 || i >= (i64)s.size()) raise("IndexError", "String assignment index out of range", line, col);
+	if (c.size() != 1) raise("ValueError", "String element assignment needs a one-character string (strings keep their length)", line, col);
+	s[(size_t)i] = c[0];
+}
+template <class A, class B> inline bool same_obj(const sp<A> &a, const sp<B> &b) { return static_cast<const Obj *>(a.get()) == static_cast<const Obj *>(b.get()); } // `a is b` of two objects
+// S25: an int comprehension whose elements can outgrow 64 bits (D81 b). The VM's list is untyped: a typed place takes it only when no element is a BigInt, else the type mismatch names the element
+// types in order of first appearance; println shows the numbers.
+inline std::vector<i64> comp_li(std::vector<I> &&v, const char *pre, int line, int col) {
+	bool anyBig = false, sawBig = false, sawInt = false;
+	std::string types;
+	for (const I &x : v) {
+		bool b = x.b != nullptr;
+		anyBig = anyBig || b;
+		if (b && !sawBig) { sawBig = true; types += (types.empty() ? "" : ", ") + std::string("bigint()"); }
+		if (!b && !sawInt) { sawInt = true; types += (types.empty() ? "" : ", ") + std::string("int()"); }
+	}
+	if (anyBig) {
+		for (I &x : v) drop(x);
+		raise("TypeError", std::string(pre) + "expected list()[int()], got list()[" + types + "]", line, col);
+	}
+	std::vector<i64> r;
+	r.reserve(v.size());
+	for (const I &x : v) r.push_back(x.v);
+	return r;
+}
+inline std::string fmt_vi(std::vector<I> &v) {
+	std::string r = "[";
+	for (size_t i = 0; i < v.size(); i++) { if (i) r += ", "; r += fmt_i(v[i]); }
+	return r + "]";
+}
 template <class T> inline T &at_w(std::vector<T> &v, i64 i, int line, int col) {
 	if (__builtin_expect(i < 0, 0)) i += (i64)v.size();
 	if (__builtin_expect((uint64_t)i >= (uint64_t)v.size(), 0)) raise_index_w(line, col);
@@ -882,6 +915,24 @@ template <class... T> inline std::string dfmt(const std::tuple<T...> &t) { // a 
 	std::apply([&](const auto &...e) { ((r += (i++ ? ", " : "") + dfmt(e)), ...); }, t);
 	if (sizeof...(T) == 1) r += ",";
 	return r + ")";
+}
+// `skip n` in a loop over an indexed value: ii is the element just run, the VM counter is ii + 1; below 0 it restarts at the first element, above it saturates
+// the same for a range loop: ii is the value just run, the VM counter is the number of elements consumed
+inline void skip_rng(long long &ii, long long ia, long long is, long long n) {
+	long long c = (ii - ia) / is + 1;
+	if (__builtin_add_overflow(c, n, &c)) c = n > 0 ? LLONG_MAX - 1 : LLONG_MIN;
+	else if (c == LLONG_MAX) c = LLONG_MAX - 1;
+	if (c < 0) c = 0;
+	long long d;
+	if (c == 0) ii = ia - is; // the loop's own step brings it back to the first element
+	else if (__builtin_mul_overflow(is, c - 1, &d) || __builtin_add_overflow(ia, d, &ii)) ii = is > 0 ? LLONG_MAX / 2 : LLONG_MIN / 2; // far beyond any bound
+}
+inline void skip_idx(size_t &ii, long long n) {
+	long long c = (long long)ii + 1;
+	if (__builtin_add_overflow(c, n, &c)) c = n > 0 ? LLONG_MAX - 1 : LLONG_MIN;
+	else if (c == LLONG_MAX) c = LLONG_MAX - 1;
+	if (c < 0) c = 0;
+	ii = (size_t)(c - 1);
 }
 template <class T0, class... T> inline std::array<T0, 1 + sizeof...(T)> tarr(const std::tuple<T0, T...> &t) { return std::apply([](const auto &...e) { return std::array<T0, 1 + sizeof...(T)>{e...}; }, t); }
 template <class... T> inline long long tlen(const std::tuple<T...> &) { return (long long)sizeof...(T); }

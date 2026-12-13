@@ -1,0 +1,32 @@
+warning[W0044 never-changed]: 's' is never changed
+ --> s25_str_tuple_assign.Y:2:19
+  |
+2 | define function f(s: str) -> int: { println("idx", s)
+  |                   ^ only read
+  = help: write `const s` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const s`
+2 ~ define function f(const s: str) -> int: { println("idx", s)
+
+warning[W0044 never-changed]: 's' is never changed
+ --> s25_str_tuple_assign.Y:4:19
+  |
+4 | define function g(s: str) -> str: { println("val", s)
+  |                   ^ only read
+  = help: write `const s` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const s`
+4 ~ define function g(const s: str) -> str: { println("val", s)
+
+warning: s25_str_tuple_assign.Y (2 warnings)
+idx a
+val b
+axc
+idx c
+idx e
+Tuple object does not support item assignment
+idx d
+val ww
+idx g
+val ww
+String element assignment needs a one-character string (strings keep their length)
+Program finished successfully in X seconds with code 0
+rc=0

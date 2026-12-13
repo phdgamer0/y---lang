@@ -1,0 +1,14 @@
+warning[W0044 never-changed]: 'r' is never changed
+ --> s25_math_const.Y:4:22
+  |
+4 | define function area(r: float) -> float: { return PI * r * r }
+  |                      ^ only read
+  = help: write `const r` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const r`
+4 ~ define function area(const r: float) -> float: { return PI * r * r }
+
+warning: s25_math_const.Y (1 warning)
+9.0 3 3.141592653589793 2.718281828459045 1.618033988749894 6.6743e-11 9.80665 8.8541878128e-12 6.62607015e-34
+12.566370614359172 6.283185307179586
+Program finished successfully in X seconds with code 0
+rc=0

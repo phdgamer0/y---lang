@@ -1,0 +1,38 @@
+warning[W0044 never-changed]: 'a' is never changed
+  --> s25_comp_overflow.Y:10:15
+   |
+10 |    try: { let a : list[int] = [x * 4 for x in small] println(a) } catch Error as e do: { println(e.message) }
+   |               ^ only read
+   = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const a`
+10 ~    try: { let const a : list[int] = [x * 4 for x in small] println(a) } catch Error as e do: { println(e.message) }
+
+warning[W0044 never-changed]: 'a' is never changed
+  --> s25_comp_overflow.Y:11:15
+   |
+11 |    try: { let a : list[int] = [x * 4 for x in both] println(a) } catch Error as e do: { println(e.message) }
+   |               ^ only read
+   = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const a`
+11 ~    try: { let const a : list[int] = [x * 4 for x in both] println(a) } catch Error as e do: { println(e.message) }
+
+warning[W0044 never-changed]: 'a' is never changed
+  --> s25_comp_overflow.Y:12:15
+   |
+12 |    try: { let a : list[int] = [x * 4 for x in tiny] println(a) } catch Error as e do: { println(e.message) }
+   |               ^ only read
+   = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const a`
+12 ~    try: { let const a : list[int] = [x * 4 for x in tiny] println(a) } catch Error as e do: { println(e.message) }
+
+warning: s25_comp_overflow.Y (3 warnings)
+Type mismatch for 'a': expected list()[int()], got list()[int(), bigint()]
+Type mismatch for 'a': expected list()[int()], got list()[bigint()]
+[4, 8, 12]
+Type mismatch for the return value of 'mk': expected list()[int()], got list()[bigint(), int()]
+[4, 8, 12]
+[18446744073709551616, 8]
+[1, 4, 9] [18446744073709551616, 18446744073709551616] 1
+[6, 9] [18446744073709551616]
+Program finished successfully in X seconds with code 0
+rc=0

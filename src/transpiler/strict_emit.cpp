@@ -451,7 +451,7 @@ public:
 		}
 		return "ymod_" + std::to_string(m.id) + "();";
 	}
-	struct LoopCtx { std::string skipStep; bool isSwitch = false; std::string label; }; // skipStep: C++ statement a `skip n` performs; a switch is a `for (;;)` entry; label: the end of the body a `continue` inside a switch jumps to
+	struct LoopCtx { std::string skipStep; bool isSwitch = false; std::string label; std::string rng; }; // skipStep: C++ statement a `skip n` performs; a switch is a `for (;;)` entry; label: the end of the body a `continue` inside a switch jumps to
 	std::vector<LoopCtx> loops;
 	// try with finally: a return / break / continue inside it sets a flag and jumps to the end of the try, the finally block runs, then the jump goes on
 	struct FinCtx { std::string id; size_t depth; bool ret = false, brk = false, cnt = false; std::string retT; };
@@ -999,11 +999,21 @@ public:
 		o += I + "_memo.put(_key, " + (bigT(retTy) ? "ys::Num(ys::clone(_r))" : "_r") + ");\n" + I + "return _r;\n";
 		return o;
 	}
+	static bool plainParamElem(const FuncStmt *f, Expr *v) {
+		if (v->type != ExprType::INDEX) return false;
+		auto *ix = static_cast<IndexExpr *>(v);
+		if (ix->base->type != ExprType::VAR || ix->index->type == ExprType::RANGE || ix->index->type == ExprType::SLICE) return false;
+		for (auto &p : f->params) if (p.name == static_cast<VarExpr *>(ix->base)->name) {
+			K k = kindOf(p.sty);
+			return p.mode != CopyMode::REF && !p.isVariadic && !p.isKwargs && (k == K::LI || k == K::LF || k == K::LB) && !bigT(p.sty);
+		}
+		return false;
+	}
 	void prepFn(FnInfo &fi) {
 		FuncStmt *f = fi.f;
 		if (f->isCached) checkCached(f->params, f->retSty, !!fi.cls, f->line, f->col);
 		{ // S23: `return @p` / `return p` of a reference parameter gives the caller its variable; `return <local>` raises OwnershipError when it runs
-			bool atRet = false, paramRet = false, other = false;
+			bool atRet = false, paramRet = false, other = false, globElem = false;
 			visitStmts(f->body, [&](Stmt *st) {
 				if (st->type != StmtType::RETURN || !static_cast<ReturnStmt *>(st)->value) return;
 				Expr *v = static_cast<ReturnStmt *>(st)->value;
@@ -1012,6 +1022,8 @@ public:
 				bool isP = false;
 				if (v->type == ExprType::VAR) for (auto &p : f->params) if (p.name == static_cast<VarExpr *>(v)->name && p.mode == CopyMode::REF) isP = true;
 				if (isP) paramRet = true;
+				else if (at && globalElemRet(f, v)) globElem = true; // S25
+				else if (plainParamElem(f, v)) {} // S25: `return @p[i]` of a by-value list parameter: the element of the callee's own copy, returned as a value
 				else if (v->type != ExprType::VAR && (f->returnsRef || at)) other = true;
 			}, [](Expr *) {});
 			if ((f->returnsRef || atRet) && !fi.cls && !f->isCached && !paramRet) { // S24
@@ -1041,7 +1053,9 @@ public:
 			else if (f->returnsRef || atRet) {
 				K rk = fi.ret;
 				if (fi.cls || f->isCached || other || !(rk == K::I || rk == K::F || rk == K::B || rk == K::S || rk == K::LI || rk == K::LF || rk == K::LB) || bigT(f->retSty)) unsup("function returning a reference", f->line, f->col);
-				fi.retRef = paramRet;
+				fi.retRef = paramRet || globElem;
+				if (globElem && paramRet) unsup("function returning a reference to a parameter and a global element", f->line, f->col);
+				if (globElem && (rk == K::S || rk == K::LI || rk == K::LF || rk == K::LB || rk == K::B)) unsup("function returning a reference into a global list of this type", f->line, f->col);
 			}
 		}
 		if (fi.cls) { // methods: overrides with other result types, constructors (not probed)
@@ -1320,6 +1334,7 @@ public:
 		for (Stmt *s : program) {
 			if (s->type == StmtType::FUNC) funcs.push_back(static_cast<FuncStmt *>(s));
 		}
+		hoistNested(program, funcs);
 		{
 			auto scanW = [&](const std::vector<Stmt *> &body) {
 				visitStmts(body, [&](Stmt *st) {
@@ -1429,7 +1444,9 @@ public:
 			top = saved;
 			protos += "static void ymod_" + std::to_string(m.id) + "();\n";
 		}
+		mainTop = &program0;
 		for (Stmt *s : program0) topStmt(s);
+		mainTop = nullptr;
 		for (CInfo *ci : classOrder) emitClass(*ci, fwd, structs, classDefs); // after the globals are declared: a method reads them
 		for (FuncStmt *f : funcs) emitFunc(fns[f]);
 		for (size_t vi_ = 0; vi_ < pendingVariants.size(); vi_++) emitFunc(fns[pendingVariants[vi_]]);
@@ -1852,7 +1869,7 @@ public:
 		}
 		case StmtType::LET: {
 			auto *l = static_cast<LetStmt *>(s);
-			checkNoCalls(l->value);
+			checkNoCalls(l->value, s);
 			std::string body;
 			letStmt(l, body, true);
 			top += body;
@@ -1860,7 +1877,7 @@ public:
 		}
 		case StmtType::MULTI_LET: {
 			auto *l = static_cast<MultiLetStmt *>(s);
-			for (auto *v : l->values) checkNoCalls(v);
+			for (auto *v : l->values) checkNoCalls(v, s);
 			std::string body;
 			multiLet(l, body, true);
 			top += body;
@@ -1869,9 +1886,153 @@ public:
 		default: unsup("top-level statement", s->line, s->col);
 		}
 	}
-	void checkNoCalls(Expr *e) {
+	// S25: a call in a top-level initialiser of the main file. The VM runs the top level in order: what the call reaches (by name: every function of that name,
+	// every constructor of a class, every magic method) must already be defined, and every global it names must already be declared (otherwise the VM raises
+	// NameError and the native program would read the zero-initialised global).
+	const std::vector<Stmt *> *mainTop = nullptr;
+	// S25: a function defined in a function body (no capture list): hoisted to a plain function. The VM defines it when the statement runs and only the code of the enclosing
+	// function can call it (probed: another function's call of the name is a NameError), so it must be a direct statement of the body and every call of it must come after
+	// the `define` inside that body.
+	std::set<FuncStmt *> nestedOk;
+	void hoistNested(const std::vector<Stmt *> &program, std::vector<FuncStmt *> &funcs) {
+		std::vector<FuncStmt *> roots = funcs;
+		for (Stmt *st : program) if (st->type == StmtType::CLASS) {
+			auto *c = static_cast<ClassStmt *>(st);
+			for (auto *body : {&c->publicBody, &c->privateBody, &c->protectedBody}) for (Stmt *ms : *body) if (ms->type == StmtType::FUNC) roots.push_back(static_cast<FuncStmt *>(ms));
+		}
+		std::vector<FuncStmt *> outers = funcs; // top-level functions, then the nested ones found (a nested function may hold another)
+		for (size_t oi = 0; oi < outers.size(); oi++) {
+			FuncStmt *outer = outers[oi];
+			std::vector<FuncStmt *> found;
+			visitStmts(outer->body, [&](Stmt *st) { if (st->type == StmtType::FUNC) found.push_back(static_cast<FuncStmt *>(st)); }, [](Expr *) {});
+			for (FuncStmt *n : found) {
+				size_t idx = 0;
+				bool direct = false;
+				for (size_t i = 0; i < outer->body.size(); i++) if (outer->body[i] == n) { direct = true; idx = i; }
+				if (!direct) unsup("function defined inside a block of a function", n->line, n->col);
+				if (n->hasCaptures) unsup("a capture list `function<<...>>` (closures run in the VM only; remove the capture list or run it with ymm)", n->line, n->col);
+				std::set<const Expr *> okCalls;
+				std::vector<Stmt *> after(outer->body.begin() + idx, outer->body.end());
+				visitStmts(after, [](Stmt *) {}, [&](Expr *x) { if (x->type == ExprType::CALL) okCalls.insert(x); });
+				int total = 0, ok = 0;
+				for (FuncStmt *r : roots) visitStmts(r->body, [](Stmt *) {}, [&](Expr *x) {
+					if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == n->name) unsup("a nested function used as a value", x->line, x->col);
+					if (x->type == ExprType::CALL && static_cast<CallExpr *>(x)->res && static_cast<CallExpr *>(x)->res->decl == n) { total++; if (okCalls.count(x)) ok++; }
+				});
+				if (total != ok) unsup("call of a nested function outside its function or before its definition (the VM raises NameError)", n->line, n->col);
+				nestedOk.insert(n);
+				funcs.push_back(n);
+				outers.push_back(n);
+				roots.push_back(n);
+			}
+		}
+		rootFuncs = roots;
+		progRef = &program;
+	}
+	// S25: a global list of ints / floats that no code of the program ever resizes, reassigns, aliases or passes on: its elements never move, so `return @g[i]` can hand
+	// out a C++ reference (every mention is an index, a length / print / println argument or a method that does not change the list)
+	std::vector<FuncStmt *> rootFuncs;
+	const std::vector<Stmt *> *progRef = nullptr;
+	std::map<std::string, bool> frozenCache;
+	bool globalListFrozen(const std::string &g) {
+		auto it = frozenCache.find(g);
+		if (it != frozenCache.end()) return it->second;
+		bool ok = mods.empty() && progRef;
+		LetStmt *decl = nullptr;
+		if (ok) for (Stmt *st : *progRef) {
+			if (st->type == StmtType::LET && static_cast<LetStmt *>(st)->name == g) { if (decl) ok = false; decl = static_cast<LetStmt *>(st); }
+			if (st->type == StmtType::MULTI_LET) for (auto &n : static_cast<MultiLetStmt *>(st)->names) if (n == g) ok = false;
+		}
+		if (ok && (!decl || !decl->sty || bigT(decl->sty) || constNames.count(g))) ok = false;
+		if (ok) { K gk = kindOf(decl->sty); if (!(gk == K::LI || gk == K::LF)) ok = false; }
+		std::set<Expr *> good;
+		auto scan = [&](const std::vector<Stmt *> &body) {
+			visitStmts(body, [&](Stmt *st) {
+				if (st->type == StmtType::DELETE || st->type == StmtType::MULTI_ASSIGN || st->type == StmtType::MULTI_LET) ok = false;
+				if (st->type == StmtType::LET && static_cast<LetStmt *>(st)->name == g && st != decl) ok = false;
+				if (st->type == StmtType::FOR_EACH) for (auto &n : static_cast<ForEachStmt *>(st)->loopVars) if (n == g) ok = false;
+			}, [&](Expr *x) {
+				if (x->type == ExprType::LAMBDA) ok = false;
+				if (x->type == ExprType::INDEX) {
+					auto *ix = static_cast<IndexExpr *>(x);
+					if (ix->base->type == ExprType::VAR && ix->index->type != ExprType::RANGE && ix->index->type != ExprType::SLICE) good.insert(ix->base);
+				} else if (x->type == ExprType::CALL) {
+					auto *c = static_cast<CallExpr *>(x);
+					if (!c->callee && c->res && c->res->kind == Resolved::Builtin && (c->name == "println" || c->name == "print" || c->name == "length")) for (auto *a : c->args) good.insert(a);
+				} else if (x->type == ExprType::METHOD_CALL) {
+					auto *m = static_cast<MethodCallExpr *>(x);
+					if (m->res && m->res->kind == Resolved::BuiltinMethod && !m->res->sig.empty() && m->res->sig[0] != '!') good.insert(m->object);
+				}
+			});
+			visitStmts(body, [](Stmt *) {}, [&](Expr *x) { if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == g && !good.count(x)) ok = false; });
+		};
+		if (ok) {
+			for (FuncStmt *r : rootFuncs) {
+				for (auto &p : r->params) if (p.name == g) ok = false;
+				scan(r->body);
+			}
+			for (Stmt *st : *progRef) if (st->type != StmtType::FUNC && st->type != StmtType::CLASS) scan({st});
+		}
+		return frozenCache[g] = ok;
+	}
+	// `@g[i]` / `g[i]` of such a global in the return of `f`
+	bool globalElemRet(const FuncStmt *f, Expr *v) {
+		if (v->type != ExprType::INDEX) return false;
+		auto *ix = static_cast<IndexExpr *>(v);
+		if (ix->base->type != ExprType::VAR || ix->index->type == ExprType::RANGE || ix->index->type == ExprType::SLICE) return false;
+		const std::string &g = static_cast<VarExpr *>(ix->base)->name;
+		bool shadow = false;
+		for (auto &p : f->params) if (p.name == g) shadow = true;
+		visitStmts(f->body, [&](Stmt *st) {
+			if (st->type == StmtType::LET && static_cast<LetStmt *>(st)->name == g) shadow = true;
+			if (st->type == StmtType::FOR_EACH) for (auto &n : static_cast<ForEachStmt *>(st)->loopVars) if (n == g) shadow = true;
+		}, [](Expr *) {});
+		return !shadow && globalListFrozen(g);
+	}
+	void checkNoCalls(Expr *e, Stmt *at = nullptr) {
 		visit(e, [&](Expr *x) {
-			if (x->type == ExprType::CALL || x->type == ExprType::METHOD_CALL) unsup("call in a top-level initialiser", x->line, x->col);
+			if (x->type == ExprType::METHOD_CALL) unsup("call in a top-level initialiser", x->line, x->col);
+			if (x->type != ExprType::CALL) return;
+			auto *c = static_cast<CallExpr *>(x);
+			if (!mainTop || !at || !c->res) unsup("call in a top-level initialiser", x->line, x->col);
+			auto k = c->res->kind;
+			if (k == Resolved::Builtin || k == Resolved::ModuleFunction) return;
+			if (k != Resolved::UserFunction && k != Resolved::Constructor) unsup("call in a top-level initialiser", x->line, x->col);
+			std::map<std::string, int> defAt, declAt; // functions and classes: the line of their `define`; globals: the line of their `let`
+			std::vector<std::pair<FuncStmt *, int>> all;
+			for (Stmt *st : *mainTop) {
+				if (st->type == StmtType::FUNC) { defAt[static_cast<FuncStmt *>(st)->name] = st->line; all.push_back({static_cast<FuncStmt *>(st), st->line}); }
+				else if (st->type == StmtType::CLASS) {
+					auto *cs = static_cast<ClassStmt *>(st);
+					defAt[cs->name] = st->line;
+					for (auto *body : {&cs->publicBody, &cs->privateBody, &cs->protectedBody})
+						for (Stmt *ms : *body) if (ms->type == StmtType::FUNC) all.push_back({static_cast<FuncStmt *>(ms), st->line});
+				} else if (st->type == StmtType::LET) { if (!declAt.count(static_cast<LetStmt *>(st)->name)) declAt[static_cast<LetStmt *>(st)->name] = st->line; }
+				else if (st->type == StmtType::MULTI_LET) for (auto &n : static_cast<MultiLetStmt *>(st)->names) if (!declAt.count(n)) declAt[n] = st->line;
+			}
+			std::set<const FuncStmt *> seen;
+			std::vector<std::pair<FuncStmt *, int>> todo;
+			auto addName = [&](const std::string &n) {
+				bool cls = classes.count(n) > 0;
+				for (auto &fl : all) if (fl.first->name == n || (cls && fl.first->name == "__construct__")) todo.push_back(fl);
+			};
+			addName(c->name);
+			for (auto &fl : all) { const std::string &n = fl.first->name; if (n.size() > 4 && n.compare(0, 2, "__") == 0 && n != "__construct__" && n != "__destruct__") todo.push_back(fl); }
+			while (!todo.empty()) {
+				auto fl = todo.back();
+				todo.pop_back();
+				if (!seen.insert(fl.first).second) continue;
+				if (fl.second >= at->line) unsup("call in a top-level initialiser of a function defined later (the VM raises NameError)", x->line, x->col);
+				visitStmts(fl.first->body, [](Stmt *) {}, [&](Expr *y) {
+					if (y->type == ExprType::VAR) {
+						auto &n = static_cast<VarExpr *>(y)->name;
+						if (declAt.count(n) && declAt[n] >= at->line) unsup("call in a top-level initialiser that reads a global declared later", x->line, x->col);
+						if (defAt.count(n) && defAt[n] >= at->line) unsup("call in a top-level initialiser of a function defined later (the VM raises NameError)", x->line, x->col);
+					} else if (y->type == ExprType::CALL) addName(static_cast<CallExpr *>(y)->name);
+					else if (y->type == ExprType::METHOD_CALL) addName(static_cast<MethodCallExpr *>(y)->method);
+				});
+			}
+			if (defAt.count(c->name) && defAt[c->name] >= at->line) unsup("call in a top-level initialiser of a function defined later (the VM raises NameError)", x->line, x->col);
 		});
 	}
 
@@ -2391,9 +2552,11 @@ public:
 		Sink sk{"ys::S_TYPED", l->name, l->line, l->col};
 		if (locked) sk.kind = "ys::S_LOCKED";
 		if (locked && k == K::P) unsup("inferred optional variable (the VM locks it to the type of its first value)", l->line, l->col);
+		if (!locked && l->value->type == ExprType::COMPREHENSION) { compSinkExpr = l->value; compSinkPre = "Type mismatch for '" + l->name + "': "; compSinkLine = l->line; compSinkCol = l->col; compSinkPrint = false; }
 		if (!locked && l->value->type == ExprType::TUPLE) { tupSinkExpr = l->value; tupSinkPre = "Type mismatch for '" + l->name + "': "; tupSinkLine = l->line; tupSinkCol = l->col; }
 		std::string v = convE(l->value, k, sk, l->sty);
 		tupSinkExpr = nullptr;
+		compSinkExpr = nullptr;
 		finishLet(l->name, k, locked, v, l->line, l->col, out, global, bigT(l->sty) && !locked, l->sty);
 		if (l->isLocked && !locked && !bigT(l->sty)) scopes.back()[l->name].lockedDecl = true;
 	}
@@ -3043,6 +3206,20 @@ public:
 			VarInfo *rv = rx->type == ExprType::VAR ? find(static_cast<VarExpr *>(rx)->name) : nullptr;
 			bool refParam = false;
 			if (rv) for (auto &p : cur->f->params) if (p.name == static_cast<VarExpr *>(rx)->name && p.mode == CopyMode::REF) refParam = true;
+			if (rx->type == ExprType::INDEX && cur->retRef && fins.empty() && globalElemRet(cur->f, rx)) { // S25: a C++ reference to the element of the frozen global list
+				auto *gx = static_cast<IndexExpr *>(rx);
+				VarInfo *gv = find(static_cast<VarExpr *>(gx->base)->name);
+				Em idx = ex(gx->index);
+				if (!gv || !gv->global || gv->dyn || gv->boxed || idx.k != K::I || (idx.big && !safeInt(gx->index)) || elemOf(gv->k) != cur->ret) unsup("reference into a global list of this type", s->line, s->col);
+				Sink sk3{"ys::S_INDEX", "", s->line, s->col};
+				out += I + "return ys::at(" + gv->cpp + ", " + conv(idx, K::I, sk3, s->line, s->col) + ", " + loc(gx) + ");\n";
+				return;
+			}
+			if (rx->type == ExprType::INDEX && plainParamElem(cur->f, rx) && !cur->retRef && cur->retElem < 0) { // S25: the element of a by-value list parameter, as a value
+				Sink sk2{"ys::S_RETURN", cur->f->name, s->line, s->col};
+				emitJump('r', I, out, convE(rx, cur->ret, sk2, cur->retTy), s->line, s->col);
+				return;
+			}
 			if (refParam && cur->retRef && fins.empty() && rv->k == cur->ret && !rv->boxed && !rv->dyn && cppK(rv->k, rv->ty) == cppK(cur->ret, cur->retTy)) { out += I + "return " + rv->cpp + ";\n"; return; }
 			if (!rv || rv->global || rv->isAlias || refParam || !rv->aliasOk || !fins.empty()) unsup("function returning a reference", s->line, s->col);
 			out += I + "ys::raise(\"OwnershipError\", \"Cannot return a reference to a local variable\", " + std::to_string(s->line) + ", " + std::to_string(s->col) + ");\n";
@@ -3057,10 +3234,12 @@ public:
 if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && kindOf(static_cast<IndexExpr *>(rv)->base->sty) == K::G) shared = true;
 			if (shared && (allRisky || riskyResults.count(cur->f->name))) unsup("return of a string or list that is shared with a list", s->line, s->col);
 		}
+		if (r->value->type == ExprType::COMPREHENSION) { compSinkExpr = r->value; compSinkPre = "Type mismatch for the return value of '" + cur->f->name + "': "; compSinkLine = s->line; compSinkCol = s->col; compSinkPrint = false; }
 		if (r->value->type == ExprType::TUPLE) { tupSinkExpr = r->value; tupSinkPre = "Type mismatch for the return value of '" + cur->f->name + "': "; tupSinkLine = s->line; tupSinkCol = s->col; }
 		if (bigT(cur->retTy)) { Em rv = ex(r->value); if (rv.k != K::I && rv.k != K::B) unsup("bigint result from this value", s->line, s->col); out += I + "return ys::to_bg(" + asIntLike(rv) + ");\n"; }
 		else emitJump('r', I, out, convE(r->value, cur->ret, sk, cur->retTy), s->line, s->col);
 		tupSinkExpr = nullptr;
+		compSinkExpr = nullptr;
 			return;
 		}
 		case StmtType::IF: {
@@ -3112,7 +3291,18 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			auto *sk = static_cast<SkipStmt *>(s);
 			if (loops.empty() || loops.back().skipStep.empty()) unsup("skip outside a range/list loop", s->line, s->col);
 			auto *n = sk->count && sk->count->type == ExprType::NUMBER ? static_cast<NumberExpr *>(sk->count) : nullptr;
-			if (!n || n->isFloat || n->val < 0) unsup("skip with a computed count", s->line, s->col);
+			if (!n || n->isFloat || n->val < 0 || (n->val >= 1073741824.0 && !loops.back().rng.empty())) { // a literal that large in a range loop would overflow `ii += is * n`
+				// S25: a computed (or negative) count on a loop over a list-like value: the VM's counter is clamped to 0 below and saturates above (ys::skip_idx)
+				const std::string &ss = loops.back().skipStep;
+				bool idxLoop = ss.size() > 4 && ss.compare(ss.size() - 4, 4, " += ") == 0 && ss.find('*') == std::string::npos;
+				if (!idxLoop && loops.back().rng.empty()) unsup("skip with a computed count in this loop", s->line, s->col);
+				Em e = ex(sk->count);
+				if (e.k != K::I) unsup("skip with a count that is not an int", s->line, s->col);
+				Sink sn{"ys::S_SKIP", "", s->line, s->col};
+				if (!idxLoop) { out += I + "ys::skip_rng(" + loops.back().rng + ", " + conv(e, K::I, sn, sk->count->line, sk->count->col) + ");\n"; return; }
+				out += I + "ys::skip_idx(" + ss.substr(0, ss.size() - 4) + ", " + conv(e, K::I, sn, sk->count->line, sk->count->col) + ");\n";
+				return;
+			}
 			out += I + loops.back().skipStep + std::to_string((long long)n->val) + ";\n";
 			return;
 		}
@@ -3135,6 +3325,9 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			if (!std::set<std::string>{"Math", "Random", "Time", "Os", "System", "Regex", "FileStream"}.count(im->libName)) unsup("import of " + im->libName, s->line, s->col);
 			return;
 		}
+		case StmtType::FUNC:
+			if (!nestedOk.count(static_cast<FuncStmt *>(s))) unsup("function defined in this place", s->line, s->col);
+			return;
 		default: unsup("statement kind", s->line, s->col);
 		}
 	}
@@ -3624,6 +3817,25 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 				out += I + "}\n";
 				return;
 			}
+			// S25: `s[i] = "c"` of a string variable (the VM replaces one byte, after the index and the value; the value must be one byte long)
+			if (base.k == K::S && a->op == TokenType::ASSIGN && ix->base->type == ExprType::VAR && !constNames.count(static_cast<VarExpr *>(ix->base)->name)) {
+				Em idx = ex(ix->index);
+				if (idx.k != K::I || (idx.big && !safeInt(ix->index))) unsup("index of this type", a->line, a->col);
+				Sink sk{"ys::S_INDEX", "", a->line, a->col};
+				std::string iv = tmp(), vv = tmp();
+				out += I + "{\n" + I + "    long long " + iv + " = " + conv(idx, K::I, sk, a->line, a->col) + ";\n";
+				out += I + "    std::string " + vv + " = " + convE(a->value, K::S, sk) + ";\n";
+				out += I + "    ys::str_set(" + base.c + ", " + iv + ", " + vv + ", " + std::to_string(ix->line) + ", " + std::to_string(ix->col) + ");\n" + I + "}\n";
+				return;
+			}
+			// S25: `t[i] = v` of a tuple: the VM evaluates the index and the value, then raises
+			if (base.k == K::T && a->op == TokenType::ASSIGN) {
+				Em idx = ex(ix->index), val = ex(a->value);
+				auto drop = [](const Em &e) { return e.big ? "ys::drop(" + e.c + ")" : "(void)(" + e.c + ")"; };
+				out += I + drop(idx) + ";\n" + I + drop(val) + ";\n";
+				out += I + "ys::raise(\"MutationError\", \"Tuple object does not support item assignment\", " + std::to_string(ix->line) + ", " + std::to_string(ix->col) + ");\n";
+				return;
+			}
 			if (!isList(base.k)) unsup("element assignment on this type", a->line, a->col);
 			K ek = elemOf(base.k);
 			Sink sk{"ys::S_ELEM", "", a->line, a->col};
@@ -3752,6 +3964,12 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 	Em lambdaExpr(LambdaExpr *l);
 	// a tuple literal that is the value of a `return` or of a typed `let`: an int element that outgrows 64 bits makes the VM raise a tuple type mismatch with a text
 	// that depends on that statement (docs/strict-mode-log-s8.md); everywhere else such a literal makes the file fall back
+	// S25 (D81 b): an int comprehension whose element can outgrow 64 bits. The VM keeps the BigInt in an untyped list: a typed `let` / `return` of it raises a type mismatch that
+	// names the element types, `println` shows the BigInt. Only those three places are matched (compSinkExpr); anywhere else the comprehension stays refused.
+	const Expr *compSinkExpr = nullptr;
+	std::string compSinkPre;
+	int compSinkLine = 0, compSinkCol = 0;
+	bool compSinkPrint = false;
 	const Expr *tupSinkExpr = nullptr;
 	std::string tupSinkPre;
 	int tupSinkLine = 0, tupSinkCol = 0;
@@ -3956,6 +4174,11 @@ Em Emitter::ex0(Expr *e, bool discard) {
 		if (v->name == "self" && cur && cur->cls) return Em{"std::static_pointer_cast<C_" + cur->cls->name + ">(shared_from_this())", K::O, false, e->sty};
 		VarInfo *vi = find(v->name);
 		if (!vi && e->sty && e->sty->k == TK::Func) return namedFnValue(v->name, e);
+		if (!vi && e->sty && e->sty->k == TK::Float && !classes.count(v->name) && (v->name == "PI" || v->name == "E" || v->name == "PHI" || v->name == "G" || v->name == "G_EARTH" || v->name == "EPSILON_0" || v->name == "PLANCK_H")) { // S25: a Math constant imported by name (`import * from Math`, `import PI from Math`)
+			Em r = fromV("ys::get_mod(\"Math\", " + quote(v->name) + ")", e->sty, e->line, e->col);
+			r.c = "([]() { static const double _c = " + r.c + "; return _c; })()";
+			return r;
+		}
 		if (!vi) unsup("name '" + v->name + "'", e->line, e->col);
 		if (vi->eref) unsup("read of a reference that can die", e->line, e->col);
 		if (vi->k == K::X && errVars.count(v->name)) return Em{vi->cpp, K::ER};
@@ -4207,6 +4430,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			if (g->name == "code") return Em{"ys::mk(" + base + ".code())", K::I, true};
 			if (g->name == "line") return Em{"(long long)" + base + ".line()", K::I};
 			if (g->name == "col") return Em{"(long long)" + base + ".col()", K::I};
+			if (g->name == "__class_name__") return Em{base + ".type()", K::S};
 			unsup("error attribute ." + g->name, e->line, e->col);
 		}
 		if (g->object->type == ExprType::VAR && g->object->sty && g->object->sty->k == TK::ClassObj && g->name == "code" && !classes.count(static_cast<VarExpr *>(g->object)->name) && !enumMembers.count(static_cast<VarExpr *>(g->object)->name) && findErrorType(static_cast<VarExpr *>(g->object)->name))
@@ -4226,6 +4450,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 				unsup("enum member " + g->name, e->line, e->col);
 			}
 			if (g->name == "__class_name__" && g->object->sty && classOfType(g->object->sty)) return Em{"std::string(" + guardObj(g->object, 'g', g->name, g->line, g->col) + "->ys_cname())", K::S};
+			if (g->name == "__class_name__" && g->object->type == ExprType::VAR && g->object->sty && g->object->sty->k == TK::ClassObj && classes.count(static_cast<VarExpr *>(g->object)->name)) return Em{strLit(static_cast<VarExpr *>(g->object)->name), K::S}; // S25: `Cls.__class_name__`
 			if (g->name == "__mro__" && g->object->type == ExprType::VAR && g->object->sty && g->object->sty->k == TK::ClassObj && classes.count(static_cast<VarExpr *>(g->object)->name)) {
 				std::string r;
 				for (CInfo *x = &classes[static_cast<VarExpr *>(g->object)->name]; x; x = x->par) {
@@ -4527,10 +4752,31 @@ Em Emitter::binExpr(BinExpr *b) {
 				(void)exact;
 				return tagTest(st, b->line, b->col);
 			}
-			if (r->type == ExprType::VAR && ylang_tt::isTypeName(static_cast<VarExpr *>(r)->name)) unsup("`is " + static_cast<VarExpr *>(r)->name + "` on this type", b->line, b->col);
+			if (r->type == ExprType::VAR && ylang_tt::isTypeName(static_cast<VarExpr *>(r)->name)) {
+				// S25: a value of a known, exact static type is of the named type or it is not (probed: `int` is not `bool`, `int` is not `bigint`, a class is none of them)
+				const std::string &tn = static_cast<VarExpr *>(r)->name;
+				const SType *lt = b->left->sty;
+				VarInfo *lv = b->left->type == ExprType::VAR ? find(static_cast<VarExpr *>(b->left)->name) : nullptr;
+				bool lit = b->left->type == ExprType::NUMBER || b->left->type == ExprType::STRING || b->left->type == ExprType::LIST;
+				bool exactInt = lt && (lt->k == TK::Int || lt->k == TK::BigInt) && !(lit && b->left->type == ExprType::NUMBER && static_cast<NumberExpr *>(b->left)->isFloat) && (lit || (lv && lv->locked));
+				bool plain = lt && (lt->k == TK::Float || lt->k == TK::Bool || lt->k == TK::Str || lt->k == TK::List || lt->k == TK::Set || lt->k == TK::Dict || lt->k == TK::Tuple || lt->k == TK::Class || lt->k == TK::None) && (lit || lv);
+				bool known = lt && (exactInt || plain) && (tn == "int" || tn == "float" || tn == "str" || tn == "string" || tn == "bool" || tn == "bigint" || tn == "list" || tn == "dict" || tn == "set" || tn == "tuple");
+				if (!known || effectful(b->left)) unsup("`is " + tn + "` on this type", b->line, b->col);
+				bool is = (lt->k == TK::Int && tn == "int") || (lt->k == TK::BigInt && tn == "bigint") || (lt->k == TK::Float && tn == "float") || (lt->k == TK::Bool && tn == "bool") || (lt->k == TK::Str && (tn == "str" || tn == "string")) ||
+					(lt->k == TK::List && tn == "list") || (lt->k == TK::Set && tn == "set") || (lt->k == TK::Dict && tn == "dict") || (lt->k == TK::Tuple && tn == "tuple");
+				return Em{(is != neg) ? "true" : "false", K::B};
+			}
 			Em L = ex(b->left);
+			if (L.k == K::ER && r->type == ExprType::VAR && r->sty && r->sty->k == TK::ClassObj && (findErrorType(static_cast<VarExpr *>(r)->name) || classes.count(static_cast<VarExpr *>(r)->name))) // S25: a caught error against an error class
+				return Em{std::string(neg ? "(!" : "(") + L.c + ".is(" + quote(static_cast<VarExpr *>(r)->name) + "))", K::B};
 			if (L.k == K::P && r->type == ExprType::VAR && static_cast<VarExpr *>(r)->name == "None" && r->sty && r->sty->k == TK::None)
 				return Em{std::string(neg ? "(" : "(!") + "(" + L.c + ").has_value())", K::B};
+			if (L.k == K::O && r->sty && r->sty->k != TK::ClassObj && !(r->type == ExprType::VAR && static_cast<VarExpr *>(r)->name == "None")) { // S25: identity of two objects
+				if (effectful(b->left) && effectful(b->right)) unsup("`is` of two objects with effects on both sides", b->line, b->col);
+				Em R = ex(r);
+				if (R.k == K::O) return Em{std::string(neg ? "(!" : "(") + "ys::same_obj(" + L.c + ", " + R.c + "))", K::B};
+				unsup("`is` against this operand", b->line, b->col);
+			}
 			if (L.k != K::O) unsup("`is` on this type", b->line, b->col);
 			if (r->type == ExprType::VAR && static_cast<VarExpr *>(r)->name == "None" && r->sty && r->sty->k == TK::None)
 				return Em{"((" + L.c + ")" + (neg ? " != " : " == ") + "nullptr)", K::B};
@@ -5184,7 +5430,7 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 			else if (i < f->isRef.size() && f->isRef[i]) { vi.refElem = true; out += I + "        " + (vk == K::B ? std::string("ys::B8") : cppOf(vk)) + " &" + vi.cpp + " = " + at + ";\n"; }
 			else out += I + "        " + cppOf(vk) + " " + vi.cpp + " = " + (vk == K::B ? "(bool)" : "") + at + ";\n";
 		}
-		loops.push_back({});
+		loops.push_back({ii + " += "});
 		bodyOf(f, out, d + 2);
 		loops.pop_back();
 		pop();
@@ -5233,7 +5479,7 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 			if (std::isfinite(lb) && std::isfinite(hb)) vi.bound = std::max(lb, hb); // a literal range: the variable stays between its bounds
 		}
 		out += I + "        long long " + vi.cpp + " = " + ii + ";\n";
-		loops.push_back({ii + " += " + is + " * "});
+		loops.push_back({ii + " += " + is + " * ", false, "", ii + ", " + ia + ", " + is});
 		bodyOf(f, out, d + 2);
 		loops.pop_back();
 		pop();
@@ -5384,6 +5630,7 @@ Em Emitter::compExpr(CompExpr *c) {
 	if (c->varStys.size() != nv) unsup("comprehension variable types", c->line, c->col);
 	std::string r = tmp();
 	std::string out = "({ " + cppK(rk, c->sty) + " " + r + ";\n";
+	bool ovf = false;
 	Sink dsk{"ys::S_TYPED", "", c->line, c->col};
 	// the loops, from the outside in; the innermost body pushes the element
 	std::function<void(size_t, size_t, std::string &, int)> gen = [&](size_t i, size_t vi, std::string &o, int d) {
@@ -5406,8 +5653,15 @@ Em Emitter::compExpr(CompExpr *c) {
 			} else {
 				K ek = elemOf(rk);
 				Sink sk{"ys::S_ELEM", "", c->line, c->col};
-				if (ek == K::I && ex(c->expression).big && !safeInt(c->expression))
-					unsup("comprehension with an int expression that can overflow (the VM keeps the BigInt in an untyped list)", c->expression->line, c->expression->col);
+				if (ek == K::I) {
+					Em ee = ex(c->expression);
+					if (ee.big && !safeInt(c->expression)) {
+						if (c != compSinkExpr) unsup("comprehension with an int expression that can overflow (the VM keeps the BigInt in an untyped list)", c->expression->line, c->expression->col);
+						ovf = true; // the list holds ys::I: patched in where it is declared and returned
+						o += ind(d) + r + ".push_back(" + ee.c + ");\n";
+						return;
+					}
+				}
 				std::string v = convE(c->expression, ek, sk);
 				o += ind(d) + r + ".push_back(" + (ek == K::B ? "(ys::B8)(" + v + ")" : v) + ");\n";
 			}
@@ -5430,6 +5684,12 @@ Em Emitter::compExpr(CompExpr *c) {
 		delete f;
 	};
 	gen(0, 0, out, 1);
+	if (ovf) {
+		std::string decl = "({ " + cppK(rk, c->sty) + " " + r + ";\n";
+		out = "({ std::vector<ys::I> " + r + ";\n" + out.substr(decl.size());
+		if (compSinkPrint) return Em{out + "ys::fmt_vi(" + r + "); })", K::S};
+		return Em{out + "ys::comp_li(std::move(" + r + "), " + quote(compSinkPre) + ", " + std::to_string(compSinkLine) + ", " + std::to_string(compSinkCol) + "); })", rk, false, c->sty};
+	}
 	out += r + "; })";
 	return Em{out, rk, false, c->sty};
 }
@@ -6028,7 +6288,9 @@ Em Emitter::callExpr(CallExpr *c) {
 					post += (i ? "ys::out_sp(); " : "") + std::string("if (") + t + "_ok) ys::out(" + fmtAny(Em{t, ek, false, nullptr}, c->line, c->col) + "); else ys::out(std::string(\"NoType\")); ";
 					continue;
 				}
+				if (c->args[i]->type == ExprType::COMPREHENSION) { compSinkExpr = c->args[i]; compSinkPrint = true; }
 				Em v = ex(c->args[i]);
+				compSinkExpr = nullptr;
 				if (varTuple.count(c->args[i])) v = Em{"ys::tuple_fix(" + fmtAny(v, c->line, c->col) + ", (long long)(" + v.c + ").size())", K::S};
 				std::string t = tmp();
 				// ys::IT: a BigInt temporary is freed if a later argument raises. A scalar is copied now (a string stays shared: a later argument can change it in place) (`println(c.tick().n, c.tick().n)`: the VM pushes the value of each argument in turn, S15 n05)
