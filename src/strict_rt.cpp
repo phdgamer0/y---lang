@@ -755,6 +755,10 @@ bool in_range(const V &item, const V &range) { // the VM's OP_IS_IN on a RangeOb
 	if (inBounds && !rng->isFloat && lhs.type == ValueType::INT) return ((long long)(val - rng->start) % (long long)rng->step == 0);
 	return inBounds;
 }
+RngInfo range_info(const V &range) {
+	auto *rng = static_cast<RangeObject *>(vp(range)->ref.get());
+	return RngInfo{rng->start, rng->end, rng->step, rng->endInclusive, rng->isFloat};
+}
 V get_mod(const char *mod, const char *name) {
 	GUARD(0, 0, {
 		Boot &b = boot();

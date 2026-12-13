@@ -590,6 +590,8 @@ inline std::vector<std::shared_ptr<std::string>> strvec(const std::vector<std::s
 	return r;
 }
 bool in_range(const V &item, const V &range); // `x is in r` for a range value
+struct RngInfo { double s, e, st; bool incl, isF; };
+RngInfo range_info(const V &range); // the fields of the VM's RangeObject (a loop over a range value, LT2)
 V get_mod(const char *mod, const char *name);
 V range_v(std::initializer_list<V> startEndStep, bool startInclusive, bool endInclusive, int line, int col); // `a..b` as a value: the VM's OP_BUILD_RANGE
 V binop(int tok, const V &a, const V &b, int line, int col);

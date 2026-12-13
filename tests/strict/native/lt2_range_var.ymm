@@ -1,0 +1,22 @@
+#mode=strict
+define function main() -> None: {
+   let r := 1...5
+   for x in r do: { if x % 2 === 0: skip 1
+      println("a", x) }
+   let r2 := 0..10
+   for x in r2 do: { skip 2
+      println("b", x) }
+   let r3 := range(0, 10, 3)
+   for x in r3 do: { println("c", x) }
+   for i in range(0, 1, 0.25) do: println("f", i)
+   for i in 0.5...2.5 do: println("g", i)
+   for i in range(1, 2, 0.1) do: println("h", i)
+   let e := 5..0
+   for x in e do: println("never", x)
+   let down := range(10, 0, -4)
+   for x in down do: { println("d", x) }
+   let t : int = 0
+   for x in 0...100..7 do: { t += x }
+   println(t, r, r3, down)
+   for i in range(0, 3, 0) do: println("zero", i)
+}

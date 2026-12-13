@@ -5694,7 +5694,7 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 		else if (c->args.size() == 3) { a = c->args[0]; b = c->args[1]; st = c->args[2]; }
 		else unsup("range arguments", f->line, f->col);
 	}
-	if (b) {
+	if (b && vk != K::F) {
 		if (vk != K::I) unsup("range loop variable type", f->line, f->col);
 		Sink sk{"ys::S_RANGE", "", f->line, f->col};
 		std::string A = a ? convE(a, K::I, sk) : "0LL", B = convE(b, K::I, sk), S = st ? convE(st, K::I, sk) : "1LL";
@@ -5833,6 +5833,23 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 		VarInfo &vi = declare(name, K::S, false, f->line, f->col);
 		if (vi.boxed) out += I + "        auto " + vi.cpp + " = ys::mkc<std::string>(std::string(1, " + cc + "[" + ii + "]));\n";
 		else out += I + "        std::string " + vi.cpp + "(1, " + cc + "[" + ii + "]);\n";
+		loops.push_back({ii + " += "});
+		bodyOf(f, out, d + 2);
+		loops.pop_back();
+		pop();
+		out += I + "    }\n" + I + "}\n";
+		return;
+	}
+	if (c.k == K::RG && (vk == K::I || vk == K::F) && !bigT(f->varStys[0]) && !(f->isRef.size() && f->isRef[0]) && rangeKnown(col)) {
+		// LT2: a range held in a variable, or a range with a float in it (`range(0, 1, 0.25)`): the VM's own range value; round k has start + step * k (the VM's formula,
+		// not a running sum) and the loop ends at the first value outside the bounds
+		out += I + "{\n" + I + "    ys::RngInfo " + cc + " = ys::range_info(" + c.c + ");\n";
+		out += I + "    for (size_t " + ii + " = 0;; ++" + ii + ") {\n";
+		out += I + "        double " + cc + "c = " + cc + ".s + " + cc + ".st * (double)" + ii + ";\n";
+		out += I + "        if (!(" + cc + ".st > 0 ? (" + cc + ".incl ? " + cc + "c <= " + cc + ".e : " + cc + "c < " + cc + ".e) : (" + cc + ".incl ? " + cc + "c >= " + cc + ".e : " + cc + "c > " + cc + ".e))) break;\n";
+		push();
+		VarInfo &vi = declare(name, vk, vk == K::I, f->line, f->col);
+		out += I + "        " + (vk == K::I ? "long long " : "double ") + vi.cpp + " = " + (vk == K::I ? "(long long)" : "") + cc + "c;\n";
 		loops.push_back({ii + " += "});
 		bodyOf(f, out, d + 2);
 		loops.pop_back();
