@@ -1,0 +1,17 @@
+#mode=strict
+let g : int = 5
+let name := "first"
+let ratio : float = 1.5
+define function show() -> None: { println(g, name, ratio) }
+let g : int = 6
+let name := "second"
+let ratio : float = g * 2.5
+let on : bool = true
+let on : bool = false
+define function main() -> None: {
+   show()
+   println(on)
+   let g : int = 7
+   println(g)
+   show()
+}

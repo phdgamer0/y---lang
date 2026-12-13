@@ -1,0 +1,80 @@
+warning[W0004 redeclared-variable]: 'g' is declared again in the same scope
+ --> lt3_global_twice.Y:6:5
+  |
+6 | let g : int = 6
+  |     ^
+  = help: the second `let` replaces the first; assign with `g = ...` instead, or use another name
+
+warning[W0044 never-changed]: 'g' is never changed
+ --> lt3_global_twice.Y:6:5
+  |
+6 | let g : int = 6
+  |     ^ only read
+  = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const g`
+6 ~ let const g : int = 6
+
+warning[W0004 redeclared-variable]: 'name' is declared again in the same scope
+ --> lt3_global_twice.Y:7:5
+  |
+7 | let name := "second"
+  |     ^^^^
+  = help: the second `let` replaces the first; assign with `name = ...` instead, or use another name
+
+warning[W0044 never-changed]: 'name' is never changed
+ --> lt3_global_twice.Y:7:5
+  |
+7 | let name := "second"
+  |     ^^^^ only read
+  = help: a variable that is only read can be `let const name = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const name`
+7 ~ let const name := "second"
+
+warning[W0004 redeclared-variable]: 'ratio' is declared again in the same scope
+ --> lt3_global_twice.Y:8:5
+  |
+8 | let ratio : float = g * 2.5
+  |     ^^^^^
+  = help: the second `let` replaces the first; assign with `ratio = ...` instead, or use another name
+
+warning[W0044 never-changed]: 'ratio' is never changed
+ --> lt3_global_twice.Y:8:5
+  |
+8 | let ratio : float = g * 2.5
+  |     ^^^^^ only read
+  = help: a variable that is only read can be `let const ratio = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const ratio`
+8 ~ let const ratio : float = g * 2.5
+
+warning[W0004 redeclared-variable]: 'on' is declared again in the same scope
+  --> lt3_global_twice.Y:10:5
+   |
+10 | let on : bool = false
+   |     ^^
+   = help: the second `let` replaces the first; assign with `on = ...` instead, or use another name
+
+warning[W0044 never-changed]: 'on' is never changed
+  --> lt3_global_twice.Y:10:5
+   |
+10 | let on : bool = false
+   |     ^^ only read
+   = help: a variable that is only read can be `let const on = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const on`
+10 ~ let const on : bool = false
+
+warning[W0044 never-changed]: 'g' is never changed
+  --> lt3_global_twice.Y:14:8
+   |
+14 |    let g : int = 7
+   |        ^ only read
+   = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const g`
+14 ~    let const g : int = 7
+
+warning: lt3_global_twice.Y (9 warnings)
+6 second 15.0
+false
+7
+6 second 15.0
+Program finished successfully in X seconds with code 0
+rc=0

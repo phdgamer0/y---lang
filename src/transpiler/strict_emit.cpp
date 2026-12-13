@@ -1373,11 +1373,31 @@ public:
 				[&](Expr *x) { if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == n) static_cast<VarExpr *>(x)->name = nn; });
 	}
 
+	std::set<AssignStmt *> topRebind; // LT3: assignments that stand for a top-level `let` of a name the file already declared
 	bool run(const std::vector<Stmt *> &program0, const std::string &script, std::string &cpp) {
 		gUserClasses.clear();
 		gClassParents.clear();
 		gEnumKind.clear();
 		push(); // globals
+		{ // LT3: a top-level `let g : int = 6` after `let g : int = 5` of the file is the same name bound again (the functions read the latest value): an assignment, when both are plain scalars of one type
+			std::map<std::string, LetStmt *> firstLet;
+			auto &p0 = const_cast<std::vector<Stmt *> &>(program0);
+			for (size_t i = 0; i < p0.size(); i++) {
+				if (p0[i]->type != StmtType::LET) continue;
+				auto *l = static_cast<LetStmt *>(p0[i]);
+				auto it = firstLet.find(l->name);
+				if (it == firstLet.end()) { firstLet[l->name] = l; continue; }
+				LetStmt *f = it->second;
+				K k = kindOf(l->sty);
+				if (l->isConst || f->isConst || !l->value || !l->sty || !f->sty || l->asNarrow || f->asNarrow || l->sty->str() != f->sty->str() || !(k == K::I || k == K::F || k == K::B || k == K::S) || bigT(l->sty) || l->isLocked != f->isLocked || (l->spec != nullptr) != (f->spec != nullptr)) continue;
+				auto *tv = new VarExpr(l->name);
+				tv->sty = l->sty; tv->line = l->line; tv->col = l->col;
+				auto *as = new AssignStmt(tv, TokenType::ASSIGN, l->value);
+				as->line = l->line; as->col = l->col;
+				p0[i] = as;
+				topRebind.insert(as);
+			}
+		}
 		loadModules(program0, 0, 0);
 		std::vector<Stmt *> program = program0; // the file's statements, then every module's: one C++ unit
 		{
@@ -2011,6 +2031,18 @@ public:
 			std::string body;
 			multiLet(l, body, true);
 			top += body;
+			return;
+		}
+		case StmtType::ASSIGN: { // LT3: the second `let g` of the file (see run())
+			auto *a = static_cast<AssignStmt *>(s);
+			if (!topRebind.count(a)) unsup("top-level statement", s->line, s->col);
+			checkNoCalls(a->value, s);
+			VarInfo *vi = find(static_cast<VarExpr *>(a->target)->name);
+			if (!vi || !vi->global || vi->dyn || vi->boxed || vi->isAlias) unsup("a global declared twice", s->line, s->col);
+			Em e = ex(a->value);
+			if (e.big && !safeInt(a->value)) unsup("a global declared again with a value that can leave 64 bits", s->line, s->col);
+			Sink sk{vi->locked ? "ys::S_LOCKED" : "ys::S_TYPED", static_cast<VarExpr *>(a->target)->name, a->line, a->col};
+			top += "    " + vi->cpp + " = " + conv(e, vi->k, sk, a->line, a->col, vi->ty) + ";\n";
 			return;
 		}
 		default: unsup("top-level statement", s->line, s->col);
