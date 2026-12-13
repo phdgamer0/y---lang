@@ -1,0 +1,19 @@
+#mode=strict
+define function f(a: int, b: int, c: int) -> int: { return a + b + c }
+define function g(x: float, y: float) -> float: { return x * y }
+define function pr(a: int, b: int) -> None: { println("pr", a, b) }
+define function main() -> None: {
+   let xs : list[int] = [1, 2, 3]
+   println(f(*xs))
+   let ys : list[int] = [1, 2]
+   try: { println(f(*ys)) } catch Error as e do: { println(e.message, e.line, e.col, e.code) }
+   let zs : list[int] = [1, 2, 3, 4]
+   try: { println(f(*zs)) } catch Error as e do: { println(e.message, e.line, e.col, e.code) }
+   let fl : list[float] = [1.5, 2.0]
+   println(g(*fl))
+   pr(*ys)
+   println(f(*[4, 5, 6]) + f(*xs))
+   let es : list[int] = []
+   try: { pr(*es) } catch MissingArgumentError as e do: { println(e.message) }
+   println(f(*zs))
+}

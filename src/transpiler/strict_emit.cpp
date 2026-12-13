@@ -6532,6 +6532,19 @@ Em Emitter::callExpr(CallExpr *c) {
 	case Resolved::UserFunction: case Resolved::ImportedFunction: {
 		auto it = fns.find(c->res->decl);
 		if (it == fns.end()) unsup("call of a function outside the file", c->line, c->col);
+		if (c->args.size() == 1 && c->args[0]->type == ExprType::SPREAD && !static_cast<SpreadExpr *>(c->args[0])->isDict && it->second.f && !it->second.cls && !rebound.count(it->second.f->name)) {
+			// LT2: `f(*xs)` with xs a list of ints or floats and a function of plain parameters of that type: the length is checked at run time as the VM's binder does
+			FuncStmt *fd = it->second.f;
+			Expr *se = static_cast<SpreadExpr *>(c->args[0])->expr;
+			Em lst = ex(se);
+			bool okk = (lst.k == K::LI || lst.k == K::LF) && !fd->params.empty() && !fd->isCached;
+			for (auto &p : fd->params) if (p.mode == CopyMode::REF || p.isVariadic || p.isKwargs || p.defaultValue || bigT(p.sty) || kindOf(p.sty) != (lst.k == K::LI ? K::I : K::F)) okk = false;
+			if (!okk || it->second.wide || bigT(fd->retSty) || !(it->second.ret == K::I || it->second.ret == K::F || it->second.ret == K::B || it->second.ret == K::S || it->second.ret == K::N)) unsup("spread argument", c->line, c->col);
+			std::string sp = tmp(), names, as;
+			for (size_t i = 0; i < fd->params.size(); i++) { names += (i ? ", " : "") + quote(fd->params[i].name); as += (i ? ", " : "") + sp + "[" + std::to_string(i) + "]"; }
+			std::string at = std::to_string(c->line) + ", " + std::to_string(c->col), np = std::to_string(fd->params.size());
+			return Em{"({ auto " + sp + " = " + lst.c + "; static const char *const " + sp + "n[] = {" + names + "}; if (" + sp + ".size() < " + np + ") ys::raise(\"MissingArgumentError\", std::string(\"Missing required argument '\") + " + sp + "n[" + sp + ".size()] + \"'\", " + at + "); if (" + sp + ".size() > " + np + ") ys::raise(\"TooManyArgumentsError\", \"Too many arguments: '" + fd->name + "' takes " + np + " but \" + std::to_string(" + sp + ".size()) + \" were given\", " + at + "); " + it->second.cpp + "(" + as + "); })", it->second.ret, false, c->sty};
+		}
 		unsigned cmask = 0; // LT1: a const variable given to a plain scalar reference parameter
 		if (it->second.f && !refMask) for (size_t i = 0; i < c->args.size() && i < it->second.f->params.size() && i < 31; i++) {
 			Expr *x = c->args[i];

@@ -1,0 +1,80 @@
+warning[W0044 never-changed]: 'a' is never changed
+ --> lt2_spread.Y:2:19
+  |
+2 | define function f(a: int, b: int, c: int) -> int: { return a + b + c }
+  |                   ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+2 ~ define function f(const a: int, b: int, c: int) -> int: { return a + b + c }
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> lt2_spread.Y:2:27
+  |
+2 | define function f(a: int, b: int, c: int) -> int: { return a + b + c }
+  |                           ^ only read
+  = help: write `const b` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const b`
+2 ~ define function f(a: int, const b: int, c: int) -> int: { return a + b + c }
+
+warning[W0044 never-changed]: 'c' is never changed
+ --> lt2_spread.Y:2:35
+  |
+2 | define function f(a: int, b: int, c: int) -> int: { return a + b + c }
+  |                                   ^ only read
+  = help: write `const c` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const c`
+2 ~ define function f(a: int, b: int, const c: int) -> int: { return a + b + c }
+
+warning[W0044 never-changed]: 'x' is never changed
+ --> lt2_spread.Y:3:19
+  |
+3 | define function g(x: float, y: float) -> float: { return x * y }
+  |                   ^ only read
+  = help: write `const x` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const x`
+3 ~ define function g(const x: float, y: float) -> float: { return x * y }
+
+warning[W0044 never-changed]: 'y' is never changed
+ --> lt2_spread.Y:3:29
+  |
+3 | define function g(x: float, y: float) -> float: { return x * y }
+  |                             ^ only read
+  = help: write `const y` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const y`
+3 ~ define function g(x: float, const y: float) -> float: { return x * y }
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> lt2_spread.Y:4:20
+  |
+4 | define function pr(a: int, b: int) -> None: { println("pr", a, b) }
+  |                    ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+4 ~ define function pr(const a: int, b: int) -> None: { println("pr", a, b) }
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> lt2_spread.Y:4:28
+  |
+4 | define function pr(a: int, b: int) -> None: { println("pr", a, b) }
+  |                            ^ only read
+  = help: write `const b` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const b`
+4 ~ define function pr(a: int, const b: int) -> None: { println("pr", a, b) }
+
+warning: lt2_spread.Y (7 warnings)
+6
+Missing required argument 'c' 9 19 -3040100
+Too many arguments: 'f' takes 3 but 4 were given 11 19 -3040200
+3.0
+pr 1 2
+21
+Missing required argument 'a'
+error[E0021 TooManyArgumentsError]: Too many arguments: 'f' takes 3 but 4 were given
+  --> lt2_spread.Y:18:12  in main()
+   |
+18 |    println(f(*zs))
+   |            ^
+   = note: TooManyArgumentsError (code -3040200): more arguments than parameters were passed
+
+Program crashed: error code -3040200, process exit status 1
+rc=1
