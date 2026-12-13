@@ -1910,7 +1910,7 @@ public:
 				bool direct = false;
 				for (size_t i = 0; i < outer->body.size(); i++) if (outer->body[i] == n) { direct = true; idx = i; }
 				if (!direct) unsup("function defined inside a block of a function", n->line, n->col);
-				if (n->hasCaptures) unsup("a capture list `function<<...>>` (closures run in the VM only)", n->line, n->col);
+				if (n->hasCaptures) unsup("a capture list `function<<...>>` (closures run in the VM only; remove the capture list or run it with ymm)", n->line, n->col);
 				std::set<const Expr *> okCalls;
 				std::vector<Stmt *> after(outer->body.begin() + idx, outer->body.end());
 				visitStmts(after, [](Stmt *) {}, [&](Expr *x) { if (x->type == ExprType::CALL) okCalls.insert(x); });
