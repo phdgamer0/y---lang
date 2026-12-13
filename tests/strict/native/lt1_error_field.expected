@@ -1,0 +1,36 @@
+warning[W0044 never-changed]: 'e' is never changed
+  --> lt1_error_field.Y:23:26
+   |
+23 | define function describe(e: ValueError) -> str: {
+   |                          ^ only read
+   = help: write `const e` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const e`
+23 ~ define function describe(const e: ValueError) -> str: {
+
+warning[W0044 never-changed]: 'id' is never changed
+  --> lt1_error_field.Y:26:22
+   |
+26 | define function load(id: int) -> int: {
+   |                      ^^ only read
+   = help: write `const id` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const id`
+26 ~ define function load(const id: int) -> int: {
+
+warning: lt1_error_field.Y (2 warnings)
+false true true
+caught 39
+false 20 same
+bad/3 worse/-3050000
+10
+record 2 6001 caused by: KeyError: Key not found: 2 Key not found: 2
+error[StorageError]: record 3
+  --> lt1_error_field.Y:31:7  in load()
+   |
+31 |       throw StorageError("record " + string(id), e)
+   |       ^^^^^
+   = note: StorageError (code 6001) inherits Error
+   = called from:
+       main() at lt1_error_field.Y:45:4
+
+Program crashed: error code 6001, process exit status 1
+rc=1

@@ -1,0 +1,9 @@
+warning[Mine]: careful
+ --> lt1_moved_s16_warning_class.Y:4:4
+  |
+4 |    throw Mine, "careful"
+  |    ^^^^^
+
+after the warning
+Program finished successfully in X seconds with code 0
+rc=0

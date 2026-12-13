@@ -1,0 +1,104 @@
+warning[W0004 redeclared-variable]: 'a' is declared again in the same scope
+ --> lt1_redecl.Y:3:8
+  |
+3 |    let a : int = a + 1
+  |        ^
+  = help: 'a' is already a parameter; assign with `a = ...` instead, or use another name
+
+warning[W0004 redeclared-variable]: 'a' is declared again in the same scope
+ --> lt1_redecl.Y:4:8
+  |
+4 |    let a : str = "s" + string(a)
+  |        ^
+  = help: the second `let` replaces the first; assign with `a = ...` instead, or use another name
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> lt1_redecl.Y:4:8
+  |
+4 |    let a : str = "s" + string(a)
+  |        ^ only read
+  = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const a`
+4 ~    let const a : str = "s" + string(a)
+
+warning[W0004 redeclared-variable]: 'x' is declared again in the same scope
+  --> lt1_redecl.Y:10:8
+   |
+10 |    let x : str = string(x) + "!"
+   |        ^
+   = help: the second `let` replaces the first; assign with `x = ...` instead, or use another name
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> lt1_redecl.Y:10:8
+   |
+10 |    let x : str = string(x) + "!"
+   |        ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+10 ~    let const x : str = string(x) + "!"
+
+warning[W0004 redeclared-variable]: 'y' is declared again in the same scope
+  --> lt1_redecl.Y:14:11
+   |
+14 |       let y : float = y * 1.5
+   |           ^
+   = help: the second `let` replaces the first; assign with `y = ...` instead, or use another name
+
+warning[W0004 redeclared-variable]: 'y' is declared again in the same scope
+  --> lt1_redecl.Y:15:11
+   |
+15 |       let y : bool = y > 1.0
+   |           ^
+   = help: the second `let` replaces the first; assign with `y = ...` instead, or use another name
+
+warning[W0044 never-changed]: 'y' is never changed
+  --> lt1_redecl.Y:15:11
+   |
+15 |       let y : bool = y > 1.0
+   |           ^ only read
+   = help: a variable that is only read can be `let const y = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const y`
+15 ~       let const y : bool = y > 1.0
+
+warning[W0004 redeclared-variable]: 'z' is declared again in the same scope
+  --> lt1_redecl.Y:20:11
+   |
+20 |       let z : int = z * z
+   |           ^
+   = help: the second `let` replaces the first; assign with `z = ...` instead, or use another name
+
+warning[W0044 never-changed]: 'z' is never changed
+  --> lt1_redecl.Y:20:11
+   |
+20 |       let z : int = z * z
+   |           ^ only read
+   = help: a variable that is only read can be `let const z = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const z`
+20 ~       let const z : int = z * z
+
+warning[W0004 redeclared-variable]: 't' is declared again in the same scope
+  --> lt1_redecl.Y:24:8
+   |
+24 |    let t := t + 10
+   |        ^
+   = help: the second `let` replaces the first; assign with `t = ...` instead, or use another name
+
+warning[W0044 never-changed]: 't' is never changed
+  --> lt1_redecl.Y:24:8
+   |
+24 |    let t := t + 10
+   |        ^ only read
+   = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const t`
+24 ~    let const t := t + 10
+
+warning: lt1_redecl.Y (12 warnings)
+1!
+false
+true
+true
+16
+10
+s6
+Program finished successfully in X seconds with code 0
+rc=0

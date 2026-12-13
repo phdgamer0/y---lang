@@ -1,0 +1,13 @@
+1 2
+2 2
+3 2
+after 4 2
+10 xy 1.0
+9 xyy 2.0
+8 xyyy 4.0
+0 100
+1 100
+no step 1
+no step -1
+Program finished successfully in X seconds with code 0
+rc=0

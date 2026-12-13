@@ -1,0 +1,69 @@
+warning[W0044 never-changed]: 'n' is never changed
+  --> lt1_warning_obj.Y:12:25
+   |
+12 | define function refresh(n: int) -> str: {
+   |                         ^ only read
+   = help: write `const n` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const n`
+12 ~ define function refresh(const n: int) -> str: {
+
+warning[W0008 unreachable-code]: this code never runs
+  --> lt1_warning_obj.Y:19:4
+   |
+19 |    return 5
+   |    ^^^^^^
+   = help: the 'throw' on line 18 always leaves the block first
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> lt1_warning_obj.Y:24:53
+   |
+24 |    try: { println(refresh(3)) } catch ValueError as e do: { println("never") }
+   |                                                     ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+24 ~    try: { println(refresh(3)) } catch ValueError as _e do: { println("never") }
+
+warning[W0001 unused-variable]: 'w' is never read
+  --> lt1_warning_obj.Y:26:46
+   |
+26 |    try: { println(legacy()) } catch Stale as w do: { println("never") }
+   |                                              ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_w`
+26 ~    try: { println(legacy()) } catch Stale as _w do: { println("never") }
+
+warning: lt1_warning_obj.Y (4 warnings)
+warning[Stale]: older than 1
+  --> lt1_warning_obj.Y:13:4
+   |
+13 |    throw Stale("older than " + string(n), 17)
+   |    ^^^^^
+
+refreshed
+Stale 17 older than 2
+warning[Stale]: older than 3
+  --> lt1_warning_obj.Y:13:4
+   |
+13 |    throw Stale("older than " + string(n), 17)
+   |    ^^^^^
+
+refreshed
+dep legacy api
+warning[Old]: legacy api
+  --> lt1_warning_obj.Y:18:4
+   |
+18 |    throw w
+   |    ^^^^^
+
+5
+true true
+warning[Old]: legacy api
+  --> lt1_warning_obj.Y:18:4
+   |
+18 |    throw w
+   |    ^^^^^
+
+5
+done
+Program finished successfully in X seconds with code 0
+rc=0

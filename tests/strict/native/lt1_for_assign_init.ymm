@@ -1,0 +1,19 @@
+#mode=strict
+define function main() -> None: {
+   let a : int = 0
+   let b : int = 0
+   let s : str = ""
+   let f : float = 0.0
+   for a = 1, b = 2 if a < 4 then a++ do: println(a, b)
+   println("after", a, b)
+   for a = 10, s = "x", f = 0.5 if a > 7 then a -= 1 do: {
+      s += "y"
+      f *= 2.0
+      println(a, s, f)
+   }
+   for let i := 0, b = 100 if i < 2 then i++ do: println(i, b)
+   for a = 3 if a > 0 do: {
+      a -= 2
+      println("no step", a)
+   }
+}

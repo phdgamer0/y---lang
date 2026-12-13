@@ -1,0 +1,24 @@
+#mode=strict
+define function shrink(@l: list[int]) -> None: {
+   l.resize(1)
+}
+define function main() -> None: {
+   let l : list[int] = [1, 2, 3, 4, 5]
+   l.resize(5)
+   println(l)
+   l.resize(3)
+   println(l)
+   shrink(@l)
+   println(l)
+   let f : list[float] = [1.5, 2.5]
+   f.resize(1)
+   println(f)
+   let s : str = "hello"
+   s.resize(8)
+   println(length(s), s.char_codes())
+   s.resize(2)
+   println(s)
+   try: { l.resize(-1) } catch ValueError as e do: { println(e.message) }
+   try: { l.resize(4) } catch TypeError as e do: { println("grow", e.message) }
+   println(l)
+}

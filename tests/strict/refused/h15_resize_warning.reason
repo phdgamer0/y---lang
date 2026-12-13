@@ -1,1 +1,1 @@
-strict-native: no: resize / reserve (the VM raises a Warning)
+strict-native: no: resize in a program with a catch of Warning (the VM raises a Warning)

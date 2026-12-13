@@ -54,6 +54,15 @@ const SType *classOfType(TypeP t) { // the class a value of type t holds: `C` or
 }
 
 K kindOf(TypeP t);
+// a built-in (non-Warning) error type by name: the type of a parameter, a field or a variable that holds such an error (the VM's error object, a ys::Error)
+bool builtinErrType(const std::string &n) {
+	if (gUserClasses.count(n) || n == "Warning") return false;
+	for (const ErrorTypeInfo *e = findErrorType(n); e; e = e->parent[0] ? findErrorType(e->parent) : nullptr) {
+		if (std::string(e->name) == "Warning") return false;
+		if (std::string(e->name) == "Error") return true;
+	}
+	return false;
+}
 // a dict value that is a list of ints, floats, bools or strings is held as a shared cell (std::shared_ptr to the vector): `d[k].append(x)` changes the list the dict holds,
 // `let l: list[int] = d[k]` and a list argument copy it, a list literal or a store into a dict keeps the very list (probed: docs/strict-mode-log-s11.md)
 bool dictCell(TypeP vt) {
@@ -103,7 +112,7 @@ K kindOf(TypeP t) {
 	case TK::Bool: return K::B;
 	case TK::Str: return K::S;
 	case TK::None: return K::N;
-	case TK::Class: return t->name == "file" ? K::RG : classOfType(t) ? K::O : K::X; // S22: a FileStream handle is the VM's own FileObject held as a ys::V, like a range value
+	case TK::Class: return t->name == "file" ? K::RG : classOfType(t) ? K::O : builtinErrType(t->name) ? K::ER : K::X; // LT1: a built-in error held as a value (ys::Error) // S22: a FileStream handle is the VM's own FileObject held as a ys::V, like a range value
 	case TK::Union: if (strictFloatBeforeInt() && hasMember(t, TK::Int) && hasMember(t, TK::Float)) return K::X; // the VM stores an int as a float there (written order, S17)
 		return classOfType(t) ? K::O : optInner(t) ? K::P : isNumUnion(t) ? K::NM : (isScalarUnion(t) || isClassUnion(t)) ? K::U : K::X;
 	case TK::Enum: { auto it = gEnumKind.find(t->name); return it == gEnumKind.end() ? K::X : it->second; }
@@ -164,6 +173,7 @@ std::string cppT(TypeP t) {
 		return r + ">";
 	}
 	case K::NM: return "ys::Num";
+	case K::ER: return "ys::Error";
 	case K::RG: return "ys::V";
 	case K::U: { // one std::variant per union: the alternatives in the checker's fixed order (int | str and str | int are one type), None = std::monostate
 		std::string r = "std::variant<";
@@ -459,6 +469,7 @@ public:
 	int tryDepth = 0;
 	std::vector<std::vector<std::string>> tryCatches; // the catch types of the try blocks whose BODY is being emitted (this function only): a Warning thrown there is caught for sure (S15)
 	bool anyWarnThrow = false; // the file has a throw of a Warning
+	std::set<std::string> catchNames; // LT1: every type named by a catch anywhere in the program ("Error" for a catch without a type)
 	Expr *discardExpr = nullptr; // the expression of the ExprStmt being emitted: its value is not used
 	int zeroSign = 0; // the VM keeps one constant for 0.0 and -0.0 per function (the first one added): every zero literal takes its sign
 
@@ -484,10 +495,16 @@ public:
 		return nullptr;
 	}
 	std::set<std::string> boxedNames; // names that appear where the VM shares a string or list with a list element
-	std::string cppK(K k, TypeP t) { return k == K::I && bigT(t) ? "ys::I" : (k == K::G || k == K::O || k == K::LO || k == K::P || k == K::D || k == K::T || k == K::SE || k == K::FN || k == K::NM || k == K::U || k == K::RG) ? cppT(t) : cppOf(k); }
+	std::string cppK(K k, TypeP t) { return k == K::I && bigT(t) ? "ys::I" : (k == K::G || k == K::O || k == K::LO || k == K::P || k == K::D || k == K::T || k == K::SE || k == K::FN || k == K::NM || k == K::U || k == K::RG || k == K::ER) ? cppT(t) : cppOf(k); }
 	std::set<std::string> redeclNames; // S23: names of references and of what they refer to: a `let` of the same name again in the same scope is a new variable (the reference keeps the old one)
 	VarInfo &declare(const std::string &n, K k, bool locked, int line, int col, TypeP ty = nullptr) {
-		if (scopes.back().count(n) && !redeclNames.count(n)) unsup("a name declared twice in one scope: '" + n + "'", line, col);
+		if (scopes.back().count(n) && !redeclNames.count(n)) {
+			// LT1: a plain scalar local declared again in its own (function or block) scope is a new variable of the VM (the new type may differ; the initialiser reads the old one)
+			auto isPlain = [](K x) { return x == K::I || x == K::F || x == K::B || x == K::S; };
+			const VarInfo &o = scopes.back()[n];
+			if (scopes.size() == 1 || !isPlain(o.k) || !isPlain(k) || o.boxed || o.isAlias || o.viaRef || o.eref || o.global || o.dyn || o.typedBig || bigT(o.ty) || bigT(ty) || constNames.count(n) || boxedNames.count(n))
+				unsup("a name declared twice in one scope: '" + n + "'", line, col);
+		}
 		VarInfo v;
 		v.cpp = "v_" + n;
 		if (find(n)) v.cpp += "_s" + std::to_string(++uniq); // a name that hides an outer one: its initialiser reads the OUTER one (S15 n02), C++ `T v_x = v_x * 2` would read itself
@@ -1338,6 +1355,7 @@ public:
 		{
 			auto scanW = [&](const std::vector<Stmt *> &body) {
 				visitStmts(body, [&](Stmt *st) {
+					if (st->type == StmtType::TRY) for (auto &c : static_cast<TryStmt *>(st)->catches) { if (c.types.empty()) catchNames.insert("Error"); for (auto &n : c.types) catchNames.insert(n); }
 					if (st->type != StmtType::THROW) return;
 					auto *t = static_cast<ThrowStmt *>(st);
 					if (!t->errorType.empty() ? isWarnName(t->errorType) : (t->message && t->message->sty && classOfType(t->message->sty) && isWarnName(classOfType(t->message->sty)->name))) anyWarnThrow = true;
@@ -1681,7 +1699,7 @@ public:
 		for (LetStmt *l : allFields(ci)) {
 			K k = kindOf(l->sty);
 			if (bigT(l->sty)) unsup("bigint field (the VM locks such a field to int)", l->line, l->col);
-			if (!(k == K::I || k == K::F || k == K::B || k == K::S || k == K::LI || k == K::LF || k == K::LB || k == K::O || k == K::LO || k == K::G || k == K::P || k == K::U))
+			if (!(k == K::I || k == K::F || k == K::B || k == K::S || k == K::LI || k == K::LF || k == K::LB || k == K::O || k == K::LO || k == K::G || k == K::P || k == K::U || k == K::ER))
 				unsup("field of type " + l->sty->str(), l->line, l->col);
 			st += "    " + cppK(k, l->sty) + " f_" + l->name.substr(5) + "{};\n";
 		}
@@ -2136,6 +2154,7 @@ public:
 		}
 		if (p.mode == CopyMode::REF) {
 			if (boxed) unsup("a reference parameter that is put in a list", line, col);
+			if (constRefP.count(&p)) return "const " + t + " &v_" + p.name;
 			return t + " &v_" + p.name;
 		}
 		if (k == K::D || k == K::T || k == K::SE || k == K::FN || k == K::NM || k == K::U) return mut.count(p.name) ? t + " v_" + p.name : "const " + t + " &v_" + p.name;
@@ -2167,6 +2186,39 @@ public:
 		FnInfo fi = base;
 		fi.f = nf;
 		fi.cpp = base.cpp + "_r" + std::to_string(mask);
+		fi.params.clear();
+		fi.argNames.clear();
+		prepFn(fi);
+		if (funcFile.count(base.f)) funcFile[nf] = funcFile[base.f];
+		fns[nf] = fi;
+		variantF[key] = nf;
+		pendingVariants.push_back(nf);
+		return &fns[nf];
+	}
+	// LT1: the copy of a plain function whose reference parameters in `mask` are bound to a const variable of the caller: reads work, a write raises ConstError
+	std::set<const ParamSpec *> constRefP; // LT1: the reference parameters (of a constVariant copy) bound to a const variable of the caller
+	FnInfo *constVariant(FnInfo &base, unsigned mask, int line, int col) {
+		auto key = std::make_pair((const FuncStmt *)base.f, 0x80000000u | mask);
+		auto it = variantF.find(key);
+		if (it != variantF.end()) return &fns[it->second];
+		if (base.cls || base.f->isCached || base.retRef || base.retElem >= 0 || base.f->returnsRef || base.f->hasCaptures || fwdRelease.count(base.f) || !base.f->defaultRetArgs.empty()) unsup("a const variable passed with @ (the VM raises ConstError)", line, col);
+		for (size_t i = 0; i < base.f->params.size() && i < 31; i++) if (mask & (1u << i)) {
+			const std::string &pn = base.f->params[i].name;
+			bool bad = false;
+			visitStmts(base.f->body, [&](Stmt *st) {
+				if (st->type == StmtType::ASSIGN) { auto *a = static_cast<AssignStmt *>(st); if (a->target->type == ExprType::VAR && static_cast<VarExpr *>(a->target)->name == pn && a->op != TokenType::ASSIGN) { Expr *r = a->value; if (!(r->type == ExprType::NUMBER || r->type == ExprType::STRING || r->type == ExprType::BOOL || r->type == ExprType::VAR)) bad = true; } }
+				if (st->type == StmtType::MULTI_ASSIGN || st->type == StmtType::FUNC) bad = true;
+			}, [&](Expr *x) {
+				if (x->type == ExprType::LAMBDA || x->type == ExprType::OWNERSHIP || x->type == ExprType::INC_DEC) bad = true;
+				if (x->type == ExprType::METHOD_CALL && static_cast<MethodCallExpr *>(x)->object->type == ExprType::VAR && static_cast<VarExpr *>(static_cast<MethodCallExpr *>(x)->object)->name == pn) bad = true;
+			});
+			if (bad) unsup("a const variable passed with @ to a parameter the function uses in another way than reading or assigning", line, col);
+		}
+		FuncStmt *nf = new FuncStmt(*base.f);
+		for (size_t i = 0; i < nf->params.size() && i < 31; i++) if (mask & (1u << i)) constRefP.insert(&nf->params[i]);
+		FnInfo fi = base;
+		fi.f = nf;
+		fi.cpp = base.cpp + "_c" + std::to_string(mask);
 		fi.params.clear();
 		fi.argNames.clear();
 		prepFn(fi);
@@ -2222,6 +2274,7 @@ public:
 			}
 			v.aliasOk = !p.isVariadic && !p.isKwargs && !bigT(p.sty);
 			v.viaRef = p.mode == CopyMode::REF;
+			v.constRef = constRefP.count(&p);
 			v.locked = p.mode == CopyMode::REF; // a reference parameter is the caller's variable: the VM words a failed store as for a locked variable
 			v.boxed = isCellKind(v.k) && boxedNames.count(p.name) && p.mode != CopyMode::REF;
 			if (bigT(p.sty)) { v.dyn = true; v.typedBig = true; prologue += "    ys::IOwn v_" + p.name + "(ys::to_bg(pi_" + p.name + "));\n"; }
@@ -3183,7 +3236,16 @@ public:
 			if (!fins.empty() && !(cur->ret == K::I || cur->ret == K::F || cur->ret == K::B || cur->ret == K::N || cur->ret == K::O || cur->ret == K::NM) && ((r->value->type == ExprType::VAR && static_cast<VarExpr *>(r->value)->name != "None") || r->value->type == ExprType::INDEX || r->value->type == ExprType::GET))
 				unsup("return of a variable or element that is not a number, bool or object inside try with finally (the VM returns the very object: the finally block's change shows in the result)", s->line, s->col);
 			if (!fins.empty() && (cur->wide || bigT(cur->retTy))) unsup("return of this result type inside try with finally", s->line, s->col);
-			if (cur->ret == K::N) unsup("value returned from a None function", s->line, s->col);
+			if (cur->ret == K::N) {
+				// LT1: `return None` / `return println(..)` (a value of type None) in a None function: the value is evaluated, the function ends; a constructor ignores a literal it returns
+				Expr *rv = r->value;
+				bool noneVal = rv->sty && rv->sty->k == TK::None && ((rv->type == ExprType::VAR && static_cast<VarExpr *>(rv)->name == "None") || rv->type == ExprType::CALL);
+				bool ctorLit = cur->isCtor && (rv->type == ExprType::NUMBER || rv->type == ExprType::STRING || rv->type == ExprType::BOOL);
+				if (!noneVal && !ctorLit) unsup("value returned from a None function", s->line, s->col);
+				if (rv->type == ExprType::CALL) { Em v = ex(rv, true); out += I + dropOf(v) + ";\n"; }
+				emitJump('r', I, out, "", s->line, s->col);
+				return;
+			}
 		if (cur->retElem >= 0) { // S24: `return @l[e]` of a reference parameter that is a list of scalars
 			Expr *rx = r->value;
 			if (rx->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(rx)->mode == CopyMode::REF) rx = static_cast<OwnershipExpr *>(rx)->expr;
@@ -3369,8 +3431,18 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 	void tryStmt(TryStmt *t, std::string &out, int d) {
 		std::string I = ind(d);
 		bool fin = !t->finallyBlock.empty();
-		if (fin && hasJump(t->finallyBlock)) unsup("return/break/continue inside a finally block", t->line, t->col);
 		std::string finBody;
+		if (fin && hasJump(t->finallyBlock)) {
+			// LT1: a jump inside a finally block runs natively (a return in the handler swallows the error). VM quirk: a call of a function whose finally block holds no call and
+			// only jumps can be folded at compile time and then loses the side effects of the try body; such a shape stays refused when the try part has a call
+			bool skipIn = false, finCalls = false, bodyCalls = false;
+			auto isCall = [](Expr *e) { return e->type == ExprType::CALL || e->type == ExprType::METHOD_CALL; };
+			visitStmts(t->finallyBlock, [&](Stmt *st) { if (st->type == StmtType::SKIP) skipIn = true; }, [&](Expr *e) { if (isCall(e)) finCalls = true; });
+			visitStmts(t->tryBlock, [](Stmt *) {}, [&](Expr *e) { if (isCall(e)) bodyCalls = true; });
+			for (auto &c : t->catches) visitStmts(c.body, [](Stmt *) {}, [&](Expr *e) { if (isCall(e)) bodyCalls = true; });
+			if (skipIn) unsup("skip inside a finally block", t->line, t->col);
+			if (!finCalls && bodyCalls) unsup("return/break/continue inside a finally block that has no call (the VM may fold the call and drop the try part's output)", t->line, t->col);
+		}
 		if (fin) {
 			push();
 			block(t->finallyBlock, finBody, d + 2);
@@ -3489,6 +3561,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 	}
 	void throwStmt(ThrowStmt *t, std::string &out, int d) {
 		std::string I = ind(d);
+		bool softWarn = false;
 		{
 			std::string wn;
 			if (!t->errorType.empty() && isWarnName(t->errorType)) wn = t->errorType;
@@ -3497,7 +3570,9 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 				std::vector<std::string> lin = errLineage(wn);
 				bool caught = false;
 				for (auto &cts : tryCatches) for (auto &n : cts) if (std::find(lin.begin(), lin.end(), n) != lin.end()) caught = true;
-				if (!caught && !(t->errorType.size() && !classes.count(t->errorType) && isBuiltinErr(t->errorType) && !(t->message && t->message->type == ExprType::CALL))) unsup("throw of a Warning that no catch of its own try block takes (the VM shows it and goes on)", t->line, t->col);
+				bool objForm = t->errorType.empty() && t->message && t->message->sty && classOfType(t->message->sty) && (t->message->type == ExprType::CALL || t->message->type == ExprType::VAR);
+				if (!caught && !(t->errorType.size() && !classes.count(t->errorType) && isBuiltinErr(t->errorType) && !(t->message && t->message->type == ExprType::CALL)) && !objForm) unsup("throw of a Warning that no catch of its own try block takes (the VM shows it and goes on)", t->line, t->col);
+				if (!caught && objForm) softWarn = true; // LT1: shown by the VM when no active try takes it: ys::warn_obj
 			}
 			if (wn.empty() && t->errorType.empty() && anyWarnThrow && t->message && t->message->type == ExprType::VAR && errVars.count(static_cast<VarExpr *>(t->message)->name)) {
 				bool caught = false;
@@ -3522,13 +3597,17 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		if (t->errorType.empty()) {
 			// `throw e` of a caught error
 			if (t->message && t->message->type == ExprType::VAR && errVars.count(static_cast<VarExpr *>(t->message)->name)) {
-				out += I + "ys::rethrow(v_" + static_cast<VarExpr *>(t->message)->name + ");\n";
+				out += I + "ys::throw_val(v_" + static_cast<VarExpr *>(t->message)->name + ", " + std::to_string(t->line) + ", " + std::to_string(t->col) + ");\n";
 				return;
 			}
 			if (t->message && t->message->sty && classOfType(t->message->sty) && isErrC(&classes[classOfType(t->message->sty)->name])) {
 				Em o = ex(t->message);
-				out += I + "ys::throw_obj(" + o.c + ", " + std::to_string(t->line) + ", " + std::to_string(t->col) + ");\n";
+				out += I + (softWarn ? "ys::warn_obj(" : "ys::throw_obj(") + o.c + ", " + std::to_string(t->line) + ", " + std::to_string(t->col) + ");\n";
 				return;
+			}
+			if (t->message && t->message->sty && t->message->sty->k == TK::Class && kindOf(t->message->sty) == K::ER && (t->message->type == ExprType::VAR || t->message->type == ExprType::GET || (t->message->type == ExprType::CALL && static_cast<CallExpr *>(t->message)->res && static_cast<CallExpr *>(t->message)->res->kind == Resolved::Constructor))) {
+				Em o = ex(t->message); // LT1: `throw ValueError("m", 42)`
+				if (o.k == K::ER) { out += I + "ys::throw_val(" + o.c + ", " + std::to_string(t->line) + ", " + std::to_string(t->col) + ");\n"; return; }
 			}
 			unsup("throw of a value", t->line, t->col);
 		}
@@ -3585,7 +3664,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		if (!vi) unsup("assignment to an unknown name", a->line, a->col);
 		K k = vi->k;
 		if (vi->constRef) { // S23
-			if (a->op != TokenType::ASSIGN) unsup("compound assignment to a const reference", a->line, a->col);
+			if (a->op != TokenType::ASSIGN && !(a->value->type == ExprType::NUMBER || a->value->type == ExprType::STRING || a->value->type == ExprType::BOOL || a->value->type == ExprType::VAR)) unsup("compound assignment to a const reference", a->line, a->col);
 			return "ys::raise(\"ConstError\", \"" + (vi->constMsg.empty() ? std::string("Cannot assign to const reference") : vi->constMsg) + "\", " + std::to_string(a->line) + ", " + std::to_string(a->col) + ")";
 		}
 		if (vi->eref && a->op != TokenType::ASSIGN) unsup("compound assignment to a reference that can die", a->line, a->col);
@@ -3701,7 +3780,17 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			}
 			if (!nm) unsup("compound assignment on an object", a->line, a->col);
 			FnInfo *fi = dunderOn(tg->sty, nm);
-			if (!fi) unsup("compound assignment on an object whose class has no " + std::string(nm), a->line, a->col);
+			if (!fi) {
+				// LT1: no in-place method: `b += k` is `b = b + k` (the VM rebinds the variable to what __plus__ returns, probed)
+				const char *bn = a->op == TokenType::PLUS_EQ ? "__plus__" : a->op == TokenType::MINUS_EQ ? "__minus__" : a->op == TokenType::STAR_EQ ? "__times__" : a->op == TokenType::DIV_EQ ? "__divide__" : a->op == TokenType::FLOOR_DIV_EQ ? "__int_divide__" : a->op == TokenType::MOD_EQ ? "__modulo__" : "__power__";
+				FnInfo *bf = dunderOn(tg->sty, bn);
+				VarInfo *bv = tg->type == ExprType::VAR ? find(static_cast<VarExpr *>(tg)->name) : nullptr;
+				if (!bf || !bv || bv->boxed || bv->isAlias || bv->eref || bv->viaRef || bv->constRef || constNames.count(static_cast<VarExpr *>(tg)->name) || tg->sty->k != TK::Class || bf->ret != K::O || !bf->retTy || bf->retTy->k != TK::Class || bf->retTy->name != tg->sty->name || bf->wide)
+					unsup("compound assignment on an object whose class has no " + std::string(nm), a->line, a->col);
+				Em call = bindCall(*bf, {a->value}, a->line, a->col, bv->cpp, bf->cpp, bf->ret);
+				out += I + bv->cpp + " = " + call.c + ";\n";
+				return;
+			}
 			if (!simpleObj(tg)) unsup("compound assignment through a computed object", a->line, a->col);
 			Em call = bindCall(*fi, {a->value}, a->line, a->col, objRef(tg), fi->cpp, fi->ret);
 			out += I + dropOf(call) + ";\n";
@@ -3928,6 +4017,10 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		out += I + "{\n";
 		std::string init;
 		for (Stmt *s : f->inits) {
+			if (s->type == StmtType::ASSIGN && static_cast<AssignStmt *>(s)->target->type == ExprType::VAR) { // LT1: `for a = 1, b = 2 if ...`: plain assignments to variables that exist
+				init += I + "    " + varAssignExpr(static_cast<AssignStmt *>(s)) + ";\n";
+				continue;
+			}
 			if (s->type != StmtType::LET) unsup("for-initialiser", s->line, s->col);
 			letStmt(static_cast<LetStmt *>(s), init, false);
 		}
@@ -4424,8 +4517,8 @@ Em Emitter::ex0(Expr *e, bool discard) {
 	}
 	case ExprType::GET: {
 		auto *g = static_cast<GetExpr *>(e);
-		if (g->object->type == ExprType::VAR && errVars.count(static_cast<VarExpr *>(g->object)->name)) {
-			std::string base = "v_" + static_cast<VarExpr *>(g->object)->name;
+		if ((g->object->type == ExprType::VAR && errVars.count(static_cast<VarExpr *>(g->object)->name)) || (g->object->sty && g->object->sty->k == TK::Class && kindOf(g->object->sty) == K::ER && (g->object->type == ExprType::VAR || g->object->type == ExprType::GET))) {
+			std::string base = g->object->type == ExprType::VAR && errVars.count(static_cast<VarExpr *>(g->object)->name) ? "v_" + static_cast<VarExpr *>(g->object)->name : "(" + ex(g->object).c + ")";
 			if (g->name == "message") return Em{base + ".message()", K::S};
 			if (g->name == "code") return Em{"ys::mk(" + base + ".code())", K::I, true};
 			if (g->name == "line") return Em{"(long long)" + base + ".line()", K::I};
@@ -4474,7 +4567,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			}
 			if (g->object->sty && classOfType(g->object->sty)) {
 				K fk = kindOf(e->sty);
-				if (!(fk == K::I || fk == K::F || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::O || fk == K::LO || fk == K::G || fk == K::P || fk == K::U)) unsup("field of type " + (e->sty ? e->sty->str() : std::string("?")), e->line, e->col);
+				if (!(fk == K::I || fk == K::F || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::O || fk == K::LO || fk == K::G || fk == K::P || fk == K::U || fk == K::ER)) unsup("field of type " + (e->sty ? e->sty->str() : std::string("?")), e->line, e->col);
 				return Em{guardObj(g->object, 'g', g->name, g->line, g->col) + "->f_" + g->name, fk, false, e->sty};
 			}
 		unsup("attribute ." + g->name, e->line, e->col);
@@ -4777,6 +4870,9 @@ Em Emitter::binExpr(BinExpr *b) {
 				if (R.k == K::O) return Em{std::string(neg ? "(!" : "(") + "ys::same_obj(" + L.c + ", " + R.c + "))", K::B};
 				unsup("`is` against this operand", b->line, b->col);
 			}
+			if (L.k != K::O && r->type == ExprType::VAR && gUserClasses.count(static_cast<VarExpr *>(r)->name) && r->sty && r->sty->k == TK::ClassObj &&
+				(L.k == K::I || L.k == K::F || L.k == K::B || L.k == K::S || L.k == K::NL || L.k == K::LI || L.k == K::LF || L.k == K::LB || L.k == K::G || L.k == K::LO || L.k == K::D || L.k == K::SE || L.k == K::T || L.k == K::NM) && !L.big && !(b->left->sty && b->left->sty->k == TK::Class))
+				return Em{std::string("((void)(") + L.c + "), " + (neg ? "true" : "false") + ")", K::B}; // LT1: a value that is no object is never an instance of a class
 			if (L.k != K::O) unsup("`is` on this type", b->line, b->col);
 			if (r->type == ExprType::VAR && static_cast<VarExpr *>(r)->name == "None" && r->sty && r->sty->k == TK::None)
 				return Em{"((" + L.c + ")" + (neg ? " != " : " == ") + "nullptr)", K::B};
@@ -5081,7 +5177,12 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 		long long e = 0;
 		{ // the exponent must be a literal int (`-1` is `0 - 1`: folded as the VM compiler folds it)
 			Value fv;
-			if (!rexpr || !foldConst(rexpr, fv) || fv.type != ValueType::INT) unsup("** with a run-time exponent", line, col);
+			if (!rexpr || !foldConst(rexpr, fv) || fv.type != ValueType::INT) {
+				// LT1: int ** int with an exponent that is not a literal: the checker types it `int | float` (a negative exponent gives a float, an overflow a BigInt): the VM's operator through ys::nbin
+				if (L.k != K::I || R.k != K::I || !lt || lt->k != TK::Int || !rt || rt->k != TK::Int) unsup("** with a run-time exponent", line, col);
+				auto num = [&](const Em &v) { return v.big ? "ys::Num(" + v.c + ")" : "ys::Num((long long)(" + v.c + "))"; };
+				return Em{seq(num(L), "ys::Num", num(R), "ys::Num", [&](std::string x, std::string y) { return "ys::nbin(ys::POW, " + x + ", " + y + ", " + where + ")"; }), K::NM};
+			}
 			e = fv.iVal;
 		}
 		if (e >= 0) return Em{"ys::ipow(" + asIntLike(L) + ", " + std::to_string(e) + ", " + where + ")", K::I, true};
@@ -5396,8 +5497,41 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 		std::vector<K> ks;
 		std::string cond;
 		std::vector<TypeP> ets;
+		std::vector<std::string> rngStart(f->collections.size()), rngStep(f->collections.size()); // LT1: a range among the collections: counted, never built
 		for (size_t i = 0; i < f->collections.size(); i++) {
 			Expr *col = f->collections[i];
+			{
+				Expr *ra = nullptr, *rb = nullptr, *rs = nullptr;
+				bool isRng = false, incl = false;
+				if (col->type == ExprType::RANGE) {
+					auto *r = static_cast<RangeExpr *>(col);
+					if (!r->startInclusive) unsup("range with an open start", f->line, f->col);
+					ra = r->start; rb = r->end; rs = r->step; incl = r->endInclusive; isRng = true;
+				} else if (col->type == ExprType::CALL && static_cast<CallExpr *>(col)->res && static_cast<CallExpr *>(col)->res->kind == Resolved::Builtin && static_cast<CallExpr *>(col)->name == "range") {
+					auto *c = static_cast<CallExpr *>(col);
+					for (auto *x : c->args) if (x->type == ExprType::BINARY && static_cast<BinExpr *>(x)->op == TokenType::COLON) unsup("named range argument", f->line, f->col);
+					if (c->args.size() == 1) rb = c->args[0];
+					else if (c->args.size() == 2) { ra = c->args[0]; rb = c->args[1]; }
+					else if (c->args.size() == 3) { ra = c->args[0]; rb = c->args[1]; rs = c->args[2]; }
+					else unsup("range arguments", f->line, f->col);
+					isRng = true;
+				}
+				if (isRng) {
+					if (kindOf(f->varStys[i]) != K::I || bigT(f->varStys[i]) || (i < f->isRef.size() && f->isRef[i])) unsup("range loop variable type", f->line, f->col);
+					Sink sk{"ys::S_RANGE", "", f->line, f->col};
+					std::string A = ra ? convE(ra, K::I, sk) : "0LL", B = convE(rb, K::I, sk), S = rs ? convE(rs, K::I, sk) : "1LL";
+					std::string ia = tmp(), ib = tmp(), is = tmp(), cn = tmp();
+					out += I + "    long long " + ia + " = " + A + ", " + ib + " = " + B + ", " + is + " = " + S + ";\n";
+					out += I + "    ys::range_check(" + ia + ", " + ib + ", " + is + ", " + std::to_string(f->line) + ", " + std::to_string(f->col) + (col->type == ExprType::RANGE ? "" : ", true") + ");\n";
+					out += I + "    const long long " + cn + " = ys::range_count(" + ia + ", " + ib + ", " + is + ", " + (incl ? "true" : "false") + ");\n";
+					rngStart[i] = ia; rngStep[i] = is;
+					refs.push_back(cn);
+					ks.push_back(K::I);
+					ets.push_back(nullptr);
+					cond += (i ? " && " : "") + std::string("(long long)") + ii + " < " + cn;
+					continue;
+				}
+			}
 			Em c = ex(col);
 			bool plainVar = col->type == ExprType::VAR;
 			if (plainVar && reassigns(f->body, static_cast<VarExpr *>(col)->name)) unsup("loop over a list the body reassigns", f->line, f->col);
@@ -5420,6 +5554,12 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 		for (size_t i = 0; i < f->loopVars.size(); i++) {
 			K vk = kindOf(f->varStys[i]);
 			const std::string ref = refs[i], at = ref + "[" + ii + "]";
+			if (!rngStart[i].empty()) {
+				VarInfo &vi = declare(f->loopVars[i], K::I, false, f->line, f->col, f->varStys[i]);
+				if (vi.boxed) unsup("loop variable that is put in a list", f->line, f->col);
+				out += I + "        long long " + vi.cpp + " = " + rngStart[i] + " + (long long)" + ii + " * " + rngStep[i] + ";\n";
+				continue;
+			}
 			K want = ks[i] == K::S ? K::S : ks[i] == K::LO ? K::O : ks[i] == K::G ? kindOf(ets[i]) : elemOf(ks[i]);
 			if (vk != want) unsup("list loop variable type", f->line, f->col);
 			VarInfo &vi = declare(f->loopVars[i], vk, false, f->line, f->col, ks[i] == K::G ? ets[i] : ks[i] == K::LO ? f->varStys[i] : nullptr);
@@ -5811,9 +5951,51 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 							if (g != fd && g->name == fd->name && g->params.size() == fd->params.size() && !same(g->params[i].defaultValue, p.defaultValue))
 								unsup("a method whose override has another default value for a parameter", line, col);
 				}
+				bool notConst = false;
 				visit(p.defaultValue, [&](Expr *x) {
-					if ((x->type == ExprType::VAR && !(static_cast<VarExpr *>(x)->name == "None" && x->sty && x->sty->k == TK::None)) || x->type == ExprType::CALL || x->type == ExprType::METHOD_CALL) unsup("default value that is not a constant", line, col);
+					if ((x->type == ExprType::VAR && !(static_cast<VarExpr *>(x)->name == "None" && x->sty && x->sty->k == TK::None)) || x->type == ExprType::CALL || x->type == ExprType::METHOD_CALL) notConst = true;
 				});
+				if (notConst) {
+					// LT1: a default that reads earlier parameters or globals (evaluated at the call, in the callee): the expression is rebuilt over the call's own arguments and the
+					// global names. Only pure trees (literals, names, operators), no effect anywhere in the arguments, no name that is also a parameter of the callee except an earlier one
+					std::function<bool(Expr *)> pure = [&](Expr *x) -> bool {
+						if (!x) return false;
+						switch (x->type) {
+						case ExprType::NUMBER: case ExprType::STRING: case ExprType::BOOL: case ExprType::VAR: return true;
+						case ExprType::BINARY: return pure(static_cast<BinExpr *>(x)->left) && pure(static_cast<BinExpr *>(x)->right);
+						default: return false;
+						}
+					};
+					for (size_t q = 0; q < np; q++) if (bound[q] && q != i && !pure(bound[q])) unsup("default value that is not a constant (an argument with effects)", line, col);
+					std::function<Expr *(Expr *)> sub = [&](Expr *x) -> Expr * {
+						if (x->type == ExprType::NUMBER || x->type == ExprType::STRING || x->type == ExprType::BOOL) return x;
+						if (x->type == ExprType::BINARY) {
+							auto *b = static_cast<BinExpr *>(x);
+							auto *nb = new BinExpr(sub(b->left), sub(b->right), b->op);
+							nb->unary = b->unary; nb->line = b->line; nb->col = b->col; nb->sty = b->sty; nb->res = b->res;
+							return nb;
+						}
+						if (x->type != ExprType::VAR) unsup("default value that is not a constant", line, col);
+						const std::string &vn = static_cast<VarExpr *>(x)->name;
+						if (vn == "None" && x->sty && x->sty->k == TK::None) return x;
+						for (size_t q = 0; q < np; q++) {
+							if (fd->params[q].name != vn) continue;
+							Expr *a = q < i ? bound[q] : nullptr;
+							if (!a || fd->params[q].isVariadic || fd->params[q].isKwargs || fd->params[q].mode != CopyMode::SHALLOW || !a->sty || !fd->params[q].sty || cppT(a->sty) != cppT(fd->params[q].sty) || bigT(a->sty) || bigT(fd->params[q].sty)) unsup("default value that is not a constant", line, col);
+							K ak = kindOf(a->sty);
+							if (ak != K::I && ak != K::F && ak != K::B && ak != K::S) unsup("default value that is not a constant", line, col);
+							return a;
+						}
+						VarInfo *gv = find(vn);
+						auto git = scopes[0].find(vn);
+						if (!gv || git == scopes[0].end() || gv != &git->second || gv->boxed || gv->dyn || gv->isAlias || !x->sty || bigT(x->sty)) unsup("default value that is not a constant", line, col);
+						K gk = kindOf(x->sty);
+						if (gk != K::I && gk != K::F && gk != K::B && gk != K::S) unsup("default value that is not a constant", line, col);
+						return x;
+					};
+					if (fi.cls) unsup("default value that is not a constant (a method)", line, col);
+					bound[i] = sub(p.defaultValue);
+				} else
 				bound[i] = p.defaultValue;
 			}
 			Expr *x = bound[i];
@@ -5877,7 +6059,7 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 					ar.ref = true;
 					continue;
 				}
-				if (constNames.count(static_cast<VarExpr *>(x)->name)) unsup("a const variable passed with @ (the VM raises ConstError)", line, col);
+				if (constNames.count(static_cast<VarExpr *>(x)->name) && !constRefP.count(&p)) unsup("a const variable passed with @ (the VM raises ConstError)", line, col);
 				VarInfo *vi = find(static_cast<VarExpr *>(x)->name);
 				if (vi && vi->constRef) unsup("a const reference passed with @ (the VM raises ConstError)", line, col);
 				if (!vi || vi->k != ar.want) unsup("reference argument of another type", line, col);
@@ -6248,8 +6430,24 @@ Em Emitter::callExpr(CallExpr *c) {
 	case Resolved::UserFunction: case Resolved::ImportedFunction: {
 		auto it = fns.find(c->res->decl);
 		if (it == fns.end()) unsup("call of a function outside the file", c->line, c->col);
+		unsigned cmask = 0; // LT1: a const variable given to a plain scalar reference parameter
+		if (it->second.f && !refMask) for (size_t i = 0; i < c->args.size() && i < it->second.f->params.size() && i < 31; i++) {
+			Expr *x = c->args[i];
+			if (x->type == ExprType::OWNERSHIP) x = static_cast<OwnershipExpr *>(x)->expr;
+			const ParamSpec &pp = it->second.f->params[i];
+			if (pp.mode != CopyMode::REF || x->type != ExprType::VAR || !constNames.count(static_cast<VarExpr *>(x)->name)) continue;
+			K pk = kindOf(pp.sty);
+			auto bi = binds.find(static_cast<VarExpr *>(x)->name);
+			VarInfo *cv = find(static_cast<VarExpr *>(x)->name);
+			if (anyLambda || bi == binds.end() || bi->second.n != 1 || bi->second.odd || !bi->second.isConst || !cv || cv->constRef || cv->k != pk || !(pk == K::I || pk == K::F || pk == K::B || pk == K::S) || bigT(pp.sty) || pp.isVariadic || pp.isKwargs || cv->boxed || cv->dyn) unsup("a const variable passed with @ (the VM raises ConstError)", c->line, c->col);
+			cmask |= 1u << i;
+		}
 		if (refMask) {
 			FnInfo *v = refVariant(it->second, refMask, c->line, c->col);
+			return bindCall(*v, c->args, c->line, c->col, "", v->cpp, v->ret);
+		}
+		if (cmask) {
+			FnInfo *v = constVariant(it->second, cmask, c->line, c->col);
 			return bindCall(*v, c->args, c->line, c->col, "", v->cpp, v->ret);
 		}
 		return bindCall(it->second, c->args, c->line, c->col, "", it->second.cpp, it->second.ret);
@@ -6270,6 +6468,14 @@ Em Emitter::callExpr(CallExpr *c) {
 	}
 	case Resolved::Constructor: {
 		auto ci = classes.find(c->res->owner);
+		if (ci == classes.end() && !c->callee && isBuiltinErr(c->res->owner) && !isWarnName(c->res->owner) && c->args.size() <= 2) { // LT1: `ValueError("m")` / `ValueError("m", 42)` as a value
+			std::string msg = "std::string()", code = "0";
+			bool hasCode = c->args.size() == 2;
+			for (auto *a : c->args) if (a->type == ExprType::BINARY && static_cast<BinExpr *>(a)->op == TokenType::COLON) unsup("named argument to an error constructor", c->line, c->col);
+			if (!c->args.empty()) { Em m = ex(c->args[0]); if (m.k != K::S) unsup("error message that is not a string", c->line, c->col); msg = fmtAny(m, c->line, c->col); }
+			if (hasCode) { Em n = ex(c->args[1]); if (n.k != K::I || n.big) unsup("error code that is not a small int", c->line, c->col); code = n.c; }
+			return Em{"ys::make_error(" + quote(c->res->owner) + ", " + msg + ", " + (hasCode ? "true" : "false") + ", " + code + ", 0, 0)", K::ER};
+		}
 		if (ci == classes.end()) unsup("constructor of a class outside the file", c->line, c->col);
 		FuncStmt *d = const_cast<FuncStmt *>(c->res->decl);
 		return newObject(ci->second, d, c->args, c->line, c->col);
@@ -6289,6 +6495,10 @@ Em Emitter::callExpr(CallExpr *c) {
 					continue;
 				}
 				if (c->args[i]->type == ExprType::COMPREHENSION) { compSinkExpr = c->args[i]; compSinkPrint = true; }
+				if (c->args[i]->type == ExprType::VAR && c->args[i]->sty && c->args[i]->sty->k == TK::ClassObj && !find(static_cast<VarExpr *>(c->args[i])->name) && classes.count(static_cast<VarExpr *>(c->args[i])->name)) { // LT1: a class prints as <class 'Name'>
+					post += (i ? "ys::out_sp(); ys::out(" : "ys::out(") + std::string("std::string(") + strLit("<class '" + static_cast<VarExpr *>(c->args[i])->name + "'>") + ")); ";
+					continue;
+				}
 				Em v = ex(c->args[i]);
 				compSinkExpr = nullptr;
 				if (varTuple.count(c->args[i])) v = Em{"ys::tuple_fix(" + fmtAny(v, c->line, c->col) + ", (long long)(" + v.c + ").size())", K::S};
@@ -6351,6 +6561,7 @@ Em Emitter::callExpr(CallExpr *c) {
 		if (atArg && n == "typeof") return Em{"std::string(\"Reference\")", K::S}; // S24: probed: `typeof(@x)` is "Reference" for any variable
 		if (atArg && n == "isLocked") return Em{"false", K::B}; // a reference is not a locked variable
 		if (n == "typeof" && c->args.size() == 1) {
+			if (c->args[0]->type == ExprType::VAR && !find(static_cast<VarExpr *>(c->args[0])->name) && ((c->args[0]->sty && c->args[0]->sty->k == TK::ClassObj && classes.count(static_cast<VarExpr *>(c->args[0])->name)) || (static_cast<VarExpr *>(c->args[0])->name == "Math" && !classes.count("Math")))) return Em{"std::string(\"class\")", K::S}; // LT1: a class (or the Math module) as a value
 			if (varTuple.count(c->args[0])) return Em{"std::string(\"tuple\")", K::S};
 			if (VarInfo *ev = erefOf(c->args[0])) return Em{"std::string(" + ev->cpp + ".ok() ? \"" + (ev->k == K::I ? "integer" : ev->k == K::F ? "float" : "boolean") + "\" : \"NoType\")", K::S};
 			Em v = ex(c->args[0]);
@@ -6381,11 +6592,22 @@ Em Emitter::callExpr(CallExpr *c) {
 			if (!rel.empty() && c->args.size() == 1) { Em v0 = ex(c->args[0]); if (v0.k != K::I || v0.big) unsup("exit with a status of this type", c->line, c->col); return Em{"(" + rel + "ys::exit_program(" + v0.c + ", " + std::to_string(c->line) + ", " + std::to_string(c->col) + "))", K::N}; }
 			if (c->args.empty()) return Em{"ys::exit_program(0, " + std::to_string(c->line) + ", " + std::to_string(c->col) + ")", K::N};
 			Em v = ex(c->args[0]);
+			if (v.k == K::I && v.big && safeInt(c->args[0])) { v.c = "(" + v.c + ").v"; v.big = false; } // LT1: an int expression that cannot leave 64 bits
 			if (v.k != K::I || v.big) unsup("exit with a status of this type", c->line, c->col);
 			return Em{"ys::exit_program(" + v.c + ", " + std::to_string(c->line) + ", " + std::to_string(c->col) + ")", K::N};
 		}
 		if (n == "swap" && !c->callee && c->args.size() == 2) { // swap(@a, @b) of two plain variables or two elements of local scalar lists (S16)
 			std::string sides[2];
+			{ // LT1: an argument without @ is the VM's TypeError (probed with variables and literals: no effect comes first)
+				bool noRef = c->modes.size() != 2, simple = true;
+				for (int i = 0; i < 2; i++) {
+					ExprType at = c->args[i]->type;
+					if (!(at == ExprType::VAR || at == ExprType::NUMBER || at == ExprType::STRING || at == ExprType::BOOL)) simple = false;
+					if (c->modes.size() == 2 && c->modes[i] != CopyMode::REF) noRef = true;
+				}
+				if (noRef && simple)
+					return Em{"ys::raise(\"TypeError\", \"swap requires references. use swap(@a, @b)\", " + std::to_string(c->line) + ", " + std::to_string(c->col) + ")", K::N};
+			}
 			for (int i = 0; i < 2; i++) {
 				Expr *a = c->args[i];
 				if (c->modes.size() != 2 || c->modes[i] != CopyMode::REF) unsup("swap of this argument", c->line, c->col);
@@ -6408,7 +6630,13 @@ Em Emitter::callExpr(CallExpr *c) {
 			}
 			return Em{"(std::swap(" + sides[0] + ", " + sides[1] + "), 0)", K::N};
 		}
-		static const std::set<std::string> banned = {"input", "swap", "isConst", "isLocked", "cppCompile", "repr"};
+		static const std::set<std::string> banned = {"input", "swap", "isConst", "isLocked", "cppCompile"};
+		if (n == "repr") { // LT1: the VM's own repr for a scalar or a flat list (an object would call its magic methods)
+			if (c->args.size() != 1) unsup("built-in function repr", c->line, c->col);
+			Em av = ex(c->args[0]);
+			if (!(av.k == K::I || av.k == K::F || av.k == K::B || av.k == K::S || av.k == K::LI || av.k == K::LF || av.k == K::LB)) unsup("built-in function repr of this type", c->line, c->col);
+			return fromV("ys::call_func(\"repr\", {" + vOf(av, c->line, c->col) + "}, " + where + ")", c->sty, c->line, c->col);
+		}
 		if (n == "range" && kindOf(c->sty) != K::RG) unsup("built-in function range", c->line, c->col);
 		if (banned.count(n)) unsup("built-in function " + n, c->line, c->col);
 		std::string list;
@@ -6431,7 +6659,12 @@ Em Emitter::callExpr(CallExpr *c) {
 Em Emitter::methodCall(MethodCallExpr *m) {
 	if (!m->res) unsup("unresolved method call", m->line, m->col);
 	// resize() that shrinks and reserve() that has no effect raise a Warning in the VM (shown, or taken by a `catch Warning`): not matched (S15 n22)
-	if ((m->method == "resize" || m->method == "reserve") && m->res->kind == Resolved::BuiltinMethod) unsup("resize / reserve (the VM raises a Warning)", m->line, m->col);
+	if ((m->method == "resize" || m->method == "reserve") && m->res->kind == Resolved::BuiltinMethod) {
+		// LT1: resize runs through the VM's own method (its Warning is printed by the VM); only when no catch of the program can take that Warning. reserve depends on the VM's capacity: refused
+		if (m->method == "reserve") unsup("resize / reserve (the VM raises a Warning)", m->line, m->col);
+		for (const char *w : {"DeprecationWarning", "Warning", "Error"}) if (catchNames.count(w)) unsup("resize in a program with a catch of Warning (the VM raises a Warning)", m->line, m->col);
+		for (auto &n : catchNames) { std::vector<std::string> lin = errLineage(n); if (std::find(lin.begin(), lin.end(), "DeprecationWarning") != lin.end()) unsup("resize in a program with a catch of Warning (the VM raises a Warning)", m->line, m->col); }
+	}
 	if (m->method == "flatten" && m->res->kind == Resolved::BuiltinMethod && isPlace(m->object)) unsup("flatten() changes its receiver in place (and its type; S15 n18)", m->line, m->col);
 	// float.clamp(lo, hi) with an int bound: the VM returns the bound itself (an int) when it clamps, the checker says float (S15, found by the manifest rerun)
 	if (m->method == "clamp" && m->res->kind == Resolved::BuiltinMethod && m->object->sty && m->object->sty->k == TK::Float)
@@ -6680,6 +6913,15 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		Sink sk{"ys::S_ELEM", "", m->line, m->col};
 		std::string v = convE(m->args[0], ek, sk);
 		return Em{"(" + recv.c + ".push_back(" + (ek == K::B ? "(ys::B8)(" + v + ")" : v) + "), 0)", K::N};
+	}
+	if (isList(recv.k) && lvalue && m->method == "resize" && m->args.size() == 1 && m->object->type == ExprType::VAR) { // LT1: the VM's checks in its order; the list must be typed (a `:=` list may be untyped)
+		VarInfo *vi = find(static_cast<VarExpr *>(m->object)->name);
+		if (!vi || (vi->locked && !vi->viaRef) || vi->boxed || vi->isAlias || vi->eref || bigT(m->object->sty)) unsup("resize of a list that may be untyped", m->line, m->col);
+		Em n = ex(m->args[0]);
+		if (n.k != K::I || n.big) unsup("resize with this size", m->line, m->col);
+		K ek = elemOf(recv.k);
+		std::string spec = std::string("list()[") + (ek == K::I ? "int()" : ek == K::F ? "float()" : "bool()") + "]";
+		return Em{"(ys::list_resize(" + recv.c + ", " + n.c + ", " + quote(spec) + ", " + std::to_string(m->line) + ", " + std::to_string(m->col) + "), 0)", K::N};
 	}
 	if (isList(recv.k) && lvalue && disc && m->method == "clear" && m->args.empty()) return Em{"(" + recv.c + ".clear(), 0)", K::N};
 	if (isList(recv.k) && lvalue && m->method == "pop" && m->args.empty() && kindOf(m->sty) == elemOf(recv.k)) {

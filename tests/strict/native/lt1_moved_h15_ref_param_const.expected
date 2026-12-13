@@ -1,0 +1,11 @@
+error[E0027 ConstError]: Cannot assign to const reference
+ --> lt1_moved_h15_ref_param_const.Y:2:44  in bump()
+  |
+2 | define function bump(@n: int) -> None: { n += 1 }
+  |                                            ^^
+  = note: ConstError (code -3060000): a const value was changed
+  = called from:
+      main() at lt1_moved_h15_ref_param_const.Y:5:4
+
+Program crashed: error code -3060000, process exit status 1
+rc=1

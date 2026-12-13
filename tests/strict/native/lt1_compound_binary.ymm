@@ -1,0 +1,22 @@
+#mode=strict
+define class V: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+      define function __display__() -> str: { return "V(" + string(self.n) + ")" }
+      define function __plus__(k: int) -> V: { println("plus", self.n, k) return V(self.n + k) }
+      define function __minus__(k: int) -> V: { return V(self.n - k) }
+      define function __times__(k: int) -> V: { return V(self.n * k) }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let b : V = V(1)
+   let alias : V = b
+   b += 2
+   println(b, alias, b is alias)
+   b -= 10
+   b *= -3
+   println(b, alias)
+   for i in 0..3 do: { b += i }
+   println(b)
+}

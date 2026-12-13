@@ -71,6 +71,9 @@ struct Error {
 [[noreturn]] void raise(const char *type, const std::string &msg, int line = 0, int col = 0);
 template <class T> T raise_v(const char *type, const std::string &msg, int line = 0, int col = 0) { raise(type, msg, line, col); } // an expression of type T that raises
 [[noreturn]] void rethrow(const Error &e);
+// LT1: a built-in error made as a value (`ValueError("m")`, `ValueError("m", 42)`)
+[[noreturn]] void throw_val(const Error &e, int line, int col); // `throw e`: an error never thrown (line 0) takes the position of the throw, a caught one keeps its own
+Error make_error(const char *type, const std::string &msg, bool has_code, long long code, int line, int col);
 // S16: `throw Warning, "m"`: a handler of an active try that takes it gets it, else it is shown on stderr and execution goes on (the VM looks at the try blocks of every frame)
 extern std::vector<const std::vector<const char *> *> try_regs;
 struct TryReg {
@@ -79,6 +82,17 @@ struct TryReg {
 	TryReg(const TryReg &) = delete;
 };
 void warn_or_raise(const char *type, const std::string &msg, int line, int col);
+// LT1: a Warning of a built-in method that no catch of the program can take (the emitter checks): the VM's plain line on stderr (colour on a terminal), execution goes on
+void warn_plain(const char *type, const std::string &msg);
+// `l.resize(n)` of a typed list of scalars (the VM's checks in its order; spec is the list's type as the VM words it, `list()[int()]`)
+template <class V> void list_resize(V &v, i64 n, const char *spec, int line, int col) {
+	if (n < 0) raise("ValueError", "resize() size cannot be negative", line, col);
+	if (n > 50000000) raise("MemoryError", "List resize too large", line, col);
+	if ((unsigned long long)n > v.size()) raise("TypeError", std::string("resize() cannot grow a typed list: the new slots would hold NoType, which ") + spec + " does not allow", line, col);
+	bool shrinks = (unsigned long long)n < v.size();
+	v.resize((size_t)n);
+	if (shrinks) warn_plain("DeprecationWarning", "Using a value smaller than the length of the container might cause loss of data...");
+}
 // objects.cpp instanceText: more than 100 nested conversions of an object to text raise this RecursionError
 extern thread_local int disp_depth;
 struct DispGuard {
@@ -459,6 +473,10 @@ template <class T, class E> inline bool tup_eq(const T &x, const E &e) { if cons
 template <class T, class... E> inline bool tup_has(const T &x, const std::tuple<E...> &t) { bool r = false; std::apply([&](const auto &...e) { ((r = r || tup_eq(x, e)), ...); }, t); return r; }
 template <class T> inline bool list_has(const T &x, const std::vector<T> &v) { return std::find(v.begin(), v.end(), x) != v.end(); }
 // `range(a, b, step)` bounds as the VM checks them
+inline i64 range_count(i64 a, i64 b, i64 s, bool inclusive) { // the number of values of a..b..s (bounds already checked: |x| <= 2**53, s != 0)
+	if (s > 0) return b < a || (!inclusive && b == a) ? 0 : inclusive ? (b - a) / s + 1 : (b - a + s - 1) / s;
+	return b > a || (!inclusive && b == a) ? 0 : inclusive ? (a - b) / (-s) + 1 : (a - b + (-s) - 1) / (-s);
+}
 void range_check(i64 a, i64 b, i64 s, int line, int col, bool call = false); // call: from range(...), not from a..b
 std::vector<i64> range_list(I a, I b, I s, bool inclusive, int line, int col, bool call = false); // call: from range(...) (its own step message)
 
@@ -802,6 +820,7 @@ struct ErrObj : Obj {
 	std::string ys_lstr() const override { auto l = ys_lineage(); return (l.empty() ? std::string("Error") : l[0]) + ": " + f_message; } // in a list an error never uses __display__
 };
 [[noreturn]] void throw_obj(const sp<ErrObj> &o, int line, int col); // `throw obj`: the VM's throwErrorValue
+void warn_obj(const sp<ErrObj> &o, int line, int col); // `throw w` of an instance of a Warning class: a handler of an active try takes it, else it is shown and execution goes on
 inline std::string fmt_err(const ErrObj &e, const char *cls) { return e.f_message.empty() ? std::string(cls) : std::string(cls) + ": " + e.f_message; } // an empty message prints the class alone (S15 n20)
 template <class T> inline sp<T> err_init(sp<T> o) { return o; }
 template <class T> inline sp<T> err_init(sp<T> o, std::string m) { o->f_message = std::move(m); return o; }
@@ -828,6 +847,8 @@ template <class T, class U> inline bool oeq(const sp<T> &a, const sp<U> &b) {
 	return a->ys_ideq(*b);
 }
 template <class T> inline bool feq(const T &a, const T &b) { return a == b; }
+// LT1: an error held in a field is compared by its type, message, code and position (probed: the same message at another line is different)
+inline bool feq(const Error &a, const Error &b) { return a.type() == b.type() && a.message() == b.message() && a.code() == b.code() && a.line() == b.line() && a.col() == b.col(); }
 template <class T> inline bool feq(const sp<T> &a, const sp<T> &b) { return oeq(a, b); }
 template <class T> inline std::enable_if_t<std::is_base_of<Obj, T>::value, bool> feq(const std::vector<sp<T>> &a, const std::vector<sp<T>> &b) {
 	if (a.size() != b.size()) return false;

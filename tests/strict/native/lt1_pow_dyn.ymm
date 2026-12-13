@@ -1,0 +1,25 @@
+#mode=strict
+define function p(a: int, b: int) -> None: {
+   println(a ** b)
+}
+define function main() -> None: {
+   let a : int = 17
+   let b : int = 5
+   println(a ** b, 2 ** -b, (-2) ** b, 0 ** b, a ** 0)
+   p(3, 4)
+   p(2, -2)
+   p(2, 70)
+   p(-3, 41)
+   p(10, 18)
+   p(10, 19)
+   try: { p(0, -1) } catch Error as e do: { println("err", e.message) }
+   let r : int | float = a ** b
+   println(r, typeof(r))
+   let q : int | float = 2 ** -b
+   println(q, typeof(q))
+   let t : int | float = a ** b
+   println(t)
+   println(a ** b + 1, (a ** b) * 2.5, -(a ** b))
+   let n : int = 3
+   println(2 ** n ** 2)
+}

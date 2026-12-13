@@ -1,0 +1,16 @@
+#mode=strict
+define function main() -> None: {
+   let a : int = 1
+   let b : int = 2
+   let s : str = "x"
+   let t : str = "y"
+   swap(@a, @b)
+   println(a, b)
+   try: { swap(a, b) } catch TypeError as e do: { println("1:", e.message) }
+   try: { swap(@a, 5) } catch TypeError as e do: { println("2:", e.message) }
+   try: { swap(s, @t) } catch TypeError as e do: { println("3:", e.message) }
+   try: { swap(1, 2) } catch Error as e do: { println("4:", e.message, e.line) }
+   println(a, b, s, t)
+   swap(a, b)
+   println("not reached")
+}

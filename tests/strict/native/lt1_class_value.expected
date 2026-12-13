@@ -1,0 +1,17 @@
+warning[W0044 never-changed]: 'p' is never changed
+  --> lt1_class_value.Y:15:8
+   |
+15 |    let p : Point = Point(1)
+   |        ^ only read
+   = help: a variable that is only read can be `let const p = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const p`
+15 ~    let const p : Point = Point(1)
+
+warning: lt1_class_value.Y (1 warning)
+class class class instance
+<class 'Point'>
+class: <class 'Pixel'> 3
+<class 'Point'> <class 'Pixel'>
+2.0
+Program finished successfully in X seconds with code 0
+rc=0

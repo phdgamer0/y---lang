@@ -1,0 +1,46 @@
+#mode=strict
+define class W: {
+   #public:
+      define function __construct__(c: KeyError) -> object: {
+         let self.c : KeyError = c
+      }
+   #private:
+   #protected:
+}
+define class StorageError: inherits Error: {
+   #public:
+      define function __construct__(msg: str, cause: LookupError) -> object: {
+         super().__construct__(msg, 6001)
+         let self.cause : LookupError = cause
+      }
+   #private:
+   #protected:
+}
+define function mk() -> KeyError: {
+   try: { throw KeyError, "same" } catch KeyError as e do: { return e }
+   return KeyError("x")
+}
+define function describe(e: ValueError) -> str: {
+   return e.message + "/" + string(e.code)
+}
+define function load(id: int) -> int: {
+   let t : dict[int, int] = {1: 10}
+   try: {
+      return t[id]
+   } catch KeyError as e do: {
+      throw StorageError("record " + string(id), e)
+   }
+}
+define function main() -> None: {
+   let e1 : KeyError = KeyError("k")
+   let e2 : KeyError = KeyError("k", 5)
+   println(W(e1) === W(e2), W(e1) === W(e1), W(e1) === W(KeyError("k")))
+   let x : KeyError = KeyError("same")
+   try: { throw x } catch KeyError as q do: { println("caught", q.line) }
+   let z : KeyError = mk()
+   println(W(z) === W(x), z.line, W(z).c.message)
+   println(describe(ValueError("bad", 3)), describe(ValueError("worse")))
+   println(load(1))
+   try: { load(2) } catch StorageError as s do: { println(s.message, s.code, "caused by:", s.cause, s.cause.message) }
+   load(3)
+}

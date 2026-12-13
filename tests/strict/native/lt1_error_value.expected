@@ -1,0 +1,27 @@
+warning[W0001 unused-variable]: 'w' is never read
+  --> lt1_error_value.Y:23:26
+   |
+23 |    } catch IndexError as w do: { println("never") }
+   |                          ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_w`
+23 ~    } catch IndexError as _w do: { println("never") }
+
+warning: lt1_error_value.Y (1 warning)
+0 0 -3080000
+6 7 made by hand
+9 7 5
+12 7 -3050000
+6 7
+KeyError: a key 12
+IndexError: inline
+key a key 19
+error[E0032 KeyError]: a key
+  --> lt1_error_value.Y:19:7  in main()
+   |
+19 |       throw k
+   |       ^^^^^
+   = note: KeyError (code 12): a key is not in the dictionary
+
+Program crashed: error code 12, process exit status 1
+rc=1

@@ -70,12 +70,40 @@ long long err_code(const char *type) {
 	throw r;
 }
 const char *gCurFile = nullptr;
+void warn_obj(const sp<ErrObj> &o, int line, int col) {
+	if (!o) raise("TypeError", "only errors can be thrown, got None", line, col);
+	if (o->f_line <= 0) o->f_line = line;
+	if (o->f_col <= 0) o->f_col = col;
+	std::vector<std::string> lin = o->ys_lineage();
+	LangError e(lin.empty() ? "Error" : lin[0], o->f_message, o->f_code, (int)o->f_line, (int)o->f_col);
+	e.lineage = lin;
+	if (gCurFile) e.file = gCurFile;
+	Error r;
+	r.p = mksp<LangError>(e);
+	r.obj = o;
+	for (auto *regs : try_regs)
+		for (const char *n : *regs)
+			if (r.is(n)) throw r;
+	std::cout.flush();
+	renderDiagnostic(std::cerr, toDiagnostic(e, true), "", gCurFile ? gCurFile : "program.ymm");
+}
 [[noreturn]] void raise(const char *type, const std::string &msg, int line, int col) {
 	LangError e = makeError(type, msg, line, col);
 	if (gCurFile) e.file = gCurFile;
 	throw wrap(e);
 }
 [[noreturn]] void rethrow(const Error &e) { throw e; }
+[[noreturn]] void throw_val(const Error &e, int line, int col) {
+	LangError &m = const_cast<LangError &>(le(e));
+	if (m.line == 0) { m.line = line; m.col = col; }
+	throw e;
+}
+Error make_error(const char *type, const std::string &msg, bool has_code, long long code, int line, int col) {
+	LangError e = makeError(type, msg, line, col);
+	if (has_code) e.code = code;
+	if (gCurFile) e.file = gCurFile;
+	return wrap(e);
+}
 std::vector<const std::vector<const char *> *> try_regs;
 void warn_or_raise(const char *type, const std::string &msg, int line, int col) {
 	LangError le = makeError(type, msg, line, col);
@@ -86,6 +114,11 @@ void warn_or_raise(const char *type, const std::string &msg, int line, int col) 
 			if (w.is(n)) throw w;
 	std::cout.flush();
 	renderDiagnostic(std::cerr, toDiagnostic(le, true), "", gCurFile ? gCurFile : "program.ymm");
+}
+void warn_plain(const char *type, const std::string &msg) {
+	std::cout.flush();
+	bool color = isatty(fileno(stderr)) && !std::getenv("NO_COLOR");
+	std::cerr << (color ? "\033[1;36m" : "") << type << ": " << msg << (color ? "\033[0m\n" : "\n");
 }
 [[noreturn]] void raise_none_get(const char *name, int line, int col) { raise("AttributeError", std::string("Cannot read property '") + name + "' of None", line, col); }
 [[noreturn]] void raise_none_call(const char *name, int line, int col) { raise("AttributeError", std::string("None() has no method '") + name + "'", line, col); }

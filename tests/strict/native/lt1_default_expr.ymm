@@ -1,0 +1,21 @@
+#mode=strict
+let base : int = 10
+let sep : str = "-"
+
+define function scaled(x: int = base * 2) -> int: { return x }
+define function chain(a: int, b: int = a + 1, c: int = a * b) -> int: { return a + b + c }
+define function label(s: str, t: str = s + sep + s) -> str: { return t }
+define function half(v: float, w: float = v / 2.0) -> float: { return v + w }
+
+define function main() -> None: {
+   println(scaled())
+   base = 50
+   println(scaled(), scaled(1))
+   println(chain(2), chain(2, 5), chain(2, 5, 9), chain(b = 3, a = 4))
+   println(label("ab"), label("ab", "z"))
+   sep = "+"
+   println(label("q"))
+   println(half(3.0), half(w = 1.0, v = 2.0))
+   let n : int = 7
+   println(chain(n), chain(n + 1))
+}
