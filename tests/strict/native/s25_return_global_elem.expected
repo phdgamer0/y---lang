@@ -1,0 +1,45 @@
+warning[W0044 never-changed]: 'i' is never changed
+ --> s25_return_global_elem.Y:4:22
+  |
+4 | define function slot(i: int) -> int: { return @table[i] }
+  |                      ^ only read
+  = help: write `const i` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const i`
+4 ~ define function slot(const i: int) -> int: { return @table[i] }
+
+warning[W0044 never-changed]: 'i' is never changed
+ --> s25_return_global_elem.Y:8:19
+  |
+8 | define function w(i: int) -> float: { return @weights[i] }
+  |                   ^ only read
+  = help: write `const i` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const i`
+8 ~ define function w(const i: int) -> float: { return @weights[i] }
+
+warning[W0044 never-changed]: 'z' is never changed
+  --> s25_return_global_elem.Y:23:15
+   |
+23 |    try: { let z : int = slot(7) println(z) } catch Error as e do: { println(e.message) }
+   |               ^ only read
+   = help: a variable that is only read can be `let const z = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const z`
+23 ~    try: { let const z : int = slot(7) println(z) } catch Error as e do: { println(e.message) }
+
+warning[W0044 never-changed]: 'z' is never changed
+  --> s25_return_global_elem.Y:24:15
+   |
+24 |    try: { let z : int = slot(-4) println(z) } catch Error as e do: { println(e.message) }
+   |               ^ only read
+   = help: a variable that is only read can be `let const z = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const z`
+24 ~    try: { let const z : int = slot(-4) println(z) } catch Error as e do: { println(e.message) }
+
+warning: s25_return_global_elem.Y (4 warnings)
+[1, 200, 3] [0.5, 1.5] 3
+[11, 200, 77] 200 11 3.0 [0.5, 3.0] 78
+[5, 200, 77] 5 0.5
+List index out of range
+List index out of range
+77 82
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1013,7 +1013,7 @@ public:
 		FuncStmt *f = fi.f;
 		if (f->isCached) checkCached(f->params, f->retSty, !!fi.cls, f->line, f->col);
 		{ // S23: `return @p` / `return p` of a reference parameter gives the caller its variable; `return <local>` raises OwnershipError when it runs
-			bool atRet = false, paramRet = false, other = false;
+			bool atRet = false, paramRet = false, other = false, globElem = false;
 			visitStmts(f->body, [&](Stmt *st) {
 				if (st->type != StmtType::RETURN || !static_cast<ReturnStmt *>(st)->value) return;
 				Expr *v = static_cast<ReturnStmt *>(st)->value;
@@ -1022,6 +1022,7 @@ public:
 				bool isP = false;
 				if (v->type == ExprType::VAR) for (auto &p : f->params) if (p.name == static_cast<VarExpr *>(v)->name && p.mode == CopyMode::REF) isP = true;
 				if (isP) paramRet = true;
+				else if (at && globalElemRet(f, v)) globElem = true; // S25
 				else if (plainParamElem(f, v)) {} // S25: `return @p[i]` of a by-value list parameter: the element of the callee's own copy, returned as a value
 				else if (v->type != ExprType::VAR && (f->returnsRef || at)) other = true;
 			}, [](Expr *) {});
@@ -1052,7 +1053,9 @@ public:
 			else if (f->returnsRef || atRet) {
 				K rk = fi.ret;
 				if (fi.cls || f->isCached || other || !(rk == K::I || rk == K::F || rk == K::B || rk == K::S || rk == K::LI || rk == K::LF || rk == K::LB) || bigT(f->retSty)) unsup("function returning a reference", f->line, f->col);
-				fi.retRef = paramRet;
+				fi.retRef = paramRet || globElem;
+				if (globElem && paramRet) unsup("function returning a reference to a parameter and a global element", f->line, f->col);
+				if (globElem && (rk == K::S || rk == K::LI || rk == K::LF || rk == K::LB || rk == K::B)) unsup("function returning a reference into a global list of this type", f->line, f->col);
 			}
 		}
 		if (fi.cls) { // methods: overrides with other result types, constructors (not probed)
@@ -1923,6 +1926,68 @@ public:
 				roots.push_back(n);
 			}
 		}
+		rootFuncs = roots;
+		progRef = &program;
+	}
+	// S25: a global list of ints / floats that no code of the program ever resizes, reassigns, aliases or passes on: its elements never move, so `return @g[i]` can hand
+	// out a C++ reference (every mention is an index, a length / print / println argument or a method that does not change the list)
+	std::vector<FuncStmt *> rootFuncs;
+	const std::vector<Stmt *> *progRef = nullptr;
+	std::map<std::string, bool> frozenCache;
+	bool globalListFrozen(const std::string &g) {
+		auto it = frozenCache.find(g);
+		if (it != frozenCache.end()) return it->second;
+		bool ok = mods.empty() && progRef;
+		LetStmt *decl = nullptr;
+		if (ok) for (Stmt *st : *progRef) {
+			if (st->type == StmtType::LET && static_cast<LetStmt *>(st)->name == g) { if (decl) ok = false; decl = static_cast<LetStmt *>(st); }
+			if (st->type == StmtType::MULTI_LET) for (auto &n : static_cast<MultiLetStmt *>(st)->names) if (n == g) ok = false;
+		}
+		if (ok && (!decl || !decl->sty || bigT(decl->sty) || constNames.count(g))) ok = false;
+		if (ok) { K gk = kindOf(decl->sty); if (!(gk == K::LI || gk == K::LF)) ok = false; }
+		std::set<Expr *> good;
+		auto scan = [&](const std::vector<Stmt *> &body) {
+			visitStmts(body, [&](Stmt *st) {
+				if (st->type == StmtType::DELETE || st->type == StmtType::MULTI_ASSIGN || st->type == StmtType::MULTI_LET) ok = false;
+				if (st->type == StmtType::LET && static_cast<LetStmt *>(st)->name == g && st != decl) ok = false;
+				if (st->type == StmtType::FOR_EACH) for (auto &n : static_cast<ForEachStmt *>(st)->loopVars) if (n == g) ok = false;
+			}, [&](Expr *x) {
+				if (x->type == ExprType::LAMBDA) ok = false;
+				if (x->type == ExprType::INDEX) {
+					auto *ix = static_cast<IndexExpr *>(x);
+					if (ix->base->type == ExprType::VAR && ix->index->type != ExprType::RANGE && ix->index->type != ExprType::SLICE) good.insert(ix->base);
+				} else if (x->type == ExprType::CALL) {
+					auto *c = static_cast<CallExpr *>(x);
+					if (!c->callee && c->res && c->res->kind == Resolved::Builtin && (c->name == "println" || c->name == "print" || c->name == "length")) for (auto *a : c->args) good.insert(a);
+				} else if (x->type == ExprType::METHOD_CALL) {
+					auto *m = static_cast<MethodCallExpr *>(x);
+					if (m->res && m->res->kind == Resolved::BuiltinMethod && !m->res->sig.empty() && m->res->sig[0] != '!') good.insert(m->object);
+				}
+			});
+			visitStmts(body, [](Stmt *) {}, [&](Expr *x) { if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == g && !good.count(x)) ok = false; });
+		};
+		if (ok) {
+			for (FuncStmt *r : rootFuncs) {
+				for (auto &p : r->params) if (p.name == g) ok = false;
+				scan(r->body);
+			}
+			for (Stmt *st : *progRef) if (st->type != StmtType::FUNC && st->type != StmtType::CLASS) scan({st});
+		}
+		return frozenCache[g] = ok;
+	}
+	// `@g[i]` / `g[i]` of such a global in the return of `f`
+	bool globalElemRet(const FuncStmt *f, Expr *v) {
+		if (v->type != ExprType::INDEX) return false;
+		auto *ix = static_cast<IndexExpr *>(v);
+		if (ix->base->type != ExprType::VAR || ix->index->type == ExprType::RANGE || ix->index->type == ExprType::SLICE) return false;
+		const std::string &g = static_cast<VarExpr *>(ix->base)->name;
+		bool shadow = false;
+		for (auto &p : f->params) if (p.name == g) shadow = true;
+		visitStmts(f->body, [&](Stmt *st) {
+			if (st->type == StmtType::LET && static_cast<LetStmt *>(st)->name == g) shadow = true;
+			if (st->type == StmtType::FOR_EACH) for (auto &n : static_cast<ForEachStmt *>(st)->loopVars) if (n == g) shadow = true;
+		}, [](Expr *) {});
+		return !shadow && globalListFrozen(g);
 	}
 	void checkNoCalls(Expr *e, Stmt *at = nullptr) {
 		visit(e, [&](Expr *x) {
@@ -3139,6 +3204,15 @@ public:
 			VarInfo *rv = rx->type == ExprType::VAR ? find(static_cast<VarExpr *>(rx)->name) : nullptr;
 			bool refParam = false;
 			if (rv) for (auto &p : cur->f->params) if (p.name == static_cast<VarExpr *>(rx)->name && p.mode == CopyMode::REF) refParam = true;
+			if (rx->type == ExprType::INDEX && cur->retRef && fins.empty() && globalElemRet(cur->f, rx)) { // S25: a C++ reference to the element of the frozen global list
+				auto *gx = static_cast<IndexExpr *>(rx);
+				VarInfo *gv = find(static_cast<VarExpr *>(gx->base)->name);
+				Em idx = ex(gx->index);
+				if (!gv || !gv->global || gv->dyn || gv->boxed || idx.k != K::I || (idx.big && !safeInt(gx->index)) || elemOf(gv->k) != cur->ret) unsup("reference into a global list of this type", s->line, s->col);
+				Sink sk3{"ys::S_INDEX", "", s->line, s->col};
+				out += I + "return ys::at(" + gv->cpp + ", " + conv(idx, K::I, sk3, s->line, s->col) + ", " + loc(gx) + ");\n";
+				return;
+			}
 			if (rx->type == ExprType::INDEX && plainParamElem(cur->f, rx) && !cur->retRef && cur->retElem < 0) { // S25: the element of a by-value list parameter, as a value
 				Sink sk2{"ys::S_RETURN", cur->f->name, s->line, s->col};
 				emitJump('r', I, out, convE(rx, cur->ret, sk2, cur->retTy), s->line, s->col);
