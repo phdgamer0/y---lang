@@ -1,0 +1,28 @@
+warning[W0044 never-changed]: 'n' is never changed
+  --> lt1_return_none.Y:15:21
+   |
+15 | define function say(n: int) -> None: { println("say", n) }
+   |                     ^ only read
+   = help: write `const n` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const n`
+15 ~ define function say(const n: int) -> None: { println("say", n) }
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> lt1_return_none.Y:16:23
+   |
+16 | define function early(n: int) -> None: {
+   |                       ^ only read
+   = help: write `const n` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const n`
+16 ~ define function early(const n: int) -> None: {
+
+warning: lt1_return_none.Y (2 warnings)
+1
+x is 1
+say 3
+finally 30
+finally 15
+late 15
+2
+Program finished successfully in X seconds with code 0
+rc=0

@@ -3236,7 +3236,16 @@ public:
 			if (!fins.empty() && !(cur->ret == K::I || cur->ret == K::F || cur->ret == K::B || cur->ret == K::N || cur->ret == K::O || cur->ret == K::NM) && ((r->value->type == ExprType::VAR && static_cast<VarExpr *>(r->value)->name != "None") || r->value->type == ExprType::INDEX || r->value->type == ExprType::GET))
 				unsup("return of a variable or element that is not a number, bool or object inside try with finally (the VM returns the very object: the finally block's change shows in the result)", s->line, s->col);
 			if (!fins.empty() && (cur->wide || bigT(cur->retTy))) unsup("return of this result type inside try with finally", s->line, s->col);
-			if (cur->ret == K::N) unsup("value returned from a None function", s->line, s->col);
+			if (cur->ret == K::N) {
+				// LT1: `return None` / `return println(..)` (a value of type None) in a None function: the value is evaluated, the function ends; a constructor ignores a literal it returns
+				Expr *rv = r->value;
+				bool noneVal = rv->sty && rv->sty->k == TK::None && ((rv->type == ExprType::VAR && static_cast<VarExpr *>(rv)->name == "None") || rv->type == ExprType::CALL);
+				bool ctorLit = cur->isCtor && (rv->type == ExprType::NUMBER || rv->type == ExprType::STRING || rv->type == ExprType::BOOL);
+				if (!noneVal && !ctorLit) unsup("value returned from a None function", s->line, s->col);
+				if (rv->type == ExprType::CALL) { Em v = ex(rv, true); out += I + dropOf(v) + ";\n"; }
+				emitJump('r', I, out, "", s->line, s->col);
+				return;
+			}
 		if (cur->retElem >= 0) { // S24: `return @l[e]` of a reference parameter that is a list of scalars
 			Expr *rx = r->value;
 			if (rx->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(rx)->mode == CopyMode::REF) rx = static_cast<OwnershipExpr *>(rx)->expr;

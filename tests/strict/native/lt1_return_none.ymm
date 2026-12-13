@@ -1,0 +1,35 @@
+#mode=strict
+define class A: {
+   #public:
+      define function __construct__(x: int) -> object: {
+         let self.x : int = x
+         return 5
+      }
+      define function show() -> None: {
+         if self.x > 2: { return None }
+         println("x is", self.x)
+      }
+   #protected:
+   #private:
+}
+define function say(n: int) -> None: { println("say", n) }
+define function early(n: int) -> None: {
+   for i in 0..10 do: {
+      if i === n: { return say(i) }
+   }
+   try: {
+      if n > 20: { return None }
+   } finally do: {
+      println("finally", n)
+   }
+   println("late", n)
+}
+define function main() -> None: {
+   println(1)
+   A(1).show()
+   A(7).show()
+   early(3)
+   early(30)
+   early(15)
+   return println(2)
+}
