@@ -409,6 +409,31 @@ inline void str_set(std::string &s, i64 i, const std::string &c, int line, int c
 	s[(size_t)i] = c[0];
 }
 template <class A, class B> inline bool same_obj(const sp<A> &a, const sp<B> &b) { return static_cast<const Obj *>(a.get()) == static_cast<const Obj *>(b.get()); } // `a is b` of two objects
+// S25: an int comprehension whose elements can outgrow 64 bits (D81 b). The VM's list is untyped: a typed place takes it only when no element is a BigInt, else the type mismatch names the element
+// types in order of first appearance; println shows the numbers.
+inline std::vector<i64> comp_li(std::vector<I> &&v, const char *pre, int line, int col) {
+	bool anyBig = false, sawBig = false, sawInt = false;
+	std::string types;
+	for (const I &x : v) {
+		bool b = x.b != nullptr;
+		anyBig = anyBig || b;
+		if (b && !sawBig) { sawBig = true; types += (types.empty() ? "" : ", ") + std::string("bigint()"); }
+		if (!b && !sawInt) { sawInt = true; types += (types.empty() ? "" : ", ") + std::string("int()"); }
+	}
+	if (anyBig) {
+		for (I &x : v) drop(x);
+		raise("TypeError", std::string(pre) + "expected list()[int()], got list()[" + types + "]", line, col);
+	}
+	std::vector<i64> r;
+	r.reserve(v.size());
+	for (const I &x : v) r.push_back(x.v);
+	return r;
+}
+inline std::string fmt_vi(std::vector<I> &v) {
+	std::string r = "[";
+	for (size_t i = 0; i < v.size(); i++) { if (i) r += ", "; r += fmt_i(v[i]); }
+	return r + "]";
+}
 template <class T> inline T &at_w(std::vector<T> &v, i64 i, int line, int col) {
 	if (__builtin_expect(i < 0, 0)) i += (i64)v.size();
 	if (__builtin_expect((uint64_t)i >= (uint64_t)v.size(), 0)) raise_index_w(line, col);

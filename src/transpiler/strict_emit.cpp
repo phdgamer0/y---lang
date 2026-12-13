@@ -2552,9 +2552,11 @@ public:
 		Sink sk{"ys::S_TYPED", l->name, l->line, l->col};
 		if (locked) sk.kind = "ys::S_LOCKED";
 		if (locked && k == K::P) unsup("inferred optional variable (the VM locks it to the type of its first value)", l->line, l->col);
+		if (!locked && l->value->type == ExprType::COMPREHENSION) { compSinkExpr = l->value; compSinkPre = "Type mismatch for '" + l->name + "': "; compSinkLine = l->line; compSinkCol = l->col; compSinkPrint = false; }
 		if (!locked && l->value->type == ExprType::TUPLE) { tupSinkExpr = l->value; tupSinkPre = "Type mismatch for '" + l->name + "': "; tupSinkLine = l->line; tupSinkCol = l->col; }
 		std::string v = convE(l->value, k, sk, l->sty);
 		tupSinkExpr = nullptr;
+		compSinkExpr = nullptr;
 		finishLet(l->name, k, locked, v, l->line, l->col, out, global, bigT(l->sty) && !locked, l->sty);
 		if (l->isLocked && !locked && !bigT(l->sty)) scopes.back()[l->name].lockedDecl = true;
 	}
@@ -3232,10 +3234,12 @@ public:
 if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && kindOf(static_cast<IndexExpr *>(rv)->base->sty) == K::G) shared = true;
 			if (shared && (allRisky || riskyResults.count(cur->f->name))) unsup("return of a string or list that is shared with a list", s->line, s->col);
 		}
+		if (r->value->type == ExprType::COMPREHENSION) { compSinkExpr = r->value; compSinkPre = "Type mismatch for the return value of '" + cur->f->name + "': "; compSinkLine = s->line; compSinkCol = s->col; compSinkPrint = false; }
 		if (r->value->type == ExprType::TUPLE) { tupSinkExpr = r->value; tupSinkPre = "Type mismatch for the return value of '" + cur->f->name + "': "; tupSinkLine = s->line; tupSinkCol = s->col; }
 		if (bigT(cur->retTy)) { Em rv = ex(r->value); if (rv.k != K::I && rv.k != K::B) unsup("bigint result from this value", s->line, s->col); out += I + "return ys::to_bg(" + asIntLike(rv) + ");\n"; }
 		else emitJump('r', I, out, convE(r->value, cur->ret, sk, cur->retTy), s->line, s->col);
 		tupSinkExpr = nullptr;
+		compSinkExpr = nullptr;
 			return;
 		}
 		case StmtType::IF: {
@@ -3959,6 +3963,12 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 	Em lambdaExpr(LambdaExpr *l);
 	// a tuple literal that is the value of a `return` or of a typed `let`: an int element that outgrows 64 bits makes the VM raise a tuple type mismatch with a text
 	// that depends on that statement (docs/strict-mode-log-s8.md); everywhere else such a literal makes the file fall back
+	// S25 (D81 b): an int comprehension whose element can outgrow 64 bits. The VM keeps the BigInt in an untyped list: a typed `let` / `return` of it raises a type mismatch that
+	// names the element types, `println` shows the BigInt. Only those three places are matched (compSinkExpr); anywhere else the comprehension stays refused.
+	const Expr *compSinkExpr = nullptr;
+	std::string compSinkPre;
+	int compSinkLine = 0, compSinkCol = 0;
+	bool compSinkPrint = false;
 	const Expr *tupSinkExpr = nullptr;
 	std::string tupSinkPre;
 	int tupSinkLine = 0, tupSinkCol = 0;
@@ -5619,6 +5629,7 @@ Em Emitter::compExpr(CompExpr *c) {
 	if (c->varStys.size() != nv) unsup("comprehension variable types", c->line, c->col);
 	std::string r = tmp();
 	std::string out = "({ " + cppK(rk, c->sty) + " " + r + ";\n";
+	bool ovf = false;
 	Sink dsk{"ys::S_TYPED", "", c->line, c->col};
 	// the loops, from the outside in; the innermost body pushes the element
 	std::function<void(size_t, size_t, std::string &, int)> gen = [&](size_t i, size_t vi, std::string &o, int d) {
@@ -5641,8 +5652,15 @@ Em Emitter::compExpr(CompExpr *c) {
 			} else {
 				K ek = elemOf(rk);
 				Sink sk{"ys::S_ELEM", "", c->line, c->col};
-				if (ek == K::I && ex(c->expression).big && !safeInt(c->expression))
-					unsup("comprehension with an int expression that can overflow (the VM keeps the BigInt in an untyped list)", c->expression->line, c->expression->col);
+				if (ek == K::I) {
+					Em ee = ex(c->expression);
+					if (ee.big && !safeInt(c->expression)) {
+						if (c != compSinkExpr) unsup("comprehension with an int expression that can overflow (the VM keeps the BigInt in an untyped list)", c->expression->line, c->expression->col);
+						ovf = true; // the list holds ys::I: patched in where it is declared and returned
+						o += ind(d) + r + ".push_back(" + ee.c + ");\n";
+						return;
+					}
+				}
 				std::string v = convE(c->expression, ek, sk);
 				o += ind(d) + r + ".push_back(" + (ek == K::B ? "(ys::B8)(" + v + ")" : v) + ");\n";
 			}
@@ -5665,6 +5683,12 @@ Em Emitter::compExpr(CompExpr *c) {
 		delete f;
 	};
 	gen(0, 0, out, 1);
+	if (ovf) {
+		std::string decl = "({ " + cppK(rk, c->sty) + " " + r + ";\n";
+		out = "({ std::vector<ys::I> " + r + ";\n" + out.substr(decl.size());
+		if (compSinkPrint) return Em{out + "ys::fmt_vi(" + r + "); })", K::S};
+		return Em{out + "ys::comp_li(std::move(" + r + "), " + quote(compSinkPre) + ", " + std::to_string(compSinkLine) + ", " + std::to_string(compSinkCol) + "); })", rk, false, c->sty};
+	}
 	out += r + "; })";
 	return Em{out, rk, false, c->sty};
 }
@@ -6263,7 +6287,9 @@ Em Emitter::callExpr(CallExpr *c) {
 					post += (i ? "ys::out_sp(); " : "") + std::string("if (") + t + "_ok) ys::out(" + fmtAny(Em{t, ek, false, nullptr}, c->line, c->col) + "); else ys::out(std::string(\"NoType\")); ";
 					continue;
 				}
+				if (c->args[i]->type == ExprType::COMPREHENSION) { compSinkExpr = c->args[i]; compSinkPrint = true; }
 				Em v = ex(c->args[i]);
+				compSinkExpr = nullptr;
 				if (varTuple.count(c->args[i])) v = Em{"ys::tuple_fix(" + fmtAny(v, c->line, c->col) + ", (long long)(" + v.c + ").size())", K::S};
 				std::string t = tmp();
 				// ys::IT: a BigInt temporary is freed if a later argument raises. A scalar is copied now (a string stays shared: a later argument can change it in place) (`println(c.tick().n, c.tick().n)`: the VM pushes the value of each argument in turn, S15 n05)
