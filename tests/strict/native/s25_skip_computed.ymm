@@ -38,6 +38,34 @@ define function main() -> None: {
         skip step
     }
     println("")
+    let n : int = 0
+    for i in 0..10 do: {
+        print(i, "")
+        n += 1
+        if n > 12: break
+        if n % 2 === 0: skip step - 3
+        skip step - 1
+    }
+    println("")
+    for i in 20...0...-3 do: {
+        print(i, "")
+        skip step * 2 - 3
+    }
+    println("")
+    for i in 3...9 do: {
+        print(i, "")
+        n += 1
+        if n > 30: break
+        skip -step * 100
+    }
+    println("")
+    try: {
+        for i in 1...5 do: {
+            print(i, "")
+            skip big + big
+        }
+    } catch Error as e do: { println(e.message) }
+    println("")
     for x in (7, 8, 9, 10) do: {
         print(x, "")
         skip step - 1

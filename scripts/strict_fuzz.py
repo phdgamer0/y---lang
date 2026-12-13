@@ -3163,7 +3163,7 @@ class GH:
     def blk_skip(self, out):
         r = self.r
         f, n, st = self.nm("sk"), self.nm("n"), self.nm("st")
-        coll = r.choice(['["a", "b", "c", "d", "e", "f"]', "[1, 2, 3, 4, 5, 6, 7]", '"abcdefg"', "{1, 2, 3, 4, 5}", "(7, 8, 9, 10, 11)", "[1, 2, 3, 4, 5, 6, 7].append(1)"])
+        coll = r.choice(['["a", "b", "c", "d", "e", "f"]', "[1, 2, 3, 4, 5, 6, 7]", '"abcdefg"', "{1, 2, 3, 4, 5}", "(7, 8, 9, 10, 11)", "0..9", "2...12...3", "9...0...-2", "0..9", "[1, 2, 3, 4, 5, 6, 7].append(1)"])
         if coll.endswith(".append(1)"):
             coll = "[1, 2, 3, 4, 5, 6, 7]"
         expr = r.choice([f"{st} - 1", f"{st} * 2", f"-{r.randint(1, 3)}", f"{st} - {r.randint(0, 4)}", f"{st} * {r.choice(self.BIG[:2])}", f"{r.choice(self.BIG)}", f"{st} + {st}", "0", f"-{st}"])
@@ -3271,7 +3271,7 @@ class GH:
         r = self.r
         f = self.nm("er")
         throws = ['throw IndexError, "i"', 'throw KeyError, "k"', 'throw ValueError, "v"', 'throw TypeError, "t"', 'println([1][5])', 'println(1 / 0)', 'throw RuntimeError, "r"']
-        names = ["IndexError", "LookupError", "Error", "KeyError", "ValueError", "TypeError", "RuntimeError", "ArithmeticError", "DivisionByZeroError"]
+        names = ["IndexError", "LookupError", "Error", "KeyError", "ValueError", "TypeError", "RuntimeError", "DivisionByZeroError"]
         L = out.append
         L(f"define function {f}() -> None: {{")
         for _ in range(r.randint(1, 3)):

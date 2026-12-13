@@ -451,7 +451,7 @@ public:
 		}
 		return "ymod_" + std::to_string(m.id) + "();";
 	}
-	struct LoopCtx { std::string skipStep; bool isSwitch = false; std::string label; }; // skipStep: C++ statement a `skip n` performs; a switch is a `for (;;)` entry; label: the end of the body a `continue` inside a switch jumps to
+	struct LoopCtx { std::string skipStep; bool isSwitch = false; std::string label; std::string rng; }; // skipStep: C++ statement a `skip n` performs; a switch is a `for (;;)` entry; label: the end of the body a `continue` inside a switch jumps to
 	std::vector<LoopCtx> loops;
 	// try with finally: a return / break / continue inside it sets a flag and jumps to the end of the try, the finally block runs, then the jump goes on
 	struct FinCtx { std::string id; size_t depth; bool ret = false, brk = false, cnt = false; std::string retT; };
@@ -3291,14 +3291,15 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			auto *sk = static_cast<SkipStmt *>(s);
 			if (loops.empty() || loops.back().skipStep.empty()) unsup("skip outside a range/list loop", s->line, s->col);
 			auto *n = sk->count && sk->count->type == ExprType::NUMBER ? static_cast<NumberExpr *>(sk->count) : nullptr;
-			if (!n || n->isFloat || n->val < 0) {
+			if (!n || n->isFloat || n->val < 0 || (n->val >= 1073741824.0 && !loops.back().rng.empty())) { // a literal that large in a range loop would overflow `ii += is * n`
 				// S25: a computed (or negative) count on a loop over a list-like value: the VM's counter is clamped to 0 below and saturates above (ys::skip_idx)
 				const std::string &ss = loops.back().skipStep;
 				bool idxLoop = ss.size() > 4 && ss.compare(ss.size() - 4, 4, " += ") == 0 && ss.find('*') == std::string::npos;
-				if (!idxLoop) unsup("skip with a computed count in a range loop", s->line, s->col);
+				if (!idxLoop && loops.back().rng.empty()) unsup("skip with a computed count in this loop", s->line, s->col);
 				Em e = ex(sk->count);
 				if (e.k != K::I) unsup("skip with a count that is not an int", s->line, s->col);
 				Sink sn{"ys::S_SKIP", "", s->line, s->col};
+				if (!idxLoop) { out += I + "ys::skip_rng(" + loops.back().rng + ", " + conv(e, K::I, sn, sk->count->line, sk->count->col) + ");\n"; return; }
 				out += I + "ys::skip_idx(" + ss.substr(0, ss.size() - 4) + ", " + conv(e, K::I, sn, sk->count->line, sk->count->col) + ");\n";
 				return;
 			}
@@ -5478,7 +5479,7 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 			if (std::isfinite(lb) && std::isfinite(hb)) vi.bound = std::max(lb, hb); // a literal range: the variable stays between its bounds
 		}
 		out += I + "        long long " + vi.cpp + " = " + ii + ";\n";
-		loops.push_back({ii + " += " + is + " * "});
+		loops.push_back({ii + " += " + is + " * ", false, "", ii + ", " + ia + ", " + is});
 		bodyOf(f, out, d + 2);
 		loops.pop_back();
 		pop();
