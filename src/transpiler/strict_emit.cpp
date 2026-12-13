@@ -4829,6 +4829,9 @@ Em Emitter::binExpr(BinExpr *b) {
 				if (R.k == K::O) return Em{std::string(neg ? "(!" : "(") + "ys::same_obj(" + L.c + ", " + R.c + "))", K::B};
 				unsup("`is` against this operand", b->line, b->col);
 			}
+			if (L.k != K::O && r->type == ExprType::VAR && gUserClasses.count(static_cast<VarExpr *>(r)->name) && r->sty && r->sty->k == TK::ClassObj &&
+				(L.k == K::I || L.k == K::F || L.k == K::B || L.k == K::S || L.k == K::NL || L.k == K::LI || L.k == K::LF || L.k == K::LB || L.k == K::G || L.k == K::LO || L.k == K::D || L.k == K::SE || L.k == K::T || L.k == K::NM) && !L.big && !(b->left->sty && b->left->sty->k == TK::Class))
+				return Em{std::string("((void)(") + L.c + "), " + (neg ? "true" : "false") + ")", K::B}; // LT1: a value that is no object is never an instance of a class
 			if (L.k != K::O) unsup("`is` on this type", b->line, b->col);
 			if (r->type == ExprType::VAR && static_cast<VarExpr *>(r)->name == "None" && r->sty && r->sty->k == TK::None)
 				return Em{"((" + L.c + ")" + (neg ? " != " : " == ") + "nullptr)", K::B};
