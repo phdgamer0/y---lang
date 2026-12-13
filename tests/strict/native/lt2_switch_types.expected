@@ -1,0 +1,26 @@
+warning[W0044 never-changed]: 'xs' is never changed
+  --> lt2_switch_types.Y:10:8
+   |
+10 |    let xs : list[float] = [1.5, 2.5]
+   |        ^^ only read
+   = help: a variable that is only read can be `let const xs = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const xs`
+10 ~    let const xs : list[float] = [1.5, 2.5]
+
+warning[W0044 never-changed]: 'e' is never changed
+  --> lt2_switch_types.Y:13:8
+   |
+13 |    let e : list[int] = []
+   |        ^ only read
+   = help: a variable that is only read can be `let const e = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const e`
+13 ~    let const e : list[int] = []
+
+warning: lt2_switch_types.Y (2 warnings)
+list
+default
+none
+floats
+empty
+Program finished successfully in X seconds with code 0
+rc=0

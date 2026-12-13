@@ -1,0 +1,16 @@
+#mode=strict
+define function main() -> None: {
+   switch [1, 2]: { case [1, 2] then do: { println("list") break }
+      default do: { println("no") break } }
+   switch [1, 2]: { case [2, 1] then do: { println("swapped") break }
+      case [1, 2, 3] then do: { println("longer") break }
+      default do: { println("default") break } }
+   switch None: { case None do: { println("none") break }
+      default do: { break } }
+   let xs : list[float] = [1.5, 2.5]
+   switch xs: { case [1.5, 2.5] then do: { println("floats") break }
+      default do: { println("no") break } }
+   let e : list[int] = []
+   switch e: { case [] then do: { println("empty") break }
+      default do: { println("nonempty") break } }
+}

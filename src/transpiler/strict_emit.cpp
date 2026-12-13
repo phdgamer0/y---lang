@@ -4211,9 +4211,9 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 	void switchStmt(SwitchStmt *sw, std::string &out, int d) {
 		std::string I = ind(d);
 		Em T = ex(sw->target);
-		if (!(T.k == K::I || T.k == K::F || T.k == K::B || T.k == K::S)) unsup("switch on this type", sw->line, sw->col);
+		if (!(T.k == K::I || T.k == K::F || T.k == K::B || T.k == K::S || T.k == K::NL || T.k == K::LI || T.k == K::LF || T.k == K::LB)) unsup("switch on this type", sw->line, sw->col);
 		std::string t = tmp();
-		std::string ty = T.big ? "ys::I" : T.k == K::B ? "bool" : T.k == K::I ? "long long" : T.k == K::F ? "double" : "std::string";
+		std::string ty = T.k == K::NL ? "std::nullptr_t" : (T.k == K::LI || T.k == K::LF || T.k == K::LB) ? std::string(cppOf(T.k)) : T.big ? "ys::I" : T.k == K::B ? "bool" : T.k == K::I ? "long long" : T.k == K::F ? "double" : "std::string"; // LT2: None and lists of scalars too
 		// the VM re-evaluates the subject after a body that does not leave: the switch is a loop
 		out += I + "for (;;) {\n" + I + "    " + ty + " " + t + " = " + T.c + ";\n";
 		Em tv{t, T.k, T.big, T.ty};
