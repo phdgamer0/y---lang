@@ -5,15 +5,22 @@ warning[W0009 constant-condition]: this if condition is always true
    |       ^^^^
    = help: the condition does nothing; remove it and keep the body
 
-warning: diff_refs_dead.Y (1 warning)
-NoType
-NoType
-NoType
-[42]
-[NoType]
-[NoType, NoType, NoType]
-NoType
-NoType
-NoType
-Program finished successfully in X seconds with code 0
-rc=0
+warning[W0044 never-changed]: 'lk' is never changed
+  --> diff_refs_dead.Y:25:8
+   |
+25 |    let lk = leak()
+   |        ^^ only read
+   = help: a variable that is only read can be `let const lk = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const lk`
+25 ~    let const lk = leak()
+
+warning: diff_refs_dead.Y (2 warnings)
+error[E0036 ReferenceError]: the reference is dead: the element, field, key or variable it pointed to no longer exists
+ --> diff_refs_dead.Y:8:39  in main()
+  |
+8 |    let x = 1  let r = @x  delete x  r = 2  println(x)
+  |                                       ^
+  = note: ReferenceError (code -3130000): a reference cannot be used
+
+Program crashed: error code -3130000, process exit status 1
+rc=1

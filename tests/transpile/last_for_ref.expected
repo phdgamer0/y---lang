@@ -1,3 +1,12 @@
+warning[W0044 never-changed]: 'v' is never changed
+ --> last_for_ref.Y:6:9
+  |
+6 |    for @v in l do: { if v == 1: l.sort() println(v) }
+  |         ^ only read
+  = help: write `for @const v in ...`
+  = suggestion: make it const: `@const `
+6 ~    for @const v in l do: { if v == 1: l.sort() println(v) }
+
 warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
  --> last_for_ref.Y:6:27
   |
@@ -6,6 +15,24 @@ warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
   = help: `x == 1` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
   = suggestion: compare the values with `===`
 6 ~    for @v in l do: { if v === 1: l.sort() println(v) }
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> last_for_ref.Y:11:9
+   |
+11 |    for @x in xs do: { xs.clear()
+   |         ^ only read
+   = help: write `for @const x in ...`
+   = suggestion: make it const: `@const `
+11 ~    for @const x in xs do: { xs.clear()
+
+warning[W0044 never-changed]: 'r' is never changed
+  --> last_for_ref.Y:14:8
+   |
+14 |    let r = leak()
+   |        ^ only read
+   = help: a variable that is only read can be `let const r = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const r`
+14 ~    let const r = leak()
 
 warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
   --> last_for_ref.Y:15:31
@@ -16,13 +43,13 @@ warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
    = suggestion: compare the values with `===`
 15 ~    println(typeof(r[0]), r[0] === None)
 
-warning: last_for_ref.Y (2 warnings)
-NoType
-NoType
-NoType
-[2, 3, 4]
-NoType
-[]
-NoType true
-Program finished successfully in X seconds with code 0
-rc=0
+warning: last_for_ref.Y (5 warnings)
+error[E0036 ReferenceError]: the reference is dead: the element, field, key or variable it pointed to no longer exists
+ --> last_for_ref.Y:6:50  in main()
+  |
+6 |    for @v in l do: { if v == 1: l.sort() println(v) }
+  |                                                  ^
+  = note: ReferenceError (code -3130000): a reference cannot be used
+
+Program crashed: error code -3130000, process exit status 1
+rc=1

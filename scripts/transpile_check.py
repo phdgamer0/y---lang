@@ -338,6 +338,15 @@ def check(env, path, is_module):
             rec["backend"] = BACKEND[os.path.abspath(path)]
             if getattr(env, "native", False) and rec["backend"] == "old" and rec["class"] == "pass":
                 rec["class"], rec["reason"] = "unsupported", "strict file fell back to the old backend (--native)"
+    # ruling 3 of 2026-12-14: the VM runs __copy__ / __ref__ at every binding; both native backends refuse a program that defines them
+    if not is_module and rec["class"] not in ("pass", "module", "vm_skip"):
+        try:
+            src_text = open(path, encoding="utf-8", errors="replace").read()
+        except OSError:
+            src_text = ""
+        if re.search(r"\b__(copy|ref)__\b", src_text):
+            rec["detail"] = f"{rec['class']}: {rec['reason']} {rec['detail']}"[:300]
+            rec["class"], rec["reason"] = "by_nature", "the native backends refuse the __copy__ / __ref__ binding hooks"
     for suffix, why in BY_NATURE.items():
         # random output matches the VM only by chance: never count that as a pass
         if path.endswith(suffix) and (rec["class"] not in ("pass", "module") or (why == "random output" and rec["class"] == "pass")):

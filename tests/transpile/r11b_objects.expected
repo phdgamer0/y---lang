@@ -1,18 +1,135 @@
-warning[W0005 self-comparison]: 'p1' is compared with itself
-   --> r11b_objects.Y:123:15
+warning[W0044 never-changed]: 'o' is never changed
+  --> r11b_objects.Y:30:37
+   |
+30 |       define function __identical__(o): { return o === None }
+   |                                     ^ only read
+   = help: write `const o` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const o`
+30 ~       define function __identical__(const o): { return o === None }
+
+warning[W0044 never-changed]: 'cls' is never changed
+  --> r11b_objects.Y:81:11
+   |
+81 |       for cls in makers do: {
+   |           ^^^ only read
+   = help: write `for const cls in ...`
+   = suggestion: make it const: `for const`
+81 ~       for const cls in makers do: {
+
+warning[W0044 never-changed]: 'o' is never changed
+  --> r11b_objects.Y:83:17
+   |
+83 |             let o = cls(1, 2)
+   |                 ^ only read
+   = help: a variable that is only read can be `let const o = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const o`
+83 ~             let const o = cls(1, 2)
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> r11b_objects.Y:94:8
+   |
+94 |    for i in range(2) do: {
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+94 ~    for const i in range(2) do: {
+
+warning[W0044 never-changed]: 'sh' is never changed
+  --> r11b_objects.Y:95:11
+   |
+95 |       let sh = Shares()
+   |           ^^ only read
+   = help: a variable that is only read can be `let const sh = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const sh`
+95 ~       let const sh = Shares()
+
+warning[W0044 never-changed]: 'p' is never changed
+   --> r11b_objects.Y:101:11
     |
-123 |    println(p1 === p1, p1 !== p1)
+101 |       let p = Plain(i, i + 1)
+    |           ^ only read
+    = help: a variable that is only read can be `let const p = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const p`
+101 ~       let const p = Plain(i, i + 1)
+
+warning[W0044 never-changed]: 'p1' is never changed
+   --> r11b_objects.Y:114:8
+    |
+114 |    let p1 = Plain(1, 2)
+    |        ^^ only read
+    = help: a variable that is only read can be `let const p1 = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const p1`
+114 ~    let const p1 = Plain(1, 2)
+
+warning[W0005 self-comparison]: 'p1' is compared with itself
+   --> r11b_objects.Y:116:15
+    |
+116 |    println(p1 === p1, p1 !== p1)
     |               ^^^
     = help: the result never depends on the value; compare it with something else
 
 warning[W0005 self-comparison]: 'p1' is compared with itself
-   --> r11b_objects.Y:123:26
+   --> r11b_objects.Y:116:26
     |
-123 |    println(p1 === p1, p1 !== p1)
+116 |    println(p1 === p1, p1 !== p1)
     |                          ^^^
     = help: the result never depends on the value; compare it with something else
 
-warning: r11b_objects.Y (2 warnings)
+warning[W0044 never-changed]: 'i1' is never changed
+   --> r11b_objects.Y:117:8
+    |
+117 |    let i1 = Ident(1)
+    |        ^^ only read
+    = help: a variable that is only read can be `let const i1 = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const i1`
+117 ~    let const i1 = Ident(1)
+
+warning[W0044 never-changed]: 'd1' is never changed
+   --> r11b_objects.Y:119:8
+    |
+119 |    let d1 = Dist(1)
+    |        ^^ only read
+    = help: a variable that is only read can be `let const d1 = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const d1`
+119 ~    let const d1 = Dist(1)
+
+warning[W0044 never-changed]: 'h2' is never changed
+   --> r11b_objects.Y:123:8
+    |
+123 |    let h2 = Holder(Plain(5, 6))
+    |        ^^ only read
+    = help: a variable that is only read can be `let const h2 = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const h2`
+123 ~    let const h2 = Holder(Plain(5, 6))
+
+warning[W0044 never-changed]: 'h3' is never changed
+   --> r11b_objects.Y:126:8
+    |
+126 |    let h3 = Holder(shared)
+    |        ^^ only read
+    = help: a variable that is only read can be `let const h3 = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const h3`
+126 ~    let const h3 = Holder(shared)
+
+warning[W0044 never-changed]: 's' is never changed
+   --> r11b_objects.Y:129:8
+    |
+129 |    let s = Sub(4)
+    |        ^ only read
+    = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const s`
+129 ~    let const s = Sub(4)
+
+warning[W0044 never-changed]: 'it' is never changed
+   --> r11b_objects.Y:135:8
+    |
+135 |    for it in items do: { total += it.x.a + it.x.b }
+    |        ^^ only read
+    = help: write `for const it in ...`
+    = suggestion: make it const: `for const`
+135 ~    for const it in items do: { total += it.x.a + it.x.b }
+
+warning: r11b_objects.Y (15 warnings)
 instance 1
 instance 1
 instance 1
@@ -54,8 +171,6 @@ true false
 true true true
 false false false
 false true false
-1
-1001
 5
 100
 4 8 3

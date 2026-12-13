@@ -4,11 +4,17 @@
 10
 2 1
 5
-NoType
-NoType
-NoType
-NoType
+dead 0
+dead 1
+dead 2
+dead 3
 list
-NoType
-Program finished successfully in X seconds with code 0
-rc=0
+error[E0036 ReferenceError]: the reference is dead: the element, field, key or variable it pointed to no longer exists
+  --> s19_ref_escape_forms.Y:35:12  in main()
+   |
+35 |    println(typeof(slot))
+   |            ^^^^^^
+   = note: ReferenceError (code -3130000): a reference cannot be used
+
+Program crashed: error code -3130000, process exit status 1
+rc=1

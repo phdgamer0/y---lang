@@ -1,0 +1,6 @@
+#mode=strict
+~ ruling 11 (2026-12-14): a 2D cross product is a float and a 3D one a vector; the checker cannot tell the dimension, so the type must be written
+define function main() -> None: {
+   let c := <1, 2>.cross(<3, 4>)
+   println(c)
+}

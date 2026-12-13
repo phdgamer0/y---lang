@@ -1,12 +1,32 @@
 [1, 2, 3, 4, 5]
-DeprecationWarning: Using a value smaller than the length of the container might cause loss of data...
+warning[E0063 DeprecationWarning]: Using a value smaller than the length of the container might cause loss of data...
+ --> lt1_resize.Y:9:5
+  |
+9 |    l.resize(3)
+  |     ^
+
 [1, 2, 3]
-DeprecationWarning: Using a value smaller than the length of the container might cause loss of data...
+warning[E0063 DeprecationWarning]: Using a value smaller than the length of the container might cause loss of data...
+ --> lt1_resize.Y:3:5
+  |
+3 |    l.resize(1)
+  |     ^
+
 [1]
-DeprecationWarning: Using a value smaller than the length of the container might cause loss of data...
+warning[E0063 DeprecationWarning]: Using a value smaller than the length of the container might cause loss of data...
+  --> lt1_resize.Y:14:5
+   |
+14 |    f.resize(1)
+   |     ^
+
 [1.5]
 8 [104, 101, 108, 108, 111, 32, 32, 32]
-DeprecationWarning: Using a value smaller than the length of the container might cause loss of data...
+warning[E0063 DeprecationWarning]: Using a value smaller than the length of the container might cause loss of data...
+  --> lt1_resize.Y:19:5
+   |
+19 |    s.resize(2)
+   |     ^
+
 he
 resize() size cannot be negative
 grow resize() cannot grow a typed list: the new slots would hold NoType, which list()[int()] does not allow

@@ -689,6 +689,12 @@ int main(int argc, char *argv[]) {
 						transpiler.unsupportedAt("fixed-width numbers (`" + t.value + "`: the native backends do not have int8 .. float64 yet)", t.line, t.col);
 				}
 			}
+			if (!nativeStrict) { // __copy__ / __ref__ run at every plain / @ binding (arguments, loop variables, stores) in the VM; the old native backend does not yet (ruling 3 of 2026-12-14)
+				std::vector<Token> toks = tokenize(code);
+				for (const Token &t : toks)
+					if (t.type == TokenType::IDENTIFIER && (t.value == "__copy__" || t.value == "__ref__"))
+						transpiler.unsupportedAt("`" + t.value + "` (the native backends do not run the binding hooks at every argument, loop variable and store yet)", t.line, t.col);
+			}
 			if (!nativeStrict) onBigStack([&] {
 				transpiler.prePass(program);
 				for (Stmt *stmt : program)

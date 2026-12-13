@@ -44,7 +44,7 @@ warning: lt1_multi_range.Y (2 warnings)
 1 8 b
 2 9 c
 skip 0 10
-skip 1 20
+skip 2 30
 skip 3 40
 grow 0 10
 grow 1 20

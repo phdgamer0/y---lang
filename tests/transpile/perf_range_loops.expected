@@ -1,3 +1,30 @@
+warning[W0044 never-changed]: 'i' is never changed
+ --> perf_range_loops.Y:4:8
+  |
+4 |    for i in range(n) do: { s += i }
+  |        ^ only read
+  = help: write `for const i in ...`
+  = suggestion: make it const: `for const`
+4 ~    for const i in range(n) do: { s += i }
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> perf_range_loops.Y:12:8
+   |
+12 |    for i in range(lo, hi, 3) do: { acc += i }
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+12 ~    for const i in range(lo, hi, 3) do: { acc += i }
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> perf_range_loops.Y:18:8
+   |
+18 |    for i in range(10) do: {
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+18 ~    for const i in range(10) do: {
+
 warning[W0040 loop-variable-reassigned]: the loop variable 'i' is overwritten
   --> perf_range_loops.Y:27:7
    |
@@ -5,11 +32,83 @@ warning[W0040 loop-variable-reassigned]: the loop variable 'i' is overwritten
    |       ^
    = help: it is a copy of the element: the collection does not change and the next pass replaces the value; loop with `for @i in ...` to change the elements, or use another name
 
-warning: perf_range_loops.Y (1 warning)
+warning[W0044 never-changed]: 'j' is never changed
+  --> perf_range_loops.Y:32:11
+   |
+32 |       for j in range(i) do: { print(i, j, "") }
+   |           ^ only read
+   = help: write `for const j in ...`
+   = suggestion: make it const: `for const`
+32 ~       for const j in range(i) do: { print(i, j, "") }
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> perf_range_loops.Y:35:8
+   |
+35 |    let i = 100
+   |        ^ only read
+   = help: a variable that is only read can be `let const i = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const i`
+35 ~    let const i = 100
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> perf_range_loops.Y:36:8
+   |
+36 |    for i in range(2) do: { print(i, "") }
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+36 ~    for const i in range(2) do: { print(i, "") }
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> perf_range_loops.Y:42:8
+   |
+42 |    for k in range(3) do: { ok = ok and k < 5 }
+   |        ^ only read
+   = help: write `for const k in ...`
+   = suggestion: make it const: `for const`
+42 ~    for const k in range(3) do: { ok = ok and k < 5 }
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> perf_range_loops.Y:51:15
+   |
+51 |    try: { for k in range(0, 5, 0) do: { println(k) } } catch ValueError as e do: { println(e.message) }
+   |               ^ only read
+   = help: write `for const k in ...`
+   = suggestion: make it const: `for const`
+51 ~    try: { for const k in range(0, 5, 0) do: { println(k) } } catch ValueError as e do: { println(e.message) }
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> perf_range_loops.Y:53:15
+   |
+53 |    try: { for k in range(huge) do: { println(k) } } catch OverflowError as e do: { println(e.message) }
+   |               ^ only read
+   = help: write `for const k in ...`
+   = suggestion: make it const: `for const`
+53 ~    try: { for const k in range(huge) do: { println(k) } } catch OverflowError as e do: { println(e.message) }
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> perf_range_loops.Y:59:8
+   |
+59 |    for k in r do: { print(k, "") }
+   |        ^ only read
+   = help: write `for const k in ...`
+   = suggestion: make it const: `for const`
+59 ~    for const k in r do: { print(k, "") }
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> perf_range_loops.Y:61:8
+   |
+61 |    for k in range(2.5) do: { print(k, "") }
+   |        ^ only read
+   = help: write `for const k in ...`
+   = suggestion: make it const: `for const`
+61 ~    for const k in range(2.5) do: { print(k, "") }
+
+warning: perf_range_loops.Y (12 warnings)
 45 0 0
 26
 [10, 6, 2]
-1 7 
+1 5 7 
 100
 1 0 2 0 2 1 
 0 1 100
