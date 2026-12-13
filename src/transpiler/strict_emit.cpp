@@ -54,6 +54,15 @@ const SType *classOfType(TypeP t) { // the class a value of type t holds: `C` or
 }
 
 K kindOf(TypeP t);
+// a built-in (non-Warning) error type by name: the type of a parameter, a field or a variable that holds such an error (the VM's error object, a ys::Error)
+bool builtinErrType(const std::string &n) {
+	if (gUserClasses.count(n) || n == "Warning") return false;
+	for (const ErrorTypeInfo *e = findErrorType(n); e; e = e->parent[0] ? findErrorType(e->parent) : nullptr) {
+		if (std::string(e->name) == "Warning") return false;
+		if (std::string(e->name) == "Error") return true;
+	}
+	return false;
+}
 // a dict value that is a list of ints, floats, bools or strings is held as a shared cell (std::shared_ptr to the vector): `d[k].append(x)` changes the list the dict holds,
 // `let l: list[int] = d[k]` and a list argument copy it, a list literal or a store into a dict keeps the very list (probed: docs/strict-mode-log-s11.md)
 bool dictCell(TypeP vt) {
@@ -103,7 +112,7 @@ K kindOf(TypeP t) {
 	case TK::Bool: return K::B;
 	case TK::Str: return K::S;
 	case TK::None: return K::N;
-	case TK::Class: return t->name == "file" ? K::RG : classOfType(t) ? K::O : K::X; // S22: a FileStream handle is the VM's own FileObject held as a ys::V, like a range value
+	case TK::Class: return t->name == "file" ? K::RG : classOfType(t) ? K::O : builtinErrType(t->name) ? K::ER : K::X; // LT1: a built-in error held as a value (ys::Error) // S22: a FileStream handle is the VM's own FileObject held as a ys::V, like a range value
 	case TK::Union: if (strictFloatBeforeInt() && hasMember(t, TK::Int) && hasMember(t, TK::Float)) return K::X; // the VM stores an int as a float there (written order, S17)
 		return classOfType(t) ? K::O : optInner(t) ? K::P : isNumUnion(t) ? K::NM : (isScalarUnion(t) || isClassUnion(t)) ? K::U : K::X;
 	case TK::Enum: { auto it = gEnumKind.find(t->name); return it == gEnumKind.end() ? K::X : it->second; }
@@ -164,6 +173,7 @@ std::string cppT(TypeP t) {
 		return r + ">";
 	}
 	case K::NM: return "ys::Num";
+	case K::ER: return "ys::Error";
 	case K::RG: return "ys::V";
 	case K::U: { // one std::variant per union: the alternatives in the checker's fixed order (int | str and str | int are one type), None = std::monostate
 		std::string r = "std::variant<";
@@ -485,7 +495,7 @@ public:
 		return nullptr;
 	}
 	std::set<std::string> boxedNames; // names that appear where the VM shares a string or list with a list element
-	std::string cppK(K k, TypeP t) { return k == K::I && bigT(t) ? "ys::I" : (k == K::G || k == K::O || k == K::LO || k == K::P || k == K::D || k == K::T || k == K::SE || k == K::FN || k == K::NM || k == K::U || k == K::RG) ? cppT(t) : cppOf(k); }
+	std::string cppK(K k, TypeP t) { return k == K::I && bigT(t) ? "ys::I" : (k == K::G || k == K::O || k == K::LO || k == K::P || k == K::D || k == K::T || k == K::SE || k == K::FN || k == K::NM || k == K::U || k == K::RG || k == K::ER) ? cppT(t) : cppOf(k); }
 	std::set<std::string> redeclNames; // S23: names of references and of what they refer to: a `let` of the same name again in the same scope is a new variable (the reference keeps the old one)
 	VarInfo &declare(const std::string &n, K k, bool locked, int line, int col, TypeP ty = nullptr) {
 		if (scopes.back().count(n) && !redeclNames.count(n)) {
@@ -1689,7 +1699,7 @@ public:
 		for (LetStmt *l : allFields(ci)) {
 			K k = kindOf(l->sty);
 			if (bigT(l->sty)) unsup("bigint field (the VM locks such a field to int)", l->line, l->col);
-			if (!(k == K::I || k == K::F || k == K::B || k == K::S || k == K::LI || k == K::LF || k == K::LB || k == K::O || k == K::LO || k == K::G || k == K::P || k == K::U))
+			if (!(k == K::I || k == K::F || k == K::B || k == K::S || k == K::LI || k == K::LF || k == K::LB || k == K::O || k == K::LO || k == K::G || k == K::P || k == K::U || k == K::ER))
 				unsup("field of type " + l->sty->str(), l->line, l->col);
 			st += "    " + cppK(k, l->sty) + " f_" + l->name.substr(5) + "{};\n";
 		}
@@ -2525,23 +2535,6 @@ public:
 			return;
 		}
 		K k = kindOf(l->sty);
-		if (k == K::X && !global && l->value && l->sty && l->sty->k == TK::Class && !classes.count(l->sty->name) && isBuiltinErr(l->sty->name) && !isWarnName(l->sty->name) && !l->isConst && !errVars.count(l->name)) {
-			// LT1: a built-in error held in a variable (made here, or another such variable): the VM's error object, printed and thrown again
-			bool ctor = l->value->type == ExprType::CALL && static_cast<CallExpr *>(l->value)->res && static_cast<CallExpr *>(l->value)->res->kind == Resolved::Constructor;
-			bool copy = l->value->type == ExprType::VAR && errVars.count(static_cast<VarExpr *>(l->value)->name);
-			if (ctor || copy) {
-				Em v = ex(l->value);
-				if (v.k == K::ER) {
-					std::vector<std::string> lin = errLineage(ctor ? static_cast<CallExpr *>(l->value)->res->owner : l->sty->name);
-					if (ctor && std::find(lin.begin(), lin.end(), l->sty->name) == lin.end()) unsup("variable of another error type than its value", l->line, l->col);
-					if (copy) unsup("variable that copies an error variable", l->line, l->col);
-					VarInfo &vi = declare(l->name, K::X, false, l->line, l->col, l->sty);
-					errVars.insert(l->name);
-					out += ind(1) + "ys::Error " + vi.cpp + " = " + v.c + ";\n";
-					return;
-				}
-			}
-		}
 		if (k == K::X || k == K::N) unsup("variable type " + (l->sty ? l->sty->str() : std::string("?")), l->line, l->col);
 		if (!l->value) unsup("declaration without a value", l->line, l->col);
 		if (l->value->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(l->value)->mode == CopyMode::DEEP) { // `$@x` copies the value of x
@@ -3599,7 +3592,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 				out += I + "ys::throw_obj(" + o.c + ", " + std::to_string(t->line) + ", " + std::to_string(t->col) + ");\n";
 				return;
 			}
-			if (t->message && t->message->type == ExprType::CALL && static_cast<CallExpr *>(t->message)->res && static_cast<CallExpr *>(t->message)->res->kind == Resolved::Constructor && static_cast<CallExpr *>(t->message)->args.size() == 2) {
+			if (t->message && t->message->sty && t->message->sty->k == TK::Class && kindOf(t->message->sty) == K::ER && (t->message->type == ExprType::VAR || t->message->type == ExprType::GET || (t->message->type == ExprType::CALL && static_cast<CallExpr *>(t->message)->res && static_cast<CallExpr *>(t->message)->res->kind == Resolved::Constructor))) {
 				Em o = ex(t->message); // LT1: `throw ValueError("m", 42)`
 				if (o.k == K::ER) { out += I + "ys::throw_val(" + o.c + ", " + std::to_string(t->line) + ", " + std::to_string(t->col) + ");\n"; return; }
 			}
@@ -4497,8 +4490,8 @@ Em Emitter::ex0(Expr *e, bool discard) {
 	}
 	case ExprType::GET: {
 		auto *g = static_cast<GetExpr *>(e);
-		if (g->object->type == ExprType::VAR && errVars.count(static_cast<VarExpr *>(g->object)->name)) {
-			std::string base = "v_" + static_cast<VarExpr *>(g->object)->name;
+		if ((g->object->type == ExprType::VAR && errVars.count(static_cast<VarExpr *>(g->object)->name)) || (g->object->sty && g->object->sty->k == TK::Class && kindOf(g->object->sty) == K::ER && (g->object->type == ExprType::VAR || g->object->type == ExprType::GET))) {
+			std::string base = g->object->type == ExprType::VAR && errVars.count(static_cast<VarExpr *>(g->object)->name) ? "v_" + static_cast<VarExpr *>(g->object)->name : "(" + ex(g->object).c + ")";
 			if (g->name == "message") return Em{base + ".message()", K::S};
 			if (g->name == "code") return Em{"ys::mk(" + base + ".code())", K::I, true};
 			if (g->name == "line") return Em{"(long long)" + base + ".line()", K::I};
@@ -4547,7 +4540,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			}
 			if (g->object->sty && classOfType(g->object->sty)) {
 				K fk = kindOf(e->sty);
-				if (!(fk == K::I || fk == K::F || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::O || fk == K::LO || fk == K::G || fk == K::P || fk == K::U)) unsup("field of type " + (e->sty ? e->sty->str() : std::string("?")), e->line, e->col);
+				if (!(fk == K::I || fk == K::F || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::O || fk == K::LO || fk == K::G || fk == K::P || fk == K::U || fk == K::ER)) unsup("field of type " + (e->sty ? e->sty->str() : std::string("?")), e->line, e->col);
 				return Em{guardObj(g->object, 'g', g->name, g->line, g->col) + "->f_" + g->name, fk, false, e->sty};
 			}
 		unsup("attribute ." + g->name, e->line, e->col);

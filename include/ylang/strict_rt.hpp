@@ -846,6 +846,8 @@ template <class T, class U> inline bool oeq(const sp<T> &a, const sp<U> &b) {
 	return a->ys_ideq(*b);
 }
 template <class T> inline bool feq(const T &a, const T &b) { return a == b; }
+// LT1: an error held in a field is compared by its type, message, code and position (probed: the same message at another line is different)
+inline bool feq(const Error &a, const Error &b) { return a.type() == b.type() && a.message() == b.message() && a.code() == b.code() && a.line() == b.line() && a.col() == b.col(); }
 template <class T> inline bool feq(const sp<T> &a, const sp<T> &b) { return oeq(a, b); }
 template <class T> inline std::enable_if_t<std::is_base_of<Obj, T>::value, bool> feq(const std::vector<sp<T>> &a, const std::vector<sp<T>> &b) {
 	if (a.size() != b.size()) return false;
