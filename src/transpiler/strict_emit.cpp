@@ -999,6 +999,16 @@ public:
 		o += I + "_memo.put(_key, " + (bigT(retTy) ? "ys::Num(ys::clone(_r))" : "_r") + ");\n" + I + "return _r;\n";
 		return o;
 	}
+	static bool plainParamElem(const FuncStmt *f, Expr *v) {
+		if (v->type != ExprType::INDEX) return false;
+		auto *ix = static_cast<IndexExpr *>(v);
+		if (ix->base->type != ExprType::VAR || ix->index->type == ExprType::RANGE || ix->index->type == ExprType::SLICE) return false;
+		for (auto &p : f->params) if (p.name == static_cast<VarExpr *>(ix->base)->name) {
+			K k = kindOf(p.sty);
+			return p.mode != CopyMode::REF && !p.isVariadic && !p.isKwargs && (k == K::LI || k == K::LF || k == K::LB) && !bigT(p.sty);
+		}
+		return false;
+	}
 	void prepFn(FnInfo &fi) {
 		FuncStmt *f = fi.f;
 		if (f->isCached) checkCached(f->params, f->retSty, !!fi.cls, f->line, f->col);
@@ -1012,6 +1022,7 @@ public:
 				bool isP = false;
 				if (v->type == ExprType::VAR) for (auto &p : f->params) if (p.name == static_cast<VarExpr *>(v)->name && p.mode == CopyMode::REF) isP = true;
 				if (isP) paramRet = true;
+				else if (plainParamElem(f, v)) {} // S25: `return @p[i]` of a by-value list parameter: the element of the callee's own copy, returned as a value
 				else if (v->type != ExprType::VAR && (f->returnsRef || at)) other = true;
 			}, [](Expr *) {});
 			if ((f->returnsRef || atRet) && !fi.cls && !f->isCached && !paramRet) { // S24
@@ -3128,6 +3139,11 @@ public:
 			VarInfo *rv = rx->type == ExprType::VAR ? find(static_cast<VarExpr *>(rx)->name) : nullptr;
 			bool refParam = false;
 			if (rv) for (auto &p : cur->f->params) if (p.name == static_cast<VarExpr *>(rx)->name && p.mode == CopyMode::REF) refParam = true;
+			if (rx->type == ExprType::INDEX && plainParamElem(cur->f, rx) && !cur->retRef && cur->retElem < 0) { // S25: the element of a by-value list parameter, as a value
+				Sink sk2{"ys::S_RETURN", cur->f->name, s->line, s->col};
+				emitJump('r', I, out, convE(rx, cur->ret, sk2, cur->retTy), s->line, s->col);
+				return;
+			}
 			if (refParam && cur->retRef && fins.empty() && rv->k == cur->ret && !rv->boxed && !rv->dyn && cppK(rv->k, rv->ty) == cppK(cur->ret, cur->retTy)) { out += I + "return " + rv->cpp + ";\n"; return; }
 			if (!rv || rv->global || rv->isAlias || refParam || !rv->aliasOk || !fins.empty()) unsup("function returning a reference", s->line, s->col);
 			out += I + "ys::raise(\"OwnershipError\", \"Cannot return a reference to a local variable\", " + std::to_string(s->line) + ", " + std::to_string(s->col) + ");\n";
