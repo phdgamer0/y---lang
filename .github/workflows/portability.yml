@@ -85,7 +85,7 @@ jobs:
         if: failure() && matrix.name == 'windows-msys2'
         run: |
           set +e
-          python3 scripts/transpile_check.py --ymm build/release/ymm.exe --expected tests/transpile 2>&1 | grep "NOT PASSING" | cut -c1-330 | head -40
+          python3 scripts/transpile_check.py --ymm build/release/ymm.exe --expected --json /tmp/t.json tests/transpile > /dev/null 2>&1; python3 -c "import json;r=json.load(open(\"/tmp/t.json\"));r=r if isinstance(r,list) else r.get(\"programs\",r);[print(x[\"path\"].split(\"/\")[-1],x[\"class\"],x[\"reason\"],str(x[\"detail\"])[:260]) for x in r if x[\"class\"] not in (\"pass\",\"module\")]" | head -30
           ls build/release
           mkdir -p dbg && cd dbg
           cp ../tests/strict/native/asserts.ymm . && ../build/release/ymm.exe --emit-cpp asserts.ymm -o asserts.cpp 2>&1 | tail -1
