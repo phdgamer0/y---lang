@@ -3934,6 +3934,19 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		if (tg->type == ExprType::INDEX) {
 			auto *ix = static_cast<IndexExpr *>(tg);
 			Em base = ex(ix->base);
+			if (ix->index->type == ExprType::RANGE && a->op == TokenType::ASSIGN && (base.k == K::LI || base.k == K::LF || base.k == K::LB) && ix->base->type == ExprType::VAR && loops.empty()) {
+				// LT2: `xs[a..b] = ys` / `xs[a...b] = ys` with literal non-negative bounds on a local list of scalars: the elements [a, b) (clamped to the length; an empty or
+				// reversed span inserts at a) are replaced by those of ys (probed: negative bounds and a step behave otherwise and stay refused)
+				auto *r = static_cast<RangeExpr *>(ix->index);
+				VarInfo *lv = find(static_cast<VarExpr *>(ix->base)->name);
+				auto lit = [](Expr *x) { return x && x->type == ExprType::NUMBER && !static_cast<NumberExpr *>(x)->isFloat && static_cast<NumberExpr *>(x)->val >= 0 && static_cast<NumberExpr *>(x)->val < 1e12; };
+				Em rhs = ex(a->value);
+				if (!r->step && r->startInclusive && lit(r->start) && lit(r->end) && rhs.k == base.k && lv && !lv->global && lv->gcnt.empty() && !lv->isAlias && !lv->eref && !lv->refElem && !lv->viaRef && !lv->constRef && !constNames.count(static_cast<VarExpr *>(ix->base)->name)) {
+					long long S = (long long)static_cast<NumberExpr *>(r->start)->val, E = (long long)static_cast<NumberExpr *>(r->end)->val + (r->endInclusive ? 1 : 0);
+					out += I + "ys::splice(" + base.c + ", " + std::to_string(S) + ", " + std::to_string(E) + ", " + rhs.c + ");\n";
+					return;
+				}
+			}
 			if (ix->index->type == ExprType::RANGE || ix->index->type == ExprType::SLICE) unsup("slice assignment", a->line, a->col);
 			if (base.k == K::O) { // `obj[i] = v` runs __put__(i, v): the object, the index, then the value (probed: docs/strict-mode-log-s11.md)
 				const SType *ct = classOfType(ix->base->sty);

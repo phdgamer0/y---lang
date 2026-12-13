@@ -1,0 +1,38 @@
+warning[W0042 negative-step-range]: this range is empty
+  --> lt2_slice_assign.Y:11:6
+   |
+11 |    b[0..0] = [9]
+   |      ^
+   = help: an exclusive range with equal bounds is always empty; use 0...0 to include the value
+
+warning[W0042 negative-step-range]: this range is empty
+  --> lt2_slice_assign.Y:15:6
+   |
+15 |    b[4..2] = [6, 6]
+   |      ^
+   = help: a range counts upwards: 4 to 2 holds nothing; swap the bounds, or count down with range(4, 2, -1)
+
+warning[W0042 negative-step-range]: this range is empty
+  --> lt2_slice_assign.Y:19:6
+   |
+19 |    b[5..5] = [1, 2]
+   |      ^
+   = help: an exclusive range with equal bounds is always empty; use 5...5 to include the value
+
+warning: lt2_slice_assign.Y (3 warnings)
+[7, 3, 4, 5]
+[7, 5]
+[7, 8, 9, 10, 11, 12]
+[9, 1, 2, 3, 4, 5]
+[9, 1, 2, 0]
+[9, 1, 2, 0, 6, 6]
+[1]
+[1, 1, 2]
+[1, 1, 2, 3]
+[1, 2, 3]
+[1, 1, 2, 3, 3]
+[1.5, 9.5, 8.5, 3.5]
+[false, true]
+[1, 4, 5] 3
+Program finished successfully in X seconds with code 0
+rc=0

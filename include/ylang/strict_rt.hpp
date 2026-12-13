@@ -735,6 +735,14 @@ template <class R, class... A, size_t... Ix> inline V vfn_call(const Fn<R(A...)>
 }
 template <class R, class... A> inline V vfn(const Fn<R(A...)> &fn) { return V::native([fn](const std::vector<V> &a) -> V { return vfn_call(fn, a, std::index_sequence_for<A...>{}); }); }
 template <class T> inline std::string fmt_g(const T &x) { return V::str(vof(x)); }
+// `xs[s..e] = r` (LT2): the elements [s, e) clamped to the length, an empty or reversed span inserts at s, are replaced by those of r
+template <class T> inline void splice(std::vector<T> &v, size_t s, size_t e, std::vector<T> r) {
+	s = std::min(s, v.size());
+	e = std::min(e, v.size());
+	if (e < s) e = s;
+	v.erase(v.begin() + s, v.begin() + e);
+	v.insert(v.begin() + s, r.begin(), r.end());
+}
 template <class T> inline T list_pop(std::vector<T> &v, int line, int col) {
 	if (__builtin_expect(v.empty(), 0)) {
 		V r = V::newlist();
