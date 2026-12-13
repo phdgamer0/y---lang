@@ -49,7 +49,8 @@ jobs:
             git diffutils python
 
       - name: Configure (fresh clone)
-        run: cmake -S . -B b -GNinja -DCMAKE_BUILD_TYPE=Release
+        # Windows: no LTO, each native test links the static core library and LTO makes that link take minutes
+        run: cmake -S . -B b -GNinja -DCMAKE_BUILD_TYPE=Release ${{ matrix.name == 'windows-msys2' && '-DYLANG_LTO=OFF' || '' }}
 
       - name: Build ymm
         run: cmake --build b --target ymm --parallel 4 -- -k 0
