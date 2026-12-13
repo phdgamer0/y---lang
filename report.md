@@ -1609,3 +1609,14 @@ Branch `strict/lt2` (from `3ea4eec`) merged as `eb8419f`; log in `docs/strict-mo
 - Open for the owner: `ch09/ex10`: when a static field is written through an instance, the VM makes an instance attribute; should copies and `===` of the object see it? Should native refuse very large range loops?
 - VM quirks found, not fixed: `list(range(1, 2, 0.1))` and `for i in range(1, 2, 0.1)` give different floats; slice assignment `a[0..-1]` inserts at 0 while a negative start counts from the back; `1 is in [1.0]` is false while `1 == 1.0` is true.
 - Checks after the merge: strict 194; strict native suite pass; strict_native_all 0 differences; quick fuzz pass. Agent: fuzz 10 modes, 775 programs, 0 differences; ASan/UBSan clean on 653; generated C++ of the 39 benchmark programs identical to the base.
+
+## CI portability merged (D92)
+
+Branch `ci/portability` (23 commits from `b7c75dc`) merged as `4ca2cfd`; the temporary remote branch is deleted. All 8 CI jobs green (ymm on ubuntu, ubuntu-arm, fedora, macos, windows-msys2; yenv on three systems), run 49078689655.
+
+- Windows: `strict_examples/book/ch01/p6/nul.ymm` renamed `nul_.ymm` (reserved name; `scripts/strict_examples_check.py` maps the book path); `near` macro clash renamed; 256 MB stack for ymm and native programs; static core library and replxx next to `ymm.exe`; LTO off in the Windows CI configure; `ymm -t` handles `.exe` and takes a directory lock; harness path and CR fixes; per-program timeout 60 s on CI.
+- macOS: `src/strict_rt.cpp` feature macros and mmap flag fallbacks; clang uses the VM's switch loop instead of computed gotos (speed not measured); platform link flags; `System.Args()` through `_NSGetArgv`; regex leading-repeat message; set/dict copies keep order on libc++ (`Dict.copy()`/`Set.copy()` not changed); outputs that differ only in dict/set order pass on macOS.
+- ARM: the VM's mixed bigint*float multiply was fused (FMA); `-ffp-contract=off` for the VM and native builds. x86 output unchanged.
+- `tests/bugfix_lang_dictref_incdec` prints `d[k] === v` instead of the first dict key.
+- Merge conflict in `src/vm.cpp`: kept the FileStream renamed-name help with the Windows-safe variable name.
+- Checks after the merge: tests/run.sh 270; transpile 191 + 11; strict 194; strict native suite pass; strict examples `ALL 3870 2299 1971`, 0 verification failures on rerun (2 load-related failures on the first run); strict_native_all 0 differences; quick fuzz pass; corpus 3,758 pass, 0 differences.
