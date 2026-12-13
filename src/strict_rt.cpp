@@ -725,8 +725,17 @@ V get_mod(const char *mod, const char *name) {
 	GUARD(0, 0, {
 		Boot &b = boot();
 		auto scratch = std::make_shared<Env>();
-		b.interp.resolveImport(mod, {}, scratch);
-		Value m = scratch->get(mod);
+		std::string full = mod, top = full.substr(0, full.find('.'));
+		b.interp.resolveImport(top, {}, scratch);
+		Value m = scratch->get(top);
+		for (size_t at = top.size(); at < full.size() && m.type == ValueType::CLASS;) { // `FileStream.Direction`: a library enum nested in a module
+			size_t nx = full.find('.', at + 1);
+			auto &sf = static_cast<ClassObject *>(m.ref.get())->staticFields;
+			auto nit = sf.find(full.substr(at + 1, nx == std::string::npos ? nx : nx - at - 1));
+			if (nit == sf.end()) break;
+			m = nit->second;
+			at = nx == std::string::npos ? full.size() : nx;
+		}
 		if (m.type == ValueType::CLASS) {
 			auto *cls = static_cast<ClassObject *>(m.ref.get());
 			auto it = cls->staticFields.find(name);

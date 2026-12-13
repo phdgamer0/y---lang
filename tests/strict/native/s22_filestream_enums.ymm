@@ -1,0 +1,25 @@
+#mode=strict
+import FileStream
+import Os
+
+define function main() -> None: {
+   let const dir := "s22_fs_enums"
+   Os.MkDir(dir)
+   let const path := dir + "/e.txt"
+   let const w: int = FileStream.Direction.WRITE
+   let const f := FileStream.open(path, FileStream.Direction.WRITE, FileStream.Direction.CREATE, FileStream.Direction.TRUNCATE)
+   f.write("one\n")
+   f.close()
+   let const g := FileStream.open(path, FileStream.Direction.READ_WRITE, FileStream.Direction.APPEND)
+   g.write("two\n")
+   g.rewind()
+   println(g.read())
+   g.seek(1, FileStream.Whence.START)
+   println(g.tell(), FileStream.Whence.CURRENT, FileStream.Whence.END)
+   g.close()
+   let const b := FileStream.open(path, FileStream.Direction.READ, FileStream.Mode.BINARY)
+   println(b.is_binary(), b.read_bytes(3))
+   b.close()
+   println(w, FileStream.Mode.TEXT, FileStream.Mode.BINARY, FileStream.Direction.APPEND)
+   Os.RmDir(dir, true)
+}
