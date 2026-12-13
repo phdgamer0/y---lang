@@ -141,6 +141,7 @@ struct ASTCleaner {
 // Runs the top-level code, then main() if the program defines one. Shared by .ymm, .ymc and .yb.
 static void runProgram(Chunk &chunk, VM &vm, const std::vector<std::string> &scriptArgs) {
 	auto start = std::chrono::steady_clock::now();
+	g_scriptArgs = scriptArgs;
 	// an error escaping the program still gets the survivors destroyed (the VM is still alive here)
 	struct CrashGuard {
 		~CrashGuard() {

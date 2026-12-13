@@ -1815,6 +1815,7 @@ struct OperandTypeError : std::runtime_error {
 [[noreturn]] void throwOpError(const std::runtime_error &e, int line, int col);
 void requireOrderable(const Value &a, const Value &b, int line, int col);
 void printWarning(const LangError &w); // a Warning: thrown if an enclosing try catches it, else printed and execution continues
+extern std::vector<std::string> g_scriptArgs; // System.Args(): the script path and the words after it (set by ymm; empty in a native program)
 void runExitDestructors(); // program end: __destruct__ of every object still alive, oldest first
 bool warningCaught(const LangError &w); // does a try anywhere on the call stack catch it?
 long long rangeLength(const RangeObject *r);

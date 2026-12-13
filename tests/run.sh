@@ -212,6 +212,15 @@ if [ $update = 0 ]; then
 	fi
 fi
 
+# rulings of 2026-12-14 that need a command line or separate streams (System.Args, input, warnings on stderr)
+if [ $update = 0 ]; then
+	if r2_out="$(bash "$here/rulings2_shell.sh" "$ymm" 2>&1)"; then
+		pass=$((pass + 1))
+	else
+		echo "FAIL rulings2_shell:"; echo "$r2_out" | grep -v '^ok' | tail -15; fail=$((fail + 1))
+	fi
+fi
+
 # the example programs: each one exits 0, prints no warnings and matches its .expected file
 if [ $update = 0 ]; then
 	if examples_out="$(bash "$here/../example programs/run_examples.sh" "$ymm" 2>&1)"; then

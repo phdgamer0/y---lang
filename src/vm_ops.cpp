@@ -296,6 +296,7 @@ InstanceObject::~InstanceObject() {
 	depth--;
 }
 
+std::vector<std::string> g_scriptArgs;
 void runExitDestructors() {
 	for (int round = 0; round < 100; round++) { // a destructor may create more destructible objects: they get their turn too
 		std::vector<std::pair<unsigned long long, std::shared_ptr<InstanceObject>>> live;
