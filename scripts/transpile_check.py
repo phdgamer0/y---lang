@@ -385,7 +385,6 @@ def expected_view(s):
         if skip:
             skip = l != ""
             continue
-        if re.match(r"(Deprecation|Runtime)Warning: ", l): continue  # LT1: the VM's plain warning line goes to stderr, a native run keeps stdout and stderr apart
         if l.startswith("warning: ") or l.startswith("Program finished") or re.match(r" *[0-9]* \|", l) or re.match(r" *--> ", l):
             continue
         if l.startswith("error["):

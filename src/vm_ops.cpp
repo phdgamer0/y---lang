@@ -1242,11 +1242,17 @@ bool warningCaught(const LangError &w) {
 	return false;
 }
 
-void printWarning(const LangError &w) {
-	if (warningCaught(w))
-		throw w;
-	bool color = isatty(fileno(stderr)) && !std::getenv("NO_COLOR"); // plain when piped, like every other diagnostic
-	std::cerr << (color ? "\033[1;36m" : "") << w.type << ": " << w.message << (color ? "\033[0m\n" : "\n");
+void printWarning(const LangError &w0) {
+	if (warningCaught(w0))
+		throw w0;
+	LangError w = w0;
+	if (w.line == 0 && g_warnLine > 0) { // a warning raised below the VM loop: the position of the operation that ran
+		w.line = g_warnLine;
+		w.col = g_warnCol;
+	}
+	// ruling 13 (2026-12-14): every run-time warning goes through the diagnostic renderer on stderr, like `throw Warning`
+	std::cout.flush();
+	renderDiagnostic(std::cerr, toDiagnostic(w, true), diagSourceText, diagSourceName);
 }
 
 void checkRangeBounds(const Value &a, const Value &b, const Value &c, int line, int col) {
@@ -1355,6 +1361,12 @@ Value floorToInt(double q) {
 	return Value::BigInt((q < 0 ? "-" : "") + ss.str());
 }
 
+int g_warnLine = 0, g_warnCol = 0; // where the VM is, for a warning raised below it with no position of its own (printWarning)
+Value EvaluateConstBinaryAt(int line, int col, TokenType op, const Value &a, const Value &b) {
+	g_warnLine = line;
+	g_warnCol = col;
+	return EvaluateConstBinary(op, a, b);
+}
 Value EvaluateConstBinary(TokenType op, const Value &a0, const Value &b0) {
 	const Value *pa = &a0, *pb = &b0;
 	// operands like `@a + 1`: operate on the referenced value, not the reference

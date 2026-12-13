@@ -676,7 +676,7 @@ void VM::run(Chunk &chunk) {
 			return;
 		}
 		try {
-			stack.push_back(EvaluateConstBinary(inc ? TokenType::PLUS : TokenType::MINUS, v, one));
+			stack.push_back(EvaluateConstBinaryAt(line, col, inc ? TokenType::PLUS : TokenType::MINUS, v, one));
 		} catch (const std::runtime_error &e) {
 			throwOpError(e, line, col);
 		}
@@ -2238,7 +2238,7 @@ void VM::run(Chunk &chunk) {
 						} else { // same as `x += 1`: BigInt on overflow, string concatenation, errors for the rest
 							Value r;
 							try {
-								{ Value one1 = Value::Int(1); one1.fw = 0x40; r = EvaluateConstBinary(TokenType::PLUS, *target, one1); }
+								{ Value one1 = Value::Int(1); one1.fw = 0x40; r = EvaluateConstBinaryAt(line, col, TokenType::PLUS, *target, one1); }
 							} catch (const std::runtime_error &e) {
 								throwOpError(e, line, col);
 							}
@@ -2523,7 +2523,7 @@ void VM::run(Chunk &chunk) {
 						Value a = pop();
 						if (!invokeBinaryDunder(a, b, "__plus__", "__r_plus__", line, col)) {
 							try {
-								stack.push_back(EvaluateConstBinary(TokenType::PLUS, a, b));
+								stack.push_back(EvaluateConstBinaryAt(line, col, TokenType::PLUS, a, b));
 							} catch (const std::runtime_error &e) {
 								throwOpError(e, line, col);
 							}
@@ -2576,7 +2576,7 @@ void VM::run(Chunk &chunk) {
 						Value a = pop();
 						if (!invokeBinaryDunder(a, b, "__minus__", "__r_minus__", line, col)) {
 							try {
-								stack.push_back(EvaluateConstBinary(TokenType::MINUS, a, b));
+								stack.push_back(EvaluateConstBinaryAt(line, col, TokenType::MINUS, a, b));
 							} catch (const std::runtime_error &e) {
 								throwOpError(e, line, col);
 							}
@@ -2607,7 +2607,7 @@ void VM::run(Chunk &chunk) {
 						Value a = pop();
 						if (!invokeBinaryDunder(a, b, "__divide__", "__r_divide__", line, col)) {
 							try {
-								stack.push_back(EvaluateConstBinary(TokenType::SLASH, a, b));
+								stack.push_back(EvaluateConstBinaryAt(line, col, TokenType::SLASH, a, b));
 							} catch (const std::runtime_error &e) {
 								throwOpError(e, line, col);
 							}
@@ -2725,7 +2725,7 @@ void VM::run(Chunk &chunk) {
 								}
 							} else {
 								try {
-									stack.push_back(EvaluateConstBinary(TokenType::STAR, a, b));
+									stack.push_back(EvaluateConstBinaryAt(line, col, TokenType::STAR, a, b));
 								} catch (const std::runtime_error &e) {
 									throwOpError(e, line, col);
 								}
@@ -2757,7 +2757,7 @@ void VM::run(Chunk &chunk) {
 						Value a = pop();
 						if (!invokeBinaryDunder(a, b, "__int_divide__", "__r_int_divide__", line, col)) {
 							try {
-								stack.push_back(EvaluateConstBinary(TokenType::FLOOR_DIV, a, b));
+								stack.push_back(EvaluateConstBinaryAt(line, col, TokenType::FLOOR_DIV, a, b));
 							} catch (const std::runtime_error &e) {
 								throwOpError(e, line, col);
 							}
@@ -2799,7 +2799,7 @@ void VM::run(Chunk &chunk) {
 						Value a = pop();
 						if (!invokeBinaryDunder(a, b, "__modulo__", "__r_modulo__", line, col)) {
 							try {
-								stack.push_back(EvaluateConstBinary(TokenType::MOD, a, b));
+								stack.push_back(EvaluateConstBinaryAt(line, col, TokenType::MOD, a, b));
 							} catch (const std::runtime_error &e) {
 								throwOpError(e, line, col);
 							}
@@ -2830,7 +2830,7 @@ void VM::run(Chunk &chunk) {
 						Value a = pop();
 						if (!invokeBinaryDunder(a, b, "__power__", "__r_power__", line, col)) {
 							try {
-								stack.push_back(EvaluateConstBinary(TokenType::POW, a, b));
+								stack.push_back(EvaluateConstBinaryAt(line, col, TokenType::POW, a, b));
 							} catch (const std::runtime_error &e) {
 								throwOpError(e, line, col);
 							}
@@ -2844,7 +2844,7 @@ void VM::run(Chunk &chunk) {
 						Value a = pop();
 						if (!invokeBinaryDunder(a, b, "__bit_and__", "__r_bit_and__", line, col)) {
 							try {
-								stack.push_back(EvaluateConstBinary(TokenType::BITWISE_AND, a, b));
+								stack.push_back(EvaluateConstBinaryAt(line, col, TokenType::BITWISE_AND, a, b));
 							} catch (const std::runtime_error &e) {
 								throwOpError(e, line, col);
 							}
@@ -2858,7 +2858,7 @@ void VM::run(Chunk &chunk) {
 						Value a = pop();
 						if (!invokeBinaryDunder(a, b, "__bit_or__", "__r_bit_or__", line, col)) {
 							try {
-								stack.push_back(EvaluateConstBinary(TokenType::BITWISE_OR, a, b));
+								stack.push_back(EvaluateConstBinaryAt(line, col, TokenType::BITWISE_OR, a, b));
 							} catch (const std::runtime_error &e) {
 								throwOpError(e, line, col);
 							}
@@ -2872,7 +2872,7 @@ void VM::run(Chunk &chunk) {
 						Value a = pop();
 						if (!invokeBinaryDunder(a, b, "__bit_xor__", "__r_bit_xor__", line, col)) {
 							try {
-								stack.push_back(EvaluateConstBinary(TokenType::BITWISE_XOR, a, b));
+								stack.push_back(EvaluateConstBinaryAt(line, col, TokenType::BITWISE_XOR, a, b));
 							} catch (const std::runtime_error &e) {
 								throwOpError(e, line, col);
 							}
@@ -2886,7 +2886,7 @@ void VM::run(Chunk &chunk) {
 						Value a = pop();
 						if (!invokeBinaryDunder(a, b, "__bit_shl__", "__r_bit_shl__", line, col)) {
 							try {
-								stack.push_back(EvaluateConstBinary(TokenType::BITWISE_SHL, a, b));
+								stack.push_back(EvaluateConstBinaryAt(line, col, TokenType::BITWISE_SHL, a, b));
 							} catch (const std::runtime_error &e) {
 								throwOpError(e, line, col);
 							}
@@ -2900,7 +2900,7 @@ void VM::run(Chunk &chunk) {
 						Value a = pop();
 						if (!invokeBinaryDunder(a, b, "__bit_shr__", "__r_bit_shr__", line, col)) {
 							try {
-								stack.push_back(EvaluateConstBinary(TokenType::BITWISE_SHR, a, b));
+								stack.push_back(EvaluateConstBinaryAt(line, col, TokenType::BITWISE_SHR, a, b));
 							} catch (const std::runtime_error &e) {
 								throwOpError(e, line, col);
 							}
@@ -3188,7 +3188,7 @@ void VM::run(Chunk &chunk) {
 						} else if (v.type == ValueType::BOOL) {
 							stack.push_back(Value::Int(~(long long)v.bVal)); // a bool is 0/1, as in the binary bitwise operators
 						} else if (v.type == ValueType::BIGINT) {
-							stack.push_back(EvaluateConstBinary(TokenType::MINUS, Value::Int(-1), v)); // ~v == -1 - v
+							stack.push_back(EvaluateConstBinaryAt(line, col, TokenType::MINUS, Value::Int(-1), v)); // ~v == -1 - v
 						} else if (v.type == ValueType::FIXED) {
 							try {
 								stack.push_back(fixedBitNot(v));
@@ -4834,7 +4834,7 @@ void VM::run(Chunk &chunk) {
 						} else { // overflow into BigInt, mixed types: same result as `x = x op e`, then the lock check
 							Value v;
 							try {
-								v = EvaluateConstBinary(kind == 0 ? TokenType::PLUS : kind == 1 ? TokenType::MINUS : TokenType::STAR, *t, r);
+								v = EvaluateConstBinaryAt(line, col, kind == 0 ? TokenType::PLUS : kind == 1 ? TokenType::MINUS : TokenType::STAR, *t, r);
 							} catch (const std::runtime_error &e) {
 								throwOpError(e, line, col);
 							}

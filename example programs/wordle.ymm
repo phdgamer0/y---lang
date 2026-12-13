@@ -61,12 +61,13 @@ define function Draw_chances(max_chances:int(), const Word:string(), place_holde
 	println(bot_edge)
 }
 
-~ Reads one guess. When stdin is closed (an unattended run) input() gives None;
+~ Reads one guess. When stdin is closed (an unattended run) input() raises EOFError;
 ~ we treat that as "q" so the program quits instead of crashing.
 define function ask(const chances:int()):{
-	let answer = input(f"chances: {chances}\nenter the 5 letter word to play or q to exit: ", string())
-	if answer is None: return "q"
-	return answer.lower()
+	try: {
+		let answer = input(f"chances: {chances}\nenter the 5 letter word to play or q to exit: ", string())
+		return answer.lower()
+	} catch EOFError do: { return "q" }
 }
 
 define function main():{
@@ -131,6 +132,8 @@ define function main():{
 			gameOver = true
 		}
 		
-		if gameOver: input("Press Enter to play again...", string())
+		if gameOver: {
+			try: { input("Press Enter to play again...", string()) } catch EOFError do: { println() }
+		}
 	}
 }

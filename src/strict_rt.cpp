@@ -120,10 +120,12 @@ void warn_or_raise(const char *type, const std::string &msg, int line, int col) 
 	std::cout.flush();
 	renderDiagnostic(std::cerr, toDiagnostic(le, true), "", gCurFile ? gCurFile : "program.ymm");
 }
-void warn_plain(const char *type, const std::string &msg) {
+void warn_plain(const char *type, const std::string &msg, int line, int col) {
+	// ruling 13: the diagnostic renderer, like every other run-time warning
+	LangError le = makeError(type, msg, line, col);
+	if (gCurFile) le.file = gCurFile;
 	std::cout.flush();
-	bool color = isatty(fileno(stderr)) && !std::getenv("NO_COLOR");
-	std::cerr << (color ? "\033[1;36m" : "") << type << ": " << msg << (color ? "\033[0m\n" : "\n");
+	renderDiagnostic(std::cerr, toDiagnostic(le, true), "", gCurFile ? gCurFile : "program.ymm");
 }
 [[noreturn]] void raise_none_get(const char *name, int line, int col) { raise("AttributeError", std::string("Cannot read property '") + name + "' of None", line, col); }
 [[noreturn]] void raise_none_call(const char *name, int line, int col) { raise("AttributeError", std::string("None() has no method '") + name + "'", line, col); }

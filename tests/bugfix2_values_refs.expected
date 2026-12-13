@@ -59,9 +59,19 @@ Cannot loop over the keys of a dictionary by reference
 Key zz is not in the dictionary
 caught Using a value smaller than the length of the container might cause loss of data...
 [1, 2]
-DeprecationWarning: Using a value smaller than the length of the container might cause loss of data...
+warning[E0063 DeprecationWarning]: Using a value smaller than the length of the container might cause loss of data...
+  --> bugfix2_values_refs.Y:46:6
+   |
+46 |    l2.resize(2)
+   |      ^
+
 [1, 2]
-RuntimeWarning: reserve() has no effect: the container already has at least the requested capacity
+warning[E0064 RuntimeWarning]: reserve() has no effect: the container already has at least the requested capacity
+  --> bugfix2_values_refs.Y:48:6
+   |
+48 |    l2.reserve(1)
+   |      ^
+
 Argument 'a' given twice
 Argument 'a' given twice (by position and by keyword)
 Unknown keyword argument 'depth' for 'box'

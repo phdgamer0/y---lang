@@ -1821,6 +1821,8 @@ bool warningCaught(const LangError &w); // does a try anywhere on the call stack
 long long rangeLength(const RangeObject *r);
 void checkRangeBounds(const Value &a, const Value &b, const Value &c, int line, int col); // numbers only, integers up to 2**53
 Value EvaluateConstBinary(TokenType op, const Value &a, const Value &b);
+extern int g_warnLine, g_warnCol; // the position of the VM operation that is running (for warnings raised below it)
+Value EvaluateConstBinaryAt(int line, int col, TokenType op, const Value &a, const Value &b);
 // ------------ AST WALKER -------------
 struct Interpreter {
 	std::shared_ptr<Env> env;
