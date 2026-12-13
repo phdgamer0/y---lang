@@ -1,0 +1,23 @@
+warning[W0044 never-changed]: 'l' is never changed
+  --> s25_error_is_name.Y:27:11
+   |
+27 |       let l : list[int] = []
+   |           ^ only read
+   = help: a variable that is only read can be `let const l = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const l`
+27 ~       let const l : list[int] = []
+
+warning: s25_error_is_name.Y (1 warning)
+DiskFull
+true
+true true true true
+DiskFull
+true
+true
+true
+false
+true
+IndexError
+true IndexError
+Program finished successfully in X seconds with code 0
+rc=0

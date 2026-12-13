@@ -4329,6 +4329,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			if (g->name == "code") return Em{"ys::mk(" + base + ".code())", K::I, true};
 			if (g->name == "line") return Em{"(long long)" + base + ".line()", K::I};
 			if (g->name == "col") return Em{"(long long)" + base + ".col()", K::I};
+			if (g->name == "__class_name__") return Em{base + ".type()", K::S};
 			unsup("error attribute ." + g->name, e->line, e->col);
 		}
 		if (g->object->type == ExprType::VAR && g->object->sty && g->object->sty->k == TK::ClassObj && g->name == "code" && !classes.count(static_cast<VarExpr *>(g->object)->name) && !enumMembers.count(static_cast<VarExpr *>(g->object)->name) && findErrorType(static_cast<VarExpr *>(g->object)->name))
@@ -4348,6 +4349,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 				unsup("enum member " + g->name, e->line, e->col);
 			}
 			if (g->name == "__class_name__" && g->object->sty && classOfType(g->object->sty)) return Em{"std::string(" + guardObj(g->object, 'g', g->name, g->line, g->col) + "->ys_cname())", K::S};
+			if (g->name == "__class_name__" && g->object->type == ExprType::VAR && g->object->sty && g->object->sty->k == TK::ClassObj && classes.count(static_cast<VarExpr *>(g->object)->name)) return Em{strLit(static_cast<VarExpr *>(g->object)->name), K::S}; // S25: `Cls.__class_name__`
 			if (g->name == "__mro__" && g->object->type == ExprType::VAR && g->object->sty && g->object->sty->k == TK::ClassObj && classes.count(static_cast<VarExpr *>(g->object)->name)) {
 				std::string r;
 				for (CInfo *x = &classes[static_cast<VarExpr *>(g->object)->name]; x; x = x->par) {
@@ -4664,6 +4666,8 @@ Em Emitter::binExpr(BinExpr *b) {
 				return Em{(is != neg) ? "true" : "false", K::B};
 			}
 			Em L = ex(b->left);
+			if (L.k == K::ER && r->type == ExprType::VAR && r->sty && r->sty->k == TK::ClassObj && (findErrorType(static_cast<VarExpr *>(r)->name) || classes.count(static_cast<VarExpr *>(r)->name))) // S25: a caught error against an error class
+				return Em{std::string(neg ? "(!" : "(") + L.c + ".is(" + quote(static_cast<VarExpr *>(r)->name) + "))", K::B};
 			if (L.k == K::P && r->type == ExprType::VAR && static_cast<VarExpr *>(r)->name == "None" && r->sty && r->sty->k == TK::None)
 				return Em{std::string(neg ? "(" : "(!") + "(" + L.c + ").has_value())", K::B};
 			if (L.k == K::O && r->sty && r->sty->k != TK::ClassObj && !(r->type == ExprType::VAR && static_cast<VarExpr *>(r)->name == "None")) { // S25: identity of two objects
