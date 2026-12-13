@@ -1620,3 +1620,14 @@ Branch `ci/portability` (23 commits from `b7c75dc`) merged as `4ca2cfd`; the tem
 - `tests/bugfix_lang_dictref_incdec` prints `d[k] === v` instead of the first dict key.
 - Merge conflict in `src/vm.cpp`: kept the FileStream renamed-name help with the Windows-safe variable name.
 - Checks after the merge: tests/run.sh 270; transpile 191 + 11; strict 194; strict native suite pass; strict examples `ALL 3870 2299 1971`, 0 verification failures on rerun (2 load-related failures on the first run); strict_native_all 0 differences; quick fuzz pass; corpus 3,758 pass, 0 differences.
+
+## Strict long-tail batch 3 merged (D93)
+
+Branch `strict/lt3` (from `f1cc995`) merged as `ba4c646` on top of the CI merge; log in `docs/strict-mode-log-lt3.md`. Strict native 1,971 -> 2,016 of 2,299 (+45, 88%).
+
+- Native now: vectors (23: `vector[int]` variables, vector literals, `import of Vector`), held as the VM's own VectorObject in `ys::Vec` so operators, methods and printing run in the VM; the emitter refuses where the checker's static type can disagree with the VM (mixed or empty literals beyond print/len/search, `vector[int] / n`, `vector[int] * float`, 2D `cross` outside `println`, vectors as parameters, results, globals, const or in collections). Tuples holding lists (10), held as the VM's tuple so the VM decides which elements are const. `++`/`--` as a value on objects (4), loops over a dict of lists (3), `$` object parameters (3), `__clone__` returning None (2), `$` copy of a dict of lists (2), top-level `let g` twice (2); three refused tests became native.
+- Bug fixed: the statement `d++` on an object whose `__increment__` returns a new object dropped the result (native printed `D(1)`, VM `D(11)`); test `lt3_inc_object`.
+- Known gap: an int vector element that outgrows 64 bits raises an internal TypeError natively instead of becoming a bigint (no example does this).
+- Still refused: const list/dict copies with mixed const elements, `__ref__`/`__inspect__`/`__delete__`, non-trivial `__traverse__`, tuples whose list is appended after packing, dict of dict, function values with reference or variadic parameters, `===` on function values, list sort with a comparator on lists or strings, `set[list]`/`set[Box]`.
+- VM quirks found, not fixed: `let v2 := v1` copies a vector (the book file is named `vector_shared`); `vector[int] / 2` gives floats while the checker says `vector[int]`; `<1, 2.5>` is typed `vector[float]` but keeps its int element; 2D `cross` returns a scalar typed as a vector; `skip 1` does not end the round (the body continues, the next element is skipped); index assignment evaluates index, value, then checks bounds.
+- Checks after the merge: strict 198; strict native suite pass; strict_native_all 0 differences; quick fuzz pass. Agent: fuzz 7 modes x 60 plus new `--vectors` 2 x 130, 0 differences; ASan/UBSan clean on 666; generated C++ of the 39 benchmark programs identical to the base.
