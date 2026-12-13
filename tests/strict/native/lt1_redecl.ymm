@@ -1,0 +1,27 @@
+#mode=strict
+define function f(a: int) -> int: {
+   let a : int = a + 1
+   let a : str = "s" + string(a)
+   println(a)
+   return 1
+}
+define function main() -> None: {
+   let x : int = 1
+   let x : str = string(x) + "!"
+   println(x)
+   for i in 0..3 do: {
+      let y : int = i
+      let y : float = y * 1.5
+      let y : bool = y > 1.0
+      println(y)
+   }
+   if x === "1!": {
+      let z : int = 4
+      let z : int = z * z
+      println(z)
+   }
+   let t : int = 0
+   let t := t + 10
+   println(t)
+   f(5)
+}

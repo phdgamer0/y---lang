@@ -487,7 +487,13 @@ public:
 	std::string cppK(K k, TypeP t) { return k == K::I && bigT(t) ? "ys::I" : (k == K::G || k == K::O || k == K::LO || k == K::P || k == K::D || k == K::T || k == K::SE || k == K::FN || k == K::NM || k == K::U || k == K::RG) ? cppT(t) : cppOf(k); }
 	std::set<std::string> redeclNames; // S23: names of references and of what they refer to: a `let` of the same name again in the same scope is a new variable (the reference keeps the old one)
 	VarInfo &declare(const std::string &n, K k, bool locked, int line, int col, TypeP ty = nullptr) {
-		if (scopes.back().count(n) && !redeclNames.count(n)) unsup("a name declared twice in one scope: '" + n + "'", line, col);
+		if (scopes.back().count(n) && !redeclNames.count(n)) {
+			// LT1: a plain scalar local declared again in its own (function or block) scope is a new variable of the VM (the new type may differ; the initialiser reads the old one)
+			auto isPlain = [](K x) { return x == K::I || x == K::F || x == K::B || x == K::S; };
+			const VarInfo &o = scopes.back()[n];
+			if (scopes.size() == 1 || !isPlain(o.k) || !isPlain(k) || o.boxed || o.isAlias || o.viaRef || o.eref || o.global || o.dyn || o.typedBig || bigT(o.ty) || bigT(ty) || constNames.count(n) || boxedNames.count(n))
+				unsup("a name declared twice in one scope: '" + n + "'", line, col);
+		}
 		VarInfo v;
 		v.cpp = "v_" + n;
 		if (find(n)) v.cpp += "_s" + std::to_string(++uniq); // a name that hides an outer one: its initialiser reads the OUTER one (S15 n02), C++ `T v_x = v_x * 2` would read itself
