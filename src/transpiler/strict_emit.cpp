@@ -291,7 +291,11 @@ struct Sink {
 	std::string name;
 	int line = 0, col = 0;
 	bool raw = false; // name is a C++ expression (const char *), not a text
-	std::string args() const { return std::string(kind) + ", " + (raw ? name : quote(name)) + ", " + std::to_string(line) + ", " + std::to_string(col); }
+	std::string args() const { // LT2: a module variable renamed apart from the file's (`count__ymod1`) shows its written name
+		std::string shown = name;
+		if (!raw) { size_t at = shown.find("__ymod"); if (at != std::string::npos) shown.resize(at); }
+		return std::string(kind) + ", " + (raw ? name : quote(shown)) + ", " + std::to_string(line) + ", " + std::to_string(col);
+	}
 };
 
 struct VarInfo {
@@ -1310,6 +1314,50 @@ public:
 		return calls;
 	}
 
+	// renames the top-level variable `n` of module m (its declaration and every read / write in the module) to `n__ymod<id>`. Refused when the name is also a
+	// binder (parameter, loop variable, nested let, catch variable, comprehension variable), is called, appears in a lambda, or is imported from the module.
+	void renameModuleVar(ModInfo &m, const std::string n, const std::vector<Stmt *> &fileProg) {
+		auto bad = [&](const char *why, Stmt *at) { unsup("name '" + n + "' declared by the file and a module (" + why + ")", at->line, at->col); };
+		auto importsIt = [&](const std::vector<Stmt *> &prog) {
+			std::vector<ImportStmt *> imps;
+			auto sf = [&](Stmt *x) { if (x->type == StmtType::IMPORT) imps.push_back(static_cast<ImportStmt *>(x)); };
+			for (Stmt *st : prog) {
+				if (st->type == StmtType::IMPORT) sf(st);
+				else if (st->type == StmtType::FUNC) visitStmts(static_cast<FuncStmt *>(st)->body, sf, [](Expr *) {});
+			}
+			for (ImportStmt *im : imps)
+				if (im->libName == m.path && (std::find(im->symbols.begin(), im->symbols.end(), n) != im->symbols.end() || std::find(im->symbols.begin(), im->symbols.end(), "*") != im->symbols.end())) return true;
+			return false;
+		};
+		if (importsIt(fileProg)) bad("imported from the module", m.program[0]);
+		for (auto &o : mods) if (importsIt(o.program)) bad("imported from the module", m.program[0]);
+		const std::string nn = n + "__ymod" + std::to_string(m.id);
+		std::vector<Stmt *> roots; // each top-level statement, and the methods of the classes
+		for (Stmt *st : m.program) {
+			if (st->type == StmtType::CLASS) {
+				auto *c = static_cast<ClassStmt *>(st);
+				for (auto *body : {&c->publicBody, &c->privateBody, &c->protectedBody}) for (Stmt *ms : *body) roots.push_back(ms);
+			} else roots.push_back(st);
+		}
+		auto bodyOf = [](Stmt *root) { return root->type == StmtType::FUNC ? static_cast<FuncStmt *>(root)->body : std::vector<Stmt *>{root}; };
+		for (Stmt *root : roots) {
+			if (root->type == StmtType::FUNC) for (auto &p : static_cast<FuncStmt *>(root)->params) if (p.name == n) bad("a parameter of that name", root);
+			visitStmts(bodyOf(root), [&](Stmt *x) {
+				if (x->type == StmtType::LET && static_cast<LetStmt *>(x)->name == n && x != root) bad("declared again in a block", x);
+				if (x->type == StmtType::MULTI_LET) for (auto &nm : static_cast<MultiLetStmt *>(x)->names) if (nm == n) bad("a multiple let", x);
+				if (x->type == StmtType::FOR_EACH) for (auto &nm : static_cast<ForEachStmt *>(x)->loopVars) if (nm == n) bad("a loop variable", x);
+				if (x->type == StmtType::TRY) for (auto &c : static_cast<TryStmt *>(x)->catches) if (c.binding == n) bad("a catch variable", x);
+			}, [&](Expr *x) {
+				if (x->type == ExprType::LAMBDA) bad("a lambda in the module", root);
+				if (x->type == ExprType::COMPREHENSION && static_cast<CompExpr *>(x)->varName == n) bad("a comprehension variable", root);
+				if (x->type == ExprType::CALL && static_cast<CallExpr *>(x)->name == n) bad("called", root);
+			});
+		}
+		for (Stmt *root : roots)
+			visitStmts(bodyOf(root), [&](Stmt *x) { if (x->type == StmtType::LET && static_cast<LetStmt *>(x)->name == n) static_cast<LetStmt *>(x)->name = nn; },
+				[&](Expr *x) { if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == n) static_cast<VarExpr *>(x)->name = nn; });
+	}
+
 	bool run(const std::vector<Stmt *> &program0, const std::string &script, std::string &cpp) {
 		gUserClasses.clear();
 		gClassParents.clear();
@@ -1325,7 +1373,10 @@ public:
 				else if (st->type == StmtType::LET) note(static_cast<LetStmt *>(st)->name, st);
 				else if (st->type == StmtType::MULTI_LET) for (auto &n : static_cast<MultiLetStmt *>(st)->names) note(n, st);
 			}
-			for (auto &m : mods)
+			for (auto &m : mods) {
+				// LT2: a variable of the module that has the name of one of the file's (the VM keeps them apart): renamed inside the module, `name__ymod<id>`
+				for (Stmt *st : m.program)
+					if (st->type == StmtType::LET && seen.count(static_cast<LetStmt *>(st)->name)) renameModuleVar(m, static_cast<LetStmt *>(st)->name, program0);
 				for (Stmt *st : m.program) {
 					if (st->type == StmtType::CLASS) note(static_cast<ClassStmt *>(st)->name, st);
 					else if (st->type == StmtType::LET) note(static_cast<LetStmt *>(st)->name, st);
@@ -1340,6 +1391,7 @@ public:
 							for (Stmt *ms : *body) if (ms->type == StmtType::FUNC) funcFile[static_cast<FuncStmt *>(ms)] = base;
 					}
 				}
+			}
 		}
 		collectClasses(program);
 		computeBoxed(program);
