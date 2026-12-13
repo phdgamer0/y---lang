@@ -6446,6 +6446,16 @@ Em Emitter::callExpr(CallExpr *c) {
 		}
 		if (n == "swap" && !c->callee && c->args.size() == 2) { // swap(@a, @b) of two plain variables or two elements of local scalar lists (S16)
 			std::string sides[2];
+			{ // LT1: an argument without @ is the VM's TypeError (probed with variables and literals: no effect comes first)
+				bool noRef = c->modes.size() != 2, simple = true;
+				for (int i = 0; i < 2; i++) {
+					ExprType at = c->args[i]->type;
+					if (!(at == ExprType::VAR || at == ExprType::NUMBER || at == ExprType::STRING || at == ExprType::BOOL)) simple = false;
+					if (c->modes.size() == 2 && c->modes[i] != CopyMode::REF) noRef = true;
+				}
+				if (noRef && simple)
+					return Em{"ys::raise(\"TypeError\", \"swap requires references. use swap(@a, @b)\", " + std::to_string(c->line) + ", " + std::to_string(c->col) + ")", K::N};
+			}
 			for (int i = 0; i < 2; i++) {
 				Expr *a = c->args[i];
 				if (c->modes.size() != 2 || c->modes[i] != CopyMode::REF) unsup("swap of this argument", c->line, c->col);

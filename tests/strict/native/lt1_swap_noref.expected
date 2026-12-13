@@ -1,0 +1,15 @@
+2 1
+1: swap requires references. use swap(@a, @b)
+2: swap requires references. use swap(@a, @b)
+3: swap requires references. use swap(@a, @b)
+4: swap requires references. use swap(@a, @b) 12
+2 1 x y
+error[E0017 TypeError]: swap requires references. use swap(@a, @b)
+  --> lt1_swap_noref.Y:14:4  in main()
+   |
+14 |    swap(a, b)
+   |    ^^^^
+   = note: TypeError (code -3030000): a value has the wrong type for the operation
+
+Program crashed: error code -3030000, process exit status 1
+rc=1
