@@ -3112,7 +3112,17 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			auto *sk = static_cast<SkipStmt *>(s);
 			if (loops.empty() || loops.back().skipStep.empty()) unsup("skip outside a range/list loop", s->line, s->col);
 			auto *n = sk->count && sk->count->type == ExprType::NUMBER ? static_cast<NumberExpr *>(sk->count) : nullptr;
-			if (!n || n->isFloat || n->val < 0) unsup("skip with a computed count", s->line, s->col);
+			if (!n || n->isFloat || n->val < 0) {
+				// S25: a computed (or negative) count on a loop over a list-like value: the VM's counter is clamped to 0 below and saturates above (ys::skip_idx)
+				const std::string &ss = loops.back().skipStep;
+				bool idxLoop = ss.size() > 4 && ss.compare(ss.size() - 4, 4, " += ") == 0 && ss.find('*') == std::string::npos;
+				if (!idxLoop) unsup("skip with a computed count in a range loop", s->line, s->col);
+				Em e = ex(sk->count);
+				if (e.k != K::I) unsup("skip with a count that is not an int", s->line, s->col);
+				Sink sn{"ys::S_SKIP", "", s->line, s->col};
+				out += I + "ys::skip_idx(" + ss.substr(0, ss.size() - 4) + ", " + conv(e, K::I, sn, sk->count->line, sk->count->col) + ");\n";
+				return;
+			}
 			out += I + loops.back().skipStep + std::to_string((long long)n->val) + ";\n";
 			return;
 		}
@@ -5184,7 +5194,7 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 			else if (i < f->isRef.size() && f->isRef[i]) { vi.refElem = true; out += I + "        " + (vk == K::B ? std::string("ys::B8") : cppOf(vk)) + " &" + vi.cpp + " = " + at + ";\n"; }
 			else out += I + "        " + cppOf(vk) + " " + vi.cpp + " = " + (vk == K::B ? "(bool)" : "") + at + ";\n";
 		}
-		loops.push_back({});
+		loops.push_back({ii + " += "});
 		bodyOf(f, out, d + 2);
 		loops.pop_back();
 		pop();
