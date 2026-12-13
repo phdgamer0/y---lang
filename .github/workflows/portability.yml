@@ -35,7 +35,11 @@ jobs:
         run: dnf install -y gcc-c++ cmake ninja-build git libX11-devel libXtst-devel diffutils
       - name: Deps (macOS)
         if: matrix.name == 'macos'
-        run: brew install ninja
+        run: |
+          brew install ninja coreutils
+          # macOS has no `timeout`: without it a hung program hangs the whole job instead of failing one test
+          mkdir -p "$HOME/tbin" && ln -sf "$(brew --prefix coreutils)/bin/gtimeout" "$HOME/tbin/timeout"
+          echo "$HOME/tbin" >> "$GITHUB_PATH"
       - uses: msys2/setup-msys2@v2
         if: matrix.name == 'windows-msys2'
         with:
