@@ -1,0 +1,55 @@
+warning[W0044 never-changed]: 'base' is never changed
+ --> s25_top_call.Y:9:5
+  |
+9 | let base : int = 10
+  |     ^^^^ only read
+  = help: a variable that is only read can be `let const base = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const base`
+9 ~ let const base : int = 10
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> s25_top_call.Y:14:28
+   |
+14 | define function make_table(n: int) -> list[int]: {
+   |                            ^ only read
+   = help: write `const n` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const n`
+14 ~ define function make_table(const n: int) -> list[int]: {
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> s25_top_call.Y:16:8
+   |
+16 |    for i in 0..n do: { t.append(compute() + i) }
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+16 ~    for const i in 0..n do: { t.append(compute() + i) }
+
+warning[W0044 never-changed]: 'table' is never changed
+  --> s25_top_call.Y:20:5
+   |
+20 | let table : list[int] = make_table(3)
+   |     ^^^^^ only read
+   = help: a variable that is only read can be `let const table = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const table`
+20 ~ let const table : list[int] = make_table(3)
+
+warning[W0044 never-changed]: 'origin' is never changed
+  --> s25_top_call.Y:21:5
+   |
+21 | let origin : Point = Point(limit)
+   |     ^^^^^^ only read
+   = help: a variable that is only read can be `let const origin = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const origin`
+21 ~ let const origin : Point = Point(limit)
+
+warning: s25_top_call.Y (5 warnings)
+compute
+compute
+compute
+compute
+point 20
+compute
+20 [20, 21, 22] 20 3 20 3
+Program finished successfully in X seconds with code 0
+rc=0

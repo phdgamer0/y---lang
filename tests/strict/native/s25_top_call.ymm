@@ -1,0 +1,26 @@
+#mode=strict
+define class Point: {
+   #public:
+      define function __construct__(x: int) -> object: { let self.x : int = x
+         println("point", x) }
+   #protected:
+   #private:
+}
+let base : int = 10
+define function compute() -> int: {
+   println("compute")
+   return base * 2
+}
+define function make_table(n: int) -> list[int]: {
+   let t : list[int] = []
+   for i in 0..n do: { t.append(compute() + i) }
+   return t
+}
+let limit : int = compute()
+let table : list[int] = make_table(3)
+let origin : Point = Point(limit)
+let size := length(table)
+let a, b := compute(), size
+define function main() -> None: {
+   println(limit, table, origin.x, size, a, b)
+}

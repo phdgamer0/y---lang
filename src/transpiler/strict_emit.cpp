@@ -1429,7 +1429,9 @@ public:
 			top = saved;
 			protos += "static void ymod_" + std::to_string(m.id) + "();\n";
 		}
+		mainTop = &program0;
 		for (Stmt *s : program0) topStmt(s);
+		mainTop = nullptr;
 		for (CInfo *ci : classOrder) emitClass(*ci, fwd, structs, classDefs); // after the globals are declared: a method reads them
 		for (FuncStmt *f : funcs) emitFunc(fns[f]);
 		for (size_t vi_ = 0; vi_ < pendingVariants.size(); vi_++) emitFunc(fns[pendingVariants[vi_]]);
@@ -1852,7 +1854,7 @@ public:
 		}
 		case StmtType::LET: {
 			auto *l = static_cast<LetStmt *>(s);
-			checkNoCalls(l->value);
+			checkNoCalls(l->value, s);
 			std::string body;
 			letStmt(l, body, true);
 			top += body;
@@ -1860,7 +1862,7 @@ public:
 		}
 		case StmtType::MULTI_LET: {
 			auto *l = static_cast<MultiLetStmt *>(s);
-			for (auto *v : l->values) checkNoCalls(v);
+			for (auto *v : l->values) checkNoCalls(v, s);
 			std::string body;
 			multiLet(l, body, true);
 			top += body;
@@ -1869,9 +1871,54 @@ public:
 		default: unsup("top-level statement", s->line, s->col);
 		}
 	}
-	void checkNoCalls(Expr *e) {
+	// S25: a call in a top-level initialiser of the main file. The VM runs the top level in order: what the call reaches (by name: every function of that name,
+	// every constructor of a class, every magic method) must already be defined, and every global it names must already be declared (otherwise the VM raises
+	// NameError and the native program would read the zero-initialised global).
+	const std::vector<Stmt *> *mainTop = nullptr;
+	void checkNoCalls(Expr *e, Stmt *at = nullptr) {
 		visit(e, [&](Expr *x) {
-			if (x->type == ExprType::CALL || x->type == ExprType::METHOD_CALL) unsup("call in a top-level initialiser", x->line, x->col);
+			if (x->type == ExprType::METHOD_CALL) unsup("call in a top-level initialiser", x->line, x->col);
+			if (x->type != ExprType::CALL) return;
+			auto *c = static_cast<CallExpr *>(x);
+			if (!mainTop || !at || !c->res) unsup("call in a top-level initialiser", x->line, x->col);
+			auto k = c->res->kind;
+			if (k == Resolved::Builtin || k == Resolved::ModuleFunction) return;
+			if (k != Resolved::UserFunction && k != Resolved::Constructor) unsup("call in a top-level initialiser", x->line, x->col);
+			std::map<std::string, int> defAt, declAt; // functions and classes: the line of their `define`; globals: the line of their `let`
+			std::vector<std::pair<FuncStmt *, int>> all;
+			for (Stmt *st : *mainTop) {
+				if (st->type == StmtType::FUNC) { defAt[static_cast<FuncStmt *>(st)->name] = st->line; all.push_back({static_cast<FuncStmt *>(st), st->line}); }
+				else if (st->type == StmtType::CLASS) {
+					auto *cs = static_cast<ClassStmt *>(st);
+					defAt[cs->name] = st->line;
+					for (auto *body : {&cs->publicBody, &cs->privateBody, &cs->protectedBody})
+						for (Stmt *ms : *body) if (ms->type == StmtType::FUNC) all.push_back({static_cast<FuncStmt *>(ms), st->line});
+				} else if (st->type == StmtType::LET) { if (!declAt.count(static_cast<LetStmt *>(st)->name)) declAt[static_cast<LetStmt *>(st)->name] = st->line; }
+				else if (st->type == StmtType::MULTI_LET) for (auto &n : static_cast<MultiLetStmt *>(st)->names) if (!declAt.count(n)) declAt[n] = st->line;
+			}
+			std::set<const FuncStmt *> seen;
+			std::vector<std::pair<FuncStmt *, int>> todo;
+			auto addName = [&](const std::string &n) {
+				bool cls = classes.count(n) > 0;
+				for (auto &fl : all) if (fl.first->name == n || (cls && fl.first->name == "__construct__")) todo.push_back(fl);
+			};
+			addName(c->name);
+			for (auto &fl : all) { const std::string &n = fl.first->name; if (n.size() > 4 && n.compare(0, 2, "__") == 0 && n != "__construct__" && n != "__destruct__") todo.push_back(fl); }
+			while (!todo.empty()) {
+				auto fl = todo.back();
+				todo.pop_back();
+				if (!seen.insert(fl.first).second) continue;
+				if (fl.second >= at->line) unsup("call in a top-level initialiser of a function defined later (the VM raises NameError)", x->line, x->col);
+				visitStmts(fl.first->body, [](Stmt *) {}, [&](Expr *y) {
+					if (y->type == ExprType::VAR) {
+						auto &n = static_cast<VarExpr *>(y)->name;
+						if (declAt.count(n) && declAt[n] >= at->line) unsup("call in a top-level initialiser that reads a global declared later", x->line, x->col);
+						if (defAt.count(n) && defAt[n] >= at->line) unsup("call in a top-level initialiser of a function defined later (the VM raises NameError)", x->line, x->col);
+					} else if (y->type == ExprType::CALL) addName(static_cast<CallExpr *>(y)->name);
+					else if (y->type == ExprType::METHOD_CALL) addName(static_cast<MethodCallExpr *>(y)->method);
+				});
+			}
+			if (defAt.count(c->name) && defAt[c->name] >= at->line) unsup("call in a top-level initialiser of a function defined later (the VM raises NameError)", x->line, x->col);
 		});
 	}
 
