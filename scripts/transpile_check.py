@@ -221,7 +221,7 @@ class Batcher:
         for i, (key, _, text, _) in enumerate(batch):
             parts.append("namespace __p%d {\n%s\n}" % (i, text.replace(INCLUDE_LINE, "").replace(STRICT_LINE, "").replace(MAIN_HEAD, "int __main(int argc, char* argv[])")))
             pick.append('if (!strncmp(b, "%s", %d)) return __p%d::__main(argc, argv);' % (key, len(key), i))
-        parts.append("int main(int argc, char* argv[]) { const char *b = strrchr(argv[0], '/'); b = b ? b + 1 : argv[0];\n%s\nreturn 97; }" % "\n".join(pick))
+        parts.append("int main(int argc, char* argv[]) { const char *b = argv[0]; for (const char *q = argv[0]; *q; q++) if (*q == '/' || *q == '\\\\') b = q + 1;\n%s\nreturn 97; }" % "\n".join(pick))
         name = "batch_" + sha1(*[r[0] for r in batch])[:16]
         src = os.path.join(env.scratch, "cpp", name + ".cpp")
         out = os.path.join(env.scratch, "cache", "%s.%d.tmp" % (name, os.getpid()))
