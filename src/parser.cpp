@@ -1628,7 +1628,17 @@ Stmt *Parser::parseStmt() {
 			return setPos(new ContinueStmt(), tokens[pos - 1]);
 		if (match(TokenType::SKIP)) {
 			Token t = tokens[pos - 1];
-			Expr *count = parseExpr();
+			// ruling 8 (2026-12-14): the count must be on the same line; a bare `skip` is `skip 1`
+			TokenType next = peek().type;
+			Expr *count;
+			if (peek().line == t.line && next != TokenType::RBRACE && next != TokenType::LET && next != TokenType::IF && next != TokenType::FOR &&
+				 next != TokenType::WHILE && next != TokenType::DO && next != TokenType::BREAK && next != TokenType::CONTINUE &&
+				 next != TokenType::RETURN && next != TokenType::END && next != TokenType::SKIP)
+				count = parseExpr();
+			else {
+				count = new NumberExpr(1, false);
+				setPos(count, t);
+			}
 			return setPos(new SkipStmt(count), t);
 		}
 		bool isNamedFunction = false;

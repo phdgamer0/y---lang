@@ -1,4 +1,4 @@
-~ `skip -n` past the start of a for-each loop restarts at the first element (it used to crash the VM)
+~ `skip -n` past the start of a for-each loop restarts at the first element (it used to crash the VM); since 2026-12-14 the round ends at the skip
 define function main(): {
    let n = 0
    for v in [1, 2, 3] do: {
@@ -6,8 +6,10 @@ define function main(): {
       if n < 3: { skip -5 }
       println(v)
    }
+   let m = 0
    for k, w in {"a": 1} do: {
-      skip -3
+      m += 1
+      if m < 3: { skip -3 } ~ ruling 8 (2026-12-14): skip ends the round, so a guard stops the restarts
       println(k, w)
       break
    }

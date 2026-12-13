@@ -1343,6 +1343,12 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 		emitByte(OpCode::OP_SKIP_ITER, s->line, s->col);
 		int slot = loopStack.back().iteratorSlot;
 		chunk->write((uint8_t)slot, s->line, s->col);
+		{ // ruling 8: the round ends like `continue`; OP_SKIP_ITER moved the counter by n - 1
+			ContinueStmt cont;
+			cont.line = s->line;
+			cont.col = s->col;
+			compileStmt(&cont);
+		}
 		break;
 	}
 	default:

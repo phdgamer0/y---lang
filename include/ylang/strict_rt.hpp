@@ -981,6 +981,7 @@ template <class... T> inline std::string dfmt(const std::tuple<T...> &t) { // a 
 // `skip n` in a loop over an indexed value: ii is the element just run, the VM counter is ii + 1; below 0 it restarts at the first element, above it saturates
 // the same for a range loop: ii is the value just run, the VM counter is the number of elements consumed
 inline void skip_rng(long long &ii, long long ia, long long is, long long n) {
+	if (__builtin_sub_overflow(n, 1LL, &n)) n = LLONG_MIN; // `skip n` ends the round (a `continue` follows) and skips n - 1 more
 	long long c = (ii - ia) / is + 1;
 	if (__builtin_add_overflow(c, n, &c)) c = n > 0 ? LLONG_MAX - 1 : LLONG_MIN;
 	else if (c == LLONG_MAX) c = LLONG_MAX - 1;
@@ -990,6 +991,7 @@ inline void skip_rng(long long &ii, long long ia, long long is, long long n) {
 	else if (__builtin_mul_overflow(is, c - 1, &d) || __builtin_add_overflow(ia, d, &ii)) ii = is > 0 ? LLONG_MAX / 2 : LLONG_MIN / 2; // far beyond any bound
 }
 inline void skip_idx(size_t &ii, long long n) {
+	if (__builtin_sub_overflow(n, 1LL, &n)) n = LLONG_MIN; // `skip n` ends the round (a `continue` follows) and skips n - 1 more
 	long long c = (long long)ii + 1;
 	if (__builtin_add_overflow(c, n, &c)) c = n > 0 ? LLONG_MAX - 1 : LLONG_MIN;
 	else if (c == LLONG_MAX) c = LLONG_MAX - 1;

@@ -1,0 +1,61 @@
+~ ruling 8 (2026-12-14): a bare skip is skip 1; skip n ends the round like continue and skips the next n-1 elements
+define function main(): {
+   let const a = [1, 2, 3, 4, 5, 6, 7, 8]
+   for x in a do: {
+      if x === 2: { skip }
+      print("A", x, "")
+   }
+   println()
+   for x in a do: {
+      if x === 2: { skip 1 }
+      print("B", x, "")
+   }
+   println()
+   for x in a do: {
+      if x === 2: { skip 3 }
+      print("C", x, "")
+   }
+   println()
+   for x in range(10) do: {
+      if x === 1: {
+         skip 2
+         print("never")
+      }
+      print("D", x, "")
+   }
+   println()
+   ~ the count is an expression on the same line
+   let n = 2
+   for x in a do: {
+      if x === 3: { skip n + 1 }
+      print("E", x, "")
+   }
+   println()
+   ~ skip 0 repeats the round for the same element once the counter is moved back, so guard it
+   let times = 0
+   for x in [10, 20, 30] do: {
+      if x === 20 && times < 2: { times = times + 1 skip 0 }
+      print("F", x, "")
+   }
+   println()
+   ~ skip inside try with finally runs the finally block
+   for x in [1, 2, 3, 4] do: {
+      try: {
+         if x === 2: { skip 2 }
+         print("G", x, "")
+      } finally do: { print("fin", x, "") }
+   }
+   println()
+   ~ skip in a nested loop moves the inner loop only
+   for i in [1, 2] do: {
+      for j in [1, 2, 3, 4] do: {
+         if j === 2: { skip 2 }
+         print(i, j, "")
+      }
+   }
+   println()
+   for k, v in {"a": 1} do: {
+      skip
+   }
+   try: { for x in [1, 2, 3] do: { skip "a" } } catch TypeError as e do: { println(e.message) }
+}

@@ -3991,6 +3991,8 @@ void VM::run(Chunk &chunk) {
 						if (amount.type != ValueType::INT)
 							throw TypeError("skip amount must be an int, got " + string(typeName(amount.type)) + "()", line, col);
 						long long skipN = amount.asInt();
+						if (__builtin_sub_overflow(skipN, 1LL, &skipN)) // `skip n` ends the round and skips n - 1 more elements
+							skipN = LLONG_MIN;
 						int absoluteSlot = frame->basePointer + slot;
 						if (absoluteSlot >= stack.size())
 							throw IndexError("Skip iterator slot out of bounds", line,
