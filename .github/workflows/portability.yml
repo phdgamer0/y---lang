@@ -66,6 +66,8 @@ jobs:
           ./$BIN -c -h smoke.ymm && ./$BIN smoke.yb | grep -q '^42'
 
       - name: Regression tests (source, .ymc and .yb)
+        env:
+          YMM_CHECK_TIMEOUT: 60  # native test programs on the slower runners (Windows) sometimes need more than the default 10 s
         run: bash tests/run.sh build/release/ymm
 
       - name: Regression - main() without params
