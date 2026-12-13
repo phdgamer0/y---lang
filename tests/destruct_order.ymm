@@ -1,0 +1,115 @@
+~ ruling 2 (2026-12-14): __destruct__ runs at scope exit like C++, in reverse declaration order; the object moves with its owners (list, field, caller's variable) and dies with the last one
+~ a returned object dies in the caller's scope; `x = other` destroys the old object at the assignment; objects alive at the end go newest first (a holder before its fields)
+define class D: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+      define function __destruct__(): { println("  ~", self.n) }
+   #protected:
+   #private:
+}
+define class Holder: {
+   #public:
+      define function __construct__(n): { let self.n = n  let self.a = D(n + "a")  let self.b = D(n + "b") let self.c = D(n + "c") }
+      define function __destruct__(): { println("  ~Holder", self.n) }
+   #protected:
+   #private:
+}
+define function make(n): { let x = D(n) return x }
+define function locals(): {
+   println("locals")
+   let a = D("a")
+   let b = D("b")
+   let c = D("c")
+   println("end of locals")
+}
+define function blocks(): {
+   println("blocks")
+   let a = D("a")
+   if true: {
+      let b = D("b")
+      let c = D("c")
+      println("end of block")
+   }
+   println("after block")
+}
+define function loop(): {
+   println("loop")
+   for i in range(2) do: {
+      let t = D("t" + string(i))
+      let u = D("u" + string(i))
+      println("body", i)
+   }
+   println("after loop")
+}
+define function reassign(): {
+   println("reassign")
+   let x = D("x1")
+   x = D("x2")
+   println("after reassign")
+   let y = D("y1")
+   let z = y
+   y = None
+   println("y cleared, z holds")
+   z = None
+   println("end reassign")
+}
+define function args(p, q): { println("in args") }
+define function moves(): {
+   println("moves")
+   let list = [D("l1"), D("l2"), D("l3")]
+   let h = Holder("h")
+   let r = make("r")
+   args(D("t1"), D("t2"))
+   println("end moves")
+}
+let G1 = D("G1")
+let G2 = D("G2")
+let GL = [D("GL1"), D("GL2")]
+define function thrower(): {
+   let a = D("ta")
+   let b = D("tb")
+   throw ValueError, "boom"
+}
+define function early(flag): {
+   let a = D("ea")
+   if flag: {
+      let b = D("eb")
+      return 1
+   }
+   let c = D("ec")
+   return 2
+}
+define function more(): {
+   println("unwind")
+   try: { thrower() } catch ValueError do: { println("caught") }
+   println("early")
+   println(early(true))
+   println(early(false))
+   println("shared")
+   let s1 = D("s")
+   let s2 = s1
+   s1 = None
+   println("s1 cleared")
+   let l = []
+   l.append(s2)
+   s2 = None
+   println("s2 cleared, list holds")
+   l = []
+   println("list replaced")
+   let h = D("h1")
+   let k = [h]
+   h = D("h2")
+   println("h reassigned")
+   println("end of more")
+}
+define function main(): {
+   locals()
+   blocks()
+   loop()
+   reassign()
+   moves()
+   more()
+   let g1 = D("main1")
+   let g2 = D("main2")
+   println("end main")
+}

@@ -656,6 +656,7 @@ struct InstanceObject : HeapObject, std::enable_shared_from_this<InstanceObject>
 		return it == fieldDel->end() ? 0 : it->second;
 	}
 	InstanceObject(ClassObject *k, bool track = true) : HeapObject(ValueType::INSTANCE), klass(k) {
+	unsigned long long dseq = 0; // creation order of an object with a __destruct__ (registerDestructible): fields and survivors are destroyed newest first
 		if (track && k->hasDestructor()) {
 			needsDestruct = true;
 			registerDestructible(this);

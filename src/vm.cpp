@@ -5210,7 +5210,8 @@ void VM::run(Chunk &chunk) {
 								ip = frame->ip;
 								currentChunk = frame->function ? frame->function->chunk : &chunk;
 								stackLife->kill(returnSlot);
-								stack.resize(returnSlot); // destroys the locals oldest first: __destruct__ order is observable
+								while ((int)stack.size() > returnSlot) // the locals die newest first, like C++ (ruling 2, 2026-12-14): __destruct__ order is observable
+									stack.pop_back();
 								stack.push_back(std::move(result));
 							}
 						}

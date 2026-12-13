@@ -264,7 +264,7 @@ void VM::raisePendingWarning() {
 	throw w;
 }
 
-void registerDestructible(InstanceObject *inst) { destructibles()[inst] = ++destructSeq; }
+void registerDestructible(InstanceObject *inst) { inst->dseq = ++destructSeq; destructibles()[inst] = inst->dseq; }
 
 // the last reference is gone: the fields are moved to a stand-in object (still whole, nothing cleared yet) and __destruct__
 // runs on that. If it stores `self` somewhere the stand-in lives on as an ordinary object whose destructor never runs again.
@@ -286,6 +286,20 @@ InstanceObject::~InstanceObject() {
 		return;
 	}
 	depth++;
+	{ // ruling 2 (2026-12-14): the objects held in fields are destroyed newest first (C++: members in reverse declaration order), then the rest
+		std::vector<std::pair<unsigned long long, std::string>> order;
+		for (auto &kv : fields)
+			if (kv.second.type == ValueType::INSTANCE && kv.second.ref) {
+				auto *child = static_cast<InstanceObject *>(kv.second.ref.get());
+				if (child->needsDestruct && !child->destructed)
+					order.emplace_back(child->dseq, kv.first);
+			}
+		if (order.size() > 1) {
+			std::sort(order.begin(), order.end(), [](const auto &a, const auto &b) { return a.first > b.first; });
+			for (auto &o : order)
+				fields.erase(o.second);
+		}
+	}
 	fields.clear();
 	if (depth == 1)
 		while (!backlog.empty()) {
@@ -306,10 +320,35 @@ void runExitDestructors() {
 					live.emplace_back(kv.second, sp);
 		if (live.empty())
 			return;
-		std::sort(live.begin(), live.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
+		// ruling 2 (2026-12-14): survivors go newest first, like C++ statics; an object held in the field of another survivor is destroyed
+		// right after its holder (the holder's destructor runs first), newest field first
+		std::sort(live.begin(), live.end(), [](const auto &a, const auto &b) { return a.first > b.first; });
+		std::unordered_set<InstanceObject *> owned;
 		for (auto &entry : live)
-			if (!entry.second->destructed)
-				runDestructor(instanceValue(entry.second));
+			for (auto &kv : entry.second->fields)
+				if (kv.second.type == ValueType::INSTANCE && kv.second.ref)
+					owned.insert(static_cast<InstanceObject *>(kv.second.ref.get()));
+		std::function<void(const std::shared_ptr<InstanceObject> &)> destroy = [&](const std::shared_ptr<InstanceObject> &obj) {
+			if (obj->destructed)
+				return;
+			runDestructor(instanceValue(obj));
+			std::vector<std::pair<unsigned long long, std::shared_ptr<InstanceObject>>> kids;
+			for (auto &kv : obj->fields)
+				if (kv.second.type == ValueType::INSTANCE && kv.second.ref) {
+					auto *child = static_cast<InstanceObject *>(kv.second.ref.get());
+					if (child->needsDestruct && !child->destructed)
+						if (auto sp = child->weak_from_this().lock())
+							kids.emplace_back(child->dseq, sp);
+				}
+			std::sort(kids.begin(), kids.end(), [](const auto &a, const auto &b) { return a.first > b.first; });
+			for (auto &k : kids)
+				destroy(k.second);
+		};
+		for (auto &entry : live)
+			if (!owned.count(entry.second.get()))
+				destroy(entry.second);
+		for (auto &entry : live) // anything left (a cycle of holders): newest first
+			destroy(entry.second);
 	}
 }
 
