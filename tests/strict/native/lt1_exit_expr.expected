@@ -1,0 +1,21 @@
+warning[W0044 never-changed]: 'i' is never changed
+ --> x6.Y:2:39
+  |
+2 | define function main() -> None: { for i in 0..3 do: { if i == 1: { exit(i + 10) } println(i) } }
+  |                                       ^ only read
+  = help: write `for const i in ...`
+  = suggestion: make it const: `for const`
+2 ~ define function main() -> None: { for const i in 0..3 do: { if i == 1: { exit(i + 10) } println(i) } }
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+ --> x6.Y:2:60
+  |
+2 | define function main() -> None: { for i in 0..3 do: { if i == 1: { exit(i + 10) } println(i) } }
+  |                                                            ^^
+  = help: `x == 1` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+  = suggestion: compare the values with `===`
+2 ~ define function main() -> None: { for i in 0..3 do: { if i === 1: { exit(i + 10) } println(i) } }
+
+warning: x6.Y (2 warnings)
+0
+rc=11

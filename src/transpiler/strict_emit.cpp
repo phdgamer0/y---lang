@@ -6570,6 +6570,7 @@ Em Emitter::callExpr(CallExpr *c) {
 			if (!rel.empty() && c->args.size() == 1) { Em v0 = ex(c->args[0]); if (v0.k != K::I || v0.big) unsup("exit with a status of this type", c->line, c->col); return Em{"(" + rel + "ys::exit_program(" + v0.c + ", " + std::to_string(c->line) + ", " + std::to_string(c->col) + "))", K::N}; }
 			if (c->args.empty()) return Em{"ys::exit_program(0, " + std::to_string(c->line) + ", " + std::to_string(c->col) + ")", K::N};
 			Em v = ex(c->args[0]);
+			if (v.k == K::I && v.big && safeInt(c->args[0])) { v.c = "(" + v.c + ").v"; v.big = false; } // LT1: an int expression that cannot leave 64 bits
 			if (v.k != K::I || v.big) unsup("exit with a status of this type", c->line, c->col);
 			return Em{"ys::exit_program(" + v.c + ", " + std::to_string(c->line) + ", " + std::to_string(c->col) + ")", K::N};
 		}
