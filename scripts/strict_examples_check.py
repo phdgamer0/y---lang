@@ -22,9 +22,12 @@ def src_path(rel):
         return os.path.join(BOOK, rel[5:])
     return os.path.join(REPO, rel)
 
+# book files whose name is reserved on Windows (nul, con, aux, ...): their strict version is stored under another name
+STRICT_RENAMES = {"book/ch01/p6/nul.ymm": "book/ch01/p6/nul_.ymm"}
+
 def strict_path(rel):
     if rel.startswith("book/"):
-        return os.path.join(SE, rel)
+        return os.path.join(SE, STRICT_RENAMES.get(rel, rel))
     return os.path.join(SE, "examples", rel[len("example programs/"):])
 
 def stage(srcdir, dst):

@@ -42,6 +42,21 @@ static std::string instanceText(const Value &v) {
 	return "<" + inst->klass->name + " instance>";
 }
 
+// Copying an unordered container must keep its iteration order (`$s` iterates like `s`). libstdc++'s copy constructor does; libc++'s inserts
+// the nodes one by one, which reverses them. So on libc++ rebuild with the same bucket count, inserted last to first (as deepCopy does).
+template <class C> static C sameOrderCopy(const C &src) {
+#if defined(_LIBCPP_VERSION)
+	C out;
+	out.max_load_factor(src.max_load_factor());
+	out.rehash(src.bucket_count());
+	std::vector<typename C::value_type> snap(src.begin(), src.end());
+	for (size_t i = snap.size(); i-- > 0;)
+		out.insert(snap[i]);
+	return out;
+#else
+	return src;
+#endif
+}
 Value shallowCopy(const Value &v) {
 	switch (v.type) {
 	case ValueType::LIST: {
@@ -55,7 +70,9 @@ Value shallowCopy(const Value &v) {
 	}
 	case ValueType::SET: {
 		auto *oldObj = static_cast<SetObject *>(v.ref.get());
-		return Value::Set(oldObj->elements);
+		Value out = Value::Set({});
+		static_cast<SetObject *>(out.ref.get())->elements = sameOrderCopy(oldObj->elements);
+		return out;
 	}
 	case ValueType::TUPLE: {
 		auto *oldObj = static_cast<TupleObject *>(v.ref.get());
@@ -63,7 +80,8 @@ Value shallowCopy(const Value &v) {
 	}
 	case ValueType::DICT: {
 		auto *oldObj = static_cast<DictObject *>(v.ref.get());
-		Value out = Value::Dict(oldObj->items, v.ref->typeLocked);
+		Value out = Value::Dict({}, v.ref->typeLocked);
+		static_cast<DictObject *>(out.ref.get())->items = sameOrderCopy(oldObj->items);
 		if (v.isConst)
 			for (auto &kv : static_cast<DictObject *>(out.ref.get())->items)
 				if (isSharedMutable(kv.second))
@@ -174,7 +192,8 @@ static Value deepCopyImpl(const Value &src, std::unordered_map<const HeapObject 
 		copied.rehash(oldSet->elements.bucket_count()); // same buckets, inserted last to first: the copy iterates like the original
 		for (size_t i = snap.size(); i-- > 0;)
 			copied.insert(deepCopy(snap[i]));
-		out = Value::Set(copied);
+		out = Value::Set({});
+		static_cast<SetObject *>(out.ref.get())->elements = std::move(copied);
 		break;
 	}
 	case ValueType::DICT: {

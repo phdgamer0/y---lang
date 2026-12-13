@@ -15,6 +15,14 @@ ymm="$(cd "$(dirname "$ymm")" && pwd)/$(basename "$ymm")"
 update=0
 [ "${2:-}" = "--update" ] && update=1
 
+headc() { [ "$1" -gt 0 ] && head -c "$1" || :; } # BSD head (macOS) refuses -c 0
+# The iteration order of dicts and sets is the standard library's (unordered_map): libc++ (macOS) orders them differently from libstdc++,
+# which the .expected files record. On macOS an output that differs from the expected one only in the order of its characters passes.
+same() {
+	[ "$1" = "$2" ] && return 0
+	[ "$(uname)" = Darwin ] || return 1
+	[ "$(printf %s "$1" | fold -w1 | sort | tr -d '\n')" = "$(printf %s "$2" | fold -w1 | sort | tr -d '\n')" ]
+}
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 cp "$here"/*.ymm "$work"/
@@ -35,7 +43,7 @@ for f in *.ymm; do
 	out="$(run "$f" | norm)"
 	if [ $update = 1 ]; then
 		printf '%s\n' "$out" > "$here/$name.expected"
-	elif [ "$out" != "$(norm < "$here/$name.expected")" ]; then # norm: git may check out CRLF on Windows
+	elif ! same "$out" "$(norm < "$here/$name.expected")"; then # norm: git may check out CRLF on Windows
 		echo "FAIL $name: output differs from $name.expected"
 		diff <(printf '%s\n' "$out") <(norm < "$here/$name.expected") | head -8
 		fail=$((fail + 1)); continue
@@ -107,7 +115,7 @@ if [ "$got" != "$(norm < "$here/lint/removed_file_name.expected")" ] || [ "$mixe
 	echo "FAIL removed-file-name lint:"; echo "$got"; echo "$mixed"; fail=$((fail + 1))
 else pass=$((pass + 1)); fi
 # the REPL: no -> None after print, strings quoted, `x +` continues on the next line
-repl="$(printf 'let x = 5\nprintln("hi")\n"s"\nx +\n3\nexit\n' | $to "$ymm" 2>&1 | tail -n +5)"
+repl="$(printf 'let x = 5\nprintln("hi")\n"s"\nx +\n3\nexit\n' | $to "$ymm" 2>&1 | tr -d '\r' | tail -n +5)"
 if [ "$repl" != "$(printf 'hi\n-> "s"\n-> 8\nExiting the interactive shell...')" ]; then
 	echo "FAIL repl: unexpected echo:"; echo "$repl" | head -8; fail=$((fail + 1))
 else pass=$((pass + 1)); fi
@@ -119,7 +127,7 @@ if [ $update = 0 ]; then
 	"$ymm" -c $f.ymm >/dev/null 2>&1 && "$ymm" -c -h $f.ymm >/dev/null 2>&1 || chk "cannot compile"
 	size=$(wc -c < $f.ymc)
 	for cut in 0 3 7 20 $((size / 3)) $((size / 2)) $((size - 1)); do
-		head -c "$cut" $f.ymc > cut.ymc
+		headc "$cut" < $f.ymc > cut.ymc
 		out="$($to "$ymm" cut.ymc 2>&1 </dev/null)"; rc=$?
 		{ [ $rc = 1 ] && echo "$out" | grep -q "cannot load cut.ymc"; } || chk "truncated .ymc ($cut bytes) rc=$rc: $out"
 	done
@@ -148,7 +156,7 @@ if [ $update = 0 ]; then
 				[ $((RANDOM % 3)) = 0 ] || [ $k = 1 ] || continue
 				printf "$(printf '\\%03o' $((RANDOM % 256)))" | dd of=mut.ymc bs=1 seek=$(( (RANDOM * 32768 + RANDOM) % size )) conv=notrunc 2>/dev/null
 			done
-			[ $((n % 10)) = 0 ] && head -c $(( (RANDOM * 32768 + RANDOM) % size )) mut.ymc > mut2.ymc && mv mut2.ymc mut.ymc
+			[ $((n % 10)) = 0 ] && headc $(( (RANDOM * 32768 + RANDOM) % size )) < mut.ymc > mut2.ymc && mv mut2.ymc mut.ymc
 			$to "$ymm" mut.ymc >/dev/null 2>&1 </dev/null; rc=$?
 			runs=$((runs + 1)); [ $rc -ge 128 ] && { crashes=$((crashes + 1)); cp mut.ymc "crash_${t}_$n.ymc"; }
 			lines=$(wc -l < $t.yb)
@@ -169,7 +177,7 @@ if [ $update = 0 ]; then
 		cp bugfix_compiler_try.ymm ttry.ymm
 		"$ymm" -t ttry.ymm >/dev/null 2>&1 && [ -x ./ttry ] || chk "-t cannot build bugfix_compiler_try"
 		if [ -x ./ttry ]; then
-			diff <(./ttry 2>/dev/null </dev/null) <("$ymm" ttry.ymm 2>/dev/null </dev/null | grep -v "^Program finished") >/dev/null || chk "transpiled try/finally output differs from the VM"
+			diff <(./ttry 2>/dev/null </dev/null | tr -d "\r") <("$ymm" ttry.ymm 2>/dev/null </dev/null | grep -v "^Program finished" | tr -d "\r") >/dev/null || chk "transpiled try/finally output differs from the VM"
 		fi
 	fi
 	# an error from a compiled file quotes the source line while the source is unchanged

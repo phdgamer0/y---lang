@@ -23,7 +23,8 @@ define function main() -> None: {
 }
 EOF
 fail=0
-run() { timeout 60 "$@" 2>/dev/null | grep -v '^Program'; }
+to=""; command -v timeout >/dev/null && to="timeout 60" # macOS has no timeout by default
+run() { $to "$@" 2>/dev/null | grep -v '^Program'; }
 check() { # name expected actual
 	if [ "$2" != "$3" ]; then echo "FAIL $1"; echo "  want: $2"; echo "  got:  $3"; fail=$((fail + 1)); else echo "ok   $1"; fi
 }
@@ -44,7 +45,7 @@ check bad-flag "FATAL ERROR: --max-depth needs a whole number from 100 to 500000
 if [ "${NATIVE:-0}" = 1 ]; then
 	for f in dp st; do
 		cp $f.ymm n$f.ymm
-		timeout 600 "$ymm" -t n$f.ymm >/dev/null 2>&1
+		${to:+timeout 600} "$ymm" -t n$f.ymm >/dev/null 2>&1
 		check native-$f-default "$(printf '%s\n150' "$D")" "$(run ./n$f)"
 		check native-$f-env "$(printf '%s\n%s' "$S" "$S")" "$(YMM_MAX_DEPTH=100 run ./n$f)"
 		check native-$f-env-big "$(printf '30000\n150')" "$(YMM_MAX_DEPTH=100000 run ./n$f)"

@@ -1920,11 +1920,11 @@ void VM::run(Chunk &chunk) {
 										std::vector<std::string> names;
 										for (auto &kv : static_cast<DictObject *>(moduleResult.ref.get())->items)
 											names.push_back(kv.first.asString());
-										string near = closestMatch(key, names);
+										string nearest = closestMatch(key, names);
 										if (libName == "FileStream" && !removedFileName(key).empty())
 											err.help("'" + key + "' was renamed '" + removedFileName(key) + "'");
-										else if (!near.empty())
-											err.help("did you mean '" + near + "'?");
+										else if (!nearest.empty())
+											err.help("did you mean '" + nearest + "'?");
 									}
 									throw err;
 								};

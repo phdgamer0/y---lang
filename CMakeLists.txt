@@ -23,6 +23,10 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_SOURCE_DIR}/build/${YLANG_OUT_SUBDIR
 # libylang_core sits next to ymm and is found relative to it ($ORIGIN / @loader_path),
 # so the binary still runs after being copied (yenv, release downloads)
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_SOURCE_DIR}/build/${YLANG_OUT_SUBDIR}")
+if(WIN32)
+    # the core library is static there: keep it (and replxx) next to ymm.exe, where the native-code test harness looks for them
+    set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_SOURCE_DIR}/build/${YLANG_OUT_SUBDIR}")
+endif()
 if(APPLE)
     set(YLANG_RPATH "@loader_path")
 else()
@@ -51,6 +55,9 @@ else()
     else()
         set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -w -O3")
     endif()
+    # the VM runs one operation at a time: a compiler that fuses a*b+c into one fma (aarch64 GCC does by default,
+    # clang on arm64 too) rounds once where the VM and the native code must round twice
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -ffp-contract=off")
     if(YLANG_LTO)
         # =auto runs the LTO link on all cores instead of one
         if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
@@ -164,6 +171,10 @@ set_target_properties(ylang_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_include_directories(ylang_core PUBLIC include/ylang include src ${replxx_SOURCE_DIR}/include)
 
 add_executable(ymm src/yrun.cpp)
+if(WIN32 AND NOT MSVC)
+    # the VM recurses on the C stack (nested native-to-VM calls, __display__ chains): Windows' default 1 MB main stack is too small
+    target_link_options(ymm PRIVATE -Wl,--stack,268435456)
+endif()
 # ymm -t rebuilds transpiled_bin in this tree, whatever the caller's working directory
 target_compile_definitions(ymm PRIVATE YLANG_SOURCE_DIR="${CMAKE_SOURCE_DIR}" YLANG_BUILD_DIR="${CMAKE_BINARY_DIR}" YLANG_RUNTIME_DIR="${CMAKE_RUNTIME_OUTPUT_DIRECTORY}")
 set_target_properties(ymm PROPERTIES BUILD_WITH_INSTALL_RPATH ON INSTALL_RPATH "${YLANG_RPATH}")
@@ -217,11 +228,14 @@ add_executable(transpiled_bin EXCLUDE_FROM_ALL "${TRANSPILED_SRC}")
 target_include_directories(transpiled_bin PRIVATE include/ylang include src)
 target_link_libraries(transpiled_bin PUBLIC ylang_core)
 set_target_properties(transpiled_bin PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}")
-if (NOT MSVC)
+if (NOT MSVC AND NOT WIN32) # on Windows ylang_core is a static library of LTO objects: -fno-lto at the link would leave its symbols undefined
     target_compile_options(transpiled_bin PRIVATE -fno-lto)
     target_link_options(transpiled_bin PRIVATE -fno-lto)
 endif()
 target_compile_definitions(transpiled_bin PRIVATE YLANG_NO_HEAVY_INCLUDES)
+if(WIN32 AND NOT MSVC)
+    target_link_options(transpiled_bin PRIVATE -Wl,--stack,268435456)
+endif()
 
 # Use precompiled headers for massive speedup during repeated transpilation!
 target_precompile_headers(transpiled_bin PRIVATE include/ylang/objects.hpp include/ylang/vm.hpp)

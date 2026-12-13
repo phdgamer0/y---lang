@@ -17,7 +17,7 @@ Exit status: 0, or with --strict 1 if any counted program is not `pass`.
 Backend: a `#mode=strict` program is built either by the native backend (src/transpiler/strict_emit.cpp, the C++ includes strict_rt.hpp: `new`)
 or by the old one (`old`, a silent fallback). The report counts both; --native turns a strict program on the old backend into `unsupported`.
 """
-import signal, argparse, collections, concurrent.futures as cf, hashlib, json, os, re, shutil, subprocess, sys, tempfile, threading, time
+import glob, signal, argparse, collections, concurrent.futures as cf, hashlib, json, os, re, shutil, subprocess, sys, tempfile, threading, time
 
 TIMEOUT = int(os.environ.get("YMM_CHECK_TIMEOUT", "10"))
 CLASSES = ["pass", "unsupported", "cpp_error", "runtime_diff", "native_crash", "timeout", "vm_skip", "by_nature"]
@@ -31,6 +31,16 @@ BY_NATURE = {
     "ch13/random_range.ymm": "random output",
     "ch13/u1.ymm": "random output",
 }
+
+
+# the .expected files record the OS name "linux" (and, for macOS, libstdc++'s dict/set iteration order)
+if sys.platform != "linux":
+    BY_NATURE["strict/native/s21_lib_typed.ymm"] = "prints the operating system name (the .expected file says linux)"
+if sys.platform == "darwin":
+    _order = "iterates a dict/set and prints what comes first: the order is the C++ library's (libc++ on macOS, libstdc++ in the .expected files)"
+    for _n in ("dict_comp", "fuzzn_2_0", "fuzzn_2_10", "fuzzn_2_11", "fuzzn_2_13", "fuzzn_2_15", "fuzzn_2_4", "fuzzn_2_5", "fuzzn_2_7", "fuzzn_3_0",
+               "fuzzn_3_10", "fuzzn_3_11", "fuzzn_3_13", "fuzzn_3_17", "fuzzn_3_18", "fuzzn_3_2", "fuzzn_3_3", "fuzzn_3_7", "fuzzn_3_8", "fuzzn_3_9"):
+        BY_NATURE["strict/native/" + _n + ".ymm"] = _order
 
 
 def sha1(*parts):
@@ -49,7 +59,7 @@ class Env:
         self.scratch = os.path.abspath(scratch)
         self.batcher = None  # set by main() for --batch
         inc = os.path.join(self.repo, "include")
-        self.flags = ["-w", "-O0", "-std=c++17", "-fPIE", "-DYLANG_NO_HEAVY_INCLUDES",
+        self.flags = ["-w", "-O0", "-std=c++17", "-fPIE", "-ffp-contract=off", "-DYLANG_NO_HEAVY_INCLUDES",
                       "-I" + os.path.join(inc, "ylang"), "-I" + inc, "-I" + os.path.join(self.repo, "src")]
         self.flags += os.environ.get("YMM_CHECK_CXXFLAGS", "").split()  # e.g. -DYS_ATOMIC_RC (the strict runtime's atomic reference counts)
         self.extra_obj = []
@@ -212,7 +222,7 @@ class Batcher:
         for i, (key, _, text, _) in enumerate(batch):
             parts.append("namespace __p%d {\n%s\n}" % (i, text.replace(INCLUDE_LINE, "").replace(STRICT_LINE, "").replace(MAIN_HEAD, "int __main(int argc, char* argv[])")))
             pick.append('if (!strncmp(b, "%s", %d)) return __p%d::__main(argc, argv);' % (key, len(key), i))
-        parts.append("int main(int argc, char* argv[]) { const char *b = strrchr(argv[0], '/'); b = b ? b + 1 : argv[0];\n%s\nreturn 97; }" % "\n".join(pick))
+        parts.append("int main(int argc, char* argv[]) { const char *b = argv[0]; for (const char *q = argv[0]; *q; q++) if (*q == '/' || *q == '\\\\') b = q + 1;\n%s\nreturn 97; }" % "\n".join(pick))
         name = "batch_" + sha1(*[r[0] for r in batch])[:16]
         src = os.path.join(env.scratch, "cpp", name + ".cpp")
         out = os.path.join(env.scratch, "cache", "%s.%d.tmp" % (name, os.getpid()))
@@ -244,10 +254,38 @@ def cached(env, key):
     return None
 
 
+def core_lib_name():
+    """the y-- core library next to ymm: shared on Linux/macOS, static on Windows (CMakeLists.txt)"""
+    return {"darwin": "libylang_core.dylib", "win32": "libylang_core.a", "cygwin": "libylang_core.a", "msys": "libylang_core.a"}.get(sys.platform, "libylang_core.so")
+
+
+def link_flags(env):
+    if sys.platform == "darwin":
+        return ["-Wl,-rpath," + env.libdir]  # no -no-pie / -rdynamic / -Wl,-s there
+    if sys.platform in ("win32", "cygwin", "msys"):
+        return ["-Wl,-s", "-Wl,--stack,268435456"]
+    return ["-no-pie", "-rdynamic", "-Wl,-s", "-Wl,-rpath," + env.libdir]
+
+
+def core_deps(env):
+    """the static core library needs what it links itself against (Windows: replxx, built next to it)"""
+    if sys.platform in ("win32", "cygwin", "msys"):
+        return sorted(glob.glob(os.path.join(env.libdir, "libreplxx*.a")))
+    return []
+
+
+def link_libs():
+    if sys.platform == "darwin":
+        return []  # dlopen/dlsym live in libSystem; there is no librt
+    if sys.platform in ("win32", "cygwin", "msys"):
+        return ["-pthread", "-lws2_32"]
+    return ["-ldl", "-lrt"]
+
+
 def run_compiler(env, cpp_path, out, timeout):
     """-> (exit status or None on timeout, stderr)."""
     cmd = (["c++"] + env.flags + ["-I" + env.pch_dir, "-include", "pch.hpp", "-pipe", cpp_path, "-o", out,  # -pipe: no assembler temp file on disk
-            "-no-pie", "-rdynamic", "-Wl,-s", "-Wl,-rpath," + env.libdir] + env.extra_obj + [os.path.join(env.libdir, "libylang_core.so"), "-lm", "-ldl", "-lrt"])
+            ] + link_flags(env) + env.extra_obj + [os.path.join(env.libdir, core_lib_name())] + core_deps(env) + ["-lm"] + link_libs())
     with SLOTS:
         proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=dict(os.environ, TMPDIR=env.tmp), start_new_session=True)
         try:
@@ -420,7 +458,7 @@ def check_expected(env, path, is_module):
             rec["class"], rec["reason"] = "timeout", "native timeout"
             return rec
         got = expected_view(run_norm(nout + nerr + f"rc={nrc}\n"))
-        if got != exp:
+        if got != exp and not (sys.platform == "darwin" and sorted(got) == sorted(exp)):  # libc++ orders dicts/sets differently (see tests/run.sh)
             rec["class"], rec["reason"], rec["detail"] = "runtime_diff", "output differs from .expected", first_diff(exp, got).replace("vm=", "expected=")
         else:
             rec["class"] = "pass"

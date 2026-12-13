@@ -2697,9 +2697,9 @@ void Interpreter::resolveImport(std::string lib, std::vector<std::string> sym, s
 		for (const auto &kv : this->modules)
 			names.push_back(kv.first);
 		auto err = ModuleNotFoundError("Unknown module '" + lib + "'", 0, 0);
-		string near = closestMatch(lib, names);
-		if (!near.empty())
-			err.help("did you mean '" + near + "'?");
+		string nearest = closestMatch(lib, names);
+		if (!nearest.empty())
+			err.help("did you mean '" + nearest + "'?");
 		else if (!lib.empty() && isupper((unsigned char)lib[0]))
 			err.help("the library '" + lib + "' is not installed; install it with `yenv install " + lib + "`, or to import a file name it with its extension: import \"" + lib + ".ymm\"");
 		else

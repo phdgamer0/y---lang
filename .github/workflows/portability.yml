@@ -19,7 +19,7 @@ jobs:
           - { name: macos,   os: macos-latest }
           - { name: windows-msys2, os: windows-latest }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 60
     container: ${{ matrix.container }}
     defaults:
       run:
@@ -35,20 +35,25 @@ jobs:
         run: dnf install -y gcc-c++ cmake ninja-build git libX11-devel libXtst-devel diffutils
       - name: Deps (macOS)
         if: matrix.name == 'macos'
-        run: brew install ninja
+        run: |
+          brew install ninja coreutils
+          # macOS has no `timeout`: without it a hung program hangs the whole job instead of failing one test
+          mkdir -p "$HOME/tbin" && ln -sf "$(brew --prefix coreutils)/bin/gtimeout" "$HOME/tbin/timeout"
+          echo "$HOME/tbin" >> "$GITHUB_PATH"
       - uses: msys2/setup-msys2@v2
         if: matrix.name == 'windows-msys2'
         with:
           msystem: UCRT64
           install: >-
             mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja
-            git diffutils
+            git diffutils python
 
       - name: Configure (fresh clone)
-        run: cmake -S . -B b -GNinja -DCMAKE_BUILD_TYPE=Release
+        # Windows: no LTO, each native test links the static core library and LTO makes that link take minutes
+        run: cmake -S . -B b -GNinja -DCMAKE_BUILD_TYPE=Release ${{ matrix.name == 'windows-msys2' && '-DYLANG_LTO=OFF' || '' }}
 
       - name: Build ymm
-        run: cmake --build b --target ymm --parallel 4
+        run: cmake --build b --target ymm --parallel 4 -- -k 0
 
       - name: Smoke test
         run: |
@@ -61,6 +66,8 @@ jobs:
           ./$BIN -c -h smoke.ymm && ./$BIN smoke.yb | grep -q '^42'
 
       - name: Regression tests (source, .ymc and .yb)
+        env:
+          YMM_CHECK_TIMEOUT: 60  # native test programs on the slower runners (Windows) sometimes need more than the default 10 s
         run: bash tests/run.sh build/release/ymm
 
       - name: Regression - main() without params
