@@ -595,6 +595,27 @@ RngInfo range_info(const V &range); // the fields of the VM's RangeObject (a loo
 V get_mod(const char *mod, const char *name);
 V range_v(std::initializer_list<V> startEndStep, bool startInclusive, bool endInclusive, int line, int col); // `a..b` as a value: the VM's OP_BUILD_RANGE
 V binop(int tok, const V &a, const V &b, int line, int col);
+// LT3: a vector value (the VM's own VectorObject, held as a ys::V). A bind copies the object, as the VM's `let` / parameter / assignment do: the C++ copy of a Vec is a new VectorObject
+V vec_dup(const V &v);
+struct Vec {
+	V v;
+	Vec() {}
+	explicit Vec(V x) : v(std::move(x)) {}
+	Vec(const Vec &o) : v(vec_dup(o.v)) {}
+	Vec(Vec &&o) noexcept : v(std::move(o.v)) {}
+	Vec &operator=(const Vec &o) { if (this != &o) v = vec_dup(o.v); return *this; }
+	Vec &operator=(Vec &&o) noexcept { if (this != &o) v = o.v; return *this; }
+};
+Vec vec_new(const std::vector<V> &elems);
+long long vec_len(const Vec &v);
+V vec_at(const Vec &v, long long i, int line, int col);	// `v[i]`: the VM's checks and errors
+void vec_set(Vec &v, long long i, const V &x, int line, int col); // `v[i] = x`
+bool vec_has(const V &x, const Vec &v); // `x is in v`
+bool vec_ord(int mode /*0 < 1 <= 2 > 3 >=*/, const V &a, const V &b, int line, int col); // OP_LT / OP_LTE / OP_GT / OP_GTE on two vectors (the VM orders them by length of the vector)
+long long vec_geti(const Vec &v, long long i, int line, int col); // `v[i]` of an int vector (an element that is not a small int: internal error)
+double vec_getf(const Vec &v, long long i, int line, int col);
+long long vec_small(I x, int line, int col); // an int that is stored into a vector must fit 64 bits (vector elements are held as the VM holds them, but read as long long)
+V vec_vcall(int tok, const V &a, const V &b, int line, int col); // an operator on a vector and a vector / number
 void read_back(const V &v, std::string &dst);
 void read_back(const V &v, std::vector<i64> &dst);
 void read_back(const V &v, std::vector<double> &dst);

@@ -1,0 +1,5 @@
+#mode=strict
+define function main() -> None: {
+   let u : vector[int] = <1, 2>
+   println(u / 2)
+}

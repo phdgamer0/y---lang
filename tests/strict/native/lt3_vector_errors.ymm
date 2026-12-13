@@ -1,0 +1,16 @@
+#mode=strict
+define function main() -> None: {
+   let a := <1, 2, 3>
+   try: { println(a[3]) } catch IndexError as e do: { println(e.message) }
+   try: { a[-4] = 1 } catch IndexError as e do: { println(e.message, e.line, e.col) }
+   try: { println(a + <1, 2>) } catch Error as e do: { println(e.message) }
+   try: { println(a - <1, 2>) } catch Error as e do: { println(e.message) }
+   try: { println(<0, 0>.unitVec()) } catch Error as e do: { println(e.message) }
+   try: { a.shrink(3) } catch Error as e do: { println(e.message) }
+   try: { a.expand(-1) } catch Error as e do: { println(e.message) }
+   try: { println(a.dot(<1>)) } catch Error as e do: { println(e.message) }
+   try: { println(a.cross(<1, 2, 3, 4>)) } catch Error as e do: { println(e.message) }
+   try: { println(<1, 2, 3, 4>.cross(<1, 2, 3, 4>)) } catch Error as e do: { println(e.message) }
+   try: { println(<1>.cross(<1>)) } catch Error as e do: { println(e.message) }
+   println(a[10])
+}

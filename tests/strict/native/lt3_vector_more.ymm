@@ -1,0 +1,56 @@
+#mode=strict
+define function work(n: int) -> int: {
+   let acc := <0, 0, 0>
+   for i in 0..n do: {
+      acc[i % 3] = acc[i % 3] + i
+   }
+   let t := 0
+   for e in acc do: { t += e }
+   return t
+}
+
+define function main() -> None: {
+   println(work(10))
+   let a := <5, 6, 7>
+   let z := 0
+   try: { a[1 // z] = 2 // z } catch Error as e do: { println(e.message, e.line, e.col) }
+   try: { a[9] = 2 // z } catch Error as e do: { println(e.message, e.line, e.col) }
+   try: { a[1 // z] = 2 } catch Error as e do: { println(e.message, e.line, e.col) }
+   try: { println(a[9] + (1 // z)) } catch Error as e do: { println(e.message, e.line, e.col) }
+   for @k in a do: {
+      if k === 6: { skip 1 }
+      k = k + 100
+   }
+   println(a)
+   for @k in a do: {
+      k = k * 2
+      if k > 200: { break }
+   }
+   println(a)
+   a = <1, 2>
+   a = a + a
+   println(a, length(a))
+   let u : vector[float] = <1, 2, 3>
+   let m := u
+   m[0] = 9.5
+   println(u, m)
+   let w := $u
+   println(w === u, w === m)
+   let n := 0
+   for e in u do: {
+      n += 1
+      if n === 2: { u[2] = 77 }
+      println(e)
+   }
+   println(u)
+   let big := <9223372036854775807, 1>
+   println(big, big[0])
+   let k := <1, 2.5>
+   let kk := $k
+   println(kk, typeof(kk))
+   println(<1, 2> + <3, 4> === <4, 6>)
+   let s := <3, 4>
+   println(s.magnitude() === 5.0, s.unitVec().magnitude())
+   if s.dimension() === 2: { println("two") }
+   println("v={s} {s[0]} {s.dimension()}")
+}

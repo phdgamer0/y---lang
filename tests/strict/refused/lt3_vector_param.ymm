@@ -1,0 +1,7 @@
+#mode=strict
+define function size(v: vector[int]) -> int: {
+   return length(v)
+}
+define function main() -> None: {
+   println(size(<1, 2>))
+}

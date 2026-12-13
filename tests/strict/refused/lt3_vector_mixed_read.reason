@@ -1,0 +1,1 @@
+strict-native: no: a vector whose element kinds the checker types differently (mixed ints and floats, empty, a 2D cross product)

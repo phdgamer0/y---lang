@@ -1,0 +1,104 @@
+warning[W0044 never-changed]: 'n' is never changed
+ --> lt3_vector_more.Y:2:22
+  |
+2 | define function work(n: int) -> int: {
+  |                      ^ only read
+  = help: write `const n` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const n`
+2 ~ define function work(const n: int) -> int: {
+
+warning[W0044 never-changed]: 'i' is never changed
+ --> lt3_vector_more.Y:4:8
+  |
+4 |    for i in 0..n do: {
+  |        ^ only read
+  = help: write `for const i in ...`
+  = suggestion: make it const: `for const`
+4 ~    for const i in 0..n do: {
+
+warning[W0044 never-changed]: 'e' is never changed
+ --> lt3_vector_more.Y:8:8
+  |
+8 |    for e in acc do: { t += e }
+  |        ^ only read
+  = help: write `for const e in ...`
+  = suggestion: make it const: `for const`
+8 ~    for const e in acc do: { t += e }
+
+warning[W0044 never-changed]: 'z' is never changed
+  --> lt3_vector_more.Y:15:8
+   |
+15 |    let z := 0
+   |        ^ only read
+   = help: a variable that is only read can be `let const z = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const z`
+15 ~    let const z := 0
+
+warning[W0044 never-changed]: 'w' is never changed
+  --> lt3_vector_more.Y:37:8
+   |
+37 |    let w := $u
+   |        ^ only read
+   = help: a variable that is only read can be `let const w = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const w`
+37 ~    let const w := $u
+
+warning[W0044 never-changed]: 'e' is never changed
+  --> lt3_vector_more.Y:40:8
+   |
+40 |    for e in u do: {
+   |        ^ only read
+   = help: write `for const e in ...`
+   = suggestion: make it const: `for const`
+40 ~    for const e in u do: {
+
+warning[W0044 never-changed]: 'big' is never changed
+  --> lt3_vector_more.Y:46:8
+   |
+46 |    let big := <9223372036854775807, 1>
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const big = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const big`
+46 ~    let const big := <9223372036854775807, 1>
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> lt3_vector_more.Y:48:8
+   |
+48 |    let k := <1, 2.5>
+   |        ^ only read
+   = help: a variable that is only read can be `let const k = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const k`
+48 ~    let const k := <1, 2.5>
+
+warning[W0044 never-changed]: 'kk' is never changed
+  --> lt3_vector_more.Y:49:8
+   |
+49 |    let kk := $k
+   |        ^^ only read
+   = help: a variable that is only read can be `let const kk = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const kk`
+49 ~    let const kk := $k
+
+warning: lt3_vector_more.Y (9 warnings)
+45
+Division by zero 16 15
+Division by zero 17 20
+Division by zero 18 15
+Vector index out of range 19 20
+<105, 106, 7>
+<210, 106, 7>
+<2, 4> 2
+<1.0, 2.0, 3.0> <9.5, 2.0, 3.0>
+true false
+1.0
+2.0
+77.0
+<1.0, 2.0, 77.0>
+<9223372036854775807, 1> 9223372036854775807
+<1, 2.5> vector
+true
+true 1.0
+two
+v={s} {s[0]} {s.dimension()}
+Program finished successfully in X seconds with code 0
+rc=0
