@@ -1,0 +1,25 @@
+warning[W0001 unused-variable]: 'e' is never read
+  --> regex_file_position.Y:33:58
+   |
+33 |    try: { Regex.match("x", w) } catch PermissionError as e do: { println("PermissionError") }
+   |                                                          ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+33 ~    try: { Regex.match("x", w) } catch PermissionError as _e do: { println("PermissionError") }
+
+warning: regex_file_position.Y (1 warning)
+[]
+["1", "22", "333"]
+[]
+["one"] []
+["22", "333"]
+2 22
+three 333
+
+one 1
+2 22
+three 333
+
+PermissionError
+Program finished successfully in X seconds with code 0
+rc=0

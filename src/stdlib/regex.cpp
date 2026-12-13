@@ -43,8 +43,10 @@ void Interpreter::registerRegexModule() {
 				auto *fileObj = static_cast<FileObject *>(arg.ref.get());
 				if (!fileObj->isOpen)
 					throw RuntimeError("File is closed", l, c);
+				if (!fileObj->canRead)
+					throw PermissionError("file was not opened for reading: " + fileObj->path, l, c).help("open it with Direction.READ or Direction.READ_WRITE");
+				// ruling 15 (2026-12-14): from the handle's current position, like read(); the position ends at the end of the file
 				fileObj->stream.clear();
-				fileObj->stream.seekg(0, std::ios::beg);
 				std::stringstream buffer;
 				buffer << fileObj->stream.rdbuf();
 				return buffer.str();
