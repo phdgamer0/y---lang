@@ -4514,7 +4514,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			if (v.k == K::O || v.k == K::LO) v.c = "ys::dp(" + v.c + ")";
 			else if (v.k == K::G) v.c = "ys::deep(" + v.c + ")"; // `$` copies the elements too
 			else if (isList(v.k) || v.k == K::S) v.c = std::string(cppOf(v.k)) + "(" + v.c + ")";
-			else if (v.k == K::D) { if (dictCell(v.ty->args[1])) unsup("$ copy of a dict of lists", e->line, e->col); v.c = "ys::dcopy(" + v.c + ")"; }
+			else if (v.k == K::D) v.c = std::string(dictCell(v.ty->args[1]) ? "ys::ddeep(" : "ys::dcopy(") + v.c + ")";
 			else if (v.k == K::SE) v.c = "ys::scopy(" + v.c + ")";
 			else if (v.k == K::TL) v.c = "ys::tl_deep(" + v.c + ")";
 			else if (v.k == K::VC) v.c = "ys::Vec(" + v.c + ")"; // a new VectorObject (a temporary is the copy already)
