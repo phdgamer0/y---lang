@@ -1,0 +1,64 @@
+warning[W0044 never-changed]: 'a' is never changed
+ --> lt1_default_expr.Y:6:23
+  |
+6 | define function chain(a: int, b: int = a + 1, c: int = a * b) -> int: { return a + b + c }
+  |                       ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+6 ~ define function chain(const a: int, b: int = a + 1, c: int = a * b) -> int: { return a + b + c }
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> lt1_default_expr.Y:6:31
+  |
+6 | define function chain(a: int, b: int = a + 1, c: int = a * b) -> int: { return a + b + c }
+  |                               ^ only read
+  = help: write `const b` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const b`
+6 ~ define function chain(a: int, const b: int = a + 1, c: int = a * b) -> int: { return a + b + c }
+
+warning[W0044 never-changed]: 'c' is never changed
+ --> lt1_default_expr.Y:6:47
+  |
+6 | define function chain(a: int, b: int = a + 1, c: int = a * b) -> int: { return a + b + c }
+  |                                               ^ only read
+  = help: write `const c` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const c`
+6 ~ define function chain(a: int, b: int = a + 1, const c: int = a * b) -> int: { return a + b + c }
+
+warning[W0044 never-changed]: 's' is never changed
+ --> lt1_default_expr.Y:7:23
+  |
+7 | define function label(s: str, t: str = s + sep + s) -> str: { return t }
+  |                       ^ only read
+  = help: write `const s` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const s`
+7 ~ define function label(const s: str, t: str = s + sep + s) -> str: { return t }
+
+warning[W0044 never-changed]: 'v' is never changed
+ --> lt1_default_expr.Y:8:22
+  |
+8 | define function half(v: float, w: float = v / 2.0) -> float: { return v + w }
+  |                      ^ only read
+  = help: write `const v` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const v`
+8 ~ define function half(const v: float, w: float = v / 2.0) -> float: { return v + w }
+
+warning[W0044 never-changed]: 'w' is never changed
+ --> lt1_default_expr.Y:8:32
+  |
+8 | define function half(v: float, w: float = v / 2.0) -> float: { return v + w }
+  |                                ^ only read
+  = help: write `const w` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const w`
+8 ~ define function half(v: float, const w: float = v / 2.0) -> float: { return v + w }
+
+warning: lt1_default_expr.Y (6 warnings)
+20
+100 1
+11 17 16 19
+ab-ab z
+q+q
+4.5 3.0
+71 89
+Program finished successfully in X seconds with code 0
+rc=0

@@ -5829,9 +5829,51 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 							if (g != fd && g->name == fd->name && g->params.size() == fd->params.size() && !same(g->params[i].defaultValue, p.defaultValue))
 								unsup("a method whose override has another default value for a parameter", line, col);
 				}
+				bool notConst = false;
 				visit(p.defaultValue, [&](Expr *x) {
-					if ((x->type == ExprType::VAR && !(static_cast<VarExpr *>(x)->name == "None" && x->sty && x->sty->k == TK::None)) || x->type == ExprType::CALL || x->type == ExprType::METHOD_CALL) unsup("default value that is not a constant", line, col);
+					if ((x->type == ExprType::VAR && !(static_cast<VarExpr *>(x)->name == "None" && x->sty && x->sty->k == TK::None)) || x->type == ExprType::CALL || x->type == ExprType::METHOD_CALL) notConst = true;
 				});
+				if (notConst) {
+					// LT1: a default that reads earlier parameters or globals (evaluated at the call, in the callee): the expression is rebuilt over the call's own arguments and the
+					// global names. Only pure trees (literals, names, operators), no effect anywhere in the arguments, no name that is also a parameter of the callee except an earlier one
+					std::function<bool(Expr *)> pure = [&](Expr *x) -> bool {
+						if (!x) return false;
+						switch (x->type) {
+						case ExprType::NUMBER: case ExprType::STRING: case ExprType::BOOL: case ExprType::VAR: return true;
+						case ExprType::BINARY: return pure(static_cast<BinExpr *>(x)->left) && pure(static_cast<BinExpr *>(x)->right);
+						default: return false;
+						}
+					};
+					for (size_t q = 0; q < np; q++) if (bound[q] && q != i && !pure(bound[q])) unsup("default value that is not a constant (an argument with effects)", line, col);
+					std::function<Expr *(Expr *)> sub = [&](Expr *x) -> Expr * {
+						if (x->type == ExprType::NUMBER || x->type == ExprType::STRING || x->type == ExprType::BOOL) return x;
+						if (x->type == ExprType::BINARY) {
+							auto *b = static_cast<BinExpr *>(x);
+							auto *nb = new BinExpr(sub(b->left), sub(b->right), b->op);
+							nb->unary = b->unary; nb->line = b->line; nb->col = b->col; nb->sty = b->sty; nb->res = b->res;
+							return nb;
+						}
+						if (x->type != ExprType::VAR) unsup("default value that is not a constant", line, col);
+						const std::string &vn = static_cast<VarExpr *>(x)->name;
+						if (vn == "None" && x->sty && x->sty->k == TK::None) return x;
+						for (size_t q = 0; q < np; q++) {
+							if (fd->params[q].name != vn) continue;
+							Expr *a = q < i ? bound[q] : nullptr;
+							if (!a || fd->params[q].isVariadic || fd->params[q].isKwargs || fd->params[q].mode != CopyMode::SHALLOW || !a->sty || !fd->params[q].sty || cppT(a->sty) != cppT(fd->params[q].sty) || bigT(a->sty) || bigT(fd->params[q].sty)) unsup("default value that is not a constant", line, col);
+							K ak = kindOf(a->sty);
+							if (ak != K::I && ak != K::F && ak != K::B && ak != K::S) unsup("default value that is not a constant", line, col);
+							return a;
+						}
+						VarInfo *gv = find(vn);
+						auto git = scopes[0].find(vn);
+						if (!gv || git == scopes[0].end() || gv != &git->second || gv->boxed || gv->dyn || gv->isAlias || !x->sty || bigT(x->sty)) unsup("default value that is not a constant", line, col);
+						K gk = kindOf(x->sty);
+						if (gk != K::I && gk != K::F && gk != K::B && gk != K::S) unsup("default value that is not a constant", line, col);
+						return x;
+					};
+					if (fi.cls) unsup("default value that is not a constant (a method)", line, col);
+					bound[i] = sub(p.defaultValue);
+				} else
 				bound[i] = p.defaultValue;
 			}
 			Expr *x = bound[i];
