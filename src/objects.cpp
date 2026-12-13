@@ -2019,6 +2019,8 @@ std::string OpCodeToString(OpCode num) {
 		return "OP_UNPACK_N";
 	case OpCode::OP_JUMP_IF_NOT_OBJECT:
 		return "OP_JUMP_IF_NOT_OBJECT";
+	case OpCode::OP_BIND_ALIAS:
+		return "OP_BIND_ALIAS";
 	case OpCode::OP_UNPACK_DICT_REF:
 		return "OP_UNPACK_DICT_REF";
 	case OpCode::OP_SPREAD_ARG:
@@ -2068,4 +2070,25 @@ Value *VectorRefObject::get_ptr() {
 	if (vo->gen != gen || index < 0 || index >= (int)el.size())
 		return deadRefTarget();
 	return &el[index];
+}
+
+// Vectors hold 64-bit ints or floats (ruling 11, 2026-12-14): one float element makes every element a float (`<1, 2.5>` is `<1.0, 2.5>`),
+// and an int element that does not fit 64 bits raises OverflowError instead of growing into a bigint
+void normalizeVectorElements(std::vector<Value> &elems) {
+	bool anyFloat = false, anyBig = false;
+	for (const Value &e : elems) {
+		anyFloat = anyFloat || e.type == ValueType::FLOAT;
+		anyBig = anyBig || e.type == ValueType::BIGINT;
+	}
+	if (anyBig && !anyFloat)
+		throw OverflowError("an int element of a vector must fit 64 bits (a result outgrew the int range)", 0, 0);
+	if (!anyFloat)
+		return;
+	for (Value &e : elems)
+		if (e.type == ValueType::INT || e.type == ValueType::BIGINT) {
+			Value f = Value::Float(e.asFloat());
+			f.isConst = e.isConst;
+			f.isLocked = e.isLocked;
+			e = f;
+		}
 }

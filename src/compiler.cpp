@@ -358,7 +358,8 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 				 let->value->type != ExprType::LAMBDA &&
 				 let->value->type != ExprType::NUMBER &&
 				 let->value->type != ExprType::BOOL) {
-				emitByte(OpCode::OP_SHALLOW_COPY, let->line, let->col);
+				// `let v2 := v1`: a vector is shared like any other object (ruling 11, 2026-12-14); the other types copy as for `=`
+				emitByte(let->isLocked && !let->spec ? OpCode::OP_BIND_ALIAS : OpCode::OP_SHALLOW_COPY, let->line, let->col);
 			}
 		} else if (let->spec && compileSpecDefault(let->spec.get(), let->line, let->col))
 			hasDefault = true; // `let b: int(5)`: the declared default is the value

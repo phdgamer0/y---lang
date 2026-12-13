@@ -1108,7 +1108,7 @@ TypeP StrictTc::binaryTypes(TokenType op, TypeP L, TypeP R, BinExpr *node, bool 
 			return tTuple(el);
 		}
 		if (L->k == TK::Vector && R->k == TK::Vector)
-			return L;
+			return L == R ? L : tVector(tFloat()); // an int vector and a float vector give floats (ruling 11)
 		return bad();
 	case TokenType::MINUS:
 		if (ln && rn) {
@@ -1118,7 +1118,7 @@ TypeP StrictTc::binaryTypes(TokenType op, TypeP L, TypeP R, BinExpr *node, bool 
 		if (L->k == TK::Set && R->k == TK::Set)
 			return L == R ? L : bad("the sets have different element types");
 		if (L->k == TK::Vector && R->k == TK::Vector)
-			return L;
+			return L == R ? L : tVector(tFloat()); // an int vector and a float vector give floats (ruling 11)
 		return bad();
 	case TokenType::STAR:
 		if (ln && rn) {
@@ -1130,9 +1130,9 @@ TypeP StrictTc::binaryTypes(TokenType op, TypeP L, TypeP R, BinExpr *node, bool 
 		if (L->k == TK::List && (R->k == TK::Int || R->k == TK::Bool))
 			return L;
 		if (L->k == TK::Vector && rn)
-			return L;
+			return R->k == TK::Float && L->args[0]->k != TK::Float ? tVector(tFloat()) : L; // int elements times a float are floats
 		if (R->k == TK::Vector && ln)
-			return R;
+			return L->k == TK::Float && R->args[0]->k != TK::Float ? tVector(tFloat()) : R;
 		if (R->k == TK::Str && L->k == TK::Int)
 			return bad("write the string first: `s * 3`");
 		return bad();
@@ -1140,7 +1140,7 @@ TypeP StrictTc::binaryTypes(TokenType op, TypeP L, TypeP R, BinExpr *node, bool 
 		if (ln && rn)
 			return tFloat();
 		if (L->k == TK::Vector && rn)
-			return L;
+			return tVector(tFloat()); // a vector divided by a number is a float vector (ruling 11, 2026-12-14)
 		return bad();
 	case TokenType::FLOOR_DIV:
 		if (ln && rn) {

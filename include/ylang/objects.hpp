@@ -918,10 +918,13 @@ inline Value Value::Slice(Value s, Value e, Value p) {
 	x.ref = std::make_shared<SliceObject>(s, e, p);
 	return x;
 }
+void normalizeVectorElements(std::vector<Value> &elems); // src/objects.cpp: ruling 11 (2026-12-14)
 inline Value Value::Vector(const std::vector<Value> &elems) {
 	Value x;
 	x.type = ValueType::VECTOR;
-	x.ref = std::make_shared<VectorObject>(elems);
+	auto vo = std::make_shared<VectorObject>(elems);
+	normalizeVectorElements(vo->elements);
+	x.ref = vo;
 	return x;
 }
 inline Value Value::Error(std::shared_ptr<ErrorObject> e) {
@@ -1663,7 +1666,8 @@ enum class OpCode : uint8_t {
 	OP_INCDEC, // inc: top = top + 1 (inc=1) or top - 1 (inc=0) the way `x++` / `x--` do on any value (objects: __increment__/__decrement__, __plus_eq__/__minus_eq__, __plus__/__minus__)
 	OP_UNPACK_N, // n: pops a tuple or list of exactly n elements and pushes them in order (ValueError otherwise); `let a, b = f()`
 	OP_JUMP_IF_NOT_OBJECT, // hi lo: jump unless the value on top (left on the stack) is an instance; `nand`/`nor` use it to keep short-circuiting plain values
-	// ---- quickened instructions: never emitted, never stored in .ymc/.yb (the loaders reject any opcode above OP_JUMP_IF_NOT_OBJECT).
+	OP_BIND_ALIAS, // like SHALLOW_COPY, but a vector is shared (`let v2 := v1`: ruling 11 of 2026-12-14)
+	// ---- quickened instructions: never emitted, never stored in .ymc/.yb (the loaders reject any opcode above OP_BIND_ALIAS).
 	// quickenChunk() overwrites only the first opcode byte of a recognised sequence when a chunk first runs; the rest of the
 	// sequence stays in place, so jumps into it, instruction lengths and the line/column table are untouched. Each handler reads the
 	// operands of the original sequence, takes its int/float fast path, or re-dispatches the original first opcode (Chunk::quickOrig).

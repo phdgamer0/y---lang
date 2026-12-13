@@ -910,8 +910,8 @@ vector[T].unitVec() -> vector[float]
 !vector[T].shrink(int) -> self
 vector[int].dot(vector[int]) -> int
 vector[T].dot(vector[U]) -> float
-vector[int].cross(vector[int]) -> vector[int]
-vector[T].cross(vector[U]) -> vector[float]
+vector[int].cross(vector[int]) -> float | vector[int]
+vector[T].cross(vector[U]) -> float | vector[float]
 vector[T].projectOnto(vector[U]) -> vector[float]
 # ---- module Math, rest
 @Math.Arcsinh(num) -> float

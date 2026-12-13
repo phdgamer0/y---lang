@@ -479,7 +479,7 @@ void VM::run(Chunk &chunk) {
 		&&TARGET_OP_TRY_EXIT, &&TARGET_OP_CATCH, &&TARGET_OP_RETHROW,
 		&&TARGET_OP_END_FINALLY, &&TARGET_OP_CHECK_TYPE,
 		&&TARGET_OP_SET_LOCAL_POP, &&TARGET_OP_ARITH_LOCAL, &&TARGET_OP_POP_JUMP_IF_FALSE,
-		&&TARGET_OP_SPREAD_ARG, &&TARGET_OP_SPREAD_EXPAND, &&TARGET_OP_UNPACK_DICT_REF, &&TARGET_OP_INCDEC, &&TARGET_OP_UNPACK_N, &&TARGET_OP_JUMP_IF_NOT_OBJECT,
+		&&TARGET_OP_SPREAD_ARG, &&TARGET_OP_SPREAD_EXPAND, &&TARGET_OP_UNPACK_DICT_REF, &&TARGET_OP_INCDEC, &&TARGET_OP_UNPACK_N, &&TARGET_OP_JUMP_IF_NOT_OBJECT, &&TARGET_OP_BIND_ALIAS,
 		// quickened instructions (same order as the OpCode enum)
 		&&TARGET_OP_Q_GET2, &&TARGET_OP_Q_LL_BIN, &&TARGET_OP_Q_LK_BIN, &&TARGET_OP_Q_LL_CMPJ, &&TARGET_OP_Q_LK_CMPJ, &&TARGET_OP_Q_CMPJ,
 		&&TARGET_OP_Q_BIN_SC_SLP, &&TARGET_OP_Q_BIN_SC_CT_SLP, &&TARGET_OP_Q_SC_SLP, &&TARGET_OP_Q_SC_CT_SLP, &&TARGET_OP_Q_POP_LOOP, &&TARGET_OP_Q_GETVAR_CALL};
@@ -718,6 +718,40 @@ void VM::run(Chunk &chunk) {
 		if (a.type != ValueType::INSTANCE)
 			return false;
 		return unaryDunderSlow(a, opName, line, col);
+	};
+	// OP_SHALLOW_COPY and OP_BIND_ALIAS: the value on top becomes the copy that a plain binding keeps (alias: a vector is shared, not copied)
+	auto shallowCopyTop = [&](bool alias) {
+		{ // a number / bool / None is its own copy: clear the flags in place (no pop, no dunder lookup)
+			Value &top = stack.back();
+			if ((top.type == ValueType::INT || top.type == ValueType::FLOAT || top.type == ValueType::BOOL || top.type == ValueType::NONE) && !top.ref) {
+				top.isConst = top.isLocked = false;
+				return;
+			}
+			if (alias && top.type == ValueType::VECTOR) { // `let v2 := v1`: the same vector, like any other object
+				top.isLocked = false;
+				return;
+			}
+		}
+		Value v = pop();
+		// nothing else holds a brand-new object (`let a = Box(1)`): there is nothing to copy
+		if (v.type == ValueType::INSTANCE && v.ref.use_count() == 1) {
+			v.isLocked = false;
+			stack.push_back(std::move(v));
+		} else if (!invokeUnaryDunder(v, "__copy__", line, col)) {
+			if (v.type == ValueType::INSTANCE ||
+				 v.type == ValueType::CLASS ||
+				 v.type == ValueType::REFERENCE) {
+				// the type lock belongs to the variable the object was read from, not to the object (const does: a const object stays const)
+				if (v.type != ValueType::REFERENCE)
+					v.isLocked = false;
+				stack.push_back(v);
+			} else {
+				Value res = shallowCopy(v);
+				res.isConst = false;
+				res.isLocked = false;
+				stack.push_back(res);
+			}
+		}
 	};
 	// `__ref__` returning the object itself gives no new target: fall back to a plain reference so `@` still writes through
 	auto invokeRefHook = [&](Value *ptr, int line, int col) -> bool {
@@ -4132,35 +4166,11 @@ void VM::run(Chunk &chunk) {
 					DISPATCH();
 				}
 				OP(OP_SHALLOW_COPY) : {
-					{
-						{ // a number / bool / None is its own copy: clear the flags in place (no pop, no dunder lookup)
-							Value &top = stack.back();
-							if ((top.type == ValueType::INT || top.type == ValueType::FLOAT || top.type == ValueType::BOOL || top.type == ValueType::NONE) && !top.ref) {
-								top.isConst = top.isLocked = false;
-								DISPATCH();
-							}
-						}
-						Value v = pop();
-						// nothing else holds a brand-new object (`let a = Box(1)`): there is nothing to copy
-						if (v.type == ValueType::INSTANCE && v.ref.use_count() == 1) {
-							v.isLocked = false;
-							stack.push_back(std::move(v)); // (no DISPATCH() here: a computed goto out of this block would skip v's destructor and leak the object)
-						} else if (!invokeUnaryDunder(v, "__copy__", line, col)) {
-							if (v.type == ValueType::INSTANCE ||
-								 v.type == ValueType::CLASS ||
-								 v.type == ValueType::REFERENCE) {
-								// the type lock belongs to the variable the object was read from, not to the object (const does: a const object stays const)
-								if (v.type != ValueType::REFERENCE)
-									v.isLocked = false;
-								stack.push_back(v);
-							} else {
-								Value res = shallowCopy(v);
-								res.isConst = false;
-								res.isLocked = false;
-								stack.push_back(res);
-							}
-						}
-					}
+					shallowCopyTop(false);
+					DISPATCH();
+				}
+				OP(OP_BIND_ALIAS) : {
+					shallowCopyTop(true);
 					DISPATCH();
 				}
 				OP(OP_DEEP_COPY) : {
@@ -4397,6 +4407,8 @@ void VM::run(Chunk &chunk) {
 								if (!val.isNumber())
 									throw TypeError("Vector items must be numbers, got " + std::string(typeName(val.type)) + "()", line, col);
 								checkElementWrite(base, val, line, col);
+								if (val.type == ValueType::BIGINT)
+									throw OverflowError("an int element of a vector must fit 64 bits", line, col);
 								vec->elements[idx] = val;
 							} else if (base.type == ValueType::SET) {
 								throw TypeError("Sets are unordered collections and do not support indexing or slicing.", line, col);

@@ -2357,7 +2357,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			else if (dim == 2) {
 				Value term1 = safeMul(v->elements[0], v2->elements[1]);
 				Value term2 = safeMul(v->elements[1], v2->elements[0]);
-				return safeSub(term1, term2); // 2D cross product is the scalar z component
+				return Value::Float(safeSub(term1, term2).asFloat()); // 2D cross product is the scalar z component, a float (ruling 11)
 			} else if (dim == 3) {
 				Value x = safeSub(safeMul(v->elements[1], v2->elements[2]),
 					safeMul(v->elements[2], v2->elements[1]));

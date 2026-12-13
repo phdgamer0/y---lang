@@ -128,7 +128,7 @@ dictionary 2 2 2 1
 TypeError
 TypeError
 MathError
--2 <0, 0, 1> 6 false
+-2.0 <0, 0, 1> 6 false
 true true false true
 ArgumentError
 TypeError

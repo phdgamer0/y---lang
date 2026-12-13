@@ -1,0 +1,66 @@
+warning[W0025 unused-import]: 'Vector' is imported but never used
+ --> ok_vector_types.Y:3:8
+  |
+3 | import Vector
+  |        ^^^^^^
+  = help: remove the import, or use the name
+
+warning[W0044 never-changed]: 'w' is never changed
+ --> ok_vector_types.Y:6:8
+  |
+6 |    let w: vector[float] = v / 2
+  |        ^ only read
+  = help: a variable that is only read can be `let const w = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const w`
+6 ~    let const w: vector[float] = v / 2
+
+warning[W0044 never-changed]: 'x' is never changed
+ --> ok_vector_types.Y:7:8
+  |
+7 |    let x: vector[float] = v * 1.5
+  |        ^ only read
+  = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const x`
+7 ~    let const x: vector[float] = v * 1.5
+
+warning[W0044 never-changed]: 'y' is never changed
+ --> ok_vector_types.Y:8:8
+  |
+8 |    let y: vector[float] = <1, 2.5>
+  |        ^ only read
+  = help: a variable that is only read can be `let const y = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const y`
+8 ~    let const y: vector[float] = <1, 2.5>
+
+warning[W0044 never-changed]: 'z' is never changed
+ --> ok_vector_types.Y:9:8
+  |
+9 |    let z: vector[float] = v + <0.5, 0.5, 0.5>
+  |        ^ only read
+  = help: a variable that is only read can be `let const z = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const z`
+9 ~    let const z: vector[float] = v + <0.5, 0.5, 0.5>
+
+warning[W0044 never-changed]: 'c' is never changed
+  --> ok_vector_types.Y:10:8
+   |
+10 |    let c: float | vector[int] = v.cross(<4, 5, 6>)
+   |        ^ only read
+   = help: a variable that is only read can be `let const c = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const c`
+10 ~    let const c: float | vector[int] = v.cross(<4, 5, 6>)
+
+warning[W0044 never-changed]: 'c2' is never changed
+  --> ok_vector_types.Y:11:8
+   |
+11 |    let c2: float | vector[int] = <1, 2>.cross(<3, 4>)
+   |        ^^ only read
+   = help: a variable that is only read can be `let const c2 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const c2`
+11 ~    let const c2: float | vector[int] = <1, 2>.cross(<3, 4>)
+
+warning: ok_vector_types.Y (7 warnings)
+<0.5, 1.0, 1.5> <1.5, 3.0, 4.5> <1.0, 2.5> <1.5, 2.5, 3.5>
+<-3, 6, -3> -2.0 float float
+Program finished successfully in X seconds with code 0
+rc=0
