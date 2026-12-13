@@ -3995,6 +3995,10 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		out += I + "{\n";
 		std::string init;
 		for (Stmt *s : f->inits) {
+			if (s->type == StmtType::ASSIGN && static_cast<AssignStmt *>(s)->target->type == ExprType::VAR) { // LT1: `for a = 1, b = 2 if ...`: plain assignments to variables that exist
+				init += I + "    " + varAssignExpr(static_cast<AssignStmt *>(s)) + ";\n";
+				continue;
+			}
 			if (s->type != StmtType::LET) unsup("for-initialiser", s->line, s->col);
 			letStmt(static_cast<LetStmt *>(s), init, false);
 		}
