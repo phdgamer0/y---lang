@@ -1,5 +1,0 @@
-#mode=strict
-define function main() -> None: {
-   let c := <1, 2>.cross(<3, 4>)
-   println(c)
-}

@@ -395,8 +395,8 @@ void VM::run(Chunk &chunk) {
 			const ParamSpec &p = fn->params[i];
 			if (p.mode == CopyMode::SHALLOW && a.ref) {
 				a = shallowCopy(a); // a no-op for anything but list/set/tuple/dict
-				if (a.type == ValueType::INSTANCE && !(fn->owner && i == 0))
-					bindCopyHook(a); // a plain argument runs __copy__ (ruling 3)
+				if (a.type == ValueType::INSTANCE && !fn->keepArgFlags && !(i == 0 && (fn->owner || p.name == "self")))
+					bindCopyHook(a); // a plain argument runs __copy__ (ruling 3); the receiver is not copied
 			}
 			if (p.isConst)
 				a.isConst = true;

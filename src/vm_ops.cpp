@@ -317,6 +317,16 @@ bool bindCopyHook(Value &v, int line, int col, long extraHolders) {
 	auto *inst = static_cast<InstanceObject *>(v.ref.get());
 	if (!inst->klass->hasCopyHook())
 		return false;
+	// inside the __copy__ of an object, binding that same object (the receiver) is not a new copy: no recursion
+	static thread_local std::vector<const HeapObject *> copying;
+	for (const HeapObject *c : copying)
+		if (c == v.ref.get())
+			return false;
+	struct Guard {
+		std::vector<const HeapObject *> &c;
+		Guard(std::vector<const HeapObject *> &cc, const HeapObject *h) : c(cc) { c.push_back(h); }
+		~Guard() { c.pop_back(); }
+	} guard(copying, v.ref.get());
 	VM *vm = activeVMs.back();
 	auto r = tryCastDunder(v, "__copy__", line, col, vm->globals, vm->methodResolver, vm->importResolver);
 	if (!r.first)
@@ -695,8 +705,8 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 					const ParamSpec &p = params[i];
 					if (p.mode == CopyMode::SHALLOW && a.ref) {
 						a = shallowCopy(a); // a no-op for anything but list/set/tuple/dict
-						if (a.type == ValueType::INSTANCE && !(function->owner && i == 0))
-							bindCopyHook(a, line, col); // a plain argument runs __copy__ (ruling 3)
+						if (a.type == ValueType::INSTANCE && !function->keepArgFlags && !(i == 0 && (function->owner || p.name == "self")))
+							bindCopyHook(a, line, col); // a plain argument runs __copy__ (ruling 3); the receiver is not copied
 					}
 					if (p.isConst)
 						a.isConst = true;
@@ -768,7 +778,7 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 				return copy;
 			}
 			if (p.mode == CopyMode::SHALLOW) {
-				if (v.type == ValueType::INSTANCE)
+				if (v.type == ValueType::INSTANCE && !function->keepArgFlags && p.name != "self" && p.name != "obj") // the implicit receiver parameters of a method are not bindings
 					bindCopyHook(v, line, col, 1); // a plain argument runs __copy__ (ruling 3); the copy of v held by this call does not count as an owner
 				return shallowCopy(v);
 			}

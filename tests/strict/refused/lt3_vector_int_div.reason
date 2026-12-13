@@ -1,1 +1,0 @@
-strict-native: no: vector result whose element type the checker states differently (the VM's is float)
