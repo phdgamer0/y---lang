@@ -1,0 +1,20 @@
+#mode=strict
+~ narrowing a widening union: `is uint8 as n` gives a plain uint8, the other branch keeps the wider kinds
+define function plain8(const v: uint8) -> uint8: {
+   return v
+}
+define function main() -> None: {
+   let b: uint8 | bigint = 200u8
+   b += 100
+   println(b, typeof(b))
+   if b is uint8 as const n: {
+      println("u8", plain8(n))
+   } else: {
+      println("wider or big")
+   }
+   let c: uint8 | bigint = 7
+   if c is uint8 as const m: {
+      let const xs: list[uint8] = [m]
+      println(xs, plain8(m))
+   }
+}

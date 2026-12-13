@@ -2,6 +2,7 @@
 #include "strict_internal.hpp"
 #include "strict_walk.hpp"
 #include "ylang/type_test.hpp"
+#include "ylang/fixed_kinds.hpp"
 #include <algorithm>
 #include <cmath>
 
@@ -112,11 +113,54 @@ bool StrictTc::orderable(TypeP a, TypeP b, std::string *why) {
 	return true; // same kind (lists, sets, dicts, strings, None ...): the VM orders them
 }
 
+// a plain number literal fits the fixed-width type `kindName` (neg: with a minus sign in front): ints by range, floats by float32 range
+static bool fixedLiteralFits(NumberExpr *n, const std::string &kindName, bool neg) {
+	uint8_t k = fwFromName(kindName);
+	if (n->fw || k == FW_NONE)
+		return false;
+	if (fwIsFloat(k))
+		return n->isFloat ? (k == FW_F64 || std::fabs(n->val) <= 3.4028234663852886e38) : std::fabs(n->val) <= (k == FW_F32 ? 16777216.0 : 9007199254740992.0);
+	if (n->isFloat)
+		return false;
+	std::string digits;
+	for (char ch : n->raw)
+		if (isdigit((unsigned char)ch))
+			digits += ch;
+	if (digits.empty() || digits.size() > 38)
+		return false;
+	__int128 v = 0;
+	for (char ch : digits)
+		v = v * 10 + (ch - '0');
+	return fwFits(k, neg ? -v : v);
+}
+
+// `uint8 | bigint`: a fixed-width int next to a bigint. Arithmetic on it widens at run time (uint16, uint32, ... then a bigint), so the result has the same type
+static bool isWideningUnion(TypeP t) {
+	if (!t || t->k != TK::Union)
+		return false;
+	bool big = false, fixedInt = false;
+	for (TypeP a : t->args) {
+		big |= a->k == TK::BigInt;
+		fixedInt |= a->k == TK::Fixed && !fwIsFloat(fwFromName(a->name));
+	}
+	return big && fixedInt;
+}
+
 // ------------------------------------------------------------------ expressions
 TypeP StrictTc::exprInner(Expr *e, TypeP expected) {
 	switch (e->type) {
 	case ExprType::NUMBER: {
 		auto *n = static_cast<NumberExpr *>(e);
+		if (n->fw)
+			return tFixed(fwName(n->fw));
+		if (expected) { // a plain literal takes the fixed-width type wanted here when its value fits (`let x: uint8 = 5`); in a union the smallest kind that fits
+			TypeP best = nullptr;
+			for (TypeP alt : expected->k == TK::Union ? expected->args : std::vector<TypeP>{expected})
+				if (alt->k == TK::Fixed && fixedLiteralFits(n, alt->name, false) && (!best || fwBits(fwFromName(alt->name)) < fwBits(fwFromName(best->name))))
+					best = alt;
+			if (best)
+				return best;
+		}
 		if (n->isFloat)
 			return tFloat();
 		// an integer literal that does not fit 64 bits is a bigint
@@ -951,6 +995,13 @@ TypeP StrictTc::binaryTypes(TokenType op, TypeP L, TypeP R, BinExpr *node, bool 
 	R = strictEnumUnder(R);
 	if (L->k == TK::None || R->k == TK::None)
 		return bad("None has no operators; test `x is not None` first");
+	if (isWideningUnion(L) || isWideningUnion(R)) {
+		TypeP u = isWideningUnion(L) ? L : R, o = u == L ? R : L;
+		bool arithOp = op == TokenType::PLUS || op == TokenType::MINUS || op == TokenType::STAR || op == TokenType::POW || op == TokenType::BITWISE_SHL;
+		bool partner = o == u || o->k == TK::BigInt || o->k == TK::Int || (o->k == TK::Fixed && std::find(u->args.begin(), u->args.end(), o) != u->args.end());
+		if (arithOp && partner)
+			return u; // widening: the result is again `T | bigint`
+	}
 	// unions: apply to every combination
 	if (L->k == TK::Union || R->k == TK::Union) {
 		if (L->hasNone() || R->hasNone()) {
@@ -1011,6 +1062,29 @@ TypeP StrictTc::binaryTypes(TokenType op, TypeP L, TypeP R, BinExpr *node, bool 
 		if (op == TokenType::PLUS && (L->k == TK::Str || R->k == TK::Str))
 			return tStr();
 		return bad(std::string("class '") + (L->k == TK::Class ? L : R)->name + "' defines no " + (dunderFor(op) ? dunderFor(op) : "operator method"));
+	}
+	if (L->k == TK::Fixed || R->k == TK::Fixed) { // fixed-width numbers: same kind with same kind; anything else needs a cast (a fitting literal already took the kind)
+		bool cmpOp = op == TokenType::LT || op == TokenType::GT || op == TokenType::LTE || op == TokenType::GTE;
+		TypeP other = L->k == TK::Fixed ? R : L, fx = L->k == TK::Fixed ? L : R;
+		bool intKind = !fwIsFloat(fwFromName(fx->name));
+		if (other->k == TK::Str && (op == TokenType::PLUS || (op == TokenType::STAR && intKind && L->k == TK::Str)))
+			return tStr();
+		if (cmpOp && (other->isNum() || other->k == TK::Fixed || other->k == TK::Bool))
+			return tBool(); // ordering is exact across kinds, so no cast is needed
+		if (L->k != TK::Fixed || R->k != TK::Fixed)
+			return bad("a fixed-width number and a plain " + other->str() + " do not mix: write an explicit cast (`" + fx->str() + "(x)` or `" + (other->k == TK::Float ? "float" : "int") + "(y)`); a literal that fits needs none");
+		if (L != R)
+			return bad("mixing " + L->str() + " and " + R->str() + " needs an explicit cast: write `" + L->str() + "(y)` or `" + R->str() + "(x)`");
+		bool flt = fwIsFloat(fwFromName(L->name));
+		switch (op) {
+		case TokenType::PLUS: case TokenType::MINUS: case TokenType::STAR: case TokenType::MOD: case TokenType::POW:
+			return L;
+		case TokenType::SLASH: return tFixed("float64");
+		case TokenType::FLOOR_DIV: return tFixed("int64");
+		case TokenType::BITWISE_AND: case TokenType::BITWISE_OR: case TokenType::BITWISE_XOR: case TokenType::BITWISE_SHL: case TokenType::BITWISE_SHR:
+			return flt ? bad("bit operators need an integer kind") : L;
+		default: return bad();
+		}
 	}
 	bool ln = L->isNum() || L->k == TK::Bool, rn = R->isNum() || R->k == TK::Bool;
 	switch (op) {
@@ -1130,6 +1204,8 @@ TypeP StrictTc::binary(BinExpr *b, TypeP expected) {
 		TypeP t = strictEnumUnder(expr(b->right));
 		if (t->k == TK::Invalid)
 			return t;
+		if (t->k == TK::Fixed && !fwIsFloat(fwFromName(t->name)))
+			return t;
 		if (t->k == TK::Int || t->k == TK::Bool)
 			return tInt();
 		if (t->k == TK::BigInt)
@@ -1144,8 +1220,21 @@ TypeP StrictTc::binary(BinExpr *b, TypeP expected) {
 		return tInvalid();
 	}
 	if (b->unary && b->op == TokenType::MINUS) {
+		if (b->right && b->right->type == ExprType::NUMBER && expected) // `-300` for an int16: the sign belongs to the literal
+			for (TypeP alt : expected->k == TK::Union ? expected->args : std::vector<TypeP>{expected})
+				if (alt->k == TK::Fixed && (fwIsSigned(fwFromName(alt->name)) || fwIsFloat(fwFromName(alt->name))) && fixedLiteralFits(static_cast<NumberExpr *>(b->right), alt->name, true)) {
+					b->left->sty = b->right->sty = alt;
+					return alt;
+				}
 		b->left->sty = tInt();
 		TypeP t = strictEnumUnder(expr(b->right));
+		if (t->k == TK::Fixed) {
+			uint8_t fk = fwFromName(t->name);
+			if (fwIsSigned(fk) || fwIsFloat(fk))
+				return t;
+			err("operator-type", "unary '-' on " + t->str() + ": an unsigned value has no negative", b->line, b->col, "-", t->str()).helps.push_back("convert first: `-int64(x)`");
+			return tInvalid();
+		}
 		if (t->k == TK::Invalid)
 			return t;
 		if (t->k == TK::Int || t->k == TK::Bool)
@@ -1191,7 +1280,9 @@ TypeP StrictTc::binary(BinExpr *b, TypeP expected) {
 		b->right->sty = R;
 	} else {
 		bool hint = isEmptyLiteral(b->right) && (L->k == TK::List || L->k == TK::Set || L->k == TK::Dict);
-		R = expr(b->right, hint ? L : nullptr);
+		R = expr(b->right, hint || L->k == TK::Fixed || isWideningUnion(L) ? L : nullptr); // a literal next to a fixed-width operand takes its type
+		if (R->k == TK::Fixed && L->k != TK::Fixed && b->left->type == ExprType::NUMBER)
+			L = expr(b->left, R);
 	}
 	(void)expected;
 	return binaryTypes(b->op, L, R, b);

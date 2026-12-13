@@ -1,0 +1,98 @@
+warning[W0044 never-changed]: 'a' is never changed
+ --> bad_fixed_width.Y:4:8
+  |
+4 |    let a: uint8 = 200
+  |        ^ only read
+  = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const a`
+4 ~    let const a: uint8 = 200
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> bad_fixed_width.Y:5:8
+  |
+5 |    let b: int16 = 5
+  |        ^ only read
+  = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const b`
+5 ~    let const b: int16 = 5
+
+warning[W0044 never-changed]: 'f' is never changed
+ --> bad_fixed_width.Y:7:8
+  |
+7 |    let f: float32 = 1.5
+  |        ^ only read
+  = help: a variable that is only read can be `let const f = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const f`
+7 ~    let const f: float32 = 1.5
+
+warning[W0044 never-changed]: 'd' is never changed
+ --> bad_fixed_width.Y:8:8
+  |
+8 |    let d: float = 2.5
+  |        ^ only read
+  = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const d`
+8 ~    let const d: float = 2.5
+
+error[S0022 operator-type]: '+' does not work on uint8 and int16
+ --> bad_fixed_width.Y:9:14
+  |
+9 |    println(a + b)
+  |              ^ unsupported operands
+  = help: mixing uint8 and int16 needs an explicit cast: write `uint8(y)` or `int16(x)`
+
+error[S0022 operator-type]: '+' does not work on uint8 and int
+  --> bad_fixed_width.Y:10:14
+   |
+10 |    println(a + n)
+   |              ^ unsupported operands
+   = help: a fixed-width number and a plain int do not mix: write an explicit cast (`uint8(x)` or `int(y)`); a literal that fits needs none
+
+error[S0022 operator-type]: '*' does not work on float32 and float
+  --> bad_fixed_width.Y:11:14
+   |
+11 |    println(f * d)
+   |              ^ unsupported operands
+   = help: a fixed-width number and a plain float do not mix: write an explicit cast (`float32(x)` or `float(y)`); a literal that fits needs none
+
+warning[W0001 unused-variable]: 'c' is never read
+  --> bad_fixed_width.Y:12:8
+   |
+12 |    let c: uint8 = 300
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_c`
+12 ~    let _c: uint8 = 300
+
+error[S0017 type-mismatch]: cannot initialise 'c': found int, expected uint8
+  --> bad_fixed_width.Y:12:19
+   |
+12 |    let c: uint8 = 300
+   |                   ^^^ int
+   = help: the only implicit conversion is int to float (and int to bigint)
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> bad_fixed_width.Y:13:8
+   |
+13 |    let e: uint8 = n
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+13 ~    let _e: uint8 = n
+
+error[S0017 type-mismatch]: cannot initialise 'e': found int, expected uint8
+  --> bad_fixed_width.Y:13:19
+   |
+13 |    let e: uint8 = n
+   |                   ^ int
+   = help: the only implicit conversion is int to float (and int to bigint)
+
+error[S0022 operator-type]: unary '-' on uint8: an unsigned value has no negative
+  --> bad_fixed_width.Y:14:12
+   |
+14 |    println(-a)
+   |            ^ uint8
+   = help: convert first: `-int64(x)`
+
+error: could not compile bad_fixed_width.Y (6 errors, 6 warnings)
+rc=1

@@ -4,6 +4,7 @@
 #include "ylang/vm.hpp"
 #include "ylang/diagnostics.hpp"
 #include "ylang/type_test.hpp"
+#include "ylang/fixed.hpp"
 
 // an operand count is one byte in the bytecode; refuse instead of wrapping modulo 256
 static uint8_t countByte(size_t n, int line, int col) {
@@ -448,6 +449,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 					compileCompoundLogical(as->op, as->value, as->line, as->col);
 				else {
 					pushTemp();
+					if (as->op != TokenType::ASSIGN && as->op != TokenType::COLON_EQ) markLiteralOperand(as->value); // a compound operand: `x[i] += 5`
 					compile(as->value);
 					popTemps(1);
 				}
@@ -498,8 +500,10 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 						"Unknown/Unsupported augmented assignment operator",
 						as->line, as->col);
 				}
-			} else
+			} else {
+				if (as->op != TokenType::ASSIGN && as->op != TokenType::COLON_EQ) markLiteralOperand(as->value); // a compound operand: `x[i] += 5`
 				compile(as->value); // Stack: [obj, val]
+			}
 			popTemps(1);
 			emitIdentifier(OpCode::OP_SET_PROPERTY, get->name, as->line, as->col);
 			chunk->write((uint8_t)AccessLevel::PUBLIC | (as->lockType ? 8 : 0), as->line, as->col); // `:=` locks the type
@@ -518,6 +522,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 					compileCompoundLogical(as->op, as->value, as->line, as->col);
 				else {
 					pushTemp();
+					if (as->op != TokenType::ASSIGN && as->op != TokenType::COLON_EQ) markLiteralOperand(as->value); // a compound operand: `x[i] += 5`
 					compile(as->value);
 					popTemps(1);
 				}
@@ -575,6 +580,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 			pushTemp();
 			compile(idx->index);
 			pushTemp();
+			if (as->op != TokenType::ASSIGN && as->op != TokenType::COLON_EQ) markLiteralOperand(as->value); // a compound operand: `x[i] += 5`
 			compile(as->value);
 			popTemps(2);
 			emitByte(OpCode::OP_SET_INDEX, as->line, as->col);
@@ -609,7 +615,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 			bool isInc = (as->op == TokenType::PLUS_EQ);
 			if (isInc) {
 				if (auto num = dynamic_cast<NumberExpr *>(as->value)) {
-					if (num->val == 1 && !num->isFloat) {
+					if (num->val == 1 && !num->isFloat && !num->fw) {
 						emitIncLocal(arg, as->line, as->col);
 						break;
 					}
@@ -619,6 +625,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 		if (arg != -1 && (as->op == TokenType::PLUS_EQ || as->op == TokenType::MINUS_EQ || as->op == TokenType::STAR_EQ) &&
 			 locals[arg].hasKnownType && (locals[arg].knownType == ValueType::INT || locals[arg].knownType == ValueType::FLOAT) &&
 			 (!targetSpec || targetSpec->isPlain()) && isStaticNumeric(as->value)) {
+			markLiteralOperand(as->value);
 			compile(as->value);
 			emitByte(OpCode::OP_ARITH_LOCAL, as->line, as->col);
 			chunk->write((uint8_t)arg, as->line, as->col);
@@ -635,7 +642,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 				emitIdentifier(OpCode::OP_GET_VAR, v->name, as->line,
 					as->col);
 			auto oneLit = dynamic_cast<NumberExpr *>(as->value); // `x += 1` / `x -= 1` act like `x++` / `x--`
-			const bool incDec = (as->op == TokenType::PLUS_EQ || as->op == TokenType::MINUS_EQ) && oneLit && oneLit->val == 1 && !oneLit->isFloat;
+			const bool incDec = (as->op == TokenType::PLUS_EQ || as->op == TokenType::MINUS_EQ) && oneLit && oneLit->val == 1 && !oneLit->isFloat && !oneLit->fw;
 			if (incDec) {
 				emitByte(OpCode::OP_INCDEC, as->line, as->col);
 				chunk->write(as->op == TokenType::PLUS_EQ ? 1 : 0, as->line, as->col);
@@ -643,6 +650,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 				compileCompoundLogical(as->op, as->value, as->line, as->col);
 			else {
 				pushTemp();
+				markLiteralOperand(as->value);
 				compile(as->value);
 				popTemps(1);
 			}
@@ -1871,6 +1879,11 @@ bool ByteCodeCompiler::tryEvaluateCompileTimeLoop(Stmt *s) {
 bool ByteCodeCompiler::tryExtractConstant(Expr *e, Value &outVal) {
 	if (foldingOff())
 		return false;
+	auto foldBinary = [](TokenType op, const Value &l, const Value &r) {
+		if (l.type == ValueType::FIXED || r.type == ValueType::FIXED)
+			throw std::runtime_error("Not a constant"); // see unary minus below
+		return EvaluateConstBinary(op, l, r);
+	};
 	try {
 		std::function<Value(Expr *)> extract = [&](Expr *expr) -> Value {
 			if (expr->type == ExprType::NUMBER) {
@@ -1923,10 +1936,12 @@ bool ByteCodeCompiler::tryExtractConstant(Expr *e, Value &outVal) {
 				case TokenType::MINUS:
 					if (bin->unary) { // `-x` is IEEE negation: -(0.0) is -0.0, as OP_NEGATE computes it
 						Value v = extract(bin->right);
+						if (v.type == ValueType::FIXED)
+							throw std::runtime_error("Not a constant"); // fixed-width values are never folded: OverflowError and the mixed-type warning belong to run time
 						if (v.type == ValueType::FLOAT)
 							return Value::Float(-v.fVal);
 					}
-					return EvaluateConstBinary(bin->op, extract(bin->left), extract(bin->right));
+					return foldBinary(bin->op, extract(bin->left), extract(bin->right));
 				case TokenType::PLUS:
 				case TokenType::STAR:
 				case TokenType::SLASH:
@@ -1946,7 +1961,7 @@ bool ByteCodeCompiler::tryExtractConstant(Expr *e, Value &outVal) {
 				case TokenType::NEQ:
 				case TokenType::STRICT_EQ:
 				case TokenType::STRICT_NEQ:
-					return EvaluateConstBinary(bin->op, extract(bin->left), extract(bin->right));
+					return foldBinary(bin->op, extract(bin->left), extract(bin->right));
 				default:
 					throw std::runtime_error("Not a constant");
 				}
@@ -2121,6 +2136,14 @@ bool ByteCodeCompiler::switchKey(Expr *e, long long &out) {
 }
 
 Value ByteCodeCompiler::numberLiteralValue(NumberExpr *n) {
+		if (n->fw) { // `255u8`: the parser already checked the range
+			if (fwIsFloat(n->fw))
+				return Value::FixedFloat(n->fw, n->val);
+			__int128 v = 0; // raw holds the checked digits (a double would lose bits past 2**53)
+			for (size_t i = n->raw[0] == '-'; i < n->raw.size(); i++)
+				v = v * 10 + (n->raw[i] - '0');
+			return fixedFromInt128(n->fw, n->raw[0] == '-' ? -v : v);
+		}
 		if (n->isFloat)
 			return Value::Float(n->val);
 		if (n->raw.empty())
@@ -2362,7 +2385,10 @@ void ByteCodeCompiler::compile(Expr *e) {
 		}
 		case ExprType::NUMBER: {
 			auto n = static_cast<NumberExpr *>(e);
-			emitConstant(numberLiteralValue(n), n->line, n->col);
+			Value cv = numberLiteralValue(n);
+			if (n->lit && !n->fw && (cv.type == ValueType::INT || cv.type == ValueType::FLOAT))
+				cv.fw = FW_LITERAL;
+			emitConstant(cv, n->line, n->col);
 			break;
 		}
 		case ExprType::BOOL: {
@@ -2792,8 +2818,12 @@ void ByteCodeCompiler::compileBinary(BinExpr *b) {
 		(void)lt;
 		(void)rt;
 		const bool isFastInt = false, isFastFloat = false, isFastStr = false;
+		if (isCompileOnly)
+			checkSignMix(b);
+		markLiteralOperand(b->left);
 		compile(b->left);
 		pushTemp();
+		markLiteralOperand(b->right);
 		compile(b->right);
 		popTemps(1);
 		switch (b->op) {
@@ -2913,6 +2943,41 @@ void ByteCodeCompiler::compileLogical(BinExpr *l) {
 
 void ByteCodeCompiler::emitByte(OpCode op, int line, int col) { chunk->write(op, line, col); }
 
+// the fixed-width kind an operand certainly has (a suffix literal, a constructor call, a variable declared with one), or FW_NONE
+static uint8_t staticFixedKind(ByteCodeCompiler &cc, Expr *e) {
+	if (!e)
+		return FW_NONE;
+	if (e->type == ExprType::NUMBER)
+		return static_cast<NumberExpr *>(e)->fw;
+	if (e->type == ExprType::CALL) {
+		auto *call = static_cast<CallExpr *>(e);
+		if (!call->callee && call->args.size() == 1)
+			return fwFromName(call->name);
+	}
+	if (e->type == ExprType::VAR)
+		if (auto sp = cc.specOf(static_cast<VarExpr *>(e)->name); sp && sp->alts.empty() && sp->base == ValueType::FIXED)
+			return sp->fw;
+	return FW_NONE;
+}
+// `ymm -c`: an unsigned and a signed fixed-width operand together is a compile error (a plain run only warns)
+void ByteCodeCompiler::checkSignMix(BinExpr *b) {
+	switch (b->op) {
+	case TokenType::PLUS: case TokenType::MINUS: case TokenType::STAR: case TokenType::SLASH: case TokenType::FLOOR_DIV: case TokenType::MOD: case TokenType::POW:
+	case TokenType::BITWISE_AND: case TokenType::BITWISE_OR: case TokenType::BITWISE_XOR:
+		break;
+	default:
+		return;
+	}
+	uint8_t l = staticFixedKind(*this, b->left), r = staticFixedKind(*this, b->right);
+	if (l == FW_NONE || r == FW_NONE || fwIsFloat(l) || fwIsFloat(r) || fwIsSigned(l) == fwIsSigned(r))
+		return;
+	throw TypeError(std::string("cannot mix ") + fwName(l) + " and " + fwName(r) + ": an unsigned and a signed fixed-width number need an explicit cast", b->line, b->col)
+		.help(std::string("write ") + fwName(fwIsSigned(l) ? r : l) + "-to-signed conversion yourself, e.g. int64(x) + y; a plain `ymm file` run only warns, a build (`ymm -c`) refuses");
+}
+void ByteCodeCompiler::markLiteralOperand(Expr *e) {
+	if (e && e->type == ExprType::NUMBER)
+		static_cast<NumberExpr *>(e)->lit = true;
+}
 void ByteCodeCompiler::emitConstant(Value v, int line, int col) {
 		int index = chunk->addConstant(v);
 		if (index > 255) {

@@ -1,4 +1,5 @@
 #include "methods_ext.hpp"
+#include "ylang/fixed.hpp"
 #include <numeric>
 
 static string tn(const Value &v) { return v.type == ValueType::BIGINT ? string("a big int") : string(typeName(v.type)) + "()"; }
@@ -218,6 +219,28 @@ bool extDispatch(Interpreter &in, MethodCallExpr *m, Value &target, bool cv, Val
 	case ValueType::INT:
 	case ValueType::BIGINT:
 	case ValueType::FLOAT: t = &extNumberTable(); break;
+	case ValueType::FIXED: { // the overflow-style methods first; every other number method runs on the plain value and its result keeps or loses the kind (fixedResult)
+		auto ft = extFixedTable().find(m->method);
+		if (ft != extFixedTable().end()) {
+			XCtx x(in, m, target, cv);
+			for (auto *e : m->args)
+				x.a.push_back(deref(in.eval(e)));
+			out = ft->second(x);
+			return true;
+		}
+		auto nt = extNumberTable().find(m->method);
+		if (nt == extNumberTable().end())
+			return false;
+		Value plain = fixedToPlain(target);
+		XCtx x(in, m, plain, cv);
+		for (auto *e : m->args)
+			x.a.push_back(deref(in.eval(e)));
+		Value r = nt->second(x);
+		if (x.declined)
+			return false;
+		out = fixedResult(m->method, fwKind(target), r);
+		return true;
+	}
 	default: return false;
 	}
 	auto it = t->find(m->method);

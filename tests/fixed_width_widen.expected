@@ -1,0 +1,70 @@
+warning[W0044 never-changed]: 'v' is never changed
+ --> fixed_width_widen.Y:2:24
+  |
+2 | define function plain8(v: uint8) -> uint8: {
+  |                        ^ only read
+  = help: write `const v` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const v`
+2 ~ define function plain8(const v: uint8) -> uint8: {
+
+warning[W0044 never-changed]: 'v' is never changed
+ --> fixed_width_widen.Y:5:22
+  |
+5 | define function wide(v: uint8 | bigint) -> uint8 | bigint: {
+  |                      ^ only read
+  = help: write `const v` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const v`
+5 ~ define function wide(const v: uint8 | bigint) -> uint8 | bigint: {
+
+warning[W0044 never-changed]: 'label' is never changed
+ --> fixed_width_widen.Y:8:22
+  |
+8 | define function show(label, f): {
+  |                      ^^^^^ only read
+  = help: write `const label` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const label`
+8 ~ define function show(const label, f): {
+
+warning[W0044 never-changed]: 'f' is never changed
+ --> fixed_width_widen.Y:8:29
+  |
+8 | define function show(label, f): {
+  |                             ^ only read
+  = help: write `const f` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const f`
+8 ~ define function show(label, const f): {
+
+warning[W0044 never-changed]: 'c' is never changed
+  --> fixed_width_widen.Y:19:8
+   |
+19 |    let c = x + 1
+   |        ^ only read
+   = help: a variable that is only read can be `let const c = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const c`
+19 ~    let const c = x + 1
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> fixed_width_widen.Y:30:21
+   |
+30 |    if w is uint8 as n: {
+   |                     ^ only read
+   = help: bind it with `as const n`
+   = suggestion: make it const: `const n`
+30 ~    if w is uint8 as const n: {
+
+warning: fixed_width_widen.Y (6 warnings)
+260 uint16
+70260 uint32
+261 uint16
+-- a destination with its own declared type decides
+let z: uint8 = w; z += 10 -> OverflowError: uint8 overflow: 250 + 10 does not fit uint8 (0 to 255)
+z: uint8 overflow: 250 + 10 does not fit uint8 (0 to 255)
+250 uint8
+210
+param uint8: uint8 overflow: 250 + 10 does not fit uint8 (0 to 255)
+260 uint16
+narrowed: uint8 overflow: 250 + 10 does not fit uint8 (0 to 255)
+256 uint16
+[260, 251] uint16 uint8
+Program finished successfully in X seconds with code 0
+rc=0

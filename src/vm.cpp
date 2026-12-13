@@ -1,4 +1,6 @@
 #include "ylang/vm.hpp"
+#include "ylang/fixed.hpp"
+static inline bool isNanValue(const Value &v) { return (v.type == ValueType::FLOAT || (v.type == ValueType::FIXED && (v.fw & 0x0F) >= 9)) && std::isnan(v.fVal); }
 #include "ylang/strict_check.hpp"
 #include "ylang/diagnostics.hpp"
 #include "objects.hpp"
@@ -664,6 +666,7 @@ void VM::run(Chunk &chunk) {
 	// Objects: __increment__ / __decrement__, else __plus_eq__ / __minus_eq__, else __plus__ / __minus__
 	auto incDecValue = [&](const Value &v, bool inc, int line, int col) {
 		Value one = Value::Int(1);
+		one.fw = 0x40; // FW_LITERAL: `x++` counts as a literal 1
 		if (v.type == ValueType::INSTANCE) {
 			if (!invokeInplaceDunder(v, one, inc ? "__increment__" : "__decrement__", line, col, true) &&
 				 !invokeInplaceDunder(v, one, inc ? "__plus_eq__" : "__minus_eq__", line, col) &&
@@ -2196,6 +2199,7 @@ void VM::run(Chunk &chunk) {
 						} else if (ip++, target->type == ValueType::INSTANCE) { // x++ / x += 1 on an object: __increment__, else __plus_eq__, else __plus__
 							Value self = *target;
 							Value one = Value::Int(1);
+		one.fw = 0x40; // FW_LITERAL: `x++` counts as a literal 1
 							if (!invokeInplaceDunder(self, one, "__increment__", line, col, true) && !invokeInplaceDunder(self, one, "__plus_eq__", line, col) &&
 								 !invokeInplaceDunder(self, one, "__plus__", line, col))
 								throw TypeError("Unsupported operand type for ++ (or += 1): " + static_cast<InstanceObject *>(self.ref.get())->klass->name, line, col)
@@ -2213,7 +2217,7 @@ void VM::run(Chunk &chunk) {
 						} else { // same as `x += 1`: BigInt on overflow, string concatenation, errors for the rest
 							Value r;
 							try {
-								r = EvaluateConstBinary(TokenType::PLUS, *target, Value::Int(1));
+								{ Value one1 = Value::Int(1); one1.fw = 0x40; r = EvaluateConstBinary(TokenType::PLUS, *target, one1); }
 							} catch (const std::runtime_error &e) {
 								throwOpError(e, line, col);
 							}
@@ -2479,13 +2483,17 @@ void VM::run(Chunk &chunk) {
 								long long r;
 								if (!__builtin_add_overflow(fa.iVal, fb.iVal, &r)) {
 									fa.iVal = r;
-									fa.isConst = fa.isLocked = fa.isAddress = false;
+									fa.isConst = fa.isLocked = fa.isAddress = false, fa.fw = 0;
 									stack.pop_back();
 									DISPATCH();
 								}
 							} else if (fa.type == ValueType::FLOAT && fb.type == ValueType::FLOAT) {
 								fa.fVal = fa.fVal + fb.fVal;
-								fa.isConst = fa.isLocked = false;
+								fa.isConst = fa.isLocked = false, fa.fw &= 0x8F;
+								stack.pop_back();
+								DISPATCH();
+							} else if (fixedFast('+', fa, fb)) {
+								fa.isConst = fa.isLocked = false, fa.fw &= 0x8F;
 								stack.pop_back();
 								DISPATCH();
 							}
@@ -2528,13 +2536,17 @@ void VM::run(Chunk &chunk) {
 								long long r;
 								if (!__builtin_sub_overflow(fa.iVal, fb.iVal, &r)) {
 									fa.iVal = r;
-									fa.isConst = fa.isLocked = fa.isAddress = false;
+									fa.isConst = fa.isLocked = fa.isAddress = false, fa.fw = 0;
 									stack.pop_back();
 									DISPATCH();
 								}
 							} else if (fa.type == ValueType::FLOAT && fb.type == ValueType::FLOAT) {
 								fa.fVal = fa.fVal - fb.fVal;
-								fa.isConst = fa.isLocked = false;
+								fa.isConst = fa.isLocked = false, fa.fw &= 0x8F;
+								stack.pop_back();
+								DISPATCH();
+							} else if (fixedFast('-', fa, fb)) {
+								fa.isConst = fa.isLocked = false, fa.fw &= 0x8F;
 								stack.pop_back();
 								DISPATCH();
 							}
@@ -2608,13 +2620,13 @@ void VM::run(Chunk &chunk) {
 								long long r;
 								if (!__builtin_mul_overflow(fa.iVal, fb.iVal, &r)) {
 									fa.iVal = r;
-									fa.isConst = fa.isLocked = fa.isAddress = false;
+									fa.isConst = fa.isLocked = fa.isAddress = false, fa.fw = 0;
 									stack.pop_back();
 									DISPATCH();
 								}
 							} else if (fa.type == ValueType::FLOAT && fb.type == ValueType::FLOAT) {
 								fa.fVal = fa.fVal * fb.fVal;
-								fa.isConst = fa.isLocked = false;
+								fa.isConst = fa.isLocked = false, fa.fw &= 0x8F;
 								stack.pop_back();
 								DISPATCH();
 							}
@@ -2757,7 +2769,7 @@ void VM::run(Chunk &chunk) {
 							if (fa.type == ValueType::INT && fb.type == ValueType::INT && fb.iVal != 0 && fb.iVal != -1) {
 								long long r = fa.iVal % fb.iVal;
 								fa.iVal = (r != 0 && ((r ^ fb.iVal) < 0)) ? r + fb.iVal : r; // floored, like //
-								fa.isConst = fa.isLocked = fa.isAddress = false;
+								fa.isConst = fa.isLocked = fa.isAddress = false, fa.fw = 0;
 								stack.pop_back();
 								DISPATCH();
 							}
@@ -2891,7 +2903,7 @@ void VM::run(Chunk &chunk) {
 							if (fast) {
 								fa.type = ValueType::BOOL;
 								fa.bVal = res;
-								fa.isConst = fa.isLocked = fa.isAddress = false;
+								fa.isConst = fa.isLocked = fa.isAddress = false, fa.fw = 0;
 								stack.pop_back();
 								DISPATCH();
 							}
@@ -2921,7 +2933,7 @@ void VM::run(Chunk &chunk) {
 							if (fast) {
 								fa.type = ValueType::BOOL;
 								fa.bVal = res;
-								fa.isConst = fa.isLocked = fa.isAddress = false;
+								fa.isConst = fa.isLocked = fa.isAddress = false, fa.fw = 0;
 								stack.pop_back();
 								DISPATCH();
 							}
@@ -2930,7 +2942,7 @@ void VM::run(Chunk &chunk) {
 						Value a = pop();
 						if (!invokeBinaryDunder(a, b, "__greater_eq__", "__less_eq__", line, col)) {
 							requireOrderable(a, b, line, col);
-								bool result; if ((a.type == ValueType::FLOAT && std::isnan(a.fVal)) || (b.type == ValueType::FLOAT && std::isnan(b.fVal))) result = false; /* NaN: every ordering is false */ else if (!setOrder(a, b, 3, result)) result = !orderLess(a, b, this->globals, this->methodResolver, this->importResolver);
+								bool result; if (isNanValue(a) || isNanValue(b)) result = false; /* NaN: every ordering is false */ else if (!setOrder(a, b, 3, result)) result = !orderLess(a, b, this->globals, this->methodResolver, this->importResolver);
 							stack.push_back(Value::Bool(result));
 						}
 					}
@@ -2951,7 +2963,7 @@ void VM::run(Chunk &chunk) {
 							if (fast) {
 								fa.type = ValueType::BOOL;
 								fa.bVal = res;
-								fa.isConst = fa.isLocked = fa.isAddress = false;
+								fa.isConst = fa.isLocked = fa.isAddress = false, fa.fw = 0;
 								stack.pop_back();
 								DISPATCH();
 							}
@@ -2981,7 +2993,7 @@ void VM::run(Chunk &chunk) {
 							if (fast) {
 								fa.type = ValueType::BOOL;
 								fa.bVal = res;
-								fa.isConst = fa.isLocked = fa.isAddress = false;
+								fa.isConst = fa.isLocked = fa.isAddress = false, fa.fw = 0;
 								stack.pop_back();
 								DISPATCH();
 							}
@@ -2990,7 +3002,7 @@ void VM::run(Chunk &chunk) {
 						Value a = pop();
 						if (!invokeBinaryDunder(a, b, "__less_eq__", "__greater_eq__", line, col)) {
 							requireOrderable(a, b, line, col);
-								bool result; if ((a.type == ValueType::FLOAT && std::isnan(a.fVal)) || (b.type == ValueType::FLOAT && std::isnan(b.fVal))) result = false; /* NaN: every ordering is false */ else if (!setOrder(a, b, 1, result)) result = !orderLess(b, a, this->globals, this->methodResolver, this->importResolver);
+								bool result; if (isNanValue(a) || isNanValue(b)) result = false; /* NaN: every ordering is false */ else if (!setOrder(a, b, 1, result)) result = !orderLess(b, a, this->globals, this->methodResolver, this->importResolver);
 							stack.push_back(Value::Bool(result));
 						}
 					}
@@ -3156,6 +3168,13 @@ void VM::run(Chunk &chunk) {
 							stack.push_back(Value::Int(~(long long)v.bVal)); // a bool is 0/1, as in the binary bitwise operators
 						} else if (v.type == ValueType::BIGINT) {
 							stack.push_back(EvaluateConstBinary(TokenType::MINUS, Value::Int(-1), v)); // ~v == -1 - v
+						} else if (v.type == ValueType::FIXED) {
+							try {
+								stack.push_back(fixedBitNot(v));
+							} catch (LangError &e) {
+								if (e.line == 0) e.line = line, e.col = col;
+								throw;
+							}
 						} else {
 							throw TypeError("Bitwise NOT requires an integer", line, col);
 						}
@@ -3206,6 +3225,8 @@ void VM::run(Chunk &chunk) {
 							stack.push_back(Value::Float(-v.fVal)); // IEEE negation: -(0.0) is -0.0
 						} else if (v.type == ValueType::BOOL) {
 							stack.push_back(Value::Int(v.asBool() ? -1 : 0));
+						} else if (v.type == ValueType::FIXED) {
+							stack.push_back(fixedNegate(v)); // an unsigned or the minimum of a signed kind raises OverflowError (the catch below adds the position)
 						} else
 							throw TypeError("Unsupported operand type for unary -: " + (v.type == ValueType::NONE ? string("None") : string(typeName(v.type)) + "()"), line, col);
 					}
@@ -4075,6 +4096,8 @@ void VM::run(Chunk &chunk) {
 						Value step = pop();
 						Value end = pop();
 						Value start = pop();
+						if (start.type == ValueType::FIXED || end.type == ValueType::FIXED || step.type == ValueType::FIXED)
+							fixedRangeBounds(start, end, step); // one kind for all fixed-width bounds, then plain ints
 						checkRangeBounds(start, end, step, line, col);
 						bool isFloat = (start.type == ValueType::FLOAT || end.type == ValueType::FLOAT || step.type == ValueType::FLOAT);
 						if (step.asFloat() == 0)
@@ -4152,6 +4175,8 @@ void VM::run(Chunk &chunk) {
 					}
 					{
 						Value index = pop();
+						if (index.type == ValueType::FIXED && (index.fw & 0x0F) < 9)
+							index = fixedToPlain(index); // a fixed-width int indexes like the plain int it holds
 						Value base = pop();
 						bool baseConst = isConstView(base);
 						while (base.type == ValueType::REFERENCE) {
@@ -4190,6 +4215,8 @@ void VM::run(Chunk &chunk) {
 					{
 						Value val = pop();
 						Value index = pop();
+						if (index.type == ValueType::FIXED && (index.fw & 0x0F) < 9)
+							index = fixedToPlain(index);
 						Value base = pop();
 						if (isConstView(base))
 							throw ConstError("Cannot modify a const value", line, col);
@@ -4780,6 +4807,7 @@ void VM::run(Chunk &chunk) {
 						} else if (t->type == ValueType::FLOAT && (r.type == ValueType::FLOAT || r.type == ValueType::INT)) {
 							double d = r.type == ValueType::FLOAT ? r.fVal : (double)r.iVal;
 							t->fVal = kind == 0 ? t->fVal + d : kind == 1 ? t->fVal - d : t->fVal * d;
+						} else if (fixedFast(kind == 0 ? '+' : kind == 1 ? '-' : '*', *t, r)) {
 						} else { // overflow into BigInt, mixed types: same result as `x = x op e`, then the lock check
 							Value v;
 							try {

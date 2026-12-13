@@ -1,0 +1,177 @@
+warning[W0044 never-changed]: 'a' is never changed
+ --> fixed_width_mixed.Y:4:8
+  |
+4 |    let a = uint8(200) + uint16(100)
+  |        ^ only read
+  = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const a`
+4 ~    let const a = uint8(200) + uint16(100)
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> fixed_width_mixed.Y:6:8
+  |
+6 |    let b = int8(100) + int16(-500)
+  |        ^ only read
+  = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const b`
+6 ~    let const b = int8(100) + int16(-500)
+
+warning[W0044 never-changed]: 'c' is never changed
+ --> fixed_width_mixed.Y:8:8
+  |
+8 |    let c = uint32(4000000000) + uint16(5)
+  |        ^ only read
+  = help: a variable that is only read can be `let const c = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const c`
+8 ~    let const c = uint32(4000000000) + uint16(5)
+
+warning[W0044 never-changed]: 'd' is never changed
+  --> fixed_width_mixed.Y:10:8
+   |
+10 |    let d = float32(1.5) + float64(2.25)
+   |        ^ only read
+   = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const d`
+10 ~    let const d = float32(1.5) + float64(2.25)
+
+warning[W0044 never-changed]: 'e' is never changed
+  --> fixed_width_mixed.Y:12:8
+   |
+12 |    let e = float32(1.5) + uint8(2)
+   |        ^ only read
+   = help: a variable that is only read can be `let const e = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const e`
+12 ~    let const e = float32(1.5) + uint8(2)
+
+warning[W0044 never-changed]: 'f' is never changed
+  --> fixed_width_mixed.Y:14:8
+   |
+14 |    let f = float32(1.5) + uint32(2)
+   |        ^ only read
+   = help: a variable that is only read can be `let const f = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const f`
+14 ~    let const f = float32(1.5) + uint32(2)
+
+warning[W0044 never-changed]: 'g' is never changed
+  --> fixed_width_mixed.Y:16:8
+   |
+16 |    let g = uint8(7) * 0.5
+   |        ^ only read
+   = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const g`
+16 ~    let const g = uint8(7) * 0.5
+
+warning[W0044 never-changed]: 'h' is never changed
+  --> fixed_width_mixed.Y:18:8
+   |
+18 |    let h = uint8(200) + 300
+   |        ^ only read
+   = help: a variable that is only read can be `let const h = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const h`
+18 ~    let const h = uint8(200) + 300
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> fixed_width_mixed.Y:20:8
+   |
+20 |    let k = uint8(200) + uint16(100)
+   |        ^ only read
+   = help: a variable that is only read can be `let const k = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const k`
+20 ~    let const k = uint8(200) + uint16(100)
+
+warning[W0044 never-changed]: 'w' is never changed
+  --> fixed_width_mixed.Y:47:8
+   |
+47 |    let w: uint16 = 300
+   |        ^ only read
+   = help: a variable that is only read can be `let const w = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const w`
+47 ~    let const w: uint16 = 300
+
+warning[W0001 unused-variable]: 'q' is never read
+  --> fixed_width_mixed.Y:49:15
+   |
+49 |    try: { let q: uint8 = 300 } catch TypeError as err do: { println(err.message) }
+   |               ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_q`
+49 ~    try: { let _q: uint8 = 300 } catch TypeError as err do: { println(err.message) }
+
+warning[W0001 unused-variable]: 'q' is never read
+  --> fixed_width_mixed.Y:50:15
+   |
+50 |    try: { let q: uint8 = uint16(3) } catch TypeError as err do: { println(err.message) }
+   |               ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_q`
+50 ~    try: { let _q: uint8 = uint16(3) } catch TypeError as err do: { println(err.message) }
+
+warning[W0001 unused-variable]: 'q' is never read
+  --> fixed_width_mixed.Y:51:15
+   |
+51 |    try: { let q: int = uint8(3) } catch TypeError as err do: { println(err.message) }
+   |               ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_q`
+51 ~    try: { let _q: int = uint8(3) } catch TypeError as err do: { println(err.message) }
+
+warning[W0001 unused-variable]: 'q' is never read
+  --> fixed_width_mixed.Y:52:15
+   |
+52 |    try: { let q: float32 = 0.5 } catch TypeError as err do: { println(err.message) }
+   |               ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_q`
+52 ~    try: { let _q: float32 = 0.5 } catch TypeError as err do: { println(err.message) }
+
+warning[W0044 never-changed]: 'ok' is never changed
+  --> fixed_width_mixed.Y:53:8
+   |
+53 |    let ok: float32 = 0.1
+   |        ^^ only read
+   = help: a variable that is only read can be `let const ok = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const ok`
+53 ~    let const ok: float32 = 0.1
+
+warning: fixed_width_mixed.Y (15 warnings)
+-- mixing kinds (a RuntimeWarning goes to stderr, once per distinct mix)
+RuntimeWarning: mixed number types in '+': uint8 and uint16 computed as uint16; write an explicit cast (strict mode requires one)
+300 uint16
+RuntimeWarning: mixed number types in '+': int8 and int16 computed as int16; write an explicit cast (strict mode requires one)
+-400 int16
+RuntimeWarning: mixed number types in '+': uint32 and uint16 computed as uint32; write an explicit cast (strict mode requires one)
+4000000005 uint32
+RuntimeWarning: mixed number types in '+': float32 and float64 computed as float64; write an explicit cast (strict mode requires one)
+3.75 float64
+RuntimeWarning: mixed number types in '+': float32 and uint8 computed as float32; write an explicit cast (strict mode requires one)
+3.5 float32
+RuntimeWarning: mixed number types in '+': float32 and uint32 computed as float64; write an explicit cast (strict mode requires one)
+3.5 float64
+RuntimeWarning: mixed number types in '*': uint8 and float computed as float64; write an explicit cast (strict mode requires one)
+3.5 float64
+RuntimeWarning: mixed number types in '+': uint8 and int computed as int64; write an explicit cast (strict mode requires one)
+500 int64
+300
+-- widening with a bigint in the type
+250 uint8
+260 uint16
+65260 uint16
+6526000000 uint64
+652600000000000000000 integer
+652599999999999999999 integer
+-200 int16
+-40200 int32
+-402000000000000 int64
+-- no bigint in the type: overflow raises
+uint8 overflow: 250 + 10 does not fit uint8 (0 to 255)
+250
+-- typed slots check the kind
+300 uint16
+Type mismatch for 'q': expected uint8(), got int()
+Type mismatch for 'q': expected uint8(), got uint16()
+Type mismatch for 'q': expected int(), got uint8()
+0.1 float32
+[1, 2, 250] uint8
+Cannot put int() into list()[uint8()]
+Program finished successfully in X seconds with code 0
+rc=0

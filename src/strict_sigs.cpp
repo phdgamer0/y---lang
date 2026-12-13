@@ -1,6 +1,7 @@
 // Stage S2 of `#mode=strict`: interned static types, assignability, and the built-in signature tables.
 // The tables are text, one row per signature, parsed once. The method names are checked against the VM's own method
 // tables by tests/strict/run.sh (ymm --dump-methods) so a method added to the VM without a row shows up as "uncovered".
+#include "ylang/fixed_kinds.hpp"
 #include "ylang/strict_sigs.hpp"
 #include <algorithm>
 #include <cstring>
@@ -43,6 +44,7 @@ TypeP tFloat() { static TypeP t = simple(TK::Float); return t; }
 TypeP tBool() { static TypeP t = simple(TK::Bool); return t; }
 TypeP tStr() { static TypeP t = simple(TK::Str); return t; }
 TypeP tBigInt() { static TypeP t = simple(TK::BigInt); return t; }
+TypeP tFixed(const std::string &n) { return simple(TK::Fixed, n.c_str()); }
 TypeP tNone() { static TypeP t = simple(TK::None); return t; }
 TypeP tRange() { static TypeP t = simple(TK::Range); return t; } // element type unknown (a declared `range`)
 TypeP tRangeOf(TypeP elem) { // S22: element type follows the bounds and step (int, or float when any is float)
@@ -177,6 +179,7 @@ std::string SType::str() const {
 	case TK::Bool: return "bool";
 	case TK::Str: return "str";
 	case TK::BigInt: return "bigint";
+	case TK::Fixed: return name;
 	case TK::None: return "None";
 	case TK::Range: return args.empty() ? "range" : list("range[");
 	case TK::List: return list("list[");
@@ -427,6 +430,17 @@ static const char *kRows = R"ROWS(
 .float(any) -> float
 .bool(any) -> bool
 .bigint(any) -> bigint
+.int8(any) -> int8
+.int16(any) -> int16
+.int32(any) -> int32
+.int64(any) -> int64
+.uint8(any) -> uint8
+.uint16(any) -> uint16
+.uint32(any) -> uint32
+.uint64(any) -> uint64
+.byte(any) -> uint8
+.float32(any) -> float32
+.float64(any) -> float64
 .string(any) -> str
 .list(iter[T]) -> list[T]
 .set(iter[T]) -> set[T]
@@ -757,6 +771,27 @@ set[T].sum() -> T
 set[T].to_list() -> list[T]
 
 # ---- numbers
+fixed.wrapping_add(self) -> self
+fixed.checked_add(self) -> self | None
+fixed.saturating_add(self) -> self
+fixed.overflowing_add(self) -> tuple[self, bool]
+fixed.wrapping_sub(self) -> self
+fixed.checked_sub(self) -> self | None
+fixed.saturating_sub(self) -> self
+fixed.overflowing_sub(self) -> tuple[self, bool]
+fixed.wrapping_mul(self) -> self
+fixed.checked_mul(self) -> self | None
+fixed.saturating_mul(self) -> self
+fixed.overflowing_mul(self) -> tuple[self, bool]
+fixed.wrapping_neg() -> self
+fixed.checked_neg() -> self | None
+fixed.saturating_neg() -> self
+fixed.overflowing_neg() -> tuple[self, bool]
+fixed.wrapping_shl(any) -> self
+fixed.checked_shl(any) -> self | None
+fixed.overflowing_shl(any) -> tuple[self, bool]
+fixed.abs() -> self
+fixed.to_string() -> str
 num.abs() -> self
 num.bit_count() -> int
 num.bit_length() -> int
@@ -1095,9 +1130,11 @@ struct RowParser {
 		if (n == "bool") return tBool();
 		if (n == "str") return tStr();
 		if (n == "bigint") return tBigInt();
+		if (fwFromName(n) != FW_NONE && n != "byte") return tFixed(n);
 		if (n == "None") return tNone();
 		if (n == "range") return tRange();
 		if (n == "any") return tAny("");
+		if (n == "fixed") return tAny("fixed");
 		if (n == "num" || n == "sized" || n == "self") return tAny(n);
 		if (n == "T" || n == "K" || n == "V" || n == "U" || n == "W" || n == "A" || n == "B" || n == "C") return tAny(n);
 		if (n == "function") {
@@ -1220,6 +1257,7 @@ struct Tables {
 		else if (sc.compare(0, 3, "set") == 0) add("set", raw);
 		else if (sc == "num" || sc == "int" || sc == "float" || sc == "bigint") add("num", raw);
 		else if (sc == "range") add("range", raw);
+		else if (sc == "fixed") add("fixed", raw);
 		else if (sc.compare(0, 6, "vector") == 0) add("vector", raw);
 		else if (strictOpaqueClass(sc)) add(sc, raw);
 	}
@@ -1258,6 +1296,7 @@ std::string strictScopeKey(TypeP t) {
 	case TK::Float:
 	case TK::BigInt: return "num";
 	case TK::Range: return "range";
+	case TK::Fixed: return "fixed";
 	case TK::Vector: return "vector";
 	case TK::Class: return strictOpaqueClass(t->name) ? t->name : "";
 	default: return "";

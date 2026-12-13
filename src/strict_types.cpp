@@ -3,6 +3,7 @@
 #include "strict_internal.hpp"
 #include "strict_walk.hpp"
 #include "ylang/lexer.hpp"
+#include "ylang/fixed_kinds.hpp"
 #include "ylang/parser.hpp"
 #include <algorithm>
 #include <fstream>
@@ -98,6 +99,27 @@ TypeP StrictTc::resolveSpec(const TypeSpec *s, ValueType base, bool havePlain, i
 				}
 			if (fi >= 0 && ii >= 0 && fi < ii) gFloatBeforeInt = true;
 		}
+		{ // `T | bigint` with a fixed-width int T widens at run time (uint8 -> uint16 -> uint32 -> uint64 -> bigint): statically it is the whole family,
+		  // so narrowing (`is bigint`, `is uint8 as n`) removes members and a plain `let z: uint8 = x` is refused until it is narrowed
+			bool big = false;
+			std::vector<TypeP> flat;
+			for (TypeP a : alts)
+				for (TypeP m : a->k == TK::Union ? a->args : std::vector<TypeP>{a}) {
+					big |= m->k == TK::BigInt;
+					flat.push_back(m);
+				}
+			if (big) {
+				std::vector<TypeP> fam = flat;
+				for (TypeP m : flat)
+					if (m->k == TK::Fixed && !fwIsFloat(fwFromName(m->name))) {
+						uint8_t k = fwFromName(m->name);
+						for (uint8_t w = k + 1; fwIsSigned(w) == fwIsSigned(k) && w <= FW_U64; w++)
+							fam.push_back(tFixed(fwName(w)));
+					}
+				if (fam.size() != flat.size())
+					return tUnion(fam);
+			}
+		}
 		return tUnion(alts);
 	}
 	switch (s->base) {
@@ -152,6 +174,8 @@ TypeP StrictTc::resolveSpec(const TypeSpec *s, ValueType base, bool havePlain, i
 	}
 	case ValueType::NOTYPE:
 		return tInvalid();
+	case ValueType::FIXED:
+		return tFixed(fwName(s->fw));
 	default:
 		if (TypeP p = plain(s->base))
 			return p;
@@ -1050,7 +1074,7 @@ void StrictTc::checkAssign(AssignStmt *a) {
 		return;
 	}
 	// compound assignment `x += v`: the operator applied to the target's type and the value's type, result stored back
-	TypeP vt = expr(a->value);
+	TypeP vt = expr(a->value, target->k == TK::Fixed ? target : nullptr); // `x += 1` with x: uint8: the literal takes the type
 	TokenType binop;
 	switch (a->op) {
 	case TokenType::PLUS_EQ: binop = TokenType::PLUS; break;

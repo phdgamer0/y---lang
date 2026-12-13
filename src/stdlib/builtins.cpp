@@ -3,6 +3,7 @@
 #include "types.hpp"
 #include "methods_ext.hpp"
 #include "ylang/type_test.hpp"
+#include "ylang/fixed.hpp"
 #include <cmath>
 #include <cstdio>
 
@@ -257,6 +258,8 @@ void Interpreter::registerBuiltins() {
 			return dunder.second;
 		}
 		Value v = dunder.second;
+		if (v.type == ValueType::FIXED)
+			v = fixedToPlain(v); // int(uint8(5)) is the plain int 5; int(float32(2.5)) truncates like a float
 		if (v.type == ValueType::INT)
 			return v;
 		if (v.type == ValueType::BIGINT)
@@ -310,6 +313,29 @@ void Interpreter::registerBuiltins() {
 		return v;
 	}),
 		false);
+	// fixed-width constructors: uint8(300) raises OverflowError, uint8("12") parses, float32(1.1) rounds; byte is uint8
+	for (const char *nm : {"int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64", "byte", "float32", "float64"}) {
+		uint8_t k = fwFromName(nm);
+		env->set(nm, Value::Native([k, nm](const vector<Value> &args, int l, int c) {
+			checkArgs(nm, args, 0, 1, l, c);
+			if (args.empty())
+				return fwIsFloat(k) ? Value::FixedFloat(k, 0.0) : Value::Fixed(k, 0);
+			Value v = args[0];
+			while (v.type == ValueType::REFERENCE && v.get_ptr_safe())
+				v = *v.get_ptr_safe();
+			if (v.type == ValueType::STRING) {
+				if (fwIsFloat(k)) {
+					double d;
+					if (!parseWholeFloat(v.asString(), d))
+						throw ValueError("Could not convert string to " + std::string(fwName(k)) + ": '" + v.asString() + "'", l, c);
+					v = Value::Float(d);
+				} else if (!parseWholeInt(v.asString(), v))
+					throw ValueError(std::string("Invalid literal for ") + nm + "(): '" + v.asString() + "'", l, c);
+			}
+			return fixedConvert(k, v); // errors carry no position yet: the VM fills in the call site
+		}),
+			false);
+	}
 	env->set("float", Value::Native([this](const vector<Value> &args, int l, int c) {
 		checkArgs("float", args, 0, 1, l, c);
 		if (args.empty())
@@ -329,6 +355,8 @@ void Interpreter::registerBuiltins() {
 			return dunder.second;
 		}
 		Value v = dunder.second;
+		if (v.type == ValueType::FIXED)
+			v = fixedToPlain(v);
 		if (v.type == ValueType::FLOAT)
 			return Value::Float(v.asFloat());
 		if (v.type == ValueType::INT)
@@ -431,6 +459,24 @@ void Interpreter::registerBuiltins() {
 			safeArgs[0] = dunder.second;
 			if (safeArgs[0].type == ValueType::RANGE)
 				return safeArgs[0];
+		}
+		{ // fixed-width bounds must be one kind; a plain int next to them must fit it. The range itself counts in plain ints.
+			uint8_t fk = FW_NONE;
+			for (const auto &a : safeArgs)
+				if (a.type == ValueType::FIXED) {
+					if (fwIsFloat(fwKind(a)))
+						throw TypeError("range() needs integer bounds, got " + std::string(fwName(fwKind(a))), l, c);
+					if (fk != FW_NONE && fk != fwKind(a))
+						throw TypeError(std::string("range() arguments have different fixed-width types (") + fwName(fk) + " and " + fwName(fwKind(a)) + "): cast them to one type", l, c);
+					fk = fwKind(a);
+				}
+			if (fk != FW_NONE)
+				for (auto &a : safeArgs) {
+					if (a.type == ValueType::INT && !fwFits(fk, a.iVal))
+						throw OverflowError(fwCtorOverflowMsg(fk, std::to_string(a.iVal)), l, c);
+					if (a.type == ValueType::FIXED)
+						a = fixedToPlain(a);
+				}
 		}
 		for (const auto &a : safeArgs)
 			if (a.type != ValueType::INT && a.type != ValueType::FLOAT && a.type != ValueType::BOOL && a.type != ValueType::BIGINT)
@@ -754,6 +800,8 @@ void Interpreter::registerBuiltins() {
 			return Value::String("NoType");
 		case ValueType::INT:
 			return Value::String("integer");
+		case ValueType::FIXED:
+			return Value::String(fwName(fwKind(args[0]))); // "uint8", "float32": the exact type
 		case ValueType::FLOAT:
 			return Value::String("float");
 		case ValueType::BOOL:
@@ -868,11 +916,11 @@ void Interpreter::registerBuiltins() {
 		auto add = [&](Value v) {
 			while (v.type == ValueType::REFERENCE && v.get_ptr_safe())
 				v = *v.get_ptr_safe();
-			bool num = v.type == ValueType::INT || v.type == ValueType::FLOAT || v.type == ValueType::BIGINT || v.type == ValueType::BOOL;
+			bool num = v.type == ValueType::INT || v.type == ValueType::FLOAT || v.type == ValueType::BIGINT || v.type == ValueType::BOOL || v.type == ValueType::FIXED;
 			if (!num && v.type != ValueType::VECTOR && v.type != ValueType::LIST && v.type != ValueType::TUPLE)
 				throw TypeError("sum() encountered non-numeric type: " + (v.type == ValueType::NONE ? string("None") : string(typeName(v.type)) + "()"), l, c);
 			if (!have) {
-				total = num ? EvaluateConstBinary(TokenType::PLUS, Value::Int(0), v) : deepCopy(v);
+				{ Value zero = Value::Int(0); zero.fw = 0x40; total = num ? EvaluateConstBinary(TokenType::PLUS, zero, v) : deepCopy(v); }
 				have = true;
 				return;
 			}

@@ -1,0 +1,21 @@
+#mode=strict
+~ fixed-width numbers in strict mode: `T | bigint` widens, an untyped copy keeps the union, narrowing gives a plain kind that raises
+define function plain8(const v: uint8) -> uint8: {
+   return v + 10
+}
+define function wide(const v: uint8 | bigint) -> uint8 | bigint: {
+   return v + 10
+}
+define function main() -> None: {
+   let x: uint8 | bigint = 250
+   x += 10
+   println(x, typeof(x))
+   let b: uint8 | bigint = x
+   b += 70000
+   println(b, typeof(b))
+   println(wide(x), typeof(wide(x)))
+   let const w: uint8 | bigint = 250
+   if w is uint8 as const n: {
+      try: { println(plain8(n)) } catch OverflowError as e do: { println("narrowed:", e.message) }
+   }
+}

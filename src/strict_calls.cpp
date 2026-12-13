@@ -513,6 +513,8 @@ TypeP StrictTc::sigCall(const std::string &scope, const std::string &name, const
 			if (hint && hint->k == TK::List && hint->args[0]->k == TK::Any)
 				hint = nullptr;
 		}
+		if (a->type == ExprType::NUMBER && recv && recv->k == TK::Fixed) // `a.wrapping_add(10)`: a literal next to a fixed-width receiver takes its kind
+			hint = recv;
 		types[i] = expr(a, hint && hint->k != TK::Any && !hasVars(hint) ? hint : nullptr);
 	}
 	bool anyInvalid = false;

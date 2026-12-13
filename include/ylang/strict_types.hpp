@@ -17,7 +17,8 @@ enum class TK { Invalid, // an error was reported; compatible with everything, s
 	Any,    // only in built-in signatures: "any value"
 	Module, // name: a built-in or imported module used as `Math.Sqrt`
 	ClassObj, // name: the class itself used as a value (`Ticket.issued`, `Color.RED`)
-	Enum    // name: a member of that enum (`Color.RED`, `let c: Color`); converts to its int/str, nothing converts to it
+	Enum,   // name: a member of that enum (`Color.RED`, `let c: Color`); converts to its int/str, nothing converts to it
+	Fixed   // name: int8 .. uint64, float32, float64 (prototype, docs/fixed-width-proto.md); no implicit conversion in or out
 };
 
 struct SType {
@@ -28,6 +29,7 @@ struct SType {
 	bool flex = false;
 	std::string str() const; // `int`, `list[int]`, `dict[str, int]`, `int | None`, `function[(int) -> str]`
 	bool isNum() const { return k == TK::Int || k == TK::Float || k == TK::BigInt; }
+	bool isFixed() const { return k == TK::Fixed; }
 	bool hasNone() const;
 };
 typedef const SType *TypeP;

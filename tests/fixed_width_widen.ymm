@@ -1,0 +1,40 @@
+~ fixed-width numbers (prototype): the widening of `T | bigint` follows the declared types: an untyped copy keeps it, a destination with its own type decides
+define function plain8(v: uint8) -> uint8: {
+   return v + 10
+}
+define function wide(v: uint8 | bigint) -> uint8 | bigint: {
+   return v + 10
+}
+define function show(label, f): {
+   try: { println(label, f()) }
+   catch OverflowError as e do: { println(label, "OverflowError:", e.message) }
+}
+define function main(): {
+   let x: uint8 | bigint = 250
+   x += 10
+   println(x, typeof(x))
+   let b = x
+   b += 70000
+   println(b, typeof(b))
+   let c = x + 1
+   println(c, typeof(c))
+   println("-- a destination with its own declared type decides")
+   let w: uint8 | bigint = 250
+   let z: uint8 = w
+   show("let z: uint8 = w; z += 10 ->", define lambda function(): { return uint8(250) + 10 })
+   try: { z += 10 } catch OverflowError as e do: { println("z:", e.message) }
+   println(z, typeof(z))
+   println(plain8(uint8(200)))
+   try: { println(plain8(w)) } catch OverflowError as e do: { println("param uint8:", e.message) }
+   println(wide(w), typeof(wide(w)))
+   if w is uint8 as n: {
+      try: { println(n + 10) } catch OverflowError as e do: { println("narrowed:", e.message) }
+   }
+   let v: uint8 | bigint = 255
+   let u: uint8 | bigint = v
+   u += 1
+   println(u, typeof(u))
+   let l: list[uint8 | bigint] = [250, 251]
+   l[0] += 10
+   println(l, typeof(l[0]), typeof(l[1]))
+}

@@ -57,6 +57,8 @@ class Parser {
 	Expr *parseMul();
 	Expr *parsePower();
 	Expr *parseUnary();
+	static bool hasFwSuffix(const string &v);
+	Expr *fixedLiteral(const string &text, const Token &tok);
 	Expr *parseFString();
 	Expr *parsePrimary();
 	bool parseCaptureList(vector<CaptureSpec> &out); // `<<@a, $b, c, *>>` after `function` / the function name; false when there is none

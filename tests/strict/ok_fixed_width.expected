@@ -1,0 +1,8 @@
+200 50 -300 1.5 250 205 3.0
+-100 0.375 1200
+uint8 int16 float32
+false false true true
+uint8 overflow: 200 + 100 does not fit uint8 (0 to 255)
+uint8(300) does not fit uint8 (0 to 255)
+Program finished successfully in X seconds with code 0
+rc=0

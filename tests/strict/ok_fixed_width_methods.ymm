@@ -1,0 +1,12 @@
+#mode=strict
+~ fixed-width numbers in strict mode: the overflow-style methods and their result types
+define function main() -> None: {
+   let const a: uint8 = 250
+   let const w: uint8 = a.wrapping_add(10)
+   let const c: uint8 | None = a.checked_add(10)
+   let const s: uint8 = a.saturating_mul(2)
+   let const o: tuple[uint8, bool] = a.overflowing_sub(251)
+   println(w, c, s, o, a.checked_add(5), a.wrapping_neg(), a.checked_shl(8))
+   let const m: int8 = -128
+   println(m.wrapping_neg(), m.checked_neg(), m.saturating_neg(), m.overflowing_neg(), int8(-5).abs())
+}

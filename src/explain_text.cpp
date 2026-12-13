@@ -252,6 +252,8 @@ ymm says: '-' does not work on str and int
 
 How to fix:
 Convert an operand, or call a method; for classes, define the magic method (`__plus__` ...).
+Fixed-width numbers: two kinds do not mix (`uint8 + int16`), nor does a fixed-width number with a plain int or float
+variable. Cast one side: `int16(a) + b`. A literal that fits (`a + 1`) needs no cast; ordering with `<` is exact across kinds.
 )TXT"},
 		{"cannot-infer-type", R"TXT(An empty `[]`, `{}`, `{,}`, `list()`, a list of mixed types, or a result that depends on run-time values has no single type.
 
@@ -1641,6 +1643,12 @@ Example:
 ymm says: too big
 
 How to fix:
+Fixed-width numbers (int8 .. uint64, byte) raise it as soon as a result does not fit the
+type: `uint8(200) + uint8(56)` is "uint8 overflow: 200 + 56 does not fit uint8 (0 to 255)",
+and so are `uint8(300)`, `-uint8(1)` and `uint8(1) << 8`. They never wrap and never become a
+BigInt by themselves. Only a variable declared `T | bigint` (`let x: uint8 | bigint = 250`)
+widens step by step (uint8, uint16, uint32, uint64, then BigInt) instead of raising.
+
 Use an unlocked `let` so the value can become a BigInt, or check the size first:
     define function main(): {
         let x = 9223372036854775807
@@ -1907,7 +1915,10 @@ Also caught by: Warning, Error.
 )TXT"},
 		{"RuntimeWarning", R"TXT(RuntimeWarning means suspicious behaviour at run time. ymm prints it, for example, for a
 reserve() call that reserves what is already allocated. It is not an error and the
-program continues.
+program continues. A second case: arithmetic that mixes fixed-width kinds (`uint8(1) + int16(2)`)
+or a fixed-width number with a plain int or float whose value does not fit; it is computed in the
+wider kind and the warning is printed once per mix. Write an explicit cast (`int16(x)`) to silence
+it; strict mode refuses such a mix.
 
 Example:
     define function main(): {

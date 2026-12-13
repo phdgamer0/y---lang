@@ -1,4 +1,5 @@
 #include "ylang/objects.hpp"
+#include "ylang/fixed.hpp"
 #include <set>
 
 void enableColors() {
@@ -104,7 +105,7 @@ static Value deepCopyImpl(const Value &src, std::unordered_map<const HeapObject 
 	};
 	Value out;
 	if (v.type == ValueType::INT || v.type == ValueType::FLOAT ||
-		 v.type == ValueType::BOOL) {
+		 v.type == ValueType::BOOL || v.type == ValueType::FIXED) {
 		return v;
 	}
 	switch (v.type) {
@@ -247,6 +248,9 @@ void printValue(const Value &shown, std::unordered_set<const HeapObject *> &seen
 		break;
 	case ValueType::FLOAT:
 		std::cout << formatNumber(v.asFloat());
+		break;
+	case ValueType::FIXED:
+		std::cout << fixedToString(v);
 		break;
 	case ValueType::BOOL:
 		std::cout << (v.asBool() ? "true" : "false");
@@ -911,6 +915,8 @@ bool Value::isTruthy() const {
 		Value *t = get_ptr_safe();
 		return t && t != this && t->isTruthy();
 	}
+	if (type == ValueType::FIXED)
+		return (fw & 0x0F) >= 9 ? fVal != 0.0 : iVal != 0;
 	return true;
 }
 
@@ -952,7 +958,7 @@ bool Value::strictEquals(const Value &other) const {
 			if (on)
 				eqDepth--;
 		}
-	} eqGuard(eqDepth, type > ValueType::BOOL && type != ValueType::BIGINT);
+	} eqGuard(eqDepth, type > ValueType::BOOL && type != ValueType::BIGINT && type != ValueType::FIXED);
 	if (type == ValueType::REFERENCE || other.type == ValueType::REFERENCE) { // compare targets; a dead reference is NoType
 		Value na = Value::NoType();
 		Value a = type == ValueType::REFERENCE ? (get_ptr_safe() && get_ptr_safe() != this ? *get_ptr_safe() : na) : *this;
@@ -971,6 +977,8 @@ bool Value::strictEquals(const Value &other) const {
 		return iVal == other.iVal;
 	case ValueType::FLOAT:
 		return fVal == other.fVal;
+	case ValueType::FIXED: // === needs the same kind: uint8(1) === int16(1) is false, as 1 === 1.0 is
+		return (fw & 0x0F) == (other.fw & 0x0F) && ((fw & 0x0F) >= 9 ? fVal == other.fVal : iVal == other.iVal);
 	case ValueType::BOOL:
 		return bVal == other.bVal;
 	case ValueType::STRING:
@@ -1120,6 +1128,9 @@ std::size_t ValueHash::operator()(const Value &v) const {
 		break;
 	case ValueType::FLOAT:
 		hash_combine(std::hash<double>{}(v.asFloat()));
+		break;
+	case ValueType::FIXED:
+		hash_combine((fwKind(v) >= FW_F32 ? std::hash<double>{}(v.fVal) : std::hash<long long>{}(v.iVal)) + fwKind(v));
 		break;
 	case ValueType::BOOL:
 		hash_combine(std::hash<bool>{}(v.asBool()));
@@ -1384,6 +1395,8 @@ std::string valueToString(const Value &shown, int line, int col) {
 		return "NoType";
 	case ValueType::FLOAT:
 		return formatNumber(v.asFloat());
+	case ValueType::FIXED:
+		return fixedToString(v);
 	case ValueType::INT:
 		return std::to_string(v.asInt());
 	case ValueType::STRING:

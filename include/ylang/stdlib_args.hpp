@@ -4,6 +4,7 @@
 // Argument checks for the native standard-library functions (Os, Time, Random, ...).
 // A spec lists the parameters: "path:s, ?recursive:b". Types: s string, i integer, n number, b bool, a anything;
 // a leading `?` makes the parameter optional. A wrong count or type throws instead of reading past args.
+#include "fixed.hpp"
 #include "errors.hpp"
 #include "objects.hpp"
 
@@ -16,6 +17,7 @@ struct NativeParam {
 inline std::string nativeTypeName(const Value &v) {
 	switch (v.type) {
 	case ValueType::INT: return "int()";
+	case ValueType::FIXED: return "a fixed-width number";
 	case ValueType::FLOAT: return "float()";
 	case ValueType::BOOL: return "bool()";
 	case ValueType::STRING: return "string()";
@@ -50,7 +52,7 @@ inline NativeFunc guardNative(const std::string &fn, const std::string &spec, Na
 		params->push_back({item.substr(0, colon), item[colon + 1], optional});
 		usage += (usage.empty() ? "" : ", ") + std::string(optional ? "[" : "") + params->back().name + (optional ? "]" : "");
 	}
-	return [=](const std::vector<Value> &args, int l, int c) {
+	NativeFunc core = [=](const std::vector<Value> &args, int l, int c) {
 		for (const auto &a : args) // `f(x, name = 1)` reaches a native as a pair object, which no spec type matches
 			if (isKwPack(a))
 				throw UnknownArgumentError(fn + "() does not take keyword arguments", l, c).help("usage: " + fn + "(" + usage + ")");
@@ -78,6 +80,12 @@ inline NativeFunc guardNative(const std::string &fn, const std::string &spec, Na
 			throw TooManyArgumentsError(fn + "() takes " + (params->empty() ? std::string("no arguments") : "at most " + std::to_string(params->size()) + " argument" + (params->size() == 1 ? "" : "s")) + ", got " + std::to_string(args.size()), l, c)
 				.help("usage: " + fn + "(" + usage + ")");
 		return f(args, l, c);
+	};
+	return [core, fn](const std::vector<Value> &args, int l, int c) { // a fixed-width argument: see fixedAwareCall
+		for (const auto &a : args)
+			if (a.type == ValueType::FIXED)
+				return fixedAwareCall(fn, args, core, l, c);
+		return core(args, l, c);
 	};
 }
 #endif

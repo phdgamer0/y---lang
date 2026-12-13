@@ -1,0 +1,25 @@
+warning[W0044 never-changed]: 'z' is never changed
+ --> bad_fixed_width_widen.Y:8:8
+  |
+8 |    let z: uint8 = w
+  |        ^ only read
+  = help: a variable that is only read can be `let const z = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const z`
+8 ~    let const z: uint8 = w
+
+error[S0017 type-mismatch]: cannot initialise 'z': found uint16 | uint32 | uint64 | uint8 | bigint, expected uint8
+ --> bad_fixed_width_widen.Y:8:19
+  |
+8 |    let z: uint8 = w
+  |                   ^ uint16 | uint32 | uint64 | uint8 | bigint
+  = help: the only implicit conversion is int to float (and int to bigint)
+
+error[S0017 type-mismatch]: cannot call 'plain8': argument 1 ('v') is uint16 | uint32 | uint64 | uint8 | bigint but the parameter is uint8
+ --> bad_fixed_width_widen.Y:9:12
+  |
+9 |    println(plain8(w), z)
+  |            ^^^^^^
+  = help: the definition is plain8(v: uint8) -> uint8
+
+error: could not compile bad_fixed_width_widen.Y (2 errors, 1 warning)
+rc=1

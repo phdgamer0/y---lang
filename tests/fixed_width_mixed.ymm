@@ -1,0 +1,58 @@
+~ fixed-width numbers (prototype): mixed kinds warn once and compute in the common type; `T | bigint` widens step by step; typed slots
+define function main(): {
+   println("-- mixing kinds (a RuntimeWarning goes to stderr, once per distinct mix)")
+   let a = uint8(200) + uint16(100)
+   println(a, typeof(a))
+   let b = int8(100) + int16(-500)
+   println(b, typeof(b))
+   let c = uint32(4000000000) + uint16(5)
+   println(c, typeof(c))
+   let d = float32(1.5) + float64(2.25)
+   println(d, typeof(d))
+   let e = float32(1.5) + uint8(2)
+   println(e, typeof(e))
+   let f = float32(1.5) + uint32(2)
+   println(f, typeof(f))
+   let g = uint8(7) * 0.5
+   println(g, typeof(g))
+   let h = uint8(200) + 300
+   println(h, typeof(h))
+   let k = uint8(200) + uint16(100)
+   println(k)
+   println("-- widening with a bigint in the type")
+   let x: uint8 | bigint = 250
+   println(x, typeof(x))
+   x += 10
+   println(x, typeof(x))
+   x += 65000
+   println(x, typeof(x))
+   x *= 100000
+   println(x, typeof(x))
+   x *= 100000000000
+   println(x, typeof(x))
+   x -= 1
+   println(x, typeof(x))
+   let y: int8 | bigint = int8(-100)
+   y -= 100
+   println(y, typeof(y))
+   y -= 40000
+   println(y, typeof(y))
+   y = y * 10000000000
+   println(y, typeof(y))
+   println("-- no bigint in the type: overflow raises")
+   let z: uint8 = 250
+   try: { z += 10 } catch OverflowError as err do: { println(err.message) }
+   println(z)
+   println("-- typed slots check the kind")
+   let w: uint16 = 300
+   println(w, typeof(w))
+   try: { let q: uint8 = 300 } catch TypeError as err do: { println(err.message) }
+   try: { let q: uint8 = uint16(3) } catch TypeError as err do: { println(err.message) }
+   try: { let q: int = uint8(3) } catch TypeError as err do: { println(err.message) }
+   try: { let q: float32 = 0.5 } catch TypeError as err do: { println(err.message) }
+   let ok: float32 = 0.1
+   println(ok, typeof(ok))
+   let xs: list[uint8] = [1, 2, 250]
+   println(xs, typeof(xs[0]))
+   try: { xs.append(300) } catch TypeError as err do: { println(err.message) }
+}
