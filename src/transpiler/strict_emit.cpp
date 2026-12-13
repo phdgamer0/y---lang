@@ -5370,6 +5370,8 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 		bool neg = op == TokenType::IS_NOT_IN;
 		std::string fn;
 		if (R.k == K::D || R.k == K::SE) {
+			if ((L.k == K::I || L.k == K::F || L.k == K::B || L.k == K::S) && L.k != kindOf(R.ty->args[0]) && (kindOf(R.ty->args[0]) == K::I || kindOf(R.ty->args[0]) == K::S)) // LT2: a key of another kind is never found (probed: 1.0 in {1}, true in {1}, 1 in {"a"})
+				return Em{seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string c) { return "((void)(" + a + "), (void)(" + c + "), " + (neg ? "true" : "false") + ")"; }), K::B};
 			if (L.big || L.k != kindOf(R.ty->args[0])) unsup("`is in` a dict or set with this key", line, col);
 			fn = R.k == K::D ? "ys::dhas_key" : "ys::shas";
 		} else if (R.k == K::RG && ((L.k == K::I && !L.big) || L.k == K::F)) { // S21: the VM's own test on the RangeObject
@@ -5380,6 +5382,11 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 		else if (R.k == K::LI && L.k == K::I) fn = "ys::list_has_big";
 		else if (R.k == K::LF && L.k == K::F) fn = "ys::list_has<double>";
 		else if (R.k == K::G && L.k == kindOf(R.ty->args[0]) && (L.k == K::S || L.k == K::LI || L.k == K::LF || L.k == K::LB || L.k == K::G)) fn = "ys::dhas";
+		else if ((L.k == K::I || L.k == K::F || L.k == K::B || L.k == K::S) && (R.k == K::LI || R.k == K::LF || R.k == K::LB || (R.k == K::G && R.ty && !R.ty->args.empty() && kindOf(R.ty->args[0]) == K::S)) &&
+			(R.k == K::LI ? K::I : R.k == K::LF ? K::F : R.k == K::LB ? K::B : K::S) != L.k) {
+			// LT2: an int in a list of floats (and every other pair of different kinds) is never found: the VM tests the kind as well as the value
+			return Em{seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string c) { return "((void)(" + a + "), (void)(" + c + "), " + (neg ? "true" : "false") + ")"; }), K::B};
+		}
 		else unsup("`is in` on these types", line, col);
 		std::string r = seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string b) { return fn + "(" + a + ", " + b + ")"; });
 		return Em{(neg ? "(!" : "(") + r + ")", K::B};

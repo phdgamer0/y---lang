@@ -1,0 +1,15 @@
+#mode=strict
+define function main() -> None: {
+   let xs : list[int] = [1, 2, 3]
+   let vs : list[str] = ["a", "b"]
+   let fs : list[float] = [1.0, 2.5]
+   let bs : list[bool] = [true]
+   println(3 is in vs, 3 is not in vs, 2.0 is in xs, true is in xs, 1 is in fs, 2.5 is in fs, "a" is in vs)
+   println(1 is in bs, "a" is in xs, 1 + 1 is in xs)
+   let d : dict[int, str] = {1: "a"}
+   let e : dict[str, int] = {"z": 26}
+   let s : set[int] = {1, 2}
+   let t : set[str] = {"q"}
+   println(1.0 is in d, 1 is in e, true is in d, "a" is in d, 26 is in e, 1 is in d, "z" is in e)
+   println(1.0 is in s, true is in s, "a" is in s, 1 is in t, 2.0 is not in s, 2 is in s, "q" is in t)
+}
