@@ -1,0 +1,30 @@
+#mode=strict
+define class Stale: inherits Warning: {
+   #public:
+   #private:
+   #protected:
+}
+define class Old: inherits DeprecationWarning: {
+   #public:
+   #private:
+   #protected:
+}
+define function refresh(n: int) -> str: {
+   throw Stale("older than " + string(n), 17)
+   return "refreshed"
+}
+define function legacy() -> int: {
+   let w : Old = Old("legacy api")
+   throw w
+   return 5
+}
+define function main() -> None: {
+   println(refresh(1))
+   try: { println(refresh(2)) } catch Warning as w do: { println(w.__class_name__, w.code, w.message) }
+   try: { println(refresh(3)) } catch ValueError as e do: { println("never") }
+   try: { println(legacy()) } catch DeprecationWarning as w do: { println("dep", w.message) }
+   try: { println(legacy()) } catch Stale as w do: { println("never") }
+   try: { println(refresh(4)) } catch Error as e do: { println(e is Warning, e is Error) }
+   println(legacy())
+   println("done")
+}

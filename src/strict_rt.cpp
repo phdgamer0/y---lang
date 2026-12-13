@@ -70,6 +70,23 @@ long long err_code(const char *type) {
 	throw r;
 }
 const char *gCurFile = nullptr;
+void warn_obj(const sp<ErrObj> &o, int line, int col) {
+	if (!o) raise("TypeError", "only errors can be thrown, got None", line, col);
+	if (o->f_line <= 0) o->f_line = line;
+	if (o->f_col <= 0) o->f_col = col;
+	std::vector<std::string> lin = o->ys_lineage();
+	LangError e(lin.empty() ? "Error" : lin[0], o->f_message, o->f_code, (int)o->f_line, (int)o->f_col);
+	e.lineage = lin;
+	if (gCurFile) e.file = gCurFile;
+	Error r;
+	r.p = mksp<LangError>(e);
+	r.obj = o;
+	for (auto *regs : try_regs)
+		for (const char *n : *regs)
+			if (r.is(n)) throw r;
+	std::cout.flush();
+	renderDiagnostic(std::cerr, toDiagnostic(e, true), "", gCurFile ? gCurFile : "program.ymm");
+}
 [[noreturn]] void raise(const char *type, const std::string &msg, int line, int col) {
 	LangError e = makeError(type, msg, line, col);
 	if (gCurFile) e.file = gCurFile;

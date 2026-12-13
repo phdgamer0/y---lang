@@ -3552,6 +3552,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 	}
 	void throwStmt(ThrowStmt *t, std::string &out, int d) {
 		std::string I = ind(d);
+		bool softWarn = false;
 		{
 			std::string wn;
 			if (!t->errorType.empty() && isWarnName(t->errorType)) wn = t->errorType;
@@ -3560,7 +3561,9 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 				std::vector<std::string> lin = errLineage(wn);
 				bool caught = false;
 				for (auto &cts : tryCatches) for (auto &n : cts) if (std::find(lin.begin(), lin.end(), n) != lin.end()) caught = true;
-				if (!caught && !(t->errorType.size() && !classes.count(t->errorType) && isBuiltinErr(t->errorType) && !(t->message && t->message->type == ExprType::CALL))) unsup("throw of a Warning that no catch of its own try block takes (the VM shows it and goes on)", t->line, t->col);
+				bool objForm = t->errorType.empty() && t->message && t->message->sty && classOfType(t->message->sty) && (t->message->type == ExprType::CALL || t->message->type == ExprType::VAR);
+				if (!caught && !(t->errorType.size() && !classes.count(t->errorType) && isBuiltinErr(t->errorType) && !(t->message && t->message->type == ExprType::CALL)) && !objForm) unsup("throw of a Warning that no catch of its own try block takes (the VM shows it and goes on)", t->line, t->col);
+				if (!caught && objForm) softWarn = true; // LT1: shown by the VM when no active try takes it: ys::warn_obj
 			}
 			if (wn.empty() && t->errorType.empty() && anyWarnThrow && t->message && t->message->type == ExprType::VAR && errVars.count(static_cast<VarExpr *>(t->message)->name)) {
 				bool caught = false;
@@ -3590,7 +3593,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			}
 			if (t->message && t->message->sty && classOfType(t->message->sty) && isErrC(&classes[classOfType(t->message->sty)->name])) {
 				Em o = ex(t->message);
-				out += I + "ys::throw_obj(" + o.c + ", " + std::to_string(t->line) + ", " + std::to_string(t->col) + ");\n";
+				out += I + (softWarn ? "ys::warn_obj(" : "ys::throw_obj(") + o.c + ", " + std::to_string(t->line) + ", " + std::to_string(t->col) + ");\n";
 				return;
 			}
 			if (t->message && t->message->sty && t->message->sty->k == TK::Class && kindOf(t->message->sty) == K::ER && (t->message->type == ExprType::VAR || t->message->type == ExprType::GET || (t->message->type == ExprType::CALL && static_cast<CallExpr *>(t->message)->res && static_cast<CallExpr *>(t->message)->res->kind == Resolved::Constructor))) {
