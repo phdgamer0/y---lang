@@ -3352,6 +3352,129 @@ class GH:
         return "\n".join(res) + "\n"
 
 
+class GVec:
+    """LT3 programs: vectors (int and float vectors of known dimension: literals, copies, element writes, + - * /, comparisons, `is in`, sum / max / min, dimension / magnitude / unitVec /
+    dot / cross / projectOnto, expand / shrink / vector_reversal, loops by value and by reference, errors caught) and tuples that hold lists (const / `$` copies, element methods)."""
+
+    def __init__(self, rng):
+        self.r = rng
+        self.n = 0
+
+    def nm(self, p):
+        self.n += 1
+        return f"{p}{self.n}"
+
+    def ilit(self, lo=-9, hi=9):
+        return str(self.r.randint(lo, hi))
+
+    def flit(self):
+        return f"{self.r.randint(-9, 9)}.{self.r.randint(0, 9)}"
+
+    def vlit(self, fl, d):
+        return "<" + ", ".join(self.flit() if fl else self.ilit() for _ in range(d)) + ">"
+
+    def program(self):
+        r = self.r
+        out = ["#mode=strict", "~ generated: vectors"]
+        L = out.append
+        L("define function main() -> None: {")
+        iv, fv = [], []   # (name, dim)
+        def pick(fl):
+            pool = fv if fl else iv
+            return r.choice(pool) if pool else None
+        def new(fl, init=None):
+            d = r.randint(1, 4) if init is None else init
+            n = self.nm("fv" if fl else "iv")
+            how = r.random()
+            ty = "vector[float]" if fl else "vector[int]"
+            if how < 0.5:
+                L(f"   let {n} : {ty} = {self.vlit(fl, d)}")
+            elif how < 0.7 and (fv if fl else iv):
+                src = r.choice(fv if fl else iv)
+                L(f"   let {n} : {ty} = $" + src[0])
+                d = src[1]
+            elif how < 0.85 and (fv if fl else iv):
+                src = r.choice(fv if fl else iv)
+                L(f"   let {n} : {ty} = " + src[0])
+                d = src[1]
+            else:
+                L(f"   let {n} := {self.vlit(fl, d)}")
+            (fv if fl else iv).append((n, d))
+            return (n, d)
+        for _ in range(r.randint(1, 3)):
+            new(False)
+        if r.random() < 0.6:
+            new(True)
+        for _ in range(r.randint(6, 14)):
+            c = r.random()
+            fl = bool(fv) and r.random() < 0.4
+            a = pick(fl)
+            if a is None:
+                continue
+            an, ad = a
+            if c < 0.12:
+                L(f"   println({an}, length({an}), typeof({an}), {an}[{r.randint(-ad, ad - 1)}])")
+            elif c < 0.22:
+                same = [x for x in (fv if fl else iv) if x[1] == ad and x[0] != an]
+                if same:
+                    b = r.choice(same)[0]
+                    op = r.choice(["+", "-"])
+                    L(f"   println({an} {op} {b}, {an} === {b}, {an} !== {b}, {an} < {b}, {an} >= {b}, {an} == {b})")
+                else:
+                    L(f"   println({an} === {an}, {an} <= {an})")
+            elif c < 0.30:
+                k = self.flit() if fl else self.ilit()
+                if fl:
+                    L(f"   println({an} * {self.ilit(-3, 3)}, {self.ilit(-3, 3)} * {an}, {an} * {self.flit()}, {an} / {r.randint(1, 4)}, {an} / {self.flit().lstrip('-0') or '1.5'})")
+                else:
+                    L(f"   println({an} * {self.ilit(-3, 3)}, {self.ilit(-3, 3)} * {an})")
+            elif c < 0.38:
+                i = r.choice([0, ad - 1, ad, -1, -ad - 1])
+                v = self.flit() if fl else self.ilit()
+                L(f"   try: {{ {an}[{i}] = {v} println({an}) }} catch IndexError as e do: {{ println(e.message) }}")
+            elif c < 0.46:
+                L(f"   println({an}.dimension(), {an}.magnitude(), {r.randint(-3, 3)} is in {an}, {self.flit()} is not in {an})")
+            elif c < 0.52 and not fl:
+                L(f"   println(sum({an}), max({an}), min({an}))")
+            elif c < 0.58:
+                same = [x for x in (fv if fl else iv) if x[1] == ad]
+                b = r.choice(same)[0]
+                L(f"   println({an}.dot({b}))")
+            elif c < 0.64:
+                L(f"   try: {{ println({an}.unitVec()) }} catch Error as e do: {{ println(e.message) }}")
+            elif c < 0.70:
+                other = r.choice(iv)
+                L(f"   try: {{ println({an}.cross({other[0]})) }} catch Error as e do: {{ println(e.message) }}")
+            elif c < 0.74:
+                L(f"   try: {{ println({an}.projectOnto({self.vlit(fl, ad)})) }} catch Error as e do: {{ println(e.message) }}")
+            elif c < 0.80:
+                L(f"   {an}.vector_reversal()")
+                L(f"   println({an})")
+            elif c < 0.84 and not fl:
+                k = r.randint(0, 2)
+                L(f"   try: {{ {an}.expand({k}) println({an}, {an}.dimension()) }} catch Error as e do: {{ println(e.message) }}")
+                iv[iv.index((an, ad))] = (an, ad + k)
+            elif c < 0.88 and not fl:
+                k = r.randint(0, 3)
+                L(f"   try: {{ {an}.shrink({k}) println({an}, {an}.dimension()) }} catch Error as e do: {{ println(e.message) }}")
+                if ad - k >= 1:
+                    iv[iv.index((an, ad))] = (an, ad - k)
+            elif c < 0.93:
+                L(f"   for q in {an} do: {{ print(q * 2, \"\") }}")
+                L("   println(\"\")")
+            elif c < 0.97 and not fl:
+                k = r.randint(1, 5)
+                L(f"   for @q in {an} do: {{ q = q + {k} }}")
+                L(f"   println({an})")
+            else:
+                same = [x for x in (fv if fl else iv) if x[1] != ad]
+                if same:
+                    b = r.choice(same)[0]
+                    L(f"   try: {{ println({an} + {b}) }} catch Error as e do: {{ println(e.message) }}")
+        L("}")
+        return "\n".join(out) + "\n"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--seed", type=int, default=1)
@@ -3378,6 +3501,7 @@ def main():
     ap.add_argument("--s23", action="store_true", help="generate stage S23 programs: reference aliases (reseat, redeclare), @l[i] / @o.f arguments, reference loops over lists of lists / strings / objects, const references, functions returning a reference, reference errors, dead references, main with parameters")
     ap.add_argument("--s24", action="store_true", help="generate stage S24 programs: reference loops over a list the body changes, functions returning an element reference, @ arguments to plain parameters, reference errors, tuple reference loops")
     ap.add_argument("--s25", action="store_true", help="generate stage S25 programs: skip with a computed count, calls in top-level initialisers, string / tuple element assignment, is against types and objects, nested functions, caught errors against classes, return @g[i] of a global list, overflowing int comprehensions")
+    ap.add_argument("--vectors", action="store_true", help="generate LT3 programs: vectors (literals, copies, operators, methods, loops, caught errors)")
     ap.add_argument("--ymm", help="drop programs the checker refuses or the native backend does not take")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
@@ -3388,8 +3512,8 @@ def main():
     reasons = {}
     for i in range(a.count):
         rng = random.Random(a.seed * 1000003 + i)
-        src = (GH(rng) if a.s25 else GJ(rng) if a.s24 else GK(rng) if a.s23 else GQ(rng) if a.s22 else GL(rng) if a.s21 else GR(rng) if a.s20 else GA(rng) if a.s19 else GW(rng) if a.s18 else GV(rng) if a.s17 else GZ(rng) if a.s16 else GY(rng) if a.s15 else GX(rng) if a.s13 else GM(rng) if a.s12 else GU(rng) if a.s11 else GS(rng) if a.s10 else GB(rng) if a.s9 else GN(rng) if a.s8 else GT(rng) if a.tuples else GD(rng) if a.dicts else GE(rng) if a.errors else GC(rng) if a.classes else G(rng)).program()
-        name = os.path.join(a.out, ("fh25_" if a.s25 else "fj24_" if a.s24 else "fk23_" if a.s23 else "fq22_" if a.s22 else "fl" if a.s21 else "fr" if a.s20 else "fa" if a.s19 else "fw" if a.s18 else "fv" if a.s17 else "fq" if a.s16 else "fy" if a.s15 else "fx" if a.s13 else "fm" if a.s12 else "fu" if a.s11 else "fs" if a.s10 else "fb" if a.s9 else "fn" if a.s8 else "ft" if a.tuples else "fd" if a.dicts else 'fe' if a.errors else 'fc' if a.classes else 'fz') + f'_{a.seed}_{i}.ymm')
+        src = (GVec(rng) if a.vectors else GH(rng) if a.s25 else GJ(rng) if a.s24 else GK(rng) if a.s23 else GQ(rng) if a.s22 else GL(rng) if a.s21 else GR(rng) if a.s20 else GA(rng) if a.s19 else GW(rng) if a.s18 else GV(rng) if a.s17 else GZ(rng) if a.s16 else GY(rng) if a.s15 else GX(rng) if a.s13 else GM(rng) if a.s12 else GU(rng) if a.s11 else GS(rng) if a.s10 else GB(rng) if a.s9 else GN(rng) if a.s8 else GT(rng) if a.tuples else GD(rng) if a.dicts else GE(rng) if a.errors else GC(rng) if a.classes else G(rng)).program()
+        name = os.path.join(a.out, ("fvec_" if a.vectors else "fh25_" if a.s25 else "fj24_" if a.s24 else "fk23_" if a.s23 else "fq22_" if a.s22 else "fl" if a.s21 else "fr" if a.s20 else "fa" if a.s19 else "fw" if a.s18 else "fv" if a.s17 else "fq" if a.s16 else "fy" if a.s15 else "fx" if a.s13 else "fm" if a.s12 else "fu" if a.s11 else "fs" if a.s10 else "fb" if a.s9 else "fn" if a.s8 else "ft" if a.tuples else "fd" if a.dicts else 'fe' if a.errors else 'fc' if a.classes else 'fz') + f'_{a.seed}_{i}.ymm')
         with open(name, "w") as f:
             f.write(src)
         if a.ymm:
