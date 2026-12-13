@@ -408,6 +408,7 @@ inline void str_set(std::string &s, i64 i, const std::string &c, int line, int c
 	if (c.size() != 1) raise("ValueError", "String element assignment needs a one-character string (strings keep their length)", line, col);
 	s[(size_t)i] = c[0];
 }
+template <class A, class B> inline bool same_obj(const sp<A> &a, const sp<B> &b) { return static_cast<const Obj *>(a.get()) == static_cast<const Obj *>(b.get()); } // `a is b` of two objects
 template <class T> inline T &at_w(std::vector<T> &v, i64 i, int line, int col) {
 	if (__builtin_expect(i < 0, 0)) i += (i64)v.size();
 	if (__builtin_expect((uint64_t)i >= (uint64_t)v.size(), 0)) raise_index_w(line, col);

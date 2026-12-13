@@ -1,0 +1,132 @@
+warning[W0044 never-changed]: 'n' is never changed
+  --> s25_is_types.Y:13:22
+   |
+13 | define function make(n: int) -> A: {
+   |                      ^ only read
+   = help: write `const n` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const n`
+13 ~ define function make(const n: int) -> A: {
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> s25_is_types.Y:18:8
+   |
+18 |    let i : int = 3
+   |        ^ only read
+   = help: a variable that is only read can be `let const i = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const i`
+18 ~    let const i : int = 3
+
+warning[W0044 never-changed]: 'f' is never changed
+  --> s25_is_types.Y:19:8
+   |
+19 |    let f : float = 1.5
+   |        ^ only read
+   = help: a variable that is only read can be `let const f = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const f`
+19 ~    let const f : float = 1.5
+
+warning[W0044 never-changed]: 'b' is never changed
+  --> s25_is_types.Y:20:8
+   |
+20 |    let b : bool = true
+   |        ^ only read
+   = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const b`
+20 ~    let const b : bool = true
+
+warning[W0044 never-changed]: 's' is never changed
+  --> s25_is_types.Y:21:8
+   |
+21 |    let s : str = "x"
+   |        ^ only read
+   = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const s`
+21 ~    let const s : str = "x"
+
+warning[W0044 never-changed]: 'l' is never changed
+  --> s25_is_types.Y:22:8
+   |
+22 |    let l : list[int] = [1]
+   |        ^ only read
+   = help: a variable that is only read can be `let const l = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const l`
+22 ~    let const l : list[int] = [1]
+
+warning[W0044 never-changed]: 'd' is never changed
+  --> s25_is_types.Y:23:8
+   |
+23 |    let d : dict[str, int] = {"a": 1}
+   |        ^ only read
+   = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const d`
+23 ~    let const d : dict[str, int] = {"a": 1}
+
+warning[W0044 never-changed]: 't' is never changed
+  --> s25_is_types.Y:24:8
+   |
+24 |    let t : tuple[int, int] = (1, 2)
+   |        ^ only read
+   = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const t`
+24 ~    let const t : tuple[int, int] = (1, 2)
+
+warning[W0044 never-changed]: 'st' is never changed
+  --> s25_is_types.Y:25:8
+   |
+25 |    let st : set[int] = {1}
+   |        ^^ only read
+   = help: a variable that is only read can be `let const st = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const st`
+25 ~    let const st : set[int] = {1}
+
+warning[W0044 never-changed]: 'o2' is never changed
+  --> s25_is_types.Y:35:8
+   |
+35 |    let o2 : A = o
+   |        ^^ only read
+   = help: a variable that is only read can be `let const o2 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const o2`
+35 ~    let const o2 : A = o
+
+warning[W0044 never-changed]: 'o3' is never changed
+  --> s25_is_types.Y:36:8
+   |
+36 |    let o3 : A = A()
+   |        ^^ only read
+   = help: a variable that is only read can be `let const o3 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const o3`
+36 ~    let const o3 : A = A()
+
+warning[W0044 never-changed]: 'c' is never changed
+  --> s25_is_types.Y:37:8
+   |
+37 |    let c : A = $o
+   |        ^ only read
+   = help: a variable that is only read can be `let const c = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const c`
+37 ~    let const c : A = $o
+
+warning[W0044 never-changed]: 'up' is never changed
+  --> s25_is_types.Y:39:8
+   |
+39 |    let up : A = bb
+   |        ^^ only read
+   = help: a variable that is only read can be `let const up = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const up`
+39 ~    let const up : A = bb
+
+warning: s25_is_types.Y (13 warnings)
+true false false false false false false false false
+false true false false false
+false false true false
+false true true false
+false true false false false
+true false true false true false
+true false false
+false true
+true false false true true true
+make 1
+make 2
+false false
+Program finished successfully in X seconds with code 0
+rc=0

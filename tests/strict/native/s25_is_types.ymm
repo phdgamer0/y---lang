@@ -1,0 +1,42 @@
+#mode=strict
+define class A: {
+   #public:
+      define function __construct__() -> object: { let self.v : int = 1 }
+   #private:
+   #protected:
+}
+define class B: inherits A: {
+   #public:
+   #private:
+   #protected:
+}
+define function make(n: int) -> A: {
+   println("make", n)
+   return A()
+}
+define function main() -> None: {
+   let i : int = 3
+   let f : float = 1.5
+   let b : bool = true
+   let s : str = "x"
+   let l : list[int] = [1]
+   let d : dict[str, int] = {"a": 1}
+   let t : tuple[int, int] = (1, 2)
+   let st : set[int] = {1}
+   let o : A = A()
+   println(i is int, i is float, i is bool, i is string, i is list, i is dict, i is tuple, i is set, i is bigint)
+   println(f is int, f is float, f is bool, f is string, f is list)
+   println(b is int, b is float, b is bool, b is string)
+   println(s is int, s is string, s is str, s is list)
+   println(l is int, l is list, l is dict, l is tuple, l is string)
+   println(d is dict, d is list, t is tuple, t is list, st is set, st is list)
+   println(o is A, o is int, o is list)
+   println(i is not int, f is not int)
+   let o2 : A = o
+   let o3 : A = A()
+   let c : A = $o
+   let bb : B = B()
+   let up : A = bb
+   println(o is o2, o is o3, o is c, o2 is not o3, up is bb, bb is up)
+   println(make(1) is o, o is make(2))
+}

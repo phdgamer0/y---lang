@@ -4603,10 +4603,29 @@ Em Emitter::binExpr(BinExpr *b) {
 				(void)exact;
 				return tagTest(st, b->line, b->col);
 			}
-			if (r->type == ExprType::VAR && ylang_tt::isTypeName(static_cast<VarExpr *>(r)->name)) unsup("`is " + static_cast<VarExpr *>(r)->name + "` on this type", b->line, b->col);
+			if (r->type == ExprType::VAR && ylang_tt::isTypeName(static_cast<VarExpr *>(r)->name)) {
+				// S25: a value of a known, exact static type is of the named type or it is not (probed: `int` is not `bool`, `int` is not `bigint`, a class is none of them)
+				const std::string &tn = static_cast<VarExpr *>(r)->name;
+				const SType *lt = b->left->sty;
+				VarInfo *lv = b->left->type == ExprType::VAR ? find(static_cast<VarExpr *>(b->left)->name) : nullptr;
+				bool lit = b->left->type == ExprType::NUMBER || b->left->type == ExprType::STRING || b->left->type == ExprType::LIST;
+				bool exactInt = lt && (lt->k == TK::Int || lt->k == TK::BigInt) && !(lit && b->left->type == ExprType::NUMBER && static_cast<NumberExpr *>(b->left)->isFloat) && (lit || (lv && lv->locked));
+				bool plain = lt && (lt->k == TK::Float || lt->k == TK::Bool || lt->k == TK::Str || lt->k == TK::List || lt->k == TK::Set || lt->k == TK::Dict || lt->k == TK::Tuple || lt->k == TK::Class || lt->k == TK::None) && (lit || lv);
+				bool known = lt && (exactInt || plain) && (tn == "int" || tn == "float" || tn == "str" || tn == "string" || tn == "bool" || tn == "bigint" || tn == "list" || tn == "dict" || tn == "set" || tn == "tuple");
+				if (!known || effectful(b->left)) unsup("`is " + tn + "` on this type", b->line, b->col);
+				bool is = (lt->k == TK::Int && tn == "int") || (lt->k == TK::BigInt && tn == "bigint") || (lt->k == TK::Float && tn == "float") || (lt->k == TK::Bool && tn == "bool") || (lt->k == TK::Str && (tn == "str" || tn == "string")) ||
+					(lt->k == TK::List && tn == "list") || (lt->k == TK::Set && tn == "set") || (lt->k == TK::Dict && tn == "dict") || (lt->k == TK::Tuple && tn == "tuple");
+				return Em{(is != neg) ? "true" : "false", K::B};
+			}
 			Em L = ex(b->left);
 			if (L.k == K::P && r->type == ExprType::VAR && static_cast<VarExpr *>(r)->name == "None" && r->sty && r->sty->k == TK::None)
 				return Em{std::string(neg ? "(" : "(!") + "(" + L.c + ").has_value())", K::B};
+			if (L.k == K::O && r->sty && r->sty->k != TK::ClassObj && !(r->type == ExprType::VAR && static_cast<VarExpr *>(r)->name == "None")) { // S25: identity of two objects
+				if (effectful(b->left) && effectful(b->right)) unsup("`is` of two objects with effects on both sides", b->line, b->col);
+				Em R = ex(r);
+				if (R.k == K::O) return Em{std::string(neg ? "(!" : "(") + "ys::same_obj(" + L.c + ", " + R.c + "))", K::B};
+				unsup("`is` against this operand", b->line, b->col);
+			}
 			if (L.k != K::O) unsup("`is` on this type", b->line, b->col);
 			if (r->type == ExprType::VAR && static_cast<VarExpr *>(r)->name == "None" && r->sty && r->sty->k == TK::None)
 				return Em{"((" + L.c + ")" + (neg ? " != " : " == ") + "nullptr)", K::B};
