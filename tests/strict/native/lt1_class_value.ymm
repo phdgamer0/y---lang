@@ -1,0 +1,22 @@
+#mode=strict
+import Math
+define class Point: {
+   #public:
+      define function __construct__(x: int) -> object: { let self.x : int = x }
+   #protected:
+   #private:
+}
+define class Pixel: inherits Point: {
+   #public:
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let p : Point = Point(1)
+   println(typeof(Point), typeof(Pixel), typeof(Math), typeof(p))
+   println(Point)
+   println("class:", Pixel, 3)
+   print(Point, Pixel)
+   println()
+   println(Math.Sqrt(4))
+}
