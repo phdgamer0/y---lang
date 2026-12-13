@@ -68,32 +68,6 @@ jobs:
       - name: Regression tests (source, .ymc and .yb)
         run: bash tests/run.sh build/release/ymm
 
-      - name: Debug mixed_bigint_float (ARM only)
-        if: failure() && matrix.name == 'ubuntu-arm'
-        run: |
-          cd tests/strict/native
-          ../../../build/release/ymm mixed_bigint_float.ymm || true
-          ../../../build/release/ymm -t mixed_bigint_float.ymm || true
-          cat mixed_bigint_float.expected
-
-      - name: Debug native diffs (macOS only)
-        if: failure() && matrix.name == 'macos'
-        run: |
-          python3 scripts/transpile_check.py --ymm build/release/ymm --expected --strict tests/strict/native 2>&1 | grep -v "^|" | head -150
-
-      - name: Debug native build and try/finally (Windows only)
-        if: failure() && matrix.name == 'windows-msys2'
-        run: |
-          set +e
-          python3 scripts/transpile_check.py --ymm build/release/ymm.exe --expected --json /tmp/t.json tests/transpile > /dev/null 2>&1; python3 -c "import json;r=json.load(open(\"/tmp/t.json\"));r=r if isinstance(r,list) else r.get(\"programs\",r);[print(x[\"path\"].split(\"/\")[-1],x[\"class\"],x[\"reason\"],str(x[\"detail\"])[:260]) for x in r if x[\"class\"] not in (\"pass\",\"module\")]" | head -30
-          ls build/release
-          mkdir -p dbg && cd dbg
-          cp ../tests/strict/native/asserts.ymm . && ../build/release/ymm.exe --emit-cpp asserts.ymm -o asserts.cpp 2>&1 | tail -1
-          ls
-          c++ -std=c++17 -w -O0 -ffp-contract=off -DYLANG_NO_HEAVY_INCLUDES -I../include/ylang -I../include -I../src asserts.cpp ../build/release/libylang_core.a ../build/release/libreplxx*.a -pthread -lws2_32 -lm -o asserts_n.exe 2>&1 | grep -v "^$" | head -20
-          cp ../tests/bugfix_compiler_try.ymm ttry.ymm && ../build/release/ymm.exe -t ttry.ymm > /dev/null 2>&1; ls ttry*
-          diff <(./ttry 2>&1 </dev/null | od -c | head -20) <(../build/release/ymm.exe ttry.ymm 2>&1 </dev/null | grep -v "^Program finished" | od -c | head -20) | head -30
-
       - name: Regression - main() without params
         run: |
           printf 'define function main():{\n   print(7)\n}\n' > nomain.ymm
