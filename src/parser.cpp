@@ -19,6 +19,15 @@ static void checkAssignTarget(Expr *e, int line, int col) {
 #include "ylang/diagnostics.hpp"
 #include "ylang/fixed_kinds.hpp"
 
+// the names `x is NAME` takes as a type test (the same list as ylang_tt::isTypeName in type_test.hpp)
+static bool isTypeNameWord(const std::string &n) {
+	static const char *names[] = {"int", "float", "str", "string", "bool", "bigint", "list", "dict", "set", "tuple", "vector", "range", "int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64", "byte", "float32", "float64"};
+	for (auto *s : names)
+		if (n == s)
+			return true;
+	return false;
+}
+
 static bool startsStatement(TokenType t) {
 	switch (t) {
 	case TokenType::DEFINE:
@@ -441,6 +450,12 @@ Expr *Parser::parseCompare() {
 				op = opToken.type;
 			}
 			Expr *right = parseShift();
+			// ruling 9 (2026-12-14): `x is int()` is the type check `x is int` (every backend sees the same tree)
+			if ((op == TokenType::IS || op == TokenType::IS_NOT) && right->type == ExprType::CALL) {
+				auto *rc = static_cast<CallExpr *>(right);
+				if (!rc->callee && rc->args.empty() && isTypeNameWord(rc->name))
+					right = setPos(new VarExpr(rc->name), opToken);
+			}
 			left = setPos(new BinExpr(left, right, op), opToken);
 		}
 		if (peek().type == TokenType::IN)

@@ -882,7 +882,7 @@ bool tl_has(const V &x, const V &t) { // OP_IS_IN on a tuple
 bool vec_has(const V &x, const Vec &v) { // OP_IS_IN on a vector
 	const Value &lhs = *vp(x);
 	for (const auto &item : vo(v.v)->elements)
-		if (item.strictEquals(lhs) || (item.isNumber() && lhs.isNumber() && numExactEqual(item, lhs))) return true;
+		if (item.strictEquals(lhs)) return true;
 	return false;
 }
 V vec_vcall(int tok, const V &a, const V &b, int line, int col) {

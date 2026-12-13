@@ -1,0 +1,13 @@
+~ ruling 9 (2026-12-14): `x is int()` is a type check like `x is int`; `is in` uses === (exact int/float)
+define function main(): {
+   let x = 3
+   let f = 2.5
+   let s = "a"
+   let l = [1]
+   println(x is int(), x is int, x is not int(), f is int(), f is float(), s is str(), s is string(), l is list(), x is list())
+   println(x is bool(), true is bool(), {1: 2} is dict(), (1, 2) is tuple(), 5 is bigint(), 2 ** 80 is bigint(), 2 ** 80 is int())
+   println(1 is in [1.0], 1 is in [1], 1.0 is in [1.0], 1 === 1.0, 2 is in [1, 2], 1 is not in [1.0])
+   println(1 is in (1.0, 2), 1.0 is in {1.5, 1.0}, "a" is in "cat", 3 is in (1...5))
+   ~ a call with arguments is still a value comparison
+   println(x is int(3), 0 is int())
+}
