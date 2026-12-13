@@ -79,10 +79,12 @@ jobs:
       - name: Debug native build and try/finally (Windows only)
         if: failure() && matrix.name == 'windows-msys2'
         run: |
+          set +e
+          ls build/release
           mkdir -p dbg && cd dbg
           cp ../tests/strict/native/asserts.ymm . && ../build/release/ymm.exe --emit-cpp asserts.ymm -o asserts.cpp 2>&1 | tail -1
           ls
-          c++ -std=c++17 -w -O0 -ffp-contract=off -DYLANG_NO_HEAVY_INCLUDES -I../include/ylang -I../include -I../src asserts.cpp ../build/release/libylang_core.a -pthread -lm -o asserts_n.exe 2>&1 | grep -v "^$" | head -20
+          c++ -std=c++17 -w -O0 -ffp-contract=off -DYLANG_NO_HEAVY_INCLUDES -I../include/ylang -I../include -I../src asserts.cpp ../build/release/libylang_core.a ../build/release/libreplxx*.a -pthread -lws2_32 -lm -o asserts_n.exe 2>&1 | grep -v "^$" | head -20
           cp ../tests/bugfix_compiler_try.ymm ttry.ymm && ../build/release/ymm.exe -t ttry.ymm > /dev/null 2>&1; ls ttry*
           diff <(./ttry 2>&1 </dev/null | od -c | head -20) <(../build/release/ymm.exe ttry.ymm 2>&1 </dev/null | grep -v "^Program finished" | od -c | head -20) | head -30
 

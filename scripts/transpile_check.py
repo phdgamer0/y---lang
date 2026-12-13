@@ -17,7 +17,7 @@ Exit status: 0, or with --strict 1 if any counted program is not `pass`.
 Backend: a `#mode=strict` program is built either by the native backend (src/transpiler/strict_emit.cpp, the C++ includes strict_rt.hpp: `new`)
 or by the old one (`old`, a silent fallback). The report counts both; --native turns a strict program on the old backend into `unsupported`.
 """
-import signal, argparse, collections, concurrent.futures as cf, hashlib, json, os, re, shutil, subprocess, sys, tempfile, threading, time
+import glob, signal, argparse, collections, concurrent.futures as cf, hashlib, json, os, re, shutil, subprocess, sys, tempfile, threading, time
 
 TIMEOUT = int(os.environ.get("YMM_CHECK_TIMEOUT", "10"))
 CLASSES = ["pass", "unsupported", "cpp_error", "runtime_diff", "native_crash", "timeout", "vm_skip", "by_nature"]
@@ -266,18 +266,25 @@ def link_flags(env):
     return ["-no-pie", "-rdynamic", "-Wl,-s", "-Wl,-rpath," + env.libdir]
 
 
+def core_deps(env):
+    """the static core library needs what it links itself against (Windows: replxx, built next to it)"""
+    if sys.platform in ("win32", "cygwin", "msys"):
+        return sorted(glob.glob(os.path.join(env.libdir, "libreplxx*.a")))
+    return []
+
+
 def link_libs():
     if sys.platform == "darwin":
         return []  # dlopen/dlsym live in libSystem; there is no librt
     if sys.platform in ("win32", "cygwin", "msys"):
-        return ["-pthread"]
+        return ["-pthread", "-lws2_32"]
     return ["-ldl", "-lrt"]
 
 
 def run_compiler(env, cpp_path, out, timeout):
     """-> (exit status or None on timeout, stderr)."""
     cmd = (["c++"] + env.flags + ["-I" + env.pch_dir, "-include", "pch.hpp", "-pipe", cpp_path, "-o", out,  # -pipe: no assembler temp file on disk
-            ] + link_flags(env) + env.extra_obj + [os.path.join(env.libdir, core_lib_name()), "-lm"] + link_libs())
+            ] + link_flags(env) + env.extra_obj + [os.path.join(env.libdir, core_lib_name())] + core_deps(env) + ["-lm"] + link_libs())
     with SLOTS:
         proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=dict(os.environ, TMPDIR=env.tmp), start_new_session=True)
         try:

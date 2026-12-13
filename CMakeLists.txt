@@ -23,6 +23,10 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_SOURCE_DIR}/build/${YLANG_OUT_SUBDIR
 # libylang_core sits next to ymm and is found relative to it ($ORIGIN / @loader_path),
 # so the binary still runs after being copied (yenv, release downloads)
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_SOURCE_DIR}/build/${YLANG_OUT_SUBDIR}")
+if(WIN32)
+    # the core library is static there: keep it (and replxx) next to ymm.exe, where the native-code test harness looks for them
+    set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_SOURCE_DIR}/build/${YLANG_OUT_SUBDIR}")
+endif()
 if(APPLE)
     set(YLANG_RPATH "@loader_path")
 else()
