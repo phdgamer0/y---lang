@@ -64,7 +64,7 @@ class Parser {
 	bool parseCaptureList(vector<CaptureSpec> &out); // `<<@a, $b, c, *>>` after `function` / the function name; false when there is none
 	void parseCompClauses(string &varName, Expr *&iterable, Expr *&filter, vector<CompClause> &rest);
 	Stmt *parseForStep();
-	std::shared_ptr<TypeSpec> parseTypeSpec(bool topLevel = true);
+	std::shared_ptr<TypeSpec> parseTypeSpec(bool topLevel = true, bool elemConst = false);
 	ValueType typeNameToValueType(const string &t, const Token &at);
 	Stmt *parseStmt();
 };

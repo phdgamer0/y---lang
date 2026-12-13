@@ -1,0 +1,48 @@
+~ ruling 7 (2026-12-14): a $ copy of a const list/dict holding lists, strings or objects is fully mutable when the type is inferred; with an explicit type the type decides
+define class P: {
+   #public:
+      define function __construct__(): { let self.x = 1 }
+   #protected:
+   #private:
+}
+define function main(): {
+   let const b = [[1, 2], "str", P(), {"k": [1]}]
+   let a := $b
+   try: { a.append(1) println("append ok") } catch ConstError do: { println("append ConstError") }
+   try: { a[0].append(3) println("inner list ok") } catch ConstError do: { println("inner list ConstError") }
+   try: { a[1] = "x" println("set elem ok") } catch ConstError do: { println("set elem ConstError") }
+   try: { a[1] += "x" println("str += ok") } catch ConstError do: { println("str += ConstError") }
+   try: { a[2].x = 5 println("obj field ok") } catch ConstError do: { println("obj field ConstError") }
+   try: { a[3]["k"].append(2) println("inner dict ok") } catch ConstError do: { println("inner dict ConstError") }
+   println(a[0], a[1], a[2].x, a[3], isConst(a), isConst(a[0]), isConst(a[1]), isConst(a[2]))
+   println(b[0], b[1], b[2].x, b[3])
+
+   let c = $b
+   try: { c[0].append(4) println("c inner ok") } catch ConstError do: { println("c inner ConstError") }
+   try: { c[2].x = 6 println("c obj ok") } catch ConstError do: { println("c obj ConstError") }
+
+   let const d = {"a": [1], "s": "t", "p": P()}
+   let e := $d
+   try: { e["a"].append(2) println("e list ok") } catch ConstError do: { println("e list ConstError") }
+   try: { e["n"] = 1 println("e put ok") } catch ConstError do: { println("e put ConstError") }
+   try: { e["p"].x = 9 println("e obj ok") } catch ConstError do: { println("e obj ConstError") }
+   try: { e["s"] += "u" println("e str ok") } catch ConstError do: { println("e str ConstError") }
+
+   ~ an explicit type decides: list[str] has plain strings, list[const str] has const strings in a mutable list
+   let const words = ["a", "b"]
+   let w1: list[str] = $words
+   let w2: list[const str] = $words
+   println(isConst(w2), isConst(w2[0]), isConst(w2[1]), isConst(w1[0]), isConst(w1[1]))
+   try: { w1[0] += "!" println("w1 elem ok") } catch ConstError do: { println("w1 elem ConstError") }
+   try: { w2[0] += "!" println("w2 elem ok") } catch ConstError do: { println("w2 elem ConstError") }
+   try: { w2[1] = "z" println("w2 set ok") } catch ConstError do: { println("w2 set ConstError") }
+   try: { w2.append("c") println("w2 append ok") } catch ConstError do: { println("w2 append ConstError") }
+   println(w1, w2, words)
+   let const nums = {"x": [1]}
+   let m1: dict[str, list[int]] = $nums
+   let m2: dict[str, const list[int]] = $nums
+   try: { m1["x"].append(2) println("m1 value ok") } catch ConstError do: { println("m1 value ConstError") }
+   try: { m2["x"].append(2) println("m2 value ok") } catch ConstError do: { println("m2 value ConstError") }
+   try: { m2["y"] = [3] println("m2 put ok") } catch ConstError do: { println("m2 put ConstError") }
+   println(m1, m2)
+}

@@ -2402,6 +2402,22 @@ static void attachSpec(const Value &v, const TypeSpec *alt, const std::shared_pt
 	throw TypeError("Type mismatch for " + what + ": expected " + spec->str() + ", got " + got, line, col);
 }
 
+// ruling 7 (2026-12-14): `let a: list[const str] = $b` is a mutable list whose elements are const; the declared element type decides, not the const flag of the source
+static void markConstElements(Value &v, const TypeSpec &a) {
+	if (a.args.empty())
+		return;
+	Value *t = &v;
+	while (t->type == ValueType::REFERENCE && t->get_ptr_safe() && t->get_ptr_safe() != t)
+		t = t->get_ptr_safe();
+	if (t->type == ValueType::LIST && a.args[0]->isConst) {
+		for (auto &e : static_cast<ListObject *>(t->ref.get())->elements)
+			e.isConst = true;
+	} else if (t->type == ValueType::DICT && a.args.size() > 1 && a.args[1]->isConst) {
+		for (auto &kv : static_cast<DictObject *>(t->ref.get())->items)
+			kv.second.isConst = true;
+	}
+}
+
 const TypeSpec *enforceType(Value &v, const std::shared_ptr<TypeSpec> &spec, const string &what, int line, int col) {
 	const TypeSpec *alt = fitSpec(v, *spec, false);
 	if (!alt) {
@@ -2418,6 +2434,7 @@ const TypeSpec *enforceType(Value &v, const std::shared_ptr<TypeSpec> &spec, con
 			v.fw |= FW_PROMOTE; // `T | bigint`: this value widens on overflow
 	}
 	attachSpec(v, alt, spec);
+	markConstElements(v, *alt);
 	return alt;
 }
 

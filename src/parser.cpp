@@ -1269,7 +1269,7 @@ ValueType Parser::typeNameToValueType(const string &t, const Token &at) {
 }
 
 // type := alt ('|' alt)* ; alt := ('@' | 'const')* name '(' [defaults] ')' ['[' type (',' type)* ']']
-std::shared_ptr<TypeSpec> Parser::parseTypeSpec(bool topLevel) {
+std::shared_ptr<TypeSpec> Parser::parseTypeSpec(bool topLevel, bool elemConst) {
 	vector<std::shared_ptr<TypeSpec>> alts;
 	do {
 		auto a = std::make_shared<TypeSpec>();
@@ -1277,8 +1277,8 @@ std::shared_ptr<TypeSpec> Parser::parseTypeSpec(bool topLevel) {
 			if (match(TokenType::AT))
 				a->isRef = true;
 			else if (match(TokenType::CONST)) {
-				if (!topLevel)
-					error("'const' applies to a parameter or variable, not to an element type");
+				if (!topLevel && !elemConst) // ruling 7 (2026-12-14): `list[const str]` is allowed: the elements of the list are const
+					error("'const' applies to a parameter or variable, or to the element type of a list, set or dict, not to a function type");
 				a->isConst = true;
 			} else
 				break;
@@ -1334,7 +1334,7 @@ std::shared_ptr<TypeSpec> Parser::parseTypeSpec(bool topLevel) {
 				 a->base != ValueType::TUPLE && a->base != ValueType::DICT)
 				throw SyntaxError("'" + t + "()' takes no element types", nameTok.line, nameTok.col);
 			do {
-				a->args.push_back(parseTypeSpec(false));
+				a->args.push_back(parseTypeSpec(false, true));
 			} while (match(TokenType::COMMA));
 			consume(TokenType::RBRACKET, "Expected ']' after element types");
 			if (peek().type == TokenType::LPAREN && peek().line == tokens[pos - 1].line)

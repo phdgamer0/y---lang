@@ -1,0 +1,26 @@
+append ok
+inner list ok
+set elem ok
+str += ok
+obj field ok
+inner dict ok
+[1, 2, 3] xx 5 {"k" : [1, 2]} false false false false
+[1, 2] str 1 {"k" : [1]}
+c inner ok
+c obj ok
+e list ok
+e put ok
+e obj ok
+e str ok
+false true true false false
+w1 elem ok
+w2 elem ok
+w2 set ok
+w2 append ok
+["a!", "b"] ["a!", "z", "c"] ["a", "b"]
+m1 value ok
+m2 value ConstError
+m2 put ok
+{"x" : [1, 2]} {"y" : [3], "x" : [1]}
+Program finished successfully in X seconds with code 0
+rc=0

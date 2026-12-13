@@ -1,0 +1,9 @@
+#mode=strict
+~ ruling 7 (2026-12-14): `list[const str]` is a list of const strings (the list itself is mutable); the checker treats it as list[str]
+define function main() -> None: {
+   let const words: list[str] = ["a", "b"]
+   let w2: list[const str] = $words
+   w2.append("c")
+   w2[1] = "z"
+   println(w2, words, isConst(w2[0]), isConst(w2))
+}
