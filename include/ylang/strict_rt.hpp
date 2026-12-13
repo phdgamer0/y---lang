@@ -79,6 +79,17 @@ struct TryReg {
 	TryReg(const TryReg &) = delete;
 };
 void warn_or_raise(const char *type, const std::string &msg, int line, int col);
+// LT1: a Warning of a built-in method that no catch of the program can take (the emitter checks): the VM's plain line on stderr (colour on a terminal), execution goes on
+void warn_plain(const char *type, const std::string &msg);
+// `l.resize(n)` of a typed list of scalars (the VM's checks in its order; spec is the list's type as the VM words it, `list()[int()]`)
+template <class V> void list_resize(V &v, i64 n, const char *spec, int line, int col) {
+	if (n < 0) raise("ValueError", "resize() size cannot be negative", line, col);
+	if (n > 50000000) raise("MemoryError", "List resize too large", line, col);
+	if ((unsigned long long)n > v.size()) raise("TypeError", std::string("resize() cannot grow a typed list: the new slots would hold NoType, which ") + spec + " does not allow", line, col);
+	bool shrinks = (unsigned long long)n < v.size();
+	v.resize((size_t)n);
+	if (shrinks) warn_plain("DeprecationWarning", "Using a value smaller than the length of the container might cause loss of data...");
+}
 // objects.cpp instanceText: more than 100 nested conversions of an object to text raise this RecursionError
 extern thread_local int disp_depth;
 struct DispGuard {

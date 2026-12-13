@@ -1,0 +1,15 @@
+[1, 2, 3, 4, 5]
+DeprecationWarning: Using a value smaller than the length of the container might cause loss of data...
+[1, 2, 3]
+DeprecationWarning: Using a value smaller than the length of the container might cause loss of data...
+[1]
+DeprecationWarning: Using a value smaller than the length of the container might cause loss of data...
+[1.5]
+8 [104, 101, 108, 108, 111, 32, 32, 32]
+DeprecationWarning: Using a value smaller than the length of the container might cause loss of data...
+he
+resize() size cannot be negative
+grow resize() cannot grow a typed list: the new slots would hold NoType, which list()[int()] does not allow
+[1]
+Program finished successfully in X seconds with code 0
+rc=0

@@ -459,6 +459,7 @@ public:
 	int tryDepth = 0;
 	std::vector<std::vector<std::string>> tryCatches; // the catch types of the try blocks whose BODY is being emitted (this function only): a Warning thrown there is caught for sure (S15)
 	bool anyWarnThrow = false; // the file has a throw of a Warning
+	std::set<std::string> catchNames; // LT1: every type named by a catch anywhere in the program ("Error" for a catch without a type)
 	Expr *discardExpr = nullptr; // the expression of the ExprStmt being emitted: its value is not used
 	int zeroSign = 0; // the VM keeps one constant for 0.0 and -0.0 per function (the first one added): every zero literal takes its sign
 
@@ -1344,6 +1345,7 @@ public:
 		{
 			auto scanW = [&](const std::vector<Stmt *> &body) {
 				visitStmts(body, [&](Stmt *st) {
+					if (st->type == StmtType::TRY) for (auto &c : static_cast<TryStmt *>(st)->catches) { if (c.types.empty()) catchNames.insert("Error"); for (auto &n : c.types) catchNames.insert(n); }
 					if (st->type != StmtType::THROW) return;
 					auto *t = static_cast<ThrowStmt *>(st);
 					if (!t->errorType.empty() ? isWarnName(t->errorType) : (t->message && t->message->sty && classOfType(t->message->sty) && isWarnName(classOfType(t->message->sty)->name))) anyWarnThrow = true;
@@ -6437,7 +6439,12 @@ Em Emitter::callExpr(CallExpr *c) {
 Em Emitter::methodCall(MethodCallExpr *m) {
 	if (!m->res) unsup("unresolved method call", m->line, m->col);
 	// resize() that shrinks and reserve() that has no effect raise a Warning in the VM (shown, or taken by a `catch Warning`): not matched (S15 n22)
-	if ((m->method == "resize" || m->method == "reserve") && m->res->kind == Resolved::BuiltinMethod) unsup("resize / reserve (the VM raises a Warning)", m->line, m->col);
+	if ((m->method == "resize" || m->method == "reserve") && m->res->kind == Resolved::BuiltinMethod) {
+		// LT1: resize runs through the VM's own method (its Warning is printed by the VM); only when no catch of the program can take that Warning. reserve depends on the VM's capacity: refused
+		if (m->method == "reserve") unsup("resize / reserve (the VM raises a Warning)", m->line, m->col);
+		for (const char *w : {"DeprecationWarning", "Warning", "Error"}) if (catchNames.count(w)) unsup("resize in a program with a catch of Warning (the VM raises a Warning)", m->line, m->col);
+		for (auto &n : catchNames) { std::vector<std::string> lin = errLineage(n); if (std::find(lin.begin(), lin.end(), "DeprecationWarning") != lin.end()) unsup("resize in a program with a catch of Warning (the VM raises a Warning)", m->line, m->col); }
+	}
 	if (m->method == "flatten" && m->res->kind == Resolved::BuiltinMethod && isPlace(m->object)) unsup("flatten() changes its receiver in place (and its type; S15 n18)", m->line, m->col);
 	// float.clamp(lo, hi) with an int bound: the VM returns the bound itself (an int) when it clamps, the checker says float (S15, found by the manifest rerun)
 	if (m->method == "clamp" && m->res->kind == Resolved::BuiltinMethod && m->object->sty && m->object->sty->k == TK::Float)
@@ -6686,6 +6693,15 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		Sink sk{"ys::S_ELEM", "", m->line, m->col};
 		std::string v = convE(m->args[0], ek, sk);
 		return Em{"(" + recv.c + ".push_back(" + (ek == K::B ? "(ys::B8)(" + v + ")" : v) + "), 0)", K::N};
+	}
+	if (isList(recv.k) && lvalue && m->method == "resize" && m->args.size() == 1 && m->object->type == ExprType::VAR) { // LT1: the VM's checks in its order; the list must be typed (a `:=` list may be untyped)
+		VarInfo *vi = find(static_cast<VarExpr *>(m->object)->name);
+		if (!vi || (vi->locked && !vi->viaRef) || vi->boxed || vi->isAlias || vi->eref || bigT(m->object->sty)) unsup("resize of a list that may be untyped", m->line, m->col);
+		Em n = ex(m->args[0]);
+		if (n.k != K::I || n.big) unsup("resize with this size", m->line, m->col);
+		K ek = elemOf(recv.k);
+		std::string spec = std::string("list()[") + (ek == K::I ? "int()" : ek == K::F ? "float()" : "bool()") + "]";
+		return Em{"(ys::list_resize(" + recv.c + ", " + n.c + ", " + quote(spec) + ", " + std::to_string(m->line) + ", " + std::to_string(m->col) + "), 0)", K::N};
 	}
 	if (isList(recv.k) && lvalue && disc && m->method == "clear" && m->args.empty()) return Em{"(" + recv.c + ".clear(), 0)", K::N};
 	if (isList(recv.k) && lvalue && m->method == "pop" && m->args.empty() && kindOf(m->sty) == elemOf(recv.k)) {
