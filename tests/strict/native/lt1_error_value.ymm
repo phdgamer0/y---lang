@@ -1,0 +1,25 @@
+#mode=strict
+define function main() -> None: {
+   let e : IndexError = IndexError("made by hand")
+   println(e.line, e.col, e.code)
+   try: {
+      throw e
+   } catch Error as x do: { println(x.line, x.col, x.message) }
+   try: {
+      throw ValueError("coded", 5)
+   } catch Error as y do: { println(y.line, y.col, y.code) }
+   try: {
+      throw ValueError("plain")
+   } catch Error as z do: { println(z.line, z.col, z.code) }
+   println(e.line, e.col)
+   let k : Error = KeyError("a key", 12)
+   println(k, k.code)
+   println(IndexError("inline"))
+   try: {
+      throw k
+   } catch KeyError as w do: { println("key", w.message, w.line) }
+   try: {
+      throw k
+   } catch IndexError as w do: { println("never") }
+   println("not reached")
+}

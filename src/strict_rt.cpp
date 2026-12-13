@@ -76,6 +76,17 @@ const char *gCurFile = nullptr;
 	throw wrap(e);
 }
 [[noreturn]] void rethrow(const Error &e) { throw e; }
+[[noreturn]] void throw_val(const Error &e, int line, int col) {
+	LangError &m = const_cast<LangError &>(le(e));
+	if (m.line == 0) { m.line = line; m.col = col; }
+	throw e;
+}
+Error make_error(const char *type, const std::string &msg, bool has_code, long long code, int line, int col) {
+	LangError e = makeError(type, msg, line, col);
+	if (has_code) e.code = code;
+	if (gCurFile) e.file = gCurFile;
+	return wrap(e);
+}
 std::vector<const std::vector<const char *> *> try_regs;
 void warn_or_raise(const char *type, const std::string &msg, int line, int col) {
 	LangError le = makeError(type, msg, line, col);

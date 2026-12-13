@@ -2525,6 +2525,23 @@ public:
 			return;
 		}
 		K k = kindOf(l->sty);
+		if (k == K::X && !global && l->value && l->sty && l->sty->k == TK::Class && !classes.count(l->sty->name) && isBuiltinErr(l->sty->name) && !isWarnName(l->sty->name) && !l->isConst && !errVars.count(l->name)) {
+			// LT1: a built-in error held in a variable (made here, or another such variable): the VM's error object, printed and thrown again
+			bool ctor = l->value->type == ExprType::CALL && static_cast<CallExpr *>(l->value)->res && static_cast<CallExpr *>(l->value)->res->kind == Resolved::Constructor;
+			bool copy = l->value->type == ExprType::VAR && errVars.count(static_cast<VarExpr *>(l->value)->name);
+			if (ctor || copy) {
+				Em v = ex(l->value);
+				if (v.k == K::ER) {
+					std::vector<std::string> lin = errLineage(ctor ? static_cast<CallExpr *>(l->value)->res->owner : l->sty->name);
+					if (ctor && std::find(lin.begin(), lin.end(), l->sty->name) == lin.end()) unsup("variable of another error type than its value", l->line, l->col);
+					if (copy) unsup("variable that copies an error variable", l->line, l->col);
+					VarInfo &vi = declare(l->name, K::X, false, l->line, l->col, l->sty);
+					errVars.insert(l->name);
+					out += ind(1) + "ys::Error " + vi.cpp + " = " + v.c + ";\n";
+					return;
+				}
+			}
+		}
 		if (k == K::X || k == K::N) unsup("variable type " + (l->sty ? l->sty->str() : std::string("?")), l->line, l->col);
 		if (!l->value) unsup("declaration without a value", l->line, l->col);
 		if (l->value->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(l->value)->mode == CopyMode::DEEP) { // `$@x` copies the value of x
@@ -3574,13 +3591,17 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		if (t->errorType.empty()) {
 			// `throw e` of a caught error
 			if (t->message && t->message->type == ExprType::VAR && errVars.count(static_cast<VarExpr *>(t->message)->name)) {
-				out += I + "ys::rethrow(v_" + static_cast<VarExpr *>(t->message)->name + ");\n";
+				out += I + "ys::throw_val(v_" + static_cast<VarExpr *>(t->message)->name + ", " + std::to_string(t->line) + ", " + std::to_string(t->col) + ");\n";
 				return;
 			}
 			if (t->message && t->message->sty && classOfType(t->message->sty) && isErrC(&classes[classOfType(t->message->sty)->name])) {
 				Em o = ex(t->message);
 				out += I + "ys::throw_obj(" + o.c + ", " + std::to_string(t->line) + ", " + std::to_string(t->col) + ");\n";
 				return;
+			}
+			if (t->message && t->message->type == ExprType::CALL && static_cast<CallExpr *>(t->message)->res && static_cast<CallExpr *>(t->message)->res->kind == Resolved::Constructor && static_cast<CallExpr *>(t->message)->args.size() == 2) {
+				Em o = ex(t->message); // LT1: `throw ValueError("m", 42)`
+				if (o.k == K::ER) { out += I + "ys::throw_val(" + o.c + ", " + std::to_string(t->line) + ", " + std::to_string(t->col) + ");\n"; return; }
 			}
 			unsup("throw of a value", t->line, t->col);
 		}
@@ -6427,6 +6448,14 @@ Em Emitter::callExpr(CallExpr *c) {
 	}
 	case Resolved::Constructor: {
 		auto ci = classes.find(c->res->owner);
+		if (ci == classes.end() && !c->callee && isBuiltinErr(c->res->owner) && !isWarnName(c->res->owner) && c->args.size() <= 2) { // LT1: `ValueError("m")` / `ValueError("m", 42)` as a value
+			std::string msg = "std::string()", code = "0";
+			bool hasCode = c->args.size() == 2;
+			for (auto *a : c->args) if (a->type == ExprType::BINARY && static_cast<BinExpr *>(a)->op == TokenType::COLON) unsup("named argument to an error constructor", c->line, c->col);
+			if (!c->args.empty()) { Em m = ex(c->args[0]); if (m.k != K::S) unsup("error message that is not a string", c->line, c->col); msg = fmtAny(m, c->line, c->col); }
+			if (hasCode) { Em n = ex(c->args[1]); if (n.k != K::I || n.big) unsup("error code that is not a small int", c->line, c->col); code = n.c; }
+			return Em{"ys::make_error(" + quote(c->res->owner) + ", " + msg + ", " + (hasCode ? "true" : "false") + ", " + code + ", 0, 0)", K::ER};
+		}
 		if (ci == classes.end()) unsup("constructor of a class outside the file", c->line, c->col);
 		FuncStmt *d = const_cast<FuncStmt *>(c->res->decl);
 		return newObject(ci->second, d, c->args, c->line, c->col);
