@@ -3681,6 +3681,25 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 				out += I + "}\n";
 				return;
 			}
+			// S25: `s[i] = "c"` of a string variable (the VM replaces one byte, after the index and the value; the value must be one byte long)
+			if (base.k == K::S && a->op == TokenType::ASSIGN && ix->base->type == ExprType::VAR && !constNames.count(static_cast<VarExpr *>(ix->base)->name)) {
+				Em idx = ex(ix->index);
+				if (idx.k != K::I || (idx.big && !safeInt(ix->index))) unsup("index of this type", a->line, a->col);
+				Sink sk{"ys::S_INDEX", "", a->line, a->col};
+				std::string iv = tmp(), vv = tmp();
+				out += I + "{\n" + I + "    long long " + iv + " = " + conv(idx, K::I, sk, a->line, a->col) + ";\n";
+				out += I + "    std::string " + vv + " = " + convE(a->value, K::S, sk) + ";\n";
+				out += I + "    ys::str_set(" + base.c + ", " + iv + ", " + vv + ", " + std::to_string(ix->line) + ", " + std::to_string(ix->col) + ");\n" + I + "}\n";
+				return;
+			}
+			// S25: `t[i] = v` of a tuple: the VM evaluates the index and the value, then raises
+			if (base.k == K::T && a->op == TokenType::ASSIGN) {
+				Em idx = ex(ix->index), val = ex(a->value);
+				auto drop = [](const Em &e) { return e.big ? "ys::drop(" + e.c + ")" : "(void)(" + e.c + ")"; };
+				out += I + drop(idx) + ";\n" + I + drop(val) + ";\n";
+				out += I + "ys::raise(\"MutationError\", \"Tuple object does not support item assignment\", " + std::to_string(ix->line) + ", " + std::to_string(ix->col) + ");\n";
+				return;
+			}
 			if (!isList(base.k)) unsup("element assignment on this type", a->line, a->col);
 			K ek = elemOf(base.k);
 			Sink sk{"ys::S_ELEM", "", a->line, a->col};

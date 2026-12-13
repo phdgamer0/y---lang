@@ -1,0 +1,33 @@
+#mode=strict
+define function main() -> None: {
+   let s : str = "abc"
+   let t : str = s
+   t[0] = "x"
+   println(s, t)
+   try: { s[0] = "xyz" } catch Error as e do: { println(e.message) }
+   try: { s[-1] = "" } catch Error as e do: { println(e.message) }
+   s[-1] = "z"
+   println(s)
+   try: { s[10] = "q" } catch Error as e do: { println(e.message) }
+   try: { s[-10] = "q" } catch Error as e do: { println(e.message) }
+   try: { s[1] = "é" } catch Error as e do: { println(e.message) }
+   let u : str = ""
+   try: { u[0] = "a" } catch Error as e do: { println(e.message) }
+   let i : int = 2
+   s[i] = "Q"
+   println(s)
+   let r : str = @s
+   r[0] = "Z"
+   println(s, r)
+   let words : list[str] = ["ab", "cd"]
+   for w in words do: {
+      let c : str = w
+      c[1] = "!"
+      print(c, "")
+   }
+   println(words)
+   let p : tuple[int, int] = (1, 2)
+   try: { p[0] = 5 } catch Error as e do: { println(e.message) }
+   println(p)
+   p[1] = 7
+}

@@ -402,6 +402,12 @@ template <class T> inline T &at(std::vector<T> &v, i64 i, int line, int col) { r
 template <class T> inline const T &at(const std::vector<T> &v, i64 i, int line, int col) { return v[at_idx(i, v.size(), line, col)]; }
 template <class T> inline T &at(std::vector<T> &v, I i, int line, int col) { return v[at_idx_big(i, v.size(), line, col)]; }
 [[noreturn]] void raise_index_w(int line, int col); // "List assignment index out of range"
+inline void str_set(std::string &s, i64 i, const std::string &c, int line, int col) { // `s[i] = c`: a negative index counts from the end, c is one byte
+	if (i < 0) i += (i64)s.size();
+	if (i < 0 || i >= (i64)s.size()) raise("IndexError", "String assignment index out of range", line, col);
+	if (c.size() != 1) raise("ValueError", "String element assignment needs a one-character string (strings keep their length)", line, col);
+	s[(size_t)i] = c[0];
+}
 template <class T> inline T &at_w(std::vector<T> &v, i64 i, int line, int col) {
 	if (__builtin_expect(i < 0, 0)) i += (i64)v.size();
 	if (__builtin_expect((uint64_t)i >= (uint64_t)v.size(), 0)) raise_index_w(line, col);
