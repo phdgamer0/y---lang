@@ -1,0 +1,38 @@
+#mode=strict
+define function main() -> None: {
+   let a : list[int] = [1]
+   let t1 : tuple[list[int], int] = ([1], 2)
+   try: { t1[0].append(5) } catch ConstError as e do: { println("t1 const", e.message) }
+   let t2 := ([1], 2)
+   try: { t2[0].append(5) } catch ConstError as e do: { println("t2 const") }
+   let u1 := t1
+   try: { u1[0].append(5) } catch ConstError as e do: { println("u1 const") }
+   let u2 : tuple[list[int], int] = t1
+   try: { u2[0].append(6) } catch ConstError as e do: { println("u2 const") }
+   let t3 : tuple[list[int], int] = (a, 2)
+   try: { t3[0].append(7) } catch ConstError as e do: { println("t3 const", t3, a) }
+   let t5 : tuple[list[int], int] = $t1
+   t5[0].append(9)
+   t5[0].append(10)
+   println("t5", t5, t1)
+   let t6 := $t2
+   t6[0].append(9)
+   println("t6", t6, t2)
+   let v := t5
+   try: { v[0].append(1) } catch ConstError as e do: { println("copy of a copy is const") }
+   println(v, t5)
+   let l := t1[0]
+   l.append(100)
+   println(l, t1, t1[1], t5[0][0], length(t1), typeof(t1), repr(t1), string(t5))
+   let m : tuple[float, list[float], bool, str, list[bool]] = (1.5, [2.5], true, "x", [false])
+   let m2 := $m
+   m2[1].append(3.5)
+   m2[4].append(true)
+   println(m, m2, m[3] + "y", m2[1])
+   println([1] is in ([1], [2]), [3] is in ([1], [2]), 2 is in (1, [2]), [2] is not in ([1], [2]))
+   println(t1 === u1, t1 !== t5, t5 === t5, t1 == t5)
+   try: { t5[0] = [1] } catch MutationError as e do: { println(e.message) }
+   let r := @t1[0]
+   r.append(1)
+   println(t1)
+}

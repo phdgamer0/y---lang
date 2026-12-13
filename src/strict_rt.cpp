@@ -792,6 +792,110 @@ V binop(int tok, const V &a, const V &b, int line, int col) {
 	return mk(valBin(static_cast<TokenType>(tok), *vp(a), *vp(b), line, col));
 }
 
+// ------------------------------------------------------------------------------------------------ vectors (LT3)
+V vec_dup(const V &v) { return mk(shallowCopy(*vp(v))); }
+Vec vec_new(const std::vector<V> &elems) {
+	std::vector<Value> e;
+	e.reserve(elems.size());
+	for (const V &x : elems) e.push_back(*vp(x));
+	return Vec(mk(Value::Vector(e)));
+}
+static VectorObject *vo(const V &v) { return static_cast<VectorObject *>(vp(v)->ref.get()); }
+long long vec_len(const Vec &v) { return (long long)vo(v.v)->elements.size(); }
+V vec_at(const Vec &v, long long idx, int line, int col) { // vm_ops.cpp: the index of a vector
+	auto &el = vo(v.v)->elements;
+	if (idx < 0) idx += (long long)el.size();
+	if (idx < 0 || idx >= (long long)el.size()) GUARD(line, col, { throw IndexError("Vector index out of range", line, col); });
+	return mk(el[idx]);
+}
+void vec_set(Vec &v, long long idx, const V &x, int line, int col) { // vm.cpp: an item assignment (the static element type of the program fits x already)
+	auto &el = vo(v.v)->elements;
+	if (idx < 0) idx += (long long)el.size();
+	if (idx < 0 || idx >= (long long)el.size()) GUARD(line, col, { throw IndexError("Vector assignment index out of range", line, col); });
+	el[idx] = *vp(x);
+}
+long long vec_geti(const Vec &v, long long i, int line, int col) {
+	V x = vec_at(v, i, line, col);
+	const Value &e = *vp(x);
+	if (e.type != ValueType::INT) raise("TypeError", "internal: a vector element that is not a 64-bit int was read as one", line, col);
+	return e.iVal;
+}
+double vec_getf(const Vec &v, long long i, int line, int col) {
+	V x = vec_at(v, i, line, col);
+	const Value &e = *vp(x);
+	if (e.type != ValueType::FLOAT) raise("TypeError", "internal: a vector element that is not a float was read as one", line, col);
+	return e.fVal;
+}
+long long vec_small(I x, int line, int col) {
+	if (x.b) { big_free(x.b); raise("TypeError", "internal: an int that left 64 bits was stored into a vector", line, col); }
+	return x.v;
+}
+bool vec_ord(int mode, const V &a, const V &b, int line, int col) {
+	GUARD(line, col, {
+		const Value &x = *vp(a), &y = *vp(b);
+		requireOrderable(x, y, line, col);
+		Boot &bt = boot();
+		auto less = [&](const Value &p, const Value &q) { return orderLess(p, q, bt.interp.env, bt.vm->methodResolver, bt.vm->importResolver); };
+		return mode == 0 ? less(x, y) : mode == 1 ? !less(y, x) : mode == 2 ? less(y, x) : !less(x, y);
+	});
+	return false;
+}
+V tl_new(const std::vector<V> &elems, bool isConst) {
+	std::vector<Value> e;
+	e.reserve(elems.size());
+	for (const V &x : elems) e.push_back(*vp(x));
+	Value t = Value::Tuple(e);
+	t.isConst = isConst;
+	return mk(t);
+}
+V tl_copy(const V &t) { // `let u := t`: a new tuple (its elements are const: Value::Tuple marks them)
+	Value r = shallowCopy(*vp(t));
+	r.isConst = false;
+	r.isLocked = false;
+	return mk(r);
+}
+V tl_deep(const V &t) {
+	CloneDunderScope keepFlags; // OP_DEEP_COPY: the elements of a `$` copy keep the flags of their own copies (not const)
+	Value r = deepCopy(*vp(t));
+	r.isConst = false;
+	r.isLocked = false;
+	return mk(r);
+}
+V tl_at(const V &t, long long i, int line, int col) {
+	const Value &tv = *vp(t);
+	auto &el = static_cast<TupleObject *>(tv.ref.get())->elements;
+	if (i < 0 || i >= (long long)el.size()) raise("IndexError", "Tuple index out of range", line, col);
+	Value e = el[i];
+	if (tv.isConst) e.isConst = true; // an element of a const value is const
+	return mk(e);
+}
+V tl_call(const V &t, long long i, const char *name, std::initializer_list<V> args, int line, int col) {
+	V e = tl_at(t, i, line, col);
+	return call_method(e, name, args, line, col);
+}
+bool tl_has(const V &x, const V &t) { // OP_IS_IN on a tuple
+	const Value &lhs = *vp(x);
+	for (const auto &item : static_cast<TupleObject *>(vp(t)->ref.get())->elements)
+		if (item.strictEquals(lhs)) return true;
+	return false;
+}
+bool vec_has(const V &x, const Vec &v) { // OP_IS_IN on a vector
+	const Value &lhs = *vp(x);
+	for (const auto &item : vo(v.v)->elements)
+		if (item.strictEquals(lhs) || (item.isNumber() && lhs.isNumber() && numExactEqual(item, lhs))) return true;
+	return false;
+}
+V vec_vcall(int tok, const V &a, const V &b, int line, int col) {
+	GUARD(line, col, {
+		Value r = valBin(static_cast<TokenType>(tok), *vp(a), *vp(b), line, col);
+		if (r.type == ValueType::VECTOR)
+			for (const Value &e : static_cast<VectorObject *>(r.ref.get())->elements)
+				if (e.type == ValueType::BIGINT) raise("TypeError", "internal: a vector element left 64 bits", line, col);
+		return mk(r);
+	});
+	return V();
+}
+
 bool ucmp_v(int tok, const V &a, const V &b, int line, int col) { return as_b(binop(tok, a, b, line, col)); }
 
 // ------------------------------------------------------------------------------------------------ the program

@@ -1,0 +1,56 @@
+warning[W0044 never-changed]: 'x' is never changed
+  --> lt3_inc_object.Y:27:8
+   |
+27 |    let x : D = d--
+   |        ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+27 ~    let const x : D = d--
+
+warning[W0044 never-changed]: 'y' is never changed
+  --> lt3_inc_object.Y:29:8
+   |
+29 |    let y : D = --d
+   |        ^ only read
+   = help: a variable that is only read can be `let const y = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const y`
+29 ~    let const y : D = --d
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> lt3_inc_object.Y:34:8
+   |
+34 |    let k : D = l[0]++
+   |        ^ only read
+   = help: a variable that is only read can be `let const k = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const k`
+34 ~    let const k : D = l[0]++
+
+warning[W0044 never-changed]: 'a' is never changed
+  --> lt3_inc_object.Y:37:8
+   |
+37 |    let a : C = c++
+   |        ^ only read
+   = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const a`
+37 ~    let const a : C = c++
+
+warning[W0044 never-changed]: 'b' is never changed
+  --> lt3_inc_object.Y:38:8
+   |
+38 |    let b : C = ++c
+   |        ^ only read
+   = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const b`
+38 ~    let const b : C = ++c
+
+warning: lt3_inc_object.Y (5 warnings)
+D(11)
+D(21)
+D(11) D(1)
+D(-9) D(-9) false true
+[D(21), D(-8)] D(11)
+C(1) C(3) C(3) false true
+C(0) C(1) C(0)
+C(3)
+Program finished successfully in X seconds with code 0
+rc=0

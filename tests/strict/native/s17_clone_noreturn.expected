@@ -1,0 +1,22 @@
+warning[W0044 never-changed]: 'b' is never changed
+  --> s17_clone_noreturn.Y:10:8
+   |
+10 |    let b : Box = Box(1)
+   |        ^ only read
+   = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const b`
+10 ~    let const b : Box = Box(1)
+
+warning[W0044 never-changed]: 'c' is never changed
+  --> s17_clone_noreturn.Y:12:11
+   |
+12 |       let c := $b
+   |           ^ only read
+   = help: a variable that is only read can be `let const c = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const c`
+12 ~       let const c := $b
+
+warning: s17_clone_noreturn.Y (2 warnings)
+__clone__ must return the new object (it returned nothing)
+Program finished successfully in X seconds with code 0
+rc=0

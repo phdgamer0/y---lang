@@ -1,0 +1,20 @@
+#mode=strict
+define function main() -> None: {
+   let d : dict[str, list[int]] = {"a": [1], "b": [2], "c": []}
+   let e : dict[str, list[int]] = $d
+   e["a"].append(9)
+   e["c"].append(4)
+   println(d, e)
+   let f : dict[str, list[int]] = d
+   f["a"].append(5)
+   println(d, f, e)
+   let words : dict[int, list[str]] = {1: ["x", "y"], 2: ["z"], 30: [], 4: ["w"], 55: ["q"]}
+   let w2 : dict[int, list[str]] = $words
+   w2[1].append("new")
+   w2[30].append("k")
+   println(words, w2)
+   let fl : dict[str, list[float]] = {"p": [1.5], "q": [2.5, 3.5]}
+   let fl2 : dict[str, list[float]] = $fl
+   fl2["p"].append(0.5)
+   println(fl, fl2)
+}

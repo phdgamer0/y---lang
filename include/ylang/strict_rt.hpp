@@ -595,6 +595,34 @@ RngInfo range_info(const V &range); // the fields of the VM's RangeObject (a loo
 V get_mod(const char *mod, const char *name);
 V range_v(std::initializer_list<V> startEndStep, bool startInclusive, bool endInclusive, int line, int col); // `a..b` as a value: the VM's OP_BUILD_RANGE
 V binop(int tok, const V &a, const V &b, int line, int col);
+// LT3: a vector value (the VM's own VectorObject, held as a ys::V). A bind copies the object, as the VM's `let` / parameter / assignment do: the C++ copy of a Vec is a new VectorObject
+V vec_dup(const V &v);
+struct Vec {
+	V v;
+	Vec() {}
+	explicit Vec(V x) : v(std::move(x)) {}
+	Vec(const Vec &o) : v(vec_dup(o.v)) {}
+	Vec(Vec &&o) noexcept : v(std::move(o.v)) {}
+	Vec &operator=(const Vec &o) { if (this != &o) v = vec_dup(o.v); return *this; }
+	Vec &operator=(Vec &&o) noexcept { if (this != &o) v = o.v; return *this; }
+};
+Vec vec_new(const std::vector<V> &elems);
+long long vec_len(const Vec &v);
+V vec_at(const Vec &v, long long i, int line, int col);	// `v[i]`: the VM's checks and errors
+void vec_set(Vec &v, long long i, const V &x, int line, int col); // `v[i] = x`
+bool vec_has(const V &x, const Vec &v); // `x is in v`
+// LT3: a tuple that holds lists (the VM's TupleObject in a ys::V; the elements are the VM's lists, const unless the tuple came from `$`)
+V tl_new(const std::vector<V> &elems, bool isConst);
+V tl_deep(const V &t); // `$t`
+V tl_copy(const V &t); // `let u := t`
+V tl_at(const V &t, long long i, int line, int col); // `t[i]`: an element of a const tuple is const
+V tl_call(const V &t, long long i, const char *name, std::initializer_list<V> args, int line, int col); // an in-place method of a list element
+bool tl_has(const V &x, const V &t); // `x is in t`
+bool vec_ord(int mode /*0 < 1 <= 2 > 3 >=*/, const V &a, const V &b, int line, int col); // OP_LT / OP_LTE / OP_GT / OP_GTE on two vectors (the VM orders them by length of the vector)
+long long vec_geti(const Vec &v, long long i, int line, int col); // `v[i]` of an int vector (an element that is not a small int: internal error)
+double vec_getf(const Vec &v, long long i, int line, int col);
+long long vec_small(I x, int line, int col); // an int that is stored into a vector must fit 64 bits (vector elements are held as the VM holds them, but read as long long)
+V vec_vcall(int tok, const V &a, const V &b, int line, int col); // an operator on a vector and a vector / number
 void read_back(const V &v, std::string &dst);
 void read_back(const V &v, std::vector<i64> &dst);
 void read_back(const V &v, std::vector<double> &dst);
@@ -832,6 +860,9 @@ struct ErrObj : Obj {
 [[noreturn]] void throw_obj(const sp<ErrObj> &o, int line, int col); // `throw obj`: the VM's throwErrorValue
 void warn_obj(const sp<ErrObj> &o, int line, int col); // `throw w` of an instance of a Warning class: a handler of an active try takes it, else it is shown and execution goes on
 inline std::string fmt_err(const ErrObj &e, const char *cls) { return e.f_message.empty() ? std::string(cls) : std::string(cls) + ": " + e.f_message; } // an empty message prints the class alone (S15 n20)
+// LT3: where the `$` that is copying objects stands: a __clone__ that returns nothing raises its TypeError there
+inline int g_clone_line = 0, g_clone_col = 0;
+inline void clone_at(int line, int col) { g_clone_line = line; g_clone_col = col; }
 template <class T> inline sp<T> err_init(sp<T> o) { return o; }
 template <class T> inline sp<T> err_init(sp<T> o, std::string m) { o->f_message = std::move(m); return o; }
 template <class T> inline sp<T> err_init(sp<T> o, std::string m, long long c) { o->f_message = std::move(m); o->f_code = c; return o; }
@@ -1031,6 +1062,11 @@ template <class D> inline void kw_add(D &d, const D &src) { for (auto &kv : src)
 template <class K, class V> inline Dict<K, V> dcopy(const Dict<K, V> &d) {
 	std::vector<const std::pair<const K, V> *> v; v.reserve(d.size()); for (auto &kv : d) v.push_back(&kv);
 	Dict<K, V> r; r.rehash(d.bucket_count()); for (size_t i = v.size(); i-- > 0;) r[v[i]->first] = v[i]->second; return r;
+}
+// LT3: `$d` of a dict whose values are lists (shared cells): the lists are copied too, one copy per list (a list held under two keys stays one list)
+template <class K, class V> inline Dict<K, V> ddeep(const Dict<K, V> &d) {
+	std::vector<const std::pair<const K, V> *> v; v.reserve(d.size()); for (auto &kv : d) v.push_back(&kv);
+	DMemo m; Dict<K, V> r; r.rehash(d.bucket_count()); for (size_t i = v.size(); i-- > 0;) r[v[i]->first] = deep(v[i]->second, m); return r;
 }
 // `d.clear()`: the VM moves the map out and clears the moved-from one, which leaves a single bucket (clear() alone keeps the bucket count)
 template <class K, class V> inline void dclear(Dict<K, V> &d) { Dict<K, V> dying(std::move(d)); d.clear(); }

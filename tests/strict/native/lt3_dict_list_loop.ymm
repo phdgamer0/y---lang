@@ -1,0 +1,38 @@
+#mode=strict
+define function main() -> None: {
+   let d : dict[str, list[int]] = {"a": [3, 1], "b": [], "c": [9]}
+   for k, @v in d do: {
+      v.append(length(v))
+      v.sort()
+   }
+   println(d)
+   for k, v in d do: {
+      v.append(100)
+      println(k, v)
+   }
+   println(d)
+   let w : dict[int, list[str]] = {1: ["x"], 2: []}
+   for k, @v in w do: {
+      v.append("n{k}")
+      if k === 1: {
+         v = ["reset"]
+      }
+   }
+   println(w)
+   for k, v in w do: {
+      v.append("z")
+      println(k, v, length(v))
+   }
+   println(w)
+   let f : dict[str, list[float]] = {"p": [1.5], "q": []}
+   for k, @v in f do: { v.append(2.5) }
+   println(f)
+   let e : dict[str, list[bool]] = {}
+   for k, @v in e do: { v.append(true) }
+   println(e)
+   let total := 0
+   for k, @v in d do: {
+      for x in v do: { total += x }
+   }
+   println(total)
+}

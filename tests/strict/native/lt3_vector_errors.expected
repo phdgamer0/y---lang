@@ -1,0 +1,20 @@
+Vector index out of range
+Vector assignment index out of range 5 17
+Vector dimension mismatch
+Vector dimension mismatch
+Cannot get unit vector of zero vector
+Vector cannot be shrunk below 1 dimension
+Cannot expand by negative amount
+Dimension mismatch
+Dimension mismatch
+Binary cross product is not defined for dimensions > 3
+The cross product is only defined for 2D and 3D vectors
+error[E0031 IndexError]: Vector index out of range
+  --> lt3_vector_errors.Y:15:13  in main()
+   |
+15 |    println(a[10])
+   |             ^
+   = note: IndexError (code -3080000): an index is out of range
+
+Program crashed: error code -3080000, process exit status 1
+rc=1

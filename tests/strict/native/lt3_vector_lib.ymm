@@ -1,0 +1,23 @@
+#mode=strict
+import Vector
+
+define function main() -> None: {
+   let x : float = 1.5
+   let v := vector(x, 2, 3)
+   println(v, v.dimension(), typeof(v), length(v))
+   println(vector(), vector(1.5, 2), vector(1, 2), vector(1.0, 2.0))
+   let w := vector(1, 2, 3)
+   w[1] = 9
+   println(w, w + vector(1, 1, 1), w.magnitude())
+   let q := <1, 2.5>
+   println(q, q.dimension(), 2 is in q, 2.5 is in q)
+   let e : vector[float] = <>
+   println(e, length(e), 1 is in e)
+   println(vector(3, 4).unitVec())
+   let z := vector(1, 2, 3)
+   for @k in z do: { k = k * 10 }
+   println(z)
+   let y : vector[float] = vector(1.5, 2.5)
+   for @k in y do: { k = k + 1 }
+   println(y)
+}

@@ -1,0 +1,49 @@
+warning[W0044 never-changed]: 'g' is never changed
+  --> lt3_vector_basic.Y:13:8
+   |
+13 |    let g : vector[float] = <0.5, 1.5>
+   |        ^ only read
+   = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const g`
+13 ~    let const g : vector[float] = <0.5, 1.5>
+
+warning[W0044 never-changed]: 'e' is never changed
+  --> lt3_vector_basic.Y:23:8
+   |
+23 |    for e in a do: { println(e) }
+   |        ^ only read
+   = help: write `for const e in ...`
+   = suggestion: make it const: `for const`
+23 ~    for const e in a do: { println(e) }
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> lt3_vector_basic.Y:24:8
+   |
+24 |    for x in f do: { println(x * 2) }
+   |        ^ only read
+   = help: write `for const x in ...`
+   = suggestion: make it const: `for const`
+24 ~    for const x in f do: { println(x * 2) }
+
+warning: lt3_vector_basic.Y (3 warnings)
+<1, 2, 3> <50, 2, 3>
+<1, 2, 3> <1, 2, -7> false true
+<1.0, 5.0> 1.0 5.0 vector 2
+<1.5, 6.5> <0.5, 3.5> <2.0, 10.0> <2.0, 10.0> <0.25, 1.25> <0.75, 2.25>
+<51, 4, 6> <-49, 0, 0> <3, 6, 9> <3, 6, 9> <-1, -2, -3>
+5.0 <0.6, 0.8> 2 7
+32 <-3, 6, -3> -2
+<1.0, 0.0, 0.0>
+true true true true true false false true false
+true false true true false
+6 3 1 8
+1
+2
+3
+2.0
+10.0
+<2, 4, 6>
+<6, 4, 2, 0, 0> 5
+<6, 4, 2, 0>
+Program finished successfully in X seconds with code 0
+rc=0
