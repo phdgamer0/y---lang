@@ -5133,7 +5133,12 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 		long long e = 0;
 		{ // the exponent must be a literal int (`-1` is `0 - 1`: folded as the VM compiler folds it)
 			Value fv;
-			if (!rexpr || !foldConst(rexpr, fv) || fv.type != ValueType::INT) unsup("** with a run-time exponent", line, col);
+			if (!rexpr || !foldConst(rexpr, fv) || fv.type != ValueType::INT) {
+				// LT1: int ** int with an exponent that is not a literal: the checker types it `int | float` (a negative exponent gives a float, an overflow a BigInt): the VM's operator through ys::nbin
+				if (L.k != K::I || R.k != K::I || !lt || lt->k != TK::Int || !rt || rt->k != TK::Int) unsup("** with a run-time exponent", line, col);
+				auto num = [&](const Em &v) { return v.big ? "ys::Num(" + v.c + ")" : "ys::Num((long long)(" + v.c + "))"; };
+				return Em{seq(num(L), "ys::Num", num(R), "ys::Num", [&](std::string x, std::string y) { return "ys::nbin(ys::POW, " + x + ", " + y + ", " + where + ")"; }), K::NM};
+			}
 			e = fv.iVal;
 		}
 		if (e >= 0) return Em{"ys::ipow(" + asIntLike(L) + ", " + std::to_string(e) + ", " + where + ")", K::I, true};

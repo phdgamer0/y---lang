@@ -1,0 +1,88 @@
+warning[W0044 never-changed]: 'a' is never changed
+ --> lt1_pow_dyn.Y:2:19
+  |
+2 | define function p(a: int, b: int) -> None: {
+  |                   ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+2 ~ define function p(const a: int, b: int) -> None: {
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> lt1_pow_dyn.Y:2:27
+  |
+2 | define function p(a: int, b: int) -> None: {
+  |                           ^ only read
+  = help: write `const b` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const b`
+2 ~ define function p(a: int, const b: int) -> None: {
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> lt1_pow_dyn.Y:6:8
+  |
+6 |    let a : int = 17
+  |        ^ only read
+  = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const a`
+6 ~    let const a : int = 17
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> lt1_pow_dyn.Y:7:8
+  |
+7 |    let b : int = 5
+  |        ^ only read
+  = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const b`
+7 ~    let const b : int = 5
+
+warning[W0044 never-changed]: 'r' is never changed
+  --> lt1_pow_dyn.Y:16:8
+   |
+16 |    let r : int | float = a ** b
+   |        ^ only read
+   = help: a variable that is only read can be `let const r = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const r`
+16 ~    let const r : int | float = a ** b
+
+warning[W0044 never-changed]: 'q' is never changed
+  --> lt1_pow_dyn.Y:18:8
+   |
+18 |    let q : int | float = 2 ** -b
+   |        ^ only read
+   = help: a variable that is only read can be `let const q = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const q`
+18 ~    let const q : int | float = 2 ** -b
+
+warning[W0044 never-changed]: 't' is never changed
+  --> lt1_pow_dyn.Y:20:8
+   |
+20 |    let t : int | float = a ** b
+   |        ^ only read
+   = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const t`
+20 ~    let const t : int | float = a ** b
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> lt1_pow_dyn.Y:23:8
+   |
+23 |    let n : int = 3
+   |        ^ only read
+   = help: a variable that is only read can be `let const n = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const n`
+23 ~    let const n : int = 3
+
+warning: lt1_pow_dyn.Y (8 warnings)
+1419857 0.03125 -32 0 1
+81
+0.25
+1180591620717411303424
+-36472996377170786403
+1000000000000000000
+10000000000000000000
+err Division by zero: 0 cannot be raised to a negative power
+1419857 integer
+0.03125 float
+1419857
+1419858 3549642.5 -1419857
+512
+Program finished successfully in X seconds with code 0
+rc=0
