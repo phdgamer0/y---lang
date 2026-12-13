@@ -1,10 +1,10 @@
-~ a reference to a list element dies when the list moves its elements (sort, reverse, shuffle, rotate, swap, sort_by, heap and filter methods), it never reads another element
+~ a reference to a list element dies when the list moves its elements (sort, reverse, shuffle, rotate, swap, sort_by, heap and filter methods): reading it is a ReferenceError (ruling 4, 2026-12-14), it never reads another element
 define function probe(name, f): {
    let l = [10, 20, 30, 40]
    let r = @l[0]
    let r3 = @l[3]
    f(@l)
-   println(name, r, r3)
+   try: { println(name, r, r3) } catch ReferenceError do: { println(name, "ReferenceError") }
 }
 define function keeps(name, f): {
    let l = [10, 20, 30, 40]
@@ -31,7 +31,7 @@ define function main(): {
    let v = <1, 2, 3>
    let rv = @v[0]
    v.vector_reversal()
-   println(rv, v)
+   try: { println(rv, v) } catch ReferenceError do: { println("vector_reversal ReferenceError", v) }
    let w = <1, 2, 3>
    let rw = @w[0]
    w[0] = 8

@@ -14,7 +14,9 @@ arg: Cannot put string() into list()[int()]
 dict: Cannot put string() into dict()[string(), int()] as a value
 [9] {"a" : 1}
 big: List index out of range
-NoType NoType
+write through a deleted variable: ReferenceError
+read of a deleted variable: ReferenceError
+NoType
 2 [1, 2, 3, 4]
 [1, 7, 4, 5]
 Program finished successfully in X seconds with code 0

@@ -132,7 +132,8 @@ struct Value {
 	const string &asString() const;
 	bool sameType(const Value &other) const { return type == other.type; }
 
-	Value *get_ptr_safe() const;
+	Value *get_ptr_safe() const; // throws ReferenceError for a dead reference
+	Value *get_ptr_probe() const; // like get_ptr_safe, but a dead reference gives deadRefTarget()
 };
 inline HeapObject *gc_head = nullptr;
 inline int gc_alloc_count = 0;
@@ -671,19 +672,22 @@ struct RefObject : HeapObject {
 };
 // what a reference points at once its target is gone: reads give NoType, writes are dropped
 Value *deadRefTarget();
+// A reference to an element does not own the container (ruling 4, 2026-12-14): once the list is replaced, cleared or freed the element is gone
+// and the reference is dead (ReferenceError), like a dangling reference in C++ made safe.
 struct ListRefObject : RefObject {
-	std::shared_ptr<ListObject> list;
+	std::weak_ptr<ListObject> list;
 	int index;
 	unsigned gen;
 	ListRefObject(std::shared_ptr<ListObject> l, int i)
 		 : list(l), index(i), gen(l->elements.gen) {}
 	Value *get_ptr() override {
-		if (!list || list->elements.gen != gen || index < 0 || index >= (int)list->elements.size())
-			return deadRefTarget(); // the element was removed (or the list shrank since: never revive)
-		return &list->elements[index];
+		auto l = list.lock();
+		if (!l || l->elements.gen != gen || index < 0 || index >= (int)l->elements.size())
+			return deadRefTarget(); // the element was removed (or the list shrank or died since: never revive)
+		return &l->elements[index];
 	}
 	void checkStore(const Value &v, int l, int c) override;
-	void breakCycles() override { auto t_ = std::move(list); }
+	void breakCycles() override { list.reset(); }
 };
 // which variable each VM stack slot holds, so a reference to a local can tell it died
 struct StackLife {
@@ -711,7 +715,7 @@ struct StackRefObject : RefObject { // @local
 	}
 };
 struct VectorRefObject : RefObject { // @v[i]
-	std::shared_ptr<HeapObject> vec;
+	std::weak_ptr<HeapObject> vec;
 	int index;
 	unsigned gen;
 	VectorRefObject(std::shared_ptr<HeapObject> v, int i)
@@ -741,19 +745,20 @@ struct PropRefObject : RefObject {
 	void breakCycles() override { auto t_ = std::move(inst); }
 };
 struct DictRefObject : RefObject {
-	std::shared_ptr<DictObject> dict;
+	std::weak_ptr<DictObject> dict;
 	Value key;
 	unsigned gen;
 	DictRefObject(std::shared_ptr<DictObject> d, const Value &k)
 		 : dict(d), key(k), gen(d ? d->gen : 0) {}
 	Value *get_ptr() override {
-		if (!dict || dict->gen != gen)
+		auto d = dict.lock();
+		if (!d || d->gen != gen)
 			return deadRefTarget();
-		auto it = dict->items.find(key);
-		return it == dict->items.end() ? deadRefTarget() : &it->second; // never re-create a removed key
+		auto it = d->items.find(key);
+		return it == d->items.end() ? deadRefTarget() : &it->second; // never re-create a removed key
 	}
 	void checkStore(const Value &v, int l, int c) override;
-	void breakCycles() override { auto t_ = std::move(dict); }
+	void breakCycles() override { dict.reset(); }
 };
 struct SuperObject : HeapObject {
 	Value instance;
@@ -1165,10 +1170,19 @@ inline Value *VarRefObject::get_ptr() {
 	return &var.value;
 }
 
-inline Value *Value::get_ptr_safe() const {
+[[noreturn]] void throwDeadReference(); // src/objects.cpp: ReferenceError
+// the target of a reference without the liveness check: the garbage collector and `deadRefTarget()` comparisons use it
+inline Value *Value::get_ptr_probe() const {
 	if (ref && ref->type == ValueType::REFERENCE)
 		return static_cast<RefObject *>(ref.get())->get_ptr();
 	return type == ValueType::REFERENCE ? ptr : nullptr; // ptr shares bytes with the scalars
+}
+// the target of a reference; reading or writing a reference whose element, field, key or variable no longer exists is a ReferenceError (ruling 4, 2026-12-14)
+inline Value *Value::get_ptr_safe() const {
+	Value *p = get_ptr_probe();
+	if (p && ref && ref->type == ValueType::REFERENCE && p == deadRefTarget())
+		throwDeadReference();
+	return p;
 }
 static inline uint32_t divMod1e9(std::vector<uint32_t> &chunks) {
 	uint64_t remainder = 0;

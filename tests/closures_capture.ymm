@@ -17,7 +17,7 @@ define function make(): {
 }
 define function main(): {
    let g = make()
-   try: { println(g(1)) } catch TypeError as e do: { println("dead capture:", e.message) }
+   try: { println(g(1)) } catch ReferenceError as e do: { println("dead capture:", e.message) }
    let k = 7
    let h = define lambda function<<*>>(x): { return x + k }
    k = 100

@@ -1,6 +1,8 @@
 1 [1]
-NoType [NoType]
-77 NoType [NoType]
+r: ReferenceError
+keep: ReferenceError
+77 r: ReferenceError
+write r: ReferenceError
 77
 8 8
 11

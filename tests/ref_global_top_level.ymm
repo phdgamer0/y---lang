@@ -1,4 +1,4 @@
-~ references held by globals: `let r = @d["k"]` / `@v[1]` at the top level (was: r undefined), writes through a global reference (was: replaced it), a reference returned by a function that outlives a list growth (was: use after free)
+~ references held by globals: `let r = @d["k"]` / `@v[1]` at the top level (was: r undefined), writes through a global reference (was: replaced it), a reference returned by a function that outlives a list growth (was: use after free); a reference whose element is gone raises ReferenceError (ruling 4, 2026-12-14)
 define function pick(@l) -> @int(): {
    return l[0]
 }
@@ -34,14 +34,14 @@ define function main(): {
    rg = 9
    println(L[0], L[1], D, V, g)
    L.clear()
-   println(r, rl)
-   r = 11
-   rl = 12
-   println(L, r, rl)
+   try: { println(r, rl) } catch ReferenceError do: { println("r, rl: ReferenceError") }
+   try: { r = 11 } catch ReferenceError do: { println("write r: ReferenceError") }
+   try: { rl = 12 } catch ReferenceError do: { println("write rl: ReferenceError") }
+   println(L)
    D.clear()
-   println(rd)
-   rd = 13
-   println(D, rd)
+   try: { println(rd) } catch ReferenceError do: { println("rd: ReferenceError") }
+   try: { rd = 13 } catch ReferenceError do: { println("write rd: ReferenceError") }
+   println(D)
    println(rn)
    rn = 21
    println(o.n)

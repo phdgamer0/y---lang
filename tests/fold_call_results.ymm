@@ -21,9 +21,9 @@ define function shadow_acc(BASE): {
 define function main(): {
    println(make_list(), seeded(), make_dict())
    let r = leak()
-   println(r[0], typeof(r[0]))
+   try: { println(r[0], typeof(r[0])) } catch ReferenceError do: { println("ReferenceError") }
    let n = nested_leak()
-   println(n[0][0], typeof(n[0][0]))
+   try: { println(n[0][0], typeof(n[0][0])) } catch ReferenceError do: { println("ReferenceError") }
    println(shadow(1), shadow(2.5), shadow(BASE))
    println(shadow_acc(2))
    try: { println(shadow_acc(2.5)) } catch Error do: { println("float into int() local") }

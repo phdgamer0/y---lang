@@ -1,3 +1,4 @@
+~ references to globals: a write through one reaches the global; `delete g` kills them, a later `g = 5` is not seen (ReferenceError, ruling 4, 2026-12-14)
 let g = 1
 let r = @g
 let h = 10
@@ -8,8 +9,8 @@ define function main(): {
    println(g, r)
    delete g
    g = 5
-   println(r)
-   r = 99
+   try: { println(r) } catch ReferenceError do: { println("r: ReferenceError") }
+   try: { r = 99 } catch ReferenceError do: { println("write r: ReferenceError") }
    println(g)
    s2 = 11
    println(h, s, s2)

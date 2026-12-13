@@ -2056,6 +2056,9 @@ std::string OpCodeToString(OpCode num) {
 	}
 }
 
+void throwDeadReference() {
+	throw ReferenceError("the reference is dead: the element, field, key or variable it pointed to no longer exists", 0, 0);
+}
 Value *deadRefTarget() {
 	static thread_local Value tomb;
 	tomb = Value::NoType(); // fresh each time, so a write through a dead reference never leaks into a read
@@ -2063,9 +2066,10 @@ Value *deadRefTarget() {
 }
 
 Value *VectorRefObject::get_ptr() {
-	if (!vec) // the garbage collector cut the cycle
+	auto vecStrong = vec.lock();
+	if (!vecStrong) // the vector is gone (replaced, freed, or the garbage collector cut the cycle)
 		return deadRefTarget();
-	auto *vo = static_cast<VectorObject *>(vec.get());
+	auto *vo = static_cast<VectorObject *>(vecStrong.get());
 	auto &el = vo->elements;
 	if (vo->gen != gen || index < 0 || index >= (int)el.size())
 		return deadRefTarget();

@@ -1,7 +1,8 @@
+~ a reference to an element that the list no longer has is dead: reading it is a ReferenceError (ruling 4, 2026-12-14; it used to read NoType)
 define function main():{
    let l = [1,2,3]
    let q = @l[1]
    l.pop()
    l.pop()
-   println(q)
+   try: { println(q) } catch ReferenceError do: { println("ReferenceError") }
 }

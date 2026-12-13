@@ -65,7 +65,7 @@ struct VM {
 		if (v.ref)
 			markObject(v.ref.get());
 		if (v.type == ValueType::REFERENCE && depth < 100) {
-			Value *p = v.get_ptr_safe();
+			Value *p = v.get_ptr_probe();
 			if (p && p != &v)
 				markValue(*p, depth + 1);
 		}

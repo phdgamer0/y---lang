@@ -136,8 +136,8 @@ void VM::markObject(HeapObject *obj) {
 		}
 		case ValueType::REFERENCE: {
 			if (auto *lr = dynamic_cast<ListRefObject *>(obj)) {
-				if (lr->list)
-					markObject(lr->list.get());
+				if (auto l = lr->list.lock())
+					markObject(l.get());
 			} else if (auto *pr = dynamic_cast<PropRefObject *>(obj)) {
 				if (pr->inst)
 					markObject(pr->inst.get());
@@ -145,12 +145,12 @@ void VM::markObject(HeapObject *obj) {
 				if (vr->env)
 					markEnv(vr->env.get());
 			} else if (auto *dr = dynamic_cast<DictRefObject *>(obj)) { // `@d["k"]` keeps the dict (and the entry's value) alive
-				if (dr->dict)
-					markObject(dr->dict.get());
+				if (auto d = dr->dict.lock())
+					markObject(d.get());
 				markValue(dr->key);
 			} else if (auto *ve = dynamic_cast<VectorRefObject *>(obj)) {
-				if (ve->vec)
-					markObject(ve->vec.get());
+				if (auto v = ve->vec.lock())
+					markObject(v.get());
 			}
 			break;
 		}
@@ -2467,12 +2467,12 @@ void checkElementWrite(const Value &container, const Value &elem, int line, int 
 }
 
 void ListRefObject::checkStore(const Value &v, int l, int c) {
-	if (list && get_ptr() != deadRefTarget())
-		checkElementWrite(Value::FromExisting(list, ValueType::LIST), v, l, c);
+	if (auto lst = list.lock(); lst && get_ptr() != deadRefTarget())
+		checkElementWrite(Value::FromExisting(lst, ValueType::LIST), v, l, c);
 }
 void DictRefObject::checkStore(const Value &v, int l, int c) {
-	if (dict && get_ptr() != deadRefTarget())
-		checkDictWrite(Value::FromExisting(dict, ValueType::DICT), key, v, l, c);
+	if (auto d = dict.lock(); d && get_ptr() != deadRefTarget())
+		checkDictWrite(Value::FromExisting(d, ValueType::DICT), key, v, l, c);
 }
 // storing a reference into the very place it refers to (`x = @x`) would make a loop that every reader then follows forever
 void checkRefLoop(const Value &nv, const Value *dst, int line, int col) {

@@ -1288,25 +1288,28 @@ To catch it: try: { ... } catch RecursionError as e do: { ... }
 Also caught by: RuntimeError, Error.
 )TXT"},
 		{"ReferenceError", R"TXT(ReferenceError means a reference cannot be used. In y-- a reference made with `@` names
-a variable; when the variable is deleted the reference reads as NoType instead of
-raising. ymm does not raise ReferenceError for this today, so the type is for your own
-checks.
+a variable, a list element, a dictionary entry or an object field. When what it names no longer
+exists (the list got shorter, was cleared or replaced, the key or field was deleted, the variable
+went out of scope) the reference is dead, and reading or writing it raises ReferenceError. A
+reference does not keep the list or dict it points into alive.
 
 Example:
     define function main(): {
-        throw ReferenceError, "the reference is dead"
+        let xs = [1, 2, 3]
+        let r = @xs[2]
+        xs.pop()
+        println(r)
     }
 
-ymm says: the reference is dead
+ymm says: the reference is dead: the element, field, key or variable it pointed to no longer exists
 
 How to fix:
-Do not use a reference after the thing it names is deleted. Compare with None before use
-if a reference may be dead.
+Do not use a reference after the thing it names is gone, or take a new reference after the change.
     define function main(): {
-        let xs = [1]
-        let r = @xs
-        r.append(2)
-        println(xs)
+        let xs = [1, 2, 3]
+        xs.pop()
+        let r = @xs[1]
+        println(r)
     }
 
 To catch it: try: { ... } catch ReferenceError as e do: { ... }

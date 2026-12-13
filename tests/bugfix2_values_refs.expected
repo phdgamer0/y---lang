@@ -51,8 +51,8 @@ Cannot delete index 10: the list has 2 elements
 Cannot delete from a const list()
 Cannot delete an element of a tuple() (it cannot change)
 Cannot delete 'missing': P has no field 'missing'
-NoType
-NoType {"k" : 3, "j" : 2}
+dead dict reference: ReferenceError
+it stays dead when the key comes back: ReferenceError {"k" : 3, "j" : 2}
 [2, 4, 6]
 Cannot loop over the keys of a dictionary by reference
 {"k" : 13, "j" : 12}

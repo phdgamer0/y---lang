@@ -5005,8 +5005,8 @@ void VM::run(Chunk &chunk) {
 						if (target->isConst || refVal.isConst)
 							throw ConstError("Cannot delete a const value", line, col);
 						if (auto *dr = dynamic_cast<DictRefObject *>(refVal.ref.get())) { // `delete d[k]` removes the key
-							if (dr->dict)
-								{ dr->dict->items.erase(dr->key); ++dr->dict->gen; }
+							if (auto dd = dr->dict.lock())
+								{ dd->items.erase(dr->key); ++dd->gen; }
 							stack.push_back(Value::None());
 							refVal = Value::NoType(); // release by hand: DISPATCH() skips destructors
 							DISPATCH();
