@@ -85,6 +85,7 @@ jobs:
         if: failure() && matrix.name == 'windows-msys2'
         run: |
           set +e
+          python3 scripts/transpile_check.py --ymm build/release/ymm.exe --expected tests/transpile/base_conversion.ymm tests/transpile/diff_comprehensions.ymm 2>&1 | grep -v "^|" | head -20
           ls build/release
           mkdir -p dbg && cd dbg
           cp ../tests/strict/native/asserts.ymm . && ../build/release/ymm.exe --emit-cpp asserts.ymm -o asserts.cpp 2>&1 | tail -1

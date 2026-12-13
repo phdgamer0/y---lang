@@ -169,7 +169,7 @@ if [ $update = 0 ]; then
 		cp bugfix_compiler_try.ymm ttry.ymm
 		"$ymm" -t ttry.ymm >/dev/null 2>&1 && [ -x ./ttry ] || chk "-t cannot build bugfix_compiler_try"
 		if [ -x ./ttry ]; then
-			diff <(./ttry 2>/dev/null </dev/null) <("$ymm" ttry.ymm 2>/dev/null </dev/null | grep -v "^Program finished") >/dev/null || chk "transpiled try/finally output differs from the VM"
+			diff <(./ttry 2>/dev/null </dev/null | tr -d "\r") <("$ymm" ttry.ymm 2>/dev/null </dev/null | grep -v "^Program finished" | tr -d "\r") >/dev/null || chk "transpiled try/finally output differs from the VM"
 		fi
 	fi
 	# an error from a compiled file quotes the source line while the source is unchanged
