@@ -1,0 +1,29 @@
+#mode=strict
+define function main() -> None: {
+   let s : set[int] = {3, 1, 2, 40, 17, 25, 8}
+   let a : int = s.pop()
+   let b : int = s.pop()
+   println(a, b, s, length(s))
+   s.add(100)
+   s.add(7)
+   println(s)
+   s.clear()
+   println(s, length(s))
+   let i : int = 50
+   while i > 0 do: { s.add(i * 7 % 31)  i -= 1 }
+   println(s)
+   let w : set[str] = {"pear", "apple", "fig", "kiwi", "plum"}
+   println(w.join(","), w.join(""))
+   let first : str = w.pop()
+   println(first, w.join("-"))
+   w.clear()
+   w.add("z")
+   w.add("a")
+   w.add("m")
+   println(w, w.join(" "))
+   try: { let e : set[int] = {1}
+      e.pop()
+      e.pop() } catch EmptyContainerError as err do: { println(err.message) }
+   let t : set[str] = {"only"}
+   println(t.join("-"))
+}

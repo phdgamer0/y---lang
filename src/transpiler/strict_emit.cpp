@@ -6994,6 +6994,13 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			if (!(rk == K::G || rk == K::LI)) unsup("set to_list() of this type", m->line, m->col);
 			return Em{"ys::set_to_list<" + cppT(m->sty) + ">(" + recv.c + ")", rk, false, m->sty};
 		}
+		if (mn == "clear" && m->args.empty() && isPlace(m->object)) return Em{"(ys::set_clear(" + recv.c + "), 0)", K::N}; // LT2: emptied the VM's way (moved out, then cleared: the table starts over)
+		if (mn == "pop" && m->args.empty() && isPlace(m->object) && (ek == K::I || ek == K::S) && !bigT(et)) return Em{"ys::set_pop(" + recv.c + ", " + where + ")", ek, false, et}; // LT2: the VM takes the first element of its table
+		if (mn == "join" && m->args.size() <= 1 && ek == K::S) { // LT2: the elements in the table's order, a str separator
+			std::string sep = "std::string()";
+			if (m->args.size() == 1) { Em a = ex(m->args[0]); if (a.k != K::S) unsup("set join with a separator that is not a str", m->line, m->col); sep = a.c; }
+			return Em{"ys::set_join(" + recv.c + ", " + sep + ")", K::S};
+		}
 		if (mn == "is_empty" && m->args.empty()) return Em{"(" + recv.c + ").empty()", K::B};
 		if (mn == "copy" && m->args.empty()) return Em{cppT(recv.ty) + "(" + recv.c + ")", K::SE, false, recv.ty}; // the VM copies the hash table itself (same order); `$s` re-inserts (scopy)
 		unsup("set method " + mn, m->line, m->col);

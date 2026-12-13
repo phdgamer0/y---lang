@@ -990,6 +990,20 @@ template <class K> inline Set<K> set_union(const Set<K> &x, const Set<K> &y) { S
 template <class K> inline Set<K> set_diff(const Set<K> &x, const Set<K> &y) { Set<K> out; for (auto &v : x) if (!y.count(v)) out.insert(v); return out; }
 template <class K> inline Set<K> set_inter(const Set<K> &x, const Set<K> &y) { Set<K> out; for (auto &v : x) if (y.count(v)) out.insert(v); return out; }
 template <class K> inline bool set_subset(const Set<K> &x, const Set<K> &y) { for (auto &v : x) if (!y.count(v)) return false; return true; }
+template <class K> inline void set_clear(Set<K> &s) { auto dying = std::move(s); s.clear(); }
+template <class K> inline K set_pop(Set<K> &s, int line, int col) { // LT2: the first element of the table, as the VM's pop
+	if (__builtin_expect(s.empty(), 0)) raise("EmptyContainerError", "pop from empty set", line, col);
+	auto it = s.begin();
+	K v = *it;
+	s.erase(it);
+	return v;
+}
+inline std::string set_join(const Set<std::string> &s, const std::string &sep) {
+	std::string r;
+	size_t i = 0;
+	for (const auto &e : s) { r += e; if (++i < s.size()) r += sep; }
+	return r;
+}
 template <class K> inline bool set_same(const Set<K> &x, const Set<K> &y) { return x.size() == y.size() && set_subset(x, y); }
 template <class K> inline bool set_superset(const Set<K> &x, const Set<K> &y) { return set_subset(y, x); }
 template <class K> inline bool set_disjoint(const Set<K> &x, const Set<K> &y) { for (auto &v : x) if (y.count(v)) return false; return true; }
