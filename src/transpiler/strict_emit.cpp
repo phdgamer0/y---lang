@@ -1927,11 +1927,14 @@ public:
 			bool kin = ci.par != nullptr || !ci.errRoot.empty();
 			for (auto &kv : classes) if (kv.second.par == &ci) kin = true;
 			if (kin) unsup("__clone__ in a class that inherits or is inherited (the result type would not be the class)", cloneHook->line, cloneHook->col);
-			if (!cloneHook->params.empty() || !cloneHook->retSty || cloneHook->retSty->k != TK::Class || cloneHook->retSty->name != ci.name) unsup("__clone__ that does not return its own class", cloneHook->line, cloneHook->col);
+			const bool cloneNone = cloneHook->retSty && cloneHook->retSty->k == TK::None && cloneHook->params.empty(); // LT3: the hook runs, then the VM raises (probed: clone_noreturn)
+			if (!cloneNone && (!cloneHook->params.empty() || !cloneHook->retSty || cloneHook->retSty->k != TK::Class || cloneHook->retSty->name != ci.name)) unsup("__clone__ that does not return its own class", cloneHook->line, cloneHook->col);
 			visitStmts(cloneHook->body, [](Stmt *) {}, [&](Expr *x) {
 				if (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::DEEP && static_cast<OwnershipExpr *>(x)->expr->type == ExprType::VAR && static_cast<VarExpr *>(static_cast<OwnershipExpr *>(x)->expr)->name == "self")
 					unsup("__clone__ that copies self", x->line, x->col);
 			});
+			if (cloneNone) d += "ys::sp<ys::Obj> " + C + "::ys_clone(ys::Memo &) const {\n    const_cast<" + C + " *>(this)->C_" + ci.name + "::" + fns[cloneHook].cpp + "();\n    ys::raise(\"TypeError\", \"__clone__ must return the new object (it returned nothing)\", ys::g_clone_line, ys::g_clone_col);\n}\n";
+			else
 			d += "ys::sp<ys::Obj> " + C + "::ys_clone(ys::Memo &m) const {\n    ys::sp<" + C + "> r = const_cast<" + C + " *>(this)->C_" + ci.name + "::" + fns[cloneHook].cpp + "();\n    m.m[this] = r;\n    return r;\n}\n";
 			d += "void " + C + "::ys_deepen_" + ci.name + "(ys::Memo &) {}\n";
 		} else
@@ -2258,7 +2261,7 @@ public:
 		}
 		std::string t = cppK(k, p.sty);
 		bool boxed = isCellKind(k) && boxedNames.count(p.name);
-		if (p.mode == CopyMode::DEEP && (k == K::O || k == K::LO || k == K::G || k == K::D || k == K::SE || k == K::FN)) unsup("a `$` parameter that holds objects or shared cells (the VM copies the argument, with its __clone__ hook)", line, col); // S17: it was passed as the caller's object
+		if (p.mode == CopyMode::DEEP && (k == K::G || k == K::D || k == K::SE || k == K::FN)) unsup("a `$` parameter that holds objects or shared cells (the VM copies the argument, with its __clone__ hook)", line, col); // S17: it was passed as the caller's object
 		if (bigT(p.sty)) {
 			if (p.mode == CopyMode::REF) unsup("a reference parameter of type bigint", line, col);
 			return "ys::I pi_" + p.name; // owned by the callee: turned into a ys::IOwn (a BigInt) at the top of its body
@@ -4508,7 +4511,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 		}
 		if (o->mode == CopyMode::REF) unsup("reference expression", e->line, e->col);
 			Em v = ex(o->expr);
-			if (v.k == K::O || v.k == K::LO) v.c = "ys::dp(" + v.c + ")";
+			if (v.k == K::O || v.k == K::LO) v.c = "(ys::clone_at(" + loc(e) + "), ys::dp(" + v.c + "))";
 			else if (v.k == K::G) v.c = "ys::deep(" + v.c + ")"; // `$` copies the elements too
 			else if (isList(v.k) || v.k == K::S) v.c = std::string(cppOf(v.k)) + "(" + v.c + ")";
 			else if (v.k == K::D) v.c = std::string(dictCell(v.ty->args[1]) ? "ys::ddeep(" : "ys::dcopy(") + v.c + ")";
@@ -6661,6 +6664,11 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 				continue;
 			}
 			ar.e = ex(x);
+			if (p.mode == CopyMode::DEEP && (ar.want == K::O || ar.want == K::LO) && i != vIdx && i != kIdx) { // LT3: the callee gets its own copy (the `__clone__` hook runs once per object at the call)
+				for (size_t q = 0; q < np; q++) if (q != i && bound[q] && effectful(bound[q])) unsup("a `$` parameter next to an argument with effects (the order of the copy is not matched)", line, col);
+				if (ar.e.k != ar.want || !ar.e.ty || cppT(ar.e.ty) != cppT(p.sty)) unsup("a `$` parameter given a value of another type", line, col);
+				ar.e.c = "(ys::clone_at(" + std::to_string(line) + ", " + std::to_string(col) + "), ys::dp(" + ar.e.c + "))";
+			}
 			if (spreadV && i == vIdx) ar.e.c = "ys::spread_check(" + ar.e.c + ", " + std::to_string(line) + ", " + std::to_string(col) + ")";
 		}
 		int eff = 0;

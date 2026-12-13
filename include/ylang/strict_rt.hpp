@@ -860,6 +860,9 @@ struct ErrObj : Obj {
 [[noreturn]] void throw_obj(const sp<ErrObj> &o, int line, int col); // `throw obj`: the VM's throwErrorValue
 void warn_obj(const sp<ErrObj> &o, int line, int col); // `throw w` of an instance of a Warning class: a handler of an active try takes it, else it is shown and execution goes on
 inline std::string fmt_err(const ErrObj &e, const char *cls) { return e.f_message.empty() ? std::string(cls) : std::string(cls) + ": " + e.f_message; } // an empty message prints the class alone (S15 n20)
+// LT3: where the `$` that is copying objects stands: a __clone__ that returns nothing raises its TypeError there
+inline int g_clone_line = 0, g_clone_col = 0;
+inline void clone_at(int line, int col) { g_clone_line = line; g_clone_col = col; }
 template <class T> inline sp<T> err_init(sp<T> o) { return o; }
 template <class T> inline sp<T> err_init(sp<T> o, std::string m) { o->f_message = std::move(m); return o; }
 template <class T> inline sp<T> err_init(sp<T> o, std::string m, long long c) { o->f_message = std::move(m); o->f_code = c; return o; }

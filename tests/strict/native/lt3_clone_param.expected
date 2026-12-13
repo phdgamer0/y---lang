@@ -1,0 +1,37 @@
+warning[W0044 never-changed]: 'k' is never changed
+  --> lt3_clone_param.Y:37:34
+   |
+37 | define function peek($h: Hooked, k: int) -> int: { return h.n + k }
+   |                                  ^ only read
+   = help: write `const k` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const k`
+37 ~ define function peek($h: Hooked, const k: int) -> int: { return h.n + k }
+
+warning[W0001 unused-variable]: 'c' is never read
+  --> lt3_clone_param.Y:49:8
+   |
+49 |    let c := $b
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_c`
+49 ~    let _c := $b
+
+warning: lt3_clone_param.Y (2 warnings)
+6 1
+32 10 20
+hook 1
+1003 1
+hook 7
+1008
+bad hook 3
+__clone__ must return the new object (it returned nothing) 48
+bad hook 3
+error[E0017 TypeError]: __clone__ must return the new object (it returned nothing)
+  --> lt3_clone_param.Y:49:13  in main()
+   |
+49 |    let c := $b
+   |             ^
+   = note: TypeError (code -3030000): a value has the wrong type for the operation
+
+Program crashed: error code -3030000, process exit status 1
+rc=1

@@ -1,0 +1,50 @@
+#mode=strict
+define class Plain: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+   #private:
+   #protected:
+}
+define class Hooked: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+      define function __clone__() -> Hooked: {
+         println("hook", self.n)
+         return Hooked(self.n + 1000)
+      }
+   #private:
+   #protected:
+}
+define class Bad: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+      define function __clone__() -> None: { println("bad hook", self.n) }
+   #private:
+   #protected:
+}
+define function bump($p: Plain) -> int: {
+   p.n += 5
+   return p.n
+}
+define function bumpAll($ps: list[Plain]) -> int: {
+   let t := 0
+   for @q in ps do: {
+      q.n += 1
+      t += q.n
+   }
+   return t
+}
+define function peek($h: Hooked, k: int) -> int: { return h.n + k }
+define function take($b: Bad) -> int: { return b.n }
+define function main() -> None: {
+   let a : Plain = Plain(1)
+   println(bump(a), a.n)
+   let l : list[Plain] = [Plain(10), Plain(20)]
+   println(bumpAll(l), l[0].n, l[1].n)
+   let h : Hooked = Hooked(1)
+   println(peek(h, 2), h.n)
+   println(peek(Hooked(7), 1))
+   let b : Bad = Bad(3)
+   try: { println(take(b)) } catch TypeError as e do: { println(e.message, e.line) }
+   let c := $b
+}
