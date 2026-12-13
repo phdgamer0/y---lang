@@ -1,0 +1,12 @@
+#mode=strict
+define function main() -> None: {
+   let a : set[int] = {1, 2, 3}
+   let b : set[int] = {3, 2, 1}
+   let c : set[int] = {1, 2}
+   let s : set[str] = {"x", "y"}
+   println(a === b, a === c, a !== c, a !== b, {1, 2} === {2, 1}, c === {2, 1})
+   println(s === {"y", "x"}, s !== {"x"}, {1} === {1, 2})
+   let l : list[int] = [1, 2]
+   let t : tuple[int, int] = (1, 2)
+   println(l === t, t === l, l !== t, t !== l, (1, 2) === t)
+}

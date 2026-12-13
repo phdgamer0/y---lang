@@ -5049,7 +5049,7 @@ Em Emitter::binExpr(BinExpr *b) {
 Em Emitter::binary(TokenType op, Em L, Em R, bool lEff, bool rEff, Expr *rexpr, Expr *lexpr, int line, int col, TypeP lt, TypeP rt) {
 	std::string where = std::to_string(line) + ", " + std::to_string(col);
 	if (L.k == K::ER || R.k == K::ER) unsup("operator on a caught error value", line, col);
-	bool setOp = L.k == K::SE && R.k == K::SE && cppT(L.ty) == cppT(R.ty) && (op == TokenType::PLUS || op == TokenType::MINUS || op == TokenType::BITWISE_OR || op == TokenType::BITWISE_AND || op == TokenType::BITWISE_XOR || op == TokenType::LT || op == TokenType::LTE || op == TokenType::GT || op == TokenType::GTE);
+	bool setOp = L.k == K::SE && R.k == K::SE && cppT(L.ty) == cppT(R.ty) && (op == TokenType::PLUS || op == TokenType::MINUS || op == TokenType::BITWISE_OR || op == TokenType::BITWISE_AND || op == TokenType::BITWISE_XOR || op == TokenType::LT || op == TokenType::LTE || op == TokenType::GT || op == TokenType::GTE || op == TokenType::STRICT_EQ || op == TokenType::STRICT_NEQ);
 	if (!setOp && (L.k == K::D || R.k == K::D || L.k == K::SE || R.k == K::SE) && op != TokenType::IS_IN && op != TokenType::IS_NOT_IN) unsup("operator on a dict", line, col);
 	// an operand with a call (a method can change a variable in place) against an operand that reads variables or has effects
 	auto hasCallIn = [&](Expr *x) { bool r = false; visit(x, [&](Expr *y) { if (y->type == ExprType::CALL || y->type == ExprType::METHOD_CALL) r = true; }); return r; };
@@ -5068,6 +5068,10 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 		// sets: + and | union, - difference, & ^ the VM's own loops (EvaluateConstBinary), < <= > >= inclusion (setOrder)
 		const char *fn = op == TokenType::PLUS || op == TokenType::BITWISE_OR ? "ys::set_union" : op == TokenType::MINUS ? "ys::set_diff" : op == TokenType::BITWISE_AND ? "ys::set_inter" : op == TokenType::BITWISE_XOR ? "ys::set_symdiff" : nullptr;
 		int mode = op == TokenType::LT ? 0 : op == TokenType::LTE ? 1 : op == TokenType::GT ? 2 : op == TokenType::GTE ? 3 : -1;
+		if (op == TokenType::STRICT_EQ || op == TokenType::STRICT_NEQ) { // LT2: the same members (probed: {1, 2} === {2, 1})
+			std::string r = seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string b) { return std::string(op == TokenType::STRICT_EQ ? "ys::set_same(" : "(!ys::set_same(") + a + ", " + b + (op == TokenType::STRICT_EQ ? ")" : "))"); });
+			return Em{r, K::B};
+		}
 		if (fn || mode >= 0) {
 			std::string r = seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string b) { return fn ? std::string(fn) + "(" + a + ", " + b + ")" : "ys::set_ord(" + std::to_string(mode) + ", " + a + ", " + b + ")"; });
 			return fn ? Em{r, K::SE, false, L.ty} : Em{r, K::B};
@@ -5145,6 +5149,8 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 		return Em{(op == TokenType::IS_NOT_IN ? "(!" : "(") + r + ")", K::B};
 	}
 	if (L.k == K::T || R.k == K::T) { // docs/strict-mode-log-s7.md: `===` is structural, `==` compares truthiness (a tuple is always truthy), `<` `>` `<=` `>=` look at the first element only
+		if ((L.k != K::T || R.k != K::T) && (op == TokenType::STRICT_EQ || op == TokenType::STRICT_NEQ) && (L.k == K::LI || L.k == K::LF || L.k == K::LB || L.k == K::G || L.k == K::SE || L.k == K::D || L.k == K::T) && (R.k == K::LI || R.k == K::LF || R.k == K::LB || R.k == K::G || R.k == K::SE || R.k == K::D || R.k == K::T))
+			return Em{seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string c) { return "((void)(" + a + "), (void)(" + c + "), " + (op == TokenType::STRICT_EQ ? "false" : "true") + ")"; }), K::B}; // LT2: `===` of a tuple and a list, set or dict (another type) is false
 		if (L.k != K::T || R.k != K::T) unsup("operator between a tuple and another value", line, col);
 		if (op == TokenType::EQ || op == TokenType::NEQ) {
 			std::string r = seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string b) { bool same = (L.ty && L.ty->args.empty()) == (R.ty && R.ty->args.empty()); return "((void)(" + a + "), (void)(" + b + "), " + ((op == TokenType::EQ) == same ? "true" : "false") + ")"; }); // LT2: `==` is truthiness, an empty tuple is falsy

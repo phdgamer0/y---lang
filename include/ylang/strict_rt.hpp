@@ -990,6 +990,7 @@ template <class K> inline Set<K> set_union(const Set<K> &x, const Set<K> &y) { S
 template <class K> inline Set<K> set_diff(const Set<K> &x, const Set<K> &y) { Set<K> out; for (auto &v : x) if (!y.count(v)) out.insert(v); return out; }
 template <class K> inline Set<K> set_inter(const Set<K> &x, const Set<K> &y) { Set<K> out; for (auto &v : x) if (y.count(v)) out.insert(v); return out; }
 template <class K> inline bool set_subset(const Set<K> &x, const Set<K> &y) { for (auto &v : x) if (!y.count(v)) return false; return true; }
+template <class K> inline bool set_same(const Set<K> &x, const Set<K> &y) { return x.size() == y.size() && set_subset(x, y); }
 template <class K> inline bool set_superset(const Set<K> &x, const Set<K> &y) { return set_subset(y, x); }
 template <class K> inline bool set_disjoint(const Set<K> &x, const Set<K> &y) { for (auto &v : x) if (y.count(v)) return false; return true; }
 template <class K> inline Set<K> set_symdiff(const Set<K> &x, const Set<K> &y) { Set<K> out; for (auto &v : x) if (!y.count(v)) out.insert(v); for (auto &v : y) if (!x.count(v)) out.insert(v); return out; }
