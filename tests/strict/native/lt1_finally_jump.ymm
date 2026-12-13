@@ -1,0 +1,58 @@
+#mode=strict
+define function swallow() -> str: {
+   try: {
+      throw ValueError, "lost"
+   } finally do: {
+      return "swallowed"
+   }
+}
+define function override(n: int) -> int: {
+   try: {
+      if n > 0: { return n }
+      return -1
+   } finally do: {
+      println("fin", n)
+      if n > 5: { return 100 }
+   }
+}
+define function loops() -> None: {
+   for i in 0..6 do: {
+      try: {
+         if i === 1: { throw ValueError, "one" }
+         println("body", i)
+      } finally do: {
+         if i === 1: { continue }
+         if i === 4: { break }
+         println("fin", i)
+      }
+   }
+   println("after loop")
+}
+define function nested() -> str: {
+   try: {
+      try: {
+         throw KeyError, "inner"
+      } finally do: {
+         println("inner finally")
+      }
+   } finally do: {
+      println("outer finally")
+      return "outer wins"
+   }
+}
+define function rethrow() -> int: {
+   try: {
+      try: { throw ValueError, "x" } catch ValueError as e do: { throw TypeError, "from catch" }
+   } finally do: {
+      return 7
+   }
+}
+define function main() -> None: {
+   println(swallow())
+   println(override(3))
+   println(override(9))
+   println(override(0))
+   loops()
+   println(nested())
+   println(rethrow())
+}

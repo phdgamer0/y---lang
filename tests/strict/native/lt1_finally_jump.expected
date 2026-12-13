@@ -1,0 +1,68 @@
+warning[W0034 return-in-finally]: a return inside finally discards any error on its way out
+ --> lt1_finally_jump.Y:6:7
+  |
+6 |       return "swallowed"
+  |       ^^^^^^
+  = help: an error raised in the try (or in a catch) disappears without a trace; return after the try statement instead
+
+warning[W0034 return-in-finally]: a return inside finally discards any error on its way out
+  --> lt1_finally_jump.Y:15:19
+   |
+15 |       if n > 5: { return 100 }
+   |                   ^^^^^^
+   = help: an error raised in the try (or in a catch) disappears without a trace; return after the try statement instead
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> lt1_finally_jump.Y:19:8
+   |
+19 |    for i in 0..6 do: {
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+19 ~    for const i in 0..6 do: {
+
+warning[W0034 return-in-finally]: a return inside finally discards any error on its way out
+  --> lt1_finally_jump.Y:40:7
+   |
+40 |       return "outer wins"
+   |       ^^^^^^
+   = help: an error raised in the try (or in a catch) disappears without a trace; return after the try statement instead
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> lt1_finally_jump.Y:45:58
+   |
+45 |       try: { throw ValueError, "x" } catch ValueError as e do: { throw TypeError, "from catch" }
+   |                                                          ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+45 ~       try: { throw ValueError, "x" } catch ValueError as _e do: { throw TypeError, "from catch" }
+
+warning[W0034 return-in-finally]: a return inside finally discards any error on its way out
+  --> lt1_finally_jump.Y:47:7
+   |
+47 |       return 7
+   |       ^^^^^^
+   = help: an error raised in the try (or in a catch) disappears without a trace; return after the try statement instead
+
+warning: lt1_finally_jump.Y (6 warnings)
+swallowed
+fin 3
+3
+fin 9
+100
+fin 0
+-1
+body 0
+fin 0
+body 2
+fin 2
+body 3
+fin 3
+body 4
+after loop
+inner finally
+outer finally
+outer wins
+7
+Program finished successfully in X seconds with code 0
+rc=0

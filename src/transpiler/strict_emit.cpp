@@ -3377,8 +3377,18 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 	void tryStmt(TryStmt *t, std::string &out, int d) {
 		std::string I = ind(d);
 		bool fin = !t->finallyBlock.empty();
-		if (fin && hasJump(t->finallyBlock)) unsup("return/break/continue inside a finally block", t->line, t->col);
 		std::string finBody;
+		if (fin && hasJump(t->finallyBlock)) {
+			// LT1: a jump inside a finally block runs natively (a return in the handler swallows the error). VM quirk: a call of a function whose finally block holds no call and
+			// only jumps can be folded at compile time and then loses the side effects of the try body; such a shape stays refused when the try part has a call
+			bool skipIn = false, finCalls = false, bodyCalls = false;
+			auto isCall = [](Expr *e) { return e->type == ExprType::CALL || e->type == ExprType::METHOD_CALL; };
+			visitStmts(t->finallyBlock, [&](Stmt *st) { if (st->type == StmtType::SKIP) skipIn = true; }, [&](Expr *e) { if (isCall(e)) finCalls = true; });
+			visitStmts(t->tryBlock, [](Stmt *) {}, [&](Expr *e) { if (isCall(e)) bodyCalls = true; });
+			for (auto &c : t->catches) visitStmts(c.body, [](Stmt *) {}, [&](Expr *e) { if (isCall(e)) bodyCalls = true; });
+			if (skipIn) unsup("skip inside a finally block", t->line, t->col);
+			if (!finCalls && bodyCalls) unsup("return/break/continue inside a finally block that has no call (the VM may fold the call and drop the try part's output)", t->line, t->col);
+		}
 		if (fin) {
 			push();
 			block(t->finallyBlock, finBody, d + 2);
