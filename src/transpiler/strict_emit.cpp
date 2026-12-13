@@ -6603,7 +6603,13 @@ Em Emitter::callExpr(CallExpr *c) {
 			}
 			return Em{"(std::swap(" + sides[0] + ", " + sides[1] + "), 0)", K::N};
 		}
-		static const std::set<std::string> banned = {"input", "swap", "isConst", "isLocked", "cppCompile", "repr"};
+		static const std::set<std::string> banned = {"input", "swap", "isConst", "isLocked", "cppCompile"};
+		if (n == "repr") { // LT1: the VM's own repr for a scalar or a flat list (an object would call its magic methods)
+			if (c->args.size() != 1) unsup("built-in function repr", c->line, c->col);
+			Em av = ex(c->args[0]);
+			if (!(av.k == K::I || av.k == K::F || av.k == K::B || av.k == K::S || av.k == K::LI || av.k == K::LF || av.k == K::LB)) unsup("built-in function repr of this type", c->line, c->col);
+			return fromV("ys::call_func(\"repr\", {" + vOf(av, c->line, c->col) + "}, " + where + ")", c->sty, c->line, c->col);
+		}
 		if (n == "range" && kindOf(c->sty) != K::RG) unsup("built-in function range", c->line, c->col);
 		if (banned.count(n)) unsup("built-in function " + n, c->line, c->col);
 		std::string list;
