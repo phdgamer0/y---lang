@@ -27,6 +27,8 @@ CLASSES = ["pass", "unsupported", "cpp_error", "runtime_diff", "native_crash", "
 BY_NATURE = {
     "ch13/h1.ymm": "prints the script path / Os.args: the VM run and the native binary have different ones",
     "ch13/system_args.ymm": "prints the script path / Os.args: the VM run and the native binary have different ones",
+    "ch14/depth3.ymm": "probes the VM's value-stack size (the count moved by one with the new binding code); a native program has no value stack",
+    "ch14/perf1.ymm": "prints timings",
     "ch14/depth4.ymm": "probes the VM's value-stack size; a native program has no value stack",
     "ch13/random_range.ymm": "random output",
     "ch13/u1.ymm": "random output",
@@ -338,6 +340,15 @@ def check(env, path, is_module):
             rec["backend"] = BACKEND[os.path.abspath(path)]
             if getattr(env, "native", False) and rec["backend"] == "old" and rec["class"] == "pass":
                 rec["class"], rec["reason"] = "unsupported", "strict file fell back to the old backend (--native)"
+    # ruling 3 of 2026-12-14: the VM runs __copy__ / __ref__ at every binding; both native backends refuse a program that defines them
+    if not is_module and rec["class"] not in ("pass", "module", "vm_skip"):
+        try:
+            src_text = open(path, encoding="utf-8", errors="replace").read()
+        except OSError:
+            src_text = ""
+        if re.search(r"\b__(copy|ref)__\b", src_text):
+            rec["detail"] = f"{rec['class']}: {rec['reason']} {rec['detail']}"[:300]
+            rec["class"], rec["reason"] = "by_nature", "the native backends refuse the __copy__ / __ref__ binding hooks"
     for suffix, why in BY_NATURE.items():
         # random output matches the VM only by chance: never count that as a pass
         if path.endswith(suffix) and (rec["class"] not in ("pass", "module") or (why == "random output" and rec["class"] == "pass")):
@@ -385,7 +396,6 @@ def expected_view(s):
         if skip:
             skip = l != ""
             continue
-        if re.match(r"(Deprecation|Runtime)Warning: ", l): continue  # LT1: the VM's plain warning line goes to stderr, a native run keeps stdout and stderr apart
         if l.startswith("warning: ") or l.startswith("Program finished") or re.match(r" *[0-9]* \|", l) or re.match(r" *--> ", l):
             continue
         if l.startswith("error["):

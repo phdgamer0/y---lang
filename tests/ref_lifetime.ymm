@@ -1,4 +1,4 @@
-~ a reference whose target died reads NoType (locals of a returned call, popped elements, ended blocks)
+~ a reference whose target died raises ReferenceError (locals of a returned call, popped elements, ended blocks; ruling 4, 2026-12-14: it used to read NoType)
 define function leak() -> list(): {
    let a = "alive"
    let b = 7
@@ -8,17 +8,17 @@ define function leak() -> list(): {
 }
 define function main(): {
    let r = leak()
-   println(r)
-   println(r[0])
+   try: { println(r) } catch ReferenceError do: { println("r: ReferenceError") }
+   try: { println(r[0]) } catch ReferenceError do: { println("r[0]: ReferenceError") }
    let l = [1, 2, 3]
    let q = @l[2]
    l.pop()
-   println(q)
-   q = 5
+   try: { println(q) } catch ReferenceError do: { println("q: ReferenceError") }
+   try: { q = 5 } catch ReferenceError do: { println("write q: ReferenceError") }
    println(l)
    let v = <1, 2>
    let e = @v[1]
-   println(e)
+   try: { println(e) } catch ReferenceError do: { println("e: ReferenceError") }
    let keep = []
    if true: {
       let inner = 42
@@ -26,5 +26,5 @@ define function main(): {
       println(keep)
    }
    let reuse = 99
-   println(keep)
+   try: { println(keep) } catch ReferenceError do: { println("keep: ReferenceError") }
 }

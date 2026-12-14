@@ -476,6 +476,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		Value v = eval(m->args[0]);
 		if (target.type == ValueType::LIST) {
 			auto *list = static_cast<ListObject *>(target.ref.get());
+			bindCopyHook(v, m->line, m->col); // append stores a bound copy: __copy__ runs (ruling 3, 2026-12-14)
 			checkElementWrite(target, v, m->line, m->col);
 			list->elements.push_back(v);
 			return target;
@@ -1201,6 +1202,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 					"ArgumentError");
 			long long idx = intArg(0);
 			Value val = eval(m->args[1]);
+			bindCopyHook(val, m->line, m->col); // ruling 3
 			if (idx < 0)
 				idx += (long long)elems.size();
 			if (idx < 0 || idx > (long long)elems.size())
@@ -1271,20 +1273,22 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 				elems.insert(elems.end(), o->elements.begin(), o->elements.end());
 			} else if (other.type == ValueType::RANGE) {
 				auto *r = static_cast<RangeObject *>(other.ref.get());
-				double current = r->start;
-				if (!r->startInclusive)
-					current += r->step;
+				long long rk = 0; // ruling 10: start + step * k
+				double current = rangeNth(r, 0);
 				while (true) {
 					bool cond = (r->step > 0) ? (r->endInclusive ? current <= r->end : current < r->end) : (r->endInclusive ? current >= r->end : current > r->end);
 					if (!cond)
 						break;
 					elems.push_back(r->isFloat ? Value::Float(current) : Value::Int((long long)current));
-					current += r->step;
+					current = rangeNth(r, ++rk);
 				}
 			} else
 				error("extend() requires an iterable (list, tuple, set, vector, or range)", "TypeError");
-			for (size_t k = before; k < elems.size(); k++)
+			for (size_t k = before; k < elems.size(); k++) {
+				if (elems[k].type == ValueType::INSTANCE)
+					bindCopyHook(elems[k], m->line, m->col); // each stored element is a bound copy (ruling 3); the source container still holds the original
 				checkElementWrite(target, elems[k], m->line, m->col);
+			}
 			undo.done = true;
 			elems.gen = gen0; // like append: nothing moved, element references stay alive
 			return target;
@@ -1577,6 +1581,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			if (m->args.size() != 1)
 				error("add() takes exactly one argument", "ArgumentError");
 			Value v = eval(m->args[0]);
+			bindCopyHook(v, m->line, m->col); // ruling 3
 			checkElementWrite(target, v, m->line, m->col);
 			setAdd(setObj->elements, v);
 			return target;
@@ -2358,7 +2363,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			else if (dim == 2) {
 				Value term1 = safeMul(v->elements[0], v2->elements[1]);
 				Value term2 = safeMul(v->elements[1], v2->elements[0]);
-				return safeSub(term1, term2); // 2D cross product is the scalar z component
+				return Value::Float(safeSub(term1, term2).asFloat()); // 2D cross product is the scalar z component, a float (ruling 11)
 			} else if (dim == 3) {
 				Value x = safeSub(safeMul(v->elements[1], v2->elements[2]),
 					safeMul(v->elements[2], v2->elements[1]));

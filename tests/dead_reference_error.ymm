@@ -1,0 +1,55 @@
+~ ruling 4 (2026-12-14): reading or writing a reference to an element that no longer exists raises ReferenceError (it used to read NoType)
+define class Box: {
+   #public:
+      define function __construct__(): { let self.v = 1 }
+   #protected:
+   #private:
+}
+define function probe(label, @r): {
+   try: { println(label, "read", r) } catch ReferenceError as e do: { println(label, "read ReferenceError") }
+   try: { r = 5 println(label, "write ok") } catch ReferenceError as e do: { println(label, "write ReferenceError") }
+}
+define function main(): {
+   let xs = [1, 2, 3]
+   let r = @xs[2]
+   println(r)
+   xs.pop()
+   try: { println("shrunk", r) } catch ReferenceError as e do: { println("shrunk ReferenceError:", e.message) }
+   try: { r = 9 println("shrunk write ok") } catch ReferenceError as e do: { println("shrunk write ReferenceError") }
+   println(xs)
+
+   let ys = [1, 2, 3]
+   let r2 = @ys[0]
+   ys = [7, 8, 9]
+   try: { println("replaced", r2) } catch ReferenceError as e do: { println("replaced ReferenceError") }
+   println(ys)
+
+   let zs = [1, 2, 3]
+   let r3 = @zs[1]
+   zs.clear()
+   try: { println(r3 + 1) } catch ReferenceError as e do: { println("cleared arithmetic ReferenceError") }
+   try: { r3 += 1 println("cleared += ok") } catch ReferenceError as e do: { println("cleared += ReferenceError") }
+
+   let d = {"a": 1, "b": 2}
+   let r4 = @d["b"]
+   delete d["b"]
+   try: { println("dict", r4) } catch ReferenceError as e do: { println("dict ReferenceError") }
+
+   let b = Box()
+   let r5 = @b.v
+   delete b.v
+   try: { println("field", r5) } catch ReferenceError as e do: { println("field ReferenceError") }
+
+   let live = [1, 2, 3]
+   let r6 = @live[1]
+   live.append(4)
+   println("still alive", r6, typeof(r6))
+   r6 = 20
+   println(live)
+   probe("param", @live[0])
+   println(live)
+   let tail = [1, 2]
+   let r7 = @tail[1]
+   tail.pop()
+   try: { println(typeof(r7)) } catch ReferenceError do: { println("typeof ReferenceError") }
+}

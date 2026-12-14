@@ -1,0 +1,27 @@
+~ ruling 12 (2026-12-14): a call whose body has try/finally is never folded at compile time (it lost the try part's output)
+define function d() -> str: {
+   try: { println("t") throw KeyError, "x" } finally do: { return "d" }
+}
+define function b() -> int: {
+   try: { println("tb") return 1 } finally do: { return 2 }
+}
+define function c() -> int: {
+   try: { println("tc") } finally do: { println("fc") }
+   return 3
+}
+define function e() -> int: {
+   for i in range(3) do: {
+      try: { println("loop", i) } finally do: { println("f", i) }
+   }
+   return 4
+}
+define function plain() -> int: { return 5 }
+define function main(): {
+   println(d())
+   println(b())
+   println(c())
+   println(e())
+   println(plain() + b())
+   let const x = d()
+   println(x)
+}

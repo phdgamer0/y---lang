@@ -132,7 +132,8 @@ struct Value {
 	const string &asString() const;
 	bool sameType(const Value &other) const { return type == other.type; }
 
-	Value *get_ptr_safe() const;
+	Value *get_ptr_safe() const; // throws ReferenceError for a dead reference
+	Value *get_ptr_probe() const; // like get_ptr_safe, but a dead reference gives deadRefTarget()
 };
 inline HeapObject *gc_head = nullptr;
 inline int gc_alloc_count = 0;
@@ -309,6 +310,8 @@ struct RangeObject : HeapObject {
 			isFloat(f),
 			isValid(valid) {}
 };
+// the k-th value of a range (k from 0): start + step * k computed fresh each time, so loops, list(range()), sum() and indexing agree (ruling 10, 2026-12-14)
+inline double rangeNth(const RangeObject *r, long long k) { return r->start + r->step * (double)(k + (r->startInclusive ? 0 : 1)); }
 struct SetObject : HeapObject {
 	std::unordered_set<Value, ValueHash, ValueEqual> elements;
 	std::shared_ptr<TypeSpec> elemSpec; // set once bound to a typed name: writes must fit it
@@ -614,6 +617,16 @@ struct ClassObject : HeapObject {
 	bool hasFieldInit = false;      // methods["__fields__"]: the body-level `let self.x` of a class without a constructor
 	bool inheritsFieldInit = false; // an ancestor has one
 	bool isErrorClass = false;      // Error or a class inheriting it: instances start with message and code
+	int8_t copyState = -1;          // -1 unknown, 0/1: does the class or an ancestor define __copy__ (cached on the first binding)
+	bool hasCopyHook() {
+		if (copyState < 0) {
+			copyState = 0;
+			for (auto *c : mro)
+				if (c->methods.count("__copy__"))
+					copyState = 1;
+		}
+		return copyState == 1;
+	}
 	int8_t destructState = -1;      // -1 unknown, 0/1: does the class or an ancestor define __destruct__ (cached on first instance)
 	bool hasDestructor() {
 		if (destructState < 0) {
@@ -643,6 +656,7 @@ struct InstanceObject : HeapObject, std::enable_shared_from_this<InstanceObject>
 	ClassObject *klass;
 	std::shared_ptr<HeapObject> klassHold; // keeps a class alive that was defined in a function that has returned
 	unordered_map<string, Value> fields;
+	unsigned long long dseq = 0; // creation order of an object with a __destruct__ (registerDestructible): fields and survivors are destroyed newest first
 	bool needsDestruct = false; // klass has __destruct__ and it has not run yet (a class without one pays one byte)
 	bool destructed = false;
 	bool deleted = false; // `delete obj`: the references to its fields (PropRefObject) are dead
@@ -669,19 +683,22 @@ struct RefObject : HeapObject {
 };
 // what a reference points at once its target is gone: reads give NoType, writes are dropped
 Value *deadRefTarget();
+// A reference to an element does not own the container (ruling 4, 2026-12-14): once the list is replaced, cleared or freed the element is gone
+// and the reference is dead (ReferenceError), like a dangling reference in C++ made safe.
 struct ListRefObject : RefObject {
-	std::shared_ptr<ListObject> list;
+	std::weak_ptr<ListObject> list;
 	int index;
 	unsigned gen;
 	ListRefObject(std::shared_ptr<ListObject> l, int i)
 		 : list(l), index(i), gen(l->elements.gen) {}
 	Value *get_ptr() override {
-		if (!list || list->elements.gen != gen || index < 0 || index >= (int)list->elements.size())
-			return deadRefTarget(); // the element was removed (or the list shrank since: never revive)
-		return &list->elements[index];
+		auto l = list.lock();
+		if (!l || l->elements.gen != gen || index < 0 || index >= (int)l->elements.size())
+			return deadRefTarget(); // the element was removed (or the list shrank or died since: never revive)
+		return &l->elements[index];
 	}
 	void checkStore(const Value &v, int l, int c) override;
-	void breakCycles() override { auto t_ = std::move(list); }
+	void breakCycles() override { list.reset(); }
 };
 // which variable each VM stack slot holds, so a reference to a local can tell it died
 struct StackLife {
@@ -709,7 +726,7 @@ struct StackRefObject : RefObject { // @local
 	}
 };
 struct VectorRefObject : RefObject { // @v[i]
-	std::shared_ptr<HeapObject> vec;
+	std::weak_ptr<HeapObject> vec;
 	int index;
 	unsigned gen;
 	VectorRefObject(std::shared_ptr<HeapObject> v, int i)
@@ -739,19 +756,20 @@ struct PropRefObject : RefObject {
 	void breakCycles() override { auto t_ = std::move(inst); }
 };
 struct DictRefObject : RefObject {
-	std::shared_ptr<DictObject> dict;
+	std::weak_ptr<DictObject> dict;
 	Value key;
 	unsigned gen;
 	DictRefObject(std::shared_ptr<DictObject> d, const Value &k)
 		 : dict(d), key(k), gen(d ? d->gen : 0) {}
 	Value *get_ptr() override {
-		if (!dict || dict->gen != gen)
+		auto d = dict.lock();
+		if (!d || d->gen != gen)
 			return deadRefTarget();
-		auto it = dict->items.find(key);
-		return it == dict->items.end() ? deadRefTarget() : &it->second; // never re-create a removed key
+		auto it = d->items.find(key);
+		return it == d->items.end() ? deadRefTarget() : &it->second; // never re-create a removed key
 	}
 	void checkStore(const Value &v, int l, int c) override;
-	void breakCycles() override { auto t_ = std::move(dict); }
+	void breakCycles() override { dict.reset(); }
 };
 struct SuperObject : HeapObject {
 	Value instance;
@@ -916,10 +934,13 @@ inline Value Value::Slice(Value s, Value e, Value p) {
 	x.ref = std::make_shared<SliceObject>(s, e, p);
 	return x;
 }
+void normalizeVectorElements(std::vector<Value> &elems); // src/objects.cpp: ruling 11 (2026-12-14)
 inline Value Value::Vector(const std::vector<Value> &elems) {
 	Value x;
 	x.type = ValueType::VECTOR;
-	x.ref = std::make_shared<VectorObject>(elems);
+	auto vo = std::make_shared<VectorObject>(elems);
+	normalizeVectorElements(vo->elements);
+	x.ref = vo;
 	return x;
 }
 inline Value Value::Error(std::shared_ptr<ErrorObject> e) {
@@ -1160,10 +1181,19 @@ inline Value *VarRefObject::get_ptr() {
 	return &var.value;
 }
 
-inline Value *Value::get_ptr_safe() const {
+[[noreturn]] void throwDeadReference(); // src/objects.cpp: ReferenceError
+// the target of a reference without the liveness check: the garbage collector and `deadRefTarget()` comparisons use it
+inline Value *Value::get_ptr_probe() const {
 	if (ref && ref->type == ValueType::REFERENCE)
 		return static_cast<RefObject *>(ref.get())->get_ptr();
 	return type == ValueType::REFERENCE ? ptr : nullptr; // ptr shares bytes with the scalars
+}
+// the target of a reference; reading or writing a reference whose element, field, key or variable no longer exists is a ReferenceError (ruling 4, 2026-12-14)
+inline Value *Value::get_ptr_safe() const {
+	Value *p = get_ptr_probe();
+	if (p && ref && ref->type == ValueType::REFERENCE && p == deadRefTarget())
+		throwDeadReference();
+	return p;
 }
 static inline uint32_t divMod1e9(std::vector<uint32_t> &chunks) {
 	uint64_t remainder = 0;
@@ -1661,7 +1691,8 @@ enum class OpCode : uint8_t {
 	OP_INCDEC, // inc: top = top + 1 (inc=1) or top - 1 (inc=0) the way `x++` / `x--` do on any value (objects: __increment__/__decrement__, __plus_eq__/__minus_eq__, __plus__/__minus__)
 	OP_UNPACK_N, // n: pops a tuple or list of exactly n elements and pushes them in order (ValueError otherwise); `let a, b = f()`
 	OP_JUMP_IF_NOT_OBJECT, // hi lo: jump unless the value on top (left on the stack) is an instance; `nand`/`nor` use it to keep short-circuiting plain values
-	// ---- quickened instructions: never emitted, never stored in .ymc/.yb (the loaders reject any opcode above OP_JUMP_IF_NOT_OBJECT).
+	OP_BIND_ALIAS, // like SHALLOW_COPY, but a vector is shared (`let v2 := v1`: ruling 11 of 2026-12-14)
+	// ---- quickened instructions: never emitted, never stored in .ymc/.yb (the loaders reject any opcode above OP_BIND_ALIAS).
 	// quickenChunk() overwrites only the first opcode byte of a recognised sequence when a chunk first runs; the rest of the
 	// sequence stays in place, so jumps into it, instruction lengths and the line/column table are untouched. Each handler reads the
 	// operands of the original sequence, takes its int/float fast path, or re-dispatches the original first opcode (Chunk::quickOrig).
@@ -1815,11 +1846,20 @@ struct OperandTypeError : std::runtime_error {
 [[noreturn]] void throwOpError(const std::runtime_error &e, int line, int col);
 void requireOrderable(const Value &a, const Value &b, int line, int col);
 void printWarning(const LangError &w); // a Warning: thrown if an enclosing try catches it, else printed and execution continues
+extern std::vector<std::string> g_scriptArgs; // System.Args(): the script path and the words after it (set by ymm; empty in a native program)
+// ruling 3 (2026-12-14): a plain binding of an object that something else already holds runs its __copy__ and binds the result (the object that
+// the call or the constructor just made, held by nothing else, is moved in: no copy). True when v was replaced.
+bool bindCopyHook(Value &v, int line = 0, int col = 0, long extraHolders = 0);
+// `@` binding of an object with __ref__ from inside an instruction that cannot hand the call to the main loop: true and `out` = what __ref__ returned
+// when it names another object (the object itself means a plain reference)
+bool bindRefHook(const Value &v, Value &out, int line = 0, int col = 0);
 void runExitDestructors(); // program end: __destruct__ of every object still alive, oldest first
 bool warningCaught(const LangError &w); // does a try anywhere on the call stack catch it?
 long long rangeLength(const RangeObject *r);
 void checkRangeBounds(const Value &a, const Value &b, const Value &c, int line, int col); // numbers only, integers up to 2**53
 Value EvaluateConstBinary(TokenType op, const Value &a, const Value &b);
+extern int g_warnLine, g_warnCol; // the position of the VM operation that is running (for warnings raised below it)
+Value EvaluateConstBinaryAt(int line, int col, TokenType op, const Value &a, const Value &b);
 // ------------ AST WALKER -------------
 struct Interpreter {
 	std::shared_ptr<Env> env;

@@ -1,0 +1,100 @@
+warning[W0044 never-changed]: 'label' is never changed
+ --> dead_reference_error.Y:8:23
+  |
+8 | define function probe(label, @r): {
+  |                       ^^^^^ only read
+  = help: write `const label` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const label`
+8 ~ define function probe(const label, @r): {
+
+warning[W0001 unused-variable]: 'e' is never read
+ --> dead_reference_error.Y:9:63
+  |
+9 |    try: { println(label, "read", r) } catch ReferenceError as e do: { println(label, "read ReferenceError") }
+  |                                                               ^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_e`
+9 ~    try: { println(label, "read", r) } catch ReferenceError as _e do: { println(label, "read ReferenceError") }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> dead_reference_error.Y:10:70
+   |
+10 |    try: { r = 5 println(label, "write ok") } catch ReferenceError as e do: { println(label, "write ReferenceError") }
+   |                                                                      ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+10 ~    try: { r = 5 println(label, "write ok") } catch ReferenceError as _e do: { println(label, "write ReferenceError") }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> dead_reference_error.Y:18:70
+   |
+18 |    try: { r = 9 println("shrunk write ok") } catch ReferenceError as e do: { println("shrunk write ReferenceError") }
+   |                                                                      ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+18 ~    try: { r = 9 println("shrunk write ok") } catch ReferenceError as _e do: { println("shrunk write ReferenceError") }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> dead_reference_error.Y:24:61
+   |
+24 |    try: { println("replaced", r2) } catch ReferenceError as e do: { println("replaced ReferenceError") }
+   |                                                             ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+24 ~    try: { println("replaced", r2) } catch ReferenceError as _e do: { println("replaced ReferenceError") }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> dead_reference_error.Y:30:53
+   |
+30 |    try: { println(r3 + 1) } catch ReferenceError as e do: { println("cleared arithmetic ReferenceError") }
+   |                                                     ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+30 ~    try: { println(r3 + 1) } catch ReferenceError as _e do: { println("cleared arithmetic ReferenceError") }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> dead_reference_error.Y:31:70
+   |
+31 |    try: { r3 += 1 println("cleared += ok") } catch ReferenceError as e do: { println("cleared += ReferenceError") }
+   |                                                                      ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+31 ~    try: { r3 += 1 println("cleared += ok") } catch ReferenceError as _e do: { println("cleared += ReferenceError") }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> dead_reference_error.Y:36:57
+   |
+36 |    try: { println("dict", r4) } catch ReferenceError as e do: { println("dict ReferenceError") }
+   |                                                         ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+36 ~    try: { println("dict", r4) } catch ReferenceError as _e do: { println("dict ReferenceError") }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> dead_reference_error.Y:41:58
+   |
+41 |    try: { println("field", r5) } catch ReferenceError as e do: { println("field ReferenceError") }
+   |                                                          ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+41 ~    try: { println("field", r5) } catch ReferenceError as _e do: { println("field ReferenceError") }
+
+warning: dead_reference_error.Y (9 warnings)
+3
+shrunk ReferenceError: the reference is dead: the element, field, key or variable it pointed to no longer exists
+shrunk write ReferenceError
+[1, 2]
+replaced ReferenceError
+[7, 8, 9]
+cleared arithmetic ReferenceError
+cleared += ReferenceError
+dict ReferenceError
+field ReferenceError
+still alive 2 integer
+[1, 20, 3, 4]
+param read 1
+param write ok
+[5, 20, 3, 4]
+typeof ReferenceError
+Program finished successfully in X seconds with code 0
+rc=0

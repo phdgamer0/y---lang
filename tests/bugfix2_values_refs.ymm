@@ -29,9 +29,9 @@ define function main(): {
    try: { delete o.missing } catch AttributeError as e do: { println(e.message) }
    let r = @d["k"]
    delete d["k"]
-   println(r)
+   try: { println(r) } catch ReferenceError do: { println("dead dict reference: ReferenceError") }
    d["k"] = 3
-   println(r, d)
+   try: { println(r, d) } catch ReferenceError do: { println("it stays dead when the key comes back: ReferenceError", d) }
    let ys = [1, 2, 3]
    for @v in ys do: { v = v * 2 }
    println(ys)

@@ -393,8 +393,11 @@ void VM::run(Chunk &chunk) {
 		for (int i = 0; i < argCount; i++) {
 			Value &a = stack[base + i];
 			const ParamSpec &p = fn->params[i];
-			if (p.mode == CopyMode::SHALLOW && a.ref)
+			if (p.mode == CopyMode::SHALLOW && a.ref) {
 				a = shallowCopy(a); // a no-op for anything but list/set/tuple/dict
+				if (a.type == ValueType::INSTANCE && !fn->keepArgFlags && !(i == 0 && (fn->owner || p.name == "self")))
+					bindCopyHook(a); // a plain argument runs __copy__ (ruling 3); the receiver is not copied
+			}
 			if (p.isConst)
 				a.isConst = true;
 			else if (a.type != ValueType::REFERENCE && a.type != ValueType::INSTANCE && !(fn->owner && i == 0) && !fn->keepArgFlags)
@@ -479,7 +482,7 @@ void VM::run(Chunk &chunk) {
 		&&TARGET_OP_TRY_EXIT, &&TARGET_OP_CATCH, &&TARGET_OP_RETHROW,
 		&&TARGET_OP_END_FINALLY, &&TARGET_OP_CHECK_TYPE,
 		&&TARGET_OP_SET_LOCAL_POP, &&TARGET_OP_ARITH_LOCAL, &&TARGET_OP_POP_JUMP_IF_FALSE,
-		&&TARGET_OP_SPREAD_ARG, &&TARGET_OP_SPREAD_EXPAND, &&TARGET_OP_UNPACK_DICT_REF, &&TARGET_OP_INCDEC, &&TARGET_OP_UNPACK_N, &&TARGET_OP_JUMP_IF_NOT_OBJECT,
+		&&TARGET_OP_SPREAD_ARG, &&TARGET_OP_SPREAD_EXPAND, &&TARGET_OP_UNPACK_DICT_REF, &&TARGET_OP_INCDEC, &&TARGET_OP_UNPACK_N, &&TARGET_OP_JUMP_IF_NOT_OBJECT, &&TARGET_OP_BIND_ALIAS,
 		// quickened instructions (same order as the OpCode enum)
 		&&TARGET_OP_Q_GET2, &&TARGET_OP_Q_LL_BIN, &&TARGET_OP_Q_LK_BIN, &&TARGET_OP_Q_LL_CMPJ, &&TARGET_OP_Q_LK_CMPJ, &&TARGET_OP_Q_CMPJ,
 		&&TARGET_OP_Q_BIN_SC_SLP, &&TARGET_OP_Q_BIN_SC_CT_SLP, &&TARGET_OP_Q_SC_SLP, &&TARGET_OP_Q_SC_CT_SLP, &&TARGET_OP_Q_POP_LOOP, &&TARGET_OP_Q_GETVAR_CALL};
@@ -676,7 +679,7 @@ void VM::run(Chunk &chunk) {
 			return;
 		}
 		try {
-			stack.push_back(EvaluateConstBinary(inc ? TokenType::PLUS : TokenType::MINUS, v, one));
+			stack.push_back(EvaluateConstBinaryAt(line, col, inc ? TokenType::PLUS : TokenType::MINUS, v, one));
 		} catch (const std::runtime_error &e) {
 			throwOpError(e, line, col);
 		}
@@ -718,6 +721,40 @@ void VM::run(Chunk &chunk) {
 		if (a.type != ValueType::INSTANCE)
 			return false;
 		return unaryDunderSlow(a, opName, line, col);
+	};
+	// OP_SHALLOW_COPY and OP_BIND_ALIAS: the value on top becomes the copy that a plain binding keeps (alias: a vector is shared, not copied)
+	auto shallowCopyTop = [&](bool alias) {
+		{ // a number / bool / None is its own copy: clear the flags in place (no pop, no dunder lookup)
+			Value &top = stack.back();
+			if ((top.type == ValueType::INT || top.type == ValueType::FLOAT || top.type == ValueType::BOOL || top.type == ValueType::NONE) && !top.ref) {
+				top.isConst = top.isLocked = false;
+				return;
+			}
+			if (alias && top.type == ValueType::VECTOR) { // `let v2 := v1`: the same vector, like any other object
+				top.isLocked = false;
+				return;
+			}
+		}
+		Value v = pop();
+		// nothing else holds a brand-new object (`let a = Box(1)`): there is nothing to copy
+		if (v.type == ValueType::INSTANCE && v.ref.use_count() == 1) {
+			v.isLocked = false;
+			stack.push_back(std::move(v));
+		} else if (!invokeUnaryDunder(v, "__copy__", line, col)) {
+			if (v.type == ValueType::INSTANCE ||
+				 v.type == ValueType::CLASS ||
+				 v.type == ValueType::REFERENCE) {
+				// the type lock belongs to the variable the object was read from, not to the object (const does: a const object stays const)
+				if (v.type != ValueType::REFERENCE)
+					v.isLocked = false;
+				stack.push_back(v);
+			} else {
+				Value res = shallowCopy(v);
+				res.isConst = false;
+				res.isLocked = false;
+				stack.push_back(res);
+			}
+		}
 	};
 	// `__ref__` returning the object itself gives no new target: fall back to a plain reference so `@` still writes through
 	auto invokeRefHook = [&](Value *ptr, int line, int col) -> bool {
@@ -1343,7 +1380,10 @@ void VM::run(Chunk &chunk) {
 									throw AttributeError("Cannot delete '" + name + "': " + instance->klass->name + " has no field '" + name + "'", line, col);
 								instance->fields[name] = Value::None();
 							}
-							stack.push_back(Value::FromExisting(std::make_shared<PropRefObject>(std::static_pointer_cast<InstanceObject>(obj.ref), name), ValueType::REFERENCE));
+							if (!mustExist && instance->fields[name].type == ValueType::INSTANCE && invokeRefHook(&instance->fields[name], line, col)) {
+								// `@o.f` of an object with __ref__: the hook's result is bound (ruling 3, 2026-12-14)
+							} else
+								stack.push_back(Value::FromExisting(std::make_shared<PropRefObject>(std::static_pointer_cast<InstanceObject>(obj.ref), name), ValueType::REFERENCE));
 						} else if (obj.type == ValueType::CLASS) {
 							auto *cls = static_cast<ClassObject *>(obj.ref.get());
 							checkFieldAccess(cls, name, line, col);
@@ -1372,6 +1412,8 @@ void VM::run(Chunk &chunk) {
 						Value obj = pop();
 						if (isConstView(obj))
 							throw ConstError("Cannot change property '" + name + "' of a const object", line, col);
+						if (val.type == ValueType::INSTANCE)
+							bindCopyHook(val, line, col); // a field store runs __copy__ (ruling 3)
 						if (isDecl) {
 							val.isConst = accessByte & 4;
 							val.isLocked = accessByte & 8;
@@ -1395,6 +1437,27 @@ void VM::run(Chunk &chunk) {
 							const bool cached = slot.cls == instance->klass && slot.epoch == g_classEpoch && slot.caller == callerCls;
 							if (!cached)
 								checkFieldAccess(instance->klass, name, line, col);
+							if (!isDecl && instance->fields.find(name) == instance->fields.end()) {
+								// ruling 6 (2026-12-14): a static class field written through an instance is the class-wide field (no instance attribute)
+								ClassObject *owner = nullptr;
+								for (auto *anc : instance->klass->mro)
+									if (anc->staticFields.count(name)) {
+										owner = anc;
+										break;
+									}
+								if (owner) {
+									Value &cur = owner->staticFields[name];
+									if (owner->mro.size() > 1 && classIsA(owner, "Enum"))
+										throw ConstError("Cannot change member '" + name + "' of enum '" + owner->name + "'", line, col).help("declare every member inside the enum body");
+									if (cur.isConst)
+										throw ConstError("Cannot assign to const field '" + owner->name + "." + name + "'", line, col);
+									checkFieldWrite(owner, name, &cur, val, owner->name + "." + name, line, col);
+									if (auto sp = fieldSpecOf(owner, name))
+										enforceType(val, sp, "field '" + owner->name + "." + name + "'", line, col);
+									owner->staticFields[name] = val;
+									break;
+								}
+							}
 							if (!isDecl && cached && slot.flags == 0 && !slot.hasSpec && !(accessByte & 8) && val.type != ValueType::REFERENCE) {
 								// plain store over an existing field of the same type: no const, lock or declared-type rule can fire
 								auto old = instance->fields.find(name);
@@ -2150,8 +2213,12 @@ void VM::run(Chunk &chunk) {
 								idx += (long long)list->elements.size();
 							if (idx < 0 || idx >= (long long)list->elements.size())
 								throw IndexError("List index out of range", line, col);
-							stack.push_back(Value::FromExisting(std::make_shared<ListRefObject>(std::static_pointer_cast<ListObject>(base.ref), idx), ValueType::REFERENCE));
-							stack.back().isConst = base.isConst;
+							if (list->elements[idx].type == ValueType::INSTANCE && invokeRefHook(&list->elements[idx], line, col)) {
+								// `@xs[i]` of an object with __ref__: the hook's result is bound (ruling 3, 2026-12-14)
+							} else {
+								stack.push_back(Value::FromExisting(std::make_shared<ListRefObject>(std::static_pointer_cast<ListObject>(base.ref), idx), ValueType::REFERENCE));
+								stack.back().isConst = base.isConst;
+							}
 						} else if (base.type == ValueType::VECTOR) {
 							auto *vec = static_cast<VectorObject *>(base.ref.get());
 							long long idx = index.asInt();
@@ -2165,8 +2232,12 @@ void VM::run(Chunk &chunk) {
 							auto dictObj = std::static_pointer_cast<DictObject>(base.ref);
 							if (dictObj->items.find(index) == dictObj->items.end())
 								throw KeyError("Cannot take a reference to a missing dictionary key", line, col);
-							stack.push_back(Value::FromExisting(std::make_shared<DictRefObject>(dictObj, index), ValueType::REFERENCE));
-							stack.back().isConst = base.isConst;
+							if (dictObj->items.find(index)->second.type == ValueType::INSTANCE && invokeRefHook(&dictObj->items.find(index)->second, line, col)) {
+								// `@d[k]` of an object with __ref__: the hook's result is bound (ruling 3)
+							} else {
+								stack.push_back(Value::FromExisting(std::make_shared<DictRefObject>(dictObj, index), ValueType::REFERENCE));
+								stack.back().isConst = base.isConst;
+							}
 						} else {
 							throw OwnershipError("Cannot take reference of this type (" + typeSpecName(base.type) + " elements cannot be referenced)", line, col);
 						}
@@ -2217,7 +2288,7 @@ void VM::run(Chunk &chunk) {
 						} else { // same as `x += 1`: BigInt on overflow, string concatenation, errors for the rest
 							Value r;
 							try {
-								{ Value one1 = Value::Int(1); one1.fw = 0x40; r = EvaluateConstBinary(TokenType::PLUS, *target, one1); }
+								{ Value one1 = Value::Int(1); one1.fw = 0x40; r = EvaluateConstBinaryAt(line, col, TokenType::PLUS, *target, one1); }
 							} catch (const std::runtime_error &e) {
 								throwOpError(e, line, col);
 							}
@@ -2502,7 +2573,7 @@ void VM::run(Chunk &chunk) {
 						Value a = pop();
 						if (!invokeBinaryDunder(a, b, "__plus__", "__r_plus__", line, col)) {
 							try {
-								stack.push_back(EvaluateConstBinary(TokenType::PLUS, a, b));
+								stack.push_back(EvaluateConstBinaryAt(line, col, TokenType::PLUS, a, b));
 							} catch (const std::runtime_error &e) {
 								throwOpError(e, line, col);
 							}
@@ -2555,7 +2626,7 @@ void VM::run(Chunk &chunk) {
 						Value a = pop();
 						if (!invokeBinaryDunder(a, b, "__minus__", "__r_minus__", line, col)) {
 							try {
-								stack.push_back(EvaluateConstBinary(TokenType::MINUS, a, b));
+								stack.push_back(EvaluateConstBinaryAt(line, col, TokenType::MINUS, a, b));
 							} catch (const std::runtime_error &e) {
 								throwOpError(e, line, col);
 							}
@@ -2586,7 +2657,7 @@ void VM::run(Chunk &chunk) {
 						Value a = pop();
 						if (!invokeBinaryDunder(a, b, "__divide__", "__r_divide__", line, col)) {
 							try {
-								stack.push_back(EvaluateConstBinary(TokenType::SLASH, a, b));
+								stack.push_back(EvaluateConstBinaryAt(line, col, TokenType::SLASH, a, b));
 							} catch (const std::runtime_error &e) {
 								throwOpError(e, line, col);
 							}
@@ -2704,7 +2775,7 @@ void VM::run(Chunk &chunk) {
 								}
 							} else {
 								try {
-									stack.push_back(EvaluateConstBinary(TokenType::STAR, a, b));
+									stack.push_back(EvaluateConstBinaryAt(line, col, TokenType::STAR, a, b));
 								} catch (const std::runtime_error &e) {
 									throwOpError(e, line, col);
 								}
@@ -2736,7 +2807,7 @@ void VM::run(Chunk &chunk) {
 						Value a = pop();
 						if (!invokeBinaryDunder(a, b, "__int_divide__", "__r_int_divide__", line, col)) {
 							try {
-								stack.push_back(EvaluateConstBinary(TokenType::FLOOR_DIV, a, b));
+								stack.push_back(EvaluateConstBinaryAt(line, col, TokenType::FLOOR_DIV, a, b));
 							} catch (const std::runtime_error &e) {
 								throwOpError(e, line, col);
 							}
@@ -2778,7 +2849,7 @@ void VM::run(Chunk &chunk) {
 						Value a = pop();
 						if (!invokeBinaryDunder(a, b, "__modulo__", "__r_modulo__", line, col)) {
 							try {
-								stack.push_back(EvaluateConstBinary(TokenType::MOD, a, b));
+								stack.push_back(EvaluateConstBinaryAt(line, col, TokenType::MOD, a, b));
 							} catch (const std::runtime_error &e) {
 								throwOpError(e, line, col);
 							}
@@ -2809,7 +2880,7 @@ void VM::run(Chunk &chunk) {
 						Value a = pop();
 						if (!invokeBinaryDunder(a, b, "__power__", "__r_power__", line, col)) {
 							try {
-								stack.push_back(EvaluateConstBinary(TokenType::POW, a, b));
+								stack.push_back(EvaluateConstBinaryAt(line, col, TokenType::POW, a, b));
 							} catch (const std::runtime_error &e) {
 								throwOpError(e, line, col);
 							}
@@ -2823,7 +2894,7 @@ void VM::run(Chunk &chunk) {
 						Value a = pop();
 						if (!invokeBinaryDunder(a, b, "__bit_and__", "__r_bit_and__", line, col)) {
 							try {
-								stack.push_back(EvaluateConstBinary(TokenType::BITWISE_AND, a, b));
+								stack.push_back(EvaluateConstBinaryAt(line, col, TokenType::BITWISE_AND, a, b));
 							} catch (const std::runtime_error &e) {
 								throwOpError(e, line, col);
 							}
@@ -2837,7 +2908,7 @@ void VM::run(Chunk &chunk) {
 						Value a = pop();
 						if (!invokeBinaryDunder(a, b, "__bit_or__", "__r_bit_or__", line, col)) {
 							try {
-								stack.push_back(EvaluateConstBinary(TokenType::BITWISE_OR, a, b));
+								stack.push_back(EvaluateConstBinaryAt(line, col, TokenType::BITWISE_OR, a, b));
 							} catch (const std::runtime_error &e) {
 								throwOpError(e, line, col);
 							}
@@ -2851,7 +2922,7 @@ void VM::run(Chunk &chunk) {
 						Value a = pop();
 						if (!invokeBinaryDunder(a, b, "__bit_xor__", "__r_bit_xor__", line, col)) {
 							try {
-								stack.push_back(EvaluateConstBinary(TokenType::BITWISE_XOR, a, b));
+								stack.push_back(EvaluateConstBinaryAt(line, col, TokenType::BITWISE_XOR, a, b));
 							} catch (const std::runtime_error &e) {
 								throwOpError(e, line, col);
 							}
@@ -2865,7 +2936,7 @@ void VM::run(Chunk &chunk) {
 						Value a = pop();
 						if (!invokeBinaryDunder(a, b, "__bit_shl__", "__r_bit_shl__", line, col)) {
 							try {
-								stack.push_back(EvaluateConstBinary(TokenType::BITWISE_SHL, a, b));
+								stack.push_back(EvaluateConstBinaryAt(line, col, TokenType::BITWISE_SHL, a, b));
 							} catch (const std::runtime_error &e) {
 								throwOpError(e, line, col);
 							}
@@ -2879,7 +2950,7 @@ void VM::run(Chunk &chunk) {
 						Value a = pop();
 						if (!invokeBinaryDunder(a, b, "__bit_shr__", "__r_bit_shr__", line, col)) {
 							try {
-								stack.push_back(EvaluateConstBinary(TokenType::BITWISE_SHR, a, b));
+								stack.push_back(EvaluateConstBinaryAt(line, col, TokenType::BITWISE_SHR, a, b));
 							} catch (const std::runtime_error &e) {
 								throwOpError(e, line, col);
 							}
@@ -3167,7 +3238,7 @@ void VM::run(Chunk &chunk) {
 						} else if (v.type == ValueType::BOOL) {
 							stack.push_back(Value::Int(~(long long)v.bVal)); // a bool is 0/1, as in the binary bitwise operators
 						} else if (v.type == ValueType::BIGINT) {
-							stack.push_back(EvaluateConstBinary(TokenType::MINUS, Value::Int(-1), v)); // ~v == -1 - v
+							stack.push_back(EvaluateConstBinaryAt(line, col, TokenType::MINUS, Value::Int(-1), v)); // ~v == -1 - v
 						} else if (v.type == ValueType::FIXED) {
 							try {
 								stack.push_back(fixedBitNot(v));
@@ -3254,7 +3325,7 @@ void VM::run(Chunk &chunk) {
 								const auto &els = rhs.type == ValueType::TUPLE ? static_cast<TupleObject *>(rhs.ref.get())->elements
 																							  : static_cast<VectorObject *>(rhs.ref.get())->elements;
 								for (const auto &item : els) {
-									if (item.strictEquals(lhs) || (rhs.type == ValueType::VECTOR && item.isNumber() && lhs.isNumber() && numExactEqual(item, lhs))) {
+									if (item.strictEquals(lhs)) {
 										found = true;
 										break;
 									}
@@ -3317,7 +3388,7 @@ void VM::run(Chunk &chunk) {
 								const auto &els = rhs.type == ValueType::TUPLE ? static_cast<TupleObject *>(rhs.ref.get())->elements
 																							  : static_cast<VectorObject *>(rhs.ref.get())->elements;
 								for (const auto &item : els) {
-									if (item.strictEquals(lhs) || (rhs.type == ValueType::VECTOR && item.isNumber() && lhs.isNumber() && numExactEqual(item, lhs))) {
+									if (item.strictEquals(lhs)) {
 										found = true;
 										break;
 									}
@@ -3808,10 +3879,12 @@ void VM::run(Chunk &chunk) {
 										v = shallowCopy(v);
 									v.isLocked = false;
 									v.isConst = false;
+									if (v.type == ValueType::INSTANCE)
+										bindCopyHook(v, line, col); // the loop variable is a bound copy: __copy__ runs (ruling 3, 2026-12-14)
 								}
 								if (constMask & 1)
 									v.isConst = true;
-								indexVal.iVal++;
+								stack.back().iVal++; // (the loop counter is on top; a __copy__ above may have moved the stack, so indexVal can dangle)
 								stack.push_back(std::move(v));
 								DISPATCH();
 							}
@@ -3831,7 +3904,10 @@ void VM::run(Chunk &chunk) {
 									valid = false;
 									break;
 								}
-								if (refMask & (1u << i)) // index-based: survives the list growing, reads NoType once the element is gone
+								Value hookedRef;
+								if ((refMask & (1u << i)) && list->elements[stepCount].type == ValueType::INSTANCE && bindRefHook(list->elements[stepCount], hookedRef, line, col))
+									nextValues.push_back(hookedRef); // `for @x in xs` of objects with __ref__: the hook's result is the loop variable (ruling 3, 2026-12-14)
+								else if (refMask & (1u << i)) // index-based: survives the list growing, raises ReferenceError once the element is gone
 									nextValues.push_back(Value::FromExisting(std::make_shared<ListRefObject>(std::static_pointer_cast<ListObject>(stream.ref), (int)stepCount), ValueType::REFERENCE));
 								else
 									nextValues.push_back(list->elements[stepCount]);
@@ -3970,6 +4046,8 @@ void VM::run(Chunk &chunk) {
 						if (amount.type != ValueType::INT)
 							throw TypeError("skip amount must be an int, got " + string(typeName(amount.type)) + "()", line, col);
 						long long skipN = amount.asInt();
+						if (__builtin_sub_overflow(skipN, 1LL, &skipN)) // `skip n` ends the round and skips n - 1 more elements
+							skipN = LLONG_MIN;
 						int absoluteSlot = frame->basePointer + slot;
 						if (absoluteSlot >= stack.size())
 							throw IndexError("Skip iterator slot out of bounds", line,
@@ -4109,35 +4187,11 @@ void VM::run(Chunk &chunk) {
 					DISPATCH();
 				}
 				OP(OP_SHALLOW_COPY) : {
-					{
-						{ // a number / bool / None is its own copy: clear the flags in place (no pop, no dunder lookup)
-							Value &top = stack.back();
-							if ((top.type == ValueType::INT || top.type == ValueType::FLOAT || top.type == ValueType::BOOL || top.type == ValueType::NONE) && !top.ref) {
-								top.isConst = top.isLocked = false;
-								DISPATCH();
-							}
-						}
-						Value v = pop();
-						// nothing else holds a brand-new object (`let a = Box(1)`): there is nothing to copy
-						if (v.type == ValueType::INSTANCE && v.ref.use_count() == 1) {
-							v.isLocked = false;
-							stack.push_back(std::move(v)); // (no DISPATCH() here: a computed goto out of this block would skip v's destructor and leak the object)
-						} else if (!invokeUnaryDunder(v, "__copy__", line, col)) {
-							if (v.type == ValueType::INSTANCE ||
-								 v.type == ValueType::CLASS ||
-								 v.type == ValueType::REFERENCE) {
-								// the type lock belongs to the variable the object was read from, not to the object (const does: a const object stays const)
-								if (v.type != ValueType::REFERENCE)
-									v.isLocked = false;
-								stack.push_back(v);
-							} else {
-								Value res = shallowCopy(v);
-								res.isConst = false;
-								res.isLocked = false;
-								stack.push_back(res);
-							}
-						}
-					}
+					shallowCopyTop(false);
+					DISPATCH();
+				}
+				OP(OP_BIND_ALIAS) : {
+					shallowCopyTop(true);
 					DISPATCH();
 				}
 				OP(OP_DEEP_COPY) : {
@@ -4200,7 +4254,7 @@ void VM::run(Chunk &chunk) {
 							Value &fb = stack[n - 3];
 							const Value &fi = stack[n - 2];
 							const Value &fv = stack[n - 1];
-							if (fb.type == ValueType::LIST && !fb.isConst && fi.type == ValueType::INT && fv.type != ValueType::REFERENCE) {
+							if (fb.type == ValueType::LIST && !fb.isConst && fi.type == ValueType::INT && fv.type != ValueType::REFERENCE && fv.type != ValueType::INSTANCE) {
 								auto *fl = static_cast<ListObject *>(fb.ref.get());
 								long long k = fi.iVal < 0 ? fi.iVal + (long long)fl->elements.size() : fi.iVal;
 								if (!fl->elemSpec && k >= 0 && k < (long long)fl->elements.size()) {
@@ -4220,6 +4274,8 @@ void VM::run(Chunk &chunk) {
 						Value base = pop();
 						if (isConstView(base))
 							throw ConstError("Cannot modify a const value", line, col);
+						if (val.type == ValueType::INSTANCE && base.type != ValueType::INSTANCE)
+							bindCopyHook(val, line, col); // an element store runs __copy__ (ruling 3)
 						bool dunderFound = false;
 						if (base.type == ValueType::INSTANCE) {
 							auto *inst = static_cast<InstanceObject *>(base.ref.get());
@@ -4282,9 +4338,13 @@ void VM::run(Chunk &chunk) {
 									auto *r = static_cast<RangeObject *>(index.ref.get());
 									if (r->isFloat || (r->isValid && r->step <= 0))
 										throw IndexError("A range used as an index must be a non-empty integer range with a positive step", line, col);
-									long long lo = (long long)r->start + (r->startInclusive ? 0 : (long long)r->step); // an empty range inserts at its start
-									long long hi = r->isValid ? (long long)r->end + (r->endInclusive ? 1 : 0) : lo;
-									index = Value::Slice(Value::Int(lo), Value::Int(hi), Value::Int((long long)(r->isValid ? r->step : 1)));
+									// ruling 10: the bounds are slice bounds, a negative one counts from the back at either end (`a[0..-1] = v` is `a[0:-1] = v`);
+									// a range that runs backwards (start past end) replaces nothing and inserts at its start
+									long long lo = (long long)r->start + (r->startInclusive ? 0 : (long long)r->step);
+									Value hiV = Value::Int((long long)r->end + (r->endInclusive ? 1 : 0));
+									if (r->endInclusive && r->end == -1)
+										hiV = Value::None(); // `a[1...-1] = v` replaces through the last element
+									index = Value::Slice(Value::Int(lo), hiV, Value::Int((long long)(r->step > 0 ? r->step : 1)));
 								}
 								if (index.type == ValueType::SLICE) {
 									// xs[a:b] = values replaces that part (steps other than 1 are not supported)
@@ -4370,6 +4430,8 @@ void VM::run(Chunk &chunk) {
 								if (!val.isNumber())
 									throw TypeError("Vector items must be numbers, got " + std::string(typeName(val.type)) + "()", line, col);
 								checkElementWrite(base, val, line, col);
+								if (val.type == ValueType::BIGINT)
+									throw OverflowError("an int element of a vector must fit 64 bits", line, col);
 								vec->elements[idx] = val;
 							} else if (base.type == ValueType::SET) {
 								throw TypeError("Sets are unordered collections and do not support indexing or slicing.", line, col);
@@ -4611,6 +4673,11 @@ void VM::run(Chunk &chunk) {
 						// push, the list is the result), without the mock AST node. Anything else (const list, string, reference)
 						// takes the general path below, so its errors and messages are unchanged.
 						if (!shouldDispatch && argCount == 1 && receiver.type == ValueType::LIST && !receiver.isConst && methodName == "append") {
+							if (stack.back().type == ValueType::INSTANCE) { // append stores a bound copy: __copy__ runs (ruling 3, 2026-12-14)
+								Value av = pop();
+								bindCopyHook(av, line, col);
+								stack.push_back(std::move(av));
+							}
 							checkElementWrite(receiver, stack.back(), line, col);
 							static_cast<ListObject *>(receiver.ref.get())->elements.push_back(stack.back());
 							stack.pop_back(); // the receiver stays on the stack: append() gives the list back
@@ -4658,6 +4725,8 @@ void VM::run(Chunk &chunk) {
 				}
 				OP(OP_TRY_ENTER) : {
 					{
+						if (isCTLE)
+							throw CTLEAbort(); // ruling 12: a try (its finally may return and swallow an abort, losing the output of the try part) is never folded
 						uint8_t cHi = *ip++;
 						uint8_t cLo = *ip++;
 						uint8_t fHi = *ip++;
@@ -4811,7 +4880,7 @@ void VM::run(Chunk &chunk) {
 						} else { // overflow into BigInt, mixed types: same result as `x = x op e`, then the lock check
 							Value v;
 							try {
-								v = EvaluateConstBinary(kind == 0 ? TokenType::PLUS : kind == 1 ? TokenType::MINUS : TokenType::STAR, *t, r);
+								v = EvaluateConstBinaryAt(line, col, kind == 0 ? TokenType::PLUS : kind == 1 ? TokenType::MINUS : TokenType::STAR, *t, r);
 							} catch (const std::runtime_error &e) {
 								throwOpError(e, line, col);
 							}
@@ -4964,8 +5033,8 @@ void VM::run(Chunk &chunk) {
 						if (target->isConst || refVal.isConst)
 							throw ConstError("Cannot delete a const value", line, col);
 						if (auto *dr = dynamic_cast<DictRefObject *>(refVal.ref.get())) { // `delete d[k]` removes the key
-							if (dr->dict)
-								{ dr->dict->items.erase(dr->key); ++dr->dict->gen; }
+							if (auto dd = dr->dict.lock())
+								{ dd->items.erase(dr->key); ++dd->gen; }
 							stack.push_back(Value::None());
 							refVal = Value::NoType(); // release by hand: DISPATCH() skips destructors
 							DISPATCH();
@@ -5169,7 +5238,8 @@ void VM::run(Chunk &chunk) {
 								ip = frame->ip;
 								currentChunk = frame->function ? frame->function->chunk : &chunk;
 								stackLife->kill(returnSlot);
-								stack.resize(returnSlot); // destroys the locals oldest first: __destruct__ order is observable
+								while ((int)stack.size() > returnSlot) // the locals die newest first, like C++ (ruling 2, 2026-12-14): __destruct__ order is observable
+									stack.pop_back();
 								stack.push_back(std::move(result));
 							}
 						}

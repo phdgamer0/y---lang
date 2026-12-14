@@ -19,6 +19,15 @@ static void checkAssignTarget(Expr *e, int line, int col) {
 #include "ylang/diagnostics.hpp"
 #include "ylang/fixed_kinds.hpp"
 
+// the names `x is NAME` takes as a type test (the same list as ylang_tt::isTypeName in type_test.hpp)
+static bool isTypeNameWord(const std::string &n) {
+	static const char *names[] = {"int", "float", "str", "string", "bool", "bigint", "list", "dict", "set", "tuple", "vector", "range", "int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64", "byte", "float32", "float64"};
+	for (auto *s : names)
+		if (n == s)
+			return true;
+	return false;
+}
+
 static bool startsStatement(TokenType t) {
 	switch (t) {
 	case TokenType::DEFINE:
@@ -441,6 +450,12 @@ Expr *Parser::parseCompare() {
 				op = opToken.type;
 			}
 			Expr *right = parseShift();
+			// ruling 9 (2026-12-14): `x is int()` is the type check `x is int` (every backend sees the same tree)
+			if ((op == TokenType::IS || op == TokenType::IS_NOT) && right->type == ExprType::CALL) {
+				auto *rc = static_cast<CallExpr *>(right);
+				if (!rc->callee && rc->args.empty() && isTypeNameWord(rc->name))
+					right = setPos(new VarExpr(rc->name), opToken);
+			}
 			left = setPos(new BinExpr(left, right, op), opToken);
 		}
 		if (peek().type == TokenType::IN)
@@ -1254,7 +1269,7 @@ ValueType Parser::typeNameToValueType(const string &t, const Token &at) {
 }
 
 // type := alt ('|' alt)* ; alt := ('@' | 'const')* name '(' [defaults] ')' ['[' type (',' type)* ']']
-std::shared_ptr<TypeSpec> Parser::parseTypeSpec(bool topLevel) {
+std::shared_ptr<TypeSpec> Parser::parseTypeSpec(bool topLevel, bool elemConst) {
 	vector<std::shared_ptr<TypeSpec>> alts;
 	do {
 		auto a = std::make_shared<TypeSpec>();
@@ -1262,8 +1277,8 @@ std::shared_ptr<TypeSpec> Parser::parseTypeSpec(bool topLevel) {
 			if (match(TokenType::AT))
 				a->isRef = true;
 			else if (match(TokenType::CONST)) {
-				if (!topLevel)
-					error("'const' applies to a parameter or variable, not to an element type");
+				if (!topLevel && !elemConst) // ruling 7 (2026-12-14): `list[const str]` is allowed: the elements of the list are const
+					error("'const' applies to a parameter or variable, or to the element type of a list, set or dict, not to a function type");
 				a->isConst = true;
 			} else
 				break;
@@ -1319,7 +1334,7 @@ std::shared_ptr<TypeSpec> Parser::parseTypeSpec(bool topLevel) {
 				 a->base != ValueType::TUPLE && a->base != ValueType::DICT)
 				throw SyntaxError("'" + t + "()' takes no element types", nameTok.line, nameTok.col);
 			do {
-				a->args.push_back(parseTypeSpec(false));
+				a->args.push_back(parseTypeSpec(false, true));
 			} while (match(TokenType::COMMA));
 			consume(TokenType::RBRACKET, "Expected ']' after element types");
 			if (peek().type == TokenType::LPAREN && peek().line == tokens[pos - 1].line)
@@ -1628,7 +1643,17 @@ Stmt *Parser::parseStmt() {
 			return setPos(new ContinueStmt(), tokens[pos - 1]);
 		if (match(TokenType::SKIP)) {
 			Token t = tokens[pos - 1];
-			Expr *count = parseExpr();
+			// ruling 8 (2026-12-14): the count must be on the same line; a bare `skip` is `skip 1`
+			TokenType next = peek().type;
+			Expr *count;
+			if (peek().line == t.line && next != TokenType::RBRACE && next != TokenType::LET && next != TokenType::IF && next != TokenType::FOR &&
+				 next != TokenType::WHILE && next != TokenType::DO && next != TokenType::BREAK && next != TokenType::CONTINUE &&
+				 next != TokenType::RETURN && next != TokenType::END && next != TokenType::SKIP)
+				count = parseExpr();
+			else {
+				count = new NumberExpr(1, false);
+				setPos(count, t);
+			}
 			return setPos(new SkipStmt(count), t);
 		}
 		bool isNamedFunction = false;

@@ -1,1 +1,0 @@
-strict-native: no: cross() outside println (a 2D cross product is a scalar, the checker types a vector)

@@ -1,0 +1,44 @@
+warning[W0034 return-in-finally]: a return inside finally discards any error on its way out
+ --> fold_finally_return.Y:3:60
+  |
+3 |    try: { println("t") throw KeyError, "x" } finally do: { return "d" }
+  |                                                            ^^^^^^
+  = help: an error raised in the try (or in a catch) disappears without a trace; return after the try statement instead
+
+warning[W0034 return-in-finally]: a return inside finally discards any error on its way out
+ --> fold_finally_return.Y:6:50
+  |
+6 |    try: { println("tb") return 1 } finally do: { return 2 }
+  |                                                  ^^^^^^
+  = help: an error raised in the try (or in a catch) disappears without a trace; return after the try statement instead
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> fold_finally_return.Y:13:8
+   |
+13 |    for i in range(3) do: {
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+13 ~    for const i in range(3) do: {
+
+warning: fold_finally_return.Y (3 warnings)
+t
+d
+tb
+2
+tc
+fc
+3
+loop 0
+f 0
+loop 1
+f 1
+loop 2
+f 2
+4
+tb
+7
+t
+d
+Program finished successfully in X seconds with code 0
+rc=0

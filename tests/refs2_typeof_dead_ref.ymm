@@ -1,7 +1,9 @@
+~ typeof of a dead reference: ReferenceError, like any read (ruling 4, 2026-12-14); a live reference is a Reference
 define function leak() -> list(): { let a = 1 let refs = [@a] return refs }
 define function main(): {
    let const r = leak()
-   println(typeof(r[0]), r[0])
+   try: { println(typeof(r[0])) } catch ReferenceError do: { println("typeof: ReferenceError") }
+   try: { println(r[0]) } catch ReferenceError do: { println("read: ReferenceError") }
    let a = 5
    let const live = [@a]
    println(typeof(live[0]))

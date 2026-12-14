@@ -1,3 +1,4 @@
+~ `delete o.f` kills the references made to that field; a reference to a field of a deleted object is dead too (reads and writes raise ReferenceError, ruling 4, 2026-12-14)
 define class Box: {
    #public:
       define function __construct__(v): { let self.f = v  let self.g = v + 1 }
@@ -9,15 +10,14 @@ define function main(): {
    let rf = @o.f
    let rg = @o.g
    delete o.f
-   println(rf)
-   rf = 5
-   println(rf, typeof(o.f))
+   try: { println(rf) } catch ReferenceError do: { println("rf: ReferenceError") }
+   try: { rf = 5 } catch ReferenceError do: { println("write rf: ReferenceError") }
+   println(typeof(o.f))
    rg = 7
    println(rg, o.g)
    let o2 = Box(3)
    let r2 = @o2.g
    delete o2
-   println(r2)
-   r2 = 9
-   println(r2)
+   try: { println(r2) } catch ReferenceError do: { println("r2: ReferenceError") }
+   try: { r2 = 9 } catch ReferenceError do: { println("write r2: ReferenceError") }
 }

@@ -1,0 +1,13 @@
+#mode=strict
+~ ruling 11 (2026-12-14): the checker types `vector[int] / n` as vector[float], an int vector times a float as vector[float], and a cross product as float | vector
+define function main() -> None: {
+   let const v: vector[int] = <1, 2, 3>
+   let const w: vector[float] = v / 2
+   let const x: vector[float] = v * 1.5
+   let const y: vector[float] = <1, 2.5>
+   let const z: vector[float] = v + <0.5, 0.5, 0.5>
+   let const c: float | vector[int] = v.cross(<4, 5, 6>)
+   let const c2: float | vector[int] = <1, 2>.cross(<3, 4>)
+   println(w, x, y, z)
+   println(c, c2, typeof(w[0]), typeof(y[0]))
+}

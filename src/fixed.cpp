@@ -467,6 +467,9 @@ bool fixedBinary(TokenType op, const Value &a, const Value &b, Value &out) {
 	uint8_t k = x.k;
 	if (x.plain != y.plain || x.k != y.k || x.plain) {
 		k = commonKind(x.k, y.k);
+		// ruling 14 (2026-12-14): uint64 mixed with a signed kind has no common 64-bit kind: the sum is computed exactly and must fit the LEFT operand's kind
+		if (!x.plain && !y.plain && !fwIsFloat(x.k) && !fwIsFloat(y.k) && fwIsSigned(x.k) != fwIsSigned(y.k) && (x.k == FW_U64 || y.k == FW_U64))
+			k = x.k;
 		mixed = !widened;
 	} else if (varAdopt)
 		mixed = true;

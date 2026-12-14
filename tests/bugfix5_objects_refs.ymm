@@ -16,8 +16,9 @@ define function main(): {
    let y = 1
    let ry = @y
    delete y
-   ry = 2
-   println(ry, typeof(y))
+   try: { ry = 2 } catch ReferenceError do: { println("write through a deleted variable: ReferenceError") }
+   try: { println(ry) } catch ReferenceError do: { println("read of a deleted variable: ReferenceError") }
+   println(typeof(y))
    let m = [1, 2, 3]
    let rm = @m[1]
    m.extend([4])

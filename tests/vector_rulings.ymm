@@ -1,0 +1,42 @@
+~ ruling 11 (2026-12-14): `:=` shares a vector like other objects; `vector / n` is a float vector; `<1, 2.5>` holds floats; 2D cross is a float; an int element that outgrows 64 bits raises OverflowError
+import Vector
+define function main(): {
+   let v1 = <1, 2, 3>
+   let v2 := v1
+   v2[0] = 9
+   println(v1, v2, v1 === v2)
+   let v3 = v1
+   v3[1] = 8
+   println(v1, v3)
+   let l1 = [1, 2]
+   let l2 := l1
+   l2.append(3)
+   println(l1, l2)
+   let v4: vector[int] = v1
+   v4[2] = 7
+   println(v1, v4)
+
+   println(<1, 2.5>, <1, 2.5>[0], typeof(<1, 2.5>[0]), <1, 2, 3>[0], typeof(<1, 2, 3>[0]))
+   println(vector(1, 2.5), vector(1, 2), <2.5, 1> + <1, 1>)
+   let d = <1, 2, 3> / 2
+   println(d, typeof(d[0]), <2, 4> / 2, (<2, 4> / 2)[0])
+   println(<1, 2> * 1.5, <1, 2> * 2, 2 * <1, 2>, <1, 2> + <0.5, 0.5>)
+
+   println(<1, 2>.cross(<3, 4>), typeof(<1, 2>.cross(<3, 4>)), <1.5, 2>.cross(<3, 4>))
+   println(<1, 2, 3>.cross(<4, 5, 6>), <1, 0, 0>.cross(<0, 1, 0>))
+
+   let big = <9223372036854775807, 1>
+   try: { println(big + big) } catch OverflowError do: { println("OverflowError add") }
+   try: { println(big * 2) } catch OverflowError do: { println("OverflowError scalar") }
+   try: { println(big + <1, 1>) } catch OverflowError do: { println("OverflowError add one") }
+   try: { println(<-9223372036854775807 - 1, 1> - <1, 0>) } catch OverflowError do: { println("OverflowError sub") }
+   try: { println(-<-9223372036854775807 - 1, 1>) } catch OverflowError do: { println("OverflowError negate") }
+   try: { println(<9223372036854775807, 0, 0>.cross(<0, 3, 0>)) } catch OverflowError do: { println("OverflowError cross") }
+   try: { println(<2 ** 70, 1>) } catch OverflowError do: { println("OverflowError literal") }
+   try: {
+      let u = <9223372036854775807, 1>
+      u[0] += 1
+      println(u)
+   } catch OverflowError do: { println("OverflowError element") }
+   println(big * 0.5, big.dot(<2, 2>), <9223372036854775807, 1> - <1, 1>)
+}

@@ -358,14 +358,29 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 				 let->value->type != ExprType::LAMBDA &&
 				 let->value->type != ExprType::NUMBER &&
 				 let->value->type != ExprType::BOOL) {
-				emitByte(OpCode::OP_SHALLOW_COPY, let->line, let->col);
+				// `let v2 := v1`: a vector is shared like any other object (ruling 11, 2026-12-14); the other types copy as for `=`
+				emitByte(let->isLocked && !let->spec ? OpCode::OP_BIND_ALIAS : OpCode::OP_SHALLOW_COPY, let->line, let->col);
 			}
 		} else if (let->spec && compileSpecDefault(let->spec.get(), let->line, let->col))
 			hasDefault = true; // `let b: int(5)`: the declared default is the value
 		else
 			emitByte(OpCode::OP_NOTYPE, let->line, let->col);
-		if (let->spec && (let->value || hasDefault))
-			emitTypeCheck(let->spec, let->name, let->line, let->col);
+		if (let->spec && (let->value || hasDefault)) {
+			std::shared_ptr<TypeSpec> checkSpec = let->spec;
+			// ruling 14: `let x: uint8 = n` with n a plain int variable warns at run time (strict mode refuses it)
+			bool fixedTarget = checkSpec->base == ValueType::FIXED;
+			for (auto &alt : checkSpec->alts)
+				fixedTarget = fixedTarget || alt->base == ValueType::FIXED;
+			if (fixedTarget && let->value && !hasDefault && let->value->type != ExprType::NUMBER &&
+				 !(let->value->type == ExprType::BINARY && static_cast<BinExpr *>(let->value)->unary && static_cast<BinExpr *>(let->value)->right->type == ExprType::NUMBER)) {
+				Value folded;
+				if (!tryExtractConstant(let->value, folded)) {
+					checkSpec = std::make_shared<TypeSpec>(*let->spec);
+					checkSpec->warnPlain = true;
+				}
+			}
+			emitTypeCheck(checkSpec, let->name, let->line, let->col);
+		}
 		// `let a: int()` without a value: the declared type is enforced on assignment, so the first assignment may set it
 		const bool lockNow = let->isLocked && (let->value || hasDefault || !let->spec);
 		if (scopeDepth > 0) {
@@ -1343,6 +1358,12 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 		emitByte(OpCode::OP_SKIP_ITER, s->line, s->col);
 		int slot = loopStack.back().iteratorSlot;
 		chunk->write((uint8_t)slot, s->line, s->col);
+		{ // ruling 8: the round ends like `continue`; OP_SKIP_ITER moved the counter by n - 1
+			ContinueStmt cont;
+			cont.line = s->line;
+			cont.col = s->col;
+			compileStmt(&cont);
+		}
 		break;
 	}
 	default:

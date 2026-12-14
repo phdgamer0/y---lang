@@ -1,0 +1,36 @@
+warning[W0044 never-changed]: 'ok' is never changed
+ --> bad_fixed_plain_let.Y:5:8
+  |
+5 |    let ok: uint8 = 200
+  |        ^^ only read
+  = help: a variable that is only read can be `let const ok = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const ok`
+5 ~    let const ok: uint8 = 200
+
+warning[W0044 never-changed]: 'bad' is never changed
+ --> bad_fixed_plain_let.Y:6:8
+  |
+6 |    let bad: uint8 = n
+  |        ^^^ only read
+  = help: a variable that is only read can be `let const bad = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const bad`
+6 ~    let const bad: uint8 = n
+
+error[S0017 type-mismatch]: cannot initialise 'bad': found int, expected uint8
+ --> bad_fixed_plain_let.Y:6:21
+  |
+6 |    let bad: uint8 = n
+  |                     ^ int
+  = help: the only implicit conversion is int to float (and int to bigint)
+
+warning[W0044 never-changed]: 'good' is never changed
+ --> bad_fixed_plain_let.Y:7:8
+  |
+7 |    let good: uint8 = uint8(n)
+  |        ^^^^ only read
+  = help: a variable that is only read can be `let const good = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const good`
+7 ~    let const good: uint8 = uint8(n)
+
+error: could not compile bad_fixed_plain_let.Y (1 error, 3 warnings)
+rc=1

@@ -1,0 +1,44 @@
+warning[W0044 never-changed]: 'x' is never changed
+ --> is_type_call.Y:3:8
+  |
+3 |    let x = 3
+  |        ^ only read
+  = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const x`
+3 ~    let const x = 3
+
+warning[W0044 never-changed]: 'f' is never changed
+ --> is_type_call.Y:4:8
+  |
+4 |    let f = 2.5
+  |        ^ only read
+  = help: a variable that is only read can be `let const f = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const f`
+4 ~    let const f = 2.5
+
+warning[W0044 never-changed]: 's' is never changed
+ --> is_type_call.Y:5:8
+  |
+5 |    let s = "a"
+  |        ^ only read
+  = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const s`
+5 ~    let const s = "a"
+
+warning[W0044 never-changed]: 'l' is never changed
+ --> is_type_call.Y:6:8
+  |
+6 |    let l = [1]
+  |        ^ only read
+  = help: a variable that is only read can be `let const l = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const l`
+6 ~    let const l = [1]
+
+warning: is_type_call.Y (4 warnings)
+true true false false true true true true false
+false true true true false true true
+false true true false true true
+false true true true
+true true
+Program finished successfully in X seconds with code 0
+rc=0

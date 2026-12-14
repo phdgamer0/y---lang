@@ -1,4 +1,4 @@
-~ `delete g` on a global kills the references made to it inside functions: a later value of the same name is not seen through them, a write through them is dropped
+~ `delete g` on a global kills the references made to it inside functions: a later value of the same name is not seen through them; reading or writing a dead reference is a ReferenceError (ruling 4, 2026-12-14)
 let g = 1
 let h = 10
 define function main(): {
@@ -6,11 +6,12 @@ define function main(): {
    let keep = [@g]
    println(r, keep)
    delete g
-   println(r, keep)
+   try: { println(r) } catch ReferenceError do: { println("r: ReferenceError") }
+   try: { println(keep) } catch ReferenceError do: { println("keep: ReferenceError") }
    g = 77
-   println(g, r, keep)
-   r = 5
-   keep[0] = 6
+   try: { println(g, r) } catch ReferenceError do: { println(g, "r: ReferenceError") }
+   try: { r = 5 } catch ReferenceError do: { println("write r: ReferenceError") }
+   try: { keep[0] = 6 } catch ReferenceError do: { println("write keep: ReferenceError") }
    println(g)
    let r2 = @g
    r2 = 8

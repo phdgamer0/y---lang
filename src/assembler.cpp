@@ -9,7 +9,7 @@ std::string opToMnemonic(OpCode op) {
 OpCode mnemonicToOp(const std::string &mn) {
 	static const std::unordered_map<std::string, OpCode> table = [] {
 		std::unordered_map<std::string, OpCode> t;
-		for (int i = 0; i <= (int)OpCode::OP_JUMP_IF_NOT_OBJECT; i++)
+		for (int i = 0; i <= (int)OpCode::OP_BIND_ALIAS; i++)
 			t[opToMnemonic((OpCode)i)] = (OpCode)i;
 		return t;
 	}();
@@ -877,7 +877,7 @@ static void checkFlow(Chunk *c, int initDepth) {
 		case OpCode::OP_JUMP_IF_NOT_LT:
 			slotAt = (int)i + 1;
 			break;
-		case OpCode::OP_DEEP_COPY: case OpCode::OP_SHALLOW_COPY: case OpCode::OP_REF_PROPERTY: case OpCode::OP_DELETE:
+		case OpCode::OP_DEEP_COPY: case OpCode::OP_SHALLOW_COPY: case OpCode::OP_BIND_ALIAS: case OpCode::OP_REF_PROPERTY: case OpCode::OP_DELETE:
 		case OpCode::OP_NOT: case OpCode::OP_NEGATE: case OpCode::OP_BITWISE_NOT: case OpCode::OP_GET_PROPERTY:
 		case OpCode::OP_INC_PROPERTY: case OpCode::OP_LIST_TO_TUPLE: case OpCode::OP_LIST_TO_VECTOR: case OpCode::OP_TO_STREAM:
 			pops = pushes = 1;
@@ -1054,7 +1054,7 @@ static void verifyOne(Chunk *c, std::vector<Chunk *> &seen, int depth, int initD
 	if (c->lines.size() != code.size() || c->columns.size() != code.size())
 		throw std::runtime_error("corrupt bytecode: line table does not match the code");
 	for (size_t i = 0; i < code.size();) {
-		if (code[i] > (uint8_t)OpCode::OP_JUMP_IF_NOT_OBJECT)
+		if (code[i] > (uint8_t)OpCode::OP_BIND_ALIAS)
 			bad(i, "unknown instruction " + std::to_string((int)code[i]));
 		OpCode op = (OpCode)code[i];
 		size_t n = operandBytes(code, i);

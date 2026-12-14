@@ -149,6 +149,7 @@ struct TypeSpec {
 	string className; // base is INSTANCE: only instances of this class (or a subclass) fit
 	// `function[(int, str) -> int]` (strict files): the signature of a function value. The VM ignores it (a plain `function`).
 	bool hasSig = false;
+	bool warnPlain = false; // a typed `let` of a fixed-width type whose value is not a literal: a plain int or float stored in it warns (ruling 14, 2026-12-14); not stored in .ymc/.yb
 	vector<std::shared_ptr<TypeSpec>> fnParams;
 	std::shared_ptr<TypeSpec> fnRet;
 	bool isPlain() const { return alts.empty() && args.empty() && className.empty() && !hasSig && fw == 0; } // fits the old single ValueType (+ @/const flags)

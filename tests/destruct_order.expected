@@ -1,0 +1,300 @@
+warning[W0001 unused-variable]: 'a' is never read
+  --> destruct_order.Y:20:8
+   |
+20 |    let a = D("a")
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_a`
+20 ~    let _a = D("a")
+
+warning[W0001 unused-variable]: 'b' is never read
+  --> destruct_order.Y:21:8
+   |
+21 |    let b = D("b")
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_b`
+21 ~    let _b = D("b")
+
+warning[W0001 unused-variable]: 'c' is never read
+  --> destruct_order.Y:22:8
+   |
+22 |    let c = D("c")
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_c`
+22 ~    let _c = D("c")
+
+warning[W0001 unused-variable]: 'a' is never read
+  --> destruct_order.Y:27:8
+   |
+27 |    let a = D("a")
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_a`
+27 ~    let _a = D("a")
+
+warning[W0009 constant-condition]: this if condition is always true
+  --> destruct_order.Y:28:7
+   |
+28 |    if true: {
+   |       ^^^^
+   = help: the condition does nothing; remove it and keep the body
+
+warning[W0001 unused-variable]: 'b' is never read
+  --> destruct_order.Y:29:11
+   |
+29 |       let b = D("b")
+   |           ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_b`
+29 ~       let _b = D("b")
+
+warning[W0001 unused-variable]: 'c' is never read
+  --> destruct_order.Y:30:11
+   |
+30 |       let c = D("c")
+   |           ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_c`
+30 ~       let _c = D("c")
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> destruct_order.Y:37:8
+   |
+37 |    for i in range(2) do: {
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+37 ~    for const i in range(2) do: {
+
+warning[W0001 unused-variable]: 't' is never read
+  --> destruct_order.Y:38:11
+   |
+38 |       let t = D("t" + string(i))
+   |           ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_t`
+38 ~       let _t = D("t" + string(i))
+
+warning[W0001 unused-variable]: 'u' is never read
+  --> destruct_order.Y:39:11
+   |
+39 |       let u = D("u" + string(i))
+   |           ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_u`
+39 ~       let _u = D("u" + string(i))
+
+warning[W0001 unused-variable]: 'x' is never read
+  --> destruct_order.Y:46:8
+   |
+46 |    let x = D("x1")
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+
+warning[W0001 unused-variable]: 'z' is never read
+  --> destruct_order.Y:50:8
+   |
+50 |    let z = y
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+
+warning[W0024 unused-parameter]: parameter 'p' is never read
+  --> destruct_order.Y:56:22
+   |
+56 | define function args(p, q): { println("in args") }
+   |                      ^
+   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'q' is never read
+  --> destruct_order.Y:56:25
+   |
+56 | define function args(p, q): { println("in args") }
+   |                         ^
+   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0003 shadowed-builtin]: 'list' hides the built-in of the same name
+  --> destruct_order.Y:59:8
+   |
+59 |    let list = [D("l1"), D("l2"), D("l3")]
+   |        ^^^^
+   = help: rename it; while it exists, calls to the built-in 'list' reach this variable instead
+
+warning[W0001 unused-variable]: 'list' is never read
+  --> destruct_order.Y:59:8
+   |
+59 |    let list = [D("l1"), D("l2"), D("l3")]
+   |        ^^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_list`
+59 ~    let _list = [D("l1"), D("l2"), D("l3")]
+
+warning[W0001 unused-variable]: 'h' is never read
+  --> destruct_order.Y:60:8
+   |
+60 |    let h = Holder("h")
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_h`
+60 ~    let _h = Holder("h")
+
+warning[W0001 unused-variable]: 'r' is never read
+  --> destruct_order.Y:61:8
+   |
+61 |    let r = make("r")
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_r`
+61 ~    let _r = make("r")
+
+warning[W0001 unused-variable]: 'a' is never read
+  --> destruct_order.Y:69:8
+   |
+69 |    let a = D("ta")
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_a`
+69 ~    let _a = D("ta")
+
+warning[W0001 unused-variable]: 'b' is never read
+  --> destruct_order.Y:70:8
+   |
+70 |    let b = D("tb")
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_b`
+70 ~    let _b = D("tb")
+
+warning[W0044 never-changed]: 'flag' is never changed
+  --> destruct_order.Y:73:23
+   |
+73 | define function early(flag): {
+   |                       ^^^^ only read
+   = help: write `const flag` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const flag`
+73 ~ define function early(const flag): {
+
+warning[W0001 unused-variable]: 'a' is never read
+  --> destruct_order.Y:74:8
+   |
+74 |    let a = D("ea")
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_a`
+74 ~    let _a = D("ea")
+
+warning[W0001 unused-variable]: 'b' is never read
+  --> destruct_order.Y:76:11
+   |
+76 |       let b = D("eb")
+   |           ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_b`
+76 ~       let _b = D("eb")
+
+warning[W0001 unused-variable]: 'c' is never read
+  --> destruct_order.Y:79:8
+   |
+79 |    let c = D("ec")
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_c`
+79 ~    let _c = D("ec")
+
+warning[W0001 unused-variable]: 'k' is never read
+   --> destruct_order.Y:100:8
+    |
+100 |    let k = [h]
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_k`
+100 ~    let _k = [h]
+
+warning[W0001 unused-variable]: 'g1' is never read
+   --> destruct_order.Y:112:8
+    |
+112 |    let g1 = D("main1")
+    |        ^^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_g1`
+112 ~    let _g1 = D("main1")
+
+warning[W0001 unused-variable]: 'g2' is never read
+   --> destruct_order.Y:113:8
+    |
+113 |    let g2 = D("main2")
+    |        ^^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_g2`
+113 ~    let _g2 = D("main2")
+
+warning: destruct_order.Y (27 warnings)
+locals
+end of locals
+  ~ c
+  ~ b
+  ~ a
+blocks
+end of block
+  ~ c
+  ~ b
+after block
+  ~ a
+loop
+body 0
+  ~ u0
+  ~ t0
+body 1
+  ~ u1
+  ~ t1
+after loop
+reassign
+  ~ x1
+after reassign
+y cleared, z holds
+  ~ y1
+end reassign
+  ~ x2
+moves
+in args
+  ~ t2
+  ~ t1
+end moves
+  ~ r
+  ~Holder h
+  ~ hc
+  ~ hb
+  ~ ha
+  ~ l1
+  ~ l2
+  ~ l3
+unwind
+  ~ tb
+  ~ ta
+caught
+early
+  ~ eb
+  ~ ea
+1
+  ~ ec
+  ~ ea
+2
+shared
+s1 cleared
+s2 cleared, list holds
+  ~ s
+list replaced
+h reassigned
+end of more
+  ~ h1
+  ~ h2
+end main
+  ~ main2
+  ~ main1
+  ~ GL2
+  ~ GL1
+  ~ G2
+  ~ G1
+Program finished successfully in X seconds with code 0
+rc=0

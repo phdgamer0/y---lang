@@ -23,8 +23,7 @@ Defaults to code 0 when called with no arguments.
 list() Args()
 .TP
 \fBDESCRIPTION\fR
-Returns command-line arguments as a list of strings.
-The first element is the interpreter executable (argv[0]).
+Returns the script path followed by the user arguments, as a list of strings.
 .SS ProcessId
 .TP
 \fBSYNOPSIS\fR

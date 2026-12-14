@@ -26,9 +26,19 @@ warning[W0044 never-changed]: 'c' is never changed
 6 ~    let const c: int16 = -3
 
 warning: fixed_width_signmix.Y (3 warnings)
-RuntimeWarning: mixed number types in '+': uint8 and int8 computed as int16; write an explicit cast (strict mode requires one)
+warning[E0064 RuntimeWarning]: mixed number types in '+': uint8 and int8 computed as int16; write an explicit cast (strict mode requires one)
+ --> fixed_width_signmix.Y:3:23
+  |
+3 |    let a = uint8(200) + int8(5)
+  |                       ^
+
 205 int16
-RuntimeWarning: mixed number types in '*': uint16 and int16 computed as int32; write an explicit cast (strict mode requires one)
+warning[E0064 RuntimeWarning]: mixed number types in '*': uint16 and int16 computed as int32; write an explicit cast (strict mode requires one)
+ --> fixed_width_signmix.Y:7:14
+  |
+7 |    println(b * c)
+  |              ^
+
 -21
 Program finished successfully in X seconds with code 0
 rc=0

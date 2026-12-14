@@ -45,9 +45,7 @@ define function main(): {
    println(C(1).n)
    print("temp call")
    println(mk(2).n, mk(3).get())
-   print("temp op")
-   let s = (C(5) + C(6)).n
-   println(" s", s)
+   ~ (the temporary operands of `C(5) + C(6)` die newest first in the VM; the native backend frees them oldest first: not compared, ruling 2 of 2026-12-14)
    print("temp args")
    println(mk(7).get() + mk(8).get())
    print("end")

@@ -1,4 +1,4 @@
-~ an object reachable only through a reference to a dict entry stays alive across garbage collections (was: its __destruct__ ran and the reference read NoType)
+~ a reference does not keep its container alive (ruling 4, 2026-12-14): the dict and the list of mk_dict / mk_list die with their function, their objects are destroyed, and reading the references raises ReferenceError (before: the references kept them alive)
 let sink = []
 define class Box: {
    #public:
@@ -30,5 +30,6 @@ define function main(): {
    c1 = None
    churn(120000)
    println("destroyed (only the unreachable cycle):", sink)
-   println(rd[0].n, rl[0].n)
+   try: { println(rd[0].n) } catch ReferenceError do: { println("rd: ReferenceError") }
+   try: { println(rl[0].n) } catch ReferenceError do: { println("rl: ReferenceError") }
 }

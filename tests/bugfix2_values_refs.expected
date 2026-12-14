@@ -51,17 +51,27 @@ Cannot delete index 10: the list has 2 elements
 Cannot delete from a const list()
 Cannot delete an element of a tuple() (it cannot change)
 Cannot delete 'missing': P has no field 'missing'
-NoType
-NoType {"k" : 3, "j" : 2}
+dead dict reference: ReferenceError
+it stays dead when the key comes back: ReferenceError {"k" : 3, "j" : 2}
 [2, 4, 6]
 Cannot loop over the keys of a dictionary by reference
 {"k" : 13, "j" : 12}
 Key zz is not in the dictionary
 caught Using a value smaller than the length of the container might cause loss of data...
 [1, 2]
-DeprecationWarning: Using a value smaller than the length of the container might cause loss of data...
+warning[E0063 DeprecationWarning]: Using a value smaller than the length of the container might cause loss of data...
+  --> bugfix2_values_refs.Y:46:6
+   |
+46 |    l2.resize(2)
+   |      ^
+
 [1, 2]
-RuntimeWarning: reserve() has no effect: the container already has at least the requested capacity
+warning[E0064 RuntimeWarning]: reserve() has no effect: the container already has at least the requested capacity
+  --> bugfix2_values_refs.Y:48:6
+   |
+48 |    l2.reserve(1)
+   |      ^
+
 Argument 'a' given twice
 Argument 'a' given twice (by position and by keyword)
 Unknown keyword argument 'depth' for 'box'

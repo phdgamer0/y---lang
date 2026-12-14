@@ -141,6 +141,7 @@ struct ASTCleaner {
 // Runs the top-level code, then main() if the program defines one. Shared by .ymm, .ymc and .yb.
 static void runProgram(Chunk &chunk, VM &vm, const std::vector<std::string> &scriptArgs) {
 	auto start = std::chrono::steady_clock::now();
+	g_scriptArgs = scriptArgs;
 	// an error escaping the program still gets the survivors destroyed (the VM is still alive here)
 	struct CrashGuard {
 		~CrashGuard() {
@@ -687,6 +688,12 @@ int main(int argc, char *argv[]) {
 					if (ctor || (t.type == TokenType::NUMBER && Parser::hasFwSuffix(t.value)))
 						transpiler.unsupportedAt("fixed-width numbers (`" + t.value + "`: the native backends do not have int8 .. float64 yet)", t.line, t.col);
 				}
+			}
+			if (!nativeStrict) { // __copy__ / __ref__ run at every plain / @ binding (arguments, loop variables, stores) in the VM; the old native backend does not yet (ruling 3 of 2026-12-14)
+				std::vector<Token> toks = tokenize(code);
+				for (const Token &t : toks)
+					if (t.type == TokenType::IDENTIFIER && (t.value == "__copy__" || t.value == "__ref__"))
+						transpiler.unsupportedAt("`" + t.value + "` (the native backends do not run the binding hooks at every argument, loop variable and store yet)", t.line, t.col);
 			}
 			if (!nativeStrict) onBigStack([&] {
 				transpiler.prePass(program);

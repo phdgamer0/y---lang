@@ -107,17 +107,17 @@ warning[W0044 never-changed]: 'x' is never changed
 69 ~     for const x in (7, 8, 9, 10) do: {
 
 warning: s25_skip_computed.Y (12 warnings)
-a c e 
+a b c d e f 
 a a a b c 
 a b c a b c passes: 6
 h 
 1 
-1 5 4 8 
-0 2 3 5 6 8 9 
-20 14 8 2 
-3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 
+1 5 3 7 
+0 1 0 1 0 1 0 1 0 1 0 1 0 
+20 17 14 11 8 5 2 
+3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 
 1 skip amount is too large (it must fit a 64-bit int)
 
-7 9 
+7 8 9 10 
 Program finished successfully in X seconds with code 0
 rc=0

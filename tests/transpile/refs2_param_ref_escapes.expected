@@ -1,6 +1,10 @@
-6 [NoType, 6]
-[NoType, NoType]
-[NoType, NoType]
-[NoType, NoType, NoType, NoType] 4
-Program finished successfully in X seconds with code 0
-rc=0
+E
+error[E0036 ReferenceError]: the reference is dead: the element, field, key or variable it pointed to no longer exists
+  --> refs2_param_ref_escapes.Y:11:4  in main()
+   |
+11 |    println(refs)
+   |    ^^^^^^^
+   = note: ReferenceError (code -3130000): a reference cannot be used
+
+Program crashed: error code -3130000, process exit status 1
+rc=1

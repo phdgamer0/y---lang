@@ -82,8 +82,8 @@ struct TryReg {
 	TryReg(const TryReg &) = delete;
 };
 void warn_or_raise(const char *type, const std::string &msg, int line, int col);
-// LT1: a Warning of a built-in method that no catch of the program can take (the emitter checks): the VM's plain line on stderr (colour on a terminal), execution goes on
-void warn_plain(const char *type, const std::string &msg);
+// a Warning of a built-in method that no catch of the program can take (the emitter checks): rendered like any warning on stderr, execution goes on
+void warn_plain(const char *type, const std::string &msg, int line, int col);
 // `l.resize(n)` of a typed list of scalars (the VM's checks in its order; spec is the list's type as the VM words it, `list()[int()]`)
 template <class V> void list_resize(V &v, i64 n, const char *spec, int line, int col) {
 	if (n < 0) raise("ValueError", "resize() size cannot be negative", line, col);
@@ -91,7 +91,7 @@ template <class V> void list_resize(V &v, i64 n, const char *spec, int line, int
 	if ((unsigned long long)n > v.size()) raise("TypeError", std::string("resize() cannot grow a typed list: the new slots would hold NoType, which ") + spec + " does not allow", line, col);
 	bool shrinks = (unsigned long long)n < v.size();
 	v.resize((size_t)n);
-	if (shrinks) warn_plain("DeprecationWarning", "Using a value smaller than the length of the container might cause loss of data...");
+	if (shrinks) warn_plain("DeprecationWarning", "Using a value smaller than the length of the container might cause loss of data...", line, col);
 }
 // objects.cpp instanceText: more than 100 nested conversions of an object to text raise this RecursionError
 extern thread_local int disp_depth;
@@ -981,6 +981,7 @@ template <class... T> inline std::string dfmt(const std::tuple<T...> &t) { // a 
 // `skip n` in a loop over an indexed value: ii is the element just run, the VM counter is ii + 1; below 0 it restarts at the first element, above it saturates
 // the same for a range loop: ii is the value just run, the VM counter is the number of elements consumed
 inline void skip_rng(long long &ii, long long ia, long long is, long long n) {
+	if (__builtin_sub_overflow(n, 1LL, &n)) n = LLONG_MIN; // `skip n` ends the round (a `continue` follows) and skips n - 1 more
 	long long c = (ii - ia) / is + 1;
 	if (__builtin_add_overflow(c, n, &c)) c = n > 0 ? LLONG_MAX - 1 : LLONG_MIN;
 	else if (c == LLONG_MAX) c = LLONG_MAX - 1;
@@ -990,6 +991,7 @@ inline void skip_rng(long long &ii, long long ia, long long is, long long n) {
 	else if (__builtin_mul_overflow(is, c - 1, &d) || __builtin_add_overflow(ia, d, &ii)) ii = is > 0 ? LLONG_MAX / 2 : LLONG_MIN / 2; // far beyond any bound
 }
 inline void skip_idx(size_t &ii, long long n) {
+	if (__builtin_sub_overflow(n, 1LL, &n)) n = LLONG_MIN; // `skip n` ends the round (a `continue` follows) and skips n - 1 more
 	long long c = (long long)ii + 1;
 	if (__builtin_add_overflow(c, n, &c)) c = n > 0 ? LLONG_MAX - 1 : LLONG_MIN;
 	else if (c == LLONG_MAX) c = LLONG_MAX - 1;

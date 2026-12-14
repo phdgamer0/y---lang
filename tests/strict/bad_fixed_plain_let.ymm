@@ -1,0 +1,9 @@
+#mode=strict
+~ ruling 14 (2026-12-14): a plain int variable does not become a uint8 without a cast (the VM warns on the same line)
+define function main() -> None: {
+   let n: int = 200
+   let ok: uint8 = 200
+   let bad: uint8 = n
+   let good: uint8 = uint8(n)
+   println(ok, bad, good)
+}

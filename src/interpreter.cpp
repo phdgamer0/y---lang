@@ -2779,6 +2779,21 @@ Value Interpreter::nativePrint(const vector<Value> &args, int l, int c, bool new
 			runMagic(v, "__display__", res);
 		return res;
 	};
+	// a container or object may hold a dead reference (ReferenceError while it is shown): build the text first so nothing half-printed is left behind
+	bool buffer = false;
+	for (const Value &a : args)
+		buffer = buffer || a.type == ValueType::LIST || a.type == ValueType::DICT || a.type == ValueType::SET || a.type == ValueType::TUPLE || a.type == ValueType::VECTOR || a.type == ValueType::REFERENCE;
+	std::ostringstream captured;
+	std::streambuf *realBuf = nullptr;
+	if (buffer)
+		realBuf = std::cout.rdbuf(captured.rdbuf());
+	struct Restore {
+		std::streambuf *b;
+		~Restore() {
+			if (b)
+				std::cout.rdbuf(b);
+		}
+	} restore{realBuf};
 	for (size_t i = 0; i < args.size(); i++) {
 		std::unordered_set<const HeapObject *> seen;
 		std::string output;
@@ -2791,5 +2806,10 @@ Value Interpreter::nativePrint(const vector<Value> &args, int l, int c, bool new
 	}
 	if (newline)
 		std::cout << "\n";
+	if (buffer) {
+		std::cout.rdbuf(realBuf);
+		restore.b = nullptr;
+		std::cout << captured.str();
+	}
 	return Value::None();
 }

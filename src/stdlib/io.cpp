@@ -282,6 +282,13 @@ void Interpreter::registerIoModules() {
 		}, "?code:i");
 		define("Args", [](const vector<Value> &args, int l, int c) {
 			vector<Value> argsList;
+			// ruling 5 (2026-12-14): [script path, user arguments...]; the interpreter's own name and flags are not part of it
+			if (!g_scriptArgs.empty()) {
+				for (size_t i = 1; i < g_scriptArgs.size(); i++)
+					argsList.push_back(Value::String(g_scriptArgs[i]));
+				return Value::List(argsList);
+			}
+			// a native program has no script: the raw command line (executable first) until a later stage unifies it
 #ifdef _WIN32
 			int nArgs;
 			LPWSTR *szArglist = CommandLineToArgvW(GetCommandLineW(), &nArgs);

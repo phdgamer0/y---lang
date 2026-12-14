@@ -8,10 +8,10 @@ warning[W0044 never-changed]: 'e' is never changed
 14 ~    let const e : vector[float] = <>
 
 warning: lt3_vector_lib.Y (1 warning)
-<1.5, 2, 3> 3 vector 3
-<0.0, 0.0, 0.0> <1.5, 2> <1, 2> <1.0, 2.0>
+<1.5, 2.0, 3.0> 3 vector 3
+<0.0, 0.0, 0.0> <1.5, 2.0> <1, 2> <1.0, 2.0>
 <1, 9, 3> <2, 10, 4> 9.539392014169456
-<1, 2.5> 2 false true
+<1.0, 2.5> 2 false true
 <> 0 false
 <0.6, 0.8>
 <10, 20, 30>

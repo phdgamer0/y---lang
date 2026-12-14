@@ -1,4 +1,4 @@
-~ `+=` on a static string read through a subclass or an instance must not change the parent's string
+~ `+=` on a static string through a subclass must not change the parent's string; through an instance it writes the class-wide field (ruling 6, 2026-12-14)
 define class K0: { #public: let obj.t = "b" #protected: #private: }
 define class K1: inherits K0: { #public: #protected: #private: }
 define class K2: inherits K0: { #public: #protected: #private: }

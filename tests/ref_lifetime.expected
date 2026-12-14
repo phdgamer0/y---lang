@@ -25,12 +25,13 @@ warning[W0001 unused-variable]: 'reuse' is never read
 
 warning: ref_lifetime.Y (3 warnings)
 [alive, 7]
-[NoType, NoType]
-NoType
-NoType
+r: ReferenceError
+r[0]: ReferenceError
+q: ReferenceError
+write q: ReferenceError
 [1, 2]
 2
 [42]
-[NoType]
+keep: ReferenceError
 Program finished successfully in X seconds with code 0
 rc=0

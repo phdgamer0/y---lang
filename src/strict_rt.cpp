@@ -120,10 +120,12 @@ void warn_or_raise(const char *type, const std::string &msg, int line, int col) 
 	std::cout.flush();
 	renderDiagnostic(std::cerr, toDiagnostic(le, true), "", gCurFile ? gCurFile : "program.ymm");
 }
-void warn_plain(const char *type, const std::string &msg) {
+void warn_plain(const char *type, const std::string &msg, int line, int col) {
+	// ruling 13: the diagnostic renderer, like every other run-time warning
+	LangError le = makeError(type, msg, line, col);
+	if (gCurFile) le.file = gCurFile;
 	std::cout.flush();
-	bool color = isatty(fileno(stderr)) && !std::getenv("NO_COLOR");
-	std::cerr << (color ? "\033[1;36m" : "") << type << ": " << msg << (color ? "\033[0m\n" : "\n");
+	renderDiagnostic(std::cerr, toDiagnostic(le, true), "", gCurFile ? gCurFile : "program.ymm");
 }
 [[noreturn]] void raise_none_get(const char *name, int line, int col) { raise("AttributeError", std::string("Cannot read property '") + name + "' of None", line, col); }
 [[noreturn]] void raise_none_call(const char *name, int line, int col) { raise("AttributeError", std::string("None() has no method '") + name + "'", line, col); }
@@ -440,10 +442,12 @@ bool slice_bounds(I a, I b, bool inclusive, I c, size_t n, long long &lo, long l
 	step = c.v;
 	if (step == 0) raise("ValueError", "range step must not be zero", line, col);
 	bool valid = step > 0 ? (inclusive ? start <= end : start < end) : (inclusive ? start >= end : start > end);
-	if (!valid) return false;
-	if (step < 0) raise("IndexError", "A range used as an index must be a non-empty integer range with a positive step", line, col);
+	if (!valid && step < 0) return false;
+	if (valid && step < 0) raise("IndexError", "A range used as an index must be a non-empty integer range with a positive step", line, col);
+	// ruling 10 (2026-12-14): the bounds are slice bounds, a negative one counts from the back; a range that runs backwards selects nothing
 	hi = end + (inclusive ? 1 : 0);
 	lo = start;
+	if (inclusive && end == -1) hi = len; // `a[1...-1]` reaches the last element
 	if (lo < 0) lo += len;
 	if (hi < 0) hi += len;
 	if (lo < 0) lo = 0;
@@ -882,7 +886,7 @@ bool tl_has(const V &x, const V &t) { // OP_IS_IN on a tuple
 bool vec_has(const V &x, const Vec &v) { // OP_IS_IN on a vector
 	const Value &lhs = *vp(x);
 	for (const auto &item : vo(v.v)->elements)
-		if (item.strictEquals(lhs) || (item.isNumber() && lhs.isNumber() && numExactEqual(item, lhs))) return true;
+		if (item.strictEquals(lhs)) return true;
 	return false;
 }
 V vec_vcall(int tok, const V &a, const V &b, int line, int col) {

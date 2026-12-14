@@ -25,6 +25,15 @@ warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
   = suggestion: compare the values with `===`
 5 ~    println(r[0] == 1, r[0] == 2, r[0] === 0, r[0] === 1)
 
+warning[W0044 never-changed]: 'd' is never changed
+ --> refs2_typeof_dead_in_list.Y:6:8
+  |
+6 |    let d = r[0]
+  |        ^ only read
+  = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const d`
+6 ~    let const d = r[0]
+
 warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
  --> refs2_typeof_dead_in_list.Y:8:14
   |
@@ -43,16 +52,13 @@ warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
   = suggestion: compare the values with `===`
 8 ~    println(d == None, d === None, d + 5, d === 1)
 
-warning: refs2_typeof_dead_in_list.Y (5 warnings)
-NoType
-false false true false
-NoType NoType NoType
-error[E0017 TypeError]: Unsupported operand types for +: NoType and int()
- --> refs2_typeof_dead_in_list.Y:8:37  in main()
+warning: refs2_typeof_dead_in_list.Y (6 warnings)
+error[E0036 ReferenceError]: the reference is dead: the element, field, key or variable it pointed to no longer exists
+ --> refs2_typeof_dead_in_list.Y:4:4  in main()
   |
-8 |    println(d == None, d === None, d + 5, d == 1)
-  |                                     ^
-  = note: TypeError (code -3030000): a value has the wrong type for the operation
+4 |    println(r[0])
+  |    ^^^^^^^
+  = note: ReferenceError (code -3130000): a reference cannot be used
 
-Program crashed: error code -3030000, process exit status 1
+Program crashed: error code -3130000, process exit status 1
 rc=1

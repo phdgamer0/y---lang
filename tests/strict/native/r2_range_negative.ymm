@@ -1,0 +1,7 @@
+#mode=strict
+~ ruling 10 (2026-12-14): a range index is a slice, a negative bound counts from the back
+define function main() -> None: {
+   let const xs: list[int] = [0, 1, 2, 3, 4, 5]
+   println(xs[1..-1], xs[0..-2], xs[1...-1], xs[-4..-1], xs[3..1], xs[0...-1])
+   println("abcdef"[1..-1], "abcdef"[2...-2])
+}

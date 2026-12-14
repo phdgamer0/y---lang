@@ -35,7 +35,8 @@ warning[W0044 never-changed]: 'rl' is never changed
 27 ~    let const rl = mk_list()
 
 warning: gc_dict_ref_alive.Y (4 warnings)
-destroyed (only the unreachable cycle): [7]
-1 3
+destroyed (only the unreachable cycle): [1, 3, 7]
+rd: ReferenceError
+rl: ReferenceError
 Program finished successfully in X seconds with code 0
 rc=0

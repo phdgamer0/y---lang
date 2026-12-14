@@ -831,6 +831,12 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 		}
 		int loopId = loopStack.back().first;
 		output += "    __y_skip(_iter_idx_" + std::to_string(loopId) + ", __y_val(" + transpileExpr(sk->count) + "));\n";
+		{
+			ContinueStmt cont; // ruling 8: `skip n` ends the round like `continue`
+			cont.line = s->line;
+			cont.col = s->col;
+			transpileStmt(&cont);
+		}
 		break;
 	}
 

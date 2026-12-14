@@ -19,6 +19,7 @@ define function main() -> None: {
    f.rewind()
    let const text: str = f.read()
    println(length(text))
+   f.rewind()
    println(Regex.find_all("[a-z]+", f))
    println(Regex.match("\\d+", "123"), Regex.search("(\\w+)@(\\w+)", "x user@host y"))
    println(Regex.replace("(\\w+) (\\w+)", "hello world", "$2 $1"))

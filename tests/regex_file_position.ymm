@@ -1,0 +1,36 @@
+~ ruling 15 (2026-12-14): Regex.*(pattern, file) reads from the file handle's current position, like read()
+import FileStream
+import Os
+import Regex
+
+define function main(): {
+   let dir = "regex_pos_work"
+   if Os.Exists(".", dir): { Os.RmDir(dir, true) }
+   Os.MkDir(dir)
+   Os.Make(dir, "a.txt")
+   let p = dir + "/a.txt"
+   let f = FileStream.open(p)
+   f.write("one 1\ntwo 22\nthree 333\n")
+   ~ the position is at the end after the write: nothing left to match
+   println(Regex.find_all("[0-9]+", f))
+   f.rewind()
+   println(Regex.find_all("[0-9]+", f))
+   ~ the first call consumed the rest of the file
+   println(Regex.find_all("[0-9]+", f))
+   f.rewind()
+   println(Regex.search("[a-z]+", f), Regex.search("[a-z]+", f))
+   ~ from the middle of the file
+   f.rewind()
+   f.seek(6)
+   println(Regex.find_all("[0-9]+", f))
+   f.rewind()
+   f.seek(6)
+   println(Regex.replace("two", f, "2"))
+   f.rewind()
+   println(Regex.replace("two", f, "2"))
+   f.close()
+   let w = FileStream.open(p, FileStream.Direction.WRITE)
+   try: { Regex.match("x", w) } catch PermissionError as e do: { println("PermissionError") }
+   w.close()
+   Os.RmDir(dir, true)
+}

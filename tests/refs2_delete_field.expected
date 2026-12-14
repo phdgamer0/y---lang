@@ -1,7 +1,8 @@
+rf: ReferenceError
+write rf: ReferenceError
 NoType
-NoType NoType
 7 7
-NoType
-NoType
+r2: ReferenceError
+write r2: ReferenceError
 Program finished successfully in X seconds with code 0
 rc=0

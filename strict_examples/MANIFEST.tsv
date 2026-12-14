@@ -2327,7 +2327,7 @@ book/ch07/v03.ymm	strict	yes
 book/ch07/v04.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (A for loop takes at most 7 loop variables)
 book/ch07/w01.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'x' of 'describe' has no type [the traced run saw: float, int, list[int], str]
 book/ch07/w02.ymm	strict	yes	
-book/ch07/w03.ymm	strict	no	`is` on this type at 4:25
+book/ch07/w03.ymm	strict	yes	
 book/ch07/while_basic.ymm	strict	yes	
 book/ch07/while_continue.ymm	strict	yes	
 book/ch07/while_halve.ymm	strict	yes	
@@ -3734,7 +3734,7 @@ book/ch15/p7/d/c01.ymm	dynamic-by-purpose	no	the program uses a member that does
 book/ch15/p7/d/c02.ymm	strict	yes	
 book/ch15/p7/d/c03.ymm	strict	no	magic method __delete__ at 5:9
 book/ch15/p7/d/c04.ymm	strict	no	variable type dict[str, tuple[int, int] | list[int]] at 5:5
-book/ch15/p7/d/c05.ymm	strict	no	skip with a count that is not an int at 5:20
+book/ch15/p7/d/c05.ymm	strict	yes	
 book/ch15/p7/d/c06.ymm	strict	no	list method sort on a list of objects at 12:7
 book/ch15/p7/d/c07.ymm	strict	yes	
 book/ch15/p7/d/c08.ymm	strict	yes	

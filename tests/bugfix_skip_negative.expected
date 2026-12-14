@@ -9,8 +9,6 @@ warning[W0044 never-changed]: 'v' is never changed
 
 warning: bugfix_skip_negative.Y (1 warning)
 1
-1
-1
 2
 3
 a 1

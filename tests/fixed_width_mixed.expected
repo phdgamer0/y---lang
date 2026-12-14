@@ -135,21 +135,61 @@ warning[W0044 never-changed]: 'ok' is never changed
 
 warning: fixed_width_mixed.Y (15 warnings)
 -- mixing kinds (a RuntimeWarning goes to stderr, once per distinct mix)
-RuntimeWarning: mixed number types in '+': uint8 and uint16 computed as uint16; write an explicit cast (strict mode requires one)
+warning[E0064 RuntimeWarning]: mixed number types in '+': uint8 and uint16 computed as uint16; write an explicit cast (strict mode requires one)
+ --> fixed_width_mixed.Y:4:23
+  |
+4 |    let a = uint8(200) + uint16(100)
+  |                       ^
+
 300 uint16
-RuntimeWarning: mixed number types in '+': int8 and int16 computed as int16; write an explicit cast (strict mode requires one)
+warning[E0064 RuntimeWarning]: mixed number types in '+': int8 and int16 computed as int16; write an explicit cast (strict mode requires one)
+ --> fixed_width_mixed.Y:6:22
+  |
+6 |    let b = int8(100) + int16(-500)
+  |                      ^
+
 -400 int16
-RuntimeWarning: mixed number types in '+': uint32 and uint16 computed as uint32; write an explicit cast (strict mode requires one)
+warning[E0064 RuntimeWarning]: mixed number types in '+': uint32 and uint16 computed as uint32; write an explicit cast (strict mode requires one)
+ --> fixed_width_mixed.Y:8:31
+  |
+8 |    let c = uint32(4000000000) + uint16(5)
+  |                               ^
+
 4000000005 uint32
-RuntimeWarning: mixed number types in '+': float32 and float64 computed as float64; write an explicit cast (strict mode requires one)
+warning[E0064 RuntimeWarning]: mixed number types in '+': float32 and float64 computed as float64; write an explicit cast (strict mode requires one)
+  --> fixed_width_mixed.Y:10:25
+   |
+10 |    let d = float32(1.5) + float64(2.25)
+   |                         ^
+
 3.75 float64
-RuntimeWarning: mixed number types in '+': float32 and uint8 computed as float32; write an explicit cast (strict mode requires one)
+warning[E0064 RuntimeWarning]: mixed number types in '+': float32 and uint8 computed as float32; write an explicit cast (strict mode requires one)
+  --> fixed_width_mixed.Y:12:25
+   |
+12 |    let e = float32(1.5) + uint8(2)
+   |                         ^
+
 3.5 float32
-RuntimeWarning: mixed number types in '+': float32 and uint32 computed as float64; write an explicit cast (strict mode requires one)
+warning[E0064 RuntimeWarning]: mixed number types in '+': float32 and uint32 computed as float64; write an explicit cast (strict mode requires one)
+  --> fixed_width_mixed.Y:14:25
+   |
+14 |    let f = float32(1.5) + uint32(2)
+   |                         ^
+
 3.5 float64
-RuntimeWarning: mixed number types in '*': uint8 and float computed as float64; write an explicit cast (strict mode requires one)
+warning[E0064 RuntimeWarning]: mixed number types in '*': uint8 and float computed as float64; write an explicit cast (strict mode requires one)
+  --> fixed_width_mixed.Y:16:21
+   |
+16 |    let g = uint8(7) * 0.5
+   |                     ^
+
 3.5 float64
-RuntimeWarning: mixed number types in '+': uint8 and int computed as int64; write an explicit cast (strict mode requires one)
+warning[E0064 RuntimeWarning]: mixed number types in '+': uint8 and int computed as int64; write an explicit cast (strict mode requires one)
+  --> fixed_width_mixed.Y:18:23
+   |
+18 |    let h = uint8(200) + 300
+   |                       ^
+
 500 int64
 300
 -- widening with a bigint in the type

@@ -2708,6 +2708,7 @@ public:
 			else unsup("tuple that holds lists from this expression", l->line, l->col);
 		}
 		if (!l->value) unsup("declaration without a value", l->line, l->col);
+		if (k == K::VC && l->isLocked && !l->spec && l->value->type == ExprType::VAR) unsup("`:=` of a vector variable (the VM shares the vector since ruling 11 of 2026-12-14; the native backend copies it)", l->line, l->col);
 		if (l->value->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(l->value)->mode == CopyMode::DEEP) { // `$@x` copies the value of x
 			auto *dv = static_cast<OwnershipExpr *>(l->value);
 			if (dv->expr->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(dv->expr)->mode == CopyMode::REF && static_cast<OwnershipExpr *>(dv->expr)->expr->type == ExprType::VAR) dv->expr = static_cast<OwnershipExpr *>(dv->expr)->expr;
@@ -3525,7 +3526,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			auto *sk = static_cast<SkipStmt *>(s);
 			if (loops.empty() || loops.back().skipStep.empty()) unsup("skip outside a range/list loop", s->line, s->col);
 			auto *n = sk->count && sk->count->type == ExprType::NUMBER ? static_cast<NumberExpr *>(sk->count) : nullptr;
-			if (!n || n->isFloat || n->val < 0 || (n->val >= 1073741824.0 && !loops.back().rng.empty())) { // a literal that large in a range loop would overflow `ii += is * n`
+			if (!n || n->isFloat || n->val < 1 || (n->val >= 1073741824.0 && !loops.back().rng.empty())) { // a literal that large in a range loop would overflow `ii += is * n`
 				// S25: a computed (or negative) count on a loop over a list-like value: the VM's counter is clamped to 0 below and saturates above (ys::skip_idx)
 				const std::string &ss = loops.back().skipStep;
 				bool idxLoop = ss.size() > 4 && ss.compare(ss.size() - 4, 4, " += ") == 0 && ss.find('*') == std::string::npos;
@@ -3533,11 +3534,13 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 				Em e = ex(sk->count);
 				if (e.k != K::I) unsup("skip with a count that is not an int", s->line, s->col);
 				Sink sn{"ys::S_SKIP", "", s->line, s->col};
-				if (!idxLoop) { out += I + "ys::skip_rng(" + loops.back().rng + ", " + conv(e, K::I, sn, sk->count->line, sk->count->col) + ");\n"; return; }
-				out += I + "ys::skip_idx(" + ss.substr(0, ss.size() - 4) + ", " + conv(e, K::I, sn, sk->count->line, sk->count->col) + ");\n";
+				if (!idxLoop) out += I + "ys::skip_rng(" + loops.back().rng + ", " + conv(e, K::I, sn, sk->count->line, sk->count->col) + ");\n";
+				else out += I + "ys::skip_idx(" + ss.substr(0, ss.size() - 4) + ", " + conv(e, K::I, sn, sk->count->line, sk->count->col) + ");\n";
+				emitJump('c', I, out, "", s->line, s->col); // ruling 8: `skip n` ends the round like `continue`
 				return;
 			}
-			out += I + loops.back().skipStep + std::to_string((long long)n->val) + ";\n";
+			if (n->val > 1) out += I + loops.back().skipStep + std::to_string((long long)n->val - 1) + ";\n";
+			emitJump('c', I, out, "", s->line, s->col);
 			return;
 		}
 		case StmtType::TRY: tryStmt(static_cast<TryStmt *>(s), out, d); return;

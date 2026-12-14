@@ -136,8 +136,8 @@ void VM::markObject(HeapObject *obj) {
 		}
 		case ValueType::REFERENCE: {
 			if (auto *lr = dynamic_cast<ListRefObject *>(obj)) {
-				if (lr->list)
-					markObject(lr->list.get());
+				if (auto l = lr->list.lock())
+					markObject(l.get());
 			} else if (auto *pr = dynamic_cast<PropRefObject *>(obj)) {
 				if (pr->inst)
 					markObject(pr->inst.get());
@@ -145,12 +145,12 @@ void VM::markObject(HeapObject *obj) {
 				if (vr->env)
 					markEnv(vr->env.get());
 			} else if (auto *dr = dynamic_cast<DictRefObject *>(obj)) { // `@d["k"]` keeps the dict (and the entry's value) alive
-				if (dr->dict)
-					markObject(dr->dict.get());
+				if (auto d = dr->dict.lock())
+					markObject(d.get());
 				markValue(dr->key);
 			} else if (auto *ve = dynamic_cast<VectorRefObject *>(obj)) {
-				if (ve->vec)
-					markObject(ve->vec.get());
+				if (auto v = ve->vec.lock())
+					markObject(v.get());
 			}
 			break;
 		}
@@ -264,7 +264,7 @@ void VM::raisePendingWarning() {
 	throw w;
 }
 
-void registerDestructible(InstanceObject *inst) { destructibles()[inst] = ++destructSeq; }
+void registerDestructible(InstanceObject *inst) { inst->dseq = ++destructSeq; destructibles()[inst] = inst->dseq; }
 
 // the last reference is gone: the fields are moved to a stand-in object (still whole, nothing cleared yet) and __destruct__
 // runs on that. If it stores `self` somewhere the stand-in lives on as an ordinary object whose destructor never runs again.
@@ -286,6 +286,20 @@ InstanceObject::~InstanceObject() {
 		return;
 	}
 	depth++;
+	{ // ruling 2 (2026-12-14): the objects held in fields are destroyed newest first (C++: members in reverse declaration order), then the rest
+		std::vector<std::pair<unsigned long long, std::string>> order;
+		for (auto &kv : fields)
+			if (kv.second.type == ValueType::INSTANCE && kv.second.ref) {
+				auto *child = static_cast<InstanceObject *>(kv.second.ref.get());
+				if (child->needsDestruct && !child->destructed)
+					order.emplace_back(child->dseq, kv.first);
+			}
+		if (order.size() > 1) {
+			std::sort(order.begin(), order.end(), [](const auto &a, const auto &b) { return a.first > b.first; });
+			for (auto &o : order)
+				fields.erase(o.second);
+		}
+	}
 	fields.clear();
 	if (depth == 1)
 		while (!backlog.empty()) {
@@ -294,6 +308,50 @@ InstanceObject::~InstanceObject() {
 			m.clear();
 		}
 	depth--;
+}
+
+std::vector<std::string> g_scriptArgs;
+bool bindCopyHook(Value &v, int line, int col, long extraHolders) {
+	if (v.type != ValueType::INSTANCE || !v.ref || v.ref.use_count() <= 1 + extraHolders || activeVMs.empty())
+		return false;
+	auto *inst = static_cast<InstanceObject *>(v.ref.get());
+	if (!inst->klass->hasCopyHook())
+		return false;
+	// inside the __copy__ of an object, binding that same object (the receiver) is not a new copy: no recursion
+	static thread_local std::vector<const HeapObject *> copying;
+	for (const HeapObject *c : copying)
+		if (c == v.ref.get())
+			return false;
+	struct Guard {
+		std::vector<const HeapObject *> &c;
+		Guard(std::vector<const HeapObject *> &cc, const HeapObject *h) : c(cc) { c.push_back(h); }
+		~Guard() { c.pop_back(); }
+	} guard(copying, v.ref.get());
+	VM *vm = activeVMs.back();
+	auto r = tryCastDunder(v, "__copy__", line, col, vm->globals, vm->methodResolver, vm->importResolver);
+	if (!r.first)
+		return false;
+	Value made = r.second;
+	made.isLocked = false;
+	v = made;
+	return true;
+}
+
+bool bindRefHook(const Value &v, Value &out, int line, int col) {
+	if (v.type != ValueType::INSTANCE || !v.ref || activeVMs.empty())
+		return false;
+	auto *inst = static_cast<InstanceObject *>(v.ref.get());
+	bool has = false;
+	for (auto *c : inst->klass->mro)
+		has = has || c->methods.count("__ref__");
+	if (!has)
+		return false;
+	VM *vm = activeVMs.back();
+	auto r = tryCastDunder(v, "__ref__", line, col, vm->globals, vm->methodResolver, vm->importResolver);
+	if (!r.first || (r.second.type == ValueType::INSTANCE && r.second.ref == v.ref))
+		return false;
+	out = r.second;
+	return true;
 }
 
 void runExitDestructors() {
@@ -305,10 +363,35 @@ void runExitDestructors() {
 					live.emplace_back(kv.second, sp);
 		if (live.empty())
 			return;
-		std::sort(live.begin(), live.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
+		// ruling 2 (2026-12-14): survivors go newest first, like C++ statics; an object held in the field of another survivor is destroyed
+		// right after its holder (the holder's destructor runs first), newest field first
+		std::sort(live.begin(), live.end(), [](const auto &a, const auto &b) { return a.first > b.first; });
+		std::unordered_set<InstanceObject *> owned;
 		for (auto &entry : live)
-			if (!entry.second->destructed)
-				runDestructor(instanceValue(entry.second));
+			for (auto &kv : entry.second->fields)
+				if (kv.second.type == ValueType::INSTANCE && kv.second.ref)
+					owned.insert(static_cast<InstanceObject *>(kv.second.ref.get()));
+		std::function<void(const std::shared_ptr<InstanceObject> &)> destroy = [&](const std::shared_ptr<InstanceObject> &obj) {
+			if (obj->destructed)
+				return;
+			runDestructor(instanceValue(obj));
+			std::vector<std::pair<unsigned long long, std::shared_ptr<InstanceObject>>> kids;
+			for (auto &kv : obj->fields)
+				if (kv.second.type == ValueType::INSTANCE && kv.second.ref) {
+					auto *child = static_cast<InstanceObject *>(kv.second.ref.get());
+					if (child->needsDestruct && !child->destructed)
+						if (auto sp = child->weak_from_this().lock())
+							kids.emplace_back(child->dseq, sp);
+				}
+			std::sort(kids.begin(), kids.end(), [](const auto &a, const auto &b) { return a.first > b.first; });
+			for (auto &k : kids)
+				destroy(k.second);
+		};
+		for (auto &entry : live)
+			if (!owned.count(entry.second.get()))
+				destroy(entry.second);
+		for (auto &entry : live) // anything left (a cycle of holders): newest first
+			destroy(entry.second);
 	}
 }
 
@@ -620,8 +703,11 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 				for (size_t i = 0; i < params.size(); i++) {
 					Value &a = stack[base + i];
 					const ParamSpec &p = params[i];
-					if (p.mode == CopyMode::SHALLOW && a.ref)
+					if (p.mode == CopyMode::SHALLOW && a.ref) {
 						a = shallowCopy(a); // a no-op for anything but list/set/tuple/dict
+						if (a.type == ValueType::INSTANCE && !function->keepArgFlags && !(i == 0 && (function->owner || p.name == "self")))
+							bindCopyHook(a, line, col); // a plain argument runs __copy__ (ruling 3); the receiver is not copied
+					}
 					if (p.isConst)
 						a.isConst = true;
 					else if (a.type != ValueType::REFERENCE && a.type != ValueType::INSTANCE && !(function->owner && i == 0) && !function->keepArgFlags)
@@ -691,8 +777,11 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 					copy.isConst = copy.isLocked = false; // a number is its own copy: `$b` must not stay const because the argument was
 				return copy;
 			}
-			if (p.mode == CopyMode::SHALLOW)
+			if (p.mode == CopyMode::SHALLOW) {
+				if (v.type == ValueType::INSTANCE && !function->keepArgFlags && p.name != "self" && p.name != "obj") // the implicit receiver parameters of a method are not bindings
+					bindCopyHook(v, line, col, 1); // a plain argument runs __copy__ (ruling 3); the copy of v held by this call does not count as an owner
 				return shallowCopy(v);
+			}
 			return v;
 		};
 		auto typeMismatch = [&](const ParamSpec &p, const Value &v) {
@@ -1241,11 +1330,17 @@ bool warningCaught(const LangError &w) {
 	return false;
 }
 
-void printWarning(const LangError &w) {
-	if (warningCaught(w))
-		throw w;
-	bool color = isatty(fileno(stderr)) && !std::getenv("NO_COLOR"); // plain when piped, like every other diagnostic
-	std::cerr << (color ? "\033[1;36m" : "") << w.type << ": " << w.message << (color ? "\033[0m\n" : "\n");
+void printWarning(const LangError &w0) {
+	if (warningCaught(w0))
+		throw w0;
+	LangError w = w0;
+	if (w.line == 0 && g_warnLine > 0) { // a warning raised below the VM loop: the position of the operation that ran
+		w.line = g_warnLine;
+		w.col = g_warnCol;
+	}
+	// ruling 13 (2026-12-14): every run-time warning goes through the diagnostic renderer on stderr, like `throw Warning`
+	std::cout.flush();
+	renderDiagnostic(std::cerr, toDiagnostic(w, true), diagSourceText, diagSourceName);
 }
 
 void checkRangeBounds(const Value &a, const Value &b, const Value &c, int line, int col) {
@@ -1354,6 +1449,15 @@ Value floorToInt(double q) {
 	return Value::BigInt((q < 0 ? "-" : "") + ss.str());
 }
 
+int g_warnLine = 0, g_warnCol = 0; // where the VM is, for a warning raised below it with no position of its own (printWarning)
+Value EvaluateConstBinaryAt(int line, int col, TokenType op, const Value &a, const Value &b) {
+	struct Reset { // the position is only good while this operation runs
+		~Reset() { g_warnLine = g_warnCol = 0; }
+	} reset;
+	g_warnLine = line;
+	g_warnCol = col;
+	return EvaluateConstBinary(op, a, b);
+}
 Value EvaluateConstBinary(TokenType op, const Value &a0, const Value &b0) {
 	const Value *pa = &a0, *pb = &b0;
 	// operands like `@a + 1`: operate on the referenced value, not the reference
@@ -1856,13 +1960,17 @@ Value indexValue(Value base, const Value &index0, int line, int col) {
 	if (index.type == ValueType::RANGE && (base.type == ValueType::LIST || base.type == ValueType::TUPLE || base.type == ValueType::VECTOR || base.type == ValueType::STRING)) {
 		// a range index slices like a[lo:hi:step]; an inclusive end becomes hi + 1
 		auto *r = static_cast<RangeObject *>(index.ref.get());
-		if (!r->isFloat && !r->isValid) // an empty range selects nothing, like an empty slice
+		if (!r->isFloat && !r->isValid && r->step <= 0) // an empty range selects nothing, like an empty slice
 			return indexValue(base, Value::Slice(Value::Int(0), Value::Int(0), Value::Int(1)), line, col);
 		if (r->isFloat || r->step <= 0)
 			throw IndexError("A range used as an index must be a non-empty integer range with a positive step", line, col);
+		// ruling 10 (2026-12-14): the bounds are slice bounds, a negative one counts from the back at either end (`a[0..-1]` is `a[0:-1]`);
+		// a range that runs backwards (start past end) selects nothing, as the slice does
 		long long lo = (long long)r->start + (r->startInclusive ? 0 : (long long)r->step);
-		long long hi = (long long)r->end + (r->endInclusive ? 1 : 0);
-		return indexValue(base, Value::Slice(Value::Int(lo), Value::Int(hi), Value::Int((long long)r->step)), line, col);
+		Value hi = Value::Int((long long)r->end + (r->endInclusive ? 1 : 0));
+		if (r->endInclusive && r->end == -1)
+			hi = Value::None(); // `a[1...-1]` includes the last element
+		return indexValue(base, Value::Slice(Value::Int(lo), hi, Value::Int((long long)r->step)), line, col);
 	}
 	auto getSliceIndices = [&](size_t rawLen) -> std::vector<long long> {
 		auto *s = static_cast<SliceObject *>(index.ref.get());
@@ -2382,6 +2490,22 @@ static void attachSpec(const Value &v, const TypeSpec *alt, const std::shared_pt
 	throw TypeError("Type mismatch for " + what + ": expected " + spec->str() + ", got " + got, line, col);
 }
 
+// ruling 7 (2026-12-14): `let a: list[const str] = $b` is a mutable list whose elements are const; the declared element type decides, not the const flag of the source
+static void markConstElements(Value &v, const TypeSpec &a) {
+	if (a.args.empty())
+		return;
+	Value *t = &v;
+	while (t->type == ValueType::REFERENCE && t->get_ptr_safe() && t->get_ptr_safe() != t)
+		t = t->get_ptr_safe();
+	if (t->type == ValueType::LIST && a.args[0]->isConst) {
+		for (auto &e : static_cast<ListObject *>(t->ref.get())->elements)
+			e.isConst = true;
+	} else if (t->type == ValueType::DICT && a.args.size() > 1 && a.args[1]->isConst) {
+		for (auto &kv : static_cast<DictObject *>(t->ref.get())->items)
+			kv.second.isConst = true;
+	}
+}
+
 const TypeSpec *enforceType(Value &v, const std::shared_ptr<TypeSpec> &spec, const string &what, int line, int col) {
 	const TypeSpec *alt = fitSpec(v, *spec, false);
 	if (!alt) {
@@ -2390,12 +2514,15 @@ const TypeSpec *enforceType(Value &v, const std::shared_ptr<TypeSpec> &spec, con
 	if (alt->base == ValueType::FLOAT && (v.type == ValueType::INT || v.type == ValueType::BIGINT))
 		v = Value::Float(v.asFloat()); // same widening as a float() param
 	else if (alt->base == ValueType::FIXED && v.type != ValueType::REFERENCE) {
+		if (spec->warnPlain && (v.type == ValueType::INT || v.type == ValueType::FLOAT) && !(v.fw & FW_LITERAL))
+			printWarning(RuntimeWarning(std::string("a plain ") + (v.type == ValueType::INT ? "int" : "float") + " variable is stored as " + fwName(alt->fw) + " without a cast: write " + fwName(alt->fw) + "(value) (strict mode requires one)", line, col));
 		v = toFixedKind(v, alt->fw);
 		v.fw &= ~FW_PROMOTE; // the destination's own declared type decides: it widens only when that type has a bigint in it
 		if (!spec->alts.empty() && hasBigintAlt(*spec) && !fwIsFloat(alt->fw))
 			v.fw |= FW_PROMOTE; // `T | bigint`: this value widens on overflow
 	}
 	attachSpec(v, alt, spec);
+	markConstElements(v, *alt);
 	return alt;
 }
 
@@ -2428,12 +2555,12 @@ void checkElementWrite(const Value &container, const Value &elem, int line, int 
 }
 
 void ListRefObject::checkStore(const Value &v, int l, int c) {
-	if (list && get_ptr() != deadRefTarget())
-		checkElementWrite(Value::FromExisting(list, ValueType::LIST), v, l, c);
+	if (auto lst = list.lock(); lst && get_ptr() != deadRefTarget())
+		checkElementWrite(Value::FromExisting(lst, ValueType::LIST), v, l, c);
 }
 void DictRefObject::checkStore(const Value &v, int l, int c) {
-	if (dict && get_ptr() != deadRefTarget())
-		checkDictWrite(Value::FromExisting(dict, ValueType::DICT), key, v, l, c);
+	if (auto d = dict.lock(); d && get_ptr() != deadRefTarget())
+		checkDictWrite(Value::FromExisting(d, ValueType::DICT), key, v, l, c);
 }
 // storing a reference into the very place it refers to (`x = @x`) would make a loop that every reader then follows forever
 void checkRefLoop(const Value &nv, const Value *dst, int line, int col) {

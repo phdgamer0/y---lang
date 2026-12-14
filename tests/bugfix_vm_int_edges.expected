@@ -1,16 +1,16 @@
 warning[W0044 never-changed]: 'v' is never changed
-  --> bugfix_vm_int_edges.Y:32:8
+  --> bugfix_vm_int_edges.Y:35:8
    |
-32 |    for v in [mx, mn] do: {
+35 |    for v in [mx, mn] do: {
    |        ^ only read
    = help: write `for const v in ...`
    = suggestion: make it const: `for const`
-32 ~    for const v in [mx, mn] do: {
+35 ~    for const v in [mx, mn] do: {
 
 warning[W0010 switch-without-exit]: this case body never leaves the switch or changes its value, so it repeats forever
-  --> bugfix_vm_int_edges.Y:34:15
+  --> bugfix_vm_int_edges.Y:37:15
    |
-34 |          case 1 then do: { println("one") }
+37 |          case 1 then do: { println("one") }
    |               ^
    = help: a switch matches again after each body: end it with `break` or `return`, or change the variable being switched on
 
@@ -23,7 +23,9 @@ warning: bugfix_vm_int_edges.Y (2 warnings)
 -9223372036854775809
 [9223372036854775808, -9223372036854775809]
 9223372036854775808 -9223372036854775809 18446744073709551614 9223372036854775808 0
-<9223372036854775808, 2> <-9223372036854775809, 0> 170141183460469231694793815568465002498
+OverflowError +
+OverflowError -
+170141183460469231694793815568465002498
 9223372036854775808 -9223372036854775809
 default
 default
