@@ -1,0 +1,21 @@
+warning[W0044 never-changed]: 'f' is never changed
+ --> bad_capture_unmutated.Y:6:8
+  |
+6 |    let f: function[() -> int] = define lambda function<<@a, @b>>() -> int: {
+  |        ^ only read
+  = help: a variable that is only read can be `let const f = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const f`
+6 ~    let const f: function[() -> int] = define lambda function<<@a, @b>>() -> int: {
+
+error[unmutated-ref-capture]: 'a' is captured by reference but the closure never changes it
+ --> bad_capture_unmutated.Y:6:58
+  |
+6 |    let f: function[() -> int] = define lambda function<<@a, @b>>() -> int: {
+  |                                                          ^ only read in the body
+  = note: this is an error because the file is in strict mode
+  = help: capture it with `@const a`: it still sees later changes of the outer variable, and the compiler refuses a write
+  = suggestion: capture it read-only: `@const a`
+6 ~    let f: function[() -> int] = define lambda function<<@const a, @b>>() -> int: {
+
+error: could not compile bad_capture_unmutated.Y (1 error, 1 warning)
+rc=1

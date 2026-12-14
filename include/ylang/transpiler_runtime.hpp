@@ -566,6 +566,7 @@ inline bool __y_ref_hook(const Value &v, Value &out); // an object's __ref__ (se
 inline std::unordered_map<const Var*, unsigned> __y_var_gen;
 struct __YVarRef : RefObject { // holds its scope's Env weakly: when the scope ends the reference is dead, as in the VM
     std::weak_ptr<Env> env; std::string name; unsigned gen;
+    std::shared_ptr<Env> keep; // a closure's `@` capture holds its scope: the variable outlives the call that made it
     __YVarRef(const std::shared_ptr<Env>& start, const std::string& n) : name(n) {
         Env *e = start.get();
         while (e && !e->vars.count(n)) e = e->parent.get();
@@ -598,6 +599,13 @@ inline Value __y_make_ref(const std::shared_ptr<Env>& env, const std::string& na
     else if (var.value.type == ValueType::REFERENCE && var.value.get_ptr_safe()) r = var.value;
     else r = Value::FromExisting(std::make_shared<__YVarRef>(env, name), ValueType::REFERENCE);
     if (var.isConst) r.isConst = true; // a reference to a const variable is const
+    return r;
+}
+// `function<<@x>>(...)`: the closure keeps the scope of x alive, so it may be called after the function that made it has returned (as in the VM)
+inline Value __y_make_ref_keep(const std::shared_ptr<Env>& env, const std::string& name) {
+    Value r = __y_make_ref(env, name);
+    if (r.ref && r.ref->type == ValueType::REFERENCE)
+        if (auto *vr = dynamic_cast<__YVarRef *>(r.ref.get())) vr->keep = vr->env.lock();
     return r;
 }
 // a `@x` parameter bound to a reference: a reference into a typed list / dict keeps its element check (and can die), the others alias the target

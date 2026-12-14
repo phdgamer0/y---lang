@@ -1,0 +1,50 @@
+~ old native backend: an escaping @ capture keeps its variable alive, wildcard capture lists (`*`, `@*`, `$*`), `@const`, an immediately invoked lambda, nested functions with a capture list
+define function make_counter(): {
+   let n = 0
+   return define lambda function<<@n>>() -> int: { n = n + 1 return n }
+}
+define function make_pair(): {
+   let total = 100
+   let add = define lambda function<<@total>>(k: int) -> int: { total = total + k return total }
+   let sub = define lambda function<<@total>>(k: int) -> int: { total = total - k return total }
+   return [add, sub]
+}
+define function wild(): {
+   let base = 10
+   let items = [1, 2]
+   let count = 0
+   let both = define lambda function<<*>>(x: int) -> int: { return base + x + length(items) }
+   let bump = define lambda function<<@*>>() -> int: { count = count + 1 items.append(count) return count }
+   let deep = define lambda function<<$*>>() -> int: { items.append(99) return length(items) }
+   base = 20
+   println(both(1), bump(), bump(), items, deep(), deep(), items)
+}
+define function consts(): {
+   let a = 1
+   let xs = [1]
+   let show = define lambda function<<@const a, @const xs>>() -> int: { return a + length(xs) }
+   a = 10
+   xs.append(2)
+   println(show())
+   println(define lambda function<<>>(x: int) -> int: { return x * 3 }(5))
+   println(define lambda function<<@const a>>(x: int) -> int: { return a + x }(1))
+}
+define function nested(): {
+   let w = 3
+   define function inner<<w>>(y: int) -> int: { return y * w }
+   w = 4
+   let tally = 0
+   define function add_tally<<@tally>>(k: int) -> int: { tally = tally + k return tally }
+   add_tally(2)
+   println(inner(2), add_tally(40), tally)
+}
+define function main(): {
+   let c1 = make_counter()
+   let c2 = make_counter()
+   println(c1(), c1(), c1(), c2())
+   let p = make_pair()
+   println(p[0](5), p[1](20), p[0](1))
+   wild()
+   consts()
+   nested()
+}

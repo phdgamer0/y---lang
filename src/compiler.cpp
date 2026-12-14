@@ -2366,8 +2366,10 @@ void ByteCodeCompiler::compile(Expr *e) {
 			subCompiler.globalLets = this->globalLets;
 			subCompiler.freeNames = this->freeNames;
 			vector<CaptureSpec> caps;
-			if (lam->hasCaptures)
+			if (lam->hasCaptures) {
 				caps = resolveCaptures(lam->captures, lam->params, lam->body, lam->line, lam->col);
+				if (!freeNames) lam->captures = caps; // `*` becomes the names it stands for: the native backends read the list the VM resolved (a probe compile has only part of the scope)
+			}
 			subCompiler.beginScope();
 			for (size_t pi = 0; pi < lam->params.size(); pi++) {
 				auto &param = lam->params[pi];
@@ -3257,6 +3259,7 @@ void ByteCodeCompiler::emitFunction(FuncStmt *f, bool isMethod, const vector<Stm
 			if (isMethod)
 				throw SyntaxError("A method has no capture list: its object is `self`", f->line, f->col);
 			caps = resolveCaptures(f->captures, f->params, f->body, f->line, f->col);
+			if (!freeNames) f->captures = caps;
 		}
 		lastCaptures = caps;
 		{

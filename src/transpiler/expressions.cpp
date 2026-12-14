@@ -611,7 +611,7 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 			for (const auto &c : lambda->captures) {
 				std::string val;
 				if (c.mode == CopyMode::REF)
-					val = "__y_make_ref(current_env, " + cppStr(c.name) + ")";
+					val = "__y_make_ref_keep(current_env, " + cppStr(c.name) + ")";
 				else {
 					VarExpr ve(c.name);
 					ve.line = c.line ? c.line : e->line;

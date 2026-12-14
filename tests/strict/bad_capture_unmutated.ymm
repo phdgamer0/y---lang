@@ -1,0 +1,12 @@
+#mode=strict
+~ `<<@a>>` that the closure never changes is an error in strict mode: write `<<@const a>>`
+define function main() -> None: {
+   let a: int = 1
+   let b: int = 2
+   let f: function[() -> int] = define lambda function<<@a, @b>>() -> int: {
+      b = b + 1
+      return a + b
+   }
+   a = 5
+   println(f(), b)
+}
