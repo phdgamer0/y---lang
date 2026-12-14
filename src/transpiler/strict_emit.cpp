@@ -739,7 +739,7 @@ public:
 		return false;
 	}
 	static bool allowedMagic(const std::string &n) {
-		static const std::set<std::string> ok = {"__construct__", "__display__", "__to_string__", "__plus__", "__minus__", "__times__", "__divide__", "__int_divide__", "__modulo__", "__power__",
+		static const std::set<std::string> ok = {"__construct__", "__copy__", "__display__", "__to_string__", "__plus__", "__minus__", "__times__", "__divide__", "__int_divide__", "__modulo__", "__power__",
 			"__bit_and__", "__bit_or__", "__bit_xor__", "__bit_shl__", "__bit_shr__", "__r_plus__", "__r_minus__", "__r_times__", "__r_divide__", "__r_int_divide__", "__r_modulo__", "__r_power__",
 			"__r_bit_and__", "__r_bit_or__", "__r_bit_xor__", "__r_bit_shl__", "__r_bit_shr__", "__less__", "__greater__", "__less_eq__", "__greater_eq__", "__negative__", "__invert__", "__at__",
 "__has__", "__lacks__", "__to_bool__", "__call__", "__equals__", "__differs__", "__identical__", "__distinct__", "__plus_eq__", "__minus_eq__", "__times_eq__", "__divide_eq__", "__int_divide_eq__", "__modulo_eq__", "__power_eq__", "__increment__", "__decrement__", "__traverse__", "__put__", "__clone__"};
@@ -1481,6 +1481,7 @@ public:
 			for (FuncStmt *f : funcs) scanW(f->body);
 		}
 		checkDestructors(program, funcs);
+		checkHooks(program, funcs);
 		// S15 n23 / n24: the VM defines the top level in order. A function used as a value before its `define` is a NameError there; a name imported from a library and then
 		// defined by the file is a type-lock error. Neither is matched.
 		{
@@ -1614,6 +1615,99 @@ public:
 		o << "}\nint main(int argc, char* argv[]) { ys::g_argc = argc; ys::g_argv = argv; return ys::run_main(" << quote(script + ".ymm") << ", y_top); }\n";
 		cpp = o.str();
 		return true;
+	}
+
+	// __copy__ (ruling 3 of 2026-12-14): a plain binding of an object that something else holds runs the hook. Native: a `let`, a `=` to a variable, a by-value argument of a user function /
+	// method / constructor and the loop variable of `for x in list` (ys::hk_held: always, the source is a variable, a field or an element; ys::hk_fresh: the result of a call, only when
+	// something else holds it, the VM's use_count test). A binding anywhere else (a field or element store, append / insert / extend, `@`, `*args`, a lambda, a comprehension) is refused.
+	// `__ref__` stays refused. A class with the hook is in no hierarchy.
+	std::set<std::string> copyClasses;
+	std::map<const Expr *, int> hookAt; // 1: ys::hk_held, 2: ys::hk_fresh
+	bool hookedT(TypeP t) { const SType *c = t ? classOfType(t) : nullptr; return c && copyClasses.count(c->name); }
+	bool hookMentions(TypeP t) { std::set<std::string> s; typeClasses(t, s); for (auto &n : s) if (copyClasses.count(n)) return true; return false; }
+	void checkHooks(const std::vector<Stmt *> &program, const std::vector<FuncStmt *> &funcs) {
+		for (CInfo *ci : classOrder)
+			for (FuncStmt *f : ci->methods)
+				if (f->name == "__copy__") copyClasses.insert(ci->name);
+		if (copyClasses.empty()) return;
+		auto bad = [&](const std::string &why, int line, int col) { unsup("__copy__ outside the matched shapes: " + why, line, col); };
+		std::vector<FuncStmt *> all = funcs;
+		for (CInfo *ci : classOrder) for (FuncStmt *f : ci->methods) all.push_back(f);
+		for (CInfo *ci : classOrder) {
+			if (!copyClasses.count(ci->name)) continue;
+			FuncStmt *h = nullptr;
+			for (FuncStmt *f : ci->methods) if (f->name == "__copy__") h = f;
+			if (ci->par || !ci->errRoot.empty()) bad("a class with the hook that inherits", h->line, h->col);
+			for (CInfo *o : classOrder) if (o->par == ci) bad("a class with the hook that is inherited", h->line, h->col);
+			if (!h->params.empty() || !h->retSty || h->retSty->k != TK::Class || h->retSty->name != ci->name) bad("__copy__ that does not return its own class", h->line, h->col);
+		}
+		auto mark = [&](Expr *v, const char *site) {
+			if (!v || !hookedT(v->sty)) return;
+			switch (v->type) {
+			case ExprType::VAR: if (static_cast<VarExpr *>(v)->name == "self" || static_cast<VarExpr *>(v)->name == "None") bad(std::string("`self` bound by ") + site, v->line, v->col); hookAt[v] = 1; break;
+			case ExprType::GET: case ExprType::INDEX: hookAt[v] = 1; break;
+			case ExprType::CALL: case ExprType::METHOD_CALL: hookAt[v] = 2; break;
+			case ExprType::OWNERSHIP:
+				if (static_cast<OwnershipExpr *>(v)->mode == CopyMode::DEEP) break; // the copy is a fresh object
+				bad(std::string("`@` of an object with a hook in ") + site, v->line, v->col);
+				break;
+			default: bad(std::string("an object of this form bound by ") + site, v->line, v->col);
+			}
+		};
+		auto callArgs = [&](Expr *x, const std::vector<Expr *> &args, const std::vector<CopyMode> *modes) {
+			bool any = false;
+			for (Expr *a : args) if (a && a->sty && hookMentions(a->sty)) any = true;
+			if (!any) return;
+			const Resolved *r = x->res;
+			if (r && r->kind == Resolved::Builtin) return; // println(x) and the like bind nothing
+			bool user = r && (r->kind == Resolved::UserFunction || r->kind == Resolved::Method || r->kind == Resolved::Constructor || r->kind == Resolved::StaticMethod);
+			if (!user || !r->decl) bad("an object with the hook passed to a built-in, a function value or a constructor without a body", x->line, x->col);
+			const FuncStmt *d = r->decl;
+			for (size_t i = 0; i < args.size(); i++) {
+				Expr *a = args[i];
+				if (!a->sty || !hookMentions(a->sty)) continue;
+				if (i >= d->params.size() || d->params[i].isVariadic || d->params[i].isKwargs || d->params[i].mode != CopyMode::SHALLOW) bad("an object with the hook passed to a parameter that is variadic, `@` or `$`", a->line, a->col);
+				if (modes && i < modes->size() && (*modes)[i] == CopyMode::REF) bad("`@` of an object with the hook as an argument", a->line, a->col);
+				if (r->kind == Resolved::Constructor) { // probed: the VM copies at a constructor parameter whatever the argument is (a fresh object too)
+					if (a->type == ExprType::OWNERSHIP) bad("a `$` argument of an object with the hook to a constructor", a->line, a->col);
+					if (a->type == ExprType::CALL || a->type == ExprType::METHOD_CALL || a->type == ExprType::VAR || a->type == ExprType::GET || a->type == ExprType::INDEX) { if (a->type == ExprType::VAR && static_cast<VarExpr *>(a)->name == "self") bad("`self` bound by an argument", a->line, a->col); hookAt[a] = 1; }
+					else bad("an object of this form bound by a constructor argument", a->line, a->col);
+					continue;
+				}
+				mark(a, "an argument");
+			}
+		};
+		for (FuncStmt *f : all)
+			visitStmts(f->body, [&](Stmt *st) {
+				switch (st->type) {
+				case StmtType::LET: mark(static_cast<LetStmt *>(st)->value, "a let"); break;
+				case StmtType::MULTI_LET: for (Expr *v : static_cast<MultiLetStmt *>(st)->values) if (v && v->sty && hookMentions(v->sty)) bad("a multiple let of an object with the hook", st->line, st->col); break;
+				case StmtType::ASSIGN: {
+					auto *a = static_cast<AssignStmt *>(st);
+					if (!a->value || !a->value->sty || !hookMentions(a->value->sty)) break;
+					if (a->target->type != ExprType::VAR || a->op != TokenType::ASSIGN) bad("a store of an object with the hook into a field or an element", st->line, st->col);
+					mark(a->value, "an assignment");
+					break;
+				}
+				case StmtType::MULTI_ASSIGN: for (Expr *v : static_cast<MultiAssignStmt *>(st)->values) if (v && v->sty && hookMentions(v->sty)) bad("a multiple assignment of an object with the hook", st->line, st->col); break;
+				case StmtType::FOR_EACH: {
+					auto *fe = static_cast<ForEachStmt *>(st);
+					bool h = false;
+					for (auto *vs : fe->varStys) if (vs && hookMentions(vs)) h = true;
+					if (!h) break;
+					if (fe->loopVars.size() != 1 || (!fe->isRef.empty() && fe->isRef[0]) || fe->collections.size() != 1 || fe->collections[0]->type != ExprType::VAR) bad("a loop over objects with the hook other than `for x in list_variable`", st->line, st->col);
+					hookAt[fe->collections[0]] = 3; // a marker: the loop variable binds with ys::hk_held (the emitter reads it from the loop)
+					break;
+				}
+				default: break;
+				}
+			}, [&](Expr *x) {
+				if (x->type == ExprType::CALL) { auto *c = static_cast<CallExpr *>(x); callArgs(x, c->args, &c->modes); }
+				else if (x->type == ExprType::METHOD_CALL) { auto *m = static_cast<MethodCallExpr *>(x); callArgs(x, m->args, nullptr); }
+				else if (x->type == ExprType::LAMBDA) bad("a lambda in a file with __copy__", x->line, x->col);
+				else if (x->type == ExprType::COMPREHENSION && x->sty && hookMentions(x->sty)) bad("a comprehension over objects with the hook", x->line, x->col);
+			});
+		(void)program;
 	}
 
 	// __destruct__ (ruling 2 of 2026-12-14, docs/strict-mode-log-rulings.md): the objects are shared_ptr owned like the VM's refcount, so a local dies at its scope end
@@ -1855,6 +1949,11 @@ public:
 				d += T + " " + C + "::ys_sget_" + n + "() const { return sget_" + ci.name + "_" + n + "(); }\n";
 				d += "void " + C + "::ys_sset_" + n + "(" + T + " v) { sset_" + ci.name + "_" + n + "(std::move(v)); }\n";
 			}
+		}
+		if (copyClasses.count(ci.name)) {
+			FuncStmt *hf = nullptr;
+			for (FuncStmt *f : ci.methods) if (f->name == "__copy__") hf = f;
+			st += "    ys::sp<" + C + "> ys_hk_copy() { return " + fns[hf].cpp + "(); }\n";
 		}
 		{ // ruling 2: the destructor runs once (a sweep at exit may have run it), then the fields that hold objects with a destructor go newest first
 			std::string kidsRel, dk;
@@ -4294,6 +4393,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 	Em ex(Expr *e, bool discard = false) {
 		Em r = ex0(e, discard);
 		if (!r.ty) r.ty = e->sty;
+		if (!hookAt.empty()) if (auto h = hookAt.find(e); h != hookAt.end() && h->second != 3 && r.k == K::O) r.c = std::string(h->second == 1 ? "ys::hk_held(" : "ys::hk_fresh(") + r.c + ")"; // __copy__ (checkHooks)
 		return r;
 	}
 	Em ex0(Expr *e, bool discard);
@@ -6272,7 +6372,8 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 		out += I + "    for (size_t " + ii + " = 0; " + ii + " < " + ref + ".size(); ++" + ii + ") {\n";
 		push();
 		VarInfo &vi = declare(name, vk, false, f->line, f->col, f->varStys[0]);
-		out += I + "        " + cppT(f->varStys[0]) + (refLoop ? " &" : " ") + vi.cpp + " = " + ref + "[" + ii + "];\n"; // a reference variable is the slot of the list
+		{ auto hk = hookAt.find(col); const bool hooked = hk != hookAt.end() && hk->second == 3; // __copy__: the loop variable binds with the hook
+		out += I + "        " + cppT(f->varStys[0]) + (refLoop ? " &" : " ") + vi.cpp + " = " + (hooked ? "ys::hk_held(" + ref + "[" + ii + "])" : ref + "[" + ii + "]") + ";\n"; } // a reference variable is the slot of the list
 		loops.push_back({ii + " += "});
 		bodyOf(f, out, d + 2);
 		loops.pop_back();

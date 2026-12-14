@@ -1,0 +1,85 @@
+warning[W0044 never-changed]: 'e' is never changed
+  --> r14_hooks_bindings.Y:34:8
+   |
+34 |    let e : Pt = ident(a)
+   |        ^ only read
+   = help: a variable that is only read can be `let const e = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const e`
+34 ~    let const e : Pt = ident(a)
+
+warning[W0044 never-changed]: 'h2' is never changed
+  --> r14_hooks_bindings.Y:38:8
+   |
+38 |    let h2 : Holder = Holder(Pt(9))
+   |        ^^ only read
+   = help: a variable that is only read can be `let const h2 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const h2`
+38 ~    let const h2 : Holder = Holder(Pt(9))
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> r14_hooks_bindings.Y:40:8
+   |
+40 |    let n : int = h.put(a)
+   |        ^ only read
+   = help: a variable that is only read can be `let const n = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const n`
+40 ~    let const n : int = h.put(a)
+
+warning[W0044 never-changed]: 'n2' is never changed
+  --> r14_hooks_bindings.Y:41:8
+   |
+41 |    let n2 : int = h.put(Pt(3))
+   |        ^^ only read
+   = help: a variable that is only read can be `let const n2 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const n2`
+41 ~    let const n2 : int = h.put(Pt(3))
+
+warning[W0001 unused-variable]: 'o' is never read
+  --> r14_hooks_bindings.Y:47:8
+   |
+47 |    let o : Pt | None = a
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> r14_hooks_bindings.Y:51:8
+   |
+51 |    for x in l do: {
+   |        ^ only read
+   = help: write `for const x in ...`
+   = suggestion: make it const: `for const`
+51 ~    for const x in l do: {
+
+warning: r14_hooks_bindings.Y (6 warnings)
+-- let var
+copy of 1
+-- let fresh call
+-- let call returning a held object
+copy of 77
+-- ident
+copy of 1
+-- ctor arg
+copy of 1
+ctor holder 1001
+copy of 1001
+-- ctor arg fresh
+copy of 9
+ctor holder 1009
+copy of 1009
+-- method arg
+copy of 1
+put 1001
+put 3
+-- assign
+copy of 1
+copy of 77
+-- optional
+copy of 1
+-- loop
+copy of 1
+loop 1001
+copy of 2
+loop 1002
+-- done 1 1001 5 1077 1001 1001 3 2001 2009 2
+Program finished successfully in X seconds with code 0
+rc=0

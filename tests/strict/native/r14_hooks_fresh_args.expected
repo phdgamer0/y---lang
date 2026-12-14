@@ -1,0 +1,49 @@
+warning[W0044 never-changed]: 'p' is never changed
+  --> r14_hooks_fresh_args.Y:11:37
+   |
+11 |       define function __construct__(p: Pt) -> object: { println("ctor holder", p.x) }
+   |                                     ^ only read
+   = help: write `const p` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const p`
+11 ~       define function __construct__(const p: Pt) -> object: { println("ctor holder", p.x) }
+
+warning[W0044 never-changed]: 'q' is never changed
+  --> r14_hooks_fresh_args.Y:18:28
+   |
+18 |       define function show(q: Pt) -> None: { println("show", q.x) }
+   |                            ^ only read
+   = help: write `const q` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const q`
+18 ~       define function show(const q: Pt) -> None: { println("show", q.x) }
+
+warning[W0044 never-changed]: 'p' is never changed
+  --> r14_hooks_fresh_args.Y:23:22
+   |
+23 | define function take(p: Pt) -> None: { println("take", p.x) }
+   |                      ^ only read
+   = help: write `const p` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const p`
+23 ~ define function take(const p: Pt) -> None: { println("take", p.x) }
+
+warning: r14_hooks_fresh_args.Y (3 warnings)
+1 ctor(ctor)
+copy of 1
+ctor holder 1001
+2 ctor(call)
+copy of 5
+ctor holder 1005
+3 fn(ctor)
+take 3
+4 fn(call)
+take 5
+5 method(ctor)
+show 6
+6 method(call)
+show 5
+7 let ctor
+8 let call
+9 ctor(ctor) stmt
+copy of 9
+ctor holder 1009
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1000,8 +1000,8 @@ book/ch05/ex/fix_vector_snapshot.ymm	strict	yes
 book/ch05/ex/hook_clone.ymm	strict	yes	
 book/ch05/ex/hook_clone_in_list.ymm	strict	yes	
 book/ch05/ex/hook_clone_nested.ymm	strict	yes	
-book/ch05/ex/hook_copy.ymm	strict	no	magic method __copy__ at 5:7
-book/ch05/ex/hook_copy_param.ymm	strict	no	magic method __copy__ at 5:7
+book/ch05/ex/hook_copy.ymm	strict	yes	
+book/ch05/ex/hook_copy_param.ymm	strict	yes	
 book/ch05/ex/hook_ref.ymm	strict	no	magic method __ref__ at 5:7
 book/ch05/ex/instance_shared.ymm	strict	yes	
 book/ch05/ex/inventory.ymm	strict	yes	
@@ -1123,8 +1123,8 @@ book/ch05/p08.ymm	strict	yes
 book/ch05/p09.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0029 OwnershipError too (Cannot take reference of non-lvalue (only variables, list/dict elements and prop)
 book/ch05/p10.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'v' of '__construct__' has no type [the traced run saw: int, list[int]]
 book/ch05/p11.ymm	strict	no	a list variable put in a tuple that the function also changes (the VM shares the list) at 14:38
-book/ch05/p12.ymm	strict	no	magic method __copy__ at 5:7
-book/ch05/p13.ymm	strict	no	magic method __copy__ at 5:7
+book/ch05/p12.ymm	strict	no	magic method __ref__ at 7:7
+book/ch05/p13.ymm	strict	yes	
 book/ch05/p4/a01.ymm	strict	yes	
 book/ch05/p4/a02.ymm	strict	yes	
 book/ch05/p4/a03.ymm	strict	no	reference into a list that the function changes, passes on or reassigns at 3:40
@@ -1313,7 +1313,7 @@ book/ch05/p5/a48.ymm	dynamic-by-purpose	no	deliberate error test: the original f
 book/ch05/p5/a49.ymm	strict	yes	
 book/ch05/p5/a50.ymm	strict	yes	
 book/ch05/p5/b01.ymm	strict	yes	
-book/ch05/p5/b02.ymm	strict	no	magic method __copy__ at 5:7
+book/ch05/p5/b02.ymm	strict	yes	
 book/ch05/p5/b03.ymm	strict	yes	
 book/ch05/p5/b04.ymm	strict	yes	
 book/ch05/p5/b05.ymm	strict	yes	
@@ -2582,7 +2582,7 @@ book/ch10/bitassign.ymm	strict	no	magic method __and_equals__ at 5:7
 book/ch10/bound1.ymm	failed	no	checker: error[S0027 no-signature]: the reflection value '__plus__' has no static type (its length or its value types depend on run-time values)
 book/ch10/bound2.ymm	failed	no	checker: error[S0031 unsupported-in-strict]: 'apply' is a method: it cannot be used as a value, call it with `()`
 book/ch10/call1.ymm	strict	yes	
-book/ch10/clone1.ymm	strict	no	magic method __copy__ at 9:7
+book/ch10/clone1.ymm	strict	no	`is` on this type at 39:27
 book/ch10/clone2.ymm	strict	no	variable type dict[str, Conn] at 24:4
 book/ch10/cmp1.ymm	strict	yes	
 book/ch10/cmp2.ymm	failed	no	checker: error[S0028 overload-resolution]: no signature of 'max' takes (Money, Money)
@@ -2608,9 +2608,9 @@ book/ch10/conv2.ymm	dynamic-by-purpose	no	the program uses a name that is not de
 book/ch10/conv3.ymm	failed	no	checker: error[S0005 missing-return-type]: '__to_range__' has no return type [the traced run saw: range]
 book/ch10/conv4.ymm	failed	no	checker: error[S0017 type-mismatch]: a vector holds numbers, found W
 book/ch10/conv5.ymm	failed	no	checker: error[S0028 overload-resolution]: no signature of 'length' takes (Bad)
-book/ch10/copy1.ymm	strict	no	magic method __copy__ at 5:7
-book/ch10/copy2.ymm	strict	no	magic method __copy__ at 5:7
-book/ch10/copy3.ymm	strict	no	magic method __copy__ at 5:7
+book/ch10/copy1.ymm	strict	no	__copy__ outside the matched shapes: `@` of an object with a hook in a let at 22:18
+book/ch10/copy2.ymm	strict	no	__copy__ outside the matched shapes: `@` of an object with a hook in a let at 24:18
+book/ch10/copy3.ymm	strict	yes	
 book/ch10/copy4.ymm	strict	yes	
 book/ch10/copy5.ymm	failed	no	output differs from the original (rc 1 against 0): -None warning[W0044 never-changed]: 'b' is never changed
 book/ch10/deep1.ymm	strict	yes	
@@ -2650,7 +2650,7 @@ book/ch10/hang1.ymm	skip	no	original times out (60 s)
 book/ch10/inc1.ymm	strict	yes	
 book/ch10/inc2.ymm	strict	yes	
 book/ch10/inc3.ymm	strict	yes	
-book/ch10/inc4.ymm	strict	no	magic method __copy__ at 6:7
+book/ch10/inc4.ymm	strict	no	__copy__ outside the matched shapes: an object of this form bound by a let at 15:19
 book/ch10/inc5.ymm	strict	yes	
 book/ch10/inc6.ymm	strict	yes	
 book/ch10/inc7.ymm	strict	yes	

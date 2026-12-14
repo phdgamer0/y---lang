@@ -1,0 +1,48 @@
+#mode=strict
+define class Pt: {
+   #public:
+      define function __construct__(x: int) -> object: { let self.x : int = x }
+      define function __copy__() -> Pt: { println("copy of", self.x) return Pt(self.x + 1000) }
+      define function twin() -> Pt: { return Pt(self.x) }
+      define function me() -> Pt: { return self }
+   #private:
+   #protected:
+}
+define class Wrap: {
+   #public:
+      define function __construct__() -> object: { let self.items : list[Pt] = [Pt(10), Pt(11)] let self.one : Pt = Pt(12) }
+      define function first() -> Pt: { return self.items[0] }
+      define function get_one() -> Pt: { return self.one }
+   #private:
+   #protected:
+}
+define function chain(p: Pt, n: int) -> Pt: {
+   if n === 0: { return p }
+   return chain(p, n - 1)
+}
+define function main() -> None: {
+   let w : Wrap = Wrap()
+   println("-- index")
+   let a : Pt = w.items[1]
+   println("-- field")
+   let b : Pt = w.one
+   println("-- method returning field")
+   let c : Pt = w.get_one()
+   println("-- method returning element")
+   let d : Pt = w.first()
+   println("-- method self")
+   let e : Pt = c.me()
+   println("-- twin")
+   let f : Pt = c.twin()
+   println("-- chain")
+   let g : Pt = chain(c, 2)
+   println("-- reassign from list elements")
+   a = w.items[0]
+   for i in 0..2 do: {
+      let t : Pt = w.items[i]
+      println("t", t.x)
+   }
+   let l : list[Pt] = []
+   l.clear()
+   println("done", a.x, b.x, c.x, d.x, e.x, f.x, g.x)
+}

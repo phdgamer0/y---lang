@@ -1,0 +1,56 @@
+#mode=strict
+define class Pt: {
+   #public:
+      define function __construct__(x: int) -> object: { let self.x : int = x }
+      define function __copy__() -> Pt: { println("copy of", self.x) return Pt(self.x + 1000) }
+   #private:
+   #protected:
+}
+define class Holder: {
+   #public:
+      define function __construct__(p: Pt) -> object: {
+         println("ctor holder", p.x)
+         let self.p : Pt = p
+      }
+      define function put(q: Pt) -> int: { println("put", q.x) return q.x }
+   #private:
+   #protected:
+}
+let shared : list[Pt] = [Pt(77)]
+
+define function fresh() -> Pt: { return Pt(5) }
+define function leaked() -> Pt: { return shared[0] }
+define function ident(p: Pt) -> Pt: { return p }
+
+define function main() -> None: {
+   let a := Pt(1)
+   println("-- let var")
+   let b : Pt = a
+   println("-- let fresh call")
+   let c : Pt = fresh()
+   println("-- let call returning a held object")
+   let d : Pt = leaked()
+   println("-- ident")
+   let e : Pt = ident(a)
+   println("-- ctor arg")
+   let h : Holder = Holder(a)
+   println("-- ctor arg fresh")
+   let h2 : Holder = Holder(Pt(9))
+   println("-- method arg")
+   let n : int = h.put(a)
+   let n2 : int = h.put(Pt(3))
+   println("-- assign")
+   b = a
+   c = fresh()
+   d = shared[0]
+   println("-- optional")
+   let o : Pt | None = a
+   o = None
+   println("-- loop")
+   let l : list[Pt] = [a, Pt(2)]
+   for x in l do: {
+      println("loop", x.x)
+      if x.x === 1: { skip 0 + 1 }
+   }
+   println("-- done", a.x, b.x, c.x, d.x, e.x, n, n2, h.p.x, h2.p.x, length(l))
+}

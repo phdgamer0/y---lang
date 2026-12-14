@@ -872,6 +872,18 @@ struct KidRel { unsigned long long seq; std::function<void()> f; };
 void release_kids(std::vector<KidRel> k);
 inline unsigned long long dseq_of(const Obj *o) { auto *d = o ? dynamic_cast<const DReg *>(o) : nullptr; return d ? d->dseq : 0; }
 template <class T> KidRel kid_of(sp<T> &f) { return KidRel{dseq_of(f.get()), [&f] { f.reset(); }}; }
+// ruling 3 (2026-12-14): the `__copy__` hook at a plain binding. hk_held: the source is held by a variable, a field or an element (always a new copy); hk_fresh: the result of a
+// call, copied only when something else holds it (the VM's use_count test). Inside the hook of an object, binding that same object is not a new copy.
+inline std::vector<const void *> &hk_stack() { static thread_local std::vector<const void *> v; return v; }
+template <class T> sp<T> hk_held(const sp<T> &s) {
+	if (!s) return s;
+	for (const void *p : hk_stack()) if (p == s.get()) return s;
+	hk_stack().push_back(s.get());
+	struct G { ~G() { hk_stack().pop_back(); } } g;
+	sp<T> keep = s;
+	return keep->ys_hk_copy();
+}
+template <class T> sp<T> hk_fresh(sp<T> s) { if (s && s.use_count() > 1) return hk_held(s); return s; }
 // the root of a user class that inherits a built-in error: the fields the VM's Error instances have
 struct ErrObj : Obj {
 	std::string f_message;
