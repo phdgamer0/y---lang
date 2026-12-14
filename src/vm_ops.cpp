@@ -919,7 +919,7 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 						throw err;
 					}
 				}
-				if (!enumSlot(p, argVal) && !coerceToType(argVal, p.type))
+				if (!enumSlot(p, argVal) && !(p.type == ValueType::FIXED && p.spec) && !coerceToType(argVal, p.type))
 					throw typeMismatch(p, argVal);
 			}
 			bool specConst = false;
@@ -2202,6 +2202,10 @@ static bool fixedAccepts(const Value &x, const TypeSpec &a) {
 		long long lim = a.fw == FW_F32 ? (1LL << 24) : (1LL << 53);
 		return x.iVal >= -lim && x.iVal <= lim;
 	}
+	if (x.type == ValueType::BIGINT) { // a literal past int64 (`let big: uint64 = 18446744073709551615`)
+		y_i128 w;
+		return !fwIsFloat(a.fw) && bigToI128(x, w) && fwFits(a.fw, w);
+	}
 	if (x.type == ValueType::FLOAT)
 		return fwIsFloat(a.fw) && (a.fw == FW_F64 || !std::isfinite(x.fVal) || std::fabs(x.fVal) <= 3.4028234663852886e38);
 	return false;
@@ -2210,6 +2214,11 @@ static bool fixedAccepts(const Value &x, const TypeSpec &a) {
 static Value toFixedKind(const Value &x, uint8_t k) {
 	if (x.type == ValueType::FIXED)
 		return x;
+	if (x.type == ValueType::BIGINT) {
+		y_i128 w = 0;
+		bigToI128(x, w);
+		return Value::Fixed(k, (long long)(unsigned long long)w);
+	}
 	if (fwIsFloat(k))
 		return Value::FixedFloat(k, x.asFloat());
 	return Value::Fixed(k, x.iVal);

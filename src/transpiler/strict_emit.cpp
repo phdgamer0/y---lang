@@ -15,6 +15,7 @@
 #include <set>
 #include <sstream>
 
+bool gFxRelease = false; // `--release`: fixed-width arithmetic wraps (YS_FX_RELEASE in the generated file)
 namespace {
 
 struct Unsup {
@@ -23,7 +24,7 @@ struct Unsup {
 };
 [[noreturn]] void unsup(const std::string &what, int line, int col) { throw Unsup{what, line, col}; }
 
-enum class K { I, F, B, S, N, LI, LF, LB, G, X, O, LO, NL, P, ER, D, T, SE, FN, NM, U, RG, VC, TL }; // TL: a tuple that holds lists (LT3: the VM's tuple in a ys::V); VC: a vector (LT3: the VM's own VectorObject held in a ys::Vec, every operation through the VM); // U: a union of scalars with no cheaper kind (ys::Un, the VM's value); // NM: `int | float` (ys::Num); FN: a function value (ys::Fn: captureless, a lambda sees only its parameters and the globals); // SE: a set[int | str] (ys::Set, the VM's hash); T: a tuple of int, float, bool, str or tuples (a std::tuple); D: a dict[K, V] (K int or str, V int, float, bool or str) held as ys::Dict, the VM's hash and order; ER: a caught error held as a ys::Error (printing and `.message`/`.code`/`.line`/`.col` only); P: `T | None` for an int, float, bool, str or enum T (a std::optional of the scalar); G: a list whose elements are cells (strings or lists); O: a class instance (or None: the null handle); LO: a list of them; NL: the literal None
+enum class K { I, F, B, S, N, LI, LF, LB, G, X, O, LO, NL, P, ER, D, T, SE, FN, NM, U, RG, VC, TL, FX }; // FX: a fixed-width number (int8 .. uint64, float32, float64) held as the C++ type of the same width (docs/strict-mode-log-fixed.md); // TL: a tuple that holds lists (LT3: the VM's tuple in a ys::V); VC: a vector (LT3: the VM's own VectorObject held in a ys::Vec, every operation through the VM); // U: a union of scalars with no cheaper kind (ys::Un, the VM's value); // NM: `int | float` (ys::Num); FN: a function value (ys::Fn: captureless, a lambda sees only its parameters and the globals); // SE: a set[int | str] (ys::Set, the VM's hash); T: a tuple of int, float, bool, str or tuples (a std::tuple); D: a dict[K, V] (K int or str, V int, float, bool or str) held as ys::Dict, the VM's hash and order; ER: a caught error held as a ys::Error (printing and `.message`/`.code`/`.line`/`.col` only); P: `T | None` for an int, float, bool, str or enum T (a std::optional of the scalar); G: a list whose elements are cells (strings or lists); O: a class instance (or None: the null handle); LO: a list of them; NL: the literal None
 
 std::map<std::string, K> gEnumKind; // enum class -> the kind its members have at run time (int or str)
 std::set<std::string> gUserClasses; // classes the emitter compiles (filled before any type is looked at)
@@ -54,6 +55,15 @@ const SType *classOfType(TypeP t) { // the class a value of type t holds: `C` or
 }
 
 K kindOf(TypeP t);
+uint8_t fxK(TypeP t) { return t && t->k == TK::Fixed ? fwFromName(t->name) : (uint8_t)FW_NONE; }
+std::string fxCpp(uint8_t k) {
+	switch (k) {
+	case FW_I8: return "int8_t"; case FW_I16: return "int16_t"; case FW_I32: return "int32_t"; case FW_I64: return "long long";
+	case FW_U8: return "uint8_t"; case FW_U16: return "uint16_t"; case FW_U32: return "uint32_t"; case FW_U64: return "unsigned long long";
+	case FW_F32: return "float"; case FW_F64: return "double";
+	default: return "?";
+	}
+}
 // a built-in (non-Warning) error type by name: the type of a parameter, a field or a variable that holds such an error (the VM's error object, a ys::Error)
 bool builtinErrType(const std::string &n) {
 	if (gUserClasses.count(n) || n == "Warning") return false;
@@ -101,7 +111,7 @@ TypeP optInner(TypeP t) {
 	}
 	if (!none || !x) return nullptr;
 	K k = kindOf(x);
-	return (x->k == TK::Int || x->k == TK::Float || x->k == TK::Bool || x->k == TK::Str || (x->k == TK::Enum && (k == K::I || k == K::S))) ? x : nullptr;
+	return (x->k == TK::Int || x->k == TK::Float || x->k == TK::Bool || x->k == TK::Str || k == K::FX || (x->k == TK::Enum && (k == K::I || k == K::S))) ? x : nullptr;
 }
 K kindOf(TypeP t) {
 	if (!t) return K::X;
@@ -109,6 +119,7 @@ K kindOf(TypeP t) {
 	case TK::Int: return K::I;
 	case TK::BigInt: return K::I; // an expression of type bigint is an int that may hold a BigInt; its PLACES (variables, parameters, results) are held as ys::I / ys::IOwn (bigT)
 	case TK::Float: return K::F;
+	case TK::Fixed: return fxK(t) != FW_NONE ? K::FX : K::X;
 	case TK::Bool: return K::B;
 	case TK::Str: return K::S;
 	case TK::None: return K::N;
@@ -139,7 +150,7 @@ K kindOf(TypeP t) {
 		}
 		if (t->flex) return K::X; // (LT2: the empty tuple `()` is std::tuple<>) a flex tuple is the value of a variadic parameter: only its parameter uses it (variadicList)
 		for (auto *a : t->args)
-			if (!(a->k == TK::Int || a->k == TK::Float || a->k == TK::Bool || a->k == TK::Str || (a->k == TK::Enum && (kindOf(a) == K::I || kindOf(a) == K::S)) || (a->k == TK::Tuple && kindOf(a) == K::T))) return K::X;
+			if (!(a->k == TK::Int || a->k == TK::Float || a->k == TK::Bool || a->k == TK::Str || kindOf(a) == K::FX || (a->k == TK::Enum && (kindOf(a) == K::I || kindOf(a) == K::S)) || (a->k == TK::Tuple && kindOf(a) == K::T))) return K::X;
 		return K::T;
 	}
 	case TK::Dict:
@@ -181,6 +192,7 @@ std::string cppT(TypeP t) {
 		for (size_t i = 0; i < t->args.size(); i++) r += (i ? ", " : "") + cppT(t->args[i]);
 		return r + ">";
 	}
+	case K::FX: return fxCpp(fxK(t));
 	case K::NM: return "ys::Num";
 	case K::ER: return "ys::Error";
 	case K::RG: return "ys::V";
@@ -492,6 +504,35 @@ public:
 	Expr *discardExpr = nullptr; // the expression of the ExprStmt being emitted: its value is not used
 	int zeroSign = 0; // the VM keeps one constant for 0.0 and -0.0 per function (the first one added): every zero literal takes its sign
 
+	// the C++ value of a number literal of fixed-width type t (a suffix literal, or a plain literal that took the type)
+	std::string fxLit(NumberExpr *n, TypeP t) {
+		uint8_t k = fxK(t);
+		std::string raw;
+		for (char ch : n->raw) if (ch != '_') raw += ch;
+		std::string T = fxCpp(k);
+		if (fwIsFloat(k)) {
+			double d = n->val;
+			if (!n->isFloat && !raw.empty()) { // an int literal that took a float kind (`let x: float32 = 5`)
+				errno = 0;
+				char *end = nullptr;
+				d = (double)strtoll(raw.c_str(), &end, 0);
+				if (errno != 0 || (end && *end)) unsup("integer literal " + raw, n->line, n->col);
+			}
+			return "((" + T + ")(" + floatLit(d) + "))";
+		}
+		if (n->isFloat || raw.empty()) unsup("literal " + raw + " of type " + t->str(), n->line, n->col);
+		bool neg = raw[0] == '-';
+		errno = 0;
+		char *end = nullptr;
+		if (neg) {
+			long long v = strtoll(raw.c_str(), &end, 0);
+			if (errno != 0 || (end && *end)) unsup("integer literal " + raw, n->line, n->col);
+			return "((" + T + ")" + intLit(v) + ")";
+		}
+		unsigned long long v = strtoull(raw.c_str(), &end, 0);
+		if (errno != 0 || (end && *end)) unsup("integer literal " + raw, n->line, n->col);
+		return "((" + T + ")" + std::to_string(v) + "ULL)";
+	}
 	std::string floatLit(double d) {
 		if (std::isnan(d)) return "__builtin_nan(\"\")";
 		if (std::isinf(d)) return d < 0 ? "(-__builtin_inf())" : "__builtin_inf()";
@@ -514,7 +555,7 @@ public:
 		return nullptr;
 	}
 	std::set<std::string> boxedNames; // names that appear where the VM shares a string or list with a list element
-	std::string cppK(K k, TypeP t) { return k == K::I && bigT(t) ? "ys::I" : (k == K::G || k == K::O || k == K::LO || k == K::P || k == K::D || k == K::T || k == K::SE || k == K::FN || k == K::NM || k == K::U || k == K::RG || k == K::VC || k == K::TL || k == K::ER) ? cppT(t) : cppOf(k); }
+	std::string cppK(K k, TypeP t) { return k == K::I && bigT(t) ? "ys::I" : (k == K::G || k == K::O || k == K::LO || k == K::P || k == K::D || k == K::T || k == K::SE || k == K::FN || k == K::NM || k == K::U || k == K::RG || k == K::VC || k == K::TL || k == K::ER || k == K::FX) ? cppT(t) : cppOf(k); }
 	std::set<std::string> redeclNames; // S23: names of references and of what they refer to: a `let` of the same name again in the same scope is a new variable (the reference keeps the old one)
 	VarInfo &declare(const std::string &n, K k, bool locked, int line, int col, TypeP ty = nullptr) {
 		if (scopes.back().count(n) && !redeclNames.count(n)) {
@@ -1593,7 +1634,7 @@ public:
 		for (size_t vi_ = 0; vi_ < pendingVariants.size(); vi_++) emitFunc(fns[pendingVariants[vi_]]);
 		for (auto &m : mods) defs += "static void ymod_" + std::to_string(m.id) + "() {\n    static bool _done = false;\n    if (_done) return;\n    _done = true;\n" + m.body + "}\n";
 		std::ostringstream o;
-		o << "// Auto generated by y-- strict native backend (docs/strict-mode-log-s3.md, s5)\n#include \"ylang/strict_rt.hpp\"\n\n";
+		o << "// Auto generated by y-- strict native backend (docs/strict-mode-log-s3.md, s5)\n" << (gFxRelease ? "#define YS_FX_RELEASE 1\n" : "") << "#include \"ylang/strict_rt.hpp\"\n\n";
 		for (const std::string &n : rebound) {
 			FuncStmt *fd = nullptr;
 			for (FuncStmt *f : funcs) if (f->name == n) fd = f;
@@ -2552,6 +2593,7 @@ public:
 		case K::F: return "float()";
 		case K::B: return "bool()";
 		case K::S: return "string()";
+		case K::FX: return std::string(t ? fwName(fxK(t)) : "int8") + "()";
 		default: return "list()";
 		}
 	}
@@ -2578,7 +2620,7 @@ public:
 			std::string kd = sk.kind;
 			osk.kind = kd == "ys::S_TYPED" ? "ys::S_OTYPED" : kd == "ys::S_PARAM" ? "ys::S_OPARAM" : kd == "ys::S_RETURN" ? "ys::S_ORETURN" : kd == "ys::S_FIELD" ? "ys::S_OFIELD" : sk.kind;
 			if (osk.kind == "ys::S_LOCKED" || osk.kind == "ys::S_ELEM") unsup("optional store through this sink", line, col);
-			return cppT(wty) + "(" + conv(e, kindOf(optInner(wty)), osk, line, col) + ")";
+			return cppT(wty) + "(" + conv(e, kindOf(optInner(wty)), osk, line, col, optInner(wty)) + ")";
 		}
 		if (want == K::I && bigT(wty)) { // a declared bigint place takes an int or a BigInt as it is (the coercion to a BigInt happens at parameter entry and result: to_bg)
 			if (e.k == K::B) return "ys::mk((long long)(" + e.c + "))";
@@ -2595,6 +2637,10 @@ public:
 			if (e.k == K::I) return e.big ? "ys::tof(" + e.c + ")" : "(double)(" + e.c + ")";
 			if (e.k == K::B) return "(double)(" + e.c + ")";
 			unsup("conversion to float", line, col);
+		}
+		if (want == K::FX) { // the checker has fixed the kind of every fixed-width store: it is the same C++ type
+			if (e.k != K::FX || !e.ty || !wty || cppT(e.ty) != cppT(wty)) unsup("conversion to a fixed-width number", line, col);
+			return e.c;
 		}
 		if (want == K::NM) {
 			// every store of a BigInt into an `int | float` place turns it into a float (probed: let, parameter, return, list element, append, assignment)
@@ -3411,6 +3457,7 @@ public:
 		case K::B: return v.c;
 		case K::I: return v.big ? "ys::itruthy(" + v.c + ")" : "((" + v.c + ") != 0)";
 		case K::F: return "((" + v.c + ") != 0.0)";
+		case K::FX: return "((" + v.c + ") != 0)";
 		case K::S: return "(!(" + v.c + ").empty())";
 		case K::O: {
 			// an object is true unless it is None; a class with __to_bool__ decides itself (probed: once per test in if / while / ! / and / or / ?: / bool())
@@ -3918,7 +3965,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		return I + "ys::inc_check(" + b.c + ".size(), " + i.c + ", " + std::to_string(inc->line) + ", " + std::to_string(inc->col) + ");\n";
 	}
 	AssignStmt *incToAssign(IncDecExpr *inc) {
-		if (kindOf(inc->expr->sty) != K::I) unsup("++ on this type", inc->line, inc->col);
+		if (kindOf(inc->expr->sty) != K::I && kindOf(inc->expr->sty) != K::FX) unsup("++ on this type", inc->line, inc->col);
 		auto *one = new NumberExpr(1, false, "1");
 		one->sty = inc->expr->sty;
 		one->line = inc->line;
@@ -4472,6 +4519,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		case K::I: return "ys::fmt_i(" + v.c + ")";
 		case K::F: return "ys::fmt_f(" + v.c + ")";
 		case K::B: return "ys::fmt_b(" + v.c + ")";
+		case K::FX: return "ys::fx::fmt<" + cppT(v.ty) + ">(" + v.c + ")";
 		case K::LI: return "ys::fmt_li(" + v.c + ")";
 		case K::LF: return "ys::fmt_lf(" + v.c + ")";
 			case K::LB: return "ys::fmt_lb(" + v.c + ")";
@@ -4507,6 +4555,9 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 	}
 	Em binary(TokenType op, Em L, Em R, bool lEff, bool rEff, Expr *rexpr, Expr *lexpr, int line, int col, TypeP lt, TypeP rt);
 	Em binExpr(BinExpr *b);
+	Em fxBinary(TokenType op, Em L, Em R, bool lEff, bool rEff, Expr *rexpr, Expr *lexpr, int line, int col);
+	Em fxCall(CallExpr *c, uint8_t k);
+	Em fxMethod(MethodCallExpr *m, Em recv);
 	Em callExpr(CallExpr *c);
 	Em bindCall(FnInfo &fi, const std::vector<Expr *> &cargs, int line, int col, const std::string &recv, const std::string &name, K retK);
 	std::string objRef(Expr *x) {
@@ -4543,6 +4594,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 	std::string vOf(const Em &v, int line, int col) {
 		switch (v.k) {
 		case K::I: case K::F: case K::B: case K::S: case K::LI: case K::LF: case K::LB: return "ys::V::of(" + v.c + ")";
+		case K::FX: return "ys::fx::to_v<" + cppT(v.ty) + ">(" + v.c + ")";
 		case K::G: return "ys::vof(" + v.c + ")";
 		case K::T: return "ys::vof(" + v.c + ")";
 		case K::FN: return "ys::vfn(" + v.c + ")";
@@ -4562,6 +4614,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		case K::I: r.c = "ys::as_I(" + v + ")"; r.big = true; break;
 		case K::F: r.c = "ys::as_f(" + v + ")"; break;
 		case K::B: r.c = "ys::as_b(" + v + ")"; break;
+		case K::FX: r.c = "ys::fx::from_v<" + cppT(t) + ">(" + v + ")"; r.ty = t; break;
 		case K::S: r.c = "ys::as_s(" + v + ")"; break;
 		case K::LI: r.c = "ys::as_li(" + v + ")"; break;
 		case K::LF: r.c = "ys::as_lf(" + v + ")"; break;
@@ -4589,6 +4642,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 	case ExprType::NUMBER: {
 		auto *n = static_cast<NumberExpr *>(e);
 		Em r;
+		if (kindOf(e->sty) == K::FX) return Em{fxLit(n, e->sty), K::FX, false, e->sty};
 		if (n->isFloat) {
 			r.c = floatLit(n->val);
 			r.k = K::F;
@@ -5194,6 +5248,7 @@ Em Emitter::binExpr(BinExpr *b) {
 		Em v = ex(b->right);
 		if (b->op == TokenType::NOT) return Em{"(!" + truthy(v) + ")", K::B};
 		if (b->op == TokenType::BITWISE_NOT) {
+			if (v.k == K::FX && !fwIsFloat(fxK(v.ty))) return Em{"ys::fx::bnot<" + cppT(v.ty) + ">(" + v.c + ")", K::FX, false, v.ty};
 			if (v.k != K::I && v.k != K::B) unsup("!! on this type", b->line, b->col);
 			return Em{"ys::bit_not(" + asIntLike(v) + ")", K::I, true};
 		}
@@ -5227,10 +5282,10 @@ Em Emitter::binExpr(BinExpr *b) {
 				VarInfo *lv = b->left->type == ExprType::VAR ? find(static_cast<VarExpr *>(b->left)->name) : nullptr;
 				bool lit = b->left->type == ExprType::NUMBER || b->left->type == ExprType::STRING || b->left->type == ExprType::LIST;
 				bool exactInt = lt && (lt->k == TK::Int || lt->k == TK::BigInt) && !(lit && b->left->type == ExprType::NUMBER && static_cast<NumberExpr *>(b->left)->isFloat) && (lit || (lv && lv->locked));
-				bool plain = lt && (lt->k == TK::Float || lt->k == TK::Bool || lt->k == TK::Str || lt->k == TK::List || lt->k == TK::Set || lt->k == TK::Dict || lt->k == TK::Tuple || lt->k == TK::Class || lt->k == TK::None) && (lit || lv);
-				bool known = lt && (exactInt || plain) && (tn == "int" || tn == "float" || tn == "str" || tn == "string" || tn == "bool" || tn == "bigint" || tn == "list" || tn == "dict" || tn == "set" || tn == "tuple");
+				bool plain = lt && (lt->k == TK::Float || lt->k == TK::Fixed || lt->k == TK::Bool || lt->k == TK::Str || lt->k == TK::List || lt->k == TK::Set || lt->k == TK::Dict || lt->k == TK::Tuple || lt->k == TK::Class || lt->k == TK::None) && (lit || lv);
+				bool known = lt && (exactInt || plain) && (fwFromName(tn) != FW_NONE || tn == "int" || tn == "float" || tn == "str" || tn == "string" || tn == "bool" || tn == "bigint" || tn == "list" || tn == "dict" || tn == "set" || tn == "tuple");
 				if (!known || effectful(b->left)) unsup("`is " + tn + "` on this type", b->line, b->col);
-				bool is = (lt->k == TK::Int && tn == "int") || (lt->k == TK::BigInt && tn == "bigint") || (lt->k == TK::Float && tn == "float") || (lt->k == TK::Bool && tn == "bool") || (lt->k == TK::Str && (tn == "str" || tn == "string")) ||
+				bool is = (lt->k == TK::Fixed && fwFromName(tn) == fxK(lt)) || (lt->k == TK::Int && tn == "int") || (lt->k == TK::BigInt && tn == "bigint") || (lt->k == TK::Float && tn == "float") || (lt->k == TK::Bool && tn == "bool") || (lt->k == TK::Str && (tn == "str" || tn == "string")) ||
 					(lt->k == TK::List && tn == "list") || (lt->k == TK::Set && tn == "set") || (lt->k == TK::Dict && tn == "dict") || (lt->k == TK::Tuple && tn == "tuple");
 				return Em{(is != neg) ? "true" : "false", K::B};
 			}
@@ -5255,15 +5310,29 @@ Em Emitter::binExpr(BinExpr *b) {
 				return Em{std::string(neg ? "(!" : "(") + "ys::is_a<C_" + static_cast<VarExpr *>(r)->name + ">(" + L.c + "))", K::B};
 			unsup("`is` against this operand", b->line, b->col);
 		}
+	if (b->unary && b->op == TokenType::MINUS && b->sty && kindOf(b->sty) == K::FX && b->right->type == ExprType::NUMBER && !static_cast<NumberExpr *>(b->right)->fw) { // `-300` for an int16: the sign belongs to the literal
+		auto *n = static_cast<NumberExpr *>(b->right);
+		uint8_t fk = fxK(b->sty);
+		if (fwIsFloat(fk)) return Em{"((" + fxCpp(fk) + ")(-(" + floatLit(n->isFloat ? n->val : (double)strtoll(n->raw.c_str(), nullptr, 0)) + ")))", K::FX, false, b->sty};
+		NumberExpr tmpn(*n);
+		tmpn.raw = "-" + n->raw;
+		return Em{fxLit(&tmpn, b->sty), K::FX, false, b->sty};
+	}
+	if (b->sty && kindOf(b->sty) == K::FX && b->right->type == ExprType::NUMBER && !static_cast<NumberExpr *>(b->right)->fw && !b->unary && b->left && b->left->type == ExprType::NUMBER) unsup("an operator between two plain literals of a fixed-width type", b->line, b->col);
 	{
 		Value folded;
-		if (foldConst(b, folded) && (folded.type == ValueType::FLOAT || folded.type == ValueType::INT)) {
+		if (!(b->sty && kindOf(b->sty) == K::FX) && foldConst(b, folded) && (folded.type == ValueType::FLOAT || folded.type == ValueType::INT)) {
 			if (folded.type == ValueType::INT) return Em{intLit(folded.iVal), K::I};
 			return Em{floatLit(folded.fVal), K::F};
 		}
 	}
 	if (b->unary && b->op == TokenType::MINUS) {
 		Em v = ex(b->right);
+		if (v.k == K::FX) {
+			uint8_t fk = fxK(v.ty);
+			if (!fwIsSigned(fk) && !fwIsFloat(fk)) unsup("unary minus on an unsigned number", b->line, b->col);
+			return Em{"ys::fx::neg<" + cppT(v.ty) + ">(" + v.c + ", " + std::to_string(b->line) + ", " + std::to_string(b->col) + ")", K::FX, false, v.ty};
+		}
 		if (v.k == K::NM) {
 			Em r{"ys::nneg(" + v.c + ")", K::NM, false, b->sty};
 			if (kindOf(b->sty) == K::F) return Em{"ys::num_f(" + r.c + ")", K::F};
@@ -5312,9 +5381,142 @@ Em Emitter::binExpr(BinExpr *b) {
 	return res;
 }
 
+
+// ------------------------------------------------------------------------------------------------ fixed-width numbers
+// Operators on int8 .. uint64, float32, float64. The checker has made both operands one kind (a literal that fits took the other operand's kind), except ordering, which is exact across kinds.
+Em Emitter::fxBinary(TokenType op, Em L, Em R, bool lEff, bool rEff, Expr *rexpr, Expr *lexpr, int line, int col) {
+	std::string where = std::to_string(line) + ", " + std::to_string(col);
+	if (L.big || R.big) unsup("fixed-width number next to a bigint", line, col);
+	auto hasCallIn = [&](Expr *x) { bool r = false; if (x) visit(x, [&](Expr *y) { if (y->type == ExprType::CALL || y->type == ExprType::METHOD_CALL) r = true; }); return r; };
+	bool temps = lEff || rEff || hasCallIn(lexpr) || hasCallIn(rexpr);
+	auto tyOf2 = [&](const Em &v) -> std::string {
+		switch (v.k) {
+		case K::FX: return cppT(v.ty);
+		case K::I: return "long long";
+		case K::F: return "double";
+		case K::B: return "bool";
+		case K::S: return "std::string";
+		default: unsup("operator on this type next to a fixed-width number", line, col);
+		}
+	};
+	auto two = [&](const std::function<std::string(std::string, std::string)> &mk) {
+		if (!temps) return mk(L.c, R.c);
+		std::string a = tmp(), b = tmp();
+		return "({ " + tyOf2(L) + " " + a + " = " + L.c + "; " + tyOf2(R) + " " + b + " = " + R.c + "; " + mk(a, b) + "; })";
+	};
+	bool bothFx = L.k == K::FX && R.k == K::FX;
+	bool sameT = bothFx && cppT(L.ty) == cppT(R.ty);
+	if (op == TokenType::STRICT_EQ || op == TokenType::STRICT_NEQ) {
+		bool neq = op == TokenType::STRICT_NEQ;
+		if (sameT) return Em{two([&](std::string a, std::string b) { return "(" + a + (neq ? " != " : " == ") + b + ")"; }), K::B};
+		if (L.k == K::NL || R.k == K::NL || L.k == K::ER || R.k == K::ER) unsup("=== of a fixed-width number against this", line, col);
+		return Em{"((void)(" + L.c + "), (void)(" + R.c + "), " + (neq ? "true" : "false") + ")", K::B}; // another kind (or a plain number) is never identical
+	}
+	if (op == TokenType::LT || op == TokenType::LTE || op == TokenType::GT || op == TokenType::GTE) {
+		auto isFl = [&](const Em &v) { return v.k == K::F || (v.k == K::FX && fwIsFloat(fxK(v.ty))); };
+		auto isIn = [&](const Em &v) { return v.k == K::I || (v.k == K::FX && !fwIsFloat(fxK(v.ty))); };
+		if (!((isFl(L) && isFl(R)) || (isIn(L) && isIn(R)))) unsup("ordering of these number types", line, col);
+		bool gt = op == TokenType::GT || op == TokenType::GTE, eq = op == TokenType::LTE || op == TokenType::GTE;
+		if (sameT) return Em{two([&](std::string a, std::string b) { return "(" + a + (op == TokenType::LT ? " < " : op == TokenType::LTE ? " <= " : op == TokenType::GT ? " > " : " >= ") + b + ")"; }), K::B};
+		return Em{two([&](std::string a, std::string b) { return std::string("ys::fx::") + (eq ? "le" : "lt") + "(" + (gt ? b + ", " + a : a + ", " + b) + ")"; }), K::B};
+	}
+	if (op == TokenType::PLUS && (L.k == K::S || R.k == K::S)) {
+		std::string a = tmp(), b = tmp();
+		return Em{"({ " + tyOf2(L) + " " + a + " = " + L.c + "; " + tyOf2(R) + " " + b + " = " + R.c + "; " + fmtAny(Em{a, L.k, false, L.ty}, line, col) + " + " + fmtAny(Em{b, R.k, false, R.ty}, line, col) + "; })", K::S};
+	}
+	if (!sameT) unsup("operator on a fixed-width number and another type", line, col);
+	uint8_t k = fxK(L.ty);
+	bool flt = fwIsFloat(k);
+	std::string T = cppT(L.ty);
+	auto call = [&](const char *fn, bool wh = true) { return Em{two([&](std::string a, std::string b) { return std::string("ys::fx::") + fn + "<" + T + ">(" + a + ", " + b + (wh ? ", " + where : std::string()) + ")"; }), K::FX, false, L.ty}; };
+	switch (op) {
+	case TokenType::PLUS: return call("add");
+	case TokenType::MINUS: return call("sub");
+	case TokenType::STAR: return call("mul");
+	case TokenType::MOD: return call("mod");
+	case TokenType::SLASH: { Em r = call("divf"); r.ty = tFixed("float64"); return r; }
+	case TokenType::FLOOR_DIV: {
+		if (flt) unsup("// on floats of a fixed-width kind", line, col);
+		Em r = call("fdiv");
+		r.ty = tFixed("int64");
+		return r;
+	}
+	case TokenType::POW: {
+		if (!flt && fwIsSigned(k)) { // a negative exponent gives a float64 in the VM: only an exponent that is a plain non-negative literal is matched
+			if (!rexpr || rexpr->type != ExprType::NUMBER || static_cast<NumberExpr *>(rexpr)->raw.empty() || static_cast<NumberExpr *>(rexpr)->raw[0] == '-') unsup("** of a signed fixed-width int with an exponent that can be negative (the VM gives a float64)", line, col);
+		}
+		return call("pw");
+	}
+	case TokenType::BITWISE_AND: if (flt) unsup("bit operator on a float", line, col); return call("band", false);
+	case TokenType::BITWISE_OR: if (flt) unsup("bit operator on a float", line, col); return call("bor", false);
+	case TokenType::BITWISE_XOR: if (flt) unsup("bit operator on a float", line, col); return call("bxor", false);
+	case TokenType::BITWISE_SHL: if (flt) unsup("shift of a float", line, col); return call("shl");
+	case TokenType::BITWISE_SHR: if (flt) unsup("shift of a float", line, col); return call("shr");
+	default: unsup("operator on fixed-width numbers", line, col);
+	}
+}
+
+// `uint8(x)`, `float32(x)`: a checked conversion (OverflowError when it does not fit)
+Em Emitter::fxCall(CallExpr *c, uint8_t k) {
+	std::string T = fxCpp(k), where = std::to_string(c->line) + ", " + std::to_string(c->col);
+	TypeP rt = tFixed(fwName(k));
+	if (c->args.empty()) return Em{"((" + T + ")0)", K::FX, false, rt};
+	if (c->args.size() != 1) unsup("fixed-width constructor with several arguments", c->line, c->col);
+	Em v = ex(c->args[0]);
+	if (v.big) return Em{"ys::fx::from_v<" + T + ">(ys::call_func(\"" + fwName(k) + "\", {ys::V::of(" + v.c + ")}, " + where + "))", K::FX, false, rt}; // a bigint: converted by the VM
+	if (v.k == K::FX) {
+		if (cppT(v.ty) == T) return Em{v.c, K::FX, false, rt};
+		return Em{"ys::fx::ctor<" + T + ", " + cppT(v.ty) + ">(" + v.c + ", " + where + ")", K::FX, false, rt};
+	}
+	if (v.k == K::I) return Em{"ys::fx::ctor<" + T + ", long long>(" + v.c + ", " + where + ")", K::FX, false, rt};
+	if (v.k == K::B) return Em{"ys::fx::ctor<" + T + ", long long>((long long)(" + v.c + "), " + where + ")", K::FX, false, rt};
+	if (v.k == K::F) return Em{"ys::fx::ctor<" + T + ", double>(" + v.c + ", " + where + ")", K::FX, false, rt};
+	if (v.k == K::S) return Em{"ys::fx::from_v<" + T + ">(ys::call_func(\"" + fwName(k) + "\", {ys::V::of(" + v.c + ")}, " + where + "))", K::FX, false, rt}; // parsed by the VM
+	unsup("fixed-width constructor of this argument", c->line, c->col);
+}
+
+// the Rust-style methods: wrapping_ / saturating_ give the receiver's kind, checked_ an optional of it, overflowing_ a (result, flag) tuple; add sub mul neg shl
+Em Emitter::fxMethod(MethodCallExpr *m, Em recv) {
+	const std::string &mn = m->method;
+	uint8_t k = fxK(recv.ty);
+	size_t us = mn.find('_');
+	std::string style = us == std::string::npos ? "" : mn.substr(0, us), opn = us == std::string::npos ? "" : mn.substr(us + 1);
+	bool styleOk = style == "wrapping" || style == "saturating" || style == "checked" || style == "overflowing";
+	if (fwIsFloat(k) || !styleOk || !(opn == "add" || opn == "sub" || opn == "mul" || opn == "neg" || (opn == "shl" && style != "saturating"))) unsup("method " + mn + " of a fixed-width number", m->line, m->col);
+	std::string T = cppT(recv.ty), where = std::to_string(m->line) + ", " + std::to_string(m->col);
+	std::string a = tmp(), b = tmp(), r = tmp();
+	auto finish = [&](const std::string &pre, const std::string &res) { // res: the Arith<T> expression
+		std::string body = "({ " + pre + "auto " + r + " = " + res + "; ";
+		if (style == "wrapping") return Em{body + r + ".wrap; })", K::FX, false, recv.ty};
+		if (style == "saturating") return Em{body + r + ".sat; })", K::FX, false, recv.ty};
+		if (!m->sty) unsup("method " + mn + " without a type", m->line, m->col);
+		if (style == "checked") {
+			if (kindOf(m->sty) != K::P) unsup("checked_ result type", m->line, m->col);
+			return Em{body + r + ".over ? std::optional<" + T + ">() : std::optional<" + T + ">(" + r + ".wrap); })", K::P, false, m->sty};
+		}
+		if (kindOf(m->sty) != K::T) unsup("overflowing_ result type", m->line, m->col);
+		return Em{body + "std::make_tuple(" + r + ".wrap, " + r + ".over); })", K::T, false, m->sty};
+	};
+	if (opn == "neg") {
+		if (!m->args.empty()) unsup("neg with an argument", m->line, m->col);
+		return finish(T + " " + a + " = " + recv.c + "; ", "ys::fx::arith<" + T + ">('n', " + a + ", " + a + ")");
+	}
+	if (m->args.size() != 1) unsup("method " + mn + " with this many arguments", m->line, m->col);
+	Em arg = ex(m->args[0]);
+	if (opn == "shl") {
+		if (arg.big || !(arg.k == K::I || (arg.k == K::FX && !fwIsFloat(fxK(arg.ty))))) unsup("shl method with this count", m->line, m->col);
+		std::string C = arg.k == K::I ? "long long" : cppT(arg.ty);
+		return finish(T + " " + a + " = " + recv.c + "; " + C + " " + b + " = " + arg.c + "; ", "ys::fx::arith_shl<" + T + ", " + C + ">(" + a + ", " + b + ", " + where + ")");
+	}
+	if (arg.k != K::FX || cppT(arg.ty) != T) unsup("method " + mn + " with an argument of another type", m->line, m->col);
+	char op = opn == "add" ? '+' : opn == "sub" ? '-' : '*';
+	return finish(T + " " + a + " = " + recv.c + "; " + T + " " + b + " = " + arg.c + "; ", "ys::fx::arith<" + T + ">('" + std::string(1, op) + "', " + a + ", " + b + ")");
+}
+
 Em Emitter::binary(TokenType op, Em L, Em R, bool lEff, bool rEff, Expr *rexpr, Expr *lexpr, int line, int col, TypeP lt, TypeP rt) {
 	std::string where = std::to_string(line) + ", " + std::to_string(col);
 	if (L.k == K::ER || R.k == K::ER) unsup("operator on a caught error value", line, col);
+	if (L.k == K::FX || R.k == K::FX) return fxBinary(op, L, R, lEff, rEff, rexpr, lexpr, line, col);
 	bool setOp = L.k == K::SE && R.k == K::SE && cppT(L.ty) == cppT(R.ty) && (op == TokenType::PLUS || op == TokenType::MINUS || op == TokenType::BITWISE_OR || op == TokenType::BITWISE_AND || op == TokenType::BITWISE_XOR || op == TokenType::LT || op == TokenType::LTE || op == TokenType::GT || op == TokenType::GTE || op == TokenType::STRICT_EQ || op == TokenType::STRICT_NEQ);
 	if (!setOp && (L.k == K::D || R.k == K::D || L.k == K::SE || R.k == K::SE) && op != TokenType::IS_IN && op != TokenType::IS_NOT_IN) unsup("operator on a dict", line, col);
 	// an operand with a call (a method can change a variable in place) against an operand that reads variables or has effects
@@ -7244,6 +7446,7 @@ Em Emitter::callExpr(CallExpr *c) {
 		for (auto *a : c->args)
 			if (named(a)) unsup("named argument to a built-in", c->line, c->col);
 		if (n == "vector") return vecCall(c);
+		if (fwFromName(n) != FW_NONE) return fxCall(c, fwFromName(n));
 		if (n == "println" || n == "print") {
 			std::string s = "({ ", post;
 			for (size_t i = 0; i < c->args.size(); i++) {
@@ -7291,6 +7494,13 @@ Em Emitter::callExpr(CallExpr *c) {
 			Em v = ex(c->args[0]);
 			if (n == "string") return Em{fmtAny(v, c->line, c->col), K::S};
 			if (n == "bool") return Em{truthy(v), K::B};
+			if (v.k == K::FX) { // a plain number with the same value (a uint64 past int64 is a BigInt)
+				uint8_t fk = fxK(v.ty);
+				if (n == "float") return Em{fk == FW_U64 ? "ys::tof(ys::fx::u64_to_I(" + v.c + "))" : "(double)(" + v.c + ")", K::F};
+				if (fwIsFloat(fk)) return Em{"ys::d2i((double)(" + v.c + "), " + where + ")", K::I, true};
+				if (fk == FW_U64) return Em{"ys::fx::u64_to_I(" + v.c + ")", K::I, true};
+				return Em{"(long long)(" + v.c + ")", K::I};
+			}
 			if (n == "float") {
 				if (v.k == K::I || v.k == K::F || v.k == K::B) return Em{asDouble(v), K::F};
 				if (v.k == K::S) return Em{"ys::as_f(ys::call_func(\"float\", {ys::V::of(" + v.c + ")}, " + where + "))", K::F};
@@ -7330,6 +7540,7 @@ Em Emitter::callExpr(CallExpr *c) {
 			if (varTuple.count(c->args[0])) return Em{"std::string(\"tuple\")", K::S};
 			if (VarInfo *ev = erefOf(c->args[0])) return Em{"((void)" + ev->cpp + ".val(), std::string(\"" + (ev->k == K::I ? "integer" : ev->k == K::F ? "float" : "boolean") + "\"))", K::S};
 			Em v = ex(c->args[0]);
+			if (v.k == K::FX) return Em{"((void)(" + v.c + "), std::string(\"" + fwName(fxK(v.ty)) + "\"))", K::S};
 			if (v.k == K::O) return Em{"ys::typeof_o(" + v.c + ")", K::S};
 			if (v.k == K::ER) return Em{"std::string(\"instance\")", K::S};
 			if (v.k == K::T) return Em{"((void)(" + v.c + "), std::string(\"tuple\"))", K::S};
@@ -7542,6 +7753,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		unsup("string method on a const variable that is not a copy (most string methods work in place and the VM raises ConstError)", m->line, m->col);
 	if (m->object->type == ExprType::INDEX && static_cast<IndexExpr *>(m->object)->base->sty && kindOf(static_cast<IndexExpr *>(m->object)->base->sty) == K::TL && m->res && !m->res->sig.empty() && m->res->sig[0] == '!') return tlMutCall(m);
 	Em recv = ex(m->object);
+	if (recv.k == K::FX) return fxMethod(m, recv);
 	if (recv.k == K::VC) return vecMethod(m, recv);
 	if (recv.k == K::LO) {
 		const std::string &mn = m->method;

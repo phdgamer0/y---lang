@@ -66,7 +66,7 @@ Value fixedFromInt128(uint8_t k, y_i128 v, uint8_t flags) {
 	return r;
 }
 
-static bool bigToI128(const Value &v, y_i128 &out) {
+bool bigToI128(const Value &v, y_i128 &out) {
 	std::string s = bigIntToString(static_cast<BigIntObject *>(v.ref.get()));
 	size_t digits = s.size() - (s[0] == '-');
 	if (digits > 38)

@@ -14,6 +14,16 @@ static uint8_t countByte(size_t n, int line, int col) {
 	return (uint8_t)n;
 }
 
+static bool specHasFixed(const std::shared_ptr<TypeSpec> &s) {
+	if (!s)
+		return false;
+	if (s->base == ValueType::FIXED)
+		return true;
+	for (const auto &a : s->alts)
+		if (a->base == ValueType::FIXED)
+			return true;
+	return false;
+}
 void ByteCodeCompiler::compileStmt(Stmt *s) {
 	if (!s)
 		return;
@@ -414,7 +424,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 					locals.back().knownType = vt;
 				}
 			}
-			if (let->isConst && let->value) {
+			if (let->isConst && let->value && !specHasFixed(let->spec)) { // a fixed-width const keeps its kind: inlining the plain value would drop it (`mm * mm` must raise OverflowError)
 				Value constVal;
 				if (tryExtractConstant(let->value, constVal)) {
 					locals.back().isConst = true;
@@ -439,7 +449,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 			if (lockNow)
 				flags |= 0x02;
 			chunk->write(flags, let->line, let->col);
-			if (let->isConst && let->value) {
+			if (let->isConst && let->value && !specHasFixed(let->spec)) {
 				Value constVal;
 				if (tryExtractConstant(let->value, constVal)) {
 					knownGlobals[let->name] = constVal;

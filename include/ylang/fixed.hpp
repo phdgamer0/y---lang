@@ -23,6 +23,7 @@ inline bool fixedFast(char op, Value &fa, const Value &fb) {
 	fa.iVal = (long long)(unsigned long long)r;
 	return true;
 }
+bool bigToI128(const Value &v, y_i128 &out); // false: more than 38 decimal places
 long long fixedWrapBits(uint8_t k, y_i128 r);
 struct FixedArith { // the result of `a op b` for an integer kind in each overflow style (checked_/saturating_/wrapping_/overflowing_ methods)
 	Value wrap, sat;
