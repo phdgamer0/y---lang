@@ -300,3 +300,35 @@ Run with the base binary (`9657c7a`) and the new one, stdin /dev/null, stdout, e
   VM at every site), `System.Args` and `input` (ruling 1 and 5 need the unified program-arguments and stdin story of the next stage), a function returning a
   reference into a list, fixed-width numbers (D88), and the shapes of S23/S24 where C++ could read freed memory where the VM now raises `ReferenceError`.
   Still refused for a note of ruling 12: a call whose try part has a call and whose `finally` only returns (the VM no longer folds it, the refusal stays).
+
+## Native gaps found (old native), kept or fixed
+
+- Fixed: a call's locals die newest first (`__y_release_env`), several variables holding one object release it together (the object dies when the last holder goes),
+  `is in` on vectors is `===`.
+- Kept: the temporary operands of an operator (`C(5) + C(6)`) are freed oldest first natively, newest first in the VM; that line was removed from
+  `tests/transpile/r13_destructor_order.ymm`. `ch14/depth3` (value-stack probe) and `ch14/perf1` (timings) are by nature in the corpus check.
+- Decision: `ch07/p7/n03` and similar book probes now loop forever (`skip 0`/negative counts restart the round, ruling 8): they are `VM timeout` in the corpus.
+
+## Checks (all on `vm/rulings2`, release build)
+
+| check | result |
+|---|---|
+| `tests/run.sh` (VM, .ymc, .yb, strict, examples, shell tests) | 284 passed, 0 failed |
+| `tests/transpile/run.sh` | 190 + 11 typed pass, 0 differences |
+| `tests/strict/run.sh` | 200 passed |
+| `tests/strict/native/run.sh` | all 662 programs pass natively |
+| `scripts/strict_examples_check.py --all` | `ALL 3870 2299 2018 1039 41 20 471`, 0 verification failures (native 2016 -> 2018: `ch07/w03`, `ch15/p7/d/c05`) |
+| `scripts/strict_native_all.py` | 0 differences (3 VM timeouts: the `skip 0` probes; 2 non-deterministic programs) |
+| quick fuzz (5 modes x 60) | 0 differences (it found the strict native range-index rule; fixed) |
+| corpus (`build/corpus.json`) | `{'pass': 3732, 'vm_skip': 91, 'by_nature': 22, 'module': 30}`, 0 differences (was 3753 / 88 / 5 / 30: the programs that now raise `EOFError` or use `__copy__`/`__ref__` moved to vm_skip / by_nature) |
+| ASan + UBSan build (`YLANG_SANITIZE=ON`) on `tests/run.sh` (no strict native) | 282 of 284; the two others (`bugfix3_front_lints` timeout, `bugfix3_runtime_values` 8 MB stack on a deep recursion probe) pass with `ulimit -s` raised and show no sanitizer report |
+
+## Book
+
+Backup before any change: `/home/phd/Desktop/CppStuff/Projects/y--lang/ylang-book-work-backup-rulings2-2026-12-14.tgz` (made from `y--lang/`; extracts to `ylang-book-work/`).
+Chapters changed (the text and every pasted example output re-run with the new binary): ch01 (the tour reads laps with `try ... catch EOFError`; `input` ends with `EOFError`),
+ch02, ch04 (reference and destructor statements, `x is int()`), ch05 (hooks run at arguments; section 5.6.5, 5.6.6 and all of 5.7 rewritten for `ReferenceError`; new 5.4.8 and a vector `:=` example),
+ch06 (vectors, `is in`, range index bounds, float ranges, warning format), ch07 (section 7.8.3 `skip` rewritten, eight new programs), ch08, ch09 (static field through an instance),
+ch10 (hooks table and examples, destructor order text and outputs), ch13 (`input`, `System.Args`, `Regex` on a file), ch14, ch15 (dead reference wording).
+`Documentations/LibDoc` (`System.Args`, `Regex`) updated. The shipped probe programs under `ylang-book-work/examples` were not rewritten (listed above: their output
+changes; the verification scripts compare VM with native, not with stored text); `BOOK.md` in the repository was already older than the chapters and is not regenerated here.
