@@ -1,3 +1,4 @@
+#include "ylang/int128.hpp"
 #include "methods_ext.hpp"
 #include <numeric>
 
@@ -167,7 +168,7 @@ bool isPrime64(unsigned long long n) {
 	for (unsigned long long p : {2ULL, 3ULL, 5ULL, 7ULL, 11ULL, 13ULL, 17ULL, 19ULL, 23ULL, 29ULL, 31ULL, 37ULL}) {
 		if (n % p == 0) return n == p;
 	}
-	auto mulmod = [](unsigned long long a, unsigned long long b, unsigned long long m) { return (unsigned long long)((unsigned __int128)a * b % m); };
+	auto mulmod = [](unsigned long long a, unsigned long long b, unsigned long long m) { return (unsigned long long)((y_u128)a * b % m); };
 	auto powmod = [&](unsigned long long b, unsigned long long e, unsigned long long m) { unsigned long long r = 1; b %= m; while (e) { if (e & 1) r = mulmod(r, b, m); b = mulmod(b, b, m); e >>= 1; } return r; };
 	unsigned long long d = n - 1; int s = 0;
 	while (d % 2 == 0) { d /= 2; s++; }

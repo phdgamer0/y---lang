@@ -6,7 +6,7 @@
 #include "objects.hpp"
 #include "fixed_kinds.hpp"
 inline uint8_t fwKind(const Value &v) { return v.fw & FW_KIND_MASK; }
-inline __int128 fixedInt(const Value &v) { return fwIsSigned(fwKind(v)) ? (__int128)v.iVal : (__int128)(unsigned long long)v.iVal; }
+inline y_i128 fixedInt(const Value &v) { return fwIsSigned(fwKind(v)) ? (y_i128)v.iVal : (y_i128)(unsigned long long)v.iVal; }
 // VM fast path for two fixed values of one kind (same flags): result into fa when it fits, false otherwise (the slow path raises, widens or mixes)
 inline bool fixedFast(char op, Value &fa, const Value &fb) {
 	if (fa.type != ValueType::FIXED || fb.type != ValueType::FIXED || fa.fw != fb.fw)
@@ -17,19 +17,19 @@ inline bool fixedFast(char op, Value &fa, const Value &fb) {
 		fa.fVal = k == FW_F32 ? (double)(float)r : r;
 		return true;
 	}
-	__int128 x = fixedInt(fa), y = fixedInt(fb), r = op == '+' ? x + y : op == '-' ? x - y : x * y; // 64 x 64 bits fits 128
+	y_i128 x = fixedInt(fa), y = fixedInt(fb), r = op == '+' ? x + y : op == '-' ? x - y : x * y; // 64 x 64 bits fits 128
 	if (!fwFits(k, r))
 		return false;
 	fa.iVal = (long long)(unsigned long long)r;
 	return true;
 }
-long long fixedWrapBits(uint8_t k, __int128 r);
+long long fixedWrapBits(uint8_t k, y_i128 r);
 struct FixedArith { // the result of `a op b` for an integer kind in each overflow style (checked_/saturating_/wrapping_/overflowing_ methods)
 	Value wrap, sat;
 	bool over = false;
 };
 FixedArith fixedArith(char op, const Value &a, const Value &b); // op: + - * n (negate) < (shift left)
-Value fixedFromInt128(uint8_t k, __int128 v, uint8_t flags = 0); // OverflowError when v does not fit (never for float kinds: they round)
+Value fixedFromInt128(uint8_t k, y_i128 v, uint8_t flags = 0); // OverflowError when v does not fit (never for float kinds: they round)
 Value fixedFromDouble(uint8_t k, double d);							  // float kinds only
 // the explicit conversion `uint8(x)` / `float32(x)`: x is a fixed, int, bigint, float or bool (a string is parsed by the caller first)
 Value fixedConvert(uint8_t k, const Value &x);

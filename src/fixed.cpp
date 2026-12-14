@@ -12,11 +12,11 @@ uint8_t fwFromName(const std::string &n) {
 	return FW_NONE;
 }
 
-std::string fwI128ToString(__int128 v) {
+std::string fwI128ToString(y_i128 v) {
 	if (v == 0)
 		return "0";
 	bool neg = v < 0;
-	unsigned __int128 u = neg ? -(unsigned __int128)v : (unsigned __int128)v;
+	y_u128 u = neg ? -(y_u128)v : (y_u128)v;
 	std::string s;
 	while (u) {
 		s += char('0' + (int)(u % 10));
@@ -56,7 +56,7 @@ Value Value::FixedFloat(uint8_t kind, double d) {
 	return v;
 }
 Value fixedFromDouble(uint8_t k, double d) { return Value::FixedFloat(k, d); }
-Value fixedFromInt128(uint8_t k, __int128 v, uint8_t flags) {
+Value fixedFromInt128(uint8_t k, y_i128 v, uint8_t flags) {
 	if (fwIsFloat(k))
 		return Value::FixedFloat(k, (double)v);
 	if (!fwFits(k, v))
@@ -66,12 +66,12 @@ Value fixedFromInt128(uint8_t k, __int128 v, uint8_t flags) {
 	return r;
 }
 
-static bool bigToI128(const Value &v, __int128 &out) {
+static bool bigToI128(const Value &v, y_i128 &out) {
 	std::string s = bigIntToString(static_cast<BigIntObject *>(v.ref.get()));
 	size_t digits = s.size() - (s[0] == '-');
 	if (digits > 38)
 		return false;
-	__int128 r = 0;
+	y_i128 r = 0;
 	for (size_t i = s[0] == '-'; i < s.size(); i++)
 		r = r * 10 + (s[i] - '0');
 	out = s[0] == '-' ? -r : r;
@@ -113,7 +113,7 @@ Value fixedConvert(uint8_t k, const Value &x) {
 			throw OverflowError(fwCtorOverflowMsg(k, formatNumber(d)), 0, 0);
 		return Value::FixedFloat(k, d);
 	}
-	__int128 i;
+	y_i128 i;
 	if (x.type == ValueType::FIXED && !fwIsFloat(fwKind(x)))
 		i = fixedInt(x);
 	else if (x.type == ValueType::INT)
@@ -129,7 +129,7 @@ Value fixedConvert(uint8_t k, const Value &x) {
 			throw ValueError("Cannot convert nan to " + std::string(fwName(k)), 0, 0);
 		if (std::isinf(d) || std::fabs(d) >= 1.7e38)
 			throw OverflowError(fwCtorOverflowMsg(k, formatNumber(d)), 0, 0);
-		i = (__int128)d; // truncates toward zero, like int()
+		i = (y_i128)d; // truncates toward zero, like int()
 		if (!fwFits(k, i))
 			throw OverflowError(fwCtorOverflowMsg(k, formatNumber(d)), 0, 0);
 		return Value::Fixed(k, (long long)(unsigned long long)i);
@@ -148,7 +148,7 @@ Value fixedNegate(const Value &v) {
 		return Value::Fixed(k, fixedWrapBits(k, -fixedInt(v)));
 	if (!fwIsSigned(k))
 		throw OverflowError(std::string("cannot negate ") + fwName(k) + ": an unsigned value has no negative", 0, 0);
-	__int128 r = -fixedInt(v);
+	y_i128 r = -fixedInt(v);
 	if (!fwFits(k, r)) {
 		if (v.fw & FW_PROMOTE) {
 			Value w = Value::Fixed(FW_I64, 0);
@@ -176,9 +176,9 @@ Value fixedBitNot(const Value &v) {
 }
 
 // the low bits of r as kind k (two's complement), as the long long stored in the Value
-long long fixedWrapBits(uint8_t k, __int128 r) {
+long long fixedWrapBits(uint8_t k, y_i128 r) {
 	int bits = fwBits(k);
-	unsigned long long u = (unsigned long long)(unsigned __int128)r;
+	unsigned long long u = (unsigned long long)(y_u128)r;
 	if (bits < 64) {
 		u &= (1ULL << bits) - 1;
 		if (fwIsSigned(k) && (u >> (bits - 1)))
@@ -188,16 +188,16 @@ long long fixedWrapBits(uint8_t k, __int128 r) {
 }
 FixedArith fixedArith(char op, const Value &a, const Value &b) {
 	uint8_t k = fwKind(a);
-	__int128 x = fixedInt(a), y = op == 'n' || op == '<' ? 0 : fixedInt(b), r = 0;
+	y_i128 x = fixedInt(a), y = op == 'n' || op == '<' ? 0 : fixedInt(b), r = 0;
 	FixedArith o;
 	switch (op) {
 	case '+': r = x + y; break;
 	case '-': r = x - y; break;
-	case '*': if (__builtin_mul_overflow(x, y, &r)) r = (__int128)1 << 126; break;
+	case '*': if (y128_mul_overflow(x, y, &r)) r = (y_i128)1 << 126; break;
 	case 'n': r = -x; break;
 	case '<': { // shl by b (a count; the caller validated it): the bits shifted out are lost, `over` means the count reached the width
 		unsigned long long n = (unsigned long long)fixedInt(b) % fwBits(k);
-		o.wrap = Value::Fixed(k, fixedWrapBits(k, (__int128)((unsigned __int128)x << n)));
+		o.wrap = Value::Fixed(k, fixedWrapBits(k, (y_i128)((y_u128)x << n)));
 		o.sat = o.wrap;
 		o.over = (unsigned long long)fixedInt(b) >= (unsigned long long)fwBits(k);
 		return o;
@@ -265,7 +265,7 @@ struct Num {
 	uint8_t k;	 // FW_* ; a plain int counts as int64 and a plain float as float64 until it adopts the other operand's kind
 	bool plain;
 	bool flt;
-	__int128 i;
+	y_i128 i;
 	double d;
 	uint8_t promote;
 	bool lit = false;	  // a plain operand written as a number in the source (FW_LITERAL)
@@ -309,7 +309,7 @@ bool adopt(Num &p, const Num &o) {
 		return true;
 	}
 	if (!p.flt && o.flt) { // an int literal for a float: only when the float holds it exactly
-		__int128 lim = o.k == FW_F32 ? ((__int128)1 << 24) : ((__int128)1 << 53);
+		y_i128 lim = o.k == FW_F32 ? ((y_i128)1 << 24) : ((y_i128)1 << 53);
 		if (p.i >= -lim && p.i <= lim) {
 			p.k = o.k, p.plain = false, p.flt = true, p.d = (double)p.i;
 			return true;
@@ -366,7 +366,7 @@ const char *opSym(TokenType op) {
 	}
 }
 // store r as kind k; with the promote flag an overflowing int widens (same signedness) and past 64 bits becomes a BigInt
-Value finish(uint8_t k, __int128 r, uint8_t promote, TokenType op, const Num &a, const Num &b) {
+Value finish(uint8_t k, y_i128 r, uint8_t promote, TokenType op, const Num &a, const Num &b) {
 	if (fwFits(k, r)) {
 		Value v = Value::Fixed(k, (long long)(unsigned long long)r);
 		v.fw |= promote;
@@ -389,13 +389,13 @@ Value finish(uint8_t k, __int128 r, uint8_t promote, TokenType op, const Num &a,
 	throw OverflowError(fwArithOverflowMsg(k, opSym(op), as, bs), 0, 0);
 }
 // exact integer power; false: the result does not fit 127 bits
-bool ipow(__int128 base, __int128 e, __int128 &out) {
-	__int128 r = 1;
+bool ipow(y_i128 base, y_i128 e, y_i128 &out) {
+	y_i128 r = 1;
 	while (e) {
-		if ((e & 1) && __builtin_mul_overflow(r, base, &r))
+		if ((e & 1) && y128_mul_overflow(r, base, &r))
 			return false;
 		e >>= 1;
-		if (e && __builtin_mul_overflow(base, base, &base))
+		if (e && y128_mul_overflow(base, base, &base))
 			return false;
 	}
 	out = r;
@@ -435,14 +435,14 @@ bool fixedBinary(TokenType op, const Value &a, const Value &b, Value &out) {
 		}
 		if (y.i < 0)
 			throw std::runtime_error("Negative shift count");
-		__int128 r;
+		y_i128 r;
 		if (op == TokenType::BITWISE_SHL) {
 			if (x.i == 0)
 				r = 0;
 			else if (y.i >= 120)
-				r = (__int128)1 << 126; // certainly too large for any kind
-			else if (__builtin_mul_overflow(x.i, (__int128)1 << (int)y.i, &r))
-				r = (__int128)1 << 126;
+				r = (y_i128)1 << 126; // certainly too large for any kind
+			else if (y128_mul_overflow(x.i, (y_i128)1 << (int)y.i, &r))
+				r = (y_i128)1 << 126;
 			return out = finish(x.k, r, promote, op, x, y), true;
 		}
 		r = y.i >= 127 ? (x.i < 0 ? -1 : 0) : (x.i >> (int)y.i);
@@ -481,17 +481,17 @@ bool fixedBinary(TokenType op, const Value &a, const Value &b, Value &out) {
 	if (op == TokenType::BITWISE_AND || op == TokenType::BITWISE_OR || op == TokenType::BITWISE_XOR) {
 		if (flt)
 			return false;
-		__int128 r = op == TokenType::BITWISE_AND ? (x.i & y.i) : op == TokenType::BITWISE_OR ? (x.i | y.i) : (x.i ^ y.i);
+		y_i128 r = op == TokenType::BITWISE_AND ? (x.i & y.i) : op == TokenType::BITWISE_OR ? (x.i | y.i) : (x.i ^ y.i);
 		return out = finish(k, r, promote, op, x, y), true;
 	}
 	if (!flt) {
-		__int128 p = x.i, q = y.i, r = 0;
+		y_i128 p = x.i, q = y.i, r = 0;
 		switch (op) {
 		case TokenType::PLUS: r = p + q; break;
 		case TokenType::MINUS: r = p - q; break;
 		case TokenType::STAR:
-			if (__builtin_mul_overflow(p, q, &r))
-				r = (__int128)1 << 126;
+			if (y128_mul_overflow(p, q, &r))
+				r = (y_i128)1 << 126;
 			break;
 		case TokenType::SLASH: { // int / int is a float64, as plain ints give a float
 			if (q == 0)
@@ -522,7 +522,7 @@ bool fixedBinary(TokenType op, const Value &a, const Value &b, Value &out) {
 				return out = Value::FixedFloat(FW_F64, std::pow((double)p, (double)q)), true;
 			}
 			if (!ipow(p, q, r))
-				r = (__int128)1 << 126;
+				r = (y_i128)1 << 126;
 			break;
 		}
 		default: return false;

@@ -1,3 +1,4 @@
+#include "ylang/int128.hpp"
 // Stage S2 of `#mode=strict`: the static type of every expression (operators, literals, indexing, fields).
 #include "strict_internal.hpp"
 #include "strict_walk.hpp"
@@ -128,7 +129,7 @@ static bool fixedLiteralFits(NumberExpr *n, const std::string &kindName, bool ne
 			digits += ch;
 	if (digits.empty() || digits.size() > 38)
 		return false;
-	__int128 v = 0;
+	y_i128 v = 0;
 	for (char ch : digits)
 		v = v * 10 + (ch - '0');
 	return fwFits(k, neg ? -v : v);
