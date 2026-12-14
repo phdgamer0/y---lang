@@ -85,11 +85,37 @@ list of files.
 
 1. `b[i]` reads a `uint8`, so `total = total + b[i]` with `let total = 0` raises the fixed-width `OverflowError` at 255 (the same as for `list[uint8]`). Python gives ints. I kept the
    fixed-width rule (the ruling said "indexing gives a `byte`"); `sum(b)` and `int(b[i])` are the ways to get an int. Should indexing a `bytes` give a plain int instead?
-2. `y-- ... y-lib-httplib` has its own `ResponseStream.read_bytes` that returns `list[int]`; it is a separate library and I left it. It could return `bytes` too.
+2. `y-lib-httplib` has its own `ResponseStream.read_bytes` that returns `list[int]`; it is a separate library and I left it. It could return `bytes` too.
 3. No literal (`b"..."` or `0x[01 02 ff]`); add one? It would also need a `.ymc` / `.yb` constant record.
 4. A binding copies the bytes, so `let b = bytes(10_000_000)` has a 2 x peak. A move of a temporary would remove it; left out (same as lists).
 5. `for x in b` / stores in the strict native backend: a typed `std::vector<uint8_t>` representation would allow them; the boxed form was chosen to match the VM exactly.
 
 ## Checks
 
-See the end of this file (filled in after the runs).
+`scripts/checks_for_change.sh 285bf91` (vm + checker + native + strict tests changed):
+
+| check | result |
+|---|---|
+| `tests/run.sh` (source, `.ymc`, `.yb`, plus the strict suites it calls) | 287 programs: 0 failures (the first run found two stale expectations of `read_bytes` output, `tests/filestream_handle.expected` and `tests/strict/ok_filestream_proto.expected`, fixed) |
+| `tests/transpile/run.sh` | 190 + 11 programs, 0 differences |
+| `tests/strict/run.sh` | 199 programs, 0 failures |
+| `tests/strict/native/run.sh` | all programs pass (new: `bytes_read`, `bytes_flow`; `s22_filestream_enums.expected` updated for `read_bytes`) |
+| `scripts/strict_examples_check.py --all` | 3870 rows, 0 verification failures |
+| `scripts/strict_native_all.py` | 0 differences (the listed skips are stdin readers, non-deterministic and timeout programs, as before) |
+| fuzz (`strict_fuzz.py`, plain / classes / errors / dicts / tuples, 60 each) | 300 programs, 0 differences |
+| corpus (`transpile_check.py`, example programs + book examples) | 3734 pass, 0 differences, 89 vm_skip, 30 module, 22 by_nature, 1 unsupported (the new book example `ch13/bytes_file.ymm`: the old backend refuses `bytes` by design) |
+
+Sanitizers: the three VM programs `bytes_basic`, `bytes_files`, `filestream_handle` and the probe programs run clean on an ASan + UBSan build of `ymm` (`-DYLANG_SANITIZE=ON`);
+`scripts/strict_sanitize.py` on `bytes_read.ymm` and `bytes_flow.ymm` (native, the VM library itself not instrumented): clean.
+
+### Files that changed for existing programs
+
+`read_bytes` output: `tests/filestream_handle.expected` (3 lines + the `write_bytes` TypeError text, now `needs a bytes, a list of ints or a string`),
+`tests/strict/native/s22_filestream_enums.expected`, `tests/strict/ok_filestream_proto.expected`. No example program or book example read a `read_bytes` result.
+Documentation: `Documentations/LibDoc/FileStream/filestream.txt` / `.man`, new `Documentations/ValueTypeDoc/bytes/`.
+
+Book (`../ylang-book-work`, backup `../ylang-book-work-backup-bytes-2026-12-14.tgz`): new section 13.10.5 with the example `examples/ch13/bytes_file.ymm` (output pasted from a run),
+a line in 13.4.4, the `bytes()` row of the type-name table in 4.5.2 and `"bytes"` in the type grammar of chapter 14. `BOOK.md` got the same edits by hand (it is older than the chapters, so it
+was not reassembled).
+
+New tests: `tests/bytes_basic.ymm`, `tests/bytes_files.ymm`, `tests/strict/native/bytes_read.ymm`, `tests/strict/native/bytes_flow.ymm`.
