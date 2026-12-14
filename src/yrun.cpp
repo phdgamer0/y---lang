@@ -1,4 +1,5 @@
 #define REPLXX_STATIC
+#include "capture_check.hpp"
 #include <cstring>
 #include <replxx.hxx>
 #include "ylang/assembler.hpp"
@@ -608,6 +609,11 @@ int main(int argc, char *argv[]) {
 		}
 		int moreErrors = parser.droppedErrors;
 		auto report = [&](bool aborted) {
+			for (auto &d : diags) // --release: every warning is an error; strict mode: a `@` capture the closure never changes
+				if (d.severity == Severity::Warning && (releaseBuild || (pragma.strict && d.kind == "unmutated-ref-capture"))) {
+					d.severity = Severity::Error;
+					d.notes.push_back(releaseBuild ? "this is an error because of --release (a warning is an error there)" : "this is an error because the file is in strict mode");
+				}
 			std::stable_sort(diags.begin(), diags.end(), [](const Diagnostic &a, const Diagnostic &b) {
 				return a.line != b.line ? a.line < b.line : a.col < b.col;
 			});
@@ -640,6 +646,7 @@ int main(int argc, char *argv[]) {
 				sopts.dump = true;
 				sopts.dumpOut = &typeDump;
 			}
+			capchk::desugarNestedCaptures(program, true); // nested `define function f<<...>>` becomes a local closure value
 			auto strictErrors = strictCheckAll(program, sopts);
 			if (dumpTypes) {
 				std::cout << typeDump;

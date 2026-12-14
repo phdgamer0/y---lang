@@ -1,0 +1,105 @@
+#mode=strict
+~ full native closures: an escaping @ capture lives in a heap box, copies follow the copy rules of every type, @const sees later changes, immediately invoked lambdas, nested functions with a capture list
+define class P: {
+   #public:
+      let self.x: int = 0
+      define function __construct__(x: int) -> object: { self.x = x }
+   #protected:
+   #private:
+}
+define function make_counter() -> function[() -> int]: {
+   let n: int = 0
+   return define lambda function<<@n>>() -> int: { n = n + 1 return n }
+}
+define function make_param_counter(start: int) -> function[() -> int]: {
+   return define lambda function<<@start>>() -> int: { start = start + 10 return start }
+}
+define function apply2(add: function[(int) -> int], sub: function[(int) -> int]) -> int: { return add(5) + sub(20) + add(1) }
+define function share() -> int: {
+   let total: int = 100
+   let add: function[(int) -> int] = define lambda function<<@total>>(k: int) -> int: { total = total + k return total }
+   let sub: function[(int) -> int] = define lambda function<<@total>>(k: int) -> int: { total = total - k return total }
+   let r: int = apply2(add, sub)
+   return r * 1000 + total
+}
+define function loop_closures() -> int: {
+   let sum: int = 0
+   for i in 1..4 do: {
+      let base: int = i * 10
+      let f: function[(int) -> int] = define lambda function<<base>>(x: int) -> int: { return base + x }
+      sum = sum + twice_arg(f)
+   }
+   return sum
+}
+define function twice_arg(f: function[(int) -> int]) -> int: { return f(1) + f(2) }
+define function make_names() -> function[(int) -> int]: {
+   let seen: list[int] = []
+   return define lambda function<<@seen>>(s: int) -> int: { seen.append(s) return length(seen) }
+}
+define function twice(f: function[() -> int]) -> int: { return f() + f() }
+define function main() -> None: {
+   let c1: function[() -> int] = make_counter()
+   let c2: function[() -> int] = make_counter()
+   println(c1(), c1(), c1(), c2())
+   let pc: function[() -> int] = make_param_counter(5)
+   println(pc(), pc())
+   println(share(), loop_closures())
+   let names: function[(int) -> int] = make_names()
+   names(7)
+   println(names(8))
+   println(twice(make_counter()))
+
+   let o: P = P(1)
+   let l: list[str] = ["a", "b"]
+   let ll: list[list[int]] = [[1], [2]]
+   let d: dict[str, int] = {"k": 1}
+   let st: set[int] = {1}
+   let s: str = "hi"
+   let n: int = 5
+   let g: function[() -> None] = define lambda function<<o, l, ll, d, st, s, n>>() -> None: {
+      o.x = o.x + 1
+      l.append("z")
+      ll[0].append(7)
+      d["j"] = 2
+      st.add(9)
+      s = s + "!"
+      n = n + 1
+      println(o.x, l, ll, d, st, s, n)
+   }
+   g()
+   g()
+   println(o.x, l, ll, d, st, s, n)
+   let h: function[() -> None] = define lambda function<<$o, $l, $ll, $d>>() -> None: {
+      o.x = o.x + 1
+      l.append("y")
+      ll[0].append(8)
+      d["q"] = 3
+      println(o.x, l, ll, d)
+   }
+   h()
+   h()
+   println(o.x, l, ll, d)
+
+   let a: int = 1
+   let items: list[int] = [1, 2]
+   let show: function[() -> int] = define lambda function<<@const a, @const items>>() -> int: { return a + length(items) }
+   a = 10
+   items.append(3)
+   println(show())
+   println(define lambda function<<>>(x: int) -> int: { return x * 3 }(5))
+   println(define lambda function<<@const a>>(x: int) -> int: { return a + x }(1))
+   let acc: int = 0
+   let bump: function[(int) -> None] = define lambda function<<@acc>>(k: int) -> None: { acc = acc + k }
+   bump(3)
+   bump(4)
+   println(acc)
+   let w: int = 3
+   define function inner<<w>>(y: int) -> int: { return y * w }
+   w = 4
+   println(inner(2), inner(5))
+   let tally: int = 0
+   define function add_tally<<@tally>>(k: int) -> None: { tally = tally + k }
+   add_tally(2)
+   add_tally(40)
+   println(tally)
+}

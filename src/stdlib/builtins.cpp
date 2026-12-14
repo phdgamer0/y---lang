@@ -801,6 +801,14 @@ void Interpreter::registerBuiltins() {
 		fo->origin = args[0].ref;
 		fo->captureSlots = t->captureSlots;
 		fo->captured.assign(args.begin() + 1, args.end());
+		for (auto &cv : fo->captured) // an `@` capture of a local keeps the variable alive: when its frame ends the closure takes it over
+			if (cv.type == ValueType::REFERENCE)
+				if (auto *sr = dynamic_cast<StackRefObject *>(cv.ref.get()))
+					if (auto life = sr->life.lock()) {
+						if (life->closers.size() <= sr->index)
+							life->closers.resize(sr->index + 1);
+						life->closers[sr->index].push_back(std::static_pointer_cast<StackRefObject>(cv.ref));
+					}
 		Value v;
 		v.type = ValueType::FUNCTION;
 		v.ref = std::shared_ptr<HeapObject>(fo);

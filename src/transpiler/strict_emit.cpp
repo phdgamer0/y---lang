@@ -347,6 +347,8 @@ struct VarInfo {
 	bool vmixed = false; // LT3: a vector whose element kinds may differ from the checker's type (mixed ints and floats, empty): only printed, measured and searched
 	std::string vrefVec, vrefIdx; // LT3: the variable of `for @e in v`: a local copy of the element, written back to the vector at every assignment
 	double bound = INFINITY; // |value| never exceeds this (a range-loop variable the body does not assign)
+	bool capBoxed = false; // docs/closures.md: the variable lives in a std::shared_ptr (`box`) so a closure that captures it with `@` may outlive the function; `cpp` is a reference into it
+	std::string box;
 };
 
 struct CInfo;
@@ -1147,13 +1149,15 @@ public:
 			if (b) unsup("bigint in a method signature", f->line, f->col);
 		}
 		auto mut = mutatedNames(f->body);
+		capBox = capBoxScan(f->body);
 		for (size_t i = 0; i < f->params.size(); i++) {
 			const ParamSpec &p = f->params[i];
 			if (i) fi.params += ", ";
 			fi.params += paramDecl(p, mut, f->line, f->col);
 			bool boxed = isCellKind(kindOf(p.sty)) && boxedNames.count(p.name) && p.mode != CopyMode::REF;
-			fi.argNames.push_back((boxed || bigT(p.sty) ? "pi_" : "v_") + p.name);
+			fi.argNames.push_back((boxed || bigT(p.sty) || capBoxParam(p) ? "pi_" : "v_") + p.name);
 		}
+		capBox.clear();
 	}
 	// the VM keeps `self` alive for the whole call; a native method keeps it alive when the body can drop the last other reference to it
 	// (it runs user code, or stores into an object or object-list place)
@@ -2341,8 +2345,67 @@ public:
 	}
 
 	// ---------------------------------------------------------------------------------------------- functions
+	// ---- closures (docs/closures.md) ----
+	static void usedNames(const std::vector<Stmt *> &body, std::set<std::string> &out) { // every variable name a body mentions, nested closures included
+		visitStmts(body, [](Stmt *) {}, [&](Expr *x) {
+			if (x->type == ExprType::VAR) out.insert(static_cast<VarExpr *>(x)->name);
+			else if (x->type == ExprType::LAMBDA) usedNames(static_cast<LambdaExpr *>(x)->body, out);
+		});
+	}
+	// the names that the closures made in `body` hold by reference. A non-const `@a` counts as written whenever the closure runs (the lint guarantees the body writes it on some path),
+	// so an analysis of the enclosing function that looks for writes must count every capture of that kind as one.
+	static std::set<std::string> capRefNames(const std::vector<Stmt *> &body, bool withConst) {
+		std::set<std::string> r;
+		visitStmts(body, [](Stmt *) {}, [&](Expr *x) {
+			if (x->type != ExprType::LAMBDA) return;
+			auto *l = static_cast<LambdaExpr *>(x);
+			for (auto &c : l->captures)
+				if (c.mode == CopyMode::REF && (withConst || !c.isConst)) { if (c.wildcard) usedNames(l->body, r); else r.insert(c.name); }
+		});
+		return r;
+	}
+	static std::set<std::string> capWritten(const std::vector<Stmt *> &body) { return capRefNames(body, false); }
+	// the closure only lives where it was made: called at once, or bound by `let f = <lambda>` where `f` is only ever called
+	static bool lamLocal(const std::vector<Stmt *> &body, LambdaExpr *l) {
+		bool iife = false;
+		LetStmt *home = nullptr;
+		visitStmts(body, [&](Stmt *st) { if (st->type == StmtType::LET && static_cast<LetStmt *>(st)->value == l) home = static_cast<LetStmt *>(st); },
+			[&](Expr *x) { if (x->type == ExprType::CALL && static_cast<CallExpr *>(x)->callee == l) iife = true; });
+		if (iife) return true;
+		if (!home) return false;
+		bool safe = true;
+		int lets = 0;
+		visitStmts(body, [&](Stmt *st) { if (st->type == StmtType::LET && static_cast<LetStmt *>(st)->name == home->name) lets++; }, [&](Expr *x) {
+			if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == home->name) safe = false;
+			if (x->type == ExprType::LAMBDA) {
+				auto *o = static_cast<LambdaExpr *>(x);
+				for (auto &c : o->captures) {
+					if (c.name == home->name) safe = false;
+					if (c.wildcard) { std::set<std::string> u; usedNames(o->body, u); if (u.count(home->name)) safe = false; }
+				}
+			}
+		});
+		return safe && lets == 1;
+	}
+	// the variables of this body that a closure which may outlive the call holds by reference: they are declared in a heap box
+	std::set<std::string> capBox;
+	std::set<std::string> capBoxScan(const std::vector<Stmt *> &body) {
+		std::set<std::string> r;
+		visitStmts(body, [](Stmt *) {}, [&](Expr *x) {
+			if (x->type != ExprType::LAMBDA) return;
+			auto *l = static_cast<LambdaExpr *>(x);
+			bool anyRef = false;
+			for (auto &c : l->captures) anyRef |= c.mode == CopyMode::REF;
+			if (!anyRef || lamLocal(body, l)) return;
+			for (auto &c : l->captures) if (c.mode == CopyMode::REF) { if (c.wildcard) usedNames(l->body, r); else r.insert(c.name); }
+		});
+		return r;
+	}
+	bool capBoxParam(const ParamSpec &p) { return capBox.count(p.name) && p.mode != CopyMode::REF && !p.isVariadic && !p.isKwargs && !bigT(p.sty) && !(isCellKind(kindOf(p.sty)) && boxedNames.count(p.name)); }
+
 	std::set<std::string> mutatedNames(const std::vector<Stmt *> &body) {
 		std::set<std::string> m;
+		for (auto &n : capWritten(body)) m.insert(n);
 		auto root = [&](Expr *e) {
 			while (e && (e->type == ExprType::INDEX || e->type == ExprType::GET)) e = e->type == ExprType::INDEX ? static_cast<IndexExpr *>(e)->base : static_cast<GetExpr *>(e)->object;
 			if (e && e->type == ExprType::VAR) m.insert(static_cast<VarExpr *>(e)->name);
@@ -2445,6 +2508,7 @@ public:
 			if (constRefP.count(&p)) return "const " + t + " &v_" + p.name;
 			return t + " &v_" + p.name;
 		}
+		if (capBoxParam(p)) return t + " pi_" + p.name; // moved into a heap box at the top of the function (a closure holds it by reference)
 		if (k == K::D || k == K::T || k == K::SE || k == K::FN || k == K::NM || k == K::U) return mut.count(p.name) ? t + " v_" + p.name : "const " + t + " &v_" + p.name;
 		if (boxed) return t + " pi_" + p.name; // copied into a shared cell at the top of the function
 		if (isCellKind(k)) return mut.count(p.name) ? t + " v_" + p.name : "const " + t + " &v_" + p.name;
@@ -2527,6 +2591,8 @@ public:
 		std::string prologue;
 		tryCatches.clear();
 		refNames.clear();
+		capBox = capBoxScan(f->body);
+		for (auto &n : capRefNames(f->body, true)) refNames.insert(n);
 		visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) {
 			auto name = [&](Expr *e) {
 				if (e && e->type == ExprType::OWNERSHIP) e = static_cast<OwnershipExpr *>(e)->expr;
@@ -2567,6 +2633,12 @@ public:
 			v.boxed = isCellKind(v.k) && boxedNames.count(p.name) && p.mode != CopyMode::REF;
 			if (bigT(p.sty)) { v.dyn = true; v.typedBig = true; prologue += "    ys::IOwn v_" + p.name + "(ys::to_bg(pi_" + p.name + "));\n"; }
 			if (v.boxed) prologue += "    auto v_" + p.name + " = ys::mkc<" + cppK(v.k, p.sty) + ">(std::move(pi_" + p.name + "));\n";
+			else if (capBoxParam(p)) {
+				std::string T = cppK(v.k, p.sty);
+				v.box = "bx_v_" + p.name;
+				v.capBoxed = true;
+				prologue += "    auto " + v.box + " = std::make_shared<" + T + ">(std::move(pi_" + p.name + "));\n    " + T + " &v_" + p.name + " = *" + v.box + ";\n";
+			}
 			scopes.back()[p.name] = v;
 		}
 		std::string sig;
@@ -2591,6 +2663,7 @@ public:
 		if (f->isCached) defs += sig + " {\n" + memoWrap(f->params, fi.ret, fi.retTy, inner, "    ", false) + "}\n";
 		else defs += sig + " {\n" + inner + "}\n";
 		cur = nullptr;
+		capBox.clear();
 	}
 	std::string typeWord(K k, TypeP t = nullptr) {
 		switch (k) {
@@ -3376,6 +3449,11 @@ public:
 		if (global) {
 			globals += "static " + ty + " " + vi.cpp + ";\n";
 			out += "    " + vi.cpp + " = " + val + ";\n";
+		} else if (!vi.boxed && !dyn && cur && capBox.count(name)) { // a closure that may outlive this function holds the variable by reference: it lives in a heap box
+			vi.box = "bx_" + vi.cpp;
+			vi.capBoxed = true;
+			out += ind(1) + "auto " + vi.box + " = std::make_shared<" + ty + ">(" + val + ");\n";
+			out += ind(1) + ty + " &" + vi.cpp + " = *" + vi.box + ";\n";
 		} else {
 			out += ind(1) + ty + " " + vi.cpp + " = " + val + ";\n";
 			if (!vi.boxed && !dyn && (k == K::LI || k == K::LF || k == K::LB || k == K::D)) listBumps(vi, name, out);
@@ -5980,6 +6058,7 @@ bool reassigns(const std::vector<Stmt *> &body, const std::string &name) {
 					if (c->res->decl->params[i].mode == CopyMode::REF && root(c->args[i])) r = true;
 		}
 	});
+	if (Emitter::capWritten(body).count(name)) r = true; // a closure holding `@name` writes it when it runs
 	return r;
 }
 
@@ -7247,7 +7326,7 @@ Em Emitter::namedFnValueRaw(const std::string &name, Expr *e) {
 // `define lambda function(...) -> T: { ... }`: a captureless C++ lambda; the checker refuses a captured local, so the body sees its parameters and the globals
 Em Emitter::lambdaExpr(LambdaExpr *l) {
 	// capture list (ruling 6): resolved against the variables this lambda can see; each one becomes a C++ init-capture (see the end of this function)
-	struct Cap { std::string name, cname, cinit; VarInfo vi; CopyMode mode; bool list; };
+	struct Cap { std::string name, cname, cinit, ctype; VarInfo vi; CopyMode mode = CopyMode::SHALLOW; bool persist = false, byBox = false, byRef = false; };
 	std::vector<Cap> caps;
 	if (l->hasCaptures) {
 		std::set<std::string> taken;
@@ -7264,38 +7343,55 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 			}, [&](Expr *x) { if (x->type == ExprType::VAR) used.insert(static_cast<VarExpr *>(x)->name); });
 			for (auto &n : used) if (!taken.count(n) && !declared.count(n) && find(n)) { want.push_back({n, c.mode}); taken.insert(n); }
 		}
-		bool anyRef = false;
+		static const std::vector<Stmt *> noBody;
+		const bool local = lamLocal(cur && cur->f ? cur->f->body : noBody, l); // a closure that only lives here may hold plain C++ references; any other one holds a heap box
 		for (auto &w : want) {
 			VarInfo *vi = find(w.first);
 			if (!vi) unsup("capture of '" + w.first + "' (not a variable here)", l->line, l->col);
 			K k = vi->k;
-			bool scalar = (k == K::I && !bigT(vi->ty)) || k == K::F || k == K::B || k == K::S;
-			bool list = k == K::LI || k == K::LF || k == K::LB;
-			if (!(scalar || list) || vi->boxed || vi->isAlias || vi->viaRef || vi->eref || vi->refElem || vi->dyn || vi->typedBig || vi->vmixed || !vi->vrefVec.empty() || vi->constRef || !vi->gcnt.empty())
-				unsup("capture of '" + w.first + "' (only int, float, bool, str and lists of them are supported, held in a plain variable)", l->line, l->col);
-			Cap c{w.first, "", "", *vi, w.second, list};
+			if (k == K::X || k == K::N || k == K::NL || k == K::RG || k == K::TL || k == K::VC)
+				unsup("capture of '" + w.first + "' (a variable of type " + (vi->ty ? vi->ty->str() : std::string("?")) + " is not captured natively)", l->line, l->col);
+			if (vi->boxed || vi->isAlias || vi->viaRef || vi->eref || vi->refElem || vi->dyn || vi->typedBig || vi->vmixed || !vi->vrefVec.empty() || vi->constRef || !vi->gcnt.empty())
+				unsup("capture of '" + w.first + "' (a reference, a cell shared with a list, a big int or a list with element references is not captured natively)", l->line, l->col);
+			Cap c;
+			c.name = w.first;
+			c.vi = *vi;
+			c.mode = w.second;
 			c.cname = "c_" + w.first + "_" + std::to_string(++uniq);
-			if (w.second == CopyMode::REF) { anyRef = true; c.cinit = "&" + vi->cpp; }
-			else if (list) c.cinit = c.cname + " = std::make_shared<" + cppK(k, vi->ty) + ">(" + vi->cpp + ")";
-			else c.cinit = c.cname + " = " + vi->cpp;
-			caps.push_back(c);
-		}
-		if (anyRef) { // a C++ reference to a local dangles when the function ends (the VM raises ReferenceError): allowed only when the lambda is bound by `let f = ...` and f is only ever called
-			LetStmt *home = nullptr;
-			if (cur && cur->f) visitStmts(cur->f->body, [&](Stmt *st) { if (st->type == StmtType::LET && static_cast<LetStmt *>(st)->value == l) home = static_cast<LetStmt *>(st); }, [](Expr *) {});
-			bool safe = home != nullptr;
-			if (home) visitStmts(cur->f->body, [](Stmt *) {}, [&](Expr *x) { if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == home->name) safe = false; });
-			if (home) { // a body that rebinds or lists the name elsewhere (a second `let f`) is not followed
-				int lets = 0;
-				visitStmts(cur->f->body, [&](Stmt *st) { if (st->type == StmtType::LET && static_cast<LetStmt *>(st)->name == home->name) lets++; }, [](Expr *) {});
-				if (lets != 1) safe = false;
+			c.ctype = cppK(k, vi->ty);
+			if (w.second == CopyMode::REF) {
+				if (vi->global) continue; // a global is visible in the body as it is
+				if (local) { c.byRef = true; c.cinit = "&" + vi->cpp; }
+				else {
+					if (!vi->capBoxed) unsup("a capture by reference (`@`) of '" + w.first + "' in a closure that may outlive the function: only a plain `let` variable or a by-value parameter can be held in a heap box", l->line, l->col);
+					c.byBox = true;
+					c.cinit = c.cname + " = " + vi->box;
+				}
+			} else {
+				// a copy made when the closure is made. A list, dict, set or list of objects is one object that every call (and every copy of the closure value) shares, as the VM's captured value;
+				// a number, string, tuple, optional, function or object handle is copied again at the start of each call.
+				c.persist = k == K::LI || k == K::LF || k == K::LB || k == K::LX || k == K::G || k == K::LO || k == K::D || k == K::SE;
+				auto *ve = new VarExpr(w.first);
+				ve->sty = vi->ty;
+				ve->line = l->line;
+				ve->col = l->col;
+				Expr *src = ve;
+				if (w.second == CopyMode::DEEP) {
+					auto *oe = new OwnershipExpr(CopyMode::DEEP, ve);
+					oe->sty = vi->ty;
+					oe->line = l->line;
+					oe->col = l->col;
+					src = oe;
+				}
+				Em ce = ex(src);
+				c.cinit = c.cname + " = " + (c.persist ? "std::make_shared<" + c.ctype + ">(" + ce.c + ")" : ce.c);
 			}
-			if (!safe) unsup("a capture by reference (`@`) in a closure that is not just bound to a local variable and called (the VM raises ReferenceError when the closure outlives the variable)", l->line, l->col);
+			caps.push_back(c);
 		}
 		// a captured list that the body rebinds (`c = ...`) would keep the new list between calls; the VM resets it at every call
 		std::set<std::string> rebound;
 		visitStmts(l->body, [&](Stmt *st) { if (st->type == StmtType::ASSIGN && static_cast<AssignStmt *>(st)->target->type == ExprType::VAR) rebound.insert(static_cast<VarExpr *>(static_cast<AssignStmt *>(st)->target)->name); }, [](Expr *) {});
-		for (auto &c : caps) if (c.list && c.mode != CopyMode::REF && rebound.count(c.name)) unsup("a captured list that the closure assigns as a whole (`" + c.name + " = ...`)", l->line, l->col);
+		for (auto &c : caps) if (c.persist && rebound.count(c.name)) unsup("a captured " + (c.vi.ty ? c.vi.ty->str() : std::string("container")) + " that the closure assigns as a whole (`" + c.name + " = ...`)", l->line, l->col);
 	}
 	TypeP ft = l->sty;
 	if (!ft || kindOf(ft) != K::FN || !l->retSty) unsup("lambda of type " + (ft ? ft->str() : std::string("?")), l->line, l->col);
@@ -7320,6 +7416,7 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 	auto savedErr = errVars;
 	int savedZero = zeroSign, savedTry = tryDepth;
 	auto savedTryCatches = tryCatches;
+	auto savedCapBox = capBox;
 	tryCatches.clear();
 	Expr *savedDiscard = discardExpr;
 	Guard savedGuard = guard;
@@ -7331,6 +7428,8 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 	refNames.clear();
 	guard = Guard();
 	auto mut = mutatedNames(fs->body);
+	capBox = capBoxScan(fs->body);
+	for (auto &n : capRefNames(fs->body, true)) refNames.insert(n);
 	visitStmts(fs->body, [](Stmt *) {}, [&](Expr *x) {
 		auto name = [&](Expr *e) {
 			if (e && e->type == ExprType::OWNERSHIP) e = static_cast<OwnershipExpr *>(e)->expr;
@@ -7371,11 +7470,17 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 		introducer += (introducer.empty() ? "" : ", ") + c.cinit;
 		VarInfo v = c.vi; // typed like the original; a copy is a new variable of the closure, per call
 		v.global = false;
-		if (c.mode == CopyMode::REF) v.cpp = c.vi.cpp; // the same C++ variable
-		else {
+		v.capBoxed = false;
+		v.box.clear();
+		if (c.byRef) v.cpp = c.vi.cpp; // the same C++ variable
+		else if (c.byBox) { // the variable lives in a heap box that the closure holds
 			v.cpp = "v_" + c.name;
-			K k = c.vi.k;
-			prologue += c.list ? "        " + cppK(k, c.vi.ty) + " &" + v.cpp + " = *" + c.cname + ";\n" : "        " + cppK(k, c.vi.ty) + " " + v.cpp + " = " + c.cname + ";\n";
+			v.capBoxed = true;
+			v.box = c.cname;
+			prologue += "        " + c.ctype + " &" + v.cpp + " = *" + c.cname + ";\n";
+		} else {
+			v.cpp = "v_" + c.name;
+			prologue += c.persist ? "        " + c.ctype + " &" + v.cpp + " = *" + c.cname + ";\n" : "        " + c.ctype + " " + v.cpp + " = " + c.cname + ";\n";
 		}
 		scopes.back()[c.name] = v;
 	}
@@ -7404,6 +7509,7 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 	zeroSign = savedZero;
 	tryDepth = savedTry;
 	tryCatches = savedTryCatches;
+	capBox = savedCapBox;
 	discardExpr = savedDiscard;
 	guard = savedGuard;
 	return Em{code, K::FN, false, ft};

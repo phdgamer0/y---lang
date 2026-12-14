@@ -834,10 +834,20 @@ void CppTranspiler::analyzeFunction(FuncStmt *func) {
 		case StmtType::SKIP:
 			walkE(static_cast<SkipStmt *>(s)->count);
 			break;
-		case StmtType::FUNC:
-			g_fnNames.insert(static_cast<FuncStmt *>(s)->name);
-			sc.back()[static_cast<FuncStmt *>(s)->name] = -1;
+		case StmtType::FUNC: {
+			auto *fs = static_cast<FuncStmt *>(s);
+			for (const auto &c : fs->captures) { // a nested function's capture list reads the names at the place it is defined (`@` keeps a reference: the variable must live in the Env)
+				if (c.wildcard)
+					continue;
+				if (c.mode == CopyMode::REF)
+					escape(c.name);
+				VarExpr ve(c.name);
+				walkE(&ve);
+			}
+			g_fnNames.insert(fs->name);
+			sc.back()[fs->name] = -1;
 			break;
+		}
 		default:
 			break;
 		}

@@ -2,6 +2,7 @@
 #include <cstdlib>
 #include <functional>
 #include "ylang/compiler.hpp"
+#include "capture_check.hpp"
 #include "ylang/vm.hpp"
 #include "ylang/diagnostics.hpp"
 #include "ylang/type_test.hpp"
@@ -2365,8 +2366,10 @@ void ByteCodeCompiler::compile(Expr *e) {
 			subCompiler.globalLets = this->globalLets;
 			subCompiler.freeNames = this->freeNames;
 			vector<CaptureSpec> caps;
-			if (lam->hasCaptures)
+			if (lam->hasCaptures) {
 				caps = resolveCaptures(lam->captures, lam->params, lam->body, lam->line, lam->col);
+				if (!freeNames) lam->captures = caps; // `*` becomes the names it stands for: the native backends read the list the VM resolved (a probe compile has only part of the scope)
+			}
 			subCompiler.beginScope();
 			for (size_t pi = 0; pi < lam->params.size(); pi++) {
 				auto &param = lam->params[pi];
@@ -3117,6 +3120,12 @@ vector<CaptureSpec> ByteCodeCompiler::resolveCaptures(const vector<CaptureSpec> 
 	}
 	if (out.size() > 120)
 		throw SyntaxError("A closure captures at most 120 variables", line, col);
+	for (auto &c : out)
+		if (c.isConst) {
+			auto hit = capchk::firstWrite(body, c.name);
+			if (hit.found)
+				throw SyntaxError("'" + c.name + "' is captured with `@const`: the closure may read it but not change it (" + hit.what + "); capture it with `@" + c.name + "` to write it", hit.line ? hit.line : c.line, hit.col ? hit.col : c.col);
+		}
 	return out;
 }
 
@@ -3250,6 +3259,7 @@ void ByteCodeCompiler::emitFunction(FuncStmt *f, bool isMethod, const vector<Stm
 			if (isMethod)
 				throw SyntaxError("A method has no capture list: its object is `self`", f->line, f->col);
 			caps = resolveCaptures(f->captures, f->params, f->body, f->line, f->col);
+			if (!freeNames) f->captures = caps;
 		}
 		lastCaptures = caps;
 		{

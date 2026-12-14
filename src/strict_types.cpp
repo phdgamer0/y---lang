@@ -1492,7 +1492,7 @@ std::vector<std::pair<std::string, VarInfo>> StrictTc::captureVars(const std::ve
 	std::set<std::string> seen;
 	for (auto &p : params)
 		seen.insert(p.name);
-	auto add = [&](const std::string &n, CopyMode mode, bool must, int l, int c) {
+	auto add = [&](const std::string &n, CopyMode mode, bool must, int l, int c, bool ro = false) {
 		if (seen.count(n)) {
 			if (must)
 				err("capture-name", "'" + n + "' is both a parameter and a capture", l, c, n, "");
@@ -1509,12 +1509,12 @@ std::vector<std::pair<std::string, VarInfo>> StrictTc::captureVars(const std::ve
 		VarInfo cv;
 		cv.kind = VarInfo::Local;
 		cv.type = varType(n, vi);
-		cv.isConst = mode == CopyMode::REF && vi->isConst; // a reference to a const stays const; a copy is a new, writable variable
+		cv.isConst = ro || (mode == CopyMode::REF && vi->isConst); // a reference to a const stays const, `@const a` is read-only; a copy is a new, writable variable
 		out.push_back({n, cv});
 	};
 	for (auto &c : caps)
 		if (!c.wildcard)
-			add(c.name, c.mode, true, c.line ? c.line : line, c.col ? c.col : col);
+			add(c.name, c.mode, true, c.line ? c.line : line, c.col ? c.col : col, c.isConst);
 	for (auto &c : caps)
 		if (c.wildcard) {
 			std::set<std::string> names;

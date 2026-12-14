@@ -38,7 +38,7 @@ warning: closures_capture.Y (4 warnings)
 2311 11 [1, 2] [3]
 3413 13 [1, 2] [3]
 4553 53
-dead capture: the reference is dead: the element, field, key or variable it pointed to no longer exists
+5654
 8
 10
 3

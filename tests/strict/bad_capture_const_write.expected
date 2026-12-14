@@ -1,0 +1,25 @@
+warning[W0044 never-changed]: 'f' is never changed
+ --> bad_capture_const_write.Y:6:8
+  |
+6 |    let f: function[() -> int] = define lambda function<<@const a, @const xs>>() -> int: {
+  |        ^ only read
+  = help: a variable that is only read can be `let const f = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const f`
+6 ~    let const f: function[() -> int] = define lambda function<<@const a, @const xs>>() -> int: {
+
+error[S0026 const-write]: cannot assign to 'a': it is const (ConstError at run time)
+ --> bad_capture_const_write.Y:7:7
+  |
+7 |       a = 2
+  |       ^ const
+  = help: drop `const` from the declaration, or keep the value as it is
+
+error[S0026 const-write]: list[int].append() changes its receiver, which is const (ConstError at run time)
+ --> bad_capture_const_write.Y:8:9
+  |
+8 |       xs.append(3)
+  |         ^ const
+  = help: work on a copy: `$x`, or drop `const`
+
+error: could not compile bad_capture_const_write.Y (2 errors, 1 warning)
+rc=1

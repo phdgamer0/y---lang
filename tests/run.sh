@@ -107,6 +107,13 @@ done
 if $to "$ymm" explain NameErorr >/dev/null 2>&1 || ! $to "$ymm" explain NameErorr 2>&1 | grep -q "did you mean 'NameError'"; then
 	echo "FAIL explain: unknown name should fail with a suggestion"; fail=$((fail + 1))
 else pass=$((pass + 1)); fi
+# --release: every warning is an error (and says so); without it the same program runs
+if $to "$ymm" --release closure_unmutated_ref.ymm >/dev/null 2>&1 </dev/null || ! $to "$ymm" --release closure_unmutated_ref.ymm 2>&1 </dev/null | grep -q "an error because of --release"; then
+	echo "FAIL driver: --release should turn warnings into errors"; fail=$((fail + 1))
+else pass=$((pass + 1)); fi
+if ! $to "$ymm" closure_unmutated_ref.ymm >/dev/null 2>&1 </dev/null; then
+	echo "FAIL driver: the same program without --release should run"; fail=$((fail + 1))
+else pass=$((pass + 1)); fi
 # every error type and lint has a written explanation
 missing="$($to "$ymm" explain | grep -o "^  [EW][0-9]*" | while read -r code; do [ "$($to "$ymm" explain $code | wc -l)" -gt 5 ] || echo $code; done | tr '\n' ' ')"
 if [ -n "$missing" ]; then

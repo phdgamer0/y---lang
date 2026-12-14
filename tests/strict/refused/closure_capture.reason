@@ -1,1 +1,0 @@
-strict-native: no: a capture list on a nested function `define function name<<...>>` (only `define lambda function<<...>>` closures are native; use a lambda or run it with ymm)

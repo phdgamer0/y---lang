@@ -1,0 +1,14 @@
+~ lint: `<<@a>>` that the closure never changes is a warning (an error in strict mode and under --release); `@const a` is the fix; `@*` is not linted
+define function main(): {
+   let a = 1
+   let b = 2
+   let c = 3
+   let f = define lambda function<<@a, @b>>() -> int: {
+      b = b + 1
+      return a + b
+   }
+   let g = define lambda function<<@const a>>() -> int: { return a }
+   let h = define lambda function<<@*>>() -> int: { return c }
+   a = 10
+   println(f(), g(), h(), b)
+}

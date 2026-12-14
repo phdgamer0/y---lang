@@ -1,0 +1,62 @@
+warning[W0044 never-changed]: 'f' is never changed
+ --> closure_const_write.Y:5:8
+  |
+5 |    let f = define lambda function<<@const a>>() -> int: {
+  |        ^ only read
+  = help: a variable that is only read can be `let const f = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const f`
+5 ~    let const f = define lambda function<<@const a>>() -> int: {
+
+error[E0008 SyntaxError]: 'a' is captured with `@const`: the closure may read it but not change it (an assignment); capture it with `@a` to write it
+ --> closure_const_write.Y:6:9
+  |
+6 |       a = 2
+  |         ^
+
+warning[W0044 never-changed]: 'g' is never changed
+  --> closure_const_write.Y:13:8
+   |
+13 |    let g = define lambda function<<@const xs>>() -> int: { xs.append(3) return 1 }
+   |        ^ only read
+   = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const g`
+13 ~    let const g = define lambda function<<@const xs>>() -> int: { xs.append(3) return 1 }
+
+error[E0008 SyntaxError]: 'xs' is captured with `@const`: the closure may read it but not change it (the method `append`); capture it with `@xs` to write it
+  --> closure_const_write.Y:13:62
+   |
+13 |    let g = define lambda function<<@const xs>>() -> int: { xs.append(3) return 1 }
+   |                                                              ^
+
+warning[W0044 never-changed]: 'h' is never changed
+  --> closure_const_write.Y:18:8
+   |
+18 |    let h = define lambda function<<@const a>>() -> int: { a++ return a }
+   |        ^ only read
+   = help: a variable that is only read can be `let const h = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const h`
+18 ~    let const h = define lambda function<<@const a>>() -> int: { a++ return a }
+
+error[E0008 SyntaxError]: 'a' is captured with `@const`: the closure may read it but not change it (`++` / `--`); capture it with `@a` to write it
+  --> closure_const_write.Y:18:60
+   |
+18 |    let h = define lambda function<<@const a>>() -> int: { a++ return a }
+   |                                                            ^^
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> closure_const_write.Y:23:8
+   |
+23 |    let k = define lambda function<<@const a>>() -> int: { bump(@a) return a }
+   |        ^ only read
+   = help: a variable that is only read can be `let const k = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const k`
+23 ~    let const k = define lambda function<<@const a>>() -> int: { bump(@a) return a }
+
+error[E0008 SyntaxError]: 'a' is captured with `@const`: the closure may read it but not change it (`@a` passed on as a reference); capture it with `@a` to write it
+  --> closure_const_write.Y:23:59
+   |
+23 |    let k = define lambda function<<@const a>>() -> int: { bump(@a) return a }
+   |                                                           ^^^^
+
+error: could not compile closure_const_write.Y (4 errors, 4 warnings)
+rc=1

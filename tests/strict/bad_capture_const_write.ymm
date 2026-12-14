@@ -1,0 +1,12 @@
+#mode=strict
+~ `<<@const a>>` is a reference the closure may read but not write: an assignment, a mutating method and an increment are refused
+define function main() -> None: {
+   let a: int = 1
+   let xs: list[int] = [1]
+   let f: function[() -> int] = define lambda function<<@const a, @const xs>>() -> int: {
+      a = 2
+      xs.append(3)
+      return a + length(xs)
+   }
+   println(f())
+}
