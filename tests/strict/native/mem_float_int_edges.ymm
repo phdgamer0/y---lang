@@ -1,0 +1,18 @@
+#mode=strict
+import Math
+define function t1() -> None: {
+   let big: float = 1e30
+   let nan: float = big * 0.0
+   let inf: float = 1e308 * 10.0
+   try: { println(int(big)) } catch Error as e do: { println("err", e.message) }
+   try: { println(int(nan)) } catch Error as e do: { println("err", e.message) }
+   try: { println(int(inf)) } catch Error as e do: { println("err", e.message) }
+   try: { println(int(-inf)) } catch Error as e do: { println("err", e.message) }
+   try: { println(round(big), round(nan)) } catch Error as e do: { println("err", e.message) }
+   try: { println(Math.Floor(big), Math.Ceil(-big)) } catch Error as e do: { println("err", e.message) }
+   try: { println(Math.Floor(nan)) } catch Error as e do: { println("err", e.message) }
+   try: { println(big // 3.0, nan // 1.0, 5.0 // 0.0) } catch Error as e do: { println("err", e.message) }
+}
+define function main() -> None: {
+   t1()
+}
