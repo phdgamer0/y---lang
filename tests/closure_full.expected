@@ -1,0 +1,88 @@
+warning[W0044 never-changed]: 'i' is never changed
+  --> closure_full.Y:20:8
+   |
+20 |    for i in 1..3 do: {
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+20 ~    for const i in 1..3 do: {
+
+warning[W0044 never-changed]: 'c1' is never changed
+  --> closure_full.Y:27:8
+   |
+27 |    let c1 = make_counter()
+   |        ^^ only read
+   = help: a variable that is only read can be `let const c1 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const c1`
+27 ~    let const c1 = make_counter()
+
+warning[W0044 never-changed]: 'c2' is never changed
+  --> closure_full.Y:28:8
+   |
+28 |    let c2 = make_counter()
+   |        ^^ only read
+   = help: a variable that is only read can be `let const c2 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const c2`
+28 ~    let const c2 = make_counter()
+
+warning[W0044 never-changed]: 'p' is never changed
+  --> closure_full.Y:30:8
+   |
+30 |    let p = make_pair()
+   |        ^ only read
+   = help: a variable that is only read can be `let const p = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const p`
+30 ~    let const p = make_pair()
+
+warning[W0044 never-changed]: 'f' is never changed
+  --> closure_full.Y:32:8
+   |
+32 |    for f in make_list() do: { println(f(1)) }
+   |        ^ only read
+   = help: write `for const f in ...`
+   = suggestion: make it const: `for const`
+32 ~    for const f in make_list() do: { println(f(1)) }
+
+warning[W0044 never-changed]: 'g' is never changed
+  --> closure_full.Y:40:8
+   |
+40 |    let g = define lambda function<<o, l, ll, d, st, s, n>>() -> None: {
+   |        ^ only read
+   = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const g`
+40 ~    let const g = define lambda function<<o, l, ll, d, st, s, n>>() -> None: {
+
+warning[W0044 never-changed]: 'h' is never changed
+  --> closure_full.Y:53:8
+   |
+53 |    let h = define lambda function<<$o, $l, $ll, $d>>() -> None: {
+   |        ^ only read
+   = help: a variable that is only read can be `let const h = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const h`
+53 ~    let const h = define lambda function<<$o, $l, $ll, $d>>() -> None: {
+
+warning[W0044 never-changed]: 'show' is never changed
+  --> closure_full.Y:65:8
+   |
+65 |    let show = define lambda function<<@const a, @const items>>() -> int: { return a + length(items) }
+   |        ^^^^ only read
+   = help: a variable that is only read can be `let const show = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const show`
+65 ~    let const show = define lambda function<<@const a, @const items>>() -> int: { return a + length(items) }
+
+warning: closure_full.Y (8 warnings)
+1 2 3 1
+105 85 86
+11
+21
+2 ["a", "b", "z"] [[1, 7], [2]] {"j" : 2, "k" : 1} {9, 1} hi! 6
+3 ["a", "b", "z", "z"] [[1, 7, 7], [2]] {"j" : 2, "k" : 1} {9, 1} hi! 6
+3 ["a", "b"] [[1, 7, 7], [2]] {"k" : 1} {1} hi 5
+4 ["a", "b", "y"] [[1, 7, 7, 8], [2]] {"q" : 3, "k" : 1}
+5 ["a", "b", "y", "y"] [[1, 7, 7, 8, 8], [2]] {"q" : 3, "k" : 1}
+3 ["a", "b"] [[1, 7, 7], [2]] {"k" : 1}
+13
+15
+11
+Program finished successfully in X seconds with code 0
+rc=0

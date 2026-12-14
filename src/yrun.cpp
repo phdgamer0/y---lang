@@ -1,4 +1,5 @@
 #define REPLXX_STATIC
+#include "capture_check.hpp"
 #include <cstring>
 #include <replxx.hxx>
 #include "ylang/assembler.hpp"
@@ -645,6 +646,7 @@ int main(int argc, char *argv[]) {
 				sopts.dump = true;
 				sopts.dumpOut = &typeDump;
 			}
+			capchk::desugarNestedCaptures(program, true); // nested `define function f<<...>>` becomes a local closure value
 			auto strictErrors = strictCheckAll(program, sopts);
 			if (dumpTypes) {
 				std::cout << typeDump;

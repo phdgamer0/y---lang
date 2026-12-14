@@ -708,30 +708,47 @@ struct ListRefObject : RefObject {
 	void breakCycles() override { list.reset(); }
 };
 // which variable each VM stack slot holds, so a reference to a local can tell it died
+struct StackRefObject;
 struct StackLife {
 	std::vector<Value> *stack;
 	std::vector<uint64_t> gen; // per slot; 0 = no live reference was taken to the variable there
 	uint64_t next = 0;
 	bool any = false; // no reference to a local taken yet: nothing to clear
 	explicit StackLife(std::vector<Value> *s) : stack(s) {}
+	std::vector<std::vector<std::weak_ptr<StackRefObject>>> closers; // per slot: the references a closure (`<<@a>>`) holds to the variable there
 	void kill(size_t from) { // the variables in slots >= from are going away
 		if (any)
-			for (size_t i = from; i < gen.size() && i < stack->size(); i++)
+			for (size_t i = from; i < gen.size() && i < stack->size(); i++) {
+				if (i < closers.size() && !closers[i].empty())
+					closeSlot(i);
 				gen[i] = 0;
+			}
 	}
+	void closeSlot(size_t i); // a closure outlives the variable: they share one heap cell from now on
 };
 struct StackRefObject : RefObject { // @local
 	std::weak_ptr<StackLife> life;
 	size_t index;
 	uint64_t gen;
+	std::shared_ptr<Value> closed; // set when the variable died while a closure held this reference: the closure's own copy of the variable
 	StackRefObject(const std::shared_ptr<StackLife> &l, size_t i, uint64_t g) : life(l), index(i), gen(g) {}
 	Value *get_ptr() override {
+		if (closed)
+			return closed.get();
 		auto l = life.lock();
 		if (!l || index >= l->stack->size() || index >= l->gen.size() || l->gen[index] != gen)
 			return deadRefTarget();
 		return &(*l->stack)[index];
 	}
 };
+inline void StackLife::closeSlot(size_t i) {
+	auto cell = std::make_shared<Value>((*stack)[i]);
+	for (auto &w : closers[i])
+		if (auto r = w.lock())
+			if (r->gen == gen[i] && !r->closed)
+				r->closed = cell;
+	closers[i].clear();
+}
 struct VectorRefObject : RefObject { // @v[i]
 	std::weak_ptr<HeapObject> vec;
 	int index;

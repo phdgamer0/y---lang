@@ -57,5 +57,69 @@ inline Hit firstWrite(const std::vector<Stmt *> &body, const std::string &name) 
 	});
 	return h;
 }
+
+// Strict files: `define function name<<caps>>(...) -> T: {...}` inside a function body means the same as `let const name = define lambda function<<caps>>(...) -> T: {...}`
+// (a local closure value, called by name). Rewritten before the checker runs, so the checker and both backends only see the lambda form. A function that
+// calls itself by name stays as it is (a lambda cannot see its own name).
+inline void desugarNestedCaptures(std::vector<Stmt *> &body, bool top = false) {
+	for (Stmt *&st : body) {
+		if (!st) continue;
+		switch (st->type) {
+		case StmtType::FUNC: {
+			auto *f = static_cast<FuncStmt *>(st);
+			desugarNestedCaptures(f->body);
+			if (top || !f->hasCaptures) break;
+			bool self = false;
+			sw::visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) {
+				if ((x->type == ExprType::CALL && static_cast<CallExpr *>(x)->name == f->name) || (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == f->name)) self = true;
+			});
+			if (self) break;
+			auto *lam = new LambdaExpr(f->params, f->returnType, f->defaultRetArgs, f->returnsConst, f->body, f->isCached, f->returnsRef);
+			lam->captures = f->captures;
+			lam->hasCaptures = true;
+			lam->returnSpec = f->returnSpec;
+			lam->retWritten = f->retWritten;
+			lam->line = f->line;
+			lam->col = f->col;
+			auto *let = new LetStmt(f->name, lam, true, true, AccessLevel::PUBLIC);
+			let->line = f->nameLine ? f->nameLine : f->line;
+			let->col = f->nameCol ? f->nameCol : f->col;
+			st = let;
+			break;
+		}
+		case StmtType::IF: {
+			auto *i = static_cast<IfStmt *>(st);
+			desugarNestedCaptures(i->body);
+			for (auto &el : i->elifs) desugarNestedCaptures(el.second);
+			desugarNestedCaptures(i->elseBody);
+			break;
+		}
+		case StmtType::WHILE: desugarNestedCaptures(static_cast<WhileStmt *>(st)->body); break;
+		case StmtType::DO_WHILE: desugarNestedCaptures(static_cast<DoWhileStmt *>(st)->body); break;
+		case StmtType::FOR: desugarNestedCaptures(static_cast<ForStmt *>(st)->body); break;
+		case StmtType::FOR_EACH: desugarNestedCaptures(static_cast<ForEachStmt *>(st)->body); break;
+		case StmtType::SWITCH: {
+			auto *w = static_cast<SwitchStmt *>(st);
+			for (auto &c : w->cases) desugarNestedCaptures(c.body);
+			desugarNestedCaptures(w->defaultBody);
+			break;
+		}
+		case StmtType::TRY: {
+			auto *t = static_cast<TryStmt *>(st);
+			desugarNestedCaptures(t->tryBlock);
+			for (auto &c : t->catches) desugarNestedCaptures(c.body);
+			desugarNestedCaptures(t->elseBlock);
+			desugarNestedCaptures(t->finallyBlock);
+			break;
+		}
+		case StmtType::CLASS: {
+			auto *c = static_cast<ClassStmt *>(st);
+			for (auto *b : {&c->publicBody, &c->privateBody, &c->protectedBody}) desugarNestedCaptures(*b, true);
+			break;
+		}
+		default: break;
+		}
+	}
+}
 }
 #endif

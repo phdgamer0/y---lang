@@ -1,1 +1,0 @@
-strict-native: no: a capture by reference (`@`) in a closure that is not just bound to a local variable and called (the VM raises ReferenceError when the closure outlives the variable)

@@ -1,5 +1,5 @@
 #mode=strict
-~ a closure that captures with @ and is returned would keep a C++ reference to a dead local; the VM raises ReferenceError when it is called, so the native backend refuses it
+~ an escaping @ capture: the variable lives in a heap box that the returned closure holds (the VM keeps it alive too)
 define function make() -> function[() -> int]: {
    let a: int = 1
    return define lambda function<<@a>>() -> int: { a = a + 1 return a }
