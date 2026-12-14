@@ -1660,3 +1660,11 @@ Owner go-ahead 2026-12-14: the language must build on normal Windows (Visual Stu
 - Not supported with MSVC: `ymm -t` and the strict native backend, because the generated C++ uses GCC extensions. An MSVC build of `ymm -t` stops with a message; the README says to use `ymm --emit-cpp` with GCC or Clang, or a MinGW build.
 - Test knobs for platform differences: `YMM_TEST_SKIP` (msys2 skips POSIX-only tests) and `YMM_UNORDERED_DIFFERS`; on macOS `ymm` gets a 256 MB main stack, and four tests whose output follows the library's set order (`lt2_set_pop_join`, `s25_skip_computed` and two natives) are marked order-dependent.
 - Checks after the merge (Linux): tests/run.sh 284; transpile 190 + 11; strict 200; strict native suite pass; strict examples `ALL 3870 2299 2018`, 0 verification failures; strict_native_all 0 differences (3 `skip 0` timeouts); quick fuzz pass; corpus 3,738 pass, 0 differences.
+
+## `skip 0` is an error (D97)
+
+Owner ruling 2026-12-14 (morning): `skip 0` is an error; negative counts keep moving the loop back (D94). A literal `skip 0` stops the compiler (`error[E0023 ValueError]: skip amount must not be 0`); a count that works out to 0 raises `ValueError` with the same message in the VM (`OP_SKIP_ITER`), the old native backend (`__y_skip`) and strict native (`ys::skip_nz` around `skip_idx`/`skip_rng`).
+
+- Tests: `tests/skip_ends_round` (the retry section now catches the ValueError), new `tests/skip_zero_literal` (no-compile), new strict native `skip_zero_computed` (zero on a list and a range, `skip -1`).
+- Book (backup `../ylang-book-work-backup-skip0-2026-12-14.tgz`): ch07 says `skip 0` is an error and points to a `while` loop over an index for a retry; the `runs` example uses `skip n` (its `skip n - 1` was `skip 0` for a run of one, output unchanged); examples `ch07/f02`, `skip_edges`, `skip_runs` and the strict copy of `skip_edges` follow. There is no way left to repeat the pass for the same element.
+- Checks: tests/run.sh 285; transpile 190 + 11; strict 200; strict native suite pass; strict examples `ALL 3870 2299 2018`, 0 verification failures; strict_native_all 0 differences (2 VM timeouts, unguarded negative counts such as `ch07/p7/n03`); quick fuzz pass; corpus 3,740 pass, 0 differences (89 vm_skip).
