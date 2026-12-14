@@ -21,7 +21,7 @@ void Interpreter::registerSerialModule() {
 			moduleNamespace->staticFields[name] = Value::Native(f);
 		};
 		serialClass->methods["read"] = ClassObject::MethodInfo{
-			.func = Value::Native(guardNative("Serial.read", "self:a, cls:a, size:i", [](const vector<Value> &args, int l, int c) -> Value {
+			Value::Native(guardNative("Serial.read", "self:a, cls:a, size:i", [](const vector<Value> &args, int l, int c) -> Value {
 				auto *self = static_cast<InstanceObject *>(args[0].ref.get());
 				int n = args[2].asInt();
 #ifdef _WIN32
@@ -45,9 +45,9 @@ void Interpreter::registerSerialModule() {
 				return Value::String(res);
 #endif
 			})),
-			.access = AccessLevel::PUBLIC};
+			AccessLevel::PUBLIC};
 		serialClass->methods["write"] = ClassObject::MethodInfo{
-			.func = Value::Native(guardNative("Serial.write", "self:a, cls:a, data:s", [](const vector<Value> &args, int l, int c) -> Value {
+			Value::Native(guardNative("Serial.write", "self:a, cls:a, data:s", [](const vector<Value> &args, int l, int c) -> Value {
 				auto *self = static_cast<InstanceObject *>(args[0].ref.get());
 				string data = args[2].asString();
 #ifdef _WIN32
@@ -61,9 +61,9 @@ void Interpreter::registerSerialModule() {
 				return Value::Int(bytesWritten);
 #endif
 			})),
-			.access = AccessLevel::PUBLIC};
+			AccessLevel::PUBLIC};
 		serialClass->methods["close"] = ClassObject::MethodInfo{
-			.func = Value::Native(guardNative("Serial.close", "self:a, cls:a", [](const vector<Value> &args, int l, int c) -> Value {
+			Value::Native(guardNative("Serial.close", "self:a, cls:a", [](const vector<Value> &args, int l, int c) -> Value {
 				auto *self = static_cast<InstanceObject *>(args[0].ref.get());
 #ifdef _WIN32
 				HANDLE hComm = (HANDLE)self->fields["ptr"].aspInt();
@@ -74,7 +74,7 @@ void Interpreter::registerSerialModule() {
 #endif
 				return Value::None();
 			})),
-			.access = AccessLevel::PUBLIC};
+			AccessLevel::PUBLIC};
 		define("open", [=](const vector<Value> &args, int l, int c) -> Value {
 			string port = args[0].asString();
 			int baud = args[1].asInt();
