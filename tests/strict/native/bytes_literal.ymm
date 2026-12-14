@@ -1,0 +1,15 @@
+#mode=strict
+~ b"..." in the native backend: a bytes constant held boxed, read only
+let const MAGIC: bytes = b"\x89PNG\r\n"
+define function first(const b: bytes) -> int: {
+   return int(b[0])
+}
+define function main() -> None: {
+   let const a: bytes = b"hello\n\x00\xff"
+   println(a, length(a), typeof(a))
+   println(MAGIC, length(MAGIC), first(MAGIC))
+   println(b"" === bytes(), length(b""))
+   let const joined: bytes = a + b"!"
+   println(joined, joined[1], b"abc"[2])
+   println(b"ab" < b"b", b"abc".hex())
+}

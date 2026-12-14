@@ -4700,6 +4700,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 	}
 	case ExprType::BOOL: return Em{static_cast<BoolExpr *>(e)->value ? "true" : "false", K::B};
 	case ExprType::STRING: return Em{strLit(static_cast<StringExpr *>(e)->val), K::S};
+	case ExprType::BYTES_LIT: return Em{"ys::call_func(\"bytes\", {ys::V::s(" + strLit(static_cast<BytesExpr *>(e)->val) + ")}, " + std::to_string(e->line) + ", " + std::to_string(e->col) + ")", K::RG, false, e->sty}; // the VM's bytes(str): the string's bytes unchanged
 	case ExprType::VAR: {
 		auto *v = static_cast<VarExpr *>(e);
 		if (v->name == "None" && e->sty && e->sty->k == TK::None) return Em{"nullptr", K::NL};

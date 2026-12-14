@@ -644,7 +644,7 @@ vector<Token> tokenize(const string &code, std::unordered_map<std::string, std::
 						err("<<engrave>>: cannot read the file '" + rel + "'", "the path is relative to the file that has the <<engrave>>", dLine, dCol);
 						continue;
 					}
-					// let const NAME: bytes = bytes("<raw bytes>"): bytes(str) copies the string's bytes as they are
+					// let const NAME: bytes = b"<raw bytes>" (a bytes constant of the compiled file)
 					auto tk = [&](TokenType ty, const string &v) { tokens.push_back({ty, v, dLine, dCol}); };
 					tk(TokenType::LET, "let");
 					tk(TokenType::CONST, "const");
@@ -652,10 +652,7 @@ vector<Token> tokenize(const string &code, std::unordered_map<std::string, std::
 					tk(TokenType::COLON, ":");
 					tk(TokenType::IDENTIFIER, "bytes");
 					tk(TokenType::ASSIGN, "=");
-					tk(TokenType::IDENTIFIER, "bytes");
-					tk(TokenType::LPAREN, "(");
-					tk(TokenType::STRING, data);
-					tk(TokenType::RPAREN, ")");
+					tk(TokenType::BYTES, data);
 					continue;
 				}
 				// ---- conditionals ----
@@ -851,6 +848,81 @@ vector<Token> tokenize(const string &code, std::unordered_map<std::string, std::
 			vector<std::pair<int, int>> map;
 			scanString(true, str, map, startLine, startCol);
 			tokens.push_back({TokenType::FSTRING, str, startLine, startCol, map});
+			continue;
+		}
+		if (c == 'b' && i + 1 < code.size() && (code[i + 1] == '"' || code[i + 1] == '\'')) {
+			// b"..." : a bytes literal. Escapes: \xNN, \n \t \r \a \b \f \v \0 \\ \" \'; any other byte must be plain ASCII (write the rest as \xNN)
+			int startCol = col, startLine = line;
+			char quote = code[i + 1];
+			i += 2;
+			col += 2;
+			string data;
+			bool closed = false;
+			auto bad = [&](const string &m, const string &h) { lexErrors.push_back(SyntaxError(m, line, col).help(h)); };
+			while (i < code.size()) {
+				unsigned char ch = (unsigned char)code[i];
+				if (ch == (unsigned char)quote) {
+					closed = true;
+					i++;
+					col++;
+					break;
+				}
+				if (ch == '\n')
+					break;
+				if (ch == '\\') {
+					char nx = i + 1 < code.size() ? code[i + 1] : '\n';
+					if (nx == 'x') {
+						if (i + 3 < code.size() && isxdigit((unsigned char)code[i + 2]) && isxdigit((unsigned char)code[i + 3])) {
+							data += (char)std::stoi(code.substr(i + 2, 2), nullptr, 16);
+							i += 4;
+							col += 4;
+							continue;
+						}
+						bad("invalid escape \\x in a bytes literal: it needs exactly two hex digits", "write it like \\x41");
+						i += 2;
+						col += 2;
+						continue;
+					}
+					int v = -1;
+					switch (nx) {
+					case 'n': v = '\n'; break;
+					case 't': v = '\t'; break;
+					case 'r': v = '\r'; break;
+					case 'a': v = '\a'; break;
+					case 'b': v = '\b'; break;
+					case 'f': v = '\f'; break;
+					case 'v': v = '\v'; break;
+					case '0': v = 0; break;
+					case '\\': v = '\\'; break;
+					case '"': v = '"'; break;
+					case '\'': v = '\''; break;
+					default: break;
+					}
+					if (v < 0) {
+						bad(string("unknown escape \\") + (nx == '\n' ? string("<newline>") : string(1, nx)) + " in a bytes literal", "the escapes are \\xNN, \\n, \\t, \\r, \\a, \\b, \\f, \\v, \\0, \\\\, \\\" and \\'");
+						i += nx == '\n' ? 1 : 2;
+						col += 2;
+						continue;
+					}
+					data += (char)v;
+					i += 2;
+					col += 2;
+					continue;
+				}
+				if (ch >= 0x80) {
+					bad("a bytes literal holds ASCII text; write the byte " + std::to_string((int)ch) + " as \\x" + string(1, "0123456789abcdef"[ch >> 4]) + string(1, "0123456789abcdef"[ch & 15]), "use \\xNN for any byte above 127");
+					i++;
+					col++;
+					continue;
+				}
+				data += (char)ch;
+				i++;
+				col++;
+			}
+			if (!closed) {
+				lexErrors.push_back(UnterminatedLiteralError("bytes literal is never closed", startLine, startCol).help(string("add the closing ") + quote + " at the end of the text"));
+			}
+			tokens.push_back({TokenType::BYTES, data, startLine, startCol});
 			continue;
 		}
 		if (isalpha((unsigned char)c) || c == '_') {

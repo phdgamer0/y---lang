@@ -215,6 +215,10 @@ Value Interpreter::eval(Expr *e) {
 		case ExprType::STRING: {
 			return Value::String(static_cast<StringExpr *>(e)->val);
 		}
+		case ExprType::BYTES_LIT: {
+			auto &d = static_cast<BytesExpr *>(e)->val;
+			return Value::Bytes(std::vector<uint8_t>(d.begin(), d.end()));
+		}
 		case ExprType::VAR: {
 			auto *v = static_cast<VarExpr *>(e);
 			if (v->cachedGlobal)

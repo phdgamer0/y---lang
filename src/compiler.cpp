@@ -2436,6 +2436,11 @@ void ByteCodeCompiler::compile(Expr *e) {
 			emitConstant(Value::String(s->val), s->line, s->col);
 			break;
 		}
+		case ExprType::BYTES_LIT: {
+			auto b = static_cast<BytesExpr *>(e);
+			emitConstant(Value::Bytes(std::vector<uint8_t>(b->val.begin(), b->val.end())), b->line, b->col);
+			break;
+		}
 		case ExprType::FSTRING: {
 			auto fs = static_cast<FStringExpr *>(e);
 			for (auto *part : fs->parts) {

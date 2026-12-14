@@ -1,0 +1,7 @@
+~ no-compile: an unknown escape, a short \x escape, a non-ASCII byte and an unclosed literal in b"..."
+define function main(): {
+   println(b"a\qb")
+   println(b"\x4")
+   println(b"café")
+   println(b"open)
+}

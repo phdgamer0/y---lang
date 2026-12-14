@@ -300,6 +300,13 @@ void saveValue(const Value &v, std::ostream &os) {
 	case ValueType::STRING:
 		saveString(v.asString(), os);
 		break;
+	case ValueType::BYTES: { // b"..." / <<engrave>>: length, then the bytes
+		auto &d = static_cast<BytesObject *>(v.ref.get())->data;
+		uint32_t n = (uint32_t)d.size();
+		os.write(reinterpret_cast<const char *>(&n), sizeof(n));
+		os.write(reinterpret_cast<const char *>(d.data()), n);
+		break;
+	}
 	case ValueType::FUNCTION:
 		saveFunction(static_cast<FunctionObject *>(v.ref.get()), os);
 		break;
@@ -396,6 +403,16 @@ Value loadValue(std::istream &is) {
 	}
 	case ValueType::STRING: {
 		v = Value::String(loadString(is));
+		break;
+	}
+	case ValueType::BYTES: {
+		uint32_t n = rdCount(is, 1, "bytes longer than the file");
+		std::vector<uint8_t> d(n);
+		if (n)
+			is.read(reinterpret_cast<char *>(d.data()), n);
+		if (is.gcount() != (std::streamsize)n)
+			throw std::runtime_error("truncated bytes constant");
+		v = Value::Bytes(std::move(d));
 		break;
 	}
 	case ValueType::FUNCTION: {

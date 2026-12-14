@@ -29,6 +29,7 @@ enum class TokenType {
 	CONST,
 	ASSERT,
 	FSTRING,
+	BYTES, // b"...": the value holds the raw bytes
 	SWITCH,
 	CASE,
 	DEFAULT,

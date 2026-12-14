@@ -960,6 +960,8 @@ Expr *Parser::parsePrimary() {
 			expr = setPos(new NumberExpr(parsedVal, isFloat, v), tokens[pos - 1]);
 		} else if (match(TokenType::STRING)) {
 			expr = setPos(new StringExpr(tokens[pos - 1].value), tokens[pos - 1]);
+		} else if (match(TokenType::BYTES)) {
+			expr = setPos(new BytesExpr(tokens[pos - 1].value), tokens[pos - 1]);
 		} else if (match(TokenType::TRUE)) {
 			expr = setPos(new BoolExpr(true), tokens[pos - 1]);
 		} else if (match(TokenType::FALSE)) {

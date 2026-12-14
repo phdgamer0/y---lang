@@ -1,0 +1,27 @@
+warning[W0044 never-changed]: 'a' is never changed
+ --> bytes_literal.Y:5:8
+  |
+5 |    let a = b"hello\n"
+  |        ^ only read
+  = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const a`
+5 ~    let const a = b"hello\n"
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> bytes_literal.Y:9:8
+  |
+9 |    let b = 5
+  |        ^ only read
+  = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const b`
+9 ~    let const b = 5
+
+warning: bytes_literal.Y (2 warnings)
+bytes([104, 101, 108, 108, 111, 10]) 6 bytes
+bytes([0, 255, 65, 34, 39, 92, 9, 13, 7, 8, 12, 11, 0])
+bytes([]) 0 true
+5 6
+bytes([97, 98, 1]) bytes([97, 98]) true
+bytes([105, 116, 39, 115, 115, 97, 121, 32, 34, 104, 105, 34]) 98 616263
+Program finished successfully in X seconds with code 0
+rc=0

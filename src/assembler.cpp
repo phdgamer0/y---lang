@@ -197,6 +197,14 @@ static void writeConst(std::ostream &os, const Value &v, AssemblyState &state) {
 	case ValueType::STRING:
 		os << "STR \"" << escapeString(v.asString()) << "\"";
 		break;
+	case ValueType::BYTES: { // BYTES x<hex> ("x" alone is empty)
+		auto &d = static_cast<BytesObject *>(v.ref.get())->data;
+		static const char *hx = "0123456789abcdef";
+		os << "BYTES x";
+		for (uint8_t b : d)
+			os << hx[b >> 4] << hx[b & 15];
+		break;
+	}
 	case ValueType::BIGINT:
 		os << "BIG " << bigIntToString(static_cast<BigIntObject *>(v.ref.get()));
 		break;
@@ -471,6 +479,18 @@ static Value readConst(const std::vector<std::string> &t, size_t &k, std::map<in
 		if (s.empty() || s[0] != '"')
 			throw std::runtime_error("a STR constant in a .yb file needs a quoted string, got " + s);
 		return Value::String(s.substr(1));
+	}
+	if (tag == "BYTES") {
+		const std::string &s = next();
+		if (s.empty() || s[0] != 'x' || (s.size() - 1) % 2)
+			throw std::runtime_error("bad BYTES constant '" + s + "' in .yb file (x followed by pairs of hex digits)");
+		std::vector<uint8_t> d;
+		for (size_t q = 1; q < s.size(); q += 2) {
+			if (!isxdigit((unsigned char)s[q]) || !isxdigit((unsigned char)s[q + 1]))
+				throw std::runtime_error("bad BYTES constant '" + s + "' in .yb file");
+			d.push_back((uint8_t)std::stoi(s.substr(q, 2), nullptr, 16));
+		}
+		return Value::Bytes(std::move(d));
 	}
 	if (tag == "BIG")
 		return Value::BigInt(next());

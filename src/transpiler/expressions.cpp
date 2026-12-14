@@ -25,6 +25,9 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 			return "Value::Int(" + to_string((long long)num->val) + "LL)";
 		}
 	}
+	case ExprType::BYTES_LIT:
+		unsupportedAt("a bytes literal `b\"...\"` (the old native backend has no packed bytes type; a `#mode=strict` file can use it natively when it only reads it)", e->line, e->col);
+		return "Value::None()";
 	case ExprType::STRING: {
 		auto str = static_cast<StringExpr *>(e);
 		return "Value::String(" + cppStr(str->val) + ")";

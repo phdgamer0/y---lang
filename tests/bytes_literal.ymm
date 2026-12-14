@@ -1,0 +1,15 @@
+define function mk(): {
+   return b"ab"
+}
+define function main(): {
+   let a = b"hello\n"
+   println(a, length(a), typeof(a))
+   println(b"\x00\xff\x41\"\x27\\\t\r\a\b\f\v\0")
+   println(b"", length(b""), b"" === bytes())
+   let b = 5
+   println(b, b + 1)
+   let m = mk()
+   m.append(1)
+   println(m, mk(), b"ab" === mk())
+   println(b"it\x27s" + b'say "hi"', b"abc"[1], b"abc".hex())
+}

@@ -46,14 +46,24 @@ True when `NAME` is a key of the macro table at that point: a `<<replace>>` name
 is not a number, `true` or `false` is wrapped in quotes as a string). So `NAME` in code also expands, as with C `-D`. It does not expand inside f-string
 expressions or type text (the parser's sub-lexers get an empty table).
 
+### `b"..."` bytes literal (owner ruling, added last)
+
+Lexer: `b` directly followed by `"` or `'` starts a literal (a new `BYTES` token holding the raw bytes); `b` anywhere else is an ordinary identifier. Escapes: `\xNN`
+(any byte), `\n \t \r \a \b \f \v \0 \\ \" \'`. Errors (with position): unknown escape, `\x` without two hex digits, a raw byte above 127 (write `\xNN`), a literal not
+closed on its line. `b""` is empty. Parser: `BytesExpr` (`ExprType::BYTES_LIT`, a node of its own, not a flagged `StringExpr`, so no pass can mistake it for a `str`).
+Compiler: one `Value::Bytes` constant (the VM already copies a container constant on every load, `freshConstant`, so mutating the result never changes the literal).
+`.ymc`: the constant type tag `BYTES` (the `ValueType` byte), then a `uint32` length and the bytes. `.yb`: `BYTES x<hex>` (`BYTES x` is empty). **No version bump**: the
+format version numbers (1 and 2) describe the header and flags; an old file has no `BYTES` record so it loads exactly as before, and an old `ymm` that meets a new file
+stops with its existing unknown-constant error instead of misreading it. Strict checker: type `bytes`. Strict native: the VM's `bytes(str)` evaluated on the string
+literal, held boxed (`K::RG`, reads only, as every bytes there). Old native: refused with the existing `bytes` reason. Tests: `tests/bytes_literal` (escapes, empty, `b` as a
+name, a fresh object per evaluation; run as source, `.ymc`, `.yb`), `tests/bytes_literal_bad` (compile errors), `tests/strict/native/bytes_literal`.
+
 ### `<<engrave>> "file" as "name"`
 
-Lowered by the lexer to the tokens of `let const name: bytes = bytes("<raw file bytes>")`: one string token holding the file's bytes. `bytes(str)` copies the
-string's bytes unchanged (docs/bytes-type.md), the serializers already store arbitrary-byte strings, and the strict native emitter already escapes any byte, so
-**no change to `.ymc` / `.yb` was needed** and no format version bump: the engraved data travels as an ordinary string constant of the compiled file. The other
-option (a bytes constant record) would have changed both formats and every loader. Cost: the VM copies the string into a `bytes` once at startup. 1 MB of
-random data: compile and run 8 ms, `.ymc` 1,049,282 bytes, `.yb` 2,139,198 bytes. A missing file, a name that is not an identifier or is a keyword, and a missing
-`as "name"` are errors. An empty file gives `bytes([])`. The old native backend refuses `bytes` by design, so `<<engrave>>` is refused there with that reason.
+Lexed to the tokens of `let const name: bytes = b"<file bytes>"`: a real `BYTES` constant (an earlier version of this branch built it at run time with `bytes("...")`;
+the literal ruling replaced that). A missing file, a name that is not an identifier or is a keyword, and a missing `as "name"` are errors. An empty file gives
+`bytes([])`. 1 MB of random data: compile and run 8 ms (measured with the first lowering; the constant path copies the same bytes once), `.ymc` 1,049,282 bytes.
+The old native backend refuses `bytes` by design, so `<<engrave>>` is refused there with that reason.
 
 ## Closures in the native backends
 

@@ -206,7 +206,8 @@ enum class ExprType {
 	OMIT_MARKER_EXPR,
 	GET,
 	INC_DEC,
-	SPREAD
+	SPREAD,
+	BYTES_LIT // b"..."
 };
 enum class StmtType {
 	ASSIGN,
