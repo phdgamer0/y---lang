@@ -1727,3 +1727,14 @@ Branch `vm/macros` (from `cd3adaf`) merged as `dd4df05`; log in `docs/macros.md`
 - Changed: `tests/run.sh` copies `tests/macros_data/` and has a `-D`/`ymm.json` block; `transpile_check.py` treats `<<import>>`-pasted files as modules; `tests/strict/refused/closure_capture.reason` wording; no `.expected` changed. Book: ch03 sections 3.15.4-3.15.6 with examples, 13.10.5 `b"..."` note, ch08 native closures note (backup `../ylang-book-work-backup-macros-2026-12-14.tgz`).
 - Owner questions: should `-D` defines expand in code; (file, line) per token for imported code.
 - Checks after the merge: tests/run.sh 299; strict 200; strict native suite pass; strict examples `ALL 3870 2306 2075`, 0 verification failures; strict_native_all 0 differences; quick fuzz 0 differences; corpus 3,745 pass, 0 differences, 3 unsupported (book examples using `bytes`, old backend refuses by design), 31 module.
+
+## Closures: escaping `@`, `@const`, lint, `--release`, call on the spot, full native closures (D103)
+
+Branch `vm/closures` (from `b0599ad`); log in `docs/closures.md`. Owner rulings 2026-12-15.
+
+- The VM keeps an escaping `@` capture alive (ruling 1 assumed it did; it raised ReferenceError): a slot that a closure holds by reference moves into a heap cell shared by all such references when its frame ends. Changed expectations: `tests/closures_capture.expected` and `tests/transpile/closure_capture.expected` (the `dead capture` line is now the closure's value).
+- `<<@const a>>`: a read-only reference; a write is a compile error (VM, checker, both backends; no `.ymc`/`.yb` change).
+- Lint `unmutated-ref-capture` (W0046): `<<@a>>` the body never changes; warning, error in strict mode and under `--release`; `@*` not linted. `--release` makes every compile-time warning an error with a note. The could-be-const lint is the existing `never-changed` (W0044), already on for every program.
+- `define lambda function<<...>>(x) -> T: {...}(5)` calls the lambda on the spot (same line).
+- Strict native: every `@` capture holds a C++ reference when the closure is only called, a heap box when it may outlive the function; copy captures of every type follow the VM; nested `define function f<<...>>` and `*` forms are native; whole-function analyses count `@` captures as writes (D102 soft spot closed). Old native: `*`, `@*`, `$*`, escaping `@`, `@const`. Refused: closures in lists or fields (strict), loop-variable `@` captures that may escape, top-level capture lists (old).
+- Checks: see `docs/closures.md`.
