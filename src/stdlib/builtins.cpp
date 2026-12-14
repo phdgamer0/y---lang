@@ -1107,6 +1107,8 @@ void Interpreter::registerBuiltins() {
 				items = static_cast<ListObject *>(src.ref.get())->elements;
 			else if (src.type == ValueType::TUPLE)
 				items = static_cast<TupleObject *>(src.ref.get())->elements;
+			else if (src.type == ValueType::BYTES)
+				iterToVec(src, items);
 			else if (src.type == ValueType::VECTOR)
 				items = static_cast<VectorObject *>(src.ref.get())->elements;
 			else if (src.type == ValueType::SET) {

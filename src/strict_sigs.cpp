@@ -477,6 +477,8 @@ static const char *kRows = R"ROWS(
 .min(iter[str]) -> str
 .sum(iter[int]) -> int
 .sum(bytes) -> int
+.min(bytes) -> uint8
+.max(bytes) -> uint8
 .sum(iter[float]) -> float
 .abs(int) -> int
 .abs(float) -> float
