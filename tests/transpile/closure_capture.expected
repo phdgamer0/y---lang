@@ -1,0 +1,12 @@
+2311 11 [1, 2] [3]
+3413 13 [1, 2] [3]
+4553 53
+dead capture: the reference is dead: the element, field, key or variable it pointed to no longer exists
+6 6 [[1, 9, 9], [2]] 5
+[[1, 9, 9, 7], [2]] [[1, 9, 9], [2]]
+8
+10
+3
+missing capture: Undefined variable 'nope'
+Program finished successfully in X seconds with code 0
+rc=0

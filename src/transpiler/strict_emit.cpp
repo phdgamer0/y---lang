@@ -2149,7 +2149,7 @@ public:
 	void topStmt(Stmt *s) {
 		switch (s->type) {
 		case StmtType::FUNC:
-			if (static_cast<FuncStmt *>(s)->hasCaptures) unsup("a capture list `function<<...>>` (closures run in the VM only)", s->line, s->col);
+			if (static_cast<FuncStmt *>(s)->hasCaptures) unsup("a capture list on a top-level function (only `define lambda function<<...>>` closures are native)", s->line, s->col);
 			return;
 		case StmtType::CLASS: return;
 		case StmtType::IMPORT: {
@@ -2214,7 +2214,7 @@ public:
 				bool direct = false;
 				for (size_t i = 0; i < outer->body.size(); i++) if (outer->body[i] == n) { direct = true; idx = i; }
 				if (!direct) unsup("function defined inside a block of a function", n->line, n->col);
-				if (n->hasCaptures) unsup("a capture list `function<<...>>` (closures run in the VM only; remove the capture list or run it with ymm)", n->line, n->col);
+				if (n->hasCaptures) unsup("a capture list on a nested function `define function name<<...>>` (only `define lambda function<<...>>` closures are native; use a lambda or run it with ymm)", n->line, n->col);
 				std::set<const Expr *> okCalls;
 				std::vector<Stmt *> after(outer->body.begin() + idx, outer->body.end());
 				visitStmts(after, [](Stmt *) {}, [&](Expr *x) { if (x->type == ExprType::CALL) okCalls.insert(x); });
@@ -7245,7 +7245,57 @@ Em Emitter::namedFnValueRaw(const std::string &name, Expr *e) {
 
 // `define lambda function(...) -> T: { ... }`: a captureless C++ lambda; the checker refuses a captured local, so the body sees its parameters and the globals
 Em Emitter::lambdaExpr(LambdaExpr *l) {
-	if (l->hasCaptures) unsup("a capture list `function<<...>>` (closures run in the VM only; remove the capture list or run it with ymm)", l->line, l->col);
+	// capture list (ruling 6): resolved against the variables this lambda can see; each one becomes a C++ init-capture (see the end of this function)
+	struct Cap { std::string name, cname, cinit; VarInfo vi; CopyMode mode; bool list; };
+	std::vector<Cap> caps;
+	if (l->hasCaptures) {
+		std::set<std::string> taken;
+		for (auto &p : l->params) taken.insert(p.name);
+		std::vector<std::pair<std::string, CopyMode>> want;
+		for (auto &c : l->captures) if (!c.wildcard) { want.push_back({c.name, c.mode}); taken.insert(c.name); }
+		for (auto &c : l->captures) if (c.wildcard) { // `*`: every name the body uses that is a variable here (names the body declares itself stay its own)
+			std::set<std::string> declared, used;
+			visitStmts(l->body, [&](Stmt *st) {
+				if (st->type == StmtType::LET) declared.insert(static_cast<LetStmt *>(st)->name);
+				else if (st->type == StmtType::MULTI_LET) for (auto &n : static_cast<MultiLetStmt *>(st)->names) declared.insert(n);
+				else if (st->type == StmtType::FOR_EACH) for (auto &n : static_cast<ForEachStmt *>(st)->loopVars) declared.insert(n);
+				else if (st->type == StmtType::TRY) for (auto &ct : static_cast<TryStmt *>(st)->catches) if (!ct.binding.empty()) declared.insert(ct.binding);
+			}, [&](Expr *x) { if (x->type == ExprType::VAR) used.insert(static_cast<VarExpr *>(x)->name); });
+			for (auto &n : used) if (!taken.count(n) && !declared.count(n) && find(n)) { want.push_back({n, c.mode}); taken.insert(n); }
+		}
+		bool anyRef = false;
+		for (auto &w : want) {
+			VarInfo *vi = find(w.first);
+			if (!vi) unsup("capture of '" + w.first + "' (not a variable here)", l->line, l->col);
+			K k = vi->k;
+			bool scalar = (k == K::I && !bigT(vi->ty)) || k == K::F || k == K::B || k == K::S;
+			bool list = k == K::LI || k == K::LF || k == K::LB;
+			if (!(scalar || list) || vi->boxed || vi->isAlias || vi->viaRef || vi->eref || vi->refElem || vi->dyn || vi->typedBig || vi->vmixed || !vi->vrefVec.empty() || vi->constRef || !vi->gcnt.empty())
+				unsup("capture of '" + w.first + "' (only int, float, bool, str and lists of them are supported, held in a plain variable)", l->line, l->col);
+			Cap c{w.first, "", "", *vi, w.second, list};
+			c.cname = "c_" + w.first + "_" + std::to_string(++uniq);
+			if (w.second == CopyMode::REF) { anyRef = true; c.cinit = "&" + vi->cpp; }
+			else if (list) c.cinit = c.cname + " = std::make_shared<" + cppK(k, vi->ty) + ">(" + vi->cpp + ")";
+			else c.cinit = c.cname + " = " + vi->cpp;
+			caps.push_back(c);
+		}
+		if (anyRef) { // a C++ reference to a local dangles when the function ends (the VM raises ReferenceError): allowed only when the lambda is bound by `let f = ...` and f is only ever called
+			LetStmt *home = nullptr;
+			if (cur && cur->f) visitStmts(cur->f->body, [&](Stmt *st) { if (st->type == StmtType::LET && static_cast<LetStmt *>(st)->value == l) home = static_cast<LetStmt *>(st); }, [](Expr *) {});
+			bool safe = home != nullptr;
+			if (home) visitStmts(cur->f->body, [](Stmt *) {}, [&](Expr *x) { if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == home->name) safe = false; });
+			if (home) { // a body that rebinds or lists the name elsewhere (a second `let f`) is not followed
+				int lets = 0;
+				visitStmts(cur->f->body, [&](Stmt *st) { if (st->type == StmtType::LET && static_cast<LetStmt *>(st)->name == home->name) lets++; }, [](Expr *) {});
+				if (lets != 1) safe = false;
+			}
+			if (!safe) unsup("a capture by reference (`@`) in a closure that is not just bound to a local variable and called (the VM raises ReferenceError when the closure outlives the variable)", l->line, l->col);
+		}
+		// a captured list that the body rebinds (`c = ...`) would keep the new list between calls; the VM resets it at every call
+		std::set<std::string> rebound;
+		visitStmts(l->body, [&](Stmt *st) { if (st->type == StmtType::ASSIGN && static_cast<AssignStmt *>(st)->target->type == ExprType::VAR) rebound.insert(static_cast<VarExpr *>(static_cast<AssignStmt *>(st)->target)->name); }, [](Expr *) {});
+		for (auto &c : caps) if (c.list && c.mode != CopyMode::REF && rebound.count(c.name)) unsup("a captured list that the closure assigns as a whole (`" + c.name + " = ...`)", l->line, l->col);
+	}
 	TypeP ft = l->sty;
 	if (!ft || kindOf(ft) != K::FN || !l->retSty) unsup("lambda of type " + (ft ? ft->str() : std::string("?")), l->line, l->col);
 	if (l->isCached) checkCached(l->params, l->retSty, false, l->line, l->col);
@@ -7315,6 +7365,19 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 		}
 		scopes.back()[p.name] = v;
 	}
+	std::string introducer;
+	for (auto &c : caps) {
+		introducer += (introducer.empty() ? "" : ", ") + c.cinit;
+		VarInfo v = c.vi; // typed like the original; a copy is a new variable of the closure, per call
+		v.global = false;
+		if (c.mode == CopyMode::REF) v.cpp = c.vi.cpp; // the same C++ variable
+		else {
+			v.cpp = "v_" + c.name;
+			K k = c.vi.k;
+			prologue += c.list ? "        " + cppK(k, c.vi.ty) + " &" + v.cpp + " = *" + c.cname + ";\n" : "        " + cppK(k, c.vi.ty) + " " + v.cpp + " = " + c.cname + ";\n";
+		}
+		scopes.back()[c.name] = v;
+	}
 	cur = &fi;
 	zeroSign = 0;
 	tryDepth = 0;
@@ -7322,7 +7385,7 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 	block(fs->body, body, 3);
 	pop();
 	std::string R = fi.ret == K::N ? "void" : cppK(fi.ret, fi.retTy);
-	std::string code = cppT(ft) + "{[](" + ps + ") -> " + R + " {\n";
+	std::string code = cppT(ft) + "{[" + introducer + "](" + ps + ") -> " + R + " {\n";
 	std::string inner;
 	inner += fi.leaf ? "        ys::leaf_check();\n" : "        ys::Frame _frame;\n";
 	inner += prologue + body;

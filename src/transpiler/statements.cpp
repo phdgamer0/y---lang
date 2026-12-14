@@ -1164,10 +1164,14 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 	}
 	case StmtType::FUNC: {
 		auto func = reinterpret_cast<struct FuncStmt *>(s);
-		if (func->hasCaptures)
-			unsupportedAt("a capture list `function<<...>>` (closures run in the VM only; remove the capture list or run the program with ymm)", s->line, s->col);
+		if (func->hasCaptures && funcDepth == 0)
+			unsupportedAt("a capture list on a top-level function (only nested functions and lambdas take one natively; run the program with ymm)", s->line, s->col);
 		if (funcDepth > 0) {
 			LambdaExpr lam(func->params, func->returnType, func->defaultRetArgs, func->returnsConst, func->body, func->isCached, func->returnsRef);
+			lam.captures = func->captures;
+			lam.hasCaptures = func->hasCaptures;
+			lam.line = func->line;
+			lam.col = func->col;
 			lam.returnSpec = func->returnSpec;
 			pendingLambdaName = func->name;
 			pendingLambdaEnv = "";

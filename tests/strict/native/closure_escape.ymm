@@ -1,0 +1,30 @@
+#mode=strict
+~ closures made by copy may outlive the function that made them; captured lists are shared by every call and every copy of the closure
+let base: int = 1000
+define function make_adder(n: int) -> function[(int) -> int]: {
+   return define lambda function<<n>>(x: int) -> int: { return x + n }
+}
+define function make_log() -> function[(int) -> int]: {
+   let items: list[int] = []
+   return define lambda function<<items>>(s: int) -> int: {
+      items.append(s)
+      return length(items)
+   }
+}
+define function apply(f: function[(int) -> int], v: int) -> int: { return f(v) }
+define function main() -> None: {
+   let add5: function[(int) -> int] = make_adder(5)
+   let add7: function[(int) -> int] = make_adder(7)
+   println(add5(1), add7(1), apply(add5, 10))
+   let log: function[(int) -> int] = make_log()
+   let again: function[(int) -> int] = log
+   println(log(1), log(2), again(3))
+   let g: function[(int) -> int] = define lambda function<<*>>(x: int) -> int: { return x + base }
+   println(g(1))
+   let total: int = 0
+   for v in [1, 2, 3] do: {
+      let acc: function[(int) -> int] = define lambda function<<@total>>(x: int) -> int: { total = total + x return total }
+      acc(v)
+   }
+   println(total)
+}

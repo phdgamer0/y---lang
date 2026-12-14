@@ -598,8 +598,32 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 	}
 	case ExprType::LAMBDA: {
 		auto lambda = static_cast<LambdaExpr *>(e);
-		if (lambda->hasCaptures)
-			unsupportedAt("a capture list `function<<...>>` (closures run in the VM only; remove the capture list or run the program with ymm)", e->line, e->col);
+		// capture list (ruling 6): the values are taken when the function value is made (held by the C++ lambda), each call binds them as locals
+		std::string capInit, capBind;
+		if (lambda->hasCaptures) {
+			for (const auto &c : lambda->captures)
+				if (c.wildcard)
+					unsupportedAt("a wildcard capture `<<*>>` / `<<@*>>` / `<<$*>>` (the old native backend does not find the names the body uses; list them, or use a strict-mode file, or run the program with ymm)", e->line, e->col);
+			int ci = 0;
+			for (const auto &c : lambda->captures) {
+				std::string val;
+				if (c.mode == CopyMode::REF)
+					val = "__y_make_ref(current_env, " + cppStr(c.name) + ")";
+				else {
+					VarExpr ve(c.name);
+					ve.line = c.line ? c.line : e->line;
+					ve.col = c.col ? c.col : e->col;
+					std::string rd = "__y_val(" + transpileExpr(&ve) + ")";
+					val = c.mode == CopyMode::DEEP ? "__y_deep(" + rd + ")" : "__y_shallow(" + rd + ")";
+				}
+				capInit += (ci ? ", " : "");
+				capInit += val;
+				std::string idx = "__cap[" + std::to_string(ci) + "]";
+				capBind += c.mode == CopyMode::REF ? "        __y_bind_refparam(current_env, " + cppStr(c.name) + ", " + idx + ", false, false);\n"
+															  : "        current_env->set(" + cppStr(c.name) + ", " + idx + ", false, false);\n";
+				ci++;
+			}
+		}
 		// taken now: a lambda inside a default value or the body must not pick up this definition's name / Env
 		const std::string lamName = std::move(pendingLambdaName);
 		// a lambda in a top-level function starts in the Env its nested functions share, so it can call them by name (the VM's dynamic scope);
@@ -632,7 +656,7 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 				}
 				specs += (i ? ", " : "") + std::string("__y_param(") + cppStr(p.name) + ", static_cast<CopyMode>(" + std::to_string((int)p.mode) + "), static_cast<ValueType>(" + std::to_string((int)p.type) + "), " + (p.isConst ? "true" : "false") + ", " + (p.isVariadic ? "true" : "false") + ", " + (p.isKwargs ? "true" : "false") + ", " + dflt + ", " + cppStr(p.spec ? p.spec->str() : "") + ", " + std::to_string(i) + ", " + refMaskStr(lambda->params, 0) + ")";
 			}
-			lambdaStr = "__y_func(" + cppStr(lamName) + ", {" + specs + "}, static_cast<ValueType>(" + std::to_string((int)lambda->returnType) + "), " + (lambda->returnsConst ? "true" : "false") + ", " + (lambda->returnsRef ? "true" : "false") + ", " + "false" /* a cached lambda memoizes below, in its body: the VM's table belongs to the lambda expression, every value made by it shares it */ + std::string(", ") + cppStr(lambda->returnSpec ? lambda->returnSpec->str() : "") + ", [__lam_env = " + lamEnv + "](const std::vector<Value>& _a, int, int) mutable -> Value {\n        std::shared_ptr<Env> current_env = __lam_env; // each call opens its Env on the lambda's base Env, not on the Env of the call that is running (a recursion would grow the chain)\n"; // y-- has no closures: a lambda sees its own parameters and the globals
+			lambdaStr = "__y_func(" + cppStr(lamName) + ", {" + specs + "}, static_cast<ValueType>(" + std::to_string((int)lambda->returnType) + "), " + (lambda->returnsConst ? "true" : "false") + ", " + (lambda->returnsRef ? "true" : "false") + ", " + "false" /* a cached lambda memoizes below, in its body: the VM's table belongs to the lambda expression, every value made by it shares it */ + std::string(", ") + cppStr(lambda->returnSpec ? lambda->returnSpec->str() : "") + ", [__lam_env = " + lamEnv + (lambda->hasCaptures ? ", __cap = std::vector<Value>{" + capInit + "}" : std::string()) + "](const std::vector<Value>& _a, int, int) mutable -> Value {\n        std::shared_ptr<Env> current_env = __lam_env; // each call opens its Env on the lambda's base Env, not on the Env of the call that is running (a recursion would grow the chain)\n"; // y-- has no closures: a lambda sees its own parameters and the globals
 		}
 		// a `cached` lambda keeps its results per bound argument list (errors are not kept, a None result is)
 		const bool memoLambda = lambda->isCached && !lambda->returnsRef;
@@ -667,6 +691,11 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 			}
 		}
 
+		lambdaStr += capBind;
+		for (const auto &c : lambda->captures) {
+			g_fnNames.insert(c.name);
+			shadowConst(c.name);
+		}
 		bool oldReturnsConst = currentFuncReturnsConst;
 		bool oldReturnsRef = currentFuncReturnsRef;
 		std::string oldNativeReturnType = currentFuncNativeReturnType;
@@ -684,6 +713,8 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 		nativeScopes = {{}};
 		for (const auto &p : lambda->params)
 			bindPlain(p.name);
+		for (const auto &c : lambda->captures)
+			bindPlain(c.name);
 
 		// Body
 		string saved_output = output;
