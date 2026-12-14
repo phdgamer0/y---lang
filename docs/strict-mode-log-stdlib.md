@@ -74,4 +74,4 @@ None in VM behaviour; no VM or stdlib behaviour changed, the book is untouched.
 
 ## Checks
 
-See the numbers at the end of the hand-back report.
+strict suite 199 passed 0 failed; native suite all pass; strict_examples_check --all 3870 rows, 0 failures; strict_native_all 2075 programs, rc 0, 0 differences; fuzz 0.
