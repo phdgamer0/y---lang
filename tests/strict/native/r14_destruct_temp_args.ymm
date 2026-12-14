@@ -1,0 +1,30 @@
+#mode=strict
+define class Res: {
+   #public:
+      define function __construct__(name: str) -> object: {
+         let self.name : str = name
+         println("open", name)
+      }
+      define function __destruct__() -> None: { println("close", self.name) }
+      define function show() -> None: { println("using", self.name) }
+      define function twice(o: Res, p: Res) -> int: { println("twice", self.name, o.name, p.name) return 1 }
+   #protected:
+   #private:
+}
+
+define function f(a: Res, b: Res, c: Res) -> None: { println("f", a.name, b.name, c.name) }
+define function g(a: Res, b: Res) -> int: { println("g", a.name, b.name) return 5 }
+
+define function main() -> None: {
+   f(Res("1"), Res("2"), Res("3"))
+   println("--")
+   let n : int = g(Res("4"), Res("5"))
+   println(n)
+   Res("r").twice(Res("a1"), Res("a2"))
+   println("--")
+   let m : int = Res("r2").twice(Res("b1"), Res("b2"))
+   println(m)
+   let k : Res = Res("keep")
+   f(k, Res("x"), k)
+   println("end")
+}

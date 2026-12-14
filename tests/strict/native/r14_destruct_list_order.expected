@@ -1,0 +1,28 @@
+warning[W0001 unused-variable]: 'l' is never read
+  --> r14_destruct_list_order.Y:23:8
+   |
+23 |    let l : list[Res] = [Res("d0"), Res("d1"), Res("d2")]
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+
+warning: r14_destruct_list_order.Y (1 warning)
+a end
+close a0
+close a1
+close a2
+close b0
+close b1
+close b2
+b end
+close d0
+close d1
+close d2
+d end
+close c0
+close c1
+close c2
+caught
+close m0
+close m1
+Program finished successfully in X seconds with code 0
+rc=0

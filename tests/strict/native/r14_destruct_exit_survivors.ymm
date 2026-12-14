@@ -1,0 +1,31 @@
+#mode=strict
+define class D: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+      define function __destruct__() -> None: { println("bye", self.n) }
+   #private:
+   #protected:
+}
+define class H: {
+   #public:
+      define function __construct__(n: int, a: D, b: D) -> object: {
+         let self.n : int = n
+         let self.b : D = b
+         let self.a : D = a
+      }
+      define function __destruct__() -> None: { println("holder bye", self.n) }
+   #private:
+   #protected:
+}
+let g : D = D(100)
+let hg : H = H(200, D(201), D(202))
+define function deep(k: int) -> None: {
+   let _l : D = D(10 + k)
+   if k === 0: { exit(3) }
+   deep(k - 1)
+}
+define function main() -> None: {
+   let _c : D = D(3)
+   let _h : H = H(300, D(301), D(302))
+   deep(2)
+}

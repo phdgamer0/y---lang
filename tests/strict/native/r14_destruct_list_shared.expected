@@ -1,0 +1,14 @@
+a end
+close a0
+close a2
+close b0
+close b2
+caught
+c end
+close k
+close c0
+close c1
+close c2
+close x
+Program finished successfully in X seconds with code 0
+rc=0

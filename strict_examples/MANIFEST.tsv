@@ -2,9 +2,9 @@ source	status	native	reason
 book/ch01/args.ymm	strict	yes	
 book/ch01/args1.ymm	strict	yes	
 book/ch01/args2.ymm	strict	yes	
-book/ch01/blank.ymm	strict	no	built-in function input at 3:17
+book/ch01/blank.ymm	strict	yes	
 book/ch01/case.ymm	strict	yes	
-book/ch01/crlf.ymm	strict	no	built-in function input at 3:13
+book/ch01/crlf.ymm	strict	yes	
 book/ch01/e_multi.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected ':' after function signature)
 book/ch01/e_syntax.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected '}' to close block)
 book/ch01/e_toplevel.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Only 'let', 'define' (functions and classes) and 'import' may appear at the top )
@@ -22,12 +22,12 @@ book/ch01/hello2.ymm	strict	yes
 book/ch01/hs.ymm	strict	yes	
 book/ch01/imp_main.ymm	failed	no	checker: error[S0018 unknown-name]: 'imp_mod' is not defined
 book/ch01/imp_mod.ymm	strict	yes	
-book/ch01/inp.ymm	strict	no	built-in function input at 3:16
+book/ch01/inp.ymm	strict	yes	
 book/ch01/lap1.ymm	strict	yes	
 book/ch01/lap2.ymm	strict	yes	
 book/ch01/lap2_bad.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign the result of '+=': found float, expected int (the original ends with E0031 IndexError)
 book/ch01/lap3.ymm	strict	yes	
-book/ch01/lap4.ymm	strict	no	built-in function input at 16:20
+book/ch01/lap4.ymm	strict	no	conversion to int at 18:19
 book/ch01/lap5.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'seconds' of 'clock' has no type [the traced run never reached it]
 book/ch01/lap6.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'seconds' of 'clock' has no type [the traced run never reached it]
 book/ch01/lap7.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'seconds' of 'clock' has no type [the traced run never reached it]
@@ -63,12 +63,12 @@ book/ch01/p4/b3.ymm	strict	yes
 book/ch01/p4/b4.ymm	strict	yes	
 book/ch01/p4/b5.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of 'exit' takes (bool) (the original ends with E0017 TypeError)
 book/ch01/p4/b6.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: wrong number of arguments for 'exit': got 2 (the original ends with E0021 TooManyArgumentsError)
-book/ch01/p4/b7.ymm	strict	no	built-in function input at 2:44
-book/ch01/p4/b8.ymm	strict	no	built-in function input at 2:44
-book/ch01/p4/b9.ymm	strict	no	built-in function input at 2:44
-book/ch01/p4/c1.ymm	strict	no	built-in function input at 2:44
+book/ch01/p4/b7.ymm	strict	yes	
+book/ch01/p4/b8.ymm	strict	yes	
+book/ch01/p4/b9.ymm	strict	yes	
+book/ch01/p4/c1.ymm	strict	yes	
 book/ch01/p4/c2.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: wrong number of arguments for 'input': got 3 (the original ends with E0021 TooManyArgumentsError)
-book/ch01/p4/c3.ymm	strict	no	built-in function input at 2:43
+book/ch01/p4/c3.ymm	strict	yes	
 book/ch01/p4/c4.ymm	strict	yes	
 book/ch01/p4/c5.ymm	strict	yes	
 book/ch01/p4/c6.ymm	strict	yes	
@@ -245,18 +245,18 @@ book/ch01/p5/n_add8000.ymm	dynamic-by-purpose	no	deliberate error test: the orig
 book/ch01/p5/n_blk.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Nesting is too deep (more than 1000 levels))
 book/ch01/p5/n_par20000.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Nesting is too deep (more than 1000 levels))
 book/ch01/p5/o1.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'clock' is not defined (the original ends with E0013 NameError) [after a missing annotation the checker also reports it]
-book/ch01/p5/q1.ymm	strict	no	built-in function input at 2:44
-book/ch01/p5/q2.ymm	strict	no	built-in function input at 2:44
-book/ch01/p5/q3.ymm	strict	no	built-in function input at 2:44
-book/ch01/p5/q4.ymm	strict	no	built-in function input at 2:44
-book/ch01/p5/q5.ymm	strict	no	built-in function input at 2:48
+book/ch01/p5/q1.ymm	strict	yes	
+book/ch01/p5/q2.ymm	strict	yes	
+book/ch01/p5/q3.ymm	strict	yes	
+book/ch01/p5/q4.ymm	strict	yes	
+book/ch01/p5/q5.ymm	strict	yes	
 book/ch01/p5/q6.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (A conditional expression needs 'else' (value if condition else other))
-book/ch01/p5/q7.ymm	strict	no	built-in function input at 2:63
+book/ch01/p5/q7.ymm	strict	yes	
 book/ch01/p5/r1.ymm	failed	no	checker: error[S0031 unsupported-in-strict]: the built-in function 'int' cannot be used as a value in a strict file: call it
-book/ch01/p5/r2.ymm	strict	no	built-in function input at 2:44
+book/ch01/p5/r2.ymm	strict	yes	
 book/ch01/p5/r3.ymm	failed	no	checker: error[S0031 unsupported-in-strict]: the built-in function 'float' cannot be used as a value in a strict file: call it
-book/ch01/p5/r4.ymm	strict	no	built-in function input at 2:44
-book/ch01/p5/r5.ymm	strict	no	built-in function input at 2:44
+book/ch01/p5/r4.ymm	strict	yes	
+book/ch01/p5/r5.ymm	strict	no	argument of this type for a library call at 2:44
 book/ch01/p5/s1.ymm	strict	yes	
 book/ch01/p5/s1b.ymm	strict	yes	
 book/ch01/p5/s2.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (A conditional expression needs 'else' (value if condition else other))
@@ -331,15 +331,15 @@ book/ch01/p6/c5.ymm	strict	yes
 book/ch01/p6/c6.ymm	strict	yes	
 book/ch01/p6/c7.ymm	strict	yes	
 book/ch01/p6/c8.ymm	strict	yes	
-book/ch01/p6/c9.ymm	strict	no	built-in function input at 2:43
+book/ch01/p6/c9.ymm	strict	yes	
 book/ch01/p6/chain_dot.ymm	strict	yes	
 book/ch01/p6/cls.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (All class statements must be inside a #public, #private, or #protected block.)
 book/ch01/p6/crlf.ymm	strict	yes	
 book/ch01/p6/ctrlz.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0010 UnexpectedTokenError too (unexpected character '')
-book/ch01/p6/d1.ymm	strict	no	built-in function input at 2:44
-book/ch01/p6/d2.ymm	strict	no	built-in function input at 2:44
-book/ch01/p6/d3.ymm	strict	no	built-in function input at 2:43
-book/ch01/p6/d4.ymm	strict	no	built-in function input at 2:48
+book/ch01/p6/d1.ymm	strict	yes	
+book/ch01/p6/d2.ymm	strict	yes	
+book/ch01/p6/d3.ymm	strict	yes	
+book/ch01/p6/d4.ymm	strict	yes	
 book/ch01/p6/d5.ymm	strict	yes	
 book/ch01/p6/d6.ymm	strict	yes	
 book/ch01/p6/d7.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Positional argument cannot follow a keyword argument)
@@ -406,12 +406,12 @@ book/ch01/p6/tab.ymm	strict	yes
 book/ch01/p6/uid.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0010 UnexpectedTokenError too (unexpected non-ASCII text 'é')
 book/ch01/p6/uni é.ymm	strict	yes	
 book/ch01/p6/x1.ymm	strict	yes	
-book/ch01/p6/x2.ymm	strict	no	__destruct__ outside the one matched shape: call in the constructor / destructor at 5:62
-book/ch01/p6/x2b.ymm	strict	no	__destruct__ outside the one matched shape: call in the constructor / destructor at 5:62
-book/ch01/p6/x2c.ymm	strict	no	__destruct__ outside the one matched shape: statement kind in the constructor / destructor at 5:62
+book/ch01/p6/x2.ymm	strict	yes	
+book/ch01/p6/x2b.ymm	strict	yes	
+book/ch01/p6/x2c.ymm	strict	yes	
 book/ch01/p6/x2d.ymm	strict	yes	
-book/ch01/p6/x2e.ymm	strict	no	__destruct__ outside the one matched shape: exit() or a call of main at 9:96
-book/ch01/p6/x2f.ymm	strict	no	__destruct__ outside the one matched shape: not exactly one construction at 5:5
+book/ch01/p6/x2e.ymm	strict	yes	
+book/ch01/p6/x2f.ymm	strict	yes	
 book/ch01/p6/x2g.ymm	strict	yes	
 book/ch01/p6/x3.ymm	strict	yes	
 book/ch01/p6/x4.ymm	strict	yes	
@@ -430,8 +430,8 @@ book/ch01/p7/b01.ymm	strict	yes
 book/ch01/p7/b02.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected expression)
 book/ch01/p7/b03.ymm	strict	yes	
 book/ch01/p7/b04.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Unreachable catch block: the catch before it ends with 'do', which closes the tr)
-book/ch01/p7/b05.ymm	strict	no	__destruct__ outside the one matched shape: exit() or a call of main at 12:2
-book/ch01/p7/b06.ymm	strict	no	__destruct__ outside the one matched shape: several constructions in a program that can fail (a statement that can end the frame early or fail) at 5:7
+book/ch01/p7/b05.ymm	strict	no	__destruct__ outside the matched shapes: a try with finally in a file with a destructor at 5:7
+book/ch01/p7/b06.ymm	strict	yes	
 book/ch01/p7/b07.ymm	strict	yes	
 book/ch01/p7/b08.ymm	strict	yes	
 book/ch01/p7/b09.ymm	strict	yes	
@@ -439,9 +439,9 @@ book/ch01/p7/b10.ymm	dynamic-by-purpose	no	the program calls with the wrong argu
 book/ch01/p7/b13.ymm	strict	yes	
 book/ch01/p7/b17.ymm	strict	yes	
 book/ch01/p7/b21.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of 'exit' takes (bigint) (the original ends with E0017 TypeError)
-book/ch01/p7/b22.ymm	strict	no	built-in function input at 3:11
+book/ch01/p7/b22.ymm	strict	yes	
 book/ch01/p7/b23.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: wrong number of arguments for 'input': got 2 (the original ends with E0017 TypeError)
-book/ch01/p7/b24.ymm	strict	no	built-in function input at 3:28
+book/ch01/p7/b24.ymm	strict	yes	
 book/ch01/p7/b28.ymm	strict	yes	
 book/ch01/p7/b29.ymm	strict	yes	
 book/ch01/p7/b40.ymm	strict	yes	
@@ -457,19 +457,19 @@ book/ch01/p7/b56.ymm	strict	yes
 book/ch01/p7/b60.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: wrong number of arguments for 'int': got 2 (the original ends with E0021 TooManyArgumentsError)
 book/ch01/p7/b62.ymm	strict	yes	
 book/ch01/p7/b63.ymm	strict	yes	
-book/ch01/p7/b64.ymm	strict	no	__destruct__ outside the one matched shape: a derived class at 4:7
+book/ch01/p7/b64.ymm	strict	no	__destruct__ outside the matched shapes: a derived class at 4:7
 book/ch01/p7/b65.ymm	strict	yes	
 book/ch01/p7/b66.ymm	strict	yes	
 book/ch01/p7/b67.ymm	strict	yes	
 book/ch01/p7/b69.ymm	strict	yes	
 book/ch01/p7/b70.ymm	strict	yes	
-book/ch01/p7/b71.ymm	strict	no	__destruct__ outside the one matched shape: the construction is not a `let` statement of a plain function at 5:7
-book/ch01/p7/b72.ymm	strict	no	__destruct__ outside the one matched shape: a try with finally in a file with a destructor at 5:7
+book/ch01/p7/b71.ymm	strict	no	delete of this target at 11:2
+book/ch01/p7/b72.ymm	strict	no	__destruct__ outside the matched shapes: a try with finally in a file with a destructor at 5:7
 book/ch01/p7/b73.ymm	strict	yes	
 book/ch01/p7/b74.ymm	strict	yes	
 book/ch01/p7/b75.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete a' leaves the name with no value: a strict variable always has its type (the original ends with E0015 AttributeError)
 book/ch01/p7/b76.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with duplicate-definition too ('main' is defined twice)
-book/ch01/p7/b77.ymm	strict	no	built-in function input at 2:43
+book/ch01/p7/b77.ymm	strict	yes	
 book/ch01/p7/b78.ymm	strict	yes	
 book/ch01/p7/b79.ymm	strict	yes	
 book/ch01/p7/b80.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: the built-in 'println' does not take named arguments in a strict file (the original ends with E0022 UnknownArgumentError)
@@ -498,16 +498,16 @@ book/ch01/p7/hh.ymm	strict	yes
 book/ch01/p7/m1.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected 'lambda' after 'define' in expression)
 book/ch01/p7/m2.ymm	strict	no	import of m1.ymm (module not available or named two files) at 2:1
 book/ch01/p7/m3.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'args' of 'main' has no type [the traced run saw: list[?]]
-book/ch01/p7/rd.ymm	strict	no	built-in function input at 3:13
+book/ch01/p7/rd.ymm	strict	yes	
 book/ch01/p7/sub/h.ymm	strict	yes	
 book/ch01/p7/w.ymm	strict	yes	
 book/ch01/p7/w2.ymm	strict	yes	
-book/ch01/pb.ymm	strict	no	built-in function input at 3:13
+book/ch01/pb.ymm	strict	yes	
 book/ch01/pl.ymm	strict	yes	
 book/ch01/probe1.ymm	strict	no	argument of this type for a library call at 5:110
 book/ch01/probe2.ymm	strict	yes	
-book/ch01/probe3.ymm	strict	no	built-in function input at 5:19
-book/ch01/probe4.ymm	strict	no	built-in function input at 3:13
+book/ch01/probe3.ymm	strict	yes	
+book/ch01/probe4.ymm	strict	yes	
 book/ch01/probe5.ymm	strict	yes	
 book/ch01/probe6.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
 book/ch01/prt.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'True' is not defined (the original ends with E0013 NameError)
@@ -538,10 +538,10 @@ book/ch02/ctle.ymm	strict	yes
 book/ch02/deep.ymm	strict	yes	
 book/ch02/deep2.ymm	failed	no	checker: error[S0005 missing-return-type]: 'down' has no return type [the traced run never reached it]
 book/ch02/destruct1.ymm	failed	no	checker: error[S0024 possibly-none]: '.name' on a value that may be None (Node | None)
-book/ch02/destruct2.ymm	strict	no	__destruct__ outside the one matched shape: several constructions in a program that can fail (an expression that can fail) at 8:7
+book/ch02/destruct2.ymm	strict	no	__destruct__ outside the matched shapes: objects that can refer to each other in a cycle (the VM frees a cycle with its collector) at 2:1
 book/ch02/destruct3.ymm	failed	no	checker: error[S0024 possibly-none]: '.id' on a value that may be None (Fragile | None)
 book/ch02/destruct4.ymm	failed	no	checker: error[S0024 possibly-none]: '.name' on a value that may be None (Res | None)
-book/ch02/destruct5.ymm	strict	no	__destruct__ outside the one matched shape: statement kind in the constructor / destructor at 5:10
+book/ch02/destruct5.ymm	strict	no	__destruct__ outside the matched shapes: a destructor that can fail in a file with a catch of Error or Warning at 4:7
 book/ch02/dtor5.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (All class statements must be inside a #public, #private, or #protected block.)
 book/ch02/dupfn.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with duplicate-definition too ('area' is defined twice with the same parameters) [after a missing annotation the checker also reports it]
 book/ch02/evenodd.ymm	strict	yes	
@@ -1006,7 +1006,7 @@ book/ch05/ex/hook_ref.ymm	strict	no	magic method __ref__ at 5:7
 book/ch05/ex/instance_shared.ymm	strict	yes	
 book/ch05/ex/inventory.ymm	strict	yes	
 book/ch05/ex/list_of_const.ymm	strict	yes	
-book/ch05/ex/loop_break.ymm	strict	no	__destruct__ outside the one matched shape: the construction is not a `let` statement of a plain function at 5:7
+book/ch05/ex/loop_break.ymm	strict	yes	
 book/ch05/ex/loop_comprehension.ymm	strict	yes	
 book/ch05/ex/loop_const.ymm	dynamic-by-purpose	no	the program writes a const: cannot assign to 'v': it is const (ConstError at run time) (the original catches an error and prints it)
 book/ch05/ex/loop_copy_default.ymm	strict	yes	
@@ -1509,9 +1509,9 @@ book/ch05/p6/c13.ymm	strict	no	variable type set[list[int]] at 4:1
 book/ch05/p6/c14.ymm	strict	yes	
 book/ch05/p6/c15.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete b' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
 book/ch05/p6/c16.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete c' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
-book/ch05/p6/c17.ymm	strict	no	__destruct__ outside the one matched shape: the construction is not a `let` statement of a plain function at 5:7
-book/ch05/p6/c18.ymm	strict	no	__destruct__ outside the one matched shape: the construction is not a `let` statement of a plain function at 5:7
-book/ch05/p6/c19.ymm	strict	no	__destruct__ outside the one matched shape: the construction is not a `let` statement of a plain function at 5:7
+book/ch05/p6/c17.ymm	strict	no	reference into this list at 11:1
+book/ch05/p6/c18.ymm	strict	no	reference into this list at 11:1
+book/ch05/p6/c19.ymm	strict	no	reference to a field of this object at 11:1
 book/ch05/p6/c20.ymm	strict	yes	
 book/ch05/p6/c21.ymm	strict	yes	
 book/ch05/p6/c22.ymm	strict	yes	
@@ -2149,7 +2149,7 @@ book/ch07/p7/c07.ymm	failed	no	checker: error[S0023 cannot-infer-type]: 'x' woul
 book/ch07/p7/c08.ymm	strict	yes	
 book/ch07/p7/c09.ymm	strict	yes	
 book/ch07/p7/d01.ymm	strict	yes	
-book/ch07/p7/d02.ymm	strict	no	__destruct__ outside the one matched shape: the construction is not a `let` statement of a plain function at 5:7
+book/ch07/p7/d02.ymm	strict	yes	
 book/ch07/p7/d03.ymm	strict	yes	
 book/ch07/p7/d04.ymm	strict	yes	
 book/ch07/p7/d05.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0010 UnexpectedTokenError too (unexpected character '?')
@@ -2211,13 +2211,13 @@ book/ch07/p7/i01.ymm	strict	yes
 book/ch07/p7/i02.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
 book/ch07/p7/i03.ymm	strict	yes	
 book/ch07/p7/j.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (A conditional expression needs 'else' (value if condition else other))
-book/ch07/p7/k01.ymm	strict	no	__destruct__ outside the one matched shape: the construction is not a `let` statement of a plain function at 5:7
-book/ch07/p7/k02.ymm	strict	no	__destruct__ outside the one matched shape: several constructions in a program that can fail (a statement that can end the frame early or fail) at 5:7
+book/ch07/p7/k01.ymm	strict	yes	
+book/ch07/p7/k02.ymm	strict	yes	
 book/ch07/p7/k03.ymm	strict	yes	
-book/ch07/p7/k04.ymm	strict	no	__destruct__ outside the one matched shape: the construction is not a `let` statement of a plain function at 5:7
+book/ch07/p7/k04.ymm	strict	no	variable type dict[str, R] at 9:35
 book/ch07/p7/k05.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot assign to 'x': found R, expected int
 book/ch07/p7/k06.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete x' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
-book/ch07/p7/k07.ymm	strict	no	__destruct__ outside the one matched shape: the construction is not a `let` statement of a plain function at 5:7
+book/ch07/p7/k07.ymm	strict	yes	
 book/ch07/p7/k08.ymm	strict	yes	
 book/ch07/p7/m01.ymm	strict	yes	
 book/ch07/p7/m02.ymm	strict	no	for with a reference variable at 4:1
@@ -2483,7 +2483,7 @@ book/ch09/ex06.ymm	strict	yes
 book/ch09/ex07.ymm	failed	no	checker: error[S0033 not-callable]: 'p' is a class Point, not a function
 book/ch09/ex08.ymm	failed	no	checker: error[S0008 field-outside-constructor]: 'let self.badge' adds a field outside the class body and the constructor
 book/ch09/ex09.ymm	strict	yes	
-book/ch09/ex10.ymm	strict	no	assignment to a static field through an instance at 13:13
+book/ch09/ex10.ymm	strict	yes	
 book/ch09/ex100.ymm	dynamic-by-purpose	no	the program touches a private member: 'code' is private in class 'Safe' (the original catches an error and prints it)
 book/ch09/ex101.ymm	failed	no	checker: error[S0008 field-outside-constructor]: 'let self.d' adds a field outside the class body and the constructor
 book/ch09/ex102.ymm	dynamic-by-purpose	no	the program touches a private member: 'hidden' is protected in class 'Safe' (the original ends with E0016 AccessError)
@@ -2621,16 +2621,16 @@ book/ch10/disp3.ymm	strict	yes
 book/ch10/disp4.ymm	strict	no	__display__ / __to_string__ that does not return a string at 4:7
 book/ch10/display1.ymm	strict	yes	
 book/ch10/display2.ymm	strict	no	variable type dict[str, Point] at 22:4
-book/ch10/dt_a.ymm	strict	no	__destruct__ outside the one matched shape: statement kind in the constructor / destructor at 5:49
-book/ch10/dtor1.ymm	strict	no	__destruct__ outside the one matched shape: the construction is not a `let` statement of a plain function at 8:7
+book/ch10/dt_a.ymm	strict	no	__destruct__ outside the matched shapes: a destructor that can fail in a file with a catch of Error or Warning at 5:7
+book/ch10/dtor1.ymm	strict	yes	
 book/ch10/dtor2.ymm	strict	yes	
 book/ch10/dtor3.ymm	failed	no	checker: error[S0024 possibly-none]: '.name' on a value that may be None (Node | None)
-book/ch10/dtor4.ymm	strict	no	__destruct__ outside the one matched shape: the construction is not a `let` statement of a plain function at 5:7
+book/ch10/dtor4.ymm	strict	yes	
 book/ch10/dtor5.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete a' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
-book/ch10/dtor6.ymm	strict	no	__destruct__ outside the one matched shape: statement kind in the constructor / destructor at 5:49
-book/ch10/dtor7.ymm	strict	no	__destruct__ outside the one matched shape: self used as a value at 7:23
-book/ch10/dtor8.ymm	strict	no	__destruct__ outside the one matched shape: two classes with a destructor at 5:7
-book/ch10/dtor9.ymm	strict	no	__destruct__ outside the one matched shape: the construction is not a `let` statement of a plain function at 5:7
+book/ch10/dtor6.ymm	strict	no	__destruct__ outside the matched shapes: a destructor that can fail in a file with a catch of Error or Warning at 5:7
+book/ch10/dtor7.ymm	strict	no	__destruct__ outside the matched shapes: self used as a value at 7:23
+book/ch10/dtor8.ymm	strict	no	__destruct__ outside the matched shapes: a class with a derived class at 5:7
+book/ch10/dtor9.ymm	strict	yes	
 book/ch10/enum1.ymm	strict	yes	
 book/ch10/enum2.ymm	strict	no	enum member value at 17:7
 book/ch10/enum3.ymm	strict	yes	
@@ -3008,7 +3008,7 @@ book/ch12/d06.ymm	dynamic-by-purpose	no	the program uses a name that is not defi
 book/ch12/d07.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'xy' is not defined (the original ends with E0013 NameError)
 book/ch12/dm1.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'Print' is not defined (the original ends with E0013 NameError)
 book/ch12/dm2.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'mesage' is not defined (the original ends with E0013 NameError)
-book/ch12/dtor2.ymm	strict	no	__destruct__ outside the one matched shape: a destructor that can fail in a file with a catch of Error or Warning at 7:7
+book/ch12/dtor2.ymm	strict	no	__destruct__ outside the matched shapes: a destructor that can fail in a file with a catch of Error or Warning at 7:7
 book/ch12/e01.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected expression after '+')
 book/ch12/e02.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected '}' to close block)
 book/ch12/e03.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0011 UnterminatedLiteralError too (string is never closed)
@@ -3292,7 +3292,7 @@ book/ch13/g4.ymm	dynamic-by-purpose	no	the program calls with the wrong argument
 book/ch13/g5.ymm	strict	yes	
 book/ch13/g6.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: wrong number of arguments for Os.IsDir: got 0 (the original ends with E0020 MissingArgumentError)
 book/ch13/geometry.ymm	strict	yes	
-book/ch13/h1.ymm	strict	no	System.Args (the VM lists `ymm script`, a native program lists itself) at 6:18
+book/ch13/h1.ymm	strict	yes	
 book/ch13/h2.ymm	strict	yes	
 book/ch13/h3.ymm	strict	yes	
 book/ch13/i1.ymm	strict	yes	
@@ -3308,10 +3308,10 @@ book/ch13/import_star_file.ymm	failed	no	checker: error[E0013 NameError]: Undefi
 book/ch13/import_suggest.ymm	library	no	the library 'Mth' has no strict signatures yet
 book/ch13/import_twice_file.ymm	failed	no	checker: error[S0018 unknown-name]: 'util' is not defined
 book/ch13/in_list.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
-book/ch13/input_bad.ymm	strict	no	built-in function input at 3:16
+book/ch13/input_bad.ymm	strict	yes	
 book/ch13/input_basics.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: wrong number of arguments for 'input': got 2 (the original ends with E0017 TypeError)
 book/ch13/input_blank.ymm	failed	no	checker: error[S0028 overload-resolution]: no signature of list[int].append() takes (str) on a list[int]
-book/ch13/input_retry.ymm	strict	no	built-in function input at 5:17
+book/ch13/input_retry.ymm	strict	yes	
 book/ch13/int_big.ymm	strict	yes	
 book/ch13/int_error.ymm	strict	yes	
 book/ch13/int_lenient.ymm	strict	yes	
@@ -3501,7 +3501,7 @@ book/ch13/vector_whole.ymm	strict	yes
 book/ch13/whole.ymm	strict	yes	
 book/ch13/withmodule.ymm	strict	yes	
 book/ch13/x1.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
-book/ch13/y1.ymm	strict	no	System.Args (the VM lists `ymm script`, a native program lists itself) at 6:19
+book/ch13/y1.ymm	strict	yes	
 book/ch13/y2.ymm	strict	yes	
 book/ch13/z1.ymm	strict	yes	
 book/ch13/z2.ymm	strict	yes	
@@ -3546,8 +3546,8 @@ book/ch14/depth3.ymm	strict	yes
 book/ch14/depth4.ymm	strict	yes	
 book/ch14/fx/fixme.ymm	strict	yes	
 book/ch14/fx/orig.ymm	strict	yes	
-book/ch14/gc/cycle1.ymm	strict	no	__destruct__ outside the one matched shape: the object is used as a value at 18:15
-book/ch14/gc/cycle2.ymm	strict	no	__destruct__ outside the one matched shape: several constructions in a program that can fail (a statement that can end the frame early or fail) at 7:9
+book/ch14/gc/cycle1.ymm	strict	no	__destruct__ outside the matched shapes: objects that can refer to each other in a cycle (the VM frees a cycle with its collector) at 2:1
+book/ch14/gc/cycle2.ymm	strict	no	__destruct__ outside the matched shapes: objects that can refer to each other in a cycle (the VM frees a cycle with its collector) at 4:1
 book/ch14/gc/dtor_catch.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete f' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
 book/ch14/gc/dtor_err.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete f' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
 book/ch14/gc/life.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete a' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
@@ -3778,7 +3778,7 @@ book/ch15/p7/d/c45.ymm	strict	yes
 book/ch15/p7/d/c46.ymm	strict	yes	
 book/ch15/p7/d/c47.ymm	failed	no	checker: error[S0032 bad-subscript]: a int | dict[str, int] cannot be indexed
 book/ch15/p7/d/c48.ymm	strict	yes	
-book/ch15/p7/d/c49.ymm	strict	no	built-in function input at 3:14
+book/ch15/p7/d/c49.ymm	strict	yes	
 book/ch15/p7/d/c50.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'ZeroDivisionError' is not an error class (the original ends with E0050 DivisionByZeroError)
 book/ch15/refs.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete c' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
 book/ch15/rng.ymm	strict	yes	

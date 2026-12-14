@@ -1,0 +1,92 @@
+warning[W0044 never-changed]: 'r' is never changed
+  --> r14_destruct_values.Y:46:22
+   |
+46 | define function take(r: Res) -> None: { println("take", r.name) }
+   |                      ^ only read
+   = help: write `const r` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const r`
+46 ~ define function take(const r: Res) -> None: { println("take", r.name) }
+
+warning[W0001 unused-variable]: 'c' is never read
+  --> r14_destruct_values.Y:55:8
+   |
+55 |    let c : Res = relay(b)
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_c`
+55 ~    let _c : Res = relay(b)
+
+warning[W0001 unused-variable]: 'p' is never read
+  --> r14_destruct_values.Y:59:8
+   |
+59 |    let p : Pair = Pair(pa, Res("pb"))
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_p`
+59 ~    let _p : Pair = Pair(pa, Res("pb"))
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> r14_destruct_values.Y:67:8
+   |
+67 |    for i in 0..2 do: {
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+67 ~    for const i in 0..2 do: {
+
+warning[W0001 unused-variable]: 'o' is never read
+  --> r14_destruct_values.Y:71:8
+   |
+71 |    let o : Res | None = Res("opt")
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+
+warning: r14_destruct_values.Y (5 warnings)
+open global 1
+open global list 0
+open global list 1
+open a
+made a
+open b
+made b
+take a
+open temp arg
+made temp arg
+take temp arg
+close temp arg
+open b2
+made b2
+b rebound
+open pa
+open pb
+open h item 0
+open h first
+holder gone x
+holder gone y
+popped
+open loop 0
+close loop 0
+open loop 1
+second
+close loop 1
+open opt
+close opt
+opt cleared
+open m0
+open m2
+close m0
+close m2
+end of main
+holder gone h1
+close h first
+close h item 0
+close pb
+close pa
+close b
+close b2
+close a
+close global list 1
+close global list 0
+close global 1
+Program finished successfully in X seconds with code 0
+rc=0

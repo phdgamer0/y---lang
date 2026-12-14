@@ -1,0 +1,120 @@
+warning[W0044 never-changed]: 'o' is never changed
+  --> r14_destruct_temp_args.Y:10:29
+   |
+10 |       define function twice(o: Res, p: Res) -> int: { println("twice", self.name, o.name, p.name) return 1 }
+   |                             ^ only read
+   = help: write `const o` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const o`
+10 ~       define function twice(const o: Res, p: Res) -> int: { println("twice", self.name, o.name, p.name) return 1 }
+
+warning[W0044 never-changed]: 'p' is never changed
+  --> r14_destruct_temp_args.Y:10:37
+   |
+10 |       define function twice(o: Res, p: Res) -> int: { println("twice", self.name, o.name, p.name) return 1 }
+   |                                     ^ only read
+   = help: write `const p` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const p`
+10 ~       define function twice(o: Res, const p: Res) -> int: { println("twice", self.name, o.name, p.name) return 1 }
+
+warning[W0044 never-changed]: 'a' is never changed
+  --> r14_destruct_temp_args.Y:15:19
+   |
+15 | define function f(a: Res, b: Res, c: Res) -> None: { println("f", a.name, b.name, c.name) }
+   |                   ^ only read
+   = help: write `const a` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const a`
+15 ~ define function f(const a: Res, b: Res, c: Res) -> None: { println("f", a.name, b.name, c.name) }
+
+warning[W0044 never-changed]: 'b' is never changed
+  --> r14_destruct_temp_args.Y:15:27
+   |
+15 | define function f(a: Res, b: Res, c: Res) -> None: { println("f", a.name, b.name, c.name) }
+   |                           ^ only read
+   = help: write `const b` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const b`
+15 ~ define function f(a: Res, const b: Res, c: Res) -> None: { println("f", a.name, b.name, c.name) }
+
+warning[W0044 never-changed]: 'c' is never changed
+  --> r14_destruct_temp_args.Y:15:35
+   |
+15 | define function f(a: Res, b: Res, c: Res) -> None: { println("f", a.name, b.name, c.name) }
+   |                                   ^ only read
+   = help: write `const c` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const c`
+15 ~ define function f(a: Res, b: Res, const c: Res) -> None: { println("f", a.name, b.name, c.name) }
+
+warning[W0044 never-changed]: 'a' is never changed
+  --> r14_destruct_temp_args.Y:16:19
+   |
+16 | define function g(a: Res, b: Res) -> int: { println("g", a.name, b.name) return 5 }
+   |                   ^ only read
+   = help: write `const a` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const a`
+16 ~ define function g(const a: Res, b: Res) -> int: { println("g", a.name, b.name) return 5 }
+
+warning[W0044 never-changed]: 'b' is never changed
+  --> r14_destruct_temp_args.Y:16:27
+   |
+16 | define function g(a: Res, b: Res) -> int: { println("g", a.name, b.name) return 5 }
+   |                           ^ only read
+   = help: write `const b` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const b`
+16 ~ define function g(a: Res, const b: Res) -> int: { println("g", a.name, b.name) return 5 }
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> r14_destruct_temp_args.Y:21:8
+   |
+21 |    let n : int = g(Res("4"), Res("5"))
+   |        ^ only read
+   = help: a variable that is only read can be `let const n = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const n`
+21 ~    let const n : int = g(Res("4"), Res("5"))
+
+warning[W0044 never-changed]: 'm' is never changed
+  --> r14_destruct_temp_args.Y:25:8
+   |
+25 |    let m : int = Res("r2").twice(Res("b1"), Res("b2"))
+   |        ^ only read
+   = help: a variable that is only read can be `let const m = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const m`
+25 ~    let const m : int = Res("r2").twice(Res("b1"), Res("b2"))
+
+warning: r14_destruct_temp_args.Y (9 warnings)
+open 1
+open 2
+open 3
+f 1 2 3
+close 3
+close 2
+close 1
+--
+open 4
+open 5
+g 4 5
+close 5
+close 4
+5
+open r
+open a1
+open a2
+twice r a1 a2
+close a2
+close a1
+close r
+--
+open r2
+open b1
+open b2
+twice r2 b1 b2
+close b2
+close b1
+close r2
+1
+open keep
+open x
+f keep x keep
+close x
+end
+close keep
+Program finished successfully in X seconds with code 0
+rc=0

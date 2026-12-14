@@ -14,7 +14,9 @@
 #include <cstdlib>
 #include <cstring>
 #include <initializer_list>
+#include <map>
 #include <memory>
+#include <set>
 #include <optional>
 #include <string>
 #include <tuple>
@@ -850,6 +852,26 @@ struct Obj : ESFT<Obj> {
 	virtual sp<Obj> ys_clone(Memo &) const { return nullptr; }
 	virtual bool ys_ideq(const Obj &) const { return true; }
 };
+// ruling 2 (2026-12-14): the objects of a class with __destruct__ are registered in creation order. At `exit` and at the end of the program the survivors are
+// destroyed newest first, an object held in a field of another survivor right after its holder (the VM's runExitDestructors); the C++ destructor runs the
+// user's destructor only once (ddead), so an object destroyed by that sweep is silent afterwards.
+struct DReg {
+	unsigned long long dseq = 0;
+	bool ddead = false;
+	DReg();
+	DReg(const DReg &);
+	DReg &operator=(const DReg &) { return *this; }
+	virtual ~DReg();
+	virtual Obj *ys_dobj() = 0;
+	virtual void ys_run_dtor() = 0; // runs __destruct__ once
+	virtual void ys_dkids(std::vector<sp<Obj>> &) {} // the objects held directly in fields
+};
+void run_exit_destructors();
+// the fields of an object that hold objects with a destructor go newest first (the VM's InstanceObject destructor); the rest after them
+struct KidRel { unsigned long long seq; std::function<void()> f; };
+void release_kids(std::vector<KidRel> k);
+inline unsigned long long dseq_of(const Obj *o) { auto *d = o ? dynamic_cast<const DReg *>(o) : nullptr; return d ? d->dseq : 0; }
+template <class T> KidRel kid_of(sp<T> &f) { return KidRel{dseq_of(f.get()), [&f] { f.reset(); }}; }
 // the root of a user class that inherits a built-in error: the fields the VM's Error instances have
 struct ErrObj : Obj {
 	std::string f_message;

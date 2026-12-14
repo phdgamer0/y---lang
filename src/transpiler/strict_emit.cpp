@@ -1300,6 +1300,7 @@ public:
 			});
 	}
 	bool needsKeep(FuncStmt *f) {
+		if (f->name == "__destruct__") return false; // it runs from the C++ destructor: shared_from_this() would throw
 		if (keepOpt && f->name.compare(0, 2, "__") != 0 && !unsafeKeep.count(f->name)) return false;
 		bool r = false;
 		auto objPlace = [&](Expr *t) { return t && t->sty && (kindOf(t->sty) == K::O || kindOf(t->sty) == K::LO); };
@@ -1602,8 +1603,8 @@ public:
 		}
 		o << fwd << structs << globals << "\n" << protos << gfnDefs << "\n" << classDefs << defs << "\n";
 		o << "static void y_top() {\n";
-		if (!dynGlobals.empty() || !objGlobals.empty()) {
-			o << "    struct _Free { ~_Free() {";
+		if (!dynGlobals.empty() || !objGlobals.empty() || !dtorClasses.empty()) {
+			o << "    struct _Free { ~_Free() {" << (dtorClasses.empty() ? "" : " ys::run_exit_destructors();");
 			for (auto &g : dynGlobals) o << " " << g << " = ys::mk(0);";
 			for (auto &g : objGlobals) o << " " << g << " = {};";
 			o << " } } _free;\n";
@@ -1615,207 +1616,179 @@ public:
 		return true;
 	}
 
-	// __destruct__: the VM destroys the locals of a frame in declaration order when it returns, in reverse order when an exception unwinds
-	// and when a block ends, an object that nothing refers to any more at once, a temporary in the middle of an expression, and at
-	// `exit` / an uncaught error forward again (docs/strict-mode-log-s10.md). Only the shape where all of that is one and the same
-	// event is native: ONE class, never inherited, ONE object in the whole program, created by a `let x := C(...)` that is a top-level
-	// statement of `main`, never reassigned, aliased, passed or returned (x only as the receiver of a field or method),
-	// and a destructor and constructor that call nothing but println / print.
-	std::map<const CallExpr *, std::string> exitSite; // S22: an exit() that releases the one live object first
-	std::map<const FuncStmt *, std::vector<std::string>> fwdRelease; // S22: objects at the top level of a frame that is released in declaration order at its end
+	// __destruct__ (ruling 2 of 2026-12-14, docs/strict-mode-log-rulings.md): the objects are shared_ptr owned like the VM's refcount, so a local dies at its scope end
+	// (reverse declaration order), a returned object in the caller, a reassigned one at the assignment: the same events as the VM. What C++ does differently is
+	// handled by the runtime (survivors at `exit` / the end of the program, newest first: DReg; fields newest first: release_kids) or refused here:
+	// a class in a hierarchy, `self` used as a value, a cycle of holders (the VM collects it later), try/finally, a temporary in the middle of an expression
+	// (the VM destroys it as soon as nothing holds it, C++ at the end of the statement), a destructor that can fail in a file with a catch of Error / Warning.
+	std::set<std::string> dtorClasses, holderClasses; // classes with a __destruct__; classes that can hold such an object (directly or through fields)
+	void typeClasses(TypeP t, std::set<std::string> &out, int depth = 0) {
+		if (!t || depth > 12) return;
+		if (t->k == TK::Class) out.insert(t->name);
+		for (TypeP a : t->args) typeClasses(a, out, depth + 1);
+	}
+	bool dtorHolds(TypeP t) { std::set<std::string> s; typeClasses(t, s); for (auto &n : s) if (holderClasses.count(n)) return true; return false; }
+	bool dtorDirect(TypeP t) { std::set<std::string> s; typeClasses(t, s); for (auto &n : s) if (dtorClasses.count(n)) return true; return false; }
 	void checkDestructors(const std::vector<Stmt *> &program, const std::vector<FuncStmt *> &funcs) {
 		std::vector<CInfo *> ds;
 		for (CInfo *ci : classOrder)
 			for (FuncStmt *f : ci->methods)
 				if (f->name == "__destruct__") ds.push_back(ci);
 		if (ds.empty()) return;
-		CInfo *d = ds[0];
-		auto bad = [&](const std::string &why, int line, int col) { unsup("__destruct__ outside the one matched shape: " + why, line, col); };
-		FuncStmt *dt = nullptr;
-		for (FuncStmt *f : d->methods) if (f->name == "__destruct__") dt = f;
-		if (ds.size() > 1) bad("two classes with a destructor", dt->line, dt->col);
-		if (!mods.empty()) bad("a file with imports of strict modules", dt->line, dt->col);
-		if (d->par || !d->errRoot.empty()) bad("a derived class", dt->line, dt->col);
-		for (CInfo *ci : classOrder) if (ci->par == d) bad("a class with a derived class", dt->line, dt->col);
-		if (!dt->params.empty()) bad("destructor with parameters", dt->line, dt->col);
+		for (CInfo *c : ds) dtorClasses.insert(c->name);
+		FuncStmt *dt0 = nullptr;
+		for (FuncStmt *f : ds[0]->methods) if (f->name == "__destruct__") dt0 = f;
+		auto bad = [&](const std::string &why, int line, int col) { unsup("__destruct__ outside the matched shapes: " + why, line, col); };
+		if (!mods.empty()) bad("a file with imports of strict modules", dt0->line, dt0->col);
 		std::vector<FuncStmt *> all = funcs;
 		for (CInfo *ci : classOrder) for (FuncStmt *f : ci->methods) all.push_back(f);
-		// `self` only as the object of a field or a method call
-		auto selfOnly = [&](FuncStmt *f) {
-			std::set<Expr *> okv;
-			visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) {
-				if (x->type == ExprType::GET) okv.insert(static_cast<GetExpr *>(x)->object);
-				else if (x->type == ExprType::METHOD_CALL) okv.insert(static_cast<MethodCallExpr *>(x)->object);
-			});
-			visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) {
-				if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == "self" && !okv.count(x)) bad("self used as a value", x->line, x->col);
-			});
-		};
-		for (FuncStmt *f : d->methods) selfOnly(f);
-		for (FuncStmt *f : d->methods) {
-			if (f->name != "__destruct__" && f->name != "__construct__") continue;
-			visitStmts(f->body, [&](Stmt *st) {
-				if (st->type != StmtType::EXPR && st->type != StmtType::ASSIGN && st->type != StmtType::LET) bad("statement kind in the constructor / destructor", st->line, st->col);
-			}, [&](Expr *x) {
-				if (x->type == ExprType::CALL) {
-					const std::string &n = static_cast<CallExpr *>(x)->name;
-					if (n != "println" && n != "print") bad("call in the constructor / destructor", x->line, x->col);
-				} else if (x->type == ExprType::METHOD_CALL || x->type == ExprType::LAMBDA)
-					bad("method call or lambda in the constructor / destructor", x->line, x->col);
-			});
-		}
-		// an error in the destructor is a Warning that the VM shows (or hands to a waiting `catch Warning`: not matched)
-		bool canFail = false, catchesWarn = false;
-		visitStmts(dt->body, [](Stmt *) {}, [&](Expr *x) {
-			if (x->type == ExprType::INDEX) canFail = true;
-			if (x->type == ExprType::BINARY) { auto op = static_cast<BinExpr *>(x)->op; if (op != TokenType::PLUS && op != TokenType::MINUS && op != TokenType::STAR) canFail = true; }
-		});
-		for (FuncStmt *f : all)
-			visitStmts(f->body, [&](Stmt *st) {
-				if (st->type == StmtType::TRY)
-					for (auto &c : static_cast<TryStmt *>(st)->catches) {
-						if (c.types.empty()) catchesWarn = true;
-						for (auto &n : c.types) if (n == "Error" || isWarnName(n)) catchesWarn = true;
-					}
-			}, [](Expr *) {});
-		if (canFail && catchesWarn) bad("a destructor that can fail in a file with a catch of Error or Warning", dt->line, dt->col);
-		// S22: `exit(<literal>)` as a top-level statement of the frame that holds the ONE object, after its `let`: the object is alive there, and the VM destroys it
-		// (its destructor runs, then the process leaves); native releases it just before the exit. Any other exit stays refused.
-		std::set<Expr *> exitOk;
-		{
-			std::vector<std::pair<FuncStmt *, LetStmt *>> sl;
-			for (FuncStmt *f : funcs)
-				visitStmts(f->body, [&](Stmt *st) {
-					if (st->type != StmtType::LET) return;
-					auto *l = static_cast<LetStmt *>(st);
-					if (l->value && l->value->type == ExprType::CALL && static_cast<CallExpr *>(l->value)->name == d->name) sl.push_back({f, l});
-				}, [](Expr *) {});
-			if (sl.size() == 1) {
-				bool seenSite = false;
-				for (Stmt *st : sl[0].first->body) {
-					if (st == sl[0].second) { seenSite = true; continue; }
-					if (!seenSite || st->type != StmtType::EXPR) continue;
-					Expr *e = static_cast<ExprStmt *>(st)->expr;
-					if (e && e->type == ExprType::CALL && static_cast<CallExpr *>(e)->name == "exit" && !static_cast<CallExpr *>(e)->callee) {
-						auto *ce = static_cast<CallExpr *>(e);
-						if (ce->args.size() == 1 && ce->args[0]->type == ExprType::NUMBER && !static_cast<NumberExpr *>(ce->args[0])->isFloat) { exitOk.insert(e); exitSite[ce] = sl[0].second->name; }
-					}
-				}
+		// the holders: a class with a destructor, or with a field that can hold one (a fixpoint over the field types; a field of a base class counts for its descendants)
+		holderClasses = dtorClasses;
+		for (bool changed = true; changed;) {
+			changed = false;
+			for (CInfo *ci : classOrder) {
+				if (holderClasses.count(ci->name)) continue;
+				for (LetStmt *l : allFields(*ci)) if (dtorHolds(l->sty)) { holderClasses.insert(ci->name); changed = true; break; }
+				if (!holderClasses.count(ci->name) && ci->par && holderClasses.count(ci->par->name)) { holderClasses.insert(ci->name); changed = true; }
 			}
 		}
-		int sites = 0;
+		for (CInfo *d : ds) {
+			FuncStmt *dt = nullptr;
+			for (FuncStmt *f : d->methods) if (f->name == "__destruct__") dt = f;
+			if (d->par || !d->errRoot.empty()) bad("a derived class", dt->line, dt->col);
+			for (CInfo *ci : classOrder) if (ci->par == d) bad("a class with a derived class", dt->line, dt->col);
+			if (!dt->params.empty()) bad("destructor with parameters", dt->line, dt->col);
+			// `self` only as the object of a field or a method call (a destructor that keeps `self` would bring the object back)
+			for (FuncStmt *f : d->methods) {
+				std::set<Expr *> okv;
+				visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) {
+					if (x->type == ExprType::GET) okv.insert(static_cast<GetExpr *>(x)->object);
+					else if (x->type == ExprType::METHOD_CALL) okv.insert(static_cast<MethodCallExpr *>(x)->object);
+				});
+				visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) {
+					if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == "self" && !okv.count(x)) bad("self used as a value", x->line, x->col);
+				});
+			}
+		}
+		// the fields of a holder: the ones that hold an object with a destructor go newest first (release_kids), the rest are cleared after them in no defined order (the VM's hash map)
+		for (CInfo *ci : classOrder) {
+			if (!holderClasses.count(ci->name)) continue;
+			int others = 0;
+			for (LetStmt *l : allFields(*ci)) if (dtorHolds(l->sty) && !(kindOf(l->sty) == K::O && dtorDirect(l->sty))) others++;
+			if (others > 1) bad("a class with two fields that hold objects with a destructor in a container (the VM clears them in no fixed order)", ci->decl ? ci->decl->line : 0, ci->decl ? ci->decl->col : 0);
+		}
+		// a cycle of holders: the VM collects it with its garbage collector at a point C++ does not have
+		{
+			std::map<std::string, std::set<std::string>> edge;
+			for (CInfo *ci : classOrder) {
+				if (!holderClasses.count(ci->name)) continue;
+				std::set<std::string> m;
+				for (CInfo *x = ci; x; x = x->par) for (LetStmt *l : allFields(*x)) typeClasses(l->sty, m);
+				for (auto &n : m) {
+					for (auto &kv : classes) if (holderClasses.count(kv.first) && (kv.first == n || classRelated(kv.first, n))) edge[ci->name].insert(kv.first);
+				}
+			}
+			std::map<std::string, int> state;
+			std::function<bool(const std::string &)> cyc = [&](const std::string &n) {
+				state[n] = 1;
+				for (auto &m : edge[n]) { if (state[m] == 1) return true; if (state[m] == 0 && cyc(m)) return true; }
+				state[n] = 2;
+				return false;
+			};
+			for (CInfo *ci : classOrder) if (holderClasses.count(ci->name) && state[ci->name] == 0 && cyc(ci->name)) bad("objects that can refer to each other in a cycle (the VM frees a cycle with its collector)", ci->decl ? ci->decl->line : 0, ci->decl ? ci->decl->col : 0);
+		}
+		// an error in a destructor is a Warning that the VM shows (or hands to a waiting `catch Warning`: not matched)
+		bool canFail = false, catchesWarn = false;
+		for (CInfo *d : ds) {
+			FuncStmt *dt = nullptr;
+			for (FuncStmt *f : d->methods) if (f->name == "__destruct__") dt = f;
+			visitStmts(dt->body, [&](Stmt *st) {
+				if (st->type != StmtType::EXPR && st->type != StmtType::ASSIGN && st->type != StmtType::LET && st->type != StmtType::IF) canFail = true;
+			}, [&](Expr *x) {
+				switch (x->type) {
+				case ExprType::NUMBER: case ExprType::STRING: case ExprType::BOOL: case ExprType::VAR: case ExprType::GET: case ExprType::FSTRING: break;
+				case ExprType::BINARY: { auto op = static_cast<BinExpr *>(x)->op; if (op != TokenType::PLUS && op != TokenType::MINUS && op != TokenType::STAR && op != TokenType::STRICT_EQ && op != TokenType::STRICT_NEQ && op != TokenType::LT && op != TokenType::GT && op != TokenType::LTE && op != TokenType::GTE) canFail = true; break; }
+				case ExprType::CALL: { const std::string &n = static_cast<CallExpr *>(x)->name; if (n != "println" && n != "print" && n != "string" && n != "length") canFail = true; break; }
+				default: canFail = true;
+				}
+			});
+		}
+		bool anyFinally = false;
+		for (FuncStmt *f : all)
+			visitStmts(f->body, [&](Stmt *st) {
+				if (st->type != StmtType::TRY) return;
+				auto *ts = static_cast<TryStmt *>(st);
+				if (!ts->finallyBlock.empty()) anyFinally = true;
+				for (auto &c : ts->catches) {
+					if (c.types.empty()) catchesWarn = true;
+					for (auto &n : c.types) if (n == "Error" || isWarnName(n)) catchesWarn = true;
+				}
+			}, [](Expr *) {});
+		if (canFail && catchesWarn) bad("a destructor that can fail in a file with a catch of Error or Warning", dt0->line, dt0->col);
+		if (anyFinally) bad("a try with finally in a file with a destructor", dt0->line, dt0->col);
 		for (FuncStmt *f : all)
 			visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) {
 				if (x->type == ExprType::LAMBDA) bad("a lambda in the file", x->line, x->col);
-				if (x->type == ExprType::CALL) {
-					const std::string &n = static_cast<CallExpr *>(x)->name;
-					if (n == d->name) sites++;
-					if ((n == "exit" && !exitOk.count(x)) || n == "main" || n == "Exit") bad("exit() or a call of main", x->line, x->col);
-				}
-				if (x->type == ExprType::METHOD_CALL && static_cast<MethodCallExpr *>(x)->method == "Exit") bad("exit() or a call of main", x->line, x->col); // System.Exit (S21)
+				if (x->type == ExprType::CALL && static_cast<CallExpr *>(x)->name == "main" ) bad("a call of main", x->line, x->col);
 			});
 		for (Stmt *st : program)
-			if (st->type == StmtType::LET || st->type == StmtType::MULTI_LET) {
-				if (st->type == StmtType::LET) visit(static_cast<LetStmt *>(st)->value, [&](Expr *x) { if (x->type == ExprType::LAMBDA) bad("a lambda in the file", x->line, x->col); });
-			}
-		// S13: the one construction may be a `let` anywhere in a plain function (a loop body, an `if`), if that function cannot run twice at the same time (no recursion) and there is no
-		// try / finally anywhere (the order of a finally block against the destruction of a local is not matched). One object alive at a time: the frame, block and unwinding orders
-		// of the VM (docs/strict-mode-log-s10.md) all give the same single event as the C++ scope end.
-		if (sites == 0) bad("not exactly one construction", dt->line, dt->col);
-		// S22: several constructions are native when every one is a `let` of a plain function and the program cannot fail (no throw, try, return, index, division,
-		// library or built-in call besides println / print / string): then the only events are frame ends and block ends. A block (an `if` or loop body) destroys its
-		// objects in reverse order, a function frame in declaration order (probed, docs/strict-mode-log-s22.md): a frame with two or more objects at its top level
-		// releases them forward by hand at its end (fwdRelease); the C++ scope end does the rest.
-		std::vector<std::pair<FuncStmt *, LetStmt *>> siteList;
-		for (FuncStmt *f : funcs)
-			visitStmts(f->body, [&](Stmt *st) {
-				if (st->type != StmtType::LET) return;
-				auto *l = static_cast<LetStmt *>(st);
-				if (l->value && l->value->type == ExprType::CALL && static_cast<CallExpr *>(l->value)->name == d->name) siteList.push_back({f, l});
+			if (st->type == StmtType::LET && static_cast<LetStmt *>(st)->value) visit(static_cast<LetStmt *>(st)->value, [&](Expr *x) { if (x->type == ExprType::LAMBDA) bad("a lambda in the file", x->line, x->col); });
+		// a temporary that holds an object with a destructor lives to the end of the statement in C++ and dies as soon as nothing holds it in the VM: only the positions where
+		// nothing can happen in between are native (the whole value of a let / assignment / return / expression statement, the elements of a list literal there, one argument of
+		// such a call, the receiver of such a call)
+		auto producer = [&](Expr *x) {
+			if (!x->sty || !dtorHolds(x->sty)) return false;
+			return x->type == ExprType::CALL || x->type == ExprType::METHOD_CALL || x->type == ExprType::LIST || (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::DEEP);
+		};
+		auto checkBody = [&](std::vector<Stmt *> &body) {
+			std::set<Expr *> okE;
+			std::function<void(Expr *, int)> allow = [&](Expr *e, int depth) {
+				if (!e) return;
+				okE.insert(e);
+				if (e->type == ExprType::LIST) { for (Expr *el : static_cast<ListExpr *>(e)->elements) allow(el, depth); return; }
+				if (depth > 0) return;
+				if (e->type == ExprType::CALL) {
+					int n = 0;
+					for (Expr *a : static_cast<CallExpr *>(e)->args) if (producer(a)) n++;
+					const std::string &cn = static_cast<CallExpr *>(e)->name;
+					if (cn == "println" || cn == "print") return; // a built-in print of a temporary: not matched
+					for (Expr *a : static_cast<CallExpr *>(e)->args) allow(a, 1);
+				} else if (e->type == ExprType::METHOD_CALL) {
+					auto *m = static_cast<MethodCallExpr *>(e);
+					int n = producer(m->object) ? 1 : 0;
+					for (Expr *a : m->args) if (producer(a)) n++;
+					allow(m->object, 1);
+					for (Expr *a : m->args) allow(a, 1);
+				} else if (e->type == ExprType::GET) allow(static_cast<GetExpr *>(e)->object, 1);
+			};
+			visitStmts(body, [&](Stmt *st) {
+				switch (st->type) {
+				case StmtType::LET: allow(static_cast<LetStmt *>(st)->value, 0); break;
+				case StmtType::ASSIGN: allow(static_cast<AssignStmt *>(st)->value, 0); break;
+				case StmtType::RETURN: allow(static_cast<ReturnStmt *>(st)->value, 0); break;
+				case StmtType::EXPR: allow(static_cast<ExprStmt *>(st)->expr, 0); break;
+				default: break;
+				}
 			}, [](Expr *) {});
-		if ((int)siteList.size() != sites) bad("the construction is not a `let` statement of a plain function", dt->line, dt->col);
-		bool anyFinally = false;
+			visitStmts(body, [](Stmt *) {}, [&](Expr *x) {
+				if (producer(x) && !okE.count(x)) bad("a temporary object in the middle of an expression (the VM destroys it earlier than C++ would)", x->line, x->col);
+			});
+		};
+		for (FuncStmt *f : all) checkBody(f->body);
+		// a temporary passed as an argument is held by the caller's expression in C++ and by nothing but the parameter in the VM: a function that rebinds that parameter
+		// would destroy the object there in the VM and not in C++
 		for (FuncStmt *f : all)
-			visitStmts(f->body, [&](Stmt *st) { if (st->type == StmtType::TRY && !static_cast<TryStmt *>(st)->finallyBlock.empty()) anyFinally = true; }, [](Expr *) {});
-		if (anyFinally) bad("a try with finally in a file with a destructor", dt->line, dt->col);
-		if (siteList.size() > 1) {
-			std::set<std::string> userFns;
-			for (FuncStmt *f : all) userFns.insert(f->name);
-			bool total = true;
-			std::string why;
-			auto no = [&](const std::string &w) { if (total) why = w; total = false; };
-			for (FuncStmt *f : all)
+			for (auto &pm : f->params) {
+				if (!pm.sty || !dtorHolds(pm.sty)) continue;
 				visitStmts(f->body, [&](Stmt *st) {
-					switch (st->type) {
-					case StmtType::ASSIGN: case StmtType::LET: case StmtType::IF: case StmtType::EXPR: case StmtType::BREAK: case StmtType::CONTINUE: break;
-					case StmtType::FOR_EACH: {
-						auto *fe = static_cast<ForEachStmt *>(st);
-						bool lit = fe->collections.size() == 1 && fe->collections[0]->type == ExprType::RANGE;
-						if (lit) { auto *r = static_cast<RangeExpr *>(fe->collections[0]); for (Expr *b : {r->start, r->end}) if (!b || b->type != ExprType::NUMBER) lit = false; if (r->step) lit = false; }
-						if (!lit || (!fe->isRef.empty() && fe->isRef[0])) no("a loop that is not over a literal range");
-						break;
-					}
-					default: no("a statement that can end the frame early or fail");
-					}
-				}, [&](Expr *x) {
-					switch (x->type) {
-					case ExprType::NUMBER: case ExprType::STRING: case ExprType::BOOL: case ExprType::VAR: case ExprType::GET: case ExprType::RANGE: break;
-					case ExprType::BINARY: { auto *b = static_cast<BinExpr *>(x); if (b->op != TokenType::PLUS && b->op != TokenType::MINUS && b->op != TokenType::STAR && b->op != TokenType::STRICT_EQ && b->op != TokenType::STRICT_NEQ && b->op != TokenType::LT && b->op != TokenType::GT && b->op != TokenType::LTE && b->op != TokenType::GTE) no("an operator that can fail"); break; }
-					case ExprType::CALL: { const std::string &n = static_cast<CallExpr *>(x)->name; if (n != "println" && n != "print" && n != "string" && n != "length" && n != d->name && !(userFns.count(n) && n != "main")) no("a call that can fail"); break; }
-					case ExprType::METHOD_CALL: if (!x->res || !x->res->decl) no("a library or built-in method call"); break;
-					default: no("an expression that can fail");
-					}
-				});
-			if (!total) bad("several constructions in a program that can fail (" + why + ")", dt->line, dt->col);
-			for (FuncStmt *f : funcs) {
-				std::vector<std::string> top;
-				for (Stmt *st : f->body)
-					if (st->type == StmtType::LET) { auto *l = static_cast<LetStmt *>(st); for (auto &sl : siteList) if (sl.second == l) top.push_back(l->name); }
-				if (top.size() > 1) fwdRelease[f] = top;
+					if (st->type == StmtType::ASSIGN) { Expr *t = static_cast<AssignStmt *>(st)->target; if (t->type == ExprType::VAR && static_cast<VarExpr *>(t)->name == pm.name) bad("a function that assigns to its parameter '" + pm.name + "' that can hold an object with a destructor", st->line, st->col); }
+					if (st->type == StmtType::MULTI_ASSIGN) for (auto *t : static_cast<MultiAssignStmt *>(st)->targets) if (t->type == ExprType::VAR && static_cast<VarExpr *>(t)->name == pm.name) bad("a function that assigns to its parameter '" + pm.name + "' that can hold an object with a destructor", st->line, st->col);
+				}, [](Expr *) {});
 			}
-		}
-		// the call graph, by name (every method of a name; every constructor for a class name; every magic method from everywhere): the function of a site must not reach itself
-		std::map<const FuncStmt *, std::set<const FuncStmt *>> edges;
-		std::vector<const FuncStmt *> magics;
-		for (FuncStmt *f : all) if (f->name.size() > 4 && f->name.compare(0, 2, "__") == 0 && f->name != "__construct__" && f->name != "__destruct__") magics.push_back(f);
-		for (FuncStmt *f : all) {
-			for (const FuncStmt *m : magics) edges[f].insert(m);
-			visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) {
-				std::string n;
-				if (x->type == ExprType::CALL) n = static_cast<CallExpr *>(x)->name;
-				else if (x->type == ExprType::METHOD_CALL) n = static_cast<MethodCallExpr *>(x)->method;
-				else return;
-				bool cls = classes.count(n) > 0;
-				for (FuncStmt *g : all) if (g->name == n || (cls && g->name == "__construct__")) edges[f].insert(g);
-			});
-		}
-		for (auto &[siteF, site] : siteList) {
-			std::set<const FuncStmt *> seen;
-			std::vector<const FuncStmt *> todo(edges[siteF].begin(), edges[siteF].end());
-			while (!todo.empty()) {
-				const FuncStmt *x = todo.back();
-				todo.pop_back();
-				if (!seen.insert(x).second) continue;
-				for (const FuncStmt *y : edges[x]) todo.push_back(y);
-			}
-			if (seen.count(siteF)) bad("the function that makes the object can run again while it is alive (recursion)", site->line, site->col);
-			std::set<Expr *> okv;
-			visitStmts(siteF->body, [](Stmt *) {}, [&](Expr *x) {
-				if (x->type == ExprType::GET) okv.insert(static_cast<GetExpr *>(x)->object);
-				else if (x->type == ExprType::METHOD_CALL) okv.insert(static_cast<MethodCallExpr *>(x)->object);
-			});
-			visitStmts(siteF->body, [](Stmt *) {}, [&](Expr *x) {
-				if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == site->name && !okv.count(x)) bad("the object is used as a value", x->line, x->col);
-			});
-			// a second variable of that name (a loop variable, a nested let, a parameter) would hide the check above
-			int decl = 0;
-			visitStmts(siteF->body, [&](Stmt *st) {
-				if (st->type == StmtType::LET && static_cast<LetStmt *>(st)->name == site->name) decl++;
-				if (st->type == StmtType::MULTI_LET) for (auto &v : static_cast<MultiLetStmt *>(st)->names) if (v == site->name) decl++;
-				if (st->type == StmtType::FOR_EACH) for (auto &v : static_cast<ForEachStmt *>(st)->loopVars) if (v == site->name) decl++;
-			}, [](Expr *) {});
-			for (auto &p : siteF->params) if (p.name == site->name) decl++;
-			if (decl != 1) bad("the name of the object is declared twice", site->line, site->col);
+		{ // the top-level statements: the same rule for a let
+			std::vector<Stmt *> tl;
+			for (Stmt *st : program) if (st->type == StmtType::LET || st->type == StmtType::EXPR || st->type == StmtType::ASSIGN) tl.push_back(st);
+			checkBody(tl);
 		}
 	}
 
@@ -1824,7 +1797,9 @@ public:
 		const std::string C = "C_" + ci.name;
 		fwd += "struct " + C + ";\n";
 		const bool isErr = isErrC(&ci);
-		std::string st = "struct " + C + " : " + (ci.par ? "C_" + ci.par->name : ci.errRoot.empty() ? std::string("ys::Obj") : std::string("ys::ErrObj")) + " {\n";
+		bool hasDtor = false;
+		for (FuncStmt *f : ci.methods) if (f->name == "__destruct__") hasDtor = true;
+		std::string st = "struct " + C + " : " + (ci.par ? "C_" + ci.par->name : ci.errRoot.empty() ? std::string("ys::Obj") : std::string("ys::ErrObj")) + (hasDtor ? ", ys::DReg" : "") + " {\n";
 		for (LetStmt *l : allFields(ci)) {
 			K k = kindOf(l->sty);
 			if (bigT(l->sty)) unsup("bigint field (the VM locks such a field to int)", l->line, l->col);
@@ -1860,6 +1835,8 @@ public:
 				fwd += "inline ys::SSlot<" + T + "> " + slot + (own ? "{true, " + init + "}" : std::string()) + ";\n";
 				fwd += "inline " + T + " sget_" + ci.name + "_" + n + "() { return " + (own ? slot + ".v" : slot + ".has ? " + slot + ".v : sget_" + ci.par->name + "_" + n + "()") + "; }\n";
 				fwd += "inline void sset_" + ci.name + "_" + n + "(" + T + " v) { " + slot + ".has = true; " + slot + ".v = std::move(v); " + slot + ".lit = true; }\n";
+				// ruling 6 (2026-12-14): `instance.f = v` writes the slot of the nearest class (from the run-time class up) that has one, as the VM writes the class that declares the field
+				fwd += "inline void sthr_" + ci.name + "_" + n + "(" + T + " v) { " + (own || first ? std::string() : "if (!" + slot + ".has) return sthr_" + ci.par->name + "_" + n + "(std::move(v)); ") + slot + ".has = true; " + slot + ".v = std::move(v); " + slot + ".lit = true; }\n";
 				if (k == K::S) {
 					// `+=` on a string (probed: docs/strict-mode-log-s13.md): a slot's string starts as the program's constant (`lit`); the first `+=` makes a new string, the later ones append IN
 					// PLACE. A class with no slot of its own takes a copy of the result; when the owner's string is no longer the constant, the append changes the owner's string too.
@@ -1873,12 +1850,32 @@ public:
 				}
 				st += std::string("    ") + (first ? "virtual " : "") + T + " ys_sget_" + n + "() const" + (first ? "" : " override") + ";\n";
 				st += std::string("    ") + (first ? "virtual " : "") + "void ys_sset_" + n + "(" + T + " v)" + (first ? "" : " override") + ";\n";
+				st += std::string("    ") + (first ? "virtual " : "") + "void ys_sthr_" + n + "(" + T + " v)" + (first ? "" : " override") + ";\n";
+				d += "void " + C + "::ys_sthr_" + n + "(" + T + " v) { sthr_" + ci.name + "_" + n + "(std::move(v)); }\n";
 				d += T + " " + C + "::ys_sget_" + n + "() const { return sget_" + ci.name + "_" + n + "(); }\n";
 				d += "void " + C + "::ys_sset_" + n + "(" + T + " v) { sset_" + ci.name + "_" + n + "(std::move(v)); }\n";
 			}
 		}
-		for (FuncStmt *f : ci.methods)
-			if (f->name == "__destruct__") st += "    ~" + C + "() { try { " + fns[f].cpp + "(); } catch (ys::Error &_de) { ys::dtor_failed(" + quote(ci.name) + ", _de); } }\n"; // checkDestructors: the one matched shape
+		{ // ruling 2: the destructor runs once (a sweep at exit may have run it), then the fields that hold objects with a destructor go newest first
+			std::string kidsRel, dk;
+			for (LetStmt *l : allFields(ci)) {
+				if (kindOf(l->sty) != K::O) continue;
+				if (dtorDirect(l->sty)) kidsRel += (kidsRel.empty() ? "" : ", ") + std::string("ys::kid_of(f_") + l->name.substr(5) + ")";
+				dk += "        if (f_" + l->name.substr(5) + ") o.push_back(f_" + l->name.substr(5) + ");\n";
+			}
+			if (hasDtor) {
+				FuncStmt *df = nullptr;
+				for (FuncStmt *f : ci.methods) if (f->name == "__destruct__") df = f;
+				st += "    ys::Obj *ys_dobj() override { return this; }\n";
+				st += "    void ys_run_dtor() override { if (ddead) return; ddead = true; try { static const std::vector<const char *> _all = {\"Error\"}; ys::TryReg _tr(&_all); " + fns[df].cpp + "(); } catch (ys::Error &_de) { ys::dtor_failed(" + quote(ci.name) + ", _de); } }\n";
+				st += "    void ys_dkids(std::vector<ys::sp<ys::Obj>> &o) override;\n"; // out of line: the field classes are complete there
+				d += "void " + C + "::ys_dkids(std::vector<ys::sp<ys::Obj>> &o) {\n" + dk + "}\n";
+			}
+			if (hasDtor || !kidsRel.empty()) {
+				st += "    ~" + C + "();\n";
+				d += C + "::~" + C + "() {" + (hasDtor ? " ys_run_dtor();" : "") + (kidsRel.empty() ? "" : " ys::release_kids({" + kidsRel + "});") + " }\n";
+			}
+		}
 		if (isErr) st += "    std::vector<std::string> ys_lineage() const override;\n";
 		st += "    const char *ys_cname() const override { return " + quote(ci.name) + "; }\n";
 		st += "    bool ys_ideq(const ys::Obj &) const override;\n    std::string ys_str() const override;\n    ys::sp<ys::Obj> ys_clone(ys::Memo &) const override;\n    void ys_deepen_" + ci.name + "(ys::Memo &);\n};\n";
@@ -2326,7 +2323,7 @@ public:
 		auto key = std::make_pair((const FuncStmt *)base.f, mask);
 		auto it = variantF.find(key);
 		if (it != variantF.end()) return &fns[it->second];
-		if (base.cls || base.f->isCached || base.retRef || base.retElem >= 0 || base.f->returnsRef || base.f->hasCaptures || fwdRelease.count(base.f) || !base.f->defaultRetArgs.empty()) unsup("an @ argument to a parameter that is not a reference parameter (this function)", line, col);
+		if (base.cls || base.f->isCached || base.retRef || base.retElem >= 0 || base.f->returnsRef || base.f->hasCaptures || !base.f->defaultRetArgs.empty()) unsup("an @ argument to a parameter that is not a reference parameter (this function)", line, col);
 		FuncStmt *nf = new FuncStmt(*base.f);
 		for (size_t i = 0; i < nf->params.size() && i < 31; i++) if (mask & (1u << i)) nf->params[i].mode = CopyMode::REF;
 		FnInfo fi = base;
@@ -2347,7 +2344,7 @@ public:
 		auto key = std::make_pair((const FuncStmt *)base.f, 0x80000000u | mask);
 		auto it = variantF.find(key);
 		if (it != variantF.end()) return &fns[it->second];
-		if (base.cls || base.f->isCached || base.retRef || base.retElem >= 0 || base.f->returnsRef || base.f->hasCaptures || fwdRelease.count(base.f) || !base.f->defaultRetArgs.empty()) unsup("a const variable passed with @ (the VM raises ConstError)", line, col);
+		if (base.cls || base.f->isCached || base.retRef || base.retElem >= 0 || base.f->returnsRef || base.f->hasCaptures || !base.f->defaultRetArgs.empty()) unsup("a const variable passed with @ (the VM raises ConstError)", line, col);
 		for (size_t i = 0; i < base.f->params.size() && i < 31; i++) if (mask & (1u << i)) {
 			const std::string &pn = base.f->params[i].name;
 			bool bad = false;
@@ -2437,8 +2434,6 @@ public:
 		zeroSign = 0;
 		std::string body;
 		block(f->body, body, 1);
-		if (auto fr = fwdRelease.find(f); fr != fwdRelease.end()) // the VM destroys the locals of a frame in declaration order; the C++ scope end would go backwards
-			for (auto &n : fr->second) { auto &v = scopes.back()[n].cpp; body += "    const_cast<std::remove_cv_t<std::remove_reference_t<decltype(" + v + ")>> &>(" + v + ").reset();\n"; }
 		pop();
 		std::string inner;
 		inner += fi.leaf ? "    ys::leaf_check();\n" : "    ys::Frame _frame;\n";
@@ -3638,7 +3633,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			std::vector<std::string> cts;
 			for (auto &c : t->catches) { if (c.types.empty()) cts.push_back("Error"); for (auto &n : c.types) cts.push_back(n); }
 			tryCatches.push_back(cts);
-			if (anyWarnThrow && !cts.empty()) { // the VM looks for a handler in every frame when a Warning is thrown (S16)
+			if ((anyWarnThrow || !dtorClasses.empty()) && !cts.empty()) { // the VM looks for a handler in every frame when a Warning is thrown (S16); with destructors an uncaught error is known at the throw (ruling 2)
 				std::string id = std::to_string(++uniq), names;
 				for (auto &n : cts) names += (names.empty() ? "" : ", ") + quote(n);
 				o += I + "        static const std::vector<const char *> _tc" + id + " = {" + names + "};\n" + I + "        ys::TryReg _tr" + id + "(&_tc" + id + ");\n";
@@ -3986,8 +3981,22 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			StaticRef sr;
 			if (staticRefOf(g, sr)) {
 				// the VM creates or updates the own slot of the run-time class (`obj`) or of the named class; through an instance it makes an instance attribute: not emitted
-				if (sr.mode == 2) unsup("assignment to a static field through an instance", a->line, a->col);
 				if (sr.decl->isConst) unsup("assignment to a constant static field", a->line, a->col);
+				if (sr.mode == 2) { // ruling 6: written through an instance, the field of the class that declares it
+					for (CInfo *x = sr.cls; x; x = x->par) for (LetStmt *l : allFields(*x)) if (l->name == "self." + g->name) unsup("static field and instance field of one name", a->line, a->col);
+					K fk2 = kindOf(sr.decl->sty);
+					if (fk2 != kindOf(tg->sty) || !simpleObj(g->object)) unsup("static field assigned through a computed object or at another type", a->line, a->col);
+					if (fk2 == K::S && !(a->op == TokenType::ASSIGN && a->value->type == ExprType::STRING)) unsup("static string field written through an instance other than by a literal", a->line, a->col);
+					std::string ob = guardObj(g->object, 's', g->name, a->line, a->col);
+					Sink sk2{"ys::S_FIELD", sr.cls->name + "." + g->name, a->line, a->col};
+					if (a->op == TokenType::ASSIGN) out += I + ob + "->ys_sthr_" + g->name + "(" + convE(a->value, fk2, sk2, tg->sty) + ");\n";
+					else {
+						Em cur2{ob + "->ys_sget_" + g->name + "()", fk2, false, tg->sty};
+						Em res = compound(a, cur2);
+						out += I + ob + "->ys_sthr_" + g->name + "(" + conv(res, fk2, sk2, a->line, a->col) + ");\n";
+					}
+					return;
+				}
 				if (sr.mode == 0 && (!cur || !cur->cls)) unsup("obj.field outside a method", a->line, a->col);
 				K fk = kindOf(sr.decl->sty);
 				if (fk != kindOf(tg->sty)) unsup("static field assigned at another type", a->line, a->col);
@@ -6955,7 +6964,6 @@ Em Emitter::libCall(const std::string &owner, const std::string &name, const std
 	for (auto *a : args) ems.push_back(ex(a));
 	const std::string where = std::to_string(line) + ", " + std::to_string(col);
 	const std::string key = owner + "." + name;
-	if (key == "System.Args") unsup("System.Args (the VM lists `ymm script`, a native program lists itself)", line, col);
 	static const bool boxedOnly = getenv("YMM_STRICT_BOXED_LIB") != nullptr; // benchmarks: the S20 path, every library call through ys::call_mod
 	for (const TypedLib &t : typedLibs) {
 		if (boxedOnly) break;
@@ -7231,11 +7239,8 @@ Em Emitter::callExpr(CallExpr *c) {
 			if (n == "isConst") if (VarInfo *cv = find(vn)) if (cv->constRef) return Em{"true", K::B};
 			return Em{(n == "isConst" ? it->second.isConst : it->second.locked) ? "true" : "false", K::B};
 		}
-		if (n == "exit") { // the VM leaves at once: no finally block runs, the status is the argument (0..255, else ValueError); an object with __destruct__ keeps the file refused (checkDestructors)
+		if (n == "exit") { // the VM leaves at once: no finally block runs, the status is the argument (0..255, else ValueError); the survivors with a __destruct__ are destroyed first (ys::exit_program)
 			if (c->args.size() > 1) unsup("exit with several arguments", c->line, c->col);
-			std::string rel;
-			if (auto es = exitSite.find(c); es != exitSite.end()) { VarInfo *vi = find(es->second); if (!vi) unsup("exit with a live object", c->line, c->col); rel = "const_cast<std::remove_cv_t<std::remove_reference_t<decltype(" + vi->cpp + ")>> &>(" + vi->cpp + ").reset(), "; }
-			if (!rel.empty() && c->args.size() == 1) { Em v0 = ex(c->args[0]); if (v0.k != K::I || v0.big) unsup("exit with a status of this type", c->line, c->col); return Em{"(" + rel + "ys::exit_program(" + v0.c + ", " + std::to_string(c->line) + ", " + std::to_string(c->col) + "))", K::N}; }
 			if (c->args.empty()) return Em{"ys::exit_program(0, " + std::to_string(c->line) + ", " + std::to_string(c->col) + ")", K::N};
 			Em v = ex(c->args[0]);
 			if (v.k == K::I && v.big && safeInt(c->args[0])) { v.c = "(" + v.c + ").v"; v.big = false; } // LT1: an int expression that cannot leave 64 bits
@@ -7276,7 +7281,7 @@ Em Emitter::callExpr(CallExpr *c) {
 			}
 			return Em{"(std::swap(" + sides[0] + ", " + sides[1] + "), 0)", K::N};
 		}
-		static const std::set<std::string> banned = {"input", "swap", "isConst", "isLocked", "cppCompile"};
+		static const std::set<std::string> banned = {"swap", "isConst", "isLocked", "cppCompile"};
 		if (n == "repr") { // LT1: the VM's own repr for a scalar or a flat list (an object would call its magic methods)
 			if (c->args.size() != 1) unsup("built-in function repr", c->line, c->col);
 			Em av = ex(c->args[0]);
