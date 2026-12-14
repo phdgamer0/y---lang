@@ -27,17 +27,14 @@ warning[W0044 never-changed]: 'r2' is never changed
 
 warning: s24_return_elem.Y (3 warnings)
 2
-NoType
-NoType
-[1]
-[4, 50, 6, 7, 8, 9] 50
-[7, 8] 40
-NoType
-[2, 3]
-[2, 3] NoType
-[10, 22, 30] 22
-caught List index out of range
-caught List index out of range
-[1]
-Program finished successfully in X seconds with code 0
-rc=0
+error[E0036 ReferenceError]: the reference is dead: the element, field, key or variable it pointed to no longer exists
+  --> s24_return_elem.Y:13:12  in shrunk()
+   |
+13 |    println(r)
+   |            ^
+   = note: ReferenceError (code -3130000): a reference cannot be used
+   = called from:
+       main() at s24_return_elem.Y:59:4
+
+Program crashed: error code -3130000, process exit status 1
+rc=1

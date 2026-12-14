@@ -1292,7 +1292,7 @@ book/ch05/p5/a27.ymm	strict	yes
 book/ch05/p5/a28.ymm	strict	yes	
 book/ch05/p5/a29.ymm	failed	no	checker: error[S0023 cannot-infer-type]: 'x' would have the type None: write the type, for example `let x: int | None = None`
 book/ch05/p5/a30.ymm	strict	yes	
-book/ch05/p5/a31.ymm	strict	yes	
+book/ch05/p5/a31.ymm	strict	no	function returning a reference at 2:1
 book/ch05/p5/a32.ymm	strict	yes	
 book/ch05/p5/a33.ymm	strict	yes	
 book/ch05/p5/a34.ymm	strict	yes	

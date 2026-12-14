@@ -1,0 +1,78 @@
+warning[W0001 unused-variable]: 'e' is never read
+ --> r14_dead_references.Y:7:48
+  |
+7 |    try: { println(q) } catch ReferenceError as e do: { println("dead after one pop") }
+  |                                                ^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_e`
+7 ~    try: { println(q) } catch ReferenceError as _e do: { println("dead after one pop") }
+
+warning[W0001 unused-variable]: 'e' is never read
+ --> r14_dead_references.Y:9:48
+  |
+9 |    try: { println(q) } catch ReferenceError as e do: { println("dead read") }
+  |                                                ^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_e`
+9 ~    try: { println(q) } catch ReferenceError as _e do: { println("dead read") }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> r14_dead_references.Y:10:56
+   |
+10 |    try: { println(typeof(q)) } catch ReferenceError as e do: { println("dead typeof") }
+   |                                                        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+10 ~    try: { println(typeof(q)) } catch ReferenceError as _e do: { println("dead typeof") }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> r14_dead_references.Y:11:43
+   |
+11 |    try: { q = 9 } catch ReferenceError as e do: { println("dead write") }
+   |                                           ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+11 ~    try: { q = 9 } catch ReferenceError as _e do: { println("dead write") }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> r14_dead_references.Y:18:48
+   |
+18 |    try: { println(q) } catch ReferenceError as e do: { println("dead after replace") }
+   |                                                ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+18 ~    try: { println(q) } catch ReferenceError as _e do: { println("dead after replace") }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> r14_dead_references.Y:28:51
+   |
+28 |    try: { println(q, l) } catch ReferenceError as e do: { println("dead after sort") }
+   |                                                   ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+28 ~    try: { println(q, l) } catch ReferenceError as _e do: { println("dead after sort") }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> r14_dead_references.Y:35:48
+   |
+35 |    try: { println(q) } catch ReferenceError as e do: { println("dead dict after replace") }
+   |                                                ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+35 ~    try: { println(q) } catch ReferenceError as _e do: { println("dead dict after replace") }
+
+warning: r14_dead_references.Y (7 warnings)
+2
+dead after one pop
+dead read
+dead typeof
+dead write
+[1]
+dead after replace
+[7, 8, 9]
+3
+dead after sort
+1
+dead dict after replace
+Program finished successfully in X seconds with code 0
+rc=0

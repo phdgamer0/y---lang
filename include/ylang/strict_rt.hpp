@@ -390,16 +390,18 @@ template <class V> using LG = std::shared_ptr<LCore<V>>;
 template <class V> struct LDetach {
 	std::shared_ptr<V> held;
 	explicit LDetach(const V &l) : held(std::make_shared<V>(l)) {}
-	void commit(LG<V> &c, V &l) { c->own = held; c->v = held.get(); c = std::make_shared<LCore<V>>(&l); }
+	void commit(LG<V> &c, V &l) { c->own = held; c->v = held.get(); ++c->g; /* ruling 4: the references into the old list are dead */ c = std::make_shared<LCore<V>>(&l); }
 };
+// ruling 4 (2026-12-14): a dead reference raises ReferenceError when it is read, written or printed (it read NoType and dropped a write)
+[[noreturn]] inline void dead_ref() { raise("ReferenceError", "the reference is dead: the element, field, key or variable it pointed to no longer exists", 0, 0); }
 template <class V> struct ERef {
 	using T = typename V::value_type;
 	LG<V> c;
 	size_t i;
 	unsigned g;
 	bool ok() const { return c->g == g && i < c->v->size(); }
-	T val() const { return (*c->v)[i]; }
-	ERef &operator=(const T &x) { if (ok()) (*c->v)[i] = x; return *this; }
+	T val() const { if (!ok()) dead_ref(); return (*c->v)[i]; }
+	ERef &operator=(const T &x) { if (!ok()) dead_ref(); (*c->v)[i] = x; return *this; }
 };
 template <class V> struct DRef { // `let q = @d["k"]` (S20): dead when a key was removed from the dict (generation) or this key is gone
 	using T = typename V::mapped_type;
@@ -407,8 +409,8 @@ template <class V> struct DRef { // `let q = @d["k"]` (S20): dead when a key was
 	typename V::key_type key;
 	unsigned g;
 	bool ok() const { return c->g == g && c->v->find(key) != c->v->end(); }
-	T val() const { return c->v->find(key)->second; }
-	DRef &operator=(const T &x) { if (ok()) c->v->find(key)->second = x; return *this; }
+	T val() const { if (!ok()) dead_ref(); return c->v->find(key)->second; }
+	DRef &operator=(const T &x) { if (!ok()) dead_ref(); c->v->find(key)->second = x; return *this; }
 };
 template <class V, class K> inline DRef<V> dref_new(const LG<V> &c, const K &k, int line, int col) {
 	if (c->v->find(k) == c->v->end()) raise("KeyError", "Cannot take a reference to a missing dictionary key", line, col);

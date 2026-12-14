@@ -1060,7 +1060,7 @@ public:
 				if (v->type == ExprType::VAR) for (auto &p : f->params) if (p.name == static_cast<VarExpr *>(v)->name && p.mode == CopyMode::REF) isP = true;
 				if (isP) paramRet = true;
 				else if (at && globalElemRet(f, v)) globElem = true; // S25
-				else if (plainParamElem(f, v)) {} // S25: `return @p[i]` of a by-value list parameter: the element of the callee's own copy, returned as a value
+				else if (plainParamElem(f, v)) other = true; // `return @p[i]` of a by-value list parameter: the VM hands back a reference into the callee's own copy, dead at once (ruling 4)
 				else if (v->type != ExprType::VAR && (f->returnsRef || at)) other = true;
 			}, [](Expr *) {});
 			if ((f->returnsRef || atRet) && !fi.cls && !f->isCached && !paramRet) { // S24
@@ -3168,6 +3168,7 @@ public:
 		}
 		bool gElem = lv && lv->k == K::G && lv->ty && lv->ty->args.size() == 1 && (kindOf(lv->ty->args[0]) == K::LI || kindOf(lv->ty->args[0]) == K::LF || kindOf(lv->ty->args[0]) == K::LB || kindOf(lv->ty->args[0]) == K::S) && !bigT(lv->ty->args[0]);
 		if (!lv || lv->global || !lv->aliasOk || lv->boxed || lv->isAlias || !(lv->k == K::LI || lv->k == K::LF || lv->k == K::LB || gElem || (lv->k == K::D && !lv->gcnt.empty()))) unsup("reference into this list", l->line, l->col);
+		if (!lv->gcnt.empty() && constNames.count(ln)) unsup("reference into a const list that the function changes (a write raises ConstError)", l->line, l->col);
 		if (!lv->gcnt.empty()) { elemERef(l, ix, lv, out); return; }
 		K ek = gElem ? kindOf(lv->ty->args[0]) : elemOf(lv->k);
 		if (kindOf(l->sty) != ek || (gElem && cppT(l->sty) != cppT(lv->ty->args[0])) || (l->sty && l->sty->k == TK::Union) || constNames.count(ln) || constNames.count(l->name)) unsup("reference of this type", l->line, l->col);
@@ -7249,8 +7250,8 @@ Em Emitter::callExpr(CallExpr *c) {
 				if (VarInfo *ev = erefOf(c->args[i])) { // a reference that can die prints NoType (S20)
 					std::string t = tmp();
 					K ek = ev->k;
-					s += "auto " + t + "_ok = " + ev->cpp + ".ok(); auto " + t + " = " + t + "_ok ? " + ev->cpp + ".val() : typename std::remove_cv<decltype(" + ev->cpp + ".val())>::type{}; ";
-					post += (i ? "ys::out_sp(); " : "") + std::string("if (") + t + "_ok) ys::out(" + fmtAny(Em{t, ek, false, nullptr}, c->line, c->col) + "); else ys::out(std::string(\"NoType\")); ";
+					s += "auto " + t + " = " + ev->cpp + ".val(); "; // ruling 4: a dead reference raises ReferenceError here, before anything of this line is printed
+					post += (i ? "ys::out_sp(); " : "") + std::string("ys::out(") + fmtAny(Em{t, ek, false, nullptr}, c->line, c->col) + "); ";
 					continue;
 				}
 				if (c->args[i]->type == ExprType::COMPREHENSION) { compSinkExpr = c->args[i]; compSinkPrint = true; }
@@ -7326,7 +7327,7 @@ Em Emitter::callExpr(CallExpr *c) {
 		if (n == "typeof" && c->args.size() == 1) {
 			if (c->args[0]->type == ExprType::VAR && !find(static_cast<VarExpr *>(c->args[0])->name) && ((c->args[0]->sty && c->args[0]->sty->k == TK::ClassObj && classes.count(static_cast<VarExpr *>(c->args[0])->name)) || (static_cast<VarExpr *>(c->args[0])->name == "Math" && !classes.count("Math")))) return Em{"std::string(\"class\")", K::S}; // LT1: a class (or the Math module) as a value
 			if (varTuple.count(c->args[0])) return Em{"std::string(\"tuple\")", K::S};
-			if (VarInfo *ev = erefOf(c->args[0])) return Em{"std::string(" + ev->cpp + ".ok() ? \"" + (ev->k == K::I ? "integer" : ev->k == K::F ? "float" : "boolean") + "\" : \"NoType\")", K::S};
+			if (VarInfo *ev = erefOf(c->args[0])) return Em{"((void)" + ev->cpp + ".val(), std::string(\"" + (ev->k == K::I ? "integer" : ev->k == K::F ? "float" : "boolean") + "\"))", K::S};
 			Em v = ex(c->args[0]);
 			if (v.k == K::O) return Em{"ys::typeof_o(" + v.c + ")", K::S};
 			if (v.k == K::ER) return Em{"std::string(\"instance\")", K::S};
