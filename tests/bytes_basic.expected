@@ -1,0 +1,61 @@
+bytes([1, 2, 255]) bytes 3 1 uint8 255
+bytes([]) bytes([0, 0, 0]) bytes([104, 195, 169, 121]) bytes([1, 2, 255]) bytes([7, 8]) bytes([0, 1, 2]) bytes([4, 5])
+bytes([1, 7, 255, 9, 4, 5, 6]) bytes([7, 255]) bytes([6, 5, 4, 9, 255, 7, 1]) bytes([1, 255, 4, 6]) bytes([]) bytes([5, 6])
+[1, 7, 255, 9, 4, 5, 6] uint8 (1, 2) {2, 1}
+bytes([1, 7, 255, 9, 4, 5, 6, 0, 0]) bytes([0, 0, 0, 0]) bytes([1, 1, 1]) bytes([]) bytes([])
+true false false true false true false
+loop sum: 287 287 integer
+0 5 uint8
+1 6 uint8
+-- stores
+store 256: OverflowError: uint8(256) does not fit uint8 (0 to 255)
+store -1: OverflowError: uint8(-1) does not fit uint8 (0 to 255)
+store float: TypeError: a bytes element must be an int from 0 to 255, got float()
+store str: TypeError: a bytes element must be an int from 0 to 255, got string()
+store bool: TypeError: a bytes element must be an int from 0 to 255, got bool()
+store big: OverflowError: uint8(a big int) does not fit uint8 (0 to 255)
+store uint16 fits: None
+store uint16 big: OverflowError: uint8(300) does not fit uint8 (0 to 255)
+store index: IndexError: Bytes assignment index out of range
+read index: IndexError: Bytes index out of range
+read float index: TypeError: Bytes index must be int or slice
+append 300: OverflowError: uint8(300) does not fit uint8 (0 to 255)
+ctor bad: OverflowError: uint8(300) does not fit uint8 (0 to 255)
+ctor float: TypeError: a bytes element must be an int from 0 to 255, got float()
+ctor neg: ValueError: bytes() size cannot be negative, got -1
+ctor type: TypeError: expected a list, tuple, range or bytes of ints 0..255, got float()
+ctor many: TooManyArgumentsError: bytes() takes 0 or 1 arguments, got 2
+extend bad leaves it: OverflowError: uint8(999) does not fit uint8 (0 to 255)
+bytes([200, 7, 255, 9, 4, 5, 6])
+-- slices
+bytes([200, 0, 0, 0, 9, 4, 5, 6])
+bytes([42, 200, 0, 0, 0, 9, 4, 5])
+slice bad: OverflowError: uint8(256) does not fit uint8 (0 to 255)
+slice step: ValueError: Slice assignment does not support a step
+slice type: TypeError: Slice assignment needs a bytes, list or tuple
+bytes([42, 200, 0, 0, 0, 9, 4, 5])
+-- methods
+5 42 bytes([200, 0, 0, 0, 9, 4]) 1 1 0 -1 3
+bytes([200, 9, 4, 0, 0, 0]) c80000000904 bytes([200, 9, 4, 0, 0, 0]) bytes([200, 9, 4, 0, 0, 0]) bytes([200, 9, 4, 0, 0, 0]) bytes([0, 0, 0, 4, 9, 200]) bytes([200, 9, 4, 0, 0, 0])
+pop empty: ValueError: pop from empty bytes
+remove missing: ValueError: bytes.remove(x): x not in bytes
+insert range: IndexError: Index out of bounds
+no method: AttributeError: bytes() has no method 'nothing'
+bytes([]) 0 false true
+-- text
+héy hi 68c3a979 true
+bad utf8: ValueError: bytes.to_str(): invalid UTF-8 at byte 1
+bad utf8 cut: ValueError: bytes.to_str(): invalid UTF-8 at byte 0
+-- equality, order, sharing
+true true true false
+true true true [1, 2, 3]
+bytes([1, 2, 3]) bytes([1, 2, 3, 4])
+bytes([1, 2, 3]) bytes([9, 2, 3])
+bytes([1, 2, 3, 5]) bytes([1, 2, 3, 5])
+one true false {c} bytes([1, 2, 3, 5])
+const append: ConstError: Cannot call mutating method 'append' on const object
+const store: ConstError: Cannot modify a const value
+bytes([1])
+[[bytes([1]), bytes([2, 8])], [bytes([1, 9]), bytes([2])]]
+Program finished successfully in X seconds with code 0
+rc=0

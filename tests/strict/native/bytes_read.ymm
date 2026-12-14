@@ -1,0 +1,31 @@
+#mode=strict
+~ bytes in the native backend: the VM's own BytesObject held as a boxed value; reads, slices, +, *, ===, ordering, methods that do not change it
+define function checksum(const data: bytes) -> int: {
+   let total := 0
+   for const i in 0..length(data) do: { total += int(data[i]) }
+   return total
+}
+define function join2(const a: bytes, const b: bytes) -> bytes: {
+   return a + b
+}
+define function main() -> None: {
+   let const a: bytes := bytes([1, 2, 255, 7])
+   let const b: bytes := bytes("hi")
+   let const z: bytes := bytes(3)
+   let const e: bytes := bytes()
+   println(a, b, z, e, length(a), typeof(a), length(e))
+   println(a[0], a[-1], typeof(a[1]), a[1:3], a[::-1], a[10:], b.to_str(), a.hex())
+   println(join2(a, b), b * 3, 2 * b, a + z, checksum(a), a.find(uint8(255)), a.count(uint8(2)))
+   println(a === bytes([1, 2, 255, 7]), a !== b, a < b, b < a, e === bytes())
+   let c: bytes := a
+   c = c + b
+   println(c, length(c), sum(c), string(c))
+   let const t: uint8 := a[2]
+   println(t, t + uint8(0), int(t) + 1)
+   let n: int := 0
+   while n < length(b) do: {
+      println(b[n])
+      n += 1
+   }
+   println(list(a))
+}

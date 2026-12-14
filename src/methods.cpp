@@ -54,7 +54,7 @@ const std::vector<string> &builtinMethodNames(const string &kind) { return metho
 
 // is `name` a method of any built-in container (a property read of anything else is an error)
 bool isMethodName(const string &name) {
-	for (const char *kind : {"string", "range", "list", "set", "tuple", "dict", "file", "vector", "int"}) {
+	for (const char *kind : {"string", "range", "list", "set", "tuple", "dict", "file", "vector", "int", "bytes"}) {
 		auto &n = methodNames(kind);
 		if (std::find(n.begin(), n.end(), name) != n.end())
 			return true;

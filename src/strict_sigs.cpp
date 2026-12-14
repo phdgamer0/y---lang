@@ -46,6 +46,7 @@ TypeP tStr() { static TypeP t = simple(TK::Str); return t; }
 TypeP tBigInt() { static TypeP t = simple(TK::BigInt); return t; }
 TypeP tFixed(const std::string &n) { return simple(TK::Fixed, n.c_str()); }
 TypeP tNone() { static TypeP t = simple(TK::None); return t; }
+TypeP tBytes() { static TypeP t = simple(TK::Bytes); return t; }
 TypeP tRange() { static TypeP t = simple(TK::Range); return t; } // element type unknown (a declared `range`)
 TypeP tRangeOf(TypeP elem) { // S22: element type follows the bounds and step (int, or float when any is float)
 	SType t;
@@ -181,6 +182,7 @@ std::string SType::str() const {
 	case TK::BigInt: return "bigint";
 	case TK::Fixed: return name;
 	case TK::None: return "None";
+	case TK::Bytes: return "bytes";
 	case TK::Range: return args.empty() ? "range" : list("range[");
 	case TK::List: return list("list[");
 	case TK::Set: return list("set[");
@@ -285,6 +287,8 @@ TypeP strictIterElem(TypeP c) {
 		return c->args.empty() ? tUnion({tInt(), tFloat()}) : c->args[0];
 	case TK::Str:
 		return tStr();
+	case TK::Bytes:
+		return tFixed("uint8");
 	case TK::Tuple: {
 		if (c->args.empty())
 			return tInvalid();
@@ -314,7 +318,7 @@ bool strictUnify(TypeP p, TypeP a, Bindings &b) {
 		if (n == "num")
 			return a->isNum();
 		if (n == "sized")
-			return a->k == TK::List || a->k == TK::Set || a->k == TK::Dict || a->k == TK::Tuple || a->k == TK::Str || a->k == TK::Range || a->k == TK::Vector || (a->k == TK::Class && a->name == "file");
+			return a->k == TK::List || a->k == TK::Set || a->k == TK::Dict || a->k == TK::Tuple || a->k == TK::Str || a->k == TK::Range || a->k == TK::Vector || a->k == TK::Bytes || (a->k == TK::Class && a->name == "file");
 		if (n == "iter" || n == "seq") {
 			if (n == "seq" && a->k != TK::List && a->k != TK::Tuple)
 				return false;
@@ -443,6 +447,12 @@ static const char *kRows = R"ROWS(
 .float64(any) -> float64
 .string(any) -> str
 .list(iter[T]) -> list[T]
+.bytes() -> bytes
+.bytes(int) -> bytes
+.bytes(str) -> bytes
+.bytes(bytes) -> bytes
+.bytes(iter[uint8]) -> bytes
+.bytes(iter[int]) -> bytes
 .set(iter[T]) -> set[T]
 .typeof(any) -> str
 .isConst(any) -> bool
@@ -466,6 +476,7 @@ static const char *kRows = R"ROWS(
 .min(iter[float]) -> float
 .min(iter[str]) -> str
 .sum(iter[int]) -> int
+.sum(bytes) -> int
 .sum(iter[float]) -> float
 .abs(int) -> int
 .abs(float) -> float
@@ -835,6 +846,29 @@ num.to_string() -> str
 num.to_string(int) -> str
 
 # ---- range
+# ---- bytes (docs/bytes-type.md): one uint8 per element; stores take a uint8 or a plain int literal
+!bytes.append(uint8) -> self
+!bytes.extend(bytes) -> self
+!bytes.extend(iter[uint8]) -> self
+!bytes.insert(int, uint8) -> self
+!bytes.remove(uint8) -> self
+!bytes.pop() -> uint8
+!bytes.pop(int) -> uint8
+!bytes.clear() -> self
+!bytes.reverse() -> self
+!bytes.reverse(bool) -> self
+!bytes.sort() -> self
+!bytes.sort(bool) -> self
+!bytes.sort(bool, bool) -> self
+bytes.find(uint8) -> int
+bytes.find(bytes) -> int
+bytes.index(uint8) -> int
+bytes.index(bytes) -> int
+bytes.count(uint8) -> int
+bytes.count(bytes) -> int
+bytes.hex() -> str
+bytes.to_str() -> str
+bytes.decode() -> str
 range.min() -> int | float
 range.max() -> int | float
 range.step() -> int
@@ -1004,12 +1038,13 @@ file.eof() -> bool
 file.flush() -> None
 file.read_line() -> str | None
 file.read_line(bool) -> str | None
-file.read_bytes() -> list[int]
-file.read_bytes(int) -> list[int]
+file.read_bytes() -> bytes
+file.read_bytes(int) -> bytes
 file.read_raw() -> str
 file.read_raw(int) -> str
 file.write_bytes(str) -> int
 file.write_bytes(list[int]) -> int
+file.write_bytes(bytes) -> int
 file.truncate() -> None
 file.truncate(int) -> None
 file.is_binary() -> bool
@@ -1158,6 +1193,7 @@ struct RowParser {
 		if (fwFromName(n) != FW_NONE && n != "byte") return tFixed(n);
 		if (n == "None") return tNone();
 		if (n == "range") return tRange();
+		if (n == "bytes") return tBytes();
 		if (n == "any") return tAny("");
 		if (n == "fixed") return tAny("fixed");
 		if (n == "num" || n == "sized" || n == "self") return tAny(n);
@@ -1283,6 +1319,7 @@ struct Tables {
 		else if (sc.compare(0, 3, "set") == 0) add("set", raw);
 		else if (sc == "num" || sc == "int" || sc == "float" || sc == "bigint") add("num", raw);
 		else if (sc == "range") add("range", raw);
+		else if (sc == "bytes") add("bytes", raw);
 		else if (sc == "fixed") add("fixed", raw);
 		else if (sc.compare(0, 6, "vector") == 0) add("vector", raw);
 		else if (strictOpaqueClass(sc)) add(sc, raw);
@@ -1322,6 +1359,7 @@ std::string strictScopeKey(TypeP t) {
 	case TK::Float:
 	case TK::BigInt: return "num";
 	case TK::Range: return "range";
+	case TK::Bytes: return "bytes";
 	case TK::Fixed: return "fixed";
 	case TK::Vector: return "vector";
 	case TK::Class: return strictOpaqueClass(t->name) ? t->name : "";
@@ -1342,7 +1380,7 @@ std::vector<std::string> strictUncoveredMethods(const std::vector<std::string> &
 }
 std::vector<std::string> strictMethodSignatureNames() {
 	std::vector<std::string> r;
-	for (const char *k : {"str", "list", "tuple", "set", "dict", "num", "range"})
+	for (const char *k : {"str", "list", "tuple", "set", "dict", "num", "range", "bytes"})
 		for (auto &n : strictRowNames(k))
 			r.push_back(std::string(k) + " " + n);
 	return r;

@@ -796,6 +796,11 @@ template <class T, class = std::enable_if_t<fx::is_lx<T>>> inline void read_back
 	dst = std::move(r);
 }
 V binop(int tok, const V &a, const V &b, int line, int col);
+// `bytes` (docs/bytes-type.md): the VM's own BytesObject held as a ys::V; only operations that never change it are emitted (a program that changes one is refused)
+V vm_index(const V &base, const V &idx, int line, int col);									 // base[i]: a uint8 (as a V)
+V vm_slice(const V &base, const V &lo, const V &hi, const V &step, int line, int col); // base[lo:hi:step]; None for a missing part
+bool vm_ord(int mode, const V &a, const V &b);													 // < <= > >= on two bytes (0 1 2 3)
+bool vm_streq(const V &a, const V &b);																 // ===
 // LT3: a vector value (the VM's own VectorObject, held as a ys::V). A bind copies the object, as the VM's `let` / parameter / assignment do: the C++ copy of a Vec is a new VectorObject
 V vec_dup(const V &v);
 struct Vec {

@@ -807,6 +807,20 @@ V binop(int tok, const V &a, const V &b, int line, int col) {
 	return mk(valBin(static_cast<TokenType>(tok), *vp(a), *vp(b), line, col));
 }
 
+V vm_index(const V &base, const V &idx, int line, int col) {
+	GUARD(line, col, return mk(indexValue(*vp(base), *vp(idx), line, col)););
+	return V();
+}
+V vm_slice(const V &base, const V &lo, const V &hi, const V &step, int line, int col) {
+	GUARD(line, col, return mk(indexValue(*vp(base), Value::Slice(*vp(lo), *vp(hi), *vp(step)), line, col)););
+	return V();
+}
+bool vm_ord(int mode, const V &a, const V &b) {
+	const auto &x = bytesOf(*vp(a)), &y = bytesOf(*vp(b));
+	return mode == 0 ? x < y : mode == 1 ? !(y < x) : mode == 2 ? y < x : !(x < y);
+}
+bool vm_streq(const V &a, const V &b) { return vp(a)->strictEquals(*vp(b)); }
+
 // ------------------------------------------------------------------------------------------------ vectors (LT3)
 V vec_dup(const V &v) { return mk(shallowCopy(*vp(v))); }
 Vec vec_new(const std::vector<V> &elems) {

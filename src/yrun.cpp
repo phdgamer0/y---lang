@@ -382,7 +382,7 @@ int main(int argc, char *argv[]) {
 			return 0;
 		}
 		if (scriptArgs.empty() && arg == "--dump-methods") { // undocumented: every built-in method name, one "kind name" per line (strict signature coverage)
-			for (const char *k : {"string", "list", "set", "tuple", "dict", "range", "int", "vector", "file"})
+			for (const char *k : {"string", "list", "set", "tuple", "dict", "range", "int", "vector", "file", "bytes"})
 				for (auto &nm : builtinMethodNames(k))
 					std::cout << k << " " << nm << "\n";
 			return 0;
@@ -1094,7 +1094,7 @@ void ymm_highlighter(std::string const &input, replxx::Replxx::colors_t &colors)
 				break;
 			case TokenType::IDENTIFIER: {
 				const string &lex = token.value;
-				if (lex == "int" || lex == "float" || lex == "string" || lex == "bool" || lex == "list" || lex == "set" || lex == "dict" || lex == "tuple" || lex == "vector" || lex == "range") {
+				if (lex == "int" || lex == "float" || lex == "string" || lex == "bool" || lex == "list" || lex == "set" || lex == "dict" || lex == "tuple" || lex == "vector" || lex == "range" || lex == "bytes") {
 					c = replxx::Replxx::Color::CYAN;
 				} else if (!lex.empty() && std::isupper(lex[0])) {
 					c = replxx::Replxx::Color::YELLOW;

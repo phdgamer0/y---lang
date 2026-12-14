@@ -988,6 +988,7 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 
 Value VM::prepareIterable(Value collection, int line, int col) {
 		if (collection.type == ValueType::LIST ||
+			 collection.type == ValueType::BYTES ||
 			 collection.type == ValueType::SET ||
 			 collection.type == ValueType::TUPLE ||
 			 collection.type == ValueType::STRING ||
@@ -1259,6 +1260,8 @@ bool lessValue(const Value &a, const Value &b, const std::shared_ptr<Env> &globa
 			return lessValue(mag1, mag2, globals, methodResolver, importResolver);
 		}
 	}
+	case ValueType::BYTES:
+		return bytesOf(a) < bytesOf(b); // byte by byte, a prefix is smaller
 	case ValueType::LIST: {
 		auto *l1 = static_cast<ListObject *>(a.ref.get());
 		auto *l2 = static_cast<ListObject *>(b.ref.get());
@@ -1281,6 +1284,7 @@ static std::string opTypeName(const Value &v) {
 	case ValueType::BOOL: return "bool()";
 	case ValueType::STRING: return "string()";
 	case ValueType::LIST: return "list()";
+	case ValueType::BYTES: return "bytes()";
 	case ValueType::DICT: return "dict()";
 	case ValueType::SET: return "set()";
 	case ValueType::TUPLE: return "tuple()";
@@ -1517,6 +1521,11 @@ Value EvaluateConstBinary(TokenType op, const Value &a0, const Value &b0) {
 			out.insert(out.end(), y.begin(), y.end());
 			return Value::Tuple(out);
 		}
+		if (a.type == ValueType::BYTES && b.type == ValueType::BYTES) {
+			std::vector<uint8_t> out(bytesOf(a));
+			out.insert(out.end(), bytesOf(b).begin(), bytesOf(b).end());
+			return Value::Bytes(std::move(out));
+		}
 		if (a.type == ValueType::LIST && b.type == ValueType::LIST) {
 			// new list; elements are shared like any other list copy
 			const auto &x = static_cast<ListObject *>(a.ref.get())->elements;
@@ -1657,6 +1666,19 @@ Value EvaluateConstBinary(TokenType op, const Value &a0, const Value &b0) {
 		}
 		throwOperandError("/", a, b);
 	} else if (op == TokenType::STAR) {
+		if ((a.type == ValueType::BYTES && b.type == ValueType::INT) || (a.type == ValueType::INT && b.type == ValueType::BYTES)) {
+			const auto &src = bytesOf(a.type == ValueType::BYTES ? a : b);
+			long long count = a.type == ValueType::BYTES ? b.iVal : a.iVal;
+			std::vector<uint8_t> res;
+			if (count > 0) {
+				if ((unsigned long long)src.size() * (unsigned long long)count > 500000000ULL)
+					throw MemoryError("bytes repetition too large", 0, 0);
+				res.reserve(src.size() * count);
+				for (long long i = 0; i < count; i++)
+					res.insert(res.end(), src.begin(), src.end());
+			}
+			return Value::Bytes(std::move(res));
+		}
 		if (a.type == ValueType::STRING && b.type == ValueType::INT) {
 			std::string res = "";
 			std::string base = a.asString();
@@ -1957,7 +1979,7 @@ Value indexValue(Value base, const Value &index0, int line, int col) {
 			throw RuntimeError("Dead-end reference", line, col);
 		base = *(base.get_ptr_safe());
 	}
-	if (index.type == ValueType::RANGE && (base.type == ValueType::LIST || base.type == ValueType::TUPLE || base.type == ValueType::VECTOR || base.type == ValueType::STRING)) {
+	if (index.type == ValueType::RANGE && (base.type == ValueType::LIST || base.type == ValueType::BYTES || base.type == ValueType::TUPLE || base.type == ValueType::VECTOR || base.type == ValueType::STRING)) {
 		// a range index slices like a[lo:hi:step]; an inclusive end becomes hi + 1
 		auto *r = static_cast<RangeObject *>(index.ref.get());
 		if (!r->isFloat && !r->isValid && r->step <= 0) // an empty range selects nothing, like an empty slice
@@ -2031,6 +2053,23 @@ Value indexValue(Value base, const Value &index0, int line, int col) {
 		return result;
 	};
 		switch (base.type) {
+		case ValueType::BYTES: {
+			const auto &d = bytesOf(base);
+			if (index.type == ValueType::SLICE) {
+				std::vector<uint8_t> out;
+				for (long long i : getSliceIndices(d.size()))
+					out.push_back(d[i]);
+				return Value::Bytes(std::move(out));
+			}
+			if (!index.isNumber() || index.type == ValueType::FLOAT || index.type == ValueType::BOOL)
+				throw TypeError("Bytes index must be int or slice", line, col);
+			long long idx = index.asInt();
+			if (idx < 0)
+				idx += d.size();
+			if (idx < 0 || idx >= (long long)d.size())
+				throw IndexError("Bytes index out of range", line, col);
+			return Value::Fixed(FW_U8, d[idx]);
+		}
 		case ValueType::LIST: {
 			auto *list = static_cast<ListObject *>(base.ref.get());
 			if (index.type == ValueType::SLICE) {

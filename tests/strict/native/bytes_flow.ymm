@@ -1,0 +1,34 @@
+#mode=strict
+~ bytes in the native backend: a boxed value that is shared, copied, referenced, passed and returned; no operation changes the object, so sharing is not visible
+let G: bytes := bytes([9, 8])
+define function grow(@target: bytes, const extra: bytes) -> None: {
+   target = target + extra
+}
+define function first(const data: bytes) -> uint8: {
+   return data[0]
+}
+define function build(n: int) -> bytes: {
+   return bytes(n) * 2
+}
+define function main() -> None: {
+   let b: bytes := bytes([3, 1, 2])
+   let c: bytes := b
+   let d: bytes := $b
+   c = c + bytes([7])
+   println(b, c, d)
+   let r := @b
+   r = r + bytes([5, 5])
+   println(b, r, length(b))
+   grow(b, bytes("a"))
+   println(b, G, first(b), first(G), build(2))
+   println(sorted(b), f"{b} has {length(b)}")
+   let f := define lambda function(const x: bytes) -> int: { return length(x) }
+   println(f(b), f(G), G[1:], G * 2)
+   if length(b) > 2: { println("long", b[1:]) }
+   G = bytes()
+   println(G, length(G), typeof(G))
+   try: { println(b[99]) } catch IndexError as e do: { println(e.message) }
+   try: { println(bytes(-1)) } catch ValueError as e do: { println(e.message) }
+   try: { println(bytes([1, 300])) } catch OverflowError as e do: { println(e.message) }
+   try: { println(bytes([255, 255]).to_str()) } catch ValueError as e do: { println(e.message) }
+}

@@ -23,6 +23,7 @@ static bool typeofKind(const std::string &s, std::function<bool(TypeP)> &pick) {
 	if (s == "tuple") return k({TK::Tuple});
 	if (s == "vector") return k({TK::Vector});
 	if (s == "range") return k({TK::Range});
+	if (s == "bytes") return k({TK::Bytes});
 	if (s == "None") return k({TK::None});
 	return false;
 }
@@ -62,6 +63,7 @@ bool strictTestParse(Expr *c, StrictTest &t) {
 			case TK::Tuple: return nn == "tuple";
 			case TK::Vector: return nn == "vector";
 			case TK::Range: return nn == "range";
+			case TK::Bytes: return nn == "bytes";
 			case TK::Fixed: return fwFromName(nn) != FW_NONE && fwName(fwFromName(nn)) == a->name;
 			default: return false;
 			}

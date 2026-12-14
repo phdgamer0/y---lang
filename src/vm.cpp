@@ -86,7 +86,7 @@ static LangError noAttribute(const string &what, const string &name, ClassObject
 static Value freshConstant(const Value &c) {
 	switch (c.type) {
 	case ValueType::LIST: case ValueType::DICT: case ValueType::SET:
-	case ValueType::TUPLE: case ValueType::VECTOR:
+	case ValueType::TUPLE: case ValueType::VECTOR: case ValueType::BYTES:
 		return deepCopy(c);
 	default:
 		return c;
@@ -1302,7 +1302,7 @@ void VM::run(Chunk &chunk) {
 								if (!foundItem && (obj.type == ValueType::FUNCTION || obj.type == ValueType::NATIVE_FUNCTION || obj.type == ValueType::OVERLOAD ||
 														  ((obj.type == ValueType::LIST || obj.type == ValueType::TUPLE || obj.type == ValueType::SET ||
 															 obj.type == ValueType::DICT || obj.type == ValueType::STRING || obj.type == ValueType::RANGE ||
-															 obj.type == ValueType::FILE || obj.type == ValueType::VECTOR) &&
+															 obj.type == ValueType::FILE || obj.type == ValueType::VECTOR || obj.type == ValueType::BYTES) &&
 															!isMethodName(name))))
 									throw AttributeError(string(obj.type == ValueType::OVERLOAD ? "function" : typeName(obj.type)) + "() has no attribute '" + name + "'", line, col)
 										.help("methods are called with parentheses, e.g. xs.sort()");
@@ -2719,6 +2719,18 @@ void VM::run(Chunk &chunk) {
 									}
 								}
 								stack.push_back(Value::List(res));
+							} else if ((a.type == ValueType::BYTES && b.type == ValueType::INT) || (a.type == ValueType::INT && b.type == ValueType::BYTES)) {
+								const auto &src = bytesOf(a.type == ValueType::BYTES ? a : b);
+								long long count = a.type == ValueType::BYTES ? b.iVal : a.iVal;
+								std::vector<uint8_t> res;
+								if (count > 0) {
+									if ((unsigned long long)src.size() * (unsigned long long)count > 500000000ULL)
+										throw MemoryError("bytes repetition too large", line, col);
+									res.reserve(src.size() * count);
+									for (long long i = 0; i < count; i++)
+										res.insert(res.end(), src.begin(), src.end());
+								}
+								stack.push_back(Value::Bytes(std::move(res)));
 							} else if ((a.type == ValueType::FLOAT && b.type == ValueType::BIGINT) ||
 										  (a.type == ValueType::BIGINT && b.type == ValueType::FLOAT)) {
 								Value fVal = (a.type == ValueType::FLOAT) ? a : b;
@@ -3313,6 +3325,8 @@ void VM::run(Chunk &chunk) {
 								if (lhs.type == ValueType::STRING) {
 									found = rhs.asString().find(lhs.asString()) != string::npos;
 								}
+							} else if (rhs.type == ValueType::BYTES) {
+								found = bytesHas(rhs, lhs);
 							} else if (rhs.type == ValueType::LIST) {
 								auto *list = static_cast<ListObject *>(rhs.ref.get());
 								for (const auto &item : list->elements) {
@@ -3376,6 +3390,8 @@ void VM::run(Chunk &chunk) {
 								if (lhs.type == ValueType::STRING) {
 									found = rhs.asString().find(lhs.asString()) != string::npos;
 								}
+							} else if (rhs.type == ValueType::BYTES) {
+								found = bytesHas(rhs, lhs);
 							} else if (rhs.type == ValueType::LIST) {
 								auto *list = static_cast<ListObject *>(rhs.ref.get());
 								for (const auto &item : list->elements) {
@@ -3895,7 +3911,7 @@ void VM::run(Chunk &chunk) {
 							int stackPos = stack.size() - 1 - count + i;
 							Value &stream = stack[stackPos];
 							std::shared_ptr<HeapObject> owner = stream.ref;
-							if ((refMask & (1u << i)) && (stream.type == ValueType::STRING || stream.type == ValueType::RANGE || stream.type == ValueType::SET)) // there is no stored element to write to: the write would be silently lost
+							if ((refMask & (1u << i)) && (stream.type == ValueType::STRING || stream.type == ValueType::RANGE || stream.type == ValueType::SET || stream.type == ValueType::BYTES)) // there is no stored element to write to: the write would be silently lost
 								throw TypeError(std::string("Cannot loop by reference over a ") + typeName(stream.type) + "(): its items are not stored places", line, col)
 									.help("loop without @, or loop over a list");
 							if (stream.type == ValueType::LIST) {
@@ -3929,6 +3945,13 @@ void VM::run(Chunk &chunk) {
 									break;
 								}
 								nextValues.push_back(list->elements[stepCount]); // a snapshot: nothing to refer back to
+							} else if (stream.type == ValueType::BYTES) {
+								const auto &d = bytesOf(stream);
+								if (stepCount >= (long long)d.size()) {
+									valid = false;
+									break;
+								}
+								nextValues.push_back(Value::Fixed(FW_U8, d[stepCount]));
 							} else if (stream.type == ValueType::STRING) {
 								const string &s = stream.asString(); // no copy per step: `for ch in s` must not be quadratic
 								if (stepCount >= (long long)s.length()) {
@@ -4391,6 +4414,59 @@ void VM::run(Chunk &chunk) {
 								checkElementWrite(base, val, line, col);
 								checkRefLoop(val, &list->elements[idx], line, col);
 								list->elements[idx] = val;
+							} else if (base.type == ValueType::BYTES) {
+								auto &d = bytesOf(base);
+								if (index.type == ValueType::RANGE) { // xs[a..b] = v is xs[a:b] = v, as for a list
+									auto *r = static_cast<RangeObject *>(index.ref.get());
+									if (r->isFloat || (r->isValid && r->step <= 0))
+										throw IndexError("A range used as an index must be a non-empty integer range with a positive step", line, col);
+									long long lo = (long long)r->start + (r->startInclusive ? 0 : (long long)r->step);
+									Value hiV = Value::Int((long long)r->end + (r->endInclusive ? 1 : 0));
+									if (r->endInclusive && r->end == -1)
+										hiV = Value::None();
+									index = Value::Slice(Value::Int(lo), hiV, Value::Int((long long)(r->step > 0 ? r->step : 1)));
+								}
+								if (index.type == ValueType::SLICE) { // xs[a:b] = bytes / list of ints (steps other than 1 are not supported)
+									auto *sl = static_cast<SliceObject *>(index.ref.get());
+									if (sl->step.type == ValueType::INT && sl->step.asInt() != 1)
+										throw ValueError("Slice assignment does not support a step", line, col);
+									if (val.type != ValueType::BYTES && val.type != ValueType::LIST && val.type != ValueType::TUPLE)
+										throw TypeError("Slice assignment needs a bytes, list or tuple", line, col);
+									std::vector<uint8_t> repl;
+									try {
+										repl = bytesFromIterable(val);
+									} catch (LangError &e) {
+										if (e.line == 0)
+											e.line = line, e.col = col;
+										throw;
+									}
+									long long len = (long long)d.size();
+									long long a = sl->start.type == ValueType::INT ? sl->start.asInt() : 0;
+									long long b = sl->end.type == ValueType::INT ? sl->end.asInt() : len;
+									if (a < 0)
+										a += len;
+									if (b < 0)
+										b += len;
+									a = std::max(0LL, std::min(a, len));
+									b = std::max(a, std::min(b, len));
+									d.erase(d.begin() + a, d.begin() + b);
+									d.insert(d.begin() + a, repl.begin(), repl.end());
+								} else {
+									if (!index.isNumber() || index.type == ValueType::FLOAT || index.type == ValueType::BOOL)
+										throw TypeError("Bytes index must be a number", line, col);
+									long long idx = index.asInt();
+									if (idx < 0)
+										idx += d.size();
+									if (idx < 0 || idx >= (long long)d.size())
+										throw IndexError("Bytes assignment index out of range", line, col);
+									try {
+										d[idx] = bytesElemOf(val);
+									} catch (LangError &e) {
+										if (e.line == 0)
+											e.line = line, e.col = col;
+										throw;
+									}
+								}
 							} else if (base.type == ValueType::DICT) {
 								auto *dict = static_cast<DictObject *>(base.ref.get());
 								if (index.type == ValueType::LIST ||

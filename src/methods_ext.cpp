@@ -144,6 +144,11 @@ bool iterToVec(const Value &v, vector<Value> &out) {
 	switch (v.type) {
 	case ValueType::LIST: out = static_cast<ListObject *>(v.ref.get())->elements; return true;
 	case ValueType::TUPLE: out = static_cast<TupleObject *>(v.ref.get())->elements; return true;
+	case ValueType::BYTES:
+		out.clear();
+		for (uint8_t b : bytesOf(v))
+			out.push_back(Value::Fixed(FW_U8, b));
+		return true;
 	case ValueType::VECTOR: out = static_cast<VectorObject *>(v.ref.get())->elements; return true;
 	case ValueType::SET: {
 		auto &s = static_cast<SetObject *>(v.ref.get())->elements;
@@ -215,6 +220,7 @@ bool extDispatch(Interpreter &in, MethodCallExpr *m, Value &target, bool cv, Val
 	case ValueType::DICT: t = &extDictTable(); break;
 	case ValueType::SET: t = &extSetTable(); break;
 	case ValueType::FILE: t = &extFileTable(); break;
+	case ValueType::BYTES: t = &extBytesTable(); break;
 	case ValueType::INT:
 	case ValueType::BIGINT:
 	case ValueType::FLOAT: t = &extNumberTable(); break;
@@ -260,7 +266,7 @@ const vector<string> &extMethodNames(const string &kind) {
 	auto it = cache.find(kind);
 	if (it != cache.end())
 		return it->second;
-	const XTable *t = kind == "list" ? &extListTable() : kind == "tuple" ? &extTupleTable() : kind == "string" ? &extStringTable() : kind == "dict" ? &extDictTable() : kind == "set" ? &extSetTable() : kind == "int" ? &extNumberTable() : kind == "file" ? &extFileTable() : nullptr;
+	const XTable *t = kind == "list" ? &extListTable() : kind == "tuple" ? &extTupleTable() : kind == "string" ? &extStringTable() : kind == "dict" ? &extDictTable() : kind == "set" ? &extSetTable() : kind == "int" ? &extNumberTable() : kind == "file" ? &extFileTable() : kind == "bytes" ? &extBytesTable() : nullptr;
 	vector<string> names;
 	if (t)
 		for (auto &p : *t)

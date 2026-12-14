@@ -658,7 +658,7 @@ Value handleMethod(XCtx &x) {
 			line += "\n";
 		return Value::String(line);
 	}
-	if (name == "read_bytes" || name == "read_raw") { // n bytes (fewer at the end of the file) as a list of ints, or (ReadRaw) as a string of raw bytes: 30 times faster and 16 times smaller; no argument: the rest of the file
+	if (name == "read_bytes" || name == "read_raw") { // n bytes (fewer at the end of the file) as a bytes (one byte per element), or (ReadRaw) as a string of raw bytes; no argument: the rest of the file
 		g.argc(0, 1);
 		needRead();
 		long long left = 0;
@@ -670,27 +670,23 @@ Value handleMethod(XCtx &x) {
 			throw ValueError(g.who + " needs a count of 0 or more, got " + std::to_string(n), g.l, g.c);
 		if (n > left)
 			n = left;
-		if (name == "read_bytes")
-			x.sizeCap(n, sizeof(Value));
 		string buf((size_t)n, '\0');
 		f->stream.read(&buf[0], n);
 		buf.resize((size_t)f->stream.gcount());
 		f->stream.clear();
 		if (name == "read_raw")
 			return Value::String(buf);
-		vector<Value> bytes;
-		bytes.reserve(buf.size());
-		for (unsigned char ch : buf)
-			bytes.push_back(Value::Int(ch));
-		return Value::List(bytes);
+		return Value::Bytes(std::vector<uint8_t>(buf.begin(), buf.end()));
 	}
-	if (name == "write_bytes") { // a list or tuple of ints 0..255, or a string (its bytes); returns how many bytes it wrote
+	if (name == "write_bytes") { // a bytes, a list or tuple of ints 0..255, or a string (its bytes); returns how many bytes it wrote
 		g.argc(1, 1);
 		needWrite();
 		string buf;
 		const Value &d = g.a[0];
 		if (d.type == ValueType::STRING)
 			buf = d.asString();
+		else if (d.type == ValueType::BYTES)
+			buf.assign(bytesOf(d).begin(), bytesOf(d).end());
 		else if (d.type == ValueType::LIST || d.type == ValueType::TUPLE) {
 			const auto &el = d.type == ValueType::LIST ? static_cast<ListObject *>(d.ref.get())->elements : static_cast<TupleObject *>(d.ref.get())->elements;
 			buf.reserve(el.size());
@@ -702,7 +698,7 @@ Value handleMethod(XCtx &x) {
 				buf.push_back((char)(unsigned char)e.iVal);
 			}
 		} else
-			throw TypeError("file.write_bytes() needs a list of ints or a string, got " + nativeTypeName(d), g.l, g.c);
+			throw TypeError("file.write_bytes() needs a bytes, a list of ints or a string, got " + nativeTypeName(d), g.l, g.c);
 		if (f->append) {
 			f->stream.seekp(0, std::ios::end);
 		}

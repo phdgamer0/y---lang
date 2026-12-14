@@ -8,7 +8,7 @@
 
 namespace ylang_tt {
 inline bool isTypeName(const std::string &n) {
-	static const char *names[] = {"int", "float", "str", "string", "bool", "bigint", "list", "dict", "set", "tuple", "vector", "range", "int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64", "byte", "float32", "float64"};
+	static const char *names[] = {"int", "float", "str", "string", "bool", "bigint", "list", "dict", "set", "tuple", "vector", "range", "bytes", "int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64", "byte", "float32", "float64"};
 	for (auto *s : names)
 		if (n == s)
 			return true;
@@ -32,6 +32,7 @@ inline bool valueIsType(const Value &v0, const std::string &tag) {
 	case ValueType::TUPLE: r = !std::strcmp(t, "tuple"); break;
 	case ValueType::VECTOR: r = !std::strcmp(t, "vector"); break;
 	case ValueType::RANGE: r = !std::strcmp(t, "range"); break;
+	case ValueType::BYTES: r = !std::strcmp(t, "bytes"); break;
 	case ValueType::FIXED: r = fwFromName(t) == fwKind(v); break;
 	default: break;
 	}

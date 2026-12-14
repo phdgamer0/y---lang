@@ -170,7 +170,8 @@ enum class ValueType {
 	ERROR,
 	CLASS,
 	INSTANCE,
-	FIXED // int8..uint64, float32, float64: inline scalar, kind in Value::fw (appended last: nothing orders by tag)
+	FIXED, // int8..uint64, float32, float64: inline scalar, kind in Value::fw (appended last: nothing orders by tag)
+	BYTES // packed mutable byte array: one uint8 per element (BytesObject)
 };
 enum class CopyMode { SHALLOW,
 	DEEP,
