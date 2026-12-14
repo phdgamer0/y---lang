@@ -181,6 +181,7 @@ struct CaptureSpec {
 	string name; // empty for `*`
 	CopyMode mode = CopyMode::SHALLOW; // REF `@`, DEEP `$`, plain: shallow copy
 	bool wildcard = false; // `*`, `@*`, `$*`: every name the body uses from the enclosing and global scope
+	bool isConst = false; // `@const a`: a reference the closure may read (it sees later changes) but never write
 	int line = 0, col = 0;
 };
 struct LambdaExpr : Expr {

@@ -2,6 +2,7 @@
 #include <cstdlib>
 #include <functional>
 #include "ylang/compiler.hpp"
+#include "capture_check.hpp"
 #include "ylang/vm.hpp"
 #include "ylang/diagnostics.hpp"
 #include "ylang/type_test.hpp"
@@ -3117,6 +3118,12 @@ vector<CaptureSpec> ByteCodeCompiler::resolveCaptures(const vector<CaptureSpec> 
 	}
 	if (out.size() > 120)
 		throw SyntaxError("A closure captures at most 120 variables", line, col);
+	for (auto &c : out)
+		if (c.isConst) {
+			auto hit = capchk::firstWrite(body, c.name);
+			if (hit.found)
+				throw SyntaxError("'" + c.name + "' is captured with `@const`: the closure may read it but not change it (" + hit.what + "); capture it with `@" + c.name + "` to write it", hit.line ? hit.line : c.line, hit.col ? hit.col : c.col);
+		}
 	return out;
 }
 

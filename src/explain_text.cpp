@@ -2904,6 +2904,30 @@ that is not known to be read-only counts as a write too.
 
 False alarm: The check works without types. A name that starts with `_` is never reported.
 )TXT"},
+		{"unmutated-ref-capture", R"TXT(A closure captures a variable by reference (`<<@a>>`), which lets it change the variable,
+but its body never does. `<<@const a>>` says what it really does: the closure sees every later change
+of the outer variable, and the compiler refuses a write to it inside the closure.
+
+Example:
+    define function main(): {
+        let total = 10
+        let show = define lambda function<<@total>>() -> None: { println(total) }
+        total = 20
+        show()
+    }
+
+ymm says: 'total' is captured by reference but the closure never changes it
+
+How to fix:
+Capture it with `@const` (`ymm fix file.ymm` applies it):
+    define lambda function<<@const total>>() -> None: { println(total) }
+The check is conservative: a name that the body assigns, increments, indexes for a write, passes on
+as `@x` or to user code, or calls a method that is not known to be read-only on counts as changed.
+It looks at explicit `@a` items only, not at `@*`.
+In a `#mode=strict` file, and under `--release`, this is an error; elsewhere a warning.
+
+False alarm: none known; write `@a` only when the body writes `a`.
+)TXT"},
 		{"removed-file-name", R"TXT(FileStream and its file handles used to have PascalCase names. They were renamed to
 snake_case like every other library name, and the old names were removed (no aliases):
 

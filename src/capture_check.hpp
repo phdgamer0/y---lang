@@ -1,0 +1,61 @@
+// `<<@const a>>`: a closure may read the captured variable but never write it. The compiler, the strict checker and both native emitters
+// share this walk. It finds the writes that are certain (an assignment, `++`, a known mutating method, `@a` passed on, ...);
+// the unmutated-`@a` lint (src/linter.cpp) is the opposite question and is conservative the other way.
+#ifndef YLANG_CAPTURE_CHECK_HPP
+#define YLANG_CAPTURE_CHECK_HPP
+#include "strict_walk.hpp"
+#include <set>
+#include <string>
+namespace capchk {
+struct Hit {
+	int line = 0, col = 0;
+	std::string what;
+	bool found = false;
+};
+inline const std::set<std::string> &mutatingMethods() {
+	static const std::set<std::string> s = {"append", "push", "pop", "insert", "remove", "clear", "sort", "reverse", "extend", "add", "discard", "update", "shuffle",
+		"push_back", "push_front", "pop_back", "pop_front", "setdefault", "popitem", "fill", "swap", "resize", "truncate", "remove_at", "write", "seek", "close"};
+	return s;
+}
+inline Expr *rootVar(Expr *e) {
+	while (e && (e->type == ExprType::INDEX || e->type == ExprType::GET || e->type == ExprType::OWNERSHIP))
+		e = e->type == ExprType::INDEX ? static_cast<IndexExpr *>(e)->base : e->type == ExprType::GET ? static_cast<GetExpr *>(e)->object : static_cast<OwnershipExpr *>(e)->expr;
+	return e && e->type == ExprType::VAR ? e : nullptr;
+}
+inline bool isName(Expr *e, const std::string &n) {
+	Expr *r = rootVar(e);
+	return r && static_cast<VarExpr *>(r)->name == n;
+}
+// the first certain write to `name` in `body` (not looking into a closure's own body, except for its `@name` capture)
+inline Hit firstWrite(const std::vector<Stmt *> &body, const std::string &name) {
+	Hit h;
+	auto set = [&](int line, int col, const std::string &what) {
+		if (!h.found) h = Hit{line, col, what, true};
+	};
+	sw::visitStmts(body, [&](Stmt *s) {
+		if (s->type == StmtType::ASSIGN && isName(static_cast<AssignStmt *>(s)->target, name)) set(s->line, s->col, "an assignment");
+		else if (s->type == StmtType::MULTI_ASSIGN) { for (auto *t : static_cast<MultiAssignStmt *>(s)->targets) if (isName(t, name)) set(s->line, s->col, "an assignment"); }
+		else if (s->type == StmtType::DELETE && isName(static_cast<DeleteStmt *>(s)->target, name)) set(s->line, s->col, "`delete`");
+		else if (s->type == StmtType::FOR_EACH) {
+			auto *f = static_cast<ForEachStmt *>(s);
+			for (size_t k = 0; k < f->collections.size(); k++)
+				if (isName(f->collections[k], name))
+					for (size_t v = 0; v < f->loopVars.size(); v++)
+						if (v < f->isRef.size() && f->isRef[v] && !(v < f->isConst.size() && f->isConst[v])) set(s->line, s->col, "a `for @` loop over it");
+		}
+	}, [&](Expr *x) {
+		if (x->type == ExprType::INC_DEC && isName(static_cast<IncDecExpr *>(x)->expr, name)) set(x->line, x->col, "`++` / `--`");
+		else if (x->type == ExprType::METHOD_CALL) {
+			auto *m = static_cast<MethodCallExpr *>(x);
+			if (isName(m->object, name) && mutatingMethods().count(m->method)) set(x->line, x->col, "the method `" + m->method + "`");
+		} else if (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF && isName(static_cast<OwnershipExpr *>(x)->expr, name))
+			set(x->line, x->col, "`@" + name + "` (a reference)");
+		else if (x->type == ExprType::LAMBDA) {
+			for (auto &c : static_cast<LambdaExpr *>(x)->captures)
+				if (c.mode == CopyMode::REF && !c.isConst && (c.wildcard || c.name == name)) set(x->line, x->col, "a closure that captures it with `@`");
+		}
+	});
+	return h;
+}
+}
+#endif

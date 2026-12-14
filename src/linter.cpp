@@ -1608,6 +1608,7 @@ struct ConstLint {
 		}
 		case ExprType::LAMBDA: {
 			auto *l = static_cast<LambdaExpr *>(e);
+			captureLint(l->captures, l->params, l->body);
 			scopes.emplace_back();
 			for (auto &p : l->params) {
 				D *d = declare(p.name, 0, 0, 1);
@@ -1881,7 +1882,48 @@ struct ConstLint {
 			break;
 		}
 	}
+	// `<<@a>>` that the body never changes: `<<@const a>>` says what the closure does (an error in strict mode and under --release, see yrun.cpp).
+	// The body is walked once more with the captured names as variables; whatever the walk reports about the body's own locals is dropped.
+	void captureLint(std::vector<CaptureSpec> &caps, const std::vector<ParamSpec> &params, const std::vector<Stmt *> &body) {
+		bool any = false;
+		for (auto &c : caps)
+			any |= c.mode == CopyMode::REF && !c.isConst && !c.wildcard;
+		if (!any)
+			return;
+		size_t keep = out.size();
+		scopes.emplace_back();
+		std::vector<std::pair<const CaptureSpec *, D *>> ds;
+		for (auto &c : caps)
+			if (!c.wildcard) {
+				D *d = declare(c.name, 0, 0, 0);
+				if (d && (c.mode != CopyMode::REF || c.isConst))
+					d->written = true;
+				else if (d)
+					ds.push_back({&c, d});
+			}
+		for (auto &p : params)
+			if (D *d = declare(p.name, 0, 0, 1))
+				d->written = true;
+		block(body);
+		scopes.pop_back();
+		out.erase(out.begin() + keep, out.end());
+		for (auto &cd : ds)
+			if (!cd.second->written) {
+				Diagnostic g;
+				g.severity = Severity::Warning;
+				g.kind = "unmutated-ref-capture";
+				g.title = "'" + cd.first->name + "' is captured by reference but the closure never changes it";
+				g.line = cd.first->line;
+				g.col = cd.first->col;
+				g.focus = cd.first->name;
+				g.label = "only read in the body";
+				g.helps.push_back("capture it with `@const " + cd.first->name + "`: it still sees later changes of the outer variable, and the compiler refuses a write");
+				g.fixes.push_back({cd.first->line, cd.first->col, "@" + cd.first->name, "@const " + cd.first->name, "capture it read-only: `@const " + cd.first->name + "`"});
+				out.push_back(std::move(g));
+			}
+	}
 	void func(FuncStmt *f) {
+		captureLint(f->captures, f->params, f->body);
 		for (auto &c : f->captures) // an `@` capture lets the function change the name
 			if (c.mode == CopyMode::REF) {
 				if (!c.wildcard)

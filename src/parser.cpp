@@ -776,11 +776,15 @@ bool Parser::parseCaptureList(vector<CaptureSpec> &out) {
 			CaptureSpec c;
 			c.line = peek().line;
 			c.col = peek().col;
-			if (match(TokenType::AT))
+			if (match(TokenType::AT)) {
 				c.mode = CopyMode::REF;
-			else if (match(TokenType::DOLLAR))
+				if (match(TokenType::CONST))
+					c.isConst = true;
+			} else if (match(TokenType::DOLLAR))
 				c.mode = CopyMode::DEEP;
 			if (match(TokenType::STAR)) {
+				if (c.isConst)
+					throw SyntaxError("`@const` names one variable: write `<<@const a, @const b>>`", c.line, c.col);
 				if (wildcard)
 					throw SyntaxError("A capture list has one wildcard (`*`, `@*` or `$*`)", c.line, c.col);
 				c.wildcard = wildcard = true;
@@ -942,7 +946,12 @@ Expr *Parser::parsePrimary() {
 			lam->hasCaptures = hasCaptures;
 			lam->returnSpec = returnSpec;
 			lam->retWritten = retWritten;
-			return setPos(lam, startTok);
+			setPos(lam, startTok);
+			if (peek().type == TokenType::LPAREN && peek().line == tokens[pos - 1].line) { // `define lambda function(...): {...}(5)`: called right away
+				expr = lam;
+				goto postfix;
+			}
+			return lam;
 		}
 		if (match(TokenType::OMIT)) {
 			return new OmitExpr(tokens[pos - 1].line, tokens[pos - 1].col);
@@ -1125,6 +1134,7 @@ Expr *Parser::parsePrimary() {
 			if (!expr)
 				error("Expected expression");
 		}
+	postfix:
 		while (true) {
 			// a call or ++/-- on the next line starts a new statement
 			bool sameLine = pos == 0 || peek().line == tokens[pos - 1].line;

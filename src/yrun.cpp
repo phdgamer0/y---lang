@@ -608,6 +608,11 @@ int main(int argc, char *argv[]) {
 		}
 		int moreErrors = parser.droppedErrors;
 		auto report = [&](bool aborted) {
+			for (auto &d : diags) // --release: every warning is an error; strict mode: a `@` capture the closure never changes
+				if (d.severity == Severity::Warning && (releaseBuild || (pragma.strict && d.kind == "unmutated-ref-capture"))) {
+					d.severity = Severity::Error;
+					d.notes.push_back(releaseBuild ? "this is an error because of --release (a warning is an error there)" : "this is an error because the file is in strict mode");
+				}
 			std::stable_sort(diags.begin(), diags.end(), [](const Diagnostic &a, const Diagnostic &b) {
 				return a.line != b.line ? a.line < b.line : a.col < b.col;
 			});
