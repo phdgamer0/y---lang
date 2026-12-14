@@ -2,8 +2,8 @@
 define function main() -> None: {
     let words : list[str] = ["a", "b", "c", "d", "e", "f"]
     for w in words do: {
-        skip 0
-        println("zero", w)
+        skip 1
+        println("never printed", w)
     }
     println("--")
     for w in words do: {

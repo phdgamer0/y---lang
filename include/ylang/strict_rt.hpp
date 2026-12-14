@@ -980,6 +980,10 @@ template <class... T> inline std::string dfmt(const std::tuple<T...> &t) { // a 
 }
 // `skip n` in a loop over an indexed value: ii is the element just run, the VM counter is ii + 1; below 0 it restarts at the first element, above it saturates
 // the same for a range loop: ii is the value just run, the VM counter is the number of elements consumed
+inline long long skip_nz(long long n, int line, int col) { // `skip 0` is an error (owner ruling 2026-12-14)
+	if (n == 0) raise("ValueError", "skip amount must not be 0", line, col);
+	return n;
+}
 inline void skip_rng(long long &ii, long long ia, long long is, long long n) {
 	if (__builtin_sub_overflow(n, 1LL, &n)) n = LLONG_MIN; // `skip n` ends the round (a `continue` follows) and skips n - 1 more
 	long long c = (ii - ia) / is + 1;

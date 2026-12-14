@@ -1,0 +1,7 @@
+~ no-compile: `skip 0` is an error (owner ruling 2026-12-14); a negative count still moves back
+define function main(): {
+   for x in [1, 2, 3] do: {
+      println(x)
+      skip 0
+   }
+}

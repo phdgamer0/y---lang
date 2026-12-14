@@ -3534,8 +3534,8 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 				Em e = ex(sk->count);
 				if (e.k != K::I) unsup("skip with a count that is not an int", s->line, s->col);
 				Sink sn{"ys::S_SKIP", "", s->line, s->col};
-				if (!idxLoop) out += I + "ys::skip_rng(" + loops.back().rng + ", " + conv(e, K::I, sn, sk->count->line, sk->count->col) + ");\n";
-				else out += I + "ys::skip_idx(" + ss.substr(0, ss.size() - 4) + ", " + conv(e, K::I, sn, sk->count->line, sk->count->col) + ");\n";
+				if (!idxLoop) out += I + "ys::skip_rng(" + loops.back().rng + ", " + "ys::skip_nz(" + conv(e, K::I, sn, sk->count->line, sk->count->col) + ", " + std::to_string(s->line) + ", " + std::to_string(s->col) + "));\n";
+				else out += I + "ys::skip_idx(" + ss.substr(0, ss.size() - 4) + ", " + "ys::skip_nz(" + conv(e, K::I, sn, sk->count->line, sk->count->col) + ", " + std::to_string(s->line) + ", " + std::to_string(s->col) + "));\n";
 				emitJump('c', I, out, "", s->line, s->col); // ruling 8: `skip n` ends the round like `continue`
 				return;
 			}

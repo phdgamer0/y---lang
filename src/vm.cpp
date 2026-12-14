@@ -4046,6 +4046,8 @@ void VM::run(Chunk &chunk) {
 						if (amount.type != ValueType::INT)
 							throw TypeError("skip amount must be an int, got " + string(typeName(amount.type)) + "()", line, col);
 						long long skipN = amount.asInt();
+						if (skipN == 0)
+							throw ValueError("skip amount must not be 0", line, col);
 						if (__builtin_sub_overflow(skipN, 1LL, &skipN)) // `skip n` ends the round and skips n - 1 more elements
 							skipN = LLONG_MIN;
 						int absoluteSlot = frame->basePointer + slot;

@@ -1355,6 +1355,8 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 				"skip statement is only valid in for-each loops.", s->line,
 				s->col);
 		}
+		if (sk->count && sk->count->type == ExprType::NUMBER && !static_cast<NumberExpr *>(sk->count)->isFloat && static_cast<NumberExpr *>(sk->count)->val == 0)
+			throw ValueError("skip amount must not be 0", sk->count->line, sk->count->col);
 		compile(sk->count);
 		emitByte(OpCode::OP_SKIP_ITER, s->line, s->col);
 		int slot = loopStack.back().iteratorSlot;

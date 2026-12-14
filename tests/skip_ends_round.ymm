@@ -31,12 +31,14 @@ define function main(): {
       print("E", x, "")
    }
    println()
-   ~ skip 0 repeats the round for the same element once the counter is moved back, so guard it
-   let times = 0
-   for x in [10, 20, 30] do: {
-      if x === 20 && times < 2: { times = times + 1 skip 0 }
-      print("F", x, "")
-   }
+   ~ a count that works out to 0 raises ValueError (owner ruling 2026-12-14); a literal `skip 0` does not compile
+   let zero = 0
+   try: {
+      for x in [10, 20, 30] do: {
+         print("F", x, "")
+         if x === 20: { skip zero }
+      }
+   } catch ValueError as e do: { print(e.message) }
    println()
    ~ skip inside try with finally runs the finally block
    for x in [1, 2, 3, 4] do: {

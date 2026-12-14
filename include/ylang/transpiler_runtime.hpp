@@ -915,6 +915,7 @@ inline void __y_skip(long long &idx, const Value &amount) {
     if (amount.type == ValueType::BIGINT) throw ValueError("skip amount is too large (it must fit a 64-bit int)", 0, 0);
     if (amount.type != ValueType::INT) throw TypeError("skip amount must be an int, got " + std::string(typeName(amount.type)) + "()", 0, 0);
     long long n = amount.iVal;
+    if (n == 0) throw ValueError("skip amount must not be 0", 0, 0);
     if (__builtin_sub_overflow(n, 1LL, &n)) n = LLONG_MIN; // `skip n` ends the round (a `continue` follows) and skips n - 1 more
     if (__builtin_add_overflow(idx, n, &idx)) idx = n > 0 ? LLONG_MAX - 1 : LLONG_MIN;
     else if (idx == LLONG_MAX) idx = LLONG_MAX - 1;

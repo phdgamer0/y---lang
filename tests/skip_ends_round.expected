@@ -52,50 +52,50 @@ warning[W0044 never-changed]: 'x' is never changed
    = suggestion: make it const: `for const`
 29 ~    for const x in a do: {
 
-warning[W0044 never-changed]: 'x' is never changed
-  --> skip_ends_round.Y:36:8
+warning[W0044 never-changed]: 'zero' is never changed
+  --> skip_ends_round.Y:35:8
    |
-36 |    for x in [10, 20, 30] do: {
+35 |    let zero = 0
+   |        ^^^^ only read
+   = help: a variable that is only read can be `let const zero = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const zero`
+35 ~    let const zero = 0
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> skip_ends_round.Y:37:11
+   |
+37 |       for x in [10, 20, 30] do: {
+   |           ^ only read
+   = help: write `for const x in ...`
+   = suggestion: make it const: `for const`
+37 ~       for const x in [10, 20, 30] do: {
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> skip_ends_round.Y:44:8
+   |
+44 |    for x in [1, 2, 3, 4] do: {
    |        ^ only read
    = help: write `for const x in ...`
    = suggestion: make it const: `for const`
-36 ~    for const x in [10, 20, 30] do: {
-
-warning[W0019 bitwise-on-conditions]: `&&` is the bitwise operator
-  --> skip_ends_round.Y:37:19
-   |
-37 |       if x === 20 && times < 2: { times = times + 1 skip 0 }
-   |                   ^^
-   = help: in y-- `&&` works on the bits of integers and does not short-circuit; the logical operator is `&` (or `and`)
-   = suggestion: use the logical operator `&`
-37 ~       if x === 20 & times < 2: { times = times + 1 skip 0 }
-
-warning[W0044 never-changed]: 'x' is never changed
-  --> skip_ends_round.Y:42:8
-   |
-42 |    for x in [1, 2, 3, 4] do: {
-   |        ^ only read
-   = help: write `for const x in ...`
-   = suggestion: make it const: `for const`
-42 ~    for const x in [1, 2, 3, 4] do: {
+44 ~    for const x in [1, 2, 3, 4] do: {
 
 warning[W0044 never-changed]: 'i' is never changed
-  --> skip_ends_round.Y:50:8
+  --> skip_ends_round.Y:52:8
    |
-50 |    for i in [1, 2] do: {
+52 |    for i in [1, 2] do: {
    |        ^ only read
    = help: write `for const i in ...`
    = suggestion: make it const: `for const`
-50 ~    for const i in [1, 2] do: {
+52 ~    for const i in [1, 2] do: {
 
 warning[W0044 never-changed]: 'j' is never changed
-  --> skip_ends_round.Y:51:11
+  --> skip_ends_round.Y:53:11
    |
-51 |       for j in [1, 2, 3, 4] do: {
+53 |       for j in [1, 2, 3, 4] do: {
    |           ^ only read
    = help: write `for const j in ...`
    = suggestion: make it const: `for const`
-51 ~       for const j in [1, 2, 3, 4] do: {
+53 ~       for const j in [1, 2, 3, 4] do: {
 
 warning: skip_ends_round.Y (11 warnings)
 A 1 A 3 A 4 A 5 A 6 A 7 A 8 
@@ -103,7 +103,7 @@ B 1 B 3 B 4 B 5 B 6 B 7 B 8
 C 1 C 5 C 6 C 7 C 8 
 D 0 D 3 D 4 D 5 D 6 D 7 D 8 D 9 
 E 1 E 2 E 6 E 7 E 8 
-F 10 F 20 F 30 
+F 10 F 20 skip amount must not be 0
 G 1 fin 1 fin 2 G 4 fin 4 
 1 1 1 4 2 1 2 4 
 skip amount must be an int, got string()

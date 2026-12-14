@@ -1,0 +1,16 @@
+#mode=strict
+~ `skip` with a count that works out to 0 raises ValueError (owner ruling 2026-12-14), on a list and on a range
+define function main() -> None: {
+    let const n: int = 0
+    let xs: list[int] = [1, 2, 3]
+    try: { for const x in xs do: { println(x)
+        skip n } } catch ValueError as e do: { println(e.message) }
+    try: { for const i in range(5) do: { println(i)
+        skip n } } catch ValueError as e do: { println(e.message) }
+    let back: int = 0
+    for const x in xs do: {
+        println("back", x)
+        back += 1
+        if x === 2 & back < 3: { skip -1 }
+    }
+}

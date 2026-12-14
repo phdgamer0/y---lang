@@ -1,0 +1,17 @@
+warning[W0044 never-changed]: 'x' is never changed
+ --> skip_zero_literal.Y:3:8
+  |
+3 |    for x in [1, 2, 3] do: {
+  |        ^ only read
+  = help: write `for const x in ...`
+  = suggestion: make it const: `for const`
+3 ~    for const x in [1, 2, 3] do: {
+
+error[E0023 ValueError]: skip amount must not be 0
+ --> skip_zero_literal.Y:5:12
+  |
+5 |       skip 0
+  |            ^
+
+error: could not compile skip_zero_literal.Y (1 error, 1 warning)
+rc=1
