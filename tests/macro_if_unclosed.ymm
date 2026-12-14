@@ -1,0 +1,5 @@
+~ no-compile: <<if>> without <<endif>>
+define function main(): {
+   <<if>> true
+      println("x")
+}

@@ -1,0 +1,5 @@
+~ no-compile: <<import>> of a file that does not exist stops compilation
+<<import>> "macros_data/nope.ymm"
+define function main(): {
+   println("not reached")
+}

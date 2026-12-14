@@ -1,0 +1,7 @@
+<<import>> "macros_data/lib_a.ymm"
+<<import>> "macros_data/lib_a.ymm"
+<<import>> "macros_data/lib_b.ymm"
+define function main(): {
+   println(lib_a_value() + lib_b_value())
+   println(LIB_LEVEL * 2)
+}

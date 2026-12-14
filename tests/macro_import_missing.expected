@@ -1,0 +1,9 @@
+error[E0008 SyntaxError]: <<import>>: cannot read the file 'macros_data/nope.Y'
+ --> macro_import_missing.Y:2:1
+  |
+2 | <<import>> "macros_data/nope.Y"
+  | ^^
+  = help: the path is relative to the file that has the <<import>>
+
+error: could not compile macro_import_missing.Y (1 error)
+rc=1

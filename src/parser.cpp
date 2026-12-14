@@ -679,7 +679,8 @@ Expr *Parser::parseFString() {
 			if (code.find_first_not_of(" \t\r\n") == string::npos)
 				throw SyntaxError("Empty expression in f-string; put a value inside '{}' or write '{{}}' for literal braces", open.first, open.second);
 			size_t lexBefore = lexErrors.size();
-			auto subTokens = tokenize(code);
+			std::unordered_map<std::string, std::string> noMacros; // -D names do not apply inside f-strings or type text
+			auto subTokens = tokenize(code, noMacros);
 			auto base = posAt(start);
 			for (size_t k = lexBefore; k < lexErrors.size(); k++) { // lexer errors inside the expression too
 				bool firstLine = lexErrors[k].line == 1;
@@ -2303,7 +2304,8 @@ string TypeSpec::str() const {
 }
 
 std::shared_ptr<TypeSpec> parseTypeSpecText(const string &text) {
-	vector<Token> toks = tokenize(text);
+	std::unordered_map<std::string, std::string> noMacros; // -D names do not apply inside f-strings or type text
+	vector<Token> toks = tokenize(text, noMacros);
 	Parser p(toks);
 	p.anyClassType = true;
 	return p.parseTypeSpec();

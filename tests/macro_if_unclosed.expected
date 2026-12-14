@@ -1,0 +1,9 @@
+error[E0008 SyntaxError]: <<if>> is never closed
+ --> macro_if_unclosed.Y:3:4
+  |
+3 |    <<if>> true
+  |    ^^
+  = help: add <<endif>> after the last branch
+
+error: could not compile macro_if_unclosed.Y (1 error)
+rc=1

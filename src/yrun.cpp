@@ -123,6 +123,7 @@ static void printUsage(std::ostream &out) {
 		 << "       ymm explain                  list every error code and lint\n"
 		 << "       ymm --max-depth N file.ymm   allow N nested calls before RecursionError (default 20000; also ymm.json\n"
 		 << "                                    \"max_call_depth\" next to the program, or the environment variable YMM_MAX_DEPTH)\n"
+		 << "       ymm -D NAME[=value] file.ymm define NAME for <<ifdef>> / <<if>> (also ymm.json \"defines\": {\"NAME\": value})\n"
 		 << "       ymm -h, --help               show this help\n"
 		 << "       ymm --version                show the version\n";
 }
@@ -222,6 +223,7 @@ static int fixCommand(const std::string &path, bool dryRun) {
 	ss << in.rdbuf();
 	in.close();
 	std::string code = ss.str();
+	lexSourcePath = path;
 	int applied = 0, syntaxErrors = 0;
 	for (int round = 0; round < 20; round++) {
 		lexErrors.clear();
@@ -410,6 +412,18 @@ int main(int argc, char *argv[]) {
 			}
 			flagDepth = n;
 			i++;
+		} else if (scriptArgs.empty() && (arg == "-D" || (arg.size() > 2 && arg.compare(0, 2, "-D") == 0))) { // -D NAME, -D NAME=value, -DNAME
+			std::string def = arg.size() > 2 ? arg.substr(2) : (i + 1 < argc ? std::string(argv[++i]) : std::string());
+			size_t eq = def.find('=');
+			std::string dn = def.substr(0, eq);
+			bool okName = !dn.empty() && (isalpha((unsigned char)dn[0]) || dn[0] == '_');
+			for (char ch : dn)
+				okName = okName && (isalnum((unsigned char)ch) || ch == '_');
+			if (!okName) {
+				std::cerr << "FATAL ERROR: -D needs NAME or NAME=value, got '" << def << "'\n";
+				return 1;
+			}
+			lexDefines.push_back({dn, eq == std::string::npos ? std::string() : def.substr(eq + 1)});
 		} else if (scriptArgs.empty() && arg == "--strict-report") {
 			strictReport = true;
 		} else if (scriptArgs.empty() && arg == "--emit-cpp") {
@@ -463,6 +477,49 @@ int main(int argc, char *argv[]) {
 		if (depth >= 100 && depth <= 5000000)
 			g_maxCallDepth = depth;
 	}
+	{ // ymm.json "defines": {"NAME": value, ...} (shortcut: scanned, not parsed; values are strings, numbers, true or false); -D flags win
+		std::ifstream mf((p.has_parent_path() ? p.parent_path() : std::filesystem::path(".")) / "ymm.json");
+		std::string txt((std::istreambuf_iterator<char>(mf)), std::istreambuf_iterator<char>());
+		size_t k = txt.find("\"defines\"");
+		if (k != std::string::npos && (k = txt.find('{', k)) != std::string::npos) {
+			size_t end = txt.find('}', k);
+			std::string body = txt.substr(k + 1, end == std::string::npos ? std::string::npos : end - k - 1);
+			size_t q = 0;
+			auto str = [&](std::string &out) {
+				size_t a1 = body.find('"', q);
+				if (a1 == std::string::npos) return false;
+				size_t b1 = body.find('"', a1 + 1);
+				if (b1 == std::string::npos) return false;
+				out = body.substr(a1 + 1, b1 - a1 - 1);
+				q = b1 + 1;
+				return true;
+			};
+			std::string key;
+			std::vector<std::pair<std::string, std::string>> fromJson;
+			while (str(key)) {
+				size_t c = body.find(':', q);
+				if (c == std::string::npos) break;
+				size_t v = body.find_first_not_of(" \t\r\n", c + 1);
+				if (v == std::string::npos) break;
+				std::string val;
+				if (body[v] == '"') {
+					q = c + 1;
+					str(val);
+				} else {
+					size_t ve = body.find_first_of(",} \t\r\n", v);
+					val = body.substr(v, ve == std::string::npos ? std::string::npos : ve - v);
+					q = ve == std::string::npos ? body.size() : ve;
+				}
+				fromJson.push_back({key, val});
+			}
+			for (auto &d : fromJson) {
+				bool given = false;
+				for (auto &e : lexDefines) given = given || e.first == d.first;
+				if (!given) lexDefines.push_back(d);
+			}
+		}
+	}
+	lexSourcePath = path;
 	std::ifstream file(path, std::ios::binary);
 	std::error_code isDirEc;
 	if (!file || std::filesystem::is_directory(p, isDirEc)) {

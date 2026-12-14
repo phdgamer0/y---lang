@@ -1,0 +1,35 @@
+<<replace>> "LEVEL" with "2"
+define function main(): {
+   <<if>> LEVEL >= 3
+      println("level 3 or more")
+   <<elif>> LEVEL === 2 and "a" < "b" and "x" + "y" === "xy"
+      println("level 2")
+      <<if>> not (1 + 2 * 3 !== 7)
+         println("nested if taken")
+      <<else>>
+         println("nested else")
+      <<endif>>
+      <<if>> false
+         println("nested never")
+      <<elif>> 7 // 2 === 3 and 7 % 4 === 3 and 1.5 < 2
+         println("nested elif taken")
+      <<endif>>
+   <<else>>
+      println("level below 2")
+   <<endif>>
+   <<if>> false
+      this is ( not valid y-- code ; ' " unterminated
+      <<if>> true
+         more { junk
+      <<endif>>
+   <<else>>
+      println("dropped branches may hold anything")
+   <<endif>>
+   <<if>> true or false
+      println("first")
+   <<elif>> this is not even looked at ?!
+      println("second")
+   <<else>>
+      println("third")
+   <<endif>>
+}

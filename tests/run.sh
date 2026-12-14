@@ -26,6 +26,7 @@ same() {
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 cp "$here"/*.ymm "$work"/
+cp -r "$here/macros_data" "$work"/ # files the macro tests paste (<<import>>) or engrave
 for n in ${YMM_TEST_SKIP:-}; do rm -f "$work/$n.ymm"; done # programs a platform cannot run (the MSVC CI job lists them with the reason)
 cd "$work"
 
@@ -44,6 +45,7 @@ one() {
 	f=$1 name=${1%.ymm}
 	mkdir -p "$work/t/$name" && cd "$work/t/$name" || { echo FAIL; return; }
 	cp -l "$work"/*.ymm . 2>/dev/null || cp "$work"/*.ymm . # helper modules sit next to the tests
+	cp -r "$work/macros_data" .
 	out="$(run "$f" | norm)"
 	if [ $update = 1 ]; then
 		printf '%s\n' "$out" > "$here/$name.expected"
