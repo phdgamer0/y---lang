@@ -2062,7 +2062,7 @@ void VM::run(Chunk &chunk) {
 						if (dictVal.type != ValueType::DICT)
 							throw TypeError("Target is not a dict", line, col);
 						auto *dict = static_cast<DictObject *>(dictVal.ref.get());
-						if (key.type == ValueType::LIST ||
+						if (key.type == ValueType::LIST || key.type == ValueType::BYTES ||
 							 key.type == ValueType::SET ||
 							 key.type == ValueType::DICT) {
 							if (key.type == ValueType::DICT)
@@ -4131,7 +4131,7 @@ void VM::run(Chunk &chunk) {
 								std::vector<Value> mine;
 								for (const auto &entry : pObj->pairs) {
 									Value key = entry.first;
-									if (key.type == ValueType::LIST ||
+									if (key.type == ValueType::LIST || key.type == ValueType::BYTES ||
 										 key.type == ValueType::SET) {
 										key = deepCopy(key);
 										key.isConst = true;
@@ -4469,7 +4469,7 @@ void VM::run(Chunk &chunk) {
 								}
 							} else if (base.type == ValueType::DICT) {
 								auto *dict = static_cast<DictObject *>(base.ref.get());
-								if (index.type == ValueType::LIST ||
+								if (index.type == ValueType::LIST || index.type == ValueType::BYTES ||
 									 index.type == ValueType::SET) {
 									index = deepCopy(index);
 									index.isConst = true;

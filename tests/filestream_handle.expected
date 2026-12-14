@@ -16,17 +16,17 @@ keep: one
 for: two
 for: three
 lines: 3
-bytes: [111, 110, 101] [] 3
-rest: 11 [] []
+bytes: bytes([111, 110, 101]) bytes([]) 3
+rest: 11 bytes([]) bytes([])
 write list: 4 18
-read back: [33, 34, 255, 0]
+read back: bytes([33, 34, 255, 0])
 raw: one true 15 true
 raw bytes: 4
 negative count -> ValueError: file.read_raw() needs a count of 0 or more, got -1
 negative bytes -> ValueError: file.read_bytes() needs a count of 0 or more, got -1
 byte range -> ValueError: file.write_bytes() needs bytes between 0 and 255, got 256
 byte type -> TypeError: file.write_bytes() needs ints, got string() in the list
-bytes type -> TypeError: file.write_bytes() needs a list of ints or a string, got int()
+bytes type -> TypeError: file.write_bytes() needs a bytes, a list of ints or a string, got int()
 overwrite: ONE
 truncate: 7 None 0 true
 truncate all: 0

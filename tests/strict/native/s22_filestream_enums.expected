@@ -2,7 +2,7 @@ one
 two
 
 1 1 2
-true [111, 110, 101]
+true bytes([111, 110, 101])
 2048 256 512 4096
 Program finished successfully in X seconds with code 0
 rc=0

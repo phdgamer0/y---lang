@@ -1,0 +1,30 @@
+~ bytes and FileStream: read_bytes gives a bytes, write_bytes takes a bytes, a list of ints or a string; a binary round trip
+import FileStream
+import Os
+
+define function main(): {
+   let const dir = "bytes_files_work"
+   if Os.Exists(".", dir): { Os.RmDir(dir, true) }
+   Os.MkDir(dir)
+   let const path = dir + "/data.bin"
+   let const D = FileStream.Direction
+   let f = FileStream.open(path, D.CREATE, D.TRUNCATE, D.READ_WRITE, FileStream.Mode.BINARY)
+   let const payload = bytes(0..256)
+   println(f.write_bytes(payload), f.size(), f.write_bytes([1, 2, 3]), f.write_bytes("tail"), f.write_bytes(bytes()))
+   f.rewind()
+   let const head = f.read_bytes(4)
+   let const rest = f.read_bytes()
+   println(head, typeof(head), length(rest), rest[0], rest[251], rest[-4:].to_str(), f.eof())
+   println(f.read_bytes(10), length(f.read_bytes()))
+   f.rewind()
+   let whole = f.read_bytes()
+   println(length(whole), whole[:256] === payload, whole[256:259], whole[255], typeof(whole[255]))
+   whole[0] = 200
+   whole.extend(bytes("!"))
+   f.rewind()
+   println(f.write_bytes(whole), f.size())
+   f.rewind()
+   println(f.read_bytes(2), list(f.read_bytes(2)), f.tell())
+   f.close()
+   Os.RmDir(dir, true)
+}

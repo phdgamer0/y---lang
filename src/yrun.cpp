@@ -695,6 +695,16 @@ int main(int argc, char *argv[]) {
 						transpiler.unsupportedAt("fixed-width numbers (`" + t.value + "`: " + (pragma.strict ? "the strict native backend refuses this program (" + nativeWhy + "); the old backend has no int8 .. float64" : "the old native backend has no int8 .. float64; a `#mode=strict` file can use them natively") + ")", t.line, t.col);
 				}
 			}
+			if (!nativeStrict) { // the packed `bytes` type (and the read_bytes that returns one): the old native backend has no object for it; the strict native backend takes it for reads (docs/bytes-type.md)
+				std::vector<Token> toks = tokenize(code);
+				for (size_t i = 0; i < toks.size(); i++) {
+					const Token &t = toks[i];
+					bool use = i + 1 < toks.size() && toks[i + 1].type == TokenType::LPAREN; // `bytes(...)`; a type written `: bytes` / `-> bytes` too
+					bool typed = i > 0 && (toks[i - 1].type == TokenType::COLON || toks[i - 1].type == TokenType::ARROW);
+					if (t.type == TokenType::IDENTIFIER && ((t.value == "bytes" && (use || typed)) || t.value == "read_bytes"))
+						transpiler.unsupportedAt("`" + t.value + "` (the old native backend has no packed bytes type" + (pragma.strict ? "; the strict native backend refuses this program (" + nativeWhy + ")" : "; a `#mode=strict` file can use it natively when it only reads it") + ")", t.line, t.col);
+				}
+			}
 			if (!nativeStrict) { // __copy__ / __ref__ run at every plain / @ binding (arguments, loop variables, stores) in the VM; the old native backend does not yet (ruling 3 of 2026-12-14)
 				std::vector<Token> toks = tokenize(code);
 				for (const Token &t : toks)

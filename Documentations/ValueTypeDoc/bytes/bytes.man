@@ -1,0 +1,30 @@
+.TH BYTES 3 "2026" "y-- standard library" "y-- Value Types"
+.SH NAME
+bytes \- built-in packed byte array value type
+.SH DESCRIPTION
+A mutable array of bytes, one byte per element (a list[uint8] costs 32 bytes per element).
+Elements read as uint8. Printed as bytes([1, 2, 255]); typeof gives "bytes". There is no literal.
+.SH CONSTRUCTORS
+.TP
+\fBbytes()\fR, \fBbytes(n)\fR, \fBbytes(list)\fR, \fBbytes(str)\fR, \fBbytes(other)\fR
+Empty; n zeros; each element converted (OverflowError or TypeError on a bad one); the UTF-8 bytes; a copy.
+.SH OPERATIONS
+.TP
+\fBb[i]\fR, \fBb[i] = v\fR, \fBb[a:b]\fR, \fBb[a:b] = x\fR
+Index and slice. A store takes an int 0..255 or an integer fixed-width value that fits.
+.TP
+\fBlength(b)\fR, \fBfor x in b\fR, \fBx is in b\fR, \fBb + c\fR, \fBb * n\fR, \fBb === c\fR, \fBb < c\fR
+As for lists; \fBsum(b)\fR is a plain int; \fBlist(b)\fR is a list[byte].
+.SH METHODS
+.TP
+\fBappend(v)\fR \fBextend(it)\fR \fBinsert(i, v)\fR \fBremove(v)\fR \fBpop([i])\fR \fBclear()\fR
+Change the bytes in place.
+.TP
+\fBfind(v)\fR \fBindex(v)\fR \fBcount(v)\fR
+v is a byte or a bytes; find and index give -1 when absent.
+.TP
+\fBreverse([modify_original])\fR \fBsort([reverse_sort, modify_original])\fR
+In place by default.
+.TP
+\fBhex()\fR \fBto_str()\fR \fBdecode()\fR
+Lower-case hex text; UTF-8 decoding (ValueError when invalid).

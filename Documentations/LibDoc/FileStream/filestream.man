@@ -105,6 +105,10 @@ HANDLE METHODS (see ValueTypeDoc/file/file.txt for the first six)
     (Before 2026-12-13 a plain write appended until the first seek; add
     Direction.APPEND to an old program that relied on it.)
 
+    read_bytes([n]) returns a bytes (one byte per element, see ValueTypeDoc/bytes); write_bytes(x)
+    takes a bytes, a list of ints 0..255 or a string.  (Before 2026-12-14 read_bytes gave a
+    list of ints; use list(b) to get one.)
+
     Every read (read, read_lines, read_line, read_bytes, read_raw, for line in f)
     starts at the current position and moves it, like write.  A fresh open
     starts at 0; after writing, or to read a handle a second time, call

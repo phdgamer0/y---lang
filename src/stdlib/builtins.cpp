@@ -777,7 +777,7 @@ void Interpreter::registerBuiltins() {
 			for (const auto &pair : pObj->pairs) {
 				Value key = pair.first;
 				Value val = pair.second;
-				if (key.type == ValueType::LIST || key.type == ValueType::SET || key.type == ValueType::DICT) {
+				if (key.type == ValueType::LIST || key.type == ValueType::BYTES || key.type == ValueType::SET || key.type == ValueType::DICT) {
 					if (key.type == ValueType::DICT)
 						throw TypeError("Dictionary cannot be used as a key (unhashable)", l, c);
 					key = deepCopy(key);
