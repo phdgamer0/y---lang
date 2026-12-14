@@ -172,3 +172,131 @@ Tests: `tests/fixed_width_rulings.ymm`.
 
 The file argument is read from the handle's current position to the end (like `read()`), the position ends at the end of the file; a write-only
 handle raises `PermissionError`, a closed one `FileClosedError` as before. `tests/regex_file_position.ymm`; `tests/strict/ok_s19_libs.ymm` rewinds before it.
+
+
+## Tests whose output changed (`.expected` updated)
+
+VM tests (`tests/`): `bugfix2_values_refs`, `bugfix3_methods`, `bugfix_values_collections` (warning format, ruling 13; `bugfix_values_collections` also the 2D cross, 11);
+`bugfix5_objects_refs`, `bugfix_calls_refs`, `closures_capture`, `fold_call_results`, `gc_dict_ref_alive`, `ref_after_shrink`, `ref_delete_global`,
+`ref_global_top_level`, `ref_lifetime`, `ref_permute_kills`, `refs2_delete_field`, `refs2_global_alias`, `refs2_typeof_dead_ref` (4: the sources were rewritten
+to catch `ReferenceError`; `gc_dict_ref_alive` now shows that a reference no longer keeps its container alive); `bugfix_runtime_destructors`,
+`bugfix_runtime_destructors_crash` (2); `bugfix_skip_negative` (8: its dict loop needed a guard); `bugfix_vm_int_edges` (11: the overflowing vector sums
+are caught); `fixed_width_mixed`, `fixed_width_signmix` (13); `num_exact_vector`, `s18_is_type` (9); `static_string_inherit` (6).
+Strict (`tests/strict/`): `ok_s19_libs` (15: it rewinds the handle before `Regex`); refused tests `lt3_vector_int_div` and `lt3_vector_float_scale` moved to
+`tests/strict/native/` (they build natively now), `lt3_vector_cross_stored` replaced by `bad_vector_cross_infer`.
+Strict native (`tests/strict/native/`): `h12_switch_and_skip`, `list_loops_live`, `loops_skip`, `lt1_multi_range`, `s25_skip_computed` (8), `lt1_resize` (13),
+`lt2_range_var` (8/10), `lt3_vector_basic`, `lt3_vector_lib`, `lt3_vector_more` (11/8). The native builds already printed the new text: the files only caught up.
+Old native (`tests/transpile/`): `diff_refs_dead`, `last_for_ref`, `refs2_field_gets_reference`, `refs2_param_ref_escapes`, `refs2_typeof_dead_in_list`, `rev_speed_index`,
+`s19_ref_escape_forms` (4), `perf_range_loops`, `r8_loops_globals`, `rev_speed_builtins` (8), `r6_destruct_uncaught` (2), `s18_is_type` (9), `r11b_objects`
+(its `__copy__` class removed: the native backends refuse `__copy__`); `last_loop_copy` moved to `tests/transpile_todo/`.
+`example programs/`: `destructors_lifetime` (2), `ranges_and_vectors` (11), `switch_and_skip` (8, its `skip 2` became `skip 3`); `wordle` (1, catches `EOFError`; same output).
+
+## Programs whose output changes (not tests): `example programs/`, `strict_examples/`, the book examples
+
+Run with the base binary (`9657c7a`) and the new one, stdin /dev/null, stdout, exit status and non-warning stderr compared (6206 programs, 336 differ; a second base run filters out unstable output). The group is the first ruling whose construct the source uses; a program can be touched by several. `book/` is `../ylang-book-work/examples`; `strict_examples/book/...` is the strict copy of the same program.
+
+- Ruling 1 (input at end of input raises EOFError): 78 programs
+  - `book/ch01/`: `blank.ymm`, `crlf.ymm`, `inp.ymm`, `lap4.ymm`, `lap5.ymm`, `lap6.ymm`, `lap7.ymm`, `pb.ymm`, `probe3.ymm`, `probe4.ymm`
+  - `book/ch01/p4/`: `b7.ymm`, `b8.ymm`, `b9.ymm`, `c1.ymm`, `c3.ymm`, `l7.ymm`
+  - `book/ch01/p5/`: `q1.ymm`, `q2.ymm`, `q3.ymm`, `q4.ymm`, `q5.ymm`, `q7.ymm`, `r1.ymm`, `r2.ymm`, `r3.ymm`, `r4.ymm`, `r5.ymm`
+  - `book/ch01/p6/`: `c9.ymm`, `d1.ymm`, `d2.ymm`, `d3.ymm`, `d4.ymm`
+  - `book/ch01/p7/`: `b22.ymm`, `b23.ymm`, `b24.ymm`, `b77.ymm`, `rd.ymm`
+  - `book/ch13/`: `in_list.ymm`, `input_bad.ymm`, `input_basics.ymm`, `input_blank.ymm`, `input_retry.ymm`, `p9.ymm`
+  - `book/ch15/p7/d/`: `c49.ymm`
+  - `strict_examples/book/ch01/`: `blank.ymm`, `crlf.ymm`, `inp.ymm`, `lap4.ymm`, `pb.ymm`, `probe3.ymm`, `probe4.ymm`
+  - `strict_examples/book/ch01/p4/`: `b7.ymm`, `b8.ymm`, `b9.ymm`, `c1.ymm`, `c3.ymm`
+  - `strict_examples/book/ch01/p5/`: `q1.ymm`, `q2.ymm`, `q3.ymm`, `q4.ymm`, `q5.ymm`, `q7.ymm`, `r2.ymm`, `r4.ymm`, `r5.ymm`
+  - `strict_examples/book/ch01/p6/`: `c9.ymm`, `d1.ymm`, `d2.ymm`, `d3.ymm`, `d4.ymm`
+  - `strict_examples/book/ch01/p7/`: `b22.ymm`, `b24.ymm`, `b77.ymm`, `rd.ymm`
+  - `strict_examples/book/ch13/`: `input_bad.ymm`, `input_retry.ymm`
+  - `strict_examples/book/ch15/p7/d/`: `c49.ymm`
+  - `strict_examples/checker_findings/`: `f6_input_with_type_argument.ymm`
+- Ruling 11 (vectors): 12 programs
+  - `book/ch06/`: `f01_vector_create.ymm`, `f06_vector_methods.ymm`, `f09_vector_compare.ymm`, `p13.ymm`
+  - `example programs/`: `ranges_and_vectors.ymm`
+  - `strict_examples/book/ch05/ex/`: `mistake_vector_snapshot.ymm`, `vector_copy_let.ymm`, `vector_shared.ymm`
+  - `strict_examples/book/ch05/`: `p11.ymm`
+  - `strict_examples/book/ch06/`: `f01_vector_create.ymm`, `f06_vector_methods.ymm`, `f09_vector_compare.ymm`
+- Ruling 15 (Regex on a file starts at the handle position): 4 programs
+  - `book/ch13/`: `e3.ymm`, `regex_file.ymm`
+  - `strict_examples/book/ch13/`: `e3.ymm`, `regex_file.ymm`
+- Ruling 2 (destructor order): 18 programs
+  - `book/ch01/p7/`: `b05.ymm`, `b06.ymm`
+  - `book/ch02/`: `q8.ymm`
+  - `book/ch05/p5/`: `a11.ymm`
+  - `book/ch05/p6/`: `c19.ymm`
+  - `book/ch10/`: `dtor2.ymm`, `dtor4.ymm`, `dtor9.ymm`
+  - `book/ch14/gc/`: `cycle1.ymm`, `life.ymm`
+  - `example programs/`: `destructors_lifetime.ymm`
+  - `strict_examples/book/ch01/p7/`: `b05.ymm`, `b06.ymm`
+  - `strict_examples/book/ch05/p6/`: `c19.ymm`
+  - `strict_examples/book/ch10/`: `dtor2.ymm`, `dtor4.ymm`, `dtor9.ymm`
+  - `strict_examples/book/ch14/gc/`: `cycle1.ymm`
+- Ruling 3 (binding hooks): 10 programs
+  - `book/ch05/ex/`: `hook_copy_param.ymm`
+  - `book/ch05/`: `p12.ymm`, `p13.ymm`
+  - `book/ch10/`: `copy2.ymm`, `copy3.ymm`
+  - `strict_examples/book/ch05/ex/`: `hook_copy_param.ymm`
+  - `strict_examples/book/ch05/`: `p12.ymm`, `p13.ymm`
+  - `strict_examples/book/ch10/`: `copy2.ymm`, `copy3.ymm`
+- Ruling 4 (dead reference raises ReferenceError): 143 programs
+  - `book/ch04/`: `delete_alias.ymm`, `p6.ymm`
+  - `book/ch05/ex/`: `d1.ymm`, `d2.ymm`, `d3.ymm`, `d4.ymm`, `d5.ymm`, `dead_arith.ymm`, `dead_block.ymm`, `dead_compare.ymm`, `dead_delete.ymm`, `dead_delete_write.ymm`, `dead_dict_entry.ymm`, `dead_loop.ymm`, `dead_object_delete.ymm`, `dead_pop.ymm`, `dead_reorder.ymm`, `dead_returned_local.ymm`, `dead_revive.ymm`, `dead_use.ymm`, `ref_dict_pins.ymm`, `ref_pins_list.ymm`
+  - `book/ch05/n/`: `a2.ymm`, `c3.ymm`, `d1.ymm`, `d2.ymm`
+  - `book/ch05/p4/`: `a05.ymm`, `a08.ymm`, `b17.ymm`, `b25.ymm`, `c07.ymm`, `c08.ymm`, `c09.ymm`, `c16.ymm`, `f14.ymm`, `f16.ymm`
+  - `book/ch05/p5/`: `a01.ymm`, `a31.ymm`, `a33.ymm`, `a34.ymm`, `b09.ymm`, `b12.ymm`, `b13.ymm`, `b15.ymm`, `b16.ymm`, `b17.ymm`, `b18.ymm`, `b20.ymm`, `c05.ymm`, `c06.ymm`, `c07.ymm`, `c08.ymm`
+  - `book/ch05/p6/`: `a05.ymm`, `a12.ymm`, `a21.ymm`, `a22.ymm`, `a23.ymm`, `a24.ymm`, `a25.ymm`, `a26.ymm`, `a29.ymm`, `a31.ymm`, `a46.ymm`, `a57.ymm`, `a58.ymm`, `a59.ymm`, `a60.ymm`, `b03.ymm`, `b35.ymm`, `b50.ymm`, `c01.ymm`, `c17.ymm`, `c22.ymm`
+  - `book/ch05/p7/`: `a06.ymm`, `b13.ymm`, `b14.ymm`, `b18.ymm`, `b46.ymm`, `b47.ymm`, `c107.ymm`, `c116.ymm`
+  - `book/ch05/`: `r07.ymm`, `r08.ymm`, `s03.ymm`, `s05.ymm`, `w03.ymm`, `y04.ymm`
+  - `book/ch06/`: `b07b_delete_ref.ymm`
+  - `book/ch07/p7/`: `h14.ymm`
+  - `book/ch10/`: `dtor5.ymm`
+  - `strict_examples/book/ch05/ex/`: `d1.ymm`, `dead_arith.ymm`, `dead_dict_entry.ymm`, `dead_pop.ymm`, `dead_reorder.ymm`, `dead_revive.ymm`, `ref_dict_pins.ymm`, `ref_pins_list.ymm`
+  - `strict_examples/book/ch05/n/`: `d1.ymm`
+  - `strict_examples/book/ch05/p4/`: `a08.ymm`, `c07.ymm`, `c08.ymm`, `c16.ymm`, `f14.ymm`
+  - `strict_examples/book/ch05/p5/`: `a01.ymm`, `a31.ymm`, `a33.ymm`, `a34.ymm`, `b12.ymm`, `b13.ymm`, `b15.ymm`, `b17.ymm`, `b18.ymm`, `b20.ymm`, `c07.ymm`, `c08.ymm`
+  - `strict_examples/book/ch05/p6/`: `a12.ymm`, `a21.ymm`, `a22.ymm`, `a23.ymm`, `a24.ymm`, `a25.ymm`, `a26.ymm`, `a29.ymm`, `a31.ymm`, `a46.ymm`, `a57.ymm`, `a59.ymm`, `a60.ymm`, `b35.ymm`, `c17.ymm`, `c22.ymm`
+  - `strict_examples/book/ch05/p7/`: `a06.ymm`, `b13.ymm`, `b14.ymm`, `b46.ymm`, `b47.ymm`, `c107.ymm`
+  - `strict_examples/book/ch05/`: `r08.ymm`, `s05.ymm`
+  - `strict_examples/book/ch06/`: `b07b_delete_ref.ymm`
+  - `strict_examples/book/ch07/p7/`: `h14.ymm`
+  - `strict_examples/checker_findings/`: `f7_return_ref_of_local_element.ymm`
+- Ruling 5 (System.Args): 3 programs
+  - `book/ch13/`: `h1.ymm`, `system_args.ymm`
+  - `strict_examples/book/ch13/`: `h1.ymm`
+- Ruling 6 (static field through an instance): 2 programs
+  - `book/ch09/`: `ex10.ymm`
+  - `strict_examples/book/ch09/`: `ex10.ymm`
+- Ruling 8 (skip ends the round): 54 programs
+  - `book/ch07/`: `f01.ymm`, `f05.ymm`, `f06.ymm`, `g01.ymm`, `h03.ymm`, `skip_basic.ymm`, `skip_continue.ymm`, `skip_continues.ymm`, `skip_edges.ymm`, `skip_expr.ymm`, `skip_runs.ymm`, `skip_zip.ymm`
+  - `book/ch07/p7/`: `a07.ymm`, `a14.ymm`, `a25.ymm`, `a31.ymm`, `d04.ymm`, `h08.ymm`, `h09.ymm`, `h10.ymm`, `h11.ymm`, `m11.ymm`, `n03.ymm`, `s04.ymm`
+  - `book/ch15/p7/d/`: `c05.ymm`, `c20.ymm`
+  - `book/ch15/tour/`: `t_skipn.ymm`
+  - `example programs/`: `switch_and_skip.ymm`
+  - `strict_examples/book/ch07/`: `f01.ymm`, `f05.ymm`, `f06.ymm`, `g01.ymm`, `h03.ymm`, `skip_basic.ymm`, `skip_continue.ymm`, `skip_continues.ymm`, `skip_edges.ymm`, `skip_expr.ymm`, `skip_zip.ymm`
+  - `strict_examples/book/ch07/p7/`: `a07.ymm`, `a14.ymm`, `a25.ymm`, `a31.ymm`, `d04.ymm`, `h08.ymm`, `h09.ymm`, `h10.ymm`, `h11.ymm`, `m11.ymm`, `n03.ymm`, `s04.ymm`
+  - `strict_examples/book/ch15/p7/d/`: `c05.ymm`
+  - `strict_examples/book/ch15/tour/`: `t_skipn.ymm`
+  - `strict_examples/examples/`: `switch_and_skip.ymm`
+- Ruling other (see the diff): 12 programs
+  - `book/ch07/`: `w01.ymm`, `w03.ymm`
+  - `book/ch13/`: `ffi_lists.ymm`, `ffi_sum.ymm`, `q1.ymm`, `q2.ymm`, `q4.ymm`
+  - `book/ch14/`: `depth3.ymm`
+  - `book/ch15/p7/d/`: `c16.ymm`
+  - `strict_examples/book/ch07/`: `w03.ymm`
+  - `strict_examples/book/ch14/`: `depth3.ymm`
+  - `strict_examples/book/ch15/p7/d/`: `c16.ymm`
+
+
+## What the native backends do
+
+- Old native (`ymm -t` on a dynamic file): follows rulings 1, 4, 6 to 15 through the shared runtime (the generated code calls the VM's operations); `skip`
+  (8) is `__y_skip` plus `continue`; ruling 2's order comes from C++ (reverse destruction of locals) and the shared `InstanceObject` destructor;
+  it REFUSES any program that mentions `__copy__` or `__ref__` (ruling 3): `unsupported` with the reason "the native backends do not run the binding hooks at every
+  argument, loop variable and store yet" (`src/yrun.cpp`), and `scripts/transpile_check.py` files such programs under `by_nature`. `System.Args()` there is
+  still the raw command line (executable first); the check already lists `ch13/system_args.ymm` as by nature. Fixed-width numbers stay refused (D88).
+- Strict native: skip (8) and the range/vector rulings (9 to 11) are implemented in `strict_emit.cpp`/`strict_rt.hpp`; vectors `/ n` and `* float` build natively now
+  (the checker types agree with the VM). Still refused, and why: `__copy__`/`__ref__`/`__clone__` shapes (the strict backend binds without calling back into the
+  VM at every site), `System.Args` and `input` (ruling 1 and 5 need the unified program-arguments and stdin story of the next stage), a function returning a
+  reference into a list, fixed-width numbers (D88), and the shapes of S23/S24 where C++ could read freed memory where the VM now raises `ReferenceError`.
+  Still refused for a note of ruling 12: a call whose try part has a call and whose `finally` only returns (the VM no longer folds it, the refusal stays).

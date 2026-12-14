@@ -46,11 +46,10 @@ SYNOPSIS
     list() Args()
 
 DESCRIPTION
-    Returns the command-line arguments of the current process as a list of
-    strings.  On POSIX the implementation reads /proc/self/cmdline; on
-    Windows it uses CommandLineToArgvW.  The list includes the interpreter
-    executable as the first element (argv[0]) followed by the script path
-    and any user-supplied arguments.
+    Returns the script path as the first element, followed by the
+    user-supplied arguments.  The interpreter executable and its flags are
+    not part of the list.  (A natively compiled program has no script: it
+    still returns its own command line, executable first.)
 
 ARGUMENTS
     (none)
@@ -62,7 +61,7 @@ ERRORS
     None.
 
 EXAMPLES
-    Args()  -> ["y_lang", "myscript.y", "--flag"]
+    Args()  -> ["myscript.ymm", "--flag"]
 
 SEE ALSO
     Exit

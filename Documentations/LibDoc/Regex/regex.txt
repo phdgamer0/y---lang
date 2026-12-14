@@ -4,8 +4,10 @@ PURPOSE: Regular expression matching, searching, finding all matches, and
 
 The subject argument to all functions may be either:
   - string()  - the string is used directly.
-  - file()    - the file is read from beginning to end and its full text
-                is used as the subject.  The file must be open.
+  - file()    - the file is read from the handle's current position to the
+                end (like read()) and that text is used as the subject; the
+                position ends at the end of the file.  The file must be open
+                for reading.
 
 Import examples:
     import Regex

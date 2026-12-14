@@ -1,7 +1,7 @@
 #mode=strict
 define function main() -> None: {
    let position := <0, 0>
-   let saved := position
+   let saved: vector[int] = position
    position[0] = 10
    println("position", position)
    println("saved   ", saved)
