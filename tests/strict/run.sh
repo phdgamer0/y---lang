@@ -43,17 +43,21 @@ run() { $to "$ymm" "$@" </dev/null 2>&1; echo "rc=$?"; }
 
 pass=0 fail=0
 bad() { echo "FAIL $1"; fail=$((fail + 1)); }
-cd "$work/src"
-for f in ok_*.ymm bad_*.ymm; do
+# one ok_/bad_ test in a folder of its own (-c, -t and the "left output behind" check write next to the program,
+# so parallel runs must not share one); prints its messages, then a last line PASS or FAIL
+one() {
+	f=$1 name=${1%.ymm}
+	mkdir -p "$work/t/$name" && cd "$work/t/$name" || { echo FAIL; return; }
+	cp -l "$work"/src/*.ymm . 2>/dev/null || cp "$work"/src/*.ymm . # imported helper modules sit next to the tests
 	name="${f%.ymm}"
 	out="$(run "$f" | norm)"
 	if [ $update = 1 ]; then
-		printf '%s\n' "$out" > "$here/$name.expected"; continue
+		printf '%s\n' "$out" > "$here/$name.expected"; echo PASS; return
 	fi
 	if ! same "$out" "$(norm < "$here/$name.expected")"; then
 		echo "FAIL $name: output differs from $name.expected"
 		diff <(printf '%s\n' "$out") <(norm < "$here/$name.expected") | head -10
-		fail=$((fail + 1)); continue
+		echo FAIL; return
 	fi
 	case "$name" in
 	ok_*)
@@ -62,7 +66,7 @@ for f in ok_*.ymm bad_*.ymm; do
 		if [ "$plain" != "$out" ]; then
 			echo "FAIL $name: output differs without the pragma line"
 			diff <(printf '%s\n' "$out") <(printf '%s\n' "$plain") | head -10
-			fail=$((fail + 1)); continue
+			echo FAIL; return
 		fi
 		ok=1
 		for mode in ymc yb; do
@@ -81,7 +85,7 @@ for f in ok_*.ymm bad_*.ymm; do
 		elif [ $ok = 1 ]; then
 			grep -q '^\.mode' "$name.yb" && { echo "FAIL $name: a non-strict .yb has a .mode line"; ok=0; }
 		fi
-		if [ $ok = 1 ]; then pass=$((pass + 1)); else fail=$((fail + 1)); fi
+		if [ $ok = 1 ]; then echo PASS; else echo FAIL; fi
 		;;
 	bad_*)
 		ok=1
@@ -100,9 +104,19 @@ for f in ok_*.ymm bad_*.ymm; do
 			done
 			if [ -e "$name.ymc" ] || [ -e "$name.yb" ] || [ -e "$name.cpp" ] || [ -e "$name" ]; then echo "FAIL $name: a refused file left output behind"; ok=0; fi
 		fi
-		if [ $ok = 1 ]; then pass=$((pass + 1)); else fail=$((fail + 1)); fi
+		if [ $ok = 1 ]; then echo PASS; else echo FAIL; fi
 		;;
 	esac
+}
+export -f one run norm same
+export ymm update here work to esc cr
+jobs="${YMM_TEST_JOBS:-$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)}"
+mkdir -p "$work/res"
+cd "$work/src"
+ls ok_*.ymm bad_*.ymm | xargs -P "$jobs" -I{} bash -c 'one "$1" > "$work/res/$1.txt" 2>&1' _ {}
+for f in ok_*.ymm bad_*.ymm; do # report in name order, as the sequential loop did
+	sed '$d' "$work/res/$f.txt"
+	if [ "$(tail -1 "$work/res/$f.txt")" = PASS ]; then pass=$((pass + 1)); else fail=$((fail + 1)); fi
 done
 for t in types_*.ymm; do
 	n="${t%.ymm}"

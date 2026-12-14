@@ -37,39 +37,53 @@ no_trace() { awk '/^warning\[/ { skip = 1 } skip { if ($0 == "") skip = 0; next 
 to=""; command -v timeout >/dev/null && to="timeout 60" # macOS has no timeout by default
 run() { $to "$ymm" "$@" </dev/null 2>&1; echo "rc=$?"; }
 
-pass=0 fail=0
-for f in *.ymm; do
-	name="${f%.ymm}"
+# one test, in a folder of its own (tests write files next to themselves, so parallel runs must not share one);
+# prints its messages, then a last line PASS or FAIL
+one() {
+	f=$1 name=${1%.ymm}
+	mkdir -p "$work/t/$name" && cd "$work/t/$name" || { echo FAIL; return; }
+	cp -l "$work"/*.ymm . 2>/dev/null || cp "$work"/*.ymm . # helper modules sit next to the tests
 	out="$(run "$f" | norm)"
 	if [ $update = 1 ]; then
 		printf '%s\n' "$out" > "$here/$name.expected"
 	elif ! same "$out" "$(norm < "$here/$name.expected")"; then # norm: git may check out CRLF on Windows
 		echo "FAIL $name: output differs from $name.expected"
 		diff <(printf '%s\n' "$out") <(norm < "$here/$name.expected") | head -8
-		fail=$((fail + 1)); continue
+		echo FAIL; return
 	fi
 
 	if head -1 "$f" | grep -q '~ no-compile'; then
 		if "$ymm" -c "$f" >/dev/null 2>&1; then
-			echo "FAIL $name: -c should reject this program"; fail=$((fail + 1)); continue
+			echo "FAIL $name: -c should reject this program"; echo FAIL; return
 		fi
-		pass=$((pass + 1)); continue
+		echo PASS; return
 	fi
 
-	ok=1
 	for mode in ymc yb; do
 		flags="-c"; [ $mode = yb ] && flags="-c -h"
 		if ! "$ymm" $flags "$f" >/dev/null 2>&1; then
-			echo "FAIL $name: ymm $flags failed"; ok=0; break
+			echo "FAIL $name: ymm $flags failed"; echo FAIL; return
 		fi
 		compiled="$(run "$name.$mode" | norm | no_trace)"
 		if [ "$compiled" != "$(printf '%s\n' "$out" | no_trace)" ]; then
 			echo "FAIL $name: .$mode output differs from source"
 			diff <(printf '%s\n' "$compiled") <(printf '%s\n' "$out" | no_trace) | head -8
-			ok=0; break
+			echo FAIL; return
 		fi
 	done
-	if [ $ok = 1 ]; then pass=$((pass + 1)); else fail=$((fail + 1)); fi
+	echo PASS
+}
+export -f one run norm no_trace same
+export ymm update here work to esc cr
+jobs="${YMM_TEST_JOBS:-$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)}"
+mkdir -p "$work/res"
+ls *.ymm | xargs -P "$jobs" -I{} bash -c 'one "$1" > "$work/res/$1.txt" 2>&1' _ {}
+pass=0 fail=0
+for f in *.ymm; do # report in name order, as the sequential loop did
+	name="${f%.ymm}"
+	sed '$d' "$work/res/$f.txt"
+	if [ "$(tail -1 "$work/res/$f.txt")" = PASS ]; then pass=$((pass + 1)); else fail=$((fail + 1)); fi
+	cp "$work/t/$name/$name.ymc" "$work/t/$name/$name.yb" . 2>/dev/null # the checks below reuse them
 done
 
 # driver flags that need no file: --version, --help, -h alone; -h without -c is still refused
