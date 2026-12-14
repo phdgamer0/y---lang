@@ -1,0 +1,5 @@
+~ a module (loaded by `import ... from` in tests/macro_import_module.ymm) that pastes lib_b.ymm: the path is relative to this module's own folder
+<<import>> "lib_b.ymm"
+define function module_value() -> int: {
+   return lib_b_value() + 1
+}
