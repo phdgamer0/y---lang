@@ -1,0 +1,5 @@
+~ pasted by <<import>> from lib_a.ymm; the import of lib_a.ymm below is a cycle and does nothing
+<<import>> "lib_a.ymm"
+define function lib_b_value(): {
+   return 20
+}

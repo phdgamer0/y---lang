@@ -32,6 +32,10 @@ struct StringExpr : Expr {
 	string val;
 	StringExpr(const string &v) : Expr(ExprType::STRING), val(v) {}
 };
+struct BytesExpr : Expr { // b"...": a constant `bytes`
+	string val;
+	BytesExpr(const string &v) : Expr(ExprType::BYTES_LIT), val(v) {}
+};
 struct VarExpr : Expr {
 	string name;
 	Value *cachedGlobal = nullptr;

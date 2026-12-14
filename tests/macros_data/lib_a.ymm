@@ -1,0 +1,6 @@
+~ pasted by <<import>> from tests/macro_import.ymm; imports lib_b, which imports this file back (a cycle)
+<<replace>> "LIB_LEVEL" with "3"
+<<import>> "lib_b.ymm"
+define function lib_a_value(): {
+   return 10
+}

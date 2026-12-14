@@ -612,7 +612,7 @@ def find_programs(paths):
     return progs
 
 
-IMPORT = re.compile(r'^\s*(?:import|from)\b[^\n"]*"([^"\n]+\.ymm)"', re.M)
+IMPORT = re.compile(r'^\s*(?:(?:import|from)\b|<<import>>)[^\n"]*"([^"\n]+\.ymm)"', re.M)
 
 
 def find_modules(progs):

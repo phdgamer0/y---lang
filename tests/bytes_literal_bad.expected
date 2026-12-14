@@ -1,0 +1,44 @@
+error[E0008 SyntaxError]: unknown escape \q in a bytes literal
+ --> bytes_literal_bad.Y:3:15
+  |
+3 |    println(b"a\qb")
+  |               ^
+  = help: the escapes are \xNN, \n, \t, \r, \a, \b, \f, \v, \0, \\, \" and \'
+
+error[E0008 SyntaxError]: invalid escape \x in a bytes literal: it needs exactly two hex digits
+ --> bytes_literal_bad.Y:4:14
+  |
+4 |    println(b"\x4")
+  |              ^
+  = help: write it like \x41
+
+error[E0008 SyntaxError]: a bytes literal holds ASCII text; write the byte 195 as \xc3
+ --> bytes_literal_bad.Y:5:17
+  |
+5 |    println(b"café")
+  |                 ^
+  = help: use \xNN for any byte above 127
+
+error[E0008 SyntaxError]: a bytes literal holds ASCII text; write the byte 169 as \xa9
+ --> bytes_literal_bad.Y:5:18
+  |
+5 |    println(b"café")
+  |                  ^
+  = help: use \xNN for any byte above 127
+
+error[E0011 UnterminatedLiteralError]: bytes literal is never closed
+ --> bytes_literal_bad.Y:6:12
+  |
+6 |    println(b"open)
+  |            ^
+  = help: add the closing " at the end of the text
+
+error[E0008 SyntaxError]: Expected ')' to close the call
+ --> bytes_literal_bad.Y:7:1
+  |
+7 | }
+  | ^ found '}'
+  = help: add ')' before '}'
+
+error: could not compile bytes_literal_bad.Y (6 errors)
+rc=1

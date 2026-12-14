@@ -1,1 +1,1 @@
-strict-native: no: a capture list `function<<...>>` (closures run in the VM only; remove the capture list or run it with ymm)
+strict-native: no: a capture list on a nested function `define function name<<...>>` (only `define lambda function<<...>>` closures are native; use a lambda or run it with ymm)

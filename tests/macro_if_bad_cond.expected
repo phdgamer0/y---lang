@@ -1,0 +1,9 @@
+error[E0008 SyntaxError]: 'x' is not a <<replace>> macro or -D name (a <<if>> condition has only literals, macro names and -D values)
+ --> macro_if_bad_cond.Y:4:11
+  |
+4 |    <<if>> x === 1
+  |           ^
+  = help: a condition has literals, <<replace>> names, -D names, comparisons, and/or/not, arithmetic and parentheses
+
+error: could not compile macro_if_bad_cond.Y (1 error)
+rc=1

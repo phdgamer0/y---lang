@@ -1,0 +1,9 @@
+#mode=strict
+~ <<import>> in a native build: pasted once, cycles harmless, a <<replace>> of the imported file is visible after the import
+<<import>> "macros_data/lib_a.ymm"
+<<import>> "macros_data/lib_a.ymm"
+<<import>> "macros_data/lib_b.ymm"
+define function main() -> None: {
+   println(lib_a_value() + lib_b_value())
+   println(LIB_LEVEL * 2)
+}

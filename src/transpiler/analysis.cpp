@@ -602,7 +602,19 @@ void CppTranspiler::analyzeFunction(FuncStmt *func) {
 		case ExprType::GET:
 			walkE(static_cast<GetExpr *>(e)->object);
 			break;
-		default: // LAMBDA: its body cannot see our locals, so it is not walked
+		case ExprType::LAMBDA: { // its body cannot see our locals, so it is not walked; its capture list reads them (`@` keeps a reference: the variable must live in the Env)
+			auto l = static_cast<LambdaExpr *>(e);
+			for (const auto &c : l->captures) {
+				if (c.wildcard)
+					continue; // refused by the emitter
+				if (c.mode == CopyMode::REF)
+					escape(c.name);
+				VarExpr ve(c.name);
+				walkE(&ve);
+			}
+			break;
+		}
+		default:
 			break;
 		}
 	};

@@ -29,6 +29,7 @@ enum class TokenType {
 	CONST,
 	ASSERT,
 	FSTRING,
+	BYTES, // b"...": the value holds the raw bytes
 	SWITCH,
 	CASE,
 	DEFAULT,
@@ -126,6 +127,9 @@ struct Token {
 };
 // problems the lexer found (unterminated strings, stray characters); it keeps going, the driver reports them
 inline std::vector<LangError> lexErrors;
+// the file being lexed (<<import>> / <<engrave>> paths are relative to it) and the -D NAME[=value] flags (they act as <<replace>> macros)
+inline std::string lexSourcePath;
+inline std::vector<std::pair<std::string, std::string>> lexDefines;
 TokenType keywordType(const string &w);
 vector<Token> tokenize(const string &code, std::unordered_map<std::string, std::string>& macros);
 vector<Token> tokenize(const string &code);

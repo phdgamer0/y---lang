@@ -1,0 +1,13 @@
+~ run by tests/run.sh with `ymm -D ...` and with a ymm.json "defines" object
+define function main(): {
+<<ifdef>> FOO
+   println("FOO")
+<<endifdef>>
+<<ifdef>> LV
+<<if>> LV >= 2 and MODE === "fast"
+   println("fast", LV)
+<<else>>
+   println("slow", LV)
+<<endif>>
+<<endifdef>>
+}

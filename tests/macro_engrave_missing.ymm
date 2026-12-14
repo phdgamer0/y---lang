@@ -1,0 +1,5 @@
+~ no-compile: <<engrave>> of a file that does not exist stops compilation
+<<engrave>> "macros_data/nope.bin" as "data"
+define function main(): {
+   println(length(data))
+}

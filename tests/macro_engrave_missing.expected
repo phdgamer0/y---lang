@@ -1,0 +1,9 @@
+error[E0008 SyntaxError]: <<engrave>>: cannot read the file 'macros_data/nope.bin'
+ --> macro_engrave_missing.Y:2:1
+  |
+2 | <<engrave>> "macros_data/nope.bin" as "data"
+  | ^^
+  = help: the path is relative to the file that has the <<engrave>>
+
+error: could not compile macro_engrave_missing.Y (1 error)
+rc=1

@@ -2,6 +2,10 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <set>
+#include <sstream>
 
 // a fixed-width suffix right after a number: i8 i16 i32 i64 u8 u16 u32 u64 f32 f64 (`255u8`, `-3i16`, `1.5f32`); "" when there is none
 static string takeFwSuffix(const string &code, size_t &i, int &col) {
@@ -136,6 +140,180 @@ static string digitsToDecimal(const string &digits, int base) {
 	return out;
 }
 
+
+// ---- <<if>> condition evaluation: literals, macro values and -D values only ----
+namespace {
+struct CV {
+	enum K { I, F, B, S } k = I;
+	long long i = 0;
+	double f = 0;
+	bool b = false;
+	string s;
+};
+struct CondError {
+	string msg;
+	int col;
+};
+struct CondEval {
+	const vector<Token> &t;
+	size_t p = 0;
+	int baseCol;
+	explicit CondEval(const vector<Token> &toks, int bc) : t(toks), baseCol(bc) {}
+	[[noreturn]] void fail(const string &m) const { throw CondError{m, baseCol + (p < t.size() ? t[p].col - 1 : 0)}; }
+	bool is(TokenType ty, const char *val = nullptr) const { return p < t.size() && t[p].type == ty && (!val || t[p].value == val); }
+	static bool truthy(const CV &v) { return v.k == CV::I ? v.i != 0 : v.k == CV::F ? v.f != 0 : v.k == CV::B ? v.b : !v.s.empty(); }
+	static CV mkB(bool b) { CV v; v.k = CV::B; v.b = b; return v; }
+	static double num(const CV &v) { return v.k == CV::I ? (double)v.i : v.f; }
+	static bool isNum(const CV &v) { return v.k == CV::I || v.k == CV::F; }
+	CV orE() {
+		CV l = andE();
+		while (is(TokenType::OR, "or")) { p++; CV r = andE(); l = mkB(truthy(l) || truthy(r)); }
+		return l;
+	}
+	CV andE() {
+		CV l = notE();
+		while (is(TokenType::AND, "and")) { p++; CV r = notE(); l = mkB(truthy(l) && truthy(r)); }
+		return l;
+	}
+	CV notE() {
+		if (is(TokenType::NOT, "not")) { p++; return mkB(!truthy(notE())); }
+		return cmpE();
+	}
+	CV cmpE() {
+		CV l = addE();
+		for (;;) {
+			TokenType ty = p < t.size() ? t[p].type : TokenType::END;
+			if (ty != TokenType::STRICT_EQ && ty != TokenType::STRICT_NEQ && ty != TokenType::LT && ty != TokenType::LTE && ty != TokenType::GT && ty != TokenType::GTE)
+				return l;
+			p++;
+			CV r = addE();
+			int c = 0; // -1, 0, 1
+			bool comparable = true;
+			if (l.k == CV::I && r.k == CV::I) c = l.i < r.i ? -1 : l.i > r.i;
+			else if (isNum(l) && isNum(r)) c = num(l) < num(r) ? -1 : num(l) > num(r);
+			else if (l.k == CV::S && r.k == CV::S) c = l.s < r.s ? -1 : l.s > r.s;
+			else if (l.k == CV::B && r.k == CV::B) c = (int)l.b - (int)r.b;
+			else comparable = false;
+			if (ty == TokenType::STRICT_EQ) l = mkB(comparable && c == 0);
+			else if (ty == TokenType::STRICT_NEQ) l = mkB(!comparable || c != 0);
+			else {
+				if (!comparable) { p--; fail("cannot order values of different types in a <<if>> condition"); }
+				l = mkB(ty == TokenType::LT ? c < 0 : ty == TokenType::LTE ? c <= 0 : ty == TokenType::GT ? c > 0 : c >= 0);
+			}
+		}
+	}
+	CV arith(const CV &l, const CV &r, TokenType op) {
+		if (op == TokenType::PLUS && l.k == CV::S && r.k == CV::S) { CV v = l; v.s += r.s; return v; }
+		if (!isNum(l) || !isNum(r)) { p--; fail("arithmetic in a <<if>> condition needs numbers"); }
+		CV v;
+		if (l.k == CV::I && r.k == CV::I && op != TokenType::SLASH) {
+			v.k = CV::I;
+			long long a = l.i, b = r.i;
+			if ((op == TokenType::FLOOR_DIV || op == TokenType::MOD) && b == 0) { p--; fail("division by zero in a <<if>> condition"); }
+			switch (op) {
+			case TokenType::PLUS: v.i = (long long)((unsigned long long)a + (unsigned long long)b); break;
+			case TokenType::MINUS: v.i = (long long)((unsigned long long)a - (unsigned long long)b); break;
+			case TokenType::STAR: v.i = (long long)((unsigned long long)a * (unsigned long long)b); break;
+			case TokenType::FLOOR_DIV: v.i = b == -1 ? (long long)(0ULL - (unsigned long long)a) : a / b - ((a % b != 0) && ((a < 0) != (b < 0))); break;
+			default: v.i = b == -1 ? 0 : ((a % b) + b) % b; break;
+			}
+			return v;
+		}
+		double a = num(l), b = num(r);
+		v.k = CV::F;
+		if (b == 0 && (op == TokenType::SLASH || op == TokenType::FLOOR_DIV || op == TokenType::MOD)) { p--; fail("division by zero in a <<if>> condition"); }
+		switch (op) {
+		case TokenType::PLUS: v.f = a + b; break;
+		case TokenType::MINUS: v.f = a - b; break;
+		case TokenType::STAR: v.f = a * b; break;
+		case TokenType::SLASH: v.f = a / b; break;
+		case TokenType::FLOOR_DIV: v.f = std::floor(a / b); break;
+		default: v.f = a - std::floor(a / b) * b; break;
+		}
+		return v;
+	}
+	CV addE() {
+		CV l = mulE();
+		while (is(TokenType::PLUS) || is(TokenType::MINUS)) {
+			TokenType op = t[p++].type;
+			CV r = mulE();
+			l = arith(l, r, op);
+		}
+		return l;
+	}
+	CV mulE() {
+		CV l = unE();
+		while (is(TokenType::STAR) || is(TokenType::SLASH) || is(TokenType::FLOOR_DIV) || is(TokenType::MOD)) {
+			TokenType op = t[p++].type;
+			CV r = unE();
+			l = arith(l, r, op);
+		}
+		return l;
+	}
+	CV unE() {
+		if (is(TokenType::MINUS) || is(TokenType::PLUS)) {
+			bool neg = t[p++].type == TokenType::MINUS;
+			CV v = unE();
+			if (!isNum(v)) { p--; fail("unary sign needs a number in a <<if>> condition"); }
+			if (neg) { if (v.k == CV::I) v.i = (long long)(0ULL - (unsigned long long)v.i); else v.f = -v.f; }
+			return v;
+		}
+		return prim();
+	}
+	CV prim() {
+		if (p >= t.size() || t[p].type == TokenType::END) fail("the <<if>> condition ends too soon");
+		const Token &tk = t[p];
+		CV v;
+		switch (tk.type) {
+		case TokenType::NUMBER: {
+			const string &s = tk.value;
+			bool isF = s.find_first_of(".eE") != string::npos;
+			if (s.find_first_not_of("0123456789.eE+-") != string::npos) fail("only plain int and float numbers are allowed in a <<if>> condition");
+			try {
+				if (isF) { v.k = CV::F; v.f = std::stod(s); }
+				else { v.k = CV::I; v.i = std::stoll(s); }
+			} catch (...) { fail("number out of range in a <<if>> condition"); }
+			p++;
+			return v;
+		}
+		case TokenType::STRING: v.k = CV::S; v.s = tk.value; p++; return v;
+		case TokenType::TRUE: p++; return mkB(true);
+		case TokenType::FALSE: p++; return mkB(false);
+		case TokenType::LPAREN: {
+			p++;
+			v = orE();
+			if (!is(TokenType::RPAREN)) fail("missing ')' in the <<if>> condition");
+			p++;
+			return v;
+		}
+		case TokenType::IDENTIFIER: fail("'" + tk.value + "' is not a <<replace>> macro or -D name (a <<if>> condition has only literals, macro names and -D values)");
+		case TokenType::EQ: case TokenType::NEQ: fail("use === and !== in a <<if>> condition");
+		default: fail("'" + tk.value + "' is not allowed in a <<if>> condition");
+		}
+	}
+	bool run() {
+		CV v = orE();
+		if (p < t.size() && t[p].type != TokenType::END) fail("unexpected '" + t[p].value + "' in the <<if>> condition");
+		return truthy(v);
+	}
+};
+// the text a -D value becomes as a macro: numbers and true/false stay, anything else is a string
+string defineText(const string &v) {
+	if (v.empty()) return "1";
+	char *e = nullptr;
+	std::strtod(v.c_str(), &e);
+	if ((e && *e == 0) || v == "true" || v == "false") return v;
+	string q = "\"";
+	for (char ch : v) { if (ch == '"' || ch == '\\') q += '\\'; q += ch; }
+	return q + "\"";
+}
+bool isDirective(const string &n) {
+	return n == "if" || n == "elif" || n == "else" || n == "endif" || n == "ifdef" || n == "ifndef" || n == "endifdef" || n == "import" || n == "engrave";
+}
+} // namespace
+
+static thread_local std::set<string> importedFiles; // files pasted by <<import>> in this program
+
 // macros currently being expanded (guards against macros that reference each other)
 static thread_local vector<string> expandingMacros;
 
@@ -145,6 +323,8 @@ vector<Token> tokenize(const string &code, std::unordered_map<std::string, std::
 	int line = 1;
 	int col = 1;
 	int tokCol = 1; // 1-based column where the current token starts
+	struct CondFrame { char kind; int line, col; string name; };
+	vector<CondFrame> condStack; // <<if>> branches taken and not yet closed
 	int multiLineString = 0; // line of the first string that ran over several lines (a missing quote's usual culprit)
 	auto pushToken = [&](TokenType t, string v) {
 		tokens.push_back({t, v, line, tokCol});
@@ -356,6 +536,259 @@ vector<Token> tokenize(const string &code, std::unordered_map<std::string, std::
 											  .help("add a closing ` where the comment should end"));
 			continue;
 		}
+		if (c == '<' && i + 3 < code.size() && code[i + 1] == '<' && islower((unsigned char)code[i + 2])) {
+			size_t e = code.find(">>", i + 2);
+			string dname = e != string::npos && e - i - 2 <= 8 ? code.substr(i + 2, e - i - 2) : string();
+			if (isDirective(dname)) {
+				int dLine = line, dCol = col;
+				auto adv = [&](size_t j) {
+					for (; i < j && i < code.size(); i++) {
+						if (code[i] == '\n') {
+							line++;
+							col = 1;
+						} else
+							col++;
+					}
+				};
+				auto err = [&](const string &m, const string &h, int l, int cc) { lexErrors.push_back(SyntaxError(m, l, cc).help(h)); };
+				auto lineEnd = [&](size_t from) { size_t x = code.find('\n', from); return x == string::npos ? code.size() : x; };
+				// "text" after the directive; false (error pushed) when missing
+				auto quoted = [&](string &out) -> bool {
+					while (i < code.size() && (code[i] == ' ' || code[i] == '\t'))
+						adv(i + 1);
+					if (i >= code.size() || code[i] != '"') {
+						err("<<" + dname + ">> needs a \"quoted\" text after it", "write it like <<" + dname + ">> \"name\"", dLine, dCol);
+						return false;
+					}
+					size_t q = code.find('"', i + 1);
+					size_t nl = code.find('\n', i);
+					if (q == string::npos || (nl != string::npos && nl < q)) {
+						err("<<" + dname + ">> text is never closed", "add the closing \"", dLine, dCol);
+						return false;
+					}
+					out = code.substr(i + 1, q - i - 1);
+					adv(q + 1);
+					return true;
+				};
+				auto resolve = [&](const string &rel) {
+					std::filesystem::path pp(rel);
+					if (pp.is_relative() && !lexSourcePath.empty())
+						pp = std::filesystem::path(lexSourcePath).parent_path() / pp;
+					return pp;
+				};
+				auto readAll = [&](const std::filesystem::path &pp, string &out) {
+					std::ifstream in(pp, std::ios::binary);
+					std::error_code ec;
+					if (!in || std::filesystem::is_directory(pp, ec))
+						return false;
+					std::stringstream ss;
+					ss << in.rdbuf();
+					out = ss.str();
+					return true;
+				};
+				adv(e + 2);
+				if (dname == "import") {
+					string rel;
+					if (!quoted(rel))
+						continue;
+					std::filesystem::path pp = resolve(rel);
+					string text;
+					if (!readAll(pp, text)) {
+						err("<<import>>: cannot read the file '" + rel + "'", "the path is relative to the file that has the <<import>>", dLine, dCol);
+						continue;
+					}
+					std::error_code ec;
+					string key = std::filesystem::weakly_canonical(pp, ec).string();
+					if (!importedFiles.insert(key).second)
+						continue; // already pasted once
+					string savedPath = lexSourcePath;
+					lexSourcePath = pp.string();
+					size_t errBefore = lexErrors.size();
+					vector<Token> sub;
+					try {
+						sub = tokenize(scanPragma(text).cleaned, macros);
+					} catch (...) {
+						lexSourcePath = savedPath;
+						throw;
+					}
+					lexSourcePath = savedPath;
+					for (size_t k = errBefore; k < lexErrors.size(); k++)
+						lexErrors[k].note("this is line " + std::to_string(lexErrors[k].line) + " of the imported file '" + rel + "'");
+					if (!sub.empty() && sub.back().type == TokenType::END)
+						sub.pop_back();
+					tokens.insert(tokens.end(), sub.begin(), sub.end());
+					continue;
+				}
+				if (dname == "engrave") {
+					string rel, name;
+					if (!quoted(rel))
+						continue;
+					while (i < code.size() && (code[i] == ' ' || code[i] == '\t'))
+						adv(i + 1);
+					if (code.compare(i, 2, "as") != 0 || i + 2 >= code.size() || !isspace((unsigned char)code[i + 2])) {
+						err("<<engrave>> needs 'as \"name\"' after the file", "write it like <<engrave>> \"data.bin\" as \"data\"", dLine, dCol);
+						continue;
+					}
+					adv(i + 2);
+					if (!quoted(name))
+						continue;
+					bool okName = !name.empty() && (isalpha((unsigned char)name[0]) || name[0] == '_');
+					for (char ch : name)
+						okName = okName && (isalnum((unsigned char)ch) || ch == '_');
+					if (!okName || keywordType(name) != TokenType::IDENTIFIER) {
+						err("<<engrave>>: '" + name + "' is not a usable variable name", "use letters, digits and '_', not starting with a digit, and not a keyword", dLine, dCol);
+						continue;
+					}
+					string data;
+					if (!readAll(resolve(rel), data)) {
+						err("<<engrave>>: cannot read the file '" + rel + "'", "the path is relative to the file that has the <<engrave>>", dLine, dCol);
+						continue;
+					}
+					// let const NAME: bytes = b"<raw bytes>" (a bytes constant of the compiled file)
+					auto tk = [&](TokenType ty, const string &v) { tokens.push_back({ty, v, dLine, dCol}); };
+					tk(TokenType::LET, "let");
+					tk(TokenType::CONST, "const");
+					tk(TokenType::IDENTIFIER, name);
+					tk(TokenType::COLON, ":");
+					tk(TokenType::IDENTIFIER, "bytes");
+					tk(TokenType::ASSIGN, "=");
+					tk(TokenType::BYTES, data);
+					continue;
+				}
+				// ---- conditionals ----
+				// the directive that ends a branch at depth 0 ("elif" / "else" / "endif" / "endifdef"), or npos
+				auto branchEnd = [&](size_t from, string &which) -> size_t {
+					int depth = 0;
+					for (size_t k = code.find("<<", from); k != string::npos; k = code.find("<<", k + 2)) {
+						size_t e2 = code.find(">>", k + 2);
+						if (e2 == string::npos)
+							break;
+						string nm = e2 - k - 2 <= 8 ? code.substr(k + 2, e2 - k - 2) : string();
+						if (nm == "if" || nm == "ifdef" || nm == "ifndef")
+							depth++;
+						else if (nm == "endif" || nm == "endifdef") {
+							if (depth == 0) {
+								which = nm;
+								return k;
+							}
+							depth--;
+						} else if (depth == 0 && (nm == "elif" || nm == "else")) {
+							which = nm;
+							return k;
+						}
+					}
+					return string::npos;
+				};
+				// evaluates the rest of the line (just after `<<if>>` / `<<elif>>`); i moves to the line end
+				auto cond = [&](const string &dn, int cLine, int cCol) -> bool {
+					size_t le = lineEnd(i);
+					string text = code.substr(i, le - i);
+					int baseCol = col;
+					size_t errBefore = lexErrors.size();
+					vector<Token> ct = tokenize(text, macros);
+					bool lexBad = lexErrors.size() > errBefore;
+					for (size_t k = errBefore; k < lexErrors.size(); k++) {
+						lexErrors[k].line = cLine;
+						lexErrors[k].col = baseCol + lexErrors[k].col - 1;
+					}
+					adv(le);
+					if (lexBad)
+						return false;
+					if (!ct.empty() && ct.back().type == TokenType::END)
+						ct.pop_back();
+					if (ct.empty()) {
+						err("<<" + dn + ">> needs a condition", "write it like <<if>> LEVEL >= 2", cLine, cCol);
+						return false;
+					}
+					try {
+						return CondEval(ct, baseCol).run();
+					} catch (CondError &ce) {
+						err(ce.msg, "a condition has literals, <<replace>> names, -D names, comparisons, and/or/not, arithmetic and parentheses", cLine, ce.col);
+						return false;
+					}
+				};
+				auto closeName = [&](char kind) { return kind == 'i' ? "<<endif>>" : "<<endifdef>>"; };
+				if (dname == "if" || dname == "ifdef" || dname == "ifndef") {
+					char kind = dname == "if" ? 'i' : 'd';
+					auto test = [&]() -> bool {
+						if (kind == 'i')
+							return cond(dname, dLine, dCol);
+						while (i < code.size() && (code[i] == ' ' || code[i] == '\t'))
+							adv(i + 1);
+						size_t j = i;
+						while (j < code.size() && (isalnum((unsigned char)code[j]) || code[j] == '_'))
+							j++;
+						if (j == i) {
+							err("<<" + dname + ">> needs a name", "write it like <<" + dname + ">> NAME", dLine, dCol);
+							return false;
+						}
+						bool def = macros.count(code.substr(i, j - i)) > 0;
+						adv(lineEnd(i));
+						return dname == "ifndef" ? !def : def;
+					};
+					bool take = test();
+					while (!take) {
+						string which;
+						size_t pos = branchEnd(i, which);
+						if (pos == string::npos) {
+							err("<<" + dname + ">> is never closed", string("add ") + closeName(kind) + " after the last branch", dLine, dCol);
+							adv(code.size());
+							break;
+						}
+						adv(pos);
+						int curLine = line, curCol = col;
+						adv(code.find(">>", pos) + 2);
+						if (which == "endif" || which == "endifdef") {
+							if ((which == "endif") != (kind == 'i'))
+								err("<<" + which + ">> does not close <<" + dname + ">>", string("use ") + closeName(kind), curLine, curCol);
+							break;
+						}
+						if (which == "else") {
+							take = true;
+						} else if (kind == 'd') {
+							err("<<elif>> cannot follow <<" + dname + ">>", "use <<else>>, or write the test with <<if>>", curLine, curCol);
+							break;
+						} else
+							take = cond("elif", curLine, curCol);
+					}
+					if (take)
+						condStack.push_back({kind, dLine, dCol, dname});
+					continue;
+				}
+				if (dname == "elif" || dname == "else") {
+					if (condStack.empty()) {
+						err("<<" + dname + ">> without a matching <<if>>", "remove it, or add the <<if>> before it", dLine, dCol);
+						continue;
+					}
+					// a branch was taken: drop everything up to the matching end
+					for (;;) {
+						string which;
+						size_t pos = branchEnd(i, which);
+						if (pos == string::npos) {
+							err("<<" + condStack.back().name + ">> is never closed", string("add ") + closeName(condStack.back().kind) + " after the last branch", condStack.back().line, condStack.back().col);
+							adv(code.size());
+							condStack.pop_back();
+							break;
+						}
+						adv(code.find(">>", pos) + 2);
+						if (which == "endif" || which == "endifdef") {
+							condStack.pop_back();
+							break;
+						}
+					}
+					continue;
+				}
+				// endif / endifdef in a taken branch
+				if (condStack.empty()) {
+					err("<<" + dname + ">> without a matching <<if>>", "remove it", dLine, dCol);
+					continue;
+				}
+				if ((dname == "endif") != (condStack.back().kind == 'i'))
+					err("<<" + dname + ">> does not close <<" + condStack.back().name + ">>", string("use ") + closeName(condStack.back().kind), dLine, dCol);
+				condStack.pop_back();
+				continue;
+			}
+		}
 		if (c == '<' && i + 11 <= code.size() && code.compare(i, 11, "<<replace>>") == 0) {
 			i += 11;
 			col += 11;
@@ -415,6 +848,81 @@ vector<Token> tokenize(const string &code, std::unordered_map<std::string, std::
 			vector<std::pair<int, int>> map;
 			scanString(true, str, map, startLine, startCol);
 			tokens.push_back({TokenType::FSTRING, str, startLine, startCol, map});
+			continue;
+		}
+		if (c == 'b' && i + 1 < code.size() && (code[i + 1] == '"' || code[i + 1] == '\'')) {
+			// b"..." : a bytes literal. Escapes: \xNN, \n \t \r \a \b \f \v \0 \\ \" \'; any other byte must be plain ASCII (write the rest as \xNN)
+			int startCol = col, startLine = line;
+			char quote = code[i + 1];
+			i += 2;
+			col += 2;
+			string data;
+			bool closed = false;
+			auto bad = [&](const string &m, const string &h) { lexErrors.push_back(SyntaxError(m, line, col).help(h)); };
+			while (i < code.size()) {
+				unsigned char ch = (unsigned char)code[i];
+				if (ch == (unsigned char)quote) {
+					closed = true;
+					i++;
+					col++;
+					break;
+				}
+				if (ch == '\n')
+					break;
+				if (ch == '\\') {
+					char nx = i + 1 < code.size() ? code[i + 1] : '\n';
+					if (nx == 'x') {
+						if (i + 3 < code.size() && isxdigit((unsigned char)code[i + 2]) && isxdigit((unsigned char)code[i + 3])) {
+							data += (char)std::stoi(code.substr(i + 2, 2), nullptr, 16);
+							i += 4;
+							col += 4;
+							continue;
+						}
+						bad("invalid escape \\x in a bytes literal: it needs exactly two hex digits", "write it like \\x41");
+						i += 2;
+						col += 2;
+						continue;
+					}
+					int v = -1;
+					switch (nx) {
+					case 'n': v = '\n'; break;
+					case 't': v = '\t'; break;
+					case 'r': v = '\r'; break;
+					case 'a': v = '\a'; break;
+					case 'b': v = '\b'; break;
+					case 'f': v = '\f'; break;
+					case 'v': v = '\v'; break;
+					case '0': v = 0; break;
+					case '\\': v = '\\'; break;
+					case '"': v = '"'; break;
+					case '\'': v = '\''; break;
+					default: break;
+					}
+					if (v < 0) {
+						bad(string("unknown escape \\") + (nx == '\n' ? string("<newline>") : string(1, nx)) + " in a bytes literal", "the escapes are \\xNN, \\n, \\t, \\r, \\a, \\b, \\f, \\v, \\0, \\\\, \\\" and \\'");
+						i += nx == '\n' ? 1 : 2;
+						col += 2;
+						continue;
+					}
+					data += (char)v;
+					i += 2;
+					col += 2;
+					continue;
+				}
+				if (ch >= 0x80) {
+					bad("a bytes literal holds ASCII text; write the byte " + std::to_string((int)ch) + " as \\x" + string(1, "0123456789abcdef"[ch >> 4]) + string(1, "0123456789abcdef"[ch & 15]), "use \\xNN for any byte above 127");
+					i++;
+					col++;
+					continue;
+				}
+				data += (char)ch;
+				i++;
+				col++;
+			}
+			if (!closed) {
+				lexErrors.push_back(UnterminatedLiteralError("bytes literal is never closed", startLine, startCol).help(string("add the closing ") + quote + " at the end of the text"));
+			}
+			tokens.push_back({TokenType::BYTES, data, startLine, startCol});
 			continue;
 		}
 		if (isalpha((unsigned char)c) || c == '_') {
@@ -739,6 +1247,8 @@ vector<Token> tokenize(const string &code, std::unordered_map<std::string, std::
 		i++;
 		col++;
 	}
+	for (auto &f : condStack)
+		lexErrors.push_back(SyntaxError("<<" + f.name + ">> is never closed", f.line, f.col).help(string("add ") + (f.kind == 'i' ? "<<endif>>" : "<<endifdef>>") + " after the last branch"));
 	// END sits just after the last real character, so "unexpected end of file" points at real source
 	int endLine = 1, endCol = 1;
 	size_t lastReal = code.find_last_not_of(" \t\r\n");
@@ -752,8 +1262,15 @@ vector<Token> tokenize(const string &code, std::unordered_map<std::string, std::
 }
 
 vector<Token> tokenize(const string &code) {
-   std::unordered_map<std::string, std::string> macros;
-   return tokenize(code, macros);
+	std::unordered_map<std::string, std::string> macros;
+	for (auto &d : lexDefines)
+		macros[d.first] = defineText(d.second);
+	importedFiles.clear();
+	if (!lexSourcePath.empty()) { // the main file counts as pasted, so a cycle back to it does nothing
+		std::error_code ec;
+		importedFiles.insert(std::filesystem::weakly_canonical(lexSourcePath, ec).string());
+	}
+	return tokenize(code, macros);
 }
 
 // `#mode=strict` / `#mode=dynamic`: only a shebang line, blank lines and comments (`~...`, backtick blocks) may come before it

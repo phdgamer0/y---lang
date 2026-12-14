@@ -1,0 +1,14 @@
+<<engrave>> "macros_data/blob.bin" as "blob"
+<<engrave>> "macros_data/empty.bin" as "nothing"
+define function main(): {
+   println(blob)
+   println(length(blob), length(nothing))
+   println(typeof(blob), blob[0], blob[4], blob[7])
+   println(nothing)
+   try: {
+      blob[0] = 1
+   } catch ConstError as _e do: {
+      println("const")
+   }
+   println(blob.hex())
+}

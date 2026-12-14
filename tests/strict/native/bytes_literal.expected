@@ -1,0 +1,7 @@
+bytes([104, 101, 108, 108, 111, 10, 0, 255]) 8 bytes
+bytes([137, 80, 78, 71, 13, 10]) 6 137
+true 0
+bytes([104, 101, 108, 108, 111, 10, 0, 255, 33]) 101 99
+true 616263
+Program finished successfully in X seconds with code 0
+rc=0

@@ -175,6 +175,7 @@ TypeP StrictTc::exprInner(Expr *e, TypeP expected) {
 		return tInt();
 	}
 	case ExprType::STRING: return tStr();
+	case ExprType::BYTES_LIT: return tBytes();
 	case ExprType::BOOL: return tBool();
 	case ExprType::FSTRING: {
 		for (auto *p : static_cast<FStringExpr *>(e)->parts)

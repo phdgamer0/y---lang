@@ -1,0 +1,8 @@
+bytes([0, 1, 10, 13, 255, 65, 0, 128, 34, 92])
+10 0
+bytes 0 255 128
+bytes([])
+const
+00010a0dff410080225c
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1,0 +1,51 @@
+#mode=strict
+~ ruling 6 in the strict native backend: @ (reference, the closure only called), $ and plain (copy made when the closure is created), * (every name used), <<>>
+define function twice(x: int) -> int: { return x * 2 }
+define function main() -> None: {
+   let a: int = 10
+   let b: list[int] = [1, 2]
+   let c: list[int] = [3]
+   let f: function[(int) -> int] = define lambda function<<@a, $b, c>>(x: int) -> int: {
+      a = a + x
+      b.append(x)
+      c.append(x)
+      return a + length(b) * 100 + length(c) * 1000
+   }
+   println(f(1), a, b, c)
+   println(f(2), a, b, c)
+   a = 50
+   println(f(3), a)
+
+   let k: int = 7
+   let h: function[(int) -> int] = define lambda function<<*>>(x: int) -> int: { return x + k }
+   k = 100
+   println(h(1), k)
+
+   let n: int = 1
+   let bump: function[() -> int] = define lambda function<<n>>() -> int: {
+      n = n + 1
+      return n
+   }
+   println(bump(), bump(), n)
+   let counter: int = 0
+   let tick: function[() -> None] = define lambda function<<@*>>() -> None: { counter = counter + 1 }
+   tick()
+   tick()
+   tick()
+   println(counter)
+
+   let s: str = "ab"
+   let fl: float = 1.5
+   let ok: bool = true
+   let mix: function[(str) -> str] = define lambda function<<s, fl, ok>>(t: str) -> str: {
+      if ok: { return s + t + string(fl) }
+      return t
+   }
+   s = "changed"
+   println(mix("-"))
+   let none: function[(int) -> int] = define lambda function<<>>(x: int) -> int: { return twice(x) + 1 }
+   println(none(4))
+   let sh: list[int] = [1]
+   let grow: function[(int) -> int] = define lambda function<<*>>(x: int) -> int: { sh.append(x) return length(sh) }
+   println(grow(5), grow(6), sh)
+}

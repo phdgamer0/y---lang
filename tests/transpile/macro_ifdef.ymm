@@ -1,0 +1,22 @@
+<<replace>> "HAS_FAST" with "1"
+<<import>> "macros_data/lib_a.ymm"
+define function main(): {
+   <<ifdef>> HAS_FAST
+      println("HAS_FAST defined")
+   <<endifdef>>
+   <<ifdef>> LIB_LEVEL
+      println("LIB_LEVEL from the import")
+   <<endifdef>>
+   <<ifdef>> NOT_DEFINED_ANYWHERE
+      println("never")
+   <<else>>
+      println("NOT_DEFINED_ANYWHERE is not defined")
+   <<endifdef>>
+   <<ifndef>> NOT_DEFINED_ANYWHERE
+      println("ifndef works")
+   <<endifdef>>
+   <<ifdef>> LATE
+      println("never: LATE is defined only after this point")
+   <<endifdef>>
+}
+<<replace>> "LATE" with "1"

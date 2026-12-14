@@ -1,0 +1,4 @@
+import module_value from "macros_data/mod_pastes.ymm"
+define function main(): {
+   println(module_value())
+}

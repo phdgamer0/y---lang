@@ -26,6 +26,7 @@ same() {
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 cp "$here"/*.ymm "$work"/
+cp -r "$here/macros_data" "$work"/ # files the macro tests paste (<<import>>) or engrave
 for n in ${YMM_TEST_SKIP:-}; do rm -f "$work/$n.ymm"; done # programs a platform cannot run (the MSVC CI job lists them with the reason)
 cd "$work"
 
@@ -44,6 +45,7 @@ one() {
 	f=$1 name=${1%.ymm}
 	mkdir -p "$work/t/$name" && cd "$work/t/$name" || { echo FAIL; return; }
 	cp -l "$work"/*.ymm . 2>/dev/null || cp "$work"/*.ymm . # helper modules sit next to the tests
+	cp -r "$work/macros_data" .
 	out="$(run "$f" | norm)"
 	if [ $update = 1 ]; then
 		printf '%s\n' "$out" > "$here/$name.expected"
@@ -129,6 +131,18 @@ mixed="$($to "$ymm" fix --dry-run removed_file_name_mixed.ymm 2>&1)"
 if [ "$got" != "$(norm < "$here/lint/removed_file_name.expected")" ] || [ "$mixed" != "removed_file_name_mixed.ymm: nothing to fix" ]; then
 	echo "FAIL removed-file-name lint:"; echo "$got"; echo "$mixed"; fail=$((fail + 1))
 else pass=$((pass + 1)); fi
+# ymm -D NAME[=value] and ymm.json "defines" feed <<ifdef>> / <<if>>
+defdir="$(mktemp -d)"
+cp "$here/macros_data/define_demo.ymm" "$defdir/d.ymm"
+d0="$($to "$ymm" "$defdir/d.ymm" 2>&1 </dev/null | grep -c 'FOO\|fast\|slow')"
+d1="$($to "$ymm" -D FOO -D LV=3 -DMODE=fast "$defdir/d.ymm" 2>&1 </dev/null | head -2 | tr '\n' ' ')"
+d2="$($to "$ymm" -D LV=1 -D MODE=fast "$defdir/d.ymm" 2>&1 </dev/null | head -1)"
+printf '{"defines": {"FOO": true, "LV": 5, "MODE": "fast"}}\n' > "$defdir/ymm.json"
+d3="$($to "$ymm" "$defdir/d.ymm" 2>&1 </dev/null | head -2 | tr '\n' ' ')"
+d4="$($to "$ymm" -D LV=1 "$defdir/d.ymm" 2>&1 </dev/null | head -2 | tr '\n' ' ')"
+if [ "$d0" = 0 ] && [ "$d1" = "FOO fast 3 " ] && [ "$d2" = "slow 1" ] && [ "$d3" = "FOO fast 5 " ] && [ "$d4" = "FOO slow 1 " ]; then pass=$((pass + 1))
+else echo "FAIL macros -D: [$d0] [$d1] [$d2] [$d3] [$d4]"; fail=$((fail + 1)); fi
+rm -rf "$defdir"
 # the REPL: no -> None after print, strings quoted, `x +` continues on the next line
 repl="$(printf 'let x = 5\nprintln("hi")\n"s"\nx +\n3\nexit\n' | $to "$ymm" 2>&1 | tr -d '\r' | tail -n +5)"
 if [ "$repl" != "$(printf 'hi\n-> "s"\n-> 8\nExiting the interactive shell...')" ]; then

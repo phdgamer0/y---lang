@@ -1,0 +1,44 @@
+~ ruling 6 in the old native backend: explicit capture lists (@ reference, $ deep copy, plain shallow copy), lambdas and nested functions; `<<*>>` is refused
+define function make(): {
+   let a = 10
+   let b = [1, 2]
+   let c = [3]
+   let f = define lambda function<<@a, $b, c>>(x: int) -> int: {
+      a = a + x
+      b.append(x)
+      c.append(x)
+      return a + length(b) * 100 + length(c) * 1000
+   }
+   println(f(1), a, b, c)
+   println(f(2), a, b, c)
+   a = 50
+   println(f(3), a)
+   return f
+}
+define function more() -> None: {
+   let items = [[1], [2]]
+   let n = 5
+   let s = define lambda function<<items, n>>(): { items[0].append(9) items.append([3]) n = n + 1 return n }
+   println(s(), s(), items, n)
+   let d = define lambda function<<$items>>(): { items[0].append(7) return items }
+   println(d(), items)
+   let e = define lambda function<<>>(x): { return x * 2 }
+   println(e(4))
+   let w = 5
+   define function inner<<w>>(y): { return y * w }
+   w = 6
+   println(inner(2))
+   let counter = 0
+   let tick = define lambda function<<@counter>>(): { counter = counter + 1 }
+   tick() tick() tick()
+   println(counter)
+}
+define function main(): {
+   let g = make()
+   try: { println(g(1)) } catch ReferenceError as e do: { println("dead capture:", e.message) }
+   more()
+   try: {
+      let miss = define lambda function<<nope>>(): { return 1 }
+      println(miss())
+   } catch NameError as e do: { println("missing capture:", e.message) }
+}
