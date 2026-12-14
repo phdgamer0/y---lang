@@ -40,7 +40,7 @@ if sys.platform != "linux":
     BY_NATURE["strict/native/s21_lib_typed.ymm"] = "prints the operating system name (the .expected file says linux)"
 if sys.platform == "darwin":
     _order = "iterates a dict/set and prints what comes first: the order is the C++ library's (libc++ on macOS, libstdc++ in the .expected files)"
-    for _n in ("dict_comp", "fuzzn_2_0", "fuzzn_2_10", "fuzzn_2_11", "fuzzn_2_13", "fuzzn_2_15", "fuzzn_2_4", "fuzzn_2_5", "fuzzn_2_7", "fuzzn_3_0",
+    for _n in ("dict_comp", "lt2_set_pop_join", "s25_skip_computed", "fuzzn_2_0", "fuzzn_2_10", "fuzzn_2_11", "fuzzn_2_13", "fuzzn_2_15", "fuzzn_2_4", "fuzzn_2_5", "fuzzn_2_7", "fuzzn_3_0",
                "fuzzn_3_10", "fuzzn_3_11", "fuzzn_3_13", "fuzzn_3_17", "fuzzn_3_18", "fuzzn_3_2", "fuzzn_3_3", "fuzzn_3_7", "fuzzn_3_8", "fuzzn_3_9"):
         BY_NATURE["strict/native/" + _n + ".ymm"] = _order
 

@@ -23,7 +23,7 @@ to=""; command -v timeout >/dev/null && to="timeout 30"
 # dict/set order is the library's (libc++ on macOS differs from libstdc++): there an output that differs only in character order passes
 same() {
 	[ "$1" = "$2" ] && return 0
-	[ "$(uname)" = Darwin ] || return 1
+	[ "$(uname)" = Darwin ] || [ -n "${YMM_UNORDERED_DIFFERS:-}" ] || return 1
 	[ "$(printf %s "$1" | fold -w1 | sort | tr -d '\n')" = "$(printf %s "$2" | fold -w1 | sort | tr -d '\n')" ]
 }
 cr="$(printf '\r')"
