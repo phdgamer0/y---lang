@@ -14,7 +14,9 @@
 #include <cstdlib>
 #include <cstring>
 #include <initializer_list>
+#include <map>
 #include <memory>
+#include <set>
 #include <optional>
 #include <string>
 #include <tuple>
@@ -388,16 +390,18 @@ template <class V> using LG = std::shared_ptr<LCore<V>>;
 template <class V> struct LDetach {
 	std::shared_ptr<V> held;
 	explicit LDetach(const V &l) : held(std::make_shared<V>(l)) {}
-	void commit(LG<V> &c, V &l) { c->own = held; c->v = held.get(); c = std::make_shared<LCore<V>>(&l); }
+	void commit(LG<V> &c, V &l) { c->own = held; c->v = held.get(); ++c->g; /* ruling 4: the references into the old list are dead */ c = std::make_shared<LCore<V>>(&l); }
 };
+// ruling 4 (2026-12-14): a dead reference raises ReferenceError when it is read, written or printed (it read NoType and dropped a write)
+[[noreturn]] inline void dead_ref() { raise("ReferenceError", "the reference is dead: the element, field, key or variable it pointed to no longer exists", 0, 0); }
 template <class V> struct ERef {
 	using T = typename V::value_type;
 	LG<V> c;
 	size_t i;
 	unsigned g;
 	bool ok() const { return c->g == g && i < c->v->size(); }
-	T val() const { return (*c->v)[i]; }
-	ERef &operator=(const T &x) { if (ok()) (*c->v)[i] = x; return *this; }
+	T val() const { if (!ok()) dead_ref(); return (*c->v)[i]; }
+	ERef &operator=(const T &x) { if (!ok()) dead_ref(); (*c->v)[i] = x; return *this; }
 };
 template <class V> struct DRef { // `let q = @d["k"]` (S20): dead when a key was removed from the dict (generation) or this key is gone
 	using T = typename V::mapped_type;
@@ -405,8 +409,8 @@ template <class V> struct DRef { // `let q = @d["k"]` (S20): dead when a key was
 	typename V::key_type key;
 	unsigned g;
 	bool ok() const { return c->g == g && c->v->find(key) != c->v->end(); }
-	T val() const { return c->v->find(key)->second; }
-	DRef &operator=(const T &x) { if (ok()) c->v->find(key)->second = x; return *this; }
+	T val() const { if (!ok()) dead_ref(); return c->v->find(key)->second; }
+	DRef &operator=(const T &x) { if (!ok()) dead_ref(); c->v->find(key)->second = x; return *this; }
 };
 template <class V, class K> inline DRef<V> dref_new(const LG<V> &c, const K &k, int line, int col) {
 	if (c->v->find(k) == c->v->end()) raise("KeyError", "Cannot take a reference to a missing dictionary key", line, col);
@@ -850,6 +854,38 @@ struct Obj : ESFT<Obj> {
 	virtual sp<Obj> ys_clone(Memo &) const { return nullptr; }
 	virtual bool ys_ideq(const Obj &) const { return true; }
 };
+// ruling 2 (2026-12-14): the objects of a class with __destruct__ are registered in creation order. At `exit` and at the end of the program the survivors are
+// destroyed newest first, an object held in a field of another survivor right after its holder (the VM's runExitDestructors); the C++ destructor runs the
+// user's destructor only once (ddead), so an object destroyed by that sweep is silent afterwards.
+struct DReg {
+	unsigned long long dseq = 0;
+	bool ddead = false;
+	DReg();
+	DReg(const DReg &);
+	DReg &operator=(const DReg &) { return *this; }
+	virtual ~DReg();
+	virtual Obj *ys_dobj() = 0;
+	virtual void ys_run_dtor() = 0; // runs __destruct__ once
+	virtual void ys_dkids(std::vector<sp<Obj>> &) {} // the objects held directly in fields
+};
+void run_exit_destructors();
+// the fields of an object that hold objects with a destructor go newest first (the VM's InstanceObject destructor); the rest after them
+struct KidRel { unsigned long long seq; std::function<void()> f; };
+void release_kids(std::vector<KidRel> k);
+inline unsigned long long dseq_of(const Obj *o) { auto *d = o ? dynamic_cast<const DReg *>(o) : nullptr; return d ? d->dseq : 0; }
+template <class T> KidRel kid_of(sp<T> &f) { return KidRel{dseq_of(f.get()), [&f] { f.reset(); }}; }
+// ruling 3 (2026-12-14): the `__copy__` hook at a plain binding. hk_held: the source is held by a variable, a field or an element (always a new copy); hk_fresh: the result of a
+// call, copied only when something else holds it (the VM's use_count test). Inside the hook of an object, binding that same object is not a new copy.
+inline std::vector<const void *> &hk_stack() { static thread_local std::vector<const void *> v; return v; }
+template <class T> sp<T> hk_held(const sp<T> &s) {
+	if (!s) return s;
+	for (const void *p : hk_stack()) if (p == s.get()) return s;
+	hk_stack().push_back(s.get());
+	struct G { ~G() { hk_stack().pop_back(); } } g;
+	sp<T> keep = s;
+	return keep->ys_hk_copy();
+}
+template <class T> sp<T> hk_fresh(sp<T> s) { if (s && s.use_count() > 1) return hk_held(s); return s; }
 // the root of a user class that inherits a built-in error: the fields the VM's Error instances have
 struct ErrObj : Obj {
 	std::string f_message;

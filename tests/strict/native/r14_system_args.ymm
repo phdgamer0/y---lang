@@ -1,0 +1,7 @@
+#mode=strict
+import System
+define function main(*args: str) -> None: {
+   println(System.Args())
+   println(length(System.Args()))
+   println(args)
+}

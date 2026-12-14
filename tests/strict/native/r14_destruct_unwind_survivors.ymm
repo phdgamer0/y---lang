@@ -1,0 +1,18 @@
+#mode=strict
+define class D: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+      define function __destruct__() -> None: { println("bye", self.n) }
+   #private:
+   #protected:
+}
+let g : D = D(100)
+define function f() -> None: {
+   let _a : D = D(1)
+   let _b : D = D(2)
+   throw ValueError, "boom"
+}
+define function main() -> None: {
+   let _c : D = D(3)
+   f()
+}

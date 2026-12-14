@@ -1,0 +1,25 @@
+warning[W0044 never-changed]: 'l' is never changed
+  --> r14_static_through_instance.Y:19:8
+   |
+19 |    let l : list[str] = ["x", "y"]
+   |        ^ only read
+   = help: a variable that is only read can be `let const l = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const l`
+19 ~    let const l : list[str] = ["x", "y"]
+
+warning[W0044 never-changed]: 'c' is never changed
+  --> r14_static_through_instance.Y:20:8
+   |
+20 |    let c : list[const str] = $l
+   |        ^ only read
+   = help: a variable that is only read can be `let const c = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const c`
+20 ~    let const c : list[const str] = $l
+
+warning: r14_static_through_instance.Y (2 warnings)
+5 5 5
+6 6 6
+16 16 16
+["x", "y"]
+Program finished successfully in X seconds with code 0
+rc=0

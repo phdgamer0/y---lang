@@ -1,21 +1,12 @@
 10 2 [10, 1, 2, 4]
-NoType NoType NoType [1, 2, 4, 10]
-[1, 2, 4, 10] NoType NoType
-NoType NoType [1, 2, 4, 10, 7]
-NoType NoType NoType NoType
-NoType NoType [1, 2, 5, 6]
-[1, 2, 5, 6] NoType
-2 [7, 8, 9]
-20 [7, 8, 9]
-[7, 8, 9, 4, 5] 3
-[7, 8, 9, 4, 5, 1] 4
-NoType [2.5, 3.5]
-[2.5, 3.5] NoType
-[true, true] true
-[false, true, true] NoType
-[false, true, true] NoType
-1 [1, 2, 3] [9, 2, 3]
-4 [4, 2, 3] [5, 2, 3]
-NoType
-Program finished successfully in X seconds with code 0
-rc=0
+error[E0036 ReferenceError]: the reference is dead: the element, field, key or variable it pointed to no longer exists
+  --> s20_ref_list_dies.Y:10:12  in bump_all()
+   |
+10 |    println(a, b, typeof(a), l)
+   |            ^
+   = note: ReferenceError (code -3130000): a reference cannot be used
+   = called from:
+       main() at s20_ref_list_dies.Y:80:4
+
+Program crashed: error code -3130000, process exit status 1
+rc=1

@@ -20,8 +20,8 @@ open inner b 1
 using inner a 1
 inner body
 using inner b 1
-close inner a 1
 close inner b 1
+close inner a 1
 middle after inner
 open middle 2
 open inner a 2
@@ -29,17 +29,17 @@ open inner b 2
 using inner a 2
 inner body
 using inner b 2
-close inner a 2
 close inner b 2
+close inner a 2
 middle middle 2
-close middle
 close middle 2
+close middle
 open main x
 open main y
 open main z
 end of main main x
-close main x
-close main y
 close main z
+close main y
+close main x
 Program finished successfully in X seconds with code 0
 rc=0

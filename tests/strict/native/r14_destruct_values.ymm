@@ -1,0 +1,77 @@
+#mode=strict
+define class Res: {
+   #public:
+      define function __construct__(name: str) -> object: {
+         let self.name : str = name
+         println("open", name)
+      }
+      define function __destruct__() -> None: { println("close", self.name) }
+      define function show() -> None: { println("using", self.name) }
+   #protected:
+   #private:
+}
+
+define class Pair: {
+   #public:
+      define function __construct__(a: Res, b: Res) -> object: {
+         let self.a : Res = a
+         let self.b : Res = b
+      }
+   #protected:
+   #private:
+}
+
+define class Holder: {
+   #public:
+      define function __construct__(tag: str) -> object: {
+         let self.tag : str = tag
+         let self.items : list[Res] = []
+         let self.first : Res | None = None
+      }
+      define function __destruct__() -> None: { println("holder gone", self.tag) }
+      define function add(r: Res) -> None: { self.items.append(r) }
+   #protected:
+   #private:
+}
+
+let keep1 : Res = Res("global 1")
+let keep2 : list[Res] = [Res("global list 0"), Res("global list 1")]
+
+define function make(n: str) -> Res: {
+   let r : Res = Res(n)
+   println("made", n)
+   return r
+}
+
+define function take(r: Res) -> None: { println("take", r.name) }
+
+define function relay(r: Res) -> Res: { return r }
+
+define function main() -> None: {
+   let a : Res = make("a")
+   let b : Res = make("b")
+   take(a)
+   take(make("temp arg"))
+   let c : Res = relay(b)
+   b = make("b2")
+   println("b rebound")
+   let pa : Res = Res("pa")
+   let p : Pair = Pair(pa, Res("pb"))
+   let h : Holder = Holder("h1")
+   h.add(Res("h item 0"))
+   h.add(a)
+   h.first = Res("h first")
+   let hs : list[Holder] = [Holder("x"), Holder("y")]
+   hs.clear()
+   println("popped")
+   for i in 0..2 do: {
+      let _t : Res = Res("loop " + string(i))
+      if i === 1: { println("second") }
+   }
+   let o : Res | None = Res("opt")
+   o = None
+   println("opt cleared")
+   let mixed : list[Res] = [Res("m0"), a, Res("m2")]
+   mixed.clear()
+   println("end of main")
+}

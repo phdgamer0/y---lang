@@ -1,0 +1,43 @@
+#mode=strict
+define class Base: {
+   #public:
+      let count : int = 0
+      let label : str = "base"
+      let ratio : float = 1.5
+      define function __construct__() -> object: { let self.id : int = 0 }
+      define function bump() -> None: { self.count += 1 }
+   #private:
+   #protected:
+}
+define class Kid: inherits Base: {
+   #public:
+      let count : int = 100
+   #private:
+   #protected:
+}
+define class Plain: inherits Base: {
+   #public:
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let b : Base = Base()
+   let k : Kid = Kid()
+   let p : Plain = Plain()
+   b.count = 5
+   println(b.count, k.count, p.count, Base.count, Kid.count, Plain.count)
+   k.count = 7
+   p.count = 9
+   println(b.count, k.count, p.count, Base.count, Kid.count, Plain.count)
+   k.bump()
+   p.bump()
+   println(b.count, k.count, p.count)
+   p.label = "changed"
+   println(b.label, k.label, p.label, Base.label)
+   k.ratio = 2.5
+   k.ratio *= 2.0
+   println(b.ratio, k.ratio, Base.ratio)
+   let c : Kid = Kid()
+   c.count -= 1
+   println(k.count, c.count, Kid.count)
+}

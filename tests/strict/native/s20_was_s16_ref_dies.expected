@@ -1,3 +1,9 @@
-NoType
-Program finished successfully in X seconds with code 0
-rc=0
+error[E0036 ReferenceError]: the reference is dead: the element, field, key or variable it pointed to no longer exists
+ --> s20_was_s16_ref_dies.Y:2:111  in main()
+  |
+2 | define function main() -> None: { let l : list[int] = [1, 2, 3]  let q : int = @l[2]  l.pop()  println(typeof(q)) }
+  |                                                                                                               ^
+  = note: ReferenceError (code -3130000): a reference cannot be used
+
+Program crashed: error code -3130000, process exit status 1
+rc=1

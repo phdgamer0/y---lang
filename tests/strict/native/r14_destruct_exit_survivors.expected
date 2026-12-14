@@ -1,0 +1,22 @@
+warning[W0044 never-changed]: 'k' is never changed
+  --> r14_destruct_exit_survivors.Y:22:22
+   |
+22 | define function deep(k: int) -> None: {
+   |                      ^ only read
+   = help: write `const k` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const k`
+22 ~ define function deep(const k: int) -> None: {
+
+warning: r14_destruct_exit_survivors.Y (1 warning)
+bye 10
+bye 11
+bye 12
+holder bye 300
+bye 302
+bye 301
+bye 3
+holder bye 200
+bye 202
+bye 201
+bye 100
+rc=3

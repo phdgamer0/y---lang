@@ -1,0 +1,42 @@
+#mode=strict
+define function shrunk() -> None: {
+   let l : list[int] = [1, 2, 3]
+   let q : int = @l[1]
+   println(q)
+   l.pop()
+   try: { println(q) } catch ReferenceError as e do: { println("dead after one pop") }
+   l.pop()
+   try: { println(q) } catch ReferenceError as e do: { println("dead read") }
+   try: { println(typeof(q)) } catch ReferenceError as e do: { println("dead typeof") }
+   try: { q = 9 } catch ReferenceError as e do: { println("dead write") }
+   println(l)
+}
+define function replaced() -> None: {
+   let l : list[int] = [1, 2, 3]
+   let q : int = @l[0]
+   l = [7, 8]
+   try: { println(q) } catch ReferenceError as e do: { println("dead after replace") }
+   l += [9]
+   println(l)
+}
+define function sorted_() -> None: {
+   let l : list[int] = [3, 1, 2]
+   let q : int = @l[0]
+   l.append(4)
+   println(q)
+   l.sort()
+   try: { println(q, l) } catch ReferenceError as e do: { println("dead after sort") }
+}
+define function dict_() -> None: {
+   let d : dict[str, int] = {"a": 1, "b": 2}
+   let q : int = @d["a"]
+   println(q)
+   d = {"a": 5}
+   try: { println(q) } catch ReferenceError as e do: { println("dead dict after replace") }
+}
+define function main() -> None: {
+   shrunk()
+   replaced()
+   sorted_()
+   dict_()
+}

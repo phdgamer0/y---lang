@@ -60,6 +60,9 @@ long long err_code(const char *type) {
 	const ErrorTypeInfo *i = findErrorType(type);
 	return i ? i->code : -1000000;
 }
+// ruling 2: an error that no active try takes is uncaught: the VM does not unwind the frames then, it destroys the survivors newest first (run_exit_destructors)
+static void sweep_if_uncaught(const Error &e);
+[[noreturn]] static void ythrow(const Error &e) { sweep_if_uncaught(e); throw e; }
 // the VM's throwErrorValue for an instance: a position already stored in the object (line, col > 0) is kept (a rethrow)
 [[noreturn]] void throw_obj(const sp<ErrObj> &o, int line, int col) {
 	if (!o) raise("TypeError", "only errors can be thrown, got None", line, col);
@@ -72,7 +75,7 @@ long long err_code(const char *type) {
 	Error r;
 	r.p = mksp<LangError>(e);
 	r.obj = o;
-	throw r;
+	ythrow(r);
 }
 const char *gCurFile = nullptr;
 void warn_obj(const sp<ErrObj> &o, int line, int col) {
@@ -95,13 +98,13 @@ void warn_obj(const sp<ErrObj> &o, int line, int col) {
 [[noreturn]] void raise(const char *type, const std::string &msg, int line, int col) {
 	LangError e = makeError(type, msg, line, col);
 	if (gCurFile) e.file = gCurFile;
-	throw wrap(e);
+	ythrow(wrap(e));
 }
-[[noreturn]] void rethrow(const Error &e) { throw e; }
+[[noreturn]] void rethrow(const Error &e) { ythrow(e); }
 [[noreturn]] void throw_val(const Error &e, int line, int col) {
 	LangError &m = const_cast<LangError &>(le(e));
 	if (m.line == 0) { m.line = line; m.col = col; }
-	throw e;
+	ythrow(e);
 }
 Error make_error(const char *type, const std::string &msg, bool has_code, long long code, int line, int col) {
 	LangError e = makeError(type, msg, line, col);
@@ -182,18 +185,18 @@ void warn_plain(const char *type, const std::string &msg, int line, int col) {
 	} catch (const LangError &e) {
 		LangError c = e;
 		if (c.line == 0 && line) { c.line = line; c.col = col; }
-		throw wrap(c);
+		ythrow(wrap(c));
 	} catch (const std::runtime_error &e) {
 		try {
 			throwOpError(e, line, col);
 		} catch (const LangError &le2) {
-			throw wrap(le2);
+			ythrow(wrap(le2));
 		}
-		throw wrap(ValueError(e.what(), line, col));
+		ythrow(wrap(ValueError(e.what(), line, col)));
 	} catch (const std::exception &e) {
 		std::string m = e.what();
-		if (m.find("zero") != std::string::npos) throw wrap(DivisionByZeroError(m, line, col));
-		throw wrap(ValueError(m, line, col));
+		if (m.find("zero") != std::string::npos) ythrow(wrap(DivisionByZeroError(m, line, col)));
+		ythrow(wrap(ValueError(m, line, col)));
 	}
 }
 #define GUARD(line, col, ...) try { __VA_ARGS__ } catch (const Error &) { throw; } catch (...) { convertCurrent(line, col); }
@@ -902,10 +905,57 @@ V vec_vcall(int tok, const V &a, const V &b, int line, int col) {
 
 bool ucmp_v(int tok, const V &a, const V &b, int line, int col) { return as_b(binop(tok, a, b, line, col)); }
 
+// ------------------------------------------------------------------------------------------------ destructors
+static std::map<unsigned long long, DReg *> &dregs() { static std::map<unsigned long long, DReg *> m; return m; }
+static unsigned long long gDseq = 0;
+DReg::DReg() { dseq = ++gDseq; dregs()[dseq] = this; }
+DReg::DReg(const DReg &) { dseq = ++gDseq; dregs()[dseq] = this; }
+DReg::~DReg() { dregs().erase(dseq); }
+void release_kids(std::vector<KidRel> k) {
+	std::stable_sort(k.begin(), k.end(), [](const KidRel &a, const KidRel &b) { return a.seq > b.seq; });
+	for (auto &x : k) x.f();
+}
+static void sweep_if_uncaught(const Error &e) {
+	if (dregs().empty()) return;
+	for (auto *regs : try_regs)
+		for (const char *n : *regs)
+			if (e.is(n)) return;
+	run_exit_destructors();
+}
+void run_exit_destructors() {
+	for (int round = 0; round < 100; round++) { // a destructor may create more objects with a destructor: they get their turn too
+		std::vector<std::pair<unsigned long long, sp<Obj>>> live;
+		for (auto &kv : dregs())
+			if (!kv.second->ddead)
+				if (auto s = kv.second->ys_dobj()->weak_from_this().lock()) live.emplace_back(kv.first, s);
+		if (live.empty()) return;
+		std::sort(live.begin(), live.end(), [](const auto &a, const auto &b) { return a.first > b.first; });
+		std::set<const Obj *> owned;
+		for (auto &e : live) {
+			std::vector<sp<Obj>> kids;
+			dynamic_cast<DReg *>(e.second.get())->ys_dkids(kids);
+			for (auto &k : kids) owned.insert(k.get());
+		}
+		std::function<void(const sp<Obj> &)> destroy = [&](const sp<Obj> &o) {
+			DReg *d = dynamic_cast<DReg *>(o.get());
+			if (!d || d->ddead) return;
+			d->ys_run_dtor();
+			std::vector<sp<Obj>> kids;
+			d->ys_dkids(kids);
+			std::vector<std::pair<unsigned long long, sp<Obj>>> ks;
+			for (auto &k : kids) if (auto *kd = dynamic_cast<DReg *>(k.get())) if (!kd->ddead) ks.emplace_back(kd->dseq, k);
+			std::sort(ks.begin(), ks.end(), [](const auto &a, const auto &b) { return a.first > b.first; });
+			for (auto &k : ks) destroy(k.second);
+		};
+		for (auto &e : live) if (!owned.count(e.second.get())) destroy(e.second);
+		for (auto &e : live) destroy(e.second); // anything left (a cycle of holders): newest first
+	}
+}
 // ------------------------------------------------------------------------------------------------ the program
 thread_local int disp_depth = 0;
 void exit_program(i64 code, int line, int col) {
 	if (code < 0 || code > 255) raise("ValueError", "exit() status must be between 0 and 255, got " + std::to_string(code), line, col);
+	run_exit_destructors();
 	std::cout.flush();
 	fflush(nullptr);
 	_exit((int)code);
@@ -959,6 +1009,9 @@ static void bodyEntry() { gArgs->rc = runBody(gArgs->body); }
 int run_main(const char *script, void (*body)()) {
 	ylt::fail_hook = [](const char *type, const std::string &msg, int line, int col) { raise(type, msg, line, col); };
 	gScript = script;
+	// ruling 5 (2026-12-14): System.Args() is [script, words...]; a native program has no script, so the script is the name the source had when it was transpiled
+	g_scriptArgs.assign({"ymm", script});
+	for (int i = 1; i < g_argc; i++) g_scriptArgs.push_back(g_argv[i]);
 	MainArgs a{body, 1};
 #if !defined(_WIN32)
 	const size_t sz = (size_t)1 << 30;

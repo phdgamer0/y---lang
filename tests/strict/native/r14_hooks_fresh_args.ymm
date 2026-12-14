@@ -1,0 +1,45 @@
+#mode=strict
+define class Pt: {
+   #public:
+      define function __construct__(x: int) -> object: { let self.x : int = x }
+      define function __copy__() -> Pt: { println("copy of", self.x) return Pt(self.x + 1000) }
+   #private:
+   #protected:
+}
+define class Holder: {
+   #public:
+      define function __construct__(p: Pt) -> object: { println("ctor holder", p.x) }
+      define function put(q: Pt) -> int: { println("put", q.x) return q.x }
+   #private:
+   #protected:
+}
+define class NoCtor: {
+   #public:
+      define function show(q: Pt) -> None: { println("show", q.x) }
+   #private:
+   #protected:
+}
+define function fresh() -> Pt: { return Pt(5) }
+define function take(p: Pt) -> None: { println("take", p.x) }
+
+define function main() -> None: {
+   println("1 ctor(ctor)")
+   let _h1 : Holder = Holder(Pt(1))
+   println("2 ctor(call)")
+   let _h2 : Holder = Holder(fresh())
+   println("3 fn(ctor)")
+   take(Pt(3))
+   println("4 fn(call)")
+   take(fresh())
+   println("5 method(ctor)")
+   let _n : NoCtor = NoCtor()
+   _n.show(Pt(6))
+   println("6 method(call)")
+   _n.show(fresh())
+   println("7 let ctor")
+   let _x : Pt = Pt(7)
+   println("8 let call")
+   let _y : Pt = fresh()
+   println("9 ctor(ctor) stmt")
+   Holder(Pt(9))
+}

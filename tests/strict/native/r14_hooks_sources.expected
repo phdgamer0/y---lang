@@ -1,0 +1,97 @@
+warning[W0044 never-changed]: 'n' is never changed
+  --> r14_hooks_sources.Y:19:30
+   |
+19 | define function chain(p: Pt, n: int) -> Pt: {
+   |                              ^ only read
+   = help: write `const n` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const n`
+19 ~ define function chain(p: Pt, const n: int) -> Pt: {
+
+warning[W0044 never-changed]: 'b' is never changed
+  --> r14_hooks_sources.Y:28:8
+   |
+28 |    let b : Pt = w.one
+   |        ^ only read
+   = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const b`
+28 ~    let const b : Pt = w.one
+
+warning[W0044 never-changed]: 'd' is never changed
+  --> r14_hooks_sources.Y:32:8
+   |
+32 |    let d : Pt = w.first()
+   |        ^ only read
+   = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const d`
+32 ~    let const d : Pt = w.first()
+
+warning[W0044 never-changed]: 'e' is never changed
+  --> r14_hooks_sources.Y:34:8
+   |
+34 |    let e : Pt = c.me()
+   |        ^ only read
+   = help: a variable that is only read can be `let const e = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const e`
+34 ~    let const e : Pt = c.me()
+
+warning[W0044 never-changed]: 'f' is never changed
+  --> r14_hooks_sources.Y:36:8
+   |
+36 |    let f : Pt = c.twin()
+   |        ^ only read
+   = help: a variable that is only read can be `let const f = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const f`
+36 ~    let const f : Pt = c.twin()
+
+warning[W0044 never-changed]: 'g' is never changed
+  --> r14_hooks_sources.Y:38:8
+   |
+38 |    let g : Pt = chain(c, 2)
+   |        ^ only read
+   = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const g`
+38 ~    let const g : Pt = chain(c, 2)
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> r14_hooks_sources.Y:41:8
+   |
+41 |    for i in 0..2 do: {
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+41 ~    for const i in 0..2 do: {
+
+warning[W0044 never-changed]: 't' is never changed
+  --> r14_hooks_sources.Y:42:11
+   |
+42 |       let t : Pt = w.items[i]
+   |           ^ only read
+   = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const t`
+42 ~       let const t : Pt = w.items[i]
+
+warning: r14_hooks_sources.Y (8 warnings)
+-- index
+copy of 11
+-- field
+copy of 12
+-- method returning field
+copy of 12
+-- method returning element
+copy of 10
+-- method self
+copy of 1012
+-- twin
+-- chain
+copy of 1012
+copy of 2012
+copy of 3012
+-- reassign from list elements
+copy of 10
+copy of 10
+t 1010
+copy of 11
+t 1011
+done 1010 1012 1012 1010 2012 1012 4012
+Program finished successfully in X seconds with code 0
+rc=0

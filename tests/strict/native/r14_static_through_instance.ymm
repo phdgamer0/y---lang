@@ -1,0 +1,22 @@
+#mode=strict
+define class Counter: {
+   #public:
+      let obj.total : int = 0
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+      define function bump() -> None: { self.total = self.total + 1 }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let a : Counter = Counter(1)
+   let b : Counter = Counter(2)
+   a.total = 5
+   println(a.total, b.total, Counter.total)
+   b.bump()
+   println(a.total, b.total, Counter.total)
+   b.total += 10
+   println(a.total, b.total, Counter.total)
+   let l : list[str] = ["x", "y"]
+   let c : list[const str] = $l
+   println(c)
+}

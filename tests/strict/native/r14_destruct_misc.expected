@@ -1,0 +1,74 @@
+warning[W0044 never-changed]: 'n' is never changed
+  --> r14_destruct_misc.Y:27:37
+   |
+27 |       define function __construct__(n: int) -> object: {
+   |                                     ^ only read
+   = help: write `const n` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const n`
+27 ~       define function __construct__(const n: int) -> object: {
+
+warning[W0044 never-changed]: 'r' is never changed
+  --> r14_destruct_misc.Y:37:29
+   |
+37 | define function drop_global(r: Res) -> None: {
+   |                             ^ only read
+   = help: write `const r` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const r`
+37 ~ define function drop_global(const r: Res) -> None: {
+
+warning[W0001 unused-variable]: 'two' is never read
+  --> r14_destruct_misc.Y:47:8
+   |
+47 |    let two : Two = Two(x, y)
+   |        ^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_two`
+47 ~    let _two : Two = Two(x, y)
+
+warning[W0001 unused-variable]: 'two2' is never read
+  --> r14_destruct_misc.Y:48:8
+   |
+48 |    let two2 : Two = Two(Res("n1"), Res("n2"))
+   |        ^^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_two2`
+48 ~    let _two2 : Two = Two(Res("n1"), Res("n2"))
+
+warning: r14_destruct_misc.Y (4 warnings)
+open g
+open y
+open x
+open n1
+open n2
+global dropped, param still g
+close g
+after drop
+open discarded
+close discarded
+open kept
+using kept
+close kept
+open l0
+open l1
+open l0b
+close l0
+replaced
+close l0b
+close l1
+emptied
+open fail keep
+close fail keep
+caught ctor failed
+open w0
+close w0
+open w1
+close w1
+end
+two gone
+close n2
+close n1
+two gone
+close x
+close y
+Program finished successfully in X seconds with code 0
+rc=0

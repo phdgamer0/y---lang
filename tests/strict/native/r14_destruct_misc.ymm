@@ -1,0 +1,66 @@
+#mode=strict
+define class Res: {
+   #public:
+      define function __construct__(name: str) -> object: {
+         let self.name : str = name
+         println("open", name)
+      }
+      define function __destruct__() -> None: { println("close", self.name) }
+      define function show() -> None: { println("using", self.name) }
+   #protected:
+   #private:
+}
+
+define class Two: {
+   #public:
+      define function __construct__(x: Res, y: Res) -> object: {
+         let self.x : Res = x
+         let self.y : Res = y
+      }
+      define function __destruct__() -> None: { println("two gone") }
+   #protected:
+   #private:
+}
+
+define class Fail: {
+   #public:
+      define function __construct__(n: int) -> object: {
+         let self.keep : Res = Res("fail keep")
+         if n > 0: { throw ValueError, "ctor failed" }
+      }
+   #protected:
+   #private:
+}
+
+let g : list[Res] = [Res("g")]
+
+define function drop_global(r: Res) -> None: {
+   g.clear()
+   println("global dropped, param still", r.name)
+}
+
+define function make(n: str) -> Res: { return Res(n) }
+
+define function main() -> None: {
+   let y : Res = Res("y")
+   let x : Res = Res("x")
+   let two : Two = Two(x, y)
+   let two2 : Two = Two(Res("n1"), Res("n2"))
+   drop_global(g[0])
+   println("after drop")
+   make("discarded")
+   make("kept").show()
+   let l : list[Res] = [Res("l0"), Res("l1")]
+   l[0] = Res("l0b")
+   println("replaced")
+   l = []
+   println("emptied")
+   try: { let _f : Fail = Fail(1) } catch ValueError as e do: { println("caught", e.message) }
+   let i := 0
+   while i < 3 do: {
+      let _w : Res = Res("w" + string(i))
+      i += 1
+      if i === 2: { break }
+   }
+   println("end")
+}

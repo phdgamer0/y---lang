@@ -18,31 +18,14 @@ warning[W0044 never-changed]: 'v' is never changed
 
 warning: s24_ref_loop_dies.Y (2 warnings)
 [1]
-NoType
-NoType
-[]
-integer
-NoType
-NoType
-integer
-NoType
-NoType
-integer
-NoType
-NoType
-[1, 2, 3]
-1
-NoType
-3
-integer
-4
-integer
-[1, 3, 4]
-NoType
-NoType
-NoType
-integer
-integer
-[9, 9, 9, 1, 2]
-Program finished successfully in X seconds with code 0
-rc=0
+error[E0036 ReferenceError]: the reference is dead: the element, field, key or variable it pointed to no longer exists
+  --> s24_ref_loop_dies.Y:11:15  in clearing()
+   |
+11 |       println(x)
+   |               ^
+   = note: ReferenceError (code -3130000): a reference cannot be used
+   = called from:
+       main() at s24_ref_loop_dies.Y:47:4
+
+Program crashed: error code -3130000, process exit status 1
+rc=1

@@ -1,0 +1,33 @@
+#mode=strict
+define class Res: {
+   #public:
+      define function __construct__(name: str) -> object: { let self.name : str = name }
+      define function __destruct__() -> None: { println("close", self.name) }
+   #protected:
+   #private:
+}
+define function a() -> None: {
+   let _l : list[Res] = [Res("a0"), Res("a1"), Res("a2")]
+   println("a end")
+}
+define function b() -> None: {
+   let l : list[Res] = [Res("b0"), Res("b1"), Res("b2")]
+   l.clear()
+   println("b end")
+}
+define function c() -> None: {
+   let _l : list[Res] = [Res("c0"), Res("c1"), Res("c2")]
+   throw ValueError, "x"
+}
+define function d() -> None: {
+   let l : list[Res] = [Res("d0"), Res("d1"), Res("d2")]
+   l = []
+   println("d end")
+}
+define function main() -> None: {
+   a()
+   b()
+   d()
+   try: { c() } catch ValueError do: { println("caught") }
+   let _m : list[Res] = [Res("m0"), Res("m1")]
+}
