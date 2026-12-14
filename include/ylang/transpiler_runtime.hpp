@@ -74,8 +74,8 @@ inline Value __y_binop(TokenType op, const Value &a, const Value &b) {
         if (op == TokenType::STAR && a.type == ValueType::LIST && b.type == ValueType::INT) {
             auto *l = static_cast<ListObject *>(a.ref.get());
             std::vector<Value> res;
-            if (b.iVal > 0) {
-                if ((long long)l->elements.size() * b.iVal > 1000000) throw MemoryError("List repetition too large", 0, 0);
+            if (b.iVal > 0 && !l->elements.empty()) {
+                if ((unsigned long long)b.iVal > 1000000ULL / l->elements.size()) throw MemoryError("List repetition too large", 0, 0);
                 res.reserve(l->elements.size() * b.iVal);
                 for (long long i = 0; i < b.iVal; i++)
                     for (const auto &el : l->elements) res.push_back(__y_deep_copy(el));

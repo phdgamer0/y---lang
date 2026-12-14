@@ -1,0 +1,16 @@
+#mode=strict
+define function main() -> None: {
+   let l: list[int] = [1, 2, 3]
+   let e: list[int] = []
+   let w: int = 6148914691236517206
+   let h: int = 9223372036854775807
+   try: { let m: list[int] = l * w println(length(m)) } catch Error as x do: { println(typeof(x), x.message) }
+   try: { let m: list[int] = l * h println(length(m)) } catch Error as x do: { println(typeof(x), x.message) }
+   try: { let m: list[int] = e * h println(length(m)) } catch Error as x do: { println(typeof(x), x.message) }
+   try: { let m: list[int] = e * 2000000 println(length(m)) } catch Error as x do: { println(typeof(x), x.message) }
+   try: { let m: str = "" * h println(length(m)) } catch Error as x do: { println(typeof(x), x.message) }
+   try: { let m: str = "ab" * 1000001 println(length(m)) } catch Error as x do: { println(typeof(x), x.message) }
+   try: { let m: str = "ab" * 1000000 println(length(m)) } catch Error as x do: { println(typeof(x), x.message) }
+   try: { let m: str = "ab" * -3 println(length(m)) } catch Error as x do: { println(typeof(x), x.message) }
+   try: { let m: list[int] = l * -3 println(length(m)) } catch Error as x do: { println(typeof(x), x.message) }
+}

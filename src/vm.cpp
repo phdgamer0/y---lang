@@ -2709,8 +2709,8 @@ void VM::run(Chunk &chunk) {
 								auto *listObj = static_cast<ListObject *>(a.ref.get());
 								long long count = b.asInt();
 								vector<Value> res;
-								if (count > 0) {
-									if (listObj->elements.size() * count > 1000000)
+								if (count > 0 && !listObj->elements.empty()) {
+									if ((unsigned long long)count > 1000000ULL / listObj->elements.size()) // not size * count: that wraps for a huge count
 										throw MemoryError("List repetition too large", line, col);
 									res.reserve(listObj->elements.size() * count);
 									for (int i = 0; i < count; i++) {
@@ -2723,8 +2723,8 @@ void VM::run(Chunk &chunk) {
 								const auto &src = bytesOf(a.type == ValueType::BYTES ? a : b);
 								long long count = a.type == ValueType::BYTES ? b.iVal : a.iVal;
 								std::vector<uint8_t> res;
-								if (count > 0) {
-									if ((unsigned long long)src.size() * (unsigned long long)count > 500000000ULL)
+								if (count > 0 && !src.empty()) {
+									if ((unsigned long long)count > 500000000ULL / src.size()) // not size * count: that wraps for a huge count
 										throw MemoryError("bytes repetition too large", line, col);
 									res.reserve(src.size() * count);
 									for (long long i = 0; i < count; i++)

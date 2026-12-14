@@ -413,13 +413,13 @@ std::string fmt_lb(const std::vector<B8> &v) {
 // ------------------------------------------------------------------------------------------------ strings and lists
 void check_rep(size_t n, I k) {
 	if (k.b) raise("MemoryError", "List repetition too large");
-	if (k.v > 0 && (long long)n * k.v > 1000000) raise("MemoryError", "List repetition too large");
+	if (k.v > 0 && n > 0 && (unsigned long long)k.v > 1000000ULL / n) raise("MemoryError", "List repetition too large");
 }
 std::string str_mul(const std::string &s, I n) {
 	if (n.b) raise("MemoryError", "String repetition too large");
 	std::string r;
+	if (n.v > 1000000) raise("MemoryError", "String repetition too large"); // the VM's limit: a count, whatever the size of the text
 	if (n.v > 0) {
-		if ((double)s.size() * (double)n.v > 1e9) raise("MemoryError", "String repetition too large");
 		r.reserve(s.size() * (size_t)n.v);
 		for (long long i = 0; i < n.v; i++) r += s;
 	}

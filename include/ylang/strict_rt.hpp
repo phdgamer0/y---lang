@@ -469,7 +469,7 @@ template <class T> inline std::vector<T> list_mul(const std::vector<T> &v, I n) 
 	check_rep(v.size(), n);
 	std::vector<T> r;
 	i64 k = n.v;
-	if (k > 0) { r.reserve(v.size() * (size_t)k); for (i64 j = 0; j < k; j++) r.insert(r.end(), v.begin(), v.end()); }
+	if (k > 0 && !v.empty()) { r.reserve(v.size() * (size_t)k); for (i64 j = 0; j < k; j++) r.insert(r.end(), v.begin(), v.end()); }
 	return r;
 }
 inline bool list_has_big(I x, const std::vector<i64> &v) { if (x.b) { big_free(x.b); return false; } return std::find(v.begin(), v.end(), x.v) != v.end(); }
@@ -517,7 +517,7 @@ template <class S> inline std::vector<S> list_rep_c(const std::vector<S> &v, I n
 	extern void check_rep(size_t, I);
 	check_rep(v.size(), n);
 	std::vector<S> r;
-	if (n.v > 0) { r.reserve(v.size() * (size_t)n.v); for (i64 j = 0; j < n.v; j++) for (const S &e : v) r.push_back(cellcopy(e)); }
+	if (n.v > 0 && !v.empty()) { r.reserve(v.size() * (size_t)n.v); for (i64 j = 0; j < n.v; j++) for (const S &e : v) r.push_back(cellcopy(e)); }
 	return r;
 }
 template <class S> inline void list_extend_c(std::vector<S> &v, const std::vector<S> &o) { std::vector<S> t; t.reserve(o.size()); for (const S &e : o) t.push_back(cellcopy(e)); v.insert(v.end(), t.begin(), t.end()); }

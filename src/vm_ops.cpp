@@ -1670,8 +1670,8 @@ Value EvaluateConstBinary(TokenType op, const Value &a0, const Value &b0) {
 			const auto &src = bytesOf(a.type == ValueType::BYTES ? a : b);
 			long long count = a.type == ValueType::BYTES ? b.iVal : a.iVal;
 			std::vector<uint8_t> res;
-			if (count > 0) {
-				if ((unsigned long long)src.size() * (unsigned long long)count > 500000000ULL)
+			if (count > 0 && !src.empty()) {
+				if ((unsigned long long)count > 500000000ULL / src.size()) // not size * count: that wraps for a huge count
 					throw MemoryError("bytes repetition too large", 0, 0);
 				res.reserve(src.size() * count);
 				for (long long i = 0; i < count; i++)
