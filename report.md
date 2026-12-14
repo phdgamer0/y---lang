@@ -1650,3 +1650,13 @@ Branch `vm/rulings2` (from `9657c7a`) merged as `e48c1af`; write-up with per-rul
 ## Parallel test scripts (D95)
 
 Owner go-ahead 2026-12-14. `tests/run.sh` and `tests/strict/run.sh` run their per-program tests through `xargs -P` (jobs: `YMM_TEST_JOBS`, default all cores), each test in a folder of its own, because tests, `-c` and `-t` write files next to the program. Messages and the pass/fail count are printed in name order as before; later sections still find each test's `.ymc`/`.yb`. The per-program loop of tests/run.sh went from most of its run to 16 s; tests/strict/run.sh without the native suite runs in 2 s. The total time is now mostly the native suites (`tests/transpile/run.sh`, `tests/strict/native/run.sh`), which already ran 4 compiles at a time; `-j 8` measured no faster than `-j 4` (146 s against 150 s), so they keep 4. Checked: 284 and 200 pass; a broken expected file still fails in both scripts.
+
+## Native Windows build with MSVC (D96)
+
+Owner go-ahead 2026-12-14: the language must build on normal Windows (Visual Studio's `cl`, not msys2). Temporary branch `ci/portability` (from `a6460a9`) squashed to `0badd34` and merged as `9d35fcc`; the remote branch is deleted.
+
+- New CI workflow `.github/workflows/msvc.yml` (windows-latest, `cl` with Ninja); the msys2, macOS and Linux jobs of `portability.yml` stay. Last round green on both workflows (runs 49227404593 and 49227404637).
+- MSVC changes: `cl` flags in CMakeLists (`/utf-8`, `/bigobj`, `/fp:precise`, `/STACK:268435456`); `include/ylang/msvc_compat.hpp` for the GCC builtins (overflow checks, bit counts) and `include/ylang/msvc/unistd.h` for the POSIX calls; `include/ylang/int128.hpp`, a portable 128-bit integer for the fixed-width code where `__int128` is missing; binary file mode on all Windows runtimes; a crash trace for Windows in `src/crash_trace.cpp`; the VM's switch dispatch where computed gotos are missing.
+- Not supported with MSVC: `ymm -t` and the strict native backend, because the generated C++ uses GCC extensions. An MSVC build of `ymm -t` stops with a message; the README says to use `ymm --emit-cpp` with GCC or Clang, or a MinGW build.
+- Test knobs for platform differences: `YMM_TEST_SKIP` (msys2 skips POSIX-only tests) and `YMM_UNORDERED_DIFFERS`; on macOS `ymm` gets a 256 MB main stack, and four tests whose output follows the library's set order (`lt2_set_pop_join`, `s25_skip_computed` and two natives) are marked order-dependent.
+- Checks after the merge (Linux): tests/run.sh 284; transpile 190 + 11; strict 200; strict native suite pass; strict examples `ALL 3870 2299 2018`, 0 verification failures; strict_native_all 0 differences (3 `skip 0` timeouts); quick fuzz pass; corpus 3,738 pass, 0 differences.
