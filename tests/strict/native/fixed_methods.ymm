@@ -1,0 +1,23 @@
+#mode=strict
+~ fixed-width numbers, native: wrapping_ / checked_ / saturating_ / overflowing_ methods
+define function main() -> None: {
+   let a: uint8 = 250
+   let b: int8 = -128
+   let c: int32 = 2147483647
+   let d: uint64 = 18446744073709551615
+   println(a.wrapping_add(10u8), a.checked_add(10u8), a.saturating_add(10u8), a.overflowing_add(10u8))
+   println(a.wrapping_sub(251u8), a.checked_sub(251u8), a.saturating_sub(251u8), a.overflowing_sub(251u8))
+   println(a.wrapping_mul(2u8), a.checked_mul(2u8), a.saturating_mul(2u8), a.overflowing_mul(2u8))
+   println(b.wrapping_neg(), b.checked_neg(), b.saturating_neg(), b.overflowing_neg())
+   println(c.wrapping_add(1i32), c.checked_add(1i32), c.saturating_add(1i32), c.overflowing_add(1i32))
+   println(d.wrapping_mul(d), d.checked_mul(d), d.saturating_mul(d), d.overflowing_mul(d))
+   println(d.wrapping_add(2u64), d.wrapping_sub(5u64), a.wrapping_shl(9u8), a.checked_shl(8u8), a.checked_shl(3u8), b.overflowing_shl(7u8))
+   println(c.wrapping_neg(), c.saturating_sub(-5i32), c.checked_mul(2i32), c.overflowing_mul(-1i32))
+   let t: tuple[uint8, bool] = a.overflowing_add(1u8)
+   println(t, t[0], t[1])
+   let o: uint8 | None = a.checked_add(5u8)
+   if o is not None: { println("some", o) } else: { println("none") }
+   let p: uint8 | None = a.checked_add(6u8)
+   if p is None: { println("none") } else: { println("some", p) }
+   println(a.wrapping_add(10), c.wrapping_add(1))
+}

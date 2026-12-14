@@ -239,6 +239,7 @@ const char *cppOf(K k) {
 	case K::LI: return "std::vector<long long>";
 	case K::LF: return "std::vector<double>";
 	case K::LB: return "std::vector<ys::B8>";
+	case K::FX: case K::LX: unsup("internal: a fixed-width kind reached a code path that has no C++ type for it", 0, 0); // (the type needs the static type: cppT)
 	default: return "?";
 	}
 }
@@ -4800,6 +4801,11 @@ Em Emitter::ex0(Expr *e, bool discard) {
 				if (!a.ty || !b.ty || cppT(a.ty) != cppT(e->sty) || cppT(b.ty) != cppT(e->sty)) unsup("conditional of function values of different types", e->line, e->col);
 				std::string T = cppT(e->sty);
 				return Em{"(" + condOf(t->condition) + " ? " + T + "(" + a.c + ") : " + T + "(" + b.c + "))", K::FN, false, e->sty};
+			}
+			if (k == K::FX || k == K::LX) {
+				if (!a.ty || !b.ty || cppT(a.ty) != cppT(e->sty) || cppT(b.ty) != cppT(e->sty)) unsup("conditional of fixed-width values of different types", e->line, e->col);
+				std::string T = cppT(e->sty);
+				return Em{"(" + condOf(t->condition) + " ? " + T + "(" + a.c + ") : " + T + "(" + b.c + "))", k, false, e->sty};
 			}
 			r.c = "(" + condOf(t->condition) + " ? " + std::string(cppOf(k)) + "(" + a.c + ") : " + std::string(cppOf(k)) + "(" + b.c + "))";
 		}

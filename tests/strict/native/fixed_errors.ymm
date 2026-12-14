@@ -1,0 +1,10 @@
+#mode=strict
+~ fixed-width numbers, native: a native program that raises OverflowError ends like the VM (header and exit status)
+define function grow(x: int16) -> int16: { return x * 100 }
+define function main() -> None: {
+   let x: int16 = 3
+   for i in 0..6 do: {
+      x = grow(x)
+      println(x)
+   }
+}

@@ -1,0 +1,14 @@
+4 None 255 (4, true)
+255 None 0 (255, true)
+244 None 255 (244, true)
+-128 None 127 (-128, true)
+-2147483648 None 2147483647 (-2147483648, true)
+1 None 18446744073709551615 (1, true)
+1 18446744073709551610 244 None 208 (0, false)
+-2147483647 2147483647 None (-2147483647, false)
+(251, false) 251 false
+some 255
+none
+4 -2147483648
+Program finished successfully in X seconds with code 0
+rc=0
