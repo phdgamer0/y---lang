@@ -442,10 +442,12 @@ bool slice_bounds(I a, I b, bool inclusive, I c, size_t n, long long &lo, long l
 	step = c.v;
 	if (step == 0) raise("ValueError", "range step must not be zero", line, col);
 	bool valid = step > 0 ? (inclusive ? start <= end : start < end) : (inclusive ? start >= end : start > end);
-	if (!valid) return false;
-	if (step < 0) raise("IndexError", "A range used as an index must be a non-empty integer range with a positive step", line, col);
+	if (!valid && step < 0) return false;
+	if (valid && step < 0) raise("IndexError", "A range used as an index must be a non-empty integer range with a positive step", line, col);
+	// ruling 10 (2026-12-14): the bounds are slice bounds, a negative one counts from the back; a range that runs backwards selects nothing
 	hi = end + (inclusive ? 1 : 0);
 	lo = start;
+	if (inclusive && end == -1) hi = len; // `a[1...-1]` reaches the last element
 	if (lo < 0) lo += len;
 	if (hi < 0) hi += len;
 	if (lo < 0) lo = 0;
