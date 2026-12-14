@@ -707,6 +707,7 @@ public:
 			case ExprType::BINARY: {
 				auto op = static_cast<BinExpr *>(x)->op;
 				if (op == TokenType::SLASH || op == TokenType::FLOOR_DIV || op == TokenType::MOD || op == TokenType::BITWISE_SHL || op == TokenType::BITWISE_SHR || op == TokenType::POW) r = true;
+				if ((op == TokenType::PLUS || op == TokenType::MINUS || op == TokenType::STAR) && x->sty && x->sty->k == TK::Fixed) r = true; // a fixed-width result that does not fit raises
 				break;
 			}
 			case ExprType::VAR: {
@@ -4292,11 +4293,14 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 				Sink sk{"ys::S_ELEM", "", a->line, a->col};
 				Em idx = ex(ix->index);
 				if (idx.k != K::I || idx.big) unsup("index of this type", a->line, a->col);
-				std::string ref = tmp(), where2 = std::to_string(ix->line) + ", " + std::to_string(ix->col);
+				std::string ref = tmp(), where2 = std::to_string(a->line) + ", " + std::to_string(a->col); // the VM reports the position of the assignment operator
 				out += I + "{\n";
-				out += I + "    auto &" + ref + " = ys::at" + (a->op == TokenType::ASSIGN ? "_w" : "") + "(" + base.c + ", " + idx.c + ", " + where2 + ");\n";
-				if (a->op == TokenType::ASSIGN) out += I + "    " + ref + " = " + convE(a->value, K::FX, sk, et) + ";\n";
-				else {
+				if (a->op == TokenType::ASSIGN) { // the VM evaluates the index and the value (which can raise) before the store checks the index
+					std::string iv = tmp(), vv = tmp();
+					out += I + "    long long " + iv + " = " + idx.c + ";\n" + I + "    " + T + " " + vv + " = " + convE(a->value, K::FX, sk, et) + ";\n";
+					out += I + "    ys::at_w(" + base.c + ", " + iv + ", " + where2 + ") = " + vv + ";\n";
+				} else {
+					out += I + "    auto &" + ref + " = ys::at(" + base.c + ", " + idx.c + ", " + where2 + ");\n";
 					Em cur2{"((" + T + ")(" + ref + "))", K::FX, false, et};
 					Em res = compound(a, cur2);
 					out += I + "    " + ref + " = " + conv(res, K::FX, sk, a->line, a->col, et) + ";\n";

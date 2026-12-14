@@ -3487,6 +3487,9 @@ FX_F32 = ["0.0", "1.0", "1.5", "0.1", "0.3", "3.4e38", "1e-45", "16777216.0", "1
 FX_F64 = ["0.0", "1.0", "0.1", "0.2", "2.5", "1e300", "1.7976931348623157e308", "5e-324", "123456789.123456789", "9007199254740993.0", "1e15", "1e16", "3.0", "0.7", "255.0", "1e22"]
 
 
+FX_LK = ["int8", "int16", "int32", "uint8", "uint16", "uint32", "uint64", "float32"]  # list element kinds the native backend takes (int64 / float64 lists stay on the VM)
+
+
 class GFx:
     """Random fixed-width arithmetic: every checkpoint is a typed expression over variables and suffix literals of one kind, with conversions between kinds,
     printed inside try/catch (OverflowError texts and positions, division by zero, shifts, conversions). VM output against native output."""
@@ -3494,6 +3497,7 @@ class GFx:
     def __init__(self, rng):
         self.r = rng
         self.vars = {}
+        self.lists = {}
         self.funcs = []
         self.n = 0
 
@@ -3583,8 +3587,53 @@ class GFx:
             b = self.e(k, d - 1)
         return f"({a} {op} {b})"
 
+    def lstmt(self):
+        r = self.r
+        if not self.lists:
+            return None
+        ln = r.choice(sorted(self.lists))
+        k = self.lists[ln]
+        e = lambda: self.e(k, r.choice([0, 1, 2]))
+        idx = lambda: r.choice(["0", "1", "2", "3", "-1", "-2", "5", "9"])
+        c = r.random()
+        if c < 0.10:
+            body = f"{ln}.append({e()})"
+        elif c < 0.18:
+            body = f"println({ln})"
+        elif c < 0.26:
+            body = f"{ln}[{idx()}] = {e()}"
+        elif c < 0.34:
+            body = f"{ln}[{idx()}] {r.choice(['+=', '-=', '*='])} {e()}"
+        elif c < 0.42:
+            body = f"println({ln}[{idx()}], length({ln}))"
+        elif c < 0.48:
+            body = f"println({ln}.pop())"
+        elif c < 0.54:
+            body = f"{ln}.insert({idx()}, {e()})"
+        elif c < 0.60:
+            body = f"{ln}.{r.choice(['sort', 'reverse'])}()"
+        elif c < 0.66:
+            body = f"println({ln}.contains({e()}))"
+        elif c < 0.72:
+            body = f"let cp: list[{k}] = {ln}.copy()\n      cp.append({e()})\n      println({ln}, cp)"
+        elif c < 0.77:
+            body = f"println({ln} + {ln})"
+        elif c < 0.82:
+            body = f"println({ln}[0..2], {ln}[1..3])"
+        elif c < 0.87:
+            body = f"println(sorted({ln}), reversed({ln}))"
+        elif c < 0.93:
+            body = f"let acc: {k} = {self.lit(k)}\n      for x in {ln} do: {{ acc {r.choice(['+=', '-=', '*='])} x }}\n      println(acc)"
+        elif c < 0.96 and k != "float32":
+            body = f"println({ln} === {ln}.copy(), {ln} !== [{e()}])"
+        else:
+            body = f"println(tot_{k}({ln}))"
+        return f"   try: {{\n      {body}\n   }} catch Error as e do: {{ println(\"E\", e.message, e.line, e.col) }}\n"
+
     def stmt(self):
         r = self.r
+        if self.lists and r.random() < 0.3:
+            return self.lstmt()
         c = r.random()
         k = r.choice(FX_ALL)
         d = r.choice([1, 2, 2, 3])
@@ -3642,6 +3691,15 @@ class GFx:
             funcs += f"define function f{i}(p: {k}, q: {k}) -> {k}: {{\n   return {ex}\n}}\n"
             self.funcs.append((f"f{i}", k))
         body = ""
+        used = set()
+        for j in range(r.randint(0, 3)):
+            lk = r.choice(FX_LK)
+            n = f"L{j}"
+            self.lists[n] = lk
+            used.add(lk)
+            body += f"   let {n}: list[{lk}] = [{', '.join(self.lit(lk) for _ in range(r.randint(0, 4)))}]\n"
+        for lk in sorted(used):
+            funcs += f"define function tot_{lk}(xs: list[{lk}]) -> {lk}: {{\n   let t: {lk} = {self.lit(lk)}\n   for x in xs do: {{ t += x }}\n   return t\n}}\n"
         for k in FX_ALL:
             for j in range(r.choice([0, 1, 1, 2])):
                 n = f"{k[0]}{k[-2:]}{j}"
