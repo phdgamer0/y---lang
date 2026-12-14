@@ -1,0 +1,95 @@
+# The `bytes` type (owner ruling 2026-12-14)
+
+Branch `vm/bytes`, from `285bf91` (feature-transpiler). A new built-in value type: a packed, mutable array of bytes, one byte per element,
+like Python's `bytearray`. Before it, `list[uint8]` cost 32 bytes per element (every `Value` is 32 bytes) and `read_bytes` returned a list of ints.
+
+## Design
+
+- `ValueType::BYTES` (appended after `FIXED`; nothing orders by tag), object `BytesObject : HeapObject { std::vector<uint8_t> data; }`
+  (`include/ylang/objects.hpp`). It has no children, so the cycle collector marks it and stops. `Value::Bytes(data)` makes one.
+- Text forms and the UTF-8 check live in `include/ylang/bytes_kit.hpp` (no `Value`), shared by the VM and the strict native runtime.
+- Elements read as `byte` (= `uint8`, the fixed-width kind). A store (`b[i] = v`, `append`, `insert`, `bytes(list)`, slice assignment, `extend`) takes an int
+  0..255 or an integer fixed-width value that fits (`uint16(200)` is accepted, `uint16(300)` is not). Anything outside the range raises
+  `OverflowError` (`uint8(300) does not fit uint8 (0 to 255)`, the fixed-width text); a float, bool, string, None raises `TypeError`
+  (`a bytes element must be an int from 0 to 255, got float()`). A whole-operation store (`extend`, `bytes(list)`, a slice assignment) checks every
+  element before it changes anything.
+- Constructors (builtin `bytes`): `bytes()`, `bytes(n)` (n zeros; negative `ValueError`, more than 500M `MemoryError`), `bytes(list|tuple|set|range|vector|bytes)`,
+  `bytes(str)` (the UTF-8 bytes). `list(b)` gives `list[byte]`; `tuple(b)`, `set(b)` likewise. `sum(b)` is a plain int (it does not stop at 255);
+  `min`, `max`, `sorted`, `reversed`, `enumerate`, `zip`, `any`, `all` work through the shared iterable conversion (`iterToVec`).
+- Printing: `bytes([1, 2, 255])` (`print`, `println`, `string()`, f-strings, inside other containers). `typeof(b)` is `"bytes"`, `b is bytes` is true.
+- Operators: `b[i]` (negative counts from the end), `b[a:b:s]` and `b[a..c]` give a new bytes, `b[a:b] = list_or_bytes` replaces a part (step 1 only, as for lists),
+  `length(b)`, `for x in b`, `x is in b` (a byte value, or a bytes as a sub-sequence), `b + b2`, `b * n` / `n * b`, `===` / `!==` (same bytes), `<` `<=` `>` `>=`
+  (byte by byte, a prefix is smaller). Truthiness: non-empty. `for @x in b` raises `TypeError` (the items are not stored places, as for strings) and
+  `@b[i]` is refused; `b[i]++` is not supported (it is not for `list[uint8]` either).
+- Copies: a plain binding, `$b` and `shallowCopy` copy the bytes (nothing inside can be shared); `@b` is a reference. A `bytes` used as a dict key is copied and made
+  const, like a list. `const`ness is honoured (`ConstError` on a store or a mutating method).
+- Methods (`src/methods_bytes.cpp`, dispatched first through `extDispatch`): `append`, `extend`, `insert`, `remove`, `pop([i])`, `clear`, `find`, `index` (-1 when absent, like
+  `list.index`), `count`, `reverse([modify_original])`, `sort([reverse_sort, modify_original])`, `hex()`, `to_str()` / `decode()` (UTF-8; `ValueError` naming the first bad
+  byte index). `find`/`index`/`count` take a byte or a bytes.
+- Annotations: `bytes` in `let x: bytes`, parameters, results and `list[bytes]`; `x is bytes`. No arguments.
+- `FileStream`: `read_bytes([n])` returns a `bytes`; `write_bytes(x)` takes a `bytes`, a list/tuple of ints 0..255 or a string (the list form is unchanged).
+- No literal syntax was added. A `bytes` value never appears in a compiled constant table, so `.ymc` / `.yb` need no new record; the serializer still refuses
+  an unknown constant type loudly (it would be a compile error, not a corrupt file).
+
+## Memory and speed
+
+`/usr/bin/time -v`, 10,000,000 elements, `let b = bytes(10000000); b[5] = 7` against `let l: list[uint8] = list(bytes(10000000)); l[5] = 7`:
+
+| | max RSS |
+|---|---:|
+| empty program (baseline) | 12.5 MB |
+| `bytes` (10M) | 31.3 MB (10 MB of data; the peak holds the temporary and its binding copy, 2 x 10 MB) |
+| `list[uint8]` (10M) | 646.7 MB (320 MB of Values, plus the vector's growth and the source) |
+
+About 21x lower at the peak, 32x for the data itself.
+
+Existing benchmarks (`perf stat -e instructions:u`, `tests/transpile/bench`, base `285bf91` build against this branch):
+
+| bench | base | new | change |
+|---|---:|---:|---:|
+| fib_untyped | 3,991,241,934 | 3,991,623,691 | +0.01% |
+| method_calls | 2,725,722,044 | 2,735,060,096 | +0.34% |
+| loop_sum_untyped | 3,525,114,837 | 3,525,439,766 | +0.01% |
+| n_queens | 3,671,956,339 | 3,681,563,005 | +0.26% |
+| b_listops | 2,138,318,287 | 2,141,501,730 | +0.15% |
+
+No fast path was touched (the new branches sit behind the existing list / int tests); the difference is code layout.
+
+## Strict mode
+
+- The checker has `TK::Bytes` (no arguments, written `bytes`). Element type `uint8` (`b[i]`, iteration), slices give `bytes`, `+` (two bytes), `*` (by an int), `is in`,
+  `===`, ordering, `length`, `sum(b) -> int`, `min/max(b) -> uint8`, `bytes(...)` (`()`, `int`, `str`, `bytes`, `iter[uint8]`, `iter[int]`), `list(b)`, narrowing with `is bytes`.
+  A store takes a `uint8` or an int literal (`b[0] = 5`); a plain int *variable* is `S0017` (the fixed-width rule). Method rows: see `bytes.` in `src/strict_sigs.cpp`.
+  `file.read_bytes() -> bytes`, `file.write_bytes(bytes)`.
+
+## Native status
+
+- **Strict native backend**: supported for reading. A `bytes` is the VM's own `BytesObject` held as a boxed `ys::V` (kind `K::RG`, the one a range and a file handle use); every
+  operation is the VM's (`ys::vm_index`, `vm_slice`, `binop`, `vm_ord`, `vm_streq`, `call_method`, `call_func`), so the output is the VM's. Because nothing that changes one is
+  emitted, sharing the object between variables is not visible. Tests: `tests/strict/native/bytes_read.ymm` and `bytes_flow.ymm` (checked against the VM output with
+  `transpile_check.py --expected --strict`).
+- **Refused with a reason** (`strict-native: no: ...`): `b[i] = v`, compound stores, slice stores, `for x in b`, `for @x in b`, `x is in b`, `bool(b)`, `b.append` and every
+  other `!` method (also `reverse(false)` / `sort(false, false)`, which the signature table marks as mutating), `@b[i]`, `bytes` inside `list[...]`, `dict[...]`, `tuple[...]`,
+  `bytes | None`, `enumerate` / `zip` / `max` ... of a bytes (only `length`, `typeof`, `list`, `sorted`, `sum`, `bytes`, `repr`, `string` take one).
+- **Old native backend** (`ymm -t` on a file that is not strict): refused with a reason on the tokens `bytes(`, `: bytes`, `-> bytes` and `read_bytes`
+  (`src/yrun.cpp`); its shared runtime has no object for the type and would raise a wrong `MutationError` on a store. A program that only has a variable called `bytes`
+  is not affected.
+
+## What changed for existing programs
+
+`read_bytes` returns a `bytes`, no longer a list of ints: `println` shows `bytes([111, 110, 101])` instead of `[111, 110, 101]`, `typeof` says `"bytes"`, `list(b)` gives the old list
+(of `uint8`, not plain ints), element reads are `uint8` (so `x + 1` against an int variable is the fixed-width mixed warning), and `b === [1, 2]` is false. Updated: see "Checks" for the
+list of files.
+
+## Owner questions
+
+1. `b[i]` reads a `uint8`, so `total = total + b[i]` with `let total = 0` raises the fixed-width `OverflowError` at 255 (the same as for `list[uint8]`). Python gives ints. I kept the
+   fixed-width rule (the ruling said "indexing gives a `byte`"); `sum(b)` and `int(b[i])` are the ways to get an int. Should indexing a `bytes` give a plain int instead?
+2. `y-- ... y-lib-httplib` has its own `ResponseStream.read_bytes` that returns `list[int]`; it is a separate library and I left it. It could return `bytes` too.
+3. No literal (`b"..."` or `0x[01 02 ff]`); add one? It would also need a `.ymc` / `.yb` constant record.
+4. A binding copies the bytes, so `let b = bytes(10_000_000)` has a 2 x peak. A move of a temporary would remove it; left out (same as lists).
+5. `for x in b` / stores in the strict native backend: a typed `std::vector<uint8_t>` representation would allow them; the boxed form was chosen to match the VM exactly.
+
+## Checks
+
+See the end of this file (filled in after the runs).
