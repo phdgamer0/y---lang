@@ -1,0 +1,28 @@
+~ no-compile: a closure that writes a variable it captured with `@const` (assignment, mutating method, increment, passing it on with @): one error per function
+define function bump(@x): { x = x + 1 }
+define function by_assign(): {
+   let a = 1
+   let f = define lambda function<<@const a>>() -> int: {
+      a = 2
+      return a
+   }
+   return f()
+}
+define function by_method(): {
+   let xs = [1]
+   let g = define lambda function<<@const xs>>() -> int: { xs.append(3) return 1 }
+   return g()
+}
+define function by_incr(): {
+   let a = 1
+   let h = define lambda function<<@const a>>() -> int: { a++ return a }
+   return h()
+}
+define function by_ref_arg(): {
+   let a = 1
+   let k = define lambda function<<@const a>>() -> int: { bump(@a) return a }
+   return k()
+}
+define function main(): {
+   println(by_assign(), by_method(), by_incr(), by_ref_arg())
+}

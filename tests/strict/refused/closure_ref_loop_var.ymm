@@ -1,0 +1,13 @@
+#mode=strict
+~ an escaping @ capture of a loop variable: the heap box is made by `let` and by a by-value parameter only
+define function make(xs: list[int]) -> function[() -> int]: {
+   let keep: function[() -> int] = define lambda function<<>>() -> int: { return 0 }
+   for v in xs do: {
+      keep = define lambda function<<@v>>() -> int: { v = v + 1 return v }
+   }
+   return keep
+}
+define function main() -> None: {
+   let f: function[() -> int] = make([1, 2])
+   println(f(), f())
+}

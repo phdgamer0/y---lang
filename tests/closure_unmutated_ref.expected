@@ -1,0 +1,40 @@
+warning[W0044 never-changed]: 'f' is never changed
+ --> closure_unmutated_ref.Y:6:8
+  |
+6 |    let f = define lambda function<<@a, @b>>() -> int: {
+  |        ^ only read
+  = help: a variable that is only read can be `let const f = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const f`
+6 ~    let const f = define lambda function<<@a, @b>>() -> int: {
+
+warning[W0046 unmutated-ref-capture]: 'a' is captured by reference but the closure never changes it
+ --> closure_unmutated_ref.Y:6:37
+  |
+6 |    let f = define lambda function<<@a, @b>>() -> int: {
+  |                                     ^ only read in the body
+  = help: capture it with `@const a`: it still sees later changes of the outer variable, and the compiler refuses a write
+  = suggestion: capture it read-only: `@const a`
+6 ~    let f = define lambda function<<@const a, @b>>() -> int: {
+
+warning[W0044 never-changed]: 'g' is never changed
+  --> closure_unmutated_ref.Y:10:8
+   |
+10 |    let g = define lambda function<<@const a>>() -> int: { return a }
+   |        ^ only read
+   = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const g`
+10 ~    let const g = define lambda function<<@const a>>() -> int: { return a }
+
+warning[W0044 never-changed]: 'h' is never changed
+  --> closure_unmutated_ref.Y:11:8
+   |
+11 |    let h = define lambda function<<@*>>() -> int: { return c }
+   |        ^ only read
+   = help: a variable that is only read can be `let const h = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const h`
+11 ~    let const h = define lambda function<<@*>>() -> int: { return c }
+
+warning: closure_unmutated_ref.Y (4 warnings)
+13 10 3 3
+Program finished successfully in X seconds with code 0
+rc=0

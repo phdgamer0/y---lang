@@ -1,0 +1,1 @@
+strict-native: no: a capture by reference (`@`) of 'v' in a closure that may outlive the function: only a plain `let` variable or a by-value parameter can be held in a heap box at 6:14

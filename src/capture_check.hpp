@@ -45,7 +45,11 @@ inline Hit firstWrite(const std::vector<Stmt *> &body, const std::string &name) 
 		}
 	}, [&](Expr *x) {
 		if (x->type == ExprType::INC_DEC && isName(static_cast<IncDecExpr *>(x)->expr, name)) set(x->line, x->col, "`++` / `--`");
-		else if (x->type == ExprType::METHOD_CALL) {
+		else if (x->type == ExprType::CALL) { // `f(@a)`: the parser keeps the `@` in the call's modes
+			auto *c = static_cast<CallExpr *>(x);
+			for (size_t i = 0; i < c->args.size() && i < c->modes.size(); i++)
+				if (c->modes[i] == CopyMode::REF && isName(c->args[i], name)) set(x->line, x->col, "`@" + name + "` passed on as a reference");
+		} else if (x->type == ExprType::METHOD_CALL) {
 			auto *m = static_cast<MethodCallExpr *>(x);
 			if (isName(m->object, name) && mutatingMethods().count(m->method)) set(x->line, x->col, "the method `" + m->method + "`");
 		} else if (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF && isName(static_cast<OwnershipExpr *>(x)->expr, name))
