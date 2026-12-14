@@ -1113,7 +1113,7 @@ inline bool __y_is_in(const Value& lhs, const Value& rhs) {
     }
     if (rhs.type == ValueType::VECTOR) {
         for (const auto& item : static_cast<VectorObject*>(rhs.ref.get())->elements)
-            if (item.strictEquals(lhs) || (item.isNumber() && lhs.isNumber() && item.asFloat() == lhs.asFloat())) return true;
+            if (item.strictEquals(lhs)) return true; // `is in` is `===` (ruling 9, 2026-12-14)
         return false;
     }
     if (rhs.type == ValueType::DICT) {
@@ -1639,13 +1639,13 @@ struct __YTryDepth { __YTryDepth() { __y_try_depth++; } ~__YTryDepth() { __y_try
 inline bool __y_has_destructors = false; // some class has a __destruct__
 inline void __y_release_env(Env *e, bool unwinding = false) {
     if (!__y_has_destructors || e->vars.size() < 2) return;
-    std::unordered_map<HeapObject *, Var *> want;
+    std::unordered_map<HeapObject *, std::vector<Var *>> want; // every variable that holds the object: it dies when the last one lets go
     bool anyDtor = false;
     for (auto &kv : e->vars) {
         Var &v = kv.second;
         if (v.value.type == ValueType::REFERENCE && v.value.ref) { // `let r = @obj.f` keeps obj alive: it goes where the VM pops the slot of r
             if (auto *pr = dynamic_cast<PropRefObject *>(v.value.ref.get())) {
-                want[pr] = &v;
+                want[pr].push_back(&v);
                 if (pr->inst && pr->inst->needsDestruct) anyDtor = true;
             }
             continue;
@@ -1653,17 +1653,17 @@ inline void __y_release_env(Env *e, bool unwinding = false) {
         if (v.alias || !v.value.ref) continue;
         ValueType vt = v.value.type; // a class or a function was made long ago: looking for it would walk the whole heap list on every call
         if (vt == ValueType::CLASS || vt == ValueType::FUNCTION || vt == ValueType::NATIVE_FUNCTION || vt == ValueType::OVERLOAD) continue;
-        want[v.value.ref.get()] = &v;
+        want[v.value.ref.get()].push_back(&v);
         if (v.value.type == ValueType::INSTANCE && static_cast<InstanceObject *>(v.value.ref.get())->needsDestruct) anyDtor = true;
     }
     if (!anyDtor || want.size() < 2) return;
-    std::vector<Var *> newestFirst;
+    std::vector<std::vector<Var *> *> newestFirst;
     for (HeapObject *h = gc_head; h && newestFirst.size() < want.size(); h = h->gc_next) {
         auto it = want.find(h);
-        if (it != want.end()) newestFirst.push_back(it->second);
+        if (it != want.end()) newestFirst.push_back(&it->second);
     }
-    if (unwinding) for (auto *v : newestFirst) v->value = Value::None();
-    else for (auto it = newestFirst.rbegin(); it != newestFirst.rend(); ++it) (*it)->value = Value::None();
+    if (unwinding) { for (auto *vs : newestFirst) for (Var *v : *vs) v->value = Value::None(); }
+    else for (auto it = newestFirst.rbegin(); it != newestFirst.rend(); ++it) for (Var *v : **it) v->value = Value::None();
 }
 // an error no try block can take is not unwound by the VM: the scopes it leaves stay alive and their objects die with the program
 inline std::vector<std::shared_ptr<Env>> __y_zombie_envs;
@@ -1675,7 +1675,7 @@ struct __YEnvReg {
     ~__YEnvReg() {
         bool unwinding = std::uncaught_exceptions() > uncaught;
         if (unwinding && __y_try_depth == 0) __y_zombie_envs.push_back(keep);
-        else __y_release_env(env, unwinding && __y_try_depth > 0);
+        else __y_release_env(env, true); // ruling 2 (2026-12-14): a call's locals die newest first too
         __y_live_envs.pop_back();
     }
 };
@@ -1702,7 +1702,7 @@ struct EnvRestorer {
     ~EnvRestorer() {
         bool unwinding = std::uncaught_exceptions() > uncaught;
         if (unwinding && __y_try_depth == 0 && __y_has_destructors) __y_zombie_envs.push_back(current_env);
-		else __y_release_env(current_env.get(), true); // a block's slots are popped top down: the newest local dies first (a call's own Env goes oldest first: __YEnvReg)
+		else __y_release_env(current_env.get(), true); // a block's slots are popped top down: the newest local dies first (a call's own Env goes newest first too: __YEnvReg, ruling 2 of 2026-12-14)
 		__y_live_envs.pop_back();
 		current_env = previous_env;
     }
