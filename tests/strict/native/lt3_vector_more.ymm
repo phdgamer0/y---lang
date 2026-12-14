@@ -31,7 +31,7 @@ define function main() -> None: {
    a = a + a
    println(a, length(a))
    let u : vector[float] = <1, 2, 3>
-   let m := u
+   let m: vector[float] = u
    m[0] = 9.5
    println(u, m)
    let w := $u

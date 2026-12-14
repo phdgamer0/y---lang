@@ -1,0 +1,1 @@
+strict-native: no: `:=` of a vector variable (the VM shares the vector since ruling 11 of 2026-12-14; the native backend copies it)

@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   let a := <1, 2, 3>
+   let b := a
+   b[0] = 50
+   println(a, b)
+}
