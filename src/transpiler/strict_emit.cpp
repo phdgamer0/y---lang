@@ -4578,6 +4578,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 	}
 	std::string loc(Expr *e) { return std::to_string(e->line) + ", " + std::to_string(e->col); }
 	Em libCall(const std::string &owner, const std::string &name, const std::vector<Expr *> &args, TypeP sty, int line, int col);
+	Em libCall0(const std::string &owner, const std::string &name, const std::vector<Expr *> &args, TypeP sty, int line, int col);
 };
 
 // ======================================================================================================= expressions
@@ -7061,6 +7062,15 @@ const TypedLib typedLibs[] = {
 };
 } // namespace
 Em Emitter::libCall(const std::string &owner, const std::string &name, const std::vector<Expr *> &args, TypeP sty, int line, int col) {
+	if (owner == "System" && name == "Exit" && !dtorClasses.empty()) { // the VM destroys the survivors before it leaves (its own registry is empty here): the native sweep first, after the status check
+		if (args.size() > 1 || (args.size() == 1 && !(args[0]->type == ExprType::NUMBER && !static_cast<NumberExpr *>(args[0])->isFloat && static_cast<NumberExpr *>(args[0])->val >= 0 && static_cast<NumberExpr *>(args[0])->val <= 255))) unsup("System.Exit with a status that is not a literal 0..255 in a file with destructors", line, col);
+		Em r = libCall0(owner, name, args, sty, line, col);
+		r.c = "(ys::run_exit_destructors(), " + r.c + ")";
+		return r;
+	}
+	return libCall0(owner, name, args, sty, line, col);
+}
+Em Emitter::libCall0(const std::string &owner, const std::string &name, const std::vector<Expr *> &args, TypeP sty, int line, int col) {
 	std::vector<Em> ems;
 	for (auto *a : args) ems.push_back(ex(a));
 	const std::string where = std::to_string(line) + ", " + std::to_string(col);
