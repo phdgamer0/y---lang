@@ -2,6 +2,7 @@
 #ifndef YLANG_FIXED_KINDS_HPP
 #define YLANG_FIXED_KINDS_HPP
 #include <cstdint>
+#include "int128.hpp"
 #include <string>
 
 enum : uint8_t {
@@ -31,10 +32,10 @@ inline const char *fwName(uint8_t k) {
 	return n[k];
 }
 uint8_t fwFromName(const std::string &name); // "uint8", "byte" (= uint8), ...; FW_NONE when it is not one
-inline __int128 fwMin(uint8_t k) { return fwIsSigned(k) ? -((__int128)1 << (fwBits(k) - 1)) : 0; }
-inline __int128 fwMax(uint8_t k) { return fwIsSigned(k) ? ((__int128)1 << (fwBits(k) - 1)) - 1 : (((__int128)1 << fwBits(k)) - 1); }
-inline bool fwFits(uint8_t k, __int128 v) { return v >= fwMin(k) && v <= fwMax(k); }
-std::string fwI128ToString(__int128 v);
+inline y_i128 fwMin(uint8_t k) { return fwIsSigned(k) ? -((y_i128)1 << (fwBits(k) - 1)) : 0; }
+inline y_i128 fwMax(uint8_t k) { return fwIsSigned(k) ? ((y_i128)1 << (fwBits(k) - 1)) - 1 : (((y_i128)1 << fwBits(k)) - 1); }
+inline bool fwFits(uint8_t k, y_i128 v) { return v >= fwMin(k) && v <= fwMax(k); }
+std::string fwI128ToString(y_i128 v);
 // "does not fit uint8 (0 to 255)" and the arithmetic text: shared with the strict native runtime so both print the same OverflowError
 std::string fwRangeText(uint8_t k);
 std::string fwArithOverflowMsg(uint8_t k, const char *op, const std::string &a, const std::string &b);

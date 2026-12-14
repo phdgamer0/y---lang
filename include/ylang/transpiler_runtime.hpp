@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ylang/int128.hpp"
 #include <exception>
 #include <typeinfo>
 #if defined(__GLIBCXX__) || defined(_LIBCPP_VERSION)
@@ -3398,13 +3399,13 @@ inline long long __y_ckn_add(long long a, long long b, const char *n) { long lon
 inline long long __y_ckn_sub(long long a, long long b, const char *n) { long long r; if (__builtin_sub_overflow(a, b, &r)) __y_int_overflow_n(n); return r; }
 inline long long __y_ckn_mul(long long a, long long b, const char *n) { long long r; if (__builtin_mul_overflow(a, b, &r)) __y_int_overflow_n(n); return r; }
 // operands of + - * inside a checked int store: exact in 128 bits (the VM's BigInt), narrowed and checked by the outermost operator
-inline __int128 __y_w_add(__int128 a, __int128 b) { __int128 r; if (__builtin_add_overflow(a, b, &r)) __y_int_overflow(); return r; }
-inline __int128 __y_w_sub(__int128 a, __int128 b) { __int128 r; if (__builtin_sub_overflow(a, b, &r)) __y_int_overflow(); return r; }
-inline __int128 __y_w_mul(__int128 a, __int128 b) { __int128 r; if (__builtin_mul_overflow(a, b, &r)) __y_int_overflow(); return r; }
-inline long long __y_wf_fit(__int128 r, const char *n) { if (r > (__int128)LLONG_MAX || r < (__int128)LLONG_MIN) { if (n) __y_int_overflow_n(n); __y_int_overflow(); } return (long long)r; }
-inline long long __y_wf_add(__int128 a, __int128 b, const char *n) { return __y_wf_fit(__y_w_add(a, b), n); }
-inline long long __y_wf_sub(__int128 a, __int128 b, const char *n) { return __y_wf_fit(__y_w_sub(a, b), n); }
-inline long long __y_wf_mul(__int128 a, __int128 b, const char *n) { return __y_wf_fit(__y_w_mul(a, b), n); }
+inline y_i128 __y_w_add(y_i128 a, y_i128 b) { y_i128 r; if (__builtin_add_overflow(a, b, &r)) __y_int_overflow(); return r; }
+inline y_i128 __y_w_sub(y_i128 a, y_i128 b) { y_i128 r; if (__builtin_sub_overflow(a, b, &r)) __y_int_overflow(); return r; }
+inline y_i128 __y_w_mul(y_i128 a, y_i128 b) { y_i128 r; if (__builtin_mul_overflow(a, b, &r)) __y_int_overflow(); return r; }
+inline long long __y_wf_fit(y_i128 r, const char *n) { if (r > (y_i128)LLONG_MAX || r < (y_i128)LLONG_MIN) { if (n) __y_int_overflow_n(n); __y_int_overflow(); } return (long long)r; }
+inline long long __y_wf_add(y_i128 a, y_i128 b, const char *n) { return __y_wf_fit(__y_w_add(a, b), n); }
+inline long long __y_wf_sub(y_i128 a, y_i128 b, const char *n) { return __y_wf_fit(__y_w_sub(a, b), n); }
+inline long long __y_wf_mul(y_i128 a, y_i128 b, const char *n) { return __y_wf_fit(__y_w_mul(a, b), n); }
 // `for i in range(a, b, c)` on native ints: the builtin's argument checks, then step i of the loop (start + step * i, as the VM's range stream computes it)
 inline void __y_range_check(long long a, long long b, long long c) {
     checkRangeBounds(Value::Int(a), Value::Int(b), Value::Int(c), 0, 0);
@@ -3412,8 +3413,8 @@ inline void __y_range_check(long long a, long long b, long long c) {
 }
 inline long long __y_range_count(long long start, long long step, long long end) { // the number of elements of range(start, end, step) (an upper bound is enough: it only sizes a reservation)
     if (step > 0 ? start >= end : start <= end) return 0;
-    __int128 n = ((__int128)end - start + (step > 0 ? step - 1 : step + 1)) / step;
-    return n > (__int128)(1LL << 40) ? (1LL << 40) : (long long)n;
+    y_i128 n = ((y_i128)end - start + (step > 0 ? step - 1 : step + 1)) / step;
+    return n > (y_i128)(1LL << 40) ? (1LL << 40) : (long long)n;
 }
 inline bool __y_range_at(long long start, long long step, long long i, long long end, long long &cur) {
     long long m;

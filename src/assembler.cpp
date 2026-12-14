@@ -1,3 +1,4 @@
+#include "ylang/int128.hpp"
 #include "ylang/assembler.hpp"
 #include "ylang/fixed.hpp"
 
@@ -437,7 +438,7 @@ static Value readConst(const std::vector<std::string> &t, size_t &k, std::map<in
 		}
 		if (s.empty() || s.size() > 30 || s.find_first_not_of("-0123456789") != std::string::npos)
 			throw std::runtime_error("bad FIXED constant '" + s + "' in .yb file");
-		__int128 n = 0;
+		y_i128 n = 0;
 		for (size_t i = s[0] == '-'; i < s.size(); i++)
 			n = n * 10 + (s[i] - '0');
 		if (s[0] == '-')

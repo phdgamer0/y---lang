@@ -1,3 +1,4 @@
+#include "ylang/int128.hpp"
 // Typed entry points of the built-in libraries; see include/ylang/lib_typed.hpp.
 #include "ylang/lib_typed.hpp"
 #include "ylang/errors.hpp"
@@ -76,11 +77,11 @@ std::string ConvertToBase(const std::string &num, long long n, long long m, int 
 		return v - 10 + 'A';
 	};
 	if (n < 2 || n > 36 || m < 2 || m > 36) fail("ValueError", "ConvertToBase(): bases must be between 2 and 36", l, c);
-	unsigned __int128 decimalVal = 0;
+	y_u128 decimalVal = 0;
 	for (size_t i = 0; i < num.length(); i++) {
 		int val = CharToVal(num[i]);
 		if (val < 0 || val >= n) fail("ValueError", "ConvertToBase(): '" + num + "' is not a valid base-" + std::to_string(n) + " number", l, c);
-		if (decimalVal > (~(unsigned __int128)0 - val) / n) fail("OverflowError", "ConvertToBase(): '" + num + "' is too large (limit 2**128)", l, c);
+		if (decimalVal > (~(y_u128)0 - val) / n) fail("OverflowError", "ConvertToBase(): '" + num + "' is too large (limit 2**128)", l, c);
 		decimalVal = decimalVal * n + val;
 	}
 	if (decimalVal == 0) return "0";
@@ -136,7 +137,7 @@ long long OsFileSize(const std::string &path, int l, int c) {
 	try {
 		return (long long)fs::file_size(path);
 	} catch (const fs::filesystem_error &e) { // the VM's Os wrapper does the same for every library call
-		io_fail(e.code().value(), "cannot access", e.path1().string(), l, c);
+		io_fail(e.code().default_error_condition().value(), "cannot access", e.path1().string(), l, c);
 	}
 }
 std::string OsCwd() { return fs::current_path().string(); }

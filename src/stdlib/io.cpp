@@ -49,7 +49,7 @@ void Interpreter::registerIoModules() {
 				try {
 					return f(args, l, c);
 				} catch (const std::filesystem::filesystem_error &e) {
-					ioFail(e.code().value(), "cannot access", e.path1().string(), l, c);
+					ioFail(e.code().default_error_condition().value(), "cannot access", e.path1().string(), l, c);
 				}
 			};
 			moduleNamespace->staticFields[name] = Value::Native(f);
@@ -169,7 +169,7 @@ void Interpreter::registerIoModules() {
 				ioFail(ENOENT, "cannot rename", oldP, l, c);
 			fs::rename(oldP, newP, ec);
 			if (ec)
-				ioFail(ec.value(), "cannot rename", oldP, l, c);
+				ioFail(ec.default_error_condition().value(), "cannot rename", oldP, l, c);
 			return Value::None();
 		}, "old:s, new:s");
 		define("Env", [](const vector<Value> &args, int l, int c) {
@@ -200,7 +200,7 @@ void Interpreter::registerIoModules() {
 			}
 			fs::copy(args[0].asString(), args[1].asString(), fs::copy_options::overwrite_existing | fs::copy_options::recursive, ec);
 			if (ec)
-				ioFail(ec.value(), "cannot copy", args[0].asString(), l, c);
+				ioFail(ec.default_error_condition().value(), "cannot copy", args[0].asString(), l, c);
 			return Value::None();
 		}, "from:s, to:s");
 		define("FileSize", [](const vector<Value> &args, int l, int c) {

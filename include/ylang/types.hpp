@@ -15,6 +15,10 @@
 #define LoadImage Win_LoadImage
 #define DELETE Win_DELETE
 #include <windows.h> // My attacks have no effect on you?
+#include <winsock2.h> // before the #undefs below: the MSVC SDK headers use IN and CONST
+#include <ws2tcpip.h>
+#include <conio.h>
+#include <shellapi.h>
 #undef DELETE
 #undef Rectangle
 #undef ShowCursor
@@ -33,9 +37,6 @@
 #undef min
 #undef max
 #undef LoadImage
-#include <conio.h>
-#include <winsock2.h>
-#include <ws2tcpip.h>
 #pragma comment(lib, "ws2_32.lib")
 #else // Who decided that?
 #include <dlfcn.h>

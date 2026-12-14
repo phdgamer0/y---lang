@@ -1,3 +1,4 @@
+#include "ylang/int128.hpp"
 #include "ylang/parser.hpp"
 #include <set>
 
@@ -241,19 +242,19 @@ bool Parser::match(TokenType t) {
 		return false;
 	}
 
-struct NestGuard {
+struct ParseNestGuard {
 	int &d;
-	NestGuard(int &depth, const Token &at) : d(depth) {
+	ParseNestGuard(int &depth, const Token &at) : d(depth) {
 		if (++d > 1000) {
 			d--;
 			throw SyntaxError("Nesting is too deep (more than 1000 levels)", at.line, at.col);
 		}
 	}
-	~NestGuard() { d--; }
+	~ParseNestGuard() { d--; }
 };
 
 Expr *Parser::parseExpr() {
-		NestGuard g(nestDepth, peek());
+		ParseNestGuard g(nestDepth, peek());
 		Expr *e = parseTernary();
 		int chain = 0; // a long a+b+c... chain is a deep left spine that later passes recurse through
 		for (Expr *c = e; c && c->type == ExprType::BINARY; c = static_cast<BinExpr *>(c)->left)
@@ -338,7 +339,7 @@ Expr *Parser::parseRange() {
 	}
 
 vector<Stmt *> Parser::parseBlock() {
-		NestGuard g(nestDepth, peek());
+		ParseNestGuard g(nestDepth, peek());
 		vector<Stmt *> body;
 		scopeDepth++;
 		if (match(TokenType::LBRACE)) {
@@ -539,7 +540,7 @@ Expr *Parser::fixedLiteral(const string &text, const Token &tok) {
 	string mag = neg ? digits.substr(1) : digits;
 	size_t nz = mag.find_first_not_of('0');
 	mag = nz == string::npos ? "0" : mag.substr(nz);
-	__int128 v = 0;
+	y_i128 v = 0;
 	bool big = mag.size() > 38;
 	for (size_t i = 0; !big && i < mag.size(); i++)
 		v = v * 10 + (mag[i] - '0');

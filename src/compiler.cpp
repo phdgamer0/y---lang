@@ -1,3 +1,4 @@
+#include "ylang/int128.hpp"
 #include <cstdlib>
 #include <functional>
 #include "ylang/compiler.hpp"
@@ -2160,7 +2161,7 @@ Value ByteCodeCompiler::numberLiteralValue(NumberExpr *n) {
 		if (n->fw) { // `255u8`: the parser already checked the range
 			if (fwIsFloat(n->fw))
 				return Value::FixedFloat(n->fw, n->val);
-			__int128 v = 0; // raw holds the checked digits (a double would lose bits past 2**53)
+			y_i128 v = 0; // raw holds the checked digits (a double would lose bits past 2**53)
 			for (size_t i = n->raw[0] == '-'; i < n->raw.size(); i++)
 				v = v * 10 + (n->raw[i] - '0');
 			return fixedFromInt128(n->fw, n->raw[0] == '-' ? -v : v);

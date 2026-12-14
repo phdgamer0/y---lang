@@ -275,8 +275,12 @@ std::shared_ptr<FileObject> openFile(const string &path, long long flags, const 
 			ioFail(errno ? errno : ENOENT, "cannot create", path, l, c);
 	}
 	std::ios::openmode m = readOnly ? std::ios::in : (std::ios::in | std::ios::out);
+#ifdef _WIN32
+	m |= std::ios::binary; // the text mode of Windows runtimes writes CR LF and shifts positions; the VM reads text lines without the CR itself
+#else
 	if (flags & F_BINARY)
 		m |= std::ios::binary;
+#endif
 	if (flags & F_TRUNCATE)
 		m |= std::ios::trunc;
 	errno = 0;
@@ -386,9 +390,9 @@ bool commonOp(const string &name, FileObject *f, const string &path, const Args 
 			if (fs::is_directory(to, ec))
 				to /= p.filename();
 			if (!overwrite && fs::exists(to, ec))
-				throw IOError("cannot copy to '" + to.string() + "': it already exists", g.l, g.c).help("pass true (or nothing) as the second argument to replace it");
+				throw IOError("cannot copy to '" + to.generic_string() + "': it already exists", g.l, g.c).help("pass true (or nothing) as the second argument to replace it");
 			fs::copy_file(p, to, fs::copy_options::overwrite_existing);
-			out = makePath(to.string());
+			out = makePath(to.generic_string());
 		} else if (name == "move_to") {
 			g.argc(1, 1);
 			string dest = pathArg(g, 0, "dest");
@@ -403,10 +407,10 @@ bool commonOp(const string &name, FileObject *f, const string &path, const Args 
 				fs::copy_file(p, to, fs::copy_options::overwrite_existing);
 				fs::remove(p);
 			} else if (ec)
-				ioFail(ec.value(), "cannot move", path, g.l, g.c);
+				ioFail(ec.default_error_condition().value(), "cannot move", path, g.l, g.c);
 			if (f)
-				f->path = to.string();
-			out = makePath(to.string());
+				f->path = to.generic_string();
+			out = makePath(to.generic_string());
 		} else if (name == "remove") {
 			g.argc(0, 0);
 			if (f && f->isOpen) { // a handle on a removed file would keep it alive on some systems and fail the removal on others
@@ -419,7 +423,7 @@ bool commonOp(const string &name, FileObject *f, const string &path, const Args 
 		} else
 			return false;
 	} catch (const fs::filesystem_error &e) {
-		ioFail(e.code().value(), "cannot access", e.path1().string(), g.l, g.c);
+		ioFail(e.code().default_error_condition().value(), "cannot access", e.path1().generic_string(), g.l, g.c);
 	}
 	return true;
 }
@@ -439,17 +443,17 @@ Value pathMethod(const string &name, const string &path, const Args &g) {
 		if (name == "parent") {
 			g.argc(0, 0);
 			fs::path par = p.parent_path();
-			return makePath(par.empty() ? (p.is_absolute() ? path : ".") : par.string());
+			return makePath(par.empty() ? (p.is_absolute() ? path : ".") : par.generic_string());
 		}
-		if (name == "name") { g.argc(0, 0); return Value::String(p.filename().string()); }
-		if (name == "stem") { g.argc(0, 0); return Value::String(p.stem().string()); }
-		if (name == "extension") { g.argc(0, 0); return Value::String(p.extension().string()); }
+		if (name == "name") { g.argc(0, 0); return Value::String(p.filename().generic_string()); }
+		if (name == "stem") { g.argc(0, 0); return Value::String(p.stem().generic_string()); }
+		if (name == "extension") { g.argc(0, 0); return Value::String(p.extension().generic_string()); }
 		if (name == "is_absolute") { g.argc(0, 0); return Value::Bool(p.is_absolute()); }
 		if (name == "parts") {
 			g.argc(0, 0);
 			vector<Value> parts;
-			for (auto &e : p)
-				parts.push_back(Value::String(e.string()));
+			for (const auto &e : p)
+				parts.push_back(Value::String(e.generic_string()));
 			return Value::List(parts);
 		}
 		if (name == "join") {
@@ -457,27 +461,27 @@ Value pathMethod(const string &name, const string &path, const Args &g) {
 			fs::path r = p;
 			for (size_t k = 0; k < g.a.size(); k++)
 				r /= pathArg(g, k, "part");
-			return makePath(r.string());
+			return makePath(r.generic_string());
 		}
-		if (name == "absolute") { g.argc(0, 0); return makePath(fs::absolute(p).string()); }
-		if (name == "normalize") { g.argc(0, 0); return makePath(p.lexically_normal().string()); } // text only: "a/../b" becomes "b"
+		if (name == "absolute") { g.argc(0, 0); return makePath(fs::absolute(p).generic_string()); }
+		if (name == "normalize") { g.argc(0, 0); return makePath(p.lexically_normal().generic_string()); } // text only: "a/../b" becomes "b"
 		if (name == "canonical") { // follows symbolic links; the path must exist
 			g.argc(0, 0);
 			if (!fs::exists(p, ec))
 				throw FileNotFoundError("Cannot find file: " + path, g.l, g.c);
-			return makePath(fs::canonical(p).string());
+			return makePath(fs::canonical(p).generic_string());
 		}
 		if (name == "relative") {
 			g.argc(1, 1);
-			return makePath(p.lexically_relative(pathArg(g, 0, "base")).string());
+			return makePath(p.lexically_relative(pathArg(g, 0, "base")).generic_string());
 		}
 		if (name == "with_name") {
 			g.argc(1, 1);
-			return makePath(fs::path(p).replace_filename(pathArg(g, 0, "name")).string());
+			return makePath(fs::path(p).replace_filename(pathArg(g, 0, "name")).generic_string());
 		}
 		if (name == "with_extension") {
 			g.argc(1, 1);
-			return makePath(fs::path(p).replace_extension(pathArg(g, 0, "extension")).string());
+			return makePath(fs::path(p).replace_extension(pathArg(g, 0, "extension")).generic_string());
 		}
 		if (name == "exists") { g.argc(0, 0); return Value::Bool(fs::exists(p, ec)); }
 		if (name == "is_file") { g.argc(0, 0); return Value::Bool(fs::is_regular_file(p, ec)); }
@@ -491,7 +495,7 @@ Value pathMethod(const string &name, const string &path, const Args &g) {
 				throw IOError("'" + path + "' is not a directory", g.l, g.c);
 			vector<string> names;
 			for (auto &e : fs::directory_iterator(p))
-				names.push_back(e.path().string());
+				names.push_back(e.path().generic_string());
 			std::sort(names.begin(), names.end());
 			vector<Value> out2;
 			for (auto &n : names)
@@ -519,7 +523,7 @@ Value pathMethod(const string &name, const string &path, const Args &g) {
 			}
 		}
 	} catch (const fs::filesystem_error &e) {
-		ioFail(e.code().value(), "cannot access", e.path1().string(), g.l, g.c);
+		ioFail(e.code().default_error_condition().value(), "cannot access", e.path1().generic_string(), g.l, g.c);
 	}
 	throw AttributeError("Path() has no method '" + name + "'", g.l, g.c);
 }
@@ -544,7 +548,7 @@ ClassObject *pathClass() {
 			fs::path r;
 			for (size_t k = 0; k < rest.size(); k++)
 				r /= pathArg(g, k, "part");
-			static_cast<InstanceObject *>(args[0].ref.get())->fields["p"] = Value::String(rest.empty() ? "." : r.string());
+			static_cast<InstanceObject *>(args[0].ref.get())->fields["p"] = Value::String(rest.empty() ? "." : r.generic_string());
 			return args[0]; // a native constructor hands the new object back itself
 		});
 		auto text = [](const vector<Value> &args, int, int) -> Value { return Value::String(pathText(args[0])); };
@@ -555,13 +559,13 @@ ClassObject *pathClass() {
 			vector<Value> rest(args.begin() + 2, args.end());
 			Args g{rest, "Path /", l, cc};
 			g.argc(1, 1);
-			return makePath((fs::path(pathText(args[0])) / pathArg(g, 0, "part")).string());
+			return makePath((fs::path(pathText(args[0])) / pathArg(g, 0, "part")).generic_string());
 		});
 		add("__r_divide__", [](const vector<Value> &args, int l, int cc) -> Value { // "dir" / path
 			vector<Value> rest(args.begin() + 2, args.end());
 			Args g{rest, "Path /", l, cc};
 			g.argc(1, 1);
-			return makePath((fs::path(pathArg(g, 0, "part")) / pathText(args[0])).string());
+			return makePath((fs::path(pathArg(g, 0, "part")) / pathText(args[0])).generic_string());
 		});
 		add("__identical__", [](const vector<Value> &args, int l, int cc) -> Value { // === compares the paths as text after tidying "a/./b"
 			vector<Value> rest(args.begin() + 2, args.end());
@@ -716,7 +720,7 @@ Value handleMethod(XCtx &x) {
 		try {
 			fs::resize_file(f->path, (std::uintmax_t)n);
 		} catch (const fs::filesystem_error &e) {
-			ioFail(e.code().value(), "cannot truncate", f->path, g.l, g.c);
+			ioFail(e.code().default_error_condition().value(), "cannot truncate", f->path, g.l, g.c);
 		}
 		return Value::None();
 	}
@@ -743,7 +747,7 @@ long long fileSizeOf(FileObject *f, int l, int c) {
 	try {
 		return (long long)fs::file_size(f->path);
 	} catch (const fs::filesystem_error &e) {
-		ioFail(e.code().value(), "cannot access", e.path1().string(), l, c);
+		ioFail(e.code().default_error_condition().value(), "cannot access", e.path1().generic_string(), l, c);
 	}
 }
 

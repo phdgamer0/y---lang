@@ -41,7 +41,10 @@ option(YLANG_NATIVE "Optimize for the build machine's CPU (-march=native)" OFF)
 option(YLANG_LTO "Enable link-time optimization" ON)
 
 if(MSVC)
-    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} /W0 /O2")
+    # /fp:precise: no fused multiply-add, so floats print what the Linux build prints; msvc_compat.hpp (force-included below) gives cl the GCC builtins the sources use
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} /W0 /O2 /utf-8 /bigobj /Zc:__cplusplus /EHsc /fp:precise /Z7")
+    add_compile_definitions(NOMINMAX _CRT_SECURE_NO_WARNINGS _CRT_NONSTDC_NO_WARNINGS _USE_MATH_DEFINES)
+    include_directories(BEFORE include/ylang/msvc) # unistd.h
     if(YLANG_LTO)
         set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} /GL")
         set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} /LTCG")
@@ -171,6 +174,14 @@ set_target_properties(ylang_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_include_directories(ylang_core PUBLIC include/ylang include src ${replxx_SOURCE_DIR}/include)
 
 add_executable(ymm src/yrun.cpp)
+if(MSVC)
+    target_sources(ymm PRIVATE src/crash_trace.cpp)
+    target_link_options(ymm PRIVATE /STACK:268435456 /DEBUG /OPT:REF /OPT:ICF) # /DEBUG: ymm.pdb for YMM_CRASH_TRACE
+endif()
+if(APPLE)
+    # clang's VM loop has bigger frames than GCC's: 500 nested native-to-VM calls overflow macOS's default 8 MB main stack
+    target_link_options(ymm PRIVATE -Wl,-stack_size,0x10000000)
+endif()
 if(WIN32 AND NOT MSVC)
     # the VM recurses on the C stack (nested native-to-VM calls, __display__ chains): Windows' default 1 MB main stack is too small
     target_link_options(ymm PRIVATE -Wl,--stack,268435456)
@@ -235,6 +246,12 @@ endif()
 target_compile_definitions(transpiled_bin PRIVATE YLANG_NO_HEAVY_INCLUDES)
 if(WIN32 AND NOT MSVC)
     target_link_options(transpiled_bin PRIVATE -Wl,--stack,268435456)
+endif()
+if(MSVC)
+    target_link_options(transpiled_bin PRIVATE /STACK:268435456)
+    foreach(t ylang_core ymm transpiled_bin)
+        target_compile_options(${t} PRIVATE /FIylang/msvc_compat.hpp)
+    endforeach()
 endif()
 
 # Use precompiled headers for massive speedup during repeated transpilation!

@@ -26,6 +26,7 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/src" "$work/nopragma"
 cp "$here"/*.ymm "$work/src"/
+for n in ${YMM_TEST_SKIP:-}; do rm -f "$work/src/$n.ymm"; done # programs a platform cannot run (the MSVC CI job lists them with the reason)
 # the same programs with the pragma line blanked (line numbers stay)
 for f in "$here"/*.ymm; do sed -E 's/^#mode *=.*$//' "$f" > "$work/nopragma/$(basename "$f")"; done
 
@@ -35,7 +36,7 @@ norm() { sed -E "s/in [0-9.e+-]+ seconds/in X seconds/; s/${esc}\[[0-9;]*m//g; s
 # dict/set order is the library's (libc++ on macOS differs from libstdc++): there an output that differs only in character order passes
 same() {
 	[ "$1" = "$2" ] && return 0
-	[ "$(uname)" = Darwin ] || return 1
+	[ "$(uname)" = Darwin ] || [ -n "${YMM_UNORDERED_DIFFERS:-}" ] || return 1
 	[ "$(printf %s "$1" | fold -w1 | sort | tr -d '\n')" = "$(printf %s "$2" | fold -w1 | sort | tr -d '\n')" ]
 }
 to=""; command -v timeout >/dev/null && to="timeout 60"
