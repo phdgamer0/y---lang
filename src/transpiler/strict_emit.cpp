@@ -136,6 +136,7 @@ K kindOf(TypeP t) {
 		return K::FN;
 	}
 	case TK::Vector: return t->args.size() == 1 && (t->args[0]->k == TK::Int || t->args[0]->k == TK::Float) ? K::VC : K::X;
+	case TK::Bytes: return K::RG; // the VM's own BytesObject held as a ys::V; every operation on it goes through the VM, and nothing that changes one is emitted (docs/bytes-type.md)
 	case TK::Range: return K::RG; // S21: a range value is the VM's own RangeObject, held as a ys::V; every operation on it goes through the VM
 	case TK::Set:
 		return t->args.size() == 1 && (t->args[0]->k == TK::Int || t->args[0]->k == TK::Str) ? K::SE : K::X;
@@ -2459,7 +2460,7 @@ public:
 		return false;
 	}
 	// S22: the checker types a range's elements from its bounds (`range[int]` / `range[float]`); a declared `range` (no element type) is still refused where its elements matter
-	bool rangeKnown(Expr *e) { return (e->sty && e->sty->k == TK::Class) || (e->sty && e->sty->k == TK::Range && !e->sty->args.empty()) || intRangeExpr(e); }
+	bool rangeKnown(Expr *e) { return (e->sty && (e->sty->k == TK::Class || e->sty->k == TK::Bytes)) || (e->sty && e->sty->k == TK::Range && !e->sty->args.empty()) || intRangeExpr(e); }
 	// S24: the copy of a plain function whose parameters in `mask` are reference parameters (for the call sites that write `@` there)
 	std::map<std::pair<const FuncStmt *, unsigned>, FuncStmt *> variantF;
 	std::vector<FuncStmt *> pendingVariants;
@@ -5118,6 +5119,25 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 		if (it == fns.end() || !it->second.cls || !classOfType(ix->base->sty)) unsup("index method outside the file", ix->line, ix->col);
 		return bindCall(it->second, {ix->index}, ix->line, ix->col, objRef(ix->base), it->second.cpp, it->second.ret);
 	}
+	if (ix->base->sty && ix->base->sty->k == TK::Bytes) { // bytes: the VM's own indexing on the BytesObject (reads only; a store is refused where it is emitted)
+		Em base = ex(ix->base);
+		if (ix->index->type == ExprType::SLICE) {
+			auto *sl = static_cast<SliceExpr *>(ix->index);
+			Expr *parts[3] = {sl->start, sl->end, sl->step};
+			std::string args;
+			for (int i = 0; i < 3; i++) {
+				if (!parts[i]) { args += ", ys::V::none()"; continue; }
+				Em v = ex(parts[i]);
+				if (v.k != K::I) unsup("slice bound of this type", ix->line, ix->col);
+				args += ", " + vOf(v, ix->line, ix->col);
+			}
+			return Em{"ys::vm_slice(" + base.c + args + ", " + where + ")", K::RG, false, ix->sty};
+		}
+		if (ix->index->type == ExprType::RANGE) unsup("a range as the index of bytes", ix->line, ix->col);
+		Em idx = ex(ix->index);
+		if (idx.k != K::I) unsup("index of this type", ix->line, ix->col);
+		return fromV("ys::vm_index(" + base.c + ", " + vOf(idx, ix->line, ix->col) + ", " + where + ")", ix->sty, ix->line, ix->col);
+	}
 	if (ix->index->type == ExprType::SLICE) { // x[a:b:c]
 		auto *sl = static_cast<SliceExpr *>(ix->index);
 		Em base = ex(ix->base);
@@ -5568,6 +5588,18 @@ Em Emitter::fxMethod(MethodCallExpr *m, Em recv) {
 Em Emitter::binary(TokenType op, Em L, Em R, bool lEff, bool rEff, Expr *rexpr, Expr *lexpr, int line, int col, TypeP lt, TypeP rt) {
 	std::string where = std::to_string(line) + ", " + std::to_string(col);
 	if (L.k == K::ER || R.k == K::ER) unsup("operator on a caught error value", line, col);
+	if ((lt && lt->k == TK::Bytes) || (rt && rt->k == TK::Bytes)) { // bytes: the VM's own operators (+, * by an int, ===, !==, ordering); both operands are evaluated left to right
+		bool eq = op == TokenType::STRICT_EQ || op == TokenType::STRICT_NEQ;
+		bool ord = op == TokenType::LT || op == TokenType::LTE || op == TokenType::GT || op == TokenType::GTE;
+		bool both = lt && rt && lt->k == TK::Bytes && rt->k == TK::Bytes;
+		bool rep = op == TokenType::STAR && ((lt && lt->k == TK::Bytes && R.k == K::I && !R.big) || (rt && rt->k == TK::Bytes && L.k == K::I && !L.big));
+		if (!((both && (op == TokenType::PLUS || eq || ord)) || rep)) unsup("operator on bytes", line, col);
+		std::string a = tmp(), b2 = tmp();
+		std::string head = "({ ys::V " + a + " = " + vOf(L, line, col) + "; ys::V " + b2 + " = " + vOf(R, line, col) + "; ";
+		if (eq) return Em{head + (op == TokenType::STRICT_EQ ? "" : "!") + "ys::vm_streq(" + a + ", " + b2 + "); })", K::B};
+		if (ord) return Em{head + "ys::vm_ord(" + std::to_string(op == TokenType::LT ? 0 : op == TokenType::LTE ? 1 : op == TokenType::GT ? 2 : 3) + ", " + a + ", " + b2 + "); })", K::B};
+		return Em{head + "ys::binop((int)" + std::to_string((int)op) + ", " + a + ", " + b2 + ", " + where + "); })", K::RG, false, op == TokenType::STAR ? (lt && lt->k == TK::Bytes ? lt : rt) : lt};
+	}
 	if (L.k == K::FX || R.k == K::FX) return fxBinary(op, L, R, lEff, rEff, rexpr, lexpr, line, col);
 	bool setOp = L.k == K::SE && R.k == K::SE && cppT(L.ty) == cppT(R.ty) && (op == TokenType::PLUS || op == TokenType::MINUS || op == TokenType::BITWISE_OR || op == TokenType::BITWISE_AND || op == TokenType::BITWISE_XOR || op == TokenType::LT || op == TokenType::LTE || op == TokenType::GT || op == TokenType::GTE || op == TokenType::STRICT_EQ || op == TokenType::STRICT_NEQ);
 	if (!setOp && (L.k == K::D || R.k == K::D || L.k == K::SE || R.k == K::SE) && op != TokenType::IS_IN && op != TokenType::IS_NOT_IN) unsup("operator on a dict", line, col);
@@ -7626,7 +7658,7 @@ Em Emitter::callExpr(CallExpr *c) {
 			if (v.k == K::FN) return Em{"((void)(" + v.c + "), std::string(\"function\"))", K::S};
 			if (v.k == K::VC) return Em{"((void)(" + v.c + "), std::string(\"vector\"))", K::S};
 			if (v.k == K::TL) return Em{"((void)(" + v.c + "), std::string(\"tuple\"))", K::S};
-			if (v.k == K::RG && v.ty && v.ty->k == TK::Class) return Em{"ys::as_s(ys::call_func(\"typeof\", {" + v.c + "}, " + where + "))", K::S}; // a file handle
+			if (v.k == K::RG && v.ty && (v.ty->k == TK::Class || v.ty->k == TK::Bytes)) return Em{"ys::as_s(ys::call_func(\"typeof\", {" + v.c + "}, " + where + "))", K::S}; // a file handle
 			if (v.k == K::RG) return Em{"((void)(" + v.c + "), std::string(\"range\"))", K::S};
 		}
 		if (n == "abs" && c->args.size() == 1) {
@@ -7695,6 +7727,7 @@ Em Emitter::callExpr(CallExpr *c) {
 		for (size_t i = 0; i < c->args.size(); i++) {
 			Em av = ex(c->args[i]);
 			if (av.k == K::RG && !rangeKnown(c->args[i])) unsup("range of unknown element type passed to " + n + "()", c->line, c->col);
+			if (c->args[i]->sty && c->args[i]->sty->k == TK::Bytes && !(n == "list" || n == "sorted" || n == "sum" || n == "bytes" || n == "repr" || n == "string")) unsup("bytes passed to " + n + "()", c->line, c->col);
 			if (av.k == K::VC) { // LT3: only the folds whose result kind follows from the element kind
 				if (!(n == "sum" || n == "max" || n == "min") || c->args.size() != 1) unsup("vector passed to " + n + "()", c->line, c->col);
 				noMixed(c->args[i]);

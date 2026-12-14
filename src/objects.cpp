@@ -19,7 +19,7 @@ void enableColors() {
 // the inner containers of a const container are shared by a shallow copy: keep them const there too,
 // so the copy cannot be used to change what the const name still reaches
 static bool isSharedMutable(const Value &e) {
-	return e.type == ValueType::LIST || e.type == ValueType::DICT || e.type == ValueType::SET || e.type == ValueType::VECTOR || e.type == ValueType::STRING || e.type == ValueType::INSTANCE;
+	return e.type == ValueType::LIST || e.type == ValueType::BYTES || e.type == ValueType::DICT || e.type == ValueType::SET || e.type == ValueType::VECTOR || e.type == ValueType::STRING || e.type == ValueType::INSTANCE;
 }
 std::function<bool(const Value &, std::string &)> instanceTextHook;
 std::function<bool(const Value &, std::string &)> instanceInspectHook;
@@ -102,6 +102,7 @@ template <class C> static C sameOrderCopy(const C &src) {
 }
 Value shallowCopy(const Value &v) {
 	switch (v.type) {
+	case ValueType::BYTES: return Value::Bytes(static_cast<BytesObject *>(v.ref.get())->data);
 	case ValueType::LIST: {
 		auto *oldObj = static_cast<ListObject *>(v.ref.get());
 		Value out = Value::List(oldObj->elements);
@@ -208,6 +209,9 @@ static Value deepCopyImpl(const Value &src, std::unordered_map<const HeapObject 
 	}
 	case ValueType::STRING:
 		out = Value::String(static_cast<StringObject *>(v.ref.get())->value);
+		break;
+	case ValueType::BYTES:
+		out = Value::Bytes(static_cast<BytesObject *>(v.ref.get())->data);
 		break;
 	case ValueType::LIST: {
 		auto *oldList = static_cast<ListObject *>(v.ref.get());
@@ -345,6 +349,9 @@ void printValue(const Value &shown, std::unordered_set<const HeapObject *> &seen
 			std::cout << "\"" << v.asString() << "\"";
 		else
 			std::cout << v.asString();
+		break;
+	case ValueType::BYTES:
+		std::cout << bytesRepr(static_cast<BytesObject *>(v.ref.get())->data);
 		break;
 	case ValueType::LIST: {
 		auto *list = static_cast<ListObject *>(v.ref.get());
@@ -961,6 +968,8 @@ bool Value::isTruthy() const {
 		return !static_cast<StringObject *>(ref.get())->value.empty();
 	if (type == ValueType::LIST)
 		return !static_cast<ListObject *>(ref.get())->elements.empty();
+	if (type == ValueType::BYTES)
+		return !static_cast<BytesObject *>(ref.get())->data.empty();
 	if (type == ValueType::SET)
 		return !static_cast<SetObject *>(ref.get())->elements.empty();
 	if (type == ValueType::TUPLE)
@@ -1043,7 +1052,7 @@ bool Value::strictEquals(const Value &other) const {
 	}
 	if (type != other.type)
 		return false;
-	if (ref && ref == other.ref && (type == ValueType::LIST || type == ValueType::SET || type == ValueType::DICT || type == ValueType::TUPLE || type == ValueType::VECTOR)) // one container is equal to itself (also when it contains itself)
+	if (ref && ref == other.ref && (type == ValueType::LIST || type == ValueType::BYTES || type == ValueType::SET || type == ValueType::DICT || type == ValueType::TUPLE || type == ValueType::VECTOR)) // one container is equal to itself (also when it contains itself)
 		return true;
 	EqGuard guard;
 	if ((type == ValueType::LIST || type == ValueType::TUPLE || type == ValueType::DICT || type == ValueType::INSTANCE) && !guard.enter(ref.get(), other.ref.get()))
@@ -1076,6 +1085,8 @@ bool Value::strictEquals(const Value &other) const {
 				return false;
 		return true;
 	}
+	case ValueType::BYTES:
+		return static_cast<BytesObject *>(ref.get())->data == static_cast<BytesObject *>(other.ref.get())->data;
 	case ValueType::SET: {
 		auto *s1 = static_cast<SetObject *>(ref.get());
 		auto *s2 = static_cast<SetObject *>(other.ref.get());
@@ -1243,6 +1254,10 @@ std::size_t ValueHash::operator()(const Value &v) const {
 			hash_combine(ValueHash{}(elem));
 		break;
 	}
+	case ValueType::BYTES:
+		for (uint8_t b : static_cast<BytesObject *>(v.ref.get())->data)
+			hash_combine(b);
+		break;
 	case ValueType::SET: {
 		auto *s = static_cast<SetObject *>(v.ref.get());
 		size_t xorSum = 0;
@@ -1511,6 +1526,8 @@ std::string valueToString(const Value &shown, int line, int col) {
 		str += "}";
 		return str;
 	}
+	case ValueType::BYTES:
+		return bytesRepr(static_cast<BytesObject *>(v.ref.get())->data);
 	case ValueType::LIST: {
 		auto *s = static_cast<ListObject *>(v.ref.get());
 		string str = "[";
@@ -1627,6 +1644,9 @@ std::string PrintStackForDebug(const std::vector<Value> &stack) {
 			break;
 		case ValueType::BOOL:
 			result += "Bool";
+			break;
+		case ValueType::BYTES:
+			result += "Bytes";
 			break;
 		case ValueType::LIST:
 			result += "List";

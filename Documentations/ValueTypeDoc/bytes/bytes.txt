@@ -1,0 +1,38 @@
+VALUE TYPE: bytes
+PURPOSE: A mutable array of bytes, one byte per element (a list[uint8] costs 32 bytes per element). Reading a file in binary mode gives one.
+
+────────────────────────────────────────────────────────────────────────────
+CREATING
+────────────────────────────────────────────────────────────────────────────
+bytes()                  an empty bytes
+bytes(n)                 n zero bytes (n >= 0)
+bytes(list)              each element converted: an int 0..255 or an integer fixed-width value that fits;
+                         a bad element raises OverflowError (out of range) or TypeError (not an integer)
+bytes(str)               the UTF-8 bytes of the string
+bytes(other_bytes)       a copy
+There is no literal form. Printing shows  bytes([1, 2, 255]);  typeof(b) is "bytes".
+
+────────────────────────────────────────────────────────────────────────────
+USING IT
+────────────────────────────────────────────────────────────────────────────
+b[i]                     a byte (uint8); a negative index counts from the end; IndexError out of range
+b[i] = v                 v is an int 0..255 or an integer fixed-width that fits (OverflowError / TypeError otherwise)
+b[a:b], b[a:b:s]         a new bytes;  b[a:b] = list_or_bytes  replaces a part (step 1 only)
+length(b), for x in b, x is in b (a byte, or a bytes as a sub-sequence), b + b2, b * n, n * b
+b === b2, b < b2         compared byte by byte
+list(b)                  a list[byte];  tuple(b), set(b);  sum(b) is a plain int
+$b is a copy; a plain binding copies too (nothing inside is shared); @b is a reference.
+As a dict key a bytes is copied and made const, like a list.
+
+────────────────────────────────────────────────────────────────────────────
+METHODS
+────────────────────────────────────────────────────────────────────────────
+append(v) -> bytes        extend(iterable) -> bytes    insert(i, v) -> bytes    remove(v) -> bytes
+pop([i]) -> byte          clear() -> bytes
+find(v) -> int            v is a byte or a bytes; -1 when absent;  index(v) is the same
+count(v) -> int           v is a byte or a bytes (non-overlapping)
+reverse([modify_original=true])   sort([reverse_sort=false, modify_original=true])
+hex() -> str              "0102ff"
+to_str() -> str           decode as UTF-8; ValueError (with the byte index) when invalid;  decode() is the same
+
+FileStream: read_bytes([n]) returns a bytes; write_bytes(x) takes a bytes, a list of ints or a str.

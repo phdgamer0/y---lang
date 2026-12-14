@@ -1,6 +1,7 @@
 #pragma once
 #ifndef YLANG_OBJECTS_HPP
 #define YLANG_OBJECTS_HPP
+#include "bytes_kit.hpp"
 #include <charconv>
 #include <cstring>
 #include <algorithm>
@@ -102,6 +103,7 @@ struct Value {
 	static Value None();
 	static Value NoType();
 	static Value List();
+	static Value Bytes(std::vector<uint8_t> data = {});
 	static Value List(const std::vector<Value> &elems, bool locked = false,
 		bool isConst = false);
 	static Value Range(double s, double e, double st, bool si, bool ei, bool f,
@@ -295,6 +297,11 @@ struct ListObject : HeapObject {
 		 : HeapObject(ValueType::LIST, locked), elements(elems) {}
 	~ListObject() { freeDeep(elements); }
 	void breakCycles() override { auto t_ = std::move(elements); }
+};
+struct BytesObject : HeapObject { // `bytes`: a mutable array of uint8, one byte per element (a list[uint8] costs 32)
+	std::vector<uint8_t> data;
+	BytesObject() : HeapObject(ValueType::BYTES) {}
+	explicit BytesObject(std::vector<uint8_t> d) : HeapObject(ValueType::BYTES), data(std::move(d)) {}
 };
 struct RangeObject : HeapObject {
 	double start, end, step;
@@ -868,6 +875,16 @@ inline Value Value::List(const std::vector<Value> &elems, bool locked, bool isCo
 	Value x;
 	x.type = ValueType::LIST;
 	x.ref = std::make_shared<ListObject>(elems, locked);
+	return x;
+}
+uint8_t bytesElemOf(const Value &v); // an int 0..255 or an integer fixed-width that fits; OverflowError / TypeError (line 0) otherwise (methods_bytes.cpp)
+std::vector<uint8_t> bytesFromIterable(const Value &src); // list, tuple, set, range, vector or bytes of byte values, checked as a whole
+bool bytesHas(const Value &b, const Value &x); // `x in b`: a byte value, or a bytes as a sub-sequence
+inline std::vector<uint8_t> &bytesOf(const Value &v) { return static_cast<BytesObject *>(v.ref.get())->data; }
+inline Value Value::Bytes(std::vector<uint8_t> data) {
+	Value x;
+	x.type = ValueType::BYTES;
+	x.ref = std::make_shared<BytesObject>(std::move(data));
 	return x;
 }
 inline Value Value::Set() {

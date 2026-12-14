@@ -22,7 +22,7 @@ static void checkAssignTarget(Expr *e, int line, int col) {
 
 // the names `x is NAME` takes as a type test (the same list as ylang_tt::isTypeName in type_test.hpp)
 static bool isTypeNameWord(const std::string &n) {
-	static const char *names[] = {"int", "float", "str", "string", "bool", "bigint", "list", "dict", "set", "tuple", "vector", "range", "int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64", "byte", "float32", "float64"};
+	static const char *names[] = {"int", "float", "str", "string", "bool", "bigint", "list", "dict", "set", "tuple", "vector", "range", "bytes", "int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64", "byte", "float32", "float64"};
 	for (auto *s : names)
 		if (n == s)
 			return true;
@@ -1257,7 +1257,7 @@ ValueType Parser::typeNameToValueType(const string &t, const Token &at) {
 		{"int", ValueType::INT}, {"bigint", ValueType::BIGINT}, {"float", ValueType::FLOAT}, {"bool", ValueType::BOOL},
 		{"string", ValueType::STRING}, {"str", ValueType::STRING}, {"list", ValueType::LIST},
 		{"dict", ValueType::DICT}, {"dictionary", ValueType::DICT}, {"set", ValueType::SET},
-		{"tuple", ValueType::TUPLE}, {"range", ValueType::RANGE}, {"vector", ValueType::VECTOR},
+		{"tuple", ValueType::TUPLE}, {"range", ValueType::RANGE}, {"vector", ValueType::VECTOR}, {"bytes", ValueType::BYTES},
 		{"function", ValueType::FUNCTION}, {"lambda", ValueType::FUNCTION}, {"object", ValueType::INSTANCE},
 		{"None", ValueType::NONE}, {"file", ValueType::FILE}, {"NoType", ValueType::NOTYPE}};
 	auto it = names.find(t);
@@ -2248,6 +2248,7 @@ const char *typeName(ValueType t) {
 	case ValueType::BOOL: return "bool";
 	case ValueType::STRING: return "string";
 	case ValueType::LIST: return "list";
+	case ValueType::BYTES: return "bytes";
 	case ValueType::DICT: return "dict";
 	case ValueType::SET: return "set";
 	case ValueType::TUPLE: return "tuple";

@@ -574,7 +574,7 @@ TypeP StrictTc::index(IndexExpr *e) {
 		e->index->sty = tAny("slice");
 		if (base->k == TK::Invalid)
 			return base;
-		if (base->k == TK::List || base->k == TK::Str || base->k == TK::Vector)
+		if (base->k == TK::List || base->k == TK::Str || base->k == TK::Vector || base->k == TK::Bytes)
 			return base;
 		if (base->k == TK::Range)
 			return tList(tInt());
@@ -592,18 +592,21 @@ TypeP StrictTc::index(IndexExpr *e) {
 	TypeP idx = expr(e->index, base->k == TK::Dict ? base->args[0] : nullptr);
 	if (base->k == TK::Invalid)
 		return base;
-	if (idx->k == TK::Range && (base->k == TK::List || base->k == TK::Str || base->k == TK::Vector))
+	if (idx->k == TK::Range && (base->k == TK::List || base->k == TK::Str || base->k == TK::Vector || base->k == TK::Bytes))
 		return base; // `xs[0..mid]` is a slice by a range
 	switch (base->k) {
 	case TK::List:
 	case TK::Vector:
 	case TK::Range:
+	case TK::Bytes:
 	case TK::Str:
 	case TK::Tuple: {
 		if (idx->k != TK::Invalid && strictEnumUnder(idx)->k != TK::Int && idx->k != TK::Bool)
 			err("bad-subscript", "an index must be an int, found " + idx->str(), e->index->line, e->index->col, "", idx->str());
 		if (base->k == TK::Str)
 			return tStr();
+		if (base->k == TK::Bytes)
+			return tFixed("uint8");
 		if (base->k == TK::Range)
 			return tInt();
 		if (base->k == TK::Tuple) {
@@ -980,7 +983,7 @@ TypeP StrictTc::binaryTypes(TokenType op, TypeP L, TypeP R, BinExpr *node, bool 
 				node->res = newRes(Resolved::Magic, "__has__", R->name);
 			return tBool();
 		}
-		if (R->k == TK::List || R->k == TK::Set || R->k == TK::Tuple || R->k == TK::Dict || R->k == TK::Str || R->k == TK::Range || R->k == TK::Vector)
+		if (R->k == TK::List || R->k == TK::Set || R->k == TK::Tuple || R->k == TK::Dict || R->k == TK::Str || R->k == TK::Range || R->k == TK::Vector || R->k == TK::Bytes)
 			return tBool();
 		if (R->hasNone() && R->k == TK::Union) {
 			err("possibly-none", "'is in' on a value that may be None (" + R->str() + ")", line, col, "", R->str());
@@ -1098,6 +1101,8 @@ TypeP StrictTc::binaryTypes(TokenType op, TypeP L, TypeP R, BinExpr *node, bool 
 		}
 		if (L->k == TK::List && R->k == TK::List)
 			return L == R ? L : bad("the lists have different element types (" + L->args[0]->str() + " and " + R->args[0]->str() + ")");
+		if (L->k == TK::Bytes && R->k == TK::Bytes)
+			return L;
 		if (L->k == TK::Set && R->k == TK::Set)
 			return L == R ? L : bad("the sets have different element types");
 		if (L->k == TK::Tuple && R->k == TK::Tuple && (L->flex || R->flex)) {
@@ -1130,6 +1135,8 @@ TypeP StrictTc::binaryTypes(TokenType op, TypeP L, TypeP R, BinExpr *node, bool 
 			return tStr();
 		if (L->k == TK::List && (R->k == TK::Int || R->k == TK::Bool))
 			return L;
+		if ((L->k == TK::Bytes && R->k == TK::Int) || (R->k == TK::Bytes && L->k == TK::Int))
+			return tBytes();
 		if (L->k == TK::Vector && rn)
 			return R->k == TK::Float && L->args[0]->k != TK::Float ? tVector(tFloat()) : L; // int elements times a float are floats
 		if (R->k == TK::Vector && ln)

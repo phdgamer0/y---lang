@@ -14,6 +14,7 @@ TypeP tBigInt();
 TypeP tFixed(const std::string &kindName); // int8 .. float64
 TypeP tNone();
 TypeP tRange();
+TypeP tBytes();
 TypeP tRangeOf(TypeP elem);
 TypeP tAny(const std::string &name = ""); // signature patterns only: "" any value, T K V U W type variables, num, iter, seq, sized
 TypeP tList(TypeP e);

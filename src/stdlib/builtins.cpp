@@ -550,6 +550,13 @@ void Interpreter::registerBuiltins() {
 				}
 				return Value::List(elems);
 			}
+			if (src.type == ValueType::BYTES) {
+				std::vector<Value> res;
+				res.reserve(bytesOf(src).size());
+				for (uint8_t b : bytesOf(src))
+					res.push_back(Value::Fixed(FW_U8, b));
+				return Value::List(res);
+			}
 			if (src.type == ValueType::SET) {
 				auto *s = static_cast<SetObject *>(src.ref.get());
 				std::vector<Value> res(s->elements.begin(), s->elements.end());
@@ -587,6 +594,11 @@ void Interpreter::registerBuiltins() {
 		return Value::List(vals);
 	}),
 		false);
+	env->set("bytes", Value::Native([](const vector<Value> &args, int l, int c) {
+		rejectKeywordArgs("bytes", args, l, c);
+		return bytesConstruct(args, l, c);
+	}),
+		false);
 	env->set("set", Value::Native([this](const vector<Value> &args, int l, int c) {
 		rejectKeywordArgs("set", args, l, c);
 		std::unordered_set<Value, ValueHash, ValueEqual> elems;
@@ -618,6 +630,9 @@ void Interpreter::registerBuiltins() {
 				auto *listObj = static_cast<ListObject *>(src.ref.get());
 				for (auto &e : listObj->elements)
 					setAdd(elems, e);
+			} else if (src.type == ValueType::BYTES) {
+				for (uint8_t b : bytesOf(src))
+					setAdd(elems, Value::Fixed(FW_U8, b));
 			} else if (src.type == ValueType::RANGE) {
 				auto *r = static_cast<RangeObject *>(src.ref.get());
 				long long rk = 0; // ruling 10: element k is start + step * k, never a running sum
@@ -680,6 +695,12 @@ void Interpreter::registerBuiltins() {
 			}
 			if (src.type == ValueType::LIST)
 				return Value::Tuple(static_cast<ListObject *>(src.ref.get())->elements);
+			if (src.type == ValueType::BYTES) {
+				std::vector<Value> res;
+				for (uint8_t b : bytesOf(src))
+					res.push_back(Value::Fixed(FW_U8, b));
+				return Value::Tuple(res);
+			}
 			if (src.type == ValueType::SET) {
 				auto s = static_cast<SetObject *>(src.ref.get())->elements;
 				std::vector<Value> v(s.begin(), s.end());
@@ -756,7 +777,7 @@ void Interpreter::registerBuiltins() {
 			for (const auto &pair : pObj->pairs) {
 				Value key = pair.first;
 				Value val = pair.second;
-				if (key.type == ValueType::LIST || key.type == ValueType::SET || key.type == ValueType::DICT) {
+				if (key.type == ValueType::LIST || key.type == ValueType::BYTES || key.type == ValueType::SET || key.type == ValueType::DICT) {
 					if (key.type == ValueType::DICT)
 						throw TypeError("Dictionary cannot be used as a key (unhashable)", l, c);
 					key = deepCopy(key);
@@ -807,6 +828,8 @@ void Interpreter::registerBuiltins() {
 			return Value::String("string");
 		case ValueType::LIST:
 			return Value::String("list");
+		case ValueType::BYTES:
+			return Value::String("bytes");
 		case ValueType::RANGE:
 			return Value::String("range");
 		case ValueType::SET:
@@ -880,6 +903,8 @@ void Interpreter::registerBuiltins() {
 		if (v.type == ValueType::LIST) {
 			auto *list = static_cast<ListObject *>(v.ref.get());
 			return Value::Int(list->elements.size());
+		} else if (v.type == ValueType::BYTES) {
+			return Value::Int(bytesOf(v).size());
 		} else if (v.type == ValueType::STRING) {
 			return Value::Int(v.asString().size());
 		} else if (v.type == ValueType::SET) {
@@ -932,6 +957,10 @@ void Interpreter::registerBuiltins() {
 			while (v.type == ValueType::REFERENCE && v.get_ptr_safe())
 				v = *v.get_ptr_safe();
 			switch (v.type) {
+			case ValueType::BYTES: // plain ints: the sum of bytes does not stop at 255
+				for (uint8_t b : bytesOf(v))
+					add(Value::Int(b));
+				break;
 			case ValueType::LIST:
 				for (const auto &e : static_cast<ListObject *>(v.ref.get())->elements)
 					add(e);
@@ -1078,6 +1107,8 @@ void Interpreter::registerBuiltins() {
 				items = static_cast<ListObject *>(src.ref.get())->elements;
 			else if (src.type == ValueType::TUPLE)
 				items = static_cast<TupleObject *>(src.ref.get())->elements;
+			else if (src.type == ValueType::BYTES)
+				iterToVec(src, items);
 			else if (src.type == ValueType::VECTOR)
 				items = static_cast<VectorObject *>(src.ref.get())->elements;
 			else if (src.type == ValueType::SET) {

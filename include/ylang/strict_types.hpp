@@ -18,6 +18,7 @@ enum class TK { Invalid, // an error was reported; compatible with everything, s
 	Module, // name: a built-in or imported module used as `Math.Sqrt`
 	ClassObj, // name: the class itself used as a value (`Ticket.issued`, `Color.RED`)
 	Enum,   // name: a member of that enum (`Color.RED`, `let c: Color`); converts to its int/str, nothing converts to it
+	Bytes,  // `bytes`: a packed mutable array of uint8 (docs/bytes-type.md); element type byte, no arguments
 	Fixed   // name: int8 .. uint64, float32, float64 (prototype, docs/fixed-width-proto.md); no implicit conversion in or out
 };
 
