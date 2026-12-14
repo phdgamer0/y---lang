@@ -22,6 +22,7 @@ static double num(const Value &v, const char *fn, int l, int c) {
 		throw TypeError(string(fn) + "() needs a number, got " + nativeTypeName(v), l, c);
 	return v.asFloat();
 }
+Value floorToInt(double q); // vm_ops.cpp: an int, a BigInt beyond 64 bits
 static Value roundHalfAway(double v, long long digits, bool given, int l, int c) { // digits given and >= 0: a float, else an int
 	if (!std::isfinite(v))
 		throw ValueError("round() needs a finite number", l, c);
@@ -31,7 +32,8 @@ static Value roundHalfAway(double v, long long digits, bool given, int l, int c)
 	}
 	double p = std::pow(10.0, (double)std::min<long long>(std::max<long long>(-digits, 0), 300));
 	double r = std::round(v / p) * p;
-	return std::fabs(r) < 9.2e18 ? Value::Int((long long)r) : Value::Float(r);
+	if (std::fabs(r) < 9.2e18) return Value::Int((long long)r);
+	return given ? Value::Float(r) : floorToInt(r); // round(x) is an int whatever the size (the strict checker's type for it); round(x, -n) may stay a float
 }
 static Value floorDivMod(const Value &a, const Value &b, int l, int c) {
 	if (a.type == ValueType::INT && b.type == ValueType::INT) {

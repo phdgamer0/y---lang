@@ -4324,9 +4324,11 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 				Em idx = ex(ix->index);
 				if (idx.k != K::I) unsup("index of this type", a->line, a->col);
 				Sink sk{"ys::S_ELEM", "", a->line, a->col};
-				std::string ref = tmp();
-				out += I + "{\n" + I + "    auto &" + ref + " = ys::at_w(" + base.c + ", " + idx.c + ", " + std::to_string(ix->line) + ", " + std::to_string(ix->col) + ");\n";
-				out += I + "    " + ref + " = " + convE(a->value, K::O, sk) + ";\n" + I + "}\n";
+				// the index and the value first, then the store looks the slot up: the value may change the list (a held C++ reference would dangle)
+				std::string iv = tmp(), vv = tmp();
+				out += I + "{\n" + I + "    auto " + iv + " = " + idx.c + ";\n";
+				out += I + "    auto " + vv + " = " + convE(a->value, K::O, sk) + ";\n";
+				out += I + "    ys::at_w(" + base.c + ", " + iv + ", " + std::to_string(ix->line) + ", " + std::to_string(ix->col) + ") = " + vv + ";\n" + I + "}\n";
 				return;
 			}
 			if (base.k == K::G) {
@@ -4336,14 +4338,21 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 				if (idx.k != K::I) unsup("index of this type", a->line, a->col);
 				std::string where = std::to_string(ix->line) + ", " + std::to_string(ix->col);
 				out += I + "{\n";
-				out += I + "    auto &" + ref + " = ys::at_w(" + base.c + ", " + idx.c + ", " + where + ");\n";
+				// the VM: index, then (compound) the old value, then the value, then the store checks the slot again. No C++ reference is held
+				// across the value: it may change the list (append, clear) and the slot would dangle
+				std::string iv = tmp();
+				out += I + "    auto " + iv + " = " + idx.c + ";\n";
 				if (a->op == TokenType::ASSIGN) {
-					out += I + "    " + ref + " = " + handle(a->value, et) + ";\n";
+					std::string vv = tmp();
+					out += I + "    auto " + vv + " = " + handle(a->value, et) + ";\n";
+					out += I + "    ys::at_w(" + base.c + ", " + iv + ", " + where + ") = " + vv + ";\n";
 				} else {
-					Em cur2{"ys::dr(" + ref + ")", kindOf(et), false, et};
+					std::string cv = tmp();
+					out += I + "    " + cppT(et) + " " + cv + " = ys::dr(ys::at(" + base.c + ", " + iv + ", " + where + "));\n";
+					Em cur2{cv, kindOf(et), false, et};
 					Em res = compound(a, cur2);
 					if (res.k != cur2.k) unsup("compound assignment result", a->line, a->col);
-					out += I + "    " + ref + " = ys::mkc<" + cppT(et) + ">(" + res.c + ");\n";
+					out += I + "    ys::at_w(" + base.c + ", " + iv + ", " + where + ") = ys::mkc<" + cppT(et) + ">(" + res.c + ");\n";
 				}
 				out += I + "}\n";
 				return;
@@ -4380,10 +4389,12 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 					out += I + "    long long " + iv + " = " + idx.c + ";\n" + I + "    " + T + " " + vv + " = " + convE(a->value, K::FX, sk, et) + ";\n";
 					out += I + "    ys::at_w(" + base.c + ", " + iv + ", " + where2 + ") = " + vv + ";\n";
 				} else {
-					out += I + "    auto &" + ref + " = ys::at(" + base.c + ", " + idx.c + ", " + where2 + ");\n";
+					std::string iv = tmp(); // old value by copy, the store looks the slot up again after the value was evaluated
+					out += I + "    long long " + iv + " = " + idx.c + ";\n";
+					out += I + "    " + T + " " + ref + " = ys::at(" + base.c + ", " + iv + ", " + where2 + ");\n";
 					Em cur2{"((" + T + ")(" + ref + "))", K::FX, false, et};
 					Em res = compound(a, cur2);
-					out += I + "    " + ref + " = " + conv(res, K::FX, sk, a->line, a->col, et) + ";\n";
+					out += I + "    ys::at_w(" + base.c + ", " + iv + ", " + where2 + ") = " + conv(res, K::FX, sk, a->line, a->col, et) + ";\n";
 				}
 				out += I + "}\n";
 				return;
@@ -4396,15 +4407,19 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			if (idx.k != K::I) unsup("index of this type", a->line, a->col);
 			std::string where = std::to_string(ix->line) + ", " + std::to_string(ix->col);
 			out += I + "{\n";
-			// the VM reads the target before it evaluates the right-hand side only for compound assignment; the index first
-			out += I + "    auto &" + ref + " = ys::at" + (a->op == TokenType::ASSIGN ? "_w" : "") + "(" + base.c + ", " + idx.c + ", " + where + ");\n";
+			// the VM reads the target before it evaluates the right-hand side only for compound assignment; the index first. The value may change
+			// the list (append, clear), so no C++ reference into it is held across the value: the old value is copied, the store looks the slot up again
+			std::string iv = tmp();
+			out += I + "    auto " + iv + " = " + idx.c + ";\n";
 			if (a->op == TokenType::ASSIGN) {
-				std::string v = convE(a->value, ek, sk);
-				out += I + "    " + ref + " = " + v + ";\n";
+				std::string vv = tmp();
+				out += I + "    auto " + vv + " = " + convE(a->value, ek, sk) + ";\n";
+				out += I + "    ys::at_w(" + base.c + ", " + iv + ", " + where + ") = " + vv + ";\n";
 			} else {
+				out += I + "    auto " + ref + " = ys::at(" + base.c + ", " + iv + ", " + where + ");\n";
 				Em cur2{ek == K::B ? "(bool)" + ref : ref, ek, false};
 				Em res = compound(a, cur2);
-				out += I + "    " + ref + " = " + conv(res, ek, sk, a->line, a->col) + ";\n";
+				out += I + "    ys::at_w(" + base.c + ", " + iv + ", " + where + ") = " + conv(res, ek, sk, a->line, a->col) + ";\n";
 			}
 			out += I + "}\n";
 			return;
