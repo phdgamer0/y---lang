@@ -3475,6 +3475,247 @@ class GVec:
         return "\n".join(out) + "\n"
 
 
+# ---------------------------------------------------------------------------------------------------- fixed-width numbers (--fixed)
+FX_INT = ["int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64"]
+FX_ALL = FX_INT + ["float32", "float64"]
+FX_SUF = {"int8": "i8", "int16": "i16", "int32": "i32", "int64": "i64", "uint8": "u8", "uint16": "u16", "uint32": "u32", "uint64": "u64", "float32": "f32", "float64": "f64"}
+FX_RANGE = {}
+for _k in FX_INT:
+    _b = int(re.sub(r"\D", "", _k))
+    FX_RANGE[_k] = (-(1 << (_b - 1)), (1 << (_b - 1)) - 1) if _k[0] == "i" else (0, (1 << _b) - 1)
+FX_F32 = ["0.0", "1.0", "1.5", "0.1", "0.3", "3.4e38", "1e-45", "16777216.0", "16777217.0", "33554431.0", "2.5", "100.0", "7.25", "0.7", "1e10", "123.456"]
+FX_F64 = ["0.0", "1.0", "0.1", "0.2", "2.5", "1e300", "1.7976931348623157e308", "5e-324", "123456789.123456789", "9007199254740993.0", "1e15", "1e16", "3.0", "0.7", "255.0", "1e22"]
+
+
+FX_LK = ["int8", "int16", "int32", "uint8", "uint16", "uint32", "uint64", "float32"]  # list element kinds the native backend takes (int64 / float64 lists stay on the VM)
+
+
+class GFx:
+    """Random fixed-width arithmetic: every checkpoint is a typed expression over variables and suffix literals of one kind, with conversions between kinds,
+    printed inside try/catch (OverflowError texts and positions, division by zero, shifts, conversions). VM output against native output."""
+
+    def __init__(self, rng):
+        self.r = rng
+        self.vars = {}
+        self.lists = {}
+        self.funcs = []
+        self.n = 0
+
+    def tmp(self):
+        self.n += 1
+        return f"v{self.n}"
+
+    def edge_int(self, k):
+        lo, hi = FX_RANGE[k]
+        c = [lo, hi, 0, 1, 2, 3, hi - 1, lo + 1, hi // 2, hi // 2 + 1, self.r.randint(lo, hi), self.r.randint(lo, hi), 7, 10, 100, 127, 128, 255, 256, 65535]
+        if lo < 0:
+            c += [-1, -2, -7, lo // 2]
+        v = self.r.choice(c)
+        return min(max(v, lo), hi)
+
+    def lit(self, k):
+        if k in FX_INT:
+            v = self.edge_int(k)
+            return f"({v}{FX_SUF[k]})" if v < 0 else f"{v}{FX_SUF[k]}"
+        s = self.r.choice(FX_F32 if k == "float32" else FX_F64)
+        if self.r.random() < 0.3:
+            s = "-" + s
+        return f"({s}{FX_SUF[k]})" if s[0] == "-" else f"{s}{FX_SUF[k]}"
+
+    def var(self, k):
+        c = [n for n, kk in self.vars.items() if kk == k]
+        return self.r.choice(c) if c else self.lit(k)
+
+    def small(self, k):  # an exponent / shift count literal of kind k (suffix: a NumberExpr)
+        return f"{self.r.choice([0, 1, 2, 3, 4, 7, 8, 9, 15, 16, 31, 32, 63, 64])}{FX_SUF[k]}" if k in FX_INT else self.lit(k)
+
+    def fits_small(self, k, v):
+        lo, hi = FX_RANGE[k]
+        return lo <= v <= hi
+
+    def e(self, k, d):
+        r = self.r
+        if d <= 0 or r.random() < 0.22:
+            return self.var(k) if r.random() < 0.6 else self.lit(k)
+        isf = k in ("float32", "float64")
+        c = r.random()
+        fs = [f for f, kk in self.funcs if kk == k]
+        if fs and c < 0.08:
+            return f"{r.choice(fs)}({self.e(k, d - 1)}, {self.e(k, d - 1)})"
+        c = r.random()
+        if c < 0.12:  # conversion from another kind
+            k2 = r.choice(FX_ALL)
+            return f"{k}({self.e(k2, d - 1)})"
+        if c < 0.18 and not isf and k != "int64":
+            pass
+        if k == "float64" and c < 0.28:
+            k2 = r.choice(FX_ALL)
+            return f"({self.e(k2, d - 1)} / {self.e(k2, d - 1)})"
+        if k == "int64" and c < 0.28:
+            k2 = r.choice(FX_INT)
+            return f"({self.e(k2, d - 1)} // {self.e(k2, d - 1)})"
+        if c < 0.36 and (k in FX_INT and k[0] == "i" or isf):
+            return f"(-{self.e(k, d - 1)})"
+        if c < 0.40 and not isf:
+            return f"(!!{self.e(k, d - 1)})"
+        if c < 0.52 and not isf:
+            m = r.choice(["wrapping_add", "wrapping_sub", "wrapping_mul", "saturating_add", "saturating_sub", "saturating_mul"])
+            return f"({self.e(k, d - 1)}).{m}({self.e(k, d - 1)})"
+        if c < 0.56 and not isf:
+            m = r.choice(["wrapping_neg", "saturating_neg"])
+            return f"({self.e(k, d - 1)}).{m}()"
+        if c < 0.60 and not isf:
+            return f"({self.e(k, d - 1)}).wrapping_shl({self.small('uint8')})"
+        ops = ["+", "-", "*", "%", "+", "-", "*"]
+        if isf:
+            ops += ["**"]
+        else:
+            ops += ["&&", "||", "^^", "<<", ">>", "**"]
+        op = r.choice(ops)
+        a = self.e(k, d - 1)
+        if op == "**":
+            b = self.small(k) if (isf or k[0] == "u" or True) else self.e(k, d - 1)
+            if isf:
+                b = self.e(k, d - 1) if r.random() < 0.5 else b
+            elif k[0] == "u" and r.random() < 0.5:
+                b = self.e(k, d - 1)
+            else:
+                b = f"{r.choice([0, 1, 2, 3, 5])}{FX_SUF[k]}"
+        elif op in ("<<", ">>"):
+            b = f"{r.choice([0, 1, 2, 3, 7, 8, 15, 16, 31, 32, 63, 64])}{FX_SUF[k]}" if r.random() < 0.7 else self.e(k, d - 1)
+        else:
+            b = self.e(k, d - 1)
+        return f"({a} {op} {b})"
+
+    def lstmt(self):
+        r = self.r
+        if not self.lists:
+            return None
+        ln = r.choice(sorted(self.lists))
+        k = self.lists[ln]
+        e = lambda: self.e(k, r.choice([0, 1, 2]))
+        idx = lambda: r.choice(["0", "1", "2", "3", "-1", "-2", "5", "9"])
+        c = r.random()
+        if c < 0.10:
+            body = f"{ln}.append({e()})"
+        elif c < 0.18:
+            body = f"println({ln})"
+        elif c < 0.26:
+            body = f"{ln}[{idx()}] = {e()}"
+        elif c < 0.34:
+            body = f"{ln}[{idx()}] {r.choice(['+=', '-=', '*='])} {e()}"
+        elif c < 0.42:
+            body = f"println({ln}[{idx()}], length({ln}))"
+        elif c < 0.48:
+            body = f"println({ln}.pop())"
+        elif c < 0.54:
+            body = f"{ln}.insert({idx()}, {e()})"
+        elif c < 0.60:
+            body = f"{ln}.{r.choice(['sort', 'reverse'])}()"
+        elif c < 0.66:
+            body = f"println({ln}.contains({e()}))"
+        elif c < 0.72:
+            body = f"let cp: list[{k}] = {ln}.copy()\n      cp.append({e()})\n      println({ln}, cp)"
+        elif c < 0.77:
+            body = f"println({ln} + {ln})"
+        elif c < 0.82:
+            body = f"println({ln}[0..2], {ln}[1..3])"
+        elif c < 0.87:
+            body = f"println(sorted({ln}), reversed({ln}))"
+        elif c < 0.93:
+            body = f"let acc: {k} = {self.lit(k)}\n      for x in {ln} do: {{ acc {r.choice(['+=', '-=', '*='])} x }}\n      println(acc)"
+        elif c < 0.96 and k != "float32":
+            body = f"println({ln} === {ln}.copy(), {ln} !== [{e()}])"
+        else:
+            body = f"println(tot_{k}({ln}))"
+        return f"   try: {{\n      {body}\n   }} catch Error as e do: {{ println(\"E\", e.message, e.line, e.col) }}\n"
+
+    def stmt(self):
+        r = self.r
+        if self.lists and r.random() < 0.3:
+            return self.lstmt()
+        c = r.random()
+        k = r.choice(FX_ALL)
+        d = r.choice([1, 2, 2, 3])
+        if c < 0.40:
+            body = f"println({self.e(k, d)})"
+        elif c < 0.52:
+            k2 = r.choice(FX_INT if r.random() < 0.7 else FX_ALL)
+            fl = k2 in ("float32", "float64")
+            ks = [x for x in FX_ALL if (x in ("float32", "float64")) == fl] if r.random() < 0.5 else [k2]
+            k3 = r.choice(ks)
+            op = r.choice(["<", "<=", ">", ">=", "===", "!=="])
+            if op in ("===", "!=="):
+                k3 = k3 if r.random() < 0.8 else r.choice(FX_ALL)
+            body = f"println({self.e(k2, d - 1)} {op} {self.e(k3, d - 1)})"
+        elif c < 0.66:
+            vs = [n for n, kk in self.vars.items() if kk == k]
+            if not vs:
+                return None
+            v = r.choice(vs)
+            ops = ["+=", "-=", "*=", "%="] + ([] if k in ("float32", "float64") else ["&&=", "||=", "^^=", "<<=", ">>="])
+            op = r.choice(ops)
+            rhs = self.e(k, d - 1)
+            if op in ("<<=", ">>="):
+                rhs = f"{r.choice([0, 1, 2, 3, 7, 8, 15, 16, 31, 32, 63, 64])}{FX_SUF[k]}"
+            body = f"{v} {op} {rhs}\n      println({v})"
+        elif c < 0.72:
+            return None  # the checker refuses ++ / -- on fixed-width numbers
+        elif c < 0.80:
+            e = self.e(k, d - 1)
+            body = f"println(string({e}), typeof({e}), f\"<{{{e}}}>\", {e} is {k}, \"s=\" + string({e}))"
+        elif c < 0.88 and k in FX_INT:
+            m = r.choice(["checked_add", "checked_sub", "checked_mul", "overflowing_add", "overflowing_sub", "overflowing_mul"])
+            body = f"println(({self.e(k, d - 1)}).{m}({self.e(k, d - 1)}))"
+        elif c < 0.90 and k in FX_INT:
+            body = f"println(({self.e(k, d - 1)}).{r.choice(['checked_neg', 'overflowing_neg'])}())"
+        elif c < 0.93 and k in FX_INT:
+            body = f"println(({self.e(k, d - 1)}).{r.choice(['checked_shl', 'overflowing_shl'])}({self.small('uint8')}))"
+        else:
+            e = self.e(k, d - 1)
+            body = f"println(int({e}), float({e}), bool({e}))"
+        return f"   try: {{\n      {body}\n   }} catch Error as e do: {{ println(\"E\", e.message, e.line, e.col) }}\n"
+
+    def program(self):
+        r = self.r
+        head = "#mode=strict\n"
+        funcs = ""
+        # a few typed functions
+        self.funcs = []
+        for i in range(r.randint(0, 2)):
+            k = r.choice(FX_ALL)
+            saved = dict(self.vars)
+            self.vars = {"p": k, "q": k}
+            ex = self.e(k, 2)
+            self.vars = saved
+            funcs += f"define function f{i}(p: {k}, q: {k}) -> {k}: {{\n   return {ex}\n}}\n"
+            self.funcs.append((f"f{i}", k))
+        body = ""
+        used = set()
+        for j in range(r.randint(0, 3)):
+            lk = r.choice(FX_LK)
+            n = f"L{j}"
+            self.lists[n] = lk
+            used.add(lk)
+            body += f"   let {n}: list[{lk}] = [{', '.join(self.lit(lk) for _ in range(r.randint(0, 4)))}]\n"
+        for lk in sorted(used):
+            funcs += f"define function tot_{lk}(xs: list[{lk}]) -> {lk}: {{\n   let t: {lk} = {self.lit(lk)}\n   for x in xs do: {{ t += x }}\n   return t\n}}\n"
+        for k in FX_ALL:
+            for j in range(r.choice([0, 1, 1, 2])):
+                n = f"{k[0]}{k[-2:]}{j}"
+                self.vars[n] = k
+                body += f"   let {n}: {k} = {self.lit(k)}\n"
+        for n, k in list(self.vars.items()):
+            pass
+        for fn, k in self.funcs:
+            body += f"   println({fn}({self.e(k, 1)}, {self.e(k, 1)}))\n" if False else ""
+        for _ in range(r.randint(10, 22)):
+            s = self.stmt()
+            if s:
+                body += s
+        return head + funcs + "define function main() -> None: {\n" + body + "}\n"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--seed", type=int, default=1)
@@ -3501,6 +3742,7 @@ def main():
     ap.add_argument("--s23", action="store_true", help="generate stage S23 programs: reference aliases (reseat, redeclare), @l[i] / @o.f arguments, reference loops over lists of lists / strings / objects, const references, functions returning a reference, reference errors, dead references, main with parameters")
     ap.add_argument("--s24", action="store_true", help="generate stage S24 programs: reference loops over a list the body changes, functions returning an element reference, @ arguments to plain parameters, reference errors, tuple reference loops")
     ap.add_argument("--s25", action="store_true", help="generate stage S25 programs: skip with a computed count, calls in top-level initialisers, string / tuple element assignment, is against types and objects, nested functions, caught errors against classes, return @g[i] of a global list, overflowing int comprehensions")
+    ap.add_argument("--fixed", action="store_true", help="generate fixed-width number programs: int8 .. uint64, float32, float64 arithmetic with overflow edges, conversions, shifts, Rust-style methods")
     ap.add_argument("--vectors", action="store_true", help="generate LT3 programs: vectors (literals, copies, operators, methods, loops, caught errors)")
     ap.add_argument("--ymm", help="drop programs the checker refuses or the native backend does not take")
     a = ap.parse_args()
@@ -3512,8 +3754,8 @@ def main():
     reasons = {}
     for i in range(a.count):
         rng = random.Random(a.seed * 1000003 + i)
-        src = (GVec(rng) if a.vectors else GH(rng) if a.s25 else GJ(rng) if a.s24 else GK(rng) if a.s23 else GQ(rng) if a.s22 else GL(rng) if a.s21 else GR(rng) if a.s20 else GA(rng) if a.s19 else GW(rng) if a.s18 else GV(rng) if a.s17 else GZ(rng) if a.s16 else GY(rng) if a.s15 else GX(rng) if a.s13 else GM(rng) if a.s12 else GU(rng) if a.s11 else GS(rng) if a.s10 else GB(rng) if a.s9 else GN(rng) if a.s8 else GT(rng) if a.tuples else GD(rng) if a.dicts else GE(rng) if a.errors else GC(rng) if a.classes else G(rng)).program()
-        name = os.path.join(a.out, ("fvec_" if a.vectors else "fh25_" if a.s25 else "fj24_" if a.s24 else "fk23_" if a.s23 else "fq22_" if a.s22 else "fl" if a.s21 else "fr" if a.s20 else "fa" if a.s19 else "fw" if a.s18 else "fv" if a.s17 else "fq" if a.s16 else "fy" if a.s15 else "fx" if a.s13 else "fm" if a.s12 else "fu" if a.s11 else "fs" if a.s10 else "fb" if a.s9 else "fn" if a.s8 else "ft" if a.tuples else "fd" if a.dicts else 'fe' if a.errors else 'fc' if a.classes else 'fz') + f'_{a.seed}_{i}.ymm')
+        src = (GFx(rng) if a.fixed else GVec(rng) if a.vectors else GH(rng) if a.s25 else GJ(rng) if a.s24 else GK(rng) if a.s23 else GQ(rng) if a.s22 else GL(rng) if a.s21 else GR(rng) if a.s20 else GA(rng) if a.s19 else GW(rng) if a.s18 else GV(rng) if a.s17 else GZ(rng) if a.s16 else GY(rng) if a.s15 else GX(rng) if a.s13 else GM(rng) if a.s12 else GU(rng) if a.s11 else GS(rng) if a.s10 else GB(rng) if a.s9 else GN(rng) if a.s8 else GT(rng) if a.tuples else GD(rng) if a.dicts else GE(rng) if a.errors else GC(rng) if a.classes else G(rng)).program()
+        name = os.path.join(a.out, ("ffx_" if a.fixed else "fvec_" if a.vectors else "fh25_" if a.s25 else "fj24_" if a.s24 else "fk23_" if a.s23 else "fq22_" if a.s22 else "fl" if a.s21 else "fr" if a.s20 else "fa" if a.s19 else "fw" if a.s18 else "fv" if a.s17 else "fq" if a.s16 else "fy" if a.s15 else "fx" if a.s13 else "fm" if a.s12 else "fu" if a.s11 else "fs" if a.s10 else "fb" if a.s9 else "fn" if a.s8 else "ft" if a.tuples else "fd" if a.dicts else 'fe' if a.errors else 'fc' if a.classes else 'fz') + f'_{a.seed}_{i}.ymm')
         with open(name, "w") as f:
             f.write(src)
         if a.ymm:

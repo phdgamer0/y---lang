@@ -1,0 +1,55 @@
+#mode=strict
+~ fixed-width numbers, native: globals, class fields, optionals, tuples, lambdas, float32 printing
+let g: uint16 = 65000
+let const GC: int8 = -100
+define class Box: {
+   #public:
+      let self.n: int16 = 0
+      let self.f: float32 = 0.0f32
+      define function __construct__(n: int16) -> object: { self.n = n }
+      define function grow(by: int16) -> int16: { self.n += by
+         return self.n }
+   #protected:
+   #private:
+}
+define function opt(x: int8) -> int8 | None: {
+   return x.checked_add(100i8)
+}
+define function pair(x: uint8) -> tuple[uint8, bool]: {
+   return x.overflowing_add(200u8)
+}
+define function main() -> None: {
+   let b: Box = Box(32000)
+   println(b.grow(700), b.n)
+   try: { b.grow(100) } catch Error as e do: { println(e.message, e.line, e.col) }
+   println(b.n)
+   b.f = 1.5f32
+   b.f *= 3.0f32
+   println(b.f)
+   g += 500
+   println(g, GC)
+   try: { g += 500 } catch Error as e do: { println(e.message, e.line, e.col) }
+   println(g)
+   let o: int8 | None = opt(20)
+   println(o, opt(50))
+   if o is not None: { println(o + 1i8) }
+   let o2: int8 | None = opt(50)
+   if o2 is None: { println("none") } else: { println(o2) }
+   println(pair(100u8), pair(100u8)[1], pair(100u8)[0])
+   let t: tuple[uint8, int16] = (5, -7)
+   println(t, t[1])
+   let m: int8 = GC
+   println(m - 28i8)
+   try: { println(m - 29i8) } catch Error as e do: { println(e.message, e.line, e.col) }
+   let lam := define lambda function(a: uint8, b: uint8) -> uint8: { return a * b }
+   println(lam(10u8, 25u8))
+   try: { println(lam(20u8, 20u8)) } catch Error as e do: { println(e.message, e.line, e.col) }
+   let f1: float32 = 0.1f32
+   let f2: float32 = 0.2f32
+   println(f1 + f2, f1 * f2, f1 / f2, f1 - f2, float64(f1), float32(0.1))
+   println(f1 < f2, f1 >= f2, f1 === f1, f1 !== f2)
+   let nan: float32 = float32(float32(0.0) / float32(1.0))
+   println(nan, -nan)
+   println(1.0e10f32, 3.4e38f32, 1e-45f32, 16777216.0f32 + 1.0f32, 123456789.0f32)
+   println(1e22f64, 1e21f64, 123456789012345680000.0f64, 0.000001f64, 1.5e-7f64)
+}

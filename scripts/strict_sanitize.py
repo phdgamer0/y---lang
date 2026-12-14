@@ -26,7 +26,7 @@ env = dict(os.environ, YS_THREAD_MAIN="1", TMPDIR=S, ASAN_OPTIONS="detect_leaks=
 def one(f):
     n = os.path.basename(f)[:-4]
     cpp = f"{S}/{n}.cpp"
-    r = subprocess.run([YMM, "--emit-cpp", "--strict-report", os.path.basename(f), "-o", cpp], cwd=os.path.dirname(os.path.abspath(f)), capture_output=True, text=True, errors="replace")
+    r = subprocess.run([YMM, "--emit-cpp", "--strict-report"] + (["--release"] if os.environ.get("YS_RELEASE") else []) + [os.path.basename(f), "-o", cpp], cwd=os.path.dirname(os.path.abspath(f)), capture_output=True, text=True, errors="replace")
     if "strict-native: yes" not in r.stderr:
         return n, "skip", "not native"
     exe = f"{S}/{n}.bin"

@@ -1,0 +1,27 @@
+-128
+int8 overflow: -(-128) does not fit int8 (-128 to 127) 7 19
+int8 overflow: 100 * 100 does not fit int8 (-128 to 127) 9 21
+Division by zero 10 21
+Modulo by zero 11 21
+Division by zero 12 21
+33.333333333333336 33 float64 int64 2 5 49
+int8 overflow: 7 ** 3 does not fit int8 (-128 to 127) 14 23
+100 128 25 -101 250 4 103 97
+uint8 overflow: 1 << 8 does not fit uint8 (0 to 255) 16 23
+0.1 3.3000002 0.3333333333333333 2.5
+7 12 3 -3 18446744073709551615 -9223372036854775808
+Cannot convert nan to int8 19 19
+uint8(-1) does not fit uint8 (0 to 255) 20 19
+float32(1e+39) does not fit float32 (about +-3.4e38) 21 19
+uint8(300.5) does not fit uint8 (0 to 255) 22 19
+true true false true
+100 and 1.5 100 v=100 1000100 33.333333333333336
+int8 float32 true false
+16777216.0 33554432.0
+18446744073709551615 18446744073709551614 5 6148914691236517205 18446744073709551615 1.8446744073709552e+19
+uint64 overflow: 5 + 18446744073709551615 does not fit uint64 (0 to 18446744073709551615) 30 29
+-0.0 -0.0 -0.0 0.0
+10000000000.0 3.4e+38 1e-45 16777216.0 123456790.0
+1e+22 1e+21 1.2345678901234568e+20 1e-06 1.5e-07
+Program finished successfully in X seconds with code 0
+rc=0

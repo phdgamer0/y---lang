@@ -1,0 +1,13 @@
+300
+30000
+error[E0051 OverflowError]: int16 overflow: 30000 * 100 does not fit int16 (-32768 to 32767)
+ --> fixed_errors.Y:3:53  in grow()
+  |
+3 | define function grow(x: int16) -> int16: { return x * 100 }
+  |                                                     ^
+  = note: OverflowError (code -3400200): a result is too large to represent
+  = called from:
+      main() at fixed_errors.Y:7:11
+
+Program crashed: error code -3400200, process exit status 1
+rc=1

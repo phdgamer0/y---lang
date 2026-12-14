@@ -1,0 +1,25 @@
+#mode=strict
+~ fixed-width numbers, native: lists of fixed-width numbers
+define function total(xs: list[uint8]) -> uint8: {
+   let t: uint8 = 0
+   for x in xs do: { t += x }
+   return t
+}
+define function main() -> None: {
+   let xs: list[uint8] = [1, 2, 3]
+   xs.append(25u8)
+   xs.insert(0, 9u8)
+   println(xs, xs[1], length(xs), typeof(xs[0]))
+   xs[2] = xs[1] + xs[2]
+   println(xs, total(xs))
+   let ys: list[uint8] = xs.copy()
+   ys.sort()
+   ys.reverse()
+   println(ys, xs.pop(), xs.contains(9u8))
+   println(xs[0..2], xs + ys)
+   let n: list[uint16] = []
+   for i in 0..5 do: { n.append(uint16(i) * 1000u16) }
+   println(n, sorted(n), reversed(n))
+   try: { println(total([200, 100])) } catch Error as e do: { println(e.message) }
+   println(xs === ys, [1u8] === [1u8])
+}

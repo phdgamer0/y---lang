@@ -600,6 +600,14 @@ static V mk(const Value &x) {
 V V::i(i64 x) { return mk(Value::Int(x)); }
 V V::I_(I x) { V r = mk(toValue(x)); if (x.b) big_free(x.b); return r; } // consumes the box of x
 V V::f(double x) { return mk(Value::Float(x)); }
+static const Value &deref(const V &v);
+namespace fx {
+std::string fmt_f32(float x) { return formatNumber((double)x, true); }
+V vfx(uint8_t kind, long long bits) { return mk(Value::Fixed(kind, bits)); }
+V vfxf(uint8_t kind, double d) { return mk(Value::FixedFloat(kind, d)); }
+long long as_fx_bits(const V &v) { return deref(v).iVal; }
+double as_fx_d(const V &v) { return deref(v).fVal; }
+} // namespace fx
 V V::b(bool x) { return mk(Value::Bool(x)); }
 V V::s(const std::string &x) { return mk(Value::String(x)); }
 V V::none() { return mk(Value::None()); }

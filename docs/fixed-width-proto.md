@@ -150,8 +150,7 @@ build without overflow checks: fixed-width `+ - * <<`, unary minus and `**` wrap
 `.ymc` flags byte (format version 2, as for strict) and a `.release` line in `.yb`; the VM reads it when it loads the file
 (`g_fixedRelease`). A program that overflows therefore prints different numbers in a release build. Division by zero, `uint8(300)`
 constructors and conversions still raise in both builds (a checked conversion, like Rust's `try_from`, not an `as` cast).
-`--release` with `-t` is accepted and has no effect yet: the native backends refuse fixed types (below). When strict native supports them,
-a release build must use plain C++ arithmetic (unsigned wrap; signed wrap through unsigned casts, never UB).
+`--release` with `-t` builds strict native programs without overflow checks (the C++ builtins wrap; never signed-overflow UB).
 Every fixed-width int has, with the same result in every build: `wrapping_`, `checked_` (None on overflow), `saturating_`,
 `overflowing_` (a `(result, bool)` tuple) for `add sub mul neg`, and `wrapping_shl`, `checked_shl`, `overflowing_shl`
 (the count is reduced modulo the width; checked / overflowing flag a count of at least the width). The argument is the same
@@ -163,9 +162,11 @@ kind or a plain int that fits. Strict has signatures for all of them (`fixed.*` 
 
 ### Native backends
 
-Not implemented. Both refuse a program that uses a fixed-width name or a suffix literal at `ymm -t` / `--emit-cpp`:
-"cannot transpile fixed-width numbers (`uint8`: the native backends do not have int8 .. float64 yet)".
-See "Not done".
+Strict native (`#mode=strict`, `src/transpiler/strict_emit.cpp`, `include/ylang/strict_rt.hpp`) compiles fixed-width numbers to real C++ types
+(`int8_t .. int32_t`, `long long`, `uint8_t .. uint32_t`, `unsigned long long`, `float`, `double`) with the VM's results, texts and positions;
+see `docs/strict-mode-log-fixed.md` for what is native and what is refused. `ymm -t --release` builds a program whose `+ - * ** <<` and unary minus wrap
+(`#define YS_FX_RELEASE`). The old dynamic backend (`ymm -t` of a file without `#mode=strict`) still refuses these types:
+"cannot transpile fixed-width numbers (`uint8`: the old native backend has no int8 .. float64; a `#mode=strict` file can use them natively)".
 
 ## Measurements
 
@@ -212,11 +213,7 @@ The deliberate `==` uses in `fixed_width_basic.ymm` (truthiness) are marked with
 
 ## Not done
 
-- **Strict native backend** (`strict_emit.cpp`, `strict_rt.hpp`: `int8_t .. double`, `__builtin_add_overflow`) is not written, so
-  `--release` has no native part. The emitter is 6,400 lines keyed on a closed set of kinds (`K::I`, `K::F`, ...); a fixed kind needs a new
-  `K` family, a C++ type map, checked operators printing the same text (`fwArithOverflowMsg` etc. are written to be shared), constructors,
-  printing (float32 shortest text), typed parameters and containers, and the release arithmetic above. Estimated two to three days.
-  Today both native backends refuse with a reason.
+- **Strict native backend**: done (2026-12-14, `docs/strict-mode-log-fixed.md`); refused shapes are listed there. The old dynamic backend has no fixed-width types.
 - **Packed `bytes` value**: not added. It needs a new `ValueType`, an object, and changes in indexing, slicing, `length`, iteration,
   `==`/`===`, `list`/`str` conversions, printing, copy, hashing, GC marking and methods: about 15 places and about a day; the 32x memory
   win above is the reason to do it before the native types.

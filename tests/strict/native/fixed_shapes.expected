@@ -1,0 +1,23 @@
+32700 32700
+int16 overflow: 32700 + 100 does not fit int16 (-32768 to 32767) 10 58
+32700
+4.5
+65500 -100
+uint16 overflow: 65500 + 500 does not fit uint16 (0 to 65535) 31 13
+65500
+120 None
+121
+none
+(44, true) true 44
+(5, -7) -7
+-128
+int8 overflow: -100 - 29 does not fit int8 (-128 to 127) 43 21
+250
+uint8 overflow: 20 * 20 does not fit uint8 (0 to 255) 44 79
+0.3 0.020000001 0.5 -0.1 0.10000000149011612 0.1
+true false true true
+0.0 -0.0
+10000000000.0 3.4e+38 1e-45 16777216.0 123456790.0
+1e+22 1e+21 1.2345678901234568e+20 1e-06 1.5e-07
+Program finished successfully in X seconds with code 0
+rc=0

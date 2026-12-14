@@ -673,7 +673,7 @@ int main(int argc, char *argv[]) {
 			bool nativeStrict = false;
 			if (pragma.strict) {
 				if (std::getenv("YMM_STRICT_OLD")) nativeWhy = "forced to the old backend (YMM_STRICT_OLD)";
-				else onBigStack([&] { nativeStrict = strictEmitCpp(program, p.stem().string(), nativeCpp, nativeWhy); });
+				else onBigStack([&] { gFxRelease = releaseBuild; nativeStrict = strictEmitCpp(program, p.stem().string(), nativeCpp, nativeWhy); });
 				if (strictReport) std::cerr << "strict-native: " << (nativeStrict ? "yes" : "no: " + nativeWhy) << "\n";
 			}
 			CppTranspiler transpiler(&chunk);
@@ -686,13 +686,13 @@ int main(int argc, char *argv[]) {
 				}
 			if (std::getenv("YMM_TP_POS"))
 				transpiler.posTracking = true; // forced on: used to check that the wrappers compile everywhere
-			if (!nativeStrict) { // fixed-width numbers (int8 .. float64, `255u8`) exist in the VM only; both native backends refuse them with this reason (prototype, docs/fixed-width-proto.md)
+			if (!nativeStrict) { // fixed-width numbers (int8 .. float64, `255u8`): the strict native backend takes them (docs/strict-mode-log-fixed.md); the old backend and a strict program the strict backend refuses stop here with a reason
 				std::vector<Token> toks = tokenize(code);
 				for (size_t i = 0; i < toks.size(); i++) {
 					const Token &t = toks[i];
 					bool ctor = t.type == TokenType::IDENTIFIER && fwFromName(t.value) != FW_NONE && (t.value != "byte" || (i + 1 < toks.size() && toks[i + 1].type == TokenType::LPAREN));
 					if (ctor || (t.type == TokenType::NUMBER && Parser::hasFwSuffix(t.value)))
-						transpiler.unsupportedAt("fixed-width numbers (`" + t.value + "`: the native backends do not have int8 .. float64 yet)", t.line, t.col);
+						transpiler.unsupportedAt("fixed-width numbers (`" + t.value + "`: " + (pragma.strict ? "the strict native backend refuses this program (" + nativeWhy + "); the old backend has no int8 .. float64" : "the old native backend has no int8 .. float64; a `#mode=strict` file can use them natively") + ")", t.line, t.col);
 				}
 			}
 			if (!nativeStrict) { // __copy__ / __ref__ run at every plain / @ binding (arguments, loop variables, stores) in the VM; the old native backend does not yet (ruling 3 of 2026-12-14)
