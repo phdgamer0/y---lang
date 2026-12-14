@@ -187,7 +187,7 @@ std::string SType::str() const {
 	case TK::Vector: return list("vector[");
 	case TK::Dict: return list("dict[");
 	case TK::Tuple: return flex ? "tuple[" + args[0]->str() + ", ...]" : list("tuple[");
-	case TK::Class: return name == "path" ? "Path" : name == "permission" ? "Permission" : name; // the FileStream types are written with a capital
+	case TK::Class: return name == "path" ? "Path" : name == "permission" ? "Permission" : name == "serial" ? "Serial" : name; // the FileStream types are written with a capital
 	case TK::ClassObj: return "class " + name;
 	case TK::Enum: return name;
 	case TK::Module: return "module " + name;
@@ -913,6 +913,17 @@ vector[T].dot(vector[U]) -> float
 vector[int].cross(vector[int]) -> float | vector[int]
 vector[T].cross(vector[U]) -> float | vector[float]
 vector[T].projectOnto(vector[U]) -> vector[float]
+vector[T].All_Of(function[(T) -> bool]) -> bool
+vector[T].Any_Of(function[(T) -> bool]) -> bool
+vector[T].None_Of(function[(T) -> bool]) -> bool
+vector[T].One_Of(function[(T) -> bool]) -> bool
+vector[T].find(function[(T) -> bool]) -> T | None
+vector[T].select(function[(T) -> bool]) -> vector[T]
+vector[T].reject(function[(T) -> bool]) -> vector[T]
+vector[T].partition(function[(T) -> bool]) -> list[vector[T]]
+vector[T].map(function[(T) -> int]) -> vector[int]
+vector[T].map(function[(T) -> float]) -> vector[float]
+vector[T].map(function[(T) -> U]) -> list[U]
 # ---- module Math, rest
 @Math.Arcsinh(num) -> float
 @Math.Arccosh(num) -> float
@@ -946,6 +957,20 @@ vector[T].projectOnto(vector[U]) -> vector[float]
 @System.Color(str, str) -> str
 @System.Beep(num, num) -> None
 @System.ReadKey() -> str
+# ---- module Events (synthetic keyboard and mouse input; a no-op without X11/XTest)
+@Events.key_down(int) -> None
+@Events.key_up(int) -> None
+@Events.key_press(int) -> None
+@Events.mouse_move(int, int) -> None
+@Events.mouse_down(int) -> None
+@Events.mouse_up(int) -> None
+@Events.mouse_click(int) -> None
+@Events.mouse_click_every(int, int, int) -> None
+# ---- module Serial and the port it opens
+@Serial.open(str, int) -> serial
+serial.read(int) -> str
+serial.write(str) -> int
+serial.close() -> None
 # ---- module Regex
 @Regex.match(str, str | file) -> bool
 @Regex.search(str, str | file) -> list[str]
@@ -1076,9 +1101,9 @@ const std::map<std::string, TypeP> &strictModuleConstants(const std::string &mod
 	auto it = moduleConstants().find(module);
 	return it == moduleConstants().end() ? none : it->second;
 }
-bool strictKnownModule(const std::string &module) { return module == "Math" || module == "Random" || module == "Time" || module == "Os" || module == "System" || module == "Regex" || module == "FileStream" || module == "Vector"; }
+bool strictKnownModule(const std::string &module) { return module == "Math" || module == "Random" || module == "Time" || module == "Os" || module == "System" || module == "Regex" || module == "FileStream" || module == "Events" || module == "Serial" || module == "Vector"; }
 // S19: handles of the libraries, typed as a class that no user class can have; their methods are rows of the scope `file`
-bool strictOpaqueClass(const std::string &name) { return name == "file" || name == "path" || name == "permission"; }
+bool strictOpaqueClass(const std::string &name) { return name == "file" || name == "path" || name == "permission" || name == "serial"; }
 
 TypeP strictAnyWith(const std::string &name, const std::vector<TypeP> &args);
 namespace {
@@ -1159,6 +1184,7 @@ struct RowParser {
 		if (n == "file") return tClass("file");
 		if (n == "path") return tClass("path");
 		if (n == "permission") return tClass("permission");
+		if (n == "serial") return tClass("serial");
 		if (n == "dict") return tDict(a[0], a[1]);
 		if (n == "tuple") return tTuple(a);
 		if (n == "iter" || n == "seq") {

@@ -1,0 +1,12 @@
+<3, 2>
+<1>
+[<3, 2>, <1>]
+true true
+true true
+1 None
+<9, 1, 4> vector
+<1.5, 0.5, 1.0> vector
+[true, false, true] list
+["s", "s", "s"] list
+Program finished successfully in X seconds with code 0
+rc=0

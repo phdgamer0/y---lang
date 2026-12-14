@@ -1,0 +1,9 @@
+#mode=strict
+import vector from Vector
+define function main() -> None: {
+   let a := vector(1, 2, 3)
+   println(a[0], a[2])
+   println(a.projectOnto(vector(1, 0, 0)))
+   println(vector(1, 2).expand(2), a.shrink(1))
+   println(vector(1, 2) + vector(1, 2, 3))
+}

@@ -1902,7 +1902,7 @@ book/ch06/p8.ymm	failed	no	checker: error[S0023 cannot-infer-type]: the elements
 book/ch06/p9.ymm	strict	no	`and`/`or` that yields an operand of this type at 6:14
 book/ch06/t.ymm	strict	yes	
 book/ch06/t2.ymm	strict	yes	
-book/ch06/t3.ymm	library	no	'vector' of the library 'Vector' has no strict signature yet
+book/ch06/t3.ymm	dynamic-by-purpose	no	deliberate TypeError tests: vector(1, "a") puts a str into a vector, lambdas without types
 book/ch07/a01.ymm	strict	yes	
 book/ch07/a02.ymm	strict	yes	
 book/ch07/a03.ymm	strict	yes	
@@ -3267,8 +3267,8 @@ book/ch13/e1.ymm	strict	yes
 book/ch13/e2.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: wrong number of arguments for Regex.match: got 1 (the original catches an error and prints it)
 book/ch13/e3.ymm	strict	yes	
 book/ch13/even.ymm	failed	no	checker: error[S0005 missing-return-type]: 'is_even' has no return type [the traced run never reached it]
-book/ch13/events_args.ymm	library	no	the library 'Events' has no strict signatures yet
-book/ch13/events_import.ymm	library	no	the library 'Events' has no strict signatures yet
+book/ch13/events_args.ymm	dynamic-by-purpose	no	deliberate TypeError / ArgumentError tests of Events.key_press("a") and Events.mouse_move(1) that the checker refuses
+book/ch13/events_import.ymm	strict	yes	
 book/ch13/exit_demo.ymm	strict	yes	
 book/ch13/f1.ymm	strict	yes	
 book/ch13/f2.ymm	failed	no	checker: error[S0023 cannot-infer-type]: the type of 'f' cannot be inferred: the value is file | None
@@ -3298,7 +3298,7 @@ book/ch13/h3.ymm	strict	yes
 book/ch13/i1.ymm	strict	yes	
 book/ch13/i2.ymm	strict	yes	
 book/ch13/i3.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'vector' is not defined (the original ends with E0017 TypeError)
-book/ch13/i4.ymm	library	no	'vector' of the library 'Vector' has no strict signature yet
+book/ch13/i4.ymm	strict	yes	
 book/ch13/import_class.ymm	strict	yes	
 book/ch13/import_class_typed.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot call 'area_of': argument 1 ('b') is int but the parameter is Box
 book/ch13/import_file.ymm	failed	no	checker: error[S0018 unknown-name]: 'geometry' is not defined
@@ -3388,11 +3388,11 @@ book/ch13/nomodule.ymm	dynamic-by-purpose	no	the program uses a name that is not
 book/ch13/noprefix.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'Sqrt' is not defined (the original ends with E0013 NameError)
 book/ch13/notebook.ymm	strict	yes	
 book/ch13/notebook_const.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'notebook' is not defined (the original catches an error and prints it)
-book/ch13/o_Events.ymm	library	no	the library 'Events' has no strict signatures yet
+book/ch13/o_Events.ymm	strict	yes	
 book/ch13/o_FFI.ymm	library	no	the library 'FFI' has no strict signatures yet
 book/ch13/o_OpenNN.ymm	library	no	the library 'OpenNN' has no strict signatures yet
 book/ch13/o_Raylib.ymm	library	no	the library 'Raylib' has no strict signatures yet
-book/ch13/o_Serial.ymm	library	no	the library 'Serial' has no strict signatures yet
+book/ch13/o_Serial.ymm	strict	yes	
 book/ch13/o_Socket.ymm	library	no	the library 'Socket' has no strict signatures yet
 book/ch13/odd.ymm	failed	no	checker: error[S0005 missing-return-type]: 'is_odd' has no return type [the traced run never reached it]
 book/ch13/os_env.ymm	strict	no	argument of this type for a library call at 13:12
@@ -3461,10 +3461,10 @@ book/ch13/scope_snapshot.ymm	failed	no	checker: error[S0018 unknown-name]: 'coun
 book/ch13/scope_starcopy.ymm	failed	no	checker: error[S0026 const-write]: cannot assign to 'count': it is const (ConstError at run time)
 book/ch13/scope_state.ymm	strict	yes	
 book/ch13/scope_two.ymm	failed	no	checker: error[S0018 unknown-name]: 'counter' is not defined
-book/ch13/serial_fail.ymm	library	no	the library 'Serial' has no strict signatures yet
+book/ch13/serial_fail.ymm	dynamic-by-purpose	no	deliberate TypeError / ArgumentError tests of Serial.open(5, 9600) and Serial.open(port) that the checker refuses
 book/ch13/shape.ymm	strict	yes	
 book/ch13/socket_missing.ymm	library	no	the library 'Socket' has no strict signatures yet
-book/ch13/sr.ymm	library	no	the library 'Serial' has no strict signatures yet
+book/ch13/sr.ymm	strict	yes	
 book/ch13/star.ymm	strict	yes	
 book/ch13/star_collision.ymm	strict	no	import of the variable count (a copy taken at import time; only constants are native) at 6:1
 book/ch13/string_floats.ymm	strict	yes	
@@ -3491,8 +3491,8 @@ book/ch13/typeof_names.ymm	strict	no	argument of this type for a library call at
 book/ch13/u1.ymm	skip	no	output of the original differs between two runs (time, random or a timing line)
 book/ch13/v1.ymm	strict	yes	
 book/ch13/v2.ymm	strict	yes	
-book/ch13/vc.ymm	library	no	'vector' of the library 'Vector' has no strict signature yet
-book/ch13/vd.ymm	library	no	'vector' of the library 'Vector' has no strict signature yet
+book/ch13/vc.ymm	strict	no	const vector at 4:4
+book/ch13/vd.ymm	strict	no	in-place vector method whose result is used at 7:24
 book/ch13/vector_build.ymm	strict	yes	
 book/ch13/vector_error.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'vector' is not defined (the original ends with E0017 TypeError)
 book/ch13/vector_literal.ymm	strict	yes	
@@ -3855,7 +3855,7 @@ example programs/reflection_properties.ymm	failed	no	checker: error[S0027 no-sig
 example programs/regex_module.ymm	strict	yes	
 example programs/rgb_guessing.ymm	library	no	the library 'Raylib' has no strict signatures yet
 example programs/rpn_calculator.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred [after a missing annotation the checker also reports it]
-example programs/serial_module.ymm	library	no	the library 'Serial' has no strict signatures yet
+example programs/serial_module.ymm	dynamic-by-purpose	no	deliberate TypeError test: Serial.open(PORT, "fast") that the checker refuses
 example programs/sorting_algorithms.ymm	strict	yes	
 example programs/speedometer.ymm	library	no	the library 'Raylib' has no strict signatures yet
 example programs/stack_and_queue.ymm	failed	no	the Stack holds int and str values: no single element type (`list[int | str]` would need push/pop result types int | str)

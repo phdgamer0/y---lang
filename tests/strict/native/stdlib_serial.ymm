@@ -1,0 +1,19 @@
+#mode=strict
+import Serial
+
+define function talk(port: str, baud: int) -> str: {
+   let s: Serial = Serial.open(port, baud)
+   s.write("ping\n")
+   let reply := s.read(64)
+   s.close()
+   return reply
+}
+
+define function main() -> None: {
+   try: { println(talk("/dev/null", 9600)) } catch RuntimeError as e do: { println("not a tty:", e.message) }
+   try: {
+      println("reply:", talk("/dev/ttyNOPE0", 9600))
+   } catch RuntimeError as e do: {
+      println("could not open:", e.message)
+   }
+}
