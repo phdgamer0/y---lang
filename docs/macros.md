@@ -109,7 +109,11 @@ VM (`tests/`, also run as `.ymc` and `.yb` by `tests/run.sh`): `macro_import`, `
 
 ## Numbers
 
-RESULTS
+Checks (`scripts/checks_for_change.sh cd3adaf`, final binary): `tests/run.sh` 299 passed, 0 failed (source, `.ymc`, `.yb`); `tests/transpile/run.sh` 194 + 11 programs pass; `tests/strict/run.sh` 200 passed; `tests/strict/native/run.sh` all pass; `strict_examples_check.py --all` 3870 rows, 0 failures; `strict_native_all.py` 0 differences (listed skips only: stdin, nondeterministic, timeout); fuzz 5 x 60 programs, 0 differences; corpus 3739 pass, 0 differences, 89 vm_skip, 31 module, 22 by_nature, 3 unsupported (the old backend refuses `bytes` by design: `bytes_file`, and the new book examples `macro_engrave`, `bytes_literal`). Two runs had passing-time artefacts, both explained: an edit of `include/` during a run changes what `ymm -t` compiles against, and a first run showed 4 `fuzzu_11_*` link errors (`deepCopy` undefined) that the unmodified `cd3adaf` build showed too and that were gone after the next rebuild.
+
+Perf (`perf stat -e instructions:u`, base = `cd3adaf` build, before the bytes literal; the lexer change adds one `<<` test per token start): fib_untyped 3,991,889,807 / 3,991,922,591 (+0.001%), loop_sum_untyped 3,525,717,272 / 3,525,748,841 (+0.001%), n_queens 3,681,819,587 / 3,680,057,173 (-0.05%), a 6.7 MB source of 60,000 functions (lexer, parser, compiler) 308,879,024,238 / 308,993,962,916 (+0.04%).
+
+Engrave, 1 MB: 8 ms to compile and run (first lowering).
 
 ## Not done / owner questions
 

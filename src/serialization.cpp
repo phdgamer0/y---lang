@@ -408,10 +408,11 @@ Value loadValue(std::istream &is) {
 	case ValueType::BYTES: {
 		uint32_t n = rdCount(is, 1, "bytes longer than the file");
 		std::vector<uint8_t> d(n);
-		if (n)
+		if (n) {
 			is.read(reinterpret_cast<char *>(d.data()), n);
-		if (is.gcount() != (std::streamsize)n)
-			throw std::runtime_error("truncated bytes constant");
+			if (is.gcount() != (std::streamsize)n)
+				throw std::runtime_error("truncated bytes constant");
+		}
 		v = Value::Bytes(std::move(d));
 		break;
 	}
