@@ -1,0 +1,10 @@
+#mode=strict
+~ <<engrave>> in a native build: the bytes include 0, 255, a quote and a backslash
+<<engrave>> "macros_data/blob.bin" as "blob"
+<<engrave>> "macros_data/empty.bin" as "nothing"
+define function main() -> None: {
+   println(blob)
+   println(length(blob), length(nothing))
+   println(blob[0], blob[4], blob[7])
+   println(nothing)
+}

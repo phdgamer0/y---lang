@@ -1,0 +1,6 @@
+HAS_FAST defined
+LIB_LEVEL from the import
+NOT_DEFINED_ANYWHERE is not defined
+ifndef works
+Program finished successfully in X seconds with code 0
+rc=0

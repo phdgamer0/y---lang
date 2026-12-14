@@ -1,0 +1,6 @@
+bytes([0, 1, 10, 13, 255, 65, 0, 128, 34, 92])
+10 0
+0 255 128
+bytes([])
+Program finished successfully in X seconds with code 0
+rc=0
