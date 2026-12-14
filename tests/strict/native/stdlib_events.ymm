@@ -1,0 +1,13 @@
+#mode=strict
+import Events
+
+define function main() -> None: {
+   Events.key_down(65)
+   Events.key_up(65)
+   Events.key_press(65)
+   Events.mouse_move(10, 20)
+   Events.mouse_down(0)
+   Events.mouse_up(0)
+   Events.mouse_click(1)
+   println("done")
+}

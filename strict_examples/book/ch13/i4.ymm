@@ -1,0 +1,5 @@
+#mode=strict
+import vector from Vector
+define function main() -> None: {
+   println(vector(2, 2))
+}

@@ -1,0 +1,3 @@
+#mode=strict
+import Events
+define function main() -> None: { println(typeof(Events)) }

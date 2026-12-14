@@ -1,0 +1,10 @@
+#mode=strict
+import Serial
+define function main() -> None: {
+   try: {
+      let const s := Serial.open("/dev/ttyNOPE0", 9600)
+      println(s)
+   } catch RuntimeError as e do: {
+      println("could not open:", e.message)
+   }
+}

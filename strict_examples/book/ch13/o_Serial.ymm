@@ -1,0 +1,3 @@
+#mode=strict
+import Serial
+define function main() -> None: { println(typeof(Serial)) }

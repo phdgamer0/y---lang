@@ -161,8 +161,8 @@ TypeP StrictTc::resolveSpec(const TypeSpec *s, ValueType base, bool havePlain, i
 		if (s->className.empty() || s->className == "object")
 			return tClass("object");
 		ClassData *cd = findClass(s->className);
-		if (!cd && (s->className == "Path" || s->className == "Permission")) // the FileStream handle types (a user class of the same name wins)
-			return tClass(s->className == "Path" ? "path" : "permission");
+		if (!cd && (s->className == "Path" || s->className == "Permission" || s->className == "Serial")) // the library handle types (a user class of the same name wins)
+			return tClass(s->className == "Path" ? "path" : s->className == "Permission" ? "permission" : "serial");
 		if (!cd) {
 			err("unknown-name", "unknown type '" + s->className + "' in the type of " + what, line, col, s->className, "not a class")
 				.helps.push_back("types are int, float, bool, str, bigint, None, list[T], set[T], dict[K, V], tuple[...], function[(...) -> R] and class names");
@@ -622,7 +622,7 @@ void StrictTc::checkImport(ImportStmt *s) {
 	}
 	if (!strictKnownModule(lib)) {
 		err("no-signature", "the library '" + lib + "' has no strict signatures yet", s->line, s->col, lib, "no signatures")
-			.helps.push_back("covered: Math, Random, Time, Os, System, Regex, FileStream, Vector (see docs/strict-mode-log-s2.md and -s19.md); the rest need a file without `#mode=strict`");
+			.helps.push_back("covered: Math, Random, Time, Os, System, Regex, FileStream, Vector, Events, Serial (see docs/strict-mode-log-s2.md and -s19.md); the rest need a file without `#mode=strict`");
 		for (auto &n : s->symbols)
 			if (n != "*")
 				declare(n, VarInfo{VarInfo::Local, tInvalid()});
