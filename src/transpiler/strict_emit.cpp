@@ -2639,7 +2639,7 @@ public:
 			unsup("conversion to float", line, col);
 		}
 		if (want == K::FX) { // the checker has fixed the kind of every fixed-width store: it is the same C++ type
-			if (e.k != K::FX || !e.ty || !wty || cppT(e.ty) != cppT(wty)) unsup("conversion to a fixed-width number", line, col);
+			if (e.k != K::FX || (e.ty && wty && cppT(e.ty) != cppT(wty))) unsup("conversion to a fixed-width number", line, col);
 			return e.c;
 		}
 		if (want == K::NM) {
@@ -5279,6 +5279,11 @@ Em Emitter::binExpr(BinExpr *b) {
 				// S25: a value of a known, exact static type is of the named type or it is not (probed: `int` is not `bool`, `int` is not `bigint`, a class is none of them)
 				const std::string &tn = static_cast<VarExpr *>(r)->name;
 				const SType *lt = b->left->sty;
+				if (lt && lt->k == TK::Fixed && fwFromName(tn) != FW_NONE) { // a fixed-width value is exactly its kind (the expression is still evaluated: it can raise)
+					Em fv = ex(b->left);
+					bool is = fwFromName(tn) == fxK(lt);
+					return Em{"((void)(" + fv.c + "), " + ((is != neg) ? "true" : "false") + ")", K::B};
+				}
 				VarInfo *lv = b->left->type == ExprType::VAR ? find(static_cast<VarExpr *>(b->left)->name) : nullptr;
 				bool lit = b->left->type == ExprType::NUMBER || b->left->type == ExprType::STRING || b->left->type == ExprType::LIST;
 				bool exactInt = lt && (lt->k == TK::Int || lt->k == TK::BigInt) && !(lit && b->left->type == ExprType::NUMBER && static_cast<NumberExpr *>(b->left)->isFloat) && (lit || (lv && lv->locked));

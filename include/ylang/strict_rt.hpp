@@ -900,7 +900,14 @@ template <class T> inline T pw(T a, T b, int l, int c) { // floats, unsigned int
 			e >>= 1;
 			if (e && y128_mul_overflow(base, base, &base)) { bad = true; break; }
 		}
-		if (bad) r = (y_i128)1 << 126;
+		if (bad) {
+			r = (y_i128)1 << 126;
+#ifdef YS_FX_RELEASE
+			y_u128 acc = 1, bs = (y_u128)(y_i128)a; // the low bits of the true power
+			for (y_i128 ee = b; ee; ee >>= 1) { if (ee & 1) acc *= bs; bs *= bs; }
+			r = (y_i128)acc;
+#endif
+		}
 		if (!fwFits(kd<T>::v, r)) { YS_FX_OVF(ovf("**", a, b, l, c)); return wrap128<T>(r); }
 		return (T)r;
 	}
@@ -949,16 +956,17 @@ inline I u64_to_I(unsigned long long v) { return v <= (unsigned long long)LLONG_
 // the Rust-style methods: a op b in exact arithmetic, then wrapped / clamped / flagged
 template <class T> struct Arith { T wrap, sat; bool over; };
 template <class T> inline Arith<T> arith(char op, T a, T b) {
-	y_i128 x = a, y = b, r = 0;
+	y_i128 x = a, y = b, r = 0, wr = 0;
+	bool haveWrap = false;
 	switch (op) {
 	case '+': r = x + y; break;
 	case '-': r = x - y; break;
-	case '*': if (y128_mul_overflow(x, y, &r)) r = (y_i128)1 << 126; break;
+	case '*': if (y128_mul_overflow(x, y, &r)) { r = (y_i128)1 << 126; wr = (y_i128)((y_u128)x * (y_u128)y); haveWrap = true; } break; // the low bits of the true product
 	case 'n': r = -x; break;
 	}
 	Arith<T> o;
 	o.over = !fwFits(kd<T>::v, r);
-	o.wrap = wrap128<T>(r);
+	o.wrap = wrap128<T>(haveWrap ? wr : r);
 	o.sat = (T)(r < fwMin(kd<T>::v) ? fwMin(kd<T>::v) : r > fwMax(kd<T>::v) ? fwMax(kd<T>::v) : r);
 	return o;
 }

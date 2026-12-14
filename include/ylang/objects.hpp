@@ -1773,7 +1773,7 @@ struct Chunk {
 					return it->second; // 0.0 and -0.0 are two constants
 		} else {
 			for (int i : otherIndex)
-				if (constants[i].strictEquals(v))
+				if (constants[i].strictEquals(v) && !(v.type == ValueType::FIXED && (v.fw & 0x0F) >= 9 && std::signbit(constants[i].fVal) != std::signbit(v.fVal))) // 0.0f32 and -0.0f32 are two constants
 					return i;
 		}
 		markLiteral(v);

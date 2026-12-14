@@ -188,12 +188,13 @@ long long fixedWrapBits(uint8_t k, y_i128 r) {
 }
 FixedArith fixedArith(char op, const Value &a, const Value &b) {
 	uint8_t k = fwKind(a);
-	y_i128 x = fixedInt(a), y = op == 'n' || op == '<' ? 0 : fixedInt(b), r = 0;
+	y_i128 x = fixedInt(a), y = op == 'n' || op == '<' ? 0 : fixedInt(b), r = 0, wrapR = 0;
+	bool haveWrap = false;
 	FixedArith o;
 	switch (op) {
 	case '+': r = x + y; break;
 	case '-': r = x - y; break;
-	case '*': if (y128_mul_overflow(x, y, &r)) r = (y_i128)1 << 126; break;
+	case '*': if (y128_mul_overflow(x, y, &r)) { r = (y_i128)1 << 126; o.over = true; wrapR = (y_i128)((y_u128)x * (y_u128)y); haveWrap = true; } break; // the low bits of the true product
 	case 'n': r = -x; break;
 	case '<': { // shl by b (a count; the caller validated it): the bits shifted out are lost, `over` means the count reached the width
 		unsigned long long n = (unsigned long long)fixedInt(b) % fwBits(k);
@@ -203,8 +204,8 @@ FixedArith fixedArith(char op, const Value &a, const Value &b) {
 		return o;
 	}
 	}
-	o.over = !fwFits(k, r);
-	o.wrap = Value::Fixed(k, fixedWrapBits(k, r));
+	o.over = o.over || !fwFits(k, r);
+	o.wrap = Value::Fixed(k, fixedWrapBits(k, haveWrap ? wrapR : r));
 	o.sat = Value::Fixed(k, (long long)(unsigned long long)(r < fwMin(k) ? fwMin(k) : r > fwMax(k) ? fwMax(k) : r));
 	return o;
 }
@@ -491,7 +492,7 @@ bool fixedBinary(TokenType op, const Value &a, const Value &b, Value &out) {
 		case TokenType::MINUS: r = p - q; break;
 		case TokenType::STAR:
 			if (y128_mul_overflow(p, q, &r))
-				r = (y_i128)1 << 126;
+				r = g_fixedRelease ? (y_i128)((y_u128)p * (y_u128)q) : (y_i128)1 << 126; // a release build keeps the low bits of the true product
 			break;
 		case TokenType::SLASH: { // int / int is a float64, as plain ints give a float
 			if (q == 0)
@@ -521,8 +522,18 @@ bool fixedBinary(TokenType op, const Value &a, const Value &b, Value &out) {
 					throw std::runtime_error("Division by zero: 0 cannot be raised to a negative power");
 				return out = Value::FixedFloat(FW_F64, std::pow((double)p, (double)q)), true;
 			}
-			if (!ipow(p, q, r))
+			if (!ipow(p, q, r)) {
 				r = (y_i128)1 << 126;
+				if (g_fixedRelease) { // the low bits of the true power (repeated squaring modulo 2^128)
+					y_u128 acc = 1, base = (y_u128)p;
+					for (y_i128 e = q; e; e >>= 1) {
+						if (e & 1)
+							acc *= base;
+						base *= base;
+					}
+					r = (y_i128)acc;
+				}
+			}
 			break;
 		}
 		default: return false;
