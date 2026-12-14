@@ -2,7 +2,7 @@
 
 Branch `strict/rulings` (from `cf32946`). Goal: let the strict native backend (`ymm -t` on `#mode=strict`) build the programs it still refused
 because of the rulings of 2026-12-14 (`docs/vm-rulings-2026-12-14.md`), printing exactly what the VM prints.
-Native count in `strict_examples/MANIFEST.tsv`: 2018 -> 2071 of 2299 strict rows.
+Native count in `strict_examples/MANIFEST.tsv`: 2018 -> 2070 of 2299 strict rows (+53 from areas 1, 2, 3, 5 and 6, minus 1 that area 4 had to refuse).
 
 ## What became native
 
@@ -12,6 +12,7 @@ Native count in `strict_examples/MANIFEST.tsv`: 2018 -> 2071 of 2299 strict rows
 | 2. `__destruct__` | 14 | see below |
 | 3. `__copy__` | 5 | see below |
 | 5. `System.Args` | 2 | `ys::run_main` sets `g_scriptArgs = {"ymm", <script>, argv[1..]}`; the VM's own `System.Args` then answers `[script, words...]`. The script is the file name the program was transpiled from (`<stem>.ymm`), the same string `main(*args)` already got as its first argument. A native executable has no script of its own, so this is the sound mapping; a program run by the VM through another path (`ymm dir/x.ymm`) lists that path, the native program the bare file name. |
+| 4. dead references | 0 new, 43 repaired | see "Dead references" |
 | 6. static field written through an instance | 1 (+ 2 tests) | `a.f = v`, `a.f += v`, `self.f = v` write the slot of the nearest class (run-time class upward) that has one: `ys_sthr_<f>` / `sthr_<C>_<f>`. A static string through an instance is native only for `=` of a literal; a static field and an instance field of one name is refused. |
 
 Not in the count but fixed on the way: `fwdRelease` (S22) released the locals of a frame in declaration order. Since ruling 2 the VM destroys them
@@ -57,6 +58,19 @@ Refused: `__ref__` (any class with it: 3 programs and every program with `@` of 
 `*args`, `@` / `$` parameters, lambdas, comprehensions over hooked objects, a class with the hook that inherits or is inherited, `self` bound by a `let` or argument, `x++` on a hooked object, `__clone__`
 combined with a not yet supported site.
 
+### Dead references (area 4)
+
+Not new programs: 43 programs the manifest already counted as native printed `NoType` (or dropped a write) for a dead reference, which is the VM's behaviour from before ruling 4;
+the VM now raises `ReferenceError`. They were native but wrong (`strict_native_all` showed 44 runtime differences at `cf32946`, which the previous log did not list). Now:
+
+- `ERef` / `DRef` (`let q = @l[i]` / `@d[k]` of a list or dict the function shrinks, reorders or rebinds): a read, a write, `typeof` and `println` of a dead one raise `ReferenceError`
+  ("the reference is dead: ..."); `println` builds the whole line first, so nothing of it is printed (as the VM).
+- `l = new_list` and `l += x` kill the references into the old list (`LDetach::commit` bumps the old counter; it used to keep the old list alive for them).
+- Refused now (native would write where the VM raises): `return @p[i]` of a by-value list parameter (the VM hands back a reference into the callee's own copy, dead at once), and a reference
+  into a `let const` list whose list the function changes (the VM raises `ConstError` at the write).
+- Tests whose `.expected` held the old `NoType` text were regenerated (`s20_ref_dict_dies`, `s20_ref_list_dies`, `s20_was_s16_ref_dies`, `s24_ref_loop_dies`, `s24_return_elem`);
+  `s25_return_plain_elem` moved to `tests/strict/refused`; `r14_dead_references` covers the cases with `catch ReferenceError`.
+
 ## What stays refused, by reason (strict rows with native = no)
 
 - dead references (area 4): the shapes of S23/S24 (`reference into this list that the function changes`, 11 rows, `reference of this type`, ...) are unchanged: native would need the VM's weak
@@ -64,14 +78,24 @@ combined with a not yet supported site.
 - `__ref__`, `$` copies of const collections (3 programs, `const_listcopy` and the like), static fields of list type (2 programs): see owner questions.
 - the rest of the 281 rows (`library argument`, `reference variable that is assigned a reference again`, ...) were not part of this stage.
 
-## Checks
+## Checks (release build, branch `strict/rulings`, VM unchanged so `tests/run.sh`, the transpile suite and the corpus are not affected: `scripts/checks_for_change.sh cf32946` selects the strict checks)
 
-(see the end of the file)
+| check | result |
+|---|---|
+| `tests/strict/run.sh` | 197 passed, 0 failed (4 refused-shape tests that are native now were moved to `tests/strict/native`, `s25_return_plain_elem` went the other way) |
+| `tests/strict/native/run.sh` | all programs pass (687 programs, 18 of them `r14_*`, new) |
+| `scripts/strict_examples_check.py --all` | `ALL 3870 2299 2070 1039 41 20 471`, 0 verification failures |
+| `scripts/strict_native_all.py` | 2057 programs: 2020 pass, 0 runtime differences, 35 not compared (31 read stdin, 2 non-deterministic, 2 VM timeouts), 1 by nature; 1 `compiler timeout` (`ch01/p5/l3`, 4000 `println` lines, load dependent, passes alone) |
+| quick fuzz (5 modes x 60) | 300 pass, 0 differences |
+| destructor fuzz (`scripts/` not added; generator kept out of the repo): seeds 1 to 5 and 11, 12, about 2000 programs, 1500 native | 0 differences. Programs the analysis refuses are dropped |
+| the 31 programs that read stdin, 4 stdin files each (empty, values, blank lines, CRLF) | 124 of 124 equal to the VM (`transpile_check` skips programs that read stdin) |
+| ASan + UBSan (`scripts/strict_sanitize.py`) on `r14_*`, `s22_destruct*`, `h13_destruct*` and 40 fuzz programs | clean |
 
 ## Bugs found
 
 - `fwdRelease` (S22): native destroyed the locals of a frame in declaration order, the VM has destroyed them newest first since ruling 2. `tests/strict/native/s22_destructors.expected` held the old VM order.
   Fixed (removed); expected file updated to the VM's current output.
+- At `cf32946` 44 programs of the manifest counted as native printed `NoType` for dead references while the VM raises `ReferenceError` (area 4 above); the previous log's "0 differences" did not cover them.
 - No VM change was needed in this stage. Book and examples are untouched.
 
 ## Owner questions
