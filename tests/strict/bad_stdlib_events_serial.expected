@@ -37,3 +37,4 @@ error[S0020 no-such-member]: a Serial has no method 'send'
    |      ^^^^ no such method
 
 error: could not compile bad_stdlib_events_serial.Y (5 errors)
+rc=1
