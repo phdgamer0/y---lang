@@ -1,3 +1,12 @@
+warning[W0044 never-changed]: 'o' is never changed
+ --> r13_destructor_order.Y:5:32
+  |
+5 |       define function __plus__(o): { return C(self.n + o.n) }
+  |                                ^ only read
+  = help: write `const o` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const o`
+5 ~       define function __plus__(const o): { return C(self.n + o.n) }
+
 warning[W0001 unused-variable]: 'a' is never read
   --> r13_destructor_order.Y:12:29
    |
@@ -83,6 +92,15 @@ warning[W0001 unused-variable]: 'c' is never read
    = help: remove it, or start its name with '_' if it is unused on purpose
    = suggestion: mark it as unused on purpose: `_c`
 20 ~    if false: { let a = C(1) } else: { let a = C(12) let b = C(13) let _c = C(14) }
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> r13_destructor_order.Y:23:8
+   |
+23 |    for i in range(2) do: { let a = C(20 + i * 10) let b = C(21 + i * 10) }
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+23 ~    for const i in range(2) do: { let a = C(20 + i * 10) let b = C(21 + i * 10) }
 
 warning[W0001 unused-variable]: 'a' is never read
   --> r13_destructor_order.Y:23:32
@@ -210,8 +228,8 @@ warning[W0001 unused-variable]: 'b' is never read
    = suggestion: mark it as unused on purpose: `_b`
 40 ~       case 1 then do: { let a = C(70) let _b = C(71) break }
 
-warning: r13_destructor_order.Y (24 warnings)
-fn ~1 ~2
+warning: r13_destructor_order.Y (26 warnings)
+fn ~2 ~1
 if ~11 ~10
 else ~14 ~13 ~12
 for ~21 ~20 ~31 ~30
@@ -222,7 +240,6 @@ finallyt ~63 ~62
 switch ~71 ~70
 temp field ~11
 temp call ~2 ~32 3
-temp op ~5 ~6 ~11 s 11
 temp args ~7 ~815
 end
 Program finished successfully in X seconds with code 0
