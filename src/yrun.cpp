@@ -231,6 +231,7 @@ static int fixCommand(const std::string &path, bool dryRun) {
 		PragmaInfo pragma = scanPragma(code);
 		auto tokens = tokenize(pragma.cleaned);
 		Parser parser(tokens);
+		parser.checkFallOff = !pragma.strict;
 		vector<Stmt *> program;
 		ASTCleaner cleanup_guard{program};
 		while (!parser.isAtEnd())
@@ -586,6 +587,7 @@ int main(int argc, char *argv[]) {
 		PragmaInfo pragma = scanPragma(code); // `#mode=strict` at the head of the file; the line is blanked for the lexer
 		auto tokens = tokenize(pragma.cleaned);
 		Parser parser(tokens);
+		parser.checkFallOff = !pragma.strict;
 		vector<Stmt *> program;
 		ASTCleaner cleanup_guard{program};
 		while (!parser.isAtEnd()) {

@@ -1,0 +1,52 @@
+warning[W0044 never-changed]: 'a' is never changed
+ --> mem_call_global_self_delete.Y:4:8
+  |
+4 |    let a = [n, n + 1, n + 2]
+  |        ^ only read
+  = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const a`
+4 ~    let const a = [n, n + 1, n + 2]
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> mem_call_global_self_delete.Y:5:8
+  |
+5 |    let b = a[1] * 2
+  |        ^ only read
+  = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const b`
+5 ~    let const b = a[1] * 2
+
+warning[W0044 never-changed]: 'a' is never changed
+  --> mem_call_global_self_delete.Y:10:8
+   |
+10 |    let a = [n, n + 1]
+   |        ^ only read
+   = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const a`
+10 ~    let const a = [n, n + 1]
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> mem_call_global_self_delete.Y:24:53
+   |
+24 |    try: { println(h(1)) } catch NotCallableError as e do: { println("h gone") }
+   |                                                     ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+24 ~    try: { println(h(1)) } catch NotCallableError as _e do: { println("h gone") }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> mem_call_global_self_delete.Y:25:64
+   |
+25 |    try: { println(k(1)) } catch NotCallableError, NameError as e do: { println("k gone") }
+   |                                                                ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+25 ~    try: { println(k(1)) } catch NotCallableError, NameError as _e do: { println("k gone") }
+
+warning: mem_call_global_self_delete.Y (5 warnings)
+1519
+961
+h gone
+k gone
+Program finished successfully in X seconds with code 0
+rc=0

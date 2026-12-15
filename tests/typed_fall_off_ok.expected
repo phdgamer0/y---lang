@@ -1,0 +1,54 @@
+warning[W0044 never-changed]: 'n' is never changed
+ --> typed_fall_off_ok.Y:2:19
+  |
+2 | define function a(n) -> int: {
+  |                   ^ only read
+  = help: write `const n` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const n`
+2 ~ define function a(const n) -> int: {
+
+warning[W0044 never-changed]: 'n' is never changed
+ --> typed_fall_off_ok.Y:5:19
+  |
+5 | define function b(n) -> int: {
+  |                   ^ only read
+  = help: write `const n` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const n`
+5 ~ define function b(const n) -> int: {
+
+warning[W0024 unused-parameter]: parameter 'n' is never read
+  --> typed_fall_off_ok.Y:15:19
+   |
+15 | define function d(n) -> str: {
+   |                   ^
+   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> typed_fall_off_ok.Y:18:19
+   |
+18 | define function e(n) -> int: {
+   |                   ^ only read
+   = help: write `const n` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const n`
+18 ~ define function e(const n) -> int: {
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> typed_fall_off_ok.Y:24:19
+   |
+24 | define function f(n) -> int | None: {
+   |                   ^ only read
+   = help: write `const n` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const n`
+24 ~ define function f(const n) -> int | None: {
+
+warning[W0024 unused-parameter]: parameter 'n' is never read
+  --> typed_fall_off_ok.Y:27:19
+   |
+27 | define function g(n) -> list(): { return }
+   |                   ^
+   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning: typed_fall_off_ok.Y (6 warnings)
+1 1 4 t 10 None [] 7 None None
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1,0 +1,12 @@
+#mode=strict
+define function main() -> None: {
+   let s: str = "héllo"
+   s[1] = "x"
+   let const u: str = s.upper(false)
+   let const l: str = s.lower(false)
+   println(length(s), length(u), length(l))
+   println(u[0], u[1], u[length(u) - 1], l[0], l[1], l[length(l) - 1])
+   println(u === s, l === s, s.upper(false).lower(false) === l)
+   s.upper()
+   println(s[0], s[1], s[4])
+}

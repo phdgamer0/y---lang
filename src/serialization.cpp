@@ -451,14 +451,14 @@ Value loadValue(std::istream &is) {
 		break;
 	case ValueType::SET: {
 		auto el = loadValues(is);
-		v = Value::Set(std::unordered_set<Value, ValueHash, ValueEqual>(el.begin(), el.end()));
+		v = Value::Set(std::unordered_set<Value, ValueHash, ValueEqual>(el.rbegin(), el.rend())); // last to first, like OP_BUILD_SET
 		break;
 	}
 	case ValueType::DICT: {
 		auto flat = loadValues(is);
 		std::unordered_map<Value, Value, ValueHash, ValueEqual> m;
-		for (size_t i = 0; i + 1 < flat.size(); i += 2)
-			m[flat[i]] = flat[i + 1];
+		for (size_t i = flat.size() / 2 * 2; i >= 2; i -= 2) // last to first, like OP_BUILD_DICT; emplace keeps the last of a repeated key
+			m.emplace(flat[i - 2], flat[i - 1]);
 		v = Value::Dict(m);
 		break;
 	}

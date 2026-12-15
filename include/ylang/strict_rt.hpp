@@ -513,7 +513,7 @@ template <class T> inline std::shared_ptr<T> deep(const std::shared_ptr<T> &p, D
 }
 template <class S> inline std::vector<S> deep(const std::vector<S> &v, DMemo &m) { std::vector<S> r; r.reserve(v.size()); for (const S &e : v) r.push_back(deep(e, m)); return r; }
 template <class T> inline T deep(const T &x) { DMemo m; return deep(x, m); }
-// the VM's `*` and `extend` copy the elements; `+` and slices share them
+// the VM's `*` copies the elements; `extend`, `+` and slices share them
 template <class T> inline T cellcopy(const T &x) { return x; }
 template <class T> inline std::shared_ptr<T> cellcopy(const std::shared_ptr<T> &p) { return std::make_shared<T>(deep(*p)); }
 template <class S> inline std::vector<S> list_rep_c(const std::vector<S> &v, I n) {
@@ -523,7 +523,7 @@ template <class S> inline std::vector<S> list_rep_c(const std::vector<S> &v, I n
 	if (n.v > 0 && !v.empty()) { r.reserve(v.size() * (size_t)n.v); for (i64 j = 0; j < n.v; j++) for (const S &e : v) r.push_back(cellcopy(e)); }
 	return r;
 }
-template <class S> inline void list_extend_c(std::vector<S> &v, const std::vector<S> &o) { std::vector<S> t; t.reserve(o.size()); for (const S &e : o) t.push_back(cellcopy(e)); v.insert(v.end(), t.begin(), t.end()); }
+template <class S> inline void list_extend_c(std::vector<S> &v, const std::vector<S> &o) { std::vector<S> t(o); v.insert(v.end(), t.begin(), t.end()); } // the elements are shared with `o` (the VM); the snapshot keeps `q.extend(q)` safe
 template <class T> inline bool deq(const T &a, const T &b) { return a == b; }
 template <class T> inline bool deq(const std::shared_ptr<T> &a, const std::shared_ptr<T> &b) { return deq(*a, *b); }
 template <class S> inline bool deq(const std::vector<S> &a, const std::vector<S> &b) { if (a.size() != b.size()) return false; for (size_t i = 0; i < a.size(); i++) if (!deq(a[i], b[i])) return false; return true; }

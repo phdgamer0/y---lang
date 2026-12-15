@@ -1,5 +1,0 @@
-#mode=strict
-define function main() -> None: {
-   let const f := 0.0...1.0..0.5
-   println(f[1])
-}

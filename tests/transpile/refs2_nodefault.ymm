@@ -1,4 +1,4 @@
-define function make_list() -> list(): { }
+define function make_list() -> list(): { return }
 define function seeded() -> list([1, 2]): { }
 define function make_dict() -> dict(): { return }
 

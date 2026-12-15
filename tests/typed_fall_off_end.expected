@@ -1,0 +1,9 @@
+error[E0008 SyntaxError]: 'make_list' is declared `-> list` but can reach its end without returning a value
+ --> typed_fall_off_end.Y:2:17
+  |
+2 | define function make_list() -> list(): { }
+  |                 ^^^^^^^^^
+  = help: every path must `return` a value, `throw`, or loop forever; a function that returns nothing is written `-> None`
+
+error: could not compile typed_fall_off_end.Y (1 error)
+rc=1

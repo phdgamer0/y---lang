@@ -1,0 +1,18 @@
+#mode=strict
+define function main() -> None: {
+   let ss: list[str] = ["ab", "cd"]
+   let tt: list[str] = ["z"]
+   tt.extend(ss)
+   ss[0].upper()
+   ss[1].upper()
+   println(ss, tt)
+   let uu: list[str] = ss + ["k"]
+   ss[0].lower()
+   println(ss, uu)
+   let vv: list[str] = ss[0:2]
+   ss[1].lower()
+   println(ss, vv)
+   let ww: list[str] = list(ss)
+   ss[0].lower()
+   println(ss, ww)
+}

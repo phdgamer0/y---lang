@@ -532,6 +532,7 @@ std::shared_ptr<StrictModule> StrictTc::loadModule(const std::string &path, Impo
 	lexErrors.clear();
 	auto tokens = tokenize(pragma.cleaned);
 	Parser parser(tokens);
+	parser.checkFallOff = false; // the strict checker reports it
 	while (!parser.isAtEnd())
 		if (Stmt *st = parser.parseStmtRecovering())
 			mod->program.push_back(st);

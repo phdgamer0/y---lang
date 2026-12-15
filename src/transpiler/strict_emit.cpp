@@ -5345,7 +5345,7 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 		return fromV("ys::vm_index(" + base.c + ", " + vOf(idx, ix->line, ix->col) + ", " + where + ")", ix->sty, ix->line, ix->col);
 	}
 	if (ix->base->sty && ix->base->sty->k == TK::Range && ix->index->type != ExprType::SLICE && ix->index->type != ExprType::RANGE) { // LT-B1: r[i] on a range value: the VM's own indexing
-		if (!intRangeExpr(ix->base) && !(ix->base->sty->args.size() == 1 && ix->base->sty->args[0]->k == TK::Int && ix->sty && ix->sty->k == TK::Int)) unsup("indexing a range that is not a const int range", ix->line, ix->col);
+		if (!intRangeExpr(ix->base) && !(ix->base->sty->args.size() == 1 && (ix->base->sty->args[0]->k == TK::Int || ix->base->sty->args[0]->k == TK::Float) && ix->sty && ix->sty->k == ix->base->sty->args[0]->k)) unsup("indexing a range of unknown element type", ix->line, ix->col);
 		Em base = ex(ix->base);
 		Em idx = ex(ix->index);
 		if (idx.k != K::I) unsup("index of this type", ix->line, ix->col);
@@ -7323,6 +7323,12 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 				if (vi->boxed) unsup("reference argument that is put in a list", line, col);
 				ar.ref = true;
 				ar.refName = vi->cpp;
+				if (ar.want == K::O && vi->ty && p.sty && cppT(vi->ty) != cppT(p.sty)) { // a derived-class variable for an `@p: Base` parameter: the C++ reference cannot bind to another pointer type
+					if (reassigns(fd->body, p.name)) unsup("a derived-class variable passed to a reference parameter that the function reassigns", line, col);
+					std::string t = tmp(); // the callee only works on the object, so a base pointer to the same object does as well as the variable
+					ar.refDecl = cppT(p.sty) + " " + t + " = " + vi->cpp + "; ";
+					ar.refName = t;
+				}
 				continue;
 			}
 			if (i == kIdx) {
@@ -7948,6 +7954,10 @@ Em Emitter::callExpr(CallExpr *c) {
 				std::string A = as.size() == 1 ? "ys::mk(0)" : asI(as[0]), B = as.size() == 1 ? asI(as[0]) : asI(as[1]), S = as.size() == 3 ? asI(as[2]) : "ys::mk(1)";
 				return Em{"ys::range_list(" + A + ", " + B + ", " + S + ", false, " + where + ", true)", K::LI};
 			}
+		}
+		if (n == "list" && c->args.size() == 1 && (c->modes.empty() || c->modes[0] == CopyMode::SHALLOW) && c->args[0]->sty && c->sty && kindOf(c->args[0]->sty) == K::G && kindOf(c->sty) == K::G && cppT(c->args[0]->sty) == cppT(c->sty)) { // list(x) of a list of lists: a new list that shares the elements, as in the VM (the bridge below copies them)
+			Em a0 = ex(c->args[0]);
+			if (a0.k == K::G) return Em{"(" + a0.c + ")", K::G, false, c->sty};
 		}
 		bool atArg = c->args.size() == 1 && c->modes.size() == 1 && c->modes[0] == CopyMode::REF && c->args[0]->type == ExprType::VAR;
 		if (atArg && n == "typeof") return Em{"std::string(\"Reference\")", K::S}; // S24: probed: `typeof(@x)` is "Reference" for any variable

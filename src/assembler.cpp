@@ -525,13 +525,15 @@ static Value readConst(const std::vector<std::string> &t, size_t &k, std::map<in
 		return Value::Vector(seq());
 	if (tag == "SET") {
 		auto el = seq();
-		return Value::Set(std::unordered_set<Value, ValueHash, ValueEqual>(el.begin(), el.end()));
+		// inserted last to first, like OP_BUILD_SET pops them: the hash table then lists them as written
+		return Value::Set(std::unordered_set<Value, ValueHash, ValueEqual>(el.rbegin(), el.rend()));
 	}
 	if (tag == "DICT") {
 		auto flat = seq();
 		std::unordered_map<Value, Value, ValueHash, ValueEqual> m;
-		for (size_t i = 0; i + 1 < flat.size(); i += 2)
-			m[flat[i]] = flat[i + 1];
+		// last to first, like OP_BUILD_DICT pops them; emplace keeps the entry written last for a repeated key
+		for (size_t i = flat.size() / 2 * 2; i >= 2; i -= 2)
+			m.emplace(flat[i - 2], flat[i - 1]);
 		return Value::Dict(m);
 	}
 	throw std::runtime_error("unknown constant type '" + tag + "' in .yb file");

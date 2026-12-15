@@ -1,0 +1,6 @@
+["AB", "CD"] ["z", "AB", "CD"]
+["ab", "CD"] ["ab", "CD", "k"]
+["ab", "cd"] ["ab", "cd"]
+["ab", "cd"] ["ab", "cd"]
+Program finished successfully in X seconds with code 0
+rc=0

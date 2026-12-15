@@ -1,0 +1,30 @@
+#mode=strict
+define function main() -> None: {
+   let q: list[list[int]] = [[1], [2]]
+   q.extend(q)
+   q[0].append(9)
+   println(q)
+   let w: list[list[int]] = [[5]]
+   let r: list[list[int]] = [[7]]
+   r.extend(w)
+   w[0].append(8)
+   println(r, w)
+   let a: list[list[int]] = [[1], [2]]
+   let b: list[list[int]] = a + [[3]]
+   a[0].append(4)
+   println(a, b)
+   let c: list[list[int]] = a[0:2]
+   a[1].append(6)
+   println(a, c)
+   let ss: list[str] = ["x", "y"]
+   let tt: list[str] = ["z"]
+   tt.extend(ss)
+   ss[0] = "q"
+   println(ss, tt)
+   let d: list[list[int]] = [[1]] * 2
+   d[0].append(2)
+   println(d)
+   let f: list[list[int]] = list(a)
+   a[0].append(5)
+   println(f, a)
+}

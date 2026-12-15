@@ -608,8 +608,8 @@ TypeP StrictTc::index(IndexExpr *e) {
 			return tStr();
 		if (base->k == TK::Bytes)
 			return tFixed("uint8");
-		if (base->k == TK::Range)
-			return tInt();
+		if (base->k == TK::Range) // a float range (S22) holds floats; a bare `range` is unknown, as before
+			return base->args.size() == 1 && base->args[0]->k == TK::Float ? tFloat() : tInt();
 		if (base->k == TK::Tuple) {
 			if (base->flex)
 				return base->args[0];

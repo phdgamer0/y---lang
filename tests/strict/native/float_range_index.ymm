@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+   let const f := 0.0...1.0..0.5
+   println(f[1], f[-1], f[0])
+   let const g := range(0.5, 3.0, 0.5)
+   println(g[2])
+   let x: float = f[2]
+   println(x)
+   try: { println(f[9]) } catch IndexError as e do: { println(e.message) }
+}
