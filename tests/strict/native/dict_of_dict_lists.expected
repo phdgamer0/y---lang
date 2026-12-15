@@ -1,0 +1,23 @@
+x -> a [1, 2] b [] 
+y -> 
+a [1, 2, 3] b [7, 8] 
+c [4] 
+3
+a [50, 2, 3] b [7, 13] 
+q [1, 99] r [2, 3] 
+fresh [0] q [1, 99] r [2, 3] 
+[2, 3] [2, 3, -1] [50, 2, 3] [0, 2, 3]
+105 3 2 true
+a [50, 2, 3, 100] b [7, 13] 
+x -> a [50, 2, 3, 100] b [7, 13] loop [2] 
+y -> c [4] loop [1] 
+z -> loop [2] q [1, 99] r [2, 3] 
+[1, 99]
+[1.5, 2.5] [0.5] 3.0
+["a", "b"] [] 2
+Key not found: nope
+Key not found: nope
+List assignment index out of range
+{:}
+Program finished successfully in X seconds with code 0
+rc=0

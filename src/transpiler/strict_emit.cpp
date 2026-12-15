@@ -78,7 +78,9 @@ bool builtinErrType(const std::string &n) {
 bool dictCell(TypeP vt) {
 	if (vt && vt->k == TK::Dict && vt->args.size() == 2) { // LT-B5: a dict of dicts: the inner dict (int / str keys, scalar values) is a shared cell too
 		TK k = vt->args[0]->k, v = vt->args[1]->k;
-		return (k == TK::Int || k == TK::Str) && (v == TK::Int || v == TK::Float || v == TK::Bool || v == TK::Str);
+		if (!(k == TK::Int || k == TK::Str)) return false;
+		if (v == TK::List && vt->args[1]->args.size() == 1) { TK e = vt->args[1]->args[0]->k; return e == TK::Int || e == TK::Float || e == TK::Bool || e == TK::Str; } // inner lists: the inner dict holds list cells too
+		return v == TK::Int || v == TK::Float || v == TK::Bool || v == TK::Str;
 	}
 	if (!vt || vt->k != TK::List || vt->args.size() != 1) return false;
 	TK e = vt->args[0]->k;

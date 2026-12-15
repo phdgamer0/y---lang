@@ -1379,10 +1379,11 @@ template <class K, class V> inline Dict<K, V> dcopy(const Dict<K, V> &d) {
 	Dict<K, V> r; r.rehash(d.bucket_count()); for (size_t i = v.size(); i-- > 0;) r[v[i]->first] = v[i]->second; return r;
 }
 // LT3: `$d` of a dict whose values are lists (shared cells): the lists are copied too, one copy per list (a list held under two keys stays one list)
-template <class K, class V> inline Dict<K, V> ddeep(const Dict<K, V> &d) {
+template <class K, class V> inline Dict<K, V> deep(const Dict<K, V> &d, DMemo &m) { // also the inner dict of a dict of dicts (found by ADL from deep(shared_ptr))
 	std::vector<const std::pair<const K, V> *> v; v.reserve(d.size()); for (auto &kv : d) v.push_back(&kv);
-	DMemo m; Dict<K, V> r; r.rehash(d.bucket_count()); for (size_t i = v.size(); i-- > 0;) r[v[i]->first] = deep(v[i]->second, m); return r;
+	Dict<K, V> r; r.rehash(d.bucket_count()); for (size_t i = v.size(); i-- > 0;) r[v[i]->first] = deep(v[i]->second, m); return r;
 }
+template <class K, class V> inline Dict<K, V> ddeep(const Dict<K, V> &d) { DMemo m; return deep(d, m); }
 // `d.clear()`: the VM moves the map out and clears the moved-from one, which leaves a single bucket (clear() alone keeps the bucket count)
 template <class K, class V> inline void dclear(Dict<K, V> &d) { Dict<K, V> dying(std::move(d)); d.clear(); }
 template <class K, class V> inline bool dhas_key(const K &k, const Dict<K, V> &d) { return d.find(k) != d.end(); }
