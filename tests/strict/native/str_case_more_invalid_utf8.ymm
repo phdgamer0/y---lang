@@ -1,0 +1,41 @@
+#mode=strict
+~ case methods on a string that a byte store made invalid UTF-8: ASCII letters change, every other byte stays (all backends agree)
+define function show(const s: str) -> None: {
+   let out: str = ""
+   for const b in s.bytes() do: { out += string(b) + " " }
+   println(out)
+}
+define function main() -> None: {
+   let s: str = "héllo wörld"
+   s[1] = "x"
+   let a: str = s
+   a.capitalize()
+   let b: str = s
+   b.title()
+   let c: str = s
+   c.swapcase()
+   let d: str = s
+   d.upper()
+   let e: str = s
+   e.lower()
+   let f: str = s
+   f.casefold()
+   show(s)
+   show(a)
+   show(b)
+   show(c)
+   show(d)
+   show(e)
+   show(f)
+   let t: str = "ÉCOLE élan"
+   t[0] = "e"
+   let t1: str = t
+   t1.capitalize()
+   let t2: str = t
+   t2.swapcase()
+   let t3: str = t
+   t3.title()
+   show(t1)
+   show(t2)
+   show(t3)
+}
