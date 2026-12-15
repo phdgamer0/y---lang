@@ -3488,6 +3488,9 @@ public:
 		std::set<Expr *> okUse;
 		int decls = 0;
 		for (auto &p : cur->f->params) if (p.name == ln || p.name == l->name) decls++;
+		bool sharedList = false;
+		for (auto &p : cur->f->params) if (p.name == ln && p.mode == CopyMode::REF) sharedList = true;
+		visitStmts(cur->f->body, [&](Stmt *st) { if (st->type == StmtType::FUNC) sharedList = true; }, [](Expr *) {});
 		visitStmts(cur->f->body, [&](Stmt *st) {
 			if (st->type == StmtType::LET && (static_cast<LetStmt *>(st)->name == ln || static_cast<LetStmt *>(st)->name == l->name)) decls++;
 			else if (st->type == StmtType::MULTI_LET) { for (auto &n : static_cast<MultiLetStmt *>(st)->names) if (n == ln || n == l->name) decls++; }
@@ -3510,7 +3513,7 @@ public:
 				auto *m = static_cast<MethodCallExpr *>(x);
 				if (m->res && !m->res->sig.empty() && m->res->sig[0] != '!' && m->res->kind != Resolved::Method) okUse.insert(m->object);
 			}
-			if (x->res && (x->res->kind == Resolved::Method || x->res->kind == Resolved::SuperCall || x->res->kind == Resolved::UserFunction || x->res->kind == Resolved::ImportedFunction || x->res->kind == Resolved::Constructor || x->res->kind == Resolved::Magic || x->res->kind == Resolved::MagicReverse)) bad = true;
+			if (x->res && (x->res->kind == Resolved::Method || x->res->kind == Resolved::SuperCall || x->res->kind == Resolved::UserFunction || x->res->kind == Resolved::ImportedFunction || x->res->kind == Resolved::Constructor || x->res->kind == Resolved::Magic || x->res->kind == Resolved::MagicReverse)) bad = bad || sharedList; // user code cannot reach a list of this function unless it came in by reference (or a nested function captured it)
 		});
 		visitStmts(cur->f->body, [](Stmt *) {}, [&](Expr *x) {
 			if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == ln && !okUse.count(x)) bad = true;
