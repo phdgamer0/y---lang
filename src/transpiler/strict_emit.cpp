@@ -3311,7 +3311,10 @@ public:
 				if (!c->callee && c->res && c->res->kind == Resolved::Builtin && (c->name == "println" || c->name == "print" || c->name == "typeof")) for (auto *a : c->args) okQ.insert(a);
 			}
 		});
-		visitStmts(cur->f->body, [](Stmt *) {}, [&](Expr *x) { if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == qn && !okQ.count(x)) bad = true; });
+		// any plain read of q is fine (ExprType::VAR emits q.val(): ReferenceError when dead); not inside `@q` / `$q` or a lambda (a reference to the reference, a capture)
+		visitStmts(cur->f->body, [](Stmt *) {}, [&](Expr *x) {
+			if (x->type == ExprType::OWNERSHIP || x->type == ExprType::LAMBDA) visit(x, [&](Expr *y) { if (y->type == ExprType::VAR && static_cast<VarExpr *>(y)->name == qn) bad = true; });
+		});
 		for (Stmt *st : bumpStmts[lv->gcnt]) { // a bumping statement may not mention q
 			auto E = [&](Expr *e) { visit(e, [&](Expr *x) { if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == qn) bad = true; }); };
 			if (st->type == StmtType::EXPR) E(static_cast<ExprStmt *>(st)->expr);
@@ -5040,7 +5043,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 		}
 		if (!vi) unsup("name '" + v->name + "'", e->line, e->col);
 		if (vi->k == K::N && e->sty && e->sty->k == TK::None) return Em{"nullptr", K::NL}; // LT2
-		if (vi->eref) unsup("read of a reference that can die", e->line, e->col);
+		if (vi->eref) return Em{vi->k == K::B ? "((bool)" + vi->cpp + ".val())" : vi->cpp + ".val()", vi->k}; // ReferenceError when dead; no statement that bumps the counter mentions q (erefCheck)
 		if (vi->k == K::X && errVars.count(v->name)) return Em{vi->cpp, K::ER};
 		if (vi->k == K::X) unsup("use of an error value", e->line, e->col);
 		if (vi->dyn) return Em{"ys::clone(" + vi->cpp + ")", K::I, true};
