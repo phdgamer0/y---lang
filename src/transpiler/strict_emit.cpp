@@ -796,7 +796,7 @@ public:
 		static const std::set<std::string> ok = {"__construct__", "__copy__", "__display__", "__to_string__", "__plus__", "__minus__", "__times__", "__divide__", "__int_divide__", "__modulo__", "__power__",
 			"__bit_and__", "__bit_or__", "__bit_xor__", "__bit_shl__", "__bit_shr__", "__r_plus__", "__r_minus__", "__r_times__", "__r_divide__", "__r_int_divide__", "__r_modulo__", "__r_power__",
 			"__r_bit_and__", "__r_bit_or__", "__r_bit_xor__", "__r_bit_shl__", "__r_bit_shr__", "__less__", "__greater__", "__less_eq__", "__greater_eq__", "__negative__", "__invert__", "__at__",
-"__has__", "__lacks__", "__to_bool__", "__call__", "__equals__", "__differs__", "__identical__", "__distinct__", "__plus_eq__", "__minus_eq__", "__times_eq__", "__divide_eq__", "__int_divide_eq__", "__modulo_eq__", "__power_eq__", "__increment__", "__decrement__", "__traverse__", "__put__", "__clone__", "__inspect__"};
+"__has__", "__lacks__", "__to_bool__", "__call__", "__equals__", "__differs__", "__identical__", "__distinct__", "__plus_eq__", "__minus_eq__", "__times_eq__", "__divide_eq__", "__int_divide_eq__", "__modulo_eq__", "__power_eq__", "__increment__", "__decrement__", "__traverse__", "__put__", "__clone__", "__inspect__", "__delete__"};
 		return ok.count(n) > 0;
 	}
 	FuncStmt *findDunder(const CInfo *c, const std::string &n) {
@@ -3638,6 +3638,17 @@ public:
 					out += I + "ys::ldel(" + lv->cpp + ", " + idx.c + ", " + std::to_string(s->line) + ", " + std::to_string(s->col) + ");\n";
 					return;
 				}
+			}
+			if (ix->base->sty && kindOf(ix->base->sty) == K::O && ix->index->type != ExprType::SLICE && ix->index->type != ExprType::RANGE) { // LT-B4: `delete obj[k]` runs the class's __delete__(k)
+				const SType *ct = classOfType(ix->base->sty);
+				auto cit = ct ? classes.find(ct->name) : classes.end();
+				FuncStmt *dh = nullptr;
+				for (CInfo *x = cit == classes.end() ? nullptr : &cit->second; x && !dh; x = x->par)
+					for (FuncStmt *f : x->methods) if (f->name == "__delete__") { dh = f; break; }
+				if (!dh) unsup("delete of an object without __delete__", s->line, s->col);
+				Em r = bindCall(fns[dh], {ix->index}, ix->line, ix->col, objRef(ix->base), fns[dh].cpp, fns[dh].ret);
+				out += I + dropOf(r) + ";\n";
+				return;
 			}
 			if (!ix->base->sty || kindOf(ix->base->sty) != K::D || ix->base->type != ExprType::VAR) unsup("delete of this target", s->line, s->col);
 			Em base = ex(ix->base), idx = ex(ix->index);

@@ -1,0 +1,33 @@
+#mode=strict
+define class Bag: {
+   #public:
+      define function __construct__() -> object: {
+         let self.items : list[int] = [10, 20, 30]
+         let self.log : str = ""
+      }
+      define function __delete__(const i: int) -> None: {
+         self.log = self.log + string(self.items[i]) + ";"
+         self.items.pop(i)
+      }
+      define function __at__(const i: int) -> int: { return self.items[i] }
+      define function size() -> int: { return length(self.items) }
+      define function history() -> str: { return self.log }
+   #private:
+   #protected:
+}
+define class Sub: inherits Bag: {
+   #public:
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let b : Bag = Bag()
+   delete b[1]
+   println(b.size(), b[0], b[1], b.history())
+   let s : Sub = Sub()
+   delete s[0]
+   delete s[0]
+   println(s.size(), s.history())
+   try: { delete s[5] } catch IndexError as e do: { println(e.message) }
+   println("done")
+}
