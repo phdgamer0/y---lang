@@ -858,7 +858,10 @@ def offset(text, line, col):
 def unpragma(text, orig):
     """the program without its pragma, with the line numbers of the original"""
     lines = text.split("\n")
-    if len(lines) == len(orig.replace("\r\n", "\n").split("\n")):
+    mp = re.match(r"#mode\s*=\s*strict[ \t]+(?=\S)", lines[0])
+    if mp: # the pragma shares line 1 with code: drop only the pragma
+        lines[0] = lines[0][mp.end():]
+    elif len(lines) == len(orig.replace("\r\n", "\n").split("\n")):
         lines[0] = ""
     else:
         del lines[0]
@@ -907,6 +910,39 @@ def from_calls(text, at, msg):
                     out.append(dm.group(1).strip())
     return list(dict.fromkeys(out))
 
+def static_returns(text, at):
+    """candidate result types of the function whose header is at `at`, read from its `return` expressions (a function the traced run never reached)"""
+    m = mask(text)
+    po = m.find("(", at)
+    pc = match(m, po, "(", ")") if po >= 0 else -1
+    bo = m.find("{", pc) if pc > 0 else -1
+    bc = match(m, bo, "{", "}") if bo > 0 else -1
+    if bc < 0:
+        return []
+    body, mb = text[bo + 1:bc], m[bo + 1:bc]
+    seen, unknown = [], False
+    for r in re.finditer(r"\breturn\b([^\n;}]*)", mb):
+        ex = body[r.start(1):r.end(1)].strip()
+        if not ex:
+            t = "None"
+        else:
+            t = literal_type(ex)
+            if t is None:
+                if ex.startswith("not ") or re.search(r"===|!==|<=|>=|\bis\b", ex):
+                    t = "bool"
+                elif ex.startswith(('"', 'f"', "'")):
+                    t = "str"
+                elif re.fullmatch(r"[\d\s+\-*%()]+", ex) or re.fullmatch(r"(length|len)\(.*\)", ex):
+                    t = "int"
+        if t is None:
+            unknown = True
+        elif t not in seen:
+            seen.append(t)
+    out = []
+    if seen and not unknown:
+        out.append(" | ".join(sorted(seen, key=lambda x: x == "None")))
+    return out
+
 def repair(ymm, text, d, orig, hints=None, rounds=80):
     """A missing parameter / return type that the traced run could not give (function never called, never returned, a lambda that was never
     called): try the candidate types at that place and keep the one after which the checker has fewer errors. Generic: no knowledge of the program."""
@@ -931,9 +967,32 @@ def repair(ymm, text, d, orig, hints=None, rounds=80):
                         widen, tgt = (d_[-1], mo.group(2), mo.group(3)), e
                         break
         if tgt is None:
-            tgt = next((e for e in errs if e[0] == "S0004"), None) or next((e for e in errs if e[0] == "S0005"), None)
+            if not any(e[0] == "S0023" and "would have the type None" in e[2] for e in errs): # a `:= None` locks the type: fix it first, the VM run without the pragma needs it
+                tgt = next((e for e in errs if e[0] == "S0004"), None) or next((e for e in errs if e[0] == "S0005"), None)
         if tgt is None:
             # an empty `[]` / `{}` stored with `:=`: the type goes where it is stored; try the element types
+            for e in errs:
+                if e[0] == "S0023" and "would have the type None" in e[2]:
+                    # `let v := None` that later holds a value: the traced run saw only the None; try `T | None`
+                    try:
+                        at = offset(text, e[3], e[4])
+                    except ValueError:
+                        break
+                    ls = text.rfind("\n", 0, at) + 1
+                    k = text.find(":=", at, text.find("\n", at) if text.find("\n", at) > 0 else len(text))
+                    if k < 0:
+                        continue
+                    best = None
+                    for T in ["int", "float", "str", "bool", "list[int]", "list[str]", "list[float]", "bigint"] + classes:
+                        t2 = text[:k] + ": %s | None =" % T + text[k + 2:]
+                        e2, n2 = check_text(ymm, t2, d)
+                        if n2 < n and (best is None or n2 < best[0]) and same_out(t2):
+                            best = (n2, t2)
+                    if best:
+                        text, tgt = best[1], "done"
+                        break
+            if tgt == "done":
+                continue
             for e in errs:
                 if e[0] == "S0023" and "`[]`" in e[2] or "`{}`" in e[2]:
                     try:
@@ -985,14 +1044,15 @@ def repair(ymm, text, d, orig, hints=None, rounds=80):
                 break
             ins_at, mk = pc + 1, (lambda T: " -> " + T)
             fn = re.match(r"'(\w+)'", msg)
-            cs = hint_types(hints, fn.group(1) if fn else "", "->") + cands + ["None"]
+            cs = hint_types(hints, fn.group(1) if fn else "", "->") + static_returns(text, at) + cands + ["None"]
         else:
             mo = re.search(r"parameter '(.+?)' of", msg)
             if not mo or not text.startswith(mo.group(1).lstrip("*@"), at):
                 break
             ins_at, mk = at + len(mo.group(1).lstrip("*@")), (lambda T: ": " + T)
             fn = re.search(r"of '(\w+)'", msg)
-            cs = hint_types(hints, fn.group(1) if fn else "", mo.group(1).lstrip("*@")) + from_calls(text, at, msg) + cands
+            pn = mo.group(1).lstrip("*@")
+            cs = hint_types(hints, fn.group(1) if fn else "", pn) + from_calls(text, at, msg) + (["list[str]"] if fn and fn.group(1) == "main" else []) + cands
         same = sum(1 for e in errs if e[:3] == tgt[:3])
         best = fallback = None
         for T in cs:
