@@ -8083,7 +8083,7 @@ Em Emitter::callExpr(CallExpr *c) {
 			const ParamSpec &pp = c->res->decl->params[i];
 			K pk = kindOf(pp.sty);
 			if (pp.mode == CopyMode::DEEP) continue; // `$x` copies whatever is passed: the mark does nothing
-			if (pp.mode == CopyMode::SHALLOW && !pp.isVariadic && !pp.isKwargs && (pk == K::I || pk == K::F || pk == K::B || pk == K::S) && !bigT(pp.sty) && c->args[i]->type != ExprType::SPREAD) { refMask |= 1u << i; continue; }
+			if (pp.mode == CopyMode::SHALLOW && !pp.isVariadic && !pp.isKwargs && (pk == K::I || pk == K::F || pk == K::B || pk == K::S || isList(pk) || pk == K::D || pk == K::SE || pk == K::O) && !bigT(pp.sty) && c->args[i]->type != ExprType::SPREAD) { refMask |= 1u << i; continue; }
 		}
 		if ((c->modes[i] == CopyMode::REF) != refParam) unsup(c->modes[i] == CopyMode::REF ? "an @ argument to a parameter that is not a reference parameter" : "a deep-copy argument to a reference parameter", c->line, c->col);
 	}

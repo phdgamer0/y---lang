@@ -1,0 +1,22 @@
+~ an `@` argument always passes the reference, typed parameter or not (owner ruling 2026-12-15, F4); a plain argument is still a copy
+define function ap(x: list[int]) -> None: { x.append(0) }
+define function ap2(x) -> None: { x.append(0) }
+define function ad(d: dict) -> None: { d["k"] = 1 }
+define function either(x: int | list) -> None: { if x is list: { x.append(9) } }
+define function main(): {
+   let l: list[int] = [1]
+   ap(@l)
+   println(l)
+   ap2(@l)
+   println(l)
+   ap(l)
+   println(l)
+   let d = {"a": 0}
+   ad(@d)
+   println(length(d))
+   ad(d)
+   println(length(d))
+   let u = [5]
+   either(@u)
+   println(u)
+}
