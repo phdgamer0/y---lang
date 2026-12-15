@@ -1783,3 +1783,14 @@ Branch `vm/findings` (from `6b009f2`) merged as `d9e3b40`. (The agent's `docs/fi
 - Dropped after the merge: the `.yb` dict/set order test (its `.yb` file was gitignored and lost; order is not a property per the owner).
 - Owner questions: keep `-> int(5)` exempt (exercise 8-22 relies on it)? same fall-off rule for lambdas with `-> T`? audit `capitalize`/`title` on invalid UTF-8?
 - Checks after the merge: tests/run.sh 314 (after dropping the order test); transpile 196 + 11; strict 205; strict native suite pass; strict examples `ALL 3870 2306 2083`, 0 verification failures; strict_native_all 0 differences; quick fuzz 0 differences; corpus 3,753 pass, 0 differences, 21 by_nature, 4 unsupported. VM perf: fib +0.18%, loop_sum 0.00%, n_queens +0.10% (no VM source changed; layout noise).
+
+## Long-tail batch 3: typed native bytes, native T | bigint (D108)
+
+Branch `vm/longtail3` (from `26c1002`) merged as `6a06652`; log in `docs/longtail.md` ("Batch 3"), `docs/bytes-type.md`, `docs/strict-mode-log-fixed.md`. Native count unchanged (2,083 of 2,306): no manifest row uses these features.
+
+- Strict native `bytes` (`ys::Bytes` holds the VM object; its C++ copy makes a new object, so binds and by-value params copy and `@` refers): `b[i] = v`, `b[i] += v`, `b[a:b] = x`, in-place methods as statements, `for x in b`, `x is in b`, `bool(b)`, bytes fields, closure captures, `b"..."` literals; stores and methods use the VM's checks and texts. Still refused: bytes in list/dict/tuple, `bytes | None`, `for @x in b`, `@b[i]`, compound store into a slice, in-place method on a temporary; `<<engrave>>` constants not checked natively.
+- Strict native `T | bigint` for variables, params, results and expressions: boxed VM value, stores through `ys::wide_store` (VM enforceType with promotion), `+ - * // %` through `ys::binop`, `=== !==` through `vm_streq`. Refused: fields, containers, `is` narrowing. The checker expands the widening family, so the declared member order is rebuilt as kind order (matters only for a plain int stored into a union with several members).
+- Sort of `list[list[int|float|bool]]` with a comparator (statement form), mirroring the VM (`std::sort` on a copy, reverse after, replace on success).
+- Left: function values with `@`/variadic params (3 manifest rows; needs a pointer-taking second callable), `set[list]`/`set[Box]`, non-trivial `__traverse__`, general `__ref__`, dict of dict with inner lists.
+- Owner questions: native bytes inside containers next? keep the written member order of `T | bigint` in the checker?
+- Checks after the merge: tests/run.sh 314; strict 205; strict native suite pass; strict examples 3870 rows, 0 verification failures; strict_native_all 0 differences; quick fuzz 0 differences. ASan clean on the new native tests. VM perf unchanged (no VM source touched).
