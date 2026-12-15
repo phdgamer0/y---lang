@@ -4328,7 +4328,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 				std::string iv = tmp(), vv = tmp();
 				out += I + "{\n" + I + "    auto " + iv + " = " + idx.c + ";\n";
 				out += I + "    auto " + vv + " = " + convE(a->value, K::O, sk) + ";\n";
-				out += I + "    ys::at_w(" + base.c + ", " + iv + ", " + std::to_string(ix->line) + ", " + std::to_string(ix->col) + ") = " + vv + ";\n" + I + "}\n";
+				out += I + "    ys::at_w(" + base.c + ", " + iv + ", " + std::to_string(a->line) + ", " + std::to_string(a->col) + ") = " + vv + ";\n" + I + "}\n";
 				return;
 			}
 			if (base.k == K::G) {
@@ -4336,7 +4336,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 				std::string ref = tmp();
 				Em idx = ex(ix->index);
 				if (idx.k != K::I) unsup("index of this type", a->line, a->col);
-				std::string where = std::to_string(ix->line) + ", " + std::to_string(ix->col);
+				std::string where = std::to_string(a->line) + ", " + std::to_string(a->col); // the VM reports the position of the assignment operator
 				out += I + "{\n";
 				// the VM: index, then (compound) the old value, then the value, then the store checks the slot again. No C++ reference is held
 				// across the value: it may change the list (append, clear) and the slot would dangle
@@ -4405,7 +4405,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			std::string ref = tmp();
 			Em idx = ex(ix->index);
 			if (idx.k != K::I) unsup("index of this type", a->line, a->col);
-			std::string where = std::to_string(ix->line) + ", " + std::to_string(ix->col);
+			std::string where = std::to_string(a->line) + ", " + std::to_string(a->col); // the VM reports the position of the assignment operator
 			out += I + "{\n";
 			// the VM reads the target before it evaluates the right-hand side only for compound assignment; the index first. The value may change
 			// the list (append, clear), so no C++ reference into it is held across the value: the old value is copied, the store looks the slot up again

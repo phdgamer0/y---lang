@@ -1,0 +1,16 @@
+#mode=strict
+define function main() -> None: {
+   let l: list[int] = [1, 2, 3]
+   let i: int = 7
+   try: {
+      l[i] = 5
+   } catch IndexError as e do: {
+      println(e.line, e.col, e.message)
+   }
+   try: {
+      l[i] += 5
+   } catch IndexError as e do: {
+      println(e.line, e.col, e.message)
+   }
+   l[9] = 1
+}
