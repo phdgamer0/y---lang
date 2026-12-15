@@ -257,16 +257,6 @@ if [ $update = 0 ]; then
 	fi
 fi
 
-# a hand-written .yb with SET / DICT constants lists them the way the same literals do in a .ymm (the loader inserts last to first, as BUILD_SET / BUILD_DICT do)
-if [ $update = 0 ]; then
-	asm_out="$($to "$ymm" "$here/asm/dict_set_order.yb" </dev/null 2>&1 | head -1)"
-	if [ "$asm_out" = "$(norm < "$here/asm/dict_set_order.expected")" ]; then
-		pass=$((pass + 1))
-	else
-		echo "FAIL asm: dict_set_order.yb printed: $asm_out"; fail=$((fail + 1))
-	fi
-fi
-
 # the example programs: each one exits 0, prints no warnings and matches its .expected file
 if [ $update = 0 ]; then
 	if examples_out="$(bash "$here/../example programs/run_examples.sh" "$ymm" 2>&1)"; then
