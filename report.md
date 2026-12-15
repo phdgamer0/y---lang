@@ -1861,3 +1861,26 @@ A read-only triage of the 471 `failed` manifest rows (`build/keep/triage471.tsv`
 - Changed expectations: `bad_s18_none_nn1`-`nn4`, `bad_s18_unsafe_ref` (error at the `let`, "by this store"), `bad_method_assign`, `bad_unsupported` (methods as values now allowed), `bad_str_methods` (candidate lists).
 - Owner answers 2026-12-15: module alias only as `let const d = @mod`; converter first for the 94 rows; concurrency answers recorded in `docs/concurrency-design.md` (section 8, design only, not started) with a performance-strategy section 5.7.
 - Checks after the merge: tests/run.sh 320; transpile 198 + 11; strict 209; strict native suite pass; strict examples `ALL 3870 2376 2154`, 0 verification failures; quick fuzz 0 differences; corpus 3,755 pass, 0 differences. VM perf: fib +0.18%, loop_sum 0.00%, n_queens +0.26% (one cold branch).
+
+## Batch 115: set ^, module alias, @ to typed params, multiple inheritance in the checker, converter (D115)
+
+Branch `vm/batch115` (from `064700be`) merged as `bec6c683`; notes in `docs/longtail.md`. Manifest: strict 2,376 to 2,391, native 2,154 to 2,159, failed 289 to 274.
+
+- Set `u ^ v` is symmetric difference (VM `OP_SET_XOR` after `OP_SET_AND`, checker, both native backends, `^=`); a set on the left of `|`/`&`/`^` with a non-set right raises TypeError (checker: `operator-type` compile error); a non-set left keeps `or`/`and`/`xor`. Strict native `|=`/`&=`/`^=` on sets stay refused.
+- Module alias only `let const d = @mod`: the parser refuses `let g = mod`, `let g = @mod`, `g = mod`, `f(@mod)`; copying a module at run time raises TypeError. Owner 2026-12-16: `f(mod)` to a builtin or `const` parameter stays allowed (modules are const underneath; a change raises). Book example `ch13/j4.ymm` and its strict copy use `let const g := @geometry`.
+- F4: an `@` argument passes the reference at a typed parameter in the VM (was a copy); strict native's reference-parameter variants now cover list/dict/set/object parameters (methods, cached functions, closures, reference-returning functions still refused). `book/ch08/matrix` strict and native.
+- Multiple inheritance in the strict checker: C3 MRO (`mroC3`, same as the VM's `computeMRO`), lookups along it, `super()` walks the MRO tail, contradictory MRO is `bad-mro`. Strict native refuses (owner 2026-12-16: native gets a run-time MRO next). 6 rows strict, not native.
+- Converter: `unpragma` dropped code sharing line 1 with the pragma (every probe failed); `let v := None` later holding a value gets `T | None`; `main(args)` tries `list[str]`; `static_returns` for unreached functions. +8 rows; 91 of the 94 bucket-4 rows still failed.
+- Benchmarks: the hand-written C++ versions in `tests/transpile/bench/strict/` had been overwritten by generated code in `153b600a`, so `strict_bench.py` compared the backend with itself (1.00x). The 17 originals restored from `44d3eafa`; 15 other bench `.cpp` files never had a hand-written version.
+- Single-thread speed vs hand-written C++ (-O3, best of 5; owner: re-measured after every native merge from now on):
+
+| program | S5 | now time | now instructions | top cost |
+|---|---|---|---|---|
+| method_calls | 4.0x | 1.25x | 2.16x | overflow check of `self.n += k` |
+| object_tree | 2.85x | 1.62x | 2.50x | `shared_ptr` count loads in `insert` |
+| linked_list | 4.8x | 2.86x | 2.98x | count load on each `cur = cur.next`, recursive destructor |
+| particles | 2.1x | 1.19x | 1.93x | the float loop, process start-up |
+| state_machine | 1.1x | 1.09x | 1.60x | the int loop, process start-up |
+
+- Owner answers 2026-12-16: native multiple inheritance via a run-time MRO; variable-length tuple type `tuple[int, ...]`; class-as-value type `class[Shape]` (plain `class` any class); native cycle collector matching the VM.
+- Checks after the merge: tests/run.sh 326; transpile 201 + 11; strict 211; strict native suite pass; strict examples `ALL 3870 2391 2159`, 0 verification failures; quick fuzz 0 differences; corpus 3,755 pass, 0 differences. VM perf: fib -0.35%, loop_sum 0.00%, n_queens -0.23%.
