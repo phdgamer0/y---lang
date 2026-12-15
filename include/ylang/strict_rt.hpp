@@ -1002,7 +1002,20 @@ template <class R, class... A> struct Fn<R(A...)> {
 	std::function<R(A...)> f;
 	const char *name;
 	std::shared_ptr<int> id; // the identity of the function object (`===` on functions): a lambda gets a new one each time it is evaluated, a named function has one for good
+	std::function<R(std::decay_t<A> *...)> fp; // set when a parameter is an `@` parameter: the same function taking a pointer to every argument (`f(@v)` calls this one, `f(v)` calls `f`)
 	R operator()(A... a) const { return f(std::forward<A>(a)...); }
+};
+// a function value whose body takes `@` parameters as C++ references: `by value` copies the arguments, `fp` binds the caller's variables
+template <class Sig> struct FnRefMaker;
+template <class R, class... A> struct FnRefMaker<R(A...)> {
+	template <class L> static Fn<R(A...)> make(L lam, const char *name, std::shared_ptr<int> id) {
+		Fn<R(A...)> r;
+		r.f = [lam](A... a) -> R { std::tuple<std::decay_t<A>...> t(a...); return std::apply(lam, t); };
+		r.fp = [lam](std::decay_t<A> *... p) -> R { return lam(*p...); };
+		r.name = name;
+		r.id = std::move(id);
+		return r;
+	}
 };
 template <class R, class... A> inline bool feq(const Fn<R(A...)> &a, const Fn<R(A...)> &b) { return a.id == b.id; }
 inline std::shared_ptr<int> fn_id(const char *key) { // one identity per named function
@@ -1228,12 +1241,19 @@ template <class T, class U> inline bool is_a(const sp<U> &p) { return p && dynam
 template <class T> struct DH;
 template <> struct DH<i64> { std::size_t operator()(const i64 &k) const { return std::hash<i64>{}(k) + 0x9e3779b9; } };
 template <> struct DH<std::string> { std::size_t operator()(const std::string &k) const { return std::hash<std::string>{}(k) + 0x9e3779b9; } };
+// a list of ints, floats or bools as a set element (a set of lists: the elements are copies, hashed and compared by content; the order of a loop is this table's, not the VM's)
+template <class T> inline std::size_t dh_elem(const T &x) { return std::hash<T>{}(x); }
+inline std::size_t dh_elem(const B8 &x) { return (bool)x ? 1 : 0; }
+template <class T> struct DH<std::vector<T>> {
+	std::size_t operator()(const std::vector<T> &v) const { std::size_t h = v.size() + 0x9e3779b9; for (auto &e : v) h = h * 1000003u ^ dh_elem(e); return h; }
+};
 template <class K, class V> using Dict = std::unordered_map<K, V, DH<K>>;
 inline std::string dfmt(i64 v) { return std::to_string(v); }
 inline std::string dfmt(double v) { return fmt_f(v); }
 inline std::string dfmt(bool v) { return v ? "true" : "false"; }
 inline std::string dfmt(const std::string &v) { return "\"" + v + "\""; }
 inline std::string dfmt(const Num &v) { return fmt_num(v); } // a bigint value
+template <class T> inline std::string dfmt(const std::vector<T> &v) { return V::str(vof(v)); } // a list inside a set
 template <class K> using Set = std::unordered_set<K, DH<K>>;
 template <class K> inline std::string fmt_set(const Set<K> &s) {
 	if (s.empty()) return "{,}";
@@ -1250,6 +1270,7 @@ template <class K> inline Set<K> scopy(const Set<K> &s) {
 template <class K> inline std::vector<K> ssnap(const Set<K> &s) { return std::vector<K>(s.begin(), s.end()); }
 inline std::string skey_str(i64 k) { return std::to_string(k); }
 inline std::string skey_str(const std::string &k) { return k; }
+template <class T> inline std::string skey_str(const std::vector<T> &k) { return V::str(vof(k)); }
 [[noreturn]] void raise_set_missing(const std::string &key, int line, int col); // "Element not found in set: k"
 template <class K> inline void sremove(Set<K> &s, const K &k, int line, int col) { if (__builtin_expect(s.erase(k) == 0, 0)) raise_set_missing(skey_str(k), line, col); }
 template <class K> inline bool shas(const K &k, const Set<K> &s) { return s.find(k) != s.end(); }
@@ -1366,10 +1387,11 @@ template <class K, class V> inline Dict<K, V> dcopy(const Dict<K, V> &d) {
 	Dict<K, V> r; r.rehash(d.bucket_count()); for (size_t i = v.size(); i-- > 0;) r[v[i]->first] = v[i]->second; return r;
 }
 // LT3: `$d` of a dict whose values are lists (shared cells): the lists are copied too, one copy per list (a list held under two keys stays one list)
-template <class K, class V> inline Dict<K, V> ddeep(const Dict<K, V> &d) {
+template <class K, class V> inline Dict<K, V> deep(const Dict<K, V> &d, DMemo &m) { // also the inner dict of a dict of dicts (found by ADL from deep(shared_ptr))
 	std::vector<const std::pair<const K, V> *> v; v.reserve(d.size()); for (auto &kv : d) v.push_back(&kv);
-	DMemo m; Dict<K, V> r; r.rehash(d.bucket_count()); for (size_t i = v.size(); i-- > 0;) r[v[i]->first] = deep(v[i]->second, m); return r;
+	Dict<K, V> r; r.rehash(d.bucket_count()); for (size_t i = v.size(); i-- > 0;) r[v[i]->first] = deep(v[i]->second, m); return r;
 }
+template <class K, class V> inline Dict<K, V> ddeep(const Dict<K, V> &d) { DMemo m; return deep(d, m); }
 // `d.clear()`: the VM moves the map out and clears the moved-from one, which leaves a single bucket (clear() alone keeps the bucket count)
 template <class K, class V> inline void dclear(Dict<K, V> &d) { Dict<K, V> dying(std::move(d)); d.clear(); }
 template <class K, class V> inline bool dhas_key(const K &k, const Dict<K, V> &d) { return d.find(k) != d.end(); }

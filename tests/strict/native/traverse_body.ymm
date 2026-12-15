@@ -1,0 +1,76 @@
+#mode=strict
+define class Squares: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+      define function __traverse__() -> list[int]: {
+         let r : list[int] = []
+         for i in range(self.n) do: { r.append(i * i) }
+         return r
+      }
+   #protected:
+   #private:
+}
+define class Positive: {
+   #public:
+      define function __construct__() -> object: { let self.items : list[int] = [] }
+      define function __traverse__() -> list[int]: {
+         return [x for x in self.items if x > 0]
+      }
+   #protected:
+   #private:
+}
+define class Words: {
+   #public:
+      define function __construct__(t: str) -> object: { let self.text : str = t }
+      define function __traverse__() -> list[str]: {
+         let out : list[str] = []
+         let cur : str = ""
+         for ch in self.text do: {
+            if ch === " ": {
+               if length(cur) > 0: { out.append(cur) }
+               cur = ""
+            } else: { cur += ch }
+         }
+         if length(cur) > 0: { out.append(cur) }
+         return out
+      }
+   #protected:
+   #private:
+}
+define class Evens: {
+   #public:
+      define function __construct__() -> object: { let self.items : list[int] = [] }
+      define function __traverse__() -> list[int]: {
+         if length(self.items) === 0: { return [] }
+         let r : list[int] = []
+         for x in self.items do: { if x % 2 === 0: { r.append(x) } }
+         return r
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let s := Squares(5)
+   for x in s do: { print(x, " ") }
+   println()
+   let total := 0
+   for x in s do: {
+      total += x
+      s.n = 2
+   }
+   println(total)
+   let p := Positive()
+   p.items = [3, -1, 4, 0, 5]
+   for x in p do: {
+      println(x)
+      if x === 3: { p.items.append(9) }
+   }
+   for x in p do: { print(x, "") }
+   println()
+   for w in Words("  the quick  brown fox ") do: { println(w, length(w)) }
+   let e := Evens()
+   for x in e do: { println("never") }
+   e.items = [1, 2, 3, 4, 6]
+   for x in e do: { print(x, "") }
+   println()
+}

@@ -1,0 +1,1 @@
+strict-native: no: loop over an object whose __traverse__ is not `return self.field` or a body that returns a fresh list

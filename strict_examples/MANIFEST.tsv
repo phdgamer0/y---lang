@@ -1042,7 +1042,7 @@ book/ch05/ex/param_deep_overridden.ymm	strict	yes
 book/ch05/ex/param_default_rec.ymm	strict	yes	
 book/ch05/ex/param_inc.ymm	strict	yes	
 book/ch05/ex/param_literal.ymm	failed	no	checker: error[S0019 bad-call]: cannot call 'inc': 'x' is a reference parameter (@x): pass a variable
-book/ch05/ex/param_methods_values.ymm	strict	no	function value with a reference or variadic parameter at 22:14
+book/ch05/ex/param_methods_values.ymm	strict	yes	
 book/ch05/ex/param_mismatch.ymm	failed	no	checker: error[S0019 bad-call]: cannot call 'inc': 'x' is a reference parameter (@x): pass a variable
 book/ch05/ex/param_modes.ymm	failed	no	checker: error[E0010 UnexpectedTokenError]: unexpected character '?'
 book/ch05/ex/param_no_closure.ymm	strict	yes	
@@ -1505,7 +1505,7 @@ book/ch05/p6/c09.ymm	strict	yes
 book/ch05/p6/c10.ymm	strict	yes	
 book/ch05/p6/c11.ymm	strict	yes	
 book/ch05/p6/c12.ymm	strict	no	dict literal whose list or dict value is not a fresh list or dict (the VM shares it) at 4:30
-book/ch05/p6/c13.ymm	strict	no	variable type set[list[int]] at 4:1
+book/ch05/p6/c13.ymm	strict	yes	
 book/ch05/p6/c14.ymm	strict	yes	
 book/ch05/p6/c15.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete b' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
 book/ch05/p6/c16.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete c' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
@@ -1623,8 +1623,8 @@ book/ch05/p7/b46.ymm	strict	yes
 book/ch05/p7/b47.ymm	strict	yes	
 book/ch05/p7/b48.ymm	strict	yes	
 book/ch05/p7/b49.ymm	strict	yes	
-book/ch05/p7/b50.ymm	strict	no	variable type dict[str, dict[str, list[int]]] at 3:4
-book/ch05/p7/b51.ymm	strict	no	variable type dict[str, dict[str, list[int]]] at 3:4
+book/ch05/p7/b50.ymm	strict	yes	
+book/ch05/p7/b51.ymm	strict	yes	
 book/ch05/p7/b52.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot assign to 'x': found int, expected list[int]
 book/ch05/p7/b53.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot assign to 'x': found str, expected int
 book/ch05/p7/b54.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot assign to 'r': found str, expected int
@@ -2447,7 +2447,7 @@ book/ch08/refdict.ymm	strict	no	reference into this list at 9:4
 book/ch08/refelement.ymm	strict	yes	
 book/ch08/refliteral.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: cannot call 'reset': 'x' is a reference parameter (@x): pass a variable (the original ends with E0029 OwnershipError)
 book/ch08/refparam.ymm	strict	yes	
-book/ch08/refvalue.ymm	strict	no	function value with a reference or variadic parameter at 10:13
+book/ch08/refvalue.ymm	strict	yes	
 book/ch08/replaced.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with duplicate-definition too ('f' is defined twice with the same parameters)
 book/ch08/returncheck.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot return from 'a': found str, expected int
 book/ch08/returncollection.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot put this in a list[list[int]]: found int, expected list[int]
@@ -2698,7 +2698,7 @@ book/ch10/pr1.ymm	strict	yes
 book/ch10/priv1.ymm	dynamic-by-purpose	no	the program touches a private member: 'SECRET' is private in class 'K' (the original catches an error and prints it)
 book/ch10/propover.ymm	failed	no	checker: error[S0027 no-signature]: the reflection value '__parents__' has no static type (its length or its value types depend on run-time values)
 book/ch10/ref1.ymm	strict	yes	
-book/ch10/ref2.ymm	strict	no	__ref__ that may return another object (only `return self` is native) at 5:41
+book/ch10/ref2.ymm	strict	yes	
 book/ch10/ref3.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'o' of 'reset' has no type [the traced run saw: Hooked, Plain]
 book/ch10/refl1.ymm	strict	no	field of type dict[str, list[str]] at 21:36
 book/ch10/refl10.ymm	dynamic-by-purpose	no	the program uses a member that does not exist: a int has no field '__parents__' (the original catches an error and prints it)

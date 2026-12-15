@@ -1,0 +1,1 @@
+strict-native: no: `@x` of an object whose class has __ref__ outside `let r = @x` and a call statement with pure arguments

@@ -1,0 +1,17 @@
+copy: 1
+ref: 2
+add: 12
+add copy: 12
+hi!!
+3.0 3.0
+30.0 3.0
+lambda copy: 12
+lambda ref: 17
+7 hi!!abc
+10 hi!!abc
+plain 17
+17
+18
+8
+Program finished successfully in X seconds with code 0
+rc=0

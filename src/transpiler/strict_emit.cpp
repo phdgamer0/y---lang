@@ -78,7 +78,9 @@ bool builtinErrType(const std::string &n) {
 bool dictCell(TypeP vt) {
 	if (vt && vt->k == TK::Dict && vt->args.size() == 2) { // LT-B5: a dict of dicts: the inner dict (int / str keys, scalar values) is a shared cell too
 		TK k = vt->args[0]->k, v = vt->args[1]->k;
-		return (k == TK::Int || k == TK::Str) && (v == TK::Int || v == TK::Float || v == TK::Bool || v == TK::Str);
+		if (!(k == TK::Int || k == TK::Str)) return false;
+		if (v == TK::List && vt->args[1]->args.size() == 1) { TK e = vt->args[1]->args[0]->k; return e == TK::Int || e == TK::Float || e == TK::Bool || e == TK::Str; } // inner lists: the inner dict holds list cells too
+		return v == TK::Int || v == TK::Float || v == TK::Bool || v == TK::Str;
 	}
 	if (!vt || vt->k != TK::List || vt->args.size() != 1) return false;
 	TK e = vt->args[0]->k;
@@ -155,6 +157,7 @@ K kindOf(TypeP t) {
 	case TK::Bytes: return K::RG; // the VM's own BytesObject held as a ys::V; every operation on it goes through the VM, and nothing that changes one is emitted (docs/bytes-type.md)
 	case TK::Range: return K::RG; // S21: a range value is the VM's own RangeObject, held as a ys::V; every operation on it goes through the VM
 	case TK::Set:
+		if (t->args.size() == 1 && t->args[0]->k == TK::List && t->args[0]->args.size() == 1 && (t->args[0]->args[0]->k == TK::Int || t->args[0]->args[0]->k == TK::Float || t->args[0]->args[0]->k == TK::Bool)) return K::SE; // a set of lists of scalars: elements are copies, hashed by content
 		return t->args.size() == 1 && (t->args[0]->k == TK::Int || t->args[0]->k == TK::Str) ? K::SE : K::X;
 	case TK::Tuple: {
 		if (!t->flex && !t->args.empty()) { // LT3: scalars and lists of scalars, at least one list
@@ -819,6 +822,38 @@ public:
 		for (const CInfo *x = c; x; x = x->par)
 			for (FuncStmt *f : x->methods) if (f->name == n) return f;
 		return nullptr;
+	}
+	// every `return` of f gives a list nobody else holds: a list literal, a comprehension, or a local `let` list (made from one of those) that the body only appends to / indexes / returns
+	bool freshListReturns(FuncStmt *f) {
+		std::vector<Expr *> rets;
+		std::map<std::string, int> lets, total, allowed, assigns;
+		std::map<std::string, Expr *> init;
+		bool bad = false;
+		visitStmts(f->body, [&](Stmt *st) {
+			if (st->type == StmtType::RETURN) rets.push_back(static_cast<ReturnStmt *>(st)->value);
+			else if (st->type == StmtType::LET) { auto *l = static_cast<LetStmt *>(st); lets[l->name]++; init[l->name] = l->value; }
+			else if (st->type == StmtType::ASSIGN) { auto *a = static_cast<AssignStmt *>(st); if (a->target->type == ExprType::VAR) assigns[static_cast<VarExpr *>(a->target)->name]++; }
+			else if (st->type == StmtType::FUNC || st->type == StmtType::MULTI_LET || st->type == StmtType::MULTI_ASSIGN) bad = true;
+		}, [&](Expr *x) {
+			if (x->type == ExprType::LAMBDA || x->type == ExprType::OWNERSHIP) bad = true;
+			else if (x->type == ExprType::VAR) total[static_cast<VarExpr *>(x)->name]++;
+			else if (x->type == ExprType::METHOD_CALL && static_cast<MethodCallExpr *>(x)->object->type == ExprType::VAR) allowed[static_cast<VarExpr *>(static_cast<MethodCallExpr *>(x)->object)->name]++;
+			else if (x->type == ExprType::INDEX && static_cast<IndexExpr *>(x)->base->type == ExprType::VAR) allowed[static_cast<VarExpr *>(static_cast<IndexExpr *>(x)->base)->name]++;
+		});
+		if (bad || rets.empty()) return false;
+		auto fresh = [](Expr *e) { return e && (e->type == ExprType::LIST || e->type == ExprType::COMPREHENSION); };
+		std::map<std::string, int> retUses;
+		for (Expr *r : rets) {
+			if (fresh(r)) continue;
+			if (!r || r->type != ExprType::VAR) return false;
+			const std::string &n = static_cast<VarExpr *>(r)->name;
+			if (lets[n] != 1 || assigns[n] || !fresh(init[n])) return false;
+			retUses[n]++;
+		}
+		for (auto &kv : retUses) { // the returns and the method / index uses are the only mentions of the name besides the let
+			if (total[kv.first] != allowed[kv.first] + kv.second) return false;
+		}
+		return true;
 	}
 	bool descDefines(const CInfo *c, const std::string &n) { // a subclass of c (not c) defines n
 		for (auto &kv : classes)
@@ -1702,6 +1737,7 @@ public:
 	// `let r = @x` / `f(@x, pure args)` / `o.m(@x, pure args)` (the only places taken); `@x` anywhere else, or a hook that may return another object, is refused.
 	std::map<Stmt *, std::vector<VarExpr *>> refHookStmts;
 	std::set<Expr *> pendingRefs;
+	bool refGeneral = false; // some `__ref__` may return another object: `let r = @x` then binds a reference to the variable when the hook returned x's object, else to the hook's result (a run-time choice)
 	FuncStmt *refHookOf(const std::string &cls) {
 		auto it = classes.find(cls);
 		for (CInfo *x = it == classes.end() ? nullptr : &it->second; x; x = x->par)
@@ -1718,8 +1754,9 @@ public:
 					visitStmts(f->body, [&](Stmt *st) {
 						if (st->type != StmtType::RETURN) return;
 						auto *r = static_cast<ReturnStmt *>(st);
-						if (!r->value || r->value->type != ExprType::VAR || static_cast<VarExpr *>(r->value)->name != "self") unsup("__ref__ that may return another object (only `return self` is native)", st->line, st->col);
+						if (!r->value || r->value->type != ExprType::VAR || static_cast<VarExpr *>(r->value)->name != "self") refGeneral = true;
 					}, [](Expr *) {});
+					if (!f->retSty || f->retSty->k != TK::Class || f->retSty->name != ci->name) unsup("__ref__ whose result type is not its own class", f->line, f->col);
 				}
 		if (!any) return;
 		auto hookedT = [&](TypeP t) -> bool {
@@ -1746,7 +1783,7 @@ public:
 						bool pure = x->type != ExprType::METHOD_CALL || !effectful(static_cast<MethodCallExpr *>(x)->object);
 						const std::vector<Expr *> &args = x->type == ExprType::CALL ? static_cast<CallExpr *>(x)->args : static_cast<MethodCallExpr *>(x)->args;
 						for (Expr *a : args) if (std::find(cand.begin(), cand.end(), a) == cand.end() && effectful(a)) pure = false;
-						if (!pure) cand.clear();
+						if (!pure || refGeneral) cand.clear(); // a hook that may return another object: only `let r = @x` is native
 					}
 				}
 				std::vector<VarExpr *> vars;
@@ -3528,6 +3565,16 @@ public:
 		if (!xv || !(xv->aliasOk || globalOk) || xv->bound != INFINITY || (xv->boxed && xv->global)) unsup("reference to this variable", l->line, l->col);
 		K k = kindOf(l->sty);
 		if (k != xv->k || cppK(k, l->sty) != cppK(xv->k, xv->ty) || k == K::P || k == K::X || (l->sty && l->sty->k == TK::Union) || (xv->ty && xv->ty->k == TK::Union)) unsup("reference of this type", l->line, l->col);
+		if (k == K::O && xv->ty && xv->ty->k == TK::Class && refHookOf(xv->ty->name)) { // the hook decides what `@x` is: the variable gets its result as an ordinary value (the VM: `r = other` then leaves x alone, even when the hook returned x's own object)
+			FuncStmt *h = refHookOf(xv->ty->name);
+			if (xv->boxed || cppK(k, l->sty) != cppK(xv->k, xv->ty)) unsup("__ref__ whose result type differs from the variable's", l->line, l->col);
+			Em hr = bindCall(fns[h], {}, l->line, l->col, objRef(o->expr), fns[h].cpp, fns[h].ret);
+			if (refGeneral && cppT(h->retSty) != cppK(xv->k, xv->ty)) unsup("__ref__ whose result type differs from the variable's", l->line, l->col);
+			std::string val = hr.c;
+			if (!refGeneral) { out += ind(1) + dropOf(hr) + ";\n"; val = xv->cpp; } // the hook always returns the object itself: it runs, then the variable holds the same object
+			finishLet(l->name, K::O, l->isLocked, val, l->line, l->col, out, false, false, l->sty);
+			return;
+		}
 		bool xConst = false; // a variable declared `let const` exactly once: a reference to it is a const reference
 		if (constNames.count(xn)) {
 			auto bi = binds.find(xn);
@@ -3690,7 +3737,7 @@ public:
 
 	void stmt(Stmt *s, std::string &out, int d) {
 		auto rh = refHookStmts.find(s);
-		if (rh != refHookStmts.end()) for (VarExpr *v : rh->second) { // the hook of `@x` runs before the statement
+		if (rh != refHookStmts.end() && s->type != StmtType::LET) for (VarExpr *v : rh->second) { // the hook of `@x` runs before the statement
 			FuncStmt *h = refHookOf(classOfType(v->sty)->name);
 			Em r = bindCall(fns[h], {}, v->line, v->col, objRef(v), fns[h].cpp, fns[h].ret);
 			out += ind(d) + dropOf(r) + ";\n";
@@ -6945,7 +6992,20 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 		// `for x in obj`: __traverse__ runs once; native only when its whole body is `return self.<field>` (a list field), with no effects and nobody overriding it
 		const SType *ct = classOfType(col->sty);
 		FuncStmt *tf = ct && classes.count(ct->name) ? findDunder(&classes[ct->name], "__traverse__") : nullptr;
-		if (!tf || !tf->params.empty() || tf->body.size() != 1 || tf->body[0]->type != StmtType::RETURN || descDefines(&classes[ct->name], "__traverse__")) unsup("loop over an object whose __traverse__ is not `return self.field`", f->line, f->col);
+		bool simpleTrav = tf && tf->params.empty() && tf->body.size() == 1 && tf->body[0]->type == StmtType::RETURN && !descDefines(&classes[ct->name], "__traverse__");
+		if (simpleTrav) { Expr *r0 = static_cast<ReturnStmt *>(tf->body[0])->value; simpleTrav = r0 && r0->type == ExprType::GET && static_cast<GetExpr *>(r0)->object->type == ExprType::VAR && static_cast<VarExpr *>(static_cast<GetExpr *>(r0)->object)->name == "self"; }
+		if (!simpleTrav) { // a body that builds a fresh list: the loop runs over the list the call returns (a copy nobody else holds), as the VM runs over its fresh list
+			if (!tf || !fns.count(tf) || !tf->params.empty() || !freshListReturns(tf) || mayBeNull(col)) unsup("loop over an object whose __traverse__ is not `return self.field` or a body that returns a fresh list", f->line, f->col);
+			FnInfo &tfi = fns[tf];
+			K rk = kindOf(tf->retSty);
+			if (!tf->retSty || !(isList(rk) || rk == K::G) || bigT(tf->retSty->args.empty() ? nullptr : tf->retSty->args[0]) || !col->sty) unsup("__traverse__ result of this type", f->line, f->col);
+			Em call = bindCall(tfi, {}, f->line, f->col, objRef(col), tfi.cpp, tfi.ret);
+			std::string lv = tmp();
+			out += I + cppT(tf->retSty) + " " + lv + " = " + call.c + ";\n"; // evaluated once, before the loop
+			c = Em{lv, rk, false, tf->retSty};
+			goto travDone;
+		}
+		{
 		Expr *rv = static_cast<ReturnStmt *>(tf->body[0])->value;
 		if (!rv || rv->type != ExprType::GET || static_cast<GetExpr *>(rv)->object->type != ExprType::VAR || static_cast<VarExpr *>(static_cast<GetExpr *>(rv)->object)->name != "self") unsup("loop over an object whose __traverse__ is not `return self.field`", f->line, f->col);
 		const std::string fld = static_cast<GetExpr *>(rv)->name;
@@ -6959,6 +7019,8 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 		out += I + "auto " + objv + " = " + c.c + ";\n";
 		c = Em{objv + "->f_" + fld, fk, false, rv->sty};
 		livePlain = true;
+		}
+		travDone:;
 	}
 	if (col->type == ExprType::INDEX && static_cast<IndexExpr *>(col)->base->sty && kindOf(static_cast<IndexExpr *>(col)->base->sty) == K::D && dictCell(static_cast<IndexExpr *>(col)->base->sty->args[1]) && c.c.size() > 3 && c.c.compare(0, 2, "(*") == 0) {
 		// the VM walks the very list the dict holds: keep the cell and read it live
@@ -7531,6 +7593,21 @@ Em Emitter::callValue(CallExpr *c) {
 	if (fv.k != K::FN || !fv.ty || fv.ty->args.size() != c->args.size()) unsup("call of this value", c->line, c->col);
 	std::vector<Em> as;
 	int eff = 0;
+	// `f(@v)`: the value's second callable (`fp`) takes a pointer to every argument; the `@` arguments are the caller's variables, the others temporaries.
+	// A function with no `@` parameter ignores the mark (the VM binds a plain parameter by value), so its `fp` is empty and the call runs as `f(v)`.
+	std::vector<bool> atArg(c->args.size(), false);
+	bool anyAt = false;
+	for (size_t i = 0; i < c->modes.size() && i < c->args.size(); i++) {
+		if (c->modes[i] == CopyMode::SHALLOW) continue;
+		if (c->modes[i] != CopyMode::REF) unsup("a deep-copy argument to a function value", c->line, c->col);
+		Expr *x = c->args[i];
+		VarInfo *av = x->type == ExprType::VAR ? find(static_cast<VarExpr *>(x)->name) : nullptr;
+		K ak = kindOf(fv.ty->args[i]);
+		if (!av || av->k != ak || !(ak == K::I || ak == K::F || ak == K::B || ak == K::S) || bigT(fv.ty->args[i]) || av->boxed || av->dyn || av->typedBig || av->constRef || av->eref || av->isAlias || av->capBoxed || constNames.count(static_cast<VarExpr *>(x)->name) || !x->sty || cppT(x->sty) != cppT(fv.ty->args[i]))
+			unsup("an @ argument to a function value that is not a plain variable of the parameter's type", c->line, c->col);
+		atArg[i] = true;
+		anyAt = true;
+	}
 	for (size_t i = 0; i < c->args.size(); i++) {
 		if (c->args[i]->type == ExprType::BINARY && static_cast<BinExpr *>(c->args[i])->op == TokenType::COLON) unsup("named argument to a function value", c->line, c->col);
 		Em a = ex(c->args[i]);
@@ -7539,6 +7616,19 @@ Em Emitter::callValue(CallExpr *c) {
 		as.push_back(a);
 	}
 	bool temps = eff >= 2 || (c->callee && eff >= 1);
+	if (anyAt) { // the pointer form; falls back to the by-value call when the function has no `@` parameter
+		std::string fn = tmp(), pre2 = "const auto &" + fn + " = " + fv.c + "; ", pa, va;
+		for (size_t i = 0; i < c->args.size(); i++) {
+			TypeP want = fv.ty->args[i];
+			Sink sk{"ys::S_PARAM", "", c->line, c->col};
+			if (atArg[i]) { std::string n = as[i].c; pa += (i ? ", " : "") + ("&" + n); va += (i ? ", " : "") + n; continue; }
+			std::string t = tmp();
+			pre2 += cppT(want) + " " + t + " = " + conv(as[i], kindOf(want), sk, c->line, c->col, want) + "; ";
+			pa += (i ? ", " : "") + ("&" + t);
+			va += (i ? ", " : "") + t;
+		}
+		return Em{"({ " + pre2 + "" + fn + ".fp ? " + fn + ".fp(" + pa + ") : " + fn + "(" + va + "); })", kindOf(fv.ty->ret), false, fv.ty->ret};
+	}
 	std::string pre, call = "(" + fv.c + ")(";
 	std::vector<std::string> cv(c->args.size());
 	for (size_t i = 0; i < c->args.size(); i++) {
@@ -7563,7 +7653,15 @@ Em Emitter::namedFnValueRaw(const std::string &name, Expr *e) {
 	for (auto &kv : fns)
 		if (!kv.second.cls && kv.second.f->name == name) { found = &kv.second; n++; }
 	if (n != 1) unsup("function value from '" + name + "' (not one function of that name)", e->line, e->col);
-	for (auto &p : found->f->params) if (p.mode == CopyMode::REF || p.isVariadic || p.isKwargs) unsup("function value with a reference or variadic parameter", e->line, e->col);
+	bool anyRef = false;
+	for (auto &p : found->f->params) {
+		if (p.isVariadic || p.isKwargs) unsup("function value with a variadic parameter", e->line, e->col);
+		if (p.mode == CopyMode::REF) {
+			K pk = kindOf(p.sty);
+			if (!(pk == K::I || pk == K::F || pk == K::B || pk == K::S) || bigT(p.sty) || constRefP.count(&p)) unsup("function value with a reference parameter of type " + (p.sty ? p.sty->str() : std::string("?")), e->line, e->col);
+			anyRef = true;
+		}
+	}
 	if (kindOf(e->sty) != K::FN || cppT(e->sty->ret) != cppT(found->f->retSty) || e->sty->args.size() != found->f->params.size()) unsup("function value of another type", e->line, e->col);
 	for (size_t i = 0; i < e->sty->args.size(); i++) if (cppT(e->sty->args[i]) != cppT(found->f->params[i].sty)) unsup("function value of another type", e->line, e->col);
 	std::string T = cppT(e->sty), ps, as;
@@ -7573,6 +7671,11 @@ Em Emitter::namedFnValueRaw(const std::string &name, Expr *e) {
 		as += (i ? ", " : "") + std::string("a") + std::to_string(i);
 	}
 	std::string R = kindOf(e->sty->ret) == K::N ? "void" : cppT(e->sty->ret);
+	if (anyRef) { // the lambda takes the reference parameters as C++ references; the Fn runs it on copies (`f(v)`) or on the caller's variables (`f(@v)`)
+		std::string rps;
+		for (size_t i = 0; i < e->sty->args.size(); i++) rps += (i ? ", " : "") + cppT(e->sty->args[i]) + (found->f->params[i].mode == CopyMode::REF ? " &" : " ") + "a" + std::to_string(i);
+		return Em{"ys::FnRefMaker<" + T.substr(7, T.size() - 8) + ">::make([](" + rps + ") -> " + R + " { return " + found->cpp + "(" + as + "); }, " + quote(name) + ", ys::fn_id(" + quote(found->cpp) + "))", K::FN, false, e->sty};
+	}
 	return Em{T + "{[](" + ps + ") -> " + R + " { return " + found->cpp + "(" + as + "); }, " + quote(name) + ", ys::fn_id(" + quote(found->cpp) + ")}", K::FN, false, e->sty};
 }
 
@@ -7650,7 +7753,15 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 	if (!ft || kindOf(ft) != K::FN || !l->retSty) unsup("lambda of type " + (ft ? ft->str() : std::string("?")), l->line, l->col);
 	if (l->isCached) checkCached(l->params, l->retSty, false, l->line, l->col);
 	if (l->returnsRef) unsup("lambda returning a reference", l->line, l->col);
-	for (auto &p : l->params) if (p.mode == CopyMode::REF || p.isVariadic || p.isKwargs || p.defaultValue) unsup("lambda with a reference, variadic or default parameter", l->line, l->col);
+	bool lamRef = false;
+	for (auto &p : l->params) {
+		if (p.isVariadic || p.isKwargs || p.defaultValue) unsup("lambda with a variadic or default parameter", l->line, l->col);
+		if (p.mode == CopyMode::REF) {
+			K pk = kindOf(p.sty);
+			if (!(pk == K::I || pk == K::F || pk == K::B || pk == K::S) || bigT(p.sty)) unsup("lambda with a reference parameter of type " + (p.sty ? p.sty->str() : std::string("?")), l->line, l->col);
+			lamRef = true;
+		}
+	}
 	auto *fs = new FuncStmt("", l->params, {}, l->body, ValueType::NOTYPE, false, false);
 	fs->line = l->line; fs->col = l->col;
 	fs->retSty = l->retSty;
@@ -7709,7 +7820,12 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 		bool scalar = k == K::I || k == K::F || k == K::B;
 		v.boxed = isCellKind(k) && boxedNames.count(p.name);
 		std::string t = cppT(p.sty);
-		if (scalar) ps += (i ? ", " : "") + t + " v_" + p.name;
+		if (p.mode == CopyMode::REF) {
+			ps += (i ? ", " : "") + t + " &v_" + p.name;
+			v.aliasOk = true;
+			v.viaRef = true;
+			v.locked = true;
+		} else if (scalar) ps += (i ? ", " : "") + t + " v_" + p.name;
 		else {
 			ps += (i ? ", " : "") + std::string("const ") + t + " &pi_" + p.name;
 			if (v.boxed) prologue += "        auto v_" + p.name + " = ys::mkc<" + t + ">(pi_" + p.name + ");\n";
@@ -7744,14 +7860,14 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 	block(fs->body, body, 3);
 	pop();
 	std::string R = fi.ret == K::N ? "void" : cppK(fi.ret, fi.retTy);
-	std::string code = cppT(ft) + "{[" + introducer + "](" + ps + ") -> " + R + " {\n";
+	std::string code = (lamRef ? "ys::FnRefMaker<" + cppT(ft).substr(7, cppT(ft).size() - 8) + ">::make([" : cppT(ft) + "{[") + introducer + "](" + ps + ") -> " + R + " {\n";
 	std::string inner;
 	inner += fi.leaf ? "        ys::leaf_check();\n" : "        ys::Frame _frame;\n";
 	inner += prologue + body;
 	if (fi.ret == K::P) inner += "        return std::nullopt;\n";
 	else if (fi.ret != K::N) inner += "        ys::raise(\"TypeError\", \"Return type mismatch in 'lambda': expected " + typeWord(fi.ret) + ", got None()\", 0, 0);\n";
 	code += l->isCached ? memoWrap(l->params, fi.ret, fi.retTy, inner, "        ", true) : inner;
-	code += "    }, \"\", std::make_shared<int>(0)}";
+	code += lamRef ? "    }, \"\", std::make_shared<int>(0))" : "    }, \"\", std::make_shared<int>(0)}";
 	cur = savedCur;
 	hideLo = savedLo;
 	hideHi = savedHi;

@@ -1,0 +1,76 @@
+#mode=strict
+define function bump(@x: int) -> None: {
+   x += 1
+}
+
+define function add_to(@total: int, n: int) -> None: {
+   total += n
+}
+
+define function shout(@s: str, tail: str) -> None: {
+   s = s + tail
+}
+
+define function scale(@f: float, k: float) -> float: {
+   f = f * k
+   return f
+}
+
+define function plain(x: int) -> None: {
+   println("plain", x)
+}
+
+define function apply_to(g: function[(int) -> None], @v: int) -> None: {
+   g(v)
+   g(@v)
+}
+
+define function main() -> None: {
+   let v : int = 1
+   let b := bump
+   b(v)
+   println("copy:", v)
+   b(@v)
+   println("ref:", v)
+
+   let a := add_to
+   a(@v, 10)
+   println("add:", v)
+   a(v, 100)
+   println("add copy:", v)
+
+   let s : str = "hi"
+   let sh := shout
+   sh(@s, "!!")
+   sh(s, "??")
+   println(s)
+
+   let f : float = 1.5
+   let sc := scale
+   let r : float = sc(@f, 2.0)
+   println(f, r)
+   println(sc(f, 10.0), f)
+
+   let step := define lambda function(@x: int) -> None: { x += 5 }
+   step(v)
+   println("lambda copy:", v)
+   step(@v)
+   println("lambda ref:", v)
+
+   let cat := define lambda function(@t: str, u: str) -> int: {
+      t += u
+      return length(t)
+   }
+   println(cat(@s, "abc"), s)
+   println(cat(s, "zzz"), s)
+
+   let p := plain
+   p(@v)
+   println(v)
+
+   apply_to(b, v)
+   println(v)
+   let n : int = 3
+   apply_to(step, n)
+   println(n)
+}

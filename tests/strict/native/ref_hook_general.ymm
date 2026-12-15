@@ -1,0 +1,36 @@
+#mode=strict
+define class Cell: {
+   #public:
+      define function __construct__(n: int, shared: bool) -> object: {
+         let self.n : int = n
+         let self.shared : bool = shared
+         let self.asked : int = 0
+      }
+      define function __ref__() -> Cell: {
+         self.asked += 1
+         if self.shared: { return self }
+         return Cell(self.n + 100, true)
+      }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let a : Cell = Cell(1, true)
+   let ra : Cell = @a
+   ra.n = 5
+   println(a.n, ra.n, a.asked)
+
+   let b : Cell = Cell(2, false)
+   let rb : Cell = @b
+   rb.n += 1
+   println(b.n, rb.n, b.asked, rb.shared)
+
+   let rb2 : Cell = @b
+   rb2 = Cell(7, true)
+   println(b.n, rb2.n, b.asked)
+
+   b.shared = true
+   let rb3 : Cell = @b
+   rb3 = Cell(9, true)
+   println(b.n, rb3.n, b.asked)
+}

@@ -6,8 +6,8 @@ define class T: {
    #private:
    #protected:
 }
+define function show(@t: T) -> None: { println(t.n) }
 define function main() -> None: {
    let t : T = T(1)
-   let r : T = @t
-   println(r.n, t.n)
+   show(@t)
 }

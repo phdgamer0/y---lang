@@ -1,0 +1,52 @@
+#mode=strict
+define function size(const s: set[list[int]]) -> int: {
+   return length(s)
+}
+define function put(s: set[list[int]], x: list[int]) -> None: {
+   s.add(x)
+}
+define function main() -> None: {
+   let x : list[int] = [1, 2]
+   let s : set[list[int]] = {x}
+   println(length(s), s)
+   s.add([1, 2])
+   println(length(s))
+   x.append(3)
+   println(length(s), [1, 2] is in s, [1, 2, 3] is in s, x is in s, x is not in s)
+   s.add(x)
+   println(length(s), x is in s)
+   let rows : list[list[int]] = []
+   for e in s do: { rows.append($e) }
+   rows.sort()
+   println(rows)
+   for e in s do: { e.append(0) }
+   println(length(s), [1, 2, 3, 0] is in s, [1, 2, 3] is in s)
+   s.remove([1, 2])
+   println(s)
+   try: { s.remove([9]) } catch KeyError as err do: { println(err.message) }
+   s.discard([9])
+   s.discard([1, 2, 3])
+   println(length(s), s.is_empty())
+   put(s, [5])
+   put(s, [5])
+   println(size(s), s)
+
+   let u : set[list[int]] = {[1], [2], [1]}
+   let u2 : set[list[int]] = {[3], [1]}
+   println(length(u), length(u.union(u2)), length(u.intersection(u2)), length(u.difference(u2)), length(u.symmetric_difference(u2)))
+   println(u.issubset(u.union(u2)), u.isdisjoint(u2), u === u, u === u2)
+   let c : set[list[int]] = u.copy()
+   c.add([7])
+   let d : set[list[int]] = $u
+   d.add([8])
+   println(length(u), length(c), length(d))
+   let e : set[list[int]] = {[1]}
+   e.clear()
+   println(e, length(e))
+   let fs : set[list[float]] = {[1.5], [2.5, 0.5]}
+   println([2.5, 0.5] is in fs, [1.5] is in fs, [2.5] is in fs, length(fs))
+   let bs : set[list[bool]] = {[true], [false, true], [true]}
+   println(length(bs), [false, true] is in bs)
+   s.clear()
+   println(s, length(s))
+}
