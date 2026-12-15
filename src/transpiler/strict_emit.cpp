@@ -2707,6 +2707,7 @@ public:
 		}
 		if (want == K::I) {
 			if (e.k == K::B) return "(long long)(" + e.c + ")";
+			if (e.k == K::FX && e.ty && fxK(e.ty) != FW_NONE && !fwIsFloat(fxK(e.ty)) && fxK(e.ty) != FW_U64) return "(long long)(" + e.c + ")"; // a range bound of a fixed-width kind (the checker allows no other store of one into an int)
 			if (e.k != K::I) unsup("conversion to int", line, col);
 			return e.big ? "ys::to_int(" + e.c + ", " + sk.args() + ")" : e.c;
 		}

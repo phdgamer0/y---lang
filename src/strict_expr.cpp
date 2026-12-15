@@ -300,7 +300,7 @@ TypeP StrictTc::exprInner(Expr *e, TypeP expected) {
 			err("const-write", "cannot change '" + cw + "': it is const (ConstError at run time)", e->line, e->col, "", "const");
 		if (i->expr->type == ExprType::VAR)
 			killNarrow(static_cast<VarExpr *>(i->expr)->name);
-		if (t->k == TK::Invalid || t->isNum())
+		if (t->k == TK::Invalid || t->isNum() || t->k == TK::Fixed)
 			return t;
 		if (t->k == TK::Class) {
 			const char *d = i->isIncrement ? "__increment__" : "__decrement__";

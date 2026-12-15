@@ -473,7 +473,7 @@ TypeP StrictTc::call(CallExpr *c, TypeP expected) {
 		for (auto *a : c->args) {
 			TypeP t = a->sty ? strictEnumUnder(a->sty) : tInvalid();
 			if (t->k == TK::Float) anyFloat = true;
-			else if (t->k != TK::Int && t->k != TK::Bool && t->k != TK::BigInt) unsure = true;
+			else if (t->k != TK::Int && t->k != TK::Fixed && t->k != TK::Bool && t->k != TK::BigInt) unsure = true;
 		}
 		return anyFloat ? tRangeOf(tFloat()) : unsure ? r : tRangeOf(tInt());
 	}
