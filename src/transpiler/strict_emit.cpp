@@ -5345,7 +5345,7 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 		return fromV("ys::vm_index(" + base.c + ", " + vOf(idx, ix->line, ix->col) + ", " + where + ")", ix->sty, ix->line, ix->col);
 	}
 	if (ix->base->sty && ix->base->sty->k == TK::Range && ix->index->type != ExprType::SLICE && ix->index->type != ExprType::RANGE) { // LT-B1: r[i] on a range value: the VM's own indexing
-		if (!intRangeExpr(ix->base) && !(ix->base->sty->args.size() == 1 && ix->base->sty->args[0]->k == TK::Int && ix->sty && ix->sty->k == TK::Int)) unsup("indexing a range that is not a const int range", ix->line, ix->col);
+		if (!intRangeExpr(ix->base) && !(ix->base->sty->args.size() == 1 && (ix->base->sty->args[0]->k == TK::Int || ix->base->sty->args[0]->k == TK::Float) && ix->sty && ix->sty->k == ix->base->sty->args[0]->k)) unsup("indexing a range of unknown element type", ix->line, ix->col);
 		Em base = ex(ix->base);
 		Em idx = ex(ix->index);
 		if (idx.k != K::I) unsup("index of this type", ix->line, ix->col);
