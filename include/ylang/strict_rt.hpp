@@ -815,6 +815,7 @@ V vm_slice(const V &base, const V &lo, const V &hi, const V &step, int line, int
 bool vm_ord(int mode, const V &a, const V &b);													 // < <= > >= on two bytes (0 1 2 3)
 bool vm_streq(const V &a, const V &b);																 // ===
 // a typed `bytes` value: the VM's BytesObject in a ys::V whose C++ copy is a new object (a bind copies, `@` is a C++ reference), as ys::Vec does for vectors
+V wide_store(const V &v, std::initializer_list<int> alts); // a value stored into a `T | bigint` place (alts: the fixed kinds in order, -1 = bigint)
 V bytes_dup(const V &v);
 struct Bytes {
 	V v;

@@ -12,6 +12,7 @@
 #include "ylang/errors.hpp"
 #include "ylang/objects.hpp"
 #include "ylang/vm.hpp"
+#include "ylang/fixed.hpp"
 #include <cerrno>
 #include <iostream>
 #if !defined(_WIN32)
@@ -825,6 +826,28 @@ bool vm_ord(int mode, const V &a, const V &b) {
 }
 bool vm_streq(const V &a, const V &b) { return vp(a)->strictEquals(*vp(b)); }
 
+V wide_store(const V &v, std::initializer_list<int> alts) { // a store into `T | bigint`: the VM's enforceType (vm_ops.cpp): the first member the value fits; a fixed-width value is marked so that overflow widens
+	Value x = *vp(v);
+	if (x.type == ValueType::FIXED) {
+		if (!fwIsFloat(x.fw & FW_KIND_MASK)) x.fw |= FW_PROMOTE;
+		return mk(x);
+	}
+	if (x.type == ValueType::INT || x.type == ValueType::BIGINT) {
+		for (int a : alts) {
+			if (a < 0) return mk(x);
+			bool fits = false;
+			y_i128 w = 0;
+			if (x.type == ValueType::INT) fits = fwFits((uint8_t)a, x.iVal), w = x.iVal;
+			else fits = bigToI128(x, w) && fwFits((uint8_t)a, w);
+			if (fits) {
+				Value r = Value::Fixed((uint8_t)a, (long long)(unsigned long long)w);
+				r.fw |= FW_PROMOTE;
+				return mk(r);
+			}
+		}
+	}
+	return mk(x);
+}
 // ------------------------------------------------------------------------------------------------ typed bytes
 V bytes_dup(const V &v) { return mk(Value::Bytes(bytesOf(*vp(v)))); }
 long long bytes_len(const V &b) { return (long long)bytesOf(*vp(b)).size(); }

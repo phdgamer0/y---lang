@@ -1,0 +1,31 @@
+#mode=strict
+define function grow(v: uint8 | bigint, n: int) -> uint8 | bigint: {
+   let r: uint8 | bigint = v
+   for i in range(n) do: { r = r * v }
+   return r
+}
+define function main() -> None: {
+   let x: uint8 | bigint = 200
+   x = x + uint8(100)
+   println(x, typeof(x))
+   x += 1
+   println(x, x === 301, x !== 301)
+   let y: uint8 | bigint = uint8(5)
+   y = y * uint8(3)
+   println(y, typeof(y))
+   let z: int8 | bigint = int8(100)
+   for i in range(25) do: { z = z * int8(100) }
+   println(z, typeof(z))
+   z = z - z
+   println(z, typeof(z))
+   let const g: uint8 | bigint = grow(255, 9)
+   println(g, typeof(g))
+   let const h: uint8 | bigint = g + g
+   println(h)
+   let const w: uint8 | bigint = 7
+   println(w - 8, typeof(w - 8))
+   let n: int16 | uint32 | bigint = uint32(4000000000)
+   n = n + uint32(1000000000)
+   println(n, typeof(n))
+   try: { let q: uint8 = uint8(250) q = q + uint8(10) println(q) } catch OverflowError as e do: { println(e.message) }
+}
