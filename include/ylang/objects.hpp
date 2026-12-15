@@ -1099,6 +1099,7 @@ struct CloneDunderScope {
 	~CloneDunderScope() { g_cloneDunders = saved; }
 };
 Value shallowCopy(const Value &val);
+inline bool isModuleValue(const Value &v) { return v.type == ValueType::DICT && v.ref && static_cast<DictObject *>(v.ref.get())->isModule; } // `import "f.ymm"`: a const parameter takes it as it is
 Value deepCopy(const Value &val);
 Value applyCopy(const Value &v, CopyMode mode);
 Value defaultOf(ValueType t);
