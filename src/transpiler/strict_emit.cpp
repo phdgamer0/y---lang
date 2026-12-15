@@ -163,7 +163,7 @@ K kindOf(TypeP t) {
 		return K::X;
 	case TK::List:
 		if (t->args.size() == 1) {
-			if (t->args[0]->k == TK::Fixed) { uint8_t fk = fxK(t->args[0]); return fk == FW_NONE || fk == FW_I64 || fk == FW_F64 ? K::X : K::LX; } // (a vector<long long> / vector<double> is the plain int / float list type)
+			if (t->args[0]->k == TK::Fixed) { uint8_t fk = fxK(t->args[0]); return fk == FW_NONE ? K::X : K::LX; } // (int64 / float64 elements are ys::fx::I64 / F64: a vector<long long> / vector<double> is the plain int / float list type)
 			if (classOfType(t->args[0])) return K::LO;
 			if (t->args[0]->k == TK::Enum) { K e = kindOf(t->args[0]); return e == K::I ? K::LI : e == K::S ? K::G : K::X; }
 			if (t->args[0]->k == TK::Int) return K::LI;
@@ -5577,6 +5577,9 @@ Em Emitter::fxBinary(TokenType op, Em L, Em R, bool lEff, bool rEff, Expr *rexpr
 	bool sameT = bothFx && cppT(L.ty) == cppT(R.ty);
 	if (op == TokenType::STRICT_EQ || op == TokenType::STRICT_NEQ) {
 		bool neq = op == TokenType::STRICT_NEQ;
+		auto plainLit = [](Expr *x) { return x && x->type == ExprType::NUMBER && !static_cast<NumberExpr *>(x)->fw; };
+		if (sameT && plainLit(lexpr) != plainLit(rexpr)) // the checker gives a plain literal the fixed type, but the VM's `===` sees an int / float against an int8 .. float64: never the same
+			return Em{"((void)(" + L.c + "), (void)(" + R.c + "), " + (neq ? "true" : "false") + ")", K::B};
 		if (sameT) return Em{two([&](std::string a, std::string b) { return "(" + a + (neq ? " != " : " == ") + b + ")"; }), K::B};
 		if (L.k == K::NL || R.k == K::NL || L.k == K::ER || R.k == K::ER) unsup("=== of a fixed-width number against this", line, col);
 		return Em{"((void)(" + L.c + "), (void)(" + R.c + "), " + (neq ? "true" : "false") + ")", K::B}; // another kind (or a plain number) is never identical
