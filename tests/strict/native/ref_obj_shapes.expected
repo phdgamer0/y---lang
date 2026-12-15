@@ -1,0 +1,17 @@
+4
+dead in arithmetic
+dead as argument
+dead in a condition
+[1, 2, 3, 4] [1, 2, 3, 4] 1
+[100, 200]
+first died when l was replaced
+true true
+[11, 20]
+[1] 1
+false false true true
+false true
+true false true true false
+true true
+[[1, 2, 9], [3]] [[1, 2], [3]]
+Program finished successfully in X seconds with code 0
+rc=0

@@ -431,6 +431,7 @@ inline void str_set(std::string &s, i64 i, const std::string &c, int line, int c
 	if (c.size() != 1) raise("ValueError", "String element assignment needs a one-character string (strings keep their length)", line, col);
 	s[(size_t)i] = c[0];
 }
+template <class A, class B> inline bool same_addr(const A &a, const B &b) { return static_cast<const void *>(&a) == static_cast<const void *>(&b); } // `a is b` of two list variables
 template <class A, class B> inline bool same_obj(const sp<A> &a, const sp<B> &b) { return static_cast<const Obj *>(a.get()) == static_cast<const Obj *>(b.get()); } // `a is b` of two objects
 // S25: an int comprehension whose elements can outgrow 64 bits (D81 b). The VM's list is untyped: a typed place takes it only when no element is a BigInt, else the type mismatch names the element
 // types in order of first appearance; println shows the numbers.

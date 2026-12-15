@@ -1,0 +1,40 @@
+#mode=strict
+define function grow() -> None: {
+   let l: list[int] = [1, 2, 3]
+   let q: int = @l[1]
+   for i in range(0, 10000) do: { l.append(i) }
+   q = q + 40
+   println(q, l[1], length(l))
+   l.pop()
+   try: { println(q + 1) } catch ReferenceError as e do: { println("any pop kills the element references of the list") }
+   l.clear()
+   try: { println(q + 1) } catch ReferenceError as e do: { println("dead after clear") }
+   try: { q = 1 } catch ReferenceError as e do: { println("dead write after clear") }
+   for i in range(0, 10000) do: { l.append(i) }
+   try: { println(q) } catch ReferenceError as e do: { println("a clear never revives a reference", length(l)) }
+}
+define function shrink_in_loop() -> None: {
+   let l: list[int] = [5, 6, 7, 8]
+   let last: int = @l[3]
+   let total: int = 0
+   for i in range(0, 4) do: {
+      total = total + i
+      if i === 2: { l.pop() }
+   }
+   try: { println(last) } catch ReferenceError as e do: { println("last died in the loop", total) }
+}
+define function replaced() -> None: {
+   let l: list[int] = [1, 2, 3]
+   let first: int = @l[0]
+   let alias: list[int] = @l
+   l = [9, 8]
+   try: { println(first + 1) } catch ReferenceError as e do: { println("replaced list kills the element reference") }
+   println(alias, l is alias)
+   alias.append(7)
+   println(l)
+}
+define function main() -> None: {
+   grow()
+   shrink_in_loop()
+   replaced()
+}

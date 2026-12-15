@@ -3204,7 +3204,30 @@ public:
 		std::set<Expr *> okU, bumpU;
 		std::vector<Stmt *> rebinds;
 		std::vector<Stmt *> simple;
-		auto isL = [&](Expr *b) { return b && b->type == ExprType::VAR && static_cast<VarExpr *>(b)->name == ln; };
+		// `let w = @l` (a reference to the variable): w is another name of l, so every mention of w counts as a mention of l (a name declared twice is refused)
+		std::set<std::string> aliasN{ln};
+		{
+			int declsA = 0;
+			visitStmts(cur->f->body, [&](Stmt *st) {
+				if (st->type != StmtType::LET) return;
+				auto *ls = static_cast<LetStmt *>(st);
+				if (ls->name == ln) declsA++;
+				Expr *v = ls->value;
+				if (v && v->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(v)->mode == CopyMode::REF && static_cast<OwnershipExpr *>(v)->expr->type == ExprType::VAR && static_cast<VarExpr *>(static_cast<OwnershipExpr *>(v)->expr)->name == ln && !isDict) { aliasN.insert(ls->name); okU.insert(static_cast<OwnershipExpr *>(v)->expr); }
+			}, [](Expr *) {});
+			for (auto &n : aliasN) if (n != ln) {
+				int d = 0;
+				visitStmts(cur->f->body, [&](Stmt *st) {
+					if (st->type == StmtType::LET && static_cast<LetStmt *>(st)->name == n) d++;
+					else if (st->type == StmtType::MULTI_LET) { for (auto &m : static_cast<MultiLetStmt *>(st)->names) if (m == n) d++; }
+					else if (st->type == StmtType::FOR_EACH) { for (auto &m : static_cast<ForEachStmt *>(st)->loopVars) if (m == n) d++; }
+				}, [](Expr *) {});
+				for (auto &p : cur->f->params) if (p.name == n) d++;
+				if (d != 1) bad = true;
+			}
+			if (declsA != 1) aliasN = {ln};
+		}
+		auto isL = [&](Expr *b) { return b && b->type == ExprType::VAR && aliasN.count(static_cast<VarExpr *>(b)->name); };
 		visitStmts(cur->f->body, [&](Stmt *st) {
 			if (st->type == StmtType::FUNC) bad = true;
 			if (st->type == StmtType::FOR_EACH) { // S24: `for @v in l` whose body can kill the elements of l: the loop's references are ERefs of l's counter
@@ -3243,7 +3266,10 @@ public:
 				if (isL(static_cast<BinExpr *>(x)->right)) okU.insert(static_cast<BinExpr *>(x)->right);
 			}
 			if (x->type == ExprType::INDEX && isL(static_cast<IndexExpr *>(x)->base) && !bumpU.count(static_cast<IndexExpr *>(x)->base)) okU.insert(static_cast<IndexExpr *>(x)->base);
-			else if (x->type == ExprType::CALL) {
+			else if (x->type == ExprType::BINARY && (static_cast<BinExpr *>(x)->op == TokenType::IS || static_cast<BinExpr *>(x)->op == TokenType::IS_NOT || static_cast<BinExpr *>(x)->op == TokenType::STRICT_EQ || static_cast<BinExpr *>(x)->op == TokenType::STRICT_NEQ || static_cast<BinExpr *>(x)->op == TokenType::EQ || static_cast<BinExpr *>(x)->op == TokenType::NEQ) && static_cast<BinExpr *>(x)->left) { // `a is b`, `a === b`, `a == b` only read both lists
+				okU.insert(static_cast<BinExpr *>(x)->left);
+				okU.insert(static_cast<BinExpr *>(x)->right);
+			} else if (x->type == ExprType::CALL) {
 				auto *c = static_cast<CallExpr *>(x);
 				if (!c->callee && (c->name == "println" || c->name == "print" || c->name == "length")) for (auto *a : c->args) okU.insert(a);
 			} else if (x->type == ExprType::METHOD_CALL) {
@@ -3311,7 +3337,10 @@ public:
 				if (!c->callee && c->res && c->res->kind == Resolved::Builtin && (c->name == "println" || c->name == "print" || c->name == "typeof")) for (auto *a : c->args) okQ.insert(a);
 			}
 		});
-		visitStmts(cur->f->body, [](Stmt *) {}, [&](Expr *x) { if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == qn && !okQ.count(x)) bad = true; });
+		// any plain read of q is fine (ExprType::VAR emits q.val(): ReferenceError when dead); not inside `@q` / `$q` or a lambda (a reference to the reference, a capture)
+		visitStmts(cur->f->body, [](Stmt *) {}, [&](Expr *x) {
+			if (x->type == ExprType::OWNERSHIP || x->type == ExprType::LAMBDA) visit(x, [&](Expr *y) { if (y->type == ExprType::VAR && static_cast<VarExpr *>(y)->name == qn) bad = true; });
+		});
 		for (Stmt *st : bumpStmts[lv->gcnt]) { // a bumping statement may not mention q
 			auto E = [&](Expr *e) { visit(e, [&](Expr *x) { if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == qn) bad = true; }); };
 			if (st->type == StmtType::EXPR) E(static_cast<ExprStmt *>(st)->expr);
@@ -3462,10 +3491,13 @@ public:
 		std::set<Expr *> okUse;
 		int decls = 0;
 		for (auto &p : cur->f->params) if (p.name == ln || p.name == l->name) decls++;
+		bool sharedList = false;
+		for (auto &p : cur->f->params) if (p.name == ln && p.mode == CopyMode::REF) sharedList = true;
+		visitStmts(cur->f->body, [&](Stmt *st) { if (st->type == StmtType::FUNC) sharedList = true; }, [](Expr *) {});
 		visitStmts(cur->f->body, [&](Stmt *st) {
 			if (st->type == StmtType::LET && (static_cast<LetStmt *>(st)->name == ln || static_cast<LetStmt *>(st)->name == l->name)) decls++;
 			else if (st->type == StmtType::MULTI_LET) { for (auto &n : static_cast<MultiLetStmt *>(st)->names) if (n == ln || n == l->name) decls++; }
-			else if (st->type == StmtType::FOR_EACH) { for (auto &n : static_cast<ForEachStmt *>(st)->loopVars) if (n == ln || n == l->name) decls++; }
+			else if (st->type == StmtType::FOR_EACH) { for (auto &n : static_cast<ForEachStmt *>(st)->loopVars) if (n == ln || n == l->name) decls++; for (auto *c : static_cast<ForEachStmt *>(st)->collections) okUse.insert(c); } // iterating the list does not resize it (a body that does mentions it as an in-place receiver: bad)
 			else if (st->type == StmtType::ASSIGN) {
 				auto *a = static_cast<AssignStmt *>(st);
 				if (a->target->type == ExprType::VAR && (static_cast<VarExpr *>(a->target)->name == ln || (static_cast<VarExpr *>(a->target)->name == l->name && a->value && a->value->type == ExprType::OWNERSHIP))) bad = true;
@@ -3477,6 +3509,8 @@ public:
 			}
 		}, [&](Expr *x) {
 			if (x->type == ExprType::INDEX && static_cast<IndexExpr *>(x)->base->type == ExprType::VAR) okUse.insert(static_cast<IndexExpr *>(x)->base);
+			else if (x->type == ExprType::BINARY && (static_cast<BinExpr *>(x)->op == TokenType::IS || static_cast<BinExpr *>(x)->op == TokenType::IS_NOT || static_cast<BinExpr *>(x)->op == TokenType::STRICT_EQ || static_cast<BinExpr *>(x)->op == TokenType::STRICT_NEQ || static_cast<BinExpr *>(x)->op == TokenType::EQ || static_cast<BinExpr *>(x)->op == TokenType::NEQ) && static_cast<BinExpr *>(x)->left) { okUse.insert(static_cast<BinExpr *>(x)->left); okUse.insert(static_cast<BinExpr *>(x)->right); }
+			else if (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::DEEP && static_cast<OwnershipExpr *>(x)->expr->type == ExprType::VAR) okUse.insert(static_cast<OwnershipExpr *>(x)->expr); // `$l` copies, it does not change l
 			else if (x->type == ExprType::CALL) {
 				auto *c = static_cast<CallExpr *>(x);
 				if (!c->callee && (c->name == "println" || c->name == "print" || c->name == "length")) for (auto *a : c->args) okUse.insert(a);
@@ -3484,7 +3518,7 @@ public:
 				auto *m = static_cast<MethodCallExpr *>(x);
 				if (m->res && !m->res->sig.empty() && m->res->sig[0] != '!' && m->res->kind != Resolved::Method) okUse.insert(m->object);
 			}
-			if (x->res && (x->res->kind == Resolved::Method || x->res->kind == Resolved::SuperCall || x->res->kind == Resolved::UserFunction || x->res->kind == Resolved::ImportedFunction || x->res->kind == Resolved::Constructor || x->res->kind == Resolved::Magic || x->res->kind == Resolved::MagicReverse)) bad = true;
+			if (x->res && (x->res->kind == Resolved::Method || x->res->kind == Resolved::SuperCall || x->res->kind == Resolved::UserFunction || x->res->kind == Resolved::ImportedFunction || x->res->kind == Resolved::Constructor || x->res->kind == Resolved::Magic || x->res->kind == Resolved::MagicReverse)) bad = bad || sharedList; // user code cannot reach a list of this function unless it came in by reference (or a nested function captured it)
 		});
 		visitStmts(cur->f->body, [](Stmt *) {}, [&](Expr *x) {
 			if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == ln && !okUse.count(x)) bad = true;
@@ -5040,7 +5074,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 		}
 		if (!vi) unsup("name '" + v->name + "'", e->line, e->col);
 		if (vi->k == K::N && e->sty && e->sty->k == TK::None) return Em{"nullptr", K::NL}; // LT2
-		if (vi->eref) unsup("read of a reference that can die", e->line, e->col);
+		if (vi->eref) return Em{vi->k == K::B ? "((bool)" + vi->cpp + ".val())" : vi->cpp + ".val()", vi->k}; // ReferenceError when dead; no statement that bumps the counter mentions q (erefCheck)
 		if (vi->k == K::X && errVars.count(v->name)) return Em{vi->cpp, K::ER};
 		if (vi->k == K::X) unsup("use of an error value", e->line, e->col);
 		if (vi->dyn) return Em{"ys::clone(" + vi->cpp + ")", K::I, true};
@@ -5711,6 +5745,26 @@ Em Emitter::binExpr(BinExpr *b) {
 			if (L.k != K::O && r->type == ExprType::VAR && gUserClasses.count(static_cast<VarExpr *>(r)->name) && r->sty && r->sty->k == TK::ClassObj &&
 				(L.k == K::I || L.k == K::F || L.k == K::B || L.k == K::S || L.k == K::NL || L.k == K::LI || L.k == K::LF || L.k == K::LB || L.k == K::G || L.k == K::LO || L.k == K::D || L.k == K::SE || L.k == K::T || L.k == K::NM) && !L.big && !(b->left->sty && b->left->sty->k == TK::Class))
 				return Em{std::string("((void)(") + L.c + "), " + (neg ? "true" : "false") + ")", K::B}; // LT1: a value that is no object is never an instance of a class
+			if (L.k != K::O && b->left->sty && r->sty) { // the VM's `is`: the same type and, for a heap value, the same object; for a scalar the same value (probed: `1 is 1.0` false, `true is 1` false)
+				auto scal = [](TK k) { return k == TK::Int || k == TK::Float || k == TK::Bool || k == TK::Str || k == TK::None; };
+				TK lk = b->left->sty->k, rk = r->sty->k;
+				auto listVar = [&](Expr *x) { VarInfo *v = x->type == ExprType::VAR ? find(static_cast<VarExpr *>(x)->name) : nullptr; return v && !v->dyn && !v->eref && (v->k == K::LI || v->k == K::LF || v->k == K::LB || v->k == K::G) && x->sty && x->sty->k == TK::List; };
+				if (listVar(b->left) && listVar(r)) { // a list is one C++ object: a `@` alias is a C++ reference to it, a copy (`let b = a`, `$a`) is another vector
+					Em R = ex(r);
+					return Em{std::string(neg ? "(!" : "(") + "ys::same_addr(" + L.c + ", " + R.c + "))", K::B};
+				}
+				if (lk == TK::List && rk == TK::List && (b->left->type == ExprType::LIST || r->type == ExprType::LIST) && (listVar(b->left) || b->left->type == ExprType::LIST) && (listVar(r) || r->type == ExprType::LIST)) { // a list literal is a new object: never identical to anything
+					Em R = ex(r);
+					return Em{"((void)(" + L.c + "), (void)(" + R.c + "), " + (neg ? "true" : "false") + ")", K::B};
+				}
+				if (scal(lk) && scal(rk) && !L.big) {
+					Em R = ex(r);
+					if (R.big) unsup("`is` on this type", b->line, b->col);
+					if (lk != rk) return Em{"((void)(" + L.c + "), (void)(" + R.c + "), " + (neg ? "true" : "false") + ")", K::B};
+					if (lk == TK::None) return Em{"((void)(" + L.c + "), (void)(" + R.c + "), " + (neg ? "false" : "true") + ")", K::B};
+					return Em{std::string("((") + L.c + (neg ? ") != (" : ") == (") + R.c + "))", K::B};
+				}
+			}
 			if (L.k != K::O) unsup("`is` on this type", b->line, b->col);
 			if (r->type == ExprType::VAR && static_cast<VarExpr *>(r)->name == "None" && r->sty && r->sty->k == TK::None)
 				return Em{"((" + L.c + ")" + (neg ? " != " : " == ") + "nullptr)", K::B};

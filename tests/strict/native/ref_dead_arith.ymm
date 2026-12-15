@@ -3,5 +3,5 @@ define function main() -> None: {
    let l: list[int] = [1, 2, 3]
    let q: int = @l[2]
    l.pop()
-   println(q + 1)
+   try: { println(q + 1) } catch ReferenceError as e do: { println("dead") }
 }
