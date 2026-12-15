@@ -1,4 +1,7 @@
 #pragma once
+#ifdef _MSC_VER
+#include "ylang/msvc_compat.hpp" // the GCC builtins used below; libraries do not get the /FI of y---lang's own targets
+#endif
 #ifndef YLANG_STRICT_RT_HPP
 #define YLANG_STRICT_RT_HPP
 // Run-time header of the native backend for `#mode=strict` files (docs/strict-mode-log-s3.md).

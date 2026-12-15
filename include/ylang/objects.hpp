@@ -1,4 +1,7 @@
 #pragma once
+#ifdef _MSC_VER
+#include "ylang/msvc_compat.hpp" // the GCC builtins used below; libraries do not get the /FI of y---lang's own targets
+#endif
 #ifndef YLANG_OBJECTS_HPP
 #define YLANG_OBJECTS_HPP
 #include "bytes_kit.hpp"
