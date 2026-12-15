@@ -1,6 +1,6 @@
-["Xb", "CD"] ["z", "Xb", "CD"]
-["XY", "CD"] ["XY", "CD", "k"]
-["XY", "cd"] ["XY", "cd"]
-["xy", "cd"] ["xy", "cd"]
+["AB", "CD"] ["z", "AB", "CD"]
+["ab", "CD"] ["ab", "CD", "k"]
+["ab", "cd"] ["ab", "cd"]
+["ab", "cd"] ["ab", "cd"]
 Program finished successfully in X seconds with code 0
 rc=0
