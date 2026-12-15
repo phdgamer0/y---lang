@@ -1,0 +1,22 @@
+#mode=strict define class Res: {
+   #public:
+      define function __construct__(name: str) -> object: {
+         let self.name : str = name
+      }
+      define function __destruct__() -> None: {
+         println("release", self.name)
+      }
+   #private:
+   #protected:
+}
+
+define function main() -> None: {
+   let first : Res | None = Res("first")
+   let second : Res = Res("second")
+   let alias : Res | None = first
+   println("start", first.name, second.name)
+   first = None
+   println("first dropped, alias keeps it alive:", alias.name)
+   alias = None
+   println("alias dropped")
+}

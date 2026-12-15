@@ -481,20 +481,36 @@ VarInfo *StrictTc::lookup(const std::string &n) {
 TypeP StrictTc::varType(const std::string &n, VarInfo *vi) {
 	for (size_t i = narrows.size(); i-- > 0;) {
 		auto it = narrows[i].v.find(n);
-		if (it != narrows[i].v.end())
+		if (it != narrows[i].v.end()) {
+			auto st = narrows[i].store.find(n);
+			if (st != narrows[i].store.end() && !fn.name.empty()) { // used: the narrowing must be stable (checked when the function is done)
+				bool seen = false;
+				for (auto &r : pendingNarrow)
+					seen = seen || (r.byStore && r.name == n && r.line == st->second.first && r.col == st->second.second);
+				if (!seen)
+					pendingNarrow.push_back({n, st->second.first, st->second.second, vi->kind == VarInfo::Global, vi->isRefParam, true});
+			}
 			return it->second;
+		}
 	}
 	return vi->type;
 }
 void StrictTc::declare(const std::string &n, VarInfo vi) {
 	scopes.back()[n] = vi;
-	for (size_t i = narrows.size(); i-- > 0;)
+	for (size_t i = narrows.size(); i-- > 0;) {
 		narrows[i].v.erase(n);
+		narrows[i].store.erase(n);
+	}
 }
-void StrictTc::setNarrow(const std::string &n, TypeP t) { narrows.back().v[n] = t; }
+void StrictTc::setNarrow(const std::string &n, TypeP t) {
+	narrows.back().v[n] = t;
+	narrows.back().store.erase(n);
+}
 void StrictTc::killNarrow(const std::string &n) {
-	for (auto &nr : narrows)
+	for (auto &nr : narrows) {
 		nr.v.erase(n);
+		nr.store.erase(n);
+	}
 }
 
 // ------------------------------------------------------------------ imports and modules
@@ -587,6 +603,19 @@ void StrictTc::checkImport(ImportStmt *s) {
 		if (!mod) {
 			for (auto &n : s->symbols)
 				declare(n, VarInfo{VarInfo::Local, tInvalid()});
+			return;
+		}
+		if (s->symbols.empty()) { // `import "geometry.ymm"`: the namespace `geometry` (a constant of the block it is written in)
+			size_t slash = lib.find_last_of("/\\");
+			std::string nm = slash == std::string::npos ? lib : lib.substr(slash + 1);
+			if (nm.size() > 4 && nm.compare(nm.size() - 4, 4, ".ymm") == 0)
+				nm.resize(nm.size() - 4);
+			VarInfo vi;
+			vi.kind = VarInfo::Module;
+			vi.module = "file:" + lib;
+			vi.type = tModule(vi.module);
+			vi.isConst = true;
+			declare(nm, vi);
 			return;
 		}
 		std::vector<std::string> names = s->symbols;
@@ -713,6 +742,21 @@ void StrictTc::narrowFor(Expr *c, std::map<std::string, TypeP> &pos, std::map<st
 		for (auto &kv : n2) neg[kv.first] = kv.second;
 	}
 }
+// after `x = v` / `let x: T | None = v` with a value that is surely not None (or surely None): x has that type until the next write or join
+void StrictTc::narrowStore(const std::string &n, int line, int col, TypeP declared, TypeP vt) {
+	if (!declared || declared->k != TK::Union || !declared->hasNone() || !vt || vt->k == TK::Invalid || vt->k == TK::Any)
+		return;
+	if (!strictAssignable(vt, declared))
+		return;
+	if (vt->k == TK::None || vt->hasNone())
+		return; // only a surely non-None value narrows: after `x = None` the old messages (possibly-none) stay
+	VarInfo *vi = lookup(n);
+	if (!vi || vi->kind == VarInfo::Global || vi->isRefParam)
+		return; // a global or a reference parameter can change behind the narrowing
+	setNarrow(n, tWithoutNone(declared)); // not vt: a union of float before int stores an int as a float
+	narrows.back().store[n] = {line, col};
+}
+
 void StrictTc::applyNarrow(const std::map<std::string, TypeP> &m) {
 	for (auto &kv : m) {
 		setNarrow(kv.first, kv.second);
@@ -724,6 +768,49 @@ void StrictTc::applyNarrow(const std::map<std::string, TypeP> &m) {
 }
 
 // ------------------------------------------------------------------ flow helpers
+// does the body end with a plain `n = value` (value surely not None) with no other write to n after the statement before it?
+bool StrictTc::endsWithValue(std::vector<Stmt *> &body, const std::string &n) {
+	for (size_t k = body.size(); k-- > 0;) {
+		Stmt *st = body[k];
+		if (!st)
+			continue;
+		if (st->type == StmtType::ASSIGN) {
+			auto *a = static_cast<AssignStmt *>(st);
+			if (a->target && a->target->type == ExprType::VAR && static_cast<VarExpr *>(a->target)->name == n && (a->op == TokenType::ASSIGN || a->op == TokenType::COLON_EQ))
+				return a->value && a->value->sty && a->value->sty->k != TK::Invalid && a->value->sty->k != TK::None && !a->value->sty->hasNone();
+		}
+		std::vector<Stmt *> one{st};
+		std::set<std::string> w;
+		assignedIn(one, w);
+		if (w.count(n))
+			return false;
+	}
+	return false;
+}
+// does every write to n in the body store a value that fits `nt`?
+bool StrictTc::assignsWithin(std::vector<Stmt *> &body, const std::string &n, TypeP nt) {
+	bool ok = true;
+	sw::visitStmts(body, [&](Stmt *st) {
+		if (st->type == StmtType::ASSIGN) {
+			auto *a = static_cast<AssignStmt *>(st);
+			if (a->target && a->target->type == ExprType::VAR && static_cast<VarExpr *>(a->target)->name == n && (a->op == TokenType::ASSIGN || a->op == TokenType::COLON_EQ))
+				ok = ok && a->value && a->value->sty && a->value->sty->k != TK::Invalid && !a->value->sty->hasNone() && a->value->sty->k != TK::None && strictAssignable(a->value->sty, nt);
+		} else if (st->type == StmtType::MULTI_ASSIGN) {
+			for (auto *t : static_cast<MultiAssignStmt *>(st)->targets)
+				if (t && t->type == ExprType::VAR && static_cast<VarExpr *>(t)->name == n)
+					ok = false;
+		} else if (st->type == StmtType::DELETE) {
+			auto *d = static_cast<DeleteStmt *>(st);
+			if (d->target && d->target->type == ExprType::VAR && static_cast<VarExpr *>(d->target)->name == n)
+				ok = false;
+		} else if (st->type == StmtType::FOR_EACH) {
+			for (auto &lv : static_cast<ForEachStmt *>(st)->loopVars)
+				if (lv == n)
+					ok = false;
+		}
+	}, [&](Expr *) {});
+	return ok;
+}
 bool StrictTc::terminates(const std::vector<Stmt *> &body) {
 	for (Stmt *s : body) {
 		if (!s)
@@ -927,6 +1014,8 @@ void StrictTc::checkLet(LetStmt *l) {
 	vi.type = t;
 	vi.isConst = l->isConst;
 	declare(nm, vi);
+	if (declared && vt && !l->asNarrow)
+		narrowStore(nm, l->line, l->col, declared, vt);
 	if (dumping && !quiet)
 		dumpLocals[curFn].push_back({l->line, "let " + nm + ": " + t->str()});
 }
@@ -1068,11 +1157,10 @@ void StrictTc::checkAssign(AssignStmt *a) {
 			std::string nm = a->target->type == ExprType::GET ? "field '" + static_cast<GetExpr *>(a->target)->name + "'" : "the element";
 			checkAgainst(a->value, target, "assign to " + nm);
 		}
-		(void)vt;
-		if (a->target && a->target->type == ExprType::VAR) {
-			// a variable of type `T | None` assigned a non-None value is that value's type until the next join
-			// (kept simple: no narrowing by assignment)
-		}
+		if (a->target && a->target->type == ExprType::VAR && target->k != TK::Invalid)
+			if (VarInfo *vi = lookup(static_cast<VarExpr *>(a->target)->name))
+				if (vi->kind == VarInfo::Local || vi->kind == VarInfo::Param || vi->kind == VarInfo::Global)
+					narrowStore(static_cast<VarExpr *>(a->target)->name, a->line, a->col, target, vt);
 		return;
 	}
 	// compound assignment `x += v`: the operator applied to the target's type and the value's type, result stored back
@@ -1290,7 +1378,7 @@ void StrictTc::checkSwitch(SwitchStmt *s) {
 	TypeP tt = expr(s->target);
 	for (auto &c : s->cases) {
 		TypeP ct = expr(c.value, tt);
-		if (tt->k != TK::Invalid && ct->k != TK::Invalid && ct != tt && !(tt->isNum() && ct->isNum()) && !strictAssignable(ct, tt) && !strictAssignable(tt, ct))
+		if (tt->k != TK::Invalid && ct->k != TK::Invalid && ct != tt && !(tt->isNum() && ct->isNum()) && !(ct->k == TK::Range && tt->isNum()) && !strictAssignable(ct, tt) && !strictAssignable(tt, ct))
 			err("type-mismatch", "this case is a " + ct->str() + " but the switch value is a " + tt->str(), c.value->line, c.value->col, "", ct->str())
 				.helps.push_back("a case that can never match: the VM compares by value and type");
 		block(c.body);
@@ -1359,6 +1447,27 @@ void StrictTc::stmt(Stmt *s) {
 		break; // top-level only; handled by program()
 	case StmtType::IF: {
 		auto *i = static_cast<IfStmt *>(s);
+		std::map<std::string, TypeP> beforeNarrow; // names a branch assigns that are narrowed now
+		std::map<std::string, std::pair<int, int>> beforeStore; // ... and, for those narrowed by a store, where
+		{
+			std::set<std::string> w;
+			assignedIn(i->body, w);
+			assignedIn(i->elseBody, w);
+			for (auto &e : i->elifs)
+				assignedIn(e.second, w);
+			for (auto &n : w)
+				if (VarInfo *vi = lookup(n))
+					if (vi->type && (vi->kind == VarInfo::Local || vi->kind == VarInfo::Param))
+						for (size_t k = narrows.size(); k-- > 0;) {
+							auto f = narrows[k].v.find(n);
+							if (f == narrows[k].v.end())
+								continue;
+							beforeNarrow[n] = f->second;
+							if (narrows[k].store.count(n))
+								beforeStore[n] = narrows[k].store[n];
+							break;
+						}
+		}
 		checkCondition(i->condition);
 		std::map<std::string, TypeP> pos, neg;
 		narrowFor(i->condition, pos, neg);
@@ -1387,6 +1496,28 @@ void StrictTc::stmt(Stmt *s) {
 		// `if x is None: return` : the rest of the block sees x as not None
 		if (i->elseBody.empty() && i->elifs.empty() && terminates(i->body))
 			applyNarrow(neg);
+		else if (i->elseBody.empty() && i->elifs.empty()) { // `if x === None: { x = value }`: both ways out hold a value
+			std::map<std::string, TypeP> joined;
+			StrictTest st;
+			if (strictTestParse(i->condition, st) && !st.neg && st.src && st.src->type == ExprType::VAR && st.pick(tNone()) && !st.pick(tInt())) {
+				const std::string &n = static_cast<VarExpr *>(st.src)->name;
+				VarInfo *vi = lookup(n);
+				if (vi && vi->type && vi->type->k == TK::Union && vi->type->hasNone() && endsWithValue(i->body, n))
+					joined[n] = tWithoutNone(vi->type);
+			}
+			applyNarrow(joined);
+		}
+		// a narrowing from before the `if` survives branches that only store values of that type
+		for (auto &kv : beforeNarrow) {
+			bool within = assignsWithin(i->body, kv.first, kv.second) && assignsWithin(i->elseBody, kv.first, kv.second);
+			for (auto &e : i->elifs)
+				within = within && assignsWithin(e.second, kv.first, kv.second);
+			if (within && beforeStore.count(kv.first)) {
+				setNarrow(kv.first, kv.second);
+				narrows.back().store[kv.first] = beforeStore[kv.first];
+			} else if (within)
+				applyNarrow({{kv.first, kv.second}});
+		}
 		(void)allTerminate;
 		break;
 	}
@@ -1582,7 +1713,7 @@ void StrictTc::checkFunc(FuncStmt *f, ClassData *cls) {
 	finishNarrowing(f);
 	pendingNarrow = std::move(savedPending);
 	asRefAll = std::move(savedAs);
-	if (!fn.isCtor && fn.ret->k != TK::None && fn.ret->k != TK::Invalid && f->name != "__destruct__" && !alwaysReturns(f->body))
+	if (!fn.isCtor && fn.ret->k != TK::None && fn.ret->k != TK::Invalid && f->name != "__destruct__" && f->defaultRetArgs.empty() && !alwaysReturns(f->body))
 		err("missing-return-value", "'" + f->name + "' is declared `-> " + fn.ret->str() + "` but can reach its end without returning a value", f->nameLine ? f->nameLine : f->line, f->nameLine ? f->nameCol : f->col, f->name, "may fall off the end")
 			.helps.push_back("add a `return` on every path, or declare the function `-> None`");
 	pop();
@@ -1657,7 +1788,15 @@ void StrictTc::program(const std::vector<Stmt *> &prog) {
 		auto *ms = gCurrent->findMethods(n, "__traverse__");
 		if (!ms || ms->empty() || !(*ms)[0]->ret)
 			return nullptr;
-		return strictIterElem((*ms)[0]->ret);
+		TypeP rt = (*ms)[0]->ret;
+		if (TypeP e = strictIterElem(rt))
+			return e;
+		if (rt->k == TK::Class) { // an iterator object: `__advance__(step)` gives each element
+			auto *adv = gCurrent->findMethods(rt->name, "__advance__");
+			if (adv && !adv->empty() && (*adv)[0]->ret && (*adv)[0]->ret->k != TK::None)
+				return (*adv)[0]->ret;
+		}
+		return nullptr;
 	};
 	(void)gHookDescends;
 	// the built-in error classes

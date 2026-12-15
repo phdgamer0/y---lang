@@ -1,0 +1,69 @@
+#mode=strict
+~ built-in and library functions and bound methods as values, `-> int(-1)` defaults, iterator classes, switch range cases
+import Math
+import Abs from Math
+
+define class Counter: {
+   #public:
+      let self.n: int = 0
+      define function __construct__(n: int) -> object: { self.n = n }
+      define function twice() -> int: { return self.n * 2 }
+   #private:
+   #protected:
+}
+
+define class CountIter: {
+   #public:
+      let self.n: int = 0
+      define function __construct__(n: int) -> object: { self.n = n }
+      define function __advance__(const step: int) -> int: {
+         if step >= self.n: { throw IteratorError, "done" }
+         return self.n - step
+      }
+   #private:
+   #protected:
+}
+
+define class Countdown: {
+   #public:
+      let self.n: int = 0
+      define function __construct__(n: int) -> object: { self.n = n }
+      define function __traverse__() -> CountIter: { return CountIter(self.n) }
+   #private:
+   #protected:
+}
+
+define function each(const f: function[(str) -> None], items: list[str]) -> None: {
+   for it in items do: { f(it) }
+}
+
+define function apply(const f: function[(int) -> int], const v: int) -> int: { return f(v) }
+
+define function call0(const f: function[() -> int]) -> int: { return f() }
+
+define function add(const a: int, const b: int) -> int: { return a + b }
+
+define function find(const xs: list[int], const target: int) -> int(-1): {
+   for i in 0...length(xs) - 1 do: {
+      if xs[i] === target: return i
+   }
+}
+
+define function main() -> None: {
+   each(println, ["a", "b"])
+   println(apply(abs, -3), apply(Abs, -4), apply(Math.Abs, -5))
+   let xs: list[int] = [1, -2, 3]
+   println(xs.map(abs))
+   let c: Counter = Counter(21)
+   println(call0(c.twice))
+   println(find(xs, 3), find(xs, 9))
+   for const x in Countdown(3) do: { println(x) }
+   let total: int = 0
+   for a, b in Countdown(3), [10, 20, 30] do: { total += a * b }
+   println(total)
+   println(sum([1, 2], [3]), xs.reduce(add, 100))
+   switch 5: {
+      case 1..10 do: { println("in") break }
+      default do: { println("out") break }
+   }
+}

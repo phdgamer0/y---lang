@@ -1310,6 +1310,7 @@ PragmaInfo scanPragma(const string &code) {
 				adv();
 			string text = code.substr(start, i - start);
 			size_t k = 5;
+			size_t codeAt = string::npos; // code after `#mode=strict` on the same line keeps its line number
 			auto skipWs = [&]() {
 				while (k < text.size() && (text[k] == ' ' || text[k] == '\t' || text[k] == '\r'))
 					k++;
@@ -1323,8 +1324,12 @@ PragmaInfo scanPragma(const string &code) {
 				while (k < text.size() && (isalnum((unsigned char)text[k]) || text[k] == '_'))
 					word += text[k++];
 				skipWs();
-				if (k < text.size() && text[k] != '~')
-					ok = false; // junk after the mode name
+				if (k < text.size() && text[k] != '~') {
+					if (k > 0 && (text[k - 1] == ' ' || text[k - 1] == '\t') && (word == "strict" || word == "dynamic"))
+						codeAt = k; // code may follow the pragma after a space
+					else
+						ok = false; // junk after the mode name
+				}
 			}
 			if (info.found) {
 				info.errors.push_back(LangError("duplicate-mode-pragma", "the mode is already set by the '#mode' on line " + std::to_string(info.line), 0, pline, pcol)
@@ -1340,9 +1345,11 @@ PragmaInfo scanPragma(const string &code) {
 				info.strict = word == "strict";
 				info.line = pline;
 			}
-			for (size_t q = start; q < start + text.size(); q++)
+			for (size_t q = start; q < start + (codeAt == string::npos ? text.size() : codeAt); q++)
 				if (info.cleaned[q] != '\r')
 					info.cleaned[q] = ' ';
+			if (codeAt != string::npos)
+				break; // code follows on this line: no later pragma
 		} else
 			break; // the first real token: no pragma may follow
 	}

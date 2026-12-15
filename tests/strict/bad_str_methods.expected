@@ -30,6 +30,7 @@ error[S0028 overload-resolution]: no signature of str.find() takes (int) on a st
   |                                                     ^
   = help: the signatures are:
   str.find(str) -> int
+  str.find(str, int) -> int
 
 error[S0028 overload-resolution]: no signature of str.center() takes (str) on a str
  --> bad_str_methods.Y:4:64
@@ -37,7 +38,7 @@ error[S0028 overload-resolution]: no signature of str.center() takes (str) on a 
 4 |    println(s.upper(1), s.split(1), s.replace("a"), s.find(2), s.center("x"))
   |                                                                ^
   = help: the signatures are:
-  str.center(int, str?) -> str
+  str.center(int, str?, bool?) -> str
 
 error[S0028 overload-resolution]: no signature of list[int].append() takes (str) on a list[int]
  --> bad_str_methods.Y:6:14

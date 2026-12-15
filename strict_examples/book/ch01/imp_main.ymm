@@ -1,0 +1,4 @@
+#mode=strict import "imp_mod.ymm"
+define function main() -> None: {
+   println(imp_mod.twice(21))
+}

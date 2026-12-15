@@ -1,0 +1,6 @@
+#mode=strict define function main() -> None: {
+   println(int("42") + 1, int(3.9), int(true), int())
+   println(float("2.5"), float(3), float())
+   println(bool(0), bool(""), bool([1]), bool("x"))
+   println(string(12) + "!", string(2.5), string([1, 2]), string(None))
+}

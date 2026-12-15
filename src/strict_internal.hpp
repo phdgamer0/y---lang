@@ -65,6 +65,7 @@ struct VarInfo {
 
 struct Narrow {
 	std::map<std::string, TypeP> v;
+	std::map<std::string, std::pair<int, int>> store; // narrowings made by a store (`x = value`): where, checked when the narrowed type is used
 };
 
 // S18: a type test that narrows (`v is int`, `typeof(v) === "integer"`, `v !== None`, `v is Circle`)
@@ -78,6 +79,7 @@ struct NarrowRec { // a narrowing that was applied to a plain name: checked when
 	std::string name;
 	int line, col;
 	bool global, refParam;
+	bool byStore = false;
 };
 
 struct AsRef {
@@ -172,6 +174,9 @@ struct StrictTc {
 	bool alwaysReturns(const std::vector<Stmt *> &body);
 	bool alwaysLeaves(Stmt *s, bool isLast);
 	void narrowFor(Expr *cond, std::map<std::string, TypeP> &pos, std::map<std::string, TypeP> &neg);
+	void narrowStore(const std::string &n, int line, int col, TypeP declared, TypeP vt);
+	bool assignsWithin(std::vector<Stmt *> &body, const std::string &n, TypeP nt);
+	bool endsWithValue(std::vector<Stmt *> &body, const std::string &n);
 	void applyNarrow(const std::map<std::string, TypeP> &m);
 	// ---- S18 narrowing (strict_narrow.cpp)
 	std::vector<NarrowRec> pendingNarrow;
@@ -199,6 +204,8 @@ struct StrictTc {
 	TypeP index(IndexExpr *e);
 	TypeP slice(IndexExpr *e, TypeP base);
 	TypeP get(GetExpr *g);
+	TypeP rowAsValue(const std::string &scope, const std::string &name, TypeP expected);
+	TypeP getExpected = nullptr;
 	TypeP lambda(LambdaExpr *l, TypeP expected);
 	TypeP call(CallExpr *c, TypeP expected);
 	TypeP methodCall(MethodCallExpr *m, TypeP expected);

@@ -1,0 +1,6 @@
+#mode=strict define function main() -> None: {
+   let p : str = "  pad  "
+   println("[" + p.strip(" \t\n", false) + "]")
+   println("[" + p.lstrip(" ", false) + "]", "[" + p.rstrip(" ", false) + "]")
+   println("xxhixx".strip("x", false), "<<a>>".lstrip("<", false), "<<a>>".rstrip(">", false))
+}

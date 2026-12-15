@@ -1,0 +1,10 @@
+#mode=strict define function main() -> None: {
+   let e : IndexError = IndexError("made by hand")
+   println(e.message, e.code)
+   println(e.line, e.col)
+   try: {
+      throw e
+   } catch IndexError as caught do: {
+      println(caught.line, caught.col)
+   }
+}

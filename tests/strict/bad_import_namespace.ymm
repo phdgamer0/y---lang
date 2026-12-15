@@ -1,0 +1,8 @@
+#mode=strict
+~ a namespace call is checked like any call: wrong argument type, unknown name
+import "mod_strict.ymm"
+
+define function main() -> None: {
+   println(mod_strict.bump("one"))
+   println(mod_strict.nothing(1))
+}

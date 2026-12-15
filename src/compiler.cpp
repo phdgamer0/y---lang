@@ -7,6 +7,11 @@
 #include "ylang/diagnostics.hpp"
 #include "ylang/type_test.hpp"
 #include "ylang/fixed.hpp"
+#include "ylang/lexer.hpp"
+#include "ylang/parser.hpp"
+#include <filesystem>
+#include <fstream>
+#include <sstream>
 
 // an operand count is one byte in the bytecode; refuse instead of wrapping modulo 256
 static uint8_t countByte(size_t n, int line, int col) {
@@ -293,6 +298,36 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 					// If we can't statically find the module, just register the symbols so they don't throw NameError.
 					for (const auto &sym : imp->symbols) {
 						interp->env->set(sym, Value::NoType(), false);
+					}
+					// `import * from "file.ymm"`: the top-level names of that file (read once, only for -c)
+					if (imp->symbols.size() == 1 && imp->symbols[0] == "*" && imp->libName.size() > 4 && imp->libName.compare(imp->libName.size() - 4, 4, ".ymm") == 0) {
+						namespace fs = std::filesystem;
+						fs::path fp(imp->libName);
+						std::error_code ec;
+						if (!fs::exists(fp, ec) && fp.is_relative() && !lexSourcePath.empty())
+							fp = fs::path(lexSourcePath).parent_path() / fp;
+						std::ifstream in(fp, std::ios::binary);
+						if (in) {
+							std::stringstream ss;
+							ss << in.rdbuf();
+							auto savedErrors = lexErrors;
+							try {
+								PragmaInfo pragma = scanPragma(ss.str());
+								auto tokens = tokenize(pragma.cleaned);
+								Parser parser(tokens);
+								while (!parser.isAtEnd())
+									if (Stmt *st = parser.parseStmtRecovering()) {
+										if (st->type == StmtType::FUNC)
+											interp->env->set(static_cast<FuncStmt *>(st)->name, Value::NoType(), false);
+										else if (st->type == StmtType::CLASS)
+											interp->env->set(static_cast<ClassStmt *>(st)->name, Value::NoType(), false);
+										else if (st->type == StmtType::LET)
+											interp->env->set(static_cast<LetStmt *>(st)->name, Value::NoType(), false);
+									}
+							} catch (...) {
+							}
+							lexErrors = savedErrors;
+						}
 					}
 				}
 			}

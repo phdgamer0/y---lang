@@ -1,0 +1,12 @@
+#mode=strict define function big(x: int) -> bool: {
+    return x > 2
+}
+define function main() -> None: {
+    let names : list[str] = ["ann", "bob", "cy"]
+    for t in enumerate(names) do: println(t[0], t[1])
+    for t in zip(names, [31, 25, 40]) do: println(t)
+    for t in names.enumerate(1) do: println(t)
+    println([1, 2, 3].any(big), [1, 2, 3].all(big), [1, 2, 3].find_index(big))
+    println(any([0, 0]), all([1, 1]), sorted([3, 1, 2]), reversed([1, 2, 3]))
+    for w in [1, 2, 3, 4].windows(2) do: println(w)
+}

@@ -1,0 +1,6 @@
+#mode=strict import shout from "sub/util.ymm"
+import "sub/util.ymm"
+
+define function main() -> None: {
+   println(shout("hi"), util.shout("yo"))
+}

@@ -291,8 +291,9 @@ void StrictTc::finishNarrowing(FuncStmt *f) {
 			continue;
 		if (!done.insert(r.name + ":" + std::to_string(r.line) + ":" + std::to_string(r.col)).second)
 			continue;
+		std::string by = r.byStore ? "this store" : "this test";
 		std::string why = r.global ? "it is a global, any function can change it" : r.refParam ? "it is a reference parameter, its owner can change it" : "a reference to it is taken in this function (`@" + r.name + "`)";
-		err("unsafe-narrowing", "'" + r.name + "' cannot be narrowed by this test: " + why + ", so its type could change behind the test", r.line, r.col, r.name, "not a stable name")
+		err("unsafe-narrowing", "'" + r.name + "' cannot be narrowed by " + by + ": " + why + ", so its type could change behind the test", r.line, r.col, r.name, "not a stable name")
 			.helps.push_back("bind the checked value with `as`: `if " + r.name + " is int as n:` and use n inside");
 	}
 	for (auto &r : asRefAll)

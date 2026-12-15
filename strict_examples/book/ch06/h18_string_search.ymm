@@ -1,0 +1,9 @@
+#mode=strict define function main() -> None: {
+   let s : str = "Hello, World"
+   println(s.starts_with("Hell"), s.startswith("x"), s.ends_with("ld"), s.contains("lo, W"))
+   println(s.find("o"), s.find("o", 5), s.find("zz"), s.rfind("o"))
+   println(s.before(","), s.after(","), s.between("H", "o"), s.before("zz"))
+   println(s.partition(", "), s.rpartition("o"), s.split_at(5), s.common_prefix("Help"), s.levenshtein("Help"))
+   println("12".isdigit(), "  ".isspace(), "-1.5".isnumeric(), "A man, a plan".is_palindrome(), "Ab".is_upper())
+   println(s)
+}

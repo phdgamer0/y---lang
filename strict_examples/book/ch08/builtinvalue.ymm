@@ -1,0 +1,9 @@
+#mode=strict define function each(const f: function[(str) -> None], const items: list[str]) -> None: {
+   for const it in items do: { f(it) }
+}
+
+define function main() -> None: {
+   each(println, ["a", "b", "c"])
+   let const p: function[(str) -> None] = println
+   p("through a variable")
+}

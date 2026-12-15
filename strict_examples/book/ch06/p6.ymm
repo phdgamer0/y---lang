@@ -1,0 +1,22 @@
+#mode=strict define function main() -> None: {
+   let a := 1...5
+   let b := 1..5
+   let c := 0...10..2
+   let d := 10...0..-3
+   let e := 0.0...1.0..0.25
+   let f := ..4
+   println(a, b, c, d, e, f)
+   println(list(a), list(b), list(c), list(d), list(e), list(f))
+   println(length(a), length(b), length(c), length(d), length(e))
+   println(a.min(), a.max(), a.step(), d.min(), d.max(), d.step())
+   println(a[0], a[2], b[3])
+   let r := a.reverse(false)
+   println(r, a)
+   a.reverse()
+   println(a)
+   println(sum(a), sum([1,2]))
+   println(list(5...1))
+   println(length(5...1))
+   for i in 1..4 do: { println(i) }
+   println(list(1...5..-1))
+}

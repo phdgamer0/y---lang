@@ -1,0 +1,15 @@
+error[S0017 type-mismatch]: cannot call 'bump': argument 1 ('n') is str but the parameter is int
+ --> bad_import_namespace.Y:6:22
+  |
+6 |    println(mod_strict.bump("one"))
+  |                      ^
+  = help: the definition is bump(n: int) -> int
+
+error[S0020 no-such-member]: the module "mod_strict.Y" has no function or class 'nothing'
+ --> bad_import_namespace.Y:7:23
+  |
+7 |    println(mod_strict.nothing(1))
+  |                       ^^^^^^^ unknown
+
+error: could not compile bad_import_namespace.Y (2 errors)
+rc=1

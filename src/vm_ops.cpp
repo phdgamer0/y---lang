@@ -491,6 +491,8 @@ bool coerceToType(Value &v, ValueType want) {
 		v = Value::Int(v.bVal ? 1 : 0);
 	else if (want == ValueType::BIGINT && v.type == ValueType::INT)
 		v = Value::BigInt(v.asInt());
+	else if (want == ValueType::FUNCTION && v.type == ValueType::NATIVE_FUNCTION)
+		return true; // a built-in passed where `function[...]` is declared (`each(println, xs)`), as `let f: function[...] = println` already allows
 	else
 		return false;
 	return true;

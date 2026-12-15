@@ -1,0 +1,10 @@
+#mode=strict define function main() -> None: {
+    let xs : list[int] = [1, 2, 3]
+    for i, x in enumerate(xs) do: {
+        println(i, x)
+    }
+    let a, b = (4, 5)
+    println(a + b)
+    println(xs.map(abs))
+    println([[i] for i in 0..2])
+}

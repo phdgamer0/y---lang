@@ -1,0 +1,6 @@
+#mode=strict define function main() -> None: {
+   println("dcba".sort(false, false), "dcba".sort(true, false))
+   println("abc".reverse(false))
+   let word : str = "level"
+   println(word.reverse(false) === word)
+}

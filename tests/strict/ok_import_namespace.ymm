@@ -1,0 +1,10 @@
+#mode=strict
+~ `import "file.ymm"` makes a namespace: calls, classes, constants
+import "mod_geometry.ymm"
+import "mod_strict.ymm"
+
+define function main() -> None: {
+   println(mod_strict.bump(1), mod_strict["BASE"])
+   let r := mod_geometry.Rect(3.0, 4.0)
+   println(r.area(), mod_geometry["UNIT"])
+}

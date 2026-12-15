@@ -1,0 +1,5 @@
+#mode=strict import "geometry.ymm"
+define function main() -> None: {
+   let g := geometry
+   println(g.area(3, 4))
+}

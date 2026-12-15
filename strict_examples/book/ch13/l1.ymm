@@ -1,0 +1,6 @@
+#mode=strict import "geometry.ymm"
+define function main() -> None: {
+   let p := geometry.Point(3, 4)
+   println(p.x, p.y)
+   println(p.norm())
+}

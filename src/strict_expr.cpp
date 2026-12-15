@@ -202,6 +202,8 @@ TypeP StrictTc::exprInner(Expr *e, TypeP expected) {
 			default: break;
 			}
 			if (vi->type && vi->type->k == TK::Any && vi->type->name == "@fn") {
+				if (TypeP ft = rowAsValue("@" + vi->module, v->name, expected))
+					return ft;
 				err("unsupported-in-strict", "the library function '" + v->name + "' cannot be used as a value: call it", e->line, e->col, v->name, "library function");
 				return tInvalid();
 			}
@@ -209,6 +211,8 @@ TypeP StrictTc::exprInner(Expr *e, TypeP expected) {
 		}
 		// built-in function used as a value
 		if (!strictRows("", v->name).empty()) {
+			if (TypeP ft = rowAsValue("", v->name, expected))
+				return ft;
 			err("unsupported-in-strict", "the built-in function '" + v->name + "' cannot be used as a value in a strict file: call it", e->line, e->col, v->name, "built-in");
 			return tInvalid();
 		}
@@ -290,7 +294,10 @@ TypeP StrictTc::exprInner(Expr *e, TypeP expected) {
 	}
 	case ExprType::INDEX: return index(static_cast<IndexExpr *>(e));
 	case ExprType::SLICE: return tInvalid(); // only inside an IndexExpr
-	case ExprType::GET: return get(static_cast<GetExpr *>(e));
+	case ExprType::GET: {
+		getExpected = expected;
+		return get(static_cast<GetExpr *>(e));
+	}
 	case ExprType::BINARY: return binary(static_cast<BinExpr *>(e), expected);
 	case ExprType::INC_DEC: {
 		auto *i = static_cast<IncDecExpr *>(e);
@@ -637,6 +644,25 @@ TypeP StrictTc::index(IndexExpr *e) {
 		if (idx->k != TK::Invalid && !strictAssignable(idx, base->args[0]))
 			mismatch("use this key on a " + base->str(), idx, base->args[0], e->index);
 		return base->args[1];
+	case TK::Module: {
+		auto mit = base->name.compare(0, 5, "file:") == 0 ? modules.find(base->name.substr(5)) : modules.end();
+		if (mit == modules.end() || !mit->second || !e->index || e->index->type != ExprType::STRING) {
+			err("bad-subscript", "a module can only be indexed by a string literal naming one of its names", e->line, e->col, "", base->str());
+			return tInvalid();
+		}
+		const std::string &key = static_cast<StringExpr *>(e->index)->val;
+		auto &mod = mit->second;
+		if (mod->globals.count(key))
+			return mod->globals[key];
+		if (mod->funcs.count(key) && mod->funcs[key].size() == 1)
+			return mod->funcs[key][0]->type;
+		if (mod->classes.count(key)) {
+			classes[key] = mod->classes[key];
+			return tClassObj(key);
+		}
+		err("no-such-member", "the module \"" + base->name.substr(5) + "\" has no name '" + key + "' with a strict type", e->index->line, e->index->col, key, "unknown");
+		return tInvalid();
+	}
 	case TK::Class: {
 		auto *ms = findMethods(base->name, "__at__");
 		if (!ms) {
@@ -660,17 +686,73 @@ TypeP StrictTc::index(IndexExpr *e) {
 	}
 }
 
+// a built-in or library function used as a value: its signature row that fits the function type the context wants (`function[(int) -> int]` takes `abs`)
+TypeP StrictTc::rowAsValue(const std::string &scope, const std::string &name, TypeP expected) {
+	std::function<bool(TypeP)> concrete = [&](TypeP t) {
+		if (!t || t->k == TK::Any || t->k == TK::Invalid)
+			return false;
+		for (TypeP a : t->args)
+			if (!concrete(a))
+				return false;
+		return !t->ret || concrete(t->ret);
+	};
+	TypeP only = nullptr;
+	int n = 0;
+	for (const SigRow *r : strictRows(scope, name)) {
+		if (r->variadic) {
+			if (expected && expected->k == TK::Func && r->params.size() == 1 && r->params[0]->k == TK::Any && r->params[0]->name.empty() && r->ret && r->ret->k == TK::None && strictAssignable(tNone(), expected->ret))
+				return tFunc(expected->args, tNone());
+			continue;
+		}
+		bool ok = r->ret && concrete(r->ret);
+		for (size_t k = 0; k < r->params.size(); k++)
+			ok = ok && !r->optional[k] && concrete(r->params[k]);
+		if (!ok)
+			continue;
+		TypeP ft = tFunc(r->params, r->ret);
+		if (expected && expected->k == TK::Func && expected->args.size() == ft->args.size() && strictAssignable(ft->ret, expected->ret)) {
+			bool fits = true;
+			for (size_t k = 0; k < ft->args.size(); k++)
+				fits = fits && strictAssignable(expected->args[k], ft->args[k]);
+			if (fits)
+				return ft;
+		}
+		n++;
+		only = ft;
+	}
+	return !expected && n == 1 ? only : nullptr;
+}
+
 TypeP StrictTc::get(GetExpr *g) {
 	TypeP ot = expr(g->object);
 	if (ot->k == TK::Invalid)
 		return ot;
+	if (ot->k == TK::Module && ot->name.compare(0, 5, "file:") == 0) {
+		auto mit = modules.find(ot->name.substr(5));
+		auto mod = mit == modules.end() ? nullptr : mit->second;
+		if (!mod)
+			return tInvalid();
+		if (mod->globals.count(g->name))
+			return mod->globals[g->name];
+		if (mod->funcs.count(g->name) && mod->funcs[g->name].size() == 1)
+			return mod->funcs[g->name][0]->type;
+		if (mod->classes.count(g->name)) {
+			classes[g->name] = mod->classes[g->name];
+			return tClassObj(g->name);
+		}
+		err("no-such-member", "the module \"" + ot->name.substr(5) + "\" has no name '" + g->name + "' with a strict type", g->line, g->col, g->name, "unknown");
+		return tInvalid();
+	}
 	if (ot->k == TK::Module) {
 		auto &consts = strictModuleConstants(ot->name);
 		auto it = consts.find(g->name);
 		if (it != consts.end())
 			return it->second;
-		if (!strictRows("@" + ot->name, g->name).empty())
+		if (!strictRows("@" + ot->name, g->name).empty()) {
+			if (TypeP ft = rowAsValue("@" + ot->name, g->name, getExpected))
+				return ft;
 			err("unsupported-in-strict", "the library function '" + ot->name + "." + g->name + "' cannot be used as a value: call it", g->line, g->col, g->name, "library function");
+		}
 		else
 			err("no-such-member", "the library '" + ot->name + "' has no '" + g->name + "' with a strict signature", g->line, g->col, g->name, "unknown");
 		return tInvalid();
@@ -715,7 +797,11 @@ TypeP StrictTc::get(GetExpr *g) {
 					.helps.push_back("declare it in the class body (`let self." + g->name + ": T = value`) or in the constructor");
 			return tInvalid();
 		}
-		if (findMethods(ot->name, g->name)) {
+		if (auto *ms = findMethods(ot->name, g->name)) {
+			std::string mw;
+			findMethods(ot->name, g->name, &mw);
+			if (ot->k == TK::Class && ms->size() == 1 && (*ms)[0]->type && accessible((*ms)[0]->access, mw))
+				return (*ms)[0]->type; // a bound method: a function value that remembers the object
 			err("unsupported-in-strict", "'" + g->name + "' is a method: it cannot be used as a value, call it with `()`", g->line, g->col, g->name, "method");
 			return tInvalid();
 		}

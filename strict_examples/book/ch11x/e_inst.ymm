@@ -1,0 +1,8 @@
+#mode=strict define function main() -> None: {
+   let e : Error = Error("plain")
+   println(e, e.code)
+   let f : Error = Error()
+   println(f)
+   println("[" + f.message + "]")
+   try: { throw Error, "root thrown" } catch Error as g do: { println(g.code, g.line) }
+}

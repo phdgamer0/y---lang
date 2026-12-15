@@ -1,0 +1,4 @@
+#mode=strict define function main() -> None: {
+switch 5: { case 1..10 do: { println("in") break }
+ default do: { println("out") break } }
+}

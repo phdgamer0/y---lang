@@ -1,8 +1,8 @@
-error[S0035 unsafe-narrowing]: 'x' cannot be narrowed by this test: a reference to it is taken in this function (`@x`), so its type could change behind the test
-  --> bad_s18_none_nn1.Y:15:9
+error[S0035 unsafe-narrowing]: 'x' cannot be narrowed by this store: a reference to it is taken in this function (`@x`), so its type could change behind the test
+  --> bad_s18_none_nn1.Y:14:8
    |
-15 |    if x is not None: {
-   |         ^^ not a stable name
+14 |    let x: Node | None = a
+   |        ^ not a stable name
    = help: bind the checked value with `as`: `if x is int as n:` and use n inside
 
 warning[W0044 never-changed]: 'y' is never changed

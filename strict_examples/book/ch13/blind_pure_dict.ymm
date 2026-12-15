@@ -1,0 +1,6 @@
+#mode=strict import "pure.ymm"
+
+define function main() -> None: {
+   println(pure.square(5))
+   println(pure.cube(3))
+}

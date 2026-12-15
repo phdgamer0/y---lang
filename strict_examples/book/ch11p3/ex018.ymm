@@ -1,0 +1,10 @@
+#mode=strict define class Twice: {
+   #public:
+      define function f(a: int) -> int: { return a }
+      define function f(b: int) -> int: { return b }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   println(1)
+}

@@ -672,6 +672,8 @@ def convert(ymm, t, src_dir=None, importers=None):
                         ty = probe(st, u)
         if ty is not None and ty[0] == "None":
             ty = None
+        if ty is not None and re.search(r"\bclass\b.*\bfunction\b", show(ty)):
+            ty = None       # a module namespace (`let g = geometry`) has a dict-like value type: let the checker infer the namespace
         if ty is None and raw == {"function"}:
             pending_fn.append(st)
             continue
@@ -817,6 +819,8 @@ def convert(ymm, t, src_dir=None, importers=None):
     at = 1 if lines and lines[0].startswith("#!") else 0
     if at == 0 and lines and (not lines[0].strip() or lines[0].lstrip().startswith("~")):
         lines[0] = "#mode=strict"       # S14: a blank or `~` first line is replaced, so that line numbers stay the same
+    elif at == 0 and lines:
+        lines[0] = "#mode=strict " + lines[0]       # code on line 1: the pragma goes in front of it on the same line (line numbers stay)
     else:
         lines.insert(at, "#mode=strict")
     text = "\n".join(lines)
