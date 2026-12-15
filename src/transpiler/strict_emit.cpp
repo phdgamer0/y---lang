@@ -7955,6 +7955,10 @@ Em Emitter::callExpr(CallExpr *c) {
 				return Em{"ys::range_list(" + A + ", " + B + ", " + S + ", false, " + where + ", true)", K::LI};
 			}
 		}
+		if (n == "list" && c->args.size() == 1 && (c->modes.empty() || c->modes[0] == CopyMode::SHALLOW) && c->args[0]->sty && c->sty && kindOf(c->args[0]->sty) == K::G && kindOf(c->sty) == K::G && cppT(c->args[0]->sty) == cppT(c->sty)) { // list(x) of a list of lists: a new list that shares the elements, as in the VM (the bridge below copies them)
+			Em a0 = ex(c->args[0]);
+			if (a0.k == K::G) return Em{"(" + a0.c + ")", K::G, false, c->sty};
+		}
 		bool atArg = c->args.size() == 1 && c->modes.size() == 1 && c->modes[0] == CopyMode::REF && c->args[0]->type == ExprType::VAR;
 		if (atArg && n == "typeof") return Em{"std::string(\"Reference\")", K::S}; // S24: probed: `typeof(@x)` is "Reference" for any variable
 		if (atArg && n == "isLocked") return Em{"false", K::B}; // a reference is not a locked variable

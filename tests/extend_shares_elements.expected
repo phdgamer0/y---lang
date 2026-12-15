@@ -1,0 +1,37 @@
+warning[W0044 never-changed]: 'b' is never changed
+  --> extend_shares_elements.Y:12:8
+   |
+12 |    let b = a + [[3]]
+   |        ^ only read
+   = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const b`
+12 ~    let const b = a + [[3]]
+
+warning[W0044 never-changed]: 'c' is never changed
+  --> extend_shares_elements.Y:15:8
+   |
+15 |    let c = a[0:2]
+   |        ^ only read
+   = help: a variable that is only read can be `let const c = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const c`
+15 ~    let const c = a[0:2]
+
+warning[W0044 never-changed]: 'f' is never changed
+  --> extend_shares_elements.Y:28:8
+   |
+28 |    let f = list(a)
+   |        ^ only read
+   = help: a variable that is only read can be `let const f = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const f`
+28 ~    let const f = list(a)
+
+warning: extend_shares_elements.Y (3 warnings)
+[[1, 9], [2], [1, 9], [2]]
+[[7], [5, 8]] [[5, 8]]
+[[1, 4], [2]] [[1, 4], [2], [3]]
+[[1, 4], [2, 6]] [[1, 4], [2, 6]]
+["q", "y"] ["z", "x", "y"]
+[[1, 2], [1]]
+[[1, 4, 5], [2, 6]] [[1, 4, 5], [2, 6]]
+Program finished successfully in X seconds with code 0
+rc=0

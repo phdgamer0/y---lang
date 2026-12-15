@@ -1,0 +1,31 @@
+define function main(): {
+   let q = [[1], [2]]
+   q.extend(q)
+   q[0].append(9)
+   println(q)
+   let w = [[5]]
+   let r = [[7]]
+   r.extend(w)
+   w[0].append(8)
+   println(r, w)
+   let a = [[1], [2]]
+   let b = a + [[3]]
+   a[0].append(4)
+   println(a, b)
+   let c = a[0:2]
+   a[1].append(6)
+   println(a, c)
+   let ss = ["x", "y"]
+   let tt = ["z"]
+   tt.extend(ss)
+   ss[0] = "q"
+   println(ss, tt)
+   let d = [[1]] * 2
+   d[0].append(2)
+   println(d)
+   let e = [[0]]
+   e.extend([[1]])
+   let f = list(a)
+   a[0].append(5)
+   println(f, a)
+}
