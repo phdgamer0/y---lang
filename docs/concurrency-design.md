@@ -156,6 +156,117 @@ Limits: CPU-heavy VM code stays slower than compiled Go or Rust (the speed claim
 
 Proof: the research report's benchmark plan (section 11) against Go, Tokio, std::thread and a C++ pool on the same machine: 1M tiny tasks, 100k idle tasks (RSS), channel ping-pong, mutex and atomic contention, parallel loops, an HTTP echo server. Results published as measured, losses included.
 
+## 5.8 Discussion notes (2026-12-15/16, from the owner conversation)
+
+### Comparison of the two input documents
+
+Agree: library types for Thread/Mutex/RwLock/Atomic/Channel/task groups; `spawn` = lightweight task, `Thread.start` = OS thread; worker pool with local queues, work stealing and a blocking pool; ARC does not make sharing safe; values are immutable-shared, owned-and-moved, or synchronised; strict = compile-time checks, dynamic = runtime checks, FFI = explicit unsafe boundary; cooperative cancellation; near-identical benchmark plans.
+
+Differ:
+
+| Topic | Owner's findings doc | Research report (and this draft) |
+|---|---|---|
+| async/await | keywords, futures | none; blocking calls suspend the task (no colouring) |
+| keywords | spawn, async, await, yield | spawn only |
+| native suspension | stackless state machines / C++20 coroutines | stackful v1 (small pooled stacks, asm switch); stackless later behind the same interface; C++20 needs a standard bump |
+| mutex API | `with_lock(value => ...)` | `Mutex[T]` owns data; guard is an `@` reference dying at scope exit |
+| sharing model | Send/Sync-style capabilities | task-private object graphs; cross by move, freeze or sync types; `@` never crosses `spawn` |
+| deadlocks | open | detected with a wait-for graph, not claimed prevented |
+| roadmap order | threads, scheduler, async, safety | per-task VM state split and safety first |
+
+Repo conflicts the report found: the VM value stack never moves (`@` points into it), so each task needs its own fixed-address stack; `VM::run()` re-enters for `__copy__`, destructors, comparators (blocking inside pins the worker); module globals and per-thread caches; `@` references are task-local by construction; native refcount policy is a compile-time type (`_S_single`), so shared frozen data needs a separate atomic pointer type.
+
+### Memory safety: C/C++ holes and where y-- stands
+
+| Bug in C/C++ | Go | Rust | y-- |
+|---|---|---|---|
+| use after free, dangling pointer | GC | borrow checker | refcounts; dead `@` raises ReferenceError |
+| dangling ref into a reallocated vector | GC | borrow checker | dead-ref generation check (D104, D111) |
+| double free | GC | ownership | refcounts |
+| out-of-bounds | checked | checked | always checked, `--release` too |
+| uninitialised memory | zero values | compile error | `let` needs a value |
+| null dereference | panic | Option | `T \| None` + narrowing; runtime error in dynamic mode |
+| signed overflow UB | wraps | panic debug / wrap release | OverflowError or bigint promotion |
+| type confusion | mostly prevented | prevented | tagged values, no unchecked casts |
+| stack overflow | stack grows | crash | RecursionError in VM and native (D104) |
+| leaks | GC | Rc cycles leak | VM collects cycles; native cycle collector planned (owner 2026-12-16) |
+
+### Threading bugs
+
+| Bug | C/C++ | Go | Rust | y-- plan |
+|---|---|---|---|---|
+| data race | UB | possible (`-race` detects, slow) | compile error | impossible: only sync types or frozen values shared; strict at compile time, dynamic at `spawn` |
+| logic race (check-then-act) | possible | possible | possible | possible (no language prevents it) |
+| forgotten unlock | possible | `defer` | RAII | guard is an `@` ref, unlocked at scope exit |
+| use after unlock | possible | possible | lifetimes | guard dead, ReferenceError |
+| guard leaving its thread | possible | possible | `!Send` | guard can not be captured or stored |
+| deadlock | possible | detected only when all goroutines block | possible | wait-for graph detects every cycle, even partial |
+| lock-order inversion | - | - | - | debug mode records lock order, warns on first inversion (lockdep-style) |
+| lost wakeup | common | channels avoid | possible | no raw condvars; Channel and `Atomic.wait/notify` |
+| memory-ordering bugs | common | sync/atomic is SC | possible with Relaxed | SC only in v1 |
+| busy wait | possible | preempted (1.14+) | stalls a Tokio worker | back-edge budget preemption |
+| task/thread leaks | possible | common | detached tasks | joined at scope exit by default |
+| cancellation corruption | pthread_cancel dangerous | manual context | drop at any `.await` | cancel only at suspension points; finally/destructors run |
+| ABA, false sharing | possible | possible | possible | inside the runtime only |
+
+Versus Go: data races prevented, not only detected; no GC pauses; but goroutine stacks are smaller and growable, ours are not. Versus Rust: same no-data-race guarantee without borrow checker, lifetimes or async colouring; costs: less sharing (no shared mutable graph without a lock; split-borrow parallelism needs a library helper) and a small runtime check at `spawn` in dynamic mode. Not guaranteed: logic races, deadlock freedom (detected), FFI internals.
+
+### Busy waits, deadlocks, fairness
+
+- Busy wait: a budget counter decremented at loop back-edges and calls (one decrement + branch; ~1-2% in tight loops, to measure); on zero the task yields. Go uses signal-based async preemption; Tokio has none. Plus `Atomic.wait(old)`/`notify()` (futex-backed) and a lint for empty loops polling an atomic.
+- Deadlock: each blocked task records what it waits on; a cycle, or all tasks blocked, raises DeadlockError with the lines of each task and lock; lockdep-style order checking in debug mode.
+- Fairness: global queue checked every 61 ticks; the run-next slot limited per round; no priorities in the first design (owner later: priorities in v1, so priority inversion must be handled - open).
+
+### Mutexes and futexes
+
+A futex is "sleep until this word changes" (Linux syscall). Uncontended mutex = one CAS in user space, no syscall. Our task Mutex never sleeps the OS thread: uncontended one CAS; contended: short spin, then the task goes into the mutex's intrusive wait list (no allocation) and the worker runs other tasks; unlock hands the lock to the next waiter. Futexes only park idle workers. Same idea as Go's sync.Mutex and Tokio's Mutex. On an OS `Thread` the same mutex falls back to a futex sleep (Windows `WaitOnAddress`, macOS `__ulock_wait`).
+
+### Weight per unit (estimates to measure, not promises)
+
+| | memory per idle unit | create | switch | notes |
+|---|---|---|---|---|
+| Rust std::thread / C++ thread | 2-8 MB virtual, ~8-16 KB resident | ~10-20 µs (clone) | µs (kernel) | tens of thousands max |
+| Go goroutine | 2 KB stack + ~400 B g | few hundred ns | tens of ns | stacks grow by copying |
+| Tokio task | future size, often hundreds of B, no stack | ~100-300 ns | return + call | smallest; async colouring |
+| y-- VM task | few hundred B + one 4 KB value-stack page | target below Go | pointer swap | fixed-address stack |
+| y-- native task v1 | 4-8 KB resident pooled stack | target ~Go | tens of ns (asm) | no stack copying |
+
+Honest: idle native y-- tasks start ~2-4x a goroutine's memory (no stack copying because native `@` points into stacks); Tokio is smaller than both. Wins: non-atomic refcounts, no per-spawn allocation, no GC pauses; levers in 5.7 (non-blocking tasks on the worker stack, exact-size stacks, stackless later, per-task regions) target beating Go on memory.
+
+### Atomics
+
+`Atomic[int64]` and other fixed-width ints, `Atomic[bool]`, maybe `Atomic[float64]` via CAS; no `Atomic[bigint]`/`Atomic[list]` (compile error in strict, TypeError in dynamic). Native `std::atomic<T>`; VM an object holding `std::atomic<int64_t>`. Shared only through `@`. Operations `load store add sub exchange compare_exchange wait notify`; owner: `add`/`sub` raise OverflowError (CAS loop), `wrapping_add`/`wrapping_sub` wrap (single fetch_add). Sequentially consistent only in v1 (x86: plain loads, `xchg` stores; ARM: `ldar`/`stlr`); weaker orderings maybe later as a named argument.
+
+### Move on last use
+
+```
+let data = load_big()
+spawn<<data>>: { process(data) }   ~ plain capture = copy by rule
+println("done")                     ~ data never read again: the object is handed over, not copied
+```
+
+Not about destructors: only one object exists; its destructor runs once when the task drops it. Observable difference: a `__copy__` hook does not run on a move. Falls back to a copy when another reference exists (`let @r = data`) or the variable is used later (including the next loop iteration). Owner: automatic.
+
+### How close can strict native get to C, Rust, Go
+
+Two separate parts: (1) runtime overhead (spawn, switch, channels, mutexes) - our own C++ runtime, parity with Go/Tokio realistic, better memory per task plausible, far better than pthreads for many small tasks; (2) code speed inside a task = single-thread strict native speed. Measured vs hand-written C++ at -O3 (D115, re-measured after every native merge):
+
+| program | time | instructions | top cost |
+|---|---|---|---|
+| state_machine (int loop) | 1.09x | 1.60x | loop, start-up |
+| particles (float loop) | 1.19x | 1.93x | loop, start-up |
+| method_calls | 1.25x | 2.16x | overflow check on `self.n += k` |
+| object_tree | 1.62x | 2.50x | shared_ptr count loads |
+| linked_list | 2.86x | 2.98x | count load per `cur = cur.next`, recursive destructor |
+
+Reference points: Rust ~C; Go typically 1.2-2x C. So: numeric code already C/Rust-class and faster than Go; object-heavy code behind. Fixes: refcount elision for handles that never escape, overflow-check elision on provable ranges, per-task regions. Overflow checking is y--'s safety cost; hot code can opt out with fixed-width types and `wrapping_*`.
+
+| vs | concurrency overhead | numeric code | object-heavy (today -> target) |
+|---|---|---|---|
+| C + pthreads | much better for many small tasks | ~equal | 1.6-2.9x -> 1.5-2x |
+| Rust std::thread / Tokio | ~equal, better memory per task | ~equal | slower -> ~1.5x |
+| Go | ~equal or better, no GC pauses | faster | slower -> ~equal |
+
 ## 6. Known hard parts
 
 1. `VM::run()` is re-entered for `__copy__`, destructors, comparators and library callbacks. A task blocked inside one can not be suspended by swapping VM state: the worker is pinned and the scheduler starts a spare worker.
