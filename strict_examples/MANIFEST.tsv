@@ -476,7 +476,7 @@ book/ch01/p7/b80.ymm	dynamic-by-purpose	no	the program calls with the wrong argu
 book/ch01/p7/b81.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: the built-in 'println' does not take named arguments in a strict file (the original ends with E0022 UnknownArgumentError)
 book/ch01/p7/b82.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: the built-in 'print' does not take named arguments in a strict file (the original ends with E0022 UnknownArgumentError)
 book/ch01/p7/b83.ymm	strict	yes	
-book/ch01/p7/b84.ymm	strict	no	indexing a range that is not a const int range at 4:14
+book/ch01/p7/b84.ymm	strict	yes	
 book/ch01/p7/b85.ymm	strict	yes	
 book/ch01/p7/b86.ymm	strict	yes	
 book/ch01/p7/b87.ymm	strict	yes	
@@ -1002,7 +1002,7 @@ book/ch05/ex/hook_clone_in_list.ymm	strict	yes
 book/ch05/ex/hook_clone_nested.ymm	strict	yes	
 book/ch05/ex/hook_copy.ymm	strict	yes	
 book/ch05/ex/hook_copy_param.ymm	strict	yes	
-book/ch05/ex/hook_ref.ymm	strict	no	magic method __ref__ at 5:7
+book/ch05/ex/hook_ref.ymm	strict	yes	
 book/ch05/ex/instance_shared.ymm	strict	yes	
 book/ch05/ex/inventory.ymm	strict	yes	
 book/ch05/ex/list_of_const.ymm	strict	yes	
@@ -1123,7 +1123,7 @@ book/ch05/p08.ymm	strict	yes
 book/ch05/p09.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0029 OwnershipError too (Cannot take reference of non-lvalue (only variables, list/dict elements and prop)
 book/ch05/p10.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'v' of '__construct__' has no type [the traced run saw: int, list[int]]
 book/ch05/p11.ymm	strict	no	a list variable put in a tuple that the function also changes (the VM shares the list) at 14:38
-book/ch05/p12.ymm	strict	no	magic method __ref__ at 7:7
+book/ch05/p12.ymm	strict	no	__copy__ outside the matched shapes: an object with the hook passed to a parameter that is variadic, `@` or `$` at 22:6
 book/ch05/p13.ymm	strict	yes	
 book/ch05/p4/a01.ymm	strict	yes	
 book/ch05/p4/a02.ymm	strict	yes	
@@ -2697,8 +2697,8 @@ book/ch10/ovl9.ymm	strict	no	parameter type <error> at 9:1
 book/ch10/pr1.ymm	strict	yes	
 book/ch10/priv1.ymm	dynamic-by-purpose	no	the program touches a private member: 'SECRET' is private in class 'K' (the original catches an error and prints it)
 book/ch10/propover.ymm	failed	no	checker: error[S0027 no-signature]: the reflection value '__parents__' has no static type (its length or its value types depend on run-time values)
-book/ch10/ref1.ymm	strict	no	magic method __ref__ at 5:7
-book/ch10/ref2.ymm	strict	no	magic method __ref__ at 5:7
+book/ch10/ref1.ymm	strict	yes	
+book/ch10/ref2.ymm	strict	no	__ref__ that may return another object (only `return self` is native) at 5:41
 book/ch10/ref3.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'o' of 'reset' has no type [the traced run saw: Hooked, Plain]
 book/ch10/refl1.ymm	strict	no	field of type dict[str, list[str]] at 21:36
 book/ch10/refl10.ymm	dynamic-by-purpose	no	the program uses a member that does not exist: a int has no field '__parents__' (the original catches an error and prints it)
@@ -3751,7 +3751,7 @@ book/ch15/p7/d/c18.ymm	failed	no	checker: error[S0023 cannot-infer-type]: 'x' wo
 book/ch15/p7/d/c19.ymm	strict	yes	
 book/ch15/p7/d/c20.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected expression after 'skip')
 book/ch15/p7/d/c21.ymm	strict	yes	
-book/ch15/p7/d/c22.ymm	strict	no	indexing a range that is not a const int range at 4:25
+book/ch15/p7/d/c22.ymm	strict	yes	
 book/ch15/p7/d/c23.ymm	strict	yes	
 book/ch15/p7/d/c24.ymm	strict	yes	
 book/ch15/p7/d/c25.ymm	failed	no	checker: error[S0005 missing-return-type]: 'lambda' has no return type [the traced run never reached it]

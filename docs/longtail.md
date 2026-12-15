@@ -76,7 +76,7 @@ Perf (`perf stat -e instructions:u`, VM, vs the main checkout's binary): fib_unt
 |---|---|---|
 | 1 | strict native `bytes` typed representation | left (see below) |
 | 2 | native `T \| bigint` widening unions | left (see below) |
-| 3 | native `__ref__` | left (see below) |
+| 3 | native `__ref__` | narrow subset done: a hook whose every `return` is `self`, at `let r = @x` and call statements; the rest still refused |
 | 4a | native `__inspect__` | done |
 | 4b | native `__delete__` (`delete obj[k]`) | done |
 | 4c | non-trivial `__traverse__` | left |
@@ -105,9 +105,11 @@ Perf (`perf stat -e instructions:u`, VM, vs the main checkout's binary): fib_unt
 * **1 bytes**: unchanged. A bytes value is still the VM's `BytesObject` in a `ys::V`; reads, slices, `+`, `*`, comparisons and methods that return a value are native, and every store / in-place method is refused. A typed
   representation needs a new `K` next to `K::VC` (copy on every bind, `@` = C++ reference, containers of bytes, `for b in bytes`) at about 50 emitter sites. No manifest row needs it.
 * **2 `T | bigint`**: needs a union kind with the fixed kinds plus `ys::I` and the VM's widening on every operator; quickest route is the boxed `ys::V` through `ys::binop`. No manifest row needs it. Not started.
-* **3 `__ref__`**: the narrow subset that is sound is "every `return` of the hook (and of the hooks up the chain) is `self`": `@x` then is the plain reference plus the hook's side effects (which run at every `@x`: `let r = @x`, `f(@x)`,
-  `@x` as a method argument). It needs the hook call emitted at each of those sites in the alias / reference-argument paths of the emitter (`aliasLet`, the call argument code, the loop forms); not done. A hook that returns another object needs a run-time
-  choice between a C++ reference and a value (boxed reference form). 4 manifest rows (`ch05/p12`, `ch05/ex/hook_ref`, `ch10/ref1`, `ch10/ref2`; ref2 returns a new object).
+* **3 `__ref__`**: done for the sound subset: every `return` of the hook (and of the hooks up the chain) is `self`, so `@x` is the plain reference plus the hook's side effects. The hook is called before the statement for
+  `let r = @x`, `f(@x, pure args)` and `o.m(@x, pure args)` (`tests/strict/native/ref_hook_self`; `checkRefHooks`, `refHookStmts` in `strict_emit.cpp`). `@x` of such an object anywhere else (inside an expression, a condition, with effectful
+  sibling arguments, `@self`, a field) and a hook that can return another object (`ch10/ref2`) are refused (`tests/strict/refused/ref_hook_in_expr`, `ref_hook_other`). The general case needs a run-time choice between a C++ reference and a
+  value (a boxed reference form). Found on the way (not changed): a derived-class variable passed to an `@p: Base` parameter is a C++ compile error (`sp<Base>&` bound to a `sp<Derived>`), not a refusal.
+  Note: `scripts/transpile_check.py` files every non-passing program that mentions `__copy__` / `__ref__` as `by_nature`, which hides a real failure; check `--json` for the detail when a hook test is not `pass`.
 * **4c `__traverse__`**: non-trivial bodies unchanged (refused).
 * **5c `set[list]` / `set[Box]`**: unchanged: needs a set of shared cells with the VM's hash and equality.
 * **6b function values with `@` / variadic parameters**: the `Fn<R(A...)>` type does not record which parameters are references, and a call through a function value decides at the call site (`b(v)` copies, `b(@v)` binds). Plan: a second callable `std::function<R(A*...)>`
@@ -117,4 +119,4 @@ Perf (`perf stat -e instructions:u`, VM, vs the main checkout's binary): fib_unt
 ## VM / native divergences found by the memory audit (no owner answer yet, behaviour untouched)
 
 * `extend` with a list of lists: native copies the inner lists, the VM shares them (the VM's objects are the same ones after `a.extend(b)`).
-* `upper()` / `lower()` on a string that is not valid UTF-8: native and VM can differ (the VM goes byte by byte through the C locale tables, native uses its own conversion).
+* `upper()` / `lower()` on a string that is not valid UTF-8: native and VM can differ (noted by the audit, not re-probed here).
