@@ -20,7 +20,7 @@ book/ch01/fx.ymm	dynamic-by-purpose	no	the program uses a name that is not defin
 book/ch01/hello.ymm	strict	yes	
 book/ch01/hello2.ymm	strict	yes	
 book/ch01/hs.ymm	strict	yes	
-book/ch01/imp_main.ymm	strict	no	unresolved method call at 3:19
+book/ch01/imp_main.ymm	strict	yes	
 book/ch01/imp_mod.ymm	strict	yes	
 book/ch01/inp.ymm	strict	yes	
 book/ch01/lap1.ymm	strict	yes	
@@ -581,9 +581,9 @@ book/ch02/lint2fix.ymm	strict	yes
 book/ch02/lock_big.ymm	strict	yes	
 book/ch02/lock_big2.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'type' is not defined (the original ends with E0017 TypeError)
 book/ch02/macro.ymm	strict	yes	
-book/ch02/modglobals1.ymm	strict	no	unresolved method call at 11:19
+book/ch02/modglobals1.ymm	strict	yes	
 book/ch02/modglobals2.ymm	strict	yes	
-book/ch02/modtwice.ymm	strict	no	unresolved method call at 5:11
+book/ch02/modtwice.ymm	strict	yes	
 book/ch02/neg.ymm	strict	yes	
 book/ch02/nested2.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with nested-function-clash too (nested function 'speak' has the same name as a global function)
 book/ch02/nested_scope.ymm	strict	no	call of a nested function outside its function or before its definition (the VM raises NameError) at 3:4
@@ -2501,7 +2501,7 @@ book/ch09/ex114.ymm	strict	no	variable type tuple[Box, int] at 15:4
 book/ch09/ex115.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'kind' of 'count_kind' has no type [the traced run saw: class]
 book/ch09/ex116.ymm	failed	no	checker: error[S0027 no-signature]: the reflection value '__parents__' has no static type (its length or its value types depend on run-time values)
 book/ch09/ex117.ymm	failed	no	checker: error[S0027 no-signature]: the reflection value '__parents__' has no static type (its length or its value types depend on run-time values)
-book/ch09/ex119.ymm	strict	no	multiple inheritance at 3:1
+book/ch09/ex119.ymm	strict	yes	
 book/ch09/ex120.ymm	failed	no	checker: error[bad-mro]: class 'R': the parents' method resolution orders contradict each other (the VM raises MROError)
 book/ch09/ex121.ymm	strict	yes	
 book/ch09/ex122.ymm	failed	no	checker: error[E0008 SyntaxError]: Expected type name
@@ -2533,10 +2533,10 @@ book/ch09/ex37.ymm	failed	no	checker: error[S0020 no-such-member]: class 'Animal
 book/ch09/ex38.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: cannot call the constructor of 'Mid': '__construct__' is missing the argument 'a' (the original catches an error and prints it)
 book/ch09/ex39.ymm	strict	no	override of area with another result type at 13:7
 book/ch09/ex40.ymm	strict	yes	
-book/ch09/ex42.ymm	strict	no	multiple inheritance at 15:1
-book/ch09/ex43.ymm	strict	no	multiple inheritance at 20:1
-book/ch09/ex44.ymm	strict	no	multiple inheritance at 19:1
-book/ch09/ex45.ymm	strict	no	multiple inheritance at 15:1
+book/ch09/ex42.ymm	strict	yes	
+book/ch09/ex43.ymm	strict	yes	
+book/ch09/ex44.ymm	strict	yes	
+book/ch09/ex45.ymm	strict	no	field n redeclared in a derived class at 19:10
 book/ch09/ex47.ymm	strict	no	a class that inherits a class written later in the file (the VM refuses it) at 2:1
 book/ch09/ex48.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: cannot call 'Parent.__construct__': '__construct__' takes 1 argument, got more (the original ends with E0021 TooManyArgumentsError) [after a missing annotat
 book/ch09/ex49.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'v' is not defined (the original ends with E0013 NameError) [after a missing annotation the checker also reports it]
@@ -3200,7 +3200,7 @@ book/ch12/y09.ymm	strict	yes
 book/ch12/y10.ymm	strict	yes	
 book/ch12/y10b.ymm	failed	no	checker: error[S0025 missing-return-value]: 'f' is declared `-> int` but can reach its end without returning a value
 book/ch12/y11.ymm	strict	yes	
-book/ch12/y12.ymm	strict	no	multiple inheritance at 11:1
+book/ch12/y12.ymm	strict	yes	
 book/ch12/y13.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'inner' is not defined (the original ends with E0015 AttributeError)
 book/ch12/y14.ymm	strict	yes	
 book/ch12/y15.ymm	strict	yes	
@@ -3235,10 +3235,10 @@ book/ch13/badconst.ymm	dynamic-by-purpose	no	deliberate error test: the original
 book/ch13/badmember.ymm	library	no	'Pow' of the library 'Math' has no strict signature yet
 book/ch13/badmodule.ymm	library	no	the library 'math' has no strict signatures yet
 book/ch13/blind_named.ymm	strict	yes	
-book/ch13/blind_pure_dict.ymm	strict	no	unresolved method call at 4:16
+book/ch13/blind_pure_dict.ymm	strict	yes	
 book/ch13/blind_shadow.ymm	strict	yes	
 book/ch13/blind_sibling.ymm	strict	yes	
-book/ch13/blind_sibling_dict.ymm	strict	no	unresolved method call at 4:19
+book/ch13/blind_sibling_dict.ymm	strict	yes	
 book/ch13/blind_var.ymm	strict	yes	
 book/ch13/builtins_errors.ymm	failed	no	checker: error[S0028 overload-resolution]: no signature of 'sorted' takes (int)
 book/ch13/builtins_new.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
@@ -3261,8 +3261,8 @@ book/ch13/cycle_main.ymm	strict	no	import of even.ymm (module not available or n
 book/ch13/d1.ymm	strict	yes	
 book/ch13/d2.ymm	strict	yes	
 book/ch13/d3.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: wrong number of arguments for Time.Local: got 0 (the original ends with E0020 MissingArgumentError)
-book/ch13/dotcall.ymm	strict	no	unresolved method call at 4:20
-book/ch13/dotclass.ymm	strict	no	unresolved method call at 4:18
+book/ch13/dotcall.ymm	strict	yes	
+book/ch13/dotclass.ymm	strict	yes	
 book/ch13/e1.ymm	strict	yes	
 book/ch13/e2.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: wrong number of arguments for Regex.match: got 1 (the original catches an error and prints it)
 book/ch13/e3.ymm	strict	yes	
@@ -3306,7 +3306,7 @@ book/ch13/import_math_twice.ymm	strict	yes
 book/ch13/import_missing.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: the module "geometry.ymm" has no name 'Nope' (the original ends with E0043 InvalidImportError)
 book/ch13/import_star_file.ymm	strict	no	import of the variable counter (a copy taken at import time; only constants are native) at 1:14
 book/ch13/import_suggest.ymm	library	no	the library 'Mth' has no strict signatures yet
-book/ch13/import_twice_file.ymm	strict	no	unresolved method call at 5:29
+book/ch13/import_twice_file.ymm	strict	yes	
 book/ch13/in_list.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
 book/ch13/input_bad.ymm	strict	yes	
 book/ch13/input_basics.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: wrong number of arguments for 'input': got 2 (the original ends with E0017 TypeError)
@@ -3318,22 +3318,22 @@ book/ch13/int_lenient.ymm	strict	yes
 book/ch13/j1.ymm	strict	no	name 'geometry' at 4:12
 book/ch13/j2.ymm	strict	yes	
 book/ch13/j3.ymm	strict	no	import of the variable counter (a copy taken at import time; only constants are native) at 1:14
-book/ch13/j4.ymm	strict	no	variable type module file:geometry.ymm at 3:4
+book/ch13/j4.ymm	strict	yes	
 book/ch13/j5.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: the module "geometry.ymm" has no name 'Nope' (the original ends with E0043 InvalidImportError)
-book/ch13/j6.ymm	strict	no	library result of type function[(int, int) -> int] at 3:20
-book/ch13/k1.ymm	strict	no	unresolved method call at 3:19
+book/ch13/j6.ymm	strict	no	namespace member that is not a variable of the module at 3:20
+book/ch13/k1.ymm	strict	yes	
 book/ch13/k10.ymm	strict	yes	
 book/ch13/k2.ymm	strict	yes	
 book/ch13/k3.ymm	strict	yes	
 book/ch13/k4.ymm	strict	no	import of the variable count (a copy taken at import time; only constants are native) at 1:14
-book/ch13/k5.ymm	strict	no	unresolved method call at 4:19
+book/ch13/k5.ymm	strict	yes	
 book/ch13/k6.ymm	strict	yes	
-book/ch13/k7.ymm	strict	no	unresolved method call at 3:19
+book/ch13/k7.ymm	strict	yes	
 book/ch13/k8.ymm	strict	yes	
-book/ch13/k9.ymm	strict	no	unresolved method call at 3:16
-book/ch13/l1.ymm	strict	no	unresolved method call at 3:21
+book/ch13/k9.ymm	strict	yes	
+book/ch13/l1.ymm	strict	yes	
 book/ch13/l2.ymm	strict	yes	
-book/ch13/l3.ymm	strict	no	unresolved method call at 4:29
+book/ch13/l3.ymm	strict	yes	
 book/ch13/l4.ymm	strict	yes	
 book/ch13/l5.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'ca' is not defined (the original ends with E0042 CircularImportError)
 book/ch13/l6.ymm	library	no	the library 'pure' has no strict signatures yet
@@ -3375,7 +3375,7 @@ book/ch13/module_catch.ymm	strict	no	import of lib/bank.ymm (module not availabl
 book/ch13/module_trace.ymm	strict	no	import of lib/bank.ymm (module not available or named two files) at 2:1
 book/ch13/multistar.ymm	strict	yes	
 book/ch13/n1.ymm	strict	yes	
-book/ch13/n2.ymm	strict	no	unresolved method call at 3:18
+book/ch13/n2.ymm	strict	yes	
 book/ch13/n3.ymm	strict	yes	
 book/ch13/n4.ymm	strict	yes	
 book/ch13/n5.ymm	strict	yes	
@@ -3457,10 +3457,10 @@ book/ch13/scope_mod.ymm	strict	yes
 book/ch13/scope_mod_shadow.ymm	strict	yes	
 book/ch13/scope_named.ymm	strict	yes	
 book/ch13/scope_sibling.ymm	strict	yes	
-book/ch13/scope_snapshot.ymm	strict	no	unresolved method call at 4:11
+book/ch13/scope_snapshot.ymm	strict	no	name 'counter' at 7:12
 book/ch13/scope_starcopy.ymm	failed	no	checker: error[S0026 const-write]: cannot assign to 'count': it is const (ConstError at run time)
 book/ch13/scope_state.ymm	strict	yes	
-book/ch13/scope_two.ymm	strict	no	unresolved method call at 6:19
+book/ch13/scope_two.ymm	strict	yes	
 book/ch13/serial_fail.ymm	dynamic-by-purpose	no	deliberate TypeError / ArgumentError tests of Serial.open(5, 9600) and Serial.open(port) that the checker refuses
 book/ch13/shape.ymm	strict	yes	
 book/ch13/socket_missing.ymm	library	no	the library 'Socket' has no strict signatures yet
