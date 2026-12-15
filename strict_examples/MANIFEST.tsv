@@ -256,7 +256,7 @@ book/ch01/p5/r1.ymm	failed	no	checker: error[S0031 unsupported-in-strict]: the b
 book/ch01/p5/r2.ymm	strict	yes	
 book/ch01/p5/r3.ymm	failed	no	checker: error[S0031 unsupported-in-strict]: the built-in function 'float' cannot be used as a value in a strict file: call it
 book/ch01/p5/r4.ymm	strict	yes	
-book/ch01/p5/r5.ymm	strict	no	argument of this type for a library call at 2:44
+book/ch01/p5/r5.ymm	strict	yes	
 book/ch01/p5/s1.ymm	strict	yes	
 book/ch01/p5/s1b.ymm	strict	yes	
 book/ch01/p5/s2.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (A conditional expression needs 'else' (value if condition else other))
@@ -480,7 +480,7 @@ book/ch01/p7/b84.ymm	strict	yes
 book/ch01/p7/b85.ymm	strict	yes	
 book/ch01/p7/b86.ymm	strict	yes	
 book/ch01/p7/b87.ymm	strict	yes	
-book/ch01/p7/b88.ymm	strict	no	argument of this type for a library call at 2:57
+book/ch01/p7/b88.ymm	strict	yes	
 book/ch01/p7/b89.ymm	strict	yes	
 book/ch01/p7/b90.ymm	strict	yes	
 book/ch01/p7/b91.ymm	dynamic-by-purpose	no	the program uses a bad conversion: cannot throw a value of type int: only errors can be thrown (the original ends with E0017 TypeError)
@@ -504,7 +504,7 @@ book/ch01/p7/w.ymm	strict	yes
 book/ch01/p7/w2.ymm	strict	yes	
 book/ch01/pb.ymm	strict	yes	
 book/ch01/pl.ymm	strict	yes	
-book/ch01/probe1.ymm	strict	no	argument of this type for a library call at 5:110
+book/ch01/probe1.ymm	strict	yes	
 book/ch01/probe2.ymm	strict	yes	
 book/ch01/probe3.ymm	strict	yes	
 book/ch01/probe4.ymm	strict	yes	
@@ -672,7 +672,7 @@ book/ch03/bit6.ymm	strict	yes
 book/ch03/bit7.ymm	strict	yes	
 book/ch03/bit8.ymm	strict	yes	
 book/ch03/bit9.ymm	strict	yes	
-book/ch03/bool1.ymm	strict	no	argument of this type for a library call at 6:23
+book/ch03/bool1.ymm	strict	yes	
 book/ch03/bool2.ymm	strict	yes	
 book/ch03/bool3.ymm	strict	yes	
 book/ch03/cmp1.ymm	strict	yes	
@@ -708,7 +708,7 @@ book/ch03/fnval1.ymm	failed	no	checker: error[S0031 unsupported-in-strict]: the 
 book/ch03/fstr1.ymm	strict	yes	
 book/ch03/fstr10.ymm	strict	yes	
 book/ch03/fstr11.ymm	strict	yes	
-book/ch03/fstr12.ymm	strict	no	argument of this type for a library call at 6:26
+book/ch03/fstr12.ymm	strict	yes	
 book/ch03/fstr13.ymm	strict	yes	
 book/ch03/fstr14.ymm	failed	no	checker: error[S0022 operator-type]: '>' does not work on str and int
 book/ch03/fstr15.ymm	strict	yes	
@@ -1733,7 +1733,7 @@ book/ch06/a08_tuple_in.ymm	strict	no	method on this type at 5:13
 book/ch06/a09_length.ymm	strict	yes	
 book/ch06/b01_index.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of list[int].get() takes (int, str) on a list[int] (the original catches an error and prints it)
 book/ch06/b02_assign.ymm	strict	yes	
-book/ch06/b03_mutators.ymm	strict	no	argument of this type for a library call at 19:5
+book/ch06/b03_mutators.ymm	strict	yes	
 book/ch06/b04_extend_errors.ymm	failed	no	checker: error[S0028 overload-resolution]: no signature of list[int].extend() takes (int) on a list[int]
 book/ch06/b05_pop_remove_errors.ymm	strict	yes	
 book/ch06/b06_same_list.ymm	strict	yes	
@@ -1774,7 +1774,7 @@ book/ch06/c05_tuple_keys.ymm	strict	no	variable type dict[tuple[int, int], str] 
 book/ch06/c06_mistake_one_tuple.ymm	strict	yes	
 book/ch06/c07_mistake_assign.ymm	strict	yes	
 book/ch06/d01_set_basics.ymm	failed	no	checker: error[S0019 bad-call]: wrong number of arguments for 'set': got 5
-book/ch06/d02_set_order.ymm	strict	no	argument of this type for a library call at 4:30
+book/ch06/d02_set_order.ymm	strict	yes	
 book/ch06/d02b_set_object_copy.ymm	strict	no	variable type set[Box] at 12:4
 book/ch06/d03_set_mutation.ymm	strict	yes	
 book/ch06/d04_set_algebra.ymm	failed	no	checker: error[S0028 overload-resolution]: no signature of set[int].union() takes (list[int]) on a set[int]
@@ -1899,7 +1899,7 @@ book/ch06/p5.ymm	strict	yes
 book/ch06/p6.ymm	failed	no	checker: error[S0019 bad-call]: wrong number of arguments for range.reverse(): got 1 on a range
 book/ch06/p7.ymm	failed	no	checker: error[S0019 bad-call]: wrong number of arguments for 'sum': got 2
 book/ch06/p8.ymm	failed	no	checker: error[S0023 cannot-infer-type]: the elements of this set have different types (int and float)
-book/ch06/p9.ymm	strict	no	`and`/`or` that yields an operand of this type at 6:14
+book/ch06/p9.ymm	strict	yes	
 book/ch06/t.ymm	strict	yes	
 book/ch06/t2.ymm	strict	yes	
 book/ch06/t3.ymm	dynamic-by-purpose	no	deliberate TypeError tests: vector(1, "a") puts a str into a vector, lambdas without types
@@ -2348,7 +2348,7 @@ book/ch07/x11.ymm	dynamic-by-purpose	no	the program indexes with the wrong type:
 book/ch07/x12.ymm	dynamic-by-purpose	no	the program indexes with the wrong type: cannot loop over a value of type int (the original ends with E0017 TypeError)
 book/ch07/x13.ymm	skip	no	original times out (60 s)
 book/ch07/y1.ymm	dynamic-by-purpose	no	the program writes a const: cannot assign to 'n': it is const (ConstError at run time) (the original ends with E0027 ConstError)
-book/ch07/z1.ymm	strict	no	library result of type set[int] at 4:24
+book/ch07/z1.ymm	strict	yes	
 book/ch07/z2.ymm	strict	yes	
 book/ch07/z3.ymm	strict	yes	
 book/ch08/afterstar.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Parameter cannot follow *args.)
@@ -2720,7 +2720,7 @@ book/ch10/sup2.ymm	failed	no	checker: error[S0027 no-signature]: the reflection 
 book/ch10/table1.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'o' of '__nand__' has no type [the traced run never reached it]
 book/ch10/text3.ymm	strict	no	printing a union of objects at 0:0
 book/ch10/tostr1.ymm	strict	yes	
-book/ch10/typeof1.ymm	strict	no	argument of this type for a library call at 8:75
+book/ch10/typeof1.ymm	strict	yes	
 book/ch10/un1.ymm	strict	no	magic method __positive__ at 6:7
 book/ch10/un2.ymm	strict	yes	
 book/ch10/un3.ymm	strict	yes	
@@ -3258,8 +3258,8 @@ book/ch13/convert_big.ymm	failed	no	checker: error[S0028 overload-resolution]: n
 book/ch13/counter.ymm	strict	yes	
 book/ch13/cwd_dependent.ymm	strict	yes	
 book/ch13/cycle_main.ymm	strict	no	import of even.ymm (module not available or named two files) at 2:1
-book/ch13/d1.ymm	strict	no	library result of type dict[str, int] at 8:33
-book/ch13/d2.ymm	strict	no	library result of type dict[str, int] at 4:16
+book/ch13/d1.ymm	strict	yes	
+book/ch13/d2.ymm	strict	yes	
 book/ch13/d3.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: wrong number of arguments for Time.Local: got 0 (the original ends with E0020 MissingArgumentError)
 book/ch13/dotcall.ymm	failed	no	checker: error[S0018 unknown-name]: 'geometry' is not defined
 book/ch13/dotclass.ymm	failed	no	checker: error[S0018 unknown-name]: 'shape' is not defined
@@ -3284,9 +3284,9 @@ book/ch13/fs_append.ymm	strict	yes
 book/ch13/fs_closed.ymm	strict	yes	
 book/ch13/fs_methods.ymm	strict	yes	
 book/ch13/fs_safeopen.ymm	failed	no	checker: error[S0023 cannot-infer-type]: the type of 'f' cannot be inferred: the value is file | None
-book/ch13/fs_truncate.ymm	strict	no	argument of this type for a library call at 18:5
+book/ch13/fs_truncate.ymm	strict	yes	
 book/ch13/g1.ymm	strict	no	in-place list method on a temporary at 10:30
-book/ch13/g2.ymm	strict	no	argument of this type for a library call at 12:12
+book/ch13/g2.ymm	strict	yes	
 book/ch13/g3.ymm	strict	yes	
 book/ch13/g4.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: wrong number of arguments for Os.Exists: got 1 (the original ends with E0045 FileNotFoundError)
 book/ch13/g5.ymm	strict	yes	
@@ -3395,7 +3395,7 @@ book/ch13/o_Raylib.ymm	library	no	the library 'Raylib' has no strict signatures 
 book/ch13/o_Serial.ymm	strict	yes	
 book/ch13/o_Socket.ymm	library	no	the library 'Socket' has no strict signatures yet
 book/ch13/odd.ymm	failed	no	checker: error[S0005 missing-return-type]: 'is_odd' has no return type [the traced run never reached it]
-book/ch13/os_env.ymm	strict	no	argument of this type for a library call at 13:12
+book/ch13/os_env.ymm	strict	yes	
 book/ch13/os_errors.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: wrong number of arguments for Os.Exists: got 1 (the original catches an error and prints it)
 book/ch13/os_files.ymm	strict	no	in-place list method on a temporary at 11:30
 book/ch13/os_filesize_missing.ymm	strict	yes	
@@ -3484,10 +3484,10 @@ book/ch13/time_clock.ymm	strict	yes
 book/ch13/time_format.ymm	strict	yes	
 book/ch13/time_fraction.ymm	strict	yes	
 book/ch13/time_lenient.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of Time.Sleep takes (str) (the original catches an error and prints it)
-book/ch13/time_local.ymm	strict	no	library result of type dict[str, int] at 5:37
+book/ch13/time_local.ymm	strict	yes	
 book/ch13/time_now_length.ymm	strict	yes	
 book/ch13/twice.ymm	strict	yes	
-book/ch13/typeof_names.ymm	strict	no	argument of this type for a library call at 5:63
+book/ch13/typeof_names.ymm	strict	yes	
 book/ch13/u1.ymm	skip	no	output of the original differs between two runs (time, random or a timing line)
 book/ch13/v1.ymm	strict	yes	
 book/ch13/v2.ymm	strict	yes	
@@ -3864,7 +3864,7 @@ example programs/string_methods_edit.ymm	failed	no	checker: error[S0019 bad-call
 example programs/string_methods_query.ymm	strict	yes	
 example programs/switch_and_skip.ymm	strict	yes	
 example programs/text_table_formatter.ymm	failed	no	checker: error[S0022 operator-type]: '+' does not work on list[list[str]] and list[list[int | float | str]]
-example programs/time_module.ymm	strict	no	library result of type dict[str, int] at 33:37
+example programs/time_module.ymm	strict	no	dict method sorted_keys at 34:48
 example programs/tuples_and_sets.ymm	failed	no	checker: error[S0027 no-signature]: the method 'reversed' of tuple[int, int, int, int, int] has no strict signature yet
 example programs/variables_locks_const.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to 'x': found str, expected int (the original catches an error and prints it)
 example programs/word_frequency.ymm	strict	yes	

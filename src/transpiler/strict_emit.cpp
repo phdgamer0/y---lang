@@ -4953,6 +4953,9 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		case K::G: return "ys::vof(" + v.c + ")";
 		case K::T: return "ys::vof(" + v.c + ")";
 		case K::FN: return "ys::vfn(" + v.c + ")";
+		case K::NL: return "((void)(" + v.c + "), ys::V::none())";
+		case K::SE: if (kindOf(v.ty->args[0]) != K::I) unsup("argument of this type for a library call", line, col); return "ys::vof(ys::ssnap(" + v.c + "))"; // a set[int] as a list, in the table's order
+		case K::P: { K ik = kindOf(optInner(v.ty)); if (!(ik == K::I || ik == K::F || ik == K::B || ik == K::S)) unsup("argument of this type for a library call", line, col); return "ys::vof(" + v.c + ")"; }
 		case K::RG: return v.c;
 		case K::VC: return "(" + v.c + ").v";
 		case K::TL: return v.c;
@@ -4979,6 +4982,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		case K::NM: r.c = "ys::from<ys::Num>(" + v + ")"; break;
 		case K::U: if (isClassUnion(t)) unsup("a union of objects from a library call", line, col); r.c = "ys::from<" + cppT(t) + ">(" + v + ")"; break;
 		case K::T: r.c = "ys::from<" + cppT(t) + ">(" + v + ")"; break;
+		case K::D: if (dictCell(t->args[1]) || bigT(t->args[1]) || kindOf(t->args[1]) == K::NM || kindOf(t->args[1]) == K::U) unsup("library result of type " + t->str(), line, col); r.c = "ys::from<" + cppT(t) + ">(" + v + ")"; r.ty = t; break;
 		case K::RG: r.c = v; r.ty = t; break;
 		case K::P: r.c = "ys::from_opt<" + cppT(optInner(t)) + ">(" + v + ")"; break;
 		case K::N: r.c = "((void)" + v + ")"; break;
@@ -5761,6 +5765,12 @@ Em Emitter::binExpr(BinExpr *b) {
 				bool isAnd = b->op == TokenType::AND;
 				std::string rc = conv(r, K::U, sk, b->line, b->col, b->sty);
 				return Em{"({ " + cppT(b->sty) + " " + t + " = " + conv(l, K::U, sk, b->line, b->col, b->sty) + "; " + truthy(lt) + " ? " + (isAnd ? rc : t) + " : " + (isAnd ? t : rc) + "; })", K::U, false, b->sty};
+			}
+			if (rk == K::SE && l.k == K::SE && r.k == K::SE && l.ty && r.ty && cppT(l.ty) == cppT(r.ty) && cppT(l.ty) == cppT(b->sty)) { // `|` / `&` on sets are `or` / `and`: one of the operands (a copy), probed
+				std::string t = tmp();
+				Em lt{t, K::SE, false, l.ty};
+				bool isAnd = b->op == TokenType::AND;
+				return Em{"({ " + cppT(l.ty) + " " + t + " = " + l.c + "; " + truthy(lt) + " ? " + (isAnd ? r.c : t) + " : " + (isAnd ? t : r.c) + "; })", K::SE, false, b->sty};
 			}
 			bool nm = rk == K::NM && (l.k == K::I || l.k == K::F) && (r.k == K::I || r.k == K::F);
 			if (l.big || r.big || !scalar(l.k) || !scalar(r.k) || !(nm || (l.k == rk && r.k == rk))) unsup("`and`/`or` that yields an operand of this type", b->line, b->col);
@@ -8160,6 +8170,7 @@ Em Emitter::callExpr(CallExpr *c) {
 			if (v.k == K::S) return Em{"ys::as_I(ys::call_func(\"int\", {ys::V::of(" + v.c + ")}, " + where + "))", K::I, true};
 			unsup("int() of this type", c->line, c->col);
 		}
+		if (n == "set" && c->args.empty() && c->sty && kindOf(c->sty) == K::SE) return Em{cppT(c->sty) + "()", K::SE, false, c->sty}; // an empty set, typed by the checker
 		if (n == "list" && c->args.size() == 1 && c->args[0]->type == ExprType::RANGE && kindOf(c->sty) == K::LI) { // list(a..b)
 			auto *r = static_cast<RangeExpr *>(c->args[0]);
 			if (!r->startInclusive || !r->start || !r->end) unsup("list() of an open or start-exclusive range", c->line, c->col);
@@ -8182,6 +8193,10 @@ Em Emitter::callExpr(CallExpr *c) {
 		if (n == "list" && c->args.size() == 1 && (c->modes.empty() || c->modes[0] == CopyMode::SHALLOW) && c->args[0]->sty && c->sty && kindOf(c->args[0]->sty) == K::G && kindOf(c->sty) == K::G && cppT(c->args[0]->sty) == cppT(c->sty)) { // list(x) of a list of lists: a new list that shares the elements, as in the VM (the bridge below copies them)
 			Em a0 = ex(c->args[0]);
 			if (a0.k == K::G) return Em{"(" + a0.c + ")", K::G, false, c->sty};
+		}
+		if (n == "list" && c->args.size() == 1 && (c->modes.empty() || c->modes[0] == CopyMode::SHALLOW) && c->args[0]->sty && c->sty && kindOf(c->args[0]->sty) == K::SE && kindOf(c->args[0]->sty->args[0]) == K::I && kindOf(c->sty) == K::LI) { // list(set[int]): the elements in the table's order (sets are unordered)
+			Em a0 = ex(c->args[0]);
+			if (a0.k == K::SE) return Em{"ys::ssnap(" + a0.c + ")", K::LI};
 		}
 		bool atArg = c->args.size() == 1 && c->modes.size() == 1 && c->modes[0] == CopyMode::REF && c->args[0]->type == ExprType::VAR;
 		if (atArg && n == "typeof") return Em{"std::string(\"Reference\")", K::S}; // S24: probed: `typeof(@x)` is "Reference" for any variable

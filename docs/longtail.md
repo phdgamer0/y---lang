@@ -228,3 +228,46 @@ Newly native rows: `ch05/ex/param_methods_values`, `ch08/refvalue`, `ch05/p7/b50
 ASan/UBSan (`strict_sanitize.py`) on fn_value_ref, dict_of_dict_lists, set_of_lists, traverse_body, ref_hook_general, ref_hook_rebind: clean.
 Perf: no VM source touched (only `src/transpiler/strict_emit.cpp` and `include/ylang/strict_rt.hpp`, which native programs include), so the VM perf comparison was not run.
 Changed expectations: none of the old ones; `tests/strict/refused/ref_hook_other` became native (replaced by `ref_hook_call_other`, same text for the call shape that is still refused).
+
+# Batch 5 (branch `vm/longtail5`, from `7718e26`, 2026-12-15)
+
+## Status per item
+
+| # | Item | Status |
+|---|---|---|
+| A1 | set operators natively | `-` was already native. `\|` and `&` on sets are `or` / `and` in the VM (probed: `u \| v` is `u` when `u` is not empty, else `v`; `u & v` is `v` when `u` is not empty, else `u`), not union / intersection: done for every native set kind (`set[int]`, `set[str]`, `set[list[...]]`). The checker types `u ^ v` as `bool`, so there is no set `^`. `set[float]` is not a native kind at all (variable type refused) |
+| A2 | empty `set()` | done, typed by the checker (declared / expected type) |
+| B | top manifest reasons | six rows of `argument of this type for a library call` (`typeof(None)`, `typeof(x: T \| None)`, `list(set[int])`, `list.extend(set[int])`), `dict[K, scalar]` results of library calls (`Time.Local`), `set()` rows; the rest needs big mechanisms (below) |
+| C | `set[Box]`, `@` to function values in fields, `f(@x)` with a general `__ref__`, variadic function values | not started (time went to B) |
+
+## What changed
+
+* **A1**: in the `and`/`or` branch of the binary emitter, two operands of the same native set type give `({ T t = l; truthy(t) ? r : t; })` (or the other way round for `and`): a copy of one operand, as the VM
+  hands one operand back (a `let` copies it, probed: `a = u | v; a.add(9)` leaves `u` alone).
+* **A2**: `set()` with no arguments and a checker type of kind set emits `ys::Set<T>()`.
+* **B**: `vOf` (the library bridge) takes `None` (`ys::V::none()`), `T | None` of int / float / bool / str (`ys::vof(std::optional)`, new overload) and `set[int]` (as a list, the table's order);
+  `list(set[int])` is `ys::ssnap`; `fromV` takes `dict[K, scalar]` through a new `read_back` for `std::unordered_map` fed by two new VM bridge calls `V::dict_keys` / `V::dict_vals` (`src/strict_rt.cpp`).
+  Tests `set_ops_empty`, `lib_dict_none`. Rows newly native: 17 (manifest 2,089 -> 2,106 of 2,306).
+
+## Top reasons of the 217 `strict / native=no` rows
+
+Before (count, reason): 13 argument of this type for a library call; 11 reference into a list that the function changes, passes on or reassigns; 7 parameter type `<error>`; 6 `is` on this type;
+5 function returning a reference; 4 `__destruct__` that can fail in a file with a catch of Error or Warning; 4 library result of type dict[str, int]; 3 `__destruct__` with objects that can form a cycle;
+3 const list / dict of lists copied; 3 reference of this type; 3 reference expression; 3 reference variable assigned a reference again; 3 reference into this list; 3 module with a main function; 2 `__destruct__` with try/finally.
+
+After (200 rows): 11 reference into a list that the function changes...; 7 parameter type `<error>`; 6 `is` on this type; 5 function returning a reference; 4 `__destruct__` that can fail with a catch of Error;
+3 `__destruct__` cycle; 3 const list / dict of lists copied; 3 reference of this type; 3 reference expression; 3 reference variable assigned a reference again; 3 reference into this list; 3 module with a main function;
+2 `__destruct__` try/finally; 2 nested function called before its definition (NameError); 2 list variable put in a tuple that the function also changes.
+
+What the big ones need (not done):
+* references into lists / variables / dict entries, functions returning a reference, reference variables assigned again (about 35 rows together): a native reference object (container + index, with the VM's dead-reference rules), not the C++ reference the emitter uses.
+* `parameter type <error>` (7): operator overloads whose parameter is a predicate type (`int()`, `object()`): a runtime dispatch on the argument's type between overloads of one name; the checker types the parameter as `<error>`.
+* `is` on this type (6): identity of lists / objects held in references, needs the same reference object.
+* `__destruct__` shapes (9): the VM's collector for cycles and destructors that may throw; needs a native cycle collector.
+* modules with `main`, circular imports (about 8): the native backend has no module system for a module that has its own `main`.
+
+## Checks (batch 5)
+Binary: `build/release/ymm` built from the final sources of branch `vm/longtail5` (the last commit changes only the emitter, runtime header, `src/strict_rt.cpp` and tests).
+All on `build/release/ymm` built from the final sources: `scripts/checks_for_change.sh 7718e26`: tests/strict/run.sh 206/206; tests/strict/native/run.sh all pass; strict_native_all only known skips (32 stdin, 2 non-deterministic, 2 VM timeout; the stdin count is one higher because `ch01/p5/r5` is now native); 5 fuzz modes x 60: 0 differences.
+`bash tests/run.sh build/release/ymm`: 314/314. Manifest regenerated (`strict_manifest_native.py -j 4`): 3870 rows, native 2,106 of 2,306 (was 2,089); `strict_examples_check.py -j 4 --all` after it: 0 verification failures.
+ASan/UBSan on set_ops_empty, lib_dict_none: clean. Perf: no VM source touched (emitter, `strict_rt.hpp`, the native runtime `strict_rt.cpp`), not run. Changed expectations: none.

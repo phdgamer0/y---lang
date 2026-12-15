@@ -1,0 +1,9 @@
+["day", "hour", "min", "month", "sec", "weekday", "year"] 7 true true
+5
+None dictionary
+None integer
+[None  ] [  None  ] [true  ]
+[10, 20, 30]
+3 [10, 20, 30, 1, 7]
+Program finished successfully in X seconds with code 0
+rc=0
