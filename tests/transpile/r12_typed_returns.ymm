@@ -12,7 +12,7 @@ define class L: {
          return self
       }
       define function bad() -> L: { return 5 }
-      define function none() -> L: { }
+      define function none() -> L: { return }
       define function maybe(flag: bool) -> L | None: {
          if flag: { return self }
          return None

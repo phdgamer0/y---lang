@@ -1,6 +1,6 @@
 ~ calls the compiler may evaluate ahead of time give what the real call gives: typed functions without a return, references inside a returned list, a parameter that hides a global const
 let const BASE = 10
-define function make_list() -> list(): { }
+define function make_list() -> list(): { return }
 define function seeded() -> list([1, 2]): { }
 define function make_dict() -> dict(): { return }
 define function leak() -> list(): {

@@ -1,0 +1,5 @@
+~ no-compile: a function with a declared result type must return on every path (owner 2026-12-15); the paths that do return are accepted below, see typed_fall_off_ok
+define function make_list() -> list(): { }
+define function main(): {
+   println(make_list())
+}

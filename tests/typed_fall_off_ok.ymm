@@ -1,0 +1,33 @@
+~ declared result types where every path returns, throws or loops forever: all compile; None-able, default-valued and untyped results may fall off the end
+define function a(n) -> int: {
+   if n > 0: { return 1 } else: { return 2 }
+}
+define function b(n) -> int: {
+   if n > 0: { return 1 }
+   throw ValueError, "no"
+}
+define function c(n) -> int: {
+   while true do: {
+      if n > 3: { return n }
+      n += 1
+   }
+}
+define function d(n) -> str: {
+   try: { return "t" } catch ValueError do: { return "c" }
+}
+define function e(n) -> int: {
+   switch n: {
+      case 1 do: { return 10 }
+      default do: { return 20 }
+   }
+}
+define function f(n) -> int | None: {
+   if n > 0: { return 1 }
+}
+define function g(n) -> list(): { return }
+define function h(n) -> int(7): { }
+define function i(n): { }
+define function j(n) -> None: { }
+define function main(): {
+   println(a(1), b(1), c(0), d(0), e(1), f(0), g(0), h(0), i(0), j(0))
+}

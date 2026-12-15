@@ -18,6 +18,102 @@ static void checkAssignTarget(Expr *e, int line, int col) {
 }
 
 #include "ylang/diagnostics.hpp"
+
+// Does control always leave this block (return, throw, exit, an endless loop, every branch of an if/try/switch)? A function that declares a result
+// type must not be able to fall off its end (the result would be None, not the declared type).
+static bool blockHasBreak(const vector<Stmt *> &b) { // a `break` of this loop (nested loops keep their own)
+	for (Stmt *s : b) {
+		if (!s)
+			continue;
+		if (s->type == StmtType::BREAK)
+			return true;
+		if (s->type == StmtType::IF) {
+			auto *i = static_cast<IfStmt *>(s);
+			if (blockHasBreak(i->body) || blockHasBreak(i->elseBody))
+				return true;
+			for (auto &e : i->elifs)
+				if (blockHasBreak(e.second))
+					return true;
+		} else if (s->type == StmtType::TRY) {
+			auto *t = static_cast<TryStmt *>(s);
+			if (blockHasBreak(t->tryBlock) || blockHasBreak(t->elseBlock) || blockHasBreak(t->finallyBlock))
+				return true;
+			for (auto &c : t->catches)
+				if (blockHasBreak(c.body))
+					return true;
+		} else if (s->type == StmtType::SWITCH) {
+			auto *w = static_cast<SwitchStmt *>(s);
+			if (blockHasBreak(w->defaultBody))
+				return true;
+			for (auto &c : w->cases)
+				if (blockHasBreak(c.body))
+					return true;
+		}
+	}
+	return false;
+}
+static bool blockLeaves(const vector<Stmt *> &body) {
+	for (Stmt *s : body) {
+		if (!s)
+			continue;
+		switch (s->type) {
+		case StmtType::RETURN:
+		case StmtType::THROW:
+			return true;
+		case StmtType::IF: {
+			auto *i = static_cast<IfStmt *>(s);
+			if (i->elseBody.empty())
+				break;
+			bool all = blockLeaves(i->body) && blockLeaves(i->elseBody);
+			for (auto &e : i->elifs)
+				all = all && blockLeaves(e.second);
+			if (all)
+				return true;
+			break;
+		}
+		case StmtType::WHILE:
+		case StmtType::DO_WHILE: {
+			Expr *c = s->type == StmtType::WHILE ? static_cast<WhileStmt *>(s)->condition : static_cast<DoWhileStmt *>(s)->condition;
+			const auto &b = s->type == StmtType::WHILE ? static_cast<WhileStmt *>(s)->body : static_cast<DoWhileStmt *>(s)->body;
+			if (c && c->type == ExprType::BOOL && static_cast<BoolExpr *>(c)->value && !blockHasBreak(b))
+				return true;
+			break;
+		}
+		case StmtType::EXPR: {
+			auto *e = static_cast<ExprStmt *>(s)->expr;
+			if (e && e->type == ExprType::CALL && !static_cast<CallExpr *>(e)->callee && static_cast<CallExpr *>(e)->name == "exit")
+				return true;
+			break;
+		}
+		case StmtType::TRY: {
+			auto *t = static_cast<TryStmt *>(s);
+			if (blockLeaves(t->finallyBlock))
+				return true;
+			bool all = blockLeaves(t->tryBlock) || blockLeaves(t->elseBlock);
+			for (auto &c : t->catches)
+				all = all && blockLeaves(c.body);
+			if (all)
+				return true;
+			break;
+		}
+		case StmtType::SWITCH: {
+			auto *w = static_cast<SwitchStmt *>(s);
+			if (w->defaultBody.empty())
+				break;
+			bool all = blockLeaves(w->defaultBody);
+			for (auto &c : w->cases)
+				all = all && blockLeaves(c.body);
+			if (all)
+				return true;
+			break;
+		}
+		default:
+			break;
+		}
+	}
+	return false;
+}
+
 #include "ylang/fixed_kinds.hpp"
 
 // the names `x is NAME` takes as a type test (the same list as ylang_tt::isTypeName in type_test.hpp)
@@ -1856,6 +1952,8 @@ Stmt *Parser::parseStmt() {
 			bool retRef = false;
 			vector<Expr *> retArgs;
 			bool retWritten = false;
+			bool retNeedsReturn = false;
+			string retText;
 			if (match(TokenType::ARROW)) {
 				retWritten = true;
 				while (true) {
@@ -1867,6 +1965,15 @@ Stmt *Parser::parseStmt() {
 						break;
 				}
 				std::shared_ptr<TypeSpec> rspec = parseTypeSpec();
+				retText = rspec->str();
+				if (retText.size() > 2 && retText.compare(retText.size() - 2, 2, "()") == 0)
+					retText.resize(retText.size() - 2); // `-> int` is stored as `int()`
+				{ // a declared result that is not None and has no written default value (`-> int(5)` says what falling off the end gives)
+					bool anyNone = false, anyDefault = !rspec->defaults.empty(), anyAny = false;
+					if (rspec->alts.empty()) { anyNone = rspec->base == ValueType::NONE; anyAny = rspec->base == ValueType::NOTYPE; }
+					for (auto &alt : rspec->alts) { if (alt->base == ValueType::NONE) anyNone = true; if (alt->base == ValueType::NOTYPE) anyAny = true; if (!alt->defaults.empty()) anyDefault = true; }
+					retNeedsReturn = !anyNone && !anyAny && !anyDefault;
+				}
 				TypeSpec *rfirst = rspec->alts.empty() ? rspec.get() : nullptr;
 				for (auto &alt : rspec->alts)
 					if (!rfirst && !alt->defaults.empty())
@@ -1891,6 +1998,9 @@ Stmt *Parser::parseStmt() {
 						marks[k] = true;
 			}
 			vector<Stmt *> body = parseBlock();
+			if (checkFallOff && retNeedsReturn && fname != "__construct__" && fname != "__destruct__" && !blockLeaves(body))
+				throw SyntaxError("'" + fname + "' is declared `-> " + retText + "` but can reach its end without returning a value", fnameLine, fnameCol)
+					.help("every path must `return` a value, `throw`, or loop forever; a function that returns nothing is written `-> None`");
 			auto *fn = new FuncStmt(fname, params, retArgs, body, retType, retConst, isCached, retRef);
 			fn->captures = fcaptures;
 			fn->hasCaptures = fHasCaptures;
