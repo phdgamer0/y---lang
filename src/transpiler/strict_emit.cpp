@@ -7531,6 +7531,21 @@ Em Emitter::callValue(CallExpr *c) {
 	if (fv.k != K::FN || !fv.ty || fv.ty->args.size() != c->args.size()) unsup("call of this value", c->line, c->col);
 	std::vector<Em> as;
 	int eff = 0;
+	// `f(@v)`: the value's second callable (`fp`) takes a pointer to every argument; the `@` arguments are the caller's variables, the others temporaries.
+	// A function with no `@` parameter ignores the mark (the VM binds a plain parameter by value), so its `fp` is empty and the call runs as `f(v)`.
+	std::vector<bool> atArg(c->args.size(), false);
+	bool anyAt = false;
+	for (size_t i = 0; i < c->modes.size() && i < c->args.size(); i++) {
+		if (c->modes[i] == CopyMode::SHALLOW) continue;
+		if (c->modes[i] != CopyMode::REF) unsup("a deep-copy argument to a function value", c->line, c->col);
+		Expr *x = c->args[i];
+		VarInfo *av = x->type == ExprType::VAR ? find(static_cast<VarExpr *>(x)->name) : nullptr;
+		K ak = kindOf(fv.ty->args[i]);
+		if (!av || av->k != ak || !(ak == K::I || ak == K::F || ak == K::B || ak == K::S) || bigT(fv.ty->args[i]) || av->boxed || av->dyn || av->typedBig || av->constRef || av->eref || av->isAlias || av->capBoxed || constNames.count(static_cast<VarExpr *>(x)->name) || !x->sty || cppT(x->sty) != cppT(fv.ty->args[i]))
+			unsup("an @ argument to a function value that is not a plain variable of the parameter's type", c->line, c->col);
+		atArg[i] = true;
+		anyAt = true;
+	}
 	for (size_t i = 0; i < c->args.size(); i++) {
 		if (c->args[i]->type == ExprType::BINARY && static_cast<BinExpr *>(c->args[i])->op == TokenType::COLON) unsup("named argument to a function value", c->line, c->col);
 		Em a = ex(c->args[i]);
@@ -7539,6 +7554,19 @@ Em Emitter::callValue(CallExpr *c) {
 		as.push_back(a);
 	}
 	bool temps = eff >= 2 || (c->callee && eff >= 1);
+	if (anyAt) { // the pointer form; falls back to the by-value call when the function has no `@` parameter
+		std::string fn = tmp(), pre2 = "const auto &" + fn + " = " + fv.c + "; ", pa, va;
+		for (size_t i = 0; i < c->args.size(); i++) {
+			TypeP want = fv.ty->args[i];
+			Sink sk{"ys::S_PARAM", "", c->line, c->col};
+			if (atArg[i]) { std::string n = as[i].c; pa += (i ? ", " : "") + ("&" + n); va += (i ? ", " : "") + n; continue; }
+			std::string t = tmp();
+			pre2 += cppT(want) + " " + t + " = " + conv(as[i], kindOf(want), sk, c->line, c->col, want) + "; ";
+			pa += (i ? ", " : "") + ("&" + t);
+			va += (i ? ", " : "") + t;
+		}
+		return Em{"({ " + pre2 + "" + fn + ".fp ? " + fn + ".fp(" + pa + ") : " + fn + "(" + va + "); })", kindOf(fv.ty->ret), false, fv.ty->ret};
+	}
 	std::string pre, call = "(" + fv.c + ")(";
 	std::vector<std::string> cv(c->args.size());
 	for (size_t i = 0; i < c->args.size(); i++) {
@@ -7563,7 +7591,15 @@ Em Emitter::namedFnValueRaw(const std::string &name, Expr *e) {
 	for (auto &kv : fns)
 		if (!kv.second.cls && kv.second.f->name == name) { found = &kv.second; n++; }
 	if (n != 1) unsup("function value from '" + name + "' (not one function of that name)", e->line, e->col);
-	for (auto &p : found->f->params) if (p.mode == CopyMode::REF || p.isVariadic || p.isKwargs) unsup("function value with a reference or variadic parameter", e->line, e->col);
+	bool anyRef = false;
+	for (auto &p : found->f->params) {
+		if (p.isVariadic || p.isKwargs) unsup("function value with a variadic parameter", e->line, e->col);
+		if (p.mode == CopyMode::REF) {
+			K pk = kindOf(p.sty);
+			if (!(pk == K::I || pk == K::F || pk == K::B || pk == K::S) || bigT(p.sty) || constRefP.count(&p)) unsup("function value with a reference parameter of type " + (p.sty ? p.sty->str() : std::string("?")), e->line, e->col);
+			anyRef = true;
+		}
+	}
 	if (kindOf(e->sty) != K::FN || cppT(e->sty->ret) != cppT(found->f->retSty) || e->sty->args.size() != found->f->params.size()) unsup("function value of another type", e->line, e->col);
 	for (size_t i = 0; i < e->sty->args.size(); i++) if (cppT(e->sty->args[i]) != cppT(found->f->params[i].sty)) unsup("function value of another type", e->line, e->col);
 	std::string T = cppT(e->sty), ps, as;
@@ -7573,6 +7609,11 @@ Em Emitter::namedFnValueRaw(const std::string &name, Expr *e) {
 		as += (i ? ", " : "") + std::string("a") + std::to_string(i);
 	}
 	std::string R = kindOf(e->sty->ret) == K::N ? "void" : cppT(e->sty->ret);
+	if (anyRef) { // the lambda takes the reference parameters as C++ references; the Fn runs it on copies (`f(v)`) or on the caller's variables (`f(@v)`)
+		std::string rps;
+		for (size_t i = 0; i < e->sty->args.size(); i++) rps += (i ? ", " : "") + cppT(e->sty->args[i]) + (found->f->params[i].mode == CopyMode::REF ? " &" : " ") + "a" + std::to_string(i);
+		return Em{"ys::FnRefMaker<" + T.substr(7, T.size() - 8) + ">::make([](" + rps + ") -> " + R + " { return " + found->cpp + "(" + as + "); }, " + quote(name) + ", ys::fn_id(" + quote(found->cpp) + "))", K::FN, false, e->sty};
+	}
 	return Em{T + "{[](" + ps + ") -> " + R + " { return " + found->cpp + "(" + as + "); }, " + quote(name) + ", ys::fn_id(" + quote(found->cpp) + ")}", K::FN, false, e->sty};
 }
 
@@ -7650,7 +7691,15 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 	if (!ft || kindOf(ft) != K::FN || !l->retSty) unsup("lambda of type " + (ft ? ft->str() : std::string("?")), l->line, l->col);
 	if (l->isCached) checkCached(l->params, l->retSty, false, l->line, l->col);
 	if (l->returnsRef) unsup("lambda returning a reference", l->line, l->col);
-	for (auto &p : l->params) if (p.mode == CopyMode::REF || p.isVariadic || p.isKwargs || p.defaultValue) unsup("lambda with a reference, variadic or default parameter", l->line, l->col);
+	bool lamRef = false;
+	for (auto &p : l->params) {
+		if (p.isVariadic || p.isKwargs || p.defaultValue) unsup("lambda with a variadic or default parameter", l->line, l->col);
+		if (p.mode == CopyMode::REF) {
+			K pk = kindOf(p.sty);
+			if (!(pk == K::I || pk == K::F || pk == K::B || pk == K::S) || bigT(p.sty)) unsup("lambda with a reference parameter of type " + (p.sty ? p.sty->str() : std::string("?")), l->line, l->col);
+			lamRef = true;
+		}
+	}
 	auto *fs = new FuncStmt("", l->params, {}, l->body, ValueType::NOTYPE, false, false);
 	fs->line = l->line; fs->col = l->col;
 	fs->retSty = l->retSty;
@@ -7709,7 +7758,12 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 		bool scalar = k == K::I || k == K::F || k == K::B;
 		v.boxed = isCellKind(k) && boxedNames.count(p.name);
 		std::string t = cppT(p.sty);
-		if (scalar) ps += (i ? ", " : "") + t + " v_" + p.name;
+		if (p.mode == CopyMode::REF) {
+			ps += (i ? ", " : "") + t + " &v_" + p.name;
+			v.aliasOk = true;
+			v.viaRef = true;
+			v.locked = true;
+		} else if (scalar) ps += (i ? ", " : "") + t + " v_" + p.name;
 		else {
 			ps += (i ? ", " : "") + std::string("const ") + t + " &pi_" + p.name;
 			if (v.boxed) prologue += "        auto v_" + p.name + " = ys::mkc<" + t + ">(pi_" + p.name + ");\n";
@@ -7744,14 +7798,14 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 	block(fs->body, body, 3);
 	pop();
 	std::string R = fi.ret == K::N ? "void" : cppK(fi.ret, fi.retTy);
-	std::string code = cppT(ft) + "{[" + introducer + "](" + ps + ") -> " + R + " {\n";
+	std::string code = (lamRef ? "ys::FnRefMaker<" + cppT(ft).substr(7, cppT(ft).size() - 8) + ">::make([" : cppT(ft) + "{[") + introducer + "](" + ps + ") -> " + R + " {\n";
 	std::string inner;
 	inner += fi.leaf ? "        ys::leaf_check();\n" : "        ys::Frame _frame;\n";
 	inner += prologue + body;
 	if (fi.ret == K::P) inner += "        return std::nullopt;\n";
 	else if (fi.ret != K::N) inner += "        ys::raise(\"TypeError\", \"Return type mismatch in 'lambda': expected " + typeWord(fi.ret) + ", got None()\", 0, 0);\n";
 	code += l->isCached ? memoWrap(l->params, fi.ret, fi.retTy, inner, "        ", true) : inner;
-	code += "    }, \"\", std::make_shared<int>(0)}";
+	code += lamRef ? "    }, \"\", std::make_shared<int>(0))" : "    }, \"\", std::make_shared<int>(0)}";
 	cur = savedCur;
 	hideLo = savedLo;
 	hideHi = savedHi;

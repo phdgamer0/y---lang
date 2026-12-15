@@ -1002,7 +1002,20 @@ template <class R, class... A> struct Fn<R(A...)> {
 	std::function<R(A...)> f;
 	const char *name;
 	std::shared_ptr<int> id; // the identity of the function object (`===` on functions): a lambda gets a new one each time it is evaluated, a named function has one for good
+	std::function<R(std::decay_t<A> *...)> fp; // set when a parameter is an `@` parameter: the same function taking a pointer to every argument (`f(@v)` calls this one, `f(v)` calls `f`)
 	R operator()(A... a) const { return f(std::forward<A>(a)...); }
+};
+// a function value whose body takes `@` parameters as C++ references: `by value` copies the arguments, `fp` binds the caller's variables
+template <class Sig> struct FnRefMaker;
+template <class R, class... A> struct FnRefMaker<R(A...)> {
+	template <class L> static Fn<R(A...)> make(L lam, const char *name, std::shared_ptr<int> id) {
+		Fn<R(A...)> r;
+		r.f = [lam](A... a) -> R { std::tuple<std::decay_t<A>...> t(a...); return std::apply(lam, t); };
+		r.fp = [lam](std::decay_t<A> *... p) -> R { return lam(*p...); };
+		r.name = name;
+		r.id = std::move(id);
+		return r;
+	}
 };
 template <class R, class... A> inline bool feq(const Fn<R(A...)> &a, const Fn<R(A...)> &b) { return a.id == b.id; }
 inline std::shared_ptr<int> fn_id(const char *key) { // one identity per named function
