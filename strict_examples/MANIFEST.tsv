@@ -27,7 +27,7 @@ book/ch01/lap1.ymm	strict	yes
 book/ch01/lap2.ymm	strict	yes	
 book/ch01/lap2_bad.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign the result of '+=': found float, expected int (the original ends with E0031 IndexError)
 book/ch01/lap3.ymm	strict	yes	
-book/ch01/lap4.ymm	strict	no	conversion to int at 18:19
+book/ch01/lap4.ymm	strict	no	conversion to int at 22:19
 book/ch01/lap5.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'seconds' of 'clock' has no type [the traced run never reached it]
 book/ch01/lap6.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'seconds' of 'clock' has no type [the traced run never reached it]
 book/ch01/lap7.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'seconds' of 'clock' has no type [the traced run never reached it]

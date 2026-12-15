@@ -13,8 +13,12 @@ define function main(args: list[str]) -> None: {
 
    let laps : list[int] = []
    while true do: {
-      let value := input("lap> ", 0.0)
-      if value is None: break
+      let value := 0.0
+      try: {
+         value = input("lap> ", 0.0)
+      } catch EOFError do: {
+         break
+      }
       laps.append(value)
    }
    println("")
