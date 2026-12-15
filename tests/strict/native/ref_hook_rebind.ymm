@@ -1,0 +1,24 @@
+#mode=strict
+define class Cell: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+   #private:
+   #protected:
+}
+define class Hk: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+      define function __ref__() -> Hk: { return self }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let a : Cell = Cell(1)
+   let r : Cell = @a
+   r = Cell(9)
+   println(a.n, r.n)
+   let h : Hk = Hk(1)
+   let q : Hk = @h
+   q = Hk(9)
+   println(h.n, q.n)
+}

@@ -1737,6 +1737,7 @@ public:
 	// `let r = @x` / `f(@x, pure args)` / `o.m(@x, pure args)` (the only places taken); `@x` anywhere else, or a hook that may return another object, is refused.
 	std::map<Stmt *, std::vector<VarExpr *>> refHookStmts;
 	std::set<Expr *> pendingRefs;
+	bool refGeneral = false; // some `__ref__` may return another object: `let r = @x` then binds a reference to the variable when the hook returned x's object, else to the hook's result (a run-time choice)
 	FuncStmt *refHookOf(const std::string &cls) {
 		auto it = classes.find(cls);
 		for (CInfo *x = it == classes.end() ? nullptr : &it->second; x; x = x->par)
@@ -1753,8 +1754,9 @@ public:
 					visitStmts(f->body, [&](Stmt *st) {
 						if (st->type != StmtType::RETURN) return;
 						auto *r = static_cast<ReturnStmt *>(st);
-						if (!r->value || r->value->type != ExprType::VAR || static_cast<VarExpr *>(r->value)->name != "self") unsup("__ref__ that may return another object (only `return self` is native)", st->line, st->col);
+						if (!r->value || r->value->type != ExprType::VAR || static_cast<VarExpr *>(r->value)->name != "self") refGeneral = true;
 					}, [](Expr *) {});
+					if (!f->retSty || f->retSty->k != TK::Class || f->retSty->name != ci->name) unsup("__ref__ whose result type is not its own class", f->line, f->col);
 				}
 		if (!any) return;
 		auto hookedT = [&](TypeP t) -> bool {
@@ -1781,7 +1783,7 @@ public:
 						bool pure = x->type != ExprType::METHOD_CALL || !effectful(static_cast<MethodCallExpr *>(x)->object);
 						const std::vector<Expr *> &args = x->type == ExprType::CALL ? static_cast<CallExpr *>(x)->args : static_cast<MethodCallExpr *>(x)->args;
 						for (Expr *a : args) if (std::find(cand.begin(), cand.end(), a) == cand.end() && effectful(a)) pure = false;
-						if (!pure) cand.clear();
+						if (!pure || refGeneral) cand.clear(); // a hook that may return another object: only `let r = @x` is native
 					}
 				}
 				std::vector<VarExpr *> vars;
@@ -3563,6 +3565,13 @@ public:
 		if (!xv || !(xv->aliasOk || globalOk) || xv->bound != INFINITY || (xv->boxed && xv->global)) unsup("reference to this variable", l->line, l->col);
 		K k = kindOf(l->sty);
 		if (k != xv->k || cppK(k, l->sty) != cppK(xv->k, xv->ty) || k == K::P || k == K::X || (l->sty && l->sty->k == TK::Union) || (xv->ty && xv->ty->k == TK::Union)) unsup("reference of this type", l->line, l->col);
+		if (k == K::O && xv->ty && xv->ty->k == TK::Class && refHookOf(xv->ty->name)) { // the hook decides what `@x` is: the variable gets its result as an ordinary value (the VM: `r = other` then leaves x alone, even when the hook returned x's own object)
+			FuncStmt *h = refHookOf(xv->ty->name);
+			if (xv->boxed || cppT(h->retSty) != cppK(xv->k, xv->ty) || cppK(k, l->sty) != cppK(xv->k, xv->ty)) unsup("__ref__ whose result type differs from the variable's", l->line, l->col);
+			Em hr = bindCall(fns[h], {}, l->line, l->col, objRef(o->expr), fns[h].cpp, fns[h].ret);
+			finishLet(l->name, K::O, l->isLocked, hr.c, l->line, l->col, out, false, false, l->sty);
+			return;
+		}
 		bool xConst = false; // a variable declared `let const` exactly once: a reference to it is a const reference
 		if (constNames.count(xn)) {
 			auto bi = binds.find(xn);
@@ -3725,7 +3734,7 @@ public:
 
 	void stmt(Stmt *s, std::string &out, int d) {
 		auto rh = refHookStmts.find(s);
-		if (rh != refHookStmts.end()) for (VarExpr *v : rh->second) { // the hook of `@x` runs before the statement
+		if (rh != refHookStmts.end() && s->type != StmtType::LET) for (VarExpr *v : rh->second) { // the hook of `@x` runs before the statement
 			FuncStmt *h = refHookOf(classOfType(v->sty)->name);
 			Em r = bindCall(fns[h], {}, v->line, v->col, objRef(v), fns[h].cpp, fns[h].ret);
 			out += ind(d) + dropOf(r) + ";\n";
