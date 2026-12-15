@@ -1,0 +1,30 @@
+#mode=strict
+~ `|` is the union and `&` the intersection of two sets (owner ruling 2026-12-15); both sides are evaluated; the truth of `a & b` is the truth of the intersection
+define function show(const s: set[int]) -> None: {
+   let r : list[int] = []
+   for const e in s do: { r.append(e) }
+   r.sort()
+   println(r)
+}
+define function pick(const label: str, const s: set[int]) -> set[int]: {
+   println("pick", label)
+   return s
+}
+define function main() -> None: {
+   let const u : set[int] = {1, 2, 3}
+   let const v : set[int] = {3, 4}
+   let const w : set[int] = {7}
+   show(u | v)
+   show(u & v)
+   show(u & w)
+   show(pick("a", u) | pick("b", w))
+   show(pick("c", u) & pick("d", w))
+   if u & w: { println("overlap") } else: { println("disjoint") }
+   if u | w: { println("some") } else: { println("none") }
+   if u & v and w: { println("all three") } else: { println("not all") }
+   let a : set[int] = u | v
+   a.add(99)
+   show(u)
+   show(a)
+   println(length(u & v), length(u | v | w))
+}

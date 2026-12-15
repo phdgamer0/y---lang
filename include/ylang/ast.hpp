@@ -45,6 +45,7 @@ struct BinExpr : Expr {
 	Expr *left, *right;
 	TokenType op;
 	bool unary = false; // `-x` is parsed as `0 - x`; this marks it so a class can answer with __negative__
+	bool bar = false; // `|` / `&` (not the words `or` / `and`): on two sets they are union / intersection, otherwise `or` / `and`
 	BinExpr(Expr *l, Expr *r, TokenType o)
 		 : Expr(ExprType::BINARY), left(l), right(r), op(o) {}
 };

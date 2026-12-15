@@ -271,3 +271,54 @@ Binary: `build/release/ymm` built from the final sources of branch `vm/longtail5
 All on `build/release/ymm` built from the final sources: `scripts/checks_for_change.sh 7718e26`: tests/strict/run.sh 206/206; tests/strict/native/run.sh all pass; strict_native_all only known skips (32 stdin, 2 non-deterministic, 2 VM timeout; the stdin count is one higher because `ch01/p5/r5` is now native); 5 fuzz modes x 60: 0 differences.
 `bash tests/run.sh build/release/ymm`: 314/314. Manifest regenerated (`strict_manifest_native.py -j 4`): 3870 rows, native 2,106 of 2,306 (was 2,089); `strict_examples_check.py -j 4 --all` after it: 0 verification failures.
 ASan/UBSan on set_ops_empty, lib_dict_none: clean. Perf: no VM source touched (emitter, `strict_rt.hpp`, the native runtime `strict_rt.cpp`), not run. Changed expectations: none.
+
+# Batch 6 (branch `vm/batch112`, from `79c43ad`, 2026-12-15)
+
+## Status per item
+
+| # | Item | Status |
+|---|---|---|
+| 1 | `\|` / `&` on two sets are union / intersection | done: VM, `\|=` / `&=`, checker, strict native, old native |
+| 2 | lambda `-> T` without a return on every path is E0008 | done (the survey found 0 files in 7,766 programs that break) |
+| 3 | native functions returning a reference (`PRef`) | not started, see "What 3, 4, 5 need" |
+| 4 | re-bindable reference variables | not started |
+| 5 | native `bytes` inside containers | not started |
+| 6 | case methods on a string made invalid UTF-8 | audited: all three backends already agreed; tests pin it |
+
+## Item 1: set operators
+
+* The lexer maps both `|` and `or` to `TokenType::OR` (and `&` / `and` to `AND`). The parser now sets `BinExpr::bar` when the token text is `|` / `&`; nothing else sees a difference, so `and` / `or`, integer bit operators (`||`, `&&`, `^^`) and every old program keep their code.
+* VM: four new opcodes numbered after the quickened block (`OP_JUMP_SET_OR`, `OP_JUMP_SET_AND`, `OP_SET_OR`, `OP_SET_AND`, so no stored number moved; the `.ymc` / `.yb` loaders and the stack-depth verifier know them). `a | b` compiles to `a; JUMP_SET_OR end; b; SET_OR; end:`. A left value that is not a set short-circuits exactly as `or` did
+  (truthy: it is the result and `b` is not evaluated); a set on the left evaluates `b` too, and `SET_OR` gives the union when `b` is a set as well, else `a or b` on the two values (`{1, 2} | 5` is `{1, 2}`, `e | 5` with an empty set `e` is `5`). `&` is the mirror (intersection; `a and b` otherwise). `|=` and `&=` use the same sequence.
+  Performance note: the first version shared one handler between the two jump opcodes and read `instruction`; that made the dispatch keep the variable alive and cost +1.4% instructions on `loop_sum_untyped`. Four separate handlers that pass a constant to a `noinline` helper cost nothing.
+* Checker: `a | b` of two sets of different element types is `set[A | B]` (the same type stays as it was). `|=` / `&=` use the old rule.
+* Strict native: both operands of one set type give `ys::set_union` / `ys::set_inter` through `binary()` (so the operand evaluation order is the existing one); `if a & b` is the truth of the intersection, not `truthy(a) && truthy(b)`. `|=` / `&=` were never native (refused, unchanged).
+* Old native: `barOpCode()` emits the same decision at run time on `Value`s (`__y_binop(BITWISE_OR / BITWISE_AND)` for two sets); in a condition `a & b` goes through the value path.
+* `^` on sets was not done (it is `xor`, a bool, and the keyword `xor` shares the token; the symmetric difference stays `^^` / `symmetric_difference`). To add it: `OP_XOR` on two sets, the checker's `XOR` case, `set_symdiff` in the strict emitter and the old native `__y_binop(XOR)`.
+* Existing tests / examples that relied on the old meaning: only `tests/strict/native/set_ops_empty` (its expected output and one comment changed by hand: `u | v` is `[1, 2, 3]`, `u & v` is `[2]`, `a = u | v; a.add(9)` is `[1, 2, 3, 9]`). A search of `tests/`, `strict_examples/`, `example programs/` and the book examples for `|` / `&` on sets found no other use (the other `|` / `&` uses are types, booleans and integers).
+  `tests/transpile/r14_literals` and `h12_numbers_and_bigint` use `&` / `|` on ints / bools: unchanged.
+* New tests: `tests/set_bar_ops` (VM), `tests/transpile/set_bar_ops` (old native), `tests/strict/native/set_bar_ops` (strict native: both operands evaluated, truth of `a & b`, copy semantics).
+
+## Item 2: lambdas
+
+`Parser::parsePrimary` runs the named-function rule on a lambda body (`blockLeaves`), with the same exemptions (`-> None`, a spec that includes `None`, `-> int(5)`, no `->`). Strict files already had the checker's own message for lambdas (`missing-return-value`), the parser check is off there as for functions.
+Survey: every `.ymm` under `tests/`, `example programs/`, `strict_examples/` and the book examples (7,766 files) was compiled with `ymm -c`: 0 files report the new error; no repo test changed. New tests `lambda_fall_off_end` (`~ no-compile`) and `lambda_fall_off_ok`.
+
+## Item 6: case methods
+
+`capitalize`, `title`, `swapcase`, `casefold` (and the earlier `upper` / `lower` test `str_case_invalid_utf8`) work byte by byte on ASCII letters in the VM (`pystring.h`, `methods_ext_str.cpp`), and both native backends do the same: no divergence found, nothing to fix. Tests `str_case_more_invalid_utf8` (tests/, tests/transpile/, tests/strict/native/): the strict one prints the bytes with `s.bytes()`; the other two print the raw string (the old native refuses the `bytes` token, and `ord()` refuses a lone invalid byte).
+
+## What 3, 4, 5 need (read, not started)
+
+* **3, function returning a reference.** Probed on the VM: `let r: int = s.top()` where `top() -> @int()` returns `self.items[...]`, then `r = 50`, CHANGES `s.items` (so does `let v: list[int] = f()` with `return @g`, then `v.append(3)` changes `g`): binding to the result of a reference-returning call keeps the reference. A by-value copy at the call is therefore wrong for these programs; what is needed is a returned `PRef<T>` (owner + pointer, as the D111 agent suggested) that a `let` binds as a reference variable, plus the dead-on-return marker for `@l[0]` of a by-value parameter (`ch05/p5/a31`). The current emitter only returns C++ references for plain functions (never methods, `fi.cls`) and scalar / flat-list kinds (`prepFn`, `retElem`, `retRef`).
+* **4, re-bound reference variables.** `ch05/p6/a46`, `d10`, `k09` are not only the re-seat: `a46` re-binds a variable that was declared with a plain value (`let r: int = 0` ... `r = @y`) to a variable of a nested block that is dead after the block; `d10` / `k09` make a cycle of aliases (`y = @x; x = @y`, `y = @r` after `r = @y`). The same-block re-seat of a declared alias already works (`scopes.back()[tn] = copy`, a new C++ reference). A pointer variable would have to start at the declaration of the variable, not at the re-binding, and the emitter then has to prove "no re-binding" for every other variable to keep the C++ byte-identical.
+* **5, `bytes` in containers.** `kindOf` gives `list[bytes]`, `dict[K, bytes]`, tuples with bytes and `bytes | None` kind `X` (refused at the variable type). `bytes` is `K::RG` (a `ys::Bytes` holding the VM object); a container of it needs either a new vector kind whose element is `ys::Bytes` (index, append, iteration, sort, copy-on-bind, printing, the `ys::V` bridge for library calls, each as the existing list kinds do) or a generic VM-object list kind (`list` held as the VM's own `ListObject` in a `ys::V`, like ranges and bytes) so that every list operation goes through the VM. No manifest row has this reason today, so it has no row-count payoff.
+
+## Checks (batch 6)
+All on `build/release/ymm` built from the final sources of `vm/batch112` (the last source commit is the case-method test; only docs after). The shared `YMM_CHECK_SCRATCH` had a stale cache that made old-native programs using `$` fail to link (`undefined reference to deepCopy`, also with the base binary), so the checks used a fresh scratch dir inside the worktree.
+`scripts/checks_for_change.sh 79c43ad`: tests/run.sh 318 passed, 0 failed; tests/transpile/run.sh 197 pass + 11 typed, 0 other; tests/strict/run.sh 204 passed; tests/strict/native/run.sh all pass; `strict_examples_check.py -j 4 --all` 3870 rows, 0 verification failures;
+strict_native_all only known skips (VM timeouts, stdin); 5 fuzz modes x 60: 0 differences; corpus (`example programs` + book examples): only the known classes (VM timeout / not deterministic / library not installed).
+Manifest regenerated: 3870 rows, changed 0, native 2,121 of 2,306 (before 2,121).
+ASan/UBSan (`strict_sanitize.py`) on `set_bar_ops`, `set_ops_empty`, `str_case_more_invalid_utf8`: clean.
+Perf (`perf stat -e instructions:u`, base = a `79c43ad` build): fib_untyped 3,984,773,076 -> 3,977,681,720 (-0.18%); loop_sum_untyped 3,545,733,528 -> 3,545,719,470 (0.00%); n_queens 3,749,058,888 -> 3,754,062,007 (+0.13%).
+Changed expectations: `tests/strict/native/set_ops_empty.expected` (`|` and `&` on sets are union / intersection now; 3 lines).

@@ -953,6 +953,8 @@ TypeP StrictTc::binaryTypes(TokenType op, TypeP L, TypeP R, BinExpr *node, bool 
 	case TokenType::OR: {
 		if (L == R)
 			return L;
+		if (node && node->bar && L->k == TK::Set && R->k == TK::Set && !L->args.empty() && !R->args.empty())
+			return tSet(tUnion({L->args[0], R->args[0]})); // `|` / `&` of two sets: a new set (union / intersection)
 		return tUnion({L, R});
 	}
 	case TokenType::XOR:

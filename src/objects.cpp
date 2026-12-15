@@ -2098,6 +2098,14 @@ std::string OpCodeToString(OpCode num) {
 		return "OP_JUMP_IF_NOT_OBJECT";
 	case OpCode::OP_BIND_ALIAS:
 		return "OP_BIND_ALIAS";
+	case OpCode::OP_JUMP_SET_OR:
+		return "OP_JUMP_SET_OR";
+	case OpCode::OP_JUMP_SET_AND:
+		return "OP_JUMP_SET_AND";
+	case OpCode::OP_SET_OR:
+		return "OP_SET_OR";
+	case OpCode::OP_SET_AND:
+		return "OP_SET_AND";
 	case OpCode::OP_UNPACK_DICT_REF:
 		return "OP_UNPACK_DICT_REF";
 	case OpCode::OP_SPREAD_ARG:

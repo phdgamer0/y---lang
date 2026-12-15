@@ -1,0 +1,17 @@
+~ lambdas with a declared result follow the rule of named functions: every path returns, throws or loops forever; -> None, a written default and untyped lambdas may fall off the end
+define function main(): {
+   let const a = define lambda function(n: int) -> int: {
+      if n > 0: { return 1 } else: { return 2 }
+   }
+   let const b = define lambda function(n: int) -> int: {
+      if n > 0: { return 1 }
+      throw ValueError, "no"
+   }
+   let const c = define lambda function(n: int) -> int | None: {
+      if n > 0: { return 1 }
+   }
+   let const d = define lambda function(n: int) -> int(7): { }
+   let const e = define lambda function(n: int) -> None: { }
+   let const f = define lambda function(n: int): { }
+   println(a(1), a(0), b(1), c(0), d(0), e(0), f(0))
+}

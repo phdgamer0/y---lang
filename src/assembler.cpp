@@ -12,6 +12,8 @@ OpCode mnemonicToOp(const std::string &mn) {
 		std::unordered_map<std::string, OpCode> t;
 		for (int i = 0; i <= (int)OpCode::OP_BIND_ALIAS; i++)
 			t[opToMnemonic((OpCode)i)] = (OpCode)i;
+		for (int i = (int)OpCode::OP_JUMP_SET_OR; i <= (int)OpCode::OP_SET_AND; i++)
+			t[opToMnemonic((OpCode)i)] = (OpCode)i;
 		return t;
 	}();
 	auto it = table.find(mn);
@@ -65,6 +67,8 @@ size_t operandBytes(const std::vector<uint8_t> &code, size_t i) {
 	case OpCode::OP_JUMP:
 	case OpCode::OP_JUMP_IF_FALSE:
 	case OpCode::OP_JUMP_IF_NOT_OBJECT:
+	case OpCode::OP_JUMP_SET_OR:
+	case OpCode::OP_JUMP_SET_AND:
 	case OpCode::OP_LOOP:
 	case OpCode::OP_SET_PROPERTY:
 	case OpCode::OP_CHECK_TYPE:
@@ -275,7 +279,7 @@ void saveChunkAssembly(Chunk *chunk, std::ostream &os, AssemblyState &state, std
 			if (i < chunk->columns.size() && chunk->columns[i] > 0)
 				os << ":" << chunk->columns[i]; // @line:col, so errors from .yb point at the same column
 		}
-		if (n >= 2 && (op == OpCode::OP_JUMP || op == OpCode::OP_JUMP_IF_FALSE || op == OpCode::OP_JUMP_IF_NOT_OBJECT || op == OpCode::OP_POP_JUMP_IF_FALSE || op == OpCode::OP_LOOP)) {
+		if (n >= 2 && (op == OpCode::OP_JUMP || op == OpCode::OP_JUMP_IF_FALSE || op == OpCode::OP_JUMP_IF_NOT_OBJECT || op == OpCode::OP_JUMP_SET_OR || op == OpCode::OP_JUMP_SET_AND || op == OpCode::OP_POP_JUMP_IF_FALSE || op == OpCode::OP_LOOP)) {
 			size_t off = (code[i + 1] << 8) | code[i + 2];
 			os << "  ; -> " << (op == OpCode::OP_LOOP ? i + 3 - off : i + 3 + off);
 		} else if (n >= 1 && (op == OpCode::OP_CONSTANT || op == OpCode::OP_GET_VAR || op == OpCode::OP_SET_VAR || op == OpCode::OP_DEFINE_VAR ||
@@ -880,7 +884,7 @@ static void checkFlow(Chunk *c, int initDepth) {
 			pops = 1;
 			break;
 		case OpCode::OP_SET_VAR: case OpCode::OP_SET_FLAGS: case OpCode::OP_DEBUG_NAME: case OpCode::OP_CHECK_TYPE:
-		case OpCode::OP_JUMP_IF_FALSE: case OpCode::OP_JUMP_IF_NOT_OBJECT: case OpCode::OP_SWITCH_TABLE:
+		case OpCode::OP_JUMP_IF_FALSE: case OpCode::OP_JUMP_IF_NOT_OBJECT: case OpCode::OP_JUMP_SET_OR: case OpCode::OP_JUMP_SET_AND: case OpCode::OP_SWITCH_TABLE:
 			need = 1;
 			break;
 		case OpCode::OP_SET_LOCAL:
@@ -914,7 +918,7 @@ static void checkFlow(Chunk *c, int initDepth) {
 		case OpCode::OP_GTE: case OpCode::OP_COLON: case OpCode::OP_STRICT_NEQ: case OpCode::OP_XOR: case OpCode::OP_IS:
 		case OpCode::OP_IS_NOT: case OpCode::OP_STRICT_EQ: case OpCode::OP_IS_IN: case OpCode::OP_IS_NOT_IN:
 		case OpCode::OP_NXOR: case OpCode::OP_NAND: case OpCode::OP_NOR: case OpCode::OP_BITWISE_AND:
-		case OpCode::OP_BITWISE_OR: case OpCode::OP_BITWISE_XOR: case OpCode::OP_BITWISE_SHL: case OpCode::OP_BITWISE_SHR:
+		case OpCode::OP_SET_OR: case OpCode::OP_SET_AND: case OpCode::OP_BITWISE_OR: case OpCode::OP_BITWISE_XOR: case OpCode::OP_BITWISE_SHL: case OpCode::OP_BITWISE_SHR:
 		case OpCode::OP_REF_INDEX: case OpCode::OP_GET_INDEX: case OpCode::OP_INC_INDEX: case OpCode::OP_SET_PROPERTY:
 			pops = 2;
 			pushes = 1;
@@ -1038,7 +1042,7 @@ static void checkFlow(Chunk *c, int initDepth) {
 		}
 		if (op == OpCode::OP_JUMP_IF_NOT_LT)
 			extra.push_back({next + u16(i + 3), d});
-		if (op == OpCode::OP_JUMP_IF_FALSE || op == OpCode::OP_JUMP_IF_NOT_OBJECT)
+		if (op == OpCode::OP_JUMP_IF_FALSE || op == OpCode::OP_JUMP_IF_NOT_OBJECT || op == OpCode::OP_JUMP_SET_OR || op == OpCode::OP_JUMP_SET_AND)
 			extra.push_back({(long long)i + 3 + u16(i + 1), d});
 		if (op == OpCode::OP_SWITCH_TABLE)
 			for (size_t k = 0; k < code[i + 2]; k++)
@@ -1077,7 +1081,7 @@ static void verifyOne(Chunk *c, std::vector<Chunk *> &seen, int depth, int initD
 	if (c->lines.size() != code.size() || c->columns.size() != code.size())
 		throw std::runtime_error("corrupt bytecode: line table does not match the code");
 	for (size_t i = 0; i < code.size();) {
-		if (code[i] > (uint8_t)OpCode::OP_BIND_ALIAS)
+		if ((code[i] > (uint8_t)OpCode::OP_BIND_ALIAS && code[i] < (uint8_t)OpCode::OP_JUMP_SET_OR) || code[i] > (uint8_t)OpCode::OP_SET_AND)
 			bad(i, "unknown instruction " + std::to_string((int)code[i]));
 		OpCode op = (OpCode)code[i];
 		size_t n = operandBytes(code, i);

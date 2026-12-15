@@ -54,6 +54,7 @@ bool hasPlainThrow(const std::vector<Stmt *> &stmts);
 bool containsDelete(const std::vector<Stmt *> &stmts);
 void collectBoundNames(const std::vector<Stmt *> &stmts, std::set<std::string> &out);
 bool wantsPosExpr(Expr *e);
+std::string barOpCode(bool isOr, const std::string &left, const std::string &right); // `a | b` / `a & b` (and `|=` / `&=`): union / intersection of two sets, else `or` / `and`
 std::string importModuleName(const std::string &path);
 
 template <class P>

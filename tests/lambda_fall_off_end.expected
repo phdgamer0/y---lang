@@ -1,0 +1,9 @@
+error[E0008 SyntaxError]: a lambda is declared `-> int` but can reach its end without returning a value
+ --> lambda_fall_off_end.Y:3:18
+  |
+3 |    let const f = define lambda function(n: int) -> int: {
+  |                  ^^^^^^
+  = help: every path must `return` a value, `throw`, or loop forever; a lambda that returns nothing is written `-> None`
+
+error: could not compile lambda_fall_off_end.Y (1 error)
+rc=1

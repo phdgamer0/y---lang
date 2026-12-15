@@ -465,6 +465,7 @@ Expr *Parser::parseOr() {
 			Token opToken = advance();
 			Expr *right = parseXor();
 			left = setPos(new BinExpr(left, right, opToken.type), opToken);
+			static_cast<BinExpr *>(left)->bar = opToken.value == "|";
 		}
 		return left;
 	}
@@ -485,6 +486,7 @@ Expr *Parser::parseAnd() {
 			Token opToken = advance();
 			Expr *right = parseBitwiseOr();
 			left = setPos(new BinExpr(left, right, opToken.type), opToken);
+			static_cast<BinExpr *>(left)->bar = opToken.value == "&";
 		}
 		return left;
 	}
@@ -1009,7 +1011,8 @@ Expr *Parser::parsePrimary() {
 			bool retConst = false;
 			bool retRef = false;
 			vector<Expr *> retArgs;
-			bool retWritten = false;
+			bool retWritten = false, lamNeedsReturn = false;
+			string lamRetText;
 			if (match(TokenType::ARROW)) {
 				retWritten = true;
 				while (true) {
@@ -1021,6 +1024,15 @@ Expr *Parser::parsePrimary() {
 						break;
 				}
 				std::shared_ptr<TypeSpec> rspec = parseTypeSpec();
+				lamRetText = rspec->str();
+				if (lamRetText.size() > 2 && lamRetText.compare(lamRetText.size() - 2, 2, "()") == 0)
+					lamRetText.resize(lamRetText.size() - 2);
+				{ // as for a named function: a declared result that is not None and has no written default needs a return on every path
+					bool anyNone = false, anyDefault = !rspec->defaults.empty(), anyAny = false;
+					if (rspec->alts.empty()) { anyNone = rspec->base == ValueType::NONE; anyAny = rspec->base == ValueType::NOTYPE; }
+					for (auto &alt : rspec->alts) { if (alt->base == ValueType::NONE) anyNone = true; if (alt->base == ValueType::NOTYPE) anyAny = true; if (!alt->defaults.empty()) anyDefault = true; }
+					lamNeedsReturn = !anyNone && !anyAny && !anyDefault;
+				}
 				TypeSpec *rfirst = rspec->alts.empty() ? rspec.get() : nullptr;
 				for (auto &alt : rspec->alts)
 					if (!rfirst && !alt->defaults.empty())
@@ -1037,6 +1049,9 @@ Expr *Parser::parsePrimary() {
 			}
 			consume(TokenType::COLON, "Expected ':' before lambda body");
 			vector<Stmt *> body = parseBlock();
+			if (checkFallOff && lamNeedsReturn && !blockLeaves(body))
+				throw SyntaxError("a lambda is declared `-> " + lamRetText + "` but can reach its end without returning a value", startTok.line, startTok.col)
+					.help("every path must `return` a value, `throw`, or loop forever; a lambda that returns nothing is written `-> None`");
 			auto *lam = new LambdaExpr(params, retType, retArgs, retConst, body, isCached, retRef);
 			lam->captures = captures;
 			lam->hasCaptures = hasCaptures;

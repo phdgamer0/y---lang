@@ -21,7 +21,7 @@ define function main() -> None: {
    let const u : set[int] = {1, 2}
    let const v : set[int] = {2, 3}
    let const e : set[int] = set()
-   ~ sets: pipe and ampersand give one of the operands (like or / and), minus is the difference
+   ~ sets: pipe is the union and ampersand the intersection (a new set), minus is the difference
    show(u | v)
    show(e | v)
    show(u & v)

@@ -1,0 +1,38 @@
+~ case methods on a string that a byte store made invalid UTF-8: ASCII letters change, every other byte stays (all backends agree)
+define function show(const s): {
+   println(s)
+}
+define function main(): {
+   let s = "héllo wörld"
+   s[1] = "x"
+   let a = s
+   a.capitalize()
+   let b = s
+   b.title()
+   let c = s
+   c.swapcase()
+   let d = s
+   d.upper()
+   let e = s
+   e.lower()
+   let f = s
+   f.casefold()
+   show(s)
+   show(a)
+   show(b)
+   show(c)
+   show(d)
+   show(e)
+   show(f)
+   let t = "ÉCOLE élan"
+   t[0] = "e"
+   let t1 = t
+   t1.capitalize()
+   let t2 = t
+   t2.swapcase()
+   let t3 = t
+   t3.title()
+   show(t1)
+   show(t2)
+   show(t3)
+}

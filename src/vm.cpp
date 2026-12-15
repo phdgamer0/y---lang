@@ -196,6 +196,22 @@ static bool truthyOf(const Value &v, int line, int col, const std::shared_ptr<En
 	return v.isTruthy();
 }
 
+// `a | b` / `a & b` (OP_JUMP_SET_OR / OP_JUMP_SET_AND): true when the left value alone is the result (not a set, and it decides: truthy for `|`, falsy for `&`)
+__attribute__((noinline)) static bool setBarShortCircuit(const Value &v0, bool isOr, int line, int col, const std::shared_ptr<Env> &g, const std::function<Value(MethodCallExpr *)> &mr,
+	const std::function<void(std::string, std::vector<std::string>, std::shared_ptr<Env>)> &ir) {
+	const Value &v = v0.type == ValueType::REFERENCE && v0.get_ptr_safe() ? *v0.get_ptr_safe() : v0;
+	return v.type != ValueType::SET && truthyOf(v, line, col, g, mr, ir) == isOr;
+}
+// OP_SET_OR / OP_SET_AND: union / intersection of two sets, else `a or b` / `a and b` on the two values
+__attribute__((noinline)) static Value setBarJoin(bool isOr, const Value &a, const Value &b, int line, int col, const std::shared_ptr<Env> &g, const std::function<Value(MethodCallExpr *)> &mr,
+	const std::function<void(std::string, std::vector<std::string>, std::shared_ptr<Env>)> &ir) {
+	const Value &da = a.type == ValueType::REFERENCE && a.get_ptr_safe() ? *a.get_ptr_safe() : a;
+	const Value &db = b.type == ValueType::REFERENCE && b.get_ptr_safe() ? *b.get_ptr_safe() : b;
+	if (da.type == ValueType::SET && db.type == ValueType::SET)
+		return EvaluateConstBinary(isOr ? TokenType::BITWISE_OR : TokenType::BITWISE_AND, da, db);
+	return truthyOf(a, line, col, g, mr, ir) == isOr ? a : b;
+}
+
 // NameError with a "did you mean" for the closest defined name
 static LangError undefinedName(const string &key, Env *env, int line, int col) {
 	const string name = key.substr(0, key.find('@')); // a nested function's hidden key ("inner@outer#3") shows as the name written
@@ -485,7 +501,8 @@ void VM::run(Chunk &chunk) {
 		&&TARGET_OP_SPREAD_ARG, &&TARGET_OP_SPREAD_EXPAND, &&TARGET_OP_UNPACK_DICT_REF, &&TARGET_OP_INCDEC, &&TARGET_OP_UNPACK_N, &&TARGET_OP_JUMP_IF_NOT_OBJECT, &&TARGET_OP_BIND_ALIAS,
 		// quickened instructions (same order as the OpCode enum)
 		&&TARGET_OP_Q_GET2, &&TARGET_OP_Q_LL_BIN, &&TARGET_OP_Q_LK_BIN, &&TARGET_OP_Q_LL_CMPJ, &&TARGET_OP_Q_LK_CMPJ, &&TARGET_OP_Q_CMPJ,
-		&&TARGET_OP_Q_BIN_SC_SLP, &&TARGET_OP_Q_BIN_SC_CT_SLP, &&TARGET_OP_Q_SC_SLP, &&TARGET_OP_Q_SC_CT_SLP, &&TARGET_OP_Q_POP_LOOP, &&TARGET_OP_Q_GETVAR_CALL};
+		&&TARGET_OP_Q_BIN_SC_SLP, &&TARGET_OP_Q_BIN_SC_CT_SLP, &&TARGET_OP_Q_SC_SLP, &&TARGET_OP_Q_SC_CT_SLP, &&TARGET_OP_Q_POP_LOOP, &&TARGET_OP_Q_GETVAR_CALL,
+		&&TARGET_OP_JUMP_SET_OR, &&TARGET_OP_JUMP_SET_AND, &&TARGET_OP_SET_OR, &&TARGET_OP_SET_AND};
 #endif
 	auto binaryDunderSlow = [&](Value a, Value b, const string &leftOp, const string &rightOp, int line, int col) -> bool {
 		if (a.type == ValueType::INSTANCE) {
@@ -4228,6 +4245,40 @@ void VM::run(Chunk &chunk) {
 				}
 				OP(OP_BIND_ALIAS) : {
 					shallowCopyTop(true);
+					DISPATCH();
+				}
+				OP(OP_JUMP_SET_OR) : {
+					{
+						uint16_t offset = (ip[0] << 8) | ip[1];
+						ip += 2;
+						if (setBarShortCircuit(stack.back(), true, line, col, globals, methodResolver, importResolver))
+							ip += offset;
+					}
+					DISPATCH();
+				}
+				OP(OP_JUMP_SET_AND) : {
+					{
+						uint16_t offset = (ip[0] << 8) | ip[1];
+						ip += 2;
+						if (setBarShortCircuit(stack.back(), false, line, col, globals, methodResolver, importResolver))
+							ip += offset;
+					}
+					DISPATCH();
+				}
+				OP(OP_SET_OR) : {
+					{
+						Value b = pop();
+						Value a = pop();
+						stack.push_back(setBarJoin(true, a, b, line, col, globals, methodResolver, importResolver));
+					}
+					DISPATCH();
+				}
+				OP(OP_SET_AND) : {
+					{
+						Value b = pop();
+						Value a = pop();
+						stack.push_back(setBarJoin(false, a, b, line, col, globals, methodResolver, importResolver));
+					}
 					DISPATCH();
 				}
 				OP(OP_DEEP_COPY) : {
