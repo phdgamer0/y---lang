@@ -537,6 +537,8 @@ template <class S> inline void list_insert(std::vector<S> &v, i64 i, S x, int li
 template <class S> inline std::vector<S> list_reversed(const std::vector<S> &v) { return std::vector<S>(v.rbegin(), v.rend()); }
 template <class S> inline void list_reverse(std::vector<S> &v) { std::reverse(v.begin(), v.end()); }
 template <class S> inline void list_sort_str(std::vector<S> &v) { std::stable_sort(v.begin(), v.end(), [](const S &a, const S &b) { return *a < *b; }); }
+template <class V> inline bool lseq(const V &a, const V &b);
+template <class S> inline void list_sort_cells(std::vector<S> &v) { std::stable_sort(v.begin(), v.end(), [](const S &a, const S &b) { return lseq(*a, *b); }); }
 template <class S> inline std::vector<S> list_sorted_str(const std::vector<S> &v) { std::vector<S> r(v); list_sort_str(r); return r; }
 
 // ---------------------------------------------------------------------------------------------------- boxed values (the VM's own library, for everything that is not worth a native version)
