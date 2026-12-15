@@ -40,7 +40,7 @@ Nothing was added: every unsafe shape found was fixed instead. Programs that sti
 | what | programs | result |
 |---|---:|---|
 | strict native, `tests/strict/native` (`strict_sanitize.py`), base build | 704 | clean |
-| same, final build (`7fc981f`) | 710 | clean |
+| same, final build | 710 | clean (also after the last `Frame` change) |
 | strict native, fuzz (`strict_fuzz.py --classes --errors --dicts --tuples --fixed --s15 --s16 --s17 --s18 --s20 --s22 --s23 --s24 --vectors`, seeds 11 12, via `transpile_check.py` + `YMM_CHECK_CXXFLAGS`), base build | 810 | all pass, no report |
 | same, seeds 21 22, final build | 813 | all pass, no report |
 | strict native, sample of `strict_examples` (every 6th file, unique names) | 367 | 330 clean, 36 not strict-native, 1 not built (a 100,003-line program: ASan compile of 8 MB of C++ did not finish in 38 minutes, killed) |
@@ -49,11 +49,11 @@ Nothing was added: every unsafe shape found was fixed instead. Programs that sti
 | old native, GC stress (240,000 cyclic objects with destructors while locals hold list / big int / closure / dict / tuple), by hand | 1 | clean |
 | VM (ASan+UBSan build, `-DYLANG_SANITIZE=ON`), `tests/*.ymm` | 284 | 1 report that is an ASan artifact (`bugfix3_runtime_values`: 500 nested native-to-VM runs, ASan frames overflow 8 MB; clean with `ulimit -s 262144`) |
 | VM, whole corpus (`strict_examples`, book examples, `example programs`, `tests/strict`, `tests/transpile`, files under 200 KB; run from a scratch copy, stdin empty, `ulimit -s 1 GB`) | 7,370 | 2 reports, both ASan false positives of deep recursion with exceptions (`r7_depth_builtin`, `r9_depth_nested_runs`: "nested bug in the same thread" after `__asan_handle_no_return` ignored the stack) |
-| VM ASan build, before the fix of fix 6 | 1,480 (tests tree) | 1 real finding (fix 6) |
+| VM ASan build, before the fix of fix 6 (`tests/run.sh`) | 306 | 1 real finding (fix 6), the 3 artifacts above |
 
 Every finding of the sanitizers is listed in "Fixes": 4 (heap-use-after-free, strict native), 5 (segfault, VM), 6 (heap-use-after-free, VM). Items 1-3 were found by the targeted programs, not by a sanitizer (hang, wrong text, undefined cast).
 
-## Checks on the final binary (`7fc981f`, `scripts/checks_for_change.sh 206123e`, scratch on tmpfs because the root disk has 2.6 GB free)
+## Checks (`scripts/checks_for_change.sh 206123e` on `7fc981f`; after the last commit, which only changed `Frame` in `strict_rt.hpp` / `strict_rt.cpp`, the strict native, `tests/*`, `strict_native_all`, fuzz and sanitizer runs were repeated: same results)
 
 | check | result |
 |---|---|
@@ -73,9 +73,9 @@ Every finding of the sanitizers is listed in "Fixes": 4 (heap-use-after-free, st
 | VM fib_untyped | 3,998,750,115 | 3,984,586,848 | -0.4% |
 | VM loop_sum_untyped | 3,545,532,099 | 3,545,537,868 | 0.0% |
 | VM n_queens | 3,736,729,761 | 3,747,993,082 | +0.3% |
-| strict native, `prime_sieve`, `matrix_nested`, `string_list`, `list_build_sum`, `refs_elem_plain`, `particles`, `state_machine`, `fib`, `method_calls` (`-O2`, instructions:u, fix 4) | 26M .. 691M | +2,000 .. +3,000 each | 0.0% (a constant, process start) |
+| strict native, `prime_sieve`, `matrix_nested`, `string_list`, `list_build_sum`, `refs_elem_plain`, `particles`, `state_machine`, `fib`, `method_calls` (`-O2`, instructions:u, measured after fix 4; `fib` and `method_calls` again with the final `Frame`) | 26M .. 691M | +2,000 .. +8,000 each | 0.0% (a constant, process start) |
 
-Cost of each added check: fix 4 none (same bounds check, one lookup after the value instead of before); `Frame` stack check one compare when `depth > 20000` (a branch that is never taken below that, not measured separately: fib 691,364,701 -> 691,366,832 includes it); copy guard only on `$` of objects; VM call pin three loads per call (fib: no measurable change).
+Cost of each added check: fix 4 none (same bounds check, the slot is looked up after the value instead of before); the `Frame` guard keeps one compare of `depth` against `soft_depth` on every call (native `fib` 691,364,694 -> 691,372,859 instructions, `method_calls` 115,589,204 -> 115,590,750); the stack-address check runs only past 20,000 nested calls. Two first versions of the guard cost +8.6% and +4.3% on `fib` (a second compare, then a returning slow-path call that made the compiler reload `depth`); the shipped one raises from an inline cold block like the original. Copy guard only on `$` of objects. VM call pin: three loads per call (fib: no measurable change).
 
 ## Open / not changed
 
