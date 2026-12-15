@@ -17,5 +17,6 @@ define function main() -> None: {
    ordered.sort()
    println(ordered)
    ordered.append(1)
+   ordered.extend({7})
    println(length(s), ordered)
 }
