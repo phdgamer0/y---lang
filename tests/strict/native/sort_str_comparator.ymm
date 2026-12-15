@@ -1,0 +1,22 @@
+#mode=strict
+define function main() -> None: {
+   let by_length := define lambda function(a: str, b: str) -> bool: { return length(a) < length(b) }
+   let words: list[str] = ["pear", "fig", "banana", "kiwi"]
+   words.sort(false, true, by_length)
+   println(words)
+   words.sort()
+   println(words)
+   words.sort(true)
+   println(words)
+   let by_last := define lambda function(a: str, b: str) -> bool: { return a[length(a) - 1] < b[length(b) - 1] }
+   let more: list[str] = ["ab", "ba", "cc", "aa"]
+   more.sort(false, true, by_last)
+   println(more)
+   let bad := define lambda function(a: str, b: str) -> bool: { return a[10] < b }
+   try: {
+      more.sort(false, true, bad)
+   } catch IndexError as e do: {
+      println("comparator failed:", e.message)
+   }
+   println(more)
+}
