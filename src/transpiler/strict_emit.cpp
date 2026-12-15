@@ -5737,6 +5737,26 @@ Em Emitter::binExpr(BinExpr *b) {
 			if (L.k != K::O && r->type == ExprType::VAR && gUserClasses.count(static_cast<VarExpr *>(r)->name) && r->sty && r->sty->k == TK::ClassObj &&
 				(L.k == K::I || L.k == K::F || L.k == K::B || L.k == K::S || L.k == K::NL || L.k == K::LI || L.k == K::LF || L.k == K::LB || L.k == K::G || L.k == K::LO || L.k == K::D || L.k == K::SE || L.k == K::T || L.k == K::NM) && !L.big && !(b->left->sty && b->left->sty->k == TK::Class))
 				return Em{std::string("((void)(") + L.c + "), " + (neg ? "true" : "false") + ")", K::B}; // LT1: a value that is no object is never an instance of a class
+			if (L.k != K::O && b->left->sty && r->sty) { // the VM's `is`: the same type and, for a heap value, the same object; for a scalar the same value (probed: `1 is 1.0` false, `true is 1` false)
+				auto scal = [](TK k) { return k == TK::Int || k == TK::Float || k == TK::Bool || k == TK::Str || k == TK::None; };
+				TK lk = b->left->sty->k, rk = r->sty->k;
+				auto listVar = [&](Expr *x) { VarInfo *v = x->type == ExprType::VAR ? find(static_cast<VarExpr *>(x)->name) : nullptr; return v && !v->dyn && !v->eref && (v->k == K::LI || v->k == K::LF || v->k == K::LB || v->k == K::G) && x->sty && x->sty->k == TK::List; };
+				if (listVar(b->left) && listVar(r)) { // a list is one C++ object: a `@` alias is a C++ reference to it, a copy (`let b = a`, `$a`) is another vector
+					Em R = ex(r);
+					return Em{std::string(neg ? "(!" : "(") + "ys::same_addr(" + L.c + ", " + R.c + "))", K::B};
+				}
+				if (lk == TK::List && rk == TK::List && (b->left->type == ExprType::LIST || r->type == ExprType::LIST) && (listVar(b->left) || b->left->type == ExprType::LIST) && (listVar(r) || r->type == ExprType::LIST)) { // a list literal is a new object: never identical to anything
+					Em R = ex(r);
+					return Em{"((void)(" + L.c + "), (void)(" + R.c + "), " + (neg ? "true" : "false") + ")", K::B};
+				}
+				if (scal(lk) && scal(rk) && !L.big) {
+					Em R = ex(r);
+					if (R.big) unsup("`is` on this type", b->line, b->col);
+					if (lk != rk) return Em{"((void)(" + L.c + "), (void)(" + R.c + "), " + (neg ? "true" : "false") + ")", K::B};
+					if (lk == TK::None) return Em{"((void)(" + L.c + "), (void)(" + R.c + "), " + (neg ? "false" : "true") + ")", K::B};
+					return Em{std::string("((") + L.c + (neg ? ") != (" : ") == (") + R.c + "))", K::B};
+				}
+			}
 			if (L.k != K::O) unsup("`is` on this type", b->line, b->col);
 			if (r->type == ExprType::VAR && static_cast<VarExpr *>(r)->name == "None" && r->sty && r->sty->k == TK::None)
 				return Em{"((" + L.c + ")" + (neg ? " != " : " == ") + "nullptr)", K::B};
