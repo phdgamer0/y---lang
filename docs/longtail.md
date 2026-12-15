@@ -61,4 +61,9 @@
   functional methods natively: unchanged, each is still refused with its reason.
 
 ## Checks
-See the report of the session (the table lists the binary of each run).
+All on the final binary (HEAD before this doc commit, `build/release/ymm` built from the same sources):
+`scripts/checks_for_change.sh d253526`: tests/run.sh 309/309; tests/transpile/run.sh 196+11 pass; tests/strict/run.sh 201/201; tests/strict/native/run.sh all pass;
+strict_native_all and the 5 fuzz modes: 0 differences; corpus (transpile_check on examples and book): only the known skips. `strict_examples_check` failed
+on 5 rows before the manifest refresh (native flag changes) and the manifest was then regenerated with `scripts/strict_manifest_native.py` (2,077 of 2,306 native, was 2,075).
+ASan/UBSan (`strict_sanitize.py`) on the 7 new native tests: clean.
+Perf (`perf stat -e instructions:u`, VM, vs the main checkout's binary): fib_untyped 3.9848e9 vs 3.9850e9, loop_sum_untyped 3.5458e9 vs 3.5460e9, n_queens 3.7499e9 vs 3.7493e9 (no change).
