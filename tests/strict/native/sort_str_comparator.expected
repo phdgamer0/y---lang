@@ -1,0 +1,8 @@
+["fig", "pear", "kiwi", "banana"]
+["banana", "fig", "kiwi", "pear"]
+["pear", "kiwi", "fig", "banana"]
+["ba", "aa", "ab", "cc"]
+comparator failed: String index out of range
+["ba", "aa", "ab", "cc"]
+Program finished successfully in X seconds with code 0
+rc=0

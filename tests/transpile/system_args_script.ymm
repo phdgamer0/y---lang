@@ -1,0 +1,7 @@
+import System
+
+define function main(): {
+	let const a = System.Args()
+	println(length(a))
+	println(a[0].ends_with("system_args_script.ymm"))
+}

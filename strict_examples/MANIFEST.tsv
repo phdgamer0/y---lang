@@ -692,7 +692,7 @@ book/ch03/eq5.ymm	strict	yes
 book/ch03/eq6.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred [after a missing annotation the checker also reports it]
 book/ch03/eq7.ymm	strict	yes	
 book/ch03/eq8.ymm	strict	yes	
-book/ch03/eq9.ymm	strict	no	=== on this type at 14:14
+book/ch03/eq9.ymm	strict	yes	
 book/ch03/float1.ymm	strict	yes	
 book/ch03/float10.ymm	strict	yes	
 book/ch03/float11.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (float literal out of range)
@@ -1742,7 +1742,7 @@ book/ch06/b07b_delete_ref.ymm	strict	yes
 book/ch06/b08_concat.ymm	failed	no	checker: error[S0022 operator-type]: '+' does not work on list[int] and list[int | list[int]]
 book/ch06/b09_search.ymm	strict	yes	
 book/ch06/b10_sort.ymm	strict	yes	
-book/ch06/b11_sort_lambda.ymm	strict	no	list method sort on a list of lists or strings (the VM keeps the element objects) at 5:9
+book/ch06/b11_sort_lambda.ymm	strict	yes	
 book/ch06/b12_reverse.ymm	failed	no	checker: error[S0005 missing-return-type]: 'lambda' has no return type [the traced run never reached it]
 book/ch06/b13_aggregate.ymm	failed	no	checker: error[S0022 operator-type]: list[int | float].sum() needs a collection of one number type, found list[int | float]
 book/ch06/b14_builtin_sum.ymm	failed	no	checker: error[S0019 bad-call]: wrong number of arguments for 'sum': got 2
@@ -3285,7 +3285,7 @@ book/ch13/fs_closed.ymm	strict	yes
 book/ch13/fs_methods.ymm	strict	yes	
 book/ch13/fs_safeopen.ymm	failed	no	checker: error[S0023 cannot-infer-type]: the type of 'f' cannot be inferred: the value is file | None
 book/ch13/fs_truncate.ymm	strict	no	argument of this type for a library call at 18:5
-book/ch13/g1.ymm	strict	no	list method sort on a list of lists or strings (the VM keeps the element objects) at 10:30
+book/ch13/g1.ymm	strict	no	in-place list method on a temporary at 10:30
 book/ch13/g2.ymm	strict	no	argument of this type for a library call at 12:12
 book/ch13/g3.ymm	strict	yes	
 book/ch13/g4.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: wrong number of arguments for Os.Exists: got 1 (the original ends with E0045 FileNotFoundError)
@@ -3397,7 +3397,7 @@ book/ch13/o_Socket.ymm	library	no	the library 'Socket' has no strict signatures 
 book/ch13/odd.ymm	failed	no	checker: error[S0005 missing-return-type]: 'is_odd' has no return type [the traced run never reached it]
 book/ch13/os_env.ymm	strict	no	argument of this type for a library call at 13:12
 book/ch13/os_errors.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: wrong number of arguments for Os.Exists: got 1 (the original catches an error and prints it)
-book/ch13/os_files.ymm	strict	no	list method sort on a list of lists or strings (the VM keeps the element objects) at 11:30
+book/ch13/os_files.ymm	strict	no	in-place list method on a temporary at 11:30
 book/ch13/os_filesize_missing.ymm	strict	yes	
 book/ch13/os_shell.ymm	strict	yes	
 book/ch13/p1.ymm	failed	no	checker: error[S0019 bad-call]: wrong number of arguments for 'float': got 0
@@ -3807,7 +3807,7 @@ example programs/bank_account_simulation.ymm	strict	yes
 example programs/base_conversion.ymm	failed	no	to_base indexes with `rest % base` (bigint when n is bigint: the checker wants an int index) and from_base returns a bigint that is not `===` to the same int (see log: bigint return representation)
 example programs/binary_search.ymm	strict	yes	
 example programs/block_blast.ymm	failed	no	checker: error[E0010 UnexpectedTokenError]: unexpected character '?'
-example programs/cached_functions_and_lambdas.ymm	strict	no	variable type list[function[(int) -> int]] at 44:4
+example programs/cached_functions_and_lambdas.ymm	strict	no	variable type dict[str, function[(int) -> int]] at 49:4
 example programs/caesar_cipher.ymm	strict	yes	
 example programs/classes_basics_access.ymm	dynamic-by-purpose	no	the program touches a private member: 'pin' is private in class 'Account' (the original catches an error and prints it)
 example programs/classes_inheritance_super.ymm	dynamic-by-purpose	no	deliberate TypeError by calling report("not a shape") on a typed parameter; also reads __parents__ (no static type)

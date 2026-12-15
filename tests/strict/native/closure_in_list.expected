@@ -1,0 +1,84 @@
+warning[W0044 never-changed]: 'i' is never changed
+ --> closure_in_list.Y:6:8
+  |
+6 |    for i in range(n) do: {
+  |        ^ only read
+  = help: write `for const i in ...`
+  = suggestion: make it const: `for const`
+6 ~    for const i in range(n) do: {
+
+warning[W0044 never-changed]: 'a' is never changed
+  --> closure_in_list.Y:13:21
+   |
+13 | define function add(a: int, b: int) -> int: { return a + b }
+   |                     ^ only read
+   = help: write `const a` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const a`
+13 ~ define function add(const a: int, b: int) -> int: { return a + b }
+
+warning[W0044 never-changed]: 'b' is never changed
+  --> closure_in_list.Y:13:29
+   |
+13 | define function add(a: int, b: int) -> int: { return a + b }
+   |                             ^ only read
+   = help: write `const b` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const b`
+13 ~ define function add(a: int, const b: int) -> int: { return a + b }
+
+warning[W0044 never-changed]: 'a' is never changed
+  --> closure_in_list.Y:14:24
+   |
+14 | define function double(a: int) -> int: { return a * 2 }
+   |                        ^ only read
+   = help: write `const a` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const a`
+14 ~ define function double(const a: int) -> int: { return a * 2 }
+
+warning[W0044 never-changed]: 'a' is never changed
+  --> closure_in_list.Y:15:24
+   |
+15 | define function square(a: int) -> int: { return a * a }
+   |                        ^ only read
+   = help: write `const a` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const a`
+15 ~ define function square(const a: int) -> int: { return a * a }
+
+warning[W0044 never-changed]: 'f' is never changed
+  --> closure_in_list.Y:19:8
+   |
+19 |    for f in fs do: { out.append(f(x)) }
+   |        ^ only read
+   = help: write `for const f in ...`
+   = suggestion: make it const: `for const`
+19 ~    for const f in fs do: { out.append(f(x)) }
+
+warning[W0044 never-changed]: 'last' is never changed
+  --> closure_in_list.Y:37:8
+   |
+37 |    let last: function[(int) -> int] = ops.pop()
+   |        ^^^^ only read
+   = help: a variable that is only read can be `let const last = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const last`
+37 ~    let const last: function[(int) -> int] = ops.pop()
+
+warning[W0044 never-changed]: 'tbl' is never changed
+  --> closure_in_list.Y:44:8
+   |
+44 |    let tbl: list[function[(int, int) -> int]] = [add, define lambda function(a: int, b: int) -> int: { return a - b }]
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const tbl = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const tbl`
+44 ~    let const tbl: list[function[(int, int) -> int]] = [add, define lambda function(a: int, b: int) -> int: { return a - b }]
+
+warning: closure_in_list.Y (8 warnings)
+1 3 15 20 27
+3
+[14, 49]
+[14, 49, 10]
+[101, 2, 1, 4]
+18 12
+4 3
+index List index out of range
+7 -1
+Program finished successfully in X seconds with code 0
+rc=0

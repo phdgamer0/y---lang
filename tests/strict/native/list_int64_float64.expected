@@ -1,0 +1,33 @@
+warning[W0044 never-changed]: 'x' is never changed
+ --> list_int64_float64.Y:6:8
+  |
+6 |    for x in xs do: { t = t + x }
+  |        ^ only read
+  = help: write `for const x in ...`
+  = suggestion: make it const: `for const`
+6 ~    for const x in xs do: { t = t + x }
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> list_int64_float64.Y:32:8
+   |
+32 |    for i in range(length(b)) do: { println(i, b[i]) }
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+32 ~    for const i in range(length(b)) do: { println(i, b[i]) }
+
+warning: list_int64_float64.Y (2 warnings)
+[1, 2, 3] [1.5, 2.5] int64 float64
+[100, 2, 3, 40] [1.5, 2.5, 0.25] 4 3
+145 5 3.0
+6
+int64 overflow: 9223372036854775807 + 1 does not fit int64 (-9223372036854775808 to 9223372036854775807)
+149 100 0.25
+4 5
+false false
+0 1.5
+1 2.5
+2 0.25
+list true
+Program finished successfully in X seconds with code 0
+rc=0

@@ -28,13 +28,20 @@ warning[W0044 never-changed]: 'g' is never changed
 warning[W0044 never-changed]: 'h' is never changed
   --> closure_unmutated_ref.Y:11:8
    |
-11 |    let h = define lambda function<<@*>>() -> int: { return c }
+11 |    let h = define lambda function<<@*>>() -> int: { return c + 1 }
    |        ^ only read
    = help: a variable that is only read can be `let const h = ...`; the compiler then refuses a later write
    = suggestion: make it const: `let const h`
-11 ~    let const h = define lambda function<<@*>>() -> int: { return c }
+11 ~    let const h = define lambda function<<@*>>() -> int: { return c + 1 }
 
-warning: closure_unmutated_ref.Y (4 warnings)
-13 10 3 3
+warning[W0046 unmutated-ref-capture]: 'c' captured by `@*` but the closure never changes it
+  --> closure_unmutated_ref.Y:11:36
+   |
+11 |    let h = define lambda function<<@*>>() -> int: { return c + 1 }
+   |                                    ^ only read in the body
+   = help: list the names and capture the unchanged ones with `@const`: `<<@const c>>`
+
+warning: closure_unmutated_ref.Y (5 warnings)
+13 10 4 3
 Program finished successfully in X seconds with code 0
 rc=0

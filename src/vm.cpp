@@ -1759,7 +1759,7 @@ void VM::run(Chunk &chunk) {
 								ownerVal.ref = callee.ref; // obj is the class being built, even for an inherited constructor
 								stack.push_back(ownerVal);
 								for (auto &a : args)
-									stack.push_back(a);
+									stack.push_back(std::move(a)); // moved: a held copy would make a fresh argument look shared
 								callSynced(initMethod, argCount + 2, line, col);
 							} else {
 								for (int i = 0; i < argCount; i++)
@@ -1789,7 +1789,7 @@ void VM::run(Chunk &chunk) {
 								stack.push_back(callee);
 								stack.push_back(classObjVal);
 								for (auto &a : args)
-									stack.push_back(a);
+									stack.push_back(std::move(a)); // moved: a held copy would make a fresh argument look shared
 								callSynced(callMethod->func, argCount + 2, line, col);
 							} else {
 								throw NotCallableError("Instance object is not callable", line, col);

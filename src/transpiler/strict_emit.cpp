@@ -163,13 +163,14 @@ K kindOf(TypeP t) {
 		return K::X;
 	case TK::List:
 		if (t->args.size() == 1) {
-			if (t->args[0]->k == TK::Fixed) { uint8_t fk = fxK(t->args[0]); return fk == FW_NONE || fk == FW_I64 || fk == FW_F64 ? K::X : K::LX; } // (a vector<long long> / vector<double> is the plain int / float list type)
+			if (t->args[0]->k == TK::Fixed) { uint8_t fk = fxK(t->args[0]); return fk == FW_NONE ? K::X : K::LX; } // (int64 / float64 elements are ys::fx::I64 / F64: a vector<long long> / vector<double> is the plain int / float list type)
 			if (classOfType(t->args[0])) return K::LO;
 			if (t->args[0]->k == TK::Enum) { K e = kindOf(t->args[0]); return e == K::I ? K::LI : e == K::S ? K::G : K::X; }
 			if (t->args[0]->k == TK::Int) return K::LI;
 			if (t->args[0]->k == TK::Float) return K::LF;
 			if (t->args[0]->k == TK::Bool) return K::LB;
 			if (t->args[0]->k == TK::Str) return K::G;
+			if (t->args[0]->k == TK::Func && kindOf(t->args[0]) == K::FN) return K::G; // a closure in a list: the element is a shared cell holding the std::function
 			if (isNumUnion(t->args[0]) || isScalarUnion(t->args[0]) || t->args[0]->k == TK::BigInt) return K::G; // an `int | float` is immutable: a cell of one is never observed as shared
 			if (t->args[0]->k == TK::Tuple && kindOf(t->args[0]) == K::T) return K::G; // a tuple is immutable: a cell of one is never observed as shared
 			if (t->args[0]->k == TK::List) {
@@ -1947,7 +1948,7 @@ public:
 		for (LetStmt *l : allFields(ci)) {
 			K k = kindOf(l->sty);
 			if (bigT(l->sty)) unsup("bigint field (the VM locks such a field to int)", l->line, l->col);
-			if (!(k == K::I || k == K::F || k == K::FX || k == K::B || k == K::S || k == K::LI || k == K::LF || k == K::LB || k == K::O || k == K::LO || k == K::G || k == K::P || k == K::U || k == K::ER))
+			if (!(k == K::I || k == K::F || k == K::FX || k == K::B || k == K::S || k == K::LI || k == K::LF || k == K::LB || k == K::O || k == K::LO || k == K::G || k == K::P || k == K::U || k == K::ER || k == K::FN))
 				unsup("field of type " + l->sty->str(), l->line, l->col);
 			st += "    " + cppK(k, l->sty) + " f_" + l->name.substr(5) + "{};\n";
 		}
@@ -2707,6 +2708,7 @@ public:
 		}
 		if (want == K::I) {
 			if (e.k == K::B) return "(long long)(" + e.c + ")";
+			if (e.k == K::FX && e.ty && fxK(e.ty) != FW_NONE && !fwIsFloat(fxK(e.ty)) && fxK(e.ty) != FW_U64) return "(long long)(" + e.c + ")"; // a range bound of a fixed-width kind (the checker allows no other store of one into an int)
 			if (e.k != K::I) unsup("conversion to int", line, col);
 			return e.big ? "ys::to_int(" + e.c + ", " + sk.args() + ")" : e.c;
 		}
@@ -4254,7 +4256,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			if (!g->object->sty || !classOfType(g->object->sty)) unsup("assignment to this attribute", a->line, a->col);
 			if (!simpleObj(g->object)) unsup("field assignment through a computed object", a->line, a->col);
 			K fk = kindOf(tg->sty);
-			if (!(fk == K::I || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::O || fk == K::LO || fk == K::P || fk == K::U)) unsup("field of this type", a->line, a->col);
+			if (!(fk == K::I || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::O || fk == K::LO || fk == K::P || fk == K::U || fk == K::FN)) unsup("field of this type", a->line, a->col);
 			std::string place = guardObj(g->object, a->op == TokenType::ASSIGN ? 's' : 'g', g->name, a->line, a->col) + "->f_" + g->name;
 			Sink sk{"ys::S_FIELD", g->name, a->line, a->col};
 			if (a->op == TokenType::ASSIGN) out += I + place + " = " + convE(a->value, fk, sk, tg->sty) + ";\n";
@@ -4328,7 +4330,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 				std::string iv = tmp(), vv = tmp();
 				out += I + "{\n" + I + "    auto " + iv + " = " + idx.c + ";\n";
 				out += I + "    auto " + vv + " = " + convE(a->value, K::O, sk) + ";\n";
-				out += I + "    ys::at_w(" + base.c + ", " + iv + ", " + std::to_string(ix->line) + ", " + std::to_string(ix->col) + ") = " + vv + ";\n" + I + "}\n";
+				out += I + "    ys::at_w(" + base.c + ", " + iv + ", " + std::to_string(a->line) + ", " + std::to_string(a->col) + ") = " + vv + ";\n" + I + "}\n";
 				return;
 			}
 			if (base.k == K::G) {
@@ -4336,7 +4338,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 				std::string ref = tmp();
 				Em idx = ex(ix->index);
 				if (idx.k != K::I) unsup("index of this type", a->line, a->col);
-				std::string where = std::to_string(ix->line) + ", " + std::to_string(ix->col);
+				std::string where = std::to_string(a->line) + ", " + std::to_string(a->col); // the VM reports the position of the assignment operator
 				out += I + "{\n";
 				// the VM: index, then (compound) the old value, then the value, then the store checks the slot again. No C++ reference is held
 				// across the value: it may change the list (append, clear) and the slot would dangle
@@ -4405,7 +4407,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			std::string ref = tmp();
 			Em idx = ex(ix->index);
 			if (idx.k != K::I) unsup("index of this type", a->line, a->col);
-			std::string where = std::to_string(ix->line) + ", " + std::to_string(ix->col);
+			std::string where = std::to_string(a->line) + ", " + std::to_string(a->col); // the VM reports the position of the assignment operator
 			out += I + "{\n";
 			// the VM reads the target before it evaluates the right-hand side only for compound assignment; the index first. The value may change
 			// the list (append, clear), so no C++ reference into it is held across the value: the old value is copied, the store looks the slot up again
@@ -5119,7 +5121,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			}
 			if (g->object->sty && classOfType(g->object->sty)) {
 				K fk = kindOf(e->sty);
-				if (!(fk == K::I || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::O || fk == K::LO || fk == K::G || fk == K::P || fk == K::U || fk == K::ER)) unsup("field of type " + (e->sty ? e->sty->str() : std::string("?")), e->line, e->col);
+				if (!(fk == K::I || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::O || fk == K::LO || fk == K::G || fk == K::P || fk == K::U || fk == K::ER || fk == K::FN)) unsup("field of type " + (e->sty ? e->sty->str() : std::string("?")), e->line, e->col);
 				return Em{guardObj(g->object, 'g', g->name, g->line, g->col) + "->f_" + g->name, fk, false, e->sty};
 			}
 		unsup("attribute ." + g->name, e->line, e->col);
@@ -5178,6 +5180,7 @@ std::string Emitter::handle(Expr *x, TypeP et) {
 	switch (x->type) {
 	case ExprType::VAR: {
 		VarInfo *vi = find(static_cast<VarExpr *>(x)->name);
+		if (kindOf(et) == K::FN && (!vi || !vi->boxed)) break; // a function value is a shared std::function (its captures are shared boxes): the list takes a copy in a cell of its own
 		if (!vi) unsup("name in a list", x->line, x->col);
 		if (!vi->boxed) unsup("sharing a variable that is not held in a cell", x->line, x->col);
 		return vi->cpp;
@@ -5574,6 +5577,9 @@ Em Emitter::fxBinary(TokenType op, Em L, Em R, bool lEff, bool rEff, Expr *rexpr
 	bool sameT = bothFx && cppT(L.ty) == cppT(R.ty);
 	if (op == TokenType::STRICT_EQ || op == TokenType::STRICT_NEQ) {
 		bool neq = op == TokenType::STRICT_NEQ;
+		auto plainLit = [](Expr *x) { return x && x->type == ExprType::NUMBER && !static_cast<NumberExpr *>(x)->fw; };
+		if (sameT && plainLit(lexpr) != plainLit(rexpr)) // the checker gives a plain literal the fixed type, but the VM's `===` sees an int / float against an int8 .. float64: never the same
+			return Em{"((void)(" + L.c + "), (void)(" + R.c + "), " + (neq ? "true" : "false") + ")", K::B};
 		if (sameT) return Em{two([&](std::string a, std::string b) { return "(" + a + (neq ? " != " : " == ") + b + ")"; }), K::B};
 		if (L.k == K::NL || R.k == K::NL || L.k == K::ER || R.k == K::ER) unsup("=== of a fixed-width number against this", line, col);
 		return Em{"((void)(" + L.c + "), (void)(" + R.c + "), " + (neq ? "true" : "false") + ")", K::B}; // another kind (or a plain number) is never identical
@@ -6007,6 +6013,7 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 				Em la{a, L.k, L.big}, ra{c, R.k, R.big};
 				return std::string(neq ? "ys::ine(" : "ys::ieq(") + asI(la) + ", " + asI(ra) + ")";
 			}
+			if (L.k == K::FN && R.k == K::FN && L.ty && R.ty && cppT(L.ty) == cppT(R.ty)) return std::string(neq ? "(!ys::feq(" : "(ys::feq(") + a + ", " + c + "))"; // the identity of the function object
 			if (L.k == K::G) return std::string(neq ? "(!ys::deq(" : "(ys::deq(") + a + ", " + c + "))";
 			if (L.k == K::S || L.k == K::I || L.k == K::F || L.k == K::B || isList(L.k)) return "(" + a + (neq ? " != " : " == ") + c + ")";
 			unsup("=== on this type", line, col);
@@ -7335,7 +7342,7 @@ Em Emitter::namedFnValueRaw(const std::string &name, Expr *e) {
 		as += (i ? ", " : "") + std::string("a") + std::to_string(i);
 	}
 	std::string R = kindOf(e->sty->ret) == K::N ? "void" : cppT(e->sty->ret);
-	return Em{T + "{[](" + ps + ") -> " + R + " { return " + found->cpp + "(" + as + "); }, " + quote(name) + "}", K::FN, false, e->sty};
+	return Em{T + "{[](" + ps + ") -> " + R + " { return " + found->cpp + "(" + as + "); }, " + quote(name) + ", ys::fn_id(" + quote(found->cpp) + ")}", K::FN, false, e->sty};
 }
 
 // `define lambda function(...) -> T: { ... }`: a captureless C++ lambda; the checker refuses a captured local, so the body sees its parameters and the globals
@@ -7513,7 +7520,7 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 	if (fi.ret == K::P) inner += "        return std::nullopt;\n";
 	else if (fi.ret != K::N) inner += "        ys::raise(\"TypeError\", \"Return type mismatch in 'lambda': expected " + typeWord(fi.ret) + ", got None()\", 0, 0);\n";
 	code += l->isCached ? memoWrap(l->params, fi.ret, fi.retTy, inner, "        ", true) : inner;
-	code += "    }, \"\"}";
+	code += "    }, \"\", std::make_shared<int>(0)}";
 	cur = savedCur;
 	hideLo = savedLo;
 	hideHi = savedHi;
@@ -8028,6 +8035,19 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		if (bad) unsup("class-called method that uses self or obj methods", m->line, m->col);
 		return bindCall(fi, m->args, m->line, m->col, "ys::mksp<C_" + ci.name + ">()", fi.cpp, fi.ret);
 	}
+	if (m->res->kind == Resolved::FunctionValue) { // `obj.f(x)` where the field f holds a function: read the field, call the value
+		const SType *ct = classOfType(m->object->sty);
+		TypeP fty = nullptr;
+		if (ct && classes.count(ct->name))
+			for (LetStmt *l : allFields(classes[ct->name])) if (l->name == "self." + m->method) fty = l->sty;
+		if (!fty || fty->k != TK::Func) unsup("call of a field of this type", m->line, m->col);
+		GetExpr g(m->object, m->method);
+		g.line = m->line; g.col = m->col; g.sty = fty;
+		std::vector<CopyMode> noModes;
+		CallExpr ce("", m->args, noModes);
+		ce.callee = &g; ce.line = m->line; ce.col = m->col; ce.sty = m->sty; ce.res = m->res;
+		return callValue(&ce);
+	}
 	if (m->res->kind != Resolved::BuiltinMethod) unsup("method call kind", m->line, m->col);
 	if (m->object->type == ExprType::VAR && m->res && !m->res->sig.empty()) { // S23: a method that changes a const reference raises ConstError
 		VarInfo *cr = find(static_cast<VarExpr *>(m->object)->name);
@@ -8216,10 +8236,10 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		if (mn == "sorted" && m->args.empty() && ek == K::S) return Em{"ys::list_sorted_str(" + recv.c + ")", K::G, false, recv.ty};
 		if (mn == "copy" && m->args.empty()) return Em{"std::vector<" + std::string("std::shared_ptr<") + cppT(et) + ">>(" + recv.c + ")", K::G, false, recv.ty};
 		if (mn == "reversed" && m->args.empty() && !mutating) return Em{"ys::list_reversed(" + recv.c + ")", K::G, false, recv.ty};
-		if (mutating && ek != K::T && ek != K::NM && !bigT(et)) unsup("list method " + mn + " on a list of lists or strings (the VM keeps the element objects)", m->line, m->col);
+		if (mutating && ek != K::T && ek != K::NM && !bigT(et) && !(ek == K::S && mn == "sort")) unsup("list method " + mn + " on a list of lists or strings (the VM keeps the element objects)", m->line, m->col);
 		if (mutating && !lvalue) unsup("in-place list method on a temporary", m->line, m->col);
 		bool freshRows = mn == "transpose" && m->args.empty() && (isList(ek) || (ek == K::G && et->args.size() == 1 && bigT(et->args[0]))); // new rows of immutable elements
-		if (kindOf(m->sty) == K::G && !freshRows && !((ek == K::T || ek == K::NM || bigT(et)) && m->sty->args.size() == 1 && (bigT(et) ? bigT(m->sty->args[0]) : kindOf(m->sty->args[0]) == ek))) unsup("list method " + mn + " returning a list of lists or strings (element sharing not probed)", m->line, m->col);
+		if (kindOf(m->sty) == K::G && !freshRows && !(disc && ek == K::S && mn == "sort") && !((ek == K::T || ek == K::NM || bigT(et)) && m->sty->args.size() == 1 && (bigT(et) ? bigT(m->sty->args[0]) : kindOf(m->sty->args[0]) == ek))) unsup("list method " + mn + " returning a list of lists or strings (element sharing not probed)", m->line, m->col);
 		std::string list;
 		for (size_t i = 0; i < m->args.size(); i++) list += (i ? ", " : "") + vOf(ex(m->args[i]), m->line, m->col);
 		std::string call = "ys::mcall(" + (mutating ? recv.c : "ys::cv(" + recv.c + ")") + ", " + quote(m->method) + ", {" + list + "}, " + where + ")";

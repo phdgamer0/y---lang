@@ -1,0 +1,46 @@
+#mode=strict
+~ closures in lists (D105): a list of functions, closures that capture by reference and by copy, calls through an index and a loop variable
+
+define function make_counters(n: int) -> list[function[(int) -> int]]: {
+   let fs: list[function[(int) -> int]] = []
+   for i in range(n) do: {
+      let total: int = i * 10
+      fs.append(define lambda function<<@total>>(k: int) -> int: { total = total + k return total })
+   }
+   return fs
+}
+
+define function add(a: int, b: int) -> int: { return a + b }
+define function double(a: int) -> int: { return a * 2 }
+define function square(a: int) -> int: { return a * a }
+
+define function apply_all(fs: list[function[(int) -> int]], x: int) -> list[int]: {
+   let out: list[int] = []
+   for f in fs do: { out.append(f(x)) }
+   return out
+}
+
+define function main() -> None: {
+   let cs: list[function[(int) -> int]] = make_counters(3)
+   println(cs[0](1), cs[0](2), cs[1](5), cs[2](0), cs[2](7))
+   println(length(cs))
+   let ops: list[function[(int) -> int]] = [double, square]
+   println(apply_all(ops, 7))
+   ops.append(define lambda function<<$cs>>(a: int) -> int: { return length(cs) + a })
+   println(apply_all(ops, 7))
+   let base: int = 100
+   let copy_capture: function[(int) -> int] = define lambda function<<base>>(a: int) -> int: { return a + base }
+   base = 5
+   ops.insert(0, copy_capture)
+   println(apply_all(ops, 1))
+   println(ops[1](9), ops[length(ops) - 1](9))
+   let last: function[(int) -> int] = ops.pop()
+   println(last(1), length(ops))
+   try: {
+      println(ops[10](1))
+   } catch IndexError as e do: {
+      println("index", e.message)
+   }
+   let tbl: list[function[(int, int) -> int]] = [add, define lambda function(a: int, b: int) -> int: { return a - b }]
+   println(tbl[0](3, 4), tbl[1](3, 4))
+}

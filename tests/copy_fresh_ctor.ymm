@@ -1,0 +1,38 @@
+define class Point: {
+   #public:
+      define function __construct__(x, y): { let self.x = x let self.y = y }
+      define function __copy__(): { println("copy Point") return Point(self.x, self.y) }
+   #protected:
+   #private:
+}
+define class Box: {
+   #public:
+      define function __construct__(p): { let self.p = p }
+   #protected:
+   #private:
+}
+define class Pair: {
+   #public:
+      define function __construct__(a, b): { let self.a = a let self.b = b }
+   #protected:
+   #private:
+}
+define function make(): { return Box(Point(7, 8)) }
+define function main(): {
+   println("fresh")
+   let const b = Box(Point(1, 2))
+   println(b.p.x)
+   println("named")
+   let const q = Point(3, 4)
+   let const c = Box(q)
+   println(c.p.y)
+   println("two fresh")
+   let const pr = Pair(Point(5, 6), Point(9, 10))
+   println(pr.b.y)
+   println("call result")
+   let const m = make()
+   println(m.p.y)
+   println("fresh in list")
+   let const l = [Box(Point(1, 1))]
+   println(length(l))
+}

@@ -778,11 +778,19 @@ YS_FX_PRINT(int8_t) YS_FX_PRINT(int16_t) YS_FX_PRINT(int32_t) YS_FX_PRINT(uint8_
 // a list of fixed-width numbers: std::vector of the C++ type (uint8_t lists hold U8: a vector<unsigned char> is the list[bool] type); int64 / float64 lists are not native
 namespace fx {
 struct U8 { uint8_t v; U8() = default; constexpr U8(uint8_t x) : v(x) {} constexpr operator uint8_t() const { return v; } };
+struct I64 { long long v; I64() = default; constexpr I64(long long x) : v(x) {} constexpr operator long long() const { return v; } }; // list[int64]: its own element type, so it is not the plain int list
+struct F64 { double v; F64() = default; constexpr F64(double x) : v(x) {} constexpr operator double() const { return v; } }; // list[float64]: not the plain float list
 template <class T> struct elem { using type = T; };
 template <> struct elem<uint8_t> { using type = U8; };
+template <> struct elem<long long> { using type = I64; };
+template <> struct elem<double> { using type = F64; };
 template <class T> using Elem = typename elem<T>::type;
-template <class T> using base_t = typename std::conditional<std::is_same_v<T, U8>, uint8_t, T>::type;
-template <class T> constexpr bool is_lx = std::is_same_v<T, int8_t> || std::is_same_v<T, int16_t> || std::is_same_v<T, int32_t> || std::is_same_v<T, U8> || std::is_same_v<T, uint16_t> || std::is_same_v<T, uint32_t> || std::is_same_v<T, unsigned long long> || std::is_same_v<T, float>;
+template <class T> struct base_of { using type = T; };
+template <> struct base_of<U8> { using type = uint8_t; };
+template <> struct base_of<I64> { using type = long long; };
+template <> struct base_of<F64> { using type = double; };
+template <class T> using base_t = typename base_of<T>::type;
+template <class T> constexpr bool is_lx = std::is_same_v<T, int8_t> || std::is_same_v<T, int16_t> || std::is_same_v<T, int32_t> || std::is_same_v<T, U8> || std::is_same_v<T, I64> || std::is_same_v<T, F64> || std::is_same_v<T, uint16_t> || std::is_same_v<T, uint32_t> || std::is_same_v<T, unsigned long long> || std::is_same_v<T, float>;
 template <class T> inline std::string fmt_list(const std::vector<T> &v) {
 	using B = base_t<T>;
 	std::string r = "[";
@@ -963,8 +971,16 @@ template <class Sig> struct Fn;
 template <class R, class... A> struct Fn<R(A...)> {
 	std::function<R(A...)> f;
 	const char *name;
+	std::shared_ptr<int> id; // the identity of the function object (`===` on functions): a lambda gets a new one each time it is evaluated, a named function has one for good
 	R operator()(A... a) const { return f(std::forward<A>(a)...); }
 };
+template <class R, class... A> inline bool feq(const Fn<R(A...)> &a, const Fn<R(A...)> &b) { return a.id == b.id; }
+inline std::shared_ptr<int> fn_id(const char *key) { // one identity per named function
+	static std::map<std::string, std::shared_ptr<int>> ids;
+	auto &p = ids[key];
+	if (!p) p = std::make_shared<int>(0);
+	return p;
+}
 template <class R, class... A> inline std::string fmt_fn(const Fn<R(A...)> &x) { return *x.name ? std::string("<function ") + x.name + ">" : std::string("<function>"); }
 template <class R, class... A, size_t... Ix> inline V vfn_call(const Fn<R(A...)> &fn, const std::vector<V> &a, std::index_sequence<Ix...>) {
 	if constexpr (std::is_void<R>::value) { fn.f(from<std::decay_t<A>>(a[Ix])...); return V::none(); }

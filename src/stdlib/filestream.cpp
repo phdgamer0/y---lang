@@ -724,6 +724,8 @@ Value handleMethod(XCtx &x) {
 }
 } // namespace
 
+Value makeLibEnum(const string &name, const vector<std::pair<string, long long>> &members) { return makeEnum(name, members); } // also used by Events
+
 const XTable &extFileTable() {
 	static const XTable t = [] {
 		XTable m;

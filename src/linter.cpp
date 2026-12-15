@@ -1887,7 +1887,7 @@ struct ConstLint {
 	void captureLint(std::vector<CaptureSpec> &caps, const std::vector<ParamSpec> &params, const std::vector<Stmt *> &body) {
 		bool any = false;
 		for (auto &c : caps)
-			any |= c.mode == CopyMode::REF && !c.isConst && !c.wildcard;
+			any |= c.mode == CopyMode::REF && !c.isConst;
 		if (!any)
 			return;
 		size_t keep = out.size();
@@ -1901,12 +1901,54 @@ struct ConstLint {
 				else if (d)
 					ds.push_back({&c, d});
 			}
+		// `<<@*>>`: every name the body uses that an enclosing scope declares is captured by reference
+		const CaptureSpec *wild = nullptr; 
+		std::vector<std::pair<string, D *>> wd;
+		for (auto &c : caps)
+			if (c.wildcard && c.mode == CopyMode::REF && !c.isConst)
+				wild = &c;
+		if (wild) {
+			std::unordered_set<string> seen;
+			for (auto &p : params)
+				seen.insert(p.name);
+			std::vector<string> names;
+			sw::visitStmts(const_cast<std::vector<Stmt *> &>(body), [](Stmt *) {}, [&](Expr *x) {
+				if (x->type == ExprType::VAR) {
+					const string &n = static_cast<VarExpr *>(x)->name;
+					if (seen.insert(n).second && find(n))
+						names.push_back(n);
+				}
+			});
+			for (auto &n : names)
+				if (D *d = declare(n, 0, 0, 0))
+					wd.push_back({n, d});
+		}
 		for (auto &p : params)
 			if (D *d = declare(p.name, 0, 0, 1))
 				d->written = true;
 		block(body);
 		scopes.pop_back();
 		out.erase(out.begin() + keep, out.end());
+		if (wild) {
+			string list, fix;
+			for (auto &nd : wd)
+				if (!nd.second->written) {
+					list += (list.empty() ? "'" : ", '") + nd.first + "'";
+					fix += (fix.empty() ? "@const " : ", @const ") + nd.first;
+				}
+			if (!list.empty()) {
+				Diagnostic g;
+				g.severity = Severity::Warning;
+				g.kind = "unmutated-ref-capture";
+				g.title = list + " captured by `@*` but the closure never changes " + (list.find(',') == string::npos ? "it" : "them");
+				g.line = wild->line;
+				g.col = wild->col;
+				g.focus = "@*";
+				g.label = "only read in the body";
+				g.helps.push_back("list the names and capture the unchanged ones with `@const`: `<<" + fix + ">>`");
+				out.push_back(std::move(g));
+			}
+		}
 		for (auto &cd : ds)
 			if (!cd.second->written) {
 				Diagnostic g;

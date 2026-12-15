@@ -1,0 +1,43 @@
+warning[W0044 never-changed]: 'y' is never changed
+ --> fixed_union_bigint_mul.ymm:8:8
+  |
+8 |    let y: uint8 | bigint = x * x
+  |        ^ only read
+  = help: a variable that is only read can be `let const y = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const y`
+8 ~    let const y: uint8 | bigint = x * x
+
+warning[W0044 never-changed]: 'z' is never changed
+  --> fixed_union_bigint_mul.ymm:10:8
+   |
+10 |    let z: uint8 | bigint = y * y
+   |        ^ only read
+   = help: a variable that is only read can be `let const z = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const z`
+10 ~    let const z: uint8 | bigint = y * y
+
+warning: fixed_union_bigint_mul.ymm (2 warnings)
+warning[E0064 RuntimeWarning]: mixed number types in '*': uint16 and uint8 computed as uint16; write an explicit cast (strict mode requires one)
+ --> fixed_union_bigint_mul.ymm:6:34
+  |
+6 |    for i in range(7) do: { x = x * a }
+  |                                  ^
+
+warning[E0064 RuntimeWarning]: mixed number types in '*': uint32 and uint8 computed as uint32; write an explicit cast (strict mode requires one)
+ --> fixed_union_bigint_mul.ymm:6:34
+  |
+6 |    for i in range(7) do: { x = x * a }
+  |                                  ^
+
+warning[E0064 RuntimeWarning]: mixed number types in '*': uint64 and uint8 computed as uint64; write an explicit cast (strict mode requires one)
+ --> fixed_union_bigint_mul.ymm:6:34
+  |
+6 |    for i in range(7) do: { x = x * a }
+  |                                  ^
+
+17878103347812890625
+319626579315078487616775634918212890625
+102161150204658159326162171757797299165741800222807601117528975009918212890625
+5714317017702887126855220755702207457494795322418212890625
+Program finished successfully in X seconds with code 0
+rc=0

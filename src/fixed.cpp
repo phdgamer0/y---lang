@@ -491,8 +491,11 @@ bool fixedBinary(TokenType op, const Value &a, const Value &b, Value &out) {
 		case TokenType::PLUS: r = p + q; break;
 		case TokenType::MINUS: r = p - q; break;
 		case TokenType::STAR:
-			if (y128_mul_overflow(p, q, &r))
+			if (y128_mul_overflow(p, q, &r)) {
+				if (promote && !g_fixedRelease) // `T | bigint`: the product past 127 bits is exact
+					return out = BigIntObject::mul(Value::BigInt(fwI128ToString(p)), Value::BigInt(fwI128ToString(q))), true;
 				r = g_fixedRelease ? (y_i128)((y_u128)p * (y_u128)q) : (y_i128)1 << 126; // a release build keeps the low bits of the true product
+			}
 			break;
 		case TokenType::SLASH: { // int / int is a float64, as plain ints give a float
 			if (q == 0)

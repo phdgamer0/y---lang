@@ -1,0 +1,89 @@
+warning[W0044 never-changed]: 'a' is never changed
+  --> function_identity.Y:16:24
+   |
+16 | define function triple(a: int) -> int: { return a * 3 }
+   |                        ^ only read
+   = help: write `const a` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const a`
+16 ~ define function triple(const a: int) -> int: { return a * 3 }
+
+warning[W0044 never-changed]: 'a' is never changed
+  --> function_identity.Y:17:23
+   |
+17 | define function other(a: int) -> int: { return a * 3 }
+   |                       ^ only read
+   = help: write `const a` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const a`
+17 ~ define function other(const a: int) -> int: { return a * 3 }
+
+warning[W0044 never-changed]: 'f' is never changed
+  --> function_identity.Y:20:8
+   |
+20 |    let f: function[(int) -> int] = triple
+   |        ^ only read
+   = help: a variable that is only read can be `let const f = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const f`
+20 ~    let const f: function[(int) -> int] = triple
+
+warning[W0044 never-changed]: 'g' is never changed
+  --> function_identity.Y:21:8
+   |
+21 |    let g: function[(int) -> int] = triple
+   |        ^ only read
+   = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const g`
+21 ~    let const g: function[(int) -> int] = triple
+
+warning[W0044 never-changed]: 'h' is never changed
+  --> function_identity.Y:22:8
+   |
+22 |    let h: function[(int) -> int] = other
+   |        ^ only read
+   = help: a variable that is only read can be `let const h = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const h`
+22 ~    let const h: function[(int) -> int] = other
+
+warning[W0005 self-comparison]: 'triple' is compared with itself
+  --> function_identity.Y:23:46
+   |
+23 |    println(f === g, f === h, f !== h, triple === triple)
+   |                                              ^^^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0044 never-changed]: 'l2' is never changed
+  --> function_identity.Y:25:8
+   |
+25 |    let l2: function[(int) -> int] = l1
+   |        ^^ only read
+   = help: a variable that is only read can be `let const l2 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const l2`
+25 ~    let const l2: function[(int) -> int] = l1
+
+warning[W0044 never-changed]: 'l3' is never changed
+  --> function_identity.Y:26:8
+   |
+26 |    let l3: function[(int) -> int] = define lambda function(a: int) -> int: { return a }
+   |        ^^ only read
+   = help: a variable that is only read can be `let const l3 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const l3`
+26 ~    let const l3: function[(int) -> int] = define lambda function(a: int) -> int: { return a }
+
+warning[W0044 never-changed]: 'd' is never changed
+  --> function_identity.Y:37:8
+   |
+37 |    let d: Button = Button("d", triple)
+   |        ^ only read
+   = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const d`
+37 ~    let const d: Button = Button("d", triple)
+
+warning: function_identity.Y (9 warnings)
+true false true true
+true false
+15 11
+25
+15
+6 c true
+false false
+Program finished successfully in X seconds with code 0
+rc=0

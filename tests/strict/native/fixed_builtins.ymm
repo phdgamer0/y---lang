@@ -1,0 +1,45 @@
+#mode=strict
+define function main() -> None: {
+   let x: int8 = 5
+   x++
+   println(x, typeof(x))
+   x--
+   x--
+   println(x)
+   let y: int16 = -7
+   println(abs(y), typeof(abs(y)))
+   let l: list[int32] = [3, 1, 2]
+   println(sum(l), typeof(sum(l)))
+   println(min(l), max(l))
+   println(max(l[0], l[1]), typeof(min(l[0], l[1])))
+   let hi: uint8 = 3
+   for i in range(hi) do: { println(i, typeof(i)) }
+   for i in range(1, hi) do: { println(i) }
+   let z: int8 = 127
+   try: {
+      z++
+   } catch OverflowError as e do: {
+      println("increment", e.message)
+   }
+   let big: list[int8] = [100, 100]
+   try: {
+      println(sum(big))
+   } catch OverflowError as e do: {
+      println("sum", e.message)
+   }
+   let low: int8 = -128
+   try: {
+      println(abs(low))
+   } catch OverflowError as e do: {
+      println("abs", e.message)
+   }
+   let u: uint8 = 0
+   try: {
+      u--
+   } catch OverflowError as e do: {
+      println("decrement", e.message)
+   }
+   let f: float32 = 1.5
+   f++
+   println(f, abs(f - 5.0f32))
+}

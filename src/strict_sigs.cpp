@@ -317,6 +317,8 @@ bool strictUnify(TypeP p, TypeP a, Bindings &b) {
 			return true;
 		if (n == "num")
 			return a->isNum();
+		if (n == "xnum") // an int, float, bigint or fixed-width number (range bounds)
+			return a->isNum() || a->k == TK::Fixed;
 		if (n == "sized")
 			return a->k == TK::List || a->k == TK::Set || a->k == TK::Dict || a->k == TK::Tuple || a->k == TK::Str || a->k == TK::Range || a->k == TK::Vector || a->k == TK::Bytes || (a->k == TK::Class && a->name == "file");
 		if (n == "iter" || n == "seq") {
@@ -331,6 +333,8 @@ bool strictUnify(TypeP p, TypeP a, Bindings &b) {
 			auto self = b.v.find("$self");
 			return self == b.v.end() || strictAssignable(a, self->second);
 		}
+		if (n == "fx" && a->k != TK::Fixed) // a fixed-width number: the result has the same type
+			return false;
 		// a type variable
 		auto it = b.v.find(n);
 		if (it == b.v.end()) {
@@ -463,6 +467,9 @@ static const char *kRows = R"ROWS(
 .range(num) -> range
 .range(num, num) -> range
 .range(num, num, num) -> range
+.range(xnum) -> range
+.range(xnum, xnum) -> range
+.range(xnum, xnum, xnum) -> range
 .max(int, int, int?) -> int
 .max(float, float, float?) -> float
 .max(str, str) -> str
@@ -483,6 +490,12 @@ static const char *kRows = R"ROWS(
 .abs(int) -> int
 .abs(float) -> float
 .abs(bigint) -> bigint
+.abs(fx) -> fx
+.max(fx, fx, fx?) -> fx
+.min(fx, fx, fx?) -> fx
+.max(iter[fx]) -> fx
+.min(iter[fx]) -> fx
+.sum(iter[fx]) -> fx
 .round(num) -> int
 .round(float, int) -> int | float
 .round(int, int) -> int | float
@@ -1124,6 +1137,8 @@ permission.to_string() -> str
 static const std::map<std::string, std::map<std::string, TypeP>> &moduleConstants() {
 	static const std::map<std::string, std::map<std::string, TypeP>> m = {
 		{"FileStream", {{"Mode", tModule("FileStream.Mode")}, {"Direction", tModule("FileStream.Direction")}, {"PathOption", tModule("FileStream.PathOption")}, {"Whence", tModule("FileStream.Whence")}, {"Permission", tModule("FileStream.Permission")}}},
+		{"Events", {{"Key", tModule("Events.Key")}}},
+		{"Events.Key", {{"A", tInt()}, {"B", tInt()}, {"C", tInt()}, {"D", tInt()}, {"E", tInt()}, {"F", tInt()}, {"G", tInt()}, {"H", tInt()}, {"I", tInt()}, {"J", tInt()}, {"K", tInt()}, {"L", tInt()}, {"M", tInt()}, {"N", tInt()}, {"O", tInt()}, {"P", tInt()}, {"Q", tInt()}, {"R", tInt()}, {"S", tInt()}, {"T", tInt()}, {"U", tInt()}, {"V", tInt()}, {"W", tInt()}, {"X", tInt()}, {"Y", tInt()}, {"Z", tInt()}, {"NUM_0", tInt()}, {"NUM_1", tInt()}, {"NUM_2", tInt()}, {"NUM_3", tInt()}, {"NUM_4", tInt()}, {"NUM_5", tInt()}, {"NUM_6", tInt()}, {"NUM_7", tInt()}, {"NUM_8", tInt()}, {"NUM_9", tInt()}, {"F1", tInt()}, {"F2", tInt()}, {"F3", tInt()}, {"F4", tInt()}, {"F5", tInt()}, {"F6", tInt()}, {"F7", tInt()}, {"F8", tInt()}, {"F9", tInt()}, {"F10", tInt()}, {"F11", tInt()}, {"F12", tInt()}, {"ESCAPE", tInt()}, {"ENTER", tInt()}, {"TAB", tInt()}, {"SPACE", tInt()}, {"BACKSPACE", tInt()}, {"DELETE", tInt()}, {"INSERT", tInt()}, {"HOME", tInt()}, {"END", tInt()}, {"PAGE_UP", tInt()}, {"PAGE_DOWN", tInt()}, {"LEFT", tInt()}, {"UP", tInt()}, {"RIGHT", tInt()}, {"DOWN", tInt()}, {"SHIFT", tInt()}, {"CTRL", tInt()}, {"ALT", tInt()}, {"CAPS_LOCK", tInt()}}},
 		{"FileStream.Mode", {{"TEXT", tInt()}, {"BINARY", tInt()}}},
 		{"FileStream.Direction", {{"READ", tInt()}, {"WRITE", tInt()}, {"READ_WRITE", tInt()}, {"APPEND", tInt()}, {"CREATE", tInt()}, {"TRUNCATE", tInt()}, {"EXCLUSIVE", tInt()}}},
 		{"FileStream.PathOption", {{"FOLLOW_SYMLINKS", tInt()}, {"NO_FOLLOW", tInt()}, {"CREATE_PARENTS", tInt()}}},
@@ -1198,8 +1213,8 @@ struct RowParser {
 		if (n == "bytes") return tBytes();
 		if (n == "any") return tAny("");
 		if (n == "fixed") return tAny("fixed");
-		if (n == "num" || n == "sized" || n == "self") return tAny(n);
-		if (n == "T" || n == "K" || n == "V" || n == "U" || n == "W" || n == "A" || n == "B" || n == "C") return tAny(n);
+		if (n == "num" || n == "xnum" || n == "sized" || n == "self") return tAny(n);
+		if (n == "fx" || n == "T" || n == "K" || n == "V" || n == "U" || n == "W" || n == "A" || n == "B" || n == "C") return tAny(n);
 		if (n == "function") {
 			eat("[");
 			eat("(");

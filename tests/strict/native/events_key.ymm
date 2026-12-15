@@ -1,0 +1,14 @@
+#mode=strict
+import Events
+
+define function main() -> None: {
+   let k: int = Events.Key.A
+   Events.key_down(k)
+   Events.key_up(Events.Key.A)
+   Events.key_press(Events.Key.F5)
+   Events.key_press(65)
+   println(Events.Key.A < Events.Key.B)
+   println(Events.Key.ENTER !== Events.Key.TAB)
+   println(Events.Key.A === Events.Key.A)
+   println("done")
+}
