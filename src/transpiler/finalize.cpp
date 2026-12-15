@@ -18,6 +18,7 @@ std::string CppTranspiler::finalize(const std::string &scriptName) {
 	ss << "static int __y_main(int argc, char* argv[]) {\n";
 	ss << "    __y_stack_init((char *)__builtin_frame_address(0));\n";
 	ss << "    __y_script_name = " << cppStr(scriptName + ".ymm") << ";\n";
+	ss << "    g_scriptArgs.assign({\"ymm\", __y_script_name}); for (int i = 1; i < argc; i++) g_scriptArgs.push_back(argv[i]);\n";
 	ss << "    try {\n";
 	ss << "    Interpreter transpiled_interp;\n";
 	ss << "    y_transpile_interp = &transpiled_interp;\n";
