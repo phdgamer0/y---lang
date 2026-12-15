@@ -171,3 +171,60 @@ All on `build/release/ymm` built from the final sources (docs-only edits after t
 5 fuzz modes x 60: 0 differences. `bash tests/run.sh build/release/ymm`: 314/314. Manifest regenerated with `scripts/strict_manifest_native.py`: 3870 rows, changed 0, native 2,083 of 2,306 (unchanged: no manifest row needed
 these features); `strict_examples_check.py -j 4 --all`: 3870 rows checked, 0 verification failures. ASan/UBSan (`strict_sanitize.py`) on bytes_store, bytes_capture, bytes_flow, wide_union, sort_lists_cmp: clean.
 Perf (`perf stat -e instructions:u`, VM, vs a 26c1002 build): fib_untyped 3.98503e9 vs 3.99209e9, loop_sum_untyped 3.54600e9 vs 3.54600e9, n_queens 3.74937e9 vs 3.75407e9 (no VM source touched; no change).
+
+# Batch 4 (branch `vm/longtail4`, from `00b6654`, 2026-12-15)
+
+## Status per item
+
+| # | Item | Status |
+|---|---|---|
+| 1 | function values with `@` parameters | done (scalar and `str` `@` parameters, named functions and lambdas); variadic function values left |
+| 2 | dict of dict with inner lists | done (`dict[K, dict[K, list[scalar]]]`) |
+| 3 | `set[list]` / `set[Box]` | `set[list[int \| float \| bool]]` done; `set[Box]` left |
+| 4 | non-trivial `__traverse__` | done for bodies that return a fresh list; bodies that may return a field list stay refused |
+| 5 | general `__ref__` | done for `let r = @x`; `f(@x)` / `o.m(@x)` with a hook that may return another object stay refused |
+
+## What changed
+
+* **1**: `ys::Fn` has a second member `fp`, the same function taking a pointer to every argument. A function with `@` parameters (named, or `define lambda function(@x: int)`) is built with
+  `ys::FnRefMaker<Sig>::make(lam, name, id)` from one C++ callable that takes the `@` parameters as references: `f` runs it on copies of the arguments (`f(v)`), `fp` on the caller's variables.
+  The call site `f(@v)` (`callValue`) evaluates the plain arguments into temporaries and calls `fp` when it is set, else `f`: the VM binds a plain parameter by value even when the call writes `@`
+  (probed), so a function without `@` parameters ignores the mark. Taken: `@` argument is a plain scalar / `str` variable of the parameter's type (not const, boxed, bigint, alias, element reference);
+  anything else is refused with its reason. The checker's function type did not need the marks. Variadic function values stay refused: the checker types the value as a fixed-arity function
+  (`function[(int, int) -> int]` for `*r: int` after one parameter), so `g(1, 5, 6)` is a checker error today (not changed). Test `fn_value_ref`. Rows: `ch05/ex/param_methods_values`, `ch08/refvalue`.
+  (Only two manifest rows had this reason, not three.)
+* **2**: `dictCell` is also true for `dict[K, list[scalar]]` as a dict value (the inner dict holds list cells). `ys::deep` got a `Dict` overload, so `$g` copies the inner dicts and their lists
+  (the old `ddeep` stopped at the first level). A `let inner = g[k]` copies the inner dict and shares its lists, as the VM does (probed). Methods other than `keys` on a dict of lists stay refused
+  (`.clear()` etc.). Test `dict_of_dict_lists` (prints dicts through sorted keys). Rows: `ch05/p7/b50`, `b51`.
+* **3**: `set[list[int | float | bool]]` is a `ys::Set<std::vector<T>>` (kind `SE`): elements are copies (the VM copies on insertion: probed, `x.append(3)` after `{x}` leaves the set alone,
+  `for e in s: e.append(0)` too), hashed and compared by content (`DH<std::vector<T>>`). Printing, `is in`, `add` / `remove` / `discard` / `clear` / `copy` / `$s`, set algebra and tests, `length`, loops
+  work through the existing generic set code. The iteration order is this table's, not the VM's (sets are unordered by design; the test prints single-element sets or sorted copies). Not done: fields and
+  containers of such sets (refused with their usual reasons), `set[Box]`: a native object is not a VM value, so the VM's structural equality and hash of objects (the VM keeps a copy of the object
+  and `Box(1)` equals `Box(1)`) would have to be rebuilt for the native class layout, with the class's `__eq__` / `__hash__` hooks. Test `set_of_lists`. Row: `ch05/p6/c13`.
+* **4**: `for x in obj` calls `__traverse__` natively when its body is not `return self.field` if every `return` gives a list nobody else holds (`freshListReturns`: a list literal, a comprehension, or a
+  local `let` list made from one of those that the body only appends to, indexes and returns). The call runs once before the loop and the loop walks the returned vector. A body that may return a
+  field list (the VM walks the live list) stays refused (`tests/strict/refused/traverse_alias`). Test `traverse_body`.
+* **5**: `let r = @x` of an object whose class has `__ref__`: the variable gets the hook's result as an ordinary value. Probed: with a hook, `r = Other()` never changes `x`, even when the hook
+  returned `x`'s own object (without a hook `r` is a true variable reference and does change `x`). The old code bound a C++ reference to `x` (a latent divergence in the self-only path: `ref_hook_rebind`).
+  A hook that always returns `self` runs, then `r` holds `x`'s object; a hook that may return another object is called for its result. `f(@x)` and `o.m(@x)` with such a hook stay refused
+  (`tests/strict/refused/ref_hook_call_other`, was `ref_hook_other`): the callee's `@` parameter would have to be bound to the hook's result, which needs the call emitter to hoist the hook call into the arguments.
+  Tests `ref_hook_general`, `ref_hook_rebind`. Row: `ch10/ref2`.
+
+## Left
+
+* Variadic function values (checker types them as fixed arity).
+* `set[Box]` (`ch06/d02b_set_object_copy`), fields and containers of `set[list]`.
+* `@` arguments to function values that are fields, elements or non-scalar variables; `@` parameters of type list / dict / object on function values.
+* `f(@x)` with a general `__ref__`.
+* Note for the owner: `u | u2`, `u & u2`, `u - u2` on sets are refused natively ("`and`/`or` that yields an operand of this type", checked on `set[int]` too): the methods `union` etc. are native.
+* Note: `set()` as an empty set is refused natively ("library result of type set"); `{}` of a typed set needs a literal with elements.
+
+## Checks (batch 4)
+All on `build/release/ymm` built from the final sources (HEAD `fa82253`; only docs after):
+`scripts/checks_for_change.sh 00b6654` (native + strict-tests change only): tests/strict/run.sh 206/206 (205 refused / checker tests + native); tests/strict/native/run.sh all pass; strict_native_all only the known skips (31 stdin, 2 non-deterministic, 2 VM timeout);
+5 fuzz modes x 60: 0 differences. A first run found `ref_hook_self` refused (the hook of a derived class returns the base type); fixed in `fa82253` and everything re-run on that binary.
+`bash tests/run.sh build/release/ymm`: 314/314. Manifest regenerated with `scripts/strict_manifest_native.py -j 4`: 3870 rows, changed 6, native 2,089 of 2,306 (was 2,083); `strict_examples_check.py -j 4 --all` after it: 3870 rows, 0 verification failures.
+Newly native rows: `ch05/ex/param_methods_values`, `ch08/refvalue`, `ch05/p7/b50`, `ch05/p7/b51`, `ch05/p6/c13`, `ch10/ref2`.
+ASan/UBSan (`strict_sanitize.py`) on fn_value_ref, dict_of_dict_lists, set_of_lists, traverse_body, ref_hook_general, ref_hook_rebind: clean.
+Perf: no VM source touched (only `src/transpiler/strict_emit.cpp` and `include/ylang/strict_rt.hpp`, which native programs include), so the VM perf comparison was not run.
+Changed expectations: none of the old ones; `tests/strict/refused/ref_hook_other` became native (replaced by `ref_hook_call_other`, same text for the call shape that is still refused).
