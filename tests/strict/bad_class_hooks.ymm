@@ -1,0 +1,22 @@
+#mode=strict
+define class Plain: {
+   #public:
+      define function __construct__() -> object: { let self.n: int = 1 }
+   #protected:
+   #private:
+}
+define class Money: {
+   #public:
+      define function __construct__(c: int) -> object: { let self.cents: int = c }
+      define function __less__(const o: Money) -> bool: { return self.cents < o.cents }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let const p: Plain = Plain()
+   let const m: Money = Money(1)
+   println(max(p, p))
+   println(max(m, p))
+   println(list(m))
+   println(length(p))
+}

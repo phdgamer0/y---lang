@@ -1136,13 +1136,13 @@ TypeP StrictTc::binaryTypes(TokenType op, TypeP L, TypeP R, BinExpr *node, bool 
 		return tBool();
 	case TokenType::IS_IN:
 	case TokenType::IS_NOT_IN: {
-		if (R->k == TK::Class) {
-			if (!findMethods(R->name, "__has__")) {
-				bad("class '" + R->name + "' defines no __has__");
-				return tBool();
-			}
-			if (node)
+		if (R->k == TK::Class) { // the VM calls __has__; a class with only __lacks__ answers `is in` with its negation; a class with neither answers false
+			if (node && findMethods(R->name, "__has__"))
 				node->res = newRes(Resolved::Magic, "__has__", R->name);
+			else if (node && findMethods(R->name, "__lacks__"))
+				node->res = newRes(Resolved::Magic, "__lacks__", R->name);
+			else if (node)
+				node->res = newRes(Resolved::Magic, "__has__", R->name); // neither: refused natively (no such method), the VM answers false
 			return tBool();
 		}
 		if (R->k == TK::List || R->k == TK::Set || R->k == TK::Tuple || R->k == TK::Dict || R->k == TK::Str || R->k == TK::Range || R->k == TK::Vector || R->k == TK::Bytes)

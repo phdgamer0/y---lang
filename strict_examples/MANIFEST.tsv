@@ -1162,7 +1162,7 @@ book/ch05/p4/b09.ymm	strict	yes
 book/ch05/p4/b10.ymm	strict	no	function returning a reference at 3:37
 book/ch05/p4/b11.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to 'x': found str, expected int (the original ends with E0017 TypeError)
 book/ch05/p4/b12.ymm	dynamic-by-purpose	no	the program writes a const: cannot assign to 'x': it is const (ConstError at run time) (the original ends with E0027 ConstError)
-book/ch05/p4/b13.ymm	failed	no	checker: error[S0019 bad-call]: cannot call 'f': 'x' is a reference parameter (@x): pass a variable
+book/ch05/p4/b13.ymm	strict	no	parameter type int | list[int] at 1:14
 book/ch05/p4/b14.ymm	strict	no	function returning a reference at 2:102
 book/ch05/p4/b15.ymm	dynamic-by-purpose	no	aliasing / TypeError demo: value of another type put in typed place
 book/ch05/p4/b16.ymm	strict	yes	
@@ -2585,7 +2585,7 @@ book/ch10/call1.ymm	strict	yes
 book/ch10/clone1.ymm	strict	no	`is` on this type at 39:27
 book/ch10/clone2.ymm	strict	no	variable type dict[str, Conn] at 24:4
 book/ch10/cmp1.ymm	strict	yes	
-book/ch10/cmp2.ymm	failed	no	checker: error[S0028 overload-resolution]: no signature of 'max' takes (Money, Money)
+book/ch10/cmp2.ymm	strict	no	comparison derived from another method (__less__) at 13:14
 book/ch10/cmp3.ymm	strict	no	comparison of these types at 13:14
 book/ch10/cmp4.ymm	strict	yes	
 book/ch10/cmp5.ymm	strict	yes	
@@ -2601,13 +2601,13 @@ book/ch10/comp7.ymm	failed	no	output differs from the original (rc 1 against 0):
 book/ch10/comp8.ymm	strict	yes	
 book/ch10/comp9.ymm	dynamic-by-purpose	no	the program uses an operator on the wrong types: '+' does not work on P and int (the original catches an error and prints it)
 book/ch10/cont1.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of 'length' takes (Bag) (the original catches an error and prints it)
-book/ch10/cont2.ymm	failed	no	checker: error[S0022 operator-type]: 'is not in' does not work on str and Gap
+book/ch10/cont2.ymm	strict	no	operator method outside the file at 39:16
 book/ch10/cont3.ymm	strict	no	magic method __missing__ at 4:7
-book/ch10/conv1.ymm	failed	no	checker: error[S0028 overload-resolution]: no signature of 'list' takes (Celsius)
+book/ch10/conv1.ymm	strict	no	magic method __to_int__ at 4:7
 book/ch10/conv2.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'vector' is not defined (the original ends with E0017 TypeError) [after a missing annotation the checker also reports it]
 book/ch10/conv3.ymm	failed	no	checker: error[S0005 missing-return-type]: '__to_range__' has no return type [the traced run saw: range]
 book/ch10/conv4.ymm	failed	no	checker: error[S0017 type-mismatch]: a vector holds numbers, found W
-book/ch10/conv5.ymm	failed	no	checker: error[S0028 overload-resolution]: no signature of 'length' takes (Bad)
+book/ch10/conv5.ymm	strict	no	magic method __to_int__ at 3:7
 book/ch10/copy1.ymm	strict	no	__copy__ outside the matched shapes: `@` of an object with a hook in a let at 22:18
 book/ch10/copy2.ymm	strict	no	__copy__ outside the matched shapes: `@` of an object with a hook in a let at 24:18
 book/ch10/copy3.ymm	strict	yes	

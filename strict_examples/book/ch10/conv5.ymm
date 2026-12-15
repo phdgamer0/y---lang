@@ -1,0 +1,14 @@
+#mode=strict define class Bad: {
+   #public:
+      define function __to_int__() -> float: { return 3.5 }
+      define function __to_float__() -> str: { return "x" }
+      define function __count__() -> float: { return 2.5 }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let b : Bad = Bad()
+   try: { println(int(b)) } catch TypeError as e do: { println(e.message) }
+   try: { println(float(b)) } catch TypeError as e do: { println(e.message) }
+   try: { println(length(b)) } catch TypeError as e do: { println(e.message) }
+}

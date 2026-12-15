@@ -214,6 +214,8 @@ struct StrictTc {
 	TypeP getExpected = nullptr;
 	TypeP lambda(LambdaExpr *l, TypeP expected);
 	TypeP call(CallExpr *c, TypeP expected);
+	TypeP callClassValue(CallExpr *c, TypeP classType);
+	TypeP classHookResult(CallExpr *c);
 	TypeP methodCall(MethodCallExpr *m, TypeP expected);
 	TypeP builtinMethod(MethodCallExpr *m, TypeP recv, TypeP expected);
 	TypeP sigCall(const std::string &scope, const std::string &name, const std::string &shown, std::vector<Expr *> &args, TypeP recv, Expr *node, bool *found, Resolved::Kind kind, const std::string &owner, bool declaredReceiverConst);
