@@ -8,3 +8,107 @@ example programs/dictionaries.ymm	failed	checker refuses dict.sorted_by_value() 
 example programs/errors_try_catch_finally.ymm	failed	lookup(items, key) is called with a list and with a dict: no single parameter type exists
 example programs/stack_and_queue.ymm	failed	the Stack holds int and str values: no single element type (`list[int | str]` would need push/pop result types int | str)
 book/ch13/random_range.ymm	skip	output is random (the original differs between runs; it passed one comparison by chance)
+book/ch01/p5/d8.ymm	dynamic-by-purpose	typeof(println): builtin as value probe
+book/ch01/p5/d9.ymm	dynamic-by-purpose	rebinding str var to int (probe)
+book/ch01/p7/b44.ymm	dynamic-by-purpose	self-containing list
+book/ch01/rt.ymm	dynamic-by-purpose	deliberate return type error (TypeError demo)
+book/ch01/rt2.ymm	dynamic-by-purpose	deliberate return type error (TypeError demo)
+book/ch02/gc3.ymm	dynamic-by-purpose	cyclic list
+book/ch02/gc3big.ymm	dynamic-by-purpose	cyclic list
+book/ch02/late9.ymm	dynamic-by-purpose	calling a non-function (NotCallableError demo)
+book/ch02/q5.ymm	dynamic-by-purpose	calling a non-function (NotCallableError demo)
+book/ch02/typed.ymm	dynamic-by-purpose	variable changes type (typed-ness demo)
+book/ch03/in1.ymm	dynamic-by-purpose	`is in` on mismatched types demo
+book/ch04/conv_implicit.ymm	dynamic-by-purpose	variable changes type (int then float)
+book/ch04/decl_dynamic.ymm	dynamic-by-purpose	variable changes type (typed-ness demo)
+book/ch04/decl_multi.ymm	dynamic-by-purpose	`let a` with no value / no type (untyped declaration demo)
+book/ch04/decl_novalue.ymm	dynamic-by-purpose	`let a` with no value / no type (untyped declaration demo)
+book/ch04/delete_scope.ymm	dynamic-by-purpose	delete variable then rebind
+book/ch04/p11.ymm	dynamic-by-purpose	`let a` with no value / no type (untyped declaration demo)
+book/ch04/typed_fn.ymm	dynamic-by-purpose	deliberate typed-variable/return TypeError demo
+book/ch04/typed_multi.ymm	dynamic-by-purpose	deliberate typed-variable/return TypeError demo
+book/ch04/typed_nolet.ymm	dynamic-by-purpose	deliberate typed-variable/return TypeError demo
+book/ch04/typeof_all.ymm	dynamic-by-purpose	`let a` with no value / no type (untyped declaration demo)
+book/ch05/ex/d3.ymm	dynamic-by-purpose	list of references (@x): typed list refuses (VM TypeError)
+book/ch05/ex/dead_compare.ymm	dynamic-by-purpose	list of references (@x): typed list refuses (VM TypeError)
+book/ch05/ex/dead_returned_local.ymm	dynamic-by-purpose	list of references (@x): typed list refuses (VM TypeError)
+book/ch05/ex/deep_cycle.ymm	dynamic-by-purpose	cyclic list
+book/ch05/ex/param_literal.ymm	dynamic-by-purpose	call of an @ parameter with a plain value (deliberate mistake demo)
+book/ch05/ex/param_mismatch.ymm	dynamic-by-purpose	call of an @ parameter with a plain value (deliberate mistake demo)
+book/ch05/ex/param_typed_ref_arg.ymm	dynamic-by-purpose	TypeError demo of typed @ parameter
+book/ch05/p4/b02.ymm	dynamic-by-purpose	call of an @ parameter with a plain value (deliberate mistake demo)
+book/ch05/p4/b03.ymm	dynamic-by-purpose	call of an @ parameter with a plain value (deliberate mistake demo)
+book/ch05/p4/b05.ymm	dynamic-by-purpose	call of an @ parameter with a plain value (deliberate mistake demo)
+book/ch05/p4/b15.ymm	dynamic-by-purpose	aliasing / TypeError demo: value of another type put in typed place
+book/ch05/p4/c17.ymm	dynamic-by-purpose	aliasing / TypeError demo: value of another type put in typed place
+book/ch05/p4/f23.ymm	dynamic-by-purpose	aliasing / TypeError demo: value of another type put in typed place
+book/ch05/p4/g03.ymm	dynamic-by-purpose	swap of different types (TypeError demo)
+book/ch05/p4/g04.ymm	dynamic-by-purpose	swap of different types (TypeError demo)
+book/ch05/p5/a10.ymm	dynamic-by-purpose	append on tuple (error demo)
+book/ch05/p5/a37.ymm	dynamic-by-purpose	aliasing / TypeError demo: value of another type put in typed place
+book/ch05/p5/a44.ymm	dynamic-by-purpose	aliasing / TypeError demo: value of another type put in typed place
+book/ch05/p5/b32.ymm	dynamic-by-purpose	TypeError demo of typed @ parameter
+book/ch05/p5/b33.ymm	dynamic-by-purpose	TypeError demo of typed @ parameter
+book/ch05/p5/b48.ymm	dynamic-by-purpose	aliasing / TypeError demo: value of another type put in typed place
+book/ch05/p6/a13.ymm	dynamic-by-purpose	deeply nested list l=[l]
+book/ch05/p6/b07.ymm	dynamic-by-purpose	aliasing / TypeError demo: value of another type put in typed place
+book/ch05/p6/b08.ymm	dynamic-by-purpose	aliasing / TypeError demo: value of another type put in typed place
+book/ch05/p6/b22.ymm	dynamic-by-purpose	call of an @ parameter with a plain value (deliberate mistake demo)
+book/ch05/p6/c24.ymm	dynamic-by-purpose	aliasing / TypeError demo: value of another type put in typed place
+book/ch05/p6/c32.ymm	dynamic-by-purpose	aliasing / TypeError demo: value of another type put in typed place
+book/ch05/p6/c33.ymm	dynamic-by-purpose	aliasing / TypeError demo: value of another type put in typed place
+book/ch05/p6/c34.ymm	dynamic-by-purpose	aliasing / TypeError demo: value of another type put in typed place
+book/ch05/p6/c40.ymm	dynamic-by-purpose	TypeError demo of typed @ parameter
+book/ch05/p6/d05.ymm	dynamic-by-purpose	deeply nested list l=[l]
+book/ch05/p6/d12.ymm	dynamic-by-purpose	aliasing / TypeError demo: value of another type put in typed place
+book/ch05/p7/a04.ymm	dynamic-by-purpose	aliasing / TypeError demo: value of another type put in typed place
+book/ch05/p7/b44.ymm	dynamic-by-purpose	cyclic list
+book/ch05/p7/b45.ymm	dynamic-by-purpose	list of references (@x): typed list refuses (VM TypeError)
+book/ch05/p7/b52.ymm	dynamic-by-purpose	aliasing / TypeError demo: value of another type put in typed place
+book/ch05/p7/b53.ymm	dynamic-by-purpose	aliasing / TypeError demo: value of another type put in typed place
+book/ch05/p7/b54.ymm	dynamic-by-purpose	aliasing / TypeError demo: value of another type put in typed place
+book/ch05/p7/b56.ymm	dynamic-by-purpose	aliasing / TypeError demo: value of another type put in typed place
+book/ch05/p7/c105.ymm	dynamic-by-purpose	aliasing / TypeError demo: value of another type put in typed place
+book/ch05/q06.ymm	dynamic-by-purpose	list of references (@x): typed list refuses (VM TypeError)
+book/ch05/v01.ymm	dynamic-by-purpose	call of an @ parameter with a plain value (deliberate mistake demo)
+book/ch06/e12_mistake_missing.ymm	dynamic-by-purpose	KeyError-by-design mistake demo
+book/ch07/b01.ymm	dynamic-by-purpose	dispatch on the runtime type of an untyped parameter (switch/is)
+book/ch07/lint_incon.ymm	dynamic-by-purpose	inconsistent return lint demo
+book/ch07/p7/a04.ymm	dynamic-by-purpose	assign to loop variable of another type
+book/ch07/p7/g07.ymm	dynamic-by-purpose	switch case type differs from subject (probe)
+book/ch07/p7/k05.ymm	dynamic-by-purpose	variable/field changes type
+book/ch07/switch_strict.ymm	dynamic-by-purpose	dispatch on the runtime type of an untyped parameter (switch/is)
+book/ch07/w01.ymm	dynamic-by-purpose	dispatch on the runtime type of an untyped parameter (switch/is)
+book/ch08/bigparam.ymm	dynamic-by-purpose	deliberate typed parameter/return TypeError demo
+book/ch08/inconsistent.ymm	dynamic-by-purpose	inconsistent return lint demo
+book/ch08/recdata.ymm	dynamic-by-purpose	recursive nested-list data of unbounded depth
+book/ch08/returncheck.ymm	dynamic-by-purpose	deliberate typed parameter/return TypeError demo
+book/ch08/returncollection.ymm	dynamic-by-purpose	deliberate typed parameter/return TypeError demo
+book/ch08/typedlist.ymm	dynamic-by-purpose	deliberate typed parameter/return TypeError demo
+book/ch08/typemismatch.ymm	dynamic-by-purpose	deliberate typed parameter/return TypeError demo
+book/ch08/union.ymm	dynamic-by-purpose	deliberate typed parameter/return TypeError demo
+book/ch08/vartype.ymm	dynamic-by-purpose	deliberate typed parameter/return TypeError demo
+book/ch09/ex08.ymm	dynamic-by-purpose	adding a field outside constructor (dynamic field demo)
+book/ch09/ex101.ymm	dynamic-by-purpose	adding a field outside constructor (dynamic field demo)
+book/ch09/ex61.ymm	dynamic-by-purpose	variable/field changes type
+book/ch10/refl11.ymm	dynamic-by-purpose	__variable_pairs__ reflection (heterogeneous values)
+book/ch10/refl2.ymm	dynamic-by-purpose	__variable_pairs__ reflection (heterogeneous values)
+book/ch10/refl6.ymm	dynamic-by-purpose	__variable_pairs__ reflection (heterogeneous values)
+book/ch10/refl7.ymm	dynamic-by-purpose	__variable_pairs__ reflection (heterogeneous values)
+book/ch10/snap2.ymm	dynamic-by-purpose	__variable_pairs__ reflection (heterogeneous values)
+book/ch11/l1.ymm	dynamic-by-purpose	catch of an undefined error class (deliberate)
+book/ch11p3/lints_demo.ymm	dynamic-by-purpose	catch of an undefined error class (deliberate)
+book/ch11x/lints_demo.ymm	dynamic-by-purpose	catch of an undefined error class (deliberate)
+book/ch12/c05.ymm	dynamic-by-purpose	catch of an undefined error class (deliberate)
+book/ch12/d01.ymm	dynamic-by-purpose	catch of an undefined error class (deliberate)
+book/ch12/i13.ymm	dynamic-by-purpose	catch of an undefined error class (deliberate)
+book/ch12/k14.ymm	dynamic-by-purpose	inconsistent return lint demo
+book/ch12/l01.ymm	dynamic-by-purpose	catch of an undefined error class (deliberate)
+book/ch13/ffi_sum.ymm	skip	C++ FFI: cppCompile needs a C++ compiler at run time, nothing for the checker to type
+book/ch13/q1.ymm	skip	C++ FFI: cppCompile needs a C++ compiler at run time, nothing for the checker to type
+book/ch13/q2.ymm	skip	C++ FFI: cppCompile needs a C++ compiler at run time, nothing for the checker to type
+book/ch13/q3.ymm	skip	C++ FFI: cppCompile needs a C++ compiler at run time, nothing for the checker to type
+example programs/block_blast.ymm	library	the library 'Raylib' has no strict signatures yet
+example programs/maze_gen.ymm	library	the library 'Raylib' has no strict signatures yet
+example programs/reflection_properties.ymm	dynamic-by-purpose	__variable_pairs__ reflection (heterogeneous values)
+book/ch01/p6/.ymm	skip	a file named `.ymm` has no name: ymm refuses to open it (the original and any strict copy alike)
