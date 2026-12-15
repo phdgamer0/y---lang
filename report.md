@@ -1813,3 +1813,15 @@ Branch `vm/longtail5` (from `7718e26`) merged as `2aecd72`; log in `docs/longtai
 - Not done: `set[Box]`, `@` args to function values in fields/elements, `f(@x)` with a general `__ref__`, variadic function values. `set[float]` is not a native kind.
 - Owner question: should set `|` / `&` stay logical `or`/`and` (VM today) or become union/intersection?
 - Checks after the merge: tests/run.sh 314; strict 206; strict native suite pass; strict examples `ALL 3870 2306 2106`, 0 verification failures; strict_native_all 0 differences; quick fuzz 0 differences. No VM source changed.
+
+## Native references: wider use-sites, `is` on lists (D111)
+
+Branch `strict/refs` (from `f4be561`) merged as `326d71a`; log in `docs/native-refs.md`. Native 2,106 to 2,121 of 2,306. The container + index + generation reference object already existed (`ys::ERef`/`DRef` over `ys::LCore`, matching the VM's `ListRefObject`/`DictRefObject` and its ReferenceError text); the refusals came from the emitter's use-site rules. Making every list a heap cell was rejected (cost on every list access).
+
+- Now native: a dying element reference read anywhere (`q.val()` raises ReferenceError when dead; still refused inside `@q`, `$q`, a lambda, or a counter-bumping statement that mentions it); `let w = @l` tracked as another name of `l`; the plain C++ reference path tolerates `for @v in l`, `$l`, `==`/`===`/`is` operands and calls of user code (unless the list came in by reference or the function has a nested function); `is`/`is not` on lists (vector address; `@` same, `let b = a` and `$a` copies, a literal never identical), scalars by value and type, `None is None`.
+- Unlocked: "reference into a list that the function changes, passes on or reassigns" 11 to 1; `is` on this type 6 to 1.
+- Still refused: function returning a reference (5), reference variable assigned a reference again (3), reference of this type (3), reference into `list[Box]`/`list[str]` elements that die (3), reference expressions `@l[0][0]`, `@b.v` (3), and smaller shapes. Owner 2026-12-15: returned references and re-bindable reference variables go into the next batch.
+- Tests: `ref_obj_shapes`, `ref_obj_stress` (reference into a list, 10,000 appends, pop, clear, 10,000 more, replace); refused `s20_dead_arith`, `s16_ref_in_call_fn` moved to native `ref_dead_arith`, `ref_in_call_fn`.
+- Cost: C++ emitted for all 3,116 strict programs with the old and new build: every previously native program is byte-identical, so existing programs pay nothing. ASan/UBSan clean on 22 programs; extra fuzz seeds 7 and 99 pass.
+- Owner answers 2026-12-15: set `|`/`&` become union/intersection; `-> int(5)` stays exempt from E0008, lambdas with `-> T` get it; native returned references, re-bindable refs and bytes in containers next; `T | bigint` narrowest-first is fine; audit capitalize/title/swapcase on invalid UTF-8.
+- Checks after the merge: tests/run.sh 314; strict 204; strict native suite pass; strict examples `ALL 3870 2306 2121`, 0 verification failures; strict_native_all 0 differences; quick fuzz 0 differences. No VM source changed.
