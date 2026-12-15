@@ -959,6 +959,21 @@ inline Value __y_logic(int kind, const std::array<Value, 2> &v) {
     default: return Value::Bool(!(a || b));
     }
 }
+// `a ^ b` / `a ^= b`: symmetric difference when a is a set (b must be one), else xor; `a | b` / `a & b` with a set on the left and a non-set right
+[[noreturn]] inline void __y_set_bar_fail(const char *op, const Value &r0) {
+    const Value &r = r0.type == ValueType::REFERENCE && r0.get_ptr_safe() ? *r0.get_ptr_safe() : r0;
+    throw TypeError(std::string("a set ") + op + " needs a set on the right, got " + std::string(typeName(r.type)) + " (use `" + (op[0] == '|' ? "or" : op[0] == '&' ? "and" : "xor") + "` for a logical test)", 0, 0);
+}
+inline Value __y_set_xor(const std::array<Value, 2> &v) {
+    const Value &a0 = v[0], &b0 = v[1];
+    const Value &a = a0.type == ValueType::REFERENCE && a0.get_ptr_safe() ? *a0.get_ptr_safe() : a0;
+    const Value &b = b0.type == ValueType::REFERENCE && b0.get_ptr_safe() ? *b0.get_ptr_safe() : b0;
+    if (a.type == ValueType::SET) {
+        if (b.type != ValueType::SET) __y_set_bar_fail("^", b);
+        return __y_binop(TokenType::BITWISE_XOR, a, b);
+    }
+    return __y_logic(0, std::array<Value, 2>{a0, b0});
+}
 // `a is b`: identity for objects, an instance test for `e is SomeClass`, equal value for scalars (OP_IS)
 inline bool __y_is(const Value &a, const Value &b) { return __y_binop(TokenType::IS, a, b).isTruthy(); }
 inline Value __y_bitnot(const Value &v0) {

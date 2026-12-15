@@ -1,0 +1,9 @@
+warning[W0012 missing-main]: this program has no main() function
+ --> module_alias_lib.Y:2:1
+  |
+2 | let const K = 5
+  | ^^^
+  = help: the program runs `define function main(): { ... }`; without it only the top-level declarations are executed
+
+warning: module_alias_lib.Y (1 warning)
+rc=0

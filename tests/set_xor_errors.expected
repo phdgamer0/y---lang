@@ -1,0 +1,9 @@
+[1, 4] [1, 4] true false false
+[1, 2, 3, 9]
+a set | needs a set on the right, got int (use `or` for a logical test)
+a set & needs a set on the right, got int (use `and` for a logical test)
+a set ^ needs a set on the right, got int (use `xor` for a logical test)
+a set | needs a set on the right, got int (use `or` for a logical test)
+5 0 false
+Program finished successfully in X seconds with code 0
+rc=0

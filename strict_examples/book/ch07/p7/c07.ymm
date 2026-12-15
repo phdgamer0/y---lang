@@ -1,0 +1,4 @@
+#mode=strict define function main() -> None: {
+let x : int | None = None
+if x === None and 1: println("ok")
+}

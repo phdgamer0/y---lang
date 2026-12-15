@@ -1,0 +1,4 @@
+5 5 5
+an imported module cannot be copied or passed as a value (the only alias is `let const alias = @module`)
+Program finished successfully in X seconds with code 0
+rc=0

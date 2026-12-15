@@ -1,0 +1,28 @@
+#mode=strict define class A: {
+   #public:
+      define function __construct__() -> object: { println("A init") let self.a : int = 1 }
+   #protected:
+   #private:
+}
+define class B: inherits A: {
+   #public:
+      define function __construct__() -> object: { println("B init") super().__construct__() let self.b : int = 2 }
+   #protected:
+   #private:
+}
+define class C: inherits A: {
+   #public:
+      define function __construct__() -> object: { println("C init") super().__construct__() let self.c : int = 3 }
+   #protected:
+   #private:
+}
+define class D: inherits B, C: {
+   #public:
+      define function __construct__() -> object: { println("D init") super().__construct__() let self.d : int = 4 }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let d : D = D()
+   println(d.a, d.b, d.c, d.d)
+}

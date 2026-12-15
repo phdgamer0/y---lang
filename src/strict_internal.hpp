@@ -135,7 +135,8 @@ struct StrictTc {
 	// ---- classes
 	ClassData *findClass(const std::string &n);
 	bool descends(const std::string &a, const std::string &b, int depth = 0);
-	std::vector<std::string> mro(const std::string &c); // the class and its ancestors, nearest first
+	std::vector<std::string> mro(const std::string &c); // the class and its ancestors, nearest first (C3, as the VM)
+	std::vector<std::string> mroC3(const std::string &c, int depth, bool *ok);
 	const FieldInfo *findField(const std::string &cls, const std::string &name, std::string *where = nullptr);
 	std::vector<std::shared_ptr<FuncInfo>> *findMethods(const std::string &cls, const std::string &name, std::string *where = nullptr);
 	void buildClass(ClassStmt *c, const std::shared_ptr<StrictModule> &mod);

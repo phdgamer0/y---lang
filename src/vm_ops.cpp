@@ -927,9 +927,7 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 			bool specConst = false;
 			if (p.spec && argVal.type != ValueType::OMIT_MARKER) {
 				const TypeSpec *alt = enforceType(argVal, p.spec, "'" + p.name + "'", line, col);
-				// in `int()|@list()` only the @ alternative aliases; the others get their own copy
-				if (!alt->isRef && p.mode != CopyMode::REF && argVal.type == ValueType::REFERENCE && argVal.get_ptr_safe())
-					argVal = shallowCopy(*argVal.get_ptr_safe());
+				// an `@` argument always passes the reference, whether or not the parameter is typed (owner ruling 2026-12-15, F4)
 				if (alt->isConst) {
 					argVal.isConst = true;
 					specConst = true;

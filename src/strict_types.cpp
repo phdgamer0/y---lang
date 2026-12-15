@@ -206,18 +206,44 @@ bool StrictTc::descends(const std::string &a, const std::string &b, int depth) {
 			return true;
 	return false;
 }
-std::vector<std::string> StrictTc::mro(const std::string &c) {
-	std::vector<std::string> r;
-	std::function<void(const std::string &, int)> walk = [&](const std::string &n, int d) {
-		if (d > 50 || std::find(r.begin(), r.end(), n) != r.end())
-			return;
-		r.push_back(n);
-		if (ClassData *cd = findClass(n))
-			for (auto &p : cd->parents)
-				walk(p, d + 1);
-	};
-	walk(c, 0);
-	return r;
+// C3 linearisation, as ClassObject::computeMRO does at run time; on a contradiction (checked once in buildClass) the class stands alone
+std::vector<std::string> StrictTc::mro(const std::string &c) { return mroC3(c, 0, nullptr); }
+std::vector<std::string> StrictTc::mroC3(const std::string &c, int depth, bool *ok) {
+	std::vector<std::string> r{c};
+	ClassData *cd = findClass(c);
+	if (!cd || depth > 50 || cd->parents.empty())
+		return r;
+	std::vector<std::vector<std::string>> lists;
+	for (auto &p : cd->parents)
+		lists.push_back(mroC3(p, depth + 1, ok));
+	lists.push_back(cd->parents);
+	for (;;) {
+		lists.erase(std::remove_if(lists.begin(), lists.end(), [](const std::vector<std::string> &l) { return l.empty(); }), lists.end());
+		if (lists.empty())
+			return r;
+		std::string cand;
+		bool found = false;
+		for (auto &l : lists) {
+			bool good = true;
+			for (auto &o : lists)
+				if (std::find(o.begin() + 1, o.end(), l[0]) != o.end())
+					good = false;
+			if (good) {
+				cand = l[0];
+				found = true;
+				break;
+			}
+		}
+		if (!found) {
+			if (ok)
+				*ok = false;
+			return {c};
+		}
+		r.push_back(cand);
+		for (auto &l : lists)
+			if (l[0] == cand)
+				l.erase(l.begin());
+	}
 }
 const FieldInfo *StrictTc::findField(const std::string &cls, const std::string &name, std::string *where) {
 	for (auto &c : mro(cls)) {
@@ -304,9 +330,6 @@ void StrictTc::buildClass(ClassStmt *c, const std::shared_ptr<StrictModule> &) {
 	cd->resolved = true;
 	cd->decl = c;
 	cd->parents = c->parents;
-	if (c->parents.size() > 1)
-		err("unsupported-in-strict", "class '" + c->name + "' has several parents (" + c->parents[0] + ", " + c->parents[1] + (c->parents.size() > 2 ? ", ..." : "") + "): multiple inheritance is not available in strict files", c->line, c->col, c->name, "multiple inheritance")
-			.helps.push_back("C++ does not linearise parents like y--'s method resolution order; use one parent and fields that hold the others");
 	for (auto &p : c->parents) {
 		if (p == "Enum")
 			cd->isEnum = true;
@@ -317,6 +340,12 @@ void StrictTc::buildClass(ClassStmt *c, const std::shared_ptr<StrictModule> &) {
 				cd->isEnum = true;
 		} else
 			err("unknown-name", "the parent class '" + p + "' of '" + c->name + "' is not defined", c->line, c->col, p, "unknown class");
+	}
+	if (c->parents.size() > 1) {
+		bool ok = true;
+		mroC3(c->name, 0, &ok);
+		if (!ok)
+			err("bad-mro", "class '" + c->name + "': the parents' method resolution orders contradict each other (the VM raises MROError)", c->line, c->col, c->name, "inconsistent parents");
 	}
 	struct Sect {
 		std::vector<Stmt *> *body;

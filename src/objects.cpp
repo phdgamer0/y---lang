@@ -124,6 +124,8 @@ Value shallowCopy(const Value &v) {
 	}
 	case ValueType::DICT: {
 		auto *oldObj = static_cast<DictObject *>(v.ref.get());
+		if (oldObj->isModule)
+			throw TypeError("an imported module cannot be copied or passed as a value (the only alias is `let const alias = @module`)", 0, 0);
 		Value out = Value::Dict({}, v.ref->typeLocked);
 		static_cast<DictObject *>(out.ref.get())->items = sameOrderCopy(oldObj->items);
 		if (v.isConst)
@@ -2106,6 +2108,8 @@ std::string OpCodeToString(OpCode num) {
 		return "OP_SET_OR";
 	case OpCode::OP_SET_AND:
 		return "OP_SET_AND";
+	case OpCode::OP_SET_XOR:
+		return "OP_SET_XOR";
 	case OpCode::OP_UNPACK_DICT_REF:
 		return "OP_UNPACK_DICT_REF";
 	case OpCode::OP_SPREAD_ARG:

@@ -1,0 +1,44 @@
+#mode=strict
+~ an `@` argument always passes the reference, typed parameter or not (owner ruling 2026-12-15, F4); a plain argument is a copy
+define class Box: {
+   #public:
+      let self.n: int = 0
+      define function __construct__(n: int) -> object: { self.n = n }
+   #protected:
+   #private:
+}
+define function ap(x: list[int]) -> None: { x.append(0) }
+define function ad(d: dict[str, int]) -> None: { d["k"] = 1 }
+define function ads(s: set[int]) -> None: { s.add(42) }
+define function rebind(x: list[int]) -> None: { x = [9, 9]
+   println(x) }
+define function bump(b: Box) -> None: { b.n += 1 }
+define function inc(n: int) -> None: { n += 1 }
+define function main() -> None: {
+   let l: list[int] = [1]
+   ap(@l)
+   println(l)
+   let m: list[int] = [7]
+   ap(m)
+   println(m)
+   let d: dict[str, int] = {"a": 0}
+   ad(@d)
+   println(length(d))
+   let e: dict[str, int] = {"a": 0}
+   ad(e)
+   println(length(e))
+   let s: set[int] = {1}
+   ads(@s)
+   println(length(s))
+   let t: set[int] = {1}
+   ads(t)
+   println(length(t))
+   rebind(@l)
+   println(l)
+   let b := Box(1)
+   bump(@b)
+   println(b.n)
+   let k := 1
+   inc(@k)
+   println(k)
+}

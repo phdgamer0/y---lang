@@ -367,7 +367,7 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 			// `x &= v` / `|=` / `^=` are logical (`x = x and v`, the operand semantics of and / or, a bool for xor)
 			BinExpr logical(assign->target, assign->value, assign->op == TokenType::AND_EQ ? TokenType::AND : assign->op == TokenType::OR_EQ ? TokenType::OR : TokenType::XOR);
 			AssignStmt plain(assign->target, TokenType::ASSIGN, &logical);
-			logical.bar = assign->op != TokenType::XOR_EQ;
+			logical.bar = true;
 			plain.line = assign->line;
 			plain.col = assign->col;
 			transpileStmt(&plain);

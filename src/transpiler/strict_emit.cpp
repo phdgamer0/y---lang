@@ -5842,7 +5842,8 @@ Em Emitter::binExpr(BinExpr *b) {
 		return Em{condOf(b), K::B};
 	}
 	Em L = ex(b->left), R = ex(b->right);
-	Em res = binary(b->op, L, R, effectful(b->left), effectful(b->right), b->right, b->left, b->line, b->col, b->left->sty, b->right->sty);
+	const TokenType bop = b->op == TokenType::XOR && b->bar && L.k == K::SE && R.k == K::SE ? TokenType::BITWISE_XOR : b->op; // `u ^ v` on two sets: symmetric difference
+	Em res = binary(bop, L, R, effectful(b->left), effectful(b->right), b->right, b->left, b->line, b->col, b->left->sty, b->right->sty);
 	if (res.k == K::RG && !res.ty && b->sty && kindOf(b->sty) != K::RG) return fromV(res.c, b->sty, b->line, b->col); // an operator on a widening union whose result the checker knows
 	if (res.k == K::RG && !res.ty) res.ty = b->sty;
 	if (res.k == K::NM && b->sty && kindOf(b->sty) != K::NM) { // the checker knows the result is an int or a float
@@ -8082,7 +8083,7 @@ Em Emitter::callExpr(CallExpr *c) {
 			const ParamSpec &pp = c->res->decl->params[i];
 			K pk = kindOf(pp.sty);
 			if (pp.mode == CopyMode::DEEP) continue; // `$x` copies whatever is passed: the mark does nothing
-			if (pp.mode == CopyMode::SHALLOW && !pp.isVariadic && !pp.isKwargs && (pk == K::I || pk == K::F || pk == K::B || pk == K::S) && !bigT(pp.sty) && c->args[i]->type != ExprType::SPREAD) { refMask |= 1u << i; continue; }
+			if (pp.mode == CopyMode::SHALLOW && !pp.isVariadic && !pp.isKwargs && (pk == K::I || pk == K::F || pk == K::B || pk == K::S || isList(pk) || pk == K::D || pk == K::SE || pk == K::O) && !bigT(pp.sty) && c->args[i]->type != ExprType::SPREAD) { refMask |= 1u << i; continue; }
 		}
 		if ((c->modes[i] == CopyMode::REF) != refParam) unsup(c->modes[i] == CopyMode::REF ? "an @ argument to a parameter that is not a reference parameter" : "a deep-copy argument to a reference parameter", c->line, c->col);
 	}

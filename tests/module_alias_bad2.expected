@@ -1,0 +1,9 @@
+error[E0008 SyntaxError]: 'module_alias_lib' is an imported module: it cannot be copied, assigned or passed as a value
+ --> module_alias_bad2.Y:4:13
+  |
+4 |    let g = @module_alias_lib
+  |             ^^^^^^^^^^^^^^^^
+  = help: the only alias of a module is `let const alias = @module_alias_lib`
+
+error: could not compile module_alias_bad2.Y (1 error)
+rc=1

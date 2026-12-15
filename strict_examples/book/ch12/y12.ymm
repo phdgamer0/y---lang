@@ -1,0 +1,24 @@
+#mode=strict define class A: inherits Error: {
+   #public:
+   #private:
+   #protected:
+}
+define class B: inherits Error: {
+   #public:
+   #private:
+   #protected:
+}
+define class C: inherits A, B: {
+   #public:
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   try: {
+      throw C("c")
+   } catch B then do: {
+      println("b")
+   } catch C do: {
+      println("c")
+   }
+}

@@ -1,0 +1,42 @@
+#mode=strict define function clock(const seconds: float) -> string(): {
+   let const whole := int(seconds)
+   let const minutes := whole // 60
+   let const rest := string(whole % 60).rjust(2, "0")
+   return f"{minutes}:{rest}"
+}
+
+define function main(args: list[str]) -> None: {
+   let title : str = "Untitled session"
+   if length(args) > 0: title = args[0]
+   println("==", title, "==")
+
+   let laps : list[int] = []
+   while true do: {
+      let value : float | None = None
+      try: {
+         value = input("lap> ", 0.0)
+      } catch ValueError then do: {
+         println("  not a number, try again")
+         continue
+      } catch EOFError do: {
+         break
+      }
+      laps.append(value)
+   }
+   println("")
+   println("Laps recorded:", length(laps))
+   if length(laps) === 0: return
+
+   let total := 0
+   let best := laps[0]
+   let worst := laps[0]
+   for lap in laps do: {
+      total += lap
+      if lap < best: best = lap
+      if lap > worst: worst = lap
+   }
+   println("Total:  ", clock(total))
+   println("Best:   ", clock(best))
+   println("Worst:  ", clock(worst))
+   println("Average:", clock(total / length(laps)))
+}

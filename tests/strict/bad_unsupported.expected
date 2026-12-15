@@ -1,10 +1,3 @@
-error[S0031 unsupported-in-strict]: class 'C' has several parents (A, B): multiple inheritance is not available in strict files
- --> bad_unsupported.Y:4:14
-  |
-4 | define class C: inherits A, B: { #public: #protected: #private: }
-  |              ^ multiple inheritance
-  = help: C++ does not linearise parents like y--'s method resolution order; use one parent and fields that hold the others
-
 warning[W0044 never-changed]: 'f' is never changed
   --> bad_unsupported.Y:22:8
    |
@@ -30,5 +23,5 @@ error[S0031 unsupported-in-strict]: a tuple comprehension has no static length
    |             ^ tuple comprehension
    = help: build a list with `[... for ...]` and call `.to_tuple()` where the length does not matter
 
-error: could not compile bad_unsupported.Y (2 errors, 2 warnings)
+error: could not compile bad_unsupported.Y (1 error, 2 warnings)
 rc=1

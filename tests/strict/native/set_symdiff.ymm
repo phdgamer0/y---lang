@@ -1,0 +1,15 @@
+#mode=strict
+~ `u ^ v` on two sets is the symmetric difference (owner ruling 2026-12-15); `^` stays `xor` for other operands
+define function show(const s: set[int]) -> None: {
+   let r : list[int] = []
+   for const e in s do: { r.append(e) }
+   r.sort()
+   println(r)
+}
+define function main() -> None: {
+   let const u : set[int] = {1, 2, 3}
+   let const v : set[int] = {2, 3, 4}
+   show(u ^ v)
+   show(u ^ u)
+   println(true ^ false, 3 ^ 3, 5 xor 0)
+}

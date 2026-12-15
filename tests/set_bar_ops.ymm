@@ -9,8 +9,8 @@ define function main(): {
    println(sorted(list(u | v)), sorted(list(u & v)), sorted(list(u - v)), sorted(list(u || v)))
    let e = {1}
    e.clear()
-   println(e | 5, 0 | 7, 3 | side(9), 0 & side(9), 3 & side(9))
-   println(u | 5, 5 | u, length(e & u), length(u & {7}))
+   println(5 | e, 0 | 7, 3 | side(9), 0 & side(9), 3 & side(9))
+   println(u | u, 5 | u, length(e & u), length(u & {7}))
    let w = {9}
    w |= u
    println(sorted(list(w)))

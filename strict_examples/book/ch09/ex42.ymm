@@ -1,0 +1,24 @@
+#mode=strict define class Flyer: {
+   #public:
+      define function move() -> str: { return "fly" }
+      define function wings() -> int: { return 2 }
+   #protected:
+   #private:
+}
+define class Swimmer: {
+   #public:
+      define function move() -> str: { return "swim" }
+      define function fins() -> int: { return 4 }
+   #protected:
+   #private:
+}
+define class Duck: inherits Flyer, Swimmer: { #public: #protected: #private: }
+define class Penguin: inherits Swimmer, Flyer: { #public: #protected: #private: }
+define function main() -> None: {
+   let d : Duck = Duck()
+   let p : Penguin = Penguin()
+   println(d.move(), d.wings(), d.fins())
+   println(p.move(), p.wings(), p.fins())
+   println(Duck.__mro__)
+   println(Penguin.__mro__)
+}
