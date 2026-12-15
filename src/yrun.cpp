@@ -767,7 +767,7 @@ int main(int argc, char *argv[]) {
 					const Token &t = toks[i];
 					bool use = i + 1 < toks.size() && toks[i + 1].type == TokenType::LPAREN && !(i > 0 && (toks[i - 1].type == TokenType::DOT || toks[i - 1].type == TokenType::FUNCTION)); // `bytes(...)` (a `.bytes(` call or a method defined as `function bytes(` is not the type); a type written `: bytes` / `-> bytes` too
 					bool typed = i > 0 && (toks[i - 1].type == TokenType::COLON || toks[i - 1].type == TokenType::ARROW);
-					if (t.type == TokenType::IDENTIFIER && ((t.value == "bytes" && (use || typed)) || t.value == "read_bytes"))
+					if (t.type == TokenType::IDENTIFIER && ((t.value == "bytes" && (use || typed)) || (t.value == "read_bytes" && !(i > 0 && (toks[i - 1].type == TokenType::DOT || toks[i - 1].type == TokenType::FUNCTION)))))
 						transpiler.unsupportedAt("`" + t.value + "` (the old native backend has no packed bytes type" + (pragma.strict ? "; the strict native backend refuses this program (" + nativeWhy + ")" : "; a `#mode=strict` file can use it natively when it only reads it") + ")", t.line, t.col);
 				}
 			}
