@@ -1,0 +1,17 @@
+[1, 2, 3, 4]
+[3]
+[]
+pick a
+pick b
+[1, 2, 3, 7]
+pick c
+pick d
+[]
+disjoint
+some
+all three
+[1, 2, 3]
+[1, 2, 3, 4, 99]
+1 5
+Program finished successfully in X seconds with code 0
+rc=0

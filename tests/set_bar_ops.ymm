@@ -1,0 +1,25 @@
+~ `u | v` is the union and `u & v` the intersection of two sets (owner ruling 2026-12-15); any other operands keep `or` / `and` (short-circuit, an operand comes back)
+define function side(x): {
+   println("side", x)
+   return x
+}
+define function main(): {
+   let const u = {1, 2, 3}
+   let const v = {2, 3, 4}
+   println(sorted(list(u | v)), sorted(list(u & v)), sorted(list(u - v)), sorted(list(u || v)))
+   let e = {1}
+   e.clear()
+   println(e | 5, 0 | 7, 3 | side(9), 0 & side(9), 3 & side(9))
+   println(u | 5, 5 | u, length(e & u), length(u & {7}))
+   let w = {9}
+   w |= u
+   println(sorted(list(w)))
+   w &= v
+   println(sorted(list(w)))
+   if u & {7}: { println("yes") } else: { println("no") }
+   if u | {7}: { println("yes") } else: { println("no") }
+   println("a" | "b", "" | "b", [] & 1, 6 & 3, 6 || 3, 6 && 3)
+   let r = u | v
+   r.add(10)
+   println(length(u), length(v), length(r))
+}

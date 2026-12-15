@@ -1538,19 +1538,15 @@ void ByteCodeCompiler::emitIncLocal(int slot, int line, int col) {
 	chunk->write((uint8_t)slot, line, col);
 }
 
-// `a &= v`, `a |= v`, `a ^= v`: the logical operators (and/or return an operand, so they short-circuit like `a and v`)
+// `a &= v`, `a |= v`, `a ^= v`: the logical operators (`&=` / `|=` short-circuit like `a & v` / `a | v`: sets give intersection / union, any other value `and` / `or`)
 void ByteCodeCompiler::compileCompoundLogical(TokenType op, Expr *value, int line, int col) {
-	if (op == TokenType::AND_EQ) {
-		int endJump = emitJump(OpCode::OP_JUMP_IF_FALSE, line, col);
-		emitByte(OpCode::OP_POP, line, col);
+	if (op == TokenType::AND_EQ || op == TokenType::OR_EQ) { // `a &= v` / `a |= v`: the same as `a & v` / `a | v` (intersection / union for sets)
+		const bool isOr = op == TokenType::OR_EQ;
+		int endJump = emitJump(isOr ? OpCode::OP_JUMP_SET_OR : OpCode::OP_JUMP_SET_AND, line, col);
+		pushTemp();
 		compile(value);
-		patchJump(endJump);
-	} else if (op == TokenType::OR_EQ) {
-		int elseJump = emitJump(OpCode::OP_JUMP_IF_FALSE, line, col);
-		int endJump = emitJump(OpCode::OP_JUMP, line, col);
-		patchJump(elseJump);
-		emitByte(OpCode::OP_POP, line, col);
-		compile(value);
+		popTemps(1);
+		emitByte(isOr ? OpCode::OP_SET_OR : OpCode::OP_SET_AND, line, col);
 		patchJump(endJump);
 	} else {
 		pushTemp();
@@ -1962,10 +1958,14 @@ bool ByteCodeCompiler::tryExtractConstant(Expr *e, Value &outVal) {
 				switch (bin->op) { // only operators EvaluateConstBinary evaluates exactly as the VM does
 				case TokenType::AND: {
 					Value l = extract(bin->left);
+					if (bin->bar && l.type == ValueType::SET)
+						throw std::runtime_error("Not a constant");
 					return l.isTruthy() ? extract(bin->right) : l; // `and` / `or` yield one of their operands
 				}
 				case TokenType::OR: {
 					Value l = extract(bin->left);
+					if (bin->bar && l.type == ValueType::SET)
+						throw std::runtime_error("Not a constant");
 					return l.isTruthy() ? l : extract(bin->right);
 				}
 				case TokenType::MINUS:
@@ -2960,6 +2960,19 @@ void ByteCodeCompiler::compileBinary(BinExpr *b) {
 	}
 
 void ByteCodeCompiler::compileLogical(BinExpr *l) {
+		if (l->bar && (l->op == TokenType::AND || l->op == TokenType::OR)) {
+			// `a | b` / `a & b`: union / intersection when a is a set (b is then evaluated and must be one too, else `or` / `and`); any other a short-circuits as before.
+			// The left value stays on the stack under b, so the join instruction sees both.
+			const bool isOr = l->op == TokenType::OR;
+			compile(l->left);
+			int endJump = emitJump(isOr ? OpCode::OP_JUMP_SET_OR : OpCode::OP_JUMP_SET_AND, l->line, l->col);
+			pushTemp();
+			compile(l->right);
+			popTemps(1);
+			emitByte(isOr ? OpCode::OP_SET_OR : OpCode::OP_SET_AND, l->line, l->col);
+			patchJump(endJump);
+			return;
+		}
 		if (l->op == TokenType::AND) {
 			compile(l->left);
 			int endJump = emitJump(OpCode::OP_JUMP_IF_FALSE, l->line, l->col);

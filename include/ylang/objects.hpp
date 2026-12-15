@@ -1726,7 +1726,7 @@ enum class OpCode : uint8_t {
 	OP_UNPACK_N, // n: pops a tuple or list of exactly n elements and pushes them in order (ValueError otherwise); `let a, b = f()`
 	OP_JUMP_IF_NOT_OBJECT, // hi lo: jump unless the value on top (left on the stack) is an instance; `nand`/`nor` use it to keep short-circuiting plain values
 	OP_BIND_ALIAS, // like SHALLOW_COPY, but a vector is shared (`let v2 := v1`: ruling 11 of 2026-12-14)
-	// ---- quickened instructions: never emitted, never stored in .ymc/.yb (the loaders reject any opcode above OP_BIND_ALIAS).
+	// ---- quickened instructions: never emitted, never stored in .ymc/.yb (the loaders reject them).
 	// quickenChunk() overwrites only the first opcode byte of a recognised sequence when a chunk first runs; the rest of the
 	// sequence stays in place, so jumps into it, instruction lengths and the line/column table are untouched. Each handler reads the
 	// operands of the original sequence, takes its int/float fast path, or re-dispatches the original first opcode (Chunk::quickOrig).
@@ -1741,7 +1741,12 @@ enum class OpCode : uint8_t {
 	OP_Q_SC_SLP,         // SHALLOW_COPY, SET_LOCAL_POP s
 	OP_Q_SC_CT_SLP,      // SHALLOW_COPY, CHECK_TYPE, SET_LOCAL_POP s
 	OP_Q_POP_LOOP,       // POP, LOOP
-	OP_Q_GETVAR_CALL     // GET_VAR n, CALL argc
+	OP_Q_GETVAR_CALL,    // GET_VAR n, CALL argc
+	// ---- stored opcodes added after the quickened block (numbered last so the numbers of the others did not move)
+	OP_JUMP_SET_OR, // hi lo: `a | b`: the left value stays on the stack; a set goes on to evaluate b, any other value that is truthy jumps (it is the result), a falsy one goes on
+	OP_JUMP_SET_AND, // hi lo: `a & b`: a set goes on, any other falsy value jumps (it is the result), a truthy one goes on
+	OP_SET_OR, // [a, b] -> union when both are sets, else `a or b` (a when truthy, else b)
+	OP_SET_AND // [a, b] -> intersection when both are sets, else `a and b` (b when a is truthy, else a)
 };
 std::string OpCodeToString(OpCode num);
 struct Chunk {

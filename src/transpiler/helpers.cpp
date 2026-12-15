@@ -425,7 +425,7 @@ std::string compoundCall(TokenType op, const std::string &cur, const std::string
 	if (op == TokenType::XOR_EQ)
 		return "__y_binop(TokenType::XOR, " + cur + ", " + val + ")";
 	if (op == TokenType::AND_EQ || op == TokenType::OR_EQ)
-		return "[&]() -> Value { Value _c = " + cur + "; if (" + std::string(op == TokenType::AND_EQ ? "" : "!") + "__y_is_truthy(_c)) return " + val + "; return _c; }()";
+		return barOpCode(op == TokenType::OR_EQ, cur, val);
 	return "";
 }
 

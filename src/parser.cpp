@@ -465,6 +465,7 @@ Expr *Parser::parseOr() {
 			Token opToken = advance();
 			Expr *right = parseXor();
 			left = setPos(new BinExpr(left, right, opToken.type), opToken);
+			static_cast<BinExpr *>(left)->bar = opToken.value == "|";
 		}
 		return left;
 	}
@@ -485,6 +486,7 @@ Expr *Parser::parseAnd() {
 			Token opToken = advance();
 			Expr *right = parseBitwiseOr();
 			left = setPos(new BinExpr(left, right, opToken.type), opToken);
+			static_cast<BinExpr *>(left)->bar = opToken.value == "&";
 		}
 		return left;
 	}

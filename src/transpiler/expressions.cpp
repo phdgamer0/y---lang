@@ -998,8 +998,12 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 		case TokenType::GTE:
 			return "__y_vgte(" + left + ", " + right + ")";
 		case TokenType::AND: // `a and b` is a if a is falsy, else b (an operand, not a bool), and b is not evaluated for a falsy a
+			if (bin->bar)
+				return barOpCode(false, left, right);
 			return "([&]() -> Value { Value _l = __y_val(" + left + "); if (!__y_is_truthy(_l)) return _l; return __y_val(" + right + "); })()";
 		case TokenType::OR:
+			if (bin->bar)
+				return barOpCode(true, left, right);
 			return "([&]() -> Value { Value _l = __y_val(" + left + "); if (__y_is_truthy(_l)) return _l; return __y_val(" + right + "); })()";
 		case TokenType::FLOOR_DIV:
 			return "__y_binop(TokenType::FLOOR_DIV, __y_val(" + left + "), __y_val(" + right + "))";
@@ -1272,8 +1276,12 @@ std::string CppTranspiler::transpileCond(Expr *e) {
 		case TokenType::STRICT_NEQ:
 			return "__y_strict_neq(" + left + ", " + right + ")";
 		case TokenType::AND:
+			if (bin->bar)
+				break; // a set operand: the result is a set, its truth is not the `and` of the operands' truth
 			return "(" + transpileCond(bin->left) + " && " + transpileCond(bin->right) + ")";
 		case TokenType::OR:
+			if (bin->bar)
+				break;
 			return "(" + transpileCond(bin->left) + " || " + transpileCond(bin->right) + ")";
 		case TokenType::IS_IN:
 			return "__y_is_in(__y_val(" + left + "), __y_val(" + right + "))";
@@ -1306,6 +1314,12 @@ std::string CppTranspiler::transpileCond(Expr *e) {
 // raise errors at 0:0. A program that reads `.line` / `.col` (g_usesPos, set by the driver from the source text) gets the VM's position:
 // each operator, call and assignment is wrapped by __Y_AT / __Y_AT_STMT (defined in the generated file), and the innermost wrapper
 // fills in a position that is still 0. Other programs are emitted without wrappers (the text must stay identical for repeated statements).
+std::string barOpCode(bool isOr, const std::string &left, const std::string &right) {
+	// the VM: a set on the left evaluates the right side too and needs a set there for union / intersection; any other left value short-circuits
+	const std::string neg = isOr ? "" : "!";
+	return "([&]() -> Value { Value _l = __y_val(" + left + "); if (_l.type != ValueType::SET) { if (" + neg + "__y_is_truthy(_l)) return _l; return __y_val(" + right + "); } Value _r = __y_val(" + right + "); if (_r.type == ValueType::SET) return __y_binop(TokenType::" +
+		(isOr ? "BITWISE_OR" : "BITWISE_AND") + ", _l, _r); return " + (isOr ? "__y_is_truthy(_l) ? _l : _r" : "__y_is_truthy(_l) ? _r : _l") + "; })()";
+}
 bool wantsPosExpr(Expr *e) {
 	if (e->type == ExprType::CALL || e->type == ExprType::METHOD_CALL)
 		return true;

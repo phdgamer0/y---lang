@@ -3734,8 +3734,9 @@ public:
 	std::string condOf(Expr *e) {
 		if (e->type == ExprType::BINARY) {
 			auto *b = static_cast<BinExpr *>(e);
-			if (b->op == TokenType::AND && b->left) return "(" + condOf(b->left) + " && " + condOf(b->right) + ")";
-			if (b->op == TokenType::OR && b->left) return "(" + condOf(b->left) + " || " + condOf(b->right) + ")";
+			const bool setBar = b->bar && b->left && kindOf(b->left->sty) == K::SE; // `a & b` on sets is a set: its truth is not `truthy(a) && truthy(b)`
+			if (b->op == TokenType::AND && b->left && !setBar) return "(" + condOf(b->left) + " && " + condOf(b->right) + ")";
+			if (b->op == TokenType::OR && b->left && !setBar) return "(" + condOf(b->left) + " || " + condOf(b->right) + ")";
 			if (b->op == TokenType::NOT && !b->left) return "(!" + condOf(b->right) + ")";
 		}
 		Em v = ex(e);
@@ -5820,7 +5821,9 @@ Em Emitter::binExpr(BinExpr *b) {
 				std::string rc = conv(r, K::U, sk, b->line, b->col, b->sty);
 				return Em{"({ " + cppT(b->sty) + " " + t + " = " + conv(l, K::U, sk, b->line, b->col, b->sty) + "; " + truthy(lt) + " ? " + (isAnd ? rc : t) + " : " + (isAnd ? t : rc) + "; })", K::U, false, b->sty};
 			}
-			if (rk == K::SE && l.k == K::SE && r.k == K::SE && l.ty && r.ty && cppT(l.ty) == cppT(r.ty) && cppT(l.ty) == cppT(b->sty)) { // `|` / `&` on sets are `or` / `and`: one of the operands (a copy), probed
+			if (rk == K::SE && b->bar && l.k == K::SE && r.k == K::SE && l.ty && r.ty && cppT(l.ty) == cppT(r.ty) && cppT(l.ty) == cppT(b->sty)) // `|` / `&` on two sets: union / intersection (both sides are evaluated, as in the VM)
+				return binary(b->op == TokenType::OR ? TokenType::BITWISE_OR : TokenType::BITWISE_AND, l, r, effectful(b->left), effectful(b->right), b->right, b->left, b->line, b->col, b->left->sty, b->right->sty);
+			if (rk == K::SE && l.k == K::SE && r.k == K::SE && l.ty && r.ty && cppT(l.ty) == cppT(r.ty) && cppT(l.ty) == cppT(b->sty)) { // the words `and` / `or` on sets: one of the operands (a copy), probed
 				std::string t = tmp();
 				Em lt{t, K::SE, false, l.ty};
 				bool isAnd = b->op == TokenType::AND;
