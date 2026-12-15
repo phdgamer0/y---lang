@@ -1,0 +1,38 @@
+#mode=strict
+define class Box: {
+   #public:
+      define function __construct__(n: int) -> object: {
+         let self.n: int = n
+         let self.next: Box | None = None
+         let self.inner: Box | None = None
+      }
+      define function depth() -> int: {
+         if self.next is None: { return 1 }
+         return 1 + self.next.n
+      }
+   #protected:
+   #private:
+}
+define function total(head: Box) -> int: {
+   let acc: int = 0
+   let cur: Box | None = head
+   while cur !== None do: {
+      acc += cur.n
+      cur = cur.next
+   }
+   return acc
+}
+define function inner_n(b: Box) -> int: {
+   if b.inner === None: { return -1 }
+   b.inner.n = 11
+   let x: int = b.inner.n
+   if b.inner.next !== None and b.inner.next.n > 0: { x += b.inner.next.n }
+   return x
+}
+define function main() -> None: {
+   let a: Box = Box(1)
+   a.next = Box(2)
+   println(total(a), a.depth(), inner_n(a))
+   a.inner = Box(10)
+   println(inner_n(a))
+}

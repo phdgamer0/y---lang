@@ -51,6 +51,59 @@ Resolved *StrictTc::newRes(Resolved::Kind k, const std::string &name, const std:
 	return r;
 }
 
+// can evaluating this expression run user code (or code the checker cannot see) that changes a field? Then no field narrowing survives it.
+static bool mentionsClassOrFunc(TypeP t, int depth = 0) {
+	if (!t || depth > 4)
+		return false;
+	if (t->k == TK::Class || t->k == TK::Func || t->k == TK::Any || t->k == TK::ClassObj)
+		return true;
+	for (TypeP a : t->args)
+		if (mentionsClassOrFunc(a, depth + 1))
+			return true;
+	return false;
+}
+bool StrictTc::callCanMutate(Expr *e) {
+	if (e->type == ExprType::CALL || e->type == ExprType::METHOD_CALL) {
+		if (!e->res)
+			return true;
+		switch (e->res->kind) {
+		case Resolved::Builtin:
+		case Resolved::BuiltinMethod:
+		case Resolved::ModuleFunction: {
+			// a built-in runs user code only through a callback or a `__str__`-like method of an object it is given
+			const std::vector<Expr *> &args = e->type == ExprType::CALL ? static_cast<CallExpr *>(e)->args : static_cast<MethodCallExpr *>(e)->args;
+			for (Expr *a : args)
+				if (a && mentionsClassOrFunc(a->sty))
+					return true;
+			if (e->type == ExprType::METHOD_CALL) {
+				Expr *r = static_cast<MethodCallExpr *>(e)->object;
+				if (r && mentionsClassOrFunc(r->sty))
+					return true;
+			}
+			return false;
+		}
+		default: return true;
+		}
+	}
+	if (e->type == ExprType::FSTRING) {
+		for (Expr *p : static_cast<FStringExpr *>(e)->parts)
+			if (p && mentionsClassOrFunc(p->sty))
+				return true;
+		return false;
+	}
+	if (e->res && (e->res->kind == Resolved::Magic || e->res->kind == Resolved::MagicReverse))
+		return true;
+	if (e->type == ExprType::BINARY || e->type == ExprType::INDEX) { // operators and subscripts on objects, and `x in obj`, may reach `__has__`, `__index__`...
+		std::vector<Expr *> kids;
+		if (e->type == ExprType::BINARY) kids = {static_cast<BinExpr *>(e)->left, static_cast<BinExpr *>(e)->right};
+		else kids = {static_cast<IndexExpr *>(e)->base};
+		for (Expr *k : kids)
+			if (k && k->sty && k->sty->k == TK::Class)
+				return true;
+	}
+	return false;
+}
+
 TypeP StrictTc::expr(Expr *e, TypeP expected) {
 	if (!e)
 		return tInvalid();
@@ -58,6 +111,8 @@ TypeP StrictTc::expr(Expr *e, TypeP expected) {
 	if (!t)
 		t = tInvalid();
 	e->sty = t;
+	if (callCanMutate(e))
+		killPaths();
 	if (dumping && !quiet && !curFn.empty() && e->type != ExprType::OMIT_MARKER_EXPR)
 		dumpExprs[curFn].push_back(std::to_string(e->line) + ":" + std::to_string(e->col) + " " + kindName(e) + " " + t->str());
 	return t;
@@ -786,7 +841,7 @@ TypeP StrictTc::get(GetExpr *g) {
 			if (ot->k == TK::ClassObj && cd->isEnum) {
 				g->res = newRes(Resolved::EnumMember, g->name, where);
 			}
-			return f->type ? f->type : tInvalid();
+			return f->type ? (ot->k == TK::Class ? pathNarrowed(g, f->type) : f->type) : tInvalid();
 		}
 		if (g == assignTargetNode) { // a store: adding a field (S0009) or replacing a method (S0010) is refused for every receiver of a known class
 			if (findMethods(ot->name, g->name))

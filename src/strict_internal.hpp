@@ -154,6 +154,11 @@ struct StrictTc {
 	void declare(const std::string &n, VarInfo vi);
 	void setNarrow(const std::string &n, TypeP t);
 	void killNarrow(const std::string &n);
+	void killField(const std::string &name);	// a store to a field called `name` (through any object): narrowings of paths ending in it
+	void killPaths();							// every narrowing of a field path (`b.inner`): a call, a store through any name, or a loop can change it
+	std::string pathKey(Expr *e);			// `a.b.c` for a variable followed by field reads, else ""
+	TypeP pathNarrowed(GetExpr *g, TypeP declared);
+	bool callCanMutate(Expr *e);
 
 	// ---- statements
 	void program(const std::vector<Stmt *> &prog);

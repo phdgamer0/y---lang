@@ -1,0 +1,45 @@
+#mode=strict define class Node: {
+   #public:
+      define function __construct__(v: int) -> object: {
+         let self.v : int = v
+         let self.next : Node | None = None
+      }
+   #protected:
+   #private:
+}
+define class Stack: {
+   #public:
+      define function __construct__() -> object: {
+         let self.top : Node | None = None
+         let self.size : int = 0
+      }
+      define function push(v: int) -> None: {
+         let n : Node = Node(v)
+         n.next = self.top
+         self.top = n
+         self.size += 1
+      }
+      define function pop() -> int: {
+         if self.top is None: { throw IndexError, "pop from empty stack" }
+         let v : int = self.top.v
+         self.top = self.top.next
+         self.size -= 1
+         return v
+      }
+      define function peek() -> int: {
+         if self.top is None: { throw IndexError, "peek at empty stack" }
+         return self.top.v
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let s : Stack = Stack()
+   s.push(1)
+   s.push(2)
+   s.push(3)
+   println(s.peek(), s.size)
+   println(s.pop(), s.pop(), s.size)
+   println(s.pop())
+   try: { s.pop() } catch IndexError as e do: { println("caught:", e.message) }
+}

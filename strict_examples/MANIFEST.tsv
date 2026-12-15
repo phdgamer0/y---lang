@@ -2543,7 +2543,7 @@ book/ch09/ex49.ymm	dynamic-by-purpose	no	the program uses a name that is not def
 book/ch09/ex50.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: the parent class 'notclass' of 'A' is not defined (the original ends with E0017 TypeError)
 book/ch09/ex51.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'self' is not defined (the original ends with E0013 NameError)
 book/ch09/ex52.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'n' is not defined (the original ends with E0013 NameError)
-book/ch09/ex54.ymm	failed	no	checker: error[S0024 possibly-none]: '.v' on a value that may be None (Node | None)
+book/ch09/ex54.ymm	strict	yes	
 book/ch09/ex55.ymm	strict	no	override of area with a result of another numeric kind than the ancestor's at 37:7
 book/ch09/ex56.ymm	strict	yes	
 book/ch09/ex57.ymm	strict	yes	

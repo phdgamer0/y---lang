@@ -526,20 +526,57 @@ TypeP StrictTc::varType(const std::string &n, VarInfo *vi) {
 }
 void StrictTc::declare(const std::string &n, VarInfo vi) {
 	scopes.back()[n] = vi;
-	for (size_t i = narrows.size(); i-- > 0;) {
-		narrows[i].v.erase(n);
-		narrows[i].store.erase(n);
-	}
+	killNarrow(n);
 }
 void StrictTc::setNarrow(const std::string &n, TypeP t) {
 	narrows.back().v[n] = t;
 	narrows.back().store.erase(n);
 }
 void StrictTc::killNarrow(const std::string &n) {
+	std::string pre = n + ".";
 	for (auto &nr : narrows) {
 		nr.v.erase(n);
 		nr.store.erase(n);
 	}
+}
+void StrictTc::killField(const std::string &name) {
+	std::string suf = "." + name;
+	for (auto &nr : narrows)
+		for (auto it = nr.v.begin(); it != nr.v.end();) {
+			const std::string &k = it->first;
+			it = k.size() > suf.size() && k.compare(k.size() - suf.size(), suf.size(), suf) == 0 ? nr.v.erase(it) : std::next(it);
+		}
+}
+void StrictTc::killPaths() {
+	for (auto &nr : narrows)
+		for (auto it = nr.v.begin(); it != nr.v.end();)
+			it = it->first.find('.') != std::string::npos ? nr.v.erase(it) : std::next(it);
+}
+std::string StrictTc::pathKey(Expr *e) {
+	std::string k;
+	while (e && e->type == ExprType::GET) {
+		k = "." + static_cast<GetExpr *>(e)->name + k;
+		e = static_cast<GetExpr *>(e)->object;
+	}
+	if (!e || e->type != ExprType::VAR || k.empty())
+		return "";
+	VarInfo *vi = lookup(static_cast<VarExpr *>(e)->name);
+	if (!vi || (vi->kind != VarInfo::Local && vi->kind != VarInfo::Param && vi->kind != VarInfo::Global))
+		return "";
+	return static_cast<VarExpr *>(e)->name + k;
+}
+TypeP StrictTc::pathNarrowed(GetExpr *g, TypeP declared) {
+	if (g == assignTargetNode || narrows.empty())
+		return declared;
+	std::string k = pathKey(g);
+	if (k.empty())
+		return declared;
+	for (size_t i = narrows.size(); i-- > 0;) {
+		auto it = narrows[i].v.find(k);
+		if (it != narrows[i].v.end())
+			return it->second;
+	}
+	return declared;
 }
 
 // ------------------------------------------------------------------ imports and modules
@@ -741,6 +778,24 @@ void StrictTc::narrowFor(Expr *c, std::map<std::string, TypeP> &pos, std::map<st
 	}
 	TestInfo ti;
 	if (parseTest(c, ti)) { // S18: `x is int`, `typeof(x) === "integer"`, `x !== None`, `x is Circle`
+		if (ti.src && ti.src->type == ExprType::GET) { // a field path (only `C | None` -> `C`: the native backend reads such a field the same way narrowed or not) (`b.inner`, `self.top`): see killPaths for when it stops holding
+			std::string key = pathKey(ti.src);
+			TypeP cur = ti.src->sty;
+			if (key.empty() || !cur)
+				return;
+			TypeP y = narrowedBy(cur, ti, true), no = narrowedBy(cur, ti, false);
+			if (y != cur && y->k != TK::Class)
+				y = cur;
+			if (no != cur && no->k != TK::Class)
+				no = cur;
+			if (y != cur || no != cur)
+				narrowAt[key] = {b->line, b->col};
+			if (y != cur)
+				pos[key] = y;
+			if (no != cur)
+				neg[key] = no;
+			return;
+		}
 		if (!ti.src || ti.src->type != ExprType::VAR)
 			return;
 		const std::string &n = static_cast<VarExpr *>(ti.src)->name;
@@ -789,6 +844,13 @@ void StrictTc::narrowStore(const std::string &n, int line, int col, TypeP declar
 void StrictTc::applyNarrow(const std::map<std::string, TypeP> &m) {
 	for (auto &kv : m) {
 		setNarrow(kv.first, kv.second);
+		size_t dot = kv.first.find('.');
+		if (dot != std::string::npos) { // a field path: a reference taken to its root anywhere in the function makes it unsafe (checked in finishNarrowing)
+			auto at = narrowAt.find(kv.first);
+			if (at != narrowAt.end() && !fn.name.empty())
+				pendingNarrow.push_back({kv.first.substr(0, dot), at->second.first, at->second.second, false, false});
+			continue;
+		}
 		VarInfo *vi = lookup(kv.first);
 		auto at = narrowAt.find(kv.first);
 		if (vi && at != narrowAt.end() && !fn.name.empty())
@@ -997,6 +1059,8 @@ void StrictTc::checkCondition(Expr *c) {
 void StrictTc::checkLet(LetStmt *l) {
 	std::string nm = l->name;
 	bool field = nm.rfind("self.", 0) == 0 || nm.rfind("obj.", 0) == 0;
+	if (field)
+		killField(nm.substr(nm.find('.') + 1)); // `let self.f = v` writes a field
 	TypeP declared = nullptr;
 	if (l->spec)
 		declared = resolveSpec(l->spec.get(), ValueType::NOTYPE, false, l->line, l->col, "'" + nm + "'");
@@ -1164,6 +1228,16 @@ bool StrictTc::isConstTarget(Expr *t, std::string *what) {
 bool StrictTc::lvalue(Expr *e) { return e && (e->type == ExprType::VAR || e->type == ExprType::INDEX || e->type == ExprType::GET || (e->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(e)->mode == CopyMode::REF)); }
 
 void StrictTc::checkAssign(AssignStmt *a) {
+	struct KillAfter {
+		StrictTc *t;
+		Expr *target;
+		~KillAfter() { // a store into a field called f (through any object, aliases included) ends the narrowings of paths that end in f; an element store of an object runs user code
+			if (target && target->type == ExprType::GET)
+				t->killField(static_cast<GetExpr *>(target)->name);
+			else if (target && target->type == ExprType::INDEX)
+				t->killPaths();
+		}
+	} killAfter{this, a->target};
 	assignTargetNode = a->target && a->target->type == ExprType::GET ? static_cast<GetExpr *>(a->target) : nullptr;
 	TypeP target = a->target ? expr(a->target) : tInvalid();
 	assignTargetNode = nullptr;
@@ -1230,6 +1304,17 @@ void StrictTc::checkAssign(AssignStmt *a) {
 }
 
 void StrictTc::checkMultiAssign(MultiAssignStmt *m) {
+	struct KillAfter {
+		StrictTc *t;
+		MultiAssignStmt *m;
+		~KillAfter() {
+			for (auto *x : m->targets)
+				if (x && x->type == ExprType::GET)
+					t->killField(static_cast<GetExpr *>(x)->name);
+				else if (x && x->type != ExprType::VAR)
+					t->killPaths();
+		}
+	} killAfter{this, m};
 	std::vector<TypeP> tts;
 	for (auto *t : m->targets) {
 		assignTargetNode = t && t->type == ExprType::GET ? static_cast<GetExpr *>(t) : nullptr;
@@ -1269,6 +1354,7 @@ void StrictTc::checkMultiAssign(MultiAssignStmt *m) {
 }
 
 void StrictTc::checkForEach(ForEachStmt *f) {
+	killPaths();
 	std::vector<TypeP> vars(f->loopVars.size(), tInvalid());
 	if (f->collections.size() > 1) {
 		// `for a, b in c1, c2`: one collection per variable
@@ -1552,6 +1638,7 @@ void StrictTc::stmt(Stmt *s) {
 	}
 	case StmtType::WHILE: {
 		auto *w = static_cast<WhileStmt *>(s);
+		killPaths();
 		std::set<std::string> assigned;
 		assignedIn(w->body, assigned);
 		for (auto &n : assigned)
@@ -1566,6 +1653,7 @@ void StrictTc::stmt(Stmt *s) {
 	}
 	case StmtType::DO_WHILE: {
 		auto *w = static_cast<DoWhileStmt *>(s);
+		killPaths();
 		std::set<std::string> assigned;
 		assignedIn(w->body, assigned);
 		for (auto &n : assigned)
@@ -1578,6 +1666,7 @@ void StrictTc::stmt(Stmt *s) {
 	}
 	case StmtType::FOR: {
 		auto *f = static_cast<ForStmt *>(s);
+		killPaths();
 		push();
 		for (Stmt *i : f->inits)
 			stmt(i);
@@ -1632,6 +1721,7 @@ void StrictTc::stmt(Stmt *s) {
 		break;
 	}
 	case StmtType::DELETE: {
+		killPaths();
 		auto *d = static_cast<DeleteStmt *>(s);
 		if (d->target)
 			expr(d->target);

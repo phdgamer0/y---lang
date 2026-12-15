@@ -1,0 +1,30 @@
+error[S0024 possibly-none]: '.n' on a value that may be None (Box | None)
+  --> bad_field_narrow.Y:16:19
+   |
+16 |    return b.inner.n
+   |                   ^ may be None
+   = help: test `x is not None` first
+
+error[S0024 possibly-none]: '.n' on a value that may be None (Box | None)
+  --> bad_field_narrow.Y:21:19
+   |
+21 |    return a.inner.n
+   |                   ^ may be None
+   = help: test `x is not None` first
+
+error[S0024 possibly-none]: '.n' on a value that may be None (Box | None)
+  --> bad_field_narrow.Y:26:38
+   |
+26 |    for i in 0...k do: { s += b.inner.n  b.inner = None }
+   |                                      ^ may be None
+   = help: test `x is not None` first
+
+error[S0024 possibly-none]: '.n' on a value that may be None (Box | None)
+  --> bad_field_narrow.Y:32:19
+   |
+32 |    return b.inner.n
+   |                   ^ may be None
+   = help: test `x is not None` first
+
+error: could not compile bad_field_narrow.Y (4 errors)
+rc=1

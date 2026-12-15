@@ -1,0 +1,34 @@
+#mode=strict
+define class Box: {
+   #public:
+      define function __construct__(n: int) -> object: {
+         let self.n: int = n
+         let self.inner: Box | None = None
+      }
+      define function clear() -> None: { self.inner = None }
+   #protected:
+   #private:
+}
+define function touch(b: Box) -> None: { b.clear() }
+define function by_call(b: Box) -> int: {
+   if b.inner === None: { return 0 }
+   touch(b)
+   return b.inner.n
+}
+define function by_alias(a: Box, b: Box) -> int: {
+   if a.inner === None: { return 0 }
+   b.inner = None
+   return a.inner.n
+}
+define function by_loop(b: Box, const k: int) -> int: {
+   if b.inner === None: { return 0 }
+   let s: int = 0
+   for i in 0...k do: { s += b.inner.n  b.inner = None }
+   return s
+}
+define function by_rebind(b: Box, c: Box) -> int: {
+   if b.inner === None: { return 0 }
+   b = c
+   return b.inner.n
+}
+define function main() -> None: { println(by_call(Box(1))) }
