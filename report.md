@@ -1825,3 +1825,26 @@ Branch `strict/refs` (from `f4be561`) merged as `326d71a`; log in `docs/native-r
 - Cost: C++ emitted for all 3,116 strict programs with the old and new build: every previously native program is byte-identical, so existing programs pay nothing. ASan/UBSan clean on 22 programs; extra fuzz seeds 7 and 99 pass.
 - Owner answers 2026-12-15: set `|`/`&` become union/intersection; `-> int(5)` stays exempt from E0008, lambdas with `-> T` get it; native returned references, re-bindable refs and bytes in containers next; `T | bigint` narrowest-first is fine; audit capitalize/title/swapcase on invalid UTF-8.
 - Checks after the merge: tests/run.sh 314; strict 204; strict native suite pass; strict examples `ALL 3870 2306 2121`, 0 verification failures; strict_native_all 0 differences; quick fuzz 0 differences. No VM source changed.
+
+## Set union/intersection, lambda fall-off, case-method audit (D112)
+
+Branch `vm/batch112` (from `79c43ad`) merged as `403a7c8d`; notes in `docs/longtail.md`. Owner rulings 2026-12-15.
+
+- Set `u | v` is union and `u & v` intersection (also `|=`/`&=`) in the VM, strict checker (`set[T]`, `set[A|B]` for mixed elements), strict native and old native. The lexer maps `|`/`or` and `&`/`and` to one token, so the parser marks `BinExpr` with a `bar` flag when `|`/`&` was written; four new opcodes `OP_JUMP_SET_OR`, `OP_JUMP_SET_AND`, `OP_SET_OR`, `OP_SET_AND` numbered after the quickened block (no stored opcode moved; `.ymc`/`.yb` loaders and the stack verifier know them). A non-set left operand short-circuits as `or`/`and` did; a set on the left evaluates the right; a non-set right gives the `or`/`and` result (`{1,2} | 5` is `{1,2}`). Integer bitwise ops stay `||`, `&&`, `^^` (`3 | 5` is still `3`). Set `^` skipped (`^` is `xor`); symmetric difference stays `^^`/`symmetric_difference`. Strict native `|=`/`&=` on sets stay refused. Only `tests/strict/native/set_ops_empty.expected` relied on the old meaning (3 lines changed). Book ch06 6.4.4 (new example `ch06/set_bar_ops.ymm`), ch03 3.8.2, ch14 precedence tables.
+- Lambdas with a declared non-None result type get E0008 like named functions (same exemptions). Survey of 7,766 files: 0 break. Book ch08 example `lambda_nodefault.ymm`.
+- `capitalize`, `title`, `swapcase`, `casefold` on invalid UTF-8 already agree everywhere (ASCII letters change, other bytes stay); tests `str_case_more_invalid_utf8` in all three suites.
+- Not started (need an emitter redesign or have no rows): native functions returning references (binding the result must keep the reference: needs an owning `PRef` plus a dead-on-return marker), re-bindable reference variables across blocks and alias cycles, native `bytes` in containers (new vector kind). Details in `docs/longtail.md` "What 3, 4, 5 need".
+- Perf: fib -0.18%, loop_sum 0.00%, n_queens +0.13% (a first version cost +1%: one shared handler kept the dispatch variable live; four handlers with `noinline` helpers fixed it).
+- Owner questions: set `^`? should a non-set right operand of set `|`/`&` be an error?
+- Checks after the merge: tests/run.sh 319; transpile 198 + 11; strict 204; strict native suite pass; strict examples `ALL 3870 2306 2121`, 0 verification failures; quick fuzz 0 differences; corpus 3,755 pass, 0 differences. ASan clean on the new tests.
+
+## Library fixes from the Yenv session (D113)
+
+Branch `vm/libfix` (from `79c43ad`) merged as `f1e51103`. Requests in `TASK-libs-lsp-yenv.md`.
+
+- MSVC: `objects.hpp`, `strict_rt.hpp`, `transpiler_runtime.hpp` include `ylang/msvc_compat.hpp` themselves under `_MSC_VER`, so libraries built against the installed headers no longer need `/FI` (was `C3861 __builtin_clz` for every library on Windows). `int128.hpp`'s builtin is in the non-soft branch MSVC never takes; no public header needs the `msvc/` replacement headers outside non-Windows branches. Not verified on MSVC (none here).
+- `ymm -t` refused library methods named `bytes`/`read_bytes` (the D101 token scan in `src/yrun.cpp` matched any `bytes(`): now skipped after `.` or `function`. Test in `tests/transpile/driver_paths.sh`.
+- `ymm -c` threw NameError for a nested function used as a value (the compile-only check tested the plain name, nested functions live under `nestedAlias`). Test `tests/nested_function_as_value`.
+- `const` callback params stopping .ymc/native output: not reproduced (likely stale outputs while the two bugs above broke `-c`/`-t`).
+- libtest on Linux: y-lib-httplib 4, y-lib-crypto 5, y-lib-json 1 programs pass on vm, ymc, native.
+- Checks after the merge: tests/run.sh 315; transpile 196 + 11; strict 204; strict native suite pass; quick fuzz 0 differences; corpus 3,755 pass, 0 differences.
