@@ -1,0 +1,3 @@
+~ helper module for module_alias.ymm: not run on its own
+let const K = 5
+define function f(): { return K }

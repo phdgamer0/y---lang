@@ -1,0 +1,6 @@
+~ no-compile
+import "module_alias_lib.ymm"
+define function main(): {
+   let g = @module_alias_lib
+   println(g.K)
+}

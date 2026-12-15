@@ -1,0 +1,9 @@
+~ the only alias of an imported module is `let const d = @mod` (owner ruling 2026-12-15); passing a module as a value is a TypeError
+import "module_alias_lib.ymm"
+define function take(m): { m = 1
+   println(typeof(m)) }
+define function main(): {
+   let const d = @module_alias_lib
+   println(d.f(), d.K, module_alias_lib.K)
+   try: { take(module_alias_lib) } catch TypeError as e do: { println(e.message) }
+}

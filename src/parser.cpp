@@ -459,6 +459,24 @@ vector<Stmt *> Parser::parseBlock() {
 		return body;
 	}
 
+// `let g = mod`, `let g = @mod`, `g = mod`: the only alias of an imported module is `let const d = @mod` (owner ruling 2026-12-15)
+void Parser::checkModuleAlias(Expr *val, bool constAlias) {
+	if (!val || modNames.empty())
+		return;
+	bool ref = false;
+	if (val->type == ExprType::OWNERSHIP) {
+		auto *o = static_cast<OwnershipExpr *>(val);
+		ref = o->mode == CopyMode::REF;
+		val = o->expr;
+	}
+	if (!val || val->type != ExprType::VAR || !modNames.count(static_cast<VarExpr *>(val)->name))
+		return;
+	if (ref && constAlias)
+		return;
+	throw SyntaxError("'" + static_cast<VarExpr *>(val)->name + "' is an imported module: it cannot be copied, assigned or passed as a value", val->line, val->col)
+		.help("the only alias of a module is `let const alias = @" + static_cast<VarExpr *>(val)->name + "`");
+}
+
 Expr *Parser::parseOr() {
 		Expr *left = parseXor();
 		while (peek().type == TokenType::OR || peek().type == TokenType::NOR) {
@@ -476,6 +494,7 @@ Expr *Parser::parseXor() {
 			Token opToken = advance();
 			Expr *right = parseAnd();
 			left = setPos(new BinExpr(left, right, opToken.type), opToken);
+			static_cast<BinExpr *>(left)->bar = opToken.value == "^";
 		}
 		return left;
 	}
@@ -494,7 +513,6 @@ Expr *Parser::parseAnd() {
 Expr *Parser::parseBitwiseOr() {
 		Expr *left = parseBitwiseXor();
 		while (peek().type == TokenType::BITWISE_OR) {
-			static_cast<BinExpr *>(left)->bar = opToken.value == "^";
 			Token opToken = advance();
 			Expr *right = parseBitwiseXor();
 			left = setPos(new BinExpr(left, right, opToken.type), opToken);
@@ -1282,6 +1300,8 @@ Expr *Parser::parsePrimary() {
 									tokens[pos - 2]);
 							} else if (seenKeyword)
 								throw SyntaxError("Positional argument cannot follow a keyword argument", argStart.line, argStart.col);
+							if (mode == CopyMode::REF && !modNames.empty() && arg->type == ExprType::VAR && modNames.count(static_cast<VarExpr *>(arg)->name))
+								checkModuleAlias(new OwnershipExpr(CopyMode::REF, arg), false);
 							args.push_back(arg);
 							modes.push_back(mode);
 						} while (match(TokenType::COMMA));
@@ -1485,6 +1505,7 @@ Stmt *Parser::parseForStep() {
 			Token op = tokens[pos - 1];
 			checkAssignTarget(e, firstTok.line, firstTok.col);
 			Expr *val = parseExpr();
+			checkModuleAlias(val, false);
 			return setPos(new AssignStmt(e, TokenType::ASSIGN, val), op);
 		}
 		if (peek().type == TokenType::BITWISE_NOT_EQ)
@@ -1631,6 +1652,13 @@ Stmt *Parser::parseStmt() {
 				return setPos(new ImportStmt(firstWord, {}), t);
 			} else if (match(TokenType::STRING)) {
 				noAs();
+				{
+					string mp = tokens[pos - 1].value;
+					size_t sl = mp.find_last_of("/\\");
+					string base = sl == string::npos ? mp : mp.substr(sl + 1);
+					if (base.size() > 4 && base.compare(base.size() - 4, 4, ".ymm") == 0)
+						modNames.insert(base.substr(0, base.size() - 4));
+				}
 				return setPos(new ImportStmt(tokens[pos - 1].value, {}), t);
 			} else
 				throw SyntaxError("Expected library name or identifier after 'import'", t.line, t.col);
@@ -1733,6 +1761,8 @@ Stmt *Parser::parseStmt() {
 					t.line, t.col);
 			}
 			if (names.size() == 1) {
+				checkModuleAlias(values[0], consts[0]);
+				modNames.erase(names[0]);
 				auto *let = new LetStmt(names[0], values[0], consts[0], isLocked, accesses[0]);
 				let->spec = specs[0];
 				let->accessExplicit = tagged;
@@ -2347,6 +2377,8 @@ Stmt *Parser::parseStmt() {
 			bool lock = op.type == TokenType::COLON_EQ && dynamic_cast<GetExpr *>(e);
 			if (op.type == TokenType::COLON_EQ)
 				op.type = TokenType::ASSIGN;
+			if (op.type == TokenType::ASSIGN)
+				checkModuleAlias(rhs, false);
 			auto *as = new AssignStmt(e, op.type, rhs);
 			as->lockType = lock;
 			return setPos(as, op);

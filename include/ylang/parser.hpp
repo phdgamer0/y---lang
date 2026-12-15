@@ -4,6 +4,8 @@
 #include "ast.hpp"
 #include <set>
 class Parser {
+	std::set<string> modNames; // names bound by `import "f.ymm"`: a module is aliased only as `let const d = @mod`
+	void checkModuleAlias(Expr *val, bool constAlias);
 	vector<Token> &tokens;
 	size_t pos = 0;
 	bool allowGT = true;
