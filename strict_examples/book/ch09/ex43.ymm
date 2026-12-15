@@ -1,0 +1,33 @@
+#mode=strict define class A: {
+   #public:
+      define function who() -> str: { return "A" }
+      define function hello() -> str: { return "hello from " + self.who() }
+   #protected:
+   #private:
+}
+define class B: inherits A: {
+   #public:
+      define function who() -> str: { return "B>" + super().who() }
+   #protected:
+   #private:
+}
+define class C: inherits A: {
+   #public:
+      define function who() -> str: { return "C>" + super().who() }
+   #protected:
+   #private:
+}
+define class D: inherits B, C: {
+   #public:
+      define function who() -> str: { return "D>" + super().who() }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let d : D = D()
+   println(d.who())
+   println(d.hello())
+   println(D.__mro__)
+   println(B().who())
+   println(C().who())
+}

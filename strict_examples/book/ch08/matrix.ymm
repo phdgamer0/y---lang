@@ -1,0 +1,50 @@
+#mode=strict define function assign_plain(x: int) -> int: {
+   x = 100
+   return x
+}
+define function assign_ref(@x: int) -> int: {
+   x = 100
+   return x
+}
+define function assign_deep($x: int) -> int: {
+   x = 100
+   return x
+}
+define function append_plain(x: list[int]) -> None: { x.append(0) }
+define function append_ref(@x: list[int]) -> None: { x.append(0) }
+define function append_deep($x: list[int]) -> None: { x.append(0) }
+
+define function main() -> None: {
+   let i : int = 1
+   assign_plain(i)
+   println("assign, plain parameter, plain argument:", i)
+   assign_plain(@i)
+   println("assign, plain parameter, @ argument:    ", i)
+   i = 1
+   assign_ref(i)
+   println("assign, @ parameter, plain argument:    ", i)
+   assign_ref(@i)
+   println("assign, @ parameter, @ argument:        ", i)
+   i = 1
+   assign_deep(i)
+   println("assign, $ parameter, plain argument:    ", i)
+   assign_deep(@i)
+   println("assign, $ parameter, @ argument:        ", i)
+
+   let l : list[int] = [1]
+   append_plain(l)
+   println("append, plain parameter, plain argument:", l)
+   append_plain(@l)
+   println("append, plain parameter, @ argument:    ", l)
+   l = [1]
+   append_ref(l)
+   println("append, @ parameter, plain argument:    ", l)
+   l = [1]
+   append_ref(@l)
+   println("append, @ parameter, @ argument:        ", l)
+   l = [1]
+   append_deep(l)
+   println("append, $ parameter, plain argument:    ", l)
+   append_deep(@l)
+   println("append, $ parameter, @ argument:        ", l)
+}

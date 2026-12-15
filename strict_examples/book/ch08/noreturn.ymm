@@ -1,0 +1,8 @@
+#mode=strict define function double(n: int) -> None: {
+   n * 2
+}
+
+define function main() -> None: {
+   let r : int | None = double(4)
+   println(r)
+}

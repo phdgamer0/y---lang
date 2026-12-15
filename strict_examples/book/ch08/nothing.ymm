@@ -1,0 +1,15 @@
+#mode=strict define function shout(text: str) -> None: {
+   println(text, "...")
+}
+
+define function early(n: int) -> None: {
+   if n < 0: { return }
+   println("n is fine")
+}
+
+define function main() -> None: {
+   let a : int | None = shout("hey")
+   println(a)
+   println(early(-1))
+   early(1)
+}

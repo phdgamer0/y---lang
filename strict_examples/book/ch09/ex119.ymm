@@ -1,0 +1,10 @@
+#mode=strict define class X: { #public: define function fx() -> str: { return "x" } #protected: #private: }
+define class Y: { #public: define function fy() -> str: { return "y" } #protected: #private: }
+define class P: inherits X, Y: { #public: #protected: #private: }
+define class Q: inherits X, Y: { #public: #protected: #private: }
+define class R: inherits P, Q: { #public: #protected: #private: }
+define function main() -> None: {
+   println(R.__mro__)
+   let r : R = R()
+   println(r.fx(), r.fy())
+}

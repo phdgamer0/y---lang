@@ -28,9 +28,9 @@ book/ch01/lap2.ymm	strict	yes
 book/ch01/lap2_bad.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign the result of '+=': found float, expected int (the original ends with E0031 IndexError)
 book/ch01/lap3.ymm	strict	yes	
 book/ch01/lap4.ymm	strict	no	conversion to int at 22:19
-book/ch01/lap5.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'seconds' of 'clock' has no type [the traced run never reached it]
-book/ch01/lap6.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'seconds' of 'clock' has no type [the traced run never reached it]
-book/ch01/lap7.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'seconds' of 'clock' has no type [the traced run never reached it]
+book/ch01/lap5.ymm	strict	no	conversion to int at 24:19
+book/ch01/lap6.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot return from 'average': found float, expected int
+book/ch01/lap7.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot return from 'average': found float, expected int
 book/ch01/lint2.ymm	strict	yes	
 book/ch01/m_colon.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected ':' after function signature)
 book/ch01/m_concat.ymm	strict	yes	
@@ -650,7 +650,7 @@ book/ch03/arith6.ymm	strict	yes
 book/ch03/arith7.ymm	strict	yes	
 book/ch03/arith8.ymm	failed	no	checker: error[S0022 operator-type]: '+' does not work on str and None
 book/ch03/arith9.ymm	dynamic-by-purpose	no	the program uses an operator on the wrong types: '*' does not work on int and str (the original ends with E0017 TypeError)
-book/ch03/assign1.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot assign the result of 'op=': found float, expected int
+book/ch03/assign1.ymm	failed	no	checker: error[S0022 operator-type]: '&&' does not work on float and int
 book/ch03/assign2.ymm	strict	yes	
 book/ch03/assign3.ymm	strict	yes	
 book/ch03/assign4.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign the result of '+=': found float, expected int (the original ends with E0017 TypeError)
@@ -1097,7 +1097,7 @@ book/ch05/ex/three_forms.ymm	strict	yes
 book/ch05/ex/tuple_elements_const.ymm	strict	yes	
 book/ch05/ex/vector_copy_let.ymm	strict	yes	
 book/ch05/ex/vector_deep.ymm	strict	yes	
-book/ch05/ex/vector_param.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'v' of 'by_value' has no type [the traced run saw: vector]
+book/ch05/ex/vector_param.ymm	failed	no	checker: error[S0007 bare-collection-type]: the type of parameter 'v' of 'by_value' is a bare 'vector': it has no element types
 book/ch05/ex/vector_shared.ymm	strict	yes	
 book/ch05/n/a1.ymm	strict	yes	
 book/ch05/n/a2.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to 'v': found int, expected str (the original ends with E0029 OwnershipError)
@@ -1162,7 +1162,7 @@ book/ch05/p4/b09.ymm	strict	yes
 book/ch05/p4/b10.ymm	strict	no	function returning a reference at 3:37
 book/ch05/p4/b11.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to 'x': found str, expected int (the original ends with E0017 TypeError)
 book/ch05/p4/b12.ymm	dynamic-by-purpose	no	the program writes a const: cannot assign to 'x': it is const (ConstError at run time) (the original ends with E0027 ConstError)
-book/ch05/p4/b13.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'x' of 'f' has no type [the traced run saw: int, list[int]]
+book/ch05/p4/b13.ymm	failed	no	checker: error[S0019 bad-call]: cannot call 'f': 'x' is a reference parameter (@x): pass a variable
 book/ch05/p4/b14.ymm	strict	no	function returning a reference at 2:102
 book/ch05/p4/b15.ymm	dynamic-by-purpose	no	aliasing / TypeError demo: value of another type put in typed place
 book/ch05/p4/b16.ymm	strict	yes	
@@ -1194,7 +1194,7 @@ book/ch05/p4/c16.ymm	strict	no	reference loop over a list that the body changes 
 book/ch05/p4/c17.ymm	dynamic-by-purpose	no	aliasing / TypeError demo: value of another type put in typed place
 book/ch05/p4/c18.ymm	strict	yes	
 book/ch05/p4/c19.ymm	strict	yes	
-book/ch05/p4/c20.ymm	failed	no	checker: error[S0023 cannot-infer-type]: 'z' would have the type None: write the type, for example `let z: int | None = None`
+book/ch05/p4/c20.ymm	strict	yes	
 book/ch05/p4/c21.ymm	strict	yes	
 book/ch05/p4/c22.ymm	strict	yes	
 book/ch05/p4/c23.ymm	strict	yes	
@@ -1646,7 +1646,7 @@ book/ch05/p7/b69.ymm	dynamic-by-purpose	no	the program indexes with the wrong ty
 book/ch05/p7/b70.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'undefined_name' is not defined (the original ends with E0013 NameError)
 book/ch05/p7/b71.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0029 OwnershipError too (Cannot take reference of non-lvalue (only variables, list/dict elements and prop)
 book/ch05/p7/b72.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0029 OwnershipError too (Cannot take reference of non-lvalue (only variables, list/dict elements and prop)
-book/ch05/p7/b73.ymm	failed	no	checker: error[S0023 cannot-infer-type]: 'z' would have the type None: write the type, for example `let z: int | None = None`
+book/ch05/p7/b73.ymm	strict	yes	
 book/ch05/p7/c101.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected ':' after the if condition)
 book/ch05/p7/c102.ymm	strict	yes	
 book/ch05/p7/c103.ymm	strict	yes	
@@ -1797,7 +1797,7 @@ book/ch06/e09_nested.ymm	failed	no	checker: error[E0010 UnexpectedTokenError]: u
 book/ch06/e10_key_types.ymm	strict	no	variable type dict[tuple[int, int] | int | float | bool | str, str] at 3:4
 book/ch06/e11_key_named_get.ymm	strict	yes	
 book/ch06/e12_mistake_missing.ymm	dynamic-by-purpose	no	KeyError-by-design mistake demo
-book/ch06/e13_dict_extended.ymm	failed	no	checker: error[S0005 missing-return-type]: 'lambda' has no return type [the traced run never reached it]
+book/ch06/e13_dict_extended.ymm	strict	no	dict method has_key at 5:13
 book/ch06/e14_dict_merge.ymm	strict	no	dict method merge at 4:5
 book/ch06/f01_vector_create.ymm	strict	yes	
 book/ch06/f02_vector_type_error.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'vector' is not defined (the original ends with E0017 TypeError)
@@ -1845,7 +1845,7 @@ book/ch06/i04_slice_assign.ymm	failed	no	checker: error[S0017 type-mismatch]: ca
 book/ch06/i05_slice_replace.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to the element: found int, expected list[int] (the original catches an error and prints it)
 book/ch06/j01_functional_list.ymm	strict	yes	
 book/ch06/j02_loose_trap.ymm	failed	no	checker: error[S0005 missing-return-type]: 'lambda' has no return type [the traced run never reached it]
-book/ch06/j03_functional_types.ymm	failed	no	checker: error[S0005 missing-return-type]: 'lambda' has no return type [the traced run never reached it]
+book/ch06/j03_functional_types.ymm	failed	no	checker: error[S0020 no-such-member]: a tuple[int, int, int] has no method 'select'
 book/ch06/j04_functional_dict.ymm	failed	no	checker: error[S0005 missing-return-type]: 'lambda' has no return type [the traced run never reached it]
 book/ch06/j05_no_closure.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'limit' is not defined (the original ends with E0013 NameError) [after a missing annotation the checker also reports it]
 book/ch06/j06_comprehension_instead.ymm	strict	yes	
@@ -2145,7 +2145,7 @@ book/ch07/p7/c03.ymm	strict	yes
 book/ch07/p7/c04.ymm	strict	yes	
 book/ch07/p7/c05.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot initialise 'b': found bigint, expected int
 book/ch07/p7/c06.ymm	strict	yes	
-book/ch07/p7/c07.ymm	failed	no	checker: error[S0023 cannot-infer-type]: 'x' would have the type None: write the type, for example `let x: int | None = None`
+book/ch07/p7/c07.ymm	strict	yes	
 book/ch07/p7/c08.ymm	strict	yes	
 book/ch07/p7/c09.ymm	strict	yes	
 book/ch07/p7/d01.ymm	strict	yes	
@@ -2406,7 +2406,7 @@ book/ch08/mainargs.ymm	strict	yes
 book/ch08/mainnamed.ymm	strict	yes	
 book/ch08/mainnone.ymm	strict	yes	
 book/ch08/mainone.ymm	strict	yes	
-book/ch08/matrix.ymm	failed	no	output differs from the original (rc 0 against 0): -append, plain parameter, @ argument:     [1, 0] +append, plain parameter, @ argument:     [1] 
+book/ch08/matrix.ymm	strict	yes	
 book/ch08/methodvalue.ymm	failed	no	checker: error[S0031 unsupported-in-strict]: 'get' is a method: it cannot be used as a value, call it with `()`
 book/ch08/minmax.ymm	strict	yes	
 book/ch08/missingparen.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected ')' to close the call)
@@ -2421,10 +2421,10 @@ book/ch08/nocopy.ymm	strict	yes
 book/ch08/nodefault.ymm	failed	no	output differs from the original (rc 0 against 1): +None 
 book/ch08/nonearith.ymm	dynamic-by-purpose	no	the program uses an operator on the wrong types: '+' does not work on None and int (the original ends with E0017 TypeError)
 book/ch08/noparens.ymm	strict	yes	
-book/ch08/noreturn.ymm	failed	no	checker: error[S0023 cannot-infer-type]: 'r' would have the type None: write the type, for example `let r: int | None = None`
+book/ch08/noreturn.ymm	strict	no	conversion to int at 6:25
 book/ch08/nospread.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: cannot call 'count': 'count' takes 0 arguments, got more (the original catches an error and prints it)
 book/ch08/notfn.ymm	dynamic-by-purpose	no	the program calls something that is not a function: 'x' is a int, not a function (the original ends with E0018 NotCallableError)
-book/ch08/nothing.ymm	failed	no	checker: error[S0023 cannot-infer-type]: 'a' would have the type None: write the type, for example `let a: int | None = None`
+book/ch08/nothing.ymm	strict	no	conversion to int at 11:25
 book/ch08/omit.ymm	strict	yes	
 book/ch08/omiterror.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: cannot call 'f': 'omit' needs a default: 'a' has none (the original catches an error and prints it)
 book/ch08/optsdict.ymm	strict	yes	
@@ -2501,8 +2501,8 @@ book/ch09/ex114.ymm	strict	no	variable type tuple[Box, int] at 15:4
 book/ch09/ex115.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'kind' of 'count_kind' has no type [the traced run saw: class]
 book/ch09/ex116.ymm	failed	no	checker: error[S0027 no-signature]: the reflection value '__parents__' has no static type (its length or its value types depend on run-time values)
 book/ch09/ex117.ymm	failed	no	checker: error[S0027 no-signature]: the reflection value '__parents__' has no static type (its length or its value types depend on run-time values)
-book/ch09/ex119.ymm	failed	no	checker: error[S0031 unsupported-in-strict]: class 'P' has several parents (X, Y): multiple inheritance is not available in strict files
-book/ch09/ex120.ymm	failed	no	checker: error[S0031 unsupported-in-strict]: class 'P' has several parents (X, Y): multiple inheritance is not available in strict files
+book/ch09/ex119.ymm	strict	no	multiple inheritance at 3:1
+book/ch09/ex120.ymm	failed	no	checker: error[bad-mro]: class 'R': the parents' method resolution orders contradict each other (the VM raises MROError)
 book/ch09/ex121.ymm	strict	yes	
 book/ch09/ex122.ymm	failed	no	checker: error[E0008 SyntaxError]: Expected type name
 book/ch09/ex123.ymm	strict	yes	
@@ -2533,10 +2533,10 @@ book/ch09/ex37.ymm	failed	no	checker: error[S0020 no-such-member]: class 'Animal
 book/ch09/ex38.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: cannot call the constructor of 'Mid': '__construct__' is missing the argument 'a' (the original catches an error and prints it)
 book/ch09/ex39.ymm	strict	no	override of area with another result type at 13:7
 book/ch09/ex40.ymm	strict	yes	
-book/ch09/ex42.ymm	failed	no	checker: error[S0031 unsupported-in-strict]: class 'Duck' has several parents (Flyer, Swimmer): multiple inheritance is not available in strict files
-book/ch09/ex43.ymm	failed	no	checker: error[S0031 unsupported-in-strict]: class 'D' has several parents (B, C): multiple inheritance is not available in strict files
-book/ch09/ex44.ymm	failed	no	checker: error[S0031 unsupported-in-strict]: class 'D' has several parents (B, C): multiple inheritance is not available in strict files
-book/ch09/ex45.ymm	failed	no	checker: error[S0031 unsupported-in-strict]: class 'Service' has several parents (Logger, Counter): multiple inheritance is not available in strict files
+book/ch09/ex42.ymm	strict	no	multiple inheritance at 15:1
+book/ch09/ex43.ymm	strict	no	multiple inheritance at 20:1
+book/ch09/ex44.ymm	strict	no	multiple inheritance at 19:1
+book/ch09/ex45.ymm	strict	no	multiple inheritance at 15:1
 book/ch09/ex47.ymm	strict	no	a class that inherits a class written later in the file (the VM refuses it) at 2:1
 book/ch09/ex48.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: cannot call 'Parent.__construct__': '__construct__' takes 1 argument, got more (the original ends with E0021 TooManyArgumentsError) [after a missing annotat
 book/ch09/ex49.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'v' is not defined (the original ends with E0013 NameError) [after a missing annotation the checker also reports it]
@@ -2568,7 +2568,7 @@ book/ch09/ex90.ymm	dynamic-by-purpose	no	the program calls with the wrong argume
 book/ch09/ex91.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: cannot call the constructor of 'Needs': '__construct__' is missing the argument 'v' (the original catches an error and prints it)
 book/ch09/ex92.ymm	failed	no	checker: error[S0005 missing-return-type]: 'cls' has no return type [the traced run saw: class]
 book/ch09/ex94.ymm	failed	no	checker: error[S0033 not-callable]: 'obj' is a class Shape, not a function
-book/ch09/ex95.ymm	failed	no	checker: error[S0005 missing-return-type]: 'up' has no return type [the traced run saw: class]
+book/ch09/ex95.ymm	failed	no	checker: error[S0027 no-signature]: the reflection value '__super__' has no static type (its length or its value types depend on run-time values)
 book/ch09/ex96.ymm	dynamic-by-purpose	no	the program reaches the end of a typed function: 'ident' is declared `-> None` but returns a T (the original catches an error and prints it)
 book/ch09/ex97.ymm	failed	no	checker: error[E0008 SyntaxError]: Unknown type 'bound'
 book/ch09/ex98.ymm	failed	no	checker: error[S0028 overload-resolution]: no overload of 'Fmt.show' takes (None)
@@ -2636,7 +2636,7 @@ book/ch10/enum2.ymm	strict	no	enum member value at 17:7
 book/ch10/enum3.ymm	strict	yes	
 book/ch10/enum4.ymm	dynamic-by-purpose	no	the program writes a const: cannot assign to 'Color.RED': it is const (ConstError at run time) (the original catches an error and prints it)
 book/ch10/enum5.ymm	dynamic-by-purpose	no	the program uses a member that does not exist: the enum 'Color' has no member 'PURPLE' (the original catches an error and prints it)
-book/ch10/enum6.ymm	failed	no	checker: error[S0023 cannot-infer-type]: 'NOTHING' would have the type None: write the type, for example `let NOTHING: int | None = None`
+book/ch10/enum6.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot pass this to Enum.name: found bool, expected int
 book/ch10/enum7.ymm	strict	no	enum with a private or protected member (the VM hides it from names() / count() and refuses access) at 2:1
 book/ch10/enum8.ymm	failed	no	checker: error[S0027 no-signature]: the reflection value '__parents__' has no static type (its length or its value types depend on run-time values)
 book/ch10/enum9.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: the enum 'Color' cannot be created: its members are `Color.NAME` (the original catches an error and prints it)
@@ -2677,7 +2677,7 @@ book/ch10/logic5.ymm	strict	no	magic method __r_nand__ at 5:7
 book/ch10/logic6.ymm	strict	no	truth value of an object of unknown class at 0:0
 book/ch10/machine.ymm	strict	yes	
 book/ch10/mixed1.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'o' of '__plus__' has no type [the traced run saw: Feet, Meters]
-book/ch10/mro1.ymm	failed	no	checker: error[S0031 unsupported-in-strict]: class 'D' has several parents (B, C): multiple inheritance is not available in strict files
+book/ch10/mro1.ymm	failed	no	checker: error[S0027 no-signature]: the reflection value '__var_names__' has no static type (its length or its value types depend on run-time values)
 book/ch10/nodunder.ymm	dynamic-by-purpose	no	the program uses an operator on the wrong types: '+' does not work on P and int (the original catches an error and prints it)
 book/ch10/ops1.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'x' of '__construct__' has no type [the traced run saw: float, int]
 book/ch10/ops2.ymm	dynamic-by-purpose	no	the program uses an operator on the wrong types: '-' does not work on V and int (the original catches an error and prints it) [after a missing annotation the checker also reports it]
@@ -2705,8 +2705,8 @@ book/ch10/refl10.ymm	dynamic-by-purpose	no	the program uses a member that does n
 book/ch10/refl11.ymm	dynamic-by-purpose	no	__variable_pairs__ reflection (heterogeneous values)
 book/ch10/refl12.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot put this in a list[tuple[int] | int | float | str | list[int] | set[int] | dict[str, int] | None]: found bool, expected tuple[int] | int | float | str | lis
 book/ch10/refl2.ymm	dynamic-by-purpose	no	__variable_pairs__ reflection (heterogeneous values)
-book/ch10/refl3.ymm	failed	no	checker: error[S0031 unsupported-in-strict]: class 'C' has several parents (B, A): multiple inheritance is not available in strict files
-book/ch10/refl4.ymm	failed	no	checker: error[S0031 unsupported-in-strict]: class 'C' has several parents (A, B): multiple inheritance is not available in strict files
+book/ch10/refl3.ymm	failed	no	checker: error[S0027 no-signature]: the reflection value '__parents__' has no static type (its length or its value types depend on run-time values)
+book/ch10/refl4.ymm	failed	no	checker: error[bad-mro]: class 'C': the parents' method resolution orders contradict each other (the VM raises MROError)
 book/ch10/refl5.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to the element: found int, expected dict[str, list[str]] (the original catches an error and prints it)
 book/ch10/refl6.ymm	dynamic-by-purpose	no	__variable_pairs__ reflection (heterogeneous values)
 book/ch10/refl7.ymm	dynamic-by-purpose	no	__variable_pairs__ reflection (heterogeneous values)
@@ -2727,7 +2727,7 @@ book/ch10/un3.ymm	strict	yes
 book/ch10/un4.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected expression)
 book/ch10/un5.ymm	strict	yes	
 book/ch10/un6.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'o' of '__r_minus__' has no type [the traced run never reached it]
-book/ch10/vec1.ymm	failed	no	checker: error[S0005 missing-return-type]: '__to_vector__' has no return type [the traced run saw: vector]
+book/ch10/vec1.ymm	failed	no	checker: error[S0007 bare-collection-type]: the type of the result of '__to_vector__' is a bare 'vector': it has no element types
 book/ch10/vec2.ymm	failed	no	checker: error[S0005 missing-return-type]: '__to_vector__' has no return type [the traced run saw: vector]
 book/ch11/e01.ymm	strict	yes	
 book/ch11/e02.ymm	strict	yes	
@@ -3200,7 +3200,7 @@ book/ch12/y09.ymm	strict	yes
 book/ch12/y10.ymm	strict	yes	
 book/ch12/y10b.ymm	failed	no	checker: error[S0025 missing-return-value]: 'f' is declared `-> int` but can reach its end without returning a value
 book/ch12/y11.ymm	strict	yes	
-book/ch12/y12.ymm	failed	no	checker: error[S0031 unsupported-in-strict]: class 'C' has several parents (A, B): multiple inheritance is not available in strict files
+book/ch12/y12.ymm	strict	no	multiple inheritance at 11:1
 book/ch12/y13.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'inner' is not defined (the original ends with E0015 AttributeError)
 book/ch12/y14.ymm	strict	yes	
 book/ch12/y15.ymm	strict	yes	
@@ -3747,7 +3747,7 @@ book/ch15/p7/d/c14.ymm	dynamic-by-purpose	no	an empty collection literal with no
 book/ch15/p7/d/c15.ymm	strict	yes	
 book/ch15/p7/d/c16.ymm	strict	yes	
 book/ch15/p7/d/c17.ymm	strict	yes	
-book/ch15/p7/d/c18.ymm	failed	no	checker: error[S0023 cannot-infer-type]: 'x' would have the type None: write the type, for example `let x: int | None = None`
+book/ch15/p7/d/c18.ymm	strict	yes	
 book/ch15/p7/d/c19.ymm	strict	yes	
 book/ch15/p7/d/c20.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected expression after 'skip')
 book/ch15/p7/d/c21.ymm	strict	yes	
@@ -3830,12 +3830,12 @@ example programs/game_of_life.ymm	strict	yes
 example programs/huffman_tree.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot use as the default of 'data': found None, expected tuple[int, str]
 example programs/julian.ymm	library	no	the library 'Raylib' has no strict signatures yet
 example programs/linked_list.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot initialise 'cur': found Node | None, expected Node
-example programs/list_functional_methods.ymm	failed	no	checker: error[S0005 missing-return-type]: 'lambda' has no return type [the traced run never reached it]
+example programs/list_functional_methods.ymm	failed	no	checker: error[S0027 no-signature]: the type of 'ops' is a bare 'function': it has no signature
 example programs/lists_and_slices.ymm	failed	no	checker: error[S0028 overload-resolution]: no signature of list[int].get() takes (int, str) on a list[int]
 example programs/magic_methods_containers.ymm	strict	no	magic method __to_int__ at 21:7
 example programs/magic_methods_operators.ymm	strict	yes	
 example programs/math_module.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
-example programs/matrix_multiplication.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot return from 'multiply': found list[list[int]], expected list[list[bigint]]
+example programs/matrix_multiplication.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot assign to the element: found bigint, expected int
 example programs/maze_gen.ymm	library	no	the library 'Raylib' has no strict signatures yet
 example programs/memoized_fibonacci_bigint.ymm	strict	yes	
 example programs/minesweeper.ymm	library	no	the library 'Raylib' has no strict signatures yet
@@ -3863,7 +3863,7 @@ example programs/state_machine.ymm	strict	no	dict held in a global variable (a f
 example programs/string_methods_edit.ymm	strict	yes	
 example programs/string_methods_query.ymm	strict	yes	
 example programs/switch_and_skip.ymm	strict	yes	
-example programs/text_table_formatter.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'rows' of 'format_table' has no type [the traced run saw: list[list[int]], list[list[str|int|float]]]
+example programs/text_table_formatter.ymm	failed	no	checker: error[S0022 operator-type]: '+' does not work on list[list[str]] and list[list[int | float | str]]
 example programs/time_module.ymm	strict	no	dict method sorted_keys at 34:48
 example programs/tuples_and_sets.ymm	failed	no	checker: error[S0027 no-signature]: the method 'reversed' of tuple[int, int, int, int, int] has no strict signature yet
 example programs/variables_locks_const.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to 'x': found str, expected int (the original catches an error and prints it)
