@@ -1,0 +1,7 @@
+#mode=strict define function main() -> None: {
+   try: {
+      assert 1 + 1 === 3, "math"
+   } catch AssertionError as e do: {
+      println(e.line, e.message)
+   }
+}

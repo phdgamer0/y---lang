@@ -161,7 +161,7 @@ def one(task):
                                  [(t, os.path.relpath(i, root_dir), base) for i in imps])
             except Exception as ex:
                 return rel, ["failed", "no", "converter crash: %s" % str(ex)[:100]]
-    if "#mode=strict" not in conv.split("\n", 2)[:2]:
+    if not any(l.startswith("#mode=strict") for l in conv.split("\n", 2)[:2]):
         conv = "#mode=strict\n" + conv
     os.makedirs(os.path.dirname(sf), exist_ok=True)
     open(sf, "w", encoding="utf-8").write(conv)
