@@ -1,0 +1,12 @@
+#mode=strict
+import "ns_calls_lib.ymm"
+define function main() -> None: {
+   println(ns_calls_lib.area(2, 3), ns_calls_lib.scaled(5), ns_calls_lib.SIDES)
+   let p := ns_calls_lib.Pt(4)
+   println(p.dbl(), p.x)
+   println(ns_calls_lib.bump(), ns_calls_lib.bump(5), ns_calls_lib.hits)
+   let const d := @ns_calls_lib
+   println(d.area(3, 3), d.bump(by: 2), d.SIDES)
+   let q := d.Pt(7)
+   println(q.dbl())
+}

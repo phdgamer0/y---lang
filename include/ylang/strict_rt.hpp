@@ -1227,12 +1227,17 @@ struct NestGuard {
 	NestGuard() { if (++nest_depth > 999) { --nest_depth; raise("RecursionError", "Maximum nesting depth exceeded (1000 nested containers). Does a container hold itself, or is the nesting far too deep?", 0, 0); } }
 	~NestGuard() { --nest_depth; }
 };
+template <class T> struct IsFam : std::false_type {}; // a class of a multiple-inheritance family: Obj is a virtual base, so a downcast must be dynamic
+template <class T> inline sp<T> down(const sp<Obj> &p) {
+	if constexpr (IsFam<T>::value) return std::dynamic_pointer_cast<T>(p);
+	else return std::static_pointer_cast<T>(p);
+}
 template <class T> inline sp<T> dp(const sp<T> &p, Memo &m) {
 	if (!p) return nullptr;
 	auto it = m.m.find(p.get());
-	if (it != m.m.end()) return std::static_pointer_cast<T>(it->second);
+	if (it != m.m.end()) return down<T>(it->second);
 	NestGuard g;
-	return std::static_pointer_cast<T>(p->ys_clone(m));
+	return down<T>(p->ys_clone(m));
 }
 template <class T> inline std::vector<sp<T>> dp(const std::vector<sp<T>> &v, Memo &m) { std::vector<sp<T>> r; r.reserve(v.size()); for (auto &e : v) r.push_back(dp(e, m)); return r; }
 template <class X> inline X dp(const X &x) { Memo m; return dp(x, m); }

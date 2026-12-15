@@ -1,0 +1,62 @@
+#mode=strict
+define class Base: {
+   #public:
+      let self.id: int = 1
+      define function __construct__(id: int) -> object: { self.id = id println("Base", id) }
+      define function name() -> str: { return "Base" }
+      define function label(const n: int) -> str: { return "Base" + string(n) }
+      define function __to_string__() -> str: { return "obj" + string(self.id) }
+   #protected:
+   #private:
+}
+define class Left: inherits Base: {
+   #public:
+      let self.l: int = 10
+      define function __construct__(const id: int) -> object: { super().__construct__(id + 1) println("Left") }
+      define function name() -> str: { return "Left>" + super().name() }
+      define function label(const n: int) -> str: { return "L" + super().label(n * 2) }
+   #protected:
+   #private:
+}
+define class Right: inherits Base: {
+   #public:
+      let self.r: int = 20
+      define function __construct__(const id: int) -> object: { super().__construct__(id + 100) println("Right") }
+      define function name() -> str: { return "Right>" + super().name() }
+      define function label(const n: int) -> str: { return "R" + super().label(n + 1) }
+      define function extra() -> int: { return self.r + self.id }
+   #protected:
+   #private:
+}
+define class Both: inherits Left, Right: {
+   #public:
+      define function __construct__(const id: int) -> object: { super().__construct__(id) println("Both") }
+      define function name() -> str: { return "Both>" + super().name() }
+   #protected:
+   #private:
+}
+define class Sub: inherits Both: {
+   #public:
+      define function name() -> str: { return "Sub>" + super().name() }
+   #protected:
+   #private:
+}
+define function show(b: Base) -> None: { println(b.name(), b.label(3), b) }
+define function main() -> None: {
+   let b : Both = Both(1)
+   println(b.name(), b.label(3), b.extra(), b.l, b.r, b.id)
+   let s : Sub = Sub(5)
+   println(s.name(), s.label(1), s.extra())
+   let l : Left = Left(7)
+   println(l.name(), l.label(1))
+   show(b)
+   show(s)
+   show(l)
+   let objs : list[Base] = [b, s, l, Right(0)]
+   for x in objs do: { println(x.name(), x is Right, x is Left, x is Both, x is Sub, x is Base) }
+   let copy : Both = $b
+   copy.id = 99
+   println(b.id, copy.id, copy.name(), copy === b, objs[0] === b)
+   println(Sub.__mro__)
+   println(Both.__mro__)
+}

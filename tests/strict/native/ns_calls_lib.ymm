@@ -1,0 +1,15 @@
+#mode=strict
+~ helper module for ns_calls.ymm
+let const SIDES: int = 4
+let hits: int = 0
+define class Pt: {
+   #public:
+      let self.x: int = 0
+      define function __construct__(const x: int) -> object: { self.x = x }
+      define function dbl() -> int: { return self.x * 2 }
+   #protected:
+   #private:
+}
+define function area(const w: int, const h: int) -> int: { return w * h }
+define function bump(const by: int = 1) -> int: { hits += by return hits }
+define function scaled(const w: int) -> int: { return area(w, SIDES) }

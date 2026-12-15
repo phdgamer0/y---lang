@@ -1,0 +1,27 @@
+Base 102
+Right
+Left
+Both
+Both>Left>Right>Base LRBase7 122 10 20 102
+Base 106
+Right
+Left
+Both
+Sub>Both>Left>Right>Base LRBase3 126
+Base 8
+Left
+Left>Base LBase2
+Both>Left>Right>Base LRBase7 obj102
+Sub>Both>Left>Right>Base LRBase7 obj106
+Left>Base LBase6 obj8
+Base 100
+Right
+Both>Left>Right>Base true true true false true
+Sub>Both>Left>Right>Base true true true true true
+Left>Base false true false false true
+Right>Base true false false false true
+102 99 Both>Left>Right>Base false true
+["Sub", "Both", "Left", "Right", "Base"]
+["Both", "Left", "Right", "Base"]
+Program finished successfully in X seconds with code 0
+rc=0

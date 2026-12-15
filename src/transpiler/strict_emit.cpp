@@ -392,6 +392,10 @@ struct CInfo {
 	std::string name, parent; // parent: a user class or ""
 	std::string errRoot; // the built-in error type this class (the root of its chain) inherits, else ""
 	CInfo *par = nullptr;
+	std::vector<CInfo *> parents; // every user parent (par is set only for exactly one)
+	std::vector<CInfo *> mro;	// C3 linearisation, the class first (the VM's computeMRO); a single-inheritance chain is the par chain
+	bool fam = false;		// part of an inheritance family with a multiple-inheritance class: virtual bases, run-time class id, cooperative super()
+	int cid = 0;
 	std::vector<LetStmt *> fields;
 	std::vector<LetStmt *> statics; // `let obj.f = literal` in the class body (S13)
 	std::vector<LetStmt *> cfields; // `let self.x` statements at the top of a constructor body: the field exists once the statement ran
@@ -797,7 +801,7 @@ public:
 		for (auto &p : f->params) k += (p.sty ? p.sty->str() : std::string("?")) + (p.mode == CopyMode::REF ? "@," : ",");
 		return k + ")";
 	}
-	bool isAncestor(const CInfo *a, const CInfo *d) { for (const CInfo *x = d; x; x = x->par) if (x == a) return true; return false; }
+	bool isAncestor(const CInfo *a, const CInfo *d) { for (const CInfo *x : d->mro) if (x == a) return true; return false; }
 	static bool topCallsSuperCtor(const FuncStmt *f) {
 		for (Stmt *st : f->body)
 			if (st->type == StmtType::EXPR) {
@@ -807,7 +811,7 @@ public:
 		return false;
 	}
 	static bool hasInspect(const CInfo &ci) {
-		for (const CInfo *x = &ci; x; x = x->par)
+		for (const CInfo *x : ci.mro)
 			for (FuncStmt *f : x->methods) if (f->name == "__inspect__") return true;
 		return false;
 	}
@@ -819,7 +823,7 @@ public:
 		return ok.count(n) > 0;
 	}
 	FuncStmt *findDunder(const CInfo *c, const std::string &n) {
-		for (const CInfo *x = c; x; x = x->par)
+		for (const CInfo *x : c->mro)
 			for (FuncStmt *f : x->methods) if (f->name == n) return f;
 		return nullptr;
 	}
@@ -929,19 +933,62 @@ public:
 			}
 		std::map<std::string, size_t> classPos;
 		for (size_t k = 0; k < program.size(); k++) if (program[k]->type == StmtType::CLASS) classPos[static_cast<ClassStmt *>(program[k])->name] = k;
+		for (auto &kv : classes) { // parents, then the linearisation (before the members: a constructor's fields look at the ancestors)
+			CInfo &ci = kv.second;
+			ClassStmt *c = ci.decl;
+			for (const std::string &pn : c->parents) {
+				if (classPos.count(pn) && classPos[pn] > classPos[c->name]) unsup("a class that inherits a class written later in the file (the VM refuses it)", c->line, c->col);
+				if (classes.count(pn)) ci.parents.push_back(&classes[pn]);
+				else if (c->parents.size() > 1) unsup("multiple inheritance with a built-in parent", c->line, c->col);
+				else if (!isBuiltinErr(pn)) unsup("class inheriting " + pn, c->line, c->col);
+				else ci.errRoot = pn;
+			}
+			if (ci.parents.size() == 1) { ci.parent = c->parents[0]; ci.par = ci.parents[0]; }
+		}
+		{
+			std::vector<CInfo *> byPos;
+			for (auto &kv : classes) byPos.push_back(&kv.second);
+			std::sort(byPos.begin(), byPos.end(), [&](CInfo *a, CInfo *b) { return classPos[a->name] < classPos[b->name]; });
+			for (CInfo *ci : byPos) { // C3, as ClassObject::computeMRO
+				std::vector<std::vector<CInfo *>> seqs;
+				for (CInfo *p : ci->parents) seqs.push_back(p->mro);
+				seqs.push_back(ci->parents);
+				ci->mro = {ci};
+				for (;;) {
+					bool any = false;
+					for (auto &q : seqs) if (!q.empty()) any = true;
+					if (!any) break;
+					CInfo *pick = nullptr;
+					for (auto &q : seqs) {
+						if (q.empty()) continue;
+						CInfo *cand = q[0];
+						bool tail = false;
+						for (auto &r : seqs) for (size_t i = 1; i < r.size(); i++) if (r[i] == cand) tail = true;
+						if (!tail) { pick = cand; break; }
+					}
+					if (!pick) unsup("inconsistent multiple inheritance order (MROError in the VM)", ci->decl->line, ci->decl->col);
+					ci->mro.push_back(pick);
+					for (auto &q : seqs) if (!q.empty() && q[0] == pick) q.erase(q.begin());
+				}
+			}
+			// a family: every class connected through parent links to a class with two parents
+			std::map<CInfo *, CInfo *> uf;
+			std::function<CInfo *(CInfo *)> fnd = [&](CInfo *x) -> CInfo * { return uf[x] == x ? x : (uf[x] = fnd(uf[x])); };
+			for (CInfo *ci : byPos) uf[ci] = ci;
+			for (CInfo *ci : byPos) for (CInfo *p : ci->parents) uf[fnd(ci)] = fnd(p);
+			std::set<CInfo *> famRoots;
+			for (CInfo *ci : byPos) if (ci->parents.size() > 1) famRoots.insert(fnd(ci));
+			int id = 0;
+			for (CInfo *ci : byPos) { ci->fam = famRoots.count(fnd(ci)) > 0; ci->cid = id++; }
+		}
 		for (auto &kv : classes) {
 			CInfo &ci = kv.second;
 			ClassStmt *c = ci.decl;
-			if (c->parents.size() > 1) unsup("multiple inheritance", c->line, c->col);
-			if (c->parents.size() == 1 && classPos.count(c->parents[0]) && classPos[c->parents[0]] > classPos[c->name]) unsup("a class that inherits a class written later in the file (the VM refuses it)", c->line, c->col);
-			if (c->parents.size() == 1) {
-				if (!classes.count(c->parents[0])) {
-					if (!isBuiltinErr(c->parents[0])) unsup("class inheriting " + c->parents[0], c->line, c->col);
-					ci.errRoot = c->parents[0];
-				} else {
-					ci.parent = c->parents[0];
-					ci.par = &classes[ci.parent];
-				}
+			if (ci.fam) {
+				std::set<std::string> roots;
+				for (CInfo *x : ci.mro) if (!x->errRoot.empty()) roots.insert(x->errRoot);
+				if (roots.size() > 1) unsup("multiple inheritance of two different built-in error types", c->line, c->col);
+				if (!roots.empty()) for (CInfo *x : ci.mro) { bool r = false; for (CInfo *y : x->mro) if (!y->errRoot.empty()) r = true; if (!r) unsup("multiple inheritance mixing error and plain classes", c->line, c->col); }
 			}
 			for (auto *body : {&c->publicBody, &c->privateBody, &c->protectedBody})
 				for (Stmt *m : *body) {
@@ -980,15 +1027,12 @@ public:
 				}
 		}
 		for (auto &kv : classes) // a field the parent already has would be a second C++ member that hides it (the VM has one field)
-			for (LetStmt *l : allFields(kv.second))
-				for (CInfo *x = kv.second.par; x; x = x->par)
-					for (LetStmt *o : allFields(*x))
-						if (o->name == l->name) unsup("field " + l->name.substr(5) + " redeclared in a derived class", l->line, l->col);
-		for (auto &kv : classes) { // depth, order
-			int d = 0;
-			for (CInfo *x = kv.second.par; x; x = x->par) d++;
-			kv.second.depth = d;
-		}
+			for (size_t i = 0; i < kv.second.mro.size(); i++)
+				for (LetStmt *l : allFields(*kv.second.mro[i]))
+					for (size_t j = i + 1; j < kv.second.mro.size(); j++)
+						for (LetStmt *o : allFields(*kv.second.mro[j]))
+							if (o->name == l->name) unsup("field " + l->name.substr(5) + " redeclared in a derived class", l->line, l->col);
+		for (auto &kv : classes) kv.second.depth = (int)kv.second.mro.size() - 1; // depth, order
 		for (auto &kv : classes) classOrder.push_back(&kv.second);
 		std::stable_sort(classOrder.begin(), classOrder.end(), [](CInfo *a, CInfo *b) { return a->depth < b->depth; });
 		// a derived class runs its parent's field initialisers only through the parent's constructor: that constructor must be reached
@@ -997,7 +1041,7 @@ public:
 		for (CInfo *ci : classOrder) {
 			if (!ci->par) continue;
 			bool any = ancHasCtor(ci), all = true;
-			for (CInfo *x = ci->par; x; x = x->par) all = all && !x->ctors.empty();
+			for (size_t xi = 1; xi < ci->mro.size(); xi++) all = all && !ci->mro[xi]->ctors.empty();
 			if (!any) {
 				for (FuncStmt *f : ci->ctors) {
 					bool sup = false;
@@ -1012,7 +1056,7 @@ public:
 		}
 	}
 	std::vector<LetStmt *> allFields(const CInfo &ci) { std::vector<LetStmt *> r = ci.fields; r.insert(r.end(), ci.cfields.begin(), ci.cfields.end()); return r; }
-	bool isErrC(const CInfo *c) { while (c->par) c = c->par; return !c->errRoot.empty(); } // a class inheriting a built-in error (directly or through user classes)
+	bool isErrC(const CInfo *c) { for (const CInfo *x : c->mro) if (!x->errRoot.empty()) return true; return false; } // a class inheriting a built-in error (directly or through user classes)
 	// `C(args)`: a constructor call; a class with no user constructor in an error chain takes the built-in (message, code) ones
 	Em newObject(CInfo &ci, FuncStmt *d, const std::vector<Expr *> &args, int line, int col) {
 		auto fa = ci.factories.find(d);
@@ -1025,7 +1069,7 @@ public:
 				bool prot = false;
 				for (Stmt *m : owner->decl->protectedBody) if (m == d) prot = true;
 				bool ok = false;
-				if (cur && cur->cls) for (CInfo *x = cur->cls; x; x = x->par) if (x == owner && (x == cur->cls || prot)) ok = true;
+				if (cur && cur->cls) for (CInfo *x : cur->cls->mro) if (x == owner && (x == cur->cls || prot)) ok = true;
 				if (!ok) unsup("a private or protected constructor called from outside the class", line, col);
 			}
 		}
@@ -1053,7 +1097,7 @@ public:
 				std::string n = l->name.substr(5);
 				if (!l->value || !l->sty) unsup("field without a value or a type", l->line, l->col);
 				if (declared.count(n) || seen.count(n)) unsup("field " + n + " declared twice or read before its let", l->line, l->col);
-				for (auto *x = &ci; x; x = x->par)
+				for (auto *x : ci.mro)
 					for (LetStmt *o : x->fields) if (o->name == l->name) unsup("field " + n + " declared in the class body and in a constructor", l->line, l->col);
 				declared.insert(n);
 				visit(l->value, [&](Expr *x) { if (x->type == ExprType::GET && static_cast<GetExpr *>(x)->name == n) seen.insert(n); });
@@ -1069,13 +1113,13 @@ public:
 	}
 	// static fields: the nearest class (from ci up) that declares `let obj.name`
 	LetStmt *staticDecl(CInfo *ci, const std::string &name) {
-		for (CInfo *x = ci; x; x = x->par)
+		for (CInfo *x : ci->mro)
 			for (LetStmt *l : x->statics) if (l->name == "obj." + name) return l;
 		return nullptr;
 	}
 	std::vector<std::string> staticNames(CInfo *ci) { // every static field visible in ci (declared there or in an ancestor)
 		std::vector<std::string> r;
-		for (CInfo *x = ci; x; x = x->par)
+		for (CInfo *x : ci->mro)
 			for (LetStmt *l : x->statics) {
 				std::string n = l->name.substr(4);
 				if (std::find(r.begin(), r.end(), n) == r.end()) r.push_back(n);
@@ -1105,10 +1149,10 @@ public:
 		r.name = g->name;
 		return r.decl != nullptr;
 	}
-	bool ancHasCtor(CInfo *ci) { for (CInfo *x = ci->par; x; x = x->par) if (!x->ctors.empty()) return true; return false; }
+	bool ancHasCtor(CInfo *ci) { for (size_t xi = 1; xi < ci->mro.size(); xi++) if (!ci->mro[xi]->ctors.empty()) return true; return false; }
 	// the constructors `new` of class ci runs: its own, else the nearest ancestor's (empty: none)
 	std::vector<FuncStmt *> effectiveCtors(CInfo *ci) {
-		for (CInfo *x = ci; x; x = x->par) if (!x->ctors.empty()) return x->ctors;
+		for (CInfo *x : ci->mro) if (!x->ctors.empty()) return x->ctors;
 		return {};
 	}
 
@@ -1658,6 +1702,7 @@ public:
 				fns[f] = fi;
 			}
 		}
+		for (CInfo *ci : classOrder) if (ci->fam) for (FuncStmt *f : ci->methods) if (!fns[f].isCtor) fns[f].isVirtual = true;
 		for (auto &kv : bySig)
 			for (auto &x : kv.second)
 				for (auto &y : kv.second)
@@ -1740,7 +1785,8 @@ public:
 	bool refGeneral = false; // some `__ref__` may return another object: `let r = @x` then binds a reference to the variable when the hook returned x's object, else to the hook's result (a run-time choice)
 	FuncStmt *refHookOf(const std::string &cls) {
 		auto it = classes.find(cls);
-		for (CInfo *x = it == classes.end() ? nullptr : &it->second; x; x = x->par)
+		if (it == classes.end()) return nullptr;
+		for (CInfo *x : it->second.mro)
 			for (FuncStmt *f : x->methods) if (f->name == "__ref__") return f;
 		return nullptr;
 	}
@@ -1818,8 +1864,8 @@ public:
 			if (!copyClasses.count(ci->name)) continue;
 			FuncStmt *h = nullptr;
 			for (FuncStmt *f : ci->methods) if (f->name == "__copy__") h = f;
-			if (ci->par || !ci->errRoot.empty()) bad("a class with the hook that inherits", h->line, h->col);
-			for (CInfo *o : classOrder) if (o->par == ci) bad("a class with the hook that is inherited", h->line, h->col);
+			if (ci->mro.size() > 1 || !ci->errRoot.empty()) bad("a class with the hook that inherits", h->line, h->col);
+			for (CInfo *o : classOrder) if (o != ci && isAncestor(ci, o)) bad("a class with the hook that is inherited", h->line, h->col);
 			if (!h->params.empty() || !h->retSty || h->retSty->k != TK::Class || h->retSty->name != ci->name) bad("__copy__ that does not return its own class", h->line, h->col);
 		}
 		auto mark = [&](Expr *v, const char *site) {
@@ -1924,14 +1970,14 @@ public:
 			for (CInfo *ci : classOrder) {
 				if (holderClasses.count(ci->name)) continue;
 				for (LetStmt *l : allFields(*ci)) if (dtorHolds(l->sty)) { holderClasses.insert(ci->name); changed = true; break; }
-				if (!holderClasses.count(ci->name) && ci->par && holderClasses.count(ci->par->name)) { holderClasses.insert(ci->name); changed = true; }
+				if (!holderClasses.count(ci->name)) for (CInfo *pp : ci->parents) if (holderClasses.count(pp->name)) { holderClasses.insert(ci->name); changed = true; break; }
 			}
 		}
 		for (CInfo *d : ds) {
 			FuncStmt *dt = nullptr;
 			for (FuncStmt *f : d->methods) if (f->name == "__destruct__") dt = f;
-			if (d->par || !d->errRoot.empty()) bad("a derived class", dt->line, dt->col);
-			for (CInfo *ci : classOrder) if (ci->par == d) bad("a class with a derived class", dt->line, dt->col);
+			if (d->mro.size() > 1 || !d->errRoot.empty()) bad("a derived class", dt->line, dt->col);
+			for (CInfo *ci : classOrder) if (ci != d && isAncestor(d, ci)) bad("a class with a derived class", dt->line, dt->col);
 			if (!dt->params.empty()) bad("destructor with parameters", dt->line, dt->col);
 			// `self` only as the object of a field or a method call (a destructor that keeps `self` would bring the object back)
 			for (FuncStmt *f : d->methods) {
@@ -1958,7 +2004,7 @@ public:
 			for (CInfo *ci : classOrder) {
 				if (!holderClasses.count(ci->name)) continue;
 				std::set<std::string> m;
-				for (CInfo *x = ci; x; x = x->par) for (LetStmt *l : allFields(*x)) typeClasses(l->sty, m);
+				for (CInfo *x : ci->mro) for (LetStmt *l : allFields(*x)) typeClasses(l->sty, m);
 				for (auto &n : m) {
 					for (auto &kv : classes) if (holderClasses.count(kv.first) && (kv.first == n || classRelated(kv.first, n))) edge[ci->name].insert(kv.first);
 				}
@@ -2071,10 +2117,23 @@ public:
 	void emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::string &d) {
 		const std::string C = "C_" + ci.name;
 		fwd += "struct " + C + ";\n";
+		if (ci.fam) fwd += "namespace ys { template <> struct IsFam<" + C + "> : std::true_type {}; }\n";
 		const bool isErr = isErrC(&ci);
 		bool hasDtor = false;
 		for (FuncStmt *f : ci.methods) if (f->name == "__destruct__") hasDtor = true;
-		std::string st = "struct " + C + " : " + (ci.par ? "C_" + ci.par->name : ci.errRoot.empty() ? std::string("ys::Obj") : std::string("ys::ErrObj")) + (hasDtor ? ", ys::DReg" : "") + " {\n";
+		if (ci.fam) { // multiple-inheritance family: what the run-time MRO machinery does not model is refused
+			if (hasDtor) unsup("__destruct__ in a class of a multiple-inheritance family", ci.decl->line, ci.decl->col);
+			if (!staticNames(&ci).empty()) unsup("static field in a class of a multiple-inheritance family", ci.decl->line, ci.decl->col);
+			if (copyClasses.count(ci.name)) unsup("__copy__ in a class of a multiple-inheritance family", ci.decl->line, ci.decl->col);
+			for (FuncStmt *f : ci.methods) if (f->name == "__clone__") unsup("__clone__ in a class of a multiple-inheritance family", f->line, f->col);
+		}
+		std::string baseList;
+		if (ci.fam) {
+			for (CInfo *p : ci.parents) baseList += (baseList.empty() ? "" : ", ") + std::string("virtual C_") + p->name;
+			if (baseList.empty()) baseList = ci.errRoot.empty() ? "virtual ys::Obj" : "virtual ys::ErrObj";
+		} else baseList = ci.par ? "C_" + ci.par->name : ci.errRoot.empty() ? std::string("ys::Obj") : std::string("ys::ErrObj");
+		std::string st = "struct " + C + " : " + baseList + (hasDtor ? ", ys::DReg" : "") + " {\n";
+		if (ci.fam) st += std::string("    ") + (ci.parents.empty() ? "virtual " : "") + "int ys_cid() const" + (ci.parents.empty() ? "" : " override") + " { return " + std::to_string(ci.cid) + "; }\n";
 		for (LetStmt *l : allFields(ci)) {
 			K k = kindOf(l->sty);
 			if (bigT(l->sty)) unsup("bigint field (the VM locks such a field to int)", l->line, l->col);
@@ -2086,6 +2145,19 @@ public:
 		for (FuncStmt *f : ci.methods) {
 			FnInfo &fi = fns[f];
 			st += std::string("    ") + (fi.isVirtual ? "virtual " : "") + (fi.isCtor ? std::string("void") : fi.wide ? std::string("ys::Num") : cppK(fi.ret, fi.retTy)) + " " + fi.cpp + "(" + fi.params + ");\n";
+		}
+		if (ci.fam) { // every method is virtual in a family; a class that does not define the winner of the MRO forwards to it (C++ needs one final overrider)
+			std::set<std::string> seen;
+			for (FuncStmt *f : ci.methods) seen.insert(fns[f].cpp);
+			for (size_t xi = 1; xi < ci.mro.size(); xi++)
+				for (FuncStmt *f : ci.mro[xi]->methods) {
+					FnInfo &fi = fns[f];
+					if (fi.isCtor || seen.count(fi.cpp)) continue;
+					seen.insert(fi.cpp);
+					std::string args;
+					for (size_t k = 0; k < fi.argNames.size(); k++) args += (k ? ", " : "") + fi.argNames[k];
+					st += "    " + std::string(fi.wide ? std::string("ys::Num") : cppK(fi.ret, fi.retTy)) + " " + fi.cpp + "(" + fi.params + ") override { return C_" + ci.mro[xi]->name + "::" + fi.cpp + "(" + args + "); }\n";
+				}
 		}
 		{ // static fields (S13): a slot of this class per visible field; a read walks up to the first class with a slot; `obj.f` goes through the run-time class
 			for (const std::string &n : staticNames(&ci)) {
@@ -2183,9 +2255,9 @@ public:
 		// printing: __display__ else __to_string__ (the nearest definition of each, the VM's lookup order), else `<C instance>`
 		{
 			FuncStmt *disp = nullptr, *tos = nullptr;
-			for (CInfo *x = &ci; x && !disp; x = x->par)
+			for (CInfo *x : ci.mro) if (!disp)
 				for (FuncStmt *f : x->methods) if (f->name == "__display__" && f->params.empty()) { disp = f; break; }
-			for (CInfo *x = &ci; x && !tos; x = x->par)
+			for (CInfo *x : ci.mro) if (!tos)
 				for (FuncStmt *f : x->methods) if (f->name == "__to_string__" && f->params.empty()) { tos = f; break; }
 			FuncStmt *use = disp ? disp : isErr ? nullptr : tos; // an error instance ignores __to_string__ (probed)
 			if (use && kindOf(use->retSty) != K::S) unsup("__display__ / __to_string__ that does not return a string", use->line, use->col);
@@ -2196,7 +2268,7 @@ public:
 			d += "}\n";
 			if (hasInspect(ci)) { // LT-B4: inside a container the VM shows __inspect__ (else __display__)
 				FuncStmt *insp = nullptr;
-				for (CInfo *x = &ci; x && !insp; x = x->par)
+				for (CInfo *x : ci.mro) if (!insp)
 					for (FuncStmt *f : x->methods) if (f->name == "__inspect__" && f->params.empty()) { insp = f; break; }
 				if (!insp || isErr) unsup("__inspect__ with parameters or in an error class", ci.decl ? ci.decl->line : 0, 0);
 				if (kindOf(insp->retSty) != K::S) unsup("__inspect__ that does not return a string", insp->line, insp->col);
@@ -2205,9 +2277,9 @@ public:
 		}
 		// `===` on objects compares the class and every field, deeply (the VM's strictEquals; probed in docs/strict-mode-log-s5.md)
 		{
-			d += "bool " + C + "::ys_ideq(const ys::Obj &o) const {\n    if (typeid(*this) != typeid(o)) return false;\n    auto &x = static_cast<const " + C + " &>(o);\n    return true";
+			d += "bool " + C + "::ys_ideq(const ys::Obj &o) const {\n    if (typeid(*this) != typeid(o)) return false;\n    auto &x = " + (ci.fam ? "dynamic_cast" : "static_cast") + "<const " + C + " &>(o);\n    return true";
 			std::vector<CInfo *> chain;
-			for (CInfo *x = &ci; x; x = x->par) chain.insert(chain.begin(), x);
+			chain.assign(ci.mro.rbegin(), ci.mro.rend());
 			if (isErr) d += " && f_message == x.f_message && f_code == x.f_code && f_line == x.f_line && f_col == x.f_col";
 			for (CInfo *x : chain)
 				for (LetStmt *l : allFields(*x)) d += " && ys::feq(f_" + l->name.substr(5) + ", x.f_" + l->name.substr(5) + ")";
@@ -2215,10 +2287,9 @@ public:
 		}
 		if (isErr) { // the class, its user ancestors, then the built-in ones (the VM's class chain of an error instance)
 			std::string lin;
-			CInfo *x = &ci;
-			for (; x; x = x->par) lin += (lin.empty() ? "" : ", ") + quote(x->name);
-			for (x = &ci; x->par; x = x->par) {}
-			for (std::string b = x->errRoot; !b.empty();) {
+			std::string root;
+			for (CInfo *x : ci.mro) { lin += (lin.empty() ? "" : ", ") + quote(x->name); if (!x->errRoot.empty()) root = x->errRoot; }
+			for (std::string b = root; !b.empty();) {
 				lin += ", " + quote(b);
 				const ErrorTypeInfo *ei = findErrorType(b);
 				b = ei ? ei->parent : std::string();
@@ -2247,7 +2318,7 @@ public:
 		{
 			d += "ys::sp<ys::Obj> " + C + "::ys_clone(ys::Memo &m) const {\n    auto o = ys::mksp<" + C + ">(*this);\n    m.m[this] = o;\n";
 			std::vector<CInfo *> chain;
-			for (CInfo *x = &ci; x; x = x->par) chain.insert(chain.begin(), x);
+			chain.assign(ci.mro.rbegin(), ci.mro.rend());
 			for (CInfo *x : chain) d += "    o->ys_deepen_" + x->name + "(m);\n";
 			d += "    return o;\n}\n";
 			d += "void " + C + "::ys_deepen_" + ci.name + "(ys::Memo &m) {\n";
@@ -2264,7 +2335,7 @@ public:
 			ci.factories[nullptr] = "new_" + ci.name + "_0";
 			std::string inits;
 			std::vector<CInfo *> chain;
-			for (CInfo *x = &ci; x; x = x->par) chain.insert(chain.begin(), x);
+			chain.assign(ci.mro.rbegin(), ci.mro.rend());
 			for (CInfo *x : chain) inits += "    o->ys_init_" + x->name + "();\n";
 			d += "static ys::sp<" + C + "> new_" + ci.name + "_0() {\n    auto o = ys::mksp<" + C + ">();\n" + inits + "    return o;\n}\n";
 			protos += "static ys::sp<" + C + "> new_" + ci.name + "_0();\n";
@@ -2279,9 +2350,9 @@ public:
 			protos += sig + ";\n";
 			d += sig + " {\n    auto o = ys::mksp<" + C + ">();\n";
 			if (fi.cls != &ci) d += "    o->ys_init_" + ci.name + "();\n"; // inherited constructor: this class's initialisers first
-			else if (ci.par && !ancHasCtor(&ci)) { // no ancestor constructor: their initialisers run first, root first
+			else if (ci.mro.size() > 1 && !ancHasCtor(&ci)) { // no ancestor constructor: their initialisers run first, root first
 				std::vector<CInfo *> chain;
-				for (CInfo *x = ci.par; x; x = x->par) chain.insert(chain.begin(), x);
+				chain.assign(ci.mro.rbegin(), ci.mro.rend() - 1);
 				for (CInfo *x : chain) d += "    o->ys_init_" + x->name + "();\n";
 			}
 			d += "    o->" + std::string(fi.cls != &ci ? "C_" + fi.cls->name + "::" : "") + fi.cpp + "(" + args + ");\n    return o;\n}\n";
@@ -3056,6 +3127,7 @@ public:
 	LetStmt *letNow = nullptr;
 	void letStmt(LetStmt *l, std::string &out, bool global) {
 		letNow = l;
+		if (l->sty && l->sty->k == TK::Module) return; // `let const d := @f`: another name of the namespace `f`; calls through it resolve by the type
 		if (kindOf(l->sty) == K::RG) { if (l->isConst && l->value && intRangeExpr(l->value)) intRangeVars.insert(l->name); else intRangeVars.erase(l->name); }
 		if (l->asNarrow) { asLet(l, out, global); return; }
 		if (l->name.compare(0, 5, "self.") == 0) { // a field created by the constructor
@@ -3838,8 +3910,9 @@ public:
 				const SType *ct = classOfType(ix->base->sty);
 				auto cit = ct ? classes.find(ct->name) : classes.end();
 				FuncStmt *dh = nullptr;
-				for (CInfo *x = cit == classes.end() ? nullptr : &cit->second; x && !dh; x = x->par)
-					for (FuncStmt *f : x->methods) if (f->name == "__delete__") { dh = f; break; }
+				if (cit != classes.end())
+					for (CInfo *x : cit->second.mro)
+						{ for (FuncStmt *f : x->methods) if (f->name == "__delete__") { dh = f; break; } if (dh) break; }
 				if (!dh) unsup("delete of an object without __delete__", s->line, s->col);
 				Em r = bindCall(fns[dh], {ix->index}, ix->line, ix->col, objRef(ix->base), fns[dh].cpp, fns[dh].ret);
 				out += I + dropOf(r) + ";\n";
@@ -4115,7 +4188,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 				if (!c.binding.empty() && c.sty && c.sty->k == TK::Class && classes.count(c.sty->name) && isErrC(&classes[c.sty->name])) {
 					// the bound value is the thrown instance itself
 					VarInfo &v = declare(c.binding, K::O, false, c.line, c.col, c.sty);
-					o += I + "            " + cppT(c.sty) + " " + v.cpp + " = std::static_pointer_cast<C_" + c.sty->name + ">(_e.obj);\n";
+					o += I + "            " + cppT(c.sty) + " " + v.cpp + " = " + (classes.count(c.sty->name) && classes[c.sty->name].fam ? "std::dynamic_pointer_cast<C_" : "std::static_pointer_cast<C_") + c.sty->name + ">(_e.obj);\n";
 				} else if (!c.binding.empty()) {
 					VarInfo v;
 					v.cpp = "v_" + c.binding;
@@ -4166,7 +4239,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 	bool isWarnName(const std::string &n) {
 		std::string b = n;
 		auto c = classes.find(n);
-		if (c != classes.end()) { const CInfo *ci = &c->second; while (ci->par) ci = ci->par; b = ci->errRoot; }
+		if (c != classes.end()) for (const CInfo *x : c->second.mro) if (!x->errRoot.empty()) b = x->errRoot;
 		for (const ErrorTypeInfo *e = findErrorType(b); e; e = e->parent[0] ? findErrorType(e->parent) : nullptr)
 			if (std::string(e->name) == "Warning") return true;
 		return false;
@@ -4176,10 +4249,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		std::string b = n;
 		auto c = classes.find(n);
 		if (c != classes.end()) {
-			const CInfo *ci = &c->second;
-			for (; ci->par; ci = ci->par) r.push_back(ci->name);
-			r.push_back(ci->name);
-			b = ci->errRoot;
+			for (const CInfo *x : c->second.mro) { r.push_back(x->name); if (!x->errRoot.empty()) b = x->errRoot; }
 		}
 		for (const ErrorTypeInfo *e = findErrorType(b); e; e = e->parent[0] ? findErrorType(e->parent) : nullptr) r.push_back(e->name);
 		r.push_back("Error");
@@ -4439,7 +4509,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 				// the VM creates or updates the own slot of the run-time class (`obj`) or of the named class; through an instance it makes an instance attribute: not emitted
 				if (sr.decl->isConst) unsup("assignment to a constant static field", a->line, a->col);
 				if (sr.mode == 2) { // ruling 6: written through an instance, the field of the class that declares it
-					for (CInfo *x = sr.cls; x; x = x->par) for (LetStmt *l : allFields(*x)) if (l->name == "self." + g->name) unsup("static field and instance field of one name", a->line, a->col);
+					for (CInfo *x : sr.cls->mro) for (LetStmt *l : allFields(*x)) if (l->name == "self." + g->name) unsup("static field and instance field of one name", a->line, a->col);
 					K fk2 = kindOf(sr.decl->sty);
 					if (fk2 != kindOf(tg->sty) || !simpleObj(g->object)) unsup("static field assigned through a computed object or at another type", a->line, a->col);
 					if (fk2 == K::S && !(a->op == TokenType::ASSIGN && a->value->type == ExprType::STRING)) unsup("static string field written through an instance other than by a literal", a->line, a->col);
@@ -4949,6 +5019,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 	Em fxMethod(MethodCallExpr *m, Em recv);
 	Em callExpr(CallExpr *c);
 	Em bindCall(FnInfo &fi, const std::vector<Expr *> &cargs, int line, int col, const std::string &recv, const std::string &name, K retK);
+	Em nsCall(MethodCallExpr *m);
 	std::string objRef(Expr *x) {
 		if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == "self" && cur && cur->cls) return "this";
 		return "(" + ex(x).c + ")";
@@ -5065,7 +5136,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 	case ExprType::VAR: {
 		auto *v = static_cast<VarExpr *>(e);
 		if (v->name == "None" && e->sty && e->sty->k == TK::None) return Em{"nullptr", K::NL};
-		if (v->name == "self" && cur && cur->cls) return Em{"std::static_pointer_cast<C_" + cur->cls->name + ">(shared_from_this())", K::O, false, e->sty};
+		if (v->name == "self" && cur && cur->cls) return Em{std::string(cur->cls->fam ? "std::dynamic_pointer_cast<C_" : "std::static_pointer_cast<C_") + cur->cls->name + ">(shared_from_this())", K::O, false, e->sty};
 		VarInfo *vi = find(v->name);
 		if (!vi && e->sty && e->sty->k == TK::Func) return namedFnValue(v->name, e);
 		if (!vi && e->sty && e->sty->k == TK::Float && !classes.count(v->name) && (v->name == "PI" || v->name == "E" || v->name == "PHI" || v->name == "G" || v->name == "G_EARTH" || v->name == "EPSILON_0" || v->name == "PLANCK_H")) { // S25: a Math constant imported by name (`import * from Math`, `import PI from Math`)
@@ -5336,6 +5407,17 @@ Em Emitter::ex0(Expr *e, bool discard) {
 	}
 	case ExprType::GET: {
 		auto *g = static_cast<GetExpr *>(e);
+		if (g->object->sty && g->object->sty->k == TK::Module && g->object->sty->name.compare(0, 5, "file:") == 0) { // `f.NAME`: a variable of the module
+			auto mit = modId.find(g->object->sty->name.substr(5));
+			if (mit == modId.end() || mit->second < 0) unsup("namespace member of a module that is not loaded", e->line, e->col);
+			std::string vn;
+			for (Stmt *st : mods[mit->second].program)
+				if (st->type == StmtType::LET) { const std::string &n = static_cast<LetStmt *>(st)->name; if (n == g->name || n == g->name + "__ymod" + std::to_string(mit->second)) vn = n; }
+			if (vn.empty()) unsup("namespace member that is not a variable of the module", e->line, e->col);
+			VarExpr v(vn);
+			v.line = e->line; v.col = e->col; v.sty = e->sty;
+			return ex(&v);
+		}
 		if ((g->object->type == ExprType::VAR && errVars.count(static_cast<VarExpr *>(g->object)->name)) || (g->object->sty && g->object->sty->k == TK::Class && kindOf(g->object->sty) == K::ER && (g->object->type == ExprType::VAR || g->object->type == ExprType::GET))) {
 			std::string base = g->object->type == ExprType::VAR && errVars.count(static_cast<VarExpr *>(g->object)->name) ? "v_" + static_cast<VarExpr *>(g->object)->name : "(" + ex(g->object).c + ")";
 			if (g->name == "message") return Em{base + ".message()", K::S};
@@ -5366,7 +5448,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			if (g->name == "__class_name__" && g->object->type == ExprType::VAR && g->object->sty && g->object->sty->k == TK::ClassObj && classes.count(static_cast<VarExpr *>(g->object)->name)) return Em{strLit(static_cast<VarExpr *>(g->object)->name), K::S}; // S25: `Cls.__class_name__`
 			if (g->name == "__mro__" && g->object->type == ExprType::VAR && g->object->sty && g->object->sty->k == TK::ClassObj && classes.count(static_cast<VarExpr *>(g->object)->name)) {
 				std::string r;
-				for (CInfo *x = &classes[static_cast<VarExpr *>(g->object)->name]; x; x = x->par) {
+				for (CInfo *x : classes[static_cast<VarExpr *>(g->object)->name].mro) {
 					if (!x->errRoot.empty()) unsup("__mro__ of a class inheriting a built-in error", e->line, e->col);
 					r += (r.empty() ? "" : ", ") + std::string("ys::mkc<std::string>(") + strLit(x->name) + ")";
 				}
@@ -8362,7 +8444,41 @@ Em Emitter::callExpr(CallExpr *c) {
 	}
 }
 
+// `f.fn(args)` / `f.Class(args)` on the namespace `f` of `import "f.ymm"` (also through `let const d := @f`): the checker leaves no resolved target (the VM looks the name up at run time);
+// the module's one function / class of that name is the target, called as a plain call
+Em Emitter::nsCall(MethodCallExpr *m) {
+	const std::string path = m->object->sty->name.substr(5);
+	auto mit = modId.find(path);
+	if (mit == modId.end() || mit->second < 0) unsup("namespace call into a module that is not loaded", m->line, m->col);
+	if (m->method == "keys" && m->args.empty()) unsup("keys() of a module", m->line, m->col);
+	for (Expr *a : m->args)
+		if (a->type == ExprType::OWNERSHIP || a->type == ExprType::SPREAD) unsup("@ / $ / spread argument of a namespace call", m->line, m->col);
+	FuncStmt *fd = nullptr;
+	ClassStmt *cd = nullptr;
+	int hits = 0;
+	for (Stmt *st : mods[mit->second].program) {
+		if (st->type == StmtType::FUNC && static_cast<FuncStmt *>(st)->name == m->method) { fd = static_cast<FuncStmt *>(st); hits++; }
+		else if (st->type == StmtType::CLASS && static_cast<ClassStmt *>(st)->name == m->method) { cd = static_cast<ClassStmt *>(st); hits++; }
+	}
+	if (hits != 1) unsup(hits ? "namespace call of an overloaded name" : "namespace call of a name the module does not define", m->line, m->col);
+	std::vector<CopyMode> modes(m->args.size(), CopyMode::SHALLOW);
+	CallExpr c(m->method, m->args, modes);
+	c.line = m->line; c.col = m->col; c.sty = m->sty;
+	Resolved r;
+	if (fd) { r.kind = Resolved::UserFunction; r.name = fd->name; r.decl = fd; }
+	else {
+		auto ci = classes.find(cd->name);
+		if (ci == classes.end()) unsup("namespace call of a class that is not native", m->line, m->col);
+		std::vector<FuncStmt *> cts = effectiveCtors(&ci->second);
+		if (cts.size() > 1) unsup("namespace call of a class with several constructors", m->line, m->col);
+		r.kind = Resolved::Constructor; r.owner = cd->name; r.decl = cts.empty() ? nullptr : cts[0];
+	}
+	c.res = &r;
+	return callExpr(&c);
+}
+
 Em Emitter::methodCall(MethodCallExpr *m) {
+	if (!m->res && m->object->sty && m->object->sty->k == TK::Module && m->object->sty->name.compare(0, 5, "file:") == 0) return nsCall(m);
 	if (!m->res) unsup("unresolved method call", m->line, m->col);
 	// resize() that shrinks and reserve() that has no effect raise a Warning in the VM (shown, or taken by a `catch Warning`): not matched (S15 n22)
 	if ((m->method == "resize" || m->method == "reserve") && m->res->kind == Resolved::BuiltinMethod) {
@@ -8430,7 +8546,38 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		if (it == fns.end() || !it->second.cls) unsup("method outside the file", m->line, m->col);
 		FnInfo &fi = it->second;
 		if (m->res->kind == Resolved::SuperCall) {
-			if (!cur || !cur->cls || !cur->cls->par) unsup("super() outside a derived class", m->line, m->col);
+			if (!cur || !cur->cls || cur->cls->mro.size() < 2) unsup("super() outside a derived class", m->line, m->col);
+			if (cur->cls->fam) { // cooperative: the class after the defining one in the MRO of the object's run-time class
+				CInfo *X = cur->cls;
+				std::vector<std::pair<FuncStmt *, std::vector<int>>> targets; // the method each run-time class reaches, grouped
+				for (CInfo *R : classOrder) {
+					size_t at = 0;
+					while (at < R->mro.size() && R->mro[at] != X) at++;
+					if (at == R->mro.size()) continue;
+					FuncStmt *hit = nullptr;
+					for (size_t j = at + 1; j < R->mro.size() && !hit; j++) {
+						if (m->method == "__construct__") { if (R->mro[j]->ctors.size() > 1) unsup("super() constructor call reaching a class with several constructors", m->line, m->col); if (!R->mro[j]->ctors.empty()) hit = R->mro[j]->ctors[0]; }
+						else for (FuncStmt *f : R->mro[j]->methods) if (f->name == m->method) { hit = f; break; }
+					}
+					if (!hit) unsup("super() call that no class after this one in the MRO of a subclass defines", m->line, m->col);
+					bool found = false;
+					for (auto &t : targets) if (t.first == hit) { t.second.push_back(R->cid); found = true; }
+					if (!found) targets.push_back({hit, {R->cid}});
+				}
+				std::string code;
+				K rk = K::X;
+				for (size_t i = 0; i < targets.size(); i++) {
+					FnInfo &tf = fns[targets[i].first];
+					if (i && (tf.cpp != fns[targets[0].first].cpp || tf.ret != fns[targets[0].first].ret || tf.wide != fns[targets[0].first].wide)) unsup("super() reaching methods with different signatures in different subclasses", m->line, m->col);
+					Em c = bindCall(tf, m->args, m->line, m->col, isAncestor(tf.cls, X) ? std::string() : "dynamic_cast<C_" + tf.cls->name + " *>(this)", "C_" + tf.cls->name + "::" + tf.cpp, tf.ret); // a sibling class: reached through the object
+					rk = c.k;
+					if (targets.size() == 1) return c;
+					std::string cond;
+					for (int id : targets[i].second) cond += (cond.empty() ? "" : " || ") + std::string("this->ys_cid() == ") + std::to_string(id);
+					code += i + 1 == targets.size() ? c.c + std::string(targets.size() - 1, ')') : "(" + cond + ") ? " + c.c + " : (";
+				}
+				return Em{"(" + code + ")", rk, false, nullptr};
+			}
 			return bindCall(fi, m->args, m->line, m->col, "", "C_" + fi.cls->name + "::" + fi.cpp, fi.ret);
 		}
 		if (!classOfType(m->object->sty)) unsup("method call on this receiver", m->line, m->col);
@@ -8447,7 +8594,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		FnInfo &fi = fns[m->res->decl];
 		CInfo &ci = classes[static_cast<VarExpr *>(m->object)->name];
 		bool bad = !fi.cls || fi.isCtor || m->res->decl->name == "__destruct__";
-		for (CInfo *x = &ci; x; x = x->par) for (FuncStmt *f : x->methods) if (f->name == "__destruct__") bad = true;
+		for (CInfo *x : ci.mro) for (FuncStmt *f : x->methods) if (f->name == "__destruct__") bad = true;
 		if (!bad) {
 			bool usesSelf = false;
 			visitStmts(fi.f->body, [](Stmt *) {}, [&](Expr *x) {
