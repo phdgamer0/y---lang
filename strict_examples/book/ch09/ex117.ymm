@@ -1,0 +1,15 @@
+#mode=strict define class P: { #public: #protected: #private: }
+define class Q: inherits P: { #public: #protected: #private: }
+define function takes(_o: object()) -> str: { return "ok" }
+define function main() -> None: {
+   let q : Q = Q()
+   let r : Q = q
+   println(q is r, q is Q(), q is not r)
+   println(typeof(q), typeof(Q))
+   println(q.__parents__, Q.__parents__)
+   println(takes(q))
+   try: { takes(5) } catch Error as e do: { println(e.message) }
+   println(q is P, q is Q, P() is Q)
+   let l: list()[object()] = [P(), Q()]
+   println(length(l))
+}

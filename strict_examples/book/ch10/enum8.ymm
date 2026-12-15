@@ -1,0 +1,21 @@
+#mode=strict define class Color: inherits Enum: {
+   #public:
+      let RED
+      let GREEN
+   #private:
+   #protected:
+}
+define function paint(c: int) -> str: {
+   if not Color.has(c): { throw ValueError, "not a Color: " + string(c) }
+   return "painting " + Color.name(c)
+}
+define function main() -> None: {
+   println(paint(Color.GREEN))
+   println(paint(Color.value("RED")))
+   try: { println(paint(7)) } catch ValueError as e do: { println(e.message) }
+   let table : dict[int, str] = {}
+   for name in Color.names() do: { table[Color.value(name)] = name.lower() }
+   println(table)
+   println(Color.RED, typeof(Color.RED))
+   println(Color.__mro__, Color.__parents__)
+}

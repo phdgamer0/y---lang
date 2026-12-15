@@ -615,9 +615,8 @@ TypeP StrictTc::comprehension(CompExpr *c, TypeP expected) {
 			if (wantEl && strictAssignable(et, wantEl) && expected->k == (c->typeToken == TokenType::LBRACKET ? TK::List : TK::Set))
 				result = expected;
 		}
-	} else {
-		err("unsupported-in-strict", "a tuple comprehension has no static length", c->line, c->col, "", "tuple comprehension")
-			.helps.push_back("build a list with `[... for ...]` and call `.to_tuple()` where the length does not matter");
+	} else if (et->k != TK::Invalid) {
+		result = tVarTuple(et); // `(x for x in xs)`: a tuple whose length is a run-time fact
 	}
 	pop();
 	return result;
@@ -641,10 +640,11 @@ TypeP StrictTc::index(IndexExpr *e) {
 			return base;
 		if (base->k == TK::Range)
 			return tList(tInt());
-		if (base->k == TK::Tuple) {
-			err("bad-subscript", "a slice of " + base->str() + " has no static length", e->line, e->col, "", base->str())
-				.helps.push_back("use `.to_list()` first, or index single elements");
-			return tInvalid();
+		if (base->k == TK::Tuple) { // the length of a slice is a run-time fact
+			if (base->flex)
+				return base;
+			TypeP el = strictIterElem(base);
+			return el ? tVarTuple(el) : tInvalid();
 		}
 		if (base->hasNone())
 			err("possibly-none", "cannot slice a value that may be None (" + base->str() + ")", e->line, e->col, "", base->str()).helps.push_back("test `x is not None` first");
@@ -820,11 +820,18 @@ TypeP StrictTc::get(GetExpr *g) {
 		const FieldInfo *f = findField(ot->name, g->name, &where);
 		if (!f && g->name.size() > 4 && g->name.compare(0, 2, "__") == 0) { // reflection (design R19): static tables of names
 			static const std::map<std::string, TypeP> refl = {
-				{"__class_name__", tStr()}, {"__mro__", tList(tStr())}, {"__function_count__", tInt()}, {"__var_count__", tInt()}, {"__all_count__", tInt()},
+				{"__class_name__", tStr()}, {"__mro__", tList(tStr())}, {"__parents__", tVarTuple(tStr())}, {"__var_names__", tSet(tStr())}, {"__function_count__", tInt()}, {"__var_count__", tInt()}, {"__all_count__", tInt()},
 				{"__all_names__", tSet(tStr())}, {"__function_names__", tDict(tStr(), tList(tStr()))}, {"__variable_names__", tDict(tStr(), tDict(tStr(), tList(tStr())))}};
 			auto r = refl.find(g->name);
 			if (r != refl.end())
 				return r->second;
+			if (g->name == "__super__") { // the first parent class; a class with no parent raises AttributeError at run time
+				ClassData *pd = cd->parents.empty() ? nullptr : findClass(cd->parents[0]);
+				if (pd)
+					return tClassObj(pd->name);
+				err("no-such-member", "class '" + ot->name + "' has no parent class: `__super__` raises AttributeError", g->line, g->col, g->name, "no parent");
+				return tInvalid();
+			}
 			err("no-signature", "the reflection value '" + g->name + "' has no static type (its length or its value types depend on run-time values)", g->line, g->col, g->name, "no signature");
 			return tInvalid();
 		}
@@ -1261,7 +1268,10 @@ TypeP StrictTc::binaryTypes(TokenType op, TypeP L, TypeP R, BinExpr *node, bool 
 		if (L->k == TK::Set && R->k == TK::Set)
 			return L == R ? L : bad("the sets have different element types");
 		if (L->k == TK::Tuple && R->k == TK::Tuple && (L->flex || R->flex)) {
-			return bad("a variadic tuple (" + L->str() + ") has no static length: use `.to_list()` first");
+			TypeP le = strictIterElem(L), re = strictIterElem(R);
+			if (!le || !re)
+				return bad();
+			return tVarTuple(le == re ? le : strictJoin(le, re) ? strictJoin(le, re) : tUnion({le, re}));
 		}
 		if (L->k == TK::Tuple && R->k == TK::Tuple) {
 			std::vector<TypeP> el = L->args;

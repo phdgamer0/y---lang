@@ -145,7 +145,18 @@ TypeP StrictTc::resolveSpec(const TypeSpec *s, ValueType base, bool havePlain, i
 		std::vector<TypeP> el;
 		for (auto &a : s->args)
 			el.push_back(resolveSpec(a.get(), ValueType::NOTYPE, false, line, col, what));
-		return tTuple(el);
+		return s->variadic ? tVarTuple(el[0]) : tTuple(el);
+	}
+	case ValueType::CLASS: { // `class` (any class) or `class[Shape]` (Shape or a subclass)
+		if (s->className.empty())
+			return tClassObj("");
+		ClassData *cd = findClass(s->className);
+		if (!cd) {
+			err("unknown-name", "unknown class '" + s->className + "' in class[" + s->className + "] of " + what, line, col, s->className, "not a class")
+				.helps.push_back("write the name of a class that is defined in this file or imported");
+			return tInvalid();
+		}
+		return tClassObj(s->className);
 	}
 	case ValueType::FUNCTION: {
 		if (!s->hasSig) {
@@ -537,6 +548,8 @@ void StrictTc::killNarrow(const std::string &n) {
 	for (auto &nr : narrows) {
 		nr.v.erase(n);
 		nr.store.erase(n);
+		for (auto it = nr.v.lower_bound(pre); it != nr.v.end() && it->first.compare(0, pre.size(), pre) == 0;) // `n.f`, `n.f.g`: n is a new value
+			it = nr.v.erase(it);
 	}
 }
 void StrictTc::killField(const std::string &name) {

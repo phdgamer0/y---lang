@@ -1,0 +1,9 @@
+#mode=strict define class Animal: { #public: #protected: #private: }
+define class Dog: inherits Animal: { #public: #protected: #private: }
+define function is_named(o: Dog, name: str) -> bool: { return name is in o.__mro__ }
+define function main() -> None: {
+   let d : Dog = Dog()
+   println(d.__class_name__, Dog.__class_name__)
+   println(is_named(d, "Dog"), is_named(d, "Animal"), is_named(d, "Cat"))
+   println(d.__mro__, d.__parents__)
+}

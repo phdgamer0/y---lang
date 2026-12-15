@@ -346,6 +346,8 @@ TypeP StrictTc::call(CallExpr *c, TypeP expected) {
 				return userCallArgs(*this, c, c->args, cands, "'" + ft->name + ".__call__'", Resolved::Magic, &c->modes);
 			}
 		}
+		if (ft->k == TK::ClassObj) // a class held in a value: calling it makes an instance of the class (or a subclass)
+			return callClassValue(c, ft);
 		for (auto *a : c->args)
 			expr(isNamedArg(a) ? static_cast<BinExpr *>(a)->right : a);
 		if (ft->k != TK::Invalid)
@@ -393,6 +395,8 @@ TypeP StrictTc::call(CallExpr *c, TypeP expected) {
 					std::vector<std::shared_ptr<FuncInfo>> cands = *ms;
 					return userCallArgs(*this, c, c->args, cands, "'" + name + "'", Resolved::Magic, &c->modes);
 				}
+			if (t->k == TK::ClassObj)
+				return callClassValue(c, t);
 			for (auto *a : c->args)
 				expr(isNamedArg(a) ? static_cast<BinExpr *>(a)->right : a);
 			if (t->k != TK::Invalid)

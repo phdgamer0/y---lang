@@ -190,7 +190,7 @@ std::string SType::str() const {
 	case TK::Dict: return list("dict[");
 	case TK::Tuple: return flex ? "tuple[" + args[0]->str() + ", ...]" : list("tuple[");
 	case TK::Class: return name == "path" ? "Path" : name == "permission" ? "Permission" : name == "serial" ? "Serial" : name; // the FileStream types are written with a capital
-	case TK::ClassObj: return "class " + name;
+	case TK::ClassObj: return name.empty() ? "class" : "class[" + name + "]";
 	case TK::Enum: return name;
 	case TK::Module: return "module " + name;
 	case TK::Any: {
@@ -254,6 +254,14 @@ bool strictAssignable(TypeP from, TypeP to) {
 		return to->args.empty() || (!from->args.empty() && from->args[0] == to->args[0]);
 	if (from->k == TK::Class && to->k == TK::Class)
 		return classAssignable(from->name, to->name);
+	if (from->k == TK::ClassObj && to->k == TK::ClassObj) // class[Dog] goes where class[Animal] (or any class) is wanted
+		return to->name.empty() || (!from->name.empty() && classAssignable(from->name, to->name));
+	if (from->k == TK::Tuple && to->k == TK::Tuple && to->flex) { // tuple[int, str] / tuple[int, ...] into tuple[T, ...]
+		for (TypeP e : from->args)
+			if (!strictAssignable(e, to->args[0]))
+				return false;
+		return true;
+	}
 	// an enum member is its int / str at run time: it goes where that is wanted. Into an enum only an enum fits, and only
 	// one whose members are all members of `to` (a derived enum adds members, so the parent's members fit the child, not the reverse).
 	if (from->k == TK::Enum && to->k == TK::Enum)
@@ -365,7 +373,15 @@ bool strictUnify(TypeP p, TypeP a, Bindings &b) {
 	case TK::Vector:
 	case TK::Dict:
 	case TK::Tuple:
-		if (a->k != p->k || a->args.size() != p->args.size())
+		if (a->k != p->k)
+			return false;
+		if (p->k == TK::Tuple && p->flex) { // tuple[T, ...]: a tuple of any length whose elements all fit T
+			for (TypeP e : a->args)
+				if (!strictUnify(p->args[0], e, b))
+					return false;
+			return true;
+		}
+		if (a->args.size() != p->args.size() || (p->k == TK::Tuple && a->flex != p->flex))
 			return false;
 		for (size_t i = 0; i < p->args.size(); i++)
 			if (!strictUnify(p->args[i], a->args[i], b))
@@ -398,7 +414,7 @@ TypeP strictSubst(TypeP p, const Bindings &b, TypeP self) {
 		std::vector<TypeP> e;
 		for (TypeP x : p->args)
 			e.push_back(strictSubst(x, b, self));
-		return tTuple(e);
+		return p->flex ? tVarTuple(e[0]) : tTuple(e);
 	}
 	case TK::Union: {
 		std::vector<TypeP> e;
@@ -509,6 +525,7 @@ static const char *kRows = R"ROWS(
 .divmod(num, num) -> tuple[int, float]
 .clamp(int, int, int) -> int
 .clamp(float, float, float) -> float
+.tuple(iter[T]) -> tuple[T, ...]
 .sorted(iter[T]) -> list[T]
 .sorted(iter[T], bool) -> list[T]
 .reversed(iter[T]) -> list[T]
@@ -573,15 +590,39 @@ seq[T].fold(U, function[(U, T) -> U]) -> U
 seq[T].reduce(function[(T, T) -> T]) -> T
 seq[T].reduce(U, function[(U, T) -> U]) -> U
 seq[T].reduce(function[(T, T) -> T], T) -> T
-seq[T].scan(function[(U, T) -> U], U) -> list[U]
-seq[T].each(function[(T) -> None]) -> list[T]
-seq[T].partition(function[(T) -> bool]) -> list[list[T]]
+list[T].scan(function[(U, T) -> U], U) -> list[U]
+seq[T].each(function[(T) -> None]) -> self
 seq[T].to_list() -> list[T]
 seq[T].to_set() -> set[T]
 seq[tuple[K, V]].to_dict() -> dict[K, V]
-seq[T].chunk(int) -> list[list[T]]
+list[T].chunk(int) -> list[list[T]]
+list[T].partition(function[(T) -> bool]) -> list[list[T]]
 seq[T].copy() -> self
 seq[list[U]].transpose() -> list[list[U]]
+# ---- tuples: the methods that change the length give a tuple of any length (probed on the VM: they return a tuple)
+tuple[T, ...].take(int) -> tuple[T, ...]
+tuple[T, ...].drop(int) -> tuple[T, ...]
+tuple[T, ...].sample(int) -> tuple[T, ...]
+tuple[T, ...].reversed() -> tuple[T, ...]
+tuple[T, ...].reverse() -> tuple[T, ...]
+tuple[T, ...].map(function[(T) -> U]) -> tuple[U, ...]
+tuple[T, ...].select(function[(T) -> bool]) -> tuple[T, ...]
+tuple[T, ...].reject(function[(T) -> bool]) -> tuple[T, ...]
+tuple[T, ...].filter(function[(T) -> bool]) -> tuple[T, ...]
+tuple[T, ...].take_while(function[(T) -> bool]) -> tuple[T, ...]
+tuple[T, ...].drop_while(function[(T) -> bool]) -> tuple[T, ...]
+tuple[T, ...].sorted_by(function[(T) -> U]) -> tuple[T, ...]
+tuple[T, ...].cumsum() -> tuple[T, ...]
+tuple[T, ...].diff() -> tuple[T, ...]
+tuple[T, ...].scan(function[(U, T) -> U], U) -> tuple[U, ...]
+tuple[T, ...].flat_map(function[(T) -> list[U]]) -> tuple[U, ...]
+tuple[T, ...].windows(int) -> tuple[tuple[T, ...], ...]
+tuple[T, ...].pairs() -> tuple[tuple[T, T], ...]
+tuple[T, ...].enumerate() -> tuple[tuple[int, T], ...]
+tuple[T, ...].enumerate(int) -> tuple[tuple[int, T], ...]
+tuple[T, ...].zip(iter[U]) -> tuple[tuple[T, U], ...]
+tuple[T, ...].partition(function[(T) -> bool]) -> list[tuple[T, ...]]
+
 # ---- list only (the length of a tuple is part of its type, so these have no tuple row)
 list[T].enumerate() -> list[tuple[int, T]]
 list[T].enumerate(int) -> list[tuple[int, T]]
@@ -1203,12 +1244,25 @@ struct RowParser {
 	}
 	TypeP atom() {
 		std::string n = ident();
+		bool varTuple = false;
 		auto args = [&]() {
 			std::vector<TypeP> a;
 			if (eat("[")) {
-				do
+				do {
 					a.push_back(type());
-				while (eat(","));
+					if (n == "tuple" && a.size() == 1) { // tuple[T, ...]
+						size_t save = i;
+						if (eat(",")) {
+							ws();
+							if (s.compare(i, 3, "...") == 0) {
+								i += 3;
+								varTuple = true;
+								break;
+							}
+							i = save;
+						}
+					}
+				} while (eat(","));
 				eat("]");
 			}
 			return a;
@@ -1250,7 +1304,7 @@ struct RowParser {
 		if (n == "permission") return tClass("permission");
 		if (n == "serial") return tClass("serial");
 		if (n == "dict") return tDict(a[0], a[1]);
-		if (n == "tuple") return tTuple(a);
+		if (n == "tuple") return varTuple ? tVarTuple(a[0]) : tTuple(a);
 		if (n == "iter" || n == "seq") {
 			return strictAnyWith(n, a);
 		}

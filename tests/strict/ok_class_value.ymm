@@ -1,0 +1,25 @@
+#mode=strict
+define class Shape: {
+   #public:
+      define function __construct__() -> object: { let self.n: int = 1 }
+      define function area() -> int: { return self.n }
+   #protected:
+   #private:
+}
+define class Sq: inherits Shape: {
+   #public:
+      define function area() -> int: { return 4 }
+   #protected:
+   #private:
+}
+define class Other: { #public: #protected: #private: }
+define function make(const kind: class[Shape]) -> Shape: { return kind() }
+define function parents(const c: class) -> tuple[str, ...]: { return c.__parents__ }
+define function main() -> None: {
+   let const kinds: dict[str, class[Shape]] = {"shape": Shape, "sq": Sq}
+   println(make(Shape).area(), make(Sq).area(), kinds["sq"]().area(), kinds["shape"]().area())
+   let const k: class[Shape] = Sq
+   println(k().area(), parents(Sq), parents(Other), Sq.__super__, Sq.__mro__, Sq.__var_names__)
+   let const s: tuple[str, ...] = Sq.__parents__
+   println(s, length(s), typeof(k))
+}

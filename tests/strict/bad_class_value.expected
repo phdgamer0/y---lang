@@ -1,0 +1,38 @@
+error[S0017 type-mismatch]: cannot call 'make': argument 1 ('kind') is class[Other] but the parameter is class[Shape]
+  --> bad_class_value.Y:11:12
+   |
+11 |    println(make(Other).n)
+   |            ^^^^
+   = help: the definition is make(kind: class[Shape]) -> Shape
+
+error[S0017 type-mismatch]: cannot call 'make': argument 1 ('kind') is Shape but the parameter is class[Shape]
+  --> bad_class_value.Y:12:12
+   |
+12 |    println(make(Shape(1)).n)
+   |            ^^^^
+   = help: the definition is make(kind: class[Shape]) -> Shape
+
+warning[W0001 unused-variable]: 'k' is never read
+  --> bad_class_value.Y:13:14
+   |
+13 |    let const k: class[Nothing] = Shape
+   |              ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_k`
+13 ~    let const _k: class[Nothing] = Shape
+
+error[S0018 unknown-name]: unknown class 'Nothing' in class[Nothing] of 'k'
+  --> bad_class_value.Y:13:23
+   |
+13 |    let const k: class[Nothing] = Shape
+   |                       ^^^^^^^ not a class
+   = help: write the name of a class that is defined in this file or imported
+
+error[S0020 no-such-member]: class 'Other' has no parent class: `__super__` raises AttributeError
+  --> bad_class_value.Y:14:18
+   |
+14 |    println(Other.__super__)
+   |                  ^^^^^^^^^ no parent
+
+error: could not compile bad_class_value.Y (4 errors, 1 warning)
+rc=1
