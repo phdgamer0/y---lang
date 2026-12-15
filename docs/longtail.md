@@ -67,3 +67,54 @@ strict_native_all and the 5 fuzz modes: 0 differences; corpus (transpile_check o
 on 5 rows before the manifest refresh (native flag changes) and the manifest was then regenerated with `scripts/strict_manifest_native.py` (2,077 of 2,306 native, was 2,075).
 ASan/UBSan (`strict_sanitize.py`) on the 7 new native tests: clean.
 Perf (`perf stat -e instructions:u`, VM, vs the main checkout's binary): fib_untyped 3.9848e9 vs 3.9850e9, loop_sum_untyped 3.5458e9 vs 3.5460e9, n_queens 3.7499e9 vs 3.7493e9 (no change).
+
+# Batch 2 (branch `vm/longtail2`, from `70ccf56`, 2026-12-15)
+
+## Status per item
+
+| # | Item | Status |
+|---|---|---|
+| 1 | strict native `bytes` typed representation | left (see below) |
+| 2 | native `T \| bigint` widening unions | left (see below) |
+| 3 | native `__ref__` | left (see below) |
+| 4a | native `__inspect__` | done |
+| 4b | native `__delete__` (`delete obj[k]`) | done |
+| 4c | non-trivial `__traverse__` | left |
+| 5a | dict of dict (`dict[K, dict[K, scalar]]`) | done (scalar inner values; inner lists of a dict of dicts still refused) |
+| 5b | sort of lists of lists, no comparator | done (inner int / float / bool); with a comparator left |
+| 5c | `set[list]` / `set[Box]` | left |
+| 6a | indexing a range variable | done (int ranges) |
+| 6b | function values with `@` or variadic parameters | left (see below) |
+| 6c | vector functional methods | nothing to do: the VM's vector has only `dimension magnitude vector_reversal expand shrink unitVec projectOnto dot cross`, all native already |
+
+## What changed
+
+* **6a**: `r[i]` on a range value goes through `ys::vm_index` (the VM's own range indexing, so negative indexes and `Range index out of range` are the VM's). Only ranges whose element type is int are
+  taken (`range(10)`, `1...5`, a const or never-reassigned variable): the checker types `f[i]` of a float range as `int`, which would truncate, so those stay refused
+  (`tests/strict/refused/lt_range_float_index`). Checker bug noted for the owner: `let const f := 0.0...1.0..0.5; f[1]` has static type int, the VM gives 0.5.
+* **4a**: `__inspect__` is an allowed magic method. Inside a container (list, tuple, dict value, set) the class shows `__inspect__`, else `__display__` (the emitted `ys_lstr()` override calls the nearest definition up the chain); a bare
+  object still prints with `__display__` / `__to_string__`. Must return `str`, no parameters, not on an error class (refused). `tests/strict/native/inspect_hook`.
+* **4b**: `delete obj[k]` calls the class's `__delete__(k)` (nearest definition up the chain), result dropped. `tests/strict/native/delete_hook`.
+* **5a**: `dictCell` is also true for a dict value of type `dict[int|str, int|float|bool|str]`: the inner dict is a shared cell like the list of a dict of lists (`d[a][b] = v`, `d[a].clear()`, `for k, @inner in d`, a `$d` deep copy, an inner dict
+  passed to a function copies). A store or literal entry must be a fresh dict (`{...}`), else refused as for lists (`tests/strict/refused/dict_of_dict_shared`). `tests/strict/native/dict_of_dict`.
+  The refusal texts changed from "fresh list" to "fresh list or dict" (manifest reason of `book/ch05/p6/c12` changed with it).
+* **5b**: `xs.sort()` of `list[list[int|float|bool]]` as a statement: `ys::list_sort_cells` (stable, element-wise `lseq`), the cells are moved so aliases follow the VM. `tests/strict/native/sort_lists`.
+
+## Left
+
+* **1 bytes**: unchanged. A bytes value is still the VM's `BytesObject` in a `ys::V`; reads, slices, `+`, `*`, comparisons and methods that return a value are native, and every store / in-place method is refused. A typed
+  representation needs a new `K` next to `K::VC` (copy on every bind, `@` = C++ reference, containers of bytes, `for b in bytes`) at about 50 emitter sites. No manifest row needs it.
+* **2 `T | bigint`**: needs a union kind with the fixed kinds plus `ys::I` and the VM's widening on every operator; quickest route is the boxed `ys::V` through `ys::binop`. No manifest row needs it. Not started.
+* **3 `__ref__`**: the narrow subset that is sound is "every `return` of the hook (and of the hooks up the chain) is `self`": `@x` then is the plain reference plus the hook's side effects (which run at every `@x`: `let r = @x`, `f(@x)`,
+  `@x` as a method argument). It needs the hook call emitted at each of those sites in the alias / reference-argument paths of the emitter (`aliasLet`, the call argument code, the loop forms); not done. A hook that returns another object needs a run-time
+  choice between a C++ reference and a value (boxed reference form). 4 manifest rows (`ch05/p12`, `ch05/ex/hook_ref`, `ch10/ref1`, `ch10/ref2`; ref2 returns a new object).
+* **4c `__traverse__`**: non-trivial bodies unchanged (refused).
+* **5c `set[list]` / `set[Box]`**: unchanged: needs a set of shared cells with the VM's hash and equality.
+* **6b function values with `@` / variadic parameters**: the `Fn<R(A...)>` type does not record which parameters are references, and a call through a function value decides at the call site (`b(v)` copies, `b(@v)` binds). Plan: a second callable `std::function<R(A*...)>`
+  in `ys::Fn` for functions with scalar `@` parameters (pointer to the variable or to a temporary copy); the lambda emitter has to produce both. Variadic needs the argument pack packed into a list at the call site. 3 manifest rows (`ch08/refvalue`, `ch05/ex/param_methods_values`).
+* Also still refused in the book rows after this batch: `ch10/del2` (a dict field `self.d`), `ch10/insp1` (tuple of objects), `ch10/insp2` (`__display__` returning int, a TypeError test), `ch10/text3` (union of objects), `state_machine` (dict in a global).
+
+## VM / native divergences found by the memory audit (no owner answer yet, behaviour untouched)
+
+* `extend` with a list of lists: native copies the inner lists, the VM shares them (the VM's objects are the same ones after `a.extend(b)`).
+* `upper()` / `lower()` on a string that is not valid UTF-8: native and VM can differ (the VM goes byte by byte through the C locale tables, native uses its own conversion).
