@@ -1,0 +1,39 @@
+#mode=strict
+~ `===` on function values is the identity of the function object; function-typed class fields; a call through a field
+
+define class Button: {
+   #public:
+      let self.on_click: function[(int) -> int] = define lambda function(a: int) -> int: { return a }
+      let self.label: str = ""
+      define function __construct__(label: str, cb: function[(int) -> int]) -> object: {
+         self.label = label
+         self.on_click = cb
+      }
+      define function press(x: int) -> int: { return self.on_click(x) }
+   #protected:
+   #private:
+}
+define function triple(a: int) -> int: { return a * 3 }
+define function other(a: int) -> int: { return a * 3 }
+
+define function main() -> None: {
+   let f: function[(int) -> int] = triple
+   let g: function[(int) -> int] = triple
+   let h: function[(int) -> int] = other
+   println(f === g, f === h, f !== h, triple === triple)
+   let l1: function[(int) -> int] = define lambda function(a: int) -> int: { return a }
+   let l2: function[(int) -> int] = l1
+   let l3: function[(int) -> int] = define lambda function(a: int) -> int: { return a }
+   println(l1 === l2, l1 === l3)
+   let k: int = 10
+   let b: Button = Button("ok", define lambda function<<@const k>>(a: int) -> int: { return a + k })
+   println(b.press(5), b.on_click(1))
+   k = 20
+   println(b.press(5))
+   b.on_click = triple
+   println(b.press(5))
+   let c: Button = Button("c", triple)
+   println(c.press(2), c.label, b.on_click === c.on_click)
+   let d: Button = Button("d", triple)
+   println(d === c, d === Button("d", other))
+}

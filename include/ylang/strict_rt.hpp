@@ -963,8 +963,16 @@ template <class Sig> struct Fn;
 template <class R, class... A> struct Fn<R(A...)> {
 	std::function<R(A...)> f;
 	const char *name;
+	std::shared_ptr<int> id; // the identity of the function object (`===` on functions): a lambda gets a new one each time it is evaluated, a named function has one for good
 	R operator()(A... a) const { return f(std::forward<A>(a)...); }
 };
+template <class R, class... A> inline bool feq(const Fn<R(A...)> &a, const Fn<R(A...)> &b) { return a.id == b.id; }
+inline std::shared_ptr<int> fn_id(const char *key) { // one identity per named function
+	static std::map<std::string, std::shared_ptr<int>> ids;
+	auto &p = ids[key];
+	if (!p) p = std::make_shared<int>(0);
+	return p;
+}
 template <class R, class... A> inline std::string fmt_fn(const Fn<R(A...)> &x) { return *x.name ? std::string("<function ") + x.name + ">" : std::string("<function>"); }
 template <class R, class... A, size_t... Ix> inline V vfn_call(const Fn<R(A...)> &fn, const std::vector<V> &a, std::index_sequence<Ix...>) {
 	if constexpr (std::is_void<R>::value) { fn.f(from<std::decay_t<A>>(a[Ix])...); return V::none(); }
