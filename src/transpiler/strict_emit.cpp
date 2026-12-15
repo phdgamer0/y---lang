@@ -5235,6 +5235,14 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 		if (idx.k != K::I) unsup("index of this type", ix->line, ix->col);
 		return fromV("ys::vm_index(" + base.c + ", " + vOf(idx, ix->line, ix->col) + ", " + where + ")", ix->sty, ix->line, ix->col);
 	}
+	if (ix->base->sty && ix->base->sty->k == TK::Range && ix->index->type != ExprType::SLICE && ix->index->type != ExprType::RANGE) { // LT-B1: r[i] on a range value: the VM's own indexing
+		if (!intRangeExpr(ix->base)) unsup("indexing a range that is not a const int range", ix->line, ix->col);
+		Em base = ex(ix->base);
+		Em idx = ex(ix->index);
+		if (idx.k != K::I) unsup("index of this type", ix->line, ix->col);
+		if (kindOf(ix->sty) != K::I && kindOf(ix->sty) != K::F) unsup("indexing this type", ix->line, ix->col);
+		return fromV("ys::vm_index(" + base.c + ", " + vOf(idx, ix->line, ix->col) + ", " + where + ")", ix->sty, ix->line, ix->col);
+	}
 	if (ix->index->type == ExprType::SLICE) { // x[a:b:c]
 		auto *sl = static_cast<SliceExpr *>(ix->index);
 		Em base = ex(ix->base);
