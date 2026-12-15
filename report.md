@@ -1794,3 +1794,12 @@ Branch `vm/longtail3` (from `26c1002`) merged as `6a06652`; log in `docs/longtai
 - Left: function values with `@`/variadic params (3 manifest rows; needs a pointer-taking second callable), `set[list]`/`set[Box]`, non-trivial `__traverse__`, general `__ref__`, dict of dict with inner lists.
 - Owner questions: native bytes inside containers next? keep the written member order of `T | bigint` in the checker?
 - Checks after the merge: tests/run.sh 314; strict 205; strict native suite pass; strict examples 3870 rows, 0 verification failures; strict_native_all 0 differences; quick fuzz 0 differences. ASan clean on the new native tests. VM perf unchanged (no VM source touched).
+
+## Long-tail batch 4 (D109)
+
+Branch `vm/longtail4` (from `00b6654`) merged as `06b8432`; log in `docs/longtail.md` ("Batch 4"). Native 2,083 to 2,089 of 2,306 (`ch05/ex/param_methods_values`, `ch08/refvalue`, `ch05/p7/b50`, `b51`, `ch05/p6/c13`, `ch10/ref2`).
+
+- Strict native: function values with `@` params (scalar and `str`; `ys::Fn` gets a pointer-taking callable `fp`, `f(@v)` uses it, a function without `@` params ignores the mark like the VM); `dict[K, dict[K, list[scalar]]]` (and `$g` now copies inner dicts and lists - the old deep copy stopped at the first level); `set[list[int|float|bool]]` (elements copied, hashed/compared by content like the VM; order differs, unordered by design); `__traverse__` whose body returns a fresh list (refused when it may return a field list - the VM walks the live list); general `__ref__` for `let r = @x` (r gets the hook's result as a value; also fixes the self-hook path, which bound a C++ reference so `r = other` changed `x`).
+- Left (refused with reasons): variadic function values (checker types them fixed-arity); `set[Box]`; fields/containers of `set[list]`; `@` arguments to function values that are fields/elements/non-scalar; `f(@x)`/`o.m(@x)` with a general `__ref__`. Noticed: set operators `| & -` refused natively even for `set[int]` (methods native); empty `set()` refused natively.
+- Changed: refused `ref_hook_other` now native, replaced by `ref_hook_call_other`. No `.expected` changed.
+- Checks after the merge: tests/run.sh 314; strict 206; strict native suite pass; strict examples `ALL 3870 2306 2089`, 0 verification failures; strict_native_all 0 differences; quick fuzz 0 differences; ASan clean on 6 new native tests. No VM source changed.
