@@ -159,6 +159,7 @@ struct StrictTc {
 	std::string pathKey(Expr *e);			// `a.b.c` for a variable followed by field reads, else ""
 	TypeP pathNarrowed(GetExpr *g, TypeP declared);
 	bool callCanMutate(Expr *e);
+	bool mayMutate(Expr *e);
 
 	// ---- statements
 	void program(const std::vector<Stmt *> &prog);

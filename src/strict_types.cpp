@@ -780,6 +780,13 @@ void StrictTc::checkImport(ImportStmt *s) {
 }
 
 // ------------------------------------------------------------------ narrowing
+// does evaluating this (already typed) expression possibly run code that changes a field? (see callCanMutate)
+bool StrictTc::mayMutate(Expr *e) {
+	bool r = false;
+	sw::visit(e, [&](Expr *x) { r = r || callCanMutate(x); });
+	return r;
+}
+
 void StrictTc::narrowFor(Expr *c, std::map<std::string, TypeP> &pos, std::map<std::string, TypeP> &neg) {
 	if (!c || c->type != ExprType::BINARY)
 		return;
@@ -829,13 +836,15 @@ void StrictTc::narrowFor(Expr *c, std::map<std::string, TypeP> &pos, std::map<st
 		std::map<std::string, TypeP> p1, n1, p2, n2;
 		narrowFor(b->left, p1, n1);
 		narrowFor(b->right, p2, n2);
-		for (auto &kv : p1) pos[kv.first] = kv.second;
+		bool later = mayMutate(b->right); // `a.f !== None and g()`: g runs after the test, so a field narrowing of the left side is stale
+		for (auto &kv : p1) if (!later || kv.first.find('.') == std::string::npos) pos[kv.first] = kv.second;
 		for (auto &kv : p2) pos[kv.first] = kv.second;
 	} else if (b->op == TokenType::OR && b->left && b->right) {
 		std::map<std::string, TypeP> p1, n1, p2, n2;
 		narrowFor(b->left, p1, n1);
 		narrowFor(b->right, p2, n2);
-		for (auto &kv : n1) neg[kv.first] = kv.second;
+		bool later = mayMutate(b->right);
+		for (auto &kv : n1) if (!later || kv.first.find('.') == std::string::npos) neg[kv.first] = kv.second;
 		for (auto &kv : n2) neg[kv.first] = kv.second;
 	}
 }

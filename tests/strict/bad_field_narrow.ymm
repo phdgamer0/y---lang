@@ -31,4 +31,13 @@ define function by_rebind(b: Box, c: Box) -> int: {
    b = c
    return b.inner.n
 }
+define function ok(b: Box) -> bool: { b.clear()  return true }
+define function by_and(b: Box) -> int: {
+   if b.inner !== None and ok(b): { return b.inner.n }
+   return 0
+}
+define function by_or(b: Box) -> int: {
+   if b.inner === None or ok(b): { return 0 }
+   return b.inner.n
+}
 define function main() -> None: { println(by_call(Box(1))) }

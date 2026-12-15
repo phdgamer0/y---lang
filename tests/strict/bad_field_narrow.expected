@@ -26,5 +26,19 @@ error[S0024 possibly-none]: '.n' on a value that may be None (Box | None)
    |                   ^ may be None
    = help: test `x is not None` first
 
-error: could not compile bad_field_narrow.Y (4 errors)
+error[S0024 possibly-none]: '.n' on a value that may be None (Box | None)
+  --> bad_field_narrow.Y:36:52
+   |
+36 |    if b.inner !== None and ok(b): { return b.inner.n }
+   |                                                    ^ may be None
+   = help: test `x is not None` first
+
+error[S0024 possibly-none]: '.n' on a value that may be None (Box | None)
+  --> bad_field_narrow.Y:41:19
+   |
+41 |    return b.inner.n
+   |                   ^ may be None
+   = help: test `x is not None` first
+
+error: could not compile bad_field_narrow.Y (6 errors)
 rc=1
