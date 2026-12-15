@@ -800,7 +800,7 @@ public:
 		static const std::set<std::string> ok = {"__construct__", "__copy__", "__display__", "__to_string__", "__plus__", "__minus__", "__times__", "__divide__", "__int_divide__", "__modulo__", "__power__",
 			"__bit_and__", "__bit_or__", "__bit_xor__", "__bit_shl__", "__bit_shr__", "__r_plus__", "__r_minus__", "__r_times__", "__r_divide__", "__r_int_divide__", "__r_modulo__", "__r_power__",
 			"__r_bit_and__", "__r_bit_or__", "__r_bit_xor__", "__r_bit_shl__", "__r_bit_shr__", "__less__", "__greater__", "__less_eq__", "__greater_eq__", "__negative__", "__invert__", "__at__",
-"__has__", "__lacks__", "__to_bool__", "__call__", "__equals__", "__differs__", "__identical__", "__distinct__", "__plus_eq__", "__minus_eq__", "__times_eq__", "__divide_eq__", "__int_divide_eq__", "__modulo_eq__", "__power_eq__", "__increment__", "__decrement__", "__traverse__", "__put__", "__clone__", "__inspect__", "__delete__"};
+"__has__", "__lacks__", "__to_bool__", "__call__", "__equals__", "__differs__", "__identical__", "__distinct__", "__plus_eq__", "__minus_eq__", "__times_eq__", "__divide_eq__", "__int_divide_eq__", "__modulo_eq__", "__power_eq__", "__increment__", "__decrement__", "__traverse__", "__put__", "__clone__", "__inspect__", "__delete__", "__ref__"};
 		return ok.count(n) > 0;
 	}
 	FuncStmt *findDunder(const CInfo *c, const std::string &n) {
@@ -1542,6 +1542,7 @@ public:
 		}
 		checkDestructors(program, funcs);
 		checkHooks(program, funcs);
+		checkRefHooks(program, funcs);
 		// S15 n23 / n24: the VM defines the top level in order. A function used as a value before its `define` is a NameError there; a name imported from a library and then
 		// defined by the file is a type-lock error. Neither is matched.
 		{
@@ -1685,6 +1686,77 @@ public:
 	std::map<const Expr *, int> hookAt; // 1: ys::hk_held, 2: ys::hk_fresh
 	bool hookedT(TypeP t) { const SType *c = t ? classOfType(t) : nullptr; return c && copyClasses.count(c->name); }
 	bool hookMentions(TypeP t) { std::set<std::string> s; typeClasses(t, s); for (auto &n : s) if (copyClasses.count(n)) return true; return false; }
+	// LT-B3: `__ref__` whose every `return` is `self`: `@x` is then the plain reference plus the hook's side effects, which run at each `@x`. The hook is called before the statement
+	// `let r = @x` / `f(@x, pure args)` / `o.m(@x, pure args)` (the only places taken); `@x` anywhere else, or a hook that may return another object, is refused.
+	std::map<Stmt *, std::vector<VarExpr *>> refHookStmts;
+	std::set<Expr *> pendingRefs;
+	FuncStmt *refHookOf(const std::string &cls) {
+		auto it = classes.find(cls);
+		for (CInfo *x = it == classes.end() ? nullptr : &it->second; x; x = x->par)
+			for (FuncStmt *f : x->methods) if (f->name == "__ref__") return f;
+		return nullptr;
+	}
+	void checkRefHooks(const std::vector<Stmt *> &program, const std::vector<FuncStmt *> &funcs) {
+		bool any = false;
+		for (CInfo *ci : classOrder)
+			for (FuncStmt *f : ci->methods)
+				if (f->name == "__ref__") {
+					any = true;
+					if (!f->params.empty()) unsup("__ref__ with parameters", f->line, f->col);
+					visitStmts(f->body, [&](Stmt *st) {
+						if (st->type != StmtType::RETURN) return;
+						auto *r = static_cast<ReturnStmt *>(st);
+						if (!r->value || r->value->type != ExprType::VAR || static_cast<VarExpr *>(r->value)->name != "self") unsup("__ref__ that may return another object (only `return self` is native)", st->line, st->col);
+					}, [](Expr *) {});
+				}
+		if (!any) return;
+		auto hookedT = [&](TypeP t) -> bool {
+			if (!t) return false;
+			if (t->k == TK::Union) return classOfType(t) && refHookOf(classOfType(t)->name);
+			return t->k == TK::Class && refHookOf(t->name);
+		};
+		// `@x` is an OwnershipExpr (let value, method argument) or a plain argument of a CALL whose mode is REF
+		auto hooked = [&](Expr *e) -> bool { return e->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(e)->mode == CopyMode::REF && hookedT(static_cast<OwnershipExpr *>(e)->expr->sty); };
+		auto refArgs = [&](Expr *x, std::vector<Expr *> &out) { // the `@x` arguments of a call: the operand expressions (the key of the set is the argument expression)
+			if (x->type == ExprType::CALL) { auto *c = static_cast<CallExpr *>(x); for (size_t i = 0; i < c->args.size(); i++) if (i < c->modes.size() && c->modes[i] == CopyMode::REF && hookedT(c->args[i]->sty)) out.push_back(c->args[i]); }
+			else if (x->type == ExprType::METHOD_CALL) for (Expr *a : static_cast<MethodCallExpr *>(x)->args) if (hooked(a)) out.push_back(a);
+		};
+		std::set<Expr *> okRefs;
+		auto operand = [&](Expr *c) { return c->type == ExprType::OWNERSHIP ? static_cast<OwnershipExpr *>(c)->expr : c; };
+		auto scanBody = [&](const std::vector<Stmt *> &body) {
+			visitStmts(body, [&](Stmt *st) {
+				std::vector<Expr *> cand;
+				if (st->type == StmtType::LET) { Expr *v = static_cast<LetStmt *>(st)->value; if (v && hooked(v)) cand.push_back(v); }
+				else if (st->type == StmtType::EXPR) {
+					Expr *x = static_cast<ExprStmt *>(st)->expr;
+					if (x->type == ExprType::CALL || x->type == ExprType::METHOD_CALL) {
+						refArgs(x, cand);
+						bool pure = x->type != ExprType::METHOD_CALL || !effectful(static_cast<MethodCallExpr *>(x)->object);
+						const std::vector<Expr *> &args = x->type == ExprType::CALL ? static_cast<CallExpr *>(x)->args : static_cast<MethodCallExpr *>(x)->args;
+						for (Expr *a : args) if (std::find(cand.begin(), cand.end(), a) == cand.end() && effectful(a)) pure = false;
+						if (!pure) cand.clear();
+					}
+				}
+				std::vector<VarExpr *> vars;
+				for (Expr *c : cand) {
+					Expr *o = operand(c);
+					if (o->type != ExprType::VAR || static_cast<VarExpr *>(o)->name == "self" || !o->sty || o->sty->k != TK::Class) { cand.clear(); vars.clear(); break; }
+					vars.push_back(static_cast<VarExpr *>(o));
+				}
+				for (Expr *c : cand) okRefs.insert(c);
+				if (!vars.empty()) refHookStmts[st] = vars;
+			}, [&](Expr *x) {
+				if (hooked(x)) pendingRefs.insert(x);
+				std::vector<Expr *> ra;
+				refArgs(x, ra);
+				for (Expr *a : ra) pendingRefs.insert(a);
+			});
+		};
+		scanBody(program);
+		for (CInfo *ci : classOrder) for (FuncStmt *f : ci->methods) scanBody(f->body);
+		for (FuncStmt *f : funcs) scanBody(f->body);
+		for (Expr *x : pendingRefs) if (!okRefs.count(x)) unsup("`@x` of an object whose class has __ref__ outside `let r = @x` and a call statement with pure arguments", x->line, x->col);
+	}
 	void checkHooks(const std::vector<Stmt *> &program, const std::vector<FuncStmt *> &funcs) {
 		for (CInfo *ci : classOrder)
 			for (FuncStmt *f : ci->methods)
@@ -3586,6 +3658,12 @@ public:
 	}
 
 	void stmt(Stmt *s, std::string &out, int d) {
+		auto rh = refHookStmts.find(s);
+		if (rh != refHookStmts.end()) for (VarExpr *v : rh->second) { // the hook of `@x` runs before the statement
+			FuncStmt *h = refHookOf(classOfType(v->sty)->name);
+			Em r = bindCall(fns[h], {}, v->line, v->col, objRef(v), fns[h].cpp, fns[h].ret);
+			out += ind(d) + dropOf(r) + ";\n";
+		}
 		auto rb = rebindList.find(s);
 		if (rb != rebindList.end()) {
 			std::string V = "std::decay_t<decltype(" + rb->second.second + ")>";
