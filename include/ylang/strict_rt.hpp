@@ -538,6 +538,15 @@ template <class S> inline std::vector<S> list_reversed(const std::vector<S> &v) 
 template <class S> inline void list_reverse(std::vector<S> &v) { std::reverse(v.begin(), v.end()); }
 template <class S> inline void list_sort_str(std::vector<S> &v) { std::stable_sort(v.begin(), v.end(), [](const S &a, const S &b) { return *a < *b; }); }
 template <class V> inline bool lseq(const V &a, const V &b);
+// `rows.sort(reverse, modify, cmp)` of a list of lists: the VM sorts a copy with std::sort and the comparator (the arguments are copies of the rows), reverses it for `reverse`, and replaces the list only when the sort finished
+template <class S, class F> inline void list_sort_cells_cmp(std::vector<S> &v, const F &fn, bool rev, bool mod) {
+	std::vector<S> e = v;
+	if (e.size() > 1) {
+		std::sort(e.begin(), e.end(), [&](const S &a, const S &b) { return fn(*a, *b); });
+		if (rev) std::reverse(e.begin(), e.end());
+	}
+	if (mod) v = std::move(e);
+}
 template <class S> inline void list_sort_cells(std::vector<S> &v) { std::stable_sort(v.begin(), v.end(), [](const S &a, const S &b) { return lseq(*a, *b); }); }
 template <class S> inline std::vector<S> list_sorted_str(const std::vector<S> &v) { std::vector<S> r(v); list_sort_str(r); return r; }
 

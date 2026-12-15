@@ -1,0 +1,29 @@
+#mode=strict
+~ sort of a list of lists with a comparator: the VM sorts a copy, the rows keep their identity (an alias still sees later changes), a failing comparator leaves the list as it was
+define function main() -> None: {
+   let by_len := define lambda function(a: list[int], b: list[int]) -> bool: { return length(a) < length(b) }
+   let by_first := define lambda function(a: list[int], b: list[int]) -> bool: { return a[0] < b[0] }
+   let ls: list[list[int]] = [[3, 1, 7], [1, 2], [2], [9, 9, 9, 9]]
+   ls.sort(false, true, by_len)
+   println(ls)
+   ls.sort(true, true, by_first)
+   println(ls)
+   let shared: list[int] = [5]
+   ls.append(shared)
+   ls.sort(false, true, by_first)
+   shared.append(6)
+   println(ls, shared)
+   ls.sort(false, false, by_len)
+   println(ls)
+   let fs: list[list[float]] = [[2.5, 1.0], [0.5], [1.5, 1.5, 1.5]]
+   let by_sum := define lambda function(a: list[float], b: list[float]) -> bool: { return sum(a) > sum(b) }
+   fs.sort(false, true, by_sum)
+   println(fs)
+   let bad := define lambda function(a: list[int], b: list[int]) -> bool: { return a[7] < b[0] }
+   try: {
+      ls.sort(false, true, bad)
+   } catch IndexError as e do: {
+      println("comparator failed:", e.message)
+   }
+   println(ls)
+}
