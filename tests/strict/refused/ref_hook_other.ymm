@@ -1,0 +1,13 @@
+#mode=strict
+define class T: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+      define function __ref__() -> T: { return T(self.n + 1) }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let t : T = T(1)
+   let r : T = @t
+   println(r.n, t.n)
+}

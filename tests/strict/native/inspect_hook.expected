@@ -1,0 +1,11 @@
+shown ace
+[Card<ace>]
+[Card<joker>]
+[INSPECTED]
+<OnlyInspect instance>
+[plain]
+the joker
+[Card<ace>, Card<joker>]
+end
+Program finished successfully in X seconds with code 0
+rc=0

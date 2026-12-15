@@ -1,0 +1,32 @@
+#mode=strict
+define class Pt: {
+   #public:
+      define function __construct__(x: int) -> object: { let self.x : int = x }
+      define function __ref__() -> Pt: { println("ref hook", self.x) return self }
+   #private:
+   #protected:
+}
+define class Sub: inherits Pt: {
+   #public:
+   #private:
+   #protected:
+}
+define function bump(@p: Pt) -> None: { p.x += 1 }
+define function bump2(@p: Sub) -> None: { p.x += 1 }
+define function plain(p: Pt) -> None: { p.x += 100 }
+define function main() -> None: {
+   let a : Pt = Pt(1)
+   let r : Pt = @a
+   r.x = 3
+   bump(@a)
+   plain(a)
+   println(a.x, r.x)
+   let s : Sub = Sub(10)
+   let t : Sub = @s
+   bump2(@s)
+   t.x += 5
+   println(s.x)
+   let b : Pt = a
+   b.x = 0
+   println(a.x)
+}

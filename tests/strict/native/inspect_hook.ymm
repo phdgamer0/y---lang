@@ -1,0 +1,48 @@
+#mode=strict
+define class Card: {
+   #public:
+      define function __construct__(rank: str) -> object: {
+         let self.rank : str = rank
+      }
+      define function __display__() -> str: { return "shown " + self.rank }
+      define function __inspect__() -> str: { return "Card<" + self.rank + ">" }
+   #private:
+   #protected:
+}
+define class Joker: inherits Card: {
+   #public:
+      define function __construct__() -> object: {
+         super().__construct__("joker")
+      }
+      define function __display__() -> str: { return "the joker" }
+   #private:
+   #protected:
+}
+define class OnlyInspect: {
+   #public:
+      define function __inspect__() -> str: { return "INSPECTED" }
+   #private:
+   #protected:
+}
+define class Plain: {
+   #public:
+      define function __display__() -> str: { return "plain" }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let c : Card = Card("ace")
+   let j : Joker = Joker()
+   let o : OnlyInspect = OnlyInspect()
+   let p : Plain = Plain()
+   println(c)
+   println([c])
+   println([j])
+   println([o])
+   println(o)
+   println([p])
+   println(j)
+   let const cs : list[Card] = [c, j]
+   println(cs)
+   println("end")
+}

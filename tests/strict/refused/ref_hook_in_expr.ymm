@@ -1,0 +1,13 @@
+#mode=strict
+define class P: {
+   #public:
+      define function __construct__() -> object: { let self.x : int = 1 }
+      define function __ref__() -> P: { println("hook") return self }
+   #private:
+   #protected:
+}
+define function bump(@p: P) -> int: { p.x += 1 return p.x }
+define function main() -> None: {
+   let a : P = P()
+   println(bump(@a))
+}

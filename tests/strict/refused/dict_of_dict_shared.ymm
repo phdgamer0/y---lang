@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   let const one : dict[str, int] = {"a": 1}
+   let box : dict[str, dict[str, int]] = {}
+   box["k"] = one
+   println(box)
+}

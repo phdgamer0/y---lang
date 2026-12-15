@@ -476,7 +476,7 @@ book/ch01/p7/b80.ymm	dynamic-by-purpose	no	the program calls with the wrong argu
 book/ch01/p7/b81.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: the built-in 'println' does not take named arguments in a strict file (the original ends with E0022 UnknownArgumentError)
 book/ch01/p7/b82.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: the built-in 'print' does not take named arguments in a strict file (the original ends with E0022 UnknownArgumentError)
 book/ch01/p7/b83.ymm	strict	yes	
-book/ch01/p7/b84.ymm	strict	no	indexing this type at 4:14
+book/ch01/p7/b84.ymm	strict	yes	
 book/ch01/p7/b85.ymm	strict	yes	
 book/ch01/p7/b86.ymm	strict	yes	
 book/ch01/p7/b87.ymm	strict	yes	
@@ -1002,7 +1002,7 @@ book/ch05/ex/hook_clone_in_list.ymm	strict	yes
 book/ch05/ex/hook_clone_nested.ymm	strict	yes	
 book/ch05/ex/hook_copy.ymm	strict	yes	
 book/ch05/ex/hook_copy_param.ymm	strict	yes	
-book/ch05/ex/hook_ref.ymm	strict	no	magic method __ref__ at 5:7
+book/ch05/ex/hook_ref.ymm	strict	yes	
 book/ch05/ex/instance_shared.ymm	strict	yes	
 book/ch05/ex/inventory.ymm	strict	yes	
 book/ch05/ex/list_of_const.ymm	strict	yes	
@@ -1123,7 +1123,7 @@ book/ch05/p08.ymm	strict	yes
 book/ch05/p09.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0029 OwnershipError too (Cannot take reference of non-lvalue (only variables, list/dict elements and prop)
 book/ch05/p10.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'v' of '__construct__' has no type [the traced run saw: int, list[int]]
 book/ch05/p11.ymm	strict	no	a list variable put in a tuple that the function also changes (the VM shares the list) at 14:38
-book/ch05/p12.ymm	strict	no	magic method __ref__ at 7:7
+book/ch05/p12.ymm	strict	no	__copy__ outside the matched shapes: an object with the hook passed to a parameter that is variadic, `@` or `$` at 22:6
 book/ch05/p13.ymm	strict	yes	
 book/ch05/p4/a01.ymm	strict	yes	
 book/ch05/p4/a02.ymm	strict	yes	
@@ -1504,7 +1504,7 @@ book/ch05/p6/c08.ymm	strict	no	`is` on this type at 5:24
 book/ch05/p6/c09.ymm	strict	yes	
 book/ch05/p6/c10.ymm	strict	yes	
 book/ch05/p6/c11.ymm	strict	yes	
-book/ch05/p6/c12.ymm	strict	no	dict literal whose list value is not a fresh list (the VM shares the list) at 4:30
+book/ch05/p6/c12.ymm	strict	no	dict literal whose list or dict value is not a fresh list or dict (the VM shares it) at 4:30
 book/ch05/p6/c13.ymm	strict	no	variable type set[list[int]] at 4:1
 book/ch05/p6/c14.ymm	strict	yes	
 book/ch05/p6/c15.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete b' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
@@ -1947,7 +1947,7 @@ book/ch07/d01.ymm	strict	yes
 book/ch07/d02.ymm	strict	yes	
 book/ch07/d03.ymm	strict	yes	
 book/ch07/dict_update.ymm	strict	yes	
-book/ch07/dict_update_nested.ymm	strict	no	variable type dict[str, dict[str, int]] at 8:5
+book/ch07/dict_update_nested.ymm	strict	yes	
 book/ch07/double_else.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too ('else' without a matching 'if' (an if-statement can have only one 'else', and it)
 book/ch07/dowhile_basic.ymm	strict	yes	
 book/ch07/dowhile_continue.ymm	strict	yes	
@@ -2616,7 +2616,7 @@ book/ch10/copy5.ymm	failed	no	output differs from the original (rc 1 against 0):
 book/ch10/deep1.ymm	strict	yes	
 book/ch10/deep2.ymm	failed	no	checker: error[S0024 possibly-none]: '.n' on a value that may be None (Node | None)
 book/ch10/del1.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete p' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
-book/ch10/del2.ymm	strict	no	magic method __delete__ at 6:7
+book/ch10/del2.ymm	strict	no	field of type dict[str, int] at 4:52
 book/ch10/disp3.ymm	strict	yes	
 book/ch10/disp4.ymm	strict	no	__display__ / __to_string__ that does not return a string at 4:7
 book/ch10/display1.ymm	strict	yes	
@@ -2656,8 +2656,8 @@ book/ch10/inc6.ymm	strict	yes
 book/ch10/inc7.ymm	strict	yes	
 book/ch10/info1.ymm	failed	no	checker: error[S0027 no-signature]: the reflection value '__var_names__' has no static type (its length or its value types depend on run-time values)
 book/ch10/inh1.ymm	strict	no	comparison derived from another method (__less__) at 37:28
-book/ch10/insp1.ymm	strict	no	magic method __inspect__ at 9:7
-book/ch10/insp2.ymm	strict	no	magic method __inspect__ at 4:7
+book/ch10/insp1.ymm	strict	no	tuple literal of type tuple[Card, Card] at 17:12
+book/ch10/insp2.ymm	strict	no	__display__ / __to_string__ that does not return a string at 10:7
 book/ch10/isop.ymm	strict	yes	
 book/ch10/isop2.ymm	strict	no	name 'Dog' at 23:12
 book/ch10/iter1.ymm	dynamic-by-purpose	no	the program indexes with the wrong type: class 'Countdown' cannot be looped over: it has no __traverse__ (the original ends with E0017 TypeError)
@@ -2697,8 +2697,8 @@ book/ch10/ovl9.ymm	strict	no	parameter type <error> at 9:1
 book/ch10/pr1.ymm	strict	yes	
 book/ch10/priv1.ymm	dynamic-by-purpose	no	the program touches a private member: 'SECRET' is private in class 'K' (the original catches an error and prints it)
 book/ch10/propover.ymm	failed	no	checker: error[S0027 no-signature]: the reflection value '__parents__' has no static type (its length or its value types depend on run-time values)
-book/ch10/ref1.ymm	strict	no	magic method __ref__ at 5:7
-book/ch10/ref2.ymm	strict	no	magic method __ref__ at 5:7
+book/ch10/ref1.ymm	strict	yes	
+book/ch10/ref2.ymm	strict	no	__ref__ that may return another object (only `return self` is native) at 5:41
 book/ch10/ref3.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'o' of 'reset' has no type [the traced run saw: Hooked, Plain]
 book/ch10/refl1.ymm	strict	no	field of type dict[str, list[str]] at 21:36
 book/ch10/refl10.ymm	dynamic-by-purpose	no	the program uses a member that does not exist: a int has no field '__parents__' (the original catches an error and prints it)
@@ -2718,7 +2718,7 @@ book/ch10/sl2.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter '
 book/ch10/snap2.ymm	failed	no	checker: error[S0027 no-signature]: the reflection value '__variable_pairs__' has no static type (its length or its value types depend on run-time values)
 book/ch10/sup2.ymm	failed	no	checker: error[S0027 no-signature]: the reflection value '__super__' has no static type (its length or its value types depend on run-time values)
 book/ch10/table1.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'o' of '__nand__' has no type [the traced run never reached it]
-book/ch10/text3.ymm	strict	no	magic method __inspect__ at 35:7
+book/ch10/text3.ymm	strict	no	printing a union of objects at 0:0
 book/ch10/tostr1.ymm	strict	yes	
 book/ch10/typeof1.ymm	strict	no	argument of this type for a library call at 8:75
 book/ch10/un1.ymm	strict	no	magic method __positive__ at 6:7
@@ -3732,7 +3732,7 @@ book/ch15/p6/base_inh.ymm	failed	no	checker: error[S0005 missing-return-type]: '
 book/ch15/p6/base_misc.ymm	strict	yes	
 book/ch15/p7/d/c01.ymm	dynamic-by-purpose	no	the program uses a member that does not exist: a list[int] has no method 'push' (the original ends with E0015 AttributeError)
 book/ch15/p7/d/c02.ymm	strict	yes	
-book/ch15/p7/d/c03.ymm	strict	no	magic method __delete__ at 5:9
+book/ch15/p7/d/c03.ymm	strict	yes	
 book/ch15/p7/d/c04.ymm	strict	no	variable type dict[str, tuple[int, int] | list[int]] at 5:5
 book/ch15/p7/d/c05.ymm	strict	yes	
 book/ch15/p7/d/c06.ymm	strict	no	list method sort on a list of objects at 12:7
@@ -3751,7 +3751,7 @@ book/ch15/p7/d/c18.ymm	failed	no	checker: error[S0023 cannot-infer-type]: 'x' wo
 book/ch15/p7/d/c19.ymm	strict	yes	
 book/ch15/p7/d/c20.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected expression after 'skip')
 book/ch15/p7/d/c21.ymm	strict	yes	
-book/ch15/p7/d/c22.ymm	strict	no	indexing this type at 4:25
+book/ch15/p7/d/c22.ymm	strict	yes	
 book/ch15/p7/d/c23.ymm	strict	yes	
 book/ch15/p7/d/c24.ymm	strict	yes	
 book/ch15/p7/d/c25.ymm	failed	no	checker: error[S0005 missing-return-type]: 'lambda' has no return type [the traced run never reached it]
@@ -3859,7 +3859,7 @@ example programs/serial_module.ymm	dynamic-by-purpose	no	deliberate TypeError te
 example programs/sorting_algorithms.ymm	strict	yes	
 example programs/speedometer.ymm	library	no	the library 'Raylib' has no strict signatures yet
 example programs/stack_and_queue.ymm	failed	no	the Stack holds int and str values: no single element type (`list[int | str]` would need push/pop result types int | str)
-example programs/state_machine.ymm	strict	no	variable type dict[str, dict[str, str]] at 20:1
+example programs/state_machine.ymm	strict	no	dict held in a global variable (a function could change it while a caller reads it) at 20:1
 example programs/string_methods_edit.ymm	failed	no	checker: error[S0019 bad-call]: wrong number of arguments for str.indent(): got 2 on a str
 example programs/string_methods_query.ymm	strict	yes	
 example programs/switch_and_skip.ymm	strict	yes	

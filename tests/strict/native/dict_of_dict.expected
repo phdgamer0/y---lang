@@ -1,0 +1,16 @@
+{"x" : {"n" : 1}, "y" : {:}}
+{"z" : {"q" : 1, "r" : 2}, "x" : {"n" : 5}, "y" : {"z" : 7}} 5 {"q" : 1, "r" : 2}
+{"z" : {"n" : 10, "q" : 1, "r" : 2}, "x" : {"n" : 10}, "y" : {"n" : 10, "z" : 7}}
+{"n" : 10, "q" : 1, "r" : 2} {"n" : 10, "q" : 99, "r" : 2}
+1 -1
+13 3 true
+["n"] [10, 1, 2]
+{:}
+{1 : {4 : 5, 2 : 3}} 8
+Key not found: nope
+Key not found: w
+{"n" : 10, "q" : 1, "r" : 2}
+{"n" : 10, "q" : 1, "r" : 2}
+{"fresh" : {"a" : 2}} {"a" : 1}
+Program finished successfully in X seconds with code 0
+rc=0
