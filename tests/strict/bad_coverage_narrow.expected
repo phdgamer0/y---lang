@@ -1,0 +1,16 @@
+error[S0024 possibly-none]: '.name' on a value that may be None (Node | None)
+  --> bad_coverage_narrow.Y:15:14
+   |
+15 |    println(n.name)
+   |              ^^^^ may be None
+   = help: test `x is not None` first
+
+error[S0024 possibly-none]: '.name' on a value that may be None (Node | None)
+  --> bad_coverage_narrow.Y:18:14
+   |
+18 |    println(m.name)
+   |              ^^^^ may be None
+   = help: test `x is not None` first
+
+error: could not compile bad_coverage_narrow.Y (2 errors)
+rc=1

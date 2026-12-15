@@ -435,6 +435,7 @@ static const char *kRows = R"ROWS(
 .input(any, any) -> str
 .int() -> int
 .int(any) -> int
+.float() -> float
 .float(any) -> float
 .bool(any) -> bool
 .bigint(any) -> bigint
@@ -483,10 +484,13 @@ static const char *kRows = R"ROWS(
 .min(iter[float]) -> float
 .min(iter[str]) -> str
 .sum(iter[int]) -> int
+.sum(iter[int], *iter[int]) -> int
+.sum(iter[list[T]]) -> list[T]
 .sum(bytes) -> int
 .min(bytes) -> uint8
 .max(bytes) -> uint8
 .sum(iter[float]) -> float
+.sum(iter[float], *iter[float]) -> float
 .abs(int) -> int
 .abs(float) -> float
 .abs(bigint) -> bigint
@@ -568,6 +572,7 @@ seq[T].group_by(function[(T) -> U]) -> dict[U, list[T]]
 seq[T].fold(U, function[(U, T) -> U]) -> U
 seq[T].reduce(function[(T, T) -> T]) -> T
 seq[T].reduce(U, function[(U, T) -> U]) -> U
+seq[T].reduce(function[(T, T) -> T], T) -> T
 seq[T].scan(function[(U, T) -> U], U) -> list[U]
 seq[T].each(function[(T) -> None]) -> list[T]
 seq[T].partition(function[(T) -> bool]) -> list[list[T]]
@@ -579,6 +584,7 @@ seq[T].copy() -> self
 seq[list[U]].transpose() -> list[list[U]]
 # ---- list only (the length of a tuple is part of its type, so these have no tuple row)
 list[T].enumerate() -> list[tuple[int, T]]
+list[T].enumerate(int) -> list[tuple[int, T]]
 list[T].pairs() -> list[tuple[T, T]]
 list[T].windows(int) -> list[list[T]]
 list[T].sample(int) -> list[T]
@@ -643,7 +649,7 @@ str.upper(bool?) -> str
 str.swapcase() -> str
 str.title() -> str
 str.reverse(bool?) -> str
-str.sort(bool?) -> str
+str.sort(bool?, bool?) -> str
 str.camel_case() -> str
 str.snake_case() -> str
 str.kebab_case() -> str
@@ -655,12 +661,12 @@ str.unescape() -> str
 str.trim(str?) -> str
 str.trim_left(str?) -> str
 str.trim_right(str?) -> str
-str.strip(str?) -> str
-str.lstrip(str?) -> str
-str.rstrip(str?) -> str
-str.center(int, str?) -> str
-str.ljust(int, str?) -> str
-str.rjust(int, str?) -> str
+str.strip(str?, bool?) -> str
+str.lstrip(str?, bool?) -> str
+str.rstrip(str?, bool?) -> str
+str.center(int, str?, bool?) -> str
+str.ljust(int, str?, bool?) -> str
+str.rjust(int, str?, bool?) -> str
 str.pad_left(int, str?) -> str
 str.pad_right(int, str?) -> str
 str.zfill(int) -> str
@@ -673,6 +679,7 @@ str.remove_suffix(str) -> str
 str.insert(int, str) -> str
 str.append(str) -> str
 str.indent(int) -> str
+str.indent(int, str) -> str
 str.wrap(int) -> str
 str.truncate(int) -> str
 str.truncate(int, str) -> str
@@ -684,6 +691,7 @@ str.count(str) -> int
 str.count(str, int, int) -> int
 str.index(str) -> int
 str.find(str) -> int
+str.find(str, int) -> int
 str.rfind(str) -> int
 str.endswith(str) -> bool
 str.startswith(str) -> bool
@@ -741,6 +749,7 @@ dict[K, V].get_default(K, V) -> V
 !dict[K, V].clear() -> self
 !dict[K, V].update(dict[K, V]) -> self
 !dict[K, V].pop(K) -> V
+!dict[K, V].pop() -> V
 !dict[K, V].merge(dict[K, V]) -> self
 !dict[K, V].get_or_insert(K, V) -> V
 dict[K, V].keys() -> list[K]
@@ -765,6 +774,7 @@ dict[K, V].merge_with(dict[K, V], function[(V, V) -> V]) -> dict[K, V]
 dict[K, V].sorted_by_value() -> list[tuple[K, V]]
 dict[K, V].sorted_by_value(bool) -> list[tuple[K, V]]
 dict[K, V].sorted_keys() -> list[K]
+dict[K, V].sorted_keys(bool) -> list[K]
 dict[K, V].to_list() -> list[tuple[K, V]]
 
 # ---- set
@@ -888,6 +898,7 @@ range.min() -> int | float
 range.max() -> int | float
 range.step() -> int
 range.reverse() -> range
+range.reverse(bool) -> range
 
 # ---- module Math (see strict_sigs.cpp for what is not covered)
 @Math.Abs(int) -> int

@@ -1,0 +1,28 @@
+#mode=strict
+~ `T | None` narrowing: after an initialiser, after an assignment, and after `if x === None: { x = value }`
+
+define class Node: {
+   #public:
+      let self.name: str = ""
+      define function __construct__(name: str) -> object: { self.name = name }
+   #private:
+   #protected:
+}
+
+define function fill(a: int, b: int | None = None) -> list[int]: {
+   if b === None: { b = a * 2 }
+   if b < 0: { b = 0 }
+   return [a, b]
+}
+
+define function main() -> None: {
+   let n: Node | None = Node("first")
+   println(n.name)
+   n = Node("second")
+   println(n.name)
+   n = None
+   let m: Node | None = None
+   if m === None: { m = Node("late") }
+   println(m.name)
+   println(fill(1), fill(1, 10), fill(1, -4))
+}

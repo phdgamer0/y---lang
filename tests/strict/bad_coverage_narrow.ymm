@@ -1,0 +1,19 @@
+#mode=strict
+~ a store of None, or a store in a branch that leaves the name possibly None, takes the narrowing away
+
+define class Node: {
+   #public:
+      let self.name: str = ""
+      define function __construct__(name: str) -> object: { self.name = name }
+   #private:
+   #protected:
+}
+
+define function main() -> None: {
+   let n: Node | None = Node("first")
+   n = None
+   println(n.name)
+   let m: Node | None = Node("second")
+   if length("x") > 5: { m = None }
+   println(m.name)
+}

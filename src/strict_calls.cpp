@@ -515,7 +515,21 @@ TypeP StrictTc::sigCall(const std::string &scope, const std::string &name, const
 		}
 		if (a->type == ExprType::NUMBER && recv && recv->k == TK::Fixed) // `a.wrapping_add(10)`: a literal next to a fixed-width receiver takes its kind
 			hint = recv;
-		types[i] = expr(a, hint && hint->k != TK::Any && !hasVars(hint) ? hint : nullptr);
+		TypeP fnHint = nullptr; // a built-in passed by name (`xs.map(abs)`): the function type the parameter wants picks the row
+		if (a->type == ExprType::VAR || a->type == ExprType::GET)
+			for (const SigRow *r : rows)
+				if (i < r->params.size() && r->params[i]->k == TK::Func) {
+					Bindings b;
+					if (recv)
+						strictUnify(r->recv, recv, b);
+					std::vector<TypeP> ps;
+					for (TypeP pa : r->params[i]->args)
+						ps.push_back(strictSubst(pa, b, recv));
+					TypeP rr = strictSubst(r->params[i]->ret, b, recv);
+					fnHint = tFunc(ps, rr->k == TK::Invalid ? tAny() : rr);
+					break;
+				}
+		types[i] = expr(a, fnHint ? fnHint : hint && hint->k != TK::Any && !hasVars(hint) ? hint : nullptr);
 	}
 	bool anyInvalid = false;
 	for (TypeP t : types)
@@ -680,6 +694,42 @@ TypeP StrictTc::methodCall(MethodCallExpr *m, TypeP expected) {
 		for (auto *a : m->args)
 			expr(isNamedArg(a) ? static_cast<BinExpr *>(a)->right : a);
 		return tInvalid();
+	}
+	if (ot->k == TK::Module && ot->name.compare(0, 5, "file:") == 0) {
+		auto mit = modules.find(ot->name.substr(5));
+		auto mod = mit == modules.end() ? nullptr : mit->second;
+		if (!mod) {
+			for (auto *a : m->args)
+				expr(isNamedArg(a) ? static_cast<BinExpr *>(a)->right : a);
+			return tInvalid();
+		}
+		TypeP r;
+		if (m->method == "keys" && m->args.empty() && !mod->funcs.count("keys")) {
+			m->res = nullptr;
+			return tList(tStr());
+		}
+		if (mod->funcs.count(m->method)) {
+			std::vector<std::shared_ptr<FuncInfo>> cands = mod->funcs[m->method];
+			r = userCallArgs(*this, m, m->args, cands, "'" + m->method + "'", Resolved::UserFunction, nullptr);
+		} else if (mod->classes.count(m->method)) {
+			ClassData *cd = mod->classes[m->method].get();
+			classes[m->method] = mod->classes[m->method];
+			auto *ms = findMethods(cd->name, "__construct__");
+			if (ms) {
+				std::vector<std::shared_ptr<FuncInfo>> cands = *ms;
+				userCallArgs(*this, m, m->args, cands, "the constructor of '" + cd->name + "'", Resolved::Constructor, nullptr);
+			} else
+				for (auto *a : m->args)
+					expr(isNamedArg(a) ? static_cast<BinExpr *>(a)->right : a);
+			r = tClass(cd->name);
+		} else {
+			err("no-such-member", "the module \"" + ot->name.substr(5) + "\" has no function or class '" + m->method + "'", m->line, m->col, m->method, "unknown");
+			for (auto *a : m->args)
+				expr(isNamedArg(a) ? static_cast<BinExpr *>(a)->right : a);
+			return tInvalid();
+		}
+		m->res = nullptr; // the call runs as a call on the module object, checked again at run time
+		return r;
 	}
 	if (ot->k == TK::Module) {
 		bool found = false;
