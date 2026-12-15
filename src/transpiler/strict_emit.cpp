@@ -3468,7 +3468,7 @@ public:
 		visitStmts(cur->f->body, [&](Stmt *st) {
 			if (st->type == StmtType::LET && (static_cast<LetStmt *>(st)->name == ln || static_cast<LetStmt *>(st)->name == l->name)) decls++;
 			else if (st->type == StmtType::MULTI_LET) { for (auto &n : static_cast<MultiLetStmt *>(st)->names) if (n == ln || n == l->name) decls++; }
-			else if (st->type == StmtType::FOR_EACH) { for (auto &n : static_cast<ForEachStmt *>(st)->loopVars) if (n == ln || n == l->name) decls++; }
+			else if (st->type == StmtType::FOR_EACH) { for (auto &n : static_cast<ForEachStmt *>(st)->loopVars) if (n == ln || n == l->name) decls++; for (auto *c : static_cast<ForEachStmt *>(st)->collections) okUse.insert(c); } // iterating the list does not resize it (a body that does mentions it as an in-place receiver: bad)
 			else if (st->type == StmtType::ASSIGN) {
 				auto *a = static_cast<AssignStmt *>(st);
 				if (a->target->type == ExprType::VAR && (static_cast<VarExpr *>(a->target)->name == ln || (static_cast<VarExpr *>(a->target)->name == l->name && a->value && a->value->type == ExprType::OWNERSHIP))) bad = true;
