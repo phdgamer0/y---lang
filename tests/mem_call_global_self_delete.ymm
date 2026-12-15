@@ -1,0 +1,26 @@
+~ memory safety: a global function (called by name, the quickened OP_Q_GETVAR_CALL path) that reassigns or deletes its own variable while it runs must stay alive until it returns
+define function h(n): {
+   if n === 30: { h = 0 }
+   let a = [n, n + 1, n + 2]
+   let b = a[1] * 2
+   return b + a[2]
+}
+define function k(n): {
+   if n === 30: { delete k }
+   let a = [n, n + 1]
+   return a[0] + a[1]
+}
+define function main(): {
+   let total = 0
+   for i in 0...40 do: {
+      if i < 31: { total += h(i) }
+   }
+   println(total)
+   let t2 = 0
+   for i in 0...30 do: {
+      t2 += k(i)
+   }
+   println(t2)
+   try: { println(h(1)) } catch NotCallableError as e do: { println("h gone") }
+   try: { println(k(1)) } catch NotCallableError, NameError as e do: { println("k gone") }
+}
