@@ -1,0 +1,25 @@
+#mode=strict define class CountIter: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+      define function __advance__(step: int) -> int: {
+         if step >= self.n: { throw IteratorError, "done" }
+         return self.n - step
+      }
+   #private:
+   #protected:
+}
+define class Countdown: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+      define function __traverse__() -> CountIter: { return CountIter(self.n) }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   for x in Countdown(4) do: { println(x) }
+   let total : int = 0
+   for a, b in Countdown(3), [10, 20, 30] do: { total += a * b }
+   println(total)
+   println([x * x for x in Countdown(3)])
+   println(list(Countdown(3)))
+}

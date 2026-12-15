@@ -1,0 +1,11 @@
+#mode=strict define function f(@xs: list[int]) -> None: { xs.append(1) }
+define function main() -> None: {
+    let ys : list[int] = [5]
+    f(@ys)
+    println(ys)
+    let r : list[int] = @ys
+    r.append(2)
+    println(ys, 5.abs())
+    let t : list[int] = [3, 1, 2]
+    println(t.sort().map(abs))
+}

@@ -1,0 +1,9 @@
+#mode=strict define function main() -> None: {
+   let r := 2...6
+   println(r.min(), r.max(), r.step())
+   println(r.reverse(false), r)
+   r.reverse()
+   println(r, r.min(), r.max(), r.step(), list(r))
+   let e := range(5, 1)
+   try: { println(e.min()) } catch ValueError as err do: { println(err.message) }
+}

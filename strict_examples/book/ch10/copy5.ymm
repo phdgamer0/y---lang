@@ -1,0 +1,12 @@
+#mode=strict define class Box: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+      define function __copy__() -> None: { println("  copy hook") }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let a := Box(1)
+   let b := a
+   println(b)
+}

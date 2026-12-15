@@ -1,0 +1,14 @@
+#mode=strict define function main() -> None: {
+   assert 1 + 1 === 2
+   assert 1 + 1 === 2, "math works"
+   try: {
+      assert 2 < 1, "two is not less than one"
+   } catch AssertionError as e do: {
+      println(e.message, "|", e.code)
+   }
+   try: {
+      assert 2 < 1
+   } catch AssertionError as e do: {
+      println(e.message)
+   }
+}

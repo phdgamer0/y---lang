@@ -1,0 +1,7 @@
+#mode=strict import * from "geometry.ymm"
+
+define function main() -> None: {
+   println(area(2, 5), SIDES)
+   let p := Point(3, 4)
+   println(p.norm())
+}

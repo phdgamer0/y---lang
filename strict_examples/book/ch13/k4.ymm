@@ -1,0 +1,4 @@
+#mode=strict import * from "counter.ymm"
+define function main() -> None: {
+   println(peek(), twice(), bump(), count)
+}

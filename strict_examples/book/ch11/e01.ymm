@@ -1,0 +1,11 @@
+#mode=strict define function main() -> None: {
+   try: {
+      let items : list[int] = [1, 2, 3]
+      println(items[10])
+   } catch IndexError as e do: {
+      println("caught:", e.message)
+      println("code:", e.code)
+      println("line:", e.line, "col:", e.col)
+   }
+   println("still running")
+}

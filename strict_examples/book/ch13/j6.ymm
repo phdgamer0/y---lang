@@ -1,0 +1,4 @@
+#mode=strict import "geometry.ymm"
+define function main() -> None: {
+   println(geometry.area)
+}

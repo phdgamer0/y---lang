@@ -1,0 +1,8 @@
+#mode=strict import "counter.ymm"
+
+define function main() -> None: {
+   counter.bump()
+   counter.bump()
+   println(counter.peek())
+   println(counter["count"])
+}

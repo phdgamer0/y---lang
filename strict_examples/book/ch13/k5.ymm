@@ -1,0 +1,6 @@
+#mode=strict import "counter.ymm"
+import "counter.ymm"
+define function main() -> None: {
+   println(counter.bump())
+   println(counter.bump())
+}

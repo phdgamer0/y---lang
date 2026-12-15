@@ -1,0 +1,15 @@
+#mode=strict define function f(x: int) -> int(5): {
+   if x > 1: { return 9 }
+}
+
+define function g(x: int) -> string("none"): {
+   if x > 1: { return "big" }
+}
+
+define function flag() -> bool(true): { }
+
+define function main() -> None: {
+   println(f(0), f(3))
+   println(g(0), g(2))
+   println(flag())
+}

@@ -1,0 +1,15 @@
+#mode=strict define function risky() -> None: {
+   throw ValueError, "deep"
+}
+define function main() -> None: {
+   try: {
+      try: {
+         risky()
+      } catch ValueError as e do: {
+         println("inner sees line", e.line)
+         throw e
+      }
+   } catch ValueError as again do: {
+      println("outer sees line", again.line)
+   }
+}

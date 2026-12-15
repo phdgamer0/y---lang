@@ -1,0 +1,6 @@
+#mode=strict define function main() -> None: {
+   let d : dict[str, int] = {"a": 1}
+   try: { d.pop("nope") } catch KeyError as e do: { println(e.message) }
+   println(d.pop())
+   println(d, length(d))
+}

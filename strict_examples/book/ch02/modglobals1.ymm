@@ -1,0 +1,13 @@
+#mode=strict import "counter.ymm"
+
+let count : int = 100
+
+define function bump() -> int: {
+   count += 5
+   return count
+}
+
+define function main() -> None: {
+   println(counter.bump(), counter.twice())
+   println(bump(), count)
+}

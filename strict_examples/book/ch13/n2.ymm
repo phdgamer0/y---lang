@@ -1,0 +1,5 @@
+#mode=strict import "shape.ymm"
+define function main() -> None: {
+   let b := shape.Box(3, 4)
+   println(b.area())
+}

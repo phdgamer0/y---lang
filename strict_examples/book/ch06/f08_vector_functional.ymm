@@ -1,0 +1,6 @@
+#mode=strict define function main() -> None: {
+   let v := <1, 2, 3>
+   println(v.select(define lambda function(x: int) -> bool: { return x > 1 }))
+   println(v.map(define lambda function(x: int) -> int: { return x * x }))
+   println(v.map(define lambda function(x: int) -> str: { return "s" }))
+}

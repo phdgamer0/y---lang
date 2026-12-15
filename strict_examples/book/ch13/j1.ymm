@@ -1,0 +1,9 @@
+#mode=strict import "geometry.ymm"
+define function main() -> None: {
+   println(typeof(geometry))
+   println(geometry["SIDES"])
+   let f := geometry["area"]
+   println(f(3, 4))
+   println(geometry["SIDES"])
+   println(geometry.keys())
+}

@@ -1,0 +1,7 @@
+#mode=strict define function main() -> None: {
+   println("[" + "ab".center(6, "*", false) + "]")
+   println("[" + "ab".ljust(5, ".", false) + "]", "[" + "ab".rjust(5, "0", false) + "]")
+   println("[" + "x".ljust(4, " ", false) + "]")
+   println("abc".center(2, " ", false), "ab".center(5, "-", false))
+   try: { "a".center(5, "ab", false) } catch ValueError as e do: { println(e.message) }
+}
