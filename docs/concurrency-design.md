@@ -129,6 +129,33 @@ Native code keeps today's non-atomic refcounts: a task's objects are touched by 
 
 The runtime keeps a wait-for graph of tasks blocked on locks, channels and joins. A cycle (or all tasks blocked) raises `DeadlockError` naming each task's source line and what it waits for, in the usual error format.
 
+## 5.7 Performance strategy: where y-- can beat Go, Tokio and std::thread
+
+Targets to prove with benchmarks, not promises. They rely on what only y-- knows: tasks are isolated, captures are explicit, and strict native sees the whole program.
+
+Memory per task:
+1. Non-blocking tasks borrow the worker's stack. If the compiler proves a spawned function never reaches a blocking call, the task runs to completion on the worker's stack: cost = a recycled task record (~64 bytes). Go always gives a goroutine at least 2 KB of stack; Tokio heap-allocates a future per task.
+2. Exact-size stacks for blocking tasks. Strict native knows the call graph: without recursion the maximum stack depth is computable, so the task gets exactly that (often under 1 KB). Recursive tasks use segmented stacks that link new segments instead of copying (native `@` pointers stay valid), with the last freed segment cached per task against Go's old hot-split thrashing.
+3. Stackless later: blocking tasks lowered to state machines holding only the values live across suspension points (often under 100 bytes, Tokio's level) without `async` in the language.
+4. A VM task is only data: value stack, frames, ip (a few hundred bytes plus its values), no OS stack.
+
+Allocation:
+5. A memory region per task. Isolation means a task's objects are reachable only from that task, so it allocates from its own bump region (a pointer bump) and frees the region at once when it ends. Values leaving the task are already moved or copied at the boundary. Objects with `__destruct__` are tracked separately so destructors still run.
+6. No allocation per spawn: task records and stacks come from per-worker free lists (Tokio allocates per spawn; Go reuses dead goroutines too).
+7. Refcounts stay non-atomic inside a task (Rust's `Arc` pays an atomic per clone/drop; Go pays GC write barriers).
+
+Scheduling:
+8. Inline join: joins happen at scope exit; a child not yet started when the parent joins is run inline on the parent's stack (Cilk/Rayon style): no queue, no switch.
+9. Lazily split parallel loops (`Task.each(xs, f)`): one task splits its range only when a worker is idle and steals half; a million items cost a few splits, not a million spawns.
+10. Direct hand-off on channels: a send to a waiting receiver switches straight to it on the same worker.
+11. Preemption by a countdown in a register checked at loop back-edges (Go needs signals; Tokio has none).
+12. io_uring on Linux for batched I/O submission and completion (Go and Tokio core use epoll); epoll/kqueue/IOCP elsewhere.
+13. Per-worker structures padded against false sharing, hierarchical timer wheel, optional worker pinning, lock-free ring queues.
+
+Limits: CPU-heavy VM code stays slower than compiled Go or Rust (the speed claims are for native; the VM competes on memory and switch cost); a hand-tuned C++ pool for one fixed job stays hard to beat on raw throughput; items 2, 3 and 5 need strict mode's whole-program view (dynamic mode gets pooled stacks and normal allocation).
+
+Proof: the research report's benchmark plan (section 11) against Go, Tokio, std::thread and a C++ pool on the same machine: 1M tiny tasks, 100k idle tasks (RSS), channel ping-pong, mutex and atomic contention, parallel loops, an HTTP echo server. Results published as measured, losses included.
+
 ## 6. Known hard parts
 
 1. `VM::run()` is re-entered for `__copy__`, destructors, comparators and library callbacks. A task blocked inside one can not be suspended by swapping VM state: the worker is pinned and the scheduler starts a spare worker.
@@ -147,7 +174,19 @@ The runtime keeps a wait-for graph of tasks blocked on locks, channels and joins
 6. I/O and timers in the runtime (epoll, kqueue, IOCP; timer wheel).
 7. Benchmarks against C++ threads, a C++ pool, Go, Tokio (plan in the research report, section 11).
 
-## 8. Open questions for the owner
+## 8. Owner answers so far (2026-12-15, discussion continues; nothing started)
+
+- No `async` / `await`: blocking calls suspend the task.
+- `spawn` is a keyword with both forms: `spawn<<captures>>: { ... }` and `spawn f(args)`.
+- Move on last use is automatic: a capture that is provably the variable's last use hands over the object; otherwise it is copied (a `__copy__` hook does not run on a move).
+- Several failed tasks joined at one scope exit raise one aggregate error holding every task's error.
+- `Atomic` arithmetic follows Rust's naming: `add`, `sub` ... raise OverflowError; `wrapping_add`, `wrapping_sub` ... wrap.
+- Globals touched by a task must be `let const` or sync types (compile error in strict, error at `spawn` in dynamic mode).
+- FFI library objects are thread-affine by default; a library opts in to sharing with a flag in its manifest.
+- Spelling `Mutex[T]`, `Channel[T]`, `Atomic[T]` (like `list[int]`).
+- Version 1 includes `Thread.start`, task priorities, and `ymm --deterministic=SEED` as a normal run flag.
+
+## 9. Open questions for the owner (original list; 1-7 answered above)
 
 1. `spawn` as a keyword (`spawn<<...>>: {}` / `spawn f(x)`) or a library call (`Task.spawn(f, x)`)?
 2. Block form, function form, or both?

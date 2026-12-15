@@ -1848,3 +1848,16 @@ Branch `vm/libfix` (from `79c43ad`) merged as `f1e51103`. Requests in `TASK-libs
 - `const` callback params stopping .ymc/native output: not reproduced (likely stale outputs while the two bugs above broke `-c`/`-t`).
 - libtest on Linux: y-lib-httplib 4, y-lib-crypto 5, y-lib-json 1 programs pass on vm, ymc, native.
 - Checks after the merge: tests/run.sh 315; transpile 196 + 11; strict 204; strict native suite pass; quick fuzz 0 differences; corpus 3,755 pass, 0 differences.
+
+## Strict coverage: failed-row triage, checker gaps, re-labels (D114)
+
+A read-only triage of the 471 `failed` manifest rows (`build/keep/triage471.tsv`): 134 checker gaps, 212 dynamic on purpose, 10 library/skip, 94 converter output needing small edits, 21 other (15 = the `#mode=strict` line shifting printed line numbers). Branch `strict/coverage` (from `66de9fcd`) merged as `ee61b208`; notes in `docs/longtail.md`.
+
+- Manifest (3,870 rows): strict 2,306 to 2,376, native 2,121 to 2,154, dynamic-by-purpose 1,043 to 1,148, library 30 to 32, skip 20 to 25, failed 471 to 289.
+- Re-labels (owner: high-confidence triage rows only, kept in `strict_examples/OVERRIDES.tsv`): 97 dynamic-by-purpose, 2 library (Raylib), 4 skip (C++ FFI), plus `book/ch01/p6/.ymm` skip (ymm refuses a file named `.ymm`).
+- Pragma on line 1: `scanPragma` (`src/lexer.cpp`) accepts code after `#mode=strict ` on the same line; `to_strict.py` no longer inserts a line (15 rows; test `tests/strict_pragma_sameline`).
+- Checker: `import "f.ymm"` declares a const block-scoped namespace `f` (24 rows; `ymm -c` also learns names of `import * from "f.ymm"`; native refuses namespace calls); store narrowing for `let x: T|None = v`, `x = v` and the join after `if x === None: { x = v }` (4 rows; field/loop narrowing not done); built-ins and library functions as `function[...]` values (VM fix in `coerceToType`: a native function was refused for a declared function parameter); bound method values; `for` over a class with `__traverse__`/`__advance__` (2 rows); `-> int(-1)` exempt from the missing-return rule (2 rows); stdlib signatures probed from the VM (about 16 rows); `switch` range case on an int.
+- Not done: field/loop narrowing, tuple and generator comprehensions, class as a value, `max` via `__less__`, `is in` via `__has__`, `list(obj)` hook, `@const` param with a plain value, the 94 converter rows (owner: improve the converter first).
+- Changed expectations: `bad_s18_none_nn1`-`nn4`, `bad_s18_unsafe_ref` (error at the `let`, "by this store"), `bad_method_assign`, `bad_unsupported` (methods as values now allowed), `bad_str_methods` (candidate lists).
+- Owner answers 2026-12-15: module alias only as `let const d = @mod`; converter first for the 94 rows; concurrency answers recorded in `docs/concurrency-design.md` (section 8, design only, not started) with a performance-strategy section 5.7.
+- Checks after the merge: tests/run.sh 320; transpile 198 + 11; strict 209; strict native suite pass; strict examples `ALL 3870 2376 2154`, 0 verification failures; quick fuzz 0 differences; corpus 3,755 pass, 0 differences. VM perf: fib +0.18%, loop_sum 0.00%, n_queens +0.26% (one cold branch).
