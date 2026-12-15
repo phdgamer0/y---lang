@@ -133,9 +133,12 @@ void flush();
 // ---------------------------------------------------------------------------------------------------- frames
 extern long max_depth; // 20,000 unless YMM_MAX_DEPTH says otherwise (read at start-up)
 extern long depth; // starts at 1: the VM counts the frame of the script itself
+extern char *stack_floor; // the lowest address the program may use (set when the body starts)
+extern long soft_depth; // min(max_depth, 20000): the one compare of every call; past it the real limit and the stack address are checked
+// a limit above the default (`--max-depth`, YMM_MAX_DEPTH) can need more stack than the program has: past 20,000 nested calls the address of the frame is checked too
 struct Frame {
 	Frame() {
-		if (__builtin_expect(depth >= max_depth, 0)) raise_recursion();
+		if (__builtin_expect(depth >= soft_depth, 0) && (depth >= max_depth || (char *)__builtin_frame_address(0) < stack_floor)) raise_recursion();
 		++depth;
 	}
 	~Frame() { --depth; }
@@ -469,7 +472,7 @@ template <class T> inline std::vector<T> list_mul(const std::vector<T> &v, I n) 
 	check_rep(v.size(), n);
 	std::vector<T> r;
 	i64 k = n.v;
-	if (k > 0) { r.reserve(v.size() * (size_t)k); for (i64 j = 0; j < k; j++) r.insert(r.end(), v.begin(), v.end()); }
+	if (k > 0 && !v.empty()) { r.reserve(v.size() * (size_t)k); for (i64 j = 0; j < k; j++) r.insert(r.end(), v.begin(), v.end()); }
 	return r;
 }
 inline bool list_has_big(I x, const std::vector<i64> &v) { if (x.b) { big_free(x.b); return false; } return std::find(v.begin(), v.end(), x.v) != v.end(); }
@@ -517,7 +520,7 @@ template <class S> inline std::vector<S> list_rep_c(const std::vector<S> &v, I n
 	extern void check_rep(size_t, I);
 	check_rep(v.size(), n);
 	std::vector<S> r;
-	if (n.v > 0) { r.reserve(v.size() * (size_t)n.v); for (i64 j = 0; j < n.v; j++) for (const S &e : v) r.push_back(cellcopy(e)); }
+	if (n.v > 0 && !v.empty()) { r.reserve(v.size() * (size_t)n.v); for (i64 j = 0; j < n.v; j++) for (const S &e : v) r.push_back(cellcopy(e)); }
 	return r;
 }
 template <class S> inline void list_extend_c(std::vector<S> &v, const std::vector<S> &o) { std::vector<S> t; t.reserve(o.size()); for (const S &e : o) t.push_back(cellcopy(e)); v.insert(v.end(), t.begin(), t.end()); }
@@ -1146,10 +1149,17 @@ template <class T> inline std::string fmt_lo(const std::vector<sp<T>> &v) {
 	for (size_t i = 0; i < v.size(); i++) { if (i) r += ", "; r += v[i] ? v[i]->ys_lstr() : std::string("None"); }
 	return r + "]";
 }
+// the VM's NestGuard: a `$` copy of a chain of 1000 or more objects (the VM counts the copied one too) raises RecursionError (a long linked list would use up the C stack)
+inline thread_local int nest_depth = 0;
+struct NestGuard {
+	NestGuard() { if (++nest_depth > 999) { --nest_depth; raise("RecursionError", "Maximum nesting depth exceeded (1000 nested containers). Does a container hold itself, or is the nesting far too deep?", 0, 0); } }
+	~NestGuard() { --nest_depth; }
+};
 template <class T> inline sp<T> dp(const sp<T> &p, Memo &m) {
 	if (!p) return nullptr;
 	auto it = m.m.find(p.get());
 	if (it != m.m.end()) return std::static_pointer_cast<T>(it->second);
+	NestGuard g;
 	return std::static_pointer_cast<T>(p->ys_clone(m));
 }
 template <class T> inline std::vector<sp<T>> dp(const std::vector<sp<T>> &v, Memo &m) { std::vector<sp<T>> r; r.reserve(v.size()); for (auto &e : v) r.push_back(dp(e, m)); return r; }

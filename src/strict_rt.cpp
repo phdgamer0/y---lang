@@ -17,6 +17,7 @@
 #if !defined(_WIN32)
 #include <pthread.h>
 #include <sys/mman.h>
+#include <sys/resource.h>
 #include <ucontext.h>
 #endif
 
@@ -24,7 +25,9 @@
 extern "C" const int YS_RC_MARKER = 0;
 
 namespace ys {
-long max_depth = [] { const char *e = std::getenv("YMM_MAX_DEPTH"); long n = e ? std::atol(e) : 0; return n > 0 ? n : 20000L; }();
+long max_depth = [] { const char *e = std::getenv("YMM_MAX_DEPTH"); long n = e ? std::atol(e) : 0; return n >= 100 && n <= 5000000 ? n : 20000L; }(); // the VM accepts 100 .. 5,000,000 and keeps 20,000 for anything else
+char *stack_floor = nullptr;
+long soft_depth = max_depth < 20000 ? max_depth : 20000L;
 long depth = 1;
 static std::string gScript = "program.ymm";
 
@@ -228,6 +231,7 @@ static I fromValue(const Value &v0) {
 	if (v.type == ValueType::BOOL) return I{v.bVal ? 1 : 0, nullptr};
 	if (v.type == ValueType::BIGINT) return I{0, mkbig(v)}; // a BigInt value stays boxed, even one that fits 64 bits (S9: a small BigInt differs from an int under `===` and as an index)
 	if (v.type == ValueType::FLOAT) { // the VM turned a float into an int-valued result (`//`): not reached for int-typed nodes
+		if (!(v.fVal >= -9223372036854775808.0 && v.fVal < 9223372036854775808.0)) raise("TypeError", "internal: a float outside the int64 range came back where an int was expected"); // a C++ cast of it is undefined
 		return I{(long long)v.fVal, nullptr};
 	}
 	raise("TypeError", "internal: expected an integer from the library, got " + typeSpecName(v.type));
@@ -413,13 +417,13 @@ std::string fmt_lb(const std::vector<B8> &v) {
 // ------------------------------------------------------------------------------------------------ strings and lists
 void check_rep(size_t n, I k) {
 	if (k.b) raise("MemoryError", "List repetition too large");
-	if (k.v > 0 && (long long)n * k.v > 1000000) raise("MemoryError", "List repetition too large");
+	if (k.v > 0 && n > 0 && (unsigned long long)k.v > 1000000ULL / n) raise("MemoryError", "List repetition too large");
 }
 std::string str_mul(const std::string &s, I n) {
 	if (n.b) raise("MemoryError", "String repetition too large");
 	std::string r;
+	if (n.v > 1000000) raise("MemoryError", "String repetition too large"); // the VM's limit: a count, whatever the size of the text
 	if (n.v > 0) {
-		if ((double)s.size() * (double)n.v > 1e9) raise("MemoryError", "String repetition too large");
 		r.reserve(s.size() * (size_t)n.v);
 		for (long long i = 0; i < n.v; i++) r += s;
 	}
@@ -1003,7 +1007,9 @@ struct MainArgs {
 	void (*body)();
 	int rc;
 };
-static int runBody(void (*body)()) {
+static int runBody(void (*body)(), size_t room) {
+	char probe;
+	stack_floor = &probe - room;
 	int rc = 0;
 	try {
 		body();
@@ -1018,7 +1024,7 @@ static int runBody(void (*body)()) {
 #if !defined(_WIN32)
 static void *mainThread(void *p) {
 	auto *a = static_cast<MainArgs *>(p);
-	a->rc = runBody(a->body);
+	a->rc = runBody(a->body, ((size_t)1 << 30) - ((size_t)8 << 20));
 	return nullptr;
 }
 // The body runs on a big stack of its own WITHOUT a second thread: a process that never starts a thread keeps libstdc++'s shared_ptr
@@ -1026,7 +1032,7 @@ static void *mainThread(void *p) {
 // later (a library) flips the flag and the counts become atomic again by themselves.
 static ucontext_t gMainCtx, gBodyCtx;
 static MainArgs *gArgs;
-static void bodyEntry() { gArgs->rc = runBody(gArgs->body); }
+static void bodyEntry() { gArgs->rc = runBody(gArgs->body, ((size_t)1 << 30) - ((size_t)8 << 20)); }
 #endif
 int run_main(const char *script, void (*body)()) {
 	ylt::fail_hook = [](const char *type, const std::string &msg, int line, int col) { raise(type, msg, line, col); };
@@ -1062,6 +1068,13 @@ int run_main(const char *script, void (*body)()) {
 		return a.rc;
 	}
 #endif
-	return runBody(body);
+	{ // no big stack: the process stack (the limit is the one the system gave)
+		size_t room = (size_t)8 << 20;
+#if !defined(_WIN32)
+		struct rlimit rl;
+		if (getrlimit(RLIMIT_STACK, &rl) == 0 && rl.rlim_cur != RLIM_INFINITY) room = (size_t)rl.rlim_cur;
+#endif
+		return runBody(body, room > ((size_t)2 << 20) ? room - ((size_t)1 << 20) : room / 2);
+	}
 }
 } // namespace ys

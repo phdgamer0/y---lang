@@ -74,8 +74,8 @@ inline Value __y_binop(TokenType op, const Value &a, const Value &b) {
         if (op == TokenType::STAR && a.type == ValueType::LIST && b.type == ValueType::INT) {
             auto *l = static_cast<ListObject *>(a.ref.get());
             std::vector<Value> res;
-            if (b.iVal > 0) {
-                if ((long long)l->elements.size() * b.iVal > 1000000) throw MemoryError("List repetition too large", 0, 0);
+            if (b.iVal > 0 && !l->elements.empty()) {
+                if ((unsigned long long)b.iVal > 1000000ULL / l->elements.size()) throw MemoryError("List repetition too large", 0, 0);
                 res.reserve(l->elements.size() * b.iVal);
                 for (long long i = 0; i < b.iVal; i++)
                     for (const auto &el : l->elements) res.push_back(__y_deep_copy(el));
@@ -277,7 +277,7 @@ inline void __y_stack_check() {
 // the VM allows 20,000 nested calls and then raises this error; a call guard counts them the same way
 inline long __y_depth = 0;
 // the same limit as the VM's (20,000 by default); YMM_MAX_DEPTH=N changes it at run time. The native stack must hold that many frames (else the stack guard below raises first).
-inline long __y_max_depth = [] { const char *e = std::getenv("YMM_MAX_DEPTH"); long n = e ? std::atol(e) : 0; return n > 0 ? n : 20000L; }();
+inline long __y_max_depth = [] { const char *e = std::getenv("YMM_MAX_DEPTH"); long n = e ? std::atol(e) : 0; return n >= 100 && n <= 5000000 ? n : 20000L; }(); // the VM accepts 100 .. 5,000,000
 // The VM checks a return value after the return left its try blocks: the error is not seen by a catch of the same function. The check here runs inside
 // the C++ try, so it marks the depth of the function; the catch clauses of that function rethrow (a catch that lets an error through clears the mark).
 inline long g_retChkDepth = -1;

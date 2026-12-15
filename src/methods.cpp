@@ -1261,7 +1261,11 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			} undo{elems, before};
 			if (other.type == ValueType::LIST) {
 				auto *o = static_cast<ListObject *>(other.ref.get());
-				elems.insert(elems.end(), o->elements.begin(), o->elements.end());
+				if ((const void *)&o->elements == (const void *)&elems) { // `l.extend(l)`: inserting a range of the vector into itself is undefined (it crashed for strings)
+					auto snap = o->elements;
+					elems.insert(elems.end(), snap.begin(), snap.end());
+				} else
+					elems.insert(elems.end(), o->elements.begin(), o->elements.end());
 			} else if (other.type == ValueType::SET) {
 				auto *o = static_cast<SetObject *>(other.ref.get());
 				elems.insert(elems.end(), o->elements.begin(), o->elements.end());

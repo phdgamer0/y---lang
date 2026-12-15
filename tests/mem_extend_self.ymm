@@ -1,0 +1,17 @@
+~ memory safety: l.extend(l) inserted a range of the vector into itself (undefined; a list of strings or lists crashed)
+define function main(): {
+   let l = ["a", "b", "c"]
+   l.extend(l)
+   println(l)
+   let q = [[1], [2]]
+   q.extend(q)
+   q[0].append(9)
+   println(q, length(q))
+   let n = [1, 2]
+   n.extend(n)
+   n.extend(n)
+   println(n)
+   let s = ["x"]
+   for i in range(0, 12) do: { s.extend(s) }
+   println(length(s))
+}

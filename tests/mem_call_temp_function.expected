@@ -1,0 +1,20 @@
+warning[W0044 never-changed]: 'g' is never changed
+  --> mem_call_temp_function.Y:14:5
+   |
+14 | let g = define lambda function(x): { g = 0 return x + 1 }
+   |     ^ only read
+   = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const g`
+14 ~ let const g = define lambda function(x): { g = 0 return x + 1 }
+
+warning: mem_call_temp_function.Y (1 warning)
+1
+5
+8
+105
+2 0
+9 0
+14
+9 [5]
+Program finished successfully in X seconds with code 0
+rc=0

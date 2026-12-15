@@ -384,8 +384,8 @@ Value Interpreter::eval(Expr *e) {
 					auto *listObj = static_cast<ListObject *>(l.ref.get());
 					long long count = r.asInt();
 					vector<Value> res;
-					if (count > 0) {
-						if (listObj->elements.size() * count > 1000000)
+					if (count > 0 && !listObj->elements.empty()) {
+						if ((unsigned long long)count > 1000000ULL / listObj->elements.size())
 							throw MemoryError("List repetition too large",
 								e->line, e->col);
 						res.reserve(listObj->elements.size() * count);
@@ -1213,16 +1213,16 @@ Value Interpreter::exec(Stmt *s) {
 			if (cur.type == ValueType::LIST && rhs.type == ValueType::INT &&
 				 as->op == TokenType::STAR_EQ) {
 				auto *listObj = static_cast<ListObject *>(cur.ref.get());
-				int count = rhs.asInt();
+				long long count = rhs.asInt();
 				if (count <= 0)
 					listObj->elements.clear();
-				else if (count > 1) {
+				else if (count > 1 && !listObj->elements.empty()) {
 					vector<Value> orig = listObj->elements;
-					if (orig.size() * count > 1000000)
+					if ((unsigned long long)count > 1000000ULL / orig.size())
 						throw MemoryError("Resulting list too large", s->line,
 							s->col);
 					listObj->elements.reserve(orig.size() * count);
-					for (int k = 1; k < count; k++)
+					for (long long k = 1; k < count; k++)
 						listObj->elements.insert(listObj->elements.end(),
 							orig.begin(), orig.end());
 				}

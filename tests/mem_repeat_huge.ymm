@@ -1,0 +1,21 @@
+~ memory safety: `*` with a huge count never wraps the size check (list, bytes), an empty operand never loops, text keeps its limit
+define function main(): {
+   let const l = [1, 2, 3]
+   let const e = []
+   let const wrap = 6148914691236517206
+   let const huge = 9223372036854775807
+   let const b = b"abc"
+   try: { println(length(l * wrap)) } catch MemoryError as x do: { println("list wrap:", x.message) }
+   try: { println(length(l * huge)) } catch MemoryError as x do: { println("list huge:", x.message) }
+   try: { println(length(e * huge)) } catch MemoryError as x do: { println("empty list:", x.message) }
+   try: { println(length(e * 2000000)) } catch MemoryError as x do: { println("empty list 2e6:", x.message) }
+   try: { println(length(b * wrap)) } catch MemoryError as x do: { println("bytes wrap:", x.message) }
+   try: { println(length(b"" * huge)) } catch MemoryError as x do: { println("empty bytes:", x.message) }
+   try: { println(length("" * huge)) } catch MemoryError as x do: { println("empty text:", x.message) }
+   try: { println(length("ab" * 1000000)) } catch MemoryError as x do: { println("text 1e6:", x.message) }
+   try: { println(length("ab" * 1000001)) } catch MemoryError as x do: { println("text 1e6+1:", x.message) }
+   try: { println(length(l * -3), length("ab" * -3)) } catch MemoryError as x do: { println("negative:", x.message) }
+   let m = [7, 8]
+   try: { m *= wrap println(length(m)) } catch MemoryError as x do: { println("list *=:", x.message) }
+   println(m)
+}

@@ -1,0 +1,61 @@
+#mode=strict
+~ memory safety: the right-hand side of an element store changes the list (append / clear) before the store; no reference into the list may be held across it
+define function grow_l(@l: list[int]) -> int: {
+   for i in range(0, 500) do: { l.append(i) }
+   return 7
+}
+define function grow_d(@d: dict[str, int]) -> int: {
+   for i in range(0, 500) do: { d["k" + string(i)] = i }
+   return 9
+}
+define function grow_ls(@l: list[str]) -> str: {
+   for i in range(0, 500) do: { l.append("s" + string(i)) }
+   return "new"
+}
+define function grow_ll(@l: list[list[int]]) -> int: {
+   for i in range(0, 500) do: { l.append([i]) }
+   return 1
+}
+define function clear_l(@l: list[int]) -> int: {
+   l.clear()
+   return 3
+}
+define function t1() -> None: {
+   let l: list[int] = [1, 2, 3]
+   l[0] = grow_l(l)
+   println(l[0], length(l))
+   l[1] += grow_l(l)
+   println(l[1], length(l))
+   let d: dict[str, int] = {"a": 1}
+   d["a"] = grow_d(d)
+   println(d["a"], length(d))
+   d["zz"] = grow_d(d)
+   println(d["zz"], length(d))
+}
+define function t2() -> None: {
+   let l: list[str] = ["a", "b"]
+   l[0] = grow_ls(l)
+   println(l[0], length(l))
+   l[1] += grow_ls(l)
+   println(l[1], length(l))
+   let m: list[list[int]] = [[1]]
+   m[0] = [grow_ll(m)]
+   println(m[0], length(m))
+   m[0].append(grow_ll(m))
+   println(length(m[0]), length(m))
+}
+define function t3() -> None: {
+   let l: list[int] = [1, 2, 3]
+   try: { l[2] = clear_l(l) println(l) } catch Error as e do: { println("err", e.message) }
+   let l2: list[int] = [1, 2, 3]
+   try: { l2[2] += clear_l(l2) println(l2) } catch Error as e do: { println("err", e.message) }
+   let l3: list[int] = [1, 2, 3]
+   try: { println(l3[2] + clear_l(l3)) } catch Error as e do: { println("err", e.message) }
+   let l4: list[int] = [1, 2, 3]
+   try: { println(l4[2], clear_l(l4), l4) } catch Error as e do: { println("err", e.message) }
+}
+define function main() -> None: {
+   t1()
+   t2()
+   t3()
+}

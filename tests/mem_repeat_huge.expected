@@ -1,0 +1,14 @@
+list wrap: List repetition too large
+list huge: List repetition too large
+0
+0
+bytes wrap: bytes repetition too large
+0
+empty text: String repetition too large
+2000000
+text 1e6+1: String repetition too large
+0 0
+list *=: List repetition too large
+[7, 8]
+Program finished successfully in X seconds with code 0
+rc=0

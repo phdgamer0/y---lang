@@ -1000,8 +1000,8 @@ inline Value Value::Class(const string &name) {
 inline long long Value::asInt() const {
 	if (type == ValueType::INT)
 		return iVal;
-	if (type == ValueType::FLOAT)
-		return (long long)fVal;
+	if (type == ValueType::FLOAT) // a C++ cast of a float outside the int64 range (or nan) is undefined: saturate, like a BigInt below
+		return fVal >= 9223372036854775808.0 ? LLONG_MAX : fVal < -9223372036854775808.0 ? LLONG_MIN : fVal != fVal ? 0 : (long long)fVal;
 	if (type == ValueType::BOOL)
 		return bVal ? 1 : 0;
 	if (type == ValueType::BIGINT) // saturate: a BigInt never fits, so an index with it is out of range
@@ -1009,7 +1009,7 @@ inline long long Value::asInt() const {
 	if (type == ValueType::FIXED) { // kinds 1-4 signed, 5-8 unsigned, 9-10 float (fixed.hpp)
 		int k = fw & 0x0F;
 		if (k >= 9)
-			return (long long)fVal;
+			return Value::Float(fVal).asInt();
 		return k == 8 && iVal < 0 ? LLONG_MAX : iVal;
 	}
 	return 0;

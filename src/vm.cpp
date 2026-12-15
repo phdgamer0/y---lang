@@ -1704,9 +1704,15 @@ void VM::run(Chunk &chunk) {
 						uint8_t argCount = *ip++;
 						Value callee = pop();
 						bool calledInline = false;
-						if (callee.type == ValueType::FUNCTION)
-							calledInline = inlineCall(static_cast<FunctionObject *>(callee.ref.get()), argCount, ip);
+						// The stack no longer holds the function. A function that nothing else holds (`make()()`), a closure or a lambda (it can live in a list or dict that its own
+						// body clears) is parked in the frame (singleCacheKey: only a cached function uses it) so that it is not freed while it runs.
+						auto *cfn = callee.type == ValueType::FUNCTION ? static_cast<FunctionObject *>(callee.ref.get()) : nullptr;
+						const bool pin = cfn && !cfn->isCached && (callee.ref.use_count() == 1 || !cfn->captured.empty() || cfn->name.empty());
+						if (cfn)
+							calledInline = inlineCall(cfn, argCount, ip);
 						if (calledInline) {
+							if (pin)
+								frames.back().singleCacheKey = std::move(callee);
 						} else if (callee.type == ValueType::NATIVE_FUNCTION) {
 							vector<Value> args(stack.end() - argCount, stack.end());
 							stack.erase(stack.end() - argCount, stack.end());
@@ -1788,8 +1794,12 @@ void VM::run(Chunk &chunk) {
 							} else {
 								throw NotCallableError("Instance object is not callable", line, col);
 							}
-						} else
+						} else {
+							const size_t framesBefore = frames.size();
 							callSynced(callee, argCount, line, col);
+							if (pin && frames.size() > framesBefore)
+								frames.back().singleCacheKey = std::move(callee);
+						}
 					}
 					DISPATCH();
 				}
@@ -2709,8 +2719,8 @@ void VM::run(Chunk &chunk) {
 								auto *listObj = static_cast<ListObject *>(a.ref.get());
 								long long count = b.asInt();
 								vector<Value> res;
-								if (count > 0) {
-									if (listObj->elements.size() * count > 1000000)
+								if (count > 0 && !listObj->elements.empty()) {
+									if ((unsigned long long)count > 1000000ULL / listObj->elements.size()) // not size * count: that wraps for a huge count
 										throw MemoryError("List repetition too large", line, col);
 									res.reserve(listObj->elements.size() * count);
 									for (int i = 0; i < count; i++) {
@@ -2723,8 +2733,8 @@ void VM::run(Chunk &chunk) {
 								const auto &src = bytesOf(a.type == ValueType::BYTES ? a : b);
 								long long count = a.type == ValueType::BYTES ? b.iVal : a.iVal;
 								std::vector<uint8_t> res;
-								if (count > 0) {
-									if ((unsigned long long)src.size() * (unsigned long long)count > 500000000ULL)
+								if (count > 0 && !src.empty()) {
+									if ((unsigned long long)count > 500000000ULL / src.size()) // not size * count: that wraps for a huge count
 										throw MemoryError("bytes repetition too large", line, col);
 									res.reserve(src.size() * count);
 									for (long long i = 0; i < count; i++)
