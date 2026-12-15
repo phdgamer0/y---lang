@@ -29,7 +29,7 @@ So this work did not add a second reference object: it removed the use-site limi
 ## Rows
 
 `strict_manifest_native.py -j 4`: native 2,121 of 2,306 (was 2,106), +15, 0 problems. By first reason (rows before -> now):
-reference into a list that the function changes... 11 -> 2 (`s23`-like `k07`, `c16`-class remain: see below); `is` on this type 6 -> 1 (`clone1`, also needs `__copy__`);
+reference into a list that the function changes... 11 -> 1 (`k07`: `y=@x[0]` on a reference variable); `is` on this type 6 -> 1 (`clone1`, also needs `__copy__`);
 the rest of the reasons are unchanged (see "still refused").
 
 ## Still refused (needs more than the use-site rules)
