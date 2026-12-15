@@ -64,13 +64,13 @@ No fast path was touched (the new branches sit behind the existing list / int te
 
 ## Native status
 
-- **Strict native backend**: supported for reading. A `bytes` is the VM's own `BytesObject` held as a boxed `ys::V` (kind `K::RG`, the one a range and a file handle use); every
-  operation is the VM's (`ys::vm_index`, `vm_slice`, `binop`, `vm_ord`, `vm_streq`, `call_method`, `call_func`), so the output is the VM's. Because nothing that changes one is
-  emitted, sharing the object between variables is not visible. Tests: `tests/strict/native/bytes_read.ymm` and `bytes_flow.ymm` (checked against the VM output with
-  `transpile_check.py --expected --strict`).
-- **Refused with a reason** (`strict-native: no: ...`): `b[i] = v`, compound stores, slice stores, `for x in b`, `for @x in b`, `x is in b`, `bool(b)`, `b.append` and every
-  other `!` method (also `reverse(false)` / `sort(false, false)`, which the signature table marks as mutating), `@b[i]`, `bytes` inside `list[...]`, `dict[...]`, `tuple[...]`,
-  `bytes | None`, `enumerate` / `zip` / `max` ... of a bytes (only `length`, `typeof`, `list`, `sorted`, `sum`, `bytes`, `repr`, `string` take one).
+- **Strict native backend** (typed representation, longtail batch 3): a `bytes` is the VM's own `BytesObject` held in a `ys::Bytes` (a `ys::V` whose C++ copy makes a new object, as `ys::Vec`
+  does for vectors): a plain binding, a by-value parameter, a result and a copy capture copy the bytes, `@` is a C++ reference, so the VM's sharing rules hold. Stores (`b[i] = v`, `b[i] += v`,
+  `b[a:b] = x`), the in-place methods (`append extend insert remove pop clear reverse sort`, as statements; `remove` / `append` / ... that return `self` only as a statement), `for x in b` (reads the live
+  object by position, like the VM), `x is in b`, `bool(b)` / conditions, bytes fields, globals, `b"..."` literals, closures (a copy capture persists across calls like a list, `@` captures
+  are references or boxes) all go through the VM's own checks and error texts (`ys::bytes_store`, `bytes_slice_store`, `bytes_has`, `call_method`). Tests: `bytes_read`, `bytes_flow`, `bytes_store`, `bytes_capture`.
+- **Refused with a reason**: `for @x in b`, `@b[i]`, compound store into a slice, a store into a bytes that is not a variable or field, an in-place method on a temporary or whose `self` result is
+  used as a value, `bytes` inside `list[...]`, `dict[...]`, `tuple[...]`, `bytes | None`, `enumerate` / `zip` / `max` ... of a bytes (only `length`, `typeof`, `list`, `sorted`, `sum`, `bytes`, `repr`, `string` take one).
 - **Old native backend** (`ymm -t` on a file that is not strict): refused with a reason on the tokens `bytes(`, `: bytes`, `-> bytes` and `read_bytes`
   (`src/yrun.cpp`); its shared runtime has no object for the type and would raise a wrong `MutationError` on a store. A program that only has a variable called `bytes`
   is not affected.

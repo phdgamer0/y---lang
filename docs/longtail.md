@@ -128,3 +128,39 @@ tests/strict/native/run.sh all pass, strict_native_all: only the known skips (st
 Manifest regenerated with `scripts/strict_manifest_native.py`: 2,083 of 2,306 native (was 2,077); `strict_examples_check.py -j 4 --all` re-run after it: 3870 rows, 1 failure, `book/ch01/lap4` (it fails the same on a 70ccf56 build: it prints a timing / reads args).
 Unlocked rows: `ch07/dict_update_nested`, `ch15/p7/d/c03`, `ch10/ref1`, `ch05/ex/hook_ref`, `ch01/p7/b84`, `ch15/p7/d/c22`. ASan/UBSan (`strict_sanitize.py`) on range_index, inspect_hook, delete_hook, dict_of_dict, sort_lists: clean ref_hook_self: clean too.
 Perf (`perf stat -e instructions:u`, VM, vs a 70ccf56 build made for this): fib_untyped 3.98504e9 vs 3.98497e9, loop_sum_untyped 3.54600e9 vs 3.54594e9, n_queens 3.75134e9 vs 3.75087e9 (no change; no VM source touched). No native bench: none of the changed paths is a hot loop.
+
+# Batch 3 (branch `vm/longtail3`, from `26c1002`, 2026-12-15)
+
+## Status per item
+
+| # | Item | Status |
+|---|---|---|
+| 1 | strict native `bytes` typed representation | done (containers of bytes still refused) |
+| 2 | native `T \| bigint` widening unions | done for variables, parameters, results, expressions (not fields, containers, `is` narrowing) |
+| 3 | function values with `@` / variadic params | left |
+| 4 | `set[list]` / `set[Box]` | left |
+| 5 | non-trivial `__traverse__` | left |
+| 6 | general `__ref__` | left |
+| 7a | sort of lists of lists with a comparator | done (inner int / float / bool) |
+| 7b | dict of dict with inner lists | left |
+
+## What changed
+
+* **1 bytes**: `ys::Bytes` (strict_rt.hpp) is a `ys::V` holding the VM's `BytesObject`; its C++ copy makes a new object (like `ys::Vec`). `kindOf` is still `K::RG`; `cppT` gives `ys::Bytes` when the type is `bytes`,
+  so every bind, by-value parameter, result and copy capture copies and `@` is a C++ reference. Added: stores (`b[i] = v`, `b[i] += v`, `b[a:b] = x`, through `ys::bytes_store` / `bytes_slice_store`, the VM's checks and error texts),
+  in-place methods as statements (`call_method` on the variable's own object), `for x in b` (live, by position), `x is in b`, truthiness, bytes fields (`feq` for `===` on objects), closure captures (copy capture persists across calls like a list).
+  Tests `bytes_store`, `bytes_capture`; `docs/bytes-type.md` updated. Not done: `bytes` inside `list` / `dict` / `tuple` / `bytes | None` (a `K::G` cell of `ys::Bytes` would do it; the element marshalling `ys::vof` / `ys::from` has no `Bytes` case), `for @x in b`.
+* **2 `T | bigint`**: `isWideUnion` (an integer fixed kind plus bigint; the checker expands the family) gives `K::RG` with the union type. A store goes through `ys::wide_store` (the VM's `enforceType`: first member the value fits - the declared ones
+  are rebuilt as the kinds with no narrower same-signedness member, in kind order, the written order is not kept by the checker - and `FW_PROMOTE` set), `+ - * // %` through `ys::binop`, `=== !==` through `vm_streq`, a plain literal
+  next to such a value stays a plain int (as the VM's literal). `typeof`, printing, parameters and results work. Test `wide_union`. Found: after `z = z - z` the VM stores the BigInt 0 back as `int8` (first member it fits), which
+  `wide_store` copies.
+* **7a**: `rows.sort(reverse, modify, cmp)` on `list[list[int|float|bool]]` as a statement: `ys::list_sort_cells_cmp` sorts a copy with `std::sort` and the comparator exactly like `methods.cpp` (arguments are copies of the rows, `reverse` after
+  the sort, the list replaced only when the sort finished), the rows keep their identity. Test `sort_lists_cmp`.
+
+## Left
+
+* **3 function values with `@` / variadic**: unchanged. The checker's function type does not record the marks; a value must carry a second callable taking pointers (see batch 2), the call site `f(@v)` picks it, `f(v)` calls the by-value one. 3 manifest rows.
+* **4 `set[list]` / `set[Box]`**: unchanged (set of shared cells with the VM's hash and equality; order never matters).
+* **5 `__traverse__`**, **6 `__ref__`**: unchanged.
+* **7b dict of dict with inner lists**: unchanged (`K::D` values as cells).
+* Containers of `bytes` (see 1), fields / containers of `T | bigint`.

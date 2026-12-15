@@ -26,7 +26,7 @@ New emitter kinds: `K::FX` (a scalar) and `K::LX` (a list of them).
 
 ## Still refused (the file stays on the old backend, which refuses fixed types with the strict reason)
 
-- `T | bigint` widening unions (`uint8 | bigint`): the value changes type at run time.
+- `T | bigint` widening unions: native since longtail batch 3 as a boxed VM value (`ys::V`) - stores go through `ys::wide_store` (the VM's `enforceType`: first member the value fits, `FW_PROMOTE` set), operators through `ys::binop`, `===` through `vm_streq`, plain literals stay plain ints. Not yet: fields, containers, `is` narrowing, ordering (the checker refuses it on the family).
 - `list[int64]`, `list[float64]` (the C++ types are the plain int / float list types), dict / set keys or values of fixed kinds, tuples inside lists,
   list fields of fixed numbers, list comprehensions of them, `x is in list`, `sum / min / max` of them (the checker has no signature).
 - `==` / `!=` on fixed numbers (truthiness, the VM's rule), `and` / `or` yielding a fixed operand, `switch` on one, `//` on float kinds,
