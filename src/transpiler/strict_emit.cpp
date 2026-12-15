@@ -157,6 +157,7 @@ K kindOf(TypeP t) {
 	case TK::Bytes: return K::RG; // the VM's own BytesObject held as a ys::V; every operation on it goes through the VM, and nothing that changes one is emitted (docs/bytes-type.md)
 	case TK::Range: return K::RG; // S21: a range value is the VM's own RangeObject, held as a ys::V; every operation on it goes through the VM
 	case TK::Set:
+		if (t->args.size() == 1 && t->args[0]->k == TK::List && t->args[0]->args.size() == 1 && (t->args[0]->args[0]->k == TK::Int || t->args[0]->args[0]->k == TK::Float || t->args[0]->args[0]->k == TK::Bool)) return K::SE; // a set of lists of scalars: elements are copies, hashed by content
 		return t->args.size() == 1 && (t->args[0]->k == TK::Int || t->args[0]->k == TK::Str) ? K::SE : K::X;
 	case TK::Tuple: {
 		if (!t->flex && !t->args.empty()) { // LT3: scalars and lists of scalars, at least one list

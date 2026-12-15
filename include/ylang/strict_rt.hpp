@@ -1241,12 +1241,19 @@ template <class T, class U> inline bool is_a(const sp<U> &p) { return p && dynam
 template <class T> struct DH;
 template <> struct DH<i64> { std::size_t operator()(const i64 &k) const { return std::hash<i64>{}(k) + 0x9e3779b9; } };
 template <> struct DH<std::string> { std::size_t operator()(const std::string &k) const { return std::hash<std::string>{}(k) + 0x9e3779b9; } };
+// a list of ints, floats or bools as a set element (a set of lists: the elements are copies, hashed and compared by content; the order of a loop is this table's, not the VM's)
+template <class T> inline std::size_t dh_elem(const T &x) { return std::hash<T>{}(x); }
+inline std::size_t dh_elem(const B8 &x) { return (bool)x ? 1 : 0; }
+template <class T> struct DH<std::vector<T>> {
+	std::size_t operator()(const std::vector<T> &v) const { std::size_t h = v.size() + 0x9e3779b9; for (auto &e : v) h = h * 1000003u ^ dh_elem(e); return h; }
+};
 template <class K, class V> using Dict = std::unordered_map<K, V, DH<K>>;
 inline std::string dfmt(i64 v) { return std::to_string(v); }
 inline std::string dfmt(double v) { return fmt_f(v); }
 inline std::string dfmt(bool v) { return v ? "true" : "false"; }
 inline std::string dfmt(const std::string &v) { return "\"" + v + "\""; }
 inline std::string dfmt(const Num &v) { return fmt_num(v); } // a bigint value
+template <class T> inline std::string dfmt(const std::vector<T> &v) { return V::str(vof(v)); } // a list inside a set
 template <class K> using Set = std::unordered_set<K, DH<K>>;
 template <class K> inline std::string fmt_set(const Set<K> &s) {
 	if (s.empty()) return "{,}";
@@ -1263,6 +1270,7 @@ template <class K> inline Set<K> scopy(const Set<K> &s) {
 template <class K> inline std::vector<K> ssnap(const Set<K> &s) { return std::vector<K>(s.begin(), s.end()); }
 inline std::string skey_str(i64 k) { return std::to_string(k); }
 inline std::string skey_str(const std::string &k) { return k; }
+template <class T> inline std::string skey_str(const std::vector<T> &k) { return V::str(vof(k)); }
 [[noreturn]] void raise_set_missing(const std::string &key, int line, int col); // "Element not found in set: k"
 template <class K> inline void sremove(Set<K> &s, const K &k, int line, int col) { if (__builtin_expect(s.erase(k) == 0, 0)) raise_set_missing(skey_str(k), line, col); }
 template <class K> inline bool shas(const K &k, const Set<K> &s) { return s.find(k) != s.end(); }
