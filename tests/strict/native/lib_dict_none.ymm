@@ -1,0 +1,21 @@
+#mode=strict
+import Time
+define function main() -> None: {
+   let d : dict[str, int] = Time.Local(86400.0 * 400)
+   let ks : list[str] = d.keys()
+   ks.sort()
+   println(ks, length(d), d["year"] >= 1970, d["month"] >= 1)
+   d["year"] = 5
+   println(d["year"])
+   println(typeof(None), typeof(d))
+   let const t : str | None = None
+   let const u : int | None = 4
+   println(typeof(t), typeof(u))
+   println(f"[{None:<6}] [{None:^8}] [{true:6}]")
+   let s : set[int] = {30, 10, 20}
+   let ordered : list[int] = list(s)
+   ordered.sort()
+   println(ordered)
+   ordered.append(1)
+   println(length(s), ordered)
+}

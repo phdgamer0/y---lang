@@ -589,6 +589,8 @@ public:
 	static void push(V &list, const V &e);
 	static size_t len(const V &list);
 	static V at(const V &list, size_t i);
+	static V dict_keys(const V &d);
+	static V dict_vals(const V &d);
 	static std::string str(const V &v); // the VM's own printing of a value
 };
 I as_I(const V &v);
@@ -909,6 +911,7 @@ inline V vof(const Num &n) { return n.isF ? V::f(n.f) : V::I_(clone(n.i)); }
 // a union of scalars that has no cheaper kind (`int | str`, `int | bool`, `int | float | str`, `int | str | None`): one std::variant per union type, the alternatives in the checker's
 // fixed order (None = std::monostate), so `int | str` and `str | int` are one C++ type. Every operation is the VM's (through V for the rare pairs, direct for the same-kind pairs).
 inline V vof(std::monostate) { return V::none(); }
+template <class T> inline V vof(const std::optional<T> &x) { return x ? vof(*x) : V::none(); }
 template <class... T> inline V vof(const std::variant<T...> &u) { return std::visit([](const auto &x) { return vof(x); }, u); }
 inline bool utruthy_x(std::monostate) { return false; }
 inline bool utruthy_x(const std::string &x) { return !x.empty(); }
@@ -965,6 +968,11 @@ template <class Dst> inline Dst to_un_none() { return Dst(std::in_place_type<std
 template <class Dst, class P, class X> inline Dst to_un_obj(const std::shared_ptr<X> &p) { return p ? Dst(std::in_place_type<P>, p) : Dst(std::in_place_type<std::monostate>); } // a nullable handle into a union of objects
 template <class T> inline V vof(const std::shared_ptr<T> &p) { return vof(*p); }
 template <class S> inline V vof(const std::vector<std::shared_ptr<S>> &x) { V r = V::newlist(); for (auto &e : x) V::push(r, vof(*e)); return r; }
+template <class K, class T, class H> inline void read_back(const V &v, std::unordered_map<K, T, H> &dst) { // a dict[K, scalar] from the library: same entries
+	V ks = V::dict_keys(v), vs = V::dict_vals(v);
+	dst.clear();
+	for (size_t i = 0; i < V::len(ks); i++) { K k; T x; read_back(V::at(ks, i), k); read_back(V::at(vs, i), x); dst[k] = x; }
+}
 template <class... T> inline void read_back(const V &v, std::tuple<T...> &dst) { size_t i = 0; std::apply([&](auto &...x) { (read_back(V::tat(v, i++), x), ...); }, dst); }
 inline void read_back(const V &v, Num &dst) { dst = V::is_float(v) ? Num(as_f(v)) : Num(as_I(v)); }
 inline void read_back(const V &v, i64 &dst) { dst = as_int(v, S_ELEM, "", 0, 0); }
