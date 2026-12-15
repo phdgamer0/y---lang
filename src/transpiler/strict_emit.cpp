@@ -787,11 +787,16 @@ public:
 			}
 		return false;
 	}
+	static bool hasInspect(const CInfo &ci) {
+		for (const CInfo *x = &ci; x; x = x->par)
+			for (FuncStmt *f : x->methods) if (f->name == "__inspect__") return true;
+		return false;
+	}
 	static bool allowedMagic(const std::string &n) {
 		static const std::set<std::string> ok = {"__construct__", "__copy__", "__display__", "__to_string__", "__plus__", "__minus__", "__times__", "__divide__", "__int_divide__", "__modulo__", "__power__",
 			"__bit_and__", "__bit_or__", "__bit_xor__", "__bit_shl__", "__bit_shr__", "__r_plus__", "__r_minus__", "__r_times__", "__r_divide__", "__r_int_divide__", "__r_modulo__", "__r_power__",
 			"__r_bit_and__", "__r_bit_or__", "__r_bit_xor__", "__r_bit_shl__", "__r_bit_shr__", "__less__", "__greater__", "__less_eq__", "__greater_eq__", "__negative__", "__invert__", "__at__",
-"__has__", "__lacks__", "__to_bool__", "__call__", "__equals__", "__differs__", "__identical__", "__distinct__", "__plus_eq__", "__minus_eq__", "__times_eq__", "__divide_eq__", "__int_divide_eq__", "__modulo_eq__", "__power_eq__", "__increment__", "__decrement__", "__traverse__", "__put__", "__clone__"};
+"__has__", "__lacks__", "__to_bool__", "__call__", "__equals__", "__differs__", "__identical__", "__distinct__", "__plus_eq__", "__minus_eq__", "__times_eq__", "__divide_eq__", "__int_divide_eq__", "__modulo_eq__", "__power_eq__", "__increment__", "__decrement__", "__traverse__", "__put__", "__clone__", "__inspect__"};
 		return ok.count(n) > 0;
 	}
 	FuncStmt *findDunder(const CInfo *c, const std::string &n) {
@@ -2028,7 +2033,7 @@ public:
 		}
 		if (isErr) st += "    std::vector<std::string> ys_lineage() const override;\n";
 		st += "    const char *ys_cname() const override { return " + quote(ci.name) + "; }\n";
-		st += "    bool ys_ideq(const ys::Obj &) const override;\n    std::string ys_str() const override;\n    ys::sp<ys::Obj> ys_clone(ys::Memo &) const override;\n    void ys_deepen_" + ci.name + "(ys::Memo &);\n};\n";
+		st += "    bool ys_ideq(const ys::Obj &) const override;\n    std::string ys_str() const override;\n" + std::string(hasInspect(ci) ? "    std::string ys_lstr() const override;\n" : "") + "    ys::sp<ys::Obj> ys_clone(ys::Memo &) const override;\n    void ys_deepen_" + ci.name + "(ys::Memo &);\n};\n";
 		structs += st;
 		// field initialisers: run at the start of every constructor of this class (docs/strict-mode-log-s5.md)
 		{
@@ -2064,6 +2069,14 @@ public:
 			else if (isErr) d += "    return ys::fmt_err(*this, " + quote(ci.name) + ");\n";
 			else d += "    return \"<" + ci.name + " instance>\";\n";
 			d += "}\n";
+			if (hasInspect(ci)) { // LT-B4: inside a container the VM shows __inspect__ (else __display__)
+				FuncStmt *insp = nullptr;
+				for (CInfo *x = &ci; x && !insp; x = x->par)
+					for (FuncStmt *f : x->methods) if (f->name == "__inspect__" && f->params.empty()) { insp = f; break; }
+				if (!insp || isErr) unsup("__inspect__ with parameters or in an error class", ci.decl ? ci.decl->line : 0, 0);
+				if (kindOf(insp->retSty) != K::S) unsup("__inspect__ that does not return a string", insp->line, insp->col);
+				d += "std::string " + C + "::ys_lstr() const {\n    ys::DispGuard _dg;\n    return const_cast<" + C + " *>(this)->C_" + fns[insp].cls->name + "::" + fns[insp].cpp + "();\n}\n";
+			}
 		}
 		// `===` on objects compares the class and every field, deeply (the VM's strictEquals; probed in docs/strict-mode-log-s5.md)
 		{
