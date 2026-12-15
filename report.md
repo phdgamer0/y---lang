@@ -1803,3 +1803,13 @@ Branch `vm/longtail4` (from `00b6654`) merged as `06b8432`; log in `docs/longtai
 - Left (refused with reasons): variadic function values (checker types them fixed-arity); `set[Box]`; fields/containers of `set[list]`; `@` arguments to function values that are fields/elements/non-scalar; `f(@x)`/`o.m(@x)` with a general `__ref__`. Noticed: set operators `| & -` refused natively even for `set[int]` (methods native); empty `set()` refused natively.
 - Changed: refused `ref_hook_other` now native, replaced by `ref_hook_call_other`. No `.expected` changed.
 - Checks after the merge: tests/run.sh 314; strict 206; strict native suite pass; strict examples `ALL 3870 2306 2089`, 0 verification failures; strict_native_all 0 differences; quick fuzz 0 differences; ASan clean on 6 new native tests. No VM source changed.
+
+## Long-tail batch 5 (D110)
+
+Branch `vm/longtail5` (from `7718e26`) merged as `2aecd72`; log in `docs/longtail.md` ("Batch 5"). Native 2,089 to 2,106 of 2,306.
+
+- Strict native: `set()` (typed by the checker); set `|` / `&` as in the VM, which treats them as `or` / `and` returning one operand (not union/intersection; `-` was already native; no set `^`) for `set[int]`, `set[str]`, `set[list]`; `typeof(None)`, `typeof` on `T | None`, None in f-strings; `list(set[int])`, `extend(set[int])`; `dict[K, scalar]` library results (e.g. `Time.Local`) via new bridge calls `V::dict_keys`/`V::dict_vals`.
+- Remaining 200 `strict / native=no` rows, by mechanism needed: native reference object (container + index with the VM's dead-ref rules) about 35 rows incl. `is` on lists/objects; operator overload dispatch on predicate-typed params (`parameter type <error>`) 7; native cycle collector for destructors 9; modules with `main` / circular imports about 8. Top reason now: reference into a list the function changes/passes on/reassigns (11).
+- Not done: `set[Box]`, `@` args to function values in fields/elements, `f(@x)` with a general `__ref__`, variadic function values. `set[float]` is not a native kind.
+- Owner question: should set `|` / `&` stay logical `or`/`and` (VM today) or become union/intersection?
+- Checks after the merge: tests/run.sh 314; strict 206; strict native suite pass; strict examples `ALL 3870 2306 2106`, 0 verification failures; strict_native_all 0 differences; quick fuzz 0 differences. No VM source changed.
