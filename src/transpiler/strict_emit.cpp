@@ -4953,6 +4953,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		case K::G: return "ys::vof(" + v.c + ")";
 		case K::T: return "ys::vof(" + v.c + ")";
 		case K::FN: return "ys::vfn(" + v.c + ")";
+		case K::NL: return "((void)(" + v.c + "), ys::V::none())";
 		case K::RG: return v.c;
 		case K::VC: return "(" + v.c + ").v";
 		case K::TL: return v.c;
@@ -5761,6 +5762,12 @@ Em Emitter::binExpr(BinExpr *b) {
 				bool isAnd = b->op == TokenType::AND;
 				std::string rc = conv(r, K::U, sk, b->line, b->col, b->sty);
 				return Em{"({ " + cppT(b->sty) + " " + t + " = " + conv(l, K::U, sk, b->line, b->col, b->sty) + "; " + truthy(lt) + " ? " + (isAnd ? rc : t) + " : " + (isAnd ? t : rc) + "; })", K::U, false, b->sty};
+			}
+			if (rk == K::SE && l.k == K::SE && r.k == K::SE && l.ty && r.ty && cppT(l.ty) == cppT(r.ty) && cppT(l.ty) == cppT(b->sty)) { // `|` / `&` on sets are `or` / `and`: one of the operands (a copy), probed
+				std::string t = tmp();
+				Em lt{t, K::SE, false, l.ty};
+				bool isAnd = b->op == TokenType::AND;
+				return Em{"({ " + cppT(l.ty) + " " + t + " = " + l.c + "; " + truthy(lt) + " ? " + (isAnd ? r.c : t) + " : " + (isAnd ? t : r.c) + "; })", K::SE, false, b->sty};
 			}
 			bool nm = rk == K::NM && (l.k == K::I || l.k == K::F) && (r.k == K::I || r.k == K::F);
 			if (l.big || r.big || !scalar(l.k) || !scalar(r.k) || !(nm || (l.k == rk && r.k == rk))) unsup("`and`/`or` that yields an operand of this type", b->line, b->col);
@@ -8160,6 +8167,7 @@ Em Emitter::callExpr(CallExpr *c) {
 			if (v.k == K::S) return Em{"ys::as_I(ys::call_func(\"int\", {ys::V::of(" + v.c + ")}, " + where + "))", K::I, true};
 			unsup("int() of this type", c->line, c->col);
 		}
+		if (n == "set" && c->args.empty() && c->sty && kindOf(c->sty) == K::SE) return Em{cppT(c->sty) + "()", K::SE, false, c->sty}; // an empty set, typed by the checker
 		if (n == "list" && c->args.size() == 1 && c->args[0]->type == ExprType::RANGE && kindOf(c->sty) == K::LI) { // list(a..b)
 			auto *r = static_cast<RangeExpr *>(c->args[0]);
 			if (!r->startInclusive || !r->start || !r->end) unsup("list() of an open or start-exclusive range", c->line, c->col);

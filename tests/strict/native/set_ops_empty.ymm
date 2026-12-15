@@ -1,0 +1,52 @@
+#mode=strict
+define function show(const s: set[int]) -> None: {
+   let r : list[int] = []
+   for const e in s do: { r.append(e) }
+   r.sort()
+   println(r)
+}
+define function shows(const s: set[str]) -> None: {
+   let r : list[str] = []
+   for const e in s do: { r.append($e) }
+   r.sort()
+   println(r)
+}
+define function showl(const s: set[list[int]]) -> None: {
+   let r : list[list[int]] = []
+   for const e in s do: { r.append($e) }
+   r.sort()
+   println(r)
+}
+define function main() -> None: {
+   let const u : set[int] = {1, 2}
+   let const v : set[int] = {2, 3}
+   let const e : set[int] = set()
+   ~ sets: pipe and ampersand give one of the operands (like or / and), minus is the difference
+   show(u | v)
+   show(e | v)
+   show(u & v)
+   show(u & e)
+   show(e & u)
+   show(e | e)
+   show(u - v)
+   show(v - u)
+   show(u - e)
+   show(e - u)
+   let a : set[int] = u | v
+   a.add(9)
+   show(u)
+   show(a)
+   let const s : set[str] = {"a", "b"}
+   let const t : set[str] = set()
+   shows(s | t)
+   shows(t | s)
+   shows(s & t)
+   shows(s - {"a"})
+   let const l : set[list[int]] = {[1], [2]}
+   let const m : set[list[int]] = set()
+   showl(l | m)
+   showl(m | l)
+   showl(l & m)
+   showl(l - {[1]})
+   println(length(e), length(t), length(m), e.is_empty())
+}
