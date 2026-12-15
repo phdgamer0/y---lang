@@ -1,0 +1,22 @@
+#mode=strict
+define class Box: {
+   #public:
+      define function __construct__(v: int) -> object: { let self.v: int = v let self.names: list[str] = ["x"] }
+   #protected:
+   #private:
+}
+define function elems() -> None: {
+   let l: list[int] = [1, 2, 3]
+   let r: int = @l[0]
+   for i in range(0, 2000) do: { l.append(i) }
+   r = 42
+   println(r, l[0], length(l))
+   l.clear()
+   try: { println(r) } catch ReferenceError as e do: { println("dead after clear") }
+   try: { r = 5 } catch ReferenceError as e do: { println("dead write") }
+   l.append(9)
+   try: { println(r) } catch ReferenceError as e do: { println("dead again", l) }
+}
+define function main() -> None: {
+   elems()
+}

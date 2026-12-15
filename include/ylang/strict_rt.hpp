@@ -133,10 +133,14 @@ void flush();
 // ---------------------------------------------------------------------------------------------------- frames
 extern long max_depth; // 20,000 unless YMM_MAX_DEPTH says otherwise (read at start-up)
 extern long depth; // starts at 1: the VM counts the frame of the script itself
+extern char *stack_floor; // the lowest address the program may use (set when the body starts)
+// a limit above the default (`--max-depth`, YMM_MAX_DEPTH) can need more stack than the program has: past 20,000 nested calls the address of the frame is checked too
+inline void stack_check() { if (__builtin_expect((char *)__builtin_frame_address(0) < stack_floor, 0)) raise_recursion(); }
 struct Frame {
 	Frame() {
 		if (__builtin_expect(depth >= max_depth, 0)) raise_recursion();
 		++depth;
+		if (__builtin_expect(depth > 20000, 0)) stack_check();
 	}
 	~Frame() { --depth; }
 };
@@ -1146,10 +1150,17 @@ template <class T> inline std::string fmt_lo(const std::vector<sp<T>> &v) {
 	for (size_t i = 0; i < v.size(); i++) { if (i) r += ", "; r += v[i] ? v[i]->ys_lstr() : std::string("None"); }
 	return r + "]";
 }
+// the VM's NestGuard: a copy that goes more than 1000 containers deep raises RecursionError (a long linked list would use up the C stack)
+inline thread_local int nest_depth = 0;
+struct NestGuard {
+	NestGuard() { if (++nest_depth > 1000) { --nest_depth; raise("RecursionError", "Maximum nesting depth exceeded (1000 nested containers). Does a container hold itself, or is the nesting far too deep?", 0, 0); } }
+	~NestGuard() { --nest_depth; }
+};
 template <class T> inline sp<T> dp(const sp<T> &p, Memo &m) {
 	if (!p) return nullptr;
 	auto it = m.m.find(p.get());
 	if (it != m.m.end()) return std::static_pointer_cast<T>(it->second);
+	NestGuard g;
 	return std::static_pointer_cast<T>(p->ys_clone(m));
 }
 template <class T> inline std::vector<sp<T>> dp(const std::vector<sp<T>> &v, Memo &m) { std::vector<sp<T>> r; r.reserve(v.size()); for (auto &e : v) r.push_back(dp(e, m)); return r; }

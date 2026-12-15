@@ -1,0 +1,54 @@
+#mode=strict
+define function mk_str() -> function[() -> str]: {
+   let s: str = "ab"
+   let l: list[int] = [1]
+   let d: dict[str, int] = {"k": 1}
+   let f: function[() -> str] = define lambda function<<@s, @l, @d>>() -> str: {
+      s = s + "c"
+      l.append(length(s))
+      d["k" + string(length(l))] = length(d)
+      return s + string(l) + string(length(d))
+   }
+   println(f())
+   return f
+}
+define function mk_two() -> list[int]: {
+   let n: int = 0
+   let inc: function[() -> int] = define lambda function<<@n>>() -> int: { n = n + 1 return n }
+   let get: function[() -> int] = define lambda function<<@const n>>() -> int: { return n }
+   inc()
+   inc()
+   return [get(), inc(), get()]
+}
+define function apply(f: function[() -> int], k: int) -> int: {
+   let t: int = 0
+   for i in range(0, k) do: { t = t + f() }
+   return t
+}
+define function mk_param(base: int) -> function[() -> int]: {
+   return define lambda function<<@base>>() -> int: { base = base * 2 return base }
+}
+define function nested_ret() -> function[() -> function[() -> int]]: {
+   let a: int = 1
+   return define lambda function<<@a>>() -> function[() -> int]: {
+      a = a + 1
+      let b: int = a * 10
+      return define lambda function<<@a, @b>>() -> int: { a = a + 1 b = b + 1 return a + b }
+   }
+}
+define function main() -> None: {
+   let f: function[() -> str] = mk_str()
+   println(f(), f())
+   println(mk_two())
+   println(apply(mk_param(1), 20))
+   let g: function[() -> function[() -> int]] = nested_ret()
+   let h1: function[() -> int] = g()
+   let h2: function[() -> int] = g()
+   println(h1(), h2(), h1(), h2(), g()())
+   let fs: int = 0
+   for i in range(0, 200) do: {
+      let k: function[() -> int] = mk_param(i)
+      fs = fs + apply(k, 3)
+   }
+   println(fs)
+}

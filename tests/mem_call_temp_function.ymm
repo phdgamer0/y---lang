@@ -1,0 +1,30 @@
+~ memory safety: a function nothing else holds is called (`make()()`, an element of a temporary list) or clears the container that holds it: it must stay alive while it runs
+define function make_counter(): {
+   let n = 0
+   return define lambda function<<@n>>() -> int: { n = n + 1 return n }
+}
+define function make_plain(): {
+   return define lambda function(x): { return x + 1 }
+}
+define function make_pair(): {
+   let total = 100
+   let add = define lambda function<<@total>>(k: int) -> int: { total = total + k return total }
+   return [add]
+}
+let g = define lambda function(x): { g = 0 return x + 1 }
+define function main(): {
+   println(make_counter()())
+   println(make_plain()(4))
+   println([define lambda function(x): { return x * 2 }][0](4))
+   println(make_pair()[0](5))
+   println(g(1), g)
+   let k = []
+   k.append(define lambda function<<@k>>(x): { k.clear() return x * 3 })
+   println(k[0](3), length(k))
+   let w = {}
+   w["b"] = define lambda function<<@w>>(x): { w.clear() let y = x * 7 return y + length(w) }
+   println(w["b"](2))
+   let o = [1]
+   o[0] = define lambda function<<@o>>(x): { o[0] = 5 return x }
+   println(o[0](9), o)
+}
