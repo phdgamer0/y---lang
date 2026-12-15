@@ -538,6 +538,15 @@ template <class S> inline std::vector<S> list_reversed(const std::vector<S> &v) 
 template <class S> inline void list_reverse(std::vector<S> &v) { std::reverse(v.begin(), v.end()); }
 template <class S> inline void list_sort_str(std::vector<S> &v) { std::stable_sort(v.begin(), v.end(), [](const S &a, const S &b) { return *a < *b; }); }
 template <class V> inline bool lseq(const V &a, const V &b);
+// `rows.sort(reverse, modify, cmp)` of a list of lists: the VM sorts a copy with std::sort and the comparator (the arguments are copies of the rows), reverses it for `reverse`, and replaces the list only when the sort finished
+template <class S, class F> inline void list_sort_cells_cmp(std::vector<S> &v, const F &fn, bool rev, bool mod) {
+	std::vector<S> e = v;
+	if (e.size() > 1) {
+		std::sort(e.begin(), e.end(), [&](const S &a, const S &b) { return fn(*a, *b); });
+		if (rev) std::reverse(e.begin(), e.end());
+	}
+	if (mod) v = std::move(e);
+}
 template <class S> inline void list_sort_cells(std::vector<S> &v) { std::stable_sort(v.begin(), v.end(), [](const S &a, const S &b) { return lseq(*a, *b); }); }
 template <class S> inline std::vector<S> list_sorted_str(const std::vector<S> &v) { std::vector<S> r(v); list_sort_str(r); return r; }
 
@@ -814,6 +823,25 @@ V vm_index(const V &base, const V &idx, int line, int col);									 // base[i]:
 V vm_slice(const V &base, const V &lo, const V &hi, const V &step, int line, int col); // base[lo:hi:step]; None for a missing part
 bool vm_ord(int mode, const V &a, const V &b);													 // < <= > >= on two bytes (0 1 2 3)
 bool vm_streq(const V &a, const V &b);																 // ===
+// a typed `bytes` value: the VM's BytesObject in a ys::V whose C++ copy is a new object (a bind copies, `@` is a C++ reference), as ys::Vec does for vectors
+V wide_store(const V &v, std::initializer_list<int> alts); // a value stored into a `T | bigint` place (alts: the fixed kinds in order, -1 = bigint)
+V bytes_dup(const V &v);
+struct Bytes {
+	V v;
+	Bytes() {}
+	Bytes(V x) : v(std::move(x)) {}
+	Bytes(const Bytes &o) : v(bytes_dup(o.v)) {}
+	Bytes(Bytes &&o) noexcept : v(std::move(o.v)) {}
+	Bytes &operator=(const Bytes &o) { if (this != &o) v = bytes_dup(o.v); return *this; }
+	Bytes &operator=(Bytes &&o) noexcept { if (this != &o) v = o.v; return *this; }
+	operator const V &() const { return v; }
+};
+void bytes_store(V &b, const V &idx, const V &val, int line, int col);					  // `b[i] = v` (the VM's checks and errors)
+void bytes_slice_store(V &b, const V &lo, const V &hi, const V &step, const V &val, int line, int col); // `b[a:b] = x`
+bool bytes_has(const V &x, const V &b);																			  // `x is in b`
+long long bytes_len(const V &b);
+V bytes_at(const V &b, long long i); // element i (in range) as a uint8 V
+bool bytes_truthy(const V &b);
 // LT3: a vector value (the VM's own VectorObject, held as a ys::V). A bind copies the object, as the VM's `let` / parameter / assignment do: the C++ copy of a Vec is a new VectorObject
 V vec_dup(const V &v);
 struct Vec {
@@ -1150,6 +1178,7 @@ template <class T> inline bool feq(const T &a, const T &b) { return a == b; }
 // LT1: an error held in a field is compared by its type, message, code and position (probed: the same message at another line is different)
 inline bool feq(const Error &a, const Error &b) { return a.type() == b.type() && a.message() == b.message() && a.code() == b.code() && a.line() == b.line() && a.col() == b.col(); }
 template <class T> inline bool feq(const sp<T> &a, const sp<T> &b) { return oeq(a, b); }
+inline bool feq(const Bytes &a, const Bytes &b) { return vm_streq(a.v, b.v); }
 template <class T> inline std::enable_if_t<std::is_base_of<Obj, T>::value, bool> feq(const std::vector<sp<T>> &a, const std::vector<sp<T>> &b) {
 	if (a.size() != b.size()) return false;
 	for (size_t i = 0; i < a.size(); i++) if (!oeq(a[i], b[i])) return false;

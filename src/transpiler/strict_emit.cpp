@@ -117,8 +117,20 @@ TypeP optInner(TypeP t) {
 	K k = kindOf(x);
 	return (x->k == TK::Int || x->k == TK::Float || x->k == TK::Bool || x->k == TK::Str || k == K::FX || (x->k == TK::Enum && (k == K::I || k == K::S))) ? x : nullptr;
 }
+// `uint8 | bigint`, `int16 | uint32 | bigint`: a fixed-width integer that widens to the next kind and finally to a bigint at run time (docs/strict-mode-log-fixed.md); held as the VM's own value in a ys::V, every operator goes through ys::binop
+bool isWideUnion(TypeP t) {
+	if (!t || t->k != TK::Union) return false;
+	bool big = false, fx = false;
+	for (auto *a : t->args) {
+		if (a->k == TK::BigInt) big = true;
+		else if (a->k == TK::Fixed && fxK(a) != FW_NONE && !fwIsFloat(fxK(a))) fx = true;
+		else return false;
+	}
+	return big && fx;
+}
 K kindOf(TypeP t) {
 	if (!t) return K::X;
+	if (isWideUnion(t)) return K::RG;
 	switch (t->k) {
 	case TK::Int: return K::I;
 	case TK::BigInt: return K::I; // an expression of type bigint is an int that may hold a BigInt; its PLACES (variables, parameters, results) are held as ys::I / ys::IOwn (bigT)
@@ -203,7 +215,7 @@ std::string cppT(TypeP t) {
 	case K::LX: return "std::vector<ys::fx::Elem<" + fxCpp(fxK(t->args[0])) + ">>";
 	case K::NM: return "ys::Num";
 	case K::ER: return "ys::Error";
-	case K::RG: return "ys::V";
+	case K::RG: return t && t->k == TK::Bytes ? "ys::Bytes" : "ys::V";
 	case K::VC: return "ys::Vec";
 	case K::TL: return "ys::V";
 	case K::U: { // one std::variant per union: the alternatives in the checker's fixed order (int | str and str | int are one type), None = std::monostate
@@ -2029,7 +2041,7 @@ public:
 		for (LetStmt *l : allFields(ci)) {
 			K k = kindOf(l->sty);
 			if (bigT(l->sty)) unsup("bigint field (the VM locks such a field to int)", l->line, l->col);
-			if (!(k == K::I || k == K::F || k == K::FX || k == K::B || k == K::S || k == K::LI || k == K::LF || k == K::LB || k == K::O || k == K::LO || k == K::G || k == K::P || k == K::U || k == K::ER || k == K::FN))
+			if (!(k == K::I || k == K::F || k == K::FX || k == K::B || k == K::S || k == K::LI || k == K::LF || k == K::LB || k == K::O || k == K::LO || k == K::G || k == K::P || k == K::U || k == K::ER || k == K::FN || (k == K::RG && l->sty->k == TK::Bytes)))
 				unsup("field of type " + l->sty->str(), l->line, l->col);
 			st += "    " + cppK(k, l->sty) + " f_" + l->name.substr(5) + "{};\n";
 		}
@@ -2861,6 +2873,24 @@ public:
 			if (e.k != K::VC || !wty || !e.ty || e.ty->str() != wty->str()) unsup("vector stored into a place of another type", line, col);
 			return e.c;
 		}
+		if (want == K::RG && wty && isWideUnion(wty)) { // a store into `T | bigint`: the VM's enforceType on the value
+			bool ok = (e.k == K::RG && (!e.ty || isWideUnion(e.ty))) || (e.k == K::FX && e.ty && !fwIsFloat(fxK(e.ty))) || (e.k == K::I && e.big);
+			if (!ok) unsup("conversion to a widening union", line, col);
+			// the checker expanded the declared members to their widening families: the declared ones are those with no narrower member of the same signedness (their written order is not kept: by kind)
+			std::vector<int> ks;
+			for (auto *a : wty->args) {
+				if (a->k != TK::Fixed) continue;
+				int k = (int)fxK(a);
+				bool succ = false;
+				for (auto *b : wty->args) if (b->k == TK::Fixed && (int)fxK(b) < k && fwIsSigned(fxK(b)) == fwIsSigned(fxK(a))) succ = true;
+				if (!succ) ks.push_back(k);
+			}
+			std::sort(ks.begin(), ks.end());
+			std::string alts;
+			for (int k : ks) alts += std::to_string(k) + ", ";
+			alts += "-1";
+			return "ys::wide_store(" + vOf(e, line, col) + ", {" + alts + "})";
+		}
 		if (want != e.k) unsup("value of another type in a store", line, col);
 		if ((want == K::D || want == K::T || want == K::SE || want == K::FN) && (!wty || !e.ty || cppT(wty) != cppT(e.ty))) unsup("dict stored into a dict of another type", line, col);
 		return e.c;
@@ -3653,6 +3683,7 @@ public:
 		case K::T: case K::FN: return std::string("((void)(") + v.c + "), " + (v.k == K::T && v.ty && v.ty->args.empty() ? "false" : "true") + ")"; // LT2: an empty tuple is falsy
 		case K::NM: return "ys::ntruthy(" + v.c + ")";
 		case K::U: if (isClassUnion(v.ty)) unsup("truthiness of a union of objects", 0, 0); return "ys::utruthy(" + v.c + ")";
+		case K::RG: if (v.ty && v.ty->k == TK::Bytes) return "ys::bytes_truthy(" + v.c + ")"; unsup("truth value of this type", 0, 0);
 		default: unsup("truth value of this type", 0, 0);
 		}
 	}
@@ -4390,7 +4421,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 					return;
 				}
 			}
-			if (ix->index->type == ExprType::RANGE || ix->index->type == ExprType::SLICE) unsup("slice assignment", a->line, a->col);
+			if ((ix->index->type == ExprType::RANGE || ix->index->type == ExprType::SLICE) && !(ix->base->sty && ix->base->sty->k == TK::Bytes)) unsup("slice assignment", a->line, a->col);
 			if (base.k == K::O) { // `obj[i] = v` runs __put__(i, v): the object, the index, then the value (probed: docs/strict-mode-log-s11.md)
 				const SType *ct = classOfType(ix->base->sty);
 				FuncStmt *pf = ct && classes.count(ct->name) ? findDunder(&classes[ct->name], "__put__") : nullptr;
@@ -4485,6 +4516,46 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 				auto drop = [](const Em &e) { return e.big ? "ys::drop(" + e.c + ")" : "(void)(" + e.c + ")"; };
 				out += I + drop(idx) + ";\n" + I + drop(val) + ";\n";
 				out += I + "ys::raise(\"MutationError\", \"Tuple object does not support item assignment\", " + std::to_string(ix->line) + ", " + std::to_string(ix->col) + ");\n";
+				return;
+			}
+			if (ix->base->sty && ix->base->sty->k == TK::Bytes) { // a store into a bytes: the VM's own checks and errors (ys::bytes_store), index and slice (step 1)
+				if (!isPlace(ix->base)) unsup("store into a bytes that is not a variable or field", a->line, a->col);
+				std::string where2 = std::to_string(a->line) + ", " + std::to_string(a->col);
+				std::string bv = "(" + base.c + ").v";
+				if (ix->index->type == ExprType::SLICE) {
+					if (a->op != TokenType::ASSIGN) unsup("compound store into a slice of a bytes", a->line, a->col);
+					auto *sl = static_cast<SliceExpr *>(ix->index);
+					Expr *parts[3] = {sl->start, sl->end, sl->step};
+					std::string args, pre;
+					for (int i = 0; i < 3; i++) {
+						std::string nm = tmp();
+						if (!parts[i]) { pre += I + "    ys::V " + nm + " = ys::V::none();\n"; args += ", " + nm; continue; }
+						Em v = ex(parts[i]);
+						if (v.k != K::I) unsup("slice bound of this type", a->line, a->col);
+						pre += I + "    ys::V " + nm + " = " + vOf(v, a->line, a->col) + ";\n";
+						args += ", " + nm;
+					}
+					Em val = ex(a->value);
+					if (val.k != K::RG && !isList(val.k) && val.k != K::LX) unsup("slice store of this type into a bytes", a->line, a->col);
+					out += I + "{\n" + pre + I + "    ys::V sv_ = " + vOf(val, a->line, a->col) + ";\n" + I + "    ys::bytes_slice_store(" + bv + args + ", sv_, " + where2 + ");\n" + I + "}\n";
+					return;
+				}
+				if (ix->index->type == ExprType::RANGE) unsup("a range as the index of bytes", a->line, a->col);
+				Em idx = ex(ix->index);
+				if (idx.k != K::I || idx.big) unsup("index of this type", a->line, a->col);
+				std::string iv = tmp(), vv = tmp();
+				out += I + "{\n" + I + "    ys::V " + iv + " = " + vOf(idx, a->line, a->col) + ";\n";
+				if (a->op == TokenType::ASSIGN) {
+					Em val = ex(a->value);
+					if (val.k != K::I && val.k != K::FX) unsup("value of this type stored into a bytes", a->line, a->col);
+					out += I + "    ys::V " + vv + " = " + vOf(val, a->line, a->col) + ";\n";
+				} else {
+					Em cur2 = fromV("ys::vm_index(" + base.c + ", " + iv + ", " + where2 + ")", ix->sty, a->line, a->col);
+					Em res = compound(a, cur2);
+					if (res.k != K::FX) unsup("compound store into a bytes", a->line, a->col);
+					out += I + "    ys::V " + vv + " = " + vOf(res, a->line, a->col) + ";\n";
+				}
+				out += I + "    ys::bytes_store(" + bv + ", " + iv + ", " + vv + ", " + where2 + ");\n" + I + "}\n";
 				return;
 			}
 			if (base.k == K::LX) {
@@ -4861,7 +4932,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		case K::NM: r.c = "ys::from<ys::Num>(" + v + ")"; break;
 		case K::U: if (isClassUnion(t)) unsup("a union of objects from a library call", line, col); r.c = "ys::from<" + cppT(t) + ">(" + v + ")"; break;
 		case K::T: r.c = "ys::from<" + cppT(t) + ">(" + v + ")"; break;
-		case K::RG: r.c = v; break;
+		case K::RG: r.c = v; r.ty = t; break;
 		case K::P: r.c = "ys::from_opt<" + cppT(optInner(t)) + ">(" + v + ")"; break;
 		case K::N: r.c = "((void)" + v + ")"; break;
 		default: unsup("library result of type " + (t ? t->str() : std::string("?")), line, col);
@@ -5230,7 +5301,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			}
 			if (g->object->sty && classOfType(g->object->sty)) {
 				K fk = kindOf(e->sty);
-				if (!(fk == K::I || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::O || fk == K::LO || fk == K::G || fk == K::P || fk == K::U || fk == K::ER || fk == K::FN)) unsup("field of type " + (e->sty ? e->sty->str() : std::string("?")), e->line, e->col);
+				if (!(fk == K::I || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::O || fk == K::LO || fk == K::G || fk == K::P || fk == K::U || fk == K::ER || fk == K::FN || (fk == K::RG && e->sty && e->sty->k == TK::Bytes))) unsup("field of type " + (e->sty ? e->sty->str() : std::string("?")), e->line, e->col);
 				return Em{guardObj(g->object, 'g', g->name, g->line, g->col) + "->f_" + g->name, fk, false, e->sty};
 			}
 		unsup("attribute ." + g->name, e->line, e->col);
@@ -5658,6 +5729,8 @@ Em Emitter::binExpr(BinExpr *b) {
 	}
 	Em L = ex(b->left), R = ex(b->right);
 	Em res = binary(b->op, L, R, effectful(b->left), effectful(b->right), b->right, b->left, b->line, b->col, b->left->sty, b->right->sty);
+	if (res.k == K::RG && !res.ty && b->sty && kindOf(b->sty) != K::RG) return fromV(res.c, b->sty, b->line, b->col); // an operator on a widening union whose result the checker knows
+	if (res.k == K::RG && !res.ty) res.ty = b->sty;
 	if (res.k == K::NM && b->sty && kindOf(b->sty) != K::NM) { // the checker knows the result is an int or a float
 		if (kindOf(b->sty) == K::F) return Em{"ys::num_f(" + res.c + ")", K::F};
 		if (kindOf(b->sty) == K::I) return Em{"ys::num_I(" + res.c + ")", K::I, true};
@@ -5805,11 +5878,31 @@ Em Emitter::fxMethod(MethodCallExpr *m, Em recv) {
 Em Emitter::binary(TokenType op, Em L, Em R, bool lEff, bool rEff, Expr *rexpr, Expr *lexpr, int line, int col, TypeP lt, TypeP rt) {
 	std::string where = std::to_string(line) + ", " + std::to_string(col);
 	if (L.k == K::ER || R.k == K::ER) unsup("operator on a caught error value", line, col);
+	if (isWideUnion(lt) || isWideUnion(rt)) { // `T | bigint`: the VM's own operator on the values (the result widens at run time)
+		bool arith = op == TokenType::PLUS || op == TokenType::MINUS || op == TokenType::STAR || op == TokenType::FLOOR_DIV || op == TokenType::MOD;
+		bool cmp = op == TokenType::STRICT_EQ || op == TokenType::STRICT_NEQ || op == TokenType::LT || op == TokenType::LTE || op == TokenType::GT || op == TokenType::GTE;
+		auto okSide = [&](const Em &e) { return e.k == K::RG || e.k == K::FX || e.k == K::I; };
+		if (!(arith || cmp) || !okSide(L) || !okSide(R) || (L.k == K::RG && !isWideUnion(lt)) || (R.k == K::RG && !isWideUnion(rt))) unsup("operator on a widening union", line, col);
+		std::string a = tmp(), b2 = tmp();
+		auto sideV = [&](const Em &e, Expr *x) { // the checker gives a plain literal the fixed type of its neighbour, the VM's literal is a plain int
+			if (e.k == K::FX && x && x->type == ExprType::NUMBER && !static_cast<NumberExpr *>(x)->fw && !static_cast<NumberExpr *>(x)->isFloat) return "ys::V::of((long long)(" + e.c + "))";
+			return vOf(e, line, col);
+		};
+		std::string va = sideV(L, lexpr), vb = sideV(R, rexpr);
+		std::string call = "({ ys::V " + a + " = " + va + "; ys::V " + b2 + " = " + vb + "; ys::binop((int)" + std::to_string((int)op) + ", " + a + ", " + b2 + ", " + where + "); })";
+		if (op == TokenType::STRICT_EQ || op == TokenType::STRICT_NEQ) return Em{"({ ys::V " + a + " = " + va + "; ys::V " + b2 + " = " + vb + "; " + (op == TokenType::STRICT_NEQ ? "!" : "") + "ys::vm_streq(" + a + ", " + b2 + "); })", K::B};
+		if (cmp) return Em{"ys::as_b(" + call + ")", K::B};
+		return Em{call, K::RG, false, nullptr};
+	}
 	if ((lt && lt->k == TK::Bytes) || (rt && rt->k == TK::Bytes)) { // bytes: the VM's own operators (+, * by an int, ===, !==, ordering); both operands are evaluated left to right
 		bool eq = op == TokenType::STRICT_EQ || op == TokenType::STRICT_NEQ;
 		bool ord = op == TokenType::LT || op == TokenType::LTE || op == TokenType::GT || op == TokenType::GTE;
 		bool both = lt && rt && lt->k == TK::Bytes && rt->k == TK::Bytes;
 		bool rep = op == TokenType::STAR && ((lt && lt->k == TK::Bytes && R.k == K::I && !R.big) || (rt && rt->k == TK::Bytes && L.k == K::I && !L.big));
+		if ((op == TokenType::IS_IN || op == TokenType::IS_NOT_IN) && rt && rt->k == TK::Bytes && ((L.k == K::I && !L.big) || L.k == K::FX || (lt && lt->k == TK::Bytes))) { // `x is in b`: a byte value or a sub-bytes
+			std::string a = tmp(), b2 = tmp();
+			return Em{"({ ys::V " + a + " = " + vOf(L, line, col) + "; ys::V " + b2 + " = " + vOf(R, line, col) + "; " + (op == TokenType::IS_NOT_IN ? "!" : "") + "ys::bytes_has(" + a + ", " + b2 + "); })", K::B};
+		}
 		if (!((both && (op == TokenType::PLUS || eq || ord)) || rep)) unsup("operator on bytes", line, col);
 		std::string a = tmp(), b2 = tmp();
 		std::string head = "({ ys::V " + a + " = " + vOf(L, line, col) + "; ys::V " + b2 + " = " + vOf(R, line, col) + "; ";
@@ -6963,6 +7056,21 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 		out += I + "    }\n" + I + "}\n";
 		return;
 	}
+	if (c.k == K::RG && c.ty && c.ty->k == TK::Bytes) { // a bytes: the loop reads the live object by position like the VM (the body may append)
+		if (refLoop) unsup("reference loop over a bytes", f->line, f->col);
+		if (vk != K::FX || !f->varStys[0]) unsup("bytes loop variable type", f->line, f->col);
+		out += I + "{\n" + I + "    ys::V " + cc + " = " + c.c + ";\n";
+		out += I + "    for (long long " + ii + " = 0; " + ii + " < ys::bytes_len(" + cc + "); ++" + ii + ") {\n";
+		push();
+		VarInfo &vi = declare(name, K::FX, false, f->line, f->col, f->varStys[0]);
+		out += I + "        " + cppT(f->varStys[0]) + " " + vi.cpp + " = ys::fx::from_v<" + cppT(f->varStys[0]) + ">(ys::bytes_at(" + cc + ", " + ii + "));\n";
+		loops.push_back({ii + " += "});
+		bodyOf(f, out, d + 2);
+		loops.pop_back();
+		pop();
+		out += I + "    }\n" + I + "}\n";
+		return;
+	}
 	if (c.k == K::S) {
 		if (vk != K::S) unsup("string loop variable type", f->line, f->col);
 		if (col->type == ExprType::VAR && (reassigns(f->body, static_cast<VarExpr *>(col)->name) || mutatedNames(f->body).count(static_cast<VarExpr *>(col)->name)))
@@ -7494,7 +7602,7 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 			VarInfo *vi = find(w.first);
 			if (!vi) unsup("capture of '" + w.first + "' (not a variable here)", l->line, l->col);
 			K k = vi->k;
-			if (k == K::X || k == K::N || k == K::NL || k == K::RG || k == K::TL || k == K::VC)
+			if (k == K::X || k == K::N || k == K::NL || (k == K::RG && !(vi->ty && vi->ty->k == TK::Bytes)) || k == K::TL || k == K::VC)
 				unsup("capture of '" + w.first + "' (a variable of type " + (vi->ty ? vi->ty->str() : std::string("?")) + " is not captured natively)", l->line, l->col);
 			if (vi->boxed || vi->isAlias || vi->viaRef || vi->eref || vi->refElem || vi->dyn || vi->typedBig || vi->vmixed || !vi->vrefVec.empty() || vi->constRef || !vi->gcnt.empty())
 				unsup("capture of '" + w.first + "' (a reference, a cell shared with a list, a big int or a list with element references is not captured natively)", l->line, l->col);
@@ -7515,7 +7623,7 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 			} else {
 				// a copy made when the closure is made. A list, dict, set or list of objects is one object that every call (and every copy of the closure value) shares, as the VM's captured value;
 				// a number, string, tuple, optional, function or object handle is copied again at the start of each call.
-				c.persist = k == K::LI || k == K::LF || k == K::LB || k == K::LX || k == K::G || k == K::LO || k == K::D || k == K::SE;
+				c.persist = (k == K::RG && vi->ty && vi->ty->k == TK::Bytes) || k == K::LI || k == K::LF || k == K::LB || k == K::LX || k == K::G || k == K::LO || k == K::D || k == K::SE;
 				auto *ve = new VarExpr(w.first);
 				ve->sty = vi->ty;
 				ve->line = l->line;
@@ -7977,7 +8085,7 @@ Em Emitter::callExpr(CallExpr *c) {
 			if (v.k == K::FN) return Em{"((void)(" + v.c + "), std::string(\"function\"))", K::S};
 			if (v.k == K::VC) return Em{"((void)(" + v.c + "), std::string(\"vector\"))", K::S};
 			if (v.k == K::TL) return Em{"((void)(" + v.c + "), std::string(\"tuple\"))", K::S};
-			if (v.k == K::RG && v.ty && (v.ty->k == TK::Class || v.ty->k == TK::Bytes)) return Em{"ys::as_s(ys::call_func(\"typeof\", {" + v.c + "}, " + where + "))", K::S}; // a file handle
+			if (v.k == K::RG && v.ty && (v.ty->k == TK::Class || v.ty->k == TK::Bytes || isWideUnion(v.ty))) return Em{"ys::as_s(ys::call_func(\"typeof\", {" + v.c + "}, " + where + "))", K::S}; // a file handle
 			if (v.k == K::RG) return Em{"((void)(" + v.c + "), std::string(\"range\"))", K::S};
 		}
 		if (n == "abs" && c->args.size() == 1) {
@@ -8302,6 +8410,18 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 	}
 	if (recv.k == K::I || recv.k == K::F || recv.k == K::B || recv.k == K::NM || recv.k == K::RG) { // a method of a number (or a range value, S21): the VM's own, on a copy (numbers are values)
 		bool mutating = m->res && !m->res->sig.empty() && m->res->sig[0] == '!';
+		if (mutating && recv.k == K::RG && recv.ty && recv.ty->k == TK::Bytes) { // an in-place method of a bytes: the VM's own, on the object of the variable
+			if (!isPlace(m->object)) unsup("in-place bytes method on a temporary", m->line, m->col);
+			std::string list;
+			for (size_t i = 0; i < m->args.size(); i++) list += (i ? ", " : "") + vOf(ex(m->args[i]), m->line, m->col);
+			std::string call = "ys::call_method((" + recv.c + ").v, " + quote(m->method) + ", {" + list + "}, " + where + ")";
+			if (m->sty && m->sty->k == TK::None) return Em{"((void)" + call + ")", K::N};
+			if (m->sty && m->sty->k == TK::Bytes) { // `-> self`: only as a statement (a bound result would have to be a copy)
+				if (m != discardExpr) unsup("the result of an in-place bytes method that returns the bytes", m->line, m->col);
+				return Em{"((void)" + call + ")", K::N};
+			}
+			return fromV(call, m->sty, m->line, m->col);
+		}
 		if (mutating) unsup("in-place method on a number", m->line, m->col);
 		if (recv.k == K::RG && !rangeKnown(m->object)) unsup("method of a range of unknown element type", m->line, m->col);
 		std::string list;
@@ -8349,6 +8469,11 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		if (lvalue && disc && mn == "reverse" && m->args.empty()) return Em{"(ys::list_reverse(" + recv.c + "), 0)", K::N};
 		if (lvalue && disc && mn == "sort" && m->args.empty() && ek == K::S) return Em{"(ys::list_sort_str(" + recv.c + "), 0)", K::N};
 		if (lvalue && disc && mn == "sort" && m->args.empty() && (ek == K::LI || ek == K::LF || ek == K::LB)) return Em{"(ys::list_sort_cells(" + recv.c + "), 0)", K::N}; // LT-B5: a list of lists: the cells are moved, compared element by element
+		if (lvalue && disc && mn == "sort" && m->args.size() == 3 && (ek == K::LI || ek == K::LF || ek == K::LB)) { // a list of lists with a comparator (docs/longtail.md batch 3)
+			Em rv = ex(m->args[0]), mv = ex(m->args[1]), fn = ex(m->args[2]);
+			if (rv.k != K::B || mv.k != K::B || fn.k != K::FN) unsup("sort of a list of lists with these arguments", m->line, m->col);
+			return Em{"(ys::list_sort_cells_cmp(" + recv.c + ", " + fn.c + ", " + rv.c + ", " + mv.c + "), 0)", K::N};
+		}
 		if (lvalue && disc && mn == "extend" && m->args.size() == 1) {
 			Em o = ex(m->args[0]);
 			if (o.k != K::G) unsup("extend with this type", m->line, m->col);

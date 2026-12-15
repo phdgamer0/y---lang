@@ -12,6 +12,7 @@
 #include "ylang/errors.hpp"
 #include "ylang/objects.hpp"
 #include "ylang/vm.hpp"
+#include "ylang/fixed.hpp"
 #include <cerrno>
 #include <iostream>
 #if !defined(_WIN32)
@@ -824,6 +825,67 @@ bool vm_ord(int mode, const V &a, const V &b) {
 	return mode == 0 ? x < y : mode == 1 ? !(y < x) : mode == 2 ? y < x : !(x < y);
 }
 bool vm_streq(const V &a, const V &b) { return vp(a)->strictEquals(*vp(b)); }
+
+V wide_store(const V &v, std::initializer_list<int> alts) { // a store into `T | bigint`: the VM's enforceType (vm_ops.cpp): the first member the value fits; a fixed-width value is marked so that overflow widens
+	Value x = *vp(v);
+	if (x.type == ValueType::FIXED) {
+		if (!fwIsFloat(x.fw & FW_KIND_MASK)) x.fw |= FW_PROMOTE;
+		return mk(x);
+	}
+	if (x.type == ValueType::INT || x.type == ValueType::BIGINT) {
+		for (int a : alts) {
+			if (a < 0) return mk(x);
+			bool fits = false;
+			y_i128 w = 0;
+			if (x.type == ValueType::INT) fits = fwFits((uint8_t)a, x.iVal), w = x.iVal;
+			else fits = bigToI128(x, w) && fwFits((uint8_t)a, w);
+			if (fits) {
+				Value r = Value::Fixed((uint8_t)a, (long long)(unsigned long long)w);
+				r.fw |= FW_PROMOTE;
+				return mk(r);
+			}
+		}
+	}
+	return mk(x);
+}
+// ------------------------------------------------------------------------------------------------ typed bytes
+V bytes_dup(const V &v) { return mk(Value::Bytes(bytesOf(*vp(v)))); }
+long long bytes_len(const V &b) { return (long long)bytesOf(*vp(b)).size(); }
+V bytes_at(const V &b, long long i) { return mk(Value::Fixed(FW_U8, bytesOf(*vp(b))[i])); }
+bool bytes_truthy(const V &b) { return !bytesOf(*vp(b)).empty(); }
+bool bytes_has(const V &x, const V &b) { return bytesHas(*vp(b), *vp(x)); }
+void bytes_store(V &bv, const V &idxv, const V &valv, int line, int col) { // vm.cpp: OP_SET_INDEX on a bytes
+	GUARD(line, col, {
+		auto &d = bytesOf(*vp(bv));
+		const Value &index = *vp(idxv), &val = *vp(valv);
+		if (!index.isNumber() || index.type == ValueType::FLOAT || index.type == ValueType::BOOL) throw TypeError("Bytes index must be a number", line, col);
+		long long idx = index.asInt();
+		if (idx < 0) idx += d.size();
+		if (idx < 0 || idx >= (long long)d.size()) throw IndexError("Bytes assignment index out of range", line, col);
+		try { d[idx] = bytesElemOf(val); } catch (LangError &e) { if (e.line == 0) e.line = line, e.col = col; throw; }
+	});
+}
+void bytes_slice_store(V &bv, const V &lo, const V &hi, const V &step, const V &valv, int line, int col) {
+	GUARD(line, col, {
+		auto &d = bytesOf(*vp(bv));
+		const Value &val = *vp(valv);
+		Value sl = Value::Slice(*vp(lo), *vp(hi), *vp(step));
+		auto *so = static_cast<SliceObject *>(sl.ref.get());
+		if (so->step.type == ValueType::INT && so->step.asInt() != 1) throw ValueError("Slice assignment does not support a step", line, col);
+		if (val.type != ValueType::BYTES && val.type != ValueType::LIST && val.type != ValueType::TUPLE) throw TypeError("Slice assignment needs a bytes, list or tuple", line, col);
+		std::vector<uint8_t> repl;
+		try { repl = bytesFromIterable(val); } catch (LangError &e) { if (e.line == 0) e.line = line, e.col = col; throw; }
+		long long len = (long long)d.size();
+		long long a = so->start.type == ValueType::INT ? so->start.asInt() : 0;
+		long long b = so->end.type == ValueType::INT ? so->end.asInt() : len;
+		if (a < 0) a += len;
+		if (b < 0) b += len;
+		a = std::max(0LL, std::min(a, len));
+		b = std::max(a, std::min(b, len));
+		d.erase(d.begin() + a, d.begin() + b);
+		d.insert(d.begin() + a, repl.begin(), repl.end());
+	});
+}
 
 // ------------------------------------------------------------------------------------------------ vectors (LT3)
 V vec_dup(const V &v) { return mk(shallowCopy(*vp(v))); }

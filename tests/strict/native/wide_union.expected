@@ -1,0 +1,48 @@
+300 uint16
+301 false true
+15 uint8
+warning[E0064 RuntimeWarning]: mixed number types in '*': int16 and int8 computed as int16; write an explicit cast (strict mode requires one)
+  --> wide_union.Y:17:35
+   |
+17 |    for i in range(25) do: { z = z * int8(100) }
+   |                                   ^
+
+warning[E0064 RuntimeWarning]: mixed number types in '*': int32 and int8 computed as int32; write an explicit cast (strict mode requires one)
+  --> wide_union.Y:17:35
+   |
+17 |    for i in range(25) do: { z = z * int8(100) }
+   |                                   ^
+
+warning[E0064 RuntimeWarning]: mixed number types in '*': int64 and int8 computed as int64; write an explicit cast (strict mode requires one)
+  --> wide_union.Y:17:35
+   |
+17 |    for i in range(25) do: { z = z * int8(100) }
+   |                                   ^
+
+10000000000000000000000000000000000000000000000000000 integer
+0 int8
+warning[E0064 RuntimeWarning]: mixed number types in '*': uint16 and uint8 computed as uint16; write an explicit cast (strict mode requires one)
+ --> wide_union.Y:4:34
+  |
+4 |    for i in range(n) do: { r = r * v }
+  |                                  ^
+
+warning[E0064 RuntimeWarning]: mixed number types in '*': uint32 and uint8 computed as uint32; write an explicit cast (strict mode requires one)
+ --> wide_union.Y:4:34
+  |
+4 |    for i in range(n) do: { r = r * v }
+  |                                  ^
+
+warning[E0064 RuntimeWarning]: mixed number types in '*': uint64 and uint8 computed as uint64; write an explicit cast (strict mode requires one)
+ --> wide_union.Y:4:34
+  |
+4 |    for i in range(n) do: { r = r * v }
+  |                                  ^
+
+1162523670191533212890625 integer
+2325047340383066425781250
+-1 integer
+5000000000 uint64
+uint8 overflow: 250 + 10 does not fit uint8 (0 to 255)
+Program finished successfully in X seconds with code 0
+rc=0

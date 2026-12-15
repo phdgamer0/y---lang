@@ -1,0 +1,22 @@
+bytes([5, 6, 7, 8]) bytes([5, 60, 7, 8])
+bytes([5, 6, 70, 8]) bytes([5, 6, 70, 8])
+bytes([200, 6, 70, 8, 1])
+bytes([200, 6, 70, 8, 1]) bytes([99, 6, 70, 8, 1])
+bytes([10, 9, 2, 3, 4, 5])
+5 bytes([10, 2, 3, 4])
+bytes([2, 3, 4, 10]) 19
+bytes([2, 1, 1, 1, 10])
+bytes([7, 7, 1, 1, 1, 10])
+bytes([8, 7, 1, 1, 1, 10])
+bytes([42, 6, 70, 8, 1, 42]) bytes([200, 6, 70, 8, 1])
+non-empty
+empty
+false true false
+Bytes assignment index out of range
+uint8 overflow: 200 + 100 does not fit uint8 (0 to 255)
+Slice assignment does not support a step
+pop index out of bounds
+bytes([72, 105, 0])
+bytes([200, 6, 70, 8, 1, 0, 0, 0])
+Program finished successfully in X seconds with code 0
+rc=0
