@@ -9,7 +9,11 @@ is available, functions silently do nothing.
 On Windows, the Win32 SendInput / SetCursorPos APIs are used.
 
 Key codes on POSIX are X11 keysyms; on Windows they are virtual key codes
-(VK_* constants).
+(VK_* constants).  For portable code use the Key Enum: Events.Key.A ..
+Events.Key.Z, NUM_0 .. NUM_9, F1 .. F12, ESCAPE, ENTER, TAB, SPACE, BACKSPACE,
+DELETE, INSERT, HOME, END, PAGE_UP, PAGE_DOWN, LEFT, UP, RIGHT, DOWN, SHIFT,
+CTRL, ALT, CAPS_LOCK.  Every function that takes a key accepts a Key or an
+int; a plain int stays a platform code.
 
 Import examples:
     import Events

@@ -1,3 +1,4 @@
+#include <deque>
 #include "ylang/vm.hpp"
 #include "objects.hpp"
 #include "types.hpp"
@@ -39,6 +40,52 @@ static inline int XTestFakeMotionEvent(Display *, int, int, int, unsigned long) 
 #endif
 
 
+// Portable key names (owner ruling: a `Key` Enum). A Key value is 0x40000000 + its index, above every Windows virtual-key code and X11 keysym,
+// so the functions take `Key | int`: a plain int is still a platform code and passes through unchanged.
+Value makeLibEnum(const string &name, const vector<std::pair<string, long long>> &members); // filestream.cpp
+namespace {
+struct KeyRow { const char *name; int vk; long keysym; };
+const long long KEY_BASE = 0x40000000;
+const vector<KeyRow> &keyRows() {
+	static const vector<KeyRow> rows = [] {
+		vector<KeyRow> r;
+		static std::deque<string> names; // the table keeps the C strings
+		for (char ch = 'A'; ch <= 'Z'; ch++) {
+			names.push_back(string(1, ch));
+			r.push_back({names.back().c_str(), ch, ch + 32});
+		}
+		for (int d = 0; d <= 9; d++) {
+			names.push_back("NUM_" + std::to_string(d));
+			r.push_back({names.back().c_str(), 0x30 + d, 0x30 + d});
+		}
+		for (int f = 1; f <= 12; f++) {
+			names.push_back("F" + std::to_string(f));
+			r.push_back({names.back().c_str(), 0x6F + f, 0xFFBD + f});
+		}
+		const KeyRow more[] = {{"ESCAPE", 0x1B, 0xFF1B}, {"ENTER", 0x0D, 0xFF0D}, {"TAB", 0x09, 0xFF09}, {"SPACE", 0x20, 0x20}, {"BACKSPACE", 0x08, 0xFF08},
+			{"DELETE", 0x2E, 0xFFFF}, {"INSERT", 0x2D, 0xFF63}, {"HOME", 0x24, 0xFF50}, {"END", 0x23, 0xFF57}, {"PAGE_UP", 0x21, 0xFF55}, {"PAGE_DOWN", 0x22, 0xFF56},
+			{"LEFT", 0x25, 0xFF51}, {"UP", 0x26, 0xFF52}, {"RIGHT", 0x27, 0xFF53}, {"DOWN", 0x28, 0xFF54}, {"SHIFT", 0x10, 0xFFE1}, {"CTRL", 0x11, 0xFFE3},
+			{"ALT", 0x12, 0xFFE9}, {"CAPS_LOCK", 0x14, 0xFFE5}};
+		for (auto &m : more)
+			r.push_back(m);
+		return r;
+	}();
+	return rows;
+}
+// the platform code of a key argument: a Key value maps through the table, any other int is already a platform code
+long long platformKey(long long k) {
+	if (k >= KEY_BASE && k - KEY_BASE < (long long)keyRows().size()) {
+		const KeyRow &r = keyRows()[k - KEY_BASE];
+#ifdef _WIN32
+		return r.vk;
+#else
+		return r.keysym;
+#endif
+	}
+	return k;
+}
+} // namespace
+
 void Interpreter::registerEventsModule() {
 	modules["Events"] = [this](std::shared_ptr<Env> env, const vector<string> &symbols) {
 		auto moduleNamespace = std::make_shared<ClassObject>("Events");
@@ -55,7 +102,7 @@ void Interpreter::registerEventsModule() {
 #endif
 
 		define("key_down", [=](const vector<Value> &args, int l, int c) {
-			int key = (int)args[0].asInt();
+			int key = (int)platformKey(args[0].asInt());
 #ifdef _WIN32
 			INPUT input = {0};
 			input.type = INPUT_KEYBOARD;
@@ -71,7 +118,7 @@ void Interpreter::registerEventsModule() {
 		}, "key:i");
 
 		define("key_up", [=](const vector<Value> &args, int l, int c) {
-			int key = (int)args[0].asInt();
+			int key = (int)platformKey(args[0].asInt());
 #ifdef _WIN32
 			INPUT input = {0};
 			input.type = INPUT_KEYBOARD;
@@ -88,7 +135,7 @@ void Interpreter::registerEventsModule() {
 		}, "key:i");
 
 		define("key_press", [=](const vector<Value> &args, int l, int c) {
-			int key = (int)args[0].asInt();
+			int key = (int)platformKey(args[0].asInt());
 #ifdef _WIN32
 			INPUT inputs[2] = {0};
 			inputs[0].type = INPUT_KEYBOARD;
@@ -194,7 +241,7 @@ void Interpreter::registerEventsModule() {
 		define("mouse_click_every", [=](const vector<Value> &args, int l, int c) {
 			int btn = (int)args[0].asInt();
 			int interval = (int)args[1].asInt();
-			int escape_key = (int)args[2].asInt();
+			int escape_key = (int)platformKey(args[2].asInt());
 			auto isKeyDown = [=](int key) -> bool {
 #ifdef _WIN32
 				return (GetAsyncKeyState(key) & 0x8000) != 0;
@@ -235,6 +282,13 @@ void Interpreter::registerEventsModule() {
 			}
 			return Value::None();
 		}, "button:i, interval:i, escape_key:i");
+
+		{
+			vector<std::pair<string, long long>> members;
+			for (size_t i = 0; i < keyRows().size(); i++)
+				members.push_back({keyRows()[i].name, KEY_BASE + (long long)i});
+			moduleNamespace->staticFields["Key"] = makeLibEnum("Key", members);
+		}
 
 		Value modVal;
 		modVal.type = ValueType::CLASS;
