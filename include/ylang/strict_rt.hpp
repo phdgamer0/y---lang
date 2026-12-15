@@ -1150,10 +1150,10 @@ template <class T> inline std::string fmt_lo(const std::vector<sp<T>> &v) {
 	for (size_t i = 0; i < v.size(); i++) { if (i) r += ", "; r += v[i] ? v[i]->ys_lstr() : std::string("None"); }
 	return r + "]";
 }
-// the VM's NestGuard: a copy that goes more than 1000 containers deep raises RecursionError (a long linked list would use up the C stack)
+// the VM's NestGuard: a `$` copy of a chain of 1000 or more objects (the VM counts the copied one too) raises RecursionError (a long linked list would use up the C stack)
 inline thread_local int nest_depth = 0;
 struct NestGuard {
-	NestGuard() { if (++nest_depth > 1000) { --nest_depth; raise("RecursionError", "Maximum nesting depth exceeded (1000 nested containers). Does a container hold itself, or is the nesting far too deep?", 0, 0); } }
+	NestGuard() { if (++nest_depth > 999) { --nest_depth; raise("RecursionError", "Maximum nesting depth exceeded (1000 nested containers). Does a container hold itself, or is the nesting far too deep?", 0, 0); } }
 	~NestGuard() { --nest_depth; }
 };
 template <class T> inline sp<T> dp(const sp<T> &p, Memo &m) {

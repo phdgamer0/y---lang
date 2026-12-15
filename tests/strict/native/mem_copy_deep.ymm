@@ -1,0 +1,27 @@
+#mode=strict
+~ memory safety: `$` of a linked list that is more than 1000 containers deep raises the VM's RecursionError (a longer chain would use up the C stack)
+define class Node: {
+   #public:
+      let self.v: int = 0
+      let self.nxt: Node | None = None
+      define function __construct__(v: int) -> object: { self.v = v }
+   #protected:
+   #private:
+}
+define function chain(n: int) -> Node | None: {
+   let head: Node | None = None
+   for i in range(0, n) do: { let nd: Node = Node(i) nd.nxt = head head = nd }
+   return head
+}
+define function count(h: Node | None) -> int: {
+   let c: int = 0
+   let p: Node | None = h
+   while p is not None do: { c = c + 1 p = p.nxt }
+   return c
+}
+define function main() -> None: {
+   for n in [10, 998, 999, 1000, 1001, 1002, 5000, 300000] do: {
+      let h: Node | None = chain(n)
+      try: { let c: Node | None = $h println(n, count(c)) } catch RecursionError as e do: { println(n, e.message) }
+   }
+}

@@ -1,0 +1,10 @@
+10 10
+998 998
+999 999
+1000 Maximum nesting depth exceeded (1000 nested containers). Does a container hold itself, or is the nesting far too deep?
+1001 Maximum nesting depth exceeded (1000 nested containers). Does a container hold itself, or is the nesting far too deep?
+1002 Maximum nesting depth exceeded (1000 nested containers). Does a container hold itself, or is the nesting far too deep?
+5000 Maximum nesting depth exceeded (1000 nested containers). Does a container hold itself, or is the nesting far too deep?
+300000 Maximum nesting depth exceeded (1000 nested containers). Does a container hold itself, or is the nesting far too deep?
+Program finished successfully in X seconds with code 0
+rc=0
