@@ -3204,7 +3204,30 @@ public:
 		std::set<Expr *> okU, bumpU;
 		std::vector<Stmt *> rebinds;
 		std::vector<Stmt *> simple;
-		auto isL = [&](Expr *b) { return b && b->type == ExprType::VAR && static_cast<VarExpr *>(b)->name == ln; };
+		// `let w = @l` (a reference to the variable): w is another name of l, so every mention of w counts as a mention of l (a name declared twice is refused)
+		std::set<std::string> aliasN{ln};
+		{
+			int declsA = 0;
+			visitStmts(cur->f->body, [&](Stmt *st) {
+				if (st->type != StmtType::LET) return;
+				auto *ls = static_cast<LetStmt *>(st);
+				if (ls->name == ln) declsA++;
+				Expr *v = ls->value;
+				if (v && v->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(v)->mode == CopyMode::REF && static_cast<OwnershipExpr *>(v)->expr->type == ExprType::VAR && static_cast<VarExpr *>(static_cast<OwnershipExpr *>(v)->expr)->name == ln && !isDict) { aliasN.insert(ls->name); okU.insert(static_cast<OwnershipExpr *>(v)->expr); }
+			}, [](Expr *) {});
+			for (auto &n : aliasN) if (n != ln) {
+				int d = 0;
+				visitStmts(cur->f->body, [&](Stmt *st) {
+					if (st->type == StmtType::LET && static_cast<LetStmt *>(st)->name == n) d++;
+					else if (st->type == StmtType::MULTI_LET) { for (auto &m : static_cast<MultiLetStmt *>(st)->names) if (m == n) d++; }
+					else if (st->type == StmtType::FOR_EACH) { for (auto &m : static_cast<ForEachStmt *>(st)->loopVars) if (m == n) d++; }
+				}, [](Expr *) {});
+				for (auto &p : cur->f->params) if (p.name == n) d++;
+				if (d != 1) bad = true;
+			}
+			if (declsA != 1) aliasN = {ln};
+		}
+		auto isL = [&](Expr *b) { return b && b->type == ExprType::VAR && aliasN.count(static_cast<VarExpr *>(b)->name); };
 		visitStmts(cur->f->body, [&](Stmt *st) {
 			if (st->type == StmtType::FUNC) bad = true;
 			if (st->type == StmtType::FOR_EACH) { // S24: `for @v in l` whose body can kill the elements of l: the loop's references are ERefs of l's counter
