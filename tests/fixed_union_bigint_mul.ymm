@@ -1,0 +1,14 @@
+#mode=strict
+~ a `uint8 | bigint` product past 127 bits is the exact BigInt (it used to build a marker value)
+define function main() -> None: {
+   let const a: uint8 | bigint = 255
+   let x: uint8 | bigint = a
+   for i in range(7) do: { x = x * a }
+   println(x)
+   let y: uint8 | bigint = x * x
+   println(y)
+   let z: uint8 | bigint = y * y
+   println(z)
+   let const w: uint8 | bigint = x * x * x
+   println(w)
+}
