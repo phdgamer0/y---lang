@@ -663,8 +663,11 @@ TypeP StrictTc::superCall(MethodCallExpr *m) {
 		return tInvalid();
 	}
 	m->object->sty = tAny("super");
-	for (auto &p : fn.cls->parents) {
-		auto *ms = findMethods(p, m->method);
+	std::vector<std::string> tail = mro(fn.cls->name); // the VM's super(): the next class after this one in the MRO of the object's class (the static class stands in for it)
+	tail.erase(tail.begin());
+	for (auto &p : tail) {
+		ClassData *own = findClass(p);
+		auto *ms = own && own->methods.count(m->method) ? &own->methods[m->method] : nullptr;
 		if (ms) {
 			std::vector<std::shared_ptr<FuncInfo>> cands = *ms;
 			TypeP r = userCallArgs(*this, m, m->args, cands, "'super()." + m->method + "'", Resolved::SuperCall, nullptr);

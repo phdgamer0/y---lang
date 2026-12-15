@@ -1,7 +1,7 @@
 #mode=strict
 define class A: { #public: #protected: #private: }
 define class B: { #public: #protected: #private: }
-define class C: inherits A, B: { #public: #protected: #private: }
+define class C: { #public: #protected: #private: }
 define class Color: inherits Enum: {
    #public:
       let RED
