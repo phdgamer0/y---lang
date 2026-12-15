@@ -1,0 +1,72 @@
+#mode=strict
+let G: bytes := bytes([1, 2, 3])
+define class Buf: {
+   #public:
+      define function __construct__(init: bytes) -> object: {
+         let self.data : bytes = init
+      }
+      define function add(v: uint8) -> None: {
+         self.data.append(v)
+         self.data[0] = v
+      }
+   #private:
+   #protected:
+}
+define function bump(@target: bytes) -> None: {
+   target[0] = uint8(200)
+   target.append(uint8(1))
+}
+define function bumpCopy(t: bytes) -> bytes: {
+   t[0] = uint8(99)
+   return t
+}
+define function total(const data: bytes) -> int: {
+   let s := 0
+   for const x in data do: { s += int(x) }
+   return s
+}
+define function main() -> None: {
+   let b := bytes([5, 6, 7, 8])
+   let c := b
+   c[1] = 60
+   println(b, c)
+   let r := @b
+   r[2] = 70
+   println(b, r)
+   bump(b)
+   println(b)
+   let const d := bumpCopy(b)
+   println(b, d)
+   G[0] = 10
+   G.extend(bytes([4, 5]))
+   G.insert(1, uint8(9))
+   println(G)
+   let const pv := G.pop()
+   G.remove(uint8(9))
+   println(pv, G)
+   G.reverse()
+   G.sort()
+   println(G, total(G))
+   G[1:3] = bytes([1, 1, 1])
+   println(G)
+   G[0:1] = bytes([7, 7])
+   println(G)
+   G[0] += 1
+   println(G)
+   let q := Buf(b)
+   q.add(uint8(42))
+   println(q.data, b)
+   if b: { println("non-empty") }
+   G.clear()
+   if not G: { println("empty") }
+   println(uint8(7) is in b, bytes([70]) is in b, 3 is in b)
+   try: { b[10] = uint8(1) } catch IndexError as e do: { println(e.message) }
+   try: { b[0] += 100 } catch OverflowError as e do: { println(e.message) }
+   try: { b[0:2:2] = bytes([1]) } catch ValueError as e do: { println(e.message) }
+   try: { b.pop(99) } catch IndexError as e do: { println(e.message) }
+   let l := b"hi\x00"
+   l[0] = 72
+   println(l)
+   for const x in b do: { if length(b) < 8: { b.append(uint8(0)) } }
+   println(b)
+}
