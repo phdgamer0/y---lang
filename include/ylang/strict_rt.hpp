@@ -1235,6 +1235,7 @@ template <class K, class V> inline std::string fmt_d(const Dict<K, V> &d) {
 	for (auto &kv : d) { if (!first) r += ", "; first = false; r += dfmt(kv.first) + " : " + dfmt(kv.second); }
 	return r + "}";
 }
+template <class K, class V> inline std::string dfmt(const std::shared_ptr<Dict<K, V>> &p) { return fmt_d(*p); } // a dict held by a dict
 template <class... T> inline std::string dfmt(const std::tuple<T...> &t) { // a tuple prints (a, b); one element (a,)
 	std::string r = "(";
 	size_t i = 0;

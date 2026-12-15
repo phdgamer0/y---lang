@@ -1,0 +1,43 @@
+#mode=strict
+define function total(const d: dict[str, int]) -> int: {
+   let t : int = 0
+   for k, v in d do: { t += v }
+   return t
+}
+define function bump(d: dict[str, int]) -> None: {
+   d["bumped"] = 1
+   d["n"] += 1
+}
+define function main() -> None: {
+   let nested : dict[str, dict[str, int]] = {"x": {"n": 1}, "y": {}}
+   println(nested)
+   nested["x"]["n"] = 5
+   nested["y"]["z"] = 7
+   nested["z"] = {"q": 1, "r": 2}
+   println(nested, nested["x"]["n"], nested["z"])
+   for k, @inner in nested do: inner["n"] = 10
+   println(nested)
+   let copy : dict[str, int] = nested["z"]
+   copy["q"] = 99
+   println(nested["z"], copy)
+   let deep : dict[str, dict[str, int]] = $nested
+   deep["z"]["q"] = -1
+   println(nested["z"]["q"], deep["z"]["q"])
+   println(total(nested["z"]), length(nested), "x" is in nested)
+   println(nested["x"].keys(), nested["z"].values())
+   nested["x"].clear()
+   println(nested["x"])
+   let counts : dict[int, dict[int, int]] = {1: {2: 3}}
+   counts[1][4] = 5
+   println(counts, counts[1][2] + counts[1][4])
+   try: { println(nested["nope"]["a"]) } catch KeyError as e do: { println(e.message) }
+   try: { nested["x"]["w"] = nested["z"]["w"] } catch KeyError as e2 do: { println(e2.message) }
+   bump(nested["z"])
+   println(nested["z"])
+   for k, v in nested do: { v["loop"] = 0 }
+   println(nested["z"])
+   let const fresh : dict[str, int] = {"a": 1}
+   let box : dict[str, dict[str, int]] = {}
+   box["fresh"] = {"a": 2}
+   println(box, fresh)
+}

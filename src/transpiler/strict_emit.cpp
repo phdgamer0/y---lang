@@ -76,6 +76,10 @@ bool builtinErrType(const std::string &n) {
 // a dict value that is a list of ints, floats, bools or strings is held as a shared cell (std::shared_ptr to the vector): `d[k].append(x)` changes the list the dict holds,
 // `let l: list[int] = d[k]` and a list argument copy it, a list literal or a store into a dict keeps the very list (probed: docs/strict-mode-log-s11.md)
 bool dictCell(TypeP vt) {
+	if (vt && vt->k == TK::Dict && vt->args.size() == 2) { // LT-B5: a dict of dicts: the inner dict (int / str keys, scalar values) is a shared cell too
+		TK k = vt->args[0]->k, v = vt->args[1]->k;
+		return (k == TK::Int || k == TK::Str) && (v == TK::Int || v == TK::Float || v == TK::Bool || v == TK::Str);
+	}
 	if (!vt || vt->k != TK::List || vt->args.size() != 1) return false;
 	TK e = vt->args[0]->k;
 	return e == TK::Int || e == TK::Float || e == TK::Bool || e == TK::Str;
@@ -4319,7 +4323,10 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 				return;
 			}
 			if (base.k == K::D) { // key first, then the old value (compound), then the right-hand side, then the store: probed in docs/strict-mode-log-s7.md
-				if (ix->base->type != ExprType::VAR) unsup("store into a dict that is not a variable", a->line, a->col);
+				if (ix->base->type != ExprType::VAR) {
+					auto *ib = ix->base->type == ExprType::INDEX ? static_cast<IndexExpr *>(ix->base) : nullptr; // LT-B5: `d[a][b] = v` of a dict of dicts: the inner dict is the cell `(*ys::dat(d, a))`
+					if (!(ib && ib->base->type == ExprType::VAR && ib->base->sty && kindOf(ib->base->sty) == K::D && dictCell(ib->base->sty->args[1]))) unsup("store into a dict that is not a variable", a->line, a->col);
+				}
 				TypeP kt = base.ty->args[0], vt = base.ty->args[1];
 				K kk = kindOf(kt), vk = kindOf(vt);
 				Em idx = ex(ix->index);
@@ -4329,7 +4336,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 				std::string key = tmp(), val = tmp();
 				out += I + "{\n" + I + "    " + cppT(kt) + " " + key + " = " + conv(idx, kk, ksk, ix->line, ix->col) + ";\n";
 				if (dictCell(vt)) {
-					if (a->op != TokenType::ASSIGN || !(a->value->type == ExprType::LIST || a->value->type == ExprType::COMPREHENSION)) unsup("store into a dict of lists that is not a fresh list (the VM shares the list)", a->line, a->col);
+					if (a->op != TokenType::ASSIGN || !(a->value->type == ExprType::LIST || a->value->type == ExprType::DICT || a->value->type == ExprType::COMPREHENSION)) unsup("store into a dict of lists or dicts that is not a fresh list or dict (the VM shares it)", a->line, a->col);
 					out += I + "    std::shared_ptr<" + cppT(vt) + "> " + val + " = ys::mkc<" + cppT(vt) + ">(" + convE(a->value, vk, vsk, vt) + ");\n";
 				} else if (a->op == TokenType::ASSIGN) {
 					out += I + "    " + cppT(vt) + " " + val + " = " + convE(a->value, vk, vsk, vt) + ";\n";
@@ -5062,7 +5069,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			if ((k.big && !safeInt(kv.first)) || (v.big && !safeInt(kv.second))) unsup("dict literal with an int expression that can overflow (the VM words the error as a dict type mismatch)", e->line, e->col);
 			std::string tk = r + "k" + std::to_string(n), tv = r + "v" + std::to_string(n);
 			if (dictCell(e->sty->args[1])) {
-				if (!(kv.second->type == ExprType::LIST || kv.second->type == ExprType::COMPREHENSION)) unsup("dict literal whose list value is not a fresh list (the VM shares the list)", e->line, e->col);
+				if (!(kv.second->type == ExprType::LIST || kv.second->type == ExprType::DICT || kv.second->type == ExprType::COMPREHENSION)) unsup("dict literal whose list or dict value is not a fresh list or dict (the VM shares it)", e->line, e->col);
 				s += " " + cppT(e->sty->args[0]) + " " + tk + " = " + conv(k, kk, sk, kv.first->line, kv.first->col) + "; std::shared_ptr<" + cppT(e->sty->args[1]) + "> " + tv + " = ys::mkc<" + cppT(e->sty->args[1]) + ">(" + conv(v, vk, sk, kv.second->line, kv.second->col, e->sty->args[1]) + ");";
 			} else
 			s += " " + cppT(e->sty->args[0]) + " " + tk + " = " + conv(k, kk, sk, kv.first->line, kv.first->col) + "; " + cppT(e->sty->args[1]) + " " + tv + " = " + conv(v, vk, sk, kv.second->line, kv.second->col, e->sty->args[1]) + ";";
