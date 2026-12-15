@@ -1733,7 +1733,7 @@ book/ch06/a08_tuple_in.ymm	strict	no	method on this type at 5:13
 book/ch06/a09_length.ymm	strict	yes	
 book/ch06/b01_index.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of list[int].get() takes (int, str) on a list[int] (the original catches an error and prints it)
 book/ch06/b02_assign.ymm	strict	yes	
-book/ch06/b03_mutators.ymm	strict	no	argument of this type for a library call at 19:5
+book/ch06/b03_mutators.ymm	strict	yes	
 book/ch06/b04_extend_errors.ymm	failed	no	checker: error[S0028 overload-resolution]: no signature of list[int].extend() takes (int) on a list[int]
 book/ch06/b05_pop_remove_errors.ymm	strict	yes	
 book/ch06/b06_same_list.ymm	strict	yes	
