@@ -5842,7 +5842,8 @@ Em Emitter::binExpr(BinExpr *b) {
 		return Em{condOf(b), K::B};
 	}
 	Em L = ex(b->left), R = ex(b->right);
-	Em res = binary(b->op, L, R, effectful(b->left), effectful(b->right), b->right, b->left, b->line, b->col, b->left->sty, b->right->sty);
+	const TokenType bop = b->op == TokenType::XOR && b->bar && L.k == K::SE && R.k == K::SE ? TokenType::BITWISE_XOR : b->op; // `u ^ v` on two sets: symmetric difference
+	Em res = binary(bop, L, R, effectful(b->left), effectful(b->right), b->right, b->left, b->line, b->col, b->left->sty, b->right->sty);
 	if (res.k == K::RG && !res.ty && b->sty && kindOf(b->sty) != K::RG) return fromV(res.c, b->sty, b->line, b->col); // an operator on a widening union whose result the checker knows
 	if (res.k == K::RG && !res.ty) res.ty = b->sty;
 	if (res.k == K::NM && b->sty && kindOf(b->sty) != K::NM) { // the checker knows the result is an int or a float

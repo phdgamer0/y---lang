@@ -207,8 +207,11 @@ __attribute__((noinline)) static Value setBarJoin(bool isOr, const Value &a, con
 	const std::function<void(std::string, std::vector<std::string>, std::shared_ptr<Env>)> &ir) {
 	const Value &da = a.type == ValueType::REFERENCE && a.get_ptr_safe() ? *a.get_ptr_safe() : a;
 	const Value &db = b.type == ValueType::REFERENCE && b.get_ptr_safe() ? *b.get_ptr_safe() : b;
-	if (da.type == ValueType::SET && db.type == ValueType::SET)
+	if (da.type == ValueType::SET) {
+		if (db.type != ValueType::SET)
+			throw TypeError(string("a set ") + (isOr ? "| " : "& ") + "needs a set on the right, got " + string(typeName(db.type)) + " (use `" + (isOr ? "or" : "and") + "` for a logical test)", line, col);
 		return EvaluateConstBinary(isOr ? TokenType::BITWISE_OR : TokenType::BITWISE_AND, da, db);
+	}
 	return truthyOf(a, line, col, g, mr, ir) == isOr ? a : b;
 }
 
@@ -502,7 +505,7 @@ void VM::run(Chunk &chunk) {
 		// quickened instructions (same order as the OpCode enum)
 		&&TARGET_OP_Q_GET2, &&TARGET_OP_Q_LL_BIN, &&TARGET_OP_Q_LK_BIN, &&TARGET_OP_Q_LL_CMPJ, &&TARGET_OP_Q_LK_CMPJ, &&TARGET_OP_Q_CMPJ,
 		&&TARGET_OP_Q_BIN_SC_SLP, &&TARGET_OP_Q_BIN_SC_CT_SLP, &&TARGET_OP_Q_SC_SLP, &&TARGET_OP_Q_SC_CT_SLP, &&TARGET_OP_Q_POP_LOOP, &&TARGET_OP_Q_GETVAR_CALL,
-		&&TARGET_OP_JUMP_SET_OR, &&TARGET_OP_JUMP_SET_AND, &&TARGET_OP_SET_OR, &&TARGET_OP_SET_AND};
+		&&TARGET_OP_JUMP_SET_OR, &&TARGET_OP_JUMP_SET_AND, &&TARGET_OP_SET_OR, &&TARGET_OP_SET_AND, &&TARGET_OP_SET_XOR};
 #endif
 	auto binaryDunderSlow = [&](Value a, Value b, const string &leftOp, const string &rightOp, int line, int col) -> bool {
 		if (a.type == ValueType::INSTANCE) {
@@ -4278,6 +4281,27 @@ void VM::run(Chunk &chunk) {
 						Value b = pop();
 						Value a = pop();
 						stack.push_back(setBarJoin(false, a, b, line, col, globals, methodResolver, importResolver));
+					}
+					DISPATCH();
+				}
+				OP(OP_SET_XOR) : {
+					{
+						Value b = pop();
+						Value a = pop();
+						const Value &da = a.type == ValueType::REFERENCE && a.get_ptr_safe() ? *a.get_ptr_safe() : a;
+						const Value &db = b.type == ValueType::REFERENCE && b.get_ptr_safe() ? *b.get_ptr_safe() : b;
+						if (da.type == ValueType::SET) {
+							if (db.type != ValueType::SET)
+								throw TypeError(string("a set ^ needs a set on the right, got ") + string(typeName(db.type)) + " (use `xor` for a logical test)", line, col);
+							stack.push_back(EvaluateConstBinary(TokenType::BITWISE_XOR, da, db));
+							DISPATCH();
+						}
+						if (invokeBinaryDunder(a, b, "__xor__", "__r_xor__", line, col)) {
+							a = Value::NoType();
+							b = Value::NoType();
+							DISPATCH();
+						}
+						stack.push_back(Value::Bool(truthyOf(a, line, col, globals, methodResolver, importResolver) != truthyOf(b, line, col, globals, methodResolver, importResolver)));
 					}
 					DISPATCH();
 				}

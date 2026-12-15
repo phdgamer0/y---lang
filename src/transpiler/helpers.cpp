@@ -423,7 +423,7 @@ std::string compoundCall(TokenType op, const std::string &cur, const std::string
 			return std::string("__y_iop(OpCode::") + r.iop + ", TokenType::" + r.plain + ", " + cur + ", " + val + ")";
 	// &= |= ^=: the right side is only evaluated when the left one's truthiness asks for it (as the VM compiles them)
 	if (op == TokenType::XOR_EQ)
-		return "__y_binop(TokenType::XOR, " + cur + ", " + val + ")";
+		return "__y_set_xor(std::array<Value, 2>{__y_val(" + cur + "), __y_val(" + val + ")})";
 	if (op == TokenType::AND_EQ || op == TokenType::OR_EQ)
 		return barOpCode(op == TokenType::OR_EQ, cur, val);
 	return "";

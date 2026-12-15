@@ -1037,13 +1037,24 @@ TypeP StrictTc::binaryTypes(TokenType op, TypeP L, TypeP R, BinExpr *node, bool 
 	switch (op) {
 	case TokenType::AND:
 	case TokenType::OR: {
+		const bool barOp = (node && node->bar) || inplace;
+		if (barOp && L->k == TK::Set && R->k != TK::Set)
+			return bad("a set on the left of `|` / `&` needs a set on the right (TypeError at run time); use `or` / `and` for a logical test");
 		if (L == R)
 			return L;
-		if (node && node->bar && L->k == TK::Set && R->k == TK::Set && !L->args.empty() && !R->args.empty())
+		if (barOp && L->k == TK::Set && R->k == TK::Set && !L->args.empty() && !R->args.empty())
 			return tSet(tUnion({L->args[0], R->args[0]})); // `|` / `&` of two sets: a new set (union / intersection)
 		return tUnion({L, R});
 	}
 	case TokenType::XOR:
+		if (((node && node->bar) || inplace) && L->k == TK::Set) { // `^` of two sets: symmetric difference
+			if (R->k != TK::Set)
+				return bad("a set on the left of `^` needs a set on the right (TypeError at run time); use `xor` for a logical test");
+			if (L == R || L->args.empty() || R->args.empty())
+				return L;
+			return tSet(tUnion({L->args[0], R->args[0]}));
+		}
+		[[fallthrough]];
 	case TokenType::NAND:
 	case TokenType::NOR:
 	case TokenType::NXOR:

@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   let const u : set[int] = {1, 2, 3}
+   println(u | 5)
+   println(u ^ true)
+   println(5 | u)
+}

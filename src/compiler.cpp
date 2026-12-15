@@ -1587,7 +1587,7 @@ void ByteCodeCompiler::compileCompoundLogical(TokenType op, Expr *value, int lin
 		pushTemp();
 		compile(value);
 		popTemps(1);
-		emitByte(OpCode::OP_XOR, line, col);
+		emitByte(OpCode::OP_SET_XOR, line, col);
 	}
 }
 
@@ -2980,7 +2980,7 @@ void ByteCodeCompiler::compileBinary(BinExpr *b) {
 			break;
 			// Logical (non-short-circuiting)
 		case TokenType::XOR:
-			emitByte(OpCode::OP_XOR, b->line, b->col);
+			emitByte(b->bar ? OpCode::OP_SET_XOR : OpCode::OP_XOR, b->line, b->col);
 			break;
 		case TokenType::NXOR:
 			emitByte(OpCode::OP_NXOR, b->line, b->col);

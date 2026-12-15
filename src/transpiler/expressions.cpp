@@ -1035,6 +1035,8 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 			return std::string("Value::Bool(") + (neg ? "!" : "") + "__y_is(__y_val(" + left + "), __y_val(" + right + ")))";
 		}
 		case TokenType::XOR: // no short circuit: both sides are evaluated, left first (a braced list is evaluated in order)
+			if (bin->bar)
+				return "__y_set_xor(std::array<Value, 2>{__y_val(" + left + "), __y_val(" + right + ")})";
 			return "__y_logic(0, std::array<Value, 2>{__y_val(" + left + "), __y_val(" + right + ")})";
 		case TokenType::NXOR:
 			return "__y_logic(1, std::array<Value, 2>{__y_val(" + left + "), __y_val(" + right + ")})";
@@ -1317,8 +1319,8 @@ std::string CppTranspiler::transpileCond(Expr *e) {
 std::string barOpCode(bool isOr, const std::string &left, const std::string &right) {
 	// the VM: a set on the left evaluates the right side too and needs a set there for union / intersection; any other left value short-circuits
 	const std::string neg = isOr ? "" : "!";
-	return "([&]() -> Value { Value _l = __y_val(" + left + "); if (_l.type != ValueType::SET) { if (" + neg + "__y_is_truthy(_l)) return _l; return __y_val(" + right + "); } Value _r = __y_val(" + right + "); if (_r.type == ValueType::SET) return __y_binop(TokenType::" +
-		(isOr ? "BITWISE_OR" : "BITWISE_AND") + ", _l, _r); return " + (isOr ? "__y_is_truthy(_l) ? _l : _r" : "__y_is_truthy(_l) ? _r : _l") + "; })()";
+	return "([&]() -> Value { Value _l = __y_val(" + left + "); if (_l.type != ValueType::SET) { if (" + neg + "__y_is_truthy(_l)) return _l; return __y_val(" + right + "); } Value _r = __y_val(" + right + "); if (_r.type != ValueType::SET) __y_set_bar_fail(\"" + std::string(isOr ? "|" : "&") + "\", _r); return __y_binop(TokenType::" +
+		(isOr ? "BITWISE_OR" : "BITWISE_AND") + ", _l, _r); })()";
 }
 bool wantsPosExpr(Expr *e) {
 	if (e->type == ExprType::CALL || e->type == ExprType::METHOD_CALL)

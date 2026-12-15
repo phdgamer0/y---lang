@@ -494,6 +494,7 @@ Expr *Parser::parseAnd() {
 Expr *Parser::parseBitwiseOr() {
 		Expr *left = parseBitwiseXor();
 		while (peek().type == TokenType::BITWISE_OR) {
+			static_cast<BinExpr *>(left)->bar = opToken.value == "^";
 			Token opToken = advance();
 			Expr *right = parseBitwiseXor();
 			left = setPos(new BinExpr(left, right, opToken.type), opToken);

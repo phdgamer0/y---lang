@@ -1,0 +1,14 @@
+~ `u ^ v` on two sets is the symmetric difference; a set on the left of `|` `&` `^` with a non-set right is a TypeError (owner ruling 2026-12-15); `^` is `xor` for anything else
+define function main(): {
+   let const u = {1, 2, 3}
+   let const v = {2, 3, 4}
+   println(sorted(list(u ^ v)), sorted(list(u ^^ v)), 5 ^ 0, 1 xor 1, 3 ^ 3)
+   let w = {9}
+   w ^= u
+   println(sorted(list(w)))
+   try: { println(u | 5) } catch TypeError as e do: { println(e.message) }
+   try: { println(u & 0) } catch TypeError as e do: { println(e.message) }
+   try: { println(u ^ 1) } catch TypeError as e do: { println(e.message) }
+   try: { w |= 1 } catch TypeError as e do: { println(e.message) }
+   println(5 | u, 0 & u, 1 ^ u)
+}

@@ -12,7 +12,7 @@ OpCode mnemonicToOp(const std::string &mn) {
 		std::unordered_map<std::string, OpCode> t;
 		for (int i = 0; i <= (int)OpCode::OP_BIND_ALIAS; i++)
 			t[opToMnemonic((OpCode)i)] = (OpCode)i;
-		for (int i = (int)OpCode::OP_JUMP_SET_OR; i <= (int)OpCode::OP_SET_AND; i++)
+		for (int i = (int)OpCode::OP_JUMP_SET_OR; i <= (int)OpCode::OP_SET_XOR; i++)
 			t[opToMnemonic((OpCode)i)] = (OpCode)i;
 		return t;
 	}();
@@ -918,7 +918,7 @@ static void checkFlow(Chunk *c, int initDepth) {
 		case OpCode::OP_GTE: case OpCode::OP_COLON: case OpCode::OP_STRICT_NEQ: case OpCode::OP_XOR: case OpCode::OP_IS:
 		case OpCode::OP_IS_NOT: case OpCode::OP_STRICT_EQ: case OpCode::OP_IS_IN: case OpCode::OP_IS_NOT_IN:
 		case OpCode::OP_NXOR: case OpCode::OP_NAND: case OpCode::OP_NOR: case OpCode::OP_BITWISE_AND:
-		case OpCode::OP_SET_OR: case OpCode::OP_SET_AND: case OpCode::OP_BITWISE_OR: case OpCode::OP_BITWISE_XOR: case OpCode::OP_BITWISE_SHL: case OpCode::OP_BITWISE_SHR:
+		case OpCode::OP_SET_OR: case OpCode::OP_SET_AND: case OpCode::OP_SET_XOR: case OpCode::OP_BITWISE_OR: case OpCode::OP_BITWISE_XOR: case OpCode::OP_BITWISE_SHL: case OpCode::OP_BITWISE_SHR:
 		case OpCode::OP_REF_INDEX: case OpCode::OP_GET_INDEX: case OpCode::OP_INC_INDEX: case OpCode::OP_SET_PROPERTY:
 			pops = 2;
 			pushes = 1;
@@ -1081,7 +1081,7 @@ static void verifyOne(Chunk *c, std::vector<Chunk *> &seen, int depth, int initD
 	if (c->lines.size() != code.size() || c->columns.size() != code.size())
 		throw std::runtime_error("corrupt bytecode: line table does not match the code");
 	for (size_t i = 0; i < code.size();) {
-		if ((code[i] > (uint8_t)OpCode::OP_BIND_ALIAS && code[i] < (uint8_t)OpCode::OP_JUMP_SET_OR) || code[i] > (uint8_t)OpCode::OP_SET_AND)
+		if ((code[i] > (uint8_t)OpCode::OP_BIND_ALIAS && code[i] < (uint8_t)OpCode::OP_JUMP_SET_OR) || code[i] > (uint8_t)OpCode::OP_SET_XOR)
 			bad(i, "unknown instruction " + std::to_string((int)code[i]));
 		OpCode op = (OpCode)code[i];
 		size_t n = operandBytes(code, i);
