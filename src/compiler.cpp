@@ -2479,7 +2479,7 @@ void ByteCodeCompiler::compile(Expr *e) {
 				chunk->write((uint8_t)arg, v->line, v->col);
 			} else {
 				if (isCompileOnly && interp) {
-					if (!interp->env->exists(v->name) && knownGlobals.find(v->name) == knownGlobals.end()) {
+					if (!nestedAlias.count(v->name) && !interp->env->exists(v->name) && knownGlobals.find(v->name) == knownGlobals.end()) {
 						std::vector<string> names;
 						for (auto &kv : knownGlobals)
 							names.push_back(kv.first);
