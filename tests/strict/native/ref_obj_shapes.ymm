@@ -1,0 +1,62 @@
+#mode=strict
+define function setit(x: int) -> None: { x = 5 }
+define function dead_read() -> None: {
+   let l: list[int] = [1, 2, 3]
+   let q: int = @l[2]
+   println(q + 1)
+   l.pop()
+   try: { println(q * 2) } catch ReferenceError as e do: { println("dead in arithmetic") }
+   try: { setit(q) } catch ReferenceError as e do: { println("dead as argument") }
+   try: { if q > 0: { println("positive") } } catch ReferenceError as e do: { println("dead in a condition") }
+}
+define function whole_alias() -> None: {
+   let l: list[int] = [1, 2, 3]
+   let whole: list[int] = @l
+   let first: int = @l[0]
+   whole.append(4)
+   println(l, whole, first)
+   l = [100, 200]
+   println(whole)
+   try: { println(first) } catch ReferenceError as e do: { println("first died when l was replaced") }
+   println(l is whole, l === whole)
+}
+define function iter_then_ref() -> None: {
+   let l: list[int] = [1, 2]
+   for @v in l do: { v = v * 10 }
+   let r: int = @l[0]
+   r = r + 1
+   println(l)
+}
+define function user_call() -> None: {
+   let l: list[int] = [1]
+   let q: int = @l[0]
+   setit(q)
+   println(l, q)
+}
+define function identity() -> None: {
+   let a: list[int] = [1, 2]
+   let b: list[int] = a
+   let c: list[int] = $a
+   let d: list[int] = @a
+   println(a is b, a is c, a is d, a is not c)
+   println([1] is [1], [1] is not [1])
+   println(1 is 1, 1 is 1.0, "ab" is "ab", None is None, true is 1)
+   let x: int = 1
+   let r: int = @x
+   println(r is x, r === x)
+}
+define function nested() -> None: {
+   let l: list[list[int]] = [[1, 2], [3]]
+   let r: list[int] = @l[0]
+   let c: list[list[int]] = $l
+   r.append(9)
+   println(l, c)
+}
+define function main() -> None: {
+   dead_read()
+   whole_alias()
+   iter_then_ref()
+   user_call()
+   identity()
+   nested()
+}

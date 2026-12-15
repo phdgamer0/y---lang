@@ -3266,7 +3266,10 @@ public:
 				if (isL(static_cast<BinExpr *>(x)->right)) okU.insert(static_cast<BinExpr *>(x)->right);
 			}
 			if (x->type == ExprType::INDEX && isL(static_cast<IndexExpr *>(x)->base) && !bumpU.count(static_cast<IndexExpr *>(x)->base)) okU.insert(static_cast<IndexExpr *>(x)->base);
-			else if (x->type == ExprType::CALL) {
+			else if (x->type == ExprType::BINARY && (static_cast<BinExpr *>(x)->op == TokenType::IS || static_cast<BinExpr *>(x)->op == TokenType::IS_NOT || static_cast<BinExpr *>(x)->op == TokenType::STRICT_EQ || static_cast<BinExpr *>(x)->op == TokenType::STRICT_NEQ || static_cast<BinExpr *>(x)->op == TokenType::EQ || static_cast<BinExpr *>(x)->op == TokenType::NEQ) && static_cast<BinExpr *>(x)->left) { // `a is b`, `a === b`, `a == b` only read both lists
+				okU.insert(static_cast<BinExpr *>(x)->left);
+				okU.insert(static_cast<BinExpr *>(x)->right);
+			} else if (x->type == ExprType::CALL) {
 				auto *c = static_cast<CallExpr *>(x);
 				if (!c->callee && (c->name == "println" || c->name == "print" || c->name == "length")) for (auto *a : c->args) okU.insert(a);
 			} else if (x->type == ExprType::METHOD_CALL) {
@@ -3506,6 +3509,7 @@ public:
 			}
 		}, [&](Expr *x) {
 			if (x->type == ExprType::INDEX && static_cast<IndexExpr *>(x)->base->type == ExprType::VAR) okUse.insert(static_cast<IndexExpr *>(x)->base);
+			else if (x->type == ExprType::BINARY && (static_cast<BinExpr *>(x)->op == TokenType::IS || static_cast<BinExpr *>(x)->op == TokenType::IS_NOT || static_cast<BinExpr *>(x)->op == TokenType::STRICT_EQ || static_cast<BinExpr *>(x)->op == TokenType::STRICT_NEQ || static_cast<BinExpr *>(x)->op == TokenType::EQ || static_cast<BinExpr *>(x)->op == TokenType::NEQ) && static_cast<BinExpr *>(x)->left) { okUse.insert(static_cast<BinExpr *>(x)->left); okUse.insert(static_cast<BinExpr *>(x)->right); }
 			else if (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::DEEP && static_cast<OwnershipExpr *>(x)->expr->type == ExprType::VAR) okUse.insert(static_cast<OwnershipExpr *>(x)->expr); // `$l` copies, it does not change l
 			else if (x->type == ExprType::CALL) {
 				auto *c = static_cast<CallExpr *>(x);

@@ -1,0 +1,11 @@
+42 42 10003
+any pop kills the element references of the list
+dead after clear
+dead write after clear
+a clear never revives a reference 10000
+last died in the loop 6
+replaced list kills the element reference
+[9, 8] true
+[9, 8, 7]
+Program finished successfully in X seconds with code 0
+rc=0
