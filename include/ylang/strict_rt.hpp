@@ -134,13 +134,12 @@ void flush();
 extern long max_depth; // 20,000 unless YMM_MAX_DEPTH says otherwise (read at start-up)
 extern long depth; // starts at 1: the VM counts the frame of the script itself
 extern char *stack_floor; // the lowest address the program may use (set when the body starts)
+extern long soft_depth; // min(max_depth, 20000): the one compare of every call; past it the real limit and the stack address are checked
 // a limit above the default (`--max-depth`, YMM_MAX_DEPTH) can need more stack than the program has: past 20,000 nested calls the address of the frame is checked too
-inline void stack_check() { if (__builtin_expect((char *)__builtin_frame_address(0) < stack_floor, 0)) raise_recursion(); }
 struct Frame {
 	Frame() {
-		if (__builtin_expect(depth >= max_depth, 0)) raise_recursion();
+		if (__builtin_expect(depth >= soft_depth, 0) && (depth >= max_depth || (char *)__builtin_frame_address(0) < stack_floor)) raise_recursion();
 		++depth;
-		if (__builtin_expect(depth > 20000, 0)) stack_check();
 	}
 	~Frame() { --depth; }
 };

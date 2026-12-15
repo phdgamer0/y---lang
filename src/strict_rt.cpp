@@ -27,6 +27,7 @@ extern "C" const int YS_RC_MARKER = 0;
 namespace ys {
 long max_depth = [] { const char *e = std::getenv("YMM_MAX_DEPTH"); long n = e ? std::atol(e) : 0; return n >= 100 && n <= 5000000 ? n : 20000L; }(); // the VM accepts 100 .. 5,000,000 and keeps 20,000 for anything else
 char *stack_floor = nullptr;
+long soft_depth = max_depth < 20000 ? max_depth : 20000L;
 long depth = 1;
 static std::string gScript = "program.ymm";
 
