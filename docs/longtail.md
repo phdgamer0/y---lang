@@ -164,3 +164,10 @@ Perf (`perf stat -e instructions:u`, VM, vs a 70ccf56 build made for this): fib_
 * **5 `__traverse__`**, **6 `__ref__`**: unchanged.
 * **7b dict of dict with inner lists**: unchanged (`K::D` values as cells).
 * Containers of `bytes` (see 1), fields / containers of `T | bigint`.
+
+## Checks (batch 3)
+All on `build/release/ymm` built from the final sources (docs-only edits after the build):
+`scripts/checks_for_change.sh 26c1002` (native + strict tests): tests/strict/run.sh 205/205; tests/strict/native/run.sh all pass; strict_native_all only the known skips (31 stdin, 2 non-deterministic, 2 timeout);
+5 fuzz modes x 60: 0 differences. `bash tests/run.sh build/release/ymm`: 314/314. Manifest regenerated with `scripts/strict_manifest_native.py`: 3870 rows, changed 0, native 2,083 of 2,306 (unchanged: no manifest row needed
+these features); `strict_examples_check.py -j 4 --all`: 3870 rows checked, 0 verification failures. ASan/UBSan (`strict_sanitize.py`) on bytes_store, bytes_capture, bytes_flow, wide_union, sort_lists_cmp: clean.
+Perf (`perf stat -e instructions:u`, VM, vs a 26c1002 build): fib_untyped 3.98503e9 vs 3.99209e9, loop_sum_untyped 3.54600e9 vs 3.54600e9, n_queens 3.74937e9 vs 3.75407e9 (no VM source touched; no change).
