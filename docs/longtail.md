@@ -120,3 +120,11 @@ Perf (`perf stat -e instructions:u`, VM, vs the main checkout's binary): fib_unt
 
 * `extend` with a list of lists: native copies the inner lists, the VM shares them (the VM's objects are the same ones after `a.extend(b)`).
 * `upper()` / `lower()` on a string that is not valid UTF-8: native and VM can differ (noted by the audit, not re-probed here).
+
+## Checks (batch 2)
+All on `build/release/ymm` built from the final sources (the only later edits are four `.reason` files):
+`scripts/checks_for_change.sh 70ccf56` (native + strict-tests change only): tests/strict/run.sh 205/205 (re-run after fixing the `.reason` prefix of the four new refused tests; the first run had those 4 failing),
+tests/strict/native/run.sh all pass, strict_native_all: only the known skips (stdin, non-deterministic VM, VM timeout), 5 fuzz modes x 60: 0 differences. VM and old-transpiler suites and the corpus are not selected (no VM or old-backend change).
+Manifest regenerated with `scripts/strict_manifest_native.py`: 2,083 of 2,306 native (was 2,077); `strict_examples_check.py -j 4 --all` re-run after it: 3870 rows, 1 failure, `book/ch01/lap4` (it fails the same on a 70ccf56 build: it prints a timing / reads args).
+Unlocked rows: `ch07/dict_update_nested`, `ch15/p7/d/c03`, `ch10/ref1`, `ch05/ex/hook_ref`, `ch01/p7/b84`, `ch15/p7/d/c22`. ASan/UBSan (`strict_sanitize.py`) on range_index, inspect_hook, delete_hook, dict_of_dict, sort_lists: clean (ref_hook_self added after that run, not sanitized).
+Perf (`perf stat -e instructions:u`, VM, vs a 70ccf56 build made for this): fib_untyped 3.98504e9 vs 3.98497e9, loop_sum_untyped 3.54600e9 vs 3.54594e9, n_queens 3.75134e9 vs 3.75087e9 (no change; no VM source touched). No native bench: none of the changed paths is a hot loop.

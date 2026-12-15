@@ -1,1 +1,1 @@
-__ref__ that may return another object (only `return self` is native)
+strict-native: no: __ref__ that may return another object (only `return self` is native)

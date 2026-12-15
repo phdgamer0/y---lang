@@ -1,1 +1,1 @@
-store into a dict of lists or dicts that is not a fresh list or dict (the VM shares it)
+strict-native: no: store into a dict of lists or dicts that is not a fresh list or dict (the VM shares it)
