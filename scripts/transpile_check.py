@@ -340,15 +340,11 @@ def check(env, path, is_module):
             rec["backend"] = BACKEND[os.path.abspath(path)]
             if getattr(env, "native", False) and rec["backend"] == "old" and rec["class"] == "pass":
                 rec["class"], rec["reason"] = "unsupported", "strict file fell back to the old backend (--native)"
-    # ruling 3 of 2026-12-14: the VM runs __copy__ / __ref__ at every binding; both native backends refuse a program that defines them
-    if not is_module and rec["class"] not in ("pass", "module", "vm_skip"):
-        try:
-            src_text = open(path, encoding="utf-8", errors="replace").read()
-        except OSError:
-            src_text = ""
-        if re.search(r"\b__(copy|ref)__\b", src_text):
-            rec["detail"] = f"{rec['class']}: {rec['reason']} {rec['detail']}"[:300]
-            rec["class"], rec["reason"] = "by_nature", "the native backends refuse the __copy__ / __ref__ binding hooks"
+    # ruling 3 of 2026-12-14: the VM runs __copy__ / __ref__ at every binding; the OLD native backend refuses a program that uses them (src/yrun.cpp).
+    # Only that refusal is by nature. Any other failure of such a program (a wrong output, a crash, a C++ error, a strict refusal) stays visible.
+    if not is_module and rec["class"] == "unsupported" and re.search(r"`__(copy|ref)__` \(the native backends do not run the binding hooks", rec.get("reason", "") + " " + rec.get("detail", "")):
+        rec["detail"] = f"{rec['class']}: {rec['reason']} {rec['detail']}"[:300]
+        rec["class"], rec["reason"] = "by_nature", "the old native backend refuses the __copy__ / __ref__ binding hooks"
     for suffix, why in BY_NATURE.items():
         # random output matches the VM only by chance: never count that as a pass
         if path.endswith(suffix) and (rec["class"] not in ("pass", "module") or (why == "random output" and rec["class"] == "pass")):
