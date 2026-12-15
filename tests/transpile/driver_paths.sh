@@ -25,6 +25,10 @@ line.ymm' 'sp ace $x.ymm'; do
 	check "[$n] injection" "$(ls PWNED 2>&1 | head -c 4)" "ls: "
 	"$ymm" -t 'sp ace $x.ymm' -o "$W/out bin" >/dev/null 2>&1
 	check "[$n] -o" "$("$W/out bin" 2>&1)" "hi"
+	# a method called `bytes` (a library object has one) is not the packed bytes type: `ymm -t` must not refuse it
+	printf 'define class Body: {\n   #public:\n      define function bytes(): { return [5, 7] }\n      define function read_bytes(): { return [1] }\n   #protected:\n   #private:\n}\ndefine function main(): { let b = Body()\n println(b.bytes()[0] + b.read_bytes()[0]) }\n' > mb.ymm
+	"$ymm" -t mb.ymm >/dev/null 2>&1
+	check "[$n] .bytes() method" "$(./mb 2>&1)" "6"
 	# read-only source directory: a clear error, not an internal one
 	mkdir ro; echo 'define function main(): { println("hi") }' > ro/p.ymm; chmod a-w ro
 	if [ "$(id -u)" != 0 ] && [ $win = 0 ]; then

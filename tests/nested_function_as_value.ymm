@@ -1,0 +1,8 @@
+~ a function defined inside a function and passed as a value (-c must accept it as the VM does)
+define function run(const f): { return f(1, 2) }
+define function main(): {
+   define function add(const a, const b): { return a + b }
+   println(run(add))
+   let const g = add
+   println(g(3, 4))
+}
