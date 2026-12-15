@@ -1,0 +1,19 @@
+#mode=strict
+define class Two: {
+   #public:
+      define function __construct__() -> object: {
+         let self.a : list[int] = [1, 2]
+         let self.b : list[int] = [3]
+         let self.flip : bool = false
+      }
+      define function __traverse__() -> list[int]: {
+         if self.flip: { return self.b }
+         return self.a
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let t := Two()
+   for x in t do: { println(x) }
+}

@@ -823,6 +823,38 @@ public:
 			for (FuncStmt *f : x->methods) if (f->name == n) return f;
 		return nullptr;
 	}
+	// every `return` of f gives a list nobody else holds: a list literal, a comprehension, or a local `let` list (made from one of those) that the body only appends to / indexes / returns
+	bool freshListReturns(FuncStmt *f) {
+		std::vector<Expr *> rets;
+		std::map<std::string, int> lets, total, allowed, assigns;
+		std::map<std::string, Expr *> init;
+		bool bad = false;
+		visitStmts(f->body, [&](Stmt *st) {
+			if (st->type == StmtType::RETURN) rets.push_back(static_cast<ReturnStmt *>(st)->value);
+			else if (st->type == StmtType::LET) { auto *l = static_cast<LetStmt *>(st); lets[l->name]++; init[l->name] = l->value; }
+			else if (st->type == StmtType::ASSIGN) { auto *a = static_cast<AssignStmt *>(st); if (a->target->type == ExprType::VAR) assigns[static_cast<VarExpr *>(a->target)->name]++; }
+			else if (st->type == StmtType::FUNC || st->type == StmtType::MULTI_LET || st->type == StmtType::MULTI_ASSIGN) bad = true;
+		}, [&](Expr *x) {
+			if (x->type == ExprType::LAMBDA || x->type == ExprType::OWNERSHIP) bad = true;
+			else if (x->type == ExprType::VAR) total[static_cast<VarExpr *>(x)->name]++;
+			else if (x->type == ExprType::METHOD_CALL && static_cast<MethodCallExpr *>(x)->object->type == ExprType::VAR) allowed[static_cast<VarExpr *>(static_cast<MethodCallExpr *>(x)->object)->name]++;
+			else if (x->type == ExprType::INDEX && static_cast<IndexExpr *>(x)->base->type == ExprType::VAR) allowed[static_cast<VarExpr *>(static_cast<IndexExpr *>(x)->base)->name]++;
+		});
+		if (bad || rets.empty()) return false;
+		auto fresh = [](Expr *e) { return e && (e->type == ExprType::LIST || e->type == ExprType::COMPREHENSION); };
+		std::map<std::string, int> retUses;
+		for (Expr *r : rets) {
+			if (fresh(r)) continue;
+			if (!r || r->type != ExprType::VAR) return false;
+			const std::string &n = static_cast<VarExpr *>(r)->name;
+			if (lets[n] != 1 || assigns[n] || !fresh(init[n])) return false;
+			retUses[n]++;
+		}
+		for (auto &kv : retUses) { // the returns and the method / index uses are the only mentions of the name besides the let
+			if (total[kv.first] != allowed[kv.first] + kv.second) return false;
+		}
+		return true;
+	}
 	bool descDefines(const CInfo *c, const std::string &n) { // a subclass of c (not c) defines n
 		for (auto &kv : classes)
 			if (&kv.second != c && isAncestor(c, &kv.second))
@@ -6948,7 +6980,20 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 		// `for x in obj`: __traverse__ runs once; native only when its whole body is `return self.<field>` (a list field), with no effects and nobody overriding it
 		const SType *ct = classOfType(col->sty);
 		FuncStmt *tf = ct && classes.count(ct->name) ? findDunder(&classes[ct->name], "__traverse__") : nullptr;
-		if (!tf || !tf->params.empty() || tf->body.size() != 1 || tf->body[0]->type != StmtType::RETURN || descDefines(&classes[ct->name], "__traverse__")) unsup("loop over an object whose __traverse__ is not `return self.field`", f->line, f->col);
+		bool simpleTrav = tf && tf->params.empty() && tf->body.size() == 1 && tf->body[0]->type == StmtType::RETURN && !descDefines(&classes[ct->name], "__traverse__");
+		if (simpleTrav) { Expr *r0 = static_cast<ReturnStmt *>(tf->body[0])->value; simpleTrav = r0 && r0->type == ExprType::GET && static_cast<GetExpr *>(r0)->object->type == ExprType::VAR && static_cast<VarExpr *>(static_cast<GetExpr *>(r0)->object)->name == "self"; }
+		if (!simpleTrav) { // a body that builds a fresh list: the loop runs over the list the call returns (a copy nobody else holds), as the VM runs over its fresh list
+			if (!tf || !fns.count(tf) || !tf->params.empty() || !freshListReturns(tf) || mayBeNull(col)) unsup("loop over an object whose __traverse__ is not `return self.field` or a body that returns a fresh list", f->line, f->col);
+			FnInfo &tfi = fns[tf];
+			K rk = kindOf(tf->retSty);
+			if (!tf->retSty || !(isList(rk) || rk == K::G) || bigT(tf->retSty->args.empty() ? nullptr : tf->retSty->args[0]) || !col->sty) unsup("__traverse__ result of this type", f->line, f->col);
+			Em call = bindCall(tfi, {}, f->line, f->col, objRef(col), tfi.cpp, tfi.ret);
+			std::string lv = tmp();
+			out += I + cppT(tf->retSty) + " " + lv + " = " + call.c + ";\n"; // evaluated once, before the loop
+			c = Em{lv, rk, false, tf->retSty};
+			goto travDone;
+		}
+		{
 		Expr *rv = static_cast<ReturnStmt *>(tf->body[0])->value;
 		if (!rv || rv->type != ExprType::GET || static_cast<GetExpr *>(rv)->object->type != ExprType::VAR || static_cast<VarExpr *>(static_cast<GetExpr *>(rv)->object)->name != "self") unsup("loop over an object whose __traverse__ is not `return self.field`", f->line, f->col);
 		const std::string fld = static_cast<GetExpr *>(rv)->name;
@@ -6962,6 +7007,8 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 		out += I + "auto " + objv + " = " + c.c + ";\n";
 		c = Em{objv + "->f_" + fld, fk, false, rv->sty};
 		livePlain = true;
+		}
+		travDone:;
 	}
 	if (col->type == ExprType::INDEX && static_cast<IndexExpr *>(col)->base->sty && kindOf(static_cast<IndexExpr *>(col)->base->sty) == K::D && dictCell(static_cast<IndexExpr *>(col)->base->sty->args[1]) && c.c.size() > 3 && c.c.compare(0, 2, "(*") == 0) {
 		// the VM walks the very list the dict holds: keep the cell and read it live
