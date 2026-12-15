@@ -1,0 +1,26 @@
+#mode=strict
+define class Base: {
+   #public:
+      let self.x: int = 0
+      define function __construct__(x: int) -> object: { self.x = x }
+   #protected:
+   #private:
+}
+define class Derived: inherits Base: {
+   #public:
+      let self.y: int = 0
+      define function __construct__(x: int, y: int) -> object: { super().__construct__(x) self.y = y }
+   #protected:
+   #private:
+}
+define function bump(@p: Base) -> None: {
+   p = Base(7)
+}
+define function main() -> None: {
+   let d: Derived = Derived(1, 2)
+   bump(@d)
+   println(d.x, d.y)
+   let b: Base = Base(5)
+   bump(@b)
+   println(b.x)
+}

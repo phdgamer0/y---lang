@@ -1,0 +1,1 @@
+strict-native: no: a derived-class variable passed to a reference parameter that the function reassigns
