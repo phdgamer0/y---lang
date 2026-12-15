@@ -3567,9 +3567,12 @@ public:
 		if (k != xv->k || cppK(k, l->sty) != cppK(xv->k, xv->ty) || k == K::P || k == K::X || (l->sty && l->sty->k == TK::Union) || (xv->ty && xv->ty->k == TK::Union)) unsup("reference of this type", l->line, l->col);
 		if (k == K::O && xv->ty && xv->ty->k == TK::Class && refHookOf(xv->ty->name)) { // the hook decides what `@x` is: the variable gets its result as an ordinary value (the VM: `r = other` then leaves x alone, even when the hook returned x's own object)
 			FuncStmt *h = refHookOf(xv->ty->name);
-			if (xv->boxed || cppT(h->retSty) != cppK(xv->k, xv->ty) || cppK(k, l->sty) != cppK(xv->k, xv->ty)) unsup("__ref__ whose result type differs from the variable's", l->line, l->col);
+			if (xv->boxed || cppK(k, l->sty) != cppK(xv->k, xv->ty)) unsup("__ref__ whose result type differs from the variable's", l->line, l->col);
 			Em hr = bindCall(fns[h], {}, l->line, l->col, objRef(o->expr), fns[h].cpp, fns[h].ret);
-			finishLet(l->name, K::O, l->isLocked, hr.c, l->line, l->col, out, false, false, l->sty);
+			if (refGeneral && cppT(h->retSty) != cppK(xv->k, xv->ty)) unsup("__ref__ whose result type differs from the variable's", l->line, l->col);
+			std::string val = hr.c;
+			if (!refGeneral) { out += ind(1) + dropOf(hr) + ";\n"; val = xv->cpp; } // the hook always returns the object itself: it runs, then the variable holds the same object
+			finishLet(l->name, K::O, l->isLocked, val, l->line, l->col, out, false, false, l->sty);
 			return;
 		}
 		bool xConst = false; // a variable declared `let const` exactly once: a reference to it is a const reference
