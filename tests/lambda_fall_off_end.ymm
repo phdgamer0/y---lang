@@ -1,0 +1,7 @@
+~ no-compile: a lambda declared `-> int` that can reach its end without returning is an error, like a named function (owner ruling 2026-12-15)
+define function main(): {
+   let const f = define lambda function(n: int) -> int: {
+      if n > 0: { return 1 }
+   }
+   println(f(1))
+}
