@@ -1,0 +1,19 @@
+fresh
+copy Point
+1
+named
+copy Point
+copy Point
+4
+two fresh
+copy Point
+copy Point
+10
+call result
+copy Point
+8
+fresh in list
+copy Point
+1
+Program finished successfully in X seconds with code 0
+rc=0

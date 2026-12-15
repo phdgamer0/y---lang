@@ -175,7 +175,6 @@ append, insert, element store, dict store, add
 append(H(t)): no hook
 field set, constructor argument, method argument
   __copy__ in box
-  __copy__ in box'
   __copy__ a
   __copy__ a
   __copy__ a'
