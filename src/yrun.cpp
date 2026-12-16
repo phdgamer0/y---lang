@@ -1,5 +1,6 @@
 #define REPLXX_STATIC
 #include "capture_check.hpp"
+#include <cstdio>
 #include <cstring>
 #include <replxx.hxx>
 #include "ylang/assembler.hpp"
@@ -752,12 +753,26 @@ int main(int argc, char *argv[]) {
 				}
 			if (std::getenv("YMM_TP_POS"))
 				transpiler.posTracking = true; // forced on: used to check that the wrappers compile everywhere
+			bool strictOnce = false; // a strict program the strict backend refuses: its reason is reported once, at its own position
+			auto strictRefusal = [&](int fallLine, int fallCol) {
+				if (strictOnce) return;
+				strictOnce = true;
+				std::string why = nativeWhy;
+				int ln = fallLine, cl = fallCol;
+				size_t at = why.rfind(" at ");
+				if (at != std::string::npos) {
+					int a1 = 0, a2 = 0;
+					if (std::sscanf(why.c_str() + at, " at %d:%d", &a1, &a2) == 2) { ln = a1; cl = a2; why.erase(at); }
+				}
+				transpiler.unsupportedAt("this strict program (the strict native backend refuses it: " + why + ")", ln, cl);
+			};
 			if (!nativeStrict) { // fixed-width numbers (int8 .. float64, `255u8`): the strict native backend takes them (docs/strict-mode-log-fixed.md); the old backend and a strict program the strict backend refuses stop here with a reason
 				std::vector<Token> toks = tokenize(code);
 				for (size_t i = 0; i < toks.size(); i++) {
 					const Token &t = toks[i];
 					bool ctor = t.type == TokenType::IDENTIFIER && fwFromName(t.value) != FW_NONE && (t.value != "byte" || (i + 1 < toks.size() && toks[i + 1].type == TokenType::LPAREN));
-					if (ctor || (t.type == TokenType::NUMBER && Parser::hasFwSuffix(t.value)))
+					if ((ctor || (t.type == TokenType::NUMBER && Parser::hasFwSuffix(t.value))) && pragma.strict) strictRefusal(t.line, t.col);
+					else if (ctor || (t.type == TokenType::NUMBER && Parser::hasFwSuffix(t.value)))
 						transpiler.unsupportedAt("fixed-width numbers (`" + t.value + "`: " + (pragma.strict ? "the strict native backend refuses this program (" + nativeWhy + "); the old backend has no int8 .. float64" : "the old native backend has no int8 .. float64; a `#mode=strict` file can use them natively") + ")", t.line, t.col);
 				}
 			}
@@ -767,6 +782,8 @@ int main(int argc, char *argv[]) {
 					const Token &t = toks[i];
 					bool use = i + 1 < toks.size() && toks[i + 1].type == TokenType::LPAREN && !(i > 0 && (toks[i - 1].type == TokenType::DOT || toks[i - 1].type == TokenType::FUNCTION)); // `bytes(...)` (a `.bytes(` call or a method defined as `function bytes(` is not the type); a type written `: bytes` / `-> bytes` too
 					bool typed = i > 0 && (toks[i - 1].type == TokenType::COLON || toks[i - 1].type == TokenType::ARROW);
+					if (t.type == TokenType::IDENTIFIER && ((t.value == "bytes" && (use || typed)) || (t.value == "read_bytes" && !(i > 0 && (toks[i - 1].type == TokenType::DOT || toks[i - 1].type == TokenType::FUNCTION)))))
+						{ if (pragma.strict) { strictRefusal(t.line, t.col); continue; } }
 					if (t.type == TokenType::IDENTIFIER && ((t.value == "bytes" && (use || typed)) || (t.value == "read_bytes" && !(i > 0 && (toks[i - 1].type == TokenType::DOT || toks[i - 1].type == TokenType::FUNCTION)))))
 						transpiler.unsupportedAt("`" + t.value + "` (the old native backend has no packed bytes type" + (pragma.strict ? "; the strict native backend refuses this program (" + nativeWhy + ")" : "; a `#mode=strict` file can use it natively when it only reads it") + ")", t.line, t.col);
 				}
