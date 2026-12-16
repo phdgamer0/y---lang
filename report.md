@@ -1896,3 +1896,14 @@ Two parallel branches from `2e7d8799`: `strict/checker116` and `strict/native116
 - Notes: `/tmp/claude-1000` hit its disk quota during the native batch (cleared without deleting anything); under load average ~20 the 10 s check timeout reports native programs with no output (`YMM_CHECK_TIMEOUT=60` used by the agent).
 - Owner questions: dropping narrowing on `x.f !== None and g()`; `class[Shape]` calls checked against `Shape`'s constructor only; native `tuple[T, ...]` and `class[T]`.
 - Checks after both merges: tests/run.sh 328; transpile 202 + 11; strict 220; strict native suite pass; strict examples `ALL 3870 2450 2200`, 0 verification failures; quick fuzz 0 differences; corpus 3,755 pass, 0 differences. VM perf (checker batch vs base): fib +0.02%, loop_sum +0.02%, n_queens -0.08%.
+
+## Remaining strict failures, batch 117 (D117)
+
+Branch `strict/failed117` (from `8ef07d04`) merged as `82faa0b0`; notes in `docs/longtail.md`. Manifest: strict 2,450 to 2,465, native 2,200 to 2,205, dynamic-by-purpose 1,152 to 1,163, failed 211 to 185.
+
+- Top first-error groups before: missing return type 14, untyped parameter 10, no strict signature 11, bare collection type 8, float returned via `-> int` 5, built-in as value 5, `list()` without element type 5; the rest one row each.
+- Converter (`scripts/to_strict.py`): unions of observed plain types at params/returns (up to 4 members, int first, None last), `*args`/`**kwargs` unions, a tuple-unifier bug (kept only the last element type), `let r: int = f()` widened to a union - 8 rows. Hand copies `ch01/lap6`, `lap7`, `p4/l7` (new `scripts/strict_promote.py` verifies a hand file and sets its row). A stale `OVERRIDES.tsv` row for `dictionaries` removed (converts now).
+- Checker: `Math.Gcd(bigint, bigint) -> bigint` (native matches the VM), `Random.Shuffle(tuple[T, ...])` (native refuses). `Math.Lcm` on bigint not added (the VM rejects it).
+- Re-labels (11, `OVERRIDES.tsv`): `ch12/i04`, `ch15/inh`, `ch15/p6/base_inh` (call `Math.sqrt`/`Math.floor`, which do not exist: AttributeError - possibly book example bugs, not shown in the chapter text); `ch09/ex120`, `ch10/refl4` (deliberate MRO conflict); `ch13/even` (CircularImportError); `ch14/proj/main7`, `proj_old/main7` (NameError, missing imports); `ch05/p6/c27`, `c28` (TypeError through a reference); `ch08/nodefault` (the E0008 no-compile example).
+- Left: `pair()` type, `list.get(i, other)`, `let f = println` without a type, `input(prompt, int)`, `typeof(Abs)`, predicate-typed operator params, uncalled functions, class unions used without narrowing, `int | None` field narrowing (emitter), circular imports on the checker side, 300-parameter functions; `ch02/q11` left failed (ends with UnknownArgumentError, unclear if deliberate).
+- Checks after the merge: tests/run.sh 328; strict 221; strict native suite pass; strict examples `ALL 3870 2465 2205`, 0 verification failures; corpus 3,755 pass. No VM change.
