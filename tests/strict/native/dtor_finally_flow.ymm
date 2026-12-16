@@ -1,0 +1,55 @@
+#mode=strict
+define class R: {
+    #public:
+        define function __construct__(n: int) -> object: { let self.n : int = n }
+        define function __destruct__() -> None: { println("free", self.n) }
+    #private:
+    #protected:
+}
+
+define function early(const x: int) -> int: {
+    let const _r : R = R(1)
+    try: {
+        if x > 0: { return 10 }
+        println("not early")
+    } finally do: {
+        println("fin early")
+    }
+    return 20
+}
+
+define function loops() -> None: {
+    for const i in 0..4 do: {
+        try: {
+            let const _r : R = R(100 + i)
+            println("body", i)
+        } finally do: {
+            println("fin", i)
+        }
+        if i === 2: { break }
+    }
+    println("after loop")
+}
+
+define function boom() -> None: {
+    try: {
+        let const _r : R = R(7)
+        let const z : int = 0
+        println(5 // z)
+    } finally do: {
+        println("fin boom")
+    }
+}
+
+define function main() -> None: {
+    println(early(1))
+    println(early(0))
+    loops()
+    try: {
+        boom()
+    } catch DivisionByZeroError do: {
+        println("caught")
+    }
+    let const _top : R = R(9)
+    println("end")
+}

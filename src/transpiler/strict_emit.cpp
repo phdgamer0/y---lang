@@ -2197,6 +2197,7 @@ public:
 	// (the VM destroys it as soon as nothing holds it, C++ at the end of the statement), a destructor that can fail in a file with a catch of Error / Warning.
 	std::string gcT(const std::string &c) { return gcOn ? "(ys::gc_tick(), " + c + ")" : c; } // a new list is an allocation the VM counts toward its next collection
 	std::set<std::string> cycClasses; // holder classes that can reach themselves through their fields (registered with the cycle collector)
+	bool pendOn = false; // pending-warning points: the end of a try body, the end of a function
 	bool gcOn = false; // the file has such a class: loops, functions and constructors poll the collector, list literals and objects tick it
 	std::set<std::string> dtorClasses, holderClasses; // classes with a __destruct__; classes that can hold such an object (directly or through fields)
 	void typeClasses(TypeP t, std::set<std::string> &out, int depth = 0) {
@@ -2307,19 +2308,34 @@ public:
 				}
 			});
 		}
-		bool anyFinally = false;
 		for (FuncStmt *f : all)
 			visitStmts(f->body, [&](Stmt *st) {
 				if (st->type != StmtType::TRY) return;
 				auto *ts = static_cast<TryStmt *>(st);
-				if (!ts->finallyBlock.empty()) anyFinally = true;
 				for (auto &c : ts->catches) {
 					if (c.types.empty()) catchesWarn = true;
 					for (auto &n : c.types) if (n == "Error" || isWarnName(n)) catchesWarn = true;
 				}
 			}, [](Expr *) {});
-		if (canFail && catchesWarn) bad("a destructor that can fail in a file with a catch of Error or Warning", dt0->line, dt0->col);
-		if (anyFinally) bad("a try with finally in a file with a destructor", dt0->line, dt0->col);
+		pendOn = canFail && catchesWarn; // a failing destructor under such a catch waits for the end of the try or a return
+		// a `return` / `break` / `continue` out of a try with finally runs the finally BEFORE the locals of the try die in the VM (a normal end or a throw: after them, as in C++);
+		// natively the jump destroys the locals first, so a try like that that has a local holding an object with a destructor is not matched
+		for (FuncStmt *f : all)
+			visitStmts(f->body, [&](Stmt *st) {
+				if (st->type != StmtType::TRY) return;
+				auto *ts = static_cast<TryStmt *>(st);
+				if (ts->finallyBlock.empty()) return;
+				bool jump = false, held = false;
+				auto scan = [&](std::vector<Stmt *> &b) {
+					visitStmts(b, [&](Stmt *x) {
+						if (x->type == StmtType::RETURN || x->type == StmtType::BREAK || x->type == StmtType::CONTINUE) jump = true;
+						if (x->type == StmtType::LET && static_cast<LetStmt *>(x)->sty && dtorHolds(static_cast<LetStmt *>(x)->sty)) held = true;
+					}, [](Expr *) {});
+				};
+				scan(ts->tryBlock);
+				for (auto &c : ts->catches) scan(c.body);
+				if (jump && held) bad("a return / break / continue out of a try with finally that holds an object with a destructor (the VM runs the finally before the locals die)", st->line, st->col);
+			}, [](Expr *) {});
 		for (FuncStmt *f : all)
 			visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) {
 				if (x->type == ExprType::LAMBDA) bad("a lambda in the file", x->line, x->col);
@@ -3158,7 +3174,7 @@ public:
 		block(f->body, body, 1);
 		pop();
 		std::string inner;
-		inner += fi.leaf ? "    ys::leaf_check();\n" : "    ys::Frame _frame;\n" + std::string(gcOn ? "    ys::gc_poll();\n" : "");
+		inner += std::string(pendOn ? "    ys::PendGuard _pg;\n" : "") + (fi.leaf ? "    ys::leaf_check();\n" : "    ys::Frame _frame;\n" + std::string(gcOn ? "    ys::gc_poll();\n" : ""));
 		if (fi.isCtor) inner += "    ys_init_" + fi.cls->name + "();\n";
 		else if (fi.cls && needsKeep(f)) inner += "    ys::op<ys::Obj> _keep(this);\n";
 		if (funcFile.count(f)) inner += "    ys::FileScope _fsc(" + quote(funcFile[f]) + ");\n";
@@ -4467,7 +4483,9 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 				for (auto &n : cts) names += (names.empty() ? "" : ", ") + quote(n);
 				o += I + "        static const std::vector<const char *> _tc" + id + " = {" + names + "};\n" + I + "        ys::TryReg _tr" + id + "(&_tc" + id + ");\n";
 			}
+			if (pendOn) o += I + "        {\n";
 			scoped(t->tryBlock, o, d + 2);
+			if (pendOn) o += I + "        }\n" + I + "        ys::pend_check();\n";
 			tryCatches.pop_back();
 		}
 		if (!t->elseBlock.empty()) o += I + "        " + okv + " = true;\n";

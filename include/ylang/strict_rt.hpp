@@ -145,6 +145,15 @@ struct DispGuard {
 	~DispGuard() { --disp_depth; }
 };
 void dtor_failed(const char *cls, const Error &e); // an error inside __destruct__: shown as a Warning, execution goes on
+extern bool g_pend; // a destructor failed under a `catch` that takes a Warning: raised at the end of the try or as a function returns (the VM's raisePendingWarning)
+void pend_raise();
+inline void pend_check() { if (__builtin_expect(g_pend, 0)) pend_raise(); }
+struct PendGuard { // declared first in a function: it dies after the locals, so a destructor that failed as the function returned is raised in the caller's try
+	int u = std::uncaught_exceptions();
+	PendGuard() = default;
+	PendGuard(const PendGuard &) = delete;
+	~PendGuard() noexcept(false) { if (__builtin_expect(g_pend, 0) && std::uncaught_exceptions() == u) pend_raise(); }
+};
 long long err_code(const char *type); // the default code of a built-in error type
 [[noreturn]] void raise_recursion();
 [[noreturn]] void raise_index(int line, int col);			// "List index out of range"

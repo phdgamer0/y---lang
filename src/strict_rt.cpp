@@ -1115,13 +1115,30 @@ void exit_program(i64 code, int line, int col) {
 	_exit((int)code);
 }
 // an error inside __destruct__: the VM shows it as a Warning and goes on (vm_ops.cpp runDestructor)
+bool g_pend = false;
+static std::unique_ptr<Error> gPendErr;
 void dtor_failed(const char *cls, const Error &e) {
 	const LangError &l = le(e);
 	LangError w("Warning", std::string("__destruct__ of ") + cls + " failed: " + l.type + ": " + l.message, -7000000, l.line, l.col);
 	w.file = l.file;
+	// a `catch Warning` is waiting: the VM raises it at its next safe point (the end of the try, a return); only the first one waits
+	Error we = wrap(w);
+	for (auto *regs : try_regs)
+		for (const char *n : *regs)
+			if (we.is(n)) { if (!gPendErr) { gPendErr.reset(new Error(we)); g_pend = true; } return; }
 	std::cout.flush();
 	fflush(stdout);
 	renderDiagnostic(std::cerr, toDiagnostic(w, true), "", gScript);
+}
+void pend_raise() {
+	g_pend = false;
+	std::unique_ptr<Error> e = std::move(gPendErr);
+	if (!e) return;
+	for (auto *regs : try_regs)
+		for (const char *n : *regs)
+			if (e->is(n)) throw *e;
+	std::cout.flush();
+	renderDiagnostic(std::cerr, toDiagnostic(le(*e), true), "", gScript);
 }
 static int reportUncaught(const Error &e) {
 	std::cout.flush();

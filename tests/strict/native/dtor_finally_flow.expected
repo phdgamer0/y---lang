@@ -1,0 +1,24 @@
+fin early
+free 1
+10
+not early
+fin early
+free 1
+20
+body 0
+free 100
+fin 0
+body 1
+free 101
+fin 1
+body 2
+free 102
+fin 2
+after loop
+free 7
+fin boom
+caught
+end
+free 9
+Program finished successfully in X seconds with code 0
+rc=0

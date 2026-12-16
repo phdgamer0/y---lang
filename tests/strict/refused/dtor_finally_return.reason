@@ -1,0 +1,1 @@
+strict-native: no: __destruct__ outside the matched shapes: a return / break / continue out of a try with finally that holds an object with a destructor (the VM runs the finally before the locals die)
