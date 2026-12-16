@@ -129,7 +129,7 @@ bool StrictTc::bindArgs(FuncInfo &fi, std::vector<Expr *> &args, std::vector<Typ
 			problem = "argument " + std::to_string(i + 1) + " ('" + fi.params[k].name + "') is " + at->str() + " but the parameter is " + fi.params[k].type->str();
 			return false;
 		}
-		if (fi.params[k].isRef && !lvalue(a)) {
+		if (fi.params[k].isRef && !fi.params[k].isConst && !lvalue(a)) { // `@const x` takes a plain value too (the VM binds a temporary)
 			problem = "'" + fi.params[k].name + "' is a reference parameter (@" + fi.params[k].name + "): pass a variable";
 			return false;
 		}
@@ -335,6 +335,52 @@ TypeP StrictTc::constructorCall(CallExpr *c, ClassData *cd) {
 	return tClass(cd->name);
 }
 
+// `kind()` where `kind: class[Shape]`: the constructor of Shape is checked (a subclass may take other arguments: the VM decides then); a bare `class` gives an `object`
+TypeP StrictTc::callClassValue(CallExpr *c, TypeP ct) {
+	ClassData *cd = ct->name.empty() ? nullptr : findClass(ct->name);
+	if (cd && !cd->isEnum) {
+		TypeP r = constructorCall(c, cd);
+		c->res = newRes(Resolved::FunctionValue, c->name, ""); // not a plain constructor call: the class is only known at run time
+		return r;
+	}
+	for (auto *a : c->args)
+		expr(isNamedArg(a) ? static_cast<BinExpr *>(a)->right : a);
+	return tClass("object");
+}
+
+// the result of `max(a, b)`, `sorted(xs)`, `list(obj)`, `length(obj)` ... on objects that define the hook the VM calls; null when no hook fits
+TypeP StrictTc::classHookResult(CallExpr *c) {
+	const std::string &n = c->name;
+	auto cls = [&](size_t i) -> const std::string * { return i < c->args.size() && c->args[i]->sty && c->args[i]->sty->k == TK::Class ? &c->args[i]->sty->name : nullptr; };
+	auto ordered = [&](const std::string &k) { return findMethods(k, "__less__") || findMethods(k, "__greater__"); };
+	if ((n == "max" || n == "min") && c->args.size() >= 2) { // max(a, b, ...) of one class
+		const std::string *k = cls(0);
+		for (size_t i = 0; k && i < c->args.size(); i++)
+			if (!cls(i) || *cls(i) != *k)
+				k = nullptr;
+		return k && ordered(*k) ? tClass(*k) : nullptr;
+	}
+	if ((n == "max" || n == "min" || n == "sorted") && !c->args.empty() && c->args[0]->sty && c->args.size() <= (n == "sorted" ? 2u : 1u)) { // over a list / tuple / set of objects
+		TypeP el = strictIterElem(c->args[0]->sty);
+		if (el && el->k == TK::Class && ordered(el->name))
+			return n == "sorted" ? tList(el) : el;
+		return nullptr;
+	}
+	if (c->args.size() != 1 || !cls(0))
+		return nullptr;
+	const std::string &k = *cls(0);
+	auto hook = [&](const char *m) { auto *ms = findMethods(k, m); return ms && !ms->empty() ? (*ms)[0] : nullptr; };
+	if (n == "length")
+		return hook("__count__") ? tInt() : nullptr;
+	static const std::map<std::string, std::pair<const char *, TK>> conv = {{"list", {"__to_list__", TK::List}}, {"set", {"__to_set__", TK::Set}}, {"tuple", {"__to_tuple__", TK::Tuple}}, {"dict", {"__to_dict__", TK::Dict}}};
+	auto it = conv.find(n);
+	if (it != conv.end()) {
+		auto h = hook(it->second.first);
+		return h && h->ret && h->ret->k == it->second.second ? h->ret : nullptr;
+	}
+	return nullptr;
+}
+
 TypeP StrictTc::call(CallExpr *c, TypeP expected) {
 	if (c->callee) {
 		TypeP ft = expr(c->callee);
@@ -346,6 +392,8 @@ TypeP StrictTc::call(CallExpr *c, TypeP expected) {
 				return userCallArgs(*this, c, c->args, cands, "'" + ft->name + ".__call__'", Resolved::Magic, &c->modes);
 			}
 		}
+		if (ft->k == TK::ClassObj) // a class held in a value: calling it makes an instance of the class (or a subclass)
+			return callClassValue(c, ft);
 		for (auto *a : c->args)
 			expr(isNamedArg(a) ? static_cast<BinExpr *>(a)->right : a);
 		if (ft->k != TK::Invalid)
@@ -393,6 +441,8 @@ TypeP StrictTc::call(CallExpr *c, TypeP expected) {
 					std::vector<std::shared_ptr<FuncInfo>> cands = *ms;
 					return userCallArgs(*this, c, c->args, cands, "'" + name + "'", Resolved::Magic, &c->modes);
 				}
+			if (t->k == TK::ClassObj)
+				return callClassValue(c, t);
 			for (auto *a : c->args)
 				expr(isNamedArg(a) ? static_cast<BinExpr *>(a)->right : a);
 			if (t->k != TK::Invalid)
@@ -442,6 +492,11 @@ TypeP StrictTc::call(CallExpr *c, TypeP expected) {
 	if (!known) {
 		for (auto *a : c->args)
 			expr(isNamedArg(a) ? static_cast<BinExpr *>(a)->right : a);
+		if (name == "dict")
+			if (TypeP h = classHookResult(c)) { // dict(obj) with `__to_dict__`
+				c->res = newRes(Resolved::Builtin, name, "", nullptr, 0, name + "(object) -> " + h->str());
+				return h;
+			}
 		for (auto &k : knownBuiltins)
 			if (k == name) {
 				err("no-signature", "the built-in '" + name + "' has no strict signature yet", c->line, c->col, name, "no signature")
@@ -467,7 +522,15 @@ TypeP StrictTc::call(CallExpr *c, TypeP expected) {
 			return tInvalid();
 		}
 	bool found = true;
+	size_t before = out.size();
 	TypeP r = sigCall("", name, "'" + name + "'", c->args, nullptr, c, &found, Resolved::Builtin, "", false);
+	if (out.size() > before) { // a built-in handed an object: the VM runs the object's hook (`__less__`, `__to_list__`, `__count__`)
+		if (TypeP h = classHookResult(c)) {
+			out.resize(before);
+			c->res = newRes(Resolved::Builtin, name, "", nullptr, 0, name + "(object) -> " + h->str());
+			return h;
+		}
+	}
 	if (name == "range" && r->k == TK::Range) { // S22: the element type follows the arguments (as for `a..b..s`)
 		bool anyFloat = false, unsure = false;
 		for (auto *a : c->args) {

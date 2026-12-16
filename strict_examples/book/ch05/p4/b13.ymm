@@ -1,0 +1,2 @@
+#mode=strict define function f(@const x: int | list[int]) -> None: { println(x) }
+define function main() -> None: { f(1)  let a : list[int] = [1]  f(a)  f(@a) }

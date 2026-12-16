@@ -1,2 +1,6 @@
 example programs/cached_functions_and_lambdas.ymm
 book/ch08/builtinvalue.ymm
+book/ch09/ex111.ymm
+book/ch10/deep2.ymm
+book/ch10/dtor3.ymm
+book/ch15/p7/d/c36.ymm

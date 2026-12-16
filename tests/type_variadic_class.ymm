@@ -1,0 +1,23 @@
+define class Shape: { #public: #protected: #private: }
+define class Square: inherits Shape: { #public: #protected: #private: }
+define class Other: { #public: #protected: #private: }
+define function total(const t: tuple[int, ...]): { return t.sum() }
+define function make(const kind: class[Shape]): { return kind() }
+define function name_of(c: class): { return c.__class_name__ }
+define function main(): {
+   println(total((1, 2, 3)), total(()), total((4,)))
+   try: { total((1, "a")) } catch TypeError as e do: { println(e.message) }
+   try: { total([1, 2]) } catch TypeError as e do: { println(e.message) }
+   let t: tuple[str, ...] = ("a", "b", "c")
+   try: { t = (1, 2) } catch TypeError as e do: { println(e.message) }
+   println(t, typeof(make(Square)), make(Shape).__class_name__)
+   try: { make(Other) } catch TypeError as e do: { println(e.message) }
+   try: { make(Square()) } catch TypeError as e do: { println(e.message) }
+   println(name_of(Other), name_of(Square))
+   let k: class[Shape] = Square
+   println(k().__class_name__)
+   try: { k = Other } catch TypeError as e do: { println(e.message) }
+   let grid: list[tuple[int, ...]] = [(1,), (1, 2), ()]
+   println(grid)
+   try: { grid.append((1, "x")) } catch TypeError as e do: { println(e.message) }
+}

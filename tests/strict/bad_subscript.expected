@@ -35,33 +35,26 @@ error[S0032 bad-subscript]: cannot unpack tuple[int, int] into 3 names
 error[S0032 bad-subscript]: the index 5 is outside tuple[int, int]
  --> bad_subscript.Y:6:14
   |
-6 |    println(t[5], t[1.5], x[0], [1][ "a" ], t[0:1])
+6 |    println(t[5], t[1.5], x[0], [1][ "a" ])
   |              ^ out of range
 
 error[S0032 bad-subscript]: an index must be an int, found float
  --> bad_subscript.Y:6:20
   |
-6 |    println(t[5], t[1.5], x[0], [1][ "a" ], t[0:1])
+6 |    println(t[5], t[1.5], x[0], [1][ "a" ])
   |                    ^ float
 
 error[S0032 bad-subscript]: a int cannot be indexed
  --> bad_subscript.Y:6:27
   |
-6 |    println(t[5], t[1.5], x[0], [1][ "a" ], t[0:1])
+6 |    println(t[5], t[1.5], x[0], [1][ "a" ])
   |                           ^ int
 
 error[S0032 bad-subscript]: an index must be an int, found str
  --> bad_subscript.Y:6:37
   |
-6 |    println(t[5], t[1.5], x[0], [1][ "a" ], t[0:1])
+6 |    println(t[5], t[1.5], x[0], [1][ "a" ])
   |                                     ^^^ str
-
-error[S0032 bad-subscript]: a slice of tuple[int, int] has no static length
- --> bad_subscript.Y:6:45
-  |
-6 |    println(t[5], t[1.5], x[0], [1][ "a" ], t[0:1])
-  |                                             ^ tuple[int, int]
-  = help: use `.to_list()` first, or index single elements
 
 warning[W0044 never-changed]: 'i' is never changed
  --> bad_subscript.Y:7:8
@@ -85,5 +78,5 @@ error[S0017 type-mismatch]: cannot use this key on a dict[str, int]: found int, 
   |              ^ int
   = help: the only implicit conversion is int to float (and int to bigint)
 
-error: could not compile bad_subscript.Y (8 errors, 4 warnings)
+error: could not compile bad_subscript.Y (7 errors, 4 warnings)
 rc=1

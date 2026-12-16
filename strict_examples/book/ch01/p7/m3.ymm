@@ -1,0 +1,17 @@
+#mode=strict import Math
+import Os
+define class Cnt: {
+   #public:
+      define function __construct__() -> object: { let self.n : int = 0 }
+      define function __destruct__() -> None: { println("bye", self.n) }
+   #protected:
+   #private:
+}
+define function main(args: list[str]) -> None: {
+   let c : Cnt = Cnt()
+   for a in args do: {
+      c.n += int(a)
+   }
+   println(Math.Sqrt(c.n))
+   if c.n > 10: { exit(c.n) }
+}

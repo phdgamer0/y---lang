@@ -1,0 +1,8 @@
+#mode=strict define function main() -> None: {
+   let f := define lambda function(n: int) -> int: { let waste := 1
+      return n }
+   println(f(1))
+   let g := define lambda function(n: int) -> int: { return 1
+      println(2) }
+   println(g(1))
+}

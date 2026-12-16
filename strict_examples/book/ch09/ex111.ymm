@@ -1,0 +1,19 @@
+#mode=strict define class Box: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n  let self.items : list[str] = []  let self.inner : Box | None = None }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let a : Box = Box(1)
+   a.items.append("x")
+   a.inner = Box(10)
+   let b : Box = $a
+   b.n = 2
+   b.items.append("y")
+   if a.inner === None or b.inner === None: { throw ValueError, "no inner" }
+   b.inner.n = 11
+   println(a.n, a.items, a.inner.n)
+   println(b.n, b.items, b.inner.n)
+   println(a is b, a.inner is b.inner)
+}

@@ -20,6 +20,6 @@ define function paint(c: Color) -> None: { }
 define function main() -> None: {
    let m := M()
    let f := m.go
-   let t := (x for x in [1, 2])
+   let t := exit
    println(f, t)
 }

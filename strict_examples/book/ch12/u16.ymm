@@ -1,0 +1,9 @@
+#mode=strict define function main() -> None: {
+   let n : int = 3
+   let _ : int = 4
+   let __cache : int = 5
+   let unusedParam := lambda_test
+}
+define function lambda_test(a: int) -> int: {
+   return 1
+}

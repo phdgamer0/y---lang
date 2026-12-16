@@ -154,6 +154,12 @@ struct StrictTc {
 	void declare(const std::string &n, VarInfo vi);
 	void setNarrow(const std::string &n, TypeP t);
 	void killNarrow(const std::string &n);
+	void killField(const std::string &name);	// a store to a field called `name` (through any object): narrowings of paths ending in it
+	void killPaths();							// every narrowing of a field path (`b.inner`): a call, a store through any name, or a loop can change it
+	std::string pathKey(Expr *e);			// `a.b.c` for a variable followed by field reads, else ""
+	TypeP pathNarrowed(GetExpr *g, TypeP declared);
+	bool callCanMutate(Expr *e);
+	bool mayMutate(Expr *e);
 
 	// ---- statements
 	void program(const std::vector<Stmt *> &prog);
@@ -209,6 +215,8 @@ struct StrictTc {
 	TypeP getExpected = nullptr;
 	TypeP lambda(LambdaExpr *l, TypeP expected);
 	TypeP call(CallExpr *c, TypeP expected);
+	TypeP callClassValue(CallExpr *c, TypeP classType);
+	TypeP classHookResult(CallExpr *c);
 	TypeP methodCall(MethodCallExpr *m, TypeP expected);
 	TypeP builtinMethod(MethodCallExpr *m, TypeP recv, TypeP expected);
 	TypeP sigCall(const std::string &scope, const std::string &name, const std::string &shown, std::vector<Expr *> &args, TypeP recv, Expr *node, bool *found, Resolved::Kind kind, const std::string &owner, bool declaredReceiverConst);

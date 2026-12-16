@@ -1,0 +1,22 @@
+#mode=strict define class A: {
+   #public:
+   #private:
+   #protected:
+}
+define class B: inherits A: {
+   #public:
+   #private:
+   #protected:
+}
+define class C: inherits B, A: {
+   #public:
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   println(A.__parents__, B.__parents__, C.__parents__)
+   println(C.__mro__)
+   println(C().__parents__)
+   println(ValueError.__parents__, ValueError.__mro__)
+   println(Error.__parents__)
+}

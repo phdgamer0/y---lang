@@ -1,0 +1,21 @@
+#mode=strict define class Money: {
+   #public:
+      define function __construct__(c: int) -> object: { let self.cents : int = c }
+      define function __less__(o: Money) -> bool: { return self.cents < o.cents }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let a : Money = Money(100)
+   let b : Money = Money(250)
+   println(a < b)
+   println(b < a)
+   println(a > b)
+   println(b > a)
+   try: { println(a <= b) } catch Error as e do: { println(e) }
+   try: { println(a >= b) } catch Error as e do: { println(e) }
+   let l : list[Money] = [Money(5), Money(1), Money(3)]
+   l.sort()
+   for m in l do: { println(m.cents) }
+   println(max(Money(1), Money(9)).cents)
+}

@@ -1,0 +1,11 @@
+#mode=strict define function main() -> None: {
+   println(Error.code, RuntimeError.code, IndexError.code)
+   println(IndexError.__parents__)
+   println(IndexError.__mro__)
+   println(DivisionByZeroError.__mro__)
+   let e : IndexError = IndexError("custom text")
+   println(e)
+   println(e.message, e.code)
+   println(e is IndexError, e is LookupError, e is Error, e is ValueError)
+   println(typeof(e))
+}

@@ -1,0 +1,50 @@
+error[S0028 overload-resolution]: no signature of 'max' takes (Plain, Plain)
+  --> bad_class_hooks.Y:18:12
+   |
+18 |    println(max(p, p))
+   |            ^^^
+   = help: the signatures are:
+  .max(int, int, int?) -> int
+  .max(float, float, float?) -> float
+  .max(str, str) -> str
+  .max(iter[int]) -> int
+  .max(iter[float]) -> float
+  .max(iter[str]) -> str
+  .max(bytes) -> uint8
+  .max(fx, fx, fx?) -> fx
+  .max(iter[fx]) -> fx
+
+error[S0028 overload-resolution]: no signature of 'max' takes (Money, Plain)
+  --> bad_class_hooks.Y:19:12
+   |
+19 |    println(max(m, p))
+   |            ^^^
+   = help: the signatures are:
+  .max(int, int, int?) -> int
+  .max(float, float, float?) -> float
+  .max(str, str) -> str
+  .max(iter[int]) -> int
+  .max(iter[float]) -> float
+  .max(iter[str]) -> str
+  .max(bytes) -> uint8
+  .max(fx, fx, fx?) -> fx
+  .max(iter[fx]) -> fx
+
+error[S0028 overload-resolution]: no signature of 'list' takes (Money)
+  --> bad_class_hooks.Y:20:12
+   |
+20 |    println(list(m))
+   |            ^^^^
+   = help: the signatures are:
+  .list(iter[T]) -> list[T]
+
+error[S0028 overload-resolution]: no signature of 'length' takes (Plain)
+  --> bad_class_hooks.Y:21:12
+   |
+21 |    println(length(p))
+   |            ^^^^^^
+   = help: the signatures are:
+  .length(sized) -> int
+
+error: could not compile bad_class_hooks.Y (4 errors)
+rc=1

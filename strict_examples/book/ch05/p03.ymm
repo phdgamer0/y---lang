@@ -1,0 +1,16 @@
+#mode=strict define function f(x: list[int]) -> None: { x.append(1) }
+define function g(@x: list[int]) -> None: { x.append(1) }
+define function h($x: list[int]) -> None: { x.append(1) }
+define function k(x: list[int]) -> None: { x = [0] }
+define function k2(@x: list[int]) -> None: { x = [0] }
+define function main() -> None: {
+   let l : list[int] = []
+   f(l) println(l)
+   g(l) println(l)
+   h(l) println(l)
+   k(l) println(l)
+   k2(l) println(l)
+   let lst : list[list[int]] = [[1]]
+   define function w(x: list[list[int]]) -> None: { x[0].append(2) }
+   w(lst) println(lst)
+}

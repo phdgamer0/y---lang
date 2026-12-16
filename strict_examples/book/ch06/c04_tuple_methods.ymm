@@ -1,0 +1,8 @@
+#mode=strict define function main() -> None: {
+   let t : tuple[int, int, int, int] = (3, 1, 2, 3)
+   println(t.count(3), t.index(2), t.index(9))
+   println(t.sum(), t.min(), t.max(), t.average())
+   println(t.join("+"))
+   let s : tuple[int, ...] = t.sample(2)
+   println(length(s), typeof(s))
+}

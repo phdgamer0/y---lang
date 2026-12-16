@@ -51,6 +51,66 @@ Resolved *StrictTc::newRes(Resolved::Kind k, const std::string &name, const std:
 	return r;
 }
 
+// can evaluating this expression run user code (or code the checker cannot see) that changes a field? Then no field narrowing survives it.
+static bool mentionsClassOrFunc(TypeP t, int depth = 0) {
+	if (!t || depth > 4)
+		return false;
+	if (t->k == TK::Class || t->k == TK::Func || t->k == TK::Any || t->k == TK::ClassObj)
+		return true;
+	for (TypeP a : t->args)
+		if (mentionsClassOrFunc(a, depth + 1))
+			return true;
+	return false;
+}
+bool StrictTc::callCanMutate(Expr *e) {
+	if (e->type == ExprType::CALL || e->type == ExprType::METHOD_CALL) {
+		if (!e->res)
+			return true;
+		switch (e->res->kind) {
+		case Resolved::Builtin:
+		case Resolved::BuiltinMethod:
+		case Resolved::ModuleFunction: {
+			// a built-in runs user code only through a callback or a `__str__`-like method of an object it is given
+			const std::vector<Expr *> &args = e->type == ExprType::CALL ? static_cast<CallExpr *>(e)->args : static_cast<MethodCallExpr *>(e)->args;
+			for (Expr *a : args)
+				if (a && mentionsClassOrFunc(a->sty))
+					return true;
+			if (e->type == ExprType::METHOD_CALL) {
+				Expr *r = static_cast<MethodCallExpr *>(e)->object;
+				if (r && mentionsClassOrFunc(r->sty))
+					return true;
+			}
+			return false;
+		}
+		default: return true;
+		}
+	}
+	if (e->type == ExprType::FSTRING) {
+		for (Expr *p : static_cast<FStringExpr *>(e)->parts)
+			if (p && mentionsClassOrFunc(p->sty))
+				return true;
+		return false;
+	}
+	if (e->res && (e->res->kind == Resolved::Magic || e->res->kind == Resolved::MagicReverse))
+		return true;
+	if (e->type == ExprType::BINARY || e->type == ExprType::INDEX) { // operators and subscripts on objects, and `x in obj`, may reach `__has__`, `__index__`...
+		std::vector<Expr *> kids;
+		bool truth = false; // `and`, `or`, `not` look at the truth of an object: only a __to_bool__ hook runs code
+		if (e->type == ExprType::BINARY) {
+			auto op = static_cast<BinExpr *>(e)->op;
+			if (op == TokenType::IS || op == TokenType::IS_NOT) // identity: no object code runs
+				return false;
+			truth = op == TokenType::AND || op == TokenType::OR || op == TokenType::NOT;
+			kids = {static_cast<BinExpr *>(e)->left, static_cast<BinExpr *>(e)->right};
+		} else
+			kids = {static_cast<IndexExpr *>(e)->base};
+		for (Expr *k : kids)
+			if (k && k->sty && k->sty->k == TK::Class && (!truth || findMethods(k->sty->name, "__to_bool__")))
+				return true;
+	}
+	return false;
+}
+
 TypeP StrictTc::expr(Expr *e, TypeP expected) {
 	if (!e)
 		return tInvalid();
@@ -58,6 +118,8 @@ TypeP StrictTc::expr(Expr *e, TypeP expected) {
 	if (!t)
 		t = tInvalid();
 	e->sty = t;
+	if (callCanMutate(e))
+		killPaths();
 	if (dumping && !quiet && !curFn.empty() && e->type != ExprType::OMIT_MARKER_EXPR)
 		dumpExprs[curFn].push_back(std::to_string(e->line) + ":" + std::to_string(e->col) + " " + kindName(e) + " " + t->str());
 	return t;
@@ -560,9 +622,8 @@ TypeP StrictTc::comprehension(CompExpr *c, TypeP expected) {
 			if (wantEl && strictAssignable(et, wantEl) && expected->k == (c->typeToken == TokenType::LBRACKET ? TK::List : TK::Set))
 				result = expected;
 		}
-	} else {
-		err("unsupported-in-strict", "a tuple comprehension has no static length", c->line, c->col, "", "tuple comprehension")
-			.helps.push_back("build a list with `[... for ...]` and call `.to_tuple()` where the length does not matter");
+	} else if (et->k != TK::Invalid) {
+		result = tVarTuple(et); // `(x for x in xs)`: a tuple whose length is a run-time fact
 	}
 	pop();
 	return result;
@@ -586,10 +647,11 @@ TypeP StrictTc::index(IndexExpr *e) {
 			return base;
 		if (base->k == TK::Range)
 			return tList(tInt());
-		if (base->k == TK::Tuple) {
-			err("bad-subscript", "a slice of " + base->str() + " has no static length", e->line, e->col, "", base->str())
-				.helps.push_back("use `.to_list()` first, or index single elements");
-			return tInvalid();
+		if (base->k == TK::Tuple) { // the length of a slice is a run-time fact
+			if (base->flex)
+				return base;
+			TypeP el = strictIterElem(base);
+			return el ? tVarTuple(el) : tInvalid();
 		}
 		if (base->hasNone())
 			err("possibly-none", "cannot slice a value that may be None (" + base->str() + ")", e->line, e->col, "", base->str()).helps.push_back("test `x is not None` first");
@@ -765,11 +827,18 @@ TypeP StrictTc::get(GetExpr *g) {
 		const FieldInfo *f = findField(ot->name, g->name, &where);
 		if (!f && g->name.size() > 4 && g->name.compare(0, 2, "__") == 0) { // reflection (design R19): static tables of names
 			static const std::map<std::string, TypeP> refl = {
-				{"__class_name__", tStr()}, {"__mro__", tList(tStr())}, {"__function_count__", tInt()}, {"__var_count__", tInt()}, {"__all_count__", tInt()},
+				{"__class_name__", tStr()}, {"__mro__", tList(tStr())}, {"__parents__", tVarTuple(tStr())}, {"__var_names__", tSet(tStr())}, {"__function_count__", tInt()}, {"__var_count__", tInt()}, {"__all_count__", tInt()},
 				{"__all_names__", tSet(tStr())}, {"__function_names__", tDict(tStr(), tList(tStr()))}, {"__variable_names__", tDict(tStr(), tDict(tStr(), tList(tStr())))}};
 			auto r = refl.find(g->name);
 			if (r != refl.end())
 				return r->second;
+			if (g->name == "__super__") { // the first parent class; a class with no parent raises AttributeError at run time
+				ClassData *pd = cd->parents.empty() ? nullptr : findClass(cd->parents[0]);
+				if (pd)
+					return tClassObj(pd->name);
+				err("no-such-member", "class '" + ot->name + "' has no parent class: `__super__` raises AttributeError", g->line, g->col, g->name, "no parent");
+				return tInvalid();
+			}
 			err("no-signature", "the reflection value '" + g->name + "' has no static type (its length or its value types depend on run-time values)", g->line, g->col, g->name, "no signature");
 			return tInvalid();
 		}
@@ -786,7 +855,7 @@ TypeP StrictTc::get(GetExpr *g) {
 			if (ot->k == TK::ClassObj && cd->isEnum) {
 				g->res = newRes(Resolved::EnumMember, g->name, where);
 			}
-			return f->type ? f->type : tInvalid();
+			return f->type ? (ot->k == TK::Class ? pathNarrowed(g, f->type) : f->type) : tInvalid();
 		}
 		if (g == assignTargetNode) { // a store: adding a field (S0009) or replacing a method (S0010) is refused for every receiver of a known class
 			if (findMethods(ot->name, g->name))
@@ -1074,13 +1143,13 @@ TypeP StrictTc::binaryTypes(TokenType op, TypeP L, TypeP R, BinExpr *node, bool 
 		return tBool();
 	case TokenType::IS_IN:
 	case TokenType::IS_NOT_IN: {
-		if (R->k == TK::Class) {
-			if (!findMethods(R->name, "__has__")) {
-				bad("class '" + R->name + "' defines no __has__");
-				return tBool();
-			}
-			if (node)
+		if (R->k == TK::Class) { // the VM calls __has__; a class with only __lacks__ answers `is in` with its negation; a class with neither answers false
+			if (node && findMethods(R->name, "__has__"))
 				node->res = newRes(Resolved::Magic, "__has__", R->name);
+			else if (node && findMethods(R->name, "__lacks__"))
+				node->res = newRes(Resolved::Magic, "__lacks__", R->name);
+			else if (node)
+				node->res = newRes(Resolved::Magic, "__has__", R->name); // neither: refused natively (no such method), the VM answers false
 			return tBool();
 		}
 		if (R->k == TK::List || R->k == TK::Set || R->k == TK::Tuple || R->k == TK::Dict || R->k == TK::Str || R->k == TK::Range || R->k == TK::Vector || R->k == TK::Bytes)
@@ -1206,7 +1275,10 @@ TypeP StrictTc::binaryTypes(TokenType op, TypeP L, TypeP R, BinExpr *node, bool 
 		if (L->k == TK::Set && R->k == TK::Set)
 			return L == R ? L : bad("the sets have different element types");
 		if (L->k == TK::Tuple && R->k == TK::Tuple && (L->flex || R->flex)) {
-			return bad("a variadic tuple (" + L->str() + ") has no static length: use `.to_list()` first");
+			TypeP le = strictIterElem(L), re = strictIterElem(R);
+			if (!le || !re)
+				return bad();
+			return tVarTuple(le == re ? le : strictJoin(le, re) ? strictJoin(le, re) : tUnion({le, re}));
 		}
 		if (L->k == TK::Tuple && R->k == TK::Tuple) {
 			std::vector<TypeP> el = L->args;

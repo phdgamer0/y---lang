@@ -1,0 +1,40 @@
+#mode=strict
+define class Money: {
+   #public:
+      define function __construct__(c: int) -> object: { let self.cents: int = c }
+      define function __less__(const o: Money) -> bool: { return self.cents < o.cents }
+      define function __has__(const x: int) -> bool: { return x === self.cents }
+      define function __count__() -> int: { return 2 }
+      define function __to_list__() -> list[int]: { return [self.cents, self.cents + 1] }
+      define function __to_tuple__() -> tuple[int, int]: { return (self.cents, 0) }
+   #protected:
+   #private:
+}
+define class Gap: {
+   #public:
+      define function __lacks__(const x: int) -> bool: { return x !== 7 }
+   #protected:
+   #private:
+}
+define class Neither: { #public: #protected: #private: }
+define function show(@const x: int) -> None: { println(x) }
+define function main() -> None: {
+   let const a: Money = Money(100)
+   let const b: Money = Money(250)
+   let const l: list[Money] = [Money(5), Money(1), Money(3)]
+   let const top: Money = max(a, b)
+   let const low: Money = min(l)
+   let const sorted_l: list[Money] = sorted(l)
+   println(top.cents, low.cents, sorted_l[0].cents, max(l).cents)
+   println(100 is in a, 5 is in a, 100 is not in a)
+   let const g: Gap = Gap()
+   println(7 is in g, 8 is in g, 7 is not in g)
+   let const n: Neither = Neither()
+   println(1 is in n, 1 is not in n)
+   let const li: list[int] = list(a)
+   let const tu: tuple[int, int] = tuple(b)
+   println(li, tu, length(a))
+   show(5)
+   let x: int = 6
+   show(@x)
+}

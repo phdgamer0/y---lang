@@ -1,0 +1,15 @@
+#mode=strict define class Who: {
+   #public:
+      define function __construct__() -> object: { let self.v : int = 1 }
+      define function me() -> Who | None: { return self }
+      define function cls() -> class: { return obj }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let w : Who = Who()
+   println(typeof(w.me()), typeof(w.cls()))
+   println(w.me() is w)
+   println(w.cls() is Who)
+   println(Who.me())
+}

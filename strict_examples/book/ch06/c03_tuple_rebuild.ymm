@@ -1,0 +1,7 @@
+#mode=strict define function main() -> None: {
+   let t : tuple[int, int, int] = (1, 2, 3)
+   let l : list[int] = list(t)
+   l.append(4)
+   let bigger : tuple[int, ...] = tuple(l)
+   println(t, bigger)
+}

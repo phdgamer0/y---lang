@@ -1,0 +1,7 @@
+#mode=strict define function main() -> None: {
+   println(Error.code, RuntimeError.code, LookupError.code, IndexError.code)
+   println(IndexError.__parents__)
+   println(IndexError.__mro__)
+   println(DivisionByZeroError.__mro__)
+   println(FileNotFoundError.__mro__)
+}

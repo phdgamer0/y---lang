@@ -1,0 +1,9 @@
+#mode=strict
+define function pair2(const t: tuple[int, int]) -> int: { return t[0] + t[1] }
+define function main() -> None: {
+   let const t: tuple[int, ...] = (3, 1)
+   println(pair2(t))
+   let const s: tuple[str, ...] = t
+   let const u: tuple[int, ...] = ("a", "b")
+   println(s, u)
+}

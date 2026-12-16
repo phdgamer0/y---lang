@@ -1,0 +1,14 @@
+#mode=strict define function main(a: list[str]) -> None: {
+   let a : int = 1
+   let k : int = 0
+   for let i := 0 if i < 2 then i++ do: { k += i }
+   for let i := 0 if i < 2 then i++ do: { k += i }
+   try: {
+      let t : int = 1
+      println(t)
+   } catch Error do: {
+      let t := 2
+      println(t)
+   }
+   println(a, k)
+}

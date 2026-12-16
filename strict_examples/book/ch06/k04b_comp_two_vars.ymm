@@ -1,0 +1,8 @@
+#mode=strict define function main() -> None: {
+   let d : dict[str, int] = {"a": 1, "b": 2, "c": 3}
+   println([k + string(v) for k, v in d])
+   println([v * 2 for k, v in d if v > 1])
+   println({v: k for k, v in d})
+   println(length({k for k, v in d if v < 3}), (v for k, v in d))
+   println([k + j for k, v in d for j in "xy"])
+}

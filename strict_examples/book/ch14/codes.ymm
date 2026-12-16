@@ -1,0 +1,4 @@
+#mode=strict define function main() -> None: {
+    println(Error.code, ValueError.code, KeyError.code, DivisionByZeroError.code, Warning.code)
+    println(KeyError.__parents__, DivisionByZeroError.__parents__)
+}

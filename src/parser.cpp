@@ -1404,7 +1404,7 @@ ValueType Parser::typeNameToValueType(const string &t, const Token &at) {
 		{"dict", ValueType::DICT}, {"dictionary", ValueType::DICT}, {"set", ValueType::SET},
 		{"tuple", ValueType::TUPLE}, {"range", ValueType::RANGE}, {"vector", ValueType::VECTOR}, {"bytes", ValueType::BYTES},
 		{"function", ValueType::FUNCTION}, {"lambda", ValueType::FUNCTION}, {"object", ValueType::INSTANCE},
-		{"None", ValueType::NONE}, {"file", ValueType::FILE}, {"NoType", ValueType::NOTYPE}};
+		{"None", ValueType::NONE}, {"file", ValueType::FILE}, {"NoType", ValueType::NOTYPE}, {"class", ValueType::CLASS}};
 	auto it = names.find(t);
 	if (it == names.end()) {
 		if (fwFromName(t) != FW_NONE)
@@ -1435,6 +1435,8 @@ std::shared_ptr<TypeSpec> Parser::parseTypeSpec(bool topLevel, bool elemConst) {
 			t = "function";
 		else if (match(TokenType::LAMBDA))
 			t = "lambda";
+		else if (match(TokenType::CLASS))
+			t = "class";
 		else {
 			consume(TokenType::IDENTIFIER, "Expected type name");
 			t = tokens[pos - 1].value;
@@ -1475,12 +1477,22 @@ std::shared_ptr<TypeSpec> Parser::parseTypeSpec(bool topLevel, bool elemConst) {
 			a->fnRet = parseTypeSpec(false);
 			consume(TokenType::RBRACKET, "Expected ']' to close the function type");
 			a->hasSig = true;
+		} else if (a->base == ValueType::CLASS && match(TokenType::LBRACKET)) { // class[Shape]: a class that is Shape or inherits from it
+			consume(TokenType::IDENTIFIER, "Expected a class name in class[...]");
+			a->className = tokens[pos - 1].value;
+			consume(TokenType::RBRACKET, "Expected ']' after the class name");
 		} else if (match(TokenType::LBRACKET)) {
 			if (a->base != ValueType::LIST && a->base != ValueType::SET && a->base != ValueType::VECTOR &&
 				 a->base != ValueType::TUPLE && a->base != ValueType::DICT)
 				throw SyntaxError("'" + t + "()' takes no element types", nameTok.line, nameTok.col);
 			do {
 				a->args.push_back(parseTypeSpec(false, true));
+				if (a->base == ValueType::TUPLE && a->args.size() == 1 && peek().type == TokenType::COMMA && pos + 1 < tokens.size() && tokens[pos + 1].type == TokenType::DOT_DOT_DOT) {
+					advance();
+					advance();
+					a->variadic = true; // tuple[int, ...]
+					break;
+				}
 			} while (match(TokenType::COMMA));
 			consume(TokenType::RBRACKET, "Expected ']' after element types");
 			if (peek().type == TokenType::LPAREN && peek().line == tokens[pos - 1].line)
@@ -1549,7 +1561,7 @@ Stmt *Parser::parseStmt() {
 		if (pos + 2 < tokens.size() && peek().type == TokenType::IDENTIFIER) {
 			TokenType n1 = tokens[pos + 1].type, n2 = tokens[pos + 2].type;
 			bool typed = n1 == TokenType::COLON &&
-							 (n2 == TokenType::AT || n2 == TokenType::CONST || n2 == TokenType::FUNCTION || n2 == TokenType::LAMBDA ||
+							 (n2 == TokenType::AT || n2 == TokenType::CONST || n2 == TokenType::FUNCTION || n2 == TokenType::LAMBDA || n2 == TokenType::CLASS ||
 							  (n2 == TokenType::IDENTIFIER && pos + 3 < tokens.size() && (tokens[pos + 3].type == TokenType::LPAREN || tokens[pos + 3].type == TokenType::LBRACKET || tokens[pos + 3].type == TokenType::ASSIGN || tokens[pos + 3].type == TokenType::OR)));
 			if (n1 == TokenType::COLON_EQ || typed)
 				tokens.insert(tokens.begin() + pos, Token{TokenType::LET, "let", peek().line, peek().col});
@@ -2457,12 +2469,14 @@ string TypeSpec::str() const {
 		out += "const ";
 	if (isRef)
 		out += "@";
+	if (base == ValueType::CLASS) // `class[Shape]` is written class()[Shape], so that the text parses back
+		return out + "class()" + (className.empty() ? "" : "[" + className + "]");
 	out += !className.empty() ? className : base == ValueType::FIXED ? fwName(fw) + string("()") : (base == ValueType::BIGINT ? "bigint" : typeName(base)) + string("()");
 	if (!args.empty()) {
 		out += "[";
 		for (size_t i = 0; i < args.size(); i++)
 			out += (i ? ", " : "") + args[i]->str();
-		out += "]";
+		out += variadic ? ", ...]" : "]";
 	}
 	if (hasSig) {
 		out += "[(";

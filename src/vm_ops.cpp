@@ -2346,8 +2346,8 @@ static const TypeSpec *fitAlt(const Value &v, const TypeSpec &a, bool element) {
 	}
 	if (!baseFits(x.type, a.base))
 		return nullptr;
-	if (!a.className.empty()) { // a class name: the instance's class or one of its ancestors
-		auto *k = x.type == ValueType::INSTANCE ? static_cast<InstanceObject *>(x.ref.get())->klass : nullptr;
+	if (!a.className.empty()) { // a class name: the instance's class or one of its ancestors; for `class[Name]` the class itself or one of its ancestors
+		auto *k = x.type == ValueType::INSTANCE ? static_cast<InstanceObject *>(x.ref.get())->klass : x.type == ValueType::CLASS ? static_cast<ClassObject *>(x.ref.get()) : nullptr;
 		bool ok = false;
 		if (k)
 			for (auto *m : k->mro)
@@ -2377,6 +2377,12 @@ static const TypeSpec *fitAlt(const Value &v, const TypeSpec &a, bool element) {
 		return &a;
 	case ValueType::TUPLE: { // positional
 		const auto &el = static_cast<TupleObject *>(x.ref.get())->elements;
+		if (a.variadic) { // tuple[int, ...]: any length
+			for (const auto &e : el)
+				if (!fitSpec(e, *a.args[0], true))
+					return nullptr;
+			return &a;
+		}
 		if (el.size() != a.args.size())
 			return nullptr;
 		for (size_t i = 0; i < el.size(); i++)

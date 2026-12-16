@@ -1,0 +1,32 @@
+#mode=strict define class A: {
+   #public:
+      define function hi() -> str: { return "A.hi" }
+   #private:
+   #protected:
+}
+define class B: inherits A: {
+   #public:
+      define function hi() -> str: { return "B.hi > " + self.__super__.hi() }
+   #private:
+   #protected:
+}
+define class P: {
+   #public:
+   #private:
+   #protected:
+}
+define class Q: {
+   #public:
+   #private:
+   #protected:
+}
+define class D: inherits B, P, Q: {
+   #public:
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   println(D.__super__, D.__mro__)
+   println(B().hi())
+   println(D().__super__, B().__super__)
+}

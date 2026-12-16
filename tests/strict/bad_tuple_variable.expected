@@ -1,0 +1,23 @@
+error[S0017 type-mismatch]: cannot call 'pair2': argument 1 ('t') is tuple[int, ...] but the parameter is tuple[int, int]
+ --> bad_tuple_variable.Y:5:12
+  |
+5 |    println(pair2(t))
+  |            ^^^^^
+  = help: the definition is pair2(t: tuple[int, int]) -> int
+
+error[S0017 type-mismatch]: cannot initialise 's': found tuple[int, ...], expected tuple[str, ...]
+ --> bad_tuple_variable.Y:6:35
+  |
+6 |    let const s: tuple[str, ...] = t
+  |                                   ^ tuple[int, ...]
+  = help: the only implicit conversion is int to float (and int to bigint)
+
+error[S0017 type-mismatch]: cannot initialise 'u': found tuple[str, str], expected tuple[int, ...]
+ --> bad_tuple_variable.Y:7:35
+  |
+7 |    let const u: tuple[int, ...] = ("a", "b")
+  |                                   ^ tuple[str, str]
+  = help: the only implicit conversion is int to float (and int to bigint)
+
+error: could not compile bad_tuple_variable.Y (3 errors)
+rc=1

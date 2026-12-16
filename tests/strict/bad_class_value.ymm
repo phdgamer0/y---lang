@@ -1,0 +1,15 @@
+#mode=strict
+define class Shape: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n: int = n }
+   #protected:
+   #private:
+}
+define class Other: { #public: #protected: #private: }
+define function make(const kind: class[Shape]) -> Shape: { return kind(1) }
+define function main() -> None: {
+   println(make(Other).n)
+   println(make(Shape(1)).n)
+   let const k: class[Nothing] = Shape
+   println(Other.__super__)
+}
