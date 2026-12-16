@@ -1,0 +1,16 @@
+import "bugfix2_modules_geo.ymm"
+~ a module goes to a builtin and to a const parameter as it is; a write through the const parameter raises (the variable `count` is not const itself)
+define function read(const m): { return m.count }
+define function call(const m): { return m.area(2, 3) }
+define function poke(const m): {
+   try: { m.count = 9 println("written") } catch ConstError do: { println("raised ConstError") }
+   try: { m["count"] = 9 println("written") } catch ConstError do: { println("raised ConstError") }
+   return m.count
+}
+define function typed(const m: dict): { return m.count + 1 }
+define function main(): {
+   println(typeof(bugfix2_modules_geo))
+   println(read(bugfix2_modules_geo), call(bugfix2_modules_geo), typed(bugfix2_modules_geo))
+   println(poke(bugfix2_modules_geo))
+   println(bugfix2_modules_geo.count)
+}

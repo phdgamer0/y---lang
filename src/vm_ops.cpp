@@ -705,7 +705,7 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 				for (size_t i = 0; i < params.size(); i++) {
 					Value &a = stack[base + i];
 					const ParamSpec &p = params[i];
-					if (p.mode == CopyMode::SHALLOW && a.ref) {
+					if (p.mode == CopyMode::SHALLOW && a.ref && !(p.isConst && isModuleValue(a))) { // a module goes to a const parameter as it is (a write through it raises)
 						a = shallowCopy(a); // a no-op for anything but list/set/tuple/dict
 						if (a.type == ValueType::INSTANCE && !function->keepArgFlags && !(i == 0 && (function->owner || p.name == "self")))
 							bindCopyHook(a, line, col); // a plain argument runs __copy__ (ruling 3); the receiver is not copied
@@ -779,7 +779,7 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 					copy.isConst = copy.isLocked = false; // a number is its own copy: `$b` must not stay const because the argument was
 				return copy;
 			}
-			if (p.mode == CopyMode::SHALLOW) {
+			if (p.mode == CopyMode::SHALLOW && !(p.isConst && isModuleValue(v))) {
 				if (v.type == ValueType::INSTANCE && !function->keepArgFlags && p.name != "self" && p.name != "obj") // the implicit receiver parameters of a method are not bindings
 					bindCopyHook(v, line, col, 1); // a plain argument runs __copy__ (ruling 3); the copy of v held by this call does not count as an owner
 				return shallowCopy(v);
