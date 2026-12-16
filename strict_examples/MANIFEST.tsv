@@ -1552,7 +1552,7 @@ book/ch05/p6/d06.ymm	dynamic-by-purpose	no	an empty collection literal with no s
 book/ch05/p6/d07.ymm	strict	yes	
 book/ch05/p6/d08.ymm	strict	yes	
 book/ch05/p6/d09.ymm	strict	yes	
-book/ch05/p6/d10.ymm	strict	no	reference variable that is assigned a reference again at 5:2
+book/ch05/p6/d10.ymm	strict	yes	
 book/ch05/p6/d11.ymm	dynamic-by-purpose	no	the program builds lists / dicts of references (@x values): a typed collection refuses them (VM TypeError: error[E0017 TypeError]: Cannot put @list()[int()] into list()[list()[int()]])
 book/ch05/p6/d12.ymm	dynamic-by-purpose	no	aliasing / TypeError demo: value of another type put in typed place
 book/ch05/p6/e20000.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
@@ -1575,7 +1575,7 @@ book/ch05/p6/k05.ymm	strict	yes
 book/ch05/p6/k06.ymm	strict	yes	
 book/ch05/p6/k07.ymm	strict	no	reference into a list that the function changes, passes on or reassigns at 3:1
 book/ch05/p6/k08.ymm	strict	yes	
-book/ch05/p6/k09.ymm	strict	no	reference variable that is assigned a reference again at 6:2
+book/ch05/p6/k09.ymm	strict	yes	
 book/ch05/p6/k10.ymm	strict	yes	
 book/ch05/p7/a01.ymm	strict	yes	
 book/ch05/p7/a02.ymm	strict	yes	
@@ -3251,7 +3251,7 @@ book/ch13/casts.ymm	strict	yes
 book/ch13/catchimport.ymm	library	no	the library 'Nope' has no strict signatures yet
 book/ch13/cb.ymm	strict	yes	
 book/ch13/changepi.ymm	dynamic-by-purpose	no	the program writes a const: cannot assign to 'Math': it is const (ConstError at run time) (the original ends with E0027 ConstError)
-book/ch13/circular.ymm	strict	no	module with a main function at 4:1
+book/ch13/circular.ymm	strict	yes	
 book/ch13/collection_builders.ymm	failed	no	checker: error[S0023 cannot-infer-type]: list() creates an empty list whose element type cannot be inferred
 book/ch13/constfn.ymm	failed	no	checker: error[S0031 unsupported-in-strict]: the library function 'Sqrt' cannot be used as a value: call it
 book/ch13/convert_big.ymm	strict	yes	
@@ -3348,8 +3348,8 @@ book/ch13/lockedname.ymm	strict	no	a name imported from a library and defined by
 book/ch13/logbook.ymm	strict	no	import of logtools.ymm (module not available or named two files) at 5:1
 book/ch13/logbook_named.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0013 NameError too (Undefined variable 'Regex')
 book/ch13/logtools.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot use this key on a dict[int, int]: found str, expected int
-book/ch13/m1.ymm	strict	no	module with a main function at 4:1
-book/ch13/m2.ymm	strict	no	module with a main function at 4:1
+book/ch13/m1.ymm	strict	yes	
+book/ch13/m2.ymm	strict	yes	
 book/ch13/math_argcount.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: wrong number of arguments for Math.Sqrt: got 0 (the original ends with E0020 MissingArgumentError)
 book/ch13/math_base.ymm	strict	yes	
 book/ch13/math_base_errors.ymm	strict	yes	
