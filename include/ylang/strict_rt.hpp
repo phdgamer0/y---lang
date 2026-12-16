@@ -114,6 +114,7 @@ struct Error {
 	int col() const;
 };
 [[noreturn]] void raise(const char *type, const std::string &msg, int line = 0, int col = 0);
+template <class T> T raise_as(const char *type, const std::string &msg, int line, int col) { raise(type, msg, line, col); } // an expression that raises
 template <class T> T raise_v(const char *type, const std::string &msg, int line = 0, int col = 0) { raise(type, msg, line, col); } // an expression of type T that raises
 [[noreturn]] void rethrow(const Error &e);
 // LT1: a built-in error made as a value (`ValueError("m")`, `ValueError("m", 42)`)

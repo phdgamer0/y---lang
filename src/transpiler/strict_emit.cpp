@@ -2906,6 +2906,7 @@ public:
 		}, [](Expr *) {});
 		return !shadow && globalListFrozen(g);
 	}
+	std::set<const CallExpr *> nameErrCalls; // top-level initialiser calls of a function defined later: NameError when run
 	void checkNoCalls(Expr *e, Stmt *at = nullptr) {
 		visit(e, [&](Expr *x) {
 			if (x->type == ExprType::METHOD_CALL) unsup("call in a top-level initialiser", x->line, x->col);
@@ -2926,6 +2927,12 @@ public:
 						for (Stmt *ms : *body) if (ms->type == StmtType::FUNC) all.push_back({static_cast<FuncStmt *>(ms), st->line});
 				} else if (st->type == StmtType::LET) { if (!declAt.count(static_cast<LetStmt *>(st)->name)) declAt[static_cast<LetStmt *>(st)->name] = st->line; }
 				else if (st->type == StmtType::MULTI_LET) for (auto &n : static_cast<MultiLetStmt *>(st)->names) if (!declAt.count(n)) declAt[n] = st->line;
+			}
+			if (k == Resolved::UserFunction && defAt.count(c->name) && defAt[c->name] >= at->line && !classes.count(c->name)) {
+				// the function is defined after this line: the VM raises NameError here (functions are not hoisted); the arguments must not run code first
+				bool plain = true;
+				for (auto *a : c->args) visit(a, [&](Expr *y) { if (y->type == ExprType::CALL || y->type == ExprType::METHOD_CALL || y->type == ExprType::SPREAD) plain = false; });
+				if (plain) { nameErrCalls.insert(c); return; }
 			}
 			std::set<const FuncStmt *> seen;
 			std::vector<std::pair<FuncStmt *, int>> todo;
@@ -8694,6 +8701,8 @@ Em Emitter::callExpr(CallExpr *c) {
 	case Resolved::UserFunction: case Resolved::ImportedFunction: {
 		auto it = fns.find(c->res->decl);
 		if (it == fns.end()) unsup("call of a function outside the file", c->line, c->col);
+		if (nameErrCalls.count(c) && !bigT(c->sty) && it->second.ret != K::X)
+			return Em{"ys::raise_as<" + cppK(it->second.ret, c->sty) + ">(\"NameError\", " + quote("Undefined variable '" + c->name + "'") + ", " + std::to_string(c->line) + ", " + std::to_string(c->col) + ")", it->second.ret, false, c->sty};
 		if (c->args.size() == 1 && c->args[0]->type == ExprType::SPREAD && !static_cast<SpreadExpr *>(c->args[0])->isDict && it->second.f && !it->second.cls && !rebound.count(it->second.f->name)) {
 			// LT2: `f(*xs)` with xs a list of ints or floats and a function of plain parameters of that type: the length is checked at run time as the VM's binder does
 			FuncStmt *fd = it->second.f;
