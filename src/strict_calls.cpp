@@ -878,8 +878,13 @@ TypeP StrictTc::methodCall(MethodCallExpr *m, TypeP expected) {
 			err("possibly-none", "'." + m->method + "()' on a value that may be None (" + ot->str() + ")", m->line, m->col, m->method, "may be None")
 				.helps.push_back("test `x is not None` first");
 		else
-			err("no-such-member", "'." + m->method + "()' on a value of the union type " + ot->str() + ": the alternatives have different methods", m->line, m->col, m->method, ot->str())
-				.helps.push_back("narrow the value first with `x is ClassName`");
+		{
+			TypeP alt = ot->args.empty() ? ot : ot->args[0];
+			for (auto *a : ot->args)
+				if (a->k == TK::List || a->k == TK::Set || a->k == TK::Dict || a->k == TK::Class) { alt = a; break; }
+			err("no-such-member", "'." + m->method + "()' on a value of the union type " + ot->str() + ": the alternatives have different methods; narrow it first: `if x is " + alt->str() + ": { ... }` or `x as " + alt->str() + "`", m->line, m->col, m->method, ot->str())
+				.helps.push_back("narrow the value first: `if x is " + alt->str() + ": { ... }` or `x as " + alt->str() + "`");
+		}
 		return tInvalid();
 	}
 	return builtinMethod(m, ot, expected);

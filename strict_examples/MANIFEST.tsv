@@ -951,7 +951,7 @@ book/ch04/typed_unknown.ymm	dynamic-by-purpose	no	deliberate error test: the ori
 book/ch04/typed_wrongstart.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot initialise 'size': found str, expected int (the original ends with E0017 TypeError)
 book/ch04/typeof_all.ymm	dynamic-by-purpose	no	`let a` with no value / no type (untyped declaration demo)
 book/ch05/a01.ymm	strict	yes	
-book/ch05/a02.ymm	failed	no	checker: error[S0020 no-such-member]: '.append()' on a value of the union type int | list[int]: the alternatives have different methods
+book/ch05/a02.ymm	dynamic-by-purpose	no	owner ruling 2026-12-16: a member on a union (inner.append on int | list[int]) needs explicit narrowing (`x is list[int]` / `x as list[int]`), never implicit; the untyped original relies on it
 book/ch05/ex/alias_objects_in_list.ymm	strict	yes	
 book/ch05/ex/builtin_swap.ymm	strict	yes	
 book/ch05/ex/clone_noreturn.ymm	strict	yes	
@@ -1121,7 +1121,7 @@ book/ch05/p06.ymm	dynamic-by-purpose	no	deliberate error test: the original fail
 book/ch05/p07.ymm	strict	yes	
 book/ch05/p08.ymm	strict	yes	
 book/ch05/p09.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0029 OwnershipError too (Cannot take reference of non-lvalue (only variables, list/dict elements and prop)
-book/ch05/p10.ymm	failed	no	checker: error[S0020 no-such-member]: '.append()' on a value of the union type int | list[int]: the alternatives have different methods
+book/ch05/p10.ymm	dynamic-by-purpose	no	owner ruling 2026-12-16: .append() on a union int | list[int] needs explicit narrowing, never implicit
 book/ch05/p11.ymm	strict	no	a list variable put in a tuple that the function also changes (the VM shares the list) at 14:38
 book/ch05/p12.ymm	strict	no	__copy__ outside the matched shapes: an object with the hook passed to a parameter that is variadic, `@` or `$` at 22:6
 book/ch05/p13.ymm	strict	yes	
@@ -1718,7 +1718,7 @@ book/ch05/y03.ymm	strict	yes
 book/ch05/y04.ymm	dynamic-by-purpose	no	the program builds lists / dicts of references (@x values): a typed collection refuses them (VM TypeError: error[E0017 TypeError]: Cannot put @int() into list()[int()])
 book/ch05/z01.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: cannot call 'inc': 'x' is a reference parameter (@x): pass a variable (the original ends with E0029 OwnershipError)
 book/ch05/z02.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: cannot call 'inc': 'x' is a reference parameter (@x): pass a variable (the original ends with E0029 OwnershipError)
-book/ch05/z03.ymm	failed	no	checker: error[S0020 no-such-member]: '.append()' on a value of the union type int | list[int]: the alternatives have different methods
+book/ch05/z03.ymm	dynamic-by-purpose	no	owner ruling 2026-12-16: .append() on a union int | list[int] (dict values) needs explicit narrowing, never implicit
 book/ch05/z04.ymm	strict	yes	
 book/ch06/a01_literals.ymm	strict	yes	
 book/ch06/a01b_print_format.ymm	strict	yes	
@@ -1858,12 +1858,12 @@ book/ch06/k04_comp_and.ymm	strict	yes
 book/ch06/k04b_comp_two_vars.ymm	strict	no	comprehension that is not a list, set or dict at 6:48
 book/ch06/k05_grid.ymm	strict	yes	
 book/ch06/l01_typed_list.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of list[int].append() takes (str) on a list[int] (the original catches an error and prints it)
-book/ch06/l02_typed_init.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot put this in a list[int]: found str, expected int
+book/ch06/l02_typed_init.ymm	dynamic-by-purpose	no	owner ruling 2026-12-16: a str put into a list[int] is an error; the program does it on purpose to show the TypeError
 book/ch06/l03_typed_others.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to the element: found str, expected int (the original catches an error and prints it)
 book/ch06/l04_nested_union.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of list[int].append() takes (str) on a list[int] (the original catches an error and prints it)
 book/ch06/l05_typed_signature.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot return from 'halves': found list[float], expected list[int]
 book/ch06/l05b_typed_classes.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of list[Point].append() takes (int) on a list[Point] (the original catches an error and prints it)
-book/ch06/l06_typed_copies.ymm	failed	no	checker: error[S0028 overload-resolution]: no signature of list[int].append() takes (str) on a list[int]
+book/ch06/l06_typed_copies.ymm	dynamic-by-purpose	no	owner ruling 2026-12-16: a str put into a list[int] is an error; the program appends str to a list[int] on purpose
 book/ch06/l07_typed_float.ymm	strict	yes	
 book/ch06/m01_for_forms.ymm	strict	yes	
 book/ch06/m01b_dict_ref.ymm	dynamic-by-purpose	no	the program writes a const: cannot assign to 'v': it is const (ConstError at run time) (the original catches an error and prints it)
@@ -2516,7 +2516,7 @@ book/ch09/ex13.ymm	dynamic-by-purpose	no	the program assigns an undeclared field
 book/ch09/ex130.ymm	dynamic-by-purpose	no	the program assigns an undeclared field: class 'Tag' does not declare a field '__class_name__': this assignment would add one (the original catches an error and prints it)
 book/ch09/ex131.ymm	failed	no	checker: error[S0020 no-such-member]: no parent of 'Fancy' has a method '__construct__'
 book/ch09/ex132.ymm	strict	no	list method index on a list of objects at 10:15
-book/ch09/ex133.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot put this in a list[int]: found str, expected int
+book/ch09/ex133.ymm	dynamic-by-purpose	no	owner ruling 2026-12-16: a str put into a list[int] is an error; the program does it on purpose to show the TypeError
 book/ch09/ex17.ymm	strict	yes	
 book/ch09/ex18.ymm	strict	yes	
 book/ch09/ex19.ymm	strict	yes	
@@ -3740,7 +3740,7 @@ book/ch15/p7/d/c07.ymm	strict	yes
 book/ch15/p7/d/c08.ymm	strict	yes	
 book/ch15/p7/d/c09.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot call 'w': argument 1 ('x') is float but the parameter is int | str
 book/ch15/p7/d/c10.ymm	failed	no	checker: error[E0008 SyntaxError]: Unknown type 'native'
-book/ch15/p7/d/c11.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot put this in a list[int]: found str, expected int
+book/ch15/p7/d/c11.ymm	dynamic-by-purpose	no	owner ruling 2026-12-16: a str put into a list[int] is an error; the program does it on purpose to show the TypeError
 book/ch15/p7/d/c12.ymm	strict	yes	
 book/ch15/p7/d/c13.ymm	strict	yes	
 book/ch15/p7/d/c14.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
