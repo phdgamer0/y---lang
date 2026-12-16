@@ -7462,7 +7462,7 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 		{ auto hk = hookAt.find(col); const bool hooked = hk != hookAt.end() && hk->second == 3; // __copy__: the loop variable binds with the hook
 		// a body that runs only handle-pure code leaves the list as it is, so the element stays alive and the loop variable can be a raw pointer
 		bool walk = false;
-		if (plainVar && !refLoop && !hooked && cur && cur->f && cppT(f->varStys[0]).compare(0, 8, "ys::op<C") == 0) {
+		if (plainVar && !refLoop && !hooked && !compBodies.count(f) && cur && cur->f && cppT(f->varStys[0]).compare(0, 8, "ys::op<C") == 0) {
 			computePure();
 			VarInfo *lv = find(static_cast<VarExpr *>(col)->name);
 			std::set<std::string> noRefs;
