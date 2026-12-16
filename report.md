@@ -1932,3 +1932,18 @@ Branch `strict/cycles` (from `9fbed801`) merged as `67d9c07b`; notes in `docs/lo
 - Speed vs hand-written C++ (time): method_calls 1.09x, object_tree 1.33x, linked_list 1.71x, particles 1.05x, state_machine 1.08x (D118: 1.12, 1.30, 1.79, 1.03, 1.07).
 - ASan/UBSan over the whole strict native suite: 762 clean (leak detection off). New tests `cyc_three_self`, `cyc_list_cycle`, `cyc_resurrect`, `cyc_dtor_raises`, `dtor_finally_flow`, `dtor_pending_warning`, `ref_return_member`; refused `dtor_finally_return`, `ref_return_elem_resized`.
 - Checks after the merge: tests/run.sh 328; strict 223; strict native suite pass; strict examples `ALL 3870 2465 2219`, 0 verification failures; strict_native_all 0 differences; quick fuzz 0 differences.
+
+## Native batch 120 (D120)
+
+Branch `strict/native120` (from `d1886dfb`) merged as `428978c4` after the session that started it ended (the batch was stopped mid-way; its final checks ran after the merge). Native 2,219 to 2,224 of 2,465 strict.
+
+- `Obj::rc` is 64-bit (owner 2026-12-16; `Obj` had 4 bytes of padding, object size unchanged).
+- Scalar-or-None field narrowing: the checker narrows `int | None` fields like `C | None` (same invalidation rules), the emitter reads a narrowed field through the optional; references to a narrowed field refused. Test `opt_field_narrow` (no manifest row uses the shape).
+- Native circular imports raise `CircularImportError` at start-up when nothing ran before the cycle (`ch13/circular`, `m1`, `m2` native; `ca`, `cb` now raise like the VM). Tests `cyc_a`, `cyc_b`.
+- A reference rebound into a loop raises the VM's RuntimeError (`d10`, `k09`). Tests `alias_cycle1`, `alias_cycle2`.
+- Not done: `a46` (rebind to a variable of a nested block), `a31` (dead returned reference, not a manifest row), predicate-typed operator overloads, cyclic classes in a hierarchy, native `tuple[T, ...]`/`class[T]`.
+- Emitted C++ of all 2,475 strict examples vs a `d1886dfb` build: 7 changed, all intended (`d10`, `k09`, `ch13/ca`, `cb`, `circular`, `m1`, `m2`).
+- Speed vs hand-written C++ (time): method_calls 1.13x, object_tree 1.32x, linked_list 1.73x, particles 0.98x, state_machine 1.04x (D119: 1.09, 1.33, 1.71, 1.05, 1.08; within noise; measured while another agent ran).
+- Concurrency (design only, `docs/concurrency-design.md`): external review answered in section 10 (rules R1-R3, `TransferError`, stackful v1 behind `TaskContext` with a measured gate, move as an unobservable copy optimisation, `DeadlockError` only for provable cycles or quiescence, gated performance list, priorities, sticky `CancelledError` under a new root, `select`, `Task.each`), all owner choices answered; implementation not started; a stackful-switch prototype runs as a side task on local branch `proto/taskswitch`.
+- Owner 2026-12-16: a member on a union (`.append()` on `int | list[int]`) needs explicit narrowing; a `str` into `list[int]` is an error - such failed rows are dynamic on purpose (re-label next batch).
+- Checks after the merge: tests/run.sh 328; strict 223; strict native suite pass; strict examples `ALL 3870 2465 2224`, 0 verification failures; strict_native_all 0 differences; quick fuzz 0 differences; ASan/UBSan whole native suite 767 clean.
