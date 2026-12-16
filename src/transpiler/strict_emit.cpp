@@ -359,6 +359,7 @@ struct VarInfo {
 	bool aliasOk = false; // declared by a plain `let` or a by-value / reference parameter: a `let r = @x` may alias it (S16)
 	bool viaRef = false; // a reference parameter or a `let r := @x`: a failed store says "...locked variable via reference" (S16)
 	bool isAlias = false; // a `let r = @x` variable: a C++ reference to x
+	std::string home;	  // an alias: the C++ name of the variable whose storage it names (empty: not an alias)
 	const char *refSink = nullptr; // a reference loop variable of a dict: the sink of a failed store (S_DVALS / S_DVALI); empty: S_ELEM
 	bool eref = false;	  // `let q = @l[i]` of a list the function shrinks or reorders (S20): a ys::ERef, read only by println / print / typeof, written by `q = v`
 	std::string gcnt;	  // a local scalar list that has such references: the C++ name of its generation counter (bumped after each statement in bumpAfter)
@@ -4168,6 +4169,7 @@ public:
 		vi = copy;
 		vi.cpp = cpp;
 		vi.isAlias = true;
+		vi.home = xv->home.empty() ? xv->cpp : xv->home;
 		vi.aliasOk = true;
 		vi.viaRef = l->spec == nullptr;
 		vi.locked = vi.viaRef;
@@ -4921,11 +4923,16 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			// S23: `r = @y` for a reference variable r of the same block: r names y from here on (a new C++ reference; the code before keeps the old one)
 			const std::string &tn = static_cast<VarExpr *>(tg)->name, &yn = static_cast<VarExpr *>(static_cast<OwnershipExpr *>(a->value)->expr)->name;
 			VarInfo *rv = find(tn), *yv = yn == "self" ? nullptr : find(yn);
+			if (rv && yv && !yv->home.empty() && rv->home.empty() && yv->home == rv->cpp && !rv->boxed && !yv->boxed) { // `y = @r` where r already names y's place: the VM refuses the loop
+				out += I + "ys::raise(\"RuntimeError\", \"A reference cannot refer to the place it is stored in\", " + std::to_string(a->line) + ", " + std::to_string(a->col) + ");\n";
+				return;
+			}
 			if (!rv || !rv->isAlias || !rv->aliasOk || rv->boxed || rv->refElem || rv->eref || rv->global || !scopes.back().count(tn)) unsup("reference variable that is assigned a reference again", a->line, a->col);
 			bool globalOk = yv && yv->global && !yv->dyn && (yv->k == K::I || yv->k == K::F || yv->k == K::B || yv->k == K::S || yv->k == K::LI || yv->k == K::LF || yv->k == K::LB || yv->k == K::G);
 			if (!yv || !(yv->aliasOk || globalOk) || yv->boxed || yv->bound != INFINITY || yv->k != rv->k || cppK(yv->k, yv->ty) != cppK(rv->k, rv->ty) || yv->k == K::P || constNames.count(yn) || constNames.count(tn) || (yv->ty && yv->ty->k == TK::Union)) unsup("reference variable that is assigned a reference again", a->line, a->col);
 			VarInfo copy = *yv;
 			copy.cpp = "v_" + tn + "_r" + std::to_string(++uniq);
+			copy.home = yv->home.empty() ? yv->cpp : yv->home;
 			copy.isAlias = true; copy.aliasOk = true; copy.viaRef = rv->viaRef; copy.locked = rv->locked; copy.lockedDecl = false;
 			out += I + cppK(copy.k, copy.ty) + " &" + copy.cpp + " = " + yv->cpp + ";\n";
 			scopes.back()[tn] = copy;
