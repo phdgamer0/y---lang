@@ -1,0 +1,4 @@
+#mode=strict define function helper(n: int) -> int: {
+   return n + 1
+}
+let answer : int = 42

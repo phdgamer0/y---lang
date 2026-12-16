@@ -1,0 +1,6 @@
+#mode=strict import is_even from "even.ymm"
+
+define function is_odd(n: int) -> bool: {
+   if n === 0: return false
+   return is_even(n - 1)
+}

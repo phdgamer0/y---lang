@@ -238,6 +238,7 @@ define function __d(v): {
       return "dict[" + __join(ks) + "," + __join(vs) + "]"
    }
    if t === "instance": { return v.__class_name__ }
+   if t === "class": { return "class[" + v.__class_name__ + "]" }
    return t
 }
 define function __tr(key, v): {
@@ -440,6 +441,16 @@ class Unify:
             return b
         if b[0] == "?":
             return a
+        if a[0] == b[0] == "class" and a[1] and b[1]:       # class[Dog] and class[Cat]: class[Animal]
+            u = self.two(a[1][0], b[1][0])
+            return ("class", [u]) if u is not None else ("class", [])
+        if a[0] == b[0] == "tuple" and not (len(a[1]) == len(b[1]) and ("...", []) not in a[1] + b[1]):
+            # tuples of other lengths: tuple[T, ...] when all the elements share one type
+            els = [x for x in a[1] + b[1] if x != ("...", []) and x != ("", [])]
+            e = None
+            for x in els:
+                e = x if e is None else (self.two(e, x) if e else None)
+            return ("tuple", [e, ("...", [])]) if e is not None else None
         if a[0] == b[0] and len(a[1]) == len(b[1]) and a[0] in ("list", "set", "dict", "tuple"):
             args = []
             for x, y in zip(a[1], b[1]):
@@ -497,7 +508,9 @@ class Unify:
             return any(self.hole(x) for x in a)
         if h in ("list", "set", "dict", "tuple"):
             return not a or any(self.hole(x) for x in a)
-        return not (h in ("int", "float", "str", "bool", "bigint", "None") or h in self.parents or h.endswith("Error"))
+        if h == "class":
+            return False
+        return not (h in ("int", "float", "str", "bool", "bigint", "None", "...") or h in self.parents or h.endswith("Error"))
 
 def class_parents(t, m):
     ps = {}
@@ -846,7 +859,7 @@ def check_text(ymm, text, d):
             if os.path.exists(x):
                 os.remove(x)
     errs = [(c, k, msg, int(l), int(col)) for c, k, msg, l, col in ERR.findall(r.stderr)]
-    mo = re.search(r"\((\d+) errors?\)", r.stderr)
+    mo = re.search(r"\((\d+) errors?(?:, \d+ warnings?)?\)", r.stderr)
     return errs, (int(mo.group(1)) if mo else (0 if r.returncode == 0 else 99999))
 
 def offset(text, line, col):
@@ -966,6 +979,41 @@ def repair(ymm, text, d, orig, hints=None, rounds=80):
                     if d_:
                         widen, tgt = (d_[-1], mo.group(2), mo.group(3)), e
                         break
+        if tgt is None:
+            # `let x: tuple[int, int, int] = tuple(xs)`: the value is a tuple[int, ...] (its length is not static): declare that
+            for e in errs:
+                mo = re.fullmatch(r"cannot (?:initialise|assign to) '([\w.]+)': found (tuple\[.*, \.\.\.\]), expected (tuple\[.*\])", e[2])
+                if e[0] == "S0017" and mo:
+                    d_ = list(re.finditer(r"\blet\s+(?:const\s+)?%s\s*:\s*%s\s*=" % (re.escape(mo.group(1)), re.escape(mo.group(3))), text))
+                    if d_:
+                        a_ = d_[-1].start() + d_[-1].group(0).index(":")
+                        t2 = text[:a_] + ": %s =" % mo.group(2) + text[d_[-1].end():]
+                        e2, n2 = check_text(ymm, t2, d)
+                        if n2 < n and same_out(t2):
+                            text, tgt = t2, "done"
+                            break
+            if tgt == "done":
+                continue
+        if tgt is None:
+            # `-> Circle` seen from one call, but the body returns the parent class (`return obj()`): declare what the body returns
+            for e in errs:
+                mo = re.fullmatch(r"cannot return from '(\w+)': found ([^|]+), expected ([^|]+)", e[2])
+                if e[0] == "S0017" and mo and mo.group(2) != mo.group(3):
+                    m_ = mask(text)
+                    for fm in re.finditer(r"\bfunction\s+%s\s*\(" % re.escape(mo.group(1)), m_):
+                        pc = match(m_, fm.end() - 1, "(", ")")
+                        ar = re.compile(r"\s*->\s*%s\s*:" % re.escape(mo.group(3))).match(text, pc + 1) if pc > 0 else None
+                        if ar:
+                            a_ = ar.group(0).index(mo.group(3), ar.group(0).index("->")) + pc + 1
+                            t2 = text[:a_] + mo.group(2) + text[a_ + len(mo.group(3)):]
+                            e2, n2 = check_text(ymm, t2, d)
+                            if n2 < n and same_out(t2):
+                                text, tgt = t2, "done"
+                            break
+                    if tgt == "done":
+                        break
+            if tgt == "done":
+                continue
         if tgt is None:
             if not any(e[0] == "S0023" and "would have the type None" in e[2] for e in errs): # a `:= None` locks the type: fix it first, the VM run without the pragma needs it
                 tgt = next((e for e in errs if e[0] == "S0004"), None) or next((e for e in errs if e[0] == "S0005"), None)

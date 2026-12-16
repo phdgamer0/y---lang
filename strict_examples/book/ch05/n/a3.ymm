@@ -1,0 +1,20 @@
+#mode=strict define function bump(@xs: list[int]) -> None: { xs.append(1) }
+define class P: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+      define function __clone__() -> None: { println("clone") }
+   #private:
+   #protected:
+}
+define function take($p: P) -> None: { println(p.n) }
+define function main() -> None: {
+   let a: list[int] = []
+   bump(@a)
+   println(a)
+   let ps : list[P] = [P(1), P(2)]
+   let q := $ps
+   take(ps[0])
+   let p: P = P(3)
+   let w := @p
+   println(typeof(w))
+}

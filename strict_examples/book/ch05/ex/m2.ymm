@@ -1,0 +1,19 @@
+#mode=strict define function setit(x: int) -> None: { x = 5 }
+define function push(l: list[int], v: int) -> None: { l.append(v) }
+define function reset(l: list[int]) -> None: { l = [0] }
+define function setc(const x: int) -> None: { println(x) }
+define function setd($x: int) -> None: { x = 5 }
+define function main() -> None: {
+   let a : int = 1
+   setit(@a)
+   println(a)
+   let l : list[int] = []
+   push(@l, 1)
+   println(l)
+   reset(@l)
+   println(l)
+   let b : int = 1
+   setd(@b)
+   println(b)
+   setc(@b)
+}

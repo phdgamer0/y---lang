@@ -1,0 +1,8 @@
+#mode=strict define function main() -> None: {
+   let nums : list[int] = [1, 2, 3]
+   let wrong := define lambda function(x: int) -> bool: { return x == 2 }
+   let right := define lambda function(x: int) -> bool: { return x === 2 }
+   println(nums.select(wrong))
+   println(nums.select(right))
+   println(nums.find(wrong), nums.find(right))
+}

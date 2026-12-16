@@ -1,0 +1,7 @@
+#mode=strict import System
+
+define function main(args: list[str]) -> None: {
+   println(args, length(args))
+   let argv : list[str] = System.Args()
+   println(length(argv), argv[1], argv[2:])
+}

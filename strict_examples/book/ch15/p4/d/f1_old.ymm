@@ -1,0 +1,4 @@
+#mode=strict define function main(args: list[str]) -> None: {
+    println(args, length(args))
+    println(1 // 0)
+}

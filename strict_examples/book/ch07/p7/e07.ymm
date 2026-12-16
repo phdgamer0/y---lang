@@ -1,0 +1,2 @@
+#mode=strict define function g(n: int) -> int: { try: { return g(n + 1) } finally do: { n += 0 } }
+define function main() -> None: { try: { g(0) } catch RecursionError as e do: { println("rec") } println("after") }

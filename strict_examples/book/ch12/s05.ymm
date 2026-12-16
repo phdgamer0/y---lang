@@ -1,0 +1,11 @@
+#mode=strict define function size(v: int) -> int: {
+   return v
+}
+define function main() -> None: {
+   let input := 3
+   println(input)
+   println(size(1))
+}
+define function println(x: int) -> int: {
+   return x
+}

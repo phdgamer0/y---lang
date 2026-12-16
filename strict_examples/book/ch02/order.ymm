@@ -1,0 +1,12 @@
+#mode=strict let a : int = 10
+let b : int = a * 2
+let table := make_table()
+
+define function make_table() -> list[int]: {
+   println("building table")
+   return [a, b]
+}
+
+define function main() -> None: {
+   println("main starts", table)
+}

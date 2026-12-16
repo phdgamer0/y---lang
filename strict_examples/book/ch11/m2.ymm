@@ -1,0 +1,7 @@
+#mode=strict define function main() -> None: {
+   let f := define lambda function(x: int) -> int: { return 10 // x }
+   try: { println(f(0)) } catch DivisionByZeroError as e do: { println("lambda failed:", e.message) }
+   try: {
+      try: { throw ValueError, "orig" } catch ValueError as e do: { throw e }
+   } catch ValueError as again do: { println("line kept:", again.line) }
+}

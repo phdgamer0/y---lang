@@ -1,0 +1,22 @@
+#mode=strict define class Animal: {
+   #public:
+      define function __construct__(name: int) -> object: {
+         let self.name := name
+      }
+   #private:
+   #protected:
+}
+
+define class Dog: inherits Animal: {
+   #public:
+      define function __construct__(name: str, tricks: int) -> object: {
+         let self.tricks : int = tricks
+      }
+   #private:
+   #protected:
+}
+
+define function main() -> None: {
+   let d : Dog = Dog("rex", 3)
+   println(d.tricks)
+}

@@ -1,0 +1,17 @@
+#mode=strict define class Shape: {
+   #public:
+      define function __construct__(w: int) -> object: {
+         let self.w : int = w
+      }
+      define function ratio(h: int) -> float: {
+         return self.w / h
+      }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let s : Shape = Shape(3)
+   let f : function[() -> int] = lambda_free
+   println(s.ratio(0))
+}
+define function lambda_free() -> int: { return 1 }
