@@ -1,0 +1,19 @@
+#mode=strict
+~ native backend test: the result of a call that returns nothing is None (stored in `int | None`, printed)
+define function shout(text: str) -> None: {
+   println(text, "...")
+}
+
+define function early(n: int) -> None: {
+   if n < 0: { return }
+   println("n is fine")
+}
+
+define function main() -> None: {
+   let a: int | None = shout("hey")
+   println(a)
+   println(early(-1))
+   println("x", early(1), "y")
+   let b: str | None = early(2)
+   println(b is None)
+}

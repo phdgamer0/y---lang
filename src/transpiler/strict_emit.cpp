@@ -3354,6 +3354,7 @@ public:
 			if (!wty || !optInner(wty)) unsup("optional store without its type", line, col);
 			if (e.k == K::NL) return cppT(wty) + "()";
 			if (e.k == K::P) return e.c;
+			if (e.k == K::N && e.ty && e.ty->k == TK::None) return "(" + e.c + ", " + cppT(wty) + "())"; // the value of a call that returns nothing is None
 			Sink osk = sk; // the VM words a failed store into `int | None` differently from one into `int`
 			std::string kd = sk.kind;
 			osk.kind = kd == "ys::S_TYPED" ? "ys::S_OTYPED" : kd == "ys::S_PARAM" ? "ys::S_OPARAM" : kd == "ys::S_RETURN" ? "ys::S_ORETURN" : kd == "ys::S_FIELD" ? "ys::S_OFIELD" : sk.kind;
@@ -5511,6 +5512,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			case K::NL: return "std::string(\"None\")";
 			case K::P: return "ys::fmt_opt(" + v.c + ")";
 			case K::ER: return "(" + v.c + ").str()";
+			case K::N: if (v.ty && v.ty->k == TK::None && !v.c.empty()) return "((void)(" + v.c + "), std::string(\"None\"))"; unsup("a value of this type in a string", line, col); // the result of a call that returns nothing
 			default: unsup("a value of this type in a string", line, col);
 		}
 	}
@@ -8845,6 +8847,11 @@ Em Emitter::callExpr(CallExpr *c) {
 				bool strShared = false;
 				if (v.k == K::S) for (size_t j = i + 1; j < c->args.size(); j++)
 					visit(c->args[j], [&](Expr *x) { if (x->type == ExprType::METHOD_CALL && static_cast<MethodCallExpr *>(x)->object->sty && static_cast<MethodCallExpr *>(x)->object->sty->k == TK::Str) strShared = true; });
+				if (v.k == K::N && v.ty && v.ty->k == TK::None && !v.c.empty()) { // a call that returns nothing: it runs now, the value printed is None
+					s += "(void)(" + v.c + "); ";
+					post += (i ? "ys::out_sp(); ys::out(" : "ys::out(") + std::string("std::string(\"None\")") + "); ";
+					continue;
+				}
 				s += (v.big ? "ys::IT " : (v.k == K::I || v.k == K::F || v.k == K::B || (v.k == K::S && !strShared)) ? "auto " : "auto &&") + t + " = " + v.c + "; ";
 				post += (i ? "ys::out_sp(); ys::out(" : "ys::out(") + fmtAny(Em{t, v.k, v.big, v.ty}, c->line, c->col) + "); ";
 			}
