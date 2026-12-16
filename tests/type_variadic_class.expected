@@ -1,0 +1,14 @@
+6 0 4
+Type mismatch for 't': expected tuple()[int(), ...], got tuple()[int(), string()]
+Type mismatch for 't': expected tuple(), got list()
+Type mismatch for 't': expected tuple()[string(), ...], got tuple()[int(), int()]
+("a", "b", "c") instance Shape
+Type mismatch for 'kind': expected class()[Shape], got class()
+Type mismatch for 'kind': expected class()[Shape], got object()
+Other Square
+Square
+Type mismatch for 'k': expected class()[Shape], got class()
+[(1,), (1, 2), ()]
+Cannot put tuple()[int(), string()] into list()[tuple()[int(), ...]]
+Program finished successfully in X seconds with code 0
+rc=0
