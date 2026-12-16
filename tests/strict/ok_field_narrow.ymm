@@ -29,10 +29,17 @@ define function inner_n(b: Box) -> int: {
    if b.inner.next !== None and b.inner.next.n > 0: { x += b.inner.next.n }
    return x
 }
+define function remove_first(head: Box) -> int: {
+   if head.inner === None: { return 0 }
+   if head.inner.n === 1: { head.inner = head.inner.next  return 1 }
+   return head.inner.n
+}
 define function main() -> None: {
    let a: Box = Box(1)
    a.next = Box(2)
    println(total(a), a.depth(), inner_n(a))
    a.inner = Box(10)
-   println(inner_n(a))
+   println(inner_n(a), remove_first(a))
+   a.inner = Box(1)
+   println(remove_first(a), remove_first(a))
 }

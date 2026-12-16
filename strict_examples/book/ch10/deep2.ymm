@@ -1,0 +1,21 @@
+#mode=strict define class Node: {
+   #public:
+      define function __construct__(n: int) -> object: {
+         let self.n : int = n
+         let self.next : Node | None = None
+      }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let a : Node = Node(1)
+   let b : Node = Node(2)
+   a.next = b
+   b.next = a
+   let c : Node = $a
+   c.n = 10
+   println(a.n, c.n)
+   if c.next === None or c.next.next === None: { throw ValueError, "chain too short" }
+   println(c.next.n, c.next.next.n)
+   println(c.next.next is c, c.next is b, c.next.next is a)
+}

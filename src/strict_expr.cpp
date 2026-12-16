@@ -95,10 +95,17 @@ bool StrictTc::callCanMutate(Expr *e) {
 		return true;
 	if (e->type == ExprType::BINARY || e->type == ExprType::INDEX) { // operators and subscripts on objects, and `x in obj`, may reach `__has__`, `__index__`...
 		std::vector<Expr *> kids;
-		if (e->type == ExprType::BINARY) kids = {static_cast<BinExpr *>(e)->left, static_cast<BinExpr *>(e)->right};
-		else kids = {static_cast<IndexExpr *>(e)->base};
+		bool truth = false; // `and`, `or`, `not` look at the truth of an object: only a __to_bool__ hook runs code
+		if (e->type == ExprType::BINARY) {
+			auto op = static_cast<BinExpr *>(e)->op;
+			if (op == TokenType::IS || op == TokenType::IS_NOT) // identity: no object code runs
+				return false;
+			truth = op == TokenType::AND || op == TokenType::OR || op == TokenType::NOT;
+			kids = {static_cast<BinExpr *>(e)->left, static_cast<BinExpr *>(e)->right};
+		} else
+			kids = {static_cast<IndexExpr *>(e)->base};
 		for (Expr *k : kids)
-			if (k && k->sty && k->sty->k == TK::Class)
+			if (k && k->sty && k->sty->k == TK::Class && (!truth || findMethods(k->sty->name, "__to_bool__")))
 				return true;
 	}
 	return false;

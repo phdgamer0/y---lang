@@ -1,0 +1,19 @@
+#mode=strict define class N: {
+    #public:
+        define function __construct__(v: int) -> object: { let self.v : int = v
+ let self.next : N | None = None }
+    #private:
+    #protected:
+}
+define function main() -> None: {
+    let h : N = N(0)
+    let cur : N = h
+    for i in 1..200 do: { let nn : N = N(i)
+ cur.next = nn
+ cur = nn }
+    let k : int = 0
+    let walk : N | None = h
+    while walk is not None do: { k += 1
+ walk = walk.next }
+    println(k)
+}

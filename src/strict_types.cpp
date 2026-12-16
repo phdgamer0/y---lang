@@ -1075,7 +1075,9 @@ void StrictTc::block(std::vector<Stmt *> &body, bool newScope) {
 void StrictTc::checkCondition(Expr *c) {
 	if (!c)
 		return;
-	expr(c); // every static type has a truthiness (as in the VM)
+	TypeP t = expr(c); // every static type has a truthiness (as in the VM)
+	if (t && t->k == TK::Class && findMethods(t->name, "__to_bool__"))
+		killPaths(); // the truth of an object runs its __to_bool__
 }
 
 void StrictTc::checkLet(LetStmt *l) {
@@ -1608,6 +1610,7 @@ void StrictTc::stmt(Stmt *s) {
 		checkCondition(i->condition);
 		std::map<std::string, TypeP> pos, neg;
 		narrowFor(i->condition, pos, neg);
+		std::vector<Narrow> pathsBefore = narrows; // the field narrowings that hold when the condition is false (the body ran only on the true side)
 		narrowedBlock(i->body, i->condition, pos);
 		std::map<std::string, TypeP> chainNeg = neg;
 		bool allTerminate = terminates(i->body);
@@ -1631,8 +1634,18 @@ void StrictTc::stmt(Stmt *s) {
 			allTerminate = allTerminate && terminates(i->elseBody);
 		}
 		// `if x is None: return` : the rest of the block sees x as not None
-		if (i->elseBody.empty() && i->elifs.empty() && terminates(i->body))
+		if (i->elseBody.empty() && i->elifs.empty() && terminates(i->body)) {
+			// the body never falls through: what it changed (a store to a field, a call) did not happen on the path that continues
+			if (pathsBefore.size() == narrows.size())
+				for (size_t k = 0; k < narrows.size(); k++) {
+					for (auto it = narrows[k].v.begin(); it != narrows[k].v.end();)
+						it = it->first.find('.') != std::string::npos ? narrows[k].v.erase(it) : std::next(it);
+					for (auto &kv : pathsBefore[k].v)
+						if (kv.first.find('.') != std::string::npos)
+							narrows[k].v[kv.first] = kv.second;
+				}
 			applyNarrow(neg);
+		}
 		else if (i->elseBody.empty() && i->elifs.empty()) { // `if x === None: { x = value }`: both ways out hold a value
 			std::map<std::string, TypeP> joined;
 			StrictTest st;

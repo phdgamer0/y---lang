@@ -2495,7 +2495,7 @@ book/ch09/ex108.ymm	dynamic-by-purpose	no	the program gives a name a value of an
 book/ch09/ex109.ymm	strict	no	a private or protected constructor called from outside the class at 18:21
 book/ch09/ex11.ymm	strict	no	static field of this type or without a type at 4:7
 book/ch09/ex110.ymm	dynamic-by-purpose	no	the program touches a private member: 'balance' is private in class 'Account' (the original catches an error and prints it)
-book/ch09/ex111.ymm	failed	no	checker: error[S0024 possibly-none]: '.n' on a value that may be None (Box | None)
+book/ch09/ex111.ymm	strict	yes	
 book/ch09/ex113.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete c' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
 book/ch09/ex114.ymm	strict	no	variable type tuple[Box, int] at 15:4
 book/ch09/ex115.ymm	strict	no	parameter type class[Animal] at 4:1
@@ -2614,7 +2614,7 @@ book/ch10/copy3.ymm	strict	yes
 book/ch10/copy4.ymm	strict	yes	
 book/ch10/copy5.ymm	strict	no	__copy__ outside the matched shapes: __copy__ that does not return its own class at 4:7
 book/ch10/deep1.ymm	strict	yes	
-book/ch10/deep2.ymm	failed	no	checker: error[S0024 possibly-none]: '.n' on a value that may be None (Node | None)
+book/ch10/deep2.ymm	strict	yes	
 book/ch10/del1.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete p' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
 book/ch10/del2.ymm	strict	no	field of type dict[str, int] at 4:52
 book/ch10/disp3.ymm	strict	yes	
@@ -2624,7 +2624,7 @@ book/ch10/display2.ymm	strict	no	variable type dict[str, Point] at 22:4
 book/ch10/dt_a.ymm	strict	no	__destruct__ outside the matched shapes: a destructor that can fail in a file with a catch of Error or Warning at 5:7
 book/ch10/dtor1.ymm	strict	yes	
 book/ch10/dtor2.ymm	strict	yes	
-book/ch10/dtor3.ymm	failed	no	checker: error[S0024 possibly-none]: '.name' on a value that may be None (Node | None)
+book/ch10/dtor3.ymm	strict	no	__destruct__ outside the matched shapes: objects that can refer to each other in a cycle (the VM frees a cycle with its collector) at 1:14
 book/ch10/dtor4.ymm	strict	yes	
 book/ch10/dtor5.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete a' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
 book/ch10/dtor6.ymm	strict	no	__destruct__ outside the matched shapes: a destructor that can fail in a file with a catch of Error or Warning at 5:7
@@ -3765,7 +3765,7 @@ book/ch15/p7/d/c32.ymm	strict	yes
 book/ch15/p7/d/c33.ymm	strict	yes	
 book/ch15/p7/d/c34.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
 book/ch15/p7/d/c35.ymm	strict	yes	
-book/ch15/p7/d/c36.ymm	failed	no	checker: error[S0024 possibly-none]: '.next' on a value that may be None (N | None)
+book/ch15/p7/d/c36.ymm	strict	yes	
 book/ch15/p7/d/c37.ymm	strict	yes	
 book/ch15/p7/d/c38.ymm	strict	yes	
 book/ch15/p7/d/c39.ymm	strict	yes	
@@ -3829,7 +3829,7 @@ example programs/functions_varargs_spread.ymm	dynamic-by-purpose	no	deliberate T
 example programs/game_of_life.ymm	strict	yes	
 example programs/huffman_tree.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot use as the default of 'data': found None, expected tuple[int, str]
 example programs/julian.ymm	library	no	the library 'Raylib' has no strict signatures yet
-example programs/linked_list.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot initialise 'cur': found Node | None, expected Node
+example programs/linked_list.ymm	strict	no	argument of this type for a library call at 103:12
 example programs/list_functional_methods.ymm	failed	no	checker: error[S0027 no-signature]: the type of 'ops' is a bare 'function': it has no signature
 example programs/lists_and_slices.ymm	failed	no	checker: error[S0028 overload-resolution]: no signature of list[int].get() takes (int, str) on a list[int]
 example programs/magic_methods_containers.ymm	strict	no	magic method __to_int__ at 21:7
