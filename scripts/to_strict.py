@@ -449,7 +449,9 @@ class Unify:
             els = [x for x in a[1] + b[1] if x != ("...", []) and x != ("", [])]
             e = None
             for x in els:
-                e = x if e is None else (self.two(e, x) if e else None)
+                e = x if e is None else self.two(e, x)
+                if e is None:
+                    return None
             return ("tuple", [e, ("...", [])]) if e is not None else None
         if a[0] == b[0] and len(a[1]) == len(b[1]) and a[0] in ("list", "set", "dict", "tuple"):
             args = []
@@ -605,6 +607,22 @@ def convert(ymm, t, src_dir=None, importers=None):
         r = uni.many([parse_ty(x) for x in obs[key]])
         return r
 
+    def num_union(key):
+        """several types seen at one parameter / return and no common one: their union (`int | float`: a `float` slot would turn 7 into 7.0).
+        Only plain types (no function, no unknown element type), at most 4 members."""
+        o = obs.get(key)
+        if not o or len(o) > 6:
+            return None
+        ms = []
+        for x in o:
+            for part in top_split(x, "|") if top_bar(x) else [x]:
+                ms.append(parse_ty(part))
+        u = uni.simp(("union", ms))
+        mem = u[1] if u[0] == "union" else [u]
+        if u[0] != "union" or len(mem) > 4 or any(h in BAD or h == "" for h in re.findall(r"[\w?]+", show(u))):
+            return None
+        return ("union", sorted(mem, key=lambda t_: (t_[0] == "None", t_[0] != "int", show(t_))))
+
     def side(kind, scope, name):
         if scope == "G":
             ks = [k for k in obs if k.startswith(kind + ":") and k.endswith(":" + name)]
@@ -755,7 +773,7 @@ def convert(ymm, t, src_dir=None, importers=None):
         for f in funcs:
             if f.hasret and f.ret and not re.fullmatch(r"(list|dict|set|tuple|function)(\(\))?", f.ret.strip()):
                 continue
-            r = ty_of("d%d:ret" % f.id)
+            r = ty_of("d%d:ret" % f.id) or num_union("d%d:ret" % f.id)
             has_value = retn.get(f.id, 0) > 0
             rs = None
             if f.name == "__construct__":
@@ -779,14 +797,27 @@ def convert(ymm, t, src_dir=None, importers=None):
                 bare = bool(ty) and re.fullmatch(r"(list|dict|set|tuple|function)(\(\))?", ty.strip())
                 if name is None or (ty and not bare):
                     continue
-                r = ty_of("d%d:p:%s" % (f.id, name))
+                r = ty_of("d%d:p:%s" % (f.id, name)) or (num_union("d%d:p:%s" % (f.id, name)) if kind not in ("*", "**") else None)
                 rs = None
                 if obs.get("d%d:p:%s" % (f.id, name)) == {"function"}:
                     rs = fn_from_callers(f, idx)
                 elif r is None and dflt:
                     lt = literal_type(dflt)
                     r = parse_ty(lt) if lt else None
-                if r is not None:
+                if r is None and kind in ("*", "**") and obs.get("d%d:p:%s" % (f.id, name)):
+                    # the extra arguments had several types: one union of the element / value types
+                    els = []
+                    for x in obs["d%d:p:%s" % (f.id, name)]:
+                        t_ = parse_ty(x)
+                        if kind == "*" and t_[0] == "tuple":
+                            els += [e for e in t_[1] if e[0] not in ("...", "", "?")]
+                        elif kind == "**" and t_[0] == "dict" and len(t_[1]) == 2 and t_[1][1][0] not in ("?", ""):
+                            els.append(t_[1][1])
+                    if els:
+                        u = uni.simp(("union", els)) if len(els) > 1 else els[0]
+                        if not any(h in BAD for h in re.findall(r"[\w?]+", show(u))):
+                            rs = show(u)
+                elif r is not None:
                     if kind == "*":
                         if r[0] in ("list", "tuple") and r[1]:
                             r = uni.many(list(r[1])) if r[0] == "tuple" else r[1][0]
@@ -982,7 +1013,7 @@ def repair(ymm, text, d, orig, hints=None, rounds=80):
         if tgt is None:
             # `let x: tuple[int, int, int] = tuple(xs)`: the value is a tuple[int, ...] (its length is not static): declare that
             for e in errs:
-                mo = re.fullmatch(r"cannot (?:initialise|assign to) '([\w.]+)': found (tuple\[.*, \.\.\.\]), expected (tuple\[.*\])", e[2])
+                mo = re.fullmatch(r"cannot (?:initialise|assign to) '([\w.]+)': found (tuple\[.*, \.\.\.\]|[\w\[\]]+(?: \| [\w\[\]]+)+), expected (tuple\[.*\]|[\w\[\]]+)", e[2])
                 if e[0] == "S0017" and mo:
                     d_ = list(re.finditer(r"\blet\s+(?:const\s+)?%s\s*:\s*%s\s*=" % (re.escape(mo.group(1)), re.escape(mo.group(3))), text))
                     if d_:

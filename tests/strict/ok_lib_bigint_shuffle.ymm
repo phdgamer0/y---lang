@@ -1,0 +1,10 @@
+#mode=strict
+import Math
+import Random
+
+define function main() -> None: {
+  let const g: bigint = Math.Gcd(-2**63, 0)
+  let const small: int = Math.Gcd(12, 18)
+  let const t: tuple[int, ...] = Random.Shuffle((1, 2, 3))
+  println(g, small, length(t))
+}

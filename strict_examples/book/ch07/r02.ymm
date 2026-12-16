@@ -1,0 +1,16 @@
+#mode=strict define function apply(op: str, a: int, b: int) -> int | float | None: {
+    switch op: {
+        case "+" then do: { return a + b }
+        case "-" then do: { return a - b }
+        case "*" then do: { return a * b }
+        case "/" do: {
+            if b === 0: return None
+            return a / b
+        }
+        default do: { return None }
+    }
+}
+define function main() -> None: {
+    for op in ["+", "-", "*", "/", "%"] do: println(op, apply(op, 12, 4))
+    println(apply("/", 1, 0))
+}

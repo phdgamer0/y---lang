@@ -1,0 +1,11 @@
+#mode=strict define function log(level: str, *parts: str | int) -> None: {
+   let line : str = "[" + level + "]"
+   for p in parts do: { line = line + " " + string(p) }
+   println(line)
+}
+
+define function main() -> None: {
+   log("info", "started")
+   log("warn", "disk at", 91, "percent")
+   log("debug")
+}

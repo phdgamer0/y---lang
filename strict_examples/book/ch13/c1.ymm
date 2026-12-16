@@ -1,0 +1,17 @@
+#mode=strict import Random
+define function main() -> None: {
+   let f : float = Random.RandFloat()
+   println(f >= 0.0 and f < 1.0)
+   println(Random.RandChoice([7]), Random.RandChoice("z"), Random.RandChoice((5,)))
+   let r : int = Random.RandChoice(1..10)
+   println(r >= 1 and r <= 10)
+   let l : list[int] = [1, 2, 3, 4, 5]
+   let s : list[int] = Random.Shuffle(l)
+   println(l, length(s), sum(s))
+   println(typeof(Random.Shuffle((1, 2, 3))), typeof(Random.Shuffle("abc")))
+   let p : list[int] = Random.Sample([1, 2, 3, 4, 5], 3)
+   println(length(p), typeof(p))
+   println(typeof(Random.Sample("abcdef", 2)), length(Random.Sample("abcdef", 2)))
+   println(typeof(Random.Sample(1..20, 4)))
+   println(typeof(Random.Sample({1,2,3,4}, 2)))
+}

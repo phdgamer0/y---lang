@@ -1,0 +1,30 @@
+#mode=strict define class V: {
+   #public:
+      define function __construct__(x: int | float, y: int | float) -> object: {
+         let self.x := x
+         let self.y := y
+      }
+      define function __display__() -> str: { return "V(" + string(self.x) + ", " + string(self.y) + ")" }
+      define function __plus__(o: V) -> V: { return V(self.x + o.x, self.y + o.y) }
+      define function __minus__(o: V) -> V: { return V(self.x - o.x, self.y - o.y) }
+      define function __times__(k: int) -> V: { return V(self.x * k, self.y * k) }
+      define function __r_times__(k: int) -> V: { return V(self.x * k, self.y * k) }
+      define function __divide__(k: int) -> V: { return V(self.x / k, self.y / k) }
+      define function __int_divide__(k: int) -> V: { return V(self.x // k, self.y // k) }
+      define function __modulo__(k: int) -> V: { return V(self.x % k, self.y % k) }
+      define function __power__(k: int) -> V: { return V(self.x ** k, self.y ** k) }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let a : V = V(6, 8)
+   let b : V = V(1, 2)
+   println(a + b)
+   println(a - b)
+   println(a * 2)
+   println(3 * a)
+   println(a / 2)
+   println(a // 4)
+   println(a % 4)
+   println(a ** 2)
+}

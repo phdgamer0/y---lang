@@ -1,0 +1,17 @@
+#mode=strict let calls : int = 0
+
+define cached function ident(x: int | bool | float | str) -> int | bool | float | str: {
+   calls += 1
+   return x
+}
+
+define function main() -> None: {
+   ident(1)
+   ident(1.0)
+   ident(true)
+   ident("1")
+   println(calls)
+   ident(1)
+   ident("1")
+   println(calls)
+}

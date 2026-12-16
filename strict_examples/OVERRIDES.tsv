@@ -4,7 +4,6 @@ example programs/classes_inheritance_super.ymm	dynamic-by-purpose	deliberate Typ
 example programs/functions_defaults_keywords.ymm	dynamic-by-purpose	deliberate MissingArgument / TooManyArguments / UnknownArgument errors through spread calls the checker refuses
 example programs/functions_overloads_typed.ymm	dynamic-by-purpose	deliberate TypeError tests of typed parameters and returns (label returns a str through `-> int`)
 example programs/functions_varargs_spread.ymm	dynamic-by-purpose	deliberate TypeError: mean_of(1, "x") on typed varargs
-example programs/dictionaries.ymm	failed	checker refuses dict.sorted_by_value() with 1 argument that the VM accepts (checker signature gap)
 example programs/errors_try_catch_finally.ymm	failed	lookup(items, key) is called with a list and with a dict: no single parameter type exists
 example programs/stack_and_queue.ymm	failed	the Stack holds int and str values: no single element type (`list[int | str]` would need push/pop result types int | str)
 book/ch13/random_range.ymm	skip	output is random (the original differs between runs; it passed one comparison by chance)
@@ -112,3 +111,14 @@ example programs/block_blast.ymm	library	the library 'Raylib' has no strict sign
 example programs/maze_gen.ymm	library	the library 'Raylib' has no strict signatures yet
 example programs/reflection_properties.ymm	dynamic-by-purpose	__variable_pairs__ reflection (heterogeneous values)
 book/ch01/p6/.ymm	skip	a file named `.ymm` has no name: ymm refuses to open it (the original and any strict copy alike)
+book/ch12/i04.ymm	dynamic-by-purpose	the original ends with AttributeError: `Math.sqrt` does not exist (the library names are capitalised); the checker refuses it as a missing signature
+book/ch15/inh.ymm	dynamic-by-purpose	the original ends with AttributeError: `Math.floor` does not exist (the library names are capitalised)
+book/ch15/p6/base_inh.ymm	dynamic-by-purpose	the original ends with AttributeError: `Math.floor` does not exist (the library names are capitalised)
+book/ch09/ex120.ymm	dynamic-by-purpose	deliberate MRO conflict: the original ends with TypeError (inconsistent method resolution order); the checker refuses the class too
+book/ch10/refl4.ymm	dynamic-by-purpose	deliberate MRO conflict: the original ends with TypeError (inconsistent method resolution order); the checker refuses the class too
+book/ch13/even.ymm	dynamic-by-purpose	deliberate circular import: the original ends with CircularImportError (even.ymm and odd.ymm import each other)
+book/ch14/proj/main7.ymm	dynamic-by-purpose	the original ends with NameError (`Time` is used without `import Time`, `tokenize` / `evaluate` are not imported): a deliberate missing-import demo
+book/ch14/proj_old/main7.ymm	dynamic-by-purpose	the original ends with NameError (`Time` is used without `import Time`, `tokenize` / `evaluate` are not imported): a deliberate missing-import demo
+book/ch05/p6/c27.ymm	dynamic-by-purpose	deliberate type error through a reference: `r = @x; r = 2**70` raises TypeError on the VM (x is int)
+book/ch05/p6/c28.ymm	dynamic-by-purpose	deliberate type error through a reference: `r = @x; r = None` raises TypeError on the VM (x is int)
+book/ch08/nodefault.ymm	dynamic-by-purpose	deliberate missing-return demo: the original does not compile (E0008 SyntaxError, `-> list` can reach its end without returning a value)

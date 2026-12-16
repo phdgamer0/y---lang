@@ -1,0 +1,14 @@
+#mode=strict define function greet(name: str) -> None: {
+   println("hello", name)
+}
+
+define function square(n: int | float) -> int | float: {
+   return n * n
+}
+
+define function main() -> None: {
+   greet("ana")
+   let r : int | float = square(7)
+   println(r)
+   println(square(2.5))
+}
