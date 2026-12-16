@@ -1,0 +1,8 @@
+inner body
+caught: __destruct__ of Boom failed: ValueError: cannot close 1
+twice body
+caught: __destruct__ of Boom failed: ValueError: cannot close 2
+quiet try
+done
+Program finished successfully in X seconds with code 0
+rc=0

@@ -383,6 +383,9 @@ struct FnInfo {
 	bool isCtor = false;
 	bool isVirtual = false;
 	int retElem = -1; // S24: every `return` is `@l[e]` / `l[e]` of this reference parameter (a list of scalars): a second C++ function `<name>__slot` returns the index
+	bool retFld = false; // a method that hands back a member of `this` (a field, or an element of a field list) by C++ reference; the caller keeps the object alive (ys::op) for the binding
+	bool retFldElem = false; // ... and some return is an element of a field list: the reference is only as good as the list (not resized while the binding is used)
+	bool retGlob = false; // a function that hands back a global variable by C++ reference (a global never dies; `g = [7]` assigns in place, so a binding sees it)
 	bool retRef = false; // S23: the function hands back one of its reference parameters: the C++ function returns it by reference
 	bool wide = false; // an override group whose declared results differ (int / float / int | float): the C++ method returns ys::Num and a call site narrows it
 	std::string params;		// the C++ parameter list
@@ -1196,10 +1199,71 @@ public:
 		}
 		return false;
 	}
+	static bool returnsAtRef(const FuncStmt *f) {
+		bool at = false;
+		visitStmts(f->body, [&](Stmt *st) {
+			if (st->type != StmtType::RETURN || !static_cast<ReturnStmt *>(st)->value) return;
+			Expr *v = static_cast<ReturnStmt *>(st)->value;
+			if (v->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(v)->mode == CopyMode::REF) at = true;
+		}, [](Expr *) {});
+		return at;
+	}
+	// `return @self.field` / `return self.items[i]` of a method, `return @g` of a global variable: the result is a C++ reference (and sets the flags in fi); false when
+	// the function does not have one of those shapes in every `return`
+	bool returnsMemberOrGlobal(FnInfo &fi) {
+		FuncStmt *f = fi.f;
+		K rk = fi.ret;
+		if (!(rk == K::I || rk == K::F || rk == K::B || rk == K::LI || rk == K::LF || rk == K::LB) || bigT(f->retSty) || f->isCached) return false;
+		for (auto &p : f->params) if (p.mode == CopyMode::REF || bigT(p.sty)) return false;
+		bool any = false, fld = true, glob = true, lam = false;
+		visitStmts(f->body, [&](Stmt *st) {
+			if (st->type == StmtType::FUNC) lam = true;
+			if (st->type != StmtType::RETURN) return;
+			auto *rs = static_cast<ReturnStmt *>(st);
+			if (!rs->value) { fld = glob = false; return; }
+			any = true;
+			Expr *v = rs->value;
+			if (v->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(v)->mode == CopyMode::REF) v = static_cast<OwnershipExpr *>(v)->expr;
+			bool isFld = false, isGlob = false;
+			if (fi.cls) {
+				if (v->type == ExprType::INDEX) fi.retFldElem = true;
+				Expr *fe = v;
+				bool elem = false;
+				if (fe->type == ExprType::INDEX && static_cast<IndexExpr *>(fe)->index->type != ExprType::RANGE && static_cast<IndexExpr *>(fe)->index->type != ExprType::SLICE) { fe = static_cast<IndexExpr *>(fe)->base; elem = true; }
+				if (fe->type == ExprType::GET && static_cast<GetExpr *>(fe)->object->type == ExprType::VAR && static_cast<VarExpr *>(static_cast<GetExpr *>(fe)->object)->name == "self") {
+					for (LetStmt *l : allFields(*fi.cls)) if (l->name == "self." + static_cast<GetExpr *>(fe)->name || l->name == "obj." + static_cast<GetExpr *>(fe)->name) {
+						K fk = kindOf(l->sty);
+						if (!bigT(l->sty) && (elem ? (fk == K::LI || fk == K::LF || fk == K::LB) && elemOf(fk) == rk : fk == rk && cppK(fk, l->sty) == cppK(rk, fi.retTy))) isFld = true;
+					}
+				}
+			} else if (v->type == ExprType::VAR) {
+				const std::string &g = static_cast<VarExpr *>(v)->name;
+				bool shadow = false;
+				for (auto &p : f->params) if (p.name == g) shadow = true;
+				visitStmts(f->body, [&](Stmt *x) {
+					if (x->type == StmtType::LET && static_cast<LetStmt *>(x)->name == g) shadow = true;
+					if (x->type == StmtType::FOR_EACH) for (auto &n : static_cast<ForEachStmt *>(x)->loopVars) if (n == g) shadow = true;
+				}, [](Expr *) {});
+				LetStmt *decl = nullptr;
+				int cnt = 0;
+				if (progRef && mods.empty()) for (Stmt *t : *progRef) if (t->type == StmtType::LET && static_cast<LetStmt *>(t)->name == g) { decl = static_cast<LetStmt *>(t); cnt++; }
+				if (!shadow && cnt == 1 && decl->sty && !bigT(decl->sty) && !constNames.count(g) && kindOf(decl->sty) == rk && cppK(rk, decl->sty) == cppK(rk, fi.retTy)) isGlob = true;
+			}
+			fld = fld && isFld;
+			glob = glob && isGlob;
+		}, [&](Expr *x) { if (x->type == ExprType::LAMBDA) lam = true; });
+		if (!any || lam || (!fld && !glob)) return false;
+		if (fi.cls && (fi.isCtor || fi.cls->fam)) return false;
+		fi.retRef = true;
+		fi.retFld = fld;
+		fi.retGlob = glob;
+		return true;
+	}
 	void prepFn(FnInfo &fi) {
 		FuncStmt *f = fi.f;
 		if (f->isCached) checkCached(f->params, f->retSty, !!fi.cls, f->line, f->col);
-		{ // S23: `return @p` / `return p` of a reference parameter gives the caller its variable; `return <local>` raises OwnershipError when it runs
+		if ((f->returnsRef || returnsAtRef(f)) && returnsMemberOrGlobal(fi)) {} // handled: retRef / retFld / retGlob are set
+		else { // S23: `return @p` / `return p` of a reference parameter gives the caller its variable; `return <local>` raises OwnershipError when it runs
 			bool atRet = false, paramRet = false, other = false, globElem = false;
 			visitStmts(f->body, [&](Stmt *st) {
 				if (st->type != StmtType::RETURN || !static_cast<ReturnStmt *>(st)->value) return;
@@ -2195,6 +2259,10 @@ public:
 	// handled by the runtime (survivors at `exit` / the end of the program, newest first: DReg; fields newest first: release_kids) or refused here:
 	// a class in a hierarchy, `self` used as a value, a cycle of holders (the VM collects it later), try/finally, a temporary in the middle of an expression
 	// (the VM destroys it as soon as nothing holds it, C++ at the end of the statement), a destructor that can fail in a file with a catch of Error / Warning.
+	std::string gcT(const std::string &c) { return gcOn ? "(ys::gc_tick(), " + c + ")" : c; } // a new list is an allocation the VM counts toward its next collection
+	std::set<std::string> cycClasses; // holder classes that can reach themselves through their fields (registered with the cycle collector)
+	bool pendOn = false; // pending-warning points: the end of a try body, the end of a function
+	bool gcOn = false; // the file has such a class: loops, functions and constructors poll the collector, list literals and objects tick it
 	std::set<std::string> dtorClasses, holderClasses; // classes with a __destruct__; classes that can hold such an object (directly or through fields)
 	void typeClasses(TypeP t, std::set<std::string> &out, int depth = 0) {
 		if (!t || depth > 12) return;
@@ -2251,7 +2319,8 @@ public:
 			for (LetStmt *l : allFields(*ci)) if (dtorHolds(l->sty) && !(kindOf(l->sty) == K::O && dtorDirect(l->sty))) others++;
 			if (others > 1) bad("a class with two fields that hold objects with a destructor in a container (the VM clears them in no fixed order)", ci->decl ? ci->decl->line : 0, ci->decl ? ci->decl->col : 0);
 		}
-		// a cycle of holders: the VM collects it with its garbage collector at a point C++ does not have
+		// a cycle of holders: the VM collects it with its garbage collector (at a call or a loop turn once 50000 objects were made). The members of such a cycle
+		// register with the runtime (ys::CReg) and a trial-deletion collector (strict_rt.cpp gc_collect) frees them at the same kind of point.
 		{
 			std::map<std::string, std::set<std::string>> edge;
 			for (CInfo *ci : classOrder) {
@@ -2262,14 +2331,30 @@ public:
 					for (auto &kv : classes) if (holderClasses.count(kv.first) && (kv.first == n || classRelated(kv.first, n))) edge[ci->name].insert(kv.first);
 				}
 			}
-			std::map<std::string, int> state;
-			std::function<bool(const std::string &)> cyc = [&](const std::string &n) {
-				state[n] = 1;
-				for (auto &m : edge[n]) { if (state[m] == 1) return true; if (state[m] == 0 && cyc(m)) return true; }
-				state[n] = 2;
-				return false;
-			};
-			for (CInfo *ci : classOrder) if (holderClasses.count(ci->name) && state[ci->name] == 0 && cyc(ci->name)) bad("objects that can refer to each other in a cycle (the VM frees a cycle with its collector)", ci->decl ? ci->decl->line : 0, ci->decl ? ci->decl->col : 0);
+			for (CInfo *ci : classOrder) {
+				if (!holderClasses.count(ci->name)) continue;
+				std::set<std::string> seen;
+				std::vector<std::string> work(edge[ci->name].begin(), edge[ci->name].end());
+				bool cyc = false;
+				while (!work.empty() && !cyc) {
+					std::string n = work.back();
+					work.pop_back();
+					if (n == ci->name) { cyc = true; break; }
+					if (seen.insert(n).second) for (auto &m : edge[n]) work.push_back(m);
+				}
+				if (!cyc) continue;
+				int line = ci->decl ? ci->decl->line : 0, col = ci->decl ? ci->decl->col : 0;
+				if (ci->fam || ci->mro.size() > 1) bad("a class in a cycle of objects that is part of a hierarchy", line, col);
+				for (CInfo *o : classOrder) if (o != ci && isAncestor(ci, o)) bad("a class in a cycle of objects that has a derived class", line, col);
+				for (LetStmt *l : allFields(*ci)) {
+					std::set<std::string> fc;
+					typeClasses(l->sty, fc);
+					K fk = kindOf(l->sty);
+					if (!fc.empty() && fk != K::O && fk != K::LO) bad("a class in a cycle of objects with a field of type " + l->sty->str(), l->line, l->col);
+				}
+				cycClasses.insert(ci->name);
+			}
+			gcOn = !cycClasses.empty();
 		}
 		// an error in a destructor is a Warning that the VM shows (or hands to a waiting `catch Warning`: not matched)
 		bool canFail = false, catchesWarn = false;
@@ -2287,19 +2372,34 @@ public:
 				}
 			});
 		}
-		bool anyFinally = false;
 		for (FuncStmt *f : all)
 			visitStmts(f->body, [&](Stmt *st) {
 				if (st->type != StmtType::TRY) return;
 				auto *ts = static_cast<TryStmt *>(st);
-				if (!ts->finallyBlock.empty()) anyFinally = true;
 				for (auto &c : ts->catches) {
 					if (c.types.empty()) catchesWarn = true;
 					for (auto &n : c.types) if (n == "Error" || isWarnName(n)) catchesWarn = true;
 				}
 			}, [](Expr *) {});
-		if (canFail && catchesWarn) bad("a destructor that can fail in a file with a catch of Error or Warning", dt0->line, dt0->col);
-		if (anyFinally) bad("a try with finally in a file with a destructor", dt0->line, dt0->col);
+		pendOn = canFail && catchesWarn; // a failing destructor under such a catch waits for the end of the try or a return
+		// a `return` / `break` / `continue` out of a try with finally runs the finally BEFORE the locals of the try die in the VM (a normal end or a throw: after them, as in C++);
+		// natively the jump destroys the locals first, so a try like that that has a local holding an object with a destructor is not matched
+		for (FuncStmt *f : all)
+			visitStmts(f->body, [&](Stmt *st) {
+				if (st->type != StmtType::TRY) return;
+				auto *ts = static_cast<TryStmt *>(st);
+				if (ts->finallyBlock.empty()) return;
+				bool jump = false, held = false;
+				auto scan = [&](std::vector<Stmt *> &b) {
+					visitStmts(b, [&](Stmt *x) {
+						if (x->type == StmtType::RETURN || x->type == StmtType::BREAK || x->type == StmtType::CONTINUE) jump = true;
+						if (x->type == StmtType::LET && static_cast<LetStmt *>(x)->sty && dtorHolds(static_cast<LetStmt *>(x)->sty)) held = true;
+					}, [](Expr *) {});
+				};
+				scan(ts->tryBlock);
+				for (auto &c : ts->catches) scan(c.body);
+				if (jump && held) bad("a return / break / continue out of a try with finally that holds an object with a destructor (the VM runs the finally before the locals die)", st->line, st->col);
+			}, [](Expr *) {});
 		for (FuncStmt *f : all)
 			visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) {
 				if (x->type == ExprType::LAMBDA) bad("a lambda in the file", x->line, x->col);
@@ -2385,7 +2485,7 @@ public:
 			for (CInfo *p : ci.parents) baseList += (baseList.empty() ? "" : ", ") + std::string("virtual C_") + p->name;
 			if (baseList.empty()) baseList = ci.errRoot.empty() ? "virtual ys::Obj" : "virtual ys::ErrObj";
 		} else baseList = ci.par ? "C_" + ci.par->name : ci.errRoot.empty() ? std::string("ys::Obj") : std::string("ys::ErrObj");
-		std::string st = "struct " + C + " : " + baseList + (hasDtor ? ", ys::DReg" : "") + " {\n";
+		std::string st = "struct " + C + " : " + baseList + (hasDtor ? ", ys::DReg" : "") + (cycClasses.count(ci.name) ? ", ys::CReg" : "") + " {\n";
 		if (ci.fam) st += std::string("    ") + (ci.parents.empty() ? "virtual " : "") + "int ys_cid() const" + (ci.parents.empty() ? "" : " override") + " { return " + std::to_string(ci.cid) + "; }\n";
 		for (LetStmt *l : allFields(ci)) {
 			K k = kindOf(l->sty);
@@ -2397,7 +2497,8 @@ public:
 		st += "    void ys_init_" + ci.name + "();\n";
 		for (FuncStmt *f : ci.methods) {
 			FnInfo &fi = fns[f];
-			st += std::string("    ") + (fi.isVirtual ? "virtual " : "") + (fi.isCtor ? std::string("void") : fi.wide ? std::string("ys::Num") : cppK(fi.ret, fi.retTy)) + " " + fi.cpp + "(" + fi.params + ");\n";
+			st += std::string("    ") + (fi.isVirtual ? "virtual " : "") + (fi.isCtor ? std::string("void") : fi.wide ? std::string("ys::Num") : cppK(fi.ret, fi.retTy) + (fi.retFld ? " &" : "")) + " " + fi.cpp + "(" + fi.params + ");\n";
+			if (fi.retFld && fi.isVirtual) unsup("a method returning a reference that is overridden", f->line, f->col);
 		}
 		if (ci.fam) { // every method is virtual in a family; a class that does not define the winner of the MRO forwards to it (C++ needs one final overrider)
 			std::set<std::string> seen;
@@ -2475,6 +2576,17 @@ public:
 				st += "    void ys_run_dtor() override { if (ddead) return; ddead = true; try { static const std::vector<const char *> _all = {\"Error\"}; ys::TryReg _tr(&_all); " + fns[df].cpp + "(); } catch (ys::Error &_de) { ys::dtor_failed(" + quote(ci.name) + ", _de); } }\n";
 				st += "    void ys_dkids(std::vector<ys::op<ys::Obj>> &o) override;\n"; // out of line: the field classes are complete there
 				d += "void " + C + "::ys_dkids(std::vector<ys::op<ys::Obj>> &o) {\n" + dk + "}\n";
+			}
+			if (cycClasses.count(ci.name)) { // the cycle collector: the objects held directly, and the way to let go of them
+				std::string ck, cc;
+				for (LetStmt *l : allFields(ci)) {
+					K fk = kindOf(l->sty);
+					const std::string f = "f_" + l->name.substr(5);
+					if (fk == K::O) { ck += "    if (" + f + ") o.push_back(" + f + ".get());\n"; cc += "    " + f + " = nullptr;\n"; }
+					else if (fk == K::LO) { ck += "    for (auto &e : " + f + ") if (e) o.push_back(e.get());\n"; cc += "    { auto _t = std::move(" + f + "); " + f + ".clear(); }\n"; }
+				}
+				st += "    ys::Obj *ys_cobj() override { return this; }\n    void ys_ckids(std::vector<ys::Obj *> &o) override;\n    void ys_cclear() override;\n";
+				d += "void " + C + "::ys_ckids(std::vector<ys::Obj *> &o) {\n" + ck + "}\nvoid " + C + "::ys_cclear() {\n" + cc + "}\n";
 			}
 			// a chain of objects of one class (`next`, `left`, `right`) would be destroyed by recursion, one C++ frame per link: the last such field is unlinked in a loop,
 			// a link at a time while this object holds the only reference to it (the order of destruction is not observable without `__destruct__`)
@@ -2599,7 +2711,7 @@ public:
 			std::vector<CInfo *> chain;
 			chain.assign(ci.mro.rbegin(), ci.mro.rend());
 			for (CInfo *x : chain) inits += "    o->ys_init_" + x->name + "();\n";
-			d += "static ys::op<" + C + "> new_" + ci.name + "_0() {\n    auto o = ys::omk<" + C + ">();\n" + inits + "    return o;\n}\n";
+			d += "static ys::op<" + C + "> new_" + ci.name + "_0() {\n" + (gcOn ? "    ys::gc_poll();\n" : "") + "    auto o = ys::omk<" + C + ">();\n" + (gcOn ? "    ys::gc_tick();\n" : "") + inits + "    return o;\n}\n";
 			protos += "static ys::op<" + C + "> new_" + ci.name + "_0();\n";
 		}
 		for (size_t i = 0; i < cts.size(); i++) {
@@ -2610,7 +2722,7 @@ public:
 			for (size_t k = 0; k < fi.argNames.size(); k++) args += (k ? ", " : "") + fi.argNames[k];
 			std::string sig = "static ys::op<" + C + "> " + nm + "(" + fi.params + ")";
 			protos += sig + ";\n";
-			d += sig + " {\n    auto o = ys::omk<" + C + ">();\n";
+			d += sig + " {\n" + (gcOn ? "    ys::gc_poll();\n" : "") + "    auto o = ys::omk<" + C + ">();\n" + (gcOn ? "    ys::gc_tick();\n" : "");
 			if (fi.cls != &ci) d += "    o->ys_init_" + ci.name + "();\n"; // inherited constructor: this class's initialisers first
 			else if (ci.mro.size() > 1 && !ancHasCtor(&ci)) { // no ancestor constructor: their initialisers run first, root first
 				std::vector<CInfo *> chain;
@@ -3116,7 +3228,7 @@ public:
 			scopes.back()[p.name] = v;
 		}
 		std::string sig;
-		if (fi.cls) sig = (fi.isCtor ? std::string("void") : fi.wide ? std::string("ys::Num") : cppK(fi.ret, fi.retTy)) + " C_" + fi.cls->name + "::" + fi.cpp + "(" + fi.params + ")";
+		if (fi.cls) sig = (fi.isCtor ? std::string("void") : fi.wide ? std::string("ys::Num") : cppK(fi.ret, fi.retTy) + (fi.retFld ? " &" : "")) + " C_" + fi.cls->name + "::" + fi.cpp + "(" + fi.params + ")";
 		else {
 			sig = slotMode ? "static size_t " + fi.cpp + "__slot(" + fi.params + ")" : std::string("static ") + cppK(fi.ret, fi.retTy) + (fi.retRef ? " &" : "") + " " + fi.cpp + "(" + fi.params + ")";
 			protos += sig + ";\n";
@@ -3127,7 +3239,7 @@ public:
 		block(f->body, body, 1);
 		pop();
 		std::string inner;
-		inner += fi.leaf ? "    ys::leaf_check();\n" : "    ys::Frame _frame;\n";
+		inner += std::string(pendOn ? "    ys::PendGuard _pg;\n" : "") + (fi.leaf ? "    ys::leaf_check();\n" : "    ys::Frame _frame;\n" + std::string(gcOn ? "    ys::gc_poll();\n" : ""));
 		if (fi.isCtor) inner += "    ys_init_" + fi.cls->name + "();\n";
 		else if (fi.cls && needsKeep(f)) inner += "    ys::op<ys::Obj> _keep(this);\n";
 		if (funcFile.count(f)) inner += "    ys::FileScope _fsc(" + quote(funcFile[f]) + ");\n";
@@ -3153,8 +3265,50 @@ public:
 	// ---------------------------------------------------------------------------------------------- statements
 	std::string ind(int n) { return std::string(4 * n, ' '); }
 
+	std::vector<std::pair<const std::vector<Stmt *> *, size_t>> blkPos; // the statement being emitted in each enclosing block
 	void block(const std::vector<Stmt *> &ss, std::string &out, int depth) {
-		for (Stmt *s : ss) stmt(s, out, depth);
+		for (size_t i = 0; i < ss.size(); i++) { blkPos.push_back({&ss, i}); stmt(ss[i], out, depth); blkPos.pop_back(); }
+	}
+	// a reference to an element of a list held in a field stays a C++ reference into the vector: it is sound while nothing can resize or replace that vector, so from the
+	// statement after the binding to the last one that mentions the alias there may be no user code, no resizing method, no store into a list place
+	bool elemRefSafe(const std::string &alias) {
+		if (blkPos.empty()) return false;
+		const std::vector<Stmt *> &ss = *blkPos.back().first;
+		size_t from = blkPos.back().second + 1, last = from;
+		auto mentions = [&](Stmt *st) {
+			bool m = false;
+			std::vector<Stmt *> one{st};
+			visitStmts(one, [&](Stmt *x) {
+				if (x->type == StmtType::LET && static_cast<LetStmt *>(x)->name == alias) m = true;
+				if (x->type == StmtType::FOR_EACH) for (auto &n : static_cast<ForEachStmt *>(x)->loopVars) if (n == alias) m = true;
+			}, [&](Expr *x) { if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == alias) m = true; });
+			return m;
+		};
+		bool any = false;
+		for (size_t j = from; j < ss.size(); j++) if (mentions(ss[j])) { last = j + 1; any = true; }
+		if (!any) return true;
+		static const std::set<std::string> keeps = {"length", "contains", "index", "count", "sum", "min", "max", "copy", "join", "sort", "reverse", "first", "last", "get", "find", "any", "all", "sorted"};
+		bool safe = true;
+		for (size_t j = from; j < last && safe; j++) {
+			std::vector<Stmt *> one{ss[j]};
+			visitStmts(one, [&](Stmt *x) {
+				if (x->type == StmtType::FUNC || x->type == StmtType::DELETE || x->type == StmtType::MULTI_ASSIGN || x->type == StmtType::MULTI_LET) safe = false;
+				if (x->type == StmtType::ASSIGN) { Expr *t = static_cast<AssignStmt *>(x)->target; K tk = t->sty ? kindOf(t->sty) : K::X; if (!(tk == K::I || tk == K::F || tk == K::B)) safe = false; }
+			}, [&](Expr *x) {
+				if (x->type == ExprType::LAMBDA) safe = false;
+				if (x->type == ExprType::CALL && !(x->res && x->res->kind == Resolved::Builtin)) safe = false;
+				if (x->type == ExprType::BINARY && x->res) safe = false;
+				if (x->type == ExprType::METHOD_CALL) {
+					auto *m = static_cast<MethodCallExpr *>(x);
+					bool getter = false; // a method that only hands back a member: it cannot resize anything
+					if (m->res && m->res->kind == Resolved::Method && m->res->decl) { auto fit = fns.find(m->res->decl); getter = fit != fns.end() && fit->second.retFld && m->res->decl->body.size() == 1; }
+					if (getter) {}
+					else if (!m->res || m->res->kind != Resolved::BuiltinMethod) safe = false;
+					else if (m->object->sty && !keeps.count(m->method)) { K ok = kindOf(m->object->sty); if (ok != K::I && ok != K::F && ok != K::B && ok != K::S && ok != K::D) safe = false; }
+				}
+			});
+		}
+		return safe;
 	}
 	void scoped(const std::vector<Stmt *> &ss, std::string &out, int depth) {
 		push();
@@ -3476,6 +3630,33 @@ public:
 					return;
 				}
 			}
+		}
+		if (l->value->type == ExprType::METHOD_CALL && !global && cur && cur->f) { // a method that returns a member of its object: r is that member (a C++ reference); the object is kept alive for it
+			auto *mc = static_cast<MethodCallExpr *>(l->value);
+			if (mc->res && mc->res->kind == Resolved::Method && mc->res->decl) {
+				auto it = fns.find(mc->res->decl);
+				if (it != fns.end() && it->second.retFld) {
+					FnInfo &cf = it->second;
+					Em ro = ex(mc->object);
+					bool simple = ro.k == K::O && !ro.c.empty() && ro.c.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_>-.") == std::string::npos;
+					Em e = ex(mc);
+					std::string pre = "(" + ro.c + ")->";
+					if (!simple || e.c.compare(0, pre.size(), pre) != 0 || e.big || e.k != k || cppK(k, l->sty) != cppK(e.k, e.ty ? e.ty : l->sty) || (k == K::I && bigT(l->sty)) || (l->sty && l->sty->k == TK::Union) || constNames.count(l->name))
+						unsup("function returning a reference called with computed arguments or into another type", l->line, l->col);
+					if (cf.retFldElem && !elemRefSafe(l->name)) unsup("reference to a list element of a field that the code after the binding can resize", l->line, l->col);
+					redeclNames.insert(l->name);
+					VarInfo &vi = declare(l->name, k, l->spec == nullptr, l->line, l->col, l->sty);
+					vi.isAlias = true; vi.aliasOk = true; vi.viaRef = l->spec == nullptr; vi.locked = vi.viaRef;
+					std::string ko = "_ko" + std::to_string(++uniq);
+					out += ind(1) + cppT(mc->object->sty) + " " + ko + " = " + ro.c + ";\n";
+					out += ind(1) + cppK(k, l->sty) + " &" + vi.cpp + " = " + ko + "->" + e.c.substr(pre.size()) + ";\n";
+					return;
+				}
+			}
+		}
+		{ // a result that is a reference to a member or a global, bound where the code above did not make an alias (a top-level let): the binding would take a copy
+			const Resolved *rs = l->value->type == ExprType::CALL || l->value->type == ExprType::METHOD_CALL ? l->value->res : nullptr;
+			if (rs && rs->decl) { auto fit = fns.find(rs->decl); if (fit != fns.end() && (fit->second.retFld || fit->second.retGlob)) unsup("function returning a reference bound outside a function", l->line, l->col); }
 		}
 		bool locked = l->spec == nullptr; // `:=`
 		if (locked && k == K::I) {
@@ -4228,6 +4409,29 @@ public:
 			emitJump('r', I, out, convE(rx, cur->ret, sk, cur->retTy), s->line, s->col);
 			return;
 		}
+		if (cur->retFld || cur->retGlob) { // the reference to a member of `this` / to a global variable (returnsMemberOrGlobal checked every return)
+			if (!fins.empty()) unsup("function returning a reference inside try with finally", s->line, s->col);
+			Expr *rx = r->value;
+			if (rx->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(rx)->mode == CopyMode::REF) rx = static_cast<OwnershipExpr *>(rx)->expr;
+			if (cur->retGlob) {
+				VarInfo *gv = find(static_cast<VarExpr *>(rx)->name);
+				if (!gv || !gv->global || gv->dyn || gv->boxed || gv->isAlias || gv->k != cur->ret) unsup("function returning a reference to this global variable", s->line, s->col);
+				out += I + "return " + gv->cpp + ";\n";
+				return;
+			}
+			if (rx->type == ExprType::INDEX) {
+				auto *gx = static_cast<IndexExpr *>(rx);
+				Em base = ex(gx->base), idx = ex(gx->index);
+				if (idx.k != K::I || (idx.big && !safeInt(gx->index)) || base.c.compare(0, 6, "this->") != 0) unsup("reference into a field list of this form", s->line, s->col);
+				Sink sk3{"ys::S_INDEX", "", s->line, s->col};
+				out += I + "return ys::at(" + base.c + ", " + conv(idx, K::I, sk3, s->line, s->col) + ", " + loc(gx) + ");\n";
+				return;
+			}
+			Em fe = ex(rx);
+			if (fe.c.compare(0, 6, "this->") != 0 || fe.c.find_first_of("(){}") != std::string::npos) unsup("reference to a field of this form", s->line, s->col);
+			out += I + "return " + fe.c + ";\n";
+			return;
+		}
 		if ((r->value->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(r->value)->mode == CopyMode::REF) || (cur->f->returnsRef && r->value->type == ExprType::VAR)) {
 			// `return @x` of a local variable or a by-value parameter: the VM raises OwnershipError when the return runs
 			Expr *rx = r->value->type == ExprType::OWNERSHIP ? static_cast<OwnershipExpr *>(r->value)->expr : r->value;
@@ -4436,7 +4640,9 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 				for (auto &n : cts) names += (names.empty() ? "" : ", ") + quote(n);
 				o += I + "        static const std::vector<const char *> _tc" + id + " = {" + names + "};\n" + I + "        ys::TryReg _tr" + id + "(&_tc" + id + ");\n";
 			}
+			if (pendOn) o += I + "        {\n";
 			scoped(t->tryBlock, o, d + 2);
+			if (pendOn) o += I + "        }\n" + I + "        ys::pend_check();\n";
 			tryCatches.pop_back();
 		}
 		if (!t->elseBlock.empty()) o += I + "        " + okv + " = true;\n";
@@ -5204,7 +5410,8 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 	Em callValue(CallExpr *c);
 	std::map<const ForEachStmt *, std::function<void(std::string &, int)>> compBodies;
 	// a loop body; when a `continue` inside a switch jumps to its end the body gets its own scope and the label
-	void wrapBody(const std::string &body, std::string &out, int d) {
+	void wrapBody(const std::string &body0, std::string &out, int d) {
+		const std::string body = gcOn ? ind(d) + "ys::gc_poll();\n" + body0 : body0;
 		if (loops.back().label.empty()) { out += body; return; }
 		out += ind(d) + "{\n" + body + ind(d) + "}\n" + ind(d) + loops.back().label + ": ;\n";
 	}
@@ -5541,7 +5748,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 				Sink sk{"ys::S_ELEM", "", e->line, e->col};
 				std::string s2 = cppT(e->sty) + "{";
 				for (size_t i = 0; i < l->elements.size(); i++) s2 += (i ? ", " : "") + convE(l->elements[i], K::O, sk);
-				return Em{s2 + "}", k, false, e->sty};
+				return Em{gcT(s2 + "}"), k, false, e->sty};
 			}
 			if (k == K::G) {
 				TypeP et = e->sty->args[0];
@@ -5567,7 +5774,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			std::string v = convE(l->elements[i], ek, sk);
 			s += ek == K::B ? "(ys::B8)(" + v + ")" : v;
 		}
-		return Em{s + "}", k};
+		return Em{gcT(s + "}"), k};
 	}
 	case ExprType::SET: { // OP_BUILD_SET pops the elements last first: the set is filled in reverse order
 		auto *sl = static_cast<SetExpr *>(e);

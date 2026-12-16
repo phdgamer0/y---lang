@@ -430,7 +430,7 @@ book/ch01/p7/b01.ymm	strict	yes
 book/ch01/p7/b02.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected expression)
 book/ch01/p7/b03.ymm	strict	yes	
 book/ch01/p7/b04.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Unreachable catch block: the catch before it ends with 'do', which closes the tr)
-book/ch01/p7/b05.ymm	strict	no	__destruct__ outside the matched shapes: a try with finally in a file with a destructor at 5:7
+book/ch01/p7/b05.ymm	strict	yes	
 book/ch01/p7/b06.ymm	strict	yes	
 book/ch01/p7/b07.ymm	strict	yes	
 book/ch01/p7/b08.ymm	strict	yes	
@@ -464,7 +464,7 @@ book/ch01/p7/b67.ymm	strict	yes
 book/ch01/p7/b69.ymm	strict	yes	
 book/ch01/p7/b70.ymm	strict	yes	
 book/ch01/p7/b71.ymm	strict	no	delete of this target at 11:2
-book/ch01/p7/b72.ymm	strict	no	__destruct__ outside the matched shapes: a try with finally in a file with a destructor at 5:7
+book/ch01/p7/b72.ymm	strict	yes	
 book/ch01/p7/b73.ymm	strict	yes	
 book/ch01/p7/b74.ymm	strict	yes	
 book/ch01/p7/b75.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete a' leaves the name with no value: a strict variable always has its type (the original ends with E0015 AttributeError)
@@ -538,10 +538,10 @@ book/ch02/ctle.ymm	strict	yes
 book/ch02/deep.ymm	strict	yes	
 book/ch02/deep2.ymm	failed	no	checker: error[S0005 missing-return-type]: 'down' has no return type [the traced run never reached it]
 book/ch02/destruct1.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete b' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
-book/ch02/destruct2.ymm	strict	no	__destruct__ outside the matched shapes: objects that can refer to each other in a cycle (the VM frees a cycle with its collector) at 2:1
+book/ch02/destruct2.ymm	strict	yes	
 book/ch02/destruct3.ymm	strict	yes	
 book/ch02/destruct4.ymm	strict	yes	
-book/ch02/destruct5.ymm	strict	no	__destruct__ outside the matched shapes: a destructor that can fail in a file with a catch of Error or Warning at 4:7
+book/ch02/destruct5.ymm	strict	yes	
 book/ch02/dtor5.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (All class statements must be inside a #public, #private, or #protected block.)
 book/ch02/dupfn.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with duplicate-definition too ('area' is defined twice with the same parameters) [after a missing annotation the checker also reports it]
 book/ch02/evenodd.ymm	strict	yes	
@@ -1088,7 +1088,7 @@ book/ch05/ex/return_ref_element.ymm	strict	yes
 book/ch05/ex/return_ref_first.ymm	strict	yes	
 book/ch05/ex/return_ref_global.ymm	strict	yes	
 book/ch05/ex/return_ref_local.ymm	strict	yes	
-book/ch05/ex/return_ref_method.ymm	strict	no	function returning a reference at 5:7
+book/ch05/ex/return_ref_method.ymm	strict	yes	
 book/ch05/ex/return_ref_param.ymm	strict	yes	
 book/ch05/ex/return_ref_type_local.ymm	strict	yes	
 book/ch05/ex/string_copy_index.ymm	strict	yes	
@@ -1159,11 +1159,11 @@ book/ch05/p4/b06.ymm	strict	yes
 book/ch05/p4/b07.ymm	strict	yes	
 book/ch05/p4/b08.ymm	strict	yes	
 book/ch05/p4/b09.ymm	strict	yes	
-book/ch05/p4/b10.ymm	strict	no	function returning a reference at 3:37
+book/ch05/p4/b10.ymm	strict	yes	
 book/ch05/p4/b11.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to 'x': found str, expected int (the original ends with E0017 TypeError)
 book/ch05/p4/b12.ymm	dynamic-by-purpose	no	the program writes a const: cannot assign to 'x': it is const (ConstError at run time) (the original ends with E0027 ConstError)
 book/ch05/p4/b13.ymm	strict	no	parameter type int | list[int] at 1:14
-book/ch05/p4/b14.ymm	strict	no	function returning a reference at 2:102
+book/ch05/p4/b14.ymm	strict	yes	
 book/ch05/p4/b15.ymm	dynamic-by-purpose	no	aliasing / TypeError demo: value of another type put in typed place
 book/ch05/p4/b16.ymm	strict	yes	
 book/ch05/p4/b17.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete p' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
@@ -1702,7 +1702,7 @@ book/ch05/v03.ymm	dynamic-by-purpose	no	the program gives a name a value of anot
 book/ch05/v04.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to 'r': found str, expected int (the original ends with E0017 TypeError)
 book/ch05/v05.ymm	strict	yes	
 book/ch05/w01.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to 'x': found str, expected int (the original ends with E0017 TypeError)
-book/ch05/w02.ymm	strict	no	function returning a reference at 5:7
+book/ch05/w02.ymm	strict	yes	
 book/ch05/w03.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'str' is not defined (the original ends with E0013 NameError)
 book/ch05/w04.ymm	strict	yes	
 book/ch05/w05.ymm	strict	yes	
@@ -2621,13 +2621,13 @@ book/ch10/disp3.ymm	strict	yes
 book/ch10/disp4.ymm	strict	no	__display__ / __to_string__ that does not return a string at 4:7
 book/ch10/display1.ymm	strict	yes	
 book/ch10/display2.ymm	strict	no	variable type dict[str, Point] at 22:4
-book/ch10/dt_a.ymm	strict	no	__destruct__ outside the matched shapes: a destructor that can fail in a file with a catch of Error or Warning at 5:7
+book/ch10/dt_a.ymm	strict	yes	
 book/ch10/dtor1.ymm	strict	yes	
 book/ch10/dtor2.ymm	strict	yes	
-book/ch10/dtor3.ymm	strict	no	__destruct__ outside the matched shapes: objects that can refer to each other in a cycle (the VM frees a cycle with its collector) at 1:14
+book/ch10/dtor3.ymm	strict	yes	
 book/ch10/dtor4.ymm	strict	yes	
 book/ch10/dtor5.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete a' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
-book/ch10/dtor6.ymm	strict	no	__destruct__ outside the matched shapes: a destructor that can fail in a file with a catch of Error or Warning at 5:7
+book/ch10/dtor6.ymm	strict	yes	
 book/ch10/dtor7.ymm	strict	no	__destruct__ outside the matched shapes: self used as a value at 7:23
 book/ch10/dtor8.ymm	strict	no	__destruct__ outside the matched shapes: a class with a derived class at 5:7
 book/ch10/dtor9.ymm	strict	yes	
@@ -3008,7 +3008,7 @@ book/ch12/d06.ymm	dynamic-by-purpose	no	the program uses a name that is not defi
 book/ch12/d07.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'xy' is not defined (the original ends with E0013 NameError)
 book/ch12/dm1.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'Print' is not defined (the original ends with E0013 NameError)
 book/ch12/dm2.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'mesage' is not defined (the original ends with E0013 NameError)
-book/ch12/dtor2.ymm	strict	no	__destruct__ outside the matched shapes: a destructor that can fail in a file with a catch of Error or Warning at 7:7
+book/ch12/dtor2.ymm	strict	yes	
 book/ch12/e01.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected expression after '+')
 book/ch12/e02.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected '}' to close block)
 book/ch12/e03.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0011 UnterminatedLiteralError too (string is never closed)
@@ -3546,8 +3546,8 @@ book/ch14/depth3.ymm	strict	yes
 book/ch14/depth4.ymm	strict	yes	
 book/ch14/fx/fixme.ymm	strict	yes	
 book/ch14/fx/orig.ymm	strict	yes	
-book/ch14/gc/cycle1.ymm	strict	no	__destruct__ outside the matched shapes: objects that can refer to each other in a cycle (the VM frees a cycle with its collector) at 2:1
-book/ch14/gc/cycle2.ymm	strict	no	__destruct__ outside the matched shapes: objects that can refer to each other in a cycle (the VM frees a cycle with its collector) at 4:1
+book/ch14/gc/cycle1.ymm	strict	yes	
+book/ch14/gc/cycle2.ymm	strict	yes	
 book/ch14/gc/dtor_catch.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete f' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
 book/ch14/gc/dtor_err.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete f' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
 book/ch14/gc/life.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete a' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)

@@ -145,6 +145,15 @@ struct DispGuard {
 	~DispGuard() { --disp_depth; }
 };
 void dtor_failed(const char *cls, const Error &e); // an error inside __destruct__: shown as a Warning, execution goes on
+extern bool g_pend; // a destructor failed under a `catch` that takes a Warning: raised at the end of the try or as a function returns (the VM's raisePendingWarning)
+void pend_raise();
+inline void pend_check() { if (__builtin_expect(g_pend, 0)) pend_raise(); }
+struct PendGuard { // declared first in a function: it dies after the locals, so a destructor that failed as the function returned is raised in the caller's try
+	int u = std::uncaught_exceptions();
+	PendGuard() = default;
+	PendGuard(const PendGuard &) = delete;
+	~PendGuard() noexcept(false) { if (__builtin_expect(g_pend, 0) && std::uncaught_exceptions() == u) pend_raise(); }
+};
 long long err_code(const char *type); // the default code of a built-in error type
 [[noreturn]] void raise_recursion();
 [[noreturn]] void raise_index(int line, int col);			// "List index out of range"
@@ -1191,6 +1200,25 @@ struct DReg {
 	virtual void ys_dkids(std::vector<op<Obj>> &) {} // the objects held directly in fields
 };
 void run_exit_destructors();
+// The cycle collector (owner 2026-12-16: match the VM). The classes of a file that can form a cycle of objects with a destructor register here (creation order). Like the VM, a
+// collection runs at a call or a loop turn once more than 50000 allocations were counted (objects, list literals: gc_tick), and the next one waits for as many allocations as there
+// were live objects. Trial deletion on the intrusive counts: an object that holds more references than the registered objects hold of it is held from outside and is live,
+// with everything it reaches; the rest is garbage: destructors run oldest first while everything is whole, what they made reachable again is kept, then the cycle is cut.
+struct CReg {
+	size_t cidx = 0;
+	unsigned long long cseq = 0;
+	CReg();
+	CReg(const CReg &);
+	CReg &operator=(const CReg &) { return *this; }
+	virtual ~CReg();
+	virtual Obj *ys_cobj() = 0;
+	virtual void ys_ckids(std::vector<Obj *> &) = 0; // the objects held directly (a handle each)
+	virtual void ys_cclear() = 0; // let go of every handle
+};
+extern long gc_ticks, gc_limit;
+inline void gc_tick() { ++gc_ticks; }
+void gc_collect();
+inline void gc_poll() { if (__builtin_expect(gc_ticks > gc_limit, 0)) gc_collect(); }
 // the fields of an object that hold objects with a destructor go newest first (the VM's InstanceObject destructor); the rest after them
 struct KidRel { unsigned long long seq; std::function<void()> f; };
 void release_kids(std::vector<KidRel> k);

@@ -1,0 +1,22 @@
+#mode=strict
+define class R: {
+    #public:
+        define function __construct__(n: int) -> object: { let self.n : int = n }
+        define function __destruct__() -> None: { println("free", self.n) }
+    #private:
+    #protected:
+}
+
+define function early(const x: int) -> int: {
+    try: {
+        let const _r : R = R(1)
+        if x > 0: { return 10 }
+    } finally do: {
+        println("fin early")
+    }
+    return 20
+}
+
+define function main() -> None: {
+    println(early(1))
+}

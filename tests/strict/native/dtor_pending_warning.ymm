@@ -1,0 +1,43 @@
+#mode=strict
+define class Boom: {
+    #public:
+        define function __construct__(n: int) -> object: { let self.n : int = n }
+        define function __destruct__() -> None: { throw ValueError, "cannot close " + string(self.n) }
+    #private:
+    #protected:
+}
+
+define function inner() -> int: {
+    let const _b : Boom = Boom(1)
+    println("inner body")
+    return 5
+}
+
+define function twice() -> None: {
+    let _a : Boom | None = Boom(2)
+    let _b : Boom | None = Boom(3)
+    _a = None
+    _b = None
+    println("twice body")
+}
+
+define function main() -> None: {
+    try: {
+        let const v : int = inner()
+        println("not reached", v)
+    } catch Error as e do: {
+        println("caught:", e.message)
+    }
+    try: {
+        twice()
+        println("not reached either")
+    } catch Warning as w do: {
+        println("caught:", w.message)
+    }
+    try: {
+        println("quiet try")
+    } catch Error as _e do: {
+        println("never")
+    }
+    println("done")
+}

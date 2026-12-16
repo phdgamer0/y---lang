@@ -1,0 +1,39 @@
+#mode=strict
+define class Parent: {
+    #public:
+        define function __construct__(name: str) -> object: {
+            let self.name : str = name
+            let self.kids : list[Child] = []
+        }
+        define function __destruct__() -> None: { println("free parent", self.name) }
+    #private:
+    #protected:
+}
+
+define class Child: {
+    #public:
+        define function __construct__(name: str, up: Parent) -> object: {
+            let self.name : str = name
+            let self.up : Parent | None = up
+        }
+        define function __destruct__() -> None: { println("free child", self.name) }
+    #private:
+    #protected:
+}
+
+define function family() -> None: {
+    let p : Parent = Parent("p")
+    p.kids.append(Child("c1", p))
+    p.kids.append(Child("c2", p))
+}
+
+define function main() -> None: {
+    family()
+    println("family made")
+    let n : int = 0
+    for i in 0..60000 do: {
+        let const t : list[int] = [i]
+        n += length(t)
+    }
+    println("done", n)
+}
