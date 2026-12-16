@@ -1519,8 +1519,8 @@ book/ch05/p6/c23.ymm	strict	yes
 book/ch05/p6/c24.ymm	dynamic-by-purpose	no	aliasing / TypeError demo: value of another type put in typed place
 book/ch05/p6/c25.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to 'r': found float, expected int (the original ends with E0017 TypeError)
 book/ch05/p6/c26.ymm	strict	no	reference of this type at 4:1
-book/ch05/p6/c27.ymm	failed	no	output differs from the original (rc 0 against 1): +1180591620717411303424 
-book/ch05/p6/c28.ymm	failed	no	output differs from the original (rc 0 against 1): +None 
+book/ch05/p6/c27.ymm	dynamic-by-purpose	no	deliberate type error through a reference: `r = @x; r = 2**70` raises TypeError on the VM (x is int)
+book/ch05/p6/c28.ymm	dynamic-by-purpose	no	deliberate type error through a reference: `r = @x; r = None` raises TypeError on the VM (x is int)
 book/ch05/p6/c29.ymm	strict	yes	
 book/ch05/p6/c30.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to 'r': found float, expected int (the original ends with E0017 TypeError)
 book/ch05/p6/c31.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of list[int].append() takes (str) on a list[int] (the original ends with E0017 TypeError)
@@ -2418,7 +2418,7 @@ book/ch08/nestedclash.ymm	dynamic-by-purpose	no	deliberate error test: the origi
 book/ch08/noclosure.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'local' is not defined (the original ends with E0013 NameError) [after a missing annotation the checker also reports it]
 book/ch08/noclosure2.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'local' is not defined (the original ends with E0013 NameError) [after a missing annotation the checker also reports it]
 book/ch08/nocopy.ymm	strict	yes	
-book/ch08/nodefault.ymm	failed	no	output differs from the original (rc 0 against 1): +None 
+book/ch08/nodefault.ymm	dynamic-by-purpose	no	deliberate missing-return demo: the original does not compile (E0008 SyntaxError, `-> list` can reach its end without returning a value)
 book/ch08/nonearith.ymm	dynamic-by-purpose	no	the program uses an operator on the wrong types: '+' does not work on None and int (the original ends with E0017 TypeError)
 book/ch08/noparens.ymm	strict	yes	
 book/ch08/noreturn.ymm	strict	no	conversion to int at 6:25
@@ -2502,7 +2502,7 @@ book/ch09/ex115.ymm	strict	no	parameter type class[Animal] at 4:1
 book/ch09/ex116.ymm	strict	no	field of type tuple[str, ...] at 8:24
 book/ch09/ex117.ymm	strict	no	parameter type <error> at 3:1
 book/ch09/ex119.ymm	strict	yes	
-book/ch09/ex120.ymm	failed	no	checker: error[bad-mro]: class 'R': the parents' method resolution orders contradict each other (the VM raises MROError)
+book/ch09/ex120.ymm	dynamic-by-purpose	no	deliberate MRO conflict: the original ends with TypeError (inconsistent method resolution order); the checker refuses the class too
 book/ch09/ex121.ymm	strict	yes	
 book/ch09/ex122.ymm	failed	no	checker: error[S0020 no-such-member]: class 'object' has no method 'speak'
 book/ch09/ex123.ymm	strict	yes	
@@ -2706,7 +2706,7 @@ book/ch10/refl11.ymm	dynamic-by-purpose	no	__variable_pairs__ reflection (hetero
 book/ch10/refl12.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot put this in a list[tuple[int] | int | float | str | list[int] | set[int] | dict[str, int] | None]: found bool, expected tuple[int] | int | float | str | lis
 book/ch10/refl2.ymm	dynamic-by-purpose	no	__variable_pairs__ reflection (heterogeneous values)
 book/ch10/refl3.ymm	strict	no	attribute .__parents__ at 17:13
-book/ch10/refl4.ymm	failed	no	checker: error[bad-mro]: class 'C': the parents' method resolution orders contradict each other (the VM raises MROError)
+book/ch10/refl4.ymm	dynamic-by-purpose	no	deliberate MRO conflict: the original ends with TypeError (inconsistent method resolution order); the checker refuses the class too
 book/ch10/refl5.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to the element: found int, expected dict[str, list[str]] (the original catches an error and prints it)
 book/ch10/refl6.ymm	dynamic-by-purpose	no	__variable_pairs__ reflection (heterogeneous values)
 book/ch10/refl7.ymm	dynamic-by-purpose	no	__variable_pairs__ reflection (heterogeneous values)
@@ -3045,7 +3045,7 @@ book/ch12/g08.ymm	dynamic-by-purpose	no	deliberate error test: the original fail
 book/ch12/i01.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: the module "errs.ymm" has no name 'fail' (the original ends with E0043 InvalidImportError)
 book/ch12/i02.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: the module "errs.ymm" has no name 'NetError' (the original ends with E0043 InvalidImportError)
 book/ch12/i03.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'fail' is not defined (the original ends with E0013 NameError)
-book/ch12/i04.ymm	failed	no	checker: error[S0027 no-signature]: 'Math.sqrt' has no strict signature yet
+book/ch12/i04.ymm	dynamic-by-purpose	no	the original ends with AttributeError: `Math.sqrt` does not exist (the library names are capitalised); the checker refuses it as a missing signature
 book/ch12/i05.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: the module "errs.ymm" has no name 'NetError' (the original ends with E0043 InvalidImportError)
 book/ch12/i06.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'fail' is not defined (the original ends with E0013 NameError)
 book/ch12/i07.ymm	strict	yes	
@@ -3266,7 +3266,7 @@ book/ch13/dotclass.ymm	strict	yes
 book/ch13/e1.ymm	strict	yes	
 book/ch13/e2.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: wrong number of arguments for Regex.match: got 1 (the original catches an error and prints it)
 book/ch13/e3.ymm	strict	yes	
-book/ch13/even.ymm	failed	no	checker: error[S0030 interop-import]: the strict module "odd.ymm" has errors (line 1: the strict module "even.ymm" has errors (line 1: the module "odd.ymm" has no name 'is_odd'))
+book/ch13/even.ymm	dynamic-by-purpose	no	deliberate circular import: the original ends with CircularImportError (even.ymm and odd.ymm import each other)
 book/ch13/events_args.ymm	dynamic-by-purpose	no	deliberate TypeError / ArgumentError tests of Events.key_press("a") and Events.mouse_move(1) that the checker refuses
 book/ch13/events_import.ymm	strict	yes	
 book/ch13/exit_demo.ymm	strict	yes	
@@ -3581,7 +3581,7 @@ book/ch14/proj/main2.ymm	dynamic-by-purpose	no	the program uses a name that is n
 book/ch14/proj/main3.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'evaluate' is not defined (the original ends with E0013 NameError)
 book/ch14/proj/main4.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'Session' is not defined (the original ends with E0013 NameError)
 book/ch14/proj/main6.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'Session' is not defined (the original ends with E0013 NameError)
-book/ch14/proj/main7.ymm	failed	no	checker: error[E0008 SyntaxError]: Expected 'if' in for loop
+book/ch14/proj/main7.ymm	dynamic-by-purpose	no	the original ends with NameError (`Time` is used without `import Time`, `tokenize` / `evaluate` are not imported): a deliberate missing-import demo
 book/ch14/proj/p0.ymm	strict	yes	
 book/ch14/proj/p1.ymm	strict	no	field of type <error> at 26:33
 book/ch14/proj/p2.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred [after a missing annotation the checker also reports it]
@@ -3603,7 +3603,7 @@ book/ch14/proj_old/main2.ymm	dynamic-by-purpose	no	the program uses a name that 
 book/ch14/proj_old/main3.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'evaluate' is not defined (the original ends with E0013 NameError)
 book/ch14/proj_old/main4.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'Session' is not defined (the original ends with E0013 NameError)
 book/ch14/proj_old/main6.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'Session' is not defined (the original ends with E0013 NameError)
-book/ch14/proj_old/main7.ymm	failed	no	checker: error[E0008 SyntaxError]: Expected 'if' in for loop
+book/ch14/proj_old/main7.ymm	dynamic-by-purpose	no	the original ends with NameError (`Time` is used without `import Time`, `tokenize` / `evaluate` are not imported): a deliberate missing-import demo
 book/ch14/proj_old/p0.ymm	strict	yes	
 book/ch14/proj_old/p1.ymm	strict	no	field of type <error> at 26:33
 book/ch14/proj_old/p2.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred [after a missing annotation the checker also reports it]
@@ -3666,7 +3666,7 @@ book/ch15/fuzz/nan.ymm	strict	yes
 book/ch15/glob.ymm	strict	yes	
 book/ch15/ifelse.ymm	strict	yes	
 book/ch15/imp.ymm	strict	yes	
-book/ch15/inh.ymm	failed	no	checker: error[S0027 no-signature]: 'Math.floor' has no strict signature yet
+book/ch15/inh.ymm	dynamic-by-purpose	no	the original ends with AttributeError: `Math.floor` does not exist (the library names are capitalised)
 book/ch15/intro/hello.ymm	strict	yes	
 book/ch15/misc.ymm	strict	yes	
 book/ch15/noarg.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: cannot call 'add': 'add' is missing the argument 'b' (the original ends with E0020 MissingArgumentError) [after a missing annotation the checker also report
@@ -3728,7 +3728,7 @@ book/ch15/p6/base_defaults.ymm	strict	yes
 book/ch15/p6/base_foreach.ymm	strict	yes	
 book/ch15/p6/base_glob.ymm	strict	yes	
 book/ch15/p6/base_imp.ymm	strict	yes	
-book/ch15/p6/base_inh.ymm	failed	no	checker: error[S0027 no-signature]: 'Math.floor' has no strict signature yet
+book/ch15/p6/base_inh.ymm	dynamic-by-purpose	no	the original ends with AttributeError: `Math.floor` does not exist (the library names are capitalised)
 book/ch15/p6/base_misc.ymm	strict	yes	
 book/ch15/p7/d/c01.ymm	dynamic-by-purpose	no	the program uses a member that does not exist: a list[int] has no method 'push' (the original ends with E0015 AttributeError)
 book/ch15/p7/d/c02.ymm	strict	yes	
