@@ -1461,6 +1461,11 @@ public:
 	std::set<const FuncStmt *> pureFns;
 	std::set<std::string> pureMethodNames;
 	bool pureDone = false;
+	std::set<std::string> pGlobals;
+	std::map<std::string, std::vector<const FuncStmt *>> pByName;
+	std::function<bool(Expr *, const FuncStmt *)> pExprOk;
+	std::function<bool(const std::vector<Stmt *> &, const FuncStmt *, const std::set<std::string> &)> pBlockOk;
+	static bool isPlainCls(const SType *t) { return t && classOfType(t) && kindOf(t) == K::O; }
 	std::set<std::string> borrowSet; // the locals of the function being emitted that are raw pointers
 	static bool scalarKind(K k) { return k == K::I || k == K::F || k == K::B || k == K::S || k == K::FX; }
 	static bool scalarListKind(K k) { return k == K::LI || k == K::LF || k == K::LB; }
@@ -1468,11 +1473,11 @@ public:
 		if (pureDone) return;
 		pureDone = true;
 		if (!mods.empty() || !copyClasses.empty()) return;
-		std::set<std::string> globalNames;
+		auto &globalNames = pGlobals;
 		for (Stmt *st : (*progPtr))
 			if (st->type == StmtType::LET) globalNames.insert(static_cast<LetStmt *>(st)->name);
 			else if (st->type == StmtType::MULTI_LET) for (auto &n : static_cast<MultiLetStmt *>(st)->names) globalNames.insert(n);
-		std::map<std::string, std::vector<const FuncStmt *>> byName; // methods by name
+		auto &byName = pByName; // methods by name
 		std::vector<const FuncStmt *> cand;
 		for (auto &kv : fns) {
 			const FuncStmt *f = kv.first;
@@ -1485,9 +1490,10 @@ public:
 		}
 		for (auto &kv : fns) if (kv.second.cls) byName[kv.first->name].push_back(kv.first);
 		for (const FuncStmt *f : cand) pureFns.insert(f);
-		auto isPlainCls = [&](const SType *t) { return t && classOfType(t) && kindOf(t) == K::O; };
-		std::function<bool(Expr *, const FuncStmt *)> exprOk;
-		exprOk = [&](Expr *e, const FuncStmt *self) -> bool {
+		pExprOk = [this](Expr *e, const FuncStmt *self) -> bool {
+			auto &exprOk = pExprOk;
+			auto &globalNames = pGlobals;
+			auto &byName = pByName;
 			if (!e) return true;
 			if (e->res && (e->res->kind == Resolved::Magic || e->res->kind == Resolved::MagicReverse)) return false;
 			switch (e->type) {
@@ -1537,8 +1543,10 @@ public:
 			default: return false;
 			}
 		};
-		std::function<bool(const std::vector<Stmt *> &, const FuncStmt *, const std::set<std::string> &)> blockOk;
-		blockOk = [&](const std::vector<Stmt *> &body, const FuncStmt *self, const std::set<std::string> &refParams) -> bool {
+		pBlockOk = [this](const std::vector<Stmt *> &body, const FuncStmt *self, const std::set<std::string> &refParams) -> bool {
+			auto &globalNames = pGlobals;
+			auto &exprOk = pExprOk;
+			auto &blockOk = pBlockOk;
 			for (Stmt *st : body) {
 				switch (st->type) {
 				case StmtType::LET: {
@@ -1599,7 +1607,7 @@ public:
 				if (!pureFns.count(f)) continue;
 				std::set<std::string> refParams;
 				for (auto &p : f->params) if (p.mode == CopyMode::REF) refParams.insert(p.name);
-				if (!blockOk(f->body, f, refParams)) { pureFns.erase(f); changed = true; }
+				if (!pBlockOk(f->body, f, refParams)) { pureFns.erase(f); changed = true; }
 			}
 		}
 		for (auto &kv : byName) {
@@ -1607,6 +1615,18 @@ public:
 			for (const FuncStmt *g : kv.second) if (!pureFns.count(g)) all = false;
 			if (all) pureMethodNames.insert(kv.first);
 		}
+	}
+	// the name n is used in body only as the object of a field read or a method call, or against None (never stored, passed on or assigned)
+	bool onlyWalkUses(const std::vector<Stmt *> &body, const std::string &n) {
+		std::set<const Expr *> allowed;
+		bool ok = true;
+		visitStmts(body, [](Stmt *) {}, [&](Expr *x) {
+			if (x->type == ExprType::GET && static_cast<GetExpr *>(x)->object->type == ExprType::VAR) allowed.insert(static_cast<GetExpr *>(x)->object);
+			else if (x->type == ExprType::METHOD_CALL && static_cast<MethodCallExpr *>(x)->object->type == ExprType::VAR) allowed.insert(static_cast<MethodCallExpr *>(x)->object);
+			else if (x->type == ExprType::BINARY && (static_cast<BinExpr *>(x)->op == TokenType::IS || static_cast<BinExpr *>(x)->op == TokenType::IS_NOT) && static_cast<BinExpr *>(x)->left->type == ExprType::VAR) allowed.insert(static_cast<BinExpr *>(x)->left);
+		});
+		visitStmts(body, [](Stmt *) {}, [&](Expr *x) { if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == n && !allowed.count(x)) ok = false; });
+		return ok;
 	}
 	// the locals of the handle-pure function f that can be raw pointers: declared once, assigned only places read from `self` / a parameter nobody
 	// reassigns / another such local, and used only as the object of a field read or a method call or against None
@@ -7440,6 +7460,16 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 		push();
 		VarInfo &vi = declare(name, vk, false, f->line, f->col, f->varStys[0]);
 		{ auto hk = hookAt.find(col); const bool hooked = hk != hookAt.end() && hk->second == 3; // __copy__: the loop variable binds with the hook
+		// a body that runs only handle-pure code leaves the list as it is, so the element stays alive and the loop variable can be a raw pointer
+		bool walk = false;
+		if (plainVar && !refLoop && !hooked && cur && cur->f && cppT(f->varStys[0]).compare(0, 8, "ys::op<C") == 0) {
+			computePure();
+			VarInfo *lv = find(static_cast<VarExpr *>(col)->name);
+			std::set<std::string> noRefs;
+			walk = lv && lv->k == K::LO && !lv->boxed && !lv->capBoxed && !lv->isAlias && pBlockOk && pBlockOk(f->body, cur->f, noRefs) && onlyWalkUses(f->body, name);
+		}
+		if (walk) { vi.borrowed = true; std::string T = cppT(f->varStys[0]); out += I + "        " + T.substr(7, T.size() - 8) + " *" + vi.cpp + " = " + ref + "[" + ii + "].get();\n"; }
+		else
 		out += I + "        " + cppT(f->varStys[0]) + (refLoop ? " &" : " ") + vi.cpp + " = " + (hooked ? "ys::hk_held(" + ref + "[" + ii + "])" : ref + "[" + ii + "]") + ";\n"; } // a reference variable is the slot of the list
 		loops.push_back({ii + " += "});
 		bodyOf(f, out, d + 2);
