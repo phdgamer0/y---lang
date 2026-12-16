@@ -5969,6 +5969,39 @@ Em Emitter::ex0(Expr *e, bool discard) {
 				}
 				return Em{"std::vector<std::shared_ptr<std::string>>{" + r + "}", K::G, false, e->sty};
 			}
+			if (g->name == "__parents__" || g->name == "__mro__") { // reflection on a class named in the file or a built-in error, or an instance of a class nothing derives from
+				std::vector<std::string> names;
+				bool known = false;
+				std::string recvC; // an instance receiver: evaluated for its effects
+				std::string cn;
+				if (g->object->type == ExprType::VAR && g->object->sty && g->object->sty->k == TK::ClassObj) cn = static_cast<VarExpr *>(g->object)->name;
+				else if (g->object->sty && classOfType(g->object->sty)) {
+					cn = classOfType(g->object->sty)->name;
+					if (!classes.count(cn)) unsup("attribute ." + g->name, e->line, e->col);
+					for (CInfo *o : classOrder) if (o != &classes[cn] && isAncestor(&classes[cn], o)) unsup("." + g->name + " of an instance of a class that has derived classes", e->line, e->col);
+					recvC = guardObj(g->object, 'g', g->name, g->line, g->col);
+				}
+				if (classes.count(cn)) {
+					CInfo &ci = classes[cn];
+					if (g->name == "__parents__") { if (ci.decl) { names = ci.decl->parents; known = true; } }
+					else { known = true; for (CInfo *x : ci.mro) { if (!x->errRoot.empty()) known = false; names.push_back(x->name); } }
+				} else if (!cn.empty() && !enumMembers.count(cn) && findErrorType(cn)) {
+					known = true;
+					if (g->name == "__parents__") { if (*findErrorType(cn)->parent) names.push_back(findErrorType(cn)->parent); }
+					else for (const ErrorTypeInfo *x = findErrorType(cn); x; x = *x->parent ? findErrorType(x->parent) : nullptr) names.push_back(x->name);
+				}
+				if (known) {
+					std::string r;
+					if (g->name == "__parents__") {
+						for (auto &n : names) r += (r.empty() ? "" : ", ") + std::string("ys::V::s(") + strLit(n) + ")";
+						std::string t = "ys::V::tup({" + r + "})";
+						return Em{recvC.empty() ? t : "((void)" + recvC + ", " + t + ")", K::RG, false, e->sty};
+					}
+					for (auto &n : names) r += (r.empty() ? "" : ", ") + std::string("ys::mkc<std::string>(") + strLit(n) + ")";
+					std::string t = "std::vector<std::shared_ptr<std::string>>{" + r + "}";
+					return Em{recvC.empty() ? t : "((void)" + recvC + ", " + t + ")", K::G, false, e->sty};
+				}
+			}
 			{
 				StaticRef sr;
 				if (staticRefOf(g, sr)) {
