@@ -1,0 +1,45 @@
+#mode=strict
+~ long chains of objects are freed without one stack frame per link
+define class Node: {
+   #public:
+      let self.value: int = 0
+      let self.next: Node | None = None
+      define function __construct__(value: int) -> object: { self.value = value }
+   #protected:
+   #private:
+}
+define class Tree: {
+   #public:
+      let self.key: int = 0
+      let self.left: Tree | None = None
+      let self.right: Tree | None = None
+      define function __construct__(key: int) -> object: { self.key = key }
+   #protected:
+   #private:
+}
+define function make(const n: int) -> Node | None: {
+   let head: Node | None = None
+   for const i in 0..n do: {
+      let x := Node(i)
+      x.next = head
+      head = x
+   }
+   return head
+}
+define function main() -> None: {
+   let h: Node | None = make(150000)
+   let shared: Node | None = None
+   if h is not None: { shared = h.next }
+   h = None
+   if shared is not None: { println(shared.value) }
+   shared = None
+   let a := Tree(1)
+   let b: Tree | None = a
+   for const i in 0..2000 do: {
+      let t := Tree(i)
+      if b is not None: { b.right = t }
+      b = t
+   }
+   a = Tree(0)
+   println("done")
+}

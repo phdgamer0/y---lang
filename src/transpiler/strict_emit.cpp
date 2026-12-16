@@ -367,6 +367,7 @@ struct VarInfo {
 	bool vmixed = false; // LT3: a vector whose element kinds may differ from the checker's type (mixed ints and floats, empty): only printed, measured and searched
 	std::string vrefVec, vrefIdx; // LT3: the variable of `for @e in v`: a local copy of the element, written back to the vector at every assignment
 	double bound = INFINITY; // |value| never exceeds this (a range-loop variable the body does not assign)
+	bool borrowed = false; // a local handle of a handle-pure function held as a raw pointer (computePure)
 	bool capBoxed = false; // docs/closures.md: the variable lives in a std::shared_ptr (`box`) so a closure that captures it with `@` may outlive the function; `cpp` is a reference into it
 	std::string box;
 };
@@ -1450,8 +1451,239 @@ public:
 				}
 			});
 	}
+	// ---------------------------------------------------------------------------------------------- handle-pure functions, borrowed handles
+	// A function is handle-pure when nothing it runs can change which objects exist or what an object place holds: no store into an object place (a scalar field
+	// or element store is fine), no object created, no user hook run (operators and printing on objects, `$`, constructors), and every call it makes goes to a
+	// handle-pure function (per method NAME: an override is another function of that name). While such a function runs the object graph is frozen, so an
+	// object reachable from `self` (or from a parameter nobody reassigns) stays alive for the whole call: a local that only walks that graph (`cur = cur.next`)
+	// can be a raw pointer instead of a counted handle, and the function needs no keep-alive guard.
+	const std::vector<Stmt *> *progPtr = nullptr;
+	std::set<const FuncStmt *> pureFns;
+	std::set<std::string> pureMethodNames;
+	bool pureDone = false;
+	std::set<std::string> borrowSet; // the locals of the function being emitted that are raw pointers
+	static bool scalarKind(K k) { return k == K::I || k == K::F || k == K::B || k == K::S || k == K::FX; }
+	static bool scalarListKind(K k) { return k == K::LI || k == K::LF || k == K::LB; }
+	void computePure() {
+		if (pureDone) return;
+		pureDone = true;
+		if (!mods.empty() || !copyClasses.empty()) return;
+		std::set<std::string> globalNames;
+		for (Stmt *st : (*progPtr))
+			if (st->type == StmtType::LET) globalNames.insert(static_cast<LetStmt *>(st)->name);
+			else if (st->type == StmtType::MULTI_LET) for (auto &n : static_cast<MultiLetStmt *>(st)->names) globalNames.insert(n);
+		std::map<std::string, std::vector<const FuncStmt *>> byName; // methods by name
+		std::vector<const FuncStmt *> cand;
+		for (auto &kv : fns) {
+			const FuncStmt *f = kv.first;
+			FnInfo &fi = kv.second;
+			if (fi.isCtor || !fi.f || f->name.compare(0, 2, "__") == 0 || f->hasCaptures || f->isCached || !f->captures.empty()) continue;
+			bool okParams = true;
+			for (auto &p : f->params) if (p.mode != CopyMode::SHALLOW || p.isVariadic || p.isKwargs || !p.sty) okParams = false;
+			if (!okParams) continue;
+			cand.push_back(f);
+		}
+		for (auto &kv : fns) if (kv.second.cls) byName[kv.first->name].push_back(kv.first);
+		for (const FuncStmt *f : cand) pureFns.insert(f);
+		auto isPlainCls = [&](const SType *t) { return t && classOfType(t) && kindOf(t) == K::O; };
+		std::function<bool(Expr *, const FuncStmt *)> exprOk;
+		exprOk = [&](Expr *e, const FuncStmt *self) -> bool {
+			if (!e) return true;
+			if (e->res && (e->res->kind == Resolved::Magic || e->res->kind == Resolved::MagicReverse)) return false;
+			switch (e->type) {
+			case ExprType::NUMBER: case ExprType::BOOL: case ExprType::STRING: return true;
+			case ExprType::VAR: return true;
+			case ExprType::GET: { auto *g = static_cast<GetExpr *>(e); return isPlainCls(g->object->sty) && exprOk(g->object, self); }
+			case ExprType::BINARY: {
+				auto *b = static_cast<BinExpr *>(e);
+				if (b->op == TokenType::COLON || !b->left || !b->right) return false;
+				if (b->op == TokenType::IS || b->op == TokenType::IS_NOT) return exprOk(b->left, self) && (b->right->type == ExprType::VAR || b->right->type == ExprType::NUMBER);
+				if (!b->left->sty || !b->right->sty || !scalarKind(kindOf(b->left->sty)) || !scalarKind(kindOf(b->right->sty))) return false;
+				return exprOk(b->left, self) && exprOk(b->right, self);
+			}
+			case ExprType::TERNARY: { auto *t = static_cast<TernaryExpr *>(e); return exprOk(t->condition, self) && exprOk(t->trueBranch, self) && exprOk(t->falseBranch, self); }
+			case ExprType::INDEX: {
+				auto *ix = static_cast<IndexExpr *>(e);
+				if (!ix->base->sty || !ix->index->sty || ix->index->type == ExprType::RANGE || ix->index->type == ExprType::SLICE) return false;
+				K bk = kindOf(ix->base->sty);
+				return (scalarListKind(bk) || bk == K::S) && scalarKind(kindOf(ix->index->sty)) && exprOk(ix->base, self) && exprOk(ix->index, self);
+			}
+			case ExprType::INC_DEC: {
+				auto *x = static_cast<IncDecExpr *>(e);
+				return x->expr->type == ExprType::VAR && x->expr->sty && scalarKind(kindOf(x->expr->sty)) && !globalNames.count(static_cast<VarExpr *>(x->expr)->name);
+			}
+			case ExprType::CALL: {
+				auto *c = static_cast<CallExpr *>(e);
+				if (c->callee || !c->res) return false;
+				for (auto *a : c->args) if (!exprOk(a, self)) return false;
+				if (c->res->kind == Resolved::Builtin) {
+					if (c->name != "length" || c->args.size() != 1 || !c->args[0]->sty) return false;
+					K ak = kindOf(c->args[0]->sty);
+					return scalarListKind(ak) || ak == K::S || ak == K::LO;
+				}
+				return c->res->kind == Resolved::UserFunction && c->res->decl && pureFns.count(c->res->decl);
+			}
+			case ExprType::METHOD_CALL: {
+				auto *m = static_cast<MethodCallExpr *>(e);
+				if (!m->res || !m->res->decl || !isPlainCls(m->object->sty) || !exprOk(m->object, self)) return false;
+				for (auto *a : m->args) if (!exprOk(a, self)) return false;
+				if (m->res->kind == Resolved::SuperCall) return pureFns.count(m->res->decl) > 0;
+				if (m->res->kind != Resolved::Method) return false;
+				auto it = byName.find(m->method);
+				if (it == byName.end()) return false;
+				for (const FuncStmt *g : it->second) if (!pureFns.count(g)) return false;
+				return true;
+			}
+			default: return false;
+			}
+		};
+		std::function<bool(const std::vector<Stmt *> &, const FuncStmt *, const std::set<std::string> &)> blockOk;
+		blockOk = [&](const std::vector<Stmt *> &body, const FuncStmt *self, const std::set<std::string> &refParams) -> bool {
+			for (Stmt *st : body) {
+				switch (st->type) {
+				case StmtType::LET: {
+					auto *l = static_cast<LetStmt *>(st);
+					if (l->asNarrow || l->name.compare(0, 5, "self.") == 0 || !l->value || l->value->type == ExprType::OWNERSHIP || !exprOk(l->value, self)) return false;
+					break;
+				}
+				case StmtType::ASSIGN: {
+					auto *a = static_cast<AssignStmt *>(st);
+					if (a->lockType || !exprOk(a->value, self) || !a->target->sty) return false;
+					if (a->target->type == ExprType::VAR) {
+						const std::string &n = static_cast<VarExpr *>(a->target)->name;
+						if (n == "self" || globalNames.count(n) || refParams.count(n)) return false;
+					} else if (a->target->type == ExprType::GET) {
+						auto *g = static_cast<GetExpr *>(a->target);
+						if (!scalarKind(kindOf(a->target->sty)) || !isPlainCls(g->object->sty) || !exprOk(g->object, self)) return false;
+					} else if (a->target->type == ExprType::INDEX) {
+						auto *ix = static_cast<IndexExpr *>(a->target);
+						if (!ix->base->sty || !scalarListKind(kindOf(ix->base->sty)) || !exprOk(a->target, self)) return false;
+					} else return false;
+					break;
+				}
+				case StmtType::RETURN: if (!exprOk(static_cast<ReturnStmt *>(st)->value, self)) return false; break;
+				case StmtType::EXPR: if (!exprOk(static_cast<ExprStmt *>(st)->expr, self)) return false; break;
+				case StmtType::BREAK: case StmtType::CONTINUE: break;
+				case StmtType::IF: {
+					auto *i = static_cast<IfStmt *>(st);
+					if (!exprOk(i->condition, self) || !blockOk(i->body, self, refParams) || !blockOk(i->elseBody, self, refParams)) return false;
+					for (auto &el : i->elifs) if (!exprOk(el.first, self) || !blockOk(el.second, self, refParams)) return false;
+					break;
+				}
+				case StmtType::WHILE: if (!exprOk(static_cast<WhileStmt *>(st)->condition, self) || !blockOk(static_cast<WhileStmt *>(st)->body, self, refParams)) return false; break;
+				case StmtType::DO_WHILE: if (!exprOk(static_cast<DoWhileStmt *>(st)->condition, self) || !blockOk(static_cast<DoWhileStmt *>(st)->body, self, refParams)) return false; break;
+				case StmtType::FOR: {
+					auto *f = static_cast<ForStmt *>(st);
+					if (!exprOk(f->condition, self) || !blockOk(f->inits, self, refParams) || !blockOk(f->steps, self, refParams) || !blockOk(f->body, self, refParams)) return false;
+					break;
+				}
+				case StmtType::FOR_EACH: {
+					auto *f = static_cast<ForEachStmt *>(st);
+					for (bool b : f->isRef) if (b) return false;
+					for (Expr *c : f->collections) {
+						if (c->type != ExprType::RANGE) return false;
+						auto *r = static_cast<RangeExpr *>(c);
+						if ((r->start && !exprOk(r->start, self)) || (r->end && !exprOk(r->end, self)) || (r->step && !exprOk(r->step, self))) return false;
+					}
+					if (!blockOk(f->body, self, refParams)) return false;
+					break;
+				}
+				default: return false;
+				}
+			}
+			return true;
+		};
+		for (bool changed = true; changed;) {
+			changed = false;
+			for (const FuncStmt *f : cand) {
+				if (!pureFns.count(f)) continue;
+				std::set<std::string> refParams;
+				for (auto &p : f->params) if (p.mode == CopyMode::REF) refParams.insert(p.name);
+				if (!blockOk(f->body, f, refParams)) { pureFns.erase(f); changed = true; }
+			}
+		}
+		for (auto &kv : byName) {
+			bool all = true;
+			for (const FuncStmt *g : kv.second) if (!pureFns.count(g)) all = false;
+			if (all) pureMethodNames.insert(kv.first);
+		}
+	}
+	// the locals of the handle-pure function f that can be raw pointers: declared once, assigned only places read from `self` / a parameter nobody
+	// reassigns / another such local, and used only as the object of a field read or a method call or against None
+	std::set<std::string> borrowNames(FuncStmt *f, FnInfo &fi) {
+		std::set<std::string> res;
+		if (!pureFns.count(f)) return res;
+		std::set<std::string> roots;
+		if (fi.cls) roots.insert("self");
+		std::map<std::string, int> declared;
+		std::set<std::string> assignedNames;
+		for (auto &p : f->params) declared[p.name]++;
+		std::map<std::string, std::vector<Expr *>> values; // every value a local is given
+		std::map<std::string, LetStmt *> lets;
+		visitStmts(f->body, [&](Stmt *st) {
+			if (st->type == StmtType::LET) { auto *l = static_cast<LetStmt *>(st); declared[l->name]++; lets[l->name] = l; values[l->name].push_back(l->value); }
+			else if (st->type == StmtType::FOR_EACH) for (auto &n : static_cast<ForEachStmt *>(st)->loopVars) declared[n]++;
+			else if (st->type == StmtType::ASSIGN) {
+				auto *a = static_cast<AssignStmt *>(st);
+				if (a->target->type == ExprType::VAR) {
+					const std::string &n = static_cast<VarExpr *>(a->target)->name;
+					assignedNames.insert(n);
+					if (a->op == TokenType::ASSIGN) values[n].push_back(a->value); else values[n].push_back(nullptr); // a compound assignment is not a place read
+				}
+			}
+		}, [](Expr *) {});
+		for (auto &p : f->params)
+			if (kindOf(p.sty) == K::O && p.mode == CopyMode::SHALLOW && !assignedNames.count(p.name) && declared[p.name] == 1) roots.insert(p.name);
+		std::set<std::string> cands;
+		for (auto &kv : lets) {
+			LetStmt *l = kv.second;
+			if (declared[kv.first] != 1 || l->isConst || !l->sty || kindOf(l->sty) != K::O || cppT(l->sty).compare(0, 8, "ys::op<C") != 0) continue;
+			cands.insert(kv.first);
+		}
+		std::function<bool(Expr *, const std::string &)> chain = [&](Expr *e, const std::string &var) -> bool {
+			if (!e || e->type != ExprType::GET) return false;
+			auto *g = static_cast<GetExpr *>(e);
+			if (!e->sty || kindOf(e->sty) != K::O || cppT(e->sty) != cppT(lets[var]->sty)) return false;
+			Expr *o = g->object;
+			if (o->type == ExprType::VAR) { const std::string &n = static_cast<VarExpr *>(o)->name; return roots.count(n) || (cands.count(n) && n != var) || (cands.count(n) && n == var); }
+			if (o->type == ExprType::GET) { // a longer chain: each link is a field read of an object, rooted the same way
+				Expr *r = o;
+				while (r->type == ExprType::GET) {
+					if (!r->sty || kindOf(r->sty) != K::O) return false;
+					r = static_cast<GetExpr *>(r)->object;
+				}
+				if (r->type != ExprType::VAR) return false;
+				const std::string &n = static_cast<VarExpr *>(r)->name;
+				return roots.count(n) || cands.count(n);
+			}
+			return false;
+		};
+		for (bool changed = true; changed;) {
+			changed = false;
+			// a use that is not a field read / method call / None test of the name makes it a counted handle
+			std::set<const Expr *> allowed;
+			visitStmts(f->body, [&](Stmt *st) {
+				if (st->type == StmtType::ASSIGN && static_cast<AssignStmt *>(st)->target->type == ExprType::VAR) allowed.insert(static_cast<AssignStmt *>(st)->target);
+			}, [&](Expr *x) {
+				if (x->type == ExprType::GET && static_cast<GetExpr *>(x)->object->type == ExprType::VAR) allowed.insert(static_cast<GetExpr *>(x)->object);
+				else if (x->type == ExprType::METHOD_CALL && static_cast<MethodCallExpr *>(x)->object->type == ExprType::VAR) allowed.insert(static_cast<MethodCallExpr *>(x)->object);
+				else if (x->type == ExprType::BINARY && (static_cast<BinExpr *>(x)->op == TokenType::IS || static_cast<BinExpr *>(x)->op == TokenType::IS_NOT) && static_cast<BinExpr *>(x)->left->type == ExprType::VAR) allowed.insert(static_cast<BinExpr *>(x)->left);
+			});
+			std::set<std::string> bad;
+			visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) {
+				if (x->type == ExprType::VAR && cands.count(static_cast<VarExpr *>(x)->name) && !allowed.count(x)) bad.insert(static_cast<VarExpr *>(x)->name);
+			});
+			for (auto &kv : values) {
+				if (!cands.count(kv.first)) continue;
+				for (Expr *v : kv.second) if (!chain(v, kv.first)) bad.insert(kv.first);
+			}
+			for (auto &n : bad) if (cands.erase(n)) changed = true;
+		}
+		return cands;
+	}
 	bool needsKeep(FuncStmt *f) {
-		if (f->name == "__destruct__") return false; // it runs from the C++ destructor: shared_from_this() would throw
+		if (pureFns.count(f)) return false; // nothing it runs can drop a reference
+		if (f->name == "__destruct__") return false; // it runs from the C++ destructor: a handle to `this` made there must not own it
 		if (keepOpt && f->name.compare(0, 2, "__") != 0 && !unsafeKeep.count(f->name)) return false;
 		bool r = false;
 		auto objPlace = [&](Expr *t) { return t && t->sty && (kindOf(t->sty) == K::O || kindOf(t->sty) == K::LO); };
@@ -1583,6 +1815,7 @@ public:
 		collectClasses(program);
 		computeBoxed(program);
 		computeKeepOpt(program);
+		progPtr = &program;
 		computeRisky(program);
 		computeConsts(program);
 		checkConstAlias(program);
@@ -2806,6 +3039,8 @@ public:
 	}
 	void emitFunc0(FnInfo &fi) {
 		FuncStmt *f = fi.f;
+		computePure();
+		borrowSet = borrowNames(f, fi);
 		intRangeVars.clear();
 		std::string prologue;
 		tryCatches.clear();
@@ -3722,6 +3957,11 @@ public:
 		vi.typedBig = dyn && bigT(sty);
 		std::string ty = dyn ? "ys::IOwn" : cppK(k, sty);
 		std::string val = val0;
+		if (!global && !dyn && k == K::O && cur && borrowSet.count(name) && ty.compare(0, 8, "ys::op<C") == 0) { // a handle that only walks a frozen object graph: a raw pointer
+			vi.borrowed = true;
+			ty = ty.substr(7, ty.size() - 8) + " *";
+			val = "(" + val0 + ").get()";
+		}
 		if (vi.boxed) {
 			val = "ys::mkc<" + ty + ">(" + val0 + ")";
 			ty = "std::shared_ptr<" + ty + ">";
@@ -4407,7 +4647,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			if (a->op == TokenType::ASSIGN && e.k != K::F) unsup("int stored into a locked float variable", a->line, a->col);
 		}
 		std::string place = vi->boxed ? "(*" + vi->cpp + ")" : vi->cpp;
-		auto store = [&](const std::string &val) { return vi->boxed ? vi->cpp + " = ys::mkc<" + cppK(k, vi->ty) + ">(" + val + ")" : vi->cpp + " = " + val; }; // a boxed name is rebound: the list keeps the old object
+		auto store = [&](const std::string &val) { if (vi->borrowed) return vi->cpp + " = (" + val + ").get()"; return vi->boxed ? vi->cpp + " = ys::mkc<" + cppK(k, vi->ty) + ">(" + val + ")" : vi->cpp + " = " + val; }; // a boxed name is rebound: the list keeps the old object
 		if (a->op == TokenType::ASSIGN) return store(convE(a->value, k, sk, vi->ty));
 		if (k == K::S && !vi->boxed && a->op == TokenType::PLUS_EQ && !(vi->global && effectful(a->value))) {
 			Em rhs = ex(a->value); // in place: `s = s + x` would copy the whole string every time
@@ -5050,7 +5290,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		return "ys::nn_get(" + ex(x).c + ", " + quote(name) + ", " + at + ")";
 	}
 	struct Guard { bool on = false; std::string name; int line = 0, col = 0; } guard; // set by methodCall for the next bindCall
-	bool recvBorrow = false; // set by methodCall for the next bindCall: the receiver is a plain local handle nothing can rebind during the call, so a temporary may borrow it (no refcount traffic)
+	int recvBorrow = 0; // set by methodCall for the next bindCall: the receiver is a plain local handle nothing can rebind during the call, so a temporary may borrow it (no refcount traffic)
 	bool simpleObj(Expr *x) { // a variable, self or a chain of fields / elements of those: evaluating it has no effect
 		if (x->type == ExprType::VAR) return true;
 		if (x->type == ExprType::GET) return simpleObj(static_cast<GetExpr *>(x)->object);
@@ -7424,8 +7664,8 @@ Em Emitter::bindCall(FnInfo &fi, const std::vector<Expr *> &cargs, int line, int
 		auto named = [&](Expr *a) { return a->type == ExprType::BINARY && static_cast<BinExpr *>(a)->op == TokenType::COLON; };
 		Guard gd = guard; // taken before the arguments are emitted: they may be calls themselves
 		guard = Guard();
-		bool borrow = recvBorrow && !gd.on;
-		recvBorrow = false;
+		int borrow = gd.on ? 0 : recvBorrow;
+		recvBorrow = 0;
 		FuncStmt *fd = fi.f;
 		size_t np = fd->params.size();
 		std::vector<Expr *> bound(np, nullptr);
@@ -7701,7 +7941,7 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 		if (!recv.empty() && recv != "this") { recvT = tmp(); }
 		call = (recv.empty() ? name : ((gd.on ? "ys::nn_call(" + recvT + ", " + quote(gd.name) + ", " + std::to_string(gd.line) + ", " + std::to_string(gd.col) + ")" : recvT) + "->" + name)) + "(";
 		if (temps) {
-			if (!recv.empty() && recv != "this") pre += borrow ? "auto *" + recvT + " = " + recv + ".get(); " : "auto " + recvT + " = " + recv + "; ";
+			if (!recv.empty() && recv != "this") pre += borrow == 2 ? "auto *" + recvT + " = " + recv + "; " : borrow ? "auto *" + recvT + " = " + recv + ".get(); " : "auto " + recvT + " = " + recv + "; ";
 			std::vector<bool> seen(np, false);
 			for (size_t k : evalOrder) seen[k] = true;
 			for (size_t i = 0; i < np; i++) if (!seen[i]) evalOrder.push_back(i);
@@ -8598,7 +8838,8 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			const std::string &rn = static_cast<VarExpr *>(m->object)->name;
 			VarInfo *rv = find(rn);
 			// a local that is not global, boxed, captured, an alias, or passed as `@name`: only this function's own statements can rebind it, and none runs while the arguments are evaluated
-			recvBorrow = rv && rv->k == K::O && !rv->global && !rv->boxed && !rv->capBoxed && !rv->isAlias && !rv->eref && !rv->dyn && !refNames.count(rn);
+			if (rv && rv->borrowed) recvBorrow = 2; // already a raw pointer
+			else recvBorrow = rv && rv->k == K::O && !rv->global && !rv->boxed && !rv->capBoxed && !rv->isAlias && !rv->eref && !rv->dyn && !refNames.count(rn) ? 1 : 0;
 		}
 		return bindCall(fi, m->args, m->line, m->col, objRef(m->object), fi.cpp, fi.ret);
 	}

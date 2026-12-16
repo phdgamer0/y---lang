@@ -1,0 +1,50 @@
+#mode=strict
+~ a method that drops the last other reference to self while it runs, and a receiver whose arguments change other state
+define class Thing: {
+   #public:
+      let self.v: int = 0
+      define function __construct__(v: int) -> object: { self.v = v }
+      define function kill_and_read(h: Holder) -> int: {
+         h.thing = None
+         return self.v
+      }
+   #protected:
+   #private:
+}
+define class Holder: {
+   #public:
+      let self.thing: Thing | None = None
+      define function run() -> int: {
+         let t: Thing | None = self.thing
+         if t is None: { return -1 }
+         self.thing = None
+         return t.v
+      }
+   #protected:
+   #private:
+}
+define class Counter: {
+   #public:
+      let self.n: int = 0
+      define function add(const k: int) -> None: { self.n += k }
+   #protected:
+   #private:
+}
+let calls := 0
+define function bump() -> int: {
+   calls += 1
+   return calls
+}
+define function main() -> None: {
+   let h := Holder()
+   h.thing = Thing(7)
+   println(h.run())
+   println(h.run())
+   h.thing = Thing(9)
+   let t: Thing | None = h.thing
+   if t is not None: { println(t.kill_and_read(h)) }
+   println(h.run())
+   let c := Counter()
+   for const i in 0..5 do: { c.add(bump()) }
+   println(c.n, calls)
+}
