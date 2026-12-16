@@ -5041,6 +5041,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		return "ys::nn_get(" + ex(x).c + ", " + quote(name) + ", " + at + ")";
 	}
 	struct Guard { bool on = false; std::string name; int line = 0, col = 0; } guard; // set by methodCall for the next bindCall
+	bool recvBorrow = false; // set by methodCall for the next bindCall: the receiver is a plain local handle nothing can rebind during the call, so a temporary may borrow it (no refcount traffic)
 	bool simpleObj(Expr *x) { // a variable, self or a chain of fields / elements of those: evaluating it has no effect
 		if (x->type == ExprType::VAR) return true;
 		if (x->type == ExprType::GET) return simpleObj(static_cast<GetExpr *>(x)->object);
@@ -7414,6 +7415,8 @@ Em Emitter::bindCall(FnInfo &fi, const std::vector<Expr *> &cargs, int line, int
 		auto named = [&](Expr *a) { return a->type == ExprType::BINARY && static_cast<BinExpr *>(a)->op == TokenType::COLON; };
 		Guard gd = guard; // taken before the arguments are emitted: they may be calls themselves
 		guard = Guard();
+		bool borrow = recvBorrow && !gd.on;
+		recvBorrow = false;
 		FuncStmt *fd = fi.f;
 		size_t np = fd->params.size();
 		std::vector<Expr *> bound(np, nullptr);
@@ -7689,7 +7692,7 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 		if (!recv.empty() && recv != "this") { recvT = tmp(); }
 		call = (recv.empty() ? name : ((gd.on ? "ys::nn_call(" + recvT + ", " + quote(gd.name) + ", " + std::to_string(gd.line) + ", " + std::to_string(gd.col) + ")" : recvT) + "->" + name)) + "(";
 		if (temps) {
-			if (!recv.empty() && recv != "this") pre += "auto " + recvT + " = " + recv + "; ";
+			if (!recv.empty() && recv != "this") pre += borrow ? "auto *" + recvT + " = " + recv + ".get(); " : "auto " + recvT + " = " + recv + "; ";
 			std::vector<bool> seen(np, false);
 			for (size_t k : evalOrder) seen[k] = true;
 			for (size_t i = 0; i < np; i++) if (!seen[i]) evalOrder.push_back(i);
@@ -8582,6 +8585,12 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		}
 		if (!classOfType(m->object->sty)) unsup("method call on this receiver", m->line, m->col);
 		if (mayBeNull(m->object)) guard = Guard{true, m->method, m->line, m->col + 1}; // the VM reports the position of the method name, one past the dot
+		if (m->object->type == ExprType::VAR && static_cast<VarExpr *>(m->object)->name != "self") {
+			const std::string &rn = static_cast<VarExpr *>(m->object)->name;
+			VarInfo *rv = find(rn);
+			// a local that is not global, boxed, captured, an alias, or passed as `@name`: only this function's own statements can rebind it, and none runs while the arguments are evaluated
+			recvBorrow = rv && rv->k == K::O && !rv->global && !rv->boxed && !rv->capBoxed && !rv->isAlias && !rv->eref && !rv->dyn && !refNames.count(rn);
+		}
 		return bindCall(fi, m->args, m->line, m->col, objRef(m->object), fi.cpp, fi.ret);
 	}
 	for (auto *a : m->args)
