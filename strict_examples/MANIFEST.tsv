@@ -29,8 +29,8 @@ book/ch01/lap2_bad.ymm	dynamic-by-purpose	no	the program gives a name a value of
 book/ch01/lap3.ymm	strict	yes	
 book/ch01/lap4.ymm	strict	no	conversion to int at 22:19
 book/ch01/lap5.ymm	strict	no	conversion to int at 24:19
-book/ch01/lap6.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot return from 'average': found float, expected int
-book/ch01/lap7.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot return from 'average': found float, expected int
+book/ch01/lap6.ymm	strict	yes	
+book/ch01/lap7.ymm	strict	yes	
 book/ch01/lint2.ymm	strict	yes	
 book/ch01/m_colon.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected ':' after function signature)
 book/ch01/m_concat.ymm	strict	yes	
@@ -133,7 +133,7 @@ book/ch01/p4/j1.ymm	strict	yes
 book/ch01/p4/j2.ymm	strict	yes	
 book/ch01/p4/j3.ymm	strict	yes	
 book/ch01/p4/j4.ymm	strict	yes	
-book/ch01/p4/l7.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot return from 'average': found float, expected int
+book/ch01/p4/l7.ymm	strict	yes	
 book/ch01/p4/q1.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'greting' is not defined (the original ends with E0013 NameError)
 book/ch01/p4/q2.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'zzz' is not defined (the original ends with E0013 NameError)
 book/ch01/p4/q3.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'clock' is not defined (the original ends with E0013 NameError)

@@ -1,0 +1,71 @@
+#mode=strict
+define function clock(const seconds: float) -> string(): {
+   let const whole := int(seconds)
+   let const minutes := whole // 60
+   let const rest := string(whole % 60).rjust(2, "0")
+   return f"{minutes}:{rest}"
+}
+
+define class Session: {
+   #public:
+      define function __construct__(title: str) -> object: {
+         let self.title : str = title
+         let self.laps : list[float] = []
+      }
+      define function add(lap: float) -> None: {
+         self.laps.append(lap)
+      }
+      define function count() -> int: {
+         return length(self.laps)
+      }
+      define function total() -> float: {
+         return sum(self.laps)
+      }
+      define function best() -> float: {
+         return min(self.laps)
+      }
+      define function worst() -> float: {
+         return max(self.laps)
+      }
+      define function average() -> float: {
+         return self.total() / self.count()
+      }
+      define function report() -> None: {
+         println("==", self.title, "==")
+         println("Laps:   ", self.count())
+         println("Total:  ", clock(self.total()))
+         println("Best:   ", clock(self.best()))
+         println("Worst:  ", clock(self.worst()))
+         println("Average:", clock(self.average()))
+      }
+   #private:
+   #protected:
+}
+
+define function read_laps(session: Session) -> None: {
+   while true do: {
+      let value : float = 0.0
+      try: {
+         value = input("lap> ", 0.0)
+      } catch ValueError then do: {
+         println("  not a number, try again")
+         continue
+      } catch EOFError do: {
+         break
+      }
+      session.add(value)
+   }
+}
+
+define function main(args: list[str]) -> None: {
+   let title : str = "Untitled session"
+   if length(args) > 0: title = args[0]
+   let session : Session = Session(title)
+   read_laps(session)
+   println("")
+   if session.count() === 0: {
+      println("No laps recorded.")
+      return
+   }
+   session.report()
+}
