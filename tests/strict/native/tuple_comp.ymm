@@ -1,0 +1,11 @@
+#mode=strict
+~ native backend test: a tuple comprehension `(x for ...)` is a tuple of any length
+define function main() -> None: {
+   println((i * 2 for i in 1...3))
+   println((c.upper(false) for c in "abc"))
+   println((x * 0.5 for x in [1, 2, 3]))
+   println((x > 1 for x in [1, 2, 3]))
+   println((x + y for x in [1, 2] for y in [10, 20] if x + y > 11))
+   println((i for i in 1...5 if i > 10))
+   println(length((i for i in 1...4)), typeof((i for i in 1...4)))
+}

@@ -7881,6 +7881,17 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 }
 
 Em Emitter::compExpr(CompExpr *c) {
+	if (c->typeToken == TokenType::LPAREN && !c->valueExpr && c->sty && c->sty->k == TK::Tuple && c->sty->flex && c->sty->args.size() == 1) { // `(x for ...)`: a tuple of any length, built as the list and held as the VM's tuple
+		TypeP el = c->sty->args[0];
+		if (!(el->k == TK::Int || el->k == TK::Float || el->k == TK::Bool || el->k == TK::Str) || bigT(el)) unsup("comprehension of type " + c->sty->str(), c->line, c->col);
+		TypeP saved = c->sty;
+		c->typeToken = TokenType::LBRACKET;
+		c->sty = tList(el);
+		Em r = compExpr(c);
+		c->typeToken = TokenType::LPAREN;
+		c->sty = saved;
+		return Em{"ys::tup_from(" + r.c + ")", K::RG, false, saved};
+	}
 	if (c->typeToken != TokenType::LBRACKET && c->typeToken != TokenType::LBRACE) unsup("comprehension that is not a list, set or dict", c->line, c->col);
 	K rk = kindOf(c->sty);
 	if (c->typeToken == TokenType::LBRACE) { // `{k: v for ...}` is a dict, `{x for ...}` a set: both fill in iteration order (probed in docs/strict-mode-log-s8.md)
@@ -8919,7 +8930,7 @@ Em Emitter::callExpr(CallExpr *c) {
 			if (v.k == K::FN) return Em{"((void)(" + v.c + "), std::string(\"function\"))", K::S};
 			if (v.k == K::VC) return Em{"((void)(" + v.c + "), std::string(\"vector\"))", K::S};
 			if (v.k == K::TL) return Em{"((void)(" + v.c + "), std::string(\"tuple\"))", K::S};
-			if (v.k == K::RG && v.ty && (v.ty->k == TK::Class || v.ty->k == TK::Bytes || isWideUnion(v.ty))) return Em{"ys::as_s(ys::call_func(\"typeof\", {" + v.c + "}, " + where + "))", K::S}; // a file handle
+			if (v.k == K::RG && v.ty && (v.ty->k == TK::Class || v.ty->k == TK::Bytes || v.ty->k == TK::Tuple || isWideUnion(v.ty))) return Em{"ys::as_s(ys::call_func(\"typeof\", {" + v.c + "}, " + where + "))", K::S}; // a file handle
 			if (v.k == K::RG) return Em{"((void)(" + v.c + "), std::string(\"range\"))", K::S};
 		}
 		if (n == "abs" && c->args.size() == 1) {
