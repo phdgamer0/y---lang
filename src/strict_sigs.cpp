@@ -972,6 +972,7 @@ range.reverse(bool) -> range
 @Math.Hypot(num, num) -> float
 @Math.Lerp(num, num, num) -> float
 @Math.Gcd(int, int) -> int
+@Math.Gcd(bigint, bigint) -> bigint
 @Math.Lcm(int, int) -> int
 @Math.Factorial(int) -> int
 @Math.IsPrime(int) -> bool
@@ -1034,6 +1035,7 @@ vector[T].map(function[(T) -> U]) -> list[U]
 # ---- module Random, rest
 @Random.Shuffle(list[T]) -> list[T]
 @Random.Shuffle(str) -> str
+@Random.Shuffle(tuple[T, ...]) -> tuple[T, ...]
 # ---- module Time, rest
 @Time.Format(num, str) -> str
 @Time.Local(num) -> dict[str, int]

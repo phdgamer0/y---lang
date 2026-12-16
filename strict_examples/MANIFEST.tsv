@@ -3243,7 +3243,7 @@ book/ch13/blind_var.ymm	strict	yes
 book/ch13/builtins_errors.ymm	failed	no	checker: error[S0028 overload-resolution]: no signature of 'sorted' takes (int)
 book/ch13/builtins_new.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
 book/ch13/builtins_pass4.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of 'max' takes (int, str) (the original catches an error and prints it)
-book/ch13/c1.ymm	failed	no	checker: error[S0028 overload-resolution]: no signature of Random.Shuffle takes (tuple[int, int, int])
+book/ch13/c1.ymm	strict	no	library result of type tuple[int, ...] at 11:25
 book/ch13/c2.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
 book/ch13/c3.ymm	strict	yes	
 book/ch13/ca.ymm	strict	yes	
@@ -3254,7 +3254,7 @@ book/ch13/changepi.ymm	dynamic-by-purpose	no	the program writes a const: cannot 
 book/ch13/circular.ymm	strict	no	module with a main function at 4:1
 book/ch13/collection_builders.ymm	failed	no	checker: error[S0023 cannot-infer-type]: list() creates an empty list whose element type cannot be inferred
 book/ch13/constfn.ymm	failed	no	checker: error[S0031 unsupported-in-strict]: the library function 'Sqrt' cannot be used as a value: call it
-book/ch13/convert_big.ymm	failed	no	checker: error[S0028 overload-resolution]: no signature of Math.Gcd takes (bigint, int)
+book/ch13/convert_big.ymm	strict	yes	
 book/ch13/counter.ymm	strict	yes	
 book/ch13/cwd_dependent.ymm	strict	yes	
 book/ch13/cycle_main.ymm	strict	no	import of even.ymm (module not available or named two files) at 2:1
@@ -3428,7 +3428,7 @@ book/ch13/random_deck.ymm	strict	yes
 book/ch13/random_dice.ymm	strict	yes	
 book/ch13/random_errors.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
 book/ch13/random_range.ymm	skip	no	output is random (the original differs between runs; it passed one comparison by chance)
-book/ch13/random_tour.ymm	failed	no	checker: error[S0028 overload-resolution]: no signature of Random.Shuffle takes (tuple[int, int, int])
+book/ch13/random_tour.ymm	strict	no	library result of type tuple[int, ...] at 10:25
 book/ch13/range_builder.ymm	strict	yes	
 book/ch13/range_limits.ymm	failed	no	checker: error[S0019 bad-call]: wrong number of arguments for 'range': got 0
 book/ch13/raylib_missing.ymm	library	no	the library 'Raylib' has no strict signatures yet

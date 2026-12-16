@@ -1,0 +1,8 @@
+#mode=strict import Math
+
+define function main() -> None: {
+   println(Math.ConvertToBase("ffffffffffffffff", 16, 2))
+   println(Math.ConvertToBase("99999999999999999999", 10, 16))
+   println(Math.Abs(-2**63), Math.Gcd(-2**63, 0), Math.Floor(1e19))
+   try: { Math.ConvertToBase("340282366920938463463374607431768211456", 10, 16) } catch OverflowError as e do: { println(e.message) }
+}
