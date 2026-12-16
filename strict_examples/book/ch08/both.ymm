@@ -1,0 +1,11 @@
+#mode=strict define function show(*args: int | str | list[int], **kwargs: str | int) -> None: {
+   println(args, kwargs)
+   println(length(args), length(kwargs))
+}
+
+define function main() -> None: {
+   show()
+   show(1, "a", [2])
+   show(a = 1)
+   show(1, 2, x = "y")
+}

@@ -1,0 +1,10 @@
+#mode=strict define function count(*args: int | list[int]) -> int: {
+   return length(args)
+}
+
+define function main() -> None: {
+   let l : list[int] = [1, 2, 3]
+   println(count(l))
+   println(count(l, l))
+   println(count(1, 2, 3, 4, 5, 6, 7, 8, 9, 10))
+}

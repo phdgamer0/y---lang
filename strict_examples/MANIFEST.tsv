@@ -2254,7 +2254,7 @@ book/ch07/q03.ymm	strict	yes
 book/ch07/q04.ymm	strict	yes	
 book/ch07/q05.ymm	strict	yes	
 book/ch07/r01.ymm	strict	yes	
-book/ch07/r02.ymm	failed	no	checker: error[S0005 missing-return-type]: 'apply' has no return type [the traced run saw: None, float, int]
+book/ch07/r02.ymm	strict	no	bigint into a union of scalars at 3:38
 book/ch07/r03.ymm	strict	yes	
 book/ch07/r04.ymm	strict	yes	
 book/ch07/r05.ymm	strict	yes	
@@ -2307,7 +2307,7 @@ book/ch07/switch_only_default.ymm	strict	yes
 book/ch07/switch_reeval.ymm	strict	yes	
 book/ch07/switch_semicolon.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0010 UnexpectedTokenError too (y-- has no statement separator, so ';' is not allowed)
 book/ch07/switch_strict.ymm	dynamic-by-purpose	no	dispatch on the runtime type of an untyped parameter (switch/is)
-book/ch07/switch_strings.ymm	failed	no	checker: error[S0005 missing-return-type]: 'apply' has no return type [the traced run saw: None, float, int]
+book/ch07/switch_strings.ymm	strict	no	bigint into a union of scalars at 3:38
 book/ch07/switch_then_last.ymm	strict	yes	
 book/ch07/switch_words.ymm	strict	yes	
 book/ch07/t01.ymm	strict	yes	
@@ -2357,14 +2357,14 @@ book/ch08/asvalue.ymm	failed	no	checker: error[S0031 unsupported-in-strict]: the
 book/ch08/bestmatch.ymm	strict	yes	
 book/ch08/bestmulti.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no overload of 'f' takes (int, int) (the original ends with E0017 TypeError)
 book/ch08/bigparam.ymm	dynamic-by-purpose	no	deliberate typed parameter/return TypeError demo
-book/ch08/both.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'args' of 'show' has no type [the traced run saw: tuple[], tuple[int,int], tuple[int,str,list[int]]]
+book/ch08/both.ymm	strict	no	parameter type int | str | list[int] at 1:14
 book/ch08/builtinvalue.ymm	strict	no	function value from 'println' (not one function of that name) at 6:9
 book/ch08/cached.ymm	strict	yes	
 book/ch08/cachedlambda.ymm	strict	yes	
 book/ch08/cacheerror.ymm	strict	yes	
 book/ch08/cachekey.ymm	strict	yes	
 book/ch08/cachelist.ymm	strict	no	cached function with a parameter of type list[int] at 4:1
-book/ch08/cachetypes.ymm	failed	no	checker: error[S0005 missing-return-type]: 'ident' has no return type [the traced run saw: bool, float, int, str]
+book/ch08/cachetypes.ymm	strict	no	cached function with a parameter of type int | float | bool | str at 3:1
 book/ch08/callable.ymm	failed	no	checker: error[S0005 missing-return-type]: 'make_doubler' has no return type [the traced run saw: function]
 book/ch08/callobj.ymm	strict	yes	
 book/ch08/collatz.ymm	strict	yes	
@@ -2386,7 +2386,7 @@ book/ch08/fibcached.ymm	strict	no	function result type int | bigint at 2:1
 book/ch08/fibint.ymm	strict	yes	
 book/ch08/fillref.ymm	strict	yes	
 book/ch08/find.ymm	strict	yes	
-book/ch08/first.ymm	failed	no	checker: error[S0005 missing-return-type]: 'square' has no return type [the traced run saw: float, int]
+book/ch08/first.ymm	strict	yes	
 book/ch08/fncompare.ymm	failed	no	checker: error[S0031 unsupported-in-strict]: the built-in function 'print' cannot be used as a value in a strict file: call it
 book/ch08/globals.ymm	strict	yes	
 book/ch08/greeter.ymm	strict	yes	
@@ -2401,7 +2401,7 @@ book/ch08/lambdaparams.ymm	dynamic-by-purpose	no	the program calls with the wron
 book/ch08/lambdarec.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'fact' is not defined (the original catches an error and prints it) [after a missing annotation the checker also reports it]
 book/ch08/lambdarec2.ymm	failed	no	checker: error[S0005 missing-return-type]: 'lambda' has no return type [the traced run never reached it]
 book/ch08/limit.ymm	strict	yes	
-book/ch08/logging.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'parts' of 'log' has no type [the traced run saw: tuple[], tuple[str,int,str], tuple[str]]
+book/ch08/logging.ymm	strict	no	variadic parameter of type int | str at 1:14
 book/ch08/mainargs.ymm	strict	yes	
 book/ch08/mainnamed.ymm	strict	yes	
 book/ch08/mainnone.ymm	strict	yes	
@@ -2463,7 +2463,7 @@ book/ch08/spreaddict.ymm	strict	no	function result type list[int | dict[str, int
 book/ch08/spreadlimit.ymm	strict	yes	
 book/ch08/starargs.ymm	strict	yes	
 book/ch08/starkwargs.ymm	strict	no	variadic parameter of type int | bool | str at 2:1
-book/ch08/starlist.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'args' of 'count' has no type [the traced run saw: tuple[int,int,int,int,int,int,int,int,int,int], tuple[list[int],list[int]], tuple[list[int]]]
+book/ch08/starlist.ymm	strict	no	parameter type int | list[int] at 1:14
 book/ch08/tail.ymm	strict	yes	
 book/ch08/tie.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: the call to 'f' is ambiguous: several overloads fit equally well (the original ends with E0017 TypeError)
 book/ch08/typed.ymm	strict	yes	
@@ -2679,7 +2679,7 @@ book/ch10/machine.ymm	strict	yes
 book/ch10/mixed1.ymm	failed	no	checker: error[S0020 no-such-member]: a Feet | Meters has no field 'v'
 book/ch10/mro1.ymm	failed	no	checker: error[S0027 no-signature]: the reflection value '__var_values__' has no static type (its length or its value types depend on run-time values)
 book/ch10/nodunder.ymm	dynamic-by-purpose	no	the program uses an operator on the wrong types: '+' does not work on P and int (the original catches an error and prints it)
-book/ch10/ops1.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'x' of '__construct__' has no type [the traced run saw: float, int]
+book/ch10/ops1.ymm	strict	no	field of type int | float at 4:10
 book/ch10/ops2.ymm	dynamic-by-purpose	no	the program uses an operator on the wrong types: '-' does not work on V and int (the original catches an error and prints it) [after a missing annotation the checker also reports it]
 book/ch10/ovl1.ymm	strict	no	parameter type <error> at 10:7
 book/ch10/ovl10.ymm	strict	no	parameter type <error> at 6:7
