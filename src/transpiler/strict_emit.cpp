@@ -2195,6 +2195,9 @@ public:
 	// handled by the runtime (survivors at `exit` / the end of the program, newest first: DReg; fields newest first: release_kids) or refused here:
 	// a class in a hierarchy, `self` used as a value, a cycle of holders (the VM collects it later), try/finally, a temporary in the middle of an expression
 	// (the VM destroys it as soon as nothing holds it, C++ at the end of the statement), a destructor that can fail in a file with a catch of Error / Warning.
+	std::string gcT(const std::string &c) { return gcOn ? "(ys::gc_tick(), " + c + ")" : c; } // a new list is an allocation the VM counts toward its next collection
+	std::set<std::string> cycClasses; // holder classes that can reach themselves through their fields (registered with the cycle collector)
+	bool gcOn = false; // the file has such a class: loops, functions and constructors poll the collector, list literals and objects tick it
 	std::set<std::string> dtorClasses, holderClasses; // classes with a __destruct__; classes that can hold such an object (directly or through fields)
 	void typeClasses(TypeP t, std::set<std::string> &out, int depth = 0) {
 		if (!t || depth > 12) return;
@@ -2251,7 +2254,8 @@ public:
 			for (LetStmt *l : allFields(*ci)) if (dtorHolds(l->sty) && !(kindOf(l->sty) == K::O && dtorDirect(l->sty))) others++;
 			if (others > 1) bad("a class with two fields that hold objects with a destructor in a container (the VM clears them in no fixed order)", ci->decl ? ci->decl->line : 0, ci->decl ? ci->decl->col : 0);
 		}
-		// a cycle of holders: the VM collects it with its garbage collector at a point C++ does not have
+		// a cycle of holders: the VM collects it with its garbage collector (at a call or a loop turn once 50000 objects were made). The members of such a cycle
+		// register with the runtime (ys::CReg) and a trial-deletion collector (strict_rt.cpp gc_collect) frees them at the same kind of point.
 		{
 			std::map<std::string, std::set<std::string>> edge;
 			for (CInfo *ci : classOrder) {
@@ -2262,14 +2266,30 @@ public:
 					for (auto &kv : classes) if (holderClasses.count(kv.first) && (kv.first == n || classRelated(kv.first, n))) edge[ci->name].insert(kv.first);
 				}
 			}
-			std::map<std::string, int> state;
-			std::function<bool(const std::string &)> cyc = [&](const std::string &n) {
-				state[n] = 1;
-				for (auto &m : edge[n]) { if (state[m] == 1) return true; if (state[m] == 0 && cyc(m)) return true; }
-				state[n] = 2;
-				return false;
-			};
-			for (CInfo *ci : classOrder) if (holderClasses.count(ci->name) && state[ci->name] == 0 && cyc(ci->name)) bad("objects that can refer to each other in a cycle (the VM frees a cycle with its collector)", ci->decl ? ci->decl->line : 0, ci->decl ? ci->decl->col : 0);
+			for (CInfo *ci : classOrder) {
+				if (!holderClasses.count(ci->name)) continue;
+				std::set<std::string> seen;
+				std::vector<std::string> work(edge[ci->name].begin(), edge[ci->name].end());
+				bool cyc = false;
+				while (!work.empty() && !cyc) {
+					std::string n = work.back();
+					work.pop_back();
+					if (n == ci->name) { cyc = true; break; }
+					if (seen.insert(n).second) for (auto &m : edge[n]) work.push_back(m);
+				}
+				if (!cyc) continue;
+				int line = ci->decl ? ci->decl->line : 0, col = ci->decl ? ci->decl->col : 0;
+				if (ci->fam || ci->mro.size() > 1) bad("a class in a cycle of objects that is part of a hierarchy", line, col);
+				for (CInfo *o : classOrder) if (o != ci && isAncestor(ci, o)) bad("a class in a cycle of objects that has a derived class", line, col);
+				for (LetStmt *l : allFields(*ci)) {
+					std::set<std::string> fc;
+					typeClasses(l->sty, fc);
+					K fk = kindOf(l->sty);
+					if (!fc.empty() && fk != K::O && fk != K::LO) bad("a class in a cycle of objects with a field of type " + l->sty->str(), l->line, l->col);
+				}
+				cycClasses.insert(ci->name);
+			}
+			gcOn = !cycClasses.empty();
 		}
 		// an error in a destructor is a Warning that the VM shows (or hands to a waiting `catch Warning`: not matched)
 		bool canFail = false, catchesWarn = false;
@@ -2385,7 +2405,7 @@ public:
 			for (CInfo *p : ci.parents) baseList += (baseList.empty() ? "" : ", ") + std::string("virtual C_") + p->name;
 			if (baseList.empty()) baseList = ci.errRoot.empty() ? "virtual ys::Obj" : "virtual ys::ErrObj";
 		} else baseList = ci.par ? "C_" + ci.par->name : ci.errRoot.empty() ? std::string("ys::Obj") : std::string("ys::ErrObj");
-		std::string st = "struct " + C + " : " + baseList + (hasDtor ? ", ys::DReg" : "") + " {\n";
+		std::string st = "struct " + C + " : " + baseList + (hasDtor ? ", ys::DReg" : "") + (cycClasses.count(ci.name) ? ", ys::CReg" : "") + " {\n";
 		if (ci.fam) st += std::string("    ") + (ci.parents.empty() ? "virtual " : "") + "int ys_cid() const" + (ci.parents.empty() ? "" : " override") + " { return " + std::to_string(ci.cid) + "; }\n";
 		for (LetStmt *l : allFields(ci)) {
 			K k = kindOf(l->sty);
@@ -2475,6 +2495,17 @@ public:
 				st += "    void ys_run_dtor() override { if (ddead) return; ddead = true; try { static const std::vector<const char *> _all = {\"Error\"}; ys::TryReg _tr(&_all); " + fns[df].cpp + "(); } catch (ys::Error &_de) { ys::dtor_failed(" + quote(ci.name) + ", _de); } }\n";
 				st += "    void ys_dkids(std::vector<ys::op<ys::Obj>> &o) override;\n"; // out of line: the field classes are complete there
 				d += "void " + C + "::ys_dkids(std::vector<ys::op<ys::Obj>> &o) {\n" + dk + "}\n";
+			}
+			if (cycClasses.count(ci.name)) { // the cycle collector: the objects held directly, and the way to let go of them
+				std::string ck, cc;
+				for (LetStmt *l : allFields(ci)) {
+					K fk = kindOf(l->sty);
+					const std::string f = "f_" + l->name.substr(5);
+					if (fk == K::O) { ck += "    if (" + f + ") o.push_back(" + f + ".get());\n"; cc += "    " + f + " = nullptr;\n"; }
+					else if (fk == K::LO) { ck += "    for (auto &e : " + f + ") if (e) o.push_back(e.get());\n"; cc += "    { auto _t = std::move(" + f + "); " + f + ".clear(); }\n"; }
+				}
+				st += "    ys::Obj *ys_cobj() override { return this; }\n    void ys_ckids(std::vector<ys::Obj *> &o) override;\n    void ys_cclear() override;\n";
+				d += "void " + C + "::ys_ckids(std::vector<ys::Obj *> &o) {\n" + ck + "}\nvoid " + C + "::ys_cclear() {\n" + cc + "}\n";
 			}
 			// a chain of objects of one class (`next`, `left`, `right`) would be destroyed by recursion, one C++ frame per link: the last such field is unlinked in a loop,
 			// a link at a time while this object holds the only reference to it (the order of destruction is not observable without `__destruct__`)
@@ -2599,7 +2630,7 @@ public:
 			std::vector<CInfo *> chain;
 			chain.assign(ci.mro.rbegin(), ci.mro.rend());
 			for (CInfo *x : chain) inits += "    o->ys_init_" + x->name + "();\n";
-			d += "static ys::op<" + C + "> new_" + ci.name + "_0() {\n    auto o = ys::omk<" + C + ">();\n" + inits + "    return o;\n}\n";
+			d += "static ys::op<" + C + "> new_" + ci.name + "_0() {\n" + (gcOn ? "    ys::gc_poll();\n" : "") + "    auto o = ys::omk<" + C + ">();\n" + (gcOn ? "    ys::gc_tick();\n" : "") + inits + "    return o;\n}\n";
 			protos += "static ys::op<" + C + "> new_" + ci.name + "_0();\n";
 		}
 		for (size_t i = 0; i < cts.size(); i++) {
@@ -2610,7 +2641,7 @@ public:
 			for (size_t k = 0; k < fi.argNames.size(); k++) args += (k ? ", " : "") + fi.argNames[k];
 			std::string sig = "static ys::op<" + C + "> " + nm + "(" + fi.params + ")";
 			protos += sig + ";\n";
-			d += sig + " {\n    auto o = ys::omk<" + C + ">();\n";
+			d += sig + " {\n" + (gcOn ? "    ys::gc_poll();\n" : "") + "    auto o = ys::omk<" + C + ">();\n" + (gcOn ? "    ys::gc_tick();\n" : "");
 			if (fi.cls != &ci) d += "    o->ys_init_" + ci.name + "();\n"; // inherited constructor: this class's initialisers first
 			else if (ci.mro.size() > 1 && !ancHasCtor(&ci)) { // no ancestor constructor: their initialisers run first, root first
 				std::vector<CInfo *> chain;
@@ -3127,7 +3158,7 @@ public:
 		block(f->body, body, 1);
 		pop();
 		std::string inner;
-		inner += fi.leaf ? "    ys::leaf_check();\n" : "    ys::Frame _frame;\n";
+		inner += fi.leaf ? "    ys::leaf_check();\n" : "    ys::Frame _frame;\n" + std::string(gcOn ? "    ys::gc_poll();\n" : "");
 		if (fi.isCtor) inner += "    ys_init_" + fi.cls->name + "();\n";
 		else if (fi.cls && needsKeep(f)) inner += "    ys::op<ys::Obj> _keep(this);\n";
 		if (funcFile.count(f)) inner += "    ys::FileScope _fsc(" + quote(funcFile[f]) + ");\n";
@@ -5204,7 +5235,8 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 	Em callValue(CallExpr *c);
 	std::map<const ForEachStmt *, std::function<void(std::string &, int)>> compBodies;
 	// a loop body; when a `continue` inside a switch jumps to its end the body gets its own scope and the label
-	void wrapBody(const std::string &body, std::string &out, int d) {
+	void wrapBody(const std::string &body0, std::string &out, int d) {
+		const std::string body = gcOn ? ind(d) + "ys::gc_poll();\n" + body0 : body0;
 		if (loops.back().label.empty()) { out += body; return; }
 		out += ind(d) + "{\n" + body + ind(d) + "}\n" + ind(d) + loops.back().label + ": ;\n";
 	}
@@ -5541,7 +5573,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 				Sink sk{"ys::S_ELEM", "", e->line, e->col};
 				std::string s2 = cppT(e->sty) + "{";
 				for (size_t i = 0; i < l->elements.size(); i++) s2 += (i ? ", " : "") + convE(l->elements[i], K::O, sk);
-				return Em{s2 + "}", k, false, e->sty};
+				return Em{gcT(s2 + "}"), k, false, e->sty};
 			}
 			if (k == K::G) {
 				TypeP et = e->sty->args[0];
@@ -5567,7 +5599,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			std::string v = convE(l->elements[i], ek, sk);
 			s += ek == K::B ? "(ys::B8)(" + v + ")" : v;
 		}
-		return Em{s + "}", k};
+		return Em{gcT(s + "}"), k};
 	}
 	case ExprType::SET: { // OP_BUILD_SET pops the elements last first: the set is filled in reverse order
 		auto *sl = static_cast<SetExpr *>(e);

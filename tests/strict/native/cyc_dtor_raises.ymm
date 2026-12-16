@@ -1,0 +1,28 @@
+#mode=strict
+define class Node: {
+    #public:
+        define function __construct__(name: str, d: int) -> object: {
+            let self.name : str = name
+            let self.d : int = d
+            let self.other : Node | None = None
+        }
+        define function __destruct__() -> None: { println("free", self.name, 10 / self.d) }
+    #private:
+    #protected:
+}
+
+define function mk() -> None: {
+    let a : Node = Node("a", 0)
+    let b : Node = Node("b", 2)
+    a.other = b
+    b.other = a
+}
+
+define function main() -> None: {
+    mk()
+    println("made")
+    for i in 0..60000 do: {
+        let const _t : list[int] = [i]
+    }
+    println("after")
+}

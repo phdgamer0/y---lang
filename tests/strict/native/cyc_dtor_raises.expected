@@ -1,0 +1,11 @@
+made
+warning[E0062 Warning]: __destruct__ of Node failed: DivisionByZeroError: Division by zero
+ --> cyc_dtor_raises.Y:9:81
+  |
+9 |         define function __destruct__() -> None: { println("free", self.name, 10 / self.d) }
+  |                                                                                 ^
+
+free b 5.0
+after
+Program finished successfully in X seconds with code 0
+rc=0

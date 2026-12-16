@@ -1,0 +1,35 @@
+#mode=strict
+let saved : list[Node] = []
+
+define class Node: {
+    #public:
+        define function __construct__(name: str) -> object: {
+            let self.name : str = name
+            let self.other : Node | None = None
+        }
+        define function __destruct__() -> None: {
+            println("destruct", self.name)
+            let o : Node | None = self.other
+            if self.name === "a" and o !== None: { saved.append(o) }
+        }
+    #private:
+    #protected:
+}
+
+define function mkpair() -> None: {
+    let a : Node = Node("a")
+    let b : Node = Node("b")
+    a.other = b
+    b.other = a
+}
+
+define function main() -> None: {
+    mkpair()
+    for i in 0..60000 do: {
+        let const _t : list[int] = [i]
+    }
+    println("saved", length(saved))
+    println(saved[0].name)
+    let const first : Node = saved[0]
+    println(first.other !== None)
+}

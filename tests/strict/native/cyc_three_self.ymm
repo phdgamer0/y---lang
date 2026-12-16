@@ -1,0 +1,42 @@
+#mode=strict
+define class Node: {
+    #public:
+        define function __construct__(name: str) -> object: {
+            let self.name : str = name
+            let self.next : Node | None = None
+        }
+        define function __destruct__() -> None: { println("free", self.name) }
+    #private:
+    #protected:
+}
+
+define function churn(const n: int) -> int: {
+    let junk : list[list[int]] = []
+    for i in 0..n do: { junk.append([i]) }
+    return length(junk)
+}
+
+define function three() -> None: {
+    let a : Node = Node("a")
+    let b : Node = Node("b")
+    let c : Node = Node("c")
+    a.next = b
+    b.next = c
+    c.next = a
+}
+
+define function selfish() -> None: {
+    let s : Node = Node("self")
+    s.next = s
+}
+
+define function main() -> None: {
+    three()
+    selfish()
+    println("made")
+    println(churn(60000))
+    println("collected")
+    let keep : Node = Node("keep")
+    keep.next = keep
+    println("end")
+}
