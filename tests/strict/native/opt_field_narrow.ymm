@@ -1,0 +1,36 @@
+#mode=strict
+define class Box: {
+   #public:
+      let self.n: int | None = None
+      let self.s: str | None = None
+      let self.f: float | None = None
+      define function __construct__(n: int | None) -> object: { self.n = n }
+      define function twice() -> int: {
+         if self.n !== None: { return self.n * 2 }
+         return -1
+      }
+   #protected:
+   #private:
+}
+define function show(b: Box) -> None: {
+   if b.n !== None: {
+      let const k: int = b.n
+      println("n", k + 1, b.n + 2)
+      b.n = None
+      println(b.n)
+   } else: {
+      println("none")
+   }
+   if b.s is None: { println("s none") } else: { println(b.s + "!") }
+}
+define function main() -> None: {
+   let a := Box(5)
+   let c := Box(None)
+   println(a.twice(), c.twice())
+   show(a)
+   show(c)
+   c.s = "hi"
+   show(c)
+   a.f = 2.5
+   if a.f !== None: { println(a.f * 2.0) }
+}

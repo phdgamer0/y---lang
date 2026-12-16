@@ -1060,6 +1060,15 @@ public:
 		}
 	}
 	std::vector<LetStmt *> allFields(const CInfo &ci) { std::vector<LetStmt *> r = ci.fields; r.insert(r.end(), ci.cfields.begin(), ci.cfields.end()); return r; }
+	// a field read whose type the checker narrowed from `T | None` to T: the field is still a std::optional<T> in the C++ class
+	bool narrowedOpt(GetExpr *g) {
+		const SType *ct = g->object->sty ? classOfType(g->object->sty) : nullptr;
+		if (!ct || !g->sty || !classes.count(ct->name)) return false;
+		for (CInfo *x : classes[ct->name].mro)
+			for (LetStmt *l : allFields(*x))
+				if (l->name == "self." + g->name || l->name == "obj." + g->name) return l->sty && optInner(l->sty) && !optInner(g->sty) && g->sty->k != TK::Union;
+		return false;
+	}
 	bool isErrC(const CInfo *c) { for (const CInfo *x : c->mro) if (!x->errRoot.empty()) return true; return false; } // a class inheriting a built-in error (directly or through user classes)
 	// `C(args)`: a constructor call; a class with no user constructor in an error chain takes the built-in (message, code) ones
 	Em newObject(CInfo &ci, FuncStmt *d, const std::vector<Expr *> &args, int line, int col) {
@@ -4080,7 +4089,7 @@ public:
 	void fieldAlias(LetStmt *l, GetExpr *g, std::string &out) {
 		StaticRef sr;
 		K fk = kindOf(g->sty);
-		if (staticRefOf(g, sr) || !g->object->sty || !classOfType(g->object->sty) || g->object->type != ExprType::VAR || mayBeNull(g->object)) unsup("reference to a field of this object", l->line, l->col);
+		if (staticRefOf(g, sr) || !g->object->sty || !classOfType(g->object->sty) || g->object->type != ExprType::VAR || mayBeNull(g->object) || narrowedOpt(g)) unsup("reference to a field of this object", l->line, l->col);
 		if (!(fk == K::I || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB) || bigT(g->sty) || kindOf(l->sty) != fk || cppK(fk, l->sty) != cppK(fk, g->sty) || constNames.count(l->name)) unsup("reference of this type", l->line, l->col);
 		for (CInfo *ci : classOrder) for (FuncStmt *m : ci->methods) if (m->name == "__destruct__") unsup("reference to a field in a program with destructors (the reference would keep the object alive)", l->line, l->col);
 		std::string keep = tmp();
@@ -5947,6 +5956,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			if (g->object->sty && classOfType(g->object->sty)) {
 				K fk = kindOf(e->sty);
 				if (!(fk == K::I || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::O || fk == K::LO || fk == K::G || fk == K::P || fk == K::U || fk == K::ER || fk == K::FN || (fk == K::RG && e->sty && e->sty->k == TK::Bytes))) unsup("field of type " + (e->sty ? e->sty->str() : std::string("?")), e->line, e->col);
+				if (narrowedOpt(g)) return Em{guardObj(g->object, 'g', g->name, g->line, g->col) + "->f_" + g->name + ".value()", fk, false, e->sty};
 				return Em{guardObj(g->object, 'g', g->name, g->line, g->col) + "->f_" + g->name, fk, false, e->sty};
 			}
 		unsup("attribute ." + g->name, e->line, e->col);
@@ -8118,7 +8128,7 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 					} else {
 						auto *g = static_cast<GetExpr *>(x);
 						StaticRef sr;
-						if (staticRefOf(g, sr) || !g->object->sty || !classOfType(g->object->sty) || !simpleObj(g->object) || mayBeNull(g->object) || kindOf(g->sty) != ar.want || cppK(ar.want, g->sty) != cppK(ar.want, p.sty)) unsup("reference to a field of this kind", line, col);
+						if (staticRefOf(g, sr) || !g->object->sty || !classOfType(g->object->sty) || !simpleObj(g->object) || mayBeNull(g->object) || narrowedOpt(g) || kindOf(g->sty) != ar.want || cppK(ar.want, g->sty) != cppK(ar.want, p.sty)) unsup("reference to a field of this kind", line, col);
 						ar.refName = objRef(g->object) + "->f_" + g->name;
 					}
 					ar.ref = true;
