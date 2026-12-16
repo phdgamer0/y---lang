@@ -2223,7 +2223,16 @@ public:
 				st += "    void ys_dkids(std::vector<ys::sp<ys::Obj>> &o) override;\n"; // out of line: the field classes are complete there
 				d += "void " + C + "::ys_dkids(std::vector<ys::sp<ys::Obj>> &o) {\n" + dk + "}\n";
 			}
-			if (hasDtor || !kidsRel.empty()) {
+			// a chain of objects of one class (`next`, `left`, `right`) would be destroyed by recursion, one C++ frame per link: the last such field is unlinked in a loop,
+			// a link at a time while this object holds the only reference to it (the order of destruction is not observable without `__destruct__`)
+			std::string chain;
+			if (!hasDtor && kidsRel.empty())
+				for (LetStmt *l : ci.fields)
+					if (kindOf(l->sty) == K::O && cppT(l->sty) == "ys::sp<" + C + ">") chain = "f_" + l->name.substr(5);
+			if (!chain.empty()) {
+				st += "    ~" + C + "();\n";
+				d += C + "::~" + C + "() { while (" + chain + " && " + chain + ".use_count() == 1) { auto _n = std::move(" + chain + "); " + chain + " = std::move(_n->" + chain + "); } }\n";
+			} else if (hasDtor || !kidsRel.empty()) {
 				st += "    ~" + C + "();\n";
 				d += C + "::~" + C + "() {" + (hasDtor ? " ys_run_dtor();" : "") + (kidsRel.empty() ? "" : " ys::release_kids({" + kidsRel + "});") + " }\n";
 			}
