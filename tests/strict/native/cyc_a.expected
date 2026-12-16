@@ -1,0 +1,13 @@
+error[E0042 CircularImportError]: Circular import detected: cyc_b.ymm
+ --> cyc_a.Y:2
+  |
+2 | import "cyc_b.ymm"
+  | ^^^^^^
+  = note: CircularImportError (code -3200200): modules import each other in a cycle
+  = help: a module cannot import (directly or through others) a module that is still being loaded
+  = called from:
+      <top level> at cyc_b.Y:2
+      <top level> at cyc_a.Y:2
+
+Program crashed: error code -3200200, process exit status 1
+rc=1

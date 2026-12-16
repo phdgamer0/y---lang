@@ -1170,7 +1170,7 @@ struct Obj;
 template <class T> struct SSlot { bool has = false; T v{}; bool lit = true; }; // lit: a string that is still the program's constant (S13)
 struct Memo { std::unordered_map<const Obj *, op<Obj>> m; }; // one `$x`: an object reached twice is copied once (the VM's deep copy keeps the sharing, and cycles)
 struct Obj {
-	unsigned rc = 0; // the number of handles (op) that hold the object; it is deleted when the last one goes
+	unsigned long long rc = 0; // the number of handles (op) that hold the object; it is deleted when the last one goes
 	Obj() {}
 	Obj(const Obj &) {} // a copy (`$x`, ys_clone) is a new object: nobody holds it yet
 	Obj &operator=(const Obj &) { return *this; }
@@ -1183,7 +1183,7 @@ struct Obj {
 };
 inline void op_inc(Obj *o) { ++o->rc; }
 // the count is parked high while the destructor runs: a handle made to `this` in there (a method called on self) cannot delete the object a second time
-inline void op_dec(Obj *o) { if (--o->rc == 0) { o->rc = 1u << 30; delete o; } }
+inline void op_dec(Obj *o) { if (--o->rc == 0) { o->rc = 1ull << 62; delete o; } }
 template <class T> inline unsigned long op<T>::use_count() const { return p_ ? static_cast<const Obj *>(p_)->rc : 0; }
 // ruling 2 (2026-12-14): the objects of a class with __destruct__ are registered in creation order. At `exit` and at the end of the program the survivors are
 // destroyed newest first, an object held in a field of another survivor right after its holder (the VM's runExitDestructors); the C++ destructor runs the

@@ -1,0 +1,3 @@
+#mode=strict
+import "cyc_b.ymm"
+define function main() -> None: { println(1) }

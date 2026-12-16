@@ -804,9 +804,16 @@ void StrictTc::narrowFor(Expr *c, std::map<std::string, TypeP> &pos, std::map<st
 			if (key.empty() || !cur)
 				return;
 			TypeP y = narrowedBy(cur, ti, true), no = narrowedBy(cur, ti, false);
-			if (y != cur && y->k != TK::Class)
+			// `C | None` -> `C`, and `T | None` -> `T` for a scalar T (the native backend holds the latter as a std::optional and unwraps a narrowed read)
+			auto okTo = [&](TypeP t) {
+				if (t->k == TK::Class)
+					return true;
+				bool scalar = t->k == TK::Int || t->k == TK::Float || t->k == TK::Bool || t->k == TK::Str || t->k == TK::Enum || t->k == TK::Fixed;
+				return scalar && cur->k == TK::Union && cur->args.size() == 2 && (cur->args[0]->k == TK::None || cur->args[1]->k == TK::None);
+			};
+			if (y != cur && !okTo(y))
 				y = cur;
-			if (no != cur && no->k != TK::Class)
+			if (no != cur && !okTo(no))
 				no = cur;
 			if (y != cur || no != cur)
 				narrowAt[key] = {b->line, b->col};

@@ -1,0 +1,9 @@
+error[E0012 RuntimeError]: A reference cannot refer to the place it is stored in
+ --> alias_cycle1.Y:5:2  in main()
+  |
+5 | x=@y
+  |  ^
+  = note: RuntimeError (code -3000000): something went wrong while the program ran
+
+Program crashed: error code -3000000, process exit status 1
+rc=1

@@ -1015,7 +1015,7 @@ static std::vector<CReg *> gc_garbage(const std::unordered_map<const Obj *, long
 	std::unordered_map<const Obj *, size_t> at;
 	for (CReg *c : cregs()) {
 		Obj *o = c->ys_cobj();
-		if (o->rc >= (1u << 29)) continue; // being deleted right now
+		if (o->rc >= (1ull << 61)) continue; // being deleted right now
 		at[o] = all.size();
 		all.push_back(c);
 	}
@@ -1081,7 +1081,7 @@ void run_exit_destructors() {
 		std::vector<std::pair<unsigned long long, op<Obj>>> live;
 		for (auto &kv : dregs())
 			if (!kv.second->ddead)
-				if (kv.second->ys_dobj()->rc - 1 < (1u << 30) - 1) live.emplace_back(kv.first, op<Obj>(kv.second->ys_dobj()));
+				if (kv.second->ys_dobj()->rc - 1 < (1ull << 62) - 1) live.emplace_back(kv.first, op<Obj>(kv.second->ys_dobj()));
 		if (live.empty()) return;
 		std::sort(live.begin(), live.end(), [](const auto &a, const auto &b) { return a.first > b.first; });
 		std::set<const Obj *> owned;
