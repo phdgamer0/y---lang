@@ -1,0 +1,67 @@
+#mode=strict
+~ handles that only walk the object graph, next to code that changes the graph while it walks
+define class Node: {
+   #public:
+      let self.value: int = 0
+      let self.next: Node | None = None
+      define function __construct__(value: int) -> object: { self.value = value }
+   #protected:
+   #private:
+}
+define class Stack: {
+   #public:
+      let self.head: Node | None = None
+      define function push(v: int) -> None: {
+         let n := Node(v)
+         n.next = self.head
+         self.head = n
+      }
+      define function total_all() -> int: {
+         let total := 0
+         let cur: Node | None = self.head
+         while cur is not None do: {
+            total += cur.value
+            cur = cur.next
+         }
+         return total
+      }
+      define function second() -> int: {
+         let a: Node | None = self.head
+         if a is None: { return -1 }
+         let b: Node | None = a.next
+         if b is None: { return -2 }
+         return b.value
+      }
+      define function sum_and_clear() -> int: {
+         let total := 0
+         let cur: Node | None = self.head
+         while cur is not None do: {
+            total += cur.value
+            self.head = None
+            cur = cur.next
+         }
+         return total
+      }
+      define function cut_after_first() -> int: {
+         let cur: Node | None = self.head
+         let seen := 0
+         while cur is not None do: {
+            seen += 1
+            if cur.next is not None: { cur.next = None }
+            cur = cur.next
+         }
+         return seen
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let s := Stack()
+   println(s.total_all(), s.second())
+   for const i in 1..6 do: { s.push(i) }
+   println(s.total_all(), s.second())
+   println(s.sum_and_clear())
+   println(s.total_all(), s.second())
+   for const i in 1..6 do: { s.push(i * 10) }
+   println(s.cut_after_first(), s.total_all())
+}

@@ -68,7 +68,7 @@ long long err_code(const char *type) {
 static void sweep_if_uncaught(const Error &e);
 [[noreturn]] static void ythrow(const Error &e) { sweep_if_uncaught(e); throw e; }
 // the VM's throwErrorValue for an instance: a position already stored in the object (line, col > 0) is kept (a rethrow)
-[[noreturn]] void throw_obj(const sp<ErrObj> &o, int line, int col) {
+[[noreturn]] void throw_obj(const op<ErrObj> &o, int line, int col) {
 	if (!o) raise("TypeError", "only errors can be thrown, got None", line, col);
 	if (o->f_line <= 0) o->f_line = line;
 	if (o->f_col <= 0) o->f_col = col;
@@ -82,7 +82,7 @@ static void sweep_if_uncaught(const Error &e);
 	ythrow(r);
 }
 const char *gCurFile = nullptr;
-void warn_obj(const sp<ErrObj> &o, int line, int col) {
+void warn_obj(const op<ErrObj> &o, int line, int col) {
 	if (!o) raise("TypeError", "only errors can be thrown, got None", line, col);
 	if (o->f_line <= 0) o->f_line = line;
 	if (o->f_col <= 0) o->f_col = col;
@@ -1014,25 +1014,25 @@ static void sweep_if_uncaught(const Error &e) {
 }
 void run_exit_destructors() {
 	for (int round = 0; round < 100; round++) { // a destructor may create more objects with a destructor: they get their turn too
-		std::vector<std::pair<unsigned long long, sp<Obj>>> live;
+		std::vector<std::pair<unsigned long long, op<Obj>>> live;
 		for (auto &kv : dregs())
 			if (!kv.second->ddead)
-				if (auto s = kv.second->ys_dobj()->weak_from_this().lock()) live.emplace_back(kv.first, s);
+				if (kv.second->ys_dobj()->rc - 1 < (1u << 30) - 1) live.emplace_back(kv.first, op<Obj>(kv.second->ys_dobj()));
 		if (live.empty()) return;
 		std::sort(live.begin(), live.end(), [](const auto &a, const auto &b) { return a.first > b.first; });
 		std::set<const Obj *> owned;
 		for (auto &e : live) {
-			std::vector<sp<Obj>> kids;
+			std::vector<op<Obj>> kids;
 			dynamic_cast<DReg *>(e.second.get())->ys_dkids(kids);
 			for (auto &k : kids) owned.insert(k.get());
 		}
-		std::function<void(const sp<Obj> &)> destroy = [&](const sp<Obj> &o) {
+		std::function<void(const op<Obj> &)> destroy = [&](const op<Obj> &o) {
 			DReg *d = dynamic_cast<DReg *>(o.get());
 			if (!d || d->ddead) return;
 			d->ys_run_dtor();
-			std::vector<sp<Obj>> kids;
+			std::vector<op<Obj>> kids;
 			d->ys_dkids(kids);
-			std::vector<std::pair<unsigned long long, sp<Obj>>> ks;
+			std::vector<std::pair<unsigned long long, op<Obj>>> ks;
 			for (auto &k : kids) if (auto *kd = dynamic_cast<DReg *>(k.get())) if (!kd->ddead) ks.emplace_back(kd->dseq, k);
 			std::sort(ks.begin(), ks.end(), [](const auto &a, const auto &b) { return a.first > b.first; });
 			for (auto &k : ks) destroy(k.second);

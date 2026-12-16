@@ -397,3 +397,32 @@ Manifest before: strict 2,450 / failed 211 / dynamic-by-purpose 1,152 / skip 25 
 * **Stale override:** `dictionaries` converts now.
 * **Re-labelled dynamic-by-purpose (11):** ch12/i04, ch15/inh, ch15/p6/base_inh (AttributeError, `Math.sqrt` / `Math.floor` do not exist), ch09/ex120, ch10/refl4 (deliberate MRO conflict), ch13/even (CircularImportError), ch14/proj/main7, proj_old/main7 (NameError, missing imports), ch05/p6/c27, c28 (TypeError through a reference), ch08/nodefault (E0008 missing return, original does not compile).
 * **Not done:** `pair()` (needs a new strict type), `list.get(i, other)`, `let f = println` without an expected type, `input(prompt, int)`, `typeof(Abs)`, predicate-typed operator parameters, uncalled functions (hand typing), classes unions that the body uses without narrowing (ch10/fraction, ref3).
+# Speed batch (`strict/speed`, from `8ef07d04`): strict native, single thread
+
+Goal: speed of the strict native backend against the hand-written C++ of `tests/transpile/bench/strict`, behaviour unchanged. Files: `src/transpiler/strict_emit.cpp`, `include/ylang/strict_rt.hpp`, `src/strict_rt.cpp`.
+
+* **Intrusive handles (kept, the big one).** A class instance was a `std::shared_ptr` (single-thread policy) to a struct that also carried `enable_shared_from_this`: a 16-byte control block, a 16-byte weak pointer, a 16-byte handle. Now `ys::op<T>` is one pointer and `Obj::rc` (32 bit) is the count; `ys::omk<T>()` is `new`, `self` as a value is `ys::op<C>(this)`, `_keep` is `ys::op<ys::Obj> _keep(this)`. A list node went from 80 to 32 bytes (48 with malloc rounding). The count is parked at `1<<30` while the destructor runs, so a handle made to `this` there cannot delete twice (the old code threw `bad_weak_ptr`); the exit sweep skips an object that is dying. `Obj`'s copy constructor does not copy the count (`$x` copies). linked_list instructions 610M-equivalent -> 480M, object_tree 146 -> 114.
+* **Chain destructor (kept).** A class with a field of its own type gets `~C() { while (f && f.use_count()==1) { steal f's link } }` (the last such field; not for classes with `__destruct__`). A 150,000-link chain no longer uses a C++ frame per link (`speed_chain_free`). A tree still recurses on its other field. linked_list -15% time on its own.
+* **Receiver temporary (kept).** `c.add(i % 7)` copied the handle into a temporary (an increment and a decrement per call). A plain local that is not global, boxed, captured, an alias or passed as `@name` is borrowed as a raw pointer: method_calls 2.16x -> 1.45x instructions, 1.26x -> 1.07x time.
+* **Handle-pure functions (kept).** A function is handle-pure when it stores into no object place (scalar field / element stores are fine), creates nothing, runs no hook (operators, printing, `$`, constructors) and calls only handle-pure functions (per method NAME; fixed point; whitelist in `computePure`; off with imports or `__copy__`). The object graph is frozen while it runs, so (a) it gets no `_keep` guard, (b) a local declared once, only given field reads from `self` / an unreassigned parameter / another such local, and used only as the object of a field read or method call or against `None`, is a raw pointer (`cur = cur.next`), and (c) in any function a `for x in xs` over a plain local list of objects whose body is handle-pure binds `x` as a raw pointer (the list cannot change under it). particles 1.93x -> 1.01x instructions; linked_list sum and object_tree sum / height lose their counts.
+* **Overflow checks (dropped).** Measured on state_machine: unchecked `+=` saves 7M of 26.6M instructions and no measurable time (the `jo` is predicted); the existing `mag()` bounds already remove the checks that a range proves. Proving a counter bounded by its loop needs an accumulator analysis for about nothing in time. Typed int semantics untouched.
+* **Keep-alive guard (done before, extended).** The existing `unsafeKeep` analysis already skipped the guard in the bench programs; the handle-pure rule adds the functions above.
+
+Bench (best of 5, -O3, `scripts/strict_bench.py`, time / instructions against hand C++; before = `8ef07d04`):
+
+| program | before | after |
+|---|---|---|
+| method_calls | 1.26x / 2.16x | 1.09x / 1.45x |
+| object_tree | 1.63x / 2.50x | 1.39x / 1.95x |
+| linked_list | 2.78x / 2.98x | 1.77x / 2.34x |
+| particles | 1.22x / 1.93x | 1.05x / 1.01x |
+| state_machine | 1.11x / 1.60x | 1.08x / 1.60x |
+| fib, collatz, matrix_nested, prime_sieve, string_list | no objects: emitted C++ identical | 3.18x, 1.56x, 2.27x, 1.30x, 1.72x (time; not touched) |
+
+Targets: object_tree and linked_list under 2x time: reached (1.39x, 1.77x); method_calls under 1.15x: reached (1.09x). What is left in object_tree is `insert` (it stores, so its handles stay counted) and cache misses; in linked_list malloc / free of 1M nodes and the three walks.
+
+* **Emitted C++ changed** (all 2,482 `.ymm` under `strict_examples/`, 2,219 native): 2,000-odd identical, 245 differ only in the handle type spelling (`ys::sp` -> `ys::op`, `mksp` -> `omk`, `shared_from_this` forms), 7 more in structure (raw pointers, no guard, chain destructor), 263 not native in both.
+* **Sanitizers** (`strict_sanitize.py`, ASan + UBSan): the 5 bench programs and the 4 new tests clean (use-after-free tests: `speed_borrow_walk` clears the list while a counted handle walks it, `speed_self_drop` drops the last other reference to `self`, `speed_loop_walk` shortens the list inside a loop, `speed_chain_free`).
+* **Checks** (final binary `build/release/ymm` of this branch): `scripts/checks_for_change.sh 8ef07d04` strict 220/220, native suite pass, `strict_native_all` pass, fuzz 5 x 60 pass; `tests/run.sh` 328 pass; `strict_examples_check.py --all` ALL 3870 (strict 2,450 / native 2,200 / 211 failed), 0 verification failures.
+* **Bug found by the checks and fixed:** the loop-variable borrow also fired in the synthetic loop of a comprehension (`[q for q in l]` pushed a `C*` into a vector of handles); it is excluded (`compBodies`).
+* Not done: borrowing a loop variable when the body is not handle-pure; handle-pure analysis through lists of objects (`self.children[i]`) and `println`; fixed-width and `fib`-style call overhead (`Frame` + overflow on every call, 3x, outside this brief).

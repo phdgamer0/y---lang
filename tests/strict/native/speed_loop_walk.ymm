@@ -1,0 +1,27 @@
+#mode=strict
+~ a loop over a list of objects: pure bodies walk the elements, a body that shortens the list keeps its own handle to the element
+define class Item: {
+   #public:
+      let self.v: int = 0
+      let self.hits: int = 0
+      define function __construct__(v: int) -> object: { self.v = v }
+      define function touch() -> None: { self.hits += self.v }
+   #protected:
+   #private:
+}
+define function make() -> list[Item]: {
+   let xs: list[Item] = []
+   for const i in 1..4 do: { xs.append(Item(i * 10)) }
+   return xs
+}
+define function main() -> None: {
+   let ps := make()
+   for p in ps do: { p.touch() }
+   for p in ps do: { p.touch() }
+   for const p in ps do: { println(p.v, p.hits) }
+   for const p in ps do: {
+      ps.pop()
+      println(p.v)
+   }
+   println(length(ps))
+}
