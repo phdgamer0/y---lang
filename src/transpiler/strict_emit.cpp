@@ -225,7 +225,7 @@ std::string cppT(TypeP t) {
 		std::string r = "std::variant<";
 		for (size_t i = 0; i < t->args.size(); i++) {
 			TK a = t->args[i]->k;
-			r += (i ? ", " : "") + (a == TK::Class ? "ys::sp<C_" + t->args[i]->name + ">" : std::string(a == TK::Int ? "long long" : a == TK::Float ? "double" : a == TK::Bool ? "bool" : a == TK::Str ? "std::string" : "std::monostate"));
+			r += (i ? ", " : "") + (a == TK::Class ? "ys::op<C_" + t->args[i]->name + ">" : std::string(a == TK::Int ? "long long" : a == TK::Float ? "double" : a == TK::Bool ? "bool" : a == TK::Str ? "std::string" : "std::monostate"));
 		}
 		return r + ">";
 	}
@@ -237,8 +237,8 @@ std::string cppT(TypeP t) {
 		}
 		return r + ")>";
 	}
-	case K::O: return "ys::sp<C_" + classOfType(t)->name + ">";
-	case K::LO: return "std::vector<ys::sp<C_" + classOfType(t->args[0])->name + ">>";
+	case K::O: return "ys::op<C_" + classOfType(t)->name + ">";
+	case K::LO: return "std::vector<ys::op<C_" + classOfType(t->args[0])->name + ">>";
 	case K::I: return bigT(t) ? "ys::Num" : "long long"; // a bigint element of a list is held as ys::Num (an I with a copy, never a float)
 	case K::F: return "double";
 	case K::B: return "bool";
@@ -2206,7 +2206,7 @@ public:
 		if (copyClasses.count(ci.name)) {
 			FuncStmt *hf = nullptr;
 			for (FuncStmt *f : ci.methods) if (f->name == "__copy__") hf = f;
-			st += "    ys::sp<" + C + "> ys_hk_copy() { return " + fns[hf].cpp + "(); }\n";
+			st += "    ys::op<" + C + "> ys_hk_copy() { return " + fns[hf].cpp + "(); }\n";
 		}
 		{ // ruling 2: the destructor runs once (a sweep at exit may have run it), then the fields that hold objects with a destructor go newest first
 			std::string kidsRel, dk;
@@ -2220,15 +2220,15 @@ public:
 				for (FuncStmt *f : ci.methods) if (f->name == "__destruct__") df = f;
 				st += "    ys::Obj *ys_dobj() override { return this; }\n";
 				st += "    void ys_run_dtor() override { if (ddead) return; ddead = true; try { static const std::vector<const char *> _all = {\"Error\"}; ys::TryReg _tr(&_all); " + fns[df].cpp + "(); } catch (ys::Error &_de) { ys::dtor_failed(" + quote(ci.name) + ", _de); } }\n";
-				st += "    void ys_dkids(std::vector<ys::sp<ys::Obj>> &o) override;\n"; // out of line: the field classes are complete there
-				d += "void " + C + "::ys_dkids(std::vector<ys::sp<ys::Obj>> &o) {\n" + dk + "}\n";
+				st += "    void ys_dkids(std::vector<ys::op<ys::Obj>> &o) override;\n"; // out of line: the field classes are complete there
+				d += "void " + C + "::ys_dkids(std::vector<ys::op<ys::Obj>> &o) {\n" + dk + "}\n";
 			}
 			// a chain of objects of one class (`next`, `left`, `right`) would be destroyed by recursion, one C++ frame per link: the last such field is unlinked in a loop,
 			// a link at a time while this object holds the only reference to it (the order of destruction is not observable without `__destruct__`)
 			std::string chain;
 			if (!hasDtor && kidsRel.empty())
 				for (LetStmt *l : ci.fields)
-					if (kindOf(l->sty) == K::O && cppT(l->sty) == "ys::sp<" + C + ">") chain = "f_" + l->name.substr(5);
+					if (kindOf(l->sty) == K::O && cppT(l->sty) == "ys::op<" + C + ">") chain = "f_" + l->name.substr(5);
 			if (!chain.empty()) {
 				st += "    ~" + C + "();\n";
 				d += C + "::~" + C + "() { while (" + chain + " && " + chain + ".use_count() == 1) { auto _n = std::move(" + chain + "); " + chain + " = std::move(_n->" + chain + "); } }\n";
@@ -2239,7 +2239,7 @@ public:
 		}
 		if (isErr) st += "    std::vector<std::string> ys_lineage() const override;\n";
 		st += "    const char *ys_cname() const override { return " + quote(ci.name) + "; }\n";
-		st += "    bool ys_ideq(const ys::Obj &) const override;\n    std::string ys_str() const override;\n" + std::string(hasInspect(ci) ? "    std::string ys_lstr() const override;\n" : "") + "    ys::sp<ys::Obj> ys_clone(ys::Memo &) const override;\n    void ys_deepen_" + ci.name + "(ys::Memo &);\n};\n";
+		st += "    bool ys_ideq(const ys::Obj &) const override;\n    std::string ys_str() const override;\n" + std::string(hasInspect(ci) ? "    std::string ys_lstr() const override;\n" : "") + "    ys::op<ys::Obj> ys_clone(ys::Memo &) const override;\n    void ys_deepen_" + ci.name + "(ys::Memo &);\n};\n";
 		structs += st;
 		// field initialisers: run at the start of every constructor of this class (docs/strict-mode-log-s5.md)
 		{
@@ -2318,14 +2318,14 @@ public:
 				if (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::DEEP && static_cast<OwnershipExpr *>(x)->expr->type == ExprType::VAR && static_cast<VarExpr *>(static_cast<OwnershipExpr *>(x)->expr)->name == "self")
 					unsup("__clone__ that copies self", x->line, x->col);
 			});
-			if (cloneNone) d += "ys::sp<ys::Obj> " + C + "::ys_clone(ys::Memo &) const {\n    const_cast<" + C + " *>(this)->C_" + ci.name + "::" + fns[cloneHook].cpp + "();\n    ys::raise(\"TypeError\", \"__clone__ must return the new object (it returned nothing)\", ys::g_clone_line, ys::g_clone_col);\n}\n";
+			if (cloneNone) d += "ys::op<ys::Obj> " + C + "::ys_clone(ys::Memo &) const {\n    const_cast<" + C + " *>(this)->C_" + ci.name + "::" + fns[cloneHook].cpp + "();\n    ys::raise(\"TypeError\", \"__clone__ must return the new object (it returned nothing)\", ys::g_clone_line, ys::g_clone_col);\n}\n";
 			else
-			d += "ys::sp<ys::Obj> " + C + "::ys_clone(ys::Memo &m) const {\n    ys::sp<" + C + "> r = const_cast<" + C + " *>(this)->C_" + ci.name + "::" + fns[cloneHook].cpp + "();\n    m.m[this] = r;\n    return r;\n}\n";
+			d += "ys::op<ys::Obj> " + C + "::ys_clone(ys::Memo &m) const {\n    ys::op<" + C + "> r = const_cast<" + C + " *>(this)->C_" + ci.name + "::" + fns[cloneHook].cpp + "();\n    m.m[this] = r;\n    return r;\n}\n";
 			d += "void " + C + "::ys_deepen_" + ci.name + "(ys::Memo &) {}\n";
 		} else
 		// `$x`: a copy of the object whose object fields are copied too
 		{
-			d += "ys::sp<ys::Obj> " + C + "::ys_clone(ys::Memo &m) const {\n    auto o = ys::mksp<" + C + ">(*this);\n    m.m[this] = o;\n";
+			d += "ys::op<ys::Obj> " + C + "::ys_clone(ys::Memo &m) const {\n    auto o = ys::omk<" + C + ">(*this);\n    m.m[this] = o;\n";
 			std::vector<CInfo *> chain;
 			chain.assign(ci.mro.rbegin(), ci.mro.rend());
 			for (CInfo *x : chain) d += "    o->ys_deepen_" + x->name + "(m);\n";
@@ -2346,8 +2346,8 @@ public:
 			std::vector<CInfo *> chain;
 			chain.assign(ci.mro.rbegin(), ci.mro.rend());
 			for (CInfo *x : chain) inits += "    o->ys_init_" + x->name + "();\n";
-			d += "static ys::sp<" + C + "> new_" + ci.name + "_0() {\n    auto o = ys::mksp<" + C + ">();\n" + inits + "    return o;\n}\n";
-			protos += "static ys::sp<" + C + "> new_" + ci.name + "_0();\n";
+			d += "static ys::op<" + C + "> new_" + ci.name + "_0() {\n    auto o = ys::omk<" + C + ">();\n" + inits + "    return o;\n}\n";
+			protos += "static ys::op<" + C + "> new_" + ci.name + "_0();\n";
 		}
 		for (size_t i = 0; i < cts.size(); i++) {
 			FnInfo &fi = fns[cts[i]];
@@ -2355,9 +2355,9 @@ public:
 			ci.factories[cts[i]] = nm;
 			std::string args;
 			for (size_t k = 0; k < fi.argNames.size(); k++) args += (k ? ", " : "") + fi.argNames[k];
-			std::string sig = "static ys::sp<" + C + "> " + nm + "(" + fi.params + ")";
+			std::string sig = "static ys::op<" + C + "> " + nm + "(" + fi.params + ")";
 			protos += sig + ";\n";
-			d += sig + " {\n    auto o = ys::mksp<" + C + ">();\n";
+			d += sig + " {\n    auto o = ys::omk<" + C + ">();\n";
 			if (fi.cls != &ci) d += "    o->ys_init_" + ci.name + "();\n"; // inherited constructor: this class's initialisers first
 			else if (ci.mro.size() > 1 && !ancHasCtor(&ci)) { // no ancestor constructor: their initialisers run first, root first
 				std::vector<CInfo *> chain;
@@ -2874,7 +2874,7 @@ public:
 		std::string inner;
 		inner += fi.leaf ? "    ys::leaf_check();\n" : "    ys::Frame _frame;\n";
 		if (fi.isCtor) inner += "    ys_init_" + fi.cls->name + "();\n";
-		else if (fi.cls && needsKeep(f)) inner += "    auto _keep = shared_from_this();\n";
+		else if (fi.cls && needsKeep(f)) inner += "    ys::op<ys::Obj> _keep(this);\n";
 		if (funcFile.count(f)) inner += "    ys::FileScope _fsc(" + quote(funcFile[f]) + ");\n";
 		inner += prologue + body;
 		if (fi.ret == K::P) inner += "    return std::nullopt;\n";
@@ -3015,7 +3015,7 @@ public:
 	std::string convE(Expr *x, K want, const Sink &sk, TypeP wty = nullptr) { return conv(ex(x), want, sk, x->line, x->col, wty); }
 
 	// ---- S18: type tests and `as` bindings on unions of scalars and optionals
-	static std::string altCpp(TypeP a) { return a->k == TK::Class ? "ys::sp<C_" + a->name + ">" : a->k == TK::Int ? "long long" : a->k == TK::Float ? "double" : a->k == TK::Bool ? "bool" : a->k == TK::Str ? "std::string" : "std::monostate"; }
+	static std::string altCpp(TypeP a) { return a->k == TK::Class ? "ys::op<C_" + a->name + ">" : a->k == TK::Int ? "long long" : a->k == TK::Float ? "double" : a->k == TK::Bool ? "bool" : a->k == TK::Str ? "std::string" : "std::monostate"; }
 	std::set<LetStmt *> asElide; // an `as n` of a string that is never written, in a block where its source does not change: n is a const reference, not a copy
 	static bool tagKind(K k) { return k == K::N || k == K::U || k == K::P || k == K::NM || k == K::I || k == K::F || k == K::B || k == K::S || k == K::NL; }
 	// one tag test per member that passes: `v is int` on `int | str` is one std::holds_alternative
@@ -4197,7 +4197,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 				if (!c.binding.empty() && c.sty && c.sty->k == TK::Class && classes.count(c.sty->name) && isErrC(&classes[c.sty->name])) {
 					// the bound value is the thrown instance itself
 					VarInfo &v = declare(c.binding, K::O, false, c.line, c.col, c.sty);
-					o += I + "            " + cppT(c.sty) + " " + v.cpp + " = " + (classes.count(c.sty->name) && classes[c.sty->name].fam ? "std::dynamic_pointer_cast<C_" : "std::static_pointer_cast<C_") + c.sty->name + ">(_e.obj);\n";
+					o += I + "            " + cppT(c.sty) + " " + v.cpp + " = " + (classes.count(c.sty->name) && classes[c.sty->name].fam ? "ys::dcast<C_" : "ys::scast<C_") + c.sty->name + ">(_e.obj);\n";
 				} else if (!c.binding.empty()) {
 					VarInfo v;
 					v.cpp = "v_" + c.binding;
@@ -5146,7 +5146,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 	case ExprType::VAR: {
 		auto *v = static_cast<VarExpr *>(e);
 		if (v->name == "None" && e->sty && e->sty->k == TK::None) return Em{"nullptr", K::NL};
-		if (v->name == "self" && cur && cur->cls) return Em{std::string(cur->cls->fam ? "std::dynamic_pointer_cast<C_" : "std::static_pointer_cast<C_") + cur->cls->name + ">(shared_from_this())", K::O, false, e->sty};
+		if (v->name == "self" && cur && cur->cls) return Em{"ys::op<C_" + cur->cls->name + ">(this)", K::O, false, e->sty};
 		VarInfo *vi = find(v->name);
 		if (!vi && e->sty && e->sty->k == TK::Func) return namedFnValue(v->name, e);
 		if (!vi && e->sty && e->sty->k == TK::Float && !classes.count(v->name) && (v->name == "PI" || v->name == "E" || v->name == "PHI" || v->name == "G" || v->name == "G_EARTH" || v->name == "EPSILON_0" || v->name == "PLANCK_H")) { // S25: a Math constant imported by name (`import * from Math`, `import PI from Math`)
@@ -8622,7 +8622,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			bad = usesSelf;
 		}
 		if (bad) unsup("class-called method that uses self or obj methods", m->line, m->col);
-		return bindCall(fi, m->args, m->line, m->col, "ys::mksp<C_" + ci.name + ">()", fi.cpp, fi.ret);
+		return bindCall(fi, m->args, m->line, m->col, "ys::omk<C_" + ci.name + ">()", fi.cpp, fi.ret);
 	}
 	if (m->res->kind == Resolved::FunctionValue) { // `obj.f(x)` where the field f holds a function: read the field, call the value
 		const SType *ct = classOfType(m->object->sty);

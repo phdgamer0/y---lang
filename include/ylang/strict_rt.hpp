@@ -64,9 +64,47 @@ typedef unsigned char B8; // list[bool] element
 // ---------------------------------------------------------------------------------------------------- errors
 // An error raised by the program or by the library. The payload is the VM's LangError (opaque here).
 struct Obj;
+// ---------------------------------------------------------------------------------------------------- object handles
+// A handle to an instance of a user class: an intrusive reference count (Obj::rc) in the object itself, so the handle is one pointer and the
+// object has no separate control block or weak count (a std::shared_ptr made a list node 64 bytes where the program needs 32). Single-threaded
+// like `sp`. The count is changed through op_inc / op_dec, defined once Obj is.
+inline void op_inc(Obj *o);
+inline void op_dec(Obj *o);
+template <class T> class op {
+	T *p_ = nullptr;
+public:
+	typedef T element_type;
+	op() = default;
+	op(std::nullptr_t) {}
+	explicit op(T *p) : p_(p) { if (p_) op_inc(p_); }
+	op(const op &o) : p_(o.p_) { if (p_) op_inc(p_); }
+	op(op &&o) noexcept : p_(o.p_) { o.p_ = nullptr; }
+	template <class U, class = std::enable_if_t<std::is_convertible<U *, T *>::value>> op(const op<U> &o) : p_(o.get()) { if (p_) op_inc(p_); }
+	template <class U, class = std::enable_if_t<std::is_convertible<U *, T *>::value>> op(op<U> &&o) noexcept : p_(o.release_raw()) {}
+	~op() { if (p_) op_dec(p_); }
+	op &operator=(const op &o) { T *n = o.p_; if (n) op_inc(n); T *old = p_; p_ = n; if (old) op_dec(old); return *this; }
+	op &operator=(op &&o) noexcept { if (this != &o) { T *old = p_; p_ = o.p_; o.p_ = nullptr; if (old) op_dec(old); } return *this; }
+	op &operator=(std::nullptr_t) { T *old = p_; p_ = nullptr; if (old) op_dec(old); return *this; }
+	T *get() const { return p_; }
+	T *operator->() const { return p_; }
+	T &operator*() const { return *p_; }
+	explicit operator bool() const { return p_ != nullptr; }
+	void reset() { T *old = p_; p_ = nullptr; if (old) op_dec(old); }
+	T *release_raw() { T *r = p_; p_ = nullptr; return r; }
+	unsigned long use_count() const;
+};
+template <class T, class U> inline bool operator==(const op<T> &a, const op<U> &b) { return a.get() == b.get(); }
+template <class T, class U> inline bool operator!=(const op<T> &a, const op<U> &b) { return a.get() != b.get(); }
+template <class T> inline bool operator==(const op<T> &a, std::nullptr_t) { return a.get() == nullptr; }
+template <class T> inline bool operator!=(const op<T> &a, std::nullptr_t) { return a.get() != nullptr; }
+template <class T> inline bool operator==(std::nullptr_t, const op<T> &a) { return a.get() == nullptr; }
+template <class T> inline bool operator!=(std::nullptr_t, const op<T> &a) { return a.get() != nullptr; }
+template <class T, class... A> inline op<T> omk(A &&...a) { return op<T>(new T(std::forward<A>(a)...)); }
+template <class T, class U> inline op<T> scast(const op<U> &p) { return op<T>(static_cast<T *>(p.get())); }
+template <class T, class U> inline op<T> dcast(const op<U> &p) { return op<T>(dynamic_cast<T *>(p.get())); }
 struct Error {
 	sp<void> p;
-	sp<Obj> obj; // an instance of a user class that inherits Error (docs/strict-mode-log-s6.md); null for a built-in error
+	op<Obj> obj; // an instance of a user class that inherits Error (docs/strict-mode-log-s6.md); null for a built-in error
 	bool is(const char *type) const;	// the error is `type` or a descendant of it (the VM's hierarchy)
 	std::string message() const;
 	std::string str() const; // how println shows the caught error: the instance's own text, else `Type: message`
@@ -435,7 +473,7 @@ inline void str_set(std::string &s, i64 i, const std::string &c, int line, int c
 	s[(size_t)i] = c[0];
 }
 template <class A, class B> inline bool same_addr(const A &a, const B &b) { return static_cast<const void *>(&a) == static_cast<const void *>(&b); } // `a is b` of two list variables
-template <class A, class B> inline bool same_obj(const sp<A> &a, const sp<B> &b) { return static_cast<const Obj *>(a.get()) == static_cast<const Obj *>(b.get()); } // `a is b` of two objects
+template <class A, class B> inline bool same_obj(const op<A> &a, const op<B> &b) { return static_cast<const Obj *>(a.get()) == static_cast<const Obj *>(b.get()); } // `a is b` of two objects
 // S25: an int comprehension whose elements can outgrow 64 bits (D81 b). The VM's list is untyped: a typed place takes it only when no element is a BigInt, else the type mismatch names the element
 // types in order of first appearance; println shows the numbers.
 inline std::vector<i64> comp_li(std::vector<I> &&v, const char *pre, int line, int col) {
@@ -1121,15 +1159,23 @@ template <class T> inline std::string fmt_opt(const std::optional<T> &o) { retur
 struct Obj;
 // a static field of one class (S13): `has` is false until the class is written (or declares it); a read then goes to the parent
 template <class T> struct SSlot { bool has = false; T v{}; bool lit = true; }; // lit: a string that is still the program's constant (S13)
-struct Memo { std::unordered_map<const Obj *, sp<Obj>> m; }; // one `$x`: an object reached twice is copied once (the VM's deep copy keeps the sharing, and cycles)
-struct Obj : ESFT<Obj> {
+struct Memo { std::unordered_map<const Obj *, op<Obj>> m; }; // one `$x`: an object reached twice is copied once (the VM's deep copy keeps the sharing, and cycles)
+struct Obj {
+	unsigned rc = 0; // the number of handles (op) that hold the object; it is deleted when the last one goes
+	Obj() {}
+	Obj(const Obj &) {} // a copy (`$x`, ys_clone) is a new object: nobody holds it yet
+	Obj &operator=(const Obj &) { return *this; }
 	virtual ~Obj() {}
 	virtual std::string ys_str() const { return "<instance>"; }
 	virtual const char *ys_cname() const { return ""; }
 	virtual std::string ys_lstr() const { return ys_str(); } // the text inside a printed list
-	virtual sp<Obj> ys_clone(Memo &) const { return nullptr; }
+	virtual op<Obj> ys_clone(Memo &) const { return nullptr; }
 	virtual bool ys_ideq(const Obj &) const { return true; }
 };
+inline void op_inc(Obj *o) { ++o->rc; }
+// the count is parked high while the destructor runs: a handle made to `this` in there (a method called on self) cannot delete the object a second time
+inline void op_dec(Obj *o) { if (--o->rc == 0) { o->rc = 1u << 30; delete o; } }
+template <class T> inline unsigned long op<T>::use_count() const { return p_ ? static_cast<const Obj *>(p_)->rc : 0; }
 // ruling 2 (2026-12-14): the objects of a class with __destruct__ are registered in creation order. At `exit` and at the end of the program the survivors are
 // destroyed newest first, an object held in a field of another survivor right after its holder (the VM's runExitDestructors); the C++ destructor runs the
 // user's destructor only once (ddead), so an object destroyed by that sweep is silent afterwards.
@@ -1142,26 +1188,26 @@ struct DReg {
 	virtual ~DReg();
 	virtual Obj *ys_dobj() = 0;
 	virtual void ys_run_dtor() = 0; // runs __destruct__ once
-	virtual void ys_dkids(std::vector<sp<Obj>> &) {} // the objects held directly in fields
+	virtual void ys_dkids(std::vector<op<Obj>> &) {} // the objects held directly in fields
 };
 void run_exit_destructors();
 // the fields of an object that hold objects with a destructor go newest first (the VM's InstanceObject destructor); the rest after them
 struct KidRel { unsigned long long seq; std::function<void()> f; };
 void release_kids(std::vector<KidRel> k);
 inline unsigned long long dseq_of(const Obj *o) { auto *d = o ? dynamic_cast<const DReg *>(o) : nullptr; return d ? d->dseq : 0; }
-template <class T> KidRel kid_of(sp<T> &f) { return KidRel{dseq_of(f.get()), [&f] { f.reset(); }}; }
+template <class T> KidRel kid_of(op<T> &f) { return KidRel{dseq_of(f.get()), [&f] { f.reset(); }}; }
 // ruling 3 (2026-12-14): the `__copy__` hook at a plain binding. hk_held: the source is held by a variable, a field or an element (always a new copy); hk_fresh: the result of a
 // call, copied only when something else holds it (the VM's use_count test). Inside the hook of an object, binding that same object is not a new copy.
 inline std::vector<const void *> &hk_stack() { static thread_local std::vector<const void *> v; return v; }
-template <class T> sp<T> hk_held(const sp<T> &s) {
+template <class T> op<T> hk_held(const op<T> &s) {
 	if (!s) return s;
 	for (const void *p : hk_stack()) if (p == s.get()) return s;
 	hk_stack().push_back(s.get());
 	struct G { ~G() { hk_stack().pop_back(); } } g;
-	sp<T> keep = s;
+	op<T> keep = s;
 	return keep->ys_hk_copy();
 }
-template <class T> sp<T> hk_fresh(sp<T> s) { if (s && s.use_count() > 1) return hk_held(s); return s; }
+template <class T> op<T> hk_fresh(op<T> s) { if (s && s.use_count() > 1) return hk_held(s); return s; }
 // the root of a user class that inherits a built-in error: the fields the VM's Error instances have
 struct ErrObj : Obj {
 	std::string f_message;
@@ -1169,15 +1215,15 @@ struct ErrObj : Obj {
 	virtual std::vector<std::string> ys_lineage() const { return {}; } // this class, its user ancestors, then the built-in ones
 	std::string ys_lstr() const override { auto l = ys_lineage(); return (l.empty() ? std::string("Error") : l[0]) + ": " + f_message; } // in a list an error never uses __display__
 };
-[[noreturn]] void throw_obj(const sp<ErrObj> &o, int line, int col); // `throw obj`: the VM's throwErrorValue
-void warn_obj(const sp<ErrObj> &o, int line, int col); // `throw w` of an instance of a Warning class: a handler of an active try takes it, else it is shown and execution goes on
+[[noreturn]] void throw_obj(const op<ErrObj> &o, int line, int col); // `throw obj`: the VM's throwErrorValue
+void warn_obj(const op<ErrObj> &o, int line, int col); // `throw w` of an instance of a Warning class: a handler of an active try takes it, else it is shown and execution goes on
 inline std::string fmt_err(const ErrObj &e, const char *cls) { return e.f_message.empty() ? std::string(cls) : std::string(cls) + ": " + e.f_message; } // an empty message prints the class alone (S15 n20)
 // LT3: where the `$` that is copying objects stands: a __clone__ that returns nothing raises its TypeError there
 inline int g_clone_line = 0, g_clone_col = 0;
 inline void clone_at(int line, int col) { g_clone_line = line; g_clone_col = col; }
-template <class T> inline sp<T> err_init(sp<T> o) { return o; }
-template <class T> inline sp<T> err_init(sp<T> o, std::string m) { o->f_message = std::move(m); return o; }
-template <class T> inline sp<T> err_init(sp<T> o, std::string m, long long c) { o->f_message = std::move(m); o->f_code = c; return o; }
+template <class T> inline op<T> err_init(op<T> o) { return o; }
+template <class T> inline op<T> err_init(op<T> o, std::string m) { o->f_message = std::move(m); return o; }
+template <class T> inline op<T> err_init(op<T> o, std::string m, long long c) { o->f_message = std::move(m); o->f_code = c; return o; }
 // `a === b` on objects: the same object, or the same class with equal fields (deeply)
 // a pair of objects being compared right now that is met again counts as equal (the VM's EqGuard, objects.cpp): objects that refer to themselves
 struct OeqGuard {
@@ -1191,7 +1237,7 @@ struct OeqGuard {
 	}
 	~OeqGuard() { if (owns) active().pop_back(); }
 };
-template <class T, class U> inline bool oeq(const sp<T> &a, const sp<U> &b) {
+template <class T, class U> inline bool oeq(const op<T> &a, const op<U> &b) {
 	if (!a || !b) return !a && !b;
 	if ((const void *)a.get() == (const void *)b.get()) return true;
 	if (typeid(*a) != typeid(*b)) return false;
@@ -1202,9 +1248,9 @@ template <class T, class U> inline bool oeq(const sp<T> &a, const sp<U> &b) {
 template <class T> inline bool feq(const T &a, const T &b) { return a == b; }
 // LT1: an error held in a field is compared by its type, message, code and position (probed: the same message at another line is different)
 inline bool feq(const Error &a, const Error &b) { return a.type() == b.type() && a.message() == b.message() && a.code() == b.code() && a.line() == b.line() && a.col() == b.col(); }
-template <class T> inline bool feq(const sp<T> &a, const sp<T> &b) { return oeq(a, b); }
+template <class T> inline bool feq(const op<T> &a, const op<T> &b) { return oeq(a, b); }
 inline bool feq(const Bytes &a, const Bytes &b) { return vm_streq(a.v, b.v); }
-template <class T> inline std::enable_if_t<std::is_base_of<Obj, T>::value, bool> feq(const std::vector<sp<T>> &a, const std::vector<sp<T>> &b) {
+template <class T> inline std::enable_if_t<std::is_base_of<Obj, T>::value, bool> feq(const std::vector<op<T>> &a, const std::vector<op<T>> &b) {
 	if (a.size() != b.size()) return false;
 	for (size_t i = 0; i < a.size(); i++) if (!oeq(a[i], b[i])) return false;
 	return true;
@@ -1215,8 +1261,8 @@ template <class T> inline std::enable_if_t<!std::is_base_of<Obj, T>::value, bool
 	for (size_t i = 0; i < a.size(); i++) if (!feq(*a[i], *b[i])) return false;
 	return true;
 }
-template <class T> inline std::string fmt_o(const sp<T> &p) { return p ? p->ys_str() : std::string("None"); }
-template <class T> inline std::string fmt_lo(const std::vector<sp<T>> &v) {
+template <class T> inline std::string fmt_o(const op<T> &p) { return p ? p->ys_str() : std::string("None"); }
+template <class T> inline std::string fmt_lo(const std::vector<op<T>> &v) {
 	std::string r = "[";
 	for (size_t i = 0; i < v.size(); i++) { if (i) r += ", "; r += v[i] ? v[i]->ys_lstr() : std::string("None"); }
 	return r + "]";
@@ -1228,28 +1274,28 @@ struct NestGuard {
 	~NestGuard() { --nest_depth; }
 };
 template <class T> struct IsFam : std::false_type {}; // a class of a multiple-inheritance family: Obj is a virtual base, so a downcast must be dynamic
-template <class T> inline sp<T> down(const sp<Obj> &p) {
-	if constexpr (IsFam<T>::value) return std::dynamic_pointer_cast<T>(p);
-	else return std::static_pointer_cast<T>(p);
+template <class T> inline op<T> down(const op<Obj> &p) {
+	if constexpr (IsFam<T>::value) return ys::dcast<T>(p);
+	else return ys::scast<T>(p);
 }
-template <class T> inline sp<T> dp(const sp<T> &p, Memo &m) {
+template <class T> inline op<T> dp(const op<T> &p, Memo &m) {
 	if (!p) return nullptr;
 	auto it = m.m.find(p.get());
 	if (it != m.m.end()) return down<T>(it->second);
 	NestGuard g;
 	return down<T>(p->ys_clone(m));
 }
-template <class T> inline std::vector<sp<T>> dp(const std::vector<sp<T>> &v, Memo &m) { std::vector<sp<T>> r; r.reserve(v.size()); for (auto &e : v) r.push_back(dp(e, m)); return r; }
+template <class T> inline std::vector<op<T>> dp(const std::vector<op<T>> &v, Memo &m) { std::vector<op<T>> r; r.reserve(v.size()); for (auto &e : v) r.push_back(dp(e, m)); return r; }
 template <class X> inline X dp(const X &x) { Memo m; return dp(x, m); }
 // a field read / method call / field store through a handle that is None (the checker's narrowing is not sound after `f(@x)`): the VM's AttributeError texts
 [[noreturn]] void raise_none_get(const char *name, int line, int col);	// "Cannot read property 'name' of None"
 [[noreturn]] void raise_none_call(const char *name, int line, int col); // "None() has no method 'name'"
 [[noreturn]] void raise_none_set(int line, int col);							// "Cannot set property on non-object"
-template <class T> inline T *nn_get(const sp<T> &p, const char *name, int line, int col) { if (__builtin_expect(!p, 0)) raise_none_get(name, line, col); return p.get(); }
-template <class T> inline T *nn_call(const sp<T> &p, const char *name, int line, int col) { if (__builtin_expect(!p, 0)) raise_none_call(name, line, col); return p.get(); }
-template <class T> inline T *nn_set(const sp<T> &p, int line, int col) { if (__builtin_expect(!p, 0)) raise_none_set(line, col); return p.get(); }
-template <class T> inline std::string typeof_o(const sp<T> &p) { return p ? "instance" : "None"; }
-template <class T, class U> inline bool is_a(const sp<U> &p) { return p && dynamic_cast<const T *>(p.get()) != nullptr; }
+template <class T> inline T *nn_get(const op<T> &p, const char *name, int line, int col) { if (__builtin_expect(!p, 0)) raise_none_get(name, line, col); return p.get(); }
+template <class T> inline T *nn_call(const op<T> &p, const char *name, int line, int col) { if (__builtin_expect(!p, 0)) raise_none_call(name, line, col); return p.get(); }
+template <class T> inline T *nn_set(const op<T> &p, int line, int col) { if (__builtin_expect(!p, 0)) raise_none_set(line, col); return p.get(); }
+template <class T> inline std::string typeof_o(const op<T> &p) { return p ? "instance" : "None"; }
+template <class T, class U> inline bool is_a(const op<U> &p) { return p && dynamic_cast<const T *>(p.get()) != nullptr; }
 
 // ---------------------------------------------------------------------------------------------------- dicts (docs/strict-mode-log-s7.md)
 // The VM's dict is std::unordered_map<Value, Value, ValueHash, ValueEqual> and prints in hash order. A typed std::unordered_map with the
