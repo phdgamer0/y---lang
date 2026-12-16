@@ -534,3 +534,31 @@ Fact-check after the revision (language session, 2026-12-16): `vm.max_map_count`
 Owner answers to 10.10 (2026-12-16): (a) hooked types are never moved - accepted; (b) a task-boundary transfer is a deep copy (or move) - accepted; (c)+(d) as proposed (join of a cancelled task adds CancelledError to the aggregate unless the parent was cancelled; siblings cancelled when the parent scope unwinds); (e) a `shared` bit with atomic counts for frozen and sync objects, gate under 1% overhead, fallback scoped borrows; (f) priority syntax `spawn<<...>> at high: {}` / `spawn at high f(x)`; (g) copy-in-loop lint is a note only, never an error under `--release`; (h) `select` with `when` / `after` / `else`; CancelledError goes under a new root beside `Error` (so `catch Error` does not catch it; catchable by name; sticky). Still design only - not started.
 
 Owner answers (2026-12-16, later): concurrency implementation does NOT start yet (design and discussion continue); the native stackful-switch prototype runs early as a side task in `proto/` (no language change); an opt-in fail-fast group (`spawn_group(on_failure: cancel)`, siblings cancelled at the first failure) is in v1; the swallowed-CancelledError lint is a normal warning (an error under `--release`).
+
+## 11. Prototype results: stackful task switching (2026-12-17)
+
+Standalone prototype on local branch `proto/taskswitch` (commit `a836b57c`, folder `proto/taskswitch/`: `task.hpp`, `sched.hpp`, `bench.cpp`, `coro.cpp`, `switch_x86_64.S`, `switch_arm64.S`, README with method). No language change. Machine: i7-10750H 2.60 GHz, 6 cores / 12 threads. Caveat: the machine was loaded during every run (load average 2.6-4.1; other agents were building), single-core rows pinned with `taskset`, best of 3. Re-measure on an idle machine before quoting numbers outside this doc.
+
+| measure | hand asm | ucontext | Boost fcontext | C++20 coroutine |
+|---|---|---|---|---|
+| switch round trip A->B->A | **16.2 ns** (74 user cycles) | 304 ns | 90 ns (inconsistent, see README) | 2.0 ns resume+suspend, 2.4 ns symmetric |
+| yield pair through a simple scheduler | 37 ns | 622 ns | 186 ns (inconsistent) | - |
+| RSS per blocked task, 100k tasks | **4,114 B** | 4,114 B | 4,114 B | 57 B |
+| RSS per blocked task, 1M tasks | 4,113 B (~4.1 GB total) | 4,113 B | 4,113 B | 56 B |
+| short tasks per second per core (simple scheduler) | **17.8 M** | 1.7 M | 23.3 M | 46.5 M |
+| short tasks/s, multi-worker rig, 1 / 4 / 12 workers | 6.5 / 5.2 / 4.2 M | 1.5 / 3.1 / 2.0 M | 5.1 / 4.8 / 3.9 M | - |
+| cross-worker ping-pong, 1 / 2 workers, ns per round | 76 / 649 | 703 / 1178 | 115 / 637 | - |
+
+Gates of 10.2: switch under 50 ns - **pass** (16 ns; 37 ns through a scheduler yield pair); 100k blocked tasks at 8 KB or less each - **pass** (4.1 KB = one page; 100k tasks = 411 MB, which replaces the 400-800 MB estimate in 10.2); 1M short tasks per second per core - **pass** (17.8 M simple, 6.5 M multi-worker). ASan + UBSan (with `__sanitizer_start_switch_fiber`/`finish_switch_fiber` annotations, 64 KB slots): clean. Not a gate: all-core throughput of the rig is weak (12 workers slower than 1) because the rig spawns from few tasks into one shared pool lock and global queue; it says nothing about a tuned scheduler.
+
+Decision input: keep native v1 **stackful with the hand-written switch** (Boost.Context adds a dependency and measured no better; `ucontext` is about 19x slower to switch and 10x lower in throughput - rejected as 10.2 said). C++20 coroutines are about 8x faster to switch and 70x smaller per task: they stay the later optimisation for leaf tasks (10.5 item 3), not the v1 base.
+
+Traps found (all must be handled by the real runtime):
+1. Transparent huge pages: with THP `always`, a task stack cost 16.8 KB RSS until the slab used `MADV_NOHUGEPAGE`.
+2. Thread-local storage across migration: GCC treats the TLS address as constant and caches it across a switch, so a task moved to another worker used its old worker's queue (lost tasks, hang). Fix: an empty `asm volatile` with a memory clobber in the TLS accessor (or never read TLS across a possible switch).
+3. Stack headroom: the software stack limit needs at least 4 KB headroom; at 2 KB glibc's lazy PLT resolver ran off the slot.
+4. `madvise` on every stack release cost about 15x throughput; the pool now releases memory only for free slots beyond 4,096.
+5. A C++ `throw` from the stack check does not fit in the headroom: native `RecursionError` from the task stack check must be an error return or a jump to a handler on another stack, not a throw at the check site.
+6. Page granularity: 4 KB resident is the floor per task, so the 8 KB target holds only for tasks that touch at most one more page.
+
+Untested: arm64 (`switch_arm64.S` assembles, never ran), Windows fibers / MSVC `.asm`, macOS, an idle machine; Boost rows contradict each other (cause not found). Next prototype work, if wanted: per-worker slot ownership with remote-free and a tuned multi-worker scheduler before any all-core claim.
