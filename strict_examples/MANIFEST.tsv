@@ -3815,7 +3815,7 @@ example programs/classes_static_fields.ymm	dynamic-by-purpose	no	the program wri
 example programs/comprehensions.ymm	strict	no	comprehension that is not a list, set or dict at 25:12
 example programs/control_flow_loops.ymm	strict	yes	
 example programs/destructors_lifetime.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete r' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
-example programs/dictionaries.ymm	failed	no	checker refuses dict.sorted_by_value() with 1 argument that the VM accepts (checker signature gap)
+example programs/dictionaries.ymm	strict	no	dict method sorted_keys at 20:24
 example programs/digital_clock.ymm	library	no	the library 'Raylib' has no strict signatures yet
 example programs/enums.ymm	dynamic-by-purpose	no	the program writes a const: cannot assign to 'Color.RED': it is const (ConstError at run time) (the original catches an error and prints it)
 example programs/errors_custom_classes.ymm	strict	yes	
