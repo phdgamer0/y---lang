@@ -1,0 +1,22 @@
+warning[W0044 never-changed]: 'gone' is never changed
+  --> list_repeat_share.Y:21:8
+   |
+21 |    let gone = [Box(9)] * 0
+   |        ^^^^ only read
+   = help: a variable that is only read can be `let const gone = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const gone`
+21 ~    let const gone = [Box(9)] * 0
+
+warning: list_repeat_share.Y (1 warning)
+true true true
+7 6
+8 2 1
+destroy 9
+0
+end make
+destroy 8
+6 [1, 2] [1, 2, 3] 6
+end main
+destroy 6
+Program finished successfully in X seconds with code 0
+rc=0

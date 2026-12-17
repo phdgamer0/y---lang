@@ -1,0 +1,40 @@
+#mode=strict
+define class Box: {
+   #public:
+      define function __construct__(v: int) -> object: { let self.v : int = v }
+      define function __destruct__() -> None: { println("destroy", self.v) }
+   #private:
+   #protected:
+}
+define function make() -> None: {
+   let a : Box = Box(1)
+   let xs : list[Box] = [a] * 3
+   xs[0].v = 42
+   println(xs[1].v, xs[2].v, length(xs))
+   let ys : list[Box] = xs * 2
+   ys[5].v = 7
+   println(xs[0].v, ys[0].v, length(ys))
+   let z : Box = Box(9)
+   let none : list[Box] = [z] * 0
+   println(length(none))
+   println(a.v)
+   println("end make")
+}
+define function main() -> None: {
+   make()
+   let c : Box = Box(3)
+   let row : list[Box] = [c] * 2
+   row[0].v = 100
+   println(row[1].v)
+   let n : int = 3
+   let p : Box = Box(5)
+   let q : Box = Box(6)
+   let zs : list[Box] = [p, q] * n
+   zs[0].v = 55
+   println(zs[2].v, zs[4].v, zs[1].v, zs[3].v)
+   println(c.v, p.v)
+   let fresh : list[Box] = [Box(8)] * 2
+   fresh[1].v = 80
+   println(fresh[0].v)
+   println("end main")
+}

@@ -2744,6 +2744,7 @@ void VM::run(Chunk &chunk) {
 									if ((unsigned long long)count > 1000000ULL / listObj->elements.size()) // not size * count: that wraps for a huge count
 										throw MemoryError("List repetition too large", line, col);
 									res.reserve(listObj->elements.size() * count);
+									ShareInstancesScope share_; // [obj] * n: every slot holds the same object
 									for (int i = 0; i < count; i++) {
 										for (const auto &elem : listObj->elements)
 											res.push_back(deepCopy(elem));

@@ -1101,6 +1101,13 @@ struct CloneDunderScope {
 	CloneDunderScope() { g_cloneDunders = true; }
 	~CloneDunderScope() { g_cloneDunders = saved; }
 };
+// `list * n` (2026-12-17): the n copies of a list share its class instances (deepCopy leaves an instance as it is while this is set), as native code does
+extern bool g_shareInstances;
+struct ShareInstancesScope {
+	bool saved = g_shareInstances;
+	ShareInstancesScope() { g_shareInstances = true; }
+	~ShareInstancesScope() { g_shareInstances = saved; }
+};
 Value shallowCopy(const Value &val);
 inline bool isModuleValue(const Value &v) { return v.type == ValueType::DICT && v.ref && static_cast<DictObject *>(v.ref.get())->isModule; } // `import "f.ymm"`: a const parameter takes it as it is
 Value deepCopy(const Value &val);
