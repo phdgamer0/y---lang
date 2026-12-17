@@ -3391,7 +3391,7 @@ public:
 			if (e.k == K::B) return "(long long)(" + e.c + ")";
 			if (e.k == K::FX && e.ty && fxK(e.ty) != FW_NONE && !fwIsFloat(fxK(e.ty)) && fxK(e.ty) != FW_U64) return "(long long)(" + e.c + ")"; // a range bound of a fixed-width kind (the checker allows no other store of one into an int)
 			if (e.k != K::I) unsup("conversion to int", line, col);
-			if (ftOk(e)) return ftUse({&e}, [&](const std::vector<std::string> &v) { return v[0]; }, [&](const std::vector<std::string> &g) { return "ys::to_int(" + g[0] + ", " + sk.args() + ")"; });
+			if (ftOk(e)) return ftSink(e, sk.args());
 			return e.big ? "ys::to_int(" + e.c + ", " + sk.args() + ")" : e.c;
 		}
 		if (want == K::F) {
@@ -5604,6 +5604,8 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 	}
 	// the operands es (int expressions with a shape) evaluated left to right into native ints with one overflow flag; `fin(fast names, generic code of each)` builds the use of
 	// the values; when the flag is set the generic ys::I code computes it instead (`fin` is then given the generic code twice as many times)
+	// the generic recompute of an expression after an overflow, out of line (A3): its calls and temporaries stay out of the fast path's registers and layout; it only names value temporaries
+	std::string cold(const std::string &gen) { return "([=]() __attribute__((noinline, cold)) { return " + gen + "; })()"; }
 	std::string ftUse(const std::vector<const Em *> &es, const std::function<std::string(const std::vector<std::string> &)> &finFast, const std::function<std::string(const std::vector<std::string> &)> &finGen) {
 		std::string pre, calc;
 		std::vector<std::string> fv, gv;
@@ -5622,7 +5624,27 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			gen += finGen(names);
 			gen = "({ " + gen + "; })";
 		} else gen = finGen(gv);
-		return "({ " + pre + "bool _ovf = false; " + calc + "__builtin_expect(_ovf, 0) ? (" + gen + ") : (" + finFast(fv) + "); })";
+		return "({ " + pre + "bool _ovf = false; " + calc + "__builtin_expect(_ovf, 0) ? " + cold(gen) + " : (" + finFast(fv) + "); })";
+	}
+	// an int expression stored into a typed int: an overflow of the last `+ - *` always gives a BigInt, which the typed place refuses (TypeError), so that path never
+	// returns and is one call to a cold function. An overflow inside an operand (`a * b % 1000`) may come back into 64 bits: that keeps the generic recompute.
+	std::string ftSink(const Em &e, const std::string &args) {
+		std::string pre;
+		std::shared_ptr<FT> f = ftBind(*e.ft, pre);
+		auto gen = [&]() { return "ys::to_int(" + ftGen(*f) + ", " + args + ")"; };
+		if (f->op != '+' && f->op != '-' && f->op != '*') {
+			std::string calc = "bool _ovf = false; long long _fr0 = " + ftFast(*f) + "; ";
+			return "({ " + pre + calc + "__builtin_expect(_ovf, 0) ? " + cold(gen()) + " : (_fr0); })";
+		}
+		bool inner = f->a->op || f->b->op;
+		std::string fa = tmp(), fb = tmp(), r = tmp();
+		std::string calc = inner ? "bool _ovf = false; " : "";
+		calc += "long long " + fa + " = " + ftFast(*f->a) + "; long long " + fb + " = " + ftFast(*f->b) + "; ";
+		const char *bi = f->op == '+' ? "__builtin_add_overflow" : f->op == '-' ? "__builtin_sub_overflow" : "__builtin_mul_overflow";
+		const char *opn = f->op == '+' ? "ys::ADD" : f->op == '-' ? "ys::SUB" : "ys::MUL";
+		std::string tail = "({ long long " + r + "; if (__builtin_expect(" + bi + "(" + fa + ", " + fb + ", &" + r + "), 0)) ys::ovf_bin(" + opn + ", " + fa + ", " + fb + ", " + args + "); " + r + "; })";
+		if (!inner) return "({ " + pre + calc + tail + "; })";
+		return "({ " + pre + calc + "__builtin_expect(_ovf, 0) ? " + cold(gen()) + " : (" + tail + "); })";
 	}
 	Em withFT(Em r, const Em &L, const Em &R, char op, const std::string &where) {
 		auto a = ftOf(L), b = ftOf(R);
