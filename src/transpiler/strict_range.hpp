@@ -97,6 +97,63 @@ private:
 	std::set<std::string> assignedNames;      // every name an assignment or `++` can change
 	W recLo = MAXI;
 	int loopDepth = 0;
+	// trip counts (accumulators): a variable that a counted loop only ever bumps (`v += e`) stays within entry + trips * (what one turn can add)
+	static constexpr W INF = (W)1 << 100;
+	struct Bump { std::string var; W neg = 0, pos = 0; bool init = false; };
+	struct Coll { size_t depth; std::map<const void *, Bump> m; };
+	std::vector<W> mults;     // the trip bound of each active loop, outermost first (INF: not counted)
+	std::vector<Coll *> colls; // the loops whose turns are being summed right now
+	static W mulSat(W a, W b) { if (a == 0 || b == 0) return 0; if (a >= INF || b >= INF) return INF; W r = a * b; return r >= INF ? INF : r; }
+	void noteBump(const void *key, const std::string &var, W lo, W hi) { // one execution of `var += [lo, hi]`
+		for (Coll *c : colls) {
+			W mult = 1;
+			for (size_t i = c->depth; i < mults.size(); i++) mult = mulSat(mult, mults[i]);
+			Bump &b = c->m[key];
+			W neg = lo < 0 ? lo : 0, pos = hi > 0 ? hi : 0;
+			W n = neg == 0 ? 0 : (mult >= INF ? -INF : -mulSat(-neg, mult)), p = mulSat(pos, mult);
+			if (!b.init) { b.var = var; b.neg = n; b.pos = p; b.init = true; }
+			else { if (n < b.neg) b.neg = n; if (p > b.pos) b.pos = p; }
+		}
+	}
+	// the only changes of v in the statements are `v += e`, `v -= e`, `v++`, `v--`
+	static bool bumpOnlyIn(const std::vector<Stmt *> &body, const std::string &v) {
+		bool ok = true;
+		sw::visitStmts(body, [&](Stmt *s) {
+			switch (s->type) {
+			case StmtType::ASSIGN: { auto *a = static_cast<AssignStmt *>(s); if (a->target->type == ExprType::VAR && static_cast<VarExpr *>(a->target)->name == v && a->op != TokenType::PLUS_EQ && a->op != TokenType::MINUS_EQ) ok = false; break; }
+			case StmtType::LET: if (static_cast<LetStmt *>(s)->name == v) ok = false; break;
+			case StmtType::MULTI_LET: for (auto &n : static_cast<MultiLetStmt *>(s)->names) if (n == v) ok = false; break;
+			case StmtType::MULTI_ASSIGN: for (Expr *t : static_cast<MultiAssignStmt *>(s)->targets) if (t->type == ExprType::VAR && static_cast<VarExpr *>(t)->name == v) ok = false; break;
+			case StmtType::FOR_EACH: for (auto &n : static_cast<ForEachStmt *>(s)->loopVars) if (n == v) ok = false; break;
+			case StmtType::TRY: for (auto &c : static_cast<TryStmt *>(s)->catches) if (c.binding == v) ok = false; break;
+			default: break;
+			}
+		}, [](Expr *) {});
+		return ok;
+	}
+	// after the fixpoint of a counted loop (at most T turns): bump-only variables get entry + T * (what a turn can add)
+	void tripRefine(Env &pre, const Env &entry, const std::vector<Stmt *> &body, W T, const std::function<Env(const Env &)> &pass, const std::set<std::string> &m) {
+		if (T >= INF) return;
+		std::vector<std::string> vars;
+		for (auto &n : m) if (pre.v.count(n) && entry.v.count(n) && !bad.count(n) && bumpOnlyIn(body, n)) vars.push_back(n);
+		if (vars.empty()) return;
+		Coll c;
+		c.depth = mults.size();
+		colls.push_back(&c);
+		bool rec = record; record = false;
+		pass(pre);
+		record = rec;
+		colls.pop_back();
+		for (auto &n : vars) {
+			W neg = 0, pos = 0;
+			for (auto &kv : c.m) if (kv.second.var == n) { neg += kv.second.neg; pos += kv.second.pos; if (neg < -INF) neg = -INF; if (pos > INF) pos = INF; }
+			Iv en = entry.v.find(n)->second;
+			Iv d;
+			d.lo = neg <= -INF ? MINI : en.lo + (neg == 0 ? 0 : -mulSat(T, -neg));
+			d.hi = pos >= INF ? MAXI : en.hi + mulSat(T, pos);
+			pre.v[n] = meet(pre.v[n], clip(d));
+		}
+	}
 	struct Ctx { std::vector<Env> breaks, conts; bool isSwitch = false; };
 	std::vector<Ctx> ctxs;
 
@@ -131,8 +188,9 @@ private:
 		}
 		if (e->type != ExprType::BINARY) return false;
 		auto *b = static_cast<BinExpr *>(e);
-		if (!b->left || b->bar || b->unary || !isIntT(b->sty)) return false;
+		if (!b->left || b->bar || !isIntT(b->sty)) return false;
 		Iv l, r;
+		if (b->unary) { if (b->op != TokenType::MINUS || !cx(b->right, r)) return false; out = mk(-r.hi, -r.lo); return fits(out); }
 		if (b->op == TokenType::MOD) { // floor `%` by a positive constant: 0 .. c-1 whatever the dividend
 			if (!cx(b->right, r) || r.lo <= 0) return false;
 			out = mk(0, r.hi - 1);
@@ -402,8 +460,8 @@ private:
 			auto *b = static_cast<BinExpr *>(x);
 			if (!b->left) { ev(b->right, e); return Iv(); }
 			Iv l = ev(b->left, e), r = ev(b->right, e);
+			if (b->unary) return b->op == TokenType::MINUS && isIntT(b->sty) && isIntT(b->right->sty) ? clip(mk(-r.hi, -r.lo)) : Iv(); // `-x`: the emitter keeps its own code for it
 			if (b->bar || !isIntT(b->sty) || !isIntT(b->left->sty) || !isIntT(b->right->sty)) return Iv();
-			if (b->unary) return Iv(); // `-x` is left to the old path
 			bool safe, nn;
 			Iv res = binop(b->op, l, r, safe, nn);
 			if (b->op == TokenType::PLUS || b->op == TokenType::MINUS || b->op == TokenType::STAR || b->op == TokenType::MOD || b->op == TokenType::FLOOR_DIV) note(b, safe, nn);
@@ -647,6 +705,7 @@ private:
 			bool safe, nn;
 			Iv res = binop(op, cur, rhs, safe, nn);
 			note(a, safe, nn);
+			if (!colls.empty() && (op == TokenType::PLUS || op == TokenType::MINUS) && !bad.count(n)) noteBump(a, n, op == TokenType::PLUS ? rhs.lo : -rhs.hi, op == TokenType::PLUS ? rhs.hi : -rhs.lo);
 			setVar(e, n, res);
 			break;
 		}
@@ -658,6 +717,7 @@ private:
 				bool safe, nn;
 				Iv res = binop(d->isIncrement ? TokenType::PLUS : TokenType::MINUS, varIv(e, n), mk(1, 1), safe, nn);
 				note(d, safe, false);
+				if (!colls.empty() && !bad.count(n)) noteBump(d, n, d->isIncrement ? 1 : -1, d->isIncrement ? 1 : -1);
 				setVar(e, n, res);
 			} else ev(x, e);
 			break;
@@ -792,11 +852,13 @@ private:
 			return post;
 		};
 		loopDepth++;
+		mults.push_back(INF);
 		Env pre = fixpoint(e, pass, m, "");
 		loopDepth--;
 		Env tmp = pre;
 		if (cond) ev(cond, tmp);
 		Env post = pass(pre); // the recorded pass
+		mults.pop_back();
 		Env out = pre;
 		if (cond) refine(out, cond, false);
 		for (auto &be : lastBreaks) out = joinE(out, be);
@@ -824,6 +886,18 @@ private:
 				if (stable(ln)) belowList = ln;
 			}
 		} else for (Expr *c : f->collections) ev(c, e);
+		W T = INF; // the most turns of this loop
+		if (isRange) {
+			Iv ia = a ? ev(a, e) : mk(0, 0), ib = ev(b, e), is = step ? ev(step, e) : mk(1, 1);
+			if (is.lo == is.hi && is.lo != 0) {
+				W span = is.lo > 0 ? ib.hi - ia.lo : ia.hi - ib.lo, st = is.lo > 0 ? is.lo : -is.lo;
+				if (span < 0) T = 0;
+				else if (span < ((W)1 << 62)) T = incl ? span / st + 1 : (span + st - 1) / st;
+			}
+		} else if (!f->collections.empty()) {
+			T = MAXLEN;
+			for (Expr *c : f->collections) if (!c->sty || !(c->sty->k == TK::List || c->sty->k == TK::Str || c->sty->k == TK::Set || c->sty->k == TK::Dict || c->sty->k == TK::Tuple || c->sty->k == TK::Bytes)) T = INF;
+		}
 		auto withVar = [&](Env h) {
 			for (auto &n : f->loopVars) { h.v.erase(n); h.below.erase(n); h.len.erase(n); }
 			if (isRange) { h.v[var] = lv; if (!belowList.empty()) h.below[var] = belowList; }
@@ -839,9 +913,12 @@ private:
 			return post;
 		};
 		loopDepth++;
+		mults.push_back(T);
 		Env pre = fixpoint(e, pass, m, isRange ? var : std::string());
 		loopDepth--;
+		tripRefine(pre, e, f->body, T, pass, m);
 		pass(pre); // the recorded pass
+		mults.pop_back();
 		Env out = pre;
 		for (auto &be : lastBreaks) out = joinE(out, be);
 		e = out;
