@@ -142,7 +142,12 @@ template <class T, class KeyOf, class Hash, class Eq> class OrdTable {
 	const_iterator end() const { return const_iterator(this, nodes_.size()); }
 	const_iterator cbegin() const { return begin(); }
 	const_iterator cend() const { return end(); }
-	void clear() { nodes_.clear(); idx_.clear(); live_ = head_ = ecap_ = 0; shift_ = 64; }
+	void clear() {
+		// entries die in insertion order on every platform: libc++'s vector clear() destroys back to front
+		if constexpr (std::is_default_constructible_v<T> && std::is_move_assignable_v<T>)
+			for (auto &n : nodes_) n.v = T();
+		nodes_.clear(); idx_.clear(); live_ = head_ = ecap_ = 0; shift_ = 64;
+	}
 	void reserve(std::size_t n) { if (n > bucket_count() && n > 0) rebuild(n); }
 	void rehash(std::size_t n) { reserve(n); }
 	template <class K> iterator find(const K &k) { std::size_t f = locate(k, hash_(k)); return iterator(this, f == npos ? nodes_.size() : f); }

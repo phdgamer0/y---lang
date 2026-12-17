@@ -223,6 +223,9 @@ template <class C> void freeDeep(C &c) {
 		return;
 	}
 	depth++;
+	// front to back on every platform (ruling 2026-12-14 destruct order): libc++'s clear() destroys back to front
+	if constexpr (std::is_same_v<typename C::value_type, Value>)
+		for (auto &v : c) v = Value();
 	c.clear();
 	if (depth == 1)
 		while (!backlog.empty()) {
