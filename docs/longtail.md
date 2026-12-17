@@ -676,3 +676,61 @@ VM's old order) and the expectation files of `tests/transpile`, `tests/strict` a
 * `r14_hooks_bindings` / `r14_hooks_fresh_args`: native still runs `__copy__` on a fresh object passed to a constructor (the 2026-12-15 VM rule says no). Should native follow the VM?
 * `object()` now rejects a non-instance argument at compile time in strict files (`takes(5)`); `ovl1` and `ex117` relied on the runtime TypeError inside a `try`.
 * Instance reflection (`__var_pairs__` and friends) still iterates the object's own `unordered_map` of fields: its order is hash order, not declaration order.
+
+## Native speed 3b proofs (branch `strict/speed3b-proofs`, from `cdbcb5a9`)
+
+The native backend proves more, so it checks less. All proofs live in `src/transpiler/strict_range.hpp` (one analysis per function, run from `emitFunc0`); the emitter only asks "is this node proven". `YS_NO_PROOFS=1` in the environment of `ymm` switches every item below off (the A/B switch of the numbers); `YS_DEBUG_PROOFS=1` prints per function whether the recursion proof held.
+
+### What the analysis is
+
+Flow-sensitive intervals of the int variables of a function (loops by widening to the type range, then two narrowing rounds, branch refinement by `< <= > >=`, `v * v <= c`, `i < length(xs)`), `break` / `continue` / `try` / `switch` handled by joining or widening. A name is tracked only if it is a local or by-value parameter that is never passed as `@x`, bound by `= @x`, captured by a lambda or nested function, changed by `++` inside an expression, or hit by `skip` / `delete`; every other name is the whole int64 range. A call cannot change a tracked name, so an expression has one value of each variable. A fact is only emitted when proven; otherwise the old checked code runs unchanged (same errors, same order).
+
+### Per item
+
+| item | state | what it does | measured (instructions, base to now) |
+|---|---|---|---|
+| 1 range analysis | done | `+ - *` proven inside 64 bits are plain C++ (also compound assignment and `++`); `%` `//` with dividend >= 0 and divisor > 0 are plain `%` `/`; `xs[i]` with 0 <= i < known length (`[x] * (n+1)`, literal list, `for i in range(length(xs))`, `i < length(xs)`) is unchecked (`ys::atu`). Lists count only if they are never resized, aliased or passed anywhere (local lists; parameters only in functions with no user code). Bump-only accumulators of counted loops get `entry + turns * what one turn adds` (`s += i * i` over a literal range, nested counted loops multiply) | prime_sieve 4868 to 3117Mi (= hand), state_machine 10505 to 5005Mi (hand 6005), loop_sum 605 to 365, nested_loops 75 to 50, collatz 3476 to 2466, tuple_step 47 to 22, refs_elem_dying 185 to 55, float_loop 25 to 20 |
+| 2 C2 counter | done | an int only ever set to constants within +-2**32 and moved by at most 8 per statement stays within +-(2**61 + 2**32): 2**58 increments is years (owner-accepted). Emitted unchecked; used as the widening bound | state_machine, prime_sieve `c += 1`, loop_sum (in the numbers above) |
+| 3 B4 recursion depth | done | a top-level function whose every self call passes `p - k` (k literal >= 1) for a parameter `p` that is never assigned, only at call sites where the analysis knows `p >= lo`, and that calls nothing but built-ins and itself, has depth <= `p0 - lo + 1`. The checked function starts with `if (ys::rec_ok(p, lo)) return f_u(...)` (`rec_ok`: that many frames fit under `soft_depth - depth`, with 4 spare); `f_u` is the same body with no frame, calling itself. When they do not fit the checked version runs and raises RecursionError at the VM's depth (also under `YMM_MAX_DEPTH` 100 .. 5,000,000, tested by hand) | fib 4122 to 1036Mi (hand 2320), 0.27 s to 0.10 s |
+| 4a B7 reserve | done | `xs.append(e)` as a statement of a counted `for` body (not inside `if` / inner loop) reserves `size + min(count, 2**24)` before the loop | list_build_sum 35 to 32Mi, 16.2 to 11.2 ms |
+| 4b B8 loop versioning | done (one shape) | `for i in a..b` (step 1) whose body reads or writes `xs[i]` of a list nothing can resize: `const bool ok = a >= 0 && b <= xs.size()` once, each access is `ok ? unchecked : checked` and GCC unswitches the loop. Not applied if the body has `skip`, rebinds the loop variable name, or has a lambda / comprehension. The checked loop raises at the same turn after the same side effects (test `speed3b_versioned`) | float_kernel 363 to 251Mi (hand 193) |
+| 5 hints | partly | `#pragma GCC unroll 4` before every counted `for`: -10 to -27% instructions on small bodies, never worse in the set. `always_inline` on a small leaf function (collatz_len, total): no change, GCC already inlines what pays (measured, not emitted). Folding pure calls with constant arguments: not done, no program of either set has a closed hot call that fits a compile-time budget (see B10 in the hunt) | loop_sum 425 to 365Mi (cycles -13%), nested_loops 68 to 50Mi, matrix_nested 5149 to 4834Mi |
+| 6 `--int-overflow` | done | see below | see below |
+
+Long set, instructions in millions (cycles are noise on a shared machine; `scripts/strict_bench.py --no-vm --no-old --no-o0 --runs 5`, base = the same binary with `YS_NO_PROOFS=1`, so it is cdbcb5a9 behaviour):
+
+| program | hand | base | now |
+|---|---|---|---|
+| collatz | 1921 | 3476 | 2466 |
+| fib | 2320 | 4122 | 1036 |
+| linked_list | 710 | 539 | 535 |
+| matrix_nested | 2013 | 5149 | 4834 |
+| method_calls | 11205 | 15205 | 14005 |
+| object_tree | 860 | 1284 | 1283 |
+| particles | 3155 | 3155 | 3155 |
+| prime_sieve | 3117 | 4868 | 3117 |
+| state_machine | 6005 | 10505 | 5005 |
+| string_list | 949 | 2431 | 2421 |
+
+Short set: the rows that moved are in the per-item column; every other row is within 1% except `lib_int` (+8%, 99 to 107Mi: the unroll pragma on its loops) and `dict_str_count` +1%. Times of a calm run: fib 271 to 101 ms, state_machine 654 to 309, prime_sieve 749 to 378, matrix_nested 900 to 411, method_calls 1460 to 790, float_kernel 71 to 43 (short), loop_sum 46 to 30 (the machine was loaded differently in the two sessions, so only the instruction columns are exact).
+
+Not done and why: collatz keeps the real `3 * n + 1` check; method_calls keeps `self.n += k` (a field is not tracked: needs B2/B9); matrix_nested keeps `a[i][k] * b[k][j] % 1000` (element ranges, B9) and the row accesses (rows have unknown lengths); string_list needs B6.
+
+### `--int-overflow=bigint|raise|wrap` (item 6)
+
+Native strict code only (`--emit-cpp`, `-t`; the VM and the old backend ignore it). `bigint` is the default and today's behaviour. `raise`: `+ - * // %` and unary minus of two plain `int` operands are 64-bit operations that raise `OverflowError: Integer overflow: A op B does not fit in 64 bits (--int-overflow=raise)` (and `ZeroDivisionError` as before). `wrap`: two's complement (`MIN // -1` is `MIN`, `MIN % -1` is 0). `bigint` variables, `**`, shifts, bit operators and library calls keep their rules. Test: `tests/int_overflow` (run by `tests/run.sh`). Instructions, long set (bigint / raise / wrap): collatz 2466 / 4029 / 1742 (raise loses the literal-divisor code of A5/A6: it calls the generic `rfdiv`), fib 1037 / 1041 / 2240 (GCC inlines the recursion differently, a layout effect), matrix_nested 4834 / 4827 / 3827, method_calls 14005 / 14005 / 9605, prime_sieve and state_machine 3117 and 5005 in every mode (already fully proven).
+
+### Tests (`tests/strict/native/`, expected from the VM)
+
+`speed3b_range` (boundaries that must still raise, counters, `i * i <= n` up to 2**63, shadowing, `try`, `switch`, `skip`, loop variable rebinding, list index == length, negative index, a list resized in the loop), `speed3b_trips` (accumulators, nested counted loops, bounds that are too big and still raise), `speed3b_rec_depth` (depth 19990 .. 20001, 1e11, tail frames at 19000 below a recursion, a guard that is not a bound, a parameter that is assigned, checked equal to the VM under `YMM_MAX_DEPTH` 100, 150, 1000, 50000, 5000000), `speed3b_reserve`, `speed3b_versioned`.
+
+### Checks on the final binary
+
+`scripts/checks_for_change.sh cdbcb5a9`: fuzz (plain, classes, errors, dicts, tuples), strict_native_all and the corpus clean except the usual skips; `tests/run.sh` 331 passed 0 failed; `strict_examples_check.py --all` 3870 rows, 0 verification failures (ALL = strict 2463, native 2245, unchanged: no manifest change); `strict_sanitize.py tests/strict/native` clean 791. A stale `build/transpile_check/cache` of an earlier build gave 10 bogus link errors (`deepCopy`) once; deleting it fixed them.
+
+### For the owner
+
+* Found, not mine, not fixed: assigning a too big value to a by-value **parameter** (`n = n * 2` with `n: int`) says "Type mismatch for 'n': expected int(), got bigint()" natively, the VM says "Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)".
+* The counter rule leans on "2**58 increments is years". If you want it stricter, shrink the 8 and 2**32 in `strict_range.hpp` (`cx` users) and the bound `CNT`.
+* `--int-overflow=raise` message wording is mine; say if it should read like the fixed-width one.
+* Unrolling is on for every counted loop (4x); `YS_NO_PROOFS=1` turns it off.
