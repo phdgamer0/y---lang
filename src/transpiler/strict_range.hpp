@@ -78,7 +78,7 @@ public:
 		for (const ParamSpec &p : params) {
 			if (p.isVariadic || p.isKwargs || p.mode == CopyMode::REF || !p.sty) continue;
 			if (p.sty->k == TK::Int && !bad.count(p.name)) e.v[p.name] = Iv();
-			if (p.sty->k == TK::List && !userCalls && stable(p.name)) e.len[p.name] = mk(0, MAXLEN);
+			if (p.sty->k == TK::List && trusted(p.name)) e.len[p.name] = mk(0, MAXLEN);
 		}
 		record = true;
 		block(body, e);
@@ -163,6 +163,7 @@ private:
 	std::vector<Ctx> ctxs;
 
 	bool stable(const std::string &n) const { return !unstableList.count(n) && !bad.count(n); }
+	bool trusted(const std::string &n) const { return stable(n) && localLists.count(n) > 0; } // a list nothing can resize behind this function's back
 	static bool isIntT(const SType *t) { return t && t->k == TK::Int; }
 	static bool isCallNamed(Expr *e, const char *n) { return e && e->type == ExprType::CALL && !static_cast<CallExpr *>(e)->callee && static_cast<CallExpr *>(e)->name == n; }
 	static bool isReadOnlyBuiltin(Expr *e) { // built-in functions that only read a list they are given
@@ -287,6 +288,7 @@ private:
 				return;
 			}
 			case ExprType::INC_DEC: markIn(static_cast<IncDecExpr *>(e)->expr); return;
+			case ExprType::COMPREHENSION: sw::visit(e, [&](Expr *y) { if (isSelf(y)) recBad = true; }); break;
 			case ExprType::CALL: case ExprType::METHOD_CALL: {
 				if (e->type == ExprType::CALL && isSelf(e)) selfShape(static_cast<CallExpr *>(e), params);
 				const std::vector<Expr *> &args = e->type == ExprType::CALL ? static_cast<CallExpr *>(e)->args : static_cast<MethodCallExpr *>(e)->args;
@@ -389,7 +391,7 @@ private:
 		stmts(body);
 		auto isParam = [&](const std::string &n) { for (const ParamSpec &p : params) if (p.name == n) return true; return false; };
 		for (auto &kv : listDecls) if (kv.second == 1 && decls[kv.first] == 1 && !isParam(kv.first)) localLists.insert(kv.first);
-		for (const ParamSpec &p : params) if (p.sty && p.sty->k == TK::List && !decls.count(p.name)) localLists.insert(p.name);
+		for (const ParamSpec &p : params) if (p.sty && p.sty->k == TK::List && !decls.count(p.name) && !userCalls) localLists.insert(p.name);
 		for (auto &kv : mods) { // constants: declared once, never changed, initialised by a constant
 			const std::string &n = kv.first;
 			if (bad.count(n) || otherMod.count(n) || decls[n] != 1 || kv.second.size() != 1 || !kv.second[0].reset || isParam(n)) continue;
@@ -485,7 +487,8 @@ private:
 			}
 			if (isLen(x)) {
 				Expr *a = c->args[0];
-				if (a->type == ExprType::VAR) { auto it = e.len.find(static_cast<VarExpr *>(a)->name); if (it != e.len.end() && stable(static_cast<VarExpr *>(a)->name)) return it->second; }
+				if (!a->sty || !(a->sty->k == TK::List || a->sty->k == TK::Str || a->sty->k == TK::Set || a->sty->k == TK::Dict || a->sty->k == TK::Tuple || a->sty->k == TK::Bytes)) return Iv(); // a class may define its own length
+				if (a->type == ExprType::VAR) { auto it = e.len.find(static_cast<VarExpr *>(a)->name); if (it != e.len.end() && trusted(static_cast<VarExpr *>(a)->name) && (a->sty && (a->sty->k == TK::List))) return it->second; }
 				return mk(0, MAXLEN);
 			}
 			return Iv();
@@ -497,13 +500,13 @@ private:
 			if (ix->base->type == ExprType::VAR && ix->index->type != ExprType::SLICE && ix->index->type != ExprType::RANGE && ix->base->sty && ix->base->sty->k == TK::List && isIntT(ix->index->sty)) {
 				const std::string &ln = static_cast<VarExpr *>(ix->base)->name;
 				bool ok = false;
-				if (stable(ln) && i.lo >= 0) {
+				if (trusted(ln) && i.lo >= 0) {
 					auto it = e.len.find(ln);
 					if (it != e.len.end() && i.hi < it->second.lo) ok = true;
 					if (!ok && ix->index->type == ExprType::VAR) { auto b = e.below.find(static_cast<VarExpr *>(ix->index)->name); if (b != e.below.end() && b->second == ln) ok = true; }
 				}
 				if (ok && record) F.inb.insert(ix);
-				if (!ok && record && stable(ln) && localLists.count(ln) && ix->index->type == ExprType::VAR) F.cand[ix] = {ln, static_cast<VarExpr *>(ix->index)->name};
+				if (!ok && record && trusted(ln) && ix->index->type == ExprType::VAR) F.cand[ix] = {ln, static_cast<VarExpr *>(ix->index)->name};
 			}
 			return Iv();
 		}
@@ -581,7 +584,7 @@ private:
 			Expr *a = static_cast<CallExpr *>(other)->args[0];
 			if (a->type != ExprType::VAR) return;
 			const std::string &ln = static_cast<VarExpr *>(a)->name, &vn = static_cast<VarExpr *>(v)->name;
-			if (stable(ln) && !bad.count(vn)) e.below[vn] = ln;
+			if (trusted(ln) && !bad.count(vn)) e.below[vn] = ln;
 		};
 		lt(b->left, b->right, op);
 		lt(b->right, b->left, flip(op));
@@ -892,7 +895,7 @@ private:
 			lv = clip(lv);
 			if (is.lo == is.hi && is.lo > 0 && !incl && ia.lo >= 0 && isLen(b) && static_cast<CallExpr *>(b)->args[0]->type == ExprType::VAR) {
 				const std::string &ln = static_cast<VarExpr *>(static_cast<CallExpr *>(b)->args[0])->name;
-				if (stable(ln)) belowList = ln;
+				if (trusted(ln)) belowList = ln;
 			}
 		} else for (Expr *c : f->collections) ev(c, e);
 		W T = INF; // the most turns of this loop
