@@ -5580,9 +5580,18 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		if (e.k == K::I && e.big && e.ft && e.ftc == e.c) return e.ft;
 		return nullptr;
 	}
+	// the value of a decimal literal leaf such as `3LL` (0 when the leaf is anything else)
+	static long long litVal(const std::string &l) {
+		if (l.size() < 3 || l.size() > 12 || l.compare(l.size() - 2, 2, "LL") != 0 || l[0] < '1' || l[0] > '9') return 0;
+		for (size_t i = 0; i + 2 < l.size(); i++) if (l[i] < '0' || l[i] > '9') return 0;
+		return std::stoll(l.substr(0, l.size() - 2));
+	}
 	std::shared_ptr<FT> ftBind(const FT &f, std::string &pre) { // every leaf into a temporary, left to right
 		auto r = std::make_shared<FT>(f);
-		if (!f.op) { std::string n = tmp(); pre += "long long " + n + " = " + f.leaf + "; "; r->leaf = n; return r; }
+		if (!f.op) {
+			if (litVal(f.leaf)) return r; // a literal stays visible to ftFast (A5, A6)
+			std::string n = tmp(); pre += "long long " + n + " = " + f.leaf + "; "; r->leaf = n; return r;
+		}
 		r->a = ftBind(*f.a, pre);
 		r->b = ftBind(*f.b, pre);
 		return r;
@@ -5599,6 +5608,14 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 	}
 	std::string ftFast(const FT &f) {
 		if (!f.op) return f.leaf;
+		if ((f.op == '%' || f.op == '/') && !f.b->op && litVal(f.b->leaf)) // floor % and // by a positive literal: no zero / -1 case, no overflow (A5)
+			return std::string(f.op == '%' ? "ys::modc<" : "ys::fdivc<") + f.b->leaf + ">(" + ftFast(*f.a) + ")";
+		if (f.op == '*') { // a literal factor in 2..2**31: one range compare instead of imul + jo (A6)
+			const FT *x = nullptr; long long c = 0;
+			if (!f.b->op && (c = litVal(f.b->leaf)) >= 2 && c <= (1LL << 31)) x = f.a.get();
+			else if (!f.a->op && (c = litVal(f.a->leaf)) >= 2 && c <= (1LL << 31)) x = f.b.get();
+			if (x) return "ys::mulc<" + std::to_string(c) + "LL>(" + ftFast(*x) + ", _ovf)";
+		}
 		const char *fn = f.op == '+' ? "ys::addo" : f.op == '-' ? "ys::subo" : f.op == '*' ? "ys::mulo" : f.op == '%' ? "ys::modo" : "ys::fdivo";
 		return std::string(fn) + "(" + ftFast(*f.a) + ", " + ftFast(*f.b) + ", _ovf)";
 	}

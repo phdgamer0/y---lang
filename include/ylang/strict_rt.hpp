@@ -280,6 +280,22 @@ inline I mul(I a, I b) {
 }
 // native-int fast path of an int expression of native operands (docs/longtail.md, native speed 2): the result in 64 bits; `o` is set when the exact result is not one
 // (an overflow, a zero or -1 divisor), and the caller then evaluates the expression with the generic I operators instead
+// A5: floor `%` and `//` by a positive literal C: a power of two is a mask / shift (both floor for every sign), another C gets the one-instruction sign fix-up
+constexpr int log2c(i64 c) { int k = 0; while ((c >> k) > 1) ++k; return k; }
+template <i64 C> inline i64 modc(i64 a) {
+	if constexpr ((C & (C - 1)) == 0) return a & (C - 1);
+	else { i64 r = a % C; return r < 0 ? r + C : r; }
+}
+template <i64 C> inline i64 fdivc(i64 a) {
+	if constexpr ((C & (C - 1)) == 0) { return a >> log2c(C); }
+	else { i64 q = a / C; return q - ((a % C) >> 63 & 1); }
+}
+// A6: `C * x` cannot overflow exactly when x is in [-K, K], K = INT64_MAX / C: one unsigned range compare; outside it the flag sends the expression to the generic path
+template <i64 C> inline i64 mulc(i64 x, bool &o) {
+	constexpr i64 K = INT64_MAX / C;
+	if (__builtin_expect((unsigned long long)x + (unsigned long long)K > 2ull * (unsigned long long)K, 0)) { o = true; return 0; }
+	return x * C;
+}
 inline i64 addo(i64 a, i64 b, bool &o) { i64 r; if (__builtin_expect(__builtin_add_overflow(a, b, &r), 0)) o = true; return r; }
 inline i64 subo(i64 a, i64 b, bool &o) { i64 r; if (__builtin_expect(__builtin_sub_overflow(a, b, &r), 0)) o = true; return r; }
 inline i64 mulo(i64 a, i64 b, bool &o) { i64 r; if (__builtin_expect(__builtin_mul_overflow(a, b, &r), 0)) o = true; return r; }
