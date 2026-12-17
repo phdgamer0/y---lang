@@ -74,6 +74,7 @@ struct TestInfo {
 	bool neg = false;							// the branch that runs when the test is FALSE is the positive one for `x is not T`
 	std::function<bool(TypeP)> pick; // does this union member pass the test
 	std::function<bool(TypeP)> keepNo; // members that can still be there when the test fails (default: those that do not pass)
+	std::string cls;						  // a class test (`x is Shape`): the class; `if o is Shape as s:` types s as Shape when o is an `object()`
 };
 struct NarrowRec { // a narrowing that was applied to a plain name: checked when the function is done
 	std::string name;

@@ -79,6 +79,8 @@ TypeP StrictTc::resolveSpec(const TypeSpec *s, ValueType base, bool havePlain, i
 			return tInvalid();
 		if (TypeP p = plain(base))
 			return p;
+		if (base == ValueType::INSTANCE)
+			return tClass("object"); // `object()`: any class instance (members need `is C as v` first)
 		if (base == ValueType::FUNCTION) {
 			err("no-signature", "the type of " + what + " is a bare 'function': it has no signature", line, col, "", "function")
 				.helps.push_back("write the signature: `function[(int) -> int]`");
@@ -1116,6 +1118,8 @@ void StrictTc::checkLet(LetStmt *l) {
 			checkAgainst(l->value, declared, "initialise '" + nm + "'");
 	} else if (vt && l->asNarrow) {
 		t = asTest ? narrowedBy(vt, *asTest, true) : vt; // `if v is int as n:` n has the narrowed type (a union stays a union)
+		if (asTest && !asTest->neg && !asTest->cls.empty() && vt->k == TK::Class && vt->name == "object" && !findClass("object"))
+			t = tClass(asTest->cls); // `if o is Shape as s:` on an `object()`: the only way to its members
 	} else if (vt) {
 		t = vt;
 		if (t->k == TK::None) {

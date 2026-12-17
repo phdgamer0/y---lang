@@ -150,7 +150,7 @@ K kindOf(TypeP t) {
 	case TK::Bool: return K::B;
 	case TK::Str: return K::S;
 	case TK::None: return K::N;
-	case TK::Class: return t->name == "file" || t->name == "serial" ? K::RG : classOfType(t) ? K::O : builtinErrType(t->name) ? K::ER : K::X; // LT1: a built-in error held as a value (ys::Error) // S22: a FileStream handle is the VM's own FileObject held as a ys::V, like a range value
+	case TK::Class: return t->name == "file" || t->name == "serial" ? K::RG : t->name == "object" || classOfType(t) ? K::O : builtinErrType(t->name) ? K::ER : K::X; // LT1: a built-in error held as a value (ys::Error) // S22: a FileStream handle is the VM's own FileObject held as a ys::V, like a range value
 	case TK::Union: if (strictFloatBeforeInt() && hasMember(t, TK::Int) && hasMember(t, TK::Float)) return K::X; // the VM stores an int as a float there (written order, S17)
 		return classOfType(t) ? K::O : optInner(t) ? K::P : isNumUnion(t) ? K::NM : (isScalarUnion(t) || isClassUnion(t)) ? K::U : K::X;
 	case TK::Enum: { auto it = gEnumKind.find(t->name); return it == gEnumKind.end() ? K::X : it->second; }
@@ -246,7 +246,7 @@ std::string cppT(TypeP t) {
 		}
 		return r + ")>";
 	}
-	case K::O: return "ys::op<C_" + classOfType(t)->name + ">";
+	case K::O: return t && t->k == TK::Class && t->name == "object" ? "ys::op<ys::Obj>" : "ys::op<C_" + classOfType(t)->name + ">"; // `object()`: any instance, held as the common base handle
 	case K::LO: return "std::vector<ys::op<C_" + classOfType(t->args[0])->name + ">>";
 	case K::I: return bigT(t) ? "ys::Num" : "long long"; // a bigint element of a list is held as ys::Num (an I with a copy, never a float)
 	case K::F: return "double";
@@ -3605,6 +3605,10 @@ public:
 			lval = src->type == ExprType::VAR;
 		} else unsup("`as` binding of this kind of value", l->line, l->col);
 		bool constRef = l->isConst;
+		} else if (L.k == K::O && nk == K::O && st->k == TK::Class && st->name == "object" && nt->k == TK::Class && gUserClasses.count(nt->name)) { // `o is C as v` on an `object()`: the handle of the class
+			if (isRef) unsup("`as @n` of an `object()`", l->line, l->col);
+			get = "ys::downcast<C_" + nt->name + ">(" + L.c + ")";
+			lval = false;
 		if (isRef) {
 			if (!lval || L.k == K::NM) unsup("`as @n` of this value", l->line, l->col);
 			VarInfo &vi = declare(l->name, nk, false, l->line, l->col, nt);
@@ -6135,6 +6139,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 	case ExprType::RANGE: { // S21: `a..b`, `a...b`, `a..b..s` as a value (a for-loop header is handled by the loop)
 		auto *r = static_cast<RangeExpr *>(e);
 		if (kindOf(e->sty) != K::RG) unsup("range of this type", e->line, e->col);
+		if (g->object->sty && g->object->sty->k == TK::Class && g->object->sty->name == "object") unsup("member ." + g->name + " of an `object()` read without narrowing (needs `if o is C as v:`)", e->line, e->col);
 		auto part = [&](Expr *x, const char *dflt) {
 			if (!x) return std::string(dflt);
 			Em v = ex(x);

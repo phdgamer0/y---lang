@@ -1348,6 +1348,7 @@ template <class T> inline T *nn_get(const op<T> &p, const char *name, int line, 
 template <class T> inline T *nn_call(const op<T> &p, const char *name, int line, int col) { if (__builtin_expect(!p, 0)) raise_none_call(name, line, col); return p.get(); }
 template <class T> inline T *nn_set(const op<T> &p, int line, int col) { if (__builtin_expect(!p, 0)) raise_none_set(line, col); return p.get(); }
 template <class T> inline std::string typeof_o(const op<T> &p) { return p ? "instance" : "None"; }
+template <class T, class U> inline op<T> downcast(const op<U> &p) { return op<T>(dynamic_cast<T *>(p.get())); } // `o is C as v` on an `object()` (after the `is` test)
 template <class T, class U> inline bool is_a(const op<U> &p) { return p && dynamic_cast<const T *>(p.get()) != nullptr; }
 
 // ---------------------------------------------------------------------------------------------------- dicts (docs/strict-mode-log-s7.md)
