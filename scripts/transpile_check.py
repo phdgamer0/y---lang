@@ -17,7 +17,7 @@ Exit status: 0, or with --strict 1 if any counted program is not `pass`.
 Backend: a `#mode=strict` program is built either by the native backend (src/transpiler/strict_emit.cpp, the C++ includes strict_rt.hpp: `new`)
 or by the old one (`old`, a silent fallback). The report counts both; --native turns a strict program on the old backend into `unsupported`.
 """
-import glob, signal, argparse, collections, concurrent.futures as cf, hashlib, json, os, re, shutil, subprocess, sys, tempfile, threading, time
+import glob, itertools, signal, argparse, collections, concurrent.futures as cf, hashlib, json, os, re, shutil, subprocess, sys, tempfile, threading, time
 
 TIMEOUT = int(os.environ.get("YMM_CHECK_TIMEOUT", "10"))
 CLASSES = ["pass", "unsupported", "cpp_error", "runtime_diff", "native_crash", "timeout", "vm_skip", "by_nature"]
@@ -74,7 +74,7 @@ class Env:
         hh.update(" ".join(self.flags).encode())
         self.hdr_hash = hh.hexdigest()[:16]
         self.pch_dir = os.path.join(self.scratch, "pch", self.hdr_hash)
-        self.tmp = os.path.join(self.scratch, "tmp")  # c++ temp files: /tmp may be a small tmpfs
+        self.tmp = os.environ.get("YMM_CHECK_TMP") or tempfile.gettempdir()  # c++ temp files: RAM; the HDD stalled under 12 jobs
         # run folders hold a few small files each and are made three times per program: on the system temp dir (a RAM
         # disk here) they cost no disk I/O; $YMM_CHECK_RUN overrides
         self.run_dir = os.environ.get("YMM_CHECK_RUN") or os.path.join(tempfile.gettempdir(), "ymm_check_run_%d" % os.getuid())
@@ -89,16 +89,19 @@ class Env:
         os.makedirs(self.pch_dir, exist_ok=True)
         with open(os.path.join(self.pch_dir, "pch.hpp"), "w") as f:
             f.write('#include "ylang/transpiler_runtime.hpp"\n')
-        r = subprocess.run(["c++"] + self.flags + ["-x", "c++-header", os.path.join(self.pch_dir, "pch.hpp"), "-o", gch + ".tmp"],
+        tmp = "%s.%d.tmp" % (gch, os.getpid())  # two checks at once (scripts/checks_for_change.sh) may build it together
+        r = subprocess.run(["c++"] + self.flags + ["-x", "c++-header", os.path.join(self.pch_dir, "pch.hpp"), "-o", tmp],
                            capture_output=True, text=True)
         if r.returncode:
             sys.exit("cannot build the precompiled header:\n" + r.stderr[:2000])
-        os.replace(gch + ".tmp", gch)
+        os.replace(tmp, gch)
 
 
-def sandbox(env, src_dir):
-    """Fresh cwd for one run: files of the program's folder copied, sub-folders and big files linked."""
-    d = tempfile.mkdtemp(dir=env.run_dir)
+TEMPLATES, TEMPLATE_LOCK = {}, threading.Lock()
+
+
+def fill_sandbox(d, src_dir):
+    """files of the program's folder copied, sub-folders and big files linked"""
     for name in os.listdir(src_dir):
         s = os.path.join(src_dir, name)
         try:
@@ -108,28 +111,77 @@ def sandbox(env, src_dir):
                 os.symlink(s, os.path.join(d, name))
         except OSError:
             pass
+
+
+def sandbox(env, src_dir):
+    """Fresh cwd for one run. A folder of 300 files was copied file by file under the GIL three times per program
+    (1.7 million copies for strict_native_all); now each folder is filled once as a template and copied by one `cp -a`."""
+    d = tempfile.mkdtemp(dir=env.run_dir)
+    with TEMPLATE_LOCK:
+        t = TEMPLATES.get(src_dir)
+        if t is None:
+            t = tempfile.mkdtemp(dir=env.run_dir, prefix="tpl_")
+            fill_sandbox(t, src_dir)
+            TEMPLATES[src_dir] = t
+    if subprocess.run(["cp", "-a", t + "/.", d], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode:
+        fill_sandbox(d, src_dir)  # no usable cp: the slow way
     return d
 
 
-def run(cmd, cwd, timeout=TIMEOUT):
-    """-> (rc or None on timeout, stdout, stderr). Output goes through files so endless printers cannot eat memory."""
-    with tempfile.TemporaryFile() as o, tempfile.TemporaryFile() as e, SLOTS:
-        p = subprocess.Popen(cmd, cwd=cwd, stdin=subprocess.DEVNULL, stdout=o, stderr=e, start_new_session=True)
+OUTPUT_CAP = 64 << 20  # an endless printer is stopped here: scanning gigabytes of output held a job slot for minutes
+CAPPED = -1000  # rc of a program stopped by OUTPUT_CAP
+
+
+LIVE = set()  # process groups of running programs: killed when this script is stopped, or an endless printer outlives it
+
+
+def stop_children(sig, _frame):
+    for g in list(LIVE):
         try:
-            rc = p.wait(timeout=timeout)
+            os.killpg(g, 9)
+        except OSError:
+            pass
+    os._exit(128 + sig)  # not sys.exit: the pool threads would keep starting programs
+
+
+def wait_capped(p, timeout, *outs):
+    """-> rc, None on timeout, CAPPED when the output passed OUTPUT_CAP. The process group is killed in both cases."""
+    end = time.time() + timeout
+    LIVE.add(p.pid)
+    try:
+        return wait_capped_(p, end, outs)
+    finally:
+        LIVE.discard(p.pid)
+
+
+def wait_capped_(p, end, outs):
+    while True:
+        try:
+            return p.wait(timeout=min(0.25, max(end - time.time(), 0.01)))
         except subprocess.TimeoutExpired:
+            pass
+        capped = any(os.fstat(f.fileno()).st_size > OUTPUT_CAP for f in outs)
+        if capped or time.time() >= end:
             try:
                 os.killpg(p.pid, 9)
             except OSError:
                 pass
             p.wait()
-            rc = None
+            return CAPPED if capped else None
+
+
+def run(cmd, cwd, timeout=None):
+    """-> (rc or None on timeout, stdout, stderr). Output goes through files so endless printers cannot eat memory."""
+    timeout = timeout or TIMEOUT
+    with tempfile.TemporaryFile() as o, tempfile.TemporaryFile() as e, SLOTS:
+        p = subprocess.Popen(cmd, cwd=cwd, stdin=subprocess.DEVNULL, stdout=o, stderr=e, start_new_session=True)
+        rc = wait_capped(p, timeout, o, e)
         def rd(f):
             f.seek(0)
             head = f.read(4 << 20)
             if f.read(1):  # longer than 4 MB: keep the error headers too (a compile error comes after thousands of warnings)
                 f.seek(0)
-                for line in f:
+                for line in itertools.islice(f, 2_000_000):  # output is capped at OUTPUT_CAP, so this bound is only a guard
                     if re.match(rb"(\x1b\[[0-9;]*m)*(error\[|FATAL ERROR)", line):
                         head += b"\n" + line[:2000]
             return head.decode("utf-8", "replace")
@@ -403,10 +455,8 @@ def vm_text(env, name, sdir, cleanup):
     sb = sandbox(env, sdir); cleanup.append(sb)
     with tempfile.TemporaryFile() as o, SLOTS:
         p = subprocess.Popen([env.ymm, name], cwd=sb, stdin=subprocess.DEVNULL, stdout=o, stderr=subprocess.STDOUT, start_new_session=True)
-        try:
-            rc = p.wait(timeout=TIMEOUT)
-        except subprocess.TimeoutExpired:
-            os.killpg(p.pid, 9); p.wait()
+        rc = wait_capped(p, TIMEOUT, o)
+        if rc is None or rc == CAPPED:
             return None
         o.seek(0)
         return run_norm(o.read(4 << 20).decode("utf-8", "replace") + f"rc={rc}\n")
@@ -454,6 +504,9 @@ def check_expected(env, path, is_module):
             return rec
         sb3 = sandbox(env, sdir); cleanup.append(sb3)
         nrc, nout, nerr = run([bin_], sb3)
+        if nrc == CAPPED:
+            rec["class"], rec["reason"] = "runtime_diff", "native endless output"
+            return rec
         if nrc is None:
             rec["class"], rec["reason"] = "timeout", "native timeout"
             return rec
@@ -508,6 +561,8 @@ def check_one(env, path, is_module):
         t0 = time.time()
         vrc, vout, verr = run([env.ymm, name], sb)
         rec["vm_seconds"] = round(time.time() - t0, 2)
+        if vrc == CAPPED:
+            return skip(rec, "VM endless output")
         if vrc is None:
             rec["timed_out"] = True
             return skip(rec, "VM timeout")
@@ -538,6 +593,9 @@ def check_one(env, path, is_module):
             return rec
         sb3 = sandbox(env, sdir); cleanup.append(sb3)
         nrc, nout, nerr = run([bin_], sb3)
+        if nrc == CAPPED:
+            rec["class"], rec["reason"] = "runtime_diff", "native endless output (VM finished in %ss)" % rec["vm_seconds"]
+            return rec
         if nrc is None:
             rec["class"], rec["reason"] = "timeout", "native timeout (VM finished in %ss)" % rec["vm_seconds"]
             rec["timed_out"] = True
@@ -672,7 +730,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("paths", nargs="+")
     ap.add_argument("--ymm", required=True)
-    ap.add_argument("-j", type=int, default=4)
+    ap.add_argument("-j", type=int, default=int(os.environ.get("YMM_JOBS") or os.cpu_count() or 4))
     ap.add_argument("--scratch", default=None, help="default: $YMM_CHECK_SCRATCH, else <repo>/build/transpile_check")
     ap.add_argument("--json", default=None)
     ap.add_argument("--md", default=None)
@@ -682,6 +740,8 @@ def main():
     ap.add_argument("--expected", action="store_true", help="compare the native output with <name>.expected instead of running the VM (tests/transpile/run.sh)")
     ap.add_argument("--write-expected", action="store_true", help="write <name>.expected from the VM (tests/run.sh format) for every program")
     a = ap.parse_args()
+    signal.signal(signal.SIGTERM, stop_children)
+    signal.signal(signal.SIGINT, stop_children)
     env = Env(a.ymm, a.scratch or os.environ.get("YMM_CHECK_SCRATCH") or os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(a.ymm)))), "build", "transpile_check"))
     env.expected = "write" if a.write_expected else "check" if a.expected else None
     env.native = a.native
@@ -696,11 +756,16 @@ def main():
     with cf.ThreadPoolExecutor(min(a.j * max(a.batch, 1), 256)) as ex:  # threads waiting for a batch hold no process slot
         recs = list(ex.map(lambda p: check(env, p, p in mods), progs))
     # a timeout under load is not a result: run those programs again, one at a time
-    for i, r in enumerate(recs):
-        if r.get("timed_out"):
-            r2 = check(env, r["path"], False)
+    # in parallel again: the main load (compiles) is over by then, and a serial retry cost 60 s per endless program
+    again = [i for i, r in enumerate(recs) if r.get("timed_out")]
+    global TIMEOUT
+    TIMEOUT *= 3  # a short first limit keeps endless programs cheap; a slow program gets its full time here
+    with cf.ThreadPoolExecutor(max(a.j, 1)) as ex:
+        for i, r2 in zip(again, ex.map(lambda i: check(env, recs[i]["path"], False), again)):
             r2["retried"] = True
             recs[i] = r2
+    for t in TEMPLATES.values():
+        shutil.rmtree(t, ignore_errors=True)
     rep = report(recs, time.time() - t0)
     print(rep)
     if a.md:

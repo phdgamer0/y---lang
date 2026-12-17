@@ -11,11 +11,11 @@ cd "$here" || exit 1
 base=origin/feature-transpiler dry=0
 for a in "$@"; do [ "$a" = --dry-run ] && dry=1 || base=$a; done
 ymm=build/release/ymm
+jobs="${YMM_JOBS:-$(nproc)}"  # all cores by default; YMM_JOBS=4 on a shared machine
 # the book examples sit next to the main checkout; from a worktree `..` is .claude/worktrees, so go through the common git dir
 book="$(cd "$(git rev-parse --git-common-dir)/../.." && pwd)/ylang-book-work"
-# program sandboxes on the real disk: the default /tmp is a small RAM disk that a full run (12 jobs) can fill
-export YMM_CHECK_RUN="${YMM_CHECK_RUN:-$here/build/check_run}"
-mkdir -p "$YMM_CHECK_RUN"
+# program sandboxes stay on /tmp (RAM): on the HDD, 12 jobs of small-file churn stalled the machine on the ext4 journal
+# (2026-12-17). Output is capped per program (scripts/transpile_check.py OUTPUT_CAP), so the RAM disk cannot fill.
 changed=$( { git diff --name-only "$base"...HEAD; git diff --name-only HEAD; git ls-files --others --exclude-standard; } | sort -u)
 [ -n "$changed" ] || { echo "nothing changed since $base"; exit 0; }
 
@@ -36,21 +36,39 @@ done <<< "$changed"
 
 checks=()
 [ $vm = 1 ] && checks+=("bash tests/run.sh $ymm")
-[ $vm = 1 ] || [ $old = 1 ] && checks+=("bash tests/transpile/run.sh $ymm")
-[ $vm = 1 ] || [ $old = 1 ] || [ $checker = 1 ] || [ $native = 1 ] || [ $strict_tests = 1 ] && checks+=("bash tests/strict/run.sh $ymm" "bash tests/strict/native/run.sh $ymm")
-[ $vm = 1 ] || [ $checker = 1 ] && checks+=("nice python3 scripts/strict_examples_check.py -j 4 --all")
-[ $vm = 1 ] || [ $native = 1 ] && checks+=("nice python3 scripts/strict_native_all.py build/strict_native_all -j 4")
+# tests/run.sh runs tests/transpile and tests/strict itself: never both at once (they would share build paths)
+[ $vm = 0 ] && [ $old = 1 ] && checks+=("bash tests/transpile/run.sh $ymm")
+[ $vm = 0 ] && { [ $old = 1 ] || [ $checker = 1 ] || [ $native = 1 ] || [ $strict_tests = 1 ]; } && checks+=("bash tests/strict/run.sh $ymm")
+[ $vm = 1 ] || [ $old = 1 ] || [ $checker = 1 ] || [ $native = 1 ] || [ $strict_tests = 1 ] && checks+=("bash tests/strict/native/run.sh $ymm")
+[ $vm = 1 ] || [ $checker = 1 ] && checks+=("nice python3 scripts/strict_examples_check.py -j $jobs --all")
+[ $vm = 1 ] || [ $native = 1 ] && checks+=("nice python3 scripts/strict_native_all.py build/strict_native_all -j $jobs")
 # VM against strict native on generated programs (they found what the suites missed: set/dict copy order, 2026-12-12)
-[ $vm = 1 ] || [ $native = 1 ] && checks+=("rm -rf build/fuzz_check && for m in plain --classes --errors --dicts --tuples; do nice python3 scripts/strict_fuzz.py \$( [ \$m = plain ] || echo \$m ) --seed 4242 --count 60 --out build/fuzz_check/\${m#--} >/dev/null || exit 1; done && nice python3 scripts/transpile_check.py --ymm $ymm -j 4 --strict build/fuzz_check")
-[ $vm = 1 ] || [ $old = 1 ] && checks+=("nice python3 scripts/transpile_check.py --ymm $ymm -j 4 --json build/corpus.json \"example programs\" \"$book\"/examples/ch*")
+[ $vm = 1 ] || [ $native = 1 ] && checks+=("rm -rf build/fuzz_check && for m in plain --classes --errors --dicts --tuples; do nice python3 scripts/strict_fuzz.py \$( [ \$m = plain ] || echo \$m ) --seed 4242 --count 60 --out build/fuzz_check/\${m#--} >/dev/null || exit 1; done && nice python3 scripts/transpile_check.py --ymm $ymm -j $jobs --strict build/fuzz_check")
+[ $vm = 1 ] || [ $old = 1 ] && checks+=("nice python3 scripts/transpile_check.py --ymm $ymm -j $jobs --json build/corpus.json \"example programs\" \"$book\"/examples/ch*")
 
 echo "changed since $base: $(echo "$changed" | wc -l) files (vm=$vm old-transpiler=$old checker=$checker native=$native strict-tests=$strict_tests)"
 [ ${#checks[@]} = 0 ] && { echo "no program output can change: no checks needed"; exit 0; }
+if [ $dry = 1 ]; then printf '== %s\n' "${checks[@]}"; exit 0; fi
+# two lanes, half the cores each: the corpus (the longest) alone, the other checks one after another.
+# All at once with every check on all cores overloaded the machine (load 800, 2026-12-17).
+logs="$here/build/tmp/checks_for_change"; rm -rf "$logs"; mkdir -p "$logs"
+half=$(( jobs / 2 > 0 ? jobs / 2 : 1 ))
+lane() { # indexes of the checks to run in order
+	for i in "$@"; do
+		YMM_JOBS=$half YMM_TEST_JOBS=$half bash -c "${checks[$i]//-j $jobs/-j $half}" > "$logs/$i.log" 2>&1
+		echo $? > "$logs/$i.rc"
+	done
+}
+corpus=() rest=()
+for i in "${!checks[@]}"; do case "${checks[$i]}" in *corpus.json*) corpus+=($i) ;; *) rest+=($i) ;; esac; done
+lane "${corpus[@]}" & p1=$!
+lane "${rest[@]}" & p2=$!
+trap 'kill $p1 $p2 2>/dev/null; exit 130' INT TERM
+wait
 fail=0
-for c in "${checks[@]}"; do
-	echo "== $c"
-	[ $dry = 1 ] && continue
-	eval "$c" 2>&1 | tail -4
-	[ "${PIPESTATUS[0]}" = 0 ] || { echo "FAILED: $c"; fail=1; }
+for i in "${!checks[@]}"; do
+	echo "== ${checks[$i]}"
+	tail -4 "$logs/$i.log"
+	[ "$(cat "$logs/$i.rc" 2>/dev/null)" = 0 ] || { echo "FAILED: ${checks[$i]} (log: $logs/$i.log)"; fail=1; }
 done
 exit $fail

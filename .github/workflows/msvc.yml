@@ -6,6 +6,11 @@ on:
   pull_request:
   workflow_dispatch:
 
+# a newer push to the same branch makes the older run useless: stop it and free the runners
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   msvc:
     # Visual Studio's cl.exe (the msys2 job above uses GCC). The native backends (`ymm -t`, strict native) emit GCC C++
@@ -19,9 +24,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ilammy/msvc-dev-cmd@v1
+      - name: Compiler cache
+        # sccache understands cl.exe (ccache does not reliably); the build was 10 of the job's 19 minutes
+        uses: mozilla-actions/sccache-action@v0.0.9
       - name: Configure
-        run: cmake -S . -B b -GNinja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl -DYLANG_LTO=OFF
+        env:
+          SCCACHE_GHA_ENABLED: "true"
+        run: cmake -S . -B b -GNinja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache -DYLANG_LTO=OFF
       - name: Build ymm
+        env:
+          SCCACHE_GHA_ENABLED: "true"
         run: cmake --build b --target ymm --parallel 4 -- -k 0
       - name: Smoke test
         run: |

@@ -6,6 +6,11 @@ on:
   pull_request:
   workflow_dispatch:
 
+# a newer push to the same branch makes the older run useless: stop it and free the runners
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   ymm:
     name: ymm on ${{ matrix.name }}
@@ -32,7 +37,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y g++ cmake ninja-build libx11-dev libxtst-dev zlib1g-dev libzstd-dev
       - name: Deps (Fedora)
         if: matrix.name == 'fedora'
-        run: dnf install -y gcc-c++ cmake ninja-build git libX11-devel libXtst-devel diffutils
+        run: dnf install -y gcc-c++ cmake ninja-build git libX11-devel libXtst-devel diffutils ccache
       - name: Deps (macOS)
         if: matrix.name == 'macos'
         run: |
@@ -46,11 +51,18 @@ jobs:
           msystem: UCRT64
           install: >-
             mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja
-            git diffutils python
+            git diffutils python mingw-w64-ucrt-x86_64-ccache
+
+      - name: Compiler cache
+        # only the files a push changed are compiled again; the cache key moves on with every run, restore takes the newest
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: ymm-${{ matrix.name }}
+          max-size: 500M
 
       - name: Configure (fresh clone)
         # Windows: no LTO, each native test links the static core library and LTO makes that link take minutes
-        run: cmake -S . -B b -GNinja -DCMAKE_BUILD_TYPE=Release ${{ matrix.name == 'windows-msys2' && '-DYLANG_LTO=OFF' || '' }}
+        run: cmake -S . -B b -GNinja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache ${{ matrix.name == 'windows-msys2' && '-DYLANG_LTO=OFF' || '' }}
 
       - name: Build ymm
         run: cmake --build b --target ymm --parallel 4 -- -k 0

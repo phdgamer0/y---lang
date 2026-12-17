@@ -218,50 +218,23 @@ if [ $update = 0 ]; then
 fi
 
 # transpiler: every program of tests/transpile is emitted, built natively and must print its .expected text (tests/transpile/run.sh, about 45 s on 12 cores)
-if [ $update = 0 ] && [ -z "${YMM_NO_TRANSPILE:-}" ] && command -v python3 >/dev/null && command -v c++ >/dev/null; then
-	if tc_out="$(bash "$here/transpile/run.sh" "$ymm" 2>&1)"; then
-		pass=$((pass + 1))
-	else
-		echo "FAIL transpile check:"; echo "$tc_out" | tail -15; fail=$((fail + 1))
-	fi
-fi
-
-# strict mode (#mode=strict): pragma, checks, same diagnostics from ymm / -c / --emit-cpp / -t, same output without the pragma (tests/strict/run.sh)
 if [ $update = 0 ]; then
-	if strict_out="$(bash "$here/strict/run.sh" "$ymm" 2>&1)"; then
-		pass=$((pass + 1))
-	else
-		echo "FAIL strict mode:"; echo "$strict_out" | tail -15; fail=$((fail + 1))
-	fi
+	# the sub-suites at once: each one alone leaves cores idle in its serial parts (CI time was mostly these, one after another)
+	subs=()
+	[ -z "${YMM_NO_TRANSPILE:-}" ] && command -v python3 >/dev/null && command -v c++ >/dev/null && subs+=("transpile check|$here/transpile/run.sh")
+	subs+=("strict mode|$here/strict/run.sh" "depth limit|$here/depth_limit.sh" "rulings2_shell|$here/rulings2_shell.sh" "example programs|$here/../example programs/run_examples.sh")
+	for i in "${!subs[@]}"; do
+		( bash "${subs[$i]#*|}" "$ymm" > "$work/sub$i.log" 2>&1; echo $? > "$work/sub$i.rc" ) &
+	done
+	wait
+	for i in "${!subs[@]}"; do
+		if [ "$(cat "$work/sub$i.rc" 2>/dev/null)" = 0 ]; then
+			pass=$((pass + 1))
+		else
+			echo "FAIL ${subs[$i]%%|*}:"; grep -v '^ok' "$work/sub$i.log" | tail -15; fail=$((fail + 1))
+		fi
+	done
 fi
-
-# the call depth limit (--max-depth, ymm.json, YMM_MAX_DEPTH); NATIVE=1 tests/depth_limit.sh also checks the native backends
-if [ $update = 0 ]; then
-	if depth_out="$(bash "$here/depth_limit.sh" "$ymm" 2>&1)"; then
-		pass=$((pass + 1))
-	else
-		echo "FAIL depth limit:"; echo "$depth_out" | tail -15; fail=$((fail + 1))
-	fi
-fi
-
-# rulings of 2026-12-14 that need a command line or separate streams (System.Args, input, warnings on stderr)
-if [ $update = 0 ]; then
-	if r2_out="$(bash "$here/rulings2_shell.sh" "$ymm" 2>&1)"; then
-		pass=$((pass + 1))
-	else
-		echo "FAIL rulings2_shell:"; echo "$r2_out" | grep -v '^ok' | tail -15; fail=$((fail + 1))
-	fi
-fi
-
-# the example programs: each one exits 0, prints no warnings and matches its .expected file
-if [ $update = 0 ]; then
-	if examples_out="$(bash "$here/../example programs/run_examples.sh" "$ymm" 2>&1)"; then
-		pass=$((pass + 1))
-	else
-		echo "FAIL example programs:"; echo "$examples_out" | head -10; fail=$((fail + 1))
-	fi
-fi
-
 [ $update = 1 ] && echo "updated expected output for $pass tests"
 echo "$pass passed, $fail failed"
 [ $fail = 0 ]
