@@ -470,3 +470,8 @@ Manifest (strict / native / failed): 2,465 / 2,224 / 185 -> 2,465 / 2,240 / 178 
 * `tuple[T, ...]` as a variable: a kind for it that is not the variadic-parameter type (`K::RG` over `ys::V` works for printing, `length`, `typeof`; indexing / iteration / `==` would go through the VM's own tuple); `tuple(list)` and the `Random` results then follow.
 * `class[T]`: a class-id value (`ys::ClassId`: name, `isa`, a factory), `is kind`, calls, `D.__super__`.
 * `object()` parameters: see item 2.
+
+## Added at the owner's request: fixed-width unions, one refusal message
+
+* **Unions of fixed-width kinds** (`uint8 | uint16`, `int32 | float32`, with or without `None`; `isFxUnion`): held as the VM's own value (`ys::V`, `K::RG`, like `T | bigint`). A store goes through the VM's own `enforceType` (`ys::enforce_spec(value, "uint8 | uint16", line, col)`; a plain number literal is passed as the plain number, because the checker types the literal as one member); `uint16(a)` of such a value, operators (`ys::binop`), `typeof` and printing are the VM's. Limit: the checker keeps no written order, so the spec lists integer kinds ascending, then floats (`float32 | int32` written float first stores an int as int32, the VM as float32). The checker accepts no `+` between the members (`uint8 + uint16`), only after a conversion. Test `fx_union` (output equals the VM), also ASan clean. No corpus row moved (the manifest is unchanged by it).
+* **`ymm -t` on a strict program the strict backend refuses** says so once, at the position of the strict reason (`this strict program (the strict native backend refuses it: magic method __to_int__)`), not once per fixed-width / bytes mention with the old-backend wording. Test: `tests/transpile/driver_paths.sh` ("strict refusal once").
