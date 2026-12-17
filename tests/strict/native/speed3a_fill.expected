@@ -80,38 +80,36 @@ warning[W0044 never-changed]: 's' is never changed
 19 ~    let const s: list[str] = ["ab"] * 3
 
 warning[W0044 never-changed]: 'k' is never changed
-  --> speed3a_fill.Y:35:8
+  --> speed3a_fill.Y:29:8
    |
-35 |    let k: int = 1000001
+29 |    let k: int = 1000001
    |        ^ only read
    = help: a variable that is only read can be `let const k = ...`; the compiler then refuses a later write
    = suggestion: make it const: `let const k`
-35 ~    let const k: int = 1000001
+29 ~    let const k: int = 1000001
+
+warning[W0044 never-changed]: 'big' is never changed
+  --> speed3a_fill.Y:31:11
+   |
+31 |       let big: str = "x" * k
+   |           ^^^ only read
+   = help: a variable that is only read can be `let const big = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const big`
+31 ~       let const big: str = "x" * k
 
 warning[W0044 never-changed]: 'big' is never changed
   --> speed3a_fill.Y:37:11
    |
-37 |       let big: str = "x" * k
+37 |       let big: list[int] = [0] * k
    |           ^^^ only read
    = help: a variable that is only read can be `let const big = ...`; the compiler then refuses a later write
    = suggestion: make it const: `let const big`
-37 ~       let const big: str = "x" * k
-
-warning[W0044 never-changed]: 'big' is never changed
-  --> speed3a_fill.Y:43:11
-   |
-43 |       let big: list[int] = [0] * k
-   |           ^^^ only read
-   = help: a variable that is only read can be `let const big = ...`; the compiler then refuses a later write
-   = suggestion: make it const: `let const big`
-43 ~       let const big: list[int] = [0] * k
+37 ~       let const big: list[int] = [0] * k
 
 warning: speed3a_fill.Y (12 warnings)
 [7, 7, 7, 7, 7] [1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 2, 3] [1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 1, 2, 3, 4, 5] [] [] [4, 5]
 100000 99999
 [0.5, 0.5, 0.5] [true, true, true, true] ["ab", "ab", "ab"]
-42 1 1
-10 2 1 2
 [[0, 0], [5, 0], [0, 0]]
 [[9], [2], [1], [2]]
 ababab xxxxx    héllohéllohéllo
