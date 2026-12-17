@@ -187,9 +187,10 @@ extern long depth; // starts at 1: the VM counts the frame of the script itself
 extern char *stack_floor; // the lowest address the program may use (set when the body starts)
 extern long soft_depth; // min(max_depth, 20000): the one compare of every call; past it the real limit and the stack address are checked
 // a limit above the default (`--max-depth`, YMM_MAX_DEPTH) can need more stack than the program has: past 20,000 nested calls the address of the frame is checked too
+__attribute__((noinline, cold)) void frame_slow(); // past soft_depth: the real limit and the stack address (its own frame is a little below the caller's: the test fires at most one frame early) (A7)
 struct Frame {
 	Frame() {
-		if (__builtin_expect(depth >= soft_depth, 0) && (depth >= max_depth || (char *)__builtin_frame_address(0) < stack_floor)) raise_recursion();
+		if (__builtin_expect(depth >= soft_depth, 0)) frame_slow();
 		++depth;
 	}
 	~Frame() { --depth; }

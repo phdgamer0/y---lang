@@ -1,0 +1,18 @@
+warning[W0044 never-changed]: 'n' is never changed
+  --> speed3a_depth.Y:25:23
+   |
+25 | define function sumto(n: int) -> int: {
+   |                       ^ only read
+   = help: write `const n` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const n`
+25 ~ define function sumto(const n: int) -> int: {
+
+warning: speed3a_depth.Y (1 warning)
+plain 19997 Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.
+ping 19997 Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.
+method 19997 Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.
+210 180509500
+sumto Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.
+again 19997 Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.
+Program finished successfully in X seconds with code 0
+rc=0

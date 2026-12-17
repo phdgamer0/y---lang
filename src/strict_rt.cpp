@@ -142,6 +142,7 @@ void warn_plain(const char *type, const std::string &msg, int line, int col) {
 [[noreturn]] void raise_recursion() {
 	raise("RecursionError", "Maximum recursion depth exceeded (" + std::to_string(max_depth) + " nested calls). Check the base case of the recursive function.");
 }
+void frame_slow() { if (depth >= max_depth || (char *)__builtin_frame_address(0) < stack_floor) raise_recursion(); }
 [[noreturn]] void raise_key(const std::string &key, bool del, int line, int col) {
 	raise("KeyError", del ? "Cannot delete key " + key + ": it is not in the dictionary" : "Key not found: " + key, line, col);
 }
