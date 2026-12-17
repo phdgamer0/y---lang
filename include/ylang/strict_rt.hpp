@@ -393,6 +393,29 @@ std::string fmt_lb(const std::vector<B8> &v);
 void out(const std::string &s);
 void out(const char *s, size_t n);
 inline void out_nl() { out("\n", 1); }
+// the items of one print / println line collected in a stack buffer and written with one call (A10). An item that can run user code flushes it first, so the order is unchanged.
+struct LB {
+	char b[1024];
+	size_t n = 0;
+	void flush() { if (n) { out(b, n); n = 0; } }
+	void raw(const char *p, size_t k) {
+		if (__builtin_expect(k > sizeof b - n, 0)) { flush(); if (k > sizeof b) { out(p, k); return; } }
+		memcpy(b + n, p, k);
+		n += k;
+	}
+	void s(const std::string &x) { raw(x.data(), x.size()); }
+	void i(i64 v) {
+		if (sizeof b - n < 24) flush();
+		char t[24];
+		int k = 0;
+		unsigned long long u = v < 0 ? 0ull - (unsigned long long)v : (unsigned long long)v;
+		do { t[k++] = (char)('0' + u % 10); u /= 10; } while (u);
+		if (v < 0) b[n++] = '-';
+		while (k) b[n++] = t[--k];
+	}
+	void sp() { raw(" ", 1); }
+	void nl() { raw("\n", 1); flush(); }
+};
 inline void out_sp() { out(" ", 1); }
 
 // ---------------------------------------------------------------------------------------------------- strings

@@ -8993,17 +8993,19 @@ Em Emitter::callExpr(CallExpr *c) {
 		if (fwFromName(n) != FW_NONE) return fxCall(c, fwFromName(n));
 		if (n == "println" || n == "print") {
 			std::string s = "({ ", post;
+			const std::string lb = tmp(); // A10: the items of the line go through one buffer; an item whose formatting can run user code flushes it first, so the order of output is unchanged
+			const std::string sep = lb + ".sp(); ", fl = lb + ".flush(); ";
 			for (size_t i = 0; i < c->args.size(); i++) {
 				if (VarInfo *ev = erefOf(c->args[i])) { // a reference that can die prints NoType (S20)
 					std::string t = tmp();
 					K ek = ev->k;
 					s += "auto " + t + " = " + ev->cpp + ".val(); "; // ruling 4: a dead reference raises ReferenceError here, before anything of this line is printed
-					post += (i ? "ys::out_sp(); " : "") + std::string("ys::out(") + fmtAny(Em{t, ek, false, nullptr}, c->line, c->col) + "); ";
+					post += (i ? sep : "") + fl + "ys::out(" + fmtAny(Em{t, ek, false, nullptr}, c->line, c->col) + "); ";
 					continue;
 				}
 				if (c->args[i]->type == ExprType::COMPREHENSION) { compSinkExpr = c->args[i]; compSinkPrint = true; }
 				if (c->args[i]->type == ExprType::VAR && c->args[i]->sty && c->args[i]->sty->k == TK::ClassObj && !find(static_cast<VarExpr *>(c->args[i])->name) && classes.count(static_cast<VarExpr *>(c->args[i])->name)) { // LT1: a class prints as <class 'Name'>
-					post += (i ? "ys::out_sp(); ys::out(" : "ys::out(") + std::string("std::string(") + strLit("<class '" + static_cast<VarExpr *>(c->args[i])->name + "'>") + ")); ";
+					post += (i ? sep : "") + lb + ".s(std::string(" + strLit("<class '" + static_cast<VarExpr *>(c->args[i])->name + "'>") + ")); ";
 					continue;
 				}
 				printArg = c->args[i];
@@ -9019,14 +9021,18 @@ Em Emitter::callExpr(CallExpr *c) {
 					visit(c->args[j], [&](Expr *x) { if (x->type == ExprType::METHOD_CALL && static_cast<MethodCallExpr *>(x)->object->sty && static_cast<MethodCallExpr *>(x)->object->sty->k == TK::Str) strShared = true; });
 				if (v.k == K::N && v.ty && v.ty->k == TK::None && !v.c.empty()) { // a call that returns nothing: it runs now, the value printed is None
 					s += "(void)(" + v.c + "); ";
-					post += (i ? "ys::out_sp(); ys::out(" : "ys::out(") + std::string("std::string(\"None\")") + "); ";
+					post += (i ? sep : "") + lb + ".s(std::string(\"None\")); ";
 					continue;
 				}
 				s += (v.big ? "ys::IT " : (v.k == K::I || v.k == K::F || v.k == K::B || (v.k == K::S && !strShared)) ? "auto " : "auto &&") + t + " = " + v.c + "; ";
-				post += (i ? "ys::out_sp(); ys::out(" : "ys::out(") + fmtAny(Em{t, v.k, v.big, v.ty}, c->line, c->col) + "); ";
+				bool plain = v.k == K::I || v.k == K::F || v.k == K::B || v.k == K::S; // formatting these cannot run user code
+				std::string item = fmtAny(Em{t, v.k, v.big, v.ty}, c->line, c->col);
+				if (v.k == K::I && !v.big) post += (i ? sep : "") + lb + ".i(" + t + "); ";
+				else if (plain) post += (i ? sep : "") + lb + ".s(" + item + "); ";
+				else post += (i ? sep : "") + fl + "ys::out(" + item + "); ";
 			}
-			s += post;
-			if (n == "println") s += "ys::out_nl(); ";
+			s += "ys::LB " + lb + "; " + post;
+			s += n == "println" ? lb + ".nl(); " : fl;
 			s += "})";
 			return Em{s, K::N};
 		}
