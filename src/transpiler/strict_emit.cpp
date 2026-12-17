@@ -7141,6 +7141,31 @@ bool reassigns(const std::vector<Stmt *> &body, const std::string &name) {
 	return r;
 }
 
+// a loop over a list whose body only reads: the variable can name the element itself instead of holding a copy of it (a string, a list). Nothing in the body may change
+// any collection or string in place, bind a name, call user code (it could change the list), or define a closure.
+bool readOnlyBody(const std::vector<Stmt *> &body) {
+	static const std::set<std::string> pure = {"length", "println", "print", "string", "int", "float", "abs", "min", "max"};
+	bool ok = true;
+	Emitter::visitStmts(body, [&](Stmt *s) {
+		switch (s->type) {
+		case StmtType::ASSIGN: if (static_cast<AssignStmt *>(s)->target->type != ExprType::VAR) ok = false; break;
+		case StmtType::EXPR: case StmtType::IF: case StmtType::LET: case StmtType::WHILE: case StmtType::BREAK: case StmtType::CONTINUE: case StmtType::FOR_EACH: case StmtType::FOR: break;
+		default: ok = false; break;
+		}
+	}, [&](Expr *x) {
+		switch (x->type) {
+		case ExprType::VAR: case ExprType::NUMBER: case ExprType::BOOL: case ExprType::STRING: case ExprType::BINARY: case ExprType::INDEX: case ExprType::TERNARY: case ExprType::FSTRING: break;
+		case ExprType::CALL: {
+			auto *c = static_cast<CallExpr *>(x);
+			if (!(c->res && c->res->kind == Resolved::Builtin && pure.count(c->res->name))) ok = false;
+			break;
+		}
+		default: ok = false; break;
+		}
+	});
+	return ok;
+}
+
 }  // namespace
 
 // `x++` / `++x` / `x--` / `--x` on an object (LT3): the VM calls __increment__ / __decrement__ and stores what it returns into the place (a None result keeps the object);
@@ -7909,6 +7934,8 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 			} else
 			if (compBodies.count(f)) // a comprehension variable is the element itself (shared with the list)
 				out += I + "        " + (vi.boxed ? "auto " + vi.cpp + " = " + ref + "[" + ii + "]" : "auto &" + vi.cpp + " = " + val) + ";\n";
+			else if (!vi.boxed && !reassigns(f->body, name) && readOnlyBody(f->body)) // nothing changes the list or the element while the body runs: the variable names the element
+				out += I + "        auto &" + vi.cpp + " = " + val + ";\n";
 			else
 			out += I + "        " + (vi.boxed ? "auto " + vi.cpp + " = ys::mkc<" + T + ">(" + val + ")" : T + " " + vi.cpp + " = " + val) + ";\n";
 		} else if (ergLoop) {

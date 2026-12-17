@@ -1,0 +1,43 @@
+#mode=strict
+~ native speed 2: a loop variable over a list of strings / lists names the element itself only when the body only reads
+let words: list[str] = ["ab", "cde", "f"]
+define function grow() -> None: { if length(words) < 6: { words.append("zz") }
+   words[0] = "replaced" }
+define function main() -> None: {
+   ~ read-only body
+   let total: int = 0
+   for w in words do: { total += length(w) }
+   println(total)
+   ~ the body changes the variable: the list keeps its element
+   let local: list[str] = ["x", "yy"]
+   for w in local do: { w = w + "!"
+      println(w) }
+   println(local)
+   ~ the body appends to the list it loops over
+   let grow_me: list[str] = ["a", "b"]
+   let seen: int = 0
+   for w in grow_me do: { if seen < 3: { grow_me.append(w + w) }
+      seen += 1
+      println(w) }
+   println(grow_me)
+   ~ the body replaces the element it is reading
+   let rep: list[str] = ["one", "two", "three"]
+   for w in rep do: { rep[0] = "changed"
+      println(w) }
+   println(rep)
+   ~ a call in the body changes the global list
+   for w in words do: { grow()
+      println(w, length(words)) }
+   ~ lists of lists: the row is a copy of the row, not the row
+   let grid: list[list[int]] = [[1, 2], [3, 4]]
+   let sum: int = 0
+   for row in grid do: { sum += length(row) }
+   println(sum)
+   for row in grid do: { row[0] = 99
+      println(row) }
+   println(grid)
+   let alias: list[list[int]] = grid
+   for row in grid do: { alias[0][1] = 7
+      println(row) }
+   println(grid)
+}

@@ -1,0 +1,98 @@
+warning[W0044 never-changed]: 'w' is never changed
+ --> speed2_loop_ref.Y:9:8
+  |
+9 |    for w in words do: { total += length(w) }
+  |        ^ only read
+  = help: write `for const w in ...`
+  = suggestion: make it const: `for const`
+9 ~    for const w in words do: { total += length(w) }
+
+warning[W0040 loop-variable-reassigned]: the loop variable 'w' is overwritten
+  --> speed2_loop_ref.Y:13:25
+   |
+13 |    for w in local do: { w = w + "!"
+   |                         ^
+   = help: it is a copy of the element: the collection does not change and the next pass replaces the value; loop with `for @w in ...` to change the elements, or use another name
+
+warning[W0044 never-changed]: 'w' is never changed
+  --> speed2_loop_ref.Y:19:8
+   |
+19 |    for w in grow_me do: { if seen < 3: { grow_me.append(w + w) }
+   |        ^ only read
+   = help: write `for const w in ...`
+   = suggestion: make it const: `for const`
+19 ~    for const w in grow_me do: { if seen < 3: { grow_me.append(w + w) }
+
+warning[W0044 never-changed]: 'w' is never changed
+  --> speed2_loop_ref.Y:25:8
+   |
+25 |    for w in rep do: { rep[0] = "changed"
+   |        ^ only read
+   = help: write `for const w in ...`
+   = suggestion: make it const: `for const`
+25 ~    for const w in rep do: { rep[0] = "changed"
+
+warning[W0044 never-changed]: 'w' is never changed
+  --> speed2_loop_ref.Y:29:8
+   |
+29 |    for w in words do: { grow()
+   |        ^ only read
+   = help: write `for const w in ...`
+   = suggestion: make it const: `for const`
+29 ~    for const w in words do: { grow()
+
+warning[W0003 shadowed-builtin]: 'sum' hides the built-in of the same name
+  --> speed2_loop_ref.Y:33:8
+   |
+33 |    let sum: int = 0
+   |        ^^^
+   = help: rename it; while it exists, calls to the built-in 'sum' reach this variable instead
+
+warning[W0044 never-changed]: 'row' is never changed
+  --> speed2_loop_ref.Y:34:8
+   |
+34 |    for row in grid do: { sum += length(row) }
+   |        ^^^ only read
+   = help: write `for const row in ...`
+   = suggestion: make it const: `for const`
+34 ~    for const row in grid do: { sum += length(row) }
+
+warning[W0044 never-changed]: 'row' is never changed
+  --> speed2_loop_ref.Y:40:8
+   |
+40 |    for row in grid do: { alias[0][1] = 7
+   |        ^^^ only read
+   = help: write `for const row in ...`
+   = suggestion: make it const: `for const`
+40 ~    for const row in grid do: { alias[0][1] = 7
+
+warning: speed2_loop_ref.Y (8 warnings)
+6
+x!
+yy!
+["x", "yy"]
+a
+b
+aa
+bb
+aaaa
+["a", "b", "aa", "bb", "aaaa"]
+one
+two
+three
+["changed", "two", "three"]
+ab 4
+cde 5
+f 6
+zz 6
+zz 6
+zz 6
+4
+[99, 2]
+[99, 4]
+[[1, 2], [3, 4]]
+[1, 2]
+[3, 4]
+[[1, 7], [3, 4]]
+Program finished successfully in X seconds with code 0
+rc=0
