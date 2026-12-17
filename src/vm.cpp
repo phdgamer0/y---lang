@@ -1169,7 +1169,7 @@ void VM::run(Chunk &chunk) {
 								if (cls) {
 									if (wantsVars) {
 										if (inst) {
-											for (const auto &pair : inst->fields) {
+											for (const auto &pair : orderedFields(inst)) {
 												AccessLevel acc = cls->fieldAccess.count(pair.first) ? cls->fieldAccess[pair.first] : AccessLevel::PUBLIC;
 												if (acc == AccessLevel::PUBLIC) {
 													if (wantsValues) {
@@ -1498,6 +1498,7 @@ void VM::run(Chunk &chunk) {
 								ClassObject *declCls = frame->function && frame->function->owner ? frame->function->owner : instance->klass;
 								if (!declCls->fieldAccess.count(name)) { // access is fixed by the first declaration; a later untagged `let self.x` keeps it
 									declCls->fieldAccess[name] = access;
+									declCls->fieldOrder.push_back(name);
 									g_classEpoch++;
 								}
 								{
