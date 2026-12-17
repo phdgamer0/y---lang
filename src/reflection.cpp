@@ -89,7 +89,7 @@ bool reflectProperty(const Value &target, const string &name, Value &out) {
 	};
 	if (inst) {
 		auto owner = std::static_pointer_cast<InstanceObject>(obj.ref);
-		for (auto &kv : inst->fields)
+		for (auto &kv : orderedFields(inst))
 			if (kv.second.type != ValueType::NOTYPE) // a deleted field reads as NoType and is gone
 				add(0, kv.first, pairs ? Value::FromExisting(std::make_shared<PropRefObject>(owner, kv.first), ValueType::REFERENCE) : Value());
 	}
@@ -111,4 +111,15 @@ bool reflectProperty(const Value &target, const string &name, Value &out) {
 	}
 	out = constDict(result);
 	return true;
+}
+
+std::vector<std::pair<string, Value>> orderedFields(const InstanceObject *inst) {
+	std::unordered_map<string, size_t> rank;
+	for (auto it = inst->klass->mro.rbegin(); it != inst->klass->mro.rend(); ++it)
+		for (const string &n : (*it)->fieldOrder)
+			rank.emplace(n, rank.size());
+	std::vector<std::pair<string, Value>> r(inst->fields.begin(), inst->fields.end());
+	auto key = [&](const string &n) { auto f = rank.find(n); return f == rank.end() ? rank.size() : f->second; };
+	std::sort(r.begin(), r.end(), [&](const auto &a, const auto &b) { size_t x = key(a.first), y = key(b.first); return x != y ? x < y : a.first < b.first; });
+	return r;
 }

@@ -80,8 +80,9 @@ inline Value __y_binop(TokenType op, const Value &a, const Value &b) {
             if (b.iVal > 0 && !l->elements.empty()) {
                 if ((unsigned long long)b.iVal > 1000000ULL / l->elements.size()) throw MemoryError("List repetition too large", 0, 0);
                 res.reserve(l->elements.size() * b.iVal);
+                ShareInstancesScope share_; // [obj] * n shares the instances (like the VM)
                 for (long long i = 0; i < b.iVal; i++)
-                    for (const auto &el : l->elements) res.push_back(__y_deep_copy(el));
+                    for (const auto &el : l->elements) res.push_back(el.type == ValueType::INSTANCE ? el : __y_deep_copy(el));
             }
             return Value::List(res);
         }

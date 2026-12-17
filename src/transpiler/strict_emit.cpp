@@ -2280,10 +2280,9 @@ public:
 				if (!a->sty || !hookMentions(a->sty)) continue;
 				if (i >= d->params.size() || d->params[i].isVariadic || d->params[i].isKwargs || d->params[i].mode != CopyMode::SHALLOW) bad("an object with the hook passed to a parameter that is variadic, `@` or `$`", a->line, a->col);
 				if (modes && i < modes->size() && (*modes)[i] == CopyMode::REF) bad("`@` of an object with the hook as an argument", a->line, a->col);
-				if (r->kind == Resolved::Constructor) { // probed: the VM copies at a constructor parameter whatever the argument is (a fresh object too)
+				if (r->kind == Resolved::Constructor) { // rule of 2026-12-15 (VM): a fresh object passed to a constructor is bound as it is (ys::hk_fresh), a held one is copied
 					if (a->type == ExprType::OWNERSHIP) bad("a `$` argument of an object with the hook to a constructor", a->line, a->col);
-					if (a->type == ExprType::CALL || a->type == ExprType::METHOD_CALL || a->type == ExprType::VAR || a->type == ExprType::GET || a->type == ExprType::INDEX) { if (a->type == ExprType::VAR && static_cast<VarExpr *>(a)->name == "self") bad("`self` bound by an argument", a->line, a->col); hookAt[a] = 1; }
-					else bad("an object of this form bound by a constructor argument", a->line, a->col);
+					mark(a, "a constructor argument");
 					continue;
 				}
 				mark(a, "an argument");
@@ -2488,6 +2487,7 @@ public:
 				if (!e) return;
 				okE.insert(e);
 				if (e->type == ExprType::LIST) { for (Expr *el : static_cast<ListExpr *>(e)->elements) allow(el, depth); return; }
+				if (e->type == ExprType::BINARY && static_cast<BinExpr *>(e)->op == TokenType::STAR && static_cast<BinExpr *>(e)->left->type == ExprType::LIST) { allow(static_cast<BinExpr *>(e)->left, depth); return; } // `[obj] * n`: the result holds the objects, the literal only drops its handles
 				if (depth > 0) return;
 				if (e->type == ExprType::CALL) {
 					int n = 0;
@@ -7021,7 +7021,7 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 	case TokenType::STAR:
 		if (op == TokenType::STAR) {
 			if (L.k == K::S && rint) return Em{"ys::str_mul(" + L.c + ", " + asIntLike(R) + ")", K::S};
-				if (isList(L.k) && rint) return Em{"ys::list_mul(" + L.c + ", " + asIntLike(R) + ")", L.k};
+				if ((isList(L.k) || L.k == K::LO) && rint) return Em{"ys::list_mul(" + L.c + ", " + asIntLike(R) + ")", L.k, false, L.ty};
 				if (L.k == K::G && rint) return Em{"ys::list_rep_c(" + L.c + ", " + asIntLike(R) + ")", L.k, false, L.ty};
 		}
 		if (!lnum || !rnum) unsup("operator on these types", line, col);

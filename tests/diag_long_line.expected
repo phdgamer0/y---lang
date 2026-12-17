@@ -1,0 +1,399 @@
+warning[W0001 unused-variable]: 'a0' is never read
+ --> diag_long_line.Y:2:31
+  |
+2 | define function main(): { let a0 = 0 let a1 = 1 let a2 = 2 let a3 = 3 let a4 = 4 let a5 = 5 let a6 = 6 let a7 = 7 let a8...
+  |                               ^^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_a0`
+2 ~ define function main(): { let _a0 = 0 let a1 = 1 let a2 = 2 let a3 = 3 let a4 = 4 let a5 = 5 let a6 = 6 let a7 = 7 let a...
+
+warning[W0001 unused-variable]: 'a1' is never read
+ --> diag_long_line.Y:2:42
+  |
+2 | ...efine function main(): { let a0 = 0 let a1 = 1 let a2 = 2 let a3 = 3 let a4 = 4 let a5 = 5 let a6 = 6 let a7 = 7 let a8 ...
+  |                                            ^^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_a1`
+2 ~ ...efine function main(): { let a0 = 0 let _a1 = 1 let a2 = 2 let a3 = 3 let a4 = 4 let a5 = 5 let a6 = 6 let a7 = 7 let a8...
+
+warning[W0001 unused-variable]: 'a2' is never read
+ --> diag_long_line.Y:2:53
+  |
+2 | ...ion main(): { let a0 = 0 let a1 = 1 let a2 = 2 let a3 = 3 let a4 = 4 let a5 = 5 let a6 = 6 let a7 = 7 let a8 = 8 let a9 ...
+  |                                            ^^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_a2`
+2 ~ ...ion main(): { let a0 = 0 let a1 = 1 let _a2 = 2 let a3 = 3 let a4 = 4 let a5 = 5 let a6 = 6 let a7 = 7 let a8 = 8 let a9...
+
+warning[W0001 unused-variable]: 'a3' is never read
+ --> diag_long_line.Y:2:64
+  |
+2 | ... { let a0 = 0 let a1 = 1 let a2 = 2 let a3 = 3 let a4 = 4 let a5 = 5 let a6 = 6 let a7 = 7 let a8 = 8 let a9 = 9 let a10...
+  |                                            ^^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_a3`
+2 ~ ... { let a0 = 0 let a1 = 1 let a2 = 2 let _a3 = 3 let a4 = 4 let a5 = 5 let a6 = 6 let a7 = 7 let a8 = 8 let a9 = 9 let a1...
+
+warning[W0001 unused-variable]: 'a4' is never read
+ --> diag_long_line.Y:2:75
+  |
+2 | ... 0 let a1 = 1 let a2 = 2 let a3 = 3 let a4 = 4 let a5 = 5 let a6 = 6 let a7 = 7 let a8 = 8 let a9 = 9 let a10 = 10 let a...
+  |                                            ^^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_a4`
+2 ~ ... 0 let a1 = 1 let a2 = 2 let a3 = 3 let _a4 = 4 let a5 = 5 let a6 = 6 let a7 = 7 let a8 = 8 let a9 = 9 let a10 = 10 let ...
+
+warning[W0001 unused-variable]: 'a5' is never read
+ --> diag_long_line.Y:2:86
+  |
+2 | ... 1 let a2 = 2 let a3 = 3 let a4 = 4 let a5 = 5 let a6 = 6 let a7 = 7 let a8 = 8 let a9 = 9 let a10 = 10 let a11 = 11 let...
+  |                                            ^^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_a5`
+2 ~ ... 1 let a2 = 2 let a3 = 3 let a4 = 4 let _a5 = 5 let a6 = 6 let a7 = 7 let a8 = 8 let a9 = 9 let a10 = 10 let a11 = 11 le...
+
+warning[W0001 unused-variable]: 'a6' is never read
+ --> diag_long_line.Y:2:97
+  |
+2 | ... 2 let a3 = 3 let a4 = 4 let a5 = 5 let a6 = 6 let a7 = 7 let a8 = 8 let a9 = 9 let a10 = 10 let a11 = 11 let a12 = 12 l...
+  |                                            ^^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_a6`
+2 ~ ... 2 let a3 = 3 let a4 = 4 let a5 = 5 let _a6 = 6 let a7 = 7 let a8 = 8 let a9 = 9 let a10 = 10 let a11 = 11 let a12 = 12 ...
+
+warning[W0001 unused-variable]: 'a7' is never read
+ --> diag_long_line.Y:2:108
+  |
+2 | ... 3 let a4 = 4 let a5 = 5 let a6 = 6 let a7 = 7 let a8 = 8 let a9 = 9 let a10 = 10 let a11 = 11 let a12 = 12 let a13 = 13...
+  |                                            ^^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_a7`
+2 ~ ... 3 let a4 = 4 let a5 = 5 let a6 = 6 let _a7 = 7 let a8 = 8 let a9 = 9 let a10 = 10 let a11 = 11 let a12 = 12 let a13 = 1...
+
+warning[W0001 unused-variable]: 'a8' is never read
+ --> diag_long_line.Y:2:119
+  |
+2 | ... 4 let a5 = 5 let a6 = 6 let a7 = 7 let a8 = 8 let a9 = 9 let a10 = 10 let a11 = 11 let a12 = 12 let a13 = 13 let a14 = ...
+  |                                            ^^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_a8`
+2 ~ ... 4 let a5 = 5 let a6 = 6 let a7 = 7 let _a8 = 8 let a9 = 9 let a10 = 10 let a11 = 11 let a12 = 12 let a13 = 13 let a14 =...
+
+warning[W0001 unused-variable]: 'a9' is never read
+ --> diag_long_line.Y:2:130
+  |
+2 | ... 5 let a6 = 6 let a7 = 7 let a8 = 8 let a9 = 9 let a10 = 10 let a11 = 11 let a12 = 12 let a13 = 13 let a14 = 14 let a15 ...
+  |                                            ^^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_a9`
+2 ~ ... 5 let a6 = 6 let a7 = 7 let a8 = 8 let _a9 = 9 let a10 = 10 let a11 = 11 let a12 = 12 let a13 = 13 let a14 = 14 let a15...
+
+warning[W0001 unused-variable]: 'a10' is never read
+ --> diag_long_line.Y:2:141
+  |
+2 | ... 6 let a7 = 7 let a8 = 8 let a9 = 9 let a10 = 10 let a11 = 11 let a12 = 12 let a13 = 13 let a14 = 14 let a15 = 15 let a1...
+  |                                            ^^^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_a10`
+2 ~ ... 6 let a7 = 7 let a8 = 8 let a9 = 9 let _a10 = 10 let a11 = 11 let a12 = 12 let a13 = 13 let a14 = 14 let a15 = 15 let a...
+
+warning[W0001 unused-variable]: 'a11' is never read
+ --> diag_long_line.Y:2:154
+  |
+2 | ... let a8 = 8 let a9 = 9 let a10 = 10 let a11 = 11 let a12 = 12 let a13 = 13 let a14 = 14 let a15 = 15 let a16 = 16 let a1...
+  |                                            ^^^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_a11`
+2 ~ ... let a8 = 8 let a9 = 9 let a10 = 10 let _a11 = 11 let a12 = 12 let a13 = 13 let a14 = 14 let a15 = 15 let a16 = 16 let a...
+
+warning[W0001 unused-variable]: 'a12' is never read
+ --> diag_long_line.Y:2:167
+  |
+2 | ...et a9 = 9 let a10 = 10 let a11 = 11 let a12 = 12 let a13 = 13 let a14 = 14 let a15 = 15 let a16 = 16 let a17 = 17 let a1...
+  |                                            ^^^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_a12`
+2 ~ ...et a9 = 9 let a10 = 10 let a11 = 11 let _a12 = 12 let a13 = 13 let a14 = 14 let a15 = 15 let a16 = 16 let a17 = 17 let a...
+
+warning[W0001 unused-variable]: 'a13' is never read
+ --> diag_long_line.Y:2:180
+  |
+2 | ... a10 = 10 let a11 = 11 let a12 = 12 let a13 = 13 let a14 = 14 let a15 = 15 let a16 = 16 let a17 = 17 let a18 = 18 let a1...
+  |                                            ^^^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_a13`
+2 ~ ... a10 = 10 let a11 = 11 let a12 = 12 let _a13 = 13 let a14 = 14 let a15 = 15 let a16 = 16 let a17 = 17 let a18 = 18 let a...
+
+warning[W0001 unused-variable]: 'a14' is never read
+ --> diag_long_line.Y:2:193
+  |
+2 | ... a11 = 11 let a12 = 12 let a13 = 13 let a14 = 14 let a15 = 15 let a16 = 16 let a17 = 17 let a18 = 18 let a19 = 19 let a2...
+  |                                            ^^^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_a14`
+2 ~ ... a11 = 11 let a12 = 12 let a13 = 13 let _a14 = 14 let a15 = 15 let a16 = 16 let a17 = 17 let a18 = 18 let a19 = 19 let a...
+
+warning[W0001 unused-variable]: 'a15' is never read
+ --> diag_long_line.Y:2:206
+  |
+2 | ... a12 = 12 let a13 = 13 let a14 = 14 let a15 = 15 let a16 = 16 let a17 = 17 let a18 = 18 let a19 = 19 let a20 = 20 let a2...
+  |                                            ^^^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_a15`
+2 ~ ... a12 = 12 let a13 = 13 let a14 = 14 let _a15 = 15 let a16 = 16 let a17 = 17 let a18 = 18 let a19 = 19 let a20 = 20 let a...
+
+warning[W0001 unused-variable]: 'a16' is never read
+ --> diag_long_line.Y:2:219
+  |
+2 | ... a13 = 13 let a14 = 14 let a15 = 15 let a16 = 16 let a17 = 17 let a18 = 18 let a19 = 19 let a20 = 20 let a21 = 21 let a2...
+  |                                            ^^^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_a16`
+2 ~ ... a13 = 13 let a14 = 14 let a15 = 15 let _a16 = 16 let a17 = 17 let a18 = 18 let a19 = 19 let a20 = 20 let a21 = 21 let a...
+
+warning[W0001 unused-variable]: 'a17' is never read
+ --> diag_long_line.Y:2:232
+  |
+2 | ... a14 = 14 let a15 = 15 let a16 = 16 let a17 = 17 let a18 = 18 let a19 = 19 let a20 = 20 let a21 = 21 let a22 = 22 let a2...
+  |                                            ^^^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_a17`
+2 ~ ... a14 = 14 let a15 = 15 let a16 = 16 let _a17 = 17 let a18 = 18 let a19 = 19 let a20 = 20 let a21 = 21 let a22 = 22 let a...
+
+warning[W0001 unused-variable]: 'a18' is never read
+ --> diag_long_line.Y:2:245
+  |
+2 | ... a15 = 15 let a16 = 16 let a17 = 17 let a18 = 18 let a19 = 19 let a20 = 20 let a21 = 21 let a22 = 22 let a23 = 23 let a2...
+  |                                            ^^^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_a18`
+2 ~ ... a15 = 15 let a16 = 16 let a17 = 17 let _a18 = 18 let a19 = 19 let a20 = 20 let a21 = 21 let a22 = 22 let a23 = 23 let a...
+
+warning[W0001 unused-variable]: 'a19' is never read
+ --> diag_long_line.Y:2:258
+  |
+2 | ... a16 = 16 let a17 = 17 let a18 = 18 let a19 = 19 let a20 = 20 let a21 = 21 let a22 = 22 let a23 = 23 let a24 = 24 let a2...
+  |                                            ^^^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_a19`
+2 ~ ... a16 = 16 let a17 = 17 let a18 = 18 let _a19 = 19 let a20 = 20 let a21 = 21 let a22 = 22 let a23 = 23 let a24 = 24 let a...
+
+warning[W0001 unused-variable]: 'a20' is never read
+ --> diag_long_line.Y:2:271
+  |
+2 | ... a17 = 17 let a18 = 18 let a19 = 19 let a20 = 20 let a21 = 21 let a22 = 22 let a23 = 23 let a24 = 24 let a25 = 25 let a2...
+  |                                            ^^^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_a20`
+2 ~ ... a17 = 17 let a18 = 18 let a19 = 19 let _a20 = 20 let a21 = 21 let a22 = 22 let a23 = 23 let a24 = 24 let a25 = 25 let a...
+
+warning[W0001 unused-variable]: 'a21' is never read
+ --> diag_long_line.Y:2:284
+  |
+2 | ... a18 = 18 let a19 = 19 let a20 = 20 let a21 = 21 let a22 = 22 let a23 = 23 let a24 = 24 let a25 = 25 let a26 = 26 let a2...
+  |                                            ^^^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_a21`
+2 ~ ... a18 = 18 let a19 = 19 let a20 = 20 let _a21 = 21 let a22 = 22 let a23 = 23 let a24 = 24 let a25 = 25 let a26 = 26 let a...
+
+warning[W0001 unused-variable]: 'a22' is never read
+ --> diag_long_line.Y:2:297
+  |
+2 | ... a19 = 19 let a20 = 20 let a21 = 21 let a22 = 22 let a23 = 23 let a24 = 24 let a25 = 25 let a26 = 26 let a27 = 27 let a2...
+  |                                            ^^^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_a22`
+2 ~ ... a19 = 19 let a20 = 20 let a21 = 21 let _a22 = 22 let a23 = 23 let a24 = 24 let a25 = 25 let a26 = 26 let a27 = 27 let a...
+
+warning[W0001 unused-variable]: 'a23' is never read
+ --> diag_long_line.Y:2:310
+  |
+2 | ... a20 = 20 let a21 = 21 let a22 = 22 let a23 = 23 let a24 = 24 let a25 = 25 let a26 = 26 let a27 = 27 let a28 = 28 let a2...
+  |                                            ^^^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_a23`
+2 ~ ... a20 = 20 let a21 = 21 let a22 = 22 let _a23 = 23 let a24 = 24 let a25 = 25 let a26 = 26 let a27 = 27 let a28 = 28 let a...
+
+warning[W0001 unused-variable]: 'a24' is never read
+ --> diag_long_line.Y:2:323
+  |
+2 | ... a21 = 21 let a22 = 22 let a23 = 23 let a24 = 24 let a25 = 25 let a26 = 26 let a27 = 27 let a28 = 28 let a29 = 29 let a3...
+  |                                            ^^^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_a24`
+2 ~ ... a21 = 21 let a22 = 22 let a23 = 23 let _a24 = 24 let a25 = 25 let a26 = 26 let a27 = 27 let a28 = 28 let a29 = 29 let a...
+
+warning[W0001 unused-variable]: 'a25' is never read
+ --> diag_long_line.Y:2:336
+  |
+2 | ... a22 = 22 let a23 = 23 let a24 = 24 let a25 = 25 let a26 = 26 let a27 = 27 let a28 = 28 let a29 = 29 let a30 = 30 let a3...
+  |                                            ^^^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_a25`
+2 ~ ... a22 = 22 let a23 = 23 let a24 = 24 let _a25 = 25 let a26 = 26 let a27 = 27 let a28 = 28 let a29 = 29 let a30 = 30 let a...
+
+warning[W0001 unused-variable]: 'a26' is never read
+ --> diag_long_line.Y:2:349
+  |
+2 | ... a23 = 23 let a24 = 24 let a25 = 25 let a26 = 26 let a27 = 27 let a28 = 28 let a29 = 29 let a30 = 30 let a31 = 31 let a3...
+  |                                            ^^^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_a26`
+2 ~ ... a23 = 23 let a24 = 24 let a25 = 25 let _a26 = 26 let a27 = 27 let a28 = 28 let a29 = 29 let a30 = 30 let a31 = 31 let a...
+
+warning[W0001 unused-variable]: 'a27' is never read
+ --> diag_long_line.Y:2:362
+  |
+2 | ... a24 = 24 let a25 = 25 let a26 = 26 let a27 = 27 let a28 = 28 let a29 = 29 let a30 = 30 let a31 = 31 let a32 = 32 let a3...
+  |                                            ^^^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_a27`
+2 ~ ... a24 = 24 let a25 = 25 let a26 = 26 let _a27 = 27 let a28 = 28 let a29 = 29 let a30 = 30 let a31 = 31 let a32 = 32 let a...
+
+warning[W0001 unused-variable]: 'a28' is never read
+ --> diag_long_line.Y:2:375
+  |
+2 | ... a25 = 25 let a26 = 26 let a27 = 27 let a28 = 28 let a29 = 29 let a30 = 30 let a31 = 31 let a32 = 32 let a33 = 33 let a3...
+  |                                            ^^^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_a28`
+2 ~ ... a25 = 25 let a26 = 26 let a27 = 27 let _a28 = 28 let a29 = 29 let a30 = 30 let a31 = 31 let a32 = 32 let a33 = 33 let a...
+
+warning[W0001 unused-variable]: 'a29' is never read
+ --> diag_long_line.Y:2:388
+  |
+2 | ... a26 = 26 let a27 = 27 let a28 = 28 let a29 = 29 let a30 = 30 let a31 = 31 let a32 = 32 let a33 = 33 let a34 = 34 let a3...
+  |                                            ^^^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_a29`
+2 ~ ... a26 = 26 let a27 = 27 let a28 = 28 let _a29 = 29 let a30 = 30 let a31 = 31 let a32 = 32 let a33 = 33 let a34 = 34 let a...
+
+warning[W0001 unused-variable]: 'a30' is never read
+ --> diag_long_line.Y:2:401
+  |
+2 | ... a27 = 27 let a28 = 28 let a29 = 29 let a30 = 30 let a31 = 31 let a32 = 32 let a33 = 33 let a34 = 34 let a35 = 35 let a3...
+  |                                            ^^^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_a30`
+2 ~ ... a27 = 27 let a28 = 28 let a29 = 29 let _a30 = 30 let a31 = 31 let a32 = 32 let a33 = 33 let a34 = 34 let a35 = 35 let a...
+
+warning[W0001 unused-variable]: 'a31' is never read
+ --> diag_long_line.Y:2:414
+  |
+2 | ... a28 = 28 let a29 = 29 let a30 = 30 let a31 = 31 let a32 = 32 let a33 = 33 let a34 = 34 let a35 = 35 let a36 = 36 let a3...
+  |                                            ^^^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_a31`
+2 ~ ... a28 = 28 let a29 = 29 let a30 = 30 let _a31 = 31 let a32 = 32 let a33 = 33 let a34 = 34 let a35 = 35 let a36 = 36 let a...
+
+warning[W0001 unused-variable]: 'a32' is never read
+ --> diag_long_line.Y:2:427
+  |
+2 | ... a29 = 29 let a30 = 30 let a31 = 31 let a32 = 32 let a33 = 33 let a34 = 34 let a35 = 35 let a36 = 36 let a37 = 37 let a3...
+  |                                            ^^^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_a32`
+2 ~ ... a29 = 29 let a30 = 30 let a31 = 31 let _a32 = 32 let a33 = 33 let a34 = 34 let a35 = 35 let a36 = 36 let a37 = 37 let a...
+
+warning[W0001 unused-variable]: 'a33' is never read
+ --> diag_long_line.Y:2:440
+  |
+2 | ... a30 = 30 let a31 = 31 let a32 = 32 let a33 = 33 let a34 = 34 let a35 = 35 let a36 = 36 let a37 = 37 let a38 = 38 let a3...
+  |                                            ^^^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_a33`
+2 ~ ... a30 = 30 let a31 = 31 let a32 = 32 let _a33 = 33 let a34 = 34 let a35 = 35 let a36 = 36 let a37 = 37 let a38 = 38 let a...
+
+warning[W0001 unused-variable]: 'a34' is never read
+ --> diag_long_line.Y:2:453
+  |
+2 | ...0 let a31 = 31 let a32 = 32 let a33 = 33 let a34 = 34 let a35 = 35 let a36 = 36 let a37 = 37 let a38 = 38 let a39 = 39 }
+  |                                                 ^^^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_a34`
+2 ~ ... let a31 = 31 let a32 = 32 let a33 = 33 let _a34 = 34 let a35 = 35 let a36 = 36 let a37 = 37 let a38 = 38 let a39 = 39 }
+
+warning[W0001 unused-variable]: 'a35' is never read
+ --> diag_long_line.Y:2:466
+  |
+2 | ...0 let a31 = 31 let a32 = 32 let a33 = 33 let a34 = 34 let a35 = 35 let a36 = 36 let a37 = 37 let a38 = 38 let a39 = 39 }
+  |                                                              ^^^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_a35`
+2 ~ ... let a31 = 31 let a32 = 32 let a33 = 33 let a34 = 34 let _a35 = 35 let a36 = 36 let a37 = 37 let a38 = 38 let a39 = 39 }
+
+warning[W0001 unused-variable]: 'a36' is never read
+ --> diag_long_line.Y:2:479
+  |
+2 | ...0 let a31 = 31 let a32 = 32 let a33 = 33 let a34 = 34 let a35 = 35 let a36 = 36 let a37 = 37 let a38 = 38 let a39 = 39 }
+  |                                                                           ^^^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_a36`
+2 ~ ... let a31 = 31 let a32 = 32 let a33 = 33 let a34 = 34 let a35 = 35 let _a36 = 36 let a37 = 37 let a38 = 38 let a39 = 39 }
+
+warning[W0001 unused-variable]: 'a37' is never read
+ --> diag_long_line.Y:2:492
+  |
+2 | ...0 let a31 = 31 let a32 = 32 let a33 = 33 let a34 = 34 let a35 = 35 let a36 = 36 let a37 = 37 let a38 = 38 let a39 = 39 }
+  |                                                                                        ^^^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_a37`
+2 ~ ... let a31 = 31 let a32 = 32 let a33 = 33 let a34 = 34 let a35 = 35 let a36 = 36 let _a37 = 37 let a38 = 38 let a39 = 39 }
+
+warning[W0001 unused-variable]: 'a38' is never read
+ --> diag_long_line.Y:2:505
+  |
+2 | ...0 let a31 = 31 let a32 = 32 let a33 = 33 let a34 = 34 let a35 = 35 let a36 = 36 let a37 = 37 let a38 = 38 let a39 = 39 }
+  |                                                                                                     ^^^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_a38`
+2 ~ ... let a31 = 31 let a32 = 32 let a33 = 33 let a34 = 34 let a35 = 35 let a36 = 36 let a37 = 37 let _a38 = 38 let a39 = 39 }
+
+warning[W0001 unused-variable]: 'a39' is never read
+ --> diag_long_line.Y:2:518
+  |
+2 | ...0 let a31 = 31 let a32 = 32 let a33 = 33 let a34 = 34 let a35 = 35 let a36 = 36 let a37 = 37 let a38 = 38 let a39 = 39 }
+  |                                                                                                                  ^^^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_a39`
+2 ~ ... let a31 = 31 let a32 = 32 let a33 = 33 let a34 = 34 let a35 = 35 let a36 = 36 let a37 = 37 let a38 = 38 let _a39 = 39 }
+
+warning[W0044 never-changed]: 's' is never changed
+ --> diag_long_line.Y:3:28
+  |
+3 | define function g(): { let s = "é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é...
+  |                            ^ only read
+  = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const s`
+3 ~ define function g(): { let const s = "é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é...
+
+warning[W0001 unused-variable]: 'unused' is never read
+ --> diag_long_line.Y:3:279
+  |
+3 | ...界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界" let unused = 1 let t = "üüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüü...
+  |                                            ^^^^^^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_unused`
+3 ~ ...界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界" let _unused = 1 let t = "üüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüü...
+
+warning[W0044 never-changed]: 't' is never changed
+ --> diag_long_line.Y:3:294
+  |
+3 | ...界é世界é世界é世界é世界é世界é世界" let unused = 1 let t = "üüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüü...
+  |                                            ^ only read
+  = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const t`
+3 ~ ...界é世界é世界é世界é世界é世界é世界" let unused = 1 let const t = "üüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüü...
+
+warning[W0001 unused-variable]: 'q' is never read
+ --> diag_long_line.Y:4:28
+  |
+4 | define function h(): { let q = 1 }
+  |                            ^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_q`
+4 ~ define function h(): { let _q = 1 }
+
+warning: diag_long_line.Y (44 warnings)
+Program finished successfully in X seconds with code 0
+rc=0

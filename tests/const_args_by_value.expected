@@ -1,8 +1,8 @@
 warning[W0039 const-reassignment]: 'x' is const and cannot be assigned
   --> const_args_by_value.Y:17:45
    |
-17 | define function cnum(const x): { try: { x = x + 1 println("cnum ok", x) } catch ConstError as e do: { println("cnum const:", e.message) } }
-   |                                             ^
+17 | ...ne function cnum(const x): { try: { x = x + 1 println("cnum ok", x) } catch ConstError as e do: { println("cnum const:",...
+   |                                            ^
    = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
 
 warning[W0044 never-changed]: 'f' is never changed

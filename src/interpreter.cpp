@@ -389,6 +389,7 @@ Value Interpreter::eval(Expr *e) {
 							throw MemoryError("List repetition too large",
 								e->line, e->col);
 						res.reserve(listObj->elements.size() * count);
+						ShareInstancesScope share_; // [obj] * n: every slot holds the same object
 						for (int i = 0; i < count; i++)
 							for (const auto &elem : listObj->elements)
 								res.push_back(deepCopy(elem));

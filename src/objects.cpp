@@ -24,6 +24,7 @@ static bool isSharedMutable(const Value &e) {
 std::function<bool(const Value &, std::string &)> instanceTextHook;
 std::function<bool(const Value &, std::string &)> instanceInspectHook;
 bool g_cloneDunders = false;
+bool g_shareInstances = false;
 bool (*instanceCloneHook)(const Value &, Value &) = nullptr;
 static std::string instanceText(const Value &v) {
 	auto *inst = static_cast<InstanceObject *>(v.ref.get());
@@ -132,6 +133,8 @@ static Value deepCopyImpl(const Value &src, std::unordered_map<const HeapObject 
 		break;
 	}
 	case ValueType::INSTANCE: {
+		if (g_shareInstances)
+			return v;
 		auto *old = static_cast<InstanceObject *>(v.ref.get());
 		auto found = memo.find(old);
 		if (found != memo.end())

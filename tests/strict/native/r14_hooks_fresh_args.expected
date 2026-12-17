@@ -27,11 +27,9 @@ warning[W0044 never-changed]: 'p' is never changed
 
 warning: r14_hooks_fresh_args.Y (3 warnings)
 1 ctor(ctor)
-copy of 1
-ctor holder 1001
+ctor holder 1
 2 ctor(call)
-copy of 5
-ctor holder 1005
+ctor holder 5
 3 fn(ctor)
 take 3
 4 fn(call)
@@ -43,7 +41,6 @@ show 5
 7 let ctor
 8 let call
 9 ctor(ctor) stmt
-copy of 9
-ctor holder 1009
+ctor holder 9
 Program finished successfully in X seconds with code 0
 rc=0

@@ -1,0 +1,32 @@
+~ [obj] * n: every slot holds the same object (2026-12-17); lists inside are still copied
+define class Box: {
+   #public:
+      define function __construct__(v) -> object: { let self.v = v }
+      define function __destruct__() -> None: { println("destroy", self.v) }
+   #private:
+   #protected:
+}
+define function make() -> None: {
+   let a = Box(1)
+   let xs = [a] * 3
+   xs[0].v = 42
+   println(xs[1].v === 42, xs[2].v === 42, a.v === 42)
+   let ys = xs * 2
+   ys[5].v = 7
+   println(a.v, length(ys))
+   let rows = [[a]] * 2
+   rows[0][0].v = 8
+   rows[0].append(a)
+   println(rows[1][0].v, length(rows[0]), length(rows[1]))
+   let gone = [Box(9)] * 0
+   println(length(gone))
+   println("end make")
+}
+define function main() -> None: {
+   make()
+   let mixed = [Box(5), "s", [1, 2]] * 2
+   mixed[0].v = 6
+   mixed[2].append(3)
+   println(mixed[3].v, mixed[5], mixed[2], length(mixed))
+   println("end main")
+}

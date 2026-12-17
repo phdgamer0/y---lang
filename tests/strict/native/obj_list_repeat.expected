@@ -1,0 +1,37 @@
+warning[W0044 never-changed]: 'none' is never changed
+  --> obj_list_repeat.Y:18:8
+   |
+18 |    let none : list[Box] = [z] * 0
+   |        ^^^^ only read
+   = help: a variable that is only read can be `let const none = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const none`
+18 ~    let const none : list[Box] = [z] * 0
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> obj_list_repeat.Y:29:8
+   |
+29 |    let n : int = 3
+   |        ^ only read
+   = help: a variable that is only read can be `let const n = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const n`
+29 ~    let const n : int = 3
+
+warning: obj_list_repeat.Y (2 warnings)
+42 42 3
+7 7 6
+0
+7
+end make
+destroy 9
+destroy 7
+100
+55 55 6 6
+100 55
+80
+end main
+destroy 80
+destroy 6
+destroy 55
+destroy 100
+Program finished successfully in X seconds with code 0
+rc=0

@@ -37,8 +37,8 @@ warning[W0044 never-changed]: 'n64' is never changed
 warning[W0005 self-comparison]: 'nan' is compared with itself
   --> fixed_width_lib.Y:44:134
    |
-44 |    println(nan < 1.0f32, nan <= 1.0f32, nan > 1.0f32, nan >= 1.0f32, n64 <= 1.0f64, n64 >= 1.0f64, 1.0f32 <= nan, 1.0f32 >= nan, nan === nan)
-   |                                                                                                                                      ^^^
+44 | ...32, nan <= 1.0f32, nan > 1.0f32, nan >= 1.0f32, n64 <= 1.0f64, n64 >= 1.0f64, 1.0f32 <= nan, 1.0f32 >= nan, nan === nan)
+   |                                                                                                                    ^^^
    = help: the result never depends on the value; compare it with something else
 
 warning[W0044 never-changed]: 'pn' is never changed

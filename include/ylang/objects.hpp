@@ -623,6 +623,7 @@ struct ClassObject : HeapObject {
 	unordered_map<string, Value> staticFields;
 	vector<string> staticOrder; // static field names in declaration order (Enum members)
 	unordered_map<std::string, AccessLevel> fieldAccess;
+	vector<string> fieldOrder; // instance fields in declaration order (the first `let self.x` of this class): what reflection lists
 	unordered_map<std::string, uint8_t> fieldFlags; // per declared field: 1 const, 2 locked to its type
 	unordered_map<std::string, std::shared_ptr<TypeSpec>> fieldSpecs; // declared union / collection types: whole-field writes must fit them
 	struct MethodInfo {
@@ -692,6 +693,8 @@ struct InstanceObject : HeapObject, std::enable_shared_from_this<InstanceObject>
 	void breakCycles() override { auto t_ = std::move(fields); }
 	string toString() const { return "<instance of '" + klass->name + "'>"; }
 };
+// the fields of an instance in declaration order: base classes first, each in the order it declared them; a field no class declared (an error's message / code) goes last, by name
+std::vector<std::pair<string, Value>> orderedFields(const InstanceObject *inst);
 struct RefObject : HeapObject {
 	RefObject() : HeapObject(ValueType::REFERENCE) {}
 	virtual Value *get_ptr() = 0;
@@ -1103,6 +1106,13 @@ struct CloneDunderScope {
 	bool saved = g_cloneDunders;
 	CloneDunderScope() { g_cloneDunders = true; }
 	~CloneDunderScope() { g_cloneDunders = saved; }
+};
+// `list * n` (2026-12-17): the n copies of a list share its class instances (deepCopy leaves an instance as it is while this is set), as native code does
+extern bool g_shareInstances;
+struct ShareInstancesScope {
+	bool saved = g_shareInstances;
+	ShareInstancesScope() { g_shareInstances = true; }
+	~ShareInstancesScope() { g_shareInstances = saved; }
 };
 Value shallowCopy(const Value &val);
 inline bool isModuleValue(const Value &v) { return v.type == ValueType::DICT && v.ref && static_cast<DictObject *>(v.ref.get())->isModule; } // `import "f.ymm"`: a const parameter takes it as it is

@@ -719,3 +719,38 @@ copying rows, dict of lists with `$`, `+` of lists, a 1000-string list copied th
 
 1. Is a flat `list[str]` still wanted now that cells cost 40 bytes (string_list is at 1.28x of hand)?
 2. Escape analysis for objects (item 1): start with "object never leaves the function and its class has no `__destruct__`", or wait for the function summaries?
+
+## Rulings 3b (branch `strict/rulings3b`, from `cdbcb5a9`, 2026-12-17)
+
+### 1. `[obj] * n` in native, sharing like the owner said
+
+* Owner ruling: all n slots hold the same object. The VM did NOT do that (`list * n` deep-copied every element, so `[Box(1)] * 3` made three objects); the ruling says "like the VM", so the VM
+  was changed too: while `list * n` copies, class instances are shared (`g_shareInstances`, `ShareInstancesScope` in `include/ylang/objects.hpp`; `src/vm.cpp` and the constant-fold path in
+  `src/interpreter.cpp`). Lists, dicts and strings inside the list are still copied per slot (`[[a]] * 2` gives two lists that hold the same `a`).
+* Native: `list[Class] * n` emits `ys::list_mul` (handles are copied, so the objects are shared). A literal list on the left of `*` is no longer refused as "a temporary object in the middle of an
+  expression" (the result holds the objects; the literal only drops handles). Still native-refused: `list[list[Class]]` variables.
+* Tests: `tests/list_repeat_share` (VM, nested lists, destructor timing, `* 0`), `tests/strict/native/obj_list_repeat` (sharing through another slot, `xs * 2`, `* 0`, destruct order).
+
+### 2. Fresh object passed to a constructor: no `__copy__` (native follows the VM)
+
+`checkHooks` marked every constructor argument `hk_held` (always copy). Now it uses the same marks as other bindings: a variable / field / element copies, a call result copies only when something else
+holds it (`ys::hk_fresh`). Expectations changed: `tests/strict/native/r14_hooks_bindings.expected` and `r14_hooks_fresh_args.expected` (the `copy of` lines for fresh constructor arguments are gone). Both equal the VM.
+
+### 3. Instance reflection in declaration order
+
+`ClassObject::fieldOrder` records the first `let self.x` of each class. `orderedFields()` (src/reflection.cpp) sorts an instance's fields: base classes first, each in its declaration order, fields no
+class declared (an error's `message` / `code`) last by name. Used by `__variable_names__` / `__variable_pairs__` and `__var_names__` / `__var_pairs__` / `__var_values__`. The `fields` map stays an
+`unordered_map`: OrdMap would cost memory and time on every object for a reflection-only benefit, so the hot path is untouched (no attribute timing needed). Other iterations of `fields` (GC mark,
+destructor pass, hash) are order-independent or sorted. Native has no instance reflection (it is refused), so nothing to match there.
+Expectation changed: `tests/bugfix_class_dunders.expected` (`{"a" : 0, "b" : 0}`; this also fixes the MSVC CI difference, hash order was platform dependent).
+
+### 4. Long source lines in diagnostics
+
+`quoteWindow` (src/diagnostics.cpp): a line over 120 characters is quoted as a 120-character window (a third before the column), `...` marks the cuts, the caret and underline are placed by code points
+(right for multi-byte UTF-8 too), the underline is cut at 60. The `~` suggestion line is windowed around its first change. A 12,000-variable one-line file (206 KB) now prints 6 MB of warnings in
+18 s instead of about 1 GB (the 18 s is the per-diagnostic scan of the long line; not optimised). Test `tests/diag_long_line`. Expectations changed (long lines clipped): `bugfix2_modules_io`,
+`bugfix4_front_runtime`, `bugfix_runtime_int_limits`, `closures_capture_missing`, `const_args_by_value`, `feature_return_types`, `fixed_width_basic`, `fixed_width_lib`, `stdlib_string_methods`, `switch_table`.
+
+### For the owner
+* `list * n` in the VM changed (instances shared, was a copy per slot); say so if only native should have changed.
+* Declaration order across inheritance is "base classes first".
