@@ -1231,3 +1231,13 @@ int run_main(const char *script, void (*body)()) {
 	}
 }
 } // namespace ys
+
+namespace ys { namespace slab {
+void *refill(size_t c) { // a 64 KiB block cut into chunks of c * 8 bytes, chained in address order; the first one is handed out
+	size_t sz = c * 8, n = 65536 / sz;
+	char *b = static_cast<char *>(::operator new(n * sz));
+	for (size_t i = 1; i + 1 < n; i++) *(void **)(b + i * sz) = b + (i + 1) * sz;
+	if (n > 1) { *(void **)(b + (n - 1) * sz) = nullptr; heads[c] = b + sz; }
+	return b;
+}
+} }

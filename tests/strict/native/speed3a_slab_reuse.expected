@@ -1,0 +1,34 @@
+0 499500
+630 0
+1 500500
+4230 1
+2 501501
+7830 2
+3 502503
+11430 3
+base0
+derived1x0.25
+base2
+derived3xxx0.75
+base4
+derived5xxxxx1.25
+derived0y0.5
+derived10y0.5
+derived20y0.5
+derived30y0.5
+derived40y0.5
+derived50y0.5
+scope 10
+bye 10
+bye 0
+scope 12
+bye 11
+bye 1
+scope 14
+bye 12
+bye 2
+75600
+882 99
+bye 99
+Program finished successfully in X seconds with code 0
+rc=0
