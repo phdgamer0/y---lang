@@ -1,0 +1,10 @@
+() ("A",) ("B", "A")
+["C", "B", "A"]
+("B", "A")
+("RuntimeError",) ["ValueError", "RuntimeError", "Error"]
+()
+("LookupError",)
+["IndexError", "LookupError", "RuntimeError", "Error"]
+["DivisionByZeroError", "MathError", "RuntimeError", "Error"]
+Program finished successfully in X seconds with code 0
+rc=0

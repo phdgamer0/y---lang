@@ -1,0 +1,25 @@
+#mode=strict
+~ native backend test: a union of fixed-width types is the VM's own value (stores through its enforceType, conversions through its constructors)
+define function show(x: uint8 | uint16) -> str: { return string(x) + " " + typeof(x) }
+
+define function main() -> None: {
+   let const a: uint8 | uint16 = 121
+   let const b: uint16 = 11
+   println(uint16(a) + b)
+   let n: int32 | float32 = 7
+   println(n, typeof(n))
+   n = 2.5
+   println(n, typeof(n))
+   n = 3
+   println(n, typeof(n))
+   let m: uint8 | uint16 = 200
+   println(uint8(m) + uint8(50))
+   m = uint16(5000)
+   println(m, typeof(m))
+   try: { m = uint8(250) + uint8(10) } catch OverflowError as e do: { println("overflow", e.message) }
+   println(show(a), show(uint16(300)))
+   let o: uint8 | uint16 | None = None
+   println(o)
+   o = 9
+   println(o, typeof(o))
+}

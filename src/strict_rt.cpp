@@ -830,6 +830,14 @@ bool vm_ord(int mode, const V &a, const V &b) {
 }
 bool vm_streq(const V &a, const V &b) { return vp(a)->strictEquals(*vp(b)); }
 
+V enforce_spec(const V &v, const char *spec, int line, int col) {
+	static std::map<std::string, std::shared_ptr<TypeSpec>> specs;
+	auto &sp = specs[spec];
+	if (!sp) sp = parseTypeSpecText(spec);
+	Value x = *vp(v);
+	GUARD(line, col, { enforceType(x, sp, "the value", line, col); return mk(x); });
+	return V();
+}
 V wide_store(const V &v, std::initializer_list<int> alts) { // a store into `T | bigint`: the VM's enforceType (vm_ops.cpp): the first member the value fits; a fixed-width value is marked so that overflow widens
 	Value x = *vp(v);
 	if (x.type == ValueType::FIXED) {

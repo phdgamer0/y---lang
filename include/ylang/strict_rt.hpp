@@ -114,6 +114,7 @@ struct Error {
 	int col() const;
 };
 [[noreturn]] void raise(const char *type, const std::string &msg, int line = 0, int col = 0);
+template <class T> T raise_as(const char *type, const std::string &msg, int line, int col) { raise(type, msg, line, col); } // an expression that raises
 template <class T> T raise_v(const char *type, const std::string &msg, int line = 0, int col = 0) { raise(type, msg, line, col); } // an expression of type T that raises
 [[noreturn]] void rethrow(const Error &e);
 // LT1: a built-in error made as a value (`ValueError("m")`, `ValueError("m", 42)`)
@@ -662,6 +663,9 @@ inline std::vector<std::shared_ptr<std::string>> strvec(const std::vector<std::s
 	for (const auto &s : v) r.push_back(std::make_shared<std::string>(s));
 	return r;
 }
+inline V tup_el(const std::shared_ptr<std::string> &x) { return V::s(*x); }
+template <class T> inline V tup_el(const T &x) { return V::of(x); }
+template <class T> inline V tup_from(const std::vector<T> &v) { std::vector<V> e; e.reserve(v.size()); for (const auto &x : v) e.push_back(tup_el(x)); return V::tup(e); } // a list as the VM's tuple
 bool in_range(const V &item, const V &range); // `x is in r` for a range value
 struct RngInfo { double s, e, st; bool incl, isF; };
 RngInfo range_info(const V &range); // the fields of the VM's RangeObject (a loop over a range value, LT2)
@@ -877,6 +881,7 @@ V vm_slice(const V &base, const V &lo, const V &hi, const V &step, int line, int
 bool vm_ord(int mode, const V &a, const V &b);													 // < <= > >= on two bytes (0 1 2 3)
 bool vm_streq(const V &a, const V &b);																 // ===
 // a typed `bytes` value: the VM's BytesObject in a ys::V whose C++ copy is a new object (a bind copies, `@` is a C++ reference), as ys::Vec does for vectors
+V enforce_spec(const V &v, const char *spec, int line, int col); // a value stored into a place of a union type written as `spec`: the VM's enforceType
 V wide_store(const V &v, std::initializer_list<int> alts); // a value stored into a `T | bigint` place (alts: the fixed kinds in order, -1 = bigint)
 V bytes_dup(const V &v);
 struct Bytes {

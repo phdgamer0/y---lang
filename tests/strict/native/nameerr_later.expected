@@ -1,0 +1,11 @@
+first runs
+error[E0013 NameError]: Undefined variable 'make_table'
+  --> nameerr_later.Y:11:24
+   |
+11 | let table: list[int] = make_table()
+   |                        ^^^^^^^^^^
+   = note: NameError (code -3010000): a name is not defined
+   = help: declare it first: let make_table = ...
+
+Program crashed: error code -3010000, process exit status 1
+rc=1

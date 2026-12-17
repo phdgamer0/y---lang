@@ -130,9 +130,18 @@ bool isWideUnion(TypeP t) {
 	}
 	return big && fx;
 }
+bool isFxUnion(TypeP t) { // two or more fixed-width kinds, maybe None: held as the VM's own value, stores go through its enforceType
+	if (!t || t->k != TK::Union) return false;
+	int n = 0;
+	for (auto *a : t->args) {
+		if (a->k == TK::Fixed && fxK(a) != FW_NONE) n++;
+		else if (a->k != TK::None) return false;
+	}
+	return n >= 2;
+}
 K kindOf(TypeP t) {
 	if (!t) return K::X;
-	if (isWideUnion(t)) return K::RG;
+	if (isWideUnion(t) || isFxUnion(t)) return K::RG;
 	switch (t->k) {
 	case TK::Int: return K::I;
 	case TK::BigInt: return K::I; // an expression of type bigint is an int that may hold a BigInt; its PLACES (variables, parameters, results) are held as ys::I / ys::IOwn (bigT)
@@ -2906,6 +2915,7 @@ public:
 		}, [](Expr *) {});
 		return !shadow && globalListFrozen(g);
 	}
+	std::set<const CallExpr *> nameErrCalls; // top-level initialiser calls of a function defined later: NameError when run
 	void checkNoCalls(Expr *e, Stmt *at = nullptr) {
 		visit(e, [&](Expr *x) {
 			if (x->type == ExprType::METHOD_CALL) unsup("call in a top-level initialiser", x->line, x->col);
@@ -2926,6 +2936,12 @@ public:
 						for (Stmt *ms : *body) if (ms->type == StmtType::FUNC) all.push_back({static_cast<FuncStmt *>(ms), st->line});
 				} else if (st->type == StmtType::LET) { if (!declAt.count(static_cast<LetStmt *>(st)->name)) declAt[static_cast<LetStmt *>(st)->name] = st->line; }
 				else if (st->type == StmtType::MULTI_LET) for (auto &n : static_cast<MultiLetStmt *>(st)->names) if (!declAt.count(n)) declAt[n] = st->line;
+			}
+			if (k == Resolved::UserFunction && defAt.count(c->name) && defAt[c->name] >= at->line && !classes.count(c->name)) {
+				// the function is defined after this line: the VM raises NameError here (functions are not hoisted); the arguments must not run code first
+				bool plain = true;
+				for (auto *a : c->args) visit(a, [&](Expr *y) { if (y->type == ExprType::CALL || y->type == ExprType::METHOD_CALL || y->type == ExprType::SPREAD) plain = false; });
+				if (plain) { nameErrCalls.insert(c); return; }
 			}
 			std::set<const FuncStmt *> seen;
 			std::vector<std::pair<FuncStmt *, int>> todo;
@@ -3347,6 +3363,7 @@ public:
 			if (!wty || !optInner(wty)) unsup("optional store without its type", line, col);
 			if (e.k == K::NL) return cppT(wty) + "()";
 			if (e.k == K::P) return e.c;
+			if (e.k == K::N && e.ty && e.ty->k == TK::None) return "(" + e.c + ", " + cppT(wty) + "())"; // the value of a call that returns nothing is None
 			Sink osk = sk; // the VM words a failed store into `int | None` differently from one into `int`
 			std::string kd = sk.kind;
 			osk.kind = kd == "ys::S_TYPED" ? "ys::S_OTYPED" : kd == "ys::S_PARAM" ? "ys::S_OPARAM" : kd == "ys::S_RETURN" ? "ys::S_ORETURN" : kd == "ys::S_FIELD" ? "ys::S_OFIELD" : sk.kind;
@@ -3424,6 +3441,18 @@ public:
 			if (e.k != K::VC || !wty || !e.ty || e.ty->str() != wty->str()) unsup("vector stored into a place of another type", line, col);
 			return e.c;
 		}
+		if (want == K::RG && wty && isFxUnion(wty)) { // a store into `uint8 | uint16`: the VM's enforceType on the value (the first member it fits)
+			bool ok = (e.k == K::RG && e.ty && e.ty->str() == wty->str()) || e.k == K::FX || (e.k == K::I && !e.big) || e.k == K::F || e.k == K::NL;
+			if (!ok) unsup("conversion to a union of fixed-width types", line, col);
+			std::string spec;
+			std::vector<int> ks;
+			bool none = false;
+			for (auto *a : wty->args) { if (a->k == TK::Fixed) ks.push_back((int)fxK(a)); else none = true; }
+			std::stable_sort(ks.begin(), ks.end(), [](int x, int y) { bool fx = fwIsFloat((uint8_t)x), fy = fwIsFloat((uint8_t)y); return fx != fy ? !fx : x < y; }); // the written order is not kept by the checker: integers first, then floats
+			for (int k : ks) spec += (spec.empty() ? "" : " | ") + std::string(fwName((uint8_t)k));
+			if (none) spec += " | None";
+			return "ys::enforce_spec(" + vOf(e, line, col) + ", " + quote(spec) + ", " + std::to_string(line) + ", " + std::to_string(col) + ")";
+		}
 		if (want == K::RG && wty && isWideUnion(wty)) { // a store into `T | bigint`: the VM's enforceType on the value
 			bool ok = (e.k == K::RG && (!e.ty || isWideUnion(e.ty))) || (e.k == K::FX && e.ty && !fwIsFloat(fxK(e.ty))) || (e.k == K::I && e.big);
 			if (!ok) unsup("conversion to a widening union", line, col);
@@ -3446,7 +3475,17 @@ public:
 		if ((want == K::D || want == K::T || want == K::SE || want == K::FN) && (!wty || !e.ty || cppT(wty) != cppT(e.ty))) unsup("dict stored into a dict of another type", line, col);
 		return e.c;
 	}
-	std::string convE(Expr *x, K want, const Sink &sk, TypeP wty = nullptr) { return conv(ex(x), want, sk, x->line, x->col, wty); }
+	std::string convE(Expr *x, K want, const Sink &sk, TypeP wty = nullptr) {
+		if (wty && isFxUnion(wty) && x->type == ExprType::NUMBER && !static_cast<NumberExpr *>(x)->fw) { // the VM stores a plain number: its enforceType picks the member (the checker typed the literal as one of them)
+			auto *n = static_cast<NumberExpr *>(x);
+			char buf[40];
+			snprintf(buf, sizeof buf, "%.17g", n->val);
+			std::string d = buf;
+			if (d.find_first_of(".eEn") == std::string::npos) d += ".0";
+			return conv(n->isFloat ? Em{d, K::F} : Em{intLit((long long)n->val), K::I}, want, sk, x->line, x->col, wty);
+		}
+		return conv(ex(x), want, sk, x->line, x->col, wty);
+	}
 
 	// ---- S18: type tests and `as` bindings on unions of scalars and optionals
 	static std::string altCpp(TypeP a) { return a->k == TK::Class ? "ys::op<C_" + a->name + ">" : a->k == TK::Int ? "long long" : a->k == TK::Float ? "double" : a->k == TK::Bool ? "bool" : a->k == TK::Str ? "std::string" : "std::monostate"; }
@@ -5504,6 +5543,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			case K::NL: return "std::string(\"None\")";
 			case K::P: return "ys::fmt_opt(" + v.c + ")";
 			case K::ER: return "(" + v.c + ").str()";
+			case K::N: if (v.ty && v.ty->k == TK::None && !v.c.empty()) return "((void)(" + v.c + "), std::string(\"None\"))"; unsup("a value of this type in a string", line, col); // the result of a call that returns nothing
 			default: unsup("a value of this type in a string", line, col);
 		}
 	}
@@ -5961,6 +6001,39 @@ Em Emitter::ex0(Expr *e, bool discard) {
 					r += (r.empty() ? "" : ", ") + std::string("ys::mkc<std::string>(") + strLit(x->name) + ")";
 				}
 				return Em{"std::vector<std::shared_ptr<std::string>>{" + r + "}", K::G, false, e->sty};
+			}
+			if (g->name == "__parents__" || g->name == "__mro__") { // reflection on a class named in the file or a built-in error, or an instance of a class nothing derives from
+				std::vector<std::string> names;
+				bool known = false;
+				std::string recvC; // an instance receiver: evaluated for its effects
+				std::string cn;
+				if (g->object->type == ExprType::VAR && g->object->sty && g->object->sty->k == TK::ClassObj) cn = static_cast<VarExpr *>(g->object)->name;
+				else if (g->object->sty && classOfType(g->object->sty)) {
+					cn = classOfType(g->object->sty)->name;
+					if (!classes.count(cn)) unsup("attribute ." + g->name, e->line, e->col);
+					for (CInfo *o : classOrder) if (o != &classes[cn] && isAncestor(&classes[cn], o)) unsup("." + g->name + " of an instance of a class that has derived classes", e->line, e->col);
+					recvC = guardObj(g->object, 'g', g->name, g->line, g->col);
+				}
+				if (classes.count(cn)) {
+					CInfo &ci = classes[cn];
+					if (g->name == "__parents__") { if (ci.decl) { names = ci.decl->parents; known = true; } }
+					else { known = true; for (CInfo *x : ci.mro) { if (!x->errRoot.empty()) known = false; names.push_back(x->name); } }
+				} else if (!cn.empty() && !enumMembers.count(cn) && findErrorType(cn)) {
+					known = true;
+					if (g->name == "__parents__") { if (*findErrorType(cn)->parent) names.push_back(findErrorType(cn)->parent); }
+					else for (const ErrorTypeInfo *x = findErrorType(cn); x; x = *x->parent ? findErrorType(x->parent) : nullptr) names.push_back(x->name);
+				}
+				if (known) {
+					std::string r;
+					if (g->name == "__parents__") {
+						for (auto &n : names) r += (r.empty() ? "" : ", ") + std::string("ys::V::s(") + strLit(n) + ")";
+						std::string t = "ys::V::tup({" + r + "})";
+						return Em{recvC.empty() ? t : "((void)" + recvC + ", " + t + ")", K::RG, false, e->sty};
+					}
+					for (auto &n : names) r += (r.empty() ? "" : ", ") + std::string("ys::mkc<std::string>(") + strLit(n) + ")";
+					std::string t = "std::vector<std::shared_ptr<std::string>>{" + r + "}";
+					return Em{recvC.empty() ? t : "((void)" + recvC + ", " + t + ")", K::G, false, e->sty};
+				}
 			}
 			{
 				StaticRef sr;
@@ -6536,6 +6609,7 @@ Em Emitter::fxCall(CallExpr *c, uint8_t k) {
 		if (cppT(v.ty) == T) return Em{v.c, K::FX, false, rt};
 		return Em{"ys::fx::ctor<" + T + ", " + cppT(v.ty) + ">(" + v.c + ", " + where + ")", K::FX, false, rt};
 	}
+	if (v.k == K::RG && (isFxUnion(c->args[0]->sty) || isWideUnion(c->args[0]->sty))) return Em{"ys::fx::from_v<" + T + ">(ys::call_func(\"" + fwName(k) + "\", {" + v.c + "}, " + where + "))", K::FX, false, rt}; // a union value: converted by the VM
 	if (v.k == K::I) return Em{"ys::fx::ctor<" + T + ", long long>(" + v.c + ", " + where + ")", K::FX, false, rt};
 	if (v.k == K::B) return Em{"ys::fx::ctor<" + T + ", long long>((long long)(" + v.c + "), " + where + ")", K::FX, false, rt};
 	if (v.k == K::F) return Em{"ys::fx::ctor<" + T + ", double>(" + v.c + ", " + where + ")", K::FX, false, rt};
@@ -6584,11 +6658,11 @@ Em Emitter::fxMethod(MethodCallExpr *m, Em recv) {
 Em Emitter::binary(TokenType op, Em L, Em R, bool lEff, bool rEff, Expr *rexpr, Expr *lexpr, int line, int col, TypeP lt, TypeP rt) {
 	std::string where = std::to_string(line) + ", " + std::to_string(col);
 	if (L.k == K::ER || R.k == K::ER) unsup("operator on a caught error value", line, col);
-	if (isWideUnion(lt) || isWideUnion(rt)) { // `T | bigint`: the VM's own operator on the values (the result widens at run time)
+	if (isWideUnion(lt) || isWideUnion(rt) || isFxUnion(lt) || isFxUnion(rt)) { // `T | bigint`, `uint8 | uint16`: the VM's own operator on the values (the result widens at run time)
 		bool arith = op == TokenType::PLUS || op == TokenType::MINUS || op == TokenType::STAR || op == TokenType::FLOOR_DIV || op == TokenType::MOD;
 		bool cmp = op == TokenType::STRICT_EQ || op == TokenType::STRICT_NEQ || op == TokenType::LT || op == TokenType::LTE || op == TokenType::GT || op == TokenType::GTE;
 		auto okSide = [&](const Em &e) { return e.k == K::RG || e.k == K::FX || e.k == K::I; };
-		if (!(arith || cmp) || !okSide(L) || !okSide(R) || (L.k == K::RG && !isWideUnion(lt)) || (R.k == K::RG && !isWideUnion(rt))) unsup("operator on a widening union", line, col);
+		if (!(arith || cmp) || !okSide(L) || !okSide(R) || (L.k == K::RG && !isWideUnion(lt) && !isFxUnion(lt)) || (R.k == K::RG && !isWideUnion(rt) && !isFxUnion(rt))) unsup("operator on a widening union", line, col);
 		std::string a = tmp(), b2 = tmp();
 		auto sideV = [&](const Em &e, Expr *x) { // the checker gives a plain literal the fixed type of its neighbour, the VM's literal is a plain int
 			if (e.k == K::FX && x && x->type == ExprType::NUMBER && !static_cast<NumberExpr *>(x)->fw && !static_cast<NumberExpr *>(x)->isFloat) return "ys::V::of((long long)(" + e.c + "))";
@@ -7841,6 +7915,17 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 }
 
 Em Emitter::compExpr(CompExpr *c) {
+	if (c->typeToken == TokenType::LPAREN && !c->valueExpr && c->sty && c->sty->k == TK::Tuple && c->sty->flex && c->sty->args.size() == 1) { // `(x for ...)`: a tuple of any length, built as the list and held as the VM's tuple
+		TypeP el = c->sty->args[0];
+		if (!(el->k == TK::Int || el->k == TK::Float || el->k == TK::Bool || el->k == TK::Str) || bigT(el)) unsup("comprehension of type " + c->sty->str(), c->line, c->col);
+		TypeP saved = c->sty;
+		c->typeToken = TokenType::LBRACKET;
+		c->sty = tList(el);
+		Em r = compExpr(c);
+		c->typeToken = TokenType::LPAREN;
+		c->sty = saved;
+		return Em{"ys::tup_from(" + r.c + ")", K::RG, false, saved};
+	}
 	if (c->typeToken != TokenType::LBRACKET && c->typeToken != TokenType::LBRACE) unsup("comprehension that is not a list, set or dict", c->line, c->col);
 	K rk = kindOf(c->sty);
 	if (c->typeToken == TokenType::LBRACE) { // `{k: v for ...}` is a dict, `{x for ...}` a set: both fill in iteration order (probed in docs/strict-mode-log-s8.md)
@@ -8694,6 +8779,8 @@ Em Emitter::callExpr(CallExpr *c) {
 	case Resolved::UserFunction: case Resolved::ImportedFunction: {
 		auto it = fns.find(c->res->decl);
 		if (it == fns.end()) unsup("call of a function outside the file", c->line, c->col);
+		if (nameErrCalls.count(c) && !bigT(c->sty) && it->second.ret != K::X)
+			return Em{"ys::raise_as<" + cppK(it->second.ret, c->sty) + ">(\"NameError\", " + quote("Undefined variable '" + c->name + "'") + ", " + std::to_string(c->line) + ", " + std::to_string(c->col) + ")", it->second.ret, false, c->sty};
 		if (c->args.size() == 1 && c->args[0]->type == ExprType::SPREAD && !static_cast<SpreadExpr *>(c->args[0])->isDict && it->second.f && !it->second.cls && !rebound.count(it->second.f->name)) {
 			// LT2: `f(*xs)` with xs a list of ints or floats and a function of plain parameters of that type: the length is checked at run time as the VM's binder does
 			FuncStmt *fd = it->second.f;
@@ -8792,6 +8879,11 @@ Em Emitter::callExpr(CallExpr *c) {
 				bool strShared = false;
 				if (v.k == K::S) for (size_t j = i + 1; j < c->args.size(); j++)
 					visit(c->args[j], [&](Expr *x) { if (x->type == ExprType::METHOD_CALL && static_cast<MethodCallExpr *>(x)->object->sty && static_cast<MethodCallExpr *>(x)->object->sty->k == TK::Str) strShared = true; });
+				if (v.k == K::N && v.ty && v.ty->k == TK::None && !v.c.empty()) { // a call that returns nothing: it runs now, the value printed is None
+					s += "(void)(" + v.c + "); ";
+					post += (i ? "ys::out_sp(); ys::out(" : "ys::out(") + std::string("std::string(\"None\")") + "); ";
+					continue;
+				}
 				s += (v.big ? "ys::IT " : (v.k == K::I || v.k == K::F || v.k == K::B || (v.k == K::S && !strShared)) ? "auto " : "auto &&") + t + " = " + v.c + "; ";
 				post += (i ? "ys::out_sp(); ys::out(" : "ys::out(") + fmtAny(Em{t, v.k, v.big, v.ty}, c->line, c->col) + "); ";
 			}
@@ -8877,7 +8969,7 @@ Em Emitter::callExpr(CallExpr *c) {
 			if (v.k == K::FN) return Em{"((void)(" + v.c + "), std::string(\"function\"))", K::S};
 			if (v.k == K::VC) return Em{"((void)(" + v.c + "), std::string(\"vector\"))", K::S};
 			if (v.k == K::TL) return Em{"((void)(" + v.c + "), std::string(\"tuple\"))", K::S};
-			if (v.k == K::RG && v.ty && (v.ty->k == TK::Class || v.ty->k == TK::Bytes || isWideUnion(v.ty))) return Em{"ys::as_s(ys::call_func(\"typeof\", {" + v.c + "}, " + where + "))", K::S}; // a file handle
+			if (v.k == K::RG && v.ty && (v.ty->k == TK::Class || v.ty->k == TK::Bytes || v.ty->k == TK::Tuple || isWideUnion(v.ty) || isFxUnion(v.ty))) return Em{"ys::as_s(ys::call_func(\"typeof\", {" + v.c + "}, " + where + "))", K::S}; // a file handle
 			if (v.k == K::RG) return Em{"((void)(" + v.c + "), std::string(\"range\"))", K::S};
 		}
 		if (n == "abs" && c->args.size() == 1) {
