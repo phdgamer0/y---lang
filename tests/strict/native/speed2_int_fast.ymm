@@ -1,0 +1,71 @@
+#mode=strict
+~ native speed 2: int expressions of native operands run in 64 bits with an overflow flag and fall back to the generic code when a BigInt appears
+let big: int = 9000000000000000000
+let g: int = 5
+define function bump() -> int: {
+   g = g + 100
+   return 1
+}
+define function mix(a: int, b: int, c: int) -> int: {
+   return a * b % 1000 + c
+}
+define function main() -> None: {
+   ~ an intermediate leaves 64 bits and comes back
+   let a: int = 3037000500
+   let b: int = 3037000500
+   let m: int = a * b % 1000
+   println(m)
+   println(mix(a, b, 7))
+   let h: int = big + big - big
+   println(h)
+   let k: int = big * 4 // 8
+   println(k)
+   let neg: int = 0 - big - big + big
+   println(neg)
+   ~ the final store is out of range: the VM's TypeError, with the place's wording
+   try: { let x: int = a * b * 4
+      println(x) } catch TypeError as e do: { println("TypeError", e.message) }
+   try: { let y: int = big + big
+      println(y) } catch TypeError as e do: { println("TypeError", e.message) }
+   let z: int = 1
+   try: { z = big * 3
+      println(z) } catch TypeError as e do: { println("TypeError", e.message, z) }
+   try: { z += big
+      z += big
+      println(z) } catch TypeError as e do: { println("TypeError", e.message, z) }
+   ~ comparisons of an overflowing operand
+   if a * b > 9000000000000000000: { println("greater") } else: { println("not greater") }
+   if big + big > big: { println("sum greater") }
+   if big * 2 === big + big: { println("same") }
+   if big + big !== big: { println("differs") }
+   let lo: int = -9223372036854775807 - 1
+   if lo - 1 < lo: { println("below min") }
+   ~ the smallest int divided by -1 is 2**63
+   let q: int = lo
+   let d: int = -1
+   if q // d > 0: { println("2**63 is positive") }
+   try: { let r: int = q // d
+      println(r) } catch TypeError as e do: { println("TypeError", e.message) }
+   println(q % d)
+   ~ floor division and modulo signs
+   let s7: int = -7
+   let p7: int = 7
+   println(s7 % 3, p7 % -3, s7 // 2, p7 // -2, s7 % -3, s7 // -2)
+   ~ division by zero keeps its position
+   let zero: int = 0
+   try: { let r: int = a + 5 % zero
+      println(r) } catch DivisionByZeroError as e do: { println("DivisionByZeroError", e.message) }
+   try: { let r: int = a * b // zero
+      println(r) } catch DivisionByZeroError as e do: { println("DivisionByZeroError", e.message) }
+   ~ operands are read left to right: a call in the right operand changes a global the left operand read
+   let r1: int = g + bump()
+   println(r1, g)
+   let r2: int = bump() + g
+   println(r2, g)
+   let r3: int = g * 2 - bump() % 7
+   println(r3, g)
+   ~ a counting loop up to the limit of int
+   let c: int = 9223372036854775805
+   try: { for i in 0..5 do: { c += 1
+         println(c) } } catch TypeError as e do: { println("TypeError", e.message, c) }
+}

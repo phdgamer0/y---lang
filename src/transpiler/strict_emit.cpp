@@ -335,11 +335,21 @@ std::string intLit(long long v) {
 	return v < 0 ? "(" + std::to_string(v) + "LL)" : std::to_string(v) + "LL";
 }
 
+// the shape of an int expression built from + - * % // over native ints: it can be evaluated in plain 64-bit arithmetic with an overflow flag, and only
+// when the flag is set (a BigInt appears somewhere) through the generic ys::I code (docs/longtail.md, native speed 2)
+struct FT {
+	char op = 0; // 0: a leaf (a native int expression `leaf`), or one of + - * % /
+	std::string leaf, where; // where: "line, col" of a % or // (its zero-divide error)
+	std::shared_ptr<FT> a, b;
+};
+
 struct Em {
 	std::string c;
 	K k = K::X;
 	bool big = false; // int-typed: c is a ys::I (may hold a BigInt); otherwise native
 	TypeP ty = nullptr; // the static type (set by ex for every expression)
+	std::shared_ptr<FT> ft; // big: how c was built (valid only while ftc === c)
+	std::string ftc;
 };
 
 struct Sink {
@@ -3381,6 +3391,7 @@ public:
 			if (e.k == K::B) return "(long long)(" + e.c + ")";
 			if (e.k == K::FX && e.ty && fxK(e.ty) != FW_NONE && !fwIsFloat(fxK(e.ty)) && fxK(e.ty) != FW_U64) return "(long long)(" + e.c + ")"; // a range bound of a fixed-width kind (the checker allows no other store of one into an int)
 			if (e.k != K::I) unsup("conversion to int", line, col);
+			if (ftOk(e)) return ftUse({&e}, [&](const std::vector<std::string> &v) { return v[0]; }, [&](const std::vector<std::string> &g) { return "ys::to_int(" + g[0] + ", " + sk.args() + ")"; });
 			return e.big ? "ys::to_int(" + e.c + ", " + sk.args() + ")" : e.c;
 		}
 		if (want == K::F) {
@@ -5562,6 +5573,54 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		return v.big ? "ys::tof(" + v.c + ")" : "(double)(" + v.c + ")";
 	}
 	Em binary(TokenType op, Em L, Em R, bool lEff, bool rEff, Expr *rexpr, Expr *lexpr, int line, int col, TypeP lt, TypeP rt);
+	// native-int fast path (see FT)
+	std::shared_ptr<FT> ftOf(const Em &e) {
+		if (e.k == K::I && !e.big) { auto f = std::make_shared<FT>(); f->leaf = e.c; return f; }
+		if (e.k == K::B) { auto f = std::make_shared<FT>(); f->leaf = "(long long)(" + e.c + ")"; return f; }
+		if (e.k == K::I && e.big && e.ft && e.ftc == e.c) return e.ft;
+		return nullptr;
+	}
+	std::shared_ptr<FT> ftBind(const FT &f, std::string &pre) { // every leaf into a temporary, left to right
+		auto r = std::make_shared<FT>(f);
+		if (!f.op) { std::string n = tmp(); pre += "long long " + n + " = " + f.leaf + "; "; r->leaf = n; return r; }
+		r->a = ftBind(*f.a, pre);
+		r->b = ftBind(*f.b, pre);
+		return r;
+	}
+	std::string ftGen(const FT &f) {
+		if (!f.op) return "ys::mk(" + f.leaf + ")";
+		const char *fn = f.op == '+' ? "ys::add" : f.op == '-' ? "ys::sub" : f.op == '*' ? "ys::mul" : f.op == '%' ? "ys::mod" : "ys::fdiv";
+		return std::string(fn) + "(" + ftGen(*f.a) + ", " + ftGen(*f.b) + (f.where.empty() ? "" : ", " + f.where) + ")";
+	}
+	std::string ftFast(const FT &f) {
+		if (!f.op) return f.leaf;
+		const char *fn = f.op == '+' ? "ys::addo" : f.op == '-' ? "ys::subo" : f.op == '*' ? "ys::mulo" : f.op == '%' ? "ys::modo" : "ys::fdivo";
+		return std::string(fn) + "(" + ftFast(*f.a) + ", " + ftFast(*f.b) + ", _ovf)";
+	}
+	// the operands es (int expressions with a shape) evaluated left to right into native ints with one overflow flag; `fin(fast names, generic code of each)` builds the use of
+	// the values; when the flag is set the generic ys::I code computes it instead (`fin` is then given the generic code twice as many times)
+	std::string ftUse(const std::vector<const Em *> &es, const std::function<std::string(const std::vector<std::string> &)> &finFast, const std::function<std::string(const std::vector<std::string> &)> &finGen) {
+		std::string pre, calc;
+		std::vector<std::string> fv, gv;
+		std::vector<std::shared_ptr<FT>> bound;
+		for (const Em *e : es) bound.push_back(ftBind(*ftOf(*e), pre));
+		for (size_t i = 0; i < es.size(); i++) {
+			std::string n = "_fr" + std::to_string(i);
+			calc += "long long " + n + " = " + ftFast(*bound[i]) + "; ";
+			fv.push_back(n);
+			gv.push_back(ftGen(*bound[i]));
+		}
+		return "({ " + pre + "bool _ovf = false; " + calc + "__builtin_expect(_ovf, 0) ? (" + finGen(gv) + ") : (" + finFast(fv) + "); })";
+	}
+	Em withFT(Em r, const Em &L, const Em &R, char op, const std::string &where) {
+		auto a = ftOf(L), b = ftOf(R);
+		if (!a || !b) return r;
+		auto f = std::make_shared<FT>();
+		f->op = op; f->a = a; f->b = b; f->where = where;
+		r.ft = f; r.ftc = r.c;
+		return r;
+	}
+	bool ftOk(const Em &e) { return e.k == K::I && e.big && e.ft && e.ftc == e.c; }
 	Em binExpr(BinExpr *b);
 	Em fxBinary(TokenType op, Em L, Em R, bool lEff, bool rEff, Expr *rexpr, Expr *lexpr, int line, int col);
 	Em fxCall(CallExpr *c, uint8_t k);
@@ -6882,10 +6941,11 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 			}), K::F};
 		} else {
 			const char *f = op == TokenType::PLUS ? "ys::add" : op == TokenType::MINUS ? "ys::sub" : "ys::mul";
-			return Em{seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string c) {
+			Em r{seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string c) {
 				Em la{a, L.k, L.big}, ra{c, R.k, R.big};
 				return std::string(f) + "(" + asIntLike(la) + ", " + asIntLike(ra) + ")";
 			}), K::I, true};
+			return withFT(r, L, R, op == TokenType::PLUS ? '+' : op == TokenType::MINUS ? '-' : '*', "");
 		}
 	case TokenType::SLASH:
 		if (!lnum || !rnum) unsup("division of these types", line, col);
@@ -6908,10 +6968,11 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 				return "ys::ffloor(" + asDouble(la) + ", " + asDouble(ra) + ", " + where + ")";
 			}), K::I, true};
 		}
-		return Em{seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string c) {
+		Em r{seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string c) {
 			Em la{a, L.k, L.big}, ra{c, R.k, R.big};
 			return std::string(isDiv ? "ys::fdiv(" : "ys::mod(") + asIntLike(la) + ", " + asIntLike(ra) + ", " + where + ")";
 		}), K::I, true};
+		return withFT(r, L, R, isDiv ? '/' : '%', where);
 	}
 	case TokenType::BITWISE_SHL:
 	case TokenType::BITWISE_SHR:
@@ -6967,6 +7028,8 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 			if (L.k == K::F) { return "ys::cmp_fi(" + std::to_string(ci) + ", " + a + ", " + asIntLike(ra) + ")"; }
 			if (R.k == K::F) { return "ys::cmp_if(" + std::to_string(ci) + ", " + asIntLike(la) + ", " + c + ")"; }
 			if (!L.big && !R.big) return "((long long)(" + a + ")" + s + "(long long)(" + c + "))";
+			if ((ftOk(L) || ftOk(R)) && ftOf(L) && ftOf(R)) // native operands: compare in 64 bits unless an overflow happened
+				return ftUse({&L, &R}, [&](const std::vector<std::string> &v) { return "(" + v[0] + s + v[1] + ")"; }, [&](const std::vector<std::string> &g) { return std::string(fn) + "(" + g[0] + ", " + g[1] + ")"; });
 			return std::string(fn) + "(" + asIntLike(la) + ", " + asIntLike(ra) + ")";
 		}), K::B};
 	}
@@ -7003,6 +7066,8 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 		return Em{seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string c) {
 			if (L.k == K::I && (L.big || R.big)) {
 				Em la{a, L.k, L.big}, ra{c, R.k, R.big};
+				if (R.k == K::I && (ftOk(L) || ftOk(R)) && ftOf(L) && ftOf(R))
+					return ftUse({&L, &R}, [&](const std::vector<std::string> &v) { return "(" + v[0] + (neq ? " != " : " == ") + v[1] + ")"; }, [&](const std::vector<std::string> &g) { return std::string(neq ? "ys::ine(" : "ys::ieq(") + g[0] + ", " + g[1] + ")"; });
 				return std::string(neq ? "ys::ine(" : "ys::ieq(") + asI(la) + ", " + asI(ra) + ")";
 			}
 			if (L.k == K::FN && R.k == K::FN && L.ty && R.ty && cppT(L.ty) == cppT(R.ty)) return std::string(neq ? "(!ys::feq(" : "(ys::feq(") + a + ", " + c + "))"; // the identity of the function object
