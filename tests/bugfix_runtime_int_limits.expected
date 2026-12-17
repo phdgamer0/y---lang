@@ -32,7 +32,7 @@ warning[W0044 never-changed]: 'w' is never changed
    |               ^ only read
    = help: a variable that is only read can be `let const w = ...`; the compiler then refuses a later write
    = suggestion: make it const: `let const w`
-33 ~    try: { let const w: int() = 92233720368547758070 println(w) } catch TypeError as e do: { println("big value", e.message) }
+33 ~    try: { let const w: int() = 92233720368547758070 println(w) } catch TypeError as e do: { println("big value", e.messa...
 
 warning[W0044 never-changed]: 'fits' is never changed
   --> bugfix_runtime_int_limits.Y:34:8

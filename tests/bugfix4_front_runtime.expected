@@ -1,11 +1,11 @@
 warning[W0044 never-changed]: 'i' is never changed
  --> bugfix4_front_runtime.Y:9:15
   |
-9 |    try: { for i in 9223372036854775806...9223372036854775807 do: { println(i) } } catch OverflowError as e do: { println(e.message) }
+9 |    try: { for i in 9223372036854775806...9223372036854775807 do: { println(i) } } catch OverflowError as e do: { println...
   |               ^ only read
   = help: write `for const i in ...`
   = suggestion: make it const: `for const`
-9 ~    try: { for const i in 9223372036854775806...9223372036854775807 do: { println(i) } } catch OverflowError as e do: { println(e.message) }
+9 ~    try: { for const i in 9223372036854775806...9223372036854775807 do: { println(i) } } catch OverflowError as e do: { p...
 
 warning[W0044 never-changed]: 'n' is never changed
   --> bugfix4_front_runtime.Y:20:8

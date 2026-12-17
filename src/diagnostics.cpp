@@ -33,6 +33,45 @@ string sourceLine(const string &source, int line) {
 		text.pop_back();
 	return text;
 }
+
+// A long line is quoted as a window around the column (like rustc), `...` marking what was cut. Columns are counted in code points so a caret stays under its character
+// next to multi-byte UTF-8. `at` / `len` are byte positions in `text`; on return they are the caret's offset and length in displayed characters.
+const size_t kMaxQuote = 120;
+size_t cpCount(const string &t, size_t from, size_t to) {
+	size_t n = 0;
+	for (size_t i = from; i < to && i < t.size(); i++)
+		if (((unsigned char)t[i] & 0xC0) != 0x80)
+			n++;
+	return n;
+}
+string quoteWindow(const string &text, size_t &at, size_t &len) {
+	size_t total = cpCount(text, 0, text.size()), cpAt = cpCount(text, 0, at);
+	size_t cpLen = cpCount(text, at, std::min(text.size(), at + len));
+	if (len > 0 && cpLen == 0) cpLen = 1;
+	if (total <= kMaxQuote) {
+		at = cpAt;
+		len = cpLen;
+		return text;
+	}
+	cpLen = std::min<size_t>(cpLen, kMaxQuote / 2);
+	size_t start = cpAt > kMaxQuote / 3 ? cpAt - kMaxQuote / 3 : 0; // a third before the column, the rest after
+	size_t end = std::min(total, start + kMaxQuote);
+	if (end - start < kMaxQuote) start = end > kMaxQuote ? end - kMaxQuote : 0;
+	auto byteOf = [&](size_t cp) {
+		size_t i = 0, n = 0;
+		for (; i < text.size(); i++)
+			if (((unsigned char)text[i] & 0xC0) != 0x80 && n++ == cp)
+				break;
+		return i;
+	};
+	size_t b0 = byteOf(start), b1 = byteOf(end);
+	string r = text.substr(b0, b1 - b0);
+	if (start > 0) r = "..." + r;
+	if (end < total) r += "...";
+	at = cpAt - start + (start > 0 ? 3 : 0);
+	len = cpLen;
+	return r;
+}
 std::map<string, string> &moduleSources() {
 	static std::map<string, string> m;
 	return m;
@@ -136,8 +175,10 @@ void renderDiagnostic(std::ostream &out, const Diagnostic &shown, const string &
 			len = close == string::npos ? (int)text.size() - idx : (int)(close - idx) + 1;
 		}
 		out << pad << paint(BLUE, " |") << "\n";
-		out << paint(BLUE, std::to_string(d.line) + " | ") << text << "\n";
-		out << pad << paint(BLUE, " | ") << string(idx, ' ') << paint(color, string(len, '^') + (d.label.empty() ? "" : " " + d.label)) << "\n";
+		size_t qAt = idx, qLen = len;
+		string shownText = quoteWindow(text, qAt, qLen);
+		out << paint(BLUE, std::to_string(d.line) + " | ") << shownText << "\n";
+		out << pad << paint(BLUE, " | ") << string(qAt, ' ') << paint(color, string(qLen, '^') + (d.label.empty() ? "" : " " + d.label)) << "\n";
 	}
 
 	auto line = [&](const char *what, const string &msg) {
@@ -162,6 +203,12 @@ void renderDiagnostic(std::ostream &out, const Diagnostic &shown, const string &
 		if (!fixed.empty() && applyFix(fixed, f)) {
 			std::replace(fixed.begin(), fixed.end(), '\t', ' ');
 			string num = std::to_string(f.line);
+			string orig = sourceLine(source, f.line);
+			std::replace(orig.begin(), orig.end(), '\t', ' ');
+			size_t diff = 0; // a long line is quoted around its first changed character
+			while (diff < orig.size() && diff < fixed.size() && orig[diff] == fixed[diff]) diff++;
+			size_t fLen = 0;
+			fixed = quoteWindow(fixed, diff, fLen);
 			out << string(num.size() < pad.size() ? pad.size() - num.size() : 0, ' ') << paint(BLUE, num + " ~ ") << paint(CYAN, fixed) << "\n";
 		}
 	}

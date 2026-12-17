@@ -64,17 +64,17 @@ warning[W0044 never-changed]: 'e' is never changed
 warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
   --> fixed_width_basic.Y:55:103
    |
-55 |    println(uint8(5) === uint8(5), uint8(5) === int8(5), uint8(5) === 5, uint8(5) == int8(5), uint8(0) == 0, uint8(0) == false)
-   |                                                                                                       ^^
+55 | ...ntln(uint8(5) === uint8(5), uint8(5) === int8(5), uint8(5) === 5, uint8(5) == int8(5), uint8(0) == 0, uint8(0) == false)
+   |                                                                                                    ^^
    = help: `x == 0` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
    = suggestion: compare the values with `===`
-55 ~    println(uint8(5) === uint8(5), uint8(5) === int8(5), uint8(5) === 5, uint8(5) == int8(5), uint8(0) === 0, uint8(0) == false)
+55 ~ ...tln(uint8(5) === uint8(5), uint8(5) === int8(5), uint8(5) === 5, uint8(5) == int8(5), uint8(0) === 0, uint8(0) == false)
 
 warning[W0031 redundant-bool-comparison]: comparing with a boolean literal adds nothing
   --> fixed_width_basic.Y:55:118
    |
-55 |    println(uint8(5) === uint8(5), uint8(5) === int8(5), uint8(5) === 5, uint8(5) == int8(5), uint8(0) == 0, uint8(0) == false)
-   |                                                                                                                      ^^
+55 | ...ntln(uint8(5) === uint8(5), uint8(5) === int8(5), uint8(5) === 5, uint8(5) == int8(5), uint8(0) == 0, uint8(0) == false)
+   |                                                                                                                   ^^
    = help: `==` already compares truthiness: write the condition alone (or `not ...` for the opposite); use `===` to compare the boolean value itself
 
 warning[W0018 truthiness-comparison]: `==` compares truthiness, not values

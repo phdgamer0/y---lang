@@ -10,11 +10,11 @@ warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
 warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
   --> stdlib_string_methods.Y:48:186
    |
-48 |  println("prefix_name".remove_prefix("prefix_"), "name.txt".remove_suffix(".txt"), "abc".remove_prefix("x"), "abc".remove_suffix("x"), "abc".remove_prefix(""), "aa".remove_suffix("aa") == "")
-   |                                                                                                                                                                                          ^^
+48 | ...ix(".txt"), "abc".remove_prefix("x"), "abc".remove_suffix("x"), "abc".remove_prefix(""), "aa".remove_suffix("aa") == "")
+   |                                                                                                                      ^^
    = help: `x == ""` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
    = suggestion: compare the values with `===`
-48 ~  println("prefix_name".remove_prefix("prefix_"), "name.txt".remove_suffix(".txt"), "abc".remove_prefix("x"), "abc".remove_suffix("x"), "abc".remove_prefix(""), "aa".remove_suffix("aa") === "")
+48 ~ ...x(".txt"), "abc".remove_prefix("x"), "abc".remove_suffix("x"), "abc".remove_prefix(""), "aa".remove_suffix("aa") === "")
 
 warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
   --> stdlib_string_methods.Y:76:35

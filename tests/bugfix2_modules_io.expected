@@ -17,11 +17,11 @@ warning[W0001 unused-variable]: 'dir' is never read
 warning[W0001 unused-variable]: 'e' is never read
   --> bugfix2_modules_io.Y:15:63
    |
-15 |    try: { Os.RmDir("bugfix2_io_dir/a.txt") } catch IOError as e do: { println("IOError", Os.IsFile("bugfix2_io_dir/a.txt")) }
-   |                                                               ^
+15 | ...y: { Os.RmDir("bugfix2_io_dir/a.txt") } catch IOError as e do: { println("IOError", Os.IsFile("bugfix2_io_dir/a.txt")) }
+   |                                                             ^
    = help: remove it, or start its name with '_' if it is unused on purpose
    = suggestion: mark it as unused on purpose: `_e`
-15 ~    try: { Os.RmDir("bugfix2_io_dir/a.txt") } catch IOError as _e do: { println("IOError", Os.IsFile("bugfix2_io_dir/a.txt")) }
+15 ~ ...: { Os.RmDir("bugfix2_io_dir/a.txt") } catch IOError as _e do: { println("IOError", Os.IsFile("bugfix2_io_dir/a.txt")) }
 
 warning[W0001 unused-variable]: 'e' is never read
   --> bugfix2_modules_io.Y:16:58

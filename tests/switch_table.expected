@@ -452,20 +452,20 @@ warning[W0044 never-changed]: 'x' is never changed
 warning[W0044 never-changed]: 'ints' is never changed
    --> switch_table.Y:349:8
     |
-349 |    let ints = [265, 266, 1, 2, 3, 5, 20, -4, 0, 4, 8, 9, 19, 21, -5, 100, 103, 94, 10, 11, 12, 50, 51, 7, 300, 254, 255, 256, 257, 258, -9223372036854775807, 9223372036854775807]
+349 |    let ints = [265, 266, 1, 2, 3, 5, 20, -4, 0, 4, 8, 9, 19, 21, -5, 100, 103, 94, 10, 11, 12, 50, 51, 7, 300, 254, 255,...
     |        ^^^^ only read
     = help: a variable that is only read can be `let const ints = ...`; the compiler then refuses a later write
     = suggestion: make it const: `let const ints`
-349 ~    let const ints = [265, 266, 1, 2, 3, 5, 20, -4, 0, 4, 8, 9, 19, 21, -5, 100, 103, 94, 10, 11, 12, 50, 51, 7, 300, 254, 255, 256, 257, 258, -9223372036854775807, 9223372036854775807]
+349 ~    let const ints = [265, 266, 1, 2, 3, 5, 20, -4, 0, 4, 8, 9, 19, 21, -5, 100, 103, 94, 10, 11, 12, 50, 51, 7, 300, 254...
 
 warning[W0044 never-changed]: 'others' is never changed
    --> switch_table.Y:350:8
     |
-350 |    let others = [1.0, 2.0, 2.5, 3.0, -4.0, 10.0, true, false, "1", "2", "", None, bigint(2), [2], (2,), {1: 2}, {1}, Plain(), Color, Color.RED]
+350 |    let others = [1.0, 2.0, 2.5, 3.0, -4.0, 10.0, true, false, "1", "2", "", None, bigint(2), [2], (2,), {1: 2}, {1}, Pla...
     |        ^^^^^^ only read
     = help: a variable that is only read can be `let const others = ...`; the compiler then refuses a later write
     = suggestion: make it const: `let const others`
-350 ~    let const others = [1.0, 2.0, 2.5, 3.0, -4.0, 10.0, true, false, "1", "2", "", None, bigint(2), [2], (2,), {1: 2}, {1}, Plain(), Color, Color.RED]
+350 ~    let const others = [1.0, 2.0, 2.5, 3.0, -4.0, 10.0, true, false, "1", "2", "", None, bigint(2), [2], (2,), {1: 2}, {1...
 
 warning: switch_table.Y (53 warnings)
 literals 52 targets, 0 different
