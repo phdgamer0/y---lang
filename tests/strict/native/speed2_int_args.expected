@@ -1,0 +1,90 @@
+warning[W0044 never-changed]: 'k' is never changed
+ --> speed2_int_args.Y:6:27
+  |
+6 |       define function add(k: int) -> None: { self.n += k }
+  |                           ^ only read
+  = help: write `const k` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const k`
+6 ~       define function add(const k: int) -> None: { self.n += k }
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> speed2_int_args.Y:7:27
+  |
+7 |       define function two(a: int, b: int) -> int: { return a + b }
+  |                           ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+7 ~       define function two(const a: int, b: int) -> int: { return a + b }
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> speed2_int_args.Y:7:35
+  |
+7 |       define function two(a: int, b: int) -> int: { return a + b }
+  |                                   ^ only read
+  = help: write `const b` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const b`
+7 ~       define function two(a: int, const b: int) -> int: { return a + b }
+
+warning[W0003 shadowed-builtin]: 'pair' hides the built-in of the same name
+  --> speed2_int_args.Y:12:17
+   |
+12 | define function pair(x: int, y: int) -> int: { return x + y }
+   |                 ^^^^
+   = help: rename it; while it exists, calls to the built-in 'pair' reach this variable instead
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> speed2_int_args.Y:12:22
+   |
+12 | define function pair(x: int, y: int) -> int: { return x + y }
+   |                      ^ only read
+   = help: write `const x` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const x`
+12 ~ define function pair(const x: int, y: int) -> int: { return x + y }
+
+warning[W0044 never-changed]: 'y' is never changed
+  --> speed2_int_args.Y:12:30
+   |
+12 | define function pair(x: int, y: int) -> int: { return x + y }
+   |                              ^ only read
+   = help: write `const y` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const y`
+12 ~ define function pair(x: int, const y: int) -> int: { return x + y }
+
+warning[W0044 never-changed]: 'big' is never changed
+  --> speed2_int_args.Y:14:8
+   |
+14 |    let big: int = 5000000000
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const big = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const big`
+14 ~    let const big: int = 5000000000
+
+warning[W0044 never-changed]: 'zero' is never changed
+  --> speed2_int_args.Y:15:8
+   |
+15 |    let zero: int = 0
+   |        ^^^^ only read
+   = help: a variable that is only read can be `let const zero = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const zero`
+15 ~    let const zero: int = 0
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> speed2_int_args.Y:17:8
+   |
+17 |    for i in 0..10 do: { acc.add(i % 7 + i * 3) }
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+17 ~    for const i in 0..10 do: { acc.add(i % 7 + i * 3) }
+
+warning: speed2_int_args.Y (9 warnings)
+159
+5000000000
+5000000001
+TypeError Type mismatch for 'x': expected int(), got bigint()
+Division by zero
+Division by zero
+TypeError Type mismatch for 'k': expected int(), got bigint() 159
+TypeError Type mismatch for 'a': expected int(), got bigint()
+Program finished successfully in X seconds with code 0
+rc=0

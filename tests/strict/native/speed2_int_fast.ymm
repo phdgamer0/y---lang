@@ -57,6 +57,15 @@ define function main() -> None: {
       println(r) } catch DivisionByZeroError as e do: { println("DivisionByZeroError", e.message) }
    try: { let r: int = a * b // zero
       println(r) } catch DivisionByZeroError as e do: { println("DivisionByZeroError", e.message) }
+   ~ two operands that can raise: the left one first, in a sum and in a comparison
+   let w1: int = 4
+   try: { let r: int = w1 // zero + w1 % zero
+      println(r) } catch DivisionByZeroError as e do: { println(e.message) }
+   try: { let r: int = w1 % zero + w1 // zero
+      println(r) } catch DivisionByZeroError as e do: { println(e.message) }
+   try: { if w1 % zero > w1 // zero: { println("gt") } } catch DivisionByZeroError as e do: { println(e.message) }
+   try: { if w1 // zero > w1 % zero: { println("gt") } } catch DivisionByZeroError as e do: { println(e.message) }
+   try: { if big * 4 // zero === w1 % zero: { println("eq") } } catch DivisionByZeroError as e do: { println(e.message) }
    ~ operands are read left to right: a call in the right operand changes a global the left operand read
    let r1: int = g + bump()
    println(r1, g)

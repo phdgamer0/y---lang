@@ -1,0 +1,27 @@
+#mode=strict
+~ native speed 2: an int argument computed from native ints (fast path) keeps the VM's order of errors and its TypeError at the call
+define class Acc: {
+   #public:
+      let self.n: int = 0
+      define function add(k: int) -> None: { self.n += k }
+      define function two(a: int, b: int) -> int: { return a + b }
+   #protected:
+   #private:
+}
+define function sq(x: int) -> int: { return x }
+define function pair(x: int, y: int) -> int: { return x + y }
+define function main() -> None: {
+   let big: int = 5000000000
+   let zero: int = 0
+   let acc := Acc()
+   for i in 0..10 do: { acc.add(i % 7 + i * 3) }
+   println(acc.n)
+   println(sq(big * 2 - big))
+   println(acc.two(big - 1, big % 7))
+   try: { println(sq(big * big * big)) } catch TypeError as e do: { println("TypeError", e.message) }
+   ~ the second argument raises while the first would fail the type test: the VM evaluates every argument first
+   try: { println(pair(big * big * big, 1 // zero)) } catch Error as e do: { println(e.message) }
+   try: { println(pair(1 // zero, big * big * big)) } catch Error as e do: { println(e.message) }
+   try: { acc.add(big * big * big) } catch TypeError as e do: { println("TypeError", e.message, acc.n) }
+   try: { println(acc.two(big * big * big, 2)) } catch TypeError as e do: { println("TypeError", e.message) }
+}

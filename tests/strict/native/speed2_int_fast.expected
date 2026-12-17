@@ -160,34 +160,61 @@ warning[W0044 never-changed]: 'r' is never changed
    = suggestion: make it const: `let const r`
 58 ~    try: { let const r: int = a * b // zero
 
-warning[W0044 never-changed]: 'r1' is never changed
+warning[W0044 never-changed]: 'w1' is never changed
   --> speed2_int_fast.Y:61:8
    |
-61 |    let r1: int = g + bump()
+61 |    let w1: int = 4
+   |        ^^ only read
+   = help: a variable that is only read can be `let const w1 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const w1`
+61 ~    let const w1: int = 4
+
+warning[W0044 never-changed]: 'r' is never changed
+  --> speed2_int_fast.Y:62:15
+   |
+62 |    try: { let r: int = w1 // zero + w1 % zero
+   |               ^ only read
+   = help: a variable that is only read can be `let const r = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const r`
+62 ~    try: { let const r: int = w1 // zero + w1 % zero
+
+warning[W0044 never-changed]: 'r' is never changed
+  --> speed2_int_fast.Y:64:15
+   |
+64 |    try: { let r: int = w1 % zero + w1 // zero
+   |               ^ only read
+   = help: a variable that is only read can be `let const r = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const r`
+64 ~    try: { let const r: int = w1 % zero + w1 // zero
+
+warning[W0044 never-changed]: 'r1' is never changed
+  --> speed2_int_fast.Y:70:8
+   |
+70 |    let r1: int = g + bump()
    |        ^^ only read
    = help: a variable that is only read can be `let const r1 = ...`; the compiler then refuses a later write
    = suggestion: make it const: `let const r1`
-61 ~    let const r1: int = g + bump()
+70 ~    let const r1: int = g + bump()
 
 warning[W0044 never-changed]: 'r2' is never changed
-  --> speed2_int_fast.Y:63:8
+  --> speed2_int_fast.Y:72:8
    |
-63 |    let r2: int = bump() + g
+72 |    let r2: int = bump() + g
    |        ^^ only read
    = help: a variable that is only read can be `let const r2 = ...`; the compiler then refuses a later write
    = suggestion: make it const: `let const r2`
-63 ~    let const r2: int = bump() + g
+72 ~    let const r2: int = bump() + g
 
 warning[W0044 never-changed]: 'r3' is never changed
-  --> speed2_int_fast.Y:65:8
+  --> speed2_int_fast.Y:74:8
    |
-65 |    let r3: int = g * 2 - bump() % 7
+74 |    let r3: int = g * 2 - bump() % 7
    |        ^^ only read
    = help: a variable that is only read can be `let const r3 = ...`; the compiler then refuses a later write
    = suggestion: make it const: `let const r3`
-65 ~    let const r3: int = g * 2 - bump() % 7
+74 ~    let const r3: int = g * 2 - bump() % 7
 
-warning: speed2_int_fast.Y (21 warnings)
+warning: speed2_int_fast.Y (24 warnings)
 0
 7
 9000000000000000000
@@ -208,6 +235,11 @@ TypeError Type mismatch for 'r': expected int(), got bigint()
 2 -2 -4 -4 -1 3
 DivisionByZeroError Modulo by zero
 DivisionByZeroError Division by zero
+Division by zero
+Modulo by zero
+Modulo by zero
+Division by zero
+Division by zero
 6 105
 206 205
 409 305

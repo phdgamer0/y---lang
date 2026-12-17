@@ -5590,7 +5590,12 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 	std::string ftGen(const FT &f) {
 		if (!f.op) return "ys::mk(" + f.leaf + ")";
 		const char *fn = f.op == '+' ? "ys::add" : f.op == '-' ? "ys::sub" : f.op == '*' ? "ys::mul" : f.op == '%' ? "ys::mod" : "ys::fdiv";
-		return std::string(fn) + "(" + ftGen(*f.a) + ", " + ftGen(*f.b) + (f.where.empty() ? "" : ", " + f.where) + ")";
+		std::string w = f.where.empty() ? "" : ", " + f.where;
+		if (f.a->op && f.b->op) { // two operations that can each raise: left first
+			std::string x = tmp(), y = tmp();
+			return "({ ys::IT " + x + " = " + ftGen(*f.a) + "; ys::IT " + y + " = " + ftGen(*f.b) + "; " + fn + "(" + x + ", " + y + w + "); })";
+		}
+		return std::string(fn) + "(" + ftGen(*f.a) + ", " + ftGen(*f.b) + w + ")";
 	}
 	std::string ftFast(const FT &f) {
 		if (!f.op) return f.leaf;
@@ -5610,7 +5615,14 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			fv.push_back(n);
 			gv.push_back(ftGen(*bound[i]));
 		}
-		return "({ " + pre + "bool _ovf = false; " + calc + "__builtin_expect(_ovf, 0) ? (" + finGen(gv) + ") : (" + finFast(fv) + "); })";
+		std::string gen;
+		if (es.size() > 1) { // the operands that can raise, left first
+			std::vector<std::string> names;
+			for (size_t i = 0; i < gv.size(); i++) { names.push_back(tmp()); gen += "ys::IT " + names[i] + " = " + gv[i] + "; "; }
+			gen += finGen(names);
+			gen = "({ " + gen + "; })";
+		} else gen = finGen(gv);
+		return "({ " + pre + "bool _ovf = false; " + calc + "__builtin_expect(_ovf, 0) ? (" + gen + ") : (" + finFast(fv) + "); })";
 	}
 	Em withFT(Em r, const Em &L, const Em &R, char op, const std::string &where) {
 		auto a = ftOf(L), b = ftOf(R);
@@ -8393,10 +8405,19 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 			std::vector<bool> seen(np, false);
 			for (size_t k : evalOrder) seen[k] = true;
 			for (size_t i = 0; i < np; i++) if (!seen[i]) evalOrder.push_back(i);
+			// the one argument that can raise or have an effect is a native-int expression: it is evaluated and converted (a failed store is the VM's TypeError at the call) in one go
+			auto trivial = [&](Expr *x) { return x && (x->type == ExprType::VAR || x->type == ExprType::NUMBER || x->type == ExprType::BOOL || x->type == ExprType::STRING); };
+			int effArgs = 0; // the arguments other than the one: none of them may raise while it is being evaluated
+			for (size_t i = 0; i < np; i++) if (!args[i].ref && !trivial(bound[i])) effArgs++;
 			for (size_t i : evalOrder) {
 				if (args[i].ref) { pre += args[i].refDecl; args[i].refDecl.clear(); continue; }
 				Em &e = args[i].e;
 				std::string t = tmp();
+				if (effArgs == 1 && !trivial(bound[i]) && args[i].want == K::I && !bigT(args[i].wantTy) && ftOk(e)) {
+					pre += "long long " + t + " = " + conv(e, K::I, args[i].sk, line, col, args[i].wantTy) + "; ";
+					e = Em{t, K::I};
+					continue;
+				}
 				std::string ty = e.k == K::NL ? "std::nullptr_t" : e.big ? "ys::IT" : e.k == K::B ? "bool" : e.k == K::I ? "long long" : e.k == K::F ? "double" : cppK(e.k, e.ty);
 				pre += ty + " " + t + " = " + e.c + "; ";
 				e.c = t;
