@@ -331,25 +331,11 @@ bool cmp_if_slow(int op, I a, double b) {
 	}
 	return valBin(t[op], x, y, 0, 0).isTruthy();
 }
-double divf(double a, double b, int line, int col) {
-	if (b == 0.0) raise_zero_div(line, col);
-	return a / b;
-}
-double divi(I a, I b, int line, int col) {
-	if (a.b == nullptr && b.b == nullptr) {
-		if (b.v == 0) raise_zero_div(line, col);
-		// the VM divides ints through doubles
-		return (double)a.v / (double)b.v;
-	}
+double divi_slow(I a, I b, int line, int col) {
 	Value x = toValue(a), y = toValue(b);
 	if (a.b) big_free(a.b);
 	if (b.b) big_free(b.b);
 	return valBin(TokenType::SLASH, x, y, line, col).asFloat();
-}
-double fmodf_(double a, double b, int line, int col) {
-	if (b == 0.0) raise_zero_mod(line, col);
-	double r = std::fmod(a, b);
-	return (r != 0 && ((r < 0) != (b < 0))) ? r + b : r;
 }
 I ffloor(double a, double b, int line, int col) {
 	return fromValue(valBin(TokenType::FLOOR_DIV, Value::Float(a), Value::Float(b), line, col));

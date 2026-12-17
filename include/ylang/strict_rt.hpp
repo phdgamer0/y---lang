@@ -365,9 +365,17 @@ inline bool cmp_fi(int op, double a, I b) {
 	return cmp_if(flip[op], b, a);
 }
 // `/`
-double divf(double a, double b, int line, int col);
-double divi(I a, I b, int line, int col);
-double fmodf_(double a, double b, int line, int col);
+inline double divf(double a, double b, int line, int col) { if (__builtin_expect(b == 0.0, 0)) raise_zero_div(line, col); return a / b; } // inline (A11)
+double divi_slow(I a, I b, int line, int col);
+inline double divi(I a, I b, int line, int col) { // the VM divides ints through doubles
+	if (__builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) == 0, 1)) { if (__builtin_expect(b.v == 0, 0)) raise_zero_div(line, col); return (double)a.v / (double)b.v; }
+	return divi_slow(a, b, line, col);
+}
+inline double fmodf_(double a, double b, int line, int col) {
+	if (__builtin_expect(b == 0.0, 0)) raise_zero_mod(line, col);
+	double r = std::fmod(a, b);
+	return (r != 0 && ((r < 0) != (b < 0))) ? r + b : r;
+}
 I ffloor(double a, double b, int line, int col);	// float `//`
 I from_double(double d, int line, int col);			// int(float)
 inline I d2i(double d, int line, int col) {

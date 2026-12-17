@@ -1,0 +1,103 @@
+warning[W0044 never-changed]: 'a' is never changed
+ --> speed3a_float_div.Y:2:20
+  |
+2 | define function fd(a: float, b: float) -> None: {
+  |                    ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+2 ~ define function fd(const a: float, b: float) -> None: {
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> speed3a_float_div.Y:2:30
+  |
+2 | define function fd(a: float, b: float) -> None: {
+  |                              ^ only read
+  = help: write `const b` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const b`
+2 ~ define function fd(a: float, const b: float) -> None: {
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> speed3a_float_div.Y:5:21
+  |
+5 | define function idv(a: int, b: int) -> None: {
+  |                     ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+5 ~ define function idv(const a: int, b: int) -> None: {
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> speed3a_float_div.Y:5:29
+  |
+5 | define function idv(a: int, b: int) -> None: {
+  |                             ^ only read
+  = help: write `const b` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const b`
+5 ~ define function idv(a: int, const b: int) -> None: {
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> speed3a_float_div.Y:8:23
+  |
+8 | define function mixed(a: int, f: float) -> None: {
+  |                       ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+8 ~ define function mixed(const a: int, f: float) -> None: {
+
+warning[W0044 never-changed]: 'f' is never changed
+ --> speed3a_float_div.Y:8:31
+  |
+8 | define function mixed(a: int, f: float) -> None: {
+  |                               ^ only read
+  = help: write `const f` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const f`
+8 ~ define function mixed(a: int, const f: float) -> None: {
+
+warning[W0044 never-changed]: 'huge' is never changed
+  --> speed3a_float_div.Y:26:8
+   |
+26 |    let huge: bigint = 123456789012345678901234567890
+   |        ^^^^ only read
+   = help: a variable that is only read can be `let const huge = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const huge`
+26 ~    let const huge: bigint = 123456789012345678901234567890
+
+warning[W0030 division-by-zero]: division by zero
+  --> speed3a_float_div.Y:27:34
+   |
+27 |    try: { println(huge / 7, huge / 0, 1) } catch Error as e do: { println("raised", e.message) }
+   |                                  ^
+   = help: this raises DivisionByZeroError every time it runs
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> speed3a_float_div.Y:34:8
+   |
+34 |    for i in 0..100 do: { s += 1.0 / (i + 1) + (i % 7) / 3.0 }
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+34 ~    for const i in 0..100 do: { s += 1.0 / (i + 1) + (i % 7) / 3.0 }
+
+warning: speed3a_float_div.Y (9 warnings)
+7.5 2.0 3.75 1.5
+-7.5 2.0 -3.75 0.5
+7.5 -2.0 -3.75 -0.5
+-7.5 -2.0 3.75 -1.5
+1.0 0.0 raised Division by zero
+0.0 0.0 raised Division by zero
+5.0 1e-300 4.9999999999999997e+300 4.8159326401985574e-301
+0.0 -3.0 -0.0 0.0
+-0.0 3.0 -0.0 -0.0
+7 2 3.5
+-7 2 -3.5
+1 0 raised Division by zero
+9223372036854775807 3 3.0744573456182584e+18
+-9223372036854775808 -1 9.223372036854776e+18
+raised Division by zero
+1.0 8.1000000729e-29
+3 0.5 6.0 0.16666666666666666 0.0 0.5
+-3 0.5 -6.0 -0.16666666666666666 -0.0 -2.5
+3 0.0 raised Division by zero
+0 2.5 raised Division by zero
+103.52071085097296
+Program finished successfully in X seconds with code 0
+rc=0
