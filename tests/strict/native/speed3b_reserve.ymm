@@ -1,0 +1,48 @@
+#mode=strict
+~ B7: appends of a counted loop reserve room first; the result is the same for every count, step, sign and early exit
+define function main() -> None: {
+   let xs: list[int] = []
+   for i in range(5) do: { xs.append(i * i) }
+   println(xs)
+   let ys: list[int] = [7]
+   for i in range(10, 0, -3) do: { ys.append(i) }
+   println(ys)
+   let zs: list[float] = []
+   for i in range(0, 0) do: { zs.append(1.5) }
+   println(zs, length(zs))
+   let big: list[int] = []
+   for i in range(1000000000000000) do: {
+      big.append(i)
+      if i === 4: { break }
+   }
+   println(big)
+   let flags: list[bool] = []
+   for i in 0..6 do: { flags.append(i % 2 === 0) }
+   println(flags)
+   let rows: list[list[int]] = []
+   for i in 0..3 do: {
+      let row: list[int] = []
+      for j in 0..i + 1 do: { row.append(i * j) }
+      rows.append(row)
+   }
+   println(rows)
+   let evens: list[int] = []
+   for i in 0..10 do: { if i % 2 === 0: { evens.append(i) } }
+   println(evens)
+   let both: list[int] = []
+   let other: list[int] = []
+   for i in 0..4 do: {
+      both.append(i)
+      other.append(-i)
+   }
+   println(both, other)
+   for i in range(3) do: { xs.append(length(xs)) }
+   println(xs)
+   let big2: list[int] = []
+   try: {
+      for i in range(1000000000000000) do: {
+         big2.append(i)
+         if i === 2: { throw Error("stop") }
+      }
+   } catch Error as e do: { println(e.message, big2) }
+}

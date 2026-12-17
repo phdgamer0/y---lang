@@ -3297,6 +3297,26 @@ public:
 	bool intModeOn(const Em &L, const Em &R, TypeP lt, TypeP rt) {
 		return gIntOverflow && L.k == K::I && R.k == K::I && !L.big && !R.big && lt && rt && lt->k == TK::Int && rt->k == TK::Int;
 	}
+	// B7: the plain local lists a loop body appends to once per turn (a statement of the body itself, not inside an `if` or an inner loop): their C++ names, to reserve room before the loop
+	std::vector<std::string> appendsOf(const std::vector<Stmt *> &body) {
+		std::vector<std::string> r;
+		if (!proofsOn) return r;
+		std::set<std::string> declared;
+		visitStmts(body, [&](Stmt *st) { if (st->type == StmtType::LET) declared.insert(static_cast<LetStmt *>(st)->name); }, [](Expr *) {});
+		for (Stmt *st : body) {
+			if (!st || st->type != StmtType::EXPR) continue;
+			Expr *x = static_cast<ExprStmt *>(st)->expr;
+			if (!x || x->type != ExprType::METHOD_CALL) continue;
+			auto *m = static_cast<MethodCallExpr *>(x);
+			if (m->method != "append" || m->args.size() != 1 || m->object->type != ExprType::VAR) continue;
+			const std::string &n = static_cast<VarExpr *>(m->object)->name;
+			VarInfo *vi = find(n);
+			if (!vi || declared.count(n) || vi->boxed || vi->dyn || vi->viaRef || vi->refElem || vi->borrowed || vi->eref || vi->isAlias || vi->cpp.empty()) continue;
+			if (!(vi->k == K::LI || vi->k == K::LF || vi->k == K::LB || vi->k == K::G)) continue;
+			if (std::find(r.begin(), r.end(), vi->cpp) == r.end()) r.push_back(vi->cpp);
+		}
+		return r;
+	}
 	bool slotMode = false; // S24: emitting the `__slot` variant of a function that returns an element reference
 	void emitFunc(FnInfo &fi) {
 		if (fi.retElem >= 0 && !slotMode) { emitFunc0(fi); slotMode = true; emitFunc0(fi); slotMode = false; return; }
@@ -7998,6 +8018,7 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 		out += I + "{\n";
 		out += I + "    long long " + ia + " = " + A + ", " + ib + " = " + B + ", " + is + " = " + S + ";\n";
 		out += I + "    ys::range_check(" + ia + ", " + ib + ", " + is + ", " + std::to_string(f->line) + ", " + std::to_string(f->col) + (col->type == ExprType::RANGE ? "" : ", true") + ");\n";
+		for (const std::string &lst : appendsOf(f->body)) out += I + "    ys::reserve_for(" + lst + ", ys::range_count(" + ia + ", " + ib + ", " + is + ", " + (inclusive ? "true" : "false") + "));\n"; // B7
 		std::string cmpPos = inclusive ? " <= " : " < ", cmpNeg = inclusive ? " >= " : " > ";
 		std::string cond;
 		auto *sn = st && st->type == ExprType::NUMBER ? static_cast<NumberExpr *>(st) : nullptr;

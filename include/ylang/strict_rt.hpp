@@ -373,6 +373,8 @@ inline i64 wmod(i64 a, i64 b, int l, int c) {
 	i64 r = a % b;
 	return (r != 0 && ((r ^ b) < 0)) ? r + b : r;
 }
+// B7: room for the `append`s of a counted loop (capped: a huge bound must not turn into an early MemoryError)
+template <class V> inline void reserve_for(V &v, long long n) { if (n > 0) v.reserve(v.size() + (size_t)(n < (1LL << 24) ? n : (1LL << 24))); }
 inline I shl(I a, I b, int line, int col) {
 	i64 r;
 	if (__builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) == 0 && b.v >= 0 && b.v < 63 && !__builtin_mul_overflow(a.v, (i64)1 << b.v, &r), 1)) return I{r, nullptr};
