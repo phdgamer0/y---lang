@@ -1,6 +1,16 @@
+warning[W0044 never-changed]: 'x' is never changed
+ --> mod_props.Y:6:8
+  |
+6 |    let x = mod_lib.counter
+  |        ^ only read
+  = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const x`
+6 ~    let const x = mod_lib.counter
+
+warning: mod_props.Y (1 warning)
 1 2
 2
 2
-{"counter" : 2, "PI" : 3, "hello" : <function hello>, "bump" : <function bump>}
+{"bump" : <function bump>, "hello" : <function hello>, "PI" : 3, "counter" : 2}
 Program finished successfully in X seconds with code 0
 rc=0

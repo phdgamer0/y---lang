@@ -1,3 +1,12 @@
+warning[W0044 never-changed]: 'n' is never changed
+ --> rt_literals_warnings.Y:1:22
+  |
+1 | define function down(n): { return down(n + 1) }
+  |                      ^ only read
+  = help: write `const n` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const n`
+1 ~ define function down(const n): { return down(n + 1) }
+
 warning[W0029 duplicate-key]: key "b" appears twice in this literal
  --> rt_literals_warnings.Y:5:40
   |
@@ -5,9 +14,9 @@ warning[W0029 duplicate-key]: key "b" appears twice in this literal
   |                                        ^^^
   = help: the later value replaces the earlier one; remove one of the two entries
 
-warning: rt_literals_warnings.Y (1 warning)
+warning: rt_literals_warnings.Y (2 warnings)
 {1, 2, 3, 4, 5} {"x" : 1, "y" : 2, "z" : 3, "w" : 4}
-{3, 1, 2} {"a" : 2, "b" : 3}
+{3, 1, 2} {"b" : 3, "a" : 2}
 [1, 2]
 warning[E0062 Warning]: careful
  --> rt_literals_warnings.Y:7:4
