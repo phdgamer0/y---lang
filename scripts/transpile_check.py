@@ -72,6 +72,12 @@ class Env:
             if f.endswith(".hpp"):
                 hh.update(open(os.path.join(inc, "ylang", f), "rb").read())
         hh.update(" ".join(self.flags).encode())
+        # the core library's exported symbols: an ABI change (a removed or renamed function) must not reuse binaries built against the old one
+        lib = os.path.join(self.libdir, core_lib_name())
+        try:
+            hh.update(subprocess.run(["nm", "-D" if lib.endswith((".so", ".dylib")) else "-g", "--defined-only", lib], capture_output=True).stdout)
+        except OSError:
+            pass
         self.hdr_hash = hh.hexdigest()[:16]
         self.pch_dir = os.path.join(self.scratch, "pch", self.hdr_hash)
         self.tmp = os.environ.get("YMM_CHECK_TMP") or tempfile.gettempdir()  # c++ temp files: RAM; the HDD stalled under 12 jobs
