@@ -2500,7 +2500,7 @@ book/ch09/ex113.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delet
 book/ch09/ex114.ymm	strict	no	variable type tuple[Box, int] at 15:4
 book/ch09/ex115.ymm	strict	no	parameter type class[Animal] at 4:1
 book/ch09/ex116.ymm	strict	yes	
-book/ch09/ex117.ymm	strict	no	parameter type <error> at 3:1
+book/ch09/ex117.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: cannot call 'takes': argument 1 ('_o') is int but the parameter is object (the original catches an error and prints it)
 book/ch09/ex119.ymm	strict	yes	
 book/ch09/ex120.ymm	dynamic-by-purpose	no	deliberate MRO conflict: the original ends with TypeError (inconsistent method resolution order); the checker refuses the class too
 book/ch09/ex121.ymm	strict	yes	
@@ -2681,19 +2681,19 @@ book/ch10/mro1.ymm	failed	no	checker: error[S0027 no-signature]: the reflection 
 book/ch10/nodunder.ymm	dynamic-by-purpose	no	the program uses an operator on the wrong types: '+' does not work on P and int (the original catches an error and prints it)
 book/ch10/ops1.ymm	strict	no	field of type int | float at 4:10
 book/ch10/ops2.ymm	dynamic-by-purpose	no	the program uses an operator on the wrong types: '-' does not work on V and int (the original catches an error and prints it) [after a missing annotation the checker also reports it]
-book/ch10/ovl1.ymm	strict	no	parameter type <error> at 10:7
-book/ch10/ovl10.ymm	strict	no	parameter type <error> at 6:7
+book/ch10/ovl1.ymm	dynamic-by-purpose	no	the program uses an operator on the wrong types: no __plus__ of class 'Vec' takes a str (the original catches an error and prints it)
+book/ch10/ovl10.ymm	strict	yes	
 book/ch10/ovl11.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no overload of 'K.n' takes (bool) (the original catches an error and prints it) [after a missing annotation the checker also reports it]
 book/ch10/ovl12.ymm	strict	yes	
 book/ch10/ovl13.ymm	dynamic-by-purpose	no	the program uses an operator on the wrong types: no __plus__ of class 'Vec' takes a Other (the original catches an error and prints it)
-book/ch10/ovl2.ymm	strict	no	parameter type <error> at 10:1
-book/ch10/ovl3.ymm	strict	no	parameter type <error> at 3:1
-book/ch10/ovl4.ymm	strict	no	parameter type <error> at 5:7
+book/ch10/ovl2.ymm	strict	no	member .x of an `object()` read without narrowing (needs `if o is C as v:`) at 5:67
+book/ch10/ovl3.ymm	strict	yes	
+book/ch10/ovl4.ymm	strict	yes	
 book/ch10/ovl5.ymm	strict	yes	
 book/ch10/ovl6.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no overload of 'K.m' takes (float) (the original ends with E0017 TypeError)
-book/ch10/ovl7.ymm	strict	no	parameter type <error> at 6:7
+book/ch10/ovl7.ymm	strict	yes	
 book/ch10/ovl8.ymm	strict	yes	
-book/ch10/ovl9.ymm	strict	no	parameter type <error> at 9:1
+book/ch10/ovl9.ymm	strict	yes	
 book/ch10/pr1.ymm	strict	yes	
 book/ch10/priv1.ymm	dynamic-by-purpose	no	the program touches a private member: 'SECRET' is private in class 'K' (the original catches an error and prints it)
 book/ch10/propover.ymm	strict	no	magic method __parents__ at 3:7
