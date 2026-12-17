@@ -203,6 +203,14 @@ struct FileScope {
 	explicit FileScope(const char *f) : saved(gCurFile) { gCurFile = f; }
 	~FileScope() { gCurFile = saved; }
 };
+// B4: a recursion that passes `p - k` (k >= 1) and calls only while p >= lo has at most p0 - lo + 1 frames below an entry with p = p0: true when they all fit under the
+// limit the checked frames use (with spare), so the frame-free clone can run it
+inline bool rec_ok(long long p0, long long lo) {
+	long long d;
+	if (__builtin_expect(__builtin_sub_overflow(p0, lo, &d), 0)) return false;
+	long long room = soft_depth - depth;
+	return d < room - 4;
+}
 inline void leaf_check() { if (__builtin_expect(depth >= max_depth, 0)) raise_recursion(); }
 
 // ---------------------------------------------------------------------------------------------------- ints with growth
@@ -555,6 +563,9 @@ template <class V, class K> inline DRef<V> dref_new(const LG<V> &c, const K &k, 
 }
 template <class T> inline T &at(std::vector<T> &v, i64 i, int line, int col) { return v[at_idx(i, v.size(), line, col)]; }
 template <class T> inline const T &at(const std::vector<T> &v, i64 i, int line, int col) { return v[at_idx(i, v.size(), line, col)]; }
+// an access the compiler proved is inside the list (src/transpiler/strict_range.hpp): no check
+template <class T> inline T &atu(std::vector<T> &v, i64 i) { return v[(size_t)i]; }
+template <class T> inline const T &atu(const std::vector<T> &v, i64 i) { return v[(size_t)i]; }
 template <class T> inline T &at(std::vector<T> &v, I i, int line, int col) { return v[at_idx_big(i, v.size(), line, col)]; }
 [[noreturn]] __attribute__((cold)) void raise_index_w(int line, int col); // "List assignment index out of range"
 inline void str_set(std::string &s, i64 i, const std::string &c, int line, int col) { // `s[i] = c`: a negative index counts from the end, c is one byte

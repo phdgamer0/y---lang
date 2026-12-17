@@ -1,0 +1,155 @@
+#mode=strict
+~ range facts: what is proven is plain, what is not still raises the VM's error
+define function counters() -> None: {
+   let a := 0
+   let b: int = 5
+   for i in 0..1000 do: {
+      a += 3
+      b -= 2
+      if i % 7 === 0: { a = 4000000000 }
+   }
+   println(a, b)
+   let c := 0
+   while c < 100 do: { c += 8 }
+   println(c)
+}
+define function bumped(n: int) -> int: {
+   n += 1
+   n = n * 2
+   return n
+}
+define function sq(start: int, n: int) -> None: {
+   let i: int = start
+   try: {
+      while i * i <= n do: { i += 1 }
+      println("sq done", i)
+   } catch Error as e do: { println("sq raised", i, e.message) }
+}
+define function sums() -> None: {
+   let s := 0
+   for i in 0..2000 do: { s += i * i }
+   println(s)
+   let t := 0
+   for i in 0..100 do: { for j in 0..100 do: { t += i * j % 7 } }
+   println(t)
+   let big: int = 9223372036854775807
+   try: {
+      let z := big + 1
+      println(z)
+   } catch Error as e do: { println("raised", e.message) }
+   let q := 4611686018427387904
+   try: { println(q * 2) } catch Error as e do: { println("raised", e.message) }
+   try: { println(q + q) } catch Error as e do: { println("raised", e.message) }
+   println(q - 1 + q)
+}
+define function lists() -> None: {
+   let xs: list[int] = [10, 20, 30, 40]
+   let n := length(xs)
+   let total := 0
+   for i in range(length(xs)) do: { total += xs[i] }
+   println(total)
+   for i in 0..n do: { xs[i] = xs[i] + 1 }
+   println(xs)
+   try: { for i in 0..n + 1 do: { total += xs[i] } } catch Error as e do: { println("raised", e.message) }
+   println(total)
+   try: { for i in 0..n do: { total += xs[i - 1] } } catch Error as e do: { println("raised", e.message) }
+   println(total)
+   let flags: list[bool] = [true] * (n + 1)
+   let j := 0
+   while j <= n do: {
+      flags[j] = false
+      j += 1
+   }
+   println(flags)
+   let k := 0
+   try: {
+      while k <= n + 1 do: {
+         flags[k] = true
+         k += 1
+      }
+   } catch Error as e do: { println("raised", e.message, k) }
+   let ys: list[int] = []
+   for i in 0..3 do: { ys.append(i) }
+   try: {
+      for i in 0..3 do: {
+         ys.append(i)
+         println(ys[i + 3])
+      }
+   } catch Error as e do: { println("raised", e.message) }
+   let zs: list[int] = [1, 2, 3]
+   for i in range(length(zs)) do: {
+      if i === 1: { zs.append(9) }
+      println(zs[i])
+   }
+}
+define function divs(a: int, b: int) -> None: {
+   let k := 17
+   let m := 0
+   for i in 0..20 do: {
+      m += (k - i) % 5
+      m += (k - i) // 4
+   }
+   println(m)
+   try: { println(a % b, a // b) } catch Error as e do: { println("raised", e.message) }
+   let x := 0
+   for i in 1..10 do: { x += (i * 100) // i % 7 }
+   println(x)
+}
+define function shadow() -> None: {
+   let v := 1
+   if true: {
+      let v := 9223372036854775807
+      try: { println(v + 1) } catch Error as e do: { println("raised", e.message) }
+   }
+   println(v + 1)
+   for v in 0..3 do: { println(v * 2) }
+   println(v * 4611686018427387904 + 9)
+}
+define function loopvar() -> None: {
+   for i in 0..5 do: {
+      if i === 2: { skip 1 }
+      println(i + 1)
+   }
+   let w := 0
+   for i in 0..3 do: {
+      i += 4611686018427387904
+      w = i
+      println(i * 2)
+   }
+}
+define function swtch(x: int) -> None: {
+   let c := 1
+   let d := 4611686018427387904
+   switch x: {
+      case 1 then do: {
+         c += 1
+         d += d // 2
+         break
+      }
+      case 2 then do: {
+         c = c * 4611686018427387904
+         break
+      }
+      default do: {
+         d = d * 1
+         break
+      }
+   }
+   try: { println(c * 2, d + d) } catch Error as e do: { println("raised", e.message) }
+}
+define function main() -> None: {
+   counters()
+   println(bumped(3))
+   sq(1, 100)
+   sq(3037000490, 9223372036854775807)
+   sums()
+   lists()
+   divs(17, 5)
+   divs(-17, 5)
+   divs(17, 0)
+   shadow()
+   loopvar()
+   swtch(1)
+   swtch(2)
+   swtch(3)
+}
