@@ -1,0 +1,55 @@
+#mode=strict
+~ B4: a recursion bounded by a decreasing parameter: one depth test at the entry, the same RecursionError as the VM
+define function down(n: int) -> int: {
+   if n <= 0: { return 0 }
+   return 1 + down(n - 1)
+}
+define function fact(n: int) -> int: {
+   if n < 2: { return 1 }
+   return n * fact(n - 1)
+}
+define function fib(n: int) -> int: {
+   if n < 2: { return n }
+   return fib(n - 1) + fib(n - 2)
+}
+define function stepdown(n: int, acc: float) -> float: {
+   if n < 1: { return acc }
+   return stepdown(n - 2, acc + 0.5)
+}
+define function unguarded(n: int) -> int: {
+   if n === 0: { return 0 }
+   return 1 + unguarded(n - 1)
+}
+define function nested(n: int) -> int: {
+   if n < 1: { return 0 }
+   return nested(n - 1) + nested(n - 1) % 1
+}
+define function viaparam(n: int) -> int: {
+   if n < 1: { return 0 }
+   let m := n
+   m = m - 1
+   return 1 + viaparam(m)
+}
+define function climb(k: int) -> int: {
+   if k < 1: { return down(19000) }
+   return climb(k - 1)
+}
+define function tryit(label: str, n: int) -> None: {
+   try: { println(label, n, down(n)) } catch Error as e do: { println(label, n, e.message) }
+}
+define function main() -> None: {
+   println(fib(20), fact(10), stepdown(9, 0.0), unguarded(50))
+   for n in [0, 1, 19000, 19990, 19995, 19996, 19997, 19998, 19999, 20000, 20001, 30000, 100000000000] do: { tryit("down", n) }
+   try: { println(fact(30)) } catch Error as e do: { println("fact", e.message) }
+   try: { println(fact(-5), fact(0)) } catch Error as e do: { println("fact", e.message) }
+   try: { println(unguarded(-1)) } catch Error as e do: { println("unguarded", e.message) }
+   try: { println(unguarded(19990)) } catch Error as e do: { println("unguarded", e.message) }
+   try: { println(nested(15)) } catch Error as e do: { println("nested", e.message) }
+   try: { println(viaparam(5), viaparam(19990), viaparam(40000)) } catch Error as e do: { println("viaparam", e.message) }
+   for k in [0, 1, 500, 1000, 1010, 1100] do: {
+      try: { println("climb", k, climb(k)) } catch Error as e do: { println("climb", k, e.message) }
+   }
+   try: { println(stepdown(100000, 0.0)) } catch Error as e do: { println("stepdown", e.message) }
+   try: { println(stepdown(39990, 0.0)) } catch Error as e do: { println("stepdown", e.message) }
+   try: { println(stepdown(-4611686018427387904 - 4611686018427387904, 0.0)) } catch Error as e do: { println("stepdown", e.message) }
+}

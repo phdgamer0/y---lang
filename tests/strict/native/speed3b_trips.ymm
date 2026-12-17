@@ -1,0 +1,89 @@
+#mode=strict
+~ accumulators of counted loops: entry + turns * what one turn adds; a bound that is too big still raises
+define function sums(n: int) -> None: {
+   let s := 0
+   for i in 0..1000 do: { s += i * i }
+   println(s)
+   let t := 0
+   for i in 0..100 do: {
+      for j in 0..100 do: {
+         t += i * j
+         t -= j
+      }
+   }
+   println(t)
+   let u := 1
+   for i in 0..50 do: {
+      u += i
+      if i % 2 === 0: { u += 100 }
+      if i === 7: { continue }
+      u -= 1
+   }
+   println(u)
+   let w := 0
+   for i in 0..n do: { w += i }
+   println(w)
+}
+define function huge() -> None: {
+   let h := 9223372036854775000
+   try: {
+      for i in 0..1000 do: { h += i }
+      println(h)
+   } catch Error as e do: { println("raised", e.message, h) }
+   let g := 4611686018427387000
+   try: {
+      for i in 0..2 do: { g += g }
+      println(g)
+   } catch Error as e do: { println("raised", e.message, g) }
+   let k := 0
+   try: {
+      for i in 0..4 do: { k += 4611686018427387904 }
+      println(k)
+   } catch Error as e do: { println("raised", e.message, k) }
+}
+define function lists(xs: list[int]) -> None: {
+   let s := 0
+   let c := 0
+   for x in xs do: {
+      s += x
+      c += 1
+   }
+   println(s, c)
+   let n := 0
+   for x in xs do: {
+      for y in xs do: { n += 1 }
+   }
+   println(n)
+}
+define function mixed() -> None: {
+   let a := 0
+   let b := 0
+   for i in 0..10 do: {
+      a += b
+      b += 3
+   }
+   println(a, b)
+   let r := 100
+   for i in range(10, 0, -2) do: { r -= i }
+   println(r)
+   let q := 0
+   for i in range(0, 20, 3) do: {
+      q += i
+      if q > 30: { break }
+   }
+   println(q)
+   let z := 5
+   for i in 0..10 do: {
+      z += 1
+      z = z * 2 - z
+   }
+   println(z)
+}
+define function main() -> None: {
+   sums(10)
+   sums(100000)
+   huge()
+   lists([3, 4, 5])
+   lists([])
+   mixed()
+}

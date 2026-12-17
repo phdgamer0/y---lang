@@ -119,6 +119,8 @@ static void printUsage(std::ostream &out) {
 		 << "       ymm --emit-cpp file.ymm [-o out.cpp]   write the C++ only, do not compile\n"
 		 << "       ymm -t file.ymm [-o out]     transpile to C++ and build a native executable (default name: file)\n"
 		 << "       ymm --release -c|-t file.ymm warnings are errors; fixed-width overflow wraps instead of raising\n"
+		 << "       ymm --int-overflow=bigint|raise|wrap --emit-cpp|-t file.ymm   native strict code only: a plain `int` that leaves 64 bits becomes a bigint\n"
+		 << "                                    (default, the VM's rule), raises OverflowError, or wraps (two's complement); `bigint` variables are unchanged\n"
 		 << "       ymm --strict-report -t file.ymm   say on stderr whether a strict file took the native backend\n"
 		 << "       ymm file.ymc|file.yb         run a compiled program\n"
 		 << "       ymm fix file.ymm             apply the suggestions of the diagnostics to the file\n"
@@ -375,6 +377,7 @@ int main(int argc, char *argv[]) {
 	bool transpileToCpp = false;
 	bool emitOnly = false; // --emit-cpp: write the C++ and stop
 	bool releaseBuild = false; // --release (with -c / -t): fixed-width overflow wraps instead of raising
+	int intOverflow = 0; // --int-overflow=bigint|raise|wrap (native strict code): what a plain `int` does when it leaves 64 bits
 	bool dumpTypes = false; // --dump-types: print the static types of a strict file (undocumented, for tests)
 	bool strictReport = std::getenv("YMM_STRICT_REPORT") != nullptr; // --strict-report: say on stderr whether a strict file took the native backend
 	std::string emitPath;
@@ -406,6 +409,15 @@ int main(int argc, char *argv[]) {
 			transpileToCpp = true;
 		} else if (scriptArgs.empty() && arg == "--release") {
 			releaseBuild = true;
+		} else if (scriptArgs.empty() && arg.compare(0, 15, "--int-overflow=") == 0) {
+			std::string m = arg.substr(15);
+			if (m == "bigint") intOverflow = 0;
+			else if (m == "raise") intOverflow = 1;
+			else if (m == "wrap") intOverflow = 2;
+			else {
+				std::cerr << "FATAL ERROR: --int-overflow needs bigint, raise or wrap\n";
+				return 1;
+			}
 		} else if (scriptArgs.empty() && arg == "--dump-types") {
 			dumpTypes = true;
 		} else if (scriptArgs.empty() && arg == "--max-depth") {
@@ -742,7 +754,7 @@ int main(int argc, char *argv[]) {
 			bool nativeStrict = false;
 			if (pragma.strict) {
 				if (std::getenv("YMM_STRICT_OLD")) nativeWhy = "forced to the old backend (YMM_STRICT_OLD)";
-				else onBigStack([&] { gFxRelease = releaseBuild; nativeStrict = strictEmitCpp(program, p.stem().string(), nativeCpp, nativeWhy); });
+				else onBigStack([&] { gFxRelease = releaseBuild; gIntOverflow = intOverflow; nativeStrict = strictEmitCpp(program, p.stem().string(), nativeCpp, nativeWhy); });
 				if (strictReport) std::cerr << "strict-native: " << (nativeStrict ? "yes" : "no: " + nativeWhy) << "\n";
 			}
 			CppTranspiler transpiler(&chunk);

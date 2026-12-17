@@ -1,0 +1,49 @@
+warning[W0044 never-changed]: 'i' is never changed
+ --> speed3b_reserve.Y:5:8
+  |
+5 |    for i in range(5) do: { xs.append(i * i) }
+  |        ^ only read
+  = help: write `for const i in ...`
+  = suggestion: make it const: `for const`
+5 ~    for const i in range(5) do: { xs.append(i * i) }
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> speed3b_reserve.Y:20:8
+   |
+20 |    for i in 0..6 do: { flags.append(i % 2 === 0) }
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+20 ~    for const i in 0..6 do: { flags.append(i % 2 === 0) }
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> speed3b_reserve.Y:23:8
+   |
+23 |    for i in 0..3 do: {
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+23 ~    for const i in 0..3 do: {
+
+warning[W0044 never-changed]: 'j' is never changed
+  --> speed3b_reserve.Y:25:11
+   |
+25 |       for j in 0..i + 1 do: { row.append(i * j) }
+   |           ^ only read
+   = help: write `for const j in ...`
+   = suggestion: make it const: `for const`
+25 ~       for const j in 0..i + 1 do: { row.append(i * j) }
+
+warning: speed3b_reserve.Y (4 warnings)
+[0, 1, 4, 9, 16]
+[7, 10, 7, 4, 1]
+[] 0
+[0, 1, 2, 3, 4]
+[true, false, true, false, true, false]
+[[0], [0, 1], [0, 2, 4]]
+[0, 2, 4, 6, 8]
+[0, 1, 2, 3] [0, -1, -2, -3]
+[0, 1, 4, 9, 16, 5, 6, 7]
+stop [0, 1, 2]
+Program finished successfully in X seconds with code 0
+rc=0

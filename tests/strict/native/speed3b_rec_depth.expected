@@ -1,0 +1,95 @@
+warning[W0044 never-changed]: 'n' is never changed
+ --> speed3b_rec_depth.Y:3:22
+  |
+3 | define function down(n: int) -> int: {
+  |                      ^ only read
+  = help: write `const n` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const n`
+3 ~ define function down(const n: int) -> int: {
+
+warning[W0044 never-changed]: 'n' is never changed
+ --> speed3b_rec_depth.Y:7:22
+  |
+7 | define function fact(n: int) -> int: {
+  |                      ^ only read
+  = help: write `const n` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const n`
+7 ~ define function fact(const n: int) -> int: {
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> speed3b_rec_depth.Y:15:26
+   |
+15 | define function stepdown(n: int, acc: float) -> float: {
+   |                          ^ only read
+   = help: write `const n` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const n`
+15 ~ define function stepdown(const n: int, acc: float) -> float: {
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> speed3b_rec_depth.Y:19:27
+   |
+19 | define function unguarded(n: int) -> int: {
+   |                           ^ only read
+   = help: write `const n` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const n`
+19 ~ define function unguarded(const n: int) -> int: {
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> speed3b_rec_depth.Y:23:24
+   |
+23 | define function nested(n: int) -> int: {
+   |                        ^ only read
+   = help: write `const n` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const n`
+23 ~ define function nested(const n: int) -> int: {
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> speed3b_rec_depth.Y:33:23
+   |
+33 | define function climb(k: int) -> int: {
+   |                       ^ only read
+   = help: write `const k` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const k`
+33 ~ define function climb(const k: int) -> int: {
+
+warning[W0044 never-changed]: 'label' is never changed
+  --> speed3b_rec_depth.Y:37:23
+   |
+37 | define function tryit(label: str, n: int) -> None: {
+   |                       ^^^^^ only read
+   = help: write `const label` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const label`
+37 ~ define function tryit(const label: str, n: int) -> None: {
+
+warning: speed3b_rec_depth.Y (7 warnings)
+6765 3628800 2.5 50
+down 0 0
+down 1 1
+down 19000 19000
+down 19990 19990
+down 19995 19995
+down 19996 19996
+down 19997 Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.
+down 19998 Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.
+down 19999 Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.
+down 20000 Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.
+down 20001 Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.
+down 30000 Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.
+down 100000000000 Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.
+fact Return type mismatch in 'fact': expected int(), got bigint()
+1 1
+unguarded Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.
+19990
+0
+viaparam Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.
+climb 0 19000
+climb 1 19000
+climb 500 19000
+climb 1000 Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.
+climb 1010 Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.
+climb 1100 Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.
+stepdown Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.
+9997.5
+0.0
+Program finished successfully in X seconds with code 0
+rc=0

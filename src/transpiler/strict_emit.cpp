@@ -6,6 +6,7 @@
 #include "ylang/type_test.hpp"
 #include "ylang/strict_sigs.hpp" // strictEnumUnder
 #include "ylang/strict_types.hpp" // strictModuleSource
+#include "strict_range.hpp" // value ranges: which checks a function can drop
 #include "ylang/errors.hpp" // findErrorType: the built-in error hierarchy
 #include "ylang/objects.hpp" // Value and EvaluateConstBinary: literal-only operations are folded by the VM compiler, which rounds signed zeros differently from run-time arithmetic
 #include <cmath>
@@ -15,6 +16,7 @@
 #include <set>
 #include <sstream>
 
+int gIntOverflow = 0;
 bool gFxRelease = false; // `--release`: fixed-width arithmetic wraps (YS_FX_RELEASE in the generated file)
 namespace {
 
@@ -3241,6 +3243,86 @@ public:
 		pendingVariants.push_back(nf);
 		return &fns[nf];
 	}
+	// speed 3b: value-range facts (strict_range.hpp), accumulated over the functions emitted so far (the nodes are unique to their function)
+	rng::Facts rf;
+	bool proofsOn = std::getenv("YS_NO_PROOFS") == nullptr;
+	std::map<const void *, std::string> verFlags; // B8: accesses a counted loop proved inside the list once, before the loop: IndexExpr -> the name of its flag
+	std::map<const FuncStmt *, std::pair<int, long long>> recInfo; // B4: functions whose depth is bounded by a decreasing int parameter: (parameter, lowest value at a self call)
+	std::map<std::string, std::set<size_t>> refPosMap;
+	bool refPosBuilt = false;
+	void computeFacts(FuncStmt *f) {
+		if (!proofsOn) return;
+		if (!refPosBuilt) {
+			refPosBuilt = true;
+			for (auto &kv : fns) for (size_t i = 0; i < kv.first->params.size(); i++) if (kv.first->params[i].mode == CopyMode::REF) refPosMap[kv.first->name].insert(i);
+		}
+		rng::Hooks h;
+		h.refParam = [&](const std::string &n, size_t pos) { auto it = refPosMap.find(n); return it != refPosMap.end() && it->second.count(pos) > 0; };
+		bool userCode = false, userNoSelf = false; // anything that can run user code or hold an object: a list parameter could then be changed behind the function's back
+		visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) {
+			if (x->sty && (x->sty->k == TK::Class || x->sty->k == TK::ClassObj)) userCode = true;
+			if (x->sty && (x->sty->k == TK::Class || x->sty->k == TK::ClassObj)) userNoSelf = true;
+			if ((x->type == ExprType::CALL || x->type == ExprType::METHOD_CALL || x->type == ExprType::BINARY || x->type == ExprType::LAMBDA) && x->res && x->res->kind != Resolved::Builtin && x->res->kind != Resolved::BuiltinMethod && x->res->kind != Resolved::ModuleFunction && x->res->kind != Resolved::EnumMember) {
+				userCode = true;
+				if (!(x->type == ExprType::CALL && x->res->kind == Resolved::UserFunction && x->res->decl == f)) userNoSelf = true;
+			}
+			if ((x->type == ExprType::CALL || x->type == ExprType::METHOD_CALL) && !x->res) userCode = userNoSelf = true;
+			if (x->type == ExprType::LAMBDA) userCode = userNoSelf = true;
+		});
+		bool otherCalls = false; // B4: the only calls are to itself and to built-ins (nothing else counts a frame)
+		visitStmts(f->body, [](Stmt *st) { (void)st; }, [&](Expr *x) {
+			if (x->type != ExprType::CALL && x->type != ExprType::METHOD_CALL) return;
+			bool self = x->type == ExprType::CALL && x->res && x->res->kind == Resolved::UserFunction && x->res->decl == f;
+			bool bi = x->res && (x->res->kind == Resolved::Builtin || x->res->kind == Resolved::BuiltinMethod || x->res->kind == Resolved::ModuleFunction);
+			if (!self && !bi) otherCalls = true;
+		});
+		bool nested = false;
+		visitStmts(f->body, [&](Stmt *st) { if (st->type == StmtType::FUNC || st->type == StmtType::CLASS || st->type == StmtType::TRY) nested = true; }, [](Expr *) {});
+		rng::Facts nf = rng::analyze(f, f->params, f->body, h, userCode);
+		if (std::getenv("YS_DEBUG_PROOFS")) fprintf(stderr, "proofs %s: rec=%d user=%d other=%d nested=%d\n", f->name.c_str(), (int)nf.recOk, (int)userCode, (int)otherCalls, (int)nested);
+		if (nf.recOk && !userNoSelf && !otherCalls && !nested) recInfo[f] = {nf.recParam, nf.recLo};
+		for (auto *p : nf.safe) rf.safe.insert(p);
+		for (auto *p : nf.nonneg) rf.nonneg.insert(p);
+		for (auto *p : nf.inb) rf.inb.insert(p);
+		for (auto &kv : nf.cand) rf.cand[kv.first] = kv.second;
+	}
+	// a list access the range analysis proved inside the list: no bounds check (ys::atu), else the checked one
+	std::string atR(const std::string &base, const std::string &iv, const std::string &where, const void *ix, bool bigIdx) {
+		if (proofsOn && !bigIdx && rf.inb.count(ix)) return "ys::atu(" + base + ", " + iv + ")";
+		auto vf = verFlags.find(ix);
+		if (proofsOn && !bigIdx && vf != verFlags.end()) return "(" + vf->second + " ? ys::atu(" + base + ", " + iv + ") : ys::at(" + base + ", " + iv + ", " + where + "))";
+		return "ys::at(" + base + ", " + iv + ", " + where + ")";
+	}
+	std::string atW(const std::string &base, const std::string &iv, const std::string &where, const void *ix) {
+		if (proofsOn && rf.inb.count(ix)) return "ys::atu(" + base + ", " + iv + ")";
+		auto vf = verFlags.find(ix);
+		if (proofsOn && vf != verFlags.end()) return "(" + vf->second + " ? ys::atu(" + base + ", " + iv + ") : ys::at_w(" + base + ", " + iv + ", " + where + "))";
+		return "ys::at_w(" + base + ", " + iv + ", " + where + ")";
+	}
+	// --int-overflow=raise|wrap: both operands are plain native ints (a `bigint` or an operand that can already be a BigInt keeps the generic path)
+	bool intModeOn(const Em &L, const Em &R, TypeP lt, TypeP rt) {
+		return gIntOverflow && L.k == K::I && R.k == K::I && !L.big && !R.big && lt && rt && lt->k == TK::Int && rt->k == TK::Int;
+	}
+	// B7: the plain local lists a loop body appends to once per turn (a statement of the body itself, not inside an `if` or an inner loop): their C++ names, to reserve room before the loop
+	std::vector<std::string> appendsOf(const std::vector<Stmt *> &body) {
+		std::vector<std::string> r;
+		if (!proofsOn) return r;
+		std::set<std::string> declared;
+		visitStmts(body, [&](Stmt *st) { if (st->type == StmtType::LET) declared.insert(static_cast<LetStmt *>(st)->name); }, [](Expr *) {});
+		for (Stmt *st : body) {
+			if (!st || st->type != StmtType::EXPR) continue;
+			Expr *x = static_cast<ExprStmt *>(st)->expr;
+			if (!x || x->type != ExprType::METHOD_CALL) continue;
+			auto *m = static_cast<MethodCallExpr *>(x);
+			if (m->method != "append" || m->args.size() != 1 || m->object->type != ExprType::VAR) continue;
+			const std::string &n = static_cast<VarExpr *>(m->object)->name;
+			VarInfo *vi = find(n);
+			if (!vi || declared.count(n) || vi->boxed || vi->dyn || vi->viaRef || vi->refElem || vi->borrowed || vi->eref || vi->isAlias || vi->cpp.empty()) continue;
+			if (!(vi->k == K::LI || vi->k == K::LF || vi->k == K::LB || vi->k == K::G)) continue;
+			if (std::find(r.begin(), r.end(), vi->cpp) == r.end()) r.push_back(vi->cpp);
+		}
+		return r;
+	}
 	bool slotMode = false; // S24: emitting the `__slot` variant of a function that returns an element reference
 	void emitFunc(FnInfo &fi) {
 		if (fi.retElem >= 0 && !slotMode) { emitFunc0(fi); slotMode = true; emitFunc0(fi); slotMode = false; return; }
@@ -3254,6 +3336,7 @@ public:
 		std::string prologue;
 		tryCatches.clear();
 		refNames.clear();
+		computeFacts(f);
 		capBox = capBoxScan(f->body);
 		for (auto &n : capRefNames(f->body, true)) refNames.insert(n);
 		visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) {
@@ -3325,6 +3408,27 @@ public:
 		inner += prologue + body;
 		if (fi.ret == K::P) inner += "    return std::nullopt;\n";
 		else if (fi.ret != K::N) inner += "    ys::raise(\"TypeError\", \"Return type mismatch in '" + f->name + "': expected " + typeWord(fi.ret, fi.retTy) + ", got None()\", 0, 0);\n";
+		auto rit = recInfo.find(f);
+		bool plainParams = true;
+		for (auto &p : f->params) { K pk = kindOf(p.sty); if (!((pk == K::I && !bigT(p.sty)) || pk == K::F || pk == K::B) || p.mode == CopyMode::REF || p.isVariadic || p.isKwargs) plainParams = false; }
+		if (proofsOn && rit != recInfo.end() && plainParams && !f->isCached && !fi.cls && !fi.leaf && !pendOn && !gcOn && prologue.empty() && !slotMode && !funcFile.count(f) && !fi.retRef && fi.retElem < 0 && fi.ret != K::P) {
+			// B4 (docs/longtail.md "Native speed 3b proofs"): the depth below this call is at most p0 - lo + 1 frames, so one test at the entry decides:
+			// room enough: the clone without a frame runs the whole recursion, else the checked version raises at the VM's depth
+			std::string un = fi.cpp + "_u", ub = body;
+			for (size_t at = 0; (at = ub.find(fi.cpp + "(", at)) != std::string::npos;) {
+				bool word = at > 0 && (std::isalnum((unsigned char)ub[at - 1]) || ub[at - 1] == '_');
+				if (!word) { ub.insert(at + fi.cpp.size(), "_u"); at += fi.cpp.size() + 2; } else at += fi.cpp.size();
+			}
+			std::string tail;
+			if (fi.ret != K::N) tail = "    ys::raise(\"TypeError\", \"Return type mismatch in '" + f->name + "': expected " + typeWord(fi.ret, fi.retTy) + ", got None()\", 0, 0);\n";
+			std::string usig = sig;
+			usig.replace(usig.find(" " + fi.cpp + "(") + 1, fi.cpp.size(), un);
+			protos += usig + ";\n";
+			std::string args;
+			for (size_t i = 0; i < f->params.size(); i++) args += (i ? ", " : "") + std::string("v_") + f->params[i].name;
+			defs += usig + " {\n" + ub + tail + "}\n";
+			inner = "    if (ys::rec_ok(v_" + f->params[rit->second.first].name + ", " + std::to_string(rit->second.second) + "LL)) return " + un + "(" + args + ");\n" + inner;
+		}
 		if (f->isCached) defs += sig + " {\n" + memoWrap(f->params, fi.ret, fi.retTy, inner, "    ", false) + "}\n";
 		else defs += sig + " {\n" + inner + "}\n";
 		cur = nullptr;
@@ -4938,6 +5042,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		auto *a = new AssignStmt(inc->expr, inc->isIncrement ? TokenType::PLUS_EQ : TokenType::MINUS_EQ, one);
 		a->line = inc->line;
 		a->col = inc->col;
+		if (rf.safe.count(inc)) rf.safe.insert(a);
 		return a;
 	}
 	std::string varAssignExpr(AssignStmt *a) {
@@ -5339,12 +5444,12 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			if (a->op == TokenType::ASSIGN) {
 				std::string vv = tmp();
 				out += I + "    auto " + vv + " = " + convE(a->value, ek, sk) + ";\n";
-				out += I + "    ys::at_w(" + base.c + ", " + iv + ", " + where + ") = " + vv + ";\n";
+				out += I + "    " + atW(base.c, iv, where, ix) + " = " + vv + ";\n";
 			} else {
-				out += I + "    auto " + ref + " = ys::at(" + base.c + ", " + iv + ", " + where + ");\n";
+				out += I + "    auto " + ref + " = " + atR(base.c, iv, where, ix, idx.big) + ";\n";
 				Em cur2{ek == K::B ? "(bool)" + ref : ref, ek, false};
 				Em res = compound(a, cur2);
-				out += I + "    ys::at_w(" + base.c + ", " + iv + ", " + where + ") = " + conv(res, ek, sk, a->line, a->col) + ";\n";
+				out += I + "    " + atW(base.c, iv, where, ix) + " = " + conv(res, ek, sk, a->line, a->col) + ";\n";
 			}
 			out += I + "}\n";
 			return;
@@ -5371,6 +5476,14 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		default: unsup("compound assignment operator", a->line, a->col);
 		}
 		Em rhs = ex(a->value);
+		if (proofsOn && cur2.k == K::I && rhs.k == K::I && !cur2.big && !rhs.big && a->target->type == ExprType::VAR) { // 3b: proven not to overflow / non-negative operands
+			bool arith = op == TokenType::PLUS || op == TokenType::MINUS || op == TokenType::STAR;
+			bool divs = op == TokenType::MOD || op == TokenType::FLOOR_DIV;
+			bool calls = false;
+			visit(a->value, [&](Expr *y) { if (y->type == ExprType::CALL || y->type == ExprType::METHOD_CALL) calls = true; });
+			if (!calls && ((arith && rf.safe.count(a)) || (divs && rf.nonneg.count(a))))
+				return Em{"(" + cur2.c + (op == TokenType::PLUS ? " + " : op == TokenType::MINUS ? " - " : op == TokenType::STAR ? " * " : op == TokenType::MOD ? " % " : " / ") + rhs.c + ")", K::I};
+		}
 		return binary(op, cur2, rhs, false, effectful(a->value), a->value, nullptr, a->line, a->col, a->target->sty, a->value->sty);
 	}
 
@@ -6404,13 +6517,13 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 		TypeP et = base.ty->args[0];
 		if (bigT(et)) return Em{"ys::num_I(ys::cp(ys::at(" + base.c + ", " + iv + ", " + where + ")))", K::I, true, et};
 		if (kindOf(et) == K::T || kindOf(et) == K::NM || kindOf(et) == K::U) return Em{"ys::cp(ys::at(" + base.c + ", " + iv + ", " + where + "))", kindOf(et), false, et}; // an immutable element is read as a value: the cell may go before the value is used
-		return Em{"ys::dr(ys::at(" + base.c + ", " + iv + ", " + where + "))", kindOf(et), false, et};
+		return Em{"ys::dr(" + atR(base.c, iv, where, ix, idx.big) + ")", kindOf(et), false, et};
 	}
 	if (base.k == K::LO) return Em{"ys::at(" + base.c + ", " + iv + ", " + where + ")", K::O, false, base.ty->args[0]};
 	if (base.k == K::LX) { if (idx.big) unsup("list index that can be a BigInt", ix->line, ix->col); return Em{"((" + cppT(base.ty->args[0]) + ")(ys::at(" + base.c + ", " + iv + ", " + where + ")))", K::FX, false, base.ty->args[0]}; }
 	if (base.k == K::S) return Em{"ys::str_at(" + base.c + ", " + asI(idx) + ", " + where + ")", K::S};
 	if (!isList(base.k)) unsup("indexing this type", ix->line, ix->col);
-	std::string v = "ys::at(" + base.c + ", " + iv + ", " + where + ")";
+	std::string v = atR(base.c, iv, where, ix, idx.big);
 	K ek = elemOf(base.k);
 	Em r{ek == K::B ? "(bool)" + v : v, ek};
 	return r;
@@ -6614,6 +6727,7 @@ Em Emitter::binExpr(BinExpr *b) {
 			if (kindOf(b->sty) == K::I) return Em{"ys::num_I(" + r.c + ")", K::I, true};
 			return r;
 		}
+		if (gIntOverflow && v.k == K::I && !v.big && b->sty && b->sty->k == TK::Int) return Em{std::string(gIntOverflow == 1 ? "ys::rneg(" : "ys::wneg(") + v.c + (gIntOverflow == 1 ? ", " + std::to_string(b->line) + ", " + std::to_string(b->col) : std::string()) + ")", K::I};
 		if (v.k == K::I || v.k == K::B) return Em{"ys::neg(" + asIntLike(v) + ")", K::I, true};
 		if (v.k == K::F) return Em{"ys::fneg(" + v.c + ")", K::F};
 		unsup("unary minus on this type", b->line, b->col);
@@ -6655,6 +6769,15 @@ Em Emitter::binExpr(BinExpr *b) {
 	}
 	Em L = ex(b->left), R = ex(b->right);
 	const TokenType bop = b->op == TokenType::XOR && b->bar && L.k == K::SE && R.k == K::SE ? TokenType::BITWISE_XOR : b->op; // `u ^ v` on two sets: symmetric difference
+	if (proofsOn && L.k == K::I && R.k == K::I && !L.big && !R.big && b->sty && b->sty->k == TK::Int && !b->bar && !b->unary) { // 3b: the range analysis proved the result inside 64 bits (or a non-negative `%` `//`): plain C++
+		const void *key = b;
+		bool arith = bop == TokenType::PLUS || bop == TokenType::MINUS || bop == TokenType::STAR;
+		bool divs = bop == TokenType::MOD || bop == TokenType::FLOOR_DIV;
+		bool calls = false;
+		visit(b, [&](Expr *y) { if (y->type == ExprType::CALL || y->type == ExprType::METHOD_CALL) calls = true; });
+		if (!calls && !(effectful(b->left) && effectful(b->right)) && ((arith && rf.safe.count(key)) || (divs && rf.nonneg.count(key))))
+			return Em{"(" + L.c + (bop == TokenType::PLUS ? " + " : bop == TokenType::MINUS ? " - " : bop == TokenType::STAR ? " * " : bop == TokenType::MOD ? " % " : " / ") + R.c + ")", K::I};
+	}
 	Em res = binary(bop, L, R, effectful(b->left), effectful(b->right), b->right, b->left, b->line, b->col, b->left->sty, b->right->sty);
 	if (res.k == K::RG && !res.ty && b->sty && kindOf(b->sty) != K::RG) return fromV(res.c, b->sty, b->line, b->col); // an operator on a widening union whose result the checker knows
 	if (res.k == K::RG && !res.ty) res.ty = b->sty;
@@ -7032,6 +7155,10 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 				return "(" + asDouble(la) + o + asDouble(ra) + ")";
 			}), K::F};
 		} else {
+			if (intModeOn(L, R, lt, rt)) { // --int-overflow=raise|wrap: native 64-bit arithmetic, no bigint
+				std::string nm = std::string(gIntOverflow == 1 ? "ys::r" : "ys::w") + (op == TokenType::PLUS ? "add" : op == TokenType::MINUS ? "sub" : "mul");
+				return Em{seq(L.c, "long long", R.c, "long long", [&](std::string a, std::string c) { return nm + "(" + a + ", " + c + (gIntOverflow == 1 ? ", " + where : std::string()) + ")"; }), K::I};
+			}
 			const char *f = op == TokenType::PLUS ? "ys::add" : op == TokenType::MINUS ? "ys::sub" : "ys::mul";
 			Em r{seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string c) {
 				Em la{a, L.k, L.big}, ra{c, R.k, R.big};
@@ -7059,6 +7186,10 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 				Em la{a, L.k, L.big}, ra{c, R.k, R.big};
 				return "ys::ffloor(" + asDouble(la) + ", " + asDouble(ra) + ", " + where + ")";
 			}), K::I, true};
+		}
+		if (intModeOn(L, R, lt, rt)) {
+			std::string nm = std::string(gIntOverflow == 1 ? "ys::r" : "ys::w") + (isDiv ? "fdiv" : "mod");
+			return Em{seq(L.c, "long long", R.c, "long long", [&](std::string a, std::string c) { return nm + "(" + a + ", " + c + ", " + where + ")"; }), K::I};
 		}
 		Em r{seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string c) {
 			Em la{a, L.k, L.big}, ra{c, R.k, R.big};
@@ -7893,11 +8024,41 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 		out += I + "{\n";
 		out += I + "    long long " + ia + " = " + A + ", " + ib + " = " + B + ", " + is + " = " + S + ";\n";
 		out += I + "    ys::range_check(" + ia + ", " + ib + ", " + is + ", " + std::to_string(f->line) + ", " + std::to_string(f->col) + (col->type == ExprType::RANGE ? "" : ", true") + ");\n";
+		for (const std::string &lst : appendsOf(f->body)) out += I + "    ys::reserve_for(" + lst + ", ys::range_count(" + ia + ", " + ib + ", " + is + ", " + (inclusive ? "true" : "false") + "));\n"; // B7
 		std::string cmpPos = inclusive ? " <= " : " < ", cmpNeg = inclusive ? " >= " : " > ";
 		std::string cond;
 		auto *sn = st && st->type == ExprType::NUMBER ? static_cast<NumberExpr *>(st) : nullptr;
 		if (!st || (sn && !sn->isFloat && sn->val > 0)) cond = ii + cmpPos + ib;
 		else cond = "(" + is + " > 0 ? " + ii + cmpPos + ib + " : " + ii + cmpNeg + ib + ")";
+		std::vector<const void *> versioned; // B8: lists indexed by the loop variable itself, proved against the bounds once
+		bool shadowed = false; // `skip` moves the variable by hand; an inner binding of the same name is another variable
+		visitStmts(f->body, [&](Stmt *b) {
+			if (b->type == StmtType::SKIP) shadowed = true;
+			if (b->type == StmtType::LET && static_cast<LetStmt *>(b)->name == name) shadowed = true;
+			if (b->type == StmtType::MULTI_LET) for (auto &n : static_cast<MultiLetStmt *>(b)->names) if (n == name) shadowed = true;
+			if (b->type == StmtType::FOR_EACH) for (auto &n : static_cast<ForEachStmt *>(b)->loopVars) if (n == name) shadowed = true;
+			if (b->type == StmtType::TRY) for (auto &c : static_cast<TryStmt *>(b)->catches) if (c.binding == name) shadowed = true;
+			if (b->type == StmtType::FUNC) shadowed = true;
+		}, [&](Expr *x) { if (x->type == ExprType::LAMBDA || x->type == ExprType::COMPREHENSION) shadowed = true; });
+		if (proofsOn && !st && !inclusive && !shadowed && !reassigns(f->body, name)) {
+			std::map<std::string, std::string> flagOf;
+			visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) {
+				auto it = rf.cand.find(x);
+				if (x->type != ExprType::INDEX || it == rf.cand.end() || it->second.second != name) return;
+				const std::string &ln = it->second.first;
+				if (!flagOf.count(ln)) {
+					VarInfo *lv = find(ln);
+					if (!lv || lv->boxed || lv->dyn || lv->viaRef || lv->refElem || lv->borrowed || lv->eref || lv->isAlias || lv->cpp.empty() || !(lv->k == K::LI || lv->k == K::LF || lv->k == K::LB)) { flagOf[ln] = ""; return; }
+					std::string fl = tmp();
+					out += I + "    const bool " + fl + " = " + ia + " >= 0 && " + ib + " <= (long long)" + lv->cpp + ".size();\n";
+					flagOf[ln] = fl;
+				}
+				if (flagOf[ln].empty()) return;
+				verFlags[x] = flagOf[ln];
+				versioned.push_back(x);
+			});
+		}
+		if (proofsOn) out += I + "    #pragma GCC unroll 4\n"; // 3b: measured -10..-27% instructions on counted loops with a small body, never a loss (docs/longtail.md)
 		out += I + "    for (long long " + ii + " = " + ia + "; " + cond + "; " + ii + " += " + is + ") {\n";
 		push();
 		VarInfo &vi = declare(name, K::I, true, f->line, f->col);
@@ -7911,6 +8072,7 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 		loops.push_back({ii + " += " + is + " * ", false, "", ii + ", " + ia + ", " + is});
 		bodyOf(f, out, d + 2);
 		loops.pop_back();
+		for (const void *x : versioned) verFlags.erase(x);
 		pop();
 		out += I + "    }\n" + I + "}\n";
 		return;

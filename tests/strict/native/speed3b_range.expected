@@ -1,0 +1,289 @@
+warning[W0044 never-changed]: 'i' is never changed
+ --> speed3b_range.Y:6:8
+  |
+6 |    for i in 0..1000 do: {
+  |        ^ only read
+  = help: write `for const i in ...`
+  = suggestion: make it const: `for const`
+6 ~    for const i in 0..1000 do: {
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> speed3b_range.Y:21:32
+   |
+21 | define function sq(start: int, n: int) -> None: {
+   |                                ^ only read
+   = help: write `const n` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const n`
+21 ~ define function sq(start: int, const n: int) -> None: {
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> speed3b_range.Y:30:8
+   |
+30 |    for i in 0..2000 do: { s += i * i }
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+30 ~    for const i in 0..2000 do: { s += i * i }
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> speed3b_range.Y:33:8
+   |
+33 |    for i in 0..100 do: { for j in 0..100 do: { t += i * j % 7 } }
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+33 ~    for const i in 0..100 do: { for j in 0..100 do: { t += i * j % 7 } }
+
+warning[W0044 never-changed]: 'j' is never changed
+  --> speed3b_range.Y:33:30
+   |
+33 |    for i in 0..100 do: { for j in 0..100 do: { t += i * j % 7 } }
+   |                              ^ only read
+   = help: write `for const j in ...`
+   = suggestion: make it const: `for const`
+33 ~    for i in 0..100 do: { for const j in 0..100 do: { t += i * j % 7 } }
+
+warning[W0044 never-changed]: 'big' is never changed
+  --> speed3b_range.Y:35:8
+   |
+35 |    let big: int = 9223372036854775807
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const big = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const big`
+35 ~    let const big: int = 9223372036854775807
+
+warning[W0044 never-changed]: 'z' is never changed
+  --> speed3b_range.Y:37:11
+   |
+37 |       let z := big + 1
+   |           ^ only read
+   = help: a variable that is only read can be `let const z = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const z`
+37 ~       let const z := big + 1
+
+warning[W0044 never-changed]: 'q' is never changed
+  --> speed3b_range.Y:40:8
+   |
+40 |    let q := 4611686018427387904
+   |        ^ only read
+   = help: a variable that is only read can be `let const q = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const q`
+40 ~    let const q := 4611686018427387904
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> speed3b_range.Y:47:8
+   |
+47 |    let n := length(xs)
+   |        ^ only read
+   = help: a variable that is only read can be `let const n = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const n`
+47 ~    let const n := length(xs)
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> speed3b_range.Y:49:8
+   |
+49 |    for i in range(length(xs)) do: { total += xs[i] }
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+49 ~    for const i in range(length(xs)) do: { total += xs[i] }
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> speed3b_range.Y:51:8
+   |
+51 |    for i in 0..n do: { xs[i] = xs[i] + 1 }
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+51 ~    for const i in 0..n do: { xs[i] = xs[i] + 1 }
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> speed3b_range.Y:53:15
+   |
+53 |    try: { for i in 0..n + 1 do: { total += xs[i] } } catch Error as e do: { println("raised", e.message) }
+   |               ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+53 ~    try: { for const i in 0..n + 1 do: { total += xs[i] } } catch Error as e do: { println("raised", e.message) }
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> speed3b_range.Y:55:15
+   |
+55 |    try: { for i in 0..n do: { total += xs[i - 1] } } catch Error as e do: { println("raised", e.message) }
+   |               ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+55 ~    try: { for const i in 0..n do: { total += xs[i - 1] } } catch Error as e do: { println("raised", e.message) }
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> speed3b_range.Y:80:8
+   |
+80 |    for i in range(length(zs)) do: {
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+80 ~    for const i in range(length(zs)) do: {
+
+warning[W0044 never-changed]: 'a' is never changed
+  --> speed3b_range.Y:85:22
+   |
+85 | define function divs(a: int, b: int) -> None: {
+   |                      ^ only read
+   = help: write `const a` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const a`
+85 ~ define function divs(const a: int, b: int) -> None: {
+
+warning[W0044 never-changed]: 'b' is never changed
+  --> speed3b_range.Y:85:30
+   |
+85 | define function divs(a: int, b: int) -> None: {
+   |                              ^ only read
+   = help: write `const b` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const b`
+85 ~ define function divs(a: int, const b: int) -> None: {
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> speed3b_range.Y:86:8
+   |
+86 |    let k := 17
+   |        ^ only read
+   = help: a variable that is only read can be `let const k = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const k`
+86 ~    let const k := 17
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> speed3b_range.Y:88:8
+   |
+88 |    for i in 0..20 do: {
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+88 ~    for const i in 0..20 do: {
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> speed3b_range.Y:95:8
+   |
+95 |    for i in 1..10 do: { x += (i * 100) // i % 7 }
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+95 ~    for const i in 1..10 do: { x += (i * 100) // i % 7 }
+
+warning[W0044 never-changed]: 'v' is never changed
+  --> speed3b_range.Y:99:8
+   |
+99 |    let v := 1
+   |        ^ only read
+   = help: a variable that is only read can be `let const v = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const v`
+99 ~    let const v := 1
+
+warning[W0009 constant-condition]: this if condition is always true
+   --> speed3b_range.Y:100:7
+    |
+100 |    if true: {
+    |       ^^^^
+    = help: the condition does nothing; remove it and keep the body
+
+warning[W0026 shadowed-variable]: 'v' hides the variable of the same name
+   --> speed3b_range.Y:101:11
+    |
+101 |       let v := 9223372036854775807
+    |           ^
+    = help: the outer 'v' (line 99) is untouched and comes back when this block ends; assign with `v = ...` to change it, or pick another name
+
+warning[W0044 never-changed]: 'v' is never changed
+   --> speed3b_range.Y:101:11
+    |
+101 |       let v := 9223372036854775807
+    |           ^ only read
+    = help: a variable that is only read can be `let const v = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const v`
+101 ~       let const v := 9223372036854775807
+
+warning[W0044 never-changed]: 'v' is never changed
+   --> speed3b_range.Y:105:8
+    |
+105 |    for v in 0..3 do: { println(v * 2) }
+    |        ^ only read
+    = help: write `for const v in ...`
+    = suggestion: make it const: `for const`
+105 ~    for const v in 0..3 do: { println(v * 2) }
+
+warning[W0044 never-changed]: 'i' is never changed
+   --> speed3b_range.Y:109:8
+    |
+109 |    for i in 0..5 do: {
+    |        ^ only read
+    = help: write `for const i in ...`
+    = suggestion: make it const: `for const`
+109 ~    for const i in 0..5 do: {
+
+warning[W0001 unused-variable]: 'w' is never read
+   --> speed3b_range.Y:113:8
+    |
+113 |    let w := 0
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+
+warning[W0044 never-changed]: 'x' is never changed
+   --> speed3b_range.Y:120:23
+    |
+120 | define function swtch(x: int) -> None: {
+    |                       ^ only read
+    = help: write `const x` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const x`
+120 ~ define function swtch(const x: int) -> None: {
+
+warning: speed3b_range.Y (27 warnings)
+4000000015 -1995
+104
+8
+sq done 11
+sq done 3037000500
+2664667000
+25285
+9223372036854775808
+9223372036854775808
+9223372036854775808
+9223372036854775807
+100
+[11, 21, 31, 41]
+raised List index out of range
+204
+308
+[false, false, false, false, false]
+raised List assignment index out of range 5
+0
+1
+2
+1
+2
+3
+70
+2 3
+18
+70
+3 -4
+18
+70
+raised Modulo by zero
+18
+9223372036854775808
+2
+0
+2
+4
+4611686018427387913
+1
+2
+4
+5
+9223372036854775808
+9223372036854775810
+9223372036854775812
+4 13835058055282163712
+9223372036854775808 9223372036854775808
+2 9223372036854775808
+Program finished successfully in X seconds with code 0
+rc=0

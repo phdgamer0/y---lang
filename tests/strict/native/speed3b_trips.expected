@@ -1,0 +1,112 @@
+warning[W0044 never-changed]: 'n' is never changed
+ --> speed3b_trips.Y:3:22
+  |
+3 | define function sums(n: int) -> None: {
+  |                      ^ only read
+  = help: write `const n` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const n`
+3 ~ define function sums(const n: int) -> None: {
+
+warning[W0044 never-changed]: 'i' is never changed
+ --> speed3b_trips.Y:5:8
+  |
+5 |    for i in 0..1000 do: { s += i * i }
+  |        ^ only read
+  = help: write `for const i in ...`
+  = suggestion: make it const: `for const`
+5 ~    for const i in 0..1000 do: { s += i * i }
+
+warning[W0044 never-changed]: 'i' is never changed
+ --> speed3b_trips.Y:8:8
+  |
+8 |    for i in 0..100 do: {
+  |        ^ only read
+  = help: write `for const i in ...`
+  = suggestion: make it const: `for const`
+8 ~    for const i in 0..100 do: {
+
+warning[W0044 never-changed]: 'j' is never changed
+ --> speed3b_trips.Y:9:11
+  |
+9 |       for j in 0..100 do: {
+  |           ^ only read
+  = help: write `for const j in ...`
+  = suggestion: make it const: `for const`
+9 ~       for const j in 0..100 do: {
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> speed3b_trips.Y:16:8
+   |
+16 |    for i in 0..50 do: {
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+16 ~    for const i in 0..50 do: {
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> speed3b_trips.Y:24:8
+   |
+24 |    for i in 0..n do: { w += i }
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+24 ~    for const i in 0..n do: { w += i }
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> speed3b_trips.Y:30:11
+   |
+30 |       for i in 0..1000 do: { h += i }
+   |           ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+30 ~       for const i in 0..1000 do: { h += i }
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> speed3b_trips.Y:47:8
+   |
+47 |    for x in xs do: {
+   |        ^ only read
+   = help: write `for const x in ...`
+   = suggestion: make it const: `for const`
+47 ~    for const x in xs do: {
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> speed3b_trips.Y:67:8
+   |
+67 |    for i in range(10, 0, -2) do: { r -= i }
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+67 ~    for const i in range(10, 0, -2) do: { r -= i }
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> speed3b_trips.Y:70:8
+   |
+70 |    for i in range(0, 20, 3) do: {
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+70 ~    for const i in range(0, 20, 3) do: {
+
+warning: speed3b_trips.Y (10 warnings)
+332833500
+24007500
+3677
+45
+332833500
+24007500
+3677
+4999950000
+raised Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt) 9223372036854775780
+raised Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt) 9223372036854774000
+raised Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt) 4611686018427387904
+12 3
+9
+0 0
+0
+135 30
+70
+45
+15
+Program finished successfully in X seconds with code 0
+rc=0
