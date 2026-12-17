@@ -3412,7 +3412,7 @@ public:
 			if (e.k == K::B) return "(long long)(" + e.c + ")";
 			if (e.k == K::FX && e.ty && fxK(e.ty) != FW_NONE && !fwIsFloat(fxK(e.ty)) && fxK(e.ty) != FW_U64) return "(long long)(" + e.c + ")"; // a range bound of a fixed-width kind (the checker allows no other store of one into an int)
 			if (e.k != K::I) unsup("conversion to int", line, col);
-			if (ftOk(e)) return ftSink(e, sk.args());
+			if (ftOk(e)) return ftSink(e, sk.args(), sk.raw);
 			return e.big ? "ys::to_int(" + e.c + ", " + sk.args() + ")" : e.c;
 		}
 		if (want == K::F) {
@@ -5668,7 +5668,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 	}
 	// an int expression stored into a typed int: an overflow of the last `+ - *` always gives a BigInt, which the typed place refuses (TypeError), so that path never
 	// returns and is one call to a cold function. An overflow inside an operand (`a * b % 1000`) may come back into 64 bits: that keeps the generic recompute.
-	std::string ftSink(const Em &e, const std::string &args) {
+	std::string ftSink(const Em &e, const std::string &args, bool rawName) {
 		std::string pre;
 		std::shared_ptr<FT> f = ftBind(*e.ft, pre);
 		auto gen = [&]() { return "ys::to_int(" + ftGen(*f) + ", " + args + ")"; };
@@ -5682,7 +5682,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		calc += "long long " + fa + " = " + ftFast(*f->a) + "; long long " + fb + " = " + ftFast(*f->b) + "; ";
 		const char *bi = f->op == '+' ? "__builtin_add_overflow" : f->op == '-' ? "__builtin_sub_overflow" : "__builtin_mul_overflow";
 		const char *opn = f->op == '+' ? "ys::ADD" : f->op == '-' ? "ys::SUB" : "ys::MUL";
-		std::string tail = "({ long long " + r + "; if (__builtin_expect(" + bi + "(" + fa + ", " + fb + ", &" + r + "), 0)) ys::ovf_bin2(" + opn + ", " + fa + ", " + fb + ", ({ static const ys::OvfSite _st{" + args + "}; &_st; })); " + r + "; })";
+		std::string tail = "({ long long " + r + "; if (__builtin_expect(" + bi + "(" + fa + ", " + fb + ", &" + r + "), 0)) " + (rawName ? "ys::ovf_bin(" + std::string(opn) + ", " + fa + ", " + fb + ", " + args + ")" : "ys::ovf_bin2(" + std::string(opn) + ", " + fa + ", " + fb + ", ({ static const ys::OvfSite _st{" + args + "}; &_st; }))") + "; " + r + "; })"; // a name computed at run time cannot sit in a static record
 		if (!inner) return "({ " + pre + calc + tail + "; })";
 		return "({ " + pre + calc + "__builtin_expect(_ovf, 0) ? " + cold(gen()) + " : (" + tail + "); })";
 	}
