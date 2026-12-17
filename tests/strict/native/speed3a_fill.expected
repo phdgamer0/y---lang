@@ -1,0 +1,122 @@
+warning[W0044 never-changed]: 'a' is never changed
+ --> speed3a_fill.Y:9:8
+  |
+9 |    let a: list[int] = [7] * 5
+  |        ^ only read
+  = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const a`
+9 ~    let const a: list[int] = [7] * 5
+
+warning[W0044 never-changed]: 'b' is never changed
+  --> speed3a_fill.Y:10:8
+   |
+10 |    let b: list[int] = [1, 2, 3] * 4
+   |        ^ only read
+   = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const b`
+10 ~    let const b: list[int] = [1, 2, 3] * 4
+
+warning[W0044 never-changed]: 'c' is never changed
+  --> speed3a_fill.Y:11:8
+   |
+11 |    let c: list[int] = [1, 2, 3, 4, 5] * 7
+   |        ^ only read
+   = help: a variable that is only read can be `let const c = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const c`
+11 ~    let const c: list[int] = [1, 2, 3, 4, 5] * 7
+
+warning[W0044 never-changed]: 'z' is never changed
+  --> speed3a_fill.Y:12:8
+   |
+12 |    let z: list[int] = [9] * 0
+   |        ^ only read
+   = help: a variable that is only read can be `let const z = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const z`
+12 ~    let const z: list[int] = [9] * 0
+
+warning[W0044 never-changed]: 'neg' is never changed
+  --> speed3a_fill.Y:13:8
+   |
+13 |    let neg: list[int] = [9] * -3
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const neg = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const neg`
+13 ~    let const neg: list[int] = [9] * -3
+
+warning[W0044 never-changed]: 'one' is never changed
+  --> speed3a_fill.Y:14:8
+   |
+14 |    let one: list[int] = [4, 5] * 1
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const one = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const one`
+14 ~    let const one: list[int] = [4, 5] * 1
+
+warning[W0044 never-changed]: 'f' is never changed
+  --> speed3a_fill.Y:17:8
+   |
+17 |    let f: list[float] = [0.5] * 3
+   |        ^ only read
+   = help: a variable that is only read can be `let const f = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const f`
+17 ~    let const f: list[float] = [0.5] * 3
+
+warning[W0044 never-changed]: 't' is never changed
+  --> speed3a_fill.Y:18:8
+   |
+18 |    let t: list[bool] = [true] * 4
+   |        ^ only read
+   = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const t`
+18 ~    let const t: list[bool] = [true] * 4
+
+warning[W0044 never-changed]: 's' is never changed
+  --> speed3a_fill.Y:19:8
+   |
+19 |    let s: list[str] = ["ab"] * 3
+   |        ^ only read
+   = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const s`
+19 ~    let const s: list[str] = ["ab"] * 3
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> speed3a_fill.Y:35:8
+   |
+35 |    let k: int = 1000001
+   |        ^ only read
+   = help: a variable that is only read can be `let const k = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const k`
+35 ~    let const k: int = 1000001
+
+warning[W0044 never-changed]: 'big' is never changed
+  --> speed3a_fill.Y:37:11
+   |
+37 |       let big: str = "x" * k
+   |           ^^^ only read
+   = help: a variable that is only read can be `let const big = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const big`
+37 ~       let const big: str = "x" * k
+
+warning[W0044 never-changed]: 'big' is never changed
+  --> speed3a_fill.Y:43:11
+   |
+43 |       let big: list[int] = [0] * k
+   |           ^^^ only read
+   = help: a variable that is only read can be `let const big = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const big`
+43 ~       let const big: list[int] = [0] * k
+
+warning: speed3a_fill.Y (12 warnings)
+[7, 7, 7, 7, 7] [1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 2, 3] [1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 1, 2, 3, 4, 5] [] [] [4, 5]
+100000 99999
+[0.5, 0.5, 0.5] [true, true, true, true] ["ab", "ab", "ab"]
+42 1 1
+10 2 1 2
+[[0, 0], [5, 0], [0, 0]]
+[[9], [2], [1], [2]]
+ababab xxxxx    héllohéllohéllo
+10000 1000000
+String repetition too large
+List repetition too large
+Program finished successfully in X seconds with code 0
+rc=0

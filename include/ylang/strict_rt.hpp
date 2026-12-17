@@ -567,7 +567,13 @@ template <class T> inline std::vector<T> list_mul(const std::vector<T> &v, I n) 
 	check_rep(v.size(), n);
 	std::vector<T> r;
 	i64 k = n.v;
-	if (k > 0 && !v.empty()) { r.reserve(v.size() * (size_t)k); for (i64 j = 0; j < k; j++) r.insert(r.end(), v.begin(), v.end()); }
+	if (k > 0 && !v.empty()) {
+		size_t total = v.size() * (size_t)k;
+		if (v.size() == 1) return std::vector<T>(total, v[0]); // `[x] * n`: one fill (elements that are cells share the cell, as a copy of the list does)
+		r.reserve(total);
+		r.insert(r.end(), v.begin(), v.end());
+		while (r.size() < total) r.insert(r.end(), r.begin(), r.begin() + std::min(r.size(), total - r.size())); // doubling: each copy takes elements already in r
+	}
 	return r;
 }
 inline bool list_has_big(I x, const std::vector<i64> &v) { if (x.b) { big_free(x.b); return false; } return std::find(v.begin(), v.end(), x.v) != v.end(); }

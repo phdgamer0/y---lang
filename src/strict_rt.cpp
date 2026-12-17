@@ -427,8 +427,11 @@ std::string str_mul(const std::string &s, I n) {
 	std::string r;
 	if (n.v > 1000000) raise("MemoryError", "String repetition too large"); // the VM's limit: a count, whatever the size of the text
 	if (n.v > 0) {
-		r.reserve(s.size() * (size_t)n.v);
-		for (long long i = 0; i < n.v; i++) r += s;
+		if (s.size() == 1) return std::string((size_t)n.v, s[0]);
+		size_t total = s.size() * (size_t)n.v;
+		r.reserve(total);
+		r += s;
+		while (r.size() < total) r.append(r, 0, std::min(r.size(), total - r.size())); // doubling
 	}
 	return r;
 }
