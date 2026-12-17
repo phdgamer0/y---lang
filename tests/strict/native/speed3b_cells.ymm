@@ -1,0 +1,45 @@
+#mode=strict
+define class D: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n: int = n }
+      define function __destruct__() -> None: { println("bye", self.n) }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let t: str = "ab"
+   let l: list[str] = [t, t]
+   l[0] += "x"
+   println(l, t)
+   let c: list[str] = $l
+   c[1] += "y"
+   println(l, c)
+   let r: list[list[int]] = [[1, 2], [3]]
+   let row: list[int] = [9]
+   r.append(row)
+   row.append(10)
+   println(r, row)
+   let r2: list[list[int]] = r * 2
+   r2[0].append(5)
+   println(r, r2)
+   let d: dict[str, list[int]] = {"a": [1]}
+   d["a"].append(2)
+   let e: dict[str, list[int]] = $d
+   e["a"].append(3)
+   println(d, e)
+   let s2: list[str] = ["p"]
+   let s3: list[str] = s2 + ["q"]
+   s3[0] += "!"
+   println(s2, s3)
+   let big: list[str] = []
+   for i in range(1000) do: { big.append("w" + string(i)) }
+   let cp: list[str] = $big
+   big.clear()
+   println(length(big), length(cp), cp[999])
+   let objs: list[D] = [D(1), D(2)]
+   let nested: list[list[str]] = [["a"], ["b"]]
+   let sh: list[list[str]] = [nested[0], nested[0]]
+   sh[0].append("z")
+   println(sh, nested)
+   println("end")
+}

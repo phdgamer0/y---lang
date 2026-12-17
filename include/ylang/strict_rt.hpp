@@ -636,24 +636,100 @@ inline void range_check(i64 a, i64 b, i64 s, int line, int col, bool call = fals
 std::vector<i64> range_list(I a, I b, I s, bool inclusive, int line, int col, bool call = false); // call: from range(...) (its own step message)
 
 
+// Size-class pool for objects (docs/native-optimisation-hunt.md A1): 8-byte classes up to 256 bytes, each with a free list carved from 64 KiB blocks; no malloc header, no
+// rounding to 16. Memory a class gave back stays in its list (never returned to the OS). Every field of an emitted class is aligned to at most 8. A sanitizer build
+// (ASan sees nothing inside a block) and -DYS_NO_SLAB go back to the plain `new`.
+#if defined(YS_NO_SLAB) || defined(__SANITIZE_ADDRESS__) || defined(__SANITIZE_THREAD__)
+#define YS_SLAB 0
+#elif defined(__has_feature)
+#if __has_feature(address_sanitizer) || __has_feature(thread_sanitizer) || __has_feature(memory_sanitizer)
+#define YS_SLAB 0
+#endif
+#endif
+#ifndef YS_SLAB
+#define YS_SLAB 1
+#endif
+namespace slab {
+constexpr size_t kMax = 256;
+inline void *heads[kMax / 8 + 1];
+__attribute__((noinline, cold)) void *refill(size_t cls); // carves a new block into the list of `cls`, returns the first chunk
+inline void *alloc(size_t n) {
+	size_t c = (n + 7) >> 3;
+	if (__builtin_expect(n > kMax, 0)) return ::operator new(n);
+	void *p = heads[c];
+	if (__builtin_expect(p != nullptr, 1)) { heads[c] = *(void **)p; return p; }
+	return refill(c);
+}
+inline void release(void *p, size_t n) {
+	if (__builtin_expect(n > kMax, 0)) { ::operator delete(p); return; }
+	size_t c = (n + 7) >> 3;
+	*(void **)p = heads[c];
+	heads[c] = p;
+}
+}
+// A shared cell (a string or a list that is an element of a list, a dict value, a boxed variable): an intrusive 64-bit count in front of the value, taken from the slab
+// pool like objects (a string cell is 40 bytes, a std::shared_ptr one was 48 plus the malloc header). Single-threaded like `op`; `==` compares identity.
+template <class T> struct CellBox {
+	unsigned long long rc = 0;
+	T v;
+	template <class... A> explicit CellBox(A &&...a) : v(std::forward<A>(a)...) {}
+#if YS_SLAB
+	static void *operator new(size_t n) { return slab::alloc(n); }
+	static void operator delete(void *p, size_t n) { slab::release(p, n); }
+#endif
+};
+template <class T> class Cp {
+	CellBox<T> *b_ = nullptr;
+	template <class U> friend class Cp;
+	template <class U, class... A> friend Cp<U> mkcell(A &&...);
+	explicit Cp(CellBox<T> *b) : b_(b) { ++b_->rc; }
+	void drop() { if (b_ && --b_->rc == 0) delete b_; }
+public:
+	typedef T element_type;
+	Cp() = default;
+	Cp(std::nullptr_t) {}
+	Cp(const Cp &o) : b_(o.b_) { if (b_) ++b_->rc; }
+	Cp(Cp &&o) noexcept : b_(o.b_) { o.b_ = nullptr; }
+	~Cp() { drop(); }
+	Cp &operator=(const Cp &o) { CellBox<T> *n = o.b_; if (n) ++n->rc; CellBox<T> *old = b_; b_ = n; if (old && --old->rc == 0) delete old; return *this; }
+	Cp &operator=(Cp &&o) noexcept { if (this != &o) { CellBox<T> *old = b_; b_ = o.b_; o.b_ = nullptr; if (old && --old->rc == 0) delete old; } return *this; }
+	T *get() const { return b_ ? &b_->v : nullptr; }
+	T *operator->() const { return &b_->v; }
+	T &operator*() const { return b_->v; }
+	explicit operator bool() const { return b_ != nullptr; }
+	unsigned long use_count() const { return b_ ? (unsigned long)b_->rc : 0; }
+	const void *id() const { return b_; }
+	CellBox<T> *raw() const { return b_; }
+	static Cp from_raw(CellBox<T> *b) { return Cp(b); }
+};
+template <class T, class U> inline bool operator==(const Cp<T> &a, const Cp<U> &b) { return a.id() == b.id(); }
+template <class T, class U> inline bool operator!=(const Cp<T> &a, const Cp<U> &b) { return a.id() != b.id(); }
+template <class T, class... A> inline Cp<T> mkcell(A &&...a) { return Cp<T>(new CellBox<T>(std::forward<A>(a)...)); }
 // ---------------------------------------------------------------------------------------------------- shared cells (docs/strict-mode-log-s4.md)
 // A list element that is a string or a list is a shared cell: `[t]`, `append(t)`, `l[i] = t`, a slice, `sorted()` and `copy()` share the object
 // (an in-place method through one name shows through the other); `let b := a`, a parameter and a loop variable copy the container (shallow).
-template <class T> inline std::shared_ptr<T> mkc(T v) { return std::make_shared<T>(std::move(v)); }
-template <class T> inline T &dr(const std::shared_ptr<T> &p) { return *p; }
-template <class T> inline T dr(std::shared_ptr<T> &&p) { return *p; } // a pointer that is a temporary: read the value now
-template <class T> inline T cp(const std::shared_ptr<T> &p) { return *p; } // an immutable element, by value
+template <class T> inline ys::Cp<T> mkc(T v) { return ys::mkcell<T>(std::move(v)); }
+template <class T> inline T &dr(const ys::Cp<T> &p) { return *p; }
+template <class T> inline T dr(ys::Cp<T> &&p) { return *p; } // a pointer that is a temporary: read the value now
+template <class T> inline T cp(const ys::Cp<T> &p) { return *p; } // an immutable element, by value
 // `$x`: a deep copy
 template <class T> inline const T &cv(const T &x) { return x; }
 // the VM's deep copy keeps the sharing inside the copy: `$[x, x]` holds ONE new list twice (a memo of the cells met), and goes down to any depth
-struct DMemo { std::unordered_map<const void *, std::shared_ptr<void>> m; };
+struct DMemo {
+	struct E { void *np; void (*rel)(void *); };
+	std::unordered_map<const void *, E> m;
+	DMemo() = default;
+	DMemo(const DMemo &) = delete;
+	~DMemo() { for (auto &kv : m) kv.second.rel(kv.second.np); }
+};
 template <class T> inline T deep(const T &x, DMemo &) { return x; }
 template <class S> inline std::vector<S> deep(const std::vector<S> &v, DMemo &m);
-template <class T> inline std::shared_ptr<T> deep(const std::shared_ptr<T> &p, DMemo &m) {
-	auto it = m.m.find(p.get());
-	if (it != m.m.end()) return std::static_pointer_cast<T>(it->second);
-	auto np = std::make_shared<T>();
-	m.m[p.get()] = np;
+template <class T> inline ys::Cp<T> deep(const ys::Cp<T> &p, DMemo &m) {
+	auto it = m.m.find(p.raw());
+	if (it != m.m.end()) return ys::Cp<T>::from_raw(static_cast<CellBox<T> *>(it->second.np));
+	auto np = ys::mkcell<T>();
+	m.m[p.raw()] = {np.raw(), [](void *q) { auto *b = static_cast<CellBox<T> *>(q); if (--b->rc == 0) delete b; }};
+	++np.raw()->rc;
 	*np = deep(*p, m);
 	return np;
 }
@@ -661,7 +737,7 @@ template <class S> inline std::vector<S> deep(const std::vector<S> &v, DMemo &m)
 template <class T> inline T deep(const T &x) { DMemo m; return deep(x, m); }
 // the VM's `*` copies the elements; `extend`, `+` and slices share them
 template <class T> inline T cellcopy(const T &x) { return x; }
-template <class T> inline std::shared_ptr<T> cellcopy(const std::shared_ptr<T> &p) { return std::make_shared<T>(deep(*p)); }
+template <class T> inline ys::Cp<T> cellcopy(const ys::Cp<T> &p) { return ys::mkcell<T>(deep(*p)); }
 template <class S> inline std::vector<S> list_rep_c(const std::vector<S> &v, I n) {
 	extern void check_rep(size_t, I);
 	check_rep(v.size(), n);
@@ -671,9 +747,9 @@ template <class S> inline std::vector<S> list_rep_c(const std::vector<S> &v, I n
 }
 template <class S> inline void list_extend_c(std::vector<S> &v, const std::vector<S> &o) { std::vector<S> t(o); v.insert(v.end(), t.begin(), t.end()); } // the elements are shared with `o` (the VM); the snapshot keeps `q.extend(q)` safe
 template <class T> inline bool deq(const T &a, const T &b) { return a == b; }
-template <class T> inline bool deq(const std::shared_ptr<T> &a, const std::shared_ptr<T> &b) { return deq(*a, *b); }
+template <class T> inline bool deq(const ys::Cp<T> &a, const ys::Cp<T> &b) { return deq(*a, *b); }
 template <class S> inline bool deq(const std::vector<S> &a, const std::vector<S> &b) { if (a.size() != b.size()) return false; for (size_t i = 0; i < a.size(); i++) if (!deq(a[i], b[i])) return false; return true; }
-template <class T> inline bool dhas(const T &x, const std::vector<std::shared_ptr<T>> &v) { for (auto &e : v) if (deq(x, *e)) return true; return false; }
+template <class T> inline bool dhas(const T &x, const std::vector<ys::Cp<T>> &v) { for (auto &e : v) if (deq(x, *e)) return true; return false; }
 template <class S> inline void list_insert(std::vector<S> &v, i64 i, S x, int line, int col) { // list.insert(i, x): the VM does NOT clamp (probed): -len..len is valid, else IndexError
 	i64 n = (i64)v.size();
 	if (i < 0) i += n;
@@ -751,13 +827,13 @@ std::vector<B8> as_lb(const V &v);
 V call_method(V &recv, const char *name, std::initializer_list<V> args, int line, int col);
 V call_func(const char *name, std::initializer_list<V> args, int line, int col);
 V call_mod(const char *mod, const char *fn, std::initializer_list<V> args, int line, int col);
-inline std::vector<std::shared_ptr<std::string>> strvec(const std::vector<std::string> &v) { // list[str] from a library result
-	std::vector<std::shared_ptr<std::string>> r;
+inline std::vector<ys::Cp<std::string>> strvec(const std::vector<std::string> &v) { // list[str] from a library result
+	std::vector<ys::Cp<std::string>> r;
 	r.reserve(v.size());
-	for (const auto &s : v) r.push_back(std::make_shared<std::string>(s));
+	for (const auto &s : v) r.push_back(ys::mkcell<std::string>(s));
 	return r;
 }
-inline V tup_el(const std::shared_ptr<std::string> &x) { return V::s(*x); }
+inline V tup_el(const ys::Cp<std::string> &x) { return V::s(*x); }
 template <class T> inline V tup_el(const T &x) { return V::of(x); }
 template <class T> inline V tup_from(const std::vector<T> &v) { std::vector<V> e; e.reserve(v.size()); for (const auto &x : v) e.push_back(tup_el(x)); return V::tup(e); } // a list as the VM's tuple
 bool in_range(const V &item, const V &range); // `x is in r` for a range value
@@ -1116,8 +1192,8 @@ template <class Dst, class... T> inline Dst un_narrow(const std::variant<T...> &
 template <class P, class... T> inline P un_opt_obj(const std::variant<T...> &u) { if (auto *p = std::get_if<P>(&u)) return *p; return P(); } // a union of objects narrowed to one class and None: the handle, or null
 template <class Dst> inline Dst to_un_none() { return Dst(std::in_place_type<std::monostate>); }
 template <class Dst, class P, class X> inline Dst to_un_obj(const std::shared_ptr<X> &p) { return p ? Dst(std::in_place_type<P>, p) : Dst(std::in_place_type<std::monostate>); } // a nullable handle into a union of objects
-template <class T> inline V vof(const std::shared_ptr<T> &p) { return vof(*p); }
-template <class S> inline V vof(const std::vector<std::shared_ptr<S>> &x) { V r = V::newlist(); for (auto &e : x) V::push(r, vof(*e)); return r; }
+template <class T> inline V vof(const ys::Cp<T> &p) { return vof(*p); }
+template <class S> inline V vof(const std::vector<ys::Cp<S>> &x) { V r = V::newlist(); for (auto &e : x) V::push(r, vof(*e)); return r; }
 template <class K, class T, class H> inline void read_back(const V &v, OrdMap<K, T, H> &dst) { // a dict[K, scalar] from the library: same entries
 	V ks = V::dict_keys(v), vs = V::dict_vals(v);
 	dst.clear();
@@ -1128,11 +1204,11 @@ inline void read_back(const V &v, Num &dst) { dst = V::is_float(v) ? Num(as_f(v)
 inline void read_back(const V &v, i64 &dst) { dst = as_int(v, S_ELEM, "", 0, 0); }
 inline void read_back(const V &v, double &dst) { dst = as_f(v); }
 inline void read_back(const V &v, bool &dst) { dst = as_b(v); }
-template <class S> inline void read_back(const V &v, std::vector<std::shared_ptr<S>> &dst) {
+template <class S> inline void read_back(const V &v, std::vector<ys::Cp<S>> &dst) {
 	size_t n = V::len(v);
-	std::vector<std::shared_ptr<S>> r;
+	std::vector<ys::Cp<S>> r;
 	r.reserve(n);
-	for (size_t i = 0; i < n; i++) { auto e = std::make_shared<S>(); read_back(V::at(v, i), *e); r.push_back(std::move(e)); }
+	for (size_t i = 0; i < n; i++) { auto e = ys::mkcell<S>(); read_back(V::at(v, i), *e); r.push_back(std::move(e)); }
 	dst = std::move(r);
 }
 template <class T> inline T from(const V &v) { T r; read_back(v, r); return r; }
@@ -1268,37 +1344,6 @@ struct Obj;
 // a static field of one class (S13): `has` is false until the class is written (or declares it); a read then goes to the parent
 template <class T> struct SSlot { bool has = false; T v{}; bool lit = true; }; // lit: a string that is still the program's constant (S13)
 struct Memo { std::unordered_map<const Obj *, op<Obj>> m; }; // one `$x`: an object reached twice is copied once (the VM's deep copy keeps the sharing, and cycles)
-// Size-class pool for objects (docs/native-optimisation-hunt.md A1): 8-byte classes up to 256 bytes, each with a free list carved from 64 KiB blocks; no malloc header, no
-// rounding to 16. Memory a class gave back stays in its list (never returned to the OS). Every field of an emitted class is aligned to at most 8. A sanitizer build
-// (ASan sees nothing inside a block) and -DYS_NO_SLAB go back to the plain `new`.
-#if defined(YS_NO_SLAB) || defined(__SANITIZE_ADDRESS__) || defined(__SANITIZE_THREAD__)
-#define YS_SLAB 0
-#elif defined(__has_feature)
-#if __has_feature(address_sanitizer) || __has_feature(thread_sanitizer) || __has_feature(memory_sanitizer)
-#define YS_SLAB 0
-#endif
-#endif
-#ifndef YS_SLAB
-#define YS_SLAB 1
-#endif
-namespace slab {
-constexpr size_t kMax = 256;
-inline void *heads[kMax / 8 + 1];
-__attribute__((noinline, cold)) void *refill(size_t cls); // carves a new block into the list of `cls`, returns the first chunk
-inline void *alloc(size_t n) {
-	size_t c = (n + 7) >> 3;
-	if (__builtin_expect(n > kMax, 0)) return ::operator new(n);
-	void *p = heads[c];
-	if (__builtin_expect(p != nullptr, 1)) { heads[c] = *(void **)p; return p; }
-	return refill(c);
-}
-inline void release(void *p, size_t n) {
-	if (__builtin_expect(n > kMax, 0)) { ::operator delete(p); return; }
-	size_t c = (n + 7) >> 3;
-	*(void **)p = heads[c];
-	heads[c] = p;
-}
-}
 struct Obj {
 #if YS_SLAB
 	static void *operator new(size_t n) { return slab::alloc(n); }
@@ -1418,7 +1463,7 @@ template <class T> inline std::enable_if_t<std::is_base_of<Obj, T>::value, bool>
 	return true;
 }
 // a list of cells (strings or lists, held as shared_ptr): equal by value
-template <class T> inline std::enable_if_t<!std::is_base_of<Obj, T>::value, bool> feq(const std::vector<std::shared_ptr<T>> &a, const std::vector<std::shared_ptr<T>> &b) {
+template <class T> inline std::enable_if_t<!std::is_base_of<Obj, T>::value, bool> feq(const std::vector<ys::Cp<T>> &a, const std::vector<ys::Cp<T>> &b) {
 	if (a.size() != b.size()) return false;
 	for (size_t i = 0; i < a.size(); i++) if (!feq(*a[i], *b[i])) return false;
 	return true;
@@ -1498,10 +1543,10 @@ template <class K> inline void sremove(Set<K> &s, const K &k, int line, int col)
 template <class K> inline bool shas(const K &k, const Set<K> &s) { return s.find(k) != s.end(); }
 inline std::string dfmt(std::monostate) { return "None"; }
 template <class... T> inline std::string dfmt(const std::variant<T...> &u) { return std::visit([](const auto &x) { return dfmt(x); }, u); }
-inline std::string dfmt(const std::shared_ptr<std::vector<i64>> &p) { return fmt_li(*p); } // a list held by a dict
-inline std::string dfmt(const std::shared_ptr<std::vector<double>> &p) { return fmt_lf(*p); }
-inline std::string dfmt(const std::shared_ptr<std::vector<B8>> &p) { return fmt_lb(*p); }
-inline std::string dfmt(const std::shared_ptr<std::vector<std::shared_ptr<std::string>>> &p) { return fmt_g(*p); }
+inline std::string dfmt(const ys::Cp<std::vector<i64>> &p) { return fmt_li(*p); } // a list held by a dict
+inline std::string dfmt(const ys::Cp<std::vector<double>> &p) { return fmt_lf(*p); }
+inline std::string dfmt(const ys::Cp<std::vector<B8>> &p) { return fmt_lb(*p); }
+inline std::string dfmt(const ys::Cp<std::vector<ys::Cp<std::string>>> &p) { return fmt_g(*p); }
 template <class K, class V> inline std::string fmt_d(const Dict<K, V> &d) {
 	if (d.empty()) return "{:}";
 	std::string r = "{";
@@ -1509,7 +1554,7 @@ template <class K, class V> inline std::string fmt_d(const Dict<K, V> &d) {
 	for (auto &kv : d) { if (!first) r += ", "; first = false; r += dfmt(kv.first) + " : " + dfmt(kv.second); }
 	return r + "}";
 }
-template <class K, class V> inline std::string dfmt(const std::shared_ptr<Dict<K, V>> &p) { return fmt_d(*p); } // a dict held by a dict
+template <class K, class V> inline std::string dfmt(const ys::Cp<Dict<K, V>> &p) { return fmt_d(*p); } // a dict held by a dict
 template <class... T> inline std::string dfmt(const std::tuple<T...> &t) { // a tuple prints (a, b); one element (a,)
 	std::string r = "(";
 	size_t i = 0;
@@ -1618,15 +1663,15 @@ template <class K, class V> inline std::vector<std::pair<K, V>> dsnap(const Dict
 inline void dpush(std::vector<i64> &v, i64 x) { v.push_back(x); }
 inline void dpush(std::vector<double> &v, double x) { v.push_back(x); }
 inline void dpush(std::vector<B8> &v, bool x) { v.push_back(x); }
-inline void dpush(std::vector<std::shared_ptr<std::string>> &v, const std::string &x) { v.push_back(std::make_shared<std::string>(x)); }
+inline void dpush(std::vector<ys::Cp<std::string>> &v, const std::string &x) { v.push_back(ys::mkcell<std::string>(x)); }
 template <class L, class K, class V> inline L dkeys(const Dict<K, V> &d) { L r; r.reserve(d.size()); for (auto &kv : d) dpush(r, kv.first); return r; }
 template <class L, class K, class V> inline L dvalues(const Dict<K, V> &d) { L r; r.reserve(d.size()); for (auto &kv : d) dpush(r, kv.second); return r; }
 template <class L, class K> inline L set_to_list(const Set<K> &s) { std::vector<K> v(s.begin(), s.end()); std::sort(v.begin(), v.end()); L r; r.reserve(v.size()); for (auto &e : v) dpush(r, e); return r; } // the VM sorts (to_list of a set)
 inline void lpush(std::vector<i64> &v, i64 x) { v.push_back(x); }
 inline void lpush(std::vector<double> &v, double x) { v.push_back(x); }
 inline void lpush(std::vector<B8> &v, bool x) { v.push_back(x); }
-template <class T> inline void lpush(std::vector<std::shared_ptr<T>> &v, T x) { v.push_back(std::make_shared<T>(std::move(x))); }
+template <class T> inline void lpush(std::vector<ys::Cp<T>> &v, T x) { v.push_back(ys::mkcell<T>(std::move(x))); }
 // `list.map(f)` on a list of objects: f runs on each element in order (a snapshot of the handles)
 template <class L, class E, class F> inline L list_map(const std::vector<E> &v, const F &f) { std::vector<E> snap(v); L r; r.reserve(snap.size()); for (const E &e : snap) lpush(r, f(e)); return r; }
-template <class L, class K, class V> inline L ditems(const Dict<K, V> &d) { L r; r.reserve(d.size()); for (auto &kv : d) r.push_back(std::make_shared<typename L::value_type::element_type>(kv.first, kv.second)); return r; }} // namespace ys
+template <class L, class K, class V> inline L ditems(const Dict<K, V> &d) { L r; r.reserve(d.size()); for (auto &kv : d) r.push_back(ys::mkcell<typename L::value_type::element_type>(kv.first, kv.second)); return r; }} // namespace ys
 #endif

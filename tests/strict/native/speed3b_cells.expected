@@ -1,0 +1,50 @@
+warning[W0044 never-changed]: 's2' is never changed
+  --> speed3b_cells.Y:30:8
+   |
+30 |    let s2: list[str] = ["p"]
+   |        ^^ only read
+   = help: a variable that is only read can be `let const s2 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const s2`
+30 ~    let const s2: list[str] = ["p"]
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> speed3b_cells.Y:35:8
+   |
+35 |    for i in range(1000) do: { big.append("w" + string(i)) }
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+35 ~    for const i in range(1000) do: { big.append("w" + string(i)) }
+
+warning[W0044 never-changed]: 'cp' is never changed
+  --> speed3b_cells.Y:36:8
+   |
+36 |    let cp: list[str] = $big
+   |        ^^ only read
+   = help: a variable that is only read can be `let const cp = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const cp`
+36 ~    let const cp: list[str] = $big
+
+warning[W0001 unused-variable]: 'objs' is never read
+  --> speed3b_cells.Y:39:8
+   |
+39 |    let objs: list[D] = [D(1), D(2)]
+   |        ^^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_objs`
+39 ~    let _objs: list[D] = [D(1), D(2)]
+
+warning: speed3b_cells.Y (4 warnings)
+["abx", "ab"] ab
+["abx", "ab"] ["abx", "aby"]
+[[1, 2], [3], [9, 10]] [9, 10]
+[[1, 2], [3], [9, 10]] [[1, 2, 5], [3], [9, 10], [1, 2], [3], [9, 10]]
+{"a" : [1, 2]} {"a" : [1, 2, 3]}
+["p"] ["p!", "q"]
+0 1000 w999
+[["a", "z"], ["a", "z"]] [["a", "z"], ["b"]]
+end
+bye 1
+bye 2
+Program finished successfully in X seconds with code 0
+rc=0
