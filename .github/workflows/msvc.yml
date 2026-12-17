@@ -50,3 +50,39 @@ jobs:
           # these need POSIX file permissions (chmod 640 reads back as 640), `ln -s` through the shell, or "/usr/lib" being an absolute path
           YMM_TEST_SKIP: filestream_flags filestream_handle ok_filestream_types ok_filestream_proto filestream_path
         run: bash tests/run.sh build/release/ymm
+
+  msvc-native:
+    # The native backends compiled by cl.exe: not passing yet (GCC extensions in the emitted C++), so it does not fail the
+    # workflow. Its log lists what cl rejects, for the MSVC native batch; drop continue-on-error once it passes.
+    name: ymm native on windows-msvc (preview)
+    runs-on: windows-latest
+    continue-on-error: true
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+      - name: Compiler cache
+        uses: mozilla-actions/sccache-action@v0.0.9
+      - name: Configure
+        env:
+          SCCACHE_GHA_ENABLED: "true"
+        run: cmake -S . -B b -GNinja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache -DYLANG_LTO=OFF
+      - name: Build ymm
+        env:
+          SCCACHE_GHA_ENABLED: "true"
+        run: cmake --build b --target ymm --parallel 4 -- -k 0
+      - name: Native builds through cl (sample)
+        # ymm -t builds through CMake, which picks cl here. Every 10th strict native test; the first compiler error of each
+        # failure is printed, then a count of the most common error codes.
+        run: |
+          mkdir -p nat && cd nat
+          ok=0; bad=0
+          for f in $(ls ../tests/strict/native/*.ymm | awk 'NR % 10 == 1'); do
+            n=$(basename $f .ymm); cp "$f" .
+            if ../build/release/ymm.exe -t "$n.ymm" -o "$n" > "$n.log" 2>&1; then ok=$((ok+1)); else bad=$((bad+1)); echo "== $n: $(grep -m1 -E 'error C[0-9]+|error:' "$n.log" | cut -c1-200)"; fi
+          done
+          echo "built $ok, failed $bad"
+          cat *.log | grep -oE 'error C[0-9]+' | sort | uniq -c | sort -rn | head -20
