@@ -9,6 +9,7 @@
 #define __attribute__(x)
 #define __builtin_expect(x, y) (x)
 #define __builtin_unreachable() __assume(0)
+#define __builtin_frame_address(n) _AddressOfReturnAddress() // only compared against the stack floor
 inline int __builtin_clz(unsigned x) { unsigned long i; _BitScanReverse(&i, x); return 31 - (int)i; }
 inline int __builtin_clzll(unsigned long long x) { unsigned long i; _BitScanReverse64(&i, x); return 63 - (int)i; }
 inline int __builtin_popcountll(unsigned long long x) { return (int)__popcnt64(x); }

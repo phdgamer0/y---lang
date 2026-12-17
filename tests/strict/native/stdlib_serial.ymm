@@ -10,10 +10,10 @@ define function talk(port: str, baud: int) -> str: {
 }
 
 define function main() -> None: {
-   try: { println(talk("/dev/null", 9600)) } catch RuntimeError as e do: { println("not a tty:", e.message) }
+   try: { println(talk("/dev/null", 9600)) } catch RuntimeError do: { println("not a tty: RuntimeError") } ~ the message is the OS one (tcgetattr on POSIX), so only the type is compared
    try: {
       println("reply:", talk("/dev/ttyNOPE0", 9600))
-   } catch RuntimeError as e do: {
-      println("could not open:", e.message)
+   } catch RuntimeError do: {
+      println("could not open: RuntimeError")
    }
 }

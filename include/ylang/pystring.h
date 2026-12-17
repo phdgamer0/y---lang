@@ -17,7 +17,7 @@ inline string capitalize(const string &s) {
 		return "";
 	string res = s;
 	if (res[0] >= 'a' && res[0] <= 'z')
-		res[0] = ::toupper(res[0]);
+		res[0] = (char)::toupper((unsigned char)res[0]);
 	return res;
 }
 
@@ -64,7 +64,7 @@ inline std::vector<std::string> chars(const std::string &s, int begin = 0, int e
 inline string casefold(const string &s) {
 	string res = s;
 	for (char &c : res)
-		c = ::tolower(c);
+		if (c >= 'A' && c <= 'Z') c = char(c + 32); // ASCII only: ::tolower on a high byte is UB and changes bytes on Windows
 	return res;
 }
 

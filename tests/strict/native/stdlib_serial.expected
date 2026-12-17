@@ -1,4 +1,4 @@
-not a tty: Error from tcgetattr
-could not open: Failed to open port
+not a tty: RuntimeError
+could not open: RuntimeError
 Program finished successfully in X seconds with code 0
 rc=0

@@ -147,6 +147,7 @@ d2="$($to "$ymm" -D LV=1 -D MODE=fast "$defdir/d.ymm" 2>&1 </dev/null | head -1)
 printf '{"defines": {"FOO": true, "LV": 5, "MODE": "fast"}}\n' > "$defdir/ymm.json"
 d3="$($to "$ymm" "$defdir/d.ymm" 2>&1 </dev/null | head -2 | tr '\n' ' ')"
 d4="$($to "$ymm" -D LV=1 "$defdir/d.ymm" 2>&1 </dev/null | head -2 | tr '\n' ' ')"
+d1="${d1//$'\r'/}"; d2="${d2//$'\r'/}"; d3="${d3//$'\r'/}"; d4="${d4//$'\r'/}" # Windows prints CRLF
 if [ "$d0" = 0 ] && [ "$d1" = "FOO fast 3 " ] && [ "$d2" = "slow 1" ] && [ "$d3" = "FOO fast 5 " ] && [ "$d4" = "FOO slow 1 " ]; then pass=$((pass + 1))
 else echo "FAIL macros -D: [$d0] [$d1] [$d2] [$d3] [$d4]"; fail=$((fail + 1)); fi
 rm -rf "$defdir"
