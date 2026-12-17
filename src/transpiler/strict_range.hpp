@@ -23,23 +23,6 @@
 #include <vector>
 
 namespace rng {
-typedef __int128 W;
-static const W MINI = -((W)1 << 63), MAXI = ((W)1 << 63) - 1;
-static const W MAXLEN = (W)1 << 40; // no list or string holds more elements than this
-static const W CNT = ((W)1 << 61) + ((W)1 << 32); // counter bound
-struct Iv {
-	W lo = MINI, hi = MAXI;
-	bool empty() const { return lo > hi; }
-};
-inline Iv mk(W a, W b) { Iv r; r.lo = a; r.hi = b; return r; }
-inline Iv clip(Iv a) { if (a.lo < MINI) a.lo = MINI; if (a.hi > MAXI) a.hi = MAXI; if (a.lo > a.hi) { a.lo = MINI; a.hi = MAXI; } return a; }
-inline Iv hull(const Iv &a, const Iv &b) { return mk(a.lo < b.lo ? a.lo : b.lo, a.hi > b.hi ? a.hi : b.hi); }
-inline Iv meet(const Iv &a, const Iv &b) { Iv r = mk(a.lo > b.lo ? a.lo : b.lo, a.hi < b.hi ? a.hi : b.hi); return r.empty() ? a : r; } // an empty meet is dead code: keep the old value (sound)
-inline bool within(const Iv &a, const Iv &b) { return a.lo >= b.lo && a.hi <= b.hi; }
-inline bool fits(const Iv &a) { return a.lo >= MINI && a.hi <= MAXI; }
-inline W isqrt(W v) { if (v < 0) return -1; W r = 0; for (W b = (W)1 << 31; b; b >>= 1) if ((r + b) * (r + b) <= v) r += b; return r; }
-inline W fdivW(W a, W b) { W q = a / b; if ((a % b != 0) && ((a < 0) != (b < 0))) q--; return q; }
-
 struct Facts {
 	std::unordered_set<const void *> safe;   // BinExpr / AssignStmt / IncDecExpr whose `+ - *` result stays in int64
 	std::unordered_set<const void *> nonneg; // BinExpr / AssignStmt `%` `//` with a non-negative dividend and a positive divisor
@@ -58,6 +41,24 @@ struct Facts {
 struct Hooks {
 	std::function<bool(const std::string &name, size_t pos)> refParam; // a function / method of this name has a `@x` parameter at pos
 };
+
+#if defined(__SIZEOF_INT128__) // the intervals are exact 128-bit integers; without them (cl.exe) no fact is given and every check stays
+typedef __int128 W;
+static const W MINI = -((W)1 << 63), MAXI = ((W)1 << 63) - 1;
+static const W MAXLEN = (W)1 << 40; // no list or string holds more elements than this
+static const W CNT = ((W)1 << 61) + ((W)1 << 32); // counter bound
+struct Iv {
+	W lo = MINI, hi = MAXI;
+	bool empty() const { return lo > hi; }
+};
+inline Iv mk(W a, W b) { Iv r; r.lo = a; r.hi = b; return r; }
+inline Iv clip(Iv a) { if (a.lo < MINI) a.lo = MINI; if (a.hi > MAXI) a.hi = MAXI; if (a.lo > a.hi) { a.lo = MINI; a.hi = MAXI; } return a; }
+inline Iv hull(const Iv &a, const Iv &b) { return mk(a.lo < b.lo ? a.lo : b.lo, a.hi > b.hi ? a.hi : b.hi); }
+inline Iv meet(const Iv &a, const Iv &b) { Iv r = mk(a.lo > b.lo ? a.lo : b.lo, a.hi < b.hi ? a.hi : b.hi); return r.empty() ? a : r; } // an empty meet is dead code: keep the old value (sound)
+inline bool within(const Iv &a, const Iv &b) { return a.lo >= b.lo && a.hi <= b.hi; }
+inline bool fits(const Iv &a) { return a.lo >= MINI && a.hi <= MAXI; }
+inline W isqrt(W v) { if (v < 0) return -1; W r = 0; for (W b = (W)1 << 31; b; b >>= 1) if ((r + b) * (r + b) <= v) r += b; return r; }
+inline W fdivW(W a, W b) { W q = a / b; if ((a % b != 0) && ((a < 0) != (b < 0))) q--; return q; }
 
 struct Env {
 	std::map<std::string, Iv> v, len;
@@ -945,4 +946,8 @@ inline Facts analyze(const FuncStmt *self, const std::vector<ParamSpec> &params,
 	a.run(params, body, hasUserCall);
 	return f;
 }
+#else
+// shortcut: a ymm built by cl.exe emits every check (correct, slower native code); port W to a two-word integer to change that
+inline Facts analyze(const FuncStmt *, const std::vector<ParamSpec> &, const std::vector<Stmt *> &, const Hooks &, bool) { return Facts(); }
+#endif
 } // namespace rng
