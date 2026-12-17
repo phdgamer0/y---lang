@@ -475,3 +475,71 @@ Manifest (strict / native / failed): 2,465 / 2,224 / 185 -> 2,465 / 2,240 / 178 
 
 * **Unions of fixed-width kinds** (`uint8 | uint16`, `int32 | float32`, with or without `None`; `isFxUnion`): held as the VM's own value (`ys::V`, `K::RG`, like `T | bigint`). A store goes through the VM's own `enforceType` (`ys::enforce_spec(value, "uint8 | uint16", line, col)`; a plain number literal is passed as the plain number, because the checker types the literal as one member); `uint16(a)` of such a value, operators (`ys::binop`), `typeof` and printing are the VM's. Limit: the checker keeps no written order, so the spec lists integer kinds ascending, then floats (`float32 | int32` written float first stores an int as int32, the VM as float32). The checker accepts no `+` between the members (`uint8 + uint16`), only after a conversion. Test `fx_union` (output equals the VM), also ASan clean. No corpus row moved (the manifest is unchanged by it).
 * **`ymm -t` on a strict program the strict backend refuses** says so once, at the position of the strict reason (`this strict program (the strict native backend refuses it: magic method __to_int__)`), not once per fixed-width / bytes mention with the old-backend wording. Test: `tests/transpile/driver_paths.sh` ("strict refusal once").
+
+# Native speed 2 (`strict/speed2`, from `34caa651`)
+
+Goal: make the strict native backend's C++ faster against hand-written C++ without changing any output.
+
+## Measuring
+
+The programs of `tests/transpile/bench/strict` run 10 ms, so start-up is noise. `scripts/mk_long_bench.py` writes `tests/transpile/bench/strict/long/`: ten of them (method_calls, object_tree, linked_list, particles, state_machine,
+fib, collatz, matrix_nested, prime_sieve, string_list) scaled to about 0.1 to 1.3 s with the same hand-written C++ beside them (lists are capped at 1M elements, so prime_sieve repeats a 900k sieve 300 times).
+`YMM_BENCH_FLAGS` adds compiler flags to `scripts/strict_bench.py`. Best of 7 (long) and 15 (short) runs, `perf stat -e instructions:u`, before = the tree at `34caa651` with its own runtime header, after = this branch,
+same session. "ins" is the instruction ratio to the hand version.
+
+Long set (about 1 s):
+
+| program | hand C++ | before | after | before / hand | after / hand |
+|---|---|---|---|---|---|
+| collatz | 0.395s 1921Mi | 0.625s 5187Mi | 0.618s 5609Mi | 1.58x / 2.70x ins | 1.56x / 2.92x ins |
+| fib | 0.127s 2320Mi | 0.605s 7621Mi | 0.348s 5472Mi | 4.76x / 3.28x ins | 2.74x / 2.36x ins |
+| linked_list | 0.137s 710Mi | 0.243s 1556Mi | 0.236s 1520Mi | 1.77x / 2.19x ins | 1.72x / 2.14x ins |
+| matrix_nested | 0.193s 2012Mi | 1.254s 6238Mi | 0.429s 5765Mi | 6.50x / 3.10x ins | 2.22x / 2.87x ins |
+| method_calls | 0.657s 11205Mi | 0.867s 16805Mi | 0.848s 16005Mi | 1.32x / 1.50x ins | 1.29x / 1.43x ins |
+| object_tree | 0.572s 860Mi | 0.871s 1904Mi | 0.849s 1876Mi | 1.52x / 2.21x ins | 1.48x / 2.18x ins |
+| particles | 0.181s 3155Mi | 0.224s 3185Mi | 0.221s 3185Mi | 1.24x / 1.01x ins | 1.22x / 1.01x ins |
+| prime_sieve | 0.384s 3117Mi | 1.255s 12688Mi | 0.920s 9585Mi | 3.27x / 4.07x ins | 2.40x / 3.08x ins |
+| state_machine | 0.330s 6005Mi | 0.583s 11005Mi | 0.565s 10505Mi | 1.77x / 1.83x ins | 1.71x / 1.75x ins |
+| string_list | 0.107s 949Mi | 0.255s 2653Mi | 0.253s 2582Mi | 2.38x / 2.80x ins | 2.36x / 2.72x ins |
+
+Short set (the programs as they were; start-up is about 10 to 25% of these):
+
+| program | hand C++ | before | after | before / hand | after / hand |
+|---|---|---|---|---|---|
+| method_calls | 0.010s 47Mi | 0.011s 68Mi | 0.011s 65Mi | 1.10x / 1.45x ins | 1.10x / 1.38x ins |
+| object_tree | 0.028s 58Mi | 0.038s 114Mi | 0.038s 112Mi | 1.36x / 1.97x ins | 1.36x / 1.93x ins |
+| linked_list | 0.034s 205Mi | 0.057s 473Mi | 0.061s 454Mi | 1.68x / 2.31x ins | 1.79x / 2.21x ins |
+| particles | 0.009s 26Mi | 0.009s 26Mi | 0.009s 26Mi | 1.00x / 1.00x ins | 1.00x / 1.00x ins |
+| state_machine | 0.009s 17Mi | 0.009s 27Mi | 0.009s 26Mi | 1.00x / 1.59x ins | 1.00x / 1.53x ins |
+| fib | 0.020s 221Mi | 0.063s 691Mi | 0.039s 498Mi | 3.15x / 3.13x ins | 1.95x / 2.25x ins |
+| collatz | 0.043s 165Mi | 0.064s 437Mi | 0.064s 472Mi | 1.49x / 2.65x ins | 1.49x / 2.86x ins |
+| matrix_nested | 0.010s 33Mi | 0.024s 93Mi | 0.014s 86Mi | 2.40x / 2.82x ins | 1.40x / 2.61x ins |
+| prime_sieve | 0.010s 15Mi | 0.015s 47Mi | 0.012s 37Mi | 1.50x / 3.13x ins | 1.20x / 2.47x ins |
+| string_list | 0.020s 102Mi | 0.034s 270Mi | 0.034s 262Mi | 1.70x / 2.65x ins | 1.70x / 2.57x ins |
+
+## What the profile said, and what was done
+
+* **Run-once code was size-optimised (found by perf, not on the list; the largest gain).** `perf annotate` of matrix_nested showed `idivq` for `% 1000` although the divisor is a literal. GCC's `-fno-guess-branch-probability` removed it
+  (1.5 s to 0.6 s), and so did `__attribute__((hot))` on `f_main_0`: a function only `main` calls is "executed once" and its loops are optimised for size, so constant divisions stay divisions. Every emitted
+  function and method now carries `__attribute__((hot))`. matrix_nested 1.25 s to 0.43 s, fib 0.61 s to 0.35 s (before the int work), the rest within noise. No output changes: attributes only.
+* **Item 1, int arithmetic (done, small).** A typed int expression whose leaves are native ints (`+ - * % //`) is evaluated in 64 bits with one overflow flag (`ys::addo` and friends; `modo` / `fdivo` set the flag for a divisor
+  of 0 or -1); only when the flag is set does the generic `ys::I` code run, built from the same tree, so BigInt intermediates, the TypeError wording of the sink and the left-to-right order of errors are those of the VM. Leaves are
+  bound to temporaries left to right first, so a call in a later operand cannot change what an earlier operand read. Used by every store into a typed int (`conv`), by comparisons and `===` / `!==`, and by one int argument of a
+  call (when no other argument can raise). prime_sieve 1.30 s to 1.10 s, method_calls about 8%; collatz and state_machine gain nothing (their time is the unpredictable branch and the checked `count += 1`, which the VM's
+  semantics require), collatz even executes 8% more instructions for `3 * n + 1`. Test `speed2_int_fast`, `speed2_int_args` (overflow at the boundary, BigInt intermediates that come back, 2**63, the sink wording, order of two raising operands).
+* **List index, one compare.** `at` / `at_w` test `(unsigned)i < size` first and handle a negative index only on the other branch. prime_sieve executes 17% fewer instructions, time unchanged (it is bound by the checked loop and branch misses).
+* **Item 9 (part).** A loop variable over a list of strings / lists names the element instead of copying it when the body only reads (no call but a few built-ins, no method call, no store but to a plain name): string_list 0.297 s to 0.271 s.
+  Test `speed2_loop_ref` (body appends to, replaces in, or calls a function that changes the list it loops over: those keep the copy). `str` and list-of-list parameters were already `const &`; `list[int]` parameters are still copied by value (see below).
+* **Item 7 (nothing to do).** `gcOn` is set only when a class can form a cycle; no emitted benchmark contains `gc_poll`, `CReg` or `gc_tick`.
+* **Item 2, `ys::Frame` (not done).** Removing the frame of fib gives 0.37 s to 0.20 s, but only because GCC then unrolls the recursion; a recursive function needs the frame, and the leaf functions already use `leaf_check`.
+  Restoring a saved depth instead of `--depth` was measured: no change. No function of the set is non-recursive and non-leaf, so nothing to elide.
+* **Item 3, row hoist / bounds (not done).** Hand-edited experiment on matrix_nested: hoisting `a[i]` out of the k loop saves 8% of the instructions and no cycles; removing every bounds check saves 48% of the instructions and 12% of the cycles.
+  The 2.2x that remains is the `shared_ptr<vector>` rows and the checked `s += ...` (overflow and index checks the VM semantics require). A hoist must stay lazy (the first lookup raises where the original does, also for a loop that runs zero times).
+* **Item 4 (not done).** Skipping the exit teardown would save the 3M node deletes of linked_list (about 15% of its time) but has to know that no `FileStream` or other RAII object, thread or buffered output depends on the destructors running; not worth the risk here.
+* **Items 5, 6, 8 (not done).** Constructor double init is plain stores of zeros into zeroed memory (the compiler merges them); a move on last use needs liveness the emitter does not have; dropping the vptr is a layout change for 8 bytes of a 48-byte node.
+
+## For the owner
+
+* `list[int]` / `list[float]` / `list[bool]` parameters are passed by value, a copy per call (a recursive function over a list copies it at every level). Lists of strings or lists already use `const &` when the callee does not write them,
+  with the caller copying a global argument. The same rule would fit the scalar lists; not done here (no benchmark needs it, and it changes which calls copy).
+* `-fno-guess-branch-probability` helps matrix_nested but loses on method_calls and prime_sieve, so the hot attribute was used instead.
