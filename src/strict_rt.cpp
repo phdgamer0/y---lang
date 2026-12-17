@@ -139,6 +139,10 @@ void warn_plain(const char *type, const std::string &msg, int line, int col) {
 [[noreturn]] void raise_none_get(const char *name, int line, int col) { raise("AttributeError", std::string("Cannot read property '") + name + "' of None", line, col); }
 [[noreturn]] void raise_none_call(const char *name, int line, int col) { raise("AttributeError", std::string("None() has no method '") + name + "'", line, col); }
 [[noreturn]] void raise_none_set(int line, int col) { raise("AttributeError", "Cannot set property on non-object", line, col); }
+[[noreturn]] void raise_int_ovf(const char *op, i64 a, i64 b, int line, int col) {
+	std::string m = std::string(op) == "neg" ? "Integer overflow: -(" + std::to_string(a) + ") does not fit in 64 bits" : "Integer overflow: " + std::to_string(a) + " " + op + " " + std::to_string(b) + " does not fit in 64 bits";
+	raise("OverflowError", m + " (--int-overflow=raise)", line, col);
+}
 [[noreturn]] void raise_recursion() {
 	raise("RecursionError", "Maximum recursion depth exceeded (" + std::to_string(max_depth) + " nested calls). Check the base case of the recursive function.");
 }

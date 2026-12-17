@@ -109,6 +109,15 @@ else pass=$((pass + 1)); fi
 if ! $to "$ymm" closure_unmutated_ref.ymm >/dev/null 2>&1 </dev/null; then
 	echo "FAIL driver: the same program without --release should run"; fail=$((fail + 1))
 else pass=$((pass + 1)); fi
+# --int-overflow=raise|wrap: native code only (a plain int that leaves 64 bits raises OverflowError / wraps); needs a C++ compiler, so it is skipped without one
+if command -v g++ >/dev/null 2>&1; then
+	iot="$(mktemp -d)"
+	for mode in raise wrap; do
+		if $to "$ymm" --int-overflow=$mode -t "$here/int_overflow/int_overflow.ymm" -o "$iot/io_$mode" >/dev/null 2>&1 </dev/null && [ "$("$iot/io_$mode" 2>&1 </dev/null)" = "$(cat "$here/int_overflow/int_overflow.$mode.expected")" ]; then pass=$((pass + 1))
+		else echo "FAIL driver: --int-overflow=$mode output differs"; fail=$((fail + 1)); fi
+	done
+	rm -rf "$iot"
+fi
 # every error type and lint has a written explanation
 missing="$($to "$ymm" explain | grep -o "^  [EW][0-9]*" | while read -r code; do [ "$($to "$ymm" explain $code | wc -l)" -gt 5 ] || echo $code; done | tr '\n' ' ')"
 if [ -n "$missing" ]; then

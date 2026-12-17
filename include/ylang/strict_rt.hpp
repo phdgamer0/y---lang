@@ -339,6 +339,40 @@ inline I mod(I a, I b, int line, int col) {
 	}
 	return slow_bin(MOD, a, b, line, col);
 }
+// --int-overflow=raise|wrap (docs/longtail.md "Native speed 3b proofs"): plain ints in native 64-bit arithmetic, no BigInt. raise: OverflowError, wrap: two's complement.
+[[noreturn]] __attribute__((cold, noinline)) void raise_int_ovf(const char *op, i64 a, i64 b, int line, int col);
+inline i64 radd(i64 a, i64 b, int l, int c) { i64 r; if (__builtin_expect(__builtin_add_overflow(a, b, &r), 0)) raise_int_ovf("+", a, b, l, c); return r; }
+inline i64 rsub(i64 a, i64 b, int l, int c) { i64 r; if (__builtin_expect(__builtin_sub_overflow(a, b, &r), 0)) raise_int_ovf("-", a, b, l, c); return r; }
+inline i64 rmul(i64 a, i64 b, int l, int c) { i64 r; if (__builtin_expect(__builtin_mul_overflow(a, b, &r), 0)) raise_int_ovf("*", a, b, l, c); return r; }
+inline i64 rneg(i64 a, int l, int c) { if (__builtin_expect(a == INT64_MIN, 0)) raise_int_ovf("neg", a, 0, l, c); return -a; }
+inline i64 rfdiv(i64 a, i64 b, int l, int c) {
+	if (__builtin_expect(b == 0, 0)) raise_zero_div(l, c);
+	if (__builtin_expect(b == -1, 0)) { if (a == INT64_MIN) raise_int_ovf("//", a, b, l, c); return -a; }
+	i64 q = a / b, r = a - q * b;
+	return (r != 0 && ((r ^ b) < 0)) ? q - 1 : q;
+}
+inline i64 rmod(i64 a, i64 b, int l, int c) {
+	if (__builtin_expect(b == 0, 0)) raise_zero_mod(l, c);
+	if (__builtin_expect(b == -1, 0)) return 0;
+	i64 r = a % b;
+	return (r != 0 && ((r ^ b) < 0)) ? r + b : r;
+}
+inline i64 wadd(i64 a, i64 b) { return (i64)((uint64_t)a + (uint64_t)b); }
+inline i64 wsub(i64 a, i64 b) { return (i64)((uint64_t)a - (uint64_t)b); }
+inline i64 wmul(i64 a, i64 b) { return (i64)((uint64_t)a * (uint64_t)b); }
+inline i64 wneg(i64 a) { return (i64)(0 - (uint64_t)a); }
+inline i64 wfdiv(i64 a, i64 b, int l, int c) {
+	if (__builtin_expect(b == 0, 0)) raise_zero_div(l, c);
+	if (__builtin_expect(b == -1, 0)) return wneg(a);
+	i64 q = a / b, r = a - q * b;
+	return (r != 0 && ((r ^ b) < 0)) ? q - 1 : q;
+}
+inline i64 wmod(i64 a, i64 b, int l, int c) {
+	if (__builtin_expect(b == 0, 0)) raise_zero_mod(l, c);
+	if (__builtin_expect(b == -1, 0)) return 0;
+	i64 r = a % b;
+	return (r != 0 && ((r ^ b) < 0)) ? r + b : r;
+}
 inline I shl(I a, I b, int line, int col) {
 	i64 r;
 	if (__builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) == 0 && b.v >= 0 && b.v < 63 && !__builtin_mul_overflow(a.v, (i64)1 << b.v, &r), 1)) return I{r, nullptr};

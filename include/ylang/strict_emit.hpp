@@ -9,6 +9,7 @@
 // Input: the program after strictCheckAll accepted it (every Expr has `sty`). Returns true and fills `cpp` when the whole file is inside
 // the supported subset; otherwise returns false and describes the first construct outside it (`why`, with its position) so the
 // caller falls back to the old backend for the whole file.
+extern int gIntOverflow; // `--int-overflow=`: 0 bigint (the VM's rule), 1 raise OverflowError, 2 wrap, for `+ - * // %` and unary minus of plain ints
 extern bool gFxRelease; // `--release`: the generated program wraps fixed-width overflow instead of raising
 bool strictEmitCpp(const std::vector<Stmt *> &program, const std::string &scriptName, std::string &cpp, std::string &why);
 

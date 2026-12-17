@@ -16,6 +16,7 @@
 #include <set>
 #include <sstream>
 
+int gIntOverflow = 0;
 bool gFxRelease = false; // `--release`: fixed-width arithmetic wraps (YS_FX_RELEASE in the generated file)
 namespace {
 
@@ -3291,6 +3292,10 @@ public:
 	std::string atW(const std::string &base, const std::string &iv, const std::string &where, const void *ix) {
 		if (proofsOn && rf.inb.count(ix)) return "ys::atu(" + base + ", " + iv + ")";
 		return "ys::at_w(" + base + ", " + iv + ", " + where + ")";
+	}
+	// --int-overflow=raise|wrap: both operands are plain native ints (a `bigint` or an operand that can already be a BigInt keeps the generic path)
+	bool intModeOn(const Em &L, const Em &R, TypeP lt, TypeP rt) {
+		return gIntOverflow && L.k == K::I && R.k == K::I && !L.big && !R.big && lt && rt && lt->k == TK::Int && rt->k == TK::Int;
 	}
 	bool slotMode = false; // S24: emitting the `__slot` variant of a function that returns an element reference
 	void emitFunc(FnInfo &fi) {
@@ -6696,6 +6701,7 @@ Em Emitter::binExpr(BinExpr *b) {
 			if (kindOf(b->sty) == K::I) return Em{"ys::num_I(" + r.c + ")", K::I, true};
 			return r;
 		}
+		if (gIntOverflow && v.k == K::I && !v.big && b->sty && b->sty->k == TK::Int) return Em{std::string(gIntOverflow == 1 ? "ys::rneg(" : "ys::wneg(") + v.c + (gIntOverflow == 1 ? ", " + std::to_string(b->line) + ", " + std::to_string(b->col) : std::string()) + ")", K::I};
 		if (v.k == K::I || v.k == K::B) return Em{"ys::neg(" + asIntLike(v) + ")", K::I, true};
 		if (v.k == K::F) return Em{"ys::fneg(" + v.c + ")", K::F};
 		unsup("unary minus on this type", b->line, b->col);
@@ -7123,6 +7129,10 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 				return "(" + asDouble(la) + o + asDouble(ra) + ")";
 			}), K::F};
 		} else {
+			if (intModeOn(L, R, lt, rt)) { // --int-overflow=raise|wrap: native 64-bit arithmetic, no bigint
+				std::string nm = std::string(gIntOverflow == 1 ? "ys::r" : "ys::w") + (op == TokenType::PLUS ? "add" : op == TokenType::MINUS ? "sub" : "mul");
+				return Em{seq(L.c, "long long", R.c, "long long", [&](std::string a, std::string c) { return nm + "(" + a + ", " + c + (gIntOverflow == 1 ? ", " + where : std::string()) + ")"; }), K::I};
+			}
 			const char *f = op == TokenType::PLUS ? "ys::add" : op == TokenType::MINUS ? "ys::sub" : "ys::mul";
 			Em r{seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string c) {
 				Em la{a, L.k, L.big}, ra{c, R.k, R.big};
@@ -7150,6 +7160,10 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 				Em la{a, L.k, L.big}, ra{c, R.k, R.big};
 				return "ys::ffloor(" + asDouble(la) + ", " + asDouble(ra) + ", " + where + ")";
 			}), K::I, true};
+		}
+		if (intModeOn(L, R, lt, rt)) {
+			std::string nm = std::string(gIntOverflow == 1 ? "ys::r" : "ys::w") + (isDiv ? "fdiv" : "mod");
+			return Em{seq(L.c, "long long", R.c, "long long", [&](std::string a, std::string c) { return nm + "(" + a + ", " + c + ", " + where + ")"; }), K::I};
 		}
 		Em r{seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string c) {
 			Em la{a, L.k, L.big}, ra{c, R.k, R.big};

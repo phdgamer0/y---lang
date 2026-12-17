@@ -1,0 +1,24 @@
+#mode=strict
+define function f(a: int, b: int) -> None: {
+   try: { println(a + b) } catch Error as e do: { println("raised", e.message) }
+   try: { println(a - b) } catch Error as e do: { println("raised", e.message) }
+   try: { println(a * b) } catch Error as e do: { println("raised", e.message) }
+   try: { println(-a) } catch Error as e do: { println("raised", e.message) }
+   try: { println(a // b, a % b) } catch Error as e do: { println("raised", e.message) }
+   let c := a
+   try: {
+      c += b
+      println(c)
+   } catch Error as e do: { println("raised", e.message) }
+}
+define function main() -> None: {
+   let big: int = 9223372036854775807
+   let lo: int = -big - 1
+   f(big, 1)
+   f(lo, 1)
+   f(lo, -1)
+   f(5, 3)
+   f(3037000500, 3037000500)
+   let w: bigint = 9223372036854775807
+   println(w + 1)
+}
