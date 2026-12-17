@@ -40,4 +40,7 @@ define function main() -> None: {
    for row in grid do: { alias[0][1] = 7
       println(row) }
    println(grid)
+   ~ an inner reference loop writes through the outer element
+   for row in grid do: { for @cell in row do: { cell = 0 } }
+   println(grid)
 }

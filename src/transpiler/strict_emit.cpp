@@ -7161,7 +7161,8 @@ bool readOnlyBody(const std::vector<Stmt *> &body) {
 	Emitter::visitStmts(body, [&](Stmt *s) {
 		switch (s->type) {
 		case StmtType::ASSIGN: if (static_cast<AssignStmt *>(s)->target->type != ExprType::VAR) ok = false; break;
-		case StmtType::EXPR: case StmtType::IF: case StmtType::LET: case StmtType::WHILE: case StmtType::BREAK: case StmtType::CONTINUE: case StmtType::FOR_EACH: case StmtType::FOR: break;
+		case StmtType::FOR_EACH: for (bool r : static_cast<ForEachStmt *>(s)->isRef) if (r) ok = false; break; // a `for @v` loop writes the list through v
+		case StmtType::EXPR: case StmtType::IF: case StmtType::LET: case StmtType::WHILE: case StmtType::BREAK: case StmtType::CONTINUE: case StmtType::FOR: break;
 		default: ok = false; break;
 		}
 	}, [&](Expr *x) {
