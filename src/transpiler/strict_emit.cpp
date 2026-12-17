@@ -5682,7 +5682,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		calc += "long long " + fa + " = " + ftFast(*f->a) + "; long long " + fb + " = " + ftFast(*f->b) + "; ";
 		const char *bi = f->op == '+' ? "__builtin_add_overflow" : f->op == '-' ? "__builtin_sub_overflow" : "__builtin_mul_overflow";
 		const char *opn = f->op == '+' ? "ys::ADD" : f->op == '-' ? "ys::SUB" : "ys::MUL";
-		std::string tail = "({ long long " + r + "; if (__builtin_expect(" + bi + "(" + fa + ", " + fb + ", &" + r + "), 0)) ys::ovf_bin(" + opn + ", " + fa + ", " + fb + ", " + args + "); " + r + "; })";
+		std::string tail = "({ long long " + r + "; if (__builtin_expect(" + bi + "(" + fa + ", " + fb + ", &" + r + "), 0)) ys::ovf_bin2(" + opn + ", " + fa + ", " + fb + ", ({ static const ys::OvfSite _st{" + args + "}; &_st; })); " + r + "; })";
 		if (!inner) return "({ " + pre + calc + tail + "; })";
 		return "({ " + pre + calc + "__builtin_expect(_ovf, 0) ? " + cold(gen()) + " : (" + tail + "); })";
 	}

@@ -1233,5 +1233,6 @@ void *refill(size_t c) { // a 64 KiB block cut into chunks of c * 8 bytes, chain
 }
 } }
 namespace ys {
+void ovf_bin2(int op, i64 a, i64 b, const OvfSite *s) { ovf_bin(op, a, b, s->sink, s->name, s->line, s->col); }
 void ovf_bin(int op, i64 a, i64 b, int sink, const char *name, int line, int col) { raise_big(slow_bin(op, mk(a), mk(b), 0, 0).b, sink, name, line, col); }
 }

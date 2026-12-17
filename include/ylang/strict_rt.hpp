@@ -243,6 +243,8 @@ inline void drop(I x) { if (x.b) big_free(x.b); } // evaluated and thrown away
 enum Sink { S_LOCKED, S_TYPED, S_PARAM, S_RETURN, S_ELEM, S_INDEX, S_RANGE, S_FIELD, S_OTYPED, S_OPARAM, S_ORETURN, S_OFIELD, S_DVALS, S_DVALI, S_LOCKREF, S_SKIP }; // S_DVAL*: a value stored in a dict with str / int keys; S_O*: the target is `int | None`
 [[noreturn]] __attribute__((cold)) void raise_big(Big *box, int sink, const char *name, int line, int col);
 [[noreturn]] __attribute__((cold)) void ovf_bin(int op, i64 a, i64 b, int sink, const char *name, int line, int col); // `a op b` overflowed 64 bits into a typed int: the VM's TypeError
+struct OvfSite { int sink; const char *name; int line, col; }; // where an overflow into a typed place is reported: one static record per site, so the cold call takes three arguments
+[[noreturn]] __attribute__((cold)) void ovf_bin2(int op, i64 a, i64 b, const OvfSite *s);
 // an inferred (`:=`) int variable that holds an I: the VM refuses a BigInt only while the variable holds a small int
 inline void assign_locked(I &var, I nv, int line, int col) {
 	if (var.b == nullptr) {
