@@ -3246,6 +3246,7 @@ public:
 	// speed 3b: value-range facts (strict_range.hpp), accumulated over the functions emitted so far (the nodes are unique to their function)
 	rng::Facts rf;
 	bool proofsOn = std::getenv("YS_NO_PROOFS") == nullptr;
+	std::map<const void *, std::string> verFlags; // B8: accesses a counted loop proved inside the list once, before the loop: IndexExpr -> the name of its flag
 	std::map<const FuncStmt *, std::pair<int, long long>> recInfo; // B4: functions whose depth is bounded by a decreasing int parameter: (parameter, lowest value at a self call)
 	std::map<std::string, std::set<size_t>> refPosMap;
 	bool refPosBuilt = false;
@@ -3283,14 +3284,19 @@ public:
 		for (auto *p : nf.safe) rf.safe.insert(p);
 		for (auto *p : nf.nonneg) rf.nonneg.insert(p);
 		for (auto *p : nf.inb) rf.inb.insert(p);
+		for (auto &kv : nf.cand) rf.cand[kv.first] = kv.second;
 	}
 	// a list access the range analysis proved inside the list: no bounds check (ys::atu), else the checked one
 	std::string atR(const std::string &base, const std::string &iv, const std::string &where, const void *ix, bool bigIdx) {
 		if (proofsOn && !bigIdx && rf.inb.count(ix)) return "ys::atu(" + base + ", " + iv + ")";
+		auto vf = verFlags.find(ix);
+		if (proofsOn && !bigIdx && vf != verFlags.end()) return "(" + vf->second + " ? ys::atu(" + base + ", " + iv + ") : ys::at(" + base + ", " + iv + ", " + where + "))";
 		return "ys::at(" + base + ", " + iv + ", " + where + ")";
 	}
 	std::string atW(const std::string &base, const std::string &iv, const std::string &where, const void *ix) {
 		if (proofsOn && rf.inb.count(ix)) return "ys::atu(" + base + ", " + iv + ")";
+		auto vf = verFlags.find(ix);
+		if (proofsOn && vf != verFlags.end()) return "(" + vf->second + " ? ys::atu(" + base + ", " + iv + ") : ys::at_w(" + base + ", " + iv + ", " + where + "))";
 		return "ys::at_w(" + base + ", " + iv + ", " + where + ")";
 	}
 	// --int-overflow=raise|wrap: both operands are plain native ints (a `bigint` or an operand that can already be a BigInt keeps the generic path)
@@ -8024,6 +8030,35 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 		auto *sn = st && st->type == ExprType::NUMBER ? static_cast<NumberExpr *>(st) : nullptr;
 		if (!st || (sn && !sn->isFloat && sn->val > 0)) cond = ii + cmpPos + ib;
 		else cond = "(" + is + " > 0 ? " + ii + cmpPos + ib + " : " + ii + cmpNeg + ib + ")";
+		std::vector<const void *> versioned; // B8: lists indexed by the loop variable itself, proved against the bounds once
+		bool shadowed = false; // `skip` moves the variable by hand; an inner binding of the same name is another variable
+		visitStmts(f->body, [&](Stmt *b) {
+			if (b->type == StmtType::SKIP) shadowed = true;
+			if (b->type == StmtType::LET && static_cast<LetStmt *>(b)->name == name) shadowed = true;
+			if (b->type == StmtType::MULTI_LET) for (auto &n : static_cast<MultiLetStmt *>(b)->names) if (n == name) shadowed = true;
+			if (b->type == StmtType::FOR_EACH) for (auto &n : static_cast<ForEachStmt *>(b)->loopVars) if (n == name) shadowed = true;
+			if (b->type == StmtType::TRY) for (auto &c : static_cast<TryStmt *>(b)->catches) if (c.binding == name) shadowed = true;
+			if (b->type == StmtType::FUNC) shadowed = true;
+		}, [&](Expr *x) { if (x->type == ExprType::LAMBDA || x->type == ExprType::COMPREHENSION) shadowed = true; });
+		if (proofsOn && !st && !inclusive && !shadowed && !reassigns(f->body, name)) {
+			std::map<std::string, std::string> flagOf;
+			visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) {
+				auto it = rf.cand.find(x);
+				if (x->type != ExprType::INDEX || it == rf.cand.end() || it->second.second != name) return;
+				const std::string &ln = it->second.first;
+				if (!flagOf.count(ln)) {
+					VarInfo *lv = find(ln);
+					if (!lv || lv->boxed || lv->dyn || lv->viaRef || lv->refElem || lv->borrowed || lv->eref || lv->isAlias || lv->cpp.empty() || !(lv->k == K::LI || lv->k == K::LF || lv->k == K::LB)) { flagOf[ln] = ""; return; }
+					std::string fl = tmp();
+					out += I + "    const bool " + fl + " = " + ia + " >= 0 && " + ib + " <= (long long)" + lv->cpp + ".size();\n";
+					flagOf[ln] = fl;
+				}
+				if (flagOf[ln].empty()) return;
+				verFlags[x] = flagOf[ln];
+				versioned.push_back(x);
+			});
+		}
+		if (proofsOn) out += I + "    #pragma GCC unroll 4\n"; // 3b: measured -10..-27% instructions on counted loops with a small body, never a loss (docs/longtail.md)
 		out += I + "    for (long long " + ii + " = " + ia + "; " + cond + "; " + ii + " += " + is + ") {\n";
 		push();
 		VarInfo &vi = declare(name, K::I, true, f->line, f->col);
@@ -8037,6 +8072,7 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 		loops.push_back({ii + " += " + is + " * ", false, "", ii + ", " + ia + ", " + is});
 		bodyOf(f, out, d + 2);
 		loops.pop_back();
+		for (const void *x : versioned) verFlags.erase(x);
 		pop();
 		out += I + "    }\n" + I + "}\n";
 		return;

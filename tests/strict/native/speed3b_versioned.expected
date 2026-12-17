@@ -1,0 +1,190 @@
+warning[W0044 never-changed]: 'a' is never changed
+ --> speed3b_versioned.Y:3:21
+  |
+3 | define function dot(a: list[int], b: list[int]) -> int: {
+  |                     ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+3 ~ define function dot(const a: list[int], b: list[int]) -> int: {
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> speed3b_versioned.Y:3:35
+  |
+3 | define function dot(a: list[int], b: list[int]) -> int: {
+  |                                   ^ only read
+  = help: write `const b` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const b`
+3 ~ define function dot(a: list[int], const b: list[int]) -> int: {
+
+warning[W0044 never-changed]: 'i' is never changed
+ --> speed3b_versioned.Y:5:8
+  |
+5 |    for i in range(0, length(a)) do: {
+  |        ^ only read
+  = help: write `for const i in ...`
+  = suggestion: make it const: `for const`
+5 ~    for const i in range(0, length(a)) do: {
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> speed3b_versioned.Y:11:27
+   |
+11 | define function copy_into(n: int, src: list[int]) -> list[int]: {
+   |                           ^ only read
+   = help: write `const n` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const n`
+11 ~ define function copy_into(const n: int, src: list[int]) -> list[int]: {
+
+warning[W0044 never-changed]: 'src' is never changed
+  --> speed3b_versioned.Y:11:35
+   |
+11 | define function copy_into(n: int, src: list[int]) -> list[int]: {
+   |                                   ^^^ only read
+   = help: write `const src` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const src`
+11 ~ define function copy_into(n: int, const src: list[int]) -> list[int]: {
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> speed3b_versioned.Y:13:8
+   |
+13 |    for i in 0..n do: { out[i] = src[i] + 1 }
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+13 ~    for const i in 0..n do: { out[i] = src[i] + 1 }
+
+warning[W0044 never-changed]: 'xs' is never changed
+  --> speed3b_versioned.Y:16:26
+   |
+16 | define function negstart(xs: list[int]) -> None: {
+   |                          ^^ only read
+   = help: write `const xs` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const xs`
+16 ~ define function negstart(const xs: list[int]) -> None: {
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> speed3b_versioned.Y:18:8
+   |
+18 |    for i in range(-2, 3) do: { t += xs[i] }
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+18 ~    for const i in range(-2, 3) do: { t += xs[i] }
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> speed3b_versioned.Y:21:22
+   |
+21 | define function bump(n: int, xs: list[int]) -> None: {
+   |                      ^ only read
+   = help: write `const n` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const n`
+21 ~ define function bump(const n: int, xs: list[int]) -> None: {
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> speed3b_versioned.Y:22:8
+   |
+22 |    for i in 0..n do: {
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+22 ~    for const i in 0..n do: {
+
+warning[W0044 never-changed]: 'xs' is never changed
+  --> speed3b_versioned.Y:28:24
+   |
+28 | define function shadow(xs: list[int], ys: list[int]) -> None: {
+   |                        ^^ only read
+   = help: write `const xs` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const xs`
+28 ~ define function shadow(const xs: list[int], ys: list[int]) -> None: {
+
+warning[W0044 never-changed]: 'ys' is never changed
+  --> speed3b_versioned.Y:28:39
+   |
+28 | define function shadow(xs: list[int], ys: list[int]) -> None: {
+   |                                       ^^ only read
+   = help: write `const ys` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const ys`
+28 ~ define function shadow(xs: list[int], const ys: list[int]) -> None: {
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> speed3b_versioned.Y:30:8
+   |
+30 |    for i in 0..2 do: {
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+30 ~    for const i in 0..2 do: {
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> speed3b_versioned.Y:32:11
+   |
+32 |       for i in 0..3 do: { t += ys[i] }
+   |           ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+32 ~       for const i in 0..3 do: { t += ys[i] }
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> speed3b_versioned.Y:38:8
+   |
+38 |    for i in 0..3 do: {
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+38 ~    for const i in 0..3 do: {
+
+warning[W0044 never-changed]: 'xs' is never changed
+  --> speed3b_versioned.Y:44:23
+   |
+44 | define function empty(xs: list[int], n: int) -> None: {
+   |                       ^^ only read
+   = help: write `const xs` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const xs`
+44 ~ define function empty(const xs: list[int], n: int) -> None: {
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> speed3b_versioned.Y:44:38
+   |
+44 | define function empty(xs: list[int], n: int) -> None: {
+   |                                      ^ only read
+   = help: write `const n` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const n`
+44 ~ define function empty(xs: list[int], const n: int) -> None: {
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> speed3b_versioned.Y:46:8
+   |
+46 |    for i in 0..n do: { t += xs[i] }
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+46 ~    for const i in 0..n do: { t += xs[i] }
+
+warning: speed3b_versioned.Y (18 warnings)
+turn 0
+turn 1
+turn 2
+32
+turn 0
+turn 1
+turn 2
+32
+turn 0
+turn 1
+turn 2
+raised List index out of range
+0
+[2, 3, 4]
+raised List index out of range
+[]
+15
+raised List index out of range
+[22, 24, 26]
+raised List index out of range
+27
+raised List index out of range
+6 4
+raised List index out of range
+0
+Program finished successfully in X seconds with code 0
+rc=0

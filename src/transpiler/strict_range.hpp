@@ -18,6 +18,7 @@
 #include <map>
 #include <set>
 #include <string>
+#include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
@@ -43,6 +44,9 @@ struct Facts {
 	std::unordered_set<const void *> safe;   // BinExpr / AssignStmt / IncDecExpr whose `+ - *` result stays in int64
 	std::unordered_set<const void *> nonneg; // BinExpr / AssignStmt `%` `//` with a non-negative dividend and a positive divisor
 	std::unordered_set<const void *> inb;    // IndexExpr into a list with an index inside it
+	// B8: `xs[i]` (xs a local list or by-value parameter nothing can resize, i a plain int variable) not proven here: IndexExpr -> (list name, index variable);
+	// the emitter proves it once before a counted loop over i (0 <= start, end <= size) and runs the loop unchecked
+	std::unordered_map<const void *, std::pair<std::string, std::string>> cand;
 	// B4: every self call passes `p - k` (k >= 1) for the parameter number recParam, p is never assigned, and at every call p >= recLo:
 	// the depth below an entry with p = p0 is at most p0 - recLo + 1 frames
 	bool recOk = false;
@@ -87,6 +91,7 @@ private:
 	std::set<std::string> bad;          // names that are never tracked
 	std::set<std::string> unstableList; // names used in a way that could change a list's length (or alias it)
 	std::set<std::string> counters;     // C2
+	std::set<std::string> localLists;   // list names declared exactly once in the function (a `let` or a parameter): no global of that name is meant
 	std::map<std::string, Iv> consts;   // names set once to a constant and never changed
 	bool userCalls = false;
 	bool record = false;
@@ -253,7 +258,7 @@ private:
 		}
 	}
 	void scan(const std::vector<Stmt *> &body, const std::vector<ParamSpec> &params) {
-		std::map<std::string, int> decls;
+		std::map<std::string, int> decls, listDecls;
 		std::map<std::string, std::vector<Mod>> mods;
 		std::set<std::string> otherMod;
 		for (const ParamSpec &p : params) if (p.mode == CopyMode::REF || p.isVariadic || p.isKwargs) { bad.insert(p.name); unstableList.insert(p.name); }
@@ -307,6 +312,7 @@ private:
 					auto *l = static_cast<LetStmt *>(s);
 					if (l->value && l->value->type == ExprType::OWNERSHIP) killName(l->name);
 					decls[l->name]++;
+					if (l->sty && l->sty->k == TK::List) listDecls[l->name]++;
 					if (isIntT(l->sty)) mods[l->name].push_back(Mod{true, l->value, false});
 					else otherMod.insert(l->name);
 					expr(l->value, nullptr);
@@ -382,6 +388,8 @@ private:
 		};
 		stmts(body);
 		auto isParam = [&](const std::string &n) { for (const ParamSpec &p : params) if (p.name == n) return true; return false; };
+		for (auto &kv : listDecls) if (kv.second == 1 && decls[kv.first] == 1 && !isParam(kv.first)) localLists.insert(kv.first);
+		for (const ParamSpec &p : params) if (p.sty && p.sty->k == TK::List && !decls.count(p.name)) localLists.insert(p.name);
 		for (auto &kv : mods) { // constants: declared once, never changed, initialised by a constant
 			const std::string &n = kv.first;
 			if (bad.count(n) || otherMod.count(n) || decls[n] != 1 || kv.second.size() != 1 || !kv.second[0].reset || isParam(n)) continue;
@@ -495,6 +503,7 @@ private:
 					if (!ok && ix->index->type == ExprType::VAR) { auto b = e.below.find(static_cast<VarExpr *>(ix->index)->name); if (b != e.below.end() && b->second == ln) ok = true; }
 				}
 				if (ok && record) F.inb.insert(ix);
+				if (!ok && record && stable(ln) && localLists.count(ln) && ix->index->type == ExprType::VAR) F.cand[ix] = {ln, static_cast<VarExpr *>(ix->index)->name};
 			}
 			return Iv();
 		}
