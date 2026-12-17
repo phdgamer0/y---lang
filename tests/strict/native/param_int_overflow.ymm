@@ -1,0 +1,16 @@
+#mode=strict
+define function f(n: int) -> int: {
+   n = n * 4611686018427387904
+   return n
+}
+define function g(n: int) -> int: {
+   n *= 4611686018427387904
+   return n
+}
+define function main() -> None: {
+   println(f(1))
+   try: { println(f(100)) } catch TypeError as e do: { println(e.message) }
+   try: { println(g(100)) } catch TypeError as e do: { println(e.message) }
+   let x: int = 100
+   try: { x = x * 4611686018427387904 } catch TypeError as e do: { println(e.message) }
+}

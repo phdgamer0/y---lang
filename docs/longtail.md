@@ -812,3 +812,14 @@ Native strict code only (`--emit-cpp`, `-t`; the VM and the old backend ignore i
 * The counter rule leans on "2**58 increments is years". If you want it stricter, shrink the 8 and 2**32 in `strict_range.hpp` (`cx` users) and the bound `CNT`.
 * `--int-overflow=raise` message wording is mine; say if it should read like the fixed-width one.
 * Unrolling is on for every counted loop (4x); `YS_NO_PROOFS=1` turns it off.
+
+## Native list order (branch `strict/listorder`, from `b4471cd5`, 2026-12-18)
+
+* Rule (2026-12-14): a list's elements die first to last. libstdc++'s `std::vector` does that, libc++ (macOS) destroys back to front, so `r14_destruct_list_order` failed there.
+* A native `list[Class]` is now `ys::Lst<ys::op<C_X>>` (`include/ylang/strict_rt.hpp`): a `std::vector` whose destructor, `clear()` and move assignment first reset the elements in order. Lists of int, float, bool, str and fixed-width numbers (no observable destructor) stay plain `std::vector`: the generated C++ and the instruction count are unchanged (`particles`, the only long bench with an object list: 3155348272 vs 3155347878 instructions).
+* Helpers that take `const T &` for any T (`feq`, `deq`, `deep`, `vof`) would beat the vector overloads on an exact match, so `Lst` has one-line forwarders at the end of the header. A new generic helper with a vector overload needs the same.
+* `OrdTable` (dict/set, native and VM) got a destructor that resets the entries in insertion order. Native dict values are scalars or cells of scalars, so it is not observable there.
+* Tuples: native tuples hold only scalars and tuples (no destructors); a tuple with a list or object is a VM `ys::V` (VM order). Nothing to change.
+* `list[list[Res]]` is not native yet, so no `G` cell list can hold an object.
+* Not tested on real libc++ (no libc++ here): the order comes from an explicit loop, not from the standard library.
+* By-value `int` parameter, a store that leaves 64 bits: native now says "Cannot change type of locked variable (...)" like the VM (`param_int_overflow`).
