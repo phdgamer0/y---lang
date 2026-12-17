@@ -249,7 +249,7 @@ std::string cppT(TypeP t) {
 		return r + ")>";
 	}
 	case K::O: return t && t->k == TK::Class && t->name == "object" ? "ys::op<ys::Obj>" : "ys::op<C_" + classOfType(t)->name + ">"; // `object()`: any instance, held as the common base handle
-	case K::LO: return "std::vector<ys::op<C_" + classOfType(t->args[0])->name + ">>";
+	case K::LO: return "ys::Lst<ys::op<C_" + classOfType(t->args[0])->name + ">>";
 	case K::I: return bigT(t) ? "ys::Num" : "long long"; // a bigint element of a list is held as ys::Num (an I with a copy, never a float)
 	case K::F: return "double";
 	case K::B: return "bool";
@@ -257,7 +257,7 @@ std::string cppT(TypeP t) {
 	case K::LI: return "std::vector<long long>";
 	case K::LF: return "std::vector<double>";
 	case K::LB: return "std::vector<ys::B8>";
-	case K::G: return "std::vector<ys::Cp<" + cppT(t->args[0]) + ">>";
+	case K::G: { std::string in = cppT(t->args[0]); return std::string(in.find("ys::op<") != std::string::npos || in.find("ys::Lst<") != std::string::npos ? "ys::Lst<" : "std::vector<") + "ys::Cp<" + in + ">>"; } // cells that can hold an object: ordered destruction
 	default: return "?";
 	}
 }
