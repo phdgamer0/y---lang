@@ -813,3 +813,87 @@ Fetched and read this round: Rust nomicon `Arc` clone and drop pages (quoted abo
 8. **`TaskFailedError` fallback** when an error's fields cannot cross a task boundary (original class lost). Recommendation: yes; the alternative is to reject such error classes at `throw` time inside tasks, which is much more invasive.
 
 Owner answers to 12.10 (2026-12-17): cleanup grace 5 s then sticky cancel (configurable budget); scope exit always raises `AggregateError`, explicit `join()` raises the task's own error; shared frozen graphs may not contain `__destruct__` types or cycles in v1 (TransferError, relax later); multi-worker VM is opt-in with a 10% gate (native keeps 1%); deterministic mode switches at each sync operation with probability 1/4 and takes a seed range; `Task.each` freeze-copies mutable non-scalar items; a failed detached task's handling is CONFIGURABLE (e.g. `--detached-errors=print|exit|ignore`, default `print` to stderr with the exit code unchanged - default to confirm); an error whose fields cannot cross becomes `TaskFailedError` (class name, message, line). Still design only.
+
+Owner 2026-12-17 (later): detached-task failure default confirmed as `print` (stderr, exit code unchanged), `--detached-errors=print|exit|ignore`.
+
+## 13. Review round 3 (2026-12-17): runtime-owned values, hidden mutation, large frames
+
+An external review of sections 11-12 accepted the language model and named five runtime gaps. All five are real. This section answers them and adds what a check of the VM headers found beyond them. Later sections supersede earlier ones; nothing here is implemented.
+
+Verified locally for this section (`include/ylang/objects.hpp`): `StringObject` (line 232) has no hash cache (fields `value`, `literal` only), so the review's string example does not race today; but the rule below still covers it, because a later cache would. Lazy state that *does* exist, beyond the `FunctionObject` fields 12.2 already listed:
+- `Chunk::globalCache` (line 1766, the `OP_GET_VAR` resolution of each name constant) and `Chunk::attrCache` (line 1780, the per-site `OP_GET_PROPERTY` / `OP_SET_PROPERTY` / `OP_INVOKE` inline caches, valid while `epoch == g_classEpoch`). Chunks are code: every task that calls a function runs the same chunk, so two VM workers fill the same slots. This is the largest hidden-mutation site, larger than the function caches.
+- `g_classEpoch` and `Env` shape counters (line 1134): process-wide counters bumped when classes or environments change.
+- `ClassObject::copyState` / `destructState` (lines 630, 640): `-1` until the first binding or instance, then cached.
+- `OverloadObject::signatureCache` (line 378): filled on call.
+- `FunctionObject::cache` / `singleArgCache` (lines 1377-1378) are the memo tables of cached functions (`isCached`), not only a speed cache: their content is visible behaviour (a memoised function returns the stored value).
+
+Native strict code has no such caches (the emitter resolves names and members at compile time), so all of 13.2 concerns the VM and the runtime library, not emitted C++.
+
+### 13.1 Runtime-owned values: ownership domains (review point 1)
+
+Every heap value belongs to exactly one **domain** at a time. A domain is a list of objects with one owner that may walk it:
+
+| domain | owner, who may walk it | enters | leaves |
+|---|---|---|---|
+| task | the task (the worker running it, at its safe points) | allocation in the task; a received value relinked by the transfer walk | sent, returned, or frozen |
+| channel buffer | the channel (under its lock) | `send` moves the walked graph here | `recv` relinks it into the receiver's task domain |
+| task result | the task record (under its lock) | the completion sequence (12.6 step 2) moves the result here | the record dies (last handle and all joiners gone) |
+| thread hand-off | the `Thread.start` record | `Thread.start` | the thread's own domain takes it at entry |
+| frozen | nobody walks it; freed by count only | freeze | the last count drops |
+
+Rules:
+1. **A domain is walked only by its owner**, and only while no other domain can touch its objects. Task domains: at the task's safe points. Buffer and result domains: never by the task collector; they hold the roots of their graphs, so nothing in them is garbage while they live.
+2. **A domain that dies with objects in it collects them itself**: a channel destroyed with values still buffered, or a task record whose result was never joined, runs the cycle collector over its own list (single-threaded: the last holder is the only thread left touching it), then frees. This is what stops a cyclic graph parked in a buffer from leaking.
+3. **Transfer is a domain move, not a scan**: the transfer walk (10.0 R2) already visits every node; it unlinks each node from the source list and links it into the destination list in the same pass. A node is in exactly one list before, during (the walk holds both locks in a fixed order: source domain then destination) and after.
+4. **The collector refuses foreign nodes**: in debug and `--deterministic` builds each node records its domain id; a task collection that meets a node of another domain aborts with an internal error (a test hook, 13.6 test 1).
+
+Native strict uses the same table: `ys::CReg` registrations move between per-task lists the same way, and a channel or record holding a cyclic class keeps its own registration list.
+
+### 13.2 No hidden mutation through frozen or shared code (review points 1 and 3)
+
+**Rule B8, restated for implementation level:** every object reachable from a frozen graph, a zero-copy loan (12.5), or code that several workers run, must be safe for concurrent reads at the implementation level. A lazy field that a read may write is either (a) filled at freeze time and never written after, (b) per worker, or (c) disabled for shared objects. Language-level immutability is not enough.
+
+Applied:
+1. **Frozen functions use no mutable call cache (review option 1, v1).** A frozen function's `isCtor` / `plainCall` are computed at freeze (they depend only on the function, not on arguments), and its call caches are bypassed. A **memoised** function (`isCached`) cannot be frozen: its table is behaviour, not a cache, so sharing it would make results depend on scheduling. It is a `TransferError` ("a cached function keeps a table of results; share a plain function, or give each task its own copy"). Relax later with a locked or per-task table if a program needs it.
+2. **Chunk inline caches (`globalCache`, `attrCache`) become per worker** in the multi-worker VM: an array of cache vectors indexed by worker id (12 workers x the current size; slots are small). Single-worker VM (the default, 12.2) keeps one copy, unchanged. Alternative rejected for v1: atomically published immutable slots (correct but slower on the miss path and harder to test). Option (c), disabling them under multi-worker, would cost the VM most of its property-access speed.
+3. **`g_classEpoch` and `Env` shape counters**: classes and module environments are frozen before the first `spawn` in a multi-worker VM (definitions run at start-up; a class defined inside a task is local to that task and may not be sent). The counters then never change while workers run, so their reads need no barrier. A program that defines or changes a class after workers started gets the change only in its own task (it is a new class value, never shared).
+4. **`ClassObject::copyState` / `destructState`**: computed at freeze (rule (a)); they depend only on the class.
+5. **`OverloadObject::signatureCache`**: per worker like the chunk caches, or filled at freeze for frozen overload sets.
+6. **Strings and bytes** (review point 3): `StringObject` has no lazy field today, so 12.5's zero-copy path for `list[str]` stands. B8 now forbids adding a lazy field to `StringObject` (or any scalar heap type) without making it freeze-time or per-worker; a `static_assert`-style audit test lists the fields of every type the scalar path accepts (13.6 test 3), so a new field fails a test instead of racing.
+
+### 13.3 Concurrent copies of a stored result (review point 5)
+
+The task record holds its result in the **task result** domain (13.1). Several joiners may ask for it:
+1. **Frozen result** (immutable, hook-free): every joiner gets a new handle to the same frozen graph (count increment only). No copy, no hook.
+2. **Otherwise**, each `join()` is a transfer copy **under the record's lock**: joiners are served one at a time, each copy runs in the joiner's task (its `__copy__` hooks, its domain, its errors). Hooks of one stored result therefore never run concurrently, and their order follows the order joiners took the lock (deterministic under `--deterministic`).
+3. **A hook that raises** during a join's copy raises in that joiner only; the stored result is untouched and the next joiner copies again.
+4. **The first and only joiner may move instead of copy** when the record knows no other handle exists (the 10.3 unobservable move, same rule).
+5. Channel buffers need no such rule: each value is received once (a `recv` takes it out of the buffer domain).
+
+### 13.4 Large stack frames (review point 4)
+
+The software limit (11, trap 3) checks recursion at the prologue or back-edge: it cannot see a single frame larger than the headroom. Plan:
+1. **Every stack slot gets a guard page.** The slab sets one `PROT_NONE` page at the bottom of each slot when the slot is first carved (one `mprotect` per slot for the life of the process, amortised like the slab itself), not per task. This replaces 10.1's "guard page only on large or main-thread stacks". Measure the cost in the prototype first (13.6 test 4); if it fails the 1M-tasks/s gate, fall back to item 3 only.
+2. **Native code is compiled with `-fstack-clash-protection`** (GCC/Clang; MSVC probes pages by default through `__chkstk`): any frame larger than a page touches its pages in order, so a huge frame hits the guard page instead of jumping over it into another slot.
+3. **The emitter checks large frames before the prologue**: a function whose locals the emitter knows are large (fixed arrays, big tuples) or that calls `alloca`-like runtime helpers gets an explicit `stack_left() < frame_estimate + headroom` test first, raising `RecursionError` the normal way (error return, trap 5). The C++ compiler can still inline and grow frames, which is why items 1-2 are the backstop.
+4. **Hitting the guard page** is a crash with a clear message (`fatal: task 'x' overflowed its stack (frame too large for the task stack; raise --task-stack)`), not a `RecursionError`: catching SIGSEGV on the faulting stack and resuming is not attempted in v1. The VM is unaffected: its frames live in the VM stack array, not the C stack, and the C-stack part of a VM call is bounded.
+5. The 4 KB headroom stays an observation of the prototype, not a bound: the stage-1 test runs glibc PLT resolution, `printf` of a long float, and an FFI call at exactly the limit on each platform before choosing the real headroom.
+
+### 13.5 Multi-worker scaling (review remark on the 1 / 4 / 12 numbers)
+
+Agreed: the prototype shows the switch is fast, not that the scheduler scales. 12 workers slower than 1 is the shared pool lock and global queue of the rig. Nothing in this doc may claim all-core throughput until stage 4 measures a tuned scheduler: per-worker run queues with work stealing (Chase-Lev deque), per-worker stack-slot pools with remote free, and a global queue only for injection from outside workers. Gate for stage 4: all-core short-task throughput at least 4x one worker on 6 cores. C++20 coroutine numbers are kept in table 11 for scale only: a resume/suspend is not a switch between independently scheduled stacks.
+
+### 13.6 Stage-0/1 conformance tests added by this section
+
+1. Domains: a channel destroyed with a cyclic graph buffered frees it (ASan leak check on); a never-joined result with a cycle is freed when the record dies; debug domain ids catch a collector touching a foreign node.
+2. Hidden mutation: two workers call one frozen function with an int and a str argument 10^6 times each under TSan, no report; freezing a memoised function is a `TransferError`; property access in a hot loop on 4 workers (chunk caches per worker) under TSan.
+3. Field audit: a test lists the members of `StringObject`, `BytesObject` and every scalar type the zero-copy path accepts; adding a member fails it until B8 is re-checked.
+4. Stacks: a task with a 64 KB local array on a 64 KB slot crashes with the guard-page message (not silent corruption of the next slot); slab carve cost with guard pages vs without, in the prototype, against the 1M tasks/s gate.
+5. Results: 8 joiners on one non-frozen result with a `__copy__` hook that counts concurrent entries: the count never exceeds 1; a hook that raises in one joiner leaves the others' copies intact.
+
+### 13.7 Open owner choices
+
+1. **Chunk inline caches under the multi-worker VM**: per worker (recommended; memory grows by the cache size per worker, speed unchanged) or atomic immutable slots (one copy, slower misses).
+2. **Memoised functions across tasks**: `TransferError` in v1 (recommended) or a locked shared table (results then depend on which task called first).
+3. **Guard page on every task stack**: yes, if the prototype shows it keeps 1M tasks/s per core (recommended); otherwise software check + compiler probes only.
+4. **Classes defined after workers start**: local to the defining task and never sendable (recommended), or a global class registry with locking.
