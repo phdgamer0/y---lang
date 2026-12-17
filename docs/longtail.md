@@ -543,3 +543,61 @@ Short set (the programs as they were; start-up is about 10 to 25% of these):
 * `list[int]` / `list[float]` / `list[bool]` parameters are passed by value, a copy per call (a recursive function over a list copies it at every level). Lists of strings or lists already use `const &` when the callee does not write them,
   with the caller copying a global argument. The same rule would fit the scalar lists; not done here (no benchmark needs it, and it changes which calls copy).
 * `-fno-guess-branch-probability` helps matrix_nested but loses on method_calls and prime_sieve, so the hot attribute was used instead.
+
+## Native speed 3a (branch `strict/speed3a`, from `f7394617`): group A of `docs/native-optimisation-hunt.md`
+
+Measured as min of 9 interleaved single runs (long set) or 5 (short set), `taskset -c 3`, `perf stat` user cycles / instructions, base build (f7394617) against this branch, same flags as `ymm -t`. The machine was shared (load 3 to 6), so a ratio below a few percent is noise; instructions are exact. Method: `build/tmp/ab.sh` (not committed).
+
+### Per item
+
+| item | state | measured |
+|---|---|---|
+| A1 slab for objects (`Obj::operator new/delete`, 8-byte classes to 256, 64 KiB blocks, off under ASan/TSan/MSan and `-DYS_NO_SLAB`) | done | linked_list 1040 to 565 Mcyc (instr 1520M to 485M), object_tree -24%, particles -16% |
+| A2 `noreturn` overflow call for the last `+ - *` stored into a typed int | done | fib -24% cycles (instr 5472M to 4502M), state_machine -6%, method_calls -3.5% |
+| A3 cold out-of-line generic recompute (`[=]` noinline cold lambda) | done | matrix_nested -6%, method_calls -2%, rest neutral |
+| A4 `[x] * n` / `str * n` fill | done | prime_sieve 4536 to 2926 Mcyc (-35%), instr 9585M to 4868M |
+| A5 floor `%` `//` by a positive literal | done (with A6) | see A6 |
+| A6 multiply by literal 2..2**31 with one range compare | done | collatz 3119 to 2300 Mcyc (-26%), instr 5329M to 3403M; state_machine and narrow_class_union +1 instruction per iteration (register copy / compare vs `imul`+`jo`), up to +8% on those two, not a loss elsewhere |
+| A7 stack-address test out of line (`frame_slow`) | done | object_tree -9%, fib +3.4% (GCC inlines the recursion less with a call in the prologue; a bool-returning variant was +8%) |
+| A10 one buffer per print/println line (`ys::LB`) | done | print_lines (1M lines, 4 items) 411 to 157 Mcyc (-62%); an item whose formatting can run user code flushes the buffer first |
+| A11 inline `divf` `divi` `fmodf_` | done | float_kernel -5% |
+| A12 `s += "lit"` as `append`, `a + "lit"` as one allocation, int formatting through the native-int path | done | string_build 18 to 9 Mcyc (hand 7), string_list -4% |
+| A13 `s[i] === "c"` as bounds check + byte compare | done | in string_build above |
+| A15 inline `range_check` | done | within noise |
+| A18 cold on the raising helpers | done | within noise |
+| A8 lazy counting, A9 self tail call as a loop, A14 intrusive cells, A16 print by reference, A17 no vptr | NOT done | see below |
+
+Not done, and why: A14 and A17 each touch the cell / handle type across the emitter, header and library (48 + 53 `shared_ptr` sites; the `Obj` base is used by deep copy, the cycle collector, `same_obj`, `_keep` and class unions) and need their own batch with the full corpus run in between. A9 needs a "no live local with a destructor" proof and gains nothing on the benchmarks without B5 (no scalar self tail call in the set). A8 estimated 0 to 2%. A16 is only safe when no later argument can run user code; the gain is small.
+
+Bug found on the way: the first A2 version put a pointer to a run-time sink name (`(std::string(this->ys_cname()) + ".v").c_str()`) into a static record; ASan found it in `h13_static_overflow3`. Records are now used only for names known at compile time.
+
+Not in the corpus: native `[obj] * n` is refused by the backend ("operator on these types"), so no test for its sharing semantics exists here.
+
+### Tests (`tests/strict/native/`, expected from the VM)
+
+`speed3a_slab_reuse` (objects freed and reallocated, destructor order, a class above 256 bytes, subclasses), `speed3a_ovf_sink` (every sink, boundaries, inner overflow that comes back), `speed3a_println` (huge and mixed values, non-ASCII, `__display__` that prints, lines longer than the buffer), `speed3a_fill`, `speed3a_lit_arith` (K boundaries of the range compare, negative floor `%` `//`), `speed3a_strings` (non-ASCII, negative index, escapes), `speed3a_depth` (RecursionError depth, also with `YMM_MAX_DEPTH=60000` by hand), `speed3a_float_div`. New bench: `tests/transpile/bench/strict/print_lines.ymm`.
+
+### Final tables (base f7394617 / this branch; cycles in millions, instructions in millions)
+
+Long set:
+
+| program | base Mcyc / Minstr | now Mcyc / Minstr | cycle ratio |
+|---|---|---|---|
+| collatz | 3006 / 5609 | 2357 / 3476 | 0.78 |
+| fib | 1612 / 5472 | 1087 / 4122 | 0.67 |
+| linked_list | 990 / 1520 | 538 / 539 | 0.54 |
+| matrix_nested | 2862 / 5765 | 2337 / 5149 | 0.82 (loaded run; 0.94 in a calm one) |
+| method_calls | 4069 / 16005 | 4046 / 15205 | 0.99 |
+| object_tree | 5683 / 1876 | 4304 / 1284 | 0.76 |
+| particles | 1009 / 3185 | 855 / 3155 | 0.85 |
+| prime_sieve | 4440 / 9585 | 2894 / 4868 | 0.65 |
+| state_machine | 2675 / 10505 | 2679 / 10505 | 1.00 |
+| string_list | 904 / 2582 | 866 / 2431 | 0.96 |
+
+Short set (Mcyc base to now, ratio): bigint_fact 77 to 78 (1.01), cached_sq 117 to 115, collatz 263 to 209 (0.80), dict_count 22 to 22, dict_lists 23 to 22, dict_str_count 46 to 43, errors 1729 to 1720, fib 148 to 101 (0.68), float_kernel 178 to 167 (0.94), float_loop 43 to 43, lambda_apply 75 to 77 (1.03), lib_int 28, lib_math 31, lib_text 20, linked_list 201 to 83 (0.41), list_build_sum 15 to 16 (1.07, 5 ms program), list_tuples 109 to 106, loop_sum 153 to 153, matrix_nested 28 to 26, method_calls 18 to 18, narrow_as_copy 37 to 37, narrow_class_union 36 to 39 (1.08), narrow_ref 37 to 33, nested_loops 30 to 21 (0.70), object_tree 132 to 101 (0.77), optional_scan 18 to 13 (0.72), particles 10 to 9, prime_sieve 19 to 14 (0.74), print_lines 411 to 157 (0.38), refs_elem_dying 90 to 43 (0.48), refs_elem_plain 64 to 63, state_machine 8 to 8, string_build 18 to 7 (0.39), string_list 89 to 86, tuple_step 834 to 828, union_dict 606 to 598, union_list 106 to 98, union_pass 49 to 45, variadic_calls 1047 to 1017, while_loop 50 to 50.
+
+The D122 numbers in `docs/native-optimisation-hunt.md` section 1 were taken on a quieter session; compare ratios, not milliseconds.
+
+### Checks on the final binary
+
+`scripts/checks_for_change.sh f7394617` (native + strict tests selected, no old-transpiler corpus): its only failure was a test of mine that fell back to the old backend (fixed, rerun green); strict_native_all, fuzz (plain, classes, errors, dicts, tuples, 60 each) clean. `tests/strict/native/run.sh` all pass; `tests/strict/run.sh` 223/0; `tests/run.sh` 328/0; `strict_examples_check.py --all` ALL 3870 2465 2240, 0 verification failures; `strict_sanitize.py` 783 clean, 0 reports. Emitted C++ of 3467 strict `.ymm` files (strict_examples + tests/strict) against the base build: 2985 changed, 0 exit-status changes of `--emit-cpp` (118 file names with spaces were counted as not emitted by the script).
