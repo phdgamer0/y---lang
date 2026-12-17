@@ -1,0 +1,201 @@
+warning[W0044 never-changed]: 'k' is never changed
+ --> speed3a_ovf_sink.Y:5:28
+  |
+5 |       define function grow(k: int) -> None: { self.v = self.v * k }
+  |                            ^ only read
+  = help: write `const k` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const k`
+5 ~       define function grow(const k: int) -> None: { self.v = self.v * k }
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> speed3a_ovf_sink.Y:9:21
+  |
+9 | define function add(a: int, b: int) -> int: { return a + b }
+  |                     ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+9 ~ define function add(const a: int, b: int) -> int: { return a + b }
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> speed3a_ovf_sink.Y:9:29
+  |
+9 | define function add(a: int, b: int) -> int: { return a + b }
+  |                             ^ only read
+  = help: write `const b` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const b`
+9 ~ define function add(a: int, const b: int) -> int: { return a + b }
+
+warning[W0044 never-changed]: 'a' is never changed
+  --> speed3a_ovf_sink.Y:10:21
+   |
+10 | define function sub(a: int, b: int) -> int: { return a - b }
+   |                     ^ only read
+   = help: write `const a` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const a`
+10 ~ define function sub(const a: int, b: int) -> int: { return a - b }
+
+warning[W0044 never-changed]: 'b' is never changed
+  --> speed3a_ovf_sink.Y:10:29
+   |
+10 | define function sub(a: int, b: int) -> int: { return a - b }
+   |                             ^ only read
+   = help: write `const b` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const b`
+10 ~ define function sub(a: int, const b: int) -> int: { return a - b }
+
+warning[W0044 never-changed]: 'a' is never changed
+  --> speed3a_ovf_sink.Y:11:21
+   |
+11 | define function mul(a: int, b: int) -> int: { return a * b }
+   |                     ^ only read
+   = help: write `const a` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const a`
+11 ~ define function mul(const a: int, b: int) -> int: { return a * b }
+
+warning[W0044 never-changed]: 'b' is never changed
+  --> speed3a_ovf_sink.Y:11:29
+   |
+11 | define function mul(a: int, b: int) -> int: { return a * b }
+   |                             ^ only read
+   = help: write `const b` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const b`
+11 ~ define function mul(a: int, const b: int) -> int: { return a * b }
+
+warning[W0044 never-changed]: 'a' is never changed
+  --> speed3a_ovf_sink.Y:12:24
+   |
+12 | define function mulmod(a: int, b: int) -> int: { return a * b % 1000 }
+   |                        ^ only read
+   = help: write `const a` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const a`
+12 ~ define function mulmod(const a: int, b: int) -> int: { return a * b % 1000 }
+
+warning[W0044 never-changed]: 'b' is never changed
+  --> speed3a_ovf_sink.Y:12:32
+   |
+12 | define function mulmod(a: int, b: int) -> int: { return a * b % 1000 }
+   |                                ^ only read
+   = help: write `const b` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const b`
+12 ~ define function mulmod(a: int, const b: int) -> int: { return a * b % 1000 }
+
+warning[W0044 never-changed]: 'a' is never changed
+  --> speed3a_ovf_sink.Y:13:24
+   |
+13 | define function cancel(a: int, b: int) -> int: { return a * b - a * b }
+   |                        ^ only read
+   = help: write `const a` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const a`
+13 ~ define function cancel(const a: int, b: int) -> int: { return a * b - a * b }
+
+warning[W0044 never-changed]: 'b' is never changed
+  --> speed3a_ovf_sink.Y:13:32
+   |
+13 | define function cancel(a: int, b: int) -> int: { return a * b - a * b }
+   |                                ^ only read
+   = help: write `const b` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const b`
+13 ~ define function cancel(a: int, const b: int) -> int: { return a * b - a * b }
+
+warning[W0044 never-changed]: 'a' is never changed
+  --> speed3a_ovf_sink.Y:14:24
+   |
+14 | define function nested(a: int, b: int) -> int: { return (a * b) + (a * b) }
+   |                        ^ only read
+   = help: write `const a` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const a`
+14 ~ define function nested(const a: int, b: int) -> int: { return (a * b) + (a * b) }
+
+warning[W0044 never-changed]: 'b' is never changed
+  --> speed3a_ovf_sink.Y:14:32
+   |
+14 | define function nested(a: int, b: int) -> int: { return (a * b) + (a * b) }
+   |                                ^ only read
+   = help: write `const b` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const b`
+14 ~ define function nested(a: int, const b: int) -> int: { return (a * b) + (a * b) }
+
+warning[W0044 never-changed]: 'name' is never changed
+  --> speed3a_ovf_sink.Y:16:23
+   |
+16 | define function tryit(name: str, a: int, b: int, which: int) -> None: {
+   |                       ^^^^ only read
+   = help: write `const name` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const name`
+16 ~ define function tryit(const name: str, a: int, b: int, which: int) -> None: {
+
+warning[W0044 never-changed]: 'which' is never changed
+  --> speed3a_ovf_sink.Y:16:50
+   |
+16 | define function tryit(name: str, a: int, b: int, which: int) -> None: {
+   |                                                  ^^^^^ only read
+   = help: write `const which` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const which`
+16 ~ define function tryit(name: str, a: int, b: int, const which: int) -> None: {
+
+warning: speed3a_ovf_sink.Y (15 warnings)
+p 0 raised Return type mismatch in 'add': expected int(), got bigint()
+n 0 ok -9223372036854775807
+m 0 raised Return type mismatch in 'add': expected int(), got bigint()
+s 0 ok 6074001000
+z 0 ok 12
+e 0 ok 9223372036854775806
+q 0 raised Return type mismatch in 'add': expected int(), got bigint()
+p 1 ok 9223372036854775806
+n 1 raised Return type mismatch in 'sub': expected int(), got bigint()
+m 1 ok 9223372036854775805
+s 1 ok 0
+z 1 ok -2
+e 1 raised Return type mismatch in 'sub': expected int(), got bigint()
+q 1 ok -9223372036854775807
+p 2 ok 9223372036854775807
+n 2 ok -9223372036854775808
+m 2 raised Return type mismatch in 'mul': expected int(), got bigint()
+s 2 raised Return type mismatch in 'mul': expected int(), got bigint()
+z 2 ok 35
+e 2 ok -9223372036854775807
+q 2 raised Return type mismatch in 'mul': expected int(), got bigint()
+p 3 ok 807
+n 3 ok 192
+m 3 ok 614
+s 3 ok 0
+z 3 ok 35
+e 3 ok 193
+q 3 ok 808
+p 4 ok 0
+n 4 ok 0
+m 4 ok 0
+s 4 ok 0
+z 4 ok 0
+e 4 ok 0
+q 4 ok 0
+p 5 raised Return type mismatch in 'nested': expected int(), got bigint()
+n 5 raised Return type mismatch in 'nested': expected int(), got bigint()
+m 5 raised Return type mismatch in 'nested': expected int(), got bigint()
+s 5 raised Return type mismatch in 'nested': expected int(), got bigint()
+z 5 ok 70
+e 5 raised Return type mismatch in 'nested': expected int(), got bigint()
+q 5 raised Return type mismatch in 'nested': expected int(), got bigint()
+p 6 raised Type mismatch for 'x': expected int(), got bigint()
+n 6 ok -9223372036854775807
+m 6 raised Type mismatch for 'x': expected int(), got bigint()
+s 6 ok 6074001000
+z 6 ok 12
+e 6 ok 9223372036854775806
+q 6 raised Type mismatch for 'x': expected int(), got bigint()
+p 7 ok 9223372036854775807
+n 7 ok -9223372036854775808
+m 7 raised Cannot put bigint() into list()[int()]
+s 7 raised Cannot put bigint() into list()[int()]
+z 7 ok 35
+e 7 ok -9223372036854775807
+q 7 raised Cannot put bigint() into list()[int()]
+p 8 ok 9223372036854775807
+n 8 ok -9223372036854775808
+m 8 raised Cannot change type of locked field 'v': it holds int(), got bigint()
+s 8 raised Cannot change type of locked field 'v': it holds int(), got bigint()
+z 8 ok 35
+e 8 ok -9223372036854775807
+q 8 raised Cannot change type of locked field 'v': it holds int(), got bigint()
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+   let total: int = 0
+   for i in 0..1000000 do: {
+      println("line", i, "value", i * 3)
+      total += i
+   }
+   println(total)
+}

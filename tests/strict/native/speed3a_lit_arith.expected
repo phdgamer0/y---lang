@@ -1,0 +1,327 @@
+warning[W0044 never-changed]: 'a' is never changed
+ --> speed3a_lit_arith.Y:2:20
+  |
+2 | define function m2(a: int) -> int: { return a % 2 }
+  |                    ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+2 ~ define function m2(const a: int) -> int: { return a % 2 }
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> speed3a_lit_arith.Y:3:20
+  |
+3 | define function m8(a: int) -> int: { return a % 8 }
+  |                    ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+3 ~ define function m8(const a: int) -> int: { return a % 8 }
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> speed3a_lit_arith.Y:4:20
+  |
+4 | define function m7(a: int) -> int: { return a % 7 }
+  |                    ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+4 ~ define function m7(const a: int) -> int: { return a % 7 }
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> speed3a_lit_arith.Y:5:20
+  |
+5 | define function m1(a: int) -> int: { return a % 1 }
+  |                    ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+5 ~ define function m1(const a: int) -> int: { return a % 1 }
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> speed3a_lit_arith.Y:6:20
+  |
+6 | define function d2(a: int) -> int: { return a // 2 }
+  |                    ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+6 ~ define function d2(const a: int) -> int: { return a // 2 }
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> speed3a_lit_arith.Y:7:21
+  |
+7 | define function d16(a: int) -> int: { return a // 16 }
+  |                     ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+7 ~ define function d16(const a: int) -> int: { return a // 16 }
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> speed3a_lit_arith.Y:8:20
+  |
+8 | define function d7(a: int) -> int: { return a // 7 }
+  |                    ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+8 ~ define function d7(const a: int) -> int: { return a // 7 }
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> speed3a_lit_arith.Y:9:20
+  |
+9 | define function d1(a: int) -> int: { return a // 1 }
+  |                    ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+9 ~ define function d1(const a: int) -> int: { return a // 1 }
+
+warning[W0044 never-changed]: 'a' is never changed
+  --> speed3a_lit_arith.Y:10:20
+   |
+10 | define function t3(a: int) -> int: { return 3 * a + 1 }
+   |                    ^ only read
+   = help: write `const a` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const a`
+10 ~ define function t3(const a: int) -> int: { return 3 * a + 1 }
+
+warning[W0044 never-changed]: 'a' is never changed
+  --> speed3a_lit_arith.Y:11:21
+   |
+11 | define function t3b(a: int) -> int: { return a * 3 - 1 }
+   |                     ^ only read
+   = help: write `const a` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const a`
+11 ~ define function t3b(const a: int) -> int: { return a * 3 - 1 }
+
+warning[W0044 never-changed]: 'a' is never changed
+  --> speed3a_lit_arith.Y:12:20
+   |
+12 | define function t4(a: int) -> int: { return 4 * a }
+   |                    ^ only read
+   = help: write `const a` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const a`
+12 ~ define function t4(const a: int) -> int: { return 4 * a }
+
+warning[W0044 never-changed]: 'a' is never changed
+  --> speed3a_lit_arith.Y:13:21
+   |
+13 | define function t4i(a: int) -> int: { return 4 * a % 1000 }
+   |                     ^ only read
+   = help: write `const a` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const a`
+13 ~ define function t4i(const a: int) -> int: { return 4 * a % 1000 }
+
+warning[W0044 never-changed]: 'a' is never changed
+  --> speed3a_lit_arith.Y:14:23
+   |
+14 | define function t1000(a: int) -> int: { return a * 1000 + 7 }
+   |                       ^ only read
+   = help: write `const a` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const a`
+14 ~ define function t1000(const a: int) -> int: { return a * 1000 + 7 }
+
+warning[W0044 never-changed]: 'a' is never changed
+  --> speed3a_lit_arith.Y:15:21
+   |
+15 | define function t2c(a: int) -> int: { return 2 * a - 2 * a }
+   |                     ^ only read
+   = help: write `const a` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const a`
+15 ~ define function t2c(const a: int) -> int: { return 2 * a - 2 * a }
+
+warning[W0044 never-changed]: 'a' is never changed
+  --> speed3a_lit_arith.Y:16:22
+   |
+16 | define function cmp3(a: int) -> bool: { return 3 * a > 10 }
+   |                      ^ only read
+   = help: write `const a` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const a`
+16 ~ define function cmp3(const a: int) -> bool: { return 3 * a > 10 }
+
+warning[W0044 never-changed]: 'a' is never changed
+  --> speed3a_lit_arith.Y:17:21
+   |
+17 | define function mix(a: int) -> int: { return (a * 5) // 3 % 11 }
+   |                     ^ only read
+   = help: write `const a` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const a`
+17 ~ define function mix(const a: int) -> int: { return (a * 5) // 3 % 11 }
+
+warning[W0044 never-changed]: 'name' is never changed
+  --> speed3a_lit_arith.Y:21:22
+   |
+21 | define function try3(name: str, a: int) -> None: {
+   |                      ^^^^ only read
+   = help: write `const name` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const name`
+21 ~ define function try3(const name: str, a: int) -> None: {
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> speed3a_lit_arith.Y:77:8
+   |
+77 |    for i in 0..1000 do: { s += (i * 7) % 5 + (i - 500) // 3 + (500 - i) % 4 }
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+77 ~    for const i in 0..1000 do: { s += (i * 7) % 5 + (i - 500) // 3 + (500 - i) % 4 }
+
+warning: speed3a_lit_arith.Y (18 warnings)
+0 0 0 0 0 0 0 0 0
+1 1 1 1 0 0 0 0 1
+-1 1 7 6 0 -1 -1 -1 -1
+2 0 2 2 0 1 0 0 2
+-2 0 6 5 0 -1 -1 -1 -2
+7 1 7 0 0 3 0 1 7
+-7 1 1 0 0 -4 -1 -1 -7
+8 0 0 1 0 4 0 1 8
+-8 0 0 6 0 -4 -1 -2 -8
+15 1 7 1 0 7 0 2 15
+-15 1 1 6 0 -8 -1 -3 -15
+16 0 0 2 0 8 1 2 16
+-16 0 0 5 0 -8 -1 -3 -16
+17 1 1 3 0 8 1 2 17
+-17 1 7 4 0 -9 -2 -3 -17
+100 0 4 2 0 50 6 14 100
+-100 0 4 5 0 -50 -7 -15 -100
+9223372036854775807 1 7 0 0 4611686018427387903 576460752303423487 1317624576693539401 9223372036854775807
+-9223372036854775808 0 0 6 0 -4611686018427387904 -576460752303423488 -1317624576693539402 -9223372036854775808
+9223372036854775806 0 6 6 0 4611686018427387903 576460752303423487 1317624576693539400 9223372036854775806
+-9223372036854775807 1 1 0 0 -4611686018427387904 -576460752303423488 -1317624576693539401 -9223372036854775807
+v 0 1
+v 0 -1
+v 0 0
+v 0 0
+v 0 7
+v 0 0 false
+v 0 0
+v 1 4
+v 1 2
+v 1 4
+v 1 4
+v 1 1007
+v 1 0 false
+v 1 1
+v -1 -2
+v -1 -4
+v -1 -4
+v -1 996
+v -1 -993
+v -1 0 false
+v -1 9
+v 5 16
+v 5 14
+v 5 20
+v 5 20
+v 5 5007
+v 5 0 true
+v 5 8
+v 3074457345618258602 9223372036854775807
+v 3074457345618258602 9223372036854775805
+v 3074457345618258602 raised Return type mismatch in 't4': expected int(), got bigint()
+v 3074457345618258602 408
+v 3074457345618258602 raised Return type mismatch in 't1000': expected int(), got bigint()
+v 3074457345618258602 0 true
+v 3074457345618258602 3
+v 3074457345618258603 raised Return type mismatch in 't3': expected int(), got bigint()
+v 3074457345618258603 raised Return type mismatch in 't3b': expected int(), got bigint()
+v 3074457345618258603 raised Return type mismatch in 't4': expected int(), got bigint()
+v 3074457345618258603 412
+v 3074457345618258603 raised Return type mismatch in 't1000': expected int(), got bigint()
+v 3074457345618258603 0 true
+v 3074457345618258603 5
+v -3074457345618258602 -9223372036854775805
+v -3074457345618258602 -9223372036854775807
+v -3074457345618258602 raised Return type mismatch in 't4': expected int(), got bigint()
+v -3074457345618258602 592
+v -3074457345618258602 raised Return type mismatch in 't1000': expected int(), got bigint()
+v -3074457345618258602 0 false
+v -3074457345618258602 7
+v -3074457345618258603 -9223372036854775808
+v -3074457345618258603 raised Return type mismatch in 't3b': expected int(), got bigint()
+v -3074457345618258603 raised Return type mismatch in 't4': expected int(), got bigint()
+v -3074457345618258603 588
+v -3074457345618258603 raised Return type mismatch in 't1000': expected int(), got bigint()
+v -3074457345618258603 0 false
+v -3074457345618258603 6
+v -3074457345618258604 raised Return type mismatch in 't3': expected int(), got bigint()
+v -3074457345618258604 raised Return type mismatch in 't3b': expected int(), got bigint()
+v -3074457345618258604 raised Return type mismatch in 't4': expected int(), got bigint()
+v -3074457345618258604 584
+v -3074457345618258604 raised Return type mismatch in 't1000': expected int(), got bigint()
+v -3074457345618258604 0 false
+v -3074457345618258604 4
+v 2305843009213693951 6917529027641081854
+v 2305843009213693951 6917529027641081852
+v 2305843009213693951 9223372036854775804
+v 2305843009213693951 804
+v 2305843009213693951 raised Return type mismatch in 't1000': expected int(), got bigint()
+v 2305843009213693951 0 true
+v 2305843009213693951 1
+v 2305843009213693952 6917529027641081857
+v 2305843009213693952 6917529027641081855
+v 2305843009213693952 raised Return type mismatch in 't4': expected int(), got bigint()
+v 2305843009213693952 808
+v 2305843009213693952 raised Return type mismatch in 't1000': expected int(), got bigint()
+v 2305843009213693952 0 true
+v 2305843009213693952 3
+v -2305843009213693951 -6917529027641081852
+v -2305843009213693951 -6917529027641081854
+v -2305843009213693951 -9223372036854775804
+v -2305843009213693951 196
+v -2305843009213693951 raised Return type mismatch in 't1000': expected int(), got bigint()
+v -2305843009213693951 0 false
+v -2305843009213693951 9
+v -2305843009213693952 -6917529027641081855
+v -2305843009213693952 -6917529027641081857
+v -2305843009213693952 -9223372036854775808
+v -2305843009213693952 192
+v -2305843009213693952 raised Return type mismatch in 't1000': expected int(), got bigint()
+v -2305843009213693952 0 false
+v -2305843009213693952 7
+v -2305843009213693953 -6917529027641081858
+v -2305843009213693953 -6917529027641081860
+v -2305843009213693953 raised Return type mismatch in 't4': expected int(), got bigint()
+v -2305843009213693953 188
+v -2305843009213693953 raised Return type mismatch in 't1000': expected int(), got bigint()
+v -2305843009213693953 0 false
+v -2305843009213693953 6
+v 9223372036854775807 raised Return type mismatch in 't3': expected int(), got bigint()
+v 9223372036854775807 raised Return type mismatch in 't3b': expected int(), got bigint()
+v 9223372036854775807 raised Return type mismatch in 't4': expected int(), got bigint()
+v 9223372036854775807 228
+v 9223372036854775807 raised Return type mismatch in 't1000': expected int(), got bigint()
+v 9223372036854775807 0 true
+v 9223372036854775807 0
+v -9223372036854775808 raised Return type mismatch in 't3': expected int(), got bigint()
+v -9223372036854775808 raised Return type mismatch in 't3b': expected int(), got bigint()
+v -9223372036854775808 raised Return type mismatch in 't4': expected int(), got bigint()
+v -9223372036854775808 768
+v -9223372036854775808 raised Return type mismatch in 't1000': expected int(), got bigint()
+v -9223372036854775808 0 false
+v -9223372036854775808 8
+v 9223372036854775 27670116110564326
+v 9223372036854775 27670116110564324
+v 9223372036854775 36893488147419100
+v 9223372036854775 100
+v 9223372036854775 9223372036854775007
+v 9223372036854775 0 true
+v 9223372036854775 9
+v 9223372036854776 27670116110564329
+v 9223372036854776 27670116110564327
+v 9223372036854776 36893488147419104
+v 9223372036854776 104
+v 9223372036854776 raised Return type mismatch in 't1000': expected int(), got bigint()
+v 9223372036854776 0 true
+v 9223372036854776 0
+v -9223372036854775 -27670116110564324
+v -9223372036854775 -27670116110564326
+v -9223372036854775 -36893488147419100
+v -9223372036854775 900
+v -9223372036854775 -9223372036854774993
+v -9223372036854775 0 false
+v -9223372036854775 1
+v -9223372036854776 -27670116110564327
+v -9223372036854776 -27670116110564329
+v -9223372036854776 -36893488147419104
+v -9223372036854776 896
+v -9223372036854776 raised Return type mismatch in 't1000': expected int(), got bigint()
+v -9223372036854776 0 false
+v -9223372036854776 10
+3000
+Program finished successfully in X seconds with code 0
+rc=0

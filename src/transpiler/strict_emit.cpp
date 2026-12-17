@@ -290,6 +290,27 @@ std::string quote(const std::string &s) {
 	return r + "\"";
 }
 std::string strLit(const std::string &s) { return "std::string(" + quote(s) + ", " + std::to_string(s.size()) + ")"; }
+// c is exactly one strLit(...): its quoted text (with the quotes) and its length; false for any other expression text (A12, A13)
+bool asStrLit(const std::string &c, std::string &q, size_t &n) {
+	static const char pre[] = "std::string(\"";
+	if (c.compare(0, sizeof pre - 1, pre) != 0) return false;
+	size_t i = sizeof pre - 1;
+	while (i < c.size() && c[i] != '"') i += c[i] == '\\' ? 2 : 1;
+	if (i >= c.size()) return false;
+	q = c.substr(sizeof pre - 2, i + 1 - (sizeof pre - 2));
+	std::string rest = c.substr(i + 1);
+	if (rest.size() < 4 || rest.compare(0, 2, ", ") != 0 || rest.back() != ')') return false;
+	std::string d = rest.substr(2, rest.size() - 3);
+	if (d.empty() || d.find_first_not_of("0123456789") != std::string::npos) return false;
+	n = std::stoul(d);
+	return true;
+}
+// `place += text` where a literal text is appended without a temporary string
+std::string strAppend(const std::string &place, const std::string &text) {
+	std::string q; size_t n;
+	if (asStrLit(text, q, n)) return place + ".append(" + q + ", " + std::to_string(n) + ")";
+	return place + " += " + text;
+}
 
 
 // the value the VM compiler folds a literal-only expression to (nullopt: not literal-only, or the fold raises: the VM then computes it at run time)
@@ -3391,7 +3412,7 @@ public:
 			if (e.k == K::B) return "(long long)(" + e.c + ")";
 			if (e.k == K::FX && e.ty && fxK(e.ty) != FW_NONE && !fwIsFloat(fxK(e.ty)) && fxK(e.ty) != FW_U64) return "(long long)(" + e.c + ")"; // a range bound of a fixed-width kind (the checker allows no other store of one into an int)
 			if (e.k != K::I) unsup("conversion to int", line, col);
-			if (ftOk(e)) return ftUse({&e}, [&](const std::vector<std::string> &v) { return v[0]; }, [&](const std::vector<std::string> &g) { return "ys::to_int(" + g[0] + ", " + sk.args() + ")"; });
+			if (ftOk(e)) return ftSink(e, sk.args(), sk.raw);
 			return e.big ? "ys::to_int(" + e.c + ", " + sk.args() + ")" : e.c;
 		}
 		if (want == K::F) {
@@ -4955,7 +4976,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		if (a->op == TokenType::ASSIGN) return store(convE(a->value, k, sk, vi->ty));
 		if (k == K::S && !vi->boxed && a->op == TokenType::PLUS_EQ && !(vi->global && effectful(a->value))) {
 			Em rhs = ex(a->value); // in place: `s = s + x` would copy the whole string every time
-			return vi->cpp + " += " + fmtAny(rhs, a->line, a->col);
+			return strAppend(vi->cpp, fmtAny(rhs, a->line, a->col));
 		}
 		Em cur2{place, k, false, vi->ty};
 		Em res = compound(a, cur2);
@@ -5107,7 +5128,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			std::string place = guardObj(g->object, a->op == TokenType::ASSIGN ? 's' : 'g', g->name, a->line, a->col) + "->f_" + g->name;
 			Sink sk{"ys::S_FIELD", g->name, a->line, a->col};
 			if (a->op == TokenType::ASSIGN) out += I + place + " = " + convE(a->value, fk, sk, tg->sty) + ";\n";
-			else if (fk == K::S && a->op == TokenType::PLUS_EQ) out += I + place + " += " + fmtAny(ex(a->value), a->line, a->col) + ";\n";
+			else if (fk == K::S && a->op == TokenType::PLUS_EQ) out += I + strAppend(place, fmtAny(ex(a->value), a->line, a->col)) + ";\n";
 			else {
 				Em cur2{place, fk, false, tg->sty};
 				Em res = compound(a, cur2);
@@ -5533,7 +5554,9 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 	std::string fmtAny(const Em &v, int line, int col) {
 		switch (v.k) {
 		case K::S: return v.c;
-		case K::I: return "ys::fmt_i(" + v.c + ")";
+		case K::I:
+			if (ftOk(v)) return ftUse({&v}, [&](const std::vector<std::string> &f) { return "ys::fmt_i(" + f[0] + ")"; }, [&](const std::vector<std::string> &g) { return "ys::fmt_i(" + g[0] + ")"; });
+			return "ys::fmt_i(" + v.c + ")";
 		case K::F: return "ys::fmt_f(" + v.c + ")";
 		case K::B: return "ys::fmt_b(" + v.c + ")";
 		case K::FX: return "ys::fx::fmt<" + cppT(v.ty) + ">(" + v.c + ")";
@@ -5580,9 +5603,18 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		if (e.k == K::I && e.big && e.ft && e.ftc == e.c) return e.ft;
 		return nullptr;
 	}
+	// the value of a decimal literal leaf such as `3LL` (0 when the leaf is anything else)
+	static long long litVal(const std::string &l) {
+		if (l.size() < 3 || l.size() > 12 || l.compare(l.size() - 2, 2, "LL") != 0 || l[0] < '1' || l[0] > '9') return 0;
+		for (size_t i = 0; i + 2 < l.size(); i++) if (l[i] < '0' || l[i] > '9') return 0;
+		return std::stoll(l.substr(0, l.size() - 2));
+	}
 	std::shared_ptr<FT> ftBind(const FT &f, std::string &pre) { // every leaf into a temporary, left to right
 		auto r = std::make_shared<FT>(f);
-		if (!f.op) { std::string n = tmp(); pre += "long long " + n + " = " + f.leaf + "; "; r->leaf = n; return r; }
+		if (!f.op) {
+			if (litVal(f.leaf)) return r; // a literal stays visible to ftFast (A5, A6)
+			std::string n = tmp(); pre += "long long " + n + " = " + f.leaf + "; "; r->leaf = n; return r;
+		}
 		r->a = ftBind(*f.a, pre);
 		r->b = ftBind(*f.b, pre);
 		return r;
@@ -5599,11 +5631,21 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 	}
 	std::string ftFast(const FT &f) {
 		if (!f.op) return f.leaf;
+		if ((f.op == '%' || f.op == '/') && !f.b->op && litVal(f.b->leaf)) // floor % and // by a positive literal: no zero / -1 case, no overflow (A5)
+			return std::string(f.op == '%' ? "ys::modc<" : "ys::fdivc<") + f.b->leaf + ">(" + ftFast(*f.a) + ")";
+		if (f.op == '*') { // a literal factor in 2..2**31: one range compare instead of imul + jo (A6)
+			const FT *x = nullptr; long long c = 0;
+			if (!f.b->op && (c = litVal(f.b->leaf)) >= 2 && c <= (1LL << 31)) x = f.a.get();
+			else if (!f.a->op && (c = litVal(f.a->leaf)) >= 2 && c <= (1LL << 31)) x = f.b.get();
+			if (x) return "ys::mulc<" + std::to_string(c) + "LL>(" + ftFast(*x) + ", _ovf)";
+		}
 		const char *fn = f.op == '+' ? "ys::addo" : f.op == '-' ? "ys::subo" : f.op == '*' ? "ys::mulo" : f.op == '%' ? "ys::modo" : "ys::fdivo";
 		return std::string(fn) + "(" + ftFast(*f.a) + ", " + ftFast(*f.b) + ", _ovf)";
 	}
 	// the operands es (int expressions with a shape) evaluated left to right into native ints with one overflow flag; `fin(fast names, generic code of each)` builds the use of
 	// the values; when the flag is set the generic ys::I code computes it instead (`fin` is then given the generic code twice as many times)
+	// the generic recompute of an expression after an overflow, out of line (A3): its calls and temporaries stay out of the fast path's registers and layout; it only names value temporaries
+	std::string cold(const std::string &gen) { return "([=]() __attribute__((noinline, cold)) { return " + gen + "; })()"; }
 	std::string ftUse(const std::vector<const Em *> &es, const std::function<std::string(const std::vector<std::string> &)> &finFast, const std::function<std::string(const std::vector<std::string> &)> &finGen) {
 		std::string pre, calc;
 		std::vector<std::string> fv, gv;
@@ -5622,7 +5664,27 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			gen += finGen(names);
 			gen = "({ " + gen + "; })";
 		} else gen = finGen(gv);
-		return "({ " + pre + "bool _ovf = false; " + calc + "__builtin_expect(_ovf, 0) ? (" + gen + ") : (" + finFast(fv) + "); })";
+		return "({ " + pre + "bool _ovf = false; " + calc + "__builtin_expect(_ovf, 0) ? " + cold(gen) + " : (" + finFast(fv) + "); })";
+	}
+	// an int expression stored into a typed int: an overflow of the last `+ - *` always gives a BigInt, which the typed place refuses (TypeError), so that path never
+	// returns and is one call to a cold function. An overflow inside an operand (`a * b % 1000`) may come back into 64 bits: that keeps the generic recompute.
+	std::string ftSink(const Em &e, const std::string &args, bool rawName) {
+		std::string pre;
+		std::shared_ptr<FT> f = ftBind(*e.ft, pre);
+		auto gen = [&]() { return "ys::to_int(" + ftGen(*f) + ", " + args + ")"; };
+		if (f->op != '+' && f->op != '-' && f->op != '*') {
+			std::string calc = "bool _ovf = false; long long _fr0 = " + ftFast(*f) + "; ";
+			return "({ " + pre + calc + "__builtin_expect(_ovf, 0) ? " + cold(gen()) + " : (_fr0); })";
+		}
+		bool inner = f->a->op || f->b->op;
+		std::string fa = tmp(), fb = tmp(), r = tmp();
+		std::string calc = inner ? "bool _ovf = false; " : "";
+		calc += "long long " + fa + " = " + ftFast(*f->a) + "; long long " + fb + " = " + ftFast(*f->b) + "; ";
+		const char *bi = f->op == '+' ? "__builtin_add_overflow" : f->op == '-' ? "__builtin_sub_overflow" : "__builtin_mul_overflow";
+		const char *opn = f->op == '+' ? "ys::ADD" : f->op == '-' ? "ys::SUB" : "ys::MUL";
+		std::string tail = "({ long long " + r + "; if (__builtin_expect(" + bi + "(" + fa + ", " + fb + ", &" + r + "), 0)) " + (rawName ? "ys::ovf_bin(" + std::string(opn) + ", " + fa + ", " + fb + ", " + args + ")" : "ys::ovf_bin2(" + std::string(opn) + ", " + fa + ", " + fb + ", ({ static const ys::OvfSite _st{" + args + "}; &_st; }))") + "; " + r + "; })"; // a name computed at run time cannot sit in a static record
+		if (!inner) return "({ " + pre + calc + tail + "; })";
+		return "({ " + pre + calc + "__builtin_expect(_ovf, 0) ? " + cold(gen()) + " : (" + tail + "); })";
 	}
 	Em withFT(Em r, const Em &L, const Em &R, char op, const std::string &where) {
 		auto a = ftOf(L), b = ftOf(R);
@@ -6928,7 +6990,12 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 	switch (op) {
 	case TokenType::PLUS:
 		if (L.k == K::S || R.k == K::S) {
-			if (L.k == K::S && R.k == K::S) return Em{seq(L.c, "std::string", R.c, "std::string", [&](std::string a, std::string c) { return a + " + " + c; }), K::S};
+			if (L.k == K::S && R.k == K::S) {
+				std::string q; size_t n;
+				if (asStrLit(R.c, q, n)) return Em{"ys::cat(" + L.c + ", " + q + ", " + std::to_string(n) + ")", K::S}; // one allocation, no temporary for the literal
+				if (asStrLit(L.c, q, n)) return Em{"ys::cat(" + q + ", " + std::to_string(n) + ", " + R.c + ")", K::S};
+				return Em{seq(L.c, "std::string", R.c, "std::string", [&](std::string a, std::string c) { return a + " + " + c; }), K::S};
+			}
 			std::string a = fmtAny(L, line, col), c = fmtAny(R, line, col);
 			if (!order) return Em{"(" + a + " + " + c + ")", K::S};
 			std::string t1 = tmp(), t2 = tmp();
@@ -7075,6 +7142,19 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 				return Em{seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string c) { return std::string(neq ? "(!ys::feq(" : "(ys::feq(") + a + ", " + c + "))"; }), K::B};
 			if (L.k != R.k) // different static types are never identical (`5 === 5.0` is false)
 			return Em{"({ " + dropOf(L) + "; " + dropOf(R) + "; " + (neq ? "true" : "false") + "; })", K::B};
+		if (L.k == K::S && R.k == K::S) { // `s[i] === "a"`: a bounds check and a byte compare (A13)
+			auto chCmp = [&](const Em &x, const Em &lit, std::string &res) {
+				std::string q; size_t n;
+				static const char at[] = "ys::str_at(";
+				if (x.c.compare(0, sizeof at - 1, at) != 0 || !asStrLit(lit.c, q, n) || n != 1) return false;
+				std::string ch = q.substr(1, q.size() - 2);
+				if (ch == "'") ch = "\\'";
+				res = std::string(neq ? "(" : "(") + "ys::str_ch(" + x.c.substr(sizeof at - 1) + (neq ? " != '" : " == '") + ch + "')";
+				return true;
+			};
+			std::string res;
+			if (chCmp(L, R, res) || chCmp(R, L, res)) return Em{res, K::B};
+		}
 		return Em{seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string c) {
 			if (L.k == K::I && (L.big || R.big)) {
 				Em la{a, L.k, L.big}, ra{c, R.k, R.big};
@@ -8971,17 +9051,19 @@ Em Emitter::callExpr(CallExpr *c) {
 		if (fwFromName(n) != FW_NONE) return fxCall(c, fwFromName(n));
 		if (n == "println" || n == "print") {
 			std::string s = "({ ", post;
+			const std::string lb = tmp(); // A10: the items of the line go through one buffer; an item whose formatting can run user code flushes it first, so the order of output is unchanged
+			const std::string sep = lb + ".sp(); ", fl = lb + ".flush(); ";
 			for (size_t i = 0; i < c->args.size(); i++) {
 				if (VarInfo *ev = erefOf(c->args[i])) { // a reference that can die prints NoType (S20)
 					std::string t = tmp();
 					K ek = ev->k;
 					s += "auto " + t + " = " + ev->cpp + ".val(); "; // ruling 4: a dead reference raises ReferenceError here, before anything of this line is printed
-					post += (i ? "ys::out_sp(); " : "") + std::string("ys::out(") + fmtAny(Em{t, ek, false, nullptr}, c->line, c->col) + "); ";
+					post += (i ? sep : "") + fl + "ys::out(" + fmtAny(Em{t, ek, false, nullptr}, c->line, c->col) + "); ";
 					continue;
 				}
 				if (c->args[i]->type == ExprType::COMPREHENSION) { compSinkExpr = c->args[i]; compSinkPrint = true; }
 				if (c->args[i]->type == ExprType::VAR && c->args[i]->sty && c->args[i]->sty->k == TK::ClassObj && !find(static_cast<VarExpr *>(c->args[i])->name) && classes.count(static_cast<VarExpr *>(c->args[i])->name)) { // LT1: a class prints as <class 'Name'>
-					post += (i ? "ys::out_sp(); ys::out(" : "ys::out(") + std::string("std::string(") + strLit("<class '" + static_cast<VarExpr *>(c->args[i])->name + "'>") + ")); ";
+					post += (i ? sep : "") + lb + ".s(std::string(" + strLit("<class '" + static_cast<VarExpr *>(c->args[i])->name + "'>") + ")); ";
 					continue;
 				}
 				printArg = c->args[i];
@@ -8997,14 +9079,18 @@ Em Emitter::callExpr(CallExpr *c) {
 					visit(c->args[j], [&](Expr *x) { if (x->type == ExprType::METHOD_CALL && static_cast<MethodCallExpr *>(x)->object->sty && static_cast<MethodCallExpr *>(x)->object->sty->k == TK::Str) strShared = true; });
 				if (v.k == K::N && v.ty && v.ty->k == TK::None && !v.c.empty()) { // a call that returns nothing: it runs now, the value printed is None
 					s += "(void)(" + v.c + "); ";
-					post += (i ? "ys::out_sp(); ys::out(" : "ys::out(") + std::string("std::string(\"None\")") + "); ";
+					post += (i ? sep : "") + lb + ".s(std::string(\"None\")); ";
 					continue;
 				}
 				s += (v.big ? "ys::IT " : (v.k == K::I || v.k == K::F || v.k == K::B || (v.k == K::S && !strShared)) ? "auto " : "auto &&") + t + " = " + v.c + "; ";
-				post += (i ? "ys::out_sp(); ys::out(" : "ys::out(") + fmtAny(Em{t, v.k, v.big, v.ty}, c->line, c->col) + "); ";
+				bool plain = v.k == K::I || v.k == K::F || v.k == K::B || v.k == K::S; // formatting these cannot run user code
+				std::string item = fmtAny(Em{t, v.k, v.big, v.ty}, c->line, c->col);
+				if (v.k == K::I && !v.big) post += (i ? sep : "") + lb + ".i(" + t + "); ";
+				else if (plain) post += (i ? sep : "") + lb + ".s(" + item + "); ";
+				else post += (i ? sep : "") + fl + "ys::out(" + item + "); ";
 			}
-			s += post;
-			if (n == "println") s += "ys::out_nl(); ";
+			s += "ys::LB " + lb + "; " + post;
+			s += n == "println" ? lb + ".nl(); " : fl;
 			s += "})";
 			return Em{s, K::N};
 		}

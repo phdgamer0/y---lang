@@ -1,0 +1,37 @@
+#mode=strict
+define class W: {
+   #public:
+      define function __construct__() -> object: { let self.d: int = 0 }
+      define function down(n: int) -> int: {
+         self.d = n
+         return self.down(n + 1) + 1
+      }
+   #private:
+   #protected:
+}
+let reached: int = 0
+define function plain(n: int) -> int: {
+   reached = n
+   return plain(n + 1) + 1
+}
+define function ping(n: int) -> int: {
+   reached = n
+   return pong(n + 1) + 1
+}
+define function pong(n: int) -> int: {
+   reached = n
+   return ping(n + 1) + 1
+}
+define function sumto(n: int) -> int: {
+   if n <= 1: { return 1 }
+   return n + sumto(n - 1)
+}
+define function main() -> None: {
+   try: { println(plain(0)) } catch Error as e do: { println("plain", reached, e.message) }
+   try: { println(ping(0)) } catch Error as e do: { println("ping", reached, e.message) }
+   let w := W()
+   try: { println(w.down(0)) } catch Error as e do: { println("method", w.d, e.message) }
+   println(sumto(20), sumto(19000))
+   try: { println(sumto(25000)) } catch Error as e do: { println("sumto", e.message) }
+   try: { println(plain(0)) } catch Error as e do: { println("again", reached, e.message) }
+}

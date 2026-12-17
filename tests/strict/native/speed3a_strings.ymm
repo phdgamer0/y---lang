@@ -1,0 +1,55 @@
+#mode=strict
+define class H: {
+   #public:
+      define function __construct__() -> object: { let self.t: str = "" }
+      define function add() -> None: { self.t += "ab\n" }
+   #private:
+   #protected:
+}
+define function count(s: str, c: str) -> int: {
+   let n: int = 0
+   for i in range(length(s)) do: { if s[i] === "a": { n += 1 } }
+   return n
+}
+define function probe(s: str, i: int) -> None: {
+   try: {
+      println(i, s[i] === "x", "x" === s[i], s[i] !== "x", s[i] === "'", s[i] === "\"", s[i] === "\\", s[i] === "\n", s[i] === "\t", s[i] === "?", s[i] === " ", s[i] === "é", s[i] === "xy", s[i] === "")
+   } catch Error as e do: {
+      println(i, "raised", e.message)
+   }
+}
+define function main() -> None: {
+   let s: str = "xx'\"\\\n\t? é日本a"
+   for i in -16..16 do: { probe(s, i) }
+   println(count("banana", "a"), count("", "a"), count("aaa", "a"))
+   let t: str = ""
+   t += ""
+   t += "ab"
+   t += "é"
+   t += "\n"
+   t += "q\"r\\s'"
+   println(t, length(t))
+   let u: str = t + "!" + "?"
+   let v: str = "<" + u + ">"
+   let w: str = "" + t
+   let z: str = t + ""
+   println(u, v, w === t, z === t, length(v))
+   let k: int = 0
+   for i in 0..5 do: {
+      k += i
+      t += "n" + string(i * 1000003 % 1000) + "|"
+   }
+   println(t, k)
+   let b: int = 9223372036854775807
+   println("v=" + string(b) + "," + string(b + 1) + "," + string(-b - 1) + "," + string(b * b))
+   let h := H()
+   h.add()
+   h.add()
+   println(h.t, length(h.t))
+   let words: list[str] = ["a", "b"]
+   words[0] += "zz"
+   println(words, words[0] + "-" + words[1])
+   let r: str = ""
+   for i in 0..3000 do: { r += "xyz" }
+   println(length(r), r[2999], r[-1], r[8999] === "z", r[0] === "x")
+}

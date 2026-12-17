@@ -1,0 +1,42 @@
+#mode=strict
+define class P: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n: int = n }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let a: list[int] = [7] * 5
+   let b: list[int] = [1, 2, 3] * 4
+   let c: list[int] = [1, 2, 3, 4, 5] * 7
+   let z: list[int] = [9] * 0
+   let neg: list[int] = [9] * -3
+   let one: list[int] = [4, 5] * 1
+   println(a, b, c, z, neg, one)
+   println(length([0] * 100000), length([1, 2, 3] * 33333))
+   let f: list[float] = [0.5] * 3
+   let t: list[bool] = [true] * 4
+   let s: list[str] = ["ab"] * 3
+   println(f, t, s)
+   let rows: list[list[int]] = [[0, 0]] * 3
+   rows[1][0] = 5
+   println(rows)
+   let rows2: list[list[int]] = [[1], [2]] * 2
+   rows2[0][0] = 9
+   println(rows2)
+   println("ab" * 3, "x" * 5, "" * 4, "abc" * 0, "q" * -2, "héllo" * 3)
+   println(length("0123456789" * 1000), length("z" * 1000000))
+   let k: int = 1000001
+   try: {
+      let big: str = "x" * k
+      println(length(big))
+   } catch Error as e do: {
+      println(e.message)
+   }
+   try: {
+      let big: list[int] = [0] * k
+      println(length(big))
+   } catch Error as e do: {
+      println(e.message)
+   }
+}

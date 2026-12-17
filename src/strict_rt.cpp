@@ -142,6 +142,7 @@ void warn_plain(const char *type, const std::string &msg, int line, int col) {
 [[noreturn]] void raise_recursion() {
 	raise("RecursionError", "Maximum recursion depth exceeded (" + std::to_string(max_depth) + " nested calls). Check the base case of the recursive function.");
 }
+void frame_slow() { if (depth >= max_depth || (char *)__builtin_frame_address(0) < stack_floor) raise_recursion(); }
 [[noreturn]] void raise_key(const std::string &key, bool del, int line, int col) {
 	raise("KeyError", del ? "Cannot delete key " + key + ": it is not in the dictionary" : "Key not found: " + key, line, col);
 }
@@ -330,25 +331,11 @@ bool cmp_if_slow(int op, I a, double b) {
 	}
 	return valBin(t[op], x, y, 0, 0).isTruthy();
 }
-double divf(double a, double b, int line, int col) {
-	if (b == 0.0) raise_zero_div(line, col);
-	return a / b;
-}
-double divi(I a, I b, int line, int col) {
-	if (a.b == nullptr && b.b == nullptr) {
-		if (b.v == 0) raise_zero_div(line, col);
-		// the VM divides ints through doubles
-		return (double)a.v / (double)b.v;
-	}
+double divi_slow(I a, I b, int line, int col) {
 	Value x = toValue(a), y = toValue(b);
 	if (a.b) big_free(a.b);
 	if (b.b) big_free(b.b);
 	return valBin(TokenType::SLASH, x, y, line, col).asFloat();
-}
-double fmodf_(double a, double b, int line, int col) {
-	if (b == 0.0) raise_zero_mod(line, col);
-	double r = std::fmod(a, b);
-	return (r != 0 && ((r < 0) != (b < 0))) ? r + b : r;
 }
 I ffloor(double a, double b, int line, int col) {
 	return fromValue(valBin(TokenType::FLOOR_DIV, Value::Float(a), Value::Float(b), line, col));
@@ -427,8 +414,11 @@ std::string str_mul(const std::string &s, I n) {
 	std::string r;
 	if (n.v > 1000000) raise("MemoryError", "String repetition too large"); // the VM's limit: a count, whatever the size of the text
 	if (n.v > 0) {
-		r.reserve(s.size() * (size_t)n.v);
-		for (long long i = 0; i < n.v; i++) r += s;
+		if (s.size() == 1) return std::string((size_t)n.v, s[0]);
+		size_t total = s.size() * (size_t)n.v;
+		r.reserve(total);
+		r += s;
+		while (r.size() < total) r.append(r, 0, std::min(r.size(), total - r.size())); // doubling
 	}
 	return r;
 }
@@ -504,10 +494,11 @@ std::vector<long long> slice_idx(size_t n, bool ha, I a, bool hb, I b, bool hc, 
 }
 int str_cmp(const std::string &a, const std::string &b) { return a < b ? -1 : (a == b ? 0 : 1); }
 bool str_has(const std::string &needle, const std::string &s) { return s.find(needle) != std::string::npos; }
-void range_check(i64 a, i64 b, i64 s, int line, int col, bool call) {
+void range_fail(i64 a, i64 b, i64 s, int line, int col, bool call) {
 	const i64 lim = (i64)1 << 53;
 	if (a > lim || a < -lim || b > lim || b < -lim || s > lim || s < -lim) raise("OverflowError", "range bound is too large (limit 2**53)", line, col);
 	if (s == 0) raise("ValueError", call ? "range() step must not be zero" : "range step must not be zero", line, col);
+	raise("InternalError", "range_fail: nothing to report", line, col);
 }
 
 // list(a..b..s): the VM makes the range value (bounds checked), then converts it (more than a million steps is a MemoryError)
@@ -1231,3 +1222,17 @@ int run_main(const char *script, void (*body)()) {
 	}
 }
 } // namespace ys
+
+namespace ys { namespace slab {
+void *refill(size_t c) { // a 64 KiB block cut into chunks of c * 8 bytes, chained in address order; the first one is handed out
+	size_t sz = c * 8, n = 65536 / sz;
+	char *b = static_cast<char *>(::operator new(n * sz));
+	for (size_t i = 1; i + 1 < n; i++) *(void **)(b + i * sz) = b + (i + 1) * sz;
+	if (n > 1) { *(void **)(b + (n - 1) * sz) = nullptr; heads[c] = b + sz; }
+	return b;
+}
+} }
+namespace ys {
+void ovf_bin2(int op, i64 a, i64 b, const OvfSite *s) { ovf_bin(op, a, b, s->sink, s->name, s->line, s->col); }
+void ovf_bin(int op, i64 a, i64 b, int sink, const char *name, int line, int col) { raise_big(slow_bin(op, mk(a), mk(b), 0, 0).b, sink, name, line, col); }
+}

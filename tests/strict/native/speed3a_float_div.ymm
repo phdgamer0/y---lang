@@ -1,0 +1,36 @@
+#mode=strict
+define function fd(a: float, b: float) -> None: {
+   try: { println(a, b, a / b, a % b) } catch Error as e do: { println(a, b, "raised", e.message) }
+}
+define function idv(a: int, b: int) -> None: {
+   try: { println(a, b, a / b) } catch Error as e do: { println(a, b, "raised", e.message) }
+}
+define function mixed(a: int, f: float) -> None: {
+   try: { println(a, f, a / f, f / a, a % f, f % a) } catch Error as e do: { println(a, f, "raised", e.message) }
+}
+define function main() -> None: {
+   fd(7.5, 2.0)
+   fd(-7.5, 2.0)
+   fd(7.5, -2.0)
+   fd(-7.5, -2.0)
+   fd(1.0, 0.0)
+   fd(0.0, 0.0)
+   fd(5.0, 1e-300)
+   fd(0.0, -3.0)
+   fd(-0.0, 3.0)
+   idv(7, 2)
+   idv(-7, 2)
+   idv(1, 0)
+   idv(9223372036854775807, 3)
+   idv(-9223372036854775807 - 1, -1)
+   let huge: bigint = 123456789012345678901234567890
+   try: { println(huge / 7, huge / 0, 1) } catch Error as e do: { println("raised", e.message) }
+   println(huge / huge, 10 / huge)
+   mixed(3, 0.5)
+   mixed(-3, 0.5)
+   mixed(3, 0.0)
+   mixed(0, 2.5)
+   let s: float = 0.0
+   for i in 0..100 do: { s += 1.0 / (i + 1) + (i % 7) / 3.0 }
+   println(s)
+}

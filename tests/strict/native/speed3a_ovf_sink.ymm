@@ -1,0 +1,57 @@
+#mode=strict
+define class Box: {
+   #public:
+      define function __construct__(v: int) -> object: { let self.v: int = v }
+      define function grow(k: int) -> None: { self.v = self.v * k }
+   #private:
+   #protected:
+}
+define function add(a: int, b: int) -> int: { return a + b }
+define function sub(a: int, b: int) -> int: { return a - b }
+define function mul(a: int, b: int) -> int: { return a * b }
+define function mulmod(a: int, b: int) -> int: { return a * b % 1000 }
+define function cancel(a: int, b: int) -> int: { return a * b - a * b }
+define function nested(a: int, b: int) -> int: { return (a * b) + (a * b) }
+define function param(x: int) -> int: { return x }
+define function tryit(name: str, a: int, b: int, which: int) -> None: {
+   try: {
+      let r: int = 0
+      if which === 0: { r = add(a, b) }
+      else if which === 1: { r = sub(a, b) }
+      else if which === 2: { r = mul(a, b) }
+      else if which === 3: { r = mulmod(a, b) }
+      else if which === 4: { r = cancel(a, b) }
+      else if which === 5: { r = nested(a, b) }
+      else if which === 6: { r = param(a + b) }
+      else if which === 7: {
+         let l: list[int] = [1, 2]
+         l[0] = a * b
+         r = l[0]
+      } else if which === 8: {
+         let bx := Box(a)
+         bx.grow(b)
+         r = bx.v
+      } else: {
+         let t: int = a
+         t += b
+         t -= b * 2
+         r = t
+      }
+      println(name, which, "ok", r)
+   } catch Error as e do: {
+      println(name, which, "raised", e.message)
+   }
+}
+define function main() -> None: {
+   let big: int = 9223372036854775807
+   let small: int = -9223372036854775807 - 1
+   for w in 0..9 do: {
+      tryit("p", big, 1, w)
+      tryit("n", small, 1, w)
+      tryit("m", big, 2, w)
+      tryit("s", 3037000500, 3037000500, w)
+      tryit("z", 5, 7, w)
+      tryit("e", big, -1, w)
+      tryit("q", small, -1, w)
+   }
+}

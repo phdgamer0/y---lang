@@ -156,12 +156,12 @@ struct PendGuard { // declared first in a function: it dies after the locals, so
 	~PendGuard() noexcept(false) { if (__builtin_expect(g_pend, 0) && std::uncaught_exceptions() == u) pend_raise(); }
 };
 long long err_code(const char *type); // the default code of a built-in error type
-[[noreturn]] void raise_recursion();
-[[noreturn]] void raise_index(int line, int col);			// "List index out of range"
-[[noreturn]] void raise_zero_div(int line, int col);			// "Division by zero"
-[[noreturn]] void raise_zero_mod(int line, int col);			// "Modulo by zero"
-[[noreturn]] void raise_str_index(const char *msg, int line, int col);
-[[noreturn]] void raise_assert(const std::string &msg, bool hasMsg, int line, int col);
+[[noreturn]] __attribute__((cold)) void raise_recursion();
+[[noreturn]] __attribute__((cold)) void raise_index(int line, int col);			// "List index out of range"
+[[noreturn]] __attribute__((cold)) void raise_zero_div(int line, int col);			// "Division by zero"
+[[noreturn]] __attribute__((cold)) void raise_zero_mod(int line, int col);			// "Modulo by zero"
+[[noreturn]] __attribute__((cold)) void raise_str_index(const char *msg, int line, int col);
+[[noreturn]] __attribute__((cold)) void raise_assert(const std::string &msg, bool hasMsg, int line, int col);
 int run_main(const char *script, void (*body)());
 // S23: the words of the command line. The VM runs `ymm script words...`: `main(*args)` gets the script name and the words, `main(args)` one list of the words
 inline int g_argc = 1;
@@ -187,9 +187,10 @@ extern long depth; // starts at 1: the VM counts the frame of the script itself
 extern char *stack_floor; // the lowest address the program may use (set when the body starts)
 extern long soft_depth; // min(max_depth, 20000): the one compare of every call; past it the real limit and the stack address are checked
 // a limit above the default (`--max-depth`, YMM_MAX_DEPTH) can need more stack than the program has: past 20,000 nested calls the address of the frame is checked too
+__attribute__((noinline, cold)) void frame_slow(); // past soft_depth: the real limit and the stack address (its own frame is a little below the caller's: the test fires at most one frame early) (A7)
 struct Frame {
 	Frame() {
-		if (__builtin_expect(depth >= soft_depth, 0) && (depth >= max_depth || (char *)__builtin_frame_address(0) < stack_floor)) raise_recursion();
+		if (__builtin_expect(depth >= soft_depth, 0)) frame_slow();
 		++depth;
 	}
 	~Frame() { --depth; }
@@ -240,7 +241,10 @@ struct IT {
 inline void drop(I x) { if (x.b) big_free(x.b); } // evaluated and thrown away
 // where an int is stored: decides the TypeError text
 enum Sink { S_LOCKED, S_TYPED, S_PARAM, S_RETURN, S_ELEM, S_INDEX, S_RANGE, S_FIELD, S_OTYPED, S_OPARAM, S_ORETURN, S_OFIELD, S_DVALS, S_DVALI, S_LOCKREF, S_SKIP }; // S_DVAL*: a value stored in a dict with str / int keys; S_O*: the target is `int | None`
-[[noreturn]] void raise_big(Big *box, int sink, const char *name, int line, int col);
+[[noreturn]] __attribute__((cold)) void raise_big(Big *box, int sink, const char *name, int line, int col);
+[[noreturn]] __attribute__((cold)) void ovf_bin(int op, i64 a, i64 b, int sink, const char *name, int line, int col); // `a op b` overflowed 64 bits into a typed int: the VM's TypeError
+struct OvfSite { int sink; const char *name; int line, col; }; // where an overflow into a typed place is reported: one static record per site, so the cold call takes three arguments
+[[noreturn]] __attribute__((cold)) void ovf_bin2(int op, i64 a, i64 b, const OvfSite *s);
 // an inferred (`:=`) int variable that holds an I: the VM refuses a BigInt only while the variable holds a small int
 inline void assign_locked(I &var, I nv, int line, int col) {
 	if (var.b == nullptr) {
@@ -279,6 +283,22 @@ inline I mul(I a, I b) {
 }
 // native-int fast path of an int expression of native operands (docs/longtail.md, native speed 2): the result in 64 bits; `o` is set when the exact result is not one
 // (an overflow, a zero or -1 divisor), and the caller then evaluates the expression with the generic I operators instead
+// A5: floor `%` and `//` by a positive literal C: a power of two is a mask / shift (both floor for every sign), another C gets the one-instruction sign fix-up
+constexpr int log2c(i64 c) { int k = 0; while ((c >> k) > 1) ++k; return k; }
+template <i64 C> inline i64 modc(i64 a) {
+	if constexpr ((C & (C - 1)) == 0) return a & (C - 1);
+	else { i64 r = a % C; return r < 0 ? r + C : r; }
+}
+template <i64 C> inline i64 fdivc(i64 a) {
+	if constexpr ((C & (C - 1)) == 0) { return a >> log2c(C); }
+	else { i64 q = a / C; return q - ((a % C) >> 63 & 1); }
+}
+// A6: `C * x` cannot overflow exactly when x is in [-K, K], K = INT64_MAX / C: one unsigned range compare; outside it the flag sends the expression to the generic path
+template <i64 C> inline i64 mulc(i64 x, bool &o) {
+	constexpr i64 K = INT64_MAX / C;
+	if (__builtin_expect((unsigned long long)x + (unsigned long long)K > 2ull * (unsigned long long)K, 0)) { o = true; return 0; }
+	return x * C;
+}
 inline i64 addo(i64 a, i64 b, bool &o) { i64 r; if (__builtin_expect(__builtin_add_overflow(a, b, &r), 0)) o = true; return r; }
 inline i64 subo(i64 a, i64 b, bool &o) { i64 r; if (__builtin_expect(__builtin_sub_overflow(a, b, &r), 0)) o = true; return r; }
 inline i64 mulo(i64 a, i64 b, bool &o) { i64 r; if (__builtin_expect(__builtin_mul_overflow(a, b, &r), 0)) o = true; return r; }
@@ -347,9 +367,17 @@ inline bool cmp_fi(int op, double a, I b) {
 	return cmp_if(flip[op], b, a);
 }
 // `/`
-double divf(double a, double b, int line, int col);
-double divi(I a, I b, int line, int col);
-double fmodf_(double a, double b, int line, int col);
+inline double divf(double a, double b, int line, int col) { if (__builtin_expect(b == 0.0, 0)) raise_zero_div(line, col); return a / b; } // inline (A11)
+double divi_slow(I a, I b, int line, int col);
+inline double divi(I a, I b, int line, int col) { // the VM divides ints through doubles
+	if (__builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) == 0, 1)) { if (__builtin_expect(b.v == 0, 0)) raise_zero_div(line, col); return (double)a.v / (double)b.v; }
+	return divi_slow(a, b, line, col);
+}
+inline double fmodf_(double a, double b, int line, int col) {
+	if (__builtin_expect(b == 0.0, 0)) raise_zero_mod(line, col);
+	double r = std::fmod(a, b);
+	return (r != 0 && ((r < 0) != (b < 0))) ? r + b : r;
+}
 I ffloor(double a, double b, int line, int col);	// float `//`
 I from_double(double d, int line, int col);			// int(float)
 inline I d2i(double d, int line, int col) {
@@ -392,12 +420,47 @@ std::string fmt_lb(const std::vector<B8> &v);
 void out(const std::string &s);
 void out(const char *s, size_t n);
 inline void out_nl() { out("\n", 1); }
+// the items of one print / println line collected in a stack buffer and written with one call (A10). An item that can run user code flushes it first, so the order is unchanged.
+struct LB {
+	char b[1024];
+	size_t n = 0;
+	void flush() { if (n) { out(b, n); n = 0; } }
+	void raw(const char *p, size_t k) {
+		if (__builtin_expect(k > sizeof b - n, 0)) { flush(); if (k > sizeof b) { out(p, k); return; } }
+		memcpy(b + n, p, k);
+		n += k;
+	}
+	void s(const std::string &x) { raw(x.data(), x.size()); }
+	void i(i64 v) {
+		if (sizeof b - n < 24) flush();
+		char t[24];
+		int k = 0;
+		unsigned long long u = v < 0 ? 0ull - (unsigned long long)v : (unsigned long long)v;
+		do { t[k++] = (char)('0' + u % 10); u /= 10; } while (u);
+		if (v < 0) b[n++] = '-';
+		while (k) b[n++] = t[--k];
+	}
+	void sp() { raw(" ", 1); }
+	void nl() { raw("\n", 1); flush(); }
+};
 inline void out_sp() { out(" ", 1); }
 
 // ---------------------------------------------------------------------------------------------------- strings
 std::string str_mul(const std::string &s, I n);
 inline std::string str_cat(const std::string &a, const std::string &b) { return a + b; }
 std::string str_at(const std::string &s, I i, int line, int col);
+// the one byte `s[i]` is (a negative index counts from the end), the VM's errors when it is out of range (A13)
+inline char str_ch(const std::string &s, I i, int line, int col) {
+	if (__builtin_expect(i.b == nullptr, 1)) {
+		i64 k = i.v;
+		if (k < 0) k += (i64)s.size();
+		if (__builtin_expect((unsigned long long)k < s.size(), 1)) return s[(size_t)k];
+	}
+	return str_at(s, i, line, col)[0]; // raises
+}
+// `a + "lit"` and `"lit" + b` with one allocation (A12)
+inline std::string cat(const std::string &a, const char *p, size_t n) { std::string r; r.reserve(a.size() + n); r.append(a); r.append(p, n); return r; }
+inline std::string cat(const char *p, size_t n, const std::string &b) { std::string r; r.reserve(n + b.size()); r.append(p, n); r.append(b); return r; }
 std::string str_slice(const std::string &s, I start, I end, bool inclusive, I step, int line, int col); // s[start..end..step] as the VM's range index
 bool slice_bounds(I a, I b, bool inclusive, I c, size_t n, long long &lo, long long &hi, long long &step, int line, int col);
 template <class T> inline std::vector<T> list_slice(const std::vector<T> &v, I a, I b, bool inclusive, I c, int line, int col) { // elements are copied (shared cells stay shared)
@@ -492,7 +555,7 @@ template <class V, class K> inline DRef<V> dref_new(const LG<V> &c, const K &k, 
 template <class T> inline T &at(std::vector<T> &v, i64 i, int line, int col) { return v[at_idx(i, v.size(), line, col)]; }
 template <class T> inline const T &at(const std::vector<T> &v, i64 i, int line, int col) { return v[at_idx(i, v.size(), line, col)]; }
 template <class T> inline T &at(std::vector<T> &v, I i, int line, int col) { return v[at_idx_big(i, v.size(), line, col)]; }
-[[noreturn]] void raise_index_w(int line, int col); // "List assignment index out of range"
+[[noreturn]] __attribute__((cold)) void raise_index_w(int line, int col); // "List assignment index out of range"
 inline void str_set(std::string &s, i64 i, const std::string &c, int line, int col) { // `s[i] = c`: a negative index counts from the end, c is one byte
 	if (i < 0) i += (i64)s.size();
 	if (i < 0 || i >= (i64)s.size()) raise("IndexError", "String assignment index out of range", line, col);
@@ -543,7 +606,13 @@ template <class T> inline std::vector<T> list_mul(const std::vector<T> &v, I n) 
 	check_rep(v.size(), n);
 	std::vector<T> r;
 	i64 k = n.v;
-	if (k > 0 && !v.empty()) { r.reserve(v.size() * (size_t)k); for (i64 j = 0; j < k; j++) r.insert(r.end(), v.begin(), v.end()); }
+	if (k > 0 && !v.empty()) {
+		size_t total = v.size() * (size_t)k;
+		if (v.size() == 1) return std::vector<T>(total, v[0]); // `[x] * n`: one fill (elements that are cells share the cell, as a copy of the list does)
+		r.reserve(total);
+		r.insert(r.end(), v.begin(), v.end());
+		while (r.size() < total) r.insert(r.end(), r.begin(), r.begin() + std::min(r.size(), total - r.size())); // doubling: each copy takes elements already in r
+	}
 	return r;
 }
 inline bool list_has_big(I x, const std::vector<i64> &v) { if (x.b) { big_free(x.b); return false; } return std::find(v.begin(), v.end(), x.v) != v.end(); }
@@ -557,7 +626,12 @@ inline i64 range_count(i64 a, i64 b, i64 s, bool inclusive) { // the number of v
 	if (s > 0) return b < a || (!inclusive && b == a) ? 0 : inclusive ? (b - a) / s + 1 : (b - a + s - 1) / s;
 	return b > a || (!inclusive && b == a) ? 0 : inclusive ? (a - b) / (-s) + 1 : (a - b + (-s) - 1) / (-s);
 }
-void range_check(i64 a, i64 b, i64 s, int line, int col, bool call = false); // call: from range(...), not from a..b
+[[noreturn]] __attribute__((cold)) void range_fail(i64 a, i64 b, i64 s, int line, int col, bool call);
+// call: from range(...), not from a..b. Inline (A15): with literal bounds the test is folded away; otherwise it is a few compares
+inline void range_check(i64 a, i64 b, i64 s, int line, int col, bool call = false) {
+	const unsigned long long lim = 1ull << 53, w = 2 * lim;
+	if (__builtin_expect((unsigned long long)a + lim > w || (unsigned long long)b + lim > w || (unsigned long long)s + lim > w || s == 0, 0)) range_fail(a, b, s, line, col, call);
+}
 std::vector<i64> range_list(I a, I b, I s, bool inclusive, int line, int col, bool call = false); // call: from range(...) (its own step message)
 
 
@@ -1193,7 +1267,42 @@ struct Obj;
 // a static field of one class (S13): `has` is false until the class is written (or declares it); a read then goes to the parent
 template <class T> struct SSlot { bool has = false; T v{}; bool lit = true; }; // lit: a string that is still the program's constant (S13)
 struct Memo { std::unordered_map<const Obj *, op<Obj>> m; }; // one `$x`: an object reached twice is copied once (the VM's deep copy keeps the sharing, and cycles)
+// Size-class pool for objects (docs/native-optimisation-hunt.md A1): 8-byte classes up to 256 bytes, each with a free list carved from 64 KiB blocks; no malloc header, no
+// rounding to 16. Memory a class gave back stays in its list (never returned to the OS). Every field of an emitted class is aligned to at most 8. A sanitizer build
+// (ASan sees nothing inside a block) and -DYS_NO_SLAB go back to the plain `new`.
+#if defined(YS_NO_SLAB) || defined(__SANITIZE_ADDRESS__) || defined(__SANITIZE_THREAD__)
+#define YS_SLAB 0
+#elif defined(__has_feature)
+#if __has_feature(address_sanitizer) || __has_feature(thread_sanitizer) || __has_feature(memory_sanitizer)
+#define YS_SLAB 0
+#endif
+#endif
+#ifndef YS_SLAB
+#define YS_SLAB 1
+#endif
+namespace slab {
+constexpr size_t kMax = 256;
+inline void *heads[kMax / 8 + 1];
+__attribute__((noinline, cold)) void *refill(size_t cls); // carves a new block into the list of `cls`, returns the first chunk
+inline void *alloc(size_t n) {
+	size_t c = (n + 7) >> 3;
+	if (__builtin_expect(n > kMax, 0)) return ::operator new(n);
+	void *p = heads[c];
+	if (__builtin_expect(p != nullptr, 1)) { heads[c] = *(void **)p; return p; }
+	return refill(c);
+}
+inline void release(void *p, size_t n) {
+	if (__builtin_expect(n > kMax, 0)) { ::operator delete(p); return; }
+	size_t c = (n + 7) >> 3;
+	*(void **)p = heads[c];
+	heads[c] = p;
+}
+}
 struct Obj {
+#if YS_SLAB
+	static void *operator new(size_t n) { return slab::alloc(n); }
+	static void operator delete(void *p, size_t n) { slab::release(p, n); }
+#endif
 	unsigned long long rc = 0; // the number of handles (op) that hold the object; it is deleted when the last one goes
 	Obj() {}
 	Obj(const Obj &) {} // a copy (`$x`, ys_clone) is a new object: nobody holds it yet

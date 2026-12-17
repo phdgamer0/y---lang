@@ -1,0 +1,134 @@
+#mode=strict
+define class Node: {
+   #public:
+      define function __construct__(v: int, nx: Node | None) -> object: {
+         let self.v: int = v
+         let self.nx: Node | None = nx
+      }
+   #private:
+   #protected:
+}
+define class Wide: {
+   #public:
+      define function __construct__(a: int) -> object: {
+         let self.a: int = a
+         let self.b: int = a + 1
+         let self.c: int = a + 2
+         let self.d: int = a + 3
+         let self.e: int = a + 4
+         let self.f: int = a + 5
+         let self.g: int = a + 6
+         let self.h: int = a + 7
+         let self.i: int = a + 8
+         let self.j: int = a + 9
+         let self.k: int = a + 10
+         let self.l: int = a + 11
+         let self.m: int = a + 12
+         let self.n: int = a + 13
+         let self.o: int = a + 14
+         let self.p: int = a + 15
+         let self.q: int = a + 16
+         let self.r: int = a + 17
+         let self.s: int = a + 18
+         let self.t: int = a + 19
+         let self.u: int = a + 20
+         let self.v: int = a + 21
+         let self.w: int = a + 22
+         let self.x: int = a + 23
+         let self.y: int = a + 24
+         let self.z: int = a + 25
+         let self.a1: int = a + 26
+         let self.b1: int = a + 27
+         let self.c1: int = a + 28
+         let self.d1: int = a + 29
+         let self.e1: int = a + 30
+         let self.f1: int = a + 31
+         let self.g1: int = a + 32
+         let self.h1: int = a + 33
+         let self.i1: int = a + 34
+         let self.j1: int = a + 35
+      }
+      define function total() -> int: {
+         return self.a + self.b + self.c + self.d + self.e + self.f + self.g + self.h + self.i + self.j + self.k + self.l + self.m + self.n + self.o + self.p + self.q + self.r + self.s + self.t + self.u + self.v + self.w + self.x + self.y + self.z + self.a1 + self.b1 + self.c1 + self.d1 + self.e1 + self.f1 + self.g1 + self.h1 + self.i1 + self.j1
+      }
+   #private:
+   #protected:
+}
+define class Tiny: {
+   #public:
+      define function __construct__(t: int) -> object: { let self.t: int = t }
+   #private:
+   #protected:
+}
+define class Base: {
+   #public:
+      define function __construct__(a: int) -> object: { let self.a: int = a }
+      define function who() -> str: { return "base" + string(self.a) }
+   #private:
+   #protected:
+}
+define class Derived: inherits Base: {
+   #public:
+      define function __construct__(a: int, b: str, c: float) -> object: {
+         super().__construct__(a)
+         let self.b: str = b
+         let self.c: float = c
+      }
+      define function who() -> str: { return "derived" + string(self.a) + self.b + string(self.c) }
+   #private:
+   #protected:
+}
+define class D: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n: int = n }
+      define function __destruct__() -> None: { println("bye", self.n) }
+   #private:
+   #protected:
+}
+define function chain(n: int) -> Node | None: {
+   let head: Node | None = None
+   for i in range(n) do: { head = Node(i, head) }
+   return head
+}
+define function total(h: Node | None) -> int: {
+   let s: int = 0
+   let p: Node | None = h
+   while p !== None do: {
+      s += p.v
+      p = p.nx
+   }
+   return s
+}
+define function main() -> None: {
+   for round in range(4) do: {
+      let h: Node | None = chain(1000 + round)
+      println(round, total(h))
+      let w := Wide(round * 100)
+      let const t := Tiny(round)
+      println(w.total(), t.t)
+   }
+   let objs: list[Base] = []
+   for i in range(6) do: {
+      if i % 2 === 0: { objs.append(Base(i)) }
+      else: { objs.append(Derived(i, "x" * i, i / 4)) }
+   }
+   for o in objs do: { println(o.who()) }
+   objs = []
+   let again: list[Base] = []
+   for const i in range(6) do: { again.append(Derived(i * 10, "y", 0.5)) }
+   for o in again do: { println(o.who()) }
+   for i in range(3) do: {
+      let const d := D(i)
+      let const e := D(i + 10)
+      println("scope", d.n + e.n)
+   }
+   let const keep := D(99)
+   let ws: list[Wide] = []
+   for i in range(50) do: { ws.append(Wide(i)) }
+   let s: int = 0
+   for w in ws do: { s += w.total() }
+   println(s)
+   ws = []
+   let w2 := Wide(7)
+   println(w2.total(), keep.n)
+}

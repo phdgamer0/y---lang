@@ -1,0 +1,79 @@
+#mode=strict
+define function m2(a: int) -> int: { return a % 2 }
+define function m8(a: int) -> int: { return a % 8 }
+define function m7(a: int) -> int: { return a % 7 }
+define function m1(a: int) -> int: { return a % 1 }
+define function d2(a: int) -> int: { return a // 2 }
+define function d16(a: int) -> int: { return a // 16 }
+define function d7(a: int) -> int: { return a // 7 }
+define function d1(a: int) -> int: { return a // 1 }
+define function t3(a: int) -> int: { return 3 * a + 1 }
+define function t3b(a: int) -> int: { return a * 3 - 1 }
+define function t4(a: int) -> int: { return 4 * a }
+define function t4i(a: int) -> int: { return 4 * a % 1000 }
+define function t1000(a: int) -> int: { return a * 1000 + 7 }
+define function t2c(a: int) -> int: { return 2 * a - 2 * a }
+define function cmp3(a: int) -> bool: { return 3 * a > 10 }
+define function mix(a: int) -> int: { return (a * 5) // 3 % 11 }
+define function show(a: int) -> None: {
+   println(a, m2(a), m8(a), m7(a), m1(a), d2(a), d16(a), d7(a), d1(a))
+}
+define function try3(name: str, a: int) -> None: {
+   try: { println(name, a, t3(a)) } catch Error as e do: { println(name, a, "raised", e.message) }
+   try: { println(name, a, t3b(a)) } catch Error as e do: { println(name, a, "raised", e.message) }
+   try: { println(name, a, t4(a)) } catch Error as e do: { println(name, a, "raised", e.message) }
+   try: { println(name, a, t4i(a)) } catch Error as e do: { println(name, a, "raised", e.message) }
+   try: { println(name, a, t1000(a)) } catch Error as e do: { println(name, a, "raised", e.message) }
+   try: { println(name, a, t2c(a), cmp3(a)) } catch Error as e do: { println(name, a, "raised", e.message) }
+   try: { println(name, a, mix(a)) } catch Error as e do: { println(name, a, "raised", e.message) }
+}
+define function main() -> None: {
+   let big: int = 9223372036854775807
+   let lo: int = -9223372036854775807 - 1
+   show(0)
+   show(1)
+   show(-1)
+   show(2)
+   show(-2)
+   show(7)
+   show(-7)
+   show(8)
+   show(-8)
+   show(15)
+   show(-15)
+   show(16)
+   show(-16)
+   show(17)
+   show(-17)
+   show(100)
+   show(-100)
+   show(big)
+   show(lo)
+   show(big - 1)
+   show(lo + 1)
+   let k3: int = 3074457345618258602
+   let k4: int = 2305843009213693951
+   try3("v", 0)
+   try3("v", 1)
+   try3("v", -1)
+   try3("v", 5)
+   try3("v", k3)
+   try3("v", k3 + 1)
+   try3("v", -k3)
+   try3("v", -k3 - 1)
+   try3("v", -k3 - 2)
+   try3("v", k4)
+   try3("v", k4 + 1)
+   try3("v", -k4)
+   try3("v", -k4 - 1)
+   try3("v", -k4 - 2)
+   try3("v", big)
+   try3("v", lo)
+   try3("v", 9223372036854775)
+   try3("v", 9223372036854776)
+   try3("v", -9223372036854775)
+   try3("v", -9223372036854776)
+   let s: int = 0
+   for i in 0..1000 do: { s += (i * 7) % 5 + (i - 500) // 3 + (500 - i) % 4 }
+   println(s)
+}
