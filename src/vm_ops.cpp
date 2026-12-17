@@ -2313,8 +2313,16 @@ static const TypeSpec *fitSpec(const Value &v, const TypeSpec &s, bool element) 
 	if (s.alts.empty())
 		return fitAlt(v, s, element);
 	for (const auto &a : s.alts)
-		if (fitAlt(v, *a, element))
-			return a.get();
+		if (fitAlt(v, *a, element)) {
+			if (a->base != ValueType::FIXED)
+				return a.get();
+			// one fixed order for the fixed-width members, whatever the written order: integers by kind (narrow to wide), then floats (owner, 2026-12-17; the native backend's order)
+			const TypeSpec *best = a.get();
+			for (const auto &b : s.alts)
+				if (b->base == ValueType::FIXED && (fwIsFloat(b->fw) != fwIsFloat(best->fw) ? !fwIsFloat(b->fw) : b->fw < best->fw) && fitAlt(v, *b, element))
+					best = b.get();
+			return best;
+		}
 	return fitWidened(v, s);
 }
 

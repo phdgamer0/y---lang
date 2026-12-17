@@ -3489,13 +3489,16 @@ public:
 		return e.c;
 	}
 	std::string convE(Expr *x, K want, const Sink &sk, TypeP wty = nullptr) {
-		if (wty && isFxUnion(wty) && x->type == ExprType::NUMBER && !static_cast<NumberExpr *>(x)->fw) { // the VM stores a plain number: its enforceType picks the member (the checker typed the literal as one of them)
-			auto *n = static_cast<NumberExpr *>(x);
+		bool negLit = x->type == ExprType::BINARY && static_cast<BinExpr *>(x)->unary && static_cast<BinExpr *>(x)->op == TokenType::MINUS && static_cast<BinExpr *>(x)->right->type == ExprType::NUMBER; // `-3`
+		NumberExpr *litN = x->type == ExprType::NUMBER ? static_cast<NumberExpr *>(x) : negLit ? static_cast<NumberExpr *>(static_cast<BinExpr *>(x)->right) : nullptr;
+		if (wty && isFxUnion(wty) && litN && !litN->fw) { // the VM stores a plain number: its enforceType picks the member (the checker typed the literal as one of them)
+			auto *n = litN;
+			double nval = negLit ? -n->val : n->val;
 			char buf[40];
-			snprintf(buf, sizeof buf, "%.17g", n->val);
+			snprintf(buf, sizeof buf, "%.17g", nval);
 			std::string d = buf;
 			if (d.find_first_of(".eEn") == std::string::npos) d += ".0";
-			return conv(n->isFloat ? Em{d, K::F} : Em{intLit((long long)n->val), K::I}, want, sk, x->line, x->col, wty);
+			return conv(n->isFloat ? Em{d, K::F} : Em{intLit((long long)nval), K::I}, want, sk, x->line, x->col, wty);
 		}
 		return conv(ex(x), want, sk, x->line, x->col, wty);
 	}
