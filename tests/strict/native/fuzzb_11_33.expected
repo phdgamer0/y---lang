@@ -26,6 +26,159 @@ warning[W0025 unused-import]: 'mbump' is imported but never used
   |        ^^^^^
   = help: remove the import, or use the name
 
+warning[W0044 never-changed]: 'a' is never changed
+ --> fuzzb_11_33.Y:7:22
+  |
+7 | define function bsum(a: bigint, b: bigint) -> bigint: { return a + b }
+  |                      ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+7 ~ define function bsum(const a: bigint, b: bigint) -> bigint: { return a + b }
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> fuzzb_11_33.Y:7:33
+  |
+7 | define function bsum(a: bigint, b: bigint) -> bigint: { return a + b }
+  |                                 ^ only read
+  = help: write `const b` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const b`
+7 ~ define function bsum(a: bigint, const b: bigint) -> bigint: { return a + b }
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> fuzzb_11_33.Y:8:22
+  |
+8 | define function bmul(a: bigint, b: bigint) -> bigint: {
+  |                      ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+8 ~ define function bmul(const a: bigint, b: bigint) -> bigint: {
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> fuzzb_11_33.Y:8:33
+  |
+8 | define function bmul(a: bigint, b: bigint) -> bigint: {
+  |                                 ^ only read
+  = help: write `const b` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const b`
+8 ~ define function bmul(a: bigint, const b: bigint) -> bigint: {
+
+warning[W0044 never-changed]: 'b' is never changed
+  --> fuzzb_11_33.Y:12:23
+   |
+12 | define function bpow2(b: bigint, k: int) -> bigint: {
+   |                       ^ only read
+   = help: write `const b` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const b`
+12 ~ define function bpow2(const b: bigint, k: int) -> bigint: {
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> fuzzb_11_33.Y:12:34
+   |
+12 | define function bpow2(b: bigint, k: int) -> bigint: {
+   |                                  ^ only read
+   = help: write `const k` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const k`
+12 ~ define function bpow2(b: bigint, const k: int) -> bigint: {
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> fuzzb_11_33.Y:17:29
+   |
+17 | define cached function cint(n: int) -> int: {
+   |                             ^ only read
+   = help: write `const n` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const n`
+17 ~ define cached function cint(const n: int) -> int: {
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> fuzzb_11_33.Y:26:29
+   |
+26 | define cached function cflt(x: float, k: int) -> float: {
+   |                             ^ only read
+   = help: write `const x` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const x`
+26 ~ define cached function cflt(const x: float, k: int) -> float: {
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> fuzzb_11_33.Y:26:39
+   |
+26 | define cached function cflt(x: float, k: int) -> float: {
+   |                                       ^ only read
+   = help: write `const k` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const k`
+26 ~ define cached function cflt(x: float, const k: int) -> float: {
+
+warning[W0044 never-changed]: 's' is never changed
+  --> fuzzb_11_33.Y:30:29
+   |
+30 | define cached function cstr(s: str, n: int) -> str: {
+   |                             ^ only read
+   = help: write `const s` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const s`
+30 ~ define cached function cstr(const s: str, n: int) -> str: {
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> fuzzb_11_33.Y:30:37
+   |
+30 | define cached function cstr(s: str, n: int) -> str: {
+   |                                     ^ only read
+   = help: write `const n` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const n`
+30 ~ define cached function cstr(s: str, const n: int) -> str: {
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> fuzzb_11_33.Y:34:30
+   |
+34 | define cached function cnone(n: int) -> None: {
+   |                              ^ only read
+   = help: write `const n` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const n`
+34 ~ define cached function cnone(const n: int) -> None: {
+
+warning[W0044 never-changed]: 'a' is never changed
+  --> fuzzb_11_33.Y:38:30
+   |
+38 | define cached function cbool(a: bool, b: int) -> bool: {
+   |                              ^ only read
+   = help: write `const a` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const a`
+38 ~ define cached function cbool(const a: bool, b: int) -> bool: {
+
+warning[W0044 never-changed]: 'b' is never changed
+  --> fuzzb_11_33.Y:38:39
+   |
+38 | define cached function cbool(a: bool, b: int) -> bool: {
+   |                                       ^ only read
+   = help: write `const b` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const b`
+38 ~ define cached function cbool(a: bool, const b: int) -> bool: {
+
+warning[W0044 never-changed]: 'ix0' is never changed
+  --> fuzzb_11_33.Y:43:8
+   |
+43 |    let ix0: list[int] = [10, 20, 30]
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const ix0 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const ix0`
+43 ~    let const ix0: list[int] = [10, 20, 30]
+
+warning[W0044 never-changed]: 'sx1' is never changed
+  --> fuzzb_11_33.Y:45:8
+   |
+45 |    let sx1 := ""
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const sx1 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const sx1`
+45 ~    let const sx1 := ""
+
+warning[W0044 never-changed]: 'lx1' is never changed
+  --> fuzzb_11_33.Y:46:8
+   |
+46 |    let lx1: list[int] = [6, 5, 6, -9, 8, -1, 4, 6, -8]
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const lx1 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const lx1`
+46 ~    let const lx1: list[int] = [6, 5, 6, -9, 8, -1, 4, 6, -8]
+
 warning[W0005 self-comparison]: 'b2' is compared with itself
   --> fuzzb_11_33.Y:55:61
    |
@@ -33,7 +186,43 @@ warning[W0005 self-comparison]: 'b2' is compared with itself
    |                                                             ^^^
    = help: the result never depends on the value; compare it with something else
 
-warning: fuzzb_11_33.Y (5 warnings)
+warning[W0044 never-changed]: 'ix3' is never changed
+  --> fuzzb_11_33.Y:58:8
+   |
+58 |    let ix3: list[int] = [10, 20, 30]
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const ix3 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const ix3`
+58 ~    let const ix3: list[int] = [10, 20, 30]
+
+warning[W0044 never-changed]: 'sx8' is never changed
+  --> fuzzb_11_33.Y:82:8
+   |
+82 |    let sx8 := "héllo wörld"
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const sx8 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const sx8`
+82 ~    let const sx8 := "héllo wörld"
+
+warning[W0044 never-changed]: 'lx8' is never changed
+  --> fuzzb_11_33.Y:83:8
+   |
+83 |    let lx8: list[int] = [6, 8, 9, -2]
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const lx8 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const lx8`
+83 ~    let const lx8: list[int] = [6, 8, 9, -2]
+
+warning[W0044 never-changed]: 'ix10' is never changed
+  --> fuzzb_11_33.Y:98:8
+   |
+98 |    let ix10: list[int] = [10, 20, 30]
+   |        ^^^^ only read
+   = help: a variable that is only read can be `let const ix10 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const ix10`
+98 ~    let const ix10: list[int] = [10, 20, 30]
+
+warning: fuzzb_11_33.Y (26 warnings)
 E List index out of range
  [-8, 6, 4, -1, 8, -9, 6, 5, 6] 9
  [] 0
@@ -59,7 +248,7 @@ E Key not found: -3
  [] 0
 �llo wörld [9, -2] 2
  [] 0
-{-1 : 22, 5 : 8, 6 : -871509787656907713528983453696, -2 : -101457092405402533889} 4 true -871509787656907713528983453696
+{-2 : -101457092405402533889, 6 : -871509787656907713528983453696, 5 : 8, -1 : 22} 4 true -871509787656907713528983453696
 false
 E List index out of range
 Program finished successfully in X seconds with code 0

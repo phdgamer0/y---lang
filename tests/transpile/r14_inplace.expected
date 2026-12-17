@@ -1,3 +1,130 @@
+warning[W0044 never-changed]: 'o' is never changed
+ --> r14_inplace.Y:7:35
+  |
+7 |       define function __plus_eq__(o): { self.n += o }
+  |                                   ^ only read
+  = help: write `const o` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const o`
+7 ~       define function __plus_eq__(const o): { self.n += o }
+
+warning[W0044 never-changed]: 't' is never changed
+  --> r14_inplace.Y:43:8
+   |
+43 |    let t = s
+   |        ^ only read
+   = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const t`
+43 ~    let const t = s
+
+warning[W0044 never-changed]: 'xs' is never changed
+  --> r14_inplace.Y:53:8
+   |
+53 |    let xs = [0, 1, true, false, None, "s", "", [], [1], 2.5, 0.0, Counter(), 9223372036854775807]
+   |        ^^ only read
+   = help: a variable that is only read can be `let const xs = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const xs`
+53 ~    let const xs = [0, 1, true, false, None, "s", "", [], [1], 2.5, 0.0, Counter(), 9223372036854775807]
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> r14_inplace.Y:55:8
+   |
+55 |    for i in range(length(xs)) do: {
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+55 ~    for const i in range(length(xs)) do: {
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> r14_inplace.Y:60:8
+   |
+60 |    let k = 3
+   |        ^ only read
+   = help: a variable that is only read can be `let const k = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const k`
+60 ~    let const k = 3
+
+warning[W0044 never-changed]: 'ds' is never changed
+  --> r14_inplace.Y:63:8
+   |
+63 |    let ds = {"a": 1, "b": 0}
+   |        ^^ only read
+   = help: a variable that is only read can be `let const ds = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const ds`
+63 ~    let const ds = {"a": 1, "b": 0}
+
+warning[W0044 never-changed]: 'str' is never changed
+  --> r14_inplace.Y:66:8
+   |
+66 |    let str = "abc"
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const str = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const str`
+66 ~    let const str = "abc"
+
+warning[W0044 never-changed]: 'ys' is never changed
+  --> r14_inplace.Y:70:8
+   |
+70 |    let ys = [1, 2, 3, 2.5, 9223372036854775807, 4, "x"]
+   |        ^^ only read
+   = help: a variable that is only read can be `let const ys = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const ys`
+70 ~    let const ys = [1, 2, 3, 2.5, 9223372036854775807, 4, "x"]
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> r14_inplace.Y:72:8
+   |
+72 |    for i in range(4) do: { acc += ys[i] }
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+72 ~    for const i in range(4) do: { acc += ys[i] }
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> r14_inplace.Y:75:8
+   |
+75 |    for i in range(5) do: { big += ys[i] }
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+75 ~    for const i in range(5) do: { big += ys[i] }
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> r14_inplace.Y:81:8
+   |
+81 |    for i in range(3) do: { z += ys[-1 - i] }
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+81 ~    for const i in range(3) do: { z += ys[-1 - i] }
+
+warning[W0044 never-changed]: 'i' is never changed
+   --> r14_inplace.Y:113:8
+    |
+113 |    for i in range(5) do: { xs.append(i * 2) }
+    |        ^ only read
+    = help: write `for const i in ...`
+    = suggestion: make it const: `for const`
+113 ~    for const i in range(5) do: { xs.append(i * 2) }
+
+warning[W0044 never-changed]: 'ys' is never changed
+   --> r14_inplace.Y:114:8
+    |
+114 |    let ys = xs
+    |        ^^ only read
+    = help: a variable that is only read can be `let const ys = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const ys`
+114 ~    let const ys = xs
+
+warning[W0044 never-changed]: 'n' is never changed
+   --> r14_inplace.Y:117:8
+    |
+117 |    let n = xs.append(7)
+    |        ^ only read
+    = help: a variable that is only read can be `let const n = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const n`
+117 ~    let const n = xs.append(7)
+
+warning: r14_inplace.Y (14 warnings)
 9223372036854775807
 9223372036854775808
 9223372036854775809
@@ -20,7 +147,7 @@ str yes
 [0, 1, 2, 3, 4, 5, 6]
 [false, 2.5, None]
 [5, [11, 20]] [11, 20]
-{"b" : 2, "a" : true}
+{"a" : true, "b" : 2}
 typed Cannot put float() into list()[int()]
 [1, 7, 3]
 range List assignment index out of range

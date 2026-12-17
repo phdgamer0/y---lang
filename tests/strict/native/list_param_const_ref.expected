@@ -1,0 +1,83 @@
+warning[W0044 never-changed]: 'i' is never changed
+ --> list_param_const_ref.Y:7:38
+  |
+7 | define function total(xs: list[int], i: int) -> int: {
+  |                                      ^ only read
+  = help: write `const i` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const i`
+7 ~ define function total(xs: list[int], const i: int) -> int: {
+
+warning[W0044 never-changed]: 'xs' is never changed
+  --> list_param_const_ref.Y:16:23
+   |
+16 | define function touch(xs: list[int]) -> int: {
+   |                       ^^ only read
+   = help: write `const xs` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const xs`
+16 ~ define function touch(const xs: list[int]) -> int: {
+
+warning[W0044 never-changed]: 't' is never changed
+  --> list_param_const_ref.Y:20:27
+   |
+20 | define function touch_str(t: str) -> int: {
+   |                           ^ only read
+   = help: write `const t` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const t`
+20 ~ define function touch_str(const t: str) -> int: {
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> list_param_const_ref.Y:26:8
+   |
+26 |    for x in a do: { s += x }
+   |        ^ only read
+   = help: write `for const x in ...`
+   = suggestion: make it const: `for const`
+26 ~    for const x in a do: { s += x }
+
+warning[W0044 never-changed]: 'y' is never changed
+  --> list_param_const_ref.Y:27:8
+   |
+27 |    for y in b do: { s += y }
+   |        ^ only read
+   = help: write `for const y in ...`
+   = suggestion: make it const: `for const`
+27 ~    for const y in b do: { s += y }
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> list_param_const_ref.Y:30:47
+   |
+30 | define function count_true(flags: list[bool], i: int) -> int: {
+   |                                               ^ only read
+   = help: write `const i` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const i`
+30 ~ define function count_true(flags: list[bool], const i: int) -> int: {
+
+warning[W0044 never-changed]: 'xs' is never changed
+  --> list_param_const_ref.Y:35:22
+   |
+35 | define function both(xs: list[int], ys: list[int]) -> int: {
+   |                      ^^ only read
+   = help: write `const xs` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const xs`
+35 ~ define function both(const xs: list[int], ys: list[int]) -> int: {
+
+warning[W0044 never-changed]: 'ys' is never changed
+  --> list_param_const_ref.Y:35:37
+   |
+35 | define function both(xs: list[int], ys: list[int]) -> int: {
+   |                                     ^^ only read
+   = help: write `const ys` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const ys`
+35 ~ define function both(xs: list[int], const ys: list[int]) -> int: {
+
+warning: list_param_const_ref.Y (8 warnings)
+10
+11 [1, 2, 3, 4]
+3 [1, 2, 3, 9]
+3 abcz
+8.0
+3
+4 5
+19945
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1,0 +1,71 @@
+warning[W0044 never-changed]: 'k' is never changed
+  --> object_param.Y:10:33
+   |
+10 |       define function __times__(k: int()) -> Vec: { return Vec(self.x * k, self.y * k) }
+   |                                 ^ only read
+   = help: write `const k` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const k`
+10 ~       define function __times__(const k: int()) -> Vec: { return Vec(self.x * k, self.y * k) }
+
+warning[W0044 never-changed]: 'o' is never changed
+  --> object_param.Y:11:33
+   |
+11 |       define function __times__(o: object()) -> int: {
+   |                                 ^ only read
+   = help: write `const o` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const o`
+11 ~       define function __times__(const o: object()) -> int: {
+
+warning[W0044 never-changed]: 'v' is never changed
+  --> object_param.Y:12:25
+   |
+12 |          if o is Vec as v: { return self.x * v.x + self.y * v.y }
+   |                         ^ only read
+   = help: bind it with `as const v`
+   = suggestion: make it const: `const v`
+12 ~          if o is Vec as const v: { return self.x * v.x + self.y * v.y }
+
+warning[W0044 never-changed]: 'o' is never changed
+  --> object_param.Y:26:22
+   |
+26 | define function kind(o: object()) -> str: {
+   |                      ^ only read
+   = help: write `const o` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const o`
+26 ~ define function kind(const o: object()) -> str: {
+
+warning[W0044 never-changed]: 'v' is never changed
+  --> object_param.Y:27:19
+   |
+27 |    if o is Vec as v: { return "vec " + string(v.x) }
+   |                   ^ only read
+   = help: bind it with `as const v`
+   = suggestion: make it const: `const v`
+27 ~    if o is Vec as const v: { return "vec " + string(v.x) }
+
+warning[W0044 never-changed]: 'a' is never changed
+  --> object_param.Y:31:22
+   |
+31 | define function same(a: object(), b: object()) -> bool: { return a === b }
+   |                      ^ only read
+   = help: write `const a` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const a`
+31 ~ define function same(const a: object(), b: object()) -> bool: { return a === b }
+
+warning[W0044 never-changed]: 'b' is never changed
+  --> object_param.Y:31:35
+   |
+31 | define function same(a: object(), b: object()) -> bool: { return a === b }
+   |                                   ^ only read
+   = help: write `const b` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const b`
+31 ~ define function same(a: object(), const b: object()) -> bool: { return a === b }
+
+warning: object_param.Y (7 warnings)
+int string object
+vec 1 k
+true
+11
+true false
+Program finished successfully in X seconds with code 0
+rc=0

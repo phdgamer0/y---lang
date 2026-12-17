@@ -1,3 +1,22 @@
+warning[W0044 never-changed]: 'k' is never changed
+  --> fuzzdict_3_24.Y:18:8
+   |
+18 |    for k in d0 do: { acc += length(string(k)) }
+   |        ^ only read
+   = help: write `for const k in ...`
+   = suggestion: make it const: `for const`
+18 ~    for const k in d0 do: { acc += length(string(k)) }
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> fuzzdict_3_24.Y:22:8
+   |
+22 |    for i in 0..39 do: { d1[i * 1 - 24] = "" }
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+22 ~    for const i in 0..39 do: { d1[i * 1 - 24] = "" }
+
+warning: fuzzdict_3_24.Y (2 warnings)
 0
 None 
 KeyError: Key not found: a
@@ -6,7 +25,7 @@ false true
 ["world82"] [100]
  
 
-[14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, -13, -14, -15, -16, -17, -18, -20, -21, -22, -23, -24, -19, 599952, 0, -12, -11, -10, -9, -8, -7, -6, 374527, -5, -4, -3, -2, -1, 1, 2, 3] ["", "", "", "", "", "", "x y", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "a", "", "", "", "", "", "", "", ""]
+[599952, -24, -23, -22, -21, -20, -19, -18, -17, -16, -15, -14, -13, -12, -11, -10, -9, -8, -7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 374527] ["", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "x y", "", "", "", "", "", "", "a"]
 {"world82" : 100}
 {:}
 Program finished successfully in X seconds with code 0

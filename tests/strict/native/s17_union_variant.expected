@@ -1,8 +1,36 @@
+warning[W0044 never-changed]: 'x' is never changed
+ --> s17_union_variant.Y:2:21
+  |
+2 | define function tag(x: int | str | None) -> str: {
+  |                     ^ only read
+  = help: write `const x` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const x`
+2 ~ define function tag(const x: int | str | None) -> str: {
+
+warning[W0044 never-changed]: 'u' is never changed
+  --> s17_union_variant.Y:14:8
+   |
+14 |    let u: dict[str, int | str] = {"x": 1, "y": "two"}
+   |        ^ only read
+   = help: a variable that is only read can be `let const u = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const u`
+14 ~    let const u: dict[str, int | str] = {"x": 1, "y": "two"}
+
+warning[W0044 never-changed]: 'e' is never changed
+  --> s17_union_variant.Y:22:8
+   |
+22 |    let e: int | bool | float = true
+   |        ^ only read
+   = help: a variable that is only read can be `let const e = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const e`
+22 ~    let const e: int | bool | float = true
+
+warning: s17_union_variant.Y (3 warnings)
 1 2.5
 3
-c 7
 a 0.5
 b 2.5
+c 7
 1 two
 q val none val
 4

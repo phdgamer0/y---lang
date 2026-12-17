@@ -10,7 +10,7 @@ warning[W0044 never-changed]: 'n' is never changed
 warning: reflection.Y (1 warning)
 ["__construct__", "show"] ["hidden"] ["helper"]
 ["n"] ["LIMIT"] ["secret"] ["SALT"]
-{"class" : ["LIMIT"], "instance" : []}
+{"instance" : [], "class" : ["LIMIT"]}
 ("Base",) ()
 5 10 s
 current: 42

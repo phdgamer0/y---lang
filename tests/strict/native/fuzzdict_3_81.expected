@@ -1,3 +1,12 @@
+warning[W0044 never-changed]: 'd0' is never changed
+  --> fuzzdict_3_81.Y:14:8
+   |
+14 |    let d0: dict[int, bool] = {}
+   |        ^^ only read
+   = help: a variable that is only read can be `let const d0 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const d0`
+14 ~    let const d0: dict[int, bool] = {}
+
 warning[W0001 unused-variable]: 'acc' is never read
   --> fuzzdict_3_81.Y:16:8
    |
@@ -7,14 +16,14 @@ warning[W0001 unused-variable]: 'acc' is never read
    = suggestion: mark it as unused on purpose: `_acc`
 16 ~    let _acc := 0
 
-warning: fuzzdict_3_81.Y (1 warning)
+warning: fuzzdict_3_81.Y (2 warnings)
 {:} 0
 KeyError: Cannot delete key hello: it is not in the dictionary
 has 2
-{"Key53" : -2.25, "key" : -2.25, "x2" : 10000000000.0} {"key" : -2.25, "x2" : 10000000000.0} 1
-{"e191" : 3.0, "key" : -2.25, "x2" : 10000000000.0}
+{"x2" : 10000000000.0, "key" : -2.25, "Key53" : -2.25} {"x2" : 10000000000.0, "key" : -2.25} 1
+{"x2" : 10000000000.0, "key" : -2.25, "e191" : 3.0}
 KeyError: Cannot delete key x1: it is not in the dictionary
 {:}
-{"key" : -2.25, "x2" : 10000000000.0}
+{"x2" : 10000000000.0, "key" : -2.25}
 Program finished successfully in X seconds with code 0
 rc=0

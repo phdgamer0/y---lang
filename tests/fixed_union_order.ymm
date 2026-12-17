@@ -1,0 +1,14 @@
+~ the fixed-width members of a union are tried in one order (narrow integers first, floats last), whatever the written order; the same in strict native code
+let a: float32 | int32 = 7
+let b: int32 | float32 = 7
+let c: uint16 | uint8 = 200
+let d: float64 | int8 = 5
+define function main(): {
+   println(a, typeof(a), b, typeof(b))
+   a = 2.5
+   b = 2.5
+   println(a, typeof(a), b, typeof(b))
+   println(c, typeof(c), d, typeof(d))
+   c = 300
+   println(c, typeof(c))
+}

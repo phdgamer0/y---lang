@@ -35,8 +35,6 @@ jobs:
           YMM_CHECK_TIMEOUT: 60
           YMM_NO_TRANSPILE: 1
           STRICT_NATIVE: 0
-          # MSVC's unordered_map iterates in another order than libstdc++: outputs that differ only in character order pass (as on macOS)
-          YMM_UNORDERED_DIFFERS: 1
           # these need POSIX file permissions (chmod 640 reads back as 640), `ln -s` through the shell, or "/usr/lib" being an absolute path
           YMM_TEST_SKIP: filestream_flags filestream_handle ok_filestream_types ok_filestream_proto filestream_path
         run: bash tests/run.sh build/release/ymm

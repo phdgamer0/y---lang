@@ -1,3 +1,175 @@
+warning[W0044 never-changed]: 'f' is never changed
+ --> fuzzn_2_9.Y:4:24
+  |
+4 | define function applyf(f: function[(int) -> int], x: int) -> int: { return f(x) }
+  |                        ^ only read
+  = help: write `const f` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const f`
+4 ~ define function applyf(const f: function[(int) -> int], x: int) -> int: { return f(x) }
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> fuzzn_2_9.Y:5:22
+  |
+5 | define function addk(a: int) -> int: { return a + gk }
+  |                      ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+5 ~ define function addk(const a: int) -> int: { return a + gk }
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> fuzzn_2_9.Y:6:20
+  |
+6 | define function sq(a: int) -> int: { return a * a }
+  |                    ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+6 ~ define function sq(const a: int) -> int: { return a * a }
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> fuzzn_2_9.Y:7:23
+  |
+7 | define function isodd(a: int) -> bool: { return a % 2 === 1 }
+  |                       ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+7 ~ define function isodd(const a: int) -> bool: { return a % 2 === 1 }
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> fuzzn_2_9.Y:8:23
+  |
+8 | define function numop(a: int | float, b: int | float) -> int | float: { return a - b }
+  |                       ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+8 ~ define function numop(const a: int | float, b: int | float) -> int | float: { return a - b }
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> fuzzn_2_9.Y:8:39
+  |
+8 | define function numop(a: int | float, b: int | float) -> int | float: { return a - b }
+  |                                       ^ only read
+  = help: write `const b` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const b`
+8 ~ define function numop(a: int | float, const b: int | float) -> int | float: { return a - b }
+
+warning[W0044 never-changed]: 'e1' is never changed
+  --> fuzzn_2_9.Y:19:8
+   |
+19 |    for e1 in lt1 do: { println(e1) }
+   |        ^^ only read
+   = help: write `for const e1 in ...`
+   = suggestion: make it const: `for const`
+19 ~    for const e1 in lt1 do: { println(e1) }
+
+warning[W0044 never-changed]: 'fn2' is never changed
+  --> fuzzn_2_9.Y:24:8
+   |
+24 |    let fn2: function[(int) -> bool] = isodd
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const fn2 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const fn2`
+24 ~    let const fn2: function[(int) -> bool] = isodd
+
+warning[W0044 never-changed]: 'fg2' is never changed
+  --> fuzzn_2_9.Y:25:8
+   |
+25 |    let fg2: function[(int) -> int] = sq
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const fg2 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const fg2`
+25 ~    let const fg2: function[(int) -> int] = sq
+
+warning[W0044 never-changed]: 'fn4' is never changed
+  --> fuzzn_2_9.Y:32:8
+   |
+32 |    let fn4: function[(int) -> bool] = isodd
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const fn4 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const fn4`
+32 ~    let const fn4: function[(int) -> bool] = isodd
+
+warning[W0044 never-changed]: 'fg4' is never changed
+  --> fuzzn_2_9.Y:33:8
+   |
+33 |    let fg4: function[(int) -> int] = sq
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const fg4 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const fg4`
+33 ~    let const fg4: function[(int) -> int] = sq
+
+warning[W0044 never-changed]: 'fn5' is never changed
+  --> fuzzn_2_9.Y:35:8
+   |
+35 |    let fn5: function[(int) -> bool] = isodd
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const fn5 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const fn5`
+35 ~    let const fn5: function[(int) -> bool] = isodd
+
+warning[W0044 never-changed]: 'fg5' is never changed
+  --> fuzzn_2_9.Y:36:8
+   |
+36 |    let fg5: function[(int) -> int] = sq
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const fg5 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const fg5`
+36 ~    let const fg5: function[(int) -> int] = sq
+
+warning[W0044 never-changed]: 'fn7' is never changed
+  --> fuzzn_2_9.Y:43:8
+   |
+43 |    let fn7: function[(int) -> bool] = isodd
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const fn7 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const fn7`
+43 ~    let const fn7: function[(int) -> bool] = isodd
+
+warning[W0044 never-changed]: 'fg7' is never changed
+  --> fuzzn_2_9.Y:44:8
+   |
+44 |    let fg7: function[(int) -> int] = sq
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const fg7 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const fg7`
+44 ~    let const fg7: function[(int) -> int] = sq
+
+warning[W0044 never-changed]: 'fn11' is never changed
+  --> fuzzn_2_9.Y:64:8
+   |
+64 |    let fn11: function[(int) -> bool] = isodd
+   |        ^^^^ only read
+   = help: a variable that is only read can be `let const fn11 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const fn11`
+64 ~    let const fn11: function[(int) -> bool] = isodd
+
+warning[W0044 never-changed]: 'fg11' is never changed
+  --> fuzzn_2_9.Y:65:8
+   |
+65 |    let fg11: function[(int) -> int] = sq
+   |        ^^^^ only read
+   = help: a variable that is only read can be `let const fg11 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const fg11`
+65 ~    let const fg11: function[(int) -> int] = sq
+
+warning[W0044 never-changed]: 'z12' is never changed
+  --> fuzzn_2_9.Y:72:8
+   |
+72 |    for z12 in st12 do: { println(z12) }
+   |        ^^^ only read
+   = help: write `for const z12 in ...`
+   = suggestion: make it const: `for const`
+72 ~    for const z12 in st12 do: { println(z12) }
+
+warning[W0044 never-changed]: 'z12' is never changed
+  --> fuzzn_2_9.Y:73:8
+   |
+73 |    for z12 in st12 do: { if z12 < 50: { st12.add(z12 % 7 + 1000) } }
+   |        ^^^ only read
+   = help: write `for const z12 in ...`
+   = suggestion: make it const: `for const`
+73 ~    for const z12 in st12 do: { if z12 < 50: { st12.add(z12 % 7 + 1000) } }
+
+warning: fuzzn_2_9.Y (19 warnings)
 12000000006 2 6000000006 0 49 5
 <function> <function> <function addk> function
 [(1099511627776, 0.0), (100, -2.25), (1099511627776, 0.0), (100, 1.5)] 4 (1099511627776, 0.0) (100, 1.5) 0.0
@@ -13,8 +185,8 @@ true false
 [(100, -2.25), (100, 1.5), (1099511627776, 0.0), (1099511627776, 0.0)] [(100, 1.5), (1099511627776, 0.0), (100, -2.25), (1099511627776, 0.0)] [(1099511627776, 0.0), (100, -2.25), (1099511627776, 0.0), (100, 1.5)] true [(1099511627776, 0.0), (100, -2.25), (1099511627776, 0.0), (100, 1.5), (1099511627776, 0.0), (100, -2.25), (1099511627776, 0.0), (100, 1.5)]
 (100, 1.5) (1099511627776, 0.0) [(100, 1.5), (1099511627776, 0.0)]
 true 1 <function isodd> <function sq> function
-{"zed" : 3} {1 : 1, 2 : 8589934592, 0 : 30} {3} {6, 1, 0, 2}
-{"zed" : 3} {3 : "zed"} {2 : 4, 1 : 4}
+{"zed" : 3} {0 : 30, 2 : 8589934592, 1 : 1} {3} {2, 0, 1, 6}
+{"zed" : 3} {3 : "zed"} {1 : 4, 2 : 4}
 true 0 <function isodd> <function sq> function
 true 16 <function isodd> <function sq> function
 error[E0017 TypeError]: Return type mismatch in 'sq': expected int(), got bigint()

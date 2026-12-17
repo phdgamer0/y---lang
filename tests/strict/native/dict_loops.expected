@@ -1,4 +1,32 @@
-{"b!" : 0, "a!" : 0, "c!" : 0, "a" : 1, "b" : 2, "c" : 3} 6
+warning[W0044 never-changed]: 'k' is never changed
+ --> dict_loops.Y:5:8
+  |
+5 |    for k in d do: {
+  |        ^ only read
+  = help: write `for const k in ...`
+  = suggestion: make it const: `for const`
+5 ~    for const k in d do: {
+
+warning[W0044 never-changed]: 'q' is never changed
+  --> dict_loops.Y:18:8
+   |
+18 |    let q: dict[str, str] = {"k\"q": "v\n", "": ""}
+   |        ^ only read
+   = help: a variable that is only read can be `let const q = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const q`
+18 ~    let const q: dict[str, str] = {"k\"q": "v\n", "": ""}
+
+warning[W0044 never-changed]: 'sq' is never changed
+  --> dict_loops.Y:26:8
+   |
+26 |    let sq := [length(string(n)) for n in bd]
+   |        ^^ only read
+   = help: a variable that is only read can be `let const sq = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const sq`
+26 ~    let const sq := [length(string(n)) for n in bd]
+
+warning: dict_loops.Y (3 warnings)
+{"a" : 1, "b" : 2, "c" : 3, "a!" : 0, "b!" : 0, "c!" : 0} 6
 a 1
 b 2
 c 3
@@ -11,7 +39,7 @@ empty falsy
 1.5 true 
 {1 : true, 2 : false, -5 : true} {:} dictionary 22
 [1, 1, 2]
-{"k37" : 37, "k34" : 34, "k33" : 33, "k31" : 31, "k21" : 21, "k10" : 10, "k29" : 29, "k8" : 8, "k17" : 17, "k27" : 27, "k20" : 20, "k7" : 7, "k3" : 3, "k32" : 32, "k22" : 22, "k39" : 39, "k6" : 6, "k1" : 1, "k35" : 35, "k9" : 9, "k12" : 12, "k14" : 14, "k11" : 11, "k2" : 2, "k0" : 0, "k15" : 15, "k36" : 36, "k16" : 16, "k38" : 38, "k18" : 18, "k19" : 19, "k4" : 4, "k26" : 26, "k30" : 30, "k24" : 24, "k5" : 5, "k13" : 13, "k23" : 23, "k25" : 25, "k28" : 28}
-{"a" : 2, "b" : 1}
+{"k0" : 0, "k1" : 1, "k2" : 2, "k3" : 3, "k4" : 4, "k5" : 5, "k6" : 6, "k7" : 7, "k8" : 8, "k9" : 9, "k10" : 10, "k11" : 11, "k12" : 12, "k13" : 13, "k14" : 14, "k15" : 15, "k16" : 16, "k17" : 17, "k18" : 18, "k19" : 19, "k20" : 20, "k21" : 21, "k22" : 22, "k23" : 23, "k24" : 24, "k25" : 25, "k26" : 26, "k27" : 27, "k28" : 28, "k29" : 29, "k30" : 30, "k31" : 31, "k32" : 32, "k33" : 33, "k34" : 34, "k35" : 35, "k36" : 36, "k37" : 37, "k38" : 38, "k39" : 39}
+{"b" : 1, "a" : 2}
 Program finished successfully in X seconds with code 0
 rc=0

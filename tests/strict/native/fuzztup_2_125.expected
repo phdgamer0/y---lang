@@ -1,3 +1,21 @@
+warning[W0044 never-changed]: 'a4' is never changed
+  --> fuzztup_2_125.Y:28:8
+   |
+28 |    let a4: tuple[bool] = (false,)
+   |        ^^ only read
+   = help: a variable that is only read can be `let const a4 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const a4`
+28 ~    let const a4: tuple[bool] = (false,)
+
+warning[W0044 never-changed]: 'a6' is never changed
+  --> fuzztup_2_125.Y:30:8
+   |
+30 |    let a6: tuple[bool] = (true,)
+   |        ^^ only read
+   = help: a variable that is only read can be `let const a6 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const a6`
+30 ~    let const a6: tuple[bool] = (true,)
+
 warning[W0029 duplicate-key]: element "héllo" appears twice in this literal
   --> fuzztup_2_125.Y:32:45
    |
@@ -68,19 +86,46 @@ warning[W0029 duplicate-key]: element "x y" appears twice in this literal
    |                                                                                                                   ^^^^^
    = help: a set keeps one copy; remove the repeat
 
-warning: fuzztup_2_125.Y (10 warnings)
+warning[W0044 never-changed]: 't7' is never changed
+  --> fuzztup_2_125.Y:34:8
+   |
+34 |    let t7 := s7
+   |        ^^ only read
+   = help: a variable that is only read can be `let const t7 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const t7`
+34 ~    let const t7 := s7
+
+warning[W0044 never-changed]: 'a9' is never changed
+  --> fuzztup_2_125.Y:39:8
+   |
+39 |    let a9: tuple[bool] = (false,)
+   |        ^^ only read
+   = help: a variable that is only read can be `let const a9 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const a9`
+39 ~    let const a9: tuple[bool] = (false,)
+
+warning[W0044 never-changed]: 't10' is never changed
+  --> fuzztup_2_125.Y:43:8
+   |
+43 |    let t10 := s10
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const t10 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const t10`
+43 ~    let const t10 := s10
+
+warning: fuzztup_2_125.Y (15 warnings)
 (false,) 1
 true true true false true
 (1.5,) 1
 false true true false true
 false
 true
-{"héllo", "", "q"z", "a", "x y"} 5 true false {"héllo", "", "q"z", "a", "x y"}
-{"héllo", "", "q"z", "a", "x y"} set
+{"héllo", "x y", "", "q"z", "a"} 5 true false {"héllo", "x y", "", "q"z", "a"}
+{"héllo", "x y", "", "q"z", "a"} set
 (false,)
 (false,) tuple
-{14747, 768946780511, 294324899445, 64039, -1055728478108, 57752523885, 74555, -4, -619860327896, 13, 98777, 684712802007, 55219, 21, 57309, 79785, 69945, 17977, 22, -554132181426, -1, 19720} 22 true false {14747, 768946780511, 294324899445, 64039, -1055728478108, 57752523885, 74555, -4, -619860327896, 13, 98777, 684712802007, 55219, 21, 57309, 79785, 69945, 17977, 22, -554132181426, -1, 19720}
-{14747, 768946780511, 294324899445, 64039, -1055728478108, 57752523885, 74555, -4, -619860327896, 13, 98777, 684712802007, 55219, 21, 57309, 79785, 69945, 17977, 22, -554132181426, -1, 19720} set
+{98777, 57752523885, -619860327896, 14747, 64039, 768946780511, 74555, 294324899445, -1055728478108, -554132181426, 21, 19720, -1, 57309, -4, 17977, 79785, 13, 69945, 55219, 684712802007, 22} 22 true false {98777, 57752523885, -619860327896, 14747, 64039, 768946780511, 74555, 294324899445, -1055728478108, -554132181426, 21, 19720, -1, 57309, -4, 17977, 79785, 13, 69945, 55219, 684712802007, 22}
+{98777, 57752523885, -619860327896, 14747, 64039, 768946780511, 74555, 294324899445, -1055728478108, -554132181426, 21, 19720, -1, 57309, -4, 17977, 79785, 13, 69945, 55219, 684712802007, 22} set
 (false,) (true,)
 Program finished successfully in X seconds with code 0
 rc=0

@@ -112,6 +112,7 @@ bool StrictTc::parseTest(Expr *c, TestInfo &t) {
 			t.neg = b->op == TokenType::IS_NOT;
 			t.pick = [this, n](TypeP a) { return a->k == TK::Class && (a->name == n || descends(a->name, n) || descends(n, a->name)); };
 			t.keepNo = [this, n](TypeP a) { return !(a->k == TK::Class && (a->name == n || descends(a->name, n))); };
+			t.cls = n;
 			return true;
 		}
 	}

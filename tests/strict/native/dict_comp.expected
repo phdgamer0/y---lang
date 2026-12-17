@@ -1,18 +1,82 @@
-{2 : 8, 1 : 7, 0 : 9}
+warning[W0044 never-changed]: 'x' is never changed
+ --> dict_comp.Y:2:19
+  |
+2 | define function f(x: int) -> int: { println("f", x)
+  |                   ^ only read
+  = help: write `const x` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const x`
+2 ~ define function f(const x: int) -> int: { println("f", x)
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> dict_comp.Y:7:8
+  |
+7 |    let a := {k % 3: k for k in range(10)}
+  |        ^ only read
+  = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const a`
+7 ~    let const a := {k % 3: k for k in range(10)}
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> dict_comp.Y:9:8
+  |
+9 |    let b := {f(k): g(k) for k in [3, 1, 2]}
+  |        ^ only read
+  = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const b`
+9 ~    let const b := {f(k): g(k) for k in [3, 1, 2]}
+
+warning[W0044 never-changed]: 'd' is never changed
+  --> dict_comp.Y:14:8
+   |
+14 |    let d := {length(w): w for w in words if length(w) > 3}
+   |        ^ only read
+   = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const d`
+14 ~    let const d := {length(w): w for w in words if length(w) > 3}
+
+warning[W0044 never-changed]: 'big' is never changed
+  --> dict_comp.Y:16:8
+   |
+16 |    let big := {i * 7: i for i in range(40)}
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const big = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const big`
+16 ~    let const big := {i * 7: i for i in range(40)}
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> dict_comp.Y:21:8
+   |
+21 |    let n := {x: y for x in [1, 2] for y in [3, 4]}
+   |        ^ only read
+   = help: a variable that is only read can be `let const n = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const n`
+21 ~    let const n := {x: y for x in [1, 2] for y in [3, 4]}
+
+warning[W0044 never-changed]: 's' is never changed
+  --> dict_comp.Y:23:8
+   |
+23 |    let s := {x % 4 for x in range(10)}
+   |        ^ only read
+   = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const s`
+23 ~    let const s := {x % 4 for x in range(10)}
+
+warning: dict_comp.Y (7 warnings)
+{0 : 9, 1 : 7, 2 : 8}
 f 3
 g 3
 f 1
 g 1
 f 2
 g 2
-{20 : 2, 10 : 1, 30 : 3}
-{"cherry" : 6, "banana" : 6, "plum" : 4, "kiwi" : 4, "fig" : 3, "apple" : 5, "pear" : 4}
-{6 : "cherry", 5 : "apple", 4 : "plum"}
-{273 : 39, 266 : 38, 259 : 37, 252 : 36, 245 : 35, 238 : 34, 231 : 33, 224 : 32, 217 : 31, 210 : 30, 203 : 29, 84 : 12, 77 : 11, 70 : 10, 63 : 9, 56 : 8, 49 : 7, 42 : 6, 35 : 5, 28 : 4, 21 : 3, 14 : 2, 7 : 1, 0 : 0, 91 : 13, 98 : 14, 105 : 15, 112 : 16, 119 : 17, 126 : 18, 133 : 19, 140 : 20, 147 : 21, 154 : 22, 161 : 23, 168 : 24, 175 : 25, 182 : 26, 189 : 27, 196 : 28}
-{"pear" : 4, "apple" : 5, "fig" : 3, "kiwi" : 4, "plum" : 4, "banana" : 6, "cherry" : 6}
-{5 : "apple", 3 : "fig", 4 : "pear", 6 : "banana"}
-{2 : 4, 1 : 4}
-{3, 2, 1, 0}
+{30 : 3, 10 : 1, 20 : 2}
+{"pear" : 4, "fig" : 3, "apple" : 5, "kiwi" : 4, "banana" : 6, "cherry" : 6, "plum" : 4}
+{4 : "plum", 5 : "apple", 6 : "cherry"}
+{0 : 0, 7 : 1, 14 : 2, 21 : 3, 28 : 4, 35 : 5, 42 : 6, 49 : 7, 56 : 8, 63 : 9, 70 : 10, 77 : 11, 84 : 12, 91 : 13, 98 : 14, 105 : 15, 112 : 16, 119 : 17, 126 : 18, 133 : 19, 140 : 20, 147 : 21, 154 : 22, 161 : 23, 168 : 24, 175 : 25, 182 : 26, 189 : 27, 196 : 28, 203 : 29, 210 : 30, 217 : 31, 224 : 32, 231 : 33, 238 : 34, 245 : 35, 252 : 36, 259 : 37, 266 : 38, 273 : 39}
+{"pear" : 4, "fig" : 3, "apple" : 5, "kiwi" : 4, "banana" : 6, "cherry" : 6, "plum" : 4}
+{4 : "plum", 3 : "fig", 5 : "apple", 6 : "cherry"}
+{1 : 4, 2 : 4}
+{0, 1, 2, 3}
 {:}
 Program finished successfully in X seconds with code 0
 rc=0

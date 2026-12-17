@@ -1,3 +1,30 @@
+warning[W0044 never-changed]: 'a0' is never changed
+  --> fuzztup_2_25.Y:10:8
+   |
+10 |    let a0: tuple[float, int, float, bool] = (0.0, 1099511627776, 1e10, true)
+   |        ^^ only read
+   = help: a variable that is only read can be `let const a0 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const a0`
+10 ~    let const a0: tuple[float, int, float, bool] = (0.0, 1099511627776, 1e10, true)
+
+warning[W0044 never-changed]: 'a1' is never changed
+  --> fuzztup_2_25.Y:12:8
+   |
+12 |    let a1: tuple[float, int, float, bool] = (0.1, 0, 0.0, false)
+   |        ^^ only read
+   = help: a variable that is only read can be `let const a1 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const a1`
+12 ~    let const a1: tuple[float, int, float, bool] = (0.1, 0, 0.0, false)
+
+warning[W0044 never-changed]: 'a4' is never changed
+  --> fuzztup_2_25.Y:18:8
+   |
+18 |    let a4: tuple[float, int, float, bool] = (-2.25, -1, 1e10, true)
+   |        ^^ only read
+   = help: a variable that is only read can be `let const a4 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const a4`
+18 ~    let const a4: tuple[float, int, float, bool] = (-2.25, -1, 1e10, true)
+
 warning[W0029 duplicate-key]: element "x y" appears twice in this literal
   --> fuzztup_2_25.Y:30:42
    |
@@ -19,7 +46,16 @@ warning[W0029 duplicate-key]: element "x y" appears twice in this literal
    |                                                           ^^^^^
    = help: a set keeps one copy; remove the repeat
 
-warning: fuzztup_2_25.Y (3 warnings)
+warning[W0044 never-changed]: 't13' is never changed
+  --> fuzztup_2_25.Y:32:8
+   |
+32 |    let t13 := s13
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const t13 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const t13`
+32 ~    let const t13 := s13
+
+warning: fuzztup_2_25.Y (7 warnings)
 true
 false
 (10000000000.0, 1, 10000000000.0, false)
@@ -33,7 +69,7 @@ true false
 t
 (1.5, 1099511627776, 1.5, false)
 (1.5, 100, 10000000000.0, false) 4
-{"héllo", "a", "x y"} 3 true false {"héllo", "a", "x y"}
-{"héllo", "a", "x y"} set
+{"héllo", "x y", "a"} 3 true false {"héllo", "x y", "a"}
+{"héllo", "x y", "a"} set
 Program finished successfully in X seconds with code 0
 rc=0

@@ -150,7 +150,7 @@ K kindOf(TypeP t) {
 	case TK::Bool: return K::B;
 	case TK::Str: return K::S;
 	case TK::None: return K::N;
-	case TK::Class: return t->name == "file" || t->name == "serial" ? K::RG : classOfType(t) ? K::O : builtinErrType(t->name) ? K::ER : K::X; // LT1: a built-in error held as a value (ys::Error) // S22: a FileStream handle is the VM's own FileObject held as a ys::V, like a range value
+	case TK::Class: return t->name == "file" || t->name == "serial" ? K::RG : t->name == "object" || classOfType(t) ? K::O : builtinErrType(t->name) ? K::ER : K::X; // LT1: a built-in error held as a value (ys::Error) // S22: a FileStream handle is the VM's own FileObject held as a ys::V, like a range value
 	case TK::Union: if (strictFloatBeforeInt() && hasMember(t, TK::Int) && hasMember(t, TK::Float)) return K::X; // the VM stores an int as a float there (written order, S17)
 		return classOfType(t) ? K::O : optInner(t) ? K::P : isNumUnion(t) ? K::NM : (isScalarUnion(t) || isClassUnion(t)) ? K::U : K::X;
 	case TK::Enum: { auto it = gEnumKind.find(t->name); return it == gEnumKind.end() ? K::X : it->second; }
@@ -246,7 +246,7 @@ std::string cppT(TypeP t) {
 		}
 		return r + ")>";
 	}
-	case K::O: return "ys::op<C_" + classOfType(t)->name + ">";
+	case K::O: return t && t->k == TK::Class && t->name == "object" ? "ys::op<ys::Obj>" : "ys::op<C_" + classOfType(t)->name + ">"; // `object()`: any instance, held as the common base handle
 	case K::LO: return "std::vector<ys::op<C_" + classOfType(t->args[0])->name + ">>";
 	case K::I: return bigT(t) ? "ys::Num" : "long long"; // a bigint element of a list is held as ys::Num (an I with a copy, never a float)
 	case K::F: return "double";
@@ -431,6 +431,7 @@ struct FnInfo {
 	bool wide = false; // an override group whose declared results differ (int / float / int | float): the C++ method returns ys::Num and a call site narrows it
 	std::string params;		// the C++ parameter list
 	std::vector<std::string> argNames; // the parameters' C++ names, in order (forwarding)
+	std::vector<bool> cref; // per parameter: a list or string the callee only reads, taken as `const &` (the caller binds its variable as it is)
 };
 struct CInfo {
 	ClassStmt *decl = nullptr;
@@ -1376,7 +1377,9 @@ public:
 		for (size_t i = 0; i < f->params.size(); i++) {
 			const ParamSpec &p = f->params[i];
 			if (i) fi.params += ", ";
-			fi.params += paramDecl(p, mut, f->line, f->col);
+			std::string decl = paramDecl(p, mut, f->line, f->col);
+			fi.params += decl;
+			fi.cref.push_back(isCellKind(kindOf(p.sty)) && decl.compare(0, 6, "const ") == 0 && decl.find(" &v_") != std::string::npos);
 			bool boxed = isCellKind(kindOf(p.sty)) && boxedNames.count(p.name) && p.mode != CopyMode::REF;
 			fi.argNames.push_back((boxed || bigT(p.sty) || capBoxParam(p) ? "pi_" : "v_") + p.name);
 		}
@@ -3196,6 +3199,7 @@ public:
 		fi.cpp = base.cpp + "_r" + std::to_string(mask);
 		fi.params.clear();
 		fi.argNames.clear();
+		fi.cref.clear();
 		prepFn(fi);
 		if (funcFile.count(base.f)) funcFile[nf] = funcFile[base.f];
 		fns[nf] = fi;
@@ -3229,6 +3233,7 @@ public:
 		fi.cpp = base.cpp + "_c" + std::to_string(mask);
 		fi.params.clear();
 		fi.argNames.clear();
+		fi.cref.clear();
 		prepFn(fi);
 		if (funcFile.count(base.f)) funcFile[nf] = funcFile[base.f];
 		fns[nf] = fi;
@@ -3510,13 +3515,16 @@ public:
 		return e.c;
 	}
 	std::string convE(Expr *x, K want, const Sink &sk, TypeP wty = nullptr) {
-		if (wty && isFxUnion(wty) && x->type == ExprType::NUMBER && !static_cast<NumberExpr *>(x)->fw) { // the VM stores a plain number: its enforceType picks the member (the checker typed the literal as one of them)
-			auto *n = static_cast<NumberExpr *>(x);
+		bool negLit = x->type == ExprType::BINARY && static_cast<BinExpr *>(x)->unary && static_cast<BinExpr *>(x)->op == TokenType::MINUS && static_cast<BinExpr *>(x)->right->type == ExprType::NUMBER; // `-3`
+		NumberExpr *litN = x->type == ExprType::NUMBER ? static_cast<NumberExpr *>(x) : negLit ? static_cast<NumberExpr *>(static_cast<BinExpr *>(x)->right) : nullptr;
+		if (wty && isFxUnion(wty) && litN && !litN->fw) { // the VM stores a plain number: its enforceType picks the member (the checker typed the literal as one of them)
+			auto *n = litN;
+			double nval = negLit ? -n->val : n->val;
 			char buf[40];
-			snprintf(buf, sizeof buf, "%.17g", n->val);
+			snprintf(buf, sizeof buf, "%.17g", nval);
 			std::string d = buf;
 			if (d.find_first_of(".eEn") == std::string::npos) d += ".0";
-			return conv(n->isFloat ? Em{d, K::F} : Em{intLit((long long)n->val), K::I}, want, sk, x->line, x->col, wty);
+			return conv(n->isFloat ? Em{d, K::F} : Em{intLit((long long)nval), K::I}, want, sk, x->line, x->col, wty);
 		}
 		return conv(ex(x), want, sk, x->line, x->col, wty);
 	}
@@ -3617,6 +3625,10 @@ public:
 		} else if (L.k == K::NM) {
 			if (nk != K::F || isRef) unsup("`as` binding of an `int | float`", l->line, l->col);
 			get = "ys::num_f(" + L.c + ")";
+			lval = false;
+		} else if (L.k == K::O && nk == K::O && st->k == TK::Class && st->name == "object" && nt->k == TK::Class && gUserClasses.count(nt->name)) { // `o is C as v` on an `object()`: the handle of the class
+			if (isRef) unsup("`as @n` of an `object()`", l->line, l->col);
+			get = "ys::downcast<C_" + nt->name + ">(" + L.c + ")";
 			lval = false;
 		} else if (L.k == nk && nk != K::U) {
 			get = L.c;
@@ -5982,7 +5994,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 		}
 		return Em{gcT(s + "}"), k};
 	}
-	case ExprType::SET: { // OP_BUILD_SET pops the elements last first: the set is filled in reverse order
+	case ExprType::SET: { // OP_BUILD_SET adds the elements in source order (insertion-ordered table)
 		auto *sl = static_cast<SetExpr *>(e);
 		if (kindOf(e->sty) != K::SE || sl->elements.empty()) unsup("set literal of type " + e->sty->str(), e->line, e->col);
 		K ek = kindOf(e->sty->args[0]);
@@ -5994,7 +6006,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			if (v.big && !safeInt(x)) unsup("set element that can overflow", e->line, e->col);
 			std::string t = r + "e" + std::to_string(n++);
 			s += " " + cppT(e->sty->args[0]) + " " + t + " = " + conv(v, ek, sk, x->line, x->col) + ";";
-			rev = " " + r + ".insert(std::move(" + t + "));" + rev;
+			rev += " " + r + ".insert(std::move(" + t + "));";
 		}
 		return Em{s + rev + " " + r + "; })", K::SE, false, e->sty};
 	}
@@ -6049,8 +6061,8 @@ Em Emitter::ex0(Expr *e, bool discard) {
 		K kk = kindOf(e->sty->args[0]), vk = kindOf(e->sty->args[1]);
 		Sink sk{"ys::S_TYPED", "", e->line, e->col};
 		std::string r = tmp(), s = "({ " + cppT(e->sty) + " " + r + ";";
-		// the VM evaluates the pairs in source order, then OP_BUILD_DICT pops them last first: the map is filled in reverse order and the
-		// first write of a key (the last one in the source) wins (docs/strict-mode-log-s7.md)
+		// the pairs are evaluated in source order and written in source order (OP_BUILD_DICT): a repeated key keeps its first position
+		// and takes the last value
 		std::string rev;
 		size_t n = 0;
 		for (auto &kv : dl->items) {
@@ -6062,7 +6074,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 				s += " " + cppT(e->sty->args[0]) + " " + tk + " = " + conv(k, kk, sk, kv.first->line, kv.first->col) + "; std::shared_ptr<" + cppT(e->sty->args[1]) + "> " + tv + " = ys::mkc<" + cppT(e->sty->args[1]) + ">(" + conv(v, vk, sk, kv.second->line, kv.second->col, e->sty->args[1]) + ");";
 			} else
 			s += " " + cppT(e->sty->args[0]) + " " + tk + " = " + conv(k, kk, sk, kv.first->line, kv.first->col) + "; " + cppT(e->sty->args[1]) + " " + tv + " = " + conv(v, vk, sk, kv.second->line, kv.second->col, e->sty->args[1]) + ";";
-			rev = " " + r + ".try_emplace(std::move(" + tk + "), std::move(" + tv + "));" + rev;
+			rev += " " + r + ".insert_or_assign(std::move(" + tk + "), std::move(" + tv + "));";
 			n++;
 		}
 		s += rev;
@@ -6189,6 +6201,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 				if (narrowedOpt(g)) return Em{guardObj(g->object, 'g', g->name, g->line, g->col) + "->f_" + g->name + ".value()", fk, false, e->sty};
 				return Em{guardObj(g->object, 'g', g->name, g->line, g->col) + "->f_" + g->name, fk, false, e->sty};
 			}
+		if (g->object->sty && g->object->sty->k == TK::Class && g->object->sty->name == "object") unsup("member ." + g->name + " of an `object()` read without narrowing (needs `if o is C as v:`)", e->line, e->col);
 		unsup("attribute ." + g->name, e->line, e->col);
 	}
 	case ExprType::RANGE: { // S21: `a..b`, `a...b`, `a..b..s` as a value (a for-loop header is handled by the loop)
@@ -8293,7 +8306,7 @@ Em Emitter::bindCall(FnInfo &fi, const std::vector<Expr *> &cargs, int line, int
 				bound[vIdx] = le;
 			}
 		}
-struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = false; std::string refName; std::string refDecl; };
+struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = false; std::string refName; std::string refDecl; bool keep = false, cp = false; }; // keep: bound as it is (no temporary copy); cp: copied before the call
 		std::vector<Arg> args(np);
 		for (size_t i = 0; i < np; i++) {
 			const ParamSpec &p = fd->params[i];
@@ -8466,6 +8479,24 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 				ar.e.c = "(ys::clone_at(" + std::to_string(line) + ", " + std::to_string(col) + "), ys::dp(" + ar.e.c + "))";
 			}
 			if (spreadV && i == vIdx) ar.e.c = "ys::spread_check(" + ar.e.c + ", " + std::to_string(line) + ", " + std::to_string(col) + ")";
+			if (i < fi.cref.size() && fi.cref[i] && x->type == ExprType::VAR && ar.e.k == ar.want && !ar.e.big) {
+				// the callee takes a list or string by `const &` and only reads it: a local variable is bound as it is (no copy per call). A copy is kept when the callee can write
+				// the variable through another name: a global, a boxed / aliased / referenced variable, an `@x` among the arguments, or an argument with effects that mentions it
+				const std::string &vn = static_cast<VarExpr *>(x)->name;
+				VarInfo *vi = find(vn);
+				bool safe = vi && !vi->global && !vi->boxed && !vi->isAlias && !vi->dyn && !vi->eref && !vi->capBoxed && !vi->viaRef && !vi->refElem && !vi->constRef && vi->k == ar.want;
+				for (size_t q = 0; q < np && safe; q++) {
+					if (!bound[q]) continue;
+					bool atMe = false, mentions = false;
+					visit(bound[q], [&](Expr *y) {
+						if (y->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(y)->mode == CopyMode::REF) atMe = true;
+						if (y->type == ExprType::VAR && static_cast<VarExpr *>(y)->name == vn) mentions = true;
+					});
+					if (atMe && mentions) safe = false;
+					if (q != i && mentions && effectful(bound[q])) safe = false;
+				}
+				if (safe) ar.keep = true; else ar.cp = true;
+			}
 		}
 		int eff = 0;
 		bool anyBig = false;
@@ -8493,6 +8524,7 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 			for (size_t i : evalOrder) {
 				if (args[i].ref) { pre += args[i].refDecl; args[i].refDecl.clear(); continue; }
 				Em &e = args[i].e;
+				if (args[i].keep) continue;
 				std::string t = tmp();
 				if (effArgs == 1 && !trivial(bound[i]) && args[i].want == K::I && !bigT(args[i].wantTy) && ftOk(e)) {
 					pre += "long long " + t + " = " + conv(e, K::I, args[i].sk, line, col, args[i].wantTy) + "; ";
@@ -8517,7 +8549,7 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 			for (size_t i = 0; i < np; i++) call += (i ? ", " : "") + (args[i].ref ? args[i].refName : conv2[i]);
 		} else {
 			for (size_t i = 0; i < np; i++)
-				call += (i ? ", " : "") + (args[i].ref ? args[i].refName : conv(args[i].e, args[i].want, args[i].sk, line, col, args[i].wantTy));
+				call += (i ? ", " : "") + (args[i].ref ? args[i].refName : args[i].cp ? cppK(args[i].want, args[i].wantTy) + "(" + conv(args[i].e, args[i].want, args[i].sk, line, col, args[i].wantTy) + ")" : conv(args[i].e, args[i].want, args[i].sk, line, col, args[i].wantTy));
 		}
 		call += ")";
 		Em r;

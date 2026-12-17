@@ -1142,7 +1142,7 @@ void VM::run(Chunk &chunk) {
 								bool wantsVars = (name.find("__var_") != string::npos || name.find("__all_") != string::npos);
 								bool wantsFuncs = (name.find("__function_") != string::npos || name.find("__all_") != string::npos);
 								std::unordered_set<std::string> seen;
-								std::unordered_set<Value, ValueHash, ValueEqual> seenVal;
+								ValueSet seenVal;
 								auto nameList = std::make_shared<SetObject>();
 								auto valueList = std::make_shared<SetObject>();
 								auto pairDict = std::make_shared<DictObject>();
@@ -4153,13 +4153,13 @@ void VM::run(Chunk &chunk) {
 					{
 						uint8_t count = *ip++;
 						auto dict = std::make_shared<DictObject>();
-						std::unordered_map<Value, char, ValueHash, ValueEqual> later; // keys of entries written after this one: they win
+						std::vector<Value> ps(count); // popped last to first: insert in source order (a later duplicate key overwrites, keeping the first position)
+						for (int i = count - 1; i >= 0; i--) ps[i] = pop();
 						for (int i = 0; i < count; i++) {
-							Value pairVal = pop();
+							Value &pairVal = ps[i];
 							if (pairVal.type == ValueType::PAIRED) {
 								auto *pObj =
 									static_cast<PairedObject *>(pairVal.ref.get());
-								std::vector<Value> mine;
 								for (const auto &entry : pObj->pairs) {
 									Value key = entry.first;
 									if (key.type == ValueType::LIST || key.type == ValueType::BYTES ||
@@ -4167,12 +4167,8 @@ void VM::run(Chunk &chunk) {
 										key = deepCopy(key);
 										key.isConst = true;
 									}
-									if (!later.count(key))
-										dict->items[key] = ownString(entry.second);
-									mine.push_back(key);
+									dict->items[key] = ownString(entry.second);
 								}
-								for (auto &k : mine)
-									later[k] = 1;
 							}
 						}
 						stack.push_back(Value::Dict(dict->items));
@@ -4183,8 +4179,10 @@ void VM::run(Chunk &chunk) {
 					{
 						uint8_t count = *ip++;
 						auto set = std::make_shared<SetObject>();
+						std::vector<Value> els(count); // popped last to first: add in source order
+						for (int i = count - 1; i >= 0; i--) els[i] = pop();
 						for (int i = 0; i < count; i++) {
-							Value el = pop();
+							Value &el = els[i];
 							if (el.type == ValueType::REFERENCE)
 								throw OwnershipError("Cannot take a reference into a set (its elements cannot be referenced)", line, col);
 							setAdd(set->elements, el);

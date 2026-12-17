@@ -1,0 +1,42 @@
+#mode=strict
+~ native backend test: `object()` is any class instance; its members need `is C as v` first
+
+define class Vec: {
+   #public:
+      define function __construct__(x: int, y: int) -> object: {
+         let self.x : int = x
+         let self.y : int = y
+      }
+      define function __times__(k: int()) -> Vec: { return Vec(self.x * k, self.y * k) }
+      define function __times__(o: object()) -> int: {
+         if o is Vec as v: { return self.x * v.x + self.y * v.y }
+         return -1
+      }
+   #private:
+   #protected:
+}
+define class K: {
+   #public:
+   #private:
+   #protected:
+}
+define function f(_o: int()) -> str: { return "int" }
+define function f(_o: object()) -> str: { return "object" }
+define function f(_o: string()) -> str: { return "string" }
+define function kind(o: object()) -> str: {
+   if o is Vec as v: { return "vec " + string(v.x) }
+   if o is K as _k: { return "k" }
+   return "?"
+}
+define function same(a: object(), b: object()) -> bool: { return a === b }
+
+define function main() -> None: {
+   println(f(1), f("s"), f(K()))
+   let a : Vec = Vec(1, 2)
+   let b : Vec = Vec(3, 4)
+   let k : K = K()
+   println(kind(a), kind(k))
+   println(a * 3 === Vec(3, 6))
+   println(a * b)
+   println(same(a, a), same(a, b))
+}

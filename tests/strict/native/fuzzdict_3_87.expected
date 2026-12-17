@@ -1,3 +1,31 @@
+warning[W0044 never-changed]: 'acc' is never changed
+  --> fuzzdict_3_87.Y:16:8
+   |
+16 |    let acc := 0
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const acc = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const acc`
+16 ~    let const acc := 0
+
+warning[W0044 never-changed]: 'm2' is never changed
+  --> fuzzdict_3_87.Y:23:8
+   |
+23 |    let m2: dict[str, int] = {"hello": -1, "": -1}
+   |        ^^ only read
+   = help: a variable that is only read can be `let const m2 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const m2`
+23 ~    let const m2: dict[str, int] = {"hello": -1, "": -1}
+
+warning[W0044 never-changed]: 'm10' is never changed
+  --> fuzzdict_3_87.Y:40:8
+   |
+40 |    let m10: dict[str, int] = {"key": -1099511627776, "x2": -1099511627776}
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const m10 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const m10`
+40 ~    let const m10: dict[str, int] = {"key": -1099511627776, "x2": -1099511627776}
+
+warning: fuzzdict_3_87.Y (3 warnings)
 empty
 0
 1 {:}
@@ -9,10 +37,10 @@ empty
 {"ba" : true}
 KeyError: Cannot delete key b45: it is not in the dictionary
 KeyError: Key not found: a
-2 {"b" : 0, "Key" : 1099511627776}
-{"b" : 0, "Key" : 1099511627776}
+2 {"Key" : 1099511627776, "b" : 0}
+{"Key" : 1099511627776, "b" : 0}
 {"key" : -1099511627776, "x2" : -1099511627776} None
-{"b" : 0, "Key" : 1099511627776}
+{"Key" : 1099511627776, "b" : 0}
 {:}
 Program finished successfully in X seconds with code 0
 rc=0

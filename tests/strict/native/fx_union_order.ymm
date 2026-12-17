@@ -1,0 +1,22 @@
+#mode=strict
+~ native backend test: the fixed-width members of a union are tried in one order, narrow integers first and floats last, whatever the written order
+
+define function main() -> None: {
+   let n: float32 | int32 = 7
+   println(n, typeof(n))
+   let m: int32 | float32 = 7
+   println(m, typeof(m))
+   n = 2.5
+   m = 2.5
+   println(n, typeof(n), m, typeof(m))
+   let u: uint16 | uint8 = 200
+   println(u, typeof(u))
+   u = 300
+   println(u, typeof(u))
+   let w: int64 | int8 | uint8 = 100
+   println(w, typeof(w))
+   w = 200
+   println(w, typeof(w))
+   w = -3
+   println(w, typeof(w))
+}

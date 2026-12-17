@@ -1,14 +1,42 @@
+warning[W0044 never-changed]: 'k' is never changed
+  --> fuzzdict_4_37.Y:17:8
+   |
+17 |    for k in d0 do: { acc += length(string(k)) }
+   |        ^ only read
+   = help: write `for const k in ...`
+   = suggestion: make it const: `for const`
+17 ~    for const k in d0 do: { acc += length(string(k)) }
+
+warning[W0044 never-changed]: 'm4' is never changed
+  --> fuzzdict_4_37.Y:24:8
+   |
+24 |    let m4: dict[int, str] = {1: "", 5: "q"}
+   |        ^^ only read
+   = help: a variable that is only read can be `let const m4 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const m4`
+24 ~    let const m4: dict[int, str] = {1: "", 5: "q"}
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> fuzzdict_4_37.Y:32:8
+   |
+32 |    for i in 0..69 do: { d0[i * 1 - 9] = "x y" }
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+32 ~    for const i in 0..69 do: { d0[i * 1 - 9] = "x y" }
+
+warning: fuzzdict_4_37.Y (3 warnings)
 1
 [5] ["a"]
 KeyError: Cannot delete key 10: it is not in the dictionary
 2 {5 : "a"}
-{6 : "a", 5 : "a"}
+{5 : "a", 6 : "a"}
 {1 : "", 5 : "q"} None
 false true
 false true
 None x y
 has 1
-{59 : "x y", 58 : "x y", 57 : "x y", 56 : "x y", 55 : "x y", 54 : "x y", 53 : "x y", 52 : "x y", 51 : "x y", 50 : "x y", 19 : "x y", 18 : "x y", 17 : "x y", 15 : "x y", 14 : "x y", 13 : "x y", 12 : "x y", 11 : "x y", 10 : "x y", 9 : "x y", 8 : "x y", 7 : "x y", 6 : "x y", 5 : "x y", 4 : "x y", 3 : "x y", 16 : "x y", -9 : "x y", -8 : "x y", -7 : "x y", -6 : "x y", -5 : "x y", -4 : "x y", -3 : "x y", -2 : "x y", -1 : "x y", 0 : "x y", 1 : "x y", 2 : "x y", 20 : "x y", 21 : "x y", 22 : "x y", 23 : "x y", 24 : "x y", 25 : "x y", 26 : "x y", 27 : "x y", 28 : "x y", 29 : "x y", 30 : "x y", 31 : "x y", 32 : "x y", 33 : "x y", 34 : "x y", 35 : "x y", 36 : "x y", 37 : "x y", 38 : "x y", 39 : "x y", 40 : "x y", 41 : "x y", 42 : "x y", 43 : "x y", 44 : "x y", 45 : "x y", 46 : "x y", 47 : "x y", 48 : "x y", 49 : "x y"} 69
-{59 : "x y", 58 : "x y", 57 : "x y", 56 : "x y", 55 : "x y", 54 : "x y", 53 : "x y", 52 : "x y", 51 : "x y", 50 : "x y", 19 : "x y", 18 : "x y", 17 : "x y", 15 : "x y", 14 : "x y", 13 : "x y", 12 : "x y", 11 : "x y", 10 : "x y", 9 : "x y", 8 : "x y", 7 : "x y", 6 : "x y", 5 : "x y", 4 : "x y", 3 : "x y", 16 : "x y", -9 : "x y", -8 : "x y", -7 : "x y", -6 : "x y", -5 : "x y", -4 : "x y", -3 : "x y", -2 : "x y", -1 : "x y", 0 : "x y", 1 : "x y", 2 : "x y", 20 : "x y", 21 : "x y", 22 : "x y", 23 : "x y", 24 : "x y", 25 : "x y", 26 : "x y", 27 : "x y", 28 : "x y", 29 : "x y", 30 : "x y", 31 : "x y", 32 : "x y", 33 : "x y", 34 : "x y", 35 : "x y", 36 : "x y", 37 : "x y", 38 : "x y", 39 : "x y", 40 : "x y", 41 : "x y", 42 : "x y", 43 : "x y", 44 : "x y", 45 : "x y", 46 : "x y", 47 : "x y", 48 : "x y", 49 : "x y"}
+{16 : "x y", -9 : "x y", -8 : "x y", -7 : "x y", -6 : "x y", -5 : "x y", -4 : "x y", -3 : "x y", -2 : "x y", -1 : "x y", 0 : "x y", 1 : "x y", 2 : "x y", 3 : "x y", 4 : "x y", 5 : "x y", 6 : "x y", 7 : "x y", 8 : "x y", 9 : "x y", 10 : "x y", 11 : "x y", 12 : "x y", 13 : "x y", 14 : "x y", 15 : "x y", 17 : "x y", 18 : "x y", 19 : "x y", 20 : "x y", 21 : "x y", 22 : "x y", 23 : "x y", 24 : "x y", 25 : "x y", 26 : "x y", 27 : "x y", 28 : "x y", 29 : "x y", 30 : "x y", 31 : "x y", 32 : "x y", 33 : "x y", 34 : "x y", 35 : "x y", 36 : "x y", 37 : "x y", 38 : "x y", 39 : "x y", 40 : "x y", 41 : "x y", 42 : "x y", 43 : "x y", 44 : "x y", 45 : "x y", 46 : "x y", 47 : "x y", 48 : "x y", 49 : "x y", 50 : "x y", 51 : "x y", 52 : "x y", 53 : "x y", 54 : "x y", 55 : "x y", 56 : "x y", 57 : "x y", 58 : "x y", 59 : "x y"} 69
+{16 : "x y", -9 : "x y", -8 : "x y", -7 : "x y", -6 : "x y", -5 : "x y", -4 : "x y", -3 : "x y", -2 : "x y", -1 : "x y", 0 : "x y", 1 : "x y", 2 : "x y", 3 : "x y", 4 : "x y", 5 : "x y", 6 : "x y", 7 : "x y", 8 : "x y", 9 : "x y", 10 : "x y", 11 : "x y", 12 : "x y", 13 : "x y", 14 : "x y", 15 : "x y", 17 : "x y", 18 : "x y", 19 : "x y", 20 : "x y", 21 : "x y", 22 : "x y", 23 : "x y", 24 : "x y", 25 : "x y", 26 : "x y", 27 : "x y", 28 : "x y", 29 : "x y", 30 : "x y", 31 : "x y", 32 : "x y", 33 : "x y", 34 : "x y", 35 : "x y", 36 : "x y", 37 : "x y", 38 : "x y", 39 : "x y", 40 : "x y", 41 : "x y", 42 : "x y", 43 : "x y", 44 : "x y", 45 : "x y", 46 : "x y", 47 : "x y", 48 : "x y", 49 : "x y", 50 : "x y", 51 : "x y", 52 : "x y", 53 : "x y", 54 : "x y", 55 : "x y", 56 : "x y", 57 : "x y", 58 : "x y", 59 : "x y"}
 Program finished successfully in X seconds with code 0
 rc=0

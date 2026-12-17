@@ -1,0 +1,10 @@
+7 int32
+7 int32
+2.5 float32 2.5 float32
+200 uint8
+300 uint16
+100 int8
+200 int64
+-3 int8
+Program finished successfully in X seconds with code 0
+rc=0

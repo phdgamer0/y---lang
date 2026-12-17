@@ -1,6 +1,61 @@
+warning[W0044 never-changed]: 'a0' is never changed
+  --> fuzztup_2_200.Y:10:8
+   |
+10 |    let a0: tuple[int, float, str, tuple[bool, int, float, str]] = (4611686018427387904, 0.1, "a", (true, 5, 3.0, "x y"))
+   |        ^^ only read
+   = help: a variable that is only read can be `let const a0 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const a0`
+10 ~    let const a0: tuple[int, float, str, tuple[bool, int, float, str]] = (4611686018427387904, 0.1, "a", (true, 5, 3.0, "x y"))
+
+warning[W0044 never-changed]: 't1' is never changed
+  --> fuzztup_2_200.Y:14:8
+   |
+14 |    let t1 := s1
+   |        ^^ only read
+   = help: a variable that is only read can be `let const t1 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const t1`
+14 ~    let const t1 := s1
+
+warning[W0044 never-changed]: 'a2' is never changed
+  --> fuzztup_2_200.Y:16:8
+   |
+16 |    let a2: tuple[int, float, str, tuple[bool, int, float, str]] = (5, 3.0, "x y", (true, 100, -2.25, "q\"z"))
+   |        ^^ only read
+   = help: a variable that is only read can be `let const a2 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const a2`
+16 ~    let const a2: tuple[int, float, str, tuple[bool, int, float, str]] = (5, 3.0, "x y", (true, 100, -2.25, "q\"z"))
+
+warning[W0044 never-changed]: 'a4' is never changed
+  --> fuzztup_2_200.Y:19:8
+   |
+19 |    let a4: tuple[int, float, str, tuple[bool, int, float, str]] = (1099511627776, 1.5, "q\"z", (true, 100, 0.1, "q\"z"))
+   |        ^^ only read
+   = help: a variable that is only read can be `let const a4 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const a4`
+19 ~    let const a4: tuple[int, float, str, tuple[bool, int, float, str]] = (1099511627776, 1.5, "q\"z", (true, 100, 0.1, "q\"z"))
+
+warning[W0044 never-changed]: 'a6' is never changed
+  --> fuzztup_2_200.Y:24:8
+   |
+24 |    let a6: tuple[int, float, str, tuple[bool, int, float, str]] = (-1, 1e10, "x y", (true, 100, 0.1, "héllo"))
+   |        ^^ only read
+   = help: a variable that is only read can be `let const a6 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const a6`
+24 ~    let const a6: tuple[int, float, str, tuple[bool, int, float, str]] = (-1, 1e10, "x y", (true, 100, 0.1, "héllo"))
+
+warning[W0044 never-changed]: 't7' is never changed
+  --> fuzztup_2_200.Y:28:8
+   |
+28 |    let t7 := s7
+   |        ^^ only read
+   = help: a variable that is only read can be `let const t7 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const t7`
+28 ~    let const t7 := s7
+
+warning: fuzztup_2_200.Y (6 warnings)
 0.1
-{43417, -3, -4, 9, 45066, 25956, 21, 19, 55960, -244938477861, 903152054507, 45196, 52156, -783156503710} 14 false true {43417, -3, -4, 9, 45066, 25956, 21, 19, 55960, -244938477861, 903152054507, 45196, 52156, -783156503710}
-{43417, -3, -4, 9, 45066, 25956, 21, 19, 55960, -244938477861, 903152054507, 45196, 52156, -783156503710} set
+{19, 55960, -783156503710, 9, 52156, 45196, 21, 25956, -3, 903152054507, -244938477861, 45066, -4, 43417} 14 false true {19, 55960, -783156503710, 9, 52156, 45196, 21, 25956, -3, 903152054507, -244938477861, 45066, -4, 43417}
+{19, 55960, -783156503710, 9, 52156, 45196, 21, 25956, -3, 903152054507, -244938477861, 45066, -4, 43417} set
 (5, 3.0, "x y", (true, 100, -2.25, "q"z")) tuple
 false false
 (1099511627776, 1.5, "q"z", (true, 100, 0.1, "q"z")) tuple

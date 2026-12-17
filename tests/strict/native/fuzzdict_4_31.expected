@@ -1,3 +1,30 @@
+warning[W0044 never-changed]: 'k' is never changed
+  --> fuzzdict_4_31.Y:19:8
+   |
+19 |    for k in d1 do: { acc += length(string(k)) }
+   |        ^ only read
+   = help: write `for const k in ...`
+   = suggestion: make it const: `for const`
+19 ~    for const k in d1 do: { acc += length(string(k)) }
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> fuzzdict_4_31.Y:21:8
+   |
+21 |    for i in 0..21 do: { d2["k" + string(i * 3)] = 0 }
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+21 ~    for const i in 0..21 do: { d2["k" + string(i * 3)] = 0 }
+
+warning[W0044 never-changed]: 'm9' is never changed
+  --> fuzzdict_4_31.Y:34:8
+   |
+34 |    let m9: dict[str, str] = {"ba": "q", "ba": "x y"}
+   |        ^^ only read
+   = help: a variable that is only read can be `let const m9 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const m9`
+34 ~    let const m9: dict[str, str] = {"ba": "q", "ba": "x y"}
+
 warning[W0029 duplicate-key]: key "ba" appears twice in this literal
   --> fuzzdict_4_31.Y:34:41
    |
@@ -5,7 +32,7 @@ warning[W0029 duplicate-key]: key "ba" appears twice in this literal
    |                                         ^^^^
    = help: the later value replaces the earlier one; remove one of the two entries
 
-warning: fuzzdict_4_31.Y (1 warning)
+warning: fuzzdict_4_31.Y (4 warnings)
 None 7
 0
 {"d31" : "a"} {:} 1
@@ -18,8 +45,8 @@ false true
 {"ba" : "x y"} None
 [] []
 false true
-{"x2" : "x y", "x1" : "a"}
+{"x1" : "a", "x2" : "x y"}
 {"hello" : "a"}
-{"k54" : 0, "k60" : 0, "k51" : 0, "k48" : 0, "k42" : 0, "k45" : 0, "k39" : 0, "k0" : 0, "k3" : 0, "k15" : 0, "k30" : 0, "k6" : 0, "k9" : 0, "k27" : 0, "k12" : 0, "k18" : 0, "k21" : 0, "k57" : 0, "k24" : 0, "k33" : 0, "k36" : 0}
+{"k0" : 0, "k3" : 0, "k6" : 0, "k9" : 0, "k12" : 0, "k15" : 0, "k18" : 0, "k21" : 0, "k24" : 0, "k27" : 0, "k30" : 0, "k33" : 0, "k36" : 0, "k39" : 0, "k42" : 0, "k45" : 0, "k48" : 0, "k51" : 0, "k54" : 0, "k57" : 0, "k60" : 0}
 Program finished successfully in X seconds with code 0
 rc=0

@@ -601,3 +601,78 @@ The D122 numbers in `docs/native-optimisation-hunt.md` section 1 were taken on a
 ### Checks on the final binary
 
 `scripts/checks_for_change.sh f7394617` (native + strict tests selected, no old-transpiler corpus): its only failure was a test of mine that fell back to the old backend (fixed, rerun green); strict_native_all, fuzz (plain, classes, errors, dicts, tuples, 60 each) clean. `tests/strict/native/run.sh` all pass; `tests/strict/run.sh` 223/0; `tests/run.sh` 328/0; `strict_examples_check.py --all` ALL 3870 2465 2240, 0 verification failures; `strict_sanitize.py` 783 clean, 0 reports. Emitted C++ of 3467 strict `.ymm` files (strict_examples + tests/strict) against the base build: 2985 changed, 0 exit-status changes of `--emit-cpp` (118 file names with spaces were counted as not emitted by the script).
+
+## Rulings 3c (branch `strict/rulings3c`, from `f7394617`, 2026-12-17)
+
+### 1. One faster dict / set table for the VM and native code (hunt item C6)
+
+* `include/ylang/ordtable.hpp` adds `OrdMap` / `OrdSet`: a dense vector of entries in insertion order plus an open-addressing index (linear probing, 32-bit slots,
+  Fibonacci hashing so the identity hash of an int does not cluster, at most 2/3 of the slots used). An erase leaves a hole in the entry vector; the next
+  rebuild (an insert that finds the vector full) drops the holes, so an erase never moves another entry. `DictObject`, `SetObject` (`ValueMap` / `ValueSet`) and
+  `ys::Dict` / `ys::Set` use it. Iteration is in insertion order, so the VM and native code have the same order for the same operations, on every platform, with
+  no bucket counts: the libstdc++ mimicry (`rehash(bucket_count)`, fills last to first, the libc++ and MSVC copy rebuilds in `src/objects.cpp`) is deleted.
+* Dict and set literals now fill in source order (the VM used to pop the entries last first); a repeated key keeps its first position and takes the last value.
+  `tests/run.sh` no longer tolerates a different order on macOS / MSVC (`YMM_UNORDERED_DIFFERS` and the darwin lists in `scripts/transpile_check.py` are gone).
+* Kept: mutation-during-iteration errors, reference generations, deep copy (`$d` keeps the order), equality, the hashes of every key kind.
+* Speed (best of 5, `scripts/strict_bench.py`, native; the VM row is a program of 400k int keys, 200k string keys, a 300k-add set, 200k lookups,
+  100k deletes):
+
+| program | before | after |
+|---|---:|---:|
+| union_dict | 0.143 s | 0.102 s |
+| variadic_calls | 0.239 s | 0.143 s |
+| dict_count | 12.8 ms | 11 ms |
+| dict_lists | 13.8 ms | 13 ms |
+| dict_str_count | 18.7 ms | 15 ms |
+| VM dict-heavy program | 0.385 s, 64 MB | 0.315 s, 68 MB |
+
+* Expectations changed (each reviewed: only the order of dict / set printing or of what that order decides, such as `set.pop()`, the first of a dict, ties in a sort
+  by value): `tests/` 12 (`bugfix2_values_core`, `bugfix2_values_refs`, `bugfix_class_dunders` (instance field reflection), `closure_full`, `const_args_by_value`,
+  `copy_const_collections`, `dict_comp_nested`, `enum_types`, `hunt_vm_print_copy_reentry`, `parser_comprehension_filter_else`, `reflection`,
+  `stdlib_dict_set_tuple_methods`); `tests/strict/ok_collections`; `tests/transpile` 12 (`const_args_by_value`, `diff_comprehensions`, `mod_props`, `r13_args_copy`,
+  `r13_comprehension_live`, `r13_order_calls`, `r14_comp`, `r14_inplace`, `r16_dict_errors`, `rt_literals_warnings`, `tail_kw_twice`); the example
+  programs `huffman_tree` and `wordle` (`unused letters` now prints a..z); and 147 files of `tests/strict/native` (the `fuzz*` families, `dict_*`, `set_*`, `s10_*`,
+  `h12_set_methods`, `lt2_set_pop_join`, ...). In 14 of those the characters differ, not only their order, because a sort by value breaks ties by dict order or
+  `set.pop()` returns the first element (`dict_comp`, `fuzzn_*`, `lt2_set_pop_join`). The expectation files were regenerated from the VM and unchanged-in-substance
+  files were restored, so the diffs show only the lines that moved.
+* Not changed on purpose: `tests/strict/native/r14_hooks_bindings` and `r14_hooks_fresh_args` already disagreed (VM: a fresh object passed to a constructor gets no
+  `__copy__`, rule of 2026-12-15; native still calls it). Not part of this change; see the owner questions.
+
+### 2. Fixed-width union order in the VM
+
+`fitSpec` (src/vm_ops.cpp) tries the fixed-width members of a union integers first by kind (narrow to wide), then floats, whatever the written order: the order
+native code already used (`strict_emit.cpp` sorts the spec it hands to `enforceType`). `float32 | int32` and `int32 | float32` both store a plain 7 as `int32`.
+Tests `tests/fixed_union_order` (VM) and `tests/strict/native/fx_union_order` (VM and native agree). Found on the way: a negative literal (`-3`, which is `0 - 3`)
+stored into such a union was typed by the checker as the first member and kept as it; it is now left to `enforceType` like a positive one.
+
+### 3. `object()` is any class instance
+
+The checker types a bare `object()` parameter as the class `object` (before: `<error>`, so every native build of such a function was refused). Every class instance fits it;
+members need `if o is C as v:`, which now types `v` as `C`. Native: kind `K::O` held as `ys::op<ys::Obj>`, `v` bound with `ys::downcast<C_C>`. A member read without
+narrowing is refused with "member .x of an `object()` read without narrowing". Rows of `strict_examples/book/ch10`: `ovl3`, `ovl4`, `ovl7`, `ovl9`, `ovl10` are
+native (`ovl8`, `ovl5`, `ovl12` already were); `ovl2` stays refused for the reason above. `ovl1` and `ch09/ex117` call an `object()` parameter with a value that is no instance (`a + "x"`,
+`takes(5)`) inside a `try`: the checker now rejects them at compile time, so their rows became `dynamic-by-purpose` (the strict files were removed). Manifest ALL: 3870 rows,
+strict 2463, native 2245. Test `tests/strict/native/object_param`.
+
+### 4. Lists and strings by `const &` at the call
+
+The parameter was already `const &` when the callee only reads it, but a call that needed temporaries copied the argument first (`xs` in `total(xs, i + 1)`), so a
+recursive function over a list was quadratic, and a *global* argument was not copied at all (a callee that appended to the global it was handed saw its own parameter
+grow: native printed 4, the VM 3). The caller now binds a local variable as it is and copies a global, a boxed / aliased variable, an `@x` among the arguments, and an
+argument with effects that mentions it. Test `tests/strict/native/list_param_const_ref` (recursion over lists of int, float, bool; a callee that writes; the global aliasing case).
+
+### Checks
+
+Final binary, `scripts/checks_for_change.sh f7394617` (all pass): `tests/run.sh` 329 passed, 0 failed (it also runs the transpile, strict and example-program suites);
+`tests/transpile/run.sh` 202 + 11 typed pass; `tests/strict/run.sh` 223 passed; `tests/strict/native/run.sh` all pass (3 new programs); `strict_examples_check.py --all`
+3870 rows, 0 verification failures, ALL = strict 2463, native 2245 (before: 2465 / 2240); `strict_native_all.py` clean (only the usual stdin / nondeterministic / timeout skips);
+strict fuzz (plain, classes, errors, dicts, tuples; seed 4242, 60 each) 300 of 300 equal; the old-transpiler corpus (example programs and the book examples) no difference.
+`scripts/strict_sanitize.py tests/strict/native`: clean 778 (775 + the 3 new tests).
+Two more things the dict change reached and the first run of the suites found: `__y_dict_lit` / `__y_set_lit` of the old transpiler runtime (they filled last to first to copy the
+VM's old order) and the expectation files of `tests/transpile`, `tests/strict` and `example programs`, which only `tests/run.sh` reads.
+
+### For the owner
+
+* `r14_hooks_bindings` / `r14_hooks_fresh_args`: native still runs `__copy__` on a fresh object passed to a constructor (the 2026-12-15 VM rule says no). Should native follow the VM?
+* `object()` now rejects a non-instance argument at compile time in strict files (`takes(5)`); `ovl1` and `ex117` relied on the runtime TypeError inside a `try`.
+* Instance reflection (`__var_pairs__` and friends) still iterates the object's own `unordered_map` of fields: its order is hash order, not declaration order.

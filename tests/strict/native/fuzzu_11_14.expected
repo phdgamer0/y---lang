@@ -1,3 +1,66 @@
+warning[W0044 never-changed]: 'first' is never changed
+ --> fuzzu_11_14.Y:4:52
+  |
+4 | define function pick(a: str | bool, b: str | bool, first: bool) -> str | bool: {
+  |                                                    ^^^^^ only read
+  = help: write `const first` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const first`
+4 ~ define function pick(a: str | bool, b: str | bool, const first: bool) -> str | bool: {
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> fuzzu_11_14.Y:8:22
+  |
+8 | define function same(a: str | bool, b: str | bool) -> bool: { return a === b }
+  |                      ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+8 ~ define function same(const a: str | bool, b: str | bool) -> bool: { return a === b }
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> fuzzu_11_14.Y:8:37
+  |
+8 | define function same(a: str | bool, b: str | bool) -> bool: { return a === b }
+  |                                     ^ only read
+  = help: write `const b` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const b`
+8 ~ define function same(a: str | bool, const b: str | bool) -> bool: { return a === b }
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> fuzzu_11_14.Y:24:30
+   |
+24 |       define function __at__(i: int) -> int: { return self.cells[i] }
+   |                              ^ only read
+   = help: write `const i` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const i`
+24 ~       define function __at__(const i: int) -> int: { return self.cells[i] }
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> fuzzu_11_14.Y:25:31
+   |
+25 |       define function __put__(i: int, v: int) -> None: { println("put", i, v) self.cells[i] = v }
+   |                               ^ only read
+   = help: write `const i` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const i`
+25 ~       define function __put__(const i: int, v: int) -> None: { println("put", i, v) self.cells[i] = v }
+
+warning[W0044 never-changed]: 'd' is never changed
+  --> fuzzu_11_14.Y:30:24
+   |
+30 | define function len_of(d: dict[str, list[int]], k: str) -> int: { return length(d[k]) }
+   |                        ^ only read
+   = help: write `const d` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const d`
+30 ~ define function len_of(const d: dict[str, list[int]], k: str) -> int: { return length(d[k]) }
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> fuzzu_11_14.Y:30:49
+   |
+30 | define function len_of(d: dict[str, list[int]], k: str) -> int: { return length(d[k]) }
+   |                                                 ^ only read
+   = help: write `const k` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const k`
+30 ~ define function len_of(d: dict[str, list[int]], const k: str) -> int: { return length(d[k]) }
+
 warning[W0001 unused-variable]: 'ds' is never read
   --> fuzzu_11_14.Y:38:8
    |
@@ -7,20 +70,29 @@ warning[W0001 unused-variable]: 'ds' is never read
    = suggestion: mark it as unused on purpose: `_ds`
 38 ~    let _ds: dict[str, list[str]] = {"x": ["p"], "y": []}
 
-warning: fuzzu_11_14.Y (1 warning)
+warning[W0044 never-changed]: 't2' is never changed
+  --> fuzzu_11_14.Y:54:8
+   |
+54 |    let t2: str | bool = ("zed" if a === b else false)
+   |        ^^ only read
+   = help: a variable that is only read can be `let const t2 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const t2`
+54 ~    let const t2: str | bool = ("zed" if a === b else false)
+
+warning: fuzzu_11_14.Y (9 warnings)
 false  boolean string false true false ["bb", false, true] 3
 a false
 Key not found: c
-{"n0" : [2, 1], "a" : [1, 2], "b" : []} 3 [1, 2, 0]
+{"a" : [1, 2], "b" : [], "n0" : [2, 1]} 3 [1, 2, 0]
 true true true false
 put 0 2
 2 0 [2, 0, 0]
 bb string true true true 2
 false false
-{"n0" : [2, 1], "a" : [1, 2, 2], "b" : [0, 9]} 3 [1, 2, 2, 0]
+{"a" : [1, 2, 2], "b" : [0, 9], "n0" : [2, 1]} 3 [1, 2, 2, 0]
  false false
 Key not found: c
-{"n0" : [2, 1], "a" : [4, 2], "b" : [0, 9]} 3 [4, 2, 0]
+{"a" : [4, 2], "b" : [0, 9], "n0" : [2, 1]} 3 [4, 2, 0]
 a  ["bb", false, true]
 Program finished successfully in X seconds with code 0
 rc=0

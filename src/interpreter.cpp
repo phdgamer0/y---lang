@@ -611,7 +611,7 @@ Value Interpreter::eval(Expr *e) {
 			if (l.type == ValueType::SET && r.type == ValueType::SET) {
 				auto *s1 = static_cast<SetObject *>(l.ref.get());
 				auto *s2 = static_cast<SetObject *>(r.ref.get());
-				std::unordered_set<Value, ValueHash, ValueEqual> result;
+				ValueSet result;
 				if (b->op == TokenType::OR) {
 					result = s1->elements;
 					for (auto &v : s2->elements)
@@ -952,14 +952,14 @@ Value Interpreter::eval(Expr *e) {
 		}
 		case ExprType::SET: {
 			auto s = static_cast<SetExpr *>(e);
-			std::unordered_set<Value, ValueHash, ValueEqual> vals;
+			ValueSet vals;
 			for (auto el : s->elements)
 				setAdd(vals, eval(el));
 			return Value::Set(vals);
 		}
 		case ExprType::DICT: {
 			auto d = static_cast<DictExpr *>(e);
-			std::unordered_map<Value, Value, ValueHash, ValueEqual> map;
+			ValueMap map;
 			for (auto &item : d->items) {
 				Value key = eval(item.first);
 				Value val = eval(item.second);
@@ -1032,8 +1032,8 @@ Value Interpreter::eval(Expr *e) {
 			} else
 				throw TypeError("Comprehension 'in' target must be iterable", comp->line, comp->col);
 			vector<Value> listResults;
-			std::unordered_set<Value, ValueHash, ValueEqual> setResults;
-			std::unordered_map<Value, Value, ValueHash, ValueEqual> dictResults;
+			ValueSet setResults;
+			ValueMap dictResults;
 			bool isDict = (comp->typeToken == TokenType::LBRACE && comp->valueExpr != nullptr);
 			bool isSetComp = (comp->typeToken == TokenType::LBRACE && comp->valueExpr == nullptr);
 			std::shared_ptr<Env> prevEnv = env;
@@ -1398,7 +1398,7 @@ Value Interpreter::exec(Stmt *s) {
 					return Value::None();
 				}
 				if (as->op == TokenType::AND_EQ) {
-					std::unordered_set<Value, ValueHash, ValueEqual> keep;
+					ValueSet keep;
 					for (const auto &v1 : s1->elements) {
 						if (s2->elements.count(v1) > 0) {
 							keep.insert(v1);
@@ -2396,7 +2396,7 @@ Value Interpreter::call(Value callee, const vector<CallArg> &args,
 			const ParamSpec &p = lambdaObj->params[i];
 			Value argVal = Value::None();
 			if (p.isKwargs) {
-				std::unordered_map<Value, Value, ValueHash, ValueEqual> dictItems;
+				ValueMap dictItems;
 				while (argIndex < args.size()) {
 					Value v = args[argIndex].value;
 					if (v.type != ValueType::PAIRED)

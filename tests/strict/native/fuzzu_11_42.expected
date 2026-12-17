@@ -1,3 +1,66 @@
+warning[W0044 never-changed]: 'first' is never changed
+ --> fuzzu_11_42.Y:4:54
+  |
+4 | define function pick(a: float | str, b: float | str, first: bool) -> float | str: {
+  |                                                      ^^^^^ only read
+  = help: write `const first` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const first`
+4 ~ define function pick(a: float | str, b: float | str, const first: bool) -> float | str: {
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> fuzzu_11_42.Y:8:22
+  |
+8 | define function same(a: float | str, b: float | str) -> bool: { return a === b }
+  |                      ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+8 ~ define function same(const a: float | str, b: float | str) -> bool: { return a === b }
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> fuzzu_11_42.Y:8:38
+  |
+8 | define function same(a: float | str, b: float | str) -> bool: { return a === b }
+  |                                      ^ only read
+  = help: write `const b` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const b`
+8 ~ define function same(a: float | str, const b: float | str) -> bool: { return a === b }
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> fuzzu_11_42.Y:24:30
+   |
+24 |       define function __at__(i: int) -> int: { return self.cells[i] }
+   |                              ^ only read
+   = help: write `const i` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const i`
+24 ~       define function __at__(const i: int) -> int: { return self.cells[i] }
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> fuzzu_11_42.Y:25:31
+   |
+25 |       define function __put__(i: int, v: int) -> None: { println("put", i, v) self.cells[i] = v }
+   |                               ^ only read
+   = help: write `const i` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const i`
+25 ~       define function __put__(const i: int, v: int) -> None: { println("put", i, v) self.cells[i] = v }
+
+warning[W0044 never-changed]: 'd' is never changed
+  --> fuzzu_11_42.Y:30:24
+   |
+30 | define function len_of(d: dict[str, list[int]], k: str) -> int: { return length(d[k]) }
+   |                        ^ only read
+   = help: write `const d` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const d`
+30 ~ define function len_of(const d: dict[str, list[int]], k: str) -> int: { return length(d[k]) }
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> fuzzu_11_42.Y:30:49
+   |
+30 | define function len_of(d: dict[str, list[int]], k: str) -> int: { return length(d[k]) }
+   |                                                 ^ only read
+   = help: write `const k` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const k`
+30 ~ define function len_of(d: dict[str, list[int]], const k: str) -> int: { return length(d[k]) }
+
 warning[W0001 unused-variable]: 'ds' is never read
   --> fuzzu_11_42.Y:38:8
    |
@@ -7,10 +70,73 @@ warning[W0001 unused-variable]: 'ds' is never read
    = suggestion: mark it as unused on purpose: `_ds`
 38 ~    let _ds: dict[str, list[str]] = {"x": ["p"], "y": []}
 
-warning: fuzzu_11_42.Y (1 warning)
+warning[W0044 never-changed]: 'b' is never changed
+  --> fuzzu_11_42.Y:41:8
+   |
+41 |    let b: float | str = ""
+   |        ^ only read
+   = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const b`
+41 ~    let const b: float | str = ""
+
+warning[W0044 never-changed]: 'xs' is never changed
+  --> fuzzu_11_42.Y:42:8
+   |
+42 |    let xs: list[float | str] = ["zed", 10.25, "", 0.0]
+   |        ^^ only read
+   = help: a variable that is only read can be `let const xs = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const xs`
+42 ~    let const xs: list[float | str] = ["zed", 10.25, "", 0.0]
+
+warning[W0044 never-changed]: 'e' is never changed
+  --> fuzzu_11_42.Y:52:8
+   |
+52 |    for e in h1 do: { println(e, typeof(e), e === a) }
+   |        ^ only read
+   = help: write `for const e in ...`
+   = suggestion: make it const: `for const`
+52 ~    for const e in h1 do: { println(e, typeof(e), e === a) }
+
+warning[W0044 never-changed]: 'c3' is never changed
+  --> fuzzu_11_42.Y:56:8
+   |
+56 |    let c3: float | str = a and b
+   |        ^^ only read
+   = help: a variable that is only read can be `let const c3 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const c3`
+56 ~    let const c3: float | str = a and b
+
+warning[W0044 never-changed]: 'd3' is never changed
+  --> fuzzu_11_42.Y:57:8
+   |
+57 |    let d3: float | str = a or b
+   |        ^^ only read
+   = help: a variable that is only read can be `let const d3 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const d3`
+57 ~    let const d3: float | str = a or b
+
+warning[W0044 never-changed]: 'c5' is never changed
+  --> fuzzu_11_42.Y:62:8
+   |
+62 |    let c5: float | str = a and b
+   |        ^^ only read
+   = help: a variable that is only read can be `let const c5 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const c5`
+62 ~    let const c5: float | str = a and b
+
+warning[W0044 never-changed]: 'd5' is never changed
+  --> fuzzu_11_42.Y:63:8
+   |
+63 |    let d5: float | str = a or b
+   |        ^^ only read
+   = help: a variable that is only read can be `let const d5 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const d5`
+63 ~    let const d5: float | str = a or b
+
+warning: fuzzu_11_42.Y (15 warnings)
 10.25  float string false true 10.25 ["zed", 10.25, "", 0.0] 4
 a true
-{"n0" : [4, 6], "a" : [1, 2, 2], "b" : []} 3 [1, 2, 2, 0]
+{"a" : [1, 2, 2], "b" : [], "n0" : [4, 6]} 3 [1, 2, 2, 0]
 false false false true
 false false false true
 1.5 1.5 float ["zed", 10.25]
@@ -20,7 +146,7 @@ put 1 7
 0 7 [0, 7, 0]
 false false false true
  10.25 string float
-{"n0" : [4, 6], "a" : [1, 2, 2], "b" : [6, 0]} 3 [1, 2, 2, 0]
+{"a" : [1, 2, 2], "b" : [6, 0], "n0" : [4, 6]} 3 [1, 2, 2, 0]
  10.25 string float
 10.25  ["zed", 10.25, "", 0.0]
 Program finished successfully in X seconds with code 0

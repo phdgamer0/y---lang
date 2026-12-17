@@ -5,7 +5,88 @@ warning[W0024 unused-parameter]: parameter 't' is never read
    |                                            ^
    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
 
-warning: r13_args_copy.Y (1 warning)
+warning[W0044 never-changed]: 'tag' is never changed
+  --> r13_args_copy.Y:37:22
+   |
+37 | define function show(tag, s, l, nested, d, st): { println(tag, s, l, nested, d, st) }
+   |                      ^^^ only read
+   = help: write `const tag` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const tag`
+37 ~ define function show(const tag, s, l, nested, d, st): { println(tag, s, l, nested, d, st) }
+
+warning[W0044 never-changed]: 's' is never changed
+  --> r13_args_copy.Y:37:27
+   |
+37 | define function show(tag, s, l, nested, d, st): { println(tag, s, l, nested, d, st) }
+   |                           ^ only read
+   = help: write `const s` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const s`
+37 ~ define function show(tag, const s, l, nested, d, st): { println(tag, s, l, nested, d, st) }
+
+warning[W0044 never-changed]: 'l' is never changed
+  --> r13_args_copy.Y:37:30
+   |
+37 | define function show(tag, s, l, nested, d, st): { println(tag, s, l, nested, d, st) }
+   |                              ^ only read
+   = help: write `const l` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const l`
+37 ~ define function show(tag, s, const l, nested, d, st): { println(tag, s, l, nested, d, st) }
+
+warning[W0044 never-changed]: 'nested' is never changed
+  --> r13_args_copy.Y:37:33
+   |
+37 | define function show(tag, s, l, nested, d, st): { println(tag, s, l, nested, d, st) }
+   |                                 ^^^^^^ only read
+   = help: write `const nested` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const nested`
+37 ~ define function show(tag, s, l, const nested, d, st): { println(tag, s, l, nested, d, st) }
+
+warning[W0044 never-changed]: 'd' is never changed
+  --> r13_args_copy.Y:37:41
+   |
+37 | define function show(tag, s, l, nested, d, st): { println(tag, s, l, nested, d, st) }
+   |                                         ^ only read
+   = help: write `const d` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const d`
+37 ~ define function show(tag, s, l, nested, const d, st): { println(tag, s, l, nested, d, st) }
+
+warning[W0044 never-changed]: 'st' is never changed
+  --> r13_args_copy.Y:37:44
+   |
+37 | define function show(tag, s, l, nested, d, st): { println(tag, s, l, nested, d, st) }
+   |                                            ^^ only read
+   = help: write `const st` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const st`
+37 ~ define function show(tag, s, l, nested, d, const st): { println(tag, s, l, nested, d, st) }
+
+warning[W0044 never-changed]: 'r' is never changed
+  --> r13_args_copy.Y:46:8
+   |
+46 |    let r = plain(s, l, nested, d, st, t, b)
+   |        ^ only read
+   = help: a variable that is only read can be `let const r = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const r`
+46 ~    let const r = plain(s, l, nested, d, st, t, b)
+
+warning[W0044 never-changed]: 'fv' is never changed
+  --> r13_args_copy.Y:59:8
+   |
+59 |    let fv = plain
+   |        ^^ only read
+   = help: a variable that is only read can be `let const fv = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const fv`
+59 ~    let const fv = plain
+
+warning[W0044 never-changed]: 'lam' is never changed
+  --> r13_args_copy.Y:62:8
+   |
+62 |    let lam = define lambda function(s, l, nested, d, st): { s.upper() l.append(9) nested[0].append(7) d["l"] = 1 st.add(99) return s }
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const lam = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const lam`
+62 ~    let const lam = define lambda function(s, l, nested, d, st): { s.upper() l.append(9) nested[0].append(7) d["l"] = 1 st.add(99) return s }
+
+warning: r13_args_copy.Y (10 warnings)
 plain abc [1, 2] [[1, 7], [2]] {"a" : 1} {1, 2}
 ABC 5
 ctor abc [1, 2] [[1], [2]] {"a" : 1} {1, 2}
@@ -24,7 +105,7 @@ true ["ab", "Cd", "ef"]
 true ["ab", "Cd", "ef"]
 [[1, 9], [2, 9]] [[1], [2]]
 [[[1, 9], 8], [[2, 9], 8]] [[[1]], [[2]]]
-[{"z" : 1, "a" : 1}, {"z" : 1, "b" : 2}] [{"a" : 1}, {"b" : 2}]
+[{"a" : 1, "z" : 1}, {"b" : 2, "z" : 1}] [{"a" : 1}, {"b" : 2}]
 [<0, 2>, <0>] [<1, 2>, <3>]
 [11, 12] 11
 word word

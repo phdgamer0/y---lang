@@ -1,3 +1,57 @@
+warning[W0044 never-changed]: 'f' is never changed
+ --> fuzzn_3_7.Y:4:24
+  |
+4 | define function applyf(f: function[(int) -> int], x: int) -> int: { return f(x) }
+  |                        ^ only read
+  = help: write `const f` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const f`
+4 ~ define function applyf(const f: function[(int) -> int], x: int) -> int: { return f(x) }
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> fuzzn_3_7.Y:5:22
+  |
+5 | define function addk(a: int) -> int: { return a + gk }
+  |                      ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+5 ~ define function addk(const a: int) -> int: { return a + gk }
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> fuzzn_3_7.Y:6:20
+  |
+6 | define function sq(a: int) -> int: { return a * a }
+  |                    ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+6 ~ define function sq(const a: int) -> int: { return a * a }
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> fuzzn_3_7.Y:7:23
+  |
+7 | define function isodd(a: int) -> bool: { return a % 2 === 1 }
+  |                       ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+7 ~ define function isodd(const a: int) -> bool: { return a % 2 === 1 }
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> fuzzn_3_7.Y:8:23
+  |
+8 | define function numop(a: int | float, b: int | float) -> int | float: { return a - b }
+  |                       ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+8 ~ define function numop(const a: int | float, b: int | float) -> int | float: { return a - b }
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> fuzzn_3_7.Y:8:39
+  |
+8 | define function numop(a: int | float, b: int | float) -> int | float: { return a - b }
+  |                                       ^ only read
+  = help: write `const b` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const b`
+8 ~ define function numop(a: int | float, const b: int | float) -> int | float: { return a - b }
+
 warning[W0029 duplicate-key]: key "kiwi" appears twice in this literal
   --> fuzzn_3_7.Y:31:74
    |
@@ -5,7 +59,25 @@ warning[W0029 duplicate-key]: key "kiwi" appears twice in this literal
    |                                                                          ^^^^^^
    = help: the later value replaces the earlier one; remove one of the two entries
 
-warning: fuzzn_3_7.Y (1 warning)
+warning[W0044 never-changed]: 'fn4' is never changed
+  --> fuzzn_3_7.Y:42:8
+   |
+42 |    let fn4: function[(int) -> bool] = isodd
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const fn4 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const fn4`
+42 ~    let const fn4: function[(int) -> bool] = isodd
+
+warning[W0044 never-changed]: 'fg4' is never changed
+  --> fuzzn_3_7.Y:43:8
+   |
+43 |    let fg4: function[(int) -> int] = sq
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const fg4 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const fg4`
+43 ~    let const fg4: function[(int) -> int] = sq
+
+warning: fuzzn_3_7.Y (9 warnings)
 -1
 false
 9999999999.0
@@ -22,12 +94,12 @@ true
 false
 false
 -1000 false 1000000 -9223372036854774807 4.611686018427388e+18 1000|9223372036854775807
-[("a", 44), ("zed", 11), ("x y", 67), ("kiwi", 20)] 4 ("a", 44)
+[("kiwi", 20), ("a", 44), ("zed", 11), ("x y", 67)] 4 ("kiwi", 20)
+kiwi 20
 a 44
 zed 11
 x y 67
-kiwi 20
-[("a", 44), ("kiwi", 20), ("x y", 67), ("zed", 11)] [("kiwi", 20), ("x y", 67), ("zed", 11), ("a", 44)]
+[("a", 44), ("kiwi", 20), ("x y", 67), ("zed", 11)] [("x y", 67), ("zed", 11), ("a", 44), ("kiwi", 20)]
 [(0, 28), (28, 22), (22, 8589934592)] [(0, 8589934592), (28, 22), (22, 28), (8589934592, 0)] [(0, 28), (28, 22)]
 [(2, 4), (3, 6), (4, 8), (5, 10)] [0, 3, 2]
 [(28, 22), (22, 8589934592), (0, 28)]

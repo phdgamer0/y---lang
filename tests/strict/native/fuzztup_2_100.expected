@@ -1,3 +1,31 @@
+warning[W0044 never-changed]: 'a0' is never changed
+  --> fuzztup_2_100.Y:10:8
+   |
+10 |    let a0: tuple[bool, str, float] = (false, "x y", 1e10)
+   |        ^^ only read
+   = help: a variable that is only read can be `let const a0 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const a0`
+10 ~    let const a0: tuple[bool, str, float] = (false, "x y", 1e10)
+
+warning[W0044 never-changed]: 't9' is never changed
+  --> fuzztup_2_100.Y:26:8
+   |
+26 |    let t9 := s9
+   |        ^^ only read
+   = help: a variable that is only read can be `let const t9 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const t9`
+26 ~    let const t9 := s9
+
+warning[W0044 never-changed]: 't10' is never changed
+  --> fuzztup_2_100.Y:30:8
+   |
+30 |    let t10 := s10
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const t10 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const t10`
+30 ~    let const t10 := s10
+
+warning: fuzztup_2_100.Y (3 warnings)
 false
 (true, "", 0.1) (false, "héllo", 1.5)
 true x y -2.25
@@ -7,9 +35,9 @@ false true true false true
 (false, "a", 0.1) 3
 (false, "a", 0.1) 3
 t
-{48205, 36718, 28, -10613976931, 29872, 753605470694} 6 true false {48205, 36718, 28, -10613976931, 29872, 753605470694}
-{48205, 36718, 28, -10613976931, 29872, 753605470694} set
-{1068738991858, 30, 63163, 58813, 85905, 7014, 32679, 7717, 402104310639, 61585, 95631, 0, 78068, -781191537739, 56476, 161526286634, 52458, 26, -895966561753, -5, 91055, 24} 22 false true {1068738991858, 30, 63163, 58813, 85905, 7014, 32679, 7717, 402104310639, 61585, 95631, 0, 78068, -781191537739, 56476, 161526286634, 52458, 26, -895966561753, -5, 91055, 24}
-{1068738991858, 30, 63163, 58813, 85905, 7014, 32679, 7717, 402104310639, 61585, 95631, 0, 78068, -781191537739, 56476, 161526286634, 52458, 26, -895966561753, -5, 91055, 24} set
+{29872, 48205, 36718, 28, -10613976931, 753605470694} 6 true false {29872, 48205, 36718, 28, -10613976931, 753605470694}
+{29872, 48205, 36718, 28, -10613976931, 753605470694} set
+{161526286634, 7717, 1068738991858, 30, 63163, 0, 52458, 58813, 61585, 24, -895966561753, 91055, 26, 56476, -5, 78068, 95631, 402104310639, 32679, -781191537739, 85905, 7014} 22 false true {161526286634, 7717, 1068738991858, 30, 63163, 0, 52458, 58813, 61585, 24, -895966561753, 91055, 26, 56476, -5, 78068, 95631, 402104310639, 32679, -781191537739, 85905, 7014}
+{161526286634, 7717, 1068738991858, 30, 63163, 0, 52458, 58813, 61585, 24, -895966561753, 91055, 26, 56476, -5, 78068, 95631, 402104310639, 32679, -781191537739, 85905, 7014} set
 Program finished successfully in X seconds with code 0
 rc=0

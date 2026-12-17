@@ -52,10 +52,10 @@ Cannot delete from a const list()
 Cannot delete an element of a tuple() (it cannot change)
 Cannot delete 'missing': P has no field 'missing'
 dead dict reference: ReferenceError
-it stays dead when the key comes back: ReferenceError {"k" : 3, "j" : 2}
+it stays dead when the key comes back: ReferenceError {"j" : 2, "k" : 3}
 [2, 4, 6]
 Cannot loop over the keys of a dictionary by reference
-{"k" : 13, "j" : 12}
+{"j" : 12, "k" : 13}
 Key zz is not in the dictionary
 caught Using a value smaller than the length of the container might cause loss of data...
 [1, 2]

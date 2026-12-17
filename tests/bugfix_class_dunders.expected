@@ -152,6 +152,6 @@ only errors can be thrown, got the class ValueError
 [] -1000000
 true true true false true
 IndexError
-{"a" : 0, "b" : 0} [0, 0]
+{"b" : 0, "a" : 0} [0, 0]
 Program finished successfully in X seconds with code 0
 rc=0

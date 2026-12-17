@@ -1,3 +1,66 @@
+warning[W0044 never-changed]: 'f' is never changed
+ --> fuzzn_3_4.Y:4:24
+  |
+4 | define function applyf(f: function[(int) -> int], x: int) -> int: { return f(x) }
+  |                        ^ only read
+  = help: write `const f` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const f`
+4 ~ define function applyf(const f: function[(int) -> int], x: int) -> int: { return f(x) }
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> fuzzn_3_4.Y:5:22
+  |
+5 | define function addk(a: int) -> int: { return a + gk }
+  |                      ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+5 ~ define function addk(const a: int) -> int: { return a + gk }
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> fuzzn_3_4.Y:6:20
+  |
+6 | define function sq(a: int) -> int: { return a * a }
+  |                    ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+6 ~ define function sq(const a: int) -> int: { return a * a }
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> fuzzn_3_4.Y:7:23
+  |
+7 | define function isodd(a: int) -> bool: { return a % 2 === 1 }
+  |                       ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+7 ~ define function isodd(const a: int) -> bool: { return a % 2 === 1 }
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> fuzzn_3_4.Y:8:23
+  |
+8 | define function numop(a: int | float, b: int | float) -> int | float: { return a - b }
+  |                       ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+8 ~ define function numop(const a: int | float, b: int | float) -> int | float: { return a - b }
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> fuzzn_3_4.Y:8:39
+  |
+8 | define function numop(a: int | float, b: int | float) -> int | float: { return a - b }
+  |                                       ^ only read
+  = help: write `const b` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const b`
+8 ~ define function numop(a: int | float, const b: int | float) -> int | float: { return a - b }
+
+warning[W0044 never-changed]: 'x1' is never changed
+  --> fuzzn_3_4.Y:20:8
+   |
+20 |    for x1 in nl1 do: { try: { acc1 = acc1 + x1 * 2 } catch Error as e1 do: { println("E") } }
+   |        ^^ only read
+   = help: write `for const x1 in ...`
+   = suggestion: make it const: `for const`
+20 ~    for const x1 in nl1 do: { try: { acc1 = acc1 + x1 * 2 } catch Error as e1 do: { println("E") } }
+
 warning[W0001 unused-variable]: 'e1' is never read
   --> fuzzn_3_4.Y:20:69
    |
@@ -6,6 +69,51 @@ warning[W0001 unused-variable]: 'e1' is never read
    = help: remove it, or start its name with '_' if it is unused on purpose
    = suggestion: mark it as unused on purpose: `_e1`
 20 ~    for x1 in nl1 do: { try: { acc1 = acc1 + x1 * 2 } catch Error as _e1 do: { println("E") } }
+
+warning[W0044 never-changed]: 'fn2' is never changed
+  --> fuzzn_3_4.Y:22:8
+   |
+22 |    let fn2: function[(int) -> bool] = isodd
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const fn2 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const fn2`
+22 ~    let const fn2: function[(int) -> bool] = isodd
+
+warning[W0044 never-changed]: 'fg2' is never changed
+  --> fuzzn_3_4.Y:23:8
+   |
+23 |    let fg2: function[(int) -> int] = sq
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const fg2 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const fg2`
+23 ~    let const fg2: function[(int) -> int] = sq
+
+warning[W0044 never-changed]: 'z3' is never changed
+  --> fuzzn_3_4.Y:32:8
+   |
+32 |    for z3 in st3 do: { println(z3) }
+   |        ^^ only read
+   = help: write `for const z3 in ...`
+   = suggestion: make it const: `for const`
+32 ~    for const z3 in st3 do: { println(z3) }
+
+warning[W0044 never-changed]: 'z3' is never changed
+  --> fuzzn_3_4.Y:33:8
+   |
+33 |    for z3 in st3 do: { if z3 < 50: { st3.add(z3 % 7 + 1000) } }
+   |        ^^ only read
+   = help: write `for const z3 in ...`
+   = suggestion: make it const: `for const`
+33 ~    for const z3 in st3 do: { if z3 < 50: { st3.add(z3 % 7 + 1000) } }
+
+warning[W0044 never-changed]: 'x5' is never changed
+  --> fuzzn_3_4.Y:47:8
+   |
+47 |    for x5 in nl5 do: { try: { acc5 = acc5 + x5 * 2 } catch Error as e5 do: { println("E") } }
+   |        ^^ only read
+   = help: write `for const x5 in ...`
+   = suggestion: make it const: `for const`
+47 ~    for const x5 in nl5 do: { try: { acc5 = acc5 + x5 * 2 } catch Error as e5 do: { println("E") } }
 
 warning[W0001 unused-variable]: 'e5' is never read
   --> fuzzn_3_4.Y:47:69
@@ -16,20 +124,38 @@ warning[W0001 unused-variable]: 'e5' is never read
    = suggestion: mark it as unused on purpose: `_e5`
 47 ~    for x5 in nl5 do: { try: { acc5 = acc5 + x5 * 2 } catch Error as _e5 do: { println("E") } }
 
-warning: fuzzn_3_4.Y (2 warnings)
+warning[W0044 never-changed]: 'fn6' is never changed
+  --> fuzzn_3_4.Y:49:8
+   |
+49 |    let fn6: function[(int) -> bool] = isodd
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const fn6 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const fn6`
+49 ~    let const fn6: function[(int) -> bool] = isodd
+
+warning[W0044 never-changed]: 'fg6' is never changed
+  --> fuzzn_3_4.Y:50:8
+   |
+50 |    let fg6: function[(int) -> int] = sq
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const fg6 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const fg6`
+50 ~    let const fg6: function[(int) -> int] = sq
+
+warning: fuzzn_3_4.Y (16 warnings)
 3 5 3 3 49 5
 <function> <function> <function addk> function
 [7, -7, 1, -1.5] 5 7 -0.5 -0.5 true
 -1.0 [14, -14, 2, -3.0]
 false 1 <function isodd> <function sq> function
 Element not found in set: 150 26 14
-{16, 34, 314, 15, 6} 5
+{16, 34, 15, 6, 314} 5
 16
 34
-314
 15
 6
-{1001, 1006, 1002, 16, 34, 314, 15, 6}
+314
+{16, 34, 15, 6, 314, 1002, 1006, 1001}
 true
 true
 false

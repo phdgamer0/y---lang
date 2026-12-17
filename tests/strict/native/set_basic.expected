@@ -1,3 +1,12 @@
+warning[W0044 never-changed]: 's' is never changed
+ --> set_basic.Y:3:20
+  |
+3 | define function sz(s: set[str]) -> int: { return length(s) }
+  |                    ^ only read
+  = help: write `const s` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const s`
+3 ~ define function sz(const s: set[str]) -> int: { return length(s) }
+
 warning[W0029 duplicate-key]: element "b" appears twice in this literal
  --> set_basic.Y:6:38
   |
@@ -5,14 +14,59 @@ warning[W0029 duplicate-key]: element "b" appears twice in this literal
   |                                      ^^^
   = help: a set keeps one copy; remove the repeat
 
-warning: set_basic.Y (1 warning)
-{3, 4} {"a", "c", "b"} 2 3 3
-{10, 20, 150, 140, 130, 120, 110, 100, 90, 80, 70, 60, 50, 40, 30}
+warning[W0044 never-changed]: 'c' is never changed
+ --> set_basic.Y:8:8
+  |
+8 |    let c: set[int] = {10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150}
+  |        ^ only read
+  = help: a variable that is only read can be `let const c = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const c`
+8 ~    let const c: set[int] = {10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150}
+
+warning[W0044 never-changed]: 'd' is never changed
+  --> set_basic.Y:12:8
+   |
+12 |    let d := a
+   |        ^ only read
+   = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const d`
+12 ~    let const d := a
+
+warning[W0044 never-changed]: 'g' is never changed
+  --> set_basic.Y:14:8
+   |
+14 |    let g: set[int] = {1, 2, 3, 4, 5, 6, 7, 8, 9}
+   |        ^ only read
+   = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const g`
+14 ~    let const g: set[int] = {1, 2, 3, 4, 5, 6, 7, 8, 9}
+
+warning[W0044 never-changed]: 'h' is never changed
+  --> set_basic.Y:15:8
+   |
+15 |    let h: set[int] = {9, 8, 7, 6, 5, 4, 3, 2, 1}
+   |        ^ only read
+   = help: a variable that is only read can be `let const h = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const h`
+15 ~    let const h: set[int] = {9, 8, 7, 6, 5, 4, 3, 2, 1}
+
+warning[W0044 never-changed]: 'w' is never changed
+  --> set_basic.Y:17:8
+   |
+17 |    let w: set[str] = {"hello", "world", "foo", "bar", "baz", "qux", "x", "y", "z", "aa", "bb"}
+   |        ^ only read
+   = help: a variable that is only read can be `let const w = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const w`
+17 ~    let const w: set[str] = {"hello", "world", "foo", "bar", "baz", "qux", "x", "y", "z", "aa", "bb"}
+
+warning: set_basic.Y (7 warnings)
+{3, 4} {"b", "a", "c"} 2 3 3
+{10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150}
 true false true true
 t
-{3, 4} set {"a", "c", "b"} {10, 20, 150, 140, 130, 120, 110, 100, 90, 80, 70, 60, 50, 40, 30}
+{3, 4} set {"b", "a", "c"} {10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150}
 {1, 2, 3, 4, 5, 6, 7, 8, 9} {9, 8, 7, 6, 5, 4, 3, 2, 1}
-{"hello", "world", "foo", "baz", "qux", "bar", "x", "y", "aa", "z", "bb"}
-{"hello", "world", "foo", "baz", "qux", "bar", "x", "y", "aa", "z", "bb"} {1, 2, 3, 4, 5, 6, 7, 8, 9}
+{"hello", "world", "foo", "bar", "baz", "qux", "x", "y", "z", "aa", "bb"}
+{"hello", "world", "foo", "bar", "baz", "qux", "x", "y", "z", "aa", "bb"} {1, 2, 3, 4, 5, 6, 7, 8, 9}
 Program finished successfully in X seconds with code 0
 rc=0

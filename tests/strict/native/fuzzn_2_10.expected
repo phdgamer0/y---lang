@@ -1,3 +1,84 @@
+warning[W0044 never-changed]: 'gk' is never changed
+ --> fuzzn_2_10.Y:3:5
+  |
+3 | let gk: int = 8
+  |     ^^ only read
+  = help: a variable that is only read can be `let const gk = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const gk`
+3 ~ let const gk: int = 8
+
+warning[W0044 never-changed]: 'f' is never changed
+ --> fuzzn_2_10.Y:4:24
+  |
+4 | define function applyf(f: function[(int) -> int], x: int) -> int: { return f(x) }
+  |                        ^ only read
+  = help: write `const f` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const f`
+4 ~ define function applyf(const f: function[(int) -> int], x: int) -> int: { return f(x) }
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> fuzzn_2_10.Y:5:22
+  |
+5 | define function addk(a: int) -> int: { return a + gk }
+  |                      ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+5 ~ define function addk(const a: int) -> int: { return a + gk }
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> fuzzn_2_10.Y:6:20
+  |
+6 | define function sq(a: int) -> int: { return a * a }
+  |                    ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+6 ~ define function sq(const a: int) -> int: { return a * a }
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> fuzzn_2_10.Y:7:23
+  |
+7 | define function isodd(a: int) -> bool: { return a % 2 === 1 }
+  |                       ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+7 ~ define function isodd(const a: int) -> bool: { return a % 2 === 1 }
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> fuzzn_2_10.Y:8:23
+  |
+8 | define function numop(a: int | float, b: int | float) -> int | float: { return a - b }
+  |                       ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+8 ~ define function numop(const a: int | float, b: int | float) -> int | float: { return a - b }
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> fuzzn_2_10.Y:8:39
+  |
+8 | define function numop(a: int | float, b: int | float) -> int | float: { return a - b }
+  |                                       ^ only read
+  = help: write `const b` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const b`
+8 ~ define function numop(a: int | float, const b: int | float) -> int | float: { return a - b }
+
+warning[W0044 never-changed]: 'z0' is never changed
+  --> fuzzn_2_10.Y:15:8
+   |
+15 |    for z0 in st0 do: { println(z0) }
+   |        ^^ only read
+   = help: write `for const z0 in ...`
+   = suggestion: make it const: `for const`
+15 ~    for const z0 in st0 do: { println(z0) }
+
+warning[W0044 never-changed]: 'z0' is never changed
+  --> fuzzn_2_10.Y:16:8
+   |
+16 |    for z0 in st0 do: { if z0 < 50: { st0.add(z0 % 7 + 1000) } }
+   |        ^^ only read
+   = help: write `for const z0 in ...`
+   = suggestion: make it const: `for const`
+16 ~    for const z0 in st0 do: { if z0 < 50: { st0.add(z0 % 7 + 1000) } }
+
 warning[W0029 duplicate-key]: key "bb" appears twice in this literal
   --> fuzzn_2_10.Y:23:62
    |
@@ -19,6 +100,24 @@ warning[W0029 duplicate-key]: key "zed" appears twice in this literal
    |                                                                                               ^^^^^
    = help: the later value replaces the earlier one; remove one of the two entries
 
+warning[W0044 never-changed]: 'e4' is never changed
+  --> fuzzn_2_10.Y:37:8
+   |
+37 |    for e4 in lt4 do: { println(e4) }
+   |        ^^ only read
+   = help: write `for const e4 in ...`
+   = suggestion: make it const: `for const`
+37 ~    for const e4 in lt4 do: { println(e4) }
+
+warning[W0044 never-changed]: 'x5' is never changed
+  --> fuzzn_2_10.Y:47:8
+   |
+47 |    for x5 in nl5 do: { try: { acc5 = acc5 + x5 * 2 } catch Error as e5 do: { println("E") } }
+   |        ^^ only read
+   = help: write `for const x5 in ...`
+   = suggestion: make it const: `for const`
+47 ~    for const x5 in nl5 do: { try: { acc5 = acc5 + x5 * 2 } catch Error as e5 do: { println("E") } }
+
 warning[W0001 unused-variable]: 'e5' is never read
   --> fuzzn_2_10.Y:47:69
    |
@@ -28,19 +127,19 @@ warning[W0001 unused-variable]: 'e5' is never read
    = suggestion: mark it as unused on purpose: `_e5`
 47 ~    for x5 in nl5 do: { try: { acc5 = acc5 + x5 * 2 } catch Error as _e5 do: { println("E") } }
 
-warning: fuzzn_2_10.Y (4 warnings)
+warning: fuzzn_2_10.Y (15 warnings)
 Element not found in set: 300 13 14
-{30, -5, 36, -2, 24, 13, 0} 7
+{-2, 30, -5, 13, 36, 24, 0} 7
+-2
 30
 -5
-36
--2
-24
 13
+36
+24
 0
-{1000, 1006, 1003, 1002, 1005, 30, -5, 36, -2, 24, 1001, 13, 0}
-{"kiwi" : 4, "fig" : 3, "pear" : 4, "apple" : 5, "x y" : 3} {1 : 1} {4, 5, 3} {1, 0}
-{"x y" : 3, "apple" : 5, "pear" : 4, "fig" : 3, "kiwi" : 4} {5 : "apple", 3 : "x y", 4 : "pear"} {2 : 4, 1 : 4}
+{-2, 30, -5, 13, 36, 24, 0, 1005, 1002, 1006, 1001, 1003, 1000}
+{"x y" : 3, "apple" : 5, "fig" : 3, "kiwi" : 4, "pear" : 4} {1 : 1} {3, 5, 4} {0, 1}
+{"x y" : 3, "apple" : 5, "fig" : 3, "kiwi" : 4, "pear" : 4} {3 : "fig", 5 : "apple", 4 : "pear"} {1 : 4, 2 : 4}
 [("x y", 4), ("bb", 64), ("pear", 20), ("zed", 76)] 4 ("x y", 4)
 x y 4
 bb 64

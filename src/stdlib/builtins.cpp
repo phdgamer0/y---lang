@@ -601,7 +601,7 @@ void Interpreter::registerBuiltins() {
 		false);
 	env->set("set", Value::Native([this](const vector<Value> &args, int l, int c) {
 		rejectKeywordArgs("set", args, l, c);
-		std::unordered_set<Value, ValueHash, ValueEqual> elems;
+		ValueSet elems;
 		if (args.empty())
 			return Value::Set({});
 		if (args.size() == 1) {
@@ -762,7 +762,7 @@ void Interpreter::registerBuiltins() {
 				return dunder.second;
 			}
 		}
-		std::unordered_map<Value, Value, ValueHash, ValueEqual> map;
+		ValueMap map;
 		for (size_t i = 0; i < args.size(); i++) {
 			Value v = args[i];
 			while (v.type == ValueType::REFERENCE) {

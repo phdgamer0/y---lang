@@ -737,22 +737,22 @@ inline bool __y_is_truthy(const Value& v) { return v.type == ValueType::INSTANCE
 
 // --- Runtime-behaviour helpers: the VM's own rules for what the fast paths do not cover ---
 // a native function is called as func(args, line, col) by the VM; keyword arguments are the PAIRED tail
-// dict and set literals are built the way OP_BUILD_DICT / OP_BUILD_SET do (last entry first), so iteration order is the VM's
+// dict and set literals are built the way OP_BUILD_DICT / OP_BUILD_SET do (source order; a repeated key keeps its first place and takes the last value)
 inline Value __y_dict_lit(const std::vector<std::pair<Value, Value>> &kv) {
     auto dict = std::make_shared<DictObject>();
-    for (size_t i = kv.size(); i-- > 0;) {
+    for (size_t i = 0; i < kv.size(); i++) {
         Value key = kv[i].first;
         if (key.type == ValueType::LIST || key.type == ValueType::SET) {
             key = deepCopy(key);
             key.isConst = true;
         }
-        if (!dict->items.count(key)) dict->items[key] = kv[i].second; // the last of equal keys wins
+        dict->items[key] = kv[i].second;
     }
     return Value::Dict(dict->items);
 }
 inline Value __y_set_lit(const std::vector<Value> &els) {
     auto set = std::make_shared<SetObject>();
-    for (size_t i = els.size(); i-- > 0;) {
+    for (size_t i = 0; i < els.size(); i++) {
         if (els[i].type == ValueType::REFERENCE) throw OwnershipError("Cannot take a reference into a set (its elements cannot be referenced)", 0, 0);
         setAdd(set->elements, els[i]);
     }
@@ -1352,7 +1352,7 @@ inline const std::vector<Value>* __y_get_vector_ptr(const Value& val) {
     return nullptr;
 }
 
-inline std::unordered_map<Value, Value, ValueHash, ValueEqual>* __y_get_dict_ptr(Value& val) {
+inline ValueMap* __y_get_dict_ptr(Value& val) {
     if (val.type == ValueType::REFERENCE && val.get_ptr_safe()) {
         return __y_get_dict_ptr(*val.get_ptr_safe());
     }
@@ -1362,7 +1362,7 @@ inline std::unordered_map<Value, Value, ValueHash, ValueEqual>* __y_get_dict_ptr
     return nullptr;
 }
 
-inline const std::unordered_map<Value, Value, ValueHash, ValueEqual>* __y_get_dict_ptr(const Value& val) {
+inline const ValueMap* __y_get_dict_ptr(const Value& val) {
     if (val.type == ValueType::REFERENCE && val.get_ptr_safe()) {
         return __y_get_dict_ptr(*val.get_ptr_safe());
     }

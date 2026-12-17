@@ -35,15 +35,9 @@ BY_NATURE = {
 }
 
 
-# the .expected files record the OS name "linux" (and, for macOS, libstdc++'s dict/set iteration order)
+# the .expected files record the OS name "linux"
 if sys.platform != "linux":
     BY_NATURE["strict/native/s21_lib_typed.ymm"] = "prints the operating system name (the .expected file says linux)"
-if sys.platform == "darwin":
-    _order = "iterates a dict/set and prints what comes first: the order is the C++ library's (libc++ on macOS, libstdc++ in the .expected files)"
-    for _n in ("dict_comp", "lt2_set_pop_join", "s25_skip_computed", "fuzzn_2_0", "fuzzn_2_10", "fuzzn_2_11", "fuzzn_2_13", "fuzzn_2_15", "fuzzn_2_4", "fuzzn_2_5", "fuzzn_2_7", "fuzzn_3_0",
-               "fuzzn_3_10", "fuzzn_3_11", "fuzzn_3_13", "fuzzn_3_17", "fuzzn_3_18", "fuzzn_3_2", "fuzzn_3_3", "fuzzn_3_7", "fuzzn_3_8", "fuzzn_3_9"):
-        BY_NATURE["strict/native/" + _n + ".ymm"] = _order
-
 
 def sha1(*parts):
     h = hashlib.sha1()
@@ -464,7 +458,7 @@ def check_expected(env, path, is_module):
             rec["class"], rec["reason"] = "timeout", "native timeout"
             return rec
         got = expected_view(run_norm(nout + nerr + f"rc={nrc}\n"))
-        if got != exp and not (sys.platform == "darwin" and sorted(got) == sorted(exp)):  # libc++ orders dicts/sets differently (see tests/run.sh)
+        if got != exp:
             rec["class"], rec["reason"], rec["detail"] = "runtime_diff", "output differs from .expected", first_diff(exp, got).replace("vm=", "expected=")
         else:
             rec["class"] = "pass"

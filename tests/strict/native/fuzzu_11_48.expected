@@ -1,3 +1,66 @@
+warning[W0044 never-changed]: 'first' is never changed
+ --> fuzzu_11_48.Y:4:52
+  |
+4 | define function pick(a: int | bool, b: int | bool, first: bool) -> int | bool: {
+  |                                                    ^^^^^ only read
+  = help: write `const first` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const first`
+4 ~ define function pick(a: int | bool, b: int | bool, const first: bool) -> int | bool: {
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> fuzzu_11_48.Y:8:22
+  |
+8 | define function same(a: int | bool, b: int | bool) -> bool: { return a === b }
+  |                      ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+8 ~ define function same(const a: int | bool, b: int | bool) -> bool: { return a === b }
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> fuzzu_11_48.Y:8:37
+  |
+8 | define function same(a: int | bool, b: int | bool) -> bool: { return a === b }
+  |                                     ^ only read
+  = help: write `const b` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const b`
+8 ~ define function same(a: int | bool, const b: int | bool) -> bool: { return a === b }
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> fuzzu_11_48.Y:24:30
+   |
+24 |       define function __at__(i: int) -> int: { return self.cells[i] }
+   |                              ^ only read
+   = help: write `const i` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const i`
+24 ~       define function __at__(const i: int) -> int: { return self.cells[i] }
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> fuzzu_11_48.Y:25:31
+   |
+25 |       define function __put__(i: int, v: int) -> None: { println("put", i, v) self.cells[i] = v }
+   |                               ^ only read
+   = help: write `const i` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const i`
+25 ~       define function __put__(const i: int, v: int) -> None: { println("put", i, v) self.cells[i] = v }
+
+warning[W0044 never-changed]: 'd' is never changed
+  --> fuzzu_11_48.Y:30:24
+   |
+30 | define function len_of(d: dict[str, list[int]], k: str) -> int: { return length(d[k]) }
+   |                        ^ only read
+   = help: write `const d` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const d`
+30 ~ define function len_of(const d: dict[str, list[int]], k: str) -> int: { return length(d[k]) }
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> fuzzu_11_48.Y:30:49
+   |
+30 | define function len_of(d: dict[str, list[int]], k: str) -> int: { return length(d[k]) }
+   |                                                 ^ only read
+   = help: write `const k` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const k`
+30 ~ define function len_of(d: dict[str, list[int]], const k: str) -> int: { return length(d[k]) }
+
 warning[W0001 unused-variable]: 'ds' is never read
   --> fuzzu_11_48.Y:38:8
    |
@@ -16,10 +79,82 @@ warning[W0001 unused-variable]: 'gr' is never read
    = suggestion: mark it as unused on purpose: `_gr`
 39 ~    let _gr := Grid()
 
-warning: fuzzu_11_48.Y (2 warnings)
+warning[W0044 never-changed]: 'c1' is never changed
+  --> fuzzu_11_48.Y:48:8
+   |
+48 |    let c1: int | bool = a and b
+   |        ^^ only read
+   = help: a variable that is only read can be `let const c1 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const c1`
+48 ~    let const c1: int | bool = a and b
+
+warning[W0044 never-changed]: 'd1' is never changed
+  --> fuzzu_11_48.Y:49:8
+   |
+49 |    let d1: int | bool = a or b
+   |        ^^ only read
+   = help: a variable that is only read can be `let const d1 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const d1`
+49 ~    let const d1: int | bool = a or b
+
+warning[W0044 never-changed]: 'e' is never changed
+  --> fuzzu_11_48.Y:53:8
+   |
+53 |    for e in h2 do: { println(e, typeof(e), e === a) }
+   |        ^ only read
+   = help: write `for const e in ...`
+   = suggestion: make it const: `for const`
+53 ~    for const e in h2 do: { println(e, typeof(e), e === a) }
+
+warning[W0044 never-changed]: 't3' is never changed
+  --> fuzzu_11_48.Y:54:8
+   |
+54 |    let t3: int | bool = (1 if a === b else false)
+   |        ^^ only read
+   = help: a variable that is only read can be `let const t3 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const t3`
+54 ~    let const t3: int | bool = (1 if a === b else false)
+
+warning[W0044 never-changed]: 'c4' is never changed
+  --> fuzzu_11_48.Y:57:8
+   |
+57 |    let c4: int | bool = a and b
+   |        ^^ only read
+   = help: a variable that is only read can be `let const c4 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const c4`
+57 ~    let const c4: int | bool = a and b
+
+warning[W0044 never-changed]: 'd4' is never changed
+  --> fuzzu_11_48.Y:58:8
+   |
+58 |    let d4: int | bool = a or b
+   |        ^^ only read
+   = help: a variable that is only read can be `let const d4 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const d4`
+58 ~    let const d4: int | bool = a or b
+
+warning[W0044 never-changed]: 'e' is never changed
+  --> fuzzu_11_48.Y:60:8
+   |
+60 |    for e in xs do: { print(e, typeof(e), " ") }
+   |        ^ only read
+   = help: write `for const e in ...`
+   = suggestion: make it const: `for const`
+60 ~    for const e in xs do: { print(e, typeof(e), " ") }
+
+warning[W0044 never-changed]: 'e' is never changed
+  --> fuzzu_11_48.Y:63:8
+   |
+63 |    for e in xs do: { print(e, typeof(e), " ") }
+   |        ^ only read
+   = help: write `for const e in ...`
+   = suggestion: make it const: `for const`
+63 ~    for const e in xs do: { print(e, typeof(e), " ") }
+
+warning: fuzzu_11_48.Y (17 warnings)
 0 false integer boolean false true 0 [true, true, true, 42] 4
 a false
-{"n0" : [0, 0], "a" : [1, 2], "b" : [0]} 3 [1, 2, 0]
+{"a" : [1, 2], "b" : [0], "n0" : [0, 0]} 3 [1, 2, 0]
 0 false integer boolean
 100 100 integer [true, 0]
 true boolean false
