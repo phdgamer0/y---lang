@@ -676,3 +676,46 @@ VM's old order) and the expectation files of `tests/transpile`, `tests/strict` a
 * `r14_hooks_bindings` / `r14_hooks_fresh_args`: native still runs `__copy__` on a fresh object passed to a constructor (the 2026-12-15 VM rule says no). Should native follow the VM?
 * `object()` now rejects a non-instance argument at compile time in strict files (`takes(5)`); `ovl1` and `ex117` relied on the runtime TypeError inside a `try`.
 * Instance reflection (`__var_pairs__` and friends) still iterates the object's own `unordered_map` of fields: its order is hash order, not declaration order.
+
+## Native speed 3b memory (branch `strict/speed3b-mem`, from `cdbcb5a9`, 2026-12-18)
+
+Items 1 to 4 of the memory-and-unboxing batch. Only one change shipped; the rest were stopped on purpose (reasons below).
+
+### Done: intrusive shared cells (A14 for cells, part of B6's memory goal)
+
+`ys::Cp<T>` (`include/ylang/strict_rt.hpp`) replaces `std::shared_ptr<T>` for every cell: a string or list that is an element of a list, a dict value, a
+boxed variable. It is a pointer to `CellBox<T> { u64 refcount; T v; }`, taken from the slab pool of the objects (8-byte classes, no malloc header; plain `new` under
+ASan/TSan/`-DYS_NO_SLAB`). Single-threaded, 64-bit count, `==` compares identity, `use_count()` kept. The deep-copy memo (`DMemo`) holds raw boxes with a manual
+count and a release function per entry. Sizes: a string cell 64 bytes (control block 16 + string 32, malloc rounding) to 40; a vector slot 16 to 8. The emitter
+spells the type `ys::Cp<...>` (`cppT` for `K::G` lists, dict value cells, loop-variable aliases, literals). Semantics are unchanged: sharing, `$` copies,
+`[x] * n` (`cellcopy`), `extend`/`+`/slices (shared), dead cells; `std::shared_ptr` stays only where it is not a cell (closure capture boxes, function ids,
+`LCore`/`LDetach`, emitter-internal `FT`).
+
+| program | base (cdbcb5a9) | now |
+|---|---|---|
+| string_list, instructions | 2431 M | 973 M |
+| string_list, best wall (3 runs, shared machine) | 0.262 s | 0.147 s (hand 0.114 s) |
+| string_list, peak RSS | 332 MB | 199 MB (-40%) |
+| matrix_nested, instructions / peak RSS | 5149 M / 12.1 MB | 4898 M / 11.2 MB |
+| linked_list, object_tree | 539 M / 1284 M, RSS 100 / 65 MB | unchanged (objects were already intrusive, A1/A14) |
+
+Test: `tests/strict/native/speed3b_cells.ymm` (a string put in a list twice, `$` copy of lists of strings and lists, `[row]` aliasing a named list, `r * 2`
+copying rows, dict of lists with `$`, `+` of lists, a 1000-string list copied then cleared, destructor order at exit).
+
+### Not done, and why
+
+* Item 1 (B2/B5 escape and borrow analysis, A9): not started. Needs the "releases nothing" and "does not store parameter" summaries (B3) over the whole call
+  graph; getting one wrong shows up as a missed destructor, a dangling `@x` reference or a different cycle-collector count, which are exactly the observable behaviours
+  the rules protect. A stack object also has to keep `rc` semantics for `use_count` hooks (`hk_fresh`). Too big to do safely beside item 4; belongs in its own batch.
+* Item 2 (flat `list[str]` / `list[list[T]]`): not started. It needs a whole-program "no element identity is observable" proof and a second representation of kind `G`
+  through every library boundary (`strvec`, `vof`, `read_back`, `feq`, `dfmt`, `deep`, `sorted`, `join`, `split`, the loop alias at `strict_emit.cpp:4163`). The cell
+  change above already takes string_list to 1.28x of hand; flat storage would gain the rest (about 20% of the time) for a large risk surface.
+* Item 3: `list[int]`, `list[float]`, `list[bool]` and the fixed-width lists are already contiguous `std::vector` of the raw type (only str and list elements are cells),
+  so there was nothing to unbox. Unions are `std::variant` and tuples `std::tuple` already.
+* A17 (smaller header): the 64-bit count is kept. Objects are `vptr + rc`; dropping the vptr means replacing `ys_str`, `ys_clone`, `ys_ideq`, destructor dispatch,
+  `DReg` and `CReg` virtuals with a per-class table, which touches class unions, `dcast`, the exit-destructor sweep and the cycle collector. Not attempted.
+
+### Open owner questions
+
+1. Is a flat `list[str]` still wanted now that cells cost 40 bytes (string_list is at 1.28x of hand)?
+2. Escape analysis for objects (item 1): start with "object never leaves the function and its class has no `__destruct__`", or wait for the function summaries?
