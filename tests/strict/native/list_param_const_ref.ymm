@@ -1,0 +1,53 @@
+#mode=strict
+~ native backend test: a list parameter that the callee only reads is bound by const & (no copy per call); a callee that writes still gets its own copy; a global argument is copied by the caller
+
+let g: list[int] = [1, 2, 3]
+let gs: str = "abc"
+
+define function total(xs: list[int], i: int) -> int: {
+   if i === length(xs): { return 0 }
+   return xs[i] + total(xs, i + 1)
+}
+define function bump(xs: list[int]) -> int: {
+   xs.append(100)
+   xs[0] = xs[0] + 5
+   return length(xs) + xs[0]
+}
+define function touch(xs: list[int]) -> int: {
+   g.append(9)
+   return length(xs)
+}
+define function touch_str(t: str) -> int: {
+   gs = gs + "z"
+   return length(t)
+}
+define function sum_two(a: list[float], b: list[float]) -> float: {
+   let s: float = 0.0
+   for x in a do: { s += x }
+   for y in b do: { s += y }
+   return s
+}
+define function count_true(flags: list[bool], i: int) -> int: {
+   if i === length(flags): { return 0 }
+   if flags[i]: { return 1 + count_true(flags, i + 1) }
+   return count_true(flags, i + 1)
+}
+define function both(xs: list[int], ys: list[int]) -> int: {
+   return length(xs) + length(ys)
+}
+
+define function main() -> None: {
+   let a: list[int] = [1, 2, 3, 4]
+   println(total(a, 0))
+   println(bump(a), a)
+   println(touch(g), g)
+   println(touch_str(gs), gs)
+   let f: list[float] = [1.5, 2.5]
+   println(sum_two(f, f))
+   println(count_true([true, false, true, true], 0))
+   let b: list[int] = [7, 8]
+   println(both(b, b), both(a, [length(a)]))
+   let big: list[int] = []
+   for i in 0..2000 do: { big.append(i) }
+   println(total(big, 1990))
+}

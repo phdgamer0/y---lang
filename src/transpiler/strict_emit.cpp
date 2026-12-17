@@ -410,6 +410,7 @@ struct FnInfo {
 	bool wide = false; // an override group whose declared results differ (int / float / int | float): the C++ method returns ys::Num and a call site narrows it
 	std::string params;		// the C++ parameter list
 	std::vector<std::string> argNames; // the parameters' C++ names, in order (forwarding)
+	std::vector<bool> cref; // per parameter: a list or string the callee only reads, taken as `const &` (the caller binds its variable as it is)
 };
 struct CInfo {
 	ClassStmt *decl = nullptr;
@@ -1355,7 +1356,9 @@ public:
 		for (size_t i = 0; i < f->params.size(); i++) {
 			const ParamSpec &p = f->params[i];
 			if (i) fi.params += ", ";
-			fi.params += paramDecl(p, mut, f->line, f->col);
+			std::string decl = paramDecl(p, mut, f->line, f->col);
+			fi.params += decl;
+			fi.cref.push_back(isCellKind(kindOf(p.sty)) && decl.compare(0, 6, "const ") == 0 && decl.find(" &v_") != std::string::npos);
 			bool boxed = isCellKind(kindOf(p.sty)) && boxedNames.count(p.name) && p.mode != CopyMode::REF;
 			fi.argNames.push_back((boxed || bigT(p.sty) || capBoxParam(p) ? "pi_" : "v_") + p.name);
 		}
@@ -3175,6 +3178,7 @@ public:
 		fi.cpp = base.cpp + "_r" + std::to_string(mask);
 		fi.params.clear();
 		fi.argNames.clear();
+		fi.cref.clear();
 		prepFn(fi);
 		if (funcFile.count(base.f)) funcFile[nf] = funcFile[base.f];
 		fns[nf] = fi;
@@ -3208,6 +3212,7 @@ public:
 		fi.cpp = base.cpp + "_c" + std::to_string(mask);
 		fi.params.clear();
 		fi.argNames.clear();
+		fi.cref.clear();
 		prepFn(fi);
 		if (funcFile.count(base.f)) funcFile[nf] = funcFile[base.f];
 		fns[nf] = fi;
@@ -3600,15 +3605,15 @@ public:
 			if (nk != K::F || isRef) unsup("`as` binding of an `int | float`", l->line, l->col);
 			get = "ys::num_f(" + L.c + ")";
 			lval = false;
+		} else if (L.k == K::O && nk == K::O && st->k == TK::Class && st->name == "object" && nt->k == TK::Class && gUserClasses.count(nt->name)) { // `o is C as v` on an `object()`: the handle of the class
+			if (isRef) unsup("`as @n` of an `object()`", l->line, l->col);
+			get = "ys::downcast<C_" + nt->name + ">(" + L.c + ")";
+			lval = false;
 		} else if (L.k == nk && nk != K::U) {
 			get = L.c;
 			lval = src->type == ExprType::VAR;
 		} else unsup("`as` binding of this kind of value", l->line, l->col);
 		bool constRef = l->isConst;
-		} else if (L.k == K::O && nk == K::O && st->k == TK::Class && st->name == "object" && nt->k == TK::Class && gUserClasses.count(nt->name)) { // `o is C as v` on an `object()`: the handle of the class
-			if (isRef) unsup("`as @n` of an `object()`", l->line, l->col);
-			get = "ys::downcast<C_" + nt->name + ">(" + L.c + ")";
-			lval = false;
 		if (isRef) {
 			if (!lval || L.k == K::NM) unsup("`as @n` of this value", l->line, l->col);
 			VarInfo &vi = declare(l->name, nk, false, l->line, l->col, nt);
@@ -6134,12 +6139,12 @@ Em Emitter::ex0(Expr *e, bool discard) {
 				if (narrowedOpt(g)) return Em{guardObj(g->object, 'g', g->name, g->line, g->col) + "->f_" + g->name + ".value()", fk, false, e->sty};
 				return Em{guardObj(g->object, 'g', g->name, g->line, g->col) + "->f_" + g->name, fk, false, e->sty};
 			}
+		if (g->object->sty && g->object->sty->k == TK::Class && g->object->sty->name == "object") unsup("member ." + g->name + " of an `object()` read without narrowing (needs `if o is C as v:`)", e->line, e->col);
 		unsup("attribute ." + g->name, e->line, e->col);
 	}
 	case ExprType::RANGE: { // S21: `a..b`, `a...b`, `a..b..s` as a value (a for-loop header is handled by the loop)
 		auto *r = static_cast<RangeExpr *>(e);
 		if (kindOf(e->sty) != K::RG) unsup("range of this type", e->line, e->col);
-		if (g->object->sty && g->object->sty->k == TK::Class && g->object->sty->name == "object") unsup("member ." + g->name + " of an `object()` read without narrowing (needs `if o is C as v:`)", e->line, e->col);
 		auto part = [&](Expr *x, const char *dflt) {
 			if (!x) return std::string(dflt);
 			Em v = ex(x);
@@ -8221,7 +8226,7 @@ Em Emitter::bindCall(FnInfo &fi, const std::vector<Expr *> &cargs, int line, int
 				bound[vIdx] = le;
 			}
 		}
-struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = false; std::string refName; std::string refDecl; };
+struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = false; std::string refName; std::string refDecl; bool keep = false, cp = false; }; // keep: bound as it is (no temporary copy); cp: copied before the call
 		std::vector<Arg> args(np);
 		for (size_t i = 0; i < np; i++) {
 			const ParamSpec &p = fd->params[i];
@@ -8394,6 +8399,24 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 				ar.e.c = "(ys::clone_at(" + std::to_string(line) + ", " + std::to_string(col) + "), ys::dp(" + ar.e.c + "))";
 			}
 			if (spreadV && i == vIdx) ar.e.c = "ys::spread_check(" + ar.e.c + ", " + std::to_string(line) + ", " + std::to_string(col) + ")";
+			if (i < fi.cref.size() && fi.cref[i] && x->type == ExprType::VAR && ar.e.k == ar.want && !ar.e.big) {
+				// the callee takes a list or string by `const &` and only reads it: a local variable is bound as it is (no copy per call). A copy is kept when the callee can write
+				// the variable through another name: a global, a boxed / aliased / referenced variable, an `@x` among the arguments, or an argument with effects that mentions it
+				const std::string &vn = static_cast<VarExpr *>(x)->name;
+				VarInfo *vi = find(vn);
+				bool safe = vi && !vi->global && !vi->boxed && !vi->isAlias && !vi->dyn && !vi->eref && !vi->capBoxed && !vi->viaRef && !vi->refElem && !vi->constRef && vi->k == ar.want;
+				for (size_t q = 0; q < np && safe; q++) {
+					if (!bound[q]) continue;
+					bool atMe = false, mentions = false;
+					visit(bound[q], [&](Expr *y) {
+						if (y->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(y)->mode == CopyMode::REF) atMe = true;
+						if (y->type == ExprType::VAR && static_cast<VarExpr *>(y)->name == vn) mentions = true;
+					});
+					if (atMe && mentions) safe = false;
+					if (q != i && mentions && effectful(bound[q])) safe = false;
+				}
+				if (safe) ar.keep = true; else ar.cp = true;
+			}
 		}
 		int eff = 0;
 		bool anyBig = false;
@@ -8421,6 +8444,7 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 			for (size_t i : evalOrder) {
 				if (args[i].ref) { pre += args[i].refDecl; args[i].refDecl.clear(); continue; }
 				Em &e = args[i].e;
+				if (args[i].keep) continue;
 				std::string t = tmp();
 				if (effArgs == 1 && !trivial(bound[i]) && args[i].want == K::I && !bigT(args[i].wantTy) && ftOk(e)) {
 					pre += "long long " + t + " = " + conv(e, K::I, args[i].sk, line, col, args[i].wantTy) + "; ";
@@ -8445,7 +8469,7 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 			for (size_t i = 0; i < np; i++) call += (i ? ", " : "") + (args[i].ref ? args[i].refName : conv2[i]);
 		} else {
 			for (size_t i = 0; i < np; i++)
-				call += (i ? ", " : "") + (args[i].ref ? args[i].refName : conv(args[i].e, args[i].want, args[i].sk, line, col, args[i].wantTy));
+				call += (i ? ", " : "") + (args[i].ref ? args[i].refName : args[i].cp ? cppK(args[i].want, args[i].wantTy) + "(" + conv(args[i].e, args[i].want, args[i].sk, line, col, args[i].wantTy) + ")" : conv(args[i].e, args[i].want, args[i].sk, line, col, args[i].wantTy));
 		}
 		call += ")";
 		Em r;
