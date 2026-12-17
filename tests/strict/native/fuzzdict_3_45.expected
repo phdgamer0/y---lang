@@ -1,25 +1,80 @@
+warning[W0044 never-changed]: 'k' is never changed
+  --> fuzzdict_3_45.Y:18:8
+   |
+18 |    for k in d1 do: { acc += length(string(k)) }
+   |        ^ only read
+   = help: write `for const k in ...`
+   = suggestion: make it const: `for const`
+18 ~    for const k in d1 do: { acc += length(string(k)) }
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> fuzzdict_3_45.Y:20:8
+   |
+20 |    for k in d1 do: { acc += length(string(k)) }
+   |        ^ only read
+   = help: write `for const k in ...`
+   = suggestion: make it const: `for const`
+20 ~    for const k in d1 do: { acc += length(string(k)) }
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> fuzzdict_3_45.Y:23:8
+   |
+23 |    for k in d0 do: { acc += length(string(k)) }
+   |        ^ only read
+   = help: write `for const k in ...`
+   = suggestion: make it const: `for const`
+23 ~    for const k in d0 do: { acc += length(string(k)) }
+
+warning[W0044 never-changed]: 'm8' is never changed
+  --> fuzzdict_3_45.Y:30:8
+   |
+30 |    let m8: dict[str, str] = {"": "", " ": "a"}
+   |        ^^ only read
+   = help: a variable that is only read can be `let const m8 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const m8`
+30 ~    let const m8: dict[str, str] = {"": "", " ": "a"}
+
+warning[W0044 never-changed]: 'm9' is never changed
+  --> fuzzdict_3_45.Y:35:8
+   |
+35 |    let m9: dict[str, str] = {"ba": "q", "b": "x y"}
+   |        ^^ only read
+   = help: a variable that is only read can be `let const m9 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const m9`
+35 ~    let const m9: dict[str, str] = {"ba": "q", "b": "x y"}
+
+warning[W0044 never-changed]: 'm20' is never changed
+  --> fuzzdict_3_45.Y:54:8
+   |
+54 |    let m20: dict[str, str] = {"hello": "a", "zz": "a"}
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const m20 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const m20`
+54 ~    let const m20: dict[str, str] = {"hello": "a", "zz": "a"}
+
+warning: fuzzdict_3_45.Y (6 warnings)
 0
 0
 KeyError: Cannot delete key key: it is not in the dictionary
 3
 None 
 2 {"a55" : "x y"}
-{"b" : "q", "a55" : "x y"}
+{"a55" : "x y", "b" : "q"}
 {"" : "", " " : "a"} None
-2 {"b" : "q", "a55" : "x y"}
-{"b" : "q", "a55" : "x y"}
+2 {"a55" : "x y", "b" : "q"}
+{"a55" : "x y", "b" : "q"}
 {"ba" : "q", "b" : "x y"} q
 KeyError: Key not found: world 37 21
-["b", "a55"] ["q", "x y"]
-{3 : "", 9 : "", 12 : "q"} {9 : "", 12 : "q"} 1
-{7 : "x y", 9 : "", 12 : "q"}
+["a55", "b"] ["x y", "q"]
+{12 : "q", 9 : "", 3 : ""} {12 : "q", 9 : ""} 1
+{12 : "q", 9 : "", 7 : "x y"}
 KeyError: Key not found:  
-3 {"world" : "", "b" : "q", "a55" : "x y"}
-{"world" : "", "b" : "q", "a55" : "x y"}
+3 {"a55" : "x y", "b" : "q", "world" : ""}
+{"a55" : "x y", "b" : "q", "world" : ""}
 {"hello" : "a", "zz" : "a"} None
-[-2, 9, 12] ["x y", "a", "x y"]
-{"" : "x y", "world" : "", "b" : "q", "a55" : "x y"} 4
-{"" : "x y", "world" : "", "b" : "q", "a55" : "x y"}
-{-2 : "x y", 9 : "a", 12 : "x y"}
+[12, 9, -2] ["x y", "a", "x y"]
+{"a55" : "x y", "b" : "q", "world" : "", "" : "x y"} 4
+{"a55" : "x y", "b" : "q", "world" : "", "" : "x y"}
+{12 : "x y", 9 : "a", -2 : "x y"}
 Program finished successfully in X seconds with code 0
 rc=0

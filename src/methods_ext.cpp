@@ -398,11 +398,11 @@ static XTable seqCommon() {
 		{"product", XF(x.argc(0, 0); Value acc = Value::Int(1);
 			for (auto &e : x.seq()) { if (!isNum(e)) x.fail<TypeError>(x.recv() + " needs numeric elements, got " + tn(e)); acc = numMul(acc, e); }
 			return acc;)},
-		{"group_by", XF(x.argc(1, 1); Value f = x.fnArg(0); std::unordered_map<Value, Value, ValueHash, ValueEqual> out;
+		{"group_by", XF(x.argc(1, 1); Value f = x.fnArg(0); ValueMap out;
 			for (auto &e : vector<Value>(x.seq())) { Value k = x.call(f, {e}); auto it = out.find(k);
 				if (it == out.end()) out[k] = Value::List({e}); else static_cast<ListObject *>(it->second.ref.get())->elements.push_back(e); }
 			return Value::Dict(out);)},
-		{"count_by", XF(x.argc(1, 1); Value f = x.fnArg(0); std::unordered_map<Value, Value, ValueHash, ValueEqual> out;
+		{"count_by", XF(x.argc(1, 1); Value f = x.fnArg(0); ValueMap out;
 			for (auto &e : vector<Value>(x.seq())) { Value k = x.call(f, {e}); auto it = out.find(k); if (it == out.end()) out[k] = Value::Int(1); else it->second.iVal++; }
 			return Value::Dict(out);)},
 		{"find_index", XF(x.argc(1, 1); Value f = x.fnArg(0); long long i = 0;
@@ -433,8 +433,8 @@ static XTable seqCommon() {
 		{"to_list", XF(x.argc(0, 0); return Value::List(x.seq());)},
 		{"copy", XF(x.argc(0, 0); return x.same(x.seq());)},
 		{"to_tuple", XF(x.argc(0, 0); return Value::Tuple(x.seq());)},
-		{"to_set", XF(x.argc(0, 0); std::unordered_set<Value, ValueHash, ValueEqual> s(x.seq().begin(), x.seq().end()); return Value::Set(s);)},
-		{"to_dict", XF(x.argc(0, 0); std::unordered_map<Value, Value, ValueHash, ValueEqual> out;
+		{"to_set", XF(x.argc(0, 0); ValueSet s(x.seq().begin(), x.seq().end()); return Value::Set(s);)},
+		{"to_dict", XF(x.argc(0, 0); ValueMap out;
 			for (auto &e : x.seq()) {
 				if ((e.type != ValueType::LIST && e.type != ValueType::TUPLE)) x.fail<TypeError>(x.recv() + " needs a sequence of pairs, got an element of type " + tn(e));
 				auto &p = e.type == ValueType::LIST ? (const std::vector<Value> &)static_cast<ListObject *>(e.ref.get())->elements : static_cast<TupleObject *>(e.ref.get())->elements;

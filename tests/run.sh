@@ -16,13 +16,8 @@ update=0
 [ "${2:-}" = "--update" ] && update=1
 
 headc() { [ "$1" -gt 0 ] && head -c "$1" || :; } # BSD head (macOS) refuses -c 0
-# The iteration order of dicts and sets is the standard library's (unordered_map): libc++ (macOS) orders them differently from libstdc++,
-# which the .expected files record (MSVC's too: the CI job sets YMM_UNORDERED_DIFFERS). On macOS an output that differs from the expected one only in the order of its characters passes.
-same() {
-	[ "$1" = "$2" ] && return 0
-	[ "$(uname)" = Darwin ] || [ -n "${YMM_UNORDERED_DIFFERS:-}" ] || return 1
-	[ "$(printf %s "$1" | fold -w1 | sort | tr -d '\n')" = "$(printf %s "$2" | fold -w1 | sort | tr -d '\n')" ]
-}
+# Dicts and sets iterate in insertion order (include/ylang/ordtable.hpp) on every platform, so outputs compare exactly.
+same() { [ "$1" = "$2" ]; }
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 cp "$here"/*.ymm "$work"/

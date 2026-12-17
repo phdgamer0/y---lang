@@ -1,3 +1,66 @@
+warning[W0044 never-changed]: 'a' is never changed
+ --> fuzzs_11_29.Y:3:20
+  |
+3 | define function va(a: int, b: int = 5, *xs: int) -> int: {
+  |                    ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+3 ~ define function va(const a: int, b: int = 5, *xs: int) -> int: {
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> fuzzs_11_29.Y:3:28
+  |
+3 | define function va(a: int, b: int = 5, *xs: int) -> int: {
+  |                            ^ only read
+  = help: write `const b` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const b`
+3 ~ define function va(a: int, const b: int = 5, *xs: int) -> int: {
+
+warning[W0044 never-changed]: 'x' is never changed
+ --> fuzzs_11_29.Y:5:8
+  |
+5 |    for x in xs do: { t += x }
+  |        ^ only read
+  = help: write `for const x in ...`
+  = suggestion: make it const: `for const`
+5 ~    for const x in xs do: { t += x }
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> fuzzs_11_29.Y:12:8
+   |
+12 |    for x in xs do: { t += x }
+   |        ^ only read
+   = help: write `for const x in ...`
+   = suggestion: make it const: `for const`
+12 ~    for const x in xs do: { t += x }
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> fuzzs_11_29.Y:22:8
+   |
+22 |    for x in xs do: { if x: { n += 1 } }
+   |        ^ only read
+   = help: write `for const x in ...`
+   = suggestion: make it const: `for const`
+22 ~    for const x in xs do: { if x: { n += 1 } }
+
+warning[W0044 never-changed]: 'label' is never changed
+  --> fuzzs_11_29.Y:25:20
+   |
+25 | define function kw(label: str, n: int = 1, **opts: int) -> int: {
+   |                    ^^^^^ only read
+   = help: write `const label` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const label`
+25 ~ define function kw(const label: str, n: int = 1, **opts: int) -> int: {
+
+warning[W0044 never-changed]: 'a' is never changed
+  --> fuzzs_11_29.Y:36:22
+   |
+36 | define function both(a: int, *xs: int, **o: int) -> int: {
+   |                      ^ only read
+   = help: write `const a` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const a`
+36 ~ define function both(const a: int, *xs: int, **o: int) -> int: {
+
 warning[W0001 unused-variable]: 'sp' is never read
   --> fuzzs_11_29.Y:41:8
    |
@@ -16,16 +79,52 @@ warning[W0001 unused-variable]: 'spf' is never read
    = suggestion: mark it as unused on purpose: `_spf`
 42 ~    let _spf: list[float] = [1.5, 2.5]
 
-warning: fuzzs_11_29.Y (2 warnings)
+warning[W0044 never-changed]: 'la1' is never changed
+  --> fuzzs_11_29.Y:43:8
+   |
+43 |    let la1: list[float] = [1.0, 2.5]
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const la1 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const la1`
+43 ~    let const la1: list[float] = [1.0, 2.5]
+
+warning[W0044 never-changed]: 'lb1' is never changed
+  --> fuzzs_11_29.Y:44:8
+   |
+44 |    let lb1: list[float] = [2.5, 1.5, 0.0, 1.5]
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const lb1 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const lb1`
+44 ~    let const lb1: list[float] = [2.5, 1.5, 0.0, 1.5]
+
+warning[W0044 never-changed]: 'la5' is never changed
+  --> fuzzs_11_29.Y:49:8
+   |
+49 |    let la5: list[int] = [3, 3, 1, 1]
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const la5 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const la5`
+49 ~    let const la5: list[int] = [3, 3, 1, 1]
+
+warning[W0044 never-changed]: 'lb5' is never changed
+  --> fuzzs_11_29.Y:50:8
+   |
+50 |    let lb5: list[int] = [0, 3, 1, 2]
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const lb5 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const lb5`
+50 ~    let const lb5: list[int] = [0, 3, 1, 2]
+
+warning: fuzzs_11_29.Y (13 warnings)
 true true false false
 2
 (5, 2.0, 1)
 zedzedq
 false false true true
-{"bb" : "p", "w" : "a", "zeta" : "x y", "k" : "q", "alpha" : ""}
-bb p w a zeta x y k q alpha  
-{"bb" : "zed", "zeta" : "bb", "y" : "x y"}
-bb zed zeta bb y x y 
+{"alpha" : "", "zeta" : "x y", "w" : "a", "bb" : "p", "k" : "q"}
+alpha  zeta x y w a bb p k q 
+{"y" : "x y", "zeta" : "bb", "bb" : "zed"}
+y x y zeta bb bb zed 
 va 3 1 0
 301
 va 40 5 1

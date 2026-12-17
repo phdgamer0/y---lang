@@ -68,6 +68,51 @@ warning[W0029 duplicate-key]: element "a" appears twice in this literal
    |                                                                                                        ^^^
    = help: a set keeps one copy; remove the repeat
 
+warning[W0044 never-changed]: 't2' is never changed
+  --> fuzztup_2_250.Y:19:8
+   |
+19 |    let t2 := s2
+   |        ^^ only read
+   = help: a variable that is only read can be `let const t2 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const t2`
+19 ~    let const t2 := s2
+
+warning[W0044 never-changed]: 'a3' is never changed
+  --> fuzztup_2_250.Y:21:8
+   |
+21 |    let a3: tuple[tuple[int, bool, bool, str], float] = ((7, true, true, ""), 1.5)
+   |        ^^ only read
+   = help: a variable that is only read can be `let const a3 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const a3`
+21 ~    let const a3: tuple[tuple[int, bool, bool, str], float] = ((7, true, true, ""), 1.5)
+
+warning[W0044 never-changed]: 'a5' is never changed
+  --> fuzztup_2_250.Y:24:8
+   |
+24 |    let a5: tuple[str] = ("héllo",)
+   |        ^^ only read
+   = help: a variable that is only read can be `let const a5 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const a5`
+24 ~    let const a5: tuple[str] = ("héllo",)
+
+warning[W0044 never-changed]: 'a7' is never changed
+  --> fuzztup_2_250.Y:27:8
+   |
+27 |    let a7: tuple[str] = ("",)
+   |        ^^ only read
+   = help: a variable that is only read can be `let const a7 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const a7`
+27 ~    let const a7: tuple[str] = ("",)
+
+warning[W0044 never-changed]: 'a10' is never changed
+  --> fuzztup_2_250.Y:33:8
+   |
+33 |    let a10: tuple[tuple[int, bool, bool, str], float] = ((-1, false, true, "a"), 0.0)
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const a10 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const a10`
+33 ~    let const a10: tuple[tuple[int, bool, bool, str], float] = ((-1, false, true, "a"), 0.0)
+
 warning[W0029 duplicate-key]: element 12 appears twice in this literal
   --> fuzztup_2_250.Y:36:91
    |
@@ -96,10 +141,28 @@ warning[W0029 duplicate-key]: element 9 appears twice in this literal
    |                                                                                                                                                                                                     ^
    = help: a set keeps one copy; remove the repeat
 
-warning: fuzztup_2_250.Y (14 warnings)
+warning[W0044 never-changed]: 't12' is never changed
+  --> fuzztup_2_250.Y:38:8
+   |
+38 |    let t12 := s12
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const t12 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const t12`
+38 ~    let const t12 := s12
+
+warning[W0044 never-changed]: 'a13' is never changed
+  --> fuzztup_2_250.Y:40:8
+   |
+40 |    let a13: tuple[str] = ("héllo",)
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const a13 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const a13`
+40 ~    let const a13: tuple[str] = ("héllo",)
+
+warning: fuzztup_2_250.Y (21 warnings)
 ("",) ("",)
-{"x y", "héllo", "q"z", "", "a"} 5 true false {"x y", "héllo", "q"z", "", "a"}
-{"x y", "héllo", "q"z", "", "a"} set
+{"", "x y", "a", "q"z", "héllo"} 5 true false {"", "x y", "a", "q"z", "héllo"}
+{"", "x y", "a", "q"z", "héllo"} set
 ((7, true, true, ""), 1.5) tuple
 ((5, true, true, "a"), 0.1) 2
 ("héllo",) tuple
@@ -109,8 +172,8 @@ t
 ("a",)
 0.0
 t
-{39044, 13, 684058795774, 89031, -460592414033, 3, 269719862730, 28, -435218170297, 9, 91560, 27, -218353415856, -5019174100, 81883, 220018274408, -809035351584, 44324, 12, -61880543930, 172258947671} 21 false true {39044, 13, 684058795774, 89031, -460592414033, 3, 269719862730, 28, -435218170297, 9, 91560, 27, -218353415856, -5019174100, 81883, 220018274408, -809035351584, 44324, 12, -61880543930, 172258947671}
-{39044, 13, 684058795774, 89031, -460592414033, 3, 269719862730, 28, -435218170297, 9, 91560, 27, -218353415856, -5019174100, 81883, 220018274408, -809035351584, 44324, 12, -61880543930, 172258947671} set
+{-218353415856, 684058795774, 12, 39044, 13, 89031, -460592414033, 3, 269719862730, 27, -809035351584, 172258947671, -61880543930, -435218170297, -5019174100, 9, 91560, 44324, 220018274408, 81883, 28} 21 false true {-218353415856, 684058795774, 12, 39044, 13, 89031, -460592414033, 3, 269719862730, 27, -809035351584, 172258947671, -61880543930, -435218170297, -5019174100, 9, 91560, 44324, 220018274408, 81883, 28}
+{-218353415856, 684058795774, 12, 39044, 13, 89031, -460592414033, 3, 269719862730, 27, -809035351584, 172258947671, -61880543930, -435218170297, -5019174100, 9, 91560, 44324, 220018274408, 81883, 28} set
 héllo
 false true
 ((100, true, true, "a"), 0.0)

@@ -29,6 +29,7 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
+#include "ylang/ordtable.hpp"
 #include "ylang/lib_typed.hpp"
 #include "ylang/fixed_kinds.hpp"
 #include <cfloat>
@@ -1043,7 +1044,7 @@ template <class Dst> inline Dst to_un_none() { return Dst(std::in_place_type<std
 template <class Dst, class P, class X> inline Dst to_un_obj(const std::shared_ptr<X> &p) { return p ? Dst(std::in_place_type<P>, p) : Dst(std::in_place_type<std::monostate>); } // a nullable handle into a union of objects
 template <class T> inline V vof(const std::shared_ptr<T> &p) { return vof(*p); }
 template <class S> inline V vof(const std::vector<std::shared_ptr<S>> &x) { V r = V::newlist(); for (auto &e : x) V::push(r, vof(*e)); return r; }
-template <class K, class T, class H> inline void read_back(const V &v, std::unordered_map<K, T, H> &dst) { // a dict[K, scalar] from the library: same entries
+template <class K, class T, class H> inline void read_back(const V &v, OrdMap<K, T, H> &dst) { // a dict[K, scalar] from the library: same entries
 	V ks = V::dict_keys(v), vs = V::dict_vals(v);
 	dst.clear();
 	for (size_t i = 0; i < V::len(ks); i++) { K k; T x; read_back(V::at(ks, i), k); read_back(V::at(vs, i), x); dst[k] = x; }
@@ -1350,9 +1351,8 @@ template <class T> inline std::string typeof_o(const op<T> &p) { return p ? "ins
 template <class T, class U> inline bool is_a(const op<U> &p) { return p && dynamic_cast<const T *>(p.get()) != nullptr; }
 
 // ---------------------------------------------------------------------------------------------------- dicts (docs/strict-mode-log-s7.md)
-// The VM's dict is std::unordered_map<Value, Value, ValueHash, ValueEqual> and prints in hash order. A typed std::unordered_map with the
-// same hash for int and str keys, the same insertion sequence and the same libstdc++ has the same bucket count and the same node order
-// (fuzzed in scripts/strict_fuzz.py --dicts). The hash functor is not noexcept on purpose: like ValueHash it makes libstdc++ cache the codes.
+// The VM's dict is OrdMap<Value, Value, ValueHash, ValueEqual> (include/ylang/ordtable.hpp); a typed OrdMap iterates in insertion order exactly
+// like it, so a dict prints and loops in the same order in the VM and in native code (the hash only decides speed, never order).
 template <class T> struct DH;
 template <> struct DH<i64> { std::size_t operator()(const i64 &k) const { return std::hash<i64>{}(k) + 0x9e3779b9; } };
 template <> struct DH<std::string> { std::size_t operator()(const std::string &k) const { return std::hash<std::string>{}(k) + 0x9e3779b9; } };
@@ -1362,14 +1362,14 @@ inline std::size_t dh_elem(const B8 &x) { return (bool)x ? 1 : 0; }
 template <class T> struct DH<std::vector<T>> {
 	std::size_t operator()(const std::vector<T> &v) const { std::size_t h = v.size() + 0x9e3779b9; for (auto &e : v) h = h * 1000003u ^ dh_elem(e); return h; }
 };
-template <class K, class V> using Dict = std::unordered_map<K, V, DH<K>>;
+template <class K, class V> using Dict = OrdMap<K, V, DH<K>>;
 inline std::string dfmt(i64 v) { return std::to_string(v); }
 inline std::string dfmt(double v) { return fmt_f(v); }
 inline std::string dfmt(bool v) { return v ? "true" : "false"; }
 inline std::string dfmt(const std::string &v) { return "\"" + v + "\""; }
 inline std::string dfmt(const Num &v) { return fmt_num(v); } // a bigint value
 template <class T> inline std::string dfmt(const std::vector<T> &v) { return V::str(vof(v)); } // a list inside a set
-template <class K> using Set = std::unordered_set<K, DH<K>>;
+template <class K> using Set = OrdSet<K, DH<K>>;
 template <class K> inline std::string fmt_set(const Set<K> &s) {
 	if (s.empty()) return "{,}";
 	std::string r = "{";
@@ -1377,11 +1377,8 @@ template <class K> inline std::string fmt_set(const Set<K> &s) {
 	for (auto &e : s) { if (!first) r += ", "; first = false; r += dfmt(e); }
 	return r + "}";
 }
-// `$s` / `$d`: as the VM's deepCopy, the same bucket count and the elements inserted last to first, so the copy iterates like the original
-template <class K> inline Set<K> scopy(const Set<K> &s) {
-	std::vector<const K *> v; v.reserve(s.size()); for (auto &e : s) v.push_back(&e);
-	Set<K> r; r.rehash(s.bucket_count()); for (size_t i = v.size(); i-- > 0;) r.insert(*v[i]); return r;
-}
+// `$s`: a copy keeps the order
+template <class K> inline Set<K> scopy(const Set<K> &s) { return s; }
 template <class K> inline std::vector<K> ssnap(const Set<K> &s) { return std::vector<K>(s.begin(), s.end()); }
 inline std::string skey_str(i64 k) { return std::to_string(k); }
 inline std::string skey_str(const std::string &k) { return k; }
@@ -1496,19 +1493,14 @@ template <class V> inline bool lseq(const V &a, const V &b) {
 // the **kw dict of a call: the keywords are inserted in the order written, a `**dict` in its iteration order
 template <class D, class V> inline void kw_add(D &d, const std::string &k, V &&v) { d[k] = std::forward<V>(v); }
 template <class D> inline void kw_add(D &d, const D &src) { for (auto &kv : src) d[kv.first] = kv.second; }
-// `$d`: the VM's deepCopy fills a fresh map in the iteration order of the old one (so the copy can print in another order than the original)
-template <class K, class V> inline Dict<K, V> dcopy(const Dict<K, V> &d) {
-	std::vector<const std::pair<const K, V> *> v; v.reserve(d.size()); for (auto &kv : d) v.push_back(&kv);
-	Dict<K, V> r; r.rehash(d.bucket_count()); for (size_t i = v.size(); i-- > 0;) r[v[i]->first] = v[i]->second; return r;
-}
+// `$d`: a copy keeps the order
+template <class K, class V> inline Dict<K, V> dcopy(const Dict<K, V> &d) { return d; }
 // LT3: `$d` of a dict whose values are lists (shared cells): the lists are copied too, one copy per list (a list held under two keys stays one list)
 template <class K, class V> inline Dict<K, V> deep(const Dict<K, V> &d, DMemo &m) { // also the inner dict of a dict of dicts (found by ADL from deep(shared_ptr))
-	std::vector<const std::pair<const K, V> *> v; v.reserve(d.size()); for (auto &kv : d) v.push_back(&kv);
-	Dict<K, V> r; r.rehash(d.bucket_count()); for (size_t i = v.size(); i-- > 0;) r[v[i]->first] = deep(v[i]->second, m); return r;
+	Dict<K, V> r; for (auto &kv : d) r[kv.first] = deep(kv.second, m); return r;
 }
 template <class K, class V> inline Dict<K, V> ddeep(const Dict<K, V> &d) { DMemo m; return deep(d, m); }
-// `d.clear()`: the VM moves the map out and clears the moved-from one, which leaves a single bucket (clear() alone keeps the bucket count)
-template <class K, class V> inline void dclear(Dict<K, V> &d) { Dict<K, V> dying(std::move(d)); d.clear(); }
+template <class K, class V> inline void dclear(Dict<K, V> &d) { d.clear(); }
 template <class K, class V> inline bool dhas_key(const K &k, const Dict<K, V> &d) { return d.find(k) != d.end(); }
 template <class K, class V> inline std::optional<V> dget(const Dict<K, V> &d, const K &k) { auto it = d.find(k); if (it == d.end()) return std::nullopt; return it->second; }
 template <class K, class V> inline V dget(const Dict<K, V> &d, const K &k, const V &dflt) { auto it = d.find(k); return it == d.end() ? dflt : it->second; }

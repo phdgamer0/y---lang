@@ -1,3 +1,84 @@
+warning[W0044 never-changed]: 'a' is never changed
+ --> fuzzs_11_13.Y:3:20
+  |
+3 | define function va(a: int, b: int = 5, *xs: int) -> int: {
+  |                    ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+3 ~ define function va(const a: int, b: int = 5, *xs: int) -> int: {
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> fuzzs_11_13.Y:3:28
+  |
+3 | define function va(a: int, b: int = 5, *xs: int) -> int: {
+  |                            ^ only read
+  = help: write `const b` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const b`
+3 ~ define function va(a: int, const b: int = 5, *xs: int) -> int: {
+
+warning[W0044 never-changed]: 'x' is never changed
+ --> fuzzs_11_13.Y:5:8
+  |
+5 |    for x in xs do: { t += x }
+  |        ^ only read
+  = help: write `for const x in ...`
+  = suggestion: make it const: `for const`
+5 ~    for const x in xs do: { t += x }
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> fuzzs_11_13.Y:12:8
+   |
+12 |    for x in xs do: { t += x }
+   |        ^ only read
+   = help: write `for const x in ...`
+   = suggestion: make it const: `for const`
+12 ~    for const x in xs do: { t += x }
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> fuzzs_11_13.Y:22:8
+   |
+22 |    for x in xs do: { if x: { n += 1 } }
+   |        ^ only read
+   = help: write `for const x in ...`
+   = suggestion: make it const: `for const`
+22 ~    for const x in xs do: { if x: { n += 1 } }
+
+warning[W0044 never-changed]: 'label' is never changed
+  --> fuzzs_11_13.Y:25:20
+   |
+25 | define function kw(label: str, n: int = 1, **opts: int) -> int: {
+   |                    ^^^^^ only read
+   = help: write `const label` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const label`
+25 ~ define function kw(const label: str, n: int = 1, **opts: int) -> int: {
+
+warning[W0044 never-changed]: 'a' is never changed
+  --> fuzzs_11_13.Y:36:22
+   |
+36 | define function both(a: int, *xs: int, **o: int) -> int: {
+   |                      ^ only read
+   = help: write `const a` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const a`
+36 ~ define function both(const a: int, *xs: int, **o: int) -> int: {
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> fuzzs_11_13.Y:45:31
+   |
+45 |       define function __has__(x: int) -> bool: { println("has", x) return x === self.n }
+   |                               ^ only read
+   = help: write `const x` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const x`
+45 ~       define function __has__(const x: int) -> bool: { println("has", x) return x === self.n }
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> fuzzs_11_13.Y:46:33
+   |
+46 |       define function __lacks__(x: int) -> bool: { println("lacks", x) return x > self.n }
+   |                                 ^ only read
+   = help: write `const x` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const x`
+46 ~       define function __lacks__(const x: int) -> bool: { println("lacks", x) return x > self.n }
+
 warning[W0001 unused-variable]: 'sp' is never read
   --> fuzzs_11_13.Y:58:8
    |
@@ -16,6 +97,114 @@ warning[W0001 unused-variable]: 'spf' is never read
    = suggestion: mark it as unused on purpose: `_spf`
 59 ~    let _spf: list[float] = [1.5, 2.5]
 
+warning[W0044 never-changed]: 'sa3' is never changed
+  --> fuzzs_11_13.Y:62:8
+   |
+62 |    let sa3: set[str] = {"", "p"}
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const sa3 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const sa3`
+62 ~    let const sa3: set[str] = {"", "p"}
+
+warning[W0044 never-changed]: 'sb3' is never changed
+  --> fuzzs_11_13.Y:63:8
+   |
+63 |    let sb3: set[str] = {"p", "q"}
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const sb3 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const sb3`
+63 ~    let const sb3: set[str] = {"p", "q"}
+
+warning[W0044 never-changed]: 'la4' is never changed
+  --> fuzzs_11_13.Y:65:8
+   |
+65 |    let la4: list[float] = [1.5, 0.0]
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const la4 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const la4`
+65 ~    let const la4: list[float] = [1.5, 0.0]
+
+warning[W0044 never-changed]: 'lb4' is never changed
+  --> fuzzs_11_13.Y:66:8
+   |
+66 |    let lb4: list[float] = [2.5, 2.5, 1.0, 1.5]
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const lb4 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const lb4`
+66 ~    let const lb4: list[float] = [2.5, 2.5, 1.0, 1.5]
+
+warning[W0044 never-changed]: 'la6' is never changed
+  --> fuzzs_11_13.Y:69:8
+   |
+69 |    let la6: list[int] = []
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const la6 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const la6`
+69 ~    let const la6: list[int] = []
+
+warning[W0044 never-changed]: 'lb6' is never changed
+  --> fuzzs_11_13.Y:70:8
+   |
+70 |    let lb6: list[int] = [0, 2, 3, 0]
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const lb6 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const lb6`
+70 ~    let const lb6: list[int] = [0, 2, 3, 0]
+
+warning[W0044 never-changed]: 'sa7' is never changed
+  --> fuzzs_11_13.Y:72:8
+   |
+72 |    let sa7: set[str] = {"p"}
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const sa7 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const sa7`
+72 ~    let const sa7: set[str] = {"p"}
+
+warning[W0044 never-changed]: 'sb7' is never changed
+  --> fuzzs_11_13.Y:73:8
+   |
+73 |    let sb7: set[str] = {"q", "x y", "zed"}
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const sb7 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const sb7`
+73 ~    let const sb7: set[str] = {"q", "x y", "zed"}
+
+warning[W0044 never-changed]: 'sa8' is never changed
+  --> fuzzs_11_13.Y:75:8
+   |
+75 |    let sa8: set[int] = {-1, 3, 5}
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const sa8 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const sa8`
+75 ~    let const sa8: set[int] = {-1, 3, 5}
+
+warning[W0044 never-changed]: 'sb8' is never changed
+  --> fuzzs_11_13.Y:76:8
+   |
+76 |    let sb8: set[int] = {0, 2, 5}
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const sb8 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const sb8`
+76 ~    let const sb8: set[int] = {0, 2, 5}
+
+warning[W0044 never-changed]: 'oa9' is never changed
+  --> fuzzs_11_13.Y:78:8
+   |
+78 |    let oa9: set[int] = {0, 2, 10}
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const oa9 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const oa9`
+78 ~    let const oa9: set[int] = {0, 2, 10}
+
+warning[W0044 never-changed]: 'ob9' is never changed
+  --> fuzzs_11_13.Y:79:8
+   |
+79 |    let ob9: set[int] = {-1, 0, 2, 40}
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const ob9 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const ob9`
+79 ~    let const ob9: set[int] = {-1, 0, 2, 40}
+
 warning[W0005 self-comparison]: 'oa9' is compared with itself
   --> fuzzs_11_13.Y:80:69
    |
@@ -30,17 +219,17 @@ warning[W0005 self-comparison]: 'oa9' is compared with itself
    |                                                                                 ^
    = help: the result never depends on the value; compare it with something else
 
-warning: fuzzs_11_13.Y (4 warnings)
+warning: fuzzs_11_13.Y (25 warnings)
 15.5
-q 1 {"q" : 5, "mid" : 10, "bb" : 40, "r" : 10, "alpha" : 3, "beta" : -1} 6
+q 1 {"beta" : -1, "alpha" : 3, "r" : 10, "bb" : 40, "mid" : 10, "q" : 5} 6
 68
-{""} {"q"} {"", "q", "p"} {"", "q", "p"} {"p"} {"q", ""}
+{""} {"q"} {"", "p", "q"} {"", "p", "q"} {"p"} {"", "q"}
 true true false false
 va 2 5 1
 208
 true true false false
-{"p"} {"zed", "x y", "q"} {"zed", "x y", "q", "p"} {"zed", "x y", "q", "p"} {,} {"zed", "x y", "q", "p"}
-{3, -1} {2, 0} {2, 0, -1, 3, 5} {2, 0, -1, 3, 5} {5} {2, 0, 3, -1}
+{"p"} {"q", "x y", "zed"} {"p", "q", "x y", "zed"} {"p", "q", "x y", "zed"} {,} {"p", "q", "x y", "zed"}
+{-1, 3} {0, 2} {-1, 3, 5, 0, 2} {-1, 3, 5, 0, 2} {5} {-1, 3, 0, 2}
 false false false false true false
 (0.5, -2.5, 3.0, "q", 1, 5, true)
 Program finished successfully in X seconds with code 0

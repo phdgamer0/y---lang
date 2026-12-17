@@ -1491,7 +1491,7 @@ Value EvaluateConstBinary(TokenType op, const Value &a0, const Value &b0) {
 		 (op == TokenType::PLUS || op == TokenType::MINUS || op == TokenType::BITWISE_OR || op == TokenType::BITWISE_AND || op == TokenType::BITWISE_XOR)) {
 		const auto &x = static_cast<SetObject *>(a.ref.get())->elements;
 		const auto &y = static_cast<SetObject *>(b.ref.get())->elements;
-		std::unordered_set<Value, ValueHash, ValueEqual> out;
+		ValueSet out;
 		if (op == TokenType::PLUS || op == TokenType::BITWISE_OR) {
 			out = x;
 			out.insert(y.begin(), y.end());

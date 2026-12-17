@@ -42,8 +42,8 @@ struct XCtx {
 	std::vector<Value> &elems() const;	  // the list receiver's storage
 	Value same(const vector<Value> &v) const { return self.type == ValueType::TUPLE ? Value::Tuple(v) : Value::List(v); }
 	string &str() const { return static_cast<StringObject *>(self.ref.get())->value; }
-	std::unordered_map<Value, Value, ValueHash, ValueEqual> &dict() const { return static_cast<DictObject *>(self.ref.get())->items; }
-	std::unordered_set<Value, ValueHash, ValueEqual> &set() const { return static_cast<SetObject *>(self.ref.get())->elements; }
+	ValueMap &dict() const { return static_cast<DictObject *>(self.ref.get())->items; }
+	ValueSet &set() const { return static_cast<SetObject *>(self.ref.get())->elements; }
 	void checkWrite(const Value &v) const { checkElementWrite(self, v, m->line, m->col); }
 };
 

@@ -1,3 +1,66 @@
+warning[W0044 never-changed]: 'gk' is never changed
+ --> fuzzn_3_0.Y:3:5
+  |
+3 | let gk: int = 1
+  |     ^^ only read
+  = help: a variable that is only read can be `let const gk = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const gk`
+3 ~ let const gk: int = 1
+
+warning[W0044 never-changed]: 'f' is never changed
+ --> fuzzn_3_0.Y:4:24
+  |
+4 | define function applyf(f: function[(int) -> int], x: int) -> int: { return f(x) }
+  |                        ^ only read
+  = help: write `const f` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const f`
+4 ~ define function applyf(const f: function[(int) -> int], x: int) -> int: { return f(x) }
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> fuzzn_3_0.Y:5:22
+  |
+5 | define function addk(a: int) -> int: { return a + gk }
+  |                      ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+5 ~ define function addk(const a: int) -> int: { return a + gk }
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> fuzzn_3_0.Y:6:20
+  |
+6 | define function sq(a: int) -> int: { return a * a }
+  |                    ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+6 ~ define function sq(const a: int) -> int: { return a * a }
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> fuzzn_3_0.Y:7:23
+  |
+7 | define function isodd(a: int) -> bool: { return a % 2 === 1 }
+  |                       ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+7 ~ define function isodd(const a: int) -> bool: { return a % 2 === 1 }
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> fuzzn_3_0.Y:8:23
+  |
+8 | define function numop(a: int | float, b: int | float) -> int | float: { return a - b }
+  |                       ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+8 ~ define function numop(const a: int | float, b: int | float) -> int | float: { return a - b }
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> fuzzn_3_0.Y:8:39
+  |
+8 | define function numop(a: int | float, b: int | float) -> int | float: { return a - b }
+  |                                       ^ only read
+  = help: write `const b` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const b`
+8 ~ define function numop(a: int | float, const b: int | float) -> int | float: { return a - b }
+
 warning[W0029 duplicate-key]: key "pear" appears twice in this literal
   --> fuzzn_3_0.Y:11:54
    |
@@ -19,6 +82,42 @@ warning[W0029 duplicate-key]: key "a" appears twice in this literal
    |                                                                                                            ^^^
    = help: the later value replaces the earlier one; remove one of the two entries
 
+warning[W0044 never-changed]: 'z1' is never changed
+  --> fuzzn_3_0.Y:21:8
+   |
+21 |    for z1 in st1 do: { println(z1) }
+   |        ^^ only read
+   = help: write `for const z1 in ...`
+   = suggestion: make it const: `for const`
+21 ~    for const z1 in st1 do: { println(z1) }
+
+warning[W0044 never-changed]: 'z1' is never changed
+  --> fuzzn_3_0.Y:22:8
+   |
+22 |    for z1 in st1 do: { if z1 < 50: { st1.add(z1 % 7 + 1000) } }
+   |        ^^ only read
+   = help: write `for const z1 in ...`
+   = suggestion: make it const: `for const`
+22 ~    for const z1 in st1 do: { if z1 < 50: { st1.add(z1 % 7 + 1000) } }
+
+warning[W0044 never-changed]: 'fn2' is never changed
+  --> fuzzn_3_0.Y:24:8
+   |
+24 |    let fn2: function[(int) -> bool] = isodd
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const fn2 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const fn2`
+24 ~    let const fn2: function[(int) -> bool] = isodd
+
+warning[W0044 never-changed]: 'fg2' is never changed
+  --> fuzzn_3_0.Y:25:8
+   |
+25 |    let fg2: function[(int) -> int] = sq
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const fg2 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const fg2`
+25 ~    let const fg2: function[(int) -> int] = sq
+
 warning[W0029 duplicate-key]: key "kiwi" appears twice in this literal
   --> fuzzn_3_0.Y:27:43
    |
@@ -33,26 +132,44 @@ warning[W0029 duplicate-key]: key "kiwi" appears twice in this literal
    |                                                       ^^^^^^
    = help: the later value replaces the earlier one; remove one of the two entries
 
-warning: fuzzn_3_0.Y (5 warnings)
-[("zed", 97), ("bb", 93), ("apple", 0), ("pear", 99), ("a", 84)] 5 ("zed", 97)
+warning[W0044 never-changed]: 'e4' is never changed
+  --> fuzzn_3_0.Y:35:8
+   |
+35 |    for e4 in lt4 do: { println(e4) }
+   |        ^^ only read
+   = help: write `for const e4 in ...`
+   = suggestion: make it const: `for const`
+35 ~    for const e4 in lt4 do: { println(e4) }
+
+warning[W0044 never-changed]: 'pp4' is never changed
+  --> fuzzn_3_0.Y:40:8
+   |
+40 |    let pp4 := lt4.pop()
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const pp4 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const pp4`
+40 ~    let const pp4 := lt4.pop()
+
+warning: fuzzn_3_0.Y (18 warnings)
+[("zed", 97), ("pear", 99), ("apple", 0), ("bb", 93), ("a", 84)] 5 ("zed", 97)
 zed 97
-bb 93
-apple 0
 pear 99
+apple 0
+bb 93
 a 84
-[("a", 84), ("apple", 0), ("bb", 93), ("pear", 99), ("zed", 97)] [("a", 84), ("pear", 99), ("apple", 0), ("bb", 93), ("zed", 97)]
+[("a", 84), ("apple", 0), ("bb", 93), ("pear", 99), ("zed", 97)] [("a", 84), ("bb", 93), ("apple", 0), ("pear", 99), ("zed", 97)]
 Element not found in set: 291 19 14
-{248, 124, 134, 32, 16, -1, 23, 26, 0} 9
-248
-124
-134
+{32, 26, 16, -1, 23, 0, 134, 124, 248} 9
 32
+26
 16
 -1
 23
-26
 0
-{1000, 0, 26, 23, -1, 32, 1004, 134, 1005, 124, 16, 248, 1002, 1006}
+134
+124
+248
+{32, 26, 16, -1, 23, 0, 134, 124, 248, 1004, 1005, 1002, 1006, 1000}
 false 1 <function isodd> <function sq> function
 [("kiwi", 41), ("zed", 34), ("bb", 71), ("a", 41)] 4 ("kiwi", 41)
 kiwi 41

@@ -28,9 +28,9 @@ Value nameList(std::vector<string> names) {
 		out.push_back(Value::String(n, false, true));
 	return constant(Value::List(out, false, true));
 }
-Value constDict(std::unordered_map<Value, Value, ValueHash, ValueEqual> m) { return constant(Value::Dict(m)); }
+Value constDict(ValueMap m) { return constant(Value::Dict(m)); }
 Value byAccess(const std::vector<string> (&groups)[3], Value (*make)(std::vector<string>)) {
-	std::unordered_map<Value, Value, ValueHash, ValueEqual> m;
+	ValueMap m;
 	for (int a = 0; a < 3; a++)
 		m[Value::String(accessKey((AccessLevel)a))] = make(groups[a]);
 	return constDict(m);
@@ -78,7 +78,7 @@ bool reflectProperty(const Value &target, const string &name, Value &out) {
 
 	// variables: {access: {"instance": ..., "class": ...}}; pairs hold const references, so values stay current
 	bool pairs = name == "__variable_pairs__";
-	std::unordered_map<Value, Value, ValueHash, ValueEqual> perAccess[3][2]; // [access][0 instance, 1 class]
+	ValueMap perAccess[3][2]; // [access][0 instance, 1 class]
 	std::vector<string> names[3][2];
 	auto add = [&](int which, const string &n, Value ref) {
 		int a = (int)fieldAccess(cls, n);
@@ -102,9 +102,9 @@ bool reflectProperty(const Value &target, const string &name, Value &out) {
 					ref = Value::Reference(&kv.second, c == cls && obj.type == ValueType::CLASS ? obj.ref : std::shared_ptr<HeapObject>(c, [](HeapObject *) {}));
 				add(1, kv.first, ref);
 			}
-	std::unordered_map<Value, Value, ValueHash, ValueEqual> result;
+	ValueMap result;
 	for (int a = 0; a < 3; a++) {
-		std::unordered_map<Value, Value, ValueHash, ValueEqual> split;
+		ValueMap split;
 		for (int w = 0; w < 2; w++)
 			split[Value::String(w ? "class" : "instance")] = pairs ? constDict(perAccess[a][w]) : nameList(names[a][w]);
 		result[Value::String(accessKey((AccessLevel)a))] = constDict(split);

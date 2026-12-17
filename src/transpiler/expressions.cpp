@@ -1222,7 +1222,7 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 				return "([&]() -> Value {\n        Value _res = Value::List(std::vector<Value>{});\n        auto &_out = static_cast<ListObject *>(_res.ref.get())->elements;\n" + body + closes + "        return _res;\n    })()";
 			}
 		}
-		std::string container = isDict ? "std::unordered_map<Value, Value, ValueHash, ValueEqual>" : isSet ? "std::unordered_set<Value, ValueHash, ValueEqual>" : "std::vector<Value>";
+		std::string container = isDict ? "ValueMap" : isSet ? "ValueSet" : "std::vector<Value>";
 		std::string make = isDict ? "Value::Dict(_out)" : isSet ? "Value::Set(_out)" : c->typeToken == TokenType::LPAREN ? "Value::Tuple(_out)" : c->typeToken == TokenType::LT ? "Value::Vector(_out)" : "Value::List(_out)";
 		return "([&]() -> Value {\n        " + container + " _out;\n" + code + closes + "        return " + make + ";\n    })()";
 	}

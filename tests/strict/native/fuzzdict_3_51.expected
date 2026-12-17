@@ -1,9 +1,19 @@
+warning[W0044 never-changed]: 'acc' is never changed
+  --> fuzzdict_3_51.Y:17:8
+   |
+17 |    let acc := 0
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const acc = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const acc`
+17 ~    let const acc := 0
+
+warning: fuzzdict_3_51.Y (1 warning)
 false true
 KeyError: Cannot delete key 9: it is not in the dictionary
 2 false
 0
 {2 : false}
-{8 : 3.0, 2 : -2.25}
+{2 : -2.25, 8 : 3.0}
 {3 : 10000000000.0}
 Program finished successfully in X seconds with code 0
 rc=0

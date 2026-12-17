@@ -3,8 +3,8 @@
 #include <numeric>
 
 #define XF(...) [](XCtx &x) -> Value { __VA_ARGS__ }
-using DictMap = std::unordered_map<Value, Value, ValueHash, ValueEqual>;
-using SetSet = std::unordered_set<Value, ValueHash, ValueEqual>;
+using DictMap = ValueMap;
+using SetSet = ValueSet;
 static string tn(const Value &v) { return v.type == ValueType::BIGINT ? string("a big int") : string(typeName(v.type)) + "()"; }
 
 // ---------------- dict ----------------
@@ -18,7 +18,7 @@ static Value keyOf(XCtx &x, bool wantMax) {
 	auto &d = x.dict();
 	if (d.empty())
 		x.fail<EmptyContainerError>(x.recv() + " on an empty dict");
-	const std::pair<const Value, Value> *best = nullptr;
+	const std::pair<Value, Value> *best = nullptr;
 	for (auto &kv : d)
 		if (!best || (wantMax ? x.less(best->second, kv.second) : x.less(kv.second, best->second)))
 			best = &kv;

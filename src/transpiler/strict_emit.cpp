@@ -5920,7 +5920,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 		}
 		return Em{gcT(s + "}"), k};
 	}
-	case ExprType::SET: { // OP_BUILD_SET pops the elements last first: the set is filled in reverse order
+	case ExprType::SET: { // OP_BUILD_SET adds the elements in source order (insertion-ordered table)
 		auto *sl = static_cast<SetExpr *>(e);
 		if (kindOf(e->sty) != K::SE || sl->elements.empty()) unsup("set literal of type " + e->sty->str(), e->line, e->col);
 		K ek = kindOf(e->sty->args[0]);
@@ -5932,7 +5932,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			if (v.big && !safeInt(x)) unsup("set element that can overflow", e->line, e->col);
 			std::string t = r + "e" + std::to_string(n++);
 			s += " " + cppT(e->sty->args[0]) + " " + t + " = " + conv(v, ek, sk, x->line, x->col) + ";";
-			rev = " " + r + ".insert(std::move(" + t + "));" + rev;
+			rev += " " + r + ".insert(std::move(" + t + "));";
 		}
 		return Em{s + rev + " " + r + "; })", K::SE, false, e->sty};
 	}
@@ -5987,8 +5987,8 @@ Em Emitter::ex0(Expr *e, bool discard) {
 		K kk = kindOf(e->sty->args[0]), vk = kindOf(e->sty->args[1]);
 		Sink sk{"ys::S_TYPED", "", e->line, e->col};
 		std::string r = tmp(), s = "({ " + cppT(e->sty) + " " + r + ";";
-		// the VM evaluates the pairs in source order, then OP_BUILD_DICT pops them last first: the map is filled in reverse order and the
-		// first write of a key (the last one in the source) wins (docs/strict-mode-log-s7.md)
+		// the pairs are evaluated in source order and written in source order (OP_BUILD_DICT): a repeated key keeps its first position
+		// and takes the last value
 		std::string rev;
 		size_t n = 0;
 		for (auto &kv : dl->items) {
@@ -6000,7 +6000,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 				s += " " + cppT(e->sty->args[0]) + " " + tk + " = " + conv(k, kk, sk, kv.first->line, kv.first->col) + "; std::shared_ptr<" + cppT(e->sty->args[1]) + "> " + tv + " = ys::mkc<" + cppT(e->sty->args[1]) + ">(" + conv(v, vk, sk, kv.second->line, kv.second->col, e->sty->args[1]) + ");";
 			} else
 			s += " " + cppT(e->sty->args[0]) + " " + tk + " = " + conv(k, kk, sk, kv.first->line, kv.first->col) + "; " + cppT(e->sty->args[1]) + " " + tv + " = " + conv(v, vk, sk, kv.second->line, kv.second->col, e->sty->args[1]) + ";";
-			rev = " " + r + ".try_emplace(std::move(" + tk + "), std::move(" + tv + "));" + rev;
+			rev += " " + r + ".insert_or_assign(std::move(" + tk + "), std::move(" + tv + "));";
 			n++;
 		}
 		s += rev;

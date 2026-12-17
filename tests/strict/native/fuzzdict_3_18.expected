@@ -1,3 +1,40 @@
+warning[W0044 never-changed]: 'i' is never changed
+  --> fuzzdict_3_18.Y:28:8
+   |
+28 |    for i in 0..17 do: { d0["k" + string(i * 3)] = "" }
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+28 ~    for const i in 0..17 do: { d0["k" + string(i * 3)] = "" }
+
+warning[W0044 never-changed]: 'm8' is never changed
+  --> fuzzdict_3_18.Y:32:8
+   |
+32 |    let m8: dict[str, str] = {"d": "", "x1": "q"}
+   |        ^^ only read
+   = help: a variable that is only read can be `let const m8 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const m8`
+32 ~    let const m8: dict[str, str] = {"d": "", "x1": "q"}
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> fuzzdict_3_18.Y:36:8
+   |
+36 |    for i in 0..15 do: { d0["k" + string(i * 1)] = "" }
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+36 ~    for const i in 0..15 do: { d0["k" + string(i * 1)] = "" }
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> fuzzdict_3_18.Y:41:8
+   |
+41 |    for k in d0 do: { acc += length(string(k)) }
+   |        ^ only read
+   = help: write `for const k in ...`
+   = suggestion: make it const: `for const`
+41 ~    for const k in d0 do: { acc += length(string(k)) }
+
+warning: fuzzdict_3_18.Y (4 warnings)
 {:} 0
 {"Key" : ""} {:} 1
 {"c" : "a"}
@@ -5,16 +42,16 @@ None x y
 KeyError: Key not found: x1 24 21
 None 
 KeyError: Key not found: d
-19 {"k48" : "", "k42" : "", "k36" : "", "k45" : "", "k39" : "", "x183" : "a", "k18" : "", "k0" : "", "k3" : "", "k15" : "", "k30" : "", "k6" : "", "k9" : "", "k27" : "", "k12" : "", "k21" : "", "k24" : "", "k33" : ""}
-{"c" : "q", "k48" : "", "k42" : "", "k36" : "", "k45" : "", "k39" : "", "x183" : "a", "k18" : "", "k0" : "", "k3" : "", "k15" : "", "k30" : "", "k6" : "", "k9" : "", "k27" : "", "k12" : "", "k21" : "", "k24" : "", "k33" : ""}
+19 {"x183" : "a", "k0" : "", "k3" : "", "k6" : "", "k9" : "", "k12" : "", "k15" : "", "k18" : "", "k21" : "", "k24" : "", "k27" : "", "k30" : "", "k33" : "", "k36" : "", "k39" : "", "k42" : "", "k45" : "", "k48" : ""}
+{"x183" : "a", "k0" : "", "k3" : "", "k6" : "", "k9" : "", "k12" : "", "k15" : "", "k18" : "", "k21" : "", "k24" : "", "k27" : "", "k30" : "", "k33" : "", "k36" : "", "k39" : "", "k42" : "", "k45" : "", "k48" : "", "c" : "q"}
 {"d" : "", "x1" : "q"} None
 KeyError: Cannot delete key a51: it is not in the dictionary
 has 30
-["k14", "k33", "k10", "k21", "k12", "k8", "k9", "k1", "k15", "key169", "k3", "k4", "k7", "k0", "k5", "k24", "k30", "k13", "k18", "k27", "x183", "k6", "k39", "k45", "k36", "k42", "k48", "c", "k11", "k2"] ["", "", "", "", "", "", "", "", "", "x y", "", "", "", "", "", "", "", "", "", "", "a", "", "", "", "", "", "", "q", "", ""]
-{"k14" : "", "k33" : "", "k10" : "", "k21" : "", "k12" : "", "k8" : "", "k9" : "", "k1" : "", "k15" : "", "key169" : "x y", "k3" : "", "k4" : "", "k7" : "", "k0" : "", "k5" : "", "k24" : "", "k30" : "", "k13" : "", "k18" : "", "k27" : "", "x183" : "a", "k6" : "", "k39" : "", "k45" : "", "k36" : "", "k42" : "", "k48" : "", "c" : "q", "k11" : "", "k2" : ""} 30
+["x183", "k0", "k3", "k6", "k9", "k12", "k15", "k18", "k21", "k24", "k27", "k30", "k33", "k36", "k39", "k42", "k45", "k48", "c", "key169", "k1", "k2", "k4", "k5", "k7", "k8", "k10", "k11", "k13", "k14"] ["a", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "q", "x y", "", "", "", "", "", "", "", "", "", ""]
+{"x183" : "a", "k0" : "", "k3" : "", "k6" : "", "k9" : "", "k12" : "", "k15" : "", "k18" : "", "k21" : "", "k24" : "", "k27" : "", "k30" : "", "k33" : "", "k36" : "", "k39" : "", "k42" : "", "k45" : "", "k48" : "", "c" : "q", "key169" : "x y", "k1" : "", "k2" : "", "k4" : "", "k5" : "", "k7" : "", "k8" : "", "k10" : "", "k11" : "", "k13" : "", "k14" : ""} 30
 KeyError: Key not found: e 40 21
 82
 None x y
-{"k14" : "", "k33" : "", "k10" : "", "k21" : "", "k12" : "", "k8" : "", "k9" : "", "k1" : "", "k15" : "", "key169" : "x y", "k3" : "", "k4" : "", "k7" : "", "k0" : "", "k5" : "", "k24" : "", "k30" : "", "k13" : "", "k18" : "", "k27" : "", "x183" : "a", "k6" : "", "k39" : "", "k45" : "", "k36" : "", "k42" : "", "k48" : "", "c" : "q", "k11" : "", "k2" : ""}
+{"x183" : "a", "k0" : "", "k3" : "", "k6" : "", "k9" : "", "k12" : "", "k15" : "", "k18" : "", "k21" : "", "k24" : "", "k27" : "", "k30" : "", "k33" : "", "k36" : "", "k39" : "", "k42" : "", "k45" : "", "k48" : "", "c" : "q", "key169" : "x y", "k1" : "", "k2" : "", "k4" : "", "k5" : "", "k7" : "", "k8" : "", "k10" : "", "k11" : "", "k13" : "", "k14" : ""}
 Program finished successfully in X seconds with code 0
 rc=0

@@ -73,7 +73,7 @@ Cannot call mutating method 'merge' on const object
 Cannot call mutating method 'get_or_insert' on const object
 c a 4 {:}
 ["c", "d"] ["b", "d"] 2
-[("a", 2), ("b", 3), ("c", 4), ("d", 5)] ["aa", "bb", "cc", "dd"] {"b" : 2, "c" : 3, "a" : 1, "d" : 4}
+[("a", 2), ("b", 3), ("c", 4), ("d", 5)] ["aa", "bb", "cc", "dd"] {"a" : 1, "b" : 2, "c" : 3, "d" : 4}
 dict.filter_keys() needs a function or lambda, got int()
 dict.map_values() takes 1 argument, got 0
 c None true false false true false

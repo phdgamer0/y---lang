@@ -1,3 +1,93 @@
+warning[W0044 never-changed]: 'f' is never changed
+ --> fuzzn_2_5.Y:4:24
+  |
+4 | define function applyf(f: function[(int) -> int], x: int) -> int: { return f(x) }
+  |                        ^ only read
+  = help: write `const f` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const f`
+4 ~ define function applyf(const f: function[(int) -> int], x: int) -> int: { return f(x) }
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> fuzzn_2_5.Y:5:22
+  |
+5 | define function addk(a: int) -> int: { return a + gk }
+  |                      ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+5 ~ define function addk(const a: int) -> int: { return a + gk }
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> fuzzn_2_5.Y:6:20
+  |
+6 | define function sq(a: int) -> int: { return a * a }
+  |                    ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+6 ~ define function sq(const a: int) -> int: { return a * a }
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> fuzzn_2_5.Y:7:23
+  |
+7 | define function isodd(a: int) -> bool: { return a % 2 === 1 }
+  |                       ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+7 ~ define function isodd(const a: int) -> bool: { return a % 2 === 1 }
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> fuzzn_2_5.Y:8:23
+  |
+8 | define function numop(a: int | float, b: int | float) -> int | float: { return a - b }
+  |                       ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+8 ~ define function numop(const a: int | float, b: int | float) -> int | float: { return a - b }
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> fuzzn_2_5.Y:8:39
+  |
+8 | define function numop(a: int | float, b: int | float) -> int | float: { return a - b }
+  |                                       ^ only read
+  = help: write `const b` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const b`
+8 ~ define function numop(a: int | float, const b: int | float) -> int | float: { return a - b }
+
+warning[W0044 never-changed]: 'e0' is never changed
+  --> fuzzn_2_5.Y:15:8
+   |
+15 |    for e0 in lt0 do: { println(e0) }
+   |        ^^ only read
+   = help: write `for const e0 in ...`
+   = suggestion: make it const: `for const`
+15 ~    for const e0 in lt0 do: { println(e0) }
+
+warning[W0044 never-changed]: 'e1' is never changed
+  --> fuzzn_2_5.Y:24:8
+   |
+24 |    for e1 in lt1 do: { println(e1) }
+   |        ^^ only read
+   = help: write `for const e1 in ...`
+   = suggestion: make it const: `for const`
+24 ~    for const e1 in lt1 do: { println(e1) }
+
+warning[W0044 never-changed]: 'pp1' is never changed
+  --> fuzzn_2_5.Y:29:8
+   |
+29 |    let pp1 := lt1.pop()
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const pp1 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const pp1`
+29 ~    let const pp1 := lt1.pop()
+
+warning[W0044 never-changed]: 'x2' is never changed
+  --> fuzzn_2_5.Y:36:8
+   |
+36 |    for x2 in nl2 do: { try: { acc2 = acc2 + x2 * 2 } catch Error as e2 do: { println("E") } }
+   |        ^^ only read
+   = help: write `for const x2 in ...`
+   = suggestion: make it const: `for const`
+36 ~    for const x2 in nl2 do: { try: { acc2 = acc2 + x2 * 2 } catch Error as e2 do: { println("E") } }
+
 warning[W0001 unused-variable]: 'e2' is never read
   --> fuzzn_2_5.Y:36:69
    |
@@ -6,6 +96,24 @@ warning[W0001 unused-variable]: 'e2' is never read
    = help: remove it, or start its name with '_' if it is unused on purpose
    = suggestion: mark it as unused on purpose: `_e2`
 36 ~    for x2 in nl2 do: { try: { acc2 = acc2 + x2 * 2 } catch Error as _e2 do: { println("E") } }
+
+warning[W0044 never-changed]: 'fn3' is never changed
+  --> fuzzn_2_5.Y:38:8
+   |
+38 |    let fn3: function[(int) -> bool] = isodd
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const fn3 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const fn3`
+38 ~    let const fn3: function[(int) -> bool] = isodd
+
+warning[W0044 never-changed]: 'fg3' is never changed
+  --> fuzzn_2_5.Y:39:8
+   |
+39 |    let fg3: function[(int) -> int] = sq
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const fg3 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const fg3`
+39 ~    let const fg3: function[(int) -> int] = sq
 
 warning[W0029 duplicate-key]: element "fig" appears twice in this literal
   --> fuzzn_2_5.Y:41:32
@@ -27,6 +135,24 @@ warning[W0029 duplicate-key]: element "a" appears twice in this literal
 41 |    let st4: set[str] = {"fig", "fig", "a", "zed", "zed", "x y", "a"}
    |                                                                 ^^^
    = help: a set keeps one copy; remove the repeat
+
+warning[W0044 never-changed]: 'z4' is never changed
+  --> fuzzn_2_5.Y:47:8
+   |
+47 |    for z4 in st4 do: { println(z4) }
+   |        ^^ only read
+   = help: write `for const z4 in ...`
+   = suggestion: make it const: `for const`
+47 ~    for const z4 in st4 do: { println(z4) }
+
+warning[W0044 never-changed]: 'x6' is never changed
+  --> fuzzn_2_5.Y:60:8
+   |
+60 |    for x6 in nl6 do: { try: { acc6 = acc6 + x6 * 2 } catch Error as e6 do: { println("E") } }
+   |        ^^ only read
+   = help: write `for const x6 in ...`
+   = suggestion: make it const: `for const`
+60 ~    for const x6 in nl6 do: { try: { acc6 = acc6 + x6 * 2 } catch Error as e6 do: { println("E") } }
 
 warning[W0001 unused-variable]: 'e6' is never read
   --> fuzzn_2_5.Y:60:69
@@ -65,6 +191,24 @@ warning[W0029 duplicate-key]: key "x y" appears twice in this literal
    |                                                                                   ^^^^^
    = help: the later value replaces the earlier one; remove one of the two entries
 
+warning[W0044 never-changed]: 'fn9' is never changed
+  --> fuzzn_2_5.Y:70:8
+   |
+70 |    let fn9: function[(int) -> bool] = isodd
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const fn9 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const fn9`
+70 ~    let const fn9: function[(int) -> bool] = isodd
+
+warning[W0044 never-changed]: 'fg9' is never changed
+  --> fuzzn_2_5.Y:71:8
+   |
+71 |    let fg9: function[(int) -> int] = sq
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const fg9 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const fg9`
+71 ~    let const fg9: function[(int) -> int] = sq
+
 warning[W0029 duplicate-key]: key "pear" appears twice in this literal
   --> fuzzn_2_5.Y:87:65
    |
@@ -86,7 +230,7 @@ warning[W0029 duplicate-key]: key "zed" appears twice in this literal
    |                                                                                                            ^^^^^
    = help: the later value replaces the earlier one; remove one of the two entries
 
-warning: fuzzn_2_5.Y (12 warnings)
+warning: fuzzn_2_5.Y (28 warnings)
 [("apple", 7), ("x y", 100), ("fig", 1099511627776), ("a", 1099511627776), ("kiwi", 100)] 5 ("apple", 7) ("kiwi", 100) 7
 apple 7
 x y 100
@@ -113,34 +257,34 @@ true true
 [3.0, 0.1, 9223372036854775807, -1.5] 5 3.0 -7 -7 true
 1.8446744073709552e+19 [6.0, 0.2, 1.8446744073709552e+19, -3.0]
 false 1 <function isodd> <function sq> function
-{"bb", "apple", "kiwi", "fig", "x y", "a"} 6
-bb
-apple
-kiwi
+{"fig", "a", "x y", "kiwi", "apple", "bb"} 6
 fig
-x y
 a
+x y
+kiwi
+apple
+bb
 [(-61, 1), (1, 0), (0, 0), (0, -8)] [(-61, -8), (1, 0), (0, 0), (0, 1), (-8, -61)] [(-61, 1), (1, 0)]
 [(2, 4), (3, 6), (4, 8), (5, 10)] [4, 1, 0, 0]
 [(1, 0), (0, 0), (0, -8), (-61, 1)]
 (-61, 1)
 [9223372036854775807, -1, -7, 2.5, -1.5] 6 9223372036854775807 0.0 0.0 true
 1.8446744073709552e+19 [1.8446744073709552e+19, -2, -14, 5.0, -3.0]
-[("kiwi", 64), ("a", -2), ("fig", 35), ("apple", 88), ("pear", 72), ("bb", 32)] 6 ("kiwi", 64)
+[("apple", 88), ("kiwi", 64), ("a", -2), ("bb", 32), ("fig", 35), ("pear", 72)] 6 ("apple", 88)
+apple 88
 kiwi 64
 a -2
-fig 35
-apple 88
-pear 72
 bb 32
-[("a", -2), ("apple", 88), ("bb", 32), ("fig", 35), ("kiwi", 64), ("pear", 72)] [("bb", 32), ("pear", 72), ("apple", 88), ("fig", 35), ("a", -2), ("kiwi", 64)]
-[("kiwi", 10), ("zed", 34), ("a", 51), ("x y", 51), ("pear", 79)] 5 ("kiwi", 10)
+fig 35
+pear 72
+[("a", -2), ("apple", 88), ("bb", 32), ("fig", 35), ("kiwi", 64), ("pear", 72)] [("pear", 72), ("fig", 35), ("bb", 32), ("a", -2), ("kiwi", 64), ("apple", 88)]
+[("kiwi", 10), ("a", 51), ("zed", 34), ("x y", 51), ("pear", 79)] 5 ("kiwi", 10)
 kiwi 10
-zed 34
 a 51
+zed 34
 x y 51
 pear 79
-[("a", 51), ("kiwi", 10), ("pear", 79), ("x y", 51), ("zed", 34)] [("pear", 79), ("x y", 51), ("a", 51), ("zed", 34), ("kiwi", 10)]
+[("a", 51), ("kiwi", 10), ("pear", 79), ("x y", 51), ("zed", 34)] [("pear", 79), ("x y", 51), ("zed", 34), ("a", 51), ("kiwi", 10)]
 true 64 <function isodd> <function sq> function
 -46 -4 -14 -5 49 4
 <function> <function> <function addk> function
@@ -152,12 +296,12 @@ false
 true
 -9.5
 7 false 49 -9.5 2.5 -7|   2.5
-[("bb", 47), ("x y", 32), ("pear", 79), ("a", 95), ("zed", 28)] 5 ("bb", 47)
+[("pear", 79), ("bb", 47), ("x y", 32), ("a", 95), ("zed", 28)] 5 ("pear", 79)
+pear 79
 bb 47
 x y 32
-pear 79
 a 95
 zed 28
-[("a", 95), ("bb", 47), ("pear", 79), ("x y", 32), ("zed", 28)] [("zed", 28), ("a", 95), ("pear", 79), ("x y", 32), ("bb", 47)]
+[("a", 95), ("bb", 47), ("pear", 79), ("x y", 32), ("zed", 28)] [("zed", 28), ("a", 95), ("x y", 32), ("bb", 47), ("pear", 79)]
 Program finished successfully in X seconds with code 0
 rc=0

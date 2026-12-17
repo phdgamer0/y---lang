@@ -1,23 +1,60 @@
+warning[W0044 never-changed]: 'k' is never changed
+  --> fuzzdict_3_72.Y:27:8
+   |
+27 |    for k in d0 do: { acc += length(string(k)) }
+   |        ^ only read
+   = help: write `for const k in ...`
+   = suggestion: make it const: `for const`
+27 ~    for const k in d0 do: { acc += length(string(k)) }
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> fuzzdict_3_72.Y:29:8
+   |
+29 |    for k in d0 do: { acc += length(string(k)) }
+   |        ^ only read
+   = help: write `for const k in ...`
+   = suggestion: make it const: `for const`
+29 ~    for const k in d0 do: { acc += length(string(k)) }
+
+warning[W0044 never-changed]: 'm10' is never changed
+  --> fuzzdict_3_72.Y:36:8
+   |
+36 |    let m10: dict[int, bool] = {2: true, 0: false}
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const m10 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const m10`
+36 ~    let const m10: dict[int, bool] = {2: true, 0: false}
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> fuzzdict_3_72.Y:45:8
+   |
+45 |    for k in d0 do: { acc += length(string(k)) }
+   |        ^ only read
+   = help: write `for const k in ...`
+   = suggestion: make it const: `for const`
+45 ~    for const k in d0 do: { acc += length(string(k)) }
+
+warning: fuzzdict_3_72.Y (4 warnings)
 None true
 KeyError: Cannot delete key 660879: it is not in the dictionary
 {7 : false} 1
-{-598676098305 : false, 7 : false} {7 : false} 1
-{-761038039431 : false, 7 : false}
+{7 : false, -598676098305 : false} {7 : false} 1
+{7 : false, -761038039431 : false}
 [7] [false]
 1
 2
 KeyError: Cannot delete key 10: it is not in the dictionary
-3 {11 : true, 7 : false}
-{6 : true, 11 : true, 7 : false}
+3 {7 : false, 11 : true}
+{7 : false, 11 : true, 6 : true}
 {2 : true, 0 : false} None
 has 3
 has 3
-[6, 11, 7] [false, true, false]
+[7, 11, 6] [false, true, false]
 false true
 KeyError: Key not found: 740242334129 44 21
 6
-{1 : false, 6 : true, 11 : true, 7 : false} {6 : true, 11 : true, 7 : false} 1
-{4 : true, 6 : true, 11 : true, 7 : false}
-{6 : true, 11 : true, 7 : false}
+{7 : false, 11 : true, 6 : true, 1 : false} {7 : false, 11 : true, 6 : true} 1
+{7 : false, 11 : true, 6 : true, 4 : true}
+{7 : false, 11 : true, 6 : true}
 Program finished successfully in X seconds with code 0
 rc=0

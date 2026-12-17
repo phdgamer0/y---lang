@@ -530,11 +530,11 @@ static Value readConst(const std::vector<std::string> &t, size_t &k, std::map<in
 	if (tag == "SET") {
 		auto el = seq();
 		// inserted last to first, like OP_BUILD_SET pops them: the hash table then lists them as written
-		return Value::Set(std::unordered_set<Value, ValueHash, ValueEqual>(el.rbegin(), el.rend()));
+		return Value::Set(ValueSet(el.rbegin(), el.rend()));
 	}
 	if (tag == "DICT") {
 		auto flat = seq();
-		std::unordered_map<Value, Value, ValueHash, ValueEqual> m;
+		ValueMap m;
 		// last to first, like OP_BUILD_DICT pops them; emplace keeps the entry written last for a repeated key
 		for (size_t i = flat.size() / 2 * 2; i >= 2; i -= 2)
 			m.emplace(flat[i - 2], flat[i - 1]);

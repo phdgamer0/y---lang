@@ -8,21 +8,21 @@ warning[W0001 unused-variable]: 'acc' is never read
 15 ~    let _acc := 0
 
 warning: fuzzdict_3_0.Y (1 warning)
-{463204 : "q", 30 : "x y"} {30 : "x y"} 1
-{299480305924 : "x y", 30 : "x y"}
+{30 : "x y", 463204 : "q"} {30 : "x y"} 1
+{30 : "x y", 299480305924 : "x y"}
 false true
 false true
 has 1
-{12 : "x y", 7 : "a", 9 : "", 30 : "x y"} {7 : "a", 9 : "", 30 : "x y"} 1
-{7 : "a", 9 : "", 30 : "x y"}
+{30 : "x y", 9 : "", 7 : "a", 12 : "x y"} {30 : "x y", 9 : "", 7 : "a"} 1
+{30 : "x y", 9 : "", 7 : "a"}
 false true
 KeyError: Cannot delete key 16: it is not in the dictionary
 false true
-{7 : "a", 9 : "", 30 : "x y"} 3
+{30 : "x y", 9 : "", 7 : "a"} 3
 KeyError: Cannot delete key -429811807211: it is not in the dictionary
-{1 : "", 97 : "q", 7 : "a", 9 : "", 30 : "x y"} {97 : "q", 7 : "a", 9 : "", 30 : "x y"} 1
-{8 : "", 97 : "q", 7 : "a", 9 : "", 30 : "x y"}
+{30 : "x y", 9 : "", 7 : "a", 97 : "q", 1 : ""} {30 : "x y", 9 : "", 7 : "a", 97 : "q"} 1
+{30 : "x y", 9 : "", 7 : "a", 97 : "q", 8 : ""}
 None 
-{97 : "q", 7 : "a", 9 : "", 30 : "x y"}
+{30 : "x y", 9 : "", 7 : "a", 97 : "q"}
 Program finished successfully in X seconds with code 0
 rc=0

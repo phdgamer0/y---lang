@@ -668,7 +668,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			return Value::None();
 		auto reconstruct = [&](const vector<Value> &src) -> Value {
 			if (target.type == ValueType::DICT) {
-				std::unordered_map<Value, Value, ValueHash, ValueEqual> kept;
+				ValueMap kept;
 				auto *srcDict = static_cast<DictObject *>(target.ref.get());
 				for (auto &k : src)
 					kept[k] = srcDict->items.at(k);
@@ -679,8 +679,8 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			if (target.type == ValueType::TUPLE)
 				return Value::Tuple(src);
 			if (target.type == ValueType::SET)
-				return Value::Set([&src]() -> std::unordered_set<Value, ValueHash, ValueEqual> {
-					std::unordered_set<Value, ValueHash, ValueEqual> s;
+				return Value::Set([&src]() -> ValueSet {
+					ValueSet s;
 					for (auto &v : src)
 						s.insert(v);
 					return s;
@@ -1646,7 +1646,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			Value other = eval(m->args[0]);
 			if (other.type != ValueType::SET)
 				error("union() requires a set", "TypeError");
-			std::unordered_set<Value, ValueHash, ValueEqual> result = setObj->elements;
+			ValueSet result = setObj->elements;
 			auto *otherSet = static_cast<SetObject *>(other.ref.get());
 			result.insert(otherSet->elements.begin(), otherSet->elements.end());
 			return Value::Set(result);
@@ -1657,7 +1657,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			Value other = eval(m->args[0]);
 			if (other.type != ValueType::SET)
 				error("intersection() requires a set", "TypeError");
-			std::unordered_set<Value, ValueHash, ValueEqual> result;
+			ValueSet result;
 			auto *otherSet = static_cast<SetObject *>(other.ref.get());
 			for (const auto &v : setObj->elements) {
 				if (otherSet->elements.count(v) > 0) {
@@ -1672,7 +1672,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			Value other = eval(m->args[0]);
 			if (other.type != ValueType::SET)
 				error("difference() requires a set", "TypeError");
-			std::unordered_set<Value, ValueHash, ValueEqual> result;
+			ValueSet result;
 			auto *otherSet = static_cast<SetObject *>(other.ref.get());
 			for (const auto &v : setObj->elements) {
 				if (otherSet->elements.count(v) == 0) {
@@ -1687,7 +1687,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			Value other = eval(m->args[0]);
 			if (other.type != ValueType::SET)
 				error("symmetric_difference() requires a set", "TypeError");
-			std::unordered_set<Value, ValueHash, ValueEqual> result;
+			ValueSet result;
 			auto *s2 = static_cast<SetObject *>(other.ref.get());
 			for (const auto &v1 : setObj->elements) {
 				if (s2->elements.count(v1) == 0)

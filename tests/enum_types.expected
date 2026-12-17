@@ -65,7 +65,7 @@ hist append 6: Cannot put int() into list()[Color]
 [0, 1, 10]
 list append 2: Cannot put int() into list()[Color]
 list literal: Type mismatch for '_ys': expected list()[Color], got list()[int()]
-{1 : "g", 0 : "r", 10 : "b"}
+{0 : "r", 10 : "b", 1 : "g"}
 dict key 3: Cannot put int() into dict()[Color, string()] as a key
 dict value 3: Cannot put int() into dict()[string(), Color] as a value
 (0, "ok")

@@ -26,13 +26,13 @@ warning[W0044 never-changed]: 'first' is never changed
 17 ~    let const first : str = w.pop()
 
 warning: lt2_set_pop_join.Y (3 warnings)
-3 2 {1, 40, 17, 25, 8} 5
-{7, 100, 1, 40, 17, 25, 8}
+3 1 {2, 40, 17, 25, 8} 5
+{2, 40, 17, 25, 8, 100, 7}
 {,} 0
-{16, 23, 1, 30, 8, 29, 0, 18, 5, 25, 12, 19, 26, 15, 2, 22, 9, 11, 4, 28, 21, 14, 7, 24, 17, 10, 3, 27, 20, 13, 6}
+{9, 2, 26, 19, 12, 5, 29, 22, 15, 8, 1, 25, 18, 11, 4, 28, 21, 14, 7, 0, 24, 17, 10, 3, 27, 20, 13, 6, 30, 23, 16}
 pear,apple,fig,kiwi,plum pearapplefigkiwiplum
 pear apple-fig-kiwi-plum
-{"a", "m", "z"} a m z
+{"z", "a", "m"} z a m
 pop from empty set
 only
 Program finished successfully in X seconds with code 0

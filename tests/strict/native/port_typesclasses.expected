@@ -1,4 +1,68 @@
+warning[W0044 never-changed]: 'o' is never changed
+ --> port_typesclasses.Y:7:32
+  |
+7 |       define function __plus__(o: Pt) -> Pt: { return Pt(self.x + o.x) }
+  |                                ^ only read
+  = help: write `const o` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const o`
+7 ~       define function __plus__(const o: Pt) -> Pt: { return Pt(self.x + o.x) }
+
+warning[W0044 never-changed]: 'v' is never changed
+  --> port_typesclasses.Y:15:8
+   |
+15 |    let v: int | None = p.get()
+   |        ^ only read
+   = help: a variable that is only read can be `let const v = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const v`
+15 ~    let const v: int | None = p.get()
+
+warning[W0044 never-changed]: 'w' is never changed
+  --> port_typesclasses.Y:17:11
+   |
+17 |       let w := v + 1
+   |           ^ only read
+   = help: a variable that is only read can be `let const w = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const w`
+17 ~       let const w := v + 1
+
+warning[W0044 never-changed]: 'sq' is never changed
+  --> port_typesclasses.Y:20:8
+   |
+20 |    let sq := [n * n for n in range(0, 4) if n > 0]
+   |        ^^ only read
+   = help: a variable that is only read can be `let const sq = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const sq`
+20 ~    let const sq := [n * n for n in range(0, 4) if n > 0]
+
+warning[W0044 never-changed]: 'up' is never changed
+  --> port_typesclasses.Y:21:8
+   |
+21 |    let up := define lambda function(s: str) -> str: { return s.upper(false) }
+   |        ^^ only read
+   = help: a variable that is only read can be `let const up = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const up`
+21 ~    let const up := define lambda function(s: str) -> str: { return s.upper(false) }
+
+warning[W0044 never-changed]: 'pairs' is never changed
+  --> port_typesclasses.Y:22:8
+   |
+22 |    let pairs := {k: len2(k) for k in ["a", "bb"]}
+   |        ^^^^^ only read
+   = help: a variable that is only read can be `let const pairs = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const pairs`
+22 ~    let const pairs := {k: len2(k) for k in ["a", "bb"]}
+
+warning[W0044 never-changed]: 's' is never changed
+  --> port_typesclasses.Y:26:22
+   |
+26 | define function len2(s: str) -> int: { return length(s) * 2 }
+   |                      ^ only read
+   = help: write `const s` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const s`
+26 ~ define function len2(const s: str) -> int: { return length(s) * 2 }
+
+warning: port_typesclasses.Y (7 warnings)
 4
-3 [1, 4, 9] X {"bb" : 4, "a" : 2}
+3 [1, 4, 9] X {"a" : 2, "bb" : 4}
 Program finished successfully in X seconds with code 0
 rc=0

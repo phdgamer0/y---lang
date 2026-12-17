@@ -1352,7 +1352,7 @@ inline const std::vector<Value>* __y_get_vector_ptr(const Value& val) {
     return nullptr;
 }
 
-inline std::unordered_map<Value, Value, ValueHash, ValueEqual>* __y_get_dict_ptr(Value& val) {
+inline ValueMap* __y_get_dict_ptr(Value& val) {
     if (val.type == ValueType::REFERENCE && val.get_ptr_safe()) {
         return __y_get_dict_ptr(*val.get_ptr_safe());
     }
@@ -1362,7 +1362,7 @@ inline std::unordered_map<Value, Value, ValueHash, ValueEqual>* __y_get_dict_ptr
     return nullptr;
 }
 
-inline const std::unordered_map<Value, Value, ValueHash, ValueEqual>* __y_get_dict_ptr(const Value& val) {
+inline const ValueMap* __y_get_dict_ptr(const Value& val) {
     if (val.type == ValueType::REFERENCE && val.get_ptr_safe()) {
         return __y_get_dict_ptr(*val.get_ptr_safe());
     }

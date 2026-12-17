@@ -60,7 +60,7 @@ std::string serializeValue(const Value &val) {
 	}
 	case ValueType::SET: {
 		auto *l = static_cast<SetObject *>(val.ref.get());
-		std::string s = "Value::Set(std::unordered_set<Value, ValueHash, ValueEqual>{";
+		std::string s = "Value::Set(ValueSet{";
 		size_t i = 0;
 		for (const auto &el : l->elements) {
 			s += serializeValue(el);
@@ -72,7 +72,7 @@ std::string serializeValue(const Value &val) {
 	}
 	case ValueType::DICT: {
 		auto *l = static_cast<DictObject *>(val.ref.get());
-		std::string s = "Value::Dict(std::unordered_map<Value, Value, ValueHash, ValueEqual>{";
+		std::string s = "Value::Dict(ValueMap{";
 		size_t i = 0;
 		for (const auto &pair : l->items) {
 			s += "{" + serializeValue(pair.first) + ", " + serializeValue(pair.second) + "}";

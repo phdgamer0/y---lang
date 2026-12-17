@@ -1,13 +1,23 @@
-{"ab93" : true, "b" : true} 2
+warning[W0044 never-changed]: 'acc' is never changed
+  --> fuzzdict_3_12.Y:15:8
+   |
+15 |    let acc := 0
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const acc = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const acc`
+15 ~    let const acc := 0
+
+warning: fuzzdict_3_12.Y (1 warning)
+{"b" : true, "ab93" : true} 2
 KeyError: Cannot delete key x187: it is not in the dictionary
 KeyError: Key not found: key 21 21
-ab93 true
 b false
+ab93 true
 0
 KeyError: Cannot delete key e80: it is not in the dictionary
 None false
-{"x2" : false, "d" : false, "ab93" : true, "b" : false} {"d" : false, "ab93" : true, "b" : false} 1
-{"ba" : true, "d" : false, "ab93" : true, "b" : false}
-{"d" : false, "ab93" : true, "b" : false}
+{"b" : false, "ab93" : true, "d" : false, "x2" : false} {"b" : false, "ab93" : true, "d" : false} 1
+{"b" : false, "ab93" : true, "d" : false, "ba" : true}
+{"b" : false, "ab93" : true, "d" : false}
 Program finished successfully in X seconds with code 0
 rc=0

@@ -469,7 +469,7 @@ void Interpreter::registerMathModules() {
 			if (v.type == ValueType::TUPLE)
 				return Value::Tuple(deepResult);
 			if (v.type == ValueType::SET) {
-				std::unordered_set<Value, ValueHash, ValueEqual> res(deepResult.begin(), deepResult.end());
+				ValueSet res(deepResult.begin(), deepResult.end());
 				return Value::Set(res);
 			}
 			if (isString) {

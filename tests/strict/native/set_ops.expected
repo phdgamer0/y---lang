@@ -1,15 +1,43 @@
-{100, 7, 3, 4} 4 true false
-100
-7
+warning[W0044 never-changed]: 'x' is never changed
+ --> set_ops.Y:8:8
+  |
+8 |    for x in s do: { println(x) }
+  |        ^ only read
+  = help: write `for const x in ...`
+  = suggestion: make it const: `for const`
+8 ~    for const x in s do: { println(x) }
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> set_ops.Y:10:8
+   |
+10 |    for x in s do: { n += x
+   |        ^ only read
+   = help: write `for const x in ...`
+   = suggestion: make it const: `for const`
+10 ~    for const x in s do: { n += x
+
+warning[W0044 never-changed]: 'w' is never changed
+  --> set_ops.Y:16:8
+   |
+16 |    for w in t do: { println(w) }
+   |        ^ only read
+   = help: write `for const w in ...`
+   = suggestion: make it const: `for const`
+16 ~    for const w in t do: { println(w) }
+
+warning: set_ops.Y (3 warnings)
+{3, 4, 7, 100} 4 true false
 3
 4
-114 {1003, 1000, 100, 7, 1004, 3, 4}
-zz
+7
+100
+114 {3, 4, 7, 100, 1003, 1004, 1000}
 a
 b
-{"zz", "a", "b"}
-{1003, 1000, 100, 7, 1004, 4}
-{1003, 1000, 100, 7, 1004, 4}
+zz
+{"a", "b", "zz"}
+{4, 7, 100, 1003, 1004, 1000}
+{4, 7, 100, 1003, 1004, 1000}
 error[E0032 KeyError]: Element not found in set: 99
   --> set_ops.Y:22:5  in main()
    |

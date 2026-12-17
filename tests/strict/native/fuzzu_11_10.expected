@@ -1,3 +1,66 @@
+warning[W0044 never-changed]: 'first' is never changed
+ --> fuzzu_11_10.Y:4:66
+  |
+4 | define function pick(a: int | float | str, b: int | float | str, first: bool) -> int | float | str: {
+  |                                                                  ^^^^^ only read
+  = help: write `const first` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const first`
+4 ~ define function pick(a: int | float | str, b: int | float | str, const first: bool) -> int | float | str: {
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> fuzzu_11_10.Y:8:22
+  |
+8 | define function same(a: int | float | str, b: int | float | str) -> bool: { return a === b }
+  |                      ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+8 ~ define function same(const a: int | float | str, b: int | float | str) -> bool: { return a === b }
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> fuzzu_11_10.Y:8:44
+  |
+8 | define function same(a: int | float | str, b: int | float | str) -> bool: { return a === b }
+  |                                            ^ only read
+  = help: write `const b` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const b`
+8 ~ define function same(a: int | float | str, const b: int | float | str) -> bool: { return a === b }
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> fuzzu_11_10.Y:24:30
+   |
+24 |       define function __at__(i: int) -> int: { return self.cells[i] }
+   |                              ^ only read
+   = help: write `const i` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const i`
+24 ~       define function __at__(const i: int) -> int: { return self.cells[i] }
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> fuzzu_11_10.Y:25:31
+   |
+25 |       define function __put__(i: int, v: int) -> None: { println("put", i, v) self.cells[i] = v }
+   |                               ^ only read
+   = help: write `const i` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const i`
+25 ~       define function __put__(const i: int, v: int) -> None: { println("put", i, v) self.cells[i] = v }
+
+warning[W0044 never-changed]: 'd' is never changed
+  --> fuzzu_11_10.Y:30:24
+   |
+30 | define function len_of(d: dict[str, list[int]], k: str) -> int: { return length(d[k]) }
+   |                        ^ only read
+   = help: write `const d` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const d`
+30 ~ define function len_of(const d: dict[str, list[int]], k: str) -> int: { return length(d[k]) }
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> fuzzu_11_10.Y:30:49
+   |
+30 | define function len_of(d: dict[str, list[int]], k: str) -> int: { return length(d[k]) }
+   |                                                 ^ only read
+   = help: write `const k` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const k`
+30 ~ define function len_of(d: dict[str, list[int]], const k: str) -> int: { return length(d[k]) }
+
 warning[W0001 unused-variable]: 'ds' is never read
   --> fuzzu_11_10.Y:38:8
    |
@@ -7,7 +70,43 @@ warning[W0001 unused-variable]: 'ds' is never read
    = suggestion: mark it as unused on purpose: `_ds`
 38 ~    let _ds: dict[str, list[str]] = {"x": ["p"], "y": []}
 
-warning: fuzzu_11_10.Y (1 warning)
+warning[W0044 never-changed]: 'a' is never changed
+  --> fuzzu_11_10.Y:40:8
+   |
+40 |    let a: int | float | str = 7
+   |        ^ only read
+   = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const a`
+40 ~    let const a: int | float | str = 7
+
+warning[W0044 never-changed]: 'b' is never changed
+  --> fuzzu_11_10.Y:41:8
+   |
+41 |    let b: int | float | str = -1
+   |        ^ only read
+   = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const b`
+41 ~    let const b: int | float | str = -1
+
+warning[W0044 never-changed]: 'c0' is never changed
+  --> fuzzu_11_10.Y:48:8
+   |
+48 |    let c0: int | float | str = a and b
+   |        ^^ only read
+   = help: a variable that is only read can be `let const c0 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const c0`
+48 ~    let const c0: int | float | str = a and b
+
+warning[W0044 never-changed]: 'd0' is never changed
+  --> fuzzu_11_10.Y:49:8
+   |
+49 |    let d0: int | float | str = a or b
+   |        ^^ only read
+   = help: a variable that is only read can be `let const d0 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const d0`
+49 ~    let const d0: int | float | str = a or b
+
+warning: fuzzu_11_10.Y (12 warnings)
 7 -1 integer integer false true 7 [0.0, "a", "bb"] 3
 a true
 true false false true
@@ -17,7 +116,7 @@ true false false true
 put 0 8
 8 0 [8, 0, 0]
 Key not found: c
-{"n2" : [6, 7], "a" : [1, 2], "b" : []} 3 [1, 2, 0]
+{"a" : [1, 2], "b" : [], "n2" : [6, 7]} 3 [1, 2, 0]
 0.0 float bb bb bb 2
 7 -1 [0.0, "a", -1]
 Program finished successfully in X seconds with code 0

@@ -7,12 +7,21 @@ warning[W0001 unused-variable]: 'acc' is never read
    = suggestion: mark it as unused on purpose: `_acc`
 15 ~    let _acc := 0
 
-warning: fuzzdict_4_7.Y (1 warning)
+warning[W0044 never-changed]: 'm8' is never changed
+  --> fuzzdict_4_7.Y:26:8
+   |
+26 |    let m8: dict[str, float] = {"c": -2.25, "world": -2.25}
+   |        ^^ only read
+   = help: a variable that is only read can be `let const m8 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const m8`
+26 ~    let const m8: dict[str, float] = {"c": -2.25, "world": -2.25}
+
+warning: fuzzdict_4_7.Y (2 warnings)
 has 3
-["d0", "zz105", "c67", "x1"] [3.0, 10000000000.0, 10000000000.0, 0.0]
-6 {"" : 1.5, "d0" : 3.0, "zz105" : 10000000000.0, "c67" : 10000000000.0, "x1" : 0.0}
-{"d" : 0.0, "" : 1.5, "d0" : 3.0, "zz105" : 10000000000.0, "c67" : 10000000000.0, "x1" : 0.0}
+["x1", "c67", "zz105", "d0"] [0.0, 10000000000.0, 10000000000.0, 3.0]
+6 {"x1" : 0.0, "c67" : 10000000000.0, "zz105" : 10000000000.0, "d0" : 3.0, "" : 1.5}
+{"x1" : 0.0, "c67" : 10000000000.0, "zz105" : 10000000000.0, "d0" : 3.0, "" : 1.5, "d" : 0.0}
 {"c" : -2.25, "world" : -2.25} 1.5
-{"d" : 0.0, "" : 1.5, "d0" : 3.0, "zz105" : 10000000000.0, "c67" : 10000000000.0, "x1" : 0.0}
+{"x1" : 0.0, "c67" : 10000000000.0, "zz105" : 10000000000.0, "d0" : 3.0, "" : 1.5, "d" : 0.0}
 Program finished successfully in X seconds with code 0
 rc=0

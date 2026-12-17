@@ -5,6 +5,7 @@
 #ifndef YLANG_OBJECTS_HPP
 #define YLANG_OBJECTS_HPP
 #include "bytes_kit.hpp"
+#include "ordtable.hpp"
 #include <charconv>
 #include <cstring>
 #include <algorithm>
@@ -36,6 +37,8 @@ struct ValueHash {
 struct ValueEqual {
 	bool operator()(const Value &a, const Value &b) const;
 };
+using ValueMap = OrdMap<Value, Value, ValueHash, ValueEqual>;
+using ValueSet = OrdSet<Value, ValueHash, ValueEqual>;
 struct Value {
 	ValueType type = ValueType::NOTYPE;
 	bool isConst = false;
@@ -112,9 +115,9 @@ struct Value {
 	static Value Range(double s, double e, double st, bool si, bool ei, bool f,
 		bool locked = false, bool isConst = false);
 	static Value Set();
-	static Value Set(const std::unordered_set<Value, ValueHash, ValueEqual> &elems, bool locked = false);
+	static Value Set(const ValueSet &elems, bool locked = false);
 	static Value Tuple(const std::vector<Value> &elems, bool locked = false);
-	static Value Dict(const std::unordered_map<Value, Value, ValueHash, ValueEqual> &m, bool locked = false);
+	static Value Dict(const ValueMap &m, bool locked = false);
 	static Value Paired(const std::vector<std::pair<Value, Value>> &p);
 	static Value Native(NativeFunc f);
 	static Value Overload(const Value &first);
@@ -323,10 +326,10 @@ struct RangeObject : HeapObject {
 // the k-th value of a range (k from 0): start + step * k computed fresh each time, so loops, list(range()), sum() and indexing agree (ruling 10, 2026-12-14)
 inline double rangeNth(const RangeObject *r, long long k) { return r->start + r->step * (double)(k + (r->startInclusive ? 0 : 1)); }
 struct SetObject : HeapObject {
-	std::unordered_set<Value, ValueHash, ValueEqual> elements;
+	ValueSet elements;
 	std::shared_ptr<TypeSpec> elemSpec; // set once bound to a typed name: writes must fit it
 	SetObject() : HeapObject(ValueType::SET) {}
-	SetObject(const std::unordered_set<Value, ValueHash, ValueEqual> &e,
+	SetObject(const ValueSet &e,
 		bool locked = false)
 		 : HeapObject(ValueType::SET, locked), elements(e) {}
 	~SetObject() { freeDeep(elements); }
@@ -341,7 +344,7 @@ struct TupleObject : HeapObject {
 	void breakCycles() override { auto t_ = std::move(elements); }
 };
 struct DictObject : HeapObject {
-	std::unordered_map<Value, Value, ValueHash, ValueEqual> items;
+	ValueMap items;
 	std::shared_ptr<TypeSpec> elemSpec; // set once bound to a typed name: writes must fit it
 	unsigned gen = 0;						  // bumped when a key is removed: references to the old entries stay dead
 	bool isModule = false;				  // what `import "f.ymm"` gives: `mod.f(...)` calls the member through the VM
@@ -349,7 +352,7 @@ struct DictObject : HeapObject {
 	void refreshModule(const Value &key); // (src/objects.cpp)
 	void refreshModuleAll();				  // printing a module shows current values
 	DictObject() : HeapObject(ValueType::DICT) {}
-	DictObject(const std::unordered_map<Value, Value, ValueHash, ValueEqual> &m,
+	DictObject(const ValueMap &m,
 		bool locked = false)
 		 : HeapObject(ValueType::DICT, locked), items(m) {}
 	~DictObject() { freeDeep(items); }
@@ -913,7 +916,7 @@ inline Value Value::Set() {
 	x.ref = std::make_shared<SetObject>();
 	return x;
 }
-inline Value Value::Set(const std::unordered_set<Value, ValueHash, ValueEqual> &elems, bool locked) {
+inline Value Value::Set(const ValueSet &elems, bool locked) {
 	Value x;
 	x.type = ValueType::SET;
 	x.ref = std::make_shared<SetObject>(elems, locked);
@@ -928,7 +931,7 @@ inline Value Value::Tuple(const std::vector<Value> &elems, bool locked) {
 	x.ref = std::make_shared<TupleObject>(constElems, locked);
 	return x;
 }
-inline Value Value::Dict(const std::unordered_map<Value, Value, ValueHash, ValueEqual> &m, bool locked) {
+inline Value Value::Dict(const ValueMap &m, bool locked) {
 	Value x;
 	x.type = ValueType::DICT;
 	x.ref = std::make_shared<DictObject>(m, locked);
@@ -1086,7 +1089,7 @@ struct VectorEqual {
 		return true;
 	}
 };
-static void setAdd(std::unordered_set<Value, ValueHash, ValueEqual> &elems, const Value &v);
+static void setAdd(ValueSet &elems, const Value &v);
 // how an object turns into text (its __display__, else __to_string__): installed by the Interpreter, which can run user code
 extern std::function<bool(const Value &, std::string &)> instanceTextHook;
 extern std::function<bool(const Value &, std::string &)> instanceInspectHook; // __inspect__, for repr()
@@ -1375,7 +1378,7 @@ struct FunctionObject : HeapObject {
 	vector<Value> captured; // closure: values taken when the function value was made; every call pushes them into the slots after the parameters
 	Chunk *chunk;
 	std::unordered_map<vector<Value>, Value, VectorHash, VectorEqual> cache;
-	std::unordered_map<Value, Value, ValueHash, ValueEqual> singleArgCache;
+	ValueMap singleArgCache;
 	FunctionObject(const vector<ParamSpec> &p, ValueType rt, vector<Expr *> dra,
 		bool rc, const vector<Stmt *> &b, std::shared_ptr<Env> c,
 		bool cached, Chunk *ch = nullptr, bool rr = false)
@@ -1396,7 +1399,7 @@ struct FunctionObject : HeapObject {
 		auto c_ = std::move(singleArgCache);
 	}
 };
-static void setAdd(std::unordered_set<Value, ValueHash, ValueEqual> &elems, const Value &v) {
+static void setAdd(ValueSet &elems, const Value &v) {
 	Value finalVal = deepCopy(v);
 	finalVal.isConst = true;
 	elems.insert(finalVal);

@@ -42,64 +42,8 @@ static std::string instanceText(const Value &v) {
 	return "<" + inst->klass->name + " instance>";
 }
 
-// Copying an unordered container must keep its iteration order (`$s` iterates like `s`). libstdc++'s copy constructor does; libc++'s inserts
-// the nodes one by one, which reverses them. So on libc++ rebuild with the same bucket count, inserted last to first (as deepCopy does).
-#ifdef _MSC_VER
-static const Value &msvcKey(const Value &v) { return v; } // a set element
-static const Value &msvcKey(const std::pair<const Value, Value> &kv) { return kv.first; }
-// MSVC's STL copy constructor and a plain re-insertion both reorder an unordered container. Its list keeps one run of nodes per
-// bucket; a new node lands at an end of its bucket's run, a new bucket's run at an end of the list. Which ends depends on the
-// version, so try the four ways to feed vals (src's elements, replaced or not, in src's order): bucket runs first to last or last to
-// first, each run forward or backward, and keep the first copy that iterates like src.
-template <class C, class V, class Ins> static C msvcRebuild(const C &src, const std::vector<V> &vals, Ins ins) {
-	if (src.size() != vals.size()) { // user code (a __clone__) changed src while vals were made: no order to keep
-		C out;
-		for (size_t i = vals.size(); i-- > 0;) ins(out, vals[i]);
-		return out;
-	}
-	std::vector<size_t> starts;
-	size_t idx = 0, prev = (size_t)-1;
-	for (auto it = src.begin(); it != src.end(); ++it, ++idx) {
-		size_t b = src.bucket(msvcKey(*it));
-		if (idx == 0 || b != prev) starts.push_back(idx);
-		prev = b;
-	}
-	starts.push_back(vals.size());
-	C out;
-	for (int combo = 0; combo < 4; combo++) {
-		out = C();
-		out.max_load_factor(src.max_load_factor());
-		out.rehash(src.bucket_count());
-		size_t groups = starts.size() - 1;
-		for (size_t gi = 0; gi < groups; gi++) {
-			size_t g = (combo & 1) ? groups - 1 - gi : gi;
-			size_t lo = starts[g], hi = starts[g + 1];
-			for (size_t k = 0; k < hi - lo; k++) ins(out, vals[(combo & 2) ? hi - 1 - k : lo + k]);
-		}
-		bool same = out.size() == src.size();
-		auto j = src.begin();
-		for (auto i = out.begin(); same && i != out.end(); ++i, ++j) same = src.key_eq()(msvcKey(*i), msvcKey(*j));
-		if (same) break;
-	}
-	return out;
-}
-#endif
-template <class C> static C sameOrderCopy(const C &src) {
-#if defined(_LIBCPP_VERSION)
-	C out;
-	out.max_load_factor(src.max_load_factor());
-	out.rehash(src.bucket_count());
-	std::vector<typename C::value_type> snap(src.begin(), src.end());
-	for (size_t i = snap.size(); i-- > 0;)
-		out.insert(snap[i]);
-	return out;
-#elif defined(_MSC_VER)
-	std::vector<typename C::value_type> vals(src.begin(), src.end());
-	return msvcRebuild(src, vals, [](C &o, const typename C::value_type &x) { o.insert(x); });
-#else
-	return src;
-#endif
-}
+// Copying a dict or set keeps its order: the table iterates in insertion order and its copy constructor keeps it.
+template <class C> static C sameOrderCopy(const C &src) { return src; }
 Value shallowCopy(const Value &v) {
 	switch (v.type) {
 	case ValueType::BYTES: return Value::Bytes(static_cast<BytesObject *>(v.ref.get())->data);
@@ -236,17 +180,12 @@ static Value deepCopyImpl(const Value &src, std::unordered_map<const HeapObject 
 	}
 	case ValueType::SET: {
 		auto *oldSet = static_cast<SetObject *>(v.ref.get());
-		std::unordered_set<Value, ValueHash, ValueEqual> copied;
-		std::vector<Value> snap(oldSet->elements.begin(), oldSet->elements.end());
-#ifdef _MSC_VER
-		for (Value &x : snap)
-			x = deepCopy(x);
-		copied = msvcRebuild(oldSet->elements, snap, [](std::unordered_set<Value, ValueHash, ValueEqual> &o, const Value &x) { o.insert(x); });
-#else
-		copied.rehash(oldSet->elements.bucket_count()); // same buckets, inserted last to first: the copy iterates like the original
-		for (size_t i = snap.size(); i-- > 0;)
-			copied.insert(deepCopy(snap[i]));
-#endif
+		ValueSet copied;
+		std::vector<Value> snap(oldSet->elements.begin(), oldSet->elements.end()); // a __clone__ may change the set
+		for (auto &x : snap) {
+			Value c = deepCopy(x);
+			copied.insert(c);
+		}
 		out = Value::Set({});
 		static_cast<SetObject *>(out.ref.get())->elements = std::move(copied);
 		break;
@@ -260,17 +199,8 @@ static Value deepCopyImpl(const Value &src, std::unordered_map<const HeapObject 
 		memo[oldDict] = out; // a dict holding itself copies to a cycle
 		auto *fresh = static_cast<DictObject *>(out.ref.get());
 		std::vector<std::pair<Value, Value>> snap(oldDict->items.begin(), oldDict->items.end());
-#ifdef _MSC_VER
-		for (auto &kv : snap) {
-			kv.first = deepCopy(kv.first);
-			kv.second = element(kv.second);
-		}
-		fresh->items = msvcRebuild(oldDict->items, snap, [](std::unordered_map<Value, Value, ValueHash, ValueEqual> &o, const std::pair<Value, Value> &kv) { o[kv.first] = kv.second; });
-#else
-		fresh->items.rehash(oldDict->items.bucket_count()); // same buckets, inserted last to first: the copy iterates like the original
-		for (size_t i = snap.size(); i-- > 0;)
-			fresh->items[deepCopy(snap[i].first)] = element(snap[i].second);
-#endif
+		for (auto &kv : snap)
+			fresh->items[deepCopy(kv.first)] = element(kv.second);
 		break;
 	}
 	case ValueType::VECTOR: {

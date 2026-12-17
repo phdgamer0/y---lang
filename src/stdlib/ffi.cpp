@@ -189,13 +189,13 @@ void Interpreter::registerFfi() {
 			cpp << "}\n\n";
 
 			cpp << "template<typename K, typename V> Value CppToValue(const std::unordered_map<K, V>& m) {\n";
-			cpp << "    std::unordered_map<Value, Value, ValueHash, ValueEqual> res;\n";
+			cpp << "    ValueMap res;\n";
 			cpp << "    for(const auto& [k, v] : m) res[CppToValue(k)] = CppToValue(v);\n";
 			cpp << "    return Value::Dict(res);\n";
 			cpp << "}\n\n";
 
 			cpp << "template<typename T> Value CppToValue(const std::unordered_set<T>& s) {\n";
-			cpp << "    std::unordered_set<Value, ValueHash, ValueEqual> res;\n";
+			cpp << "    ValueSet res;\n";
 			cpp << "    for(const auto& e : s) setAdd(res, CppToValue(e));\n";
 			cpp << "    return Value::Set(res);\n";
 			cpp << "}\n\n";
@@ -296,7 +296,7 @@ void Interpreter::registerFfi() {
 		}
 		if (expected == ValueType::SET && raw_result.type == ValueType::LIST) {
 			auto &elems = static_cast<ListObject *>(raw_result.ref.get())->elements;
-			std::unordered_set<Value, ValueHash, ValueEqual> s(elems.begin(), elems.end());
+			ValueSet s(elems.begin(), elems.end());
 			return Value::Set(s);
 		}
 		if (expected == ValueType::TUPLE && raw_result.type == ValueType::LIST) {

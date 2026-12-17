@@ -1,3 +1,57 @@
+warning[W0044 never-changed]: 'f' is never changed
+ --> fuzzn_3_10.Y:4:24
+  |
+4 | define function applyf(f: function[(int) -> int], x: int) -> int: { return f(x) }
+  |                        ^ only read
+  = help: write `const f` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const f`
+4 ~ define function applyf(const f: function[(int) -> int], x: int) -> int: { return f(x) }
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> fuzzn_3_10.Y:5:22
+  |
+5 | define function addk(a: int) -> int: { return a + gk }
+  |                      ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+5 ~ define function addk(const a: int) -> int: { return a + gk }
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> fuzzn_3_10.Y:6:20
+  |
+6 | define function sq(a: int) -> int: { return a * a }
+  |                    ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+6 ~ define function sq(const a: int) -> int: { return a * a }
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> fuzzn_3_10.Y:7:23
+  |
+7 | define function isodd(a: int) -> bool: { return a % 2 === 1 }
+  |                       ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+7 ~ define function isodd(const a: int) -> bool: { return a % 2 === 1 }
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> fuzzn_3_10.Y:8:23
+  |
+8 | define function numop(a: int | float, b: int | float) -> int | float: { return a - b }
+  |                       ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+8 ~ define function numop(const a: int | float, b: int | float) -> int | float: { return a - b }
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> fuzzn_3_10.Y:8:39
+  |
+8 | define function numop(a: int | float, b: int | float) -> int | float: { return a - b }
+  |                                       ^ only read
+  = help: write `const b` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const b`
+8 ~ define function numop(a: int | float, const b: int | float) -> int | float: { return a - b }
+
 warning[W0029 duplicate-key]: key "pear" appears twice in this literal
   --> fuzzn_3_10.Y:40:73
    |
@@ -33,6 +87,15 @@ warning[W0029 duplicate-key]: key "bb" appears twice in this literal
    |                                                              ^^^^
    = help: the later value replaces the earlier one; remove one of the two entries
 
+warning[W0044 never-changed]: 'x9' is never changed
+  --> fuzzn_3_10.Y:65:8
+   |
+65 |    for x9 in nl9 do: { try: { acc9 = acc9 + x9 * 2 } catch Error as e9 do: { println("E") } }
+   |        ^^ only read
+   = help: write `for const x9 in ...`
+   = suggestion: make it const: `for const`
+65 ~    for const x9 in nl9 do: { try: { acc9 = acc9 + x9 * 2 } catch Error as e9 do: { println("E") } }
+
 warning[W0001 unused-variable]: 'e9' is never read
   --> fuzzn_3_10.Y:65:69
    |
@@ -42,9 +105,9 @@ warning[W0001 unused-variable]: 'e9' is never read
    = suggestion: mark it as unused on purpose: `_e9`
 65 ~    for x9 in nl9 do: { try: { acc9 = acc9 + x9 * 2 } catch Error as _e9 do: { println("E") } }
 
-warning: fuzzn_3_10.Y (6 warnings)
-{"fig" : 3, "zed" : 3, "pear" : 4, "x y" : 3} {2 : -78, 1 : 1} {4, 3} {6, 3, 1}
-{"x y" : 3, "pear" : 4, "zed" : 3, "fig" : 3} {4 : "pear", 3 : "x y"} {2 : 4, 1 : 4}
+warning: fuzzn_3_10.Y (13 warnings)
+{"x y" : 3, "pear" : 4, "zed" : 3, "fig" : 3} {1 : 1, 2 : -78} {3, 4} {1, 3, 6}
+{"x y" : 3, "pear" : 4, "zed" : 3, "fig" : 3} {3 : "fig", 4 : "pear"} {1 : 4, 2 : 4}
 -17 3 -9 3 49 3
 <function> <function> <function addk> function
 1428571428
@@ -61,18 +124,18 @@ false
 -1000 false 1000000 1000.0 -0.0 1000|  -0.0
 137 11 1 11 49 3
 <function> <function> <function addk> function
-[("fig", 67), ("pear", 89), ("a", 47), ("zed", 14), ("bb", 14)] 5 ("fig", 67)
-fig 67
+[("pear", 89), ("fig", 67), ("a", 47), ("bb", 14), ("zed", 14)] 5 ("pear", 89)
 pear 89
+fig 67
 a 47
-zed 14
 bb 14
-[("a", 47), ("bb", 14), ("fig", 67), ("pear", 89), ("zed", 14)] [("bb", 14), ("zed", 14), ("a", 47), ("pear", 89), ("fig", 67)]
-[("x y", 48), ("bb", 44), ("pear", 62)] 3 ("x y", 48)
-x y 48
+zed 14
+[("a", 47), ("bb", 14), ("fig", 67), ("pear", 89), ("zed", 14)] [("zed", 14), ("bb", 14), ("a", 47), ("fig", 67), ("pear", 89)]
+[("bb", 44), ("x y", 48), ("pear", 62)] 3 ("bb", 44)
 bb 44
+x y 48
 pear 62
-[("bb", 44), ("pear", 62), ("x y", 48)] [("pear", 62), ("bb", 44), ("x y", 48)]
+[("bb", 44), ("pear", 62), ("x y", 48)] [("pear", 62), ("x y", 48), ("bb", 44)]
 false
 true
 true

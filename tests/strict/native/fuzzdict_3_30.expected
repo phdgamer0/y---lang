@@ -1,3 +1,31 @@
+warning[W0044 never-changed]: 'm5' is never changed
+  --> fuzzdict_3_30.Y:26:8
+   |
+26 |    let m5: dict[str, str] = {"zz": "", "d": "a"}
+   |        ^^ only read
+   = help: a variable that is only read can be `let const m5 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const m5`
+26 ~    let const m5: dict[str, str] = {"zz": "", "d": "a"}
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> fuzzdict_3_30.Y:34:8
+   |
+34 |    for k in d1 do: { acc += length(string(k)) }
+   |        ^ only read
+   = help: write `for const k in ...`
+   = suggestion: make it const: `for const`
+34 ~    for const k in d1 do: { acc += length(string(k)) }
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> fuzzdict_3_30.Y:44:8
+   |
+44 |    for k in d0 do: { acc += length(string(k)) }
+   |        ^ only read
+   = help: write `for const k in ...`
+   = suggestion: make it const: `for const`
+44 ~    for const k in d0 do: { acc += length(string(k)) }
+
+warning: fuzzdict_3_30.Y (3 warnings)
 None 
 [] []
 [] []
@@ -13,8 +41,8 @@ has 2
 0
 2
 KeyError: Cannot delete key x192: it is not in the dictionary
-{"e" : "q", "b" : "x y"}
-{"x1" : "", "key167" : "q"}
+{"b" : "x y", "e" : "q"}
+{"key167" : "q", "x1" : ""}
 {:}
 Program finished successfully in X seconds with code 0
 rc=0

@@ -53,7 +53,7 @@ void Interpreter::registerTimeModule() {
 			struct tm *t = std::localtime(&rawTime);
 			if (!t)
 				throw ValueError("Local() timestamp is out of range", l, c);
-			unordered_map<Value, Value, ValueHash, ValueEqual> parts;
+			ValueMap parts;
 			parts[Value::String("year")] = Value::Int(t->tm_year + 1900);
 			parts[Value::String("month")] = Value::Int(t->tm_mon + 1);
 			parts[Value::String("weekday")] = Value::Int(t->tm_wday);

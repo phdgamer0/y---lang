@@ -1,3 +1,22 @@
+warning[W0044 never-changed]: 'k' is never changed
+  --> fuzzdict_3_63.Y:17:8
+   |
+17 |    for k in d0 do: { acc += length(string(k)) }
+   |        ^ only read
+   = help: write `for const k in ...`
+   = suggestion: make it const: `for const`
+17 ~    for const k in d0 do: { acc += length(string(k)) }
+
+warning[W0044 never-changed]: 'm3' is never changed
+  --> fuzzdict_3_63.Y:24:8
+   |
+24 |    let m3: dict[int, int] = {0: 4611686018427387904, 6: 1}
+   |        ^^ only read
+   = help: a variable that is only read can be `let const m3 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const m3`
+24 ~    let const m3: dict[int, int] = {0: 4611686018427387904, 6: 1}
+
+warning: fuzzdict_3_63.Y (2 warnings)
 0
 KeyError: Key not found: 5 19 21
 [] []
@@ -6,10 +25,10 @@ KeyError: Key not found: 5 19 21
 {0 : 4611686018427387904, 6 : 1} None
 None 1099511627776
 KeyError: Cannot delete key 17: it is not in the dictionary
-[319429, 11, 10] [1099511627776, -1, -1]
+[10, 11, 319429] [-1, -1, 1099511627776]
 KeyError: Key not found: 12
 0
-{319429 : 1099511627776, 11 : 1048575, 10 : -1}
+{10 : -1, 11 : 1048575, 319429 : 1099511627776}
 {:}
 Program finished successfully in X seconds with code 0
 rc=0

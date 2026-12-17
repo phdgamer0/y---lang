@@ -21,6 +21,6 @@ w2 append ok
 m1 value ok
 m2 value ConstError
 m2 put ok
-{"x" : [1, 2]} {"y" : [3], "x" : [1]}
+{"x" : [1, 2]} {"x" : [1], "y" : [3]}
 Program finished successfully in X seconds with code 0
 rc=0

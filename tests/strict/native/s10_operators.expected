@@ -1,9 +1,198 @@
+warning[W0044 never-changed]: 'a' is never changed
+ --> s10_operators.Y:2:22
+  |
+2 | define function pick(a: int, f: float) -> int | float: {
+  |                      ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+2 ~ define function pick(const a: int, f: float) -> int | float: {
+
+warning[W0044 never-changed]: 'f' is never changed
+ --> s10_operators.Y:2:30
+  |
+2 | define function pick(a: int, f: float) -> int | float: {
+  |                              ^ only read
+  = help: write `const f` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const f`
+2 ~ define function pick(a: int, const f: float) -> int | float: {
+
+warning[W0044 never-changed]: 't' is never changed
+ --> s10_operators.Y:6:8
+  |
+6 |    let t: tuple[int, str] = (1, "a")
+  |        ^ only read
+  = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const t`
+6 ~    let const t: tuple[int, str] = (1, "a")
+
+warning[W0044 never-changed]: 't2' is never changed
+ --> s10_operators.Y:7:8
+  |
+7 |    let t2 := t + (2.5,)
+  |        ^^ only read
+  = help: a variable that is only read can be `let const t2 = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const t2`
+7 ~    let const t2 := t + (2.5,)
+
+warning[W0044 never-changed]: 't3' is never changed
+ --> s10_operators.Y:8:8
+  |
+8 |    let t3 := (1,) + (2, 3) + ("x",)
+  |        ^^ only read
+  = help: a variable that is only read can be `let const t3 = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const t3`
+8 ~    let const t3 := (1,) + (2, 3) + ("x",)
+
+warning[W0044 never-changed]: 'a' is never changed
+  --> s10_operators.Y:10:8
+   |
+10 |    let a: set[int] = {1, 2, 3, 40, 50}
+   |        ^ only read
+   = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const a`
+10 ~    let const a: set[int] = {1, 2, 3, 40, 50}
+
+warning[W0044 never-changed]: 'b' is never changed
+  --> s10_operators.Y:11:8
+   |
+11 |    let b: set[int] = {3, 40, 7}
+   |        ^ only read
+   = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const b`
+11 ~    let const b: set[int] = {3, 40, 7}
+
+warning[W0044 never-changed]: 's1' is never changed
+  --> s10_operators.Y:14:8
+   |
+14 |    let s1: set[str] = {"p", "q", "r"}
+   |        ^^ only read
+   = help: a variable that is only read can be `let const s1 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const s1`
+14 ~    let const s1: set[str] = {"p", "q", "r"}
+
+warning[W0044 never-changed]: 's2' is never changed
+  --> s10_operators.Y:15:8
+   |
+15 |    let s2: set[str] = {"q", "zz"}
+   |        ^^ only read
+   = help: a variable that is only read can be `let const s2 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const s2`
+15 ~    let const s2: set[str] = {"q", "zz"}
+
+warning[W0044 never-changed]: 'xs' is never changed
+  --> s10_operators.Y:17:8
+   |
+17 |    let xs: list[int] = [1, 2]
+   |        ^^ only read
+   = help: a variable that is only read can be `let const xs = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const xs`
+17 ~    let const xs: list[int] = [1, 2]
+
 warning[W0005 self-comparison]: 'xs' is compared with itself
   --> s10_operators.Y:18:75
    |
 18 |    println(xs < [1, 2, 3], xs > [1, 2, 3], xs <= [1, 2], xs >= [1, 3], xs < xs)
    |                                                                           ^
    = help: the result never depends on the value; compare it with something else
+
+warning[W0044 never-changed]: 'fs' is never changed
+  --> s10_operators.Y:19:8
+   |
+19 |    let fs: list[float] = [1.5, 2.5]
+   |        ^^ only read
+   = help: a variable that is only read can be `let const fs = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const fs`
+19 ~    let const fs: list[float] = [1.5, 2.5]
+
+warning[W0044 never-changed]: 'bs' is never changed
+  --> s10_operators.Y:21:8
+   |
+21 |    let bs: list[bool] = [true, false]
+   |        ^^ only read
+   = help: a variable that is only read can be `let const bs = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const bs`
+21 ~    let const bs: list[bool] = [true, false]
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> s10_operators.Y:23:8
+   |
+23 |    let n: int = 7
+   |        ^ only read
+   = help: a variable that is only read can be `let const n = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const n`
+23 ~    let const n: int = 7
+
+warning[W0044 never-changed]: 'm' is never changed
+  --> s10_operators.Y:24:8
+   |
+24 |    let m: int = 0
+   |        ^ only read
+   = help: a variable that is only read can be `let const m = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const m`
+24 ~    let const m: int = 0
+
+warning[W0044 never-changed]: 'f' is never changed
+  --> s10_operators.Y:25:8
+   |
+25 |    let f: float = 2.5
+   |        ^ only read
+   = help: a variable that is only read can be `let const f = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const f`
+25 ~    let const f: float = 2.5
+
+warning[W0044 never-changed]: 'z' is never changed
+  --> s10_operators.Y:26:8
+   |
+26 |    let z: float = 0.0
+   |        ^ only read
+   = help: a variable that is only read can be `let const z = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const z`
+26 ~    let const z: float = 0.0
+
+warning[W0044 never-changed]: 'c1' is never changed
+  --> s10_operators.Y:27:8
+   |
+27 |    let c1: int | float = n and f
+   |        ^^ only read
+   = help: a variable that is only read can be `let const c1 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const c1`
+27 ~    let const c1: int | float = n and f
+
+warning[W0044 never-changed]: 'c2' is never changed
+  --> s10_operators.Y:28:8
+   |
+28 |    let c2: int | float = m and f
+   |        ^^ only read
+   = help: a variable that is only read can be `let const c2 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const c2`
+28 ~    let const c2: int | float = m and f
+
+warning[W0044 never-changed]: 'c3' is never changed
+  --> s10_operators.Y:29:8
+   |
+29 |    let c3: int | float = n or f
+   |        ^^ only read
+   = help: a variable that is only read can be `let const c3 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const c3`
+29 ~    let const c3: int | float = n or f
+
+warning[W0044 never-changed]: 'c4' is never changed
+  --> s10_operators.Y:30:8
+   |
+30 |    let c4: int | float = m or z
+   |        ^^ only read
+   = help: a variable that is only read can be `let const c4 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const c4`
+30 ~    let const c4: int | float = m or z
+
+warning[W0044 never-changed]: 'w' is never changed
+  --> s10_operators.Y:34:8
+   |
+34 |    let w: str = "x" & ""
+   |        ^ only read
+   = help: a variable that is only read can be `let const w = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const w`
+34 ~    let const w: str = "x" & ""
 
 warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
   --> s10_operators.Y:35:14
@@ -14,11 +203,11 @@ warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
    = suggestion: compare the values with `===`
 35 ~    println(w === "", z or 3.5)
 
-warning: s10_operators.Y (2 warnings)
+warning: s10_operators.Y (23 warnings)
 (1, "a", 2.5) (1, 2, 3, "x") (1, "a", 2.5, 1, 2, 3, "x")
-{50, 1, 2} {7} {7, 2, 3, 1, 40, 50} {7, 2, 3, 1, 40, 50} {40, 3} {7, 50, 1, 2}
+{1, 2, 50} {7} {1, 2, 3, 40, 50, 7} {1, 2, 3, 40, 50, 7} {3, 40} {1, 2, 50, 7}
 false false false false true true true false
-{"r", "p"} {"zz", "p", "q", "r"} {"zz", "r", "p"} {"q"}
+{"p", "r"} {"p", "q", "r", "zz"} {"p", "r", "zz"} {"q"}
 true false true false false
 true true true
 true true
