@@ -122,7 +122,7 @@ book/ch14/proj_old/main7.ymm	dynamic-by-purpose	the original ends with NameError
 book/ch05/p6/c27.ymm	dynamic-by-purpose	deliberate type error through a reference: `r = @x; r = 2**70` raises TypeError on the VM (x is int)
 book/ch05/p6/c28.ymm	dynamic-by-purpose	deliberate type error through a reference: `r = @x; r = None` raises TypeError on the VM (x is int)
 book/ch08/nodefault.ymm	dynamic-by-purpose	deliberate missing-return demo: the original does not compile (E0008 SyntaxError, `-> list` can reach its end without returning a value)
-book/ch05/a02.ymm	dynamic-by-purpose	owner ruling 2026-12-16: a member on a union (inner.append on int | list[int]) needs explicit narrowing (`x is list[int]` / `x as list[int]`), never implicit; the untyped original relies on it
+book/ch05/a02.ymm	dynamic-by-purpose	owner ruling 2026-12-16: a member on a union (inner.append on int | list[int]) needs explicit narrowing (`if x is list:` / `if x is list as v:`), never implicit; the untyped original relies on it
 book/ch05/p10.ymm	dynamic-by-purpose	owner ruling 2026-12-16: .append() on a union int | list[int] needs explicit narrowing, never implicit
 book/ch05/z03.ymm	dynamic-by-purpose	owner ruling 2026-12-16: .append() on a union int | list[int] (dict values) needs explicit narrowing, never implicit
 book/ch06/l06_typed_copies.ymm	dynamic-by-purpose	owner ruling 2026-12-16: a str put into a list[int] is an error; the program appends str to a list[int] on purpose

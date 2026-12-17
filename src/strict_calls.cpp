@@ -882,8 +882,10 @@ TypeP StrictTc::methodCall(MethodCallExpr *m, TypeP expected) {
 			TypeP alt = ot->args.empty() ? ot : ot->args[0];
 			for (auto *a : ot->args)
 				if (a->k == TK::List || a->k == TK::Set || a->k == TK::Dict || a->k == TK::Class) { alt = a; break; }
-			err("no-such-member", "'." + m->method + "()' on a value of the union type " + ot->str() + ": the alternatives have different methods; narrow it first: `if x is " + alt->str() + ": { ... }` or `x as " + alt->str() + "`", m->line, m->col, m->method, ot->str())
-				.helps.push_back("narrow the value first: `if x is " + alt->str() + ": { ... }` or `x as " + alt->str() + "`");
+			std::string kind = alt->str().substr(0, alt->str().find('[')); // `is` takes the bare kind: `is list`, not `is list[int]`
+			std::string how = "`if x is " + kind + ": { ... }` or `if x is " + kind + " as v: { ... }`";
+			err("no-such-member", "'." + m->method + "()' on a value of the union type " + ot->str() + ": the alternatives have different methods; narrow it first: " + how, m->line, m->col, m->method, ot->str())
+				.helps.push_back("narrow the value first: " + how);
 		}
 		return tInvalid();
 	}
