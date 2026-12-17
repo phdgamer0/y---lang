@@ -156,12 +156,12 @@ struct PendGuard { // declared first in a function: it dies after the locals, so
 	~PendGuard() noexcept(false) { if (__builtin_expect(g_pend, 0) && std::uncaught_exceptions() == u) pend_raise(); }
 };
 long long err_code(const char *type); // the default code of a built-in error type
-[[noreturn]] void raise_recursion();
-[[noreturn]] void raise_index(int line, int col);			// "List index out of range"
-[[noreturn]] void raise_zero_div(int line, int col);			// "Division by zero"
-[[noreturn]] void raise_zero_mod(int line, int col);			// "Modulo by zero"
-[[noreturn]] void raise_str_index(const char *msg, int line, int col);
-[[noreturn]] void raise_assert(const std::string &msg, bool hasMsg, int line, int col);
+[[noreturn]] __attribute__((cold)) void raise_recursion();
+[[noreturn]] __attribute__((cold)) void raise_index(int line, int col);			// "List index out of range"
+[[noreturn]] __attribute__((cold)) void raise_zero_div(int line, int col);			// "Division by zero"
+[[noreturn]] __attribute__((cold)) void raise_zero_mod(int line, int col);			// "Modulo by zero"
+[[noreturn]] __attribute__((cold)) void raise_str_index(const char *msg, int line, int col);
+[[noreturn]] __attribute__((cold)) void raise_assert(const std::string &msg, bool hasMsg, int line, int col);
 int run_main(const char *script, void (*body)());
 // S23: the words of the command line. The VM runs `ymm script words...`: `main(*args)` gets the script name and the words, `main(args)` one list of the words
 inline int g_argc = 1;
@@ -241,7 +241,7 @@ struct IT {
 inline void drop(I x) { if (x.b) big_free(x.b); } // evaluated and thrown away
 // where an int is stored: decides the TypeError text
 enum Sink { S_LOCKED, S_TYPED, S_PARAM, S_RETURN, S_ELEM, S_INDEX, S_RANGE, S_FIELD, S_OTYPED, S_OPARAM, S_ORETURN, S_OFIELD, S_DVALS, S_DVALI, S_LOCKREF, S_SKIP }; // S_DVAL*: a value stored in a dict with str / int keys; S_O*: the target is `int | None`
-[[noreturn]] void raise_big(Big *box, int sink, const char *name, int line, int col);
+[[noreturn]] __attribute__((cold)) void raise_big(Big *box, int sink, const char *name, int line, int col);
 [[noreturn]] __attribute__((cold)) void ovf_bin(int op, i64 a, i64 b, int sink, const char *name, int line, int col); // `a op b` overflowed 64 bits into a typed int: the VM's TypeError
 // an inferred (`:=`) int variable that holds an I: the VM refuses a BigInt only while the variable holds a small int
 inline void assign_locked(I &var, I nv, int line, int col) {
@@ -545,7 +545,7 @@ template <class V, class K> inline DRef<V> dref_new(const LG<V> &c, const K &k, 
 template <class T> inline T &at(std::vector<T> &v, i64 i, int line, int col) { return v[at_idx(i, v.size(), line, col)]; }
 template <class T> inline const T &at(const std::vector<T> &v, i64 i, int line, int col) { return v[at_idx(i, v.size(), line, col)]; }
 template <class T> inline T &at(std::vector<T> &v, I i, int line, int col) { return v[at_idx_big(i, v.size(), line, col)]; }
-[[noreturn]] void raise_index_w(int line, int col); // "List assignment index out of range"
+[[noreturn]] __attribute__((cold)) void raise_index_w(int line, int col); // "List assignment index out of range"
 inline void str_set(std::string &s, i64 i, const std::string &c, int line, int col) { // `s[i] = c`: a negative index counts from the end, c is one byte
 	if (i < 0) i += (i64)s.size();
 	if (i < 0 || i >= (i64)s.size()) raise("IndexError", "String assignment index out of range", line, col);
@@ -616,7 +616,12 @@ inline i64 range_count(i64 a, i64 b, i64 s, bool inclusive) { // the number of v
 	if (s > 0) return b < a || (!inclusive && b == a) ? 0 : inclusive ? (b - a) / s + 1 : (b - a + s - 1) / s;
 	return b > a || (!inclusive && b == a) ? 0 : inclusive ? (a - b) / (-s) + 1 : (a - b + (-s) - 1) / (-s);
 }
-void range_check(i64 a, i64 b, i64 s, int line, int col, bool call = false); // call: from range(...), not from a..b
+[[noreturn]] __attribute__((cold)) void range_fail(i64 a, i64 b, i64 s, int line, int col, bool call);
+// call: from range(...), not from a..b. Inline (A15): with literal bounds the test is folded away; otherwise it is a few compares
+inline void range_check(i64 a, i64 b, i64 s, int line, int col, bool call = false) {
+	const unsigned long long lim = 1ull << 53, w = 2 * lim;
+	if (__builtin_expect((unsigned long long)a + lim > w || (unsigned long long)b + lim > w || (unsigned long long)s + lim > w || s == 0, 0)) range_fail(a, b, s, line, col, call);
+}
 std::vector<i64> range_list(I a, I b, I s, bool inclusive, int line, int col, bool call = false); // call: from range(...) (its own step message)
 
 

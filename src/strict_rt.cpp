@@ -508,10 +508,11 @@ std::vector<long long> slice_idx(size_t n, bool ha, I a, bool hb, I b, bool hc, 
 }
 int str_cmp(const std::string &a, const std::string &b) { return a < b ? -1 : (a == b ? 0 : 1); }
 bool str_has(const std::string &needle, const std::string &s) { return s.find(needle) != std::string::npos; }
-void range_check(i64 a, i64 b, i64 s, int line, int col, bool call) {
+void range_fail(i64 a, i64 b, i64 s, int line, int col, bool call) {
 	const i64 lim = (i64)1 << 53;
 	if (a > lim || a < -lim || b > lim || b < -lim || s > lim || s < -lim) raise("OverflowError", "range bound is too large (limit 2**53)", line, col);
 	if (s == 0) raise("ValueError", call ? "range() step must not be zero" : "range step must not be zero", line, col);
+	raise("InternalError", "range_fail: nothing to report", line, col);
 }
 
 // list(a..b..s): the VM makes the range value (bounds checked), then converts it (more than a million steps is a MemoryError)
