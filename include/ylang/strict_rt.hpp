@@ -438,6 +438,18 @@ inline void out_sp() { out(" ", 1); }
 std::string str_mul(const std::string &s, I n);
 inline std::string str_cat(const std::string &a, const std::string &b) { return a + b; }
 std::string str_at(const std::string &s, I i, int line, int col);
+// the one byte `s[i]` is (a negative index counts from the end), the VM's errors when it is out of range (A13)
+inline char str_ch(const std::string &s, I i, int line, int col) {
+	if (__builtin_expect(i.b == nullptr, 1)) {
+		i64 k = i.v;
+		if (k < 0) k += (i64)s.size();
+		if (__builtin_expect((unsigned long long)k < s.size(), 1)) return s[(size_t)k];
+	}
+	return str_at(s, i, line, col)[0]; // raises
+}
+// `a + "lit"` and `"lit" + b` with one allocation (A12)
+inline std::string cat(const std::string &a, const char *p, size_t n) { std::string r; r.reserve(a.size() + n); r.append(a); r.append(p, n); return r; }
+inline std::string cat(const char *p, size_t n, const std::string &b) { std::string r; r.reserve(n + b.size()); r.append(p, n); r.append(b); return r; }
 std::string str_slice(const std::string &s, I start, I end, bool inclusive, I step, int line, int col); // s[start..end..step] as the VM's range index
 bool slice_bounds(I a, I b, bool inclusive, I c, size_t n, long long &lo, long long &hi, long long &step, int line, int col);
 template <class T> inline std::vector<T> list_slice(const std::vector<T> &v, I a, I b, bool inclusive, I c, int line, int col) { // elements are copied (shared cells stay shared)

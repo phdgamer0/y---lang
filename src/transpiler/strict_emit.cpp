@@ -290,6 +290,27 @@ std::string quote(const std::string &s) {
 	return r + "\"";
 }
 std::string strLit(const std::string &s) { return "std::string(" + quote(s) + ", " + std::to_string(s.size()) + ")"; }
+// c is exactly one strLit(...): its quoted text (with the quotes) and its length; false for any other expression text (A12, A13)
+bool asStrLit(const std::string &c, std::string &q, size_t &n) {
+	static const char pre[] = "std::string(\"";
+	if (c.compare(0, sizeof pre - 1, pre) != 0) return false;
+	size_t i = sizeof pre - 1;
+	while (i < c.size() && c[i] != '"') i += c[i] == '\\' ? 2 : 1;
+	if (i >= c.size()) return false;
+	q = c.substr(sizeof pre - 2, i + 1 - (sizeof pre - 2));
+	std::string rest = c.substr(i + 1);
+	if (rest.size() < 4 || rest.compare(0, 2, ", ") != 0 || rest.back() != ')') return false;
+	std::string d = rest.substr(2, rest.size() - 3);
+	if (d.empty() || d.find_first_not_of("0123456789") != std::string::npos) return false;
+	n = std::stoul(d);
+	return true;
+}
+// `place += text` where a literal text is appended without a temporary string
+std::string strAppend(const std::string &place, const std::string &text) {
+	std::string q; size_t n;
+	if (asStrLit(text, q, n)) return place + ".append(" + q + ", " + std::to_string(n) + ")";
+	return place + " += " + text;
+}
 
 
 // the value the VM compiler folds a literal-only expression to (nullopt: not literal-only, or the fold raises: the VM then computes it at run time)
@@ -4955,7 +4976,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		if (a->op == TokenType::ASSIGN) return store(convE(a->value, k, sk, vi->ty));
 		if (k == K::S && !vi->boxed && a->op == TokenType::PLUS_EQ && !(vi->global && effectful(a->value))) {
 			Em rhs = ex(a->value); // in place: `s = s + x` would copy the whole string every time
-			return vi->cpp + " += " + fmtAny(rhs, a->line, a->col);
+			return strAppend(vi->cpp, fmtAny(rhs, a->line, a->col));
 		}
 		Em cur2{place, k, false, vi->ty};
 		Em res = compound(a, cur2);
@@ -5107,7 +5128,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			std::string place = guardObj(g->object, a->op == TokenType::ASSIGN ? 's' : 'g', g->name, a->line, a->col) + "->f_" + g->name;
 			Sink sk{"ys::S_FIELD", g->name, a->line, a->col};
 			if (a->op == TokenType::ASSIGN) out += I + place + " = " + convE(a->value, fk, sk, tg->sty) + ";\n";
-			else if (fk == K::S && a->op == TokenType::PLUS_EQ) out += I + place + " += " + fmtAny(ex(a->value), a->line, a->col) + ";\n";
+			else if (fk == K::S && a->op == TokenType::PLUS_EQ) out += I + strAppend(place, fmtAny(ex(a->value), a->line, a->col)) + ";\n";
 			else {
 				Em cur2{place, fk, false, tg->sty};
 				Em res = compound(a, cur2);
@@ -5533,7 +5554,9 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 	std::string fmtAny(const Em &v, int line, int col) {
 		switch (v.k) {
 		case K::S: return v.c;
-		case K::I: return "ys::fmt_i(" + v.c + ")";
+		case K::I:
+			if (ftOk(v)) return ftUse({&v}, [&](const std::vector<std::string> &f) { return "ys::fmt_i(" + f[0] + ")"; }, [&](const std::vector<std::string> &g) { return "ys::fmt_i(" + g[0] + ")"; });
+			return "ys::fmt_i(" + v.c + ")";
 		case K::F: return "ys::fmt_f(" + v.c + ")";
 		case K::B: return "ys::fmt_b(" + v.c + ")";
 		case K::FX: return "ys::fx::fmt<" + cppT(v.ty) + ">(" + v.c + ")";
@@ -6967,7 +6990,12 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 	switch (op) {
 	case TokenType::PLUS:
 		if (L.k == K::S || R.k == K::S) {
-			if (L.k == K::S && R.k == K::S) return Em{seq(L.c, "std::string", R.c, "std::string", [&](std::string a, std::string c) { return a + " + " + c; }), K::S};
+			if (L.k == K::S && R.k == K::S) {
+				std::string q; size_t n;
+				if (asStrLit(R.c, q, n)) return Em{"ys::cat(" + L.c + ", " + q + ", " + std::to_string(n) + ")", K::S}; // one allocation, no temporary for the literal
+				if (asStrLit(L.c, q, n)) return Em{"ys::cat(" + q + ", " + std::to_string(n) + ", " + R.c + ")", K::S};
+				return Em{seq(L.c, "std::string", R.c, "std::string", [&](std::string a, std::string c) { return a + " + " + c; }), K::S};
+			}
 			std::string a = fmtAny(L, line, col), c = fmtAny(R, line, col);
 			if (!order) return Em{"(" + a + " + " + c + ")", K::S};
 			std::string t1 = tmp(), t2 = tmp();
@@ -7114,6 +7142,19 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 				return Em{seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string c) { return std::string(neq ? "(!ys::feq(" : "(ys::feq(") + a + ", " + c + "))"; }), K::B};
 			if (L.k != R.k) // different static types are never identical (`5 === 5.0` is false)
 			return Em{"({ " + dropOf(L) + "; " + dropOf(R) + "; " + (neq ? "true" : "false") + "; })", K::B};
+		if (L.k == K::S && R.k == K::S) { // `s[i] === "a"`: a bounds check and a byte compare (A13)
+			auto chCmp = [&](const Em &x, const Em &lit, std::string &res) {
+				std::string q; size_t n;
+				static const char at[] = "ys::str_at(";
+				if (x.c.compare(0, sizeof at - 1, at) != 0 || !asStrLit(lit.c, q, n) || n != 1) return false;
+				std::string ch = q.substr(1, q.size() - 2);
+				if (ch == "'") ch = "\\'";
+				res = std::string(neq ? "(" : "(") + "ys::str_ch(" + x.c.substr(sizeof at - 1) + (neq ? " != '" : " == '") + ch + "')";
+				return true;
+			};
+			std::string res;
+			if (chCmp(L, R, res) || chCmp(R, L, res)) return Em{res, K::B};
+		}
 		return Em{seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string c) {
 			if (L.k == K::I && (L.big || R.big)) {
 				Em la{a, L.k, L.big}, ra{c, R.k, R.big};

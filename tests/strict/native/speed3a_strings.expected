@@ -1,0 +1,146 @@
+warning[W0024 unused-parameter]: parameter 'c' is never read
+ --> speed3a_strings.Y:9:31
+  |
+9 | define function count(s: str, c: str) -> int: {
+  |                               ^
+  = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0044 never-changed]: 's' is never changed
+ --> speed3a_strings.Y:9:23
+  |
+9 | define function count(s: str, c: str) -> int: {
+  |                       ^ only read
+  = help: write `const s` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const s`
+9 ~ define function count(const s: str, c: str) -> int: {
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> speed3a_strings.Y:11:8
+   |
+11 |    for i in range(length(s)) do: { if s[i] === "a": { n += 1 } }
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+11 ~    for const i in range(length(s)) do: { if s[i] === "a": { n += 1 } }
+
+warning[W0044 never-changed]: 's' is never changed
+  --> speed3a_strings.Y:14:23
+   |
+14 | define function probe(s: str, i: int) -> None: {
+   |                       ^ only read
+   = help: write `const s` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const s`
+14 ~ define function probe(const s: str, i: int) -> None: {
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> speed3a_strings.Y:14:31
+   |
+14 | define function probe(s: str, i: int) -> None: {
+   |                               ^ only read
+   = help: write `const i` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const i`
+14 ~ define function probe(s: str, const i: int) -> None: {
+
+warning[W0044 never-changed]: 'u' is never changed
+  --> speed3a_strings.Y:32:8
+   |
+32 |    let u: str = t + "!" + "?"
+   |        ^ only read
+   = help: a variable that is only read can be `let const u = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const u`
+32 ~    let const u: str = t + "!" + "?"
+
+warning[W0044 never-changed]: 'v' is never changed
+  --> speed3a_strings.Y:33:8
+   |
+33 |    let v: str = "<" + u + ">"
+   |        ^ only read
+   = help: a variable that is only read can be `let const v = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const v`
+33 ~    let const v: str = "<" + u + ">"
+
+warning[W0044 never-changed]: 'w' is never changed
+  --> speed3a_strings.Y:34:8
+   |
+34 |    let w: str = "" + t
+   |        ^ only read
+   = help: a variable that is only read can be `let const w = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const w`
+34 ~    let const w: str = "" + t
+
+warning[W0044 never-changed]: 'z' is never changed
+  --> speed3a_strings.Y:35:8
+   |
+35 |    let z: str = t + ""
+   |        ^ only read
+   = help: a variable that is only read can be `let const z = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const z`
+35 ~    let const z: str = t + ""
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> speed3a_strings.Y:38:8
+   |
+38 |    for i in 0..5 do: {
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+38 ~    for const i in 0..5 do: {
+
+warning[W0044 never-changed]: 'b' is never changed
+  --> speed3a_strings.Y:43:8
+   |
+43 |    let b: int = 9223372036854775807
+   |        ^ only read
+   = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const b`
+43 ~    let const b: int = 9223372036854775807
+
+warning: speed3a_strings.Y (11 warnings)
+-16 false false true true false false false false false false false false false
+-15 false false true false true false false false false false false false false
+-14 false false true false false true false false false false false false false
+-13 false false true false false false true false false false false false false
+-12 false false true false false false false true false false false false false
+-11 false false true false false false false false true false false false false
+-10 false false true false false false false false false true false false false
+-9 false false true false false false false false false false false false false
+-8 false false true false false false false false false false false false false
+-7 false false true false false false false false false false false false false
+-6 false false true false false false false false false false false false false
+-5 false false true false false false false false false false false false false
+-4 false false true false false false false false false false false false false
+-3 false false true false false false false false false false false false false
+-2 false false true false false false false false false false false false false
+-1 false false true false false false false false false false false false false
+0 true true false false false false false false false false false false false
+1 true true false false false false false false false false false false false
+2 false false true true false false false false false false false false false
+3 false false true false true false false false false false false false false
+4 false false true false false true false false false false false false false
+5 false false true false false false true false false false false false false
+6 false false true false false false false true false false false false false
+7 false false true false false false false false true false false false false
+8 false false true false false false false false false true false false false
+9 false false true false false false false false false false false false false
+10 false false true false false false false false false false false false false
+11 false false true false false false false false false false false false false
+12 false false true false false false false false false false false false false
+13 false false true false false false false false false false false false false
+14 false false true false false false false false false false false false false
+15 false false true false false false false false false false false false false
+3 0 3
+abé
+q"r\s' 11
+abé
+q"r\s'!? <abé
+q"r\s'!?> true true 15
+abé
+q"r\s'n0|n3|n6|n9|n12| 10
+v=9223372036854775807,9223372036854775808,-9223372036854775808,85070591730234615847396907784232501249
+ab
+ab
+ 6
+["azz", "b"] azz-b
+9000 z z true true
+Program finished successfully in X seconds with code 0
+rc=0
