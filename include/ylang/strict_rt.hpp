@@ -277,6 +277,21 @@ inline I mul(I a, I b) {
 	if (__builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) == 0 && !__builtin_mul_overflow(a.v, b.v, &r), 1)) return I{r, nullptr};
 	return slow_bin(MUL, a, b, 0, 0);
 }
+// native-int fast path of an int expression of native operands (docs/longtail.md, native speed 2): the result in 64 bits; `o` is set when the exact result is not one
+// (an overflow, a zero or -1 divisor), and the caller then evaluates the expression with the generic I operators instead
+inline i64 addo(i64 a, i64 b, bool &o) { i64 r; if (__builtin_expect(__builtin_add_overflow(a, b, &r), 0)) o = true; return r; }
+inline i64 subo(i64 a, i64 b, bool &o) { i64 r; if (__builtin_expect(__builtin_sub_overflow(a, b, &r), 0)) o = true; return r; }
+inline i64 mulo(i64 a, i64 b, bool &o) { i64 r; if (__builtin_expect(__builtin_mul_overflow(a, b, &r), 0)) o = true; return r; }
+inline i64 modo(i64 a, i64 b, bool &o) {
+	if (__builtin_expect(b == 0 || b == -1, 0)) { o = true; return 0; }
+	i64 r = a % b;
+	return (r != 0 && ((r ^ b) < 0)) ? r + b : r;
+}
+inline i64 fdivo(i64 a, i64 b, bool &o) {
+	if (__builtin_expect(b == 0 || b == -1, 0)) { o = true; return 0; }
+	i64 q = a / b, r = a - q * b;
+	return (r != 0 && ((r ^ b) < 0)) ? q - 1 : q;
+}
 inline I neg(I a) {
 	if (__builtin_expect(a.b == nullptr && a.v != INT64_MIN, 1)) return I{-a.v, nullptr};
 	return slow_neg(a);
@@ -415,8 +430,10 @@ inline bool truthy(I a) { return itruthy(a); }
 
 // ---------------------------------------------------------------------------------------------------- lists
 inline size_t at_idx(i64 i, size_t n, int line, int col) { // list index (negative counts from the end)
-	if (__builtin_expect(i < 0, 0)) i += (i64)n;
-	if (__builtin_expect((uint64_t)i >= (uint64_t)n, 0)) raise_index(line, col);
+	if (__builtin_expect((uint64_t)i >= (uint64_t)n, 0)) { // the one compare of an index in range; a negative index counts from the end
+		if (i < 0) i += (i64)n;
+		if ((uint64_t)i >= (uint64_t)n) raise_index(line, col);
+	}
 	return (size_t)i;
 }
 size_t at_idx_big(I i, size_t n, int line, int col);
@@ -510,8 +527,10 @@ inline std::string fmt_vi(std::vector<I> &v) {
 	return r + "]";
 }
 template <class T> inline T &at_w(std::vector<T> &v, i64 i, int line, int col) {
-	if (__builtin_expect(i < 0, 0)) i += (i64)v.size();
-	if (__builtin_expect((uint64_t)i >= (uint64_t)v.size(), 0)) raise_index_w(line, col);
+	if (__builtin_expect((uint64_t)i >= (uint64_t)v.size(), 0)) {
+		if (i < 0) i += (i64)v.size();
+		if ((uint64_t)i >= (uint64_t)v.size()) raise_index_w(line, col);
+	}
 	return v[(size_t)i];
 }
 template <class T> inline T &at_w(std::vector<T> &v, I i, int line, int col) { if (i.b) { big_free(i.b); raise_index_w(line, col); } return at_w(v, i.v, line, col); }

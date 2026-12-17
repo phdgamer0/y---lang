@@ -25,7 +25,7 @@ LIB = os.path.dirname(YMM)
 S = os.path.abspath(a.scratch)
 os.makedirs(S + "/pch", exist_ok=True)
 INC = ["-I" + R + "/include/ylang", "-I" + R + "/include", "-I" + R + "/src"]
-BASE = ["-w", "-std=c++17", "-fPIE", "-DYLANG_NO_HEAVY_INCLUDES"] + INC
+BASE = ["-w", "-std=c++17", "-fPIE", "-DYLANG_NO_HEAVY_INCLUDES"] + os.environ.get("YMM_BENCH_FLAGS", "").split() + INC
 LINK = ["-no-pie", "-rdynamic", "-Wl,-rpath," + LIB, LIB + "/libylang_core.so", "-lm", "-ldl", "-lrt", "-pthread"]
 env = dict(os.environ, TMPDIR=S)
 
