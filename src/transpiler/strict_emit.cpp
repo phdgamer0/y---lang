@@ -4946,7 +4946,7 @@ public:
 			if (ix->base->sty && ix->base->type == ExprType::VAR && ix->index->type != ExprType::SLICE && ix->index->type != ExprType::RANGE) { // `delete l[i]` of a scalar list (S20)
 				K lk = kindOf(ix->base->sty);
 				VarInfo *lv = find(static_cast<VarExpr *>(ix->base)->name);
-				if ((lk == K::LI || lk == K::LF || lk == K::LB) && lv && !lv->boxed && !lv->eref && !lv->isAlias && !lv->dyn) {
+				if ((lk == K::LI || lk == K::LF || lk == K::LB || lk == K::LO) && lv && !lv->boxed && !lv->eref && !lv->isAlias && !lv->dyn) {
 					Em idx = ex(ix->index);
 					if (idx.k != K::I || idx.big) unsup("delete index of this type", s->line, s->col);
 					out += I + "ys::ldel(" + lv->cpp + ", " + idx.c + ", " + std::to_string(s->line) + ", " + std::to_string(s->col) + ");\n";

@@ -1,0 +1,20 @@
+warning[W0044 never-changed]: 'keep' is never changed
+  --> delete_list_object.Y:26:8
+   |
+26 |    let keep : P = ps[2]
+   |        ^^^^ only read
+   = help: a variable that is only read can be `let const keep = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const keep`
+26 ~    let const keep : P = ps[2]
+
+warning: delete_list_object.Y (1 warning)
+free 2
+mid 2
+free 3
+mid2 1 1
+Cannot delete index 5: the list has 1 elements
+free 1
+end
+1 2 3
+Program finished successfully in X seconds with code 0
+rc=0
