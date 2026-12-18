@@ -2060,3 +2060,9 @@ Branch `strict/lt8b` from `feature-transpiler`; notes in `docs/longtail.md` ("Lo
 
 - Native now takes: unions with flat list members (shared cell in the variant), variadic / keyword parameters of union types, hooks `__display__` / `__to_string__` / `__inspect__` with a non-string result (TypeError at the print site), a BigInt stored into a union with a float member, `int | bigint`, `cached` with list and union parameters, `switch` on an object, `__to_list__` / `__to_set__` / `__to_tuple__` / `__to_dict__`, `__copy__` with `@` arguments and parameters, fields `int | float`.
 - Strict examples: strict 2,463, native 2,306 -> 2,327 (21 rows), 0 verification failures.
+## Long tail 8E (D134)
+
+Branch `strict/lt8e` from `feature-transpiler`; notes in `docs/longtail.md` ("Long tail 8E"), rows in `docs/native-gap.md` (`done (8E)`).
+
+- Native now takes: imported module variables (a copy at import time), a library name redefined by the file (the type-lock error), overflowing int expressions in a typed list literal, a list local declared again, `is in` / `is not in` with only `__lacks__` or no hook, string keys of dict loops put in lists, chained set add / remove / discard and set min / max / sum, tuple members in unions, `__mro__` / `__parents__` of enums and enums with private members, `__traverse__` returning `split()`, `and` / `or` over a list and an int, `swap` of a const, string loops whose body appends, `delete l[i]` of a list of objects.
+- Strict examples: strict 2,452, native 2,331 -> 2,350 (19 rows), 0 verification failures. Left (bigint unions, enum2, copy5, destructors, statics, others): docs/longtail.md "Long tail 8E".

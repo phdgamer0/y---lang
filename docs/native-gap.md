@@ -7,6 +7,7 @@ Buckets: **(a)** fixable in the native backend, **(b)** by nature impossible or 
 Counts at the start: a=153, b=13, c=9. Done in long tail 7: a=18, c=0. Open: a=135, b=13, c=9. Long tail 8C: c done 6 (+5 rows found that were not in this table: `ch02/order`, `ch04/scope_order_bad`, `ch12/y07`, `ch14/lints2`, `ch01/p6/c2`, native yes but a NameError on the VM), 3 moved to (a) (`ch09/ex39`, `ex55`, `ex92`): open a=138, c=0.
 Counts at the start: a=153, b=13, c=9. Done in long tail 7: a=18, c=0. Open: a=135, b=13, c=9.
 Long tail 8B: 21 (a) rows done (state `done (8B)`).
+Long tail 8E: 19 (a) rows done (state `done (8E)`): native 2,331 -> 2,350 of 2,452.
 
 Reason column: the manifest's reason (the shape the backend refused), or the bucket reason for (b) and (c).
 
@@ -18,11 +19,11 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch01/p6/x8 | a | open | exit with a status of this type at 2:87 |
 | ch01/p7/b43 | a | open | variable type tuple[int, list[int], dict[int, int]] at 3:2 |
 | ch01/p7/b64 | a | open | __destruct__ outside the matched shapes: a derived class at 4:7 |
-| ch01/p7/b71 | a | open | delete of this target at 11:2 |
+| ch01/p7/b71 | a | done (8E) | delete of this target at 11:2 |
 | ch02/gc2 | a | done (8B) | variable type list[list[int \| list[int]]] at 3:4 |
 | ch02/global_fnval | c | DONE (long tail 8C) | S0018 unknown-name: a function used before its `define` at the top level; the row left the strict set (dynamic-by-purpose) |
 | ch02/nested_scope | c | DONE (long tail 8C) | S0018 unknown-name: a nested function no longer leaks into the global scope; the row left the strict set (dynamic-by-purpose) |
-| ch03/log4 | a | open | `and`/`or` that yields an operand of this type at 10:18 |
+| ch03/log4 | a | done (8E) | `and`/`or` that yields an operand of this type at 10:18 |
 | ch04/const_listcopy | a | open | a const list / dict of lists, strings or objects copied (the VM marks its inner values const) at 4:34 |
 | ch04/conv_int_err | a | open | int() of this type at 4:19 |
 | ch05/ex/const_copy_inner | a | open | a const list / dict of lists, strings or objects copied (the VM marks its inner values const) at 4:30 |
@@ -35,7 +36,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch05/p4/d08 | a | DONE (long tail 8A) | reference argument that is not a variable at 3:100 |
 | ch05/p4/e02 | a | open | string method on a dict value (the VM changes the stored string in place; S15 n16) at 2:132 |
 | ch05/p4/f03 | a | DONE (long tail 7) | reference of this type at 2:66 |
-| ch05/p4/g07 | a | open | swap of this variable at 2:75 |
+| ch05/p4/g07 | a | done (8E) | swap of this variable at 2:75 |
 | ch05/p5/a31 | a | open | function returning a reference at 2:1 |
 | ch05/p5/b43 | a | open | reference loop over a list that is reassigned or passed by reference in the function at 2:53 |
 | ch05/p5/b44 | a | DONE (long tail 8A) | reference expression at 2:64 |
@@ -64,7 +65,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch06/d07_set_uses | a | DONE (long tail 7) | set literal of type set[int] at 10:26 |
 | ch06/e10_key_types | a | open | variable type dict[tuple[int, int] \| int \| float \| bool \| str, str] at 3:4 |
 | ch06/f08_vector_functional | a | open | vector method select at 3:13 |
-| ch06/k01b_comp_dict_dup | a | open | dict loop variable that is put in a list at 4:12 |
+| ch06/k01b_comp_dict_dup | a | done (8E) | dict loop variable that is put in a list at 4:12 |
 | ch06/k03_comp_flatten | a | open | flatten() changes its receiver in place (and its type; S15 n18) at 6:9 |
 | ch06/n01_bfs | a | DONE (long tail 7) | parameter type set[tuple[int, int]] at 12:1 |
 | ch07/b02 | a | open | parameter type int \| float \| bool \| str \| bigint \| list[int] \| None at 2:1 |
@@ -75,7 +76,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch07/p7/g10 | a | done (8B) | magic method __equal__ at 5:7 |
 | ch07/p7/k04 | a | DONE (long tail 8A) | for with a reference variable at 10:2 |
 | ch07/p7/m02 | a | open | for with a reference variable at 4:1 |
-| ch07/p7/m12 | a | open | loop over a string the body changes at 4:1 |
+| ch07/p7/m12 | a | done (8E) | loop over a string the body changes at 4:1 |
 | ch07/r02 | a | done (8B) | bigint into a union of scalars at 3:38 |
 | ch07/switch_int_keys | a | open | parameter type int \| float \| bool \| str \| bigint \| list[int] \| None at 2:1 |
 | ch07/switch_strings | a | done (8B) | bigint into a union of scalars at 3:38 |
@@ -112,9 +113,9 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch10/clone1 | a | open | `is` on this type at 39:27 |
 | ch10/cmp2 | a | DONE (long tail 7) | comparison derived from another method (__less__) at 13:14 |
 | ch10/cmp3 | a | DONE (long tail 7) | comparison of these types at 13:14 |
-| ch10/cont2 | a | open | operator method outside the file at 39:16 |
+| ch10/cont2 | a | done (8E) | operator method outside the file at 39:16 |
 | ch10/cont3 | a | DONE (long tail 7) | magic method __missing__ at 4:7 |
-| ch10/conv1 | a | open | magic method __to_list__ at 8:7 |
+| ch10/conv1 | a | done (8E) | magic method __to_list__ at 8:7 |
 | ch10/copy1 | a | done (8B) | __copy__ outside the matched shapes: `@` of an object with a hook in a let at 22:18 |
 | ch10/copy2 | a | done (8B) | __copy__ outside the matched shapes: `@` of an object with a hook in a let at 24:18 |
 | ch10/copy5 | a | open | __copy__ outside the matched shapes: __copy__ that does not return its own class at 4:7 |
@@ -123,16 +124,16 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch10/dtor7 | a | open | __destruct__ outside the matched shapes: self used as a value at 7:23 |
 | ch10/dtor8 | a | open | __destruct__ outside the matched shapes: a class with a derived class at 5:7 |
 | ch10/enum2 | a | open | enum member value at 17:7 |
-| ch10/enum7 | a | open | enum with a private or protected member (the VM hides it from names() / count() and refuses access) at 2:1 |
-| ch10/enum8 | a | open | enum member __mro__ at 20:17 |
+| ch10/enum7 | a | done (8E) | enum with a private or protected member (the VM hides it from names() / count() and refuses access) at 2:1 |
+| ch10/enum8 | a | done (8E) | enum member __mro__ at 20:17 |
 | ch10/inc4 | a | open | __copy__ outside the matched shapes: an object of this form bound by a let at 15:19 |
 | ch10/inh1 | a | open | comparison derived from another method (__less__) at 37:28 |
 | ch10/insp1 | a | open | tuple literal of type tuple[Card, Card] at 17:12 |
 | ch10/insp2 | a | done (8B) | __display__ / __to_string__ that does not return a string at 10:7 |
 | ch10/isop2 | a | open | name 'Dog' at 23:12 |
-| ch10/iter2 | a | open | loop over an object whose __traverse__ is not `return self.field` or a body that returns a fresh list at 10:4 |
+| ch10/iter2 | a | done (8E) | loop over an object whose __traverse__ is not `return self.field` or a body that returns a fresh list at 10:4 |
 | ch10/iter6 | a | open | for over several collections of this type at 10:4 |
-| ch10/logic6 | a | open | truth value of an object of unknown class at 0:0 |
+| ch10/logic6 | a | open | `and`/`or` that yields an operand of an object and an int at 10:60 (the xor/nand/nor/nxor part is native since 8E) |
 | ch10/ops1 | a | done (8B) | field of type int \| float at 4:10 |
 | ch10/ovl2 | a | open | member .x of an `object()` read without narrowing (needs `if o is C as v:`) at 5:67 |
 | ch10/refl1 | a | open | field of type dict[str, list[str]] at 21:36 |
@@ -142,28 +143,28 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch11p3/ex018 | a | open | two methods named f with the same signature in one class (the VM keeps the last) at 4:7 |
 | ch11x/reserve | b | open | VM decides from std::vector::capacity() and raises a Warning; native capacity differs |
 | ch12/k17 | a | open | constructor of Dog that does not call super().__construct__ as a statement at 12:7 |
-| ch12/t14 | a | open | a name declared twice in one scope: 'a' at 2:4 |
+| ch12/t14 | a | done (8E) | a name declared twice in one scope: 'a' at 2:4 |
 | ch12/y03c | c | DONE (long tail 8C) | S0034 duplicate-overload: a class defined twice (the check ran too early to see it); the row left the strict set (dynamic-by-purpose) |
 | ch12/z05 | b | open | imports a module that is missing, not strict or named twice: the VM runs it untyped / raises ModuleNotFoundError |
 | ch12/z06 | b | open | imports a module that is missing, not strict or named twice: the VM runs it untyped / raises ModuleNotFoundError |
 | ch13/cycle_main | b | open | imports a module that is missing, not strict or named twice: the VM runs it untyped / raises ModuleNotFoundError |
 | ch13/import_file | a | open | name 'geometry' at 5:12 |
-| ch13/import_star_file | a | open | import of the variable counter (a copy taken at import time; only constants are native) at 1:14 |
+| ch13/import_star_file | a | done (8E) | import of the variable counter (a copy taken at import time; only constants are native) at 1:14 |
 | ch13/j1 | a | open | name 'geometry' at 4:12 |
-| ch13/j3 | a | open | import of the variable counter (a copy taken at import time; only constants are native) at 1:14 |
+| ch13/j3 | a | done (8E) | import of the variable counter (a copy taken at import time; only constants are native) at 1:14 |
 | ch13/j6 | a | open | namespace member that is not a variable of the module at 3:20 |
-| ch13/k4 | a | open | import of the variable count (a copy taken at import time; only constants are native) at 1:14 |
+| ch13/k4 | a | done (8E) | import of the variable count (a copy taken at import time; only constants are native) at 1:14 |
 | ch13/l7 | b | open | imports a module that is missing, not strict or named twice: the VM runs it untyped / raises ModuleNotFoundError |
-| ch13/lockedname | a | open | a name imported from a library and defined by the file at 4:1 |
+| ch13/lockedname | a | done (8E) | a name imported from a library and defined by the file at 4:1 |
 | ch13/logbook | b | open | imports a module that is missing, not strict or named twice: the VM runs it untyped / raises ModuleNotFoundError |
 | ch13/module_catch | b | open | imports a module that is missing, not strict or named twice: the VM runs it untyped / raises ModuleNotFoundError |
 | ch13/module_trace | b | open | imports a module that is missing, not strict or named twice: the VM runs it untyped / raises ModuleNotFoundError |
-| ch13/n6 | a | open | a name imported from a library and defined by the file at 2:1 |
+| ch13/n6 | a | done (8E) | a name imported from a library and defined by the file at 2:1 |
 | ch13/odd | b | open | imports a module that is missing, not strict or named twice: the VM runs it untyped / raises ModuleNotFoundError |
 | ch13/scope_c | a | open | call in a top-level initialiser at 6:21 |
 | ch13/scope_leaky | b | open | imports a module that is missing, not strict or named twice: the VM runs it untyped / raises ModuleNotFoundError |
 | ch13/scope_snapshot | a | open | name 'counter' at 7:12 |
-| ch13/star_collision | a | open | import of the variable count (a copy taken at import time; only constants are native) at 6:1 |
+| ch13/star_collision | a | done (8E) | import of the variable count (a copy taken at import time; only constants are native) at 6:1 |
 | ch13/vc | a | open | const vector at 4:4 |
 | ch13/vd | a | open | in-place vector method whose result is used at 7:24 |
 | ch14/prec4 | a | DONE (long tail 7) | compound assignment operator at 14:8 |
@@ -173,7 +174,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch15/p4/d/d01 | a | done (8B) | variable type dict[str, int \| list[int]] at 3:5 |
 | ch15/p4/d/e16 | a | open | list method sort on a list of lists or strings (the VM keeps the element objects) at 4:7 |
 | ch15/p5/rich2 | a | DONE (long tail 8A) | reference into a list that the function changes, passes on or reassigns at 6:3 |
-| ch15/p7/d/c04 | a | open | variable type dict[str, tuple[int, int] \| list[int]] at 5:5 |
+| ch15/p7/d/c04 | a | done (8E) | variable type dict[str, tuple[int, int] \| list[int]] at 5:5 |
 | ch15/p7/d/c06 | a | DONE (long tail 7) | list method sort on a list of objects at 12:7 |
 | ch15/p7/d/c42 | a | open | comprehension with an int expression that can overflow (the VM keeps the BigInt in an untyped list) at 4:27 |
 | ch15/tour/t_args | a | open | spread argument at 11:5 |
@@ -186,4 +187,4 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | A/ranges_and_vectors | a | open | range of unknown element type passed to list() at 16:22 |
 | A/references_and_copies | a | open | a `$` parameter that holds objects or shared cells (the VM copies the argument, with its __clone__ hook) at 14:1 |
 | A/state_machine | a | open | dict held in a global variable (a function could change it while a caller reads it) at 20:1 |
-| A/tuples_and_sets | a | open | variable type dict[tuple[int, int], str] at 18:4 |
+| A/tuples_and_sets | a | done (8E) | variable type dict[tuple[int, int], str] at 18:4 |
