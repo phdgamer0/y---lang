@@ -6635,6 +6635,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 	std::string compSinkPre;
 	int compSinkLine = 0, compSinkCol = 0;
 	bool compSinkPrint = false;
+	bool compSinkSum = false, compSumDone = false; // 8L: `sum([int expression that can overflow for ...])`: the list of BigInts is summed on the spot
 	const Expr *tupSinkExpr = nullptr;
 	std::string tupSinkPre;
 	int tupSinkLine = 0, tupSinkCol = 0;
@@ -9738,6 +9739,7 @@ Em Emitter::compExpr(CompExpr *c) {
 	if (ovf) {
 		std::string decl = "\001 " + cppK(rk, c->sty) + " " + r + ";\n";
 		out = "\001 std::vector<ys::I> " + r + ";\n" + out.substr(decl.size());
+		if (compSinkSum) { compSumDone = true; return Em{out + "ys::sum_vi(" + r + "); })", K::I, true}; }
 		if (compSinkPrint) return Em{out + "ys::fmt_vi(" + r + "); })", K::S};
 		return Em{out + "ys::comp_li(std::move(" + r + "), " + quote(compSinkPre) + ", " + std::to_string(compSinkLine) + ", " + std::to_string(compSinkCol) + "); })", rk, false, c->sty};
 	}
@@ -11068,7 +11070,13 @@ Em Emitter::callExpr(CallExpr *c) {
 		if (banned.count(n)) unsup("built-in function " + n, c->line, c->col);
 		std::string list;
 		for (size_t i = 0; i < c->args.size(); i++) {
+			const bool sumComp = n == "sum" && c->args.size() == 1 && c->args[0]->type == ExprType::COMPREHENSION;
+			const Expr *oldSink = compSinkExpr;
+			const bool oldPrint = compSinkPrint, oldSum = compSinkSum;
+			if (sumComp) { compSinkExpr = c->args[0]; compSinkPrint = false; compSinkSum = true; }
 			Em av = ex(c->args[i]);
+			if (sumComp) { compSinkExpr = oldSink; compSinkPrint = oldPrint; compSinkSum = oldSum; }
+			if (compSumDone) { compSumDone = false; return av; }
 			if (av.k == K::RG && !rangeKnown(c->args[i])) unsup("range of unknown element type passed to " + n + "()", c->line, c->col);
 			if (c->args[i]->sty && c->args[i]->sty->k == TK::Bytes && !(n == "list" || n == "sorted" || n == "sum" || n == "bytes" || n == "repr" || n == "string")) unsup("bytes passed to " + n + "()", c->line, c->col);
 			if (av.k == K::VC) { // LT3: only the folds whose result kind follows from the element kind
@@ -11602,6 +11610,8 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		if (mn == "copy" && m->args.empty()) return Em{"std::vector<" + std::string("ys::Cp<") + cppT(et) + ">>(" + recv.c + ")", K::G, false, recv.ty};
 		if (mn == "reversed" && m->args.empty() && !mutating) return Em{"ys::list_reversed(" + recv.c + ")", K::G, false, recv.ty};
 		const bool onceUse = m == printArg || forColls.count(m) > 0; // a temporary list read once (printed, looped over): nothing can see the shared element strings later
+		if (lvalue && mn == "reverse" && m->args.empty() && (disc || onceUse) && !bigT(et)) // 8L: the cells swap places in the receiver; the value (the receiver itself) is only printed or dropped
+			return disc ? Em{"(std::reverse(" + recv.c + ".begin(), " + recv.c + ".end()), 0)", K::N} : Em{"\001 std::reverse(" + recv.c + ".begin(), " + recv.c + ".end()); " + cppT(recv.ty ? recv.ty : m->sty) + "(" + recv.c + "); })", K::G, false, recv.ty ? recv.ty : m->sty};
 		if (mutating && ek != K::T && ek != K::NM && !bigT(et) && !(ek == K::S && mn == "sort" && (lvalue || onceUse)) && !(onceUse && !lvalue)) unsup("list method " + mn + " on a list of lists or strings (the VM keeps the element objects)", m->line, m->col);
 		std::string tpre; // an in-place method on a temporary (`d.keys().sort()`): it edits a local copy, the result is read back from the VM's list
 		if (mutating && !lvalue) { std::string t = tmp(); tpre = "auto " + t + " = " + recv.c + "; "; recv.c = t; }

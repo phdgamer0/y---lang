@@ -179,7 +179,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch15/p5/rich2 | a | DONE (long tail 8A) | reference into a list that the function changes, passes on or reassigns at 6:3 |
 | ch15/p7/d/c04 | a | done (8E) | variable type dict[str, tuple[int, int] \| list[int]] at 5:5 |
 | ch15/p7/d/c06 | a | DONE (long tail 7) | list method sort on a list of objects at 12:7 |
-| ch15/p7/d/c42 | a | open | comprehension with an int expression that can overflow (the VM keeps the BigInt in an untyped list) at 4:27 |
+| ch15/p7/d/c42 | a | done (8L) | `sum([int expr that can overflow ...])` sums the BigInt list on the spot; reverse() of a list of cells printed or dropped |
 | ch15/tour/t_args | a | done (8J) | spread argument at 11:5 |
 | A/cached_functions_and_lambdas | a | open | variable type dict[str, function[(int) -> int]] at 49:4 |
 | A/dictionaries | a | open | dict method merge on a dict of unions at 30:12 |

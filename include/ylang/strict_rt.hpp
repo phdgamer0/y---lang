@@ -653,6 +653,7 @@ inline std::vector<i64> comp_li(std::vector<I> &&v, const char *pre, int line, i
 	for (const I &x : v) r.push_back(x.v);
 	return r;
 }
+inline I sum_vi(std::vector<I> &v) { I r{0, nullptr}; for (I &x : v) { r = add(r, x); x.b = nullptr; } v.clear(); return r; } // 8L: sum() of a list of ints that may be BigInts
 inline std::string fmt_vi(std::vector<I> &v) {
 	std::string r = "[";
 	for (size_t i = 0; i < v.size(); i++) { if (i) r += ", "; r += fmt_i(v[i]); }
