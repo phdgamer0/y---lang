@@ -9974,7 +9974,12 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 	bool disc = m == discardExpr;
 	if (recv.k == K::S && !lvalue && m->object->type == ExprType::METHOD_CALL) { // `t.trim().title()`: the VM's string method returns the receiver itself, so the next method edits `t` too
 		auto *in = static_cast<MethodCallExpr *>(m->object);
-		if (in->object->type == ExprType::VAR && in->object->sty && in->object->sty->k == TK::Str && m->object->sty && m->object->sty->k == TK::Str && isPlace(in->object) && in->res && in->res->kind != Resolved::Method) {
+		bool chain = in->res && in->res->kind != Resolved::Method && m->object->sty && m->object->sty->k == TK::Str;
+		while (chain && in->object->type == ExprType::METHOD_CALL) { // a longer chain: down to the variable
+			in = static_cast<MethodCallExpr *>(in->object);
+			chain = in->res && in->res->kind != Resolved::Method && in->sty && in->sty->k == TK::Str;
+		}
+		if (chain && in->object->type == ExprType::VAR && in->object->sty && in->object->sty->k == TK::Str && isPlace(in->object)) {
 			Em base = ex(in->object);
 			if (base.k == K::S) { recv.c = "(" + recv.c + ", " + base.c + ")"; lvalue = true; }
 		}
