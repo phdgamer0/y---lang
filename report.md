@@ -2029,7 +2029,7 @@ Branch `strict/longtail5` from `f5674c44`; notes in `docs/longtail.md` ("Long ta
 - Checker: a constructor's locals are typed before the fields inferred from them (`let self.num := num // g` was `<error>`). It exposed 4 strict book files with `__less__` / `__equals__` declared `-> int` that return a bool; fixed to `-> bool`.
 - Strict examples: strict 2,463, native 2,245 -> 2,259 (14 rows). `class[T]` (3 rows), `__advance__` (3), references (~25) not done; `object()` parameters were done in rulings 3c.
 
-## Long tail 6 (D126)
+## Long tail 6 (D128)
 
 Branch `strict/longtail6` from `strict/longtail5`; notes in `docs/longtail.md` ("Long tail 6").
 
