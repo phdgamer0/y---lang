@@ -7,6 +7,9 @@
 #include <iso646.h> // `and`, `or`, `not` are keywords only with /permissive-
 #include "ylang/int128.hpp"
 #define __attribute__(x)
+#include <string.h>
+#define __builtin_strcmp strcmp
+#define __builtin_memcpy memcpy
 #define __builtin_expect(x, y) (x)
 #define __builtin_unreachable() __assume(0)
 #define __builtin_frame_address(n) _AddressOfReturnAddress() // only compared against the stack floor
