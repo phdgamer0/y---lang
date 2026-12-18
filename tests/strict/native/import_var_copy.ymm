@@ -1,0 +1,11 @@
+#mode=strict
+~ imported variables are a copy taken at import time: star import, the module and the file change theirs apart
+import * from "mod_8e_vars.ymm"
+
+define function main() -> None: {
+   println(bump(), total)
+   relabel("changed")
+   println(total, label, ratio, flag)
+   println(show())
+   println(bump(), total)
+}

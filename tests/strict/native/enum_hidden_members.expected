@@ -1,0 +1,7 @@
+false false true
+KeyError: Perm has no member with value 8
+KeyError: Perm has no member named 'HIDDEN'
+[("READ", 1), ("WRITE", 2)] 2 ["READ", "WRITE"] [1, 2]
+["Perm", "Enum"]
+Program finished successfully in X seconds with code 0
+rc=0

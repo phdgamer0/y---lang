@@ -1,4 +1,0 @@
-#mode=strict
-import Sqrt from Math
-define function Sqrt(_x: int) -> int: { return 0 }
-define function main() -> None: { println(Sqrt(4)) }

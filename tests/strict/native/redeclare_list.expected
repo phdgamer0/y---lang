@@ -1,0 +1,72 @@
+warning[W0044 never-changed]: 'n' is never changed
+ --> redeclare_list.Y:4:8
+  |
+4 |    let n : int = length(a) + length(b)
+  |        ^ only read
+  = help: a variable that is only read can be `let const n = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const n`
+4 ~    let const n : int = length(a) + length(b)
+
+warning[W0004 redeclared-variable]: 'a' is declared again in the same scope
+ --> redeclare_list.Y:5:8
+  |
+5 |    let a : int = n * 2
+  |        ^
+  = help: 'a' is already a parameter; assign with `a = ...` instead, or use another name
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> redeclare_list.Y:5:8
+  |
+5 |    let a : int = n * 2
+  |        ^ only read
+  = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const a`
+5 ~    let const a : int = n * 2
+
+warning[W0004 redeclared-variable]: 'b' is declared again in the same scope
+ --> redeclare_list.Y:6:8
+  |
+6 |    let b : str = "b" + string(a)
+  |        ^
+  = help: 'b' is already a parameter; assign with `b = ...` instead, or use another name
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> redeclare_list.Y:6:8
+  |
+6 |    let b : str = "b" + string(a)
+  |        ^ only read
+  = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const b`
+6 ~    let const b : str = "b" + string(a)
+
+warning[W0044 never-changed]: 'k' is never changed
+ --> redeclare_list.Y:9:8
+  |
+9 |    let k : int = sum(xs)
+  |        ^ only read
+  = help: a variable that is only read can be `let const k = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const k`
+9 ~    let const k : int = sum(xs)
+
+warning[W0004 redeclared-variable]: 'xs' is declared again in the same scope
+  --> redeclare_list.Y:10:8
+   |
+10 |    let xs : float = k * 1.5
+   |        ^^
+   = help: the second `let` replaces the first; assign with `xs = ...` instead, or use another name
+
+warning[W0044 never-changed]: 'xs' is never changed
+  --> redeclare_list.Y:10:8
+   |
+10 |    let xs : float = k * 1.5
+   |        ^^ only read
+   = help: a variable that is only read can be `let const xs = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const xs`
+10 ~    let const xs : float = k * 1.5
+
+warning: redeclare_list.Y (8 warnings)
+6 b6
+9.0
+8
+Program finished successfully in X seconds with code 0
+rc=0

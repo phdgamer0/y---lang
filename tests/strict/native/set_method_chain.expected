@@ -1,0 +1,6 @@
+{10, 30, 5}
+{"b", "c"}
+KeyError: Element not found in set: 1000
+{10, 30, 5, 7}
+Program finished successfully in X seconds with code 0
+rc=0

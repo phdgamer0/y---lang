@@ -1,0 +1,16 @@
+#mode=strict
+~ a name declared again in its own scope: a list (or list of strings) parameter / local becomes an int or a string
+define function f(a: list[str], b: list[int]) -> int: {
+   let n : int = length(a) + length(b)
+   let a : int = n * 2
+   let b : str = "b" + string(a)
+   println(a, b)
+   let xs : list[int] = [1, 2, 3]
+   let k : int = sum(xs)
+   let xs : float = k * 1.5
+   println(xs)
+   return a + length(b)
+}
+define function main() -> None: {
+   println(f(["x", "y"], [1]))
+}

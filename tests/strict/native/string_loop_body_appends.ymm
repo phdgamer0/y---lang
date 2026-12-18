@@ -1,0 +1,16 @@
+#mode=strict
+~ a loop over a string whose body appends to it or assigns it a new value: the loop keeps the string it started on
+define function main() -> None: {
+   let s : str = "abc"
+   for c in s do: {
+      s += "d"
+      if length(s) > 10: break
+      println(c)
+   }
+   println(s)
+   let t : str = "xyz"
+   for c in t do: {
+      t = t + "!"
+      println(c, t)
+   }
+}

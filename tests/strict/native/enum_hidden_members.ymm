@@ -1,0 +1,17 @@
+#mode=strict
+define class Perm: inherits Enum: {
+   #public:
+      let READ : int = 1
+      let WRITE : int = 2
+   #private:
+      let HIDDEN : int = 8
+   #protected:
+      let PROT : int = 16
+}
+define function main() -> None: {
+   println(Perm.has(8), Perm.has(16), Perm.has(1))
+   try: { println(Perm.name(8)) } catch Error as e do: { println(e) }
+   try: { println(Perm.value("HIDDEN")) } catch Error as e do: { println(e) }
+   println(Perm.items(), Perm.count(), Perm.names(), Perm.values())
+   println(Perm.__mro__)
+}

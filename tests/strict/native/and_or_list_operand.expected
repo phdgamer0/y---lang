@@ -1,0 +1,17 @@
+warning[W0044 never-changed]: 'r' is never changed
+  --> and_or_list_operand.Y:10:8
+   |
+10 |    let r : list[int] | int = items or 5
+   |        ^ only read
+   = help: a variable that is only read can be `let const r = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const r`
+10 ~    let const r : list[int] | int = items or 5
+
+warning: and_or_list_operand.Y (1 warning)
+[]
+5
+4
+[4, 5]
+[4, 5] [4, 5]
+Program finished successfully in X seconds with code 0
+rc=0

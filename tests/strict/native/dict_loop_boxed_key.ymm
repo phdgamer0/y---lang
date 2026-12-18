@@ -1,0 +1,18 @@
+#mode=strict
+~ a string key of a dict loop that is put in a list: the list holds the variable's own string
+define function main() -> None: {
+   let d : dict[str, int] = {"a": 1, "b": 2}
+   let out : list[str] = []
+   for k in d do: {
+      out.append(k)
+      k += "!"
+   }
+   println(out)
+   let out2 : list[str] = []
+   for k2, v in d do: {
+      out2.append(k2)
+      println(k2, v)
+   }
+   println(out2)
+   println([k for k in {"x": 1, "y": 2}])
+}
