@@ -9073,7 +9073,11 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 							}
 						}, [](Expr *) {});
 						if (fi.cls) letAt.clear();
-						else for (size_t q = 0; q < bound.size(); q++) if (q != i && bound[q]) visit(bound[q], [&](Expr *y) { if (y->type == ExprType::VAR && names.count(static_cast<VarExpr *>(y)->name)) bad = true; });
+						else for (size_t q = 0; q < bound.size(); q++) if (q != i && bound[q]) {
+							std::set<Expr *> baseOk; // `l[2]` reads or names an element: it does not hand the list over
+							visit(bound[q], [&](Expr *y) { if (y->type == ExprType::INDEX) baseOk.insert(static_cast<IndexExpr *>(y)->base); });
+							visit(bound[q], [&](Expr *y) { if (y->type == ExprType::VAR && names.count(static_cast<VarExpr *>(y)->name) && !baseOk.count(y)) bad = true; });
+						}
 						visitStmts(cur->f->body, [](Stmt *) {}, [&](Expr *y) {
 							if (y->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(y)->mode == CopyMode::REF && !letAt.count(y)) { Expr *t = static_cast<OwnershipExpr *>(y)->expr; if (t->type == ExprType::VAR && static_cast<VarExpr *>(t)->name == ln) bad = true; }
 							if (y->type == ExprType::LAMBDA) bad = true;
