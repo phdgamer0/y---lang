@@ -7758,7 +7758,7 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 	}
 	case TokenType::XOR: case TokenType::NAND: case TokenType::NOR: case TokenType::NXOR: {
 		return Em{seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string c) {
-			std::string x = truthy(Em{a, L.k, L.big}), y = truthy(Em{c, R.k, R.big});
+			std::string x = truthy(Em{a, L.k, L.big, L.ty}), y = truthy(Em{c, R.k, R.big, R.ty});
 			switch (op) {
 			case TokenType::XOR: return "(" + x + " != " + y + ")";
 			case TokenType::NXOR: return "(" + x + " == " + y + ")";
