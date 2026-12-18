@@ -6954,14 +6954,21 @@ Em Emitter::binExpr(BinExpr *b) {
 	}
 	if (b->left && !b->unary && b->res && (b->res->kind == Resolved::Magic || b->res->kind == Resolved::MagicReverse)) {
 		auto it = fns.find(b->res->decl);
-		bool useLacks = false;
+		bool useLacks = false, lacksIn = false;
 		if (it == fns.end() && !b->res->decl && (b->op == TokenType::IS_IN || b->op == TokenType::IS_NOT_IN) && classOfType(b->right->sty)) {
 			FnInfo *h = dunderOn(b->right->sty, "__has__");
 			if (h) it = fns.find(h->f);
 			if (b->op == TokenType::IS_NOT_IN) { // `x is not in obj` calls __lacks__ when the class has one (probed: it is not `!__has__`)
 				FnInfo *lk = dunderOn(b->right->sty, "__lacks__");
 				if (lk) { it = fns.find(lk->f); useLacks = true; }
+			} else if (!h) { // `x is in obj` of a class with only __lacks__ is `!__lacks__(x)`
+				FnInfo *lk = dunderOn(b->right->sty, "__lacks__");
+				if (lk) { it = fns.find(lk->f); lacksIn = true; }
 			}
+		}
+		if (it == fns.end() && !b->res->decl && (b->op == TokenType::IS_IN || b->op == TokenType::IS_NOT_IN) && classOfType(b->right->sty) && b->right->sty->k == TK::Class) { // no __has__ / __lacks__: nothing is in it
+			Em l = ex(b->left), r = ex(b->right);
+			return Em{"((void)(" + l.c + "), (void)(" + r.c + "), " + (b->op == TokenType::IS_IN ? "false" : "true") + ")", K::B};
 		}
 		if (it == fns.end() || !it->second.cls) unsup("operator method outside the file", b->line, b->col);
 		const std::string &mn = b->res->name;
@@ -6978,12 +6985,14 @@ Em Emitter::binExpr(BinExpr *b) {
 		if (!direct && !derived) unsup("comparison derived from another method (" + mn + ")", b->line, b->col);
 		bool neg = false;
 		if (b->op == TokenType::IS_NOT_IN && !useLacks) neg = true;
+		if (lacksIn) neg = true;
 		if (derived && (b->op == TokenType::LTE || b->op == TokenType::GTE)) neg = true;
 		if (derived ? b->op != TokenType::GTE : (b->res->kind == Resolved::MagicReverse || mn.compare(0, 4, "__r_") == 0 || b->op == TokenType::IS_IN || b->op == TokenType::IS_NOT_IN)) {
 			// the receiver is the right operand; the left one is evaluated first in the VM
 			if (effectful(b->left) && effectful(b->right)) unsup("operator method on the right operand with effects on both sides", b->line, b->col);
 			if (!classOfType(b->right->sty)) unsup("operator receiver", b->line, b->col);
 			Em r = bindCall(it->second, {b->left}, b->line, b->col, objRef(b->right), it->second.cpp, it->second.ret);
+			if ((b->op == TokenType::IS_IN || b->op == TokenType::IS_NOT_IN) && r.k != K::B) r = Em{truthy(r), K::B}; // the answer of __has__ / __lacks__ is read as a truth value
 			if (neg) { r.c = "(!" + r.c + ")"; }
 			return r;
 		}
