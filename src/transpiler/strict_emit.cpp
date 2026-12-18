@@ -472,6 +472,7 @@ struct CInfo {
 	std::vector<FuncStmt *> methods; // includes constructors
 	std::vector<FuncStmt *> ctors;
 	int depth = 0;
+	bool skipSuper = false; // 8G: its constructors do not call super().__construct__: the ancestors' fields do not exist (until a store makes one)
 	std::map<FuncStmt *, std::string> factories; // constructor decl (null: none) -> C++ factory name
 };
 
@@ -1190,8 +1191,19 @@ public:
 					if (sup) unsup("constructor of " + ci->name + " calling super() though no ancestor has a constructor", f->line, f->col);
 				}
 			} else if (all) {
+				int nsk = 0;
 				for (FuncStmt *f : ci->ctors)
-					if (!topCallsSuperCtor(f)) unsup("constructor of " + ci->name + " that does not call super().__construct__ as a statement", f->line, f->col);
+					if (!topCallsSuperCtor(f)) {
+						bool sup = false; // a super().__construct__ call somewhere else in the body is not modelled
+						visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) { if (x->type == ExprType::METHOD_CALL && static_cast<MethodCallExpr *>(x)->method == "__construct__" && x->res && x->res->kind == Resolved::SuperCall) sup = true; });
+						if (sup) unsup("constructor of " + ci->name + " that does not call super().__construct__ as a statement", f->line, f->col);
+						nsk++;
+					}
+				if (nsk && nsk != (int)ci->ctors.size()) unsup("constructors of " + ci->name + ": some call super().__construct__ and some do not", ci->decl->line, ci->decl->col);
+				if (nsk) {
+					ci->skipSuper = true;
+					for (size_t xi = 1; xi < ci->mro.size(); xi++) trackedOwners.insert(ci->mro[xi]->name);
+				}
 			} else
 				unsup("class " + ci->name + ": some ancestors have a constructor and some do not", ci->decl->line, ci->decl->col);
 		}
@@ -2893,6 +2905,10 @@ public:
 			if (!(k == K::I || k == K::F || k == K::FX || k == K::B || k == K::S || k == K::LI || k == K::LF || k == K::LB || k == K::O || k == K::LO || k == K::G || k == K::P || k == K::U || k == K::NM || k == K::ER || k == K::CL || k == K::FN || (k == K::D && dictScalar(l->sty)) || (k == K::RG && (l->sty->k == TK::Bytes || l->sty->k == TK::Tuple))))
 				unsup("field of type " + l->sty->str(), l->line, l->col);
 			st += "    " + cppK(k, l->sty) + " f_" + l->name.substr(5) + "{};\n";
+			if (trackedOwners.count(ci.name)) {
+				std::string n = l->name.substr(5);
+				st += "    bool h_" + n + " = true;\n    " + C + " *ys_ck_" + n + "(int l, int c) { if (!h_" + n + ") ys::raise(\"AttributeError\", std::string(\"Instance of '\") + ys_cname() + \"' has no attribute '" + n + "'\", l, c); return this; }\n";
+			}
 		}
 		st += "    void ys_init_" + ci.name + "();\n";
 		for (FuncStmt *f : ci.methods) { // 8G: a default another override changes is read through a virtual of the run-time class (ch09/ex76)
@@ -3148,6 +3164,10 @@ public:
 			std::string sig = "static ys::op<" + C + "> " + nm + "(" + fi.params + ")";
 			protos += sig + ";\n";
 			d += sig + " {\n" + (gcOn ? "    ys::gc_poll();\n" : "") + "    auto o = ys::omk<" + C + ">();\n" + (gcOn ? "    ys::gc_tick();\n" : "");
+			for (CInfo *sk : ci.mro) // a class whose constructor skips super().__construct__ (this one or an ancestor): the fields above it do not exist yet
+				if (sk->skipSuper)
+					for (size_t xi = 1; xi < sk->mro.size(); xi++)
+						for (LetStmt *l : allFields(*sk->mro[xi])) d += "    o->h_" + l->name.substr(5) + " = false;\n";
 			if (fi.cls != &ci) d += "    o->ys_init_" + ci.name + "();\n"; // inherited constructor: this class's initialisers first
 			else if (ci.mro.size() > 1 && !ancHasCtor(&ci)) { // no ancestor constructor: their initialisers run first, root first
 				std::vector<CInfo *> chain;
@@ -4791,6 +4811,7 @@ public:
 		vi.isAlias = true;
 		vi.aliasOk = true;
 		vi.viaRef = l->spec == nullptr;
+		if (trackedF(g->object->sty, g->name)) unsup("reference to a field that may be missing (constructor without super().__construct__)", l->line, l->col);
 		out += ind(1) + cppK(fk, g->sty) + " &" + vi.cpp + " = " + keep + "->f_" + g->name + ";\n";
 	}
 	void aliasLet(LetStmt *l, std::string &out, bool global) {
@@ -5770,6 +5791,10 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			K fk = kindOf(tg->sty);
 			if (!(fk == K::I || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::O || fk == K::LO || fk == K::P || fk == K::U || fk == K::FN)) unsup("field of this type", a->line, a->col);
 			std::string place = guardObj(g->object, a->op == TokenType::ASSIGN ? 's' : 'g', g->name, a->line, a->col) + "->f_" + g->name;
+			if (trackedF(g->object->sty, g->name)) { // a store makes the field exist; a compound assignment reads it first
+				std::string go = guardObj(g->object, a->op == TokenType::ASSIGN ? 's' : 'g', g->name, a->line, a->col);
+				place = a->op == TokenType::ASSIGN ? "(" + go + "->h_" + g->name + " = true, " + go + ")->f_" + g->name : go + "->ys_ck_" + g->name + "(" + std::to_string(a->line) + ", " + std::to_string(a->col) + ")->f_" + g->name;
+			}
 			Sink sk{"ys::S_FIELD", g->name, a->line, a->col};
 			if (a->op == TokenType::ASSIGN) out += I + place + " = " + convE(a->value, fk, sk, tg->sty) + ";\n";
 			else if (fk == K::S && a->op == TokenType::PLUS_EQ) out += I + strAppend(place, fmtAny(ex(a->value), a->line, a->col)) + ";\n";
@@ -6385,6 +6410,21 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 	// Only a plain name can be narrowed (every other `C | None` access is refused by the checker), and a narrowed name can only become None behind the
 	// checker's back when a call clears it through `@name`, or when it is a global another function resets: those get the guard, the rest do not (speed).
 	std::set<std::string> refNames; // the names the current function passes as `@name`
+	std::set<std::string> trackedOwners; // 8G: classes whose fields may be missing (an ancestor of a class whose constructor skips super().__construct__)
+	// the class that declares field fname as seen from an object of type ty, when its presence is tracked (h_<name> flag + ys_ck_<name> check)
+	bool trackedF(TypeP ty, const std::string &fname) {
+		if (trackedOwners.empty() || !ty) return false;
+		const SType *ct = classOfType(ty);
+		if (!ct || !classes.count(ct->name)) return false;
+		for (CInfo *x : classes[ct->name].mro)
+			for (LetStmt *l : allFields(*x))
+				if (l->name == "self." + fname) return trackedOwners.count(x->name) > 0;
+		return false;
+	}
+	bool trackedName(const std::string &fname) {
+		for (auto &o : trackedOwners) for (LetStmt *l : allFields(classes[o])) if (l->name == "self." + fname) return true;
+		return false;
+	}
 	std::set<std::string> copyNone; // classes whose __copy__ returns None: a variable bound with the hook is null
 	bool mayBeNull(Expr *x) {
 		if (x->type != ExprType::VAR || static_cast<VarExpr *>(x)->name == "self") return false;
@@ -6908,8 +6948,9 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			if (g->object->sty && classOfType(g->object->sty)) {
 				K fk = kindOf(e->sty);
 				if (!(fk == K::N && e->sty && e->sty->k == TK::None) && !(fk == K::I || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::O || fk == K::LO || fk == K::G || fk == K::P || fk == K::U || fk == K::NM || fk == K::ER || fk == K::CL || fk == K::FN || (fk == K::D && dictScalar(e->sty)) || (fk == K::RG && e->sty && (e->sty->k == TK::Bytes || e->sty->k == TK::Tuple)))) unsup("field of type " + (e->sty ? e->sty->str() : std::string("?")), e->line, e->col);
-				if (narrowedOpt(g)) return Em{guardObj(g->object, 'g', g->name, g->line, g->col) + "->f_" + g->name + ".value()", fk, false, e->sty};
-				return Em{guardObj(g->object, 'g', g->name, g->line, g->col) + "->f_" + g->name, fk, false, e->sty};
+				const std::string ck = trackedF(g->object->sty, g->name) ? "->ys_ck_" + g->name + "(" + std::to_string(g->line) + ", " + std::to_string(g->col) + ")" : std::string();
+				if (narrowedOpt(g)) return Em{guardObj(g->object, 'g', g->name, g->line, g->col) + ck + "->f_" + g->name + ".value()", fk, false, e->sty};
+				return Em{guardObj(g->object, 'g', g->name, g->line, g->col) + ck + "->f_" + g->name, fk, false, e->sty};
 			}
 		if (g->object->sty && g->object->sty->k == TK::Class && g->object->sty->name == "object") unsup("member ." + g->name + " of an `object()` read without narrowing (needs `if o is C as v:`)", e->line, e->col);
 		unsup("attribute ." + g->name, e->line, e->col);
@@ -8804,6 +8845,7 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 		if (!(isList(fk) || fk == K::G)) unsup("__traverse__ field of this type", f->line, f->col);
 		std::string objv = tmp();
 		out += I + "auto " + objv + " = " + c.c + ";\n";
+		if (trackedName(fld)) unsup("loop over a field that may be missing (constructor without super().__construct__)", f->line, f->col);
 		c = Em{objv + "->f_" + fld, fk, false, rv->sty};
 		livePlain = true;
 		}
@@ -9336,6 +9378,7 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 						auto *g = static_cast<GetExpr *>(x);
 						StaticRef sr;
 						if (staticRefOf(g, sr) || !g->object->sty || !classOfType(g->object->sty) || !simpleObj(g->object) || mayBeNull(g->object) || narrowedOpt(g) || kindOf(g->sty) != ar.want || cppK(ar.want, g->sty) != cppK(ar.want, p.sty)) unsup("reference to a field of this kind", line, col);
+						if (trackedF(g->object->sty, g->name)) unsup("reference to a field that may be missing (constructor without super().__construct__)", line, col);
 						ar.refName = objRef(g->object) + "->f_" + g->name;
 					}
 					ar.ref = true;

@@ -1,0 +1,33 @@
+warning[W0038 missing-super-call]: this constructor never calls the constructor of 'Base'
+  --> ctor_no_super.Y:13:23
+   |
+13 |       define function __construct__(y: int) -> object: { let self.y : int = y }
+   |                       ^^^^^^^^^^^^^
+   = help: the fields 'Base' sets up are missing from the new object; call `super().__construct__(...)` first
+
+warning[W0044 never-changed]: 'm' is never changed
+  --> ctor_no_super.Y:24:8
+   |
+24 |    let m : NoSuper = NoSuper(3)
+   |        ^ only read
+   = help: a variable that is only read can be `let const m = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const m`
+24 ~    let const m : NoSuper = NoSuper(3)
+
+warning[W0005 self-comparison]: 'n' is compared with itself
+  --> ctor_no_super.Y:26:14
+   |
+26 |    println(n === n)
+   |              ^^^
+   = help: the result never depends on the value; compare it with something else
+
+warning: ctor_no_super.Y (3 warnings)
+<NoSuper instance>
+2
+Instance of 'NoSuper' has no attribute 'x'
+x=4
+4
+false
+true
+Program finished successfully in X seconds with code 0
+rc=0

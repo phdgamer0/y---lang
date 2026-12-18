@@ -105,7 +105,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch09/ex47 | c | DONE (long tail 8C) | S0018 unknown-name: a parent class defined later in the file; the row left the strict set (dynamic-by-purpose) |
 | ch09/ex55 | a (was c) | open | the VM runs it correctly and the checker has no override rule (int `area` overridden by float): left for the owner; native refuses the override |
 | ch09/ex76 | a | done (8G) | a method whose override has another default value for a parameter at 15:62 |
-| ch09/ex78 | a | open | constructor of NoSuper that does not call super().__construct__ as a statement at 21:7 |
+| ch09/ex78 | a | done (8G) | constructor of NoSuper that does not call super().__construct__ as a statement at 21:7 |
 | ch09/ex81 | a | done (8G) | field of type None at 4:52 |
 | ch09/ex86 | a | open | static field of this type or without a type at 4:7 |
 | ch09/ex92 | a (was c) | open | the VM runs it; `-> class` is fine for the checker (only the native emitter prints it as `<error>`). VM suspect for the owner: `Who.me()` (an instance method called on the class) prints None instead of raising |
@@ -143,7 +143,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch10/text3 | a | open | printing a union of objects at 0:0 |
 | ch11p3/ex018 | a | open | two methods named f with the same signature in one class (the VM keeps the last) at 4:7 |
 | ch11x/reserve | b | open | VM decides from std::vector::capacity() and raises a Warning; native capacity differs |
-| ch12/k17 | a | open | constructor of Dog that does not call super().__construct__ as a statement at 12:7 |
+| ch12/k17 | a | done (8G) | constructor of Dog that does not call super().__construct__ as a statement at 12:7 |
 | ch12/t14 | a | done (8E) | a name declared twice in one scope: 'a' at 2:4 |
 | ch12/y03c | c | DONE (long tail 8C) | S0034 duplicate-overload: a class defined twice (the check ran too early to see it); the row left the strict set (dynamic-by-purpose) |
 | ch12/z05 | b | open | imports a module that is missing, not strict or named twice: the VM runs it untyped / raises ModuleNotFoundError |
