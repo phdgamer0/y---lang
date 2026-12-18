@@ -1401,7 +1401,7 @@ book/ch05/p6/a25.ymm	strict	yes
 book/ch05/p6/a26.ymm	strict	yes	
 book/ch05/p6/a27.ymm	strict	yes	
 book/ch05/p6/a28.ymm	strict	yes	
-book/ch05/p6/a29.ymm	strict	no	reference expression at 4:1
+book/ch05/p6/a29.ymm	strict	yes	
 book/ch05/p6/a30.ymm	strict	yes	
 book/ch05/p6/a31.ymm	strict	yes	
 book/ch05/p6/a32.ymm	strict	yes	
@@ -1418,7 +1418,7 @@ book/ch05/p6/a42.ymm	dynamic-by-purpose	no	deliberate error test: the original f
 book/ch05/p6/a43.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0029 OwnershipError too (Cannot take reference of non-lvalue (only variables, list/dict elements and prop)
 book/ch05/p6/a44.ymm	strict	yes	
 book/ch05/p6/a45.ymm	strict	yes	
-book/ch05/p6/a46.ymm	strict	no	reference variable that is assigned a reference again at 6:2
+book/ch05/p6/a46.ymm	strict	yes	
 book/ch05/p6/a47.ymm	strict	yes	
 book/ch05/p6/a48.ymm	strict	yes	
 book/ch05/p6/a49.ymm	strict	yes	
@@ -1494,7 +1494,7 @@ book/ch05/p6/b48.ymm	dynamic-by-purpose	no	the program builds lists / dicts of r
 book/ch05/p6/b49.ymm	strict	yes	
 book/ch05/p6/b50.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete b' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
 book/ch05/p6/c01.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete b' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
-book/ch05/p6/c02.ymm	strict	no	reference expression at 12:3
+book/ch05/p6/c02.ymm	strict	yes	
 book/ch05/p6/c03.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to 'n': found Node | None, expected Node (the original ends with E0035 RecursionError)
 book/ch05/p6/c04.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
 book/ch05/p6/c05.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
@@ -1509,7 +1509,7 @@ book/ch05/p6/c13.ymm	strict	yes
 book/ch05/p6/c14.ymm	strict	yes	
 book/ch05/p6/c15.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete b' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
 book/ch05/p6/c16.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete c' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
-book/ch05/p6/c17.ymm	strict	no	reference into a list that the function changes, passes on or reassigns at 11:1
+book/ch05/p6/c17.ymm	strict	yes	
 book/ch05/p6/c18.ymm	strict	yes	
 book/ch05/p6/c19.ymm	strict	yes	
 book/ch05/p6/c20.ymm	strict	yes	
@@ -1575,7 +1575,7 @@ book/ch05/p6/k05.ymm	strict	yes
 book/ch05/p6/k06.ymm	strict	yes	
 book/ch05/p6/k07.ymm	strict	yes	
 book/ch05/p6/k08.ymm	strict	yes	
-book/ch05/p6/k09.ymm	strict	yes	
+book/ch05/p6/k09.ymm	strict	no	reference variable that is assigned a reference again at 5:2
 book/ch05/p6/k10.ymm	strict	yes	
 book/ch05/p7/a01.ymm	strict	yes	
 book/ch05/p7/a02.ymm	strict	yes	
@@ -1586,7 +1586,7 @@ book/ch05/p7/a06.ymm	strict	yes
 book/ch05/p7/a07.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0010 UnexpectedTokenError too (y-- has no statement separator, so ';' is not allowed)
 book/ch05/p7/b11.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
 book/ch05/p7/b12.ymm	strict	yes	
-book/ch05/p7/b13.ymm	strict	no	reference to a dict entry of this type at 4:4
+book/ch05/p7/b13.ymm	strict	yes	
 book/ch05/p7/b14.ymm	strict	yes	
 book/ch05/p7/b15.ymm	strict	yes	
 book/ch05/p7/b16.ymm	strict	yes	
@@ -1672,7 +1672,7 @@ book/ch05/q03.ymm	dynamic-by-purpose	no	deliberate error test: the original fail
 book/ch05/q04.ymm	dynamic-by-purpose	no	the program writes a const: cannot assign to 'v': it is const (ConstError at run time) (the original ends with E0027 ConstError)
 book/ch05/q05.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected expression)
 book/ch05/q06.ymm	dynamic-by-purpose	no	list of references (@x): typed list refuses (VM TypeError)
-book/ch05/q07.ymm	strict	no	reference to a dict entry of this type at 4:4
+book/ch05/q07.ymm	strict	yes	
 book/ch05/q08.ymm	strict	yes	
 book/ch05/r01.ymm	strict	yes	
 book/ch05/r02.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Cannot assign to a function call; the left side of '=' must be a variable, an in)
@@ -2566,7 +2566,7 @@ book/ch09/ex87.ymm	strict	yes
 book/ch09/ex89.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too ('let b.color' only works inside a class body; to set a field of an existing obje)
 book/ch09/ex90.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: cannot call the constructor of 'Version': '__construct__' is missing the argument 'major' (the original catches an error and prints it)
 book/ch09/ex91.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: cannot call the constructor of 'Needs': '__construct__' is missing the argument 'v' (the original catches an error and prints it)
-book/ch09/ex92.ymm	strict	no	name 'obj' at 5:48
+book/ch09/ex92.ymm	strict	yes	
 book/ch09/ex94.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot return from 'create': found Shape, expected Circle
 book/ch09/ex95.ymm	failed	no	checker: error[S0020 no-such-member]: class 'A' has no parent class: `__super__` raises AttributeError
 book/ch09/ex96.ymm	dynamic-by-purpose	no	the program reaches the end of a typed function: 'ident' is declared `-> None` but returns a T (the original catches an error and prints it)

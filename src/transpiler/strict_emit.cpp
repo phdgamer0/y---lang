@@ -4195,8 +4195,11 @@ public:
 		bool lam = false;
 		auto isRef = [](Expr *v) { return v && v->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(v)->mode == CopyMode::REF; };
 		std::set<Expr *> srcOk;
+		std::set<std::string> aliasLets; // `let q = @x`: a C++ reference, handled by the older rebinding rule
+		std::vector<std::pair<std::string, std::string>> pairs;
 		visitStmts(f->body, [&](Stmt *st) {
 			if (st->type == StmtType::FUNC) lam = true;
+			if (st->type == StmtType::LET && isRef(static_cast<LetStmt *>(st)->value)) aliasLets.insert(static_cast<LetStmt *>(st)->name);
 			if (st->type == StmtType::ASSIGN) {
 				auto *a = static_cast<AssignStmt *>(st);
 				if (a->target->type != ExprType::VAR) return;
@@ -4204,7 +4207,7 @@ public:
 				if (a->op != TokenType::ASSIGN) { bad.insert(tn); return; }
 				if (!isRef(a->value)) return;
 				Expr *in = static_cast<OwnershipExpr *>(a->value)->expr;
-				if (in->type == ExprType::VAR && static_cast<VarExpr *>(in)->name != tn && static_cast<VarExpr *>(in)->name != "self") { r.targets.insert(tn); r.srcs.insert(static_cast<VarExpr *>(in)->name); srcOk.insert(a->value); }
+				if (in->type == ExprType::VAR && static_cast<VarExpr *>(in)->name != tn && static_cast<VarExpr *>(in)->name != "self") { r.targets.insert(tn); r.srcs.insert(static_cast<VarExpr *>(in)->name); pairs.push_back({tn, static_cast<VarExpr *>(in)->name}); srcOk.insert(a->value); }
 				else if (in->type == ExprType::GET && static_cast<GetExpr *>(in)->object->type == ExprType::VAR) { r.targets.insert(tn); srcOk.insert(a->value); }
 			} else if (st->type == StmtType::MULTI_ASSIGN) { for (auto *t : static_cast<MultiAssignStmt *>(st)->targets) if (t->type == ExprType::VAR) bad.insert(static_cast<VarExpr *>(t)->name); }
 			else if (st->type == StmtType::FOR_EACH) { for (auto &n : static_cast<ForEachStmt *>(st)->loopVars) bad.insert(n); }
@@ -4218,6 +4221,7 @@ public:
 		});
 		for (auto &p : f->params) bad.insert(p.name);
 		if (lam) { r.targets.clear(); r.srcs.clear(); return r; }
+		for (auto &pr : pairs) if (aliasLets.count(pr.second) || aliasLets.count(pr.first)) bad.insert(pr.first);
 		for (auto i2 = r.targets.begin(); i2 != r.targets.end();) { if (bad.count(*i2)) i2 = r.targets.erase(i2); else ++i2; }
 		return r;
 	}
@@ -10209,6 +10213,15 @@ Em Emitter::callExpr(CallExpr *c) {
 				}
 				if (noRef && simple)
 					return Em{"ys::raise(\"TypeError\", \"swap requires references. use swap(@a, @b)\", " + std::to_string(c->line) + ", " + std::to_string(c->col) + ")", K::N};
+			}
+			if (c->modes.size() == 2 && c->modes[0] == CopyMode::REF && c->modes[1] == CopyMode::REF && c->args[0]->type == ExprType::VAR && c->args[1]->type == ExprType::VAR && !anyLambda) { // 8F: a variable declared `let const` once: the VM refuses the swap
+				bool anyConst = false;
+				for (int i = 0; i < 2; i++) {
+					const std::string &vn = static_cast<VarExpr *>(c->args[i])->name;
+					auto bi = binds.find(vn);
+					if (constNames.count(vn) && bi != binds.end() && bi->second.n == 1 && !bi->second.odd && bi->second.isConst && find(vn)) anyConst = true;
+				}
+				if (anyConst) return Em{"ys::raise(\"ConstError\", \"cannot swap constants\", " + std::to_string(c->line) + ", " + std::to_string(c->col) + ")", K::N};
 			}
 			for (int i = 0; i < 2; i++) {
 				Expr *a = c->args[i];

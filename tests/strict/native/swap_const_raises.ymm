@@ -1,0 +1,12 @@
+#mode=strict
+define function f1() -> None: { let a1 : int = 1  let const b1 : int = 2  swap(@a1, @b1) }
+define function f2() -> None: { let const a2 : str = "x"  let const b2 : str = "y"  swap(@a2, @b2) }
+define function f3() -> None: { let const a3 : list[int] = [1]  let b3 : list[int] = [2]  swap(@a3, @b3) }
+define function main() -> None: {
+   try: { f1() } catch Error as e do: { println(e.message) }
+   try: { f2() } catch Error as e do: { println(e.message) }
+   try: { f3() } catch Error as e do: { println(e.message) }
+   let const a : int = 1
+   let b : int = 2
+   swap(@a, @b)
+}
