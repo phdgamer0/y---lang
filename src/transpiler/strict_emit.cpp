@@ -5821,7 +5821,9 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			if (!g->object->sty || !classOfType(g->object->sty)) unsup("assignment to this attribute", a->line, a->col);
 			if (!simpleObj(g->object)) unsup("field assignment through a computed object", a->line, a->col);
 			K fk = kindOf(tg->sty);
-			if (!(fk == K::I || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::O || fk == K::LO || fk == K::P || fk == K::U || fk == K::FN)) unsup("field of this type", a->line, a->col);
+			if (!(fk == K::I || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::G || fk == K::O || fk == K::LO || fk == K::P || fk == K::U || fk == K::FN)) unsup("field of this type", a->line, a->col);
+			if (a->op == TokenType::ASSIGN && (isList(fk) || fk == K::G) && (a->value->type == ExprType::VAR || a->value->type == ExprType::GET || a->value->type == ExprType::INDEX)) // the VM stores the very list: both places see later changes
+				unsup("a list field assigned a list variable, field or element (the VM shares the list)", a->line, a->col);
 			std::string place = guardObj(g->object, a->op == TokenType::ASSIGN ? 's' : 'g', g->name, a->line, a->col) + "->f_" + g->name;
 			if (trackedF(g->object->sty, g->name)) { // a store makes the field exist; a compound assignment reads it first
 				std::string go = guardObj(g->object, a->op == TokenType::ASSIGN ? 's' : 'g', g->name, a->line, a->col);
