@@ -38,6 +38,7 @@ inline bool fwFits(uint8_t k, y_i128 v) { return v >= fwMin(k) && v <= fwMax(k);
 std::string fwI128ToString(y_i128 v);
 // "does not fit uint8 (0 to 255)" and the arithmetic text: shared with the strict native runtime so both print the same OverflowError
 std::string fwRangeText(uint8_t k);
+std::string fwOverflowDetail(const std::string &type, int width, bool isSigned, const char *op, const std::string &a, const std::string &b); // "" when it has no closed form
 std::string fwArithOverflowMsg(uint8_t k, const char *op, const std::string &a, const std::string &b);
 std::string fwNegOverflowMsg(uint8_t k, const std::string &a);
 std::string fwCtorOverflowMsg(uint8_t k, const std::string &shown);

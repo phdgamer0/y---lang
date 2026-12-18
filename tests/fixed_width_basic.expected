@@ -119,12 +119,12 @@ ctor bad str: ValueError: Invalid literal for uint8(): 'x'
 ctor nan: ValueError: Cannot convert nan to int8
 -- arithmetic
 255 0 127 -128
-add: OverflowError: uint8 overflow: 200 + 56 does not fit uint8 (0 to 255)
-sub: OverflowError: uint8 overflow: 0 - 1 does not fit uint8 (0 to 255)
-mul: OverflowError: int16 overflow: 300 * 200 does not fit int16 (-32768 to 32767)
+add: OverflowError: uint8 overflow: 200 (8 bits) + 56 (6 bits) needs 9 bits, uint8 holds 8 (unsigned)
+sub: OverflowError: uint8 overflow: 0 (1 bit) - 1 (1 bit) needs 1 bit, uint8 holds 8 (unsigned)
+mul: OverflowError: int16 overflow: 300 (9 bits) * 200 (8 bits) needs 17 bits, int16 holds 16 (signed: 15+sign)
 neg: OverflowError: cannot negate uint8: an unsigned value has no negative
-neg min: OverflowError: int8 overflow: -(-128) does not fit int8 (-128 to 127)
-pow: OverflowError: uint8 overflow: 2 ** 8 does not fit uint8 (0 to 255)
+neg min: OverflowError: int8 overflow: -(-128) (8 bits) needs 9 bits, int8 holds 8 (signed: 7+sign)
+pow: OverflowError: uint8 overflow: 2 (2 bits) ** 8 (4 bits) needs 9 bits, uint8 holds 8 (unsigned)
 128 81 3 -4 2 3
 3.5 float64 3.5 float64
 div0: DivisionByZeroError: Division by zero
@@ -132,13 +132,13 @@ fdiv0: DivisionByZeroError: Division by zero
 mod0: DivisionByZeroError: Modulo by zero
 -- bits
 8 15 6 250 -6 128 25 -4
-shl: OverflowError: uint8 overflow: 1 << 8 does not fit uint8 (0 to 255)
+shl: OverflowError: uint8 overflow: 1 (1 bit) << 8 (4 bits) needs 9 bits, uint8 holds 8 (unsigned)
 shift neg: ValueError: Negative shift count
 -- plain numbers adopt the fixed type when they fit
 uint8 6 uint8 float32 float32
-lit overflow: OverflowError: uint8 overflow: 250 + 10 does not fit uint8 (0 to 255)
+lit overflow: OverflowError: uint8 overflow: 250 (8 bits) + 10 (4 bits) needs 9 bits, uint8 holds 8 (unsigned)
 255 uint8
-typed store: OverflowError: uint8 overflow: 1 + 255 does not fit uint8 (0 to 255)
+typed store: OverflowError: uint8 overflow: 1 (1 bit) + 255 (8 bits) needs 9 bits, uint8 holds 8 (unsigned)
 -- comparisons
 true false true true true
 true false false true true true
@@ -152,7 +152,7 @@ true false false true false
 3 c c c
 3 true false
 [3, 1, 2] 6 uint8 [1, 2, 3] 3 1
-sum overflow: OverflowError: uint8 overflow: 200 + 100 does not fit uint8 (0 to 255)
+sum overflow: OverflowError: uint8 overflow: 200 (8 bits) + 100 (7 bits) needs 9 bits, uint8 holds 8 (unsigned)
 [1.5, 2.5] (1, 2) ababab
 -- int / float literal forms
 -0.5 300.0 18446744073709551615 -9223372036854775808 0 2147483647

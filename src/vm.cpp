@@ -1117,7 +1117,8 @@ void VM::run(Chunk &chunk) {
 						}
 						if (!userDefined && name[0] == '_' && (name == "__mro__" || name == "__var_count__" || name == "__var_names__" ||
 							 name == "__function_count__" || name == "__var_reverse_pairs__" ||
-							 name == "__all_count__" || name == "__all_names__" || name == "__var_values__" || name == "__var_pairs__")) {
+							 name == "__all_count__" || name == "__all_names__" || name == "__var_values__" || name == "__var_pairs__" ||
+							 name == "__ordered_var_names__" || name == "__ordered_var_pairs__")) {
 							ClassObject *cls = nullptr;
 							InstanceObject *inst = nullptr;
 							if (obj.type == ValueType::INSTANCE) {
@@ -1135,12 +1136,16 @@ void VM::run(Chunk &chunk) {
 								}
 								stack.push_back(Value::List(mroList->elements));
 							} else {
-								bool wantsNames = (name.find("_names__") != string::npos);
-								bool wantsValues = (name.find("_values__") != string::npos);
-								bool wantsPairs = (name.find("_pairs__") != string::npos);
-								bool wantsReverse = (name.find("_reverse_") != string::npos);
-								bool wantsVars = (name.find("__var_") != string::npos || name.find("__all_") != string::npos);
-								bool wantsFuncs = (name.find("__function_") != string::npos || name.find("__all_") != string::npos);
+								// __ordered_var_names__ / __ordered_var_pairs__: the same views in declaration order (base classes first)
+								bool ordered = name.compare(0, 10, "__ordered_") == 0;
+								string kind = ordered ? "__" + name.substr(10) : name;
+								bool wantsNames = (kind.find("_names__") != string::npos);
+								bool wantsValues = (kind.find("_values__") != string::npos);
+								bool wantsPairs = (kind.find("_pairs__") != string::npos);
+								bool wantsReverse = (kind.find("_reverse_") != string::npos);
+								bool wantsVars = (kind.find("__var_") != string::npos || kind.find("__all_") != string::npos);
+								bool wantsFuncs = (kind.find("__function_") != string::npos || kind.find("__all_") != string::npos);
+								std::vector<std::pair<string, Value>> orderedItems; // public variables in declaration order
 								std::unordered_set<std::string> seen;
 								ValueSet seenVal;
 								auto nameList = std::make_shared<SetObject>();
@@ -1148,6 +1153,8 @@ void VM::run(Chunk &chunk) {
 								auto pairDict = std::make_shared<DictObject>();
 								auto addName = [&](const std::string &n) {
 									if (seen.insert(n).second && wantsNames) {
+										if (ordered)
+											orderedItems.push_back({n, Value()});
 										nameList->elements.insert(Value::String(n));
 									}
 								};
@@ -1158,6 +1165,8 @@ void VM::run(Chunk &chunk) {
 								};
 								auto addPair = [&](const std::string &n, const Value &v) {
 									if (seen.insert(n).second && wantsPairs) {
+										if (ordered)
+											orderedItems.push_back({n, v});
 										pairDict->items[Value::String(n)] = v;
 									}
 								};
@@ -1186,7 +1195,13 @@ void VM::run(Chunk &chunk) {
 											}
 										}
 										for (auto *ancestor : cls->mro) {
-											for (const auto &pair : ancestor->staticFields) {
+											std::vector<const std::pair<const string, Value> *> sf; // class fields: sorted by name (no declaration order is kept)
+											for (auto &pair : ancestor->staticFields)
+												sf.push_back(&pair);
+											if (ordered)
+												std::sort(sf.begin(), sf.end(), [](auto *a, auto *b) { return a->first < b->first; });
+											for (const auto *pairPtr : sf) {
+												const auto &pair = *pairPtr;
 												AccessLevel acc = ancestor->fieldAccess.count(pair.first) ? ancestor->fieldAccess[pair.first] : AccessLevel::PUBLIC;
 												if (acc == AccessLevel::PUBLIC) {
 													if (wantsValues) {
@@ -1213,7 +1228,17 @@ void VM::run(Chunk &chunk) {
 										}
 									}
 								}
-								if (wantsNames) {
+								if (ordered && wantsNames) {
+									std::vector<Value> items;
+									for (auto &kv : orderedItems)
+										items.push_back(Value::String(kv.first));
+									stack.push_back(Value::List(items));
+								} else if (ordered && wantsPairs) {
+									ValueMap m;
+									for (auto &kv : orderedItems)
+										m[Value::String(kv.first)] = kv.second;
+									stack.push_back(Value::Dict(m));
+								} else if (wantsNames) {
 									stack.push_back(Value::Set(nameList->elements));
 								} else if (wantsValues) {
 									stack.push_back(Value::List(valueItems));

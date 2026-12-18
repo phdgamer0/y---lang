@@ -1,0 +1,29 @@
+~ __ordered_var_names__ / __ordered_var_pairs__: declaration order, base classes first (__var_names__ / __var_pairs__ are for lookup: order does not matter)
+define class Base: {
+   #public:
+      define function __construct__(a):{
+         let self.zeta = a
+         let self.alpha = a + 1
+      }
+   #private:
+   #protected:
+}
+define class Child: inherits Base: {
+   #public:
+      define function __construct__(a):{
+         super().__construct__(a)
+         let self.mid = 3
+         let self.beta = 4
+      }
+   #private:
+   #protected:
+}
+define function main(): {
+   let c = Child(10)
+   println(c.__ordered_var_names__)
+   println(c.__ordered_var_pairs__)
+   println(typeof(c.__ordered_var_names__), typeof(c.__ordered_var_pairs__))
+   println(c.__var_names__ === set(c.__ordered_var_names__))
+   c.late = 5
+   println(c.__ordered_var_names__)
+}

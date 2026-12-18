@@ -203,7 +203,7 @@ warning[E0064 RuntimeWarning]: mixed number types in '+': uint8 and int computed
 -40200 int32
 -402000000000000 int64
 -- no bigint in the type: overflow raises
-uint8 overflow: 250 + 10 does not fit uint8 (0 to 255)
+uint8 overflow: 250 (8 bits) + 10 (4 bits) needs 9 bits, uint8 holds 8 (unsigned)
 250
 -- typed slots check the kind
 300 uint16

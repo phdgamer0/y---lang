@@ -38,7 +38,7 @@ Value byAccess(const std::vector<string> (&groups)[3], Value (*make)(std::vector
 } // namespace
 
 bool isReflectionName(const string &name) {
-	static const std::unordered_set<string> names = {"__function_names__", "__variable_names__", "__variable_pairs__", "__parents__", "__class_name__", "__mro__", "__var_count__", "__var_names__",
+	static const std::unordered_set<string> names = {"__function_names__", "__variable_names__", "__variable_pairs__", "__parents__", "__class_name__", "__mro__", "__var_count__", "__var_names__", "__ordered_var_names__", "__ordered_var_pairs__",
 		"__var_values__", "__var_pairs__", "__var_reverse_pairs__", "__function_count__", "__all_count__", "__all_names__"};
 	return names.count(name) > 0;
 }

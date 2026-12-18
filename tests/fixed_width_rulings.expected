@@ -13,7 +13,7 @@ warning[E0064 RuntimeWarning]: mixed number types in '+': int64 and uint64 compu
 
 5 int64
 18446744073709551610
-OverflowError int64 + uint64 (left int64): int64 overflow: 9223372036854775807 + 10 does not fit int64 (-9223372036854775808 to 9223372036854775807)
+OverflowError int64 + uint64 (left int64): int64 overflow: 9223372036854775807 (63 bits) + 10 (4 bits) needs 65 bits, int64 holds 64 (signed: 63+sign)
 warning[E0064 RuntimeWarning]: mixed number types in '*': uint64 and int64 computed as uint64; write an explicit cast (strict mode requires one)
   --> fixed_width_rulings.Y:14:18
    |
@@ -27,16 +27,16 @@ warning[E0064 RuntimeWarning]: mixed number types in '-': uint64 and int64 compu
    |                               ^
 
 10 9
-OverflowError uint64 + int64: uint64 overflow: 18446744073709551615 + 1 does not fit uint64 (0 to 18446744073709551615)
-OverflowError negative result: uint64 overflow: 10 + -11 does not fit uint64 (0 to 18446744073709551615)
-OverflowError int64 + uint64: int64 overflow: -5 + 18446744073709551615 does not fit int64 (-9223372036854775808 to 9223372036854775807)
+OverflowError uint64 + int64: uint64 overflow: 18446744073709551615 (64 bits) + 1 (1 bit) needs 65 bits, uint64 holds 64 (unsigned)
+OverflowError negative result: uint64 overflow: 10 (4 bits) + -11 (4 bits) needs 1 bit, uint64 holds 64 (unsigned)
+OverflowError int64 + uint64: int64 overflow: -5 (3 bits) + 18446744073709551615 (64 bits) needs 65 bits, int64 holds 64 (signed: 63+sign)
 warning[E0064 RuntimeWarning]: mixed number types in '*': int64 and uint64 computed as int64; write an explicit cast (strict mode requires one)
   --> fixed_width_rulings.Y:18:29
    |
 18 |    try: { println(int64(-1) * big) } catch OverflowError as e do: { println("OverflowError mul:", e.message) }
    |                             ^
 
-OverflowError mul: int64 overflow: -1 * 18446744073709551615 does not fit int64 (-9223372036854775808 to 9223372036854775807)
+OverflowError mul: int64 overflow: -1 (1 bit) * 18446744073709551615 (64 bits) needs 65 bits, int64 holds 64 (signed: 63+sign)
 warning[E0064 RuntimeWarning]: mixed number types in '+': uint32 and int32 computed as int64; write an explicit cast (strict mode requires one)
   --> fixed_width_rulings.Y:19:22
    |

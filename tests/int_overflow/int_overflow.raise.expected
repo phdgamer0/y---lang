@@ -1,21 +1,21 @@
-raised Integer overflow: 9223372036854775807 + 1 does not fit in 64 bits (--int-overflow=raise)
+raised Integer overflow: 9223372036854775807 (63 bits) + 1 (1 bit) needs 65 bits, int holds 64 (signed: 63+sign) (--int-overflow=raise)
 9223372036854775806
 9223372036854775807
 -9223372036854775807
 9223372036854775807 0
-raised Integer overflow: 9223372036854775807 + 1 does not fit in 64 bits (--int-overflow=raise)
+raised Integer overflow: 9223372036854775807 (63 bits) + 1 (1 bit) needs 65 bits, int holds 64 (signed: 63+sign) (--int-overflow=raise)
 -9223372036854775807
-raised Integer overflow: -9223372036854775808 - 1 does not fit in 64 bits (--int-overflow=raise)
+raised Integer overflow: -9223372036854775808 (64 bits) - 1 (1 bit) needs 65 bits, int holds 64 (signed: 63+sign) (--int-overflow=raise)
 -9223372036854775808
-raised Integer overflow: -(-9223372036854775808) does not fit in 64 bits (--int-overflow=raise)
+raised Integer overflow: -(-9223372036854775808) (64 bits) needs 65 bits, int holds 64 (signed: 63+sign) (--int-overflow=raise)
 -9223372036854775808 0
 -9223372036854775807
-raised Integer overflow: -9223372036854775808 + -1 does not fit in 64 bits (--int-overflow=raise)
+raised Integer overflow: -9223372036854775808 (64 bits) + -1 (1 bit) needs 65 bits, int holds 64 (signed: 63+sign) (--int-overflow=raise)
 -9223372036854775807
-raised Integer overflow: -9223372036854775808 * -1 does not fit in 64 bits (--int-overflow=raise)
-raised Integer overflow: -(-9223372036854775808) does not fit in 64 bits (--int-overflow=raise)
-raised Integer overflow: -9223372036854775808 // -1 does not fit in 64 bits (--int-overflow=raise)
-raised Integer overflow: -9223372036854775808 + -1 does not fit in 64 bits (--int-overflow=raise)
+raised Integer overflow: -9223372036854775808 (64 bits) * -1 (1 bit) needs 65 bits, int holds 64 (signed: 63+sign) (--int-overflow=raise)
+raised Integer overflow: -(-9223372036854775808) (64 bits) needs 65 bits, int holds 64 (signed: 63+sign) (--int-overflow=raise)
+raised Integer overflow: -9223372036854775808 (64 bits) // -1 (1 bit) needs 65 bits, int holds 64 (signed: 63+sign) (--int-overflow=raise)
+raised Integer overflow: -9223372036854775808 (64 bits) + -1 (1 bit) needs 65 bits, int holds 64 (signed: 63+sign) (--int-overflow=raise)
 8
 2
 15
@@ -24,7 +24,7 @@ raised Integer overflow: -9223372036854775808 + -1 does not fit in 64 bits (--in
 8
 6074001000
 0
-raised Integer overflow: 3037000500 * 3037000500 does not fit in 64 bits (--int-overflow=raise)
+raised Integer overflow: 3037000500 (32 bits) * 3037000500 (32 bits) needs 65 bits, int holds 64 (signed: 63+sign) (--int-overflow=raise)
 -3037000500
 1 0
 6074001000

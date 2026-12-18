@@ -827,7 +827,7 @@ TypeP StrictTc::get(GetExpr *g) {
 		const FieldInfo *f = findField(ot->name, g->name, &where);
 		if (!f && g->name.size() > 4 && g->name.compare(0, 2, "__") == 0) { // reflection (design R19): static tables of names
 			static const std::map<std::string, TypeP> refl = {
-				{"__class_name__", tStr()}, {"__mro__", tList(tStr())}, {"__parents__", tVarTuple(tStr())}, {"__var_names__", tSet(tStr())}, {"__function_count__", tInt()}, {"__var_count__", tInt()}, {"__all_count__", tInt()},
+				{"__class_name__", tStr()}, {"__mro__", tList(tStr())}, {"__parents__", tVarTuple(tStr())}, {"__var_names__", tSet(tStr())}, {"__ordered_var_names__", tList(tStr())}, {"__function_count__", tInt()}, {"__var_count__", tInt()}, {"__all_count__", tInt()},
 				{"__all_names__", tSet(tStr())}, {"__function_names__", tDict(tStr(), tList(tStr()))}, {"__variable_names__", tDict(tStr(), tDict(tStr(), tList(tStr())))}};
 			auto r = refl.find(g->name);
 			if (r != refl.end())
