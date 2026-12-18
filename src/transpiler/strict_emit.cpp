@@ -882,7 +882,8 @@ public:
 		static const std::set<std::string> ok = {"__construct__", "__copy__", "__display__", "__to_string__", "__plus__", "__minus__", "__times__", "__divide__", "__int_divide__", "__modulo__", "__power__",
 			"__bit_and__", "__bit_or__", "__bit_xor__", "__bit_shl__", "__bit_shr__", "__r_plus__", "__r_minus__", "__r_times__", "__r_divide__", "__r_int_divide__", "__r_modulo__", "__r_power__",
 			"__r_bit_and__", "__r_bit_or__", "__r_bit_xor__", "__r_bit_shl__", "__r_bit_shr__", "__less__", "__greater__", "__less_eq__", "__greater_eq__", "__negative__", "__invert__", "__at__",
-"__has__", "__lacks__", "__to_bool__", "__call__", "__equals__", "__differs__", "__identical__", "__distinct__", "__plus_eq__", "__minus_eq__", "__times_eq__", "__divide_eq__", "__int_divide_eq__", "__modulo_eq__", "__power_eq__", "__increment__", "__decrement__", "__traverse__", "__put__", "__clone__", "__inspect__", "__delete__", "__ref__", "__to_int__", "__to_float__", "__count__", "__advance__"};
+"__has__", "__lacks__", "__to_bool__", "__call__", "__equals__", "__differs__", "__identical__", "__distinct__", "__plus_eq__", "__minus_eq__", "__times_eq__", "__divide_eq__", "__int_divide_eq__", "__modulo_eq__", "__power_eq__", "__increment__", "__decrement__", "__traverse__", "__put__", "__clone__", "__inspect__", "__delete__", "__ref__", "__to_int__", "__to_float__", "__count__", "__advance__",
+			"__xor__", "__nxor__", "__nand__", "__nor__", "__r_xor__", "__r_nxor__", "__r_nand__", "__r_nor__", "__positive__"};
 		return ok.count(n) > 0;
 	}
 	FuncStmt *findDunder(const CInfo *c, const std::string &n) {
@@ -2136,6 +2137,7 @@ public:
 					fi.retTy = f->retSty;
 					if (fi.ret == K::X) unsup("method result type " + (f->retSty ? f->retSty->str() : std::string("?")), f->line, f->col);
 					if (fi.ret == K::D) unsup("method returning a dict (see functions)", f->line, f->col);
+					for (auto &prev : bySig[k]) if (prev.first == ci && prev.second->name == f->name) unsup("two methods named " + f->name + " with the same signature in one class (the VM keeps the last)", f->line, f->col);
 					bySig[k].push_back({ci, f});
 				}
 				fi.leaf = !hasCalls(f);

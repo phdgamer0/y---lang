@@ -1,0 +1,44 @@
+warning[W0044 never-changed]: 'o' is never changed
+ --> dunder_logic5.Y:5:34
+  |
+5 |       define function __r_nand__(o: int) -> str: { return "r_nand " + string(o) }
+  |                                  ^ only read
+  = help: write `const o` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const o`
+5 ~       define function __r_nand__(const o: int) -> str: { return "r_nand " + string(o) }
+
+warning[W0044 never-changed]: 'o' is never changed
+ --> dunder_logic5.Y:6:33
+  |
+6 |       define function __r_nor__(o: int) -> str: { return "r_nor " + string(o) }
+  |                                 ^ only read
+  = help: write `const o` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const o`
+6 ~       define function __r_nor__(const o: int) -> str: { return "r_nor " + string(o) }
+
+warning[W0044 never-changed]: 's' is never changed
+  --> dunder_logic5.Y:17:8
+   |
+17 |    let s : Sig = Sig(true)
+   |        ^ only read
+   = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const s`
+17 ~    let const s : Sig = Sig(true)
+
+warning[W0044 never-changed]: 'p' is never changed
+  --> dunder_logic5.Y:21:8
+   |
+21 |    let p : Plain = Plain()
+   |        ^ only read
+   = help: a variable that is only read can be `let const p = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const p`
+21 ~    let const p : Plain = Plain()
+
+warning: dunder_logic5.Y (4 warnings)
+r_nand 1
+r_nor 0
+false true
+false false
+false
+Program finished successfully in X seconds with code 0
+rc=0
