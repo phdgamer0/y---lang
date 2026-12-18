@@ -418,6 +418,7 @@ struct VarInfo {
 	bool isAlias = false; // a `let r = @x` variable: a C++ reference to x
 	std::string home;	  // an alias: the C++ name of the variable whose storage it names (empty: not an alias)
 	const char *refSink = nullptr; // a reference loop variable of a dict: the sink of a failed store (S_DVALS / S_DVALI); empty: S_ELEM
+	std::string elemKey;  // 8D: `let q = @l[<int literal>]`: "l[3]" (a later `q = @l[3]` rebinds q to the same place: nothing happens)
 	bool eref = false;	  // `let q = @l[i]` of a list the function shrinks or reorders (S20): a ys::ERef, read only by println / print / typeof, written by `q = v`
 	std::string gcnt;	  // a local scalar list that has such references: the C++ name of its generation counter (bumped after each statement in bumpAfter)
 	std::string constMsg; // S24: the ConstError text of a write when it is not "Cannot assign to const reference" (the variable of `for @v in <tuple>`)
@@ -4437,6 +4438,15 @@ public:
 	std::string refIndexRaise(Expr *e) {
 		return "ys::raise(\"TypeError\", \"List index must be an integer\", " + loc(static_cast<OwnershipExpr *>(e)->expr) + ")";
 	}
+	// 8D: "l[3]" for `@l[3]` (a variable list, an int literal index), else empty
+	static std::string elemKeyOf(Expr *e) {
+		if (!e || e->type != ExprType::OWNERSHIP || static_cast<OwnershipExpr *>(e)->mode != CopyMode::REF) return "";
+		Expr *x = static_cast<OwnershipExpr *>(e)->expr;
+		if (x->type != ExprType::INDEX) return "";
+		auto *ix = static_cast<IndexExpr *>(x);
+		if (ix->base->type != ExprType::VAR || ix->index->type != ExprType::NUMBER || static_cast<NumberExpr *>(ix->index)->isFloat) return "";
+		return static_cast<VarExpr *>(ix->base)->name + "[" + static_cast<NumberExpr *>(ix->index)->raw + "]";
+	}
 	void elemAlias(LetStmt *l, OwnershipExpr *o, std::string &out) {
 		if (badRefIndex(o)) {
 			K dk = kindOf(l->sty);
@@ -4488,7 +4498,7 @@ public:
 			else if (st->type == StmtType::FOR_EACH) { for (auto &n : static_cast<ForEachStmt *>(st)->loopVars) if (n == ln || n == l->name) decls++; for (auto *c : static_cast<ForEachStmt *>(st)->collections) okUse.insert(c); } // iterating the list does not resize it (a body that does mentions it as an in-place receiver: bad)
 			else if (st->type == StmtType::ASSIGN) {
 				auto *a = static_cast<AssignStmt *>(st);
-				if (a->target->type == ExprType::VAR && (static_cast<VarExpr *>(a->target)->name == ln || (static_cast<VarExpr *>(a->target)->name == l->name && a->value && a->value->type == ExprType::OWNERSHIP))) bad = true;
+				if (a->target->type == ExprType::VAR && (static_cast<VarExpr *>(a->target)->name == ln || (static_cast<VarExpr *>(a->target)->name == l->name && a->value && a->value->type == ExprType::OWNERSHIP && !(a->op == TokenType::ASSIGN && a->value->type == ExprType::OWNERSHIP && elemKeyOf(a->value) == elemKeyOf(o))))) bad = true;
 			} else if (st->type == StmtType::MULTI_ASSIGN) {
 				for (auto *t : static_cast<MultiAssignStmt *>(st)->targets) if (t->type == ExprType::VAR && (static_cast<VarExpr *>(t)->name == ln || static_cast<VarExpr *>(t)->name == l->name)) bad = true;
 			} else if (st->type == StmtType::DELETE) {
@@ -4518,6 +4528,7 @@ public:
 		if (idx.k != K::I || idx.big) unsup("reference index of this type", l->line, l->col);
 		VarInfo &vi = declare(l->name, ek, l->spec == nullptr, l->line, l->col, gElem ? lv->ty->args[0] : nullptr);
 		vi.viaRef = l->spec == nullptr;
+		vi.elemKey = elemKeyOf(o);
 		vi.isAlias = true;
 		vi.aliasOk = !gElem && ek != K::B; // LT7: the list never changes size here (checked above), so `let r2 = @r` is a second C++ reference to the element
 		if (gElem) { // the reference follows the slot of the list: `r = [0]` replaces the element, a later `l[0] = ...` shows through r
@@ -5372,6 +5383,11 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			if (vv && vv->k == K::TL) unsup("assignment to a variable that holds a tuple of lists", a->line, a->col);
 			if (vv && (vv->k == K::VC || !vv->vrefVec.empty())) { vecAssign(a, out, d); return; }
 		} else if (tg->type == ExprType::INDEX && static_cast<IndexExpr *>(tg)->base->sty && static_cast<IndexExpr *>(tg)->base->sty->k == TK::Vector) { vecAssign(a, out, d); return; }
+		if (tg->type == ExprType::VAR && a->op == TokenType::ASSIGN) { // 8D: `q = @l[3]` for `let q = @l[3]`: q already names that place, the VM does nothing
+			VarInfo *qv = find(static_cast<VarExpr *>(tg)->name);
+			std::string key = elemKeyOf(a->value);
+			if (qv && !key.empty() && qv->elemKey == key && qv->isAlias && !qv->eref) return;
+		}
 		if (tg->type == ExprType::VAR && a->op == TokenType::ASSIGN && a->value && a->value->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(a->value)->mode == CopyMode::REF
 			&& static_cast<OwnershipExpr *>(a->value)->expr->type == ExprType::VAR && static_cast<VarExpr *>(static_cast<OwnershipExpr *>(a->value)->expr)->name != static_cast<VarExpr *>(tg)->name) {
 			// S23: `r = @y` for a reference variable r of the same block: r names y from here on (a new C++ reference; the code before keeps the old one)
