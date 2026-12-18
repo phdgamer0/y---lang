@@ -588,6 +588,7 @@ template <class V> struct ERef {
 	T val() const { if (!ok()) dead_ref(); return (*c->v)[i]; }
 	ERef &operator=(const T &x) { if (!ok()) dead_ref(); (*c->v)[i] = x; return *this; }
 };
+template <class T> inline T &cell_ref(T &x) { return x; }
 template <class V> struct DRef { // `let q = @d["k"]` (S20): dead when a key was removed from the dict (generation) or this key is gone
 	using T = typename V::mapped_type;
 	LG<V> c;
@@ -596,11 +597,27 @@ template <class V> struct DRef { // `let q = @d["k"]` (S20): dead when a key was
 	bool ok() const { return c->g == g && c->v->find(key) != c->v->end(); }
 	T val() const { if (!ok()) dead_ref(); return c->v->find(key)->second; }
 	DRef &operator=(const T &x) { if (!ok()) dead_ref(); c->v->find(key)->second = x; return *this; }
+	auto &ref() { if (!ok()) dead_ref(); return cell_ref(c->v->find(key)->second); } // 8F: a list entry is used in place
 };
 template <class V, class K> inline DRef<V> dref_new(const LG<V> &c, const K &k, int line, int col) {
 	if (c->v->find(k) == c->v->end()) raise("KeyError", "Cannot take a reference to a missing dictionary key", line, col);
 	return DRef<V>{c, k, c->g};
 }
+// 8F: `r = @y` / `r = @b.f` of a plain scalar variable r: r holds its own value until it is bound; a bound r names y (dead when y's scope has ended: AliveG)
+// or a field (the object is kept alive by r, as in the VM), and a read or write of a dead one raises ReferenceError
+struct AliveG { std::shared_ptr<bool> a = std::make_shared<bool>(true); ~AliveG() { *a = false; } };
+template <class T> struct VRef {
+	T own;
+	T *p = nullptr;
+	std::shared_ptr<bool> alive;
+	op<Obj> keep;
+	explicit VRef(T v) : own(std::move(v)) {}
+	bool ok() const { return !alive || *alive; }
+	T val() const { if (!ok()) dead_ref(); return p ? *p : own; }
+	VRef &operator=(const T &x) { if (!ok()) dead_ref(); (p ? *p : own) = x; return *this; }
+	void bind_var(T *q, const std::shared_ptr<bool> &al) { p = q; alive = al; keep = nullptr; }
+	void bind_obj(T *q, op<Obj> k) { p = q; alive = nullptr; keep = std::move(k); }
+};
 template <class T> inline T &at(std::vector<T> &v, i64 i, int line, int col) { return v[at_idx(i, v.size(), line, col)]; }
 template <class T> inline const T &at(const std::vector<T> &v, i64 i, int line, int col) { return v[at_idx(i, v.size(), line, col)]; }
 // an access the compiler proved is inside the list (src/transpiler/strict_range.hpp): no check
@@ -753,6 +770,26 @@ public:
 	CellBox<T> *raw() const { return b_; }
 	static Cp from_raw(CellBox<T> *b) { return Cp(b); }
 };
+template <class T> inline T &cell_ref(Cp<T> &x) { return *x; }
+// 8F: `let r = @l[i][j]` of a local list of lists: r names element j of the row that l[i] held. The row is a shared cell (Cp) that r keeps; r is dead when the slot
+// l[i] holds another cell (`l[i] = [..]`; the emitter allows no other change of l or its rows)
+template <class R> struct NRef {
+	using T = typename R::value_type;
+	const std::vector<Cp<R>> *outer;
+	size_t i;
+	Cp<R> cell;
+	size_t j;
+	bool ok() const { return i < outer->size() && (*outer)[i].id() == cell.id(); }
+	T val() const { if (!ok()) dead_ref(); return (*cell)[j]; }
+	NRef &operator=(const T &x) { if (!ok()) dead_ref(); (*cell)[j] = x; return *this; }
+};
+template <class O> inline auto nref_new(O &o, i64 i, i64 j, int l1, int c1, int l2, int c2) {
+	using R = std::decay_t<decltype(*std::declval<typename O::value_type &>())>;
+	size_t a = at_idx(i, o.size(), l1, c1);
+	Cp<R> cell = o[a];
+	size_t b = at_idx(j, cell->size(), l2, c2);
+	return NRef<R>{&o, a, cell, b};
+}
 template <class T, class U> inline bool operator==(const Cp<T> &a, const Cp<U> &b) { return a.id() == b.id(); }
 template <class T, class U> inline bool operator!=(const Cp<T> &a, const Cp<U> &b) { return a.id() != b.id(); }
 template <class T, class... A> inline Cp<T> mkcell(A &&...a) { return Cp<T>(new CellBox<T>(std::forward<A>(a)...)); }
@@ -1400,6 +1437,18 @@ template <class T> inline T list_pop_at(std::vector<T> &v, i64 i, int line, int 
 	v.erase(v.begin() + j);
 	return x;
 }
+template <class T> inline T list_pop_at_o(std::vector<T> &v, i64 i, int line, int col) { // 8F: xs.pop(i) of a list of objects; a bad index gets the VM's text from a list of as many ints
+	i64 n = (i64)v.size(), j = i < 0 ? i + n : i;
+	if (__builtin_expect(j < 0 || j >= n, 0)) {
+		V r = V::newlist();
+		for (i64 k = 0; k < n; k++) V::push(r, V::i(0));
+		call_method(r, "pop", {V::i(i)}, line, col);
+		raise_index(line, col);
+	}
+	T x = std::move(v[(size_t)j]);
+	v.erase(v.begin() + j);
+	return x;
+}
 template <class T> inline V mcall(T &recv, const char *name, std::initializer_list<V> args, int line, int col) {
 	V r = vof(recv);
 	V res = call_method(r, name, args, line, col);
@@ -1451,6 +1500,7 @@ struct Obj;
 // a static field of one class (S13): `has` is false until the class is written (or declares it); a read then goes to the parent
 template <class T> struct SSlot { bool has = false; T v{}; bool lit = true; }; // lit: a string that is still the program's constant (S13)
 struct Memo { std::unordered_map<const Obj *, op<Obj>> m; }; // one `$x`: an object reached twice is copied once (the VM's deep copy keeps the sharing, and cycles)
+struct ClassId;
 struct Obj {
 #if YS_SLAB
 	static void *operator new(size_t n) { return slab::alloc(n); }
@@ -1463,6 +1513,7 @@ struct Obj {
 	virtual ~Obj() {}
 	virtual std::string ys_str() const { return "<instance>"; }
 	virtual const char *ys_cname() const { return ""; }
+	virtual const ClassId *ys_clsid() const { return nullptr; } // 8F: `obj` in a method: the run-time class of self as a class value
 	virtual std::string ys_lstr() const { return ys_str(); } // the text inside a printed list
 	virtual op<Obj> ys_clone(Memo &) const { return nullptr; }
 	virtual bool ys_ideq(const Obj &) const { return true; }

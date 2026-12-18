@@ -2075,3 +2075,10 @@ Branch `strict/lt8d` from `feature-transpiler`; notes in `docs/longtail.md` ("Lo
 - `class[T]`: lists and dicts of class values, a bare `class` (also a checker fix: it was Invalid as a parameter / result type), subclass constructors of another arity in a class value call.
 - Strict examples: native 2,301 -> 2,323 (manifest refresh; includes the eight 8A rows, `ch10/isop2` and four rows the element-reference argument relaxation freed), 0 verification failures.
 - Open: `a29`, `a46`, `c02`, `c17`, `b13`, `q07` and overloaded constructors in a class value call (reasons in `docs/longtail.md`).
+
+## Long tail 8F (D135)
+
+Branch `strict/lt8f` from `feature-transpiler`; notes in `docs/longtail.md` ("Long tail 8F"), rows in `docs/native-gap.md` (`done (8F)`).
+
+- Native now takes: `r = @y` / `r = @b.f` rebinding a plain scalar (a reference that dies with y's scope, or keeps the object alive; `a46`, `c02`), a reference into a list of objects that `pop` kills (`c17`) and `pop(i)` on such a list, a reference to a dict entry that is a list (`b13`, `q07`), a reference into an inner list that dies when its row is replaced (`a29`), `obj` as a class value (`ex92`), and class value calls with overloaded, variadic or default-taking constructors.
+- Strict examples: native 2,342 -> 2,349 for these 7 rows (2,368 with the rows of 8E merged), 0 verification failures. Left (c12, e02, tuples that share lists, objects in tuples): docs/longtail.md "Long tail 8F".

@@ -1,0 +1,30 @@
+warning[W0044 never-changed]: 'p' is never changed
+  --> list_obj_pop_index.Y:10:5
+   |
+10 | let p: Box = l.pop(1)
+   |     ^ only read
+   = help: a variable that is only read can be `let const p = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const p`
+10 ~ let const p: Box = l.pop(1)
+
+warning[W0044 never-changed]: 'q' is never changed
+  --> list_obj_pop_index.Y:12:5
+   |
+12 | let q: Box = l.pop(-1)
+   |     ^ only read
+   = help: a variable that is only read can be `let const q = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const q`
+12 ~ let const q: Box = l.pop(-1)
+
+warning: list_obj_pop_index.Y (2 warnings)
+2 1
+1 0
+error[E0024 EmptyContainerError]: pop from empty list
+  --> list_obj_pop_index.Y:14:2  in main()
+   |
+14 | l.pop(5)
+   |  ^
+   = note: EmptyContainerError (code -3050100): an operation needs a non-empty container
+
+Program crashed: error code -3050100, process exit status 1
+rc=1

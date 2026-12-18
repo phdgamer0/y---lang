@@ -1,0 +1,81 @@
+warning[W0044 never-changed]: 'x' is never changed
+  --> class_value_overloads.Y:13:37
+   |
+13 |       define function __construct__(x: int, y: int) -> object: { super().__construct__(x + y) }
+   |                                     ^ only read
+   = help: write `const x` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const x`
+13 ~       define function __construct__(const x: int, y: int) -> object: { super().__construct__(x + y) }
+
+warning[W0044 never-changed]: 'y' is never changed
+  --> class_value_overloads.Y:13:45
+   |
+13 |       define function __construct__(x: int, y: int) -> object: { super().__construct__(x + y) }
+   |                                             ^ only read
+   = help: write `const y` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const y`
+13 ~       define function __construct__(x: int, const y: int) -> object: { super().__construct__(x + y) }
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> class_value_overloads.Y:19:37
+   |
+19 |       define function __construct__(x: int, y: int = 5, z: int = 6) -> object: { super().__construct__(x + y + z) }
+   |                                     ^ only read
+   = help: write `const x` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const x`
+19 ~       define function __construct__(const x: int, y: int = 5, z: int = 6) -> object: { super().__construct__(x + y + z) ...
+
+warning[W0044 never-changed]: 'y' is never changed
+  --> class_value_overloads.Y:19:45
+   |
+19 |       define function __construct__(x: int, y: int = 5, z: int = 6) -> object: { super().__construct__(x + y + z) }
+   |                                             ^ only read
+   = help: write `const y` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const y`
+19 ~ ...     define function __construct__(x: int, const y: int = 5, z: int = 6) -> object: { super().__construct__(x + y + z) }
+
+warning[W0044 never-changed]: 'z' is never changed
+  --> class_value_overloads.Y:19:57
+   |
+19 |       define function __construct__(x: int, y: int = 5, z: int = 6) -> object: { super().__construct__(x + y + z) }
+   |                                                         ^ only read
+   = help: write `const z` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const z`
+19 ~ ...     define function __construct__(x: int, y: int = 5, const z: int = 6) -> object: { super().__construct__(x + y + z) }
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> class_value_overloads.Y:31:37
+   |
+31 |       define function __construct__(x: int, *rest: int) -> object: { super().__construct__(x * 10 + length(rest)) }
+   |                                     ^ only read
+   = help: write `const x` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const x`
+31 ~       define function __construct__(const x: int, *rest: int) -> object: { super().__construct__(x * 10 + length(rest)) ...
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> class_value_overloads.Y:35:20
+   |
+35 | define function mk(k: class[A], n: int) -> A: { return k(n) }
+   |                    ^ only read
+   = help: write `const k` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const k`
+35 ~ define function mk(const k: class[A], n: int) -> A: { return k(n) }
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> class_value_overloads.Y:36:21
+   |
+36 | define function mks(k: class[A], s: str) -> A: { return k(s) }
+   |                     ^ only read
+   = help: write `const k` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const k`
+36 ~ define function mks(const k: class[A], s: str) -> A: { return k(s) }
+
+warning: class_value_overloads.Y (8 warnings)
+3 3 14
+1 30
+7 0
+Type mismatch for 'xs': expected int(), got string()
+Type mismatch for 'x': expected int(), got string()
+Type mismatch for 'x': expected int(), got string()
+Program finished successfully in X seconds with code 0
+rc=0

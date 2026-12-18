@@ -1,0 +1,12 @@
+cannot swap constants
+cannot swap constants
+cannot swap constants
+error[E0027 ConstError]: cannot swap constants
+  --> swap_const_raises.Y:11:4  in main()
+   |
+11 |    swap(@a, @b)
+   |    ^^^^
+   = note: ConstError (code -3060000): a const value was changed
+
+Program crashed: error code -3060000, process exit status 1
+rc=1
