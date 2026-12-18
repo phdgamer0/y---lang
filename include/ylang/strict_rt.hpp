@@ -1224,6 +1224,7 @@ inline bool utruthy_x(i64 x) { return x != 0; }
 inline bool utruthy_x(double x) { return x != 0.0; }
 inline bool utruthy_x(bool x) { return x; }
 template <class T> inline bool utruthy_x(const ys::Cp<std::vector<T>> &x) { return !x->empty(); } // LT8B: a list member of a union
+template <class... T> inline bool utruthy_x(const std::tuple<T...> &) { return sizeof...(T) != 0; }
 template <class... T> inline bool utruthy(const std::variant<T...> &u) { return std::visit([](const auto &x) { return utruthy_x(x); }, u); }
 inline std::string fmt_ux(std::monostate) { return "None"; }
 inline std::string fmt_ux(const std::string &x) { return x; }
@@ -1231,6 +1232,7 @@ inline std::string fmt_ux(i64 x) { return std::to_string(x); }
 inline std::string fmt_ux(double x) { return fmt_f(x); }
 inline std::string fmt_ux(bool x) { return x ? "true" : "false"; }
 template <class T> inline std::string fmt_ux(const ys::Cp<std::vector<T>> &x) { return V::str(vof(*x)); }
+template <class... T> inline std::string fmt_ux(const std::tuple<T...> &x) { return V::str(vof(x)); } // LT8E: a tuple member of a union
 template <class... T> inline std::string fmt_un(const std::variant<T...> &u) { return std::visit([](const auto &x) { return fmt_ux(x); }, u); }
 bool ucmp_v(int tok, const V &a, const V &b, int line, int col); // the VM's comparison operator (a TokenType value) as a bool
 template <class T> inline V uv(const T &x) { return vof(x); }

@@ -1,0 +1,25 @@
+#mode=strict
+~ a tuple member of a union: dict values, parameters, results, `is tuple` narrowing, equality, truth value, a copy
+define function show(v: int | tuple[int, str]) -> str: {
+   if v is tuple as t: { return f"tuple {t[0]} {t[1]}" }
+   return f"other {v}"
+}
+define function pick(n: int) -> tuple[int, int] | None: {
+   if n > 0: { return (n, n * 2) }
+   return None
+}
+define function main() -> None: {
+   println(show(3), show((4, "x")))
+   println(pick(2), pick(0))
+   let d : dict[str, list[int] | tuple[int, int]] = {"k": [1, 2], "z": (3, 4)}
+   for k, v in d do: { println(k, v) }
+   let u : int | tuple[int, int] = (1, 2)
+   println(u === 5, u)
+   if u: { println("truthy") }
+   let c : int | tuple[int, int] = $u
+   println(c)
+   u = 7
+   println(u, c)
+   let xs : list[int | tuple[int, int]] = [1, (2, 3), 4]
+   println(xs)
+}
