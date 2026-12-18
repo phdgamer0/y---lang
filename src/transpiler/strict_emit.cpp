@@ -2923,9 +2923,9 @@ public:
 			for (CInfo *x : ci.mro) if (!tos)
 				for (FuncStmt *f : x->methods) if (f->name == "__to_string__" && f->params.empty()) { tos = f; break; }
 			FuncStmt *use = disp ? disp : isErr ? nullptr : tos; // an error instance ignores __to_string__ (probed)
-			if (use && kindOf(use->retSty) != K::S) unsup("__display__ / __to_string__ that does not return a string", use->line, use->col);
 			d += "std::string " + C + "::ys_str() const {\n";
-			if (use) d += "    ys::DispGuard _dg;\n    return const_cast<" + C + " *>(this)->C_" + fns[use].cls->name + "::" + fns[use].cpp + "();\n";
+			if (use && kindOf(use->retSty) != K::S) d += "    ys::DispGuard _dg;\n    const_cast<" + C + " *>(this)->C_" + fns[use].cls->name + "::" + fns[use].cpp + "();\n    ys::raise(\"TypeError\", " + quote(use->name + "() must return a string, got " + vmTypeName(use->retSty, use->line, use->col)) + ", ys::g_disp_line, ys::g_disp_col);\n";
+			else if (use) d += "    ys::DispGuard _dg;\n    return const_cast<" + C + " *>(this)->C_" + fns[use].cls->name + "::" + fns[use].cpp + "();\n";
 			else if (isErr) d += "    return ys::fmt_err(*this, " + quote(ci.name) + ");\n";
 			else d += "    return \"<" + ci.name + " instance>\";\n";
 			d += "}\n";
@@ -2934,8 +2934,8 @@ public:
 				for (CInfo *x : ci.mro) if (!insp)
 					for (FuncStmt *f : x->methods) if (f->name == "__inspect__" && f->params.empty()) { insp = f; break; }
 				if (!insp || isErr) unsup("__inspect__ with parameters or in an error class", ci.decl ? ci.decl->line : 0, 0);
-				if (kindOf(insp->retSty) != K::S) unsup("__inspect__ that does not return a string", insp->line, insp->col);
-				d += "std::string " + C + "::ys_lstr() const {\n    ys::DispGuard _dg;\n    return const_cast<" + C + " *>(this)->C_" + fns[insp].cls->name + "::" + fns[insp].cpp + "();\n}\n";
+				if (kindOf(insp->retSty) != K::S) d += "std::string " + C + "::ys_lstr() const {\n    ys::DispGuard _dg;\n    const_cast<" + C + " *>(this)->C_" + fns[insp].cls->name + "::" + fns[insp].cpp + "();\n    ys::raise(\"TypeError\", " + quote("__inspect__() must return a string, got " + vmTypeName(insp->retSty, insp->line, insp->col)) + ", ys::g_disp_line, ys::g_disp_col);\n}\n";
+				else d += "std::string " + C + "::ys_lstr() const {\n    ys::DispGuard _dg;\n    return const_cast<" + C + " *>(this)->C_" + fns[insp].cls->name + "::" + fns[insp].cpp + "();\n}\n";
 			}
 		}
 		// `===` on objects compares the class and every field, deeply (the VM's strictEquals; probed in docs/strict-mode-log-s5.md)
@@ -5952,6 +5952,21 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		out += I + "}\n";
 		(void)lab;
 	}
+	static std::string vmTypeName(TypeP t, int line, int col) { // the VM's typeName of the value a hook returned
+		if (t) switch (t->k) {
+			case TK::Int: return "int"; case TK::Float: return "float"; case TK::Bool: return "bool"; case TK::None: return "None";
+			case TK::List: return "list"; case TK::Dict: return "dict"; case TK::Set: return "set"; case TK::Tuple: return "tuple"; default: break;
+		}
+		unsup("__display__ / __to_string__ / __inspect__ that returns a value of this type", line, col);
+	}
+	int nonStrHookV = -1;
+	bool nonStrHook() { // some class has a __display__ / __to_string__ / __inspect__ that does not return a string: the print site is kept for the VM's TypeError
+		if (nonStrHookV < 0) {
+			nonStrHookV = 0;
+			for (auto &kv : classes) for (FuncStmt *f : kv.second.methods) if ((f->name == "__display__" || f->name == "__to_string__" || f->name == "__inspect__") && f->params.empty() && kindOf(f->retSty) != K::S) nonStrHookV = 1;
+		}
+		return nonStrHookV == 1;
+	}
 	std::string fmtAny(const Em &v, int line, int col) {
 		switch (v.k) {
 		case K::S: return v.c;
@@ -5975,8 +5990,8 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			case K::TL: return "ys::V::str(" + v.c + ")";
 			case K::NM: return "ys::fmt_num(" + v.c + ")";
 			case K::U: if (isClassUnion(v.ty)) unsup("printing a union of objects", 0, 0); return "ys::fmt_un(" + v.c + ")";
-			case K::O: return "ys::fmt_o(" + v.c + ")";
-			case K::LO: return "ys::fmt_lo(" + v.c + ")";
+			case K::O: return (nonStrHook() ? "(ys::disp_at(" + std::to_string(line) + ", " + std::to_string(col) + "), ys::fmt_o(" : "ys::fmt_o(") + v.c + (nonStrHook() ? "))" : ")");
+			case K::LO: return (nonStrHook() ? "(ys::disp_at(" + std::to_string(line) + ", " + std::to_string(col) + "), ys::fmt_lo(" : "ys::fmt_lo(") + v.c + (nonStrHook() ? "))" : ")");
 			case K::NL: return "std::string(\"None\")";
 			case K::P: return "ys::fmt_opt(" + v.c + ")";
 			case K::ER: return "(" + v.c + ").str()";

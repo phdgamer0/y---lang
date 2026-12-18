@@ -117,7 +117,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch10/copy2 | a | open | __copy__ outside the matched shapes: `@` of an object with a hook in a let at 24:18 |
 | ch10/copy5 | a | open | __copy__ outside the matched shapes: __copy__ that does not return its own class at 4:7 |
 | ch10/del2 | a | DONE (long tail 7) | delete of this target at 8:10 |
-| ch10/disp4 | a | open | __display__ / __to_string__ that does not return a string at 4:7 |
+| ch10/disp4 | a | done (8B) | __display__ / __to_string__ that does not return a string at 4:7 |
 | ch10/dtor7 | a | open | __destruct__ outside the matched shapes: self used as a value at 7:23 |
 | ch10/dtor8 | a | open | __destruct__ outside the matched shapes: a class with a derived class at 5:7 |
 | ch10/enum2 | a | open | enum member value at 17:7 |
@@ -126,7 +126,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch10/inc4 | a | open | __copy__ outside the matched shapes: an object of this form bound by a let at 15:19 |
 | ch10/inh1 | a | open | comparison derived from another method (__less__) at 37:28 |
 | ch10/insp1 | a | open | tuple literal of type tuple[Card, Card] at 17:12 |
-| ch10/insp2 | a | open | __display__ / __to_string__ that does not return a string at 10:7 |
+| ch10/insp2 | a | done (8B) | __display__ / __to_string__ that does not return a string at 10:7 |
 | ch10/isop2 | a | open | name 'Dog' at 23:12 |
 | ch10/iter2 | a | open | loop over an object whose __traverse__ is not `return self.field` or a body that returns a fresh list at 10:4 |
 | ch10/iter6 | a | open | for over several collections of this type at 10:4 |

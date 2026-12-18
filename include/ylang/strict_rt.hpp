@@ -1559,6 +1559,8 @@ template <class T> inline std::enable_if_t<!std::is_base_of<Obj, T>::value, bool
 	return true;
 }
 template <class T> inline std::string fmt_o(const op<T> &p) { return p ? p->ys_str() : std::string("None"); }
+inline int g_disp_line = 0, g_disp_col = 0; // the print site of the object being shown (a __display__ / __inspect__ that returns a non-string raises there)
+inline void disp_at(int line, int col) { g_disp_line = line; g_disp_col = col; }
 template <class T> inline std::string fmt_lo(const std::vector<op<T>> &v) {
 	std::string r = "[";
 	for (size_t i = 0; i < v.size(); i++) { if (i) r += ", "; r += v[i] ? v[i]->ys_lstr() : std::string("None"); }
