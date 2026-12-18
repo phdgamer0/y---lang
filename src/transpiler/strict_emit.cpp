@@ -8093,6 +8093,7 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 		Expr *rc = f->collections[0];
 		K rk = rc && rc->sty ? kindOf(rc->sty) : K::X;
 		bool cellsOk = rk == K::LO || (rk == K::G && rc->sty->args.size() == 1 && !bigT(rc->sty->args[0]) && (kindOf(rc->sty->args[0]) == K::LI || kindOf(rc->sty->args[0]) == K::LF || kindOf(rc->sty->args[0]) == K::LB || kindOf(rc->sty->args[0]) == K::S));
+		if (rk == K::G && rc->sty->args.size() == 1 && rc->sty->args[0] && rc->sty->args[0]->k == TK::BigInt) cellsOk = true; // 8D: list[bigint]: the variable is written back to the slot
 		bool scalarsOk = rk == K::LI || rk == K::LF || rk == K::LB;
 		if (!rc || f->loopVars.size() != 1 || !((rc->type == ExprType::VAR && (scalarsOk || cellsOk)) || (rc->type == ExprType::LIST && scalarsOk))) unsup("for with a reference variable", f->line, f->col);
 		if (rc->type == ExprType::VAR) {
@@ -8549,6 +8550,7 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 			vi.dyn = true; vi.typedBig = true;
 			if (vi.boxed) unsup("bigint loop variable that is put in a list", f->line, f->col);
 			out += I + "        ys::IOwn " + vi.cpp + "(ys::num_I(*" + ref + "[" + ii + "]));\n";
+			if (refLoop) out += I + "        ys::BigWB<std::decay_t<decltype(" + ref + ")>> " + vi.cpp + "_wb(" + ref + ", " + ii + ", " + vi.cpp + ");\n"; // the slot takes the variable's value when the round ends (skip, stop and errors too)
 		} else if (c.k == K::G) {
 			// the loop variable is a copy of the element (shallow for a list of lists)
 			std::string T = cppT(elTy), val = "ys::dr(" + ref + "[" + ii + "])";

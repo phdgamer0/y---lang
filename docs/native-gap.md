@@ -72,7 +72,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch07/p7/g09 | a | open | parameter type bigint \| None at 2:1 |
 | ch07/p7/g10 | a | open | magic method __equal__ at 5:7 |
 | ch07/p7/k04 | a | DONE (long tail 8A) | for with a reference variable at 10:2 |
-| ch07/p7/m02 | a | open | for with a reference variable at 4:1 |
+| ch07/p7/m02 | a | DONE (long tail 8D) | for with a reference variable at 4:1 |
 | ch07/p7/m12 | a | open | loop over a string the body changes at 4:1 |
 | ch07/r02 | a | open | bigint into a union of scalars at 3:38 |
 | ch07/switch_int_keys | a | open | parameter type int \| float \| bool \| str \| bigint \| list[int] \| None at 2:1 |

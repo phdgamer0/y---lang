@@ -1196,6 +1196,11 @@ struct Num {
 	Num &operator=(Num &&o) noexcept { if (this != &o) { if (i.b) big_free(i.b); isF = o.isF; i = o.i; f = o.f; o.i = I{0, nullptr}; } return *this; }
 	~Num() { if (i.b) big_free(i.b); }
 };
+template <class L> struct BigWB { // 8D: `for @x in <list[bigint]>`: x is a copy; the slot takes it back when the round ends
+	L &l; size_t i; const IOwn &v;
+	BigWB(L &l_, size_t i_, const IOwn &v_) : l(l_), i(i_), v(v_) {}
+	~BigWB() { if (i < l.size()) l[i] = mkc<Num>(Num(clone(v))); }
+};
 Num nbin(int op, const Num &a, const Num &b, int line, int col); // the VM's operator for these two kinds
 bool ncmp(int op /*0 < 1 <= 2 > 3 >=*/, const Num &a, const Num &b);
 bool nstrict(const Num &a, const Num &b); // `===`: the same kind and the same value
