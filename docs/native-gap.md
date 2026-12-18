@@ -58,7 +58,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch05/p7/b13 | a | done (8F) | reference to a dict entry of this type at 4:4 |
 | ch05/p7/b26 | a | open | variable type list[int \| bigint] at 3:4 |
 | ch05/p7/b31 | a | DONE (long tail 8D) | reference loop over a dict that the body mentions at 4:4 |
-| ch05/p7/b58 | a | open | unpacking of this value at 4:4 |
+| ch05/p7/b58 | a | done (8J) | unpacking of this value at 4:4 |
 | ch05/p7/c104 | a | DONE (long tail 7) | reference to this variable at 6:4 |
 | ch05/q07 | a | done (8F) | reference to a dict entry of this type at 4:4 |
 | ch06/b19b_resize_catch | b | open | VM decides from std::vector::capacity() and raises a Warning; native capacity differs |

@@ -928,6 +928,12 @@ public:
 	}
 
 	// the names whose value is put into a list as the same object (docs/strict-mode-log-s4.md, aliasing table)
+	static bool unpackCells(Expr *v) { // a variable that holds a list of flat lists
+		if (v->type != ExprType::VAR || !v->sty || kindOf(v->sty) != K::G) return false;
+		K ek = kindOf(v->sty->args[0]);
+		return ek == K::LI || ek == K::LF || ek == K::LB;
+	}
+	bool cellInit = false; // finishLet: the value is already the cell of a boxed variable
 	void computeBoxed(const std::vector<Stmt *> &program) {
 		auto mark = [&](Expr *x) {
 			if (x && x->type == ExprType::VAR && x->sty && isCellKind(kindOf(x->sty))) boxedNames.insert(static_cast<VarExpr *>(x)->name);
@@ -951,6 +957,8 @@ public:
 			}
 		};
 		auto scanS = [&](Stmt *st) {
+			if (st->type == StmtType::MULTI_LET && static_cast<MultiLetStmt *>(st)->unpack && !static_cast<MultiLetStmt *>(st)->values.empty() && static_cast<MultiLetStmt *>(st)->values[0] && unpackCells(static_cast<MultiLetStmt *>(st)->values[0]))
+				for (auto &n : static_cast<MultiLetStmt *>(st)->names) boxedNames.insert(n); // 8J: `let a, b = o` of a list of lists: the names are the elements' own cells
 			if (st->type == StmtType::ASSIGN) {
 				auto *a = static_cast<AssignStmt *>(st);
 				if (a->op == TokenType::ASSIGN && onG(a->target)) mark(a->value);
@@ -5207,7 +5215,7 @@ public:
 			val = "(" + val0 + ").get()";
 		}
 		if (vi.boxed) {
-			val = "ys::mkc<" + ty + ">(" + val0 + ")";
+			val = cellInit ? val0 : "ys::mkc<" + ty + ">(" + val0 + ")";
 			ty = "ys::Cp<" + ty + ">";
 		}
 		if (global && k == K::D) unsup("dict held in a global variable (a function could change it while a caller reads it)", line, col);
@@ -5249,6 +5257,23 @@ public:
 		}
 		if (l->unpack) { // `let a, b = t`: one tuple value, one name per element
 			if (l->values.empty() || !l->values[0]) unsup("tuple unpacking shape", l->line, l->col);
+			if (!global && unpackCells(l->values[0]) && l->specs.size() <= l->names.size()) { // 8J: the elements are shared, not copied (probed: `let a, b = o; a.append(9)` changes o)
+				bool plain = l->names.size() >= 1;
+				for (size_t i = 0; i < l->names.size(); i++) plain = plain && i < l->stys.size() && cppT(l->stys[i]) == cppT(l->values[0]->sty->args[0]) && !(l->specs.size() > i && l->specs[i]);
+				if (plain) {
+					Em t = ex(l->values[0]);
+					out += ind(1) + "ys::unpack_n(" + t.c + ".size(), " + std::to_string(l->names.size()) + ", " + std::to_string(l->line) + ", " + std::to_string(l->col) + ");\n";
+					std::vector<std::string> cells;
+					for (size_t i = 0; i < l->names.size(); i++) cells.push_back(t.c + "[" + std::to_string(i) + "]");
+					for (size_t i = 0; i < l->names.size(); i++) {
+						if (!boxedNames.count(l->names[i])) unsup("unpacked list elements that are not shared cells", l->line, l->col);
+						cellInit = true;
+						finishLet(l->names[i], kindOf(l->stys[i]), true, cells[i], l->line, l->col, out, false, false, l->stys[i]);
+						cellInit = false;
+					}
+					return;
+				}
+			}
 			Em t = ex(l->values[0]);
 			if (t.k != K::T || t.ty->args.size() != l->names.size() || l->stys.size() != l->names.size()) unsup("unpacking of this value", l->line, l->col);
 			std::string tv = tmp();

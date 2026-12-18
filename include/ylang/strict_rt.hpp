@@ -1821,6 +1821,7 @@ template <size_t I, class T> inline std::tuple_element_t<I, std::decay_t<T>> tge
 inline std::string dkey_str(i64 k) { return std::to_string(k); }
 inline std::string dkey_str(const std::string &k) { return k; }
 template <class... T> inline std::string dkey_str(const std::tuple<T...> &k) { return dfmt(k); }
+inline void unpack_n(size_t have, size_t want, int line, int col) { if (have != want) raise("ValueError", "Cannot unpack " + std::to_string(have) + " values into " + std::to_string(want) + " variables", line, col); } // 8J: `let a, b = list`
 [[noreturn]] void raise_key(const std::string &key, bool del, int line, int col); // "Key not found: k" / "Cannot delete key k: it is not in the dictionary"
 template <class K, class V> inline const V &dat(const Dict<K, V> &d, const K &k, int line, int col) {
 	auto it = d.find(k);
