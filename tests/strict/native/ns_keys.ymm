@@ -1,0 +1,6 @@
+#mode=strict
+import "ns_keys_lib.ymm"
+define function main() -> None: {
+   println(ns_keys_lib.keys())
+   println(length(ns_keys_lib.keys()))
+}

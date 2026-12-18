@@ -1,0 +1,27 @@
+#mode=strict
+~ native backend test (LT8K): a destructor on a class that inherits Error: it runs when the caught error is let go
+define class E2: inherits Error: {
+   #public:
+      define function __construct__(c: int) -> object: { let self.c : int = c }
+      define function __destruct__() -> None: { println("d", self.c) }
+   #protected:
+   #private:
+}
+define class E3: inherits E2: {
+   #public:
+      define function __construct__(c: int) -> object: { super().__construct__(c) }
+   #protected:
+   #private:
+}
+define function boom(c: int) -> None: { throw E2(c) }
+define function boom3(c: int) -> None: { throw E3(c) }
+define function main() -> None: {
+   try: { boom(1) } catch E2 as e do: { println("caught", e.c, e.message) }
+   println("after 1")
+   try: { boom3(2) } catch E2 as e do: { println("caught", e.c) }
+   println("after 2")
+   try: { try: { boom(3) } catch E2 as e do: { println("inner", e.c) throw e } } catch Error as f do: { println("outer", f.message) }
+   println("after 3")
+   try: { boom(4) } catch Error as g do: { println("as Error") }
+   println("end")
+}

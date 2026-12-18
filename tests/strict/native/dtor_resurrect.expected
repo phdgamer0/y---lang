@@ -1,0 +1,21 @@
+warning[W0001 unused-variable]: 'o' is never read
+  --> dtor_resurrect.Y:38:8
+   |
+38 |    let o : Once | None = Once(5)
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+
+warning: dtor_resurrect.Y (1 warning)
+destruct 1
+saved 1 1
+cleared: the destructor does not run again
+made 2
+destruct 2
+made 3
+destruct 3
+saved 2 2 3
+once 5
+after once
+end
+Program finished successfully in X seconds with code 0
+rc=0

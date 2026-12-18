@@ -219,11 +219,11 @@ define function main(): {
 <pre><code class="language-text">dictionary
 4
 12
-["Math", "SIDES", "counter", "area", "Point", "circle_area"]
+["Math", "SIDES", "counter", "area", "circle_area", "Point"]
 </code></pre>
 <p>Three facts are visible here.</p>
 <p>First, the name that <code>import "geometry.ymm"</code> creates is the file name without its directory and without the <code>.ymm</code> ending: <code>geometry</code>. If you import <code>"sub/util.ymm"</code> you get the name <code>util</code>.</p>
-<p>Second, the value is a <strong>dictionary</strong> (the type name printed is <code>dictionary</code>). Its keys are the names of everything the file declared at its top level, as strings: the imported <code>Math</code>, the constant, the variable, both functions and the class. The order of the keys is not something to rely on.</p>
+<p>Second, the value is a <strong>dictionary</strong> (the type name printed is <code>dictionary</code>). Its keys are the names of everything the file declared at its top level, as strings: the imported <code>Math</code>, the constant, the variable, both functions and the class. The keys come in the order the file defines its names, the same on every platform.</p>
 <p>Third, because it is a dictionary, you can index it with a string, as <code>geometry["SIDES"]</code> does. You can also write <code>geometry.area(3, 4)</code> with a dot:</p>
 <pre><code class="language-ymm">import "geometry.ymm"
 

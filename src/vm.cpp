@@ -1894,6 +1894,7 @@ void VM::run(Chunk &chunk) {
 								auto info = std::make_shared<ModuleInfo>();
 								info->env = std::make_shared<Env>();
 								info->env->parent = builtinEnv;
+								info->env->vars.order = std::make_shared<std::vector<string>>();
 								info->file = p.string();
 								info->absPath = absPath;
 								info->source = buffer.str();
@@ -1972,8 +1973,8 @@ void VM::run(Chunk &chunk) {
 							importedMod = mod;
 							if (mod->exportVal.type != ValueType::DICT) {
 								auto exportDict = std::make_shared<DictObject>();
-								for (const auto &[key, var] : mod->env->vars)
-									exportDict->items[Value::String(key)] = var.value;
+								for (const auto &key : mod->env->vars.orderedNames())
+									exportDict->items[Value::String(key)] = mod->env->vars.at(key).value;
 								mod->exportVal = Value::Dict(exportDict->items);
 								auto *md = static_cast<DictObject *>(mod->exportVal.ref.get());
 								md->isModule = true;

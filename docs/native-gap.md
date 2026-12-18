@@ -21,7 +21,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch01/p5/j6 | a | open | truth value of this type at 0:0 |
 | ch01/p6/x8 | a | open | exit with a status of this type at 2:87 |
 | ch01/p7/b43 | a | open | variable type tuple[int, list[int], dict[int, int]] at 3:2 |
-| ch01/p7/b64 | a | open | __destruct__ outside the matched shapes: a derived class at 4:7 |
+| ch01/p7/b64 | a | done (8K) | __destruct__ outside the matched shapes: a derived class at 4:7 |
 | ch01/p7/b71 | a | done (8E) | delete of this target at 11:2 |
 | ch02/gc2 | a | done (8B) | variable type list[list[int \| list[int]]] at 3:4 |
 | ch02/global_fnval | c | DONE (long tail 8C) | S0018 unknown-name: a function used before its `define` at the top level; the row left the strict set (dynamic-by-purpose) |
@@ -124,25 +124,25 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch10/copy5 | a | done (8G) | __copy__ outside the matched shapes: __copy__ that does not return its own class at 4:7 |
 | ch10/del2 | a | DONE (long tail 7) | delete of this target at 8:10 |
 | ch10/disp4 | a | done (8B) | __display__ / __to_string__ that does not return a string at 4:7 |
-| ch10/dtor7 | a | open | __destruct__ outside the matched shapes: self used as a value at 7:23 |
+| ch10/dtor7 | a | done (8K) | __destruct__ outside the matched shapes: self used as a value at 7:23 |
 | ch10/dtor8 | a | done (8I) | __destruct__ outside the matched shapes: a class with a derived class at 5:7 |
 | ch10/enum2 | a | open | enum member value at 17:7 |
 | ch10/enum7 | a | done (8E) | enum with a private or protected member (the VM hides it from names() / count() and refuses access) at 2:1 |
 | ch10/enum8 | a | done (8E) | enum member __mro__ at 20:17 |
 | ch10/inc4 | a | done (8G) | __copy__ outside the matched shapes: an object of this form bound by a let at 15:19 |
-| ch10/inh1 | a | open | comparison derived from another method (__less__) at 37:28 |
+| ch10/inh1 | a | done (8K) | comparison derived from another method (__less__) at 37:28 |
 | ch10/insp1 | a | done (8H) | tuple literal of type tuple[Card, Card] at 17:12 |
 | ch10/insp2 | a | done (8B) | __display__ / __to_string__ that does not return a string at 10:7 |
 | ch10/isop2 | a | DONE (long tail 8D) | name 'Dog' at 23:12 |
 | ch10/iter2 | a | done (8E) | loop over an object whose __traverse__ is not `return self.field` or a body that returns a fresh list at 10:4 |
 | ch10/iter6 | a | done (8J) | for over several collections of this type at 10:4 |
-| ch10/logic6 | a | open | `and`/`or` that yields an operand of an object and an int at 10:60 (the xor/nand/nor/nxor part is native since 8E) |
+| ch10/logic6 | a | done (8K) | `and`/`or` that yields an operand of an object and an int at 10:60 (the xor/nand/nor/nxor part is native since 8E) |
 | ch10/ops1 | a | done (8B) | field of type int \| float at 4:10 |
 | ch10/ovl2 | a | open | member .x of an `object()` read without narrowing (needs `if o is C as v:`) at 5:67 |
 | ch10/refl1 | a | open | field of type dict[str, list[str]] at 21:36 |
 | ch10/refl9 | a | open | method call kind at 9:71 |
 | ch10/sup2 | a | DONE (long tail 8A) | field of type class[B] at 20:13 |
-| ch10/text3 | a | open | printing a union of objects at 0:0 |
+| ch10/text3 | a | done (8K) | printing a union of objects at 0:0 |
 | ch11p3/ex018 | a | done (8G) | two methods named f with the same signature in one class (the VM keeps the last) at 4:7 |
 | ch11x/reserve | b | open | VM decides from std::vector::capacity() and raises a Warning; native capacity differs |
 | ch12/k17 | a | done (8G) | constructor of Dog that does not call super().__construct__ as a statement at 12:7 |
@@ -151,9 +151,9 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch12/z05 | b | open | imports a module that is missing, not strict or named twice: the VM runs it untyped / raises ModuleNotFoundError |
 | ch12/z06 | b | open | imports a module that is missing, not strict or named twice: the VM runs it untyped / raises ModuleNotFoundError |
 | ch13/cycle_main | b | open | imports a module that is missing, not strict or named twice: the VM runs it untyped / raises ModuleNotFoundError |
-| ch13/import_file | a | open | name 'geometry' at 5:12 |
+| ch13/import_file | a | done (8K) | name 'geometry' at 5:12 |
 | ch13/import_star_file | a | done (8E) | import of the variable counter (a copy taken at import time; only constants are native) at 1:14 |
-| ch13/j1 | a | open | name 'geometry' at 4:12 |
+| ch13/j1 | a | done (8K) | name 'geometry' at 4:12 |
 | ch13/j3 | a | done (8E) | import of the variable counter (a copy taken at import time; only constants are native) at 1:14 |
 | ch13/j6 | a | done (8I) | namespace member that is not a variable of the module at 3:20 |
 | ch13/k4 | a | done (8E) | import of the variable count (a copy taken at import time; only constants are native) at 1:14 |

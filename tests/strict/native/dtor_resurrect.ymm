@@ -1,0 +1,43 @@
+#mode=strict
+~ native backend test (LT8K): a destructor that stores `self`: the object lives on, its destructor does not run again
+define class Zombie: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+      define function __destruct__() -> None: {
+         println("destruct", self.n)
+         saved.append(self)
+      }
+   #private:
+   #protected:
+}
+define class Once: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+      define function __destruct__() -> None: {
+         println("once", self.n)
+         if self.n > 0: { saved2 = self }
+      }
+   #private:
+   #protected:
+}
+let saved : list[Zombie] = []
+let saved2 : Once | None = None
+define function make(n: int) -> None: {
+   let _z : Zombie = Zombie(n)
+   println("made", _z.n)
+}
+define function main() -> None: {
+   let _z : Zombie | None = Zombie(1)
+   _z = None
+   println("saved", length(saved), saved[0].n)
+   saved.clear()
+   println("cleared: the destructor does not run again")
+   make(2)
+   make(3)
+   println("saved", length(saved), saved[0].n, saved[1].n)
+   let o : Once | None = Once(5)
+   o = None
+   println("after once")
+   saved2 = None
+   println("end")
+}

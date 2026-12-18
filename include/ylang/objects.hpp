@@ -1152,12 +1152,27 @@ inline uint64_t g_envShape = 1;
 struct VarMap : unordered_map<string, Var> {
 	using Base = unordered_map<string, Var>;
 	using Base::Base;
+	std::shared_ptr<std::vector<string>> order; // set for a module's globals only: names in definition order (an unordered_map's order differs per standard library)
 	Var &operator[](const string &k) {
 		size_t n = size();
 		Var &r = Base::operator[](k);
-		if (size() != n)
+		if (size() != n) {
 			++g_envShape;
+			if (order)
+				order->push_back(k);
+		}
 		return r;
+	}
+	std::vector<string> orderedNames() const { // definition order when tracked, else every name
+		std::vector<string> out;
+		if (order) {
+			for (auto &n : *order)
+				if (find(n) != end() && std::find(out.begin(), out.end(), n) == out.end())
+					out.push_back(n);
+		} else
+			for (auto &kv : *this)
+				out.push_back(kv.first);
+		return out;
 	}
 	size_t erase(const string &k) {
 		++g_envShape;

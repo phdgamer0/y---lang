@@ -1,0 +1,39 @@
+#mode=strict
+~ native backend test (LT8K): objects held by a union / a list of unions: sharing, reassignment and destroy order
+define class A: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+      define function __destruct__() -> None: { println("~A", self.n) }
+   #private:
+   #protected:
+}
+define class B: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+      define function __destruct__() -> None: { println("~B", self.n) }
+   #private:
+   #protected:
+}
+define function pick(k: int) -> A | B | None: {
+   if k === 0: { return A(10) }
+   if k === 1: { return B(11) }
+   return None
+}
+define function main() -> None: {
+   let u : A | B | None = A(1)
+   u = B(2)
+   println("reassigned")
+   u = None
+   println("cleared")
+   let l : list[A | B] = [A(3), B(4)]
+   let m : list[A | B] = [l[0], A(5)]
+   println(l, m)
+   l.clear()
+   println("l cleared")
+   let x : A | B | None = pick(0)
+   let z : A | B | None = pick(2)
+   println(x === None, x !== None, z === None)
+   let y : A | B | int = 7
+   println(y === 7, y === 8)
+   println("end")
+}

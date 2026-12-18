@@ -457,7 +457,7 @@ book/ch01/p7/b56.ymm	strict	yes
 book/ch01/p7/b60.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: wrong number of arguments for 'int': got 2 (the original ends with E0021 TooManyArgumentsError)
 book/ch01/p7/b62.ymm	strict	yes	
 book/ch01/p7/b63.ymm	strict	yes	
-book/ch01/p7/b64.ymm	strict	no	__destruct__ outside the matched shapes: a derived class at 4:7
+book/ch01/p7/b64.ymm	strict	yes	
 book/ch01/p7/b65.ymm	strict	yes	
 book/ch01/p7/b66.ymm	strict	yes	
 book/ch01/p7/b67.ymm	strict	yes	
@@ -2628,7 +2628,7 @@ book/ch10/dtor3.ymm	strict	yes
 book/ch10/dtor4.ymm	strict	yes	
 book/ch10/dtor5.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete a' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
 book/ch10/dtor6.ymm	strict	yes	
-book/ch10/dtor7.ymm	strict	no	__destruct__ outside the matched shapes: self used as a value at 7:23
+book/ch10/dtor7.ymm	strict	yes	
 book/ch10/dtor8.ymm	strict	yes	
 book/ch10/dtor9.ymm	strict	yes	
 book/ch10/enum1.ymm	strict	yes	
@@ -2655,7 +2655,7 @@ book/ch10/inc5.ymm	strict	yes
 book/ch10/inc6.ymm	strict	yes	
 book/ch10/inc7.ymm	strict	yes	
 book/ch10/info1.ymm	failed	no	checker: error[S0027 no-signature]: the reflection value '__var_pairs__' has no static type (its length or its value types depend on run-time values)
-book/ch10/inh1.ymm	strict	no	variable type list[Circle | Square] at 38:4
+book/ch10/inh1.ymm	strict	yes	
 book/ch10/insp1.ymm	strict	yes	
 book/ch10/insp2.ymm	strict	yes	
 book/ch10/isop.ymm	strict	yes	
@@ -2674,7 +2674,7 @@ book/ch10/logic2.ymm	strict	yes
 book/ch10/logic3.ymm	strict	yes	
 book/ch10/logic4.ymm	strict	yes	
 book/ch10/logic5.ymm	strict	yes	
-book/ch10/logic6.ymm	strict	no	`and`/`or` that yields an operand of this type at 10:60
+book/ch10/logic6.ymm	strict	yes	
 book/ch10/machine.ymm	strict	yes	
 book/ch10/mixed1.ymm	failed	no	checker: error[S0020 no-such-member]: a Feet | Meters has no field 'v'
 book/ch10/mro1.ymm	failed	no	checker: error[S0027 no-signature]: the reflection value '__var_values__' has no static type (its length or its value types depend on run-time values)
@@ -2718,7 +2718,7 @@ book/ch10/sl2.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter '
 book/ch10/snap2.ymm	dynamic-by-purpose	no	__variable_pairs__ reflection (heterogeneous values)
 book/ch10/sup2.ymm	strict	yes	
 book/ch10/table1.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'o' of '__nand__' has no type [the traced run never reached it]
-book/ch10/text3.ymm	strict	no	printing a union of objects at 0:0
+book/ch10/text3.ymm	strict	yes	
 book/ch10/tostr1.ymm	strict	yes	
 book/ch10/typeof1.ymm	strict	yes	
 book/ch10/un1.ymm	strict	yes	
@@ -3301,7 +3301,7 @@ book/ch13/i3.ymm	dynamic-by-purpose	no	the program uses a name that is not defin
 book/ch13/i4.ymm	strict	yes	
 book/ch13/import_class.ymm	strict	yes	
 book/ch13/import_class_typed.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot call 'area_of': argument 1 ('b') is int but the parameter is Box
-book/ch13/import_file.ymm	strict	no	keys() of a module at 8:20
+book/ch13/import_file.ymm	strict	yes	
 book/ch13/import_math_twice.ymm	strict	yes	
 book/ch13/import_missing.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: the module "geometry.ymm" has no name 'Nope' (the original ends with E0043 InvalidImportError)
 book/ch13/import_star_file.ymm	strict	yes	
@@ -3315,7 +3315,7 @@ book/ch13/input_retry.ymm	strict	yes
 book/ch13/int_big.ymm	strict	yes	
 book/ch13/int_error.ymm	strict	yes	
 book/ch13/int_lenient.ymm	strict	yes	
-book/ch13/j1.ymm	strict	no	keys() of a module at 8:20
+book/ch13/j1.ymm	strict	yes	
 book/ch13/j2.ymm	strict	yes	
 book/ch13/j3.ymm	strict	yes	
 book/ch13/j4.ymm	strict	yes	

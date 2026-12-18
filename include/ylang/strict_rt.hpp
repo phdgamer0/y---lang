@@ -1296,6 +1296,8 @@ inline std::string fmt_ux(double x) { return fmt_f(x); }
 inline std::string fmt_ux(bool x) { return x ? "true" : "false"; }
 template <class T> inline std::string fmt_ux(const ys::Cp<std::vector<T>> &x) { return V::str(vof(*x)); }
 template <class... T> inline std::string fmt_ux(const std::tuple<T...> &x) { return V::str(vof(x)); } // LT8E: a tuple member of a union
+template <class T> inline std::string fmt_o(const op<T> &p); // defined below
+template <class T> inline std::string fmt_ux(const op<T> &x) { return fmt_o(x); } // LT8K: an object member of a union (a null handle is None)
 template <class... T> inline std::string fmt_un(const std::variant<T...> &u) { return std::visit([](const auto &x) { return fmt_ux(x); }, u); }
 bool ucmp_v(int tok, const V &a, const V &b, int line, int col); // the VM's comparison operator (a TokenType value) as a bool
 template <class T> inline V uv(const T &x) { return vof(x); }
@@ -1538,6 +1540,7 @@ struct Obj {
 	virtual op<Obj> ys_clone(Memo &) const { return nullptr; }
 	virtual bool ys_ideq(const Obj &) const { return true; }
 	virtual std::size_t ys_vhash() const { return 0; } // 8J: the VM's hash of an instance (emitted for the classes that can be a set element or a dict key)
+	virtual bool ys_predtor() { return false; } // LT8K: a class with __destruct__ runs it here, before the delete: a destructor that stores `self` keeps the object alive
 };
 // `class[T]` (LT8A): a class held as a value. One ClassId per user class (emitted next to the class); a value is a pointer to it, so `===` is pointer identity.
 struct ClassId { const char *name; bool (*isa)(const Obj *); };
@@ -1549,7 +1552,13 @@ inline bool cls_is(Cls c, const Obj *o) { return o && c->isa(o); } // `x is kind
 template <class T> inline bool cls_is(Cls c, const op<T> &o) { return cls_is(c, static_cast<const Obj *>(o.get())); }
 inline void op_inc(Obj *o) { ++o->rc; }
 // the count is parked high while the destructor runs: a handle made to `this` in there (a method called on self) cannot delete the object a second time
-inline void op_dec(Obj *o) { if (--o->rc == 0) { o->rc = 1ull << 62; delete o; } }
+inline void op_dec(Obj *o) {
+	if (--o->rc == 0) {
+		o->rc = 1ull << 62;
+		if (o->ys_predtor() && o->rc > (1ull << 62)) { o->rc -= 1ull << 62; return; } // the destructor made a new handle that is still held: the object lives on (its destructor does not run again)
+		delete o;
+	}
+}
 template <class T> inline unsigned long op<T>::use_count() const { return p_ ? static_cast<const Obj *>(p_)->rc : 0; }
 // ruling 2 (2026-12-14): the objects of a class with __destruct__ are registered in creation order. At `exit` and at the end of the program the survivors are
 // destroyed newest first, an object held in a field of another survivor right after its holder (the VM's runExitDestructors); the C++ destructor runs the
@@ -1674,6 +1683,14 @@ template <class T> inline std::string fmt_oset(const std::vector<op<T>> &v) { //
 template <class T> inline std::string fmt_lo(const std::vector<op<T>> &v) {
 	std::string r = "[";
 	for (size_t i = 0; i < v.size(); i++) { if (i) r += ", "; r += v[i] ? v[i]->ys_lstr() : std::string("None"); }
+	return r + "]";
+}
+// LT8K: the text of one element of a printed list that holds a union with object members (an object: its text inside a list, anything else as the list shows it)
+template <class T> inline std::string lstr_ue(const op<T> &p) { return p ? p->ys_lstr() : std::string("None"); }
+template <class T> inline std::string lstr_ue(const T &x) { V l = V::newlist(); V::push(l, vof(x)); std::string s = V::str(l); return s.substr(1, s.size() - 2); }
+template <class... U> inline std::string fmt_g(const Lst<Cp<std::variant<U...>>> &v) {
+	std::string r = "[";
+	for (size_t i = 0; i < v.size(); i++) r += (i ? ", " : "") + std::visit([](const auto &x) { return lstr_ue(x); }, *v[i]);
 	return r + "]";
 }
 // the VM's NestGuard: a `$` copy of a chain of 1000 or more objects (the VM counts the copied one too) raises RecursionError (a long linked list would use up the C stack)

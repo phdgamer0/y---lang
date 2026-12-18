@@ -2110,3 +2110,10 @@ Branch `strict/lt8i` from `feature-transpiler`; notes in `docs/longtail.md` ("Lo
 ## Long tail 8J (D139)
 
 Branch `strict/lt8j`. Eight rows native (`ex114`, `ex132`, `d02b_set_object_copy`, `b58`, `stage1`, `iter6`, `b13`, `t_args`): tuple of objects (`ys::OT`, front to back death), `set[Obj]` / `dict[Obj, V]` (`ys::OKey`, the VM's instance hash), list-of-lists unpack sharing cells, object f-string spec, fresh-list `__traverse__` in a multi-collection loop, const union reference parameter, `f(*xs)` with defaults / variadic. Three rows left with reasons (`b26`, `c42`, `refl1`); see docs/longtail.md "Long tail 8J".
+## Long tail 8K (D140)
+
+Branch `strict/lt8k` from `feature-transpiler`; notes in `docs/longtail.md` ("Long tail 8K"), rows in `docs/native-gap.md` (`done (8K)`).
+
+- VM: the names of an imported file's namespace (`keys()`, `values()`, `items()`, printing, iteration) are in definition order, not the `unordered_map` order (platform dependent). The only book output that changes is `ch13` `geometry.keys()`: `["Math", "SIDES", "counter", "area", "Point", "circle_area"]` becomes `["Math", "SIDES", "counter", "area", "circle_area", "Point"]` (BOOK.md and docs/book/s13_3.html).
+- Native: module `keys()`, `typeof(ns)`; unions with object members (lists of them, printing, `sort()`, truthiness, `and`/`or`, `===`); a destructor that stores `self` (the object lives on); a destructor on an `Error` subclass.
+- Strict examples: native 2,393 -> 2,400 of 2,452 (7 rows: `import_file`, `j1`, `text3`, `inh1`, `logic6`, `dtor7`, `b64`). Left, with reasons: `refl9` (the target of `self.__super__.hi()` depends on the run-time class), `ovl2` (a member of an `object()` has no static type).
