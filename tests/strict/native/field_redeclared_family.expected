@@ -1,0 +1,15 @@
+warning[W0044 never-changed]: 'm' is never changed
+ --> ex45.Y:4:27
+  |
+4 |       define function log(m: str) -> None: { println(self.prefix + m) }
+  |                           ^ only read
+  = help: write `const m` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const m`
+4 ~       define function log(const m: str) -> None: { println(self.prefix + m) }
+
+warning: ex45.Y (1 warning)
+[svc] work 1
+[svc] work 2
+["Service", "Logger", "Counter"]
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1175,7 +1175,11 @@ public:
 				for (LetStmt *l : allFields(*kv.second.mro[i]))
 					for (size_t j = i + 1; j < kv.second.mro.size(); j++)
 						for (LetStmt *o : allFields(*kv.second.mro[j]))
-							if (o->name == l->name) unsup("field " + l->name.substr(5) + " redeclared in a derived class", l->line, l->col);
+							if (o->name == l->name) {
+								// 8G: the VM has one field of that name: the same type keeps the ancestor's member (the derived `let` is an assignment to it)
+								if (!l->sty || !o->sty || cppT(l->sty) != cppT(o->sty) || !kindOnlyScalar(l->sty)) unsup("field " + l->name.substr(5) + " redeclared in a derived class", l->line, l->col);
+								dupField.insert(l);
+							}
 		for (auto &kv : classes) kv.second.depth = (int)kv.second.mro.size() - 1; // depth, order
 		for (auto &kv : classes) classOrder.push_back(&kv.second);
 		std::stable_sort(classOrder.begin(), classOrder.end(), [](CInfo *a, CInfo *b) { return a->depth < b->depth; });
@@ -1210,6 +1214,8 @@ public:
 				unsup("class " + ci->name + ": some ancestors have a constructor and some do not", ci->decl->line, ci->decl->col);
 		}
 	}
+	std::set<LetStmt *> dupField; // a field a derived class declares again at the ancestor's type: no second C++ member
+	bool kindOnlyScalar(TypeP t) { K k = kindOf(t); return k == K::I || k == K::F || k == K::B || k == K::S; }
 	std::vector<LetStmt *> allFields(const CInfo &ci) { std::vector<LetStmt *> r = ci.fields; r.insert(r.end(), ci.cfields.begin(), ci.cfields.end()); return r; }
 	// a field read whose type the checker narrowed from `T | None` to T: the field is still a std::optional<T> in the C++ class
 	bool narrowedOpt(GetExpr *g) {
@@ -2922,6 +2928,7 @@ public:
 		if (ci.fam) st += std::string("    ") + (ci.parents.empty() ? "virtual " : "") + "int ys_cid() const" + (ci.parents.empty() ? "" : " override") + " { return " + std::to_string(ci.cid) + "; }\n";
 		for (LetStmt *l : allFields(ci)) {
 			K k = kindOf(l->sty);
+			if (dupField.count(l)) continue;
 			if (bigT(l->sty)) unsup("bigint field (the VM locks such a field to int)", l->line, l->col);
 			if (k == K::N && l->sty->k == TK::None) { st += "    std::nullptr_t f_" + l->name.substr(5) + "{};\n"; continue; } // a field of type None (8G): only None fits
 			if (!(k == K::I || k == K::F || k == K::FX || k == K::B || k == K::S || k == K::LI || k == K::LF || k == K::LB || k == K::O || k == K::LO || k == K::G || k == K::P || k == K::U || k == K::NM || k == K::ER || k == K::CL || k == K::FN || (k == K::D && dictScalar(l->sty)) || (k == K::RG && (l->sty->k == TK::Bytes || l->sty->k == TK::Tuple))))

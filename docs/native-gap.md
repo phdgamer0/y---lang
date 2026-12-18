@@ -101,7 +101,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch09/ex132 | a | open | list method index on a list of objects at 10:15 |
 | ch09/ex33 | a | open | field of this type at 7:18 |
 | ch09/ex39 | a (was c) | open | the VM runs it correctly and the checker has no override rule (`area() -> None` in Shape, `-> int` in Sq): left for the owner (a covariance rule would be new strict policy); native refuses the override |
-| ch09/ex45 | a | open | field n redeclared in a derived class at 19:10 |
+| ch09/ex45 | a | done (8G) | field n redeclared in a derived class at 19:10 |
 | ch09/ex47 | c | DONE (long tail 8C) | S0018 unknown-name: a parent class defined later in the file; the row left the strict set (dynamic-by-purpose) |
 | ch09/ex55 | a (was c) | open | the VM runs it correctly and the checker has no override rule (int `area` overridden by float): left for the owner; native refuses the override |
 | ch09/ex76 | a | done (8G) | a method whose override has another default value for a parameter at 15:62 |
