@@ -1,5 +1,5 @@
 warning[W0044 never-changed]: 'm' is never changed
- --> ex45.Y:4:27
+ --> field_redeclared_family.Y:4:27
   |
 4 |       define function log(m: str) -> None: { println(self.prefix + m) }
   |                           ^ only read
@@ -7,7 +7,7 @@ warning[W0044 never-changed]: 'm' is never changed
   = suggestion: make it const: `const m`
 4 ~       define function log(const m: str) -> None: { println(self.prefix + m) }
 
-warning: ex45.Y (1 warning)
+warning: field_redeclared_family.Y (1 warning)
 [svc] work 1
 [svc] work 2
 ["Service", "Logger", "Counter"]
