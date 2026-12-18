@@ -70,7 +70,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch07/foreach_pairs | a | done (8B) | function result type list[int] \| None at 2:1 |
 | ch07/p7/d06 | a | DONE (long tail 7) | __to_bool__ that does not return a bool at 5:7 |
 | ch07/p7/g09 | a | open | parameter type bigint \| None at 2:1 |
-| ch07/p7/g10 | a | open | magic method __equal__ at 5:7 |
+| ch07/p7/g10 | a | done (8B) | magic method __equal__ at 5:7 |
 | ch07/p7/k04 | a | open | for with a reference variable at 10:2 |
 | ch07/p7/m02 | a | open | for with a reference variable at 4:1 |
 | ch07/p7/m12 | a | open | loop over a string the body changes at 4:1 |

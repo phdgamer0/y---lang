@@ -906,7 +906,7 @@ public:
 			"__bit_and__", "__bit_or__", "__bit_xor__", "__bit_shl__", "__bit_shr__", "__r_plus__", "__r_minus__", "__r_times__", "__r_divide__", "__r_int_divide__", "__r_modulo__", "__r_power__",
 			"__r_bit_and__", "__r_bit_or__", "__r_bit_xor__", "__r_bit_shl__", "__r_bit_shr__", "__less__", "__greater__", "__less_eq__", "__greater_eq__", "__negative__", "__invert__", "__at__",
 "__has__", "__lacks__", "__to_bool__", "__call__", "__equals__", "__differs__", "__identical__", "__distinct__", "__plus_eq__", "__minus_eq__", "__times_eq__", "__divide_eq__", "__int_divide_eq__", "__modulo_eq__", "__power_eq__", "__increment__", "__decrement__", "__traverse__", "__put__", "__clone__", "__inspect__", "__delete__", "__ref__", "__to_int__", "__to_float__", "__count__", "__advance__",
-			"__missing__", "__not_missing__", "__and_equals__", "__or_equals__", "__xor_equals__", "__shl_equals__", "__shr_equals__", "__xor__", "__nxor__", "__nand__", "__nor__", "__r_xor__", "__r_nxor__", "__r_nand__", "__r_nor__", "__positive__"};
+			"__missing__", "__not_missing__", "__and_equals__", "__or_equals__", "__xor_equals__", "__shl_equals__", "__shr_equals__", "__xor__", "__nxor__", "__nand__", "__nor__", "__r_xor__", "__r_nxor__", "__r_nand__", "__r_nor__", "__positive__", "__equal__"};
 		return ok.count(n) > 0;
 	}
 	FuncStmt *findDunder(const CInfo *c, const std::string &n) {
@@ -5932,9 +5932,10 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 	void switchStmt(SwitchStmt *sw, std::string &out, int d) {
 		std::string I = ind(d);
 		Em T = ex(sw->target);
-		if (!(T.k == K::I || T.k == K::F || T.k == K::B || T.k == K::S || T.k == K::NL || T.k == K::LI || T.k == K::LF || T.k == K::LB)) unsup("switch on this type", sw->line, sw->col);
+		if (!(T.k == K::I || T.k == K::F || T.k == K::B || T.k == K::S || T.k == K::NL || (T.k == K::O && T.ty && T.ty->k == TK::Class && T.ty->name != "object") || T.k == K::LI || T.k == K::LF || T.k == K::LB)) unsup("switch on this type", sw->line, sw->col);
+		if (T.k == K::O) for (auto &kv : classes) for (FuncStmt *f : kv.second.methods) if (f->name == "__identical__") unsup("switch on an object while a class defines __identical__ (the VM calls it)", sw->line, sw->col); // LT8B: otherwise the match is the deep `===`
 		std::string t = tmp();
-		std::string ty = T.k == K::NL ? "std::nullptr_t" : (T.k == K::LI || T.k == K::LF || T.k == K::LB) ? std::string(cppOf(T.k)) : T.big ? "ys::I" : T.k == K::B ? "bool" : T.k == K::I ? "long long" : T.k == K::F ? "double" : "std::string"; // LT2: None and lists of scalars too
+		std::string ty = T.k == K::NL ? "std::nullptr_t" : T.k == K::O ? cppT(T.ty) : (T.k == K::LI || T.k == K::LF || T.k == K::LB) ? std::string(cppOf(T.k)) : T.big ? "ys::I" : T.k == K::B ? "bool" : T.k == K::I ? "long long" : T.k == K::F ? "double" : "std::string"; // LT2: None and lists of scalars too
 		// the VM re-evaluates the subject after a body that does not leave: the switch is a loop
 		out += I + "for (;;) {\n" + I + "    " + ty + " " + t + " = " + T.c + ";\n";
 		Em tv{t, T.k, T.big, T.ty};
