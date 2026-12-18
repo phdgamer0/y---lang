@@ -64,10 +64,10 @@ warning: fixed_builtins.Y (6 warnings)
 2 integer
 1
 2
-increment int8 overflow: 127 + 1 does not fit int8 (-128 to 127)
-sum int8 overflow: 100 + 100 does not fit int8 (-128 to 127)
+increment int8 overflow: 127 (7 bits) + 1 (1 bit) needs 9 bits, int8 holds 8 (signed: 7+sign)
+sum int8 overflow: 100 (7 bits) + 100 (7 bits) needs 9 bits, int8 holds 8 (signed: 7+sign)
 abs int8(128) does not fit int8 (-128 to 127)
-decrement uint8 overflow: 0 - 1 does not fit uint8 (0 to 255)
+decrement uint8 overflow: 0 (1 bit) - 1 (1 bit) needs 1 bit, uint8 holds 8 (unsigned)
 2.5 2.5
 Program finished successfully in X seconds with code 0
 rc=0

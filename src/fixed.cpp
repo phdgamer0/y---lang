@@ -31,10 +31,109 @@ std::string fwRangeText(uint8_t k) {
 		return std::string(fwName(k)) + " (about +-" + (k == FW_F32 ? "3.4e38" : "1.8e308") + ")";
 	return std::string(fwName(k)) + " (" + fwI128ToString(fwMin(k)) + " to " + fwI128ToString(fwMax(k)) + ")";
 }
+namespace {
+bool isIntText(const std::string &t) {
+	size_t i = !t.empty() && t[0] == '-';
+	if (i >= t.size())
+		return false;
+	for (; i < t.size(); i++)
+		if (t[i] < '0' || t[i] > '9')
+			return false;
+	return true;
+}
+y_u128 magOfText(const std::string &t, bool &neg) { // |value|; operands are at most 65 bits, so 128 bits hold it
+	neg = t[0] == '-';
+	y_u128 m = 0;
+	for (size_t i = neg; i < t.size(); i++)
+		m = m * 10 + (unsigned)(t[i] - '0');
+	return m;
+}
+int bitLen(y_u128 u) {
+	int n = 0;
+	while (u) {
+		n++;
+		u = u >> 1;
+	}
+	return n;
+}
+// a value's bit count is the bits of its magnitude; zero counts as 1 bit (it still takes a bit to write)
+std::string bitsText(int n) {
+	if (n < 1)
+		n = 1;
+	return "(" + std::to_string(n) + (n == 1 ? " bit)" : " bits)");
+}
+} // namespace
+
+// Shared by the VM, the native runtime and `--int-overflow=raise`: "A (n bits) op B (m bits) needs N bits, T holds W (signed: W-1+sign)".
+// N is exact: the bits of the true result's magnitude, plus the sign bit when the result is negative or the type is signed.
+// Empty when an operand is not an integer or the operator is not one with a closed form here (the caller then prints its plain text).
+std::string fwOverflowDetail(const std::string &type, int width, bool isSigned, const char *op, const std::string &a, const std::string &b) {
+	std::string o = op;
+	bool neg = o == "neg";
+	if (!isIntText(a) || (!neg && !isIntText(b)))
+		return "";
+	bool na, nb = false;
+	y_u128 ma = magOfText(a, na), mb = neg ? (y_u128)0 : magOfText(b, nb);
+	y_u128 mr = 0;
+	bool rneg = false, big = false; // big: the magnitude passed 126 bits, only "more than 126" is printed
+	if (neg) {
+		mr = ma, rneg = !na;
+	} else if (o == "+" || o == "-") {
+		bool sb = o == "-" ? !nb : nb; // a + (signed b)
+		if (na == sb)
+			mr = ma + mb, rneg = na;
+		else if (ma >= mb)
+			mr = ma - mb, rneg = na;
+		else
+			mr = mb - ma, rneg = sb;
+	} else if (o == "*") {
+		mr = ma * mb, rneg = na != nb; // 64 x 64 bits: no wrap in 128
+	} else if (o == "//") {
+		if (mb == 0)
+			return "";
+		mr = ma / mb, rneg = na != nb;
+	} else if (o == "<<") {
+		if (nb || mb > 200)
+			return "";
+		int n = bitLen(ma) + (int)mb;
+		if (n > 126)
+			big = true;
+		else
+			mr = ma << (int)mb, rneg = na;
+	} else if (o == "**") {
+		if (nb || mb > 1000)
+			return "";
+		y_u128 r = 1;
+		for (int i = 0; i < (int)mb && !big; i++) {
+			if (bitLen(r) + bitLen(ma) > 126)
+				big = true;
+			else
+				r = r * ma;
+		}
+		mr = r, rneg = na && ((int)mb & 1);
+	} else
+		return "";
+	int needs = 0;
+	if (!big) {
+		if (mr == 0)
+			rneg = false;
+		needs = (rneg || isSigned) ? (rneg ? bitLen(mr - 1) : bitLen(mr)) + 1 : bitLen(mr);
+	}
+	std::string res = neg ? "-(" + a + ") " + bitsText(bitLen(ma)) : a + " " + bitsText(bitLen(ma)) + " " + op + " " + b + " " + bitsText(bitLen(mb));
+	std::string need = big ? "more than 126 bits" : std::to_string(needs) + (needs == 1 ? " bit" : " bits");
+	std::string holds = type + " holds " + std::to_string(width) + (isSigned ? " (signed: " + std::to_string(width - 1) + "+sign)" : " (unsigned)");
+	return res + " needs " + need + ", " + holds;
+}
 std::string fwArithOverflowMsg(uint8_t k, const char *op, const std::string &a, const std::string &b) {
+	std::string d = fwIsFloat(k) ? "" : fwOverflowDetail(fwName(k), fwBits(k), fwIsSigned(k), op, a, b);
+	if (!d.empty())
+		return std::string(fwName(k)) + " overflow: " + d;
 	return std::string(fwName(k)) + " overflow: " + a + " " + op + " " + b + " does not fit " + fwRangeText(k);
 }
 std::string fwNegOverflowMsg(uint8_t k, const std::string &a) {
+	std::string d = fwIsFloat(k) ? "" : fwOverflowDetail(fwName(k), fwBits(k), fwIsSigned(k), "neg", a, "");
+	if (!d.empty())
+		return std::string(fwName(k)) + " overflow: " + d;
 	return std::string(fwName(k)) + " overflow: -(" + a + ") does not fit " + fwRangeText(k);
 }
 std::string fwCtorOverflowMsg(uint8_t k, const std::string &shown) {

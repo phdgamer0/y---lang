@@ -57,13 +57,13 @@ warning: fixed_width_widen.Y (6 warnings)
 70260 uint32
 261 uint16
 -- a destination with its own declared type decides
-let z: uint8 = w; z += 10 -> OverflowError: uint8 overflow: 250 + 10 does not fit uint8 (0 to 255)
-z: uint8 overflow: 250 + 10 does not fit uint8 (0 to 255)
+let z: uint8 = w; z += 10 -> OverflowError: uint8 overflow: 250 (8 bits) + 10 (4 bits) needs 9 bits, uint8 holds 8 (unsigned)
+z: uint8 overflow: 250 (8 bits) + 10 (4 bits) needs 9 bits, uint8 holds 8 (unsigned)
 250 uint8
 210
-param uint8: uint8 overflow: 250 + 10 does not fit uint8 (0 to 255)
+param uint8: uint8 overflow: 250 (8 bits) + 10 (4 bits) needs 9 bits, uint8 holds 8 (unsigned)
 260 uint16
-narrowed: uint8 overflow: 250 + 10 does not fit uint8 (0 to 255)
+narrowed: uint8 overflow: 250 (8 bits) + 10 (4 bits) needs 9 bits, uint8 holds 8 (unsigned)
 256 uint16
 [260, 251] uint16 uint8
 Program finished successfully in X seconds with code 0

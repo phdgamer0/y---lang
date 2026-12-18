@@ -1,6 +1,6 @@
 260 uint16
 70260 uint32
 270 uint16
-narrowed: uint8 overflow: 250 + 10 does not fit uint8 (0 to 255)
+narrowed: uint8 overflow: 250 (8 bits) + 10 (4 bits) needs 9 bits, uint8 holds 8 (unsigned)
 Program finished successfully in X seconds with code 0
 rc=0

@@ -13,7 +13,7 @@ non-empty
 empty
 false true false
 Bytes assignment index out of range
-uint8 overflow: 200 + 100 does not fit uint8 (0 to 255)
+uint8 overflow: 200 (8 bits) + 100 (7 bits) needs 9 bits, uint8 holds 8 (unsigned)
 Slice assignment does not support a step
 pop index out of bounds
 bytes([72, 105, 0])

@@ -1,0 +1,7 @@
+["zeta", "alpha", "mid", "beta"]
+{"zeta" : 10, "alpha" : 11, "mid" : 3, "beta" : 4}
+list dictionary
+true
+["zeta", "alpha", "mid", "beta", "late"]
+Program finished successfully in X seconds with code 0
+rc=0
