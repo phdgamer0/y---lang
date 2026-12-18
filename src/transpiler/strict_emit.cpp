@@ -976,7 +976,12 @@ public:
 			else if (x->type == ExprType::INDEX && static_cast<IndexExpr *>(x)->base->type == ExprType::VAR) allowed[static_cast<VarExpr *>(static_cast<IndexExpr *>(x)->base)->name]++;
 		});
 		if (bad || rets.empty()) return false;
-		auto fresh = [](Expr *e) { return e && (e->type == ExprType::LIST || e->type == ExprType::COMPREHENSION); };
+		auto fresh = [](Expr *e) {
+			if (!e) return false;
+			if (e->type == ExprType::LIST || e->type == ExprType::COMPREHENSION) return true;
+			if (e->type == ExprType::METHOD_CALL) { auto *m = static_cast<MethodCallExpr *>(e); return m->method == "split" && m->res && m->res->kind == Resolved::BuiltinMethod && m->object->sty && m->object->sty->k == TK::Str; } // LT8E: a new list
+			return false;
+		};
 		std::map<std::string, int> retUses;
 		for (Expr *r : rets) {
 			if (fresh(r)) continue;
