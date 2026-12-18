@@ -1,5 +1,6 @@
 #include "ylang/int128.hpp"
 #include "ylang/parser.hpp"
+#include <algorithm>
 #include <set>
 
 // the left side of an assignment must be something that can hold a value
@@ -1505,6 +1506,20 @@ std::shared_ptr<TypeSpec> Parser::parseTypeSpec(bool topLevel, bool elemConst) {
 	} while (match(TokenType::OR));
 	if (alts.size() == 1)
 		return alts[0];
+	{ // a union has one fixed member order, the strict checker's (owner, 2026-12-19): scalars, bigint, None, then collections; the written order is not kept, so a store error lists
+	  // the members the same way everywhere and an int is never taken by an earlier `float`. Unions with a class, a fixed-width kind or `any` keep the written order.
+		auto rank = [](const TypeSpec &t) {
+			if (!t.alts.empty() || t.fw) return -1;
+			switch (t.base) {
+			case ValueType::INT: return 0; case ValueType::FLOAT: return 1; case ValueType::BOOL: return 2; case ValueType::STRING: return 3; case ValueType::BIGINT: return 4;
+			case ValueType::NONE: return 5; case ValueType::LIST: return 6; case ValueType::SET: return 7; case ValueType::DICT: return 8; case ValueType::TUPLE: return 9;
+			case ValueType::VECTOR: return 10; case ValueType::RANGE: return 11; default: return -1;
+			}
+		};
+		bool all = true;
+		for (auto &a : alts) all = all && rank(*a) >= 0 && a->className.empty();
+		if (all) std::stable_sort(alts.begin(), alts.end(), [&](const std::shared_ptr<TypeSpec> &x, const std::shared_ptr<TypeSpec> &y) { int rx = rank(*x), ry = rank(*y); return rx != ry ? rx < ry : x->str() < y->str(); });
+	}
 	auto u = std::make_shared<TypeSpec>();
 	u->alts = alts;
 	return u;

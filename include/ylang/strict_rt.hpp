@@ -1285,6 +1285,7 @@ template <class... T> inline V vof(const std::variant<T...> &u) { return std::vi
 inline bool utruthy_x(std::monostate) { return false; }
 inline bool utruthy_x(const std::string &x) { return !x.empty(); }
 inline bool utruthy_x(i64 x) { return x != 0; }
+inline bool utruthy_x(const Num &x) { return ntruthy(x); }
 inline bool utruthy_x(double x) { return x != 0.0; }
 inline bool utruthy_x(bool x) { return x; }
 template <class T> inline bool utruthy_x(const ys::Cp<std::vector<T>> &x) { return !x->empty(); } // LT8B: a list member of a union
@@ -1293,6 +1294,7 @@ template <class... T> inline bool utruthy(const std::variant<T...> &u) { return 
 inline std::string fmt_ux(std::monostate) { return "None"; }
 inline std::string fmt_ux(const std::string &x) { return x; }
 inline std::string fmt_ux(i64 x) { return std::to_string(x); }
+inline std::string fmt_ux(const Num &x) { return fmt_num(x); }
 inline std::string fmt_ux(double x) { return fmt_f(x); }
 inline std::string fmt_ux(bool x) { return x ? "true" : "false"; }
 template <class T> inline std::string fmt_ux(const ys::Cp<std::vector<T>> &x) { return V::str(vof(*x)); }
@@ -1309,9 +1311,12 @@ template <class T> struct is_var : std::false_type {};
 template <class... T> struct is_var<std::variant<T...>> : std::true_type {};
 template <class T> inline bool ueq_val(const T &a, const T &b) { return a == b; }
 template <class T> inline bool ueq_val(const ys::Cp<std::vector<T>> &a, const ys::Cp<std::vector<T>> &b) { return *a == *b; } // a list member: by value
+inline bool ueq_cross(const Num &n, i64 v) { return !n.isF && !n.i.b && n.i.v == v; } // 8L: a bigint member holding a small value is `===` to the int of the same value (the VM's BigInt and Int compare by value)
 template <class X, class B> inline bool ueq_one(const X &x, const B &b) {
-	if constexpr (is_var<B>::value) return std::visit([&](const auto &y) { if constexpr (std::is_same_v<X, std::decay_t<decltype(y)>>) return ueq_val(x, y); else return false; }, b);
+	if constexpr (is_var<B>::value) return std::visit([&](const auto &y) { return ueq_one(x, y); }, b);
 	else if constexpr (std::is_same_v<X, B>) return ueq_val(x, b);
+	else if constexpr (std::is_same_v<X, Num> && std::is_same_v<B, i64>) return ueq_cross(x, b);
+	else if constexpr (std::is_same_v<X, i64> && std::is_same_v<B, Num>) return ueq_cross(b, x);
 	else return false;
 }
 template <class A, class B> inline bool ueq(const A &a, const B &b) {
@@ -1328,7 +1333,8 @@ template <class... T> inline bool ustrict(const std::variant<T...> &a, const std
 template <class... T> inline void read_back(const V &v, std::variant<T...> &dst) {
 	switch (V::tag(v)) {
 	case 0: if constexpr ((std::is_same_v<T, std::monostate> || ...)) dst = std::monostate{}; break;
-	case 1: if constexpr ((std::is_same_v<T, i64> || ...)) dst = as_int(v, S_ELEM, "", 0, 0); break;
+	case 1: if constexpr ((std::is_same_v<T, i64> || ...)) dst = as_int(v, S_ELEM, "", 0, 0); else if constexpr ((std::is_same_v<T, Num> || ...)) dst = Num(as_I(v)); break; // (a small int in a union with a bigint member and no int member is that bigint)
+	case 2: if constexpr ((std::is_same_v<T, Num> || ...)) dst = Num(as_I(v)); break;
 	case 3: if constexpr ((std::is_same_v<T, double> || ...)) dst = as_f(v); break;
 	case 4: if constexpr ((std::is_same_v<T, bool> || ...)) dst = as_b(v); break;
 	case 5: if constexpr ((std::is_same_v<T, std::string> || ...)) dst = as_s(v); break;
@@ -1346,6 +1352,11 @@ template <class Dst> inline Dst to_un_num(const Num &n) {
 	if (n.isF) return Dst(std::in_place_type<double>, n.f);
 	if constexpr (std::is_constructible_v<Dst, std::in_place_type_t<long long>, long long>) return Dst(std::in_place_type<long long>, n.i.v);
 	else return Dst(std::in_place_type<double>, (double)n.i.v);
+}
+// an int expression that may hold a BigInt stored into a union with a bigint member: a boxed value is the bigint member; a small one the int member, else the bigint member
+template <class Dst> inline Dst to_un_int(I x) {
+	if (!x.b && std::is_constructible_v<Dst, std::in_place_type_t<long long>, long long>) { if constexpr (std::is_constructible_v<Dst, std::in_place_type_t<long long>, long long>) return Dst(std::in_place_type<long long>, x.v); }
+	return Dst(std::in_place_type<Num>, Num(x));
 }
 template <class Dst> inline Dst to_un_none() { return Dst(std::in_place_type<std::monostate>); }
 template <class Dst, class P, class X> inline Dst to_un_obj(const std::shared_ptr<X> &p) { return p ? Dst(std::in_place_type<P>, p) : Dst(std::in_place_type<std::monostate>); } // a nullable handle into a union of objects

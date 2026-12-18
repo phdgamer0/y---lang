@@ -1,0 +1,24 @@
+#mode=strict
+define function name(const v: None | bigint | bool | float | int | list[int] | str) -> str: {
+   switch v: {
+      case 1 then do: { return "one" }
+      case "s" then do: { return "str" }
+      case None then do: { return "none" }
+      default do: { return "other" }
+   }
+}
+define function twice(const v: bigint | str | None) -> bigint | str | None: {
+
+   return v
+}
+define function main() -> None: {
+   println(name(1), name(2.0), name("s"), name(None), name(2 ** 70), name([1]), name(true))
+   let const a : bigint | str | None = 5
+   let const b : bigint | str | None = 2 ** 80
+   let const c : bigint | str | None = "x"
+   println(a, b, c, twice(a), twice(b), twice(c), twice(None))
+   let const d : int | bigint | str = 7
+   let const e : int | bigint | str = 2 ** 70
+   println(d, e, typeof(d), typeof(e))
+   println(d === 7, e === d, a === 5)
+}

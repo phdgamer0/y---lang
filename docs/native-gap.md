@@ -71,17 +71,17 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch06/k01b_comp_dict_dup | a | done (8E) | dict loop variable that is put in a list at 4:12 |
 | ch06/k03_comp_flatten | a | open | flatten() changes its receiver in place (and its type; S15 n18) at 6:9 |
 | ch06/n01_bfs | a | DONE (long tail 7) | parameter type set[tuple[int, int]] at 12:1 |
-| ch07/b02 | a | open | parameter type int \| float \| bool \| str \| bigint \| list[int] \| None at 2:1 |
+| ch07/b02 | a | done (8L) | bigint member of a union: a ys::Num alternative; switch on a union |
 | ch07/f06 | a | DONE (long tail 7) | skip outside a range/list loop at 6:9 |
 | ch07/foreach_pairs | a | done (8B) | function result type list[int] \| None at 2:1 |
 | ch07/p7/d06 | a | DONE (long tail 7) | __to_bool__ that does not return a bool at 5:7 |
-| ch07/p7/g09 | a | open | parameter type bigint \| None at 2:1 |
+| ch07/p7/g09 | a | done (8L) | bigint member of a union: a ys::Num alternative |
 | ch07/p7/g10 | a | done (8B) | magic method __equal__ at 5:7 |
 | ch07/p7/k04 | a | DONE (long tail 8A) | for with a reference variable at 10:2 |
 | ch07/p7/m02 | a | DONE (long tail 8D) | for with a reference variable at 4:1 |
 | ch07/p7/m12 | a | done (8E) | loop over a string the body changes at 4:1 |
 | ch07/r02 | a | done (8B) | bigint into a union of scalars at 3:38 |
-| ch07/switch_int_keys | a | open | parameter type int \| float \| bool \| str \| bigint \| list[int] \| None at 2:1 |
+| ch07/switch_int_keys | a | done (8L) | bigint member of a union: a ys::Num alternative; switch on a union |
 | ch07/switch_strings | a | done (8B) | bigint into a union of scalars at 3:38 |
 | ch08/both | a | done (8B) | parameter type int \| str \| list[int] at 1:14 |
 | ch08/cachelist | a | done (8B) | cached function with a parameter of type list[int] at 4:1 |
