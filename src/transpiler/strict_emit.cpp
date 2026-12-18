@@ -9249,8 +9249,15 @@ Em Emitter::classCall(CallExpr *c, const Em &fv) {
 		if (cts == tcts) code = "return " + newObject(*ci, d, c->args, c->line, c->col).c + ";";
 		else { // another constructor: only a clear type mismatch (or a match by type) is known here
 			size_t np = d ? d->params.size() : 0;
-			if (c->args.size() != np) unsup("class value: a subclass with a constructor of another arity", c->line, c->col);
-			std::string bad;
+			std::string bad, badType = "TypeError";
+			if (c->args.size() != np) { // 8D: the VM's arity errors (the arguments are evaluated first)
+				size_t nreq = 0;
+				if (d) for (auto &pp : d->params) { if (pp.isVariadic || pp.isKwargs) unsup("class value: a subclass constructor with this parameter", c->line, c->col); if (!pp.defaultValue) nreq++; }
+				if (c->args.size() > np) { bad = "Too many arguments: '__construct__' takes " + std::to_string(np) + " but " + std::to_string(c->args.size()) + " were given"; badType = "TooManyArgumentsError"; }
+				else if (c->args.size() < nreq) { bad = "Missing required argument '" + d->params[c->args.size()].name + "'"; badType = "MissingArgumentError"; }
+				else unsup("class value: a subclass with a constructor of another arity (defaults)", c->line, c->col);
+				np = 0;
+			}
 			for (size_t i = 0; i < np && bad.empty(); i++) {
 				const SType *pt = d->params[i].sty, *at = c->args[i]->sty;
 				if (!pt || !at || d->params[i].isVariadic || d->params[i].isKwargs || d->params[i].mode != CopyMode::SHALLOW) unsup("class value: a subclass constructor with this parameter", c->line, c->col);
@@ -9261,7 +9268,7 @@ Em Emitter::classCall(CallExpr *c, const Em &fv) {
 			if (bad.empty()) code = "return " + newObject(*ci, d, c->args, c->line, c->col).c + ";";
 			else {
 				for (auto *a : c->args) code += "(void)(" + ex(a).c + "); ";
-				code += "ys::raise(\"TypeError\", " + quote(bad) + ", " + std::to_string(c->line) + ", " + std::to_string(c->col) + "); return {};";
+				code += "ys::raise(\"" + badType + "\", " + quote(bad) + ", " + std::to_string(c->line) + ", " + std::to_string(c->col) + "); return {};";
 			}
 		}
 		if (code.find('\001') != std::string::npos) unsup("class value call with arguments that need statements", c->line, c->col);
