@@ -141,7 +141,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch10/refl9 | a | open | method call kind at 9:71 |
 | ch10/sup2 | a | DONE (long tail 8A) | field of type class[B] at 20:13 |
 | ch10/text3 | a | open | printing a union of objects at 0:0 |
-| ch11p3/ex018 | a | open | two methods named f with the same signature in one class (the VM keeps the last) at 4:7 |
+| ch11p3/ex018 | a | done (8G) | two methods named f with the same signature in one class (the VM keeps the last) at 4:7 |
 | ch11x/reserve | b | open | VM decides from std::vector::capacity() and raises a Warning; native capacity differs |
 | ch12/k17 | a | done (8G) | constructor of Dog that does not call super().__construct__ as a statement at 12:7 |
 | ch12/t14 | a | done (8E) | a name declared twice in one scope: 'a' at 2:4 |
