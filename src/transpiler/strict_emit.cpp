@@ -1268,22 +1268,6 @@ public:
 	}
 	std::set<LetStmt *> dupField; // a field a derived class declares again at the ancestor's type: no second C++ member
 	bool kindOnlyScalar(TypeP t) { K k = kindOf(t); return k == K::I || k == K::F || k == K::B || k == K::S; }
-	// LT8I: the VM copies an object's fields in the iteration order of its std::unordered_map (not the declared order): a __clone__ that prints shows it. The
-	// same container, filled in the constructor's order, gives the same order here (one binary is both the VM and the emitter); with an ancestor the fill order is not known: refuse
-	std::vector<LetStmt *> copyOrder(const CInfo &ci, int line, int col) {
-		std::vector<LetStmt *> fs = allFields(ci);
-		bool anyClone = false;
-		for (auto &kv : classes) for (FuncStmt *f : kv.second.methods) if (f->name == "__clone__") anyClone = true;
-		int objs = 0;
-		for (LetStmt *l : fs) { K k = kindOf(l->sty); if (k == K::O || k == K::LO) objs++; }
-		if (!anyClone || objs < 2) return fs;
-		if (ci.mro.size() > 1) unsup("a deep copy of an object with an ancestor and several object fields, where a class has __clone__ (the VM copies the fields in hash order)", line, col);
-		std::unordered_map<std::string, LetStmt *> um;
-		for (LetStmt *l : fs) um[l->name.substr(5)] = l;
-		std::vector<LetStmt *> r;
-		for (auto &kv : um) r.push_back(kv.second);
-		return r;
-	}
 	std::vector<LetStmt *> allFields(const CInfo &ci) { std::vector<LetStmt *> r = ci.fields; r.insert(r.end(), ci.cfields.begin(), ci.cfields.end()); return r; }
 	// a field read whose type the checker narrowed from `T | None` to T: the field is still a std::optional<T> in the C++ class
 	bool narrowedOpt(GetExpr *g) {
@@ -3234,7 +3218,7 @@ public:
 			d += "void " + C + "::ys_deepen_" + ci.name + "(ys::Memo &) {}\n";
 			// `c++` as a value: the VM copies the old value field by field, without running the hook (probed: ch10/inc4)
 			d += "static ys::op<" + C + "> ys_plain_" + ci.name + "(const ys::op<" + C + "> &p) {\n    if (!p) return nullptr;\n    ys::Memo m;\n    auto o = ys::omk<" + C + ">(*p);\n    m.m[p.get()] = o;\n";
-			for (LetStmt *l : copyOrder(ci, ci.fields.empty() ? 0 : ci.fields[0]->line, 0)) {
+			for (LetStmt *l : allFields(ci)) {
 				K k = kindOf(l->sty);
 				if (k == K::O || k == K::LO) d += "    o->f_" + l->name.substr(5) + " = ys::dp(o->f_" + l->name.substr(5) + ", m);\n";
 				else if (k == K::G) d += "    o->f_" + l->name.substr(5) + " = ys::deep(o->f_" + l->name.substr(5) + ");\n";

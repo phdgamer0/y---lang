@@ -1,7 +1,7 @@
-  __clone__ bb
-  __clone__ m1
-  __clone__ aa
   __clone__ zz
+  __clone__ aa
+  __clone__ m1
+  __clone__ bb
 zz-copy
 Program finished successfully in X seconds with code 0
 rc=0
