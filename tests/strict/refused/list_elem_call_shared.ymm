@@ -1,0 +1,17 @@
+#mode=strict
+define class Box: {
+   #public:
+      define function __construct__() -> object: { let self.xs : list[int] = [1] }
+      define function view() -> list[int]: { return self.xs }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let b : Box = Box()
+   let l : list[int] = b.view()
+   l.append(2)
+   println(b.xs, l)
+   let ll : list[list[int]] = [b.view()]
+   ll[0].append(7)
+   println(b.xs, ll)
+}

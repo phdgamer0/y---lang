@@ -1,0 +1,27 @@
+#mode=strict
+define class Box: {
+   #public:
+      define function __construct__() -> object: { let self.u : int | list[int] = 1
+         let self.v : list[int] | None = None }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let a : Box = Box()
+   let b : Box = Box()
+   let l : list[int] = [1]
+   a.u = l
+   l.append(2)
+   println(a.u, l)
+   b.u = a.u
+   println(a.u, b.u, l)
+   b.v = l
+   l.append(4)
+   println(b.v, l)
+   let w : int | list[int] = 0
+   w = l
+   l.append(5)
+   println(w, l)
+   let x : int | list[int] = w
+   println(w, x, l)
+}

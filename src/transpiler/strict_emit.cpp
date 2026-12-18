@@ -1002,6 +1002,31 @@ public:
 		}
 		return true;
 	}
+	static bool hasListAlt(const SType *t) {
+		if (!t) return false;
+		if (t->k == TK::List) return true;
+		if (t->k == TK::Union) for (auto &x : t->args) if (hasListAlt(x)) return true;
+		return false;
+	}
+	// LT8I: every `return` of f gives a list the call owns: the VM copies a returned local or parameter (probed), but returns a field / global / static / element as it is
+	bool ownedReturns(FuncStmt *f) {
+		std::set<std::string> mine;
+		for (auto &p : f->params) if (p.mode != CopyMode::REF) mine.insert(p.name);
+		std::vector<Expr *> rets;
+		bool bad = false;
+		visitStmts(f->body, [&](Stmt *st) {
+			if (st->type == StmtType::RETURN) rets.push_back(static_cast<ReturnStmt *>(st)->value);
+			else if (st->type == StmtType::LET) { auto *l = static_cast<LetStmt *>(st); if (!(l->value && l->value->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(l->value)->mode == CopyMode::REF)) mine.insert(l->name); else bad = true; }
+			else if (st->type == StmtType::FUNC || st->type == StmtType::MULTI_LET || st->type == StmtType::MULTI_ASSIGN) bad = true;
+		}, [&](Expr *x) { if (x->type == ExprType::LAMBDA) bad = true; });
+		if (bad || rets.empty()) return false;
+		for (Expr *r : rets) {
+			if (!r) return false;
+			if (r->type == ExprType::VAR) { if (!mine.count(static_cast<VarExpr *>(r)->name)) return false; continue; }
+			if (!(r->type == ExprType::LIST || r->type == ExprType::COMPREHENSION || r->type == ExprType::OWNERSHIP)) return false;
+		}
+		return true;
+	}
 	// LT8I: an expression whose list nobody else holds (the VM stores the very list on `o.f = x`, so only these can be copied natively)
 	bool freshListExpr(Expr *e) {
 		if (!e) return false;
@@ -1014,7 +1039,8 @@ public:
 			if (!e->res) return false;
 			switch (e->res->kind) {
 			case Resolved::Builtin: case Resolved::BuiltinMethod: case Resolved::ModuleFunction: return true;
-			case Resolved::UserFunction: { FuncStmt *f = const_cast<FuncStmt *>(e->res->decl); return f && freshListReturns(f); }
+			case Resolved::UserFunction: { FuncStmt *f = const_cast<FuncStmt *>(e->res->decl); return f && (freshListReturns(f) || ownedReturns(f)); }
+			case Resolved::Method: { FuncStmt *f = const_cast<FuncStmt *>(e->res->decl); return f && classes.count(e->res->owner) && !descDefines(&classes[e->res->owner], f->name) && (freshListReturns(f) || ownedReturns(f)); }
 			default: return false;
 			}
 		}
@@ -5995,6 +6021,8 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			if (!(fk == K::I || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::G || fk == K::O || fk == K::LO || fk == K::P || fk == K::U || fk == K::FN)) unsup("field of this type", a->line, a->col);
 			if (a->op == TokenType::ASSIGN && (isList(fk) || fk == K::G || fk == K::LO || fk == K::LX) && !freshListExpr(a->value)) // the VM stores the very list: both places see later changes
 				unsup("a list field assigned a list that something else holds (the VM shares the list)", a->line, a->col);
+			if (a->op == TokenType::ASSIGN && (fk == K::U || fk == K::P) && hasListAlt(a->value->sty) && !freshListExpr(a->value)) // a union field: the VM stores the very list
+				unsup("a union field assigned a list that something else holds (the VM shares the list)", a->line, a->col);
 			std::string place = guardObj(g->object, a->op == TokenType::ASSIGN ? 's' : 'g', g->name, a->line, a->col) + "->f_" + g->name;
 			if (trackedF(g->object->sty, g->name)) { // a store makes the field exist; a compound assignment reads it first
 				std::string go = guardObj(g->object, a->op == TokenType::ASSIGN ? 's' : 'g', g->name, a->line, a->col);
@@ -7251,6 +7279,8 @@ std::string Emitter::handle(Expr *x, TypeP et) {
 	case ExprType::GET: unsup("attribute in a list element", x->line, x->col);
 	default: break;
 	}
+	if ((isList(kindOf(et)) || kindOf(et) == K::G || kindOf(et) == K::LX) && (x->type == ExprType::CALL || x->type == ExprType::METHOD_CALL) && !freshListExpr(x)) // LT8I: a call can return a list that is held elsewhere (`return self.items`); the VM puts that very list into this one
+		unsup("a call that may return a list held elsewhere, put in a list (the VM shares it)", x->line, x->col);
 	Em v = ex(x);
 	if (v.k != kindOf(et)) unsup("list element of another type", x->line, x->col);
 	return "ys::mkc<" + T + ">(" + v.c + ")";

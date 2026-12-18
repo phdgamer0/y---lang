@@ -1,0 +1,1 @@
+strict-native: no: a call that may return a list held elsewhere, put in a list (the VM shares it)
