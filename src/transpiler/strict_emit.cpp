@@ -4598,7 +4598,9 @@ public:
 		bool globalOk = xv && xv->global && !xv->dyn && (xv->k == K::I || xv->k == K::F || xv->k == K::B || xv->k == K::S || xv->k == K::LI || xv->k == K::LF || xv->k == K::LB || xv->k == K::G);
 		if (!xv || !(xv->aliasOk || globalOk) || xv->bound != INFINITY || (xv->boxed && xv->global)) unsup("reference to this variable", l->line, l->col);
 		K k = kindOf(l->sty);
-		if (k != xv->k || cppK(k, l->sty) != cppK(xv->k, xv->ty) || k == K::P || k == K::X || (l->sty && l->sty->k == TK::Union) || (xv->ty && xv->ty->k == TK::Union)) unsup("reference of this type", l->line, l->col);
+		const bool bigOnInt = l->sty && l->sty->k == TK::BigInt && xv->k == K::I && !xv->dyn && !xv->typedBig && !bigT(xv->ty) && !xv->boxed; // 8D: `let r: bigint = @x` of an int: r is x; a store of a bigint raises the locked-type TypeError
+		if (bigOnInt) k = xv->k;
+		if (k != xv->k || (!bigOnInt && cppK(k, l->sty) != cppK(xv->k, xv->ty)) || k == K::P || k == K::X || (l->sty && l->sty->k == TK::Union) || (xv->ty && xv->ty->k == TK::Union)) unsup("reference of this type", l->line, l->col);
 		if (k == K::O && xv->ty && xv->ty->k == TK::Class && refHookOf(xv->ty->name)) { // the hook decides what `@x` is: the variable gets its result as an ordinary value (the VM: `r = other` then leaves x alone, even when the hook returned x's own object)
 			FuncStmt *h = refHookOf(xv->ty->name);
 			if (xv->boxed || cppK(k, l->sty) != cppK(xv->k, xv->ty)) unsup("__ref__ whose result type differs from the variable's", l->line, l->col);
@@ -4629,7 +4631,7 @@ public:
 		vi.isAlias = true;
 		vi.home = xv->home.empty() ? xv->cpp : xv->home;
 		vi.aliasOk = true;
-		vi.viaRef = l->spec == nullptr;
+		vi.viaRef = l->spec == nullptr || bigOnInt;
 		vi.locked = vi.viaRef;
 		vi.lockedDecl = false;
 		vi.constRef = xConst;
