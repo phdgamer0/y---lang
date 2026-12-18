@@ -3799,6 +3799,7 @@ public:
 			if (x->type == ExprType::CALL && static_cast<CallExpr *>(x)->name == "length" &&static_cast<CallExpr *>(x)->args.size() == 1 && !static_cast<CallExpr *>(x)->callee) allow(static_cast<CallExpr *>(x)->args[0]);
 			else if (x->type == ExprType::CALL && !static_cast<CallExpr *>(x)->callee && (static_cast<CallExpr *>(x)->name == "println" || static_cast<CallExpr *>(x)->name == "print" || static_cast<CallExpr *>(x)->name == "typeof")) // S23: printed as a tuple
 			{ for (Expr *a : static_cast<CallExpr *>(x)->args) if (isVar(a)) { ok.insert(a); varTuple.insert(a); } }
+			else if (x->type == ExprType::CALL && !static_cast<CallExpr *>(x)->callee && static_cast<CallExpr *>(x)->name == "list" && static_cast<CallExpr *>(x)->args.size() == 1) allow(static_cast<CallExpr *>(x)->args[0]); // 8L: `list(songs)`: a copy of the list
 			else if (x->type == ExprType::INDEX) allow(static_cast<IndexExpr *>(x)->base);
 			else if (x->type == ExprType::METHOD_CALL && static_cast<MethodCallExpr *>(x)->method == "to_list" && static_cast<MethodCallExpr *>(x)->args.empty()) allow(static_cast<MethodCallExpr *>(x)->object);
 			else if (x->type == ExprType::COMPREHENSION) {
@@ -4485,7 +4486,10 @@ public:
 		if (l->name.compare(0, 5, "self.") == 0) { // a field created by the constructor
 			if (!cur || !cur->isCtor || !cur->cls) unsup("let self.x outside a constructor", l->line, l->col);
 			K fk = kindOf(l->sty);
-			if (fk == K::G && l->value->type != ExprType::LIST) unsup("list-of-strings field initialised from a non-literal (element sharing not probed)", l->line, l->col);
+			bool listOfVariadic = false; // 8L: `list(songs)` of the constructor's own `*songs`: the argument tuple is fresh, nothing else holds its strings
+			if (l->value->type == ExprType::CALL && !static_cast<CallExpr *>(l->value)->callee && static_cast<CallExpr *>(l->value)->name == "list" && static_cast<CallExpr *>(l->value)->args.size() == 1 && static_cast<CallExpr *>(l->value)->args[0]->type == ExprType::VAR && cur->f)
+				for (auto &p : cur->f->params) if (p.isVariadic && p.name == static_cast<VarExpr *>(static_cast<CallExpr *>(l->value)->args[0])->name) listOfVariadic = true;
+			if (fk == K::G && l->value->type != ExprType::LIST && !listOfVariadic) unsup("list-of-strings field initialised from a non-literal (element sharing not probed)", l->line, l->col);
 			Sink sk{"ys::S_FIELD", l->name.substr(5), l->line, l->col};
 			out += ind(1) + "this->f_" + l->name.substr(5) + " = " + convE(l->value, fk, sk, l->sty) + ";\n";
 			return;
@@ -9874,7 +9878,7 @@ Em Emitter::bindCall(FnInfo &fi, const std::vector<Expr *> &cargs, int line, int
 			for (Expr *a : extras) spread |= a->type == ExprType::SPREAD;
 			if (spread) {
 				K lk = kindOf(lt);
-				if (extras.size() != 1 || static_cast<SpreadExpr *>(extras[0])->isDict || !(lk == K::LI || lk == K::LF || lk == K::LB)) unsup("spread argument", line, col);
+				if (extras.size() != 1 || static_cast<SpreadExpr *>(extras[0])->isDict || !(lk == K::LI || lk == K::LF || lk == K::LB || (lk == K::G && lt->args.size() == 1 && lt->args[0]->k == TK::Str))) unsup("spread argument", line, col);
 				bound[vIdx] = static_cast<SpreadExpr *>(extras[0])->expr;
 				spreadV = true;
 			} else {
@@ -10701,7 +10705,7 @@ Em Emitter::callExpr(CallExpr *c) {
 	if (c->res && c->res->kind == Resolved::FunctionValue) return callValue(c);
 	if (c->callee) unsup("call of a value", c->line, c->col);
 	if (!c->res) unsup("unresolved call", c->line, c->col);
-	if (c->res->kind != Resolved::UserFunction && c->res->kind != Resolved::ImportedFunction)
+	if (c->res->kind != Resolved::UserFunction && c->res->kind != Resolved::ImportedFunction && c->res->kind != Resolved::Constructor)
 		for (auto *a : c->args)
 			if (a->type == ExprType::SPREAD) unsup("spread argument", c->line, c->col);
 	auto named = [&](Expr *a) { return a->type == ExprType::BINARY && static_cast<BinExpr *>(a)->op == TokenType::COLON; };
@@ -10984,6 +10988,14 @@ Em Emitter::callExpr(CallExpr *c) {
 			std::string pre;
 			Em lst;
 			if (kindOf(c->args[0]->sty) == K::O && travIter(c->args[0], c->line, c->col, "", pre, lst) && lst.k == K::LI) return Em{"\001 " + pre + lst.c + "; })", K::LI, false, c->sty};
+		}
+		if (n == "list" && c->args.size() == 1 && c->args[0]->sty && classOfType(c->args[0]->sty) && c->sty && kindOf(c->sty) == K::G && !c->callee && kindOf(c->args[0]->sty) == K::O && !mayBeNull(c->args[0])) { // 8L: list(obj) of an object whose __traverse__ returns a list of strings: a copy of that list (the cells are shared)
+			const SType *ct = classOfType(c->args[0]->sty);
+			FuncStmt *tf = ct && classes.count(ct->name) ? findDunder(&classes[ct->name], "__traverse__") : nullptr;
+			if (tf && fns.count(tf) && tf->params.empty() && tf->retSty && kindOf(tf->retSty) == K::G && cppT(tf->retSty) == cppT(c->sty) && !descDefines(&classes[ct->name], "__traverse__")) {
+				Em r = bindCall(fns[tf], {}, c->line, c->col, objRef(c->args[0]), fns[tf].cpp, fns[tf].ret);
+				return Em{cppT(c->sty) + "(" + r.c + ")", K::G, false, c->sty};
+			}
 		}
 		if (n == "list" && c->args.size() == 1 && c->args[0]->type == ExprType::RANGE && kindOf(c->sty) == K::LI) { // list(a..b)
 			auto *r = static_cast<RangeExpr *>(c->args[0]);

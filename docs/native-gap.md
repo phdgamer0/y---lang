@@ -186,7 +186,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | A/files_and_os | a | open | library result of type file \| str at 47:22 |
 | A/float_formatting | a | done (8L) | float.clamp with an int bound, printed at once: the VM method, its result formatted by the VM |
 | A/linked_list | a | open | argument of this type for a library call at 103:12 |
-| A/magic_methods_containers | a | open | a variadic parameter used as a whole (only a loop, an index and length() are native) at 11:97 |
+| A/magic_methods_containers | a | done (8L) | `list(songs)` of a variadic, `Cls(*list)` into a variadic constructor, `list(obj)` of a __traverse__ that returns a list |
 | A/ranges_and_vectors | a | open | range of unknown element type passed to list() at 16:22 |
 | A/references_and_copies | a | DONE (long tail 8D) | a `$` parameter that holds objects or shared cells (the VM copies the argument, with its __clone__ hook) at 14:1 |
 | A/state_machine | a | open | dict held in a global variable (a function could change it while a caller reads it) at 20:1 |
