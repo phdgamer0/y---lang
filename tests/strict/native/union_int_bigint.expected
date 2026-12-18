@@ -1,0 +1,16 @@
+warning[W0044 never-changed]: 'd' is never changed
+  --> union_int_bigint.Y:12:8
+   |
+12 |    let d : dict[str, int | bigint] = {"a": 1, "b": 2 ** 80}
+   |        ^ only read
+   = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const d`
+12 ~    let const d : dict[str, int | bigint] = {"a": 1, "b": 2 ** 80}
+
+warning: union_int_bigint.Y (1 warning)
+102334155 354224848179261915075
+[1180591620717411303424, 1, 2361183241434822606848]
+{"a" : 1, "b" : 1208925819614629174706176}
+9223372036854775808
+Program finished successfully in X seconds with code 0
+rc=0

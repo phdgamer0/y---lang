@@ -81,7 +81,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch08/cachelist | a | open | cached function with a parameter of type list[int] at 4:1 |
 | ch08/cachetypes | a | open | cached function with a parameter of type int \| float \| bool \| str at 3:1 |
 | ch08/counterdict | a | open | function returning a dict (the VM folds a call with constant arguments at compile time and the folded dict comes back with its keys re-inserted: another order) at 2:1 |
-| ch08/fibcached | a | open | function result type int \| bigint at 2:1 |
+| ch08/fibcached | a | done (8B) | function result type int \| bigint at 2:1 |
 | ch08/logging | a | done (8B) | variadic parameter of type int \| str at 1:14 |
 | ch08/nested_scope | c | open | checker accepts what the VM raises at run time (NameError, protected constructor, redefined class) or an override with another result type / an <error> type; the checker should refuse. Manifest: call of a nested function outside its function or before its definition (the VM raises NameError) at 3:4 |
 | ch08/overload | a | done (8B) | parameter type list[int] \| None at 5:1 |
