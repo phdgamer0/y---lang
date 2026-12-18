@@ -438,6 +438,7 @@ struct VarInfo {
 	bool borrowed = false; // a local handle of a handle-pure function held as a raw pointer (computePure)
 	bool capBoxed = false; // docs/closures.md: the variable lives in a std::shared_ptr (`box`) so a closure that captures it with `@` may outlive the function; `cpp` is a reference into it
 	std::string box;
+	std::vector<std::pair<size_t, std::string>> tlSyncs; // 8H: a tuple of lists whose list variables the function changes: (index, the variable); every read of the tuple first copies the variables into it
 };
 
 struct CInfo;
@@ -4188,7 +4189,7 @@ public:
 		if (k == K::TL) {
 			if (global || l->isConst || !l->value) unsup("list-holding tuple in a global or const variable", l->line, l->col);
 			Expr *iv = l->value;
-			if (iv->type == ExprType::TUPLE) {}
+			if (iv->type == ExprType::TUPLE) { tlLetOk = true; tlLetName = l->name; tlPend.clear(); }
 			else if (iv->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(iv)->mode == CopyMode::DEEP) {}
 			else if (iv->type == ExprType::VAR && find(static_cast<VarExpr *>(iv)->name) && find(static_cast<VarExpr *>(iv)->name)->k == K::TL) tlCopy = true;
 			else unsup("tuple that holds lists from this expression", l->line, l->col);
@@ -4295,12 +4296,16 @@ public:
 		if (k == K::VC && l->spec) vecTarget = l->sty;
 		std::string v = convE(l->value, k, sk, l->sty);
 		vecTarget = nullptr;
+		tlLetOk = false;
 		if (tlCopy) v = "ys::tl_copy(" + v + ")";
 		bool vmx = k == K::VC && isMixed(l->value); // after the value is emitted: a literal records there that its kinds are mixed
 		tupSinkExpr = nullptr;
 		compSinkExpr = nullptr;
+		std::vector<std::pair<size_t, std::string>> tlInherit;
+		if (tlCopy) tlInherit = find(static_cast<VarExpr *>(l->value)->name)->tlSyncs;
 		finishLet(l->name, k, locked, v, l->line, l->col, out, global, bigT(l->sty) && !locked, l->sty);
 		if (vmx) find(l->name)->vmixed = true;
+		if (k == K::TL) { find(l->name)->tlSyncs = tlCopy ? tlInherit : tlPend; tlPend.clear(); }
 
 		if (l->isLocked && !locked && !bigT(l->sty)) scopes.back()[l->name].lockedDecl = true;
 	}
@@ -6230,6 +6235,10 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 	}
 	Em incObj(IncDecExpr *inc, bool value = false);
 	Em tlLit(TupleExpr *t);
+	std::string tlLetName;
+	bool tlLetOk = false; // 8H: the tuple literal being emitted is the whole value of a `let` (it may share changing list variables)
+	std::vector<std::pair<size_t, std::string>> tlPend;
+	bool tlUsesOk(const std::string &name, const std::string &list, const std::vector<Stmt *> &body);
 	Em tlMutCall(MethodCallExpr *m);
 	Em tlBinary(BinExpr *b);
 	Em vecLit(VectorExpr *v);
@@ -6633,6 +6642,11 @@ Em Emitter::ex0(Expr *e, bool discard) {
 		if (vi->k == K::U && vi->ty && e->sty && (kindOf(e->sty) == K::I || kindOf(e->sty) == K::F || kindOf(e->sty) == K::B || kindOf(e->sty) == K::S || (kindOf(e->sty) == K::O && e->sty->k == TK::Class)) && !bigT(e->sty)) return Em{"std::get<" + altCpp(e->sty) + ">(" + vi->cpp + ")", kindOf(e->sty), false, kindOf(e->sty) == K::O ? e->sty : nullptr}; // the checker narrowed the name to one member (S18)
 		if (vi->k == K::U && vi->ty && e->sty && e->sty->k == TK::Union && kindOf(e->sty) == K::O && isClassUnion(vi->ty)) return Em{"ys::un_opt_obj<" + cppT(classOfType(e->sty)) + ">(" + vi->cpp + ")", K::O, false, e->sty}; // the union of objects narrowed to one class and None
 		if (vi->k == K::U && vi->ty && e->sty && kindOf(e->sty) == K::U && cppT(e->sty) != cppT(vi->ty)) return Em{"ys::un_narrow<" + cppT(e->sty) + ">(" + vi->cpp + ")", K::U, false, e->sty}; // the checker narrowed the name (None removed)
+		if (!vi->tlSyncs.empty()) { // 8H
+			std::string c = "(";
+			for (auto &sy : vi->tlSyncs) c += "ys::tl_sync(" + vi->cpp + ", " + std::to_string(sy.first) + ", ys::V::of(" + sy.second + ")), ";
+			return Em{c + vi->cpp + ")", vi->k, false, nullptr};
+		}
 		return Em{vi->cpp, vi->k, false, vi->k == K::U || vi->k == K::VC ? e->sty : nullptr};
 	}
 	case ExprType::LAMBDA: return lambdaExpr(static_cast<LambdaExpr *>(e));
@@ -8207,7 +8221,11 @@ Em Emitter::tlLit(TupleExpr *t) {
 			if (x->type == ExprType::VAR) {
 				const std::string &n = static_cast<VarExpr *>(x)->name;
 				VarInfo *vi = find(n);
-				if (!cur || !cur->f || !vi || vi->boxed || vi->isAlias || vi->global || mutatedNames(cur->f->body).count(n)) unsup("a list variable put in a tuple that the function also changes (the VM shares the list)", x->line, x->col);
+				if (!cur || !cur->f || !vi || vi->boxed || vi->isAlias || vi->global) unsup("a list variable put in a tuple that the function also changes (the VM shares the list)", x->line, x->col);
+				if (mutatedNames(cur->f->body).count(n)) {
+					if (!tlLetOk || vi->dyn || vi->eref || !tlUsesOk(tlLetName, n, cur->f->body)) unsup("a list variable put in a tuple that the function also changes (the VM shares the list)", x->line, x->col);
+					tlPend.push_back({i, e.c});
+				}
 				auto it = shared.find(n);
 				if (it == shared.end()) { std::string tv = tmp(); pre += "ys::V " + tv + " = ys::V::of(" + e.c + "); "; it = shared.emplace(n, tv).first; }
 				v = it->second;
@@ -8220,6 +8238,33 @@ Em Emitter::tlLit(TupleExpr *t) {
 		parts += (i ? ", " : "") + v;
 	}
 	return Em{"\001 " + pre + "ys::tl_new({" + parts + "}, true); })", K::TL, false, ty};
+}
+// 8H: the tuple `t` shares the list variable `list` that the function changes: it is read through a copy of the variables (tl_sync), so it may only be used where a read happens at
+// once (println / print, `$t`, an operator, an index, `let u = t`); the list variable is never rebound, and no lambda or nested function can run later
+bool Emitter::tlUsesOk(const std::string &t, const std::string &list, const std::vector<Stmt *> &body) {
+	std::set<std::string> names{t};
+	bool ok = true;
+	for (bool grew = true; grew;) { // `let u = t` and its aliases
+		grew = false;
+		visitStmts(body, [&](Stmt *st) { if (st->type == StmtType::LET && static_cast<LetStmt *>(st)->value && static_cast<LetStmt *>(st)->value->type == ExprType::VAR && names.count(static_cast<VarExpr *>(static_cast<LetStmt *>(st)->value)->name) && names.insert(static_cast<LetStmt *>(st)->name).second) grew = true; }, [](Expr *) {});
+	}
+	std::set<Expr *> allowed;
+	size_t total = 0, listLets = 0;
+	auto isT = [&](Expr *x) { return x && x->type == ExprType::VAR && names.count(static_cast<VarExpr *>(x)->name); };
+	visitStmts(body, [&](Stmt *st) {
+		if (st->type == StmtType::LET && isT(static_cast<LetStmt *>(st)->value)) allowed.insert(static_cast<LetStmt *>(st)->value);
+		else if (st->type == StmtType::ASSIGN && static_cast<AssignStmt *>(st)->target->type == ExprType::VAR && (static_cast<VarExpr *>(static_cast<AssignStmt *>(st)->target)->name == list || names.count(static_cast<VarExpr *>(static_cast<AssignStmt *>(st)->target)->name))) ok = false;
+		else if (st->type == StmtType::MULTI_ASSIGN || st->type == StmtType::FUNC || st->type == StmtType::DELETE) ok = false;
+		else if (st->type == StmtType::LET && static_cast<LetStmt *>(st)->name == list && ++listLets > 1) ok = false; // (a second `let` of the name: another variable)
+	}, [&](Expr *x) {
+		if (x->type == ExprType::CALL) { auto *c = static_cast<CallExpr *>(x); if (c->name == "println" || c->name == "print") for (Expr *a : c->args) if (isT(a)) allowed.insert(a); }
+		else if (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::DEEP && isT(static_cast<OwnershipExpr *>(x)->expr)) allowed.insert(static_cast<OwnershipExpr *>(x)->expr);
+		else if (x->type == ExprType::BINARY && !static_cast<BinExpr *>(x)->unary) { auto *b = static_cast<BinExpr *>(x); if (isT(b->left)) allowed.insert(b->left); if (isT(b->right)) allowed.insert(b->right); }
+		else if (x->type == ExprType::INDEX && isT(static_cast<IndexExpr *>(x)->base)) allowed.insert(static_cast<IndexExpr *>(x)->base);
+		else if (x->type == ExprType::LAMBDA) ok = false;
+		if (isT(x)) total++;
+	});
+	return ok && total == allowed.size();
 }
 Em Emitter::tlMutCall(MethodCallExpr *m) { // `t[i].append(x)`: the VM's method on the list inside the tuple (ConstError when the tuple is plain)
 	auto *ix = static_cast<IndexExpr *>(m->object);

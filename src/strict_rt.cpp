@@ -971,6 +971,10 @@ V tl_deep(const V &t) {
 	r.isLocked = false;
 	return mk(r);
 }
+void tl_sync(const V &t, long long i, const V &list) {
+	auto &el = static_cast<TupleObject *>(vp(t)->ref.get())->elements;
+	static_cast<ListObject *>(el[(size_t)i].ref.get())->elements = static_cast<ListObject *>(vp(list)->ref.get())->elements;
+}
 V tl_at(const V &t, long long i, int line, int col) {
 	const Value &tv = *vp(t);
 	auto &el = static_cast<TupleObject *>(tv.ref.get())->elements;

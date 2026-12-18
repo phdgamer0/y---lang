@@ -112,7 +112,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch09/ex92 | a (was c) | done (8F) | the VM runs it; `-> class` is fine for the checker (only the native emitter prints it as `<error>`). VM suspect for the owner: `Who.me()` (an instance method called on the class) prints None instead of raising |
 | ch10/bit2 | a | DONE (long tail 7) | compound assignment on an object at 16:6 |
 | ch10/bitassign | a | DONE (long tail 7) | magic method __and_equals__ at 5:7 |
-| ch10/clone1 | a | open | `is` on this type at 39:27 |
+| ch10/clone1 | a | done (8H) | `is` on this type at 39:27 |
 | ch10/cmp2 | a | DONE (long tail 7) | comparison derived from another method (__less__) at 13:14 |
 | ch10/cmp3 | a | DONE (long tail 7) | comparison of these types at 13:14 |
 | ch10/cont2 | a | done (8E) | operator method outside the file at 39:16 |

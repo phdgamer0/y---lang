@@ -1206,6 +1206,7 @@ bool vec_has(const V &x, const Vec &v); // `x is in v`
 // LT3: a tuple that holds lists (the VM's TupleObject in a ys::V; the elements are the VM's lists, const unless the tuple came from `$`)
 V tl_new(const std::vector<V> &elems, bool isConst);
 V tl_deep(const V &t); // `$t`
+void tl_sync(const V &t, long long i, const V &list); // 8H: the list at index i of t takes the contents of `list` (the variable that the VM shares with the tuple)
 V tl_copy(const V &t); // `let u := t`
 V tl_at(const V &t, long long i, int line, int col); // `t[i]`: an element of a const tuple is const
 V tl_call(const V &t, long long i, const char *name, std::initializer_list<V> args, int line, int col); // an in-place method of a list element
