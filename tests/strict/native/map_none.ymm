@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+   let const r := [1, 2].map(define lambda function(x: int) -> None: { println(x) })
+   println(r)
+   println([3].map(define lambda function(x: int) -> None: { println(x + 20) }))
+}
