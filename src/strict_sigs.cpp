@@ -786,7 +786,7 @@ str.map(function[(str) -> str]) -> str
 # ---- dict
 dict[K, V].get(K) -> V | None
 dict[K, V].get(K, V) -> V
-dict[K, V].get_default(K, V) -> V
+!dict[K, V].get_default(K, V) -> V
 !dict[K, V].clear() -> self
 !dict[K, V].update(dict[K, V]) -> self
 !dict[K, V].pop(K) -> V
@@ -811,7 +811,7 @@ dict[K, V].key_of_max() -> K
 dict[K, V].key_of_min() -> K
 dict[K, V].map_keys(function[(K) -> U]) -> dict[U, V]
 dict[K, V].map_values(function[(V) -> U]) -> dict[K, U]
-dict[K, V].merge_with(dict[K, V], function[(V, V) -> V]) -> dict[K, V]
+!dict[K, V].merge_with(dict[K, V], function[(V, V) -> V]) -> self
 dict[K, V].sorted_by_value() -> list[tuple[K, V]]
 dict[K, V].sorted_by_value(bool) -> list[tuple[K, V]]
 dict[K, V].sorted_keys() -> list[K]

@@ -5938,6 +5938,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		case K::G: return "ys::vof(" + v.c + ")";
 		case K::T: return "ys::vof(" + v.c + ")";
 		case K::FN: return "ys::vfn(" + v.c + ")";
+		case K::D: { K dk = kindOf(v.ty->args[0]), dv = kindOf(v.ty->args[1]); if (!(dk == K::I || dk == K::S) || !(dv == K::I || dv == K::F || dv == K::B || dv == K::S) || bigT(v.ty->args[0]) || bigT(v.ty->args[1])) unsup("argument of this type for a library call", line, col); return "ys::vof(" + v.c + ")"; }
 		case K::NL: return "((void)(" + v.c + "), ys::V::none())";
 		case K::SE: if (kindOf(v.ty->args[0]) != K::I) unsup("argument of this type for a library call", line, col); return "ys::vof(ys::ssnap(" + v.c + "))"; // a set[int] as a list, in the table's order
 		case K::P: { K ik = kindOf(optInner(v.ty)); if (!(ik == K::I || ik == K::F || ik == K::B || ik == K::S)) unsup("argument of this type for a library call", line, col); return "ys::vof(" + v.c + ")"; }
@@ -7040,6 +7041,10 @@ Em Emitter::binary(TokenType op, Em L, Em R, bool lEff, bool rEff, Expr *rexpr, 
 	}
 	if (L.k == K::FX || R.k == K::FX) return fxBinary(op, L, R, lEff, rEff, rexpr, lexpr, line, col);
 	bool setOp = L.k == K::SE && R.k == K::SE && cppT(L.ty) == cppT(R.ty) && (op == TokenType::PLUS || op == TokenType::MINUS || op == TokenType::BITWISE_OR || op == TokenType::BITWISE_AND || op == TokenType::BITWISE_XOR || op == TokenType::LT || op == TokenType::LTE || op == TokenType::GT || op == TokenType::GTE || op == TokenType::STRICT_EQ || op == TokenType::STRICT_NEQ);
+	if (L.k == K::D && R.k == K::D && (op == TokenType::STRICT_EQ || op == TokenType::STRICT_NEQ) && L.ty && R.ty && cppT(L.ty) == cppT(R.ty)) { // `===` of two dicts of scalars: the VM's own comparison of the two tables
+		std::string a = tmp(), b2 = tmp();
+		return Em{"\001 ys::V " + a + " = " + vOf(L, line, col) + "; ys::V " + b2 + " = " + vOf(R, line, col) + "; " + (op == TokenType::STRICT_EQ ? "" : "!") + "ys::vm_streq(" + a + ", " + b2 + "); })", K::B};
+	}
 	if (!setOp && (L.k == K::D || R.k == K::D || L.k == K::SE || R.k == K::SE) && op != TokenType::IS_IN && op != TokenType::IS_NOT_IN) unsup("operator on a dict", line, col);
 	// an operand with a call (a method can change a variable in place) against an operand that reads variables or has effects
 	auto hasCallIn = [&](Expr *x) { bool r = false; visit(x, [&](Expr *y) { if (y->type == ExprType::CALL || y->type == ExprType::METHOD_CALL) r = true; }); return r; };
@@ -9892,6 +9897,15 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			std::string r = tmp(), tk = tmp();
 			return Em{"\001 auto &&" + r + " = " + recv.c + "; " + cppT(kt) + " " + tk + " = " + k.c + "; ys::dget(" + r + ", " + tk + "); })", K::P, false, m->sty};
 		}
+		if ((kk == K::I || kk == K::S) && (vk == K::I || vk == K::F || vk == K::B || vk == K::S) && !bigT(kt)) { // any other method of a dict of scalars: the VM's own, on a copy of the dict, read back when it changes the dict
+			bool mutating = m->res && !m->res->sig.empty() && m->res->sig[0] == '!';
+			if (mutating && !isPlace(m->object)) unsup("in-place dict method on a temporary", m->line, m->col);
+			std::string list;
+			for (size_t i = 0; i < m->args.size(); i++) list += (i ? ", " : "") + vOf(ex(m->args[i]), m->line, m->col);
+			std::string call = "ys::mcall(" + (mutating ? recv.c : "static_cast<const " + cppT(recv.ty) + " &>(" + recv.c + ")") + ", " + quote(mn) + ", {" + list + "}, " + where + ")";
+			if (m->sty && m->sty->k == TK::None) return Em{"((void)" + call + ")", K::N};
+			return fromV(call, m->sty, m->line, m->col);
+		}
 		unsup("dict method " + mn, m->line, m->col);
 	}
 	if (recv.k == K::I || recv.k == K::F || recv.k == K::B || recv.k == K::NM || recv.k == K::RG || recv.k == K::T) { // (a tuple too: the VM's own method on a copy) a method of a number (or a range value, S21): the VM's own, on a copy (numbers are values)
@@ -9983,13 +9997,15 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		if (mn == "copy" && m->args.empty()) return Em{"std::vector<" + std::string("ys::Cp<") + cppT(et) + ">>(" + recv.c + ")", K::G, false, recv.ty};
 		if (mn == "reversed" && m->args.empty() && !mutating) return Em{"ys::list_reversed(" + recv.c + ")", K::G, false, recv.ty};
 		if (mutating && ek != K::T && ek != K::NM && !bigT(et) && !(ek == K::S && mn == "sort")) unsup("list method " + mn + " on a list of lists or strings (the VM keeps the element objects)", m->line, m->col);
-		if (mutating && !lvalue) unsup("in-place list method on a temporary", m->line, m->col);
+		std::string tpre; // an in-place method on a temporary (`d.keys().sort()`): it edits a local copy, the result is read back from the VM's list
+		if (mutating && !lvalue) { std::string t = tmp(); tpre = "auto " + t + " = " + recv.c + "; "; recv.c = t; }
 		bool freshRows = mn == "transpose" && m->args.empty() && (isList(ek) || (ek == K::G && et->args.size() == 1 && bigT(et->args[0]))); // new rows of immutable elements
-		if (kindOf(m->sty) == K::G && !freshRows && !(disc && ek == K::S && mn == "sort") && !((ek == K::T || ek == K::NM || bigT(et)) && m->sty->args.size() == 1 && (bigT(et) ? bigT(m->sty->args[0]) : kindOf(m->sty->args[0]) == ek))) unsup("list method " + mn + " returning a list of lists or strings (element sharing not probed)", m->line, m->col);
+		if (kindOf(m->sty) == K::G && !freshRows && !((disc || !tpre.empty()) && ek == K::S && mn == "sort") && !((ek == K::T || ek == K::NM || bigT(et)) && m->sty->args.size() == 1 && (bigT(et) ? bigT(m->sty->args[0]) : kindOf(m->sty->args[0]) == ek))) unsup("list method " + mn + " returning a list of lists or strings (element sharing not probed)", m->line, m->col);
 		std::string list;
 		for (size_t i = 0; i < m->args.size(); i++) list += (i ? ", " : "") + vOf(ex(m->args[i]), m->line, m->col);
 		std::string call = "ys::mcall(" + (mutating ? recv.c : "ys::cv(" + recv.c + ")") + ", " + quote(m->method) + ", {" + list + "}, " + where + ")";
-		if (m->sty && m->sty->k == TK::None) return Em{"((void)" + call + ")", K::N};
+		if (m->sty && m->sty->k == TK::None) return Em{tpre.empty() ? "((void)" + call + ")" : "\001 " + tpre + "(void)" + call + "; })", K::N};
+		if (!tpre.empty()) { Em r = fromV(call, m->sty, m->line, m->col); r.c = "\001 " + tpre + r.c + "; })"; return r; }
 		return fromV(call, m->sty, m->line, m->col);
 	}
 	if (isList(recv.k) && lvalue && disc && m->method == "append" && m->args.size() == 1) {

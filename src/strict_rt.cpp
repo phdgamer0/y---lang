@@ -674,6 +674,8 @@ void V::push(V &list, const V &e) { static_cast<ListObject *>(vp(list)->ref.get(
 size_t V::len(const V &list) { return static_cast<ListObject *>(vp(list)->ref.get())->elements.size(); }
 V V::at(const V &list, size_t i) { return mk(static_cast<ListObject *>(vp(list)->ref.get())->elements[i]); }
 V V::dict_keys(const V &d) { V r = newlist(); for (auto &kv : static_cast<DictObject *>(vp(d)->ref.get())->items) push(r, mk(kv.first)); return r; } // the entries in the VM table's order; dict_vals the same
+V V::newdict() { auto d = std::make_shared<DictObject>(); return mk(Value::Dict(d->items)); }
+void V::dict_put(V &d, const V &k, const V &v) { static_cast<DictObject *>(vp(d)->ref.get())->items[*vp(k)] = *vp(v); }
 V V::dict_vals(const V &d) { V r = newlist(); for (auto &kv : static_cast<DictObject *>(vp(d)->ref.get())->items) push(r, mk(kv.second)); return r; }
 std::string V::str(const V &v) { return valueToString(*vp(v)); }
 static const Value &deref(const V &v) {

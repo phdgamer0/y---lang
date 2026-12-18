@@ -1,0 +1,8 @@
+true true b a b
+["a", "b", "c"] ["c", "b", "a"] [("b", 1), ("c", 2), ("a", 3)] [("a", 3), ("c", 2), ("b", 1)]
+{"a" : 6, "b" : 2, "c" : 4} {"A" : 3, "B" : 1, "C" : 2} {"a" : 3, "c" : 2}
+true false 2
+{3 : "a", 1 : "b", 2 : "c"} [("a", 3), ("b", 1), ("c", 2)] false true
+{"a" : 3, "b" : 1, "c" : 2}
+Program finished successfully in X seconds with code 0
+rc=0

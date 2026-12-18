@@ -1,0 +1,11 @@
+#mode=strict define function main() -> None: {
+   let d : dict[str, int] = {"a": 3, "b": 1, "c": 2}
+   let twice := define lambda function(v: int) -> int: { return v * 2 }
+   let up := define lambda function(k: str) -> str: { return k.upper() }
+   println(d.has_key("a"), d.has_value(2), d.find_key(1), d.key_of_max(), d.key_of_min())
+   println(d.sorted_keys(), d.sorted_keys(true), d.sorted_by_value(), d.sorted_by_value(true))
+   println(d.map_values(twice), d.map_keys(up), d.filter_values(define lambda function(v: int) -> bool: { return v > 1 }))
+   println(d.any(define lambda function(k: str, v: int) -> bool: { return v > 2 }), d.all(define lambda function(k: str, v: int) -> bool: { return v > 2 }), d.count(define lambda function(k: str, v: int) -> bool: { return v > 1 }))
+   println(d.invert(), d.to_list(), d.is_empty(), d.copy() === d)
+   println(d)
+}

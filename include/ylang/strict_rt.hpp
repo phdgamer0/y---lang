@@ -885,6 +885,8 @@ public:
 	static V at(const V &list, size_t i);
 	static V dict_keys(const V &d);
 	static V dict_vals(const V &d);
+	static V newdict(); // an empty dict
+	static void dict_put(V &d, const V &k, const V &v); // d[k] = v (insertion order)
 	static std::string str(const V &v); // the VM's own printing of a value
 };
 I as_I(const V &v);
@@ -1266,6 +1268,7 @@ template <class Dst> inline Dst to_un_none() { return Dst(std::in_place_type<std
 template <class Dst, class P, class X> inline Dst to_un_obj(const std::shared_ptr<X> &p) { return p ? Dst(std::in_place_type<P>, p) : Dst(std::in_place_type<std::monostate>); } // a nullable handle into a union of objects
 template <class T> inline V vof(const ys::Cp<T> &p) { return vof(*p); }
 template <class S> inline V vof(const std::vector<ys::Cp<S>> &x) { V r = V::newlist(); for (auto &e : x) V::push(r, vof(*e)); return r; }
+template <class K, class T, class H> inline V vof(const OrdMap<K, T, H> &m) { V d = V::newdict(); for (auto &kv : m) V::dict_put(d, V::of(kv.first), V::of(kv.second)); return d; } // a dict[K, scalar] for the library, entries in order
 template <class K, class T, class H> inline void read_back(const V &v, OrdMap<K, T, H> &dst) { // a dict[K, scalar] from the library: same entries
 	V ks = V::dict_keys(v), vs = V::dict_vals(v);
 	dst.clear();
