@@ -1,0 +1,13 @@
+#mode=strict
+define function count(*args: int | list[int]) -> int: { return length(args) }
+define function show(*args: int | str | list[int], **kwargs: str | int) -> None: {
+   println(args, kwargs)
+   println(length(args), length(kwargs))
+}
+define function main() -> None: {
+   let l : list[int] = [1, 2, 3]
+   println(count(l), count(l, l), count(1, 2, 3))
+   show()
+   show(1, "a", [2])
+   show(1, 2, x = "y")
+}

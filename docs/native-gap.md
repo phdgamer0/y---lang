@@ -17,7 +17,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch01/p7/b43 | a | open | variable type tuple[int, list[int], dict[int, int]] at 3:2 |
 | ch01/p7/b64 | a | open | __destruct__ outside the matched shapes: a derived class at 4:7 |
 | ch01/p7/b71 | a | open | delete of this target at 11:2 |
-| ch02/gc2 | a | open | variable type list[list[int \| list[int]]] at 3:4 |
+| ch02/gc2 | a | done (8B) | variable type list[list[int \| list[int]]] at 3:4 |
 | ch02/global_fnval | c | open | checker accepts what the VM raises at run time (NameError, protected constructor, redefined class) or an override with another result type / an <error> type; the checker should refuse. Manifest: a function used as a value before its definition (the VM raises NameError) at 3:16 |
 | ch02/nested_scope | c | open | checker accepts what the VM raises at run time (NameError, protected constructor, redefined class) or an override with another result type / an <error> type; the checker should refuse. Manifest: call of a nested function outside its function or before its definition (the VM raises NameError) at 3:4 |
 | ch03/log4 | a | open | `and`/`or` that yields an operand of this type at 10:18 |
@@ -25,7 +25,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch04/conv_int_err | a | open | int() of this type at 4:19 |
 | ch05/ex/const_copy_inner | a | open | a const list / dict of lists, strings or objects copied (the VM marks its inner values const) at 4:30 |
 | ch05/ex/deep_tuple | a | open | a list variable put in a tuple that the function also changes (the VM shares the list) at 4:37 |
-| ch05/ex/nested_alias | a | open | variable type list[int \| list[int]] at 4:4 |
+| ch05/ex/nested_alias | a | done (8B) | variable type list[int \| list[int]] at 4:4 |
 | ch05/p11 | a | open | a list variable put in a tuple that the function also changes (the VM shares the list) at 14:38 |
 | ch05/p12 | a | open | __copy__ outside the matched shapes: an object with the hook passed to a parameter that is variadic, `@` or `$` at 22:6 |
 | ch05/p4/b13 | a | open | parameter type int \| list[int] at 1:14 |
@@ -67,7 +67,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch06/n01_bfs | a | DONE (long tail 7) | parameter type set[tuple[int, int]] at 12:1 |
 | ch07/b02 | a | open | parameter type int \| float \| bool \| str \| bigint \| list[int] \| None at 2:1 |
 | ch07/f06 | a | DONE (long tail 7) | skip outside a range/list loop at 6:9 |
-| ch07/foreach_pairs | a | open | function result type list[int] \| None at 2:1 |
+| ch07/foreach_pairs | a | done (8B) | function result type list[int] \| None at 2:1 |
 | ch07/p7/d06 | a | DONE (long tail 7) | __to_bool__ that does not return a bool at 5:7 |
 | ch07/p7/g09 | a | open | parameter type bigint \| None at 2:1 |
 | ch07/p7/g10 | a | open | magic method __equal__ at 5:7 |
@@ -77,18 +77,18 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch07/r02 | a | open | bigint into a union of scalars at 3:38 |
 | ch07/switch_int_keys | a | open | parameter type int \| float \| bool \| str \| bigint \| list[int] \| None at 2:1 |
 | ch07/switch_strings | a | open | bigint into a union of scalars at 3:38 |
-| ch08/both | a | open | parameter type int \| str \| list[int] at 1:14 |
+| ch08/both | a | done (8B) | parameter type int \| str \| list[int] at 1:14 |
 | ch08/cachelist | a | open | cached function with a parameter of type list[int] at 4:1 |
 | ch08/cachetypes | a | open | cached function with a parameter of type int \| float \| bool \| str at 3:1 |
 | ch08/counterdict | a | open | function returning a dict (the VM folds a call with constant arguments at compile time and the folded dict comes back with its keys re-inserted: another order) at 2:1 |
 | ch08/fibcached | a | open | function result type int \| bigint at 2:1 |
-| ch08/logging | a | open | variadic parameter of type int \| str at 1:14 |
+| ch08/logging | a | done (8B) | variadic parameter of type int \| str at 1:14 |
 | ch08/nested_scope | c | open | checker accepts what the VM raises at run time (NameError, protected constructor, redefined class) or an override with another result type / an <error> type; the checker should refuse. Manifest: call of a nested function outside its function or before its definition (the VM raises NameError) at 3:4 |
-| ch08/overload | a | open | parameter type list[int] \| None at 5:1 |
+| ch08/overload | a | done (8B) | parameter type list[int] \| None at 5:1 |
 | ch08/refdict | a | open | reference into this list at 9:4 |
 | ch08/spreaddict | a | open | function result type list[int \| dict[str, int]] at 3:1 |
-| ch08/starkwargs | a | open | variadic parameter of type int \| bool \| str at 2:1 |
-| ch08/starlist | a | open | parameter type int \| list[int] at 1:14 |
+| ch08/starkwargs | a | done (8B) | variadic parameter of type int \| bool \| str at 2:1 |
+| ch08/starlist | a | done (8B) | parameter type int \| list[int] at 1:14 |
 | ch09/ex07 | a | open | variable type class[Point] at 10:4 |
 | ch09/ex109 | c | open | checker accepts what the VM raises at run time (NameError, protected constructor, redefined class) or an override with another result type / an <error> type; the checker should refuse. Manifest: a private or protected constructor called from outside the class at 18:21 |
 | ch09/ex11 | a | open | static field of this type or without a type at 4:7 |
@@ -168,7 +168,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch14/proj/stage1 | a | open | argument of this type for a library call at 68:33 |
 | ch15/bugs/top_level_ref_index | a | open | reference expression at the top level at 5:1 |
 | ch15/deflt | a | DONE (long tail 7) | a default return value that is not a literal of the result type at 1:14 |
-| ch15/p4/d/d01 | a | open | variable type dict[str, int \| list[int]] at 3:5 |
+| ch15/p4/d/d01 | a | done (8B) | variable type dict[str, int \| list[int]] at 3:5 |
 | ch15/p4/d/e16 | a | open | list method sort on a list of lists or strings (the VM keeps the element objects) at 4:7 |
 | ch15/p5/rich2 | a | open | reference into a list that the function changes, passes on or reassigns at 6:3 |
 | ch15/p7/d/c04 | a | open | variable type dict[str, tuple[int, int] \| list[int]] at 5:5 |

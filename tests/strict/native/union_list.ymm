@@ -1,0 +1,29 @@
+#mode=strict
+define function show(const x: int | list[int]) -> None: { println(x) }
+define function pick(flag: bool) -> list[int] | None: {
+   if flag: { return [1, 2] }
+   return None
+}
+define function main() -> None: {
+   show(1)
+   let a : list[int] = [1]
+   show(a)
+   let b : int | list[int] = a
+   a.append(5)
+   println(b, a)
+   if b is list: { b.append(7) }
+   println(a, b)
+   let c : int | list[int] | None = None
+   println(c)
+   c = [4, 5]
+   println(c)
+   println(pick(true), pick(false))
+   let inner : list[int] = [1, 2]
+   let outer : list[list[int] | int] = [inner, 3]
+   let shallow : list[list[int] | int] = outer
+   let deep : list[list[int] | int] = $outer
+   inner.append(99)
+   println(outer, shallow, deep)
+   let d : dict[str, int | list[int]] = {"a": 1, "b": [1, 2]}
+   for k, v in d do: { println(k, v) }
+}

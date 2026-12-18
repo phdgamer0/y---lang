@@ -804,6 +804,7 @@ template <class T> inline ys::Cp<T> deep(const ys::Cp<T> &p, DMemo &m) {
 	return np;
 }
 template <class S> inline std::vector<S> deep(const std::vector<S> &v, DMemo &m) { std::vector<S> r; r.reserve(v.size()); for (const S &e : v) r.push_back(deep(e, m)); return r; }
+template <class... T> inline std::variant<T...> deep(const std::variant<T...> &u, DMemo &m) { return std::visit([&](const auto &x) { return std::variant<T...>(std::in_place_type<std::decay_t<decltype(x)>>, deep(x, m)); }, u); } // a union with a list member: the list is copied (LT8B)
 template <class T> inline T deep(const T &x) { DMemo m; return deep(x, m); }
 // the VM's `*` copies the elements; `extend`, `+` and slices share them
 template <class T> inline T cellcopy(const T &x) { return x; }
@@ -1214,6 +1215,7 @@ inline V vof(const Num &n) { return n.isF ? V::f(n.f) : V::I_(clone(n.i)); }
 // a union of scalars that has no cheaper kind (`int | str`, `int | bool`, `int | float | str`, `int | str | None`): one std::variant per union type, the alternatives in the checker's
 // fixed order (None = std::monostate), so `int | str` and `str | int` are one C++ type. Every operation is the VM's (through V for the rare pairs, direct for the same-kind pairs).
 inline V vof(std::monostate) { return V::none(); }
+template <class T> inline V vof(const ys::Cp<T> &p); // (defined below; a list member of a union is a Cp)
 template <class T> inline V vof(const std::optional<T> &x) { return x ? vof(*x) : V::none(); }
 template <class... T> inline V vof(const std::variant<T...> &u) { return std::visit([](const auto &x) { return vof(x); }, u); }
 inline bool utruthy_x(std::monostate) { return false; }
@@ -1221,12 +1223,14 @@ inline bool utruthy_x(const std::string &x) { return !x.empty(); }
 inline bool utruthy_x(i64 x) { return x != 0; }
 inline bool utruthy_x(double x) { return x != 0.0; }
 inline bool utruthy_x(bool x) { return x; }
+template <class T> inline bool utruthy_x(const ys::Cp<std::vector<T>> &x) { return !x->empty(); } // LT8B: a list member of a union
 template <class... T> inline bool utruthy(const std::variant<T...> &u) { return std::visit([](const auto &x) { return utruthy_x(x); }, u); }
 inline std::string fmt_ux(std::monostate) { return "None"; }
 inline std::string fmt_ux(const std::string &x) { return x; }
 inline std::string fmt_ux(i64 x) { return std::to_string(x); }
 inline std::string fmt_ux(double x) { return fmt_f(x); }
 inline std::string fmt_ux(bool x) { return x ? "true" : "false"; }
+template <class T> inline std::string fmt_ux(const ys::Cp<std::vector<T>> &x) { return V::str(vof(*x)); }
 template <class... T> inline std::string fmt_un(const std::variant<T...> &u) { return std::visit([](const auto &x) { return fmt_ux(x); }, u); }
 bool ucmp_v(int tok, const V &a, const V &b, int line, int col); // the VM's comparison operator (a TokenType value) as a bool
 template <class T> inline V uv(const T &x) { return vof(x); }
@@ -1235,9 +1239,11 @@ template <class A, class B> inline bool ucmp(int tok, const A &a, const B &b, in
 // `==` is the truthiness of both (the VM's rule). Every other operator goes through the VM's own (ucmp).
 template <class T> struct is_var : std::false_type {};
 template <class... T> struct is_var<std::variant<T...>> : std::true_type {};
+template <class T> inline bool ueq_val(const T &a, const T &b) { return a == b; }
+template <class T> inline bool ueq_val(const ys::Cp<std::vector<T>> &a, const ys::Cp<std::vector<T>> &b) { return *a == *b; } // a list member: by value
 template <class X, class B> inline bool ueq_one(const X &x, const B &b) {
-	if constexpr (is_var<B>::value) return std::visit([&](const auto &y) { if constexpr (std::is_same_v<X, std::decay_t<decltype(y)>>) return x == y; else return false; }, b);
-	else if constexpr (std::is_same_v<X, B>) return x == b;
+	if constexpr (is_var<B>::value) return std::visit([&](const auto &y) { if constexpr (std::is_same_v<X, std::decay_t<decltype(y)>>) return ueq_val(x, y); else return false; }, b);
+	else if constexpr (std::is_same_v<X, B>) return ueq_val(x, b);
 	else return false;
 }
 template <class A, class B> inline bool ueq(const A &a, const B &b) {
@@ -1249,7 +1255,7 @@ template <class T> inline std::enable_if_t<!is_var<T>::value, bool> ut(const T &
 template <class... T> inline bool ut(const std::variant<T...> &u) { return utruthy(u); }
 template <class A, class B> inline bool utreq(const A &a, const B &b) { return ut(a) == ut(b); }
 // `===`: the same alternative and the same value (std::variant's own ==)
-template <class... T> inline bool ustrict(const std::variant<T...> &a, const std::variant<T...> &b) { return a == b; }
+template <class... T> inline bool ustrict(const std::variant<T...> &a, const std::variant<T...> &b) { return ueq(a, b); }
 // the value of a union read back from the VM's own value
 template <class... T> inline void read_back(const V &v, std::variant<T...> &dst) {
 	switch (V::tag(v)) {
