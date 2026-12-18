@@ -51,7 +51,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch05/p6/k07 | a | DONE (long tail 8D) | reference into a list that the function changes, passes on or reassigns at 3:1 |
 | ch05/p7/b13 | a | open | reference to a dict entry of this type at 4:4 |
 | ch05/p7/b26 | a | open | variable type list[int \| bigint] at 3:4 |
-| ch05/p7/b31 | a | open | reference loop over a dict that the body mentions at 4:4 |
+| ch05/p7/b31 | a | DONE (long tail 8D) | reference loop over a dict that the body mentions at 4:4 |
 | ch05/p7/b58 | a | open | unpacking of this value at 4:4 |
 | ch05/p7/c104 | a | DONE (long tail 7) | reference to this variable at 6:4 |
 | ch05/q07 | a | open | reference to a dict entry of this type at 4:4 |

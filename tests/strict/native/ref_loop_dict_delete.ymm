@@ -1,0 +1,25 @@
+#mode=strict
+define function other() -> None: {
+  let d : dict[str, int] = {"a": 1, "b": 2}
+  for k, @v in d do: { println(k) delete d[k] }
+  println(d)
+}
+define function main() -> None: {
+  let d : dict[str, int] = {"a": 1, "b": 2, "c": 3}
+  try: {
+    for k, @v in d do: {
+      v += 10
+      println(k, v)
+      delete d[k]
+      println(k)
+    }
+  } catch ReferenceError as err do: { println("dead:", err.message) }
+  println(d)
+  let e : dict[str, int] = {"x": 1, "y": 2}
+  for k, @v in e do: {
+    v *= 2
+    if k === "x": { println("x done") }
+  }
+  println(e)
+  other()
+}

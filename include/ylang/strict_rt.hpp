@@ -577,6 +577,7 @@ template <class V> struct LDetach {
 };
 // ruling 4 (2026-12-14): a dead reference raises ReferenceError when it is read, written or printed (it read NoType and dropped a write)
 [[noreturn]] inline void dead_ref_at(int line, int col) { raise("ReferenceError", "the reference is dead: the element, field, key or variable it pointed to no longer exists", line, col); }
+struct GoneFlag { unsigned g = 0; }; // 8D: set when a delete in a reference loop over a dict kills the loop's references
 [[noreturn]] inline void dead_ref() { raise("ReferenceError", "the reference is dead: the element, field, key or variable it pointed to no longer exists", 0, 0); }
 template <class V> struct ERef {
 	using T = typename V::value_type;

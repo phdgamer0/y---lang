@@ -4166,6 +4166,7 @@ public:
 		return a->type == ExprType::VAR ? a : nullptr;
 	}
 	std::map<Stmt *, std::vector<std::string>> bumpAfter;
+	std::map<Stmt *, std::string> guardBefore; // 8D: C++ text emitted before a statement (the dead-reference test of a dict reference loop)
 	std::map<Stmt *, std::pair<std::string, std::string>> rebindList; // `l = ...` of a list with references: counter, list
 	std::map<std::string, std::vector<Stmt *>> bumpStmts; // counter name -> the statements that bump it
 	void listBumps(VarInfo &vi, const std::string &ln, std::string &out) {
@@ -4785,6 +4786,7 @@ public:
 	}
 
 	void stmt(Stmt *s, std::string &out, int d) {
+		{ auto gb = guardBefore.find(s); if (gb != guardBefore.end()) out += ind(d) + gb->second + "\n"; }
 		auto rh = refHookStmts.find(s);
 		if (rh != refHookStmts.end() && s->type != StmtType::LET) for (VarExpr *v : rh->second) { // the hook of `@x` runs before the statement
 			FuncStmt *h = refHookOf(classOfType(v->sty)->name);
@@ -8139,6 +8141,8 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 		if (cellVals && f->loopVars.size() == 2 && !(f->isRef.size() > 1 && f->isRef[1]) && f->collections[0]->type != ExprType::VAR) unsup("loop over the lists of a computed dict (the VM shares them)", f->line, f->col);
 		// S20: `for k, @v in d` over a local dict of scalars that the body never mentions: v is the entry itself (a C++ reference), the loop runs over a snapshot of the keys
 		bool dictRef = false;
+		struct { Stmt *st = nullptr; int line = 0, col = 0; } goneGuard;
+		std::vector<Stmt *> delStmtsOut;
 		if (f->isRef.size() && (f->isRef[0] || (f->isRef.size() > 1 && f->isRef[1]))) {
 			Expr *dc = f->collections[0];
 			TypeP vt = dc->sty->args[1];
@@ -8148,15 +8152,46 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 			VarInfo *dv = find(dn);
 			if (!dv || dv->global || dv->boxed || dv->isAlias || dv->eref || !dv->gcnt.empty()) unsup("reference loop over a global or shared dict", f->line, f->col);
 			bool mentioned = false;
-			visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) { if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == dn) mentioned = true; });
+			std::vector<Stmt *> delStmts;
+			{ // 8D: the body may only `delete d[k]` (k the loop key) at its top level, and no later statement of the body may mention v: the entry is gone, nothing reads it
+				bool deleted = false;
+				auto mentions = [&](Stmt *st, const std::string &n) { bool m = false; std::vector<Stmt *> one{st}; visitStmts(one, [](Stmt *) {}, [&](Expr *x) { if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == n) m = true; }); return m; };
+				Stmt *firstV = nullptr;
+				for (Stmt *st : f->body) {
+					if (!firstV && mentions(st, f->loopVars[1])) firstV = st;
+					bool isDel = false;
+					if (st->type == StmtType::DELETE) {
+						Expr *t = static_cast<DeleteStmt *>(st)->target;
+						if (t->type == ExprType::INDEX && static_cast<IndexExpr *>(t)->base->type == ExprType::VAR && static_cast<VarExpr *>(static_cast<IndexExpr *>(t)->base)->name == dn
+							&& static_cast<IndexExpr *>(t)->index->type == ExprType::VAR && static_cast<VarExpr *>(static_cast<IndexExpr *>(t)->index)->name == f->loopVars[0] && f->loopVars[0] != dn) isDel = true;
+					}
+					if (isDel) { deleted = true; delStmts.push_back(st); continue; }
+					if (mentions(st, dn) || (deleted && mentions(st, f->loopVars[1]))) mentioned = true;
+				}
+				// after a delete every reference of the loop is dead (the VM raises where the next round first touches v): the round's first use must be `v op= x` / `v = x`
+				if (!delStmts.empty() && firstV) {
+					auto *as = firstV->type == StmtType::ASSIGN ? static_cast<AssignStmt *>(firstV) : nullptr;
+					bool valueMentions = false;
+					if (as) visit(as->value, [&](Expr *x) { if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == f->loopVars[1]) valueMentions = true; });
+					if (!as || as->target->type != ExprType::VAR || static_cast<VarExpr *>(as->target)->name != f->loopVars[1] || (as->op == TokenType::ASSIGN && valueMentions)) mentioned = true;
+					else { goneGuard.st = firstV; goneGuard.line = as->target->line; goneGuard.col = as->target->col; }
+				}
+			}
 			if (mentioned) unsup("reference loop over a dict that the body mentions", f->line, f->col);
 			if (!cur || !cur->f || reassigns(cur->f->body, dn)) unsup("reference loop over a dict that is reassigned or passed by reference in the function", f->line, f->col);
 			dictRef = true;
+			delStmtsOut = delStmts;
 		}
 		Em c = ex(f->collections[0]);
 		TypeP dt = c.ty;
 		std::string snap = tmp(), kv = tmp(), dii = tmp();
-		out += I + "{\n" + I + "    auto " + snap + " = ys::" + (dictRef && kindOf(dt->args[1]) == K::O ? "dsnap_k" : "dsnap") + "(" + c.c + ");\n";
+		std::string goneN;
+		if (!delStmtsOut.empty()) {
+			goneN = tmp();
+			if (goneGuard.st) guardBefore[goneGuard.st] = "if (" + goneN + "->g) ys::dead_ref_at(" + std::to_string(goneGuard.line) + ", " + std::to_string(goneGuard.col) + ");";
+			for (Stmt *ds : delStmtsOut) bumpAfter[ds].push_back(goneN);
+		}
+		out += I + "{\n" + (goneN.empty() ? "" : I + "    auto " + goneN + " = std::make_shared<ys::GoneFlag>();\n") + I + "    auto " + snap + " = ys::" + (dictRef && kindOf(dt->args[1]) == K::O ? "dsnap_k" : "dsnap") + "(" + c.c + ");\n";
 		out += I + "    for (size_t " + dii + " = 0; " + dii + " < " + snap + ".size(); ++" + dii + ") {\n" + I + "        auto &" + kv + " = " + snap + "[" + dii + "];\n"; // by index: `skip n` moves the index
 		push();
 		for (size_t i = 0; i < f->loopVars.size(); i++) {
