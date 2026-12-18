@@ -216,7 +216,7 @@ if [ $update = 0 ]; then
 	# the transpiler runs `finally` for return/break/continue too, with the VM's output
 	if command -v cmake >/dev/null && [ -z "${YMM_NO_TRANSPILE:-}" ]; then
 		cp bugfix_compiler_try.ymm ttry.ymm
-		"$ymm" -t ttry.ymm >/dev/null 2>&1 && { [ -x ./ttry ] || [ -x ./ttry.exe ]; } || chk "-t cannot build bugfix_compiler_try"
+		tout="$("$ymm" -t ttry.ymm 2>&1 </dev/null)" && { [ -x ./ttry ] || [ -x ./ttry.exe ]; } || chk "-t cannot build bugfix_compiler_try: $(echo "$tout" | tail -25)"
 		if [ -x ./ttry ] || [ -x ./ttry.exe ]; then
 			diff <(./ttry 2>/dev/null </dev/null | tr -d "\r") <("$ymm" ttry.ymm 2>/dev/null </dev/null | grep -v "^Program finished" | tr -d "\r") >/dev/null || chk "transpiled try/finally output differs from the VM"
 		fi
