@@ -1,0 +1,36 @@
+warning[W0044 never-changed]: 'greeting' is never changed
+ --> override_default.Y:5:29
+  |
+5 |       define function greet(greeting: str = "hello", times: int = 1) -> str: { return f"{greeting}, {self.name} x{times}...
+  |                             ^^^^^^^^ only read
+  = help: write `const greeting` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const greeting`
+5 ~       define function greet(const greeting: str = "hello", times: int = 1) -> str: { return f"{greeting}, {self.name} x{...
+
+warning[W0044 never-changed]: 'times' is never changed
+ --> override_default.Y:5:54
+  |
+5 | ...   define function greet(greeting: str = "hello", times: int = 1) -> str: { return f"{greeting}, {self.name} x{times}" }
+  |                                                      ^^^^^ only read
+  = help: write `const times` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const times`
+5 ~ ...ine function greet(greeting: str = "hello", const times: int = 1) -> str: { return f"{greeting}, {self.name} x{times}" }
+
+warning[W0044 never-changed]: 'greeting' is never changed
+  --> override_default.Y:18:29
+   |
+18 |       define function greet(greeting: str = "hello", times: int = 1) -> str: { return "plain " + greeting }
+   |                             ^^^^^^^^ only read
+   = help: write `const greeting` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const greeting`
+18 ~       define function greet(const greeting: str = "hello", times: int = 1) -> str: { return "plain " + greeting }
+
+warning: override_default.Y (3 warnings)
+hello, ann x1
+hello, bob x1 | good day, bob x2
+plain hello
+hello, dee x1 | good day, dee x2 / hello, dee x1 | hey, dee x2
+hello, eve x1 | good day, eve x5
+hello, eve x1 | good day, eve x7
+Program finished successfully in X seconds with code 0
+rc=0

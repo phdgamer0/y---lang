@@ -2544,6 +2544,25 @@ public:
 		for (FuncStmt *f : funcs) scanBody(f->body);
 		for (Expr *x : pendingRefs) if (!okRefs.count(x)) unsup("`@x` of an object whose class has __ref__ outside `let r = @x` and a call statement with pure arguments", x->line, x->col);
 	}
+	// parameter i of method f has a default and another method of the same name and arity has a different one (all of them literals)
+	bool dfltDiff(FuncStmt *f, size_t i) {
+		if (i >= f->params.size() || !f->params[i].defaultValue) return false;
+		auto lit = [](Expr *a) { return a && (a->type == ExprType::STRING || a->type == ExprType::NUMBER || a->type == ExprType::BOOL); };
+		auto same = [](Expr *a, Expr *b) {
+			if (a->type != b->type) return false;
+			if (a->type == ExprType::STRING) return static_cast<StringExpr *>(a)->val == static_cast<StringExpr *>(b)->val;
+			if (a->type == ExprType::NUMBER) return static_cast<NumberExpr *>(a)->raw == static_cast<NumberExpr *>(b)->raw && static_cast<NumberExpr *>(a)->val == static_cast<NumberExpr *>(b)->val;
+			return static_cast<BoolExpr *>(a)->value == static_cast<BoolExpr *>(b)->value;
+		};
+		bool diff = false;
+		for (CInfo *oc : classOrder)
+			for (FuncStmt *g : oc->methods)
+				if (g != f && g->name == f->name && g->params.size() == f->params.size() && g->params[i].defaultValue) {
+					if (!lit(g->params[i].defaultValue) || !lit(f->params[i].defaultValue)) return false;
+					if (!same(g->params[i].defaultValue, f->params[i].defaultValue)) diff = true;
+				}
+		return diff;
+	}
 	void checkHooks(const std::vector<Stmt *> &program, const std::vector<FuncStmt *> &funcs) {
 		for (CInfo *ci : classOrder)
 			for (FuncStmt *f : ci->methods)
@@ -2876,6 +2895,21 @@ public:
 			st += "    " + cppK(k, l->sty) + " f_" + l->name.substr(5) + "{};\n";
 		}
 		st += "    void ys_init_" + ci.name + "();\n";
+		for (FuncStmt *f : ci.methods) { // 8G: a default another override changes is read through a virtual of the run-time class (ch09/ex76)
+			if (f->name == "__construct__") continue;
+			for (size_t i = 0; i < f->params.size(); i++) {
+				if (!dfltDiff(f, i)) continue;
+				if (ci.fam) unsup("a method whose override has another default value for a parameter (multiple inheritance)", f->line, f->col);
+				const ParamSpec &p = f->params[i];
+				K pk = kindOf(p.sty);
+				if (!(pk == K::I || pk == K::F || pk == K::B || pk == K::S) || bigT(p.sty) || p.mode != CopyMode::SHALLOW) unsup("a method whose override has another default value for a parameter", f->line, f->col);
+				bool ov = false;
+				for (size_t xi = 1; xi < ci.mro.size(); xi++) for (FuncStmt *g : ci.mro[xi]->methods) if (g->name == f->name && g->params.size() == f->params.size()) ov = true;
+				std::string dn = "ys_dflt_" + f->name + "_" + std::to_string(i);
+				st += "    " + std::string(ov ? "" : "virtual ") + cppK(pk, p.sty) + " " + dn + "()" + (ov ? " override" : "") + ";\n";
+				d += cppK(pk, p.sty) + " " + C + "::" + dn + "() { return " + conv(ex(p.defaultValue), pk, Sink{"ys::S_PARAM", p.name, f->line, f->col}, f->line, f->col, p.sty) + "; }\n";
+			}
+		}
 		for (FuncStmt *f : ci.methods) {
 			FnInfo &fi = fns[f];
 			st += std::string("    ") + (fi.isVirtual ? "virtual " : "") + (fi.isCtor ? std::string("void") : fi.wide ? std::string("ys::Num") : cppK(fi.ret, fi.retTy) + (fi.retFld ? " &" : "")) + " " + fi.cpp + "(" + fi.params + ");\n";
@@ -9146,6 +9180,7 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 			if (i == vIdx) { ar.wantTy = variadicList(p); ar.want = kindOf(ar.wantTy); }
 			if (i == kIdx) { ar.wantTy = kwargsDict(p); ar.want = kindOf(ar.wantTy); }
 			ar.sk = Sink{"ys::S_PARAM", p.name, line, col};
+			bool dyn = false; // the default comes from the run-time class (ar.e is set)
 			if (!bound[i]) {
 				if (!p.defaultValue) unsup("missing argument", line, col);
 				if (fi.cls && !fi.isCtor) { // the VM takes the default of the method that runs: an override with another default is not matched through the static type (S15 n04)
@@ -9160,8 +9195,15 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 					};
 					for (CInfo *oc : classOrder)
 						for (FuncStmt *g : oc->methods)
-							if (g != fd && g->name == fd->name && g->params.size() == fd->params.size() && !same(g->params[i].defaultValue, p.defaultValue))
-								unsup("a method whose override has another default value for a parameter", line, col);
+							if (g != fd && g->name == fd->name && g->params.size() == fd->params.size() && !same(g->params[i].defaultValue, p.defaultValue)) {
+								const bool superCall = recv.empty() && name.find("::") != std::string::npos;
+								bool simpleRecv = !recv.empty() && recv != "this" && recv.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_()>.-") == std::string::npos;
+								if (!dfltDiff(fd, i) || (!simpleRecv && recv != "this" && !superCall)) unsup("a method whose override has another default value for a parameter", line, col);
+								std::string rc = superCall ? "this" : gd.on ? "ys::nn_call(" + recv + ", " + quote(gd.name) + ", " + std::to_string(gd.line) + ", " + std::to_string(gd.col) + ")" : recv;
+								size_t qq = name.rfind("::"); // a super().m() call is bound to its class: that class's default
+								ar.e = Em{rc + "->" + (qq == std::string::npos ? std::string() : name.substr(0, qq + 2)) + "ys_dflt_" + fd->name + "_" + std::to_string(i) + "()", ar.want, false, p.sty};
+								dyn = true;
+							}
 				}
 				bool notConst = false;
 				visit(p.defaultValue, [&](Expr *x) {
@@ -9210,6 +9252,7 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 				} else
 				bound[i] = p.defaultValue;
 			}
+			if (dyn) continue;
 			Expr *x = bound[i];
 			if (p.mode == CopyMode::REF) {
 				// a plain (or `$`) argument of a METHOD call to an `@` parameter is a copy in the VM: the caller keeps its value (S15 n17); not matched

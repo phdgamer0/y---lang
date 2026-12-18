@@ -104,7 +104,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch09/ex45 | a | open | field n redeclared in a derived class at 19:10 |
 | ch09/ex47 | c | DONE (long tail 8C) | S0018 unknown-name: a parent class defined later in the file; the row left the strict set (dynamic-by-purpose) |
 | ch09/ex55 | a (was c) | open | the VM runs it correctly and the checker has no override rule (int `area` overridden by float): left for the owner; native refuses the override |
-| ch09/ex76 | a | open | a method whose override has another default value for a parameter at 15:62 |
+| ch09/ex76 | a | done (8G) | a method whose override has another default value for a parameter at 15:62 |
 | ch09/ex78 | a | open | constructor of NoSuper that does not call super().__construct__ as a statement at 21:7 |
 | ch09/ex81 | a | done (8G) | field of type None at 4:52 |
 | ch09/ex86 | a | open | static field of this type or without a type at 4:7 |
