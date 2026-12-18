@@ -4507,11 +4507,12 @@ public:
 			return;
 		}
 		bool gElem = lv && lv->k == K::G && lv->ty && lv->ty->args.size() == 1 && (kindOf(lv->ty->args[0]) == K::LI || kindOf(lv->ty->args[0]) == K::LF || kindOf(lv->ty->args[0]) == K::LB || kindOf(lv->ty->args[0]) == K::S) && !bigT(lv->ty->args[0]);
-		if (!lv || lv->global || !lv->aliasOk || lv->boxed || lv->isAlias || !(lv->k == K::LI || lv->k == K::LF || lv->k == K::LB || gElem || (lv->k == K::D && !lv->gcnt.empty()))) unsup("reference into this list", l->line, l->col);
+		const bool oElem = lv && lv->k == K::LO && lv->ty && lv->ty->k == TK::List && lv->ty->args.size() == 1 && l->sty && cppT(l->sty) == cppT(lv->ty->args[0]) && classOfType(l->sty) && !refHookOf(classOfType(l->sty)->name) && !copyClasses.count(classOfType(l->sty)->name); // 8D: `@l[i]` of a list of objects: the slot
+		if (!lv || lv->global || !lv->aliasOk || lv->boxed || lv->isAlias || !(lv->k == K::LI || lv->k == K::LF || lv->k == K::LB || gElem || oElem || (lv->k == K::D && !lv->gcnt.empty()))) unsup("reference into this list", l->line, l->col);
 		if (!lv->gcnt.empty() && constNames.count(ln)) unsup("reference into a const list that the function changes (a write raises ConstError)", l->line, l->col);
 		if (!lv->gcnt.empty()) { elemERef(l, ix, lv, out); return; }
-		K ek = gElem ? kindOf(lv->ty->args[0]) : elemOf(lv->k);
-		if (!gElem && constNames.count(ln) && !constNames.count(l->name) && kindOf(l->sty) == ek && !bigT(l->sty) && !(l->sty && l->sty->k == TK::Union)) { // LT7: `@l[i]` of a `let const` list: the list never changes, so the reference is a const copy of the element; a write raises ConstError
+		K ek = oElem ? K::O : gElem ? kindOf(lv->ty->args[0]) : elemOf(lv->k);
+		if (!gElem && !oElem && constNames.count(ln) && !constNames.count(l->name) && kindOf(l->sty) == ek && !bigT(l->sty) && !(l->sty && l->sty->k == TK::Union)) { // LT7: `@l[i]` of a `let const` list: the list never changes, so the reference is a const copy of the element; a write raises ConstError
 			auto bi = binds.find(ln);
 			if (anyLambda || bi == binds.end() || bi->second.n != 1 || bi->second.odd || !bi->second.isConst || ln == l->name || !constRefUsesOk(l->name, ek)) unsup("reference to or of a const variable", l->line, l->col);
 			Em idx = ex(ix->index);
@@ -4565,9 +4566,14 @@ public:
 		if (bad || decls > 2 || (ln == l->name && decls > 1)) unsup("reference into a list that the function changes, passes on or reassigns", l->line, l->col);
 		Em idx = ex(ix->index);
 		if (idx.k != K::I || idx.big) unsup("reference index of this type", l->line, l->col);
-		VarInfo &vi = declare(l->name, ek, l->spec == nullptr, l->line, l->col, gElem ? lv->ty->args[0] : nullptr);
+		VarInfo &vi = declare(l->name, ek, l->spec == nullptr, l->line, l->col, gElem ? lv->ty->args[0] : oElem ? l->sty : nullptr);
 		vi.viaRef = l->spec == nullptr;
 		vi.elemKey = elemKeyOf(o);
+		if (oElem) { // the variable is the list's slot: an assignment replaces the element (the old object is destroyed there)
+			vi.isAlias = true; vi.aliasOk = false;
+			out += ind(1) + cppK(K::O, l->sty) + " &" + vi.cpp + " = ys::at(" + lv->cpp + ", " + idx.c + ", " + loc(ix) + ");\n";
+			return;
+		}
 		vi.isAlias = true;
 		vi.aliasOk = !gElem && ek != K::B; // LT7: the list never changes size here (checked above), so `let r2 = @r` is a second C++ reference to the element
 		if (gElem) { // the reference follows the slot of the list: `r = [0]` replaces the element, a later `l[0] = ...` shows through r

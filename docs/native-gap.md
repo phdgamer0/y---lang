@@ -45,7 +45,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch05/p6/c02 | a | open | reference expression at 12:3 |
 | ch05/p6/c12 | a | open | dict literal whose list or dict value is not a fresh list or dict (the VM shares it) at 4:30 |
 | ch05/p6/c17 | a | open | reference into this list at 11:1 |
-| ch05/p6/c18 | a | open | reference into this list at 11:1 |
+| ch05/p6/c18 | a | DONE (long tail 8D) | reference into this list at 11:1 |
 | ch05/p6/c19 | a | DONE (long tail 8D) | reference to a field of this object at 11:1 |
 | ch05/p6/c26 | a | DONE (long tail 8D) | reference of this type at 4:1 |
 | ch05/p6/k07 | a | DONE (long tail 8D) | reference into a list that the function changes, passes on or reassigns at 3:1 |
