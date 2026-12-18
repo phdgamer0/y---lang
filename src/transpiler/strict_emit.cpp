@@ -8806,6 +8806,21 @@ Em Emitter::namedFnValueRaw(const std::string &name, Expr *e) {
 	int n = 0;
 	for (auto &kv : fns)
 		if (!kv.second.cls && kv.second.f->name == name) { found = &kv.second; n++; }
+	if (n == 0 && e->sty && e->sty->k == TK::Func && kindOf(e->sty) == K::FN && !classes.count(name)) { // a built-in function (abs, println ...) used as a value: a lambda that calls the VM's own function
+		std::string ps, as;
+		for (size_t i = 0; i < e->sty->args.size(); i++) {
+			K ak = kindOf(e->sty->args[i]);
+			if (!(ak == K::I || ak == K::F || ak == K::B || ak == K::S)) unsup("function value from '" + name + "' (argument of this type)", e->line, e->col);
+			ps += (i ? ", " : "") + (ak == K::S ? "const " + cppT(e->sty->args[i]) + " &" : cppT(e->sty->args[i])) + " a" + std::to_string(i);
+			as += (i ? ", " : "") + vOf(Em{"a" + std::to_string(i), ak, false, e->sty->args[i]}, e->line, e->col);
+		}
+		K rk = kindOf(e->sty->ret);
+		if (!(rk == K::N || rk == K::I || rk == K::F || rk == K::B || rk == K::S)) unsup("function value from '" + name + "' (result of this type)", e->line, e->col);
+		std::string call = "ys::call_func(" + quote(name) + ", {" + as + "}, " + std::to_string(e->line) + ", " + std::to_string(e->col) + ")";
+		std::string R = rk == K::N ? "void" : cppT(e->sty->ret);
+		std::string body = rk == K::N ? call + ";" : rk == K::I ? "return ys::as_int(" + call + ", ys::S_RETURN, \"" + name + "\", " + std::to_string(e->line) + ", " + std::to_string(e->col) + ");" : "return " + fromV(call, e->sty->ret, e->line, e->col).c + ";";
+		return Em{cppT(e->sty) + "{[](" + ps + ") -> " + R + " { " + body + " }, " + quote(name) + ", ys::fn_id(" + quote("builtin:" + name) + ")}", K::FN, false, e->sty};
+	}
 	if (n != 1) unsup("function value from '" + name + "' (not one function of that name)", e->line, e->col);
 	bool anyRef = false;
 	for (auto &p : found->f->params) {
