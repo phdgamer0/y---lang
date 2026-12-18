@@ -1,0 +1,28 @@
+warning[W0044 never-changed]: 'c' is never changed
+ --> string_loop_body_appends.Y:5:8
+  |
+5 |    for c in s do: {
+  |        ^ only read
+  = help: write `for const c in ...`
+  = suggestion: make it const: `for const`
+5 ~    for const c in s do: {
+
+warning[W0044 never-changed]: 'c' is never changed
+  --> string_loop_body_appends.Y:12:8
+   |
+12 |    for c in t do: {
+   |        ^ only read
+   = help: write `for const c in ...`
+   = suggestion: make it const: `for const`
+12 ~    for const c in t do: {
+
+warning: string_loop_body_appends.Y (2 warnings)
+a
+b
+c
+abcddd
+x xyz!
+y xyz!!
+z xyz!!!
+Program finished successfully in X seconds with code 0
+rc=0

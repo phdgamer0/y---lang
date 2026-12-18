@@ -3366,6 +3366,32 @@ public:
 	}
 	bool capBoxParam(const ParamSpec &p) { return capBox.count(p.name) && p.mode != CopyMode::REF && !p.isVariadic && !p.isKwargs && !bigT(p.sty) && !(isCellKind(kindOf(p.sty)) && boxedNames.count(p.name)); }
 
+	// LT8E: every change the statements make to the variable n is `n = v` or `n += v` of the name itself (the VM's string loop keeps the object it started on: an append or a new
+	// string is not seen; an in-place method, an index store or a reference could be)
+	bool strPlainWrites(const std::vector<Stmt *> &body, const std::string &n) {
+		bool ok = true;
+		auto rootIs = [&](Expr *e) {
+			while (e && (e->type == ExprType::INDEX || e->type == ExprType::GET)) e = e->type == ExprType::INDEX ? static_cast<IndexExpr *>(e)->base : static_cast<GetExpr *>(e)->object;
+			return e && e->type == ExprType::VAR && static_cast<VarExpr *>(e)->name == n;
+		};
+		for (auto &w : capWritten(body)) if (w == n) ok = false;
+		visitStmts(body, [&](Stmt *st) {
+			if (st->type == StmtType::ASSIGN) { Expr *t = static_cast<AssignStmt *>(st)->target; if (rootIs(t) && t->type != ExprType::VAR) ok = false; }
+			else if (st->type == StmtType::DELETE) { if (rootIs(static_cast<DeleteStmt *>(st)->target)) ok = false; }
+			else if (st->type == StmtType::MULTI_ASSIGN) { for (auto *t : static_cast<MultiAssignStmt *>(st)->targets) if (rootIs(t)) ok = false; }
+		}, [&](Expr *x) {
+			if (x->type == ExprType::METHOD_CALL && rootIs(static_cast<MethodCallExpr *>(x)->object)) ok = false;
+			else if (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF && rootIs(static_cast<OwnershipExpr *>(x)->expr)) ok = false;
+			else if (x->type == ExprType::LAMBDA) ok = false;
+			else if (x->type == ExprType::CALL) {
+				auto *c = static_cast<CallExpr *>(x);
+				if (c->res && c->res->decl)
+					for (size_t i = 0; i < c->args.size() && i < c->res->decl->params.size(); i++)
+						if (c->res->decl->params[i].mode == CopyMode::REF && rootIs(c->args[i])) ok = false;
+			}
+		});
+		return ok;
+	}
 	std::set<std::string> mutatedNames(const std::vector<Stmt *> &body) {
 		std::set<std::string> m;
 		for (auto &n : capWritten(body)) m.insert(n);
@@ -8431,7 +8457,7 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 			if (plainVar && reassigns(f->body, static_cast<VarExpr *>(col)->name)) unsup("loop over a list the body reassigns", f->line, f->col);
 			if (c.k == K::O) { if (!travIter(col, f->line, f->col, I + "    ", out, c)) unsup("for over several collections of this type", f->line, f->col); plainVar = false; }
 			if (c.k == K::S) {
-				if (plainVar && mutatedNames(f->body).count(static_cast<VarExpr *>(col)->name)) unsup("loop over a string the body changes", f->line, f->col);
+				if (plainVar && mutatedNames(f->body).count(static_cast<VarExpr *>(col)->name) && !strPlainWrites(f->body, static_cast<VarExpr *>(col)->name)) unsup("loop over a string the body changes", f->line, f->col);
 				plainVar = false;
 			} else if (!(c.k == K::LI || c.k == K::LF || c.k == K::LB || c.k == K::LO || (c.k == K::G && !bigT(c.ty->args[0])))) unsup("for over several collections of this type", f->line, f->col);
 			std::string ref = c.c;
@@ -8719,7 +8745,7 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 	}
 	if (c.k == K::S) {
 		if (vk != K::S) unsup("string loop variable type", f->line, f->col);
-		if (col->type == ExprType::VAR && (reassigns(f->body, static_cast<VarExpr *>(col)->name) || mutatedNames(f->body).count(static_cast<VarExpr *>(col)->name)))
+		if (col->type == ExprType::VAR && (reassigns(f->body, static_cast<VarExpr *>(col)->name) || mutatedNames(f->body).count(static_cast<VarExpr *>(col)->name)) && !strPlainWrites(f->body, static_cast<VarExpr *>(col)->name))
 			unsup("loop over a string the body changes", f->line, f->col);
 		out += I + "{\n";
 		out += I + "    const std::string " + cc + " = " + c.c + ";\n";
