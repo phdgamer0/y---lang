@@ -1,0 +1,21 @@
+#mode=strict define function bump(@n: int) -> None: { n += 1 }
+define function main() -> None: {
+  let a : int = 1
+  bump(@a)
+  let xs : list[int] = [3, 1, 2]
+  let r : int = @xs[0]
+  r = 9
+  let s : list[int] = xs[0..2]
+  let u, v = (4, 5)
+  let m : dict[int, str] = {1: "x"}
+  m[2] = "y"
+  delete m[1]
+  let big : bigint = 2 ** 70
+  let fl : float = 1.5 * 2
+  let o : bool = a is in xs
+  let l := (define lambda function(q: int) -> int: { return q + 1 })
+  println(a, xs, s, u + v, m, big, fl, o, l(2), sorted(xs), typeof(a), not o, -a)
+  assert a === 2
+  let n : int | None = None
+  println(n)
+}

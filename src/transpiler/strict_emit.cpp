@@ -4493,11 +4493,11 @@ public:
 			}
 		}, [&](Expr *x) {
 			if (x->type == ExprType::INDEX && static_cast<IndexExpr *>(x)->base->type == ExprType::VAR) okUse.insert(static_cast<IndexExpr *>(x)->base);
-			else if (x->type == ExprType::BINARY && (static_cast<BinExpr *>(x)->op == TokenType::IS || static_cast<BinExpr *>(x)->op == TokenType::IS_NOT || static_cast<BinExpr *>(x)->op == TokenType::STRICT_EQ || static_cast<BinExpr *>(x)->op == TokenType::STRICT_NEQ || static_cast<BinExpr *>(x)->op == TokenType::EQ || static_cast<BinExpr *>(x)->op == TokenType::NEQ) && static_cast<BinExpr *>(x)->left) { okUse.insert(static_cast<BinExpr *>(x)->left); okUse.insert(static_cast<BinExpr *>(x)->right); }
+			else if (x->type == ExprType::BINARY && (static_cast<BinExpr *>(x)->op == TokenType::IS || static_cast<BinExpr *>(x)->op == TokenType::IS_NOT || static_cast<BinExpr *>(x)->op == TokenType::STRICT_EQ || static_cast<BinExpr *>(x)->op == TokenType::STRICT_NEQ || static_cast<BinExpr *>(x)->op == TokenType::EQ || static_cast<BinExpr *>(x)->op == TokenType::NEQ || static_cast<BinExpr *>(x)->op == TokenType::IS_IN || static_cast<BinExpr *>(x)->op == TokenType::IS_NOT_IN) && static_cast<BinExpr *>(x)->left) { okUse.insert(static_cast<BinExpr *>(x)->left); okUse.insert(static_cast<BinExpr *>(x)->right); }
 			else if (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::DEEP && static_cast<OwnershipExpr *>(x)->expr->type == ExprType::VAR) okUse.insert(static_cast<OwnershipExpr *>(x)->expr); // `$l` copies, it does not change l
 			else if (x->type == ExprType::CALL) {
 				auto *c = static_cast<CallExpr *>(x);
-				if (!c->callee && (c->name == "println" || c->name == "print" || c->name == "length")) for (auto *a : c->args) okUse.insert(a);
+				if (!c->callee && (c->name == "println" || c->name == "print" || c->name == "length" || (c->res && c->res->kind == Resolved::Builtin && (c->name == "sorted" || c->name == "min" || c->name == "max" || c->name == "sum" || c->name == "typeof")))) for (auto *a : c->args) okUse.insert(a);
 			} else if (x->type == ExprType::METHOD_CALL) {
 				auto *m = static_cast<MethodCallExpr *>(x);
 				if (m->res && !m->res->sig.empty() && m->res->sig[0] != '!' && m->res->kind != Resolved::Method) okUse.insert(m->object);
@@ -4506,7 +4506,7 @@ public:
 		});
 		visitStmts(cur->f->body, [](Stmt *) {}, [&](Expr *x) {
 			if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == ln && !okUse.count(x)) bad = true;
-			if (x->type == ExprType::LAMBDA) bad = true;
+			if (x->type == ExprType::LAMBDA && static_cast<LambdaExpr *>(x)->hasCaptures) bad = true; // LT8A: a lambda without a capture list sees only its parameters and the globals
 		});
 		if (bad || decls > 2 || (ln == l->name && decls > 1)) unsup("reference into a list that the function changes, passes on or reassigns", l->line, l->col);
 		Em idx = ex(ix->index);
