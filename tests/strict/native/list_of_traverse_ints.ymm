@@ -1,0 +1,18 @@
+#mode=strict
+define class Bag: {
+   #public:
+      define function __construct__() -> object: { let self.items : list[int] = [3, 1, 2] }
+      define function __traverse__() -> list[int]: {
+         let out : list[int] = []
+         for x in self.items do: { out.append(x * 10) }
+         return out
+      }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let const b : Bag = Bag()
+   let xs : list[int] = list(b)
+   xs.append(4)
+   println(xs, list(b), sum(list(b)))
+}

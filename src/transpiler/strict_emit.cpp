@@ -10989,12 +10989,12 @@ Em Emitter::callExpr(CallExpr *c) {
 			Em lst;
 			if (kindOf(c->args[0]->sty) == K::O && travIter(c->args[0], c->line, c->col, "", pre, lst) && lst.k == K::LI) return Em{"\001 " + pre + lst.c + "; })", K::LI, false, c->sty};
 		}
-		if (n == "list" && c->args.size() == 1 && c->args[0]->sty && classOfType(c->args[0]->sty) && c->sty && kindOf(c->sty) == K::G && !c->callee && kindOf(c->args[0]->sty) == K::O && !mayBeNull(c->args[0])) { // 8L: list(obj) of an object whose __traverse__ returns a list of strings: a copy of that list (the cells are shared)
+		if (n == "list" && c->args.size() == 1 && c->args[0]->sty && classOfType(c->args[0]->sty) && c->sty && (kindOf(c->sty) == K::G || isList(kindOf(c->sty))) && !c->callee && kindOf(c->args[0]->sty) == K::O && !mayBeNull(c->args[0])) { // 8L: list(obj) of an object whose __traverse__ returns a list: a copy of that list (the cells are shared)
 			const SType *ct = classOfType(c->args[0]->sty);
 			FuncStmt *tf = ct && classes.count(ct->name) ? findDunder(&classes[ct->name], "__traverse__") : nullptr;
-			if (tf && fns.count(tf) && tf->params.empty() && tf->retSty && kindOf(tf->retSty) == K::G && cppT(tf->retSty) == cppT(c->sty) && !descDefines(&classes[ct->name], "__traverse__")) {
+			if (tf && fns.count(tf) && tf->params.empty() && tf->retSty && kindOf(tf->retSty) == kindOf(c->sty) && cppT(tf->retSty) == cppT(c->sty) && !descDefines(&classes[ct->name], "__traverse__")) {
 				Em r = bindCall(fns[tf], {}, c->line, c->col, objRef(c->args[0]), fns[tf].cpp, fns[tf].ret);
-				return Em{cppT(c->sty) + "(" + r.c + ")", K::G, false, c->sty};
+				return Em{cppT(c->sty) + "(" + r.c + ")", kindOf(c->sty), false, c->sty};
 			}
 		}
 		if (n == "list" && c->args.size() == 1 && c->args[0]->type == ExprType::RANGE && kindOf(c->sty) == K::LI) { // list(a..b)
