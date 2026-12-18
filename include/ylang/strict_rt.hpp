@@ -1643,6 +1643,7 @@ inline std::string dfmt(const ys::Cp<std::vector<i64>> &p) { return fmt_li(*p); 
 inline std::string dfmt(const ys::Cp<std::vector<double>> &p) { return fmt_lf(*p); }
 inline std::string dfmt(const ys::Cp<std::vector<B8>> &p) { return fmt_lb(*p); }
 inline std::string dfmt(const ys::Cp<std::vector<ys::Cp<std::string>>> &p) { return fmt_g(*p); }
+template <class... T> inline std::string dfmt(const std::tuple<T...> &t);
 template <class K, class V> inline std::string fmt_d(const Dict<K, V> &d) {
 	if (d.empty()) return "{:}";
 	std::string r = "{";
@@ -1687,6 +1688,7 @@ template <class... T> inline long long tlen(const std::tuple<T...> &) { return (
 template <size_t I, class T> inline std::tuple_element_t<I, std::decay_t<T>> tget(T &&t) { return std::get<I>(std::forward<T>(t)); } // by value: the tuple may be a temporary
 inline std::string dkey_str(i64 k) { return std::to_string(k); }
 inline std::string dkey_str(const std::string &k) { return k; }
+template <class... T> inline std::string dkey_str(const std::tuple<T...> &k) { return dfmt(k); }
 [[noreturn]] void raise_key(const std::string &key, bool del, int line, int col); // "Key not found: k" / "Cannot delete key k: it is not in the dictionary"
 template <class K, class V> inline const V &dat(const Dict<K, V> &d, const K &k, int line, int col) {
 	auto it = d.find(k);
@@ -1761,6 +1763,7 @@ inline void dpush(std::vector<double> &v, double x) { v.push_back(x); }
 inline void dpush(std::vector<B8> &v, bool x) { v.push_back(x); }
 inline void dpush(std::vector<ys::Cp<std::string>> &v, const std::string &x) { v.push_back(ys::mkcell<std::string>(x)); }
 template <class T> inline void dpush(Lst<op<T>> &v, const op<T> &x) { v.push_back(x); }
+template <class... T> inline void dpush(std::vector<ys::Cp<std::tuple<T...>>> &v, const std::tuple<T...> &x) { v.push_back(ys::mkcell<std::tuple<T...>>(x)); }
 template <class L, class K, class V> inline L dkeys(const Dict<K, V> &d) { L r; r.reserve(d.size()); for (auto &kv : d) dpush(r, kv.first); return r; }
 template <class L, class K, class V> inline L dvalues(const Dict<K, V> &d) { L r; r.reserve(d.size()); for (auto &kv : d) dpush(r, kv.second); return r; }
 template <class L, class K> inline L set_to_list(const Set<K> &s) { std::vector<K> v(s.begin(), s.end()); std::sort(v.begin(), v.end()); L r; r.reserve(v.size()); for (auto &e : v) dpush(r, e); return r; } // the VM sorts (to_list of a set)
