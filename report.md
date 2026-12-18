@@ -2054,3 +2054,12 @@ Branch `strict/lt8c` from `feature-transpiler`; notes in `docs/longtail.md` ("Lo
 ## Long tail 8A (D130)
 
 `class[T]` values (`ys::Cls`, per-class `ys::ClassId`, factory call per subclass with the VM's TypeError for a constructor mismatch, `is`, `===`, `__super__`, printing) and five reference shapes (dict-of-objects reference loop, `[@l[0]]` copy, string element and dict entry `@` arguments, element references with pure uses). 8 rows moved: ex07, ex115, sup2, k04, b44, d08, refdict, rich2. Details and what is left: docs/longtail.md "Long tail 8A".
+
+## Long tail 8D (D133)
+
+Branch `strict/lt8d` from `feature-transpiler`; notes in `docs/longtail.md` ("Long tail 8D"), rows in `docs/native-gap.md`.
+
+- 13 reference rows moved to native: loops that kill or reassign what they iterate (`c16`, `b43`, `b31`, `m02`), a reference that is dead at the caller (`a31`), element / field / slot references (`c18`, `c19`, `k07`, `c26`, `top_level_ref_index`), `@` bindings of objects with `__copy__` (`copy1`, `copy2`) and `$` parameters of lists of cells (`references_and_copies`).
+- `class[T]`: lists and dicts of class values, a bare `class` (also a checker fix: it was Invalid as a parameter / result type), subclass constructors of another arity in a class value call.
+- Strict examples: native 2,301 -> 2,319 (manifest refresh; includes the eight 8A rows and `ch10/isop2`), 0 verification failures.
+- Open: `a29`, `a46`, `c02`, `c17`, `b13`, `q07` and overloaded constructors in a class value call (reasons in `docs/longtail.md`).

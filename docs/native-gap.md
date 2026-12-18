@@ -4,7 +4,7 @@ Rows of `strict_examples/MANIFEST.tsv` with status `strict` and native `no` at t
 
 Buckets: **(a)** fixable in the native backend, **(b)** by nature impossible or pointless natively, **(c)** checker bug (the checker should have refused it). "100%" = every (a) and (c) row done.
 
-Counts at the start: a=153, b=13, c=9. Done in long tail 7: a=18, c=0. Open: a=135, b=13, c=9. Long tail 8C: c done 6 (+5 rows found that were not in this table: `ch02/order`, `ch04/scope_order_bad`, `ch12/y07`, `ch14/lints2`, `ch01/p6/c2`, native yes but a NameError on the VM), 3 moved to (a) (`ch09/ex39`, `ex55`, `ex92`): open a=138, c=0.
+Counts at the start: a=153, b=13, c=9. Done in long tail 7: a=18, c=0. Open: a=135, b=13, c=9. Long tail 8C: c done 6 (+5 rows found that were not in this table: `ch02/order`, `ch04/scope_order_bad`, `ch12/y07`, `ch14/lints2`, `ch01/p6/c2`, native yes but a NameError on the VM), 3 moved to (a) (`ch09/ex39`, `ex55`, `ex92`): open a=138, c=0. Long tail 8D: 14 more rows done (13 reference rows, `ch10/isop2` through the bare `class`): manifest native 2,301 -> 2,319 (the refresh also records the eight rows of long tail 8A).
 
 Reason column: the manifest's reason (the shape the backend refused), or the bucket reason for (b) and (c).
 
@@ -127,7 +127,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch10/inh1 | a | open | comparison derived from another method (__less__) at 37:28 |
 | ch10/insp1 | a | open | tuple literal of type tuple[Card, Card] at 17:12 |
 | ch10/insp2 | a | open | __display__ / __to_string__ that does not return a string at 10:7 |
-| ch10/isop2 | a | open | name 'Dog' at 23:12 |
+| ch10/isop2 | a | DONE (long tail 8D) | name 'Dog' at 23:12 |
 | ch10/iter2 | a | open | loop over an object whose __traverse__ is not `return self.field` or a body that returns a fresh list at 10:4 |
 | ch10/iter6 | a | open | for over several collections of this type at 10:4 |
 | ch10/logic6 | a | open | truth value of an object of unknown class at 0:0 |
