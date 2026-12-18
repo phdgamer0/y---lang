@@ -4,6 +4,7 @@
 #endif
 #ifndef YLANG_OBJECTS_HPP
 #define YLANG_OBJECTS_HPP
+#include "ylang/abi.hpp"
 #include "bytes_kit.hpp"
 #include "ordtable.hpp"
 #include <charconv>
@@ -1981,5 +1982,11 @@ struct Interpreter {
 
 // ------------ BYTECODE VM ------------
 struct CTLEAbort : public std::exception {};
+
+// the stamp every library carries (include/ylang/abi.hpp); the sizes are those of the objects a library shares with ymm
+extern "C" {
+YLANG_ABI_EXPORT inline const YlangAbiStamp ylang_abi_stamp = {YLANG_ABI_VERSION, (unsigned)sizeof(Value), (unsigned)sizeof(ClassObject),
+	(unsigned)sizeof(InstanceObject), (unsigned)sizeof(FunctionObject)};
+}
 
 #endif // YLANG_OBJECTS_HPP
