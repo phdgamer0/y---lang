@@ -1,0 +1,23 @@
+#mode=strict
+define function scribble($items: list[str]) -> int: {
+   items[0] = "changed"
+   items.append("x")
+   return length(items)
+}
+define function grid_edit($g: list[list[int]]) -> None: {
+   g[0][0] = 100
+   g[1].append(5)
+}
+define function add_one(@n: int) -> None: { n += 1 }
+define function main() -> None: {
+   let names : list[str] = ["a", "b"]
+   println(scribble(names), names)
+   let grid : list[list[int]] = [[1, 2], [3, 4]]
+   grid_edit(grid)
+   println(grid)
+   let original : list[int] = [1, 2, 3]
+   let alias : list[int] = @original
+   add_one(@original[1])
+   alias.append(4)
+   println(original, alias)
+}

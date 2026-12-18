@@ -8,6 +8,7 @@ Counts at the start: a=153, b=13, c=9. Done in long tail 7: a=18, c=0. Open: a=1
 Counts at the start: a=153, b=13, c=9. Done in long tail 7: a=18, c=0. Open: a=135, b=13, c=9.
 Long tail 8B: 21 (a) rows done (state `done (8B)`).
 Long tail 8E: 19 (a) rows done (state `done (8E)`): native 2,331 -> 2,350 of 2,452.
+Counts at the start: a=153, b=13, c=9. Done in long tail 7: a=18, c=0. Open: a=135, b=13, c=9. Long tail 8C: c done 6 (+5 rows found that were not in this table: `ch02/order`, `ch04/scope_order_bad`, `ch12/y07`, `ch14/lints2`, `ch01/p6/c2`, native yes but a NameError on the VM), 3 moved to (a) (`ch09/ex39`, `ex55`, `ex92`): open a=138, c=0. Long tail 8D: 14 more rows done (13 reference rows, `ch10/isop2` through the bare `class`): manifest native 2,301 -> 2,323 (the refresh also records the eight rows of long tail 8A; `ch05/ex/param_swap`, `ch05/p4/b24`, `ch05/p6/b25`, `ch05/r01` came for free with the element-reference argument relaxation).
 
 Reason column: the manifest's reason (the shape the backend refused), or the bucket reason for (b) and (c).
 
@@ -32,13 +33,13 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch05/p11 | a | open | a list variable put in a tuple that the function also changes (the VM shares the list) at 14:38 |
 | ch05/p12 | a | done (8B) | __copy__ outside the matched shapes: an object with the hook passed to a parameter that is variadic, `@` or `$` at 22:6 |
 | ch05/p4/b13 | a | open | parameter type int \| list[int] at 1:14 |
-| ch05/p4/c16 | a | open | reference loop over a list that the body changes in a way the generation counter cannot follow at 2:53 |
+| ch05/p4/c16 | a | DONE (long tail 8D) | reference loop over a list that the body changes in a way the generation counter cannot follow at 2:53 |
 | ch05/p4/d08 | a | DONE (long tail 8A) | reference argument that is not a variable at 3:100 |
 | ch05/p4/e02 | a | open | string method on a dict value (the VM changes the stored string in place; S15 n16) at 2:132 |
 | ch05/p4/f03 | a | DONE (long tail 7) | reference of this type at 2:66 |
 | ch05/p4/g07 | a | done (8E) | swap of this variable at 2:75 |
-| ch05/p5/a31 | a | open | function returning a reference at 2:1 |
-| ch05/p5/b43 | a | open | reference loop over a list that is reassigned or passed by reference in the function at 2:53 |
+| ch05/p5/a31 | a | DONE (long tail 8D) | function returning a reference at 2:1 |
+| ch05/p5/b43 | a | DONE (long tail 8D) | reference loop over a list that is reassigned or passed by reference in the function at 2:53 |
 | ch05/p5/b44 | a | DONE (long tail 8A) | reference expression at 2:64 |
 | ch05/p6/a20 | a | DONE (long tail 7) | reference to this variable at 5:1 |
 | ch05/p6/a29 | a | open | reference expression at 4:1 |
@@ -48,13 +49,13 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch05/p6/c02 | a | open | reference expression at 12:3 |
 | ch05/p6/c12 | a | open | dict literal whose list or dict value is not a fresh list or dict (the VM shares it) at 4:30 |
 | ch05/p6/c17 | a | open | reference into this list at 11:1 |
-| ch05/p6/c18 | a | open | reference into this list at 11:1 |
-| ch05/p6/c19 | a | open | reference to a field of this object at 11:1 |
-| ch05/p6/c26 | a | open | reference of this type at 4:1 |
-| ch05/p6/k07 | a | open | reference into a list that the function changes, passes on or reassigns at 3:1 |
+| ch05/p6/c18 | a | DONE (long tail 8D) | reference into this list at 11:1 |
+| ch05/p6/c19 | a | DONE (long tail 8D) | reference to a field of this object at 11:1 |
+| ch05/p6/c26 | a | DONE (long tail 8D) | reference of this type at 4:1 |
+| ch05/p6/k07 | a | DONE (long tail 8D) | reference into a list that the function changes, passes on or reassigns at 3:1 |
 | ch05/p7/b13 | a | open | reference to a dict entry of this type at 4:4 |
 | ch05/p7/b26 | a | open | variable type list[int \| bigint] at 3:4 |
-| ch05/p7/b31 | a | open | reference loop over a dict that the body mentions at 4:4 |
+| ch05/p7/b31 | a | DONE (long tail 8D) | reference loop over a dict that the body mentions at 4:4 |
 | ch05/p7/b58 | a | open | unpacking of this value at 4:4 |
 | ch05/p7/c104 | a | DONE (long tail 7) | reference to this variable at 6:4 |
 | ch05/q07 | a | open | reference to a dict entry of this type at 4:4 |
@@ -75,7 +76,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch07/p7/g09 | a | open | parameter type bigint \| None at 2:1 |
 | ch07/p7/g10 | a | done (8B) | magic method __equal__ at 5:7 |
 | ch07/p7/k04 | a | DONE (long tail 8A) | for with a reference variable at 10:2 |
-| ch07/p7/m02 | a | open | for with a reference variable at 4:1 |
+| ch07/p7/m02 | a | DONE (long tail 8D) | for with a reference variable at 4:1 |
 | ch07/p7/m12 | a | done (8E) | loop over a string the body changes at 4:1 |
 | ch07/r02 | a | done (8B) | bigint into a union of scalars at 3:38 |
 | ch07/switch_int_keys | a | open | parameter type int \| float \| bool \| str \| bigint \| list[int] \| None at 2:1 |
@@ -130,7 +131,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch10/inh1 | a | open | comparison derived from another method (__less__) at 37:28 |
 | ch10/insp1 | a | open | tuple literal of type tuple[Card, Card] at 17:12 |
 | ch10/insp2 | a | done (8B) | __display__ / __to_string__ that does not return a string at 10:7 |
-| ch10/isop2 | a | open | name 'Dog' at 23:12 |
+| ch10/isop2 | a | DONE (long tail 8D) | name 'Dog' at 23:12 |
 | ch10/iter2 | a | done (8E) | loop over an object whose __traverse__ is not `return self.field` or a body that returns a fresh list at 10:4 |
 | ch10/iter6 | a | open | for over several collections of this type at 10:4 |
 | ch10/logic6 | a | open | `and`/`or` that yields an operand of an object and an int at 10:60 (the xor/nand/nor/nxor part is native since 8E) |
@@ -169,7 +170,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch13/vd | a | open | in-place vector method whose result is used at 7:24 |
 | ch14/prec4 | a | DONE (long tail 7) | compound assignment operator at 14:8 |
 | ch14/proj/stage1 | a | open | argument of this type for a library call at 68:33 |
-| ch15/bugs/top_level_ref_index | a | open | reference expression at the top level at 5:1 |
+| ch15/bugs/top_level_ref_index | a | DONE (long tail 8D) | reference expression at the top level at 5:1 |
 | ch15/deflt | a | DONE (long tail 7) | a default return value that is not a literal of the result type at 1:14 |
 | ch15/p4/d/d01 | a | done (8B) | variable type dict[str, int \| list[int]] at 3:5 |
 | ch15/p4/d/e16 | a | open | list method sort on a list of lists or strings (the VM keeps the element objects) at 4:7 |
@@ -185,6 +186,6 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | A/linked_list | a | open | argument of this type for a library call at 103:12 |
 | A/magic_methods_containers | a | open | a variadic parameter used as a whole (only a loop, an index and length() are native) at 11:97 |
 | A/ranges_and_vectors | a | open | range of unknown element type passed to list() at 16:22 |
-| A/references_and_copies | a | open | a `$` parameter that holds objects or shared cells (the VM copies the argument, with its __clone__ hook) at 14:1 |
+| A/references_and_copies | a | DONE (long tail 8D) | a `$` parameter that holds objects or shared cells (the VM copies the argument, with its __clone__ hook) at 14:1 |
 | A/state_machine | a | open | dict held in a global variable (a function could change it while a caller reads it) at 20:1 |
 | A/tuples_and_sets | a | done (8E) | variable type dict[tuple[int, int], str] at 18:4 |

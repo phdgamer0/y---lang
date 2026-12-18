@@ -2066,3 +2066,12 @@ Branch `strict/lt8e` from `feature-transpiler`; notes in `docs/longtail.md` ("Lo
 
 - Native now takes: imported module variables (a copy at import time), a library name redefined by the file (the type-lock error), overflowing int expressions in a typed list literal, a list local declared again, `is in` / `is not in` with only `__lacks__` or no hook, string keys of dict loops put in lists, chained set add / remove / discard and set min / max / sum, tuple members in unions, `__mro__` / `__parents__` of enums and enums with private members, `__traverse__` returning `split()`, `and` / `or` over a list and an int, `swap` of a const, string loops whose body appends, `delete l[i]` of a list of objects.
 - Strict examples: strict 2,452, native 2,331 -> 2,350 (19 rows), 0 verification failures. Left (bigint unions, enum2, copy5, destructors, statics, others): docs/longtail.md "Long tail 8E".
+
+## Long tail 8D (D133)
+
+Branch `strict/lt8d` from `feature-transpiler`; notes in `docs/longtail.md` ("Long tail 8D"), rows in `docs/native-gap.md`.
+
+- 13 reference rows moved to native: loops that kill or reassign what they iterate (`c16`, `b43`, `b31`, `m02`), a reference that is dead at the caller (`a31`), element / field / slot references (`c18`, `c19`, `k07`, `c26`, `top_level_ref_index`), `@` bindings of objects with `__copy__` (`copy1`, `copy2`) and `$` parameters of lists of cells (`references_and_copies`).
+- `class[T]`: lists and dicts of class values, a bare `class` (also a checker fix: it was Invalid as a parameter / result type), subclass constructors of another arity in a class value call.
+- Strict examples: native 2,301 -> 2,323 (manifest refresh; includes the eight 8A rows, `ch10/isop2` and four rows the element-reference argument relaxation freed), 0 verification failures.
+- Open: `a29`, `a46`, `c02`, `c17`, `b13`, `q07` and overloaded constructors in a class value call (reasons in `docs/longtail.md`).

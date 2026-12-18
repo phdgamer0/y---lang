@@ -1,0 +1,19 @@
+#mode=strict
+define class Box: {
+   #public:
+      define function __construct__(v: int) -> object: { let self.v : int = v }
+      define function __destruct__() -> None: { println("d", self.v) }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let l : list[Box] = [Box(1), Box(2)]
+   let r : int = @l[0].v
+   r = 5
+   println(l[0].v)
+   l[0] = Box(3)
+   println(r, l[0].v)
+   l[0] = Box(4)
+   println(r, length(l))
+   try: { let z : int = @l[4].v println(z) } catch Error as e do: { println(e.message) }
+}

@@ -1,0 +1,35 @@
+warning[W0044 never-changed]: 'k' is never changed
+  --> class_value_list.Y:13:8
+   |
+13 |    for k in ks do: { out.append(k(n)) }
+   |        ^ only read
+   = help: write `for const k in ...`
+   = suggestion: make it const: `for const`
+13 ~    for const k in ks do: { out.append(k(n)) }
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> class_value_list.Y:18:8
+   |
+18 |    for k in ks do: { println(k(1).hi(), k.__class_name__) }
+   |        ^ only read
+   = help: write `for const k in ...`
+   = suggestion: make it const: `for const`
+18 ~    for const k in ks do: { println(k(1).hi(), k.__class_name__) }
+
+warning[W0044 never-changed]: 'empty' is never changed
+  --> class_value_list.Y:24:8
+   |
+24 |    let empty : list[class[A]] = []
+   |        ^^^^^ only read
+   = help: a variable that is only read can be `let const empty = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const empty`
+24 ~    let const empty : list[class[A]] = []
+
+warning: class_value_list.Y (3 warnings)
+A1 A
+A1 C
+[<class 'D'>, <class 'C'>, <class 'D'>] 3 true true
+A7 C 3
+[] D
+Program finished successfully in X seconds with code 0
+rc=0

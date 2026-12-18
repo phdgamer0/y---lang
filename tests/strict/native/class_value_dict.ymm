@@ -1,0 +1,16 @@
+#mode=strict
+define class A: {
+   #public:
+      define function __construct__(x: int) -> object: { let self.x : int = x }
+      define function hi() -> str: { return f"A{self.x}" }
+   #protected:
+   #private:
+}
+define class C: inherits A: { #public: #protected: #private: }
+define function main() -> None: {
+   let d : dict[str, class[A]] = {"a": A, "c": C}
+   println(d["c"](4).hi())
+   d["z"] = C
+   for k, v in d do: { println(k, v.__class_name__) }
+   println(d, length(d), "z" is in d)
+}

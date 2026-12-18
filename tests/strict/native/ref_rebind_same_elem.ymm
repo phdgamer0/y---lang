@@ -1,0 +1,12 @@
+#mode=strict
+define function main() -> None: {
+  let x: list[int] = [1, 2]
+  let y: int = @x[0]
+  y = @x[0]
+  y = 5
+  println(x)
+  let z: int = @x[1]
+  z = @x[1]
+  z += 10
+  println(x, y, z)
+}

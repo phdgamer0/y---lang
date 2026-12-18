@@ -1190,7 +1190,7 @@ book/ch05/p4/c12.ymm	strict	yes
 book/ch05/p4/c13.ymm	strict	yes	
 book/ch05/p4/c14.ymm	strict	yes	
 book/ch05/p4/c15.ymm	strict	yes	
-book/ch05/p4/c16.ymm	strict	no	reference loop over a list that the body changes in a way the generation counter cannot follow at 2:53
+book/ch05/p4/c16.ymm	strict	yes	
 book/ch05/p4/c17.ymm	dynamic-by-purpose	no	aliasing / TypeError demo: value of another type put in typed place
 book/ch05/p4/c18.ymm	strict	yes	
 book/ch05/p4/c19.ymm	strict	yes	
@@ -1292,7 +1292,7 @@ book/ch05/p5/a27.ymm	strict	yes
 book/ch05/p5/a28.ymm	strict	yes	
 book/ch05/p5/a29.ymm	failed	no	checker: error[S0023 cannot-infer-type]: 'x' would have the type None: write the type, for example `let x: int | None = None`
 book/ch05/p5/a30.ymm	strict	yes	
-book/ch05/p5/a31.ymm	strict	no	function returning a reference at 2:1
+book/ch05/p5/a31.ymm	strict	yes	
 book/ch05/p5/a32.ymm	strict	yes	
 book/ch05/p5/a33.ymm	strict	yes	
 book/ch05/p5/a34.ymm	strict	yes	
@@ -1354,7 +1354,7 @@ book/ch05/p5/b39.ymm	strict	yes
 book/ch05/p5/b40.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete v' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
 book/ch05/p5/b41.ymm	strict	yes	
 book/ch05/p5/b42.ymm	strict	yes	
-book/ch05/p5/b43.ymm	strict	no	reference loop over a list that is reassigned or passed by reference in the function at 2:53
+book/ch05/p5/b43.ymm	strict	yes	
 book/ch05/p5/b44.ymm	strict	yes	
 book/ch05/p5/b45.ymm	strict	yes	
 book/ch05/p5/b46.ymm	strict	yes	
@@ -1509,16 +1509,16 @@ book/ch05/p6/c13.ymm	strict	yes
 book/ch05/p6/c14.ymm	strict	yes	
 book/ch05/p6/c15.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete b' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
 book/ch05/p6/c16.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete c' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
-book/ch05/p6/c17.ymm	strict	no	reference into this list at 11:1
-book/ch05/p6/c18.ymm	strict	no	reference into this list at 11:1
-book/ch05/p6/c19.ymm	strict	no	reference to a field of this object at 11:1
+book/ch05/p6/c17.ymm	strict	no	reference into a list that the function changes, passes on or reassigns at 11:1
+book/ch05/p6/c18.ymm	strict	yes	
+book/ch05/p6/c19.ymm	strict	yes	
 book/ch05/p6/c20.ymm	strict	yes	
 book/ch05/p6/c21.ymm	strict	yes	
 book/ch05/p6/c22.ymm	strict	yes	
 book/ch05/p6/c23.ymm	strict	yes	
 book/ch05/p6/c24.ymm	dynamic-by-purpose	no	aliasing / TypeError demo: value of another type put in typed place
 book/ch05/p6/c25.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to 'r': found float, expected int (the original ends with E0017 TypeError)
-book/ch05/p6/c26.ymm	strict	no	reference of this type at 4:1
+book/ch05/p6/c26.ymm	strict	yes	
 book/ch05/p6/c27.ymm	dynamic-by-purpose	no	deliberate type error through a reference: `r = @x; r = 2**70` raises TypeError on the VM (x is int)
 book/ch05/p6/c28.ymm	dynamic-by-purpose	no	deliberate type error through a reference: `r = @x; r = None` raises TypeError on the VM (x is int)
 book/ch05/p6/c29.ymm	strict	yes	
@@ -1573,7 +1573,7 @@ book/ch05/p6/k03.ymm	strict	yes
 book/ch05/p6/k04.ymm	strict	yes	
 book/ch05/p6/k05.ymm	strict	yes	
 book/ch05/p6/k06.ymm	strict	yes	
-book/ch05/p6/k07.ymm	strict	no	reference into a list that the function changes, passes on or reassigns at 3:1
+book/ch05/p6/k07.ymm	strict	yes	
 book/ch05/p6/k08.ymm	strict	yes	
 book/ch05/p6/k09.ymm	strict	yes	
 book/ch05/p6/k10.ymm	strict	yes	
@@ -1604,7 +1604,7 @@ book/ch05/p7/b27.ymm	dynamic-by-purpose	no	deliberate error test: the original f
 book/ch05/p7/b28.ymm	strict	yes	
 book/ch05/p7/b29.ymm	strict	yes	
 book/ch05/p7/b30.ymm	strict	yes	
-book/ch05/p7/b31.ymm	strict	no	reference loop over a dict that the body mentions at 4:4
+book/ch05/p7/b31.ymm	strict	yes	
 book/ch05/p7/b32.ymm	strict	yes	
 book/ch05/p7/b33.ymm	strict	yes	
 book/ch05/p7/b34.ymm	strict	yes	
@@ -2220,7 +2220,7 @@ book/ch07/p7/k06.ymm	dynamic-by-purpose	no	the program deletes a variable: 'dele
 book/ch07/p7/k07.ymm	strict	yes	
 book/ch07/p7/k08.ymm	strict	yes	
 book/ch07/p7/m01.ymm	strict	yes	
-book/ch07/p7/m02.ymm	strict	no	for with a reference variable at 4:1
+book/ch07/p7/m02.ymm	strict	yes	
 book/ch07/p7/m03.ymm	strict	yes	
 book/ch07/p7/m04.ymm	strict	yes	
 book/ch07/p7/m05.ymm	strict	yes	
@@ -2566,7 +2566,7 @@ book/ch09/ex87.ymm	strict	yes
 book/ch09/ex89.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too ('let b.color' only works inside a class body; to set a field of an existing obje)
 book/ch09/ex90.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: cannot call the constructor of 'Version': '__construct__' is missing the argument 'major' (the original catches an error and prints it)
 book/ch09/ex91.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: cannot call the constructor of 'Needs': '__construct__' is missing the argument 'v' (the original catches an error and prints it)
-book/ch09/ex92.ymm	strict	no	method result type <error> at 5:7
+book/ch09/ex92.ymm	strict	no	name 'obj' at 5:48
 book/ch09/ex94.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot return from 'create': found Shape, expected Circle
 book/ch09/ex95.ymm	failed	no	checker: error[S0020 no-such-member]: class 'A' has no parent class: `__super__` raises AttributeError
 book/ch09/ex96.ymm	dynamic-by-purpose	no	the program reaches the end of a typed function: 'ident' is declared `-> None` but returns a T (the original catches an error and prints it)
@@ -3645,7 +3645,7 @@ book/ch15/bugs/call_300_args.ymm	dynamic-by-purpose	no	deliberate error test: th
 book/ch15/bugs/list_literal_300.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0033 RangeError too (Too many elements or arguments in one expression (limit 255))
 book/ch15/bugs/many_constants.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0033 RangeError too (Too many names and constants in one function (limit 256 per function or top leve)
 book/ch15/bugs/nan_from_source.ymm	strict	yes	
-book/ch15/bugs/top_level_ref_index.ymm	strict	no	reference expression at the top level at 5:1
+book/ch15/bugs/top_level_ref_index.ymm	strict	yes	
 book/ch15/call.ymm	strict	yes	
 book/ch15/cls.ymm	strict	yes	
 book/ch15/coll.ymm	strict	yes	
@@ -3850,7 +3850,7 @@ example programs/prime_sieve.ymm	strict	yes
 example programs/random_module.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
 example programs/ranges_and_vectors.ymm	strict	no	range of unknown element type passed to list() at 16:22
 example programs/ray_caster.ymm	library	no	the library 'Raylib' has no strict signatures yet
-example programs/references_and_copies.ymm	strict	no	a `$` parameter that holds objects or shared cells (the VM copies the argument, with its __clone__ hook) at 14:1
+example programs/references_and_copies.ymm	strict	yes	
 example programs/reflection_properties.ymm	dynamic-by-purpose	no	__variable_pairs__ reflection (heterogeneous values)
 example programs/regex_module.ymm	strict	yes	
 example programs/rgb_guessing.ymm	library	no	the library 'Raylib' has no strict signatures yet

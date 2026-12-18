@@ -1,0 +1,15 @@
+#mode=strict
+define class A: {
+   #public:
+      define function __construct__(x: int) -> object: { let self.x : int = x }
+   #protected:
+   #private:
+}
+define class C: inherits A: { #public: #protected: #private: }
+define function pick(k: class) -> str: { return k.__class_name__ }
+define function main() -> None: {
+   let k : class = C
+   println(pick(A), pick(k))
+   let j : class = A
+   println(j === A, j)
+}

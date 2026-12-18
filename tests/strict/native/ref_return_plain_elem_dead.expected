@@ -1,0 +1,28 @@
+warning[W0044 never-changed]: 'i' is never changed
+ --> ref_return_plain_elem_dead.Y:3:38
+  |
+3 | define function pick(l: list[float], i: int) -> float: {
+  |                                      ^ only read
+  = help: write `const i` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const i`
+3 ~ define function pick(l: list[float], const i: int) -> float: {
+
+warning[W0044 never-changed]: 'i' is never changed
+ --> ref_return_plain_elem_dead.Y:7:37
+  |
+7 | define function flag(l: list[bool], i: int) -> bool: { return @l[i] }
+  |                                     ^ only read
+  = help: write `const i` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const i`
+7 ~ define function flag(l: list[bool], const i: int) -> bool: { return @l[i] }
+
+warning: ref_return_plain_elem_dead.Y (2 warnings)
+error[E0036 ReferenceError]: the reference is dead: the element, field, key or variable it pointed to no longer exists
+  --> ref_return_plain_elem_dead.Y:10:4  in main()
+   |
+10 |    let r : int = first(l)
+   |    ^^^
+   = note: ReferenceError (code -3130000): a reference cannot be used
+
+Program crashed: error code -3130000, process exit status 1
+rc=1
