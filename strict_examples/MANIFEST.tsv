@@ -836,7 +836,7 @@ book/ch04/const_delete.ymm	dynamic-by-purpose	no	the program deletes a variable:
 book/ch04/const_isconst.ymm	strict	yes	
 book/ch04/const_leak.ymm	dynamic-by-purpose	no	the program uses a member that does not exist: '.append()' on a value of the union type int | list[int]: the alternatives have different methods (the original catches an error and prints it)
 book/ch04/const_list.ymm	dynamic-by-purpose	no	the program writes a const: list[int].append() changes its receiver, which is const (ConstError at run time) (the original catches an error and prints it)
-book/ch04/const_listcopy.ymm	strict	no	a const list / dict of lists, strings or objects copied (the VM marks its inner values const) at 4:34
+book/ch04/const_listcopy.ymm	dynamic-by-purpose	no	owner ruling 2026-12-19: a write into an inner value of a copy of a const list is a compile-time const-write (S0026) in strict; the original shows the run-time ConstError on purpose
 book/ch04/const_loop.ymm	dynamic-by-purpose	no	the program writes a const: cannot assign to 's': it is const (ConstError at run time) (the original catches an error and prints it)
 book/ch04/const_nested.ymm	dynamic-by-purpose	no	the program writes a const: list[int].append() changes its receiver, which is const (ConstError at run time) (the original catches an error and prints it)
 book/ch04/const_object.ymm	dynamic-by-purpose	no	the program writes a const: cannot assign to 'c': it is const (ConstError at run time) (the original catches an error and prints it)
@@ -956,7 +956,7 @@ book/ch05/ex/alias_objects_in_list.ymm	strict	yes
 book/ch05/ex/builtin_swap.ymm	strict	yes	
 book/ch05/ex/clone_noreturn.ymm	strict	yes	
 book/ch05/ex/const_copy_free.ymm	strict	yes	
-book/ch05/ex/const_copy_inner.ymm	strict	no	a const list / dict of lists, strings or objects copied (the VM marks its inner values const) at 4:30
+book/ch05/ex/const_copy_inner.ymm	dynamic-by-purpose	no	owner ruling 2026-12-19: a write into an inner value of a copy of a const list is a compile-time const-write (S0026) in strict; the original shows the run-time ConstError on purpose
 book/ch05/ex/const_delete.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete k' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
 book/ch05/ex/const_isconst.ymm	strict	yes	
 book/ch05/ex/const_method.ymm	dynamic-by-purpose	no	the program writes a const: list[int].append() changes its receiver, which is const (ConstError at run time) (the original ends with E0027 ConstError)
@@ -1459,7 +1459,7 @@ book/ch05/p6/b13.ymm	dynamic-by-purpose	no	the program writes a const: cannot as
 book/ch05/p6/b14.ymm	strict	yes	
 book/ch05/p6/b15.ymm	strict	yes	
 book/ch05/p6/b16.ymm	strict	yes	
-book/ch05/p6/b17.ymm	strict	no	a const list / dict of lists, strings or objects copied (the VM marks its inner values const) at 4:25
+book/ch05/p6/b17.ymm	dynamic-by-purpose	no	owner ruling 2026-12-19: a write into an inner value of a copy of a const list is a compile-time const-write (S0026) in strict; the original shows the run-time ConstError on purpose
 book/ch05/p6/b18.ymm	dynamic-by-purpose	no	the program writes a const: list[int].append() changes its receiver, which is const (ConstError at run time) (the original ends with E0027 ConstError)
 book/ch05/p6/b19.ymm	strict	yes	
 book/ch05/p6/b20.ymm	strict	yes	

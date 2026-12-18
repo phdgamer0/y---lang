@@ -927,7 +927,7 @@ TypeP StrictTc::builtinMethod(MethodCallExpr *m, TypeP recv, TypeP) {
 				return tInvalid();
 			}
 	std::string cw;
-	bool constRecv = isConstTarget(m->object, &cw);
+	bool constRecv = isConstTarget(m->object, &cw, true);
 	bool found = false;
 	TypeP r = sigCall(key, m->method, recv->str() + "." + m->method + "()", m->args, recv, m, &found, Resolved::BuiltinMethod, key, constRecv);
 	if (found)

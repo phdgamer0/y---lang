@@ -61,6 +61,7 @@ struct VarInfo {
 	std::vector<std::shared_ptr<FuncInfo>> funcs; // Kind Function
 	std::string module;					 // Kind Module / Import: module name
 	bool isRefParam = false;
+	bool constInner = false; // 8L: a copy of a const list / dict whose inner lists, strings and objects stay const (the VM raises ConstError on a write into one)
 };
 
 struct Narrow {
@@ -227,7 +228,7 @@ struct StrictTc {
 	TypeP enumCall(MethodCallExpr *m, ClassData *cd);
 	bool bindArgs(FuncInfo &fi, std::vector<Expr *> &args, std::vector<TypeP> &argTypes, std::string &problem, std::vector<int> *map);
 	bool lvalue(Expr *e);
-	bool isConstTarget(Expr *e, std::string *what);
+	bool isConstTarget(Expr *e, std::string *what, bool recv = false);
 	bool typeMatchesLiteralContext(Expr *e, TypeP want);
 	Resolved *newRes(Resolved::Kind k, const std::string &name, const std::string &owner, const FuncStmt *decl = nullptr, int ov = 0, const std::string &sig = "");
 	std::string describeFn(const FuncInfo &f);

@@ -27,9 +27,9 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch02/global_fnval | c | DONE (long tail 8C) | S0018 unknown-name: a function used before its `define` at the top level; the row left the strict set (dynamic-by-purpose) |
 | ch02/nested_scope | c | DONE (long tail 8C) | S0018 unknown-name: a nested function no longer leaks into the global scope; the row left the strict set (dynamic-by-purpose) |
 | ch03/log4 | a | done (8E) | `and`/`or` that yields an operand of this type at 10:18 |
-| ch04/const_listcopy | a | open | a const list / dict of lists, strings or objects copied (the VM marks its inner values const) at 4:34 |
+| ch04/const_listcopy | a | done (8L) | checker refuses the write into an inner value of a const copy (S0026); row left the strict set (dynamic-by-purpose) |
 | ch04/conv_int_err | a | done (8H) | int() of this type at 4:19 |
-| ch05/ex/const_copy_inner | a | open | a const list / dict of lists, strings or objects copied (the VM marks its inner values const) at 4:30 |
+| ch05/ex/const_copy_inner | a | done (8L) | checker refuses the write into an inner value of a const copy (S0026); row left the strict set (dynamic-by-purpose) |
 | ch05/ex/deep_tuple | a | done (8H) | a list variable put in a tuple that the function also changes (the VM shares the list) at 4:37 |
 | ch05/ex/nested_alias | a | done (8B) | variable type list[int \| list[int]] at 4:4 |
 | ch05/p11 | a | done (8H) | a list variable put in a tuple that the function also changes (the VM shares the list) at 14:38 |
@@ -47,7 +47,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch05/p6/a29 | a | done (8F) | reference expression at 4:1 |
 | ch05/p6/a46 | a | done (8F) | reference variable that is assigned a reference again at 6:2 |
 | ch05/p6/b11 | a | DONE (long tail 7) | reference of this type at 4:1 |
-| ch05/p6/b17 | a | open | a const list / dict of lists, strings or objects copied (the VM marks its inner values const) at 4:25 |
+| ch05/p6/b17 | a | done (8L) | checker refuses the write into an inner value of a const copy (S0026); row left the strict set (dynamic-by-purpose) |
 | ch05/p6/c02 | a | done (8F) | reference expression at 12:3 |
 | ch05/p6/c12 | a | done (8H) | dict literal whose list or dict value is not a fresh list or dict (the VM shares it) at 4:30 |
 | ch05/p6/c17 | a | done (8F) | reference into this list at 11:1 |

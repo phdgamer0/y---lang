@@ -1178,6 +1178,13 @@ void StrictTc::checkLet(LetStmt *l) {
 	vi.kind = fn.name.empty() && scopes.size() == 1 ? VarInfo::Global : VarInfo::Local;
 	vi.type = t;
 	vi.isConst = l->isConst;
+	if (l->value && l->value->type == ExprType::VAR && !l->isConst && t) { // `let m = c` of a const collection that holds lists, strings or objects: the copy shares the const inner values
+		VarInfo *src = lookup(static_cast<VarExpr *>(l->value)->name);
+		TypeP st = src ? src->type : nullptr;
+		TypeP el = st && st->k == TK::List && st->args.size() == 1 ? st->args[0] : st && st->k == TK::Dict && st->args.size() == 2 ? st->args[1] : nullptr;
+		if (src && src->isConst && el && (el->k == TK::List || el->k == TK::Str || el->k == TK::Class))
+			vi.constInner = true;
+	}
 	declare(nm, vi);
 	if (declared && vt && !l->asNarrow)
 		narrowStore(nm, l->line, l->col, declared, vt);
@@ -1265,7 +1272,7 @@ static Expr *rootOf(Expr *t) {
 	return t;
 }
 
-bool StrictTc::isConstTarget(Expr *t, std::string *what) {
+bool StrictTc::isConstTarget(Expr *t, std::string *what, bool recv) {
 	// a write through a `const` name, a const field or a const parameter
 	Expr *r = rootOf(t);
 	if (t && t->type == ExprType::VAR) {
@@ -1289,6 +1296,15 @@ bool StrictTc::isConstTarget(Expr *t, std::string *what) {
 	}
 	if (r && r != t && r->type == ExprType::VAR) {
 		VarInfo *vi = lookup(static_cast<VarExpr *>(r)->name);
+		if (vi && vi->constInner && !vi->isConst) { // a write into an element of an element (a method call on an element counts as one level less)
+			int depth = 0;
+			for (Expr *x = t; x && x != r; x = x->type == ExprType::INDEX ? static_cast<IndexExpr *>(x)->base : x->type == ExprType::GET ? static_cast<GetExpr *>(x)->object : r)
+				depth++;
+			if (depth >= (recv ? 1 : 2)) {
+				*what = static_cast<VarExpr *>(r)->name + "[...]";
+				return true;
+			}
+		}
 		if (vi && vi->isConst && vi->kind != VarInfo::Class) {
 			*what = static_cast<VarExpr *>(r)->name;
 			return true;
