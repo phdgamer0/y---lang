@@ -2558,10 +2558,15 @@ public:
 			for (FuncStmt *f : ci->methods) if (f->name == "__copy__") h = f;
 			if (ci->mro.size() > 1 || !ci->errRoot.empty()) bad("a class with the hook that inherits", h->line, h->col);
 			for (CInfo *o : classOrder) if (o != ci && isAncestor(ci, o)) bad("a class with the hook that is inherited", h->line, h->col);
-			if (!h->params.empty() || !h->retSty || h->retSty->k != TK::Class || h->retSty->name != ci->name) bad("__copy__ that does not return its own class", h->line, h->col);
+			if (!h->params.empty() || !h->retSty || (h->retSty->k != TK::None && (h->retSty->k != TK::Class || h->retSty->name != ci->name))) bad("__copy__ that does not return its own class", h->line, h->col);
+		}
+		for (CInfo *ci : classOrder) { // a hook that returns nothing makes the bound variable None (ch10/copy5): only a `let` / `=` to a variable is modelled (the variable may then be null)
+			if (!copyClasses.count(ci->name)) continue;
+			for (FuncStmt *f : ci->methods) if (f->name == "__copy__" && f->retSty && f->retSty->k == TK::None) copyNone.insert(ci->name);
 		}
 		auto mark = [&](Expr *v, const char *site) {
 			if (!v || !hookedT(v->sty)) return;
+			if (!copyNone.empty() && v->sty->k == TK::Class && copyNone.count(v->sty->name) && std::string(site) != "a let" && std::string(site) != "an assignment") bad(std::string("an object whose hook returns nothing bound by ") + site, v->line, v->col);
 			switch (v->type) {
 			case ExprType::VAR: if (static_cast<VarExpr *>(v)->name == "self" || static_cast<VarExpr *>(v)->name == "None") bad(std::string("`self` bound by ") + site, v->line, v->col); hookAt[v] = 1; break;
 			case ExprType::GET: case ExprType::INDEX: hookAt[v] = 1; break;
@@ -2936,7 +2941,8 @@ public:
 		if (copyClasses.count(ci.name)) {
 			FuncStmt *hf = nullptr;
 			for (FuncStmt *f : ci.methods) if (f->name == "__copy__") hf = f;
-			st += "    ys::op<" + C + "> ys_hk_copy() { return " + fns[hf].cpp + "(); }\n";
+			st += hf->retSty && hf->retSty->k == TK::None ? "    ys::op<" + C + "> ys_hk_copy() { " + fns[hf].cpp + "(); return nullptr; }\n" // the hook returns nothing: the copy is None (ch10/copy5)
+			    : "    ys::op<" + C + "> ys_hk_copy() { return " + fns[hf].cpp + "(); }\n";
 		}
 		{ // ruling 2: the destructor runs once (a sweep at exit may have run it), then the fields that hold objects with a destructor go newest first
 			std::string kidsRel, dk;
@@ -3063,6 +3069,15 @@ public:
 			else
 			d += "ys::op<ys::Obj> " + C + "::ys_clone(ys::Memo &m) const {\n    ys::op<" + C + "> r = const_cast<" + C + " *>(this)->C_" + ci.name + "::" + fns[cloneHook].cpp + "();\n    m.m[this] = r;\n    return r;\n}\n";
 			d += "void " + C + "::ys_deepen_" + ci.name + "(ys::Memo &) {}\n";
+			// `c++` as a value: the VM copies the old value field by field, without running the hook (probed: ch10/inc4)
+			d += "static ys::op<" + C + "> ys_plain_" + ci.name + "(const ys::op<" + C + "> &p) {\n    if (!p) return nullptr;\n    ys::Memo m;\n    auto o = ys::omk<" + C + ">(*p);\n    m.m[p.get()] = o;\n";
+			for (LetStmt *l : allFields(ci)) {
+				K k = kindOf(l->sty);
+				if (k == K::O || k == K::LO) d += "    o->f_" + l->name.substr(5) + " = ys::dp(o->f_" + l->name.substr(5) + ", m);\n";
+				else if (k == K::G) d += "    o->f_" + l->name.substr(5) + " = ys::deep(o->f_" + l->name.substr(5) + ");\n";
+			}
+			d += "    return o;\n}\n";
+			protos += "static ys::op<" + C + "> ys_plain_" + ci.name + "(const ys::op<" + C + "> &);\n";
 		} else
 		// `$x`: a copy of the object whose object fields are copied too
 		{
@@ -6336,9 +6351,11 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 	// Only a plain name can be narrowed (every other `C | None` access is refused by the checker), and a narrowed name can only become None behind the
 	// checker's back when a call clears it through `@name`, or when it is a global another function resets: those get the guard, the rest do not (speed).
 	std::set<std::string> refNames; // the names the current function passes as `@name`
+	std::set<std::string> copyNone; // classes whose __copy__ returns None: a variable bound with the hook is null
 	bool mayBeNull(Expr *x) {
 		if (x->type != ExprType::VAR || static_cast<VarExpr *>(x)->name == "self") return false;
 		VarInfo *vi = find(static_cast<VarExpr *>(x)->name);
+		if (vi && vi->ty && vi->ty->k == TK::Class && copyNone.count(vi->ty->name)) return true;
 		return vi && vi->ty && vi->ty->k == TK::Union && (vi->global || refNames.count(static_cast<VarExpr *>(x)->name));
 	}
 	// the receiver of a field access: a null handle raises the VM's AttributeError (kind: 'g' read, 's' store; the position the VM reports)
@@ -8017,9 +8034,9 @@ Em Emitter::incObj(IncDecExpr *inc, bool value) {
 	std::string st = rebind ? place + " = " + call.c + ";" : "(void)" + call.c + ";";
 	if (!value) return Em{"\001 " + st + " 0; })", K::N};
 	if (inc->isPrefix) return Em{"\001 " + st + " " + place + "; })", K::O, false, t->sty};
-	if (dunderOn(t->sty, "__clone__")) unsup("`c++` as a value on a class with __clone__ (the VM copies the old value without running the hook)", inc->line, inc->col);
 	std::string o = tmp();
-	return Em{"\001 auto " + o + " = ys::dp(" + place + "); " + st + " " + o + "; })", K::O, false, t->sty};
+	const bool hooked = dunderOn(t->sty, "__clone__") != nullptr;
+	return Em{"\001 auto " + o + " = " + (hooked ? "ys_plain_" + t->sty->name + "(" + place + ")" : "ys::dp(" + place + ")") + "; " + st + " " + o + "; })", K::O, false, t->sty};
 }
 
 // ---------------------------------------------------------------------------------------------------- tuples that hold lists (LT3)
