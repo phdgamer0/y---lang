@@ -1008,6 +1008,21 @@ public:
 		if (t->k == TK::Union) for (auto &x : t->args) if (hasListAlt(x)) return true;
 		return false;
 	}
+	// LT8I: does any statement of the program change a vector named n in place (an in-place method, an element store, a reference)? (a const vector that nothing changes is a plain vector)
+	bool vecNameMutated(const std::string &n) {
+		bool hit = false;
+		auto scanS = [&](Stmt *st) {
+			if (st->type == StmtType::ASSIGN) { Expr *t = static_cast<AssignStmt *>(st)->target; if (t->type == ExprType::INDEX && static_cast<IndexExpr *>(t)->base->type == ExprType::VAR && static_cast<VarExpr *>(static_cast<IndexExpr *>(t)->base)->name == n) hit = true; if (t->type == ExprType::VAR && static_cast<VarExpr *>(t)->name == n) hit = true; }
+			else if (st->type == StmtType::MULTI_ASSIGN) hit = true;
+		};
+		auto scanE = [&](Expr *x) {
+			if (x->type == ExprType::METHOD_CALL) { auto *m = static_cast<MethodCallExpr *>(x); if (m->object->type == ExprType::VAR && static_cast<VarExpr *>(m->object)->name == n && (m->method == "vector_reversal" || m->method == "expand" || m->method == "shrink")) hit = true; }
+			else if (x->type == ExprType::OWNERSHIP) { auto *o = static_cast<OwnershipExpr *>(x); if (o->mode == CopyMode::REF && o->expr->type == ExprType::VAR && static_cast<VarExpr *>(o->expr)->name == n) hit = true; }
+			else if (x->type == ExprType::LAMBDA) hit = true;
+		};
+		for (auto &kv : fns) if (kv.second.f) visitStmts(kv.second.f->body, scanS, scanE);
+		return hit;
+	}
 	// LT8I: every `return` of f gives a list the call owns: the VM copies a returned local or parameter (probed), but returns a field / global / static / element as it is
 	bool ownedReturns(FuncStmt *f) {
 		std::set<std::string> mine;
@@ -4312,7 +4327,7 @@ public:
 		}
 		K k = kindOf(l->sty);
 		if (k == K::X || k == K::N) unsup("variable type " + (l->sty ? l->sty->str() : std::string("?")), l->line, l->col);
-		if (k == K::VC && (global || l->isConst)) unsup(global ? "vector in a global variable" : "const vector", l->line, l->col);
+		if (k == K::VC && (global || (l->isConst && vecNameMutated(l->name)))) unsup(global ? "vector in a global variable" : "const vector that the program changes (the VM raises ConstError)", l->line, l->col);
 		if (k == K::VC && l->value && l->value->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(l->value)->mode == CopyMode::REF) unsup("reference to a vector", l->line, l->col);
 		if (l->value && l->value->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(l->value)->mode == CopyMode::REF) { // LT3: `let r := @t[i]` of a tuple that holds lists: the VM refuses (probed)
 			Expr *in = static_cast<OwnershipExpr *>(l->value)->expr;
@@ -8546,6 +8561,11 @@ Em Emitter::vecMethod(MethodCallExpr *m, const Em &recv) {
 		}
 	}
 	if (mut) {
+		if (m == printArg && kindOf(m->sty) == K::VC) { // LT8I: printed right away: the method changes the receiver and gives the very vector back (probed)
+			if (m->object->type == ExprType::VAR) return Em{"(ys::call_method((" + recv.c + ").v, " + quote(mn) + ", {" + list + "}, " + where + "), " + recv.c + ")", K::VC, false, m->sty};
+			std::string t = tmp();
+			return Em{"\001 ys::Vec " + t + " = " + recv.c + "; ys::call_method(" + t + ".v, " + quote(mn) + ", {" + list + "}, " + where + "); " + t + "; })", K::VC, false, m->sty};
+		}
 		if (m != discardExpr) unsup("in-place vector method whose result is used", m->line, m->col);
 		if (m->object->type == ExprType::VAR) return Em{"((void)ys::call_method((" + recv.c + ").v, " + quote(mn) + ", {" + list + "}, " + where + "))", K::N};
 		std::string t = tmp();

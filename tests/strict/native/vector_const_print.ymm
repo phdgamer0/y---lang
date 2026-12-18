@@ -1,0 +1,11 @@
+#mode=strict
+import vector from Vector
+define function main() -> None: {
+   let const a := vector(1, 2, 3)
+   let const b := vector(4, 5, 6)
+   println(a + b, a.dot(b), a[1], a.dimension())
+   let c := vector(1, 2, 3)
+   println(c.shrink(1), c)
+   println(vector(1, 2).expand(2), c.expand(1))
+   println(c.vector_reversal(), c)
+}
