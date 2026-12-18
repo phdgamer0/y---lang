@@ -1,0 +1,15 @@
+warning[W0044 never-changed]: 'v' is never changed
+ --> string_chain_edit.Y:7:8
+  |
+7 |    let v : str = u.trim().upper()
+  |        ^ only read
+  = help: a variable that is only read can be `let const v = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const v`
+7 ~    let const v : str = u.trim().upper()
+
+warning: string_chain_edit.Y (1 warning)
+[Padded Text]
+[MIXED CASE] [MIXED CASE]
+Abc
+Program finished successfully in X seconds with code 0
+rc=0

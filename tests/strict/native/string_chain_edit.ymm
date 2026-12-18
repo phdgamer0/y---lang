@@ -1,0 +1,12 @@
+#mode=strict
+define function main() -> None: {
+   let t : str = "  padded text  "
+   t.trim().title()
+   println(f"[{t}]")
+   let u : str = "  Mixed Case "
+   let v : str = u.trim().upper()
+   println(f"[{u}] [{v}]")
+   let w : str = "abc"
+   w.upper().lower().capitalize()
+   println(w)
+}

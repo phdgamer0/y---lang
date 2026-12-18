@@ -9924,6 +9924,13 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		unsup("in-place method on the result of a user call (the VM returns the very object)", m->line, m->col);
 	bool lvalue = isPlace(m->object);
 	bool disc = m == discardExpr;
+	if (recv.k == K::S && !lvalue && m->object->type == ExprType::METHOD_CALL) { // `t.trim().title()`: the VM's string method returns the receiver itself, so the next method edits `t` too
+		auto *in = static_cast<MethodCallExpr *>(m->object);
+		if (in->object->type == ExprType::VAR && in->object->sty && in->object->sty->k == TK::Str && m->object->sty && m->object->sty->k == TK::Str && isPlace(in->object) && in->res && in->res->kind != Resolved::Method) {
+			Em base = ex(in->object);
+			if (base.k == K::S) { recv.c = "(" + recv.c + ", " + base.c + ")"; lvalue = true; }
+		}
+	}
 	if (recv.k == K::G) {
 		const std::string &mn = m->method;
 		TypeP et = recv.ty->args[0];
