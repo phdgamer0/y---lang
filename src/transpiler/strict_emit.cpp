@@ -174,7 +174,12 @@ K kindOf(TypeP t) {
 	case TK::Str: return K::S;
 	case TK::None: return K::N;
 	case TK::Class: return t->name == "file" || t->name == "serial" ? K::RG : t->name == "object" || classOfType(t) ? K::O : builtinErrType(t->name) ? K::ER : K::X; // LT1: a built-in error held as a value (ys::Error) // S22: a FileStream handle is the VM's own FileObject held as a ys::V, like a range value
-	case TK::Union: if (strictFloatBeforeInt() && hasMember(t, TK::Int) && hasMember(t, TK::Float)) return K::X; // the VM stores an int as a float there (written order, S17)
+	case TK::Union: if ([&] { // 8L: `file | str` (a library fallback result): the VM's own value, held as a ys::V
+			bool ok = t->args.size() >= 2, anyFile = false;
+			for (auto *a : t->args) { if (a->k == TK::Class && a->name == "file") anyFile = true; else if (!(a->k == TK::Str || a->k == TK::None)) ok = false; }
+			return ok && anyFile;
+		}()) return K::RG;
+		if (strictFloatBeforeInt() && hasMember(t, TK::Int) && hasMember(t, TK::Float)) return K::X; // the VM stores an int as a float there (written order, S17)
 		return classOfType(t) ? K::O : optInner(t) ? K::P : isNumUnion(t) ? K::NM : (isScalarUnion(t) || isClassUnion(t)) ? K::U : K::X;
 	case TK::Enum: { auto it = gEnumKind.find(t->name); return it == gEnumKind.end() ? K::X : it->second; }
 	case TK::Func: {

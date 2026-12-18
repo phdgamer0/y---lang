@@ -183,7 +183,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch15/tour/t_args | a | done (8J) | spread argument at 11:5 |
 | A/cached_functions_and_lambdas | a | open | variable type dict[str, function[(int) -> int]] at 49:4 |
 | A/dictionaries | a | done (8L) | the VM dict methods on a dict of scalar unions (merge, has_value, sorted_keys ...), on a copy read back |
-| A/files_and_os | a | open | library result of type file \| str at 47:22 |
+| A/files_and_os | a | done (8L) | `file | str` (a library fallback result) held as the VM value (V), printed |
 | A/float_formatting | a | done (8L) | float.clamp with an int bound, printed at once: the VM method, its result formatted by the VM |
 | A/linked_list | a | open | argument of this type for a library call at 103:12 |
 | A/magic_methods_containers | a | done (8L) | `list(songs)` of a variadic, `Cls(*list)` into a variadic constructor, `list(obj)` of a __traverse__ that returns a list |
