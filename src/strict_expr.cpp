@@ -1213,8 +1213,11 @@ TypeP StrictTc::binaryTypes(TokenType op, TypeP L, TypeP R, BinExpr *node, bool 
 						node->res = newRes(Resolved::Magic, "__less__", (*ms)[0]->owner, (*ms)[0]->decl, (*ms)[0]->index);
 					return tBool();
 				}
-				if (findMethods(L->name, alt))
+				if (auto *ms = findMethods(L->name, alt)) { // `a < b` is `b > a` (only that one is derived: `<=` / `>=` need __less__)
+					if (node && op == TokenType::LT)
+						node->res = newRes(Resolved::Magic, alt, (*ms)[0]->owner, (*ms)[0]->decl, (*ms)[0]->index);
 					return tBool();
+				}
 			}
 			std::string why;
 			if (!orderable(L, R, &why))

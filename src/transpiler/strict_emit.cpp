@@ -6813,11 +6813,11 @@ Em Emitter::binExpr(BinExpr *b) {
 		default: break;
 		}
 		// LT7: a class with only __less__: `a > b` is `b < a`, `a <= b` is `!(b < a)`, `a >= b` is `!(a < b)` (probed)
-		const bool derived = !direct && mn == "__less__" && (b->op == TokenType::GT || b->op == TokenType::LTE || b->op == TokenType::GTE);
+		const bool derived = !direct && ((mn == "__less__" && (b->op == TokenType::GT || b->op == TokenType::LTE || b->op == TokenType::GTE)) || (mn == "__greater__" && b->op == TokenType::LT)); // with only __greater__ `a < b` is `b > a`; `<=` and `>=` are a TypeError (not derived)
 		if (!direct && !derived) unsup("comparison derived from another method (" + mn + ")", b->line, b->col);
 		bool neg = false;
 		if (b->op == TokenType::IS_NOT_IN && !useLacks) neg = true;
-		if (derived && b->op != TokenType::GT) neg = true;
+		if (derived && (b->op == TokenType::LTE || b->op == TokenType::GTE)) neg = true;
 		if (derived ? b->op != TokenType::GTE : (b->res->kind == Resolved::MagicReverse || mn.compare(0, 4, "__r_") == 0 || b->op == TokenType::IS_IN || b->op == TokenType::IS_NOT_IN)) {
 			// the receiver is the right operand; the left one is evaluated first in the VM
 			if (effectful(b->left) && effectful(b->right)) unsup("operator method on the right operand with effects on both sides", b->line, b->col);
