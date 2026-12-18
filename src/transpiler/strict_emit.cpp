@@ -216,6 +216,13 @@ K kindOf(TypeP t) {
 bool isList(K k) { return k == K::LI || k == K::LF || k == K::LB; } // flat lists of scalars
 bool isCellKind(K k) { return k == K::S || k == K::LX || k == K::LI || k == K::LF || k == K::LB || k == K::G; } // objects the VM shares when they are put in a list
 // the C++ type of a value of static type t (an element of a list is stored as std::shared_ptr of this when it is a string or a list)
+// a type that holds a class instance at any depth: its list must die front to back (ys::Lst; libc++'s vector destroys back to front)
+static bool holdsObj(const TypeP &t) {
+	if (!t) return false;
+	if (t->k == TK::Class) return true;
+	for (auto &a : t->args) if (holdsObj(a)) return true;
+	return false;
+}
 std::string cppT(TypeP t) {
 	switch (kindOf(t)) {
 	case K::P: return "std::optional<" + cppT(optInner(t)) + ">";
@@ -258,7 +265,7 @@ std::string cppT(TypeP t) {
 	case K::LI: return "std::vector<long long>";
 	case K::LF: return "std::vector<double>";
 	case K::LB: return "std::vector<ys::B8>";
-	case K::G: return "std::vector<ys::Cp<" + cppT(t->args[0]) + ">>";
+	case K::G: return (holdsObj(t->args[0]) ? "ys::Lst<ys::Cp<" : "std::vector<ys::Cp<") + cppT(t->args[0]) + ">>";
 	default: return "?";
 	}
 }
