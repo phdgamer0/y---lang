@@ -1,0 +1,25 @@
+#mode=strict
+define class A: {
+   #public:
+      define function __construct__(x: int) -> object: { let self.x : int = x }
+   #protected:
+   #private:
+}
+define class B: inherits A: {
+   #public:
+      define function __construct__() -> object: { super().__construct__(1) }
+   #protected:
+   #private:
+}
+define class C: inherits A: {
+   #public:
+      define function __construct__(x: int, y: int, z: int = 5) -> object: { super().__construct__(x + y) }
+   #protected:
+   #private:
+}
+define function mk(k: class[A], n: int) -> A: { println("mk") return k(n) }
+define function main() -> None: {
+   try: { println(mk(B, 3).x) } catch Error as e do: { println(e.message) }
+   println(mk(C, 3).x)
+   try: { println(mk(C, 3).x) } catch Error as e do: { println(e.message) }
+}

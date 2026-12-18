@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+  let x := 1
+  let r: bigint = @x
+  r = 5
+  println(x)
+  r = 2 ** 70
+  println(x)
+}

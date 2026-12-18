@@ -576,6 +576,8 @@ template <class V> struct LDetach {
 	void commit(LG<V> &c, V &l) { c->own = held; c->v = held.get(); ++c->g; /* ruling 4: the references into the old list are dead */ c = std::make_shared<LCore<V>>(&l); }
 };
 // ruling 4 (2026-12-14): a dead reference raises ReferenceError when it is read, written or printed (it read NoType and dropped a write)
+[[noreturn]] inline void dead_ref_at(int line, int col) { raise("ReferenceError", "the reference is dead: the element, field, key or variable it pointed to no longer exists", line, col); }
+struct GoneFlag { unsigned g = 0; }; // 8D: set when a delete in a reference loop over a dict kills the loop's references
 [[noreturn]] inline void dead_ref() { raise("ReferenceError", "the reference is dead: the element, field, key or variable it pointed to no longer exists", 0, 0); }
 template <class V> struct ERef {
 	using T = typename V::value_type;
@@ -1197,6 +1199,11 @@ struct Num {
 	Num &operator=(Num &&o) noexcept { if (this != &o) { if (i.b) big_free(i.b); isF = o.isF; i = o.i; f = o.f; o.i = I{0, nullptr}; } return *this; }
 	~Num() { if (i.b) big_free(i.b); }
 };
+template <class L> struct BigWB { // 8D: `for @x in <list[bigint]>`: x is a copy; the slot takes it back when the round ends
+	L &l; size_t i; const IOwn &v;
+	BigWB(L &l_, size_t i_, const IOwn &v_) : l(l_), i(i_), v(v_) {}
+	~BigWB() { if (i < l.size()) l[i] = mkc<Num>(Num(clone(v))); }
+};
 Num nbin(int op, const Num &a, const Num &b, int line, int col); // the VM's operator for these two kinds
 bool ncmp(int op /*0 < 1 <= 2 > 3 >=*/, const Num &a, const Num &b);
 bool nstrict(const Num &a, const Num &b); // `===`: the same kind and the same value
@@ -1462,6 +1469,8 @@ struct Obj {
 struct ClassId { const char *name; bool (*isa)(const Obj *); };
 typedef const ClassId *Cls;
 inline std::string fmt_cls(Cls c) { return std::string("<class '") + c->name + "'>"; }
+inline std::string fmt_g(const std::vector<Cp<Cls>> &v) { std::string r = "["; for (size_t i = 0; i < v.size(); i++) r += (i ? ", " : "") + fmt_cls(*v[i]); return r + "]"; } // 8D: a list of class values
+inline std::string dfmt(Cls c) { return fmt_cls(c); } // 8D: a class value held by a dict
 inline bool cls_is(Cls c, const Obj *o) { return o && c->isa(o); } // `x is kind`
 template <class T> inline bool cls_is(Cls c, const op<T> &o) { return cls_is(c, static_cast<const Obj *>(o.get())); }
 inline void op_inc(Obj *o) { ++o->rc; }

@@ -1,0 +1,16 @@
+#mode=strict
+let xs : list[int] = [1, 2, 3]
+let fs : list[float] = [1.5, 2.5]
+let e : int = @xs[1]
+let g : float = @fs[0]
+define function bump() -> None: {
+  xs[1] += 1
+  g += 1.0
+  println(e, g, xs, fs)
+}
+define function main() -> None: {
+  println(e, xs)
+  bump()
+  e = 7
+  println(xs)
+}

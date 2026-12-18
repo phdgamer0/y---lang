@@ -1,0 +1,26 @@
+#mode=strict
+define class A: {
+   #public:
+      define function __construct__(x: int) -> object: { let self.x : int = x }
+      define function hi() -> str: { return f"A{self.x}" }
+   #protected:
+   #private:
+}
+define class C: inherits A: { #public: #protected: #private: }
+define class D: inherits A: { #public: #protected: #private: }
+define function build(ks: list[class[A]], n: int) -> list[A]: {
+   let out : list[A] = []
+   for k in ks do: { out.append(k(n)) }
+   return out
+}
+define function main() -> None: {
+   let ks : list[class[A]] = [A, C]
+   for k in ks do: { println(k(1).hi(), k.__class_name__) }
+   ks.append(D)
+   ks[0] = D
+   println(ks, length(ks), ks[1] === C, ks[2] is D)
+   let objs := build(ks, 7)
+   println(objs[0].hi(), objs[1].__class_name__, length(objs))
+   let empty : list[class[A]] = []
+   println(empty, ks[0](2).__class_name__)
+}

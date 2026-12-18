@@ -1,0 +1,11 @@
+#mode=strict
+define function f(l: list[int], i: int) -> int: { println("in f", i) return @l[i] }
+define function main() -> None: {
+  let l : list[int] = [1, 2]
+  try: { let r : int = f(l, 5) println(r) }
+  catch IndexError as e do: { println("index", e.message) }
+  try: { println(f(l, 1)) }
+  catch ReferenceError as e do: { println("dead", e.message) }
+  let q : int = f(l, 0)
+  println(l)
+}

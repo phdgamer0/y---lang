@@ -1,0 +1,42 @@
+warning[W0044 never-changed]: 'i' is never changed
+ --> ref_return_dead_param.Y:2:33
+  |
+2 | define function f(l: list[int], i: int) -> int: { println("in f", i) return @l[i] }
+  |                                 ^ only read
+  = help: write `const i` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const i`
+2 ~ define function f(l: list[int], const i: int) -> int: { println("in f", i) return @l[i] }
+
+warning[W0044 never-changed]: 'r' is never changed
+ --> ref_return_dead_param.Y:5:14
+  |
+5 |   try: { let r : int = f(l, 5) println(r) }
+  |              ^ only read
+  = help: a variable that is only read can be `let const r = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const r`
+5 ~   try: { let const r : int = f(l, 5) println(r) }
+
+warning[W0001 unused-variable]: 'q' is never read
+ --> ref_return_dead_param.Y:9:7
+  |
+9 |   let q : int = f(l, 0)
+  |       ^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_q`
+9 ~   let _q : int = f(l, 0)
+
+warning: ref_return_dead_param.Y (3 warnings)
+in f 5
+index List index out of range
+in f 1
+dead the reference is dead: the element, field, key or variable it pointed to no longer exists
+in f 0
+error[E0036 ReferenceError]: the reference is dead: the element, field, key or variable it pointed to no longer exists
+ --> ref_return_dead_param.Y:9:3  in main()
+  |
+9 |   let q : int = f(l, 0)
+  |   ^^^
+  = note: ReferenceError (code -3130000): a reference cannot be used
+
+Program crashed: error code -3130000, process exit status 1
+rc=1

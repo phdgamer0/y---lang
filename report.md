@@ -2060,3 +2060,12 @@ Branch `strict/lt8b` from `feature-transpiler`; notes in `docs/longtail.md` ("Lo
 
 - Native now takes: unions with flat list members (shared cell in the variant), variadic / keyword parameters of union types, hooks `__display__` / `__to_string__` / `__inspect__` with a non-string result (TypeError at the print site), a BigInt stored into a union with a float member, `int | bigint`, `cached` with list and union parameters, `switch` on an object, `__to_list__` / `__to_set__` / `__to_tuple__` / `__to_dict__`, `__copy__` with `@` arguments and parameters, fields `int | float`.
 - Strict examples: strict 2,463, native 2,306 -> 2,327 (21 rows), 0 verification failures.
+
+## Long tail 8D (D133)
+
+Branch `strict/lt8d` from `feature-transpiler`; notes in `docs/longtail.md` ("Long tail 8D"), rows in `docs/native-gap.md`.
+
+- 13 reference rows moved to native: loops that kill or reassign what they iterate (`c16`, `b43`, `b31`, `m02`), a reference that is dead at the caller (`a31`), element / field / slot references (`c18`, `c19`, `k07`, `c26`, `top_level_ref_index`), `@` bindings of objects with `__copy__` (`copy1`, `copy2`) and `$` parameters of lists of cells (`references_and_copies`).
+- `class[T]`: lists and dicts of class values, a bare `class` (also a checker fix: it was Invalid as a parameter / result type), subclass constructors of another arity in a class value call.
+- Strict examples: native 2,301 -> 2,323 (manifest refresh; includes the eight 8A rows, `ch10/isop2` and four rows the element-reference argument relaxation freed), 0 verification failures.
+- Open: `a29`, `a46`, `c02`, `c17`, `b13`, `q07` and overloaded constructors in a class value call (reasons in `docs/longtail.md`).

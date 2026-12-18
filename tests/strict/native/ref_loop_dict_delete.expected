@@ -1,0 +1,11 @@
+a 11
+a
+dead: the reference is dead: the element, field, key or variable it pointed to no longer exists
+{"b" : 2, "c" : 3}
+x done
+{"x" : 2, "y" : 4}
+a
+b
+{:}
+Program finished successfully in X seconds with code 0
+rc=0
