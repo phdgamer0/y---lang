@@ -1,13 +1,9 @@
 #mode=strict
 define function outer() -> str: {
-   define function inner() -> str: {
-      return "inner"
-   }
+   define function inner() -> str: { return "inner" }
    return inner()
 }
-define function other() -> str: {
-   return inner()
-}
+define function other() -> str: { return inner() }
 define function main() -> None: {
    println(outer())
    println(other())

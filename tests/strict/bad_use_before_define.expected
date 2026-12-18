@@ -1,0 +1,32 @@
+warning[W0044 never-changed]: 'total' is never changed
+ --> bad_use_before_define.Y:2:5
+  |
+2 | let total : int = 0
+  |     ^^^^^ only read
+  = help: a variable that is only read can be `let const total = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const total`
+2 ~ let const total : int = 0
+
+warning[W0044 never-changed]: 'handler' is never changed
+ --> bad_use_before_define.Y:3:5
+  |
+3 | let handler := later
+  |     ^^^^^^^ only read
+  = help: a variable that is only read can be `let const handler = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const handler`
+3 ~ let const handler := later
+
+error[S0018 unknown-name]: 'later' is used before its definition: the top level runs in order, so it is not defined here yet
+ --> bad_use_before_define.Y:3:16
+  |
+3 | let handler := later
+  |                ^^^^^ defined below
+
+error[S0018 unknown-name]: 'Parent' is used before its definition: the class 'Child' inherits it, but it is defined later in the file
+ --> bad_use_before_define.Y:6:30
+  |
+6 | define class Child: inherits Parent: {
+  |                              ^^^^^^ defined below
+
+error: could not compile bad_use_before_define.Y (2 errors, 2 warnings)
+rc=1

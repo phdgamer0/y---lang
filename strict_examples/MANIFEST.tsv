@@ -322,7 +322,7 @@ book/ch01/p6/b9.ymm	strict	yes
 book/ch01/p6/badutf.ymm	skip	no	source is not UTF-8
 book/ch01/p6/bom.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0010 UnexpectedTokenError too (unexpected non-ASCII text '﻿')
 book/ch01/p6/c1.ymm	strict	yes	
-book/ch01/p6/c2.ymm	strict	yes	
+book/ch01/p6/c2.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'h' is used before its definition (the original ends with E0013 NameError)
 book/ch01/p6/c255.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: wrong number of arguments for 'max': got 255 (the original ends with E0033 RangeError)
 book/ch01/p6/c256.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: wrong number of arguments for 'max': got 256 (the original ends with E0033 RangeError)
 book/ch01/p6/c3.ymm	strict	yes	
@@ -559,7 +559,7 @@ book/ch02/gc3.ymm	dynamic-by-purpose	no	cyclic list
 book/ch02/gc3big.ymm	dynamic-by-purpose	no	cyclic list
 book/ch02/gc4.ymm	strict	yes	
 book/ch02/gcinst.ymm	strict	yes	
-book/ch02/global_fnval.ymm	strict	no	a function used as a value before its definition (the VM raises NameError) at 3:16
+book/ch02/global_fnval.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'later' is used before its definition (the original ends with E0013 NameError)
 book/ch02/global_later.ymm	strict	yes	
 book/ch02/global_order.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'b' is not defined (the original ends with E0013 NameError)
 book/ch02/globalslot.ymm	strict	yes	
@@ -586,12 +586,12 @@ book/ch02/modglobals2.ymm	strict	yes
 book/ch02/modtwice.ymm	strict	yes	
 book/ch02/neg.ymm	strict	yes	
 book/ch02/nested2.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with nested-function-clash too (nested function 'speak' has the same name as a global function)
-book/ch02/nested_scope.ymm	strict	no	call of a nested function outside its function or before its definition (the VM raises NameError) at 3:4
+book/ch02/nested_scope.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'inner' is not defined (the original ends with E0013 NameError)
 book/ch02/noargs.ymm	strict	yes	
 book/ch02/noclosure.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'secret' is not defined (the original ends with E0013 NameError) [after a missing annotation the checker also reports it]
 book/ch02/nomain.ymm	strict	yes	
 book/ch02/ops.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
-book/ch02/order.ymm	strict	yes	
+book/ch02/order.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'make_table' is used before its definition (the original ends with E0013 NameError)
 book/ch02/order2.ymm	strict	yes	
 book/ch02/overload.ymm	strict	yes	
 book/ch02/p1.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too ('try' needs at least one 'catch' or a 'finally' block)
@@ -922,7 +922,7 @@ book/ch04/scope_global.ymm	strict	yes
 book/ch04/scope_lifetime.ymm	strict	yes	
 book/ch04/scope_loopvar.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'item' is not defined (the original catches an error and prints it)
 book/ch04/scope_nested.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'local' is not defined (the original catches an error and prints it)
-book/ch04/scope_order_bad.ymm	strict	yes	
+book/ch04/scope_order_bad.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'double' is used before its definition (the original ends with E0013 NameError)
 book/ch04/scope_order_ok.ymm	strict	yes	
 book/ch04/scope_shadow.ymm	strict	yes	
 book/ch04/str_basic.ymm	strict	yes	
@@ -2413,7 +2413,7 @@ book/ch08/missingparen.ymm	dynamic-by-purpose	no	deliberate error test: the orig
 book/ch08/mutual.ymm	strict	yes	
 book/ch08/namedarg.ymm	failed	no	checker: error[S0005 missing-return-type]: 'apply' has no return type [the traced run saw: int, str]
 book/ch08/nested.ymm	strict	yes	
-book/ch08/nested_scope.ymm	strict	no	call of a nested function outside its function or before its definition (the VM raises NameError) at 3:4
+book/ch08/nested_scope.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'helper' is not defined (the original ends with E0013 NameError)
 book/ch08/nestedclash.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with nested-function-clash too (nested function 'helper' has the same name as a global function)
 book/ch08/noclosure.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'local' is not defined (the original ends with E0013 NameError) [after a missing annotation the checker also reports it]
 book/ch08/noclosure2.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'local' is not defined (the original ends with E0013 NameError) [after a missing annotation the checker also reports it]
@@ -2492,7 +2492,7 @@ book/ch09/ex104.ymm	dynamic-by-purpose	no	the program touches a private member: 
 book/ch09/ex105.ymm	dynamic-by-purpose	no	the program touches a private member: 'cash' is private in class 'Wallet' (the original ends with E0016 AccessError)
 book/ch09/ex107.ymm	dynamic-by-purpose	no	the program touches a private member: 'PRIV' is private in class 'Store' (the original catches an error and prints it)
 book/ch09/ex108.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to field 'shared': found Config, expected None (the original catches an error and prints it)
-book/ch09/ex109.ymm	strict	no	a private or protected constructor called from outside the class at 18:21
+book/ch09/ex109.ymm	dynamic-by-purpose	no	the program calls a protected constructor from outside the class: cannot create 'Base': its constructor is protected (the original catches an error and prints it)
 book/ch09/ex11.ymm	strict	no	static field of this type or without a type at 4:7
 book/ch09/ex110.ymm	dynamic-by-purpose	no	the program touches a private member: 'balance' is private in class 'Account' (the original catches an error and prints it)
 book/ch09/ex111.ymm	strict	yes	
@@ -2537,7 +2537,7 @@ book/ch09/ex42.ymm	strict	yes
 book/ch09/ex43.ymm	strict	yes	
 book/ch09/ex44.ymm	strict	yes	
 book/ch09/ex45.ymm	strict	no	field n redeclared in a derived class at 19:10
-book/ch09/ex47.ymm	strict	no	a class that inherits a class written later in the file (the VM refuses it) at 2:1
+book/ch09/ex47.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'Parent' is used before its definition (the original ends with E0013 NameError)
 book/ch09/ex48.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: cannot call 'Parent.__construct__': '__construct__' takes 1 argument, got more (the original ends with E0021 TooManyArgumentsError) [after a missing annotat
 book/ch09/ex49.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'v' is not defined (the original ends with E0013 NameError) [after a missing annotation the checker also reports it]
 book/ch09/ex50.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: the parent class 'notclass' of 'A' is not defined (the original ends with E0017 TypeError)
@@ -3188,11 +3188,11 @@ book/ch12/y01.ymm	strict	yes
 book/ch12/y02.ymm	strict	yes	
 book/ch12/y03.ymm	strict	yes	
 book/ch12/y03b.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with duplicate-definition too ('area' is defined twice with the same parameters) [after a missing annotation the checker also reports it]
-book/ch12/y03c.ymm	strict	no	name 'Box' declared by the file and a module (or two modules) at 8:1
+book/ch12/y03c.ymm	dynamic-by-purpose	no	the program defines a class twice: the class 'Box' is defined twice (the original ends with E0013 NameError: Cannot redefine class)
 book/ch12/y04.ymm	skip	no	original times out (60 s)
 book/ch12/y05.ymm	strict	yes	
 book/ch12/y06.ymm	dynamic-by-purpose	no	the program uses a member that does not exist: a int has no field 'length' (the original ends with E0015 AttributeError)
-book/ch12/y07.ymm	strict	yes	
+book/ch12/y07.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'compute' is used before its definition (the original ends with E0013 NameError)
 book/ch12/y07b.ymm	strict	yes	
 book/ch12/y07c.ymm	strict	yes	
 book/ch12/y08.ymm	strict	yes	
@@ -3555,7 +3555,7 @@ book/ch14/kw.ymm	dynamic-by-purpose	no	deliberate error test: the original fails
 book/ch14/life.ymm	strict	yes	
 book/ch14/life2.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete r' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
 book/ch14/lints.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'missing' is not defined (the original ends with E0013 NameError) [after a missing annotation the checker also reports it]
-book/ch14/lints2.ymm	strict	yes	
+book/ch14/lints2.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'later' is used before its definition (the original ends with E0013 NameError)
 book/ch14/lints3.ymm	dynamic-by-purpose	no	the program reaches the end of a typed function: 'pick' must return a int here (the original ends with E0050 DivisionByZeroError) [after a missing annotation the checker also reports it]
 book/ch14/lints4.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with nested-function-clash too (nested function 'size' has the same name as a global function)
 book/ch14/loops.ymm	strict	yes	

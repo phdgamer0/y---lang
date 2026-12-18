@@ -7,6 +7,7 @@
 #include "ylang/parser.hpp"
 #include <algorithm>
 #include <fstream>
+#include <optional>
 #include <sstream>
 
 // ------------------------------------------------------------------ reporting
@@ -1612,10 +1613,15 @@ void StrictTc::stmt(Stmt *s) {
 		scopes.assign(1, savedScopes[0]);
 		narrows.assign(1, Narrow());
 		pendingCaptures = caps;
+		auto globalBefore = savedScopes[0].find(f->name); // a nested name is visible only in its own function (the VM raises NameError elsewhere)
+		std::optional<VarInfo> prevGlobal;
+		if (globalBefore != savedScopes[0].end()) prevGlobal = globalBefore->second;
 		auto fi = makeInfo(*this, f, "", AccessLevel::PUBLIC);
 		scopes[0][f->name] = VarInfo{VarInfo::Function, fi->type, true, "", {fi}};
 		checkFunc(f, nullptr);
 		savedScopes[0] = std::move(scopes[0]);
+		if (prevGlobal) savedScopes[0][f->name] = *prevGlobal;
+		else savedScopes[0].erase(f->name);
 		scopes = std::move(savedScopes);
 		narrows = std::move(savedNarrows);
 		fn = saved;
@@ -1925,10 +1931,11 @@ static StrictTc *gCurrent = nullptr;
 
 void StrictTc::collect(const std::vector<Stmt *> &prog) {
 	// classes first (names), then function infos, then class bodies
+	std::set<std::string> seenClasses; // `decl` is set later, in buildClass
 	for (Stmt *s : prog)
 		if (s && s->type == StmtType::CLASS) {
 			auto *c = static_cast<ClassStmt *>(s);
-			if (classes.count(c->name) && classes[c->name]->decl) {
+			if (!seenClasses.insert(c->name).second) {
 				err("duplicate-overload", "the class '" + c->name + "' is defined twice", c->line, c->col, c->name, "second definition");
 				continue;
 			}
@@ -2051,6 +2058,36 @@ void StrictTc::program(const std::vector<Stmt *> &prog) {
 			stmt(s);
 		}
 	curFn = "";
+	{ // the VM runs the top level in order: a function or class used (or inherited) before its `define` is a NameError
+		std::map<std::string, size_t> defAt;
+		std::set<std::string> earlierVars;
+		for (size_t i = 0; i < prog.size(); i++) {
+			Stmt *t = prog[i];
+			if (t && t->type == StmtType::FUNC) defAt.emplace(static_cast<FuncStmt *>(t)->name, i);
+			else if (t && t->type == StmtType::CLASS) defAt.emplace(static_cast<ClassStmt *>(t)->name, i);
+		}
+		auto later = [&](const std::string &n, size_t i) { auto it = defAt.find(n); return it != defAt.end() && it->second > i && !earlierVars.count(n); };
+		for (size_t i = 0; i < prog.size(); i++) {
+			Stmt *t = prog[i];
+			if (!t) continue;
+			if (t->type == StmtType::CLASS) {
+				auto *c = static_cast<ClassStmt *>(t);
+				for (auto &p : c->parents)
+					if (later(p, i))
+						err("unknown-name", "'" + p + "' is used before its definition: the class '" + c->name + "' inherits it, but it is defined later in the file", c->line, c->col, p, "defined below");
+			} else if (t->type == StmtType::IMPORT) {
+				for (auto &sy : static_cast<ImportStmt *>(t)->symbols) earlierVars.insert(sy);
+			} else if (t->type != StmtType::FUNC) {
+				sw::visitStmt(t, [&](Stmt *x) {
+					if (x->type == StmtType::LET) earlierVars.insert(static_cast<LetStmt *>(x)->name);
+				}, [&](Expr *x) {
+					std::string n = x->type == ExprType::VAR ? static_cast<VarExpr *>(x)->name : x->type == ExprType::CALL ? static_cast<CallExpr *>(x)->name : "";
+					if (!n.empty() && later(n, i))
+						err("unknown-name", "'" + n + "' is used before its definition: the top level runs in order, so it is not defined here yet", x->line, x->col, n, "defined below");
+				});
+			}
+		}
+	}
 	for (auto &kv : classes)
 		if (kv.second->decl && !kv.second->module)
 			scanCtorFields(kv.second.get());
