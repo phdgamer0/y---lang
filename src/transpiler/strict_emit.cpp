@@ -4489,7 +4489,8 @@ public:
 				for (auto *t : static_cast<MultiAssignStmt *>(st)->targets) if (t->type == ExprType::VAR && (static_cast<VarExpr *>(t)->name == ln || static_cast<VarExpr *>(t)->name == l->name)) bad = true;
 			} else if (st->type == StmtType::DELETE) {
 				Expr *t = static_cast<DeleteStmt *>(st)->target;
-				if (t->type == ExprType::VAR || t->type == ExprType::INDEX) bad = true;
+				Expr *rt = t; while (rt->type == ExprType::INDEX) rt = static_cast<IndexExpr *>(rt)->base; // LT8A: only a delete that reaches the list or the reference matters
+				if ((t->type == ExprType::VAR || t->type == ExprType::INDEX) && (rt->type != ExprType::VAR || static_cast<VarExpr *>(rt)->name == ln || static_cast<VarExpr *>(rt)->name == l->name)) bad = true;
 			}
 		}, [&](Expr *x) {
 			if (x->type == ExprType::INDEX && static_cast<IndexExpr *>(x)->base->type == ExprType::VAR) okUse.insert(static_cast<IndexExpr *>(x)->base);
