@@ -15,6 +15,7 @@
 #include <deque>
 #include <functional>
 #include <map>
+#include <unordered_map>
 #include <set>
 #include <sstream>
 #include <unordered_map>
@@ -1099,6 +1100,51 @@ public:
 		}
 		return true;
 	}
+	static bool hasListAlt(const SType *t) {
+		if (!t) return false;
+		if (t->k == TK::List) return true;
+		if (t->k == TK::Union) for (auto &x : t->args) if (hasListAlt(x)) return true;
+		return false;
+	}
+	// LT8I: every `return` of f gives a list the call owns: the VM copies a returned local or parameter (probed), but returns a field / global / static / element as it is
+	bool ownedReturns(FuncStmt *f) {
+		std::set<std::string> mine;
+		for (auto &p : f->params) if (p.mode != CopyMode::REF) mine.insert(p.name);
+		std::vector<Expr *> rets;
+		bool bad = false;
+		visitStmts(f->body, [&](Stmt *st) {
+			if (st->type == StmtType::RETURN) rets.push_back(static_cast<ReturnStmt *>(st)->value);
+			else if (st->type == StmtType::LET) { auto *l = static_cast<LetStmt *>(st); if (!(l->value && l->value->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(l->value)->mode == CopyMode::REF)) mine.insert(l->name); else bad = true; }
+			else if (st->type == StmtType::FUNC || st->type == StmtType::MULTI_LET || st->type == StmtType::MULTI_ASSIGN) bad = true;
+		}, [&](Expr *x) { if (x->type == ExprType::LAMBDA) bad = true; });
+		if (bad || rets.empty()) return false;
+		for (Expr *r : rets) {
+			if (!r) return false;
+			if (r->type == ExprType::VAR) { if (!mine.count(static_cast<VarExpr *>(r)->name)) return false; continue; }
+			if (!(r->type == ExprType::LIST || r->type == ExprType::COMPREHENSION || r->type == ExprType::OWNERSHIP)) return false;
+		}
+		return true;
+	}
+	// LT8I: an expression whose list nobody else holds (the VM stores the very list on `o.f = x`, so only these can be copied natively)
+	bool freshListExpr(Expr *e) {
+		if (!e) return false;
+		switch (e->type) {
+		case ExprType::LIST: case ExprType::COMPREHENSION: case ExprType::OWNERSHIP: case ExprType::SLICE: return true;
+		case ExprType::INDEX: { auto *ix = static_cast<IndexExpr *>(e); return ix->index->type == ExprType::RANGE || ix->index->type == ExprType::SLICE; }
+		case ExprType::BINARY: { auto *b = static_cast<BinExpr *>(e); return b->op == TokenType::PLUS || b->op == TokenType::STAR; }
+		case ExprType::TERNARY: { auto *t = static_cast<TernaryExpr *>(e); return freshListExpr(t->trueBranch) && freshListExpr(t->falseBranch); }
+		case ExprType::CALL: case ExprType::METHOD_CALL: {
+			if (!e->res) return false;
+			switch (e->res->kind) {
+			case Resolved::Builtin: case Resolved::BuiltinMethod: case Resolved::ModuleFunction: return true;
+			case Resolved::UserFunction: { FuncStmt *f = const_cast<FuncStmt *>(e->res->decl); return f && (freshListReturns(f) || ownedReturns(f)); }
+			case Resolved::Method: { FuncStmt *f = const_cast<FuncStmt *>(e->res->decl); return f && classes.count(e->res->owner) && !descDefines(&classes[e->res->owner], f->name) && (freshListReturns(f) || ownedReturns(f)); }
+			default: return false;
+			}
+		}
+		default: return false;
+		}
+	}
 	bool descDefines(const CInfo *c, const std::string &n) { // a subclass of c (not c) defines n
 		for (auto &kv : classes)
 			if (&kv.second != c && isAncestor(c, &kv.second))
@@ -1455,6 +1501,7 @@ public:
 		r.name = g->name;
 		return r.decl != nullptr;
 	}
+	bool ancHasDtor(CInfo *ci) { for (size_t xi = 1; xi < ci->mro.size(); xi++) for (FuncStmt *f : ci->mro[xi]->methods) if (f->name == "__destruct__") return true; return false; }
 	bool ancHasCtor(CInfo *ci) { for (size_t xi = 1; xi < ci->mro.size(); xi++) if (!ci->mro[xi]->ctors.empty()) return true; return false; }
 	// the constructors `new` of class ci runs: its own, else the nearest ancestor's (empty: none)
 	std::vector<FuncStmt *> effectiveCtors(CInfo *ci) {
@@ -2873,8 +2920,20 @@ public:
 		for (CInfo *d : ds) {
 			FuncStmt *dt = nullptr;
 			for (FuncStmt *f : d->methods) if (f->name == "__destruct__") dt = f;
-			if (d->mro.size() > 1 || !d->errRoot.empty()) bad("a derived class", dt->line, dt->col);
-			for (CInfo *ci : classOrder) if (ci != d && isAncestor(d, ci)) bad("a class with a derived class", dt->line, dt->col);
+			// LT8I: a single-inheritance family whose classes hold no object that has a destructor (only scalars, strings, lists of scalars): the C++ destructors run
+			// derived first and `ddead` is one flag of the object, so the most derived __destruct__ runs once (its super().__destruct__() is an ordinary call)
+			auto simpleFamily = [&](CInfo *c) {
+				std::vector<CInfo *> fam;
+				for (CInfo *x : c->mro) fam.push_back(x);
+				for (CInfo *x : classOrder) if (x != c && isAncestor(c, x)) for (CInfo *y : x->mro) fam.push_back(y);
+				for (CInfo *x : fam) {
+					if (!x->errRoot.empty() || x->fam || x->parents.size() > 1) return false;
+					for (LetStmt *l : allFields(*x)) if (dtorHolds(l->sty) || kindOf(l->sty) == K::O || kindOf(l->sty) == K::LO || kindOf(l->sty) == K::G) return false;
+				}
+				return true;
+			};
+			if ((d->mro.size() > 1 || !d->errRoot.empty()) && !simpleFamily(d)) bad("a derived class", dt->line, dt->col);
+			for (CInfo *ci : classOrder) if (ci != d && isAncestor(d, ci) && !simpleFamily(d)) bad("a class with a derived class", dt->line, dt->col);
 			if (!dt->params.empty()) bad("destructor with parameters", dt->line, dt->col);
 			// `self` only as the object of a field or a method call (a destructor that keeps `self` would bring the object back)
 			for (FuncStmt *f : d->methods) {
@@ -3062,7 +3121,7 @@ public:
 			for (CInfo *p : ci.parents) baseList += (baseList.empty() ? "" : ", ") + std::string("virtual C_") + p->name;
 			if (baseList.empty()) baseList = ci.errRoot.empty() ? "virtual ys::Obj" : "virtual ys::ErrObj";
 		} else baseList = ci.par ? "C_" + ci.par->name : ci.errRoot.empty() ? std::string("ys::Obj") : std::string("ys::ErrObj");
-		std::string st = "struct " + C + " : " + baseList + (hasDtor ? ", ys::DReg" : "") + (cycClasses.count(ci.name) ? ", ys::CReg" : "") + " {\n";
+		std::string st = "struct " + C + " : " + baseList + (hasDtor && !ancHasDtor(&ci) ? ", ys::DReg" : "") + (cycClasses.count(ci.name) ? ", ys::CReg" : "") + " {\n";
 		if (ci.fam) st += std::string("    ") + (ci.parents.empty() ? "virtual " : "") + "int ys_cid() const" + (ci.parents.empty() ? "" : " override") + " { return " + std::to_string(ci.cid) + "; }\n";
 		for (LetStmt *l : allFields(ci)) {
 			K k = kindOf(l->sty);
@@ -6145,8 +6204,10 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			if (!simpleObj(g->object)) unsup("field assignment through a computed object", a->line, a->col);
 			K fk = kindOf(tg->sty);
 			if (!(fk == K::I || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::G || fk == K::O || fk == K::LO || fk == K::P || fk == K::U || fk == K::FN)) unsup("field of this type", a->line, a->col);
-			if (a->op == TokenType::ASSIGN && (isList(fk) || fk == K::G) && (a->value->type == ExprType::VAR || a->value->type == ExprType::GET || a->value->type == ExprType::INDEX)) // the VM stores the very list: both places see later changes
-				unsup("a list field assigned a list variable, field or element (the VM shares the list)", a->line, a->col);
+			if (a->op == TokenType::ASSIGN && (isList(fk) || fk == K::G || fk == K::LO || fk == K::LX) && !freshListExpr(a->value)) // the VM stores the very list: both places see later changes
+				unsup("a list field assigned a list that something else holds (the VM shares the list)", a->line, a->col);
+			if (a->op == TokenType::ASSIGN && (fk == K::U || fk == K::P) && hasListAlt(a->value->sty) && !freshListExpr(a->value)) // a union field: the VM stores the very list
+				unsup("a union field assigned a list that something else holds (the VM shares the list)", a->line, a->col);
 			std::string place = guardObj(g->object, a->op == TokenType::ASSIGN ? 's' : 'g', g->name, a->line, a->col) + "->f_" + g->name;
 			if (trackedF(g->object->sty, g->name)) { // a store makes the field exist; a compound assignment reads it first
 				std::string go = guardObj(g->object, a->op == TokenType::ASSIGN ? 's' : 'g', g->name, a->line, a->col);
@@ -7255,6 +7316,10 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			std::string vn;
 			for (Stmt *st : mods[mit->second].program)
 				if (st->type == StmtType::LET) { const std::string &n = static_cast<LetStmt *>(st)->name; if (n == g->name || n == g->name + "__ymod" + std::to_string(mit->second)) vn = n; }
+			if (vn.empty() && e->sty && e->sty->k == TK::Func && kindOf(e->sty) == K::FN) { // LT8I: `ns.f` as a value: the module's function
+				for (Stmt *st : mods[mit->second].program)
+					if (st->type == StmtType::FUNC) { const std::string &n = static_cast<FuncStmt *>(st)->name; if (n == g->name || n == g->name + "__ymod" + std::to_string(mit->second)) return namedFnValue(n, e); }
+			}
 			if (vn.empty()) unsup("namespace member that is not a variable of the module", e->line, e->col);
 			VarExpr v(vn);
 			v.line = e->line; v.col = e->col; v.sty = e->sty;
@@ -7462,6 +7527,8 @@ std::string Emitter::handle(Expr *x, TypeP et) {
 	case ExprType::GET: unsup("attribute in a list element", x->line, x->col);
 	default: break;
 	}
+	if ((isList(kindOf(et)) || kindOf(et) == K::G || kindOf(et) == K::LX) && (x->type == ExprType::CALL || x->type == ExprType::METHOD_CALL) && !freshListExpr(x)) // LT8I: a call can return a list that is held elsewhere (`return self.items`); the VM puts that very list into this one
+		unsup("a call that may return a list held elsewhere, put in a list (the VM shares it)", x->line, x->col);
 	Em v = ex(x);
 	if (v.k != kindOf(et)) unsup("list element of another type", x->line, x->col);
 	return "ys::mkc<" + T + ">(" + v.c + ")";
@@ -7469,6 +7536,11 @@ std::string Emitter::handle(Expr *x, TypeP et) {
 
 Em Emitter::indexExpr(IndexExpr *ix) {
 	std::string where = loc(ix);
+	if (ix->base->sty && ix->base->sty->k == TK::Module && ix->base->sty->name.compare(0, 5, "file:") == 0 && ix->index->type == ExprType::STRING) { // LT8I: `ns["name"]` reads the module's variable / function like `ns.name`
+		GetExpr g(ix->base, static_cast<StringExpr *>(ix->index)->val);
+		g.line = ix->line; g.col = ix->col; g.sty = ix->sty;
+		return ex(&g);
+	}
 	if (ix->res && ix->res->kind == Resolved::Magic) {
 		auto it = fns.find(ix->res->decl);
 		if (it == fns.end() || !it->second.cls || !classOfType(ix->base->sty)) unsup("index method outside the file", ix->line, ix->col);
@@ -11408,6 +11480,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		}
 		if (lvalue && disc && mn == "clear" && m->args.empty()) return Em{"(" + recv.c + ".clear(), 0)", K::N};
 		if (lvalue && disc && mn == "reverse" && m->args.empty()) return Em{"(ys::list_reverse(" + recv.c + "), 0)", K::N};
+		if (lvalue && disc && mn == "sort" && m->args.empty() && ek == K::U && !hasListAlt(et) && !bigT(et)) return Em{"(ys::list_sort_vm(" + recv.c + ", " + where + "), 0)", K::N}; // LT8I: a list of scalar unions: the VM's own sort (its order of comparisons, its TypeError)
 		if (lvalue && disc && mn == "sort" && m->args.empty() && ek == K::S) return Em{"(ys::list_sort_str(" + recv.c + "), 0)", K::N};
 		if (lvalue && disc && mn == "sort" && m->args.empty() && (ek == K::LI || ek == K::LF || ek == K::LB)) return Em{"(ys::list_sort_cells(" + recv.c + "), 0)", K::N}; // LT-B5: a list of lists: the cells are moved, compared element by element
 		if (lvalue && disc && mn == "sort" && m->args.size() == 3 && (ek == K::LI || ek == K::LF || ek == K::LB)) { // a list of lists with a comparator (docs/longtail.md batch 3)

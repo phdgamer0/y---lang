@@ -1,0 +1,12 @@
+#mode=strict
+define function main() -> None: {
+   let xs : list[int | str] = [3, 1, 2]
+   xs.sort()
+   println(xs)
+   let ys : list[int | str] = ["b", "a"]
+   ys.sort()
+   println(ys)
+   let zs : list[int | str] = [3, 1, "a", 2]
+   try: { zs.sort() } catch TypeError as e do: { println(e.message) }
+   println(zs)
+}

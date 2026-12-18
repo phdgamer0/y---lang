@@ -1,0 +1,1 @@
+strict-native: no: a list field assigned a list that something else holds (the VM shares the list)

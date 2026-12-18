@@ -1,0 +1,27 @@
+#mode=strict
+define class Conn: {
+   #public:
+      define function __construct__(name: str) -> object: { let self.name : str = name }
+      define function __clone__() -> Conn: {
+         println("  __clone__", self.name)
+         return Conn(self.name + "-copy")
+      }
+   #private:
+   #protected:
+}
+define class Pool: {
+   #public:
+      define function __construct__() -> object: {
+         let self.zz : Conn = Conn("zz")
+         let self.aa : Conn = Conn("aa")
+         let self.mm : list[Conn] = [Conn("m1")]
+         let self.bb : Conn = Conn("bb")
+      }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let const p : Pool = Pool()
+   let const q : Pool = $p
+   println(q.zz.name)
+}

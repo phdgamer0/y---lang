@@ -1,0 +1,47 @@
+#mode=strict
+define class Base: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+      define function __destruct__() -> None: { println("Base cleanup", self.n) }
+   #private:
+   #protected:
+}
+define class Kid: inherits Base: {
+   #public:
+      define function __construct__(n: int) -> object: {
+         super().__construct__(n)
+         let self.tag : str = "kid"
+      }
+      define function __destruct__() -> None: {
+         println("Kid cleanup", self.n, self.tag)
+         super().__destruct__()
+      }
+   #private:
+   #protected:
+}
+define class Grand: inherits Kid: {
+   #public:
+      define function __destruct__() -> None: { println("Grand cleanup", self.n) }
+   #private:
+   #protected:
+}
+define class Quiet: inherits Base: {
+   #public:
+   #private:
+   #protected:
+}
+define function make(n: int) -> Base: { return Grand(n) }
+define function main() -> None: {
+   let _k : Kid | None = Kid(1)
+   let _q : Quiet | None = Quiet(2)
+   _k = None
+   _q = None
+   let b : Base = Kid(3)
+   let g : Base | None = make(4)
+   g = None
+   let xs : list[Base] = [Kid(5), Quiet(6), Grand(7)]
+   xs.clear()
+   let keep : Base = Grand(8)
+   let keep2 : Base = Quiet(9)
+   println("done")
+}

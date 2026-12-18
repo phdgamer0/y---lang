@@ -125,7 +125,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch10/del2 | a | DONE (long tail 7) | delete of this target at 8:10 |
 | ch10/disp4 | a | done (8B) | __display__ / __to_string__ that does not return a string at 4:7 |
 | ch10/dtor7 | a | open | __destruct__ outside the matched shapes: self used as a value at 7:23 |
-| ch10/dtor8 | a | open | __destruct__ outside the matched shapes: a class with a derived class at 5:7 |
+| ch10/dtor8 | a | done (8I) | __destruct__ outside the matched shapes: a class with a derived class at 5:7 |
 | ch10/enum2 | a | open | enum member value at 17:7 |
 | ch10/enum7 | a | done (8E) | enum with a private or protected member (the VM hides it from names() / count() and refuses access) at 2:1 |
 | ch10/enum8 | a | done (8E) | enum member __mro__ at 20:17 |
@@ -155,7 +155,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch13/import_star_file | a | done (8E) | import of the variable counter (a copy taken at import time; only constants are native) at 1:14 |
 | ch13/j1 | a | open | name 'geometry' at 4:12 |
 | ch13/j3 | a | done (8E) | import of the variable counter (a copy taken at import time; only constants are native) at 1:14 |
-| ch13/j6 | a | open | namespace member that is not a variable of the module at 3:20 |
+| ch13/j6 | a | done (8I) | namespace member that is not a variable of the module at 3:20 |
 | ch13/k4 | a | done (8E) | import of the variable count (a copy taken at import time; only constants are native) at 1:14 |
 | ch13/l7 | b | open | imports a module that is missing, not strict or named twice: the VM runs it untyped / raises ModuleNotFoundError |
 | ch13/lockedname | a | done (8E) | a name imported from a library and defined by the file at 4:1 |
@@ -166,7 +166,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch13/odd | b | open | imports a module that is missing, not strict or named twice: the VM runs it untyped / raises ModuleNotFoundError |
 | ch13/scope_c | a | open | call in a top-level initialiser at 6:21 |
 | ch13/scope_leaky | b | open | imports a module that is missing, not strict or named twice: the VM runs it untyped / raises ModuleNotFoundError |
-| ch13/scope_snapshot | a | open | name 'counter' at 7:12 |
+| ch13/scope_snapshot | a | done (8I) | name 'counter' at 7:12 |
 | ch13/star_collision | a | done (8E) | import of the variable count (a copy taken at import time; only constants are native) at 6:1 |
 | ch13/vc | a | done (8H) | const vector at 4:4 |
 | ch13/vd | a | done (8H) | in-place vector method whose result is used at 7:24 |
@@ -175,7 +175,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch15/bugs/top_level_ref_index | a | DONE (long tail 8D) | reference expression at the top level at 5:1 |
 | ch15/deflt | a | DONE (long tail 7) | a default return value that is not a literal of the result type at 1:14 |
 | ch15/p4/d/d01 | a | done (8B) | variable type dict[str, int \| list[int]] at 3:5 |
-| ch15/p4/d/e16 | a | open | list method sort on a list of lists or strings (the VM keeps the element objects) at 4:7 |
+| ch15/p4/d/e16 | a | done (8I) | list method sort on a list of lists or strings (the VM keeps the element objects) at 4:7 |
 | ch15/p5/rich2 | a | DONE (long tail 8A) | reference into a list that the function changes, passes on or reassigns at 6:3 |
 | ch15/p7/d/c04 | a | done (8E) | variable type dict[str, tuple[int, int] \| list[int]] at 5:5 |
 | ch15/p7/d/c06 | a | DONE (long tail 7) | list method sort on a list of objects at 12:7 |

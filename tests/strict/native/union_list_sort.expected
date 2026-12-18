@@ -1,0 +1,6 @@
+[1, 2, 3]
+["a", "b"]
+Cannot order string() and int()
+[3, 1, "a", 2]
+Program finished successfully in X seconds with code 0
+rc=0
