@@ -5522,6 +5522,33 @@ public:
 				assign(incToAssign(inc), out, d);
 				return;
 			}
+			if (x->type == ExprType::METHOD_CALL && static_cast<MethodCallExpr *>(x)->method == "flatten" && static_cast<MethodCallExpr *>(x)->args.empty() && static_cast<MethodCallExpr *>(x)->object->type == ExprType::VAR
+				&& static_cast<MethodCallExpr *>(x)->res && static_cast<MethodCallExpr *>(x)->res->kind == Resolved::BuiltinMethod && cur && cur->f) {
+				// 8L: `rows.flatten()` of a local list of flat lists: the VM turns the list into the flat list in place (its type changes). The name is re-bound to a new flat list; the
+				// code after it may only print the name (the checker still types it as the nested list)
+				auto *mc = static_cast<MethodCallExpr *>(x);
+				const std::string nm = static_cast<VarExpr *>(mc->object)->name;
+				VarInfo *vi = find(nm);
+				K ik = vi && vi->ty && vi->ty->k == TK::List && vi->ty->args.size() == 1 ? kindOf(vi->ty->args[0]) : K::X;
+				if (vi && vi->k == K::G && !vi->boxed && !vi->global && !vi->isAlias && !vi->dyn && !vi->eref && !vi->capBoxed && !constNames.count(nm) && (ik == K::LI || ik == K::LF || ik == K::LB)) {
+					std::set<const Expr *> okUse;
+					bool bad = false;
+					visitStmts(cur->f->body, [&](Stmt *st) { if (st->type == StmtType::FUNC) bad = true; }, [&](Expr *y) {
+						if (y->type == ExprType::CALL && !static_cast<CallExpr *>(y)->callee && (static_cast<CallExpr *>(y)->name == "println" || static_cast<CallExpr *>(y)->name == "print"))
+							for (auto *a : static_cast<CallExpr *>(y)->args) okUse.insert(a);
+						if (y->type == ExprType::LAMBDA) bad = true;
+					});
+					visitStmts(cur->f->body, [](Stmt *) {}, [&](Expr *y) { if (y->type == ExprType::VAR && static_cast<VarExpr *>(y)->name == nm && (y->line > s->line || (y->line == s->line && y->col > s->col)) && !okUse.count(y)) bad = true; });
+					if (!bad) {
+						std::string et = ik == K::LI ? "long long" : ik == K::LF ? "double" : "ys::B8", nv = tmp();
+						out += I + "std::vector<" + et + "> " + nv + ";\n" + I + "for (auto &_c : " + vi->cpp + ") for (auto _e : *_c) " + nv + ".push_back(_e);\n";
+						vi->cpp = nv;
+						vi->k = ik == K::LI ? K::LI : ik == K::LF ? K::LF : K::LB;
+						vi->ty = tList(ik == K::LI ? tInt() : ik == K::LF ? tFloat() : tBool());
+						return;
+					}
+				}
+			}
 			discardExpr = x;
 			Em e = ex(x, true);
 			out += I + dropOf(e) + ";\n";
