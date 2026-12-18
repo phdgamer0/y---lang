@@ -487,8 +487,14 @@ void StrictTc::scanCtorFields(ClassData *cd) {
 				if (!s || s->type != StmtType::LET)
 					continue;
 				auto *l = static_cast<LetStmt *>(s);
-				if (l->name.rfind("self.", 0) != 0 && l->name.rfind("obj.", 0) != 0)
+				if (l->name.rfind("self.", 0) != 0 && l->name.rfind("obj.", 0) != 0) { // a local of the constructor (`let g := gcd(a, b)`), so a later `let self.x := a // g` has a type
+					if (l->value && l->name.find('.') == std::string::npos) {
+						TypeP lt = l->spec ? resolveSpec(l->spec.get(), ValueType::NOTYPE, false, l->line, l->col, "'" + l->name + "'") : expr(l->value);
+						if (lt && lt->k != TK::None)
+							declare(l->name, VarInfo{VarInfo::Local, lt});
+					}
 					continue;
+				}
 				std::string n = l->name.substr(l->name.find('.') + 1);
 				auto f = cd->fields.find(n);
 				if (f != cd->fields.end() && !f->second.type && l->value) {

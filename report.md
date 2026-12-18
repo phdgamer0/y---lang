@@ -2021,3 +2021,10 @@ Branch `strict/escape1` from `f5674c44`; notes in `docs/longtail.md` ("Escape an
 - Owner ruling 2026-12-18 (simple rule first): a local object made by a constructor call that is only used as `c.field` and `c.m(...)` (self-safe methods returning scalars), with a plain class (no parent, no `__destruct__` / `__copy__` / `__display__`, no cycle collector in the file), now lives on the C++ stack: no allocation, no count traffic. Everything else keeps the heap object. `YS_NO_PROOFS=1` turns it off.
 - method_calls (long): 14,005 M to 13,205 M instructions:u, 1.112 s to 0.862 s (hand 0.751 s); native / hand 1.37x to 1.15x time.
 - Tests `escape1_eligible`, `escape1_escapes`, `escape1_try_list_lambda` in `tests/strict/native`; output equals the VM.
+## Long tail 5 (D127)
+
+Branch `strict/longtail5` from `f5674c44`; notes in `docs/longtail.md` ("Long tail 5").
+
+- Native now takes `list[list[Class]]` (destroy order front to back at both levels; `$` clones the objects with one memo), `tuple[T, ...]` as variable / parameter / result / field / library result (the VM's tuple in a `ys::V`: index, slice, loop, `===`, `+`, ordering by first element), tuple methods through the VM, `dict.sorted_keys()` / `sorted_by_value()`, set results from the library, and `dict[K, Class]` (print, `$`, `values()`, `get()`, `d["k"].f = v`).
+- Checker: a constructor's locals are typed before the fields inferred from them (`let self.num := num // g` was `<error>`). It exposed 4 strict book files with `__less__` / `__equals__` declared `-> int` that return a bool; fixed to `-> bool`.
+- Strict examples: strict 2,463, native 2,245 -> 2,259 (14 rows). `class[T]` (3 rows), `__advance__` (3), references (~25) not done; `object()` parameters were done in rulings 3c.

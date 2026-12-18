@@ -180,7 +180,7 @@ K kindOf(TypeP t) {
 			}
 			if (lists && ok) return K::TL;
 		}
-		if (t->flex) return K::X; // (LT2: the empty tuple `()` is std::tuple<>) a flex tuple is the value of a variadic parameter: only its parameter uses it (variadicList)
+		if (t->flex) return t->args.size() == 1 && (t->args[0]->k == TK::Int || t->args[0]->k == TK::Float || t->args[0]->k == TK::Bool || t->args[0]->k == TK::Str || (t->args[0]->k == TK::Tuple && (kindOf(t->args[0]) == K::RG || kindOf(t->args[0]) == K::T))) ? K::RG : K::X; // a tuple of any length of scalars: the VM's own tuple held as a ys::V (like a range). // (LT2: the empty tuple `()` is std::tuple<>) a flex tuple is the value of a variadic parameter: only its parameter uses it (variadicList)
 		for (auto *a : t->args)
 			if (!(a->k == TK::Int || a->k == TK::Float || a->k == TK::Bool || a->k == TK::Str || kindOf(a) == K::FX || (a->k == TK::Enum && (kindOf(a) == K::I || kindOf(a) == K::S)) || (a->k == TK::Tuple && kindOf(a) == K::T))) return K::X;
 		return K::T;
@@ -189,7 +189,7 @@ K kindOf(TypeP t) {
 		{
 			auto enumKI = [&](TypeP a) { return a->k == TK::Enum && (kindOf(a) == K::I || kindOf(a) == K::S); }; // an enum member is its int / str at run time
 			if (t->args.size() == 2 && (t->args[0]->k == TK::Int || t->args[0]->k == TK::Str || enumKI(t->args[0])) &&
-				(t->args[1]->k == TK::Int || t->args[1]->k == TK::BigInt || t->args[1]->k == TK::Float || t->args[1]->k == TK::Bool || t->args[1]->k == TK::Str || enumKI(t->args[1]) || dictCell(t->args[1]) || isNumUnion(t->args[1]) || isScalarUnion(t->args[1]))) return K::D;
+				(t->args[1]->k == TK::Int || t->args[1]->k == TK::BigInt || t->args[1]->k == TK::Float || t->args[1]->k == TK::Bool || t->args[1]->k == TK::Str || enumKI(t->args[1]) || dictCell(t->args[1]) || isNumUnion(t->args[1]) || isScalarUnion(t->args[1]) || (t->args[1]->k == TK::Class && classOfType(t->args[1])))) return K::D; // (a dict of objects: the values are handles)
 		}
 		return K::X;
 	case TK::List:
@@ -206,7 +206,7 @@ K kindOf(TypeP t) {
 			if (t->args[0]->k == TK::Tuple && kindOf(t->args[0]) == K::T) return K::G; // a tuple is immutable: a cell of one is never observed as shared
 			if (t->args[0]->k == TK::List) {
 				K e = kindOf(t->args[0]);
-				if (e == K::LI || e == K::LF || e == K::LB || e == K::G) return K::G;
+				if (e == K::LI || e == K::LF || e == K::LB || e == K::G || e == K::LO) return K::G;
 			}
 		}
 		return K::X;
@@ -2687,7 +2687,7 @@ public:
 		for (LetStmt *l : allFields(ci)) {
 			K k = kindOf(l->sty);
 			if (bigT(l->sty)) unsup("bigint field (the VM locks such a field to int)", l->line, l->col);
-			if (!(k == K::I || k == K::F || k == K::FX || k == K::B || k == K::S || k == K::LI || k == K::LF || k == K::LB || k == K::O || k == K::LO || k == K::G || k == K::P || k == K::U || k == K::ER || k == K::FN || (k == K::RG && l->sty->k == TK::Bytes)))
+			if (!(k == K::I || k == K::F || k == K::FX || k == K::B || k == K::S || k == K::LI || k == K::LF || k == K::LB || k == K::O || k == K::LO || k == K::G || k == K::P || k == K::U || k == K::ER || k == K::FN || (k == K::RG && (l->sty->k == TK::Bytes || l->sty->k == TK::Tuple))))
 				unsup("field of type " + l->sty->str(), l->line, l->col);
 			st += "    " + cppK(k, l->sty) + " f_" + l->name.substr(5) + "{};\n";
 		}
@@ -5999,7 +5999,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 	bool simpleObj(Expr *x) { // a variable, self or a chain of fields / elements of those: evaluating it has no effect
 		if (x->type == ExprType::VAR) return true;
 		if (x->type == ExprType::GET) return simpleObj(static_cast<GetExpr *>(x)->object);
-		if (x->type == ExprType::INDEX) return simpleObj(static_cast<IndexExpr *>(x)->base) && static_cast<IndexExpr *>(x)->index->type == ExprType::NUMBER;
+		if (x->type == ExprType::INDEX) { auto *ix = static_cast<IndexExpr *>(x); return simpleObj(ix->base) && (ix->index->type == ExprType::NUMBER || (ix->index->type == ExprType::STRING && ix->base->sty && ix->base->sty->k == TK::Dict)); }
 		return false;
 	}
 	Em methodCall(MethodCallExpr *m);
@@ -6043,6 +6043,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		case K::NM: r.c = "ys::from<ys::Num>(" + v + ")"; break;
 		case K::U: if (isClassUnion(t)) unsup("a union of objects from a library call", line, col); r.c = "ys::from<" + cppT(t) + ">(" + v + ")"; break;
 		case K::T: r.c = "ys::from<" + cppT(t) + ">(" + v + ")"; break;
+		case K::SE: r.c = "ys::from<" + cppT(t) + ">(" + v + ")"; break;
 		case K::D: if (dictCell(t->args[1]) || bigT(t->args[1]) || kindOf(t->args[1]) == K::NM || kindOf(t->args[1]) == K::U) unsup("library result of type " + t->str(), line, col); r.c = "ys::from<" + cppT(t) + ">(" + v + ")"; r.ty = t; break;
 		case K::RG: r.c = v; r.ty = t; break;
 		case K::P: r.c = "ys::from_opt<" + cppT(optInner(t)) + ">(" + v + ")"; break;
@@ -6134,9 +6135,13 @@ Em Emitter::ex0(Expr *e, bool discard) {
 		if (o->mode == CopyMode::REF) unsup("reference expression", e->line, e->col);
 			Em v = ex(o->expr);
 			if (v.k == K::O || v.k == K::LO) v.c = "(ys::clone_at(" + loc(e) + "), ys::dp(" + v.c + "))";
-			else if (v.k == K::G) v.c = "ys::deep(" + v.c + ")"; // `$` copies the elements too
+			else if (v.k == K::G) { // `$` copies the elements too
+				std::function<bool(TypeP)> holdsObj = [&](TypeP t) { return t && (classOfType(t) || (t->k == TK::List && t->args.size() == 1 && holdsObj(t->args[0]))); };
+				v.c = std::string(holdsObj(v.ty) ? "(ys::clone_at(" + loc(e) + "), " : "(") + "ys::deep(" + v.c + "))";
+			}
 			else if (isList(v.k) || v.k == K::S) v.c = std::string(cppOf(v.k)) + "(" + v.c + ")";
 			else if (v.k == K::LX) v.c = cppT(v.ty) + "(" + v.c + ")";
+			else if (v.k == K::D && v.ty->args[1]->k == TK::Class) v.c = "(ys::clone_at(" + loc(e) + "), ys::dp(" + v.c + "))";
 			else if (v.k == K::D) v.c = std::string(dictCell(v.ty->args[1]) ? "ys::ddeep(" : "ys::dcopy(") + v.c + ")";
 			else if (v.k == K::SE) v.c = "ys::scopy(" + v.c + ")";
 			else if (v.k == K::TL) v.c = "ys::tl_deep(" + v.c + ")";
@@ -6457,7 +6462,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			}
 			if (g->object->sty && classOfType(g->object->sty)) {
 				K fk = kindOf(e->sty);
-				if (!(fk == K::I || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::O || fk == K::LO || fk == K::G || fk == K::P || fk == K::U || fk == K::ER || fk == K::FN || (fk == K::RG && e->sty && e->sty->k == TK::Bytes))) unsup("field of type " + (e->sty ? e->sty->str() : std::string("?")), e->line, e->col);
+				if (!(fk == K::I || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::O || fk == K::LO || fk == K::G || fk == K::P || fk == K::U || fk == K::ER || fk == K::FN || (fk == K::RG && e->sty && (e->sty->k == TK::Bytes || e->sty->k == TK::Tuple)))) unsup("field of type " + (e->sty ? e->sty->str() : std::string("?")), e->line, e->col);
 				if (narrowedOpt(g)) return Em{guardObj(g->object, 'g', g->name, g->line, g->col) + "->f_" + g->name + ".value()", fk, false, e->sty};
 				return Em{guardObj(g->object, 'g', g->name, g->line, g->col) + "->f_" + g->name, fk, false, e->sty};
 			}
@@ -6554,7 +6559,7 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 		if (it == fns.end() || !it->second.cls || !classOfType(ix->base->sty)) unsup("index method outside the file", ix->line, ix->col);
 		return bindCall(it->second, {ix->index}, ix->line, ix->col, objRef(ix->base), it->second.cpp, it->second.ret);
 	}
-	if (ix->base->sty && ix->base->sty->k == TK::Bytes) { // bytes: the VM's own indexing on the BytesObject (reads only; a store is refused where it is emitted)
+	if (ix->base->sty && (ix->base->sty->k == TK::Bytes || (ix->base->sty->k == TK::Tuple && kindOf(ix->base->sty) == K::RG))) { // (a tuple of any length too) bytes: the VM's own indexing on the BytesObject (reads only; a store is refused where it is emitted)
 		Em base = ex(ix->base);
 		if (ix->index->type == ExprType::SLICE) {
 			auto *sl = static_cast<SliceExpr *>(ix->index);
@@ -7092,10 +7097,11 @@ Em Emitter::binary(TokenType op, Em L, Em R, bool lEff, bool rEff, Expr *rexpr, 
 		if (cmp) return Em{"ys::as_b(" + call + ")", K::B};
 		return Em{call, K::RG, false, nullptr};
 	}
-	if ((lt && lt->k == TK::Bytes) || (rt && rt->k == TK::Bytes)) { // bytes: the VM's own operators (+, * by an int, ===, !==, ordering); both operands are evaluated left to right
+	auto tupRG = [&](TypeP t) { return t && t->k == TK::Tuple && kindOf(t) == K::RG; };
+	if ((lt && lt->k == TK::Bytes) || (rt && rt->k == TK::Bytes) || (tupRG(lt) && tupRG(rt))) { // bytes, or two tuples of any length: the VM's own operators (+, * by an int, ===, !==, ordering); both operands are evaluated left to right
 		bool eq = op == TokenType::STRICT_EQ || op == TokenType::STRICT_NEQ;
 		bool ord = op == TokenType::LT || op == TokenType::LTE || op == TokenType::GT || op == TokenType::GTE;
-		bool both = lt && rt && lt->k == TK::Bytes && rt->k == TK::Bytes;
+		bool both = lt && rt && ((lt->k == TK::Bytes && rt->k == TK::Bytes) || (tupRG(lt) && tupRG(rt)));
 		bool rep = op == TokenType::STAR && ((lt && lt->k == TK::Bytes && R.k == K::I && !R.big) || (rt && rt->k == TK::Bytes && L.k == K::I && !L.big));
 		if ((op == TokenType::IS_IN || op == TokenType::IS_NOT_IN) && rt && rt->k == TK::Bytes && ((L.k == K::I && !L.big) || L.k == K::FX || (lt && lt->k == TK::Bytes))) { // `x is in b`: a byte value or a sub-bytes
 			std::string a = tmp(), b2 = tmp();
@@ -8225,6 +8231,7 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 		return;
 	}
 	Em c = ex(col);
+	if (c.k == K::RG && c.ty && c.ty->k == TK::Tuple && c.ty->flex && !refLoop) c = fromV("ys::call_func(\"list\", {" + c.c + "}, " + loc(col) + ")", tList(c.ty->args[0]), f->line, f->col); // a tuple never changes: the loop runs over its list
 	std::string ii = tmp(), cc = tmp();
 	std::string cellKeep;
 	bool livePlain = false; // the list is a field the loop reads in place (the VM iterates the list __traverse__ returned, which is that field's list)
@@ -9883,12 +9890,19 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		}
 		if (mn == "values" && m->args.empty()) {
 			K rk = kindOf(m->sty);
-			if (!(rk == K::G || rk == K::LI || rk == K::LF || rk == K::LB)) unsup("dict values() of this type", m->line, m->col);
+			if (!(rk == K::G || rk == K::LI || rk == K::LF || rk == K::LB || rk == K::LO)) unsup("dict values() of this type", m->line, m->col);
 			return Em{"ys::dvalues<" + (rk == K::LB ? std::string("std::vector<ys::B8>") : cppT(m->sty)) + ">(" + recv.c + ")", rk, false, m->sty};
 		}
 		if (mn == "items" && m->args.empty()) {
 			if (kindOf(m->sty) != K::G || m->sty->args.size() != 1 || kindOf(m->sty->args[0]) != K::T) unsup("dict items() of this type", m->line, m->col);
 			return Em{"ys::ditems<" + cppT(m->sty) + ">(" + recv.c + ")", K::G, false, m->sty};
+		}
+		if ((mn == "sorted_keys" || mn == "sorted_by_value") && m->args.size() <= 1 && (vk == K::I || vk == K::F || vk == K::B || vk == K::S)) { // stable sort, then reversed when asked
+			std::string rv = "false";
+			if (m->args.size() == 1) { Em a = ex(m->args[0]); if (a.k != K::B) unsup("dict " + mn + " argument", m->line, m->col); rv = a.c; }
+			K rk = kindOf(m->sty);
+			if (mn == "sorted_keys" && (rk == K::G || rk == K::LI)) return Em{"ys::dsorted_keys<" + cppT(m->sty) + ">(" + recv.c + ", " + rv + ")", rk, false, m->sty};
+			if (mn == "sorted_by_value" && rk == K::G) return Em{"ys::dsorted_by_value<" + cppT(m->sty) + ">(" + recv.c + ", " + rv + ")", rk, false, m->sty};
 		}
 		if (mn == "clear" && m->args.empty() && isPlace(m->object) && m == discardExpr) return Em{"(ys::dclear(" + recv.c + "), 0)", K::N};
 		if (mn == "get" && (m->args.size() == 1 || m->args.size() == 2)) {
@@ -9901,13 +9915,14 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 				std::string r = tmp(), tk = tmp(), td = tmp();
 				return Em{"\001 auto &&" + r + " = " + recv.c + "; " + cppT(kt) + " " + tk + " = " + k.c + "; " + cppT(vt) + " " + td + " = " + conv(dv, vk, sk, m->line, m->col) + "; ys::dget(" + r + ", " + tk + ", " + td + "); })", vk, false, vt};
 			}
+			if (kindOf(m->sty) == K::O && vt->k == TK::Class) { std::string r = tmp(), tk = tmp(); return Em{"\001 auto &&" + r + " = " + recv.c + "; " + cppT(kt) + " " + tk + " = " + k.c + "; ys::dget(" + r + ", " + tk + ", " + cppT(vt) + "()); })", K::O, false, m->sty}; } // a missing key: the null handle
 			if (kindOf(m->sty) != K::P) unsup("dict get() result type", m->line, m->col);
 			std::string r = tmp(), tk = tmp();
 			return Em{"\001 auto &&" + r + " = " + recv.c + "; " + cppT(kt) + " " + tk + " = " + k.c + "; ys::dget(" + r + ", " + tk + "); })", K::P, false, m->sty};
 		}
 		unsup("dict method " + mn, m->line, m->col);
 	}
-	if (recv.k == K::I || recv.k == K::F || recv.k == K::B || recv.k == K::NM || recv.k == K::RG) { // a method of a number (or a range value, S21): the VM's own, on a copy (numbers are values)
+	if (recv.k == K::I || recv.k == K::F || recv.k == K::B || recv.k == K::NM || recv.k == K::RG || recv.k == K::T) { // (a tuple too: the VM's own method on a copy) a method of a number (or a range value, S21): the VM's own, on a copy (numbers are values)
 		bool mutating = m->res && !m->res->sig.empty() && m->res->sig[0] == '!';
 		if (mutating && recv.k == K::RG && recv.ty && recv.ty->k == TK::Bytes) { // an in-place method of a bytes: the VM's own, on the object of the variable
 			if (!isPlace(m->object)) unsup("in-place bytes method on a temporary", m->line, m->col);
@@ -9922,7 +9937,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			return fromV(call, m->sty, m->line, m->col);
 		}
 		if (mutating) unsup("in-place method on a number", m->line, m->col);
-		if (recv.k == K::RG && !rangeKnown(m->object)) unsup("method of a range of unknown element type", m->line, m->col);
+		if (recv.k == K::RG && !(recv.ty && recv.ty->k == TK::Tuple) && !rangeKnown(m->object)) unsup("method of a range of unknown element type", m->line, m->col);
 		std::string list;
 		for (size_t i = 0; i < m->args.size(); i++) list += (i ? ", " : "") + vOf(ex(m->args[i]), m->line, m->col);
 		std::string rv = tmp();

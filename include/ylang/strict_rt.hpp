@@ -783,9 +783,12 @@ template <class T> inline const T &cv(const T &x) { return x; }
 struct DMemo {
 	struct E { void *np; void (*rel)(void *); };
 	std::unordered_map<const void *, E> m;
+	bool objs = true; // false: copy the cells only, share the objects (`list * n`)
+	void *om = nullptr; // the object memo (ys::Memo) of this copy, made when a list of objects is met
+	void (*omdel)(void *) = nullptr;
 	DMemo() = default;
 	DMemo(const DMemo &) = delete;
-	~DMemo() { for (auto &kv : m) kv.second.rel(kv.second.np); }
+	~DMemo() { for (auto &kv : m) kv.second.rel(kv.second.np); if (om) omdel(om); }
 };
 template <class T> inline T deep(const T &x, DMemo &) { return x; }
 template <class S> inline std::vector<S> deep(const std::vector<S> &v, DMemo &m);
@@ -802,7 +805,7 @@ template <class S> inline std::vector<S> deep(const std::vector<S> &v, DMemo &m)
 template <class T> inline T deep(const T &x) { DMemo m; return deep(x, m); }
 // the VM's `*` copies the elements; `extend`, `+` and slices share them
 template <class T> inline T cellcopy(const T &x) { return x; }
-template <class T> inline ys::Cp<T> cellcopy(const ys::Cp<T> &p) { return ys::mkcell<T>(deep(*p)); }
+template <class T> inline ys::Cp<T> cellcopy(const ys::Cp<T> &p) { DMemo m; m.objs = false; return ys::mkcell<T>(deep(*p, m)); }
 template <class S> inline std::vector<S> list_rep_c(const std::vector<S> &v, I n) {
 	extern void check_rep(size_t, I);
 	check_rep(v.size(), n);
@@ -871,6 +874,7 @@ public:
 	static bool is_none(const V &v);
 	static int tag(const V &v); // 0 None, 1 int, 2 BigInt, 3 float, 4 bool, 5 string, -1 anything else
 	static V tup(const std::vector<V> &e); // a tuple value
+	template <class... Ts> static V of(const std::tuple<Ts...> &t) { std::vector<V> e; std::apply([&](const auto &...x) { (e.push_back(of(x)), ...); }, t); return tup(e); } // a native tuple as the VM's
 	static size_t tlen(const V &t);
 	static V tat(const V &t, size_t i);
 	static void push(V &list, const V &e);
@@ -1522,6 +1526,7 @@ template <class T> inline bool feq(const T &a, const T &b) { return a == b; }
 inline bool feq(const Error &a, const Error &b) { return a.type() == b.type() && a.message() == b.message() && a.code() == b.code() && a.line() == b.line() && a.col() == b.col(); }
 template <class T> inline bool feq(const op<T> &a, const op<T> &b) { return oeq(a, b); }
 inline bool feq(const Bytes &a, const Bytes &b) { return vm_streq(a.v, b.v); }
+inline bool feq(const V &a, const V &b) { return vm_streq(a, b); } // a tuple of any length held in a field
 template <class T> inline std::enable_if_t<std::is_base_of<Obj, T>::value, bool> feq(const std::vector<op<T>> &a, const std::vector<op<T>> &b) {
 	if (a.size() != b.size()) return false;
 	for (size_t i = 0; i < a.size(); i++) if (!oeq(a[i], b[i])) return false;
@@ -1558,7 +1563,15 @@ template <class T> inline op<T> dp(const op<T> &p, Memo &m) {
 	return down<T>(p->ys_clone(m));
 }
 template <class T> inline std::vector<op<T>> dp(const std::vector<op<T>> &v, Memo &m) { std::vector<op<T>> r; r.reserve(v.size()); for (auto &e : v) r.push_back(dp(e, m)); return r; }
+template <class K, class T, class H> inline OrdMap<K, op<T>, H> dp(const OrdMap<K, op<T>, H> &d, Memo &m) { OrdMap<K, op<T>, H> r; for (auto &kv : d) r[kv.first] = dp(kv.second, m); return r; } // `$d` of a dict of objects
+template <class T> inline std::string dfmt(const op<T> &p) { return p ? p->ys_lstr() : std::string("None"); } // an object inside a printed dict
 template <class X> inline X dp(const X &x) { Memo m; return dp(x, m); }
+// `$g` of a list of lists of objects: the objects are copied (one memo for the whole copy: sharing inside it is kept)
+template <class T> inline op<T> deep(const op<T> &p, DMemo &m) {
+	if (!m.objs) return p;
+	if (!m.om) { m.om = new Memo; m.omdel = [](void *q) { delete static_cast<Memo *>(q); }; }
+	return dp(p, *static_cast<Memo *>(m.om));
+}
 // a field read / method call / field store through a handle that is None (the checker's narrowing is not sound after `f(@x)`): the VM's AttributeError texts
 [[noreturn]] void raise_none_get(const char *name, int line, int col);	// "Cannot read property 'name' of None"
 [[noreturn]] void raise_none_call(const char *name, int line, int col); // "None() has no method 'name'"
@@ -1599,6 +1612,7 @@ template <class K> inline std::string fmt_set(const Set<K> &s) {
 }
 // `$s`: a copy keeps the order
 template <class K> inline Set<K> scopy(const Set<K> &s) { return s; }
+template <class K, class H> inline void read_back(const V &v, OrdSet<K, H> &dst) { V l = call_func("list", {v}, 0, 0); dst.clear(); for (size_t i = 0; i < V::len(l); i++) { K k; read_back(V::at(l, i), k); dst.insert(k); } } // a set from the library, in its order
 template <class K> inline std::vector<K> ssnap(const Set<K> &s) { return std::vector<K>(s.begin(), s.end()); }
 inline std::string skey_str(i64 k) { return std::to_string(k); }
 inline std::string skey_str(const std::string &k) { return k; }
@@ -1729,6 +1743,7 @@ inline void dpush(std::vector<i64> &v, i64 x) { v.push_back(x); }
 inline void dpush(std::vector<double> &v, double x) { v.push_back(x); }
 inline void dpush(std::vector<B8> &v, bool x) { v.push_back(x); }
 inline void dpush(std::vector<ys::Cp<std::string>> &v, const std::string &x) { v.push_back(ys::mkcell<std::string>(x)); }
+template <class T> inline void dpush(Lst<op<T>> &v, const op<T> &x) { v.push_back(x); }
 template <class L, class K, class V> inline L dkeys(const Dict<K, V> &d) { L r; r.reserve(d.size()); for (auto &kv : d) dpush(r, kv.first); return r; }
 template <class L, class K, class V> inline L dvalues(const Dict<K, V> &d) { L r; r.reserve(d.size()); for (auto &kv : d) dpush(r, kv.second); return r; }
 template <class L, class K> inline L set_to_list(const Set<K> &s) { std::vector<K> v(s.begin(), s.end()); std::sort(v.begin(), v.end()); L r; r.reserve(v.size()); for (auto &e : v) dpush(r, e); return r; } // the VM sorts (to_list of a set)
@@ -1738,6 +1753,9 @@ inline void lpush(std::vector<B8> &v, bool x) { v.push_back(x); }
 template <class T> inline void lpush(std::vector<ys::Cp<T>> &v, T x) { v.push_back(ys::mkcell<T>(std::move(x))); }
 // `list.map(f)` on a list of objects: f runs on each element in order (a snapshot of the handles)
 template <class L, class E, class F> inline L list_map(const std::vector<E> &v, const F &f) { std::vector<E> snap(v); L r; r.reserve(snap.size()); for (const E &e : snap) lpush(r, f(e)); return r; }
+// sorted_keys / sorted_by_value: stable sort by `<` (keys are int or str; values int, float, bool or str), reversed afterwards when asked (the VM's pairsOf)
+template <class L, class K, class V> inline L dsorted_keys(const Dict<K, V> &d, bool rev) { std::vector<K> v; v.reserve(d.size()); for (auto &kv : d) v.push_back(kv.first); std::stable_sort(v.begin(), v.end(), [](const K &a, const K &b) { return a < b; }); if (rev) std::reverse(v.begin(), v.end()); L r; r.reserve(v.size()); for (auto &e : v) dpush(r, e); return r; }
+template <class L, class K, class V> inline L dsorted_by_value(const Dict<K, V> &d, bool rev) { std::vector<std::pair<K, V>> v(d.begin(), d.end()); std::stable_sort(v.begin(), v.end(), [](const std::pair<K, V> &a, const std::pair<K, V> &b) { return a.second < b.second; }); if (rev) std::reverse(v.begin(), v.end()); L r; r.reserve(v.size()); for (auto &kv : v) r.push_back(ys::mkcell<typename L::value_type::element_type>(kv.first, kv.second)); return r; }
 template <class L, class K, class V> inline L ditems(const Dict<K, V> &d) { L r; r.reserve(d.size()); for (auto &kv : d) r.push_back(ys::mkcell<typename L::value_type::element_type>(kv.first, kv.second)); return r; }} // namespace ys
 namespace ys {
 // Lst is a std::vector for every helper that takes one; these generic helpers take any `const T &` and would win over the vector overloads by an exact match

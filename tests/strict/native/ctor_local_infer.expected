@@ -1,0 +1,22 @@
+warning[W0044 never-changed]: 'num' is never changed
+ --> ctor_local_infer.Y:4:37
+  |
+4 |       define function __construct__(num: int, den: int) -> object: {
+  |                                     ^^^ only read
+  = help: write `const num` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const num`
+4 ~       define function __construct__(const num: int, den: int) -> object: {
+
+warning[W0044 never-changed]: 'g' is never changed
+ --> ctor_local_infer.Y:5:14
+  |
+5 |          let g := den
+  |              ^ only read
+  = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const g`
+5 ~          let const g := den
+
+warning: ctor_local_infer.Y (2 warnings)
+2/1
+Program finished successfully in X seconds with code 0
+rc=0

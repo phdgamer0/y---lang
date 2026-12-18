@@ -1,0 +1,30 @@
+#mode=strict
+let const G : tuple[int, ...] = tuple([7, 8])
+define class H: {
+   #public:
+      define function __construct__(t: tuple[str, ...]) -> object: { let self.t : tuple[str, ...] = t }
+   #protected:
+   #private:
+}
+define function mk(n: int) -> tuple[int, ...]: {
+   let l : list[int] = []
+   for i in 0..n do: { l.append(i * i) }
+   return tuple(l)
+}
+define function first(t: tuple[int, ...]) -> int: {
+   return t[0]
+}
+define function main() -> None: {
+   let a : tuple[int, ...] = mk(4)
+   let b : tuple[int, ...] = mk(3)
+   println(a, b, G)
+   println(a + b, a < b, a === b, a !== b, first(a))
+   a = mk(2)
+   println(a, length(a))
+   let h : H = H(tuple(["x", "y"]))
+   println(h.t, h.t[1])
+   let f : tuple[float, ...] = tuple([1.5, 2.5])
+   let bs : tuple[bool, ...] = tuple([true, false])
+   println(f, bs, f[0] + 1.0)
+   println(a[5])
+}

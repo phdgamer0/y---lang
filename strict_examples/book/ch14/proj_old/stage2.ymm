@@ -39,11 +39,11 @@ define class Fraction: {
             return Fraction(self.num * other.den, self.den * other.num)
         }
 
-        define function __equals__(other: Fraction) -> int: {
+        define function __equals__(other: Fraction) -> bool: {
             return self.num === other.num and self.den === other.den
         }
 
-        define function __less__(other: Fraction) -> int: {
+        define function __less__(other: Fraction) -> bool: {
             return self.num * other.den < other.num * self.den
         }
 

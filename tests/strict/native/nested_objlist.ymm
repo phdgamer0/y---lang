@@ -1,0 +1,18 @@
+#mode=strict
+define class P: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+      define function __destruct__() -> None: { println("die", self.n) }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let g : list[list[P]] = [[P(1), P(2)], [P(3)]]
+   g[1].append(P(4))
+   println(length(g), length(g[0]), g[1][1].n)
+   for row in g do: { for p in row do: { println(p.n) } }
+   let h : list[list[P]] = []
+   h.append(g[0])
+   h[0][0].n = 9
+   println(g[0][0].n)
+}

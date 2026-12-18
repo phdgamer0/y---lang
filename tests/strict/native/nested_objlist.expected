@@ -1,0 +1,22 @@
+warning[W0044 never-changed]: 'p' is never changed
+  --> nested_objlist.Y:13:27
+   |
+13 |    for row in g do: { for p in row do: { println(p.n) } }
+   |                           ^ only read
+   = help: write `for const p in ...`
+   = suggestion: make it const: `for const`
+13 ~    for row in g do: { for const p in row do: { println(p.n) } }
+
+warning: nested_objlist.Y (1 warning)
+2 2 4
+1
+2
+3
+4
+9
+die 9
+die 2
+die 3
+die 4
+Program finished successfully in X seconds with code 0
+rc=0
