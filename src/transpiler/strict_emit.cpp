@@ -4733,7 +4733,13 @@ public:
 			FnInfo *tb = v.ty ? dunderOn(v.ty, "__to_bool__") : nullptr;
 			if (!v.ty) for (auto &kv : classes) for (FuncStmt *f : kv.second.methods) if (f->name == "__to_bool__") unsup("truth value of an object of unknown class", 0, 0);
 			if (!tb) return "((" + v.c + ") != nullptr)";
-			if (kindOf(tb->f->retSty) != K::B) unsup("__to_bool__ that does not return a bool", tb->f->line, tb->f->col);
+			K tbk = kindOf(tb->f->retSty);
+			if (tbk == K::N || ((tbk == K::I || tbk == K::F || tbk == K::S) && !bigT(tb->f->retSty))) { // LT7: any other result counts by its truth (probed: None is false, 5 is true)
+				std::string o = tmp();
+				std::string call = o + "->" + tb->cpp + "()";
+				return "\001 auto " + o + " = (" + v.c + "); " + o + " != nullptr && " + (tbk == K::N ? "((void)" + call + ", false)" : truthy(Em{call, tbk, false, tb->f->retSty})) + "; })";
+			}
+			if (tbk != K::B) unsup("__to_bool__ that does not return a bool", tb->f->line, tb->f->col);
 			std::string o = tmp();
 			return "\001 auto " + o + " = (" + v.c + "); " + o + " != nullptr && " + o + "->" + tb->cpp + "(); })";
 		}

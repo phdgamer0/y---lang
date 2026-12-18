@@ -1,0 +1,17 @@
+warning[W0044 never-changed]: 'c' is never changed
+  --> to_bool_other_result.Y:24:8
+   |
+24 |    let c : C = C()
+   |        ^ only read
+   = help: a variable that is only read can be `let const c = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const c`
+24 ~    let const c : C = C()
+
+warning: to_bool_other_result.Y (1 warning)
+hook
+f
+true false
+w
+not E
+Program finished successfully in X seconds with code 0
+rc=0
