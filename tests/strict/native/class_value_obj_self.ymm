@@ -24,5 +24,4 @@ define function main() -> None: {
    println(c, w.cls(), s.name(), w.name())
    let cs : list[class] = [w.cls(), s.cls()]
    println(cs)
-   println(Who.me())
 }

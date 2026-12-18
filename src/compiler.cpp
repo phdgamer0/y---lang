@@ -2249,6 +2249,8 @@ ValueType ByteCodeCompiler::tryExtractType(Expr *e) {
 ByteCodeCompiler::ByteCodeCompiler(Chunk *c) : chunk(c) {}
 
 int ByteCodeCompiler::resolveLocal(string name) {
+		if (name == "self")
+			usedSelf = true;
 		for (int i = (int)locals.size() - 1; i >= 0; i--)
 			if (locals[i].name == name)
 				return i;
@@ -3370,6 +3372,7 @@ void ByteCodeCompiler::emitFunction(FuncStmt *f, bool isMethod, const vector<Stm
 			f->body, nullptr, f->isCached, funcChunk, f->returnsRef);
 		funcObj->returnSpec = f->returnSpec;
 		funcObj->captureSlots = (int)caps.size();
+		funcObj->usesSelf = isMethod && subCompiler.usedSelf;
 		for (auto *retArg : f->defaultRetArgs) {
 			Chunk *retChunk = new Chunk();
 			ByteCodeCompiler subCompiler(retChunk);

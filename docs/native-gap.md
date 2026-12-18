@@ -110,7 +110,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch09/ex78 | a | done (8G) | constructor of NoSuper that does not call super().__construct__ as a statement at 21:7 |
 | ch09/ex81 | a | done (8G) | field of type None at 4:52 |
 | ch09/ex86 | a | done (8G) | static field of this type or without a type at 4:7 |
-| ch09/ex92 | a (was c) | done (8F) | the VM runs it; `-> class` is fine for the checker (only the native emitter prints it as `<error>`). VM suspect for the owner: `Who.me()` (an instance method called on the class) prints None instead of raising |
+| ch09/ex92 | a (was c) | done (8F) | the VM runs it; `-> class` is fine for the checker (only the native emitter prints it as `<error>`). `Who.me()` (an instance method called on the class) now raises (Rulings 5) |
 | ch10/bit2 | a | DONE (long tail 7) | compound assignment on an object at 16:6 |
 | ch10/bitassign | a | DONE (long tail 7) | magic method __and_equals__ at 5:7 |
 | ch10/clone1 | a | done (8H) | `is` on this type at 39:27 |

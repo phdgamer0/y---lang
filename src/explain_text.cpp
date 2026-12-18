@@ -337,6 +337,16 @@ ymm says: cannot capture 'total': no variable of that name is visible here
 How to fix:
 Declare the variable before the function, or remove the name from the capture list.
 )TXT"},
+		{"instance-method-on-class", R"TXT(A method whose body uses `self` needs an object. Called on the class (`Who.me()`) there is no object, and the VM raises TypeError.
+
+Example:
+    Who.me()
+
+ymm says: instance method 'me' of class 'Who' called on the class (no instance)
+
+How to fix:
+Call it on an object (`Who().me()`), or write it without `self` (it may use `obj`, the class) to call it on the class.
+)TXT"},
 		{"capture-name", R"TXT(A name cannot be both a parameter and a capture: the body would not know which one `a` means.
 
 Example:
