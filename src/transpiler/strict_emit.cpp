@@ -4405,6 +4405,10 @@ public:
 			if (x->type == ExprType::CALL) {
 				auto *c = static_cast<CallExpr *>(x);
 				if (!c->callee && c->res && c->res->kind == Resolved::Builtin && (c->name == "println" || c->name == "print" || c->name == "typeof")) for (auto *a : c->args) okQ.insert(a);
+			} else if (x->type == ExprType::BINARY) { // a read in an operator (`v === 1`): ERef::val(); a statement that bumps the counter may not mention v (checked below)
+				auto *b = static_cast<BinExpr *>(x);
+				if (b->left) okQ.insert(b->left);
+				if (b->right) okQ.insert(b->right);
 			}
 		});
 		visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) { if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == qn && !okQ.count(x)) bad = true; });

@@ -1,0 +1,22 @@
+warning[W0044 never-changed]: 'v' is never changed
+ --> ref_loop_eref_read.Y:4:8
+  |
+4 |   for @v in l do: { if v === 3: l.sort() println(v) }
+  |        ^ only read
+  = help: write `for @const v in ...`
+  = suggestion: make it const: `@const `
+4 ~   for @const v in l do: { if v === 3: l.sort() println(v) }
+
+warning: ref_loop_eref_read.Y (1 warning)
+[4, 2, 3]
+error[E0036 ReferenceError]: the reference is dead: the element, field, key or variable it pointed to no longer exists
+ --> ref_loop_eref_read.Y:4:50  in a()
+  |
+4 |   for @v in l do: { if v === 3: l.sort() println(v) }
+  |                                                  ^
+  = note: ReferenceError (code -3130000): a reference cannot be used
+  = called from:
+      main() at ref_loop_eref_read.Y:13:3
+
+Program crashed: error code -3130000, process exit status 1
+rc=1
