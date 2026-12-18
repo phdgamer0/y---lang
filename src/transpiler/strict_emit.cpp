@@ -4215,7 +4215,7 @@ public:
 		Sink sk{"ys::S_TYPED", l->name, l->line, l->col};
 		if (locked) sk.kind = "ys::S_LOCKED";
 		if (locked && k == K::P) unsup("inferred optional variable (the VM locks it to the type of its first value)", l->line, l->col);
-		if (!locked && l->value->type == ExprType::COMPREHENSION) { compSinkExpr = l->value; compSinkPre = "Type mismatch for '" + l->name + "': "; compSinkLine = l->line; compSinkCol = l->col; compSinkPrint = false; }
+		if (!locked && (l->value->type == ExprType::COMPREHENSION || l->value->type == ExprType::LIST)) { compSinkExpr = l->value; compSinkPre = "Type mismatch for '" + l->name + "': "; compSinkLine = l->line; compSinkCol = l->col; compSinkPrint = false; }
 		if (!locked && l->value->type == ExprType::TUPLE) { tupSinkExpr = l->value; tupSinkPre = "Type mismatch for '" + l->name + "': "; tupSinkLine = l->line; tupSinkCol = l->col; }
 		if (k == K::VC && l->spec) vecTarget = l->sty;
 		std::string v = convE(l->value, k, sk, l->sty);
@@ -5028,7 +5028,7 @@ public:
 if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && kindOf(static_cast<IndexExpr *>(rv)->base->sty) == K::G) shared = true;
 			if (shared && (allRisky || riskyResults.count(cur->f->name))) unsup("return of a string or list that is shared with a list", s->line, s->col);
 		}
-		if (r->value->type == ExprType::COMPREHENSION) { compSinkExpr = r->value; compSinkPre = "Type mismatch for the return value of '" + cur->f->name + "': "; compSinkLine = s->line; compSinkCol = s->col; compSinkPrint = false; }
+		if (r->value->type == ExprType::COMPREHENSION || r->value->type == ExprType::LIST) { compSinkExpr = r->value; compSinkPre = "Type mismatch for the return value of '" + cur->f->name + "': "; compSinkLine = s->line; compSinkCol = s->col; compSinkPrint = false; }
 		if (r->value->type == ExprType::TUPLE) { tupSinkExpr = r->value; tupSinkPre = "Type mismatch for the return value of '" + cur->f->name + "': "; tupSinkLine = s->line; tupSinkCol = s->col; }
 		if (bigT(cur->retTy)) { Em rv = ex(r->value); if (rv.k != K::I && rv.k != K::B) unsup("bigint result from this value", s->line, s->col); out += I + "return ys::to_bg(" + asIntLike(rv) + ");\n"; }
 		else emitJump('r', I, out, convE(r->value, cur->ret, sk, cur->retTy), s->line, s->col);
@@ -6478,6 +6478,18 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			if (!isList(k)) unsup("list literal of type " + e->sty->str(), e->line, e->col);
 			K ek = elemOf(k);
 		Sink sk{"ys::S_ELEM", "", e->line, e->col};
+		if (ek == K::I && !bigT(e->sty->args[0])) { // an int expression that can outgrow 64 bits: the VM keeps the BigInt in the (untyped) list; a typed `let` / `return` of it is a type mismatch
+			bool anyBig = false;
+			for (Expr *x : l->elements) if (ex(x).big && !safeInt(x)) anyBig = true;
+			if (anyBig && e == compSinkExpr && !compSinkPrint) {
+				std::string s = "ys::comp_li(std::vector<ys::I>{";
+				for (size_t i = 0; i < l->elements.size(); i++) {
+					Em v = ex(l->elements[i]);
+					s += (i ? ", " : "") + (v.big && !safeInt(l->elements[i]) ? v.c : "ys::mk(" + convE(l->elements[i], K::I, sk) + ")");
+				}
+				return Em{s + "}, " + quote(compSinkPre) + ", " + std::to_string(compSinkLine) + ", " + std::to_string(compSinkCol) + ")", k};
+			}
+		}
 		std::string s = std::string(cppOf(k)) + "{";
 		for (size_t i = 0; i < l->elements.size(); i++) {
 			if (i) s += ", ";
