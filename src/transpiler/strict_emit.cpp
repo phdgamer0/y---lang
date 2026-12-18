@@ -4545,7 +4545,68 @@ public:
 		if (ix->base->type != ExprType::VAR || ix->index->type != ExprType::NUMBER || static_cast<NumberExpr *>(ix->index)->isFloat) return "";
 		return static_cast<VarExpr *>(ix->base)->name + "[" + static_cast<NumberExpr *>(ix->index)->raw + "]";
 	}
+	// 8F: `let r = @l[i][j]` of a local list of lists (a29): the NRef of the runtime. l is built from list literals and used only as `l[i][j]` (read, store, reference), `l[i] = <list>`,
+	// println / print / length; r is read anywhere and written by `r = v`. Then the only thing that kills r is a store into the slot l[i] it was taken from.
+	void nestedAlias(LetStmt *l, OwnershipExpr *o, std::string &out) {
+		auto *ix2 = static_cast<IndexExpr *>(o->expr);
+		auto *ix1 = static_cast<IndexExpr *>(ix2->base);
+		if (ix1->base->type != ExprType::VAR || ix1->index->type == ExprType::RANGE || ix1->index->type == ExprType::SLICE || ix2->index->type == ExprType::RANGE || ix2->index->type == ExprType::SLICE || !cur || !cur->f) unsup("reference expression", l->line, l->col);
+		const std::string &ln = static_cast<VarExpr *>(ix1->base)->name, &qn = l->name;
+		VarInfo *lv = ln == "self" ? nullptr : find(ln);
+		if (!lv || lv->global || lv->boxed || lv->isAlias || lv->dyn || lv->eref || lv->capBoxed || lv->k != K::G || !lv->ty || lv->ty->k != TK::List || lv->ty->args.size() != 1 || constNames.count(ln) || constNames.count(qn) || ln == qn) unsup("reference into this list", l->line, l->col);
+		TypeP rowT = lv->ty->args[0];
+		K rk = kindOf(rowT);
+		if (!(rk == K::LI || rk == K::LF || rk == K::LB) || rowT->args.size() != 1 || bigT(rowT->args[0])) unsup("reference into this list", l->line, l->col);
+		K ek = elemOf(rk);
+		if (kindOf(l->sty) != ek || (l->sty && l->sty->k == TK::Union) || bigT(l->sty)) unsup("reference of this type", l->line, l->col);
+		bool bad = false;
+		int declL = 0, declQ = 0;
+		for (auto &p : cur->f->params) if (p.name == ln || p.name == qn) bad = true;
+		std::set<Expr *> ok;
+		auto freshRows = [](Expr *v) { if (!v || v->type != ExprType::LIST) return false; for (Expr *e : static_cast<ListExpr *>(v)->elements) if (e->type != ExprType::LIST) return false; return true; };
+		visitStmts(cur->f->body, [&](Stmt *st) {
+			if (st->type == StmtType::FUNC || st->type == StmtType::MULTI_ASSIGN) bad = true;
+			else if (st->type == StmtType::LET) {
+				auto *ls = static_cast<LetStmt *>(st);
+				if (ls->name == ln) { declL++; if (!freshRows(ls->value)) bad = true; }
+				if (ls->name == qn) declQ++;
+			} else if (st->type == StmtType::MULTI_LET) { for (auto &n : static_cast<MultiLetStmt *>(st)->names) if (n == ln || n == qn) bad = true; }
+			else if (st->type == StmtType::FOR_EACH) { for (auto &n : static_cast<ForEachStmt *>(st)->loopVars) if (n == ln || n == qn) bad = true; }
+			else if (st->type == StmtType::DELETE) { visit(static_cast<DeleteStmt *>(st)->target, [&](Expr *x) { if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == ln) bad = true; }); }
+			else if (st->type == StmtType::ASSIGN) {
+				auto *a = static_cast<AssignStmt *>(st);
+				if (a->target->type == ExprType::VAR && static_cast<VarExpr *>(a->target)->name == ln) bad = true;
+				if (a->target->type == ExprType::VAR && static_cast<VarExpr *>(a->target)->name == qn && (a->op != TokenType::ASSIGN || (a->value && a->value->type == ExprType::OWNERSHIP))) bad = true;
+				if (a->target->type == ExprType::INDEX && static_cast<IndexExpr *>(a->target)->base->type == ExprType::VAR && static_cast<VarExpr *>(static_cast<IndexExpr *>(a->target)->base)->name == ln) { // `l[i] = <list>`
+					if (a->op != TokenType::ASSIGN || static_cast<IndexExpr *>(a->target)->index->type == ExprType::RANGE || static_cast<IndexExpr *>(a->target)->index->type == ExprType::SLICE) bad = true;
+					else ok.insert(static_cast<IndexExpr *>(a->target)->base);
+				}
+			}
+		}, [&](Expr *x) {
+			if (x->type == ExprType::LAMBDA) bad = true;
+			if (x->type == ExprType::INDEX) {
+				auto *i2 = static_cast<IndexExpr *>(x);
+				if (i2->base->type == ExprType::INDEX && static_cast<IndexExpr *>(i2->base)->base->type == ExprType::VAR && static_cast<VarExpr *>(static_cast<IndexExpr *>(i2->base)->base)->name == ln) {
+					if (i2->index->type == ExprType::RANGE || i2->index->type == ExprType::SLICE || static_cast<IndexExpr *>(i2->base)->index->type == ExprType::RANGE || static_cast<IndexExpr *>(i2->base)->index->type == ExprType::SLICE) bad = true;
+					else ok.insert(static_cast<IndexExpr *>(i2->base)->base);
+				}
+			}
+			if (x->type == ExprType::CALL) { auto *c = static_cast<CallExpr *>(x); if (!c->callee && c->res && c->res->kind == Resolved::Builtin && (c->name == "println" || c->name == "print" || c->name == "length")) for (auto *a : c->args) ok.insert(a); }
+			if (x->type == ExprType::METHOD_CALL) { auto *m = static_cast<MethodCallExpr *>(x); if (m->object->type == ExprType::VAR && static_cast<VarExpr *>(m->object)->name == ln && m->method == "append" && m->args.size() == 1 && m->args[0]->type == ExprType::LIST) ok.insert(m->object); } // a new row at the end moves nothing
+			if (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->expr->type == ExprType::VAR && static_cast<VarExpr *>(static_cast<OwnershipExpr *>(x)->expr)->name == qn) bad = true;
+		});
+		visitStmts(cur->f->body, [](Stmt *) {}, [&](Expr *x) { if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == ln && !ok.count(x)) bad = true; });
+		if (bad || declL != 1 || declQ != 1) unsup("reference into a list of lists that the function changes, passes on or reassigns", l->line, l->col);
+		Em i1 = ex(ix1->index), i2e = ex(ix2->index);
+		if (i1.k != K::I || i1.big || i2e.k != K::I || i2e.big) unsup("reference index of this type", l->line, l->col);
+		VarInfo &vi = declare(qn, ek, l->spec == nullptr, l->line, l->col, nullptr);
+		vi.viaRef = l->spec == nullptr;
+		vi.eref = true;
+		vi.aliasOk = false;
+		out += ind(1) + "auto " + vi.cpp + " = ys::nref_new(" + lv->cpp + ", " + i1.c + ", " + i2e.c + ", " + loc(ix1) + ", " + loc(ix2) + ");\n";
+	}
 	void elemAlias(LetStmt *l, OwnershipExpr *o, std::string &out) {
+		if (o->expr->type == ExprType::INDEX && static_cast<IndexExpr *>(o->expr)->base->type == ExprType::INDEX) { nestedAlias(l, o, out); return; }
 		if (badRefIndex(o)) {
 			K dk = kindOf(l->sty);
 			if (!l->sty || !(dk == K::I || dk == K::F || dk == K::B || dk == K::S || dk == K::LI || dk == K::LF || dk == K::LB) || bigT(l->sty)) unsup("reference of this type", l->line, l->col);

@@ -771,6 +771,25 @@ public:
 	static Cp from_raw(CellBox<T> *b) { return Cp(b); }
 };
 template <class T> inline T &cell_ref(Cp<T> &x) { return *x; }
+// 8F: `let r = @l[i][j]` of a local list of lists: r names element j of the row that l[i] held. The row is a shared cell (Cp) that r keeps; r is dead when the slot
+// l[i] holds another cell (`l[i] = [..]`; the emitter allows no other change of l or its rows)
+template <class R> struct NRef {
+	using T = typename R::value_type;
+	const std::vector<Cp<R>> *outer;
+	size_t i;
+	Cp<R> cell;
+	size_t j;
+	bool ok() const { return i < outer->size() && (*outer)[i].id() == cell.id(); }
+	T val() const { if (!ok()) dead_ref(); return (*cell)[j]; }
+	NRef &operator=(const T &x) { if (!ok()) dead_ref(); (*cell)[j] = x; return *this; }
+};
+template <class O> inline auto nref_new(O &o, i64 i, i64 j, int l1, int c1, int l2, int c2) {
+	using R = std::decay_t<decltype(*std::declval<typename O::value_type &>())>;
+	size_t a = at_idx(i, o.size(), l1, c1);
+	Cp<R> cell = o[a];
+	size_t b = at_idx(j, cell->size(), l2, c2);
+	return NRef<R>{&o, a, cell, b};
+}
 template <class T, class U> inline bool operator==(const Cp<T> &a, const Cp<U> &b) { return a.id() == b.id(); }
 template <class T, class U> inline bool operator!=(const Cp<T> &a, const Cp<U> &b) { return a.id() != b.id(); }
 template <class T, class... A> inline Cp<T> mkcell(A &&...a) { return Cp<T>(new CellBox<T>(std::forward<A>(a)...)); }

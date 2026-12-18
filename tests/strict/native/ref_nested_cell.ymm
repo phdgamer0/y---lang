@@ -1,0 +1,36 @@
+#mode=strict
+define function a() -> None: {
+   let l : list[list[int]] = [[1, 2], [3, 4]]
+   let r : int = @l[0][1]
+   println(r, typeof(r))
+   l[1] = [9, 9, 9]
+   println(r, l)
+   r = 50
+   println(l, r + 1)
+   l[0][1] = 6
+   println(r, length(l))
+   l.append([7])
+   l[0][0] = r
+   println(l)
+   l[0] = [8, 8]
+   println(l)
+   try: { println(r) } catch ReferenceError as e do: { println(e.message) }
+}
+define function b() -> None: {
+   let f : list[list[float]] = [[1.5], [2.5, 3.5]]
+   let q : float = @f[1][1]
+   q = 0.25
+   println(f, q)
+   try: { let z1 : float = @f[5][0] } catch Error as e do: { println(e.message) }
+   try: { let z2 : float = @f[0][3] } catch Error as e do: { println(e.message) }
+   let bl : list[list[bool]] = [[true, false]]
+   let w : bool = @bl[0][1]
+   w = true
+   println(bl, w)
+   bl[0] = [false]
+   w = false
+}
+define function main() -> None: {
+   a()
+   b()
+}
