@@ -1,0 +1,1 @@
+strict-native: no: a list field assigned a list variable, field or element (the VM shares the list)

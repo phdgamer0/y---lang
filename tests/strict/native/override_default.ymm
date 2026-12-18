@@ -1,0 +1,32 @@
+#mode=strict
+define class Base: {
+   #public:
+      define function __construct__(name: str) -> object: { let self.name : str = name }
+      define function greet(greeting: str = "hello", times: int = 1) -> str: { return f"{greeting}, {self.name} x{times}" }
+      define function twice() -> str: { return self.greet() + " / " + self.greet("hey") }
+   #protected:
+   #private:
+}
+define class Polite: inherits Base: {
+   #public:
+      define function greet(greeting: str = "good day", times: int = 2) -> str: { return super().greet() + " | " + super().greet(greeting, times) }
+   #protected:
+   #private:
+}
+define class Plain: inherits Base: {
+   #public:
+      define function greet(greeting: str = "hello", times: int = 1) -> str: { return "plain " + greeting }
+   #protected:
+   #private:
+}
+define function welcome(person: Base) -> str: { return person.greet() }
+define function main() -> None: {
+   println(welcome(Base("ann")))
+   println(welcome(Polite("bob")))
+   println(welcome(Plain("cy")))
+   println(Polite("dee").twice())
+   let p : Polite = Polite("eve")
+   println(p.greet(times=5))
+   let b : Base = p
+   println(b.greet(times=7))
+}

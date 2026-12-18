@@ -1,0 +1,34 @@
+warning[W0044 never-changed]: 'old' is never changed
+  --> inc_value_clone_nested.Y:23:8
+   |
+23 |    let old : C = c++
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const old = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const old`
+23 ~    let const old : C = c++
+
+warning[W0044 never-changed]: 'o2' is never changed
+  --> inc_value_clone_nested.Y:26:8
+   |
+26 |    let o2 : C = k[0]++
+   |        ^^ only read
+   = help: a variable that is only read can be `let const o2 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const o2`
+26 ~    let const o2 : C = k[0]++
+
+warning[W0044 never-changed]: 'c2' is never changed
+  --> inc_value_clone_nested.Y:28:8
+   |
+28 |    let c2 : C = $c
+   |        ^^ only read
+   = help: a variable that is only read can be `let const c2 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const c2`
+28 ~    let const c2 : C = $c
+
+warning: inc_value_clone_nested.Y (3 warnings)
+C(1, 1, [1]) C(2, 11, [1, 2])
+C(5, 5, [5]) C(6, 15, [5, 6])
+  __clone__
+C(2, 2, [2])
+Program finished successfully in X seconds with code 0
+rc=0

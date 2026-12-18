@@ -96,19 +96,19 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch08/starlist | a | done (8B) | parameter type int \| list[int] at 1:14 |
 | ch09/ex07 | a | DONE (long tail 8A) | variable type class[Point] at 10:4 |
 | ch09/ex109 | c | DONE (long tail 8C) | S0021 access-violation: `cannot create C: its constructor is protected`; the row left the strict set (dynamic-by-purpose) |
-| ch09/ex11 | a | open | static field of this type or without a type at 4:7 |
+| ch09/ex11 | a | done (8G) | static field of this type or without a type at 4:7 |
 | ch09/ex114 | a | open | variable type tuple[Box, int] at 15:4 |
 | ch09/ex115 | a | DONE (long tail 8A) | parameter type class[Animal] at 4:1 |
 | ch09/ex132 | a | open | list method index on a list of objects at 10:15 |
-| ch09/ex33 | a | open | field of this type at 7:18 |
+| ch09/ex33 | a | done (8G) | field of this type at 7:18 |
 | ch09/ex39 | a (was c) | open | the VM runs it correctly and the checker has no override rule (`area() -> None` in Shape, `-> int` in Sq): left for the owner (a covariance rule would be new strict policy); native refuses the override |
-| ch09/ex45 | a | open | field n redeclared in a derived class at 19:10 |
+| ch09/ex45 | a | done (8G) | field n redeclared in a derived class at 19:10 |
 | ch09/ex47 | c | DONE (long tail 8C) | S0018 unknown-name: a parent class defined later in the file; the row left the strict set (dynamic-by-purpose) |
 | ch09/ex55 | a (was c) | open | the VM runs it correctly and the checker has no override rule (int `area` overridden by float): left for the owner; native refuses the override |
-| ch09/ex76 | a | open | a method whose override has another default value for a parameter at 15:62 |
-| ch09/ex78 | a | open | constructor of NoSuper that does not call super().__construct__ as a statement at 21:7 |
-| ch09/ex81 | a | open | field of type None at 4:52 |
-| ch09/ex86 | a | open | static field of this type or without a type at 4:7 |
+| ch09/ex76 | a | done (8G) | a method whose override has another default value for a parameter at 15:62 |
+| ch09/ex78 | a | done (8G) | constructor of NoSuper that does not call super().__construct__ as a statement at 21:7 |
+| ch09/ex81 | a | done (8G) | field of type None at 4:52 |
+| ch09/ex86 | a | done (8G) | static field of this type or without a type at 4:7 |
 | ch09/ex92 | a (was c) | done (8F) | the VM runs it; `-> class` is fine for the checker (only the native emitter prints it as `<error>`). VM suspect for the owner: `Who.me()` (an instance method called on the class) prints None instead of raising |
 | ch10/bit2 | a | DONE (long tail 7) | compound assignment on an object at 16:6 |
 | ch10/bitassign | a | DONE (long tail 7) | magic method __and_equals__ at 5:7 |
@@ -120,7 +120,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch10/conv1 | a | done (8E) | magic method __to_list__ at 8:7 |
 | ch10/copy1 | a | done (8B) | __copy__ outside the matched shapes: `@` of an object with a hook in a let at 22:18 |
 | ch10/copy2 | a | done (8B) | __copy__ outside the matched shapes: `@` of an object with a hook in a let at 24:18 |
-| ch10/copy5 | a | open | __copy__ outside the matched shapes: __copy__ that does not return its own class at 4:7 |
+| ch10/copy5 | a | done (8G) | __copy__ outside the matched shapes: __copy__ that does not return its own class at 4:7 |
 | ch10/del2 | a | DONE (long tail 7) | delete of this target at 8:10 |
 | ch10/disp4 | a | done (8B) | __display__ / __to_string__ that does not return a string at 4:7 |
 | ch10/dtor7 | a | open | __destruct__ outside the matched shapes: self used as a value at 7:23 |
@@ -128,7 +128,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch10/enum2 | a | open | enum member value at 17:7 |
 | ch10/enum7 | a | done (8E) | enum with a private or protected member (the VM hides it from names() / count() and refuses access) at 2:1 |
 | ch10/enum8 | a | done (8E) | enum member __mro__ at 20:17 |
-| ch10/inc4 | a | open | __copy__ outside the matched shapes: an object of this form bound by a let at 15:19 |
+| ch10/inc4 | a | done (8G) | __copy__ outside the matched shapes: an object of this form bound by a let at 15:19 |
 | ch10/inh1 | a | open | comparison derived from another method (__less__) at 37:28 |
 | ch10/insp1 | a | done (8H) | tuple literal of type tuple[Card, Card] at 17:12 |
 | ch10/insp2 | a | done (8B) | __display__ / __to_string__ that does not return a string at 10:7 |
@@ -142,9 +142,9 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch10/refl9 | a | open | method call kind at 9:71 |
 | ch10/sup2 | a | DONE (long tail 8A) | field of type class[B] at 20:13 |
 | ch10/text3 | a | open | printing a union of objects at 0:0 |
-| ch11p3/ex018 | a | open | two methods named f with the same signature in one class (the VM keeps the last) at 4:7 |
+| ch11p3/ex018 | a | done (8G) | two methods named f with the same signature in one class (the VM keeps the last) at 4:7 |
 | ch11x/reserve | b | open | VM decides from std::vector::capacity() and raises a Warning; native capacity differs |
-| ch12/k17 | a | open | constructor of Dog that does not call super().__construct__ as a statement at 12:7 |
+| ch12/k17 | a | done (8G) | constructor of Dog that does not call super().__construct__ as a statement at 12:7 |
 | ch12/t14 | a | done (8E) | a name declared twice in one scope: 'a' at 2:4 |
 | ch12/y03c | c | DONE (long tail 8C) | S0034 duplicate-overload: a class defined twice (the check ran too early to see it); the row left the strict set (dynamic-by-purpose) |
 | ch12/z05 | b | open | imports a module that is missing, not strict or named twice: the VM runs it untyped / raises ModuleNotFoundError |

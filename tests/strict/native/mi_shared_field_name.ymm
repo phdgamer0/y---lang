@@ -1,0 +1,30 @@
+#mode=strict define class Logger: {
+   #public:
+      define function __construct__(prefix: str) -> object: { let self.prefix : str = prefix }
+      define function log(m: str) -> None: { println(self.prefix + m) }
+   #protected:
+   #private:
+}
+define class Counter: {
+   #public:
+      define function __construct__() -> object: { let self.n := 0 }
+      define function inc() -> None: { self.n += 1 }
+   #protected:
+   #private:
+}
+define class Service: inherits Logger, Counter: {
+   #public:
+      define function __construct__() -> object: {
+         super().__construct__("[svc] ")
+         let self.n : int = 0
+      }
+      define function work() -> None: { self.inc()  self.log("work " + string(self.n)) }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let s : Service = Service()
+   s.work()
+   s.work()
+   println(Service.__mro__)
+}

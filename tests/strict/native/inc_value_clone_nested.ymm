@@ -1,0 +1,30 @@
+#mode=strict
+define class Inner: {
+   #public:
+      define function __construct__(v: int) -> object: { let self.v : int = v }
+   #private:
+   #protected:
+}
+define class C: {
+   #public:
+      define function __construct__(n: int) -> object: {
+         let self.n : int = n
+         let self.sub : Inner = Inner(n)
+         let self.xs : list[int] = [n]
+      }
+      define function __increment__() -> None: { self.n += 1 self.sub.v += 10 self.xs.append(self.n) }
+      define function __clone__() -> C: { println("  __clone__") return C(self.n) }
+      define function __display__() -> str: { return f"C({self.n}, {self.sub.v}, {self.xs})" }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let c : C = C(1)
+   let old : C = c++
+   println(old, c)
+   let k : list[C] = [C(5)]
+   let o2 : C = k[0]++
+   println(o2, k[0])
+   let c2 : C = $c
+   println(c2)
+}
