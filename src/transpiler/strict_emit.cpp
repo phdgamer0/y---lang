@@ -675,7 +675,7 @@ public:
 			// LT1: a plain scalar local declared again in its own (function or block) scope is a new variable of the VM (the new type may differ; the initialiser reads the old one)
 			auto isPlain = [](K x) { return x == K::I || x == K::F || x == K::B || x == K::S; };
 			const VarInfo &o = scopes.back()[n];
-			if (scopes.size() == 1 || !isPlain(o.k) || !isPlain(k) || o.boxed || o.isAlias || o.viaRef || o.eref || o.global || o.dyn || o.typedBig || bigT(o.ty) || bigT(ty) || constNames.count(n) || boxedNames.count(n))
+			if (scopes.size() == 1 || !(isPlain(o.k) || ((isList(o.k) || o.k == K::G || o.k == K::LX) && o.ty && !holdsObj(o.ty))) || !isPlain(k) || o.boxed || o.isAlias || o.viaRef || o.eref || o.global || o.dyn || o.typedBig || bigT(o.ty) || bigT(ty) || constNames.count(n) || boxedNames.count(n))
 				unsup("a name declared twice in one scope: '" + n + "'", line, col);
 		}
 		VarInfo v;
