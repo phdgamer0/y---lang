@@ -8334,6 +8334,18 @@ Em Emitter::vecMethod(MethodCallExpr *m, const Em &recv) {
 	const std::string where = loc(m);
 	const bool mut = mn == "vector_reversal" || mn == "expand" || mn == "shrink";
 	const bool one = mn == "dot" || mn == "cross" || mn == "projectOnto" || mn == "expand" || mn == "shrink";
+	if ((mn == "select" || mn == "reject" || mn == "map" || mn == "All_Of" || mn == "Any_Of" || mn == "None_Of" || mn == "One_Of") && m->args.size() == 1) { // 8H: the VM's own method with a function value (a lambda or a function; it runs in the VM's loop, in order)
+		if (!vecPure(m->object)) unsup("vector method on a receiver with a call", m->line, m->col);
+		noMixed(m->object);
+		Em f = ex(m->args[0]);
+		if (f.k != K::FN) unsup("vector method argument of this type", m->line, m->col);
+		K rk = kindOf(m->sty);
+		if (!(mn == "map" ? (rk == K::VC || rk == K::G) : (mn == "select" || mn == "reject") ? rk == K::VC : rk == K::B)) unsup("vector method " + mn + " with this result", m->line, m->col);
+		std::string r = tmp();
+		std::string call = "\001 ys::V " + r + " = (" + recv.c + ").v; ys::call_method(" + r + ", " + quote(mn) + ", {" + vOf(f, m->line, m->col) + "}, " + where + "); })";
+		if (rk == K::VC) { if (mn == "map" && vecChar(m->sty) == 'F') unsup("vector map with a float result", m->line, m->col); return Em{"ys::Vec(" + call + ")", K::VC, false, m->sty}; }
+		return fromV(call, m->sty, m->line, m->col);
+	}
 	if (!(mut || one || mn == "dimension" || mn == "magnitude" || mn == "unitVec")) unsup("vector method " + mn, m->line, m->col);
 	if (m->args.size() != (one ? 1u : 0u)) unsup("vector method with another number of arguments", m->line, m->col);
 	if (!vecPure(m->object)) unsup("vector method on a receiver with a call", m->line, m->col);
