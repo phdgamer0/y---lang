@@ -127,7 +127,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch10/enum2 | a | open | enum member value at 17:7 |
 | ch10/enum7 | a | done (8E) | enum with a private or protected member (the VM hides it from names() / count() and refuses access) at 2:1 |
 | ch10/enum8 | a | done (8E) | enum member __mro__ at 20:17 |
-| ch10/inc4 | a | open | __copy__ outside the matched shapes: an object of this form bound by a let at 15:19 |
+| ch10/inc4 | a | done (8G) | __copy__ outside the matched shapes: an object of this form bound by a let at 15:19 |
 | ch10/inh1 | a | open | comparison derived from another method (__less__) at 37:28 |
 | ch10/insp1 | a | open | tuple literal of type tuple[Card, Card] at 17:12 |
 | ch10/insp2 | a | done (8B) | __display__ / __to_string__ that does not return a string at 10:7 |
