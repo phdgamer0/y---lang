@@ -17,6 +17,6 @@ define class Pt: {
 }
 define function main(): {
    println(Who.name(), Who.one(), Who().me() is None)
-   try: { println(Who.me()) } catch TypeError as e do: { println(e.message) }
+   try: { println(Who.me()) } catch AttributeError as e do: { println(e.message) }
    println(Pt().__var_reverse_pairs__)
 }

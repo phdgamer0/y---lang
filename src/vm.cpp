@@ -4849,7 +4849,7 @@ void VM::run(Chunk &chunk) {
 									objVal.ref = borrowRef(objClass);
 
 									if (receiver.type == ValueType::CLASS && methodToCall.type == ValueType::FUNCTION && static_cast<FunctionObject *>(methodToCall.ref.get())->usesSelf)
-										throw TypeError("Instance method '" + methodName + "' of class '" + startClass->name + "' called on the class (no instance)", line, col)
+										throw AttributeError("Instance method '" + methodName + "' of class '" + startClass->name + "' called on the class (no instance)", line, col)
 											.help("call it on an object: `Cls().method()`");
 									// [receiver, args...] becomes [self, obj, args...] in place
 									stack[stack.size() - 1 - argCount] = selfVal;

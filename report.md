@@ -2121,5 +2121,5 @@ Branch `strict/lt8k` from `feature-transpiler`; notes in `docs/longtail.md` ("Lo
 ## Rulings 5 (D142)
 
 * `__var_reverse_pairs__` keeps the last field name for equal values (VM).
-* `Cls.method()` of an instance method (body names `self`) raises TypeError in the VM; strict checker: `S0039 instance-method-on-class`. Class-level methods (using `obj` only) still run on the class.
+* `Cls.method()` of an instance method (body names `self`) raises AttributeError in the VM (the class the VM already raised for `self.x` on None, see bugfix_class_structure); strict checker: `S0039 instance-method-on-class`. Class-level methods (using `obj` only) still run on the class.
 * Native library ABI stamp (`ylang_abi_stamp`, `include/ylang/abi.hpp`, `docs/library-abi.md`): ymm refuses a library built against other headers with an ImportError naming it. `liby-raylib.so` rebuilt (old one kept as `.bak-20261219`).
