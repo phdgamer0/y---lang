@@ -8267,7 +8267,7 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 			TypeP want = dt->args[f->loopVars.size() == 1 ? 0 : i];
 			if (f->varStys[i] != want && cppT(f->varStys[i]) != cppT(want)) unsup("dict loop variable type", f->line, f->col);
 			VarInfo &vi = declare(f->loopVars[i], kindOf(want), false, f->line, f->col, want);
-			if (vi.boxed) unsup("dict loop variable that is put in a list", f->line, f->col);
+			if (vi.boxed && (kindOf(want) != K::S || (cellVals && f->loopVars.size() == 2 && i == 1) || (dictRef && i == 1))) unsup("dict loop variable that is put in a list", f->line, f->col);
 			if (cellVals && f->loopVars.size() == 2 && i == 1) { // the list the dict holds (the snapshot keeps the cell)
 				out += I + "        " + cppT(want) + (dictRef ? " &" : " ") + vi.cpp + " = *" + kv + ".second;\n";
 				continue;
@@ -8278,6 +8278,7 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 				out += I + "        " + cppT(want) + " &" + vi.cpp + " = ys::dat(" + c.c + ", " + kv + ".first, " + std::to_string(f->line) + ", " + std::to_string(f->col) + ");\n";
 				continue;
 			}
+			if (vi.boxed) { out += I + "        auto " + vi.cpp + " = ys::mkc<std::string>(" + kv + (f->loopVars.size() == 1 || i == 0 ? ".first" : ".second") + ");\n"; continue; } // a string that a list element may share is a cell
 			out += I + "        " + cppT(want) + " " + vi.cpp + " = " + kv + (f->loopVars.size() == 1 || i == 0 ? ".first" : ".second") + ";\n";
 		}
 		loops.push_back({dii + " += "});
