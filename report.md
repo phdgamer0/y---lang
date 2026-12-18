@@ -2082,3 +2082,11 @@ Branch `strict/lt8f` from `feature-transpiler`; notes in `docs/longtail.md` ("Lo
 
 - Native now takes: `r = @y` / `r = @b.f` rebinding a plain scalar (a reference that dies with y's scope, or keeps the object alive; `a46`, `c02`), a reference into a list of objects that `pop` kills (`c17`) and `pop(i)` on such a list, a reference to a dict entry that is a list (`b13`, `q07`), a reference into an inner list that dies when its row is replaced (`a29`), `obj` as a class value (`ex92`), and class value calls with overloaded, variadic or default-taking constructors.
 - Strict examples: native 2,342 -> 2,349 for these 7 rows (2,368 with the rows of 8E merged), 0 verification failures. Left (c12, e02, tuples that share lists, objects in tuples): docs/longtail.md "Long tail 8F".
+
+## Long tail 8G (D136)
+
+Branch `strict/lt8g` from `feature-transpiler`; notes in `docs/longtail.md` ("Long tail 8G"), rows in `docs/native-gap.md` (`done (8G)`).
+
+- Native now takes: fields of type None, `__copy__` returning None, `c++` as a value with `__clone__`, overrides with another default (virtual default per class), constructors that skip `super().__construct__` (field presence flags, the VM's AttributeError), flat list static fields, a method defined twice (the VM's NameError), a field redeclared at the ancestor's type, `list[str]` field assignment. 11 rows.
+- Found: the VM shares the list on `o.f = x.f` (field assignment of a list variable); native copied. Now refused.
+- Left (destructor shapes, unions with objects, mixed enums, const inner cells, bigint unions, namespace imports): `docs/longtail.md` "Long tail 8G".

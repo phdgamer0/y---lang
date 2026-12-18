@@ -1,0 +1,15 @@
+true
+None
+true
+None
+error[E0031 IndexError]: pop from empty stack
+ --> field_none.Y:8:33  in pop()
+  |
+8 |          if self.top is None: { throw IndexError, "pop from empty stack" }
+  |                                 ^^^^^
+  = note: IndexError (code -3080000): an index is out of range
+  = called from:
+      main() at field_none.Y:20:5
+
+Program crashed: error code -3080000, process exit status 1
+rc=1

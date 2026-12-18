@@ -2493,7 +2493,7 @@ book/ch09/ex105.ymm	dynamic-by-purpose	no	the program touches a private member: 
 book/ch09/ex107.ymm	dynamic-by-purpose	no	the program touches a private member: 'PRIV' is private in class 'Store' (the original catches an error and prints it)
 book/ch09/ex108.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to field 'shared': found Config, expected None (the original catches an error and prints it)
 book/ch09/ex109.ymm	dynamic-by-purpose	no	the program calls a protected constructor from outside the class: cannot create 'Base': its constructor is protected (the original catches an error and prints it)
-book/ch09/ex11.ymm	strict	no	static field of this type or without a type at 4:7
+book/ch09/ex11.ymm	strict	yes	
 book/ch09/ex110.ymm	dynamic-by-purpose	no	the program touches a private member: 'balance' is private in class 'Account' (the original catches an error and prints it)
 book/ch09/ex111.ymm	strict	yes	
 book/ch09/ex113.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete c' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
@@ -2525,7 +2525,7 @@ book/ch09/ex25.ymm	strict	yes
 book/ch09/ex26.ymm	dynamic-by-purpose	no	the program touches a private member: 'record' is protected in class 'Account' (the original catches an error and prints it)
 book/ch09/ex30.ymm	dynamic-by-purpose	no	the program touches a private member: 'helper' is private in class 'Base' (the original catches an error and prints it)
 book/ch09/ex32.ymm	strict	yes	
-book/ch09/ex33.ymm	strict	no	field of this type at 7:18
+book/ch09/ex33.ymm	strict	yes	
 book/ch09/ex34.ymm	strict	yes	
 book/ch09/ex35.ymm	dynamic-by-purpose	no	the program writes a const: cannot assign to 'c': it is const (ConstError at run time) (the original catches an error and prints it)
 book/ch09/ex36.ymm	strict	yes	
@@ -2536,7 +2536,7 @@ book/ch09/ex40.ymm	strict	yes
 book/ch09/ex42.ymm	strict	yes	
 book/ch09/ex43.ymm	strict	yes	
 book/ch09/ex44.ymm	strict	yes	
-book/ch09/ex45.ymm	strict	no	field n redeclared in a derived class at 19:10
+book/ch09/ex45.ymm	strict	yes	
 book/ch09/ex47.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'Parent' is used before its definition (the original ends with E0013 NameError)
 book/ch09/ex48.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: cannot call 'Parent.__construct__': '__construct__' takes 1 argument, got more (the original ends with E0021 TooManyArgumentsError) [after a missing annotat
 book/ch09/ex49.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'v' is not defined (the original ends with E0013 NameError) [after a missing annotation the checker also reports it]
@@ -2553,15 +2553,15 @@ book/ch09/ex66.ymm	strict	yes
 book/ch09/ex67.ymm	strict	yes	
 book/ch09/ex68.ymm	strict	yes	
 book/ch09/ex75.ymm	dynamic-by-purpose	no	the program uses a member that does not exist: no parent of 'Solo' has a method 'hi' (the original ends with E0012 RuntimeError)
-book/ch09/ex76.ymm	strict	no	a method whose override has another default value for a parameter at 15:62
+book/ch09/ex76.ymm	strict	yes	
 book/ch09/ex77.ymm	strict	yes	
-book/ch09/ex78.ymm	strict	no	constructor of NoSuper that does not call super().__construct__ as a statement at 21:7
-book/ch09/ex81.ymm	strict	no	field of type None at 4:52
+book/ch09/ex78.ymm	strict	yes	
+book/ch09/ex81.ymm	strict	yes	
 book/ch09/ex82.ymm	strict	yes	
 book/ch09/ex83.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to field 'typed': found str, expected int (the original catches an error and prints it)
 book/ch09/ex84.ymm	strict	yes	
 book/ch09/ex85.ymm	strict	yes	
-book/ch09/ex86.ymm	strict	no	static field of this type or without a type at 4:7
+book/ch09/ex86.ymm	strict	yes	
 book/ch09/ex87.ymm	strict	yes	
 book/ch09/ex89.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too ('let b.color' only works inside a class body; to set a field of an existing obje)
 book/ch09/ex90.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: cannot call the constructor of 'Version': '__construct__' is missing the argument 'major' (the original catches an error and prints it)
@@ -2612,7 +2612,7 @@ book/ch10/copy1.ymm	strict	yes
 book/ch10/copy2.ymm	strict	yes	
 book/ch10/copy3.ymm	strict	yes	
 book/ch10/copy4.ymm	strict	yes	
-book/ch10/copy5.ymm	strict	no	__copy__ outside the matched shapes: __copy__ that does not return its own class at 4:7
+book/ch10/copy5.ymm	strict	yes	
 book/ch10/deep1.ymm	strict	yes	
 book/ch10/deep2.ymm	strict	yes	
 book/ch10/del1.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete p' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
@@ -2650,7 +2650,7 @@ book/ch10/hang1.ymm	skip	no	original times out (60 s)
 book/ch10/inc1.ymm	strict	yes	
 book/ch10/inc2.ymm	strict	yes	
 book/ch10/inc3.ymm	strict	yes	
-book/ch10/inc4.ymm	strict	no	`c++` as a value on a class with __clone__ (the VM copies the old value without running the hook) at 15:19
+book/ch10/inc4.ymm	strict	yes	
 book/ch10/inc5.ymm	strict	yes	
 book/ch10/inc6.ymm	strict	yes	
 book/ch10/inc7.ymm	strict	yes	
@@ -2809,7 +2809,7 @@ book/ch11p3/ex014.ymm	dynamic-by-purpose	no	the program uses an operator on the 
 book/ch11p3/ex015.ymm	dynamic-by-purpose	no	the program uses a member that does not exist: a FormatError | OverflowError | TypeError | ValueError has no field '__class_name__' (the original catches an error and prints it)
 book/ch11p3/ex016.ymm	dynamic-by-purpose	no	the program uses a member that does not exist: a ConstError | DivisionByZeroError | EmptyContainerError | IOError | IndexError | KeyError | Missing (the original catches an error and prints it)
 book/ch11p3/ex017.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to field 'x': found str, expected int (the original catches an error and prints it) [after a missing annotation the checker also reports
-book/ch11p3/ex018.ymm	strict	no	two methods named f with the same signature in one class (the VM keeps the last) at 4:7
+book/ch11p3/ex018.ymm	strict	yes	
 book/ch11p3/ex019.ymm	strict	yes	
 book/ch11p3/ex020.ymm	strict	yes	
 book/ch11p3/ex021.ymm	dynamic-by-purpose	no	the program uses a bad conversion: cannot throw a value of type int: only errors can be thrown (the original catches an error and prints it)
@@ -3075,7 +3075,7 @@ book/ch12/k13.ymm	strict	yes
 book/ch12/k14.ymm	dynamic-by-purpose	no	inconsistent return lint demo
 book/ch12/k15.ymm	skip	no	original times out (60 s)
 book/ch12/k16.ymm	skip	no	original times out (60 s)
-book/ch12/k17.ymm	strict	no	constructor of Dog that does not call super().__construct__ as a statement at 12:7
+book/ch12/k17.ymm	strict	yes	
 book/ch12/k17b.ymm	strict	yes	
 book/ch12/k18.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with nested-function-clash too (nested function 'helper' has the same name as a global function)
 book/ch12/k19.ymm	strict	yes	

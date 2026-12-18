@@ -1,0 +1,21 @@
+#mode=strict
+define class Stack: {
+   #public:
+      define function __construct__() -> object: { let self.top := None }
+      define function peek() -> None: { return self.top }
+      define function empty() -> bool: { return self.top is None }
+      define function pop() -> None: {
+         if self.top is None: { throw IndexError, "pop from empty stack" }
+         return self.top
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let s : Stack = Stack()
+   println(s.empty())
+   println(s.top)
+   println(s.top is None)
+   println(s.peek())
+   s.pop()
+}

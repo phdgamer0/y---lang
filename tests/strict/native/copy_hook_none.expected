@@ -1,0 +1,23 @@
+warning[W0044 never-changed]: 'b' is never changed
+  --> copy_hook_none.Y:11:8
+   |
+11 |    let b := a
+   |        ^ only read
+   = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const b`
+11 ~    let const b := a
+
+warning: copy_hook_none.Y (1 warning)
+  copy hook
+1
+None
+error[E0015 AttributeError]: Cannot read property 'n' of None
+  --> copy_hook_none.Y:14:13  in main()
+   |
+14 |    println(b.n)
+   |             ^
+   = note: AttributeError (code -3020000): an object has no such field or method
+   = help: if `self` is None, an instance method was called on the class (Cls.method()) instead of on an object
+
+Program crashed: error code -3020000, process exit status 1
+rc=1

@@ -1,0 +1,42 @@
+#mode=strict
+define class Reg: {
+   #public:
+      let names : list[str] = []
+      let nums : list[int] = [1, 2]
+      define function __construct__(n: int) -> object: {
+         obj.nums.append(n)
+         obj.names.append(f"r{n}")
+      }
+      define function count() -> int: { return length(obj.nums) }
+   #protected:
+   #private:
+}
+define class Sub: inherits Reg: {
+   #public:
+      let nums : list[int] = [9]
+   #protected:
+   #private:
+}
+define class Sub2: inherits Reg: {
+   #public:
+      define function total() -> int: {
+         let t : int = 0
+         for x in obj.nums do: { t += x }
+         return t
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let a : Reg = Reg(3)
+   let s : Sub = Sub(4)
+   let s2 : Sub2 = Sub2(5)
+   println(Reg.names, Sub.names, Sub2.names)
+   println(Reg.nums, Sub.nums, Sub2.nums)
+   println(a.count(), s.count(), s2.count(), s2.total())
+   a.nums.append(100)
+   println(Reg.nums, Sub2.nums, Sub.nums)
+   let copy : list[int] = Reg.nums
+   copy.append(7)
+   println(length(Reg.nums), length(copy))
+}

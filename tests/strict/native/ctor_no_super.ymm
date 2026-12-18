@@ -1,0 +1,27 @@
+#mode=strict
+define class Base: {
+   #public:
+      define function __construct__(x: int) -> object: { let self.x : int = x }
+      define function show() -> str: { return f"x={self.x}" }
+      define function bump() -> None: { self.x += 1 }
+      define function setx(v: int) -> None: { self.x = v }
+   #protected:
+   #private:
+}
+define class NoSuper: inherits Base: {
+   #public:
+      define function __construct__(y: int) -> object: { let self.y : int = y }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let n : NoSuper = NoSuper(2)
+   println(n)
+   println(n.y)
+   try: { n.bump() } catch AttributeError as e do: { println(e.message) }
+   try: { n.setx(4) println(n.show()) } catch AttributeError as e do: { println(e.message) }
+   try: { println(n.x) } catch AttributeError as e do: { println(e.message) }
+   let m : NoSuper = NoSuper(3)
+   println(n === m)
+   println(n === n)
+}
