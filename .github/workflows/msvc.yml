@@ -100,7 +100,10 @@ jobs:
             cp "$f" .
             # .expected is the VM's stdout+stderr plus its "Program finished" and rc= lines: compare without those two
             # errors compare by their header line, like scripts/transpile_check.py: cut both at the first ` -->` source pointer
-            tr -d '\r' < "../tests/strict/native/$n.expected" | grep -vE '^(Program finished|rc=)' | awk '/^ *-->/{exit} {print}' > "$n.want"
+            # compile warnings come first in .expected (the VM compiles then runs); ymm -t prints them at build time: drop them
+            tr -d '\r' < "../tests/strict/native/$n.expected" | grep -vE '^(Program finished|rc=)' > "$n.exp"
+            if grep -qE '^warning: .*\([0-9]+ warnings?\)$' "$n.exp"; then awk 'f {print} /^warning: .*\([0-9]+ warnings?\)$/ {f=1}' "$n.exp" > "$n.exp2" && mv "$n.exp2" "$n.exp"; fi
+            awk '/^ *-->/{exit} {print}' "$n.exp" > "$n.want"
             if ../build/release/ymm.exe -t "$n.ymm" -o "$n.exe" > "$n.log" 2>&1; then
               ./"$n.exe" < /dev/null > "$n.out" 2>&1 || true
               tr -d '\r' < "$n.out" | awk '/^ *-->/{exit} {print}' > "$n.got"
