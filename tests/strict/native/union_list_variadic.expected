@@ -1,0 +1,9 @@
+1 2 3
+() {:}
+0 0
+(1, "a", [2]) {:}
+3 0
+(1, 2) {"x" : "y"}
+2 1
+Program finished successfully in X seconds with code 0
+rc=0

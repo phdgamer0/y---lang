@@ -1,0 +1,35 @@
+#mode=strict
+let calls : int = 0
+
+define cached function size(const items: list[int]) -> int: {
+   calls += 1
+   return length(items)
+}
+define cached function total(const xs: list[float], const scale: float) -> int | float | None: {
+   calls += 1
+   if length(xs) === 0: { return None }
+   let s : float = 0.0
+   for x in xs do: { s += x }
+   return s * scale
+}
+define cached function ident(const x: int | bool | float | str) -> int | bool | float | str: {
+   calls += 1
+   return x
+}
+
+define function main() -> None: {
+   println(size([1, 2]), size([1, 2]))
+   let m : list[int] = [1]
+   println(size(m))
+   m.append(2)
+   println(size(m), calls)
+   println(total([1.5, 2.5], 2.0), total([1.5, 2.5], 2.0), total([1.5, 2.5], 3.0), total([], 1), calls)
+   ident(1)
+   ident(1.0)
+   ident(true)
+   ident("1")
+   println(calls)
+   ident(1)
+   ident("1")
+   println(calls)
+}

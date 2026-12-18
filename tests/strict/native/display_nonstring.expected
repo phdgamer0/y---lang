@@ -1,0 +1,15 @@
+__display__() must return a string, got int 22 11
+__display__() must return a string, got int
+__to_string__() must return a string, got None
+shown
+__inspect__() must return a string, got float
+before
+error[E0017 TypeError]: __display__() must return a string, got int
+  --> display_nonstring.Y:28:4  in main()
+   |
+28 |    println(Bad())
+   |    ^^^^^^^
+   = note: TypeError (code -3030000): a value has the wrong type for the operation
+
+Program crashed: error code -3030000, process exit status 1
+rc=1

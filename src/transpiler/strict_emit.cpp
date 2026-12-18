@@ -89,9 +89,10 @@ bool dictCell(TypeP vt) {
 	TK e = vt->args[0]->k;
 	return e == TK::Int || e == TK::Float || e == TK::Bool || e == TK::Str;
 }
-bool isScalarUnion(TypeP t) { // int, float, bool, str and None only, two or more of them (a std::variant, S17)
+bool flatListT(TypeP a) { return a && a->k == TK::List && a->args.size() == 1 && (a->args[0]->k == TK::Int || a->args[0]->k == TK::Float || a->args[0]->k == TK::Bool); } // LT8B: a list member of a union is a shared cell (ys::Cp) in the variant
+bool isScalarUnion(TypeP t) { // int, float, bool, str, flat lists and None only, two or more of them (a std::variant, S17)
 	if (!t || t->k != TK::Union || t->args.size() < 2) return false;
-	for (auto *a : t->args) if (!(a->k == TK::Int || a->k == TK::Float || a->k == TK::Bool || a->k == TK::Str || a->k == TK::None)) return false;
+	for (auto *a : t->args) if (!(a->k == TK::Int || a->k == TK::Float || a->k == TK::Bool || a->k == TK::Str || a->k == TK::None || flatListT(a))) return false;
 	return true;
 }
 bool isClassUnion(TypeP t) { // two or more user classes that are unrelated to each other, and maybe None (a std::variant of handles, S18)
@@ -106,7 +107,8 @@ bool isClassUnion(TypeP t) { // two or more user classes that are unrelated to e
 	for (size_t i = 0; i < cs.size(); i++) for (size_t j = i + 1; j < cs.size(); j++) if (classRelated(cs[i]->name, cs[j]->name)) return false;
 	return true;
 }
-bool bigT(TypeP t) { return t && t->k == TK::BigInt; }
+bool isIntBig(TypeP t) { return t && t->k == TK::Union && t->args.size() == 2 && ((t->args[0]->k == TK::Int && t->args[1]->k == TK::BigInt) || (t->args[0]->k == TK::BigInt && t->args[1]->k == TK::Int)); } // LT8B: `int | bigint` holds what a bigint holds
+bool bigT(TypeP t) { return t && (t->k == TK::BigInt || isIntBig(t)); }
 bool hasMember(TypeP t, TK k) { if (!t) return false; if (t->k == k) return true; if (t->k == TK::Union) for (auto *a : t->args) if (a->k == k) return true; return false; }
 bool isNumUnion(TypeP t) { return t && t->k == TK::Union && t->args.size() == 2 && ((t->args[0]->k == TK::Int && t->args[1]->k == TK::Float) || (t->args[0]->k == TK::Float && t->args[1]->k == TK::Int)); }
 // the scalar type T of `T | None` (int, float, bool, str, enum), else null
@@ -150,6 +152,7 @@ bool tupKey(TypeP t) { // LT7: a tuple of ints and strings as a dict key / set e
 K kindOf(TypeP t) {
 	if (!t) return K::X;
 	if (isWideUnion(t) || isFxUnion(t)) return K::RG;
+	if (isIntBig(t)) return K::I;
 	switch (t->k) {
 	case TK::Int: return K::I;
 	case TK::BigInt: return K::I; // an expression of type bigint is an int that may hold a BigInt; its PLACES (variables, parameters, results) are held as ys::I / ys::IOwn (bigT)
@@ -208,7 +211,7 @@ K kindOf(TypeP t) {
 			if (t->args[0]->k == TK::Bool) return K::LB;
 			if (t->args[0]->k == TK::Str) return K::G;
 			if (t->args[0]->k == TK::Func && kindOf(t->args[0]) == K::FN) return K::G; // a closure in a list: the element is a shared cell holding the std::function
-			if (isNumUnion(t->args[0]) || isScalarUnion(t->args[0]) || t->args[0]->k == TK::BigInt) return K::G; // an `int | float` is immutable: a cell of one is never observed as shared
+			if (isNumUnion(t->args[0]) || isScalarUnion(t->args[0]) || bigT(t->args[0])) return K::G; // an `int | float` is immutable: a cell of one is never observed as shared
 			if (t->args[0]->k == TK::Tuple && kindOf(t->args[0]) == K::T) return K::G; // a tuple is immutable: a cell of one is never observed as shared
 			if (t->args[0]->k == TK::List) {
 				K e = kindOf(t->args[0]);
@@ -251,7 +254,7 @@ std::string cppT(TypeP t) {
 		std::string r = "std::variant<";
 		for (size_t i = 0; i < t->args.size(); i++) {
 			TK a = t->args[i]->k;
-			r += (i ? ", " : "") + (a == TK::Class ? "ys::op<C_" + t->args[i]->name + ">" : std::string(a == TK::Int ? "long long" : a == TK::Float ? "double" : a == TK::Bool ? "bool" : a == TK::Str ? "std::string" : "std::monostate"));
+			r += (i ? ", " : "") + (flatListT(t->args[i]) ? "ys::Cp<" + cppT(t->args[i]) + ">" : a == TK::Class ? "ys::op<C_" + t->args[i]->name + ">" : std::string(a == TK::Int ? "long long" : a == TK::Float ? "double" : a == TK::Bool ? "bool" : a == TK::Str ? "std::string" : "std::monostate"));
 		}
 		return r + ">";
 	}
@@ -838,6 +841,12 @@ public:
 			if (e->type == ExprType::COMPREHENSION && e->sty && kindOf(e->sty) == K::G) mark(static_cast<CompExpr *>(e)->expression);
 			if (e->type == ExprType::LIST && e->sty && kindOf(e->sty) == K::G)
 				for (auto *el : static_cast<ListExpr *>(e)->elements) mark(el);
+			if (e->type == ExprType::CALL && e->res && e->res->decl) { // LT8B: a list variable passed to a variadic parameter of a union type is shared by the tuple
+				auto &ps = e->res->decl->params;
+				auto &as = static_cast<CallExpr *>(e)->args;
+				for (size_t i = 0; i < ps.size(); i++)
+					if (ps[i].isVariadic && hasMember(ps[i].sty, TK::List)) for (size_t j = i; j < as.size(); j++) if (as[j]->sty && flatListT(as[j]->sty)) mark(as[j]);
+			}
 			if (e->type == ExprType::METHOD_CALL) {
 				auto *m = static_cast<MethodCallExpr *>(e);
 				if (m->object->sty && kindOf(m->object->sty) == K::G && (m->method == "append" || m->method == "insert") && !m->args.empty()) mark(m->args.back());
@@ -899,7 +908,7 @@ public:
 			"__bit_and__", "__bit_or__", "__bit_xor__", "__bit_shl__", "__bit_shr__", "__r_plus__", "__r_minus__", "__r_times__", "__r_divide__", "__r_int_divide__", "__r_modulo__", "__r_power__",
 			"__r_bit_and__", "__r_bit_or__", "__r_bit_xor__", "__r_bit_shl__", "__r_bit_shr__", "__less__", "__greater__", "__less_eq__", "__greater_eq__", "__negative__", "__invert__", "__at__",
 "__has__", "__lacks__", "__to_bool__", "__call__", "__equals__", "__differs__", "__identical__", "__distinct__", "__plus_eq__", "__minus_eq__", "__times_eq__", "__divide_eq__", "__int_divide_eq__", "__modulo_eq__", "__power_eq__", "__increment__", "__decrement__", "__traverse__", "__put__", "__clone__", "__inspect__", "__delete__", "__ref__", "__to_int__", "__to_float__", "__count__", "__advance__",
-			"__missing__", "__not_missing__", "__and_equals__", "__or_equals__", "__xor_equals__", "__shl_equals__", "__shr_equals__", "__xor__", "__nxor__", "__nand__", "__nor__", "__r_xor__", "__r_nxor__", "__r_nand__", "__r_nor__", "__positive__"};
+			"__missing__", "__not_missing__", "__and_equals__", "__or_equals__", "__xor_equals__", "__shl_equals__", "__shr_equals__", "__xor__", "__nxor__", "__nand__", "__nor__", "__r_xor__", "__r_nxor__", "__r_nand__", "__r_nor__", "__positive__", "__equal__", "__to_list__", "__to_set__", "__to_tuple__", "__to_dict__"};
 		return ok.count(n) > 0;
 	}
 	FuncStmt *findDunder(const CInfo *c, const std::string &n) {
@@ -1292,10 +1301,11 @@ public:
 		if (method) unsup("cached method", line, col);
 		for (auto &p : ps) {
 			K k = kindOf(p.sty);
-			if (p.mode == CopyMode::REF || p.isVariadic || p.isKwargs || bigT(p.sty) || !(k == K::I || k == K::F || k == K::B || k == K::S)) unsup("cached function with a parameter of type " + (p.sty ? p.sty->str() : std::string("?")), line, col);
+			bool uk = k == K::U && isScalarUnion(p.sty) && !hasMember(p.sty, TK::List); // LT8B: a union of scalars is the key as it is (the alternative and the value); a flat list is copied into the key
+			if (p.mode == CopyMode::REF || p.isVariadic || p.isKwargs || bigT(p.sty) || !(k == K::I || k == K::F || k == K::B || k == K::S || isList(k) || uk)) unsup("cached function with a parameter of type " + (p.sty ? p.sty->str() : std::string("?")), line, col);
 		}
 		K r = kindOf(ret);
-		if (!(r == K::I || r == K::F || r == K::B || r == K::S || r == K::N)) unsup("cached function returning " + (ret ? ret->str() : std::string("?")), line, col);
+		if (!(r == K::I || r == K::F || r == K::B || r == K::S || r == K::N || (r == K::U && isScalarUnion(ret) && !hasMember(ret, TK::List)))) unsup("cached function returning " + (ret ? ret->str() : std::string("?")), line, col);
 	}
 	// the memo table type for these parameters and result, and the code that wraps an already emitted body `inner` (the text of a function that returns R)
 	std::string memoWrap(const std::vector<ParamSpec> &ps, K ret, TypeP retTy, const std::string &inner, const std::string &I, bool lam) {
@@ -1303,7 +1313,7 @@ public:
 		for (size_t i = 0; i < ps.size(); i++) {
 			K k = kindOf(ps[i].sty);
 			bool boxedP = k == K::S && (lam || boxedNames.count(ps[i].name));
-			keyT += (i ? ", " : "") + std::string(k == K::I ? "long long" : k == K::F ? "double" : k == K::B ? "bool" : "std::string");
+			keyT += (i ? ", " : "") + (isList(k) || k == K::U ? cppT(ps[i].sty) : std::string(k == K::I ? "long long" : k == K::F ? "double" : k == K::B ? "bool" : "std::string"));
 			key += (i ? ", " : "") + std::string(boxedP ? "pi_" : "v_") + ps[i].name;
 		}
 		std::string o = I + "static ys::CallMemo<" + V + (keyT.empty() ? "" : ", ") + keyT + "> _memo;\n";
@@ -2294,7 +2304,7 @@ public:
 			if (fi.ret == K::VC || fi.ret == K::TL) unsup("vector or list-tuple result", f->line, f->col);
 					fi.retTy = f->retSty;
 					if (fi.ret == K::X) unsup("method result type " + (f->retSty ? f->retSty->str() : std::string("?")), f->line, f->col);
-					if (fi.ret == K::D) unsup("method returning a dict (see functions)", f->line, f->col);
+					if (fi.ret == K::D && f->name != "__to_dict__") unsup("method returning a dict (see functions)", f->line, f->col);
 					for (auto &prev : bySig[k]) if (prev.first == ci && prev.second->name == f->name) unsup("two methods named " + f->name + " with the same signature in one class (the VM keeps the last)", f->line, f->col);
 					bySig[k].push_back({ci, f});
 				}
@@ -2416,8 +2426,9 @@ public:
 		// `@x` is an OwnershipExpr (let value, method argument) or a plain argument of a CALL whose mode is REF
 		auto hooked = [&](Expr *e) -> bool { return e->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(e)->mode == CopyMode::REF && hookedT(static_cast<OwnershipExpr *>(e)->expr->sty); };
 		auto refArgs = [&](Expr *x, std::vector<Expr *> &out) { // the `@x` arguments of a call: the operand expressions (the key of the set is the argument expression)
-			if (x->type == ExprType::CALL) { auto *c = static_cast<CallExpr *>(x); for (size_t i = 0; i < c->args.size(); i++) if (i < c->modes.size() && c->modes[i] == CopyMode::REF && hookedT(c->args[i]->sty)) out.push_back(c->args[i]); }
-			else if (x->type == ExprType::METHOD_CALL) for (Expr *a : static_cast<MethodCallExpr *>(x)->args) if (hooked(a)) out.push_back(a);
+			auto refParam = [&](size_t i) { return x->res && x->res->decl && i < x->res->decl->params.size() && x->res->decl->params[i].mode == CopyMode::REF && !x->res->decl->params[i].isVariadic && !x->res->decl->params[i].isKwargs; }; // an argument bound to an `@` parameter is bound by reference too: the hook runs (probed: p12)
+			if (x->type == ExprType::CALL) { auto *c = static_cast<CallExpr *>(x); for (size_t i = 0; i < c->args.size(); i++) if (((i < c->modes.size() && c->modes[i] == CopyMode::REF) || (refParam(i) && c->args[i]->type == ExprType::VAR)) && hookedT(c->args[i]->sty)) out.push_back(c->args[i]); }
+			else if (x->type == ExprType::METHOD_CALL) { auto &ma = static_cast<MethodCallExpr *>(x)->args; for (size_t i = 0; i < ma.size(); i++) if (hooked(ma[i]) || (refParam(i) && ma[i]->type == ExprType::VAR && hookedT(ma[i]->sty))) out.push_back(ma[i]); }
 		};
 		std::set<Expr *> okRefs;
 		auto operand = [&](Expr *c) { return c->type == ExprType::OWNERSHIP ? static_cast<OwnershipExpr *>(c)->expr : c; };
@@ -2478,9 +2489,8 @@ public:
 			case ExprType::GET: case ExprType::INDEX: hookAt[v] = 1; break;
 			case ExprType::CALL: case ExprType::METHOD_CALL: hookAt[v] = 2; break;
 			case ExprType::OWNERSHIP:
-				if (static_cast<OwnershipExpr *>(v)->mode == CopyMode::DEEP) break; // the copy is a fresh object
-				bad(std::string("`@` of an object with a hook in ") + site, v->line, v->col);
-				break;
+				break; // `$x`: the copy is a fresh object; `@x`: a reference, no hook runs (probed: copy2)
+			case ExprType::INC_DEC: if (static_cast<IncDecExpr *>(v)->isPrefix) hookAt[v] = 1; break; // `++c` is the variable itself (held: the hook runs); `c++` is the old value, made without it (probed: inc4)
 			default: bad(std::string("an object of this form bound by ") + site, v->line, v->col);
 			}
 		};
@@ -2496,8 +2506,9 @@ public:
 			for (size_t i = 0; i < args.size(); i++) {
 				Expr *a = args[i];
 				if (!a->sty || !hookMentions(a->sty)) continue;
+				if (i < d->params.size() && d->params[i].mode == CopyMode::REF && !d->params[i].isVariadic && !d->params[i].isKwargs) continue; // an `@` parameter binds the argument itself: no hook (probed: p12)
 				if (i >= d->params.size() || d->params[i].isVariadic || d->params[i].isKwargs || d->params[i].mode != CopyMode::SHALLOW) bad("an object with the hook passed to a parameter that is variadic, `@` or `$`", a->line, a->col);
-				if (modes && i < modes->size() && (*modes)[i] == CopyMode::REF) bad("`@` of an object with the hook as an argument", a->line, a->col);
+				if (modes && i < modes->size() && (*modes)[i] == CopyMode::REF) continue; // `f(@x)`: no hook runs
 				if (r->kind == Resolved::Constructor) { // rule of 2026-12-15 (VM): a fresh object passed to a constructor is bound as it is (ys::hk_fresh), a held one is copied
 					if (a->type == ExprType::OWNERSHIP) bad("a `$` argument of an object with the hook to a constructor", a->line, a->col);
 					mark(a, "a constructor argument");
@@ -2776,7 +2787,7 @@ public:
 		for (LetStmt *l : allFields(ci)) {
 			K k = kindOf(l->sty);
 			if (bigT(l->sty)) unsup("bigint field (the VM locks such a field to int)", l->line, l->col);
-			if (!(k == K::I || k == K::F || k == K::FX || k == K::B || k == K::S || k == K::LI || k == K::LF || k == K::LB || k == K::O || k == K::LO || k == K::G || k == K::P || k == K::U || k == K::ER || k == K::CL || k == K::FN || (k == K::D && dictScalar(l->sty)) || (k == K::RG && (l->sty->k == TK::Bytes || l->sty->k == TK::Tuple))))
+			if (!(k == K::I || k == K::F || k == K::FX || k == K::B || k == K::S || k == K::LI || k == K::LF || k == K::LB || k == K::O || k == K::LO || k == K::G || k == K::P || k == K::U || k == K::NM || k == K::ER || k == K::CL || k == K::FN || (k == K::D && dictScalar(l->sty)) || (k == K::RG && (l->sty->k == TK::Bytes || l->sty->k == TK::Tuple))))
 				unsup("field of type " + l->sty->str(), l->line, l->col);
 			st += "    " + cppK(k, l->sty) + " f_" + l->name.substr(5) + "{};\n";
 		}
@@ -2920,9 +2931,9 @@ public:
 			for (CInfo *x : ci.mro) if (!tos)
 				for (FuncStmt *f : x->methods) if (f->name == "__to_string__" && f->params.empty()) { tos = f; break; }
 			FuncStmt *use = disp ? disp : isErr ? nullptr : tos; // an error instance ignores __to_string__ (probed)
-			if (use && kindOf(use->retSty) != K::S) unsup("__display__ / __to_string__ that does not return a string", use->line, use->col);
 			d += "std::string " + C + "::ys_str() const {\n";
-			if (use) d += "    ys::DispGuard _dg;\n    return const_cast<" + C + " *>(this)->C_" + fns[use].cls->name + "::" + fns[use].cpp + "();\n";
+			if (use && kindOf(use->retSty) != K::S) d += "    ys::DispGuard _dg;\n    const_cast<" + C + " *>(this)->C_" + fns[use].cls->name + "::" + fns[use].cpp + "();\n    ys::raise(\"TypeError\", " + quote(use->name + "() must return a string, got " + vmTypeName(use->retSty, use->line, use->col)) + ", ys::g_disp_line, ys::g_disp_col);\n";
+			else if (use) d += "    ys::DispGuard _dg;\n    return const_cast<" + C + " *>(this)->C_" + fns[use].cls->name + "::" + fns[use].cpp + "();\n";
 			else if (isErr) d += "    return ys::fmt_err(*this, " + quote(ci.name) + ");\n";
 			else d += "    return \"<" + ci.name + " instance>\";\n";
 			d += "}\n";
@@ -2931,8 +2942,8 @@ public:
 				for (CInfo *x : ci.mro) if (!insp)
 					for (FuncStmt *f : x->methods) if (f->name == "__inspect__" && f->params.empty()) { insp = f; break; }
 				if (!insp || isErr) unsup("__inspect__ with parameters or in an error class", ci.decl ? ci.decl->line : 0, 0);
-				if (kindOf(insp->retSty) != K::S) unsup("__inspect__ that does not return a string", insp->line, insp->col);
-				d += "std::string " + C + "::ys_lstr() const {\n    ys::DispGuard _dg;\n    return const_cast<" + C + " *>(this)->C_" + fns[insp].cls->name + "::" + fns[insp].cpp + "();\n}\n";
+				if (kindOf(insp->retSty) != K::S) d += "std::string " + C + "::ys_lstr() const {\n    ys::DispGuard _dg;\n    const_cast<" + C + " *>(this)->C_" + fns[insp].cls->name + "::" + fns[insp].cpp + "();\n    ys::raise(\"TypeError\", " + quote("__inspect__() must return a string, got " + vmTypeName(insp->retSty, insp->line, insp->col)) + ", ys::g_disp_line, ys::g_disp_col);\n}\n";
+				else d += "std::string " + C + "::ys_lstr() const {\n    ys::DispGuard _dg;\n    return const_cast<" + C + " *>(this)->C_" + fns[insp].cls->name + "::" + fns[insp].cpp + "();\n}\n";
 			}
 		}
 		// `===` on objects compares the class and every field, deeply (the VM's strictEquals; probed in docs/strict-mode-log-s5.md)
@@ -3314,7 +3325,7 @@ public:
 	TypeP kwargsDict(const ParamSpec &p) { // `**kw: T` is a dict[str, T] (run-time dict, insertion order of the call's keywords)
 		if (!p.isKwargs || !p.sty || p.mode == CopyMode::REF || bigT(p.sty) || p.sty->k == TK::Enum) return nullptr;
 		K k = kindOf(p.sty);
-		if (!(k == K::I || k == K::F || k == K::B || k == K::S)) return nullptr;
+		if (!(k == K::I || k == K::F || k == K::B || k == K::S || k == K::U)) return nullptr;
 		TypeP d = tDict(tStr(), p.sty);
 		return kindOf(d) == K::D ? d : nullptr;
 	}
@@ -3326,7 +3337,7 @@ public:
 	TypeP variadicList(const ParamSpec &p) {
 		if (!p.isVariadic || !p.sty || bigT(p.sty) || p.sty->k == TK::Enum) return nullptr;
 		K k = kindOf(p.sty);
-		return (k == K::I || k == K::F || k == K::B || k == K::S) ? tList(p.sty) : nullptr;
+		return (k == K::I || k == K::F || k == K::B || k == K::S || (k == K::U && kindOf(tList(p.sty)) == K::G)) ? tList(p.sty) : nullptr; // LT8B: a union of scalars / lists: a list of shared cells
 	}
 	std::set<Expr *> varTuple; // S23: a variadic parameter that is an argument of println / print / typeof: shown as the tuple it is in the VM
 	void variadicGuard(FuncStmt *f, const std::string &name, TypeP lt) {
@@ -3367,7 +3378,7 @@ public:
 		if (k == K::N && p.sty && p.sty->k == TK::None && p.mode != CopyMode::REF && !p.isVariadic && !p.isKwargs) return "std::nullptr_t v_" + p.name; // LT2: a parameter of type None
 		if (k == K::X || k == K::N) unsup("parameter type " + (p.sty ? p.sty->str() : std::string("?")), line, col);
 		if (k == K::VC || k == K::TL) unsup("vector or list-tuple parameter", line, col);
-		if ((p.isVariadic || p.isKwargs) && k != K::I && k != K::F && k != K::B && k != K::S) unsup("variadic parameter of type " + p.sty->str(), line, col);
+		if ((p.isVariadic || p.isKwargs) && k != K::I && k != K::F && k != K::B && k != K::S && !(k == K::U && (variadicList(p) || kwargsDict(p)))) unsup("variadic parameter of type " + p.sty->str(), line, col);
 		if (p.isKwargs) {
 			TypeP dt = kwargsDict(p);
 			if (!dt) unsup("keyword-collecting parameter of type " + (p.sty ? p.sty->str() : std::string("?")), line, col);
@@ -3789,6 +3800,8 @@ public:
 				if (e.ty->k == TK::Union) { if (!hasMember(wty, TK::None)) unsup("a nullable object into a union without None", line, col); return "ys::to_un_obj<" + T + ", " + P + ">(" + e.c + ")"; }
 				return T + "(std::in_place_type<" + P + ">, " + e.c + ")";
 			}
+			if (isList(e.k)) { for (auto *m : wty->args) if (flatListT(m) && kindOf(m) == e.k) return T + "(std::in_place_type<" + altCpp(m) + ">, ys::mkc<" + cppT(m) + ">(" + e.c + "))"; } // LT8B: a list into a union with a list member: a new cell with a copy (the VM copies on let, parameter, result)
+			if (e.big && e.k == K::I && hasMember(wty, TK::Float)) return "ys::to_un_num<" + T + ">(ys::num_store(" + e.c + "))"; // a BigInt stored into a union with a float member becomes that float (probed)
 			if (e.big) unsup("bigint into a union of scalars", line, col);
 			auto in = [&](const char *ct, const std::string &v) { return T + "(std::in_place_type<" + ct + ">, " + v + ")"; };
 			if (e.k == K::I && hasMember(wty, TK::Int)) return in("long long", "(long long)(" + e.c + ")");
@@ -3841,6 +3854,13 @@ public:
 		if ((want == K::D || want == K::T || want == K::SE || want == K::FN) && (!wty || !e.ty || cppT(wty) != cppT(e.ty))) unsup("dict stored into a dict of another type", line, col);
 		return e.c;
 	}
+	// LT8B: a list into a union with a list member: a new cell holding a copy (a let, a parameter, a result copy the container), or with `share` the shared cell
+	// of a variable / element (a list literal, append: the VM puts the very object there)
+	std::string unList(Expr *x, TypeP wty, bool share) {
+		for (auto *m : wty->args)
+			if (flatListT(m) && cppT(m) == cppT(x->sty)) return cppT(wty) + "(std::in_place_type<" + altCpp(m) + ">, " + (share ? handle(x, m) : "ys::mkc<" + cppT(m) + ">(" + ex(x).c + ")") + ")";
+		unsup("list of another type into a union", x->line, x->col);
+	}
 	std::string convE(Expr *x, K want, const Sink &sk, TypeP wty = nullptr) {
 		bool negLit = x->type == ExprType::BINARY && static_cast<BinExpr *>(x)->unary && static_cast<BinExpr *>(x)->op == TokenType::MINUS && static_cast<BinExpr *>(x)->right->type == ExprType::NUMBER; // `-3`
 		NumberExpr *litN = x->type == ExprType::NUMBER ? static_cast<NumberExpr *>(x) : negLit ? static_cast<NumberExpr *>(static_cast<BinExpr *>(x)->right) : nullptr;
@@ -3857,7 +3877,7 @@ public:
 	}
 
 	// ---- S18: type tests and `as` bindings on unions of scalars and optionals
-	static std::string altCpp(TypeP a) { return a->k == TK::Class ? "ys::op<C_" + a->name + ">" : a->k == TK::Int ? "long long" : a->k == TK::Float ? "double" : a->k == TK::Bool ? "bool" : a->k == TK::Str ? "std::string" : "std::monostate"; }
+	static std::string altCpp(TypeP a) { return flatListT(a) ? "ys::Cp<" + cppT(a) + ">" : a->k == TK::Class ? "ys::op<C_" + a->name + ">" : a->k == TK::Int ? "long long" : a->k == TK::Float ? "double" : a->k == TK::Bool ? "bool" : a->k == TK::Str ? "std::string" : "std::monostate"; }
 	std::set<LetStmt *> asElide; // an `as n` of a string that is never written, in a block where its source does not change: n is a const reference, not a copy
 	static bool tagKind(K k) { return k == K::N || k == K::U || k == K::P || k == K::NM || k == K::I || k == K::F || k == K::B || k == K::S || k == K::NL; }
 	// one tag test per member that passes: `v is int` on `int | str` is one std::holds_alternative
@@ -5919,9 +5939,10 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 	void switchStmt(SwitchStmt *sw, std::string &out, int d) {
 		std::string I = ind(d);
 		Em T = ex(sw->target);
-		if (!(T.k == K::I || T.k == K::F || T.k == K::B || T.k == K::S || T.k == K::NL || T.k == K::LI || T.k == K::LF || T.k == K::LB)) unsup("switch on this type", sw->line, sw->col);
+		if (!(T.k == K::I || T.k == K::F || T.k == K::B || T.k == K::S || T.k == K::NL || (T.k == K::O && T.ty && T.ty->k == TK::Class && T.ty->name != "object") || T.k == K::LI || T.k == K::LF || T.k == K::LB)) unsup("switch on this type", sw->line, sw->col);
+		if (T.k == K::O) for (auto &kv : classes) for (FuncStmt *f : kv.second.methods) if (f->name == "__identical__") unsup("switch on an object while a class defines __identical__ (the VM calls it)", sw->line, sw->col); // LT8B: otherwise the match is the deep `===`
 		std::string t = tmp();
-		std::string ty = T.k == K::NL ? "std::nullptr_t" : (T.k == K::LI || T.k == K::LF || T.k == K::LB) ? std::string(cppOf(T.k)) : T.big ? "ys::I" : T.k == K::B ? "bool" : T.k == K::I ? "long long" : T.k == K::F ? "double" : "std::string"; // LT2: None and lists of scalars too
+		std::string ty = T.k == K::NL ? "std::nullptr_t" : T.k == K::O ? cppT(T.ty) : (T.k == K::LI || T.k == K::LF || T.k == K::LB) ? std::string(cppOf(T.k)) : T.big ? "ys::I" : T.k == K::B ? "bool" : T.k == K::I ? "long long" : T.k == K::F ? "double" : "std::string"; // LT2: None and lists of scalars too
 		// the VM re-evaluates the subject after a body that does not leave: the switch is a loop
 		out += I + "for (;;) {\n" + I + "    " + ty + " " + t + " = " + T.c + ";\n";
 		Em tv{t, T.k, T.big, T.ty};
@@ -5942,6 +5963,21 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		loops.pop_back();
 		out += I + "}\n";
 		(void)lab;
+	}
+	static std::string vmTypeName(TypeP t, int line, int col) { // the VM's typeName of the value a hook returned
+		if (t) switch (t->k) {
+			case TK::Int: return "int"; case TK::Float: return "float"; case TK::Bool: return "bool"; case TK::None: return "None";
+			case TK::List: return "list"; case TK::Dict: return "dict"; case TK::Set: return "set"; case TK::Tuple: return "tuple"; default: break;
+		}
+		unsup("__display__ / __to_string__ / __inspect__ that returns a value of this type", line, col);
+	}
+	int nonStrHookV = -1;
+	bool nonStrHook() { // some class has a __display__ / __to_string__ / __inspect__ that does not return a string: the print site is kept for the VM's TypeError
+		if (nonStrHookV < 0) {
+			nonStrHookV = 0;
+			for (auto &kv : classes) for (FuncStmt *f : kv.second.methods) if ((f->name == "__display__" || f->name == "__to_string__" || f->name == "__inspect__") && f->params.empty() && kindOf(f->retSty) != K::S) nonStrHookV = 1;
+		}
+		return nonStrHookV == 1;
 	}
 	std::string fmtAny(const Em &v, int line, int col) {
 		switch (v.k) {
@@ -5966,8 +6002,8 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			case K::TL: return "ys::V::str(" + v.c + ")";
 			case K::NM: return "ys::fmt_num(" + v.c + ")";
 			case K::U: if (isClassUnion(v.ty)) unsup("printing a union of objects", 0, 0); return "ys::fmt_un(" + v.c + ")";
-			case K::O: return "ys::fmt_o(" + v.c + ")";
-			case K::LO: return "ys::fmt_lo(" + v.c + ")";
+			case K::O: return (nonStrHook() ? "(ys::disp_at(" + std::to_string(line) + ", " + std::to_string(col) + "), ys::fmt_o(" : "ys::fmt_o(") + v.c + (nonStrHook() ? "))" : ")");
+			case K::LO: return (nonStrHook() ? "(ys::disp_at(" + std::to_string(line) + ", " + std::to_string(col) + "), ys::fmt_lo(" : "ys::fmt_lo(") + v.c + (nonStrHook() ? "))" : ")");
 			case K::NL: return "std::string(\"None\")";
 			case K::P: return "ys::fmt_opt(" + v.c + ")";
 			case K::ER: return "(" + v.c + ").str()";
@@ -6235,6 +6271,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			if (want == K::N || want == K::NL) return Em{"nullptr", K::NL};
 			if (want != K::P) return Em{"ys::unopt(" + vi->cpp + ")", want, false, e->sty};
 		}
+		if (vi->k == K::U && vi->ty && e->sty && flatListT(e->sty) && hasMember(vi->ty, TK::List)) return Em{"(*std::get<" + altCpp(e->sty) + ">(" + vi->cpp + "))", kindOf(e->sty), false, e->sty}; // LT8B: narrowed to the list member
 		if (vi->k == K::U && vi->ty && e->sty && (kindOf(e->sty) == K::I || kindOf(e->sty) == K::F || kindOf(e->sty) == K::B || kindOf(e->sty) == K::S || (kindOf(e->sty) == K::O && e->sty->k == TK::Class)) && !bigT(e->sty)) return Em{"std::get<" + altCpp(e->sty) + ">(" + vi->cpp + ")", kindOf(e->sty), false, kindOf(e->sty) == K::O ? e->sty : nullptr}; // the checker narrowed the name to one member (S18)
 		if (vi->k == K::U && vi->ty && e->sty && e->sty->k == TK::Union && kindOf(e->sty) == K::O && isClassUnion(vi->ty)) return Em{"ys::un_opt_obj<" + cppT(classOfType(e->sty)) + ">(" + vi->cpp + ")", K::O, false, e->sty}; // the union of objects narrowed to one class and None
 		if (vi->k == K::U && vi->ty && e->sty && kindOf(e->sty) == K::U && cppT(e->sty) != cppT(vi->ty)) return Em{"ys::un_narrow<" + cppT(e->sty) + ">(" + vi->cpp + ")", K::U, false, e->sty}; // the checker narrowed the name (None removed)
@@ -6603,7 +6640,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			}
 			if (g->object->sty && classOfType(g->object->sty)) {
 				K fk = kindOf(e->sty);
-				if (!(fk == K::I || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::O || fk == K::LO || fk == K::G || fk == K::P || fk == K::U || fk == K::ER || fk == K::CL || fk == K::FN || (fk == K::D && dictScalar(e->sty)) || (fk == K::RG && e->sty && (e->sty->k == TK::Bytes || e->sty->k == TK::Tuple)))) unsup("field of type " + (e->sty ? e->sty->str() : std::string("?")), e->line, e->col);
+				if (!(fk == K::I || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::O || fk == K::LO || fk == K::G || fk == K::P || fk == K::U || fk == K::NM || fk == K::ER || fk == K::CL || fk == K::FN || (fk == K::D && dictScalar(e->sty)) || (fk == K::RG && e->sty && (e->sty->k == TK::Bytes || e->sty->k == TK::Tuple)))) unsup("field of type " + (e->sty ? e->sty->str() : std::string("?")), e->line, e->col);
 				if (narrowedOpt(g)) return Em{guardObj(g->object, 'g', g->name, g->line, g->col) + "->f_" + g->name + ".value()", fk, false, e->sty};
 				return Em{guardObj(g->object, 'g', g->name, g->line, g->col) + "->f_" + g->name, fk, false, e->sty};
 			}
@@ -6655,6 +6692,7 @@ std::string Emitter::handle(Expr *x, TypeP et) {
 	}
 	if (kindOf(et) == K::U) {
 		Sink sk{"ys::S_ELEM", "", x->line, x->col};
+		if (x->sty && flatListT(x->sty)) return "ys::mkc<" + cppT(et) + ">(" + unList(x, et, true) + ")";
 		return "ys::mkc<" + cppT(et) + ">(" + conv(ex(x), K::U, sk, x->line, x->col, et) + ")";
 	}
 	if (bigT(et)) { // an element of a list[bigint]: an int or a BigInt, stored as it is
@@ -7749,6 +7787,7 @@ Em Emitter::incObj(IncDecExpr *inc, bool value) {
 	std::string st = rebind ? place + " = " + call.c + ";" : "(void)" + call.c + ";";
 	if (!value) return Em{"\001 " + st + " 0; })", K::N};
 	if (inc->isPrefix) return Em{"\001 " + st + " " + place + "; })", K::O, false, t->sty};
+	if (dunderOn(t->sty, "__clone__")) unsup("`c++` as a value on a class with __clone__ (the VM copies the old value without running the hook)", inc->line, inc->col);
 	std::string o = tmp();
 	return Em{"\001 auto " + o + " = ys::dp(" + place + "); " + st + " " + o + "; })", K::O, false, t->sty};
 }
@@ -9745,6 +9784,14 @@ Em Emitter::callExpr(CallExpr *c) {
 			if (v.k == K::F) return Em{"ys::d2i(" + v.c + ", " + where + ")", K::I, true};
 			if (v.k == K::S) return Em{"ys::as_I(ys::call_func(\"int\", {ys::V::of(" + v.c + ")}, " + where + "))", K::I, true};
 			unsup("int() of this type", c->line, c->col);
+		}
+		if ((n == "list" || n == "set" || n == "tuple" || n == "dict") && c->args.size() == 1 && !c->callee && c->sty && c->args[0]->sty && kindOf(c->args[0]->sty) == K::O && c->args[0]->sty->k == TK::Class) { // LT8B: the class's own __to_list__ / __to_set__ / __to_tuple__ / __to_dict__: its result is the value (declared as the type the checker gives the call)
+			FnInfo *th = dunderOn(c->args[0]->sty, "__to_" + n + "__");
+			if (th && th->f->params.empty() && th->f->retSty && cppT(th->f->retSty) == cppT(c->sty) && kindOf(c->sty) != K::X) {
+				Em v = ex(c->args[0]);
+				std::string o = tmp();
+				return Em{"\001 auto " + o + " = (" + v.c + "); " + o + "->" + th->cpp + "(); })", kindOf(c->sty), false, c->sty};
+			}
 		}
 		if (n == "set" && c->args.empty() && c->sty && kindOf(c->sty) == K::SE) return Em{cppT(c->sty) + "()", K::SE, false, c->sty}; // an empty set, typed by the checker
 		if (n == "list" && c->args.size() == 1 && c->args[0]->sty && classOfType(c->args[0]->sty) && c->sty && kindOf(c->sty) == K::LI && !c->callee) { // list(obj) of an object whose __traverse__ is an iterator

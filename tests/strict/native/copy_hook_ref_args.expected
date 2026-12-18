@@ -1,0 +1,44 @@
+warning[W0044 never-changed]: 'x' is never changed
+  --> copy_hook_ref_args.Y:16:22
+   |
+16 | define function show(x: Box) -> None: { println("  in show", x.items) }
+   |                      ^ only read
+   = help: write `const x` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const x`
+16 ~ define function show(const x: Box) -> None: { println("  in show", x.items) }
+
+warning[W0044 never-changed]: 'b' is never changed
+  --> copy_hook_ref_args.Y:20:8
+   |
+20 |    let b : Box = a
+   |        ^ only read
+   = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const b`
+20 ~    let const b : Box = a
+
+warning[W0044 never-changed]: 'c' is never changed
+  --> copy_hook_ref_args.Y:22:8
+   |
+22 |    let c : Box = $a
+   |        ^ only read
+   = help: a variable that is only read can be `let const c = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const c`
+22 ~    let const c : Box = $a
+
+warning: copy_hook_ref_args.Y (3 warnings)
+let b = a
+  __copy__ called
+let c = $a
+  __clone__ called
+let d = @a
+show(a)
+  __copy__ called
+  in show [1, 2]
+show(@a)
+  in show [1, 2]
+show($a)
+  __clone__ called
+  in show [1, 2]
+[1, 2] [1, 2] [1, 2]
+Program finished successfully in X seconds with code 0
+rc=0

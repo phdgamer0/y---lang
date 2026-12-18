@@ -804,6 +804,7 @@ template <class T> inline ys::Cp<T> deep(const ys::Cp<T> &p, DMemo &m) {
 	return np;
 }
 template <class S> inline std::vector<S> deep(const std::vector<S> &v, DMemo &m) { std::vector<S> r; r.reserve(v.size()); for (const S &e : v) r.push_back(deep(e, m)); return r; }
+template <class... T> inline std::variant<T...> deep(const std::variant<T...> &u, DMemo &m) { return std::visit([&](const auto &x) { return std::variant<T...>(std::in_place_type<std::decay_t<decltype(x)>>, deep(x, m)); }, u); } // a union with a list member: the list is copied (LT8B)
 template <class T> inline T deep(const T &x) { DMemo m; return deep(x, m); }
 // the VM's `*` copies the elements; `extend`, `+` and slices share them
 template <class T> inline T cellcopy(const T &x) { return x; }
@@ -1214,6 +1215,7 @@ inline V vof(const Num &n) { return n.isF ? V::f(n.f) : V::I_(clone(n.i)); }
 // a union of scalars that has no cheaper kind (`int | str`, `int | bool`, `int | float | str`, `int | str | None`): one std::variant per union type, the alternatives in the checker's
 // fixed order (None = std::monostate), so `int | str` and `str | int` are one C++ type. Every operation is the VM's (through V for the rare pairs, direct for the same-kind pairs).
 inline V vof(std::monostate) { return V::none(); }
+template <class T> inline V vof(const ys::Cp<T> &p); // (defined below; a list member of a union is a Cp)
 template <class T> inline V vof(const std::optional<T> &x) { return x ? vof(*x) : V::none(); }
 template <class... T> inline V vof(const std::variant<T...> &u) { return std::visit([](const auto &x) { return vof(x); }, u); }
 inline bool utruthy_x(std::monostate) { return false; }
@@ -1221,12 +1223,14 @@ inline bool utruthy_x(const std::string &x) { return !x.empty(); }
 inline bool utruthy_x(i64 x) { return x != 0; }
 inline bool utruthy_x(double x) { return x != 0.0; }
 inline bool utruthy_x(bool x) { return x; }
+template <class T> inline bool utruthy_x(const ys::Cp<std::vector<T>> &x) { return !x->empty(); } // LT8B: a list member of a union
 template <class... T> inline bool utruthy(const std::variant<T...> &u) { return std::visit([](const auto &x) { return utruthy_x(x); }, u); }
 inline std::string fmt_ux(std::monostate) { return "None"; }
 inline std::string fmt_ux(const std::string &x) { return x; }
 inline std::string fmt_ux(i64 x) { return std::to_string(x); }
 inline std::string fmt_ux(double x) { return fmt_f(x); }
 inline std::string fmt_ux(bool x) { return x ? "true" : "false"; }
+template <class T> inline std::string fmt_ux(const ys::Cp<std::vector<T>> &x) { return V::str(vof(*x)); }
 template <class... T> inline std::string fmt_un(const std::variant<T...> &u) { return std::visit([](const auto &x) { return fmt_ux(x); }, u); }
 bool ucmp_v(int tok, const V &a, const V &b, int line, int col); // the VM's comparison operator (a TokenType value) as a bool
 template <class T> inline V uv(const T &x) { return vof(x); }
@@ -1235,9 +1239,11 @@ template <class A, class B> inline bool ucmp(int tok, const A &a, const B &b, in
 // `==` is the truthiness of both (the VM's rule). Every other operator goes through the VM's own (ucmp).
 template <class T> struct is_var : std::false_type {};
 template <class... T> struct is_var<std::variant<T...>> : std::true_type {};
+template <class T> inline bool ueq_val(const T &a, const T &b) { return a == b; }
+template <class T> inline bool ueq_val(const ys::Cp<std::vector<T>> &a, const ys::Cp<std::vector<T>> &b) { return *a == *b; } // a list member: by value
 template <class X, class B> inline bool ueq_one(const X &x, const B &b) {
-	if constexpr (is_var<B>::value) return std::visit([&](const auto &y) { if constexpr (std::is_same_v<X, std::decay_t<decltype(y)>>) return x == y; else return false; }, b);
-	else if constexpr (std::is_same_v<X, B>) return x == b;
+	if constexpr (is_var<B>::value) return std::visit([&](const auto &y) { if constexpr (std::is_same_v<X, std::decay_t<decltype(y)>>) return ueq_val(x, y); else return false; }, b);
+	else if constexpr (std::is_same_v<X, B>) return ueq_val(x, b);
 	else return false;
 }
 template <class A, class B> inline bool ueq(const A &a, const B &b) {
@@ -1249,7 +1255,7 @@ template <class T> inline std::enable_if_t<!is_var<T>::value, bool> ut(const T &
 template <class... T> inline bool ut(const std::variant<T...> &u) { return utruthy(u); }
 template <class A, class B> inline bool utreq(const A &a, const B &b) { return ut(a) == ut(b); }
 // `===`: the same alternative and the same value (std::variant's own ==)
-template <class... T> inline bool ustrict(const std::variant<T...> &a, const std::variant<T...> &b) { return a == b; }
+template <class... T> inline bool ustrict(const std::variant<T...> &a, const std::variant<T...> &b) { return ueq(a, b); }
 // the value of a union read back from the VM's own value
 template <class... T> inline void read_back(const V &v, std::variant<T...> &dst) {
 	switch (V::tag(v)) {
@@ -1267,6 +1273,12 @@ template <class Dst, class T> inline Dst to_un(const std::optional<T> &o) { if (
 template <class Dst, class... T> inline Dst to_un(const std::variant<T...> &u) { return std::visit([](const auto &x) { return Dst(std::in_place_type<std::decay_t<decltype(x)>>, x); }, u); }
 template <class Dst, class... T> inline Dst un_narrow(const std::variant<T...> &u) { return std::visit([](const auto &x) -> Dst { using X = std::decay_t<decltype(x)>; if constexpr (std::is_constructible_v<Dst, std::in_place_type_t<X>, const X &>) return Dst(std::in_place_type<X>, x); else raise("TypeError", "internal: a narrowed union holds another kind", 0, 0); }, u); }
 template <class P, class... T> inline P un_opt_obj(const std::variant<T...> &u) { if (auto *p = std::get_if<P>(&u)) return *p; return P(); } // a union of objects narrowed to one class and None: the handle, or null
+// a number stored into a union that has a float member: a BigInt turned into a float already (num_store), a small int stays an int (or becomes the float member when there is no int member)
+template <class Dst> inline Dst to_un_num(const Num &n) {
+	if (n.isF) return Dst(std::in_place_type<double>, n.f);
+	if constexpr (std::is_constructible_v<Dst, std::in_place_type_t<long long>, long long>) return Dst(std::in_place_type<long long>, n.i.v);
+	else return Dst(std::in_place_type<double>, (double)n.i.v);
+}
 template <class Dst> inline Dst to_un_none() { return Dst(std::in_place_type<std::monostate>); }
 template <class Dst, class P, class X> inline Dst to_un_obj(const std::shared_ptr<X> &p) { return p ? Dst(std::in_place_type<P>, p) : Dst(std::in_place_type<std::monostate>); } // a nullable handle into a union of objects
 template <class T> inline V vof(const ys::Cp<T> &p) { return vof(*p); }
@@ -1298,11 +1310,14 @@ template <class T> inline T from(const V &v) { T r; read_back(v, r); return r; }
 template <class T> inline std::optional<T> from_opt(const V &v) { if (V::is_none(v)) return std::nullopt; return from<T>(v); } // `T | None` from the library
 // ---------------------------------------------------------------------------------------------------- cached functions (docs/strict-mode-log-s9.md)
 // The VM's memo table of a `cached` function: the key is the tuple of the coerced arguments, equal by type and value (a float key compares with ==, so 0.0 and -0.0 are one key, NaN never matches).
+template <class T> inline size_t khash(const T &x) { return std::hash<T>{}(x); }
+template <class T> inline size_t khash(const std::vector<T> &v) { size_t h = v.size(); for (auto &e : v) h ^= khash(e) + 0x9e3779b9 + (h << 6) + (h >> 2); return h; } // a list as a key (LT8B)
+template <class... T> inline size_t khash(const std::variant<T...> &u) { return std::visit([&](const auto &x) { return khash(x) * 31 + u.index(); }, u); } // a union as a key: the alternative counts
 template <class V, class... A> struct CallMemo {
 	struct H {
 		size_t operator()(const std::tuple<A...> &t) const {
 			size_t h = 0;
-			std::apply([&](const auto &...x) { ((h ^= std::hash<std::decay_t<decltype(x)>>{}(x) + 0x9e3779b9 + (h << 6) + (h >> 2)), ...); }, t);
+			std::apply([&](const auto &...x) { ((h ^= khash(x) + 0x9e3779b9 + (h << 6) + (h >> 2)), ...); }, t);
 			return h;
 		}
 	};
@@ -1559,6 +1574,8 @@ template <class T> inline std::enable_if_t<!std::is_base_of<Obj, T>::value, bool
 	return true;
 }
 template <class T> inline std::string fmt_o(const op<T> &p) { return p ? p->ys_str() : std::string("None"); }
+inline int g_disp_line = 0, g_disp_col = 0; // the print site of the object being shown (a __display__ / __inspect__ that returns a non-string raises there)
+inline void disp_at(int line, int col) { g_disp_line = line; g_disp_col = col; }
 template <class T> inline std::string fmt_lo(const std::vector<op<T>> &v) {
 	std::string r = "[";
 	for (size_t i = 0; i < v.size(); i++) { if (i) r += ", "; r += v[i] ? v[i]->ys_lstr() : std::string("None"); }

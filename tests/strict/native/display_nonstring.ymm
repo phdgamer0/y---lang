@@ -1,0 +1,30 @@
+#mode=strict
+define class Bad: {
+   #public:
+      define function __display__() -> int: { return 42 }
+   #private:
+   #protected:
+}
+define class BadStr: {
+   #public:
+      define function __to_string__() -> None: { }
+   #private:
+   #protected:
+}
+define class BadInsp: {
+   #public:
+      define function __display__() -> str: { return "shown" }
+      define function __inspect__() -> float: { return 1.5 }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   try: { println(Bad()) } catch TypeError as e do: { println(e.message, e.line, e.col) }
+   try: { println(f"{Bad()}") } catch TypeError as e do: { println(e.message) }
+   try: { println(string(BadStr())) } catch TypeError as e do: { println(e.message) }
+   println(BadInsp())
+   try: { println([BadInsp()]) } catch TypeError as e do: { println(e.message) }
+   println("before")
+   println(Bad())
+   println("not reached")
+}

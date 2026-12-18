@@ -1,0 +1,27 @@
+#mode=strict
+define class Pt: {
+   #public:
+      define function __construct__(x: int) -> object: { let self.x : int = x  let self.tag : list[int] = [x] }
+      define function __copy__() -> Pt: { println("copy hook") return Pt(self.x) }
+      define function __clone__() -> Pt: { println("clone hook") return Pt(self.x * 100) }
+      define function __ref__() -> Pt: { println("ref hook") return self }
+   #private:
+   #protected:
+}
+define function f(p: Pt) -> None: { p.x = -1 }
+define function g(@p: Pt) -> None: { p.x = -2 }
+define function main() -> None: {
+   let a : Pt = Pt(1)
+   let b : Pt = a
+   b.x = 2
+   println(a.x)
+   let c : Pt = $a
+   println(c.x)
+   f(a)
+   println(a.x)
+   g(a)
+   println(a.x)
+   let r : Pt = @a
+   r.x = 3
+   println(a.x)
+}

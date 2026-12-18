@@ -1,0 +1,21 @@
+warning[W0044 never-changed]: 'p' is never changed
+  --> switch_object.Y:25:8
+   |
+25 |    let p : P = P(1, "x")
+   |        ^ only read
+   = help: a variable that is only read can be `let const p = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const p`
+25 ~    let const p : P = P(1, "x")
+
+warning[W0010 switch-without-exit]: this case body never leaves the switch or changes its value, so it repeats forever
+  --> switch_object.Y:27:12
+   |
+27 |       case P(1, "y") then do: { println("y") }
+   |            ^
+   = help: a switch matches again after each body: end it with `break` or `return`, or change the variable being switched on
+
+warning: switch_object.Y (2 warnings)
+one two other
+x
+Program finished successfully in X seconds with code 0
+rc=0

@@ -2054,3 +2054,9 @@ Branch `strict/lt8c` from `feature-transpiler`; notes in `docs/longtail.md` ("Lo
 ## Long tail 8A (D130)
 
 `class[T]` values (`ys::Cls`, per-class `ys::ClassId`, factory call per subclass with the VM's TypeError for a constructor mismatch, `is`, `===`, `__super__`, printing) and five reference shapes (dict-of-objects reference loop, `[@l[0]]` copy, string element and dict entry `@` arguments, element references with pure uses). 8 rows moved: ex07, ex115, sup2, k04, b44, d08, refdict, rich2. Details and what is left: docs/longtail.md "Long tail 8A".
+## Long tail 8B (D131)
+
+Branch `strict/lt8b` from `feature-transpiler`; notes in `docs/longtail.md` ("Long tail 8B"), rows in `docs/native-gap.md` (`done (8B)`).
+
+- Native now takes: unions with flat list members (shared cell in the variant), variadic / keyword parameters of union types, hooks `__display__` / `__to_string__` / `__inspect__` with a non-string result (TypeError at the print site), a BigInt stored into a union with a float member, `int | bigint`, `cached` with list and union parameters, `switch` on an object, `__to_list__` / `__to_set__` / `__to_tuple__` / `__to_dict__`, `__copy__` with `@` arguments and parameters, fields `int | float`.
+- Strict examples: strict 2,463, native 2,306 -> 2,327 (21 rows), 0 verification failures.

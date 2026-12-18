@@ -1,0 +1,15 @@
+warning[W0044 never-changed]: 'x' is never changed
+  --> union_big_float.Y:11:8
+   |
+11 |    let x : int | float | None = big * 4
+   |        ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+11 ~    let const x : int | float | None = big * 4
+
+warning: union_big_float.Y (1 warning)
+12 1.8446744073709552e+19 None
+30.0 1.8446744073709552e+19
+1.8446744073709552e+19
+Program finished successfully in X seconds with code 0
+rc=0

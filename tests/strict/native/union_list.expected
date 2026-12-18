@@ -1,0 +1,40 @@
+warning[W0044 never-changed]: 'flag' is never changed
+ --> union_list.Y:3:22
+  |
+3 | define function pick(flag: bool) -> list[int] | None: {
+  |                      ^^^^ only read
+  = help: write `const flag` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const flag`
+3 ~ define function pick(const flag: bool) -> list[int] | None: {
+
+warning[W0044 never-changed]: 'shallow' is never changed
+  --> union_list.Y:23:8
+   |
+23 |    let shallow : list[list[int] | int] = outer
+   |        ^^^^^^^ only read
+   = help: a variable that is only read can be `let const shallow = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const shallow`
+23 ~    let const shallow : list[list[int] | int] = outer
+
+warning[W0044 never-changed]: 'deep' is never changed
+  --> union_list.Y:24:8
+   |
+24 |    let deep : list[list[int] | int] = $outer
+   |        ^^^^ only read
+   = help: a variable that is only read can be `let const deep = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const deep`
+24 ~    let const deep : list[list[int] | int] = $outer
+
+warning: union_list.Y (3 warnings)
+1
+[1]
+[1] [1, 5]
+[1, 5] [1, 7]
+None
+[4, 5]
+[1, 2] None
+[[1, 2, 99], 3] [[1, 2, 99], 3] [[1, 2], 3]
+a 1
+b [1, 2]
+Program finished successfully in X seconds with code 0
+rc=0
