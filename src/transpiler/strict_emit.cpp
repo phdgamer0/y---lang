@@ -7407,7 +7407,9 @@ Em Emitter::ex0(Expr *e, bool discard) {
 				else if (g->object->sty && classOfType(g->object->sty)) {
 					cn = classOfType(g->object->sty)->name;
 					if (!classes.count(cn)) unsup("attribute ." + g->name, e->line, e->col);
-					for (CInfo *o : classOrder) if (o != &classes[cn] && isAncestor(&classes[cn], o)) unsup(".__super__ of an instance of a class that has derived classes", e->line, e->col);
+					const bool exactCls = (g->object->type == ExprType::VAR && static_cast<VarExpr *>(g->object)->name == "self" && cur && cur->cls) // 8L: inside a method `self.__super__` is lexical (the VM: the parent of the class that wrote the method)
+						|| (g->object->type == ExprType::CALL && !static_cast<CallExpr *>(g->object)->callee && static_cast<CallExpr *>(g->object)->res && static_cast<CallExpr *>(g->object)->res->kind == Resolved::Constructor); // a fresh instance: its class is the one written
+					if (!exactCls) for (CInfo *o : classOrder) if (o != &classes[cn] && isAncestor(&classes[cn], o)) unsup(".__super__ of an instance of a class that has derived classes", e->line, e->col);
 					recvC = guardObj(g->object, 'g', g->name, g->line, g->col);
 				}
 				if (!classes.count(cn) || !classes[cn].decl || classes[cn].decl->parents.empty() || !classes.count(classes[cn].decl->parents[0])) unsup(".__super__ of this class", e->line, e->col);
@@ -11275,10 +11277,13 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 	if (m->res->kind == Resolved::ModuleFunction) {
 		return libCall(m->res->owner, m->res->name, m->args, m->sty, m->line, m->col);
 	}
-	if (m->res->kind == Resolved::StaticMethod && m->object->type == ExprType::VAR && classes.count(static_cast<VarExpr *>(m->object)->name) && fns.count(m->res->decl)) {
+	std::string staticCls; // the class a class-called method belongs to: `A.f()`, or `self.__super__.f()` (the VM's `__super__` is lexical: the parent of the class that wrote the method, so the checker's static type is the target)
+	if (m->object->type == ExprType::VAR && classes.count(static_cast<VarExpr *>(m->object)->name)) staticCls = static_cast<VarExpr *>(m->object)->name;
+	else if (m->object->type == ExprType::GET && static_cast<GetExpr *>(m->object)->name == "__super__" && m->object->sty && m->object->sty->k == TK::ClassObj && classes.count(m->object->sty->name) && cur && cur->cls) staticCls = m->object->sty->name;
+	if (m->res->kind == Resolved::StaticMethod && !staticCls.empty() && fns.count(m->res->decl)) {
 		// LT2: `Util.area(2)`: the method runs with `obj` = the named class and no instance; native: on a throw-away object of that class when the body touches neither `self` nor a method of `obj`
 		FnInfo &fi = fns[m->res->decl];
-		CInfo &ci = classes[static_cast<VarExpr *>(m->object)->name];
+		CInfo &ci = classes[staticCls];
 		bool bad = !fi.cls || fi.isCtor || m->res->decl->name == "__destruct__";
 		if (!bad && fi.f->body.size() == 1 && fi.f->body[0]->type == StmtType::RETURN && static_cast<ReturnStmt *>(fi.f->body[0])->value && static_cast<ReturnStmt *>(fi.f->body[0])->value->type == ExprType::VAR
 			&& static_cast<VarExpr *>(static_cast<ReturnStmt *>(fi.f->body[0])->value)->name == "self" && m->args.empty() && m->sty && m->sty->k == TK::Union) { // 8F: an instance method called on the class runs with self = None: `return self` gives None (probed)

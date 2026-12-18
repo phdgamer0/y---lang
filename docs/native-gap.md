@@ -140,7 +140,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch10/ops1 | a | done (8B) | field of type int \| float at 4:10 |
 | ch10/ovl2 | a | done (8L) | checker now refuses a member of an unnarrowed `object()` (S0040); row left the strict set (dynamic-by-purpose) |
 | ch10/refl1 | a | open | field of type dict[str, list[str]] at 21:36 |
-| ch10/refl9 | a | open | method call kind at 9:71 |
+| ch10/refl9 | a | done (8L) | VM: `self.__super__` inside a method is lexical (the parent of the class that wrote the method); native uses the static target |
 | ch10/sup2 | a | DONE (long tail 8A) | field of type class[B] at 20:13 |
 | ch10/text3 | a | done (8K) | printing a union of objects at 0:0 |
 | ch11p3/ex018 | a | done (8G) | two methods named f with the same signature in one class (the VM keeps the last) at 4:7 |

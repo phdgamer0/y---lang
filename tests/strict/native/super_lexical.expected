@@ -1,0 +1,5 @@
+B.hi > A.hi B.hi > A.hi
+<class 'A'> <class 'A'>
+<class 'C'> <class 'A'> ["D", "C", "B", "A"]
+Program finished successfully in X seconds with code 0
+rc=0
