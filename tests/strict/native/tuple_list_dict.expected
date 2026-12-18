@@ -1,0 +1,34 @@
+warning[W0044 never-changed]: 't' is never changed
+ --> tuple_list_dict.Y:3:8
+  |
+3 |    let t : tuple[int, list[int], dict[int, int]] = (1, [2, 3], {4: 5})
+  |        ^ only read
+  = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const t`
+3 ~    let const t : tuple[int, list[int], dict[int, int]] = (1, [2, 3], {4: 5})
+
+warning[W0044 never-changed]: 'u' is never changed
+ --> tuple_list_dict.Y:6:8
+  |
+6 |    let u : tuple[dict[str, int], list[float]] = ({"a": 1, "b": 2}, [1.5])
+  |        ^ only read
+  = help: a variable that is only read can be `let const u = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const u`
+6 ~    let const u : tuple[dict[str, int], list[float]] = ({"a": 1, "b": 2}, [1.5])
+
+warning[W0044 never-changed]: 'w' is never changed
+ --> tuple_list_dict.Y:8:8
+  |
+8 |    let w : tuple[int, list[int], dict[int, int]] = $t
+  |        ^ only read
+  = help: a variable that is only read can be `let const w = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const w`
+8 ~    let const w : tuple[int, list[int], dict[int, int]] = $t
+
+warning: tuple_list_dict.Y (3 warnings)
+(1, [2, 3], {4 : 5}) (1, [2, 3], {4 : 5}) (1, [2, 3], {4 : 5})
+1 [2, 3] {4 : 5} 3
+({"a" : 1, "b" : 2}, [1.5]) {"a" : 1, "b" : 2}
+true (1, [2, 3], {4 : 5})
+Program finished successfully in X seconds with code 0
+rc=0

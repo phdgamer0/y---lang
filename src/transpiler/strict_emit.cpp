@@ -206,6 +206,7 @@ K kindOf(TypeP t) {
 			bool lists = false, ok = true;
 			for (auto *a : t->args) {
 				if (a->k == TK::List && a->args.size() == 1 && (a->args[0]->k == TK::Int || a->args[0]->k == TK::Float || a->args[0]->k == TK::Bool)) lists = true;
+				else if (a->k == TK::Dict && a->args.size() == 2 && (a->args[0]->k == TK::Int || a->args[0]->k == TK::Str) && (a->args[1]->k == TK::Int || a->args[1]->k == TK::Float || a->args[1]->k == TK::Bool || a->args[1]->k == TK::Str)) lists = true; // 8L: a dict of scalars (a fresh one) next to a list
 				else if (!(a->k == TK::Int || a->k == TK::Float || a->k == TK::Bool || a->k == TK::Str)) ok = false;
 			}
 			if (lists && ok) return K::TL;
@@ -8744,6 +8745,8 @@ Em Emitter::tlLit(TupleExpr *t) {
 				v = it->second;
 			} else if (x->type == ExprType::LIST || (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::DEEP)) v = "ys::V::of(" + e.c + ")";
 			else unsup("list element of this form in a tuple", x->line, x->col);
+		} else if (et->k == TK::Dict && e.k == K::D && (x->type == ExprType::DICT || (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::DEEP))) { // 8L: a fresh dict of scalars in the tuple (the VM's tuple holds the dict itself; nothing else can reach it)
+			v = "ys::vof(" + e.c + ")";
 		} else {
 			if (!(e.k == K::I || e.k == K::F || e.k == K::B || e.k == K::S) || e.k != kindOf(et)) unsup("tuple element of this type", x->line, x->col);
 			v = vOf(e, x->line, x->col);

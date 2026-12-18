@@ -20,7 +20,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch01/lap5 | b | open | reads stdin (input() loop until EOFError); a test on /dev/null is pointless natively |
 | ch01/p5/j6 | a | done (8L) | `cond & exit(n)` (bool | None result) and the truth of a None-yielding call |
 | ch01/p6/x8 | a | done (8L) | a list of None (a map whose function returns nothing) is the VM list held as a V |
-| ch01/p7/b43 | a | open | variable type tuple[int, list[int], dict[int, int]] at 3:2 |
+| ch01/p7/b43 | a | done (8L) | a tuple holding a list and a fresh dict of scalars: the VM tuple (V) |
 | ch01/p7/b64 | a | done (8K) | __destruct__ outside the matched shapes: a derived class at 4:7 |
 | ch01/p7/b71 | a | done (8E) | delete of this target at 11:2 |
 | ch02/gc2 | a | done (8B) | variable type list[list[int \| list[int]]] at 3:4 |
