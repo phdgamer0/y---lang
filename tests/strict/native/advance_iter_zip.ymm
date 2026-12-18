@@ -1,0 +1,21 @@
+#mode=strict define class CountIter: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+      define function __advance__(step: int) -> int: {
+         if step >= self.n: { throw IteratorError, "done" }
+         return step
+      }
+   #private:
+   #protected:
+}
+define class C: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+      define function __traverse__() -> CountIter: { return CountIter(self.n) }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   for a, b in C(5), C(2) do: { println(a, b) }
+   for a, b in C(2), C(5) do: { println(a, b) }
+}
