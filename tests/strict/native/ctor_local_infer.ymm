@@ -1,0 +1,15 @@
+#mode=strict
+define class F: {
+   #public:
+      define function __construct__(num: int, den: int) -> object: {
+         let g := den
+         let self.num := num // g
+         let self.den := den // g
+      }
+      define function show() -> str: { return string(self.num) + "/" + string(self.den) }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   println(F(4, 2).show())
+}
