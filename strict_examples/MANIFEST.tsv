@@ -2582,7 +2582,7 @@ book/ch10/bitassign.ymm	strict	yes
 book/ch10/bound1.ymm	failed	no	checker: error[S0027 no-signature]: the reflection value '__plus__' has no static type (its length or its value types depend on run-time values)
 book/ch10/bound2.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: a call through a function value takes plain positional arguments (the original catches an error and prints it)
 book/ch10/call1.ymm	strict	yes	
-book/ch10/clone1.ymm	strict	no	`is` on this type at 39:27
+book/ch10/clone1.ymm	strict	yes	
 book/ch10/clone2.ymm	strict	yes	
 book/ch10/cmp1.ymm	strict	yes	
 book/ch10/cmp2.ymm	strict	yes	
