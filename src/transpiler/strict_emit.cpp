@@ -3873,7 +3873,7 @@ public:
 		return false;
 	}
 	// S22: the checker types a range's elements from its bounds (`range[int]` / `range[float]`); a declared `range` (no element type) is still refused where its elements matter
-	bool rangeKnown(Expr *e) { return (e->sty && (e->sty->k == TK::Class || e->sty->k == TK::Bytes)) || (e->sty && e->sty->k == TK::Range && !e->sty->args.empty()) || intRangeExpr(e); }
+	bool rangeKnown(Expr *e) { if (e->type == ExprType::METHOD_CALL && (static_cast<MethodCallExpr *>(e)->method == "reverse" || static_cast<MethodCallExpr *>(e)->method == "copy") && rangeKnown(static_cast<MethodCallExpr *>(e)->object)) return true; /* 8L: a reversed range keeps its bounds' type */ return (e->sty && (e->sty->k == TK::Class || e->sty->k == TK::Bytes)) || (e->sty && e->sty->k == TK::Range && !e->sty->args.empty()) || intRangeExpr(e); }
 	// S24: the copy of a plain function whose parameters in `mask` are reference parameters (for the call sites that write `@` there)
 	std::map<std::pair<const FuncStmt *, unsigned>, FuncStmt *> variantF;
 	std::vector<FuncStmt *> pendingVariants;

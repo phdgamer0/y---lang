@@ -187,7 +187,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | A/float_formatting | a | done (8L) | float.clamp with an int bound, printed at once: the VM method, its result formatted by the VM |
 | A/linked_list | a | open | argument of this type for a library call at 103:12 |
 | A/magic_methods_containers | a | done (8L) | `list(songs)` of a variadic, `Cls(*list)` into a variadic constructor, `list(obj)` of a __traverse__ that returns a list |
-| A/ranges_and_vectors | a | open | range of unknown element type passed to list() at 16:22 |
+| A/ranges_and_vectors | a | done (8L) | list() of a reversed range (the bounds' type is kept) |
 | A/references_and_copies | a | DONE (long tail 8D) | a `$` parameter that holds objects or shared cells (the VM copies the argument, with its __clone__ hook) at 14:1 |
 | A/state_machine | a | open | dict held in a global variable (a function could change it while a caller reads it) at 20:1 |
 | A/tuples_and_sets | a | done (8E) | variable type dict[tuple[int, int], str] at 18:4 |
