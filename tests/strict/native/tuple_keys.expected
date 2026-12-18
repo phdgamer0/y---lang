@@ -1,0 +1,26 @@
+warning[W0044 never-changed]: 'k' is never changed
+  --> tuple_keys.Y:10:8
+   |
+10 |    for k in grid.keys() do: { println(k) }
+   |        ^ only read
+   = help: write `for const k in ...`
+   = suggestion: make it const: `for const`
+10 ~    for const k in grid.keys() do: { println(k) }
+
+warning: tuple_keys.Y (1 warning)
+{(0, 0) : "start", (2, 1) : "door", (5, 5) : "end"}
+door 3 true true
+{(2, 1) : "door", (5, 5) : "end"}
+(2, 1)
+(5, 5)
+{("a", 1) : 10, ("b", 2) : 20} 10
+3 true false
+error[E0032 KeyError]: Key not found: (7, 7)
+  --> tuple_keys.Y:17:16  in main()
+   |
+17 |    println(grid[(7, 7)])
+   |                ^
+   = note: KeyError (code -3090000): a key is not in the dictionary
+
+Program crashed: error code -3090000, process exit status 1
+rc=1

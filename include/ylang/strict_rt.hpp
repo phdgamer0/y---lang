@@ -1609,6 +1609,9 @@ inline std::size_t dh_elem(const B8 &x) { return (bool)x ? 1 : 0; }
 template <class T> struct DH<std::vector<T>> {
 	std::size_t operator()(const std::vector<T> &v) const { std::size_t h = v.size() + 0x9e3779b9; for (auto &e : v) h = h * 1000003u ^ dh_elem(e); return h; }
 };
+template <class... T> struct DH<std::tuple<T...>> { // a tuple of ints / strings as a key
+	std::size_t operator()(const std::tuple<T...> &t) const { std::size_t h = sizeof...(T) + 0x9e3779b9; std::apply([&](const T &...e) { ((h = h * 1000003u ^ DH<T>{}(e)), ...); }, t); return h; }
+};
 template <class K, class V> using Dict = OrdMap<K, V, DH<K>>;
 inline std::string dfmt(i64 v) { return std::to_string(v); }
 inline std::string dfmt(double v) { return fmt_f(v); }

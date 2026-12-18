@@ -1,0 +1,18 @@
+#mode=strict
+define function main() -> None: {
+   let grid : dict[tuple[int, int], str] = {(0, 0): "start", (2, 1): "wall"}
+   grid[(5, 5)] = "end"
+   grid[(2, 1)] = "door"
+   println(grid)
+   println(grid[(2, 1)], length(grid), (5, 5) is in grid, (1, 1) is not in grid)
+   delete grid[(0, 0)]
+   println(grid)
+   for k in grid.keys() do: { println(k) }
+   let names : dict[tuple[str, int], int] = {("a", 1): 10}
+   names[("b", 2)] = 20
+   println(names, names[("a", 1)])
+   let seen : set[tuple[int, int]] = {(1, 2), (1, 2), (2, 1)}
+   seen.add((3, 3))
+   println(length(seen), (3, 3) is in seen, (9, 9) is in seen)
+   println(grid[(7, 7)])
+}
