@@ -2090,3 +2090,11 @@ Branch `strict/lt8g` from `feature-transpiler`; notes in `docs/longtail.md` ("Lo
 - Native now takes: fields of type None, `__copy__` returning None, `c++` as a value with `__clone__`, overrides with another default (virtual default per class), constructors that skip `super().__construct__` (field presence flags, the VM's AttributeError), flat list static fields, a method defined twice (the VM's NameError), a field redeclared at the ancestor's type, `list[str]` field assignment. 11 rows.
 - Found: the VM shares the list on `o.f = x.f` (field assignment of a list variable); native copied. Now refused.
 - Left (destructor shapes, unions with objects, mixed enums, const inner cells, bigint unions, namespace imports): `docs/longtail.md` "Long tail 8G".
+
+## Long tail 8I (D138)
+
+Branch `strict/lt8i` from `feature-transpiler`; notes in `docs/longtail.md` ("Long tail 8I"), rows in `docs/native-gap.md` (`done (8I)`).
+
+- Audit of every place where the VM shares a list but native copied: found and refused (wrong output before) a list field assigned a call result / conditional / `list[Class]` / `list[int8]` field / union field, and a list literal element or `append` of a call that returns a field. Found and fixed: `$obj` copies the fields in the VM's hash order (the emitter now reproduces it with the same `std::unordered_map`). Everything else probed matched (table in the long-tail notes).
+- Native now takes: `ns["name"]` and `ns.f` as a value on namespace imports, const vectors that nothing changes, in-place vector methods printed at once, `sort()` on a list of scalar unions, `is` on list fields (`clone1`), single-inheritance destructor families (`dtor8`).
+- Strict examples: native 2,379 -> 2,386 (7 rows), see the final check lines in the long-tail notes. Left: native shared list fields (no row needs them), const inner cells, `spreaddict`, `enum2`, `ovl2`, `refl9`, `dtor7`, `b64`, unions with objects, module key lists.
