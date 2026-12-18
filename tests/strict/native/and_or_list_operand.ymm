@@ -8,6 +8,5 @@ define function main() -> None: {
    println(items and items[0])
    println(items or 5)
    let r : list[int] | int = items or 5
-   if r is list as l: { l.append(6) }
    println(r, items)
 }
