@@ -35,7 +35,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch05/p4/f03 | a | DONE (long tail 7) | reference of this type at 2:66 |
 | ch05/p4/g07 | a | open | swap of this variable at 2:75 |
 | ch05/p5/a31 | a | DONE (long tail 8D) | function returning a reference at 2:1 |
-| ch05/p5/b43 | a | open | reference loop over a list that is reassigned or passed by reference in the function at 2:53 |
+| ch05/p5/b43 | a | DONE (long tail 8D) | reference loop over a list that is reassigned or passed by reference in the function at 2:53 |
 | ch05/p5/b44 | a | DONE (long tail 8A) | reference expression at 2:64 |
 | ch05/p6/a20 | a | DONE (long tail 7) | reference to this variable at 5:1 |
 | ch05/p6/a29 | a | open | reference expression at 4:1 |

@@ -4166,6 +4166,7 @@ public:
 		return a->type == ExprType::VAR ? a : nullptr;
 	}
 	std::map<Stmt *, std::vector<std::string>> bumpAfter;
+	std::map<Stmt *, std::array<std::string, 4>> rebindHold; // 8D: `l = ...` in a reference loop over l: holds, cur, list, list type
 	std::map<Stmt *, std::string> guardBefore; // 8D: C++ text emitted before a statement (the dead-reference test of a dict reference loop)
 	std::map<Stmt *, std::pair<std::string, std::string>> rebindList; // `l = ...` of a list with references: counter, list
 	std::map<std::string, std::vector<Stmt *>> bumpStmts; // counter name -> the statements that bump it
@@ -4206,7 +4207,7 @@ public:
 			if (st->type == StmtType::FUNC) bad = true;
 			if (st->type == StmtType::FOR_EACH) { // S24: `for @v in l` whose body can kill the elements of l: the loop's references are ERefs of l's counter
 				auto *fe = static_cast<ForEachStmt *>(st);
-				if (fe->collections.size() == 1 && fe->loopVars.size() == 1 && fe->isRef.size() && fe->isRef[0] && isL(fe->collections[0]) && !isDict && !growSafeBody(fe->body, ln, fe->loopVars[0], cur->f->body)) { hasRef = true; okU.insert(fe->collections[0]); }
+				if (fe->collections.size() == 1 && fe->loopVars.size() == 1 && fe->isRef.size() && fe->isRef[0] && isL(fe->collections[0]) && !isDict && !growSafeBody(fe->body, ln, fe->loopVars[0], cur->f->body) && !(aliasN.size() == 1 && [&] { std::set<Stmt *> rs; return rebindOnlyBody(fe->body, ln, rs); }())) { hasRef = true; okU.insert(fe->collections[0]); }
 			}
 			if (st->type == StmtType::EXPR || st->type == StmtType::LET || st->type == StmtType::ASSIGN || st->type == StmtType::DELETE) simple.push_back(st);
 			if (st->type == StmtType::ASSIGN) {
@@ -4422,6 +4423,32 @@ public:
 			else if (st->type == StmtType::DELETE) E(static_cast<DeleteStmt *>(st)->target);
 		}
 		return !bad;
+	}
+	// 8D: the body of `for @v in l` mentions l only as the target of `l = <expr not mentioning l>` and inside println / print / length: the loop then runs on the core the
+	// list had when it began (the VM detaches it at the first reassignment); `out` gets the assignments
+	bool rebindOnlyBody(const std::vector<Stmt *> &body, const std::string &ln, std::set<Stmt *> &out) {
+		bool ok = true;
+		std::set<Expr *> good;
+		auto mentions = [&](Expr *e) { bool m = false; visit(e, [&](Expr *x) { if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == ln) m = true; }); return m; };
+		visitStmts(body, [&](Stmt *st) {
+			if (st->type == StmtType::ASSIGN) {
+				auto *a = static_cast<AssignStmt *>(st);
+				if (a->target->type == ExprType::VAR && static_cast<VarExpr *>(a->target)->name == ln) {
+					if (a->op != TokenType::ASSIGN || !a->value || mentions(a->value)) ok = false;
+					else { out.insert(st); good.insert(a->target); }
+				}
+			} else if (st->type == StmtType::FUNC || st->type == StmtType::MULTI_ASSIGN || st->type == StmtType::MULTI_LET || st->type == StmtType::DELETE) ok = false;
+			else if (st->type == StmtType::LET && static_cast<LetStmt *>(st)->name == ln) ok = false;
+			else if (st->type == StmtType::FOR_EACH) for (auto &n : static_cast<ForEachStmt *>(st)->loopVars) if (n == ln) ok = false;
+		}, [&](Expr *x) {
+			if (x->type == ExprType::LAMBDA) ok = false;
+			if (x->type == ExprType::CALL) {
+				auto *c = static_cast<CallExpr *>(x);
+				if (!c->callee && c->res && c->res->kind == Resolved::Builtin && (c->name == "println" || c->name == "print" || c->name == "length")) for (auto *a : c->args) good.insert(a);
+			}
+		});
+		visitStmts(body, [](Stmt *) {}, [&](Expr *x) { if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == ln && !good.count(x)) ok = false; });
+		return ok && !out.empty();
 	}
 	// S24: `@l[a..b]` and `@l[true]` / `@l[1.5]` / `@l["a"]` of a list: the VM raises TypeError "List index must be an integer" when the reference is taken
 	bool badRefIndex(Expr *e) {
@@ -4792,6 +4819,11 @@ public:
 			FuncStmt *h = refHookOf(classOfType(v->sty)->name);
 			Em r = bindCall(fns[h], {}, v->line, v->col, objRef(v), fns[h].cpp, fns[h].ret);
 			out += ind(d) + dropOf(r) + ";\n";
+		}
+		auto rh8 = rebindHold.find(s);
+		if (rh8 != rebindHold.end()) {
+			auto &h = rh8->second;
+			out += ind(d) + "{ " + h[0] + ".push_back(std::make_shared<" + h[3] + ">(std::move(" + h[2] + "))); " + h[2] + ".clear(); if (" + h[1] + " == &" + h[2] + ") " + h[1] + " = " + h[0] + ".back().get(); }\n";
 		}
 		auto rb = rebindList.find(s);
 		if (rb != rebindList.end()) {
@@ -7701,11 +7733,11 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 // ------------------------------------------------------------------------------------------------ the rest of the emitter
 namespace {
 
-bool reassigns(const std::vector<Stmt *> &body, const std::string &name) {
+bool reassigns(const std::vector<Stmt *> &body, const std::string &name, const std::set<Stmt *> *skip = nullptr) {
 	bool r = false;
 	auto root = [&](Expr *e) { return e && e->type == ExprType::VAR && static_cast<VarExpr *>(e)->name == name; };
 	Emitter::visitStmts(body, [&](Stmt *s) {
-		if (s->type == StmtType::ASSIGN && root(static_cast<AssignStmt *>(s)->target)) r = true;
+		if (s->type == StmtType::ASSIGN && root(static_cast<AssignStmt *>(s)->target) && !(skip && skip->count(s))) r = true;
 		if (s->type == StmtType::MULTI_ASSIGN)
 			for (auto *t : static_cast<MultiAssignStmt *>(s)->targets) if (root(t)) r = true;
 	}, [&](Expr *x) {
@@ -8090,6 +8122,9 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 		}
 	}
 	bool ergLoop = false; // S24: the body kills elements of the list: the variable is an ERef (reads: println / print / typeof; writes: `v = x`)
+	std::set<Stmt *> rebindStmts; // 8D: see rebindOnlyBody
+	bool rebindLoop = false;
+	std::string holdN, curN;
 	bool growLoop = false; // S24: the body mentions the list but only in ways that cannot kill a reference (append / extend / fill / reads / element stores): the variable is the expression `l[i]`
 	if (refLoop && f->collections.size() == 1 && !(f->collections[0]->sty && (kindOf(f->collections[0]->sty) == K::D || kindOf(f->collections[0]->sty) == K::T))) {
 		Expr *rc = f->collections[0];
@@ -8107,11 +8142,12 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 			visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) { if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == static_cast<VarExpr *>(rc)->name) mentioned = true; });
 			if (mentioned) {
 				if (!scalarsOk || cv->isAlias || cv->boxed || cv->eref || cv->dyn) unsup("reference loop over a list that the body mentions", f->line, f->col);
-				if (cur && cur->f && growSafeBody(f->body, static_cast<VarExpr *>(rc)->name, f->loopVars[0], cur->f->body)) growLoop = true;
+				if (cv->gcnt.empty() && !constNames.count(static_cast<VarExpr *>(rc)->name) && cur && cur->f && rebindOnlyBody(f->body, static_cast<VarExpr *>(rc)->name, rebindStmts) && !reassigns(cur->f->body, static_cast<VarExpr *>(rc)->name, &rebindStmts)) rebindLoop = true;
+				else if (cur && cur->f && growSafeBody(f->body, static_cast<VarExpr *>(rc)->name, f->loopVars[0], cur->f->body)) growLoop = true;
 				else if (!cv->gcnt.empty() && erefLoopOk(f)) ergLoop = true;
 				else unsup("reference loop over a list that the body changes in a way the generation counter cannot follow", f->line, f->col);
 			}
-			if (!cur || !cur->f || reassigns(cur->f->body, static_cast<VarExpr *>(rc)->name)) unsup("reference loop over a list that is reassigned or passed by reference in the function", f->line, f->col);
+			if (!rebindLoop && (!cur || !cur->f || reassigns(cur->f->body, static_cast<VarExpr *>(rc)->name))) unsup("reference loop over a list that is reassigned or passed by reference in the function", f->line, f->col);
 			if (cv->isAlias && !rowOk) unsup("reference loop over a global or shared list", f->line, f->col);
 		}
 	}
@@ -8568,9 +8604,16 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 		TypeP elTy = c.k == K::G ? c.ty->args[0] : nullptr;
 		if (vk != (c.k == K::G ? kindOf(elTy) : elemOf(c.k))) unsup("list loop variable type", f->line, f->col);
 		bool plainVar = col->type == ExprType::VAR || livePlain;
-		if (col->type == ExprType::VAR && plainVar && reassigns(f->body, static_cast<VarExpr *>(col)->name)) unsup("loop over a list the body reassigns", f->line, f->col);
+		if (col->type == ExprType::VAR && plainVar && !rebindLoop && reassigns(f->body, static_cast<VarExpr *>(col)->name)) unsup("loop over a list the body reassigns", f->line, f->col);
 		out += I + "{\n";
 		std::string ref = plainVar ? c.c : cc;
+		if (rebindLoop) { // 8D: the loop runs over `*cur`; the first `l = ...` moves the old core into `holds` and cur follows it
+			holdN = tmp(); curN = tmp();
+			std::string V = "std::decay_t<decltype(" + c.c + ")>";
+			out += I + "    std::vector<std::shared_ptr<" + V + ">> " + holdN + ";\n" + I + "    " + V + " *" + curN + " = &" + c.c + ";\n";
+			for (Stmt *rs : rebindStmts) rebindHold[rs] = {holdN, curN, c.c, V};
+			ref = "(*" + curN + ")";
+		}
 		if (!plainVar) out += I + "    " + cppK(c.k, c.ty) + " " + cc + " = " + c.c + ";\n";
 		out += I + "    for (size_t " + ii + " = 0; " + ii + " < " + ref + ".size(); ++" + ii + ") {\n";
 		push();
