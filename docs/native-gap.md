@@ -62,7 +62,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch05/p7/c104 | a | DONE (long tail 7) | reference to this variable at 6:4 |
 | ch05/q07 | a | done (8F) | reference to a dict entry of this type at 4:4 |
 | ch06/b19b_resize_catch | b | open | VM decides from std::vector::capacity() and raises a Warning; native capacity differs |
-| ch06/b28_edit | a | open | list element of another type at 10:13 |
+| ch06/b28_edit | a | done (8L) | a `[1, None, 2]` literal (list of `T | None`: optional cells, read back from the VM) |
 | ch06/c05_tuple_keys | a | DONE (long tail 7) | variable type dict[tuple[int, int], str] at 3:4 |
 | ch06/d02b_set_object_copy | a | done (8J) | variable type set[Box] at 12:4 |
 | ch06/d07_set_uses | a | DONE (long tail 7) | set literal of type set[int] at 10:26 |

@@ -7528,6 +7528,10 @@ std::string Emitter::handle(Expr *x, TypeP et) {
 		if (x->sty && flatListT(x->sty)) return "ys::mkc<" + cppT(et) + ">(" + unList(x, et, true) + ")";
 		return "ys::mkc<" + cppT(et) + ">(" + conv(ex(x), K::U, sk, x->line, x->col, et) + ")";
 	}
+	if (kindOf(et) == K::P) { // 8L: an element of a `T | None` list: an optional in a cell (immutable, never observed as shared)
+		Sink sk{"ys::S_TYPED", "", x->line, x->col};
+		return "ys::mkc<" + T + ">(" + conv(ex(x), K::P, sk, x->line, x->col, et) + ")";
+	}
 	if (kindOf(et) == K::CL) { // 8D: a class value (an immutable pointer to the class id)
 		Em v = ex(x);
 		if (v.k != K::CL) unsup("list element of another type", x->line, x->col);

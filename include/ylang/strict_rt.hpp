@@ -1366,6 +1366,7 @@ inline void read_back(const V &v, Num &dst) { dst = V::is_float(v) ? Num(as_f(v)
 inline void read_back(const V &v, i64 &dst) { dst = as_int(v, S_ELEM, "", 0, 0); }
 inline void read_back(const V &v, double &dst) { dst = as_f(v); }
 inline void read_back(const V &v, bool &dst) { dst = as_b(v); }
+template <class T> inline void read_back(const V &v, std::optional<T> &dst) { if (V::is_none(v)) dst.reset(); else { T t{}; read_back(v, t); dst = std::move(t); } } // 8L: a `T | None` list element
 template <class S> inline void read_back(const V &v, std::vector<ys::Cp<S>> &dst) {
 	size_t n = V::len(v);
 	std::vector<ys::Cp<S>> r;
