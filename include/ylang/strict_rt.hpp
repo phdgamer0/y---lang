@@ -1443,6 +1443,12 @@ struct Obj {
 	virtual op<Obj> ys_clone(Memo &) const { return nullptr; }
 	virtual bool ys_ideq(const Obj &) const { return true; }
 };
+// `class[T]` (LT8A): a class held as a value. One ClassId per user class (emitted next to the class); a value is a pointer to it, so `===` is pointer identity.
+struct ClassId { const char *name; bool (*isa)(const Obj *); };
+typedef const ClassId *Cls;
+inline std::string fmt_cls(Cls c) { return std::string("<class '") + c->name + "'>"; }
+inline bool cls_is(Cls c, const Obj *o) { return o && c->isa(o); } // `x is kind`
+template <class T> inline bool cls_is(Cls c, const op<T> &o) { return cls_is(c, static_cast<const Obj *>(o.get())); }
 inline void op_inc(Obj *o) { ++o->rc; }
 // the count is parked high while the destructor runs: a handle made to `this` in there (a method called on self) cannot delete the object a second time
 inline void op_dec(Obj *o) { if (--o->rc == 0) { o->rc = 1ull << 62; delete o; } }

@@ -1,0 +1,44 @@
+warning[W0044 never-changed]: 'kind' is never changed
+ --> class_value_is.Y:4:49
+  |
+4 | define function count_kind(items: list[Animal], kind: class[Animal]) -> int: {
+  |                                                 ^^^^ only read
+  = help: write `const kind` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const kind`
+4 ~ define function count_kind(items: list[Animal], const kind: class[Animal]) -> int: {
+
+warning[W0044 never-changed]: 'it' is never changed
+ --> class_value_is.Y:6:8
+  |
+6 |    for it in items do: {
+  |        ^^ only read
+  = help: write `for const it in ...`
+  = suggestion: make it const: `for const`
+6 ~    for const it in items do: {
+
+warning[W0044 never-changed]: 'd' is never changed
+  --> class_value_is.Y:12:8
+   |
+12 |    let d : Dog = Dog()
+   |        ^ only read
+   = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const d`
+12 ~    let const d : Dog = Dog()
+
+warning[W0044 never-changed]: 'c' is never changed
+  --> class_value_is.Y:17:8
+   |
+17 |    let c : Cat = Cat()
+   |        ^ only read
+   = help: a variable that is only read can be `let const c = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const c`
+17 ~    let const c : Cat = Cat()
+
+warning: class_value_is.Y (4 warnings)
+true true false
+true false false
+2 4 1
+false true
+true
+Program finished successfully in X seconds with code 0
+rc=0

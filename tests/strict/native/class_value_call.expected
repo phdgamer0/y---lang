@@ -1,0 +1,17 @@
+warning[W0044 never-changed]: 'f' is never changed
+  --> class_value_call.Y:20:40
+   |
+20 |       define function go() -> A: { let f := self.k
+   |                                        ^ only read
+   = help: a variable that is only read can be `let const f = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const f`
+20 ~       define function go() -> A: { let const f := self.k
+
+warning: class_value_call.Y (1 warning)
+A1 A2
+A3 C
+false true
+<class 'A'> <class 'A'>
+Type mismatch for 's': expected string(), got int()
+Program finished successfully in X seconds with code 0
+rc=0

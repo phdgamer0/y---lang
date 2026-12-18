@@ -1,0 +1,32 @@
+#mode=strict
+define class A: {
+   #public:
+      define function __construct__(x: int) -> object: { let self.x : int = x }
+      define function hi() -> str: { return f"A{self.x}" }
+   #protected:
+   #private:
+}
+define class B: inherits A: {
+   #public:
+      define function __construct__(s: str) -> object: { super().__construct__(7) }
+   #protected:
+   #private:
+}
+define class C: inherits A: { #public: #protected: #private: }
+define function mk(const k: class[A], n: int) -> A: { return k(n) }
+define class H: {
+   #public:
+      define function __construct__(k: class[A]) -> object: { let self.k : class[A] = k }
+      define function go() -> A: { let f := self.k
+ return f(3) }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   println(mk(A, 1).hi(), mk(C, 2).hi())
+   let h := H(C)
+   println(h.go().hi(), h.go().__class_name__)
+   println(A === C, A !== C)
+   println(B.__super__, C.__super__)
+   try: { println(mk(B, 5).hi()) } catch Error as e do: { println(e.message) }
+}
