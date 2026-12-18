@@ -13,8 +13,7 @@ concurrency:
 
 jobs:
   msvc:
-    # Visual Studio's cl.exe (the msys2 job above uses GCC). The native backends (`ymm -t`, strict native) emit GCC C++
-    # (statement expressions, computed gotos, __builtin_*), which cl cannot compile, so only the VM is built and tested here.
+    # Visual Studio's cl.exe. The native backends emit standard C++17 that cl compiles (msvc-native below samples it); this job runs the VM suite.
     name: ymm on windows-msvc
     runs-on: windows-latest
     timeout-minutes: 90
@@ -42,11 +41,10 @@ jobs:
           grep -q '^42' out.txt
           ./build/release/ymm.exe -c smoke.ymm && ./build/release/ymm.exe smoke.ymc | grep -q '^42'
           ./build/release/ymm.exe -c -h smoke.ymm && ./build/release/ymm.exe smoke.yb | grep -q '^42'
-      - name: Regression tests (VM only, source, .ymc and .yb)
+      - name: Regression tests (VM, source, .ymc, .yb and ymm -t through cl)
         env:
           YMM_CHECK_TIMEOUT: 60
-          YMM_NO_TRANSPILE: 1
-          STRICT_NATIVE: 0
+          # native `ymm -t` runs through cl here; the g++-only corpus harness (scripts/transpile_check.py) skips itself on Windows, the msvc-native job samples it with cl
           # these need POSIX file permissions (chmod 640 reads back as 640), `ln -s` through the shell, or "/usr/lib" being an absolute path
           YMM_TEST_SKIP: filestream_flags filestream_handle ok_filestream_types ok_filestream_proto filestream_path
         run: bash tests/run.sh build/release/ymm
@@ -57,7 +55,6 @@ jobs:
     # Its log lists what cl still rejects; drop continue-on-error (and flip YMM_NO_TRANSPILE / STRICT_NATIVE in the job above) once it is green.
     name: ymm native on windows-msvc (preview)
     runs-on: windows-latest
-    continue-on-error: true
     timeout-minutes: 90
     defaults:
       run:

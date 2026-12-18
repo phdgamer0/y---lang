@@ -83,7 +83,7 @@ class Env:
         self.tmp = os.environ.get("YMM_CHECK_TMP") or tempfile.gettempdir()  # c++ temp files: RAM; the HDD stalled under 12 jobs
         # run folders hold a few small files each and are made three times per program: on the system temp dir (a RAM
         # disk here) they cost no disk I/O; $YMM_CHECK_RUN overrides
-        self.run_dir = os.environ.get("YMM_CHECK_RUN") or os.path.join(tempfile.gettempdir(), "ymm_check_run_%d" % os.getuid())
+        self.run_dir = os.environ.get("YMM_CHECK_RUN") or os.path.join(tempfile.gettempdir(), "ymm_check_run_%d" % getattr(os, "getuid", lambda: 0)())
         os.makedirs(self.run_dir, exist_ok=True)
         for d in ("cpp", "cache", "run", "tmp"):
             os.makedirs(os.path.join(self.scratch, d), exist_ok=True)
