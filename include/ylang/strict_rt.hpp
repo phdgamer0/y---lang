@@ -1563,6 +1563,8 @@ template <class T> inline op<T> dp(const op<T> &p, Memo &m) {
 	return down<T>(p->ys_clone(m));
 }
 template <class T> inline std::vector<op<T>> dp(const std::vector<op<T>> &v, Memo &m) { std::vector<op<T>> r; r.reserve(v.size()); for (auto &e : v) r.push_back(dp(e, m)); return r; }
+template <class K, class T, class H> inline OrdMap<K, op<T>, H> dp(const OrdMap<K, op<T>, H> &d, Memo &m) { OrdMap<K, op<T>, H> r; for (auto &kv : d) r[kv.first] = dp(kv.second, m); return r; } // `$d` of a dict of objects
+template <class T> inline std::string dfmt(const op<T> &p) { return p ? p->ys_lstr() : std::string("None"); } // an object inside a printed dict
 template <class X> inline X dp(const X &x) { Memo m; return dp(x, m); }
 // `$g` of a list of lists of objects: the objects are copied (one memo for the whole copy: sharing inside it is kept)
 template <class T> inline op<T> deep(const op<T> &p, DMemo &m) {
@@ -1741,6 +1743,7 @@ inline void dpush(std::vector<i64> &v, i64 x) { v.push_back(x); }
 inline void dpush(std::vector<double> &v, double x) { v.push_back(x); }
 inline void dpush(std::vector<B8> &v, bool x) { v.push_back(x); }
 inline void dpush(std::vector<ys::Cp<std::string>> &v, const std::string &x) { v.push_back(ys::mkcell<std::string>(x)); }
+template <class T> inline void dpush(Lst<op<T>> &v, const op<T> &x) { v.push_back(x); }
 template <class L, class K, class V> inline L dkeys(const Dict<K, V> &d) { L r; r.reserve(d.size()); for (auto &kv : d) dpush(r, kv.first); return r; }
 template <class L, class K, class V> inline L dvalues(const Dict<K, V> &d) { L r; r.reserve(d.size()); for (auto &kv : d) dpush(r, kv.second); return r; }
 template <class L, class K> inline L set_to_list(const Set<K> &s) { std::vector<K> v(s.begin(), s.end()); std::sort(v.begin(), v.end()); L r; r.reserve(v.size()); for (auto &e : v) dpush(r, e); return r; } // the VM sorts (to_list of a set)

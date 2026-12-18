@@ -188,7 +188,7 @@ K kindOf(TypeP t) {
 		{
 			auto enumKI = [&](TypeP a) { return a->k == TK::Enum && (kindOf(a) == K::I || kindOf(a) == K::S); }; // an enum member is its int / str at run time
 			if (t->args.size() == 2 && (t->args[0]->k == TK::Int || t->args[0]->k == TK::Str || enumKI(t->args[0])) &&
-				(t->args[1]->k == TK::Int || t->args[1]->k == TK::BigInt || t->args[1]->k == TK::Float || t->args[1]->k == TK::Bool || t->args[1]->k == TK::Str || enumKI(t->args[1]) || dictCell(t->args[1]) || isNumUnion(t->args[1]) || isScalarUnion(t->args[1]))) return K::D;
+				(t->args[1]->k == TK::Int || t->args[1]->k == TK::BigInt || t->args[1]->k == TK::Float || t->args[1]->k == TK::Bool || t->args[1]->k == TK::Str || enumKI(t->args[1]) || dictCell(t->args[1]) || isNumUnion(t->args[1]) || isScalarUnion(t->args[1]) || (t->args[1]->k == TK::Class && classOfType(t->args[1])))) return K::D; // (a dict of objects: the values are handles)
 		}
 		return K::X;
 	case TK::List:
@@ -5853,7 +5853,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 	bool simpleObj(Expr *x) { // a variable, self or a chain of fields / elements of those: evaluating it has no effect
 		if (x->type == ExprType::VAR) return true;
 		if (x->type == ExprType::GET) return simpleObj(static_cast<GetExpr *>(x)->object);
-		if (x->type == ExprType::INDEX) return simpleObj(static_cast<IndexExpr *>(x)->base) && static_cast<IndexExpr *>(x)->index->type == ExprType::NUMBER;
+		if (x->type == ExprType::INDEX) { auto *ix = static_cast<IndexExpr *>(x); return simpleObj(ix->base) && (ix->index->type == ExprType::NUMBER || (ix->index->type == ExprType::STRING && ix->base->sty && ix->base->sty->k == TK::Dict)); }
 		return false;
 	}
 	Em methodCall(MethodCallExpr *m);
@@ -5995,6 +5995,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			}
 			else if (isList(v.k) || v.k == K::S) v.c = std::string(cppOf(v.k)) + "(" + v.c + ")";
 			else if (v.k == K::LX) v.c = cppT(v.ty) + "(" + v.c + ")";
+			else if (v.k == K::D && v.ty->args[1]->k == TK::Class) v.c = "(ys::clone_at(" + loc(e) + "), ys::dp(" + v.c + "))";
 			else if (v.k == K::D) v.c = std::string(dictCell(v.ty->args[1]) ? "ys::ddeep(" : "ys::dcopy(") + v.c + ")";
 			else if (v.k == K::SE) v.c = "ys::scopy(" + v.c + ")";
 			else if (v.k == K::TL) v.c = "ys::tl_deep(" + v.c + ")";
@@ -9743,7 +9744,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		}
 		if (mn == "values" && m->args.empty()) {
 			K rk = kindOf(m->sty);
-			if (!(rk == K::G || rk == K::LI || rk == K::LF || rk == K::LB)) unsup("dict values() of this type", m->line, m->col);
+			if (!(rk == K::G || rk == K::LI || rk == K::LF || rk == K::LB || rk == K::LO)) unsup("dict values() of this type", m->line, m->col);
 			return Em{"ys::dvalues<" + (rk == K::LB ? std::string("std::vector<ys::B8>") : cppT(m->sty)) + ">(" + recv.c + ")", rk, false, m->sty};
 		}
 		if (mn == "items" && m->args.empty()) {
@@ -9768,6 +9769,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 				std::string r = tmp(), tk = tmp(), td = tmp();
 				return Em{"\001 auto &&" + r + " = " + recv.c + "; " + cppT(kt) + " " + tk + " = " + k.c + "; " + cppT(vt) + " " + td + " = " + conv(dv, vk, sk, m->line, m->col) + "; ys::dget(" + r + ", " + tk + ", " + td + "); })", vk, false, vt};
 			}
+			if (kindOf(m->sty) == K::O && vt->k == TK::Class) { std::string r = tmp(), tk = tmp(); return Em{"\001 auto &&" + r + " = " + recv.c + "; " + cppT(kt) + " " + tk + " = " + k.c + "; ys::dget(" + r + ", " + tk + ", " + cppT(vt) + "()); })", K::O, false, m->sty}; } // a missing key: the null handle
 			if (kindOf(m->sty) != K::P) unsup("dict get() result type", m->line, m->col);
 			std::string r = tmp(), tk = tmp();
 			return Em{"\001 auto &&" + r + " = " + recv.c + "; " + cppT(kt) + " " + tk + " = " + k.c + "; ys::dget(" + r + ", " + tk + "); })", K::P, false, m->sty};

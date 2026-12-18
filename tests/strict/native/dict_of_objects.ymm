@@ -1,0 +1,30 @@
+#mode=strict
+define class It: {
+   #public:
+      define function __construct__(n: str, p: int) -> object: { let self.n : str = n  let self.p : int = p }
+      define function __destruct__() -> None: { println("bye", self.n) }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let d : dict[str, It] = {}
+   let a : It = It("a", 1)
+   d["a"] = a
+   d["b"] = It("b", 2)
+   d["a"].p += 10
+   println(a.p, length(d), "a" is in d, "z" is in d)
+   for k, v in d do: { println(k, v.p) }
+   for k in d do: { print(k, "") }
+   println()
+   let vs : list[It] = d.values()
+   println(length(vs), vs[1].n, d.keys())
+   let g : It | None = d.get("q")
+   println(g is None)
+   println(d["b"].n)
+   d["b"] = It("c", 3)
+   println("replaced")
+   let e : dict[str, It] = $d
+   e["a"].p = 99
+   println(d["a"].p, e["a"].p)
+   println("end")
+}

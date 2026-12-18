@@ -1,0 +1,22 @@
+#mode=strict
+define class It: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+      define function __destruct__() -> None: { println("bye", self.n) }
+   #protected:
+   #private:
+}
+define function bump(d: dict[str, It]) -> None: {
+   for k, v in d do: { v.n += 100 }
+}
+define function main() -> None: {
+   let d : dict[str, It] = {"x": It(10), "y": It(20), "z": It(30)}
+   bump(d)
+   println(d["x"].n, d["y"].n)
+   println("deleted")
+   let p : It = d["y"]
+   println(p.n, length(d))
+   let c : dict[str, It] = d
+   c["w"] = It(5)
+   println(length(d))
+}

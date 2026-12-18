@@ -1,0 +1,20 @@
+warning[W0044 never-changed]: 'p' is never changed
+  --> dict_of_objects2.Y:17:8
+   |
+17 |    let p : It = d["y"]
+   |        ^ only read
+   = help: a variable that is only read can be `let const p = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const p`
+17 ~    let const p : It = d["y"]
+
+warning: dict_of_objects2.Y (1 warning)
+110 120
+deleted
+120 3
+3
+bye 5
+bye 110
+bye 120
+bye 130
+Program finished successfully in X seconds with code 0
+rc=0
