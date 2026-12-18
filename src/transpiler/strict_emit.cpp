@@ -249,7 +249,7 @@ std::string cppT(TypeP t) {
 		return r + ")>";
 	}
 	case K::O: return t && t->k == TK::Class && t->name == "object" ? "ys::op<ys::Obj>" : "ys::op<C_" + classOfType(t)->name + ">"; // `object()`: any instance, held as the common base handle
-	case K::LO: return "std::vector<ys::op<C_" + classOfType(t->args[0])->name + ">>";
+	case K::LO: return "ys::Lst<ys::op<C_" + classOfType(t->args[0])->name + ">>";
 	case K::I: return bigT(t) ? "ys::Num" : "long long"; // a bigint element of a list is held as ys::Num (an I with a copy, never a float)
 	case K::F: return "double";
 	case K::B: return "bool";
@@ -3375,6 +3375,7 @@ public:
 			v.aliasOk = !p.isVariadic && !p.isKwargs && !bigT(p.sty);
 			v.viaRef = p.mode == CopyMode::REF;
 			v.constRef = constRefP.count(&p);
+			v.lockedDecl = p.mode != CopyMode::REF && v.k == K::I && !bigT(p.sty); // a by-value parameter is locked to its type in the VM: a store of a bigint says "locked variable"
 			v.locked = p.mode == CopyMode::REF; // a reference parameter is the caller's variable: the VM words a failed store as for a locked variable
 			v.boxed = isCellKind(v.k) && boxedNames.count(p.name) && p.mode != CopyMode::REF;
 			if (bigT(p.sty)) { v.dyn = true; v.typedBig = true; prologue += "    ys::IOwn v_" + p.name + "(ys::to_bg(pi_" + p.name + "));\n"; }

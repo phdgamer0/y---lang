@@ -85,6 +85,7 @@ template <class T, class KeyOf, class Hash, class Eq> class OrdTable {
 
   public:
 	OrdTable() {}
+	~OrdTable() { if constexpr (!std::is_trivially_destructible_v<T> && std::is_default_constructible_v<T> && std::is_move_assignable_v<T>) for (auto &n : nodes_) n.v = T(); } // entries die in insertion order (libc++ destroys the entry vector back to front)
 	OrdTable(const OrdTable &o) : idx_(o.idx_), live_(o.live_), head_(o.head_), ecap_(o.ecap_), shift_(o.shift_), hash_(o.hash_), eq_(o.eq_) { // the copy keeps the entry vector's room, so inserts use the rebuild rule
 		nodes_.reserve(o.ecap_);
 		for (auto &x : o.nodes_) nodes_.push_back(x);

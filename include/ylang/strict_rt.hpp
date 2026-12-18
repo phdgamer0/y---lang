@@ -756,6 +756,24 @@ template <class T, class... A> inline Cp<T> mkcell(A &&...a) { return Cp<T>(new 
 // A list element that is a string or a list is a shared cell: `[t]`, `append(t)`, `l[i] = t`, a slice, `sorted()` and `copy()` share the object
 // (an in-place method through one name shows through the other); `let b := a`, a parameter and a loop variable copy the container (shallow).
 template <class T> inline ys::Cp<T> mkc(T v) { return ys::mkcell<T>(std::move(v)); }
+// A list whose elements can run a destructor (objects, cells holding them): they die first to last on every platform, like the VM (libc++'s std::vector destroys back to front)
+template <class S> struct Lst : std::vector<S> {
+	using B = std::vector<S>;
+	using B::B;
+	Lst() = default;
+	Lst(const B &o) : B(o) {}
+	Lst(B &&o) : B(std::move(o)) {}
+	Lst(const Lst &) = default;
+	Lst(Lst &&) = default;
+	void ord() noexcept { for (auto &e : *this) e = S(); }
+	void clear() noexcept { ord(); B::clear(); }
+	~Lst() { ord(); }
+	Lst &operator=(const Lst &) = default;
+	Lst &operator=(Lst &&o) noexcept { if (this != &o) { ord(); B::operator=(std::move(static_cast<B &>(o))); } return *this; }
+	Lst &operator=(std::initializer_list<S> il) { return *this = B(il); }
+	Lst &operator=(B &&o) { ord(); B::operator=(std::move(o)); return *this; }
+	Lst &operator=(const B &o) { B t(o); return *this = std::move(t); }
+};
 template <class T> inline T &dr(const ys::Cp<T> &p) { return *p; }
 template <class T> inline T dr(ys::Cp<T> &&p) { return *p; } // a pointer that is a temporary: read the value now
 template <class T> inline T cp(const ys::Cp<T> &p) { return *p; } // an immutable element, by value
@@ -1721,4 +1739,11 @@ template <class T> inline void lpush(std::vector<ys::Cp<T>> &v, T x) { v.push_ba
 // `list.map(f)` on a list of objects: f runs on each element in order (a snapshot of the handles)
 template <class L, class E, class F> inline L list_map(const std::vector<E> &v, const F &f) { std::vector<E> snap(v); L r; r.reserve(snap.size()); for (const E &e : snap) lpush(r, f(e)); return r; }
 template <class L, class K, class V> inline L ditems(const Dict<K, V> &d) { L r; r.reserve(d.size()); for (auto &kv : d) r.push_back(ys::mkcell<typename L::value_type::element_type>(kv.first, kv.second)); return r; }} // namespace ys
+namespace ys {
+// Lst is a std::vector for every helper that takes one; these generic helpers take any `const T &` and would win over the vector overloads by an exact match
+template <class S> inline bool feq(const Lst<S> &a, const Lst<S> &b) { return feq(static_cast<const std::vector<S> &>(a), static_cast<const std::vector<S> &>(b)); }
+template <class S> inline bool deq(const Lst<S> &a, const Lst<S> &b) { return deq(static_cast<const std::vector<S> &>(a), static_cast<const std::vector<S> &>(b)); }
+template <class S> inline Lst<S> deep(const Lst<S> &v, DMemo &m) { return Lst<S>(deep(static_cast<const std::vector<S> &>(v), m)); }
+template <class S> inline V vof(const Lst<S> &x) { return vof(static_cast<const std::vector<S> &>(x)); }
+} // namespace ys
 #endif
