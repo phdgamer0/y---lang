@@ -1,0 +1,12 @@
+#mode=strict
+define function main() -> None: {
+   let s : set[int] = {10, 20}
+   s.add(30).add(10)
+   s.discard(99).add(5).remove(20)
+   println(s)
+   let t : set[str] = {"a"}
+   t.add("b").remove("a").add("c")
+   println(t)
+   try: { s.add(7).remove(1000).add(8) } catch KeyError as e do: { println(e) }
+   println(s)
+}

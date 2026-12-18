@@ -10234,6 +10234,29 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 	if (m->object->sty && m->object->sty->k == TK::Str && m->sty && m->sty->k == TK::Str && m->object->type == ExprType::VAR && constNames.count(static_cast<VarExpr *>(m->object)->name) && !(!m->args.empty() && m->args[0]->type == ExprType::BOOL && !static_cast<BoolExpr *>(m->args[0])->value))
 		unsup("string method on a const variable that is not a copy (most string methods work in place and the VM raises ConstError)", m->line, m->col);
 	if (m->object->type == ExprType::INDEX && static_cast<IndexExpr *>(m->object)->base->sty && kindOf(static_cast<IndexExpr *>(m->object)->base->sty) == K::TL && m->res && !m->res->sig.empty() && m->res->sig[0] == '!') return tlMutCall(m);
+	if (m == discardExpr && m->object->type == ExprType::METHOD_CALL && m->res->kind == Resolved::BuiltinMethod) { // `s.add(1).add(2)`: every add / remove / discard of a set gives the set back; run as statements, innermost first
+		auto setOp = [](Expr *x) { auto *c = x->type == ExprType::METHOD_CALL ? static_cast<MethodCallExpr *>(x) : nullptr; return c && c->args.size() == 1 && c->res && c->res->kind == Resolved::BuiltinMethod && (c->method == "add" || c->method == "remove" || c->method == "discard") ? c : nullptr; };
+		std::vector<MethodCallExpr *> chain;
+		Expr *o = m;
+		while (setOp(o)) { chain.push_back(setOp(o)); o = setOp(o)->object; }
+		if (chain.size() > 1 && isPlace(o) && o->sty && kindOf(o->sty) == K::SE) {
+			Em recv = ex(o);
+			TypeP et = recv.ty->args[0];
+			K ek = kindOf(et);
+			std::string r = "(";
+			for (size_t i = chain.size(); i-- > 0;) {
+				MethodCallExpr *c = chain[i];
+				Em a = ex(c->args[0]);
+				if (a.k != ek || (a.big && !safeInt(c->args[0]))) unsup("set element of this kind", c->line, c->col);
+				Sink sk{"ys::S_TYPED", "", c->line, c->col};
+				std::string v = conv(a, ek, sk, c->line, c->col, et);
+				if (c->method == "add") r += recv.c + ".insert(" + v + "), ";
+				else if (c->method == "discard") r += recv.c + ".erase(" + v + "), ";
+				else r += "ys::sremove(" + recv.c + ", " + v + ", " + std::to_string(c->line) + ", " + std::to_string(c->col) + "), ";
+			}
+			return Em{r + "0)", K::N};
+		}
+	}
 	Em recv = ex(m->object);
 	if (recv.k == K::FX) return fxMethod(m, recv);
 	if (recv.k == K::VC) return vecMethod(m, recv);
@@ -10305,6 +10328,8 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			return Em{"ys::set_join(" + recv.c + ", " + sep + ")", K::S};
 		}
 		if (mn == "is_empty" && m->args.empty()) return Em{"(" + recv.c + ").empty()", K::B};
+		if ((mn == "min" || mn == "max" || mn == "sum") && m->args.empty() && (ek == K::I || ek == K::S) && !bigT(et) && m->sty && kindOf(m->sty) == ek) // the VM's own method on a copy of the set
+			return fromV("ys::mcall(static_cast<const " + cppT(recv.ty) + " &>(" + recv.c + "), " + quote(mn) + ", {}, " + where + ")", m->sty, m->line, m->col);
 		if (mn == "copy" && m->args.empty()) return Em{cppT(recv.ty) + "(" + recv.c + ")", K::SE, false, recv.ty}; // the VM copies the hash table itself (same order); `$s` re-inserts (scopy)
 		unsup("set method " + mn, m->line, m->col);
 	}
