@@ -9984,6 +9984,10 @@ Em Emitter::callExpr(CallExpr *c) {
 				if (noRef && simple)
 					return Em{"ys::raise(\"TypeError\", \"swap requires references. use swap(@a, @b)\", " + std::to_string(c->line) + ", " + std::to_string(c->col) + ")", K::N};
 			}
+			if (c->modes.size() == 2 && c->modes[0] == CopyMode::REF && c->modes[1] == CopyMode::REF && c->args[0]->type == ExprType::VAR && c->args[1]->type == ExprType::VAR) { // a name bound once, by `let const`: the swap is a ConstError
+				auto isC = [&](Expr *a) { auto it = binds.find(static_cast<VarExpr *>(a)->name); return it != binds.end() && it->second.n == 1 && it->second.isConst && !it->second.odd && find(static_cast<VarExpr *>(a)->name); };
+				if (isC(c->args[0]) || isC(c->args[1])) return Em{"ys::raise(\"ConstError\", \"cannot swap constants\", " + std::to_string(c->line) + ", " + std::to_string(c->col) + ")", K::N};
+			}
 			for (int i = 0; i < 2; i++) {
 				Expr *a = c->args[i];
 				if (c->modes.size() != 2 || c->modes[i] != CopyMode::REF) unsup("swap of this argument", c->line, c->col);

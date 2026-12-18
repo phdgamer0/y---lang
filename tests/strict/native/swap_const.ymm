@@ -1,0 +1,12 @@
+#mode=strict
+~ swap of a variable declared `let const`: ConstError, from either argument
+define function main() -> None: {
+   let const a : int = 1
+   let b : int = 2
+   let c : int = 3
+   swap(@b, @c)
+   println(b, c)
+   try: { swap(@b, @a) } catch ConstError as e do: { println(e.message) }
+   try: { swap(@a, @b) } catch ConstError as e do: { println(e.message) }
+   println(a, b, c)
+}
