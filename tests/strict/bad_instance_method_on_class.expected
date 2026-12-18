@@ -1,0 +1,9 @@
+error[S0039 instance-method-on-class]: instance method 'me' of class 'Who' called on the class (no instance)
+  --> bad_instance_method_on_class.Y:11:16
+   |
+11 |    println(Who.me())
+   |                ^^ needs an object
+   = help: call it on an object, or write the method without `self`
+
+error: could not compile bad_instance_method_on_class.Y (1 error)
+rc=1

@@ -1147,7 +1147,6 @@ void VM::run(Chunk &chunk) {
 								bool wantsFuncs = (kind.find("__function_") != string::npos || kind.find("__all_") != string::npos);
 								std::vector<std::pair<string, Value>> orderedItems; // public variables in declaration order
 								std::unordered_set<std::string> seen;
-								ValueSet seenVal;
 								auto nameList = std::make_shared<SetObject>();
 								auto valueList = std::make_shared<SetObject>();
 								auto pairDict = std::make_shared<DictObject>();
@@ -1171,7 +1170,7 @@ void VM::run(Chunk &chunk) {
 									}
 								};
 								auto addReversePair = [&](const std::string &n, const Value &v) {
-									if (seen.insert(n).second && seenVal.insert(v).second && wantsPairs && wantsReverse) {
+									if (seen.insert(n).second && wantsPairs && wantsReverse) { // equal values: the last name wins, like a dict literal
 										pairDict->items[v] = Value::String(n);
 									}
 								};
@@ -4849,6 +4848,9 @@ void VM::run(Chunk &chunk) {
 									ClassObject *objClass = receiver.type == ValueType::SUPER ? static_cast<SuperObject *>(receiver.ref.get())->objClass : startClass;
 									objVal.ref = borrowRef(objClass);
 
+									if (receiver.type == ValueType::CLASS && methodToCall.type == ValueType::FUNCTION && static_cast<FunctionObject *>(methodToCall.ref.get())->usesSelf)
+										throw TypeError("Instance method '" + methodName + "' of class '" + startClass->name + "' called on the class (no instance)", line, col)
+											.help("call it on an object: `Cls().method()`");
 									// [receiver, args...] becomes [self, obj, args...] in place
 									stack[stack.size() - 1 - argCount] = selfVal;
 									stack.insert(stack.end() - argCount, objVal);

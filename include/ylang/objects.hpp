@@ -1400,6 +1400,7 @@ struct FunctionObject : HeapObject {
 	int8_t isCtor = -1; // -1 unknown; set by OP_RETURN: the function is a __construct__
 	int8_t plainCall = -1; // -1 unknown, 1: no variadic/kwargs/typed-collection/`$` parameter (OP_CALL binds positionally)
 	ClassObject *owner = nullptr;
+	bool usesSelf = false; // a method whose body names `self`: calling it on the class (no instance) is an error
 	bool keepArgFlags = false; // the binder leaves the const flag of every argument alone (the native backend's operator stubs hand their operands through)
 	int captureSlots = 0; // closure template: locals after the parameters that a call fills with `captured`
 	std::shared_ptr<HeapObject> origin; // a closure's copy shares the chunks of the function it was made from and keeps it alive

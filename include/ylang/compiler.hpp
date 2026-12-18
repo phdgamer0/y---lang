@@ -33,6 +33,7 @@ struct ByteCodeCompiler {
 	Interpreter *interp = nullptr;
 	bool isCompileOnly = false;
 	bool returnsRef = false;
+	bool usedSelf = false; // the body being compiled names `self` (a function that needs an instance)
 	bool returnsConst = false;
 	std::map<string, Value> knownGlobals;
 	// An enum class defined earlier at the top level of this file: the values of its public int members, so

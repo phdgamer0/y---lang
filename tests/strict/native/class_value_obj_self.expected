@@ -22,6 +22,5 @@ true
 true true false false
 <class 'Sub'> <class 'Who'> Sub Who
 [<class 'Who'>, <class 'Sub'>]
-None
 Program finished successfully in X seconds with code 0
 rc=0

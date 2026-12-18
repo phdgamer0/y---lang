@@ -1,0 +1,22 @@
+~ an instance method (its body uses self) called on the class raises; a method without self still runs there
+define class Who: {
+   #public:
+      define function me(): { return self }
+      define function name(): { return obj.__class_name__ }
+      define function one(): { return 1 }
+   #protected:
+   #private:
+}
+define class Pt: {
+   #public:
+      define function __construct__(): { let self.a = 0
+         let self.b = 0
+         let self.c = 1 }
+   #protected:
+   #private:
+}
+define function main(): {
+   println(Who.name(), Who.one(), Who().me() is None)
+   try: { println(Who.me()) } catch TypeError as e do: { println(e.message) }
+   println(Pt().__var_reverse_pairs__)
+}
