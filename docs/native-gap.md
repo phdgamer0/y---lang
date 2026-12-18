@@ -48,7 +48,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch05/p6/b11 | a | DONE (long tail 7) | reference of this type at 4:1 |
 | ch05/p6/b17 | a | open | a const list / dict of lists, strings or objects copied (the VM marks its inner values const) at 4:25 |
 | ch05/p6/c02 | a | done (8F) | reference expression at 12:3 |
-| ch05/p6/c12 | a | open | dict literal whose list or dict value is not a fresh list or dict (the VM shares it) at 4:30 |
+| ch05/p6/c12 | a | done (8H) | dict literal whose list or dict value is not a fresh list or dict (the VM shares it) at 4:30 |
 | ch05/p6/c17 | a | done (8F) | reference into this list at 11:1 |
 | ch05/p6/c18 | a | DONE (long tail 8D) | reference into this list at 11:1 |
 | ch05/p6/c19 | a | DONE (long tail 8D) | reference to a field of this object at 11:1 |
