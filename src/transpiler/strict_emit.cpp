@@ -6083,6 +6083,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 	Em namedFnValueRaw(const std::string &name, Expr *e);
 	Em callValue(CallExpr *c);
 	Em classCall(CallExpr *c, const Em &fv);
+	int fitOf(FuncStmt *f, const std::vector<Expr *> &args);
 	std::map<const ForEachStmt *, std::function<void(std::string &, int)>> compBodies;
 	// a loop body; when a `continue` inside a switch jumps to its end the body gets its own scope and the label
 	void wrapBody(const std::string &body0, std::string &out, int d) {
@@ -9343,6 +9344,28 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 // `f(args)` through a function value (a variable, a parameter, or the result of another call)
 // LT8A: `kind(args)` where `kind: class[T]`: the class is known at run time only. One branch per class that is T or inherits it; each builds its own object with
 // the constructor it runs (the VM binds the arguments to that constructor). A constructor whose parameters the argument types cannot meet raises the VM's TypeError.
+// 8F: does the call `(args)` meet constructor `f` exactly? 1: yes (arity with defaults, every argument of the parameter's own plain type); 0: no (arity, or an argument that
+// can never fit: a string for a number, another class); -1: the VM's scoring would decide (conversions, variadic parameters, unions)
+int Emitter::fitOf(FuncStmt *f, const std::vector<Expr *> &args) {
+	size_t np = f->params.size(), nreq = 0;
+	const bool var = np && f->params.back().isVariadic;
+	const size_t fixed = var ? np - 1 : np;
+	for (size_t i = 0; i < np; i++) { auto &p = f->params[i]; if (p.isKwargs || (p.isVariadic && i + 1 != np)) return -1; if (!p.defaultValue && !p.isVariadic) nreq++; }
+	for (auto *a : args) if (a->type == ExprType::BINARY && static_cast<BinExpr *>(a)->op == TokenType::COLON) return -1;
+	if ((!var && args.size() > np) || args.size() < nreq) return 0;
+	auto plain = [](const SType *t) { return t->k == TK::Int || t->k == TK::Float || t->k == TK::Bool || t->k == TK::Str; };
+	for (size_t i = 0; i < args.size(); i++) {
+		const ParamSpec &pp = i < fixed ? f->params[i] : f->params.back();
+		const SType *pt = pp.sty, *at = args[i]->sty;
+		if (!pt || !at || pp.mode != CopyMode::SHALLOW) return -1;
+		if (pt->k == at->k && plain(pt)) continue;
+		if (pt->k == TK::Class && at->k == TK::Class && pt->name == at->name) continue;
+		if (plain(pt) && plain(at) && (pt->k == TK::Str) != (at->k == TK::Str)) return 0;
+		if ((pt->k == TK::Class && plain(at)) || (plain(pt) && at->k == TK::Class)) return 0;
+		return -1;
+	}
+	return 1;
+}
 Em Emitter::classCall(CallExpr *c, const Em &fv) {
 	const SType *ct = c->sty ? classOfType(c->sty) : nullptr;
 	if (!ct || !classes.count(ct->name)) unsup("call of a class value of this type", c->line, c->col);
@@ -9354,27 +9377,37 @@ Em Emitter::classCall(CallExpr *c, const Em &fv) {
 	for (CInfo *ci : classOrder) {
 		if (!isAncestor(&tc, ci)) continue;
 		std::vector<FuncStmt *> cts = effectiveCtors(ci);
-		if (cts.size() > 1 || tcts.size() > 1) unsup("class value whose constructors are overloaded", c->line, c->col);
 		FuncStmt *d = cts.empty() ? nullptr : cts[0];
 		std::string code;
-		if (cts == tcts) code = "return " + newObject(*ci, d, c->args, c->line, c->col).c + ";";
+		bool chosen = false; // 8F: overloaded constructors (or one with defaults that the call leaves out): the one the argument types meet exactly
+		if (cts.size() > 1 || (cts.size() == 1 && cts != tcts && fitOf(cts[0], c->args) == 1)) {
+			FuncStmt *pick = nullptr;
+			int nfit = 0;
+			for (FuncStmt *f : cts) { int ft = fitOf(f, c->args); if (ft == 1) { pick = f; nfit++; } else if (ft < 0) unsup("class value whose constructors are overloaded (a call that fits them in a way the VM scores)", c->line, c->col); }
+			if (nfit != 1) unsup("class value whose constructors are overloaded (no one overload meets the arguments exactly)", c->line, c->col);
+			d = pick;
+			chosen = true;
+		}
+		if (chosen || cts == tcts) code = "return " + newObject(*ci, d, c->args, c->line, c->col).c + ";";
 		else { // another constructor: only a clear type mismatch (or a match by type) is known here
 			size_t np = d ? d->params.size() : 0;
+			const bool var = d && !d->params.empty() && d->params.back().isVariadic; // 8F: a trailing `*xs` takes the rest
 			std::string bad, badType = "TypeError";
-			if (c->args.size() != np) { // 8D: the VM's arity errors (the arguments are evaluated first)
+			if (c->args.size() != np || var) { // 8D: the VM's arity errors (the arguments are evaluated first)
 				size_t nreq = 0;
-				if (d) for (auto &pp : d->params) { if (pp.isVariadic || pp.isKwargs) unsup("class value: a subclass constructor with this parameter", c->line, c->col); if (!pp.defaultValue) nreq++; }
-				if (c->args.size() > np) { bad = "Too many arguments: '__construct__' takes " + std::to_string(np) + " but " + std::to_string(c->args.size()) + " were given"; badType = "TooManyArgumentsError"; }
+				if (d) for (size_t pi = 0; pi < d->params.size(); pi++) { auto &pp = d->params[pi]; if (pp.isKwargs || (pp.isVariadic && pi + 1 != d->params.size())) unsup("class value: a subclass constructor with this parameter", c->line, c->col); if (!pp.defaultValue && !pp.isVariadic) nreq++; }
+				if (!var && c->args.size() > np) { bad = "Too many arguments: '__construct__' takes " + std::to_string(np) + " but " + std::to_string(c->args.size()) + " were given"; badType = "TooManyArgumentsError"; }
 				else if (c->args.size() < nreq) { bad = "Missing required argument '" + d->params[c->args.size()].name + "'"; badType = "MissingArgumentError"; }
-				else unsup("class value: a subclass with a constructor of another arity (defaults)", c->line, c->col);
-				np = 0;
+				if (!bad.empty()) np = 0;
+				else np = c->args.size(); // 8F: defaults fill the rest
 			}
 			for (size_t i = 0; i < np && bad.empty(); i++) {
-				const SType *pt = d->params[i].sty, *at = c->args[i]->sty;
-				if (!pt || !at || d->params[i].isVariadic || d->params[i].isKwargs || d->params[i].mode != CopyMode::SHALLOW) unsup("class value: a subclass constructor with this parameter", c->line, c->col);
+				const ParamSpec &pp = (var && i + 1 >= d->params.size()) ? d->params.back() : d->params[i];
+				const SType *pt = pp.sty, *at = c->args[i]->sty;
+				if (!pt || !at || pp.isKwargs || pp.mode != CopyMode::SHALLOW) unsup("class value: a subclass constructor with this parameter", c->line, c->col);
 				if (pt->k == at->k && pt->k != TK::Class) continue;
 				if (vmT(pt).empty() || vmT(at).empty() || (pt->k == TK::Float && at->k == TK::Int) || (pt->k == TK::Int && at->k == TK::Bool) || (pt->k == TK::Float && at->k == TK::Bool)) unsup("class value: a subclass constructor that takes other types", c->line, c->col);
-				bad = "Type mismatch for '" + d->params[i].name + "': expected " + vmT(pt) + ", got " + vmT(at);
+				bad = "Type mismatch for '" + pp.name + "': expected " + vmT(pt) + ", got " + vmT(at);
 			}
 			if (bad.empty()) code = "return " + newObject(*ci, d, c->args, c->line, c->col).c + ";";
 			else {
