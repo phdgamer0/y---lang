@@ -2006,3 +2006,11 @@ Three branches from `cdbcb5a9`, run in parallel: `strict/speed3b-mem` (merged `3
 - Long bench set, native / hand time, D123 -> now: collatz 1.29 -> 1.23, fib 1.80 -> 0.78, linked_list 0.99 -> 0.98, matrix_nested 2.00 -> 1.90, method_calls 1.34 -> 1.23, object_tree 1.17 -> 1.19, particles 1.02 -> 1.02, prime_sieve 1.61 -> 0.99, state_machine 1.71 -> 0.95, string_list 2.31 -> 1.24. Geometric mean 1.47 -> 1.12 (owner's target 1.4).
 - Checks after all three merges: tests/run.sh 333; strict examples `ALL 3870`, 0 verification failures (strict 2,463, native 2,245); strict native suite, strict_native_all, fuzz pass; ASan/UBSan 793 clean; corpus 3,753 pass, 2 native crashes from `~/.yenv/lib/liby-raylib.so` built against the old headers (`ClassObject` gained `fieldOrder`; there is no library ABI check). MSVC CI green again at `77eee704`.
 - Open for the owner: flat `list[str]` still wanted; first escape-analysis rule; VM `[obj] * n` now shares; reflection base-first order; counter-rule limits; raise wording; unroll on every counted loop; rebuild liby-raylib and add an ABI stamp; pre-existing: `n = n * 2` on a by-value int parameter gives "Type mismatch" natively but "Cannot change type of locked variable" in the VM.
+
+## Long tail 5 (D125)
+
+Branch `strict/longtail5` from `f5674c44`; notes in `docs/longtail.md` ("Long tail 5").
+
+- Native now takes `list[list[Class]]` (destroy order front to back at both levels; `$` clones the objects with one memo), `tuple[T, ...]` as variable / parameter / result / field / library result (the VM's tuple in a `ys::V`: index, slice, loop, `===`, `+`, ordering by first element), tuple methods through the VM, `dict.sorted_keys()` / `sorted_by_value()`, set results from the library, and `dict[K, Class]` (print, `$`, `values()`, `get()`, `d["k"].f = v`).
+- Checker: a constructor's locals are typed before the fields inferred from them (`let self.num := num // g` was `<error>`). It exposed 4 strict book files with `__less__` / `__equals__` declared `-> int` that return a bool; fixed to `-> bool`.
+- Strict examples: strict 2,463, native 2,245 -> 2,259 (14 rows). `class[T]` (3 rows), `__advance__` (3), references (~25) not done; `object()` parameters were done in rulings 3c.
