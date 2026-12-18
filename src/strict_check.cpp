@@ -45,6 +45,7 @@ const std::vector<LintInfo> &strictTable() {
 		{"narrow-alias", "an `as @n` reference into a union that something could change to another alternative"},
 		{"capture-unknown", "a closure capture list (`function<<a, b>>`) that names a variable which is not visible where the function is made"},
 		{"capture-name", "a closure capture list that names a parameter of the same function"},
+		{"instance-method-on-class", "an instance method (its body uses `self`) called on the class itself, with no object"},
 	};
 	return table;
 }

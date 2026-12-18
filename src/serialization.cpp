@@ -214,7 +214,10 @@ void saveFunction(FunctionObject *func, std::ostream &os) {
 		saveChunk(rc, os);
 	}
 
-	os.write(reinterpret_cast<const char *>(&func->returnsConst), sizeof(func->returnsConst));
+	{ // bit 0: returnsConst; bit 1: usesSelf (an older file has 0 or 1 here)
+		uint8_t rc = (func->returnsConst ? 1 : 0) | (func->usesSelf ? 2 : 0);
+		os.write(reinterpret_cast<const char *>(&rc), 1);
+	}
 	os.write(reinterpret_cast<const char *>(&func->isCached), sizeof(func->isCached));
 	{ // bit 0: returnsRef; the bits above: closure capture slots (0 for every other function: such a file is byte-identical to an older one)
 		uint8_t rr = (func->returnsRef ? 1 : 0) | (uint8_t)(func->captureSlots << 1);
@@ -258,7 +261,8 @@ FunctionObject *loadFunction(std::istream &is) {
 	for (uint32_t i = 0; i < numRetChunks; ++i)
 		defaultRetChunks.push_back(loadChunk(is));
 
-	bool returnsConst = rdv<bool>(is);
+	uint8_t rcByte = rdv<uint8_t>(is);
+	bool returnsConst = (rcByte & 1) != 0;
 	bool isCached = rdv<bool>(is);
 	uint8_t rrByte = rdv<uint8_t>(is);
 	bool returnsRef = (rrByte & 1) != 0;
@@ -273,6 +277,7 @@ FunctionObject *loadFunction(std::istream &is) {
 	func->returnSpec = returnSpec;
 	func->name = name;
 	func->captureSlots = captureSlots;
+	func->usesSelf = (rcByte & 2) != 0;
 	return func;
 }
 

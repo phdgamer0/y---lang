@@ -325,6 +325,8 @@ void saveAssembly(Chunk *mainChunk, std::ostream &os, const CompiledSource *src)
 		os << "  .returnsConst " << f->returnsConst << "\n";
 		os << "  .isCached " << f->isCached << "\n";
 		os << "  .returnsRef " << f->returnsRef << "\n";
+		if (f->usesSelf)
+			os << "  .usesSelf 1\n";
 		if (f->captureSlots)
 			os << "  .captures " << f->captureSlots << "\n";
 		os << "  .retChunks " << f->defaultRetChunks.size() << "\n";
@@ -767,6 +769,8 @@ Chunk *loadAssembly(std::istream &is, CompiledSource *src) {
 					f->returnsConst = directiveInt(13, 0, 1);
 				} else if (line.substr(0, 11) == ".returnsRef") {
 					f->returnsRef = directiveInt(11, 0, 1);
+				} else if (line.substr(0, 9) == ".usesSelf") {
+					f->usesSelf = directiveInt(9, 0, 1);
 				} else if (line.substr(0, 9) == ".captures") {
 					f->captureSlots = directiveInt(9, 0, 120);
 				} else if (line.substr(0, 9) == ".isCached") {

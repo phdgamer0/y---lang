@@ -1,0 +1,12 @@
+#mode=strict
+define class Who: {
+   #public:
+      define function me() -> Who | None: { return self }
+      define function name() -> str: { return obj.__class_name__ }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   println(Who.name())
+   println(Who.me())
+}

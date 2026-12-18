@@ -1,5 +1,6 @@
 // Stage S2 of `#mode=strict`: calls (functions, methods, constructors, built-ins, function values) resolved at compile time.
 #include "strict_internal.hpp"
+#include "strict_walk.hpp"
 #include <algorithm>
 
 const std::vector<std::string> &builtinMethodNames(const std::string &kind); // src/methods.cpp
@@ -830,6 +831,20 @@ TypeP StrictTc::methodCall(MethodCallExpr *m, TypeP expected) {
 							expr(isNamedArg(a) ? static_cast<BinExpr *>(a)->right : a);
 						return tInvalid();
 					}
+				bool needsSelf = !ms->empty(); // every overload names `self`: the VM raises TypeError (no instance)
+				for (auto &mi : *ms) {
+					bool u = false;
+					if (mi->decl)
+						sw::visitStmts(mi->decl->body, [](Stmt *) {}, [&](Expr *x) { u = u || (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == "self"); });
+					needsSelf = needsSelf && u;
+				}
+				if (needsSelf) {
+					err("instance-method-on-class", "instance method '" + m->method + "' of class '" + ot->name + "' called on the class (no instance)", m->line, m->col, m->method, "needs an object")
+						.helps.push_back("call it on an object, or write the method without `self`");
+					for (auto *a : m->args)
+						expr(isNamedArg(a) ? static_cast<BinExpr *>(a)->right : a);
+					return tInvalid();
+				}
 				std::vector<std::shared_ptr<FuncInfo>> cands = *ms;
 				return userCallArgs(*this, m, m->args, cands, "'" + ot->name + "." + m->method + "'", Resolved::StaticMethod, nullptr);
 			}

@@ -1,4 +1,5 @@
 #include "ylang/vm.hpp"
+#include <cstring>
 #include "ylang/diagnostics.hpp"
 #include "ylang/objects.hpp"
 #include "ylang/diagnostics.hpp"
@@ -2687,14 +2688,17 @@ void Interpreter::resolveImport(std::string lib, std::vector<std::string> sym, s
 	}
 
 	void *handle = nullptr;
+	std::string loadedPath;
 	for (const auto &path : searchPaths) {
 #ifdef _WIN32
 		handle = (void *)LoadLibraryA(path.c_str());
 #else
 		handle = dlopen(path.c_str(), RTLD_LAZY);
 #endif
-		if (handle)
+		if (handle) {
+			loadedPath = path;
 			break;
+		}
 	}
 
 	if (!handle) {
@@ -2710,6 +2714,26 @@ void Interpreter::resolveImport(std::string lib, std::vector<std::string> sym, s
 		else
 			err.help("to import a file, name it with its extension: import \"" + lib + ".ymm\"");
 		throw err;
+	}
+
+	// the library carries the ABI stamp of the headers it was built with (include/ylang/abi.hpp): a mismatch would crash
+	{
+#ifdef _WIN32
+		const YlangAbiStamp *theirs = (const YlangAbiStamp *)GetProcAddress((HMODULE)handle, "ylang_abi_stamp");
+#else
+		const YlangAbiStamp *theirs = (const YlangAbiStamp *)dlsym(handle, "ylang_abi_stamp");
+#endif
+		const YlangAbiStamp &mine = ylang_abi_stamp;
+		const std::string where = "the library '" + lib + "' (" + loadedPath + ")";
+		if (!theirs)
+			throw ImportError(where + " has no ABI stamp: it was built against older ymm headers", 0, 0)
+				.help("rebuild it with the current headers (`yenv install " + lib + "`, or the library's own build)");
+		if (std::memcmp(theirs, &mine, sizeof(YlangAbiStamp)) != 0)
+			throw ImportError(where + " was built for ABI " + std::to_string(theirs->version) + " (object sizes " + std::to_string(theirs->sizeofValue) + "/" +
+				std::to_string(theirs->sizeofClassObject) + "/" + std::to_string(theirs->sizeofInstanceObject) + "/" + std::to_string(theirs->sizeofFunctionObject) +
+				") but this ymm is ABI " + std::to_string(mine.version) + " (" + std::to_string(mine.sizeofValue) + "/" + std::to_string(mine.sizeofClassObject) + "/" +
+				std::to_string(mine.sizeofInstanceObject) + "/" + std::to_string(mine.sizeofFunctionObject) + ")", 0, 0)
+				.help("rebuild it with the current headers (`yenv install " + lib + "`, or the library's own build)");
 	}
 
 	typedef void (*LoadModuleFunc)(std::shared_ptr<Env>, const std::vector<std::string> &);
