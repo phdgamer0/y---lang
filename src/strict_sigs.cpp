@@ -991,6 +991,9 @@ range.reverse(bool) -> range
 # ---- module Random
 @Random.RandFloat() -> float
 @Random.RandChoice(iter[T]) -> T
+@Random.Sample(set[T], int) -> set[T]
+@Random.Sample(str, int) -> str
+@Random.Sample(tuple[T, ...], int) -> tuple[T, ...]
 @Random.Sample(iter[T], int) -> list[T]
 # ---- module Time
 @Time.Sleep(num) -> None
