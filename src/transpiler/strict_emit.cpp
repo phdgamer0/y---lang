@@ -179,7 +179,7 @@ K kindOf(TypeP t) {
 			}
 			if (lists && ok) return K::TL;
 		}
-		if (t->flex) return t->args.size() == 1 && (t->args[0]->k == TK::Int || t->args[0]->k == TK::Float || t->args[0]->k == TK::Bool || t->args[0]->k == TK::Str) ? K::RG : K::X; // a tuple of any length of scalars: the VM's own tuple held as a ys::V (like a range). // (LT2: the empty tuple `()` is std::tuple<>) a flex tuple is the value of a variadic parameter: only its parameter uses it (variadicList)
+		if (t->flex) return t->args.size() == 1 && (t->args[0]->k == TK::Int || t->args[0]->k == TK::Float || t->args[0]->k == TK::Bool || t->args[0]->k == TK::Str || (t->args[0]->k == TK::Tuple && (kindOf(t->args[0]) == K::RG || kindOf(t->args[0]) == K::T))) ? K::RG : K::X; // a tuple of any length of scalars: the VM's own tuple held as a ys::V (like a range). // (LT2: the empty tuple `()` is std::tuple<>) a flex tuple is the value of a variadic parameter: only its parameter uses it (variadicList)
 		for (auto *a : t->args)
 			if (!(a->k == TK::Int || a->k == TK::Float || a->k == TK::Bool || a->k == TK::Str || kindOf(a) == K::FX || (a->k == TK::Enum && (kindOf(a) == K::I || kindOf(a) == K::S)) || (a->k == TK::Tuple && kindOf(a) == K::T))) return K::X;
 		return K::T;
@@ -5897,6 +5897,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		case K::NM: r.c = "ys::from<ys::Num>(" + v + ")"; break;
 		case K::U: if (isClassUnion(t)) unsup("a union of objects from a library call", line, col); r.c = "ys::from<" + cppT(t) + ">(" + v + ")"; break;
 		case K::T: r.c = "ys::from<" + cppT(t) + ">(" + v + ")"; break;
+		case K::SE: r.c = "ys::from<" + cppT(t) + ">(" + v + ")"; break;
 		case K::D: if (dictCell(t->args[1]) || bigT(t->args[1]) || kindOf(t->args[1]) == K::NM || kindOf(t->args[1]) == K::U) unsup("library result of type " + t->str(), line, col); r.c = "ys::from<" + cppT(t) + ">(" + v + ")"; r.ty = t; break;
 		case K::RG: r.c = v; r.ty = t; break;
 		case K::P: r.c = "ys::from_opt<" + cppT(optInner(t)) + ">(" + v + ")"; break;
@@ -9749,6 +9750,13 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			if (kindOf(m->sty) != K::G || m->sty->args.size() != 1 || kindOf(m->sty->args[0]) != K::T) unsup("dict items() of this type", m->line, m->col);
 			return Em{"ys::ditems<" + cppT(m->sty) + ">(" + recv.c + ")", K::G, false, m->sty};
 		}
+		if ((mn == "sorted_keys" || mn == "sorted_by_value") && m->args.size() <= 1 && (vk == K::I || vk == K::F || vk == K::B || vk == K::S)) { // stable sort, then reversed when asked
+			std::string rv = "false";
+			if (m->args.size() == 1) { Em a = ex(m->args[0]); if (a.k != K::B) unsup("dict " + mn + " argument", m->line, m->col); rv = a.c; }
+			K rk = kindOf(m->sty);
+			if (mn == "sorted_keys" && (rk == K::G || rk == K::LI)) return Em{"ys::dsorted_keys<" + cppT(m->sty) + ">(" + recv.c + ", " + rv + ")", rk, false, m->sty};
+			if (mn == "sorted_by_value" && rk == K::G) return Em{"ys::dsorted_by_value<" + cppT(m->sty) + ">(" + recv.c + ", " + rv + ")", rk, false, m->sty};
+		}
 		if (mn == "clear" && m->args.empty() && isPlace(m->object) && m == discardExpr) return Em{"(ys::dclear(" + recv.c + "), 0)", K::N};
 		if (mn == "get" && (m->args.size() == 1 || m->args.size() == 2)) {
 			Em k = ex(m->args[0]);
@@ -9766,7 +9774,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		}
 		unsup("dict method " + mn, m->line, m->col);
 	}
-	if (recv.k == K::I || recv.k == K::F || recv.k == K::B || recv.k == K::NM || recv.k == K::RG) { // a method of a number (or a range value, S21): the VM's own, on a copy (numbers are values)
+	if (recv.k == K::I || recv.k == K::F || recv.k == K::B || recv.k == K::NM || recv.k == K::RG || recv.k == K::T) { // (a tuple too: the VM's own method on a copy) a method of a number (or a range value, S21): the VM's own, on a copy (numbers are values)
 		bool mutating = m->res && !m->res->sig.empty() && m->res->sig[0] == '!';
 		if (mutating && recv.k == K::RG && recv.ty && recv.ty->k == TK::Bytes) { // an in-place method of a bytes: the VM's own, on the object of the variable
 			if (!isPlace(m->object)) unsup("in-place bytes method on a temporary", m->line, m->col);

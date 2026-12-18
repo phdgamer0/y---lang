@@ -1,0 +1,18 @@
+#mode=strict
+define function main() -> None: {
+   let t : tuple[int, int, int, int] = (3, 1, 2, 3)
+   println(t.count(3), t.index(2))
+   println(t.sum(), t.min(), t.max(), t.average())
+   println(t.join("+"))
+   println(2 is in t, t.first(), t.last(), t.take(2), t.drop(3))
+   println(t.sorted(), t.reversed(), t.median(), t.to_list(), t.to_set())
+   println(typeof(t.take(2)), typeof(t.sorted()))
+   let s : tuple[str, str] = ("b", "a")
+   println(s.sorted(), s.join("-"))
+   let d : dict[str, int] = {"b": 2, "a": 3, "c": 1}
+   println(d.sorted_keys(), d.sorted_keys(true), d.sorted_by_value(), d.sorted_by_value(true))
+   let e : dict[int, float] = {5: 1.5, 2: 0.5}
+   println(e.sorted_keys(), e.sorted_by_value())
+   let ks : list[str] = d.sorted_keys()
+   println(ks)
+}

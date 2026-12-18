@@ -874,6 +874,7 @@ public:
 	static bool is_none(const V &v);
 	static int tag(const V &v); // 0 None, 1 int, 2 BigInt, 3 float, 4 bool, 5 string, -1 anything else
 	static V tup(const std::vector<V> &e); // a tuple value
+	template <class... Ts> static V of(const std::tuple<Ts...> &t) { std::vector<V> e; std::apply([&](const auto &...x) { (e.push_back(of(x)), ...); }, t); return tup(e); } // a native tuple as the VM's
 	static size_t tlen(const V &t);
 	static V tat(const V &t, size_t i);
 	static void push(V &list, const V &e);
@@ -1609,6 +1610,7 @@ template <class K> inline std::string fmt_set(const Set<K> &s) {
 }
 // `$s`: a copy keeps the order
 template <class K> inline Set<K> scopy(const Set<K> &s) { return s; }
+template <class K, class H> inline void read_back(const V &v, OrdSet<K, H> &dst) { V l = call_func("list", {v}, 0, 0); dst.clear(); for (size_t i = 0; i < V::len(l); i++) { K k; read_back(V::at(l, i), k); dst.insert(k); } } // a set from the library, in its order
 template <class K> inline std::vector<K> ssnap(const Set<K> &s) { return std::vector<K>(s.begin(), s.end()); }
 inline std::string skey_str(i64 k) { return std::to_string(k); }
 inline std::string skey_str(const std::string &k) { return k; }
@@ -1748,6 +1750,9 @@ inline void lpush(std::vector<B8> &v, bool x) { v.push_back(x); }
 template <class T> inline void lpush(std::vector<ys::Cp<T>> &v, T x) { v.push_back(ys::mkcell<T>(std::move(x))); }
 // `list.map(f)` on a list of objects: f runs on each element in order (a snapshot of the handles)
 template <class L, class E, class F> inline L list_map(const std::vector<E> &v, const F &f) { std::vector<E> snap(v); L r; r.reserve(snap.size()); for (const E &e : snap) lpush(r, f(e)); return r; }
+// sorted_keys / sorted_by_value: stable sort by `<` (keys are int or str; values int, float, bool or str), reversed afterwards when asked (the VM's pairsOf)
+template <class L, class K, class V> inline L dsorted_keys(const Dict<K, V> &d, bool rev) { std::vector<K> v; v.reserve(d.size()); for (auto &kv : d) v.push_back(kv.first); std::stable_sort(v.begin(), v.end(), [](const K &a, const K &b) { return a < b; }); if (rev) std::reverse(v.begin(), v.end()); L r; r.reserve(v.size()); for (auto &e : v) dpush(r, e); return r; }
+template <class L, class K, class V> inline L dsorted_by_value(const Dict<K, V> &d, bool rev) { std::vector<std::pair<K, V>> v(d.begin(), d.end()); std::stable_sort(v.begin(), v.end(), [](const std::pair<K, V> &a, const std::pair<K, V> &b) { return a.second < b.second; }); if (rev) std::reverse(v.begin(), v.end()); L r; r.reserve(v.size()); for (auto &kv : v) r.push_back(ys::mkcell<typename L::value_type::element_type>(kv.first, kv.second)); return r; }
 template <class L, class K, class V> inline L ditems(const Dict<K, V> &d) { L r; r.reserve(d.size()); for (auto &kv : d) r.push_back(ys::mkcell<typename L::value_type::element_type>(kv.first, kv.second)); return r; }} // namespace ys
 namespace ys {
 // Lst is a std::vector for every helper that takes one; these generic helpers take any `const T &` and would win over the vector overloads by an exact match
