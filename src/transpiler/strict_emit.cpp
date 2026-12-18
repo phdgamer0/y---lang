@@ -2865,6 +2865,7 @@ public:
 		for (LetStmt *l : allFields(ci)) {
 			K k = kindOf(l->sty);
 			if (bigT(l->sty)) unsup("bigint field (the VM locks such a field to int)", l->line, l->col);
+			if (k == K::N && l->sty->k == TK::None) { st += "    std::nullptr_t f_" + l->name.substr(5) + "{};\n"; continue; } // a field of type None (8G): only None fits
 			if (!(k == K::I || k == K::F || k == K::FX || k == K::B || k == K::S || k == K::LI || k == K::LF || k == K::LB || k == K::O || k == K::LO || k == K::G || k == K::P || k == K::U || k == K::NM || k == K::ER || k == K::CL || k == K::FN || (k == K::D && dictScalar(l->sty)) || (k == K::RG && (l->sty->k == TK::Bytes || l->sty->k == TK::Tuple))))
 				unsup("field of type " + l->sty->str(), l->line, l->col);
 			st += "    " + cppK(k, l->sty) + " f_" + l->name.substr(5) + "{};\n";
@@ -4018,6 +4019,8 @@ public:
 			c = yi && yf ? "true" : yi ? "!(" + L.c + ").isF" : yf ? "(" + L.c + ").isF" : "false";
 		} else if (L.k == K::I || L.k == K::F || L.k == K::B || L.k == K::S || L.k == K::NL) {
 			c = yes(st) ? "true" : "false";
+		} else if (L.k == K::N && st && st->k == TK::None && !L.c.empty()) { // a field of type None: read it (it may raise), then the answer is static
+			c = "((void)(" + L.c + "), " + (yes(st) ? "true" : "false") + ")";
 		} else unsup("type test on this type", line, col);
 		return Em{"(" + c + ")", K::B};
 	}
@@ -5070,7 +5073,9 @@ public:
 				Expr *rv = r->value;
 				bool noneVal = rv->sty && rv->sty->k == TK::None && ((rv->type == ExprType::VAR && static_cast<VarExpr *>(rv)->name == "None") || rv->type == ExprType::CALL);
 				bool ctorLit = cur->isCtor && (rv->type == ExprType::NUMBER || rv->type == ExprType::STRING || rv->type == ExprType::BOOL);
-				if (!noneVal && !ctorLit) unsup("value returned from a None function", s->line, s->col);
+				bool getNone = rv->type == ExprType::GET && rv->sty && rv->sty->k == TK::None; // 8G: `return self.top` of a field of type None
+				if (!noneVal && !ctorLit && !getNone) unsup("value returned from a None function", s->line, s->col);
+				if (getNone) { Em v = ex(rv); out += I + "(void)(" + v.c + ");\n"; emitJump('r', I, out, "", s->line, s->col); return; }
 				if (rv->type == ExprType::CALL) { Em v = ex(rv, true); out += I + dropOf(v) + ";\n"; }
 				emitJump('r', I, out, "", s->line, s->col);
 				return;
@@ -6851,7 +6856,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			}
 			if (g->object->sty && classOfType(g->object->sty)) {
 				K fk = kindOf(e->sty);
-				if (!(fk == K::I || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::O || fk == K::LO || fk == K::G || fk == K::P || fk == K::U || fk == K::NM || fk == K::ER || fk == K::CL || fk == K::FN || (fk == K::D && dictScalar(e->sty)) || (fk == K::RG && e->sty && (e->sty->k == TK::Bytes || e->sty->k == TK::Tuple)))) unsup("field of type " + (e->sty ? e->sty->str() : std::string("?")), e->line, e->col);
+				if (!(fk == K::N && e->sty && e->sty->k == TK::None) && !(fk == K::I || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::O || fk == K::LO || fk == K::G || fk == K::P || fk == K::U || fk == K::NM || fk == K::ER || fk == K::CL || fk == K::FN || (fk == K::D && dictScalar(e->sty)) || (fk == K::RG && e->sty && (e->sty->k == TK::Bytes || e->sty->k == TK::Tuple)))) unsup("field of type " + (e->sty ? e->sty->str() : std::string("?")), e->line, e->col);
 				if (narrowedOpt(g)) return Em{guardObj(g->object, 'g', g->name, g->line, g->col) + "->f_" + g->name + ".value()", fk, false, e->sty};
 				return Em{guardObj(g->object, 'g', g->name, g->line, g->col) + "->f_" + g->name, fk, false, e->sty};
 			}

@@ -106,7 +106,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch09/ex55 | a (was c) | open | the VM runs it correctly and the checker has no override rule (int `area` overridden by float): left for the owner; native refuses the override |
 | ch09/ex76 | a | open | a method whose override has another default value for a parameter at 15:62 |
 | ch09/ex78 | a | open | constructor of NoSuper that does not call super().__construct__ as a statement at 21:7 |
-| ch09/ex81 | a | open | field of type None at 4:52 |
+| ch09/ex81 | a | done (8G) | field of type None at 4:52 |
 | ch09/ex86 | a | open | static field of this type or without a type at 4:7 |
 | ch09/ex92 | a (was c) | open | the VM runs it; `-> class` is fine for the checker (only the native emitter prints it as `<error>`). VM suspect for the owner: `Who.me()` (an instance method called on the class) prints None instead of raising |
 | ch10/bit2 | a | DONE (long tail 7) | compound assignment on an object at 16:6 |
