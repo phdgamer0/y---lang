@@ -1,0 +1,19 @@
+#mode=strict
+define function show(a: int, b: int = 2, *rest: int) -> None: { println(a, b, rest) }
+define function dflt(a: int, b: int = 5, c: int = 7) -> int: { return a * 100 + b * 10 + c }
+define function tail(a: float, *more: float) -> float: { return a + length(more) }
+define function main() -> None: {
+   let none : list[int] = []
+   let one : list[int] = [1]
+   let two : list[int] = [1, 2]
+   let four : list[int] = [4, 5, 6, 7]
+   show(*one)
+   show(*two)
+   show(*four)
+   println(dflt(*one), dflt(*two), dflt(*[3, 3, 3]))
+   println(tail(*[1.5]), tail(*[1.5, 2.0, 3.0]))
+   try: { show(*none) } catch Error as e do: { println(e.message) }
+   try: { println(dflt(*none)) } catch Error as e do: { println(e.message) }
+   try: { println(dflt(*four)) } catch Error as e do: { println(e.message) }
+   println(dflt(*four))
+}

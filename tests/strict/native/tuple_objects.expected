@@ -1,0 +1,76 @@
+warning[W0044 never-changed]: 't' is never changed
+  --> tuple_objects.Y:10:8
+   |
+10 |    let t : tuple[Box, int, Box] = (Box(1), 7, Box(2))
+   |        ^ only read
+   = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const t`
+10 ~    let const t : tuple[Box, int, Box] = (Box(1), 7, Box(2))
+
+warning[W0044 never-changed]: 'u' is never changed
+  --> tuple_objects.Y:17:8
+   |
+17 |    let u : tuple[Box, str] = $t
+   |        ^ only read
+   = help: a variable that is only read can be `let const u = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const u`
+17 ~    let const u : tuple[Box, str] = $t
+
+warning[W0044 never-changed]: 'v' is never changed
+  --> tuple_objects.Y:19:8
+   |
+19 |    let v : tuple[Box, str] = t
+   |        ^ only read
+   = help: a variable that is only read can be `let const v = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const v`
+19 ~    let const v : tuple[Box, str] = t
+
+warning[W0044 never-changed]: 'sh' is never changed
+  --> tuple_objects.Y:22:8
+   |
+22 |    let sh : tuple[int, Box] = (3, own)
+   |        ^^ only read
+   = help: a variable that is only read can be `let const sh = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const sh`
+22 ~    let const sh : tuple[int, Box] = (3, own)
+
+warning[W0044 never-changed]: 'w' is never changed
+  --> tuple_objects.Y:31:8
+   |
+31 |    let w : tuple[Box, Box] = (Box(30), Box(31))
+   |        ^ only read
+   = help: a variable that is only read can be `let const w = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const w`
+31 ~    let const w : tuple[Box, Box] = (Box(30), Box(31))
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> tuple_objects.Y:32:8
+   |
+32 |    let x : tuple[Box, Box] = $w
+   |        ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+32 ~    let const x : tuple[Box, Box] = $w
+
+warning: tuple_objects.Y (6 warnings)
+(<Box instance>, 7, <Box instance>)
+3 7 2 1
+leaving
+free 1
+free 2
+10 10 false true true
+true
+16 true
+rebound 20 10
+free 16
+free 10
+free 10
+free 20
+30 31
+end
+free 30
+free 31
+free 30
+free 31
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1,0 +1,35 @@
+#mode=strict
+define class Box: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+      define function __destruct__() -> None: { println("free", self.n) }
+   #protected:
+   #private:
+}
+define function scope_one() -> None: {
+   let t : tuple[Box, int, Box] = (Box(1), 7, Box(2))
+   println(t)
+   println(length(t), t[1], t[-1].n, t[0].n)
+   println("leaving")
+}
+define function scope_two() -> None: {
+   let t : tuple[Box, str] = (Box(10), "x")
+   let u : tuple[Box, str] = $t
+   println(t[0].n, u[0].n, t[0] is u[0], t[0] is t[0], t[0] is not u[0])
+   let v : tuple[Box, str] = t
+   println(v[0] is t[0])
+   let own : Box = Box(15)
+   let sh : tuple[int, Box] = (3, own)
+   own.n = 16
+   println(sh[1].n, sh[1] is own)
+   t = (Box(20), "y")
+   println("rebound", t[0].n, v[0].n)
+}
+define function main() -> None: {
+   scope_one()
+   scope_two()
+   let w : tuple[Box, Box] = (Box(30), Box(31))
+   let x : tuple[Box, Box] = $w
+   println(w[0].n, x[1].n)
+   println("end")
+}

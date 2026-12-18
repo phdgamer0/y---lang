@@ -1,0 +1,17 @@
+#mode=strict
+define function show(@const x: int | list[int]) -> None: { println(x) }
+define function kind(@const v: int | str | list[float] | None) -> str: {
+   println(v)
+   return "ok"
+}
+define function main() -> None: {
+   show(1)
+   let a : list[int] = [1, 2]
+   show(a)
+   show(@a)
+   a.append(3)
+   show(@a)
+   println(kind(None), kind("s"), kind([1.5]), kind(4))
+   let f : list[float] = [0.5]
+   println(kind(@f))
+}

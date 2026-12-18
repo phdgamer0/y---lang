@@ -2106,3 +2106,7 @@ Branch `strict/lt8i` from `feature-transpiler`; notes in `docs/longtail.md` ("Lo
 - Audit of every place where the VM shares a list but native copied: found and refused (wrong output before) a list field assigned a call result / conditional / `list[Class]` / `list[int8]` field / union field, and a list literal element or `append` of a call that returns a field. Found and fixed: `$obj` copies the fields in the VM's hash order (the emitter now reproduces it with the same `std::unordered_map`). Everything else probed matched (table in the long-tail notes).
 - Native now takes: `ns["name"]` and `ns.f` as a value on namespace imports, `sort()` on a list of scalar unions, single-inheritance destructor families (`dtor8`).
 - Strict examples: native 2,379 -> 2,386 (7 rows), see the final check lines in the long-tail notes. Left: native shared list fields (no row needs them), const inner cells, `spreaddict`, `enum2`, `ovl2`, `refl9`, `dtor7`, `b64`, unions with objects, module key lists.
+
+## Long tail 8J (D139)
+
+Branch `strict/lt8j`. Eight rows native (`ex114`, `ex132`, `d02b_set_object_copy`, `b58`, `stage1`, `iter6`, `b13`, `t_args`): tuple of objects (`ys::OT`, front to back death), `set[Obj]` / `dict[Obj, V]` (`ys::OKey`, the VM's instance hash), list-of-lists unpack sharing cells, object f-string spec, fresh-list `__traverse__` in a multi-collection loop, const union reference parameter, `f(*xs)` with defaults / variadic. Three rows left with reasons (`b26`, `c42`, `refl1`); see docs/longtail.md "Long tail 8J".

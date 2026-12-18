@@ -34,7 +34,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch05/ex/nested_alias | a | done (8B) | variable type list[int \| list[int]] at 4:4 |
 | ch05/p11 | a | done (8H) | a list variable put in a tuple that the function also changes (the VM shares the list) at 14:38 |
 | ch05/p12 | a | done (8B) | __copy__ outside the matched shapes: an object with the hook passed to a parameter that is variadic, `@` or `$` at 22:6 |
-| ch05/p4/b13 | a | open | parameter type int \| list[int] at 1:14 |
+| ch05/p4/b13 | a | done (8J) | parameter type int \| list[int] at 1:14 |
 | ch05/p4/c16 | a | DONE (long tail 8D) | reference loop over a list that the body changes in a way the generation counter cannot follow at 2:53 |
 | ch05/p4/d08 | a | DONE (long tail 8A) | reference argument that is not a variable at 3:100 |
 | ch05/p4/e02 | a | done (8H) | string method on a dict value (the VM changes the stored string in place; S15 n16) at 2:132 |
@@ -58,13 +58,13 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch05/p7/b13 | a | done (8F) | reference to a dict entry of this type at 4:4 |
 | ch05/p7/b26 | a | open | variable type list[int \| bigint] at 3:4 |
 | ch05/p7/b31 | a | DONE (long tail 8D) | reference loop over a dict that the body mentions at 4:4 |
-| ch05/p7/b58 | a | open | unpacking of this value at 4:4 |
+| ch05/p7/b58 | a | done (8J) | unpacking of this value at 4:4 |
 | ch05/p7/c104 | a | DONE (long tail 7) | reference to this variable at 6:4 |
 | ch05/q07 | a | done (8F) | reference to a dict entry of this type at 4:4 |
 | ch06/b19b_resize_catch | b | open | VM decides from std::vector::capacity() and raises a Warning; native capacity differs |
 | ch06/b28_edit | a | open | list element of another type at 10:13 |
 | ch06/c05_tuple_keys | a | DONE (long tail 7) | variable type dict[tuple[int, int], str] at 3:4 |
-| ch06/d02b_set_object_copy | a | open | variable type set[Box] at 12:4 |
+| ch06/d02b_set_object_copy | a | done (8J) | variable type set[Box] at 12:4 |
 | ch06/d07_set_uses | a | DONE (long tail 7) | set literal of type set[int] at 10:26 |
 | ch06/e10_key_types | a | open | variable type dict[tuple[int, int] \| int \| float \| bool \| str, str] at 3:4 |
 | ch06/f08_vector_functional | a | done (8H) | vector method select at 3:13 |
@@ -98,9 +98,9 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch09/ex07 | a | DONE (long tail 8A) | variable type class[Point] at 10:4 |
 | ch09/ex109 | c | DONE (long tail 8C) | S0021 access-violation: `cannot create C: its constructor is protected`; the row left the strict set (dynamic-by-purpose) |
 | ch09/ex11 | a | done (8G) | static field of this type or without a type at 4:7 |
-| ch09/ex114 | a | open | variable type tuple[Box, int] at 15:4 |
+| ch09/ex114 | a | done (8J) | variable type tuple[Box, int] at 15:4 |
 | ch09/ex115 | a | DONE (long tail 8A) | parameter type class[Animal] at 4:1 |
-| ch09/ex132 | a | open | list method index on a list of objects at 10:15 |
+| ch09/ex132 | a | done (8J) | list method index on a list of objects at 10:15 |
 | ch09/ex33 | a | done (8G) | field of this type at 7:18 |
 | ch09/ex39 | a (was c) | open | the VM runs it correctly and the checker has no override rule (`area() -> None` in Shape, `-> int` in Sq): left for the owner (a covariance rule would be new strict policy); native refuses the override |
 | ch09/ex45 | a | done (8G) | field n redeclared in a derived class at 19:10 |
@@ -135,7 +135,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch10/insp2 | a | done (8B) | __display__ / __to_string__ that does not return a string at 10:7 |
 | ch10/isop2 | a | DONE (long tail 8D) | name 'Dog' at 23:12 |
 | ch10/iter2 | a | done (8E) | loop over an object whose __traverse__ is not `return self.field` or a body that returns a fresh list at 10:4 |
-| ch10/iter6 | a | open | for over several collections of this type at 10:4 |
+| ch10/iter6 | a | done (8J) | for over several collections of this type at 10:4 |
 | ch10/logic6 | a | open | `and`/`or` that yields an operand of an object and an int at 10:60 (the xor/nand/nor/nxor part is native since 8E) |
 | ch10/ops1 | a | done (8B) | field of type int \| float at 4:10 |
 | ch10/ovl2 | a | open | member .x of an `object()` read without narrowing (needs `if o is C as v:`) at 5:67 |
@@ -171,7 +171,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch13/vc | a | done (8H) | const vector at 4:4 |
 | ch13/vd | a | done (8H) | in-place vector method whose result is used at 7:24 |
 | ch14/prec4 | a | DONE (long tail 7) | compound assignment operator at 14:8 |
-| ch14/proj/stage1 | a | open | argument of this type for a library call at 68:33 |
+| ch14/proj/stage1 | a | done (8J) | argument of this type for a library call at 68:33 |
 | ch15/bugs/top_level_ref_index | a | DONE (long tail 8D) | reference expression at the top level at 5:1 |
 | ch15/deflt | a | DONE (long tail 7) | a default return value that is not a literal of the result type at 1:14 |
 | ch15/p4/d/d01 | a | done (8B) | variable type dict[str, int \| list[int]] at 3:5 |
@@ -180,7 +180,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch15/p7/d/c04 | a | done (8E) | variable type dict[str, tuple[int, int] \| list[int]] at 5:5 |
 | ch15/p7/d/c06 | a | DONE (long tail 7) | list method sort on a list of objects at 12:7 |
 | ch15/p7/d/c42 | a | open | comprehension with an int expression that can overflow (the VM keeps the BigInt in an untyped list) at 4:27 |
-| ch15/tour/t_args | a | open | spread argument at 11:5 |
+| ch15/tour/t_args | a | done (8J) | spread argument at 11:5 |
 | A/cached_functions_and_lambdas | a | open | variable type dict[str, function[(int) -> int]] at 49:4 |
 | A/dictionaries | a | open | dict method merge on a dict of unions at 30:12 |
 | A/files_and_os | a | open | library result of type file \| str at 47:22 |

@@ -1,0 +1,23 @@
+warning[W0044 never-changed]: 'i' is never changed
+  --> traverse_multi_loop.Y:17:14
+   |
+17 |          for i in 0..self.n do: { r.append(i * i) }
+   |              ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+17 ~          for const i in 0..self.n do: { r.append(i * i) }
+
+warning: traverse_multi_loop.Y (1 warning)
+traverse a b c
+0 a
+1 b
+2 c
+traverse x y
+x 0
+y 1
+traverse 1 2 3 4
+0 p 1
+1 q 2
+4 r 3
+Program finished successfully in X seconds with code 0
+rc=0

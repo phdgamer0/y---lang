@@ -1,0 +1,15 @@
+#mode=strict
+define function main() -> None: {
+   let o : list[list[int]] = [[1], [2]]
+   let a, b = o
+   a.append(9)
+   o[1].append(7)
+   println(o, a, b)
+   let f : list[list[float]] = [[1.5], [2.5], [3.5]]
+   let x, y, z = f
+   z[0] = 0.5
+   println(f, x, y)
+   let bad : list[list[int]] = [[1], [2], [3]]
+   let p, q = bad
+   println(p, q)
+}

@@ -1,0 +1,44 @@
+warning[W0044 never-changed]: 'p' is never changed
+  --> set_dict_objects.Y:25:8
+   |
+25 |    for p in seen do: { println(p.x, p.tag, p is a) }
+   |        ^ only read
+   = help: write `for const p in ...`
+   = suggestion: make it const: `for const`
+25 ~    for const p in seen do: { println(p.x, p.tag, p is a) }
+
+warning[W0044 never-changed]: 'cs' is never changed
+  --> set_dict_objects.Y:42:8
+   |
+42 |    let cs : set[Cell] = {Cell(1), Cell(2)}
+   |        ^^ only read
+   = help: a variable that is only read can be `let const cs = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const cs`
+42 ~    let const cs : set[Cell] = {Cell(1), Cell(2)}
+
+warning: set_dict_objects.Y (2 warnings)
+3
+3 false true true
+1 a false
+1 a false
+2  false
+{<Pt instance>, <Pt instance>, <Pt instance>}
+1 2
+2 false false
+3
+0 2 false
+6 10 true
+5 11 false
+{<Pt instance> : 2, <Pt instance> : 10, <Pt instance> : 11}
+1 uno
+true false
+missing Key not found: <Cell instance>
+error[E0032 KeyError]: Key not found: <Cell instance>
+  --> set_dict_objects.Y:45:17  in main()
+   |
+45 |    println(cells[Cell(8)])
+   |                 ^
+   = note: KeyError (code -3090000): a key is not in the dictionary
+
+Program crashed: error code -3090000, process exit status 1
+rc=1
