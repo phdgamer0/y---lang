@@ -1,0 +1,50 @@
+warning[W0001 unused-variable]: 'b' is never read
+  --> dtor_family.ymm:39:8
+   |
+39 |    let b : Base = Kid(3)
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_b`
+39 ~    let _b : Base = Kid(3)
+
+warning[W0001 unused-variable]: 'g' is never read
+  --> dtor_family.ymm:40:8
+   |
+40 |    let g : Base | None = make(4)
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+
+warning[W0001 unused-variable]: 'keep' is never read
+  --> dtor_family.ymm:44:8
+   |
+44 |    let keep : Base = Grand(8)
+   |        ^^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_keep`
+44 ~    let _keep : Base = Grand(8)
+
+warning[W0001 unused-variable]: 'keep2' is never read
+  --> dtor_family.ymm:45:8
+   |
+45 |    let keep2 : Base = Quiet(9)
+   |        ^^^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_keep2`
+45 ~    let _keep2 : Base = Quiet(9)
+
+warning: dtor_family.ymm (4 warnings)
+Kid cleanup 1 kid
+Base cleanup 1
+Base cleanup 2
+Grand cleanup 4
+Kid cleanup 5 kid
+Base cleanup 5
+Base cleanup 6
+Grand cleanup 7
+done
+Base cleanup 9
+Grand cleanup 8
+Kid cleanup 3 kid
+Base cleanup 3
+Program finished successfully in X seconds with code 0
+rc=0

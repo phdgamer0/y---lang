@@ -1398,6 +1398,7 @@ public:
 		r.name = g->name;
 		return r.decl != nullptr;
 	}
+	bool ancHasDtor(CInfo *ci) { for (size_t xi = 1; xi < ci->mro.size(); xi++) for (FuncStmt *f : ci->mro[xi]->methods) if (f->name == "__destruct__") return true; return false; }
 	bool ancHasCtor(CInfo *ci) { for (size_t xi = 1; xi < ci->mro.size(); xi++) if (!ci->mro[xi]->ctors.empty()) return true; return false; }
 	// the constructors `new` of class ci runs: its own, else the nearest ancestor's (empty: none)
 	std::vector<FuncStmt *> effectiveCtors(CInfo *ci) {
@@ -2814,8 +2815,20 @@ public:
 		for (CInfo *d : ds) {
 			FuncStmt *dt = nullptr;
 			for (FuncStmt *f : d->methods) if (f->name == "__destruct__") dt = f;
-			if (d->mro.size() > 1 || !d->errRoot.empty()) bad("a derived class", dt->line, dt->col);
-			for (CInfo *ci : classOrder) if (ci != d && isAncestor(d, ci)) bad("a class with a derived class", dt->line, dt->col);
+			// LT8I: a single-inheritance family whose classes hold no object that has a destructor (only scalars, strings, lists of scalars): the C++ destructors run
+			// derived first and `ddead` is one flag of the object, so the most derived __destruct__ runs once (its super().__destruct__() is an ordinary call)
+			auto simpleFamily = [&](CInfo *c) {
+				std::vector<CInfo *> fam;
+				for (CInfo *x : c->mro) fam.push_back(x);
+				for (CInfo *x : classOrder) if (x != c && isAncestor(c, x)) for (CInfo *y : x->mro) fam.push_back(y);
+				for (CInfo *x : fam) {
+					if (!x->errRoot.empty() || x->fam || x->parents.size() > 1) return false;
+					for (LetStmt *l : allFields(*x)) if (dtorHolds(l->sty) || kindOf(l->sty) == K::O || kindOf(l->sty) == K::LO || kindOf(l->sty) == K::G) return false;
+				}
+				return true;
+			};
+			if ((d->mro.size() > 1 || !d->errRoot.empty()) && !simpleFamily(d)) bad("a derived class", dt->line, dt->col);
+			for (CInfo *ci : classOrder) if (ci != d && isAncestor(d, ci) && !simpleFamily(d)) bad("a class with a derived class", dt->line, dt->col);
 			if (!dt->params.empty()) bad("destructor with parameters", dt->line, dt->col);
 			// `self` only as the object of a field or a method call (a destructor that keeps `self` would bring the object back)
 			for (FuncStmt *f : d->methods) {
@@ -3003,7 +3016,7 @@ public:
 			for (CInfo *p : ci.parents) baseList += (baseList.empty() ? "" : ", ") + std::string("virtual C_") + p->name;
 			if (baseList.empty()) baseList = ci.errRoot.empty() ? "virtual ys::Obj" : "virtual ys::ErrObj";
 		} else baseList = ci.par ? "C_" + ci.par->name : ci.errRoot.empty() ? std::string("ys::Obj") : std::string("ys::ErrObj");
-		std::string st = "struct " + C + " : " + baseList + (hasDtor ? ", ys::DReg" : "") + (cycClasses.count(ci.name) ? ", ys::CReg" : "") + " {\n";
+		std::string st = "struct " + C + " : " + baseList + (hasDtor && !ancHasDtor(&ci) ? ", ys::DReg" : "") + (cycClasses.count(ci.name) ? ", ys::CReg" : "") + " {\n";
 		if (ci.fam) st += std::string("    ") + (ci.parents.empty() ? "virtual " : "") + "int ys_cid() const" + (ci.parents.empty() ? "" : " override") + " { return " + std::to_string(ci.cid) + "; }\n";
 		for (LetStmt *l : allFields(ci)) {
 			K k = kindOf(l->sty);
