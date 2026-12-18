@@ -30,7 +30,7 @@ Model: a name holds a rebindable handle to an object. In-place methods (`upper()
 
 Shares (same object): list literal elements `[t]`, `[r, r]`; `append(t)`, `insert(i, t)`; `l[i] = t`; slices; `l.sorted()`; `l.reversed()`; `l.copy()` (shallow); `let b := l` (container copied, ELEMENTS shared); `l + [..]`; a plain parameter (container copied, elements shared; `@` shares all); a function returning an element or a shared variable; comprehension loop variable and comprehension element expression.
 
-Copies: `$x` (deep); `let x := l[i]`; `let x: T = l[i]`; `for s in l` variable; `l * n` (elements copied); `extend(o)`; `first()`, `last()`, `pop()`, `get()` results; `let r := f()` of a fresh value.
+Copies: `$x` (deep); `let x := l[i]`; `let x: T = l[i]`; `for s in l` variable; `l * n` (elements copied; class instances are shared, not copied: owner 2026-12-17); `extend(o)`; `first()`, `last()`, `pop()`, `get()` results; `let r := f()` of a fresh value.
 
 NOT measured (needed before classes): objects in variables, fields, lists; optionals.
 

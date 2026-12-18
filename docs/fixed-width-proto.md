@@ -66,8 +66,8 @@ range counts in plain ints.
 ### Arithmetic
 
 - Same kind op same kind gives that kind. Every int result is range-checked (`+ - * ** << //` of min by -1, `-x`).
-  Overflow raises `OverflowError`, text `uint8 overflow: 200 + 56 does not fit uint8 (0 to 255)`
-  (unary minus: `int8 overflow: -(-128) does not fit int8 (-128 to 127)`; unsigned minus: `cannot negate uint8: an unsigned value has no negative`, always, also for 0).
+  Overflow raises `OverflowError`, text `uint8 overflow: 200 (8 bits) + 56 (6 bits) needs 9 bits, uint8 holds 8 (unsigned)`
+  (unary minus: `int8 overflow: -(-128) (8 bits) needs 9 bits, int8 holds 8 (signed: 7+sign)`; unsigned minus: `cannot negate uint8: an unsigned value has no negative`, always, also for 0).
 - `/` always gives `float64` (owner ruling), `//` always gives `int64` (a quotient that does not fit int64, only for uint64, raises),
   unless the operands are cast first. `**` with a negative exponent gives float64.
 - `//` floors (`int8(-7) // int8(2)` is `-4`), `%` takes the sign of the divisor and keeps the kind, as for plain ints.

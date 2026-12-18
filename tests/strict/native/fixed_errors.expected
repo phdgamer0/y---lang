@@ -1,6 +1,6 @@
 300
 30000
-error[E0051 OverflowError]: int16 overflow: 30000 * 100 does not fit int16 (-32768 to 32767)
+error[E0051 OverflowError]: int16 overflow: 30000 (15 bits) * 100 (7 bits) needs 23 bits, int16 holds 16 (signed: 15+sign)
  --> fixed_errors.Y:3:53  in grow()
   |
 3 | define function grow(x: int16) -> int16: { return x * 100 }

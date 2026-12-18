@@ -21,7 +21,7 @@ warning: list_int64_float64.Y (2 warnings)
 [100, 2, 3, 40] [1.5, 2.5, 0.25] 4 3
 145 5 3.0
 6
-int64 overflow: 9223372036854775807 + 1 does not fit int64 (-9223372036854775808 to 9223372036854775807)
+int64 overflow: 9223372036854775807 (63 bits) + 1 (1 bit) needs 65 bits, int64 holds 64 (signed: 63+sign)
 149 100 0.25
 4 5
 false false

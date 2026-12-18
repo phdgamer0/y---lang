@@ -43,6 +43,6 @@ warning[E0064 RuntimeWarning]: mixed number types in '*': uint64 and uint8 compu
 2325047340383066425781250
 -1 integer
 5000000000 uint64
-uint8 overflow: 250 + 10 does not fit uint8 (0 to 255)
+uint8 overflow: 250 (8 bits) + 10 (4 bits) needs 9 bits, uint8 holds 8 (unsigned)
 Program finished successfully in X seconds with code 0
 rc=0

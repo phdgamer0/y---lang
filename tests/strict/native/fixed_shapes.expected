@@ -1,9 +1,9 @@
 32700 32700
-int16 overflow: 32700 + 100 does not fit int16 (-32768 to 32767) 10 58
+int16 overflow: 32700 (15 bits) + 100 (7 bits) needs 17 bits, int16 holds 16 (signed: 15+sign) 10 58
 32700
 4.5
 65500 -100
-uint16 overflow: 65500 + 500 does not fit uint16 (0 to 65535) 31 13
+uint16 overflow: 65500 (16 bits) + 500 (9 bits) needs 17 bits, uint16 holds 16 (unsigned) 31 13
 65500
 120 None
 121
@@ -11,9 +11,9 @@ none
 (44, true) true 44
 (5, -7) -7
 -128
-int8 overflow: -100 - 29 does not fit int8 (-128 to 127) 43 21
+int8 overflow: -100 (7 bits) - 29 (5 bits) needs 9 bits, int8 holds 8 (signed: 7+sign) 43 21
 250
-uint8 overflow: 20 * 20 does not fit uint8 (0 to 255) 44 79
+uint8 overflow: 20 (5 bits) * 20 (5 bits) needs 9 bits, uint8 holds 8 (unsigned) 44 79
 0.3 0.020000001 0.5 -0.1 0.10000000149011612 0.1
 true false true true
 0.0 -0.0

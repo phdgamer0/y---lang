@@ -2006,3 +2006,11 @@ Three branches from `cdbcb5a9`, run in parallel: `strict/speed3b-mem` (merged `3
 - Long bench set, native / hand time, D123 -> now: collatz 1.29 -> 1.23, fib 1.80 -> 0.78, linked_list 0.99 -> 0.98, matrix_nested 2.00 -> 1.90, method_calls 1.34 -> 1.23, object_tree 1.17 -> 1.19, particles 1.02 -> 1.02, prime_sieve 1.61 -> 0.99, state_machine 1.71 -> 0.95, string_list 2.31 -> 1.24. Geometric mean 1.47 -> 1.12 (owner's target 1.4).
 - Checks after all three merges: tests/run.sh 333; strict examples `ALL 3870`, 0 verification failures (strict 2,463, native 2,245); strict native suite, strict_native_all, fuzz pass; ASan/UBSan 793 clean; corpus 3,753 pass, 2 native crashes from `~/.yenv/lib/liby-raylib.so` built against the old headers (`ClassObject` gained `fieldOrder`; there is no library ABI check). MSVC CI green again at `77eee704`.
 - Open for the owner: flat `list[str]` still wanted; first escape-analysis rule; VM `[obj] * n` now shares; reflection base-first order; counter-rule limits; raise wording; unroll on every counted loop; rebuild liby-raylib and add an ABI stamp; pre-existing: `n = n * 2` on a by-value int parameter gives "Type mismatch" natively but "Cannot change type of locked variable" in the VM.
+
+## Rulings 4 (D125)
+
+Branch `strict/rulings4` (from `f5674c44`); notes in `docs/longtail.md` ("Rulings 4").
+
+- Reflection: `__ordered_var_names__` (list) and `__ordered_var_pairs__` (dict, insertion order) in declaration order, base classes first; `__var_names__` / `__var_pairs__` stay for lookup with no order promise. VM and checker (`list[str]`); native and the old transpiler have no `__var_*__` members. Test `tests/reflect_ordered`.
+- Overflow messages: `Integer overflow: 9223372036854775807 (63 bits) + 1 (1 bit) needs 65 bits, int holds 64 (signed: 63+sign)`; fixed-width types use the same text (`uint8 overflow: 200 (8 bits) + 100 (7 bits) needs 9 bits, uint8 holds 8 (unsigned)`), built once in `fwOverflowDetail` (`src/fixed.cpp`) for the VM and native. "Needs" counts the sign bit for signed types, so `int32` `2147483647 + 1` says 33 bits (the ruling's example said 32).
+- `[obj] * n` docs: one stale line (`strict-mode-log-s4.md`) fixed.
