@@ -1,0 +1,44 @@
+#mode=strict
+define class A: {
+   #public:
+      define function __construct__(x: int) -> object: { let self.x : int = x }
+      define function __construct__(x: str) -> object: { let self.x : int = 0 }
+   #protected:
+   #private:
+}
+define class B: inherits A: {
+   #public:
+      define function __construct__(x: int) -> object: { super().__construct__(x) }
+      define function __construct__(x: str) -> object: { super().__construct__(7) }
+      define function __construct__(x: int, y: int) -> object: { super().__construct__(x + y) }
+   #protected:
+   #private:
+}
+define class C: inherits A: {
+   #public:
+      define function __construct__(x: int, y: int = 5, z: int = 6) -> object: { super().__construct__(x + y + z) }
+   #protected:
+   #private:
+}
+define class D: inherits A: {
+   #public:
+      define function __construct__(*xs: int) -> object: { super().__construct__(length(xs)) }
+   #protected:
+   #private:
+}
+define class E: inherits A: {
+   #public:
+      define function __construct__(x: int, *rest: int) -> object: { super().__construct__(x * 10 + length(rest)) }
+   #protected:
+   #private:
+}
+define function mk(k: class[A], n: int) -> A: { return k(n) }
+define function mks(k: class[A], s: str) -> A: { return k(s) }
+define function main() -> None: {
+   println(mk(A, 3).x, mk(B, 3).x, mk(C, 3).x)
+   println(mk(D, 3).x, mk(E, 3).x)
+   println(mks(B, "s").x, mks(A, "s").x)
+   try: { println(mks(D, "s").x) } catch Error as e do: { println(e.message) }
+   try: { println(mks(E, "s").x) } catch Error as e do: { println(e.message) }
+   try: { println(mks(C, "s").x) } catch Error as e do: { println(e.message) }
+}

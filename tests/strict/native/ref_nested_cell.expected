@@ -1,0 +1,41 @@
+warning[W0001 unused-variable]: 'z1' is never read
+  --> ref_nested_cell.Y:24:15
+   |
+24 |    try: { let z1 : float = @f[5][0] } catch Error as e do: { println(e.message) }
+   |               ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_z1`
+24 ~    try: { let _z1 : float = @f[5][0] } catch Error as e do: { println(e.message) }
+
+warning[W0001 unused-variable]: 'z2' is never read
+  --> ref_nested_cell.Y:25:15
+   |
+25 |    try: { let z2 : float = @f[0][3] } catch Error as e do: { println(e.message) }
+   |               ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_z2`
+25 ~    try: { let _z2 : float = @f[0][3] } catch Error as e do: { println(e.message) }
+
+warning: ref_nested_cell.Y (2 warnings)
+2 integer
+2 [[1, 2], [9, 9, 9]]
+[[1, 50], [9, 9, 9]] 51
+6 2
+[[6, 6], [9, 9, 9], [7]]
+[[8, 8], [9, 9, 9], [7]]
+the reference is dead: the element, field, key or variable it pointed to no longer exists
+[[1.5], [2.5, 0.25]] 0.25
+List index out of range
+List index out of range
+[[true, true]] true
+error[E0036 ReferenceError]: the reference is dead: the element, field, key or variable it pointed to no longer exists
+  --> ref_nested_cell.Y:31:6  in b()
+   |
+31 |    w = false
+   |      ^
+   = note: ReferenceError (code -3130000): a reference cannot be used
+   = called from:
+       main() at ref_nested_cell.Y:35:4
+
+Program crashed: error code -3130000, process exit status 1
+rc=1

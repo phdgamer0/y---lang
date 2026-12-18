@@ -8,6 +8,7 @@ Counts at the start: a=153, b=13, c=9. Done in long tail 7: a=18, c=0. Open: a=1
 Counts at the start: a=153, b=13, c=9. Done in long tail 7: a=18, c=0. Open: a=135, b=13, c=9.
 Long tail 8B: 21 (a) rows done (state `done (8B)`).
 Long tail 8E: 19 (a) rows done (state `done (8E)`): native 2,331 -> 2,350 of 2,452.
+Long tail 8F: 7 reference / class-value rows done (state `done (8F)`: a29, a46, c02, c17, b13, q07, ex92) plus overloaded, variadic and default-taking constructors in a class value call (no row).
 Counts at the start: a=153, b=13, c=9. Done in long tail 7: a=18, c=0. Open: a=135, b=13, c=9. Long tail 8C: c done 6 (+5 rows found that were not in this table: `ch02/order`, `ch04/scope_order_bad`, `ch12/y07`, `ch14/lints2`, `ch01/p6/c2`, native yes but a NameError on the VM), 3 moved to (a) (`ch09/ex39`, `ex55`, `ex92`): open a=138, c=0. Long tail 8D: 14 more rows done (13 reference rows, `ch10/isop2` through the bare `class`): manifest native 2,301 -> 2,323 (the refresh also records the eight rows of long tail 8A; `ch05/ex/param_swap`, `ch05/p4/b24`, `ch05/p6/b25`, `ch05/r01` came for free with the element-reference argument relaxation).
 
 Reason column: the manifest's reason (the shape the backend refused), or the bucket reason for (b) and (c).
@@ -42,23 +43,23 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch05/p5/b43 | a | DONE (long tail 8D) | reference loop over a list that is reassigned or passed by reference in the function at 2:53 |
 | ch05/p5/b44 | a | DONE (long tail 8A) | reference expression at 2:64 |
 | ch05/p6/a20 | a | DONE (long tail 7) | reference to this variable at 5:1 |
-| ch05/p6/a29 | a | open | reference expression at 4:1 |
-| ch05/p6/a46 | a | open | reference variable that is assigned a reference again at 6:2 |
+| ch05/p6/a29 | a | done (8F) | reference expression at 4:1 |
+| ch05/p6/a46 | a | done (8F) | reference variable that is assigned a reference again at 6:2 |
 | ch05/p6/b11 | a | DONE (long tail 7) | reference of this type at 4:1 |
 | ch05/p6/b17 | a | open | a const list / dict of lists, strings or objects copied (the VM marks its inner values const) at 4:25 |
-| ch05/p6/c02 | a | open | reference expression at 12:3 |
+| ch05/p6/c02 | a | done (8F) | reference expression at 12:3 |
 | ch05/p6/c12 | a | open | dict literal whose list or dict value is not a fresh list or dict (the VM shares it) at 4:30 |
-| ch05/p6/c17 | a | open | reference into this list at 11:1 |
+| ch05/p6/c17 | a | done (8F) | reference into this list at 11:1 |
 | ch05/p6/c18 | a | DONE (long tail 8D) | reference into this list at 11:1 |
 | ch05/p6/c19 | a | DONE (long tail 8D) | reference to a field of this object at 11:1 |
 | ch05/p6/c26 | a | DONE (long tail 8D) | reference of this type at 4:1 |
 | ch05/p6/k07 | a | DONE (long tail 8D) | reference into a list that the function changes, passes on or reassigns at 3:1 |
-| ch05/p7/b13 | a | open | reference to a dict entry of this type at 4:4 |
+| ch05/p7/b13 | a | done (8F) | reference to a dict entry of this type at 4:4 |
 | ch05/p7/b26 | a | open | variable type list[int \| bigint] at 3:4 |
 | ch05/p7/b31 | a | DONE (long tail 8D) | reference loop over a dict that the body mentions at 4:4 |
 | ch05/p7/b58 | a | open | unpacking of this value at 4:4 |
 | ch05/p7/c104 | a | DONE (long tail 7) | reference to this variable at 6:4 |
-| ch05/q07 | a | open | reference to a dict entry of this type at 4:4 |
+| ch05/q07 | a | done (8F) | reference to a dict entry of this type at 4:4 |
 | ch06/b19b_resize_catch | b | open | VM decides from std::vector::capacity() and raises a Warning; native capacity differs |
 | ch06/b28_edit | a | open | list element of another type at 10:13 |
 | ch06/c05_tuple_keys | a | DONE (long tail 7) | variable type dict[tuple[int, int], str] at 3:4 |
@@ -108,7 +109,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch09/ex78 | a | open | constructor of NoSuper that does not call super().__construct__ as a statement at 21:7 |
 | ch09/ex81 | a | open | field of type None at 4:52 |
 | ch09/ex86 | a | open | static field of this type or without a type at 4:7 |
-| ch09/ex92 | a (was c) | open | the VM runs it; `-> class` is fine for the checker (only the native emitter prints it as `<error>`). VM suspect for the owner: `Who.me()` (an instance method called on the class) prints None instead of raising |
+| ch09/ex92 | a (was c) | done (8F) | the VM runs it; `-> class` is fine for the checker (only the native emitter prints it as `<error>`). VM suspect for the owner: `Who.me()` (an instance method called on the class) prints None instead of raising |
 | ch10/bit2 | a | DONE (long tail 7) | compound assignment on an object at 16:6 |
 | ch10/bitassign | a | DONE (long tail 7) | magic method __and_equals__ at 5:7 |
 | ch10/clone1 | a | open | `is` on this type at 39:27 |

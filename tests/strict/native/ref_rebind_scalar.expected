@@ -1,0 +1,68 @@
+warning[W0009 constant-condition]: this if condition is always true
+  --> ref_rebind_scalar.Y:12:7
+   |
+12 |    if true: {
+   |       ^^^^
+   = help: the condition does nothing; remove it and keep the body
+
+warning[W0001 unused-variable]: 'f' is never read
+  --> ref_rebind_scalar.Y:21:8
+   |
+21 |    let f: float = 1.5
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_f`
+21 ~    let _f: float = 1.5
+
+warning[W0001 unused-variable]: 'g' is never read
+  --> ref_rebind_scalar.Y:22:8
+   |
+22 |    let g: float = 2.5
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_g`
+22 ~    let _g: float = 2.5
+
+warning[W0001 unused-variable]: 'f' is never read
+  --> ref_rebind_scalar.Y:28:8
+   |
+28 |    let f: float = 0.5
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_f`
+28 ~    let _f: float = 0.5
+
+warning[W0001 unused-variable]: 'r' is never read
+  --> ref_rebind_scalar.Y:43:8
+   |
+43 |    let r: int = 1
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+
+warning[W0009 constant-condition]: this if condition is always true
+  --> ref_rebind_scalar.Y:44:7
+   |
+44 |    if true: {
+   |       ^^^^
+   = help: the condition does nothing; remove it and keep the body
+
+warning: ref_rebind_scalar.Y (6 warnings)
+7 7
+11 11
+12
+9 9
+9
+false
+d 9
+d 5
+error[E0036 ReferenceError]: the reference is dead: the element, field, key or variable it pointed to no longer exists
+  --> ref_rebind_scalar.Y:48:6  in wr()
+   |
+48 |    r = 4
+   |      ^
+   = note: ReferenceError (code -3130000): a reference cannot be used
+   = called from:
+       main() at ref_rebind_scalar.Y:54:4
+
+Program crashed: error code -3130000, process exit status 1
+rc=1
