@@ -1,0 +1,7 @@
+#mode=strict
+define function a(x: int) -> int: { return x + 1 }
+define function b(x: int) -> int: { return x * 2 }
+define function main() -> None: {
+   let f := a
+   println(f(1))
+}
