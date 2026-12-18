@@ -135,7 +135,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch10/insp2 | a | done (8B) | __display__ / __to_string__ that does not return a string at 10:7 |
 | ch10/isop2 | a | DONE (long tail 8D) | name 'Dog' at 23:12 |
 | ch10/iter2 | a | done (8E) | loop over an object whose __traverse__ is not `return self.field` or a body that returns a fresh list at 10:4 |
-| ch10/iter6 | a | open | for over several collections of this type at 10:4 |
+| ch10/iter6 | a | done (8J) | for over several collections of this type at 10:4 |
 | ch10/logic6 | a | open | `and`/`or` that yields an operand of an object and an int at 10:60 (the xor/nand/nor/nxor part is native since 8E) |
 | ch10/ops1 | a | done (8B) | field of type int \| float at 4:10 |
 | ch10/ovl2 | a | open | member .x of an `object()` read without narrowing (needs `if o is C as v:`) at 5:67 |

@@ -9164,7 +9164,21 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 
 			bool plainVar = col->type == ExprType::VAR;
 			if (plainVar && reassigns(f->body, static_cast<VarExpr *>(col)->name)) unsup("loop over a list the body reassigns", f->line, f->col);
-			if (c.k == K::O) { if (!travIter(col, f->line, f->col, I + "    ", out, c)) unsup("for over several collections of this type", f->line, f->col); plainVar = false; }
+			if (c.k == K::O) {
+				if (!travIter(col, f->line, f->col, I + "    ", out, c)) { // 8J: a __traverse__ that builds a fresh list: the loop runs over the list the call returns (evaluated once, here)
+					const SType *ct = classOfType(col->sty);
+					FuncStmt *tf = ct && classes.count(ct->name) ? findDunder(&classes[ct->name], "__traverse__") : nullptr;
+					if (!tf || !fns.count(tf) || !tf->params.empty() || descDefines(&classes[ct->name], "__traverse__") || !freshListReturns(tf) || mayBeNull(col) || !tf->retSty) unsup("for over several collections of this type", f->line, f->col);
+					K rk = kindOf(tf->retSty);
+					if (!(isList(rk) || rk == K::G) || bigT(tf->retSty->args.empty() ? nullptr : tf->retSty->args[0])) unsup("__traverse__ result of this type", f->line, f->col);
+					FnInfo &tfi = fns[tf];
+					Em call = bindCall(tfi, {}, f->line, f->col, objRef(col), tfi.cpp, tfi.ret);
+					std::string lv = tmp();
+					out += I + "    " + cppT(tf->retSty) + " " + lv + " = " + call.c + ";\n";
+					c = Em{lv, rk, false, tf->retSty};
+				}
+				plainVar = false;
+			}
 			if (c.k == K::S) {
 				if (plainVar && mutatedNames(f->body).count(static_cast<VarExpr *>(col)->name) && !strPlainWrites(f->body, static_cast<VarExpr *>(col)->name)) unsup("loop over a string the body changes", f->line, f->col);
 				plainVar = false;
