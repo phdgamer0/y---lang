@@ -9689,7 +9689,8 @@ Em Emitter::callExpr(CallExpr *c) {
 			if (c->args.empty()) return Em{"ys::exit_program(0, " + std::to_string(c->line) + ", " + std::to_string(c->col) + ")", K::N};
 			Em v = ex(c->args[0]);
 			if (v.k == K::I && v.big && safeInt(c->args[0])) { v.c = "(" + v.c + ").v"; v.big = false; } // LT1: an int expression that cannot leave 64 bits
-			if (v.k != K::I || v.big) unsup("exit with a status of this type", c->line, c->col);
+			if (v.k == K::I && v.big) return Em{"ys::exit_program(ys::exit_code(" + asI(v) + ", " + std::to_string(c->line) + ", " + std::to_string(c->col) + "), " + std::to_string(c->line) + ", " + std::to_string(c->col) + ")", K::N}; // LT7: a checked sum such as `x + 20`
+			if (v.k != K::I) unsup("exit with a status of this type", c->line, c->col);
 			return Em{"ys::exit_program(" + v.c + ", " + std::to_string(c->line) + ", " + std::to_string(c->col) + ")", K::N};
 		}
 		if (n == "swap" && !c->callee && c->args.size() == 2) { // swap(@a, @b) of two plain variables or two elements of local scalar lists (S16)

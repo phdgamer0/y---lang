@@ -223,6 +223,7 @@ struct I {
 	Big *b;
 };
 inline I mk(i64 v) { return I{v, nullptr}; }
+i64 exit_code(I x, int line, int col); // the status of `exit(<checked int>)`: a value beyond 64 bits is the VM's ValueError
 inline double fneg(double x) { return -x; } // IEEE negation: -(0.0) is -0.0, as in the VM
 I slow_clone(I a);
 I big_lit(const char *dec); // an integer literal that does not fit 64 bits

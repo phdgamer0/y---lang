@@ -1,0 +1,13 @@
+warning[W0044 never-changed]: 'x' is never changed
+ --> exit_checked_sum.Y:2:22
+  |
+2 | define function stop(x: int) -> None: {
+  |                      ^ only read
+  = help: write `const x` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const x`
+2 ~ define function stop(const x: int) -> None: {
+
+warning: exit_checked_sum.Y (1 warning)
+start
+exit() status must be between 0 and 255, got 320
+rc=22

@@ -1118,6 +1118,10 @@ void run_exit_destructors() {
 }
 // ------------------------------------------------------------------------------------------------ the program
 thread_local int disp_depth = 0;
+i64 exit_code(I x, int line, int col) {
+	if (!x.b) return x.v;
+	raise("ValueError", "exit() status must be between 0 and 255, got " + slow_str(x), line, col);
+}
 void exit_program(i64 code, int line, int col) {
 	if (code < 0 || code > 255) raise("ValueError", "exit() status must be between 0 and 255, got " + std::to_string(code), line, col);
 	run_exit_destructors();
