@@ -167,7 +167,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch13/scope_leaky | b | open | imports a module that is missing, not strict or named twice: the VM runs it untyped / raises ModuleNotFoundError |
 | ch13/scope_snapshot | a | open | name 'counter' at 7:12 |
 | ch13/star_collision | a | done (8E) | import of the variable count (a copy taken at import time; only constants are native) at 6:1 |
-| ch13/vc | a | open | const vector at 4:4 |
+| ch13/vc | a | done (8H) | const vector at 4:4 |
 | ch13/vd | a | open | in-place vector method whose result is used at 7:24 |
 | ch14/prec4 | a | DONE (long tail 7) | compound assignment operator at 14:8 |
 | ch14/proj/stage1 | a | open | argument of this type for a library call at 68:33 |

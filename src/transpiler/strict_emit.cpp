@@ -6194,6 +6194,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 	std::set<Expr *> mixedVec;
 	TypeP vecTarget = nullptr;
 	Expr *printArg = nullptr;
+	std::vector<Expr *> *printSiblings = nullptr; // the arguments of the println that printArg is one of
 	std::set<Expr *> forColls; // the collection expressions of the for loops met so far
 	bool isMixed(Expr *x) {
 		if (!x) return false;
@@ -8351,7 +8352,14 @@ Em Emitter::vecMethod(MethodCallExpr *m, const Em &recv) {
 		}
 	}
 	if (mut) {
-		if (m != discardExpr) unsup("in-place vector method whose result is used", m->line, m->col);
+		if (m != discardExpr && m != printArg) unsup("in-place vector method whose result is used", m->line, m->col); // (a bind of the result is the receiver itself in the VM)
+		if (m == printArg) { // 8H: the printed result is the receiver after the change
+			if (m->object->type == ExprType::VAR && printSiblings)
+				for (Expr *o : *printSiblings) if (o != m) visit(o, [&](Expr *x) { if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == static_cast<VarExpr *>(m->object)->name) unsup("in-place vector method whose result is printed next to its receiver (the VM prints the one changed object)", m->line, m->col); });
+			std::string t = tmp();
+			if (m->object->type == ExprType::VAR) return Em{"\001 ys::call_method((" + recv.c + ").v, " + quote(mn) + ", {" + list + "}, " + where + "); " + recv.c + "; })", K::VC, false, m->sty};
+			return Em{"\001 ys::Vec " + t + " = " + recv.c + "; ys::call_method(" + t + ".v, " + quote(mn) + ", {" + list + "}, " + where + "); " + t + "; })", K::VC, false, m->sty};
+		}
 		if (m->object->type == ExprType::VAR) return Em{"((void)ys::call_method((" + recv.c + ").v, " + quote(mn) + ", {" + list + "}, " + where + "))", K::N};
 		std::string t = tmp();
 		return Em{"((void)\001 ys::Vec " + t + " = " + recv.c + "; ys::call_method(" + t + ".v, " + quote(mn) + ", {" + list + "}, " + where + "); }))", K::N};
@@ -10190,8 +10198,10 @@ Em Emitter::callExpr(CallExpr *c) {
 					continue;
 				}
 				printArg = c->args[i];
+				printSiblings = &c->args;
 				Em v = ex(c->args[i]);
 				printArg = nullptr;
+				printSiblings = nullptr;
 				compSinkExpr = nullptr;
 				if (varTuple.count(c->args[i])) v = Em{"ys::tuple_fix(" + fmtAny(v, c->line, c->col) + ", (long long)(" + v.c + ").size())", K::S};
 				std::string t = tmp();
