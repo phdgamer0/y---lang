@@ -1,0 +1,50 @@
+warning[W0044 never-changed]: 'f' is never changed
+  --> fn_list_eq.Y:11:8
+   |
+11 |    let f := a
+   |        ^ only read
+   = help: a variable that is only read can be `let const f = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const f`
+11 ~    let const f := a
+
+warning[W0044 never-changed]: 'g' is never changed
+  --> fn_list_eq.Y:12:8
+   |
+12 |    let g := a
+   |        ^ only read
+   = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const g`
+12 ~    let const g := a
+
+warning[W0044 never-changed]: 'h' is never changed
+  --> fn_list_eq.Y:13:8
+   |
+13 |    let h := b
+   |        ^ only read
+   = help: a variable that is only read can be `let const h = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const h`
+13 ~    let const h := b
+
+warning[W0044 never-changed]: 'm' is never changed
+  --> fn_list_eq.Y:16:8
+   |
+16 |    let m := define lambda function(x: int) -> int: { return x }
+   |        ^ only read
+   = help: a variable that is only read can be `let const m = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const m`
+16 ~    let const m := define lambda function(x: int) -> int: { return x }
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> fn_list_eq.Y:17:8
+   |
+17 |    let k := l
+   |        ^ only read
+   = help: a variable that is only read can be `let const k = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const k`
+17 ~    let const k := l
+
+warning: fn_list_eq.Y (5 warnings)
+true false true
+true false true
+Program finished successfully in X seconds with code 0
+rc=0

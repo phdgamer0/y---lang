@@ -890,6 +890,22 @@ public:
 			for (FuncStmt *f : x->methods) if (f->name == n) return f;
 		return nullptr;
 	}
+	// what a typed function does when it reaches the end of its body: `-> int(5)` gives that default (a literal of the result's kind), else the VM raises a TypeError
+	std::string fallOff(FuncStmt *f, const FnInfo &fi, const char *ind) {
+		if (!f->defaultRetArgs.empty()) {
+			Expr *a = f->defaultRetArgs[0];
+			std::string lit;
+			if (f->defaultRetArgs.size() == 1 && (fi.ret == K::I || fi.ret == K::F) && !bigT(fi.retTy) && a->type == ExprType::NUMBER) {
+				auto *n = static_cast<NumberExpr *>(a);
+				if (n->isFloat) { if (fi.ret == K::F) lit = floatLit(n->val); }
+				else if (n->raw.size() > 0 && n->raw.size() < 18 && n->raw.find_first_not_of("-0123456789") == std::string::npos) { long long v = std::stoll(n->raw); lit = fi.ret == K::F ? floatLit((double)v) : intLit(v); }
+			} else if (f->defaultRetArgs.size() == 1 && fi.ret == K::S && a->type == ExprType::STRING) lit = strLit(static_cast<StringExpr *>(a)->val);
+			else if (f->defaultRetArgs.size() == 1 && fi.ret == K::B && a->type == ExprType::BOOL) lit = static_cast<BoolExpr *>(a)->value ? "true" : "false";
+			if (lit.empty()) unsup("a default return value that is not a literal of the result type", f->line, f->col);
+			return std::string(ind) + "return " + lit + ";\n";
+		}
+		return std::string(ind) + "ys::raise(\"TypeError\", \"Return type mismatch in '" + f->name + "': expected " + typeWord(fi.ret, fi.retTy) + ", got None()\", 0, 0);\n";
+	}
 	// `for x in obj` where __traverse__ returns an iterator object: the VM calls its __advance__(0), (1) ... until an IteratorError, into a list, then loops over that list
 	bool travIter(Expr *col, int line, int cl, const std::string &I, std::string &out, Em &c) {
 		const SType *ct = classOfType(col->sty);
@@ -3446,7 +3462,7 @@ public:
 		if (funcFile.count(f)) inner += "    ys::FileScope _fsc(" + quote(funcFile[f]) + ");\n";
 		inner += prologue + body;
 		if (fi.ret == K::P) inner += "    return std::nullopt;\n";
-		else if (fi.ret != K::N) inner += "    ys::raise(\"TypeError\", \"Return type mismatch in '" + f->name + "': expected " + typeWord(fi.ret, fi.retTy) + ", got None()\", 0, 0);\n";
+		else if (fi.ret != K::N) inner += fallOff(f, fi, "    ");
 		auto rit = recInfo.find(f);
 		bool plainParams = true;
 		for (auto &p : f->params) { K pk = kindOf(p.sty); if (!((pk == K::I && !bigT(p.sty)) || pk == K::F || pk == K::B) || p.mode == CopyMode::REF || p.isVariadic || p.isKwargs) plainParams = false; }
@@ -3459,7 +3475,7 @@ public:
 				if (!word) { ub.insert(at + fi.cpp.size(), "_u"); at += fi.cpp.size() + 2; } else at += fi.cpp.size();
 			}
 			std::string tail;
-			if (fi.ret != K::N) tail = "    ys::raise(\"TypeError\", \"Return type mismatch in '" + f->name + "': expected " + typeWord(fi.ret, fi.retTy) + ", got None()\", 0, 0);\n";
+			if (fi.ret != K::N) tail = fallOff(f, fi, "    ");
 			std::string usig = sig;
 			usig.replace(usig.find(" " + fi.cpp + "(") + 1, fi.cpp.size(), un);
 			protos += usig + ";\n";
