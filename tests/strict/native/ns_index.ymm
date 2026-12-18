@@ -1,0 +1,10 @@
+#mode=strict
+import "ns_calls_lib.ymm"
+define function main() -> None: {
+   println(ns_calls_lib["SIDES"], ns_calls_lib["hits"])
+   println(ns_calls_lib.bump())
+   println(ns_calls_lib["hits"])
+   println(ns_calls_lib.area)
+   let const f := ns_calls_lib.area
+   println(f(2, 5))
+}

@@ -7072,6 +7072,10 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			std::string vn;
 			for (Stmt *st : mods[mit->second].program)
 				if (st->type == StmtType::LET) { const std::string &n = static_cast<LetStmt *>(st)->name; if (n == g->name || n == g->name + "__ymod" + std::to_string(mit->second)) vn = n; }
+			if (vn.empty() && e->sty && e->sty->k == TK::Func && kindOf(e->sty) == K::FN) { // LT8I: `ns.f` as a value: the module's function
+				for (Stmt *st : mods[mit->second].program)
+					if (st->type == StmtType::FUNC) { const std::string &n = static_cast<FuncStmt *>(st)->name; if (n == g->name || n == g->name + "__ymod" + std::to_string(mit->second)) return namedFnValue(n, e); }
+			}
 			if (vn.empty()) unsup("namespace member that is not a variable of the module", e->line, e->col);
 			VarExpr v(vn);
 			v.line = e->line; v.col = e->col; v.sty = e->sty;
@@ -7288,6 +7292,11 @@ std::string Emitter::handle(Expr *x, TypeP et) {
 
 Em Emitter::indexExpr(IndexExpr *ix) {
 	std::string where = loc(ix);
+	if (ix->base->sty && ix->base->sty->k == TK::Module && ix->base->sty->name.compare(0, 5, "file:") == 0 && ix->index->type == ExprType::STRING) { // LT8I: `ns["name"]` reads the module's variable / function like `ns.name`
+		GetExpr g(ix->base, static_cast<StringExpr *>(ix->index)->val);
+		g.line = ix->line; g.col = ix->col; g.sty = ix->sty;
+		return ex(&g);
+	}
 	if (ix->res && ix->res->kind == Resolved::Magic) {
 		auto it = fns.find(ix->res->decl);
 		if (it == fns.end() || !it->second.cls || !classOfType(ix->base->sty)) unsup("index method outside the file", ix->line, ix->col);
