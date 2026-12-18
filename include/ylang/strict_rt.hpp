@@ -1536,6 +1536,7 @@ struct Obj {
 	virtual std::string ys_lstr() const { return ys_str(); } // the text inside a printed list
 	virtual op<Obj> ys_clone(Memo &) const { return nullptr; }
 	virtual bool ys_ideq(const Obj &) const { return true; }
+	virtual std::size_t ys_vhash() const { return 0; } // 8J: the VM's hash of an instance (emitted for the classes that can be a set element or a dict key)
 };
 // `class[T]` (LT8A): a class held as a value. One ClassId per user class (emitted next to the class); a value is a pointer to it, so `===` is pointer identity.
 struct ClassId { const char *name; bool (*isa)(const Obj *); };
@@ -1731,6 +1732,18 @@ template <class T> struct DH<std::vector<T>> {
 template <class... T> struct DH<std::tuple<T...>> { // a tuple of ints / strings as a key
 	std::size_t operator()(const std::tuple<T...> &t) const { std::size_t h = sizeof...(T) + 0x9e3779b9; std::apply([&](const T &...e) { ((h = h * 1000003u ^ DH<T>{}(e)), ...); }, t); return h; }
 };
+// 8J: an object as a set element / dict key: equal by the class and every field (`oeq`), hashed like the VM's ValueHash of an instance
+template <class T> struct OKey {
+	op<T> p;
+	OKey() = default;
+	OKey(op<T> q) : p(std::move(q)) {}
+	bool operator==(const OKey &o) const { return oeq(p, o.p); }
+};
+template <class T> struct DH<OKey<T>> { std::size_t operator()(const OKey<T> &k) const { return k.p->ys_vhash(); } };
+template <class T> inline op<T> unkey(const OKey<T> &k) { return k.p; }
+template <class X> inline const X &unkey(const X &x) { return x; }
+template <class T> inline std::string dfmt(const OKey<T> &k) { return k.p ? k.p->ys_lstr() : std::string("None"); }
+template <class T> inline std::string dkey_str(const OKey<T> &k) { return k.p->ys_str(); }
 template <class K, class V> using Dict = OrdMap<K, V, DH<K>>;
 inline std::string dfmt(i64 v) { return std::to_string(v); }
 inline std::string dfmt(double v) { return fmt_f(v); }

@@ -1,0 +1,46 @@
+#mode=strict
+define class Pt: {
+   #public:
+      define function __construct__(x: int, y: float, tag: str, on: bool) -> object: {
+         let self.x : int = x
+         let self.y : float = y
+         let self.tag : str = tag
+         let self.on : bool = on
+      }
+   #protected:
+   #private:
+}
+define class Cell: {
+   #public:
+      define function __construct__(v: int) -> object: { let self.v : int = v }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let a : Pt = Pt(1, 2.5, "a", true)
+   let seen : set[Pt] = {a, Pt(1, 2.5, "a", true), Pt(1, 2.5, "a", false), Pt(2, 0.0, "", false)}
+   println(length(seen))
+   a.x = 9
+   println(length(seen), a is in seen, Pt(1, 2.5, "a", true) is in seen, Pt(9, 2.5, "a", true) is not in seen)
+   for p in seen do: { println(p.x, p.tag, p is a) }
+   println(seen)
+   let names : dict[Pt, int] = {Pt(0, 0.0, "o", true): 1, Pt(0, 0.0, "o", true): 2}
+   println(length(names), names[Pt(0, 0.0, "o", true)])
+   let k : Pt = Pt(5, 1.0, "k", false)
+   names[k] = 10
+   k.x = 6
+   println(length(names), Pt(5, 1.0, "k", false) is in names, k is in names)
+   names[Pt(5, 1.0, "k", false)] = 11
+   println(length(names))
+   for key, val in names do: { println(key.x, val, key is k) }
+   for key in names do: { key.tag = key.tag + "!" }
+   println(names)
+   let cells : dict[Cell, str] = {}
+   cells[Cell(1)] = "one"
+   cells[Cell(1)] = "uno"
+   println(length(cells), cells[Cell(1)])
+   let cs : set[Cell] = {Cell(1), Cell(2)}
+   println(Cell(2) is in cs, Cell(3) is in cs)
+   try: { println(cells[Cell(7)]) } catch KeyError as e do: { println("missing", e.message) }
+   println(cells[Cell(8)])
+}

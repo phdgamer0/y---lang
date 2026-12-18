@@ -64,7 +64,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch06/b19b_resize_catch | b | open | VM decides from std::vector::capacity() and raises a Warning; native capacity differs |
 | ch06/b28_edit | a | open | list element of another type at 10:13 |
 | ch06/c05_tuple_keys | a | DONE (long tail 7) | variable type dict[tuple[int, int], str] at 3:4 |
-| ch06/d02b_set_object_copy | a | open | variable type set[Box] at 12:4 |
+| ch06/d02b_set_object_copy | a | done (8J) | variable type set[Box] at 12:4 |
 | ch06/d07_set_uses | a | DONE (long tail 7) | set literal of type set[int] at 10:26 |
 | ch06/e10_key_types | a | open | variable type dict[tuple[int, int] \| int \| float \| bool \| str, str] at 3:4 |
 | ch06/f08_vector_functional | a | done (8H) | vector method select at 3:13 |
@@ -100,7 +100,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch09/ex11 | a | done (8G) | static field of this type or without a type at 4:7 |
 | ch09/ex114 | a | done (8J) | variable type tuple[Box, int] at 15:4 |
 | ch09/ex115 | a | DONE (long tail 8A) | parameter type class[Animal] at 4:1 |
-| ch09/ex132 | a | open | list method index on a list of objects at 10:15 |
+| ch09/ex132 | a | done (8J) | list method index on a list of objects at 10:15 |
 | ch09/ex33 | a | done (8G) | field of this type at 7:18 |
 | ch09/ex39 | a (was c) | open | the VM runs it correctly and the checker has no override rule (`area() -> None` in Shape, `-> int` in Sq): left for the owner (a covariance rule would be new strict policy); native refuses the override |
 | ch09/ex45 | a | done (8G) | field n redeclared in a derived class at 19:10 |
