@@ -1,0 +1,15 @@
+#mode=strict
+define class Box: {
+   #public:
+      define function __construct__() -> object: { let self.items : list[int] = [1] }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let a : Box = Box()
+   let b : Box = Box()
+   let l : list[int] = [9]
+   b.items = a.items if true else l
+   b.items.append(5)
+   println(a.items, b.items)
+}

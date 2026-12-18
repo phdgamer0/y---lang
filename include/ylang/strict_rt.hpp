@@ -1353,6 +1353,7 @@ template <class S> inline void read_back(const V &v, std::vector<ys::Cp<S>> &dst
 	for (size_t i = 0; i < n; i++) { auto e = ys::mkcell<S>(); read_back(V::at(v, i), *e); r.push_back(std::move(e)); }
 	dst = std::move(r);
 }
+template <class S> inline void list_sort_vm(std::vector<ys::Cp<S>> &v, int line, int col) { V l = vof(v); call_method(l, "sort", {}, line, col); read_back(l, v); } // LT8I: a list of scalar unions sorted by the VM
 template <class T> inline T from(const V &v) { T r; read_back(v, r); return r; }
 template <class T> inline std::optional<T> from_opt(const V &v) { if (V::is_none(v)) return std::nullopt; return from<T>(v); } // `T | None` from the library
 // ---------------------------------------------------------------------------------------------------- cached functions (docs/strict-mode-log-s9.md)

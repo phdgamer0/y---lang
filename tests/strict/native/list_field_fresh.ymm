@@ -1,0 +1,48 @@
+#mode=strict
+define class Node: {
+   #public:
+      define function __construct__(v : int) -> object: { let self.v : int = v }
+   #protected:
+   #private:
+}
+define class Box: {
+   #public:
+      define function __construct__() -> object: {
+         let self.xs : list[int] = []
+         let self.ns : list[Node] = []
+         let self.ll : list[list[int]] = []
+      }
+   #protected:
+   #private:
+}
+define function id(xs : list[int]) -> list[int]: { return xs }
+define function mk(n : int) -> list[int]: {
+   let r : list[int] = [n]
+   return r
+}
+define function main() -> None: {
+   let b : Box = Box()
+   let l : list[int] = [1, 2]
+   b.xs = $l
+   l.append(3)
+   println(b.xs, l)
+   b.xs = l + [4]
+   l.append(5)
+   println(b.xs, l)
+   b.xs = id(l)
+   l.append(6)
+   println(b.xs, l)
+   b.xs = mk(7)
+   b.xs.append(8)
+   println(b.xs)
+   b.xs = [9] if true else [10]
+   println(b.xs)
+   let ns : list[Node] = [Node(1)]
+   b.ns = $ns
+   ns[0].v = 5
+   ns.append(Node(2))
+   println(b.ns[0].v, ns[0].v)
+   b.ll = [[1], [2]]
+   b.ll[0].append(3)
+   println(b.ll)
+}

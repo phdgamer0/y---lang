@@ -1083,3 +1083,60 @@ Rows moved (`done (8H)`): `ch05/p4/e02`, `ch05/p6/c12`, `ch04/conv_int_err`, `ch
 * **Printed tuple / set literals of objects** (`insp1`): `println((a, b))` and `println({a, b})` of class instances build the text from `ys_lstr` (a set drops an element equal to an earlier one; refused when the class has `__equal__` / `__hash__`). Test `print_tuple_set_of_objects`.
 * **Left, with reasons**: `ch09/ex114` (a tuple variable of objects: `std::tuple` destroys its members back to front on libc++, so a tuple that holds objects needs its own type, plus `$` copy through `Memo`, printing and `is` on its elements), `ch09/ex132` and `ch06/d02b_set_object_copy` (`set[Pt]` / `dict[Pt, str]`: a table keyed by objects needs `oeq` as the equality and a hash that the VM's field hash agrees with after a field changes; the kinds `K::SE` / `K::D` assume scalar or tuple keys in about 50 places), the `const_copy_inner` / `const_listcopy` / `b17` rows (8G's), and the open rows whose shapes need runtime-typed values (`int | list[int]` parameters, `object()` field reads, a spread argument `f(*xs)`, `__traverse__` in a multi-collection loop). `ch10/clone1` is native only for classes without a base (a derived class keeps declaration order).
 * Tests: `dict_str_inplace`, `dict_literal_shares_list`, `int_cast_container_error`, `vector_const_read`, `vector_inplace_printed`, `vector_functional_methods`, `clone_fields_order_is_list`, `tuple_lists_shared_changing`, `print_tuple_set_of_objects`.
+
+## Long tail 8I (branch `strict/lt8i`, from `feature-transpiler`, 2026-12-18)
+
+Rows moved (`done (8I)`): `ch13/scope_snapshot`, `ch13/j6`, `ch15/p4/d/e16`, `ch10/dtor8`. (`ch10/clone1`, `ch13/vc`, `ch13/vd` and the hash order of `$obj` were done in parallel by 8H; the merge kept 8H's code and rows.)
+
+### What the VM does when a list is stored (probed, docs for the audit below)
+
+* `let x : list[T] = y`, `x = y` (a plain variable), `let m = o.f`, `let x = ll[i]`, `let x = d[k]`, `b.items = $l`: a **copy** of the outer list (the elements of a list of lists / strings / objects stay shared).
+* `o.f = x` (a field assigned with `=`): the **very list** is stored, for `x` a local, a global, a static, another object's field, an element of a list of lists, the result of a call that returns a field / global / static / element (`return self.items`), and for a conditional that picks one of those. Later changes show on both sides. This holds for flat lists, lists of lists, `list[str]`, `list[Class]`, `list[int8]` and for a union / optional field that holds a list.
+* A function result: `return xs` of a parameter or a local gives a **copy**; `return self.f` / a global / a static / `ll[i]` gives the very list. A list literal element `[call()]` and `ll.append(call())` therefore share exactly when the call returns the second kind.
+* A parameter is the caller's list (a callee's `xs.append` shows in the caller; `xs = [...]` rebinds the parameter only).
+* `ll.append(l)`, `[l]`, `ll[i] = l`, `d[k] = l`, `(l, 1)`, `extend`, `+`: the elements are shared (the owner's ruling). `[t] * n` shares.
+* The order in which `$obj` copies the fields is the iteration order of the VM's `std::unordered_map` (not the declared order): a `__clone__` that prints shows it.
+
+### Native: what is checked now
+
+* A list field (`list[int|float|bool]`, `list[Class]`, `list[int8]` ..., lists of lists / strings) or a union / optional field assigned with `=` takes the value only when it is **fresh**: a list literal, comprehension, `$x`, slice, `a + b`, `a * n`, a conditional of fresh values, a built-in call, a user function whose returns are all literals / comprehensions / `$` / a local or parameter (`ownedReturns`, `freshListReturns`), a method that no subclass overrides and that returns like that. Anything else refuses (`tests/strict/refused/list_field_shared*`, `union_field_shared`). Before 8I the check covered only a variable / field / element on flat lists: `b.ns = a.ns` (list[Node]), `b.items = a.give()`, `b.items = a.items if c else l` and a union field gave the wrong output natively (found by the audit, see the table in report.md).
+* `[call()]` / `ll.append(call())` where the call may return a list held elsewhere refuses (`list_elem_call_shared`).
+* No strict example row is blocked by these refusals (the manifest did not change when they were widened); a native shared list field (a `ys::Cp` field, every access through the cell, the local that flows in held as a cell too) would help no row, and touches every field read / write / copy / reflection site: not done.
+* `$obj` copies the object fields in the VM's hash order (8H and 8I found it independently; the VM now copies in declaration order, base classes first, so native uses `allFields`). Test `clone_field_order`.
+* Namespace import: `ns["name"]` with a literal key reads the module variable like `ns.name` (live, not a snapshot: probed), `ns.f` as a value is the module's function (`<function area>`). Test `ns_index`. Rows `scope_snapshot`, `j6`.
+* `xs.sort()` on a list of scalar unions: the VM's own sort over a copy (its comparison order, its `TypeError` text), the cells are written back on success. Test `union_list_sort`. Row `e16`.
+* Destructors in a single-inheritance family whose classes hold only scalars / strings (no object, list of objects or list of strings field): a derived class and a class with derived classes are matched. `DReg` is a base of the topmost class with a destructor only; `ddead` is one flag, the C++ destructors run derived first, so the most derived `__destruct__` runs once and its `super().__destruct__()` is a plain call. Test `dtor_family` (three levels, a class that inherits the destructor, `Base`-typed variables, lists, scope exit order, survivors at exit). Row `dtor8`.
+
+### Audit: VM against native, collections that share (all probes in one table)
+
+Every probe was run on the VM and on the native build (`#mode=strict`); "same" = identical output, "refused" = the native backend says no.
+
+| probe | before 8I | now |
+|---|---|---|
+| `o.f = x.f`, `o.f = local`, `o.f = global`, `o.f = Cls.static` (list[int], list[str], list of lists) | refused (var / field / element only) | refused |
+| `o.f = <call returning self.f>` (list[int]) | WRONG (copied) | refused |
+| `o.f = c if k else l` | WRONG | refused |
+| `o.ns = x.ns` / `= local` (`list[Node]`) | WRONG (IndexError natively) | refused |
+| `o.xs = local` (`list[int8]`) | WRONG (not covered) | refused |
+| `o.u = l` / `o.u = x.u` (union field with a list) | WRONG | refused |
+| `[b.view()]`, `ll.append(b.view())` where view returns `self.xs` | WRONG | refused |
+| `[id(a)]`, `ll.append(mk())`, `o.f = id(a)` (parameter / local returned: the VM copies) | same | same |
+| `$l`, `l + m`, slices, literals, comprehensions into a list field | same | same |
+| `ll.append(l)`, `[l]`, `ll[i] = l`, `[l]*n`, `extend`, `b = a` of lists of lists, loops over lists of lists | same | same |
+| `let x = ll[i]`, `let x = d[k]`, `let m = a.items`, `d.pop(k)` | same | same |
+| `let self.f = param` in a constructor (list[int], list[Node]) | same | same |
+| a callee that appends to / rebinds a list, dict, set, list-of-lists parameter | same | same |
+| `g = xs` of a global list / list of lists inside a function | same | same |
+| strings: `[b.name()]`, `ls[0] += "z"`, `m.append(s)`, `for s in ss` | same | same / refused (strings in a list from a field or a call already refused) |
+| objects: `b.n = a.n`, `ms.append(n)`, `[a, a]`, list copy, `$list` | same | same |
+| dict / set fields, dict of lists, dict literal with a variable value, list of dicts / sets, tuple holding a dict / set / list | refused | refused |
+| `$obj` of a class with two object fields and a `__clone__` that prints | WRONG (declared order) | same (hash order) |
+
+### Left, with reasons
+
+* Native shared list fields: no row needs them (above); the cost is every field site.
+* `ch10/enum2` (a float member next to str ones: `gEnumKind` is int or str), `ch08/spreaddict` (`**dict` into named parameters and `**rest`: the keys are known only at run time, the errors are the VM's), `ch04/const_listcopy`, `ch05/ex/const_copy_inner`, `ch05/p6/b17` (the inner cells would carry a const flag that every mutation checks, and `isConst` reads it).
+* `ch13/import_file`, `ch13/j1`: `geometry.keys()` is the VM's hash order of the module dictionary (`typeof(ns)` and `ns["x"]` work now, the key list does not).
+* `ch10/ovl2` (member of an `object()` read without narrowing: needs a run-time field lookup by name and a type), `ch10/refl9` (`__super__` as a value and `D.__mro__` through several parents).
+* `ch10/dtor7` (the destructor stores `self`: the object lives on), `ch01/p7/b64` (a destructor on an Error subclass: the object is the caught error, held as `ys::Error`).
+* `ch10/logic6`, `text3`, `inh1`: a union with an object alternative (`ys::Un` holds scalars).

@@ -2098,3 +2098,11 @@ Branch `strict/lt8h` from `feature-transpiler`; notes in `docs/longtail.md` ("Lo
 - Native now takes: a string method on a dict value (in place), a dict literal that shares a list variable, `int()` of a list / tuple / dict / None (the VM's TypeError), `index` / `count` / `is in` on lists of objects, `is` between lists of objects, a const vector that is only read, in-place vector methods printed, vector `select` / `reject` / `map` / `All_Of` / `Any_Of` / `None_Of` / `One_Of`, a tuple of lists that shares changing list variables (read through `tl_sync`), `println` of a tuple or set literal of objects, and a deep copy that copies the fields in the VM's table order.
 - Found: the VM copies the fields of an instance in `unordered_map` order, not declaration order (visible when `__clone__` prints); a bound `a.shrink(1)` is the receiver itself.
 - Left (tuples of objects, sets and dicts keyed by objects, runtime-typed shapes): `docs/longtail.md` "Long tail 8H".
+
+## Long tail 8I (D138)
+
+Branch `strict/lt8i` from `feature-transpiler`; notes in `docs/longtail.md` ("Long tail 8I"), rows in `docs/native-gap.md` (`done (8I)`).
+
+- Audit of every place where the VM shares a list but native copied: found and refused (wrong output before) a list field assigned a call result / conditional / `list[Class]` / `list[int8]` field / union field, and a list literal element or `append` of a call that returns a field. Found and fixed: `$obj` copies the fields in the VM's hash order (the emitter now reproduces it with the same `std::unordered_map`). Everything else probed matched (table in the long-tail notes).
+- Native now takes: `ns["name"]` and `ns.f` as a value on namespace imports, `sort()` on a list of scalar unions, single-inheritance destructor families (`dtor8`).
+- Strict examples: native 2,379 -> 2,386 (7 rows), see the final check lines in the long-tail notes. Left: native shared list fields (no row needs them), const inner cells, `spreaddict`, `enum2`, `ovl2`, `refl9`, `dtor7`, `b64`, unions with objects, module key lists.
