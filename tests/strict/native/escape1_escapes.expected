@@ -1,0 +1,25 @@
+warning[W0044 never-changed]: 'p' is never changed
+  --> escape1_escapes.Y:83:8
+   |
+83 |    let p := Plain()
+   |        ^ only read
+   = help: a variable that is only read can be `let const p = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const p`
+83 ~    let const p := Plain()
+
+warning: escape1_escapes.Y (1 warning)
+2
+1
+1
+1
+1
+end of dying
+destroy 8
+101
+false
+0
+instance
+3
+done
+Program finished successfully in X seconds with code 0
+rc=0

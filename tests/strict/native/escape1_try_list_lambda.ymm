@@ -1,0 +1,51 @@
+#mode=strict
+define class Acc: {
+   #public:
+      let self.n: int = 0
+      let self.items: list[int] = []
+      define function add(const k: int) -> None: {
+         if k < 0: { throw ValueError, "neg" }
+         self.n += k
+      }
+      define function push(const k: int) -> None: { self.items.append(k) }
+      define function size() -> int: { return length(self.items) }
+      define function items_ref() -> list[int]: { return self.items }
+   #protected:
+   #private:
+}
+define function a() -> int: {
+   let c := Acc()
+   try: {
+      c.add(3)
+      c.add(-1)
+   } catch ValueError as e do: {
+      println("caught", e.message, c.n)
+   }
+   println(f"n={c.n} {c.n + 1}")
+   return c.n
+}
+define function b() -> int: {
+   let c := Acc()
+   c.push(1)
+   c.push(2)
+   return c.size()
+}
+define function d() -> int: {
+   let c := Acc()
+   let f := define lambda function(x: int) -> int: { return x + 1 }
+   c.add(f(2))
+   return c.n
+}
+define function e2() -> int: {
+   let c := Acc()
+   c.push(4)
+   let l: list[int] = c.items_ref()
+   l.append(9)
+   return c.size() + length(l)
+}
+define function main() -> None: {
+   println(a())
+   println(b())
+   println(d())
+   println(e2())
+}

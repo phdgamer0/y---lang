@@ -1,0 +1,70 @@
+#mode=strict
+~ objects that never leave their function (escape analysis 1): same output as the VM
+define class Counter: {
+   #public:
+      let self.n: int = 0
+      let self.name: string = "c"
+      define function add(const k: int) -> None: { self.n += k }
+      define function get() -> int: { return self.n }
+      define function twice() -> int: {
+         self.add(self.n)
+         return self.get()
+      }
+      define function label() -> string: { return self.name + ":" + string(self.n) }
+   #protected:
+   #private:
+}
+define class Pt: {
+   #public:
+      let self.x: int = 0
+      let self.y: int = 0
+      define function __construct__(a: int, b: int) -> object: {
+         self.x = a
+         self.y = b
+      }
+      define function dist2() -> int: { return self.x * self.x + self.y * self.y }
+      define function shift(dx: int) -> None: { self.x += dx }
+   #protected:
+   #private:
+}
+define class Node: {
+   #public:
+      let self.v: int = 0
+      let self.next: Node | None = None
+      define function __construct__(v: int) -> object: { self.v = v }
+   #protected:
+   #private:
+}
+define function f(n: int) -> int: {
+   let c := Counter()
+   for i in 0..n do: { c.add(i % 7) }
+   c.name = "loop"
+   println(c.label())
+   return c.twice()
+}
+define function g() -> int: {
+   let p := Pt(3, 4)
+   p.shift(1)
+   p.y = p.y + 1
+   return p.dist2() + p.x
+}
+define function h(flag: bool) -> int: {
+   let total: int = 0
+   for i in 0..3 do: {
+      let p := Pt(i, i + 1)
+      if flag: { total += p.dist2() } else: { total -= p.x }
+   }
+   let a := Node(1)
+   a.next = None
+   total += a.v
+   a.v = 10
+   return total + a.v
+}
+define function main() -> None: {
+   println(f(100))
+   println(g())
+   println(h(true), h(false))
+   let c := Counter()
+   c.add(5)
+   println(c.get(), c.twice())
+}

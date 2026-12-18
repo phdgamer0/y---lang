@@ -1,0 +1,18 @@
+warning[W0044 never-changed]: 'f' is never changed
+  --> escape1_try_list_lambda.Y:35:8
+   |
+35 |    let f := define lambda function(x: int) -> int: { return x + 1 }
+   |        ^ only read
+   = help: a variable that is only read can be `let const f = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const f`
+35 ~    let const f := define lambda function(x: int) -> int: { return x + 1 }
+
+warning: escape1_try_list_lambda.Y (1 warning)
+caught neg 3
+n=3 4
+3
+2
+3
+3
+Program finished successfully in X seconds with code 0
+rc=0

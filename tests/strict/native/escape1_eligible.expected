@@ -1,0 +1,44 @@
+warning[W0044 never-changed]: 'dx' is never changed
+  --> escape1_eligible.Y:26:29
+   |
+26 |       define function shift(dx: int) -> None: { self.x += dx }
+   |                             ^^ only read
+   = help: write `const dx` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const dx`
+26 ~       define function shift(const dx: int) -> None: { self.x += dx }
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> escape1_eligible.Y:38:19
+   |
+38 | define function f(n: int) -> int: {
+   |                   ^ only read
+   = help: write `const n` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const n`
+38 ~ define function f(const n: int) -> int: {
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> escape1_eligible.Y:40:8
+   |
+40 |    for i in 0..n do: { c.add(i % 7) }
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+40 ~    for const i in 0..n do: { c.add(i % 7) }
+
+warning[W0044 never-changed]: 'flag' is never changed
+  --> escape1_eligible.Y:51:19
+   |
+51 | define function h(flag: bool) -> int: {
+   |                   ^^^^ only read
+   = help: write `const flag` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const flag`
+51 ~ define function h(const flag: bool) -> int: {
+
+warning: escape1_eligible.Y (4 warnings)
+loop:295
+590
+45
+30 8
+5 10
+Program finished successfully in X seconds with code 0
+rc=0
