@@ -1,0 +1,3 @@
+#mode=strict
+define function f(@s: str) -> None: { s.upper() }
+define function main() -> None: { let t : str = "ab"  f(t)  println(t)  let l : list[str] = ["x"]  f(l[0])  println(l) }

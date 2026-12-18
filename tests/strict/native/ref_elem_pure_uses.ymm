@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+  let xs : list[int] = [3, 1, 2]
+  let r : int = @xs[0]
+  r = 9
+  let s : list[int] = xs[0..2]
+  let l := (define lambda function(q: int) -> int: { return q + 1 })
+  let o : bool = 2 is in xs
+  println(xs, o, sorted(xs))
+}

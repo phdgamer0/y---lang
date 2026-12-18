@@ -1,0 +1,20 @@
+#mode=strict define class Animal: { #public: #protected: #private: }
+define class Dog: inherits Animal: { #public: #protected: #private: }
+define class Cat: inherits Animal: { #public: #protected: #private: }
+define function count_kind(items: list[Animal], kind: class[Animal]) -> int: {
+   let n : int = 0
+   for it in items do: {
+      if it is kind: { n += 1 }
+   }
+   return n
+}
+define function main() -> None: {
+   let d : Dog = Dog()
+   println(d is Dog, d is Animal, d is Cat)
+   println(d is not Cat, 5 is Dog, None is Animal)
+   let zoo : list[Animal] = [Dog(), Cat(), Dog(), Animal()]
+   println(count_kind(zoo, Dog), count_kind(zoo, Animal), count_kind(zoo, Cat))
+   let c : Cat = Cat()
+   println(d is c, d is d)
+   println(Dog is Dog)
+}

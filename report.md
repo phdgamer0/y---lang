@@ -2051,3 +2051,6 @@ Branch `strict/lt8c` from `feature-transpiler`; notes in `docs/longtail.md` ("Lo
 
 - Checker now refuses what the VM raises: top-level use or inheritance before the `define` (S0018), a nested function called from outside its function (S0018), a class defined twice (S0034), a protected/private constructor called from outside (S0021). Tests `bad_nested_scope`, `bad_use_before_define`, `bad_class_twice`, `bad_protected_ctor`.
 - Strict examples: strict 2,463 -> 2,452, native 2,306 -> 2,301 (11 rows moved to dynamic-by-purpose: the 6 (c) rows with a native flag of no, plus 5 more NameError programs the table did not list). `ch09/ex39`, `ex55`, `ex92` are not checker bugs (VM right): back to (a).
+## Long tail 8A (D130)
+
+`class[T]` values (`ys::Cls`, per-class `ys::ClassId`, factory call per subclass with the VM's TypeError for a constructor mismatch, `is`, `===`, `__super__`, printing) and five reference shapes (dict-of-objects reference loop, `[@l[0]]` copy, string element and dict entry `@` arguments, element references with pure uses). 8 rows moved: ex07, ex115, sup2, k04, b44, d08, refdict, rich2. Details and what is left: docs/longtail.md "Long tail 8A".

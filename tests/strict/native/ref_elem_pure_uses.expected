@@ -1,0 +1,31 @@
+warning[W0001 unused-variable]: 's' is never read
+ --> ref_elem_pure_uses.Y:6:7
+  |
+6 |   let s : list[int] = xs[0..2]
+  |       ^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_s`
+6 ~   let _s : list[int] = xs[0..2]
+
+warning[W0001 unused-variable]: 'l' is never read
+ --> ref_elem_pure_uses.Y:7:7
+  |
+7 |   let l := (define lambda function(q: int) -> int: { return q + 1 })
+  |       ^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_l`
+7 ~   let _l := (define lambda function(q: int) -> int: { return q + 1 })
+
+warning[W0044 never-changed]: 'o' is never changed
+ --> ref_elem_pure_uses.Y:8:7
+  |
+8 |   let o : bool = 2 is in xs
+  |       ^ only read
+  = help: a variable that is only read can be `let const o = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const o`
+8 ~   let const o : bool = 2 is in xs
+
+warning: ref_elem_pure_uses.Y (3 warnings)
+[9, 1, 2] true [1, 2, 9]
+Program finished successfully in X seconds with code 0
+rc=0

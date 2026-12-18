@@ -27,7 +27,7 @@ struct Unsup {
 };
 [[noreturn]] void unsup(const std::string &what, int line, int col) { throw Unsup{what, line, col}; }
 
-enum class K { I, F, B, S, N, LI, LF, LB, G, X, O, LO, NL, P, ER, D, T, SE, FN, NM, U, RG, VC, TL, FX, LX }; // LX: a list of fixed-width numbers (a std::vector of the C++ type, int64 / float64 excluded); FX: a fixed-width number (int8 .. uint64, float32, float64) held as the C++ type of the same width (docs/strict-mode-log-fixed.md); // TL: a tuple that holds lists (LT3: the VM's tuple in a ys::V); VC: a vector (LT3: the VM's own VectorObject held in a ys::Vec, every operation through the VM); // U: a union of scalars with no cheaper kind (ys::Un, the VM's value); // NM: `int | float` (ys::Num); FN: a function value (ys::Fn: captureless, a lambda sees only its parameters and the globals); // SE: a set[int | str] (ys::Set, the VM's hash); T: a tuple of int, float, bool, str or tuples (a std::tuple); D: a dict[K, V] (K int or str, V int, float, bool or str) held as ys::Dict, the VM's hash and order; ER: a caught error held as a ys::Error (printing and `.message`/`.code`/`.line`/`.col` only); P: `T | None` for an int, float, bool, str or enum T (a std::optional of the scalar); G: a list whose elements are cells (strings or lists); O: a class instance (or None: the null handle); LO: a list of them; NL: the literal None
+enum class K { CL, I, F, B, S, N, LI, LF, LB, G, X, O, LO, NL, P, ER, D, T, SE, FN, NM, U, RG, VC, TL, FX, LX }; // LX: a list of fixed-width numbers (a std::vector of the C++ type, int64 / float64 excluded); FX: a fixed-width number (int8 .. uint64, float32, float64) held as the C++ type of the same width (docs/strict-mode-log-fixed.md); // TL: a tuple that holds lists (LT3: the VM's tuple in a ys::V); VC: a vector (LT3: the VM's own VectorObject held in a ys::Vec, every operation through the VM); // U: a union of scalars with no cheaper kind (ys::Un, the VM's value); // NM: `int | float` (ys::Num); FN: a function value (ys::Fn: captureless, a lambda sees only its parameters and the globals); // SE: a set[int | str] (ys::Set, the VM's hash); T: a tuple of int, float, bool, str or tuples (a std::tuple); D: a dict[K, V] (K int or str, V int, float, bool or str) held as ys::Dict, the VM's hash and order; ER: a caught error held as a ys::Error (printing and `.message`/`.code`/`.line`/`.col` only); P: `T | None` for an int, float, bool, str or enum T (a std::optional of the scalar); G: a list whose elements are cells (strings or lists); O: a class instance (or None: the null handle); LO: a list of them; NL: the literal None
 
 std::map<std::string, K> gEnumKind; // enum class -> the kind its members have at run time (int or str)
 std::set<std::string> gUserClasses; // classes the emitter compiles (filled before any type is looked at)
@@ -171,6 +171,7 @@ K kindOf(TypeP t) {
 		return K::FN;
 	}
 	case TK::Vector: return t->args.size() == 1 && (t->args[0]->k == TK::Int || t->args[0]->k == TK::Float) ? K::VC : K::X;
+	case TK::ClassObj: return !t->name.empty() && gUserClasses.count(t->name) ? K::CL : K::X; // LT8A: `class[T]` / a class name as a value (ys::Cls, a pointer to the class's ys::ClassId)
 	case TK::Bytes: return K::RG; // the VM's own BytesObject held as a ys::V; every operation on it goes through the VM, and nothing that changes one is emitted (docs/bytes-type.md)
 	case TK::Range: return K::RG; // S21: a range value is the VM's own RangeObject, held as a ys::V; every operation on it goes through the VM
 	case TK::Set:
@@ -242,6 +243,7 @@ std::string cppT(TypeP t) {
 	case K::LX: return "std::vector<ys::fx::Elem<" + fxCpp(fxK(t->args[0])) + ">>";
 	case K::NM: return "ys::Num";
 	case K::ER: return "ys::Error";
+	case K::CL: return "ys::Cls";
 	case K::RG: return t && t->k == TK::Bytes ? "ys::Bytes" : "ys::V";
 	case K::VC: return "ys::Vec";
 	case K::TL: return "ys::V";
@@ -662,7 +664,7 @@ public:
 		return nullptr;
 	}
 	std::set<std::string> boxedNames; // names that appear where the VM shares a string or list with a list element
-	std::string cppK(K k, TypeP t) { return k == K::I && bigT(t) ? "ys::I" : (k == K::G || k == K::O || k == K::LO || k == K::P || k == K::D || k == K::T || k == K::SE || k == K::FN || k == K::NM || k == K::U || k == K::RG || k == K::VC || k == K::TL || k == K::ER || k == K::FX || k == K::LX) ? cppT(t) : cppOf(k); }
+	std::string cppK(K k, TypeP t) { return k == K::I && bigT(t) ? "ys::I" : (k == K::G || k == K::O || k == K::LO || k == K::P || k == K::D || k == K::T || k == K::SE || k == K::FN || k == K::NM || k == K::U || k == K::RG || k == K::VC || k == K::TL || k == K::ER || k == K::CL || k == K::FX || k == K::LX) ? cppT(t) : cppOf(k); }
 	std::set<std::string> redeclNames; // S23: names of references and of what they refer to: a `let` of the same name again in the same scope is a new variable (the reference keeps the old one)
 	VarInfo &declare(const std::string &n, K k, bool locked, int line, int col, TypeP ty = nullptr) {
 		if (scopes.back().count(n) && !redeclNames.count(n)) {
@@ -2354,7 +2356,9 @@ public:
 			ve->line = fd->line; ve->col = fd->col;
 			gfnDefs += "static " + cppT(fd->sty) + " gfn_" + n + " = " + namedFnValueRaw(n, ve).c + ";\n";
 		}
-		o << fwd << structs << globals << "\n" << protos << gfnDefs << "\n" << classDefs << defs << "\n";
+		std::string cids;
+		for (CInfo *ci : classOrder) cids += "inline const ys::ClassId ys_cid_" + ci->name + "{" + quote(ci->name) + ", [](const ys::Obj *o) { return dynamic_cast<const C_" + ci->name + " *>(o) != nullptr; }};\n"; // LT8A
+		o << fwd << structs << cids << globals << "\n" << protos << gfnDefs << "\n" << classDefs << defs << "\n";
 		o << "static void y_top() {\n";
 		if (!dynGlobals.empty() || !objGlobals.empty() || !dtorClasses.empty()) {
 			o << "    struct _Free { ~_Free() {" << (dtorClasses.empty() ? "" : " ys::run_exit_destructors();");
@@ -2772,7 +2776,7 @@ public:
 		for (LetStmt *l : allFields(ci)) {
 			K k = kindOf(l->sty);
 			if (bigT(l->sty)) unsup("bigint field (the VM locks such a field to int)", l->line, l->col);
-			if (!(k == K::I || k == K::F || k == K::FX || k == K::B || k == K::S || k == K::LI || k == K::LF || k == K::LB || k == K::O || k == K::LO || k == K::G || k == K::P || k == K::U || k == K::ER || k == K::FN || (k == K::D && dictScalar(l->sty)) || (k == K::RG && (l->sty->k == TK::Bytes || l->sty->k == TK::Tuple))))
+			if (!(k == K::I || k == K::F || k == K::FX || k == K::B || k == K::S || k == K::LI || k == K::LF || k == K::LB || k == K::O || k == K::LO || k == K::G || k == K::P || k == K::U || k == K::ER || k == K::CL || k == K::FN || (k == K::D && dictScalar(l->sty)) || (k == K::RG && (l->sty->k == TK::Bytes || l->sty->k == TK::Tuple))))
 				unsup("field of type " + l->sty->str(), l->line, l->col);
 			st += "    " + cppK(k, l->sty) + " f_" + l->name.substr(5) + "{};\n";
 		}
@@ -4485,15 +4489,16 @@ public:
 				for (auto *t : static_cast<MultiAssignStmt *>(st)->targets) if (t->type == ExprType::VAR && (static_cast<VarExpr *>(t)->name == ln || static_cast<VarExpr *>(t)->name == l->name)) bad = true;
 			} else if (st->type == StmtType::DELETE) {
 				Expr *t = static_cast<DeleteStmt *>(st)->target;
-				if (t->type == ExprType::VAR || t->type == ExprType::INDEX) bad = true;
+				Expr *rt = t; while (rt->type == ExprType::INDEX) rt = static_cast<IndexExpr *>(rt)->base; // LT8A: only a delete that reaches the list or the reference matters
+				if ((t->type == ExprType::VAR || t->type == ExprType::INDEX) && (rt->type != ExprType::VAR || static_cast<VarExpr *>(rt)->name == ln || static_cast<VarExpr *>(rt)->name == l->name)) bad = true;
 			}
 		}, [&](Expr *x) {
 			if (x->type == ExprType::INDEX && static_cast<IndexExpr *>(x)->base->type == ExprType::VAR) okUse.insert(static_cast<IndexExpr *>(x)->base);
-			else if (x->type == ExprType::BINARY && (static_cast<BinExpr *>(x)->op == TokenType::IS || static_cast<BinExpr *>(x)->op == TokenType::IS_NOT || static_cast<BinExpr *>(x)->op == TokenType::STRICT_EQ || static_cast<BinExpr *>(x)->op == TokenType::STRICT_NEQ || static_cast<BinExpr *>(x)->op == TokenType::EQ || static_cast<BinExpr *>(x)->op == TokenType::NEQ) && static_cast<BinExpr *>(x)->left) { okUse.insert(static_cast<BinExpr *>(x)->left); okUse.insert(static_cast<BinExpr *>(x)->right); }
+			else if (x->type == ExprType::BINARY && (static_cast<BinExpr *>(x)->op == TokenType::IS || static_cast<BinExpr *>(x)->op == TokenType::IS_NOT || static_cast<BinExpr *>(x)->op == TokenType::STRICT_EQ || static_cast<BinExpr *>(x)->op == TokenType::STRICT_NEQ || static_cast<BinExpr *>(x)->op == TokenType::EQ || static_cast<BinExpr *>(x)->op == TokenType::NEQ || static_cast<BinExpr *>(x)->op == TokenType::IS_IN || static_cast<BinExpr *>(x)->op == TokenType::IS_NOT_IN) && static_cast<BinExpr *>(x)->left) { okUse.insert(static_cast<BinExpr *>(x)->left); okUse.insert(static_cast<BinExpr *>(x)->right); }
 			else if (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::DEEP && static_cast<OwnershipExpr *>(x)->expr->type == ExprType::VAR) okUse.insert(static_cast<OwnershipExpr *>(x)->expr); // `$l` copies, it does not change l
 			else if (x->type == ExprType::CALL) {
 				auto *c = static_cast<CallExpr *>(x);
-				if (!c->callee && (c->name == "println" || c->name == "print" || c->name == "length")) for (auto *a : c->args) okUse.insert(a);
+				if (!c->callee && (c->name == "println" || c->name == "print" || c->name == "length" || (c->res && c->res->kind == Resolved::Builtin && (c->name == "sorted" || c->name == "min" || c->name == "max" || c->name == "sum" || c->name == "typeof")))) for (auto *a : c->args) okUse.insert(a);
 			} else if (x->type == ExprType::METHOD_CALL) {
 				auto *m = static_cast<MethodCallExpr *>(x);
 				if (m->res && !m->res->sig.empty() && m->res->sig[0] != '!' && m->res->kind != Resolved::Method) okUse.insert(m->object);
@@ -4502,7 +4507,7 @@ public:
 		});
 		visitStmts(cur->f->body, [](Stmt *) {}, [&](Expr *x) {
 			if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == ln && !okUse.count(x)) bad = true;
-			if (x->type == ExprType::LAMBDA) bad = true;
+			if (x->type == ExprType::LAMBDA && static_cast<LambdaExpr *>(x)->hasCaptures) bad = true; // LT8A: a lambda without a capture list sees only its parameters and the globals
 		});
 		if (bad || decls > 2 || (ln == l->name && decls > 1)) unsup("reference into a list that the function changes, passes on or reassigns", l->line, l->col);
 		Em idx = ex(ix->index);
@@ -5898,6 +5903,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 	Em namedFnValue(const std::string &name, Expr *e);
 	Em namedFnValueRaw(const std::string &name, Expr *e);
 	Em callValue(CallExpr *c);
+	Em classCall(CallExpr *c, const Em &fv);
 	std::map<const ForEachStmt *, std::function<void(std::string &, int)>> compBodies;
 	// a loop body; when a `continue` inside a switch jumps to its end the body gets its own scope and the label
 	void wrapBody(const std::string &body0, std::string &out, int d) {
@@ -5965,6 +5971,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			case K::NL: return "std::string(\"None\")";
 			case K::P: return "ys::fmt_opt(" + v.c + ")";
 			case K::ER: return "(" + v.c + ").str()";
+			case K::CL: return "ys::fmt_cls(" + v.c + ")";
 			case K::N: if (v.ty && v.ty->k == TK::None && !v.c.empty()) return "((void)(" + v.c + "), std::string(\"None\"))"; unsup("a value of this type in a string", line, col); // the result of a call that returns nothing
 			default: unsup("a value of this type in a string", line, col);
 		}
@@ -6215,6 +6222,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			r.c = "([]() { static const double _c = " + r.c + "; return _c; })()";
 			return r;
 		}
+		if (!vi && e->sty && e->sty->k == TK::ClassObj && gUserClasses.count(v->name) && classes.count(v->name)) return Em{"(&ys_cid_" + v->name + ")", K::CL, false, e->sty}; // LT8A
 		if (!vi) unsup("name '" + v->name + "'", e->line, e->col);
 		if (vi->k == K::N && e->sty && e->sty->k == TK::None) return Em{"nullptr", K::NL}; // LT2
 		if (vi->eref) return Em{vi->k == K::B ? "((bool)" + vi->cpp + ".val())" : vi->cpp + ".val()", vi->k}; // ReferenceError when dead; no statement that bumps the counter mentions q (erefCheck)
@@ -6341,6 +6349,8 @@ Em Emitter::ex0(Expr *e, bool discard) {
 	}
 	case ExprType::LIST: {
 		auto *l = static_cast<ListExpr *>(e);
+		for (auto &el : l->elements) // LT8A: `[@l[0]]` holds a copy of the value (probed: the VM does not keep the reference)
+			if (el->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(el)->mode == CopyMode::REF && el->sty && (el->sty->k == TK::Int || el->sty->k == TK::Float || el->sty->k == TK::Bool || el->sty->k == TK::Str) && static_cast<OwnershipExpr *>(el)->expr->sty && static_cast<OwnershipExpr *>(el)->expr->sty->k == el->sty->k) el = static_cast<OwnershipExpr *>(el)->expr;
 			K k = kindOf(e->sty);
 			if (k == K::LO) {
 				Sink sk{"ys::S_ELEM", "", e->line, e->col};
@@ -6530,6 +6540,21 @@ Em Emitter::ex0(Expr *e, bool discard) {
 				}
 				return Em{"std::vector<ys::Cp<std::string>>{" + r + "}", K::G, false, e->sty};
 			}
+			if (g->name == "__class_name__" && g->object->sty && g->object->sty->k == TK::ClassObj && kindOf(g->object->sty) == K::CL && !(g->object->type == ExprType::VAR && static_cast<VarExpr *>(g->object)->name == "obj")) // LT8A: the name of a class held in a value
+				return Em{"std::string(" + ex(g->object).c + "->name)", K::S};
+			if (g->name == "__super__") { // LT8A: the first parent class, as a class value
+				std::string cn, recvC;
+				if (g->object->type == ExprType::VAR && g->object->sty && g->object->sty->k == TK::ClassObj && !find(static_cast<VarExpr *>(g->object)->name)) cn = static_cast<VarExpr *>(g->object)->name;
+				else if (g->object->sty && classOfType(g->object->sty)) {
+					cn = classOfType(g->object->sty)->name;
+					if (!classes.count(cn)) unsup("attribute ." + g->name, e->line, e->col);
+					for (CInfo *o : classOrder) if (o != &classes[cn] && isAncestor(&classes[cn], o)) unsup(".__super__ of an instance of a class that has derived classes", e->line, e->col);
+					recvC = guardObj(g->object, 'g', g->name, g->line, g->col);
+				}
+				if (!classes.count(cn) || !classes[cn].decl || classes[cn].decl->parents.empty() || !classes.count(classes[cn].decl->parents[0])) unsup(".__super__ of this class", e->line, e->col);
+				std::string t = "(&ys_cid_" + classes[cn].decl->parents[0] + ")";
+				return Em{recvC.empty() ? t : "((void)" + recvC + ", " + t + ")", K::CL, false, e->sty};
+			}
 			if (g->name == "__parents__" || g->name == "__mro__") { // reflection on a class named in the file or a built-in error, or an instance of a class nothing derives from
 				std::vector<std::string> names;
 				bool known = false;
@@ -6578,7 +6603,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			}
 			if (g->object->sty && classOfType(g->object->sty)) {
 				K fk = kindOf(e->sty);
-				if (!(fk == K::I || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::O || fk == K::LO || fk == K::G || fk == K::P || fk == K::U || fk == K::ER || fk == K::FN || (fk == K::D && dictScalar(e->sty)) || (fk == K::RG && e->sty && (e->sty->k == TK::Bytes || e->sty->k == TK::Tuple)))) unsup("field of type " + (e->sty ? e->sty->str() : std::string("?")), e->line, e->col);
+				if (!(fk == K::I || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::O || fk == K::LO || fk == K::G || fk == K::P || fk == K::U || fk == K::ER || fk == K::CL || fk == K::FN || (fk == K::D && dictScalar(e->sty)) || (fk == K::RG && e->sty && (e->sty->k == TK::Bytes || e->sty->k == TK::Tuple)))) unsup("field of type " + (e->sty ? e->sty->str() : std::string("?")), e->line, e->col);
 				if (narrowedOpt(g)) return Em{guardObj(g->object, 'g', g->name, g->line, g->col) + "->f_" + g->name + ".value()", fk, false, e->sty};
 				return Em{guardObj(g->object, 'g', g->name, g->line, g->col) + "->f_" + g->name, fk, false, e->sty};
 			}
@@ -6931,6 +6956,13 @@ Em Emitter::binExpr(BinExpr *b) {
 				return Em{(is != neg) ? "true" : "false", K::B};
 			}
 			Em L = ex(b->left);
+			{ // LT8A: a class is another class only by identity; an instance is a `kind` by its class or an ancestor
+				bool rCls = r->sty && r->sty->k == TK::ClassObj && kindOf(r->sty) == K::CL;
+				bool rName = r->type == ExprType::VAR && !find(static_cast<VarExpr *>(r)->name) && gUserClasses.count(static_cast<VarExpr *>(r)->name);
+				if (rCls && L.k == K::CL) { Em R = ex(r); return Em{std::string("((") + L.c + (neg ? ") != (" : ") == (") + R.c + "))", K::B}; }
+				if (rCls && !rName && L.k == K::O) { Em R = ex(r); return Em{std::string(neg ? "(!" : "(") + "ys::cls_is(" + R.c + ", " + L.c + "))", K::B}; }
+				if (L.k == K::CL) unsup("`is` of a class against this operand", b->line, b->col);
+			}
 			if (L.k == K::ER && r->type == ExprType::VAR && r->sty && r->sty->k == TK::ClassObj && (findErrorType(static_cast<VarExpr *>(r)->name) || classes.count(static_cast<VarExpr *>(r)->name))) // S25: a caught error against an error class
 				return Em{std::string(neg ? "(!" : "(") + L.c + ".is(" + quote(static_cast<VarExpr *>(r)->name) + "))", K::B};
 			if (L.k == K::P && r->type == ExprType::VAR && static_cast<VarExpr *>(r)->name == "None" && r->sty && r->sty->k == TK::None)
@@ -7202,6 +7234,10 @@ Em Emitter::fxMethod(MethodCallExpr *m, Em recv) {
 Em Emitter::binary(TokenType op, Em L, Em R, bool lEff, bool rEff, Expr *rexpr, Expr *lexpr, int line, int col, TypeP lt, TypeP rt) {
 	std::string where = std::to_string(line) + ", " + std::to_string(col);
 	if (L.k == K::ER || R.k == K::ER) unsup("operator on a caught error value", line, col);
+	if (L.k == K::CL || R.k == K::CL) { // LT8A: classes are equal when they are the same class
+		if (L.k != R.k || (op != TokenType::STRICT_EQ && op != TokenType::STRICT_NEQ)) unsup("operator on a class value", line, col);
+		return Em{"((" + L.c + (op == TokenType::STRICT_EQ ? ") == (" : ") != (") + R.c + "))", K::B};
+	}
 	if (isWideUnion(lt) || isWideUnion(rt) || isFxUnion(lt) || isFxUnion(rt)) { // `T | bigint`, `uint8 | uint16`: the VM's own operator on the values (the result widens at run time)
 		bool arith = op == TokenType::PLUS || op == TokenType::MINUS || op == TokenType::STAR || op == TokenType::FLOOR_DIV || op == TokenType::MOD;
 		bool cmp = op == TokenType::STRICT_EQ || op == TokenType::STRICT_NEQ || op == TokenType::LT || op == TokenType::LTE || op == TokenType::GT || op == TokenType::GTE;
@@ -8084,7 +8120,7 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 			Expr *dc = f->collections[0];
 			TypeP vt = dc->sty->args[1];
 			K vk0 = kindOf(vt);
-			if (f->loopVars.size() != 2 || f->isRef[0] || !f->isRef[1] || dc->type != ExprType::VAR || !(vk0 == K::I || vk0 == K::F || vk0 == K::B || cellVals) || bigT(vt)) unsup("for with a reference variable", f->line, f->col);
+			if (f->loopVars.size() != 2 || f->isRef[0] || !f->isRef[1] || dc->type != ExprType::VAR || !(vk0 == K::I || vk0 == K::F || vk0 == K::B || vk0 == K::O || cellVals) || bigT(vt)) unsup("for with a reference variable", f->line, f->col);
 			const std::string &dn = static_cast<VarExpr *>(dc)->name;
 			VarInfo *dv = find(dn);
 			if (!dv || dv->global || dv->boxed || dv->isAlias || dv->eref || !dv->gcnt.empty()) unsup("reference loop over a global or shared dict", f->line, f->col);
@@ -8097,7 +8133,7 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 		Em c = ex(f->collections[0]);
 		TypeP dt = c.ty;
 		std::string snap = tmp(), kv = tmp(), dii = tmp();
-		out += I + "{\n" + I + "    auto " + snap + " = ys::dsnap(" + c.c + ");\n";
+		out += I + "{\n" + I + "    auto " + snap + " = ys::" + (dictRef && kindOf(dt->args[1]) == K::O ? "dsnap_k" : "dsnap") + "(" + c.c + ");\n";
 		out += I + "    for (size_t " + dii + " = 0; " + dii + " < " + snap + ".size(); ++" + dii + ") {\n" + I + "        auto &" + kv + " = " + snap + "[" + dii + "];\n"; // by index: `skip n` moves the index
 		push();
 		for (size_t i = 0; i < f->loopVars.size(); i++) {
@@ -8872,10 +8908,12 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 					if (!scalarP || bigT(p.sty)) unsup("reference argument that is not a variable", line, col);
 					if (x->type == ExprType::INDEX) {
 						auto *ix = static_cast<IndexExpr *>(x);
-						if (ix->base->type != ExprType::VAR || ix->index->type == ExprType::RANGE || ix->index->type == ExprType::SLICE || !(ar.want == K::I || ar.want == K::F)) unsup("reference argument that is not a variable", line, col);
+						if (ix->base->type != ExprType::VAR || ix->index->type == ExprType::RANGE || ix->index->type == ExprType::SLICE || !(ar.want == K::I || ar.want == K::F || ar.want == K::S)) unsup("reference argument that is not a variable", line, col);
 						const std::string &ln = static_cast<VarExpr *>(ix->base)->name;
 						VarInfo *lv = find(ln);
-						K lk = ar.want == K::I ? K::LI : K::LF;
+						bool dictArg = lv && lv->k == K::D && (ar.want == K::I || ar.want == K::F) && lv->ty && lv->ty->args.size() == 2 && kindOf(lv->ty->args[1]) == ar.want && !bigT(lv->ty->args[1]); // LT8A: `@d[k]` of a local dict
+						K lk = dictArg ? K::D : ar.want == K::I ? K::LI : ar.want == K::S ? K::G : K::LF; // LT8A: a string element is a cell: `std::string &`
+						if (lv && ar.want == K::S && (!lv->ty || lv->ty->k != TK::List || lv->ty->args.size() != 1 || kindOf(lv->ty->args[0]) != K::S)) unsup("reference into this list", line, col);
 						if (!lv || lv->k != lk || lv->global || lv->boxed || lv->isAlias || lv->dyn || lv->eref || !lv->aliasOk || !cur || !cur->f) unsup("reference into this list", line, col);
 						for (auto &cp : cur->f->params) if (cp.name == ln) unsup("reference into this list", line, col);
 						bool bad = false; // the callee can reach the list only through another name of it: an `@` / alias of it, or a lambda
@@ -8889,9 +8927,17 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 						});
 						if (bad) unsup("reference into a list that the function changes, passes on or reassigns", line, col);
 						Em idx = ex(ix->index);
+						if (dictArg) {
+							if (idx.k != kindOf(lv->ty->args[0]) || idx.big) unsup("dict key of this kind", line, col);
+							std::string t = tmp();
+							ar.refDecl = std::string(ar.want == K::I ? "long long" : "double") + " &" + t + " = ys::dref_arg(" + lv->cpp + ", " + conv(idx, idx.k, Sink{"ys::S_TYPED", "", ix->line, ix->col}, line, col, lv->ty->args[0]) + ", " + loc(ix) + "); ";
+							ar.refName = t;
+							ar.ref = true;
+							continue;
+						}
 						if (idx.k != K::I) unsup("reference index of this type", line, col);
 						std::string t = tmp();
-						ar.refDecl = std::string(ar.want == K::I ? "long long" : "double") + " &" + t + " = ys::at(" + lv->cpp + ", " + idx.c + ", " + loc(ix) + "); ";
+						ar.refDecl = std::string(ar.want == K::I ? "long long" : ar.want == K::S ? "std::string" : "double") + " &" + t + " = " + (ar.want == K::S ? "*" : "") + "ys::at(" + lv->cpp + ", " + idx.c + ", " + loc(ix) + "); ";
 						ar.refName = t;
 					} else {
 						auto *g = static_cast<GetExpr *>(x);
@@ -9027,14 +9073,55 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 }
 
 // `f(args)` through a function value (a variable, a parameter, or the result of another call)
+// LT8A: `kind(args)` where `kind: class[T]`: the class is known at run time only. One branch per class that is T or inherits it; each builds its own object with
+// the constructor it runs (the VM binds the arguments to that constructor). A constructor whose parameters the argument types cannot meet raises the VM's TypeError.
+Em Emitter::classCall(CallExpr *c, const Em &fv) {
+	const SType *ct = c->sty ? classOfType(c->sty) : nullptr;
+	if (!ct || !classes.count(ct->name)) unsup("call of a class value of this type", c->line, c->col);
+	CInfo &tc = classes[ct->name];
+	for (auto *a : c->args) if (a->type == ExprType::BINARY && static_cast<BinExpr *>(a)->op == TokenType::COLON) unsup("named argument to a class value", c->line, c->col);
+	std::vector<FuncStmt *> tcts = effectiveCtors(&tc);
+	std::string k = tmp(), body = "[&]() -> " + cppT(c->sty) + " {\n    ys::Cls " + k + " = " + fv.c + ";\n";
+	auto vmT = [](const SType *t) -> std::string { return t->k == TK::Int ? "int()" : t->k == TK::Float ? "float()" : t->k == TK::Bool ? "bool()" : t->k == TK::Str ? "string()" : ""; };
+	for (CInfo *ci : classOrder) {
+		if (!isAncestor(&tc, ci)) continue;
+		std::vector<FuncStmt *> cts = effectiveCtors(ci);
+		if (cts.size() > 1 || tcts.size() > 1) unsup("class value whose constructors are overloaded", c->line, c->col);
+		FuncStmt *d = cts.empty() ? nullptr : cts[0];
+		std::string code;
+		if (cts == tcts) code = "return " + newObject(*ci, d, c->args, c->line, c->col).c + ";";
+		else { // another constructor: only a clear type mismatch (or a match by type) is known here
+			size_t np = d ? d->params.size() : 0;
+			if (c->args.size() != np) unsup("class value: a subclass with a constructor of another arity", c->line, c->col);
+			std::string bad;
+			for (size_t i = 0; i < np && bad.empty(); i++) {
+				const SType *pt = d->params[i].sty, *at = c->args[i]->sty;
+				if (!pt || !at || d->params[i].isVariadic || d->params[i].isKwargs || d->params[i].mode != CopyMode::SHALLOW) unsup("class value: a subclass constructor with this parameter", c->line, c->col);
+				if (pt->k == at->k && pt->k != TK::Class) continue;
+				if (vmT(pt).empty() || vmT(at).empty() || (pt->k == TK::Float && at->k == TK::Int) || (pt->k == TK::Int && at->k == TK::Bool) || (pt->k == TK::Float && at->k == TK::Bool)) unsup("class value: a subclass constructor that takes other types", c->line, c->col);
+				bad = "Type mismatch for '" + d->params[i].name + "': expected " + vmT(pt) + ", got " + vmT(at);
+			}
+			if (bad.empty()) code = "return " + newObject(*ci, d, c->args, c->line, c->col).c + ";";
+			else {
+				for (auto *a : c->args) code += "(void)(" + ex(a).c + "); ";
+				code += "ys::raise(\"TypeError\", " + quote(bad) + ", " + std::to_string(c->line) + ", " + std::to_string(c->col) + "); return {};";
+			}
+		}
+		if (code.find('\001') != std::string::npos) unsup("class value call with arguments that need statements", c->line, c->col);
+		body += "    if (" + k + " == &ys_cid_" + ci->name + ") { " + code + " }\n";
+	}
+	body += "    ys::raise(\"TypeError\", \"not a class\", " + std::to_string(c->line) + ", " + std::to_string(c->col) + "); return {};\n}()";
+	return Em{body, K::O, false, c->sty};
+}
 Em Emitter::callValue(CallExpr *c) {
 	Em fv;
 	if (c->callee) fv = ex(c->callee);
 	else {
 		VarInfo *vi = find(c->name);
-		if (!vi || vi->k != K::FN) unsup("call of this name", c->line, c->col);
-		fv = Em{vi->cpp, K::FN, false, vi->ty};
+		if (!vi || (vi->k != K::FN && vi->k != K::CL)) unsup("call of this name", c->line, c->col);
+		fv = Em{vi->cpp, vi->k, false, vi->ty};
 	}
+	if (fv.k == K::CL) return classCall(c, fv);
 	if (fv.k != K::FN || !fv.ty || fv.ty->args.size() != c->args.size()) unsup("call of this value", c->line, c->col);
 	std::vector<Em> as;
 	int eff = 0;

@@ -1,0 +1,59 @@
+warning[W0044 never-changed]: 's' is never changed
+ --> ref_elem_pure_uses2.Y:8:7
+  |
+8 |   let s : list[int] = xs[0..2]
+  |       ^ only read
+  = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const s`
+8 ~   let const s : list[int] = xs[0..2]
+
+warning[W0044 never-changed]: 'big' is never changed
+  --> ref_elem_pure_uses2.Y:13:7
+   |
+13 |   let big : bigint = 2 ** 70
+   |       ^^^ only read
+   = help: a variable that is only read can be `let const big = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const big`
+13 ~   let const big : bigint = 2 ** 70
+
+warning[W0044 never-changed]: 'fl' is never changed
+  --> ref_elem_pure_uses2.Y:14:7
+   |
+14 |   let fl : float = 1.5 * 2
+   |       ^^ only read
+   = help: a variable that is only read can be `let const fl = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const fl`
+14 ~   let const fl : float = 1.5 * 2
+
+warning[W0044 never-changed]: 'o' is never changed
+  --> ref_elem_pure_uses2.Y:15:7
+   |
+15 |   let o : bool = a is in xs
+   |       ^ only read
+   = help: a variable that is only read can be `let const o = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const o`
+15 ~   let const o : bool = a is in xs
+
+warning[W0044 never-changed]: 'l' is never changed
+  --> ref_elem_pure_uses2.Y:16:7
+   |
+16 |   let l := (define lambda function(q: int) -> int: { return q + 1 })
+   |       ^ only read
+   = help: a variable that is only read can be `let const l = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const l`
+16 ~   let const l := (define lambda function(q: int) -> int: { return q + 1 })
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> ref_elem_pure_uses2.Y:19:7
+   |
+19 |   let n : int | None = None
+   |       ^ only read
+   = help: a variable that is only read can be `let const n = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const n`
+19 ~   let const n : int | None = None
+
+warning: ref_elem_pure_uses2.Y (6 warnings)
+2 [9, 1, 2] [9, 1] 9 {2 : "y"} 1180591620717411303424 3.0 true 3 [1, 2, 9] integer false -2
+None
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1,0 +1,11 @@
+#mode=strict
+define class R: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+      define function __destruct__() -> None: { println("bye", self.n) }
+   #private:
+   #protected:
+}
+define function main() -> None: { let d : dict[str, R] = {"a": R(1), "b": R(2)}
+ for k, @v in d do: { v = R(9) }
+ println("done") }

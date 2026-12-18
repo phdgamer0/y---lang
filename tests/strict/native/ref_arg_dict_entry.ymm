@@ -1,0 +1,18 @@
+#mode=strict
+define function reset(@x: int) -> int: {
+   x = 100
+   return x
+}
+define function incf(@x: float) -> None: { x += 0.5 }
+define function main() -> None: {
+   let d : dict[str, int] = {"k": 1}
+   reset(@d["k"])
+   println(d)
+   let e : dict[int, float] = {3: 1.5}
+   incf(@e[3])
+   let key : int = 3
+   incf(e[key])
+   println(e)
+   reset(@d["zz"])
+   println(d)
+}

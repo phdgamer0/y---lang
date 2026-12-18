@@ -1443,6 +1443,12 @@ struct Obj {
 	virtual op<Obj> ys_clone(Memo &) const { return nullptr; }
 	virtual bool ys_ideq(const Obj &) const { return true; }
 };
+// `class[T]` (LT8A): a class held as a value. One ClassId per user class (emitted next to the class); a value is a pointer to it, so `===` is pointer identity.
+struct ClassId { const char *name; bool (*isa)(const Obj *); };
+typedef const ClassId *Cls;
+inline std::string fmt_cls(Cls c) { return std::string("<class '") + c->name + "'>"; }
+inline bool cls_is(Cls c, const Obj *o) { return o && c->isa(o); } // `x is kind`
+template <class T> inline bool cls_is(Cls c, const op<T> &o) { return cls_is(c, static_cast<const Obj *>(o.get())); }
 inline void op_inc(Obj *o) { ++o->rc; }
 // the count is parked high while the destructor runs: a handle made to `this` in there (a method called on self) cannot delete the object a second time
 inline void op_dec(Obj *o) { if (--o->rc == 0) { o->rc = 1ull << 62; delete o; } }
@@ -1700,6 +1706,11 @@ template <class K, class V> inline V &dat(Dict<K, V> &d, const K &k, int line, i
 	if (__builtin_expect(it == d.end(), 0)) raise_key(dkey_str(k), false, line, col);
 	return it->second;
 }
+template <class K, class V> inline V &dref_arg(Dict<K, V> &d, const K &k, int line, int col) { // `f(@d[k])`: a missing key is an error (LT8A)
+	auto it = d.find(k);
+	if (it == d.end()) raise("KeyError", "Cannot take a reference to a missing dictionary key", line, col);
+	return it->second;
+}
 template <class K, class V> inline V dat(Dict<K, V> &&d, const K &k, int line, int col) { return dat(d, k, line, col); } // a temporary dict: read by value
 template <class K, class V> inline void ddel(Dict<K, V> &d, const K &k, int line, int col) {
 	if (__builtin_expect(d.erase(k) == 0, 0)) raise_key(dkey_str(k), true, line, col);
@@ -1758,6 +1769,7 @@ template <class K, class V> inline bool dhas_key(const K &k, const Dict<K, V> &d
 template <class K, class V> inline std::optional<V> dget(const Dict<K, V> &d, const K &k) { auto it = d.find(k); if (it == d.end()) return std::nullopt; return it->second; }
 template <class K, class V> inline V dget(const Dict<K, V> &d, const K &k, const V &dflt) { auto it = d.find(k); return it == d.end() ? dflt : it->second; }
 template <class K, class V> inline std::vector<std::pair<K, V>> dsnap(const Dict<K, V> &d) { return std::vector<std::pair<K, V>>(d.begin(), d.end()); } // a loop runs over a snapshot (probed)
+template <class K, class V> inline std::vector<std::pair<K, char>> dsnap_k(const Dict<K, V> &d) { std::vector<std::pair<K, char>> r; r.reserve(d.size()); for (auto &kv : d) r.emplace_back(kv.first, 0); return r; } // a reference loop over objects: keys only, so a replaced object is freed at once
 inline void dpush(std::vector<i64> &v, i64 x) { v.push_back(x); }
 inline void dpush(std::vector<double> &v, double x) { v.push_back(x); }
 inline void dpush(std::vector<B8> &v, bool x) { v.push_back(x); }

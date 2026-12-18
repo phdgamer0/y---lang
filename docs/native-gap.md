@@ -30,13 +30,13 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch05/p12 | a | open | __copy__ outside the matched shapes: an object with the hook passed to a parameter that is variadic, `@` or `$` at 22:6 |
 | ch05/p4/b13 | a | open | parameter type int \| list[int] at 1:14 |
 | ch05/p4/c16 | a | open | reference loop over a list that the body changes in a way the generation counter cannot follow at 2:53 |
-| ch05/p4/d08 | a | open | reference argument that is not a variable at 3:100 |
+| ch05/p4/d08 | a | DONE (long tail 8A) | reference argument that is not a variable at 3:100 |
 | ch05/p4/e02 | a | open | string method on a dict value (the VM changes the stored string in place; S15 n16) at 2:132 |
 | ch05/p4/f03 | a | DONE (long tail 7) | reference of this type at 2:66 |
 | ch05/p4/g07 | a | open | swap of this variable at 2:75 |
 | ch05/p5/a31 | a | open | function returning a reference at 2:1 |
 | ch05/p5/b43 | a | open | reference loop over a list that is reassigned or passed by reference in the function at 2:53 |
-| ch05/p5/b44 | a | open | reference expression at 2:64 |
+| ch05/p5/b44 | a | DONE (long tail 8A) | reference expression at 2:64 |
 | ch05/p6/a20 | a | DONE (long tail 7) | reference to this variable at 5:1 |
 | ch05/p6/a29 | a | open | reference expression at 4:1 |
 | ch05/p6/a46 | a | open | reference variable that is assigned a reference again at 6:2 |
@@ -71,7 +71,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch07/p7/d06 | a | DONE (long tail 7) | __to_bool__ that does not return a bool at 5:7 |
 | ch07/p7/g09 | a | open | parameter type bigint \| None at 2:1 |
 | ch07/p7/g10 | a | open | magic method __equal__ at 5:7 |
-| ch07/p7/k04 | a | open | for with a reference variable at 10:2 |
+| ch07/p7/k04 | a | DONE (long tail 8A) | for with a reference variable at 10:2 |
 | ch07/p7/m02 | a | open | for with a reference variable at 4:1 |
 | ch07/p7/m12 | a | open | loop over a string the body changes at 4:1 |
 | ch07/r02 | a | open | bigint into a union of scalars at 3:38 |
@@ -85,15 +85,15 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch08/logging | a | open | variadic parameter of type int \| str at 1:14 |
 | ch08/nested_scope | c | DONE (long tail 8C) | S0018 unknown-name: a nested function no longer leaks into the global scope; the row left the strict set (dynamic-by-purpose) |
 | ch08/overload | a | open | parameter type list[int] \| None at 5:1 |
-| ch08/refdict | a | open | reference into this list at 9:4 |
+| ch08/refdict | a | DONE (long tail 8A) | reference into this list at 9:4 |
 | ch08/spreaddict | a | open | function result type list[int \| dict[str, int]] at 3:1 |
 | ch08/starkwargs | a | open | variadic parameter of type int \| bool \| str at 2:1 |
 | ch08/starlist | a | open | parameter type int \| list[int] at 1:14 |
-| ch09/ex07 | a | open | variable type class[Point] at 10:4 |
+| ch09/ex07 | a | DONE (long tail 8A) | variable type class[Point] at 10:4 |
 | ch09/ex109 | c | DONE (long tail 8C) | S0021 access-violation: `cannot create C: its constructor is protected`; the row left the strict set (dynamic-by-purpose) |
 | ch09/ex11 | a | open | static field of this type or without a type at 4:7 |
 | ch09/ex114 | a | open | variable type tuple[Box, int] at 15:4 |
-| ch09/ex115 | a | open | parameter type class[Animal] at 4:1 |
+| ch09/ex115 | a | DONE (long tail 8A) | parameter type class[Animal] at 4:1 |
 | ch09/ex132 | a | open | list method index on a list of objects at 10:15 |
 | ch09/ex33 | a | open | field of this type at 7:18 |
 | ch09/ex39 | a (was c) | open | the VM runs it correctly and the checker has no override rule (`area() -> None` in Shape, `-> int` in Sq): left for the owner (a covariance rule would be new strict policy); native refuses the override |
@@ -135,7 +135,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch10/ovl2 | a | open | member .x of an `object()` read without narrowing (needs `if o is C as v:`) at 5:67 |
 | ch10/refl1 | a | open | field of type dict[str, list[str]] at 21:36 |
 | ch10/refl9 | a | open | method call kind at 9:71 |
-| ch10/sup2 | a | open | field of type class[B] at 20:13 |
+| ch10/sup2 | a | DONE (long tail 8A) | field of type class[B] at 20:13 |
 | ch10/text3 | a | open | printing a union of objects at 0:0 |
 | ch11p3/ex018 | a | open | two methods named f with the same signature in one class (the VM keeps the last) at 4:7 |
 | ch11x/reserve | b | open | VM decides from std::vector::capacity() and raises a Warning; native capacity differs |
@@ -170,7 +170,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch15/deflt | a | DONE (long tail 7) | a default return value that is not a literal of the result type at 1:14 |
 | ch15/p4/d/d01 | a | open | variable type dict[str, int \| list[int]] at 3:5 |
 | ch15/p4/d/e16 | a | open | list method sort on a list of lists or strings (the VM keeps the element objects) at 4:7 |
-| ch15/p5/rich2 | a | open | reference into a list that the function changes, passes on or reassigns at 6:3 |
+| ch15/p5/rich2 | a | DONE (long tail 8A) | reference into a list that the function changes, passes on or reassigns at 6:3 |
 | ch15/p7/d/c04 | a | open | variable type dict[str, tuple[int, int] \| list[int]] at 5:5 |
 | ch15/p7/d/c06 | a | DONE (long tail 7) | list method sort on a list of objects at 12:7 |
 | ch15/p7/d/c42 | a | open | comprehension with an int expression that can overflow (the VM keeps the BigInt in an untyped list) at 4:27 |

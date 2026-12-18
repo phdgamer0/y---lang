@@ -1,0 +1,15 @@
+#mode=strict
+define function f(@s: str) -> None: { s.upper() }
+define function g(@s: str) -> None: { s = s + "!" }
+define function main() -> None: {
+   let t : str = "ab"
+   f(t)
+   println(t)
+   let l : list[str] = ["x", "y", "z"]
+   f(l[0])
+   g(@l[1])
+   let i : int = 2
+   g(l[i])
+   println(l)
+   g(@l[7])
+}

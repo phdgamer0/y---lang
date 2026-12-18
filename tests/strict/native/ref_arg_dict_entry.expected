@@ -1,0 +1,21 @@
+warning[W0044 never-changed]: 'key' is never changed
+  --> ref_arg_dict_entry.Y:13:8
+   |
+13 |    let key : int = 3
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const key = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const key`
+13 ~    let const key : int = 3
+
+warning: ref_arg_dict_entry.Y (1 warning)
+{"k" : 100}
+{3 : 2.5}
+error[E0032 KeyError]: Cannot take a reference to a missing dictionary key
+  --> ref_arg_dict_entry.Y:16:4  in main()
+   |
+16 |    reset(@d["zz"])
+   |    ^^^^^
+   = note: KeyError (code -3090000): a key is not in the dictionary
+
+Program crashed: error code -3090000, process exit status 1
+rc=1
