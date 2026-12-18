@@ -1,0 +1,11 @@
+#mode=strict
+let const NEXT : dict[str, str] = {"locked": "unlocked", "unlocked": "locked"}
+let const TABLE : dict[str, dict[str, int]] = {"a": {"x": 1}, "b": {"y": 2, "z": 3}}
+define function step(s: str) -> str: { return NEXT[s] }
+define function main() -> None: {
+   println(step("locked"), step(step("locked")), NEXT, length(TABLE))
+   let row : dict[str, int] = TABLE["b"]
+   row["w"] = 4
+   println(row, TABLE["a"]["x"])
+   try: { println(NEXT["zz"]) } catch KeyError as e do: { println(e.message) }
+}

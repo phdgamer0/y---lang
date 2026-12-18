@@ -189,5 +189,5 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | A/magic_methods_containers | a | done (8L) | `list(songs)` of a variadic, `Cls(*list)` into a variadic constructor, `list(obj)` of a __traverse__ that returns a list |
 | A/ranges_and_vectors | a | done (8L) | list() of a reversed range (the bounds' type is kept) |
 | A/references_and_copies | a | DONE (long tail 8D) | a `$` parameter that holds objects or shared cells (the VM copies the argument, with its __clone__ hook) at 14:1 |
-| A/state_machine | a | open | dict held in a global variable (a function could change it while a caller reads it) at 20:1 |
+| A/state_machine | a | done (8L) | a `let const` global dict (nothing can change it) |
 | A/tuples_and_sets | a | done (8E) | variable type dict[tuple[int, int], str] at 18:4 |
