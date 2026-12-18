@@ -8054,9 +8054,9 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 		}
 		Em c = ex(f->collections[0]);
 		TypeP dt = c.ty;
-		std::string snap = tmp(), kv = tmp();
+		std::string snap = tmp(), kv = tmp(), dii = tmp();
 		out += I + "{\n" + I + "    auto " + snap + " = ys::dsnap(" + c.c + ");\n";
-		out += I + "    for (auto &" + kv + " : " + snap + ") {\n";
+		out += I + "    for (size_t " + dii + " = 0; " + dii + " < " + snap + ".size(); ++" + dii + ") {\n" + I + "        auto &" + kv + " = " + snap + "[" + dii + "];\n"; // by index: `skip n` moves the index
 		push();
 		for (size_t i = 0; i < f->loopVars.size(); i++) {
 			TypeP want = dt->args[f->loopVars.size() == 1 ? 0 : i];
@@ -8075,7 +8075,7 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 			}
 			out += I + "        " + cppT(want) + " " + vi.cpp + " = " + kv + (f->loopVars.size() == 1 || i == 0 ? ".first" : ".second") + ";\n";
 		}
-		loops.push_back({});
+		loops.push_back({dii + " += "});
 		bodyOf(f, out, d + 2);
 		loops.pop_back();
 		pop();
