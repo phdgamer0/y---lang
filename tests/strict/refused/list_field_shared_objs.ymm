@@ -1,0 +1,22 @@
+#mode=strict
+define class Node: {
+   #public:
+      define function __construct__(v : int) -> object: { let self.v : int = v }
+   #protected:
+   #private:
+}
+define class Box: {
+   #public:
+      define function __construct__() -> object: { let self.ns : list[Node] = [] }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let a : Box = Box()
+   let l : list[Node] = [Node(1)]
+   a.ns = l
+   l.append(Node(2))
+   println(a.ns[1].v)
+   a.ns.append(Node(3))
+   println(l[2].v)
+}
