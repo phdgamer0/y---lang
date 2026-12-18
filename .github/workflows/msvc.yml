@@ -52,8 +52,9 @@ jobs:
         run: bash tests/run.sh build/release/ymm
 
   msvc-native:
-    # The native backends compiled by cl.exe: not passing yet (GCC extensions in the emitted C++), so it does not fail the
-    # workflow. Its log lists what cl rejects, for the MSVC native batch; drop continue-on-error once it passes.
+    # The native backends compiled by cl.exe. The emitted C++ is standard C++17 now (no statement expressions or computed gotos;
+    # scripts/portable_cpp_check.py is the Linux proxy), but nobody has run cl on it yet, so this job does not fail the workflow.
+    # Its log lists what cl still rejects; drop continue-on-error (and flip YMM_NO_TRANSPILE / STRICT_NATIVE in the job above) once it is green.
     name: ymm native on windows-msvc (preview)
     runs-on: windows-latest
     continue-on-error: true
@@ -82,8 +83,21 @@ jobs:
           ok=0; bad=0
           for f in $(ls ../tests/strict/native/*.ymm | awk 'NR % 10 == 1'); do
             n=$(basename $f .ymm); cp "$f" .
-            # an MSVC-built ymm refuses -t (GCC extensions in the output); emit the C++ and compile it with cl, no link
+            # emit the C++ and compile it with cl alone (no link): the quick first pass, its error codes are counted below
             if ../build/release/ymm.exe --emit-cpp "$n.ymm" -o "$n.cpp" > "$n.log" 2>&1 && cl -nologo -std:c++17 -EHsc -bigobj -Zc:__cplusplus -utf-8 -W0 -c -FI../include/ylang/msvc_compat.hpp -I../include -I../include/ylang -I../src "$n.cpp" >> "$n.log" 2>&1; then ok=$((ok+1)); else bad=$((bad+1)); echo "== $n: $(grep -m1 -E 'error C[0-9]+|error:' "$n.log" | cut -c1-200)"; fi
           done
           echo "built $ok, failed $bad"
+          cat *.log | grep -oE 'error C[0-9]+' | sort | uniq -c | sort -rn | head -20
+      - name: ymm -t with cl, linked against ylang_core, output compared to the VM's expected file
+        # `ymm -t` builds through the CMake target transpiled_bin of this tree (cl, /FIylang/msvc_compat.hpp, /STACK) and the program
+        # runs; its stdout must equal tests/strict/native/<n>.expected (CRLF ignored). Every 20th test of tests/strict/native.
+        run: |
+          mkdir -p natrun && cd natrun
+          ok=0; bad=0
+          for f in $(ls ../tests/strict/native/*.ymm | awk 'NR % 20 == 1'); do
+            n=$(basename $f .ymm); [ -f "../tests/strict/native/$n.expected" ] || continue
+            cp "$f" .
+            if ../build/release/ymm.exe -t "$n.ymm" -o "$n.exe" > "$n.log" 2>&1 && ./"$n.exe" < /dev/null 2>/dev/null | tr -d '\r' > "$n.out" && tr -d '\r' < "../tests/strict/native/$n.expected" | diff -q - "$n.out" > /dev/null; then ok=$((ok+1)); else bad=$((bad+1)); echo "== $n: $(grep -m1 -E 'error C[0-9]+|error:|FATAL' "$n.log" | cut -c1-200)"; fi
+          done
+          echo "ran $ok, failed $bad"
           cat *.log | grep -oE 'error C[0-9]+' | sort | uniq -c | sort -rn | head -20

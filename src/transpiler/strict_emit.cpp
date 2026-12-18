@@ -3837,7 +3837,7 @@ public:
 				}
 				if (it != fns.end() && it->second.retRef) {
 					Em e = ex(c);
-					if (e.c.compare(0, 2, "({") == 0 || e.big || e.k != k || cppK(k, l->sty) != cppK(e.k, e.ty ? e.ty : l->sty)) unsup("function returning a reference called with computed arguments or into another type", l->line, l->col);
+					if (e.c.compare(0, 1, "\001") == 0 || e.big || e.k != k || cppK(k, l->sty) != cppK(e.k, e.ty ? e.ty : l->sty)) unsup("function returning a reference called with computed arguments or into another type", l->line, l->col);
 					redeclNames.insert(l->name);
 					VarInfo &vi = declare(l->name, k, l->spec == nullptr, l->line, l->col, l->sty);
 					vi.isAlias = true; vi.aliasOk = true; vi.viaRef = l->spec == nullptr; vi.locked = vi.viaRef;
@@ -4495,7 +4495,7 @@ public:
 			if (!tb) return "((" + v.c + ") != nullptr)";
 			if (kindOf(tb->f->retSty) != K::B) unsup("__to_bool__ that does not return a bool", tb->f->line, tb->f->col);
 			std::string o = tmp();
-			return "({ auto " + o + " = (" + v.c + "); " + o + " != nullptr && " + o + "->" + tb->cpp + "(); })";
+			return "\001 auto " + o + " = (" + v.c + "); " + o + " != nullptr && " + o + "->" + tb->cpp + "(); })";
 		}
 		case K::P: return "ys::opt_truthy(" + v.c + ")";
 		case K::NL: return "false";
@@ -5751,7 +5751,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		std::string w = f.where.empty() ? "" : ", " + f.where;
 		if (f.a->op && f.b->op) { // two operations that can each raise: left first
 			std::string x = tmp(), y = tmp();
-			return "({ ys::IT " + x + " = " + ftGen(*f.a) + "; ys::IT " + y + " = " + ftGen(*f.b) + "; " + fn + "(" + x + ", " + y + w + "); })";
+			return "\001 ys::IT " + x + " = " + ftGen(*f.a) + "; ys::IT " + y + " = " + ftGen(*f.b) + "; " + fn + "(" + x + ", " + y + w + "); })";
 		}
 		return std::string(fn) + "(" + ftGen(*f.a) + ", " + ftGen(*f.b) + w + ")";
 	}
@@ -5788,9 +5788,9 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			std::vector<std::string> names;
 			for (size_t i = 0; i < gv.size(); i++) { names.push_back(tmp()); gen += "ys::IT " + names[i] + " = " + gv[i] + "; "; }
 			gen += finGen(names);
-			gen = "({ " + gen + "; })";
+			gen = "\001 " + gen + "; })";
 		} else gen = finGen(gv);
-		return "({ " + pre + "bool _ovf = false; " + calc + "__builtin_expect(_ovf, 0) ? " + cold(gen) + " : (" + finFast(fv) + "); })";
+		return "\001 " + pre + "bool _ovf = false; " + calc + "__builtin_expect(_ovf, 0) ? " + cold(gen) + " : (" + finFast(fv) + "); })";
 	}
 	// an int expression stored into a typed int: an overflow of the last `+ - *` always gives a BigInt, which the typed place refuses (TypeError), so that path never
 	// returns and is one call to a cold function. An overflow inside an operand (`a * b % 1000`) may come back into 64 bits: that keeps the generic recompute.
@@ -5800,7 +5800,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		auto gen = [&]() { return "ys::to_int(" + ftGen(*f) + ", " + args + ")"; };
 		if (f->op != '+' && f->op != '-' && f->op != '*') {
 			std::string calc = "bool _ovf = false; long long _fr0 = " + ftFast(*f) + "; ";
-			return "({ " + pre + calc + "__builtin_expect(_ovf, 0) ? " + cold(gen()) + " : (_fr0); })";
+			return "\001 " + pre + calc + "__builtin_expect(_ovf, 0) ? " + cold(gen()) + " : (_fr0); })";
 		}
 		bool inner = f->a->op || f->b->op;
 		std::string fa = tmp(), fb = tmp(), r = tmp();
@@ -5808,9 +5808,9 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		calc += "long long " + fa + " = " + ftFast(*f->a) + "; long long " + fb + " = " + ftFast(*f->b) + "; ";
 		const char *bi = f->op == '+' ? "__builtin_add_overflow" : f->op == '-' ? "__builtin_sub_overflow" : "__builtin_mul_overflow";
 		const char *opn = f->op == '+' ? "ys::ADD" : f->op == '-' ? "ys::SUB" : "ys::MUL";
-		std::string tail = "({ long long " + r + "; if (__builtin_expect(" + bi + "(" + fa + ", " + fb + ", &" + r + "), 0)) " + (rawName ? "ys::ovf_bin(" + std::string(opn) + ", " + fa + ", " + fb + ", " + args + ")" : "ys::ovf_bin2(" + std::string(opn) + ", " + fa + ", " + fb + ", ({ static const ys::OvfSite _st{" + args + "}; &_st; }))") + "; " + r + "; })"; // a name computed at run time cannot sit in a static record
-		if (!inner) return "({ " + pre + calc + tail + "; })";
-		return "({ " + pre + calc + "__builtin_expect(_ovf, 0) ? " + cold(gen()) + " : (" + tail + "); })";
+		std::string tail = "\001 long long " + r + "; if (__builtin_expect(" + bi + "(" + fa + ", " + fb + ", &" + r + "), 0)) " + (rawName ? "ys::ovf_bin(" + std::string(opn) + ", " + fa + ", " + fb + ", " + args + ")" : "ys::ovf_bin2(" + std::string(opn) + ", " + fa + ", " + fb + ", \001 static const ys::OvfSite _st{" + args + "}; &_st; }))") + "; " + r + "; })"; // a name computed at run time cannot sit in a static record
+		if (!inner) return "\001 " + pre + calc + tail + "; })";
+		return "\001 " + pre + calc + "__builtin_expect(_ovf, 0) ? " + cold(gen()) + " : (" + tail + "); })";
 	}
 	Em withFT(Em r, const Em &L, const Em &R, char op, const std::string &where) {
 		auto a = ftOf(L), b = ftOf(R);
@@ -6056,7 +6056,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 	}
 	case ExprType::FSTRING: {
 		auto *f = static_cast<FStringExpr *>(e);
-		std::string s = "({ std::string _s;";
+		std::string s = "\001 std::string _s;";
 		for (Expr *p : f->parts) {
 			if (p->type == ExprType::STRING) { s += " _s += " + strLit(static_cast<StringExpr *>(p)->val) + ";"; continue; }
 			if (!p->sty) unsup("f-string part without a type", p->line, p->col);
@@ -6113,7 +6113,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 		if (kindOf(e->sty) != K::SE || sl->elements.empty()) unsup("set literal of type " + e->sty->str(), e->line, e->col);
 		K ek = kindOf(e->sty->args[0]);
 		Sink sk{"ys::S_TYPED", "", e->line, e->col};
-		std::string r = tmp(), s = "({ " + cppT(e->sty) + " " + r + ";", rev;
+		std::string r = tmp(), s = "\001 " + cppT(e->sty) + " " + r + ";", rev;
 		size_t n = 0;
 		for (Expr *x : sl->elements) {
 			Em v = ex(x);
@@ -6139,7 +6139,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			if (e != tupSinkExpr) unsup("tuple element that can overflow (the VM words the error as a tuple type mismatch)", e->line, e->col);
 			for (auto *a : e->sty->args) if (a->k == TK::Enum || a->k == TK::Tuple) unsup("overflowing tuple with enum or nested tuple elements", e->line, e->col);
 			// every element is evaluated in order into a temporary; a boxed int among them raises the VM's error, which names the statement
-			std::string r = tmp(), s2 = "({ ", names, flags, built;
+			std::string r = tmp(), s2 = "\001 ", names, flags, built;
 			for (size_t i = 0; i < tl->elements.size(); i++) {
 				Em v = ex(tl->elements[i]);
 				std::string t = r + "e" + std::to_string(i);
@@ -6174,7 +6174,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 		if (bigT(e->sty->args[1]) && !dl->items.empty()) unsup("dict literal with bigint values", e->line, e->col);
 		K kk = kindOf(e->sty->args[0]), vk = kindOf(e->sty->args[1]);
 		Sink sk{"ys::S_TYPED", "", e->line, e->col};
-		std::string r = tmp(), s = "({ " + cppT(e->sty) + " " + r + ";";
+		std::string r = tmp(), s = "\001 " + cppT(e->sty) + " " + r + ";";
 		// the pairs are evaluated in source order and written in source order (OP_BUILD_DICT): a repeated key keeps its first position
 		// and takes the last value
 		std::string rev;
@@ -6210,9 +6210,9 @@ Em Emitter::ex0(Expr *e, bool discard) {
 		std::string st, o = tmp();
 		st += incCheck(inc, "");
 		assign(incToAssign(inc), st, 0);
-		if (inc->isPrefix) return Em{"({ " + st + " long long " + o + " = " + rd.c + "; " + o + "; })", K::I, false, t->sty};
+		if (inc->isPrefix) return Em{"\001 " + st + " long long " + o + " = " + rd.c + "; " + o + "; })", K::I, false, t->sty};
 		// the store runs first so a bad index raises the store's error text (the VM's ++ says "out of bounds", a plain read "out of range"); the old value is the new one -/+ 1
-		return Em{"({ " + st + " long long " + o + " = " + rd.c + (inc->isIncrement ? " - 1" : " + 1") + "; " + o + "; })", K::I, false, t->sty};
+		return Em{"\001 " + st + " long long " + o + " = " + rd.c + (inc->isIncrement ? " - 1" : " + 1") + "; " + o + "; })", K::I, false, t->sty};
 	}
 	case ExprType::GET: {
 		auto *g = static_cast<GetExpr *>(e);
@@ -6451,7 +6451,7 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 		}
 		std::string b = tmp();
 		std::string fn = base.k == K::S ? "ys::str_pslice" : "ys::list_pslice";
-		return Em{"({ auto " + b + " = " + base.c + "; " + pre + fn + "(" + b + ", " + args + where + "); })", base.k, false, base.ty};
+		return Em{"\001 auto " + b + " = " + base.c + "; " + pre + fn + "(" + b + ", " + args + where + "); })", base.k, false, base.ty};
 	}
 	if (ix->index->type == ExprType::RANGE) {
 		auto *r = static_cast<RangeExpr *>(ix->index);
@@ -6468,7 +6468,7 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 			hc = "true";
 		}
 		std::string sa = tmp(), sb = tmp(), sc = tmp();
-		std::string code = "({ ys::IT " + sa + " = " + asI(a) + "; ys::IT " + sb + " = " + asI(b) + "; ys::IT " + sc + " = " + st + "; ys::" + std::string(base.k == K::S ? "str_slice" : "list_slice") + "(" + base.c + ", " + sa + ", " + sb + ", " + (r->endInclusive ? "true" : "false") + ", " + sc + ", " + where + "); })";
+		std::string code = "\001 ys::IT " + sa + " = " + asI(a) + "; ys::IT " + sb + " = " + asI(b) + "; ys::IT " + sc + " = " + st + "; ys::" + std::string(base.k == K::S ? "str_slice" : "list_slice") + "(" + base.c + ", " + sa + ", " + sb + ", " + (r->endInclusive ? "true" : "false") + ", " + sc + ", " + where + "); })";
 		return Em{code, base.k, false, base.ty};
 	}
 	Em base = ex(ix->base);
@@ -6746,7 +6746,7 @@ Em Emitter::binExpr(BinExpr *b) {
 				Em lt{t, K::U, false, b->sty};
 				bool isAnd = b->op == TokenType::AND;
 				std::string rc = conv(r, K::U, sk, b->line, b->col, b->sty);
-				return Em{"({ " + cppT(b->sty) + " " + t + " = " + conv(l, K::U, sk, b->line, b->col, b->sty) + "; " + truthy(lt) + " ? " + (isAnd ? rc : t) + " : " + (isAnd ? t : rc) + "; })", K::U, false, b->sty};
+				return Em{"\001 " + cppT(b->sty) + " " + t + " = " + conv(l, K::U, sk, b->line, b->col, b->sty) + "; " + truthy(lt) + " ? " + (isAnd ? rc : t) + " : " + (isAnd ? t : rc) + "; })", K::U, false, b->sty};
 			}
 			if (rk == K::SE && b->bar && l.k == K::SE && r.k == K::SE && l.ty && r.ty && cppT(l.ty) == cppT(r.ty) && cppT(l.ty) == cppT(b->sty)) // `|` / `&` on two sets: union / intersection (both sides are evaluated, as in the VM)
 				return binary(b->op == TokenType::OR ? TokenType::BITWISE_OR : TokenType::BITWISE_AND, l, r, effectful(b->left), effectful(b->right), b->right, b->left, b->line, b->col, b->left->sty, b->right->sty);
@@ -6754,7 +6754,7 @@ Em Emitter::binExpr(BinExpr *b) {
 				std::string t = tmp();
 				Em lt{t, K::SE, false, l.ty};
 				bool isAnd = b->op == TokenType::AND;
-				return Em{"({ " + cppT(l.ty) + " " + t + " = " + l.c + "; " + truthy(lt) + " ? " + (isAnd ? r.c : t) + " : " + (isAnd ? t : r.c) + "; })", K::SE, false, b->sty};
+				return Em{"\001 " + cppT(l.ty) + " " + t + " = " + l.c + "; " + truthy(lt) + " ? " + (isAnd ? r.c : t) + " : " + (isAnd ? t : r.c) + "; })", K::SE, false, b->sty};
 			}
 			bool nm = rk == K::NM && (l.k == K::I || l.k == K::F) && (r.k == K::I || r.k == K::F);
 			if (l.big || r.big || !scalar(l.k) || !scalar(r.k) || !(nm || (l.k == rk && r.k == rk))) unsup("`and`/`or` that yields an operand of this type", b->line, b->col);
@@ -6764,7 +6764,7 @@ Em Emitter::binExpr(BinExpr *b) {
 			std::string ty = l.k == K::I ? "long long" : l.k == K::F ? "double" : l.k == K::B ? "bool" : l.k == K::O ? cppT(l.ty) : "std::string";
 			Em lt{t, l.k, false, l.ty};
 			bool isAnd = b->op == TokenType::AND;
-			return Em{"({ " + ty + " " + t + " = " + l.c + "; " + truthy(lt) + " ? " + (isAnd ? wrap(r) : wrap(lt)) + " : " + (isAnd ? wrap(lt) : wrap(r)) + "; })", rk, false, b->sty};
+			return Em{"\001 " + ty + " " + t + " = " + l.c + "; " + truthy(lt) + " ? " + (isAnd ? wrap(r) : wrap(lt)) + " : " + (isAnd ? wrap(lt) : wrap(r)) + "; })", rk, false, b->sty};
 		}
 		return Em{condOf(b), K::B};
 	}
@@ -6812,7 +6812,7 @@ Em Emitter::fxBinary(TokenType op, Em L, Em R, bool lEff, bool rEff, Expr *rexpr
 	auto two = [&](const std::function<std::string(std::string, std::string)> &mk) {
 		if (!temps) return mk(L.c, R.c);
 		std::string a = tmp(), b = tmp();
-		return "({ " + tyOf2(L) + " " + a + " = " + L.c + "; " + tyOf2(R) + " " + b + " = " + R.c + "; " + mk(a, b) + "; })";
+		return "\001 " + tyOf2(L) + " " + a + " = " + L.c + "; " + tyOf2(R) + " " + b + " = " + R.c + "; " + mk(a, b) + "; })";
 	};
 	bool bothFx = L.k == K::FX && R.k == K::FX;
 	bool sameT = bothFx && cppT(L.ty) == cppT(R.ty);
@@ -6835,7 +6835,7 @@ Em Emitter::fxBinary(TokenType op, Em L, Em R, bool lEff, bool rEff, Expr *rexpr
 	}
 	if (op == TokenType::PLUS && (L.k == K::S || R.k == K::S)) {
 		std::string a = tmp(), b = tmp();
-		return Em{"({ " + tyOf2(L) + " " + a + " = " + L.c + "; " + tyOf2(R) + " " + b + " = " + R.c + "; " + fmtAny(Em{a, L.k, false, L.ty}, line, col) + " + " + fmtAny(Em{b, R.k, false, R.ty}, line, col) + "; })", K::S};
+		return Em{"\001 " + tyOf2(L) + " " + a + " = " + L.c + "; " + tyOf2(R) + " " + b + " = " + R.c + "; " + fmtAny(Em{a, L.k, false, L.ty}, line, col) + " + " + fmtAny(Em{b, R.k, false, R.ty}, line, col) + "; })", K::S};
 	}
 	if (!sameT) unsup("operator on a fixed-width number and another type", line, col);
 	uint8_t k = fxK(L.ty);
@@ -6900,7 +6900,7 @@ Em Emitter::fxMethod(MethodCallExpr *m, Em recv) {
 	std::string T = cppT(recv.ty), where = std::to_string(m->line) + ", " + std::to_string(m->col);
 	std::string a = tmp(), b = tmp(), r = tmp();
 	auto finish = [&](const std::string &pre, const std::string &res) { // res: the Arith<T> expression
-		std::string body = "({ " + pre + "auto " + r + " = " + res + "; ";
+		std::string body = "\001 " + pre + "auto " + r + " = " + res + "; ";
 		if (style == "wrapping") return Em{body + r + ".wrap; })", K::FX, false, recv.ty};
 		if (style == "saturating") return Em{body + r + ".sat; })", K::FX, false, recv.ty};
 		if (!m->sty) unsup("method " + mn + " without a type", m->line, m->col);
@@ -6941,8 +6941,8 @@ Em Emitter::binary(TokenType op, Em L, Em R, bool lEff, bool rEff, Expr *rexpr, 
 			return vOf(e, line, col);
 		};
 		std::string va = sideV(L, lexpr), vb = sideV(R, rexpr);
-		std::string call = "({ ys::V " + a + " = " + va + "; ys::V " + b2 + " = " + vb + "; ys::binop((int)" + std::to_string((int)op) + ", " + a + ", " + b2 + ", " + where + "); })";
-		if (op == TokenType::STRICT_EQ || op == TokenType::STRICT_NEQ) return Em{"({ ys::V " + a + " = " + va + "; ys::V " + b2 + " = " + vb + "; " + (op == TokenType::STRICT_NEQ ? "!" : "") + "ys::vm_streq(" + a + ", " + b2 + "); })", K::B};
+		std::string call = "\001 ys::V " + a + " = " + va + "; ys::V " + b2 + " = " + vb + "; ys::binop((int)" + std::to_string((int)op) + ", " + a + ", " + b2 + ", " + where + "); })";
+		if (op == TokenType::STRICT_EQ || op == TokenType::STRICT_NEQ) return Em{"\001 ys::V " + a + " = " + va + "; ys::V " + b2 + " = " + vb + "; " + (op == TokenType::STRICT_NEQ ? "!" : "") + "ys::vm_streq(" + a + ", " + b2 + "); })", K::B};
 		if (cmp) return Em{"ys::as_b(" + call + ")", K::B};
 		return Em{call, K::RG, false, nullptr};
 	}
@@ -6953,11 +6953,11 @@ Em Emitter::binary(TokenType op, Em L, Em R, bool lEff, bool rEff, Expr *rexpr, 
 		bool rep = op == TokenType::STAR && ((lt && lt->k == TK::Bytes && R.k == K::I && !R.big) || (rt && rt->k == TK::Bytes && L.k == K::I && !L.big));
 		if ((op == TokenType::IS_IN || op == TokenType::IS_NOT_IN) && rt && rt->k == TK::Bytes && ((L.k == K::I && !L.big) || L.k == K::FX || (lt && lt->k == TK::Bytes))) { // `x is in b`: a byte value or a sub-bytes
 			std::string a = tmp(), b2 = tmp();
-			return Em{"({ ys::V " + a + " = " + vOf(L, line, col) + "; ys::V " + b2 + " = " + vOf(R, line, col) + "; " + (op == TokenType::IS_NOT_IN ? "!" : "") + "ys::bytes_has(" + a + ", " + b2 + "); })", K::B};
+			return Em{"\001 ys::V " + a + " = " + vOf(L, line, col) + "; ys::V " + b2 + " = " + vOf(R, line, col) + "; " + (op == TokenType::IS_NOT_IN ? "!" : "") + "ys::bytes_has(" + a + ", " + b2 + "); })", K::B};
 		}
 		if (!((both && (op == TokenType::PLUS || eq || ord)) || rep)) unsup("operator on bytes", line, col);
 		std::string a = tmp(), b2 = tmp();
-		std::string head = "({ ys::V " + a + " = " + vOf(L, line, col) + "; ys::V " + b2 + " = " + vOf(R, line, col) + "; ";
+		std::string head = "\001 ys::V " + a + " = " + vOf(L, line, col) + "; ys::V " + b2 + " = " + vOf(R, line, col) + "; ";
 		if (eq) return Em{head + (op == TokenType::STRICT_EQ ? "" : "!") + "ys::vm_streq(" + a + ", " + b2 + "); })", K::B};
 		if (ord) return Em{head + "ys::vm_ord(" + std::to_string(op == TokenType::LT ? 0 : op == TokenType::LTE ? 1 : op == TokenType::GT ? 2 : 3) + ", " + a + ", " + b2 + "); })", K::B};
 		return Em{head + "ys::binop((int)" + std::to_string((int)op) + ", " + a + ", " + b2 + ", " + where + "); })", K::RG, false, op == TokenType::STAR ? (lt && lt->k == TK::Bytes ? lt : rt) : lt};
@@ -6975,7 +6975,7 @@ Em Emitter::binary(TokenType op, Em L, Em R, bool lEff, bool rEff, Expr *rexpr, 
 		// a string or list variable is an object the VM reads when the operator runs, after the other operand's effects (a method may change it in place)
 		bool lLate = lexpr && lexpr->type == ExprType::VAR && (L.k == K::S || isList(L.k)), rLate = rexpr && rexpr->type == ExprType::VAR && (R.k == K::S || isList(R.k));
 		std::string a = lLate ? lc : tmp(), b2 = rLate ? rc : tmp();
-		return "({ " + (lLate ? std::string() : lty + " " + a + " = " + lc + "; ") + (rLate ? std::string() : rty + " " + b2 + " = " + rc + "; ") + mk(a, b2) + "; })";
+		return "\001 " + (lLate ? std::string() : lty + " " + a + " = " + lc + "; ") + (rLate ? std::string() : rty + " " + b2 + " = " + rc + "; ") + mk(a, b2) + "; })";
 	};
 auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullptr_t" : v.big ? "ys::IT" : v.k == K::B ? "bool" : v.k == K::I ? "long long" :v.k == K::F ? "double" : cppK(v.k, v.ty); };
 	if (L.k == K::SE && R.k == K::SE && cppT(L.ty) == cppT(R.ty)) {
@@ -7136,7 +7136,7 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 			std::string a = fmtAny(L, line, col), c = fmtAny(R, line, col);
 			if (!order) return Em{"(" + a + " + " + c + ")", K::S};
 			std::string t1 = tmp(), t2 = tmp();
-			return Em{"({ std::string " + t1 + " = " + a + "; std::string " + t2 + " = " + c + "; " + t1 + " + " + t2 + "; })", K::S};
+			return Em{"\001 std::string " + t1 + " = " + a + "; std::string " + t2 + " = " + c + "; " + t1 + " + " + t2 + "; })", K::S};
 		}
 			if ((isList(L.k) || L.k == K::G || L.k == K::LO) && L.k == R.k) return Em{"ys::list_cat(" + L.c + ", " + R.c + ")", L.k, false, L.ty};
 			if (L.k == K::LX && R.k == K::LX && L.ty && R.ty && cppT(L.ty) == cppT(R.ty)) return Em{"ys::list_cat(" + L.c + ", " + R.c + ")", K::LX, false, L.ty};
@@ -7274,7 +7274,7 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 				auto kd = [&](const Em &v) { return v.k == K::P ? kindOf(optInner(v.ty)) : v.k; };
 				if (L.k == K::NL || R.k == K::NL) {
 					const Em &o = L.k == K::P ? L : R;
-					return Em{"({ " + dropOf(L) + "; " + dropOf(R) + "; " + (neq ? "(" : "(!") + "(" + (L.k == K::P ? L.c : R.c) + ").has_value()); })", K::B};
+					return Em{"\001 " + dropOf(L) + "; " + dropOf(R) + "; " + (neq ? "(" : "(!") + "(" + (L.k == K::P ? L.c : R.c) + ").has_value()); })", K::B};
 				}
 				if (kd(L) != kd(R) || L.big || R.big || !(kd(L) == K::I || kd(L) == K::F || kd(L) == K::B || kd(L) == K::S)) unsup("=== of an optional against this operand", line, col);
 				return Em{seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string c) { return "(" + a + (neq ? " != " : " == ") + c + ")"; }), K::B};
@@ -7286,7 +7286,7 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 			if (L.k == K::LO && R.k == K::LO)
 				return Em{seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string c) { return std::string(neq ? "(!ys::feq(" : "(ys::feq(") + a + ", " + c + "))"; }), K::B};
 			if (L.k != R.k) // different static types are never identical (`5 === 5.0` is false)
-			return Em{"({ " + dropOf(L) + "; " + dropOf(R) + "; " + (neq ? "true" : "false") + "; })", K::B};
+			return Em{"\001 " + dropOf(L) + "; " + dropOf(R) + "; " + (neq ? "true" : "false") + "; })", K::B};
 		if (L.k == K::S && R.k == K::S) { // `s[i] === "a"`: a bounds check and a byte compare (A13)
 			auto chCmp = [&](const Em &x, const Em &lit, std::string &res) {
 				std::string q; size_t n;
@@ -7428,10 +7428,10 @@ Em Emitter::incObj(IncDecExpr *inc, bool value) {
 		place = "ys::at_w(" + ex(ix->base).c + ", " + idx.c + ", " + loc(ix) + ")";
 	}
 	std::string st = rebind ? place + " = " + call.c + ";" : "(void)" + call.c + ";";
-	if (!value) return Em{"({ " + st + " 0; })", K::N};
-	if (inc->isPrefix) return Em{"({ " + st + " " + place + "; })", K::O, false, t->sty};
+	if (!value) return Em{"\001 " + st + " 0; })", K::N};
+	if (inc->isPrefix) return Em{"\001 " + st + " " + place + "; })", K::O, false, t->sty};
 	std::string o = tmp();
-	return Em{"({ auto " + o + " = ys::dp(" + place + "); " + st + " " + o + "; })", K::O, false, t->sty};
+	return Em{"\001 auto " + o + " = ys::dp(" + place + "); " + st + " " + o + "; })", K::O, false, t->sty};
 }
 
 // ---------------------------------------------------------------------------------------------------- tuples that hold lists (LT3)
@@ -7464,7 +7464,7 @@ Em Emitter::tlLit(TupleExpr *t) {
 		}
 		parts += (i ? ", " : "") + v;
 	}
-	return Em{"({ " + pre + "ys::tl_new({" + parts + "}, true); })", K::TL, false, ty};
+	return Em{"\001 " + pre + "ys::tl_new({" + parts + "}, true); })", K::TL, false, ty};
 }
 Em Emitter::tlMutCall(MethodCallExpr *m) { // `t[i].append(x)`: the VM's method on the list inside the tuple (ConstError when the tuple is plain)
 	auto *ix = static_cast<IndexExpr *>(m->object);
@@ -7610,10 +7610,10 @@ Em Emitter::vecMethod(MethodCallExpr *m, const Em &recv) {
 		if (m != discardExpr) unsup("in-place vector method whose result is used", m->line, m->col);
 		if (m->object->type == ExprType::VAR) return Em{"((void)ys::call_method((" + recv.c + ").v, " + quote(mn) + ", {" + list + "}, " + where + "))", K::N};
 		std::string t = tmp();
-		return Em{"((void)({ ys::Vec " + t + " = " + recv.c + "; ys::call_method(" + t + ".v, " + quote(mn) + ", {" + list + "}, " + where + "); }))", K::N};
+		return Em{"((void)\001 ys::Vec " + t + " = " + recv.c + "; ys::call_method(" + t + ".v, " + quote(mn) + ", {" + list + "}, " + where + "); }))", K::N};
 	}
 	std::string r = tmp();
-	std::string call = "({ ys::V " + r + " = (" + recv.c + ").v; ys::call_method(" + r + ", " + quote(mn) + ", {" + list + "}, " + where + "); })";
+	std::string call = "\001 ys::V " + r + " = (" + recv.c + ").v; ys::call_method(" + r + ", " + quote(mn) + ", {" + list + "}, " + where + "); })";
 	if (mn == "cross") { // two dimensions give a scalar, three a vector; the checker says vector: only the printed form is taken
 		if (m != printArg) unsup("cross() outside println (a 2D cross product is a scalar, the checker types a vector)", m->line, m->col);
 		return Em{"ys::V::str(" + call + ")", K::S};
@@ -8312,7 +8312,7 @@ Em Emitter::compExpr(CompExpr *c) {
 	for (auto &cl : cls) if (!cl.var.empty()) nv += names(cl.var).size();
 	if (c->varStys.size() != nv) unsup("comprehension variable types", c->line, c->col);
 	std::string r = tmp();
-	std::string out = "({ " + cppK(rk, c->sty) + " " + r + ";\n";
+	std::string out = "\001 " + cppK(rk, c->sty) + " " + r + ";\n";
 	bool ovf = false;
 	Sink dsk{"ys::S_TYPED", "", c->line, c->col};
 	// the loops, from the outside in; the innermost body pushes the element
@@ -8368,8 +8368,8 @@ Em Emitter::compExpr(CompExpr *c) {
 	};
 	gen(0, 0, out, 1);
 	if (ovf) {
-		std::string decl = "({ " + cppK(rk, c->sty) + " " + r + ";\n";
-		out = "({ std::vector<ys::I> " + r + ";\n" + out.substr(decl.size());
+		std::string decl = "\001 " + cppK(rk, c->sty) + " " + r + ";\n";
+		out = "\001 std::vector<ys::I> " + r + ";\n" + out.substr(decl.size());
 		if (compSinkPrint) return Em{out + "ys::fmt_vi(" + r + "); })", K::S};
 		return Em{out + "ys::comp_li(std::move(" + r + "), " + quote(compSinkPre) + ", " + std::to_string(compSinkLine) + ", " + std::to_string(compSinkCol) + "); })", rk, false, c->sty};
 	}
@@ -8632,7 +8632,7 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 					} else
 						items += "ys::kw_add(_kw, " + quote(kn.name) + ", " + conv(ex(kn.e), ek, Sink{"ys::S_PARAM", p.name, line, col}, line, col, p.sty) + "); ";
 				}
-				ar.e = Em{"({ " + dt + " _kw; " + items + "std::move(_kw); })", K::D, false, ar.wantTy};
+				ar.e = Em{"\001 " + dt + " _kw; " + items + "std::move(_kw); })", K::D, false, ar.wantTy};
 				continue;
 			}
 			ar.e = ex(x);
@@ -8719,7 +8719,7 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 		r.k = retK;
 		if (bigT(fi.retTy)) { r.big = true; r.ty = fi.retTy; }
 		if (!temps && !recv.empty() && recv != "this") call = recv + call.substr(recvT.size());
-		r.c = temps ? "({ " + pre + call + "; })" : call;
+		r.c = temps ? "\001 " + pre + call + "; })" : call;
 		if (fi.wide && fi.ret != K::NM) { // the method returns ys::Num; the declared result is narrower
 			if (fi.ret == K::F) r.c = "ys::num_f(" + r.c + ")";
 			else if (fi.ret == K::I) { r.c = "ys::num_I(" + r.c + ")"; r.big = true; }
@@ -8774,7 +8774,7 @@ Em Emitter::callValue(CallExpr *c) {
 			pa += (i ? ", " : "") + ("&" + t);
 			va += (i ? ", " : "") + t;
 		}
-		return Em{"({ " + pre2 + "" + fn + ".fp ? " + fn + ".fp(" + pa + ") : " + fn + "(" + va + "); })", kindOf(fv.ty->ret), false, fv.ty->ret};
+		return Em{"\001 " + pre2 + "" + fn + ".fp ? " + fn + ".fp(" + pa + ") : " + fn + "(" + va + "); })", kindOf(fv.ty->ret), false, fv.ty->ret};
 	}
 	std::string pre, call = "(" + fv.c + ")(";
 	std::vector<std::string> cv(c->args.size());
@@ -8786,7 +8786,7 @@ Em Emitter::callValue(CallExpr *c) {
 	}
 	for (size_t i = 0; i < cv.size(); i++) call += (i ? ", " : "") + cv[i];
 	call += ")";
-	return Em{temps ? "({ " + pre + call + "; })" : call, kindOf(fv.ty->ret), false, fv.ty->ret};
+	return Em{temps ? "\001 " + pre + call + "; })" : call, kindOf(fv.ty->ret), false, fv.ty->ret};
 }
 
 // a named function used as a value
@@ -9131,7 +9131,7 @@ Em Emitter::libCall0(const std::string &owner, const std::string &name, const st
 		if (kindOf(sty) != r.k) continue;
 		if (anyBig) {
 			Em bx = fromV("ys::call_mod(" + quote(owner) + ", " + quote(name) + ", {" + boxedList + "}, " + where + ")", sty, line, col);
-			r.c = "({ " + decls + "(" + cond + ") ? " + r.c + " : " + bx.c + "; })";
+			r.c = "\001 " + decls + "(" + cond + ") ? " + r.c + " : " + bx.c + "; })";
 			r.big = bx.big;
 		}
 		return r;
@@ -9184,7 +9184,7 @@ Em Emitter::callExpr(CallExpr *c) {
 			std::string sp = tmp(), names, as;
 			for (size_t i = 0; i < fd->params.size(); i++) { names += (i ? ", " : "") + quote(fd->params[i].name); as += (i ? ", " : "") + sp + "[" + std::to_string(i) + "]"; }
 			std::string at = std::to_string(c->line) + ", " + std::to_string(c->col), np = std::to_string(fd->params.size());
-			return Em{"({ auto " + sp + " = " + lst.c + "; static const char *const " + sp + "n[] = {" + names + "}; if (" + sp + ".size() < " + np + ") ys::raise(\"MissingArgumentError\", std::string(\"Missing required argument '\") + " + sp + "n[" + sp + ".size()] + \"'\", " + at + "); if (" + sp + ".size() > " + np + ") ys::raise(\"TooManyArgumentsError\", \"Too many arguments: '" + fd->name + "' takes " + np + " but \" + std::to_string(" + sp + ".size()) + \" were given\", " + at + "); " + it->second.cpp + "(" + as + "); })", it->second.ret, false, c->sty};
+			return Em{"\001 auto " + sp + " = " + lst.c + "; static const char *const " + sp + "n[] = {" + names + "}; if (" + sp + ".size() < " + np + ") ys::raise(\"MissingArgumentError\", std::string(\"Missing required argument '\") + " + sp + "n[" + sp + ".size()] + \"'\", " + at + "); if (" + sp + ".size() > " + np + ") ys::raise(\"TooManyArgumentsError\", \"Too many arguments: '" + fd->name + "' takes " + np + " but \" + std::to_string(" + sp + ".size()) + \" were given\", " + at + "); " + it->second.cpp + "(" + as + "); })", it->second.ret, false, c->sty};
 			}
 		}
 		unsigned cmask = 0; // LT1: a const variable given to a plain scalar reference parameter
@@ -9245,7 +9245,7 @@ Em Emitter::callExpr(CallExpr *c) {
 		if (n == "vector") return vecCall(c);
 		if (fwFromName(n) != FW_NONE) return fxCall(c, fwFromName(n));
 		if (n == "println" || n == "print") {
-			std::string s = "({ ", post;
+			std::string s = "\001 ", post;
 			const std::string lb = tmp(); // A10: the items of the line go through one buffer; an item whose formatting can run user code flushes it first, so the order of output is unchanged
 			const std::string sep = lb + ".sp(); ", fl = lb + ".flush(); ";
 			for (size_t i = 0; i < c->args.size(); i++) {
@@ -9542,7 +9542,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		if (m->args.empty() || m->args.size() > 2) unsup("Error constructor with this many arguments", m->line, m->col);
 		Em msg = ex(m->args[0]);
 		if (msg.k != K::S) unsup("error message that is not a string", m->line, m->col);
-		std::string r = "({ this->f_message = " + msg.c + ";";
+		std::string r = "\001 this->f_message = " + msg.c + ";";
 		if (m->args.size() == 2) {
 			if (m->args[1]->type == ExprType::BINARY && static_cast<BinExpr *>(m->args[1])->op == TokenType::COLON) unsup("named argument to an error constructor", m->line, m->col);
 			Em code = ex(m->args[1]);
@@ -9753,11 +9753,11 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 				Em dv = ex(m->args[1]);
 				if (dv.big && !safeInt(m->args[1])) unsup("dict get() with a default that can overflow", m->line, m->col);
 				std::string r = tmp(), tk = tmp(), td = tmp();
-				return Em{"({ auto &&" + r + " = " + recv.c + "; " + cppT(kt) + " " + tk + " = " + k.c + "; " + cppT(vt) + " " + td + " = " + conv(dv, vk, sk, m->line, m->col) + "; ys::dget(" + r + ", " + tk + ", " + td + "); })", vk, false, vt};
+				return Em{"\001 auto &&" + r + " = " + recv.c + "; " + cppT(kt) + " " + tk + " = " + k.c + "; " + cppT(vt) + " " + td + " = " + conv(dv, vk, sk, m->line, m->col) + "; ys::dget(" + r + ", " + tk + ", " + td + "); })", vk, false, vt};
 			}
 			if (kindOf(m->sty) != K::P) unsup("dict get() result type", m->line, m->col);
 			std::string r = tmp(), tk = tmp();
-			return Em{"({ auto &&" + r + " = " + recv.c + "; " + cppT(kt) + " " + tk + " = " + k.c + "; ys::dget(" + r + ", " + tk + "); })", K::P, false, m->sty};
+			return Em{"\001 auto &&" + r + " = " + recv.c + "; " + cppT(kt) + " " + tk + " = " + k.c + "; ys::dget(" + r + ", " + tk + "); })", K::P, false, m->sty};
 		}
 		unsup("dict method " + mn, m->line, m->col);
 	}
@@ -9780,7 +9780,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		std::string list;
 		for (size_t i = 0; i < m->args.size(); i++) list += (i ? ", " : "") + vOf(ex(m->args[i]), m->line, m->col);
 		std::string rv = tmp();
-		std::string call = "({ ys::V " + rv + " = " + (recv.k == K::NM ? "ys::vof(" + recv.c + ")" : recv.k == K::RG ? recv.c : "ys::V::of(" + recv.c + ")") + "; ys::call_method(" + rv + ", " + quote(m->method) + ", {" + list + "}, " + where + "); })";
+		std::string call = "\001 ys::V " + rv + " = " + (recv.k == K::NM ? "ys::vof(" + recv.c + ")" : recv.k == K::RG ? recv.c : "ys::V::of(" + recv.c + ")") + "; ys::call_method(" + rv + ", " + quote(m->method) + ", {" + list + "}, " + where + "); })";
 		if (m->sty && m->sty->k == TK::None) return Em{"((void)" + call + ")", K::N};
 		return fromV(call, m->sty, m->line, m->col);
 	}
@@ -9880,10 +9880,67 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 	return fromV(call, m->sty, m->line, m->col);
 }
 
+
+// The emitter writes a statement expression `({ stmts; value; })` (a GCC extension cl.exe lacks) as "\001 stmts; value; })": "\001" stands for
+// the `({`. This pass turns each into the immediately-invoked lambda `[&]() { stmts; return value; }()`, which GCC inlines at -O1 and up.
+static size_t skipLit(const std::string &s, size_t i) { // s[i] is a quote: the index after the literal
+	char q = s[i++];
+	while (i < s.size() && s[i] != q) i += s[i] == '\\' ? 2 : 1;
+	return i + 1;
+}
+static std::string lowerStmtExprs(const std::string &s) {
+	std::string out;
+	out.reserve(s.size() + s.size() / 8);
+	for (size_t i = 0; i < s.size();) {
+		char c = s[i];
+		if (c == '"' || c == '\'') { size_t e = skipLit(s, i); out.append(s, i, e - i); i = e; continue; }
+		if (c != '\001') { out += c; i++; continue; }
+		size_t j = i + 1;
+		int depth = 1; // the `{` of `({` is the sentinel
+		while (j < s.size()) {
+			char d = s[j];
+			if (d == '"' || d == '\'') { j = skipLit(s, j); continue; }
+			if (d == '{' || d == '\001') depth++;
+			else if (d == '}' && --depth == 0) break;
+			j++;
+		}
+		std::string body = lowerStmtExprs(s.substr(i + 1, j - i - 1));
+		i = j + 2; // `})`
+		size_t last = body.find_last_not_of(" \t\n");
+		if (last == std::string::npos || body[last] != ';') { out += "[&]() __attribute__((always_inline)) {" + body + "}()"; continue; }
+		body.resize(last); // drop the final ';'
+		size_t st = 0; // start of the last statement: after the last top-level ';' or statement-ending '}'
+		int d2 = 0;
+		for (size_t k = 0; k < body.size(); k++) {
+			char d = body[k];
+			if (d == '"' || d == '\'') { k = skipLit(body, k) - 1; continue; }
+			if (d == '(' || d == '{' || d == '[') d2++;
+			else if (d == ')' || d == ']') d2--;
+			else if (d == '}') {
+				d2--;
+				size_t n = body.find_first_not_of(" \t\n", k + 1);
+				if (d2 == 0 && n != std::string::npos && (isalpha((unsigned char)body[n]) || body[n] == '_') && body.compare(n, 4, "else") != 0) st = k + 1;
+			} else if (d == ';' && d2 == 0) st = k + 1;
+		}
+		size_t b = body.find_first_not_of(" \t\n", st);
+		bool noValue = b == std::string::npos;
+		for (const char *kw : {"if", "for", "while", "do", "switch", "{"}) if (!noValue && body.compare(b, strlen(kw), kw) == 0 && (kw[0] == '{' || !isalnum((unsigned char)body[b + strlen(kw)]))) noValue = true;
+		if (noValue) out += "[&]() __attribute__((always_inline)) {" + body + "; }()";
+		else out += "[&]() __attribute__((always_inline)) {" + body.substr(0, st) + " return " + body.substr(b) + "; }()";
+	}
+	return out;
+}
+
 bool strictEmitCpp(const std::vector<Stmt *> &program, const std::string &scriptName, std::string &cpp, std::string &why) {
 	Emitter em;
 	try {
-		return em.run(program, scriptName, cpp);
+		if (!em.run(program, scriptName, cpp)) return false;
+		if (getenv("YMM_GNU_STMT_EXPR")) { // benchmark baseline: the GCC statement expressions the emitter used to write
+			std::string g;
+			for (char c : cpp) { if (c == '\001') g += "({"; else g += c; }
+			cpp = g;
+		} else cpp = lowerStmtExprs(cpp);
+		return true;
 	} catch (const Unsup &u) {
 		why = u.what + " at " + std::to_string(u.line) + ":" + std::to_string(u.col);
 		return false;

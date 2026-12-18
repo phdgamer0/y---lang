@@ -839,10 +839,6 @@ int main(int argc, char *argv[]) {
 				}
 				return 0;
 			}
-#ifdef _MSC_VER
-			std::cerr << "error: `ymm -t` cannot build an executable with an MSVC build of ymm: the generated C++ uses GCC extensions (statement expressions, computed gotos). Use `ymm --emit-cpp` and build the file with GCC or Clang, or use a MinGW build of ymm\n";
-			return 1;
-#endif
 			std::filesystem::path outBinPath = emitPath.empty() ? p.parent_path() / p.stem() : std::filesystem::path(emitPath);
 			std::filesystem::path outCpp = emitPath.empty() ? p.parent_path() / (p.stem().string() + ".cpp") : std::filesystem::path(emitPath + ".cpp");
 			if (std::filesystem::is_directory(outBinPath)) {

@@ -823,3 +823,47 @@ Native strict code only (`--emit-cpp`, `-t`; the VM and the old backend ignore i
 * `list[list[Res]]` is not native yet, so no `G` cell list can hold an object.
 * Not tested on real libc++ (no libc++ here): the order comes from an explicit loop, not from the standard library.
 * By-value `int` parameter, a store that leaves 64 bits: native now says "Cannot change type of locked variable (...)" like the VM (`param_int_overflow`).
+
+## MSVC-portable native code (branch `strict/msvc-native`, from `9b525e9f`)
+
+Goal: the C++ both native backends emit (`ymm -t`, `ymm --emit-cpp`) compiles with cl.exe (C++17), so an MSVC-built ymm can build native programs.
+
+### What was not portable, what changed
+
+* **Statement expressions** `({ ...; value; })` were the cause of nearly all the cl errors (C2059, C2143, C2065, C2447, C1003 are the cascade). The strict emitter still writes them internally, as a marker (`\001` for the `({`) in about 60 places; one pass at the end (`lowerStmtExprs` in `src/transpiler/strict_emit.cpp`) turns each into an immediately-invoked lambda `[&]() __attribute__((always_inline)) { stmts; return value; }()`. A last statement that is `if/for/while/...` gives a void lambda.
+* `always_inline` is needed for speed: with a plain lambda GCC stops its recursion inlining (`fib` ran 1.56x the instructions, `nested_loops` 1.36x, `optional_scan` 1.30x); with it the numbers equal the old code. cl ignores it (`msvc_compat.hpp` maps `__attribute__(x)` to nothing; cl inlines these small lambdas by itself).
+* The old backend (`src/transpiler/*`, `transpiler_runtime.hpp`) already emitted no statement expressions and no computed gotos (those exist only inside `vm.cpp`, which is not emitted); the check found nothing to change there.
+* `__builtin_expect`, `__builtin_*_overflow`, `__builtin_clz*`, `__attribute__`, `__builtin_frame_address`, `__int128` were already mapped by `include/ylang/msvc_compat.hpp` / `int128.hpp`.
+* `src/yrun.cpp`: the MSVC refusal of `-t` is gone. `ymm -t` under MSVC takes the source-tree route (`cmake --build <build dir> --target transpiled_bin`, which already has `/FIylang/msvc_compat.hpp` and `/STACK`). The installed-layout route (plain `c++` command line) does not apply: Windows has no `cmake --install` and no `libylang_core.a` from cl, so it is skipped automatically.
+* Debug switch: `YMM_GNU_STMT_EXPR=1 ymm --emit-cpp ...` writes the old GCC statement expressions (used for the before/after benchmark; GCC/Clang only).
+
+### Local proxy: `scripts/portable_cpp_check.py`
+
+Emits C++ for every program of `tests/strict/native`, `tests/transpile` and every 10th of `strict_examples`, and compiles each with `g++ -std=c++17 -pedantic-errors -fsyntax-only` (`--clang`: also `clang++ -pedantic-errors -fms-extensions`). The first version of the pass failed 100+ programs (nested statement expressions), the final one reports 0 failures. It cannot catch cl-only differences (two-phase lookup, lambda corner cases, `C1128`/object size limits); the CI preview job is the real test.
+
+### Speed (instructions:u, best of 3, `strict_bench.py --no-vm --no-old --no-o0`)
+
+Base = same compiler run with `YMM_GNU_STMT_EXPR=1` (the old code). Programs outside 0.97..1.02 are listed; all other programs are 1.000 +- 0.01.
+
+| program | base Mi | new Mi | ins ratio | base s | new s |
+|---|---|---|---|---|---|
+| collatz | 2466 | 2466 | 1.000 | 0.485 | 0.500 |
+| fib | 1036 | 1049 | 1.012 | 0.101 | 0.104 |
+| method_calls | 14005 | 14005 | 1.000 | 0.791 | 0.802 |
+| string_list | 958 | 928 | 0.968 | 0.135 | 0.130 |
+| collatz | 210 | 210 | 1.000 | 0.053 | 0.051 |
+| dict_count | 26 | 25 | 0.966 | 0.010 | 0.010 |
+| dict_str_count | 85 | 88 | 1.031 | 0.015 | 0.015 |
+| fib | 102 | 100 | 0.983 | 0.017 | 0.017 |
+| method_calls | 57 | 57 | 1.000 | 0.012 | 0.012 |
+| nested_loops | 50 | 50 | 1.000 | 0.011 | 0.012 |
+| optional_scan | 42 | 42 | 1.000 | 0.010 | 0.010 |
+| string_list | 100 | 97 | 0.969 | 0.023 | 0.021 |
+| union_dict | 1137 | 1164 | 1.024 | 0.088 | 0.090 |
+
+Before the `always_inline` the same table showed fib (long) 1.56x, fib 1.47x, nested_loops 1.36x, optional_scan 1.30x, print_lines 1.06x. Wall times: all within noise (best of 3).
+
+### Open points
+
+* cl has never compiled this output: expect a few new errors in the preview job (see msvc.yml: the log prints the first error of each failing program and a count per error code).
+* A very long expression is now a deeper lambda nesting; cl limits (C1061 blocks nested too deeply, 128) could show up on huge generated expressions. If so, split the expression into temporaries in the emitter.
