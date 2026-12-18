@@ -1,0 +1,22 @@
+#mode=strict
+define class Celsius: {
+   #public:
+      define function __construct__(d: int) -> object: { let self.d : int = d }
+      define function __to_int__() -> int: { return self.d // 2 }
+      define function __to_float__() -> float: { return self.d * 0.5 }
+   #private:
+   #protected:
+}
+define class Count: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+      define function __to_float__() -> int: { return self.n }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let c : Celsius = Celsius(21)
+   println(int(c), float(c))
+   println(int(c) + 1, float(c) * 2.0)
+   println(float(Count(7)))
+}

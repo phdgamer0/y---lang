@@ -1,0 +1,25 @@
+warning[W0044 never-changed]: 'o' is never changed
+ --> dunder_logic2.Y:5:31
+  |
+5 |       define function __xor__(o: Sig) -> Sig: { return Sig(self.on !== o.on) }
+  |                               ^ only read
+  = help: write `const o` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const o`
+5 ~       define function __xor__(const o: Sig) -> Sig: { return Sig(self.on !== o.on) }
+
+warning[W0044 never-changed]: 'o' is never changed
+ --> dunder_logic2.Y:6:32
+  |
+6 |       define function __nxor__(o: Sig) -> Sig: { return Sig(self.on === o.on) }
+  |                                ^ only read
+  = help: write `const o` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const o`
+6 ~       define function __nxor__(const o: Sig) -> Sig: { return Sig(self.on === o.on) }
+
+warning: dunder_logic2.Y (2 warnings)
+Sig(true) Sig(false)
+Sig(false) Sig(true)
+nand dunder nor dunder
+nand dunder nor dunder
+Program finished successfully in X seconds with code 0
+rc=0

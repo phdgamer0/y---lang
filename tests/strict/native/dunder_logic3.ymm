@@ -1,0 +1,14 @@
+#mode=strict
+define class Sig: {
+   #public:
+      define function __construct__(on: bool) -> object: { let self.on : bool = on }
+      define function __r_xor__(o: int) -> str: { return "r_xor " + string(o) }
+      define function __r_nxor__(o: int) -> str: { return "r_nxor " + string(o) }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let s : Sig = Sig(true)
+   println(1 xor s)
+   println(5 nxor s)
+}

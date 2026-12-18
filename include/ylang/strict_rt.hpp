@@ -115,6 +115,7 @@ struct Error {
 	int col() const;
 };
 [[noreturn]] void raise(const char *type, const std::string &msg, int line = 0, int col = 0);
+[[noreturn]] void import_syntax_error(const char *file, const char *source, int line, int col); // `import "m.ymm"` of a file that does not parse: the VM's own SyntaxError
 template <class T> T raise_as(const char *type, const std::string &msg, int line, int col) { raise(type, msg, line, col); } // an expression that raises
 template <class T> T raise_v(const char *type, const std::string &msg, int line = 0, int col = 0) { raise(type, msg, line, col); } // an expression of type T that raises
 [[noreturn]] void rethrow(const Error &e);
@@ -814,7 +815,9 @@ template <class S> inline std::vector<S> list_rep_c(const std::vector<S> &v, I n
 	return r;
 }
 template <class S> inline void list_extend_c(std::vector<S> &v, const std::vector<S> &o) { std::vector<S> t(o); v.insert(v.end(), t.begin(), t.end()); } // the elements are shared with `o` (the VM); the snapshot keeps `q.extend(q)` safe
+template <class Sig> struct Fn;
 template <class T> inline bool deq(const T &a, const T &b) { return a == b; }
+template <class R, class... A> inline bool deq(const Fn<R(A...)> &a, const Fn<R(A...)> &b) { return a.id == b.id; } // a function value is equal to itself only (its identity)
 template <class T> inline bool deq(const ys::Cp<T> &a, const ys::Cp<T> &b) { return deq(*a, *b); }
 template <class S> inline bool deq(const std::vector<S> &a, const std::vector<S> &b) { if (a.size() != b.size()) return false; for (size_t i = 0; i < a.size(); i++) if (!deq(a[i], b[i])) return false; return true; }
 template <class T> inline bool dhas(const T &x, const std::vector<ys::Cp<T>> &v) { for (auto &e : v) if (deq(x, *e)) return true; return false; }
@@ -882,6 +885,8 @@ public:
 	static V at(const V &list, size_t i);
 	static V dict_keys(const V &d);
 	static V dict_vals(const V &d);
+	static V newdict(); // an empty dict
+	static void dict_put(V &d, const V &k, const V &v); // d[k] = v (insertion order)
 	static std::string str(const V &v); // the VM's own printing of a value
 };
 I as_I(const V &v);
@@ -1263,10 +1268,16 @@ template <class Dst> inline Dst to_un_none() { return Dst(std::in_place_type<std
 template <class Dst, class P, class X> inline Dst to_un_obj(const std::shared_ptr<X> &p) { return p ? Dst(std::in_place_type<P>, p) : Dst(std::in_place_type<std::monostate>); } // a nullable handle into a union of objects
 template <class T> inline V vof(const ys::Cp<T> &p) { return vof(*p); }
 template <class S> inline V vof(const std::vector<ys::Cp<S>> &x) { V r = V::newlist(); for (auto &e : x) V::push(r, vof(*e)); return r; }
+template <class K, class T, class H> inline V vof(const OrdMap<K, T, H> &m) { V d = V::newdict(); for (auto &kv : m) V::dict_put(d, V::of(kv.first), V::of(kv.second)); return d; } // a dict[K, scalar] for the library, entries in order
 template <class K, class T, class H> inline void read_back(const V &v, OrdMap<K, T, H> &dst) { // a dict[K, scalar] from the library: same entries
 	V ks = V::dict_keys(v), vs = V::dict_vals(v);
 	dst.clear();
 	for (size_t i = 0; i < V::len(ks); i++) { K k; T x; read_back(V::at(ks, i), k); read_back(V::at(vs, i), x); dst[k] = x; }
+}
+template <class K, class S, class H> inline void read_back(const V &v, OrdMap<K, Cp<S>, H> &dst) { // a dict[K, list[scalar]] from the library: every list is a new cell
+	V ks = V::dict_keys(v), vs = V::dict_vals(v);
+	dst.clear();
+	for (size_t i = 0; i < V::len(ks); i++) { K k; read_back(V::at(ks, i), k); auto c = mkcell<S>(); read_back(V::at(vs, i), *c); dst[k] = c; }
 }
 template <class... T> inline void read_back(const V &v, std::tuple<T...> &dst) { size_t i = 0; std::apply([&](auto &...x) { (read_back(V::tat(v, i++), x), ...); }, dst); }
 inline void read_back(const V &v, Num &dst) { dst = V::is_float(v) ? Num(as_f(v)) : Num(as_I(v)); }

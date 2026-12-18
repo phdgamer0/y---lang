@@ -1,0 +1,5 @@
+ve exit() status must be between 0 and 255, got 256
+[4, 6]
+{1 : 2, 3 : 4} [1, 3] 2
+Program finished successfully in X seconds with code 0
+rc=0

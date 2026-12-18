@@ -1,0 +1,11 @@
+#mode=strict define class Odd: {
+   #public:
+      define function __parents__() -> str: { return "mine" }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let o := Odd()
+   println(o.__parents__())
+   println(typeof(o.__parents__))
+}

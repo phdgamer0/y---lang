@@ -76,6 +76,10 @@ struct StrictModuleSource {
 	bool ambiguous = false;
 };
 const StrictModuleSource *strictModuleSource(const std::string &path);
+// a module file that is not strict and does not parse: the file name as the VM shows it (the string written in the import) and its source
+struct StrictBadModule { std::string file, source; };
+const StrictBadModule *strictBadModule(const std::string &path);
+void vmParseModuleOrThrow(const std::string &file, const std::string &source); // throws the first LangError of the file, none if it parses
 
 // S18: the type tests that narrow (`x is int`, `x !== None`, `typeof(x) === "integer"`): the tested expression and which members of a union pass.
 // neg: the test is written negated (`is not`, `!==`), so the branch where the written condition holds is the one where the pick fails.

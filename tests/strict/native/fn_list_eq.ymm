@@ -1,0 +1,19 @@
+#mode=strict
+define function a(x: int) -> int: {
+   return x
+}
+
+define function b(x: int) -> int: {
+   return x
+}
+
+define function main() -> None: {
+   let f := a
+   let g := a
+   let h := b
+   println(f === g, f === h, f !== h)
+   let l := define lambda function(x: int) -> int: { return x }
+   let m := define lambda function(x: int) -> int: { return x }
+   let k := l
+   println(l === k, l === m, [a] === [a])
+}

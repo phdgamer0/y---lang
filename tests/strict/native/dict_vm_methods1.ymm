@@ -1,0 +1,12 @@
+#mode=strict
+define function main() -> None: {
+   let d : dict[str, int] = {"a": 1, "b": 2}
+   println(d.get_default("c", 3), length(d))
+   println(d.get_default("c", 99), length(d))
+   println(d.get("z", 0), length(d))
+   d.update({"a": 100, "k": 5})
+   println(d["a"], d["k"], length(d))
+   println(d.pop("k"), length(d))
+   println(d.keys().sort(false, false), d.values().sort(false, false))
+   for it in d.items() do: { println(it[0], it[1]) }
+}

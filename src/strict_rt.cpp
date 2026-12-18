@@ -13,6 +13,7 @@
 #include "ylang/objects.hpp"
 #include "ylang/vm.hpp"
 #include "ylang/fixed.hpp"
+#include "ylang/strict_types.hpp"
 #include <cerrno>
 #include <unordered_map>
 #include <algorithm>
@@ -107,6 +108,11 @@ void warn_obj(const op<ErrObj> &o, int line, int col) {
 	ythrow(wrap(e));
 }
 [[noreturn]] void rethrow(const Error &e) { ythrow(e); }
+[[noreturn]] void import_syntax_error(const char *file, const char *source, int line, int col) {
+	registerModuleSource(file, source);
+	try { vmParseModuleOrThrow(file, source); } catch (LangError &e) { if (e.file.empty()) e.file = file; ythrow(wrap(e)); }
+	raise("InternalError", std::string("the module ") + file + " parses", line, col);
+}
 [[noreturn]] void throw_val(const Error &e, int line, int col) {
 	LangError &m = const_cast<LangError &>(le(e));
 	if (m.line == 0) { m.line = line; m.col = col; }
@@ -668,6 +674,8 @@ void V::push(V &list, const V &e) { static_cast<ListObject *>(vp(list)->ref.get(
 size_t V::len(const V &list) { return static_cast<ListObject *>(vp(list)->ref.get())->elements.size(); }
 V V::at(const V &list, size_t i) { return mk(static_cast<ListObject *>(vp(list)->ref.get())->elements[i]); }
 V V::dict_keys(const V &d) { V r = newlist(); for (auto &kv : static_cast<DictObject *>(vp(d)->ref.get())->items) push(r, mk(kv.first)); return r; } // the entries in the VM table's order; dict_vals the same
+V V::newdict() { auto d = std::make_shared<DictObject>(); return mk(Value::Dict(d->items)); }
+void V::dict_put(V &d, const V &k, const V &v) { static_cast<DictObject *>(vp(d)->ref.get())->items[*vp(k)] = *vp(v); }
 V V::dict_vals(const V &d) { V r = newlist(); for (auto &kv : static_cast<DictObject *>(vp(d)->ref.get())->items) push(r, mk(kv.second)); return r; }
 std::string V::str(const V &v) { return valueToString(*vp(v)); }
 static const Value &deref(const V &v) {

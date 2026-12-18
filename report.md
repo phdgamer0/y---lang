@@ -2028,3 +2028,12 @@ Branch `strict/longtail5` from `f5674c44`; notes in `docs/longtail.md` ("Long ta
 - Native now takes `list[list[Class]]` (destroy order front to back at both levels; `$` clones the objects with one memo), `tuple[T, ...]` as variable / parameter / result / field / library result (the VM's tuple in a `ys::V`: index, slice, loop, `===`, `+`, ordering by first element), tuple methods through the VM, `dict.sorted_keys()` / `sorted_by_value()`, set results from the library, and `dict[K, Class]` (print, `$`, `values()`, `get()`, `d["k"].f = v`).
 - Checker: a constructor's locals are typed before the fields inferred from them (`let self.num := num // g` was `<error>`). It exposed 4 strict book files with `__less__` / `__equals__` declared `-> int` that return a bool; fixed to `-> bool`.
 - Strict examples: strict 2,463, native 2,245 -> 2,259 (14 rows). `class[T]` (3 rows), `__advance__` (3), references (~25) not done; `object()` parameters were done in rulings 3c.
+
+## Long tail 6 (D126)
+
+Branch `strict/longtail6` from `strict/longtail5`; notes in `docs/longtail.md` ("Long tail 6").
+
+- Native now takes: built-in functions as values (`abs`, `println`, `int`), an import of a module file that does not parse (the VM's own SyntaxError), `__to_int__` / `__to_float__` / `__count__`, `__advance__` iterators from `__traverse__`, `xor` / `nxor` / `nand` / `nor` and unary plus operator methods, `__parents__` (NameError at class definition), the VM's other dict methods on dicts of scalars, `dict === dict`, dict fields of scalars, `group_by`, default return values (`-> int(5)`), string method chains, temporary lists read once (`enumerate`, `unique`, `sort`).
+- Fixed: `[f] === [f]` on function values (C++ error), `-> int(5)` (TypeError), `t.trim().title()` (edited a copy), two same-signature methods (C++ error, now refused); `get_default` and `merge_with` are marked mutating in the signatures.
+- Sanitizer link errors (`h12_*`, `h13_*`): not reproducible with a fresh library (stale `libylang_core.so`). `ch01/p5/l3` (100,003 prints in one function): compile time quadratic in the per-statement print buffers; left.
+- Strict examples: strict 2,463, native 2,259 -> 2,288 (29 rows). Not done: `class[T]` (3), references (~25), `reserve` (3).

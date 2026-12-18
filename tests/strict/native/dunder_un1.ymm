@@ -1,0 +1,28 @@
+#mode=strict
+define class N: {
+   #public:
+      define function __construct__(v: int) -> object: { let self.v : int = v }
+      define function __display__() -> str: { return "N(" + string(self.v) + ")" }
+      define function __positive__() -> N: { return N(self.v) }
+      define function __negative__() -> N: { return N(0 - self.v) }
+      define function __invert__() -> N: { return N(0 - self.v - 1) }
+      define function __increment__() -> N: {
+         self.v = self.v + 1
+         return self
+      }
+      define function __decrement__() -> N: {
+         self.v = self.v - 1
+         return self
+      }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let n : N = N(5)
+   println(-n)
+   println(!!n)
+   n++
+   println(n)
+   n--
+   println(n)
+}

@@ -1,0 +1,9 @@
+error[E0013 NameError]: '__parents__' is a reserved name (it reads the class's reflection property) and cannot be a method of 'Odd'
+ --> reserved_parents.Y:1
+  |
+1 | #mode=strict define class Odd: {
+  | ^
+  = note: NameError (code -3010000): a name is not defined
+
+Program crashed: error code -3010000, process exit status 1
+rc=1

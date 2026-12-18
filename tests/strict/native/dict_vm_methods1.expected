@@ -1,0 +1,21 @@
+warning[W0044 never-changed]: 'it' is never changed
+  --> dict_vm_methods1.Y:11:8
+   |
+11 |    for it in d.items() do: { println(it[0], it[1]) }
+   |        ^^ only read
+   = help: write `for const it in ...`
+   = suggestion: make it const: `for const`
+11 ~    for const it in d.items() do: { println(it[0], it[1]) }
+
+warning: dict_vm_methods1.Y (1 warning)
+3 3
+3 3
+0 3
+100 5 4
+5 3
+["a", "b", "c"] [2, 3, 100]
+a 100
+b 2
+c 3
+Program finished successfully in X seconds with code 0
+rc=0

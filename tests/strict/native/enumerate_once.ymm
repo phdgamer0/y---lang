@@ -1,0 +1,6 @@
+#mode=strict define function main() -> None: {
+   let words : list[str] = ["a", "bb", "ccc"]
+   for p in enumerate(words) do: { println(p[0], p[1]) }
+   for p in words.enumerate(1) do: { println(p) }
+   for p in zip(words, [10, 20]) do: { println(p) }
+}

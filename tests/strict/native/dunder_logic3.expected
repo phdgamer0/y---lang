@@ -1,0 +1,32 @@
+warning[W0044 never-changed]: 'o' is never changed
+ --> dunder_logic3.Y:5:33
+  |
+5 |       define function __r_xor__(o: int) -> str: { return "r_xor " + string(o) }
+  |                                 ^ only read
+  = help: write `const o` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const o`
+5 ~       define function __r_xor__(const o: int) -> str: { return "r_xor " + string(o) }
+
+warning[W0044 never-changed]: 'o' is never changed
+ --> dunder_logic3.Y:6:34
+  |
+6 |       define function __r_nxor__(o: int) -> str: { return "r_nxor " + string(o) }
+  |                                  ^ only read
+  = help: write `const o` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const o`
+6 ~       define function __r_nxor__(const o: int) -> str: { return "r_nxor " + string(o) }
+
+warning[W0044 never-changed]: 's' is never changed
+  --> dunder_logic3.Y:11:8
+   |
+11 |    let s : Sig = Sig(true)
+   |        ^ only read
+   = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const s`
+11 ~    let const s : Sig = Sig(true)
+
+warning: dunder_logic3.Y (3 warnings)
+r_xor 1
+r_nxor 5
+Program finished successfully in X seconds with code 0
+rc=0
