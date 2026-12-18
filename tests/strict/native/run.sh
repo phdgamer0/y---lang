@@ -21,6 +21,7 @@ for f in *.ymm; do
 	if [ "$rep" != "strict-native: yes" ]; then echo "FAIL native/${f%.ymm}: not on the native backend ($rep)"; fail=$((fail + 1)); fi
 done
 [ $fail = 0 ] || exit 1
+case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) echo "SKIP native builds on Windows: scripts/transpile_check.py builds with g++ (gch, nm), not cl.exe; the strict-native report above ran, the msvc-native CI job compiles emitted C++ with cl"; rm -f "$log"; exit 0 ;; esac
 python3 "$here/../../../scripts/transpile_check.py" --ymm "$ymm" $flag "$here" > "$log" 2>&1
 status=$?
 grep -E "^NOT PASSING" "$log" | head -20

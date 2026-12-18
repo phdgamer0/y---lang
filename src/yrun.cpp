@@ -841,6 +841,9 @@ int main(int argc, char *argv[]) {
 			}
 			std::filesystem::path outBinPath = emitPath.empty() ? p.parent_path() / p.stem() : std::filesystem::path(emitPath);
 			std::filesystem::path outCpp = emitPath.empty() ? p.parent_path() / (p.stem().string() + ".cpp") : std::filesystem::path(emitPath + ".cpp");
+#ifdef _WIN32
+			if (!outBinPath.has_extension()) outBinPath += ".exe"; // Windows runs only *.exe: `ymm -t prog.ymm` makes prog.exe
+#endif
 			if (std::filesystem::is_directory(outBinPath)) {
 				std::cerr << "FATAL ERROR: cannot write the executable " << outBinPath.string() << ": a directory has that name\n";
 				return 1;

@@ -10,4 +10,5 @@ ymm="${1:-$here/../../build/release/ymm}"
 flag="--expected --strict"
 [ "${2:-}" = "--update" ] && flag="--write-expected"
 [ "${2:-}" = "--update" ] || bash "$here/driver_paths.sh" "$ymm" "$here/../../build_cmake" || exit 1
+case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) echo "SKIP the corpus check on Windows: scripts/transpile_check.py builds with g++ (gch, nm), not cl.exe; driver_paths.sh above ran, the msvc-native CI job compiles emitted C++ with cl"; exit 0 ;; esac
 exec python3 "$here/../../scripts/transpile_check.py" --ymm "$ymm" $flag "$here"
