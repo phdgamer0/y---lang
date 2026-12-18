@@ -418,7 +418,7 @@ book/ch01/p6/x4.ymm	strict	yes
 book/ch01/p6/x5.ymm	strict	yes	
 book/ch01/p6/x6.ymm	strict	yes	
 book/ch01/p6/x7.ymm	strict	yes	
-book/ch01/p6/x8.ymm	strict	no	exit with a status of this type at 2:87
+book/ch01/p6/x8.ymm	strict	no	library result of type list[None] at 2:40
 book/ch01/p6/x9.ymm	dynamic-by-purpose	no	the program uses a bad conversion: cannot throw a value of type int: only errors can be thrown (the original ends with E0017 TypeError)
 book/ch01/p6/y1.ymm	dynamic-by-purpose	no	the program uses a bad conversion: cannot throw a value of type str: only errors can be thrown (the original ends with E0017 TypeError)
 book/ch01/p6/y2.ymm	dynamic-by-purpose	no	the program uses a bad conversion: cannot throw a value of type None: only errors can be thrown (the original ends with E0017 TypeError)
@@ -1211,7 +1211,7 @@ book/ch05/p4/e01.ymm	strict	yes
 book/ch05/p4/e02.ymm	strict	no	string method on a dict value (the VM changes the stored string in place; S15 n16) at 2:132
 book/ch05/p4/f01.ymm	strict	yes	
 book/ch05/p4/f02.ymm	dynamic-by-purpose	no	the program writes a const: list[int].append() changes its receiver, which is const (ConstError at run time) (the original ends with E0027 ConstError)
-book/ch05/p4/f03.ymm	strict	no	reference of this type at 2:66
+book/ch05/p4/f03.ymm	strict	yes	
 book/ch05/p4/f04.ymm	strict	yes	
 book/ch05/p4/f05.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete x' leaves the name with no value: a strict variable always has its type (the original ends with E0027 ConstError)
 book/ch05/p4/f06.ymm	strict	yes	
@@ -1392,7 +1392,7 @@ book/ch05/p6/a16.ymm	strict	yes
 book/ch05/p6/a17.ymm	strict	yes	
 book/ch05/p6/a18.ymm	strict	yes	
 book/ch05/p6/a19.ymm	strict	yes	
-book/ch05/p6/a20.ymm	strict	no	reference to this variable at 5:1
+book/ch05/p6/a20.ymm	strict	yes	
 book/ch05/p6/a21.ymm	strict	yes	
 book/ch05/p6/a22.ymm	strict	yes	
 book/ch05/p6/a23.ymm	strict	yes	
@@ -1453,7 +1453,7 @@ book/ch05/p6/b07.ymm	dynamic-by-purpose	no	aliasing / TypeError demo: value of a
 book/ch05/p6/b08.ymm	dynamic-by-purpose	no	aliasing / TypeError demo: value of another type put in typed place
 book/ch05/p6/b09.ymm	dynamic-by-purpose	no	the program writes a const: cannot assign to 'r': it is const (ConstError at run time) (the original ends with E0027 ConstError)
 book/ch05/p6/b10.ymm	strict	yes	
-book/ch05/p6/b11.ymm	strict	no	reference of this type at 4:1
+book/ch05/p6/b11.ymm	strict	yes	
 book/ch05/p6/b12.ymm	dynamic-by-purpose	no	the program writes a const: list[int].append() changes its receiver, which is const (ConstError at run time) (the original ends with E0027 ConstError)
 book/ch05/p6/b13.ymm	dynamic-by-purpose	no	the program writes a const: cannot assign to 'r': it is const (ConstError at run time) (the original ends with E0027 ConstError)
 book/ch05/p6/b14.ymm	strict	yes	
@@ -1650,7 +1650,7 @@ book/ch05/p7/b73.ymm	strict	yes
 book/ch05/p7/c101.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected ':' after the if condition)
 book/ch05/p7/c102.ymm	strict	yes	
 book/ch05/p7/c103.ymm	strict	yes	
-book/ch05/p7/c104.ymm	strict	no	reference to this variable at 6:4
+book/ch05/p7/c104.ymm	strict	yes	
 book/ch05/p7/c105.ymm	dynamic-by-purpose	no	aliasing / TypeError demo: value of another type put in typed place
 book/ch05/p7/c106.ymm	strict	yes	
 book/ch05/p7/c107.ymm	strict	yes	
@@ -1770,7 +1770,7 @@ book/ch06/c03_tuple_rebuild.ymm	strict	yes
 book/ch06/c04_tuple_methods.ymm	strict	yes	
 book/ch06/c04b_tuple_extended.ymm	strict	yes	
 book/ch06/c04c_tuple_order.ymm	strict	yes	
-book/ch06/c05_tuple_keys.ymm	strict	no	variable type dict[tuple[int, int], str] at 3:4
+book/ch06/c05_tuple_keys.ymm	strict	yes	
 book/ch06/c06_mistake_one_tuple.ymm	strict	yes	
 book/ch06/c07_mistake_assign.ymm	strict	yes	
 book/ch06/d01_set_basics.ymm	failed	no	checker: error[S0019 bad-call]: wrong number of arguments for 'set': got 5
@@ -1782,7 +1782,7 @@ book/ch06/d05_set_plus.ymm	dynamic-by-purpose	no	the program uses an operator on
 book/ch06/d05b_set_order.ymm	strict	yes	
 book/ch06/d05c_set_bulk.ymm	failed	no	checker: error[S0020 no-such-member]: a set[int] has no method 'partition'
 book/ch06/d06_set_join.ymm	strict	yes	
-book/ch06/d07_set_uses.ymm	strict	no	set literal of type set[int] at 10:26
+book/ch06/d07_set_uses.ymm	strict	yes	
 book/ch06/d08_mistake_empty_set.ymm	dynamic-by-purpose	no	the program uses a member that does not exist: a dict[int, int] has no method 'add' (the original ends with E0015 AttributeError)
 book/ch06/d09_mistake_list_arg.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of set[int].intersection() takes (list[int]) on a set[int] (the original ends with E0017 TypeError)
 book/ch06/e01_dict_basics.ymm	strict	yes	
@@ -1874,7 +1874,7 @@ book/ch06/m04_modify_during.ymm	strict	yes
 book/ch06/m05_safe_removal.ymm	strict	yes	
 book/ch06/m06_nested.ymm	strict	yes	
 book/ch06/m07_sorted_by_value.ymm	strict	yes	
-book/ch06/n01_bfs.ymm	strict	no	parameter type set[tuple[int, int]] at 12:1
+book/ch06/n01_bfs.ymm	strict	yes	
 book/ch06/n02_grades.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
 book/ch06/n03_matrix.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot put this in a list[int]: found float, expected int
 book/ch06/p1.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'vector' is not defined (the original ends with E0017 TypeError)
@@ -1967,7 +1967,7 @@ book/ch07/f02.ymm	skip	no	original times out (60 s)
 book/ch07/f03.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0003 ControlFlowError too (skip statement is only valid in for-each loops.)
 book/ch07/f04.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0003 ControlFlowError too (skip statement outside of loop)
 book/ch07/f05.ymm	strict	yes	
-book/ch07/f06.ymm	strict	no	skip outside a range/list loop at 6:9
+book/ch07/f06.ymm	strict	yes	
 book/ch07/first_primes.ymm	strict	yes	
 book/ch07/fix_demo.ymm	strict	yes	
 book/ch07/fizzbuzz.ymm	strict	yes	
@@ -2153,7 +2153,7 @@ book/ch07/p7/d02.ymm	strict	yes
 book/ch07/p7/d03.ymm	strict	yes	
 book/ch07/p7/d04.ymm	strict	yes	
 book/ch07/p7/d05.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0010 UnexpectedTokenError too (unexpected character '?')
-book/ch07/p7/d06.ymm	strict	no	__to_bool__ that does not return a bool at 5:7
+book/ch07/p7/d06.ymm	strict	yes	
 book/ch07/p7/d07.ymm	failed	no	checker: error[S0032 bad-subscript]: cannot loop over a value of type C
 book/ch07/p7/d08.ymm	failed	no	checker: error[S0025 missing-return-value]: 'g' is declared `-> int` but can reach its end without returning a value
 book/ch07/p7/d09.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected 'do' after finally)
@@ -2577,16 +2577,16 @@ book/ch09/t5.ymm	dynamic-by-purpose	no	the program touches a private member: 'ca
 book/ch10/assign1.ymm	failed	no	checker: error[S0009 undeclared-field-assignment]: class 'Guard' does not declare a field 'b': this assignment would add one
 book/ch10/at1.ymm	failed	no	checker: error[S0023 cannot-infer-type]: the key and value types of `{}` cannot be inferred
 book/ch10/bit1.ymm	strict	yes	
-book/ch10/bit2.ymm	strict	no	compound assignment on an object at 16:6
-book/ch10/bitassign.ymm	strict	no	magic method __and_equals__ at 5:7
+book/ch10/bit2.ymm	strict	yes	
+book/ch10/bitassign.ymm	strict	yes	
 book/ch10/bound1.ymm	failed	no	checker: error[S0027 no-signature]: the reflection value '__plus__' has no static type (its length or its value types depend on run-time values)
 book/ch10/bound2.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: a call through a function value takes plain positional arguments (the original catches an error and prints it)
 book/ch10/call1.ymm	strict	yes	
 book/ch10/clone1.ymm	strict	no	`is` on this type at 39:27
 book/ch10/clone2.ymm	strict	yes	
 book/ch10/cmp1.ymm	strict	yes	
-book/ch10/cmp2.ymm	strict	no	comparison derived from another method (__less__) at 13:14
-book/ch10/cmp3.ymm	strict	no	comparison of these types at 13:14
+book/ch10/cmp2.ymm	strict	yes	
+book/ch10/cmp3.ymm	strict	yes	
 book/ch10/cmp4.ymm	strict	yes	
 book/ch10/cmp5.ymm	strict	yes	
 book/ch10/cmp6.ymm	strict	yes	
@@ -2602,7 +2602,7 @@ book/ch10/comp8.ymm	strict	yes
 book/ch10/comp9.ymm	dynamic-by-purpose	no	the program uses an operator on the wrong types: '+' does not work on P and int (the original catches an error and prints it)
 book/ch10/cont1.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of 'length' takes (Bag) (the original catches an error and prints it)
 book/ch10/cont2.ymm	strict	no	operator method outside the file at 39:16
-book/ch10/cont3.ymm	strict	no	magic method __missing__ at 4:7
+book/ch10/cont3.ymm	strict	yes	
 book/ch10/conv1.ymm	strict	no	magic method __to_list__ at 8:7
 book/ch10/conv2.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'vector' is not defined (the original ends with E0017 TypeError) [after a missing annotation the checker also reports it]
 book/ch10/conv3.ymm	failed	no	checker: error[S0028 overload-resolution]: no signature of 'range' takes (Span)
@@ -2616,7 +2616,7 @@ book/ch10/copy5.ymm	strict	no	__copy__ outside the matched shapes: __copy__ that
 book/ch10/deep1.ymm	strict	yes	
 book/ch10/deep2.ymm	strict	yes	
 book/ch10/del1.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete p' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
-book/ch10/del2.ymm	strict	no	delete of this target at 8:10
+book/ch10/del2.ymm	strict	yes	
 book/ch10/disp3.ymm	strict	yes	
 book/ch10/disp4.ymm	strict	no	__display__ / __to_string__ that does not return a string at 4:7
 book/ch10/display1.ymm	strict	yes	
@@ -2655,7 +2655,7 @@ book/ch10/inc5.ymm	strict	yes
 book/ch10/inc6.ymm	strict	yes	
 book/ch10/inc7.ymm	strict	yes	
 book/ch10/info1.ymm	failed	no	checker: error[S0027 no-signature]: the reflection value '__var_pairs__' has no static type (its length or its value types depend on run-time values)
-book/ch10/inh1.ymm	strict	no	comparison derived from another method (__less__) at 37:28
+book/ch10/inh1.ymm	strict	no	variable type list[Circle | Square] at 38:4
 book/ch10/insp1.ymm	strict	no	tuple literal of type tuple[Card, Card] at 17:12
 book/ch10/insp2.ymm	strict	no	__display__ / __to_string__ that does not return a string at 10:7
 book/ch10/isop.ymm	strict	yes	
@@ -3568,7 +3568,7 @@ book/ch14/perf5.ymm	skip	no	output of the original differs between two runs (tim
 book/ch14/prec.ymm	strict	yes	
 book/ch14/prec2.ymm	strict	yes	
 book/ch14/prec3.ymm	strict	yes	
-book/ch14/prec4.ymm	strict	no	compound assignment operator at 14:8
+book/ch14/prec4.ymm	strict	yes	
 book/ch14/prec5.ymm	strict	yes	
 book/ch14/prec6.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (A range after 'is in' needs parentheses: write 'x is in (a..b)', since '..' bind)
 book/ch14/proj/m1.ymm	strict	yes	
@@ -3650,7 +3650,7 @@ book/ch15/call.ymm	strict	yes
 book/ch15/cls.ymm	strict	yes	
 book/ch15/coll.ymm	strict	yes	
 book/ch15/defaults.ymm	strict	yes	
-book/ch15/deflt.ymm	strict	no	a default return value that is not a literal of the result type at 1:14
+book/ch15/deflt.ymm	strict	yes	
 book/ch15/edit/price.ymm	strict	yes	
 book/ch15/edit/sumsq.ymm	strict	yes	
 book/ch15/edit/typed_fn.ymm	strict	yes	
@@ -3735,7 +3735,7 @@ book/ch15/p7/d/c02.ymm	strict	yes
 book/ch15/p7/d/c03.ymm	strict	yes	
 book/ch15/p7/d/c04.ymm	strict	no	variable type dict[str, tuple[int, int] | list[int]] at 5:5
 book/ch15/p7/d/c05.ymm	strict	yes	
-book/ch15/p7/d/c06.ymm	strict	no	list method sort on a list of objects at 12:7
+book/ch15/p7/d/c06.ymm	strict	yes	
 book/ch15/p7/d/c07.ymm	strict	yes	
 book/ch15/p7/d/c08.ymm	strict	yes	
 book/ch15/p7/d/c09.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot call 'w': argument 1 ('x') is float but the parameter is int | str
@@ -3865,7 +3865,7 @@ example programs/string_methods_query.ymm	strict	yes
 example programs/switch_and_skip.ymm	strict	yes	
 example programs/text_table_formatter.ymm	failed	no	checker: error[S0022 operator-type]: '+' does not work on list[list[str]] and list[list[int | float | str]]
 example programs/time_module.ymm	strict	yes	
-example programs/tuples_and_sets.ymm	strict	no	variable type dict[tuple[int, int], str] at 18:4
+example programs/tuples_and_sets.ymm	strict	no	set method add at 39:5
 example programs/variables_locks_const.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to 'x': found str, expected int (the original catches an error and prints it)
 example programs/word_frequency.ymm	strict	yes	
 example programs/wordle.ymm	failed	no	checker: error[S0023 cannot-infer-type]: list() creates an empty list whose element type cannot be inferred

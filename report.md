@@ -2037,3 +2037,10 @@ Branch `strict/longtail6` from `strict/longtail5`; notes in `docs/longtail.md` (
 - Fixed: `[f] === [f]` on function values (C++ error), `-> int(5)` (TypeError), `t.trim().title()` (edited a copy), two same-signature methods (C++ error, now refused); `get_default` and `merge_with` are marked mutating in the signatures.
 - Sanitizer link errors (`h12_*`, `h13_*`): not reproducible with a fresh library (stale `libylang_core.so`). `ch01/p5/l3` (100,003 prints in one function): compile time quadratic in the per-statement print buffers; left.
 - Strict examples: strict 2,463, native 2,259 -> 2,288 (29 rows). Not done: `class[T]` (3), references (~25), `reserve` (3).
+
+## Long tail 7 (D129)
+
+Branch `strict/longtail7` from `feature-transpiler`; notes in `docs/longtail.md` ("Long tail 7"), the 175-row classification in `docs/native-gap.md` (a 153, b 13, c 9).
+
+- Native now takes: bit compound assignment on objects, `__missing__` / `__and_equals__` as plain names, `delete self.d[k]`, `skip` in dict loops, `exit(sum)`, references to elements of const lists and to element references, comparisons derived from `__less__` / `__greater__`, `sort` / `max` / `min` of objects by `__less__`, `__to_bool__` with other result types, `&=` / `|=` on bool, `int(-1)` default return, `{,}`, tuple dict keys / set elements. One checker change: `a < b` with only `__greater__` records its resolution.
+- Strict examples: strict 2,463, native 2,288 -> 2,306 (18 rows), 0 verification failures. Open: 135 (a), 9 (c); `class[T]` and most references not started.
