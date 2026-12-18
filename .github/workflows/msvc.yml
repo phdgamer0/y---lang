@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   msvc:
-    # Visual Studio's cl.exe. The native backends emit standard C++17 that cl compiles (msvc-native below samples it).
+    # Visual Studio's cl.exe. The native backends emit standard C++17 that cl compiles (msvc-native below samples it); this job runs the VM suite.
     name: ymm on windows-msvc
     runs-on: windows-latest
     timeout-minutes: 90
@@ -41,9 +41,12 @@ jobs:
           grep -q '^42' out.txt
           ./build/release/ymm.exe -c smoke.ymm && ./build/release/ymm.exe smoke.ymc | grep -q '^42'
           ./build/release/ymm.exe -c -h smoke.ymm && ./build/release/ymm.exe smoke.yb | grep -q '^42'
-      - name: Regression tests (VM, source, .ymc, .yb and the native backends through cl)
+      - name: Regression tests (VM only, source, .ymc and .yb)
         env:
           YMM_CHECK_TIMEOUT: 60
+          # the native suites (tests/transpile, tests/strict/native, scripts/transpile_check.py) are POSIX-only harnesses (bash paths, os.getuid, g++); the native backends are covered by the msvc-native job
+          YMM_NO_TRANSPILE: 1
+          STRICT_NATIVE: 0
           # these need POSIX file permissions (chmod 640 reads back as 640), `ln -s` through the shell, or "/usr/lib" being an absolute path
           YMM_TEST_SKIP: filestream_flags filestream_handle ok_filestream_types ok_filestream_proto filestream_path
         run: bash tests/run.sh build/release/ymm
