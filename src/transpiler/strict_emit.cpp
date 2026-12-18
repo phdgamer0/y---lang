@@ -8063,6 +8063,7 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 			// LT2: an int in a list of floats (and every other pair of different kinds) is never found: the VM tests the kind as well as the value
 			return Em{seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string c) { return "((void)(" + a + "), (void)(" + c + "), " + (neg ? "true" : "false") + ")"; }), K::B};
 		}
+		else if (R.k == K::LO && L.k == K::O && L.ty && R.ty && cppT(L.ty) == cppT(R.ty->args[0])) fn = "ys::list_has_o"; // 8H
 		else if (L.k == K::O && (R.k == K::LI || R.k == K::LF || R.k == K::LB || R.k == K::S)) // LT7: an object (its __missing__ is a plain name) is never in a list of numbers or a string (probed)
 			return Em{seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string c) { return "((void)(" + a + "), (void)(" + c + "), " + (neg ? "true" : "false") + ")"; }), K::B};
 		else unsup("`is in` on these types", line, col);
@@ -10666,6 +10667,11 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			if (i.k != K::I || i.big) unsup("pop index", m->line, m->col);
 			return Em{"ys::list_pop_at_o(" + recv.c + ", " + i.c + ", " + where + ")", K::O, false, et};
 		}
+		if ((mn == "index" || mn == "count") && m->args.size() == 1) { // 8H: the first object equal to the argument (the class's own equality), evaluated left to right
+			Em x = ex(m->args[0]);
+			if (x.k != K::O || !x.ty || cppT(x.ty) != cppT(et)) unsup("list method " + mn + " with this argument", m->line, m->col);
+			return Em{"ys::list_" + mn + "_o(" + recv.c + ", " + x.c + ")", K::I};
+		}
 		if (mn == "copy" && m->args.empty()) return Em{cppT(recv.ty) + "(" + recv.c + ")", K::LO, false, recv.ty};
 		if (mn == "map" && m->args.size() == 1) { // the function runs on each object, in order; the objects are shared, not boxed
 			Em f = ex(m->args[0]);
@@ -10824,11 +10830,17 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		return fromV(call, m->sty, m->line, m->col);
 	}
 	if (!(recv.k == K::S || isList(recv.k) || recv.k == K::G)) unsup("method on this type", m->line, m->col);
-	if (m->object->type == ExprType::INDEX && recv.k == K::S && static_cast<IndexExpr *>(m->object)->base->sty && kindOf(static_cast<IndexExpr *>(m->object)->base->sty) == K::D) unsup("string method on a dict value (the VM changes the stored string in place; S15 n16)", m->line, m->col);
+	bool dictStr = false; // 8H: `d["k"].upper()` edits the stored string; dat() of a plain (non-const) dict variable is the string itself
+	if (m->object->type == ExprType::INDEX && recv.k == K::S && static_cast<IndexExpr *>(m->object)->base->sty && kindOf(static_cast<IndexExpr *>(m->object)->base->sty) == K::D) {
+		Expr *db = static_cast<IndexExpr *>(m->object)->base;
+		VarInfo *dv = db->type == ExprType::VAR ? find(static_cast<VarExpr *>(db)->name) : nullptr;
+		if (!dv || dv->k != K::D || dv->global || dv->boxed || dv->isAlias || dv->eref || constNames.count(static_cast<VarExpr *>(db)->name) || m->object->sty->k != TK::Str) unsup("string method on a dict value (the VM changes the stored string in place; S15 n16)", m->line, m->col);
+		dictStr = true;
+	}
 	if (m->object->type == ExprType::GET && recv.k == K::S && !(m->sty && (m->sty->k == TK::List || m->sty->k == TK::Int || m->sty->k == TK::Bool) && m->method != "reserve" && m->method != "resize" && m->method != "append" && m->method != "sort" && m->method != "reverse")) unsup("string method on a field (the VM does not change a field string in place consistently)", m->line, m->col);
 	if ((m->object->type == ExprType::CALL || m->object->type == ExprType::METHOD_CALL) && m->object->res && (m->object->res->kind == Resolved::Method || m->object->res->kind == Resolved::UserFunction || m->object->res->kind == Resolved::ImportedFunction || m->object->res->kind == Resolved::SuperCall) && (recv.k == K::S || (m->res->sig.size() && m->res->sig[0] == '!')))
 		unsup("in-place method on the result of a user call (the VM returns the very object)", m->line, m->col);
-	bool lvalue = isPlace(m->object);
+	bool lvalue = isPlace(m->object) || dictStr;
 	bool disc = m == discardExpr;
 	if (recv.k == K::S && !lvalue && m->object->type == ExprType::METHOD_CALL) { // `t.trim().title()`: the VM's string method returns the receiver itself, so the next method edits `t` too
 		auto *in = static_cast<MethodCallExpr *>(m->object);

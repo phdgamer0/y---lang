@@ -1623,6 +1623,9 @@ template <class T> inline bool feq(const T &a, const T &b) { return a == b; }
 inline bool feq(const Error &a, const Error &b) { return a.type() == b.type() && a.message() == b.message() && a.code() == b.code() && a.line() == b.line() && a.col() == b.col(); }
 template <class T> inline bool feq(const op<T> &a, const op<T> &b) { return oeq(a, b); }
 inline bool feq(const Bytes &a, const Bytes &b) { return vm_streq(a.v, b.v); }
+template <class T> inline i64 list_index_o(const std::vector<T> &v, const T &x) { for (size_t i = 0; i < v.size(); i++) if (oeq(v[i], x)) return (i64)i; return -1; } // 8H: xs.index(o) of a list of objects: the first equal one, -1 when none
+template <class T> inline bool list_has_o(const T &x, const std::vector<T> &v) { return list_index_o(v, x) >= 0; }
+template <class T> inline i64 list_count_o(const std::vector<T> &v, const T &x) { i64 n = 0; for (auto &e : v) if (oeq(e, x)) n++; return n; }
 inline bool feq(const V &a, const V &b) { return vm_streq(a, b); } // a tuple of any length held in a field
 template <class T> inline std::enable_if_t<std::is_base_of<Obj, T>::value, bool> feq(const std::vector<op<T>> &a, const std::vector<op<T>> &b) {
 	if (a.size() != b.size()) return false;
