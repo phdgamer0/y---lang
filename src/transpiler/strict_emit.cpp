@@ -6642,7 +6642,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			r.big = false;
 			return r;
 		}
-			if (g->object->type == ExprType::VAR && g->object->sty && g->object->sty->k == TK::ClassObj && enumMembers.count(static_cast<VarExpr *>(g->object)->name)) {
+			if (g->name != "__mro__" && g->name != "__parents__" && g->object->type == ExprType::VAR && g->object->sty && g->object->sty->k == TK::ClassObj && enumMembers.count(static_cast<VarExpr *>(g->object)->name)) {
 				for (auto &m : enumMembers[static_cast<VarExpr *>(g->object)->name])
 					if (m.first == g->name) return m.second.isStr ? Em{strLit(m.second.s), K::S} : Em{intLit(m.second.i), K::I};
 				unsup("enum member " + g->name, e->line, e->col);
@@ -6689,6 +6689,13 @@ Em Emitter::ex0(Expr *e, bool discard) {
 					CInfo &ci = classes[cn];
 					if (g->name == "__parents__") { if (ci.decl) { names = ci.decl->parents; known = true; } }
 					else { known = true; for (CInfo *x : ci.mro) { if (!x->errRoot.empty()) known = false; names.push_back(x->name); } }
+				} else if (!cn.empty() && enumDecls.count(cn)) { // an enum class: its chain of enums, then Enum
+					known = true;
+					if (g->name == "__parents__") names = enumDecls[cn]->parents;
+					else {
+						for (std::string x = cn; enumDecls.count(x); x = enumDecls[x]->parents[0]) names.push_back(x);
+						names.push_back("Enum");
+					}
 				} else if (!cn.empty() && !enumMembers.count(cn) && findErrorType(cn)) {
 					known = true;
 					if (g->name == "__parents__") { if (*findErrorType(cn)->parent) names.push_back(findErrorType(cn)->parent); }
