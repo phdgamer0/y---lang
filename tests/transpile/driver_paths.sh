@@ -29,11 +29,11 @@ line.ymm' 'sp ace $x.ymm'; do
 	printf 'define class Body: {\n   #public:\n      define function bytes(): { return [5, 7] }\n      define function read_bytes(): { return [1] }\n   #protected:\n   #private:\n}\ndefine function main(): { let b = Body()\n println(b.bytes()[0] + b.read_bytes()[0]) }\n' > mb.ymm
 	"$ymm" -t mb.ymm >/dev/null 2>&1
 	check "[$n] .bytes() method" "$(./mb 2>&1)" "6"
-	# a strict program the strict native backend refuses: its reason is reported once, at its own position, not once per fixed-width type mention
-	printf '#mode=strict\ndefine class K: {\n   #public:\n      define function __to_int__() -> int: { return 1 }\n   #private:\n   #protected:\n}\ndefine function main() -> None: {\n   let a: uint8 = 1\n   let b: uint16 = 2\n   println(uint16(a) + b, int(K()))\n}\n' > sr.ymm
+	# a strict program the strict native backend refuses (reserve: the VM's result depends on vector capacity, refused by nature): its reason is reported once, at its own position, not once per fixed-width type mention
+	printf '#mode=strict\ndefine function main() -> None: {\n   let a: uint8 = 1\n   let b: uint16 = 2\n   let xs : list[int] = [1]\n   xs.reserve(10)\n   println(uint16(a) + b, length(xs))\n}\n' > sr.ymm
 	msg=$("$ymm" -t sr.ymm 2>&1)
 	check "[$n] strict refusal once" "$(echo "$msg" | grep -c '^error\[unsupported\]')" "1"
-	case "$msg" in *"strict native backend refuses it: magic method __to_int__"*) ;; *) echo "FAIL [$n] strict refusal text: $msg"; fail=1;; esac
+	case "$msg" in *"strict native backend refuses it: resize / reserve"*) ;; *) echo "FAIL [$n] strict refusal text: $msg"; fail=1;; esac
 	case "$msg" in *"old backend has no"*) echo "FAIL [$n] strict refusal mentions the old backend: $msg"; fail=1;; esac
 	# read-only source directory: a clear error, not an internal one
 	mkdir ro; echo 'define function main(): { println("hi") }' > ro/p.ymm; chmod a-w ro
