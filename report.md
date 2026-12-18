@@ -2117,3 +2117,9 @@ Branch `strict/lt8k` from `feature-transpiler`; notes in `docs/longtail.md` ("Lo
 - VM: the names of an imported file's namespace (`keys()`, `values()`, `items()`, printing, iteration) are in definition order, not the `unordered_map` order (platform dependent). The only book output that changes is `ch13` `geometry.keys()`: `["Math", "SIDES", "counter", "area", "Point", "circle_area"]` becomes `["Math", "SIDES", "counter", "area", "circle_area", "Point"]` (BOOK.md and docs/book/s13_3.html).
 - Native: module `keys()`, `typeof(ns)`; unions with object members (lists of them, printing, `sort()`, truthiness, `and`/`or`, `===`); a destructor that stores `self` (the object lives on); a destructor on an `Error` subclass.
 - Strict examples: native 2,393 -> 2,400 of 2,452 (7 rows: `import_file`, `j1`, `text3`, `inh1`, `logic6`, `dtor7`, `b64`). Left, with reasons: `refl9` (the target of `self.__super__.hi()` depends on the run-time class), `ovl2` (a member of an `object()` has no static type).
+
+## Rulings 5 (D142)
+
+* `__var_reverse_pairs__` keeps the last field name for equal values (VM).
+* `Cls.method()` of an instance method (body names `self`) raises TypeError in the VM; strict checker: `S0039 instance-method-on-class`. Class-level methods (using `obj` only) still run on the class.
+* Native library ABI stamp (`ylang_abi_stamp`, `include/ylang/abi.hpp`, `docs/library-abi.md`): ymm refuses a library built against other headers with an ImportError naming it. `liby-raylib.so` rebuilt (old one kept as `.bak-20261219`).
