@@ -1,0 +1,12 @@
+#mode=strict
+define function main() -> None: {
+   let const l : list[int] = [1, 2, 3]
+   let r : int = @l[1]
+   println(r, l)
+   let const f : list[float] = [1.5, 2.5]
+   let g : float = @f[0]
+   println(g + 1.0)
+   try: { r = 5 } catch ConstError as e do: { println(e.message) }
+   println(l)
+   let h : int = @l[7]
+}

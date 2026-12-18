@@ -4446,6 +4446,18 @@ public:
 		if (!lv->gcnt.empty() && constNames.count(ln)) unsup("reference into a const list that the function changes (a write raises ConstError)", l->line, l->col);
 		if (!lv->gcnt.empty()) { elemERef(l, ix, lv, out); return; }
 		K ek = gElem ? kindOf(lv->ty->args[0]) : elemOf(lv->k);
+		if (!gElem && constNames.count(ln) && !constNames.count(l->name) && kindOf(l->sty) == ek && !bigT(l->sty) && !(l->sty && l->sty->k == TK::Union)) { // LT7: `@l[i]` of a `let const` list: the list never changes, so the reference is a const copy of the element; a write raises ConstError
+			auto bi = binds.find(ln);
+			if (anyLambda || bi == binds.end() || bi->second.n != 1 || bi->second.odd || !bi->second.isConst || ln == l->name || !constRefUsesOk(l->name, ek)) unsup("reference to or of a const variable", l->line, l->col);
+			Em idx = ex(ix->index);
+			if (idx.k != K::I || idx.big) unsup("reference index of this type", l->line, l->col);
+			redeclNames.insert(ln); redeclNames.insert(l->name);
+			finishLet(l->name, ek, l->spec == nullptr, "(" + cppK(ek, l->sty) + ")" + lv->cpp + "[ys::at_idx(" + idx.c + ", " + lv->cpp + ".size(), " + loc(ix) + ")]", l->line, l->col, out, false, false, l->sty);
+			VarInfo *nv = find(l->name);
+			nv->constRef = true;
+			nv->aliasOk = false;
+			return;
+		}
 		if (kindOf(l->sty) != ek || (gElem && cppT(l->sty) != cppT(lv->ty->args[0])) || (l->sty && l->sty->k == TK::Union) || constNames.count(ln) || constNames.count(l->name)) unsup("reference of this type", l->line, l->col);
 		bool bad = false;
 		std::set<Expr *> okUse;

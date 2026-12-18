@@ -1,0 +1,23 @@
+warning[W0001 unused-variable]: 'h' is never read
+  --> ref_const_list_elem.Y:11:8
+   |
+11 |    let h : int = @l[7]
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_h`
+11 ~    let _h : int = @l[7]
+
+warning: ref_const_list_elem.Y (1 warning)
+2 [1, 2, 3]
+2.5
+Cannot assign to const reference
+[1, 2, 3]
+error[E0031 IndexError]: List index out of range
+  --> ref_const_list_elem.Y:11:18  in main()
+   |
+11 |    let h : int = @l[7]
+   |                  ^
+   = note: IndexError (code -3080000): an index is out of range
+
+Program crashed: error code -3080000, process exit status 1
+rc=1
