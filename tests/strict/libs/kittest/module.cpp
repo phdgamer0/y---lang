@@ -1,0 +1,82 @@
+// test library for ymmlib.hpp: plain functions, a value, a resource class, an object made by a function
+#include "ymmlib.hpp"
+using namespace ymmlib;
+static int live = 0;
+struct Buf {
+	std::vector<double> data;
+};
+extern "C" void YlangLoadModule(std::shared_ptr<Env> env, const std::vector<std::string> &symbols) {
+	Module m(env, symbols, "KitTest", "Test library of the y-- library kit.");
+	m.fn("Add", {{"a", "int"}, {"b", "int"}}, "int", "Sum of two ints.", [](Args &a) { return Value::Int(a.i(0) + a.i(1)); });
+	m.fn("Scale", {{"x", "float"}, {"k?", "float"}}, "float", "x times k (k defaults to 2).", [](Args &a) { return Value::Float(a.f(0) * (a.has(1) ? a.f(1) : 2.0)); });
+	m.fn("Total", {{"xs", "list[num]"}}, "float", "Sum of a list of numbers.", [](Args &a) {
+		double s = 0;
+		for (const auto &e : static_cast<ListObject *>(a.v(0).ref.get())->elements)
+			s += e.type == ValueType::INT ? (double)e.asInt() : e.asFloat();
+		return Value::Float(s);
+	});
+	m.fn("Show", {{"x", "int | str"}}, "str", "Text of an int or a string.", [](Args &a) { return Value::String(a.v(0).type == ValueType::INT ? std::to_string(a.i(0)) : a.s(0)); });
+	m.fn("Live", {}, "int", "Number of buffers not yet released.", [](Args &) { return Value::Int(live); });
+	m.value("ANSWER", Value::Int(42), "int", "A constant.");
+
+	Class &B = m.cls("Buffer", "A block of samples owned by the library.");
+	B.resource([](void *p) { delete static_cast<Buf *>(p); --live; });
+	B.ctor({{"n", "int"}}, "A buffer of n zero samples.", [](Args &a) -> void * {
+		if (a.i(0) < 0) throw ValueError("KitTest.Buffer: n must not be negative", a.line, a.col);
+		++live;
+		return new Buf{std::vector<double>((size_t)a.i(0), 0.0)};
+	});
+	B.method("size", {}, "int", "Number of samples.", [](Args &a) { return Value::Int((long long)a.handle<Buf>()->data.size()); });
+	B.method("set", {{"i", "int"}, {"x", "float"}}, "None", "Write sample i.", [](Args &a) {
+		auto *b = a.handle<Buf>();
+		if (a.i(0) < 0 || (size_t)a.i(0) >= b->data.size()) throw IndexError("KitTest.Buffer.set: index " + std::to_string(a.i(0)) + " out of range", a.line, a.col);
+		b->data[(size_t)a.i(0)] = a.f(1);
+		return Value::None();
+	});
+	B.method("get", {{"i", "int"}}, "float", "Read sample i.", [](Args &a) {
+		auto *b = a.handle<Buf>();
+		if (a.i(0) < 0 || (size_t)a.i(0) >= b->data.size()) throw IndexError("KitTest.Buffer.get: index " + std::to_string(a.i(0)) + " out of range", a.line, a.col);
+		return Value::Float(b->data[(size_t)a.i(0)]);
+	});
+	Class *bp = &B;
+	B.method("mix", {{"other", "Buffer"}}, "float", "Sum of the first samples of both buffers.", [bp](Args &a) {
+		return Value::Float(a.handle<Buf>()->data.at(0) + a.handle<Buf>(0, *bp)->data.at(0));
+	});
+	m.fn("Ramp", {{"n", "int"}}, "Buffer", "A new buffer holding 0, 1, 2, ...", [bp](Args &a) {
+		auto *b = new Buf;
+		for (long long i = 0; i < a.i(0); i++) b->data.push_back((double)i);
+		++live;
+		return bp->make(b);
+	});
+	Caller call = m.caller();
+	m.fn("Apply", {{"f", "function"}, {"x", "any"}, {"times?", "int"}}, "any", "f applied to x, times times (default 1).", [call](Args &a) {
+		Value v = a.v(1);
+		for (long long i = 0, n = a.has(2) ? a.i(2) : 1; i < n; i++)
+			v = call(a.v(0), {v}, a.line, a.col);
+		return v;
+	});
+	m.fn("Fold", {{"f", "function"}, {"xs", "list"}, {"start", "any"}}, "any", "f(f(start, xs[0]), xs[1]) ...", [call](Args &a) {
+		Value acc = a.v(2);
+		for (const auto &e : static_cast<ListObject *>(a.v(1).ref.get())->elements)
+			acc = call(a.v(0), {acc, e}, a.line, a.col);
+		return acc;
+	});
+	// enums, static functions, class constants
+	m.enumeration("Shade", "Test enum.", {{"DARK", 0}, {"MID", 5}, {"LIGHT", 6}});
+	m.fn("ShadeName", {{"s", "Shade"}}, "str", "The name of a shade.", [](Args &a) { return Value::String(a.i(0) == 0 ? "dark" : a.i(0) == 5 ? "mid" : "light"); });
+	Class &P = m.cls("Pt", "A point made by a static function.");
+	P.staticFn("origin", {}, "Pt", "The origin.", [&P](Args &) {
+		Value v = P.make(nullptr);
+		static_cast<InstanceObject *>(v.ref.get())->fields["x"] = Value::Int(0);
+		return v;
+	});
+	P.staticFn("at", {{"x", "int"}}, "Pt", "A point at x.", [&P](Args &a) {
+		Value v = P.make(nullptr);
+		static_cast<InstanceObject *>(v.ref.get())->fields["x"] = Value::Int(a.i(0));
+		return v;
+	});
+	P.constant("LIMIT", Value::Int(99), "int", "A constant.");
+	m.enumeration("Opt", "Flags.", {{"A", 1}, {"B", 2}, {"C", 4}});
+	m.fn("Combine", {{"base", "int"}, {"*flags", "Opt | list | int"}}, "int", "base ORed with every flag given.", [](Args &a) { return Value::Int(a.i(0) | a.flags(1)); });
+	m.finish();
+}

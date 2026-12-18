@@ -1,0 +1,17 @@
+#mode=strict
+~ library tests: what the checker refuses with the signatures of KitTest
+import Buffer, Add, Shade from KitTest
+import KitTest
+
+define function take(b: Buffer) -> int: { return b.size() }
+
+define function main() -> None: {
+   let a: int = KitTest.Add(1, "x")
+   let b: KitTest.Buffer = KitTest.Buffer("n")
+   let c: int = b.get(0)
+   b.nothing()
+   let s: str = KitTest.Add(1, 2)
+   let const d := KitTest.Nope(1)
+   let e: KitTest.Missing = 1
+   println(take(5), take(b), Add(1, 2), Shade.DARK, a, c, s, d, e)
+}

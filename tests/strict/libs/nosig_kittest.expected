@@ -1,0 +1,9 @@
+error[S0027 no-signature]: the library 'KitTest' has no strict signatures
+ --> nosig_kittest.Y:3:8
+  |
+3 | import KitTest
+  |        ^^^^^^^ no signatures
+  = help: covered: Math, Random, Time, Os, System, Regex, FileStream, Vector, Events, Serial, and every library with a signature file (docs/libraries.md); the rest need a file without `#mode=strict`
+  = help: the library 'KitTest' (./liby-kittest.so) has no signature file: expected ./KitTest.json (written with YMM_LIB_DESCRIBE=<folder>) or a ylib.json with a `signatures` array next to it
+
+error: could not compile nosig_kittest.Y (1 error)

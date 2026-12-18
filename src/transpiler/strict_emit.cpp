@@ -61,6 +61,8 @@ const SType *classOfType(TypeP t) { // the class a value of type t holds: `C` or
 	return nullptr;
 }
 
+// a class of a library with a signature file (src/strict_libs.cpp): the VM's own instance, held as a ys::V and used through the VM (docs/libraries.md)
+static bool libClassType(TypeP t) { return t && t->k == TK::Class && t->name.find('.') != std::string::npos && strictOpaqueClass(t->name); }
 K kindOf(TypeP t);
 uint8_t fxK(TypeP t) { return t && t->k == TK::Fixed ? fwFromName(t->name) : (uint8_t)FW_NONE; }
 std::string fxCpp(uint8_t k) {
@@ -168,7 +170,7 @@ K kindOf(TypeP t) {
 	case TK::Bool: return K::B;
 	case TK::Str: return K::S;
 	case TK::None: return K::N;
-	case TK::Class: return t->name == "file" || t->name == "serial" ? K::RG : t->name == "object" || classOfType(t) ? K::O : builtinErrType(t->name) ? K::ER : K::X; // LT1: a built-in error held as a value (ys::Error) // S22: a FileStream handle is the VM's own FileObject held as a ys::V, like a range value
+	case TK::Class: return t->name == "file" || t->name == "serial" || libClassType(t) ? K::RG : t->name == "object" || classOfType(t) ? K::O : builtinErrType(t->name) ? K::ER : K::X; // LT1: a built-in error held as a value (ys::Error) // S22: a FileStream handle is the VM's own FileObject held as a ys::V, like a range value
 	case TK::Union: if (strictFloatBeforeInt() && hasMember(t, TK::Int) && hasMember(t, TK::Float)) return K::X; // the VM stores an int as a float there (written order, S17)
 		return classOfType(t) ? K::O : optInner(t) ? K::P : isNumUnion(t) ? K::NM : (isScalarUnion(t) || isClassUnion(t)) ? K::U : K::X;
 	case TK::Enum: { auto it = gEnumKind.find(t->name); return it == gEnumKind.end() ? K::X : it->second; }
@@ -2703,8 +2705,8 @@ public:
 		for (CInfo *ci : classOrder) cids += "inline const ys::ClassId ys_cid_" + ci->name + "{" + quote(ci->name) + ", [](const ys::Obj *o) { return dynamic_cast<const C_" + ci->name + " *>(o) != nullptr; }};\ninline const ys::ClassId *C_" + ci->name + "::ys_clsid() const { return &ys_cid_" + ci->name + "; }\n"; // LT8A
 		o << fwd << structs << cids << globals << "\n" << protos << gfnDefs << "\n" << classDefs << defs << "\n";
 		o << "static void y_top() {\n";
-		if (!dynGlobals.empty() || !objGlobals.empty() || !dtorClasses.empty()) {
-			o << "    struct _Free { ~_Free() {" << (dtorClasses.empty() ? "" : " ys::run_exit_destructors();");
+		if (!dynGlobals.empty() || !objGlobals.empty() || !dtorClasses.empty() || usesLibs) {
+			o << "    struct _Free { ~_Free() {" << (dtorClasses.empty() && !usesLibs ? "" : " ys::run_exit_destructors();");
 			for (auto &g : dynGlobals) o << " " << g << " = ys::mk(0);";
 			for (auto &g : objGlobals) o << " " << g << " = {};";
 			o << " } } _free;\n";
@@ -3441,6 +3443,12 @@ public:
 		for (FuncStmt *f : ci.methods) emitFunc(fns[f]);
 	}
 
+	bool usesLibs = false; // a library with a signature file is imported: its objects are the VM's, their __destruct__ runs through the VM
+	bool libImport(ImportStmt *im) {
+		if (!strictLibrary(im->libName)) return false;
+		usesLibs = true;
+		return true;
+	}
 	void topStmt(Stmt *s) {
 		switch (s->type) {
 		case StmtType::FUNC:
@@ -3451,7 +3459,7 @@ public:
 			auto *im = static_cast<ImportStmt *>(s);
 			static const std::set<std::string> ok = {"Math", "Random", "Time", "Os", "System", "Regex", "FileStream", "Vector", "Events", "Serial"};
 			if (modId.count(im->libName)) { top += "    " + fileImport(im, false) + "\n"; return; }
-			if (!ok.count(im->libName)) unsup("import of " + im->libName, s->line, s->col);
+			if (!ok.count(im->libName) && !libImport(im)) unsup("import of " + im->libName, s->line, s->col);
 			return;
 		}
 		case StmtType::LET: {
@@ -5735,7 +5743,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		case StmtType::IMPORT: {
 			auto *im = static_cast<ImportStmt *>(s);
 			if (modId.count(im->libName)) { out += I + fileImport(im, true) + "\n"; return; }
-			if (!std::set<std::string>{"Math", "Random", "Time", "Os", "System", "Regex", "FileStream", "Vector", "Events", "Serial"}.count(im->libName)) unsup("import of " + im->libName, s->line, s->col);
+			if (!std::set<std::string>{"Math", "Random", "Time", "Os", "System", "Regex", "FileStream", "Vector", "Events", "Serial"}.count(im->libName) && !libImport(im)) unsup("import of " + im->libName, s->line, s->col);
 			return;
 		}
 		case StmtType::FUNC:
@@ -6930,6 +6938,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 	}
 	// result of a boxed library call, by static type
 	Em fromV(const std::string &v, TypeP t, int line, int col) {
+		if (t && t->k == TK::Invalid) return Em{v, K::RG, false, nullptr}; // a library result declared `any`: the VM's value as it is (it can be shown or passed on; any other use is refused where it is used)
 		K k = kindOf(t);
 		Em r;
 		r.k = k;
@@ -11482,7 +11491,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			return fromV(call, m->sty, m->line, m->col);
 		}
 		if (mutating) unsup("in-place method on a number", m->line, m->col);
-		if (recv.k == K::RG && !(recv.ty && recv.ty->k == TK::Tuple) && !rangeKnown(m->object)) unsup("method of a range of unknown element type", m->line, m->col);
+		if (recv.k == K::RG && !(recv.ty && recv.ty->k == TK::Tuple) && !libClassType(recv.ty) && !rangeKnown(m->object)) unsup("method of a range of unknown element type", m->line, m->col);
 		std::string list;
 		for (size_t i = 0; i < m->args.size(); i++) list += (i ? ", " : "") + vOf(ex(m->args[i]), m->line, m->col);
 		std::string rv = tmp();

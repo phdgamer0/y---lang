@@ -1,0 +1,7 @@
+#mode=strict
+~ library tests: the library is installed without its description file
+import KitTest
+
+define function main() -> None: {
+   println(KitTest.Add(1, 2))
+}
