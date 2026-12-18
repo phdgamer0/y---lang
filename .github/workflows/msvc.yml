@@ -95,7 +95,7 @@ jobs:
           YMM_CRASH_TRACE: 1
         run: |
           mkdir -p crash && cd crash && cp ../tests/strict/native/lambda_assign.ymm .
-          ../build/release/ymm.exe --emit-cpp lambda_assign.ymm -o la.cpp 2>&1 | grep -vE '^ *([0-9]+ )?[|~=]|-->|^warning|^$' | head -60 || true
+          ../build/release/ymm.exe --emit-cpp lambda_assign.ymm -o la.cpp 2>&1 | grep -E 'EMITSTAGE|LOWER|Internal' | head -60 || true
           # which construct: reduced variants (.github/ci/msvc_bisect)
           # what this ymm.exe emits for lambda_assign (the Linux-emitted A_orig.cpp compiles with cl, this one did not)
           echo "---- MSVC-emitted la.cpp lines 20-45"; sed -n 20,45p la.cpp || true
