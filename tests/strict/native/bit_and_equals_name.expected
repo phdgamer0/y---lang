@@ -1,0 +1,22 @@
+warning[W0044 never-changed]: 'o' is never changed
+ --> bit_and_equals_name.Y:6:35
+  |
+6 |       define function __bit_and__(o: T) -> T: { return T(self.v && o.v) }
+  |                                   ^ only read
+  = help: write `const o` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const o`
+6 ~       define function __bit_and__(const o: T) -> T: { return T(self.v && o.v) }
+
+warning[W0044 never-changed]: 'b' is never changed
+  --> bit_and_equals_name.Y:12:8
+   |
+12 |    let b : T = T(3)
+   |        ^ only read
+   = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const b`
+12 ~    let const b : T = T(3)
+
+warning: bit_and_equals_name.Y (2 warnings)
+2
+Program finished successfully in X seconds with code 0
+rc=0

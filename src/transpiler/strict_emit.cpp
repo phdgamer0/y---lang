@@ -892,7 +892,7 @@ public:
 			"__bit_and__", "__bit_or__", "__bit_xor__", "__bit_shl__", "__bit_shr__", "__r_plus__", "__r_minus__", "__r_times__", "__r_divide__", "__r_int_divide__", "__r_modulo__", "__r_power__",
 			"__r_bit_and__", "__r_bit_or__", "__r_bit_xor__", "__r_bit_shl__", "__r_bit_shr__", "__less__", "__greater__", "__less_eq__", "__greater_eq__", "__negative__", "__invert__", "__at__",
 "__has__", "__lacks__", "__to_bool__", "__call__", "__equals__", "__differs__", "__identical__", "__distinct__", "__plus_eq__", "__minus_eq__", "__times_eq__", "__divide_eq__", "__int_divide_eq__", "__modulo_eq__", "__power_eq__", "__increment__", "__decrement__", "__traverse__", "__put__", "__clone__", "__inspect__", "__delete__", "__ref__", "__to_int__", "__to_float__", "__count__", "__advance__",
-			"__xor__", "__nxor__", "__nand__", "__nor__", "__r_xor__", "__r_nxor__", "__r_nand__", "__r_nor__", "__positive__"};
+			"__and_equals__", "__or_equals__", "__xor_equals__", "__shl_equals__", "__shr_equals__", "__xor__", "__nxor__", "__nand__", "__nor__", "__r_xor__", "__r_nxor__", "__r_nand__", "__r_nor__", "__positive__"};
 		return ok.count(n) > 0;
 	}
 	FuncStmt *findDunder(const CInfo *c, const std::string &n) {
@@ -5407,13 +5407,14 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			case TokenType::FLOOR_DIV_EQ: nm = "__int_divide_eq__"; break;
 			case TokenType::MOD_EQ: nm = "__modulo_eq__"; break;
 			case TokenType::POW_EQ: nm = "__power_eq__"; break;
+			case TokenType::BITWISE_AND_EQ: case TokenType::BITWISE_OR_EQ: case TokenType::BITWISE_XOR_EQ: case TokenType::BITWISE_SHL_EQ: case TokenType::BITWISE_SHR_EQ: nm = ""; break; // the VM never calls an in-place hook for these (`__and_equals__` is a plain name): `a &&= b` is `a = a && b`
 			default: break;
 			}
 			if (!nm) unsup("compound assignment on an object", a->line, a->col);
-			FnInfo *fi = dunderOn(tg->sty, nm);
+			FnInfo *fi = *nm ? dunderOn(tg->sty, nm) : nullptr;
 			if (!fi) {
 				// LT1: no in-place method: `b += k` is `b = b + k` (the VM rebinds the variable to what __plus__ returns, probed)
-				const char *bn = a->op == TokenType::PLUS_EQ ? "__plus__" : a->op == TokenType::MINUS_EQ ? "__minus__" : a->op == TokenType::STAR_EQ ? "__times__" : a->op == TokenType::DIV_EQ ? "__divide__" : a->op == TokenType::FLOOR_DIV_EQ ? "__int_divide__" : a->op == TokenType::MOD_EQ ? "__modulo__" : "__power__";
+				const char *bn = a->op == TokenType::PLUS_EQ ? "__plus__" : a->op == TokenType::MINUS_EQ ? "__minus__" : a->op == TokenType::STAR_EQ ? "__times__" : a->op == TokenType::DIV_EQ ? "__divide__" : a->op == TokenType::FLOOR_DIV_EQ ? "__int_divide__" : a->op == TokenType::MOD_EQ ? "__modulo__" : a->op == TokenType::POW_EQ ? "__power__" : a->op == TokenType::BITWISE_AND_EQ ? "__bit_and__" : a->op == TokenType::BITWISE_OR_EQ ? "__bit_or__" : a->op == TokenType::BITWISE_XOR_EQ ? "__bit_xor__" : a->op == TokenType::BITWISE_SHL_EQ ? "__bit_shl__" : "__bit_shr__";
 				FnInfo *bf = dunderOn(tg->sty, bn);
 				VarInfo *bv = tg->type == ExprType::VAR ? find(static_cast<VarExpr *>(tg)->name) : nullptr;
 				if (!bf || !bv || bv->boxed || bv->isAlias || bv->eref || bv->viaRef || bv->constRef || constNames.count(static_cast<VarExpr *>(tg)->name) || tg->sty->k != TK::Class || bf->ret != K::O || !bf->retTy || bf->retTy->k != TK::Class || bf->retTy->name != tg->sty->name || bf->wide)
