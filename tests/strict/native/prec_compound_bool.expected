@@ -1,0 +1,38 @@
+warning[W0044 never-changed]: 'a' is never changed
+ --> prec_compound_bool.Y:3:9
+  |
+3 |     let a : int = 2
+  |         ^ only read
+  = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const a`
+3 ~     let const a : int = 2
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> prec_compound_bool.Y:4:9
+  |
+4 |     let b : int = 3
+  |         ^ only read
+  = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const b`
+4 ~     let const b : int = 3
+
+warning[W0044 never-changed]: 'c' is never changed
+ --> prec_compound_bool.Y:5:9
+  |
+5 |     let c : int = 2
+  |         ^ only read
+  = help: a variable that is only read can be `let const c = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const c`
+5 ~     let const c : int = 2
+
+warning: prec_compound_bool.Y (3 warnings)
+18
+0.5
+-9 9
+true
+false
+true
+true true
+false
+Program finished successfully in X seconds with code 0
+rc=0

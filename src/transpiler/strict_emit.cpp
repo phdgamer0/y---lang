@@ -905,10 +905,13 @@ public:
 		if (!f->defaultRetArgs.empty()) {
 			Expr *a = f->defaultRetArgs[0];
 			std::string lit;
+			bool negLit = false;
+			if (a->type == ExprType::BINARY && static_cast<BinExpr *>(a)->unary && static_cast<BinExpr *>(a)->op == TokenType::MINUS && static_cast<BinExpr *>(a)->right->type == ExprType::NUMBER) { a = static_cast<BinExpr *>(a)->right; negLit = true; } // `int(-1)`
 			if (f->defaultRetArgs.size() == 1 && (fi.ret == K::I || fi.ret == K::F) && !bigT(fi.retTy) && a->type == ExprType::NUMBER) {
 				auto *n = static_cast<NumberExpr *>(a);
-				if (n->isFloat) { if (fi.ret == K::F) lit = floatLit(n->val); }
-				else if (n->raw.size() > 0 && n->raw.size() < 18 && n->raw.find_first_not_of("-0123456789") == std::string::npos) { long long v = std::stoll(n->raw); lit = fi.ret == K::F ? floatLit((double)v) : intLit(v); }
+				if (n->isFloat) { if (fi.ret == K::F) lit = floatLit(negLit ? -n->val : n->val); }
+				else if (n->raw.size() > 0 && n->raw.size() < 18 && n->raw.find_first_not_of("-0123456789") == std::string::npos) { long long v = std::stoll(n->raw); if (negLit) v = -v; lit = fi.ret == K::F ? floatLit((double)v) : intLit(v); }
+			} else if (negLit) { // a negated literal of another kind: refused below
 			} else if (f->defaultRetArgs.size() == 1 && fi.ret == K::S && a->type == ExprType::STRING) lit = strLit(static_cast<StringExpr *>(a)->val);
 			else if (f->defaultRetArgs.size() == 1 && fi.ret == K::B && a->type == ExprType::BOOL) lit = static_cast<BoolExpr *>(a)->value ? "true" : "false";
 			if (lit.empty()) unsup("a default return value that is not a literal of the result type", f->line, f->col);
@@ -5716,6 +5719,8 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		case TokenType::FLOOR_DIV_EQ: op = TokenType::FLOOR_DIV; break;
 		case TokenType::MOD_EQ: op = TokenType::MOD; break;
 		case TokenType::POW_EQ: op = TokenType::POW; break;
+		case TokenType::AND_EQ: op = TokenType::AND; break; // LT7: `ok &= v` is `ok and v` (the right side stays inside the short circuit)
+		case TokenType::OR_EQ: op = TokenType::OR; break;
 		case TokenType::BITWISE_AND_EQ: op = TokenType::BITWISE_AND; break;
 		case TokenType::BITWISE_OR_EQ: op = TokenType::BITWISE_OR; break;
 		case TokenType::BITWISE_XOR_EQ: op = TokenType::BITWISE_XOR; break;
@@ -5724,6 +5729,8 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		default: unsup("compound assignment operator", a->line, a->col);
 		}
 		Em rhs = ex(a->value);
+		if ((op == TokenType::AND || op == TokenType::OR) && cur2.k == K::B && rhs.k == K::B) return Em{"(" + cur2.c + (op == TokenType::AND ? " && " : " || ") + rhs.c + ")", K::B};
+		if (op == TokenType::AND || op == TokenType::OR) unsup("`and=` / `or=` on this type", a->line, a->col);
 		if (proofsOn && cur2.k == K::I && rhs.k == K::I && !cur2.big && !rhs.big && a->target->type == ExprType::VAR) { // 3b: proven not to overflow / non-negative operands
 			bool arith = op == TokenType::PLUS || op == TokenType::MINUS || op == TokenType::STAR;
 			bool divs = op == TokenType::MOD || op == TokenType::FLOOR_DIV;

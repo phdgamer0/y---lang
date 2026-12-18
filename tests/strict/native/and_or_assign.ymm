@@ -1,0 +1,24 @@
+#mode=strict
+let n : int = 0
+define function tick(v: bool) -> bool: {
+   n += 1
+   return v
+}
+define function stop(x: int) -> int(-1): {
+   if x > 0: { return x }
+}
+define function main() -> None: {
+   let ok : bool = true
+   ok &= false
+   println(ok)
+   ok |= true
+   println(ok)
+   let t : bool = false
+   t &= tick(true)
+   println(t, n)
+   t |= tick(true)
+   println(t, n)
+   t |= tick(false)
+   println(t, n)
+   println(stop(3), stop(0))
+}
