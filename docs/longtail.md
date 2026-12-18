@@ -867,3 +867,7 @@ Before the `always_inline` the same table showed fib (long) 1.56x, fib 1.47x, ne
 
 * cl has never compiled this output: expect a few new errors in the preview job (see msvc.yml: the log prints the first error of each failing program and a count per error code).
 * A very long expression is now a deeper lambda nesting; cl limits (C1061 blocks nested too deeply, 128) could show up on huge generated expressions. If so, split the expression into temporaries in the emitter.
+
+## MSVC lambda_assign
+
+`ymm --emit-cpp` on `tests/strict/native/lambda_assign.ymm` crashed (std::bad_alloc) only under MSVC. Root cause: the emitter's scope stack was a `std::vector<std::map<...>>`. `varAssignExpr` holds a `VarInfo *` from `find()` and then emits the assigned value; a lambda value pushes a scope. When the vector grew, MSVC copied the maps (its `std::map` move constructor is not `noexcept`, libstdc++'s is and keeps the nodes), so the held pointer dangled: the emitted target was empty and later reads gave a huge size. Fix: `scopes` is a `std::deque`, whose push/pop never move the other elements.

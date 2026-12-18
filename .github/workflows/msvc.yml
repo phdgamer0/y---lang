@@ -79,38 +79,27 @@ jobs:
         # Every 10th strict native test: emitted C++ compiled by cl (no link); the first compiler error of each
         # failure is printed, then a count of the most common error codes.
         run: |
-          mkdir -p nat && cd nat
+          cp -r tests/strict/native nat && cd nat # a copy: the import tests find their imported files next to them
           ok=0; bad=0
           for f in $(ls ../tests/strict/native/*.ymm | awk 'NR % 10 == 1'); do
-            n=$(basename $f .ymm); cp "$f" .
+            n=$(basename $f .ymm)
+            # a test whose .expected has no "Program finished" is an expected compile error: the emitter refusing it is the right result
+            grep -q "Program finished" "$n.expected" 2>/dev/null || continue
             # emit the C++ and compile it with cl alone (no link): the quick first pass, its error codes are counted below
             if ../build/release/ymm.exe --emit-cpp "$n.ymm" -o "$n.cpp" > "$n.log" 2>&1 && cl -nologo -std:c++17 -EHsc -bigobj -Zc:__cplusplus -utf-8 -W0 -c -FI../include/ylang/msvc_compat.hpp -I../include -I../include/ylang -I../src "$n.cpp" >> "$n.log" 2>&1; then ok=$((ok+1)); else bad=$((bad+1)); echo "== $n: $(grep -m1 -E 'error C[0-9]+|error:' "$n.log" | cut -c1-200)"; fi
           done
           echo "built $ok, failed $bad"
           cat *.log | grep -oE 'error C[0-9]+' | sort | uniq -c | sort -rn | head -20 || true  # no cl error at all is the goal, not a failure
-      - name: Crash trace of the emitter on lambda_assign
-        # ymm.exe crashes emitting tests/strict/native/lambda_assign.ymm under MSVC only (clean under valgrind on Linux)
-        if: always()
-        env:
-          YMM_CRASH_TRACE: 1
-        run: |
-          mkdir -p crash && cd crash && cp ../tests/strict/native/lambda_assign.ymm .
-          ../build/release/ymm.exe --emit-cpp lambda_assign.ymm -o la.cpp 2>&1 | grep -vE '^ *([0-9]+ )?[|~=]|-->|^warning|^$' | head -60 || true
-          # which construct: reduced variants (.github/ci/msvc_bisect)
-          # what this ymm.exe emits for lambda_assign (the Linux-emitted A_orig.cpp compiles with cl, this one did not)
-          echo "---- MSVC-emitted la.cpp lines 20-45"; sed -n 20,45p la.cpp || true
-          # cl on hand-edited copies of the emitted lambda_assign.cpp (.github/ci/msvc_bisect/*.cpp)
-          for v in ../.github/ci/msvc_bisect/*.cpp; do echo "$(basename $v): $(cl -nologo -std:c++17 -EHsc -bigobj -Zc:__cplusplus -utf-8 -W0 -c -FI../include/ylang/msvc_compat.hpp -I../include -I../include/ylang -I../src "$v" 2>&1 | grep -m2 -E 'error' | tr '\n' ' ')"; done || true
       - name: ymm -t with cl, linked against ylang_core, output compared to the VM's expected file
         if: always()
         # `ymm -t` builds through the CMake target transpiled_bin of this tree (cl, /FIylang/msvc_compat.hpp, /STACK) and the program
         # runs; its stdout must equal tests/strict/native/<n>.expected (CRLF ignored). Every 20th test of tests/strict/native.
         run: |
-          mkdir -p natrun && cd natrun
+          cp -r tests/strict/native natrun && cd natrun
           ok=0; bad=0
           for f in $(ls ../tests/strict/native/*.ymm | awk 'NR % 20 == 1'); do
             n=$(basename $f .ymm); [ -f "../tests/strict/native/$n.expected" ] || continue
-            cp "$f" .
+            grep -q "Program finished" "$n.expected" || continue # an expected-error test
             # .expected is the VM's stdout+stderr plus its "Program finished" and rc= lines: compare without those two
             # errors compare by their header line, like scripts/transpile_check.py: cut both at the first ` -->` source pointer
             # compile warnings come first in .expected (the VM compiles then runs); ymm -t prints them at build time: drop them

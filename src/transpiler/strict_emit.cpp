@@ -11,6 +11,7 @@
 #include "ylang/objects.hpp" // Value and EvaluateConstBinary: literal-only operations are folded by the VM compiler, which rounds signed zeros differently from run-time arithmetic
 #include <cmath>
 #include <cstring>
+#include <deque>
 #include <functional>
 #include <map>
 #include <set>
@@ -460,7 +461,8 @@ public:
 	std::string gfnDefs;
 	std::vector<std::string> dynGlobals; // global ys::IOwn variables: freed when y_top ends (the process may leave without running static destructors)
 	std::map<const FuncStmt *, FnInfo> fns;
-	std::vector<std::map<std::string, VarInfo>> scopes;
+	// a deque: pushing a scope while a VarInfo* is held (a lambda body inside an assignment) must not move the other scopes; MSVC copies the maps when a vector grows (its std::map move is not noexcept), which left the pointer dangling
+	std::deque<std::map<std::string, VarInfo>> scopes;
 	std::vector<std::string> blockNames; // for same-scope redeclaration detection
 	FnInfo *cur = nullptr;
 	int uniq = 0;
