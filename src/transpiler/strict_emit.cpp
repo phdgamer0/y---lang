@@ -4149,7 +4149,23 @@ public:
 		}
 		K k = kindOf(l->sty);
 		if (k == K::X || k == K::N) unsup("variable type " + (l->sty ? l->sty->str() : std::string("?")), l->line, l->col);
-		if (k == K::VC && (global || l->isConst)) unsup(global ? "vector in a global variable" : "const vector", l->line, l->col);
+		if (k == K::VC && (global || l->isConst)) {
+			bool safe = !global && cur && cur->f; // 8H: a const vector that the function only reads (the VM would raise ConstError on a change; the native vector has no const flag)
+			if (safe) {
+				auto rootIs = [&](Expr *e) { while (e && e->type == ExprType::INDEX) e = static_cast<IndexExpr *>(e)->base; return e && e->type == ExprType::VAR && static_cast<VarExpr *>(e)->name == l->name; };
+				visitStmts(cur->f->body, [&](Stmt *st) {
+					if (st->type == StmtType::ASSIGN && rootIs(static_cast<AssignStmt *>(st)->target)) safe = false;
+					else if (st->type == StmtType::DELETE || st->type == StmtType::MULTI_ASSIGN) safe = false;
+					else if (st->type == StmtType::FOR_EACH) for (auto *c : static_cast<ForEachStmt *>(st)->collections) if (rootIs(c)) for (bool r : static_cast<ForEachStmt *>(st)->isRef) if (r) safe = false;
+				}, [&](Expr *x) {
+					if (x->type == ExprType::METHOD_CALL && rootIs(static_cast<MethodCallExpr *>(x)->object)) { const std::string &mn = static_cast<MethodCallExpr *>(x)->method; if (mn == "vector_reversal" || mn == "expand" || mn == "shrink") safe = false; }
+					else if (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF && rootIs(static_cast<OwnershipExpr *>(x)->expr)) safe = false;
+					else if (x->type == ExprType::INC_DEC && rootIs(static_cast<IncDecExpr *>(x)->expr)) safe = false;
+					else if (x->type == ExprType::CALL && x->res && x->res->decl) { auto *c = static_cast<CallExpr *>(x); for (size_t i = 0; i < c->args.size() && i < c->res->decl->params.size(); i++) if (c->res->decl->params[i].mode == CopyMode::REF && rootIs(c->args[i])) safe = false; }
+				});
+			}
+			if (!safe) unsup(global ? "vector in a global variable" : "const vector", l->line, l->col);
+		}
 		if (k == K::VC && l->value && l->value->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(l->value)->mode == CopyMode::REF) unsup("reference to a vector", l->line, l->col);
 		if (l->value && l->value->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(l->value)->mode == CopyMode::REF) { // LT3: `let r := @t[i]` of a tuple that holds lists: the VM refuses (probed)
 			Expr *in = static_cast<OwnershipExpr *>(l->value)->expr;
