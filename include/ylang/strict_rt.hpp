@@ -1206,6 +1206,7 @@ bool vec_has(const V &x, const Vec &v); // `x is in v`
 // LT3: a tuple that holds lists (the VM's TupleObject in a ys::V; the elements are the VM's lists, const unless the tuple came from `$`)
 V tl_new(const std::vector<V> &elems, bool isConst);
 V tl_deep(const V &t); // `$t`
+void tl_sync(const V &t, long long i, const V &list); // 8H: the list at index i of t takes the contents of `list` (the variable that the VM shares with the tuple)
 V tl_copy(const V &t); // `let u := t`
 V tl_at(const V &t, long long i, int line, int col); // `t[i]`: an element of a const tuple is const
 V tl_call(const V &t, long long i, const char *name, std::initializer_list<V> args, int line, int col); // an in-place method of a list element
@@ -1624,6 +1625,9 @@ template <class T> inline bool feq(const T &a, const T &b) { return a == b; }
 inline bool feq(const Error &a, const Error &b) { return a.type() == b.type() && a.message() == b.message() && a.code() == b.code() && a.line() == b.line() && a.col() == b.col(); }
 template <class T> inline bool feq(const op<T> &a, const op<T> &b) { return oeq(a, b); }
 inline bool feq(const Bytes &a, const Bytes &b) { return vm_streq(a.v, b.v); }
+template <class T> inline i64 list_index_o(const std::vector<T> &v, const T &x) { for (size_t i = 0; i < v.size(); i++) if (oeq(v[i], x)) return (i64)i; return -1; } // 8H: xs.index(o) of a list of objects: the first equal one, -1 when none
+template <class T> inline bool list_has_o(const T &x, const std::vector<T> &v) { return list_index_o(v, x) >= 0; }
+template <class T> inline i64 list_count_o(const std::vector<T> &v, const T &x) { i64 n = 0; for (auto &e : v) if (oeq(e, x)) n++; return n; }
 inline bool feq(const V &a, const V &b) { return vm_streq(a, b); } // a tuple of any length held in a field
 template <class T> inline std::enable_if_t<std::is_base_of<Obj, T>::value, bool> feq(const std::vector<op<T>> &a, const std::vector<op<T>> &b) {
 	if (a.size() != b.size()) return false;
@@ -1639,6 +1643,15 @@ template <class T> inline std::enable_if_t<!std::is_base_of<Obj, T>::value, bool
 template <class T> inline std::string fmt_o(const op<T> &p) { return p ? p->ys_str() : std::string("None"); }
 inline int g_disp_line = 0, g_disp_col = 0; // the print site of the object being shown (a __display__ / __inspect__ that returns a non-string raises there)
 inline void disp_at(int line, int col) { g_disp_line = line; g_disp_col = col; }
+template <class T> inline std::string lstr_o(const op<T> &p) { return p ? p->ys_lstr() : std::string("None"); }
+inline std::string fmt_otup(const std::vector<std::string> &v) { std::string r = "("; for (size_t i = 0; i < v.size(); i++) { if (i) r += ", "; r += v[i]; } return r + (v.size() == 1 ? ",)" : ")"); } // 8H: a tuple literal of objects, printed (the elements are the text inside a printed list)
+template <class T> inline std::string fmt_oset(const std::vector<op<T>> &v) { // 8H: a set literal of objects, printed: an element equal to an earlier one is dropped
+	std::vector<op<T>> u;
+	for (auto &e : v) { bool dup = false; for (auto &x : u) if (oeq(x, e)) { dup = true; break; } if (!dup) u.push_back(e); }
+	std::string r = "{";
+	for (size_t i = 0; i < u.size(); i++) { if (i) r += ", "; r += lstr_o(u[i]); }
+	return r + "}";
+}
 template <class T> inline std::string fmt_lo(const std::vector<op<T>> &v) {
 	std::string r = "[";
 	for (size_t i = 0; i < v.size(); i++) { if (i) r += ", "; r += v[i] ? v[i]->ys_lstr() : std::string("None"); }

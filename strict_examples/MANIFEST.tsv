@@ -849,7 +849,7 @@ book/ch04/conv_float.ymm	dynamic-by-purpose	no	the program calls with the wrong 
 book/ch04/conv_float_str.ymm	strict	yes	
 book/ch04/conv_implicit.ymm	dynamic-by-purpose	no	variable changes type (int then float)
 book/ch04/conv_int.ymm	strict	yes	
-book/ch04/conv_int_err.ymm	strict	no	int() of this type at 4:19
+book/ch04/conv_int_err.ymm	strict	yes	
 book/ch04/conv_int_lax.ymm	strict	yes	
 book/ch04/conv_list.ymm	failed	no	checker: error[S0023 cannot-infer-type]: list() creates an empty list whose element type cannot be inferred
 book/ch04/conv_special.ymm	strict	yes	
@@ -992,7 +992,7 @@ book/ch05/ex/deep_forms.ymm	strict	yes
 book/ch05/ex/deep_objects.ymm	strict	yes	
 book/ch05/ex/deep_param.ymm	failed	no	checker: error[S0028 overload-resolution]: no signature of list[list[int]].append() takes (int) on a list[list[int]]
 book/ch05/ex/deep_shared_inside.ymm	strict	yes	
-book/ch05/ex/deep_tuple.ymm	strict	no	a list variable put in a tuple that the function also changes (the VM shares the list) at 4:37
+book/ch05/ex/deep_tuple.ymm	strict	yes	
 book/ch05/ex/deep_tuple_fix.ymm	strict	yes	
 book/ch05/ex/fix_grid.ymm	strict	yes	
 book/ch05/ex/fix_object_snapshot.ymm	strict	yes	
@@ -1122,7 +1122,7 @@ book/ch05/p07.ymm	strict	yes
 book/ch05/p08.ymm	strict	yes	
 book/ch05/p09.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0029 OwnershipError too (Cannot take reference of non-lvalue (only variables, list/dict elements and prop)
 book/ch05/p10.ymm	dynamic-by-purpose	no	owner ruling 2026-12-16: .append() on a union int | list[int] needs explicit narrowing, never implicit
-book/ch05/p11.ymm	strict	no	a list variable put in a tuple that the function also changes (the VM shares the list) at 14:38
+book/ch05/p11.ymm	strict	yes	
 book/ch05/p12.ymm	strict	yes	
 book/ch05/p13.ymm	strict	yes	
 book/ch05/p4/a01.ymm	strict	yes	
@@ -1208,7 +1208,7 @@ book/ch05/p4/d06.ymm	strict	yes
 book/ch05/p4/d07.ymm	strict	yes	
 book/ch05/p4/d08.ymm	strict	yes	
 book/ch05/p4/e01.ymm	strict	yes	
-book/ch05/p4/e02.ymm	strict	no	string method on a dict value (the VM changes the stored string in place; S15 n16) at 2:132
+book/ch05/p4/e02.ymm	strict	yes	
 book/ch05/p4/f01.ymm	strict	yes	
 book/ch05/p4/f02.ymm	dynamic-by-purpose	no	the program writes a const: list[int].append() changes its receiver, which is const (ConstError at run time) (the original ends with E0027 ConstError)
 book/ch05/p4/f03.ymm	strict	yes	
@@ -1504,7 +1504,7 @@ book/ch05/p6/c08.ymm	strict	yes
 book/ch05/p6/c09.ymm	strict	yes	
 book/ch05/p6/c10.ymm	strict	yes	
 book/ch05/p6/c11.ymm	strict	yes	
-book/ch05/p6/c12.ymm	strict	no	dict literal whose list or dict value is not a fresh list or dict (the VM shares it) at 4:30
+book/ch05/p6/c12.ymm	strict	yes	
 book/ch05/p6/c13.ymm	strict	yes	
 book/ch05/p6/c14.ymm	strict	yes	
 book/ch05/p6/c15.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete b' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
@@ -1806,7 +1806,7 @@ book/ch06/f04_vector_mismatch.ymm	strict	yes
 book/ch06/f05_vector_index.ymm	failed	no	output differs from the original (rc 0 against 0): -<10, 4, 0> <10, 0, 5> +<10, 0, 0> <10, 0, 0> warning[W0044 never-changed]: 'c' is never changed
 book/ch06/f06_vector_methods.ymm	strict	yes	
 book/ch06/f07_vector_errors.ymm	strict	yes	
-book/ch06/f08_vector_functional.ymm	strict	no	vector method select at 3:13
+book/ch06/f08_vector_functional.ymm	strict	yes	
 book/ch06/f09_vector_compare.ymm	strict	yes	
 book/ch06/g01_range_syntax.ymm	strict	yes	
 book/ch06/g02_range_empty.ymm	strict	yes	
@@ -2515,7 +2515,7 @@ book/ch09/ex129.ymm	dynamic-by-purpose	no	the program uses a value that may be N
 book/ch09/ex13.ymm	dynamic-by-purpose	no	the program assigns an undeclared field: class 'A' does not declare a field 'm': this assignment would add one (the original ends with E0015 AttributeError)
 book/ch09/ex130.ymm	dynamic-by-purpose	no	the program assigns an undeclared field: class 'Tag' does not declare a field '__class_name__': this assignment would add one (the original catches an error and prints it)
 book/ch09/ex131.ymm	failed	no	checker: error[S0020 no-such-member]: no parent of 'Fancy' has a method '__construct__'
-book/ch09/ex132.ymm	strict	no	list method index on a list of objects at 10:15
+book/ch09/ex132.ymm	strict	no	variable type set[Pt] at 11:4
 book/ch09/ex133.ymm	dynamic-by-purpose	no	owner ruling 2026-12-16: a str put into a list[int] is an error; the program does it on purpose to show the TypeError
 book/ch09/ex17.ymm	strict	yes	
 book/ch09/ex18.ymm	strict	yes	
@@ -2656,7 +2656,7 @@ book/ch10/inc6.ymm	strict	yes
 book/ch10/inc7.ymm	strict	yes	
 book/ch10/info1.ymm	failed	no	checker: error[S0027 no-signature]: the reflection value '__var_pairs__' has no static type (its length or its value types depend on run-time values)
 book/ch10/inh1.ymm	strict	no	variable type list[Circle | Square] at 38:4
-book/ch10/insp1.ymm	strict	no	tuple literal of type tuple[Card, Card] at 17:12
+book/ch10/insp1.ymm	strict	yes	
 book/ch10/insp2.ymm	strict	yes	
 book/ch10/isop.ymm	strict	yes	
 book/ch10/isop2.ymm	strict	yes	
@@ -3491,8 +3491,8 @@ book/ch13/typeof_names.ymm	strict	yes
 book/ch13/u1.ymm	skip	no	output of the original differs between two runs (time, random or a timing line)
 book/ch13/v1.ymm	strict	yes	
 book/ch13/v2.ymm	strict	yes	
-book/ch13/vc.ymm	strict	no	const vector at 4:4
-book/ch13/vd.ymm	strict	no	in-place vector method whose result is used at 7:24
+book/ch13/vc.ymm	strict	yes	
+book/ch13/vd.ymm	strict	yes	
 book/ch13/vector_build.ymm	strict	yes	
 book/ch13/vector_error.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'vector' is not defined (the original ends with E0017 TypeError)
 book/ch13/vector_literal.ymm	strict	yes	

@@ -1,0 +1,12 @@
+#mode=strict
+define function main() -> None: {
+   try: { println(int([1, 2])) } catch TypeError as e do: { println("TypeError:", e.message) }
+   try: { println(int(["a", "b"])) } catch TypeError as e do: { println("TypeError:", e.message) }
+   try: { println(int([1.5])) } catch TypeError as e do: { println("TypeError:", e.message) }
+   try: { println(int(None)) } catch TypeError as e do: { println("TypeError:", e.message) }
+   try: { println(int((1, 2))) } catch TypeError as e do: { println("TypeError:", e.message) }
+   try: { println(int({1: 2})) } catch TypeError as e do: { println("TypeError:", e.message) }
+   let l : list[int] = [4]
+   println(int("12"), int(3.9), int(true))
+   println(int(l))
+}

@@ -1,0 +1,45 @@
+warning[W0044 never-changed]: 't' is never changed
+ --> tuple_lists_shared_changing.Y:4:8
+  |
+4 |    let t : tuple[list[int], int] = (a, 2)
+  |        ^ only read
+  = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const t`
+4 ~    let const t : tuple[list[int], int] = (a, 2)
+
+warning[W0044 never-changed]: 'copy' is never changed
+ --> tuple_lists_shared_changing.Y:5:8
+  |
+5 |    let copy : tuple[list[int], int] = $t
+  |        ^^^^ only read
+  = help: a variable that is only read can be `let const copy = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const copy`
+5 ~    let const copy : tuple[list[int], int] = $t
+
+warning[W0044 never-changed]: 'v' is never changed
+  --> tuple_lists_shared_changing.Y:14:8
+   |
+14 |    let v : tuple[int, list[float], list[int]] = u
+   |        ^ only read
+   = help: a variable that is only read can be `let const v = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const v`
+14 ~    let const v : tuple[int, list[float], list[int]] = u
+
+warning[W0044 never-changed]: 'w' is never changed
+  --> tuple_lists_shared_changing.Y:17:8
+   |
+17 |    let w : tuple[int, list[float], list[int]] = $u
+   |        ^ only read
+   = help: a variable that is only read can be `let const w = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const w`
+17 ~    let const w : tuple[int, list[float], list[int]] = $u
+
+warning: tuple_lists_shared_changing.Y (4 warnings)
+([1, 2], 2)
+([1], 2)
+(7, [0.5, 1.5], [1, 2, 3])
+[1, 2, 3, 4] (7, [0.5, 1.5], [1, 2, 3, 4]) true true
+(7, [0.5, 1.5], [1, 2, 3, 4]) (7, [0.5, 1.5], [1, 2, 3, 4, 5])
+false 7
+Program finished successfully in X seconds with code 0
+rc=0

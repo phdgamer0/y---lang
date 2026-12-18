@@ -1,0 +1,21 @@
+#mode=strict
+define function main() -> None: {
+   let a : list[int] = [1]
+   let t : tuple[list[int], int] = (a, 2)
+   let copy : tuple[list[int], int] = $t
+   a.append(2)
+   println(t)
+   println(copy)
+   let b : list[float] = [0.5]
+   let u : tuple[int, list[float], list[int]] = (7, b, a)
+   b.append(1.5)
+   a.append(3)
+   println(u)
+   let v : tuple[int, list[float], list[int]] = u
+   a.append(4)
+   println(u[2], v, u === v, u == v)
+   let w : tuple[int, list[float], list[int]] = $u
+   a.append(5)
+   println(w, u)
+   println(3 is in u, u[0])
+}

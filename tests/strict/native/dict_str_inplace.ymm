@@ -1,0 +1,15 @@
+#mode=strict
+define function main() -> None: {
+   let d : dict[str, str] = {"k": "ab", "j": "  x "}
+   d["k"].upper()
+   d["j"].trim()
+   println(d)
+   let u : str = d["k"].lower()
+   println(u, d)
+   d["k"].append("z")
+   println(d["k"].title(), d)
+   try: { d["zz"].upper() } catch KeyError as e do: { println(e.message) }
+   let n : dict[int, str] = {1: "q"}
+   n[1].upper()
+   println(n)
+}
