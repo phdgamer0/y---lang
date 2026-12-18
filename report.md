@@ -2061,5 +2061,5 @@ Branch `strict/lt8d` from `feature-transpiler`; notes in `docs/longtail.md` ("Lo
 
 - 13 reference rows moved to native: loops that kill or reassign what they iterate (`c16`, `b43`, `b31`, `m02`), a reference that is dead at the caller (`a31`), element / field / slot references (`c18`, `c19`, `k07`, `c26`, `top_level_ref_index`), `@` bindings of objects with `__copy__` (`copy1`, `copy2`) and `$` parameters of lists of cells (`references_and_copies`).
 - `class[T]`: lists and dicts of class values, a bare `class` (also a checker fix: it was Invalid as a parameter / result type), subclass constructors of another arity in a class value call.
-- Strict examples: native 2,301 -> 2,319 (manifest refresh; includes the eight 8A rows and `ch10/isop2`), 0 verification failures.
+- Strict examples: native 2,301 -> 2,323 (manifest refresh; includes the eight 8A rows, `ch10/isop2` and four rows the element-reference argument relaxation freed), 0 verification failures.
 - Open: `a29`, `a46`, `c02`, `c17`, `b13`, `q07` and overloaded constructors in a class value call (reasons in `docs/longtail.md`).
