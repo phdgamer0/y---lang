@@ -87,8 +87,9 @@ jobs:
             if ../build/release/ymm.exe --emit-cpp "$n.ymm" -o "$n.cpp" > "$n.log" 2>&1 && cl -nologo -std:c++17 -EHsc -bigobj -Zc:__cplusplus -utf-8 -W0 -c -FI../include/ylang/msvc_compat.hpp -I../include -I../include/ylang -I../src "$n.cpp" >> "$n.log" 2>&1; then ok=$((ok+1)); else bad=$((bad+1)); echo "== $n: $(grep -m1 -E 'error C[0-9]+|error:' "$n.log" | cut -c1-200)"; fi
           done
           echo "built $ok, failed $bad"
-          cat *.log | grep -oE 'error C[0-9]+' | sort | uniq -c | sort -rn | head -20
+          cat *.log | grep -oE 'error C[0-9]+' | sort | uniq -c | sort -rn | head -20 || true  # no cl error at all is the goal, not a failure
       - name: ymm -t with cl, linked against ylang_core, output compared to the VM's expected file
+        if: always()
         # `ymm -t` builds through the CMake target transpiled_bin of this tree (cl, /FIylang/msvc_compat.hpp, /STACK) and the program
         # runs; its stdout must equal tests/strict/native/<n>.expected (CRLF ignored). Every 20th test of tests/strict/native.
         run: |
@@ -100,4 +101,4 @@ jobs:
             if ../build/release/ymm.exe -t "$n.ymm" -o "$n.exe" > "$n.log" 2>&1 && ./"$n.exe" < /dev/null 2>/dev/null | tr -d '\r' > "$n.out" && tr -d '\r' < "../tests/strict/native/$n.expected" | diff -q - "$n.out" > /dev/null; then ok=$((ok+1)); else bad=$((bad+1)); echo "== $n: $(grep -m1 -E 'error C[0-9]+|error:|FATAL' "$n.log" | cut -c1-200)"; fi
           done
           echo "ran $ok, failed $bad"
-          cat *.log | grep -oE 'error C[0-9]+' | sort | uniq -c | sort -rn | head -20
+          cat *.log | grep -oE 'error C[0-9]+' | sort | uniq -c | sort -rn | head -20 || true  # no cl error at all is the goal, not a failure
