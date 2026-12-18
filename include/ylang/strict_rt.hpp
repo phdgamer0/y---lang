@@ -576,6 +576,7 @@ template <class V> struct LDetach {
 	void commit(LG<V> &c, V &l) { c->own = held; c->v = held.get(); ++c->g; /* ruling 4: the references into the old list are dead */ c = std::make_shared<LCore<V>>(&l); }
 };
 // ruling 4 (2026-12-14): a dead reference raises ReferenceError when it is read, written or printed (it read NoType and dropped a write)
+[[noreturn]] inline void dead_ref_at(int line, int col) { raise("ReferenceError", "the reference is dead: the element, field, key or variable it pointed to no longer exists", line, col); }
 [[noreturn]] inline void dead_ref() { raise("ReferenceError", "the reference is dead: the element, field, key or variable it pointed to no longer exists", 0, 0); }
 template <class V> struct ERef {
 	using T = typename V::value_type;

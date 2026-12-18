@@ -1400,7 +1400,7 @@ public:
 				if (v->type == ExprType::VAR) for (auto &p : f->params) if (p.name == static_cast<VarExpr *>(v)->name && p.mode == CopyMode::REF) isP = true;
 				if (isP) paramRet = true;
 				else if (at && globalElemRet(f, v)) globElem = true; // S25
-				else if (plainParamElem(f, v)) other = true; // `return @p[i]` of a by-value list parameter: the VM hands back a reference into the callee's own copy, dead at once (ruling 4)
+				else if (plainParamElem(f, v)) { if (!at) other = true; } // `return @p[i]` of a by-value list parameter: the VM hands back a reference into the callee copy, dead at once (ruling 4); 8D: the emitter raises
 				else if (v->type != ExprType::VAR && (f->returnsRef || at)) other = true;
 			}, [](Expr *) {});
 			if ((f->returnsRef || atRet) && !fi.cls && !f->isCached && !paramRet) { // S24
@@ -4939,9 +4939,9 @@ public:
 				out += I + "return ys::at(" + gv->cpp + ", " + conv(idx, K::I, sk3, s->line, s->col) + ", " + loc(gx) + ");\n";
 				return;
 			}
-			if (rx->type == ExprType::INDEX && plainParamElem(cur->f, rx) && !cur->retRef && cur->retElem < 0) { // S25: the element of a by-value list parameter, as a value
-				Sink sk2{"ys::S_RETURN", cur->f->name, s->line, s->col};
-				emitJump('r', I, out, convE(rx, cur->ret, sk2, cur->retTy), s->line, s->col);
+			if (rx->type == ExprType::INDEX && plainParamElem(cur->f, rx) && !cur->retRef && cur->retElem < 0) { // 8D: `return @p[i]` of a by-value list parameter: the index is checked, then the reference is dead at the caller (ruling 4)
+				Em ix0 = ex(rx);
+				out += I + "(void)(" + ix0.c + ");\n" + I + "ys::dead_ref_at(" + std::to_string(s->line) + ", " + std::to_string(s->col) + ");\n";
 				return;
 			}
 			if (refParam && cur->retRef && fins.empty() && rv->k == cur->ret && !rv->boxed && !rv->dyn && cppK(rv->k, rv->ty) == cppK(cur->ret, cur->retTy)) { out += I + "return " + rv->cpp + ";\n"; return; }
