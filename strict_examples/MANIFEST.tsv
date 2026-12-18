@@ -1575,7 +1575,7 @@ book/ch05/p6/k05.ymm	strict	yes
 book/ch05/p6/k06.ymm	strict	yes	
 book/ch05/p6/k07.ymm	strict	yes	
 book/ch05/p6/k08.ymm	strict	yes	
-book/ch05/p6/k09.ymm	strict	no	reference variable that is assigned a reference again at 5:2
+book/ch05/p6/k09.ymm	strict	yes	
 book/ch05/p6/k10.ymm	strict	yes	
 book/ch05/p7/a01.ymm	strict	yes	
 book/ch05/p7/a02.ymm	strict	yes	
