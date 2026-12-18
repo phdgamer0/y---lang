@@ -2014,3 +2014,10 @@ Branch `strict/rulings4` (from `f5674c44`); notes in `docs/longtail.md` ("Ruling
 - Reflection: `__ordered_var_names__` (list) and `__ordered_var_pairs__` (dict, insertion order) in declaration order, base classes first; `__var_names__` / `__var_pairs__` stay for lookup with no order promise. VM and checker (`list[str]`); native and the old transpiler have no `__var_*__` members. Test `tests/reflect_ordered`.
 - Overflow messages: `Integer overflow: 9223372036854775807 (63 bits) + 1 (1 bit) needs 65 bits, int holds 64 (signed: 63+sign)`; fixed-width types use the same text (`uint8 overflow: 200 (8 bits) + 100 (7 bits) needs 9 bits, uint8 holds 8 (unsigned)`), built once in `fwOverflowDetail` (`src/fixed.cpp`) for the VM and native. "Needs" counts the sign bit for signed types, so `int32` `2147483647 + 1` says 33 bits (the ruling's example said 32).
 - `[obj] * n` docs: one stale line (`strict-mode-log-s4.md`) fixed.
+## Escape analysis 1 (D126)
+
+Branch `strict/escape1` from `f5674c44`; notes in `docs/longtail.md` ("Escape analysis 1").
+
+- Owner ruling 2026-12-18 (simple rule first): a local object made by a constructor call that is only used as `c.field` and `c.m(...)` (self-safe methods returning scalars), with a plain class (no parent, no `__destruct__` / `__copy__` / `__display__`, no cycle collector in the file), now lives on the C++ stack: no allocation, no count traffic. Everything else keeps the heap object. `YS_NO_PROOFS=1` turns it off.
+- method_calls (long): 14,005 M to 13,205 M instructions:u, 1.112 s to 0.862 s (hand 0.751 s); native / hand 1.37x to 1.15x time.
+- Tests `escape1_eligible`, `escape1_escapes`, `escape1_try_list_lambda` in `tests/strict/native`; output equals the VM.

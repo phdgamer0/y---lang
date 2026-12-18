@@ -1,0 +1,110 @@
+#mode=strict
+~ objects that leave their function or cannot be on the stack (escape analysis 1): all stay heap objects, same output as the VM
+define class Box: {
+   #public:
+      let self.v: int = 0
+      define function bump() -> None: { self.v += 1 }
+      define function me() -> Box: { return self }
+      define function get() -> int: { return self.v }
+   #protected:
+   #private:
+}
+define class Plain: {
+   #public:
+      let self.v: int = 0
+      define function bump() -> None: { self.v += 1 }
+      define function get() -> int: { return self.v }
+   #protected:
+   #private:
+}
+define class Dying: {
+   #public:
+      let self.v: int = 0
+      define function __construct__(v: int) -> object: { self.v = v }
+      define function bump() -> None: { self.v += 1 }
+      define function __destruct__() -> None: { println("destroy", self.v) }
+   #protected:
+   #private:
+}
+define class Base: {
+   #public:
+      let self.v: int = 1
+      define function get() -> int: { return self.v }
+   #protected:
+   #private:
+}
+define class Kid: inherits Base: {
+   #public:
+      define function get() -> int: { return self.v + 100 }
+   #protected:
+   #private:
+}
+define function take(b: Plain) -> int: {
+   b.bump()
+   return b.get()
+}
+define function passed() -> int: {
+   let p := Plain()
+   return take(p) + p.get()
+}
+define function stored() -> int: {
+   let p := Plain()
+   let xs: list[Plain] = [p]
+   p.bump()
+   return xs[0].get()
+}
+define function returned() -> Plain: {
+   let p := Plain()
+   p.bump()
+   return p
+}
+define function aliased() -> int: {
+   let p := Plain()
+   let q: Plain = p
+   q.bump()
+   return p.get()
+}
+define function viaSelf() -> int: {
+   let b := Box()
+   let c := b.me()
+   c.bump()
+   return b.get()
+}
+define function dying() -> None: {
+   let d := Dying(7)
+   d.bump()
+   println("end of dying")
+}
+define function inherited() -> int: {
+   let k := Kid()
+   return k.get()
+}
+define function isnone() -> bool: {
+   let p := Plain()
+   return p is None
+}
+define function printed() -> None: {
+   let p := Plain()
+   println(p.get())
+   println(typeof(p))
+}
+define function copied() -> int: {
+   let p := Plain()
+   p.bump()
+   let q: Plain = $p
+   q.bump()
+   return p.get() + q.get()
+}
+define function main() -> None: {
+   println(passed())
+   println(stored())
+   println(returned().get())
+   println(aliased())
+   println(viaSelf())
+   dying()
+   println(inherited())
+   println(isnone())
+   printed()
+   println(copied())
+   println("done")
+}

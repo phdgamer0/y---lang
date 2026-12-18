@@ -1744,6 +1744,131 @@ public:
 			if (all) pureMethodNames.insert(kv.first);
 		}
 	}
+	// ---------------------------------------------------------------------------------------------- escape analysis 1 (docs/longtail.md "Escape analysis 1")
+	// A local `let c := C(args)` that provably never leaves its function lives on the C++ stack (no allocation, no count traffic; the variable is a raw pointer to it).
+	// The rule is syntactic: every mention of `c` is `c.field` (a scalar, string or object field, read or written) or `c.m(...)` where m returns a scalar and lets
+	// `self` escape nowhere (same rule, checked in m's body); `c` is declared once and never rebound; the class has no inheritance, no `__` method but the constructor
+	// (no __destruct__, __copy__, __clone__, __display__...), is not an error class, and the file has no cycle collector. Anything else keeps the heap object.
+	std::set<std::string> stackSet; // the locals of the function being emitted that are stack objects
+	bool escMentions(Expr *e, const std::string &n) { // total: an unknown or unwalked node counts as a mention
+		bool hit = false;
+		std::function<void(Expr *)> go = [&](Expr *x) {
+			if (!x || hit) return;
+			if (x->type == ExprType::LAMBDA) { hit = true; return; }
+			if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == n) { hit = true; return; }
+			if (x->type == ExprType::CALL && static_cast<CallExpr *>(x)->name == n) { hit = true; return; }
+			switch (x->type) {
+			case ExprType::SET: for (auto *p : static_cast<SetExpr *>(x)->elements) go(p); return;
+			case ExprType::TUPLE: for (auto *p : static_cast<TupleExpr *>(x)->elements) go(p); return;
+			case ExprType::VECTOR: for (auto *p : static_cast<VectorExpr *>(x)->elements) go(p); return;
+			case ExprType::DICT: for (auto &kv : static_cast<DictExpr *>(x)->items) { go(kv.first); go(kv.second); } return;
+			case ExprType::SPREAD: go(static_cast<SpreadExpr *>(x)->expr); return;
+			default: kids(x, go); return;
+			}
+		};
+		go(e);
+		return hit;
+	}
+	static Expr *escRoot(Expr *e) {
+		while (e && (e->type == ExprType::GET || e->type == ExprType::INDEX)) e = e->type == ExprType::GET ? static_cast<GetExpr *>(e)->object : static_cast<IndexExpr *>(e)->base;
+		return e;
+	}
+	static bool escValueKind(K k) { return k == K::I || k == K::F || k == K::B || k == K::S || k == K::O; }
+	// every use of the name n (a stack candidate, or `self` inside a method) in body keeps the object where it is. self: method mode (`self`)
+	bool escBodyOk(const std::vector<Stmt *> &body, const std::string &n, bool selfMode, const Stmt *decl, std::set<const FuncStmt *> &seen) {
+		bool ok = true;
+		std::set<const Expr *> allowed;
+		std::vector<const Expr *> vars;
+		visitStmts(body, [&](Stmt *st) {
+			switch (st->type) {
+			case StmtType::FUNC: case StmtType::CLASS: case StmtType::IMPORT: ok = false; break;
+			case StmtType::LET: if (static_cast<LetStmt *>(st)->name == n && st != decl) ok = false; break;
+			case StmtType::MULTI_LET: for (auto &x : static_cast<MultiLetStmt *>(st)->names) if (x == n) ok = false; break;
+			case StmtType::FOR_EACH: for (auto &x : static_cast<ForEachStmt *>(st)->loopVars) if (x == n) ok = false; break;
+			case StmtType::TRY: for (auto &c : static_cast<TryStmt *>(st)->catches) if (c.binding == n) ok = false; break;
+			default: break;
+			}
+		}, [&](Expr *x) {
+			if (!ok) return;
+			switch (x->type) {
+			case ExprType::VAR: if (static_cast<VarExpr *>(x)->name == n) vars.push_back(x); break;
+			case ExprType::CALL: if (static_cast<CallExpr *>(x)->name == n) ok = false; break;
+			case ExprType::LAMBDA: case ExprType::SET: case ExprType::TUPLE: case ExprType::VECTOR: case ExprType::DICT: case ExprType::SPREAD:
+				if (escMentions(x, n)) ok = false;
+				break;
+			case ExprType::OWNERSHIP: { Expr *r = escRoot(static_cast<OwnershipExpr *>(x)->expr); if (r && r->type == ExprType::VAR && static_cast<VarExpr *>(r)->name == n) ok = false; break; }
+			case ExprType::GET: {
+				auto *g = static_cast<GetExpr *>(x);
+				if (g->object->type != ExprType::VAR || static_cast<VarExpr *>(g->object)->name != n) break;
+				if (!g->sty || (!selfMode && !escValueKind(kindOf(g->sty)))) { ok = false; break; }
+				allowed.insert(g->object);
+				break;
+			}
+			case ExprType::METHOD_CALL: {
+				auto *m = static_cast<MethodCallExpr *>(x);
+				if (m->res && m->res->kind == Resolved::SuperCall) { ok = false; break; }
+				if (m->object->type != ExprType::VAR || static_cast<VarExpr *>(m->object)->name != n) break;
+				if (!m->res || m->res->kind != Resolved::Method || !m->res->decl) { ok = false; break; }
+				auto it = fns.find(m->res->decl);
+				if (it == fns.end() || !it->second.cls || it->second.isCtor || it->second.retFld || it->second.retElem >= 0) { ok = false; break; }
+				if (!selfMode) { K rk = it->second.ret; if (!(rk == K::I || rk == K::F || rk == K::B || rk == K::N || rk == K::S)) { ok = false; break; } }
+				if (!escSelfSafe(it->second.f, seen)) { ok = false; break; }
+				allowed.insert(m->object);
+				break;
+			}
+			default: break;
+			}
+		});
+		if (!ok) return false;
+		for (const Expr *v : vars) if (!allowed.count(v)) return false;
+		return true;
+	}
+	bool escSelfSafe(const FuncStmt *f, std::set<const FuncStmt *> &seen) { // the body lets `self` go nowhere (a cycle of calls is assumed safe: it only adds uses that are checked once)
+		if (seen.count(f)) return true;
+		seen.insert(f);
+		if (!f || f->hasCaptures || f->isCached || !f->captures.empty()) return false;
+		for (auto &p : f->params) if (p.name == "self" || (p.defaultValue && escMentions(p.defaultValue, "self"))) return false;
+		return escBodyOk(f->body, "self", true, nullptr, seen);
+	}
+	// the stack candidates of function f
+	std::set<std::string> stackObjects(FuncStmt *f) {
+		std::set<std::string> res;
+		if (!proofsOn || gcOn || !mods.empty() || !copyClasses.empty() || f->hasCaptures || !f->captures.empty()) return res;
+		std::vector<LetStmt *> cands;
+		visitStmts(f->body, [&](Stmt *st) {
+			if (st->type != StmtType::LET) return;
+			auto *l = static_cast<LetStmt *>(st);
+			if (l->isConst || l->asNarrow || !l->value || !l->sty || l->value->type != ExprType::CALL || l->name.compare(0, 5, "self.") == 0 || l->name.compare(0, 4, "obj.") == 0) return;
+			auto *c = static_cast<CallExpr *>(l->value);
+			if (c->callee || !c->res || c->res->kind != Resolved::Constructor || kindOf(l->sty) != K::O) return;
+			auto ci = classes.find(c->res->owner);
+			if (ci == classes.end()) return;
+			const CInfo &C = ci->second;
+			if (C.fam || C.par || !C.parents.empty() || C.mro.size() != 1 || isErrC(&C) || !C.errRoot.empty() || !C.decl) return;
+			for (FuncStmt *m : C.methods) if (m->name.compare(0, 2, "__") == 0 && m->name != "__construct__") return;
+			if (!C.statics.empty()) return;
+			FuncStmt *d = const_cast<FuncStmt *>(c->res->decl);
+			if (d) { // a public constructor of this class (a private one from inside the class is left alone)
+				bool pub = false;
+				for (Stmt *s : C.decl->publicBody) if (s == d) pub = true;
+				if (!pub || !fns.count(d) || fns[d].cls != &C) return;
+			} else if (!C.ctors.empty()) return;
+			cands.push_back(l);
+		}, [](Expr *) {});
+		for (LetStmt *l : cands) {
+			bool dup = false;
+			for (auto &p : f->params) if (p.name == l->name) dup = true;
+			if (dup) continue;
+			auto *c = static_cast<CallExpr *>(l->value);
+			CInfo &C = classes[c->res->owner];
+			std::set<const FuncStmt *> seen;
+			bool ok = true;
+			if (const FuncStmt *d = c->res->decl) ok = escSelfSafe(d, seen);
+			for (LetStmt *fl : allFields(C)) if (fl->value && escMentions(fl->value, "self")) ok = false;
+			if (ok && escBodyOk(f->body, l->name, false, l, seen)) res.insert(l->name);
+		}
+		return res;
+	}
 	// the name n is used in body only as the object of a field read or a method call, or against None (never stored, passed on or assigned)
 	bool onlyWalkUses(const std::vector<Stmt *> &body, const std::string &n) {
 		std::set<const Expr *> allowed;
@@ -3334,6 +3459,7 @@ public:
 		FuncStmt *f = fi.f;
 		computePure();
 		borrowSet = borrowNames(f, fi);
+		stackSet = stackObjects(f);
 		intRangeVars.clear();
 		std::string prologue;
 		tryCatches.clear();
@@ -3760,6 +3886,23 @@ public:
 		finishLet(l->name, nk, false, get, l->line, l->col, out, false, false, nt);
 	}
 	LetStmt *letNow = nullptr;
+	// escape analysis 1: `let c := C(args)` of a stack candidate: the object is a local of the C++ function, `c` a raw pointer to it. The count starts far above anything the
+	// handles made to `this` inside methods can bring to 0, so the object is never deleted
+	void stackLet(LetStmt *l, std::string &out) {
+		auto *c = static_cast<CallExpr *>(l->value);
+		CInfo &ci = classes[c->res->owner];
+		FuncStmt *d = const_cast<FuncStmt *>(c->res->decl);
+		VarInfo &vi = declare(l->name, K::O, l->isLocked, l->line, l->col, l->sty);
+		vi.aliasOk = true;
+		vi.borrowed = true;
+		const std::string obj = "so_" + vi.cpp, C = "C_" + ci.name;
+		out += ind(1) + C + " " + obj + ";\n" + ind(1) + obj + ".rc = 1ull << 40;\n" + (d ? "" : ind(1) + obj + ".ys_init_" + ci.name + "();\n"); // like the factory: the initialisers run here only when there is no constructor
+		out += ind(1) + C + " *" + vi.cpp + " = &" + obj + ";\n";
+		if (d) {
+			Em e = bindCall(fns[d], c->args, c->line, c->col, vi.cpp, fns[d].cpp, K::N);
+			out += ind(1) + "(void)" + e.c + ";\n";
+		} else if (!c->args.empty()) unsup("arguments to a class without a constructor", l->line, l->col);
+	}
 	void letStmt(LetStmt *l, std::string &out, bool global) {
 		letNow = l;
 		if (l->sty && l->sty->k == TK::Module) return; // `let const d := @f`: another name of the namespace `f`; calls through it resolve by the type
@@ -3795,6 +3938,7 @@ public:
 			else unsup("tuple that holds lists from this expression", l->line, l->col);
 		}
 		if (!l->value) unsup("declaration without a value", l->line, l->col);
+		if (!global && cur && stackSet.count(l->name) && l->value->type == ExprType::CALL) { stackLet(l, out); return; }
 		if (k == K::VC && l->isLocked && !l->spec && l->value->type == ExprType::VAR) unsup("`:=` of a vector variable (the VM shares the vector since ruling 11 of 2026-12-14; the native backend copies it)", l->line, l->col);
 		if (l->value->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(l->value)->mode == CopyMode::DEEP) { // `$@x` copies the value of x
 			auto *dv = static_cast<OwnershipExpr *>(l->value);
