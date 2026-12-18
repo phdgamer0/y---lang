@@ -1,0 +1,33 @@
+warning[W0044 never-changed]: 'hay' is never changed
+ --> missing_plain_name.Y:4:35
+  |
+4 |       define function __missing__(hay: int) -> bool: {
+  |                                   ^^^ only read
+  = help: write `const hay` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const hay`
+4 ~       define function __missing__(const hay: int) -> bool: {
+
+warning[W0044 never-changed]: 'hay' is never changed
+ --> missing_plain_name.Y:8:39
+  |
+8 |       define function __not_missing__(hay: int) -> bool: {
+  |                                       ^^^ only read
+  = help: write `const hay` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const hay`
+8 ~       define function __not_missing__(const hay: int) -> bool: {
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> missing_plain_name.Y:16:8
+   |
+16 |    let n : Needle = Needle()
+   |        ^ only read
+   = help: a variable that is only read can be `let const n = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const n`
+16 ~    let const n : Needle = Needle()
+
+warning: missing_plain_name.Y (3 warnings)
+false
+true
+false
+Program finished successfully in X seconds with code 0
+rc=0
