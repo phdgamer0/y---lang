@@ -1,0 +1,68 @@
+#mode=strict
+~ native backend test (LT8K): a union with object members: printing, a list of them, sorting, truthiness, `and` / `or`
+define class Shape: {
+   #public:
+      define function __construct__(n: str) -> object: { let self.n : str = n }
+      define function __display__() -> str: { return "Shape " + self.n + string(self.size()) }
+      define function __less__(o: Shape) -> bool: { return self.size() < o.size() }
+      define function size() -> int: { return 0 }
+   #private:
+   #protected:
+}
+define class Sq: inherits Shape: {
+   #public:
+      define function __construct__(s: int) -> object: {
+         super().__construct__("sq")
+         let self.s : int = s
+      }
+      define function size() -> int: { return self.s * self.s }
+   #private:
+   #protected:
+}
+define class Ci: inherits Shape: {
+   #public:
+      define function __construct__(r: int) -> object: {
+         super().__construct__("ci")
+         let self.r : int = r
+      }
+      define function size() -> int: { return 3 * self.r * self.r }
+   #private:
+   #protected:
+}
+define class Flag: {
+   #public:
+      let self.on : bool = false
+      define function __construct__(on: bool) -> object: { self.on = on }
+      define function __to_bool__() -> bool: { return self.on }
+   #private:
+   #protected:
+}
+define class Plain: {
+   #public:
+   #private:
+   #protected:
+}
+define function show(x: Sq | Ci) -> None: { println("got", x) }
+define function main() -> None: {
+   let l : list[Sq | Ci] = [Sq(3), Ci(1), Sq(1), Ci(2)]
+   println(l)
+   l.sort()
+   println(l)
+   println(length(l))
+   for x in l do: { show(x) }
+   let a : Sq | Ci = l[0]
+   if a is Ci as c: { println("ci", c.r) } elif a is Sq as s: { println("sq", s.s) }
+   l.append(Sq(5))
+   println(l[4], l[1] === l[1])
+   let f1 : Flag = Flag(true)
+   let f0 : Flag = Flag(false)
+   let p : Plain = Plain()
+   println(f1 and 1, f0 and 1, f1 or 5, f0 or 5)
+   println(p and "x", p or "x")
+   let m : Flag | int = f0 or 7
+   println(m, bool(m))
+   if m: { println("m true") } else: { println("m false") }
+   let n : Flag | int = f1 and 3
+   if n: { println("n true") } else: { println("n false") }
+   println(f"{n} {[n, m]}")
+}

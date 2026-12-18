@@ -99,15 +99,17 @@ bool isScalarUnion(TypeP t) { // int, float, bool, str, flat lists, tuples and N
 	for (auto *a : t->args) if (!(a->k == TK::Int || a->k == TK::Float || a->k == TK::Bool || a->k == TK::Str || a->k == TK::None || flatListT(a) || tupleAlt(a))) return false;
 	return true;
 }
-bool isClassUnion(TypeP t) { // two or more user classes that are unrelated to each other, and maybe None (a std::variant of handles, S18)
+bool isClassUnion(TypeP t) { // two or more user classes that are unrelated to each other, and maybe None (a std::variant of handles, S18); LT8K: or one class and scalars (int, float, bool, str)
 	if (!t || t->k != TK::Union) return false;
 	std::vector<TypeP> cs;
+	int scal = 0;
 	for (auto *a : t->args) {
 		if (a->k == TK::None) continue;
+		if (a->k == TK::Int || a->k == TK::Float || a->k == TK::Bool || a->k == TK::Str) { scal++; continue; }
 		if (!(a->k == TK::Class && gUserClasses.count(a->name))) return false;
 		cs.push_back(a);
 	}
-	if (cs.size() < 2) return false;
+	if (cs.empty() || (cs.size() < 2 && !scal)) return false;
 	for (size_t i = 0; i < cs.size(); i++) for (size_t j = i + 1; j < cs.size(); j++) if (classRelated(cs[i]->name, cs[j]->name)) return false;
 	return true;
 }
@@ -216,6 +218,7 @@ K kindOf(TypeP t) {
 			if (t->args[0]->k == TK::Str) return K::G;
 			if (t->args[0]->k == TK::ClassObj && kindOf(t->args[0]) == K::CL) return K::G; // 8D: a class value in a list: an immutable cell of a ys::Cls
 			if (t->args[0]->k == TK::Func && kindOf(t->args[0]) == K::FN) return K::G; // a closure in a list: the element is a shared cell holding the std::function
+			if (isClassUnion(t->args[0])) return K::G; // LT8K: a list of a union of objects: shared cells of a variant of handles
 			if (isNumUnion(t->args[0]) || isScalarUnion(t->args[0]) || bigT(t->args[0])) return K::G; // an `int | float` is immutable: a cell of one is never observed as shared
 			if (t->args[0]->k == TK::Tuple && kindOf(t->args[0]) == K::T) return K::G; // a tuple is immutable: a cell of one is never observed as shared
 			if (t->args[0]->k == TK::List) {
@@ -820,6 +823,33 @@ public:
 	bool safeInt(Expr *e) { return mag(e) <= 4.0e18; }
 
 	// does evaluating e run user code, raise, or read a global (the order of two such operands matters)
+	// LT8K: a method body that only reads: no assignment, no ++/--, no division / index / f-string (they can raise), calls only to user functions / methods that are
+	// themselves like that (for a method: every method of that name in the program, an override included). Its calls cannot be seen in any order.
+	bool readsOnly(FuncStmt *f, int depth = 0) {
+		if (!f || depth > 6) return false;
+		bool ok = true;
+		visitStmts(f->body, [&](Stmt *s) { if (s->type == StmtType::ASSIGN) ok = false; }, [&](Expr *x) {
+			switch (x->type) {
+			case ExprType::INC_DEC: case ExprType::INDEX: case ExprType::FSTRING: case ExprType::LAMBDA: ok = false; break;
+			case ExprType::BINARY: {
+				auto op = static_cast<BinExpr *>(x)->op;
+				if (op == TokenType::SLASH || op == TokenType::FLOOR_DIV || op == TokenType::MOD || op == TokenType::BITWISE_SHL || op == TokenType::BITWISE_SHR || op == TokenType::POW) ok = false;
+				if ((op == TokenType::PLUS || op == TokenType::MINUS || op == TokenType::STAR) && x->sty && x->sty->k == TK::Fixed) ok = false;
+				break;
+			}
+			case ExprType::CALL: case ExprType::METHOD_CALL: {
+				const Resolved *r = x->res;
+				if (!r || !r->decl) { ok = false; break; }
+				if (r->kind == Resolved::UserFunction) { if (!readsOnly(const_cast<FuncStmt *>(r->decl), depth + 1)) ok = false; break; }
+				if (r->kind != Resolved::Method) { ok = false; break; }
+				for (auto &kv : fns) if (kv.second.cls && kv.first->name == r->decl->name && !readsOnly(const_cast<FuncStmt *>(kv.first), depth + 1)) ok = false;
+				break;
+			}
+			default: break;
+			}
+		});
+		return ok;
+	}
 	bool effectful(Expr *e) {
 		bool r = false;
 		visit(e, [&](Expr *x) {
@@ -5262,7 +5292,18 @@ public:
 		case K::LO: case K::LI: case K::LF: case K::LB: case K::G: case K::D: case K::SE: return "(!(" + v.c + ").empty())";
 		case K::T: case K::FN: return std::string("((void)(") + v.c + "), " + (v.k == K::T && v.ty && v.ty->args.empty() ? "false" : "true") + ")"; // LT2: an empty tuple is falsy
 		case K::NM: return "ys::ntruthy(" + v.c + ")";
-		case K::U: if (isClassUnion(v.ty)) unsup("truthiness of a union of objects", 0, 0); return "ys::utruthy(" + v.c + ")";
+		case K::U: {
+			if (!isClassUnion(v.ty)) return "ys::utruthy(" + v.c + ")";
+			// LT8K: per alternative: an object by its __to_bool__ (else true; null handle false), a scalar by its value
+			std::string u = tmp(), r;
+			for (size_t i = 0; i < v.ty->args.size(); i++) {
+				TypeP a = v.ty->args[i];
+				std::string g = "std::get<" + std::to_string(i) + ">(" + u + ")";
+				std::string t = a->k == TK::Class ? truthy(Em{g, K::O, false, a}) : a->k == TK::None ? "false" : "ys::utruthy_x(" + g + ")";
+				r += "(" + u + ".index() == " + std::to_string(i) + ") ? (" + t + ") : ";
+			}
+			return "\001 const auto &" + u + " = (" + v.c + "); " + r + "false; })";
+		}
 		case K::RG: if (v.ty && v.ty->k == TK::Bytes) return "ys::bytes_truthy(" + v.c + ")"; unsup("truth value of this type", 0, 0);
 		default: unsup("truth value of this type", 0, 0);
 		}
@@ -6533,7 +6574,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			case K::VC: return "ys::V::str((" + v.c + ").v)";
 			case K::TL: return "ys::V::str(" + v.c + ")";
 			case K::NM: return "ys::fmt_num(" + v.c + ")";
-			case K::U: if (isClassUnion(v.ty)) unsup("printing a union of objects", 0, 0); return "ys::fmt_un(" + v.c + ")";
+			case K::U: if (isClassUnion(v.ty) && nonStrHook()) return "(ys::disp_at(" + std::to_string(line) + ", " + std::to_string(col) + "), ys::fmt_un(" + v.c + "))"; return "ys::fmt_un(" + v.c + ")";
 			case K::O: return (nonStrHook() ? "(ys::disp_at(" + std::to_string(line) + ", " + std::to_string(col) + "), ys::fmt_o(" : "ys::fmt_o(") + v.c + (nonStrHook() ? "))" : ")");
 			case K::LO: return (nonStrHook() ? "(ys::disp_at(" + std::to_string(line) + ", " + std::to_string(col) + "), ys::fmt_lo(" : "ys::fmt_lo(") + v.c + (nonStrHook() ? "))" : ")");
 			case K::NL: return "std::string(\"None\")";
@@ -7712,7 +7753,7 @@ Em Emitter::binExpr(BinExpr *b) {
 			auto scalar = [](K k) { return k == K::I || k == K::F || k == K::B || k == K::S || k == K::O; };
 			Em l = ex(b->left), r = ex(b->right);
 			if (rk == K::U) {
-				if (l.big || r.big || !(scalar(l.k) || l.k == K::U || isList(l.k)) || !(scalar(r.k) || r.k == K::U || isList(r.k)) || l.k == K::O || r.k == K::O) unsup("`and`/`or` that yields an operand of this type", b->line, b->col);
+				if (l.big || r.big || !(scalar(l.k) || l.k == K::U || isList(l.k)) || !(scalar(r.k) || r.k == K::U || isList(r.k)) || ((l.k == K::O || r.k == K::O) && !isClassUnion(b->sty))) unsup("`and`/`or` that yields an operand of this type", b->line, b->col);
 				Sink sk{"ys::S_TYPED", "", b->line, b->col};
 				std::string t = tmp();
 				Em lt{t, K::U, false, b->sty};
@@ -7972,7 +8013,21 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 			return fn ? Em{r, K::SE, false, L.ty} : Em{r, K::B};
 		}
 	}
-	if ((L.k == K::U && isClassUnion(L.ty)) || (R.k == K::U && isClassUnion(R.ty))) unsup("operator on a union of objects", line, col);
+	if ((L.k == K::U && isClassUnion(L.ty)) || (R.k == K::U && isClassUnion(R.ty))) {
+		if (!(op == TokenType::STRICT_EQ || op == TokenType::STRICT_NEQ) || L.big || R.big) unsup("operator on a union of objects", line, col);
+		// LT8K: `===`: the same alternative and the same object (an object is its identity), or the same scalar
+		auto okSide = [&](const Em &v, const Em &other) {
+			if (v.k == K::U) return true;
+			if (v.k == K::I || v.k == K::F || v.k == K::B || v.k == K::S || v.k == K::NL) return true;
+			if (v.k == K::O && v.ty && other.k == K::U && other.ty) { for (auto *m : other.ty->args) if (m->k == TK::Class && classOfType(v.ty) && m->name == classOfType(v.ty)->name && v.ty->k == TK::Class) return true; }
+			return false;
+		};
+		if (!okSide(L, R) || !okSide(R, L)) unsup("`===` between a union of objects and this type", line, col);
+		auto cUo = [&](const Em &v) { return v.k == K::NL ? std::string("std::monostate{}") : v.k == K::I ? "(long long)(" + v.c + ")" : v.k == K::F ? "(double)(" + v.c + ")" : v.k == K::B ? "(bool)(" + v.c + ")" : v.c; };
+		auto tyUo = [&](const Em &v) { return v.k == K::NL ? std::string("std::monostate") : tyOf(v); };
+		bool neg = op == TokenType::STRICT_NEQ;
+		return Em{seq(cUo(L), tyUo(L), cUo(R), tyUo(R), [&](std::string x, std::string y) { return std::string(neg ? "(!" : "(") + "ys::ueq(" + x + ", " + y + "))"; }), K::B};
+	}
 	if (L.k == K::U || R.k == K::U) { // a union of scalars: the VM's own comparison (arithmetic can leave 64 bits, whose store wording per place was not probed: refused)
 		switch (op) {
 		case TokenType::EQ: case TokenType::NEQ: case TokenType::STRICT_EQ: case TokenType::STRICT_NEQ:
@@ -10630,7 +10685,7 @@ Em Emitter::callExpr(CallExpr *c) {
 		if (atArg && n == "isLocked") return Em{"false", K::B}; // a reference is not a locked variable
 		if (n == "typeof" && c->args.size() == 1) {
 			if (c->args[0]->type == ExprType::VAR && !find(static_cast<VarExpr *>(c->args[0])->name) && ((c->args[0]->sty && c->args[0]->sty->k == TK::ClassObj && classes.count(static_cast<VarExpr *>(c->args[0])->name)) || (static_cast<VarExpr *>(c->args[0])->name == "Math" && !classes.count("Math")))) return Em{"std::string(\"class\")", K::S}; // LT1: a class (or the Math module) as a value
-			if (c->args[0]->type == ExprType::VAR && !find(static_cast<VarExpr *>(c->args[0])->name) && c->args[0]->sty && c->args[0]->sty->k == TK::Module) return Em{"std::string(\"class\")", K::S}; // a library module value
+			if (c->args[0]->type == ExprType::VAR && !find(static_cast<VarExpr *>(c->args[0])->name) && c->args[0]->sty && c->args[0]->sty->k == TK::Module) return Em{std::string(c->args[0]->sty->name.compare(0, 5, "file:") == 0 ? "std::string(\"dictionary\")" : "std::string(\"class\")"), K::S}; // a library module value
 			if (varTuple.count(c->args[0])) return Em{"std::string(\"tuple\")", K::S};
 			if (VarInfo *ev = erefOf(c->args[0])) return Em{"((void)" + ev->cpp + ".val(), std::string(\"" + (ev->k == K::I ? "integer" : ev->k == K::F ? "float" : ev->k == K::O ? "instance" : isList(ev->k) ? "list" : "boolean") + "\"))", K::S};
 			Em v = ex(c->args[0]);
@@ -10754,7 +10809,25 @@ Em Emitter::nsCall(MethodCallExpr *m) {
 	const std::string path = m->object->sty->name.substr(5);
 	auto mit = modId.find(path);
 	if (mit == modId.end() || mit->second < 0) unsup("namespace call into a module that is not loaded", m->line, m->col);
-	if (m->method == "keys" && m->args.empty()) unsup("keys() of a module", m->line, m->col);
+	if (m->method == "keys" && m->args.empty()) { // LT8K: the names in definition order (the VM's module dictionary keeps it); other top-level statements add names this does not model
+		std::vector<std::string> names;
+		auto add = [&](std::string n) {
+			size_t q = n.find("__ymod");
+			if (q != std::string::npos) n.resize(q);
+			if (std::find(names.begin(), names.end(), n) == names.end()) names.push_back(n);
+		};
+		for (Stmt *st : mods[mit->second].program) {
+			if (st->type == StmtType::LET) add(static_cast<LetStmt *>(st)->name);
+			else if (st->type == StmtType::FUNC) add(static_cast<FuncStmt *>(st)->name);
+			else if (st->type == StmtType::CLASS) add(static_cast<ClassStmt *>(st)->name);
+			else if (st->type == StmtType::IMPORT && static_cast<ImportStmt *>(st)->symbols.empty() && static_cast<ImportStmt *>(st)->libName.find_first_of("./\\") == std::string::npos) add(static_cast<ImportStmt *>(st)->libName);
+			else unsup("keys() of a module with this top-level statement", m->line, m->col);
+		}
+		if (!m->sty || kindOf(m->sty) != K::G) unsup("keys() of a module of this type", m->line, m->col);
+		std::string lit;
+		for (auto &n : names) lit += std::string(lit.empty() ? "" : ", ") + "ys::mkcell<std::string>(" + quote(n) + ")";
+		return Em{cppT(m->sty) + "{" + lit + "}", K::G, false, m->sty};
+	}
 	for (Expr *a : m->args)
 		if (a->type == ExprType::OWNERSHIP || a->type == ExprType::SPREAD) unsup("@ / $ / spread argument of a namespace call", m->line, m->col);
 	FuncStmt *fd = nullptr;
@@ -11199,6 +11272,18 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		}
 		if (lvalue && disc && mn == "clear" && m->args.empty()) return Em{"(" + recv.c + ".clear(), 0)", K::N};
 		if (lvalue && disc && mn == "reverse" && m->args.empty()) return Em{"(ys::list_reverse(" + recv.c + "), 0)", K::N};
+		if (lvalue && disc && mn == "sort" && m->args.empty() && ek == K::U && isClassUnion(et)) { // LT8K: a list of a union of objects: a stable sort, the left operand's own __less__ (hooks without calls: the order of evaluation cannot be seen)
+			std::string chain;
+			for (size_t i = 0; i < et->args.size(); i++) {
+				if (et->args[i]->k == TK::None) unsup("sort of a union of objects that holds None", m->line, m->col);
+				FnInfo *lt = dunderOn(et->args[i], "__less__");
+				bool pure = lt && lt->ret == K::B && lt->f->params.size() == 1 && lt->f->params[0].sty && classOfType(lt->f->params[0].sty) && classRelated(et->args[i]->name, classOfType(lt->f->params[0].sty)->name);
+				if (pure) pure = readsOnly(lt->f);
+				if (!pure) unsup("list method sort on a union of objects whose __less__ is missing or has calls", m->line, m->col);
+				chain += "if (a->index() == " + std::to_string(i) + ") return std::get<" + std::to_string(i) + ">(*a)->C_" + lt->cls->name + "::" + lt->cpp + "(std::visit([](const auto &y) -> " + cppT(lt->f->params[0].sty) + " { return y; }, *b)); ";
+			}
+			return Em{"(std::stable_sort(" + recv.c + ".begin(), " + recv.c + ".end(), [](const ys::Cp<" + cppT(et) + "> &a, const ys::Cp<" + cppT(et) + "> &b) -> bool { " + chain + "return false; }), 0)", K::N};
+		}
 		if (lvalue && disc && mn == "sort" && m->args.empty() && ek == K::U && !hasListAlt(et) && !bigT(et)) return Em{"(ys::list_sort_vm(" + recv.c + ", " + where + "), 0)", K::N}; // LT8I: a list of scalar unions: the VM's own sort (its order of comparisons, its TypeError)
 		if (lvalue && disc && mn == "sort" && m->args.empty() && ek == K::S) return Em{"(ys::list_sort_str(" + recv.c + "), 0)", K::N};
 		if (lvalue && disc && mn == "sort" && m->args.empty() && (ek == K::LI || ek == K::LF || ek == K::LB)) return Em{"(ys::list_sort_cells(" + recv.c + "), 0)", K::N}; // LT-B5: a list of lists: the cells are moved, compared element by element

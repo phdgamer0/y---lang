@@ -1,0 +1,12 @@
+#mode=strict
+define function f1() -> int: { return 1 }
+let a : int = 1
+define class K: {
+   #public:
+      define function __construct__() -> object: { }
+   #private:
+   #protected:
+}
+import Math
+let b : int = 2
+define function f0() -> int: { return 0 }

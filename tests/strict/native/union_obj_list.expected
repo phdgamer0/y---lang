@@ -1,0 +1,81 @@
+warning[W0044 never-changed]: 'x' is never changed
+  --> union_obj_list.Y:45:22
+   |
+45 | define function show(x: Sq | Ci) -> None: { println("got", x) }
+   |                      ^ only read
+   = help: write `const x` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const x`
+45 ~ define function show(const x: Sq | Ci) -> None: { println("got", x) }
+
+warning[W0044 never-changed]: 'a' is never changed
+  --> union_obj_list.Y:53:8
+   |
+53 |    let a : Sq | Ci = l[0]
+   |        ^ only read
+   = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const a`
+53 ~    let const a : Sq | Ci = l[0]
+
+warning[W0044 never-changed]: 'c' is never changed
+  --> union_obj_list.Y:54:18
+   |
+54 |    if a is Ci as c: { println("ci", c.r) } elif a is Sq as s: { println("sq", s.s) }
+   |                  ^ only read
+   = help: bind it with `as const c`
+   = suggestion: make it const: `const c`
+54 ~    if a is Ci as const c: { println("ci", c.r) } elif a is Sq as s: { println("sq", s.s) }
+
+warning[W0044 never-changed]: 's' is never changed
+  --> union_obj_list.Y:54:60
+   |
+54 |    if a is Ci as c: { println("ci", c.r) } elif a is Sq as s: { println("sq", s.s) }
+   |                                                            ^ only read
+   = help: bind it with `as const s`
+   = suggestion: make it const: `const s`
+54 ~    if a is Ci as c: { println("ci", c.r) } elif a is Sq as const s: { println("sq", s.s) }
+
+warning[W0044 never-changed]: 'f1' is never changed
+  --> union_obj_list.Y:57:8
+   |
+57 |    let f1 : Flag = Flag(true)
+   |        ^^ only read
+   = help: a variable that is only read can be `let const f1 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const f1`
+57 ~    let const f1 : Flag = Flag(true)
+
+warning[W0044 never-changed]: 'f0' is never changed
+  --> union_obj_list.Y:58:8
+   |
+58 |    let f0 : Flag = Flag(false)
+   |        ^^ only read
+   = help: a variable that is only read can be `let const f0 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const f0`
+58 ~    let const f0 : Flag = Flag(false)
+
+warning[W0044 never-changed]: 'p' is never changed
+  --> union_obj_list.Y:59:8
+   |
+59 |    let p : Plain = Plain()
+   |        ^ only read
+   = help: a variable that is only read can be `let const p = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const p`
+59 ~    let const p : Plain = Plain()
+
+warning: union_obj_list.Y (7 warnings)
+[Shape sq9, Shape ci3, Shape sq1, Shape ci12]
+[Shape sq1, Shape ci3, Shape sq9, Shape ci12]
+4
+got Shape sq1
+got Shape ci3
+got Shape sq9
+got Shape ci12
+sq 1
+Shape sq25 true
+1 <Flag instance> <Flag instance> 5
+x <Plain instance>
+7 true
+m true
+n true
+3 [3, 7]
+Program finished successfully in X seconds with code 0
+rc=0
