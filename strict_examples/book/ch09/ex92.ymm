@@ -11,5 +11,5 @@ define function main() -> None: {
    println(typeof(w.me()), typeof(w.cls()))
    println(w.me() is w)
    println(w.cls() is Who)
-   println(Who.me())
+   println(Who.cls() is Who)
 }

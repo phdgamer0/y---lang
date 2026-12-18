@@ -280,15 +280,15 @@ define function main(): {
    println(typeof(w.me()), typeof(w.cls()))
    println(w.me() is w)
    println(w.cls() is Who)
-   println(Who.me())
+   println(Who.cls() is Who)
 }
 </code></pre>
 <pre><code class="language-text">instance class
 true
 true
-None
+true
 </code></pre>
-<p><code>self</code> is an instance, and <code>w.me() is w</code> is true: it is the very object you called the method on, not a copy. <code>obj</code> is a class value: the class of that object. The last line shows what happens when a method is called on the class instead of on an object. There is no object, so <code>self</code> is <code>None</code>. This is the key to what the language calls a “static” method (section 9.5.5).</p>
+<p><code>self</code> is an instance, and <code>w.me() is w</code> is true: it is the very object you called the method on, not a copy. <code>obj</code> is a class value: the class of that object. The last line calls <code>cls</code> on the class itself: a method that only uses <code>obj</code> needs no object, which is the key to what the language calls a “static” method (section 9.5.5). A method that uses <code>self</code> cannot be called that way: <code>Who.me()</code> stops with <code>AttributeError: Instance method 'me' of class 'Who' called on the class (no instance)</code>, and strict mode refuses it before the program runs.</p>
 <p><strong><code>obj</code> is the class of the actual object.</strong> The method that runs may have been written in a parent class, but <code>obj</code> is always the class of the object it runs for. That is what <code>self</code> is for fields, and <code>obj</code> is for classes:</p>
 <pre><code class="language-ymm">define class Counted: {
    #public:
