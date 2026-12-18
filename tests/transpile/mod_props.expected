@@ -11,6 +11,6 @@ warning: mod_props.Y (1 warning)
 1 2
 2
 2
-{"bump" : <function bump>, "hello" : <function hello>, "PI" : 3, "counter" : 2}
+{"counter" : 2, "PI" : 3, "hello" : <function hello>, "bump" : <function bump>}
 Program finished successfully in X seconds with code 0
 rc=0

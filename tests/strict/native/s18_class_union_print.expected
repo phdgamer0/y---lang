@@ -1,0 +1,13 @@
+warning[W0044 never-changed]: 'a' is never changed
+  --> s18_class_union_print.Y:23:8
+   |
+23 |    let a: Circle | Square = Circle(1)
+   |        ^ only read
+   = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const a`
+23 ~    let const a: Circle | Square = Circle(1)
+
+warning: s18_class_union_print.Y (1 warning)
+<Circle instance>
+Program finished successfully in X seconds with code 0
+rc=0
