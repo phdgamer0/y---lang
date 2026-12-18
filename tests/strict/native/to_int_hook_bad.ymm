@@ -1,0 +1,27 @@
+#mode=strict
+define class Bad: {
+   #public:
+      define function __to_int__() -> float: {
+         println("hook int")
+         return 3.5
+      }
+      define function __to_float__() -> str: { return "x" }
+      define function __count__() -> float: { return 2.5 }
+   #private:
+   #protected:
+}
+define class Good: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+      define function __count__() -> int: { return self.n }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let b : Bad = Bad()
+   try: { println(int(b)) } catch TypeError as e do: { println(e.message) }
+   try: { println(float(b)) } catch TypeError as e do: { println(e.message) }
+   try: { println(length(b)) } catch TypeError as e do: { println(e.message) }
+   println(length(Good(4)))
+   try: { println(length(Good(-1))) } catch ValueError as e do: { println(e.message) }
+}

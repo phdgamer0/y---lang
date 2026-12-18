@@ -1,0 +1,18 @@
+warning[W0044 never-changed]: 'b' is never changed
+  --> to_int_hook_bad.Y:21:8
+   |
+21 |    let b : Bad = Bad()
+   |        ^ only read
+   = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const b`
+21 ~    let const b : Bad = Bad()
+
+warning: to_int_hook_bad.Y (1 warning)
+hook int
+__to_int__ must return an int, not float
+__to_float__ must return a number, not string
+__count__ must return an int, not float
+4
+__count__ must return a non-negative int that fits in 64 bits
+Program finished successfully in X seconds with code 0
+rc=0

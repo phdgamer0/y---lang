@@ -882,7 +882,7 @@ public:
 		static const std::set<std::string> ok = {"__construct__", "__copy__", "__display__", "__to_string__", "__plus__", "__minus__", "__times__", "__divide__", "__int_divide__", "__modulo__", "__power__",
 			"__bit_and__", "__bit_or__", "__bit_xor__", "__bit_shl__", "__bit_shr__", "__r_plus__", "__r_minus__", "__r_times__", "__r_divide__", "__r_int_divide__", "__r_modulo__", "__r_power__",
 			"__r_bit_and__", "__r_bit_or__", "__r_bit_xor__", "__r_bit_shl__", "__r_bit_shr__", "__less__", "__greater__", "__less_eq__", "__greater_eq__", "__negative__", "__invert__", "__at__",
-"__has__", "__lacks__", "__to_bool__", "__call__", "__equals__", "__differs__", "__identical__", "__distinct__", "__plus_eq__", "__minus_eq__", "__times_eq__", "__divide_eq__", "__int_divide_eq__", "__modulo_eq__", "__power_eq__", "__increment__", "__decrement__", "__traverse__", "__put__", "__clone__", "__inspect__", "__delete__", "__ref__"};
+"__has__", "__lacks__", "__to_bool__", "__call__", "__equals__", "__differs__", "__identical__", "__distinct__", "__plus_eq__", "__minus_eq__", "__times_eq__", "__divide_eq__", "__int_divide_eq__", "__modulo_eq__", "__power_eq__", "__increment__", "__decrement__", "__traverse__", "__put__", "__clone__", "__inspect__", "__delete__", "__ref__", "__to_int__", "__to_float__", "__count__"};
 		return ok.count(n) > 0;
 	}
 	FuncStmt *findDunder(const CInfo *c, const std::string &n) {
@@ -3132,7 +3132,7 @@ public:
 		visitStmts(f->body, [&](Stmt *st) {
 			if (st->type == StmtType::FOR_EACH) for (auto *c : static_cast<ForEachStmt *>(st)->collections) allow(c);
 		}, [&](Expr *x) {
-			if (x->type == ExprType::CALL && static_cast<CallExpr *>(x)->name == "length" && static_cast<CallExpr *>(x)->args.size() == 1 && !static_cast<CallExpr *>(x)->callee) allow(static_cast<CallExpr *>(x)->args[0]);
+			if (x->type == ExprType::CALL && static_cast<CallExpr *>(x)->name == "length" &&static_cast<CallExpr *>(x)->args.size() == 1 && !static_cast<CallExpr *>(x)->callee) allow(static_cast<CallExpr *>(x)->args[0]);
 			else if (x->type == ExprType::CALL && !static_cast<CallExpr *>(x)->callee && (static_cast<CallExpr *>(x)->name == "println" || static_cast<CallExpr *>(x)->name == "print" || static_cast<CallExpr *>(x)->name == "typeof")) // S23: printed as a tuple
 			{ for (Expr *a : static_cast<CallExpr *>(x)->args) if (isVar(a)) { ok.insert(a); varTuple.insert(a); } }
 			else if (x->type == ExprType::INDEX) allow(static_cast<IndexExpr *>(x)->base);
@@ -9335,6 +9335,15 @@ Em Emitter::callExpr(CallExpr *c) {
 			if (v.k == K::VC) return Em{"ys::vec_len(" + v.c + ")", K::I};
 			if (v.k == K::TL) return Em{"((void)(" + v.c + "), (long long)" + std::to_string(v.ty->args.size()) + ")", K::I};
 			if (v.k == K::RG) return fromV("ys::call_func(\"length\", {" + v.c + "}, " + where + ")", c->sty, c->line, c->col);
+			if (v.k == K::O && v.ty) if (FnInfo *th = dunderOn(v.ty, "__count__")) { // the class's __count__: an int that is not negative and fits in 64 bits
+				K rk = kindOf(th->f->retSty);
+				const char *tn = rk == K::F ? "float" : rk == K::S ? "string" : rk == K::B ? "bool" : nullptr;
+				if (rk != K::I && !tn) unsup("__count__ that does not return an int", th->f->line, th->f->col);
+				if (rk == K::I && bigT(th->f->retSty)) unsup("__count__ that returns a bigint", th->f->line, th->f->col);
+				std::string o = tmp(), call = o + "->" + th->cpp + "()";
+				if (rk != K::I) return Em{"\001 auto " + o + " = (" + v.c + "); (void)(" + call + "); (ys::raise(\"TypeError\", " + quote(std::string("__count__ must return an int, not ") + tn) + ", " + where + "), 0LL); })", K::I};
+				return Em{"\001 auto " + o + " = (" + v.c + "); long long _n = " + call + "; if (_n < 0) ys::raise(\"ValueError\", \"__count__ must return a non-negative int that fits in 64 bits\", " + where + "); _n; })", K::I};
+			}
 			unsup("length of this type", c->line, c->col);
 		}
 		if ((n == "int" || n == "float" || n == "bool" || n == "string") && c->args.size() == 1) {
@@ -9347,6 +9356,23 @@ Em Emitter::callExpr(CallExpr *c) {
 				if (fwIsFloat(fk)) return Em{"ys::d2i((double)(" + v.c + "), " + where + ")", K::I, true};
 				if (fk == FW_U64) return Em{"ys::fx::u64_to_I(" + v.c + ")", K::I, true};
 				return Em{"(long long)(" + v.c + ")", K::I};
+			}
+			if (v.k == K::O && (n == "int" || n == "float")) { // the class's own __to_int__ / __to_float__ (the VM insists on an int / a number)
+				FnInfo *th = v.ty ? dunderOn(v.ty, n == "int" ? "__to_int__" : "__to_float__") : nullptr;
+				if (!th) unsup(n + "() of an object without the hook", c->line, c->col);
+				K rk = kindOf(th->f->retSty);
+				std::string o = tmp();
+				std::string call = o + "->" + th->cpp + "()";
+				if (n == "int" ? !(rk == K::I) : !(rk == K::I || rk == K::F)) { // the VM runs the hook, then refuses its result
+					const char *tn = rk == K::F ? "float" : rk == K::S ? "string" : rk == K::B ? "bool" : nullptr;
+					if (!tn || (n == "float" && rk == K::B)) unsup(std::string("__to_") + n + "__ that does not return " + (n == "int" ? "an int" : "a number"), th->f->line, th->f->col);
+					return Em{"\001 auto " + o + " = (" + v.c + "); (void)(" + call + "); (ys::raise(\"TypeError\", " + quote(std::string("__to_") + n + "__ must return " + (n == "int" ? "an int" : "a number") + ", not " + tn) + ", " + where + "), " + (n == "int" ? "0LL" : "0.0") + "); })", n == "int" ? K::I : K::F};
+				}
+				bool big = rk == K::I && bigT(th->f->retSty);
+				if (n == "float" && rk == K::I) call = big ? "ys::tof(" + call + ")" : "(double)(" + call + ")";
+				Em r{"\001 auto " + o + " = (" + v.c + "); " + call + "; })", n == "int" ? K::I : K::F};
+				if (n == "int") { r.big = big; if (big) r.ty = th->f->retSty; }
+				return r;
 			}
 			if (n == "float") {
 				if (v.k == K::I || v.k == K::F || v.k == K::B) return Em{asDouble(v), K::F};
