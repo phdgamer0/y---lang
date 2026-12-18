@@ -1,0 +1,17 @@
+warning[W0044 never-changed]: 'x' is never changed
+  --> static_list_field.Y:24:14
+   |
+24 |          for x in obj.nums do: { t += x }
+   |              ^ only read
+   = help: write `for const x in ...`
+   = suggestion: make it const: `for const`
+24 ~          for const x in obj.nums do: { t += x }
+
+warning: static_list_field.Y (1 warning)
+["r3", "r4", "r5"] ["r3", "r4", "r5"] ["r3", "r4", "r5"]
+[1, 2, 3, 5] [9, 4] [1, 2, 3, 5]
+4 2 4 11
+[1, 2, 3, 5, 100] [1, 2, 3, 5, 100] [9, 4]
+5 6
+Program finished successfully in X seconds with code 0
+rc=0

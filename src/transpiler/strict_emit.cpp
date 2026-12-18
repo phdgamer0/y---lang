@@ -1140,10 +1140,12 @@ public:
 						if (l->name.compare(0, 4, "obj.") == 0) {
 							// a static field: an own slot per class (docs/strict-mode-log-s13.md); the initial value is a literal of a scalar kind
 							K sk0 = kindOf(l->sty);
-							if (!l->value || !l->sty || bigT(l->sty) || !(sk0 == K::I || sk0 == K::F || sk0 == K::B || sk0 == K::S)) unsup("static field of this type or without a type", l->line, l->col);
+							const bool lstS = l->sty && (isList(sk0) || (sk0 == K::G && l->sty->k == TK::List && l->sty->args.size() == 1 && l->sty->args[0]->k == TK::Str)); // 8G: a flat list, shared by the class and its subclasses (never assigned)
+							if (!l->value || !l->sty || bigT(l->sty) || !(sk0 == K::I || sk0 == K::F || sk0 == K::B || sk0 == K::S || lstS)) unsup("static field of this type or without a type", l->line, l->col);
 							bool lit = true; // a literal, or `-3` / `2 * 5` (constant + - * only: nothing that can raise)
 							visit(l->value, [&](Expr *x) {
 								if (x->type == ExprType::BINARY) { auto op = static_cast<BinExpr *>(x)->op; if (op != TokenType::PLUS && op != TokenType::MINUS && op != TokenType::STAR) lit = false; }
+								else if (lstS && x->type == ExprType::LIST) {}
 								else if (!(x->type == ExprType::NUMBER || x->type == ExprType::STRING || x->type == ExprType::BOOL)) lit = false;
 							});
 							if (!lit) unsup("static field initialised by a non-literal", l->line, l->col);
@@ -2950,6 +2952,8 @@ public:
 				for (LetStmt *l : ci.statics) if (l->name == "obj." + n) own = l;
 				K k = kindOf(dl->sty);
 				std::string T = cppK(k, dl->sty), slot = "ss_" + ci.name + "_" + n;
+				const bool lstS = isList(k) || k == K::G;
+				const std::string TR = lstS ? T + " &" : T; // a list static is read as the slot itself: an in-place change reaches every class that shares it
 				bool first = true;
 				if (ci.par) for (const std::string &pn : staticNames(ci.par)) if (pn == n) first = false;
 				std::string init;
@@ -2965,7 +2969,7 @@ public:
 					pop();
 				}
 				fwd += "inline ys::SSlot<" + T + "> " + slot + (own ? "{true, " + init + "}" : std::string()) + ";\n";
-				fwd += "inline " + T + " sget_" + ci.name + "_" + n + "() { return " + (own ? slot + ".v" : slot + ".has ? " + slot + ".v : sget_" + ci.par->name + "_" + n + "()") + "; }\n";
+				fwd += "inline " + TR + " sget_" + ci.name + "_" + n + "() { return " + (own ? slot + ".v" : slot + ".has ? " + slot + ".v : sget_" + ci.par->name + "_" + n + "()") + "; }\n";
 				fwd += "inline void sset_" + ci.name + "_" + n + "(" + T + " v) { " + slot + ".has = true; " + slot + ".v = std::move(v); " + slot + ".lit = true; }\n";
 				// ruling 6 (2026-12-14): `instance.f = v` writes the slot of the nearest class (from the run-time class up) that has one, as the VM writes the class that declares the field
 				fwd += "inline void sthr_" + ci.name + "_" + n + "(" + T + " v) { " + (own || first ? std::string() : "if (!" + slot + ".has) return sthr_" + ci.par->name + "_" + n + "(std::move(v)); ") + slot + ".has = true; " + slot + ".v = std::move(v); " + slot + ".lit = true; }\n";
@@ -2980,11 +2984,11 @@ public:
 					st += std::string("    ") + (first ? "virtual " : "") + "void ys_sapp_" + n + "(const std::string &x)" + (first ? "" : " override") + ";\n";
 					d += "void " + C + "::ys_sapp_" + n + "(const std::string &x) { sapp_" + cn + "(x); }\n";
 				}
-				st += std::string("    ") + (first ? "virtual " : "") + T + " ys_sget_" + n + "() const" + (first ? "" : " override") + ";\n";
+				st += std::string("    ") + (first ? "virtual " : "") + TR + " ys_sget_" + n + "() const" + (first ? "" : " override") + ";\n";
 				st += std::string("    ") + (first ? "virtual " : "") + "void ys_sset_" + n + "(" + T + " v)" + (first ? "" : " override") + ";\n";
 				st += std::string("    ") + (first ? "virtual " : "") + "void ys_sthr_" + n + "(" + T + " v)" + (first ? "" : " override") + ";\n";
 				d += "void " + C + "::ys_sthr_" + n + "(" + T + " v) { sthr_" + ci.name + "_" + n + "(std::move(v)); }\n";
-				d += T + " " + C + "::ys_sget_" + n + "() const { return sget_" + ci.name + "_" + n + "(); }\n";
+				d += TR + " " + C + "::ys_sget_" + n + "() const { return sget_" + ci.name + "_" + n + "(); }\n";
 				d += "void " + C + "::ys_sset_" + n + "(" + T + " v) { sset_" + ci.name + "_" + n + "(std::move(v)); }\n";
 			}
 		}
@@ -5750,6 +5754,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			auto *g = static_cast<GetExpr *>(tg);
 			StaticRef sr;
 			if (staticRefOf(g, sr)) {
+				if (isList(kindOf(sr.decl->sty)) || kindOf(sr.decl->sty) == K::G) unsup("assignment to a static list field", a->line, a->col);
 				// the VM creates or updates the own slot of the run-time class (`obj`) or of the named class; through an instance it makes an instance attribute: not emitted
 				if (sr.decl->isConst) unsup("assignment to a constant static field", a->line, a->col);
 				if (sr.mode == 2) { // ruling 6: written through an instance, the field of the class that declares it
@@ -6975,7 +6980,11 @@ Em Emitter::ex0(Expr *e, bool discard) {
 // a variable or an element chain: something an in-place method changes for good
 bool Emitter::isPlace(Expr *x) {
 	if (x->type == ExprType::VAR) return true;
-	if (x->type == ExprType::GET) return x->sty && kindOf(x->sty) != K::S && classOfType(static_cast<GetExpr *>(x)->object->sty);
+	if (x->type == ExprType::GET) {
+		StaticRef sr; // 8G: a list static field is the slot itself (sget returns it by reference)
+		if (x->sty && (isList(kindOf(x->sty)) || kindOf(x->sty) == K::G) && staticRefOf(static_cast<GetExpr *>(x), sr)) return true;
+		return x->sty && kindOf(x->sty) != K::S && classOfType(static_cast<GetExpr *>(x)->object->sty);
+	}
 	if (x->type == ExprType::INDEX) {
 		auto *ix = static_cast<IndexExpr *>(x);
 		if (ix->index->type == ExprType::RANGE || ix->index->type == ExprType::SLICE) return false;
