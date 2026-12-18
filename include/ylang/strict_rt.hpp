@@ -223,6 +223,7 @@ struct I {
 	Big *b;
 };
 inline I mk(i64 v) { return I{v, nullptr}; }
+i64 exit_code(I x, int line, int col); // the status of `exit(<checked int>)`: a value beyond 64 bits is the VM's ValueError
 inline double fneg(double x) { return -x; } // IEEE negation: -(0.0) is -0.0, as in the VM
 I slow_clone(I a);
 I big_lit(const char *dec); // an integer literal that does not fit 64 bits
@@ -829,6 +830,8 @@ template <class S> inline void list_insert(std::vector<S> &v, i64 i, S x, int li
 }
 template <class S> inline std::vector<S> list_reversed(const std::vector<S> &v) { return std::vector<S>(v.rbegin(), v.rend()); }
 template <class S> inline void list_reverse(std::vector<S> &v) { std::reverse(v.begin(), v.end()); }
+template <class F, class T> inline T pick_max(F lt, std::initializer_list<T> xs) { T best = *xs.begin(); for (const T &x : xs) if (lt(best, x)) best = x; return best; } // the first of equals wins
+template <class F, class T> inline T pick_min(F lt, std::initializer_list<T> xs) { T best = *xs.begin(); for (const T &x : xs) if (lt(x, best)) best = x; return best; }
 template <class S> inline void list_sort_str(std::vector<S> &v) { std::stable_sort(v.begin(), v.end(), [](const S &a, const S &b) { return *a < *b; }); }
 template <class V> inline bool lseq(const V &a, const V &b);
 // `rows.sort(reverse, modify, cmp)` of a list of lists: the VM sorts a copy with std::sort and the comparator (the arguments are copies of the rows), reverses it for `reverse`, and replaces the list only when the sort finished
@@ -1606,6 +1609,9 @@ inline std::size_t dh_elem(const B8 &x) { return (bool)x ? 1 : 0; }
 template <class T> struct DH<std::vector<T>> {
 	std::size_t operator()(const std::vector<T> &v) const { std::size_t h = v.size() + 0x9e3779b9; for (auto &e : v) h = h * 1000003u ^ dh_elem(e); return h; }
 };
+template <class... T> struct DH<std::tuple<T...>> { // a tuple of ints / strings as a key
+	std::size_t operator()(const std::tuple<T...> &t) const { std::size_t h = sizeof...(T) + 0x9e3779b9; std::apply([&](const T &...e) { ((h = h * 1000003u ^ DH<T>{}(e)), ...); }, t); return h; }
+};
 template <class K, class V> using Dict = OrdMap<K, V, DH<K>>;
 inline std::string dfmt(i64 v) { return std::to_string(v); }
 inline std::string dfmt(double v) { return fmt_f(v); }
@@ -1637,6 +1643,7 @@ inline std::string dfmt(const ys::Cp<std::vector<i64>> &p) { return fmt_li(*p); 
 inline std::string dfmt(const ys::Cp<std::vector<double>> &p) { return fmt_lf(*p); }
 inline std::string dfmt(const ys::Cp<std::vector<B8>> &p) { return fmt_lb(*p); }
 inline std::string dfmt(const ys::Cp<std::vector<ys::Cp<std::string>>> &p) { return fmt_g(*p); }
+template <class... T> inline std::string dfmt(const std::tuple<T...> &t);
 template <class K, class V> inline std::string fmt_d(const Dict<K, V> &d) {
 	if (d.empty()) return "{:}";
 	std::string r = "{";
@@ -1681,6 +1688,7 @@ template <class... T> inline long long tlen(const std::tuple<T...> &) { return (
 template <size_t I, class T> inline std::tuple_element_t<I, std::decay_t<T>> tget(T &&t) { return std::get<I>(std::forward<T>(t)); } // by value: the tuple may be a temporary
 inline std::string dkey_str(i64 k) { return std::to_string(k); }
 inline std::string dkey_str(const std::string &k) { return k; }
+template <class... T> inline std::string dkey_str(const std::tuple<T...> &k) { return dfmt(k); }
 [[noreturn]] void raise_key(const std::string &key, bool del, int line, int col); // "Key not found: k" / "Cannot delete key k: it is not in the dictionary"
 template <class K, class V> inline const V &dat(const Dict<K, V> &d, const K &k, int line, int col) {
 	auto it = d.find(k);
@@ -1755,6 +1763,7 @@ inline void dpush(std::vector<double> &v, double x) { v.push_back(x); }
 inline void dpush(std::vector<B8> &v, bool x) { v.push_back(x); }
 inline void dpush(std::vector<ys::Cp<std::string>> &v, const std::string &x) { v.push_back(ys::mkcell<std::string>(x)); }
 template <class T> inline void dpush(Lst<op<T>> &v, const op<T> &x) { v.push_back(x); }
+template <class... T> inline void dpush(std::vector<ys::Cp<std::tuple<T...>>> &v, const std::tuple<T...> &x) { v.push_back(ys::mkcell<std::tuple<T...>>(x)); }
 template <class L, class K, class V> inline L dkeys(const Dict<K, V> &d) { L r; r.reserve(d.size()); for (auto &kv : d) dpush(r, kv.first); return r; }
 template <class L, class K, class V> inline L dvalues(const Dict<K, V> &d) { L r; r.reserve(d.size()); for (auto &kv : d) dpush(r, kv.second); return r; }
 template <class L, class K> inline L set_to_list(const Set<K> &s) { std::vector<K> v(s.begin(), s.end()); std::sort(v.begin(), v.end()); L r; r.reserve(v.size()); for (auto &e : v) dpush(r, e); return r; } // the VM sorts (to_list of a set)

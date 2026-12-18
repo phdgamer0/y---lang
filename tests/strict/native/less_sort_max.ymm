@@ -1,0 +1,20 @@
+#mode=strict
+define class M: {
+   #public:
+      define function __construct__(c: int, n: str) -> object: { let self.c : int = c  let self.n : str = n }
+      define function __less__(o: M) -> bool: { return self.c < o.c }
+      define function __display__() -> str: { return self.n + string(self.c) }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let a : M = M(1, "a")
+   let b : M = M(1, "b")
+   let c : M = M(2, "c")
+   println(max(a, b).n, max(b, a).n, min(a, b).n, min(b, a).n)
+   println(max(a, b, c).n, max(c, a, b).n, min(c, a, b).n, min(b, c, a).n)
+   let l : list[M] = [c, b, M(0, "z"), a, M(2, "y")]
+   l.sort()
+   println(l)
+   println(a <= b, a >= c, c > a, c <= a)
+}

@@ -1,0 +1,9 @@
+error[E0027 ConstError]: Cannot assign to const reference
+ --> ref_const_list_elem2.Y:2:89  in main()
+  |
+2 | define function main() -> None: { let const l : list[int] = [1]  let r : int = @l[0]  r = 5  println(l) }
+  |                                                                                         ^
+  = note: ConstError (code -3060000): a const value was changed
+
+Program crashed: error code -3060000, process exit status 1
+rc=1

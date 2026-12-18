@@ -1,0 +1,53 @@
+warning[W0044 never-changed]: 'o' is never changed
+ --> bit_assign_ops.Y:5:35
+  |
+5 |       define function __bit_and__(o: int) -> Bits: { return Bits(self.v && o) }
+  |                                   ^ only read
+  = help: write `const o` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const o`
+5 ~       define function __bit_and__(const o: int) -> Bits: { return Bits(self.v && o) }
+
+warning[W0044 never-changed]: 'o' is never changed
+ --> bit_assign_ops.Y:6:34
+  |
+6 |       define function __bit_or__(o: int) -> Bits: { return Bits(self.v || o) }
+  |                                  ^ only read
+  = help: write `const o` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const o`
+6 ~       define function __bit_or__(const o: int) -> Bits: { return Bits(self.v || o) }
+
+warning[W0044 never-changed]: 'o' is never changed
+ --> bit_assign_ops.Y:7:35
+  |
+7 |       define function __bit_xor__(o: int) -> Bits: { return Bits(self.v ^^ o) }
+  |                                   ^ only read
+  = help: write `const o` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const o`
+7 ~       define function __bit_xor__(const o: int) -> Bits: { return Bits(self.v ^^ o) }
+
+warning[W0044 never-changed]: 'o' is never changed
+ --> bit_assign_ops.Y:8:35
+  |
+8 |       define function __bit_shl__(o: int) -> Bits: { return Bits(self.v << o) }
+  |                                   ^ only read
+  = help: write `const o` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const o`
+8 ~       define function __bit_shl__(const o: int) -> Bits: { return Bits(self.v << o) }
+
+warning[W0044 never-changed]: 'o' is never changed
+ --> bit_assign_ops.Y:9:35
+  |
+9 |       define function __bit_shr__(o: int) -> Bits: { return Bits(self.v >> o) }
+  |                                   ^ only read
+  = help: write `const o` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const o`
+9 ~       define function __bit_shr__(const o: int) -> Bits: { return Bits(self.v >> o) }
+
+warning: bit_assign_ops.Y (5 warnings)
+Bits(8)
+Bits(9)
+Bits(10)
+Bits(40)
+Bits(20)
+Program finished successfully in X seconds with code 0
+rc=0

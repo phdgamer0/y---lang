@@ -1,0 +1,49 @@
+warning[W0044 never-changed]: 'o' is never changed
+ --> less_cmp2.Y:4:32
+  |
+4 |       define function __less__(o: Money) -> bool: { return self.cents < o.cents }
+  |                                ^ only read
+  = help: write `const o` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const o`
+4 ~       define function __less__(const o: Money) -> bool: { return self.cents < o.cents }
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> less_cmp2.Y:9:8
+  |
+9 |    let a : Money = Money(100)
+  |        ^ only read
+  = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const a`
+9 ~    let const a : Money = Money(100)
+
+warning[W0044 never-changed]: 'b' is never changed
+  --> less_cmp2.Y:10:8
+   |
+10 |    let b : Money = Money(250)
+   |        ^ only read
+   = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const b`
+10 ~    let const b : Money = Money(250)
+
+warning[W0044 never-changed]: 'm' is never changed
+  --> less_cmp2.Y:19:8
+   |
+19 |    for m in l do: { println(m.cents) }
+   |        ^ only read
+   = help: write `for const m in ...`
+   = suggestion: make it const: `for const`
+19 ~    for const m in l do: { println(m.cents) }
+
+warning: less_cmp2.Y (4 warnings)
+true
+false
+false
+true
+true
+false
+1
+3
+5
+9
+Program finished successfully in X seconds with code 0
+rc=0

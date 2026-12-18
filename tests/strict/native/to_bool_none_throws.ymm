@@ -1,0 +1,13 @@
+#mode=strict
+define class C: {
+   #public:
+      define function __construct__() -> object: { }
+      define function __to_bool__() -> None: { throw ValueError("nob") }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let c : C = C()
+   try: { if c: println("t") } catch ValueError as e do: { println(e.message) }
+   println("end")
+}

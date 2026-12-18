@@ -1,0 +1,23 @@
+warning[W0044 never-changed]: 'k' is never changed
+ --> delete_field_dict2.Y:5:28
+  |
+5 |       define function drop(k: int) -> None: { delete self.d[k] }
+  |                            ^ only read
+  = help: write `const k` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const k`
+5 ~       define function drop(const k: int) -> None: { delete self.d[k] }
+
+warning: delete_field_dict2.Y (1 warning)
+{1 : "a", 3 : "c"}
+{3 : "c"} 1
+error[E0032 KeyError]: Cannot delete key 9: it is not in the dictionary
+ --> delete_field_dict2.Y:5:47  in drop()
+  |
+5 |       define function drop(k: int) -> None: { delete self.d[k] }
+  |                                               ^^^^^^
+  = note: KeyError (code -3090000): a key is not in the dictionary
+  = called from:
+      main() at delete_field_dict2.Y:15:5
+
+Program crashed: error code -3090000, process exit status 1
+rc=1

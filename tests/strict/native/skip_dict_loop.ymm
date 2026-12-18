@@ -1,0 +1,22 @@
+#mode=strict
+define function main() -> None: {
+    let d : dict[str, int] = {"a": 1, "b": 2, "c": 3, "d": 4, "e": 5, "f": 6}
+    for k, v in d do: {
+        println(k, v)
+        skip 1
+    }
+    for k, v in d do: {
+        println(k, v)
+        skip 2
+    }
+    let n : int = 3
+    for k in d do: {
+        println(k)
+        skip n
+    }
+    let m : int = 0
+    for k, v in d do: {
+        println(k, v)
+        skip m
+    }
+}

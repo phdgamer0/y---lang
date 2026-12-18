@@ -1,0 +1,16 @@
+warning[W0044 never-changed]: 'o' is never changed
+ --> less_sort_max.Y:5:32
+  |
+5 |       define function __less__(o: M) -> bool: { return self.c < o.c }
+  |                                ^ only read
+  = help: write `const o` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const o`
+5 ~       define function __less__(const o: M) -> bool: { return self.c < o.c }
+
+warning: less_sort_max.Y (1 warning)
+a b a b
+c c a b
+[z0, b1, a1, c2, y2]
+true false true false
+Program finished successfully in X seconds with code 0
+rc=0

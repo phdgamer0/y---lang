@@ -1,0 +1,16 @@
+#mode=strict
+define class Bag: {
+   #public:
+      define function __construct__() -> object: { let self.d : dict[int, str] = {1: "a", 2: "b", 3: "c"} }
+      define function drop(k: int) -> None: { delete self.d[k] }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let b : Bag = Bag()
+   b.drop(2)
+   println(b.d)
+   delete b.d[1]
+   println(b.d, length(b.d))
+   b.drop(9)
+}

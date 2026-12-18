@@ -1,0 +1,29 @@
+#mode=strict
+define class C: {
+   #public:
+      define function __construct__() -> object: { }
+      define function __to_bool__() -> None: { println("hook") }
+   #private:
+   #protected:
+}
+define class D: {
+   #public:
+      define function __construct__() -> object: { }
+      define function __to_bool__() -> int: { return 5 }
+   #private:
+   #protected:
+}
+define class E: {
+   #public:
+      define function __construct__() -> object: { }
+      define function __to_bool__() -> str: { return "" }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let c : C = C()
+   if c: { println("t") } else: { println("f") }
+   println(bool(D()), bool(E()))
+   while D() do: { println("w") break }
+   if not E(): { println("not E") }
+}

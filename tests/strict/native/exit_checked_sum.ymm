@@ -1,0 +1,10 @@
+#mode=strict
+define function stop(x: int) -> None: {
+   exit(x + 20)
+}
+define function main() -> None: {
+   println("start")
+   try: { stop(300) } catch ValueError as e do: { println(e.message) }
+   stop(2)
+   println("no")
+}
