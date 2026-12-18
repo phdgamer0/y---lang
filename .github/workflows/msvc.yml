@@ -98,7 +98,14 @@ jobs:
           for f in $(ls ../tests/strict/native/*.ymm | awk 'NR % 20 == 1'); do
             n=$(basename $f .ymm); [ -f "../tests/strict/native/$n.expected" ] || continue
             cp "$f" .
-            if ../build/release/ymm.exe -t "$n.ymm" -o "$n.exe" > "$n.log" 2>&1 && ./"$n.exe" < /dev/null 2>/dev/null | tr -d '\r' > "$n.out" && tr -d '\r' < "../tests/strict/native/$n.expected" | diff -q - "$n.out" > /dev/null; then ok=$((ok+1)); else bad=$((bad+1)); echo "== $n: $(grep -m1 -E 'error C[0-9]+|error:|FATAL' "$n.log" | cut -c1-200)"; fi
+            # .expected is the VM's stdout+stderr plus its "Program finished" and rc= lines: compare without those two
+            tr -d '\r' < "../tests/strict/native/$n.expected" | grep -vE '^(Program finished|rc=)' > "$n.want"
+            if ../build/release/ymm.exe -t "$n.ymm" -o "$n.exe" > "$n.log" 2>&1; then
+              ./"$n.exe" < /dev/null > "$n.out" 2>&1 || true
+              if tr -d '\r' < "$n.out" | diff -q "$n.want" - > /dev/null; then ok=$((ok+1)); else bad=$((bad+1)); echo "== $n: output differs"; [ $bad -le 3 ] && { tr -d '\r' < "$n.out" | diff "$n.want" - | head -8; }; fi
+            else
+              bad=$((bad+1)); echo "== $n: build failed: $(grep -m1 -E 'error C[0-9]+|error:|FATAL' "$n.log" | cut -c1-200)"; [ $bad -le 3 ] && tail -15 "$n.log"
+            fi
           done
           echo "ran $ok, failed $bad"
           cat *.log | grep -oE 'error C[0-9]+' | sort | uniq -c | sort -rn | head -20 || true  # no cl error at all is the goal, not a failure
