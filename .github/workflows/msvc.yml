@@ -88,6 +88,14 @@ jobs:
           done
           echo "built $ok, failed $bad"
           cat *.log | grep -oE 'error C[0-9]+' | sort | uniq -c | sort -rn | head -20 || true  # no cl error at all is the goal, not a failure
+      - name: Crash trace of the emitter on lambda_assign
+        # ymm.exe crashes emitting tests/strict/native/lambda_assign.ymm under MSVC only (clean under valgrind on Linux)
+        if: always()
+        env:
+          YMM_CRASH_TRACE: 1
+        run: |
+          mkdir -p crash && cd crash && cp ../tests/strict/native/lambda_assign.ymm .
+          ../build/release/ymm.exe --emit-cpp lambda_assign.ymm -o la.cpp 2>&1 | grep -vE '^ *([0-9]+ )?[|~=]|-->|^warning|^$' | head -60 || true
       - name: ymm -t with cl, linked against ylang_core, output compared to the VM's expected file
         if: always()
         # `ymm -t` builds through the CMake target transpiled_bin of this tree (cl, /FIylang/msvc_compat.hpp, /STACK) and the program
