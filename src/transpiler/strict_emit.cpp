@@ -3385,7 +3385,8 @@ public:
 		}
 		std::string t = cppK(k, p.sty);
 		bool boxed = isCellKind(k) && boxedNames.count(p.name);
-		if (p.mode == CopyMode::DEEP && (k == K::G || k == K::D || k == K::SE || k == K::FN)) unsup("a `$` parameter that holds objects or shared cells (the VM copies the argument, with its __clone__ hook)", line, col); // S17: it was passed as the caller's object
+		if (p.mode == CopyMode::DEEP && k == K::G && deepScalarList(p.sty) && !boxed && !capBoxParam(p)) { /* 8D: the callee copies the cells at the top of its body (prologue) */ }
+		else if (p.mode == CopyMode::DEEP && (k == K::G || k == K::D || k == K::SE || k == K::FN)) unsup("a `$` parameter that holds objects or shared cells (the VM copies the argument, with its __clone__ hook)", line, col); // S17: it was passed as the caller's object
 		if (bigT(p.sty)) {
 			if (p.mode == CopyMode::REF) unsup("a reference parameter of type bigint", line, col);
 			return "ys::I pi_" + p.name; // owned by the callee: turned into a ys::IOwn (a BigInt) at the top of its body
@@ -3402,6 +3403,11 @@ public:
 		return t + " v_" + p.name;
 	}
 
+	static bool deepScalarList(TypeP t) { // list[str], list[list[int]], ...: shared cells without objects
+		if (!t || t->k != TK::List || t->args.size() != 1) return false;
+		TypeP e = t->args[0];
+		return e && (e->k == TK::Str || e->k == TK::Int || e->k == TK::Float || e->k == TK::Bool || deepScalarList(e));
+	}
 	std::set<std::string> intRangeVars; // S21: const range variables whose bounds are all ints (the checker types every element of a range as int; a float range would print floats)
 	bool intRangeExpr(Expr *e) {
 		auto isInt = [&](Expr *x) { return !x || (x->sty && (x->sty->k == TK::Int)); };
@@ -3606,6 +3612,7 @@ public:
 			v.locked = p.mode == CopyMode::REF; // a reference parameter is the caller's variable: the VM words a failed store as for a locked variable
 			v.boxed = isCellKind(v.k) && boxedNames.count(p.name) && p.mode != CopyMode::REF;
 			if (bigT(p.sty)) { v.dyn = true; v.typedBig = true; prologue += "    ys::IOwn v_" + p.name + "(ys::to_bg(pi_" + p.name + "));\n"; }
+			if (p.mode == CopyMode::DEEP && v.k == K::G && deepScalarList(p.sty) && !v.boxed && !capBoxParam(p) && mutatedNames(f->body).count(p.name)) prologue += "    v_" + p.name + " = ys::deep(v_" + p.name + ");\n"; // `$p`: the callee's own cells
 			if (v.boxed) prologue += "    auto v_" + p.name + " = ys::mkc<" + cppK(v.k, p.sty) + ">(std::move(pi_" + p.name + "));\n";
 			else if (capBoxParam(p)) {
 				std::string T = cppK(v.k, p.sty);
@@ -9041,8 +9048,21 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 						if (!lv || lv->k != lk || lv->global || lv->boxed || lv->isAlias || lv->dyn || lv->eref || !lv->aliasOk || !cur || !cur->f) unsup("reference into this list", line, col);
 						for (auto &cp : cur->f->params) if (cp.name == ln) unsup("reference into this list", line, col);
 						bool bad = false; // the callee can reach the list only through another name of it: an `@` / alias of it, or a lambda
+						// 8D: `let w = @l` names the list but the callee reaches it only when w or l is an argument of this very call
+						std::set<std::string> names{ln};
+						std::set<Expr *> letAt;
+						visitStmts(cur->f->body, [&](Stmt *st) {
+							if (st->type != StmtType::LET) return;
+							Expr *lv0 = static_cast<LetStmt *>(st)->value;
+							if (lv0 && lv0->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(lv0)->mode == CopyMode::REF && static_cast<OwnershipExpr *>(lv0)->expr->type == ExprType::VAR && static_cast<VarExpr *>(static_cast<OwnershipExpr *>(lv0)->expr)->name == ln) {
+								names.insert(static_cast<LetStmt *>(st)->name);
+								letAt.insert(lv0);
+							}
+						}, [](Expr *) {});
+						if (fi.cls) letAt.clear();
+						else for (size_t q = 0; q < bound.size(); q++) if (q != i && bound[q]) visit(bound[q], [&](Expr *y) { if (y->type == ExprType::VAR && names.count(static_cast<VarExpr *>(y)->name)) bad = true; });
 						visitStmts(cur->f->body, [](Stmt *) {}, [&](Expr *y) {
-							if (y->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(y)->mode == CopyMode::REF) { Expr *t = static_cast<OwnershipExpr *>(y)->expr; if (t->type == ExprType::VAR && static_cast<VarExpr *>(t)->name == ln) bad = true; }
+							if (y->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(y)->mode == CopyMode::REF && !letAt.count(y)) { Expr *t = static_cast<OwnershipExpr *>(y)->expr; if (t->type == ExprType::VAR && static_cast<VarExpr *>(t)->name == ln) bad = true; }
 							if (y->type == ExprType::LAMBDA) bad = true;
 							const std::vector<Expr *> *as = nullptr;
 							if (y->type == ExprType::CALL && y->res && y->res->decl) as = &static_cast<CallExpr *>(y)->args;
