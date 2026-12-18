@@ -102,10 +102,10 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch09/ex115 | a | DONE (long tail 8A) | parameter type class[Animal] at 4:1 |
 | ch09/ex132 | a | done (8J) | list method index on a list of objects at 10:15 |
 | ch09/ex33 | a | done (8G) | field of this type at 7:18 |
-| ch09/ex39 | a (was c) | open | the VM runs it correctly and the checker has no override rule (`area() -> None` in Shape, `-> int` in Sq): left for the owner (a covariance rule would be new strict policy); native refuses the override |
+| ch09/ex39 | a | done (8L) | checker now refuses an override with another result type (S0039); row left the strict set (dynamic-by-purpose) |
 | ch09/ex45 | a | done (8G) | field n redeclared in a derived class at 19:10 |
 | ch09/ex47 | c | DONE (long tail 8C) | S0018 unknown-name: a parent class defined later in the file; the row left the strict set (dynamic-by-purpose) |
-| ch09/ex55 | a (was c) | open | the VM runs it correctly and the checker has no override rule (int `area` overridden by float): left for the owner; native refuses the override |
+| ch09/ex55 | a | done (8L) | checker now refuses an override with another result type (S0039); row left the strict set (dynamic-by-purpose) |
 | ch09/ex76 | a | done (8G) | a method whose override has another default value for a parameter at 15:62 |
 | ch09/ex78 | a | done (8G) | constructor of NoSuper that does not call super().__construct__ as a statement at 21:7 |
 | ch09/ex81 | a | done (8G) | field of type None at 4:52 |
@@ -138,7 +138,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch10/iter6 | a | done (8J) | for over several collections of this type at 10:4 |
 | ch10/logic6 | a | done (8K) | `and`/`or` that yields an operand of an object and an int at 10:60 (the xor/nand/nor/nxor part is native since 8E) |
 | ch10/ops1 | a | done (8B) | field of type int \| float at 4:10 |
-| ch10/ovl2 | a | open | member .x of an `object()` read without narrowing (needs `if o is C as v:`) at 5:67 |
+| ch10/ovl2 | a | done (8L) | checker now refuses a member of an unnarrowed `object()` (S0040); row left the strict set (dynamic-by-purpose) |
 | ch10/refl1 | a | open | field of type dict[str, list[str]] at 21:36 |
 | ch10/refl9 | a | open | method call kind at 9:71 |
 | ch10/sup2 | a | DONE (long tail 8A) | field of type class[B] at 20:13 |

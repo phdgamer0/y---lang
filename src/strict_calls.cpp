@@ -839,6 +839,13 @@ TypeP StrictTc::methodCall(MethodCallExpr *m, TypeP expected) {
 		}
 		return tInvalid();
 	}
+	if (ot->k == TK::Class && ot->name == "object" && !findClass("object") && !(m->method.size() > 4 && m->method.compare(0, 2, "__") == 0)) {
+		for (auto *a : m->args)
+			expr(isNamedArg(a) ? static_cast<BinExpr *>(a)->right : a);
+		err("unnarrowed-object", "'." + m->method + "()' on an `object()`: its class is not known; narrow it first with `if o is C as v:`", m->line, m->col, m->method, "object()")
+			.helps.push_back("the VM looks the member up by name at run time; a strict file asks `if o is C as v:` and uses `v`");
+		return tInvalid();
+	}
 	if (ot->k == TK::Class && !strictOpaqueClass(ot->name)) {
 		ClassData *cd = findClass(ot->name);
 		std::string where;

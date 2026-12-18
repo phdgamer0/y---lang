@@ -2531,7 +2531,7 @@ book/ch09/ex35.ymm	dynamic-by-purpose	no	the program writes a const: cannot assi
 book/ch09/ex36.ymm	strict	yes	
 book/ch09/ex37.ymm	failed	no	checker: error[S0020 no-such-member]: class 'Animal' has no method 'fetch'
 book/ch09/ex38.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: cannot call the constructor of 'Mid': '__construct__' is missing the argument 'a' (the original catches an error and prints it)
-book/ch09/ex39.ymm	strict	no	override of area with another result type at 13:7
+book/ch09/ex39.ymm	dynamic-by-purpose	no	owner ruling 2026-12-19: an override must keep the result type (no covariance); the checker refuses `-> int` over `-> None` (S0039), the original ran it
 book/ch09/ex40.ymm	strict	yes	
 book/ch09/ex42.ymm	strict	yes	
 book/ch09/ex43.ymm	strict	yes	
@@ -2544,7 +2544,7 @@ book/ch09/ex50.ymm	dynamic-by-purpose	no	the program uses a name that is not def
 book/ch09/ex51.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'self' is not defined (the original ends with E0013 NameError)
 book/ch09/ex52.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'n' is not defined (the original ends with E0013 NameError)
 book/ch09/ex54.ymm	strict	yes	
-book/ch09/ex55.ymm	strict	no	override of area with a result of another numeric kind than the ancestor's at 37:7
+book/ch09/ex55.ymm	dynamic-by-purpose	no	owner ruling 2026-12-19: an override must keep the result type (no covariance); the checker refuses `-> float` over `-> int` (S0039), the original ran it
 book/ch09/ex56.ymm	strict	yes	
 book/ch09/ex57.ymm	strict	yes	
 book/ch09/ex61.ymm	dynamic-by-purpose	no	variable/field changes type
@@ -2686,7 +2686,7 @@ book/ch10/ovl10.ymm	strict	yes
 book/ch10/ovl11.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no overload of 'K.n' takes (bool) (the original catches an error and prints it) [after a missing annotation the checker also reports it]
 book/ch10/ovl12.ymm	strict	yes	
 book/ch10/ovl13.ymm	dynamic-by-purpose	no	the program uses an operator on the wrong types: no __plus__ of class 'Vec' takes a Other (the original catches an error and prints it)
-book/ch10/ovl2.ymm	strict	no	member .x of an `object()` read without narrowing (needs `if o is C as v:`) at 5:67
+book/ch10/ovl2.ymm	dynamic-by-purpose	no	owner ruling 2026-12-19: a member of an `object()` needs `if o is C as v:` first; the checker refuses `o.x` (S0040), the original reads it by name at run time
 book/ch10/ovl3.ymm	strict	yes	
 book/ch10/ovl4.ymm	strict	yes	
 book/ch10/ovl5.ymm	strict	yes	

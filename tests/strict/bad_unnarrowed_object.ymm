@@ -1,0 +1,17 @@
+#mode=strict
+define class C: {
+   #public:
+      define function __construct__(x: int) -> object: { let self.x : int = x }
+      define function get() -> int: { return self.x }
+   #private:
+   #protected:
+}
+define function f(const o: object()) -> int: { return o.x }
+define function g(const o: object()) -> int: { return o.get() }
+define function ok(const o: object()) -> int: {
+   if o is C as v: { return v.x + v.get() }
+   return 0
+}
+define function main() -> None: {
+   println(f(C(1)), g(C(2)), ok(C(3)))
+}

@@ -45,6 +45,8 @@ const std::vector<LintInfo> &strictTable() {
 		{"narrow-alias", "an `as @n` reference into a union that something could change to another alternative"},
 		{"capture-unknown", "a closure capture list (`function<<a, b>>`) that names a variable which is not visible where the function is made"},
 		{"capture-name", "a closure capture list that names a parameter of the same function"},
+		{"override-result", "a method that overrides another with a different result type (no covariance)"},
+		{"unnarrowed-object", "a field or method of an `object()` value that was not narrowed to a class first"},
 	};
 	return table;
 }

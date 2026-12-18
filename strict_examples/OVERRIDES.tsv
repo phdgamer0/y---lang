@@ -129,3 +129,6 @@ book/ch06/l06_typed_copies.ymm	dynamic-by-purpose	owner ruling 2026-12-16: a str
 book/ch06/l02_typed_init.ymm	dynamic-by-purpose	owner ruling 2026-12-16: a str put into a list[int] is an error; the program does it on purpose to show the TypeError
 book/ch09/ex133.ymm	dynamic-by-purpose	owner ruling 2026-12-16: a str put into a list[int] is an error; the program does it on purpose to show the TypeError
 book/ch15/p7/d/c11.ymm	dynamic-by-purpose	owner ruling 2026-12-16: a str put into a list[int] is an error; the program does it on purpose to show the TypeError
+book/ch09/ex39.ymm	dynamic-by-purpose	owner ruling 2026-12-19: an override must keep the result type (no covariance); the checker refuses `-> int` over `-> None` (S0039), the original ran it
+book/ch09/ex55.ymm	dynamic-by-purpose	owner ruling 2026-12-19: an override must keep the result type (no covariance); the checker refuses `-> float` over `-> int` (S0039), the original ran it
+book/ch10/ovl2.ymm	dynamic-by-purpose	owner ruling 2026-12-19: a member of an `object()` needs `if o is C as v:` first; the checker refuses `o.x` (S0040), the original reads it by name at run time

@@ -1958,6 +1958,47 @@ void StrictTc::collect(const std::vector<Stmt *> &prog) {
 			fi->index = (int)funcs[f->name].size();
 			funcs[f->name].push_back(fi);
 		}
+	// an override keeps the result type of the method it overrides (no covariance: `-> None` by `-> int` and `-> int` by `-> float` are errors)
+	for (Stmt *s : prog) {
+		if (!s || s->type != StmtType::CLASS)
+			continue;
+		auto it = classes.find(static_cast<ClassStmt *>(s)->name);
+		if (it == classes.end() || it->second->decl != static_cast<ClassStmt *>(s))
+			continue;
+		std::vector<std::string> chain = mro(it->first);
+		for (auto &mk : it->second->methods) {
+			if (mk.first == "__construct__" || mk.first == "__destruct__")
+				continue;
+			for (auto &m : mk.second) {
+				if (!m->ret || m->ret->k == TK::Invalid || !m->decl)
+					continue;
+				for (size_t ci = 1; ci < chain.size(); ci++) {
+					ClassData *pc = findClass(chain[ci]);
+					if (!pc)
+						continue;
+					auto pm = pc->methods.find(mk.first);
+					if (pm == pc->methods.end())
+						continue;
+					bool flagged = false;
+					for (auto &q : pm->second) {
+						if (!q->ret || q->ret->k == TK::Invalid || q->params.size() != m->params.size() || q->ret->str() == m->ret->str())
+							continue;
+						bool same = true;
+						for (size_t k = 0; k < q->params.size(); k++)
+							same = same && q->params[k].type == m->params[k].type;
+						if (!same)
+							continue;
+						err("override-result", "'" + mk.first + "' of '" + it->first + "' returns " + m->ret->str() + ", but the method it overrides in '" + chain[ci] + "' returns " + q->ret->str(), m->decl->nameLine ? m->decl->nameLine : m->decl->line, m->decl->nameLine ? m->decl->nameCol : m->decl->col, mk.first, "result differs")
+							.helps.push_back("an override keeps the result type of the method it overrides; declare the same `-> " + q->ret->str() + "` in both");
+						flagged = true;
+						break;
+					}
+					if (flagged)
+						break;
+				}
+			}
+		}
+	}
 	// overloads: two with the same parameter types are a duplicate
 	for (auto &kv : funcs)
 		for (size_t i = 0; i < kv.second.size(); i++)

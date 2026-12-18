@@ -1,0 +1,16 @@
+error[S0040 unnarrowed-object]: '.x' on an `object()`: its class is not known; narrow it first with `if o is C as v:`
+ --> bad_unnarrowed_object.Y:9:57
+  |
+9 | define function f(const o: object()) -> int: { return o.x }
+  |                                                         ^ object()
+  = help: the VM looks the member up by name at run time; a strict file asks `if o is C as v:` and uses `v`
+
+error[S0040 unnarrowed-object]: '.get()' on an `object()`: its class is not known; narrow it first with `if o is C as v:`
+  --> bad_unnarrowed_object.Y:10:57
+   |
+10 | define function g(const o: object()) -> int: { return o.get() }
+   |                                                         ^^^ object()
+   = help: the VM looks the member up by name at run time; a strict file asks `if o is C as v:` and uses `v`
+
+error: could not compile bad_unnarrowed_object.Y (2 errors)
+rc=1

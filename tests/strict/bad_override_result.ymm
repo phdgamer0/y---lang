@@ -1,0 +1,18 @@
+#mode=strict
+define class Shape: {
+   #public:
+      define function area() -> None: { throw NotImplementedError, "area() must be overridden" }
+      define function size() -> int: { return 1 }
+   #protected:
+   #private:
+}
+define class Sq: inherits Shape: {
+   #public:
+      define function area() -> int: { return 4 }
+      define function size() -> float: { return 1.5 }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   println(Sq().area())
+}
