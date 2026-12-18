@@ -1,0 +1,21 @@
+#mode=strict
+define class V: {
+   #public:
+      define function __construct__(const x: int | float) -> object: { let self.x : int | float = x }
+      define function bump() -> None: { self.x = self.x * 3 }
+      define function __display__() -> str: { return "V(" + string(self.x) + ")" }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let a : V = V(2)
+   let b : V = V(1.5)
+   a.bump()
+   b.bump()
+   println(a, b, a.x, b.x)
+   a.x = 4611686018427387904
+   a.bump()
+   println(a)
+   a.x = 2.5
+   println(a.x + 1)
+}

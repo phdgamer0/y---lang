@@ -131,7 +131,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch10/iter2 | a | open | loop over an object whose __traverse__ is not `return self.field` or a body that returns a fresh list at 10:4 |
 | ch10/iter6 | a | open | for over several collections of this type at 10:4 |
 | ch10/logic6 | a | open | truth value of an object of unknown class at 0:0 |
-| ch10/ops1 | a | open | field of type int \| float at 4:10 |
+| ch10/ops1 | a | done (8B) | field of type int \| float at 4:10 |
 | ch10/ovl2 | a | open | member .x of an `object()` read without narrowing (needs `if o is C as v:`) at 5:67 |
 | ch10/refl1 | a | open | field of type dict[str, list[str]] at 21:36 |
 | ch10/refl9 | a | open | method call kind at 9:71 |
