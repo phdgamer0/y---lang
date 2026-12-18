@@ -2630,7 +2630,7 @@ public:
 		for (LetStmt *l : allFields(ci)) {
 			K k = kindOf(l->sty);
 			if (bigT(l->sty)) unsup("bigint field (the VM locks such a field to int)", l->line, l->col);
-			if (!(k == K::I || k == K::F || k == K::FX || k == K::B || k == K::S || k == K::LI || k == K::LF || k == K::LB || k == K::O || k == K::LO || k == K::G || k == K::P || k == K::U || k == K::ER || k == K::FN || (k == K::RG && (l->sty->k == TK::Bytes || l->sty->k == TK::Tuple))))
+			if (!(k == K::I || k == K::F || k == K::FX || k == K::B || k == K::S || k == K::LI || k == K::LF || k == K::LB || k == K::O || k == K::LO || k == K::G || k == K::P || k == K::U || k == K::ER || k == K::FN || (k == K::D && dictScalar(l->sty)) || (k == K::RG && (l->sty->k == TK::Bytes || l->sty->k == TK::Tuple))))
 				unsup("field of type " + l->sty->str(), l->line, l->col);
 			st += "    " + cppK(k, l->sty) + " f_" + l->name.substr(5) + "{};\n";
 		}
@@ -3171,6 +3171,11 @@ public:
 		if (!(k == K::I || k == K::F || k == K::B || k == K::S)) return nullptr;
 		TypeP d = tDict(tStr(), p.sty);
 		return kindOf(d) == K::D ? d : nullptr;
+	}
+	bool dictScalar(TypeP t) { // dict[int | str, int | float | bool | str]: a table of plain values
+		if (!t || t->k != TK::Dict || t->args.size() != 2 || bigT(t->args[0]) || bigT(t->args[1])) return false;
+		K kk = kindOf(t->args[0]), vk = kindOf(t->args[1]);
+		return (kk == K::I || kk == K::S) && (vk == K::I || vk == K::F || vk == K::B || vk == K::S);
 	}
 	TypeP variadicList(const ParamSpec &p) {
 		if (!p.isVariadic || !p.sty || bigT(p.sty) || p.sty->k == TK::Enum) return nullptr;
@@ -5351,7 +5356,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 				return;
 			}
 			if (base.k == K::D) { // key first, then the old value (compound), then the right-hand side, then the store: probed in docs/strict-mode-log-s7.md
-				if (ix->base->type != ExprType::VAR) {
+				if (ix->base->type != ExprType::VAR && !(ix->base->type == ExprType::GET && dictScalar(ix->base->sty) && static_cast<GetExpr *>(ix->base)->object->type == ExprType::VAR)) { // (a dict field of a variable or `self`: a C++ lvalue)
 					auto *ib = ix->base->type == ExprType::INDEX ? static_cast<IndexExpr *>(ix->base) : nullptr; // LT-B5: `d[a][b] = v` of a dict of dicts: the inner dict is the cell `(*ys::dat(d, a))`
 					if (!(ib && ib->base->type == ExprType::VAR && ib->base->sty && kindOf(ib->base->sty) == K::D && dictCell(ib->base->sty->args[1]))) unsup("store into a dict that is not a variable", a->line, a->col);
 				}
@@ -5970,7 +5975,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		case K::U: if (isClassUnion(t)) unsup("a union of objects from a library call", line, col); r.c = "ys::from<" + cppT(t) + ">(" + v + ")"; break;
 		case K::T: r.c = "ys::from<" + cppT(t) + ">(" + v + ")"; break;
 		case K::SE: r.c = "ys::from<" + cppT(t) + ">(" + v + ")"; break;
-		case K::D: if (dictCell(t->args[1]) || bigT(t->args[1]) || kindOf(t->args[1]) == K::NM || kindOf(t->args[1]) == K::U) unsup("library result of type " + t->str(), line, col); r.c = "ys::from<" + cppT(t) + ">(" + v + ")"; r.ty = t; break;
+		case K::D: if ((dictCell(t->args[1]) && !(t->args[1]->k == TK::List && (kindOf(t->args[1]) == K::LI || kindOf(t->args[1]) == K::LF || kindOf(t->args[1]) == K::LB))) || bigT(t->args[1]) || kindOf(t->args[1]) == K::NM || kindOf(t->args[1]) == K::U) unsup("library result of type " + t->str(), line, col); r.c = "ys::from<" + cppT(t) + ">(" + v + ")"; r.ty = t; break;
 		case K::RG: r.c = v; r.ty = t; break;
 		case K::P: r.c = "ys::from_opt<" + cppT(optInner(t)) + ">(" + v + ")"; break;
 		case K::N: r.c = "((void)" + v + ")"; break;
@@ -6388,7 +6393,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			}
 			if (g->object->sty && classOfType(g->object->sty)) {
 				K fk = kindOf(e->sty);
-				if (!(fk == K::I || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::O || fk == K::LO || fk == K::G || fk == K::P || fk == K::U || fk == K::ER || fk == K::FN || (fk == K::RG && e->sty && (e->sty->k == TK::Bytes || e->sty->k == TK::Tuple)))) unsup("field of type " + (e->sty ? e->sty->str() : std::string("?")), e->line, e->col);
+				if (!(fk == K::I || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::O || fk == K::LO || fk == K::G || fk == K::P || fk == K::U || fk == K::ER || fk == K::FN || (fk == K::D && dictScalar(e->sty)) || (fk == K::RG && e->sty && (e->sty->k == TK::Bytes || e->sty->k == TK::Tuple)))) unsup("field of type " + (e->sty ? e->sty->str() : std::string("?")), e->line, e->col);
 				if (narrowedOpt(g)) return Em{guardObj(g->object, 'g', g->name, g->line, g->col) + "->f_" + g->name + ".value()", fk, false, e->sty};
 				return Em{guardObj(g->object, 'g', g->name, g->line, g->col) + "->f_" + g->name, fk, false, e->sty};
 			}
@@ -9962,7 +9967,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 	}
 	if (!(recv.k == K::S || isList(recv.k) || recv.k == K::G)) unsup("method on this type", m->line, m->col);
 	if (m->object->type == ExprType::INDEX && recv.k == K::S && static_cast<IndexExpr *>(m->object)->base->sty && kindOf(static_cast<IndexExpr *>(m->object)->base->sty) == K::D) unsup("string method on a dict value (the VM changes the stored string in place; S15 n16)", m->line, m->col);
-	if (m->object->type == ExprType::GET && recv.k == K::S) unsup("string method on a field (the VM does not change a field string in place consistently)", m->line, m->col);
+	if (m->object->type == ExprType::GET && recv.k == K::S && !(m->sty && (m->sty->k == TK::List || m->sty->k == TK::Int || m->sty->k == TK::Bool) && m->method != "reserve" && m->method != "resize" && m->method != "append" && m->method != "sort" && m->method != "reverse")) unsup("string method on a field (the VM does not change a field string in place consistently)", m->line, m->col);
 	if ((m->object->type == ExprType::CALL || m->object->type == ExprType::METHOD_CALL) && m->object->res && (m->object->res->kind == Resolved::Method || m->object->res->kind == Resolved::UserFunction || m->object->res->kind == Resolved::ImportedFunction || m->object->res->kind == Resolved::SuperCall) && (recv.k == K::S || (m->res->sig.size() && m->res->sig[0] == '!')))
 		unsup("in-place method on the result of a user call (the VM returns the very object)", m->line, m->col);
 	bool lvalue = isPlace(m->object);

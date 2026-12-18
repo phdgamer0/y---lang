@@ -1,0 +1,31 @@
+#mode=strict
+define class Bag: {
+   #public:
+      define function __construct__() -> object: {
+         let self.d : dict[str, int] = {"a": 1, "b": 2}
+         let self.f : dict[int, float] = {1: 0.5}
+      }
+      define function add(k: str, n: int) -> None: { self.d[k] = n }
+      define function total() -> int: {
+         let t : int = 0
+         for k in self.d do: { t += self.d[k] }
+         return t
+      }
+      define function has(k: str) -> bool: { return k is in self.d }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let b : Bag = Bag()
+   b.add("c", 10)
+   println(b.d, b.total(), b.has("a"), b.has("z"))
+   b.d["a"] = 100
+   println(b.d["a"], length(b.d), b.f)
+   let copy : dict[str, int] = b.d
+   copy["q"] = 1
+   println(length(copy), length(b.d))
+   b.f[2] = 1.5
+   println(b.f.keys(), b.f.get(2, 0.0))
+   let t : tuple[int, int, int, int] = (3, 1, 2, 3)
+   println(t.group_by(define lambda function(x: int) -> int: { return x % 2 }))
+}

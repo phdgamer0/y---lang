@@ -1274,6 +1274,11 @@ template <class K, class T, class H> inline void read_back(const V &v, OrdMap<K,
 	dst.clear();
 	for (size_t i = 0; i < V::len(ks); i++) { K k; T x; read_back(V::at(ks, i), k); read_back(V::at(vs, i), x); dst[k] = x; }
 }
+template <class K, class S, class H> inline void read_back(const V &v, OrdMap<K, Cp<S>, H> &dst) { // a dict[K, list[scalar]] from the library: every list is a new cell
+	V ks = V::dict_keys(v), vs = V::dict_vals(v);
+	dst.clear();
+	for (size_t i = 0; i < V::len(ks); i++) { K k; read_back(V::at(ks, i), k); auto c = mkcell<S>(); read_back(V::at(vs, i), *c); dst[k] = c; }
+}
 template <class... T> inline void read_back(const V &v, std::tuple<T...> &dst) { size_t i = 0; std::apply([&](auto &...x) { (read_back(V::tat(v, i++), x), ...); }, dst); }
 inline void read_back(const V &v, Num &dst) { dst = V::is_float(v) ? Num(as_f(v)) : Num(as_I(v)); }
 inline void read_back(const V &v, i64 &dst) { dst = as_int(v, S_ELEM, "", 0, 0); }
