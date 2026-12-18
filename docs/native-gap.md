@@ -66,10 +66,10 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch06/c05_tuple_keys | a | DONE (long tail 7) | variable type dict[tuple[int, int], str] at 3:4 |
 | ch06/d02b_set_object_copy | a | done (8J) | variable type set[Box] at 12:4 |
 | ch06/d07_set_uses | a | DONE (long tail 7) | set literal of type set[int] at 10:26 |
-| ch06/e10_key_types | a | open | variable type dict[tuple[int, int] \| int \| float \| bool \| str, str] at 3:4 |
+| ch06/e10_key_types | a | done (8L) | a dict keyed by a union of scalars and tuples: a std::variant key (equal within one alternative) |
 | ch06/f08_vector_functional | a | done (8H) | vector method select at 3:13 |
 | ch06/k01b_comp_dict_dup | a | done (8E) | dict loop variable that is put in a list at 4:12 |
-| ch06/k03_comp_flatten | a | open | flatten() changes its receiver in place (and its type; S15 n18) at 6:9 |
+| ch06/k03_comp_flatten | a | done (8L) | `x.flatten()` re-binds a local list of flat lists to the flat list; later uses may only print it |
 | ch06/n01_bfs | a | DONE (long tail 7) | parameter type set[tuple[int, int]] at 12:1 |
 | ch07/b02 | a | done (8L) | bigint member of a union: a ys::Num alternative; switch on a union |
 | ch07/f06 | a | DONE (long tail 7) | skip outside a range/list loop at 6:9 |

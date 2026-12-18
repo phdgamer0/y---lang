@@ -1,0 +1,9 @@
+int bool string tuple float 5
+{1 : "int", true : "bool", "s" : "string", (1, 2) : "tuple", 2.5 : "float", 3 : "three", 1.0 : "one point zero", false : "no"}
+Key not found: 9
+Key not found: zz
+Key not found: 0.5
+Key not found: (4, 5)
+8
+Program finished successfully in X seconds with code 0
+rc=0

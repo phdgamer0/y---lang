@@ -151,6 +151,11 @@ bool isFxUnion(TypeP t) { // two or more fixed-width kinds, maybe None: held as 
 	}
 	return n >= 2;
 }
+bool keyUnion(TypeP t) { // 8L: a dict key of several scalar kinds (int, float, bool, str, tuples of ints / strings): a std::variant, equal only within one alternative like the VM's keys
+	if (!t || t->k != TK::Union || t->args.size() < 2) return false;
+	for (auto *a : t->args) if (!(a->k == TK::Int || a->k == TK::Float || a->k == TK::Bool || a->k == TK::Str || (a->k == TK::Tuple && !a->flex && !a->args.empty() && [&] { for (auto *x : a->args) if (!(x->k == TK::Int || x->k == TK::Str)) return false; return true; }()))) return false;
+	return true;
+}
 bool tupKey(TypeP t) { // LT7: a tuple of ints and strings as a dict key / set element (std::tuple: hashed and compared by every element)
 	if (!t || t->k != TK::Tuple || t->flex || t->args.empty()) return false;
 	for (auto *a : t->args) if (!(a->k == TK::Int || a->k == TK::Str)) return false;
@@ -213,7 +218,7 @@ K kindOf(TypeP t) {
 	case TK::Dict:
 		{
 			auto enumKI = [&](TypeP a) { return a->k == TK::Enum && (kindOf(a) == K::I || kindOf(a) == K::S); }; // an enum member is its int / str at run time
-			if (t->args.size() == 2 && (t->args[0]->k == TK::Int || t->args[0]->k == TK::Str || enumKI(t->args[0]) || tupKey(t->args[0]) || (t->args[0]->k == TK::Class && gHashCls.count(t->args[0]->name))) &&
+			if (t->args.size() == 2 && (t->args[0]->k == TK::Int || t->args[0]->k == TK::Str || enumKI(t->args[0]) || tupKey(t->args[0]) || (t->args[0]->k == TK::Class && gHashCls.count(t->args[0]->name)) || keyUnion(t->args[0])) &&
 				(t->args[1]->k == TK::Int || t->args[1]->k == TK::BigInt || t->args[1]->k == TK::Float || t->args[1]->k == TK::Bool || t->args[1]->k == TK::Str || enumKI(t->args[1]) || dictCell(t->args[1]) || isNumUnion(t->args[1]) || isScalarUnion(t->args[1]) || (t->args[1]->k == TK::Class && classOfType(t->args[1])) || (t->args[1]->k == TK::ClassObj && kindOf(t->args[1]) == K::CL))) return K::D; // (a dict of objects: the values are handles)
 		}
 		return K::X;
@@ -6325,6 +6330,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 				TypeP kt = base.ty->args[0], vt = base.ty->args[1];
 				K kk = kindOf(kt), vk = kindOf(vt);
 				Em idx = ex(ix->index);
+				if (keyUnion(kt) && idx.k != K::U && !idx.big) { Sink uk{"ys::S_TYPED", "", a->line, a->col}; idx = Em{conv(idx, K::U, uk, a->line, a->col, kt), K::U, false, kt}; } // 8L
 				if (idx.k != kk || (idx.big && !safeInt(ix->index))) unsup("dict key of this kind", a->line, a->col);
 				Sink ksk{"ys::S_TYPED", "", ix->line, ix->col};
 				Sink vsk{kk == K::S ? "ys::S_DVALS" : "ys::S_DVALI", "", a->line, a->col};
@@ -7719,6 +7725,7 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 	Em idx = ex(ix->index);
 	if (base.k == K::D) {
 		TypeP vt = base.ty->args[1];
+		if (keyUnion(base.ty->args[0]) && idx.k != K::U && !idx.big) { Sink uk{"ys::S_TYPED", "", ix->line, ix->col}; idx = Em{conv(idx, K::U, uk, ix->line, ix->col, base.ty->args[0]), K::U, false, base.ty->args[0]}; } // 8L: a key into a dict keyed by a union
 		if (idx.k != kindOf(base.ty->args[0]) || (idx.big && !safeInt(ix->index))) unsup("dict key of this kind", ix->line, ix->col);
 		if (effectful(ix->base) && effectful(ix->index)) unsup("dict index with effects on both sides", ix->line, ix->col);
 		Sink ksk{"ys::S_TYPED", "", ix->line, ix->col};

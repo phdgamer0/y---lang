@@ -1763,6 +1763,11 @@ template <class T> struct DH<std::vector<T>> {
 template <class... T> struct DH<std::tuple<T...>> { // a tuple of ints / strings as a key
 	std::size_t operator()(const std::tuple<T...> &t) const { std::size_t h = sizeof...(T) + 0x9e3779b9; std::apply([&](const T &...e) { ((h = h * 1000003u ^ DH<T>{}(e)), ...); }, t); return h; }
 };
+template <> struct DH<bool> { std::size_t operator()(const bool &k) const { return k ? 0x9e3779b9u + 1 : 0x9e3779b9u; } };
+template <> struct DH<double> { std::size_t operator()(const double &k) const { return std::hash<double>{}(k) + 0x9e3779b9; } };
+template <class... T> struct DH<std::variant<T...>> { // 8L: a key of several scalar kinds: the alternative's hash mixed with its index
+	std::size_t operator()(const std::variant<T...> &k) const { return std::visit([&](const auto &x) { return DH<std::decay_t<decltype(x)>>{}(x) * 31u + k.index(); }, k); }
+};
 // 8J: an object as a set element / dict key: equal by the class and every field (`oeq`), hashed like the VM's ValueHash of an instance
 template <class T> struct OKey {
 	op<T> p;
@@ -1781,6 +1786,7 @@ inline std::string dfmt(double v) { return fmt_f(v); }
 inline std::string dfmt(bool v) { return v ? "true" : "false"; }
 inline std::string dfmt(const std::string &v) { return "\"" + v + "\""; }
 inline std::string dfmt(const Num &v) { return fmt_num(v); } // a bigint value
+
 template <class T> inline std::string dfmt(const std::vector<T> &v) { return V::str(vof(v)); } // a list inside a set
 template <class K> using Set = OrdSet<K, DH<K>>;
 template <class K> inline std::string fmt_set(const Set<K> &s) {
@@ -1801,6 +1807,7 @@ template <class T> inline std::string skey_str(const std::vector<T> &k) { return
 template <class K> inline void sremove(Set<K> &s, const K &k, int line, int col) { if (__builtin_expect(s.erase(k) == 0, 0)) raise_set_missing(skey_str(k), line, col); }
 template <class K> inline bool shas(const K &k, const Set<K> &s) { return s.find(k) != s.end(); }
 inline std::string dfmt(std::monostate) { return "None"; }
+template <class... T> inline std::string dfmt(const std::tuple<T...> &t); // (a tuple member of a union key)
 template <class... T> inline std::string dfmt(const std::variant<T...> &u) { return std::visit([](const auto &x) { return dfmt(x); }, u); }
 inline std::string dfmt(const ys::Cp<std::vector<i64>> &p) { return fmt_li(*p); } // a list held by a dict
 inline std::string dfmt(const ys::Cp<std::vector<double>> &p) { return fmt_lf(*p); }
@@ -1852,6 +1859,9 @@ template <size_t I, class T> inline std::tuple_element_t<I, std::decay_t<T>> tge
 inline std::string dkey_str(i64 k) { return std::to_string(k); }
 inline std::string dkey_str(const std::string &k) { return k; }
 template <class... T> inline std::string dkey_str(const std::tuple<T...> &k) { return dfmt(k); }
+inline std::string dkey_str(double k) { return fmt_f(k); } // 8L: the alternatives of a union key
+inline std::string dkey_str(bool k) { return k ? "true" : "false"; }
+template <class... T> inline std::string dkey_str(const std::variant<T...> &k) { return std::visit([](const auto &x) { return dkey_str(x); }, k); }
 inline void unpack_n(size_t have, size_t want, int line, int col) { if (have != want) raise("ValueError", "Cannot unpack " + std::to_string(have) + " values into " + std::to_string(want) + " variables", line, col); } // 8J: `let a, b = list`
 [[noreturn]] void raise_key(const std::string &key, bool del, int line, int col); // "Key not found: k" / "Cannot delete key k: it is not in the dictionary"
 template <class K, class V> inline const V &dat(const Dict<K, V> &d, const K &k, int line, int col) {
