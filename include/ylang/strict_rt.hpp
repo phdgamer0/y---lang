@@ -1310,11 +1310,14 @@ template <class T> inline T from(const V &v) { T r; read_back(v, r); return r; }
 template <class T> inline std::optional<T> from_opt(const V &v) { if (V::is_none(v)) return std::nullopt; return from<T>(v); } // `T | None` from the library
 // ---------------------------------------------------------------------------------------------------- cached functions (docs/strict-mode-log-s9.md)
 // The VM's memo table of a `cached` function: the key is the tuple of the coerced arguments, equal by type and value (a float key compares with ==, so 0.0 and -0.0 are one key, NaN never matches).
+template <class T> inline size_t khash(const T &x) { return std::hash<T>{}(x); }
+template <class T> inline size_t khash(const std::vector<T> &v) { size_t h = v.size(); for (auto &e : v) h ^= khash(e) + 0x9e3779b9 + (h << 6) + (h >> 2); return h; } // a list as a key (LT8B)
+template <class... T> inline size_t khash(const std::variant<T...> &u) { return std::visit([&](const auto &x) { return khash(x) * 31 + u.index(); }, u); } // a union as a key: the alternative counts
 template <class V, class... A> struct CallMemo {
 	struct H {
 		size_t operator()(const std::tuple<A...> &t) const {
 			size_t h = 0;
-			std::apply([&](const auto &...x) { ((h ^= std::hash<std::decay_t<decltype(x)>>{}(x) + 0x9e3779b9 + (h << 6) + (h >> 2)), ...); }, t);
+			std::apply([&](const auto &...x) { ((h ^= khash(x) + 0x9e3779b9 + (h << 6) + (h >> 2)), ...); }, t);
 			return h;
 		}
 	};

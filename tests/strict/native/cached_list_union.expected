@@ -1,0 +1,18 @@
+warning[W0044 never-changed]: 'x' is never changed
+  --> cached_list_union.Y:12:8
+   |
+12 |    for x in xs do: { s += x }
+   |        ^ only read
+   = help: write `for const x in ...`
+   = suggestion: make it const: `for const`
+12 ~    for const x in xs do: { s += x }
+
+warning: cached_list_union.Y (1 warning)
+2 2
+1
+2 2
+8.0 8.0 8.0 None 5
+9
+9
+Program finished successfully in X seconds with code 0
+rc=0

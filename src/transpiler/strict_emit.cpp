@@ -1299,10 +1299,11 @@ public:
 		if (method) unsup("cached method", line, col);
 		for (auto &p : ps) {
 			K k = kindOf(p.sty);
-			if (p.mode == CopyMode::REF || p.isVariadic || p.isKwargs || bigT(p.sty) || !(k == K::I || k == K::F || k == K::B || k == K::S)) unsup("cached function with a parameter of type " + (p.sty ? p.sty->str() : std::string("?")), line, col);
+			bool uk = k == K::U && isScalarUnion(p.sty) && !hasMember(p.sty, TK::List); // LT8B: a union of scalars is the key as it is (the alternative and the value); a flat list is copied into the key
+			if (p.mode == CopyMode::REF || p.isVariadic || p.isKwargs || bigT(p.sty) || !(k == K::I || k == K::F || k == K::B || k == K::S || isList(k) || uk)) unsup("cached function with a parameter of type " + (p.sty ? p.sty->str() : std::string("?")), line, col);
 		}
 		K r = kindOf(ret);
-		if (!(r == K::I || r == K::F || r == K::B || r == K::S || r == K::N)) unsup("cached function returning " + (ret ? ret->str() : std::string("?")), line, col);
+		if (!(r == K::I || r == K::F || r == K::B || r == K::S || r == K::N || (r == K::U && isScalarUnion(ret) && !hasMember(ret, TK::List)))) unsup("cached function returning " + (ret ? ret->str() : std::string("?")), line, col);
 	}
 	// the memo table type for these parameters and result, and the code that wraps an already emitted body `inner` (the text of a function that returns R)
 	std::string memoWrap(const std::vector<ParamSpec> &ps, K ret, TypeP retTy, const std::string &inner, const std::string &I, bool lam) {
@@ -1310,7 +1311,7 @@ public:
 		for (size_t i = 0; i < ps.size(); i++) {
 			K k = kindOf(ps[i].sty);
 			bool boxedP = k == K::S && (lam || boxedNames.count(ps[i].name));
-			keyT += (i ? ", " : "") + std::string(k == K::I ? "long long" : k == K::F ? "double" : k == K::B ? "bool" : "std::string");
+			keyT += (i ? ", " : "") + (isList(k) || k == K::U ? cppT(ps[i].sty) : std::string(k == K::I ? "long long" : k == K::F ? "double" : k == K::B ? "bool" : "std::string"));
 			key += (i ? ", " : "") + std::string(boxedP ? "pi_" : "v_") + ps[i].name;
 		}
 		std::string o = I + "static ys::CallMemo<" + V + (keyT.empty() ? "" : ", ") + keyT + "> _memo;\n";

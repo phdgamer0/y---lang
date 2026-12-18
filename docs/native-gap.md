@@ -78,8 +78,8 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch07/switch_int_keys | a | open | parameter type int \| float \| bool \| str \| bigint \| list[int] \| None at 2:1 |
 | ch07/switch_strings | a | done (8B) | bigint into a union of scalars at 3:38 |
 | ch08/both | a | done (8B) | parameter type int \| str \| list[int] at 1:14 |
-| ch08/cachelist | a | open | cached function with a parameter of type list[int] at 4:1 |
-| ch08/cachetypes | a | open | cached function with a parameter of type int \| float \| bool \| str at 3:1 |
+| ch08/cachelist | a | done (8B) | cached function with a parameter of type list[int] at 4:1 |
+| ch08/cachetypes | a | done (8B) | cached function with a parameter of type int \| float \| bool \| str at 3:1 |
 | ch08/counterdict | a | open | function returning a dict (the VM folds a call with constant arguments at compile time and the folded dict comes back with its keys re-inserted: another order) at 2:1 |
 | ch08/fibcached | a | done (8B) | function result type int \| bigint at 2:1 |
 | ch08/logging | a | done (8B) | variadic parameter of type int \| str at 1:14 |
