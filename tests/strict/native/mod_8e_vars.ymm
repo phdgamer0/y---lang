@@ -1,0 +1,18 @@
+#mode=strict
+let total : int = 10
+let label : str = "mod"
+let ratio : float = 1.5
+let flag : bool = true
+
+define function bump() -> int: {
+   total += 1
+   return total
+}
+
+define function show() -> str: {
+   return f"{label} {total} {ratio} {flag}"
+}
+
+define function relabel(s: str) -> None: {
+   label = s
+}

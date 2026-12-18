@@ -1,0 +1,11 @@
+#mode=strict
+~ a named import of one variable (the module keeps its own)
+import bump, show, total from "mod_8e_vars.ymm"
+
+define function main() -> None: {
+   println(total)
+   bump()
+   bump()
+   println(total, show())
+   println(bump(), total)
+}
