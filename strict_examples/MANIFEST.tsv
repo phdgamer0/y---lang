@@ -1206,7 +1206,7 @@ book/ch05/p4/d04.ymm	strict	yes
 book/ch05/p4/d05.ymm	strict	yes	
 book/ch05/p4/d06.ymm	strict	yes	
 book/ch05/p4/d07.ymm	strict	yes	
-book/ch05/p4/d08.ymm	strict	no	reference argument that is not a variable at 3:100
+book/ch05/p4/d08.ymm	strict	yes	
 book/ch05/p4/e01.ymm	strict	yes	
 book/ch05/p4/e02.ymm	strict	no	string method on a dict value (the VM changes the stored string in place; S15 n16) at 2:132
 book/ch05/p4/f01.ymm	strict	yes	
@@ -1355,7 +1355,7 @@ book/ch05/p5/b40.ymm	dynamic-by-purpose	no	the program deletes a variable: 'dele
 book/ch05/p5/b41.ymm	strict	yes	
 book/ch05/p5/b42.ymm	strict	yes	
 book/ch05/p5/b43.ymm	strict	no	reference loop over a list that is reassigned or passed by reference in the function at 2:53
-book/ch05/p5/b44.ymm	strict	no	reference expression at 2:64
+book/ch05/p5/b44.ymm	strict	yes	
 book/ch05/p5/b45.ymm	strict	yes	
 book/ch05/p5/b46.ymm	strict	yes	
 book/ch05/p5/b47.ymm	strict	yes	
@@ -2214,7 +2214,7 @@ book/ch07/p7/j.ymm	dynamic-by-purpose	no	deliberate error test: the original fai
 book/ch07/p7/k01.ymm	strict	yes	
 book/ch07/p7/k02.ymm	strict	yes	
 book/ch07/p7/k03.ymm	strict	yes	
-book/ch07/p7/k04.ymm	strict	no	for with a reference variable at 10:2
+book/ch07/p7/k04.ymm	strict	yes	
 book/ch07/p7/k05.ymm	dynamic-by-purpose	no	variable/field changes type
 book/ch07/p7/k06.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete x' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
 book/ch07/p7/k07.ymm	strict	yes	
@@ -2443,7 +2443,7 @@ book/ch08/printpair.ymm	strict	yes
 book/ch08/recdata.ymm	dynamic-by-purpose	no	recursive nested-list data of unbounded depth
 book/ch08/recursion.ymm	strict	yes	
 book/ch08/refconst.ymm	strict	yes	
-book/ch08/refdict.ymm	strict	no	reference into this list at 9:4
+book/ch08/refdict.ymm	strict	yes	
 book/ch08/refelement.ymm	strict	yes	
 book/ch08/refliteral.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: cannot call 'reset': 'x' is a reference parameter (@x): pass a variable (the original ends with E0029 OwnershipError)
 book/ch08/refparam.ymm	strict	yes	
@@ -2480,7 +2480,7 @@ book/ch09/ex02.ymm	dynamic-by-purpose	no	deliberate error test: the original fai
 book/ch09/ex04.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Class definition must contain #public, #private, and #protected blocks.)
 book/ch09/ex05.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (All class statements must be inside a #public, #private, or #protected block.)
 book/ch09/ex06.ymm	strict	yes	
-book/ch09/ex07.ymm	strict	no	variable type class[Point] at 10:4
+book/ch09/ex07.ymm	strict	yes	
 book/ch09/ex08.ymm	dynamic-by-purpose	no	adding a field outside constructor (dynamic field demo)
 book/ch09/ex09.ymm	strict	yes	
 book/ch09/ex10.ymm	strict	yes	
@@ -2498,7 +2498,7 @@ book/ch09/ex110.ymm	dynamic-by-purpose	no	the program touches a private member: 
 book/ch09/ex111.ymm	strict	yes	
 book/ch09/ex113.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete c' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
 book/ch09/ex114.ymm	strict	no	variable type tuple[Box, int] at 15:4
-book/ch09/ex115.ymm	strict	no	parameter type class[Animal] at 4:1
+book/ch09/ex115.ymm	strict	yes	
 book/ch09/ex116.ymm	strict	yes	
 book/ch09/ex117.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: cannot call 'takes': argument 1 ('_o') is int but the parameter is object (the original catches an error and prints it)
 book/ch09/ex119.ymm	strict	yes	
@@ -2659,7 +2659,7 @@ book/ch10/inh1.ymm	strict	no	variable type list[Circle | Square] at 38:4
 book/ch10/insp1.ymm	strict	no	tuple literal of type tuple[Card, Card] at 17:12
 book/ch10/insp2.ymm	strict	no	__display__ / __to_string__ that does not return a string at 10:7
 book/ch10/isop.ymm	strict	yes	
-book/ch10/isop2.ymm	strict	no	name 'Dog' at 23:12
+book/ch10/isop2.ymm	strict	yes	
 book/ch10/iter1.ymm	dynamic-by-purpose	no	the program indexes with the wrong type: class 'Countdown' cannot be looped over: it has no __traverse__ (the original ends with E0017 TypeError)
 book/ch10/iter2.ymm	strict	no	loop over an object whose __traverse__ is not `return self.field` or a body that returns a fresh list at 10:4
 book/ch10/iter3.ymm	strict	yes	
@@ -2716,7 +2716,7 @@ book/ch10/reflect_tools.ymm	failed	no	checker: error[S0005 missing-return-type]:
 book/ch10/ring.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of 'length' takes (Ring) (the original catches an error and prints it)
 book/ch10/sl2.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'k' of '__at__' has no type [the traced run saw: int, slice, str]
 book/ch10/snap2.ymm	dynamic-by-purpose	no	__variable_pairs__ reflection (heterogeneous values)
-book/ch10/sup2.ymm	strict	no	field of type class[B] at 20:13
+book/ch10/sup2.ymm	strict	yes	
 book/ch10/table1.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'o' of '__nand__' has no type [the traced run never reached it]
 book/ch10/text3.ymm	strict	no	printing a union of objects at 0:0
 book/ch10/tostr1.ymm	strict	yes	
@@ -3721,7 +3721,7 @@ book/ch15/p5/dd.ymm	dynamic-by-purpose	no	the program uses a member that does no
 book/ch15/p5/esc.ymm	strict	yes	
 book/ch15/p5/inv.ymm	strict	yes	
 book/ch15/p5/rich.ymm	failed	no	checker: error[S0032 bad-subscript]: a int | list[int] cannot be indexed
-book/ch15/p5/rich2.ymm	strict	no	reference into a list that the function changes, passes on or reassigns at 6:3
+book/ch15/p5/rich2.ymm	strict	yes	
 book/ch15/p6/base_cls.ymm	strict	yes	
 book/ch15/p6/base_coll.ymm	strict	yes	
 book/ch15/p6/base_defaults.ymm	strict	yes	
