@@ -2295,6 +2295,15 @@ __attribute__((noinline)) static ClassObject *classNamed(const string &name) {
 	if (activeVMs.empty())
 		return nullptr;
 	VM &vm = *activeVMs.back();
+	if (size_t dot = name.find('.'); dot != string::npos) { // `Module.Name`: a class inside a library's namespace
+		Var &mv = vm.globals->lookup(name.substr(0, dot));
+		const Value &m = mv.alias ? *mv.alias : mv.value;
+		if (m.type != ValueType::CLASS)
+			return nullptr;
+		auto &sf = static_cast<ClassObject *>(m.ref.get())->staticFields;
+		auto it = sf.find(name.substr(dot + 1));
+		return it != sf.end() && it->second.type == ValueType::CLASS ? static_cast<ClassObject *>(it->second.ref.get()) : nullptr;
+	}
 	Var &var = vm.globals->lookup(name);
 	const Value &c = var.alias ? *var.alias : var.value;
 	if (c.type == ValueType::CLASS)
@@ -2357,10 +2366,12 @@ static const TypeSpec *fitAlt(const Value &v, const TypeSpec &a, bool element) {
 	if (!a.className.empty()) { // a class name: the instance's class or one of its ancestors; for `class[Name]` the class itself or one of its ancestors
 		auto *k = x.type == ValueType::INSTANCE ? static_cast<InstanceObject *>(x.ref.get())->klass : x.type == ValueType::CLASS ? static_cast<ClassObject *>(x.ref.get()) : nullptr;
 		bool ok = false;
+		const size_t cdot = a.className.rfind('.'); // `Module.Class`: a class knows only its own name
+		const string cname = cdot == string::npos ? a.className : a.className.substr(cdot + 1);
 		if (k)
 			for (auto *m : k->mro)
-				ok = ok || m->name == a.className;
-		if (k && k->name == a.className)
+				ok = ok || m->name == cname;
+		if (k && k->name == cname)
 			ok = true;
 		if (!ok)
 			return nullptr;

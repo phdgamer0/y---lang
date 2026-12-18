@@ -119,6 +119,7 @@ set(CORE_SOURCES
     src/linter.cpp
     src/strict_check.cpp
     src/strict_sigs.cpp
+    src/strict_libs.cpp
     src/strict_types.cpp
     src/strict_expr.cpp
     src/strict_calls.cpp

@@ -180,6 +180,15 @@ TypeP StrictTc::resolveSpec(const TypeSpec *s, ValueType base, bool havePlain, i
 		ClassData *cd = findClass(s->className);
 		if (!cd && (s->className == "Path" || s->className == "Permission" || s->className == "Serial")) // the library handle types (a user class of the same name wins)
 			return tClass(s->className == "Path" ? "path" : s->className == "Permission" ? "permission" : "serial");
+		if (!cd) { // a library class or enum: `KitTest.Buffer`, or `Buffer` after `import KitTest {Buffer}`
+			std::string q = s->className;
+			if (q.find('.') == std::string::npos) {
+				auto from = importedFrom.find(q);
+				if (from != importedFrom.end()) q = from->second + "." + q;
+			}
+			if (TypeP lt = strictLibType(q))
+				return lt;
+		}
 		if (!cd) {
 			err("unknown-name", "unknown type '" + s->className + "' in the type of " + what, line, col, s->className, "not a class")
 				.helps.push_back("types are int, float, bool, str, bigint, None, list[T], set[T], dict[K, V], tuple[...], function[(...) -> R] and class names");
@@ -770,8 +779,12 @@ void StrictTc::checkImport(ImportStmt *s) {
 		return;
 	}
 	if (!strictKnownModule(lib)) {
-		err("no-signature", "the library '" + lib + "' has no strict signatures yet", s->line, s->col, lib, "no signatures")
-			.helps.push_back("covered: Math, Random, Time, Os, System, Regex, FileStream, Vector, Events, Serial (see docs/strict-mode-log-s2.md and -s19.md); the rest need a file without `#mode=strict`");
+		std::string why;
+		strictLibrary(lib, &why);
+		Diagnostic &d = err("no-signature", "the library '" + lib + "' has no strict signatures" + (why.empty() ? " yet" : ""), s->line, s->col, lib, "no signatures");
+		d.helps.push_back("covered: Math, Random, Time, Os, System, Regex, FileStream, Vector, Events, Serial, and every library with a signature file (docs/libraries.md); the rest need a file without `#mode=strict`");
+		if (!why.empty())
+			d.helps.push_back(why);
 		for (auto &n : s->symbols)
 			if (n != "*")
 				declare(n, VarInfo{VarInfo::Local, tInvalid()});
@@ -795,7 +808,8 @@ void StrictTc::checkImport(ImportStmt *s) {
 		for (auto &n : strictRowNames("@" + lib))
 			names.push_back(n);
 		for (auto &kv : strictModuleConstants(lib))
-			names.push_back(kv.first);
+			if (!strictLibrary(lib) || strictRows("@" + lib, kv.first).empty()) // a library class with a constructor is a function row; its name is not read
+				names.push_back(kv.first);
 	}
 	for (auto &n : names) {
 		if (lib == "Vector" && n == "vector") continue; // the constructor: a built-in name once imported
@@ -803,12 +817,15 @@ void StrictTc::checkImport(ImportStmt *s) {
 		vi.isConst = true;
 		vi.module = lib;
 		auto c = strictModuleConstants(lib).find(n);
-		if (c != strictModuleConstants(lib).end()) {
+		if (c != strictModuleConstants(lib).end() && (!strictLibrary(lib) || strictRows("@" + lib, n).empty())) {
 			vi.kind = VarInfo::Import;
 			vi.type = c->second;
 		} else if (!strictRows("@" + lib, n).empty()) {
 			vi.kind = VarInfo::Import;
 			vi.type = tAny("@fn");
+		} else if (const StrictLib *sl = strictLibrary(lib); sl && sl->classes.count(n)) { // a class with no constructor: its name is a type here
+			vi.kind = VarInfo::Import;
+			vi.type = tModule(sl->classes.at(n));
 		} else {
 			err("no-signature", "'" + n + "' of the library '" + lib + "' has no strict signature yet", s->line, s->col, n, "no signature");
 			vi.type = tInvalid();

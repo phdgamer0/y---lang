@@ -72,6 +72,25 @@ std::vector<std::string> strictRowNames(const std::string &scopeKey);
 std::string strictScopeKey(TypeP t);
 const std::map<std::string, TypeP> &strictModuleConstants(const std::string &module); // `Math.PI`
 bool strictKnownModule(const std::string &module);
-bool strictOpaqueClass(const std::string &name); // `file`: the handle FileStream.Open returns
+bool strictOpaqueClass(const std::string &name); // `file`: the handle FileStream.Open returns; also every class of a library with a signature file
+
+// ---- libraries with a signature file (src/strict_libs.cpp, docs/libraries.md)
+struct StrictLib {
+	std::string module, file;					 // `KitTest`, the signature file it was read from
+	std::map<std::string, std::string> classes; // bare class name -> "Module.Class" (the type name)
+	std::map<std::string, std::string> enums;	 // bare enum name -> "Module.Enum" (a member is its int at run time)
+	std::map<std::string, std::string> parent;	 // "Module.Class" -> "Module.Parent"
+};
+// the library `module` (found next to its liby-<name>.so by the VM's own search path), or null; `problem` says why not
+const StrictLib *strictLibrary(const std::string &module, std::string *problem = nullptr);
+const StrictLib *strictLibraryOfType(const std::string &qualifiedName); // the library that owns "KitTest.Buffer" / "KitTest.Shade", or null
+TypeP strictLibType(const std::string &qualifiedName);						 // the static type of "KitTest.Buffer" (a class handle) / "KitTest.Shade" (int), or null
+const std::vector<std::pair<std::string, long long>> *strictLibEnumMembers(const std::string &qualifiedEnum); // members in order, or null
+// the hooks src/strict_libs.cpp registers rows and constants with
+void strictAddLibRow(const std::string &sig, bool instanceMethod, const std::map<std::string, TypeP> &typeNames);
+TypeP strictParseLibType(const std::string &text, const std::map<std::string, TypeP> &typeNames);
+void strictAddLibConstants(const std::string &scope, const std::map<std::string, TypeP> &c);
+void strictAddLibOpaque(const std::string &qualifiedClass, const std::string &parent);
+void strictCopyParentRows(const std::string &cls, const std::string &parent);
 
 #endif
