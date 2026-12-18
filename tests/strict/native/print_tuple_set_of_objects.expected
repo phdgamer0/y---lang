@@ -1,0 +1,7 @@
+(Card<Ace,Spades>, Card<Two,Hearts>) (Card<Ace,Spades>,)
+{Card<Ace,Spades>, Card<Two,Hearts>}
+(<Pt instance>, <Pt instance>)
+{<Pt instance>}
+{Card<Two,Hearts>}
+Program finished successfully in X seconds with code 0
+rc=0

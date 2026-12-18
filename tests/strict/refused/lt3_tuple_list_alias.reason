@@ -1,1 +1,0 @@
-strict-native: no: a list variable put in a tuple that the function also changes (the VM shares the list)

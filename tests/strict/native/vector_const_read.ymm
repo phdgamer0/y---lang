@@ -1,0 +1,12 @@
+#mode=strict
+import vector from Vector
+define function main() -> None: {
+   let const a := vector(1, 2, 3)
+   let const b := vector(4, 5, 6)
+   println(a + b, a - b, a * 2)
+   println(a.dot(b), a.cross(b), a.dimension())
+   println(vector(3, 4).magnitude(), vector(3, 4).unitVec())
+   println(vector(1, 2) == vector(1, 2))
+   println(vector(1.5, 2.5))
+   println(a[0], length(a))
+}

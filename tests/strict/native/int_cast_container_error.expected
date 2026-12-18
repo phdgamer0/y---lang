@@ -1,0 +1,26 @@
+warning[W0044 never-changed]: 'l' is never changed
+ --> int_cast_container_error.Y:9:8
+  |
+9 |    let l : list[int] = [4]
+  |        ^ only read
+  = help: a variable that is only read can be `let const l = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const l`
+9 ~    let const l : list[int] = [4]
+
+warning: int_cast_container_error.Y (1 warning)
+TypeError: Cannot cast '[1, 2]' to int
+TypeError: Cannot cast '["a", "b"]' to int
+TypeError: Cannot cast '[1.5]' to int
+TypeError: Cannot cast 'None' to int
+TypeError: Cannot cast '(1, 2)' to int
+TypeError: Cannot cast '{1 : 2}' to int
+12 3 1
+error[E0017 TypeError]: Cannot cast '[4]' to int
+  --> int_cast_container_error.Y:11:12  in main()
+   |
+11 |    println(int(l))
+   |            ^^^
+   = note: TypeError (code -3030000): a value has the wrong type for the operation
+
+Program crashed: error code -3030000, process exit status 1
+rc=1

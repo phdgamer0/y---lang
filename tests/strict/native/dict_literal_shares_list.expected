@@ -1,0 +1,28 @@
+warning[W0044 never-changed]: 'w' is never changed
+  --> dict_literal_shares_list.Y:15:8
+   |
+15 |    let w : dict[int, list[str]] = {1: s}
+   |        ^ only read
+   = help: a variable that is only read can be `let const w = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const w`
+15 ~    let const w : dict[int, list[str]] = {1: s}
+
+warning[W0044 never-changed]: 'm' is never changed
+  --> dict_literal_shares_list.Y:21:8
+   |
+21 |    let m : dict[str, list[int]] = {"k": n, "j": [4]}
+   |        ^ only read
+   = help: a variable that is only read can be `let const m = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const m`
+21 ~    let const m : dict[str, list[int]] = {"k": n, "j": [4]}
+
+warning: dict_literal_shares_list.Y (2 warnings)
+{"a" : [1, 2], "b" : [1, 2]}
+{"a" : [1], "b" : [1]}
+[1, 7] {"a" : [1, 7], "b" : [1, 7]}
+[1, 7, 8] {"a" : [1, 7, 8], "b" : [1, 7, 8]}
+{1 : ["p", "q"]} ["p", "q"]
+[5] {"a" : [1, 7, 8], "b" : [1, 7, 8]}
+{"k" : [3, 1], "j" : [4]} [3, 1]
+Program finished successfully in X seconds with code 0
+rc=0
