@@ -207,6 +207,7 @@ K kindOf(TypeP t) {
 			if (t->args[0]->k == TK::Float) return K::LF;
 			if (t->args[0]->k == TK::Bool) return K::LB;
 			if (t->args[0]->k == TK::Str) return K::G;
+			if (t->args[0]->k == TK::ClassObj && kindOf(t->args[0]) == K::CL) return K::G; // 8D: a class value in a list: an immutable cell of a ys::Cls
 			if (t->args[0]->k == TK::Func && kindOf(t->args[0]) == K::FN) return K::G; // a closure in a list: the element is a shared cell holding the std::function
 			if (isNumUnion(t->args[0]) || isScalarUnion(t->args[0]) || t->args[0]->k == TK::BigInt) return K::G; // an `int | float` is immutable: a cell of one is never observed as shared
 			if (t->args[0]->k == TK::Tuple && kindOf(t->args[0]) == K::T) return K::G; // a tuple is immutable: a cell of one is never observed as shared
@@ -6748,6 +6749,11 @@ std::string Emitter::handle(Expr *x, TypeP et) {
 	if (kindOf(et) == K::U) {
 		Sink sk{"ys::S_ELEM", "", x->line, x->col};
 		return "ys::mkc<" + cppT(et) + ">(" + conv(ex(x), K::U, sk, x->line, x->col, et) + ")";
+	}
+	if (kindOf(et) == K::CL) { // 8D: a class value (an immutable pointer to the class id)
+		Em v = ex(x);
+		if (v.k != K::CL) unsup("list element of another type", x->line, x->col);
+		return "ys::mkc<ys::Cls>(" + v.c + ")";
 	}
 	if (bigT(et)) { // an element of a list[bigint]: an int or a BigInt, stored as it is
 		Sink sk{"ys::S_ELEM", "", x->line, x->col};

@@ -1454,6 +1454,7 @@ struct Obj {
 struct ClassId { const char *name; bool (*isa)(const Obj *); };
 typedef const ClassId *Cls;
 inline std::string fmt_cls(Cls c) { return std::string("<class '") + c->name + "'>"; }
+inline std::string fmt_g(const std::vector<Cp<Cls>> &v) { std::string r = "["; for (size_t i = 0; i < v.size(); i++) r += (i ? ", " : "") + fmt_cls(*v[i]); return r + "]"; } // 8D: a list of class values
 inline bool cls_is(Cls c, const Obj *o) { return o && c->isa(o); } // `x is kind`
 template <class T> inline bool cls_is(Cls c, const op<T> &o) { return cls_is(c, static_cast<const Obj *>(o.get())); }
 inline void op_inc(Obj *o) { ++o->rc; }
