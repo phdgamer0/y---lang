@@ -2044,3 +2044,7 @@ Branch `strict/longtail7` from `feature-transpiler`; notes in `docs/longtail.md`
 
 - Native now takes: bit compound assignment on objects, `__missing__` / `__and_equals__` as plain names, `delete self.d[k]`, `skip` in dict loops, `exit(sum)`, references to elements of const lists and to element references, comparisons derived from `__less__` / `__greater__`, `sort` / `max` / `min` of objects by `__less__`, `__to_bool__` with other result types, `&=` / `|=` on bool, `int(-1)` default return, `{,}`, tuple dict keys / set elements. One checker change: `a < b` with only `__greater__` records its resolution.
 - Strict examples: strict 2,463, native 2,288 -> 2,306 (18 rows), 0 verification failures. Open: 135 (a), 9 (c); `class[T]` and most references not started.
+
+## Long tail 8A (D130)
+
+`class[T]` values (`ys::Cls`, per-class `ys::ClassId`, factory call per subclass with the VM's TypeError for a constructor mismatch, `is`, `===`, `__super__`, printing) and five reference shapes (dict-of-objects reference loop, `[@l[0]]` copy, string element and dict entry `@` arguments, element references with pure uses). 8 rows moved: ex07, ex115, sup2, k04, b44, d08, refdict, rich2. Details and what is left: docs/longtail.md "Long tail 8A".
