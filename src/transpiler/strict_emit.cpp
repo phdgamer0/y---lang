@@ -2825,7 +2825,7 @@ public:
 				for (CInfo *x : c->mro) fam.push_back(x);
 				for (CInfo *x : classOrder) if (x != c && isAncestor(c, x)) for (CInfo *y : x->mro) fam.push_back(y);
 				for (CInfo *x : fam) {
-					if (!x->errRoot.empty() || x->fam || x->parents.size() > 1) return false;
+					if (x->fam || x->parents.size() > 1) return false;
 					for (LetStmt *l : allFields(*x)) if (dtorHolds(l->sty) || kindOf(l->sty) == K::O || kindOf(l->sty) == K::LO || kindOf(l->sty) == K::G) return false;
 				}
 				return true;
@@ -2965,6 +2965,7 @@ public:
 				case StmtType::ASSIGN: allow(static_cast<AssignStmt *>(st)->value, 0); break;
 				case StmtType::RETURN: allow(static_cast<ReturnStmt *>(st)->value, 0); break;
 				case StmtType::EXPR: allow(static_cast<ExprStmt *>(st)->expr, 0); break;
+				case StmtType::THROW: if (static_cast<ThrowStmt *>(st)->errorType.empty()) allow(static_cast<ThrowStmt *>(st)->message, 0); break; // LT8K: `throw E(...)`: the new object goes into the thrown error
 				default: break;
 				}
 			}, [](Expr *) {});
