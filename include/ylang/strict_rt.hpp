@@ -783,9 +783,12 @@ template <class T> inline const T &cv(const T &x) { return x; }
 struct DMemo {
 	struct E { void *np; void (*rel)(void *); };
 	std::unordered_map<const void *, E> m;
+	bool objs = true; // false: copy the cells only, share the objects (`list * n`)
+	void *om = nullptr; // the object memo (ys::Memo) of this copy, made when a list of objects is met
+	void (*omdel)(void *) = nullptr;
 	DMemo() = default;
 	DMemo(const DMemo &) = delete;
-	~DMemo() { for (auto &kv : m) kv.second.rel(kv.second.np); }
+	~DMemo() { for (auto &kv : m) kv.second.rel(kv.second.np); if (om) omdel(om); }
 };
 template <class T> inline T deep(const T &x, DMemo &) { return x; }
 template <class S> inline std::vector<S> deep(const std::vector<S> &v, DMemo &m);
@@ -802,7 +805,7 @@ template <class S> inline std::vector<S> deep(const std::vector<S> &v, DMemo &m)
 template <class T> inline T deep(const T &x) { DMemo m; return deep(x, m); }
 // the VM's `*` copies the elements; `extend`, `+` and slices share them
 template <class T> inline T cellcopy(const T &x) { return x; }
-template <class T> inline ys::Cp<T> cellcopy(const ys::Cp<T> &p) { return ys::mkcell<T>(deep(*p)); }
+template <class T> inline ys::Cp<T> cellcopy(const ys::Cp<T> &p) { DMemo m; m.objs = false; return ys::mkcell<T>(deep(*p, m)); }
 template <class S> inline std::vector<S> list_rep_c(const std::vector<S> &v, I n) {
 	extern void check_rep(size_t, I);
 	check_rep(v.size(), n);
@@ -1559,6 +1562,12 @@ template <class T> inline op<T> dp(const op<T> &p, Memo &m) {
 }
 template <class T> inline std::vector<op<T>> dp(const std::vector<op<T>> &v, Memo &m) { std::vector<op<T>> r; r.reserve(v.size()); for (auto &e : v) r.push_back(dp(e, m)); return r; }
 template <class X> inline X dp(const X &x) { Memo m; return dp(x, m); }
+// `$g` of a list of lists of objects: the objects are copied (one memo for the whole copy: sharing inside it is kept)
+template <class T> inline op<T> deep(const op<T> &p, DMemo &m) {
+	if (!m.objs) return p;
+	if (!m.om) { m.om = new Memo; m.omdel = [](void *q) { delete static_cast<Memo *>(q); }; }
+	return dp(p, *static_cast<Memo *>(m.om));
+}
 // a field read / method call / field store through a handle that is None (the checker's narrowing is not sound after `f(@x)`): the VM's AttributeError texts
 [[noreturn]] void raise_none_get(const char *name, int line, int col);	// "Cannot read property 'name' of None"
 [[noreturn]] void raise_none_call(const char *name, int line, int col); // "None() has no method 'name'"

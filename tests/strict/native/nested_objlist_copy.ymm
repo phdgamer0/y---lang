@@ -1,0 +1,35 @@
+#mode=strict
+define class P: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+      define function __destruct__() -> None: { println("die", self.n) }
+   #protected:
+   #private:
+}
+define function total(g: list[list[P]]) -> int: {
+   let s : int = 0
+   for row in g do: { for const p in row do: { s += p.n } }
+   return s
+}
+define function make(k: int) -> list[list[P]]: {
+   let r : list[list[P]] = []
+   for i in 0..k do: { r.append([P(i * 10), P(i * 10 + 1)]) }
+   return r
+}
+define function main() -> None: {
+   let g : list[list[P]] = make(3)
+   println(total(g))
+   g[0] = [P(100)]
+   println("after assign")
+   let c : list[list[P]] = $g
+   c[1][0].n = 77
+   println(g[1][0].n, c[1][0].n)
+   let sh : list[list[P]] = g[:2]
+   println(length(sh))
+   g.pop()
+   println("popped")
+   let rr : list[list[P]] = [[P(5)]] * 2
+   rr[0][0].n = 6
+   println(rr[1][0].n)
+   println(total(rr), total(c))
+}

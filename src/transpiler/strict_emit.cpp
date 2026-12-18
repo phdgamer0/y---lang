@@ -205,7 +205,7 @@ K kindOf(TypeP t) {
 			if (t->args[0]->k == TK::Tuple && kindOf(t->args[0]) == K::T) return K::G; // a tuple is immutable: a cell of one is never observed as shared
 			if (t->args[0]->k == TK::List) {
 				K e = kindOf(t->args[0]);
-				if (e == K::LI || e == K::LF || e == K::LB || e == K::G) return K::G;
+				if (e == K::LI || e == K::LF || e == K::LB || e == K::G || e == K::LO) return K::G;
 			}
 		}
 		return K::X;
@@ -5988,7 +5988,10 @@ Em Emitter::ex0(Expr *e, bool discard) {
 		if (o->mode == CopyMode::REF) unsup("reference expression", e->line, e->col);
 			Em v = ex(o->expr);
 			if (v.k == K::O || v.k == K::LO) v.c = "(ys::clone_at(" + loc(e) + "), ys::dp(" + v.c + "))";
-			else if (v.k == K::G) v.c = "ys::deep(" + v.c + ")"; // `$` copies the elements too
+			else if (v.k == K::G) { // `$` copies the elements too
+				std::function<bool(TypeP)> holdsObj = [&](TypeP t) { return t && (classOfType(t) || (t->k == TK::List && t->args.size() == 1 && holdsObj(t->args[0]))); };
+				v.c = std::string(holdsObj(v.ty) ? "(ys::clone_at(" + loc(e) + "), " : "(") + "ys::deep(" + v.c + "))";
+			}
 			else if (isList(v.k) || v.k == K::S) v.c = std::string(cppOf(v.k)) + "(" + v.c + ")";
 			else if (v.k == K::LX) v.c = cppT(v.ty) + "(" + v.c + ")";
 			else if (v.k == K::D) v.c = std::string(dictCell(v.ty->args[1]) ? "ys::ddeep(" : "ys::dcopy(") + v.c + ")";

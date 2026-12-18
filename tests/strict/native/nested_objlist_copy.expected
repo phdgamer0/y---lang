@@ -1,0 +1,50 @@
+warning[W0044 never-changed]: 'k' is never changed
+  --> nested_objlist_copy.Y:14:22
+   |
+14 | define function make(k: int) -> list[list[P]]: {
+   |                      ^ only read
+   = help: write `const k` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const k`
+14 ~ define function make(const k: int) -> list[list[P]]: {
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> nested_objlist_copy.Y:16:8
+   |
+16 |    for i in 0..k do: { r.append([P(i * 10), P(i * 10 + 1)]) }
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+16 ~    for const i in 0..k do: { r.append([P(i * 10), P(i * 10 + 1)]) }
+
+warning[W0044 never-changed]: 'sh' is never changed
+  --> nested_objlist_copy.Y:27:8
+   |
+27 |    let sh : list[list[P]] = g[:2]
+   |        ^^ only read
+   = help: a variable that is only read can be `let const sh = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const sh`
+27 ~    let const sh : list[list[P]] = g[:2]
+
+warning: nested_objlist_copy.Y (3 warnings)
+63
+die 0
+die 1
+after assign
+10 77
+2
+die 20
+die 21
+popped
+6
+12 229
+die 6
+die 100
+die 77
+die 11
+die 20
+die 21
+die 100
+die 10
+die 11
+Program finished successfully in X seconds with code 0
+rc=0
