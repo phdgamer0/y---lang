@@ -1,0 +1,15 @@
+#mode=strict
+~ min / max / sum of a set of ints or strings (the VM's own method), also on an empty set and a sum that outgrows 64 bits
+define function main() -> None: {
+   let s : set[int] = {10, 20, -3}
+   println(s.min(), s.max(), s.sum())
+   let t : set[str] = {"b", "a"}
+   println(t.min(), t.max())
+   let e : set[int] = {,}
+   println(e.sum())
+   try: { println(e.min()) } catch Error as x do: { println(x) }
+   try: { println(e.max()) } catch Error as x do: { println(x) }
+   let big : set[int] = {9223372036854775807, 1}
+   try: { println(big.sum()) } catch Error as x do: { println(x) }
+   println(min(s), max(s), sum(s))
+}

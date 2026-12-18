@@ -1,0 +1,30 @@
+#mode=strict
+~ delete l[i] of a list of objects: the element's destructor runs when the list lets go of it
+define class R: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+      define function __destruct__() -> None: { println("free", self.n) }
+   #protected:
+   #private:
+}
+define class P: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let l : list[R] = [R(1), R(2), R(3)]
+   delete l[1]
+   println("mid", length(l))
+   delete l[-1]
+   println("mid2", length(l), l[0].n)
+   try: { delete l[5] } catch IndexError as e do: { println(e.message) }
+   l = []
+   println("end")
+   let ps : list[P] = [P(1), P(2), P(3)]
+   let keep : P = ps[2]
+   delete ps[0]
+   delete ps[1]
+   println(length(ps), ps[0].n, keep.n)
+}

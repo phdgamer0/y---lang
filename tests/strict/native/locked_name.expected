@@ -1,0 +1,9 @@
+error[E0012 RuntimeError]: Type mismatch: variable 'Sqrt' is type-locked.
+ --> locked_name.Y:5:1
+  |
+5 | define function Sqrt(_x: int) -> int: { return 0 }
+  | ^^^^^^
+  = note: RuntimeError (code -3000000): something went wrong while the program ran
+
+Program crashed: error code -3000000, process exit status 1
+rc=1

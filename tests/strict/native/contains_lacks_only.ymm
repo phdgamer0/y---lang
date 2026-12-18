@@ -1,0 +1,44 @@
+#mode=strict define class Bag: {
+   #public:
+      define function __construct__() -> object: { let self.items : list[str] = ["a", "b"] }
+      define function __has__(x: str) -> bool: {
+         println("  __has__", x)
+         return x is in self.items
+      }
+   #private:
+   #protected:
+}
+define class Gap: {
+   #public:
+      define function __construct__() -> object: { let self.items : list[str] = ["a", "b"] }
+      define function __lacks__(x: str) -> bool: {
+         println("  __lacks__", x)
+         return x is not in self.items
+      }
+   #private:
+   #protected:
+}
+define class Both: {
+   #public:
+      define function __has__(x: int) -> str: { return "has" }
+      define function __lacks__(x: int) -> str: { return "lacks" }
+   #private:
+   #protected:
+}
+define class Neither: {
+   #public:
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let b : Bag = Bag()
+   println("a" is in b, "q" is in b)
+   println("a" is not in b, "q" is not in b)
+   let g : Gap = Gap()
+   println("a" is not in g, "q" is not in g)
+   println("a" is in g, "q" is in g)
+   let both : Both = Both()
+   println(1 is in both, 1 is not in both)
+   let n : Neither = Neither()
+   println(1 is in n, 1 is not in n)
+}

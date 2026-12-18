@@ -1,0 +1,48 @@
+warning[W0044 never-changed]: 'v' is never changed
+ --> union_tuple.Y:3:22
+  |
+3 | define function show(v: int | tuple[int, str]) -> str: {
+  |                      ^ only read
+  = help: write `const v` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const v`
+3 ~ define function show(const v: int | tuple[int, str]) -> str: {
+
+warning[W0044 never-changed]: 't' is never changed
+ --> union_tuple.Y:4:21
+  |
+4 |    if v is tuple as t: { return f"tuple {t[0]} {t[1]}" }
+  |                     ^ only read
+  = help: bind it with `as const t`
+  = suggestion: make it const: `const t`
+4 ~    if v is tuple as const t: { return f"tuple {t[0]} {t[1]}" }
+
+warning[W0044 never-changed]: 'c' is never changed
+  --> union_tuple.Y:19:8
+   |
+19 |    let c : int | tuple[int, int] = $u
+   |        ^ only read
+   = help: a variable that is only read can be `let const c = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const c`
+19 ~    let const c : int | tuple[int, int] = $u
+
+warning[W0044 never-changed]: 'xs' is never changed
+  --> union_tuple.Y:23:8
+   |
+23 |    let xs : list[int | tuple[int, int]] = [1, (2, 3), 4]
+   |        ^^ only read
+   = help: a variable that is only read can be `let const xs = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const xs`
+23 ~    let const xs : list[int | tuple[int, int]] = [1, (2, 3), 4]
+
+warning: union_tuple.Y (4 warnings)
+other 3 tuple 4 x
+(2, 4) None
+k [1, 2]
+z (3, 4)
+false (1, 2)
+truthy
+(1, 2)
+7 (1, 2)
+[1, (2, 3), 4]
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1,0 +1,20 @@
+#mode=strict
+~ __mro__ and __parents__ of an enum class and of an enum that inherits another
+define class Base: inherits Enum: {
+   #public:
+      let A
+      let B
+   #private:
+   #protected:
+}
+define class More: inherits Base: {
+   #public:
+      let C
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   println(Base.__mro__, Base.__parents__)
+   println(More.__mro__, More.__parents__)
+   println(More.names())
+}

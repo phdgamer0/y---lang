@@ -463,7 +463,7 @@ book/ch01/p7/b66.ymm	strict	yes
 book/ch01/p7/b67.ymm	strict	yes	
 book/ch01/p7/b69.ymm	strict	yes	
 book/ch01/p7/b70.ymm	strict	yes	
-book/ch01/p7/b71.ymm	strict	no	delete of this target at 11:2
+book/ch01/p7/b71.ymm	strict	yes	
 book/ch01/p7/b72.ymm	strict	yes	
 book/ch01/p7/b73.ymm	strict	yes	
 book/ch01/p7/b74.ymm	strict	yes	
@@ -767,7 +767,7 @@ book/ch03/lit2.ymm	strict	yes
 book/ch03/log1.ymm	strict	yes	
 book/ch03/log2.ymm	strict	yes	
 book/ch03/log3.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
-book/ch03/log4.ymm	strict	no	`and`/`or` that yields an operand of this type at 10:18
+book/ch03/log4.ymm	strict	yes	
 book/ch03/log5.ymm	strict	yes	
 book/ch03/log6.ymm	strict	yes	
 book/ch03/log7.ymm	strict	yes	
@@ -1241,7 +1241,7 @@ book/ch05/p4/g03.ymm	dynamic-by-purpose	no	swap of different types (TypeError de
 book/ch05/p4/g04.ymm	dynamic-by-purpose	no	swap of different types (TypeError demo)
 book/ch05/p4/g05.ymm	strict	yes	
 book/ch05/p4/g06.ymm	strict	yes	
-book/ch05/p4/g07.ymm	strict	no	swap of this variable at 2:75
+book/ch05/p4/g07.ymm	strict	yes	
 book/ch05/p4/g08.ymm	strict	yes	
 book/ch05/p4/g09.ymm	strict	yes	
 book/ch05/p4/g10.ymm	strict	yes	
@@ -1851,7 +1851,7 @@ book/ch06/j05_no_closure.ymm	dynamic-by-purpose	no	the program uses a name that 
 book/ch06/j06_comprehension_instead.ymm	strict	yes	
 book/ch06/j07_functional_errors.ymm	failed	no	checker: error[S0028 overload-resolution]: no signature of list[int].map() takes (int) on a list[int]
 book/ch06/k01_comprehensions.ymm	strict	yes	
-book/ch06/k01b_comp_dict_dup.ymm	strict	no	dict loop variable that is put in a list at 4:12
+book/ch06/k01b_comp_dict_dup.ymm	strict	yes	
 book/ch06/k02_comp_two_for.ymm	strict	yes	
 book/ch06/k03_comp_flatten.ymm	strict	no	flatten() changes its receiver in place (and its type; S15 n18) at 6:9
 book/ch06/k04_comp_and.ymm	strict	yes	
@@ -2230,7 +2230,7 @@ book/ch07/p7/m08.ymm	strict	yes
 book/ch07/p7/m09.ymm	strict	yes	
 book/ch07/p7/m10.ymm	strict	yes	
 book/ch07/p7/m11.ymm	strict	yes	
-book/ch07/p7/m12.ymm	strict	no	loop over a string the body changes at 4:1
+book/ch07/p7/m12.ymm	strict	yes	
 book/ch07/p7/n01.ymm	strict	yes	
 book/ch07/p7/n02.ymm	strict	yes	
 book/ch07/p7/n03.ymm	strict	yes	
@@ -2601,9 +2601,9 @@ book/ch10/comp7.ymm	failed	no	output differs from the original (rc 1 against 0):
 book/ch10/comp8.ymm	strict	yes	
 book/ch10/comp9.ymm	dynamic-by-purpose	no	the program uses an operator on the wrong types: '+' does not work on P and int (the original catches an error and prints it)
 book/ch10/cont1.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of 'length' takes (Bag) (the original catches an error and prints it)
-book/ch10/cont2.ymm	strict	no	operator method outside the file at 39:16
+book/ch10/cont2.ymm	strict	yes	
 book/ch10/cont3.ymm	strict	yes	
-book/ch10/conv1.ymm	strict	no	list literal with an int expression that can overflow (the VM keeps the BigInt in an untyped list) at 8:76
+book/ch10/conv1.ymm	strict	yes	
 book/ch10/conv2.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'vector' is not defined (the original ends with E0017 TypeError) [after a missing annotation the checker also reports it]
 book/ch10/conv3.ymm	failed	no	checker: error[S0028 overload-resolution]: no signature of 'range' takes (Span)
 book/ch10/conv4.ymm	failed	no	checker: error[S0017 type-mismatch]: a vector holds numbers, found W
@@ -2637,8 +2637,8 @@ book/ch10/enum3.ymm	strict	yes
 book/ch10/enum4.ymm	dynamic-by-purpose	no	the program writes a const: cannot assign to 'Color.RED': it is const (ConstError at run time) (the original catches an error and prints it)
 book/ch10/enum5.ymm	dynamic-by-purpose	no	the program uses a member that does not exist: the enum 'Color' has no member 'PURPLE' (the original catches an error and prints it)
 book/ch10/enum6.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot pass this to Enum.name: found bool, expected int
-book/ch10/enum7.ymm	strict	no	enum with a private or protected member (the VM hides it from names() / count() and refuses access) at 2:1
-book/ch10/enum8.ymm	strict	no	enum member __mro__ at 20:17
+book/ch10/enum7.ymm	strict	yes	
+book/ch10/enum8.ymm	strict	yes	
 book/ch10/enum9.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: the enum 'Color' cannot be created: its members are `Color.NAME` (the original catches an error and prints it)
 book/ch10/eqbug.ymm	strict	yes	
 book/ch10/eqbug2.ymm	strict	yes	
@@ -2661,7 +2661,7 @@ book/ch10/insp2.ymm	strict	yes
 book/ch10/isop.ymm	strict	yes	
 book/ch10/isop2.ymm	strict	yes	
 book/ch10/iter1.ymm	dynamic-by-purpose	no	the program indexes with the wrong type: class 'Countdown' cannot be looped over: it has no __traverse__ (the original ends with E0017 TypeError)
-book/ch10/iter2.ymm	strict	no	loop over an object whose __traverse__ is not `return self.field` or a body that returns a fresh list at 10:4
+book/ch10/iter2.ymm	strict	yes	
 book/ch10/iter3.ymm	strict	yes	
 book/ch10/iter4.ymm	strict	yes	
 book/ch10/iter5.ymm	failed	no	checker: rc -11
@@ -2674,7 +2674,7 @@ book/ch10/logic2.ymm	strict	yes
 book/ch10/logic3.ymm	strict	yes	
 book/ch10/logic4.ymm	strict	yes	
 book/ch10/logic5.ymm	strict	yes	
-book/ch10/logic6.ymm	strict	no	truth value of an object of unknown class at 0:0
+book/ch10/logic6.ymm	strict	no	`and`/`or` that yields an operand of this type at 10:60
 book/ch10/machine.ymm	strict	yes	
 book/ch10/mixed1.ymm	failed	no	checker: error[S0020 no-such-member]: a Feet | Meters has no field 'v'
 book/ch10/mro1.ymm	failed	no	checker: error[S0027 no-signature]: the reflection value '__var_values__' has no static type (its length or its value types depend on run-time values)
@@ -3147,7 +3147,7 @@ book/ch12/t10.ymm	dynamic-by-purpose	no	deliberate error test: the original fail
 book/ch12/t11.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: the call to 'f' is ambiguous: several overloads fit equally well (the original catches an error and prints it) [after a missing annotation the chec
 book/ch12/t12.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: the parent class 'Animl' of 'Dog' is not defined (the original ends with E0013 NameError)
 book/ch12/t13.ymm	skip	no	original times out (60 s)
-book/ch12/t14.ymm	strict	no	a name declared twice in one scope: 'a' at 2:4
+book/ch12/t14.ymm	strict	yes	
 book/ch12/tab.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected expression after '+')
 book/ch12/u01.ymm	strict	yes	
 book/ch12/u02.ymm	strict	yes	
@@ -3304,7 +3304,7 @@ book/ch13/import_class_typed.ymm	failed	no	checker: error[S0017 type-mismatch]: 
 book/ch13/import_file.ymm	strict	no	name 'geometry' at 5:12
 book/ch13/import_math_twice.ymm	strict	yes	
 book/ch13/import_missing.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: the module "geometry.ymm" has no name 'Nope' (the original ends with E0043 InvalidImportError)
-book/ch13/import_star_file.ymm	strict	no	import of the variable counter (a copy taken at import time; only constants are native) at 1:14
+book/ch13/import_star_file.ymm	strict	yes	
 book/ch13/import_suggest.ymm	library	no	the library 'Mth' has no strict signatures yet
 book/ch13/import_twice_file.ymm	strict	yes	
 book/ch13/in_list.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
@@ -3317,7 +3317,7 @@ book/ch13/int_error.ymm	strict	yes
 book/ch13/int_lenient.ymm	strict	yes	
 book/ch13/j1.ymm	strict	no	name 'geometry' at 4:12
 book/ch13/j2.ymm	strict	yes	
-book/ch13/j3.ymm	strict	no	import of the variable counter (a copy taken at import time; only constants are native) at 1:14
+book/ch13/j3.ymm	strict	yes	
 book/ch13/j4.ymm	strict	yes	
 book/ch13/j5.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: the module "geometry.ymm" has no name 'Nope' (the original ends with E0043 InvalidImportError)
 book/ch13/j6.ymm	strict	no	namespace member that is not a variable of the module at 3:20
@@ -3325,7 +3325,7 @@ book/ch13/k1.ymm	strict	yes
 book/ch13/k10.ymm	strict	yes	
 book/ch13/k2.ymm	strict	yes	
 book/ch13/k3.ymm	strict	yes	
-book/ch13/k4.ymm	strict	no	import of the variable count (a copy taken at import time; only constants are native) at 1:14
+book/ch13/k4.ymm	strict	yes	
 book/ch13/k5.ymm	strict	yes	
 book/ch13/k6.ymm	strict	yes	
 book/ch13/k7.ymm	strict	yes	
@@ -3344,7 +3344,7 @@ book/ch13/length_demo.ymm	strict	yes
 book/ch13/length_error.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of 'length' takes (int) (the original ends with E0017 TypeError)
 book/ch13/lib/bank.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot return from 'helper': found float, expected int
 book/ch13/localimport.ymm	strict	yes	
-book/ch13/lockedname.ymm	strict	no	a name imported from a library and defined by the file at 4:1
+book/ch13/lockedname.ymm	strict	yes	
 book/ch13/logbook.ymm	strict	no	import of logtools.ymm (module not available or named two files) at 5:1
 book/ch13/logbook_named.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0013 NameError too (Undefined variable 'Regex')
 book/ch13/logtools.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot use this key on a dict[int, int]: found str, expected int
@@ -3379,7 +3379,7 @@ book/ch13/n2.ymm	strict	yes
 book/ch13/n3.ymm	strict	yes	
 book/ch13/n4.ymm	strict	yes	
 book/ch13/n5.ymm	strict	yes	
-book/ch13/n6.ymm	strict	no	a name imported from a library and defined by the file at 2:1
+book/ch13/n6.ymm	strict	yes	
 book/ch13/n7.ymm	failed	no	checker: error[S0031 unsupported-in-strict]: the library function 'Abs' cannot be used as a value: call it
 book/ch13/named.ymm	strict	yes	
 book/ch13/nested_path.ymm	strict	yes	
@@ -3466,7 +3466,7 @@ book/ch13/shape.ymm	strict	yes
 book/ch13/socket_missing.ymm	library	no	the library 'Socket' has no strict signatures yet
 book/ch13/sr.ymm	strict	yes	
 book/ch13/star.ymm	strict	yes	
-book/ch13/star_collision.ymm	strict	no	import of the variable count (a copy taken at import time; only constants are native) at 6:1
+book/ch13/star_collision.ymm	strict	yes	
 book/ch13/string_floats.ymm	strict	yes	
 book/ch13/sub/user.ymm	strict	yes	
 book/ch13/sub/util.ymm	strict	yes	
@@ -3733,7 +3733,7 @@ book/ch15/p6/base_misc.ymm	strict	yes
 book/ch15/p7/d/c01.ymm	dynamic-by-purpose	no	the program uses a member that does not exist: a list[int] has no method 'push' (the original ends with E0015 AttributeError)
 book/ch15/p7/d/c02.ymm	strict	yes	
 book/ch15/p7/d/c03.ymm	strict	yes	
-book/ch15/p7/d/c04.ymm	strict	no	variable type dict[str, tuple[int, int] | list[int]] at 5:5
+book/ch15/p7/d/c04.ymm	strict	yes	
 book/ch15/p7/d/c05.ymm	strict	yes	
 book/ch15/p7/d/c06.ymm	strict	yes	
 book/ch15/p7/d/c07.ymm	strict	yes	
@@ -3865,7 +3865,7 @@ example programs/string_methods_query.ymm	strict	yes
 example programs/switch_and_skip.ymm	strict	yes	
 example programs/text_table_formatter.ymm	failed	no	checker: error[S0022 operator-type]: '+' does not work on list[list[str]] and list[list[int | float | str]]
 example programs/time_module.ymm	strict	yes	
-example programs/tuples_and_sets.ymm	strict	no	set method add at 39:5
+example programs/tuples_and_sets.ymm	strict	yes	
 example programs/variables_locks_const.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to 'x': found str, expected int (the original catches an error and prints it)
 example programs/word_frequency.ymm	strict	yes	
 example programs/wordle.ymm	failed	no	checker: error[S0023 cannot-infer-type]: list() creates an empty list whose element type cannot be inferred

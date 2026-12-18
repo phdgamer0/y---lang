@@ -1,0 +1,19 @@
+warning[W0044 never-changed]: 'big' is never changed
+  --> set_min_max_sum.Y:12:8
+   |
+12 |    let big : set[int] = {9223372036854775807, 1}
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const big = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const big`
+12 ~    let const big : set[int] = {9223372036854775807, 1}
+
+warning: set_min_max_sum.Y (1 warning)
+-3 20 27
+a b
+0
+EmptyContainerError: set.min() on an empty set
+EmptyContainerError: set.max() on an empty set
+9223372036854775808
+-3 20 27
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1,0 +1,16 @@
+#mode=strict
+~ an int expression in a list literal that outgrows 64 bits: the typed return / let raises the VM's type mismatch naming the element types
+define function f(d: int) -> list[int]: { return [d, d + 1] }
+define function g(d: int) -> list[int]: { return [d + 1, d, d * 2] }
+define function main() -> None: {
+   println(f(1), g(2))
+   try: { println(f(9223372036854775807)) } catch Error as e do: { println(e) }
+   try: { println(g(9223372036854775807)) } catch Error as e do: { println(e) }
+   let l : list[int] = [4, 5]
+   try: {
+      let q : list[int] = [9223372036854775807, l[0] + 9223372036854775807]
+      println(q)
+   } catch Error as e do: { println(e) }
+   let ok : list[int] = [l[0] + 1, l[1] * 2]
+   println(ok)
+}

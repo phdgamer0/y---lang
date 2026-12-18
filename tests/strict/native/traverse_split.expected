@@ -1,0 +1,17 @@
+warning[W0044 never-changed]: 'w' is never changed
+  --> traverse_split.Y:10:8
+   |
+10 |    for w in Words("the quick brown fox") do: { println(w) }
+   |        ^ only read
+   = help: write `for const w in ...`
+   = suggestion: make it const: `for const`
+10 ~    for const w in Words("the quick brown fox") do: { println(w) }
+
+warning: traverse_split.Y (1 warning)
+the
+quick
+brown
+fox
+["a", "b", "c"]
+Program finished successfully in X seconds with code 0
+rc=0
