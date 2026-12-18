@@ -1019,8 +1019,10 @@ public:
 			for (auto &m : mem) if (!m.second.isStr) next = std::max(next, m.second.i + 1);
 			if (!mem.empty() && !mem.back().second.isStr) next = mem.back().second.i + 1;
 		}
-		if (!c->privateBody.empty() || !c->protectedBody.empty()) unsup("enum with a private or protected member (the VM hides it from names() / count() and refuses access)", c->line, c->col);
-		for (auto *body : {&c->publicBody, &c->privateBody, &c->protectedBody})
+		if (!c->privateBody.empty() || !c->protectedBody.empty()) { // the VM hides them from every query (the checker refuses an access): they are left out, unless another enum builds on this one
+			for (auto &kv : enumDecls) if (kv.second->parents[0] == c->name) unsup("enum with a private or protected member that another enum inherits", c->line, c->col);
+		}
+		for (auto *body : {&c->publicBody})
 			for (Stmt *m : *body) {
 				if (m->type != StmtType::LET) unsup("enum member", m->line, m->col);
 				auto *l = static_cast<LetStmt *>(m);
