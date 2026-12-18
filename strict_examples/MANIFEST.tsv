@@ -2629,7 +2629,7 @@ book/ch10/dtor4.ymm	strict	yes
 book/ch10/dtor5.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete a' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
 book/ch10/dtor6.ymm	strict	yes	
 book/ch10/dtor7.ymm	strict	no	__destruct__ outside the matched shapes: self used as a value at 7:23
-book/ch10/dtor8.ymm	strict	no	__destruct__ outside the matched shapes: a class with a derived class at 5:7
+book/ch10/dtor8.ymm	strict	yes	
 book/ch10/dtor9.ymm	strict	yes	
 book/ch10/enum1.ymm	strict	yes	
 book/ch10/enum2.ymm	strict	no	enum member value at 17:7
@@ -3301,7 +3301,7 @@ book/ch13/i3.ymm	dynamic-by-purpose	no	the program uses a name that is not defin
 book/ch13/i4.ymm	strict	yes	
 book/ch13/import_class.ymm	strict	yes	
 book/ch13/import_class_typed.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot call 'area_of': argument 1 ('b') is int but the parameter is Box
-book/ch13/import_file.ymm	strict	no	name 'geometry' at 5:12
+book/ch13/import_file.ymm	strict	no	keys() of a module at 8:20
 book/ch13/import_math_twice.ymm	strict	yes	
 book/ch13/import_missing.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: the module "geometry.ymm" has no name 'Nope' (the original ends with E0043 InvalidImportError)
 book/ch13/import_star_file.ymm	strict	yes	
@@ -3315,12 +3315,12 @@ book/ch13/input_retry.ymm	strict	yes
 book/ch13/int_big.ymm	strict	yes	
 book/ch13/int_error.ymm	strict	yes	
 book/ch13/int_lenient.ymm	strict	yes	
-book/ch13/j1.ymm	strict	no	name 'geometry' at 4:12
+book/ch13/j1.ymm	strict	no	keys() of a module at 8:20
 book/ch13/j2.ymm	strict	yes	
 book/ch13/j3.ymm	strict	yes	
 book/ch13/j4.ymm	strict	yes	
 book/ch13/j5.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: the module "geometry.ymm" has no name 'Nope' (the original ends with E0043 InvalidImportError)
-book/ch13/j6.ymm	strict	no	namespace member that is not a variable of the module at 3:20
+book/ch13/j6.ymm	strict	yes	
 book/ch13/k1.ymm	strict	yes	
 book/ch13/k10.ymm	strict	yes	
 book/ch13/k2.ymm	strict	yes	
@@ -3457,7 +3457,7 @@ book/ch13/scope_mod.ymm	strict	yes
 book/ch13/scope_mod_shadow.ymm	strict	yes	
 book/ch13/scope_named.ymm	strict	yes	
 book/ch13/scope_sibling.ymm	strict	yes	
-book/ch13/scope_snapshot.ymm	strict	no	name 'counter' at 7:12
+book/ch13/scope_snapshot.ymm	strict	yes	
 book/ch13/scope_starcopy.ymm	failed	no	checker: error[S0026 const-write]: cannot assign to 'count': it is const (ConstError at run time)
 book/ch13/scope_state.ymm	strict	yes	
 book/ch13/scope_two.ymm	strict	yes	
@@ -3695,7 +3695,7 @@ book/ch15/p4/d/e05.ymm	strict	yes
 book/ch15/p4/d/e08.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected ':' after class name)
 book/ch15/p4/d/e13.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Unreachable case: the case before it ends with 'do', which closes the switch. Wr)
 book/ch15/p4/d/e15.ymm	strict	yes	
-book/ch15/p4/d/e16.ymm	strict	no	list method sort on a list of lists or strings (the VM keeps the element objects) at 4:7
+book/ch15/p4/d/e16.ymm	strict	yes	
 book/ch15/p4/d/e17.ymm	dynamic-by-purpose	no	the program calls something that is not a function: 'f' is a int, not a function (the original ends with E0018 NotCallableError)
 book/ch15/p4/d/e18.ymm	strict	yes	
 book/ch15/p4/d/e19.ymm	strict	yes	
