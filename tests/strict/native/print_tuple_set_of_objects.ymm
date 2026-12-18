@@ -1,0 +1,28 @@
+#mode=strict
+define class Card: {
+   #public:
+      define function __construct__(rank: str, suit: str) -> object: {
+         let self.rank : str = rank
+         let self.suit : str = suit
+      }
+      define function __display__() -> str: { return self.rank + " of " + self.suit }
+      define function __inspect__() -> str: { return "Card<" + self.rank + "," + self.suit + ">" }
+   #private:
+   #protected:
+}
+define class Pt: {
+   #public:
+      define function __construct__(x: int) -> object: { let self.x : int = x }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let c : Card = Card("Ace", "Spades")
+   let d : Card = Card("Two", "Hearts")
+   println((c, d), (c,))
+   println({c, d, Card("Ace", "Spades")})
+   println((Pt(1), Pt(2)))
+   print({Pt(1), Pt(1)})
+   println("")
+   println({d})
+}

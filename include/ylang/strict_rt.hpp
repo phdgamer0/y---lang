@@ -1642,6 +1642,15 @@ template <class T> inline std::enable_if_t<!std::is_base_of<Obj, T>::value, bool
 template <class T> inline std::string fmt_o(const op<T> &p) { return p ? p->ys_str() : std::string("None"); }
 inline int g_disp_line = 0, g_disp_col = 0; // the print site of the object being shown (a __display__ / __inspect__ that returns a non-string raises there)
 inline void disp_at(int line, int col) { g_disp_line = line; g_disp_col = col; }
+template <class T> inline std::string lstr_o(const op<T> &p) { return p ? p->ys_lstr() : std::string("None"); }
+inline std::string fmt_otup(const std::vector<std::string> &v) { std::string r = "("; for (size_t i = 0; i < v.size(); i++) { if (i) r += ", "; r += v[i]; } return r + (v.size() == 1 ? ",)" : ")"); } // 8H: a tuple literal of objects, printed (the elements are the text inside a printed list)
+template <class T> inline std::string fmt_oset(const std::vector<op<T>> &v) { // 8H: a set literal of objects, printed: an element equal to an earlier one is dropped
+	std::vector<op<T>> u;
+	for (auto &e : v) { bool dup = false; for (auto &x : u) if (oeq(x, e)) { dup = true; break; } if (!dup) u.push_back(e); }
+	std::string r = "{";
+	for (size_t i = 0; i < u.size(); i++) { if (i) r += ", "; r += lstr_o(u[i]); }
+	return r + "}";
+}
 template <class T> inline std::string fmt_lo(const std::vector<op<T>> &v) {
 	std::string r = "[";
 	for (size_t i = 0; i < v.size(); i++) { if (i) r += ", "; r += v[i] ? v[i]->ys_lstr() : std::string("None"); }

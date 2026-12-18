@@ -6807,6 +6807,17 @@ Em Emitter::ex0(Expr *e, bool discard) {
 	}
 	case ExprType::SET: { // OP_BUILD_SET adds the elements in source order (insertion-ordered table)
 		auto *sl = static_cast<SetExpr *>(e);
+		if (e == printArg && !sl->elements.empty() && e->sty->args.size() == 1 && e->sty->args[0]->k == TK::Class && classOfType(e->sty->args[0]) && kindOf(e->sty->args[0]) == K::O) { // 8H: `println({a, b})` of objects of one class
+			std::string parts, T;
+			for (size_t i = 0; i < sl->elements.size(); i++) {
+				Em v = ex(sl->elements[i]);
+				if (v.k != K::O || !v.ty || (i && cppT(v.ty) != T)) unsup("set literal of objects of different classes", e->line, e->col);
+				T = cppT(v.ty);
+				if (dunderOn(v.ty, "__equal__") || dunderOn(v.ty, "__hash__")) unsup("set literal of objects whose class has its own equality or hash", e->line, e->col);
+				parts += (i ? ", " : "") + v.c;
+			}
+			return Em{(nonStrHook() ? "(ys::disp_at(" + std::to_string(e->line) + ", " + std::to_string(e->col) + "), " : std::string("(")) + "ys::fmt_oset(std::vector<" + T + ">{" + parts + "}))", K::S};
+		}
 		if (kindOf(e->sty) == K::SE && sl->elements.empty() && !e->sty->args.empty()) return Em{cppT(e->sty) + "()", K::SE, false, e->sty}; // LT7: `{,}`
 		if (kindOf(e->sty) != K::SE || sl->elements.empty()) unsup("set literal of type " + e->sty->str(), e->line, e->col);
 		K ek = kindOf(e->sty->args[0]);
@@ -6825,6 +6836,15 @@ Em Emitter::ex0(Expr *e, bool discard) {
 	case ExprType::TUPLE: {
 		auto *tl = static_cast<TupleExpr *>(e);
 		if (kindOf(e->sty) == K::TL) return tlLit(tl);
+		if (e == printArg && !tl->elements.empty() && e->sty->args.size() == tl->elements.size()) { // 8H: `println((a, b))` of objects: only the printed text is made
+			bool all = true;
+			for (Expr *x : tl->elements) all = all && x->sty && x->sty->k == TK::Class && classOfType(x->sty) && kindOf(x->sty) == K::O;
+			if (all) {
+				std::string parts;
+				for (size_t i = 0; i < tl->elements.size(); i++) parts += (i ? ", " : "") + std::string("ys::lstr_o(") + ex(tl->elements[i]).c + ")";
+				return Em{(nonStrHook() ? "(ys::disp_at(" + std::to_string(e->line) + ", " + std::to_string(e->col) + "), " : std::string("(")) + "ys::fmt_otup({" + parts + "}))", K::S};
+			}
+		}
 		if (kindOf(e->sty) != K::T || tl->elements.size() != e->sty->args.size()) unsup("tuple literal of type " + e->sty->str(), e->line, e->col);
 		Sink sk{"ys::S_TYPED", "", e->line, e->col};
 		bool anyBig = false;
