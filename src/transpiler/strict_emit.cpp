@@ -4812,7 +4812,7 @@ public:
 				out += I + dropOf(r) + ";\n";
 				return;
 			}
-			if (!ix->base->sty || kindOf(ix->base->sty) != K::D || ix->base->type != ExprType::VAR) unsup("delete of this target", s->line, s->col);
+			if (!ix->base->sty || kindOf(ix->base->sty) != K::D || (ix->base->type != ExprType::VAR && !(ix->base->type == ExprType::GET && simpleObj(static_cast<GetExpr *>(ix->base)->object)))) unsup("delete of this target", s->line, s->col);
 			Em base = ex(ix->base), idx = ex(ix->index);
 			if (idx.k != kindOf(base.ty->args[0]) || (idx.big && !safeInt(ix->index))) unsup("dict key of this kind", s->line, s->col);
 			Sink ksk{"ys::S_TYPED", "", ix->line, ix->col};

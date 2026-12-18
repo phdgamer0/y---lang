@@ -1,0 +1,33 @@
+warning[W0044 never-changed]: 'k' is never changed
+ --> delete_field_dict.Y:5:30
+  |
+5 |       define function __at__(k: str) -> int: { return self.d[k] }
+  |                              ^ only read
+  = help: write `const k` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const k`
+5 ~       define function __at__(const k: str) -> int: { return self.d[k] }
+
+warning[W0044 never-changed]: 'k' is never changed
+ --> delete_field_dict.Y:6:34
+  |
+6 |       define function __delete__(k: str) -> None: {
+  |                                  ^ only read
+  = help: write `const k` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const k`
+6 ~       define function __delete__(const k: str) -> None: {
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> delete_field_dict.Y:10:31
+   |
+10 |       define function __has__(k: str) -> bool: { return k is in self.d }
+   |                               ^ only read
+   = help: write `const k` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const k`
+10 ~       define function __has__(const k: str) -> bool: { return k is in self.d }
+
+warning: delete_field_dict.Y (3 warnings)
+true
+deleting a
+false true
+Program finished successfully in X seconds with code 0
+rc=0
