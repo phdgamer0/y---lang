@@ -1162,7 +1162,7 @@ book/ch05/p4/b09.ymm	strict	yes
 book/ch05/p4/b10.ymm	strict	yes	
 book/ch05/p4/b11.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to 'x': found str, expected int (the original ends with E0017 TypeError)
 book/ch05/p4/b12.ymm	dynamic-by-purpose	no	the program writes a const: cannot assign to 'x': it is const (ConstError at run time) (the original ends with E0027 ConstError)
-book/ch05/p4/b13.ymm	strict	no	reference argument that is not a variable at 2:35
+book/ch05/p4/b13.ymm	strict	yes	
 book/ch05/p4/b14.ymm	strict	yes	
 book/ch05/p4/b15.ymm	dynamic-by-purpose	no	aliasing / TypeError demo: value of another type put in typed place
 book/ch05/p4/b16.ymm	strict	yes	
@@ -1631,7 +1631,7 @@ book/ch05/p7/b54.ymm	dynamic-by-purpose	no	aliasing / TypeError demo: value of a
 book/ch05/p7/b55.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to 'r': found float, expected int (the original ends with E0017 TypeError)
 book/ch05/p7/b56.ymm	dynamic-by-purpose	no	aliasing / TypeError demo: value of another type put in typed place
 book/ch05/p7/b57.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected variable name)
-book/ch05/p7/b58.ymm	strict	no	unpacking of this value at 4:4
+book/ch05/p7/b58.ymm	strict	yes	
 book/ch05/p7/b59.ymm	strict	yes	
 book/ch05/p7/b60.ymm	strict	yes	
 book/ch05/p7/b61.ymm	strict	yes	
@@ -1775,7 +1775,7 @@ book/ch06/c06_mistake_one_tuple.ymm	strict	yes
 book/ch06/c07_mistake_assign.ymm	strict	yes	
 book/ch06/d01_set_basics.ymm	failed	no	checker: error[S0019 bad-call]: wrong number of arguments for 'set': got 5
 book/ch06/d02_set_order.ymm	strict	yes	
-book/ch06/d02b_set_object_copy.ymm	strict	no	variable type set[Box] at 12:4
+book/ch06/d02b_set_object_copy.ymm	strict	yes	
 book/ch06/d03_set_mutation.ymm	strict	yes	
 book/ch06/d04_set_algebra.ymm	failed	no	checker: error[S0028 overload-resolution]: no signature of set[int].union() takes (list[int]) on a set[int]
 book/ch06/d05_set_plus.ymm	dynamic-by-purpose	no	the program uses an operator on the wrong types: '-' does not work on set[int] and list[int] (the original catches an error and prints it)
@@ -2497,7 +2497,7 @@ book/ch09/ex11.ymm	strict	yes
 book/ch09/ex110.ymm	dynamic-by-purpose	no	the program touches a private member: 'balance' is private in class 'Account' (the original catches an error and prints it)
 book/ch09/ex111.ymm	strict	yes	
 book/ch09/ex113.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete c' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
-book/ch09/ex114.ymm	strict	no	variable type tuple[Box, int] at 15:4
+book/ch09/ex114.ymm	strict	yes	
 book/ch09/ex115.ymm	strict	yes	
 book/ch09/ex116.ymm	strict	yes	
 book/ch09/ex117.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: cannot call 'takes': argument 1 ('_o') is int but the parameter is object (the original catches an error and prints it)
@@ -2515,7 +2515,7 @@ book/ch09/ex129.ymm	dynamic-by-purpose	no	the program uses a value that may be N
 book/ch09/ex13.ymm	dynamic-by-purpose	no	the program assigns an undeclared field: class 'A' does not declare a field 'm': this assignment would add one (the original ends with E0015 AttributeError)
 book/ch09/ex130.ymm	dynamic-by-purpose	no	the program assigns an undeclared field: class 'Tag' does not declare a field '__class_name__': this assignment would add one (the original catches an error and prints it)
 book/ch09/ex131.ymm	failed	no	checker: error[S0020 no-such-member]: no parent of 'Fancy' has a method '__construct__'
-book/ch09/ex132.ymm	strict	no	variable type set[Pt] at 11:4
+book/ch09/ex132.ymm	strict	yes	
 book/ch09/ex133.ymm	dynamic-by-purpose	no	owner ruling 2026-12-16: a str put into a list[int] is an error; the program does it on purpose to show the TypeError
 book/ch09/ex17.ymm	strict	yes	
 book/ch09/ex18.ymm	strict	yes	
@@ -2665,7 +2665,7 @@ book/ch10/iter2.ymm	strict	yes
 book/ch10/iter3.ymm	strict	yes	
 book/ch10/iter4.ymm	strict	yes	
 book/ch10/iter5.ymm	failed	no	checker: rc -11
-book/ch10/iter6.ymm	strict	no	for over several collections of this type at 10:4
+book/ch10/iter6.ymm	strict	yes	
 book/ch10/iter7.ymm	strict	yes	
 book/ch10/iter8.ymm	failed	no	checker: error[S0028 overload-resolution]: no signature of 'list' takes (OnlyAdvance)
 book/ch10/life1.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete a' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
@@ -3588,7 +3588,7 @@ book/ch14/proj/p2.ymm	dynamic-by-purpose	no	an empty collection literal with no 
 book/ch14/proj/p3.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred [after a missing annotation the checker also reports it]
 book/ch14/proj/p4.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
 book/ch14/proj/p5.ymm	failed	no	checker: error[S0018 unknown-name]: 'evaluate' is not defined
-book/ch14/proj/stage1.ymm	strict	no	argument of this type for a library call at 68:33
+book/ch14/proj/stage1.ymm	strict	yes	
 book/ch14/proj/stage2.ymm	strict	yes	
 book/ch14/proj/stage3.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot initialise field 'vars': found dict[str, int], expected dict[int, int]
 book/ch14/proj/stage4.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred [after a missing annotation the checker also reports it]
@@ -3783,7 +3783,7 @@ book/ch15/p7/d/c50.ymm	dynamic-by-purpose	no	the program uses a name that is not
 book/ch15/refs.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete c' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
 book/ch15/rng.ymm	strict	yes	
 book/ch15/tfret.ymm	strict	yes	
-book/ch15/tour/t_args.ymm	strict	no	spread argument at 11:5
+book/ch15/tour/t_args.ymm	strict	yes	
 book/ch15/tour/t_arith.ymm	strict	yes	
 book/ch15/tour/t_coll.ymm	strict	yes	
 book/ch15/tour/t_import.ymm	strict	yes	
