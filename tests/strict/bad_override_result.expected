@@ -1,11 +1,11 @@
-error[S0039 override-result]: 'area' of 'Sq' returns int, but the method it overrides in 'Shape' returns None
+error[S0040 override-result]: 'area' of 'Sq' returns int, but the method it overrides in 'Shape' returns None
   --> bad_override_result.Y:11:23
    |
 11 |       define function area() -> int: { return 4 }
    |                       ^^^^ result differs
    = help: an override keeps the result type of the method it overrides; declare the same `-> None` in both
 
-error[S0039 override-result]: 'size' of 'Sq' returns float, but the method it overrides in 'Shape' returns int
+error[S0040 override-result]: 'size' of 'Sq' returns float, but the method it overrides in 'Shape' returns int
   --> bad_override_result.Y:12:23
    |
 12 |       define function size() -> float: { return 1.5 }
