@@ -601,6 +601,21 @@ template <class V, class K> inline DRef<V> dref_new(const LG<V> &c, const K &k, 
 	if (c->v->find(k) == c->v->end()) raise("KeyError", "Cannot take a reference to a missing dictionary key", line, col);
 	return DRef<V>{c, k, c->g};
 }
+// 8F: `r = @y` / `r = @b.f` of a plain scalar variable r: r holds its own value until it is bound; a bound r names y (dead when y's scope has ended: AliveG)
+// or a field (the object is kept alive by r, as in the VM), and a read or write of a dead one raises ReferenceError
+struct AliveG { std::shared_ptr<bool> a = std::make_shared<bool>(true); ~AliveG() { *a = false; } };
+template <class T> struct VRef {
+	T own;
+	T *p = nullptr;
+	std::shared_ptr<bool> alive;
+	op<Obj> keep;
+	explicit VRef(T v) : own(std::move(v)) {}
+	bool ok() const { return !alive || *alive; }
+	T val() const { if (!ok()) dead_ref(); return p ? *p : own; }
+	VRef &operator=(const T &x) { if (!ok()) dead_ref(); (p ? *p : own) = x; return *this; }
+	void bind_var(T *q, const std::shared_ptr<bool> &al) { p = q; alive = al; keep = nullptr; }
+	void bind_obj(T *q, op<Obj> k) { p = q; alive = nullptr; keep = std::move(k); }
+};
 template <class T> inline T &at(std::vector<T> &v, i64 i, int line, int col) { return v[at_idx(i, v.size(), line, col)]; }
 template <class T> inline const T &at(const std::vector<T> &v, i64 i, int line, int col) { return v[at_idx(i, v.size(), line, col)]; }
 // an access the compiler proved is inside the list (src/transpiler/strict_range.hpp): no check

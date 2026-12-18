@@ -424,6 +424,8 @@ struct VarInfo {
 	const char *refSink = nullptr; // a reference loop variable of a dict: the sink of a failed store (S_DVALS / S_DVALI); empty: S_ELEM
 	std::string elemKey;  // 8D: `let q = @l[<int literal>]`: "l[3]" (a later `q = @l[3]` rebinds q to the same place: nothing happens)
 	bool eref = false;	  // `let q = @l[i]` of a list the function shrinks or reorders (S20): a ys::ERef, read only by println / print / typeof, written by `q = v`
+	bool vref = false;	  // 8F: a plain scalar local that `r = @y` / `r = @b.f` binds to another place: a ys::VRef (eref is set too, so a read is .val())
+	std::string alive;	  // 8F: a scalar local that such an `r = @y` names: the C++ name of its ys::AliveG (the reference dies with the scope)
 	std::string gcnt;	  // a local scalar list that has such references: the C++ name of its generation counter (bumped after each statement in bumpAfter)
 	std::string constMsg; // S24: the ConstError text of a write when it is not "Cannot assign to const reference" (the variable of `for @v in <tuple>`)
 	bool constRef = false; // S23: a reference to a const variable (or to an element of a const list): a write through it raises ConstError
@@ -4180,6 +4182,44 @@ public:
 	// bump the list's generation get `++counter` after them (bumpAfter). The list must be mentioned only as an index base, a print / length argument,
 	// a method receiver, `l += x`, and its initialiser must be a fresh value (so no other code can change it). Else the counter is not made and the
 	// reference falls to the old rule (refused when the list changes).
+	// 8F: the scalar locals of a function that `r = @y` / `r = @b.f` rebinds (targets) and the locals such a statement names (srcs). A function with a lambda or a nested
+	// function gets no entry; a target also used as `@r`, `r += x`, `r++`, a loop variable, a multi-assignment target or a parameter is dropped.
+	struct VRefInfo { std::set<std::string> targets, srcs; };
+	std::map<FuncStmt *, VRefInfo> vrefCache;
+	VRefInfo &vrefInfo(FuncStmt *f) {
+		auto it = vrefCache.find(f);
+		if (it != vrefCache.end()) return it->second;
+		VRefInfo &r = vrefCache[f];
+		std::set<std::string> bad;
+		bool lam = false;
+		auto isRef = [](Expr *v) { return v && v->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(v)->mode == CopyMode::REF; };
+		std::set<Expr *> srcOk;
+		visitStmts(f->body, [&](Stmt *st) {
+			if (st->type == StmtType::FUNC) lam = true;
+			if (st->type == StmtType::ASSIGN) {
+				auto *a = static_cast<AssignStmt *>(st);
+				if (a->target->type != ExprType::VAR) return;
+				const std::string &tn = static_cast<VarExpr *>(a->target)->name;
+				if (a->op != TokenType::ASSIGN) { bad.insert(tn); return; }
+				if (!isRef(a->value)) return;
+				Expr *in = static_cast<OwnershipExpr *>(a->value)->expr;
+				if (in->type == ExprType::VAR && static_cast<VarExpr *>(in)->name != tn && static_cast<VarExpr *>(in)->name != "self") { r.targets.insert(tn); r.srcs.insert(static_cast<VarExpr *>(in)->name); srcOk.insert(a->value); }
+				else if (in->type == ExprType::GET && static_cast<GetExpr *>(in)->object->type == ExprType::VAR) { r.targets.insert(tn); srcOk.insert(a->value); }
+			} else if (st->type == StmtType::MULTI_ASSIGN) { for (auto *t : static_cast<MultiAssignStmt *>(st)->targets) if (t->type == ExprType::VAR) bad.insert(static_cast<VarExpr *>(t)->name); }
+			else if (st->type == StmtType::FOR_EACH) { for (auto &n : static_cast<ForEachStmt *>(st)->loopVars) bad.insert(n); }
+			else if (st->type == StmtType::MULTI_LET) { for (auto &n : static_cast<MultiLetStmt *>(st)->names) bad.insert(n); }
+		}, [&](Expr *x) {
+			if (x->type == ExprType::LAMBDA) lam = true;
+			if (x->type == ExprType::INC_DEC) visit(x, [&](Expr *y) { if (y->type == ExprType::VAR) bad.insert(static_cast<VarExpr *>(y)->name); });
+		});
+		visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) {
+			if (x->type == ExprType::OWNERSHIP && !srcOk.count(x)) visit(static_cast<OwnershipExpr *>(x)->expr, [&](Expr *y) { if (y->type == ExprType::VAR) bad.insert(static_cast<VarExpr *>(y)->name); });
+		});
+		for (auto &p : f->params) bad.insert(p.name);
+		if (lam) { r.targets.clear(); r.srcs.clear(); return r; }
+		for (auto i2 = r.targets.begin(); i2 != r.targets.end();) { if (bad.count(*i2)) i2 = r.targets.erase(i2); else ++i2; }
+		return r;
+	}
 	VarInfo *erefOf(Expr *e) {
 		if (!e || e->type != ExprType::VAR) return nullptr;
 		VarInfo *v = find(static_cast<VarExpr *>(e)->name);
@@ -4740,6 +4780,10 @@ public:
 		if (global) {
 			globals += "static " + ty + " " + vi.cpp + ";\n";
 			out += "    " + vi.cpp + " = " + val + ";\n";
+		} else if (!vi.boxed && !dyn && cur && cur->f && (k == K::I || k == K::F || k == K::B) && !bigT(sty) && vrefInfo(cur->f).targets.count(name) && !constNames.count(name) && !capBox.count(name)) {
+			if (locked || (sty && sty->k == TK::Union)) unsup("variable rebound by `r = @y` that is locked or a union", line, col);
+			vi.eref = true; vi.vref = true; vi.aliasOk = false; vi.viaRef = false;
+			out += ind(1) + "ys::VRef<" + ty + "> " + vi.cpp + "{" + val + "};\n";
 		} else if (!vi.boxed && !dyn && cur && capBox.count(name)) { // a closure that may outlive this function holds the variable by reference: it lives in a heap box
 			vi.box = "bx_" + vi.cpp;
 			vi.capBoxed = true;
@@ -4747,6 +4791,7 @@ public:
 			out += ind(1) + ty + " &" + vi.cpp + " = *" + vi.box + ";\n";
 		} else {
 			out += ind(1) + ty + " " + vi.cpp + " = " + val + ";\n";
+			if (!vi.boxed && !dyn && cur && cur->f && (k == K::I || k == K::F || k == K::B) && vrefInfo(cur->f).srcs.count(name)) { vi.alive = vi.cpp + "_al"; out += ind(1) + "ys::AliveG " + vi.alive + ";\n"; }
 			if (!vi.boxed && !dyn && (k == K::LI || k == K::LF || k == K::LB || k == K::D)) listBumps(vi, name, out);
 		}
 	}
@@ -5476,6 +5521,29 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			VarInfo *qv = find(static_cast<VarExpr *>(tg)->name);
 			std::string key = elemKeyOf(a->value);
 			if (qv && !key.empty() && qv->elemKey == key && qv->isAlias && !qv->eref) return;
+		}
+		if (tg->type == ExprType::VAR && a->op == TokenType::ASSIGN && a->value && a->value->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(a->value)->mode == CopyMode::REF) { // 8F: `r = @y` / `r = @b.f` of a ys::VRef
+			VarInfo *rv = find(static_cast<VarExpr *>(tg)->name);
+			Expr *in = static_cast<OwnershipExpr *>(a->value)->expr;
+			if (rv && rv->vref && (in->type == ExprType::VAR || in->type == ExprType::GET)) {
+				if (in->type == ExprType::VAR) {
+					const std::string &yn = static_cast<VarExpr *>(in)->name;
+					VarInfo *yv = yn == "self" ? nullptr : find(yn);
+					bool param = false;
+					if (cur && cur->f) for (auto &cp : cur->f->params) if (cp.name == yn) param = true;
+					if (!yv || yv == rv || yv->k != rv->k || cppK(yv->k, yv->ty) != cppK(rv->k, rv->ty) || yv->global || yv->boxed || yv->dyn || yv->isAlias || yv->eref || yv->capBoxed || yv->borrowed || yv->bound != INFINITY || constNames.count(yn) || (yv->ty && yv->ty->k == TK::Union) || !(yv->alive.size() || (param && yv->aliasOk)))
+						unsup("reference variable that is assigned a reference again", a->line, a->col);
+					out += I + rv->cpp + ".bind_var(&" + yv->cpp + ", " + (yv->alive.empty() ? "nullptr" : yv->alive + ".a") + ");\n";
+					return;
+				}
+				auto *g = static_cast<GetExpr *>(in);
+				StaticRef sr;
+				K fk = kindOf(g->sty);
+				if (staticRefOf(g, sr) || !g->object->sty || !classOfType(g->object->sty) || g->object->type != ExprType::VAR || mayBeNull(g->object) || narrowedOpt(g) || fk != rv->k || bigT(g->sty) || cppK(fk, g->sty) != cppK(rv->k, rv->ty) || (g->sty && g->sty->k == TK::Union))
+					unsup("reference to a field of this object", a->line, a->col);
+				out += I + rv->cpp + ".bind_obj(&(" + ex(g->object).c + ")->f_" + g->name + ", ys::op<ys::Obj>(" + ex(g->object).c + "));\n";
+				return;
+			}
 		}
 		if (tg->type == ExprType::VAR && a->op == TokenType::ASSIGN && a->value && a->value->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(a->value)->mode == CopyMode::REF
 			&& static_cast<OwnershipExpr *>(a->value)->expr->type == ExprType::VAR && static_cast<VarExpr *>(static_cast<OwnershipExpr *>(a->value)->expr)->name != static_cast<VarExpr *>(tg)->name) {

@@ -1,0 +1,55 @@
+#mode=strict
+define class Box: {
+   #public:
+      define function __construct__(v: int) -> object: { let self.v : int = v }
+      define function __destruct__() -> None: { println("d", self.v) }
+   #private:
+   #protected:
+}
+define function live() -> None: {
+   let x: int = 10
+   let r: int = 0
+   if true: {
+      let y: int = 3
+      r = @y
+      r = 7
+      println(y, r)
+   }
+   r = @x
+   r = 11
+   println(x, r)
+   let f: float = 1.5
+   let g: float = 2.5
+   r = @x
+   x = 12
+   println(r)
+}
+define function fl() -> None: {
+   let f: float = 0.5
+   let b: Box = Box(4)
+   let w: int = 0
+   w = @b.v
+   w = 9
+   println(b.v, w)
+   b = Box(5)
+   println(w)
+   let t: bool = false
+   let u: bool = true
+   t = @u
+   u = false
+   println(t)
+}
+define function wr() -> None: {
+   let r: int = 1
+   if true: {
+      let y: int = 3
+      r = @y
+   }
+   r = 4
+   println("unreached")
+}
+define function main() -> None: {
+   live()
+   fl()
+   wr()
+}
