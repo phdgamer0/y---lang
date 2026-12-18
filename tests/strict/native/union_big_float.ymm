@@ -1,0 +1,13 @@
+#mode=strict
+define function f(const a: int, const b: int) -> int | float | None: {
+   if b === 0: { return None }
+   return a * b
+}
+define function g(const a: int, const b: int) -> float | str: { return a * b }
+define function main() -> None: {
+   let big : int = 4611686018427387904
+   println(f(3, 4), f(big, 4), f(1, 0))
+   println(g(5, 6), g(big, 4))
+   let x : int | float | None = big * 4
+   println(x)
+}

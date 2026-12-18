@@ -1273,6 +1273,12 @@ template <class Dst, class T> inline Dst to_un(const std::optional<T> &o) { if (
 template <class Dst, class... T> inline Dst to_un(const std::variant<T...> &u) { return std::visit([](const auto &x) { return Dst(std::in_place_type<std::decay_t<decltype(x)>>, x); }, u); }
 template <class Dst, class... T> inline Dst un_narrow(const std::variant<T...> &u) { return std::visit([](const auto &x) -> Dst { using X = std::decay_t<decltype(x)>; if constexpr (std::is_constructible_v<Dst, std::in_place_type_t<X>, const X &>) return Dst(std::in_place_type<X>, x); else raise("TypeError", "internal: a narrowed union holds another kind", 0, 0); }, u); }
 template <class P, class... T> inline P un_opt_obj(const std::variant<T...> &u) { if (auto *p = std::get_if<P>(&u)) return *p; return P(); } // a union of objects narrowed to one class and None: the handle, or null
+// a number stored into a union that has a float member: a BigInt turned into a float already (num_store), a small int stays an int (or becomes the float member when there is no int member)
+template <class Dst> inline Dst to_un_num(const Num &n) {
+	if (n.isF) return Dst(std::in_place_type<double>, n.f);
+	if constexpr (std::is_constructible_v<Dst, std::in_place_type_t<long long>, long long>) return Dst(std::in_place_type<long long>, n.i.v);
+	else return Dst(std::in_place_type<double>, (double)n.i.v);
+}
 template <class Dst> inline Dst to_un_none() { return Dst(std::in_place_type<std::monostate>); }
 template <class Dst, class P, class X> inline Dst to_un_obj(const std::shared_ptr<X> &p) { return p ? Dst(std::in_place_type<P>, p) : Dst(std::in_place_type<std::monostate>); } // a nullable handle into a union of objects
 template <class T> inline V vof(const ys::Cp<T> &p) { return vof(*p); }

@@ -3793,6 +3793,7 @@ public:
 				return T + "(std::in_place_type<" + P + ">, " + e.c + ")";
 			}
 			if (isList(e.k)) { for (auto *m : wty->args) if (flatListT(m) && kindOf(m) == e.k) return T + "(std::in_place_type<" + altCpp(m) + ">, ys::mkc<" + cppT(m) + ">(" + e.c + "))"; } // LT8B: a list into a union with a list member: a new cell with a copy (the VM copies on let, parameter, result)
+			if (e.big && e.k == K::I && hasMember(wty, TK::Float)) return "ys::to_un_num<" + T + ">(ys::num_store(" + e.c + "))"; // a BigInt stored into a union with a float member becomes that float (probed)
 			if (e.big) unsup("bigint into a union of scalars", line, col);
 			auto in = [&](const char *ct, const std::string &v) { return T + "(std::in_place_type<" + ct + ">, " + v + ")"; };
 			if (e.k == K::I && hasMember(wty, TK::Int)) return in("long long", "(long long)(" + e.c + ")");
