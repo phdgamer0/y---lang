@@ -1,0 +1,22 @@
+warning[W0044 never-changed]: 'c' is never changed
+  --> copy_hook_ref_param.Y:18:8
+   |
+18 |    let c : Pt = $a
+   |        ^ only read
+   = help: a variable that is only read can be `let const c = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const c`
+18 ~    let const c : Pt = $a
+
+warning: copy_hook_ref_param.Y (1 warning)
+copy hook
+1
+clone hook
+100
+copy hook
+1
+ref hook
+-2
+ref hook
+3
+Program finished successfully in X seconds with code 0
+rc=0

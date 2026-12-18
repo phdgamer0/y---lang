@@ -2422,8 +2422,9 @@ public:
 		// `@x` is an OwnershipExpr (let value, method argument) or a plain argument of a CALL whose mode is REF
 		auto hooked = [&](Expr *e) -> bool { return e->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(e)->mode == CopyMode::REF && hookedT(static_cast<OwnershipExpr *>(e)->expr->sty); };
 		auto refArgs = [&](Expr *x, std::vector<Expr *> &out) { // the `@x` arguments of a call: the operand expressions (the key of the set is the argument expression)
-			if (x->type == ExprType::CALL) { auto *c = static_cast<CallExpr *>(x); for (size_t i = 0; i < c->args.size(); i++) if (i < c->modes.size() && c->modes[i] == CopyMode::REF && hookedT(c->args[i]->sty)) out.push_back(c->args[i]); }
-			else if (x->type == ExprType::METHOD_CALL) for (Expr *a : static_cast<MethodCallExpr *>(x)->args) if (hooked(a)) out.push_back(a);
+			auto refParam = [&](size_t i) { return x->res && x->res->decl && i < x->res->decl->params.size() && x->res->decl->params[i].mode == CopyMode::REF && !x->res->decl->params[i].isVariadic && !x->res->decl->params[i].isKwargs; }; // an argument bound to an `@` parameter is bound by reference too: the hook runs (probed: p12)
+			if (x->type == ExprType::CALL) { auto *c = static_cast<CallExpr *>(x); for (size_t i = 0; i < c->args.size(); i++) if (((i < c->modes.size() && c->modes[i] == CopyMode::REF) || (refParam(i) && c->args[i]->type == ExprType::VAR)) && hookedT(c->args[i]->sty)) out.push_back(c->args[i]); }
+			else if (x->type == ExprType::METHOD_CALL) { auto &ma = static_cast<MethodCallExpr *>(x)->args; for (size_t i = 0; i < ma.size(); i++) if (hooked(ma[i]) || (refParam(i) && ma[i]->type == ExprType::VAR && hookedT(ma[i]->sty))) out.push_back(ma[i]); }
 		};
 		std::set<Expr *> okRefs;
 		auto operand = [&](Expr *c) { return c->type == ExprType::OWNERSHIP ? static_cast<OwnershipExpr *>(c)->expr : c; };
@@ -2484,9 +2485,8 @@ public:
 			case ExprType::GET: case ExprType::INDEX: hookAt[v] = 1; break;
 			case ExprType::CALL: case ExprType::METHOD_CALL: hookAt[v] = 2; break;
 			case ExprType::OWNERSHIP:
-				if (static_cast<OwnershipExpr *>(v)->mode == CopyMode::DEEP) break; // the copy is a fresh object
-				bad(std::string("`@` of an object with a hook in ") + site, v->line, v->col);
-				break;
+				break; // `$x`: the copy is a fresh object; `@x`: a reference, no hook runs (probed: copy2)
+			case ExprType::INC_DEC: if (static_cast<IncDecExpr *>(v)->isPrefix) hookAt[v] = 1; break; // `++c` is the variable itself (held: the hook runs); `c++` is the old value, made without it (probed: inc4)
 			default: bad(std::string("an object of this form bound by ") + site, v->line, v->col);
 			}
 		};
@@ -2502,8 +2502,9 @@ public:
 			for (size_t i = 0; i < args.size(); i++) {
 				Expr *a = args[i];
 				if (!a->sty || !hookMentions(a->sty)) continue;
+				if (i < d->params.size() && d->params[i].mode == CopyMode::REF && !d->params[i].isVariadic && !d->params[i].isKwargs) continue; // an `@` parameter binds the argument itself: no hook (probed: p12)
 				if (i >= d->params.size() || d->params[i].isVariadic || d->params[i].isKwargs || d->params[i].mode != CopyMode::SHALLOW) bad("an object with the hook passed to a parameter that is variadic, `@` or `$`", a->line, a->col);
-				if (modes && i < modes->size() && (*modes)[i] == CopyMode::REF) bad("`@` of an object with the hook as an argument", a->line, a->col);
+				if (modes && i < modes->size() && (*modes)[i] == CopyMode::REF) continue; // `f(@x)`: no hook runs
 				if (r->kind == Resolved::Constructor) { // rule of 2026-12-15 (VM): a fresh object passed to a constructor is bound as it is (ys::hk_fresh), a held one is copied
 					if (a->type == ExprType::OWNERSHIP) bad("a `$` argument of an object with the hook to a constructor", a->line, a->col);
 					mark(a, "a constructor argument");
@@ -7750,6 +7751,7 @@ Em Emitter::incObj(IncDecExpr *inc, bool value) {
 	std::string st = rebind ? place + " = " + call.c + ";" : "(void)" + call.c + ";";
 	if (!value) return Em{"\001 " + st + " 0; })", K::N};
 	if (inc->isPrefix) return Em{"\001 " + st + " " + place + "; })", K::O, false, t->sty};
+	if (dunderOn(t->sty, "__clone__")) unsup("`c++` as a value on a class with __clone__ (the VM copies the old value without running the hook)", inc->line, inc->col);
 	std::string o = tmp();
 	return Em{"\001 auto " + o + " = ys::dp(" + place + "); " + st + " " + o + "; })", K::O, false, t->sty};
 }

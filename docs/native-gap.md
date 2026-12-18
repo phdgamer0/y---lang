@@ -27,7 +27,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch05/ex/deep_tuple | a | open | a list variable put in a tuple that the function also changes (the VM shares the list) at 4:37 |
 | ch05/ex/nested_alias | a | done (8B) | variable type list[int \| list[int]] at 4:4 |
 | ch05/p11 | a | open | a list variable put in a tuple that the function also changes (the VM shares the list) at 14:38 |
-| ch05/p12 | a | open | __copy__ outside the matched shapes: an object with the hook passed to a parameter that is variadic, `@` or `$` at 22:6 |
+| ch05/p12 | a | done (8B) | __copy__ outside the matched shapes: an object with the hook passed to a parameter that is variadic, `@` or `$` at 22:6 |
 | ch05/p4/b13 | a | open | parameter type int \| list[int] at 1:14 |
 | ch05/p4/c16 | a | open | reference loop over a list that the body changes in a way the generation counter cannot follow at 2:53 |
 | ch05/p4/d08 | a | open | reference argument that is not a variable at 3:100 |
@@ -113,8 +113,8 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch10/cont2 | a | open | operator method outside the file at 39:16 |
 | ch10/cont3 | a | DONE (long tail 7) | magic method __missing__ at 4:7 |
 | ch10/conv1 | a | open | magic method __to_list__ at 8:7 |
-| ch10/copy1 | a | open | __copy__ outside the matched shapes: `@` of an object with a hook in a let at 22:18 |
-| ch10/copy2 | a | open | __copy__ outside the matched shapes: `@` of an object with a hook in a let at 24:18 |
+| ch10/copy1 | a | done (8B) | __copy__ outside the matched shapes: `@` of an object with a hook in a let at 22:18 |
+| ch10/copy2 | a | done (8B) | __copy__ outside the matched shapes: `@` of an object with a hook in a let at 24:18 |
 | ch10/copy5 | a | open | __copy__ outside the matched shapes: __copy__ that does not return its own class at 4:7 |
 | ch10/del2 | a | DONE (long tail 7) | delete of this target at 8:10 |
 | ch10/disp4 | a | done (8B) | __display__ / __to_string__ that does not return a string at 4:7 |
