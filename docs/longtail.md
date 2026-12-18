@@ -867,3 +867,51 @@ Before the `always_inline` the same table showed fib (long) 1.56x, fib 1.47x, ne
 
 * cl has never compiled this output: expect a few new errors in the preview job (see msvc.yml: the log prints the first error of each failing program and a count per error code).
 * A very long expression is now a deeper lambda nesting; cl limits (C1061 blocks nested too deeply, 128) could show up on huge generated expressions. If so, split the expression into temporaries in the emitter.
+
+## Escape analysis 1 (branch `strict/escape1`, from `f5674c44`, 2026-12-18)
+
+Owner ruling 2026-12-18: start with the simple rule (item B2 of `docs/native-optimisation-hunt.md`; item 1 of "Native speed 3b memory" was left undone for want of function summaries).
+
+### The rule (`Emitter::stackObjects`, `escBodyOk`, `escSelfSafe` in `src/transpiler/strict_emit.cpp`)
+
+A local `let c := C(args)` (or `let c: C = C(args)`) of a function body is a stack object when ALL of these hold:
+
+* `c` is declared once in the function (no other `let`, loop variable, catch binding or parameter of that name); no lambda, nested function, class or import in the function mentions it.
+* Every mention of `c` is `c.field` (field of kind int, float, bool, string or object, read or written) or `c.m(...)` where `m` returns int, float, bool, string or nothing, is not a by-reference-returning method (`retFld`, `retElem`) and is "self-safe". Nothing else: not passed, returned, stored, aliased (`let q = c`), rebound (`c = ...`), compared with `is` / `===`, printed, `typeof`, `$c`, `@c`, `@c.f`, spread, put in a list / tuple / set / dict literal, tested for truthiness.
+* A method is self-safe when every mention of `self` in its body is `self.field` or `self.m2(...)` with `m2` self-safe (calls in a cycle are assumed safe, the uses are checked once), with no `super()`, lambda, `@self...`, `$self...`, capture list or cache. The constructor is checked the same way, and no class-body field initialiser mentions `self`.
+* The class has no parent and no `__` method except `__construct__` (so no `__destruct__`, `__copy__`, `__clone__`, `__display__`, operators), no static fields, is not an error class, not part of a multiple-inheritance family, the constructor called is public, and the file has no `__copy__` class, no imported strict module and no cycle collector (`gcOn`; the collector counts allocations, a stack object would change when it runs).
+
+Generated code: `C_X so_v_c; so_v_c.rc = 1ull << 40; [so_v_c.ys_init_X();] C_X *v_c = &so_v_c; v_c->ctor(args);`. The variable is a raw pointer (`VarInfo::borrowed`, the existing handle-pure machinery), so field reads and method calls already work on it; `ys_init` runs only when there is no constructor, like the factory. The count starts at 2^40: a handle to `this` made inside a method (`ys::op<C_X>(this)`) goes up and down but never reaches 0, so the object is never deleted. The object dies with the C++ scope, which for a class with no destructor is not observable. `YS_NO_PROOFS=1` turns it off.
+
+### What it does not do
+
+* No method call may pass `c` anywhere, so `c.m(other)` is fine but `take(c)` and `c.add_to(list)` never are. Methods that hand back a list or object field by reference (`retFld`) keep the heap object.
+* List and dict fields: `c.items.append(x)` in the function is not allowed (a field read of a list is not one of the allowed kinds); inside a self-safe method `self.items.append(x)` is allowed.
+* Inheritance, `__display__` (so `println(c)`), `__destruct__`, `__copy__`, closures: always the heap.
+* The `gcOn` and `mods` conditions are the blunt ones: a program with a cyclic destructor class or an import of a strict module gets no stack objects at all.
+
+### Numbers (long bench set, 800M iterations, best of 3 on a shared machine)
+
+| program | before | after | hand C++ |
+|---|---|---|---|
+| method_calls instructions:u | 14,005 M | 13,205 M | 11,205 M |
+| method_calls wall | 1.112 s | 0.862 s | 0.751 s |
+| native / hand | 1.37x time, 1.25x ins | 1.15x time, 1.18x ins | 1.00 |
+
+Other long-set programs with a stack object: linked_list (the `Stack` in `main`): 535 M to 583 M instructions:u (+9%), wall time unchanged (0.17 to 0.18 s, noise): everything is inlined into `main` and GCC lays out the `sum` loops a little worse around a stack address; the C++ semantic cost is zero, the instruction count is code-generation luck. object_tree (one object): 1284 M to 1283 M, no change. The other programs have no local object.
+
+method_calls qualifies (the counter never leaves `main`). What is left to the hand version is the checked `self.n += k` (the sum is not bounded, so the overflow check stays; B1 cannot prove it) and the loop range check.
+
+### Tests
+
+`tests/strict/native/escape1_eligible` (five stack objects: loop, constructor with arguments, per-iteration object, field of an object field, a second `main`-level object), `escape1_escapes` (passed, stored in a list, returned, aliased, `self` handed out, `__destruct__`, inheritance, `is None`, `println` / `typeof`, `$p`: all stay on the heap), `escape1_try_list_lambda` (exception and `catch` with a stack object, f-string, list field inside a self-safe method, a lambda in the function, a method returning a field list). All three equal the VM.
+
+### Checks
+
+`checks_for_change.sh` (native + strict tests): `tests/strict/run.sh` 223 pass; native suite pass (incl. the 3 new); `strict_native_all` rc 0 (3 cpp_error and 3 runtime_diff in programs whose C++ is byte-identical to the base build: eq9, ex018, l3, defaultret x2, string_methods_edit: pre-existing); fuzz (5 modes x 60, seed 4242) 300/300 pass (the first run failed only because I deleted its scratch folder mid-run; rerun clean); ASan/UBSan over `tests/strict/native`: clean 797.
+
+### Left
+
+* Method summaries over the whole call graph (B3) would let `take(c)` / `c.m(other)` stay on the stack when the callee provably does not store the parameter.
+* Allow list / dict fields read in the function, inheritance (exact-class receiver), and cycle-collector files (needs the same allocation tick).
+* Stack object for a field-less pure record could become plain locals (SROA already does it when everything inlines). `ymm --emit-cpp` and a grep for `C_X so_v_` shows which locals went to the stack.

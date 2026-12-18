@@ -2006,3 +2006,11 @@ Three branches from `cdbcb5a9`, run in parallel: `strict/speed3b-mem` (merged `3
 - Long bench set, native / hand time, D123 -> now: collatz 1.29 -> 1.23, fib 1.80 -> 0.78, linked_list 0.99 -> 0.98, matrix_nested 2.00 -> 1.90, method_calls 1.34 -> 1.23, object_tree 1.17 -> 1.19, particles 1.02 -> 1.02, prime_sieve 1.61 -> 0.99, state_machine 1.71 -> 0.95, string_list 2.31 -> 1.24. Geometric mean 1.47 -> 1.12 (owner's target 1.4).
 - Checks after all three merges: tests/run.sh 333; strict examples `ALL 3870`, 0 verification failures (strict 2,463, native 2,245); strict native suite, strict_native_all, fuzz pass; ASan/UBSan 793 clean; corpus 3,753 pass, 2 native crashes from `~/.yenv/lib/liby-raylib.so` built against the old headers (`ClassObject` gained `fieldOrder`; there is no library ABI check). MSVC CI green again at `77eee704`.
 - Open for the owner: flat `list[str]` still wanted; first escape-analysis rule; VM `[obj] * n` now shares; reflection base-first order; counter-rule limits; raise wording; unroll on every counted loop; rebuild liby-raylib and add an ABI stamp; pre-existing: `n = n * 2` on a by-value int parameter gives "Type mismatch" natively but "Cannot change type of locked variable" in the VM.
+
+## Escape analysis 1 (D125)
+
+Branch `strict/escape1` from `f5674c44`; notes in `docs/longtail.md` ("Escape analysis 1").
+
+- Owner ruling 2026-12-18 (simple rule first): a local object made by a constructor call that is only used as `c.field` and `c.m(...)` (self-safe methods returning scalars), with a plain class (no parent, no `__destruct__` / `__copy__` / `__display__`, no cycle collector in the file), now lives on the C++ stack: no allocation, no count traffic. Everything else keeps the heap object. `YS_NO_PROOFS=1` turns it off.
+- method_calls (long): 14,005 M to 13,205 M instructions:u, 1.112 s to 0.862 s (hand 0.751 s); native / hand 1.37x to 1.15x time.
+- Tests `escape1_eligible`, `escape1_escapes`, `escape1_try_list_lambda` in `tests/strict/native`; output equals the VM.
