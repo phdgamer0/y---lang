@@ -4345,7 +4345,7 @@ public:
 			}
 			if (has) sts.push_back(st);
 		}
-		if (!pending.empty() || (sts.empty() && !touch && !isDict)) return;
+		if (!pending.empty() || (sts.empty() && !touch && !isDict) || (vi.k == K::LO && sts.empty())) return; // 8F: a list of objects gets a counter only for a statement that really kills its references
 		bool other = false;
 		visitStmts(cur->f->body, [](Stmt *) {}, [&](Expr *x) { if (isL(x) && !okU.count(x) && !bumpU.count(x)) other = true; });
 		if (other) return;
@@ -4395,18 +4395,19 @@ public:
 	}
 	void elemERef(LetStmt *l, IndexExpr *ix, VarInfo *lv, std::string &out) {
 		const bool isDict = lv->k == K::D;
-		K ek = isDict ? kindOf(lv->ty->args[1]) : elemOf(lv->k);
+		K ek = isDict ? kindOf(lv->ty->args[1]) : lv->k == K::LO ? K::O : elemOf(lv->k);
 		if (isDict && !(ek == K::I || ek == K::F || ek == K::B)) unsup("reference to a dict entry of this type", l->line, l->col);
 		if (isDict && bigT(lv->ty->args[1])) unsup("reference to a dict entry of this type", l->line, l->col);
 		const std::string &ln = static_cast<VarExpr *>(ix->base)->name;
 		if (kindOf(l->sty) != ek || (l->sty && l->sty->k == TK::Union) || constNames.count(l->name) || constNames.count(ln)) unsup("reference of this type", l->line, l->col);
+		if (ek == K::O && !(lv->k == K::LO && lv->ty && lv->ty->args.size() == 1 && l->sty && cppT(l->sty) == cppT(lv->ty->args[0]) && classOfType(l->sty) && !refHookOf(classOfType(l->sty)->name) && !copyClasses.count(classOfType(l->sty)->name))) unsup("reference of this type", l->line, l->col);
 		const std::string &qn = l->name;
 		erefCheck(l, ln, lv);
 		Em idx = ex(ix->index);
 		if (!isDict && (idx.k != K::I || idx.big)) unsup("reference index of this type", l->line, l->col);
 		if (isDict && (idx.k != kindOf(lv->ty->args[0]) || idx.big)) unsup("dict key of this kind", l->line, l->col);
 		std::string keyC = isDict ? conv(idx, idx.k, Sink{"ys::S_TYPED", "", ix->line, ix->col}, l->line, l->col, lv->ty->args[0]) : std::string();
-		VarInfo &vi = declare(qn, ek, l->spec == nullptr, l->line, l->col, nullptr);
+		VarInfo &vi = declare(qn, ek, l->spec == nullptr, l->line, l->col, ek == K::O ? l->sty : nullptr);
 		vi.viaRef = l->spec == nullptr;
 		vi.eref = true;
 		vi.aliasOk = false;
@@ -4792,7 +4793,7 @@ public:
 		} else {
 			out += ind(1) + ty + " " + vi.cpp + " = " + val + ";\n";
 			if (!vi.boxed && !dyn && cur && cur->f && (k == K::I || k == K::F || k == K::B) && vrefInfo(cur->f).srcs.count(name)) { vi.alive = vi.cpp + "_al"; out += ind(1) + "ys::AliveG " + vi.alive + ";\n"; }
-			if (!vi.boxed && !dyn && (k == K::LI || k == K::LF || k == K::LB || k == K::D)) listBumps(vi, name, out);
+			if (!vi.boxed && !dyn && (k == K::LI || k == K::LF || k == K::LB || k == K::D || k == K::LO)) listBumps(vi, name, out);
 		}
 	}
 	void multiLet(MultiLetStmt *l, std::string &out, bool global) {
@@ -9924,7 +9925,7 @@ Em Emitter::callExpr(CallExpr *c) {
 					std::string t = tmp();
 					K ek = ev->k;
 					s += "auto " + t + " = " + ev->cpp + ".val(); "; // ruling 4: a dead reference raises ReferenceError here, before anything of this line is printed
-					post += (i ? sep : "") + fl + "ys::out(" + fmtAny(Em{t, ek, false, nullptr}, c->line, c->col) + "); ";
+					post += (i ? sep : "") + fl + "ys::out(" + fmtAny(Em{t, ek, false, ev->ty}, c->line, c->col) + "); ";
 					continue;
 				}
 				if (c->args[i]->type == ExprType::COMPREHENSION) { compSinkExpr = c->args[i]; compSinkPrint = true; }
@@ -10065,7 +10066,7 @@ Em Emitter::callExpr(CallExpr *c) {
 			if (c->args[0]->type == ExprType::VAR && !find(static_cast<VarExpr *>(c->args[0])->name) && ((c->args[0]->sty && c->args[0]->sty->k == TK::ClassObj && classes.count(static_cast<VarExpr *>(c->args[0])->name)) || (static_cast<VarExpr *>(c->args[0])->name == "Math" && !classes.count("Math")))) return Em{"std::string(\"class\")", K::S}; // LT1: a class (or the Math module) as a value
 			if (c->args[0]->type == ExprType::VAR && !find(static_cast<VarExpr *>(c->args[0])->name) && c->args[0]->sty && c->args[0]->sty->k == TK::Module) return Em{"std::string(\"class\")", K::S}; // a library module value
 			if (varTuple.count(c->args[0])) return Em{"std::string(\"tuple\")", K::S};
-			if (VarInfo *ev = erefOf(c->args[0])) return Em{"((void)" + ev->cpp + ".val(), std::string(\"" + (ev->k == K::I ? "integer" : ev->k == K::F ? "float" : "boolean") + "\"))", K::S};
+			if (VarInfo *ev = erefOf(c->args[0])) return Em{"((void)" + ev->cpp + ".val(), std::string(\"" + (ev->k == K::I ? "integer" : ev->k == K::F ? "float" : ev->k == K::O ? "instance" : "boolean") + "\"))", K::S};
 			Em v = ex(c->args[0]);
 			if (v.k == K::FX) return Em{"((void)(" + v.c + "), std::string(\"" + fwName(fxK(v.ty)) + "\"))", K::S};
 			if (v.k == K::O) return Em{"ys::typeof_o(" + v.c + ")", K::S};
@@ -10394,6 +10395,11 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		if (lv && dc && mn == "clear" && m->args.empty()) return Em{"(" + recv.c + ".clear(), 0)", K::N};
 		if (lv && dc && mn == "reverse" && m->args.empty()) return Em{"(ys::list_reverse(" + recv.c + "), 0)", K::N};
 		if (lv && mn == "pop" && m->args.empty()) return Em{"ys::list_pop(" + recv.c + ", " + where + ")", K::O, false, et};
+		if (lv && mn == "pop" && m->args.size() == 1) {
+			Em i = ex(m->args[0]);
+			if (i.k != K::I || i.big) unsup("pop index", m->line, m->col);
+			return Em{"ys::list_pop_at_o(" + recv.c + ", " + i.c + ", " + where + ")", K::O, false, et};
+		}
 		if (mn == "copy" && m->args.empty()) return Em{cppT(recv.ty) + "(" + recv.c + ")", K::LO, false, recv.ty};
 		if (mn == "map" && m->args.size() == 1) { // the function runs on each object, in order; the objects are shared, not boxed
 			Em f = ex(m->args[0]);

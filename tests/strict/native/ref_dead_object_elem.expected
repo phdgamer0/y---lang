@@ -1,0 +1,19 @@
+Box
+Box instance
+d 2
+4 9
+d 3
+d 9
+d 4
+d 1
+error[E0036 ReferenceError]: the reference is dead: the element, field, key or variable it pointed to no longer exists
+  --> ref_dead_object_elem.Y:19:12  in a()
+   |
+19 |    println(r)
+   |            ^
+   = note: ReferenceError (code -3130000): a reference cannot be used
+   = called from:
+       main() at ref_dead_object_elem.Y:31:4
+
+Program crashed: error code -3130000, process exit status 1
+rc=1

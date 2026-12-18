@@ -1413,6 +1413,18 @@ template <class T> inline T list_pop_at(std::vector<T> &v, i64 i, int line, int 
 	v.erase(v.begin() + j);
 	return x;
 }
+template <class T> inline T list_pop_at_o(std::vector<T> &v, i64 i, int line, int col) { // 8F: xs.pop(i) of a list of objects; a bad index gets the VM's text from a list of as many ints
+	i64 n = (i64)v.size(), j = i < 0 ? i + n : i;
+	if (__builtin_expect(j < 0 || j >= n, 0)) {
+		V r = V::newlist();
+		for (i64 k = 0; k < n; k++) V::push(r, V::i(0));
+		call_method(r, "pop", {V::i(i)}, line, col);
+		raise_index(line, col);
+	}
+	T x = std::move(v[(size_t)j]);
+	v.erase(v.begin() + j);
+	return x;
+}
 template <class T> inline V mcall(T &recv, const char *name, std::initializer_list<V> args, int line, int col) {
 	V r = vof(recv);
 	V res = call_method(r, name, args, line, col);
