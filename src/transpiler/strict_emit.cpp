@@ -6348,6 +6348,8 @@ Em Emitter::ex0(Expr *e, bool discard) {
 	}
 	case ExprType::LIST: {
 		auto *l = static_cast<ListExpr *>(e);
+		for (auto &el : l->elements) // LT8A: `[@l[0]]` holds a copy of the value (probed: the VM does not keep the reference)
+			if (el->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(el)->mode == CopyMode::REF && el->sty && (el->sty->k == TK::Int || el->sty->k == TK::Float || el->sty->k == TK::Bool || el->sty->k == TK::Str) && static_cast<OwnershipExpr *>(el)->expr->sty && static_cast<OwnershipExpr *>(el)->expr->sty->k == el->sty->k) el = static_cast<OwnershipExpr *>(el)->expr;
 			K k = kindOf(e->sty);
 			if (k == K::LO) {
 				Sink sk{"ys::S_ELEM", "", e->line, e->col};
@@ -8117,7 +8119,7 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 			Expr *dc = f->collections[0];
 			TypeP vt = dc->sty->args[1];
 			K vk0 = kindOf(vt);
-			if (f->loopVars.size() != 2 || f->isRef[0] || !f->isRef[1] || dc->type != ExprType::VAR || !(vk0 == K::I || vk0 == K::F || vk0 == K::B || cellVals) || bigT(vt)) unsup("for with a reference variable", f->line, f->col);
+			if (f->loopVars.size() != 2 || f->isRef[0] || !f->isRef[1] || dc->type != ExprType::VAR || !(vk0 == K::I || vk0 == K::F || vk0 == K::B || vk0 == K::O || cellVals) || bigT(vt)) unsup("for with a reference variable", f->line, f->col);
 			const std::string &dn = static_cast<VarExpr *>(dc)->name;
 			VarInfo *dv = find(dn);
 			if (!dv || dv->global || dv->boxed || dv->isAlias || dv->eref || !dv->gcnt.empty()) unsup("reference loop over a global or shared dict", f->line, f->col);
@@ -8130,7 +8132,7 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 		Em c = ex(f->collections[0]);
 		TypeP dt = c.ty;
 		std::string snap = tmp(), kv = tmp(), dii = tmp();
-		out += I + "{\n" + I + "    auto " + snap + " = ys::dsnap(" + c.c + ");\n";
+		out += I + "{\n" + I + "    auto " + snap + " = ys::" + (dictRef && kindOf(dt->args[1]) == K::O ? "dsnap_k" : "dsnap") + "(" + c.c + ");\n";
 		out += I + "    for (size_t " + dii + " = 0; " + dii + " < " + snap + ".size(); ++" + dii + ") {\n" + I + "        auto &" + kv + " = " + snap + "[" + dii + "];\n"; // by index: `skip n` moves the index
 		push();
 		for (size_t i = 0; i < f->loopVars.size(); i++) {

@@ -1,0 +1,15 @@
+#mode=strict
+define function main() -> None: {
+   let l := [1,2,3]
+   let m := [@l[0], 5]
+   m[0] = 7
+   println(l, m)
+   l[0] = 4
+   println(m)
+   for @v in [@l[1], @l[2]] do: { v = 0 }
+   println(l)
+   let s : list[str] = ["a", "b"]
+   let t := [@s[0]]
+   t[0] = "z"
+   println(s, t)
+}
