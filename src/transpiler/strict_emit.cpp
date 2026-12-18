@@ -2682,7 +2682,9 @@ public:
 		for (auto &m : mods) { // each module's top level becomes a function that runs once, when first imported
 			std::string saved = top;
 			top.clear();
+			mainTop = &m.program; // 8L: the same order rules as the main file's initialisers (the module's top level runs when it is first imported)
 			for (Stmt *s : m.program) topStmt(s);
+			mainTop = nullptr;
 			m.body = top;
 			top = saved;
 			protos += "static void ymod_" + std::to_string(m.id) + "();\n";

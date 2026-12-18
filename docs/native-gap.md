@@ -164,7 +164,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch13/module_trace | b | open | imports a module that is missing, not strict or named twice: the VM runs it untyped / raises ModuleNotFoundError |
 | ch13/n6 | a | done (8E) | a name imported from a library and defined by the file at 2:1 |
 | ch13/odd | b | open | imports a module that is missing, not strict or named twice: the VM runs it untyped / raises ModuleNotFoundError |
-| ch13/scope_c | a | open | call in a top-level initialiser at 6:21 |
+| ch13/scope_c | a | done (8L) | a call in a module top-level initialiser: same order rules as the main file (checked against the module's own definitions) |
 | ch13/scope_leaky | b | open | imports a module that is missing, not strict or named twice: the VM runs it untyped / raises ModuleNotFoundError |
 | ch13/scope_snapshot | a | done (8I) | name 'counter' at 7:12 |
 | ch13/star_collision | a | done (8E) | import of the variable count (a copy taken at import time; only constants are native) at 6:1 |

@@ -1,0 +1,20 @@
+warning[W0044 never-changed]: 'hello' is never changed
+ --> module_call_init.Y:2:5
+  |
+2 | let hello : str = "the global hello"
+  |     ^^^^^ only read
+  = help: a variable that is only read can be `let const hello = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const hello`
+2 ~ let const hello : str = "the global hello"
+
+warning: module_call_init.Y (1 warning)
+the global hello
+scope_mod loads
+hi from scope_mod
+7
+the global hello
+0
+1
+2
+Program finished successfully in X seconds with code 0
+rc=0
