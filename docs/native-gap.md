@@ -9,6 +9,7 @@ Counts at the start: a=153, b=13, c=9. Done in long tail 7: a=18, c=0. Open: a=1
 Long tail 8B: 21 (a) rows done (state `done (8B)`).
 Long tail 8E: 19 (a) rows done (state `done (8E)`): native 2,331 -> 2,350 of 2,452.
 Long tail 8F: 7 reference / class-value rows done (state `done (8F)`: a29, a46, c02, c17, b13, q07, ex92) plus overloaded, variadic and default-taking constructors in a class value call (no row).
+Long tail 8H: 10 (a) rows done (state `done (8H)`: e02, c12, conv_int_err, vc, vd, f08, clone1, deep_tuple, p11, insp1).
 Counts at the start: a=153, b=13, c=9. Done in long tail 7: a=18, c=0. Open: a=135, b=13, c=9. Long tail 8C: c done 6 (+5 rows found that were not in this table: `ch02/order`, `ch04/scope_order_bad`, `ch12/y07`, `ch14/lints2`, `ch01/p6/c2`, native yes but a NameError on the VM), 3 moved to (a) (`ch09/ex39`, `ex55`, `ex92`): open a=138, c=0. Long tail 8D: 14 more rows done (13 reference rows, `ch10/isop2` through the bare `class`): manifest native 2,301 -> 2,323 (the refresh also records the eight rows of long tail 8A; `ch05/ex/param_swap`, `ch05/p4/b24`, `ch05/p6/b25`, `ch05/r01` came for free with the element-reference argument relaxation).
 
 Reason column: the manifest's reason (the shape the backend refused), or the bucket reason for (b) and (c).

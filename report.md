@@ -2090,3 +2090,11 @@ Branch `strict/lt8g` from `feature-transpiler`; notes in `docs/longtail.md` ("Lo
 - Native now takes: fields of type None, `__copy__` returning None, `c++` as a value with `__clone__`, overrides with another default (virtual default per class), constructors that skip `super().__construct__` (field presence flags, the VM's AttributeError), flat list static fields, a method defined twice (the VM's NameError), a field redeclared at the ancestor's type, `list[str]` field assignment. 11 rows.
 - Found: the VM shares the list on `o.f = x.f` (field assignment of a list variable); native copied. Now refused.
 - Left (destructor shapes, unions with objects, mixed enums, const inner cells, bigint unions, namespace imports): `docs/longtail.md` "Long tail 8G".
+
+## Long tail 8H (D137)
+
+Branch `strict/lt8h` from `feature-transpiler`; notes in `docs/longtail.md` ("Long tail 8H"), rows in `docs/native-gap.md` (`done (8H)`).
+
+- Native now takes: a string method on a dict value (in place), a dict literal that shares a list variable, `int()` of a list / tuple / dict / None (the VM's TypeError), `index` / `count` / `is in` on lists of objects, `is` between lists of objects, a const vector that is only read, in-place vector methods printed, vector `select` / `reject` / `map` / `All_Of` / `Any_Of` / `None_Of` / `One_Of`, a tuple of lists that shares changing list variables (read through `tl_sync`), `println` of a tuple or set literal of objects, and a deep copy that copies the fields in the VM's table order.
+- Found: the VM copies the fields of an instance in `unordered_map` order, not declaration order (visible when `__clone__` prints); a bound `a.shrink(1)` is the receiver itself.
+- Left (tuples of objects, sets and dicts keyed by objects, runtime-typed shapes): `docs/longtail.md` "Long tail 8H".
