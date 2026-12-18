@@ -113,8 +113,8 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch10/cont2 | a | open | operator method outside the file at 39:16 |
 | ch10/cont3 | a | DONE (long tail 7) | magic method __missing__ at 4:7 |
 | ch10/conv1 | a | open | magic method __to_list__ at 8:7 |
-| ch10/copy1 | a | open | __copy__ outside the matched shapes: `@` of an object with a hook in a let at 22:18 |
-| ch10/copy2 | a | open | __copy__ outside the matched shapes: `@` of an object with a hook in a let at 24:18 |
+| ch10/copy1 | a | DONE (long tail 8D) | __copy__ outside the matched shapes: `@` of an object with a hook in a let at 22:18 |
+| ch10/copy2 | a | DONE (long tail 8D) | __copy__ outside the matched shapes: `@` of an object with a hook in a let at 24:18 |
 | ch10/copy5 | a | open | __copy__ outside the matched shapes: __copy__ that does not return its own class at 4:7 |
 | ch10/del2 | a | DONE (long tail 7) | delete of this target at 8:10 |
 | ch10/disp4 | a | open | __display__ / __to_string__ that does not return a string at 4:7 |

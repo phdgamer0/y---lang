@@ -1,0 +1,25 @@
+#mode=strict
+define class Box: {
+   #public:
+      define function __construct__(items: list[int]) -> object: { let self.items : list[int] = items }
+      define function __copy__() -> Box: {
+         println("__copy__ called")
+         return Box(self.items)
+      }
+   #private:
+   #protected:
+}
+define function grow(x: Box) -> None: { x.items.append(9) }
+define function main() -> None: {
+   let a : Box = Box([1, 2])
+   let d : Box = @a
+   d.items.append(3)
+   println(a.items, d.items)
+   grow(@a)
+   println("after grow(@a)")
+   grow(a)
+   println(a.items)
+   let b : Box = a
+   b.items.append(4)
+   println(a.items, b.items)
+}

@@ -1,0 +1,8 @@
+[1, 2, 3] [1, 2, 3]
+after grow(@a)
+__copy__ called
+[1, 2, 3, 9]
+__copy__ called
+[1, 2, 3, 9] [1, 2, 3, 9, 4]
+Program finished successfully in X seconds with code 0
+rc=0

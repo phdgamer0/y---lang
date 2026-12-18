@@ -2480,6 +2480,7 @@ public:
 			case ExprType::CALL: case ExprType::METHOD_CALL: hookAt[v] = 2; break;
 			case ExprType::OWNERSHIP:
 				if (static_cast<OwnershipExpr *>(v)->mode == CopyMode::DEEP) break; // the copy is a fresh object
+				if (std::string(site) == "a let" && static_cast<OwnershipExpr *>(v)->expr->type == ExprType::VAR && static_cast<VarExpr *>(static_cast<OwnershipExpr *>(v)->expr)->name != "self") break; // 8D: `let d = @a` names a itself: no copy, no hook
 				bad(std::string("`@` of an object with a hook in ") + site, v->line, v->col);
 				break;
 			default: bad(std::string("an object of this form bound by ") + site, v->line, v->col);
@@ -2498,7 +2499,10 @@ public:
 				Expr *a = args[i];
 				if (!a->sty || !hookMentions(a->sty)) continue;
 				if (i >= d->params.size() || d->params[i].isVariadic || d->params[i].isKwargs || d->params[i].mode != CopyMode::SHALLOW) bad("an object with the hook passed to a parameter that is variadic, `@` or `$`", a->line, a->col);
-				if (modes && i < modes->size() && (*modes)[i] == CopyMode::REF) bad("`@` of an object with the hook as an argument", a->line, a->col);
+				if (modes && i < modes->size() && (*modes)[i] == CopyMode::REF) { // 8D: `f(@a)` of a variable to a by-value parameter binds a itself: no copy, no hook
+					if (a->type == ExprType::VAR && static_cast<VarExpr *>(a)->name != "self" && r->kind != Resolved::Constructor) continue;
+					bad("`@` of an object with the hook as an argument", a->line, a->col);
+				}
 				if (r->kind == Resolved::Constructor) { // rule of 2026-12-15 (VM): a fresh object passed to a constructor is bound as it is (ys::hk_fresh), a held one is copied
 					if (a->type == ExprType::OWNERSHIP) bad("a `$` argument of an object with the hook to a constructor", a->line, a->col);
 					mark(a, "a constructor argument");
