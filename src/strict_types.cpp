@@ -626,7 +626,7 @@ std::shared_ptr<StrictModule> StrictTc::loadModule(const std::string &path, Impo
 	ss << in.rdbuf();
 	PragmaInfo pragma = scanPragma(ss.str());
 	if (!pragma.strict) {
-		try { vmParseModuleOrThrow(path, ss.str()); } catch (LangError &) { gBadModules[path] = StrictBadModule{path, ss.str()}; } // the import raises a SyntaxError at run time (the native backend reproduces it)
+		if (path.size() > 4 && path.compare(path.size() - 4, 4, ".ymm") == 0) try { vmParseModuleOrThrow(path, ss.str()); } catch (LangError &) { gBadModules[path] = StrictBadModule{path, ss.str()}; } // the import raises a SyntaxError at run time (the native backend reproduces it)
 		dynImport = true; // S19 rule: a file that is not strict is imported untyped; the VM checks every use at run time, the native backend refuses the program
 		return modules[path] = nullptr;
 	}

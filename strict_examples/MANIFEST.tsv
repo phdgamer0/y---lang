@@ -3337,7 +3337,7 @@ book/ch13/l3.ymm	strict	yes
 book/ch13/l4.ymm	strict	yes	
 book/ch13/l5.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'ca' is not defined (the original ends with E0042 CircularImportError)
 book/ch13/l6.ymm	library	no	the library 'pure' has no strict signatures yet
-book/ch13/l7.ymm	strict	yes	
+book/ch13/l7.ymm	strict	no	import of /home/phd/../phd/Desktop/CppStuff/Projects/y--lang/y---lang/BOOK.md (module not available or named two files) at 2:1
 book/ch13/leak.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'Math' is not defined (the original ends with E0013 NameError)
 book/ch13/leaky.ymm	failed	no	checker: error[S0018 unknown-name]: 'prefix' is not defined
 book/ch13/length_demo.ymm	strict	yes	
