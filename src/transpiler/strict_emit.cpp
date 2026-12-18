@@ -10565,6 +10565,71 @@ Em Emitter::callExpr(CallExpr *c) {
 			return Em{"\001 auto " + sp + " = " + lst.c + "; static const char *const " + sp + "n[] = {" + names + "}; if (" + sp + ".size() < " + np + ") ys::raise(\"MissingArgumentError\", std::string(\"Missing required argument '\") + " + sp + "n[" + sp + ".size()] + \"'\", " + at + "); if (" + sp + ".size() > " + np + ") ys::raise(\"TooManyArgumentsError\", \"Too many arguments: '" + fd->name + "' takes " + np + " but \" + std::to_string(" + sp + ".size()) + \" were given\", " + at + "); " + it->second.cpp + "(" + as + "); })", it->second.ret, false, c->sty};
 			}
 		}
+		if (c->args.size() == 1 && c->args[0]->type == ExprType::SPREAD && !static_cast<SpreadExpr *>(c->args[0])->isDict && it->second.f && !it->second.cls && !rebound.count(it->second.f->name) && !refMask) {
+			// 8J: `f(*xs)` of a function with defaults and / or a variadic tail: one call per length, the binder's own errors for a length that does not fit
+			FuncStmt *fd = it->second.f;
+			Expr *se = static_cast<SpreadExpr *>(c->args[0])->expr;
+			Em lst = ex(se);
+			K ek = lst.k == K::LI ? K::I : lst.k == K::LF ? K::F : lst.k == K::LB ? K::B : K::X;
+			bool ok = ek != K::X && !fd->params.empty() && !fd->isCached && !(it->second.wide || bigT(fd->retSty));
+			size_t nfix = 0, req = 0;
+			bool hasVar = false;
+			for (auto &p : fd->params) {
+				if (p.isKwargs || p.mode != CopyMode::SHALLOW || bigT(p.sty)) { ok = false; break; }
+				if (p.isVariadic) { hasVar = true; TypeP lt = variadicList(p); if (!lt || kindOf(lt) != lst.k) ok = false; continue; }
+				if (hasVar || kindOf(p.sty) != ek) ok = false;
+				nfix++;
+				if (!p.defaultValue) req = nfix;
+			}
+			K rk = it->second.ret;
+			if (ok && !(rk == K::I || rk == K::F || rk == K::B || rk == K::S || rk == K::N)) ok = false;
+			if (ok && (hasVar || req < nfix)) { // (the all-plain shape is the LT2 block above)
+				std::string sp = tmp(), at = std::to_string(c->line) + ", " + std::to_string(c->col);
+				const char *ect = ek == K::I ? "long long" : ek == K::F ? "double" : "bool";
+				std::string R = rk == K::N ? "void" : cppK(rk, c->sty);
+				std::string pre = "\001 auto " + sp + " = " + lst.c + ";";
+				push();
+				std::vector<Expr *> av;
+				for (size_t i = 0; i < nfix; i++) {
+					std::string nm = "__sp" + std::to_string(i) + "_" + sp;
+					VarInfo &vi = declare(nm, ek, false, c->line, c->col, fd->params[i].sty);
+					pre += std::string(" ") + ect + " " + vi.cpp + " = " + sp + ".size() > " + std::to_string(i) + " ? (" + ect + ")" + sp + "[" + std::to_string(i) + "] : (" + ect + ")0;";
+					auto *v = new VarExpr(nm);
+					v->sty = fd->params[i].sty; v->line = c->line; v->col = c->col;
+					av.push_back(v);
+				}
+				Expr *tailSp = nullptr;
+				if (hasVar) {
+					TypeP lt = nullptr;
+					for (auto &p : fd->params) if (p.isVariadic) lt = variadicList(p);
+					std::string nm = "__tl_" + sp;
+					VarInfo &vi = declare(nm, lst.k, false, c->line, c->col, lt);
+					pre += " " + cppT(lt) + " " + vi.cpp + "(" + sp + ".size() > " + std::to_string(nfix) + " ? " + sp + ".begin() + " + std::to_string(nfix) + " : " + sp + ".end(), " + sp + ".end());";
+					auto *v = new VarExpr(nm);
+					v->sty = lt; v->line = c->line; v->col = c->col;
+					tailSp = new SpreadExpr(v, false);
+					tailSp->sty = lt; tailSp->line = c->line; tailSp->col = c->col;
+				}
+				auto call = [&](size_t n, bool tail) {
+					std::vector<Expr *> args(av.begin(), av.begin() + n);
+					if (tail) args.push_back(tailSp);
+					Em e = bindCall(it->second, args, c->line, c->col, "", it->second.cpp, it->second.ret);
+					return rk == K::N ? "(void)(" + e.c + ")" : e.c;
+				};
+				auto raiseE = [&](const std::string &ty, const std::string &msg) { return "ys::raise_as<" + R + ">(\"" + ty + "\", " + msg + ", " + at + ")"; };
+				std::string chain;
+				std::string names;
+				for (auto &p : fd->params) if (!p.isVariadic) names += (names.empty() ? "" : ", ") + quote(p.name);
+				for (size_t n = 0; n < nfix; n++) {
+					std::string br = n < req ? raiseE("MissingArgumentError", "std::string(\"Missing required argument '" + fd->params[n].name + "'\")") : call(n, false);
+					chain += sp + ".size() == " + std::to_string(n) + " ? " + (rk == K::N && n < req ? "(void)" : "") + "(" + br + ") : ";
+				}
+				if (hasVar) chain += call(nfix, true);
+				else chain += sp + ".size() == " + std::to_string(nfix) + " ? " + call(nfix, false) + " : " + raiseE("TooManyArgumentsError", "std::string(\"Too many arguments: '" + fd->name + "' takes " + std::to_string(nfix) + " but \") + std::to_string(" + sp + ".size()) + \" were given\"");
+				pop();
+				return Em{pre + " " + chain + "; })", rk, false, c->sty};
+			}
+		}
 		unsigned cmask = 0; // LT1: a const variable given to a plain scalar reference parameter
 		if (it->second.f && !refMask) for (size_t i = 0; i < c->args.size() && i < it->second.f->params.size() && i < 31; i++) {
 			Expr *x = c->args[i];

@@ -1,0 +1,72 @@
+warning[W0044 never-changed]: 'a' is never changed
+ --> spread_list_defaults.Y:2:22
+  |
+2 | define function show(a: int, b: int = 2, *rest: int) -> None: { println(a, b, rest) }
+  |                      ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+2 ~ define function show(const a: int, b: int = 2, *rest: int) -> None: { println(a, b, rest) }
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> spread_list_defaults.Y:2:30
+  |
+2 | define function show(a: int, b: int = 2, *rest: int) -> None: { println(a, b, rest) }
+  |                              ^ only read
+  = help: write `const b` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const b`
+2 ~ define function show(a: int, const b: int = 2, *rest: int) -> None: { println(a, b, rest) }
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> spread_list_defaults.Y:3:22
+  |
+3 | define function dflt(a: int, b: int = 5, c: int = 7) -> int: { return a * 100 + b * 10 + c }
+  |                      ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+3 ~ define function dflt(const a: int, b: int = 5, c: int = 7) -> int: { return a * 100 + b * 10 + c }
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> spread_list_defaults.Y:3:30
+  |
+3 | define function dflt(a: int, b: int = 5, c: int = 7) -> int: { return a * 100 + b * 10 + c }
+  |                              ^ only read
+  = help: write `const b` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const b`
+3 ~ define function dflt(a: int, const b: int = 5, c: int = 7) -> int: { return a * 100 + b * 10 + c }
+
+warning[W0044 never-changed]: 'c' is never changed
+ --> spread_list_defaults.Y:3:42
+  |
+3 | define function dflt(a: int, b: int = 5, c: int = 7) -> int: { return a * 100 + b * 10 + c }
+  |                                          ^ only read
+  = help: write `const c` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const c`
+3 ~ define function dflt(a: int, b: int = 5, const c: int = 7) -> int: { return a * 100 + b * 10 + c }
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> spread_list_defaults.Y:4:22
+  |
+4 | define function tail(a: float, *more: float) -> float: { return a + length(more) }
+  |                      ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+4 ~ define function tail(const a: float, *more: float) -> float: { return a + length(more) }
+
+warning: spread_list_defaults.Y (6 warnings)
+1 2 ()
+1 2 ()
+4 5 (6, 7)
+157 127 333
+1.5 3.5
+Missing required argument 'a'
+Missing required argument 'a'
+Too many arguments: 'dflt' takes 3 but 4 were given
+error[E0021 TooManyArgumentsError]: Too many arguments: 'dflt' takes 3 but 4 were given
+  --> spread_list_defaults.Y:18:12  in main()
+   |
+18 |    println(dflt(*four))
+   |            ^^^^
+   = note: TooManyArgumentsError (code -3040200): more arguments than parameters were passed
+
+Program crashed: error code -3040200, process exit status 1
+rc=1
