@@ -3251,13 +3251,6 @@ public:
 			d += "    return o;\n}\n";
 			d += "void " + C + "::ys_deepen_" + ci.name + "(ys::Memo &m) {\n";
 			std::vector<LetStmt *> dfl = allFields(ci);
-			if (ci.mro.size() == 1 && dfl.size() > 1) { // 8H: the VM copies the fields in the order of its unordered_map<string, Value> (same library, same insertion sequence: the same order)
-				std::unordered_map<std::string, size_t> um;
-				for (size_t i = 0; i < dfl.size(); i++) um.emplace(dfl[i]->name.substr(5), i);
-				std::vector<LetStmt *> ord;
-				for (auto &kv : um) ord.push_back(dfl[kv.second]);
-				dfl = ord;
-			}
 			for (LetStmt *l : dfl) {
 				K k = kindOf(l->sty);
 				if (k == K::O || k == K::LO) d += "    f_" + l->name.substr(5) + " = ys::dp(f_" + l->name.substr(5) + ", m);\n";

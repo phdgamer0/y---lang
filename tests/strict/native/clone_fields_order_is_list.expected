@@ -36,9 +36,9 @@ warning[W0044 never-changed]: 'l2' is never changed
 
 warning: clone_fields_order_is_list.Y (4 warnings)
 deep copy of the pool
+  __clone__ main
   __clone__ x
   __clone__ y
-  __clone__ main
 main-copy x-copy y-copy
 deep copy of a list
   __clone__ x

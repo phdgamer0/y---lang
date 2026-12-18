@@ -151,7 +151,7 @@ static Value deepCopyImpl(const Value &src, std::unordered_map<const HeapObject 
 		out = v;
 		out.ref = fresh;
 		memo[old] = out;
-		std::vector<std::pair<string, Value>> snap(old->fields.begin(), old->fields.end());
+		std::vector<std::pair<string, Value>> snap = orderedFields(old); // declaration order, base classes first: the same on every platform (an unordered_map's order is not)
 		for (const auto &kv : snap)
 			fresh->fields[kv.first] = deepCopy(kv.second);
 		break;
