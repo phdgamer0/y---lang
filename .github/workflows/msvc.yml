@@ -97,7 +97,8 @@ jobs:
           mkdir -p crash && cd crash && cp ../tests/strict/native/lambda_assign.ymm .
           ../build/release/ymm.exe --emit-cpp lambda_assign.ymm -o la.cpp 2>&1 | grep -vE '^ *([0-9]+ )?[|~=]|-->|^warning|^$' | head -60 || true
           # which construct: reduced variants (.github/ci/msvc_bisect)
-          for v in ../.github/ci/msvc_bisect/*.ymm; do echo "$(basename $v): $(../build/release/ymm.exe --emit-cpp "$v" -o v.cpp 2>&1 | grep -E 'Internal|error' | head -1) [rc=${PIPESTATUS[0]}]"; done || true
+          # cl on hand-edited copies of the emitted lambda_assign.cpp (.github/ci/msvc_bisect/*.cpp)
+          for v in ../.github/ci/msvc_bisect/*.cpp; do echo "$(basename $v): $(cl -nologo -std:c++17 -EHsc -bigobj -Zc:__cplusplus -utf-8 -W0 -c -FI../include/ylang/msvc_compat.hpp -I../include -I../include/ylang -I../src "$v" 2>&1 | grep -m2 -E 'error' | tr '\n' ' ')"; done || true
       - name: ymm -t with cl, linked against ylang_core, output compared to the VM's expected file
         if: always()
         # `ymm -t` builds through the CMake target transpiled_bin of this tree (cl, /FIylang/msvc_compat.hpp, /STACK) and the program
