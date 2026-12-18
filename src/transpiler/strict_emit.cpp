@@ -9,6 +9,7 @@
 #include "strict_range.hpp" // value ranges: which checks a function can drop
 #include "ylang/errors.hpp" // findErrorType: the built-in error hierarchy
 #include "ylang/objects.hpp" // Value and EvaluateConstBinary: literal-only operations are folded by the VM compiler, which rounds signed zeros differently from run-time arithmetic
+#include <array>
 #include <cmath>
 #include <cstring>
 #include <deque>
