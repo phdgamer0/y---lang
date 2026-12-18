@@ -4602,9 +4602,10 @@ public:
 	void fieldAlias(LetStmt *l, GetExpr *g, std::string &out) {
 		StaticRef sr;
 		K fk = kindOf(g->sty);
-		if (staticRefOf(g, sr) || !g->object->sty || !classOfType(g->object->sty) || g->object->type != ExprType::VAR || mayBeNull(g->object) || narrowedOpt(g)) unsup("reference to a field of this object", l->line, l->col);
+		const bool elemObj = g->object->type == ExprType::INDEX && simpleObj(g->object) && static_cast<IndexExpr *>(g->object)->base->type == ExprType::VAR && static_cast<IndexExpr *>(g->object)->base->sty && static_cast<IndexExpr *>(g->object)->base->sty->k == TK::List; // 8D: `@l[0].f`: the reference holds the object the element had
+		if (staticRefOf(g, sr) || !g->object->sty || !classOfType(g->object->sty) || !(g->object->type == ExprType::VAR || elemObj) || mayBeNull(g->object) || narrowedOpt(g)) unsup("reference to a field of this object", l->line, l->col);
 		if (!(fk == K::I || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB) || bigT(g->sty) || kindOf(l->sty) != fk || cppK(fk, l->sty) != cppK(fk, g->sty) || constNames.count(l->name)) unsup("reference of this type", l->line, l->col);
-		for (CInfo *ci : classOrder) for (FuncStmt *m : ci->methods) if (m->name == "__destruct__") unsup("reference to a field in a program with destructors (the reference would keep the object alive)", l->line, l->col);
+		if (!elemObj) for (CInfo *ci : classOrder) for (FuncStmt *m : ci->methods) if (m->name == "__destruct__") unsup("reference to a field in a program with destructors (the reference would keep the object alive)", l->line, l->col);
 		std::string keep = tmp();
 		out += ind(1) + "auto " + keep + " = " + ex(g->object).c + ";\n";
 		redeclNames.insert(l->name);
