@@ -5445,6 +5445,7 @@ public:
 		}
 		case K::P: return "ys::opt_truthy(" + v.c + ")";
 		case K::NL: return "false";
+		case K::N: return "((void)(" + v.c + "), false)"; // 8L: the truth of a call that yields None (`x and exit(1)` as a condition)
 		case K::LO: case K::LI: case K::LF: case K::LB: case K::G: case K::D: case K::SE: return "(!(" + v.c + ").empty())";
 		case K::T: case K::FN: return std::string("((void)(") + v.c + "), " + (v.k == K::T && v.ty && v.ty->args.empty() ? "false" : "true") + ")"; // LT2: an empty tuple is falsy
 		case K::NM: return "ys::ntruthy(" + v.c + ")";
@@ -7945,6 +7946,11 @@ Em Emitter::binExpr(BinExpr *b) {
 				bool isAnd = b->op == TokenType::AND;
 				std::string rc = conv(r, K::U, sk, b->line, b->col, b->sty);
 				return Em{"\001 " + cppT(b->sty) + " " + t + " = " + conv(l, K::U, sk, b->line, b->col, b->sty) + "; " + truthy(lt) + " ? " + (isAnd ? rc : t) + " : " + (isAnd ? t : rc) + "; })", K::U, false, b->sty};
+			}
+			if (rk == K::P && l.k == K::B && r.k == K::N && cppT(b->sty) == "std::optional<bool>") { // 8L: `cond & exit(n)` / `cond & println(..)`: the right side yields None
+				std::string t = tmp();
+				bool isAnd = b->op == TokenType::AND;
+				return Em{"\001 bool " + t + " = " + l.c + "; " + t + (isAnd ? " ? (void)(" + r.c + "), std::optional<bool>() : std::optional<bool>(" + t + "); })" : " ? std::optional<bool>(" + t + ") : ((void)(" + r.c + "), std::optional<bool>()); })"), K::P, false, b->sty};
 			}
 			if (rk == K::SE && b->bar && l.k == K::SE && r.k == K::SE && l.ty && r.ty && cppT(l.ty) == cppT(r.ty) && cppT(l.ty) == cppT(b->sty)) // `|` / `&` on two sets: union / intersection (both sides are evaluated, as in the VM)
 				return binary(b->op == TokenType::OR ? TokenType::BITWISE_OR : TokenType::BITWISE_AND, l, r, effectful(b->left), effectful(b->right), b->right, b->left, b->line, b->col, b->left->sty, b->right->sty);
