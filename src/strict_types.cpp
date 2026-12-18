@@ -781,10 +781,13 @@ void StrictTc::checkImport(ImportStmt *s) {
 	if (!strictKnownModule(lib)) {
 		std::string why;
 		strictLibrary(lib, &why);
-		Diagnostic &d = err("no-signature", "the library '" + lib + "' has no strict signatures" + (why.empty() ? " yet" : ""), s->line, s->col, lib, "no signatures");
-		d.helps.push_back("covered: Math, Random, Time, Os, System, Regex, FileStream, Vector, Events, Serial, and every library with a signature file (docs/libraries.md); the rest need a file without `#mode=strict`");
-		if (!why.empty())
+		bool installed = why.find("has no signature file") != std::string::npos || why.find("not valid JSON") != std::string::npos; // the library is there, its description is not
+		Diagnostic &d = err("no-signature", "the library '" + lib + "' has no strict signatures" + (installed ? "" : " yet"), s->line, s->col, lib, "no signatures");
+		if (installed) {
+			d.helps.push_back("covered: Math, Random, Time, Os, System, Regex, FileStream, Vector, Events, Serial, and every library with a signature file (docs/libraries.md); the rest need a file without `#mode=strict`");
 			d.helps.push_back(why);
+		} else
+			d.helps.push_back("covered: Math, Random, Time, Os, System, Regex, FileStream, Vector, Events, Serial (see docs/strict-mode-log-s2.md and -s19.md); the rest need a file without `#mode=strict`");
 		for (auto &n : s->symbols)
 			if (n != "*")
 				declare(n, VarInfo{VarInfo::Local, tInvalid()});
