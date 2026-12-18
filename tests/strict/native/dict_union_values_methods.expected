@@ -1,0 +1,5 @@
+["colour", "size", "weight"] 12 {"colour" : "red", "size" : 12, "weight" : 3}
+true true false
+{"size" : 12, "weight" : 3} 2
+Program finished successfully in X seconds with code 0
+rc=0

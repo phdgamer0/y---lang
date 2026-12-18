@@ -182,7 +182,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch15/p7/d/c42 | a | done (8L) | `sum([int expr that can overflow ...])` sums the BigInt list on the spot; reverse() of a list of cells printed or dropped |
 | ch15/tour/t_args | a | done (8J) | spread argument at 11:5 |
 | A/cached_functions_and_lambdas | a | open | variable type dict[str, function[(int) -> int]] at 49:4 |
-| A/dictionaries | a | open | dict method merge on a dict of unions at 30:12 |
+| A/dictionaries | a | done (8L) | the VM dict methods on a dict of scalar unions (merge, has_value, sorted_keys ...), on a copy read back |
 | A/files_and_os | a | open | library result of type file \| str at 47:22 |
 | A/float_formatting | a | done (8L) | float.clamp with an int bound, printed at once: the VM method, its result formatted by the VM |
 | A/linked_list | a | open | argument of this type for a library call at 103:12 |

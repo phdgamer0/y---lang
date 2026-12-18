@@ -11500,7 +11500,8 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		K kk = kindOf(kt), vk = kindOf(vt);
 		if (bigT(vt)) unsup("dict method on a dict with bigint values", m->line, m->col);
 		if (dictCell(vt) && mn != "keys") unsup("dict method " + mn + " on a dict of lists", m->line, m->col);
-		if ((vk == K::NM || vk == K::U) && mn != "keys") unsup("dict method " + mn + " on a dict of unions", m->line, m->col);
+		const bool unionVals = (vk == K::NM || vk == K::U) && !isClassUnion(vt); // 8L: the VM's own method on a dict of scalar unions (merge, invert, has_value ...)
+		if ((vk == K::NM || vk == K::U) && mn != "keys" && !(unionVals && mn != "get" && mn != "values" && mn != "items" && mn != "sorted_by_value" && mn != "clear")) unsup("dict method " + mn + " on a dict of unions", m->line, m->col);
 		Sink sk{"ys::S_PARAM", "", m->line, m->col};
 		if (mn == "keys" && m->args.empty()) {
 			K rk = kindOf(m->sty);
@@ -11539,13 +11540,14 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			std::string r = tmp(), tk = tmp();
 			return Em{"\001 auto &&" + r + " = " + recv.c + "; " + cppT(kt) + " " + tk + " = " + k.c + "; ys::dget(" + r + ", " + tk + "); })", K::P, false, m->sty};
 		}
-		if ((kk == K::I || kk == K::S) && (vk == K::I || vk == K::F || vk == K::B || vk == K::S) && !bigT(kt)) { // any other method of a dict of scalars: the VM's own, on a copy of the dict, read back when it changes the dict
+		if ((kk == K::I || kk == K::S) && (vk == K::I || vk == K::F || vk == K::B || vk == K::S || unionVals) && !bigT(kt)) { // any other method of a dict of scalars: the VM's own, on a copy of the dict, read back when it changes the dict
 			bool mutating = m->res && !m->res->sig.empty() && m->res->sig[0] == '!';
 			if (mutating && !isPlace(m->object)) unsup("in-place dict method on a temporary", m->line, m->col);
 			std::string list;
 			for (size_t i = 0; i < m->args.size(); i++) list += (i ? ", " : "") + vOf(ex(m->args[i]), m->line, m->col);
 			std::string call = "ys::mcall(" + (mutating ? recv.c : "static_cast<const " + cppT(recv.ty) + " &>(" + recv.c + ")") + ", " + quote(mn) + ", {" + list + "}, " + where + ")";
 			if (m->sty && m->sty->k == TK::None) return Em{"((void)" + call + ")", K::N};
+			if (mutating && unionVals && m == discardExpr) return Em{"((void)" + call + ")", K::N}; // 8L: the result (the dict itself) is dropped
 			return fromV(call, m->sty, m->line, m->col);
 		}
 		unsup("dict method " + mn, m->line, m->col);
