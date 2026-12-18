@@ -75,14 +75,15 @@ jobs:
           SCCACHE_GHA_ENABLED: "true"
         run: cmake --build b --target ymm --parallel 4 -- -k 0
       - name: Native builds through cl (sample)
-        # ymm -t builds through CMake, which picks cl here. Every 10th strict native test; the first compiler error of each
+        # Every 10th strict native test: emitted C++ compiled by cl (no link); the first compiler error of each
         # failure is printed, then a count of the most common error codes.
         run: |
           mkdir -p nat && cd nat
           ok=0; bad=0
           for f in $(ls ../tests/strict/native/*.ymm | awk 'NR % 10 == 1'); do
             n=$(basename $f .ymm); cp "$f" .
-            if ../build/release/ymm.exe -t "$n.ymm" -o "$n" > "$n.log" 2>&1; then ok=$((ok+1)); else bad=$((bad+1)); echo "== $n: $(grep -m1 -E 'error C[0-9]+|error:' "$n.log" | cut -c1-200)"; fi
+            # an MSVC-built ymm refuses -t (GCC extensions in the output); emit the C++ and compile it with cl, no link
+            if ../build/release/ymm.exe --emit-cpp "$n.ymm" -o "$n.cpp" > "$n.log" 2>&1 && cl /nologo /std:c++17 /EHsc /bigobj /Zc:__cplusplus /utf-8 /W0 /c /FI../include/ylang/msvc_compat.hpp /I../include /I../include/ylang /I../src "$n.cpp" >> "$n.log" 2>&1; then ok=$((ok+1)); else bad=$((bad+1)); echo "== $n: $(grep -m1 -E 'error C[0-9]+|error:' "$n.log" | cut -c1-200)"; fi
           done
           echo "built $ok, failed $bad"
           cat *.log | grep -oE 'error C[0-9]+' | sort | uniq -c | sort -rn | head -20
