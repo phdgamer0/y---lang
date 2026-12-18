@@ -179,7 +179,7 @@ K kindOf(TypeP t) {
 			}
 			if (lists && ok) return K::TL;
 		}
-		if (t->flex) return K::X; // (LT2: the empty tuple `()` is std::tuple<>) a flex tuple is the value of a variadic parameter: only its parameter uses it (variadicList)
+		if (t->flex) return t->args.size() == 1 && (t->args[0]->k == TK::Int || t->args[0]->k == TK::Float || t->args[0]->k == TK::Bool || t->args[0]->k == TK::Str) ? K::RG : K::X; // a tuple of any length of scalars: the VM's own tuple held as a ys::V (like a range). // (LT2: the empty tuple `()` is std::tuple<>) a flex tuple is the value of a variadic parameter: only its parameter uses it (variadicList)
 		for (auto *a : t->args)
 			if (!(a->k == TK::Int || a->k == TK::Float || a->k == TK::Bool || a->k == TK::Str || kindOf(a) == K::FX || (a->k == TK::Enum && (kindOf(a) == K::I || kindOf(a) == K::S)) || (a->k == TK::Tuple && kindOf(a) == K::T))) return K::X;
 		return K::T;
@@ -2560,7 +2560,7 @@ public:
 		for (LetStmt *l : allFields(ci)) {
 			K k = kindOf(l->sty);
 			if (bigT(l->sty)) unsup("bigint field (the VM locks such a field to int)", l->line, l->col);
-			if (!(k == K::I || k == K::F || k == K::FX || k == K::B || k == K::S || k == K::LI || k == K::LF || k == K::LB || k == K::O || k == K::LO || k == K::G || k == K::P || k == K::U || k == K::ER || k == K::FN || (k == K::RG && l->sty->k == TK::Bytes)))
+			if (!(k == K::I || k == K::F || k == K::FX || k == K::B || k == K::S || k == K::LI || k == K::LF || k == K::LB || k == K::O || k == K::LO || k == K::G || k == K::P || k == K::U || k == K::ER || k == K::FN || (k == K::RG && (l->sty->k == TK::Bytes || l->sty->k == TK::Tuple))))
 				unsup("field of type " + l->sty->str(), l->line, l->col);
 			st += "    " + cppK(k, l->sty) + " f_" + l->name.substr(5) + "{};\n";
 		}
@@ -6314,7 +6314,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			}
 			if (g->object->sty && classOfType(g->object->sty)) {
 				K fk = kindOf(e->sty);
-				if (!(fk == K::I || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::O || fk == K::LO || fk == K::G || fk == K::P || fk == K::U || fk == K::ER || fk == K::FN || (fk == K::RG && e->sty && e->sty->k == TK::Bytes))) unsup("field of type " + (e->sty ? e->sty->str() : std::string("?")), e->line, e->col);
+				if (!(fk == K::I || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::O || fk == K::LO || fk == K::G || fk == K::P || fk == K::U || fk == K::ER || fk == K::FN || (fk == K::RG && e->sty && (e->sty->k == TK::Bytes || e->sty->k == TK::Tuple)))) unsup("field of type " + (e->sty ? e->sty->str() : std::string("?")), e->line, e->col);
 				if (narrowedOpt(g)) return Em{guardObj(g->object, 'g', g->name, g->line, g->col) + "->f_" + g->name + ".value()", fk, false, e->sty};
 				return Em{guardObj(g->object, 'g', g->name, g->line, g->col) + "->f_" + g->name, fk, false, e->sty};
 			}
@@ -6411,7 +6411,7 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 		if (it == fns.end() || !it->second.cls || !classOfType(ix->base->sty)) unsup("index method outside the file", ix->line, ix->col);
 		return bindCall(it->second, {ix->index}, ix->line, ix->col, objRef(ix->base), it->second.cpp, it->second.ret);
 	}
-	if (ix->base->sty && ix->base->sty->k == TK::Bytes) { // bytes: the VM's own indexing on the BytesObject (reads only; a store is refused where it is emitted)
+	if (ix->base->sty && (ix->base->sty->k == TK::Bytes || (ix->base->sty->k == TK::Tuple && kindOf(ix->base->sty) == K::RG))) { // (a tuple of any length too) bytes: the VM's own indexing on the BytesObject (reads only; a store is refused where it is emitted)
 		Em base = ex(ix->base);
 		if (ix->index->type == ExprType::SLICE) {
 			auto *sl = static_cast<SliceExpr *>(ix->index);
@@ -6949,10 +6949,11 @@ Em Emitter::binary(TokenType op, Em L, Em R, bool lEff, bool rEff, Expr *rexpr, 
 		if (cmp) return Em{"ys::as_b(" + call + ")", K::B};
 		return Em{call, K::RG, false, nullptr};
 	}
-	if ((lt && lt->k == TK::Bytes) || (rt && rt->k == TK::Bytes)) { // bytes: the VM's own operators (+, * by an int, ===, !==, ordering); both operands are evaluated left to right
+	auto tupRG = [&](TypeP t) { return t && t->k == TK::Tuple && kindOf(t) == K::RG; };
+	if ((lt && lt->k == TK::Bytes) || (rt && rt->k == TK::Bytes) || (tupRG(lt) && tupRG(rt))) { // bytes, or two tuples of any length: the VM's own operators (+, * by an int, ===, !==, ordering); both operands are evaluated left to right
 		bool eq = op == TokenType::STRICT_EQ || op == TokenType::STRICT_NEQ;
 		bool ord = op == TokenType::LT || op == TokenType::LTE || op == TokenType::GT || op == TokenType::GTE;
-		bool both = lt && rt && lt->k == TK::Bytes && rt->k == TK::Bytes;
+		bool both = lt && rt && ((lt->k == TK::Bytes && rt->k == TK::Bytes) || (tupRG(lt) && tupRG(rt)));
 		bool rep = op == TokenType::STAR && ((lt && lt->k == TK::Bytes && R.k == K::I && !R.big) || (rt && rt->k == TK::Bytes && L.k == K::I && !L.big));
 		if ((op == TokenType::IS_IN || op == TokenType::IS_NOT_IN) && rt && rt->k == TK::Bytes && ((L.k == K::I && !L.big) || L.k == K::FX || (lt && lt->k == TK::Bytes))) { // `x is in b`: a byte value or a sub-bytes
 			std::string a = tmp(), b2 = tmp();
@@ -8082,6 +8083,7 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 		return;
 	}
 	Em c = ex(col);
+	if (c.k == K::RG && c.ty && c.ty->k == TK::Tuple && c.ty->flex && !refLoop) c = fromV("ys::call_func(\"list\", {" + c.c + "}, " + loc(col) + ")", tList(c.ty->args[0]), f->line, f->col); // a tuple never changes: the loop runs over its list
 	std::string ii = tmp(), cc = tmp();
 	std::string cellKeep;
 	bool livePlain = false; // the list is a field the loop reads in place (the VM iterates the list __traverse__ returned, which is that field's list)
@@ -9779,7 +9781,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			return fromV(call, m->sty, m->line, m->col);
 		}
 		if (mutating) unsup("in-place method on a number", m->line, m->col);
-		if (recv.k == K::RG && !rangeKnown(m->object)) unsup("method of a range of unknown element type", m->line, m->col);
+		if (recv.k == K::RG && !(recv.ty && recv.ty->k == TK::Tuple) && !rangeKnown(m->object)) unsup("method of a range of unknown element type", m->line, m->col);
 		std::string list;
 		for (size_t i = 0; i < m->args.size(); i++) list += (i ? ", " : "") + vOf(ex(m->args[i]), m->line, m->col);
 		std::string rv = tmp();

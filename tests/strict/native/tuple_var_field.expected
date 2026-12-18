@@ -1,0 +1,69 @@
+warning[W0044 never-changed]: 'n' is never changed
+ --> tuple_var_field.Y:9:20
+  |
+9 | define function mk(n: int) -> tuple[int, ...]: {
+  |                    ^ only read
+  = help: write `const n` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const n`
+9 ~ define function mk(const n: int) -> tuple[int, ...]: {
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> tuple_var_field.Y:11:8
+   |
+11 |    for i in 0..n do: { l.append(i * i) }
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+11 ~    for const i in 0..n do: { l.append(i * i) }
+
+warning[W0044 never-changed]: 'b' is never changed
+  --> tuple_var_field.Y:19:8
+   |
+19 |    let b : tuple[int, ...] = mk(3)
+   |        ^ only read
+   = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const b`
+19 ~    let const b : tuple[int, ...] = mk(3)
+
+warning[W0044 never-changed]: 'h' is never changed
+  --> tuple_var_field.Y:24:8
+   |
+24 |    let h : H = H(tuple(["x", "y"]))
+   |        ^ only read
+   = help: a variable that is only read can be `let const h = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const h`
+24 ~    let const h : H = H(tuple(["x", "y"]))
+
+warning[W0044 never-changed]: 'f' is never changed
+  --> tuple_var_field.Y:26:8
+   |
+26 |    let f : tuple[float, ...] = tuple([1.5, 2.5])
+   |        ^ only read
+   = help: a variable that is only read can be `let const f = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const f`
+26 ~    let const f : tuple[float, ...] = tuple([1.5, 2.5])
+
+warning[W0044 never-changed]: 'bs' is never changed
+  --> tuple_var_field.Y:27:8
+   |
+27 |    let bs : tuple[bool, ...] = tuple([true, false])
+   |        ^^ only read
+   = help: a variable that is only read can be `let const bs = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const bs`
+27 ~    let const bs : tuple[bool, ...] = tuple([true, false])
+
+warning: tuple_var_field.Y (6 warnings)
+(0, 1, 4, 9) (0, 1, 4) (7, 8)
+(0, 1, 4, 9, 0, 1, 4) false false true 0
+(0, 1) 2
+("x", "y") y
+(1.5, 2.5) (true, false) 2.5
+error[E0031 IndexError]: Tuple index out of range
+  --> tuple_var_field.Y:29:13  in main()
+   |
+29 |    println(a[5])
+   |             ^
+   = note: IndexError (code -3080000): an index is out of range
+
+Program crashed: error code -3080000, process exit status 1
+rc=1

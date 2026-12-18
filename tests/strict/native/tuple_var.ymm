@@ -1,0 +1,21 @@
+#mode=strict
+define function sum_all(t: tuple[int, ...]) -> int: {
+   let s : int = 0
+   for x in t do: { s += x }
+   return s
+}
+define function main() -> None: {
+   let t : tuple[int, int, int] = (1, 2, 3)
+   let l : list[int] = list(t)
+   l.append(4)
+   let bigger : tuple[int, ...] = tuple(l)
+   println(t, bigger)
+   println(bigger[0], bigger[3], bigger[-1], length(bigger))
+   println(sum_all(bigger))
+   for x in bigger do: { print(x, "") }
+   println()
+   println(bigger === tuple(l), bigger[1:3])
+   let e : tuple[str, ...] = tuple(["a", "b"])
+   println(e, typeof(e), e[1] + "!")
+   println(bigger.to_list())
+}

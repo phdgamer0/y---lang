@@ -1525,6 +1525,7 @@ template <class T> inline bool feq(const T &a, const T &b) { return a == b; }
 inline bool feq(const Error &a, const Error &b) { return a.type() == b.type() && a.message() == b.message() && a.code() == b.code() && a.line() == b.line() && a.col() == b.col(); }
 template <class T> inline bool feq(const op<T> &a, const op<T> &b) { return oeq(a, b); }
 inline bool feq(const Bytes &a, const Bytes &b) { return vm_streq(a.v, b.v); }
+inline bool feq(const V &a, const V &b) { return vm_streq(a, b); } // a tuple of any length held in a field
 template <class T> inline std::enable_if_t<std::is_base_of<Obj, T>::value, bool> feq(const std::vector<op<T>> &a, const std::vector<op<T>> &b) {
 	if (a.size() != b.size()) return false;
 	for (size_t i = 0; i < a.size(); i++) if (!oeq(a[i], b[i])) return false;

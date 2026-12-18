@@ -1,0 +1,37 @@
+warning[W0044 never-changed]: 'x' is never changed
+ --> tuple_var.Y:4:8
+  |
+4 |    for x in t do: { s += x }
+  |        ^ only read
+  = help: write `for const x in ...`
+  = suggestion: make it const: `for const`
+4 ~    for const x in t do: { s += x }
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> tuple_var.Y:15:8
+   |
+15 |    for x in bigger do: { print(x, "") }
+   |        ^ only read
+   = help: write `for const x in ...`
+   = suggestion: make it const: `for const`
+15 ~    for const x in bigger do: { print(x, "") }
+
+warning[W0044 never-changed]: 'e' is never changed
+  --> tuple_var.Y:18:8
+   |
+18 |    let e : tuple[str, ...] = tuple(["a", "b"])
+   |        ^ only read
+   = help: a variable that is only read can be `let const e = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const e`
+18 ~    let const e : tuple[str, ...] = tuple(["a", "b"])
+
+warning: tuple_var.Y (3 warnings)
+(1, 2, 3) (1, 2, 3, 4)
+1 4 4 4
+10
+1 2 3 4 
+true (2, 3)
+("a", "b") tuple b!
+[1, 2, 3, 4]
+Program finished successfully in X seconds with code 0
+rc=0
