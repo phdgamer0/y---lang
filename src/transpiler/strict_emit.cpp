@@ -10538,8 +10538,11 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			return Em{"ys::set_join(" + recv.c + ", " + sep + ")", K::S};
 		}
 		if (mn == "is_empty" && m->args.empty()) return Em{"(" + recv.c + ").empty()", K::B};
-		if ((mn == "min" || mn == "max" || mn == "sum") && m->args.empty() && (ek == K::I || ek == K::S) && !bigT(et) && m->sty && kindOf(m->sty) == ek) // the VM's own method on a copy of the set
-			return fromV("ys::mcall(static_cast<const " + cppT(recv.ty) + " &>(" + recv.c + "), " + quote(mn) + ", {}, " + where + ")", m->sty, m->line, m->col);
+		if ((mn == "min" || mn == "max" || mn == "sum") && m->args.empty() && (ek == K::I || ek == K::S) && !bigT(et) && m->sty && kindOf(m->sty) == ek) { // the VM's own method on a set built from the elements
+			std::string t = tmp(), loc2 = std::to_string(m->line) + ", " + std::to_string(m->col);
+			Em r = fromV("ys::call_method(" + t + ", " + quote(mn) + ", {}, " + loc2 + ")", m->sty, m->line, m->col);
+			return Em{"\001 ys::V " + t + " = ys::call_func(\"set\", {ys::vof(" + (ek == K::S ? "[&]() { std::vector<ys::Cp<std::string>> v_; for (auto &e_ : " + recv.c + ") v_.push_back(ys::mkc<std::string>(e_)); return v_; }()" : "std::vector<" + cppT(et) + ">((" + recv.c + ").begin(), (" + recv.c + ").end())") + ")}, " + loc2 + "); " + r.c + "; })", r.k, r.big, r.ty};
+		}
 		if (mn == "copy" && m->args.empty()) return Em{cppT(recv.ty) + "(" + recv.c + ")", K::SE, false, recv.ty}; // the VM copies the hash table itself (same order); `$s` re-inserts (scopy)
 		unsup("set method " + mn, m->line, m->col);
 	}
