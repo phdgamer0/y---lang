@@ -1,0 +1,14 @@
+warning[W0044 never-changed]: 'j' is never changed
+  --> class_value_bare.Y:13:8
+   |
+13 |    let j : class = A
+   |        ^ only read
+   = help: a variable that is only read can be `let const j = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const j`
+13 ~    let const j : class = A
+
+warning: class_value_bare.Y (1 warning)
+A C
+true <class 'A'>
+Program finished successfully in X seconds with code 0
+rc=0

@@ -171,7 +171,7 @@ K kindOf(TypeP t) {
 		return K::FN;
 	}
 	case TK::Vector: return t->args.size() == 1 && (t->args[0]->k == TK::Int || t->args[0]->k == TK::Float) ? K::VC : K::X;
-	case TK::ClassObj: return !t->name.empty() && gUserClasses.count(t->name) ? K::CL : K::X; // LT8A: `class[T]` / a class name as a value (ys::Cls, a pointer to the class's ys::ClassId)
+	case TK::ClassObj: return t->name.empty() || gUserClasses.count(t->name) ? K::CL : K::X; /* 8D: a bare `class` too */ // LT8A: `class[T]` / a class name as a value (ys::Cls, a pointer to the class's ys::ClassId)
 	case TK::Bytes: return K::RG; // the VM's own BytesObject held as a ys::V; every operation on it goes through the VM, and nothing that changes one is emitted (docs/bytes-type.md)
 	case TK::Range: return K::RG; // S21: a range value is the VM's own RangeObject, held as a ys::V; every operation on it goes through the VM
 	case TK::Set:

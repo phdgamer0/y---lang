@@ -80,6 +80,8 @@ TypeP StrictTc::resolveSpec(const TypeSpec *s, ValueType base, bool havePlain, i
 			return tInvalid();
 		if (TypeP p = plain(base))
 			return p;
+		if (base == ValueType::CLASS)
+			return tClassObj(""); // a bare `class` as a parameter or result type: any class (LT8D)
 		if (base == ValueType::INSTANCE)
 			return tClass("object"); // `object()`: any class instance (members need `is C as v` first)
 		if (base == ValueType::FUNCTION) {
