@@ -66,7 +66,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch06/d02b_set_object_copy | a | open | variable type set[Box] at 12:4 |
 | ch06/d07_set_uses | a | DONE (long tail 7) | set literal of type set[int] at 10:26 |
 | ch06/e10_key_types | a | open | variable type dict[tuple[int, int] \| int \| float \| bool \| str, str] at 3:4 |
-| ch06/f08_vector_functional | a | open | vector method select at 3:13 |
+| ch06/f08_vector_functional | a | done (8H) | vector method select at 3:13 |
 | ch06/k01b_comp_dict_dup | a | done (8E) | dict loop variable that is put in a list at 4:12 |
 | ch06/k03_comp_flatten | a | open | flatten() changes its receiver in place (and its type; S15 n18) at 6:9 |
 | ch06/n01_bfs | a | DONE (long tail 7) | parameter type set[tuple[int, int]] at 12:1 |

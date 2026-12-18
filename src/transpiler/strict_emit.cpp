@@ -17,6 +17,7 @@
 #include <map>
 #include <set>
 #include <sstream>
+#include <unordered_map>
 
 int gIntOverflow = 0;
 bool gFxRelease = false; // `--release`: fixed-width arithmetic wraps (YS_FX_RELEASE in the generated file)
@@ -3076,7 +3077,15 @@ public:
 			for (CInfo *x : chain) d += "    o->ys_deepen_" + x->name + "(m);\n";
 			d += "    return o;\n}\n";
 			d += "void " + C + "::ys_deepen_" + ci.name + "(ys::Memo &m) {\n";
-			for (LetStmt *l : allFields(ci)) {
+			std::vector<LetStmt *> dfl = allFields(ci);
+			if (ci.mro.size() == 1 && dfl.size() > 1) { // 8H: the VM copies the fields in the order of its unordered_map<string, Value> (same library, same insertion sequence: the same order)
+				std::unordered_map<std::string, size_t> um;
+				for (size_t i = 0; i < dfl.size(); i++) um.emplace(dfl[i]->name.substr(5), i);
+				std::vector<LetStmt *> ord;
+				for (auto &kv : um) ord.push_back(dfl[kv.second]);
+				dfl = ord;
+			}
+			for (LetStmt *l : dfl) {
 				K k = kindOf(l->sty);
 				if (k == K::O || k == K::LO) d += "    f_" + l->name.substr(5) + " = ys::dp(f_" + l->name.substr(5) + ", m);\n";
 				else if (k == K::G) d += "    f_" + l->name.substr(5) + " = ys::deep(f_" + l->name.substr(5) + ");\n";
@@ -7403,8 +7412,9 @@ Em Emitter::binExpr(BinExpr *b) {
 			if (L.k != K::O && b->left->sty && r->sty) { // the VM's `is`: the same type and, for a heap value, the same object; for a scalar the same value (probed: `1 is 1.0` false, `true is 1` false)
 				auto scal = [](TK k) { return k == TK::Int || k == TK::Float || k == TK::Bool || k == TK::Str || k == TK::None; };
 				TK lk = b->left->sty->k, rk = r->sty->k;
-				auto listVar = [&](Expr *x) { VarInfo *v = x->type == ExprType::VAR ? find(static_cast<VarExpr *>(x)->name) : nullptr; return v && !v->dyn && !v->eref && (v->k == K::LI || v->k == K::LF || v->k == K::LB || v->k == K::G) && x->sty && x->sty->k == TK::List; };
-				if (listVar(b->left) && listVar(r)) { // a list is one C++ object: a `@` alias is a C++ reference to it, a copy (`let b = a`, `$a`) is another vector
+				auto listVar = [&](Expr *x) { VarInfo *v = x->type == ExprType::VAR ? find(static_cast<VarExpr *>(x)->name) : nullptr; return v && !v->dyn && !v->eref && (v->k == K::LI || v->k == K::LF || v->k == K::LB || v->k == K::G || v->k == K::LO) && x->sty && x->sty->k == TK::List; };
+				auto listField = [&](Expr *x) { return x->type == ExprType::GET && x->sty && x->sty->k == TK::List && kindOf(x->sty) == K::LO && isPlace(x); }; // 8H: a list-of-objects field of an object (one C++ vector in the object)
+				if ((listVar(b->left) || listField(b->left)) && (listVar(r) || listField(r)) && L.k == kindOf(r->sty) && (L.k != K::LO || cppT(b->left->sty) == cppT(r->sty))) { // a list is one C++ object: a `@` alias is a C++ reference to it, a copy (`let b = a`, `$a`) is another vector
 					Em R = ex(r);
 					return Em{std::string(neg ? "(!" : "(") + "ys::same_addr(" + L.c + ", " + R.c + "))", K::B};
 				}

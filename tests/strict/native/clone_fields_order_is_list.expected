@@ -1,0 +1,53 @@
+warning[W0044 never-changed]: 'q' is never changed
+  --> clone_fields_order_is_list.Y:28:8
+   |
+28 |    let q : Pool = $p
+   |        ^ only read
+   = help: a variable that is only read can be `let const q = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const q`
+28 ~    let const q : Pool = $p
+
+warning[W0044 never-changed]: 'l' is never changed
+  --> clone_fields_order_is_list.Y:31:8
+   |
+31 |    let l : list[Conn] = $p.all
+   |        ^ only read
+   = help: a variable that is only read can be `let const l = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const l`
+31 ~    let const l : list[Conn] = $p.all
+
+warning[W0044 never-changed]: 'd' is never changed
+  --> clone_fields_order_is_list.Y:35:8
+   |
+35 |    let d : Conn = c
+   |        ^ only read
+   = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const d`
+35 ~    let const d : Conn = c
+
+warning[W0044 never-changed]: 'l2' is never changed
+  --> clone_fields_order_is_list.Y:38:8
+   |
+38 |    let l2 : list[Conn] = p.all
+   |        ^^ only read
+   = help: a variable that is only read can be `let const l2 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const l2`
+38 ~    let const l2 : list[Conn] = p.all
+
+warning: clone_fields_order_is_list.Y (4 warnings)
+deep copy of the pool
+  __clone__ x
+  __clone__ y
+  __clone__ main
+main-copy x-copy y-copy
+deep copy of a list
+  __clone__ x
+  __clone__ y
+x-copy
+shallow
+  __copy__ solo
+solo-shallow solo false
+shallow of a list
+x false
+Program finished successfully in X seconds with code 0
+rc=0
