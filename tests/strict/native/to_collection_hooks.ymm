@@ -1,0 +1,21 @@
+#mode=strict
+define class Celsius: {
+   #public:
+      define function __construct__(const d: int) -> object: { let self.d : int = d }
+      define function __to_list__() -> list[int]: { return [self.d, 7, 8] }
+      define function __to_set__() -> set[int]: { return {self.d} }
+      define function __to_tuple__() -> tuple[int, str]: { return (self.d, "C") }
+      define function __to_dict__() -> dict[str, int]: { return {"deg": self.d} }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let c : Celsius = Celsius(21)
+   println(list(c))
+   println(set(c))
+   println(tuple(c))
+   println(dict(c))
+   let l : list[int] = list(c)
+   l.append(1)
+   println(l, length(list(c)))
+}
