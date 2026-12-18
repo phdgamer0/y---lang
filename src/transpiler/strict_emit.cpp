@@ -7037,6 +7037,15 @@ Em Emitter::ex0(Expr *e, bool discard) {
 				if (c->args.size() != 2) unsup("format spec", p->line, p->col);
 				Em v = ex(c->args[0]), sp = ex(c->args[1]);
 				if (sp.k != K::S) unsup("format spec", p->line, p->col);
+				if (v.k == K::O) { // 8J: an object formats as its text (valueToString) under a text spec; a type letter makes the VM name the class in its error: refused
+					std::string q;
+					size_t qn = 0;
+					if (!asStrLit(sp.c, q, qn)) unsup("format spec of an object that is not a literal", p->line, p->col);
+					char last = q.size() > 2 ? q[q.size() - 2] : 0;
+					if (isalpha((unsigned char)last) && last != 's') unsup("format spec of an object with a type letter", p->line, p->col);
+					s += " _s += ys::as_s(ys::call_func(\"__format__\", {ys::V::of(" + fmtAny(v, p->line, p->col) + "), ys::V::of(" + sp.c + ")}, " + loc(p) + "));";
+					continue;
+				}
 				s += " _s += ys::as_s(ys::call_func(\"__format__\", {" + vOf(v, p->line, p->col) + ", ys::V::of(" + sp.c + ")}, " + loc(p) + "));";
 				continue;
 			}

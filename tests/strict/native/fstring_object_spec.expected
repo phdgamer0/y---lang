@@ -1,0 +1,6 @@
+[   1/3] [1/3   ] [  1/3  ] [***1/3***] [1/] [1/3     ] [1/3]
+[    <Plain instance>]
+Invalid format specifier '+5': sign, '#', '0' and ',' only apply to numbers
+Invalid format specifier '5,': sign, '#', '0' and ',' only apply to numbers
+Program finished successfully in X seconds with code 0
+rc=0
