@@ -1706,6 +1706,11 @@ template <class K, class V> inline V &dat(Dict<K, V> &d, const K &k, int line, i
 	if (__builtin_expect(it == d.end(), 0)) raise_key(dkey_str(k), false, line, col);
 	return it->second;
 }
+template <class K, class V> inline V &dref_arg(Dict<K, V> &d, const K &k, int line, int col) { // `f(@d[k])`: a missing key is an error (LT8A)
+	auto it = d.find(k);
+	if (it == d.end()) raise("KeyError", "Cannot take a reference to a missing dictionary key", line, col);
+	return it->second;
+}
 template <class K, class V> inline V dat(Dict<K, V> &&d, const K &k, int line, int col) { return dat(d, k, line, col); } // a temporary dict: read by value
 template <class K, class V> inline void ddel(Dict<K, V> &d, const K &k, int line, int col) {
 	if (__builtin_expect(d.erase(k) == 0, 0)) raise_key(dkey_str(k), true, line, col);

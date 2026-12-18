@@ -1,0 +1,11 @@
+#mode=strict
+define function reset(@x: int) -> int: {
+   x = 100
+   return x
+}
+
+define function main() -> None: {
+   let d : dict[str, int] = {"k": 1}
+   reset(@d["k"])
+   println(d)
+}

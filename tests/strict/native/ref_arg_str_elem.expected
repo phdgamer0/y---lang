@@ -1,0 +1,21 @@
+warning[W0044 never-changed]: 'i' is never changed
+  --> ref_arg_str_elem.Y:11:8
+   |
+11 |    let i : int = 2
+   |        ^ only read
+   = help: a variable that is only read can be `let const i = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const i`
+11 ~    let const i : int = 2
+
+warning: ref_arg_str_elem.Y (1 warning)
+AB
+["X", "y!", "z!"]
+error[E0031 IndexError]: List index out of range
+  --> ref_arg_str_elem.Y:14:4  in main()
+   |
+14 |    g(@l[7])
+   |    ^
+   = note: IndexError (code -3080000): an index is out of range
+
+Program crashed: error code -3080000, process exit status 1
+rc=1

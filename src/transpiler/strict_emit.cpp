@@ -8907,10 +8907,12 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 					if (!scalarP || bigT(p.sty)) unsup("reference argument that is not a variable", line, col);
 					if (x->type == ExprType::INDEX) {
 						auto *ix = static_cast<IndexExpr *>(x);
-						if (ix->base->type != ExprType::VAR || ix->index->type == ExprType::RANGE || ix->index->type == ExprType::SLICE || !(ar.want == K::I || ar.want == K::F)) unsup("reference argument that is not a variable", line, col);
+						if (ix->base->type != ExprType::VAR || ix->index->type == ExprType::RANGE || ix->index->type == ExprType::SLICE || !(ar.want == K::I || ar.want == K::F || ar.want == K::S)) unsup("reference argument that is not a variable", line, col);
 						const std::string &ln = static_cast<VarExpr *>(ix->base)->name;
 						VarInfo *lv = find(ln);
-						K lk = ar.want == K::I ? K::LI : K::LF;
+						bool dictArg = lv && lv->k == K::D && (ar.want == K::I || ar.want == K::F) && lv->ty && lv->ty->args.size() == 2 && kindOf(lv->ty->args[1]) == ar.want && !bigT(lv->ty->args[1]); // LT8A: `@d[k]` of a local dict
+						K lk = dictArg ? K::D : ar.want == K::I ? K::LI : ar.want == K::S ? K::G : K::LF; // LT8A: a string element is a cell: `std::string &`
+						if (lv && ar.want == K::S && (!lv->ty || lv->ty->k != TK::List || lv->ty->args.size() != 1 || kindOf(lv->ty->args[0]) != K::S)) unsup("reference into this list", line, col);
 						if (!lv || lv->k != lk || lv->global || lv->boxed || lv->isAlias || lv->dyn || lv->eref || !lv->aliasOk || !cur || !cur->f) unsup("reference into this list", line, col);
 						for (auto &cp : cur->f->params) if (cp.name == ln) unsup("reference into this list", line, col);
 						bool bad = false; // the callee can reach the list only through another name of it: an `@` / alias of it, or a lambda
@@ -8924,9 +8926,17 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 						});
 						if (bad) unsup("reference into a list that the function changes, passes on or reassigns", line, col);
 						Em idx = ex(ix->index);
+						if (dictArg) {
+							if (idx.k != kindOf(lv->ty->args[0]) || idx.big) unsup("dict key of this kind", line, col);
+							std::string t = tmp();
+							ar.refDecl = std::string(ar.want == K::I ? "long long" : "double") + " &" + t + " = ys::dref_arg(" + lv->cpp + ", " + conv(idx, idx.k, Sink{"ys::S_TYPED", "", ix->line, ix->col}, line, col, lv->ty->args[0]) + ", " + loc(ix) + "); ";
+							ar.refName = t;
+							ar.ref = true;
+							continue;
+						}
 						if (idx.k != K::I) unsup("reference index of this type", line, col);
 						std::string t = tmp();
-						ar.refDecl = std::string(ar.want == K::I ? "long long" : "double") + " &" + t + " = ys::at(" + lv->cpp + ", " + idx.c + ", " + loc(ix) + "); ";
+						ar.refDecl = std::string(ar.want == K::I ? "long long" : ar.want == K::S ? "std::string" : "double") + " &" + t + " = " + (ar.want == K::S ? "*" : "") + "ys::at(" + lv->cpp + ", " + idx.c + ", " + loc(ix) + "); ";
 						ar.refName = t;
 					} else {
 						auto *g = static_cast<GetExpr *>(x);
