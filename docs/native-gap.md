@@ -5,6 +5,7 @@ Rows of `strict_examples/MANIFEST.tsv` with status `strict` and native `no` at t
 Buckets: **(a)** fixable in the native backend, **(b)** by nature impossible or pointless natively, **(c)** checker bug (the checker should have refused it). "100%" = every (a) and (c) row done.
 
 Counts at the start: a=153, b=13, c=9. Done in long tail 7: a=18, c=0. Open: a=135, b=13, c=9.
+Long tail 8B: 21 (a) rows done (state `done (8B)`).
 
 Reason column: the manifest's reason (the shape the backend refused), or the bucket reason for (b) and (c).
 

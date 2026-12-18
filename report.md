@@ -2044,3 +2044,10 @@ Branch `strict/longtail7` from `feature-transpiler`; notes in `docs/longtail.md`
 
 - Native now takes: bit compound assignment on objects, `__missing__` / `__and_equals__` as plain names, `delete self.d[k]`, `skip` in dict loops, `exit(sum)`, references to elements of const lists and to element references, comparisons derived from `__less__` / `__greater__`, `sort` / `max` / `min` of objects by `__less__`, `__to_bool__` with other result types, `&=` / `|=` on bool, `int(-1)` default return, `{,}`, tuple dict keys / set elements. One checker change: `a < b` with only `__greater__` records its resolution.
 - Strict examples: strict 2,463, native 2,288 -> 2,306 (18 rows), 0 verification failures. Open: 135 (a), 9 (c); `class[T]` and most references not started.
+
+## Long tail 8B (D131)
+
+Branch `strict/lt8b` from `feature-transpiler`; notes in `docs/longtail.md` ("Long tail 8B"), rows in `docs/native-gap.md` (`done (8B)`).
+
+- Native now takes: unions with flat list members (shared cell in the variant), variadic / keyword parameters of union types, hooks `__display__` / `__to_string__` / `__inspect__` with a non-string result (TypeError at the print site), a BigInt stored into a union with a float member, `int | bigint`, `cached` with list and union parameters, `switch` on an object, `__to_list__` / `__to_set__` / `__to_tuple__` / `__to_dict__`, `__copy__` with `@` arguments and parameters, fields `int | float`.
+- Strict examples: strict 2,463, native 2,306 -> 2,327 (21 rows), 0 verification failures.
