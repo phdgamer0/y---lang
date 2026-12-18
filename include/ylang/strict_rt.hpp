@@ -815,6 +815,24 @@ template <class S> struct Lst : std::vector<S> {
 	Lst &operator=(B &&o) { ord(); B::operator=(std::move(o)); return *this; }
 	Lst &operator=(const B &o) { B t(o); return *this = std::move(t); }
 };
+// 8J: a tuple that holds objects: its members die first to last on every platform (libc++'s std::tuple destroys back to front)
+template <class... T> struct OT : std::tuple<T...> {
+	using B = std::tuple<T...>;
+	using B::B;
+	OT() = default;
+	OT(const OT &) = default;
+	OT(OT &&) = default;
+	void ord() noexcept { std::apply([](auto &...e) { ((e = std::decay_t<decltype(e)>()), ...); }, static_cast<B &>(*this)); }
+	~OT() { ord(); }
+	OT &operator=(const OT &o) { if (this != &o) { OT t(o); ord(); B::operator=(std::move(static_cast<B &>(t))); } return *this; }
+	OT &operator=(OT &&o) noexcept { if (this != &o) { ord(); B::operator=(std::move(static_cast<B &>(o))); } return *this; }
+};
+} // namespace ys
+namespace std {
+template <class... T> struct tuple_size<ys::OT<T...>> : std::integral_constant<std::size_t, sizeof...(T)> {};
+template <std::size_t I, class... T> struct tuple_element<I, ys::OT<T...>> : std::tuple_element<I, std::tuple<T...>> {};
+}
+namespace ys {
 template <class T> inline T &dr(const ys::Cp<T> &p) { return *p; }
 template <class T> inline T dr(ys::Cp<T> &&p) { return *p; } // a pointer that is a temporary: read the value now
 template <class T> inline T cp(const ys::Cp<T> &p) { return *p; } // an immutable element, by value
@@ -1677,6 +1695,9 @@ template <class T> inline op<T> dp(const op<T> &p, Memo &m) {
 template <class T> inline std::vector<op<T>> dp(const std::vector<op<T>> &v, Memo &m) { std::vector<op<T>> r; r.reserve(v.size()); for (auto &e : v) r.push_back(dp(e, m)); return r; }
 template <class K, class T, class H> inline OrdMap<K, op<T>, H> dp(const OrdMap<K, op<T>, H> &d, Memo &m) { OrdMap<K, op<T>, H> r; for (auto &kv : d) r[kv.first] = dp(kv.second, m); return r; } // `$d` of a dict of objects
 template <class T> inline std::string dfmt(const op<T> &p) { return p ? p->ys_lstr() : std::string("None"); } // an object inside a printed dict
+template <class T> inline T dp_el(const T &x, Memo &) { return x; }
+template <class T> inline op<T> dp_el(const op<T> &x, Memo &m) { return dp(x, m); }
+template <class... T> inline OT<T...> dp(const OT<T...> &t, Memo &m) { OT<T...> r; std::apply([&](auto &...d) { std::apply([&](const auto &...e) { ((d = dp_el(e, m)), ...); }, static_cast<const std::tuple<T...> &>(t)); }, static_cast<std::tuple<T...> &>(r)); return r; } // `$t` of a tuple of objects: front to back
 template <class X> inline X dp(const X &x) { Memo m; return dp(x, m); }
 // `$g` of a list of lists of objects: the objects are copied (one memo for the whole copy: sharing inside it is kept)
 template <class T> inline op<T> deep(const op<T> &p, DMemo &m) {

@@ -98,7 +98,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch09/ex07 | a | DONE (long tail 8A) | variable type class[Point] at 10:4 |
 | ch09/ex109 | c | DONE (long tail 8C) | S0021 access-violation: `cannot create C: its constructor is protected`; the row left the strict set (dynamic-by-purpose) |
 | ch09/ex11 | a | done (8G) | static field of this type or without a type at 4:7 |
-| ch09/ex114 | a | open | variable type tuple[Box, int] at 15:4 |
+| ch09/ex114 | a | done (8J) | variable type tuple[Box, int] at 15:4 |
 | ch09/ex115 | a | DONE (long tail 8A) | parameter type class[Animal] at 4:1 |
 | ch09/ex132 | a | open | list method index on a list of objects at 10:15 |
 | ch09/ex33 | a | done (8G) | field of this type at 7:18 |
