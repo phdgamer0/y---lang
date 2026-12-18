@@ -2371,7 +2371,7 @@ public:
 			gfnDefs += "static " + cppT(fd->sty) + " gfn_" + n + " = " + namedFnValueRaw(n, ve).c + ";\n";
 		}
 		std::string cids;
-		for (CInfo *ci : classOrder) cids += "inline const ys::ClassId ys_cid_" + ci->name + "{" + quote(ci->name) + ", [](const ys::Obj *o) { return dynamic_cast<const C_" + ci->name + " *>(o) != nullptr; }};\n"; // LT8A
+		for (CInfo *ci : classOrder) cids += "inline const ys::ClassId ys_cid_" + ci->name + "{" + quote(ci->name) + ", [](const ys::Obj *o) { return dynamic_cast<const C_" + ci->name + " *>(o) != nullptr; }};\ninline const ys::ClassId *C_" + ci->name + "::ys_clsid() const { return &ys_cid_" + ci->name + "; }\n"; // LT8A
 		o << fwd << structs << cids << globals << "\n" << protos << gfnDefs << "\n" << classDefs << defs << "\n";
 		o << "static void y_top() {\n";
 		if (!dynGlobals.empty() || !objGlobals.empty() || !dtorClasses.empty()) {
@@ -2905,6 +2905,7 @@ public:
 		}
 		if (isErr) st += "    std::vector<std::string> ys_lineage() const override;\n";
 		st += "    const char *ys_cname() const override { return " + quote(ci.name) + "; }\n";
+		st += "    const ys::ClassId *ys_clsid() const override;\n";
 		st += "    bool ys_ideq(const ys::Obj &) const override;\n    std::string ys_str() const override;\n" + std::string(hasInspect(ci) ? "    std::string ys_lstr() const override;\n" : "") + "    ys::op<ys::Obj> ys_clone(ys::Memo &) const override;\n    void ys_deepen_" + ci.name + "(ys::Memo &);\n};\n";
 		structs += st;
 		// field initialisers: run at the start of every constructor of this class (docs/strict-mode-log-s5.md)
@@ -6416,6 +6417,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			r.c = "([]() { static const double _c = " + r.c + "; return _c; })()";
 			return r;
 		}
+		if (!vi && v->name == "obj" && cur && cur->cls && e->sty && e->sty->k == TK::ClassObj) return Em{"this->ys_clsid()", K::CL, false, e->sty}; // 8F
 		if (!vi && e->sty && e->sty->k == TK::ClassObj && gUserClasses.count(v->name) && classes.count(v->name)) return Em{"(&ys_cid_" + v->name + ")", K::CL, false, e->sty}; // LT8A
 		if (!vi) unsup("name '" + v->name + "'", e->line, e->col);
 		if (vi->k == K::N && e->sty && e->sty->k == TK::None) return Em{"nullptr", K::NL}; // LT2
@@ -10077,6 +10079,7 @@ Em Emitter::callExpr(CallExpr *c) {
 			if (v.k == K::SE) return Em{"((void)(" + v.c + "), std::string(\"set\"))", K::S};
 			if (v.k == K::FN) return Em{"((void)(" + v.c + "), std::string(\"function\"))", K::S};
 			if (v.k == K::VC) return Em{"((void)(" + v.c + "), std::string(\"vector\"))", K::S};
+			if (v.k == K::CL) return Em{"((void)(" + v.c + "), std::string(\"class\"))", K::S}; // 8F
 			if (v.k == K::TL) return Em{"((void)(" + v.c + "), std::string(\"tuple\"))", K::S};
 			if (v.k == K::RG && v.ty && (v.ty->k == TK::Class || v.ty->k == TK::Bytes || v.ty->k == TK::Tuple || isWideUnion(v.ty) || isFxUnion(v.ty))) return Em{"ys::as_s(ys::call_func(\"typeof\", {" + v.c + "}, " + where + "))", K::S}; // a file handle
 			if (v.k == K::RG) return Em{"((void)(" + v.c + "), std::string(\"range\"))", K::S};
@@ -10335,6 +10338,11 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		FnInfo &fi = fns[m->res->decl];
 		CInfo &ci = classes[static_cast<VarExpr *>(m->object)->name];
 		bool bad = !fi.cls || fi.isCtor || m->res->decl->name == "__destruct__";
+		if (!bad && fi.f->body.size() == 1 && fi.f->body[0]->type == StmtType::RETURN && static_cast<ReturnStmt *>(fi.f->body[0])->value && static_cast<ReturnStmt *>(fi.f->body[0])->value->type == ExprType::VAR
+			&& static_cast<VarExpr *>(static_cast<ReturnStmt *>(fi.f->body[0])->value)->name == "self" && m->args.empty() && m->sty && m->sty->k == TK::Union) { // 8F: an instance method called on the class runs with self = None: `return self` gives None (probed)
+			for (CInfo *x : ci.mro) for (FuncStmt *f : x->methods) if (f->name == "__destruct__") bad = true;
+			if (!bad) return Em{"nullptr", K::NL};
+		}
 		for (CInfo *x : ci.mro) for (FuncStmt *f : x->methods) if (f->name == "__destruct__") bad = true;
 		if (!bad) {
 			bool usesSelf = false;

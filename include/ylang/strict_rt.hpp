@@ -1479,6 +1479,7 @@ struct Obj;
 // a static field of one class (S13): `has` is false until the class is written (or declares it); a read then goes to the parent
 template <class T> struct SSlot { bool has = false; T v{}; bool lit = true; }; // lit: a string that is still the program's constant (S13)
 struct Memo { std::unordered_map<const Obj *, op<Obj>> m; }; // one `$x`: an object reached twice is copied once (the VM's deep copy keeps the sharing, and cycles)
+struct ClassId;
 struct Obj {
 #if YS_SLAB
 	static void *operator new(size_t n) { return slab::alloc(n); }
@@ -1491,6 +1492,7 @@ struct Obj {
 	virtual ~Obj() {}
 	virtual std::string ys_str() const { return "<instance>"; }
 	virtual const char *ys_cname() const { return ""; }
+	virtual const ClassId *ys_clsid() const { return nullptr; } // 8F: `obj` in a method: the run-time class of self as a class value
 	virtual std::string ys_lstr() const { return ys_str(); } // the text inside a printed list
 	virtual op<Obj> ys_clone(Memo &) const { return nullptr; }
 	virtual bool ys_ideq(const Obj &) const { return true; }

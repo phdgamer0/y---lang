@@ -1,0 +1,28 @@
+#mode=strict
+define class Who: {
+   #public:
+      define function __construct__() -> object: { let self.v : int = 1 }
+      define function me() -> Who | None: { return self }
+      define function cls() -> class: { return obj }
+      define function name() -> str: { return obj.__class_name__ }
+   #protected:
+   #private:
+}
+define class Sub: inherits Who: {
+   #public:
+      define function __construct__() -> object: { super().__construct__() }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let w : Who = Who()
+   let s : Sub = Sub()
+   println(typeof(w.me()), typeof(w.cls()))
+   println(w.me() is w)
+   println(w.cls() is Who, s.cls() is Sub, s.cls() is Who, w.cls() is Sub)
+   let c : class = s.cls()
+   println(c, w.cls(), s.name(), w.name())
+   let cs : list[class] = [w.cls(), s.cls()]
+   println(cs)
+   println(Who.me())
+}

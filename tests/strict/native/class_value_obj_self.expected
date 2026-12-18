@@ -1,0 +1,27 @@
+warning[W0044 never-changed]: 'c' is never changed
+  --> class_value_obj_self.Y:23:8
+   |
+23 |    let c : class = s.cls()
+   |        ^ only read
+   = help: a variable that is only read can be `let const c = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const c`
+23 ~    let const c : class = s.cls()
+
+warning[W0044 never-changed]: 'cs' is never changed
+  --> class_value_obj_self.Y:25:8
+   |
+25 |    let cs : list[class] = [w.cls(), s.cls()]
+   |        ^^ only read
+   = help: a variable that is only read can be `let const cs = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const cs`
+25 ~    let const cs : list[class] = [w.cls(), s.cls()]
+
+warning: class_value_obj_self.Y (2 warnings)
+instance class
+true
+true true false false
+<class 'Sub'> <class 'Who'> Sub Who
+[<class 'Who'>, <class 'Sub'>]
+None
+Program finished successfully in X seconds with code 0
+rc=0
