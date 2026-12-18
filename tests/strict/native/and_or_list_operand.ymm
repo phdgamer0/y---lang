@@ -1,0 +1,13 @@
+#mode=strict
+~ `and` / `or` whose result is a list or an int: one of the operands
+define function main() -> None: {
+   let items : list[int] = []
+   println(items and items[0])
+   println(items or 5)
+   items = [4, 5]
+   println(items and items[0])
+   println(items or 5)
+   let r : list[int] | int = items or 5
+   if r is list as l: { l.append(6) }
+   println(r, items)
+}

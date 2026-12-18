@@ -7186,7 +7186,7 @@ Em Emitter::binExpr(BinExpr *b) {
 			auto scalar = [](K k) { return k == K::I || k == K::F || k == K::B || k == K::S || k == K::O; };
 			Em l = ex(b->left), r = ex(b->right);
 			if (rk == K::U) {
-				if (l.big || r.big || !(scalar(l.k) || l.k == K::U) || !(scalar(r.k) || r.k == K::U) || l.k == K::O || r.k == K::O) unsup("`and`/`or` that yields an operand of this type", b->line, b->col);
+				if (l.big || r.big || !(scalar(l.k) || l.k == K::U || isList(l.k)) || !(scalar(r.k) || r.k == K::U || isList(r.k)) || l.k == K::O || r.k == K::O) unsup("`and`/`or` that yields an operand of this type", b->line, b->col);
 				Sink sk{"ys::S_TYPED", "", b->line, b->col};
 				std::string t = tmp();
 				Em lt{t, K::U, false, b->sty};
