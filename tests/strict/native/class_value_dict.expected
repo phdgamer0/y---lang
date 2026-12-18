@@ -1,0 +1,7 @@
+A4
+a A
+c C
+z C
+{"a" : <class 'A'>, "c" : <class 'C'>, "z" : <class 'C'>} 3 true
+Program finished successfully in X seconds with code 0
+rc=0
