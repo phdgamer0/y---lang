@@ -6371,6 +6371,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 	}
 	case ExprType::SET: { // OP_BUILD_SET adds the elements in source order (insertion-ordered table)
 		auto *sl = static_cast<SetExpr *>(e);
+		if (kindOf(e->sty) == K::SE && sl->elements.empty() && !e->sty->args.empty()) return Em{cppT(e->sty) + "()", K::SE, false, e->sty}; // LT7: `{,}`
 		if (kindOf(e->sty) != K::SE || sl->elements.empty()) unsup("set literal of type " + e->sty->str(), e->line, e->col);
 		K ek = kindOf(e->sty->args[0]);
 		Sink sk{"ys::S_TYPED", "", e->line, e->col};
