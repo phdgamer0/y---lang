@@ -830,6 +830,8 @@ template <class S> inline void list_insert(std::vector<S> &v, i64 i, S x, int li
 }
 template <class S> inline std::vector<S> list_reversed(const std::vector<S> &v) { return std::vector<S>(v.rbegin(), v.rend()); }
 template <class S> inline void list_reverse(std::vector<S> &v) { std::reverse(v.begin(), v.end()); }
+template <class F, class T> inline T pick_max(F lt, std::initializer_list<T> xs) { T best = *xs.begin(); for (const T &x : xs) if (lt(best, x)) best = x; return best; } // the first of equals wins
+template <class F, class T> inline T pick_min(F lt, std::initializer_list<T> xs) { T best = *xs.begin(); for (const T &x : xs) if (lt(x, best)) best = x; return best; }
 template <class S> inline void list_sort_str(std::vector<S> &v) { std::stable_sort(v.begin(), v.end(), [](const S &a, const S &b) { return *a < *b; }); }
 template <class V> inline bool lseq(const V &a, const V &b);
 // `rows.sort(reverse, modify, cmp)` of a list of lists: the VM sorts a copy with std::sort and the comparator (the arguments are copies of the rows), reverses it for `reverse`, and replaces the list only when the sort finished

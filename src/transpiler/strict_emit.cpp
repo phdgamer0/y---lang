@@ -6812,10 +6812,13 @@ Em Emitter::binExpr(BinExpr *b) {
 		case TokenType::GTE: direct = mn == "__greater_eq__"; break;
 		default: break;
 		}
-		if (!direct) unsup("comparison derived from another method (" + mn + ")", b->line, b->col);
+		// LT7: a class with only __less__: `a > b` is `b < a`, `a <= b` is `!(b < a)`, `a >= b` is `!(a < b)` (probed)
+		const bool derived = !direct && mn == "__less__" && (b->op == TokenType::GT || b->op == TokenType::LTE || b->op == TokenType::GTE);
+		if (!direct && !derived) unsup("comparison derived from another method (" + mn + ")", b->line, b->col);
 		bool neg = false;
 		if (b->op == TokenType::IS_NOT_IN && !useLacks) neg = true;
-		if (b->res->kind == Resolved::MagicReverse || mn.compare(0, 4, "__r_") == 0 || b->op == TokenType::IS_IN || b->op == TokenType::IS_NOT_IN) {
+		if (derived && b->op != TokenType::GT) neg = true;
+		if (derived ? b->op != TokenType::GTE : (b->res->kind == Resolved::MagicReverse || mn.compare(0, 4, "__r_") == 0 || b->op == TokenType::IS_IN || b->op == TokenType::IS_NOT_IN)) {
 			// the receiver is the right operand; the left one is evaluated first in the VM
 			if (effectful(b->left) && effectful(b->right)) unsup("operator method on the right operand with effects on both sides", b->line, b->col);
 			if (!classOfType(b->right->sty)) unsup("operator receiver", b->line, b->col);
@@ -6824,7 +6827,9 @@ Em Emitter::binExpr(BinExpr *b) {
 			return r;
 		}
 		if (!classOfType(b->left->sty)) unsup("operator receiver", b->line, b->col);
-		return bindCall(it->second, {b->right}, b->line, b->col, objRef(b->left), it->second.cpp, it->second.ret);
+		{ Em r = bindCall(it->second, {b->right}, b->line, b->col, objRef(b->left), it->second.cpp, it->second.ret);
+		  if (neg) r.c = "(!" + r.c + ")";
+		  return r; }
 	}
 	if (b->left && !b->unary && (b->op == TokenType::EQ || b->op == TokenType::NEQ || b->op == TokenType::STRICT_EQ || b->op == TokenType::STRICT_NEQ) &&
 		((b->left->sty && (classOfType(b->left->sty) || b->left->sty->k == TK::Class)) || (b->right->sty && (classOfType(b->right->sty) || b->right->sty->k == TK::Class)))) {
@@ -9747,6 +9752,17 @@ Em Emitter::callExpr(CallExpr *c) {
 			return fromV("ys::call_func(\"repr\", {" + vOf(av, c->line, c->col) + "}, " + where + ")", c->sty, c->line, c->col);
 		}
 		if (n == "range" && kindOf(c->sty) != K::RG) unsup("built-in function range", c->line, c->col);
+		if ((n == "max" || n == "min") && c->args.size() >= 2 && c->args[0]->sty && classOfType(c->args[0]->sty) && c->args[0]->sty->k == TK::Class) { // LT7: objects of one class ordered by __less__; the first of equals wins (probed)
+			TypeP ot = c->args[0]->sty;
+			FnInfo *lt = dunderOn(ot, "__less__");
+			bool pure = lt && lt->ret == K::B && lt->f->params.size() == 1;
+			if (pure) visitStmts(lt->f->body, [](Stmt *) {}, [&](Expr *x) { if (x->type == ExprType::CALL || x->type == ExprType::METHOD_CALL || x->type == ExprType::LAMBDA) pure = false; });
+			for (Expr *a : c->args) if (!a->sty || a->sty->k != TK::Class || a->sty->name != ot->name) pure = false;
+			if (!pure) unsup(n + " of objects whose class has no plain __less__", c->line, c->col);
+			std::string items;
+			for (size_t i = 0; i < c->args.size(); i++) items += (i ? ", " : "") + ex(c->args[i]).c;
+			return Em{std::string("ys::pick_") + n + "([](const " + cppT(ot) + " &a, const " + cppT(ot) + " &b) { return a->C_" + lt->cls->name + "::" + lt->cpp + "(b); }, std::initializer_list<" + cppT(ot) + ">{" + items + "})", K::O, false, ot};
+		}
 		if (banned.count(n)) unsup("built-in function " + n, c->line, c->col);
 		std::string list;
 		for (size_t i = 0; i < c->args.size(); i++) {
@@ -9996,6 +10012,13 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			if (f.k != K::FN || !f.ty || f.ty->args.size() != 1 || cppT(f.ty->args[0]) != cppT(et) || !(isList(rk) || rk == K::G) || cppT(m->sty->args[0]) != cppT(f.ty->ret)) unsup("map on a list of objects with this function", m->line, m->col);
 			if (rk == K::G && (kindOf(m->sty->args[0]) != K::NM && kindOf(m->sty->args[0]) != K::T)) unsup("map on a list of objects returning cells", m->line, m->col);
 			return Em{"ys::list_map<" + cppT(m->sty) + ">(" + recv.c + ", " + f.c + ")", rk, false, m->sty};
+		}
+		if (lv && dc && mn == "sort" && m->args.empty()) { // LT7: a stable sort by the class's own __less__ (a hook without calls: its order of evaluation cannot be seen)
+			FnInfo *lt = dunderOn(et, "__less__");
+			bool pure = lt && lt->ret == K::B && lt->f->params.size() == 1;
+			if (pure) visitStmts(lt->f->body, [](Stmt *) {}, [&](Expr *x) { if (x->type == ExprType::CALL || x->type == ExprType::METHOD_CALL || x->type == ExprType::LAMBDA) pure = false; });
+			if (!pure) unsup("list method sort on a list of objects whose __less__ is missing or has calls", m->line, m->col);
+			return Em{"(std::stable_sort(" + recv.c + ".begin(), " + recv.c + ".end(), [](const " + cppT(et) + " &a, const " + cppT(et) + " &b) { return a->C_" + lt->cls->name + "::" + lt->cpp + "(b); }), 0)", K::N};
 		}
 		unsup("list method " + mn + " on a list of objects", m->line, m->col);
 	}
