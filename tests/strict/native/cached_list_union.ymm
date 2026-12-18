@@ -5,7 +5,7 @@ define cached function size(const items: list[int]) -> int: {
    calls += 1
    return length(items)
 }
-define cached function total(const xs: list[float], const scale: int | float) -> int | float | None: {
+define cached function total(const xs: list[float], const scale: float) -> int | float | None: {
    calls += 1
    if length(xs) === 0: { return None }
    let s : float = 0.0
@@ -23,7 +23,7 @@ define function main() -> None: {
    println(size(m))
    m.append(2)
    println(size(m), calls)
-   println(total([1.5, 2.5], 2), total([1.5, 2.5], 2), total([1.5, 2.5], 2.0), total([], 1), calls)
+   println(total([1.5, 2.5], 2.0), total([1.5, 2.5], 2.0), total([1.5, 2.5], 3.0), total([], 1), calls)
    ident(1)
    ident(1.0)
    ident(true)
