@@ -15,6 +15,7 @@
 #include <deque>
 #include <functional>
 #include <map>
+#include <unordered_map>
 #include <set>
 #include <sstream>
 
@@ -1001,6 +1002,25 @@ public:
 		}
 		return true;
 	}
+	// LT8I: an expression whose list nobody else holds (the VM stores the very list on `o.f = x`, so only these can be copied natively)
+	bool freshListExpr(Expr *e) {
+		if (!e) return false;
+		switch (e->type) {
+		case ExprType::LIST: case ExprType::COMPREHENSION: case ExprType::OWNERSHIP: case ExprType::SLICE: return true;
+		case ExprType::INDEX: { auto *ix = static_cast<IndexExpr *>(e); return ix->index->type == ExprType::RANGE || ix->index->type == ExprType::SLICE; }
+		case ExprType::BINARY: { auto *b = static_cast<BinExpr *>(e); return b->op == TokenType::PLUS || b->op == TokenType::STAR; }
+		case ExprType::TERNARY: { auto *t = static_cast<TernaryExpr *>(e); return freshListExpr(t->trueBranch) && freshListExpr(t->falseBranch); }
+		case ExprType::CALL: case ExprType::METHOD_CALL: {
+			if (!e->res) return false;
+			switch (e->res->kind) {
+			case Resolved::Builtin: case Resolved::BuiltinMethod: case Resolved::ModuleFunction: return true;
+			case Resolved::UserFunction: { FuncStmt *f = const_cast<FuncStmt *>(e->res->decl); return f && freshListReturns(f); }
+			default: return false;
+			}
+		}
+		default: return false;
+		}
+	}
 	bool descDefines(const CInfo *c, const std::string &n) { // a subclass of c (not c) defines n
 		for (auto &kv : classes)
 			if (&kv.second != c && isAncestor(c, &kv.second))
@@ -1218,6 +1238,22 @@ public:
 	}
 	std::set<LetStmt *> dupField; // a field a derived class declares again at the ancestor's type: no second C++ member
 	bool kindOnlyScalar(TypeP t) { K k = kindOf(t); return k == K::I || k == K::F || k == K::B || k == K::S; }
+	// LT8I: the VM copies an object's fields in the iteration order of its std::unordered_map (not the declared order): a __clone__ that prints shows it. The
+	// same container, filled in the constructor's order, gives the same order here (one binary is both the VM and the emitter); with an ancestor the fill order is not known: refuse
+	std::vector<LetStmt *> copyOrder(const CInfo &ci, int line, int col) {
+		std::vector<LetStmt *> fs = allFields(ci);
+		bool anyClone = false;
+		for (auto &kv : classes) for (FuncStmt *f : kv.second.methods) if (f->name == "__clone__") anyClone = true;
+		int objs = 0;
+		for (LetStmt *l : fs) { K k = kindOf(l->sty); if (k == K::O || k == K::LO) objs++; }
+		if (!anyClone || objs < 2) return fs;
+		if (ci.mro.size() > 1) unsup("a deep copy of an object with an ancestor and several object fields, where a class has __clone__ (the VM copies the fields in hash order)", line, col);
+		std::unordered_map<std::string, LetStmt *> um;
+		for (LetStmt *l : fs) um[l->name.substr(5)] = l;
+		std::vector<LetStmt *> r;
+		for (auto &kv : um) r.push_back(kv.second);
+		return r;
+	}
 	std::vector<LetStmt *> allFields(const CInfo &ci) { std::vector<LetStmt *> r = ci.fields; r.insert(r.end(), ci.cfields.begin(), ci.cfields.end()); return r; }
 	// a field read whose type the checker narrowed from `T | None` to T: the field is still a std::optional<T> in the C++ class
 	bool narrowedOpt(GetExpr *g) {
@@ -3155,7 +3191,7 @@ public:
 			d += "void " + C + "::ys_deepen_" + ci.name + "(ys::Memo &) {}\n";
 			// `c++` as a value: the VM copies the old value field by field, without running the hook (probed: ch10/inc4)
 			d += "static ys::op<" + C + "> ys_plain_" + ci.name + "(const ys::op<" + C + "> &p) {\n    if (!p) return nullptr;\n    ys::Memo m;\n    auto o = ys::omk<" + C + ">(*p);\n    m.m[p.get()] = o;\n";
-			for (LetStmt *l : allFields(ci)) {
+			for (LetStmt *l : copyOrder(ci, ci.fields.empty() ? 0 : ci.fields[0]->line, 0)) {
 				K k = kindOf(l->sty);
 				if (k == K::O || k == K::LO) d += "    o->f_" + l->name.substr(5) + " = ys::dp(o->f_" + l->name.substr(5) + ", m);\n";
 				else if (k == K::G) d += "    o->f_" + l->name.substr(5) + " = ys::deep(o->f_" + l->name.substr(5) + ");\n";
@@ -3171,7 +3207,7 @@ public:
 			for (CInfo *x : chain) d += "    o->ys_deepen_" + x->name + "(m);\n";
 			d += "    return o;\n}\n";
 			d += "void " + C + "::ys_deepen_" + ci.name + "(ys::Memo &m) {\n";
-			for (LetStmt *l : allFields(ci)) {
+			for (LetStmt *l : copyOrder(ci, ci.fields.empty() ? 0 : ci.fields[0]->line, 0)) {
 				K k = kindOf(l->sty);
 				if (k == K::O || k == K::LO) d += "    f_" + l->name.substr(5) + " = ys::dp(f_" + l->name.substr(5) + ", m);\n";
 				else if (k == K::G) d += "    f_" + l->name.substr(5) + " = ys::deep(f_" + l->name.substr(5) + ");\n";
@@ -5957,8 +5993,8 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			if (!simpleObj(g->object)) unsup("field assignment through a computed object", a->line, a->col);
 			K fk = kindOf(tg->sty);
 			if (!(fk == K::I || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::G || fk == K::O || fk == K::LO || fk == K::P || fk == K::U || fk == K::FN)) unsup("field of this type", a->line, a->col);
-			if (a->op == TokenType::ASSIGN && (isList(fk) || fk == K::G) && (a->value->type == ExprType::VAR || a->value->type == ExprType::GET || a->value->type == ExprType::INDEX)) // the VM stores the very list: both places see later changes
-				unsup("a list field assigned a list variable, field or element (the VM shares the list)", a->line, a->col);
+			if (a->op == TokenType::ASSIGN && (isList(fk) || fk == K::G || fk == K::LO || fk == K::LX) && !freshListExpr(a->value)) // the VM stores the very list: both places see later changes
+				unsup("a list field assigned a list that something else holds (the VM shares the list)", a->line, a->col);
 			std::string place = guardObj(g->object, a->op == TokenType::ASSIGN ? 's' : 'g', g->name, a->line, a->col) + "->f_" + g->name;
 			if (trackedF(g->object->sty, g->name)) { // a store makes the field exist; a compound assignment reads it first
 				std::string go = guardObj(g->object, a->op == TokenType::ASSIGN ? 's' : 'g', g->name, a->line, a->col);
@@ -7515,7 +7551,15 @@ Em Emitter::binExpr(BinExpr *b) {
 			if (L.k != K::O && b->left->sty && r->sty) { // the VM's `is`: the same type and, for a heap value, the same object; for a scalar the same value (probed: `1 is 1.0` false, `true is 1` false)
 				auto scal = [](TK k) { return k == TK::Int || k == TK::Float || k == TK::Bool || k == TK::Str || k == TK::None; };
 				TK lk = b->left->sty->k, rk = r->sty->k;
-				auto listVar = [&](Expr *x) { VarInfo *v = x->type == ExprType::VAR ? find(static_cast<VarExpr *>(x)->name) : nullptr; return v && !v->dyn && !v->eref && (v->k == K::LI || v->k == K::LF || v->k == K::LB || v->k == K::G) && x->sty && x->sty->k == TK::List; };
+				auto listVar = [&](Expr *x) {
+					if (x->type == ExprType::GET) { // LT8I: a list field of a plain object is a C++ member (a list field is never shared with another place natively: the assignments that would share it refuse)
+						auto *g = static_cast<GetExpr *>(x);
+						StaticRef sr;
+						return x->sty && x->sty->k == TK::List && (kindOf(x->sty) == K::LI || kindOf(x->sty) == K::LF || kindOf(x->sty) == K::LB || kindOf(x->sty) == K::LO) && g->object->sty && classOfType(g->object->sty) && simpleObj(g->object) && !staticRefOf(g, sr) && !trackedF(g->object->sty, g->name);
+					}
+					VarInfo *v = x->type == ExprType::VAR ? find(static_cast<VarExpr *>(x)->name) : nullptr;
+					return v && !v->dyn && !v->eref && (v->k == K::LI || v->k == K::LF || v->k == K::LB || v->k == K::G || v->k == K::LO) && x->sty && x->sty->k == TK::List;
+				};
 				if (listVar(b->left) && listVar(r)) { // a list is one C++ object: a `@` alias is a C++ reference to it, a copy (`let b = a`, `$a`) is another vector
 					Em R = ex(r);
 					return Em{std::string(neg ? "(!" : "(") + "ys::same_addr(" + L.c + ", " + R.c + "))", K::B};
