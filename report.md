@@ -2044,3 +2044,10 @@ Branch `strict/longtail7` from `feature-transpiler`; notes in `docs/longtail.md`
 
 - Native now takes: bit compound assignment on objects, `__missing__` / `__and_equals__` as plain names, `delete self.d[k]`, `skip` in dict loops, `exit(sum)`, references to elements of const lists and to element references, comparisons derived from `__less__` / `__greater__`, `sort` / `max` / `min` of objects by `__less__`, `__to_bool__` with other result types, `&=` / `|=` on bool, `int(-1)` default return, `{,}`, tuple dict keys / set elements. One checker change: `a < b` with only `__greater__` records its resolution.
 - Strict examples: strict 2,463, native 2,288 -> 2,306 (18 rows), 0 verification failures. Open: 135 (a), 9 (c); `class[T]` and most references not started.
+
+## Long tail 8C (D132)
+
+Branch `strict/lt8c` from `feature-transpiler`; notes in `docs/longtail.md` ("Long tail 8C"), rows in `docs/native-gap.md`.
+
+- Checker now refuses what the VM raises: top-level use or inheritance before the `define` (S0018), a nested function called from outside its function (S0018), a class defined twice (S0034), a protected/private constructor called from outside (S0021). Tests `bad_nested_scope`, `bad_use_before_define`, `bad_class_twice`, `bad_protected_ctor`.
+- Strict examples: strict 2,463 -> 2,452, native 2,306 -> 2,301 (11 rows moved to dynamic-by-purpose: the 6 (c) rows with a native flag of no, plus 5 more NameError programs the table did not list). `ch09/ex39`, `ex55`, `ex92` are not checker bugs (VM right): back to (a).

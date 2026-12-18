@@ -1,4 +1,8 @@
 #mode=strict
+let total : int = 0
+let handler := later
+
+define function later() -> str: { return "later" }
 define class Child: inherits Parent: {
    #public:
    #protected:
@@ -9,4 +13,4 @@ define class Parent: {
    #protected:
    #private:
 }
-define function main() -> None: { let _c := Child() }
+define function main() -> None: { println(total, handler()) }

@@ -4,7 +4,7 @@ Rows of `strict_examples/MANIFEST.tsv` with status `strict` and native `no` at t
 
 Buckets: **(a)** fixable in the native backend, **(b)** by nature impossible or pointless natively, **(c)** checker bug (the checker should have refused it). "100%" = every (a) and (c) row done.
 
-Counts at the start: a=153, b=13, c=9. Done in long tail 7: a=18, c=0. Open: a=135, b=13, c=9.
+Counts at the start: a=153, b=13, c=9. Done in long tail 7: a=18, c=0. Open: a=135, b=13, c=9. Long tail 8C: c done 6 (+5 rows found that were not in this table: `ch02/order`, `ch04/scope_order_bad`, `ch12/y07`, `ch14/lints2`, `ch01/p6/c2`, native yes but a NameError on the VM), 3 moved to (a) (`ch09/ex39`, `ex55`, `ex92`): open a=138, c=0.
 
 Reason column: the manifest's reason (the shape the backend refused), or the bucket reason for (b) and (c).
 
@@ -18,8 +18,8 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch01/p7/b64 | a | open | __destruct__ outside the matched shapes: a derived class at 4:7 |
 | ch01/p7/b71 | a | open | delete of this target at 11:2 |
 | ch02/gc2 | a | open | variable type list[list[int \| list[int]]] at 3:4 |
-| ch02/global_fnval | c | open | checker accepts what the VM raises at run time (NameError, protected constructor, redefined class) or an override with another result type / an <error> type; the checker should refuse. Manifest: a function used as a value before its definition (the VM raises NameError) at 3:16 |
-| ch02/nested_scope | c | open | checker accepts what the VM raises at run time (NameError, protected constructor, redefined class) or an override with another result type / an <error> type; the checker should refuse. Manifest: call of a nested function outside its function or before its definition (the VM raises NameError) at 3:4 |
+| ch02/global_fnval | c | DONE (long tail 8C) | S0018 unknown-name: a function used before its `define` at the top level; the row left the strict set (dynamic-by-purpose) |
+| ch02/nested_scope | c | DONE (long tail 8C) | S0018 unknown-name: a nested function no longer leaks into the global scope; the row left the strict set (dynamic-by-purpose) |
 | ch03/log4 | a | open | `and`/`or` that yields an operand of this type at 10:18 |
 | ch04/const_listcopy | a | open | a const list / dict of lists, strings or objects copied (the VM marks its inner values const) at 4:34 |
 | ch04/conv_int_err | a | open | int() of this type at 4:19 |
@@ -83,28 +83,28 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch08/counterdict | a | open | function returning a dict (the VM folds a call with constant arguments at compile time and the folded dict comes back with its keys re-inserted: another order) at 2:1 |
 | ch08/fibcached | a | open | function result type int \| bigint at 2:1 |
 | ch08/logging | a | open | variadic parameter of type int \| str at 1:14 |
-| ch08/nested_scope | c | open | checker accepts what the VM raises at run time (NameError, protected constructor, redefined class) or an override with another result type / an <error> type; the checker should refuse. Manifest: call of a nested function outside its function or before its definition (the VM raises NameError) at 3:4 |
+| ch08/nested_scope | c | DONE (long tail 8C) | S0018 unknown-name: a nested function no longer leaks into the global scope; the row left the strict set (dynamic-by-purpose) |
 | ch08/overload | a | open | parameter type list[int] \| None at 5:1 |
 | ch08/refdict | a | open | reference into this list at 9:4 |
 | ch08/spreaddict | a | open | function result type list[int \| dict[str, int]] at 3:1 |
 | ch08/starkwargs | a | open | variadic parameter of type int \| bool \| str at 2:1 |
 | ch08/starlist | a | open | parameter type int \| list[int] at 1:14 |
 | ch09/ex07 | a | open | variable type class[Point] at 10:4 |
-| ch09/ex109 | c | open | checker accepts what the VM raises at run time (NameError, protected constructor, redefined class) or an override with another result type / an <error> type; the checker should refuse. Manifest: a private or protected constructor called from outside the class at 18:21 |
+| ch09/ex109 | c | DONE (long tail 8C) | S0021 access-violation: `cannot create C: its constructor is protected`; the row left the strict set (dynamic-by-purpose) |
 | ch09/ex11 | a | open | static field of this type or without a type at 4:7 |
 | ch09/ex114 | a | open | variable type tuple[Box, int] at 15:4 |
 | ch09/ex115 | a | open | parameter type class[Animal] at 4:1 |
 | ch09/ex132 | a | open | list method index on a list of objects at 10:15 |
 | ch09/ex33 | a | open | field of this type at 7:18 |
-| ch09/ex39 | c | open | checker accepts what the VM raises at run time (NameError, protected constructor, redefined class) or an override with another result type / an <error> type; the checker should refuse. Manifest: override of area with another result type at 13:7 |
+| ch09/ex39 | a (was c) | open | the VM runs it correctly and the checker has no override rule (`area() -> None` in Shape, `-> int` in Sq): left for the owner (a covariance rule would be new strict policy); native refuses the override |
 | ch09/ex45 | a | open | field n redeclared in a derived class at 19:10 |
-| ch09/ex47 | c | open | checker accepts what the VM raises at run time (NameError, protected constructor, redefined class) or an override with another result type / an <error> type; the checker should refuse. Manifest: a class that inherits a class written later in the file (the VM refuses it) at 2:1 |
-| ch09/ex55 | c | open | checker accepts what the VM raises at run time (NameError, protected constructor, redefined class) or an override with another result type / an <error> type; the checker should refuse. Manifest: override of area with a result of another numeric kind than the ancestor's at 37:7 |
+| ch09/ex47 | c | DONE (long tail 8C) | S0018 unknown-name: a parent class defined later in the file; the row left the strict set (dynamic-by-purpose) |
+| ch09/ex55 | a (was c) | open | the VM runs it correctly and the checker has no override rule (int `area` overridden by float): left for the owner; native refuses the override |
 | ch09/ex76 | a | open | a method whose override has another default value for a parameter at 15:62 |
 | ch09/ex78 | a | open | constructor of NoSuper that does not call super().__construct__ as a statement at 21:7 |
 | ch09/ex81 | a | open | field of type None at 4:52 |
 | ch09/ex86 | a | open | static field of this type or without a type at 4:7 |
-| ch09/ex92 | c | open | checker accepts what the VM raises at run time (NameError, protected constructor, redefined class) or an override with another result type / an <error> type; the checker should refuse. Manifest: method result type <error> at 5:7 |
+| ch09/ex92 | a (was c) | open | the VM runs it; `-> class` is fine for the checker (only the native emitter prints it as `<error>`). VM suspect for the owner: `Who.me()` (an instance method called on the class) prints None instead of raising |
 | ch10/bit2 | a | DONE (long tail 7) | compound assignment on an object at 16:6 |
 | ch10/bitassign | a | DONE (long tail 7) | magic method __and_equals__ at 5:7 |
 | ch10/clone1 | a | open | `is` on this type at 39:27 |
@@ -141,7 +141,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch11x/reserve | b | open | VM decides from std::vector::capacity() and raises a Warning; native capacity differs |
 | ch12/k17 | a | open | constructor of Dog that does not call super().__construct__ as a statement at 12:7 |
 | ch12/t14 | a | open | a name declared twice in one scope: 'a' at 2:4 |
-| ch12/y03c | c | open | checker accepts what the VM raises at run time (NameError, protected constructor, redefined class) or an override with another result type / an <error> type; the checker should refuse. Manifest: name 'Box' declared by the file and a module (or two modules) at 8:1 |
+| ch12/y03c | c | DONE (long tail 8C) | S0034 duplicate-overload: a class defined twice (the check ran too early to see it); the row left the strict set (dynamic-by-purpose) |
 | ch12/z05 | b | open | imports a module that is missing, not strict or named twice: the VM runs it untyped / raises ModuleNotFoundError |
 | ch12/z06 | b | open | imports a module that is missing, not strict or named twice: the VM runs it untyped / raises ModuleNotFoundError |
 | ch13/cycle_main | b | open | imports a module that is missing, not strict or named twice: the VM runs it untyped / raises ModuleNotFoundError |

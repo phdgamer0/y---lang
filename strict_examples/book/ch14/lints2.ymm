@@ -1,7 +1,0 @@
-#mode=strict let start := later()
-
-define function later() -> int: { return 1 }
-
-define function twice(x: int) -> int: { return x * 2 }
-
-define function Main() -> None: { println(twice(start)) }

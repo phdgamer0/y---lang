@@ -1,0 +1,16 @@
+warning[W0002 undefined-name]: 'inner' is not defined
+ --> bad_nested_scope.Y:6:42
+  |
+6 | define function other() -> str: { return inner() }
+  |                                          ^^^^^ not found in this scope
+  = help: define it with `let inner = ...` before this line
+
+error[S0018 unknown-name]: 'inner' is not defined
+ --> bad_nested_scope.Y:6:42
+  |
+6 | define function other() -> str: { return inner() }
+  |                                          ^^^^^ not declared
+  = help: declare the function first
+
+error: could not compile bad_nested_scope.Y (1 error, 1 warning)
+rc=1

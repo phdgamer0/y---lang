@@ -1,0 +1,9 @@
+error[S0021 access-violation]: cannot create 'Base': its constructor is protected
+  --> bad_protected_ctor.Y:18:21
+   |
+18 |    try: { let _b := Base("no") } catch AccessError as e do: { println(e.message) }
+   |                     ^^^^ protected
+   = help: only methods of 'Base' and its subclasses may create it
+
+error: could not compile bad_protected_ctor.Y (1 error)
+rc=1

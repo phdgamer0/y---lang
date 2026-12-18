@@ -316,7 +316,18 @@ TypeP StrictTc::constructorCall(CallExpr *c, ClassData *cd) {
 		c->res = newRes(Resolved::Constructor, "__construct__", cd->name);
 		return tClass(cd->name);
 	}
-	auto *ms = findMethods(cd->name, "__construct__");
+	std::string ctorOwner;
+	auto *ms = findMethods(cd->name, "__construct__", &ctorOwner);
+	if (ms)
+		for (auto &mi : *ms)
+			if (!accessible(mi->access, ctorOwner)) { // the VM raises AccessError (`Cannot create 'C': its constructor is protected`)
+				bool priv = mi->access == AccessLevel::PRIVATE;
+				err("access-violation", "cannot create '" + cd->name + "': its constructor is " + (priv ? "private" : "protected"), c->line, c->col, cd->name, priv ? "private" : "protected")
+					.helps.push_back(priv ? "only methods of '" + ctorOwner + "' may create it" : "only methods of '" + ctorOwner + "' and its subclasses may create it");
+				for (auto *a : c->args)
+					expr(isNamedArg(a) ? static_cast<BinExpr *>(a)->right : a);
+				return tInvalid();
+			}
 	if (!ms) {
 		for (auto *a : c->args)
 			expr(isNamedArg(a) ? static_cast<BinExpr *>(a)->right : a);

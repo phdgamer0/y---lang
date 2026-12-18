@@ -1,0 +1,15 @@
+warning[W0011 duplicate-definition]: 'Box' is defined twice
+ --> bad_class_twice.Y:8:14
+  |
+8 | define class Box: {
+  |              ^^^
+  = help: the earlier definition on line 2 is not replaced: the program stops with a NameError when the second class is defined; remove one or rename it
+
+error[S0034 duplicate-overload]: the class 'Box' is defined twice
+ --> bad_class_twice.Y:8:14
+  |
+8 | define class Box: {
+  |              ^^^ second definition
+
+error: could not compile bad_class_twice.Y (1 error, 1 warning)
+rc=1
