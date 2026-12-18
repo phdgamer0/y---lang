@@ -21,6 +21,14 @@ Darwin) so=dylib; shared="-dynamiclib -undefined dynamic_lookup" ;;
 esac
 w="$(mktemp -d)"
 trap 'rm -rf "$w"' EXIT
+# MSVC proxy: a library does not get the /FI of y---lang's own targets, so every public header that spells a GCC builtin or attribute
+# must include msvc_compat.hpp itself (cl has no __builtin_clz, __attribute__, __int128)
+hdr=0
+for h in "$root"/include/ylang/*.hpp "$root"/include/ylang/*.h; do
+	case "$h" in */msvc_compat.hpp | */int128.hpp) continue ;; esac
+	if grep -q "__builtin_\|__attribute__\|__int128" "$h" && ! grep -q 'include "msvc_compat.hpp"\|include "ylang/msvc_compat.hpp"' "$h"; then echo "FAIL header $h uses GCC builtins without including msvc_compat.hpp"; hdr=1; fi
+done
+[ $hdr = 0 ] || exit 1
 ${CXX:-g++} -std=c++17 -O1 -fPIC $shared -Wall -Wextra -Wno-unused-parameter -isystem "$root/include" -isystem "$root/include/ylang" -isystem "$root/src" "$here/kittest/module.cpp" -o "$w/liby-kittest.$so" || { echo "FAIL building the test library"; exit 1; }
 esc="$(printf '\033')" cr="$(printf '\r')"
 norm() { grep -a -v "Program finished" | sed -E "s/in [0-9.e+-]+ seconds/in X seconds/; s/${esc}\[[0-9;]*m//g; s/${cr}\$//"; }

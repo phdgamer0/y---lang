@@ -158,9 +158,10 @@ bool tupKey(TypeP t) { // LT7: a tuple of ints and strings as a dict key / set e
 	for (auto *a : t->args) if (!(a->k == TK::Int || a->k == TK::Str)) return false;
 	return true;
 }
+static bool libList(TypeP t) { return t && t->k == TK::List && t->args.size() == 1 && libClassType(t->args[0]); } // list[KitTest.Buffer]: the VM's own list of library objects, held as a ys::V (reads only)
 K kindOf(TypeP t) {
 	if (!t) return K::X;
-	if (isWideUnion(t) || isFxUnion(t)) return K::RG;
+	if (isWideUnion(t) || isFxUnion(t) || libList(t)) return K::RG;
 	if (isIntBig(t)) return K::I;
 	switch (t->k) {
 	case TK::Int: return K::I;
@@ -6925,7 +6926,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		case K::G: return "ys::vof(" + v.c + ")";
 		case K::T: return "ys::vof(" + v.c + ")";
 		case K::FN: return "ys::vfn(" + v.c + ")";
-		case K::D: { K dk = kindOf(v.ty->args[0]), dv = kindOf(v.ty->args[1]); if (!(dk == K::I || dk == K::S) || !(dv == K::I || dv == K::F || dv == K::B || dv == K::S) || bigT(v.ty->args[0]) || bigT(v.ty->args[1])) unsup("argument of this type for a library call", line, col); return "ys::vof(" + v.c + ")"; }
+		case K::D: { K dk = kindOf(v.ty->args[0]), dv = kindOf(v.ty->args[1]); if (!(dk == K::I || dk == K::S) || !(dv == K::I || dv == K::F || dv == K::B || dv == K::S || dv == K::LI || dv == K::LF || dv == K::LB) || bigT(v.ty->args[0]) || bigT(v.ty->args[1])) unsup("argument of this type for a library call", line, col); return "ys::vof(" + v.c + ")"; }
 		case K::NL: return "((void)(" + v.c + "), ys::V::none())";
 		case K::SE: if (kindOf(v.ty->args[0]) != K::I) unsup("argument of this type for a library call", line, col); return "ys::vof(ys::ssnap(" + v.c + "))"; // a set[int] as a list, in the table's order
 		case K::P: { K ik = kindOf(optInner(v.ty)); if (!(ik == K::I || ik == K::F || ik == K::B || ik == K::S)) unsup("argument of this type for a library call", line, col); return "ys::vof(" + v.c + ")"; }
@@ -7161,6 +7162,11 @@ Em Emitter::ex0(Expr *e, bool discard) {
 		for (auto &el : l->elements) // LT8A: `[@l[0]]` holds a copy of the value (probed: the VM does not keep the reference)
 			if (el->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(el)->mode == CopyMode::REF && el->sty && (el->sty->k == TK::Int || el->sty->k == TK::Float || el->sty->k == TK::Bool || el->sty->k == TK::Str) && static_cast<OwnershipExpr *>(el)->expr->sty && static_cast<OwnershipExpr *>(el)->expr->sty->k == el->sty->k) el = static_cast<OwnershipExpr *>(el)->expr;
 			K k = kindOf(e->sty);
+			if (libList(e->sty)) { // a list of library objects: the VM's list, filled in order
+				std::string s2 = "([&]() { ys::V _l = ys::V::newlist();";
+				for (auto *x : l->elements) s2 += " ys::V::push(_l, " + vOf(ex(x), e->line, e->col) + ");";
+				return Em{s2 + " return _l; })()", K::RG, false, e->sty};
+			}
 			if (k == K::LO) {
 				Sink sk{"ys::S_ELEM", "", e->line, e->col};
 				std::string s2 = cppT(e->sty) + "{";
@@ -7587,7 +7593,7 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 		if (it == fns.end() || !it->second.cls || !classOfType(ix->base->sty)) unsup("index method outside the file", ix->line, ix->col);
 		return bindCall(it->second, {ix->index}, ix->line, ix->col, objRef(ix->base), it->second.cpp, it->second.ret);
 	}
-	if (ix->base->sty && (ix->base->sty->k == TK::Bytes || (ix->base->sty->k == TK::Tuple && kindOf(ix->base->sty) == K::RG))) { // (a tuple of any length too) bytes: the VM's own indexing on the BytesObject (reads only; a store is refused where it is emitted)
+	if (ix->base->sty && (ix->base->sty->k == TK::Bytes || libList(ix->base->sty) || (ix->base->sty->k == TK::Tuple && kindOf(ix->base->sty) == K::RG))) { // (a tuple of any length too) bytes: the VM's own indexing on the BytesObject (reads only; a store is refused where it is emitted)
 		Em base = ex(ix->base);
 		if (ix->index->type == ExprType::SLICE) {
 			auto *sl = static_cast<SliceExpr *>(ix->index);
@@ -9431,6 +9437,20 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 
 	Em c = ex(col);
 
+	if (libList(col->sty) && c.k == K::RG && !refLoop && f->loopVars.size() == 1 && f->varStys.size() == 1 && libClassType(f->varStys[0])) { // for over a list of library objects: the elements by position, as the VM reads them
+		const std::string li = tmp(), lc = tmp();
+		out += I + "{\n" + I + "    const ys::V " + lc + " = " + c.c + ";\n";
+		out += I + "    for (size_t " + li + " = 0; " + li + " < ys::V::len(" + lc + "); ++" + li + ") {\n";
+		push();
+		VarInfo &vi = declare(f->loopVars[0], K::RG, false, f->line, f->col, f->varStys[0]);
+		out += I + "        ys::V " + vi.cpp + " = ys::V::at(" + lc + ", " + li + ");\n";
+		loops.push_back({li + " += "});
+		bodyOf(f, out, d + 2);
+		loops.pop_back();
+		pop();
+		out += I + "    }\n" + I + "}\n";
+		return;
+	}
 	if (c.k == K::RG && c.ty && c.ty->k == TK::Tuple && c.ty->flex && !refLoop) c = fromV("ys::call_func(\"list\", {" + c.c + "}, " + loc(col) + ")", tList(c.ty->args[0]), f->line, f->col); // a tuple never changes: the loop runs over its list
 	std::string ii = tmp(), cc = tmp();
 	std::string cellKeep;

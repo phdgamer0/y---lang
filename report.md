@@ -2117,3 +2117,12 @@ Branch `strict/lt8k` from `feature-transpiler`; notes in `docs/longtail.md` ("Lo
 - VM: the names of an imported file's namespace (`keys()`, `values()`, `items()`, printing, iteration) are in definition order, not the `unordered_map` order (platform dependent). The only book output that changes is `ch13` `geometry.keys()`: `["Math", "SIDES", "counter", "area", "Point", "circle_area"]` becomes `["Math", "SIDES", "counter", "area", "circle_area", "Point"]` (BOOK.md and docs/book/s13_3.html).
 - Native: module `keys()`, `typeof(ns)`; unions with object members (lists of them, printing, `sort()`, truthiness, `and`/`or`, `===`); a destructor that stores `self` (the object lives on); a destructor on an `Error` subclass.
 - Strict examples: native 2,393 -> 2,400 of 2,452 (7 rows: `import_file`, `j1`, `text3`, `inh1`, `logic6`, `dtor7`, `b64`). Left, with reasons: `refl9` (the target of `self.__super__.hi()` depends on the run-time class), `ovl2` (a member of an `object()` has no static type).
+
+## Libraries 1 (D143)
+
+Branch `strict/libs1` from `feature-transpiler`; manual `docs/libraries.md`, notes in `docs/longtail.md` ("Libraries 1"), tests `tests/strict/libs/`.
+
+- Strict mode no longer refuses every external library. The checker reads the signature file the library kit writes (`<Module>.json`, from `YMM_LIB_DESCRIBE`) from the folder of the `liby-<name>.so` that `import` would load, or the same rows in a `ylib.json` `signatures` array, and types calls, constructors, methods, static functions, enums, constants. `let b: KitTest.Buffer` is now a type (parser: `Module.Class`; the VM matches the class by its own name).
+- Strict native code calls C++ libraries through the VM value bridge: typed values to VM values and back by the signature, library objects as handles (`ys::V`), callbacks, `__destruct__` through the VM at the last reference and at program end, lists of library objects. Identical output to the VM on the kit test library (`tests/strict/libs`, built by the test harness) and on `y-lib-qrgen` and `y-lib-json` (built from copies in /tmp; json needed one line changed for the current dict type).
+- Public headers: every header with a GCC builtin includes `msvc_compat.hpp` by its own folder; a test fails when a new one does not.
+- Limits: `any` results cannot be held in a variable, library objects are not class fields / captures / dict values, no `delete` / `$x` / `@x` on them, properties of library objects are not in the description. Requests to the kit and libraries are in the final report of this branch.

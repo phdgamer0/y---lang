@@ -241,7 +241,7 @@ bool load(const std::string &module, const std::string &path, const J &root, Ent
 			bool hasStatics = (ss && ss->k == J::Arr && !ss->a.empty()) || !kc.empty();
 			if (hasStatics) {
 				strictAddLibConstants(q, kc);
-				if (!hasCtor) modConsts[n] = tModule(q); // `Pt.origin()`, `Pt.LIMIT`; a class with a constructor is called, not read
+				modConsts[n] = tModule(q); // `Pt.origin()`, `Pt.LIMIT` (a class with a constructor is also called: `Mod.Class(...)` is a function row)
 			}
 		}
 	if (enums && enums->k == J::Arr)

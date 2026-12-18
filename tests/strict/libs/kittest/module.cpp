@@ -48,6 +48,22 @@ extern "C" void YlangLoadModule(std::shared_ptr<Env> env, const std::vector<std:
 		++live;
 		return bp->make(b);
 	});
+	// (added to the kit's own test library: lists of library objects, both ways)
+	m.fn("Ramps", {{"n", "int"}}, "list[Buffer]", "Buffers of 1, 2, ... n samples.", [bp](Args &a) {
+		std::vector<Value> out;
+		for (long long i = 1; i <= a.i(0); i++) {
+			auto *b = new Buf;
+			for (long long j = 0; j < i; j++) b->data.push_back((double)j);
+			++live;
+			out.push_back(bp->make(b));
+		}
+		return Value::List(out);
+	});
+	m.fn("TotalSize", {{"bs", "list[Buffer]"}}, "int", "Total number of samples.", [bp](Args &a) {
+		long long n = 0;
+		for (const auto &e : static_cast<ListObject *>(a.v(0).ref.get())->elements) n += (long long)bp->handleOf(e, a.line, a.col) ? static_cast<Buf *>(bp->handleOf(e, a.line, a.col))->data.size() : 0;
+		return Value::Int(n);
+	});
 	Caller call = m.caller();
 	m.fn("Apply", {{"f", "function"}, {"x", "any"}, {"times?", "int"}}, "any", "f applied to x, times times (default 1).", [call](Args &a) {
 		Value v = a.v(1);

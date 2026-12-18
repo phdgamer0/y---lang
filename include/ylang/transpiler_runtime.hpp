@@ -1,6 +1,6 @@
 #pragma once
 #ifdef _MSC_VER
-#include "ylang/msvc_compat.hpp" // the GCC builtins used below; libraries do not get the /FI of y---lang's own targets
+#include "msvc_compat.hpp" // the GCC builtins used below; libraries do not get the /FI of y---lang's own targets (found next to this header, whatever -I the library uses)
 #endif
 
 #include "ylang/int128.hpp"

@@ -5,7 +5,7 @@
 #include <intrin.h>
 #include <type_traits>
 #include <iso646.h> // `and`, `or`, `not` are keywords only with /permissive-
-#include "ylang/int128.hpp"
+#include "int128.hpp"
 #define __attribute__(x)
 #include <string.h>
 #define __builtin_strcmp strcmp

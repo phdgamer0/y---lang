@@ -14,6 +14,12 @@ define function scope() -> None: {
 
 define function show(const b: KitTest.Buffer) -> None: { println("size", b.size()) }
 
+define function lists(const bs: list[KitTest.Buffer], const ext: list[KitTest.Buffer]) -> None: {
+   println(length(bs), KitTest.TotalSize(bs), bs[1].size())
+   for x in bs do: { println(x.size(), x.get(0)) }
+   println(KitTest.TotalSize(ext), KitTest.TotalSize([bs[0], ext[1]]), KitTest.Live())
+}
+
 define function main() -> None: {
    println(KitTest.Apply(twice, 5), KitTest.Fold(add, [1, 2, 3, 4], 100))
    try: { KitTest.Apply(boom, 1) } catch ValueError as e do: { println("caught:", e.message) }
@@ -37,4 +43,5 @@ define function main() -> None: {
    println(KitTest.Combine(8), KitTest.Combine(0, KitTest.Opt.A, KitTest.Opt.C), KitTest.Combine(0, [KitTest.Opt.B, KitTest.Opt.C]))
    let const s: KitTest.Shade = KitTest.Shade.DARK
    println(s, KitTest.Shade.values())
+   lists(KitTest.Ramps(3), [KitTest.Buffer(2), KitTest.Buffer(4)])
 }
