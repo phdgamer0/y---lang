@@ -1,0 +1,25 @@
+#mode=strict
+define function bump(l: list[int]) -> None: { l.append(99) }
+define function main() -> None: {
+   let x : list[int] = [1]
+   let y : dict[str, list[int]] = {"a": x, "b": x}
+   let z : dict[str, list[int]] = $y
+   z["a"].append(2)
+   println(z)
+   println(y)
+   x.append(7)
+   println(x, y)
+   y["b"].append(8)
+   println(x, y)
+   let s : list[str] = ["p"]
+   let w : dict[int, list[str]] = {1: s}
+   s.append("q")
+   println(w, s)
+   x = [5]
+   println(x, y)
+   let n : list[int] = [3]
+   let m : dict[str, list[int]] = {"k": n, "j": [4]}
+   n.append(1)
+   bump(n)
+   println(m, n)
+}

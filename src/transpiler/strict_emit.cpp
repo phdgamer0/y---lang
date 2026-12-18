@@ -848,6 +848,8 @@ public:
 			if (e->type == ExprType::COMPREHENSION && e->sty && kindOf(e->sty) == K::G) mark(static_cast<CompExpr *>(e)->expression);
 			if (e->type == ExprType::LIST && e->sty && kindOf(e->sty) == K::G)
 				for (auto *el : static_cast<ListExpr *>(e)->elements) mark(el);
+			if (e->type == ExprType::DICT && e->sty && kindOf(e->sty) == K::D && dictCell(e->sty->args[1]) && e->sty->args[1]->k == TK::List) // 8H: a list variable that is a value of a dict literal is the dict's very list
+				for (auto &kv : static_cast<DictExpr *>(e)->items) mark(kv.second);
 			if (e->type == ExprType::CALL && e->res && e->res->decl) { // LT8B: a list variable passed to a variadic parameter of a union type is shared by the tuple
 				auto &ps = e->res->decl->params;
 				auto &as = static_cast<CallExpr *>(e)->args;
@@ -6840,8 +6842,12 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			if ((k.big && !safeInt(kv.first)) || (v.big && !safeInt(kv.second))) unsup("dict literal with an int expression that can overflow (the VM words the error as a dict type mismatch)", e->line, e->col);
 			std::string tk = r + "k" + std::to_string(n), tv = r + "v" + std::to_string(n);
 			if (dictCell(e->sty->args[1])) {
+				if (kv.second->type == ExprType::VAR && e->sty->args[1]->k == TK::List) { // 8H: the variable's own cell (it is boxed: computeBoxed)
+					s += " " + cppT(e->sty->args[0]) + " " + tk + " = " + conv(k, kk, sk, kv.first->line, kv.first->col, e->sty->args[0]) + "; ys::Cp<" + cppT(e->sty->args[1]) + "> " + tv + " = " + handle(kv.second, e->sty->args[1]) + ";";
+				} else {
 				if (!(kv.second->type == ExprType::LIST || kv.second->type == ExprType::DICT || kv.second->type == ExprType::COMPREHENSION)) unsup("dict literal whose list or dict value is not a fresh list or dict (the VM shares it)", e->line, e->col);
 				s += " " + cppT(e->sty->args[0]) + " " + tk + " = " + conv(k, kk, sk, kv.first->line, kv.first->col, e->sty->args[0]) + "; ys::Cp<" + cppT(e->sty->args[1]) + "> " + tv + " = ys::mkc<" + cppT(e->sty->args[1]) + ">(" + conv(v, vk, sk, kv.second->line, kv.second->col, e->sty->args[1]) + ");";
+				}
 			} else
 			s += " " + cppT(e->sty->args[0]) + " " + tk + " = " + conv(k, kk, sk, kv.first->line, kv.first->col, e->sty->args[0]) + "; " + cppT(e->sty->args[1]) + " " + tv + " = " + conv(v, vk, sk, kv.second->line, kv.second->col, e->sty->args[1]) + ";";
 			rev += " " + r + ".insert_or_assign(std::move(" + tk + "), std::move(" + tv + "));";

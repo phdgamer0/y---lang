@@ -36,7 +36,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch05/p4/b13 | a | open | parameter type int \| list[int] at 1:14 |
 | ch05/p4/c16 | a | DONE (long tail 8D) | reference loop over a list that the body changes in a way the generation counter cannot follow at 2:53 |
 | ch05/p4/d08 | a | DONE (long tail 8A) | reference argument that is not a variable at 3:100 |
-| ch05/p4/e02 | a | open | string method on a dict value (the VM changes the stored string in place; S15 n16) at 2:132 |
+| ch05/p4/e02 | a | done (8H) | string method on a dict value (the VM changes the stored string in place; S15 n16) at 2:132 |
 | ch05/p4/f03 | a | DONE (long tail 7) | reference of this type at 2:66 |
 | ch05/p4/g07 | a | done (8E) | swap of this variable at 2:75 |
 | ch05/p5/a31 | a | DONE (long tail 8D) | function returning a reference at 2:1 |
