@@ -2833,17 +2833,7 @@ public:
 			if ((d->mro.size() > 1 || !d->errRoot.empty()) && !simpleFamily(d)) bad("a derived class", dt->line, dt->col);
 			for (CInfo *ci : classOrder) if (ci != d && isAncestor(d, ci) && !simpleFamily(d)) bad("a class with a derived class", dt->line, dt->col);
 			if (!dt->params.empty()) bad("destructor with parameters", dt->line, dt->col);
-			// `self` only as the object of a field or a method call (a destructor that keeps `self` would bring the object back)
-			for (FuncStmt *f : d->methods) {
-				std::set<Expr *> okv;
-				visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) {
-					if (x->type == ExprType::GET) okv.insert(static_cast<GetExpr *>(x)->object);
-					else if (x->type == ExprType::METHOD_CALL) okv.insert(static_cast<MethodCallExpr *>(x)->object);
-				});
-				visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) {
-					if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == "self" && !okv.count(x)) bad("self used as a value", x->line, x->col);
-				});
-			}
+			// LT8K: a destructor that keeps `self` (`saved.append(self)`) brings the object back: op_dec runs the destructor before it deletes (ys_predtor) and keeps an object that is held again
 		}
 		// the fields of a holder: the ones that hold an object with a destructor go newest first (release_kids), the rest are cleared after them in no defined order (the VM's hash map)
 		for (CInfo *ci : classOrder) {
@@ -3130,7 +3120,7 @@ public:
 			if (hasDtor) {
 				FuncStmt *df = nullptr;
 				for (FuncStmt *f : ci.methods) if (f->name == "__destruct__") df = f;
-				st += "    ys::Obj *ys_dobj() override { return this; }\n";
+				st += "    ys::Obj *ys_dobj() override { return this; }\n    bool ys_predtor() override { ys_run_dtor(); return true; }\n";
 				st += "    void ys_run_dtor() override { if (ddead) return; ddead = true; try { static const std::vector<const char *> _all = {\"Error\"}; ys::TryReg _tr(&_all); " + fns[df].cpp + "(); } catch (ys::Error &_de) { ys::dtor_failed(" + quote(ci.name) + ", _de); } }\n";
 				st += "    void ys_dkids(std::vector<ys::op<ys::Obj>> &o) override;\n"; // out of line: the field classes are complete there
 				d += "void " + C + "::ys_dkids(std::vector<ys::op<ys::Obj>> &o) {\n" + dk + "}\n";

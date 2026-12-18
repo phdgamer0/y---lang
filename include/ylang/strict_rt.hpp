@@ -1521,6 +1521,7 @@ struct Obj {
 	virtual std::string ys_lstr() const { return ys_str(); } // the text inside a printed list
 	virtual op<Obj> ys_clone(Memo &) const { return nullptr; }
 	virtual bool ys_ideq(const Obj &) const { return true; }
+	virtual bool ys_predtor() { return false; } // LT8K: a class with __destruct__ runs it here, before the delete: a destructor that stores `self` keeps the object alive
 };
 // `class[T]` (LT8A): a class held as a value. One ClassId per user class (emitted next to the class); a value is a pointer to it, so `===` is pointer identity.
 struct ClassId { const char *name; bool (*isa)(const Obj *); };
@@ -1532,7 +1533,13 @@ inline bool cls_is(Cls c, const Obj *o) { return o && c->isa(o); } // `x is kind
 template <class T> inline bool cls_is(Cls c, const op<T> &o) { return cls_is(c, static_cast<const Obj *>(o.get())); }
 inline void op_inc(Obj *o) { ++o->rc; }
 // the count is parked high while the destructor runs: a handle made to `this` in there (a method called on self) cannot delete the object a second time
-inline void op_dec(Obj *o) { if (--o->rc == 0) { o->rc = 1ull << 62; delete o; } }
+inline void op_dec(Obj *o) {
+	if (--o->rc == 0) {
+		o->rc = 1ull << 62;
+		if (o->ys_predtor() && o->rc > (1ull << 62)) { o->rc -= 1ull << 62; return; } // the destructor made a new handle that is still held: the object lives on (its destructor does not run again)
+		delete o;
+	}
+}
 template <class T> inline unsigned long op<T>::use_count() const { return p_ ? static_cast<const Obj *>(p_)->rc : 0; }
 // ruling 2 (2026-12-14): the objects of a class with __destruct__ are registered in creation order. At `exit` and at the end of the program the survivors are
 // destroyed newest first, an object held in a field of another survivor right after its holder (the VM's runExitDestructors); the C++ destructor runs the
