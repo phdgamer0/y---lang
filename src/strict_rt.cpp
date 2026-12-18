@@ -13,6 +13,7 @@
 #include "ylang/objects.hpp"
 #include "ylang/vm.hpp"
 #include "ylang/fixed.hpp"
+#include "ylang/strict_types.hpp"
 #include <cerrno>
 #include <unordered_map>
 #include <algorithm>
@@ -107,6 +108,11 @@ void warn_obj(const op<ErrObj> &o, int line, int col) {
 	ythrow(wrap(e));
 }
 [[noreturn]] void rethrow(const Error &e) { ythrow(e); }
+[[noreturn]] void import_syntax_error(const char *file, const char *source, int line, int col) {
+	registerModuleSource(file, source);
+	try { vmParseModuleOrThrow(file, source); } catch (LangError &e) { if (e.file.empty()) e.file = file; ythrow(wrap(e)); }
+	raise("InternalError", std::string("the module ") + file + " parses", line, col);
+}
 [[noreturn]] void throw_val(const Error &e, int line, int col) {
 	LangError &m = const_cast<LangError &>(le(e));
 	if (m.line == 0) { m.line = line; m.col = col; }

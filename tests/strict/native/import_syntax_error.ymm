@@ -1,0 +1,6 @@
+#mode=strict
+import "bad_modules/bad1.ymm"
+
+define function main() -> None: {
+   println(bad1.half(4))
+}

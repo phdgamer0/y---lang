@@ -602,6 +602,7 @@ TypeP StrictTc::pathNarrowed(GetExpr *g, TypeP declared) {
 
 // ------------------------------------------------------------------ imports and modules
 static std::map<std::string, StrictModuleSource> gModuleSources;
+static std::map<std::string, StrictBadModule> gBadModules;
 static std::map<std::string, std::shared_ptr<StrictModule>> gModulesByFile;
 std::shared_ptr<StrictModule> StrictTc::loadModule(const std::string &path, ImportStmt *at) {
 	auto it = modules.find(path);
@@ -625,6 +626,7 @@ std::shared_ptr<StrictModule> StrictTc::loadModule(const std::string &path, Impo
 	ss << in.rdbuf();
 	PragmaInfo pragma = scanPragma(ss.str());
 	if (!pragma.strict) {
+		try { vmParseModuleOrThrow(path, ss.str()); } catch (LangError &) { gBadModules[path] = StrictBadModule{path, ss.str()}; } // the import raises a SyntaxError at run time (the native backend reproduces it)
 		dynImport = true; // S19 rule: a file that is not strict is imported untyped; the VM checks every use at run time, the native backend refuses the program
 		return modules[path] = nullptr;
 	}
@@ -676,6 +678,32 @@ std::shared_ptr<StrictModule> StrictTc::loadModule(const std::string &path, Impo
 		e.program = mod->program;
 	}
 	return mod;
+}
+// the VM's own parse of a module file (vm.cpp, the import opcode): the first lexer / pragma / syntax error is thrown, as the VM does at the import
+void vmParseModuleOrThrow(const std::string &file, const std::string &source) {
+	auto saveLex = lexErrors;
+	lexErrors.clear();
+	try {
+		PragmaInfo pragma = scanPragma(source);
+		std::string savedLexPath = lexSourcePath;
+		lexSourcePath = file;
+		auto tokens = tokenize(pragma.cleaned);
+		lexSourcePath = savedLexPath;
+		Parser parser(tokens);
+		parser.checkFallOff = !pragma.strict;
+		while (!parser.isAtEnd()) parser.parseStmtRecovering();
+		if (!pragma.errors.empty()) throw pragma.errors.front();
+		if (!lexErrors.empty()) { LangError first = lexErrors.front(); throw first; }
+		if (!parser.errors.empty()) throw parser.errors.front();
+	} catch (...) {
+		lexErrors = saveLex;
+		throw;
+	}
+	lexErrors = saveLex;
+}
+const StrictBadModule *strictBadModule(const std::string &path) {
+	auto it = gBadModules.find(path);
+	return it == gBadModules.end() ? nullptr : &it->second;
 }
 const StrictModuleSource *strictModuleSource(const std::string &path) {
 	auto it = gModuleSources.find(path);
