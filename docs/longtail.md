@@ -1140,3 +1140,29 @@ Every probe was run on the VM and on the native build (`#mode=strict`); "same" =
 * `ch10/ovl2` (member of an `object()` read without narrowing: needs a run-time field lookup by name and a type), `ch10/refl9` (`__super__` as a value and `D.__mro__` through several parents).
 * `ch10/dtor7` (the destructor stores `self`: the object lives on), `ch01/p7/b64` (a destructor on an Error subclass: the object is the caught error, held as `ys::Error`).
 * `ch10/logic6`, `text3`, `inh1`: a union with an object alternative (`ys::Un` holds scalars).
+
+## Long tail 8K (branch `strict/lt8k`, from `feature-transpiler`, 2026-12-18)
+
+Rows moved (`done (8K)`): `ch13/import_file`, `ch13/j1`, `ch10/text3`, `ch10/inh1`, `ch10/logic6`, `ch10/dtor7`, `ch01/p7/b64`. Native 2,393 -> 2,400 of 2,452 (manifest refresh, problems 0).
+
+### VM: the names of a module namespace are in definition order
+
+`import "f.ymm"` gives a dictionary built from the module's `Env::vars`, an `std::unordered_map`: `keys()`, `values()`, `items()`, printing and iteration listed the names in the hash order of the standard library (libstdc++, libc++ and MSVC differ). A module's `VarMap` now keeps a `shared_ptr<vector<string>>` of the names in the order they were first bound (set only for the globals of an imported file, so function calls pay nothing); the namespace dictionary is built from `orderedNames()`. For `geometry.ymm` (`import Math`, `SIDES`, `counter`, `area`, `circle_area`, `Point`) the list is now `["Math", "SIDES", "counter", "area", "circle_area", "Point"]` on every platform; before, `area, Point, circle_area` came out of the hash. The VM test suite and the strict examples did not print any other namespace dictionary (checks below).
+
+### Native
+
+* `ns.keys()` of an imported file: the names are known at compile time when the module has only `let`, `define` and plain `import Lib` at the top level (the grammar allows nothing else); the list is emitted in definition order. `typeof(ns)` is `dictionary` (it was `class`, the library-module answer). Test `ns_keys`.
+* Unions with object members (`ys::Un` now also carries `ys::op<C>` alternatives next to scalars; the member order is the checker's):
+  * a list of such a union (`list[Sq | Ci]`) is a list of shared cells holding the variant; printing a union value or such a list (`fmt_ux(op)`, `lstr_ue`), the display hooks keep their print site;
+  * `sort()` of that list: a stable sort whose comparison calls the left operand's own `__less__` (the right operand converted to the parameter class); only when every `__less__` of the union only reads (`readsOnly`: no assignment, no ++/--, nothing that can raise, calls only to like functions; for a method every method of that name in the program), because the order in which the VM's sort compares cannot then be seen (`inh1`);
+  * `if u:` on a union with objects: per alternative, an object by its `__to_bool__` (else true), a scalar by its value; `a and b` / `a or b` / `a & b` / `a | b` that yield an operand of an object and a scalar (`logic6`);
+  * `isClassUnion` also takes one class plus scalars (`F | int`); `===` / `!==` on such unions: same alternative and same object (identity) or the same scalar.
+  * Tests `union_obj_list`, `union_obj_dtor` (reassignment, sharing in two lists, `None`, destroy order at scope exit).
+* A destructor that stores `self` (`dtor7`): the object lives on and its destructor does not run again. `op_dec` now runs the destructor first (`Obj::ys_predtor`, overridden by the classes that have `__destruct__`) with the count parked high; if a handle made in there is still held when it returns the count is restored and the object is not deleted; the C++ destructor's own `ys_run_dtor` is then a no-op (`ddead`). Test `dtor_resurrect` (a list, a global, a union global, a function-local object).
+* A destructor on a class that inherits `Error` (`b64`, also a derived error class): the family check no longer excludes an error root, and `throw E(...)` may build the object in the statement (it goes into the thrown error). The destructor runs when the last handle of the caught error goes, as in the VM (end of the catch body; after a rethrow, at the outer handler). Test `dtor_error_class`.
+
+### Left, with reasons
+
+* `ch10/refl9`: `self.__super__.hi()` calls a method of the first parent of the **run-time** class with `self` = None (probed: `self.v` in it is `AttributeError ... of None`). In `B`, which has a subclass `D` with another first parent, the target depends on the run-time class (`D().hi()` recurses in the VM), so a static target is wrong; a per-class dispatch chain with a result kind common to all targets was not built. A class nobody derives from would be static (not needed by any row).
+* `ch10/ovl2`: `o.x` on an `object()` has no static type (the checker hands back an invalid type without a diagnostic; the VM looks the field up by name at run time and raises `Instance of 'W' has no attribute 's'` / `Cannot access private field`). The value would be an untyped run-time value flowing into `self.x * o.x`: needs boxed dynamic values through the whole expression typing. Not done.
+* `ch10/enum2`, `ch08/spreaddict`, `ch04/const_listcopy`, `ch05/ex/const_copy_inner`, `ch05/p6/b17`: as in 8I.

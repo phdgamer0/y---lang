@@ -2106,3 +2106,11 @@ Branch `strict/lt8i` from `feature-transpiler`; notes in `docs/longtail.md` ("Lo
 - Audit of every place where the VM shares a list but native copied: found and refused (wrong output before) a list field assigned a call result / conditional / `list[Class]` / `list[int8]` field / union field, and a list literal element or `append` of a call that returns a field. Found and fixed: `$obj` copies the fields in the VM's hash order (the emitter now reproduces it with the same `std::unordered_map`). Everything else probed matched (table in the long-tail notes).
 - Native now takes: `ns["name"]` and `ns.f` as a value on namespace imports, `sort()` on a list of scalar unions, single-inheritance destructor families (`dtor8`).
 - Strict examples: native 2,379 -> 2,386 (7 rows), see the final check lines in the long-tail notes. Left: native shared list fields (no row needs them), const inner cells, `spreaddict`, `enum2`, `ovl2`, `refl9`, `dtor7`, `b64`, unions with objects, module key lists.
+
+## Long tail 8K (D140)
+
+Branch `strict/lt8k` from `feature-transpiler`; notes in `docs/longtail.md` ("Long tail 8K"), rows in `docs/native-gap.md` (`done (8K)`).
+
+- VM: the names of an imported file's namespace (`keys()`, `values()`, `items()`, printing, iteration) are in definition order, not the `unordered_map` order (platform dependent). The only book output that changes is `ch13` `geometry.keys()`: `["Math", "SIDES", "counter", "area", "Point", "circle_area"]` becomes `["Math", "SIDES", "counter", "area", "circle_area", "Point"]` (BOOK.md and docs/book/s13_3.html).
+- Native: module `keys()`, `typeof(ns)`; unions with object members (lists of them, printing, `sort()`, truthiness, `and`/`or`, `===`); a destructor that stores `self` (the object lives on); a destructor on an `Error` subclass.
+- Strict examples: native 2,393 -> 2,400 of 2,452 (7 rows: `import_file`, `j1`, `text3`, `inh1`, `logic6`, `dtor7`, `b64`). Left, with reasons: `refl9` (the target of `self.__super__.hi()` depends on the run-time class), `ovl2` (a member of an `object()` has no static type).
