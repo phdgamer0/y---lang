@@ -34,7 +34,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch05/ex/nested_alias | a | done (8B) | variable type list[int \| list[int]] at 4:4 |
 | ch05/p11 | a | done (8H) | a list variable put in a tuple that the function also changes (the VM shares the list) at 14:38 |
 | ch05/p12 | a | done (8B) | __copy__ outside the matched shapes: an object with the hook passed to a parameter that is variadic, `@` or `$` at 22:6 |
-| ch05/p4/b13 | a | open | parameter type int \| list[int] at 1:14 |
+| ch05/p4/b13 | a | done (8J) | parameter type int \| list[int] at 1:14 |
 | ch05/p4/c16 | a | DONE (long tail 8D) | reference loop over a list that the body changes in a way the generation counter cannot follow at 2:53 |
 | ch05/p4/d08 | a | DONE (long tail 8A) | reference argument that is not a variable at 3:100 |
 | ch05/p4/e02 | a | done (8H) | string method on a dict value (the VM changes the stored string in place; S15 n16) at 2:132 |

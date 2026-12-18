@@ -3755,7 +3755,7 @@ public:
 		}
 		if (p.mode == CopyMode::REF) {
 			if (boxed) unsup("a reference parameter that is put in a list", line, col);
-			if (constRefP.count(&p)) return "const " + t + " &v_" + p.name;
+			if (constRefP.count(&p) || (p.isConst && k == K::U)) return "const " + t + " &v_" + p.name; // 8J: `@const x: int | list[int]`: the call binds a converted copy
 			return t + " &v_" + p.name;
 		}
 		if (capBoxParam(p)) return t + " pi_" + p.name; // moved into a heap box at the top of the function (a closure holds it by reference)
@@ -9789,6 +9789,16 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 			}
 			if (dyn) continue;
 			Expr *x = bound[i];
+			if (p.mode == CopyMode::REF && p.isConst && ar.want == K::U && !bigT(p.sty) && fi.leaf && !fi.cls && !capBoxParam(p)) { // 8J: a const reference to a union: a leaf callee only reads it, so a converted copy is the same
+				Expr *xx = x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF ? static_cast<OwnershipExpr *>(x)->expr : x;
+				Em v = ex(xx);
+				if (v.big) unsup("bigint argument to a union parameter", line, col);
+				std::string t = tmp();
+				ar.refDecl = cppT(p.sty) + " " + t + " = " + conv(v, K::U, ar.sk, line, col, p.sty) + "; ";
+				ar.ref = true;
+				ar.refName = t;
+				continue;
+			}
 			if (p.mode == CopyMode::REF) {
 				// a plain (or `$`) argument of a METHOD call to an `@` parameter is a copy in the VM: the caller keeps its value (S15 n17); not matched
 				// (a plain function call binds a reference by itself when the callee declared `@`; a method call does not)
