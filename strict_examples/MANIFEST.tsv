@@ -1729,7 +1729,7 @@ book/ch06/a04_list_quirk.ymm	failed	no	checker: error[S0028 overload-resolution]
 book/ch06/a05_pair.ymm	failed	no	checker: error[S0027 no-signature]: the built-in 'dict' has no strict signature yet
 book/ch06/a06_equality.ymm	strict	yes	
 book/ch06/a07_membership.ymm	strict	yes	
-book/ch06/a08_tuple_in.ymm	strict	no	method on this type at 5:13
+book/ch06/a08_tuple_in.ymm	strict	yes	
 book/ch06/a09_length.ymm	strict	yes	
 book/ch06/b01_index.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of list[int].get() takes (int, str) on a list[int] (the original catches an error and prints it)
 book/ch06/b02_assign.ymm	strict	yes	
@@ -1766,9 +1766,9 @@ book/ch06/c01_tuple_basics.ymm	dynamic-by-purpose	no	the program indexes with th
 book/ch06/c02_tuple_const.ymm	dynamic-by-purpose	no	the program uses a member that does not exist: a tuple[int, list[int]] has no method 'append' (the original catches an error and prints it)
 book/ch06/c02b_tuple_plus.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign the result of '+=': found tuple[int, int, int], expected tuple[int, int] (the original catches an error and prints it)
 book/ch06/c02c_tuple_copy.ymm	strict	yes	
-book/ch06/c03_tuple_rebuild.ymm	strict	no	variable type tuple[int, ...] at 5:4
-book/ch06/c04_tuple_methods.ymm	strict	no	method on this type at 3:13
-book/ch06/c04b_tuple_extended.ymm	strict	no	method on this type at 3:13
+book/ch06/c03_tuple_rebuild.ymm	strict	yes	
+book/ch06/c04_tuple_methods.ymm	strict	yes	
+book/ch06/c04b_tuple_extended.ymm	strict	no	library result of type dict[int, list[int]] at 7:13
 book/ch06/c04c_tuple_order.ymm	strict	yes	
 book/ch06/c05_tuple_keys.ymm	strict	no	variable type dict[tuple[int, int], str] at 3:4
 book/ch06/c06_mistake_one_tuple.ymm	strict	yes	
@@ -1782,7 +1782,7 @@ book/ch06/d05_set_plus.ymm	dynamic-by-purpose	no	the program uses an operator on
 book/ch06/d05b_set_order.ymm	strict	yes	
 book/ch06/d05c_set_bulk.ymm	failed	no	checker: error[S0020 no-such-member]: a set[int] has no method 'partition'
 book/ch06/d06_set_join.ymm	strict	yes	
-book/ch06/d07_set_uses.ymm	strict	no	library result of type set[int] at 4:32
+book/ch06/d07_set_uses.ymm	strict	no	set literal of type set[int] at 10:26
 book/ch06/d08_mistake_empty_set.ymm	dynamic-by-purpose	no	the program uses a member that does not exist: a dict[int, int] has no method 'add' (the original ends with E0015 AttributeError)
 book/ch06/d09_mistake_list_arg.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of set[int].intersection() takes (list[int]) on a set[int] (the original ends with E0017 TypeError)
 book/ch06/e01_dict_basics.ymm	strict	yes	
@@ -2214,7 +2214,7 @@ book/ch07/p7/j.ymm	dynamic-by-purpose	no	deliberate error test: the original fai
 book/ch07/p7/k01.ymm	strict	yes	
 book/ch07/p7/k02.ymm	strict	yes	
 book/ch07/p7/k03.ymm	strict	yes	
-book/ch07/p7/k04.ymm	strict	no	variable type dict[str, R] at 9:35
+book/ch07/p7/k04.ymm	strict	no	for with a reference variable at 10:2
 book/ch07/p7/k05.ymm	dynamic-by-purpose	no	variable/field changes type
 book/ch07/p7/k06.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete x' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
 book/ch07/p7/k07.ymm	strict	yes	
@@ -2528,7 +2528,7 @@ book/ch09/ex32.ymm	strict	yes
 book/ch09/ex33.ymm	strict	no	field of this type at 7:18
 book/ch09/ex34.ymm	strict	yes	
 book/ch09/ex35.ymm	dynamic-by-purpose	no	the program writes a const: cannot assign to 'c': it is const (ConstError at run time) (the original catches an error and prints it)
-book/ch09/ex36.ymm	strict	no	variable type dict[str, Item] at 20:4
+book/ch09/ex36.ymm	strict	yes	
 book/ch09/ex37.ymm	failed	no	checker: error[S0020 no-such-member]: class 'Animal' has no method 'fetch'
 book/ch09/ex38.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: cannot call the constructor of 'Mid': '__construct__' is missing the argument 'a' (the original catches an error and prints it)
 book/ch09/ex39.ymm	strict	no	override of area with another result type at 13:7
@@ -2583,7 +2583,7 @@ book/ch10/bound1.ymm	failed	no	checker: error[S0027 no-signature]: the reflectio
 book/ch10/bound2.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: a call through a function value takes plain positional arguments (the original catches an error and prints it)
 book/ch10/call1.ymm	strict	yes	
 book/ch10/clone1.ymm	strict	no	`is` on this type at 39:27
-book/ch10/clone2.ymm	strict	no	variable type dict[str, Conn] at 24:4
+book/ch10/clone2.ymm	strict	yes	
 book/ch10/cmp1.ymm	strict	yes	
 book/ch10/cmp2.ymm	strict	no	comparison derived from another method (__less__) at 13:14
 book/ch10/cmp3.ymm	strict	no	comparison of these types at 13:14
@@ -2620,7 +2620,7 @@ book/ch10/del2.ymm	strict	no	field of type dict[str, int] at 4:52
 book/ch10/disp3.ymm	strict	yes	
 book/ch10/disp4.ymm	strict	no	__display__ / __to_string__ that does not return a string at 4:7
 book/ch10/display1.ymm	strict	yes	
-book/ch10/display2.ymm	strict	no	variable type dict[str, Point] at 22:4
+book/ch10/display2.ymm	strict	yes	
 book/ch10/dt_a.ymm	strict	yes	
 book/ch10/dtor1.ymm	strict	yes	
 book/ch10/dtor2.ymm	strict	yes	
@@ -3243,7 +3243,7 @@ book/ch13/blind_var.ymm	strict	yes
 book/ch13/builtins_errors.ymm	failed	no	checker: error[S0028 overload-resolution]: no signature of 'sorted' takes (int)
 book/ch13/builtins_new.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
 book/ch13/builtins_pass4.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of 'max' takes (int, str) (the original catches an error and prints it)
-book/ch13/c1.ymm	strict	no	library result of type tuple[int, ...] at 11:25
+book/ch13/c1.ymm	strict	yes	
 book/ch13/c2.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
 book/ch13/c3.ymm	strict	yes	
 book/ch13/ca.ymm	strict	yes	
@@ -3428,7 +3428,7 @@ book/ch13/random_deck.ymm	strict	yes
 book/ch13/random_dice.ymm	strict	yes	
 book/ch13/random_errors.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
 book/ch13/random_range.ymm	skip	no	output is random (the original differs between runs; it passed one comparison by chance)
-book/ch13/random_tour.ymm	strict	no	library result of type tuple[int, ...] at 10:25
+book/ch13/random_tour.ymm	strict	yes	
 book/ch13/range_builder.ymm	strict	yes	
 book/ch13/range_limits.ymm	failed	no	checker: error[S0019 bad-call]: wrong number of arguments for 'range': got 0
 book/ch13/raylib_missing.ymm	library	no	the library 'Raylib' has no strict signatures yet
@@ -3583,13 +3583,13 @@ book/ch14/proj/main4.ymm	dynamic-by-purpose	no	the program uses a name that is n
 book/ch14/proj/main6.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'Session' is not defined (the original ends with E0013 NameError)
 book/ch14/proj/main7.ymm	dynamic-by-purpose	no	the original ends with NameError (`Time` is used without `import Time`, `tokenize` / `evaluate` are not imported): a deliberate missing-import demo
 book/ch14/proj/p0.ymm	strict	yes	
-book/ch14/proj/p1.ymm	strict	no	field of type <error> at 26:33
+book/ch14/proj/p1.ymm	strict	yes	
 book/ch14/proj/p2.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred [after a missing annotation the checker also reports it]
 book/ch14/proj/p3.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred [after a missing annotation the checker also reports it]
 book/ch14/proj/p4.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
 book/ch14/proj/p5.ymm	failed	no	checker: error[S0018 unknown-name]: 'evaluate' is not defined
 book/ch14/proj/stage1.ymm	strict	no	argument of this type for a library call at 68:33
-book/ch14/proj/stage2.ymm	strict	no	field of type <error> at 27:33
+book/ch14/proj/stage2.ymm	strict	yes	
 book/ch14/proj/stage3.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot initialise field 'vars': found dict[str, int], expected dict[int, int]
 book/ch14/proj/stage4.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred [after a missing annotation the checker also reports it]
 book/ch14/proj/stage6.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred [after a missing annotation the checker also reports it]
@@ -3605,13 +3605,13 @@ book/ch14/proj_old/main4.ymm	dynamic-by-purpose	no	the program uses a name that 
 book/ch14/proj_old/main6.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'Session' is not defined (the original ends with E0013 NameError)
 book/ch14/proj_old/main7.ymm	dynamic-by-purpose	no	the original ends with NameError (`Time` is used without `import Time`, `tokenize` / `evaluate` are not imported): a deliberate missing-import demo
 book/ch14/proj_old/p0.ymm	strict	yes	
-book/ch14/proj_old/p1.ymm	strict	no	field of type <error> at 26:33
+book/ch14/proj_old/p1.ymm	strict	yes	
 book/ch14/proj_old/p2.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred [after a missing annotation the checker also reports it]
 book/ch14/proj_old/p3.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred [after a missing annotation the checker also reports it]
 book/ch14/proj_old/p4.ymm	failed	no	checker: error[S0023 cannot-infer-type]: the key and value types of `{}` cannot be inferred
 book/ch14/proj_old/p5.ymm	failed	no	checker: error[S0018 unknown-name]: 'evaluate' is not defined
 book/ch14/proj_old/stage1.ymm	strict	yes	
-book/ch14/proj_old/stage2.ymm	strict	no	field of type <error> at 27:33
+book/ch14/proj_old/stage2.ymm	strict	yes	
 book/ch14/proj_old/stage3.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot initialise field 'vars': found dict[str, int], expected dict[int, int]
 book/ch14/proj_old/stage4.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot put this in a list[Fraction | str]: found None, expected Fraction | str
 book/ch14/proj_old/stage6.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred [after a missing annotation the checker also reports it]
@@ -3812,10 +3812,10 @@ example programs/caesar_cipher.ymm	strict	yes
 example programs/classes_basics_access.ymm	dynamic-by-purpose	no	the program touches a private member: 'pin' is private in class 'Account' (the original catches an error and prints it)
 example programs/classes_inheritance_super.ymm	dynamic-by-purpose	no	deliberate TypeError by calling report("not a shape") on a typed parameter; also reads __parents__ (no static type)
 example programs/classes_static_fields.ymm	dynamic-by-purpose	no	the program writes a const: cannot assign to 'Ticket.PREFIX': it is const (ConstError at run time) (the original catches an error and prints it)
-example programs/comprehensions.ymm	strict	no	dict method sorted_keys at 28:19
+example programs/comprehensions.ymm	strict	yes	
 example programs/control_flow_loops.ymm	strict	yes	
 example programs/destructors_lifetime.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete r' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
-example programs/dictionaries.ymm	strict	no	dict method sorted_keys at 20:24
+example programs/dictionaries.ymm	strict	no	dict method merge on a dict of unions at 30:12
 example programs/digital_clock.ymm	library	no	the library 'Raylib' has no strict signatures yet
 example programs/enums.ymm	dynamic-by-purpose	no	the program writes a const: cannot assign to 'Color.RED': it is const (ConstError at run time) (the original catches an error and prints it)
 example programs/errors_custom_classes.ymm	strict	yes	
@@ -3864,7 +3864,7 @@ example programs/string_methods_edit.ymm	strict	yes
 example programs/string_methods_query.ymm	strict	yes	
 example programs/switch_and_skip.ymm	strict	yes	
 example programs/text_table_formatter.ymm	failed	no	checker: error[S0022 operator-type]: '+' does not work on list[list[str]] and list[list[int | float | str]]
-example programs/time_module.ymm	strict	no	dict method sorted_keys at 34:48
+example programs/time_module.ymm	strict	yes	
 example programs/tuples_and_sets.ymm	strict	no	variable type dict[tuple[int, int], str] at 18:4
 example programs/variables_locks_const.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to 'x': found str, expected int (the original catches an error and prints it)
 example programs/word_frequency.ymm	strict	yes	
