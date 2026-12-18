@@ -1,0 +1,9 @@
+#mode=strict
+~ a function defined with the name of a library function that the file imported: the VM raises the type-lock error at the definition
+import Sqrt from Math
+
+define function Sqrt(_x: int) -> int: { return 0 }
+
+define function main() -> None: {
+   println(Sqrt(4))
+}
