@@ -2616,7 +2616,9 @@ public:
 			}
 			fi.leaf = !hasCalls(f);
 			if (fi.ret == K::X || fi.ret == K::TO || objKeyed(f->retSty)) unsup("function result type " + (f->retSty ? f->retSty->str() : std::string("?")), f->line, f->col);
-			if (fi.ret == K::D) unsup("function returning a dict (the VM folds a call with constant arguments at compile time and the folded dict comes back with its keys re-inserted: another order)", f->line, f->col);
+			bool tinyDicts = fi.ret == K::D; // 8L: every `return` gives a dict literal of at most one entry: re-inserting its keys cannot change the order
+			if (tinyDicts) visitStmts(f->body, [&](Stmt *st) { if (st->type == StmtType::RETURN) { Expr *v = static_cast<ReturnStmt *>(st)->value; if (!v || v->type != ExprType::DICT || static_cast<DictExpr *>(v)->items.size() > 1) tinyDicts = false; } }, [](Expr *) {});
+			if (fi.ret == K::D && !tinyDicts) unsup("function returning a dict (the VM folds a call with constant arguments at compile time and the folded dict comes back with its keys re-inserted: another order)", f->line, f->col);
 			prepFn(fi);
 			fns[f] = fi;
 		}

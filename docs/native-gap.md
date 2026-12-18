@@ -86,7 +86,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch08/both | a | done (8B) | parameter type int \| str \| list[int] at 1:14 |
 | ch08/cachelist | a | done (8B) | cached function with a parameter of type list[int] at 4:1 |
 | ch08/cachetypes | a | done (8B) | cached function with a parameter of type int \| float \| bool \| str at 3:1 |
-| ch08/counterdict | a | open | function returning a dict (the VM folds a call with constant arguments at compile time and the folded dict comes back with its keys re-inserted: another order) at 2:1 |
+| ch08/counterdict | a | done (8L) | a function whose every return is a dict literal of at most one entry (re-inserting keys cannot reorder one) |
 | ch08/fibcached | a | done (8B) | function result type int \| bigint at 2:1 |
 | ch08/logging | a | done (8B) | variadic parameter of type int \| str at 1:14 |
 | ch08/nested_scope | c | DONE (long tail 8C) | S0018 unknown-name: a nested function no longer leaks into the global scope; the row left the strict set (dynamic-by-purpose) |
