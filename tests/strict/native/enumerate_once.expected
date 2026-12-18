@@ -1,0 +1,38 @@
+warning[W0044 never-changed]: 'p' is never changed
+ --> enumerate_once.Y:3:8
+  |
+3 |    for p in enumerate(words) do: { println(p[0], p[1]) }
+  |        ^ only read
+  = help: write `for const p in ...`
+  = suggestion: make it const: `for const`
+3 ~    for const p in enumerate(words) do: { println(p[0], p[1]) }
+
+warning[W0044 never-changed]: 'p' is never changed
+ --> enumerate_once.Y:4:8
+  |
+4 |    for p in words.enumerate(1) do: { println(p) }
+  |        ^ only read
+  = help: write `for const p in ...`
+  = suggestion: make it const: `for const`
+4 ~    for const p in words.enumerate(1) do: { println(p) }
+
+warning[W0044 never-changed]: 'p' is never changed
+ --> enumerate_once.Y:5:8
+  |
+5 |    for p in zip(words, [10, 20]) do: { println(p) }
+  |        ^ only read
+  = help: write `for const p in ...`
+  = suggestion: make it const: `for const`
+5 ~    for const p in zip(words, [10, 20]) do: { println(p) }
+
+warning: enumerate_once.Y (3 warnings)
+0 a
+1 bb
+2 ccc
+(1, "a")
+(2, "bb")
+(3, "ccc")
+("a", 10)
+("bb", 20)
+Program finished successfully in X seconds with code 0
+rc=0

@@ -5635,6 +5635,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 	std::set<Expr *> mixedVec;
 	TypeP vecTarget = nullptr;
 	Expr *printArg = nullptr;
+	std::set<Expr *> forColls; // the collection expressions of the for loops met so far
 	bool isMixed(Expr *x) {
 		if (!x) return false;
 		if (x->type == ExprType::OWNERSHIP) return isMixed(static_cast<OwnershipExpr *>(x)->expr);
@@ -7800,6 +7801,14 @@ void Emitter::vecLoop(ForEachStmt *f, std::string &out, int d) {
 }
 
 void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
+	{ // a loop body that only reads and prints cannot change the element strings a temporary list shares with its source
+		bool calls = false;
+		visitStmts(f->body, [&](Stmt *st) { if (st->type == StmtType::ASSIGN || st->type == StmtType::DELETE || st->type == StmtType::MULTI_ASSIGN) calls = true; }, [&](Expr *x) {
+			if (x->type == ExprType::CALL) { auto *c = static_cast<CallExpr *>(x); if (c->callee || !(c->name == "println" || c->name == "print" || c->name == "length" || c->name == "string" || c->name == "abs")) calls = true; }
+			else if (x->type == ExprType::METHOD_CALL || x->type == ExprType::OWNERSHIP || x->type == ExprType::INC_DEC) calls = true;
+		});
+		if (!calls) for (Expr *fc : f->collections) forColls.insert(fc);
+	}
 	std::string I = ind(d);
 	if (f->collections.size() == 1 && f->loopVars.size() == 1 && f->collections[0]->sty && f->collections[0]->sty->k == TK::Vector) { vecLoop(f, out, d); return; }
 	// `for @v in xs`: matched only for ONE local list of int / float / bool that the body never mentions (so it cannot change size or be reassigned), the variable
@@ -8034,7 +8043,9 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 					continue;
 				}
 			}
+
 			Em c = ex(col);
+
 			bool plainVar = col->type == ExprType::VAR;
 			if (plainVar && reassigns(f->body, static_cast<VarExpr *>(col)->name)) unsup("loop over a list the body reassigns", f->line, f->col);
 			if (c.k == K::O) { if (!travIter(col, f->line, f->col, I + "    ", out, c)) unsup("for over several collections of this type", f->line, f->col); plainVar = false; }
@@ -8160,7 +8171,9 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 		out += I + "    }\n" + I + "}\n";
 		return;
 	}
+
 	Em c = ex(col);
+
 	if (c.k == K::RG && c.ty && c.ty->k == TK::Tuple && c.ty->flex && !refLoop) c = fromV("ys::call_func(\"list\", {" + c.c + "}, " + loc(col) + ")", tList(c.ty->args[0]), f->line, f->col); // a tuple never changes: the loop runs over its list
 	std::string ii = tmp(), cc = tmp();
 	std::string cellKeep;
@@ -9996,11 +10009,12 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		if (mn == "sorted" && m->args.empty() && ek == K::S) return Em{"ys::list_sorted_str(" + recv.c + ")", K::G, false, recv.ty};
 		if (mn == "copy" && m->args.empty()) return Em{"std::vector<" + std::string("ys::Cp<") + cppT(et) + ">>(" + recv.c + ")", K::G, false, recv.ty};
 		if (mn == "reversed" && m->args.empty() && !mutating) return Em{"ys::list_reversed(" + recv.c + ")", K::G, false, recv.ty};
-		if (mutating && ek != K::T && ek != K::NM && !bigT(et) && !(ek == K::S && mn == "sort")) unsup("list method " + mn + " on a list of lists or strings (the VM keeps the element objects)", m->line, m->col);
+		const bool onceUse = m == printArg || forColls.count(m) > 0; // a temporary list read once (printed, looped over): nothing can see the shared element strings later
+		if (mutating && ek != K::T && ek != K::NM && !bigT(et) && !(ek == K::S && mn == "sort" && (lvalue || onceUse)) && !(onceUse && !lvalue)) unsup("list method " + mn + " on a list of lists or strings (the VM keeps the element objects)", m->line, m->col);
 		std::string tpre; // an in-place method on a temporary (`d.keys().sort()`): it edits a local copy, the result is read back from the VM's list
 		if (mutating && !lvalue) { std::string t = tmp(); tpre = "auto " + t + " = " + recv.c + "; "; recv.c = t; }
 		bool freshRows = mn == "transpose" && m->args.empty() && (isList(ek) || (ek == K::G && et->args.size() == 1 && bigT(et->args[0]))); // new rows of immutable elements
-		if (kindOf(m->sty) == K::G && !freshRows && !((disc || !tpre.empty()) && ek == K::S && mn == "sort") && !((ek == K::T || ek == K::NM || bigT(et)) && m->sty->args.size() == 1 && (bigT(et) ? bigT(m->sty->args[0]) : kindOf(m->sty->args[0]) == ek))) unsup("list method " + mn + " returning a list of lists or strings (element sharing not probed)", m->line, m->col);
+		if (kindOf(m->sty) == K::G && !freshRows && !((disc || onceUse) && ek == K::S && mn == "sort") && !onceUse && !((ek == K::T || ek == K::NM || bigT(et)) && m->sty->args.size() == 1 && (bigT(et) ? bigT(m->sty->args[0]) : kindOf(m->sty->args[0]) == ek))) unsup("list method " + mn + " returning a list of lists or strings (element sharing not probed)", m->line, m->col);
 		std::string list;
 		for (size_t i = 0; i < m->args.size(); i++) list += (i ? ", " : "") + vOf(ex(m->args[i]), m->line, m->col);
 		std::string call = "ys::mcall(" + (mutating ? recv.c : "ys::cv(" + recv.c + ")") + ", " + quote(m->method) + ", {" + list + "}, " + where + ")";
