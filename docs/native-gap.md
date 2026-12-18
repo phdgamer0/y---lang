@@ -166,7 +166,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch13/vd | a | open | in-place vector method whose result is used at 7:24 |
 | ch14/prec4 | a | DONE (long tail 7) | compound assignment operator at 14:8 |
 | ch14/proj/stage1 | a | open | argument of this type for a library call at 68:33 |
-| ch15/bugs/top_level_ref_index | a | open | reference expression at the top level at 5:1 |
+| ch15/bugs/top_level_ref_index | a | DONE (long tail 8D) | reference expression at the top level at 5:1 |
 | ch15/deflt | a | DONE (long tail 7) | a default return value that is not a literal of the result type at 1:14 |
 | ch15/p4/d/d01 | a | open | variable type dict[str, int \| list[int]] at 3:5 |
 | ch15/p4/d/e16 | a | open | list method sort on a list of lists or strings (the VM keeps the element objects) at 4:7 |

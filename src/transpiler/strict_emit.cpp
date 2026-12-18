@@ -4617,6 +4617,24 @@ public:
 			globals += "static " + cppK(gk, gv->ty) + " &" + vi.cpp + " = " + gv->cpp + ";\n";
 			return;
 		}
+		if (global && o->expr->type == ExprType::INDEX) { // 8D: `let e = @xs[i]` at the top level of a global list no code resizes: e is a pointer to the element, bound when the line runs
+			auto *ix = static_cast<IndexExpr *>(o->expr);
+			VarInfo *gv = ix->base->type == ExprType::VAR ? find(static_cast<VarExpr *>(ix->base)->name) : nullptr;
+			K gk = kindOf(l->sty);
+			if (!gv || !gv->global || gv->dyn || gv->boxed || gv->eref || gv->isAlias || !(gv->k == K::LI || gv->k == K::LF) || bigT(gv->ty) || elemOf(gv->k) != gk || cppK(gk, l->sty) != cppK(elemOf(gv->k), nullptr) || (l->sty && l->sty->k == TK::Union)
+				|| ix->index->type == ExprType::RANGE || ix->index->type == ExprType::SLICE || constNames.count(static_cast<VarExpr *>(ix->base)->name) || constNames.count(l->name) || !globalListFrozen(static_cast<VarExpr *>(ix->base)->name))
+				unsup("reference expression at the top level", l->line, l->col);
+			Em idx = ex(ix->index);
+			if (idx.k != K::I || idx.big) unsup("reference index of this type", l->line, l->col);
+			redeclNames.insert(l->name);
+			VarInfo &vi = declare(l->name, gk, l->spec == nullptr, l->line, l->col, nullptr);
+			std::string ptr = vi.cpp + "_p";
+			vi.isAlias = true; vi.aliasOk = false; vi.viaRef = l->spec == nullptr; vi.locked = vi.viaRef; vi.boxed = false;
+			globals += std::string("static ") + cppOf(gk) + " *" + ptr + ";\n";
+			vi.cpp = "(*" + ptr + ")";
+			out += "    " + ptr + " = &ys::at(" + gv->cpp + ", " + idx.c + ", " + loc(ix) + ");\n";
+			return;
+		}
 		if (global || !cur || !cur->f) unsup("reference expression at the top level", l->line, l->col);
 		if (o->expr->type == ExprType::INDEX) { elemAlias(l, o, out); return; }
 		if (o->expr->type == ExprType::GET) { fieldAlias(l, static_cast<GetExpr *>(o->expr), out); return; }
