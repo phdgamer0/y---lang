@@ -126,7 +126,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch10/disp4 | a | done (8B) | __display__ / __to_string__ that does not return a string at 4:7 |
 | ch10/dtor7 | a | done (8K) | __destruct__ outside the matched shapes: self used as a value at 7:23 |
 | ch10/dtor8 | a | done (8I) | __destruct__ outside the matched shapes: a class with a derived class at 5:7 |
-| ch10/enum2 | a | open | enum member value at 17:7 |
+| ch10/enum2 | a | done (8L) | float / mixed enum: items() and values() on the class go through the VM list (V); members of such an enum stay refused |
 | ch10/enum7 | a | done (8E) | enum with a private or protected member (the VM hides it from names() / count() and refuses access) at 2:1 |
 | ch10/enum8 | a | done (8E) | enum member __mro__ at 20:17 |
 | ch10/inc4 | a | done (8G) | __copy__ outside the matched shapes: an object of this form bound by a let at 15:19 |

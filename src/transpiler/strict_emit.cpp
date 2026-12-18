@@ -1190,7 +1190,7 @@ public:
 		if (!f) { if (descDefines(c, n)) unsup("operator method " + n + " defined only in a subclass", 0, 0); return nullptr; }
 		return &fns[f];
 	}
-	struct EnumVal { bool isStr = false; long long i = 0; std::string s; };
+	struct EnumVal { bool isStr = false, isF = false; long long i = 0; double d = 0; std::string s; };
 	std::map<std::string, std::vector<std::pair<std::string, EnumVal>>> enumMembers; // enum class -> its members (inherited ones first)
 	std::map<std::string, ClassStmt *> enumDecls;
 	void collectEnum(ClassStmt *c) {
@@ -1216,14 +1216,16 @@ public:
 				else if (l->value->type == ExprType::STRING) { v.isStr = true; v.s = static_cast<StringExpr *>(l->value)->val; }
 				else {
 					Value f;
-					if (!foldConst(l->value, f) || f.type != ValueType::INT) unsup("enum member value", l->line, l->col);
-					v.i = f.iVal;
-					next = v.i + 1;
+					if (!foldConst(l->value, f) || (f.type != ValueType::INT && f.type != ValueType::FLOAT)) unsup("enum member value", l->line, l->col);
+					if (f.type == ValueType::FLOAT) v.isF = true, v.d = f.fVal; // 8L: a float member does not move the counter
+					else { v.i = f.iVal; next = v.i + 1; }
 				}
 				mem.push_back({l->name, v});
 			}
 		enumMembers[c->name] = mem;
-		gEnumKind[c->name] = mem.empty() ? K::I : mem[0].second.isStr ? K::S : K::I;
+		bool mixed = false;
+		for (auto &x : mem) if (x.second.isF || x.second.isStr != mem[0].second.isStr) mixed = true;
+		gEnumKind[c->name] = mixed ? K::X : mem.empty() ? K::I : mem[0].second.isStr ? K::S : K::I; // 8L: a float or mixed enum has no scalar kind: only items() / values() on the class are native
 	}
 	// 8J: a class whose instances the VM hashes by class name and (field name, value) pairs; only a class with no base, scalar fields made at the top of its one constructor and no dunder
 	// that changes equality, copy, clone or death can be a set element / dict key natively
@@ -7379,7 +7381,8 @@ Em Emitter::ex0(Expr *e, bool discard) {
 		}
 			if (g->name != "__mro__" && g->name != "__parents__" && g->object->type == ExprType::VAR && g->object->sty && g->object->sty->k == TK::ClassObj && enumMembers.count(static_cast<VarExpr *>(g->object)->name)) {
 				for (auto &m : enumMembers[static_cast<VarExpr *>(g->object)->name])
-					if (m.first == g->name) return m.second.isStr ? Em{strLit(m.second.s), K::S} : Em{intLit(m.second.i), K::I};
+					if (m.first == g->name && kindOf(g->sty) == K::X) unsup("member of a float or mixed enum", e->line, e->col);
+					else if (m.first == g->name) return m.second.isStr ? Em{strLit(m.second.s), K::S} : Em{intLit(m.second.i), K::I};
 				unsup("enum member " + g->name, e->line, e->col);
 			}
 			if (g->name == "__class_name__" && g->object->type == ExprType::VAR && static_cast<VarExpr *>(g->object)->name == "obj" && cur && cur->cls && g->object->sty && g->object->sty->k == TK::ClassObj) return Em{"std::string(this->ys_cname())", K::S}; // LT2
@@ -11148,7 +11151,15 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		const std::string en = static_cast<VarExpr *>(m->object)->name;
 		auto &mem = enumMembers[en];
 		bool isStr = !mem.empty() && mem[0].second.isStr;
-		for (auto &x : mem) if (x.second.isStr != isStr) unsup("enum with mixed member types", m->line, m->col);
+		bool mixedEnum = false;
+		for (auto &x : mem) if (x.second.isF || x.second.isStr != isStr) mixedEnum = true;
+		if (mixedEnum && (m->method == "items" || m->method == "values") && m->args.empty()) { // 8L: a float or mixed enum: the VM's list of values (printing only; no scalar kind)
+			auto vl = [&](const EnumVal &v) { return v.isStr ? "ys::V::s(" + strLit(v.s) + ")" : v.isF ? "ys::V::f(" + floatLit(v.d) + ")" : "ys::V::i(" + intLit(v.i) + ")"; };
+			std::string r = "[&] { ys::V l = ys::V::newlist(); ";
+			for (auto &x : mem) r += "ys::V::push(l, " + (m->method == "items" ? "ys::V::tup({ys::V::s(" + strLit(x.first) + "), " + vl(x.second) + "})" : vl(x.second)) + "); ";
+			return Em{r + "return l; }()", K::RG, false, m->sty};
+		}
+		for (auto &x : mem) if (x.second.isStr != isStr || x.second.isF) unsup("enum with mixed member types", m->line, m->col);
 		auto lit = [&](const EnumVal &v) { return isStr ? strLit(v.s) : intLit(v.i); };
 		std::string vals, pairsNV, pairsVN, names;
 		for (auto &x : mem) {

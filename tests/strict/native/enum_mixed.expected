@@ -1,0 +1,5 @@
+[("LOW", 10), ("MID", 11), ("HIGH", 12), ("CRITICAL", 100), ("AFTER", 101)]
+[("READ", "r"), ("WRITE", "w"), ("APPEND", 0), ("PI", 3.14), ("NEXT", 1)]
+["r", "w", 0, 3.14, 1]
+Program finished successfully in X seconds with code 0
+rc=0
