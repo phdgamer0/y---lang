@@ -11204,6 +11204,12 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 	}
 	if (m->method == "flatten" && m->res->kind == Resolved::BuiltinMethod && isPlace(m->object)) unsup("flatten() changes its receiver in place (and its type; S15 n18)", m->line, m->col);
 	// float.clamp(lo, hi) with an int bound: the VM returns the bound itself (an int) when it clamps, the checker says float (S15, found by the manifest rerun)
+	if (m->method == "clamp" && m->res->kind == Resolved::BuiltinMethod && m->object->sty && m->object->sty->k == TK::Float && m->args.size() == 2 && m == printArg
+		&& (m->args[0]->sty && m->args[0]->sty->k != TK::Float || m->args[1]->sty && m->args[1]->sty->k != TK::Float)) { // 8L: printed at once: the VM's own method, its result (the bound as it is, an int) formatted by the VM
+		Em r = ex(m->object), lo = ex(m->args[0]), hi = ex(m->args[1]);
+		if (r.k != K::F || !(lo.k == K::I || lo.k == K::F) || !(hi.k == K::I || hi.k == K::F) || lo.big || hi.big) unsup("float.clamp with these bounds", m->line, m->col);
+		return Em{"\001 ys::V _r = ys::V::f(" + r.c + "); ys::V::str(ys::call_method(_r, \"clamp\", {" + vOf(lo, m->line, m->col) + ", " + vOf(hi, m->line, m->col) + "}, " + std::to_string(m->line) + ", " + std::to_string(m->col) + ")); })", K::S};
+	}
 	if (m->method == "clamp" && m->res->kind == Resolved::BuiltinMethod && m->object->sty && m->object->sty->k == TK::Float)
 		for (auto *a : m->args) if (a->sty && a->sty->k != TK::Float) unsup("float.clamp with a bound that is not a float (the VM returns the bound as it is)", m->line, m->col);
 	std::string where = loc(m);

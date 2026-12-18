@@ -184,7 +184,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | A/cached_functions_and_lambdas | a | open | variable type dict[str, function[(int) -> int]] at 49:4 |
 | A/dictionaries | a | open | dict method merge on a dict of unions at 30:12 |
 | A/files_and_os | a | open | library result of type file \| str at 47:22 |
-| A/float_formatting | a | open | float.clamp with a bound that is not a float (the VM returns the bound as it is) at 23:14 |
+| A/float_formatting | a | done (8L) | float.clamp with an int bound, printed at once: the VM method, its result formatted by the VM |
 | A/linked_list | a | open | argument of this type for a library call at 103:12 |
 | A/magic_methods_containers | a | open | a variadic parameter used as a whole (only a loop, an index and length() are native) at 11:97 |
 | A/ranges_and_vectors | a | open | range of unknown element type passed to list() at 16:22 |
