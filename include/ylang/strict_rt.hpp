@@ -588,6 +588,7 @@ template <class V> struct ERef {
 	T val() const { if (!ok()) dead_ref(); return (*c->v)[i]; }
 	ERef &operator=(const T &x) { if (!ok()) dead_ref(); (*c->v)[i] = x; return *this; }
 };
+template <class T> inline T &cell_ref(T &x) { return x; }
 template <class V> struct DRef { // `let q = @d["k"]` (S20): dead when a key was removed from the dict (generation) or this key is gone
 	using T = typename V::mapped_type;
 	LG<V> c;
@@ -596,6 +597,7 @@ template <class V> struct DRef { // `let q = @d["k"]` (S20): dead when a key was
 	bool ok() const { return c->g == g && c->v->find(key) != c->v->end(); }
 	T val() const { if (!ok()) dead_ref(); return c->v->find(key)->second; }
 	DRef &operator=(const T &x) { if (!ok()) dead_ref(); c->v->find(key)->second = x; return *this; }
+	auto &ref() { if (!ok()) dead_ref(); return cell_ref(c->v->find(key)->second); } // 8F: a list entry is used in place
 };
 template <class V, class K> inline DRef<V> dref_new(const LG<V> &c, const K &k, int line, int col) {
 	if (c->v->find(k) == c->v->end()) raise("KeyError", "Cannot take a reference to a missing dictionary key", line, col);
@@ -768,6 +770,7 @@ public:
 	CellBox<T> *raw() const { return b_; }
 	static Cp from_raw(CellBox<T> *b) { return Cp(b); }
 };
+template <class T> inline T &cell_ref(Cp<T> &x) { return *x; }
 template <class T, class U> inline bool operator==(const Cp<T> &a, const Cp<U> &b) { return a.id() == b.id(); }
 template <class T, class U> inline bool operator!=(const Cp<T> &a, const Cp<U> &b) { return a.id() != b.id(); }
 template <class T, class... A> inline Cp<T> mkcell(A &&...a) { return Cp<T>(new CellBox<T>(std::forward<A>(a)...)); }

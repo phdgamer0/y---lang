@@ -1,0 +1,12 @@
+warning[W0001 unused-variable]: 'inner' is never read
+ --> ref_dict_entry_list_unused.Y:4:8
+  |
+4 |    let inner : list[int] = @d["k"]
+  |        ^^^^^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_inner`
+4 ~    let _inner : list[int] = @d["k"]
+
+warning: ref_dict_entry_list_unused.Y (1 warning)
+Program finished successfully in X seconds with code 0
+rc=0

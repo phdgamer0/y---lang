@@ -1,0 +1,26 @@
+#mode=strict
+define function a() -> None: {
+   let d : dict[str, list[int]] = {"a": [1, 2], "b": [3]}
+   let r : list[int] = @d["a"]
+   r.append(3)
+   println(r, typeof(r))
+   d["c"] = [7]
+   println(r)
+   d["a"].append(4)
+   println(r, d)
+   d["a"] = [5, 6]
+   println(r, d)
+   println(r[0], length(r))
+}
+define function b() -> None: {
+   let d : dict[str, list[float]] = {"a": [1.5]}
+   let r : list[float] = @d["a"]
+   r.append(2.5)
+   println(d)
+   delete d["a"]
+   r.append(1.0)
+}
+define function main() -> None: {
+   a()
+   b()
+}

@@ -4396,7 +4396,7 @@ public:
 	void elemERef(LetStmt *l, IndexExpr *ix, VarInfo *lv, std::string &out) {
 		const bool isDict = lv->k == K::D;
 		K ek = isDict ? kindOf(lv->ty->args[1]) : lv->k == K::LO ? K::O : elemOf(lv->k);
-		if (isDict && !(ek == K::I || ek == K::F || ek == K::B)) unsup("reference to a dict entry of this type", l->line, l->col);
+		if (isDict && !(ek == K::I || ek == K::F || ek == K::B || ek == K::LI || ek == K::LF || ek == K::LB)) unsup("reference to a dict entry of this type", l->line, l->col);
 		if (isDict && bigT(lv->ty->args[1])) unsup("reference to a dict entry of this type", l->line, l->col);
 		const std::string &ln = static_cast<VarExpr *>(ix->base)->name;
 		if (kindOf(l->sty) != ek || (l->sty && l->sty->k == TK::Union) || constNames.count(l->name) || constNames.count(ln)) unsup("reference of this type", l->line, l->col);
@@ -4407,7 +4407,7 @@ public:
 		if (!isDict && (idx.k != K::I || idx.big)) unsup("reference index of this type", l->line, l->col);
 		if (isDict && (idx.k != kindOf(lv->ty->args[0]) || idx.big)) unsup("dict key of this kind", l->line, l->col);
 		std::string keyC = isDict ? conv(idx, idx.k, Sink{"ys::S_TYPED", "", ix->line, ix->col}, l->line, l->col, lv->ty->args[0]) : std::string();
-		VarInfo &vi = declare(qn, ek, l->spec == nullptr, l->line, l->col, ek == K::O ? l->sty : nullptr);
+		VarInfo &vi = declare(qn, ek, l->spec == nullptr, l->line, l->col, ek == K::O || isList(ek) ? l->sty : nullptr);
 		vi.viaRef = l->spec == nullptr;
 		vi.eref = true;
 		vi.aliasOk = false;
@@ -6419,6 +6419,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 		if (!vi && e->sty && e->sty->k == TK::ClassObj && gUserClasses.count(v->name) && classes.count(v->name)) return Em{"(&ys_cid_" + v->name + ")", K::CL, false, e->sty}; // LT8A
 		if (!vi) unsup("name '" + v->name + "'", e->line, e->col);
 		if (vi->k == K::N && e->sty && e->sty->k == TK::None) return Em{"nullptr", K::NL}; // LT2
+		if (vi->eref && isList(vi->k) && !vi->gcnt.size() && vi->ty) return Em{vi->cpp + ".ref()", vi->k, false, vi->ty}; // 8F: a reference to a dict entry that is a list: the list itself (a place), ReferenceError when dead
 		if (vi->eref) return Em{vi->k == K::B ? "((bool)" + vi->cpp + ".val())" : vi->cpp + ".val()", vi->k}; // ReferenceError when dead; no statement that bumps the counter mentions q (erefCheck)
 		if (vi->k == K::X && errVars.count(v->name)) return Em{vi->cpp, K::ER};
 		if (vi->k == K::X) unsup("use of an error value", e->line, e->col);
@@ -9924,7 +9925,7 @@ Em Emitter::callExpr(CallExpr *c) {
 				if (VarInfo *ev = erefOf(c->args[i])) { // a reference that can die prints NoType (S20)
 					std::string t = tmp();
 					K ek = ev->k;
-					s += "auto " + t + " = " + ev->cpp + ".val(); "; // ruling 4: a dead reference raises ReferenceError here, before anything of this line is printed
+					s += "auto " + t + " = " + ev->cpp + (isList(ek) && ev->ty ? ".ref(); " : ".val(); "); // ruling 4: a dead reference raises ReferenceError here, before anything of this line is printed
 					post += (i ? sep : "") + fl + "ys::out(" + fmtAny(Em{t, ek, false, ev->ty}, c->line, c->col) + "); ";
 					continue;
 				}
@@ -10066,7 +10067,7 @@ Em Emitter::callExpr(CallExpr *c) {
 			if (c->args[0]->type == ExprType::VAR && !find(static_cast<VarExpr *>(c->args[0])->name) && ((c->args[0]->sty && c->args[0]->sty->k == TK::ClassObj && classes.count(static_cast<VarExpr *>(c->args[0])->name)) || (static_cast<VarExpr *>(c->args[0])->name == "Math" && !classes.count("Math")))) return Em{"std::string(\"class\")", K::S}; // LT1: a class (or the Math module) as a value
 			if (c->args[0]->type == ExprType::VAR && !find(static_cast<VarExpr *>(c->args[0])->name) && c->args[0]->sty && c->args[0]->sty->k == TK::Module) return Em{"std::string(\"class\")", K::S}; // a library module value
 			if (varTuple.count(c->args[0])) return Em{"std::string(\"tuple\")", K::S};
-			if (VarInfo *ev = erefOf(c->args[0])) return Em{"((void)" + ev->cpp + ".val(), std::string(\"" + (ev->k == K::I ? "integer" : ev->k == K::F ? "float" : ev->k == K::O ? "instance" : "boolean") + "\"))", K::S};
+			if (VarInfo *ev = erefOf(c->args[0])) return Em{"((void)" + ev->cpp + ".val(), std::string(\"" + (ev->k == K::I ? "integer" : ev->k == K::F ? "float" : ev->k == K::O ? "instance" : isList(ev->k) ? "list" : "boolean") + "\"))", K::S};
 			Em v = ex(c->args[0]);
 			if (v.k == K::FX) return Em{"((void)(" + v.c + "), std::string(\"" + fwName(fxK(v.ty)) + "\"))", K::S};
 			if (v.k == K::O) return Em{"ys::typeof_o(" + v.c + ")", K::S};
