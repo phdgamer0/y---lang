@@ -56,7 +56,7 @@ formatStr (string())
 strftime format string, e.g. "%Y-%m-%d %H:%M:%S".
 .TP
 \fBRETURN VALUE\fR
-string() \- formatted date/time, up to 79 characters.
+string() \- formatted date/time, any length.
 .TP
 \fBERRORS\fR
 \fBArgumentError\fR
@@ -73,7 +73,7 @@ dict() Local(timestamp: float())
 \fBDESCRIPTION\fR
 Decomposes a Unix timestamp into local-time calendar components.
 Returns a dict with keys:
-.B year, month, day, weekday, hour, min, sec
+.B year, month, weekday, day, hour, min, sec
 (all int()).
 .TP
 \fBERRORS\fR

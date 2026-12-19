@@ -219,15 +219,51 @@ void registerMathExt(const std::function<void(string, NativeFunc, const char *)>
 		}
 		return x;
 	};
-	define("Gcd", [=](Args a, int l, int c) { return fromU(gcdU(absU(intArg(a[0], "Math.Gcd", "a", l, c)), absU(intArg(a[1], "Math.Gcd", "b", l, c)))); }, "a:a, b:a");
+	// bigint path: both args int or bigint, at least one bigint (ints keep the unsigned fast path)
+	auto isIB = [](const Value &v) { return v.type == ValueType::INT || v.type == ValueType::BIGINT; };
+	auto toBig = [](const Value &v) {
+		BigIntObject b = v.type == ValueType::BIGINT ? *static_cast<BigIntObject *>(v.ref.get()) : BigIntObject(v.iVal);
+		b.isNegative = false;
+		return b;
+	};
+	auto bigGcd = [=](BigIntObject x, BigIntObject y) {
+		BigIntObject zero(0);
+		while (!(y == zero)) {
+			BigIntObject t = x % y;
+			x = y;
+			y = t;
+		}
+		return x;
+	};
+	auto wrap = [](const BigIntObject &b) { return normBig(Value::BigInt(std::make_shared<BigIntObject>(b))); };
+	auto bothIB = [=](Args a, const char *fn, int l, int c) {
+		for (int i = 0; i < 2; i++)
+			if (!isIB(a[i]))
+				throw TypeError(string(fn) + "() needs an int for '" + (i ? "b" : "a") + "', got " + nativeTypeName(a[i]), l, c);
+	};
+	define("Gcd", [=](Args a, int l, int c) {
+		if (a[0].type == ValueType::INT && a[1].type == ValueType::INT)
+			return fromU(gcdU(absU(a[0].iVal), absU(a[1].iVal)));
+		bothIB(a, "Math.Gcd", l, c);
+		return wrap(bigGcd(toBig(a[0]), toBig(a[1])));
+	}, "a:a, b:a");
 	define("Lcm", [=](Args a, int l, int c) {
-		long long x = intArg(a[0], "Math.Lcm", "a", l, c), y = intArg(a[1], "Math.Lcm", "b", l, c);
-		if (!x || !y)
+		if (a[0].type == ValueType::INT && a[1].type == ValueType::INT) {
+			long long x = a[0].iVal, y = a[1].iVal;
+			if (!x || !y)
+				return Value::Int(0);
+			unsigned long long ux = absU(x), uy = absU(y);
+			return numMul(fromU(ux / gcdU(ux, uy)), fromU(uy));
+		}
+		bothIB(a, "Math.Lcm", l, c);
+		BigIntObject x = toBig(a[0]), y = toBig(a[1]), zero(0);
+		if (x == zero || y == zero)
 			return Value::Int(0);
-		unsigned long long ux = absU(x), uy = absU(y);
-		return numMul(fromU(ux / gcdU(ux, uy)), fromU(uy));
+		return wrap(x / bigGcd(x, y) * y);
 	}, "a:a, b:a");
 	define("Factorial", [=](Args a, int l, int c) {
+		if (a[0].type == ValueType::BIGINT)
+			throw ValueError("Math.Factorial() needs 0 <= n <= 20000, got " + valueToString(a[0]), l, c);
 		long long n = intArg(a[0], "Math.Factorial", "n", l, c);
 		if (n < 0 || n > 20000)
 			throw ValueError("Math.Factorial() needs 0 <= n <= 20000, got " + std::to_string(n), l, c);
@@ -256,6 +292,8 @@ void registerMathExt(const std::function<void(string, NativeFunc, const char *)>
 		return bigFromDouble(std::trunc(v));
 	}, "x:n");
 	define("Fib", [=](Args a, int l, int c) {
+		if (a[0].type == ValueType::BIGINT)
+			throw ValueError("Math.Fib() needs 0 <= n <= 100000, got " + valueToString(a[0]), l, c);
 		long long n = intArg(a[0], "Math.Fib", "n", l, c);
 		if (n < 0 || n > 100000)
 			throw ValueError("Math.Fib() needs 0 <= n <= 100000, got " + std::to_string(n), l, c);

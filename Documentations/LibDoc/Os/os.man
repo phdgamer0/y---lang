@@ -14,8 +14,8 @@ environment variables), and shell command execution.
 none() Make(directory: string(), filename: string())
 .TP
 \fBDESCRIPTION\fR
-Creates an empty file at directory/filename.
-Raises \fBPermissionError\fR if the file cannot be created.
+Creates an empty file at directory/filename; an existing file is truncated.
+Raises \fBFileNotFoundError\fR if the directory does not exist, \fBPermissionError\fR for other failures.
 .TP
 \fBERRORS\fR
 \fBArgumentError\fR, \fBPermissionError\fR
@@ -26,7 +26,7 @@ none() Remove(path: string())
 .TP
 \fBDESCRIPTION\fR
 Deletes the file at path using C \fBstd::remove\fR.
-Raises \fBPermissionError\fR on failure.
+Raises \fBFileNotFoundError\fR if the file is missing, \fBIOError\fR if path is a directory.
 .TP
 \fBERRORS\fR
 \fBArgumentError\fR, \fBPermissionError\fR
@@ -154,7 +154,7 @@ Returns true if path is an existing regular file.
 int() Direct(command: string(), file: string())
 .TP
 \fBDESCRIPTION\fR
-Runs command in the shell, redirecting stdout and stderr to file.
+Runs command in the shell, redirecting stdout and stderr to file ("> file 2>&1" is appended to the whole command string).
 Returns the exit status code.
 .SS Console
 .TP

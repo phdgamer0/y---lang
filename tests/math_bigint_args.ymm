@@ -1,0 +1,13 @@
+import Math
+
+~ Math integer functions with big values (bigint args, results past int64)
+
+define function main(): {
+	let b = 2 ** 70
+	println(Math.Gcd(b, 6), Math.Gcd(6, b), Math.Gcd(b, 2 ** 65), Math.Gcd(-b, 0), Math.Gcd(12, 18))
+	println(Math.Lcm(b, 6), Math.Lcm(b, 3 ** 40), Math.Lcm(b, 0), Math.Lcm(4, 6), Math.Lcm(-b, 3))
+	println(Math.Factorial(30), Math.Fib(100), Math.Abs(-b), Math.Comb(100, 50), Math.Perm(30, 25))
+	try: { Math.Factorial(b) } catch ValueError as e do: { println(e.message) }
+	try: { Math.Fib(b) } catch ValueError as e do: { println(e.message) }
+	try: { Math.Gcd(b, 1.5) } catch TypeError as e do: { println(e.message) }
+}

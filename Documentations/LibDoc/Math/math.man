@@ -39,11 +39,11 @@ Absolute value.  Return type matches input type.
 .SS Floor
 int() Floor(num)
 .br
-Largest integer <= num.  int/bigint input returned unchanged.
+Largest integer <= num.  int/bigint input returned unchanged.  Raises \fBValueError\fR if num is inf or nan.
 .SS Ceil
 int() Ceil(num)
 .br
-Smallest integer >= num.  int/bigint input returned unchanged.
+Smallest integer >= num.  int/bigint input returned unchanged.  Raises \fBValueError\fR if num is inf or nan.
 .SS Sqrt
 float() Sqrt(num)
 .br
@@ -55,7 +55,7 @@ Cube root.  Supports negative values.
 .SS Sgn
 int() Sgn(num)
 .br
-Sign function: 1 if num > 0, -1 if num < 0, 0 if num == 0.
+Sign function: 1 if num > 0, -1 if num < 0, 0 if num == 0.  Raises \fBValueError\fR if num is nan.
 .SS RadToDeg
 float() RadToDeg(num)
 .br
@@ -144,17 +144,17 @@ float() Log10(num)
 .br
 Base-10 logarithm.  Raises \fBValueError\fR if num < 0.
 .SS Gcd
-int() Gcd(a: int(), b: int())
+int()|bigint() Gcd(a: int()|bigint(), b: int()|bigint())
 .br
-Greatest common divisor of a and b (always >= 0).  Errors: TypeError - if an argument is not an int.
+Greatest common divisor of a and b (always >= 0).  Errors: TypeError - if an argument is not an int or bigint.
 .SS Lcm
-int() Lcm(a: int(), b: int())
+int()|bigint() Lcm(a: int()|bigint(), b: int()|bigint())
 .br
-Least common multiple (0 if either is 0). Returns a bigint on overflow.  Errors: TypeError - if an argument is not an int.
+Least common multiple (0 if either is 0). Returns a bigint on overflow.  Errors: TypeError - if an argument is not an int or bigint.
 .SS Factorial
 int() Factorial(n: int())
 .br
-n! computed exactly; the result becomes a bigint when it no longer fits.  Errors: ValueError - if n < 0 or n > 20000. TypeError - if n is not an int.
+n! computed exactly; the result becomes a bigint when it no longer fits.  Errors: ValueError - if n < 0 or n > 20000 (also for a bigint n). TypeError - if n is not an int.
 .SS IsPrime
 bool() IsPrime(n: int())
 .br
@@ -178,7 +178,7 @@ e raised to the power x.  Errors: TypeError - if x is not a number.
 .SS Sign
 int() Sign(x: int()|float())
 .br
--1, 0 or 1 according to the sign of x (same as Sgn).  Errors: TypeError - if x is not a number.
+-1, 0 or 1 according to the sign of x (like Sgn, but never raises on nan or inf: Sign(nan) is 0, Sign(inf) is 1).  Errors: TypeError - if x is not a number.
 .SS Trunc
 int() Trunc(x: int()|float())
 .br
@@ -186,11 +186,11 @@ Rounds toward zero. A float outside the int range stays a float.  Errors: ValueE
 .SS Fib
 int() Fib(n: int())
 .br
-The n-th Fibonacci number (Fib(0) = 0, Fib(1) = 1); a bigint when large.  Errors: ValueError - if n < 0 or n > 100000.
+The n-th Fibonacci number (Fib(0) = 0, Fib(1) = 1); a bigint when large.  Errors: ValueError - if n < 0 or n > 100000 (also for a bigint n).
 .SS Comb
 int() Comb(n: int(), k: int())
 .br
-Binomial coefficient n choose k, exact (0 when k > n).  Errors: ValueError - if n < 0, k < 0 or k > 20000.
+Binomial coefficient n choose k, exact (0 when k > n).  Errors: ValueError - if n < 0, k < 0 or min(k, n - k) > 20000.
 .SS Perm
 int() Perm(n: int(), k: int())
 .br

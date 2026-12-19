@@ -5,6 +5,7 @@ Regex \- regular expression matching, search, and replacement
 The
 .B Regex
 module provides ECMAScript-syntax regular expressions via C++ std::regex.
+No inline flags such as (?i), no named groups and no look-behind (RuntimeError); matching is on bytes, not UTF-8 characters; a subject that is not a string or file raises ArgumentError.
 The subject argument may be a
 .B string()
 or an open
