@@ -2514,7 +2514,7 @@ book/ch09/ex128.ymm	failed	no	checker: error[S0031 unsupported-in-strict]: 'get'
 book/ch09/ex129.ymm	dynamic-by-purpose	no	the program uses a value that may be None: '.n' on a value that may be None (Res | None) (the original catches an error and prints it)
 book/ch09/ex13.ymm	dynamic-by-purpose	no	the program assigns an undeclared field: class 'A' does not declare a field 'm': this assignment would add one (the original ends with E0015 AttributeError)
 book/ch09/ex130.ymm	dynamic-by-purpose	no	the program assigns an undeclared field: class 'Tag' does not declare a field '__class_name__': this assignment would add one (the original catches an error and prints it)
-book/ch09/ex131.ymm	failed	no	checker: error[S0020 no-such-member]: no parent of 'Fancy' has a method '__construct__'
+book/ch09/ex131.ymm	strict	no	unresolved method call at 10:17
 book/ch09/ex132.ymm	strict	yes	
 book/ch09/ex133.ymm	dynamic-by-purpose	no	owner ruling 2026-12-16: a str put into a list[int] is an error; the program does it on purpose to show the TypeError
 book/ch09/ex17.ymm	strict	yes	

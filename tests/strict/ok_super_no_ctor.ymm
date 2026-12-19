@@ -1,0 +1,20 @@
+#mode=strict
+define class Plain: {
+   #public:
+      define function hello() -> str: { return "hello" }
+   #protected:
+   #private:
+}
+define class Fancy: inherits Plain: {
+   #public:
+      define function __construct__(n: int): {
+         super().__construct__()
+         let self.n: int = n
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let const f: Fancy = Fancy(3)
+   println(f.n, f.hello())
+}

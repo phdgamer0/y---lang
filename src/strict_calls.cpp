@@ -788,7 +788,7 @@ TypeP StrictTc::superCall(MethodCallExpr *m) {
 	}
 	for (auto *a : m->args)
 		expr(isNamedArg(a) ? static_cast<BinExpr *>(a)->right : a);
-	if (m->method == "__construct__" && fn.cls->parents.empty())
+	if (m->method == "__construct__" && (fn.cls->parents.empty() || m->args.empty())) // no parent constructor: the VM's super().__construct__() does nothing
 		return tNone();
 	err("no-such-member", "no parent of '" + fn.cls->name + "' has a method '" + m->method + "'", m->line, m->col, m->method, "no such method");
 	return tInvalid();
