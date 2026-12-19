@@ -1,0 +1,8 @@
+#mode=strict
+import KitTest
+
+define function main() -> None: {
+   let a: int = KitTest.JsonEcho(5)
+   let b: json = KitTest.JsonEcho((1, 2))
+   let c: json = KitTest.JsonEcho({1: 2})
+}
