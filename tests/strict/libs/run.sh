@@ -31,7 +31,7 @@ done
 [ $hdr = 0 ] || exit 1
 ${CXX:-g++} -std=c++17 -O1 -fPIC $shared -Wall -Wextra -Wno-unused-parameter -isystem "$root/include" -isystem "$root/include/ylang" -isystem "$root/src" "$here/kittest/module.cpp" -o "$w/liby-kittest.$so" || { echo "FAIL building the test library"; exit 1; }
 esc="$(printf '\033')" cr="$(printf '\r')"
-norm() { grep -a -v "Program finished" | sed -E "s/in [0-9.e+-]+ seconds/in X seconds/; s/${esc}\[[0-9;]*m//g; s/${cr}\$//"; }
+norm() { grep -a -v "Program finished" | sed -E "s/in [0-9.e+-]+ seconds/in X seconds/; s/${esc}\[[0-9;]*m//g; s/${cr}\$//; s#\./liby-[Kk]it[Tt]est\.(so|dylib|dll)#./liby-kittest.so#g"; } # the library file as found: name case and extension differ by platform (macOS: liby-KitTest.dylib)
 to=""; command -v timeout > /dev/null && to="timeout 300"
 fail=0 n=0
 cp "$here"/*.ymm "$w"/
