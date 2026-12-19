@@ -10042,7 +10042,7 @@ Em Emitter::compExpr(CompExpr *c) {
 		if (compSinkPrint) return Em{out + "ys::fmt_vi(" + r + "); })", K::S};
 		return Em{out + "ys::comp_li(std::move(" + r + "), " + quote(compSinkPre) + ", " + std::to_string(compSinkLine) + ", " + std::to_string(compSinkCol) + "); })", rk, false, c->sty};
 	}
-	if (isList(rk) && !c->valueExpr) { // Perf 1: reserve the result when the size is known (no filter, one loop)
+	if ((isList(rk) || rk == K::G || rk == K::LO) && !c->valueExpr) { // Perf 1: reserve the result when the size is known (no filter, one loop)
 		std::string decl = "\001 " + cppK(rk, c->sty) + " " + r + ";\n";
 		out.insert(decl.size(), reserveHint(c, r));
 	}
