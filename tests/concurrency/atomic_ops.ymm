@@ -1,0 +1,9 @@
+~ pending: phase 2 (Atomic[T] is in 1.0, Q5). add/sub raise OverflowError, wrapping_add wraps; compare_exchange; sequentially consistent.
+define function main(): {
+   let a = Atomic[int8](120)
+   println(a.add(5))
+   try: { a.add(10) } catch OverflowError as e do: { println("overflow") }
+   println(a.wrapping_add(10))
+   println(a.compare_exchange(-121, 0))
+   println(a.load())
+}

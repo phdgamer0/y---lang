@@ -1,0 +1,10 @@
+~ pending: phase 2. ClosedError: send on a closed channel, recv on closed and empty. try_send reports a full channel.
+define function main(): {
+   let c = Channel[int](1)
+   println(c.try_send(1))
+   println(c.try_send(2))
+   c.close()
+   println(c.recv())
+   try: { c.recv() } catch ClosedError as e do: { println("recv:", e.message) }
+   try: { c.send(3) } catch ClosedError as e do: { println("send:", e.message) }
+}

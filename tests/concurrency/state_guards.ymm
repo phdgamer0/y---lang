@@ -1,0 +1,40 @@
+~ phase 1 guard: the per-run interpreter state (recursion guards, caches, warning position) behaves the same after it moved into one context object.
+define class Node: {
+   #public:
+      define function __construct__(n): { let self.next = None let self.n = n }
+   #protected:
+   #private:
+}
+define class C: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+      define function __copy__(): { println("copy", self.n) return C(self.n + 1) }
+   #protected:
+   #private:
+}
+define function main(): {
+   let xs = [1, 2]
+   xs.append(xs)
+   println(xs)
+   let a = [1]
+   let b = [1]
+   a.append(a)
+   b.append(b)
+   println(a === b)
+   let deep = []
+   for i in range(0, 1100) do: { deep = [deep] }
+   try: { println(length(string(deep)) > 0) } catch RecursionError as _e do: { println("nested too deep") }
+   let head = Node(0)
+   let cur = head
+   for i in range(1, 30000) do: { let nx = Node(i) cur.next = nx cur = nx }
+   head = None
+   cur = None
+   println("long chain freed")
+   let c = C(1)
+   let const d = c
+   println(d.n)
+   let s = [5, 6, 7, 8]
+   s.shuffle()
+   println(length(s))
+   println(length(s.sample(2)))
+}

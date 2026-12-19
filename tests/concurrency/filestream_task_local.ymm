@@ -1,0 +1,16 @@
+~ pending: phase 2 (Q9). a FileStream is task-local: capturing or sending one is TransferError; open the file inside the task instead.
+define function main(): {
+   let f = FileStream("conc_tmp.txt", FileMode.Write)
+   try: {
+      let t = spawn<<f>>: { f.write("x") }
+      t.join()
+   } catch TransferError as e do: { println("FileStream cannot cross a task") }
+   f.close()
+   let t2 = spawn<<>>: {
+      let g = FileStream("conc_tmp.txt", FileMode.Read)
+      let s = g.read_all()
+      g.close()
+      return s
+   }
+   println(t2.join() === "")
+}

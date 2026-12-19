@@ -1,0 +1,14 @@
+~ pending: phase 2. design 10.7: cancellation is level-triggered; a handler that catches CancelledError gets it again at the next wait.
+define function main(): {
+   let c = Channel[int](1)
+   let t = spawn<<@c>>: {
+      let hits = 0
+      for i in range(0, 3) do: {
+         try: { c.recv() } catch CancelledError as e do: { hits = hits + 1 }
+      }
+      return hits
+   }
+   yield()
+   t.cancel()
+   println(t.join())
+}

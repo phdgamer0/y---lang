@@ -1,0 +1,6 @@
+true
+false
+1
+recv: channel is closed and empty
+send: channel is closed
+rc=0

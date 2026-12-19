@@ -1,0 +1,10 @@
+~ pending: phase 2. design 10.1: a closure with an @ capture cannot be sent; one with a by-value capture can.
+define function main(): {
+   let ch = Channel[function](4)
+   let n = 5
+   let good = define lambda function<<n>>(): { return n }
+   ch.send(good)
+   println(ch.recv()())
+   let bad = define lambda function<<@n>>(): { return n }
+   try: { ch.send(bad) } catch TransferError as e do: { println(e.message) }
+}

@@ -1,0 +1,9 @@
+~ pending: phase 2/3. text from design 10.1 (provisional wording). `@x` of a non-sync value cannot cross into a task.
+define function main(): {
+   let list = [1, 2, 3]
+   try: {
+      let t = spawn<<@list>>: { list.append(4) }
+      t.join()
+   } catch TransferError as e do: { println(e.message) }
+   println(list)
+}

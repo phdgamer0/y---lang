@@ -1,0 +1,12 @@
+~ pending: phase 2. design 10.3: a move is an unobservable optimisation; the output must be the same with --no-move.
+~ flags: --no-move
+define function main(): {
+   let data = [1, 2, 3]
+   let t = spawn<<data>>: { data.append(4) return data }
+   println(t.join())
+   let big = [7, 8]
+   let ts = []
+   for i in range(0, 2) do: { ts.append(spawn<<big, i>>: { big.append(i) return big }) }
+   for x in ts do: { println(x.join()) }
+   println(big)
+}

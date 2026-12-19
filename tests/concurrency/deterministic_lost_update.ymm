@@ -1,0 +1,10 @@
+~ pending: phase 2. design 12.1: every sync operation is a scheduling point; a seed range finds the load-then-store race and stops at the first failing seed (seed number provisional).
+~ flags: --deterministic=0..100
+define function main(): {
+   let counter = Atomic[int](0)
+   let t1 = spawn<<@counter>>: { let x = counter.load() counter.store(x + 1) }
+   let t2 = spawn<<@counter>>: { let x = counter.load() counter.store(x + 1) }
+   t1.join()
+   t2.join()
+   assert counter.load() === 2, "lost update"
+}

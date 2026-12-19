@@ -1,0 +1,7 @@
+~ pending: phase 2 (Q11). a task has a 64 KB stack slot: runaway recursion inside a task is RecursionError and the program goes on.
+define function down(n: int) -> int: { return down(n + 1) + 1 }
+define function main(): {
+   let t = spawn down(0)
+   try: { t.join() } catch RecursionError as e do: { println("task recursion limit") }
+   println("main fine")
+}

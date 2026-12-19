@@ -1,0 +1,2 @@
+a task cannot return a reference: 'y' belongs to the task and dies with it (return the value: 'return y')
+rc=0
