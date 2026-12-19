@@ -1,0 +1,43 @@
+~ `is in` a `let const` local bound to a literal of constants: read in place like the literal (D154), the results are as before
+define function f(const x): {
+   let const xs = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+   return x is in xs
+}
+define function g(const s): {
+   let const ws = ["a", "bb", "ccc"]
+   return s is not in ws
+}
+define function h(const x): {
+   let const st = {1, 2, 3}
+   return x is in st
+}
+define function t(const x): {
+   let const tp = (1, "a", 2.5, true)
+   return x is in tp
+}
+define function typed(const x): {
+   let const fl: list[float] = [1, 2]
+   return x is in fl
+}
+define function shadow(const x): {
+   let const xs = [1, 2]
+   if x is in xs: { return true }
+   if x > 5: {
+      let const ys = [7, 8]
+      return x is in ys
+   }
+   return false
+}
+define function viaParam(const x, const xs): { return x is in xs }
+define function main():{
+   let total = 0
+   for const i in 0..30 do: { if f(i) === true: { total += 1 } }
+   println(total)
+   println(f(-1), f(20), f(21), f(1.0), f("1"))
+   println(g("a"), g("bb"), g("x"), g(1))
+   println(h(2), h(2.0), h(true), h(9))
+   println(t(1), t(1.0), t("a"), t(2.5), t(2), t(true), t(false))
+   println(typed(1), typed(1.0), typed(2.0))
+   println(shadow(1), shadow(7), shadow(3))
+   println(viaParam(2, [1, 2]), viaParam(3, [1, 2]))
+}

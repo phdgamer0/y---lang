@@ -470,6 +470,13 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 					locals.back().knownValue = constVal;
 				}
 			}
+			if (let->isConst && let->value && !let->spec) { // D154: a const local bound to a literal of constants (nobody can change it)
+				Value coll;
+				if (constMembershipLiteral(let->value, coll)) {
+					locals.back().hasConstColl = true;
+					locals.back().constColl = coll;
+				}
+			}
 			if (DEBUGGER_MODE_IS_ENABLED)
 				emitIdentifier(OpCode::OP_DEBUG_NAME, let->name, let->line,
 					let->col);
@@ -2949,7 +2956,15 @@ void ByteCodeCompiler::compileBinary(BinExpr *b) {
 		pushTemp();
 		markLiteralOperand(b->right);
 		Value constColl;
-		if ((b->op == TokenType::IS_IN || b->op == TokenType::IS_NOT_IN) && constMembershipLiteral(b->right, constColl)) {
+		bool constLocal = false; // D154: the right side is a `let const` local of this function bound to a literal of constants
+		if ((b->op == TokenType::IS_IN || b->op == TokenType::IS_NOT_IN) && b->right && b->right->type == ExprType::VAR && !foldingOff()) {
+			int slot = resolveLocal(static_cast<VarExpr *>(b->right)->name);
+			if (slot >= 0 && locals[slot].hasConstColl) {
+				constColl = locals[slot].constColl;
+				constLocal = true;
+			}
+		}
+		if ((b->op == TokenType::IS_IN || b->op == TokenType::IS_NOT_IN) && (constLocal || constMembershipLiteral(b->right, constColl))) {
 			// D149: a literal of constants is built once into the constant pool, not on every test
 			int index = chunk->addConstant(constColl);
 			if (index > 65535)

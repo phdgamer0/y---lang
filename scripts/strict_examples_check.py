@@ -8,7 +8,7 @@ flag / reason of `ymm --emit-cpp --strict-report` equal the manifest. Rows of ot
 usage: scripts/strict_examples_check.py [-j N] [--ymm PATH] [--only SUBSTRING] [--all]
 The sources: set A is `example programs/`, set B is the book examples (BOOK_EXAMPLES env, default ../ylang-book-work/examples next to the repo's parent).
 """
-import argparse, collections, concurrent.futures as cf, difflib, os, re, shutil, subprocess, sys, tempfile
+import argparse, collections, concurrent.futures as cf, contextlib, difflib, os, re, shutil, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
@@ -80,7 +80,28 @@ def overlay(sp, dst):
 def norm(out):
     return re.sub(r"Program finished successfully in \S+ seconds with code -?\d+\n?", "", out)
 
+@contextlib.contextmanager
+def fixed_tmp_lock(cwd, args):
+    """Examples that write to a fixed /tmp path (/tmp/ymm_ch13e ...) must not run at the same time, in this or another process
+    (the original and its strict copy, or two examples sharing a folder): one machine-wide lock around those runs."""
+    try:
+        with open(os.path.join(cwd, args[-1]), encoding="utf-8", errors="replace") as f:
+            fixed = "/tmp/" in f.read()
+    except (OSError, IndexError):
+        fixed = False
+    if not fixed or os.name != "posix":
+        yield
+        return
+    import fcntl
+    with open(os.path.join(tempfile.gettempdir(), "ymm_fixed_tmp.lock"), "w") as lk:
+        fcntl.flock(lk, fcntl.LOCK_EX)
+        yield
+
 def run(ymm, args, cwd, timeout=60):
+    with fixed_tmp_lock(cwd, args):
+        return _run(ymm, args, cwd, timeout)
+
+def _run(ymm, args, cwd, timeout):
     try:
         r = subprocess.run([ymm] + args, cwd=cwd, capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL, errors="replace")
         return r.stdout, r.stderr, r.returncode

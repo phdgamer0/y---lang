@@ -1,0 +1,40 @@
+#mode=strict
+~ native backend test: `is in` a `let const` local bound to a literal of constants (D154), the results are those of the VM
+
+define function small(const x: int) -> bool: {
+   let const xs := [3, 5, 8]
+   return x is in xs
+}
+define function big(const x: int) -> bool: {
+   let const xs := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+   return x is not in xs
+}
+define function names(const s: str) -> bool: {
+   let const ws := ["a", "bb", "ccc"]
+   return s is in ws
+}
+define function floats(const f: float) -> bool: {
+   let const fs := [1.5, -2.5]
+   return f is in fs
+}
+define function shadow(const x: int) -> bool: {
+   let const xs := [1, 2]
+   if x is in xs: { return true }
+   if x > 5: {
+      let const ys := [7, 8]
+      return x is in ys
+   }
+   return false
+}
+
+define function main() -> None: {
+   let n: int = 0
+   for const i in 0..40 do: {
+      if big(i): { n += 1 }
+      if small(i): { n += 100 }
+   }
+   println(n)
+   println(names("a"), names("ccc"), names("z"))
+   println(floats(1.5), floats(-2.5), floats(3.5))
+   println(shadow(1), shadow(7), shadow(3))
+}

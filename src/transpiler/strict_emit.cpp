@@ -469,6 +469,7 @@ struct Sink {
 	}
 };
 
+static bool plainConstLit(Expr *e);
 struct VarInfo {
 	std::string cpp;
 	K k;
@@ -480,6 +481,7 @@ struct VarInfo {
 	bool lockedDecl = false; // `let x: int := v`: typed AND locked: a failed store words its error as for a locked variable (S15 n21)
 	bool typedBig = false; // declared `bigint` (with dyn): a plain store, no locked-variable rule
 	bool dyn = false;	 // an inferred int whose initialiser can leave 64 bits: held as a ys::I, assigned with the VM's locked-variable rule
+	std::string constLit; // `let const xs = [plain constants]` (local): the C++ initialiser, hoisted into a function-local static where `x is in xs` tests it (D154)
 	bool aliasOk = false; // declared by a plain `let` or a by-value / reference parameter: a `let r = @x` may alias it (S16)
 	bool viaRef = false; // a reference parameter or a `let r := @x`: a failed store says "...locked variable via reference" (S16)
 	bool isAlias = false; // a `let r = @x` variable: a C++ reference to x
@@ -4721,6 +4723,7 @@ public:
 		if (tlCopy) tlInherit = find(static_cast<VarExpr *>(l->value)->name)->tlSyncs;
 		finishLet(l->name, k, locked, v, l->line, l->col, out, global, bigT(l->sty) && !locked, l->sty);
 		if (vmx) find(l->name)->vmixed = true;
+		if (l->isConst && !global && !tlCopy && l->value && plainConstLit(l->value) && (k == K::LI || k == K::LF || k == K::LB || k == K::G) && !getenv("YS_NO_PROOFS")) { VarInfo *cv = find(l->name); if (!cv->boxed && !cv->capBoxed && !cv->dyn && !cv->isAlias) cv->constLit = v; }
 		if (k == K::TL) { find(l->name)->tlSyncs = tlCopy ? tlInherit : tlPend; tlPend.clear(); }
 
 		if (l->isLocked && !locked && !bigT(l->sty)) scopes.back()[l->name].lockedDecl = true;
@@ -8886,6 +8889,9 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 		if (rexpr && (rexpr->type == ExprType::LIST || rexpr->type == ExprType::SET) && R.k != K::D && R.k != K::S && !R.c.empty() && R.c[0] != '\001' && !getenv("YS_NO_PROOFS")) {
 			bool plain = plainConstLit(rexpr);
 			if (plain) R.c = hoistStatic(R.c);
+		} else if (rexpr && rexpr->type == ExprType::VAR && R.k != K::D && R.k != K::S && !getenv("YS_NO_PROOFS")) { // D154: a `let const` local bound to plain constants: const forbids rebinding and writes, so the same static
+			VarInfo *cv = find(static_cast<VarExpr *>(rexpr)->name);
+			if (cv && !cv->constLit.empty() && cv->k == R.k && cv->cpp == R.c) R.c = hoistStatic(cv->constLit);
 		}
 		std::string r = seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string b) { return fn + "(" + (okeyIn.empty() ? a : okeyIn + "(" + a + ")") + ", " + b + ")"; });
 		return Em{(neg ? "(!" : "(") + r + ")", K::B};
