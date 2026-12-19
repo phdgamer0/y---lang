@@ -1793,7 +1793,7 @@ book/ch06/e05_dict_pop.ymm	strict	yes
 book/ch06/e06_dict_delete.ymm	strict	yes	
 book/ch06/e07_word_count.ymm	strict	yes	
 book/ch06/e08_dict_iter.ymm	strict	yes	
-book/ch06/e09_nested.ymm	failed	no	checker: error[E0010 UnexpectedTokenError]: unexpected character '?'
+book/ch06/e09_nested.ymm	strict	no	variable type dict[str, dict[str, dict[str, int]]] at 2:4
 book/ch06/e10_key_types.ymm	strict	yes	
 book/ch06/e11_key_named_get.ymm	strict	yes	
 book/ch06/e12_mistake_missing.ymm	dynamic-by-purpose	no	KeyError-by-design mistake demo

@@ -34,3 +34,4 @@ book/ch10/fraction.ymm
 example programs/wordle.ymm
 book/ch10/vec1.ymm
 book/ch10/vec2.ymm
+book/ch06/e09_nested.ymm
