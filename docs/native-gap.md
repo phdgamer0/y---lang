@@ -139,7 +139,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch10/logic6 | a | done (8K) | `and`/`or` that yields an operand of an object and an int at 10:60 (the xor/nand/nor/nxor part is native since 8E) |
 | ch10/ops1 | a | done (8B) | field of type int \| float at 4:10 |
 | ch10/ovl2 | a | done (8L) | checker now refuses a member of an unnarrowed `object()` (S0040); row left the strict set (dynamic-by-purpose) |
-| ch10/refl1 | a | open | field of type dict[str, list[str]] at 21:36 |
+| ch10/refl1 | a | done (8L) | `__function_names__` / `__variable_names__`: compile-time tables (sorted, merged over the MRO, by access level) for a class nothing derives from or a fresh instance |
 | ch10/refl9 | a | done (8L) | VM: `self.__super__` inside a method is lexical (the parent of the class that wrote the method); native uses the static target |
 | ch10/sup2 | a | DONE (long tail 8A) | field of type class[B] at 20:13 |
 | ch10/text3 | a | done (8K) | printing a union of objects at 0:0 |

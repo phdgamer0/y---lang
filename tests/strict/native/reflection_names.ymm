@@ -1,0 +1,26 @@
+#mode=strict
+define class Base: {
+   #public:
+      let ZED : int = 1
+      let ALPHA : int = 2
+      define function __construct__() -> object: { let self.zeta : int = 1  let self.alpha : int = 2 }
+      define function zfun() -> int: { return 1 }
+      define function afun() -> int: { return 1 }
+   #private:
+      let PRIV : int = 3
+      define function pfun() -> int: { return 1 }
+   #protected:
+}
+define class Kid: inherits Base: {
+   #public:
+      let KID : int = 5
+      define function __construct__() -> object: { super().__construct__()  let self.kid : int = 3 }
+      define function kfun() -> int: { return 1 }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   println(Kid().__function_names__)
+   println(Kid().__variable_names__)
+   println(Kid.__function_names__["public"], Kid.__variable_names__["public"]["class"], Kid.__variable_names__["public"]["instance"])
+}

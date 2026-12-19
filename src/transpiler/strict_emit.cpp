@@ -7464,6 +7464,58 @@ Em Emitter::ex0(Expr *e, bool discard) {
 				std::string t = "(&ys_cid_" + classes[cn].decl->parents[0] + ")";
 				return Em{recvC.empty() ? t : "((void)" + recvC + ", " + t + ")", K::CL, false, e->sty};
 			}
+			if ((g->name == "__function_names__" || g->name == "__variable_names__") && g->object->sty) { // 8L: the names by access level, sorted, merged over the MRO (probed); a class nothing derives from, or a fresh instance
+				std::string cn, recvC;
+				bool fresh = g->object->type == ExprType::CALL && !static_cast<CallExpr *>(g->object)->callee && static_cast<CallExpr *>(g->object)->res && static_cast<CallExpr *>(g->object)->res->kind == Resolved::Constructor;
+				bool onClass = g->object->type == ExprType::VAR && g->object->sty->k == TK::ClassObj && !find(static_cast<VarExpr *>(g->object)->name);
+				if (onClass) cn = static_cast<VarExpr *>(g->object)->name;
+				else if (classOfType(g->object->sty)) {
+					cn = classOfType(g->object->sty)->name;
+					if (!classes.count(cn)) unsup("attribute ." + g->name, e->line, e->col);
+					if (!fresh) for (CInfo *o : classOrder) if (o != &classes[cn] && isAncestor(&classes[cn], o)) unsup("." + g->name + " of an instance of a class that has derived classes", e->line, e->col);
+					recvC = guardObj(g->object, 'g', g->name, g->line, g->col);
+				}
+				if (!classes.count(cn) || !classes[cn].errRoot.empty() || kindOf(e->sty) != K::D) unsup("attribute ." + g->name, e->line, e->col);
+				CInfo &ci = classes[cn];
+				std::set<std::string> fn[3], cv[3], iv[3]; // public, private, protected
+				for (CInfo *x : ci.mro) {
+					if (!x->decl || !x->errRoot.empty()) unsup(g->name + " of a class chain with a built-in error", e->line, e->col);
+					std::vector<Stmt *> *bodies[3] = {&x->decl->publicBody, &x->decl->privateBody, &x->decl->protectedBody};
+					for (int a = 0; a < 3; a++)
+						for (Stmt *st : *bodies[a]) {
+							if (st->type == StmtType::FUNC) fn[a].insert(static_cast<FuncStmt *>(st)->name);
+							else if (st->type == StmtType::LET) { std::string ln = static_cast<LetStmt *>(st)->name; cv[a].insert(ln.compare(0, 4, "obj.") == 0 ? ln.substr(4) : ln); }
+							else unsup(g->name + " of this class", e->line, e->col);
+						}
+					for (FuncStmt *f : x->methods) if (f->name == "__construct__") { // every `let self.x` must be a direct statement of the constructor (a field made in a branch exists only sometimes)
+						size_t top = 0, all = 0;
+						for (Stmt *b : f->body) if (b->type == StmtType::LET && static_cast<LetStmt *>(b)->name.compare(0, 5, "self.") == 0) top++;
+						visitStmts(f->body, [&](Stmt *b) { if (b->type == StmtType::LET && static_cast<LetStmt *>(b)->name.compare(0, 5, "self.") == 0) all++; }, [](Expr *) {});
+						if (top != all) unsup(g->name + " of a class whose constructor makes fields conditionally", e->line, e->col);
+					}
+					for (LetStmt *l : x->cfields) iv[(int)l->access].insert(l->name.substr(5));
+				}
+				const bool inst = !onClass;
+				auto lit = [&](const std::set<std::string> &v) {
+					std::string r;
+					for (auto &n : v) r += (r.empty() ? "" : ", ") + std::string("ys::mkc<std::string>(") + strLit(n) + ")";
+					return "ys::mkc<std::vector<ys::Cp<std::string>>>(std::vector<ys::Cp<std::string>>{" + r + "})";
+				};
+				static const char *lv[3] = {"public", "private", "protected"};
+				// a static table: an index chain on the result (`C.__variable_names__["public"]["instance"]`) reads cells of a temporary that would be gone at the end of the statement (shortcut: a list taken out of the
+				// table and changed shows the change in the next read; no row does that)
+				std::string body = "\001 static " + cppT(e->sty) + " _d = [&]() { " + cppT(e->sty) + " _d; ";
+				if (g->name == "__function_names__") {
+					for (int a = 0; a < 3; a++) body += "_d[std::string(" + strLit(lv[a]) + ")] = " + lit(fn[a]) + "; ";
+				} else {
+					for (int a = 0; a < 3; a++) {
+						std::string inner = cppT(e->sty->args[1]);
+						body += "{ " + inner + " _e; _e[std::string(\"instance\")] = " + lit(inst ? iv[a] : std::set<std::string>()) + "; _e[std::string(\"class\")] = " + lit(cv[a]) + "; _d[std::string(" + strLit(lv[a]) + ")] = ys::mkc<" + inner + ">(std::move(_e)); } ";
+					}
+				}
+				body += "return _d; }(); " + (recvC.empty() ? std::string() : "(void)(" + recvC + "); ") + "_d; })";
+				return Em{body, K::D, false, e->sty};
+			}
 			if (g->name == "__parents__" || g->name == "__mro__") { // reflection on a class named in the file or a built-in error, or an instance of a class nothing derives from
 				std::vector<std::string> names;
 				bool known = false;
