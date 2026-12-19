@@ -5,6 +5,7 @@ static inline bool isNanValue(const Value &v) { return (v.type == ValueType::FLO
 #include "ylang/diagnostics.hpp"
 #include "objects.hpp"
 #include "types.hpp"
+#include "installed_ymm.hpp"
 #include "ylang/diagnostics.hpp"
 #include <cstdlib>
 #include <unistd.h>
@@ -1873,6 +1874,10 @@ void VM::run(Chunk &chunk) {
 							// relative to the working directory first, then to the module that imports it
 							if (!fs::exists(p, ec) && p.is_relative() && !moduleDir.empty() && fs::exists(fs::path(moduleDir) / p, ec))
 								p = fs::path(moduleDir) / p;
+							if (!fs::is_regular_file(p, ec)) {
+								std::string inst = installedYmmPath(libName); // an installed library (yenv install)
+								if (!inst.empty()) p = inst;
+							}
 							if (!fs::is_regular_file(p, ec))
 								throw ModuleNotFoundError("Module file not found: " + libName, line, col)
 									.help("the path is relative to the directory the program is run from" + (moduleDir.empty() ? string("") : " (or to " + moduleDir + ")"));

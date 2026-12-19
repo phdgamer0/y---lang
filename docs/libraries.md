@@ -62,9 +62,28 @@ Typing rules in strict code:
 
 ### The manifest form
 
-A `ylib.json` next to the library may carry the same rows in a `signatures` array, with `classes`, `enums` and `values`
-as above for what is not a row (class names and parents, constants, enum members). One manifest for the C++ and the
-pure `.ymm` libraries is planned; this is the part the strict checker reads. See `tests/strict/libs/ylib.json`.
+One `ylib.json` describes a library, C++ (kit) or pure y--. The kit writes it (`YMM_LIB_DESCRIBE=<folder>`), `yenv submit`
+and `yenv install` read it:
+
+| key | content |
+| --- | --- |
+| `name`, `version`, `description` | library name (the index name, any case), `x.y.z`, one line |
+| `kind` | `cpp` (a `liby-<name>.so`) or `ymm` (`.ymm` files) |
+| `entry` | the library file (`liby-json.so`; `mathx.ymm` for a `ymm` library); a library that builds several modules has `modules: [{"module", "entry"}]` instead |
+| `abi` | `YLANG_ABI_VERSION` (`include/ylang/abi.hpp`) the library was built for; `yenv install` refuses another one |
+| `dependencies` | `{"other": ">=0.1.0"}`, installed first when missing |
+| `module`, `functions`, `values`, `enums`, `classes`, `signatures` | the signature part, read by the strict checker as described above. The kit also lists a class's `properties` (fields: name, type, readonly), `"ref": true` on reference out-parameters and `"static": true` on static functions: for the language server, the checker does not read them yet |
+
+A `.ymm` library needs no signature part: a file that starts with `#mode=strict` is typed from its source when it is imported.
+The checker reads `ylib.json` as before (`<Module>.json`, `<module>.json`, `<module>.ylib.json`, `ylib.json` next to the library file);
+`yenv install` writes `<module>.json` and `<module>.ylib.json` into `~/.yenv/lib`. See `tests/strict/libs/ylib.json`.
+
+### Installed `.ymm` libraries
+
+`yenv install <name>` of a `kind: ymm` library copies its files to `~/.yenv/lib/ymm/<name>/`. `import "mathx.ymm"` (and
+`import triple from "mathx.ymm"`) looks in the working directory, then next to the importing module, then in
+`~/.yenv/lib/ymm/mathx.ymm` and `~/.yenv/lib/ymm/mathx/mathx.ymm` (VM, `ymm -c`, the strict checker and `ymm -t`).
+The library's own imports of its other files resolve next to it.
 
 ## The strict native backend
 

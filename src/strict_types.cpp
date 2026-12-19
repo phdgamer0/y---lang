@@ -1,5 +1,6 @@
 // Stage S2 of `#mode=strict`: the static type checker. Declarations, types, scopes and statements live here;
 // expressions are in strict_expr.cpp and calls in strict_calls.cpp.
+#include "installed_ymm.hpp"
 #include "strict_internal.hpp"
 #include "strict_walk.hpp"
 #include "ylang/lexer.hpp"
@@ -629,6 +630,7 @@ std::shared_ptr<StrictModule> StrictTc::loadModule(const std::string &path, Impo
 	std::ifstream in(full, std::ios::binary);
 	if (!in) {
 		in.open(path, std::ios::binary);
+		if (!in) { std::string inst = installedYmmPath(path); if (!inst.empty()) { full = inst; in.open(full, std::ios::binary); } }
 		if (!in) {
 			err("unknown-name", "cannot find the module \"" + path + "\"", at->line, at->col, "", "no such file");
 			return modules[path] = nullptr;
