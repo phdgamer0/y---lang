@@ -2165,6 +2165,6 @@ Branch `strict/rulings6` from `feature-transpiler`; notes in `docs/longtail.md` 
 Branch `strict/slt1` from `feature-transpiler`; plan and per-row table in `docs/strict-gap.md`, notes in `docs/longtail.md` ("Strict long tail 1").
 
 - Manifest: strict 2,446 -> 2,504, native 2,433 -> 2,459, failed 178 -> 27, dynamic-by-purpose 1,189 -> 1,281, skip 25 -> 26 (`strict_manifest_native.py`: problems 0).
-- Buckets of the failed rows: g 22 (checker gaps, all fixed), b 34 (converter copies, all fixed: 36 hand copies and two converter rules), d 92 (now dynamic-by-purpose), o 27 (open, eight owner questions in `docs/strict-gap.md`), skip 1.
+- Buckets of the failed rows: g 22 (checker gaps, all fixed), b 34 (converter copies, all fixed: 30 hand copies and the converter rules), d 92 (now dynamic-by-purpose), o 27 (open, eight owner questions in `docs/strict-gap.md`), skip 1.
 - VM / compiler: identical type specs share one slot (E0033 "Too many typed declarations" only when 256 different types are used); checker crash on `__traverse__` returning `self` fixed.
 - Tests: 12 new `ok_*` in `tests/strict`.
