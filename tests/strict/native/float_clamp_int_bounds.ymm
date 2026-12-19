@@ -1,0 +1,5 @@
+#mode=strict
+define function main() -> None: {
+   let const pi : float = 3.14159
+   println(pi.clamp(0, 3), pi.clamp(4, 9), pi.clamp(0, 10), pi.clamp(0.5, 3), pi.clamp(0, 3.5))
+}

@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+   let t : tuple[int, list[int], dict[int, int]] = (1, [2, 3], {4: 5})
+   println(t, repr(t), string(t))
+   println(t[0], t[1], t[2], length(t))
+   let u : tuple[dict[str, int], list[float]] = ({"a": 1, "b": 2}, [1.5])
+   println(u, u[0])
+   let w : tuple[int, list[int], dict[int, int]] = $t
+   println(w === t, w)
+}

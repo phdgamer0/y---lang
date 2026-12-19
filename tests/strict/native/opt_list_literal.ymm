@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+   println([1, None, 2].compact())
+   let const l : list[int | None] = [1, None, 3]
+   println(l, l[1], length(l))
+}

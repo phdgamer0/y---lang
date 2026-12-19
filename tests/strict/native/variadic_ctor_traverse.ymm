@@ -1,0 +1,16 @@
+#mode=strict
+define class Playlist: {
+   #public:
+      define function __construct__(*songs: str) -> object: { let self.songs : list[str] = list(songs) }
+      define function __traverse__() -> list[str]: { return self.songs }
+      define function again() -> Playlist: { return Playlist(*self.songs) }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let const p : Playlist = Playlist("a", "b", "c")
+   let const q : Playlist = p.again()
+   println(list(p), list(q), list(Playlist()))
+   for s in q do: { print(s, ";") }
+   println()
+}

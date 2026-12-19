@@ -1,0 +1,13 @@
+#mode=strict
+define function main() -> None: {
+   let pairs : list[list[int]] = [[1, 2], [], [3]]
+   println(pairs, length(pairs))
+   pairs.flatten()
+   println(pairs)
+   let fl : list[list[float]] = [[1.5], [2.5, 3.5]]
+   fl.flatten()
+   println(fl)
+   let bs : list[list[bool]] = [[true], [false, true]]
+   bs.flatten()
+   println(bs)
+}

@@ -1200,3 +1200,34 @@ Owner decisions 2026-12-19: one `ylib.json` manifest for C++ and pure `.ymm` lib
 * Properties of library objects (`q.version`, `q.size` of qrgen, `Pt.origin().x`) are not in the description; a library that wants strict users has to list them (request to the kit).
 * Static functions defined with `method(...)` instead of `staticFn(...)` look like instance methods in the description.
 * A library object as a class field, a closure capture, a dict value, `delete`, `$x`, `@x`; `@` reference parameters (the kit cannot declare them).
+
+## Long tail 8L (branch `strict/lt8l`, from `feature-transpiler`, 2026-12-19)
+
+Rows moved (`done (8L)`): `ch10/enum2`, `ch01/p6/x8`, `ch01/p5/j6`, `ch06/b28_edit`, `ch15/p7/d/c42`, `ch07/p7/g09`, `ch07/b02`, `ch07/switch_int_keys`, `ch08/counterdict`, `ch13/scope_c`, `ch06/k03_comp_flatten`, `ch06/e10_key_types`, `ch01/p7/b43`, `ch10/refl9`, `ch10/refl1`, `A/float_formatting`, `A/dictionaries`, `A/magic_methods_containers`, `A/ranges_and_vectors`, `A/state_machine`, `A/linked_list`, `A/files_and_os`. Left the strict set by owner ruling: `ch09/ex39`, `ch09/ex55`, `ch10/ovl2`, `ch04/const_listcopy`, `ch05/ex/const_copy_inner`, `ch05/p6/b17`. Open: `ch05/p7/b26`, `ch08/spreaddict`, `A/cached_functions_and_lambdas` (designs below).
+
+### Checker (owner rulings 2026-12-19)
+
+* `S0040 override-result`: an override must keep the result type of the method it overrides (no covariance: `-> int` over `-> None`, `-> float` over `-> int`, `-> int` over `-> int | float` are errors). Test `bad_override_result`. Ported tests that relied on it (`classes_inheritance_super`, `port_classesinh`) now declare `-> int | float` on the overrides; `lt2_override_float` (a native refusal) is gone.
+* `S0041 unnarrowed-object`: a field read or method call on an `object()` that was not narrowed (`if o is C as v:`). Dunder reflection names stay allowed. Test `bad_unnarrowed_object`.
+* A write into an inner value (list or string element) of a copy of a `let const` list / dict (`let m = c`, not `$c` and not `list(c)`) is `S0026 const-write` at compile time (the VM raises ConstError at run time). Test `bad_const_copy_inner`; the refused-native tests `h15_alias_of_const_list` is gone.
+
+### VM
+
+* `self.__super__` inside a method is lexical: the parent of the class that wrote the method (like `super()`), not of the object's run-time class. Elsewhere (`D().__super__`, `D.__super__`, `obj.__super__`) it is the parent of the object's class as before. Book outputs that change: none (tests/run.sh and the corpus are unchanged).
+* A union type has one fixed member order (the checker's: int, float, bool, str, bigint, None, then collections) whatever the written order, so a store error lists the members the same way and an int is never taken by an earlier `float` member. Only unions of scalars, bigint, None and collections are reordered (a class, fixed-width kind or `any` member keeps the written order).
+
+### Native
+
+* Float and mixed enums: `items()` and `values()` on the class go through the VM list; members of such an enum stay refused.
+* `list[None]` (a `map` whose function returns nothing) is the VM list held as a `ys::V`; `cond & exit(n)` / `& println(...)` (a `bool | None` result) and the truth of a None call; a list literal with `None` elements (`list[T | None]`, optional cells, read back from the VM).
+* `sum([int expression that can overflow ...])` sums the BigInt list on the spot (`ys::sum_vi`); `reverse()` of a list of cells when printed or dropped; `x.flatten()` re-binds a local list of flat lists to the flat list (later uses may only print it).
+* Unions with a `bigint` member: a `ys::Num` alternative (printing, `===` with the int of the same value, truthiness, read back from the VM); `switch` on a union of scalars (`===` per member). A small int goes to the `int` member when there is one, else to the `bigint` member.
+* Dict keyed by a union of scalar kinds and tuples (`std::variant` key: equal only within one alternative, hashed with its index); the VM's own dict methods on a dict of scalar unions (`merge`, `has_value`, `sorted_keys`, ... on a copy, read back; the result of a discarded mutating call is dropped).
+* A tuple holding a list and a fresh dict of scalars (`tuple[int, list[int], dict[int, int]]`, the VM tuple in a `ys::V`); a function whose every `return` is a dict literal of at most one entry (re-inserting the keys of one entry cannot reorder); calls in a module's top-level initialisers (same order rules as the main file, checked against the module's own definitions); `float.clamp(0, 3)` with int bounds when printed at once (the VM method, its int result formatted by the VM); `file | str` library results as the VM value; a `let const` global dict; `list(variadic)`, `Cls(*list)` into a variadic constructor, `list(obj)` of a `__traverse__` that returns a list; `list()` of `range.reverse()`.
+* `self.__super__.f()` and `X().__super__`: the static target (lexical `__super__`). `__function_names__` / `__variable_names__`: compile-time tables (sorted names merged over the MRO, by access level, instance fields from the constructor's top-level `let self.x`) for a class nothing derives from or a fresh instance; the table is a function-local `static`, so a list taken out of it and changed would show the change in the next read (no row does that).
+
+### Left open, with a design and an estimate
+
+* `ch05/p7/b26` (`let r: bigint = @l[0]` into a `list[bigint | int]`): the element is a `ys::Num` cell; a typed bigint reference needs a variable that is a live alias of that cell with the VM's locked-variable rules for stores. Design: a `ys::NumRef` (a `Cp<Num>` plus the sink) used where `IOwn` is used now, with `+=`, `=`, reads and `println` going through its `.i`; the reference dies with the slot like `NRef`. About two days: every operator emitted for a `typedBig` variable has an IOwn assumption.
+* `ch08/spreaddict` (`box(**dims)` with `dims: dict[str, int]` a variable; the result `list[int | dict[str, int]]`): two blockers. The spread binds keys to parameters at run time, with the VM's `UnknownArgumentError` / missing / repeated texts: emit, per callee, a binder `bind_kw(dict, {names, defaults}, **rest)` over `ys::Dict<std::string, V>` that raises those errors (the texts are probed in docs/strict-mode-log-s7.md); about one day. A list element that is a union with a dict alternative needs a dict member in `ys::Un` (a `Cp<Dict>` like the list members); about one day.
+* `A/cached_functions_and_lambdas` (`dict[str, function[(int) -> int]]`, `table[name](6)`): the dict values are `Cp<ys::Fn<...>>` cells (like a list of closures) and a call whose callee is an index expression; `kindOf(Dict)` and `dictCell` take function values, `callValue` takes an `IndexExpr` callee. About one day.

@@ -22,7 +22,7 @@ define class Rect: inherits Shape: {
          self.w = w
          self.h = h
       }
-      define function area() -> int: { return self.w * self.h }
+      define function area() -> int | float: { return self.w * self.h }
    #protected:
    #private:
 }
@@ -41,7 +41,7 @@ define class Circle: inherits Shape: {
          super().__construct__("circle")
          self.r = r
       }
-      define function area() -> float: { return (3.14159 * self.r ** 2).round(2) }
+      define function area() -> int | float: { return (3.14159 * self.r ** 2).round(2) }
    #protected:
    #private:
 }

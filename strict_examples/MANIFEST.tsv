@@ -216,7 +216,7 @@ book/ch01/p5/j2.ymm	strict	yes
 book/ch01/p5/j3.ymm	strict	yes	
 book/ch01/p5/j4.ymm	strict	yes	
 book/ch01/p5/j5.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected expression)
-book/ch01/p5/j6.ymm	strict	no	truth value of this type at 0:0
+book/ch01/p5/j6.ymm	strict	yes	
 book/ch01/p5/j7.ymm	strict	yes	
 book/ch01/p5/j8.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'SystemExit' is not an error class (the original catches an error and prints it)
 book/ch01/p5/k1.ymm	strict	yes	
@@ -418,7 +418,7 @@ book/ch01/p6/x4.ymm	strict	yes
 book/ch01/p6/x5.ymm	strict	yes	
 book/ch01/p6/x6.ymm	strict	yes	
 book/ch01/p6/x7.ymm	strict	yes	
-book/ch01/p6/x8.ymm	strict	no	library result of type list[None] at 2:40
+book/ch01/p6/x8.ymm	strict	yes	
 book/ch01/p6/x9.ymm	dynamic-by-purpose	no	the program uses a bad conversion: cannot throw a value of type int: only errors can be thrown (the original ends with E0017 TypeError)
 book/ch01/p6/y1.ymm	dynamic-by-purpose	no	the program uses a bad conversion: cannot throw a value of type str: only errors can be thrown (the original ends with E0017 TypeError)
 book/ch01/p6/y2.ymm	dynamic-by-purpose	no	the program uses a bad conversion: cannot throw a value of type None: only errors can be thrown (the original ends with E0017 TypeError)
@@ -446,7 +446,7 @@ book/ch01/p7/b28.ymm	strict	yes
 book/ch01/p7/b29.ymm	strict	yes	
 book/ch01/p7/b40.ymm	strict	yes	
 book/ch01/p7/b41.ymm	library	no	'Os.Getenv' has no strict signature yet
-book/ch01/p7/b43.ymm	strict	no	variable type tuple[int, list[int], dict[int, int]] at 3:2
+book/ch01/p7/b43.ymm	strict	yes	
 book/ch01/p7/b44.ymm	dynamic-by-purpose	no	self-containing list
 book/ch01/p7/b45.ymm	strict	yes	
 book/ch01/p7/b46.ymm	strict	yes	
@@ -836,7 +836,7 @@ book/ch04/const_delete.ymm	dynamic-by-purpose	no	the program deletes a variable:
 book/ch04/const_isconst.ymm	strict	yes	
 book/ch04/const_leak.ymm	dynamic-by-purpose	no	the program uses a member that does not exist: '.append()' on a value of the union type int | list[int]: the alternatives have different methods (the original catches an error and prints it)
 book/ch04/const_list.ymm	dynamic-by-purpose	no	the program writes a const: list[int].append() changes its receiver, which is const (ConstError at run time) (the original catches an error and prints it)
-book/ch04/const_listcopy.ymm	strict	no	a const list / dict of lists, strings or objects copied (the VM marks its inner values const) at 4:34
+book/ch04/const_listcopy.ymm	dynamic-by-purpose	no	owner ruling 2026-12-19: a write into an inner value of a copy of a const list is a compile-time const-write (S0026) in strict; the original shows the run-time ConstError on purpose
 book/ch04/const_loop.ymm	dynamic-by-purpose	no	the program writes a const: cannot assign to 's': it is const (ConstError at run time) (the original catches an error and prints it)
 book/ch04/const_nested.ymm	dynamic-by-purpose	no	the program writes a const: list[int].append() changes its receiver, which is const (ConstError at run time) (the original catches an error and prints it)
 book/ch04/const_object.ymm	dynamic-by-purpose	no	the program writes a const: cannot assign to 'c': it is const (ConstError at run time) (the original catches an error and prints it)
@@ -956,7 +956,7 @@ book/ch05/ex/alias_objects_in_list.ymm	strict	yes
 book/ch05/ex/builtin_swap.ymm	strict	yes	
 book/ch05/ex/clone_noreturn.ymm	strict	yes	
 book/ch05/ex/const_copy_free.ymm	strict	yes	
-book/ch05/ex/const_copy_inner.ymm	strict	no	a const list / dict of lists, strings or objects copied (the VM marks its inner values const) at 4:30
+book/ch05/ex/const_copy_inner.ymm	dynamic-by-purpose	no	owner ruling 2026-12-19: a write into an inner value of a copy of a const list is a compile-time const-write (S0026) in strict; the original shows the run-time ConstError on purpose
 book/ch05/ex/const_delete.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete k' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
 book/ch05/ex/const_isconst.ymm	strict	yes	
 book/ch05/ex/const_method.ymm	dynamic-by-purpose	no	the program writes a const: list[int].append() changes its receiver, which is const (ConstError at run time) (the original ends with E0027 ConstError)
@@ -1459,7 +1459,7 @@ book/ch05/p6/b13.ymm	dynamic-by-purpose	no	the program writes a const: cannot as
 book/ch05/p6/b14.ymm	strict	yes	
 book/ch05/p6/b15.ymm	strict	yes	
 book/ch05/p6/b16.ymm	strict	yes	
-book/ch05/p6/b17.ymm	strict	no	a const list / dict of lists, strings or objects copied (the VM marks its inner values const) at 4:25
+book/ch05/p6/b17.ymm	dynamic-by-purpose	no	owner ruling 2026-12-19: a write into an inner value of a copy of a const list is a compile-time const-write (S0026) in strict; the original shows the run-time ConstError on purpose
 book/ch05/p6/b18.ymm	dynamic-by-purpose	no	the program writes a const: list[int].append() changes its receiver, which is const (ConstError at run time) (the original ends with E0027 ConstError)
 book/ch05/p6/b19.ymm	strict	yes	
 book/ch05/p6/b20.ymm	strict	yes	
@@ -1761,7 +1761,7 @@ book/ch06/b24_mistake_index.ymm	strict	yes
 book/ch06/b25_access.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
 book/ch06/b26_fold.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred [after a missing annotation the checker also reports it]
 book/ch06/b27_builtin_queries.ymm	strict	yes	
-book/ch06/b28_edit.ymm	strict	no	list element of another type at 10:13
+book/ch06/b28_edit.ymm	strict	yes	
 book/ch06/c01_tuple_basics.ymm	dynamic-by-purpose	no	the program indexes with the wrong type: a slice of tuple[int, int, int, int] has no static length (the original catches an error and prints it)
 book/ch06/c02_tuple_const.ymm	dynamic-by-purpose	no	the program uses a member that does not exist: a tuple[int, list[int]] has no method 'append' (the original catches an error and prints it)
 book/ch06/c02b_tuple_plus.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign the result of '+=': found tuple[int, int, int], expected tuple[int, int] (the original catches an error and prints it)
@@ -1794,7 +1794,7 @@ book/ch06/e06_dict_delete.ymm	strict	yes
 book/ch06/e07_word_count.ymm	strict	yes	
 book/ch06/e08_dict_iter.ymm	strict	yes	
 book/ch06/e09_nested.ymm	failed	no	checker: error[E0010 UnexpectedTokenError]: unexpected character '?'
-book/ch06/e10_key_types.ymm	strict	no	variable type dict[tuple[int, int] | int | float | bool | str, str] at 3:4
+book/ch06/e10_key_types.ymm	strict	yes	
 book/ch06/e11_key_named_get.ymm	strict	yes	
 book/ch06/e12_mistake_missing.ymm	dynamic-by-purpose	no	KeyError-by-design mistake demo
 book/ch06/e13_dict_extended.ymm	strict	yes	
@@ -1853,7 +1853,7 @@ book/ch06/j07_functional_errors.ymm	failed	no	checker: error[S0028 overload-reso
 book/ch06/k01_comprehensions.ymm	strict	yes	
 book/ch06/k01b_comp_dict_dup.ymm	strict	yes	
 book/ch06/k02_comp_two_for.ymm	strict	yes	
-book/ch06/k03_comp_flatten.ymm	strict	no	flatten() changes its receiver in place (and its type; S15 n18) at 6:9
+book/ch06/k03_comp_flatten.ymm	strict	yes	
 book/ch06/k04_comp_and.ymm	strict	yes	
 book/ch06/k04b_comp_two_vars.ymm	strict	yes	
 book/ch06/k05_grid.ymm	strict	yes	
@@ -1910,7 +1910,7 @@ book/ch07/a04.ymm	strict	yes
 book/ch07/a05.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected '}' to close switch block)
 book/ch07/a06.ymm	strict	yes	
 book/ch07/b01.ymm	dynamic-by-purpose	no	dispatch on the runtime type of an untyped parameter (switch/is)
-book/ch07/b02.ymm	strict	no	parameter type int | float | bool | str | bigint | list[int] | None at 2:1
+book/ch07/b02.ymm	strict	yes	
 book/ch07/binary_search.ymm	strict	yes	
 book/ch07/break_bug_locals.ymm	strict	yes	
 book/ch07/break_bug_nested.ymm	strict	yes	
@@ -2185,7 +2185,7 @@ book/ch07/p7/g05.ymm	dynamic-by-purpose	no	deliberate error test: the original f
 book/ch07/p7/g06.ymm	strict	yes	
 book/ch07/p7/g07.ymm	dynamic-by-purpose	no	switch case type differs from subject (probe)
 book/ch07/p7/g08.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected 'default' block. Default is required.)
-book/ch07/p7/g09.ymm	strict	no	parameter type bigint | None at 2:1
+book/ch07/p7/g09.ymm	strict	yes	
 book/ch07/p7/g10.ymm	strict	yes	
 book/ch07/p7/h01.ymm	failed	no	checker: error[S0023 cannot-infer-type]: the elements of this list have different types (int | float and bigint)
 book/ch07/p7/h02.ymm	failed	no	checker: error[S0023 cannot-infer-type]: the elements of this list have different types (int | str | None and list[int])
@@ -2295,7 +2295,7 @@ book/ch07/switch_duplicates.ymm	strict	yes
 book/ch07/switch_endless.ymm	skip	no	original times out (60 s)
 book/ch07/switch_expr_cases.ymm	strict	yes	
 book/ch07/switch_in_loop.ymm	strict	yes	
-book/ch07/switch_int_keys.ymm	strict	no	parameter type int | float | bool | str | bigint | list[int] | None at 2:1
+book/ch07/switch_int_keys.ymm	strict	yes	
 book/ch07/switch_jump_back.ymm	strict	yes	
 book/ch07/switch_leave_loop.ymm	strict	yes	
 book/ch07/switch_light.ymm	strict	yes	
@@ -2370,7 +2370,7 @@ book/ch08/callobj.ymm	strict	yes
 book/ch08/collatz.ymm	strict	yes	
 book/ch08/constparam.ymm	dynamic-by-purpose	no	the program writes a const: list[int].append() changes its receiver, which is const (ConstError at run time) (the original catches an error and prints it)
 book/ch08/counter.ymm	strict	yes	
-book/ch08/counterdict.ymm	strict	no	function returning a dict (the VM folds a call with constant arguments at compile time and the folded dict comes back with its keys re-inserted: another order) at 2:1
+book/ch08/counterdict.ymm	strict	yes	
 book/ch08/deepparam.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
 book/ch08/defaultfn.ymm	strict	yes	
 book/ch08/defaultfresh.ymm	strict	yes	
@@ -2531,7 +2531,7 @@ book/ch09/ex35.ymm	dynamic-by-purpose	no	the program writes a const: cannot assi
 book/ch09/ex36.ymm	strict	yes	
 book/ch09/ex37.ymm	failed	no	checker: error[S0020 no-such-member]: class 'Animal' has no method 'fetch'
 book/ch09/ex38.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: cannot call the constructor of 'Mid': '__construct__' is missing the argument 'a' (the original catches an error and prints it)
-book/ch09/ex39.ymm	strict	no	override of area with another result type at 13:7
+book/ch09/ex39.ymm	dynamic-by-purpose	no	owner ruling 2026-12-19: an override must keep the result type (no covariance); the checker refuses `-> int` over `-> None` (S0039), the original ran it
 book/ch09/ex40.ymm	strict	yes	
 book/ch09/ex42.ymm	strict	yes	
 book/ch09/ex43.ymm	strict	yes	
@@ -2544,7 +2544,7 @@ book/ch09/ex50.ymm	dynamic-by-purpose	no	the program uses a name that is not def
 book/ch09/ex51.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'self' is not defined (the original ends with E0013 NameError)
 book/ch09/ex52.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'n' is not defined (the original ends with E0013 NameError)
 book/ch09/ex54.ymm	strict	yes	
-book/ch09/ex55.ymm	strict	no	override of area with a result of another numeric kind than the ancestor's at 37:7
+book/ch09/ex55.ymm	dynamic-by-purpose	no	owner ruling 2026-12-19: an override must keep the result type (no covariance); the checker refuses `-> float` over `-> int` (S0039), the original ran it
 book/ch09/ex56.ymm	strict	yes	
 book/ch09/ex57.ymm	strict	yes	
 book/ch09/ex61.ymm	dynamic-by-purpose	no	variable/field changes type
@@ -2632,7 +2632,7 @@ book/ch10/dtor7.ymm	strict	yes
 book/ch10/dtor8.ymm	strict	yes	
 book/ch10/dtor9.ymm	strict	yes	
 book/ch10/enum1.ymm	strict	yes	
-book/ch10/enum2.ymm	strict	no	enum member value at 17:7
+book/ch10/enum2.ymm	strict	yes	
 book/ch10/enum3.ymm	strict	yes	
 book/ch10/enum4.ymm	dynamic-by-purpose	no	the program writes a const: cannot assign to 'Color.RED': it is const (ConstError at run time) (the original catches an error and prints it)
 book/ch10/enum5.ymm	dynamic-by-purpose	no	the program uses a member that does not exist: the enum 'Color' has no member 'PURPLE' (the original catches an error and prints it)
@@ -2686,7 +2686,7 @@ book/ch10/ovl10.ymm	strict	yes
 book/ch10/ovl11.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no overload of 'K.n' takes (bool) (the original catches an error and prints it) [after a missing annotation the checker also reports it]
 book/ch10/ovl12.ymm	strict	yes	
 book/ch10/ovl13.ymm	dynamic-by-purpose	no	the program uses an operator on the wrong types: no __plus__ of class 'Vec' takes a Other (the original catches an error and prints it)
-book/ch10/ovl2.ymm	strict	no	member .x of an `object()` read without narrowing (needs `if o is C as v:`) at 5:67
+book/ch10/ovl2.ymm	dynamic-by-purpose	no	owner ruling 2026-12-19: a member of an `object()` needs `if o is C as v:` first; the checker refuses `o.x` (S0040), the original reads it by name at run time
 book/ch10/ovl3.ymm	strict	yes	
 book/ch10/ovl4.ymm	strict	yes	
 book/ch10/ovl5.ymm	strict	yes	
@@ -2700,7 +2700,7 @@ book/ch10/propover.ymm	strict	yes
 book/ch10/ref1.ymm	strict	yes	
 book/ch10/ref2.ymm	strict	yes	
 book/ch10/ref3.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'o' of 'reset' has no type [the traced run saw: Hooked, Plain]
-book/ch10/refl1.ymm	strict	no	field of type dict[str, list[str]] at 21:36
+book/ch10/refl1.ymm	strict	yes	
 book/ch10/refl10.ymm	dynamic-by-purpose	no	the program uses a member that does not exist: a int has no field '__parents__' (the original catches an error and prints it)
 book/ch10/refl11.ymm	dynamic-by-purpose	no	__variable_pairs__ reflection (heterogeneous values)
 book/ch10/refl12.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot put this in a list[tuple[int] | int | float | str | list[int] | set[int] | dict[str, int] | None]: found bool, expected tuple[int] | int | float | str | lis
@@ -2711,7 +2711,7 @@ book/ch10/refl5.ymm	dynamic-by-purpose	no	the program gives a name a value of an
 book/ch10/refl6.ymm	dynamic-by-purpose	no	__variable_pairs__ reflection (heterogeneous values)
 book/ch10/refl7.ymm	dynamic-by-purpose	no	__variable_pairs__ reflection (heterogeneous values)
 book/ch10/refl8.ymm	dynamic-by-purpose	no	the program uses a member that does not exist: class 'A' has no parent class: `__super__` raises AttributeError (the original catches an error and prints it)
-book/ch10/refl9.ymm	strict	no	method call kind at 9:71
+book/ch10/refl9.ymm	strict	yes	
 book/ch10/reflect_tools.ymm	failed	no	checker: error[S0005 missing-return-type]: '__display__' has no return type [the traced run never reached it]
 book/ch10/ring.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of 'length' takes (Ring) (the original catches an error and prints it)
 book/ch10/sl2.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'k' of '__at__' has no type [the traced run saw: int, slice, str]
@@ -3447,7 +3447,7 @@ book/ch13/s5.ymm	dynamic-by-purpose	no	the program uses a name that is not defin
 book/ch13/s6.ymm	failed	no	checker: error[S0031 unsupported-in-strict]: the library function 'Math.Sqrt' cannot be used as a value: call it
 book/ch13/scope_a.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'Sqrt' is not defined (the original ends with E0013 NameError)
 book/ch13/scope_b.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'Time' is not defined (the original ends with E0013 NameError)
-book/ch13/scope_c.ymm	strict	no	call in a top-level initialiser at 6:21
+book/ch13/scope_c.ymm	strict	yes	
 book/ch13/scope_const.ymm	dynamic-by-purpose	no	the program writes a const: cannot assign to 'SIDES': it is const (ConstError at run time) (the original ends with E0027 ConstError)
 book/ch13/scope_const_dict.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'geometry' is not defined (the original catches an error and prints it)
 book/ch13/scope_const_star.ymm	dynamic-by-purpose	no	the program writes a const: cannot assign to 'SIDES': it is const (ConstError at run time) (the original ends with E0027 ConstError)
@@ -3771,7 +3771,7 @@ book/ch15/p7/d/c38.ymm	strict	yes
 book/ch15/p7/d/c39.ymm	strict	yes	
 book/ch15/p7/d/c40.ymm	strict	yes	
 book/ch15/p7/d/c41.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete r' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
-book/ch15/p7/d/c42.ymm	strict	no	comprehension with an int expression that can overflow (the VM keeps the BigInt in an untyped list) at 4:27
+book/ch15/p7/d/c42.ymm	strict	yes	
 book/ch15/p7/d/c43.ymm	strict	yes	
 book/ch15/p7/d/c44.ymm	strict	yes	
 book/ch15/p7/d/c45.ymm	strict	yes	
@@ -3815,13 +3815,13 @@ example programs/classes_static_fields.ymm	dynamic-by-purpose	no	the program wri
 example programs/comprehensions.ymm	strict	yes	
 example programs/control_flow_loops.ymm	strict	yes	
 example programs/destructors_lifetime.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete r' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
-example programs/dictionaries.ymm	strict	no	dict method merge on a dict of unions at 30:12
+example programs/dictionaries.ymm	strict	yes	
 example programs/digital_clock.ymm	library	no	the library 'Raylib' has no strict signatures yet
 example programs/enums.ymm	dynamic-by-purpose	no	the program writes a const: cannot assign to 'Color.RED': it is const (ConstError at run time) (the original catches an error and prints it)
 example programs/errors_custom_classes.ymm	strict	yes	
 example programs/errors_try_catch_finally.ymm	failed	no	lookup(items, key) is called with a list and with a dict: no single parameter type exists
-example programs/files_and_os.ymm	strict	no	library result of type file | str at 47:22
-example programs/float_formatting.ymm	strict	no	float.clamp with a bound that is not a float (the VM returns the bound as it is) at 23:14
+example programs/files_and_os.ymm	strict	yes	
+example programs/float_formatting.ymm	strict	yes	
 example programs/fstring_format_specs.ymm	strict	yes	
 example programs/functions_defaults_keywords.ymm	dynamic-by-purpose	no	deliberate MissingArgument / TooManyArguments / UnknownArgument errors through spread calls the checker refuses
 example programs/functions_overloads_typed.ymm	dynamic-by-purpose	no	deliberate TypeError tests of typed parameters and returns (label returns a str through `-> int`)
@@ -3829,10 +3829,10 @@ example programs/functions_varargs_spread.ymm	dynamic-by-purpose	no	deliberate T
 example programs/game_of_life.ymm	strict	yes	
 example programs/huffman_tree.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot use as the default of 'data': found None, expected tuple[int, str]
 example programs/julian.ymm	library	no	the library 'Raylib' has no strict signatures yet
-example programs/linked_list.ymm	strict	no	argument of this type for a library call at 103:12
+example programs/linked_list.ymm	strict	yes	
 example programs/list_functional_methods.ymm	failed	no	checker: error[S0027 no-signature]: the type of 'ops' is a bare 'function': it has no signature
 example programs/lists_and_slices.ymm	failed	no	checker: error[S0028 overload-resolution]: no signature of list[int].get() takes (int, str) on a list[int]
-example programs/magic_methods_containers.ymm	strict	no	a variadic parameter used as a whole (only a loop, an index and length() are native) at 11:97
+example programs/magic_methods_containers.ymm	strict	yes	
 example programs/magic_methods_operators.ymm	strict	yes	
 example programs/math_module.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
 example programs/matrix_multiplication.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot assign to the element: found bigint, expected int
@@ -3848,7 +3848,7 @@ example programs/openYNN.ymm	library	no	the library 'OpenNN' has no strict signa
 example programs/pichart.ymm	library	no	the library 'Raylib' has no strict signatures yet
 example programs/prime_sieve.ymm	strict	yes	
 example programs/random_module.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
-example programs/ranges_and_vectors.ymm	strict	no	range of unknown element type passed to list() at 16:22
+example programs/ranges_and_vectors.ymm	strict	yes	
 example programs/ray_caster.ymm	library	no	the library 'Raylib' has no strict signatures yet
 example programs/references_and_copies.ymm	strict	yes	
 example programs/reflection_properties.ymm	dynamic-by-purpose	no	__variable_pairs__ reflection (heterogeneous values)
@@ -3859,7 +3859,7 @@ example programs/serial_module.ymm	dynamic-by-purpose	no	deliberate TypeError te
 example programs/sorting_algorithms.ymm	strict	yes	
 example programs/speedometer.ymm	library	no	the library 'Raylib' has no strict signatures yet
 example programs/stack_and_queue.ymm	failed	no	the Stack holds int and str values: no single element type (`list[int | str]` would need push/pop result types int | str)
-example programs/state_machine.ymm	strict	no	dict held in a global variable (a function could change it while a caller reads it) at 20:1
+example programs/state_machine.ymm	strict	yes	
 example programs/string_methods_edit.ymm	strict	yes	
 example programs/string_methods_query.ymm	strict	yes	
 example programs/switch_and_skip.ymm	strict	yes	

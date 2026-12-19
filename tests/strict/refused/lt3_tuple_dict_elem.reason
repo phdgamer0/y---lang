@@ -1,1 +1,0 @@
-strict-native: no: variable type tuple[int, list[int], dict[int, int]]

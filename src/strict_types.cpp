@@ -1198,6 +1198,13 @@ void StrictTc::checkLet(LetStmt *l) {
 	vi.kind = fn.name.empty() && scopes.size() == 1 ? VarInfo::Global : VarInfo::Local;
 	vi.type = t;
 	vi.isConst = l->isConst;
+	if (l->value && l->value->type == ExprType::VAR && !l->isConst && t) { // `let m = c` of a const collection that holds lists, strings or objects: the copy shares the const inner values
+		VarInfo *src = lookup(static_cast<VarExpr *>(l->value)->name);
+		TypeP st = src ? src->type : nullptr;
+		TypeP el = st && st->k == TK::List && st->args.size() == 1 ? st->args[0] : st && st->k == TK::Dict && st->args.size() == 2 ? st->args[1] : nullptr;
+		if (src && src->isConst && el && (el->k == TK::List || el->k == TK::Str || el->k == TK::Class))
+			vi.constInner = true;
+	}
 	declare(nm, vi);
 	if (declared && vt && !l->asNarrow)
 		narrowStore(nm, l->line, l->col, declared, vt);
@@ -1285,7 +1292,7 @@ static Expr *rootOf(Expr *t) {
 	return t;
 }
 
-bool StrictTc::isConstTarget(Expr *t, std::string *what) {
+bool StrictTc::isConstTarget(Expr *t, std::string *what, bool recv) {
 	// a write through a `const` name, a const field or a const parameter
 	Expr *r = rootOf(t);
 	if (t && t->type == ExprType::VAR) {
@@ -1309,6 +1316,15 @@ bool StrictTc::isConstTarget(Expr *t, std::string *what) {
 	}
 	if (r && r != t && r->type == ExprType::VAR) {
 		VarInfo *vi = lookup(static_cast<VarExpr *>(r)->name);
+		if (vi && vi->constInner && !vi->isConst) { // a write into an element of an element (a method call on an element counts as one level less)
+			int depth = 0;
+			for (Expr *x = t; x && x != r; x = x->type == ExprType::INDEX ? static_cast<IndexExpr *>(x)->base : x->type == ExprType::GET ? static_cast<GetExpr *>(x)->object : r)
+				depth++;
+			if (depth >= (recv ? 1 : 2)) {
+				*what = static_cast<VarExpr *>(r)->name + "[...]";
+				return true;
+			}
+		}
 		if (vi && vi->isConst && vi->kind != VarInfo::Class) {
 			*what = static_cast<VarExpr *>(r)->name;
 			return true;
@@ -1978,6 +1994,47 @@ void StrictTc::collect(const std::vector<Stmt *> &prog) {
 			fi->index = (int)funcs[f->name].size();
 			funcs[f->name].push_back(fi);
 		}
+	// an override keeps the result type of the method it overrides (no covariance: `-> None` by `-> int` and `-> int` by `-> float` are errors)
+	for (Stmt *s : prog) {
+		if (!s || s->type != StmtType::CLASS)
+			continue;
+		auto it = classes.find(static_cast<ClassStmt *>(s)->name);
+		if (it == classes.end() || it->second->decl != static_cast<ClassStmt *>(s))
+			continue;
+		std::vector<std::string> chain = mro(it->first);
+		for (auto &mk : it->second->methods) {
+			if (mk.first == "__construct__" || mk.first == "__destruct__")
+				continue;
+			for (auto &m : mk.second) {
+				if (!m->ret || m->ret->k == TK::Invalid || !m->decl)
+					continue;
+				for (size_t ci = 1; ci < chain.size(); ci++) {
+					ClassData *pc = findClass(chain[ci]);
+					if (!pc)
+						continue;
+					auto pm = pc->methods.find(mk.first);
+					if (pm == pc->methods.end())
+						continue;
+					bool flagged = false;
+					for (auto &q : pm->second) {
+						if (!q->ret || q->ret->k == TK::Invalid || q->params.size() != m->params.size() || q->ret->str() == m->ret->str())
+							continue;
+						bool same = true;
+						for (size_t k = 0; k < q->params.size(); k++)
+							same = same && q->params[k].type == m->params[k].type;
+						if (!same)
+							continue;
+						err("override-result", "'" + mk.first + "' of '" + it->first + "' returns " + m->ret->str() + ", but the method it overrides in '" + chain[ci] + "' returns " + q->ret->str(), m->decl->nameLine ? m->decl->nameLine : m->decl->line, m->decl->nameLine ? m->decl->nameCol : m->decl->col, mk.first, "result differs")
+							.helps.push_back("an override keeps the result type of the method it overrides; declare the same `-> " + q->ret->str() + "` in both");
+						flagged = true;
+						break;
+					}
+					if (flagged)
+						break;
+				}
+			}
+		}
+	}
 	// overloads: two with the same parameter types are a duplicate
 	for (auto &kv : funcs)
 		for (size_t i = 0; i < kv.second.size(); i++)

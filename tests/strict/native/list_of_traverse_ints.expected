@@ -1,0 +1,13 @@
+warning[W0044 never-changed]: 'x' is never changed
+ --> list_of_traverse_ints.Y:7:14
+  |
+7 |          for x in self.items do: { out.append(x * 10) }
+  |              ^ only read
+  = help: write `for const x in ...`
+  = suggestion: make it const: `for const`
+7 ~          for const x in self.items do: { out.append(x * 10) }
+
+warning: list_of_traverse_ints.Y (1 warning)
+[30, 10, 20, 4] [30, 10, 20] 60
+Program finished successfully in X seconds with code 0
+rc=0

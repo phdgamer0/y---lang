@@ -1,0 +1,5 @@
+{"public" : ["__construct__", "afun", "kfun", "zfun"], "private" : ["pfun"], "protected" : []}
+{"public" : {"instance" : ["alpha", "kid", "zeta"], "class" : ["ALPHA", "KID", "ZED"]}, "private" : {"instance" : [], "class" : ["PRIV"]}, "protected" : {"instance" : [], "class" : []}}
+["__construct__", "afun", "kfun", "zfun"] ["ALPHA", "KID", "ZED"] []
+Program finished successfully in X seconds with code 0
+rc=0

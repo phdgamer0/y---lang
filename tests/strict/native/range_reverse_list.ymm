@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   let r := 1...5
+   println(r.step(), list(r.reverse(false)), list(r.reverse(true)))
+   let q := 0..10
+   println(list(q.reverse(false)))
+}

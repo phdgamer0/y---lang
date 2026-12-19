@@ -1,0 +1,14 @@
+#mode=strict
+define function main() -> None: {
+   let d : dict[int | bool | str | tuple[int, int] | float, str] = {1: "int", true: "bool", "s": "string", (1, 2): "tuple", 2.5: "float"}
+   println(d[1], d[true], d["s"], d[(1, 2)], d[2.5], length(d))
+   d[3] = "three"
+   d[1.0] = "one point zero"
+   d[false] = "no"
+   println(d)
+   try: { println(d[9]) } catch KeyError as e do: { println(e.message) }
+   try: { println(d["zz"]) } catch KeyError as e do: { println(e.message) }
+   try: { println(d[0.5]) } catch KeyError as e do: { println(e.message) }
+   try: { println(d[(4, 5)]) } catch KeyError as e do: { println(e.message) }
+   println(length(d))
+}

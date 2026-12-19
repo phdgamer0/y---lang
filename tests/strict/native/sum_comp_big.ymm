@@ -1,0 +1,12 @@
+#mode=strict
+define function main() -> None: {
+    let const l : list[list[int]] = [[9223372036854775807, 1], [3, 4]]
+    println(sum([sum(x) for x in l]))
+    println(sum([x[0] * x[0] * x[1] for x in l]))
+    println(sum([sum(x) for x in l if sum(x) < 0]))
+    let rows : list[list[int]] = [[1], [2, 3]]
+    rows.reverse()
+    println(rows)
+    let names : list[str] = ["a", "b"]
+    println(names.reverse(), names)
+}

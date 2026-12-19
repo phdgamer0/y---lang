@@ -1085,7 +1085,13 @@ void VM::run(Chunk &chunk) {
 							if (!rc)
 								throw AttributeError("Only classes and objects have '__super__'", line, col)
 									.help("a method reached through __super__ runs on the class, so its `self` is None; call the parent's method with `super().name()` instead");
-							// the parent of the object's real class (like `obj` itself), whichever class wrote the running method
+							// inside a method `self.__super__` is lexical: the parent of the class that wrote the running method (`super()` does the same);
+							// anywhere else it is the parent of the object's real class
+							if (frame->function && frame->function->owner && target.type == ValueType::INSTANCE) {
+								const Value &selfv = stack[frame->basePointer];
+								if (selfv.type == ValueType::INSTANCE && selfv.ref.get() == target.ref.get())
+									rc = frame->function->owner;
+							}
 							ClassObject *parent = rc->mro.size() > 1 ? rc->mro[1] : nullptr;
 							if (!parent)
 								throw AttributeError("Class '" + rc->name + "' has no parent class", line, col)

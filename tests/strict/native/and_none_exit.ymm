@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+   let const xs := [x for x in 0..5 if (x === 3 & println("hit", x))]
+   println(xs)
+   let const ys := [x for x in 0..5 if (x === 3 | println("miss", x))]
+   println(ys)
+   let const zs := [x for x in 0..5 if (x === 3 & exit(8))]
+   println(zs)
+}

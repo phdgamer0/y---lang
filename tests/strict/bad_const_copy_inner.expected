@@ -1,0 +1,16 @@
+error[S0026 const-write]: list[int].append() changes its receiver, which is const (ConstError at run time)
+ --> bad_const_copy_inner.Y:9:12
+  |
+9 |    plain[1].append(5)
+  |            ^ const
+  = help: work on a copy: `$x`, or drop `const`
+
+error[S0026 const-write]: cannot assign to 'plain[...]': it is const (ConstError at run time)
+  --> bad_const_copy_inner.Y:10:12
+   |
+10 |    plain[1][0] = 6
+   |            ^ const
+   = help: drop `const` from the declaration, or keep the value as it is
+
+error: could not compile bad_const_copy_inner.Y (2 errors)
+rc=1

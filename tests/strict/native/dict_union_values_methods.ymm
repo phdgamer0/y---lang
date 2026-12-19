@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+   let defaults : dict[str, str | int] = {"colour": "red", "size": 10}
+   let custom : dict[str, int] = {"size": 12, "weight": 3}
+   defaults.merge(custom)
+   println(defaults.sorted_keys(), defaults["size"], defaults)
+   println(defaults.has_value(12), defaults.has_key("colour"), defaults.has_value("blue"))
+   delete defaults["colour"]
+   println(defaults, length(defaults))
+}

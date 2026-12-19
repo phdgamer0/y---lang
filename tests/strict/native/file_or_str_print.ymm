@@ -1,0 +1,6 @@
+#mode=strict
+import FileStream
+define function main() -> None: {
+   println(FileStream.safe_open("/nonexistent_dir_8l/missing.txt", "no such file"))
+   println(FileStream.safe_open("/nonexistent_dir_8l/other.txt", "second"))
+}

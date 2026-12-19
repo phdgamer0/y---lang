@@ -653,6 +653,7 @@ inline std::vector<i64> comp_li(std::vector<I> &&v, const char *pre, int line, i
 	for (const I &x : v) r.push_back(x.v);
 	return r;
 }
+inline I sum_vi(std::vector<I> &v) { I r{0, nullptr}; for (I &x : v) { r = add(r, x); x.b = nullptr; } v.clear(); return r; } // 8L: sum() of a list of ints that may be BigInts
 inline std::string fmt_vi(std::vector<I> &v) {
 	std::string r = "[";
 	for (size_t i = 0; i < v.size(); i++) { if (i) r += ", "; r += fmt_i(v[i]); }
@@ -1284,6 +1285,7 @@ template <class... T> inline V vof(const std::variant<T...> &u) { return std::vi
 inline bool utruthy_x(std::monostate) { return false; }
 inline bool utruthy_x(const std::string &x) { return !x.empty(); }
 inline bool utruthy_x(i64 x) { return x != 0; }
+inline bool utruthy_x(const Num &x) { return ntruthy(x); }
 inline bool utruthy_x(double x) { return x != 0.0; }
 inline bool utruthy_x(bool x) { return x; }
 template <class T> inline bool utruthy_x(const ys::Cp<std::vector<T>> &x) { return !x->empty(); } // LT8B: a list member of a union
@@ -1292,6 +1294,7 @@ template <class... T> inline bool utruthy(const std::variant<T...> &u) { return 
 inline std::string fmt_ux(std::monostate) { return "None"; }
 inline std::string fmt_ux(const std::string &x) { return x; }
 inline std::string fmt_ux(i64 x) { return std::to_string(x); }
+inline std::string fmt_ux(const Num &x) { return fmt_num(x); }
 inline std::string fmt_ux(double x) { return fmt_f(x); }
 inline std::string fmt_ux(bool x) { return x ? "true" : "false"; }
 template <class T> inline std::string fmt_ux(const ys::Cp<std::vector<T>> &x) { return V::str(vof(*x)); }
@@ -1308,9 +1311,12 @@ template <class T> struct is_var : std::false_type {};
 template <class... T> struct is_var<std::variant<T...>> : std::true_type {};
 template <class T> inline bool ueq_val(const T &a, const T &b) { return a == b; }
 template <class T> inline bool ueq_val(const ys::Cp<std::vector<T>> &a, const ys::Cp<std::vector<T>> &b) { return *a == *b; } // a list member: by value
+inline bool ueq_cross(const Num &n, i64 v) { return !n.isF && !n.i.b && n.i.v == v; } // 8L: a bigint member holding a small value is `===` to the int of the same value (the VM's BigInt and Int compare by value)
 template <class X, class B> inline bool ueq_one(const X &x, const B &b) {
-	if constexpr (is_var<B>::value) return std::visit([&](const auto &y) { if constexpr (std::is_same_v<X, std::decay_t<decltype(y)>>) return ueq_val(x, y); else return false; }, b);
+	if constexpr (is_var<B>::value) return std::visit([&](const auto &y) { return ueq_one(x, y); }, b);
 	else if constexpr (std::is_same_v<X, B>) return ueq_val(x, b);
+	else if constexpr (std::is_same_v<X, Num> && std::is_same_v<B, i64>) return ueq_cross(x, b);
+	else if constexpr (std::is_same_v<X, i64> && std::is_same_v<B, Num>) return ueq_cross(b, x);
 	else return false;
 }
 template <class A, class B> inline bool ueq(const A &a, const B &b) {
@@ -1327,7 +1333,8 @@ template <class... T> inline bool ustrict(const std::variant<T...> &a, const std
 template <class... T> inline void read_back(const V &v, std::variant<T...> &dst) {
 	switch (V::tag(v)) {
 	case 0: if constexpr ((std::is_same_v<T, std::monostate> || ...)) dst = std::monostate{}; break;
-	case 1: if constexpr ((std::is_same_v<T, i64> || ...)) dst = as_int(v, S_ELEM, "", 0, 0); break;
+	case 1: if constexpr ((std::is_same_v<T, i64> || ...)) dst = as_int(v, S_ELEM, "", 0, 0); else if constexpr ((std::is_same_v<T, Num> || ...)) dst = Num(as_I(v)); break; // (a small int in a union with a bigint member and no int member is that bigint)
+	case 2: if constexpr ((std::is_same_v<T, Num> || ...)) dst = Num(as_I(v)); break;
 	case 3: if constexpr ((std::is_same_v<T, double> || ...)) dst = as_f(v); break;
 	case 4: if constexpr ((std::is_same_v<T, bool> || ...)) dst = as_b(v); break;
 	case 5: if constexpr ((std::is_same_v<T, std::string> || ...)) dst = as_s(v); break;
@@ -1345,6 +1352,11 @@ template <class Dst> inline Dst to_un_num(const Num &n) {
 	if (n.isF) return Dst(std::in_place_type<double>, n.f);
 	if constexpr (std::is_constructible_v<Dst, std::in_place_type_t<long long>, long long>) return Dst(std::in_place_type<long long>, n.i.v);
 	else return Dst(std::in_place_type<double>, (double)n.i.v);
+}
+// an int expression that may hold a BigInt stored into a union with a bigint member: a boxed value is the bigint member; a small one the int member, else the bigint member
+template <class Dst> inline Dst to_un_int(I x) {
+	if (!x.b && std::is_constructible_v<Dst, std::in_place_type_t<long long>, long long>) { if constexpr (std::is_constructible_v<Dst, std::in_place_type_t<long long>, long long>) return Dst(std::in_place_type<long long>, x.v); }
+	return Dst(std::in_place_type<Num>, Num(x));
 }
 template <class Dst> inline Dst to_un_none() { return Dst(std::in_place_type<std::monostate>); }
 template <class Dst, class P, class X> inline Dst to_un_obj(const std::shared_ptr<X> &p) { return p ? Dst(std::in_place_type<P>, p) : Dst(std::in_place_type<std::monostate>); } // a nullable handle into a union of objects
@@ -1366,6 +1378,7 @@ inline void read_back(const V &v, Num &dst) { dst = V::is_float(v) ? Num(as_f(v)
 inline void read_back(const V &v, i64 &dst) { dst = as_int(v, S_ELEM, "", 0, 0); }
 inline void read_back(const V &v, double &dst) { dst = as_f(v); }
 inline void read_back(const V &v, bool &dst) { dst = as_b(v); }
+template <class T> inline void read_back(const V &v, std::optional<T> &dst) { if (V::is_none(v)) dst.reset(); else { T t{}; read_back(v, t); dst = std::move(t); } } // 8L: a `T | None` list element
 template <class S> inline void read_back(const V &v, std::vector<ys::Cp<S>> &dst) {
 	size_t n = V::len(v);
 	std::vector<ys::Cp<S>> r;
@@ -1750,6 +1763,11 @@ template <class T> struct DH<std::vector<T>> {
 template <class... T> struct DH<std::tuple<T...>> { // a tuple of ints / strings as a key
 	std::size_t operator()(const std::tuple<T...> &t) const { std::size_t h = sizeof...(T) + 0x9e3779b9; std::apply([&](const T &...e) { ((h = h * 1000003u ^ DH<T>{}(e)), ...); }, t); return h; }
 };
+template <> struct DH<bool> { std::size_t operator()(const bool &k) const { return k ? 0x9e3779b9u + 1 : 0x9e3779b9u; } };
+template <> struct DH<double> { std::size_t operator()(const double &k) const { return std::hash<double>{}(k) + 0x9e3779b9; } };
+template <class... T> struct DH<std::variant<T...>> { // 8L: a key of several scalar kinds: the alternative's hash mixed with its index
+	std::size_t operator()(const std::variant<T...> &k) const { return std::visit([&](const auto &x) { return DH<std::decay_t<decltype(x)>>{}(x) * 31u + k.index(); }, k); }
+};
 // 8J: an object as a set element / dict key: equal by the class and every field (`oeq`), hashed like the VM's ValueHash of an instance
 template <class T> struct OKey {
 	op<T> p;
@@ -1768,6 +1786,7 @@ inline std::string dfmt(double v) { return fmt_f(v); }
 inline std::string dfmt(bool v) { return v ? "true" : "false"; }
 inline std::string dfmt(const std::string &v) { return "\"" + v + "\""; }
 inline std::string dfmt(const Num &v) { return fmt_num(v); } // a bigint value
+
 template <class T> inline std::string dfmt(const std::vector<T> &v) { return V::str(vof(v)); } // a list inside a set
 template <class K> using Set = OrdSet<K, DH<K>>;
 template <class K> inline std::string fmt_set(const Set<K> &s) {
@@ -1788,6 +1807,7 @@ template <class T> inline std::string skey_str(const std::vector<T> &k) { return
 template <class K> inline void sremove(Set<K> &s, const K &k, int line, int col) { if (__builtin_expect(s.erase(k) == 0, 0)) raise_set_missing(skey_str(k), line, col); }
 template <class K> inline bool shas(const K &k, const Set<K> &s) { return s.find(k) != s.end(); }
 inline std::string dfmt(std::monostate) { return "None"; }
+template <class... T> inline std::string dfmt(const std::tuple<T...> &t); // (a tuple member of a union key)
 template <class... T> inline std::string dfmt(const std::variant<T...> &u) { return std::visit([](const auto &x) { return dfmt(x); }, u); }
 inline std::string dfmt(const ys::Cp<std::vector<i64>> &p) { return fmt_li(*p); } // a list held by a dict
 inline std::string dfmt(const ys::Cp<std::vector<double>> &p) { return fmt_lf(*p); }
@@ -1839,6 +1859,9 @@ template <size_t I, class T> inline std::tuple_element_t<I, std::decay_t<T>> tge
 inline std::string dkey_str(i64 k) { return std::to_string(k); }
 inline std::string dkey_str(const std::string &k) { return k; }
 template <class... T> inline std::string dkey_str(const std::tuple<T...> &k) { return dfmt(k); }
+inline std::string dkey_str(double k) { return fmt_f(k); } // 8L: the alternatives of a union key
+inline std::string dkey_str(bool k) { return k ? "true" : "false"; }
+template <class... T> inline std::string dkey_str(const std::variant<T...> &k) { return std::visit([](const auto &x) { return dkey_str(x); }, k); }
 inline void unpack_n(size_t have, size_t want, int line, int col) { if (have != want) raise("ValueError", "Cannot unpack " + std::to_string(have) + " values into " + std::to_string(want) + " variables", line, col); } // 8J: `let a, b = list`
 [[noreturn]] void raise_key(const std::string &key, bool del, int line, int col); // "Key not found: k" / "Cannot delete key k: it is not in the dictionary"
 template <class K, class V> inline const V &dat(const Dict<K, V> &d, const K &k, int line, int col) {

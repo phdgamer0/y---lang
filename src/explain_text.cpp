@@ -429,6 +429,27 @@ ymm says: 'n' is a int, not a function
 How to fix:
 Call a function.
 )TXT"},
+		{"override-result", R"TXT(A method that overrides another keeps its result type: a caller that holds the base class relies on it.
+
+Example:
+    define class A: { #public: define function area() -> None: { } #private: #protected: }
+    define class B: inherits A: { #public: define function area() -> int: { return 1 } #private: #protected: }
+
+ymm says: 'area' of 'B' returns int, but the method it overrides in 'A' returns None
+
+How to fix:
+Declare the same result type in both methods.
+)TXT"},
+		{"unnarrowed-object", R"TXT(An `object()` is any class instance, so the static type has no members. Narrow it to a class first.
+
+Example:
+    define function f(o: object()) -> int: { return o.x }
+
+ymm says: '.x' on an `object()`: its class is not known; narrow it first with `if o is C as v:`
+
+How to fix:
+    if o is C as v: { return v.x }
+)TXT"},
 		{"duplicate-overload", R"TXT(Overloads differ in their parameter types; a second definition with the same types can never be chosen.
 
 Example:

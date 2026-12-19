@@ -1,0 +1,14 @@
+warning[W0044 never-changed]: 's' is never changed
+  --> variadic_ctor_traverse.Y:14:8
+   |
+14 |    for s in q do: { print(s, ";") }
+   |        ^ only read
+   = help: write `for const s in ...`
+   = suggestion: make it const: `for const`
+14 ~    for const s in q do: { print(s, ";") }
+
+warning: variadic_ctor_traverse.Y (1 warning)
+["a", "b", "c"] ["a", "b", "c"] []
+a ;b ;c ;
+Program finished successfully in X seconds with code 0
+rc=0

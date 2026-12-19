@@ -1,0 +1,12 @@
+#mode=strict
+define function main() -> None: {
+   let const grid : list[list[int]] = [[1, 2], [3]]
+   let plain : list[list[int]] = grid
+   let own : list[list[int]] = $grid
+   plain.append([4])
+   plain[0] = [7]
+   own[0].append(9)
+   plain[1].append(5)
+   plain[1][0] = 6
+   println(plain, own)
+}

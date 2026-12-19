@@ -821,6 +821,11 @@ TypeP StrictTc::get(GetExpr *g) {
 	}
 	if (ot->k == TK::ClassObj || ot->k == TK::Class) {
 		ClassData *cd = findClass(ot->name);
+		if (!cd && ot->k == TK::Class && ot->name == "object" && !(g->name.size() > 4 && g->name.compare(0, 2, "__") == 0)) {
+			err("unnarrowed-object", "'." + g->name + "' on an `object()`: its class is not known; narrow it first with `if o is C as v:`", g->line, g->col, g->name, "object()")
+				.helps.push_back("the VM looks the member up by name at run time; a strict file asks `if o is C as v:` and uses `v`");
+			return tInvalid();
+		}
 		if (!cd)
 			return tInvalid();
 		std::string where;

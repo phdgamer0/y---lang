@@ -1,0 +1,17 @@
+#mode=strict
+define function make_counter() -> dict[str, int]: {
+   return {"n": 0}
+}
+
+define function tick(@counter: dict[str, int]) -> int: {
+   counter["n"] += 1
+   return counter["n"]
+}
+
+define function main() -> None: {
+   let a : dict[str, int] = make_counter()
+   let b : dict[str, int] = make_counter()
+   tick(@a)
+   tick(@a)
+   println(tick(@a), tick(@b))
+}

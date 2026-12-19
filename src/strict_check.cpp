@@ -46,6 +46,8 @@ const std::vector<LintInfo> &strictTable() {
 		{"capture-unknown", "a closure capture list (`function<<a, b>>`) that names a variable which is not visible where the function is made"},
 		{"capture-name", "a closure capture list that names a parameter of the same function"},
 		{"instance-method-on-class", "an instance method (its body uses `self`) called on the class itself, with no object"},
+		{"override-result", "a method that overrides another with a different result type (no covariance)"},
+		{"unnarrowed-object", "a field or method of an `object()` value that was not narrowed to a class first"},
 	};
 	return table;
 }

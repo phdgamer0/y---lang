@@ -1,0 +1,22 @@
+#mode=strict
+let hello : str = "the global hello"
+
+define function first() -> None: {
+   import hello, Box from "mod_scope_init.ymm"
+   println(hello())
+   println(Box(7).get())
+}
+
+define function second() -> None: {
+   for i in 0..3 do: {
+      import Box from "mod_scope_init.ymm"
+      println(Box(i).get())
+   }
+}
+
+define function main() -> None: {
+   println(hello)
+   first()
+   println(hello)
+   second()
+}

@@ -854,6 +854,13 @@ TypeP StrictTc::methodCall(MethodCallExpr *m, TypeP expected) {
 		}
 		return tInvalid();
 	}
+	if (ot->k == TK::Class && ot->name == "object" && !findClass("object") && !(m->method.size() > 4 && m->method.compare(0, 2, "__") == 0)) {
+		for (auto *a : m->args)
+			expr(isNamedArg(a) ? static_cast<BinExpr *>(a)->right : a);
+		err("unnarrowed-object", "'." + m->method + "()' on an `object()`: its class is not known; narrow it first with `if o is C as v:`", m->line, m->col, m->method, "object()")
+			.helps.push_back("the VM looks the member up by name at run time; a strict file asks `if o is C as v:` and uses `v`");
+		return tInvalid();
+	}
 	if (ot->k == TK::Class && !strictOpaqueClass(ot->name)) {
 		ClassData *cd = findClass(ot->name);
 		std::string where;
@@ -935,7 +942,7 @@ TypeP StrictTc::builtinMethod(MethodCallExpr *m, TypeP recv, TypeP) {
 				return tInvalid();
 			}
 	std::string cw;
-	bool constRecv = isConstTarget(m->object, &cw);
+	bool constRecv = isConstTarget(m->object, &cw, true);
 	bool found = false;
 	TypeP r = sigCall(key, m->method, recv->str() + "." + m->method + "()", m->args, recv, m, &found, Resolved::BuiltinMethod, key, constRecv);
 	if (found)

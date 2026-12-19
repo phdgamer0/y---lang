@@ -1,0 +1,15 @@
+warning[W0044 never-changed]: 's' is never changed
+ --> const_global_dict.Y:4:22
+  |
+4 | define function step(s: str) -> str: { return NEXT[s] }
+  |                      ^ only read
+  = help: write `const s` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const s`
+4 ~ define function step(const s: str) -> str: { return NEXT[s] }
+
+warning: const_global_dict.Y (1 warning)
+unlocked locked {"locked" : "unlocked", "unlocked" : "locked"} 2
+{"y" : 2, "z" : 3, "w" : 4} 1
+Key not found: zz
+Program finished successfully in X seconds with code 0
+rc=0
