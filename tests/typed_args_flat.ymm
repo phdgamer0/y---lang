@@ -1,0 +1,65 @@
+~ typed collection parameters: every call re-validates the elements (a wrong element is caught after any mutation); the flat-scalar fast path must not weaken that
+define function fi(xs: list[int]) -> int: { return length(xs) }
+define function fs(xs: list[str]) -> int: { return length(xs) }
+define function fd(d: dict[str, int]) -> int: { return length(d) }
+define function ff(xs: list[float]) -> float: { return xs[0] }
+define function fl(xs: list[list[int]]) -> int: { return length(xs) }
+define function fu(xs: list[int | str]) -> int: { return length(xs) }
+define function mut(xs): {
+   xs.append("x")
+}
+define function main(): {
+   let a = [1, 2, 3]
+   try: { println("fi good ok " + string(fi(a))) } catch TypeError as e do: { println("fi good TypeError") }
+   a.append("x")
+   try: { println("fi append ok " + string(fi(a))) } catch TypeError as e do: { println("fi append TypeError") }
+   let b = [1, 2]
+   b.insert(0, "x")
+   try: { println("fi insert ok " + string(fi(b))) } catch TypeError as e do: { println("fi insert TypeError") }
+   let c = [1, 2]
+   c.extend(["x"])
+   try: { println("fi extend ok " + string(fi(c))) } catch TypeError as e do: { println("fi extend TypeError") }
+   let d = [1, 2]
+   d[1] = "x"
+   try: { println("fi index ok " + string(fi(d))) } catch TypeError as e do: { println("fi index TypeError") }
+   let e = [1, 2, 3]
+   e[0:2] = ["x", "y"]
+   try: { println("fi slice ok " + string(fi(e))) } catch TypeError as e do: { println("fi slice TypeError") }
+   let f = [1]
+   f += ["x"]
+   try: { println("fi += ok " + string(fi(f))) } catch TypeError as e do: { println("fi += TypeError") }
+   let g = [1, 2]
+   let h = @g
+   h.append("x")
+   try: { println("fi alias ok " + string(fi(g))) } catch TypeError as e do: { println("fi alias TypeError") }
+   let i = [1, 2]
+   mut(@i)
+   try: { println("fi @out ok " + string(fi(i))) } catch TypeError as e do: { println("fi @out TypeError") }
+   let j = ["a"]
+   try: { println("fs good ok " + string(fs(j))) } catch TypeError as e do: { println("fs good TypeError") }
+   j.append(1)
+   try: { println("fs append ok " + string(fs(j))) } catch TypeError as e do: { println("fs append TypeError") }
+   let k = {"a": 1}
+   try: { println("fd good ok " + string(fd(k))) } catch TypeError as e do: { println("fd good TypeError") }
+   k["b"] = "x"
+   try: { println("fd set ok " + string(fd(k))) } catch TypeError as e do: { println("fd set TypeError") }
+   let k2 = {"a": 1}
+   k2[2] = 1
+   try: { println("fd key ok " + string(fd(k2))) } catch TypeError as e do: { println("fd key TypeError") }
+   let m = [1, 2]
+   try: { println("ff widen ok " + string(ff(m))) } catch TypeError as e do: { println("ff widen TypeError") }
+   let n = [[1], [2]]
+   try: { println("fl good ok " + string(fl(n))) } catch TypeError as e do: { println("fl good TypeError") }
+   try: { n[0].append("x") } catch TypeError as e do: { println("fl inner write TypeError") }
+   try: { println("fl inner ok " + string(fl(n))) } catch TypeError as e do: { println("fl inner TypeError") }
+   let o = [1, "a"]
+   try: { println("fu good ok " + string(fu(o))) } catch TypeError as e do: { println("fu good TypeError") }
+   o.append(2.5)
+   try: { println("fu append ok " + string(fu(o))) } catch TypeError as e do: { println("fu append TypeError") }
+   let p = [2, 1]
+   p.sort()
+   p.reverse()
+   try: { println("fi sort ok " + string(fi(p))) } catch TypeError as e do: { println("fi sort TypeError") }
+   let q = [1, true]
+   try: { println("fi bool ok " + string(fi(q))) } catch TypeError as e do: { println("fi bool TypeError") }
+}
