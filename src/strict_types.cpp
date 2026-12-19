@@ -1164,6 +1164,14 @@ void StrictTc::checkLet(LetStmt *l) {
 	if (l->spec)
 		declared = resolveSpec(l->spec.get(), ValueType::NOTYPE, false, l->line, l->col, "'" + nm + "'");
 	TypeP vt = nullptr;
+	if (!field && declared && declared->k == TK::Func && l->value && l->value->type == ExprType::LAMBDA) {
+		// `let fact: function[(int) -> int] = lambda ...` may call `fact` in its own body: the name exists (with the written type) while the body is checked
+		VarInfo pre;
+		pre.kind = fn.name.empty() && scopes.size() == 1 ? VarInfo::Global : VarInfo::Local;
+		pre.type = declared;
+		pre.isConst = l->isConst;
+		declare(nm, pre);
+	}
 	if (l->value)
 		vt = expr(l->value, declared);
 	TypeP t;

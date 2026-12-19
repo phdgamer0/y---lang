@@ -1,0 +1,9 @@
+#mode=strict
+let const fact: function[(int) -> int] = define lambda function(n: int) -> int: {
+   if n <= 1: { return 1 }
+   return n * fact(n - 1)
+}
+
+define function main() -> None: {
+   println(fact(5))
+}
