@@ -2125,7 +2125,7 @@ Branch `strict/lt8l` from `feature-transpiler`; notes in `docs/longtail.md` ("Lo
 - Checker (owner rulings): `S0040 override-result` (no covariance), `S0041 unnarrowed-object`, a write into an inner value of a copy of a const list is `S0026 const-write` at compile time. Six rows left the strict set (`ex39`, `ex55`, `ovl2`, `const_listcopy`, `const_copy_inner`, `b17`).
 - VM: `self.__super__` inside a method is lexical; a union has one fixed member order (the checker's).
 - Native: 22 rows (float / mixed enums, bigint union members and `switch` on unions, dict keyed by a union, tuple of list and dict, `list[None]`, `cond & exit()`, list literal with None, overflowing `sum` comprehension, `flatten`, module initialiser calls, VM dict methods on unions, const global dict, `list(obj)` of a traverse, reflection name tables, lexical `__super__`).
-- Strict examples: native 2,408 -> 2,429 of 2,446 strict. Open (a): `b26`, `spreaddict`, `cached_functions_and_lambdas` (designs in `docs/longtail.md`).
+- Strict examples: native 2,408 -> 2,430 of 2,446 strict. Open (a): `b26`, `spreaddict`, `cached_functions_and_lambdas` (designs in `docs/longtail.md`).
 
 ## Rulings 5 (D142)
 

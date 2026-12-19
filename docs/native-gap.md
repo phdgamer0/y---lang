@@ -1,6 +1,6 @@
 # Native gap: strict rows without a native program
 
-Summary after long tail 8L (manifest: strict 2,446, native 2,429; before: strict 2,452, native 2,408): (a) done 8L: 28 rows; (a) left open: 3 (`ch05/p7/b26`, `ch08/spreaddict`, `A/cached_functions_and_lambdas`, designs in docs/longtail.md); rows that left the strict set by owner ruling: 6 (`ch09/ex39`, `ch09/ex55`, `ch10/ovl2`, `ch04/const_listcopy`, `ch05/ex/const_copy_inner`, `ch05/p6/b17`); (b) by nature: 13 (unchanged); (c): 0.
+Summary after long tail 8L (manifest: strict 2,446, native 2,430; before: strict 2,452, native 2,408): (a) done 8L: 28 rows; (a) left open: 3 (`ch05/p7/b26`, `ch08/spreaddict`, `A/cached_functions_and_lambdas`, designs in docs/longtail.md); rows that left the strict set by owner ruling: 6 (`ch09/ex39`, `ch09/ex55`, `ch10/ovl2`, `ch04/const_listcopy`, `ch05/ex/const_copy_inner`, `ch05/p6/b17`); (b) by nature: 13 (unchanged); (c): 0.
 
 
 Rows of `strict_examples/MANIFEST.tsv` with status `strict` and native `no` at the start of long tail 7: 175 (strict 2463, native 2288).

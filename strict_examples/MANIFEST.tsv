@@ -2700,7 +2700,7 @@ book/ch10/propover.ymm	strict	yes
 book/ch10/ref1.ymm	strict	yes	
 book/ch10/ref2.ymm	strict	yes	
 book/ch10/ref3.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'o' of 'reset' has no type [the traced run saw: Hooked, Plain]
-book/ch10/refl1.ymm	strict	no	field of type dict[str, list[str]] at 21:36
+book/ch10/refl1.ymm	strict	yes	
 book/ch10/refl10.ymm	dynamic-by-purpose	no	the program uses a member that does not exist: a int has no field '__parents__' (the original catches an error and prints it)
 book/ch10/refl11.ymm	dynamic-by-purpose	no	__variable_pairs__ reflection (heterogeneous values)
 book/ch10/refl12.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot put this in a list[tuple[int] | int | float | str | list[int] | set[int] | dict[str, int] | None]: found bool, expected tuple[int] | int | float | str | lis
