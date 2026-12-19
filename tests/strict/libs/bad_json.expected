@@ -1,0 +1,50 @@
+warning[W0001 unused-variable]: 'a' is never read
+ --> bad_json.Y:5:8
+  |
+5 |    let a: int = KitTest.JsonEcho(5)
+  |        ^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_a`
+5 ~    let _a: int = KitTest.JsonEcho(5)
+
+error[S0017 type-mismatch]: cannot initialise 'a': found json, expected int
+ --> bad_json.Y:5:24
+  |
+5 |    let a: int = KitTest.JsonEcho(5)
+  |                        ^ json
+  = help: a json value must be narrowed first: `if v is int as n:` gives an int (`is dict as d`: dict[str, json], `is list as l`: list[json], `is str`, `is float`, `is bool`, `is None`); see docs/json-type.md
+
+warning[W0001 unused-variable]: 'b' is never read
+ --> bad_json.Y:6:8
+  |
+6 |    let b: json = KitTest.JsonEcho((1, 2))
+  |        ^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_b`
+6 ~    let _b: json = KitTest.JsonEcho((1, 2))
+
+error[S0028 overload-resolution]: no signature of KitTest.JsonEcho takes (tuple[int, int])
+ --> bad_json.Y:6:25
+  |
+6 |    let b: json = KitTest.JsonEcho((1, 2))
+  |                         ^
+  = help: the signatures are:
+  @KitTest.JsonEcho(json) -> json
+
+warning[W0001 unused-variable]: 'c' is never read
+ --> bad_json.Y:7:8
+  |
+7 |    let c: json = KitTest.JsonEcho({1: 2})
+  |        ^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_c`
+7 ~    let _c: json = KitTest.JsonEcho({1: 2})
+
+error[S0017 type-mismatch]: cannot use this key in a dict[str, json]: found int, expected str
+ --> bad_json.Y:7:36
+  |
+7 |    let c: json = KitTest.JsonEcho({1: 2})
+  |                                    ^ int
+  = help: the only implicit conversion is int to float (and int to bigint)
+
+error: could not compile bad_json.Y (3 errors, 3 warnings)

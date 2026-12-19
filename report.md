@@ -2151,3 +2151,11 @@ Branch `strict/lt8m` from `feature-transpiler`; notes in `docs/longtail.md` ("Lo
 
 - Native: `**dict` spread bound at run time with the VM's error texts (`ys::kw_check` / `kw_nodup` / `kw_find` / `kw_rest`); a `dict[str, scalar]` member of a union (shared cell); typed `bigint` reference into a `list[bigint | int]` (alias of the `Num` cell).
 - Rows: `ch08/spreaddict`, `ch05/p7/b26`. Manifest: strict 2,446, native 2,433, problems 0. No open (a) rows.
+
+## Rulings 6 (D146)
+
+Branch `strict/rulings6` from `feature-transpiler`; notes in `docs/longtail.md` ("Rulings 6"), design in `docs/json-type.md`.
+
+- Sets share objects (owner 2026-12-19): `setAdd` leaves class instances as they are (VM and native); `s.add($o)` / `{$o}` copy. Equality and hash stay structural; mutating an element breaks the set's hash invariant (documented, not prevented). Dict keys: an object key was never copied (only list / set / bytes keys), so no change there. Output changes: the book's ch06 section 6.4.2 `Box` example (`5` / `1` becomes `5` / `5`); the native test `set_dict_objects`.
+- Built-in `json` type: checker type, `is ... as` narrowing (`dict[str, json]`, `list[json]`, scalars; `is int` gives `int | bigint`), literals, library signatures (`json` in rows, kit parameter check), native support through `ys::V`. y-lib-json 0.1.2 returns `json` where it returned `any`.
+- Tests: VM `tests/set_share_objects`; strict `ok_json_narrow`, `ok_json_mutate`, `bad_json_misuse`, libs `ok_json`, `bad_json`; native `json_basic`, `json_more`, `set_dict_objects`.

@@ -1,0 +1,13 @@
+a list
+b string
+c None
+5
+6
+hi!
+None
+3
+k integer
+j list
+{"a" : [1, 2], "b" : "x", "c" : None}
+Program finished successfully in X seconds with code 0
+rc=0

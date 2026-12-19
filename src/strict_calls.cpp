@@ -980,5 +980,7 @@ TypeP StrictTc::builtinMethod(MethodCallExpr *m, TypeP recv, TypeP) {
 	Diagnostic &d = err("no-such-member", "a " + recv->str() + " has no method '" + m->method + "'", m->line, m->col, m->method, "no such method");
 	if (!guess.empty())
 		d.helps.push_back("did you mean '" + guess + "'?");
+	if (recv->k == TK::Json)
+		d.helps.push_back("narrow it first: `if v is dict as d:`, `is list as l`, `is int as n`, ... (docs/json-type.md)");
 	return tInvalid();
 }

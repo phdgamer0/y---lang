@@ -1,0 +1,16 @@
+#mode=strict
+~ a library result and parameter typed json (docs/json-type.md): narrowing, the VM value bridge natively
+import KitTest
+
+define function main() -> None: {
+   let const v: json = KitTest.JsonEcho({"a": [1, 2, {"b": None}], "c": "text", "d": 2.5})
+   if v is dict as const d: {
+      for const k in d do: { println(k, typeof(d[k])) }
+      if d["a"] is list as const l: {
+         println(length(l), typeof(l[2]))
+         let const echoed: json = KitTest.JsonEcho(l)
+         println(echoed)
+      }
+   }
+   println(KitTest.JsonEcho(5), KitTest.JsonEcho(None), KitTest.JsonEcho("s"))
+}

@@ -855,6 +855,21 @@ V range_v(std::initializer_list<V> se, bool si, bool ei, int line, int col) {
 	});
 	return V();
 }
+int json_kind(const V &v) {
+	switch (V::tag(v)) {
+	case 0: return 0;
+	case 4: return 1;
+	case 1: return 2;
+	case 2: return 3;
+	case 3: return 4;
+	case 5: return 5;
+	default: {
+		const Value *x = vp(v);
+		if (x->type == ValueType::REFERENCE && x->get_ptr_safe()) x = x->get_ptr_safe();
+		return x->type == ValueType::LIST ? 6 : x->type == ValueType::DICT ? 7 : -1;
+	}
+	}
+}
 bool in_range(const V &item, const V &range) { // the VM's OP_IS_IN on a RangeObject
 	const Value &lhs = *vp(item);
 	auto *rng = static_cast<RangeObject *>(vp(range)->ref.get());

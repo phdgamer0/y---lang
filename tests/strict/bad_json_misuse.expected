@@ -1,0 +1,221 @@
+warning[W0001 unused-variable]: 'x' is never read
+ --> bad_json_misuse.Y:9:8
+  |
+9 |    let x: int = v
+  |        ^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_x`
+9 ~    let _x: int = v
+
+error[S0017 type-mismatch]: cannot initialise 'x': found json, expected int
+ --> bad_json_misuse.Y:9:17
+  |
+9 |    let x: int = v
+  |                 ^ json
+  = help: a json value must be narrowed first: `if v is int as n:` gives an int (`is dict as d`: dict[str, json], `is list as l`: list[json], `is str`, `is float`, `is bool`, `is None`); see docs/json-type.md
+
+warning[W0001 unused-variable]: 'y' is never read
+  --> bad_json_misuse.Y:10:8
+   |
+10 |    let y = v["a"]
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_y`
+10 ~    let _y = v["a"]
+
+error[S0001 untyped-declaration]: variable 'y' has no type
+  --> bad_json_misuse.Y:10:8
+   |
+10 |    let y = v["a"]
+   |        ^ no type
+   = help: a strict file fixes the type of every variable: write `let y := value` (the type of the value) or `let y: T = value`
+   = suggestion: fix the type from the value: `let y := ...`
+10 ~    let y := v["a"]
+
+error[S0032 bad-subscript]: a json cannot be indexed
+  --> bad_json_misuse.Y:10:13
+   |
+10 |    let y = v["a"]
+   |             ^ json
+   = help: narrow it first: `if v is dict as d:`, `is list as l`, `is int as n`, ... (docs/json-type.md)
+
+warning[W0001 unused-variable]: 'z' is never read
+  --> bad_json_misuse.Y:11:8
+   |
+11 |    let z = v + 1
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_z`
+11 ~    let _z = v + 1
+
+error[S0001 untyped-declaration]: variable 'z' has no type
+  --> bad_json_misuse.Y:11:8
+   |
+11 |    let z = v + 1
+   |        ^ no type
+   = help: a strict file fixes the type of every variable: write `let z := value` (the type of the value) or `let z: T = value`
+   = suggestion: fix the type from the value: `let z := ...`
+11 ~    let z := v + 1
+
+error[S0022 operator-type]: '+' does not work on json and int
+  --> bad_json_misuse.Y:11:14
+   |
+11 |    let z = v + 1
+   |              ^ unsupported operands
+   = help: the VM raises TypeError for these operand types
+
+warning[W0001 unused-variable]: 't' is never read
+  --> bad_json_misuse.Y:12:8
+   |
+12 |    let t: json = (1, 2)
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_t`
+12 ~    let _t: json = (1, 2)
+
+error[S0017 type-mismatch]: cannot initialise 't': found tuple[int, int], expected json
+  --> bad_json_misuse.Y:12:18
+   |
+12 |    let t: json = (1, 2)
+   |                  ^ tuple[int, int]
+   = help: the only implicit conversion is int to float (and int to bigint)
+
+warning[W0001 unused-variable]: 'w' is never read
+  --> bad_json_misuse.Y:13:8
+   |
+13 |    let w: json = {1: 2}
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_w`
+13 ~    let _w: json = {1: 2}
+
+error[S0017 type-mismatch]: cannot use this key in a dict[str, json]: found int, expected str
+  --> bad_json_misuse.Y:13:19
+   |
+13 |    let w: json = {1: 2}
+   |                   ^ int
+   = help: the only implicit conversion is int to float (and int to bigint)
+
+warning[W0001 unused-variable]: 'u' is never read
+  --> bad_json_misuse.Y:15:8
+   |
+15 |    let u: json = s
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_u`
+15 ~    let _u: json = s
+
+error[S0017 type-mismatch]: cannot initialise 'u': found set[int], expected json
+  --> bad_json_misuse.Y:15:18
+   |
+15 |    let u: json = s
+   |                  ^ set[int]
+   = help: the only implicit conversion is int to float (and int to bigint)
+
+warning[W0001 unused-variable]: 'r' is never read
+  --> bad_json_misuse.Y:17:8
+   |
+17 |    let r: json = q
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_r`
+17 ~    let _r: json = q
+
+warning[W0001 unused-variable]: 'g' is never read
+  --> bad_json_misuse.Y:19:8
+   |
+19 |    let g: json = f
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_g`
+19 ~    let _g: json = f
+
+error[S0028 overload-resolution]: no signature of 'length' takes (json)
+  --> bad_json_misuse.Y:20:12
+   |
+20 |    println(length(v))
+   |            ^^^^^^
+   = help: the signatures are:
+  .length(sized) -> int
+
+error[S0020 no-such-member]: a json has no method 'keys'
+  --> bad_json_misuse.Y:21:6
+   |
+21 |    v.keys()
+   |      ^^^^ no such method
+   = help: narrow it first: `if v is dict as d:`, `is list as l`, `is int as n`, ... (docs/json-type.md)
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> bad_json_misuse.Y:22:8
+   |
+22 |    for k in v do: { println(k) }
+   |        ^ only read
+   = help: write `for const k in ...`
+   = suggestion: make it const: `for const`
+22 ~    for const k in v do: { println(k) }
+
+error[S0032 bad-subscript]: cannot loop over a value of type json
+  --> bad_json_misuse.Y:22:13
+   |
+22 |    for k in v do: { println(k) }
+   |             ^ json
+
+warning[W0001 unused-variable]: 'bad' is never read
+  --> bad_json_misuse.Y:24:11
+   |
+24 |       let bad: int = d["a"]
+   |           ^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_bad`
+24 ~       let _bad: int = d["a"]
+
+error[S0017 type-mismatch]: cannot initialise 'bad': found json, expected int
+  --> bad_json_misuse.Y:24:23
+   |
+24 |       let bad: int = d["a"]
+   |                       ^ json
+   = help: a json value must be narrowed first: `if v is int as n:` gives an int (`is dict as d`: dict[str, json], `is list as l`: list[json], `is str`, `is float`, `is bool`, `is None`); see docs/json-type.md
+
+warning[W0001 unused-variable]: 'ok' is never read
+  --> bad_json_misuse.Y:25:11
+   |
+25 |       let ok: json = d["a"]
+   |           ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_ok`
+25 ~       let _ok: json = d["a"]
+
+warning[W0001 unused-variable]: 'm' is never read
+  --> bad_json_misuse.Y:28:11
+   |
+28 |       let m: str = n
+   |           ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_m`
+28 ~       let _m: str = n
+
+error[S0017 type-mismatch]: cannot initialise 'm': found int | bigint, expected str
+  --> bad_json_misuse.Y:28:20
+   |
+28 |       let m: str = n
+   |                    ^ int | bigint
+   = help: the only implicit conversion is int to float (and int to bigint)
+
+warning[W0001 unused-variable]: 'p' is never read
+  --> bad_json_misuse.Y:30:8
+   |
+30 |    let p: json = Pt()
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_p`
+30 ~    let _p: json = Pt()
+
+error[S0017 type-mismatch]: cannot initialise 'p': found Pt, expected json
+  --> bad_json_misuse.Y:30:18
+   |
+30 |    let p: json = Pt()
+   |                  ^^ Pt
+   = help: the only implicit conversion is int to float (and int to bigint)
+
+error: could not compile bad_json_misuse.Y (14 errors, 13 warnings)
+rc=1

@@ -1,0 +1,57 @@
+#mode=strict
+define function make() -> json: {
+   return {"n": 1, "xs": [1, 2.5, "s", None, true], "o": {"deep": [[1], [2, 3]]}}
+}
+define function first_int(xs: list[json]) -> int: {
+   for x in xs do: {
+      if x is int as n: { return int(n) }
+   }
+   return -1
+}
+define function total(d: dict[str, json]) -> float: {
+   let t: float = 0.0
+   for k in d do: {
+      let v: json = d[k]
+      if v is int as n: { t += n }
+      elif v is float as f: { t += f }
+   }
+   return t
+}
+define function main() -> None: {
+   let v: json = make()
+   if v === None: { println("none") }
+   if v !== None: { println("not none") }
+   println(typeof(v), string(v), repr(v))
+   if v is dict as d: {
+      println(length(d), total(d))
+      let xs: json = d["xs"]
+      if xs is list as l: {
+         println(length(l), first_int(l), l[2], typeof(l[3]))
+         for e in l do: { println(typeof(e), e) }
+      }
+      if d["o"] is dict as o: {
+         if o["deep"] is list as dd: { println(dd[1]) }
+      }
+   }
+   let w: json = 5
+   println(w, typeof(w))
+   w = None
+   println(w === None, w is None)
+   w = "x"
+   if w is str as s: { println(s + "!") }
+   w = 1.5
+   if w is float as f: { println(f / 2) }
+   w = true
+   if w is bool as b: { println(!b) }
+   w = [1, [2, [3]]]
+   println(w is list, w is dict, w is not int)
+   let big: json = 12345678901234567890123
+   if big is bigint as bn: { println(bn + 1) }
+   if big is int as bi: { println(bi * 2) }
+   let ys: list[json] = [1, "a", [2]]
+   println(ys, length(ys))
+   let dd: dict[str, json] = {"k": 1, "j": [1]}
+   println(dd, dd["k"])
+   try: { println(dd["nope"]) } catch KeyError as e do: { println("missing", e.message) }
+   try: { println(ys[9]) } catch IndexError as e do: { println("range", e.message) }
+}

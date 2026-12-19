@@ -46,6 +46,8 @@ void StrictTc::mismatch(const std::string &what, TypeP got, TypeP want, Expr *at
 		d.helps.push_back("write `int(x)`: it raises OverflowError when the value does not fit");
 	else if (got->k == TK::Bool && want->isNum())
 		d.helps.push_back("bool is not a number here: write `int(x)` or `1 if x else 0`");
+	else if (got->k == TK::Json)
+		d.helps.push_back("a json value must be narrowed first: `if v is int as n:` gives an int (`is dict as d`: dict[str, json], `is list as l`: list[json], `is str`, `is float`, `is bool`, `is None`); see docs/json-type.md");
 	else if (want->k == TK::Enum && got->k != TK::Enum)
 		d.helps.push_back("only a member of " + want->str() + " fits; get one from its name with `" + want->str() + ".value(\"NAME\")`, or from a number with `" + want->str() + ".value(" + want->str() + ".name(n))` (raises KeyError when n is not a member)");
 	else if (want->k == TK::Enum)
@@ -92,10 +94,15 @@ TypeP StrictTc::resolveSpec(const TypeSpec *s, ValueType base, bool havePlain, i
 		}
 		return tInvalid(); // NoType and bare collections are S0006 / S0007
 	}
+	if (s->isJson)
+		return tJson();
 	if (!s->alts.empty()) {
 		std::vector<TypeP> alts;
 		for (auto &a : s->alts)
 			alts.push_back(resolveSpec(a.get(), ValueType::NOTYPE, false, line, col, what));
+		for (TypeP a : alts)
+			if (a->k == TK::Json)
+				return tJson(); // json already holds None, scalars, lists and dicts: `json | None` is json
 		{ // S17: the VM stores an int as a float in a union that WRITES `float` before `int` (`float | int`, `str | float | int`); the interned union forgets the order
 			int fi = -1, ii = -1, n = 0;
 			for (TypeP a : alts)
@@ -1482,7 +1489,7 @@ void StrictTc::checkForEach(ForEachStmt *f) {
 			TypeP ct = expr(f->collections[k]);
 			TypeP e = ct->k == TK::Invalid ? tInvalid() : strictIterElem(ct);
 			if (!e) {
-				err("bad-subscript", "cannot loop over a value of type " + ct->str(), f->collections[k]->line, f->collections[k]->col, "", ct->str());
+				{ Diagnostic &d = err("bad-subscript", "cannot loop over a value of type " + ct->str(), f->collections[k]->line, f->collections[k]->col, "", ct->str()); if (ct->k == TK::Json) d.helps.push_back("narrow it first: `if v is dict as d:`, `is list as l`, `is int as n`, ... (docs/json-type.md)"); }
 				e = tInvalid();
 			}
 			if (k < vars.size())

@@ -15,6 +15,8 @@ TypeP tFixed(const std::string &kindName); // int8 .. float64
 TypeP tNone();
 TypeP tRange();
 TypeP tBytes();
+TypeP tJson();
+bool strictJsonFits(TypeP t); // a value of this type is JSON-shaped (assignable to json)
 TypeP tRangeOf(TypeP elem);
 TypeP tAny(const std::string &name = ""); // signature patterns only: "" any value, T K V U W type variables, num, iter, seq, sized
 TypeP tList(TypeP e);

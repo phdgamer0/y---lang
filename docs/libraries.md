@@ -44,7 +44,7 @@ The notation of the built-in tables (`src/strict_sigs.cpp`):
 @KitTest.Buffer.size() -> int              a method (in "methods"); in `signatures` written without the '@': KitTest.Buffer.size() -> int
 ```
 
-Types: `int float num str bool bigint None any bytes`, `list[T] set[T] dict[K, V] tuple[...]`, unions `A | B`, the
+Types: `int float num str bool bigint None any json bytes`, `list[T] set[T] dict[K, V] tuple[...]`, unions `A | B`, the
 classes and enums of the library by their bare name (`Buffer`) or qualified (`KitTest.Buffer`), and a bare `function`
 (any function value). A bare `list`, `dict`, `set`, `tuple`, `vector` is that collection of any element type.
 
@@ -62,6 +62,11 @@ Typing rules in strict code:
   property cannot be assigned (`const-write`). A parent's properties are inherited.
 - A parameter with `"ref": true` is a reference out-parameter (`@T` in a row). The call must pass a writable variable
   as `@x` (`KitTest.Divmod(17, 5, @rem)`); a plain value, or a const variable, is refused.
+- `json` (2026-12-19, docs/json-type.md) is the built-in type of JSON-shaped data: `None`, `bool`, `int`, `bigint`, `float`,
+  `str`, a list of json, a dict of `str` to json. A library result typed `json` is narrowed with `is dict as d`
+  (`dict[str, json]`), `is list as l`, `is int as n`, ...; a parameter typed `json` takes any such value (the checker refuses
+  a tuple, a set or an object; a kit library checks it deeply at run time). In native code it is the VM's own value held as
+  a `ys::V`. A library whose functions returned `any` for such data should return `json` (y-lib-json 0.1.2 does).
 - A result written as a union (`dict | list | str | int | float | bool | None`) is a union type: narrow it with `is`.
   A bare `list` or `dict` member has unknown elements, and a union that has one is not checked against the declared
   type it is assigned to (the checker accepts it, the native backend refuses it); a union of scalars is checked.

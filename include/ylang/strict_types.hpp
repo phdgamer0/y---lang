@@ -19,6 +19,7 @@ enum class TK { Invalid, // an error was reported; compatible with everything, s
 	ClassObj, // name: the class itself used as a value (`Ticket.issued`, `Color.RED`)
 	Enum,   // name: a member of that enum (`Color.RED`, `let c: Color`); converts to its int/str, nothing converts to it
 	Bytes,  // `bytes`: a packed mutable array of uint8 (docs/bytes-type.md); element type byte, no arguments
+	Json,   // `json` (2026-12-19): None, bool, int, bigint, float, str, list[json] or dict[str, json]; no members: narrow it with `is dict as d` first
 	Fixed   // name: int8 .. uint64, float32, float64 (prototype, docs/fixed-width-proto.md); no implicit conversion in or out
 };
 

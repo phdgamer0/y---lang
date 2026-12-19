@@ -118,11 +118,34 @@ inline bool enumHas(ClassObject *e, const Value &v) {
 	return false;
 }
 
+// `json` (a parameter type): None, bool, int, bigint, float, str, a list of json, a dict with str keys and json values
+inline bool jsonShaped(const Value &v) {
+	switch (v.type) {
+	case ValueType::NONE: case ValueType::BOOL: case ValueType::INT: case ValueType::BIGINT: case ValueType::FLOAT: case ValueType::STRING: return true;
+	case ValueType::LIST:
+		for (const auto &e : static_cast<ListObject *>(v.ref.get())->elements)
+			if (!jsonShaped(e))
+				return false;
+		return true;
+	case ValueType::DICT:
+		for (const auto &kv : static_cast<DictObject *>(v.ref.get())->items)
+			if (kv.first.type != ValueType::STRING || !jsonShaped(kv.second))
+				return false;
+		return true;
+	default: return false;
+	}
+}
+
 inline bool fits(const Value &v, const Type &t) {
 	for (const auto &a : t.alts) {
 		const std::string &b = a.base;
 		if (b == "any")
 			return true;
+		if (b == "json") {
+			if (jsonShaped(v))
+				return true;
+			continue;
+		}
 		if (b == "num" && (v.type == ValueType::INT || v.type == ValueType::FLOAT))
 			return true;
 		if (b == "float" && (v.type == ValueType::FLOAT || v.type == ValueType::INT)) // an int is accepted where a float is asked, as in the language

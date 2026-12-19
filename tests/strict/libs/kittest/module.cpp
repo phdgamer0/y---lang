@@ -64,6 +64,7 @@ extern "C" void YlangLoadModule(std::shared_ptr<Env> env, const std::vector<std:
 		for (const auto &e : static_cast<ListObject *>(a.v(0).ref.get())->elements) n += (long long)bp->handleOf(e, a.line, a.col) ? static_cast<Buf *>(bp->handleOf(e, a.line, a.col))->data.size() : 0;
 		return Value::Int(n);
 	});
+	m.fn("JsonEcho", {{"v", "json"}}, "json", "v as it is (a parameter typed json is checked deeply).", [](Args &a) { return a.v(0); });
 	Caller call = m.caller();
 	m.fn("Apply", {{"f", "function"}, {"x", "any"}, {"times?", "int"}}, "any", "f applied to x, times times (default 1).", [call](Args &a) {
 		Value v = a.v(1);

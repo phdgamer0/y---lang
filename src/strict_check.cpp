@@ -258,6 +258,8 @@ struct Checker {
 				bare(plainBase, what, line, col, focus);
 			return;
 		}
+		if (spec->isJson)
+			return; // `json`: its members are fixed
 		if (!spec->alts.empty()) {
 			for (auto &a : spec->alts)
 				checkType(a.get(), ValueType::NOTYPE, false, what, line, col, focus);
@@ -279,7 +281,7 @@ struct Checker {
 			.helps.push_back(string("write the element types, for example `") + collectionExample(t) + "`");
 	}
 	static bool hasNoneAlt(const TypeSpec *spec) {
-		if (!spec)
+		if (!spec || spec->isJson)
 			return false;
 		for (auto &a : spec->alts)
 			if (a->base == ValueType::NONE)

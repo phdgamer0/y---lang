@@ -18,8 +18,8 @@ warning[W0044 never-changed]: 'cs' is never changed
 
 warning: set_dict_objects.Y (2 warnings)
 3
-3 false true true
-1 a false
+3
+9 a true
 1 a false
 2  false
 {<Pt instance>, <Pt instance>, <Pt instance>}
