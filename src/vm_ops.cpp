@@ -2335,11 +2335,31 @@ static const TypeSpec *fitSpec(const Value &v, const TypeSpec &s, bool element) 
 	return fitWidened(v, s);
 }
 
+// an element spec that is one plain scalar type (`int`, `string`, ...): no widening, nothing to attach, so a typed collection of it is validated in one tight pass
+static bool plainScalarSpec(const TypeSpec &a) {
+	return a.alts.empty() && a.args.empty() && !a.isRef && a.className.empty() && a.base != ValueType::FLOAT && a.base != ValueType::FIXED && a.base != ValueType::INSTANCE;
+}
+static inline bool fitsPlain(const Value &e, const TypeSpec &a) {
+	return e.type != ValueType::REFERENCE && e.type != ValueType::FIXED && baseFits(e.type, a.base);
+}
 static bool fitsAny(const Value &v, const vector<std::shared_ptr<TypeSpec>> &specs) {
 	for (const auto &s : specs)
 		if (fitSpec(v, *s, true))
 			return true;
 	return false;
+}
+static bool allFit(const vector<Value> &elems, const vector<std::shared_ptr<TypeSpec>> &specs) {
+	if (specs.size() == 1 && plainScalarSpec(*specs[0])) {
+		const TypeSpec &a = *specs[0];
+		for (const auto &e : elems)
+			if (!fitsPlain(e, a) && !fitSpec(e, a, true))
+				return false;
+		return true;
+	}
+	for (const auto &e : elems)
+		if (!fitsAny(e, specs))
+			return false;
+	return true;
 }
 
 static const TypeSpec *fitAlt(const Value &v, const TypeSpec &a, bool element) {
@@ -2383,10 +2403,7 @@ static const TypeSpec *fitAlt(const Value &v, const TypeSpec &a, bool element) {
 		return &a;
 	switch (x.type) {
 	case ValueType::LIST:
-		for (const auto &e : static_cast<ListObject *>(x.ref.get())->elements)
-			if (!fitsAny(e, a.args))
-				return nullptr;
-		return &a;
+		return allFit(static_cast<ListObject *>(x.ref.get())->elements, a.args) ? &a : nullptr;
 	case ValueType::VECTOR:
 		for (const auto &e : static_cast<VectorObject *>(x.ref.get())->elements)
 			if (!fitsAny(e, a.args))
@@ -2525,8 +2542,9 @@ static void attachSpec(const Value &v, const TypeSpec *alt, const std::shared_pt
 	case ValueType::LIST: {
 		auto *l = static_cast<ListObject *>(x.ref.get());
 		l->elemSpec = spec;
-		for (const auto &e : l->elements)
-			attachElements(e, alt->args, owner);
+		if (!(alt->args.size() == 1 && plainScalarSpec(*alt->args[0]))) // plain scalars: the check already proved the fit and there is nothing to attach
+			for (const auto &e : l->elements)
+				attachElements(e, alt->args, owner);
 		break;
 	}
 	case ValueType::VECTOR: {
@@ -2546,10 +2564,14 @@ static void attachSpec(const Value &v, const TypeSpec *alt, const std::shared_pt
 	case ValueType::DICT: {
 		auto *d = static_cast<DictObject *>(x.ref.get());
 		d->elemSpec = spec;
-		for (const auto &kv : d->items) {
-			attachElements(kv.first, {alt->args[0]}, owner, false); // a key stays as hashed
-			attachElements(kv.second, {alt->args[1]}, owner);
-		}
+		const bool plainK = plainScalarSpec(*alt->args[0]), plainV = plainScalarSpec(*alt->args[1]);
+		if (!(plainK && plainV))
+			for (const auto &kv : d->items) {
+				if (!plainK)
+					attachElements(kv.first, {alt->args[0]}, owner, false); // a key stays as hashed
+				if (!plainV)
+					attachElements(kv.second, {alt->args[1]}, owner);
+			}
 		break;
 	}
 	case ValueType::TUPLE: {

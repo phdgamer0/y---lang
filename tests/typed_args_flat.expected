@@ -1,0 +1,268 @@
+warning[W0044 never-changed]: 'xs' is never changed
+ --> typed_args_flat.Y:2:20
+  |
+2 | define function fi(xs: list[int]) -> int: { return length(xs) }
+  |                    ^^ only read
+  = help: write `const xs` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const xs`
+2 ~ define function fi(const xs: list[int]) -> int: { return length(xs) }
+
+warning[W0044 never-changed]: 'xs' is never changed
+ --> typed_args_flat.Y:3:20
+  |
+3 | define function fs(xs: list[str]) -> int: { return length(xs) }
+  |                    ^^ only read
+  = help: write `const xs` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const xs`
+3 ~ define function fs(const xs: list[str]) -> int: { return length(xs) }
+
+warning[W0044 never-changed]: 'd' is never changed
+ --> typed_args_flat.Y:4:20
+  |
+4 | define function fd(d: dict[str, int]) -> int: { return length(d) }
+  |                    ^ only read
+  = help: write `const d` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const d`
+4 ~ define function fd(const d: dict[str, int]) -> int: { return length(d) }
+
+warning[W0044 never-changed]: 'xs' is never changed
+ --> typed_args_flat.Y:6:20
+  |
+6 | define function fl(xs: list[list[int]]) -> int: { return length(xs) }
+  |                    ^^ only read
+  = help: write `const xs` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const xs`
+6 ~ define function fl(const xs: list[list[int]]) -> int: { return length(xs) }
+
+warning[W0044 never-changed]: 'xs' is never changed
+ --> typed_args_flat.Y:7:20
+  |
+7 | define function fu(xs: list[int | str]) -> int: { return length(xs) }
+  |                    ^^ only read
+  = help: write `const xs` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const xs`
+7 ~ define function fu(const xs: list[int | str]) -> int: { return length(xs) }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> typed_args_flat.Y:13:71
+   |
+13 |    try: { println("fi good ok " + string(fi(a))) } catch TypeError as e do: { println("fi good TypeError") }
+   |                                                                       ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+13 ~    try: { println("fi good ok " + string(fi(a))) } catch TypeError as _e do: { println("fi good TypeError") }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> typed_args_flat.Y:15:73
+   |
+15 |    try: { println("fi append ok " + string(fi(a))) } catch TypeError as e do: { println("fi append TypeError") }
+   |                                                                         ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+15 ~    try: { println("fi append ok " + string(fi(a))) } catch TypeError as _e do: { println("fi append TypeError") }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> typed_args_flat.Y:18:73
+   |
+18 |    try: { println("fi insert ok " + string(fi(b))) } catch TypeError as e do: { println("fi insert TypeError") }
+   |                                                                         ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+18 ~    try: { println("fi insert ok " + string(fi(b))) } catch TypeError as _e do: { println("fi insert TypeError") }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> typed_args_flat.Y:21:73
+   |
+21 |    try: { println("fi extend ok " + string(fi(c))) } catch TypeError as e do: { println("fi extend TypeError") }
+   |                                                                         ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+21 ~    try: { println("fi extend ok " + string(fi(c))) } catch TypeError as _e do: { println("fi extend TypeError") }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> typed_args_flat.Y:24:72
+   |
+24 |    try: { println("fi index ok " + string(fi(d))) } catch TypeError as e do: { println("fi index TypeError") }
+   |                                                                        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+24 ~    try: { println("fi index ok " + string(fi(d))) } catch TypeError as _e do: { println("fi index TypeError") }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> typed_args_flat.Y:27:72
+   |
+27 |    try: { println("fi slice ok " + string(fi(e))) } catch TypeError as e do: { println("fi slice TypeError") }
+   |                                                                        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+27 ~    try: { println("fi slice ok " + string(fi(e))) } catch TypeError as _e do: { println("fi slice TypeError") }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> typed_args_flat.Y:30:69
+   |
+30 |    try: { println("fi += ok " + string(fi(f))) } catch TypeError as e do: { println("fi += TypeError") }
+   |                                                                     ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+30 ~    try: { println("fi += ok " + string(fi(f))) } catch TypeError as _e do: { println("fi += TypeError") }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> typed_args_flat.Y:34:72
+   |
+34 |    try: { println("fi alias ok " + string(fi(g))) } catch TypeError as e do: { println("fi alias TypeError") }
+   |                                                                        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+34 ~    try: { println("fi alias ok " + string(fi(g))) } catch TypeError as _e do: { println("fi alias TypeError") }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> typed_args_flat.Y:37:71
+   |
+37 |    try: { println("fi @out ok " + string(fi(i))) } catch TypeError as e do: { println("fi @out TypeError") }
+   |                                                                       ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+37 ~    try: { println("fi @out ok " + string(fi(i))) } catch TypeError as _e do: { println("fi @out TypeError") }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> typed_args_flat.Y:39:71
+   |
+39 |    try: { println("fs good ok " + string(fs(j))) } catch TypeError as e do: { println("fs good TypeError") }
+   |                                                                       ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+39 ~    try: { println("fs good ok " + string(fs(j))) } catch TypeError as _e do: { println("fs good TypeError") }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> typed_args_flat.Y:41:73
+   |
+41 |    try: { println("fs append ok " + string(fs(j))) } catch TypeError as e do: { println("fs append TypeError") }
+   |                                                                         ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+41 ~    try: { println("fs append ok " + string(fs(j))) } catch TypeError as _e do: { println("fs append TypeError") }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> typed_args_flat.Y:43:71
+   |
+43 |    try: { println("fd good ok " + string(fd(k))) } catch TypeError as e do: { println("fd good TypeError") }
+   |                                                                       ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+43 ~    try: { println("fd good ok " + string(fd(k))) } catch TypeError as _e do: { println("fd good TypeError") }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> typed_args_flat.Y:45:70
+   |
+45 |    try: { println("fd set ok " + string(fd(k))) } catch TypeError as e do: { println("fd set TypeError") }
+   |                                                                      ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+45 ~    try: { println("fd set ok " + string(fd(k))) } catch TypeError as _e do: { println("fd set TypeError") }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> typed_args_flat.Y:48:71
+   |
+48 |    try: { println("fd key ok " + string(fd(k2))) } catch TypeError as e do: { println("fd key TypeError") }
+   |                                                                       ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+48 ~    try: { println("fd key ok " + string(fd(k2))) } catch TypeError as _e do: { println("fd key TypeError") }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> typed_args_flat.Y:50:72
+   |
+50 |    try: { println("ff widen ok " + string(ff(m))) } catch TypeError as e do: { println("ff widen TypeError") }
+   |                                                                        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+50 ~    try: { println("ff widen ok " + string(ff(m))) } catch TypeError as _e do: { println("ff widen TypeError") }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> typed_args_flat.Y:52:71
+   |
+52 |    try: { println("fl good ok " + string(fl(n))) } catch TypeError as e do: { println("fl good TypeError") }
+   |                                                                       ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+52 ~    try: { println("fl good ok " + string(fl(n))) } catch TypeError as _e do: { println("fl good TypeError") }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> typed_args_flat.Y:53:49
+   |
+53 |    try: { n[0].append("x") } catch TypeError as e do: { println("fl inner write TypeError") }
+   |                                                 ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+53 ~    try: { n[0].append("x") } catch TypeError as _e do: { println("fl inner write TypeError") }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> typed_args_flat.Y:54:72
+   |
+54 |    try: { println("fl inner ok " + string(fl(n))) } catch TypeError as e do: { println("fl inner TypeError") }
+   |                                                                        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+54 ~    try: { println("fl inner ok " + string(fl(n))) } catch TypeError as _e do: { println("fl inner TypeError") }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> typed_args_flat.Y:56:71
+   |
+56 |    try: { println("fu good ok " + string(fu(o))) } catch TypeError as e do: { println("fu good TypeError") }
+   |                                                                       ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+56 ~    try: { println("fu good ok " + string(fu(o))) } catch TypeError as _e do: { println("fu good TypeError") }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> typed_args_flat.Y:58:73
+   |
+58 |    try: { println("fu append ok " + string(fu(o))) } catch TypeError as e do: { println("fu append TypeError") }
+   |                                                                         ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+58 ~    try: { println("fu append ok " + string(fu(o))) } catch TypeError as _e do: { println("fu append TypeError") }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> typed_args_flat.Y:62:71
+   |
+62 |    try: { println("fi sort ok " + string(fi(p))) } catch TypeError as e do: { println("fi sort TypeError") }
+   |                                                                       ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+62 ~    try: { println("fi sort ok " + string(fi(p))) } catch TypeError as _e do: { println("fi sort TypeError") }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> typed_args_flat.Y:64:71
+   |
+64 |    try: { println("fi bool ok " + string(fi(q))) } catch TypeError as e do: { println("fi bool TypeError") }
+   |                                                                       ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+64 ~    try: { println("fi bool ok " + string(fi(q))) } catch TypeError as _e do: { println("fi bool TypeError") }
+
+warning: typed_args_flat.Y (27 warnings)
+fi good ok 3
+fi append TypeError
+fi insert TypeError
+fi extend TypeError
+fi index TypeError
+fi slice TypeError
+fi += TypeError
+fi alias TypeError
+fi @out TypeError
+fs good ok 1
+fs append TypeError
+fd good ok 1
+fd set TypeError
+fd key TypeError
+ff widen ok 1.0
+fl good ok 2
+fl inner write TypeError
+fl inner ok 2
+fu good ok 2
+fu append TypeError
+fi sort ok 2
+fi bool TypeError
+Program finished successfully in X seconds with code 0
+rc=0
