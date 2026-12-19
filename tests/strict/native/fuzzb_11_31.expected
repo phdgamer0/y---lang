@@ -1,47 +1,4 @@
-warning[W0025 unused-import]: 'MSTEP' is imported but never used
- --> fuzzb_11_31.Y:3:28
-  |
-3 | import mbump, mfact, MBox, MSTEP from "mod_s9_fz.Y"
-  |                            ^^^^^
-  = help: remove the import, or use the name
-
-warning[W0025 unused-import]: 'MBox' is imported but never used
- --> fuzzb_11_31.Y:3:22
-  |
-3 | import mbump, mfact, MBox, MSTEP from "mod_s9_fz.Y"
-  |                      ^^^^
-  = help: remove the import, or use the name
-
-warning[W0025 unused-import]: 'mfact' is imported but never used
- --> fuzzb_11_31.Y:3:15
-  |
-3 | import mbump, mfact, MBox, MSTEP from "mod_s9_fz.Y"
-  |               ^^^^^
-  = help: remove the import, or use the name
-
-warning[W0025 unused-import]: 'mbump' is imported but never used
- --> fuzzb_11_31.Y:3:8
-  |
-3 | import mbump, mfact, MBox, MSTEP from "mod_s9_fz.Y"
-  |        ^^^^^
-  = help: remove the import, or use the name
-
-warning[W0005 self-comparison]: 'b2' is compared with itself
-  --> fuzzb_11_31.Y:63:58
-   |
-63 |    try: { println(b2, string(b2), f"{b2}", b2 === 29, b2 !== b2) } catch Error as e11 do: { println("E", e11.message) }
-   |                                                          ^^^
-   = help: the result never depends on the value; compare it with something else
-
-warning[W0005 self-comparison]: 'b5' is compared with itself
-  --> fuzzb_11_31.Y:87:60
-   |
-87 |    try: { println(b5, string(b5), f"{b5}", b5 === (-3), b5 !== b5) } catch Error as e32 do: { println("E", e32.message) }
-   |                                                            ^^^
-   = help: the result never depends on the value; compare it with something else
-
-warning: fuzzb_11_31.Y (6 warnings)
-E List index out of range
+10 0 0
 7 appleapple 2
 19 apple 4
 3  6
@@ -54,7 +11,7 @@ E List index out of range
 226
 [226, -44, 100000000000000000000, 14, 21, 9223372036854775806] 6 226 9223372036854775806 false true [9223372036854775806, 21, 14, 100000000000000000000, -44, 226]
 327670116110564328069 true
-E List index out of range
+100000000000000000000 100000000000000000000
 9223372036854775806 [226, -44, 100000000000000000000, 14, 21]
 -9 0 0.0 kiwikiwikiwi false 12
 -9 259695496911122585 4.0  false 100

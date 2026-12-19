@@ -26,7 +26,7 @@ define function main() -> None: {
    let z: float32 = 16777216.0
    println(z + 1.0f32, z * 2.0f32)
    let big: uint64 = 18446744073709551615
-   println(big, big - 1u64, big % 10u64, big // 3u64, int(big), float(big))
+   println(big, big - 1u64, big % 10u64, big // 3u64, bigint(big), float(big))
    try: { println(uint64(5) + uint64(18446744073709551615)) } catch Error as e do: { println(e.message, e.line, e.col) }
    let q: float32 = -0.0
    let w: float32 = 0.0f32
