@@ -71,49 +71,49 @@ warning[W0044 never-changed]: 'x' is never changed
 28 ~    for const x in xs do: { s += x }
 
 warning[W0044 never-changed]: 's' is never changed
-  --> typed_args_readonly.Y:32:22
+  --> typed_args_readonly.Y:38:22
    |
-32 | define function has3(s: set[int]) -> bool: { return 3 is in s }
+38 | define function has3(s: set[int]) -> bool: { return 3 is in s }
    |                      ^ only read
    = help: write `const s` in the parameter list; a write in the body then raises an error at once
    = suggestion: make it const: `const s`
-32 ~ define function has3(const s: set[int]) -> bool: { return 3 is in s }
+38 ~ define function has3(const s: set[int]) -> bool: { return 3 is in s }
 
 warning[W0044 never-changed]: 'x' is never changed
-  --> typed_args_readonly.Y:40:14
+  --> typed_args_readonly.Y:46:14
    |
-40 |          for x in xs do: { s += x }
+46 |          for x in xs do: { s += x }
    |              ^ only read
    = help: write `for const x in ...`
    = suggestion: make it const: `for const`
-40 ~          for const x in xs do: { s += x }
+46 ~          for const x in xs do: { s += x }
 
 warning[W0001 unused-variable]: 'e' is never read
-  --> typed_args_readonly.Y:57:48
+  --> typed_args_readonly.Y:63:48
    |
-57 |    try: { total([1, "x"]) } catch TypeError as e do: { println("TypeError total") }
+63 |    try: { total([1, "x"]) } catch TypeError as e do: { println("TypeError total") }
    |                                                ^
    = help: remove it, or start its name with '_' if it is unused on purpose
    = suggestion: mark it as unused on purpose: `_e`
-57 ~    try: { total([1, "x"]) } catch TypeError as _e do: { println("TypeError total") }
+63 ~    try: { total([1, "x"]) } catch TypeError as _e do: { println("TypeError total") }
 
 warning[W0001 unused-variable]: 'e' is never read
-  --> typed_args_readonly.Y:58:58
+  --> typed_args_readonly.Y:64:58
    |
-58 |    try: { count_in({"a": "x"}, "a") } catch TypeError as e do: { println("TypeError count_in") }
+64 |    try: { count_in({"a": "x"}, "a") } catch TypeError as e do: { println("TypeError count_in") }
    |                                                          ^
    = help: remove it, or start its name with '_' if it is unused on purpose
    = suggestion: mark it as unused on purpose: `_e`
-58 ~    try: { count_in({"a": "x"}, "a") } catch TypeError as _e do: { println("TypeError count_in") }
+64 ~    try: { count_in({"a": "x"}, "a") } catch TypeError as _e do: { println("TypeError count_in") }
 
 warning[W0001 unused-variable]: 'e' is never read
-  --> typed_args_readonly.Y:59:72
+  --> typed_args_readonly.Y:65:72
    |
-59 |    try: { total([true]) println("bool is an int") } catch TypeError as e do: { println("TypeError bool") }
+65 |    try: { total([true]) println("bool is an int") } catch TypeError as e do: { println("TypeError bool") }
    |                                                                        ^
    = help: remove it, or start its name with '_' if it is unused on purpose
    = suggestion: mark it as unused on purpose: `_e`
-59 ~    try: { total([true]) println("bool is an int") } catch TypeError as _e do: { println("TypeError bool") }
+65 ~    try: { total([true]) println("bool is an int") } catch TypeError as _e do: { println("TypeError bool") }
 
 warning: typed_args_readonly.Y (13 warnings)
 6 5
@@ -133,6 +133,7 @@ false
 6
 [1, 2, 3] [1, 2, 3, 4]
 1
+[1, 2, 3, 4] 77 [1, 2, 3, 4]
 true
 [2, 4, 6, 8]
 [1, 2, 3, 4]

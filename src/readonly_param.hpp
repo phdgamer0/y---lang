@@ -52,6 +52,7 @@ inline bool onlyReads(const std::vector<Stmt *> &body, const std::string &name, 
 	}, [&](Expr *x) {
 		switch (x->type) {
 		case ExprType::LAMBDA: case ExprType::SPREAD: ok = false; break;
+		case ExprType::OWNERSHIP: if (static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF) ok = false; break; // `@xs[0]` hands out a reference into the caller's list
 		case ExprType::INC_DEC: markTarget(static_cast<IncDecExpr *>(x)->expr); break;
 		case ExprType::INDEX: {
 			auto *i = static_cast<IndexExpr *>(x);
