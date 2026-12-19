@@ -49,7 +49,7 @@ let f := first[int]                  ~ a generic function as a value needs its t
 | S0045 | generic-narrow | a type test on a `T` value |
 | S0046 | generic-unsupported | method type parameters, an overloaded generic, a generic in an imported module, a generic function as a value without type arguments, an instantiation that never ends (`f[T]` calling `f[list[T]]`) |
 
-A type that cannot be inferred is the existing `cannot-infer-type` (S0023) with the hint to write the type argument. `ymm --explain S0043` has the long text.
+A type that cannot be inferred is the existing `cannot-infer-type` (S0023) with the hint to write the type argument. `ymm explain S0043` has the long text.
 
 ## How it runs
 
