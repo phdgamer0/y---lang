@@ -2188,3 +2188,14 @@ Branch `strict/rulings7` from `feature-transpiler`; notes in `docs/longtail.md` 
 - One function value for built-ins / library functions with one signature, bound and unbound method values, opaque `pair[K, V]` and `dict(k: v)`, json reflection values, common-field reads on a class union, a `slice` type for `__at__`, `int(x)` hint for bigint. Each has native support except value reflection.
 - Findings for the owner: `Math.__function_names__` is a dict in the VM; a slice has no members in the VM; `===` of a typed bigint and an int is false; `int(big)` of a too-large value is a TypeError at the store, not an OverflowError.
 - Generics: design only (`docs/generics-design.md`, 10 questions).
+
+## Perf 1 (D151)
+
+Branch `strict/perf1` from `feature-transpiler`; notes in `docs/perf-1.md` and `docs/longtail.md` ("Perf 1").
+
+- Profile of the 41 bench programs (VM and native) written down with numbers; native was already at geomean 0.93 of hand C++ (instructions 0.835), the VM's top costs are the dispatch loop, the operand stack `push_back`, `callValue`, `fitAlt`.
+- VM: int fast path for `//` (`collatz` 3.43 s -> 2.45 s), `fitAlt` plain-value fast path, `OP_BUILD_LIST_CONST` (list literal of plain numbers from a chunk constant, 0.57 s -> 0.36 s for an 8-element literal in a loop).
+- Strict native: typed, reserved int comprehensions with an overflow redo (0.97 s -> 0.22 s for 100 x 1M elements), `reserve` for list / range comprehensions and `list + list`.
+- `--emit-cpp` is readable: `count_` for `v_count`, `ys::i64`, indentation by brace depth; `-t` text unchanged.
+- Measured and not done: native `static const` for local constant lists (slower), VM frozen constants (cannot be proven in the single-pass compiler), more folding / fusion (already there). C++ standard stays 17.
+- Checks: `checks_for_change.sh feature-transpiler` all lanes 0, `tests/run.sh` 340/0, `tests/strict/run.sh` 236/0, examples 3,866 rows 0 failures, sanitizer clean 991.

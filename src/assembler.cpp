@@ -10,7 +10,7 @@ std::string opToMnemonic(OpCode op) {
 OpCode mnemonicToOp(const std::string &mn) {
 	static const std::unordered_map<std::string, OpCode> table = [] {
 		std::unordered_map<std::string, OpCode> t;
-		for (int i = 0; i <= (int)OpCode::OP_IS_IN_CONST; i++)
+		for (int i = 0; i <= (int)OpCode::OP_BUILD_LIST_CONST; i++)
 			t[opToMnemonic((OpCode)i)] = (OpCode)i;
 		for (int i = (int)OpCode::OP_JUMP_SET_OR; i <= (int)OpCode::OP_SET_XOR; i++)
 			t[opToMnemonic((OpCode)i)] = (OpCode)i;
@@ -74,6 +74,7 @@ size_t operandBytes(const std::vector<uint8_t> &code, size_t i) {
 	case OpCode::OP_CHECK_TYPE:
 	case OpCode::OP_ARITH_LOCAL:
 	case OpCode::OP_POP_JUMP_IF_FALSE:
+	case OpCode::OP_BUILD_LIST_CONST:
 		return 2;
 	case OpCode::OP_INC_PROPERTY:
 	case OpCode::OP_IS_IN_CONST:
@@ -872,7 +873,7 @@ static void checkFlow(Chunk *c, int initDepth) {
 		std::vector<Edge> extra; // edges whose depth is given relative to the depth after the instruction when `rel`
 		bool rel = false;
 		switch (op) {
-		case OpCode::OP_CONSTANT: case OpCode::OP_CONSTANT_LONG: case OpCode::OP_TRUE: case OpCode::OP_FALSE:
+		case OpCode::OP_CONSTANT: case OpCode::OP_CONSTANT_LONG: case OpCode::OP_TRUE: case OpCode::OP_FALSE: case OpCode::OP_BUILD_LIST_CONST:
 		case OpCode::OP_NONE: case OpCode::OP_NOTYPE: case OpCode::OP_GET_VAR: case OpCode::OP_REF_VAR:
 			pushes = 1;
 			break;
@@ -1086,7 +1087,7 @@ static void verifyOne(Chunk *c, std::vector<Chunk *> &seen, int depth, int initD
 	if (c->lines.size() != code.size() || c->columns.size() != code.size())
 		throw std::runtime_error("corrupt bytecode: line table does not match the code");
 	for (size_t i = 0; i < code.size();) {
-		if ((code[i] > (uint8_t)OpCode::OP_IS_IN_CONST && code[i] < (uint8_t)OpCode::OP_JUMP_SET_OR) || code[i] > (uint8_t)OpCode::OP_SET_XOR)
+		if ((code[i] > (uint8_t)OpCode::OP_BUILD_LIST_CONST && code[i] < (uint8_t)OpCode::OP_JUMP_SET_OR) || code[i] > (uint8_t)OpCode::OP_SET_XOR)
 			bad(i, "unknown instruction " + std::to_string((int)code[i]));
 		OpCode op = (OpCode)code[i];
 		size_t n = operandBytes(code, i);
@@ -1106,6 +1107,9 @@ static void verifyOne(Chunk *c, std::vector<Chunk *> &seen, int depth, int initD
 			break;
 		case OpCode::OP_CONSTANT_LONG:
 			constAt((code[i + 1] << 8) | code[i + 2], ValueType::NOTYPE, true);
+			break;
+		case OpCode::OP_BUILD_LIST_CONST:
+			constAt((code[i + 1] << 8) | code[i + 2], ValueType::LIST, false);
 			break;
 		case OpCode::OP_GET_VAR: case OpCode::OP_SET_VAR: case OpCode::OP_DEFINE_VAR: case OpCode::OP_GET_PROPERTY:
 		case OpCode::OP_SET_PROPERTY: case OpCode::OP_INVOKE: case OpCode::OP_DEBUG_NAME: case OpCode::OP_REF_VAR:

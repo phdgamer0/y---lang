@@ -1,0 +1,36 @@
+#mode=strict
+~ native backend test: `let const xs = [constants]` in a function behaves like a fresh list on every call (a static was tried and measured slower: docs/perf-1.md)
+
+define function pick(const i: int) -> int: {
+   let const primes: list[int] = [2, 3, 5, 7, 11]
+   return primes[i % length(primes)]
+}
+
+define function total(const xs: list[int]) -> int: {
+   let t: int = 0
+   for const x in xs do: { t += x }
+   return t
+}
+
+define function copies() -> list[int]: {
+   let const base: list[int] = [1, 2, 3]
+   let mine: list[int] = $base
+   mine.append(4)
+   return mine
+}
+
+define function main() -> None: {
+   let s: int = 0
+   for const i in range(0, 20) do: { s += pick(i) }
+   println(s)
+   let const w: list[float] = [0.5, 1.5, 2.5]
+   let const names: list[str] = ["a", "b"]
+   let const flags: list[bool] = [true, false]
+   println(w, names, flags, total([1, 2, 3]))
+   println(copies(), copies())
+   let const xs: list[int] = [4, 5, 6]
+   let const both: list[int] = xs + [7]
+   println(both, xs * 2, length(xs), xs[1], 5 is in xs)
+   for const x in xs do: { print(x, "") }
+   println()
+}

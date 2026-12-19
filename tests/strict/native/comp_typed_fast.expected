@@ -1,0 +1,10 @@
+[2, 4, 6, 8] [3, 5] [0, 1, 4, 9, 16, 25, 36, 49, 64, 81] [1, 8, 27, 64] [2, 4, 6, 8]
+Type mismatch for 'e': expected list()[int()], got list()[bigint(), int()]
+Type mismatch for 'e': expected list()[int()], got list()[int(), bigint()]
+Type mismatch for 'e': expected list()[int()], got list()[bigint()]
+Type mismatch for the return value of 'doubled': expected list()[int()], got list()[bigint(), int()]
+[6]
+[0, 7, 14, 21, 28] 5
+20
+Program finished successfully in X seconds with code 0
+rc=0

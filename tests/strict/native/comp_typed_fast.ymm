@@ -1,0 +1,35 @@
+#mode=strict
+~ native backend test: int comprehensions with a typed fast pass (overflow falls back to the BigInt pass, same error text as the VM)
+
+define function doubled(xs: list[int]) -> list[int]: {
+   return [x * 2 for x in xs]
+}
+
+define function main() -> None: {
+   let const xs: list[int] = [1, 2, 3, 4]
+   let const a: list[int] = [x * 2 for x in xs]
+   let const b: list[int] = [x + 1 for x in xs if x % 2 === 0]
+   let const c: list[int] = [i * i for i in 0..10]
+   let const d: list[int] = [x * x * x for x in xs]
+   println(a, b, c, d, doubled(xs))
+   let const big: list[int] = [4611686018427387904, 3, 9223372036854775807]
+   try: {
+      let const e: list[int] = [x * 2 for x in big]
+      println(e)
+   } catch Error as err do: { println(err.message) }
+   try: {
+      let const e: list[int] = [x + 1 for x in big]
+      println(e)
+   } catch Error as err do: { println(err.message) }
+   try: {
+      let const e: list[int] = [x * 3 for x in big if x > 5]
+      println(e)
+   } catch Error as err do: { println(err.message) }
+   try: { println(doubled(big)) } catch Error as err do: { println(err.message) }
+   let const m: list[int] = [x * 2 for x in big if x < 4]
+   println(m)
+   let const n: int = 5
+   let const r: list[int] = [i * 7 for i in 0..n]
+   println(r, length(r))
+   println(sum([x * 2 for x in xs]))
+}

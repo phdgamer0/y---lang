@@ -9,7 +9,9 @@
 #include "strict_range.hpp" // value ranges: which checks a function can drop
 #include "ylang/errors.hpp" // findErrorType: the built-in error hierarchy
 #include "ylang/objects.hpp" // Value and EvaluateConstBinary: literal-only operations are folded by the VM compiler, which rounds signed zeros differently from run-time arithmetic
+#include <algorithm>
 #include <array>
+#include <cctype>
 #include <cmath>
 #include <cstring>
 #include <deque>
@@ -6748,6 +6750,42 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 	// that depends on that statement (docs/strict-mode-log-s8.md); everywhere else such a literal makes the file fall back
 	// S25 (D81 b): an int comprehension whose element can outgrow 64 bits. The VM keeps the BigInt in an untyped list: a typed `let` / `return` of it raises a type mismatch that
 	// names the element types, `println` shows the BigInt. Only those three places are matched (compSinkExpr); anywhere else the comprehension stays refused.
+	bool compFast = false; // Perf 1: compExpr is writing the typed pass of an int comprehension that can overflow
+	bool compPure(CompExpr *c) { // no call, lambda, increment or comprehension anywhere in it: evaluating it twice cannot be seen
+		bool ok = true;
+		auto chk = [&](Expr *e) {
+			if (e) visit(e, [&](Expr *y) {
+				switch (y->type) {
+				case ExprType::BOOL: case ExprType::NUMBER: case ExprType::STRING: case ExprType::VAR: case ExprType::BINARY: case ExprType::INDEX: case ExprType::RANGE: case ExprType::TERNARY: case ExprType::GET: break;
+				default: ok = false;
+				}
+			});
+		};
+		chk(c->expression); chk(c->iterable); chk(c->filter);
+		for (auto &cl : c->rest) { chk(cl.iterable); chk(cl.cond); }
+		return ok;
+	}
+	// `r.reserve(n);` for a comprehension without filter over one list variable or a plain int range; "" when the size is not known
+	std::string reserveHint(CompExpr *c, const std::string &r) {
+		if (c->filter || !c->rest.empty() || !c->iterable) return "";
+		Expr *it = c->iterable;
+		std::string n;
+		if (it->type == ExprType::VAR) {
+			Em e = ex(it);
+			if (isList(e.k) && e.c.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_") == std::string::npos) n = e.c + ".size()";
+		} else if (it->type == ExprType::RANGE) {
+			auto *rg = static_cast<RangeExpr *>(it);
+			auto simple = [&](Expr *x, std::string &o) {
+				if (!x) return false;
+				if (x->type == ExprType::NUMBER) { Em e = ex(x); if (e.k != K::I || e.big) return false; o = e.c; return true; }
+				if (x->type == ExprType::VAR) { Em e = ex(x); if (e.k != K::I || e.big || e.c.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_") != std::string::npos) return false; o = e.c; return true; }
+				return false;
+			};
+			std::string a, b;
+			if (!rg->step && rg->startInclusive && !rg->endInclusive && simple(rg->start, a) && simple(rg->end, b)) n = "ys::range_len(" + a + ", " + b + ")";
+		}
+		return n.empty() ? "" : "    " + r + ".reserve(" + n + ");\n";
+	}
 	const Expr *compSinkExpr = nullptr;
 	std::string compSinkPre;
 	int compSinkLine = 0, compSinkCol = 0;
@@ -9986,6 +10024,11 @@ Em Emitter::compExpr(CompExpr *c) {
 				if (ek == K::I) {
 					Em ee = ex(c->expression);
 					if (ee.big && !safeInt(c->expression)) {
+						if (compFast) { // typed fast pass: an overflow throws ys::CompOvf and the whole comprehension is redone with BigInts
+							Sink fsk{"ys::S_COMP", "", c->line, c->col};
+							o += ind(d) + r + ".push_back(" + convE(c->expression, K::I, fsk) + ");\n";
+							return;
+						}
 						if (c != compSinkExpr) unsup("comprehension with an int expression that can overflow (the VM keeps the BigInt in an untyped list)", c->expression->line, c->expression->col);
 						ovf = true; // the list holds ys::I: patched in where it is declared and returned
 						o += ind(d) + r + ".push_back(" + ee.c + ");\n";
@@ -10014,12 +10057,28 @@ Em Emitter::compExpr(CompExpr *c) {
 		delete f;
 	};
 	gen(0, 0, out, 1);
+	if (ovf && !compSinkPrint && !compSinkSum && !getenv("YS_NO_PROOFS") && compPure(c)) {
+		// Perf 1: the typed vector<i64> is filled with checked arithmetic (reserved when the size is known); the first overflow throws ys::CompOvf
+		// and the same loops run again with BigInts (the old code), so the error text of the VM is kept. The expressions have no calls, so running them twice is invisible.
+		std::string decl = "\001 " + cppK(rk, c->sty) + " " + r + ";\n";
+		std::string slowBody = out.substr(decl.size()), slowVar = r;
+		std::string fv = tmp(), fo;
+		r = fv;
+		compFast = true;
+		gen(0, 0, fo, 2);
+		compFast = false;
+		return Em{"\001 std::vector<long long> " + fv + ";\n" + reserveHint(c, fv) + "    try {\n" + fo + "    } catch (const ys::CompOvf &) {\n        std::vector<ys::I> " + slowVar + ";\n" + slowBody + "        return ys::comp_li(std::move(" + slowVar + "), " + quote(compSinkPre) + ", " + std::to_string(compSinkLine) + ", " + std::to_string(compSinkCol) + ");\n    }\n    " + fv + "; })", rk, false, c->sty};
+	}
 	if (ovf) {
 		std::string decl = "\001 " + cppK(rk, c->sty) + " " + r + ";\n";
 		out = "\001 std::vector<ys::I> " + r + ";\n" + out.substr(decl.size());
 		if (compSinkSum) { compSumDone = true; return Em{out + "ys::sum_vi(" + r + "); })", K::I, true}; }
 		if (compSinkPrint) return Em{out + "ys::fmt_vi(" + r + "); })", K::S};
 		return Em{out + "ys::comp_li(std::move(" + r + "), " + quote(compSinkPre) + ", " + std::to_string(compSinkLine) + ", " + std::to_string(compSinkCol) + "); })", rk, false, c->sty};
+	}
+	if ((isList(rk) || rk == K::G || rk == K::LO) && !c->valueExpr) { // Perf 1: reserve the result when the size is known (no filter, one loop)
+		std::string decl = "\001 " + cppK(rk, c->sty) + " " + r + ";\n";
+		out.insert(decl.size(), reserveHint(c, r));
 	}
 	out += r + "; })";
 	return Em{out, rk, false, c->sty};
@@ -12148,6 +12207,77 @@ static std::string lowerStmtExprs(const std::string &s) {
 	return out;
 }
 
+bool gPrettyCpp = false; // --emit-cpp: readable output (Perf 1): readable variable names, `ys::i64`, indentation by brace depth
+
+// Perf 1, item 5. The emitted text is rewritten for a reader only when --emit-cpp is asked for; `-t` compiles the unchanged text.
+//  1. `v_count` becomes `count_` when no other name of the file is `count_` (a user variable never clashes with the emitter's `_t12`, `f_main_0`, `ys`, `std`)
+//  2. `long long` becomes `ys::i64` (the same type: std::int64_t is `long` on LP64 Linux, a different type from the `long long` the runtime's overloads use)
+//  3. every line is indented by its brace depth (the lowered lambdas arrive with the indentation of the statement that held them)
+static std::string prettyCpp(const std::string &s) {
+	auto idStart = [](char c) { return isalpha((unsigned char)c) || c == '_'; };
+	auto idChar = [](char c) { return isalnum((unsigned char)c) || c == '_'; };
+	// identifier tokens outside literals and comments; onId(a, b) gets the span of each
+	auto scan = [&](const std::function<void(size_t, size_t)> &onId) {
+		for (size_t i = 0; i < s.size();) {
+			char c = s[i];
+			if (c == '"' || c == '\'') { i = skipLit(s, i); continue; }
+			if (c == '/' && i + 1 < s.size() && s[i + 1] == '/') { size_t e = s.find('\n', i); i = e == std::string::npos ? s.size() : e; continue; }
+			if (isdigit((unsigned char)c)) { while (i < s.size() && (idChar(s[i]) || s[i] == '.')) i++; continue; } // a number (`0x1p+0`, `1LL`): one token, never a name
+			if (idStart(c)) { size_t e = i; while (e < s.size() && idChar(s[e])) e++; onId(i, e); i = e; continue; }
+			i++;
+		}
+	};
+	std::set<std::string> all;
+	scan([&](size_t a, size_t b) { all.insert(s.substr(a, b - a)); });
+	std::map<std::string, std::string> ren;
+	for (const std::string &t : all)
+		if (t.size() > 2 && t.compare(0, 2, "v_") == 0 && !all.count(t.substr(2) + "_")) ren[t] = t.substr(2) + "_";
+	std::string out;
+	out.reserve(s.size());
+	size_t last = 0;
+	scan([&](size_t a, size_t b) {
+		std::string t = s.substr(a, b - a), rep;
+		auto it = ren.find(t);
+		size_t end = b;
+		if (it != ren.end()) rep = it->second;
+		else if (t == "long" && s.compare(b, 5, " long") == 0 && !(b + 5 < s.size() && idChar(s[b + 5])) && !(a >= 9 && s.compare(a - 9, 9, "unsigned ") == 0)) { rep = "ys::i64"; end = b + 5; }
+		if (rep.empty()) return;
+		out.append(s, last, a - last);
+		out += rep;
+		last = end;
+	});
+	out.append(s, last, std::string::npos);
+	// indentation by brace depth
+	std::string res;
+	res.reserve(out.size() + out.size() / 8);
+	int depth = 0;
+	for (size_t i = 0; i < out.size();) {
+		size_t e = out.find('\n', i);
+		if (e == std::string::npos) e = out.size();
+		std::string body = out.substr(i, e - i);
+		i = e + 1;
+		size_t f = body.find_first_not_of(" \t");
+		if (f == std::string::npos) { res += "\n"; continue; }
+		body.erase(0, f);
+		int d = 0, lead = 0;
+		bool seenOther = false;
+		for (size_t k = 0; k < body.size(); k++) {
+			char c = body[k];
+			if (c == '"' || c == '\'') { k = skipLit(body, k) - 1; seenOther = true; continue; }
+			if (c == '/' && k + 1 < body.size() && body[k + 1] == '/') break;
+			if (c == '{') { d++; seenOther = true; }
+			else if (c == '}') { d--; if (!seenOther) lead++; }
+			else if (c != ' ') seenOther = true;
+		}
+		int ind = body[0] == '#' ? 0 : std::max(0, depth - lead);
+		res.append((size_t)ind * 4, ' ');
+		res += body;
+		res += "\n";
+		depth = std::max(0, depth + d);
+	}
+	return res;
+}
+
 bool strictEmitCpp(const std::vector<Stmt *> &program, const std::string &scriptName, std::string &cpp, std::string &why) {
 	Emitter em;
 	try {
@@ -12157,6 +12287,7 @@ bool strictEmitCpp(const std::vector<Stmt *> &program, const std::string &script
 			for (char c : cpp) { if (c == '\001') g += "({"; else g += c; }
 			cpp = g;
 		} else cpp = lowerStmtExprs(cpp);
+		if (gPrettyCpp) cpp = prettyCpp(cpp);
 		return true;
 	} catch (const Unsup &u) {
 		why = u.what + " at " + std::to_string(u.line) + ":" + std::to_string(u.col);

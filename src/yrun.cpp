@@ -754,7 +754,7 @@ int main(int argc, char *argv[]) {
 			bool nativeStrict = false;
 			if (pragma.strict) {
 				if (std::getenv("YMM_STRICT_OLD")) nativeWhy = "forced to the old backend (YMM_STRICT_OLD)";
-				else onBigStack([&] { gFxRelease = releaseBuild; gIntOverflow = intOverflow; nativeStrict = strictEmitCpp(program, p.stem().string(), nativeCpp, nativeWhy); });
+				else onBigStack([&] { gFxRelease = releaseBuild; gIntOverflow = intOverflow; gPrettyCpp = emitOnly; nativeStrict = strictEmitCpp(program, p.stem().string(), nativeCpp, nativeWhy); });
 				if (strictReport) std::cerr << "strict-native: " << (nativeStrict ? "yes" : "no: " + nativeWhy) << "\n";
 			}
 			CppTranspiler transpiler(&chunk);

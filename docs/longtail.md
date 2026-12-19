@@ -1314,3 +1314,14 @@ Owner rulings 2026-12-19 on the o rows of `docs/strict-gap.md` (state per row th
 8. Generics: design only, `docs/generics-design.md`. `errors_try_catch_finally` needed no generics: two overloads on the container type (hand copy).
 
 Tests: `ok_` / `bad_` pairs and `tests/strict/native` programs `fn_values_one_sig`, `bound_method_values`, `pair_dict`, `reflection_math_names`, `union_common_field`, `slice_at`, `bigint_cast_int`. VM change: only `fitSpec` for `pair[K, V]` and the parser names `pair` / `slice`. Left: `stack_and_queue` (needs generic classes), native for value reflection, native for `length` etc. when a lib value is called with non-scalar arguments, method calls on a union of classes.
+
+## Perf 1
+
+Owner-approved perf round (D151), branch `strict/perf1` from `feature-transpiler`. Full notes, profile and timings: `docs/perf-1.md`.
+
+* Profile first: the VM's cost is the dispatch loop (38%), the operand stack `push_back` (5%), `callValue` (5%), `fitAlt` (3.6%); native is already at hand-C++ level (geomean time 0.93, instructions 0.835), its slow spots were the boxed `ys::I` comprehensions.
+* VM: `OP_FLOOR_DIV` int fast path (`collatz` 3.43 s -> 2.45 s); `fitAlt` answers a plain value without copying it; new opcode `OP_BUILD_LIST_CONST hi lo` (after `OP_IS_IN_CONST`, 2 operand bytes): a list literal of 2 or more ints / floats / bools is built from one constant of the chunk (8-element literal 0.57 s -> 0.36 s). `.ymc` / `.yb` files with the new instruction need this ymm. The constant is pushed with `constants.push_back`, not `addConstant` (which would merge `[0.0]` and `[-0.0]`). A literal with a marked operand literal (`lit`, FW_LITERAL) and string elements keep the old code.
+* Strict native: an int comprehension whose expression can overflow (`[x * 2 for x in xs]`) fills a reserved `std::vector<ys::i64>` with the checked arithmetic of a typed `int * int` (sink `S_COMP`); the first overflow throws `ys::CompOvf` and the same loops run again with BigInts, so the TypeError text of the VM stays. Only when the comprehension is bound / returned (the places that already accepted an overflowing comprehension) and has no call, lambda, method call or increment (so running it twice is invisible). `YS_NO_PROOFS=1` turns it off. `reserve(n)` for comprehensions without a filter over a list variable or an `a..b` range; `list + list` reserves once.
+* `--emit-cpp` only: readable names (`count_` for `v_count` when free), `ys::i64`, brace-depth indentation. `-t` compiles the unchanged text.
+* Not done (measured or argued in `docs/perf-1.md`): native function-local `static const` for `let const` literals (0.18 s -> 0.21 s, slower), VM frozen constants, more constant folding (already complete), more superinstructions (already quickened), re-validation of typed collection arguments per call (owner decision), C++ standard stays 17.
+* Tests: VM `tests/list_literal_const`; strict native `comp_typed_fast`, `const_lit_local`.

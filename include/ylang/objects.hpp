@@ -1766,6 +1766,7 @@ enum class OpCode : uint8_t {
 	OP_JUMP_IF_NOT_OBJECT, // hi lo: jump unless the value on top (left on the stack) is an instance; `nand`/`nor` use it to keep short-circuiting plain values
 	OP_BIND_ALIAS, // like SHALLOW_COPY, but a vector is shared (`let v2 := v1`: ruling 11 of 2026-12-14)
 	OP_IS_IN_CONST, // hi lo neg: pops the item, tests it against the list / tuple / set constant constants[hi lo] (no copy of the constant), pushes the result (neg: `is not in`)
+	OP_BUILD_LIST_CONST, // hi lo: pushes a new list whose elements are copies of the elements of the list constant constants[hi lo] (a literal of ints / floats / bools only)
 	// ---- quickened instructions: never emitted, never stored in .ymc/.yb (the loaders reject them).
 	// quickenChunk() overwrites only the first opcode byte of a recognised sequence when a chunk first runs; the rest of the
 	// sequence stays in place, so jumps into it, instruction lengths and the line/column table are untouched. Each handler reads the
