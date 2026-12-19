@@ -2171,3 +2171,11 @@ Branch `strict/slt1` from `feature-transpiler`; plan and per-row table in `docs/
 - Buckets of the failed rows: g 22 (checker gaps, all fixed), b 34 (converter copies, all fixed: 30 hand copies and the converter rules), d 92 (now dynamic-by-purpose), o 27 (open, eight owner questions in `docs/strict-gap.md`), skip 1.
 - VM / compiler: identical type specs share one slot (E0033 "Too many typed declarations" only when 256 different types are used); checker crash on `__traverse__` returning `self` fixed.
 - Tests: 12 new `ok_*` in `tests/strict`.
+
+## Constant membership (D149)
+
+Branch `strict/isin` from `feature-transpiler`; notes in `docs/longtail.md` ("Constant membership").
+
+- `x is in [constants]` (list, set or tuple literal of int / float / str / bool literals) is built once: VM opcode `OP_IS_IN_CONST` (constant pool, no copy; hash set for more than 8 all-int or all-str elements), strict native `static const` at the call site, old native backend `static const Value`. Results are those of before (`1.0 is in [1, 2]` stays false).
+- Literal list arguments for a parameter the callee only reads: strict native only (existing `const &` rule); the VM is not changed (it copies list arguments per call anyway).
+- Timings: see the table in `docs/longtail.md`.

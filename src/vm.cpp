@@ -502,7 +502,7 @@ void VM::run(Chunk &chunk) {
 		&&TARGET_OP_TRY_EXIT, &&TARGET_OP_CATCH, &&TARGET_OP_RETHROW,
 		&&TARGET_OP_END_FINALLY, &&TARGET_OP_CHECK_TYPE,
 		&&TARGET_OP_SET_LOCAL_POP, &&TARGET_OP_ARITH_LOCAL, &&TARGET_OP_POP_JUMP_IF_FALSE,
-		&&TARGET_OP_SPREAD_ARG, &&TARGET_OP_SPREAD_EXPAND, &&TARGET_OP_UNPACK_DICT_REF, &&TARGET_OP_INCDEC, &&TARGET_OP_UNPACK_N, &&TARGET_OP_JUMP_IF_NOT_OBJECT, &&TARGET_OP_BIND_ALIAS,
+		&&TARGET_OP_SPREAD_ARG, &&TARGET_OP_SPREAD_EXPAND, &&TARGET_OP_UNPACK_DICT_REF, &&TARGET_OP_INCDEC, &&TARGET_OP_UNPACK_N, &&TARGET_OP_JUMP_IF_NOT_OBJECT, &&TARGET_OP_BIND_ALIAS, &&TARGET_OP_IS_IN_CONST,
 		// quickened instructions (same order as the OpCode enum)
 		&&TARGET_OP_Q_GET2, &&TARGET_OP_Q_LL_BIN, &&TARGET_OP_Q_LK_BIN, &&TARGET_OP_Q_LL_CMPJ, &&TARGET_OP_Q_LK_CMPJ, &&TARGET_OP_Q_CMPJ,
 		&&TARGET_OP_Q_BIN_SC_SLP, &&TARGET_OP_Q_BIN_SC_CT_SLP, &&TARGET_OP_Q_SC_SLP, &&TARGET_OP_Q_SC_CT_SLP, &&TARGET_OP_Q_POP_LOOP, &&TARGET_OP_Q_GETVAR_CALL,
@@ -3511,6 +3511,56 @@ void VM::run(Chunk &chunk) {
 							}
 							stack.push_back(Value::Bool(!found));
 						}
+					}
+					DISPATCH();
+				}
+				OP(OP_IS_IN_CONST) : { // D149: `x is in [constants]`: the list / tuple / set is a constant of the chunk, read in place
+					{
+						uint16_t index = (ip[0] << 8) | ip[1];
+						bool neg = ip[2] != 0;
+						ip += 3;
+						Value lhs = pop();
+						if (index >= currentChunk->constants.size())
+							throw RuntimeError("corrupt bytecode: constant index out of range", line, col);
+						const Value &coll = currentChunk->constants[index];
+						bool found = false;
+						if (coll.type == ValueType::SET) {
+							found = static_cast<SetObject *>(coll.ref.get())->elements.count(lhs) > 0;
+						} else {
+							const auto &els = coll.type == ValueType::LIST ? static_cast<ListObject *>(coll.ref.get())->elements : static_cast<TupleObject *>(coll.ref.get())->elements;
+							Chunk::ConstSet *cs = nullptr;
+							if (els.size() > 8 && lhs.type != ValueType::REFERENCE) {
+								auto it = currentChunk->isInSets.find(index);
+								if (it == currentChunk->isInSets.end()) {
+									Chunk::ConstSet built;
+									bool allInt = true, allStr = true;
+									for (const auto &e : els) {
+										allInt = allInt && e.type == ValueType::INT;
+										allStr = allStr && e.type == ValueType::STRING;
+									}
+									if (allInt) {
+										built.kind = 1;
+										for (const auto &e : els) built.ints.insert(e.iVal);
+									} else if (allStr) {
+										built.kind = 2;
+										for (const auto &e : els) built.strs.insert(e.asString());
+									}
+									it = currentChunk->isInSets.emplace(index, std::move(built)).first;
+								}
+								if (it->second.kind) cs = &it->second;
+							}
+							if (cs) { // a value of another kind than the list's is never found (strictEquals compares the kind too)
+								if (cs->kind == 1) found = lhs.type == ValueType::INT && cs->ints.count(lhs.iVal);
+								else found = lhs.type == ValueType::STRING && cs->strs.count(lhs.asString());
+							} else {
+								for (const auto &item : els)
+									if (item.strictEquals(lhs)) {
+										found = true;
+										break;
+									}
+							}
+						}
+						stack.push_back(Value::Bool(found != neg));
 					}
 					DISPATCH();
 				}

@@ -1,0 +1,25 @@
+#mode=strict
+~ native backend test: `is in` a literal of constants is built once (D149), the results are those of the VM
+
+define function small(const x: int) -> bool: { return x is in [3, 5, 8] }
+define function big(const x: int) -> bool: { return x is in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20] }
+define function names(const s: str) -> bool: { return s is not in ["a", "bb", "ccc", "dddd", "e", "ff", "ggg", "hhhh", "i", "jj"] }
+define function floats(const f: float) -> bool: { return f is in [1.5, -2.5, 3.0] }
+define function mixed(const x: int) -> bool: { return x is in [-1, -2, 0] }
+define function empty(const x: int, const e: list[int]) -> bool: { return x is in e }
+define function setIn(const x: int) -> bool: { return x is in {1, 2, 3} }
+
+define function main() -> None: {
+   let n: int = 0
+   for const i in 0..40 do: {
+      if big(i): { n += 1 }
+      if small(i): { n += 100 }
+   }
+   println(n)
+   println(names("a"), names("hhhh"), names("z"), names(""))
+   println(floats(1.5), floats(-2.5), floats(3.0), floats(3.5))
+   println(mixed(-2), mixed(0), mixed(1), empty(0, []), setIn(2), setIn(4))
+   println(1.0 is in [1.0, 2.0], 1 is in [1.0, 2.0], 2 is not in [1.0, 2.0])
+   let k: int = 3
+   println(k is in [3, 4], 5 is in [k, 4])
+}

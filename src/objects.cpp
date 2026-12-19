@@ -2042,6 +2042,8 @@ std::string OpCodeToString(OpCode num) {
 		return "OP_JUMP_IF_NOT_OBJECT";
 	case OpCode::OP_BIND_ALIAS:
 		return "OP_BIND_ALIAS";
+	case OpCode::OP_IS_IN_CONST:
+		return "OP_IS_IN_CONST";
 	case OpCode::OP_JUMP_SET_OR:
 		return "OP_JUMP_SET_OR";
 	case OpCode::OP_JUMP_SET_AND:

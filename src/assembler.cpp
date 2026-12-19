@@ -10,7 +10,7 @@ std::string opToMnemonic(OpCode op) {
 OpCode mnemonicToOp(const std::string &mn) {
 	static const std::unordered_map<std::string, OpCode> table = [] {
 		std::unordered_map<std::string, OpCode> t;
-		for (int i = 0; i <= (int)OpCode::OP_BIND_ALIAS; i++)
+		for (int i = 0; i <= (int)OpCode::OP_IS_IN_CONST; i++)
 			t[opToMnemonic((OpCode)i)] = (OpCode)i;
 		for (int i = (int)OpCode::OP_JUMP_SET_OR; i <= (int)OpCode::OP_SET_XOR; i++)
 			t[opToMnemonic((OpCode)i)] = (OpCode)i;
@@ -76,6 +76,7 @@ size_t operandBytes(const std::vector<uint8_t> &code, size_t i) {
 	case OpCode::OP_POP_JUMP_IF_FALSE:
 		return 2;
 	case OpCode::OP_INC_PROPERTY:
+	case OpCode::OP_IS_IN_CONST:
 		return 3;
 	case OpCode::OP_FOR_ITER: // jump(2) count refMask constMask
 		return 5;
@@ -907,6 +908,7 @@ static void checkFlow(Chunk *c, int initDepth) {
 		case OpCode::OP_JUMP_IF_NOT_LT:
 			slotAt = (int)i + 1;
 			break;
+		case OpCode::OP_IS_IN_CONST: // pops the item, pushes the result
 		case OpCode::OP_DEEP_COPY: case OpCode::OP_SHALLOW_COPY: case OpCode::OP_BIND_ALIAS: case OpCode::OP_REF_PROPERTY: case OpCode::OP_DELETE:
 		case OpCode::OP_NOT: case OpCode::OP_NEGATE: case OpCode::OP_BITWISE_NOT: case OpCode::OP_GET_PROPERTY:
 		case OpCode::OP_INC_PROPERTY: case OpCode::OP_LIST_TO_TUPLE: case OpCode::OP_LIST_TO_VECTOR: case OpCode::OP_TO_STREAM:
@@ -1084,7 +1086,7 @@ static void verifyOne(Chunk *c, std::vector<Chunk *> &seen, int depth, int initD
 	if (c->lines.size() != code.size() || c->columns.size() != code.size())
 		throw std::runtime_error("corrupt bytecode: line table does not match the code");
 	for (size_t i = 0; i < code.size();) {
-		if ((code[i] > (uint8_t)OpCode::OP_BIND_ALIAS && code[i] < (uint8_t)OpCode::OP_JUMP_SET_OR) || code[i] > (uint8_t)OpCode::OP_SET_XOR)
+		if ((code[i] > (uint8_t)OpCode::OP_IS_IN_CONST && code[i] < (uint8_t)OpCode::OP_JUMP_SET_OR) || code[i] > (uint8_t)OpCode::OP_SET_XOR)
 			bad(i, "unknown instruction " + std::to_string((int)code[i]));
 		OpCode op = (OpCode)code[i];
 		size_t n = operandBytes(code, i);

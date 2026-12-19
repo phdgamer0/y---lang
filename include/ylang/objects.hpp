@@ -1765,6 +1765,7 @@ enum class OpCode : uint8_t {
 	OP_UNPACK_N, // n: pops a tuple or list of exactly n elements and pushes them in order (ValueError otherwise); `let a, b = f()`
 	OP_JUMP_IF_NOT_OBJECT, // hi lo: jump unless the value on top (left on the stack) is an instance; `nand`/`nor` use it to keep short-circuiting plain values
 	OP_BIND_ALIAS, // like SHALLOW_COPY, but a vector is shared (`let v2 := v1`: ruling 11 of 2026-12-14)
+	OP_IS_IN_CONST, // hi lo neg: pops the item, tests it against the list / tuple / set constant constants[hi lo] (no copy of the constant), pushes the result (neg: `is not in`)
 	// ---- quickened instructions: never emitted, never stored in .ymc/.yb (the loaders reject them).
 	// quickenChunk() overwrites only the first opcode byte of a recognised sequence when a chunk first runs; the rest of the
 	// sequence stays in place, so jumps into it, instruction lengths and the line/column table are untouched. Each handler reads the
@@ -1792,6 +1793,13 @@ std::string OpCodeToString(OpCode num);
 struct Chunk {
 	vector<uint8_t> code;
 	vector<Value> constants;
+	// OP_IS_IN_CONST on a list of more than 8 ints or strings: the values as a hash set, built the first time the instruction runs (kind 1: ints, 2: strings)
+	struct ConstSet {
+		int kind = 0;
+		std::unordered_set<long long> ints;
+		std::unordered_set<std::string> strs;
+	};
+	std::unordered_map<uint32_t, ConstSet> isInSets;
 	vector<std::shared_ptr<TypeSpec>> typeSpecs; // operands of OP_CHECK_TYPE
 	struct GlobalSlot {
 		struct Var *var = nullptr;

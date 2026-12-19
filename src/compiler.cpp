@@ -2859,6 +2859,31 @@ void ByteCodeCompiler::compile(Expr *e) {
 		}
 	}
 
+// `x is in [1, 2, 3]` (also `{..}` and `(..)`): a list, set or tuple literal whose elements are all int/float/str/bool constants is a temporary nobody can observe
+bool ByteCodeCompiler::constMembershipLiteral(Expr *e, Value &out) {
+	if (!e || foldingOff() || (e->type != ExprType::LIST && e->type != ExprType::SET && e->type != ExprType::TUPLE))
+		return false;
+	const vector<Expr *> &els = e->type == ExprType::LIST ? static_cast<ListExpr *>(e)->elements : e->type == ExprType::SET ? static_cast<SetExpr *>(e)->elements : static_cast<TupleExpr *>(e)->elements;
+	vector<Value> vals;
+	for (auto *el : els) {
+		Value v;
+		if (!tryExtractConstant(el, v) || (v.type != ValueType::INT && v.type != ValueType::FLOAT && v.type != ValueType::STRING && v.type != ValueType::BOOL))
+			return false;
+		vals.push_back(v);
+	}
+	if (e->type == ExprType::LIST)
+		out = Value::List(vals);
+	else if (e->type == ExprType::TUPLE)
+		out = Value::Tuple(vals);
+	else {
+		ValueSet set;
+		for (auto &v : vals)
+			setAdd(set, v);
+		out = Value::Set(set);
+	}
+	return true;
+}
+
 void ByteCodeCompiler::compileBinary(BinExpr *b) {
 		if (b->op == TokenType::NOT) {
 			compile(b->right);
@@ -2905,6 +2930,19 @@ void ByteCodeCompiler::compileBinary(BinExpr *b) {
 		compile(b->left);
 		pushTemp();
 		markLiteralOperand(b->right);
+		Value constColl;
+		if ((b->op == TokenType::IS_IN || b->op == TokenType::IS_NOT_IN) && constMembershipLiteral(b->right, constColl)) {
+			// D149: a literal of constants is built once into the constant pool, not on every test
+			int index = chunk->addConstant(constColl);
+			if (index > 65535)
+				throw MemoryError("Too many constants in one chunk (limit 65535)", b->line, b->col);
+			popTemps(1);
+			emitByte(OpCode::OP_IS_IN_CONST, b->line, b->col);
+			chunk->write((index >> 8) & 0xff, b->line, b->col);
+			chunk->write(index & 0xff, b->line, b->col);
+			chunk->write(b->op == TokenType::IS_NOT_IN ? 1 : 0, b->line, b->col);
+			return;
+		}
 		compile(b->right);
 		popTemps(1);
 		switch (b->op) {
