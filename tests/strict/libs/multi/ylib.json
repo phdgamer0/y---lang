@@ -1,0 +1,9 @@
+{
+ "name": "two",
+ "version": "0.0.0",
+ "kind": "cpp",
+ "modules": [
+  {"module": "Other", "entry": "liby-other.so", "functions": [{"name": "Nope", "sig": "@Other.Nope() -> int"}]},
+  {"module": "KitTest", "entry": "liby-kittest.so", "functions": [{"name": "Add", "sig": "@KitTest.Add(int, int) -> int"}]}
+ ]
+}

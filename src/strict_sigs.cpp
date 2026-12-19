@@ -1414,8 +1414,10 @@ struct Tables {
 		pp.ws();
 		while (pp.i < params.size()) {
 			bool var = pp.eat("*");
+			bool isRef = pp.eat("@");
 			TypeP t = pp.type();
 			bool opt = pp.eat("?");
+			r->ref.push_back(isRef);
 			r->params.push_back(t);
 			r->optional.push_back(opt);
 			r->variadic |= var;
@@ -1523,6 +1525,26 @@ TypeP strictParseLibType(const std::string &text, const std::map<std::string, Ty
 	TypeP t = p.type();
 	gLibNames = nullptr;
 	return t;
+}
+static std::map<std::string, std::map<std::string, std::pair<TypeP, bool>>> &libFields() {
+	static std::map<std::string, std::map<std::string, std::pair<TypeP, bool>>> m;
+	return m;
+}
+void strictAddLibField(const std::string &cls, const std::string &name, TypeP t, bool readonly) { libFields()[cls][name] = {t, readonly}; }
+TypeP strictLibField(const std::string &cls, const std::string &name, bool *readonly) {
+	for (std::string c = cls; !c.empty();) {
+		auto it = libFields().find(c);
+		if (it != libFields().end()) {
+			auto f = it->second.find(name);
+			if (f != it->second.end()) {
+				if (readonly) *readonly = f->second.second;
+				return f->second.first;
+			}
+		}
+		auto up = libParents().find(c);
+		c = up == libParents().end() ? "" : up->second;
+	}
+	return nullptr;
 }
 void strictAddLibConstants(const std::string &scope, const std::map<std::string, TypeP> &c) { libConstants()[scope] = c; }
 void strictAddLibOpaque(const std::string &cls, const std::string &parent) {

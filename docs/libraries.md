@@ -25,11 +25,11 @@ A JSON object. The kit writes these keys; every one is optional:
 | `functions` | `[{"name", "sig", ...}]` module functions |
 | `values` | `[{"name", "type"}]` constants of the module (`KitTest.ANSWER`) |
 | `enums` | `[{"name", "members": [["DARK", 0], ["MID", 5]]}]` |
-| `classes` | `[{"name", "parent", "constructor": {sig}, "methods": [{sig}], "statics": [{sig}], "constants": [{"name", "type"}]}]` |
+| `classes` | `[{"name", "parent", "constructor": {sig}, "methods": [{sig}], "statics": [{sig}], "constants": [{"name", "type"}], "properties": [{"name", "type", "readonly"}]}]` |
 | `signatures` | `["row", ...]`: rows in the same notation, see below (this is what a `ylib.json` manifest carries) |
 
-Only `sig` (a row), the names, the enum members and the constant types are read; the other keys (`params`, `doc`, ...) are
-for the language server and the manual.
+Only `sig` (a row), the names, the enum members, the constant types, the `properties` and the `ref` flag of a parameter
+are read; the other keys (`params`, `doc`, ...) are for the language server and the manual.
 
 ### Row notation
 
@@ -58,6 +58,13 @@ Typing rules in strict code:
   `values()`, `items()`, `count()`, `name(v)`, `value(s)` are typed like those of a user enum, with ints.
 - `any` as a result has no strict type: the value can be shown (`println`) or passed on, any other use of it is
   accepted by the checker (an unknown type is compatible with everything) but the native backend refuses it.
+- A property (`properties` of a class, the fields the constructor sets) reads as its type: `q.version`. A `readonly`
+  property cannot be assigned (`const-write`). A parent's properties are inherited.
+- A parameter with `"ref": true` is a reference out-parameter (`@T` in a row). The call must pass a writable variable
+  as `@x` (`KitTest.Divmod(17, 5, @rem)`); a plain value, or a const variable, is refused.
+- A result written as a union (`dict | list | str | int | float | bool | None`) is a union type: narrow it with `is`.
+  A bare `list` or `dict` member has unknown elements, and a union that has one is not checked against the declared
+  type it is assigned to (the checker accepts it, the native backend refuses it); a union of scalars is checked.
 - A class constant (`Pt.LIMIT`) and a module value (`ANSWER`) have the type written in the file.
 
 ### The manifest form
@@ -72,7 +79,10 @@ and `yenv install` read it:
 | `entry` | the library file (`liby-json.so`; `mathx.ymm` for a `ymm` library); a library that builds several modules has `modules: [{"module", "entry"}]` instead |
 | `abi` | `YLANG_ABI_VERSION` (`include/ylang/abi.hpp`) the library was built for; `yenv install` refuses another one |
 | `dependencies` | `{"other": ">=0.1.0"}`, installed first when missing |
-| `module`, `functions`, `values`, `enums`, `classes`, `signatures` | the signature part, read by the strict checker as described above. The kit also lists a class's `properties` (fields: name, type, readonly), `"ref": true` on reference out-parameters and `"static": true` on static functions: for the language server, the checker does not read them yet |
+| `module`, `functions`, `values`, `enums`, `classes`, `signatures` | the signature part, read by the strict checker as described above. The kit also lists a class's `properties` (fields: name, type, readonly), `"ref": true` on reference out-parameters and `"static": true` on static functions: the checker reads the first two |
+
+A library that builds several modules has `modules: [{"module", "entry", <signature part>}, ...]` and no top-level
+signature part; the checker uses the entry of the module it loads.
 
 A `.ymm` library needs no signature part: a file that starts with `#mode=strict` is typed from its source when it is imported.
 The checker reads `ylib.json` as before (`<Module>.json`, `<module>.json`, `<module>.ylib.json`, `ylib.json` next to the library file);
@@ -105,8 +115,7 @@ Current limits (the program falls back to the old backend, or is refused with th
 - a library object as a class field, in a closure capture, in a list or dict, or compared;
 - `delete`, `$obj` (copy) and `@obj` on a library object;
 - `any` results used for anything but showing;
-- `@x` reference out-parameters (the kit's signatures cannot declare a reference parameter);
-- fields of library objects (`Pt.origin().x`): the signature file does not list them.
+- a reference out-parameter of any type but `int`, `float`, `bool`, `str` held in a plain local variable.
 
 ## Tests
 

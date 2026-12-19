@@ -1,0 +1,13 @@
+#mode=strict
+~ library tests: object properties (read), reference out-parameters (@x)
+import KitTest
+
+define function main() -> None: {
+   let const p := KitTest.Pt.at(7)
+   let const x: int = p.x
+   println(p.x, p.tag, x + 1, KitTest.Pt.origin().x)
+   let rem := 0
+   let const q := KitTest.Divmod(17, 5, @rem)
+   println(q, rem)
+   try: { KitTest.Divmod(1, 0, @rem) } catch ValueError as e do: { println(e.message) }
+}

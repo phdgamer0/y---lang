@@ -183,7 +183,17 @@ void addTypeName(std::map<std::string, TypeP> &names, const std::string &mod, co
 	typeOwner()[mod + "." + bare] = mod;
 }
 
-bool load(const std::string &module, const std::string &path, const J &root, Entry &e, std::string &problem) {
+// a library that builds several modules has one ylib.json with `modules: [{"module": "Http", ..., signatures}, ...]`
+const J *moduleEntry(const J &root, const std::string &module) {
+	const J *ms = root.get("modules");
+	if (ms && ms->k == J::Arr)
+		for (const J &m : ms->a)
+			if (m.k == J::Obj && m.str("module") == module && (m.get("functions") || m.get("classes") || m.get("signatures"))) return &m;
+	return nullptr;
+}
+
+bool load(const std::string &module, const std::string &path, const J &rootIn, Entry &e, std::string &problem) {
+	const J &root = rootIn.k == J::Obj && moduleEntry(rootIn, module) ? *moduleEntry(rootIn, module) : rootIn;
 	if (root.k != J::Obj) { problem = "the signature file '" + path + "' is not a JSON object"; return false; }
 	auto lib = std::make_unique<StrictLib>();
 	lib->module = module;
@@ -215,6 +225,23 @@ bool load(const std::string &module, const std::string &path, const J &root, Ent
 		}
 	auto row = [&](const J &f, bool instance) {
 		std::string sig = f.str("sig");
+		const J *ps = f.get("params");
+		bool anyRef = false;
+		if (ps && ps->k == J::Arr)
+			for (const J &p : ps->a) { const J *r = p.get("ref"); anyRef |= r && r->k == J::Bool && r->b; }
+		if (anyRef && !sig.empty()) { // a reference out-parameter is written `@T` in the row: the call passes `@x`
+			size_t open = sig.find('('), close = sig.rfind(") -> ");
+			if (open != std::string::npos && close != std::string::npos && ps->a.size() > 0) {
+				std::string rebuilt = sig.substr(0, open + 1);
+				for (size_t i = 0; i < ps->a.size(); i++) {
+					const J &p = ps->a[i];
+					const J *r = p.get("ref"), *v = p.get("variadic"), *o = p.get("optional");
+					bool isRef = r && r->k == J::Bool && r->b;
+					rebuilt += std::string(i ? ", " : "") + (v && v->k == J::Bool && v->b ? "*" : "") + (isRef ? "@" : "") + p.str("type") + (o && o->k == J::Bool && o->b && !(v && v->b) ? "?" : "");
+				}
+				sig = rebuilt + sig.substr(close);
+			}
+		}
 		if (!sig.empty()) strictAddLibRow(sig, instance, names);
 	};
 	// module constants: `values`, and the name of every class or enum that has members to reach (`Shade.DARK`, `Pt.LIMIT`)
@@ -230,7 +257,12 @@ bool load(const std::string &module, const std::string &path, const J &root, Ent
 			const J *ctor = c.get("constructor");
 			bool hasCtor = ctor && ctor->k == J::Obj;
 			if (hasCtor) row(*ctor, false);
-			const J *ms = c.get("methods"), *ss = c.get("statics"), *ks = c.get("constants");
+			const J *ms = c.get("methods"), *ss = c.get("statics"), *ks = c.get("constants"), *props = c.get("properties");
+			if (props && props->k == J::Arr)
+				for (const J &pr : props->a) {
+					const J *ro = pr.get("readonly");
+					strictAddLibField(q, pr.str("name"), strictParseLibType(pr.str("type"), names), ro && ro->k == J::Bool && ro->b);
+				}
 			if (ms && ms->k == J::Arr)
 				for (const J &m : ms->a) row(m, true);
 			if (ss && ss->k == J::Arr)
@@ -296,7 +328,7 @@ const StrictLib *strictLibrary(const std::string &module, std::string *problem) 
 				J root = p.value();
 				if (!p.ok) { e.problem = "the signature file '" + path + "' is not valid JSON"; found = "bad"; break; }
 				// a shared ylib.json names its module: only the library it belongs to may use it
-				if (cand == "ylib.json" && root.str("module") != module && root.str("name") != module) continue;
+				if (cand == "ylib.json" && root.str("module") != module && root.str("name") != module && !moduleEntry(root, module)) continue;
 				found = path;
 				if (!load(module, path, root, e, e.problem)) found = "bad";
 				break;

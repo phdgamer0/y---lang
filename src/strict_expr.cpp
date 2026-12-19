@@ -826,6 +826,14 @@ TypeP StrictTc::get(GetExpr *g) {
 				.helps.push_back("the VM looks the member up by name at run time; a strict file asks `if o is C as v:` and uses `v`");
 			return tInvalid();
 		}
+		if (!cd && ot->k == TK::Class && strictOpaqueClass(ot->name)) { // a property of a library object (the kit's `properties`)
+			bool ro = false;
+			if (TypeP pt = strictLibField(ot->name, g->name, &ro)) {
+				if (ro && g == assignTargetNode)
+					err("const-write", "'" + g->name + "' is a read-only property of " + ot->name, g->line, g->col, g->name, "read-only");
+				return pt;
+			}
+		}
 		if (!cd)
 			return tInvalid();
 		std::string where;

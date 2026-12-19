@@ -1,0 +1,14 @@
+#mode=strict
+~ library tests: a result typed as a union of scalars is narrowed with `is`
+import KitTest
+
+define function show(const n: int) -> None: {
+   let v: int | str | None = KitTest.Pick(n)
+   if v is None: { println("none") }
+   else if v is int: { println("int", v + 1) }
+   else: { println("str", v.upper()) }
+}
+
+define function main() -> None: {
+   for n in [0, 1, 2] do: { show(n) }
+}

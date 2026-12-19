@@ -1,0 +1,89 @@
+warning[W0001 unused-variable]: 's' is never read
+ --> bad_props.Y:6:8
+  |
+6 |    let s: str = p.x
+  |        ^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_s`
+6 ~    let _s: str = p.x
+
+error[S0017 type-mismatch]: cannot initialise 's': found int, expected str
+ --> bad_props.Y:6:18
+  |
+6 |    let s: str = p.x
+  |                  ^ int
+  = help: the only implicit conversion is int to float (and int to bigint)
+
+error[S0026 const-write]: 'x' is a read-only property of KitTest.Pt
+ --> bad_props.Y:7:6
+  |
+7 |    p.x = 3
+  |      ^ read-only
+
+error[S0019 bad-call]: argument 3 of KitTest.Divmod is a reference parameter: pass a variable written `@x`
+ --> bad_props.Y:9:25
+  |
+9 |    KitTest.Divmod(1, 2, rem)
+  |                         ^^^ reference parameter
+
+error[S0019 bad-call]: argument 3 of KitTest.Divmod is a reference parameter: pass a variable written `@x`
+  --> bad_props.Y:10:25
+   |
+10 |    KitTest.Divmod(1, 2, 5)
+   |                         ^ reference parameter
+
+error[S0026 const-write]: KitTest.Divmod writes through argument 3, which is const (ConstError at run time)
+  --> bad_props.Y:12:25
+   |
+12 |    KitTest.Divmod(1, 2, @fixed)
+   |                         ^ const
+
+warning[W0001 unused-variable]: 'w' is never read
+  --> bad_props.Y:13:8
+   |
+13 |    let w: int = KitTest.Show(1)
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_w`
+13 ~    let _w: int = KitTest.Show(1)
+
+error[S0017 type-mismatch]: cannot initialise 'w': found str, expected int
+  --> bad_props.Y:13:24
+   |
+13 |    let w: int = KitTest.Show(1)
+   |                        ^ str
+   = help: the only implicit conversion is int to float (and int to bigint)
+
+warning[W0001 unused-variable]: 'u' is never read
+  --> bad_props.Y:14:8
+   |
+14 |    let u: int = KitTest.Pick(1)
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_u`
+14 ~    let _u: int = KitTest.Pick(1)
+
+error[S0017 type-mismatch]: cannot initialise 'u': found int | str | None, expected int
+  --> bad_props.Y:14:24
+   |
+14 |    let u: int = KitTest.Pick(1)
+   |                        ^ int | str | None
+   = help: the value may be None: test `x is not None` first, or declare the target `int | None`
+
+warning[W0001 unused-variable]: 'm' is never read
+  --> bad_props.Y:15:8
+   |
+15 |    let m := KitTest.Pick(1) + 1
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_m`
+15 ~    let _m := KitTest.Pick(1) + 1
+
+error[S0024 possibly-none]: '+' on a value that may be None (int | str | None)
+  --> bad_props.Y:15:29
+   |
+15 |    let m := KitTest.Pick(1) + 1
+   |                             ^ may be None
+   = help: test `x is not None` first
+
+error: could not compile bad_props.Y (8 errors, 4 warnings)

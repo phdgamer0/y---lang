@@ -1,0 +1,16 @@
+#mode=strict
+import KitTest
+
+define function main() -> None: {
+   let const p := KitTest.Pt.at(7)
+   let s: str = p.x
+   p.x = 3
+   let rem := 0
+   KitTest.Divmod(1, 2, rem)
+   KitTest.Divmod(1, 2, 5)
+   let const fixed := 0
+   KitTest.Divmod(1, 2, @fixed)
+   let w: int = KitTest.Show(1)
+   let u: int = KitTest.Pick(1)
+   let m := KitTest.Pick(1) + 1
+}
