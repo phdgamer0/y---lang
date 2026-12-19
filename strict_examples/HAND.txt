@@ -30,3 +30,4 @@ book/ch13/lib/bank.ymm
 book/ch13/logtools.ymm
 book/ch10/at1.ymm
 book/ch10/comp1.ymm
+book/ch10/fraction.ymm

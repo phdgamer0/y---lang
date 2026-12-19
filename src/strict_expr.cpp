@@ -1460,6 +1460,8 @@ TypeP StrictTc::binary(BinExpr *b, TypeP expected) {
 				b->res = newRes(Resolved::Magic, "__negative__", (*ms)[0]->owner, (*ms)[0]->decl, (*ms)[0]->index);
 				return (*ms)[0]->ret ? (*ms)[0]->ret : tInvalid();
 			}
+			if (findMethods(t->name, "__r_minus__")) // no __negative__: the VM runs 0 - x, that is __r_minus__
+				return binaryTypes(TokenType::MINUS, tInt(), t, b, false);
 		}
 		if (t->hasNone() && t->k == TK::Union) {
 			err("possibly-none", "unary '-' on a value that may be None (" + t->str() + ")", b->line, b->col, "-", "may be None").helps.push_back("test `x is not None` first");

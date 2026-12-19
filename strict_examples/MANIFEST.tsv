@@ -2645,7 +2645,7 @@ book/ch10/eqbug2.ymm	strict	yes
 book/ch10/eqdefault.ymm	dynamic-by-purpose	no	the program uses an operator on the wrong types: '<' does not work on P and P (the original catches an error and prints it)
 book/ch10/err1.ymm	dynamic-by-purpose	no	the program uses an operator on the wrong types: no __minus__ of class 'V' takes a V (the original catches an error and prints it)
 book/ch10/explicit.ymm	strict	yes	
-book/ch10/fraction.ymm	failed	no	checker: error[S0020 no-such-member]: a Fraction | int has no field 'd'
+book/ch10/fraction.ymm	strict	no	unary minus on this type at 67:12
 book/ch10/hang1.ymm	skip	no	original times out (60 s)
 book/ch10/inc1.ymm	strict	yes	
 book/ch10/inc2.ymm	strict	yes	
@@ -2726,7 +2726,7 @@ book/ch10/un2.ymm	strict	yes
 book/ch10/un3.ymm	strict	yes	
 book/ch10/un4.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected expression)
 book/ch10/un5.ymm	strict	yes	
-book/ch10/un6.ymm	failed	no	checker: error[S0022 operator-type]: unary '-' needs a number, found C
+book/ch10/un6.ymm	strict	no	unary minus on this type at 21:24
 book/ch10/vec1.ymm	failed	no	checker: error[S0007 bare-collection-type]: the type of the result of '__to_vector__' is a bare 'vector': it has no element types
 book/ch10/vec2.ymm	failed	no	checker: error[S0007 bare-collection-type]: the type of the result of '__to_vector__' is a bare 'vector': it has no element types
 book/ch11/e01.ymm	strict	yes	
