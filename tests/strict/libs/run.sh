@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# Libraries in strict mode (docs/libraries.md): a C++ library written with the library kit (kittest/module.cpp, kittest/ymmlib.hpp is
+# a copy of y-lib-kit/ymmlib.hpp) is built here, described (YMM_LIB_DESCRIBE writes KitTest.json next to it), and then
+#  ok_*.ymm   the strict checker accepts the file with the library's signatures, the VM prints <name>.expected, and the native
+#             executable (ymm -t: the library is loaded through the VM value bridge) prints the same
+#  bad_*.ymm  the checker refuses the file: the diagnostics equal <name>.expected
+#  nosig_*.ymm the library is installed without its description file: the file is refused with the reason
+# usage: tests/strict/libs/run.sh [path/to/ymm] [--update]   (--update rewrites the .expected files from the VM / the checker)
+set -u
+here="$(cd "$(dirname "$0")" && pwd)"
+root="$(cd "$here/../../.." && pwd)"
+ymm="${1:-$root/build/release/ymm}"
+[ -x "$ymm" ] || { echo "ymm binary not found: $ymm"; exit 1; }
+ymm="$(cd "$(dirname "$ymm")" && pwd)/$(basename "$ymm")"
+update=0
+[ "${2:-}" = "--update" ] && update=1
+case "$(uname -s)" in
+MINGW* | MSYS* | CYGWIN*) echo "SKIP strict library tests on Windows (the library is built with g++ here; the msvc jobs build the kit separately)"; exit 0 ;;
+Darwin) so=dylib; shared="-dynamiclib -undefined dynamic_lookup" ;;
+*) so=so; shared="-shared" ;;
+esac
+w="$(mktemp -d)"
+trap 'rm -rf "$w"' EXIT
+# MSVC proxy: a library does not get the /FI of y---lang's own targets, so every public header that spells a GCC builtin or attribute
+# must include msvc_compat.hpp itself (cl has no __builtin_clz, __attribute__, __int128)
+hdr=0
+for h in "$root"/include/ylang/*.hpp "$root"/include/ylang/*.h; do
+	case "$h" in */msvc_compat.hpp | */int128.hpp) continue ;; esac
+	if grep -q "__builtin_\|__attribute__\|__int128" "$h" && ! grep -q 'include "msvc_compat.hpp"\|include "ylang/msvc_compat.hpp"' "$h"; then echo "FAIL header $h uses GCC builtins without including msvc_compat.hpp"; hdr=1; fi
+done
+[ $hdr = 0 ] || exit 1
+${CXX:-g++} -std=c++17 -O1 -fPIC $shared -Wall -Wextra -Wno-unused-parameter -isystem "$root/include" -isystem "$root/include/ylang" -isystem "$root/src" "$here/kittest/module.cpp" -o "$w/liby-kittest.$so" || { echo "FAIL building the test library"; exit 1; }
+esc="$(printf '\033')" cr="$(printf '\r')"
+norm() { grep -a -v "Program finished" | sed -E "s/in [0-9.e+-]+ seconds/in X seconds/; s/${esc}\[[0-9;]*m//g; s/${cr}\$//"; }
+to=""; command -v timeout > /dev/null && to="timeout 300"
+fail=0 n=0
+cp "$here"/*.ymm "$w"/
+cd "$w" || exit 1
+# the description file: the library describes itself when it loads
+printf "import KitTest\n" > describe.ymm
+YMM_LIB_DESCRIBE="$w" "$ymm" describe.ymm > /dev/null 2>&1
+[ -f KitTest.json ] || { echo "FAIL: the library wrote no KitTest.json"; exit 1; }
+for f in ok_*.ymm bad_*.ymm; do
+	name="${f%.ymm}"
+	n=$((n + 1))
+	case "$name" in
+	ok_*)
+		out="$($to "$ymm" "$f" 2>&1 </dev/null | norm)"
+		if [ $update = 1 ]; then printf '%s\n' "$out" > "$here/$name.expected"; continue; fi
+		if [ "$out" != "$(norm < "$here/$name.expected")" ]; then
+			echo "FAIL $name: the VM output differs from $name.expected"; diff <(printf '%s\n' "$out") <(norm < "$here/$name.expected") | head -10; fail=1; continue
+		fi
+		rep="$("$ymm" --emit-cpp --strict-report "$f" -o /dev/null 2>&1 </dev/null | grep '^strict-native')"
+		[ "$rep" = "strict-native: yes" ] || { echo "FAIL $name: not on the native backend ($rep)"; fail=1; continue; }
+		$to "$ymm" -t "$f" > "$name.build.log" 2>&1 || { echo "FAIL $name: native build"; tail -5 "$name.build.log"; fail=1; continue; }
+		nat="$($to "./$name" 2>&1 </dev/null | norm)"
+		[ "$nat" = "$out" ] || { echo "FAIL $name: the native output differs from the VM's"; diff <(printf '%s\n' "$out") <(printf '%s\n' "$nat") | head -10; fail=1; }
+		;;
+	bad_*)
+		out="$($to "$ymm" "$f" 2>&1 </dev/null | norm | sed -E 's/\.ymm([^A-Za-z0-9_]|$)/.Y\1/g')"
+		if [ $update = 1 ]; then printf '%s\n' "$out" > "$here/$name.expected"; continue; fi
+		[ "$out" = "$(cat "$here/$name.expected")" ] || { echo "FAIL $name: diagnostics differ from $name.expected"; diff <(printf '%s\n' "$out") "$here/$name.expected" | head -10; fail=1; }
+		;;
+	esac
+done
+# the library without its description file: refused, with the reason
+mkdir nosig && cp "liby-kittest.$so" nosig/ && cp "$here"/nosig_kittest.ymm nosig/ && (cd nosig && out="$($to "$ymm" nosig_kittest.ymm 2>&1 </dev/null | norm | sed -E 's/\.ymm([^A-Za-z0-9_]|$)/.Y\1/g')"; if [ $update = 1 ]; then printf '%s\n' "$out" > "$here/nosig_kittest.expected"; else [ "$out" = "$(cat "$here/nosig_kittest.expected")" ] || { echo "FAIL nosig_kittest: diagnostics differ"; diff <(printf '%s\n' "$out") "$here/nosig_kittest.expected" | head; exit 1; }; fi) || fail=1
+# the manifest form: the same rows in ylib.json (a `signatures` array), no <Module>.json
+mkdir manifest && cp "liby-kittest.$so" manifest/ && cp "$here"/ok_manifest.ymm manifest/ && cp "$here"/ylib.json manifest/ && (cd manifest && out="$($to "$ymm" ok_manifest.ymm 2>&1 </dev/null | norm)"; if [ $update = 1 ]; then printf '%s\n' "$out" > "$here/ok_manifest.expected"; else [ "$out" = "$(norm < "$here/ok_manifest.expected")" ] || { echo "FAIL ok_manifest: output differs"; diff <(printf '%s\n' "$out") <(norm < "$here/ok_manifest.expected") | head; exit 1; }; fi) || fail=1
+[ $fail = 0 ] && echo "strict library tests: $n programs pass (checker, vm, native)"
+exit $fail

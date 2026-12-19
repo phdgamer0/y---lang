@@ -15,6 +15,7 @@
 #include "ylang/fixed.hpp"
 #include "ylang/strict_types.hpp"
 #include <cerrno>
+#include <map>
 #include <unordered_map>
 #include <algorithm>
 #include <iostream>
@@ -721,8 +722,25 @@ void read_back(const V &v, std::vector<i64> &dst) { dst = as_li(v); }
 void read_back(const V &v, std::vector<double> &dst) { dst = as_lf(v); }
 void read_back(const V &v, std::vector<B8> &dst) { dst = as_lb(v); }
 
+// a method of an object of a library class (a native method of the class, called as the VM's OP_INVOKE does: self, the class, the arguments)
+static Value instance_call(const Value &self, const char *name, std::initializer_list<V> args, int line, int col) {
+	auto *inst = static_cast<InstanceObject *>(self.ref.get());
+	for (auto *k : inst->klass->mro) {
+		auto it = k->methods.find(name);
+		if (it == k->methods.end()) continue;
+		if (it->second.func.type != ValueType::NATIVE_FUNCTION) break;
+		Value cls;
+		cls.type = ValueType::CLASS;
+		cls.ref = std::shared_ptr<HeapObject>(inst->klass, [](HeapObject *) {});
+		std::vector<Value> a{self, cls};
+		for (const V &x : args) a.push_back(*vp(x));
+		return static_cast<NativeFunctionObject *>(it->second.func.ref.get())->func(a, line, col);
+	}
+	throw AttributeError(std::string("object has no method '") + name + "'", line, col);
+}
 V call_method(V &recv, const char *name, std::initializer_list<V> args, int line, int col) {
 	GUARD(line, col, {
+		if (vp(recv)->type == ValueType::INSTANCE) return mk(instance_call(*vp(recv), name, args, line, col));
 		Boot &b = boot();
 		std::vector<ValueExpr> holders;
 		holders.reserve(args.size());
@@ -748,12 +766,54 @@ V call_func(const char *name, std::initializer_list<V> args, int line, int col) 
 	});
 	return V();
 }
+// the namespace of module `top`: a built-in module is bound into a scratch environment on each use; a library loaded from a shared
+// object (docs/libraries.md) is loaded once, into the globals (its enums inherit Enum from there), and the namespace is kept
+static Value module_ns(const std::string &top) {
+	Boot &b = boot();
+	if (b.interp.modules.count(top)) {
+		auto scratch = std::make_shared<Env>();
+		b.interp.resolveImport(top, {}, scratch);
+		return scratch->get(top);
+	}
+	static std::map<std::string, Value> libs;
+	auto it = libs.find(top);
+	if (it != libs.end()) return it->second;
+	b.interp.resolveImport(top, {}, b.interp.env);
+	return libs[top] = b.interp.env->get(top);
+}
+// `KitTest.Pt` -> the class Pt inside the namespace KitTest (a library's class or enum)
+static Value module_path(const std::string &full) {
+	std::string top = full.substr(0, full.find('.'));
+	Value m = module_ns(top);
+	for (size_t at = top.size(); at < full.size() && m.type == ValueType::CLASS;) {
+		size_t nx = full.find('.', at + 1);
+		auto &sf = static_cast<ClassObject *>(m.ref.get())->staticFields;
+		auto nit = sf.find(full.substr(at + 1, nx == std::string::npos ? nx : nx - at - 1));
+		if (nit == sf.end()) break;
+		m = nit->second;
+		at = nx == std::string::npos ? full.size() : nx;
+	}
+	return m;
+}
+// `Buffer(8)` of a library class: the VM's own OP_CALL on the class value (the same chunk the kit's Caller runs)
+static Value construct_instance(const Value &cls, const std::vector<Value> &a, int line, int col) {
+	Boot &b = boot();
+	Chunk ch;
+	ch.write(OpCode::OP_CALL, line, col);
+	ch.write((uint8_t)a.size(), line, col);
+	ch.write(OpCode::OP_RETURN, line, col);
+	VM vm;
+	vm.globals = b.interp.env;
+	vm.methodResolver = [&b](MethodCallExpr *m) { return b.interp.Resolve_methods(m); };
+	vm.importResolver = [&b](std::string l, std::vector<std::string> s, std::shared_ptr<Env> te) { b.interp.resolveImport(l, s, te); };
+	for (const Value &x : a) vm.stack.push_back(x);
+	vm.stack.push_back(cls);
+	vm.run(ch);
+	return vm.stack.empty() ? Value::None() : vm.stack.back();
+}
 V call_mod(const char *mod, const char *fn, std::initializer_list<V> args, int line, int col) {
 	GUARD(line, col, {
-		Boot &b = boot();
-		auto scratch = std::make_shared<Env>();
-		b.interp.resolveImport(mod, {}, scratch);
-		Value m = scratch->get(mod);
+		Value m = module_path(mod);
 		std::vector<Value> a;
 		for (const V &x : args) a.push_back(*vp(x));
 		if (m.type == ValueType::CLASS) {
@@ -761,6 +821,13 @@ V call_mod(const char *mod, const char *fn, std::initializer_list<V> args, int l
 			auto it = cls->staticFields.find(fn);
 			if (it != cls->staticFields.end() && it->second.type == ValueType::NATIVE_FUNCTION)
 				return mk(static_cast<NativeFunctionObject *>(it->second.ref.get())->func(a, line, col));
+			if (it != cls->staticFields.end() && it->second.type == ValueType::CLASS) return mk(construct_instance(it->second, a, line, col)); // a library class: its constructor
+			for (auto *k : cls->mro) { // `Shade.names()`: a native method of Enum, called on the class (the VM passes a placeholder, the class, the arguments)
+				auto mi = k->methods.find(fn);
+				if (mi == k->methods.end() || mi->second.func.type != ValueType::NATIVE_FUNCTION) continue;
+				a.insert(a.begin(), {Value::None(), m});
+				return mk(static_cast<NativeFunctionObject *>(mi->second.func.ref.get())->func(a, line, col));
+			}
 		}
 		raise("InternalError", std::string("strict native: ") + mod + "." + fn + " is not a library function");
 	});
@@ -793,19 +860,7 @@ RngInfo range_info(const V &range) {
 }
 V get_mod(const char *mod, const char *name) {
 	GUARD(0, 0, {
-		Boot &b = boot();
-		auto scratch = std::make_shared<Env>();
-		std::string full = mod, top = full.substr(0, full.find('.'));
-		b.interp.resolveImport(top, {}, scratch);
-		Value m = scratch->get(top);
-		for (size_t at = top.size(); at < full.size() && m.type == ValueType::CLASS;) { // `FileStream.Direction`: a library enum nested in a module
-			size_t nx = full.find('.', at + 1);
-			auto &sf = static_cast<ClassObject *>(m.ref.get())->staticFields;
-			auto nit = sf.find(full.substr(at + 1, nx == std::string::npos ? nx : nx - at - 1));
-			if (nit == sf.end()) break;
-			m = nit->second;
-			at = nx == std::string::npos ? full.size() : nx;
-		}
+		Value m = module_path(mod);
 		if (m.type == ValueType::CLASS) {
 			auto *cls = static_cast<ClassObject *>(m.ref.get());
 			auto it = cls->staticFields.find(name);
@@ -1091,7 +1146,7 @@ static void sweep_if_uncaught(const Error &e) {
 			if (e.is(n)) return;
 	run_exit_destructors();
 }
-void run_exit_destructors() {
+static void native_exit_destructors() {
 	for (int round = 0; round < 100; round++) { // a destructor may create more objects with a destructor: they get their turn too
 		std::vector<std::pair<unsigned long long, op<Obj>>> live;
 		for (auto &kv : dregs())
@@ -1119,6 +1174,10 @@ void run_exit_destructors() {
 		for (auto &e : live) if (!owned.count(e.second.get())) destroy(e.second);
 		for (auto &e : live) destroy(e.second); // anything left (a cycle of holders): newest first
 	}
+}
+void run_exit_destructors() { // the native objects, then the VM's own survivors (objects of a library: their __destruct__ runs through the VM)
+	native_exit_destructors();
+	::runExitDestructors();
 }
 // ------------------------------------------------------------------------------------------------ the program
 thread_local int disp_depth = 0;

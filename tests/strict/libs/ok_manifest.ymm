@@ -1,0 +1,9 @@
+#mode=strict
+~ library tests: the signatures come from a ylib.json manifest next to the library (a `signatures` array), not from KitTest.json
+import KitTest
+
+define function main() -> None: {
+   let b := KitTest.Buffer(2)
+   b.set(0, 1.5)
+   println(KitTest.Add(2, 3), KitTest.Scale(2), b.size(), b.get(0), KitTest.ANSWER, KitTest.Pt.LIMIT, KitTest.ShadeName(KitTest.Shade.MID))
+}

@@ -61,6 +61,8 @@ const SType *classOfType(TypeP t) { // the class a value of type t holds: `C` or
 	return nullptr;
 }
 
+// a class of a library with a signature file (src/strict_libs.cpp): the VM's own instance, held as a ys::V and used through the VM (docs/libraries.md)
+static bool libClassType(TypeP t) { return t && t->k == TK::Class && t->name.find('.') != std::string::npos && strictOpaqueClass(t->name); }
 K kindOf(TypeP t);
 uint8_t fxK(TypeP t) { return t && t->k == TK::Fixed ? fwFromName(t->name) : (uint8_t)FW_NONE; }
 std::string fxCpp(uint8_t k) {
@@ -156,9 +158,10 @@ bool tupKey(TypeP t) { // LT7: a tuple of ints and strings as a dict key / set e
 	for (auto *a : t->args) if (!(a->k == TK::Int || a->k == TK::Str)) return false;
 	return true;
 }
+static bool libList(TypeP t) { return t && t->k == TK::List && t->args.size() == 1 && libClassType(t->args[0]); } // list[KitTest.Buffer]: the VM's own list of library objects, held as a ys::V (reads only)
 K kindOf(TypeP t) {
 	if (!t) return K::X;
-	if (isWideUnion(t) || isFxUnion(t)) return K::RG;
+	if (isWideUnion(t) || isFxUnion(t) || libList(t)) return K::RG;
 	if (isIntBig(t)) return K::I;
 	switch (t->k) {
 	case TK::Int: return K::I;
@@ -168,7 +171,7 @@ K kindOf(TypeP t) {
 	case TK::Bool: return K::B;
 	case TK::Str: return K::S;
 	case TK::None: return K::N;
-	case TK::Class: return t->name == "file" || t->name == "serial" ? K::RG : t->name == "object" || classOfType(t) ? K::O : builtinErrType(t->name) ? K::ER : K::X; // LT1: a built-in error held as a value (ys::Error) // S22: a FileStream handle is the VM's own FileObject held as a ys::V, like a range value
+	case TK::Class: return t->name == "file" || t->name == "serial" || libClassType(t) ? K::RG : t->name == "object" || classOfType(t) ? K::O : builtinErrType(t->name) ? K::ER : K::X; // LT1: a built-in error held as a value (ys::Error) // S22: a FileStream handle is the VM's own FileObject held as a ys::V, like a range value
 	case TK::Union: if (strictFloatBeforeInt() && hasMember(t, TK::Int) && hasMember(t, TK::Float)) return K::X; // the VM stores an int as a float there (written order, S17)
 		return classOfType(t) ? K::O : optInner(t) ? K::P : isNumUnion(t) ? K::NM : (isScalarUnion(t) || isClassUnion(t)) ? K::U : K::X;
 	case TK::Enum: { auto it = gEnumKind.find(t->name); return it == gEnumKind.end() ? K::X : it->second; }
@@ -2703,8 +2706,8 @@ public:
 		for (CInfo *ci : classOrder) cids += "inline const ys::ClassId ys_cid_" + ci->name + "{" + quote(ci->name) + ", [](const ys::Obj *o) { return dynamic_cast<const C_" + ci->name + " *>(o) != nullptr; }};\ninline const ys::ClassId *C_" + ci->name + "::ys_clsid() const { return &ys_cid_" + ci->name + "; }\n"; // LT8A
 		o << fwd << structs << cids << globals << "\n" << protos << gfnDefs << "\n" << classDefs << defs << "\n";
 		o << "static void y_top() {\n";
-		if (!dynGlobals.empty() || !objGlobals.empty() || !dtorClasses.empty()) {
-			o << "    struct _Free { ~_Free() {" << (dtorClasses.empty() ? "" : " ys::run_exit_destructors();");
+		if (!dynGlobals.empty() || !objGlobals.empty() || !dtorClasses.empty() || usesLibs) {
+			o << "    struct _Free { ~_Free() {" << (dtorClasses.empty() && !usesLibs ? "" : " ys::run_exit_destructors();");
 			for (auto &g : dynGlobals) o << " " << g << " = ys::mk(0);";
 			for (auto &g : objGlobals) o << " " << g << " = {};";
 			o << " } } _free;\n";
@@ -3441,6 +3444,12 @@ public:
 		for (FuncStmt *f : ci.methods) emitFunc(fns[f]);
 	}
 
+	bool usesLibs = false; // a library with a signature file is imported: its objects are the VM's, their __destruct__ runs through the VM
+	bool libImport(ImportStmt *im) {
+		if (!strictLibrary(im->libName)) return false;
+		usesLibs = true;
+		return true;
+	}
 	void topStmt(Stmt *s) {
 		switch (s->type) {
 		case StmtType::FUNC:
@@ -3451,7 +3460,7 @@ public:
 			auto *im = static_cast<ImportStmt *>(s);
 			static const std::set<std::string> ok = {"Math", "Random", "Time", "Os", "System", "Regex", "FileStream", "Vector", "Events", "Serial"};
 			if (modId.count(im->libName)) { top += "    " + fileImport(im, false) + "\n"; return; }
-			if (!ok.count(im->libName)) unsup("import of " + im->libName, s->line, s->col);
+			if (!ok.count(im->libName) && !libImport(im)) unsup("import of " + im->libName, s->line, s->col);
 			return;
 		}
 		case StmtType::LET: {
@@ -5735,7 +5744,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		case StmtType::IMPORT: {
 			auto *im = static_cast<ImportStmt *>(s);
 			if (modId.count(im->libName)) { out += I + fileImport(im, true) + "\n"; return; }
-			if (!std::set<std::string>{"Math", "Random", "Time", "Os", "System", "Regex", "FileStream", "Vector", "Events", "Serial"}.count(im->libName)) unsup("import of " + im->libName, s->line, s->col);
+			if (!std::set<std::string>{"Math", "Random", "Time", "Os", "System", "Regex", "FileStream", "Vector", "Events", "Serial"}.count(im->libName) && !libImport(im)) unsup("import of " + im->libName, s->line, s->col);
 			return;
 		}
 		case StmtType::FUNC:
@@ -6917,7 +6926,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		case K::G: return "ys::vof(" + v.c + ")";
 		case K::T: return "ys::vof(" + v.c + ")";
 		case K::FN: return "ys::vfn(" + v.c + ")";
-		case K::D: { K dk = kindOf(v.ty->args[0]), dv = kindOf(v.ty->args[1]); if (!(dk == K::I || dk == K::S) || !(dv == K::I || dv == K::F || dv == K::B || dv == K::S) || bigT(v.ty->args[0]) || bigT(v.ty->args[1])) unsup("argument of this type for a library call", line, col); return "ys::vof(" + v.c + ")"; }
+		case K::D: { K dk = kindOf(v.ty->args[0]), dv = kindOf(v.ty->args[1]); if (!(dk == K::I || dk == K::S) || !(dv == K::I || dv == K::F || dv == K::B || dv == K::S || dv == K::LI || dv == K::LF || dv == K::LB) || bigT(v.ty->args[0]) || bigT(v.ty->args[1])) unsup("argument of this type for a library call", line, col); return "ys::vof(" + v.c + ")"; }
 		case K::NL: return "((void)(" + v.c + "), ys::V::none())";
 		case K::SE: if (kindOf(v.ty->args[0]) != K::I) unsup("argument of this type for a library call", line, col); return "ys::vof(ys::ssnap(" + v.c + "))"; // a set[int] as a list, in the table's order
 		case K::P: { K ik = kindOf(optInner(v.ty)); if (!(ik == K::I || ik == K::F || ik == K::B || ik == K::S)) unsup("argument of this type for a library call", line, col); return "ys::vof(" + v.c + ")"; }
@@ -6930,6 +6939,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 	}
 	// result of a boxed library call, by static type
 	Em fromV(const std::string &v, TypeP t, int line, int col) {
+		if (t && t->k == TK::Invalid) return Em{v, K::RG, false, nullptr}; // a library result declared `any`: the VM's value as it is (it can be shown or passed on; any other use is refused where it is used)
 		K k = kindOf(t);
 		Em r;
 		r.k = k;
@@ -7152,6 +7162,11 @@ Em Emitter::ex0(Expr *e, bool discard) {
 		for (auto &el : l->elements) // LT8A: `[@l[0]]` holds a copy of the value (probed: the VM does not keep the reference)
 			if (el->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(el)->mode == CopyMode::REF && el->sty && (el->sty->k == TK::Int || el->sty->k == TK::Float || el->sty->k == TK::Bool || el->sty->k == TK::Str) && static_cast<OwnershipExpr *>(el)->expr->sty && static_cast<OwnershipExpr *>(el)->expr->sty->k == el->sty->k) el = static_cast<OwnershipExpr *>(el)->expr;
 			K k = kindOf(e->sty);
+			if (libList(e->sty)) { // a list of library objects: the VM's list, filled in order
+				std::string s2 = "([&]() { ys::V _l = ys::V::newlist();";
+				for (auto *x : l->elements) s2 += " ys::V::push(_l, " + vOf(ex(x), e->line, e->col) + ");";
+				return Em{s2 + " return _l; })()", K::RG, false, e->sty};
+			}
 			if (k == K::LO) {
 				Sink sk{"ys::S_ELEM", "", e->line, e->col};
 				std::string s2 = cppT(e->sty) + "{";
@@ -7578,7 +7593,7 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 		if (it == fns.end() || !it->second.cls || !classOfType(ix->base->sty)) unsup("index method outside the file", ix->line, ix->col);
 		return bindCall(it->second, {ix->index}, ix->line, ix->col, objRef(ix->base), it->second.cpp, it->second.ret);
 	}
-	if (ix->base->sty && (ix->base->sty->k == TK::Bytes || (ix->base->sty->k == TK::Tuple && kindOf(ix->base->sty) == K::RG))) { // (a tuple of any length too) bytes: the VM's own indexing on the BytesObject (reads only; a store is refused where it is emitted)
+	if (ix->base->sty && (ix->base->sty->k == TK::Bytes || libList(ix->base->sty) || (ix->base->sty->k == TK::Tuple && kindOf(ix->base->sty) == K::RG))) { // (a tuple of any length too) bytes: the VM's own indexing on the BytesObject (reads only; a store is refused where it is emitted)
 		Em base = ex(ix->base);
 		if (ix->index->type == ExprType::SLICE) {
 			auto *sl = static_cast<SliceExpr *>(ix->index);
@@ -9422,6 +9437,20 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 
 	Em c = ex(col);
 
+	if (libList(col->sty) && c.k == K::RG && !refLoop && f->loopVars.size() == 1 && f->varStys.size() == 1 && libClassType(f->varStys[0])) { // for over a list of library objects: the elements by position, as the VM reads them
+		const std::string li = tmp(), lc = tmp();
+		out += I + "{\n" + I + "    const ys::V " + lc + " = " + c.c + ";\n";
+		out += I + "    for (size_t " + li + " = 0; " + li + " < ys::V::len(" + lc + "); ++" + li + ") {\n";
+		push();
+		VarInfo &vi = declare(f->loopVars[0], K::RG, false, f->line, f->col, f->varStys[0]);
+		out += I + "        ys::V " + vi.cpp + " = ys::V::at(" + lc + ", " + li + ");\n";
+		loops.push_back({li + " += "});
+		bodyOf(f, out, d + 2);
+		loops.pop_back();
+		pop();
+		out += I + "    }\n" + I + "}\n";
+		return;
+	}
 	if (c.k == K::RG && c.ty && c.ty->k == TK::Tuple && c.ty->flex && !refLoop) c = fromV("ys::call_func(\"list\", {" + c.c + "}, " + loc(col) + ")", tList(c.ty->args[0]), f->line, f->col); // a tuple never changes: the loop runs over its list
 	std::string ii = tmp(), cc = tmp();
 	std::string cellKeep;
@@ -11482,7 +11511,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			return fromV(call, m->sty, m->line, m->col);
 		}
 		if (mutating) unsup("in-place method on a number", m->line, m->col);
-		if (recv.k == K::RG && !(recv.ty && recv.ty->k == TK::Tuple) && !rangeKnown(m->object)) unsup("method of a range of unknown element type", m->line, m->col);
+		if (recv.k == K::RG && !(recv.ty && recv.ty->k == TK::Tuple) && !libClassType(recv.ty) && !rangeKnown(m->object)) unsup("method of a range of unknown element type", m->line, m->col);
 		std::string list;
 		for (size_t i = 0; i < m->args.size(); i++) list += (i ? ", " : "") + vOf(ex(m->args[i]), m->line, m->col);
 		std::string rv = tmp();

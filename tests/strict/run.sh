@@ -200,5 +200,11 @@ if [ "${STRICT_NATIVE:-1}" != 0 ] && command -v python3 >/dev/null && command -v
 	nat="$(bash "$here/native/run.sh" "$ymm" 2>&1)" && pass=$((pass + 1)) || { bad "native backend tests (tests/strict/native/run.sh)"; printf '%s\n' "$nat" | tail -20; }
 fi
 
+
+# libraries in strict mode (tests/strict/libs/run.sh): a kit-based test library, the checker with its signatures, the VM and the native backend
+if [ "${STRICT_NATIVE:-1}" != 0 ] && command -v c++ >/dev/null; then
+	lib="$(bash "$here/libs/run.sh" "$ymm" 2>&1)" && pass=$((pass + 1)) || { bad "strict library tests (tests/strict/libs/run.sh)"; printf '%s\n' "$lib" | tail -20; }
+fi
+
 echo "$pass passed, $fail failed"
 [ $fail = 0 ]

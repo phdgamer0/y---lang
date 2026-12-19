@@ -1,0 +1,47 @@
+#mode=strict
+~ library tests: the signatures of KitTest (kittest/module.cpp) typed by the checker, called natively through the VM value bridge
+import KitTest
+
+define function twice(const x: int) -> int: { return x * 2 }
+define function add(const a: int, const b: int) -> int: { return a + b }
+define function boom(const x: int) -> int: { throw ValueError("from the callback") }
+
+define function scope() -> None: {
+   let b := KitTest.Buffer(3)
+   b.set(1, 2.5)
+   println(b.size(), b.get(1), KitTest.Live())
+}
+
+define function show(const b: KitTest.Buffer) -> None: { println("size", b.size()) }
+
+define function lists(const bs: list[KitTest.Buffer], const ext: list[KitTest.Buffer]) -> None: {
+   println(length(bs), KitTest.TotalSize(bs), bs[1].size())
+   for x in bs do: { println(x.size(), x.get(0)) }
+   println(KitTest.TotalSize(ext), KitTest.TotalSize([bs[0], ext[1]]), KitTest.Live())
+}
+
+define function main() -> None: {
+   println(KitTest.Apply(twice, 5), KitTest.Fold(add, [1, 2, 3, 4], 100))
+   try: { KitTest.Apply(boom, 1) } catch ValueError as e do: { println("caught:", e.message) }
+   try: { KitTest.Buffer(-1) } catch ValueError as e do: { println("caught:", e.message) }
+   scope()
+   println("after scope", KitTest.Live())
+   let b := KitTest.Buffer(2)
+   show(b)
+   try: { b.get(9) } catch IndexError as e do: { println(e.message) }
+   b.close()
+   println(b.closed(), KitTest.Live())
+   try: { b.size() } catch Error as e do: { println(e.message) }
+   println(KitTest.Shade.names(), KitTest.Shade.name(6), KitTest.Shade.count())
+   let const p := KitTest.Pt.at(7)
+   println(typeof(p), typeof(b))
+   println(KitTest.Add(2, 3), KitTest.Scale(1.5), KitTest.Scale(2, 4.0), KitTest.Total([1, 2.5, 3]), KitTest.Show(7), KitTest.Show("s"), KitTest.ANSWER)
+   let r := KitTest.Ramp(4)
+   let c: KitTest.Buffer = KitTest.Buffer(1)
+   println(r.get(3), c.mix(r))
+   println(KitTest.Shade.MID, KitTest.ShadeName(KitTest.Shade.LIGHT), KitTest.Pt.LIMIT)
+   println(KitTest.Combine(8), KitTest.Combine(0, KitTest.Opt.A, KitTest.Opt.C), KitTest.Combine(0, [KitTest.Opt.B, KitTest.Opt.C]))
+   let const s: KitTest.Shade = KitTest.Shade.DARK
+   println(s, KitTest.Shade.values())
+   lists(KitTest.Ramps(3), [KitTest.Buffer(2), KitTest.Buffer(4)])
+}

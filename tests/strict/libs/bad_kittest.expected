@@ -1,0 +1,93 @@
+warning[W0044 never-changed]: 'a' is never changed
+ --> bad_kittest.Y:9:8
+  |
+9 |    let a: int = KitTest.Add(1, "x")
+  |        ^ only read
+  = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const a`
+9 ~    let const a: int = KitTest.Add(1, "x")
+
+error[S0028 overload-resolution]: no signature of KitTest.Add takes (int, str)
+ --> bad_kittest.Y:9:24
+  |
+9 |    let a: int = KitTest.Add(1, "x")
+  |                        ^
+  = help: the signatures are:
+  @KitTest.Add(int, int) -> int
+
+error[S0028 overload-resolution]: no signature of KitTest.Buffer takes (str)
+  --> bad_kittest.Y:10:35
+   |
+10 |    let b: KitTest.Buffer = KitTest.Buffer("n")
+   |                                   ^
+   = help: the signatures are:
+  @KitTest.Buffer(int) -> Buffer
+
+warning[W0044 never-changed]: 'c' is never changed
+  --> bad_kittest.Y:11:8
+   |
+11 |    let c: int = b.get(0)
+   |        ^ only read
+   = help: a variable that is only read can be `let const c = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const c`
+11 ~    let const c: int = b.get(0)
+
+error[S0017 type-mismatch]: cannot initialise 'c': found float, expected int
+  --> bad_kittest.Y:11:18
+   |
+11 |    let c: int = b.get(0)
+   |                  ^ float
+   = help: a float never becomes an int by itself: write `int(x)` (truncates) or `Math.Floor(x)`
+
+error[S0020 no-such-member]: a KitTest.Buffer has no method 'nothing'
+  --> bad_kittest.Y:12:6
+   |
+12 |    b.nothing()
+   |      ^^^^^^^ no such method
+
+warning[W0044 never-changed]: 's' is never changed
+  --> bad_kittest.Y:13:8
+   |
+13 |    let s: str = KitTest.Add(1, 2)
+   |        ^ only read
+   = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const s`
+13 ~    let const s: str = KitTest.Add(1, 2)
+
+error[S0017 type-mismatch]: cannot initialise 's': found int, expected str
+  --> bad_kittest.Y:13:24
+   |
+13 |    let s: str = KitTest.Add(1, 2)
+   |                        ^ int
+   = help: the only implicit conversion is int to float (and int to bigint)
+
+error[S0027 no-signature]: 'KitTest.Nope' has no strict signature yet
+  --> bad_kittest.Y:14:27
+   |
+14 |    let const d := KitTest.Nope(1)
+   |                           ^^^^ no signature
+
+warning[W0044 never-changed]: 'e' is never changed
+  --> bad_kittest.Y:15:8
+   |
+15 |    let e: KitTest.Missing = 1
+   |        ^ only read
+   = help: a variable that is only read can be `let const e = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const e`
+15 ~    let const e: KitTest.Missing = 1
+
+error[S0018 unknown-name]: unknown type 'KitTest.Missing' in the type of 'e'
+  --> bad_kittest.Y:15:11
+   |
+15 |    let e: KitTest.Missing = 1
+   |           ^^^^^^^ not a class
+   = help: types are int, float, bool, str, bigint, None, list[T], set[T], dict[K, V], tuple[...], function[(...) -> R] and class names
+
+error[S0017 type-mismatch]: cannot call 'take': argument 1 ('b') is int but the parameter is KitTest.Buffer
+  --> bad_kittest.Y:16:12
+   |
+16 |    println(take(5), take(b), Add(1, 2), Shade.DARK, a, c, s, d, e)
+   |            ^^^^
+   = help: the definition is take(b: KitTest.Buffer) -> int
+
+error: could not compile bad_kittest.Y (8 errors, 4 warnings)

@@ -1,6 +1,6 @@
 #pragma once
 #ifdef _MSC_VER
-#include "ylang/msvc_compat.hpp" // the GCC builtins used below; libraries do not get the /FI of y---lang's own targets
+#include "msvc_compat.hpp" // the GCC builtins used below; libraries do not get the /FI of y---lang's own targets (found next to this header, whatever -I the library uses)
 #endif
 #ifndef YLANG_STRICT_RT_HPP
 #define YLANG_STRICT_RT_HPP
@@ -1350,7 +1350,7 @@ template <class Dst> inline Dst to_un_none() { return Dst(std::in_place_type<std
 template <class Dst, class P, class X> inline Dst to_un_obj(const std::shared_ptr<X> &p) { return p ? Dst(std::in_place_type<P>, p) : Dst(std::in_place_type<std::monostate>); } // a nullable handle into a union of objects
 template <class T> inline V vof(const ys::Cp<T> &p) { return vof(*p); }
 template <class S> inline V vof(const std::vector<ys::Cp<S>> &x) { V r = V::newlist(); for (auto &e : x) V::push(r, vof(*e)); return r; }
-template <class K, class T, class H> inline V vof(const OrdMap<K, T, H> &m) { V d = V::newdict(); for (auto &kv : m) V::dict_put(d, V::of(kv.first), V::of(kv.second)); return d; } // a dict[K, scalar] for the library, entries in order
+template <class K, class T, class H> inline V vof(const OrdMap<K, T, H> &m) { V d = V::newdict(); for (auto &kv : m) V::dict_put(d, vof(kv.first), vof(kv.second)); return d; } // a dict[K, scalar or list] for the library, entries in order
 template <class K, class T, class H> inline void read_back(const V &v, OrdMap<K, T, H> &dst) { // a dict[K, scalar] from the library: same entries
 	V ks = V::dict_keys(v), vs = V::dict_vals(v);
 	dst.clear();

@@ -9,6 +9,19 @@
 #include <set>
 #include <sstream>
 
+static const std::map<std::string, TypeP> *gLibNames = nullptr; // while a library's rows are parsed: its class and enum names
+static std::set<std::string> &libOpaque() {
+	static std::set<std::string> s;
+	return s;
+}
+static std::map<std::string, std::string> &libParents() {
+	static std::map<std::string, std::string> m;
+	return m;
+}
+static std::map<std::string, std::map<std::string, TypeP>> &libConstants() {
+	static std::map<std::string, std::map<std::string, TypeP>> m;
+	return m;
+}
 bool (*gStrictDescends)(const std::string &, const std::string &) = nullptr;
 TypeP (*gStrictClassIter)(const std::string &) = nullptr;
 TypeP (*gStrictEnumUnder)(const std::string &) = nullptr;
@@ -217,6 +230,9 @@ std::string SType::str() const {
 static bool classAssignable(const std::string &from, const std::string &to) {
 	if (from == to)
 		return true;
+	for (auto p = libParents().find(from); p != libParents().end(); p = libParents().find(p->second)) // a library class and its parents
+		if (p->second == to)
+			return true;
 	return gStrictDescends && gStrictDescends(from, to);
 }
 bool strictAssignable(TypeP from, TypeP to) {
@@ -323,8 +339,10 @@ bool strictUnify(TypeP p, TypeP a, Bindings &b) {
 		const std::string &n = p->name;
 		if (n.empty())
 			return true;
+		if (n == "function") // a library parameter typed `function`
+			return a->k == TK::Func;
 		if (n == "num")
-			return a->isNum();
+			return a->isNum() || (a->k == TK::Union && !a->args.empty() && std::all_of(a->args.begin(), a->args.end(), [](TypeP x) { return x->isNum(); })); // `[1, 2.5]` is int | float
 		if (n == "xnum") // an int, float, bigint or fixed-width number (range bounds)
 			return a->isNum() || a->k == TK::Fixed;
 		if (n == "sized")
@@ -1207,12 +1225,16 @@ static const std::map<std::string, std::map<std::string, TypeP>> &moduleConstant
 }
 const std::map<std::string, TypeP> &strictModuleConstants(const std::string &module) {
 	static const std::map<std::string, TypeP> none;
+	if (!libConstants().empty()) {
+		auto lc = libConstants().find(module);
+		if (lc != libConstants().end()) return lc->second;
+	}
 	auto it = moduleConstants().find(module);
 	return it == moduleConstants().end() ? none : it->second;
 }
-bool strictKnownModule(const std::string &module) { return module == "Math" || module == "Random" || module == "Time" || module == "Os" || module == "System" || module == "Regex" || module == "FileStream" || module == "Events" || module == "Serial" || module == "Vector"; }
+bool strictKnownModule(const std::string &module) { return module == "Math" || module == "Random" || module == "Time" || module == "Os" || module == "System" || module == "Regex" || module == "FileStream" || module == "Events" || module == "Serial" || module == "Vector" || strictLibrary(module) != nullptr; }
 // S19: handles of the libraries, typed as a class that no user class can have; their methods are rows of the scope `file`
-bool strictOpaqueClass(const std::string &name) { return name == "file" || name == "path" || name == "permission" || name == "serial"; }
+bool strictOpaqueClass(const std::string &name) { return libOpaque().count(name) || name == "file" || name == "path" || name == "permission" || name == "serial"; }
 
 TypeP strictAnyWith(const std::string &name, const std::vector<TypeP> &args);
 namespace {
@@ -1250,6 +1272,10 @@ struct RowParser {
 	TypeP atom() {
 		std::string n = ident();
 		bool varTuple = false;
+		while (gLibNames && i + 1 < s.size() && s[i] == '.' && isalpha((unsigned char)s[i + 1]) && isupper((unsigned char)n[0])) { // `Module.Class` in a library's rows
+			i++;
+			n += "." + ident();
+		}
 		auto args = [&]() {
 			std::vector<TypeP> a;
 			if (eat("[")) {
@@ -1285,6 +1311,12 @@ struct RowParser {
 		if (n == "fixed") return tAny("fixed");
 		if (n == "num" || n == "xnum" || n == "sized" || n == "self") return tAny(n);
 		if (n == "fx" || n == "T" || n == "K" || n == "V" || n == "U" || n == "W" || n == "A" || n == "B" || n == "C") return tAny(n);
+		if (gLibNames) {
+			auto ln = gLibNames->find(n);
+			if (ln != gLibNames->end()) return ln->second;
+			ws();
+			if (n == "function" && (i >= s.size() || s[i] != '[')) return tAny("function"); // a library's bare `function`: any function value
+		}
 		if (n == "function") {
 			eat("[");
 			eat("(");
@@ -1301,6 +1333,11 @@ struct RowParser {
 			return tFunc(ps, r);
 		}
 		auto a = args();
+		if (gLibNames && a.empty() && (n == "list" || n == "set" || n == "vector" || n == "dict" || n == "tuple")) { // a library's bare collection: elements of any type
+			if (n == "dict") return tDict(tAny(""), tAny(""));
+			if (n == "tuple") return tVarTuple(tAny(""));
+			a.push_back(tAny(""));
+		}
 		if (n == "list") return tList(a[0]);
 		if (n == "set") return tSet(a[0]);
 		if (n == "vector") return tVector(a[0]);
@@ -1471,4 +1508,32 @@ std::vector<std::string> strictMethodSignatureNames() {
 		for (auto &n : strictRowNames(k))
 			r.push_back(std::string(k) + " " + n);
 	return r;
+}
+
+// ---- rows of libraries with a signature file (src/strict_libs.cpp)
+void strictAddLibRow(const std::string &sig, bool instanceMethod, const std::map<std::string, TypeP> &typeNames) {
+	gLibNames = &typeNames;
+	// an instance method "@Mod.Class.name(...)" is a row of the scope "Mod.Class" (the opaque class); a function, constructor or static one keeps its "@Mod.Class" scope
+	tables().parse(instanceMethod && sig[0] == '@' ? sig.substr(1) : sig);
+	gLibNames = nullptr;
+}
+TypeP strictParseLibType(const std::string &text, const std::map<std::string, TypeP> &typeNames) {
+	gLibNames = &typeNames;
+	RowParser p(text);
+	TypeP t = p.type();
+	gLibNames = nullptr;
+	return t;
+}
+void strictAddLibConstants(const std::string &scope, const std::map<std::string, TypeP> &c) { libConstants()[scope] = c; }
+void strictAddLibOpaque(const std::string &cls, const std::string &parent) {
+	libOpaque().insert(cls);
+	if (!parent.empty()) libParents()[cls] = parent;
+}
+void strictCopyParentRows(const std::string &cls, const std::string &parent) { // a child class has its parent's methods (its own win)
+	auto &t = tables();
+	auto ps = t.byScope.find(parent);
+	if (ps == t.byScope.end()) return;
+	for (auto &kv : ps->second)
+		if (!t.byScope[cls].count(kv.first))
+			t.byScope[cls][kv.first] = kv.second;
 }

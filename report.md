@@ -2123,3 +2123,11 @@ Branch `strict/lt8k` from `feature-transpiler`; notes in `docs/longtail.md` ("Lo
 * `__var_reverse_pairs__` keeps the last field name for equal values (VM).
 * `Cls.method()` of an instance method (body names `self`) raises AttributeError in the VM (the class the VM already raised for `self.x` on None, see bugfix_class_structure); strict checker: `S0039 instance-method-on-class`. Class-level methods (using `obj` only) still run on the class.
 * Native library ABI stamp (`ylang_abi_stamp`, `include/ylang/abi.hpp`, `docs/library-abi.md`): ymm refuses a library built against other headers with an ImportError naming it. `liby-raylib.so` rebuilt (old one kept as `.bak-20261219`).
+## Libraries 1 (D143)
+
+Branch `strict/libs1` from `feature-transpiler`; manual `docs/libraries.md`, notes in `docs/longtail.md` ("Libraries 1"), tests `tests/strict/libs/`.
+
+- Strict mode no longer refuses every external library. The checker reads the signature file the library kit writes (`<Module>.json`, from `YMM_LIB_DESCRIBE`) from the folder of the `liby-<name>.so` that `import` would load, or the same rows in a `ylib.json` `signatures` array, and types calls, constructors, methods, static functions, enums, constants. `let b: KitTest.Buffer` is now a type (parser: `Module.Class`; the VM matches the class by its own name).
+- Strict native code calls C++ libraries through the VM value bridge: typed values to VM values and back by the signature, library objects as handles (`ys::V`), callbacks, `__destruct__` through the VM at the last reference and at program end, lists of library objects. Identical output to the VM on the kit test library (`tests/strict/libs`, built by the test harness) and on `y-lib-qrgen` and `y-lib-json` (built from copies in /tmp; json needed one line changed for the current dict type).
+- Public headers: every header with a GCC builtin includes `msvc_compat.hpp` by its own folder; a test fails when a new one does not.
+- Limits: `any` results cannot be held in a variable, library objects are not class fields / captures / dict values, no `delete` / `$x` / `@x` on them, properties of library objects are not in the description. Requests to the kit and libraries are in the final report of this branch.
