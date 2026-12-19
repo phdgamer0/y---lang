@@ -254,7 +254,7 @@ TypeP StrictTc::exprInner(Expr *e, TypeP expected) {
 			case VarInfo::Function:
 				if (vi->funcs.size() > 1) {
 					err("overload-resolution", "'" + v->name + "' has several overloads: it cannot be used as a value", e->line, e->col, v->name, "overloaded")
-						.helps.push_back("call it, or give the overloads different names");
+						.helps.push_back("wrap the overload you want in a lambda: `define lambda function(x: T) -> R: { return " + v->name + "(x) }`, or give the overloads different names");
 					return tInvalid();
 				}
 				e->res = newRes(Resolved::UserFunction, v->name, "", vi->funcs[0]->decl, 0);
@@ -264,18 +264,22 @@ TypeP StrictTc::exprInner(Expr *e, TypeP expected) {
 			default: break;
 			}
 			if (vi->type && vi->type->k == TK::Any && vi->type->name == "@fn") {
-				if (TypeP ft = rowAsValue("@" + vi->module, v->name, expected))
+				if (TypeP ft = rowAsValue("@" + vi->module, v->name, expected)) {
+					e->res = newRes(Resolved::ModuleFunction, v->name, vi->module);
 					return ft;
-				err("unsupported-in-strict", "the library function '" + v->name + "' cannot be used as a value: call it", e->line, e->col, v->name, "library function");
+				}
+				err("unsupported-in-strict", "the library function '" + v->name + "' has several signatures: it cannot be used as a value", e->line, e->col, v->name, "library function").helps.push_back("wrap it in a lambda: `define lambda function(x: T) -> R: { return " + v->name + "(x) }`");
 				return tInvalid();
 			}
 			return varType(v->name, vi);
 		}
 		// built-in function used as a value
 		if (!strictRows("", v->name).empty()) {
-			if (TypeP ft = rowAsValue("", v->name, expected))
+			if (TypeP ft = rowAsValue("", v->name, expected)) {
+				e->res = newRes(Resolved::Builtin, v->name, "");
 				return ft;
-			err("unsupported-in-strict", "the built-in function '" + v->name + "' cannot be used as a value in a strict file: call it", e->line, e->col, v->name, "built-in");
+			}
+			err("unsupported-in-strict", "the built-in function '" + v->name + "' has several signatures: it cannot be used as a value in a strict file", e->line, e->col, v->name, "built-in").helps.push_back("wrap it in a lambda: `define lambda function(x: T) -> R: { return " + v->name + "(x) }`");
 			return tInvalid();
 		}
 		for (auto &k : knownBuiltins)
@@ -642,11 +646,27 @@ TypeP StrictTc::index(IndexExpr *e) {
 			if (x) {
 				TypeP t = strictEnumUnder(expr(x));
 				if (t->k != TK::Invalid && t->k != TK::Int)
-					err("bad-subscript", "a slice bound must be an int, found " + t->str(), x->line, x->col, "", t->str());
+				{
+					Diagnostic &d = err("bad-subscript", "a slice bound must be an int, found " + t->str(), x->line, x->col, "", t->str());
+					if (t->k == TK::BigInt)
+						d.helps.push_back("a bigint never becomes an int by itself, even when its value is small: write `int(x)` (a value that does not fit 64 bits stays a bigint, and storing it in an int raises TypeError at run time)");
+				}
 			}
-		e->index->sty = tAny("slice");
+		e->index->sty = tSlice();
 		if (base->k == TK::Invalid)
 			return base;
+		if (base->k == TK::Class) { // a class with `__at__(s: slice)`: the VM hands it the slice object
+			auto *ms = findMethods(base->name, "__at__");
+			if (ms)
+				for (auto &m : *ms)
+					if (m->params.size() >= 1 && strictAssignable(tSlice(), m->params[0].type)) {
+						e->res = newRes(Resolved::Magic, "__at__", m->owner, m->decl, m->index);
+						return m->ret;
+					}
+			err("bad-subscript", ms ? "no __at__ of class '" + base->name + "' takes a slice" : "class '" + base->name + "' cannot be sliced: it has no __at__", e->index->line, e->index->col, "", "slice")
+				.helps.push_back("declare `__at__(s: slice)`");
+			return tInvalid();
+		}
 		if (base->k == TK::List || base->k == TK::Str || base->k == TK::Vector || base->k == TK::Bytes)
 			return base;
 		if (base->k == TK::Range)
@@ -676,7 +696,11 @@ TypeP StrictTc::index(IndexExpr *e) {
 	case TK::Str:
 	case TK::Tuple: {
 		if (idx->k != TK::Invalid && strictEnumUnder(idx)->k != TK::Int && idx->k != TK::Bool)
-			err("bad-subscript", "an index must be an int, found " + idx->str(), e->index->line, e->index->col, "", idx->str());
+		{
+			Diagnostic &d = err("bad-subscript", "an index must be an int, found " + idx->str(), e->index->line, e->index->col, "", idx->str());
+			if (idx->k == TK::BigInt)
+				d.helps.push_back("a bigint never becomes an int by itself, even when its value is small: write `int(x)` (a value that does not fit 64 bits stays a bigint, and storing it in an int raises TypeError at run time)");
+		}
 		if (base->k == TK::Str)
 			return tStr();
 		if (base->k == TK::Bytes)
@@ -752,41 +776,73 @@ TypeP StrictTc::index(IndexExpr *e) {
 	}
 }
 
-// a built-in or library function used as a value: its signature row that fits the function type the context wants (`function[(int) -> int]` takes `abs`)
+// a built-in or library function used as a value: its signature row that fits the function type the context wants (`function[(int) -> int]` takes `abs`);
+// with no such context the function must have exactly ONE signature (ruling 2026-12-19: `let f = length`, `Math.Sqrt` as an argument), typed from that row
 TypeP StrictTc::rowAsValue(const std::string &scope, const std::string &name, TypeP expected) {
 	std::function<bool(TypeP)> concrete = [&](TypeP t) {
-		if (!t || t->k == TK::Any || t->k == TK::Invalid)
+		if (!t || t->k == TK::Invalid)
 			return false;
+		if (t->k == TK::Any)
+			return t->name == "num" || t->name == "xnum" || t->name == "sized"; // shown below as int | float (num) or kept (sized)
 		for (TypeP a : t->args)
 			if (!concrete(a))
 				return false;
 		return !t->ret || concrete(t->ret);
 	};
-	TypeP only = nullptr;
-	int n = 0;
+	auto valueType = [&](TypeP t) { return t->k == TK::Any && (t->name == "num" || t->name == "xnum") ? tUnion({tInt(), tFloat()}) : t; };
+	std::vector<TypeP> cands; // the non-variadic rows as function types; a row that is a prefix of a longer one with the same result (optional parameters) is dropped
+	bool variadic = false;
 	for (const SigRow *r : strictRows(scope, name)) {
 		if (r->variadic) {
 			if (expected && expected->k == TK::Func && r->params.size() == 1 && r->params[0]->k == TK::Any && r->params[0]->name.empty() && r->ret && r->ret->k == TK::None && strictAssignable(tNone(), expected->ret))
 				return tFunc(expected->args, tNone());
+			variadic = true;
 			continue;
 		}
 		bool ok = r->ret && concrete(r->ret);
 		for (size_t k = 0; k < r->params.size(); k++)
-			ok = ok && !r->optional[k] && concrete(r->params[k]);
+			ok = ok && concrete(r->params[k]);
 		if (!ok)
 			continue;
-		TypeP ft = tFunc(r->params, r->ret);
+		std::vector<TypeP> ps;
+		for (TypeP p : r->params)
+			ps.push_back(valueType(p));
+		TypeP ft = tFunc(ps, valueType(r->ret));
 		if (expected && expected->k == TK::Func && expected->args.size() == ft->args.size() && strictAssignable(ft->ret, expected->ret)) {
 			bool fits = true;
 			for (size_t k = 0; k < ft->args.size(); k++)
 				fits = fits && strictAssignable(expected->args[k], ft->args[k]);
 			if (fits)
-				return ft;
+				return tFunc(expected->args, ft->ret); // the parameter types the context wants (`float` for a row that takes any number)
 		}
-		n++;
-		only = ft;
+		cands.push_back(ft);
 	}
-	return !expected && n == 1 ? only : nullptr;
+	if (variadic)
+		return nullptr;
+	for (size_t i = 0; i < cands.size(); i++)
+		for (size_t j = 0; j < cands.size(); j++)
+			if (i != j && cands[i]->args.size() < cands[j]->args.size() && cands[i]->ret->str() == cands[j]->ret->str()) {
+				bool prefix = true;
+				for (size_t k = 0; k < cands[i]->args.size(); k++)
+					prefix = prefix && cands[i]->args[k]->str() == cands[j]->args[k]->str();
+				if (prefix) {
+					cands.erase(cands.begin() + i);
+					i--;
+					break;
+				}
+			}
+	return cands.size() == 1 ? cands[0] : nullptr;
+}
+
+// the static type of a reflection value (design R19): the tables of names have a type; the values a class or an object holds are the `json` value type (docs/json-type.md),
+// narrowed with `is list as l` / `is dict as d` before use (ruling 2026-12-19)
+static TypeP reflectionType(const std::string &name) {
+	static const std::map<std::string, TypeP> refl = {
+		{"__class_name__", tStr()}, {"__mro__", tList(tStr())}, {"__parents__", tVarTuple(tStr())}, {"__var_names__", tSet(tStr())}, {"__ordered_var_names__", tList(tStr())}, {"__function_count__", tInt()}, {"__var_count__", tInt()}, {"__all_count__", tInt()},
+		{"__all_names__", tSet(tStr())}, {"__function_names__", tDict(tStr(), tList(tStr()))}, {"__variable_names__", tDict(tStr(), tDict(tStr(), tList(tStr())))},
+		{"__var_values__", tJson()}, {"__var_pairs__", tJson()}, {"__var_reverse_pairs__", tJson()}, {"__variable_pairs__", tDict(tStr(), tDict(tStr(), tJson()))}};
+	auto r = refl.find(name);
+	return r == refl.end() ? nullptr : r->second;
 }
 
 TypeP StrictTc::get(GetExpr *g) {
@@ -814,10 +870,15 @@ TypeP StrictTc::get(GetExpr *g) {
 		auto it = consts.find(g->name);
 		if (it != consts.end())
 			return it->second;
+		if (g->name.size() > 4 && g->name.compare(0, 2, "__") == 0 && strictRows("@" + ot->name, g->name).empty())
+			if (TypeP rt = reflectionType(g->name))
+				return rt; // `Math.__function_names__`: the same tables as for a class (what the VM gives a library)
 		if (!strictRows("@" + ot->name, g->name).empty()) {
-			if (TypeP ft = rowAsValue("@" + ot->name, g->name, getExpected))
+			if (TypeP ft = rowAsValue("@" + ot->name, g->name, getExpected)) {
+				g->res = newRes(Resolved::ModuleFunction, g->name, ot->name);
 				return ft;
-			err("unsupported-in-strict", "the library function '" + ot->name + "." + g->name + "' cannot be used as a value: call it", g->line, g->col, g->name, "library function");
+			}
+			err("unsupported-in-strict", "the library function '" + ot->name + "." + g->name + "' has several signatures: it cannot be used as a value", g->line, g->col, g->name, "library function").helps.push_back("wrap it in a lambda: `define lambda function(x: T) -> R: { return " + ot->name + "." + g->name + "(x) }`");
 		}
 		else
 			err("no-such-member", "the library '" + ot->name + "' has no '" + g->name + "' with a strict signature", g->line, g->col, g->name, "unknown");
@@ -842,13 +903,9 @@ TypeP StrictTc::get(GetExpr *g) {
 			return tInvalid();
 		std::string where;
 		const FieldInfo *f = findField(ot->name, g->name, &where);
-		if (!f && g->name.size() > 4 && g->name.compare(0, 2, "__") == 0) { // reflection (design R19): static tables of names
-			static const std::map<std::string, TypeP> refl = {
-				{"__class_name__", tStr()}, {"__mro__", tList(tStr())}, {"__parents__", tVarTuple(tStr())}, {"__var_names__", tSet(tStr())}, {"__ordered_var_names__", tList(tStr())}, {"__function_count__", tInt()}, {"__var_count__", tInt()}, {"__all_count__", tInt()},
-				{"__all_names__", tSet(tStr())}, {"__function_names__", tDict(tStr(), tList(tStr()))}, {"__variable_names__", tDict(tStr(), tDict(tStr(), tList(tStr())))}};
-			auto r = refl.find(g->name);
-			if (r != refl.end())
-				return r->second;
+		if (!f && g->name.size() > 4 && g->name.compare(0, 2, "__") == 0 && !findMethods(ot->name, g->name)) { // reflection (design R19): static tables of names
+			if (TypeP rt = reflectionType(g->name))
+				return rt;
 			if (g->name == "__super__") { // the first parent class; a class with no parent raises AttributeError at run time
 				ClassData *pd = cd->parents.empty() ? nullptr : findClass(cd->parents[0]);
 				if (pd)
@@ -886,9 +943,23 @@ TypeP StrictTc::get(GetExpr *g) {
 		if (auto *ms = findMethods(ot->name, g->name)) {
 			std::string mw;
 			findMethods(ot->name, g->name, &mw);
-			if (ot->k == TK::Class && ms->size() == 1 && (*ms)[0]->type && accessible((*ms)[0]->access, mw))
-				return (*ms)[0]->type; // a bound method: a function value that remembers the object
-			err("unsupported-in-strict", "'" + g->name + "' is a method: it cannot be used as a value, call it with `()`", g->line, g->col, g->name, "method");
+			// a method as a value (ruling 2026-12-19): `t.get` is a function bound to t, `T.get` takes the instance as its first argument (the VM does the same)
+			if (ms->size() == 1 && (*ms)[0]->type && accessible((*ms)[0]->access, mw)) {
+				if (ot->k == TK::Class) {
+					g->res = newRes(Resolved::BoundMethod, g->name, ot->name, (*ms)[0]->decl, (*ms)[0]->index);
+					return (*ms)[0]->type;
+				}
+				std::vector<TypeP> ps{tClass(ot->name)};
+				for (TypeP a : (*ms)[0]->type->args)
+					ps.push_back(a);
+				g->res = newRes(Resolved::UnboundMethod, g->name, ot->name, (*ms)[0]->decl, (*ms)[0]->index);
+				return tFunc(ps, (*ms)[0]->type->ret ? (*ms)[0]->type->ret : tInvalid());
+			}
+			if (ms->size() > 1)
+				err("overload-resolution", "'" + g->name + "' has several overloads: it cannot be used as a value", g->line, g->col, g->name, "overloaded")
+					.helps.push_back("wrap the overload you want in a lambda: `define lambda function(x: T) -> R: { return obj." + g->name + "(x) }`");
+			else
+				err("access-violation", "'" + g->name + "' is not accessible here", g->line, g->col, g->name, "method");
 			return tInvalid();
 		}
 		std::vector<std::string> names;
@@ -904,6 +975,22 @@ TypeP StrictTc::get(GetExpr *g) {
 		if (!guess.empty())
 			d.helps.push_back("did you mean '" + guess + "'?");
 		return tInvalid();
+	}
+	if (ot->k == TK::Union && !ot->hasNone() && g != assignTargetNode) { // ruling 2026-12-19: a read without narrowing when every class of the union has this field, with the same type
+		TypeP common = nullptr;
+		bool ok = !ot->args.empty();
+		for (TypeP a : ot->args) {
+			const FieldInfo *f = a->k == TK::Class && findClass(a->name) ? findField(a->name, g->name, nullptr) : nullptr;
+			std::string where;
+			if (f)
+				findField(a->name, g->name, &where);
+			ok = ok && f && f->type && !f->isStatic && accessible(f->access, where) && (!common || common == f->type);
+			if (!ok)
+				break;
+			common = f->type;
+		}
+		if (ok && common)
+			return common;
 	}
 	if (ot->hasNone() && ot->k == TK::Union) {
 		err("possibly-none", "'." + g->name + "' on a value that may be None (" + ot->str() + ")", g->line, g->col, g->name, "may be None")

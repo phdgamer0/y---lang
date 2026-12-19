@@ -16,6 +16,8 @@ TypeP tNone();
 TypeP tRange();
 TypeP tBytes();
 TypeP tJson();
+TypeP tSlice();
+TypeP tPair(TypeP k, TypeP v);
 bool strictJsonFits(TypeP t); // a value of this type is JSON-shaped (assignable to json)
 TypeP tRangeOf(TypeP elem);
 TypeP tAny(const std::string &name = ""); // signature patterns only: "" any value, T K V U W type variables, num, iter, seq, sized

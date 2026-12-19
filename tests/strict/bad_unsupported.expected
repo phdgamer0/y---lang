@@ -10,17 +10,18 @@ warning[W0044 never-changed]: 'f' is never changed
 warning[W0044 never-changed]: 't' is never changed
   --> bad_unsupported.Y:23:8
    |
-23 |    let t := exit
+23 |    let t := print
    |        ^ only read
    = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
    = suggestion: make it const: `let const t`
-23 ~    let const t := exit
+23 ~    let const t := print
 
-error[S0031 unsupported-in-strict]: the built-in function 'exit' cannot be used as a value in a strict file: call it
+error[S0031 unsupported-in-strict]: the built-in function 'print' has several signatures: it cannot be used as a value in a strict file
   --> bad_unsupported.Y:23:13
    |
-23 |    let t := exit
-   |             ^^^^ built-in
+23 |    let t := print
+   |             ^^^^^ built-in
+   = help: wrap it in a lambda: `define lambda function(x: T) -> R: { return print(x) }`
 
 error: could not compile bad_unsupported.Y (1 error, 2 warnings)
 rc=1

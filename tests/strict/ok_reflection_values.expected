@@ -1,0 +1,10 @@
+{"x", "y", "KIND"}
+[0, "s", "point"]
+3
+0 3
+{0 : "x", "s" : "y", "point" : "KIND"}
+{"x" : 0, "y" : s}
+{"public" : [], "private" : [], "protected" : []}
+["point"]
+Program finished successfully in X seconds with code 0
+rc=0

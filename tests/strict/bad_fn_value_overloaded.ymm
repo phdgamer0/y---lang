@@ -1,0 +1,14 @@
+#mode=strict
+~ a function with several signatures has no one function type: refused with a hint to wrap it in a lambda
+import Math
+
+define function show(_x: int) -> str: { return "int" }
+define function show(_x: str) -> str: { return "str" }
+
+define function main() -> None: {
+   let const a := abs
+   let const b := print
+   let const c := Math.Abs
+   let const d := show
+   println(a, b, c, d)
+}

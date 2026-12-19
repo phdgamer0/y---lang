@@ -1,0 +1,33 @@
+#mode=strict
+~ a slice needs an __at__ that takes one; a slice has no members; a bound must be an int
+define class OnlyInt: {
+   #public:
+      define function __at__(const i: int) -> int: { return i }
+   #private:
+   #protected:
+}
+define class Plain: {
+   #public:
+      define function show() -> str: { return "plain" }
+   #private:
+   #protected:
+}
+define class Cut: {
+   #public:
+      define function __at__(const s: slice) -> int: {
+         println(s.start)
+         return 0
+      }
+   #private:
+   #protected:
+}
+
+define function main() -> None: {
+   let const a: OnlyInt = OnlyInt()
+   let const p: Plain = Plain()
+   let const c: Cut = Cut()
+   println(a[1:3])
+   println(p[1:3])
+   println(c[1.5:3])
+   let const s: slice = 5
+}

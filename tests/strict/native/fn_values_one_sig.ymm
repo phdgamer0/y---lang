@@ -1,0 +1,28 @@
+#mode=strict
+import Math
+import Floor, Hypot from Math
+
+define function apply(const f: function[(float) -> float], x: float) -> float: { return f(x) }
+
+define function apply_abs(const f: function[(int) -> int], const values: list[int]) -> list[int]: {
+   let out: list[int] = []
+   for const v in values do: { out.append(f(v)) }
+   return out
+}
+
+define function main() -> None: {
+   let const h := length
+   println(h("abcd"), h([1, 2]), h({1: 2}))
+   let const s := Math.Sqrt
+   println(s(16.0), s(9))
+   println(apply(Math.Sqrt, 25.0))
+   println(typeof(s), s === Math.Sqrt)
+   println(typeof(h), h, s)
+   let const fl := Floor
+   println(fl(2.5), fl(7))
+   let const hy := Hypot
+   println(hy(3, 4))
+   println(apply_abs(Math.Abs, [-1, 2, -3]))
+   let const e := exit
+   e(3)
+}

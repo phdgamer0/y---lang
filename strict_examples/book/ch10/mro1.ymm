@@ -1,0 +1,43 @@
+#mode=strict define class A: {
+   #public:
+      let X : int = 1
+      define function __construct__() -> object: { let self.a : int = 0 }
+      define function hello() -> str: { return "A" }
+   #private:
+   #protected:
+}
+define class B: inherits A: {
+   #public:
+      let Y : int = 2
+      define function hello() -> str: { return "B" }
+   #private:
+   #protected:
+}
+define class C: inherits A: {
+   #public:
+   #private:
+   #protected:
+}
+define class D: inherits B, C: {
+   #public:
+      define function __construct__() -> object: {
+         super().__construct__()
+         let self.z : int = 3
+      }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   println(D.__mro__)
+   let d : D = D()
+   println(d.__mro__)
+   println(d.__var_count__, d.__function_count__, d.__all_count__)
+   println(d.__var_names__)
+   println(d.__function_names__)
+   println(d.__all_names__)
+   println(d.__var_values__)
+   println(d.__var_pairs__)
+   println(d.__var_reverse_pairs__)
+   println(D.__var_count__, D.__var_names__)
+   println(D.__parents__, d.__parents__)
+}

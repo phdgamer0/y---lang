@@ -1405,7 +1405,7 @@ ValueType Parser::typeNameToValueType(const string &t, const Token &at) {
 		{"dict", ValueType::DICT}, {"dictionary", ValueType::DICT}, {"set", ValueType::SET},
 		{"tuple", ValueType::TUPLE}, {"range", ValueType::RANGE}, {"vector", ValueType::VECTOR}, {"bytes", ValueType::BYTES},
 		{"function", ValueType::FUNCTION}, {"lambda", ValueType::FUNCTION}, {"object", ValueType::INSTANCE},
-		{"None", ValueType::NONE}, {"file", ValueType::FILE}, {"NoType", ValueType::NOTYPE}, {"class", ValueType::CLASS}};
+		{"None", ValueType::NONE}, {"file", ValueType::FILE}, {"slice", ValueType::SLICE}, {"NoType", ValueType::NOTYPE}, {"class", ValueType::CLASS}};
 	auto it = names.find(t);
 	if (it == names.end()) {
 		if (fwFromName(t) != FW_NONE)
@@ -1459,6 +1459,8 @@ std::shared_ptr<TypeSpec> Parser::parseTypeSpec(bool topLevel, bool elemConst) {
 					m->base = vt;
 					a->alts.push_back(m);
 				}
+			} else if (t == "pair" && !classNames.count(t)) { // `pair[K, V]`: the opaque object `pair(keys, values)` returns (checked as a whole by the VM; the strict checker types K and V)
+				a->base = ValueType::PAIRED;
 			} else {
 				if (!anyClassType && !classNames.count(t) && !isupper((unsigned char)t[0]))
 					throw;
@@ -1498,7 +1500,7 @@ std::shared_ptr<TypeSpec> Parser::parseTypeSpec(bool topLevel, bool elemConst) {
 			consume(TokenType::RBRACKET, "Expected ']' after the class name");
 		} else if (match(TokenType::LBRACKET)) {
 			if (a->base != ValueType::LIST && a->base != ValueType::SET && a->base != ValueType::VECTOR &&
-				 a->base != ValueType::TUPLE && a->base != ValueType::DICT)
+				 a->base != ValueType::TUPLE && a->base != ValueType::DICT && a->base != ValueType::PAIRED)
 				throw SyntaxError("'" + t + "()' takes no element types", nameTok.line, nameTok.col);
 			do {
 				a->args.push_back(parseTypeSpec(false, true));
@@ -1515,6 +1517,8 @@ std::shared_ptr<TypeSpec> Parser::parseTypeSpec(bool topLevel, bool elemConst) {
 					.help("write " + t + "(...)[...] instead of " + t + "[...](...)");
 			if (a->base == ValueType::DICT && a->args.size() != 2)
 				throw SyntaxError("dict()[K, V] takes a key type and a value type", nameTok.line, nameTok.col);
+			if (a->base == ValueType::PAIRED && a->args.size() != 2)
+				throw SyntaxError("pair[K, V] takes a key type and a value type", nameTok.line, nameTok.col);
 		}
 		alts.push_back(a);
 	} while (match(TokenType::OR));
@@ -2462,6 +2466,8 @@ const char *typeName(ValueType t) {
 	case ValueType::LIST: return "list";
 	case ValueType::BYTES: return "bytes";
 	case ValueType::DICT: return "dict";
+	case ValueType::PAIRED: return "pair";
+	case ValueType::SLICE: return "slice";
 	case ValueType::SET: return "set";
 	case ValueType::TUPLE: return "tuple";
 	case ValueType::RANGE: return "range";

@@ -1,0 +1,1 @@
+#mode=strict define function main() -> None: { let f := exit f(3) }

@@ -177,32 +177,32 @@ Test: `tests/strict/ok_many_typed_decls`.
 
 | row | reason | now |
 |---|---|---|
-| `book/ch01/p5/x2.ymm` | built-in `exit` used as a value (`let f := exit`) | failed |
-| `book/ch02/q11.ymm` | `println`, `print` used as values (`println(typeof(println), println, print)`) | failed |
-| `book/ch03/fnval1.ymm` | built-in `length` used as a value (`{length}`, `typeof(length)`) | failed |
-| `book/ch06/a05_pair.ymm` | built-in `pair(keys, values)` / `dict(pair(...))` / `dict("a": 1)`: there is no `pair` type to give them (OWNER: add an opaque `pair[K, V]` type, or refuse `pair` in strict files?) | failed |
-| `book/ch06/p22.ymm` | built-in `pair(keys, values)` / `dict(pair(...))` / `dict("a": 1)`: there is no `pair` type to give them (OWNER: add an opaque `pair[K, V]` type, or refuse `pair` in strict files?) | failed |
-| `book/ch06/p23.ymm` | built-in `pair(keys, values)` / `dict(pair(...))` / `dict("a": 1)`: there is no `pair` type to give them (OWNER: add an opaque `pair[K, V]` type, or refuse `pair` in strict files?) (the rest of the row, empty collections and list(7), is accepted now) | failed |
-| `book/ch08/asvalue.ymm` | built-in `print` used as a value (`typeof(print)`) | failed |
-| `book/ch08/fncompare.ymm` | built-in `print` used as a value (`p === print`, `p === max`) | failed |
-| `book/ch08/overloadvalue.ymm` | overloaded function used as a value (`let g = f`) | failed |
-| `book/ch09/ex128.ymm` | bound method value `t.twice`, `t.get`, `T.get` (method as a value) | failed |
-| `book/ch09/ex97.ymm` | bound method values (`t.get`, `[t.get, u.get]`, `T.get`); the converter wrote the type `bound` | failed |
-| `book/ch10/bound1.ymm` | `a.__plus__` / `Num.__plus__` bound method values | failed |
-| `book/ch10/info1.ymm` | `__var_pairs__`, `__var_values__`: reflection values without a static type (policy: type them `list[tuple[str, object]]` or refuse) | failed |
-| `book/ch10/mixed1.ymm` | `o.v` on `Meters \| Feet` (both classes have `v`): union member access needs narrowing under the 2026-12-16 ruling; allow a member present in every class of the union? | failed |
-| `book/ch10/mro1.ymm` | `__var_values__` / `__var_pairs__` / `__var_reverse_pairs__` reflection values without a static type | failed |
-| `book/ch10/sl2.ymm` | `__at__(k)` receiving a slice: no `slice` type exists (converter wrote `slice`); add a type or refuse? | failed |
-| `book/ch13/collection_builders.ymm` | `dict("a": 1, "b": 2)` keyword form of dict: same question as pair (OWNER: type `dict(k: v, ...)` as dict[str, V]?) | failed |
-| `book/ch13/memberasvalue.ymm` | library function `Abs` used as a value and passed as a parameter (`f(v)`) | failed |
-| `book/ch13/n7.ymm` | library function `Abs` as a value (`println(typeof(Abs), Abs)`), then `Abs = 3` | failed |
-| `book/ch13/p4.ymm` | built-in `pair(keys, values)` / `dict(pair(...))` / `dict("a": 1)`: there is no `pair` type to give them (OWNER: add an opaque `pair[K, V]` type, or refuse `pair` in strict files?); `println(pair(...))` also prints an object address | failed |
-| `book/ch13/pair_builder.ymm` | built-in `pair(keys, values)` / `dict(pair(...))` / `dict("a": 1)`: there is no `pair` type to give them (OWNER: add an opaque `pair[K, V]` type, or refuse `pair` in strict files?) | failed |
-| `book/ch13/s4.ymm` | `Math.__function_names__`: reflection of a library, no static type | failed |
-| `book/ch13/s6.ymm` | library function `Math.Sqrt` used as a value | failed |
-| `book/ch15/p7/d/c10.ymm` | built-in `abs` inside a list of functions `[abs, lambda]`; the converter wrote the type `native` | failed |
-| `example programs/base_conversion.ymm` | `rest % base` / `from_base` are bigint at the type level but ints at run time (typeof prints int): OWNER: should the checker accept a bigint-typed value where an int index / `===` against an int is used when the value is small, or must the VM return int for bigint results that fit? (also ch04/int_bigback, ch07/p7/c05) | failed |
-| `example programs/errors_try_catch_finally.ymm` | `lookup(items, key)` is called with a list and with a dict: needs generics or overloads on the container type (OWNER: add parameter overloads on type, as in `ch08/arity`, to strict, or keep this dynamic?) | failed |
+| `book/ch01/p5/x2.ymm` | built-in `exit` used as a value (`let f := exit`) | (ruling 1: one signature is a function value; hand copy where needed) | strict |
+| `book/ch02/q11.ymm` | `println`, `print` used as values (`println(typeof(println), println, print)`) | (ruling 1: print / println / Math.Abs have several signatures: refused, wrap in a lambda; the row tests the value itself) | dynamic-by-purpose |
+| `book/ch03/fnval1.ymm` | built-in `length` used as a value (`{length}`, `typeof(length)`) | (ruling 1: one signature is a function value; hand copy where needed) | strict |
+| `book/ch06/a05_pair.ymm` | built-in `pair(keys, values)` / `dict(pair(...))` / `dict("a": 1)`: there is no `pair` type to give them (OWNER: add an opaque `pair[K, V]` type, or refuse `pair` in strict files?) | (ruling 3: pair[K, V], dict(pair, ...), dict(k: v) typed like a literal) | strict |
+| `book/ch06/p22.ymm` | built-in `pair(keys, values)` / `dict(pair(...))` / `dict("a": 1)`: there is no `pair` type to give them (OWNER: add an opaque `pair[K, V]` type, or refuse `pair` in strict files?) | (ruling 3: deliberate TypeError, pair(str, list)) | dynamic-by-purpose |
+| `book/ch06/p23.ymm` | built-in `pair(keys, values)` / `dict(pair(...))` / `dict("a": 1)`: there is no `pair` type to give them (OWNER: add an opaque `pair[K, V]` type, or refuse `pair` in strict files?) (the rest of the row, empty collections and list(7), is accepted now) | (ruling 3: pair[K, V], dict(pair, ...), dict(k: v) typed like a literal) | strict |
+| `book/ch08/asvalue.ymm` | built-in `print` used as a value (`typeof(print)`) | (ruling 1: print / println / Math.Abs have several signatures: refused, wrap in a lambda; the row tests the value itself) | dynamic-by-purpose |
+| `book/ch08/fncompare.ymm` | built-in `print` used as a value (`p === print`, `p === max`) | (ruling 1: print / println / Math.Abs have several signatures: refused, wrap in a lambda; the row tests the value itself) | dynamic-by-purpose |
+| `book/ch08/overloadvalue.ymm` | overloaded function used as a value (`let g = f`) | (ruling 2: an overloaded function is no value, and an unbound method needs its instance; the row tests that) | dynamic-by-purpose |
+| `book/ch09/ex128.ymm` | bound method value `t.twice`, `t.get`, `T.get` (method as a value) | (ruling 2: bound / unbound method values; hand copy) | strict |
+| `book/ch09/ex97.ymm` | bound method values (`t.get`, `[t.get, u.get]`, `T.get`); the converter wrote the type `bound` | (ruling 2: an overloaded function is no value, and an unbound method needs its instance; the row tests that) | dynamic-by-purpose |
+| `book/ch10/bound1.ymm` | `a.__plus__` / `Num.__plus__` bound method values | (ruling 2: bound / unbound method values; hand copy) | strict |
+| `book/ch10/info1.ymm` | `__var_pairs__`, `__var_values__`: reflection values without a static type (policy: type them `list[tuple[str, object]]` or refuse) | (ruling 4: value reflection is json (narrow it), Math.__function_names__ is dict[str, list[str]] like a class's (the VM gives a dict, not a list)) | strict |
+| `book/ch10/mixed1.ymm` | `o.v` on `Meters \| Feet` (both classes have `v`): union member access needs narrowing under the 2026-12-16 ruling; allow a member present in every class of the union? | (ruling 5: a field every class of the union has with one type reads without narrowing) | strict |
+| `book/ch10/mro1.ymm` | `__var_values__` / `__var_pairs__` / `__var_reverse_pairs__` reflection values without a static type | (ruling 4: value reflection is json (narrow it), Math.__function_names__ is dict[str, list[str]] like a class's (the VM gives a dict, not a list)) | strict |
+| `book/ch10/sl2.ymm` | `__at__(k)` receiving a slice: no `slice` type exists (converter wrote `slice`); add a type or refuse? | (ruling 6: built-in slice type (colon slices; x[a..b] passes a range)) | strict |
+| `book/ch13/collection_builders.ymm` | `dict("a": 1, "b": 2)` keyword form of dict: same question as pair (OWNER: type `dict(k: v, ...)` as dict[str, V]?) | (ruling 3: pair[K, V], dict(pair, ...), dict(k: v) typed like a literal) | strict |
+| `book/ch13/memberasvalue.ymm` | library function `Abs` used as a value and passed as a parameter (`f(v)`) | (ruling 1: one signature is a function value; hand copy where needed) | strict |
+| `book/ch13/n7.ymm` | library function `Abs` as a value (`println(typeof(Abs), Abs)`), then `Abs = 3` | (ruling 1: print / println / Math.Abs have several signatures: refused, wrap in a lambda; the row tests the value itself) | dynamic-by-purpose |
+| `book/ch13/p4.ymm` | built-in `pair(keys, values)` / `dict(pair(...))` / `dict("a": 1)`: there is no `pair` type to give them (OWNER: add an opaque `pair[K, V]` type, or refuse `pair` in strict files?); `println(pair(...))` also prints an object address | (ruling 3: prints the address of a pair: output differs on every run) | skip |
+| `book/ch13/pair_builder.ymm` | built-in `pair(keys, values)` / `dict(pair(...))` / `dict("a": 1)`: there is no `pair` type to give them (OWNER: add an opaque `pair[K, V]` type, or refuse `pair` in strict files?) | (ruling 3: pair[K, V], dict(pair, ...), dict(k: v) typed like a literal) | strict |
+| `book/ch13/s4.ymm` | `Math.__function_names__`: reflection of a library, no static type | (ruling 4: value reflection is json (narrow it), Math.__function_names__ is dict[str, list[str]] like a class's (the VM gives a dict, not a list)) | strict |
+| `book/ch13/s6.ymm` | library function `Math.Sqrt` used as a value | (ruling 1: one signature is a function value; hand copy where needed) | strict |
+| `book/ch15/p7/d/c10.ymm` | built-in `abs` inside a list of functions `[abs, lambda]`; the converter wrote the type `native` | (ruling 1: one signature is a function value; hand copy where needed) | strict |
+| `example programs/base_conversion.ymm` | `rest % base` / `from_base` are bigint at the type level but ints at run time (typeof prints int): OWNER: should the checker accept a bigint-typed value where an int index / `===` against an int is used when the value is small, or must the VM return int for bigint results that fit? (also ch04/int_bigback, ch07/p7/c05) | (ruling 7: bigint is never an int by itself; the error says to write int(x); hand copy; `===` of a typed bigint and an int is false at run time even when equal, the copy compares with `<` / `>`) | strict |
+| `example programs/errors_try_catch_finally.ymm` | `lookup(items, key)` is called with a list and with a dict: needs generics or overloads on the container type (OWNER: add parameter overloads on type, as in `ch08/arity`, to strict, or keep this dynamic?) | (found while writing the generics design: two overloads on the container type (lookup(items: list[int], key: int) and lookup(items: dict[str, int], key: str)) are enough, no generics needed) | strict |
 | `example programs/stack_and_queue.ymm` | one Stack class holds both int and str values (`list[int \| str]` needs push/pop result types int \| str): needs generic classes `Stack[T]` (OWNER: planned?) | failed |
 
 ## skip: cannot be verified

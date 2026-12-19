@@ -1,0 +1,46 @@
+warning[W0024 unused-parameter]: parameter 'n' is never read
+ --> bad_bigint_for_int.Y:4:29
+  |
+4 | define function maybe(const n: int | None) -> int: { return 0 }
+  |                             ^
+  = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+error[S0032 bad-subscript]: an index must be an int, found bigint
+ --> bad_bigint_for_int.Y:9:19
+  |
+9 |    println(digits[big])
+  |                   ^^^ bigint
+  = help: a bigint never becomes an int by itself, even when its value is small: write `int(x)` (a value that does not fit 64 bits stays a bigint, and storing it in an int raises TypeError at run time)
+
+error[S0032 bad-subscript]: a slice bound must be an int, found bigint
+  --> bad_bigint_for_int.Y:10:19
+   |
+10 |    println(digits[big:5])
+   |                   ^^^ bigint
+   = help: a bigint never becomes an int by itself, even when its value is small: write `int(x)` (a value that does not fit 64 bits stays a bigint, and storing it in an int raises TypeError at run time)
+
+error[S0017 type-mismatch]: cannot call 'take': argument 1 ('n') is bigint but the parameter is int
+  --> bad_bigint_for_int.Y:11:12
+   |
+11 |    println(take(big))
+   |            ^^^^
+   = help: the definition is take(n: int) -> int
+   = help: a bigint never becomes an int by itself, even when its value is small: write `int(x)` (a value that does not fit 64 bits stays a bigint, and storing it in an int raises TypeError at run time)
+
+error[S0017 type-mismatch]: cannot call 'maybe': argument 1 ('n') is bigint but the parameter is int | None
+  --> bad_bigint_for_int.Y:12:12
+   |
+12 |    println(maybe(big))
+   |            ^^^^^
+   = help: the definition is maybe(n: int | None) -> int
+   = help: a bigint never becomes an int by itself, even when its value is small: write `int(x)` (a value that does not fit 64 bits stays a bigint, and storing it in an int raises TypeError at run time)
+
+error[S0017 type-mismatch]: cannot initialise 'n': found bigint, expected int
+  --> bad_bigint_for_int.Y:13:23
+   |
+13 |    let const n: int = big
+   |                       ^^^ bigint
+   = help: a bigint never becomes an int by itself, even when its value is small: write `int(x)` (a value that does not fit 64 bits stays a bigint, and storing it in an int raises TypeError at run time)
+
+error: could not compile bad_bigint_for_int.Y (5 errors, 1 warning)
+rc=1

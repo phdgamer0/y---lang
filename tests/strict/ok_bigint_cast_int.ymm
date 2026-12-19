@@ -1,0 +1,15 @@
+#mode=strict
+~ a bigint that is wanted as an int is cast: int(x); a value that does not fit 64 bits stays a bigint and the store into an int is a TypeError
+define function digit(const rest: bigint, const base: int) -> str: {
+   let const digits: str = "0123456789ABCDEF"
+   return digits[int(rest % base)]
+}
+
+define function main() -> None: {
+   let const big: bigint = 2 ** 70 + 11
+   println(digit(big, 16), digit(255, 16))
+   try: {
+      let const n: int = int(big * 4)
+      println(n)
+   } catch TypeError as e do: { println("does not fit:", e.message) }
+}

@@ -1,0 +1,30 @@
+error[S0031 unsupported-in-strict]: the built-in function 'abs' has several signatures: it cannot be used as a value in a strict file
+ --> bad_fn_value_overloaded.Y:9:19
+  |
+9 |    let const a := abs
+  |                   ^^^ built-in
+  = help: wrap it in a lambda: `define lambda function(x: T) -> R: { return abs(x) }`
+
+error[S0031 unsupported-in-strict]: the built-in function 'print' has several signatures: it cannot be used as a value in a strict file
+  --> bad_fn_value_overloaded.Y:10:19
+   |
+10 |    let const b := print
+   |                   ^^^^^ built-in
+   = help: wrap it in a lambda: `define lambda function(x: T) -> R: { return print(x) }`
+
+error[S0031 unsupported-in-strict]: the library function 'Math.Abs' has several signatures: it cannot be used as a value
+  --> bad_fn_value_overloaded.Y:11:24
+   |
+11 |    let const c := Math.Abs
+   |                        ^^^ library function
+   = help: wrap it in a lambda: `define lambda function(x: T) -> R: { return Math.Abs(x) }`
+
+error[S0028 overload-resolution]: 'show' has several overloads: it cannot be used as a value
+  --> bad_fn_value_overloaded.Y:12:19
+   |
+12 |    let const d := show
+   |                   ^^^^ overloaded
+   = help: wrap the overload you want in a lambda: `define lambda function(x: T) -> R: { return show(x) }`, or give the overloads different names
+
+error: could not compile bad_fn_value_overloaded.Y (4 errors)
+rc=1

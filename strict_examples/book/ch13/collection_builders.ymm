@@ -1,0 +1,6 @@
+#mode=strict define function main() -> None: {
+   println(list(1..5), list("abc"), list((1, 2)), list({3}))
+   println(set([1, 1, 2]), tuple([1, 2]), tuple("ab"))
+   println(list(), set(), tuple(), dict())
+   println(dict("a": 1, "b": 2))
+}

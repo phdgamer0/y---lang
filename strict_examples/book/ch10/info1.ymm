@@ -1,0 +1,24 @@
+#mode=strict define class P: {
+   #public:
+      let KIND : str = "point"
+      define function __construct__() -> object: {
+         let self.x : int = 0
+         let self.y : int = 0
+         let self.z : int = 7
+         let private self.secret : int = 1
+      }
+      define function norm() -> int: { return 0 }
+   #private:
+      define function hidden() -> int: { return 1 }
+   #protected:
+}
+define function main() -> None: {
+   let p : P = P()
+   println(p.__var_count__, p.__var_names__)
+   println(p.__var_pairs__)
+   println(p.__var_values__)
+   println(p.__variable_names__)
+   println(p.__variable_pairs__["public"]["instance"])
+   println(p.__function_count__, p.__function_names__)
+   println(p.__all_count__, p.__all_names__)
+}

@@ -1,0 +1,31 @@
+#mode=strict
+~ a field read on a union of classes needs no narrowing when every class has it with the same type
+define class Meters: {
+   #public:
+      define function __construct__(v: int) -> object: { let self.v: int = v }
+      define function __display__() -> str: { return string(self.v) + "m" }
+   #private:
+   #protected:
+}
+define class Feet: {
+   #public:
+      define function __construct__(v: int) -> object: { let self.v: int = v }
+      define function __display__() -> str: { return string(self.v) + "ft" }
+   #private:
+   #protected:
+}
+
+define function total(const a: Meters | Feet, const b: Meters | Feet) -> int: {
+   return a.v + b.v
+}
+
+define function main() -> None: {
+   let const m: Meters = Meters(2)
+   let const f: Feet = Feet(10)
+   let const items: list[Meters | Feet] = [m, f, Meters(5)]
+   let t: int = 0
+   for const it in items do: { t += it.v }
+   println(t, total(m, f), total(f, f))
+   let const one: Meters | Feet = f
+   println(one.v * 2, one)
+}

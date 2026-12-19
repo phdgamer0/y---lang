@@ -1,0 +1,40 @@
+#mode=strict
+~ bound method values (t.get) and unbound ones (T.get takes the instance first)
+define class T: {
+   #public:
+      define function __construct__(v: int) -> object: { let self.v: int = v }
+      define function get() -> int: { return self.v }
+      define function twice(const k: int) -> int: { return self.v * k }
+      define function add(const n: int) -> int: {
+         self.v += n
+         return self.v
+      }
+      define function __plus__(const o: T) -> T: { return T(self.v + o.v) }
+      define function __display__() -> str: { return f"T({self.v})" }
+   #protected:
+   #private:
+}
+
+define function call_it(const f: function[() -> int]) -> int: { return f() }
+
+define function main() -> None: {
+   let t := T(7)
+   let const g := t.twice
+   println(g(3), t.get)
+   println(typeof(t.get), typeof(T.get))
+   let const h := T.get
+   println(h(t))
+   println(T.get)
+   let const add := t.add
+   println(add(2), t.get(), add(1), t.v)
+   println(call_it(t.get))
+   let const u := T(100)
+   let const fs: list[function[() -> int]] = [t.get, u.get]
+   for const f in fs do: { println(f()) }
+   let const plus := t.__plus__
+   println(plus(u))
+   let const uplus := T.__plus__
+   println(uplus(t, u))
+   let const tw := T.twice
+   println(tw(u, 2))
+}

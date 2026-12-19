@@ -1,0 +1,16 @@
+#mode=strict
+~ the value tables of reflection are json: they need narrowing before use
+define class P: {
+   #public:
+      define function __construct__() -> object: { let self.x: int = 0 }
+   #private:
+   #protected:
+}
+
+define function main() -> None: {
+   let const p: P = P()
+   println(p.__var_values__[0])
+   let const n: int = length(p.__var_pairs__)
+   let const w: list[int] = p.__var_values__
+   println(p.__var_nonsense__)
+}

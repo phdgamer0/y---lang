@@ -1,0 +1,39 @@
+error[S0020 no-such-member]: a A | B has no field 'n'
+  --> bad_union_field.Y:26:14
+   |
+26 |    println(u.n)
+   |              ^ A | B
+   = help: built-in types have methods, not fields: call `n()` if it is one
+
+error[S0020 no-such-member]: a A | B has no field 'only_a'
+  --> bad_union_field.Y:27:14
+   |
+27 |    println(u.only_a)
+   |              ^^^^^^ A | B
+   = help: built-in types have methods, not fields: call `only_a()` if it is one
+
+error[S0020 no-such-member]: a A | B has no field 'same'
+  --> bad_union_field.Y:28:6
+   |
+28 |    u.same = 5
+   |      ^^^^ A | B
+   = help: built-in types have methods, not fields: call `same()` if it is one
+
+warning[W0044 never-changed]: 'w' is never changed
+  --> bad_union_field.Y:29:8
+   |
+29 |    let w: A | B | None = None
+   |        ^ only read
+   = help: a variable that is only read can be `let const w = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const w`
+29 ~    let const w: A | B | None = None
+
+error[S0024 possibly-none]: '.same' on a value that may be None (A | B | None)
+  --> bad_union_field.Y:30:14
+   |
+30 |    println(w.same)
+   |              ^^^^ may be None
+   = help: test `x is not None` first
+
+error: could not compile bad_union_field.Y (4 errors, 1 warning)
+rc=1

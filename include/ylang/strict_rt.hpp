@@ -923,6 +923,7 @@ public:
 	static V lf(const std::vector<double> &x);
 	static V lb(const std::vector<B8> &x);
 	static V none();
+	static V slice(const V &lo, const V &hi, const V &step); // the VM's slice object (a missing part is None)
 	static V of(i64 x) { return i(x); }
 	static V of(I x) { return I_(x); }
 	static V of(double x) { return f(x); }
@@ -1442,7 +1443,11 @@ inline std::shared_ptr<int> fn_id(const char *key) { // one identity per named f
 	if (!p) p = std::make_shared<int>(0);
 	return p;
 }
-template <class R, class... A> inline std::string fmt_fn(const Fn<R(A...)> &x) { return *x.name ? std::string("<function ") + x.name + ">" : std::string("<function>"); }
+inline std::shared_ptr<int> fn_id_native(const char *key) { auto p = fn_id(key); *p = 1; return p; } // a built-in / library function used as a value: the VM calls it a "native function"
+template <class F> inline F mark_bound(F f, const char *name) { f.name = name; f.id = std::make_shared<int>(2); return f; } // `t.get` as a value: the VM's "bound method"
+template <class F> inline F mark_named(F f, const char *name) { f.name = name; return f; }
+template <class R, class... A> inline std::string typeof_fn(const Fn<R(A...)> &x) { return x.id && *x.id == 1 ? "native function" : x.id && *x.id == 2 ? "bound method" : "function"; }
+template <class R, class... A> inline std::string fmt_fn(const Fn<R(A...)> &x) { if (x.id && *x.id == 1) return "<native function>"; if (x.id && *x.id == 2) return std::string("<bound method ") + x.name + ">"; return *x.name ? std::string("<function ") + x.name + ">" : std::string("<function>"); }
 template <class R, class... A, size_t... Ix> inline V vfn_call(const Fn<R(A...)> &fn, const std::vector<V> &a, std::index_sequence<Ix...>) {
 	if constexpr (std::is_void<R>::value) { fn.f(from<std::decay_t<A>>(a[Ix])...); return V::none(); }
 	else return vof(fn.f(from<std::decay_t<A>>(a[Ix])...));

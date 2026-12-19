@@ -13,7 +13,7 @@ import argparse, os, re, subprocess, sys, tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BASE = {**{k: k for k in ("int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64", "float32", "float64")}, "int": "integer", "bigint": "integer", "float": "float", "str": "string", "bool": "boolean", "None": "None",
         "list": "list", "dict": "dictionary", "set": "set", "tuple": "tuple", "vector": "vector", "file": "file", "range": "range",
-        "function": "function", "class": "class"}
+        "function": "function", "class": "class", "pair": "pair", "slice": "slice"}
 
 
 def dyn_names(static):
@@ -34,6 +34,8 @@ def dyn_names(static):
         if base == "json":  # None, bool, int, float, str, list or dict
             out.update(["None", "boolean", "integer", "float", "string", "list", "dictionary"])
             continue
+        if base == "function":  # a built-in or library function used as a value is a "native function"
+            out.update(["native", "bound"])
         out.update([BASE[base]] if base in BASE else ["instance", "integer", "string"])  # a class name: an object, or an enum (its members are plain ints / strs)
     # `T | bigint` with a fixed-width int T is the widening family: at run time the value may have widened to any wider kind of the same signedness
     if "integer" in out:

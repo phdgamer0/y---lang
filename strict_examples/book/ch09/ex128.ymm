@@ -1,0 +1,17 @@
+#mode=strict define class T: {
+   #public:
+      define function __construct__(v: int) -> object: { let self.v: int = v }
+      define function get() -> int: { return self.v }
+      define function twice(const k: int) -> int: { return self.v * k }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let const t: T = T(7)
+   let const g: function[(int) -> int] = t.twice
+   println(g(3), t.get)
+   println(typeof(t.get), typeof(T.get))
+   let const h: function[(T) -> int] = T.get
+   println(h(t))
+   println(T.get)
+}

@@ -1,0 +1,67 @@
+error[S0020 no-such-member]: a pair[str, int] has no method 'keys'
+ --> bad_pair.Y:5:14
+  |
+5 |    println(p.keys())
+  |              ^^^^ pair[str, int]
+
+error[S0020 no-such-member]: a pair[str, int] has no field 'first'
+ --> bad_pair.Y:6:14
+  |
+6 |    println(p.first)
+  |              ^^^^^ pair[str, int]
+  = help: built-in types have methods, not fields: call `first()` if it is one
+
+error[S0028 overload-resolution]: no signature of 'pair' takes (str, list[int])
+ --> bad_pair.Y:7:12
+  |
+7 |    println(pair("ab", [1, 2]))
+  |            ^^^^
+  = help: the signatures are:
+  .pair(cont[K], cont[V]) -> pair[K, V]
+
+error[S0028 overload-resolution]: no signature of 'pair' takes (int, int)
+ --> bad_pair.Y:8:12
+  |
+8 |    println(pair(1, 2))
+  |            ^^^^
+  = help: the signatures are:
+  .pair(cont[K], cont[V]) -> pair[K, V]
+
+error[S0028 overload-resolution]: no signature of 'dict' takes (pair[str, int], pair[int, int])
+ --> bad_pair.Y:9:12
+  |
+9 |    println(dict(p, pair([2], [3])))
+  |            ^^^^
+  = help: the signatures are:
+  .dict(pair[K, V], *pair[K, V]) -> dict[K, V]
+
+warning[W0001 unused-variable]: 'q' is never read
+  --> bad_pair.Y:10:14
+   |
+10 |    let const q: pair[int, int] = pair(["a"], [1])
+   |              ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_q`
+10 ~    let const _q: pair[int, int] = pair(["a"], [1])
+
+error[S0017 type-mismatch]: cannot initialise 'q': found pair[str, int], expected pair[int, int]
+  --> bad_pair.Y:10:34
+   |
+10 |    let const q: pair[int, int] = pair(["a"], [1])
+   |                                  ^^^^ pair[str, int]
+   = help: the only implicit conversion is int to float (and int to bigint)
+
+error[S0023 cannot-infer-type]: the keys of this dict have different types (str and int)
+  --> bad_pair.Y:11:25
+   |
+11 |    println(dict("a": 1, 2: 3))
+   |                         ^ int
+
+error[S0032 bad-subscript]: a pair[str, int] cannot be indexed
+  --> bad_pair.Y:12:13
+   |
+12 |    println(p[0])
+   |             ^ pair[str, int]
+
+error: could not compile bad_pair.Y (8 errors, 1 warning)
+rc=1

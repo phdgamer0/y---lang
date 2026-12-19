@@ -2179,3 +2179,12 @@ Branch `strict/isin` from `feature-transpiler`; notes in `docs/longtail.md` ("Co
 - `x is in [constants]` (list, set or tuple literal of int / float / str / bool literals) is built once: VM opcode `OP_IS_IN_CONST` (constant pool, no copy; hash set for more than 8 all-int or all-str elements), strict native `static const` at the call site, old native backend `static const Value`. Results are those of before (`1.0 is in [1, 2]` stays false).
 - Literal list arguments for a parameter the callee only reads: strict native only (existing `const &` rule); the VM is not changed (it copies list arguments per call anyway).
 - Timings: see the table in `docs/longtail.md`.
+
+## Rulings 7 (D150)
+
+Branch `strict/rulings7` from `feature-transpiler`; notes in `docs/longtail.md` ("Rulings 7"), rows in `docs/strict-gap.md`, design in `docs/generics-design.md`.
+
+- Manifest: strict 2,504 -> 2,522, native 2,459 -> 2,472, failed 27 -> 1 (`stack_and_queue`, needs generic classes), dynamic-by-purpose 1,281 -> 1,284, skip 26 -> 27 (problems 0).
+- One function value for built-ins / library functions with one signature, bound and unbound method values, opaque `pair[K, V]` and `dict(k: v)`, json reflection values, common-field reads on a class union, a `slice` type for `__at__`, `int(x)` hint for bigint. Each has native support except value reflection.
+- Findings for the owner: `Math.__function_names__` is a dict in the VM; a slice has no members in the VM; `===` of a typed bigint and an int is false; `int(big)` of a too-large value is a TypeError at the store, not an OverflowError.
+- Generics: design only (`docs/generics-design.md`, 10 questions).

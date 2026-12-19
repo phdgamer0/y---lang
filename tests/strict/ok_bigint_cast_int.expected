@@ -1,0 +1,4 @@
+B F
+does not fit: Type mismatch for 'n': expected int(), got bigint()
+Program finished successfully in X seconds with code 0
+rc=0

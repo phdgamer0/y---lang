@@ -1,0 +1,48 @@
+error[S0032 bad-subscript]: a json cannot be indexed
+  --> bad_reflection_values.Y:12:28
+   |
+12 |    println(p.__var_values__[0])
+   |                            ^ json
+   = help: narrow it first: `if v is dict as d:`, `is list as l`, `is int as n`, ... (docs/json-type.md)
+
+warning[W0001 unused-variable]: 'n' is never read
+  --> bad_reflection_values.Y:13:14
+   |
+13 |    let const n: int = length(p.__var_pairs__)
+   |              ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_n`
+13 ~    let const _n: int = length(p.__var_pairs__)
+
+error[S0028 overload-resolution]: no signature of 'length' takes (json)
+  --> bad_reflection_values.Y:13:23
+   |
+13 |    let const n: int = length(p.__var_pairs__)
+   |                       ^^^^^^
+   = help: the signatures are:
+  .length(sized) -> int
+
+warning[W0001 unused-variable]: 'w' is never read
+  --> bad_reflection_values.Y:14:14
+   |
+14 |    let const w: list[int] = p.__var_values__
+   |              ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_w`
+14 ~    let const _w: list[int] = p.__var_values__
+
+error[S0017 type-mismatch]: cannot initialise 'w': found json, expected list[int]
+  --> bad_reflection_values.Y:14:30
+   |
+14 |    let const w: list[int] = p.__var_values__
+   |                              ^ json
+   = help: a json value must be narrowed first: `if v is int as n:` gives an int (`is dict as d`: dict[str, json], `is list as l`: list[json], `is str`, `is float`, `is bool`, `is None`); see docs/json-type.md
+
+error[S0027 no-signature]: the reflection value '__var_nonsense__' has no static type (its length or its value types depend on run-time values)
+  --> bad_reflection_values.Y:15:14
+   |
+15 |    println(p.__var_nonsense__)
+   |              ^^^^^^^^^^^^^^^^ no signature
+
+error: could not compile bad_reflection_values.Y (4 errors, 2 warnings)
+rc=1

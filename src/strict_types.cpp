@@ -42,8 +42,8 @@ void StrictTc::mismatch(const std::string &what, TypeP got, TypeP want, Expr *at
 		d.helps.push_back("the value may be None: test `x is not None` first, or declare the target `" + want->str() + " | None`");
 	else if (got->k == TK::Float && want->k == TK::Int)
 		d.helps.push_back("a float never becomes an int by itself: write `int(x)` (truncates) or `Math.Floor(x)`");
-	else if (got->k == TK::BigInt && want->k == TK::Int)
-		d.helps.push_back("write `int(x)`: it raises OverflowError when the value does not fit");
+	else if (got->k == TK::BigInt && (want->k == TK::Int || (want->k == TK::Union && std::any_of(want->args.begin(), want->args.end(), [](TypeP a) { return a->k == TK::Int; }) && std::none_of(want->args.begin(), want->args.end(), [](TypeP a) { return a->k == TK::BigInt; }))))
+		d.helps.push_back("a bigint never becomes an int by itself, even when its value is small: write `int(x)` (a value that does not fit 64 bits stays a bigint, and storing it in an int raises TypeError at run time)");
 	else if (got->k == TK::Bool && want->isNum())
 		d.helps.push_back("bool is not a number here: write `int(x)` or `1 if x else 0`");
 	else if (got->k == TK::Json)
@@ -70,6 +70,7 @@ static TypeP plain(ValueType t) {
 	case ValueType::BIGINT: return tBigInt();
 	case ValueType::NONE: return tNone();
 	case ValueType::RANGE: return tRange();
+	case ValueType::SLICE: return tSlice();
 	case ValueType::BYTES: return tBytes();
 	case ValueType::FILE: return tClass("file"); // S22: the handle FileStream.Open returns, writable as a type
 	default: return nullptr;
@@ -152,6 +153,10 @@ TypeP StrictTc::resolveSpec(const TypeSpec *s, ValueType base, bool havePlain, i
 		if (s->args.size() != 2)
 			return tInvalid();
 		return tDict(resolveSpec(s->args[0].get(), ValueType::NOTYPE, false, line, col, what), resolveSpec(s->args[1].get(), ValueType::NOTYPE, false, line, col, what));
+	case ValueType::PAIRED:
+		if (s->args.size() != 2)
+			return tInvalid();
+		return tPair(resolveSpec(s->args[0].get(), ValueType::NOTYPE, false, line, col, what), resolveSpec(s->args[1].get(), ValueType::NOTYPE, false, line, col, what));
 	case ValueType::TUPLE: {
 		if (s->args.empty())
 			return tInvalid();

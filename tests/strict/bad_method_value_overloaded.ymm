@@ -1,0 +1,16 @@
+#mode=strict
+~ a method with several overloads is no one function value: refused with a hint to wrap it in a lambda
+define class P: {
+   #public:
+      define function show(_x: int) -> str: { return "int" }
+      define function show(_x: str) -> str: { return "str" }
+   #protected:
+   #private:
+}
+
+define function main() -> None: {
+   let const p := P()
+   let const g := p.show
+   let const h := P.show
+   println(g, h)
+}

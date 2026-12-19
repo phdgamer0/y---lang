@@ -2414,6 +2414,11 @@ static const TypeSpec *fitAlt(const Value &v, const TypeSpec &a, bool element) {
 			if (!fitSpec(kv.first, *a.args[0], true) || !fitSpec(kv.second, *a.args[1], true))
 				return nullptr;
 		return &a;
+	case ValueType::PAIRED: // `pair[K, V]`: every key fits K and every value fits V
+		for (const auto &kv : static_cast<PairedObject *>(x.ref.get())->pairs)
+			if (a.args.size() != 2 || !fitSpec(kv.first, *a.args[0], true) || !fitSpec(kv.second, *a.args[1], true))
+				return nullptr;
+		return &a;
 	default:
 		return nullptr;
 	}

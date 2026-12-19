@@ -1,0 +1,5 @@
+#mode=strict define function main() -> None: {
+   let p := pair(["a", "b"], [1, 2])
+   println(dict(p))
+   println(dict(pair(1..4, ["x", "y", "z"])))
+}

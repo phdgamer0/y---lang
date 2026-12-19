@@ -221,6 +221,8 @@ static TypeP userCallArgs(StrictTc &ck, Expr *node, std::vector<Expr *> &args, s
 			bool arity = problems[0].find(" but ") == std::string::npos;
 			Diagnostic &d = ck.err(arity ? "bad-call" : "type-mismatch", "cannot call " + shown + ": " + problems[0], node->line, node->col, "", "");
 			d.helps.push_back("the definition is " + ck.describeFn(*cands[0]));
+			if (problems[0].find(" is bigint but ") != std::string::npos && problems[0].find("is int") != std::string::npos)
+				d.helps.push_back("a bigint never becomes an int by itself, even when its value is small: write `int(x)` (a value that does not fit 64 bits stays a bigint, and storing it in an int raises TypeError at run time)");
 		} else {
 			std::string argl;
 			for (size_t i = 0; i < types.size(); i++)
@@ -508,6 +510,24 @@ TypeP StrictTc::call(CallExpr *c, TypeP expected) {
 				.helps.push_back("write the type where it is stored: `let x: " + std::string(name == "dict" ? "dict[str, int]" : name + "[int]") + " = " + name + "()`");
 			return tInvalid();
 		}
+	}
+	if (name == "dict" && !c->args.empty() && std::all_of(c->args.begin(), c->args.end(), [](Expr *a) { return isNamedArg(a); })) { // `dict("a": 1, "b": 2)` / `dict(a: 1)`: typed like the dict literal {"a": 1, "b": 2}
+		DictExpr de({});
+		de.line = c->line;
+		de.col = c->col;
+		for (auto *a : c->args) {
+			auto *b = static_cast<BinExpr *>(a);
+			if (b->left->type == ExprType::VAR) { // the VM takes the name as the key (a string)
+				auto *k = new StringExpr(static_cast<VarExpr *>(b->left)->name);
+				k->line = b->left->line;
+				k->col = b->left->col;
+				b->left = k;
+			}
+			de.items.push_back({b->left, b->right});
+		}
+		TypeP t = dictLit(&de, expected);
+		c->res = newRes(Resolved::Builtin, name, "", nullptr, 0, "dict(k: v, ...) -> " + t->str());
+		return t;
 	}
 	bool known = !strictRows("", name).empty();
 	if (!known) {
