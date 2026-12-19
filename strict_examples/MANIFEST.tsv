@@ -2575,7 +2575,7 @@ book/ch09/ex98.ymm	failed	no	checker: error[S0028 overload-resolution]: no overl
 book/ch09/ex99.ymm	strict	yes	
 book/ch09/t5.ymm	dynamic-by-purpose	no	the program touches a private member: 'cash' is private in class 'W' (the original catches an error and prints it)
 book/ch10/assign1.ymm	failed	no	checker: error[S0009 undeclared-field-assignment]: class 'Guard' does not declare a field 'b': this assignment would add one
-book/ch10/at1.ymm	failed	no	checker: error[S0023 cannot-infer-type]: the key and value types of `{}` cannot be inferred
+book/ch10/at1.ymm	strict	no	field of type dict[tuple[int, int] | str, int | str] at 6:10
 book/ch10/bit1.ymm	strict	yes	
 book/ch10/bit2.ymm	strict	yes	
 book/ch10/bitassign.ymm	strict	yes	
@@ -2837,7 +2837,7 @@ book/ch11p3/ex042.ymm	strict	yes
 book/ch11p3/ex043.ymm	strict	yes	
 book/ch11p3/ex044.ymm	strict	yes	
 book/ch11p3/ex045.ymm	strict	yes	
-book/ch11p3/ex046.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot return from 'first_even': found None, expected int
+book/ch11p3/ex046.ymm	strict	no	return of a variable or element that is not a number, bool or object inside try with finally (the VM returns the very object: the finally block's change shows in the result) at 4:28
 book/ch11p3/ex047.ymm	strict	yes	
 book/ch11p3/ex048.ymm	strict	yes	
 book/ch11p3/ex049.ymm	strict	yes	
@@ -2929,7 +2929,7 @@ book/ch11x/finally_nomatch.ymm	strict	yes
 book/ch11x/finally_normal.ymm	strict	yes	
 book/ch11x/finally_paths.ymm	strict	yes	
 book/ch11x/finally_return.ymm	strict	yes	
-book/ch11x/finally_return_loop.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot return from 'first_even': found None, expected int
+book/ch11x/finally_return_loop.ymm	strict	no	return of a variable or element that is not a number, bool or object inside try with finally (the VM returns the very object: the finally block's change shows in the result) at 4:28
 book/ch11x/finally_swallow.ymm	strict	yes	
 book/ch11x/finally_throws.ymm	strict	yes	
 book/ch11x/finally_uncaught.ymm	strict	yes	
@@ -3342,12 +3342,12 @@ book/ch13/leak.ymm	dynamic-by-purpose	no	the program uses a name that is not def
 book/ch13/leaky.ymm	failed	no	checker: error[S0018 unknown-name]: 'prefix' is not defined
 book/ch13/length_demo.ymm	strict	yes	
 book/ch13/length_error.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of 'length' takes (int) (the original ends with E0017 TypeError)
-book/ch13/lib/bank.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot return from 'helper': found float, expected int
+book/ch13/lib/bank.ymm	strict	yes	
 book/ch13/localimport.ymm	strict	yes	
 book/ch13/lockedname.ymm	strict	yes	
 book/ch13/logbook.ymm	strict	no	import of logtools.ymm (module not available or named two files) at 5:1
 book/ch13/logbook_named.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0013 NameError too (Undefined variable 'Regex')
-book/ch13/logtools.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot use this key on a dict[int, int]: found str, expected int
+book/ch13/logtools.ymm	strict	no	function returning a dict (the VM folds a call with constant arguments at compile time and the folded dict comes back with its keys re-inserted: another order) at 12:1
 book/ch13/m1.ymm	strict	yes	
 book/ch13/m2.ymm	strict	yes	
 book/ch13/math_argcount.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: wrong number of arguments for Math.Sqrt: got 0 (the original ends with E0020 MissingArgumentError)

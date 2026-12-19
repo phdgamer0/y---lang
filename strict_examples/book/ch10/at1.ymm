@@ -1,0 +1,28 @@
+#mode=strict define class Grid: {
+   #public:
+      define function __construct__(w: int, h: int) -> object: {
+         let self.w : int = w
+         let self.h : int = h
+         let self.cells: dict[str | tuple[int, int], int | str] = {}
+      }
+      define function __at__(key: str | tuple[int, int]) -> int | str: {
+         println("  __at__", key)
+         if key is in self.cells: { return self.cells[key] }
+         return 0
+      }
+      define function __put__(key: str | tuple[int, int], value: int | str) -> None: {
+         println("  __put__", key, value)
+         self.cells[key] = value
+      }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let g : Grid = Grid(3, 3)
+   g[(1, 2)] = 5
+   println(g[(1, 2)], g[(0, 0)])
+   g[(1, 2)] += 10
+   println(g[(1, 2)])
+   g["name"] = "grid"
+   println(g["name"])
+}

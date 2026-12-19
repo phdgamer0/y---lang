@@ -24,3 +24,8 @@ book/ch08/passparam.ymm
 book/ch08/returnconst.ymm
 book/ch08/returnfn.ymm
 book/ch09/ex94.ymm
+book/ch11p3/ex046.ymm
+book/ch11x/finally_return_loop.ymm
+book/ch13/lib/bank.ymm
+book/ch13/logtools.ymm
+book/ch10/at1.ymm
