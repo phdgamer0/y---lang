@@ -1,0 +1,66 @@
+#mode=strict
+define class Item: {
+   #public:
+      define function __construct__(const n: str, const w: int) -> object: {
+         let self.name: str = n
+         let self.weight: int = w
+      }
+      define function __display__() -> str: { return self.name + "/" + string(self.weight) }
+   #protected:
+   #private:
+}
+define class Base[T]: {
+   #public:
+      define function __construct__() -> object: { let self.log: list[str] = [] }
+      define function note(const x: T) -> None: { self.log.append("saw " + string(x)) }
+      define function lines() -> list[str]: { return self.log }
+   #protected:
+   #private:
+}
+define class Queue[T]: inherits Base[T]: {
+   #public:
+      define function __construct__() -> object: {
+         super().__construct__()
+         let self.items: list[T] = []
+      }
+      define function put(const x: T) -> None: { self.items.append(x) self.note(x) }
+      define function take() -> T: {
+         let first: T = self.items[0]
+         self.items.pop(0)
+         return first
+      }
+      define function size() -> int: { return length(self.items) }
+   #protected:
+   #private:
+}
+define class IntQueue: inherits Queue[int]: {
+   #public:
+      define function total() -> int: {
+         let t: int = 0
+         for const i in 0..self.size() do: { t += i }
+         return t
+      }
+   #protected:
+   #private:
+}
+define function drain[T](q: Queue[T]) -> list[T]: {
+   let out: list[T] = []
+   while q.size() > 0 do: { out.append(q.take()) }
+   return out
+}
+define function main() -> None: {
+   let q := Queue[Item]()
+   q.put(Item("axe", 4))
+   q.put(Item("rope", 1))
+   println(q.size(), q.take(), q.size())
+   let const w := drain(q)
+   println(w)
+   let iq := IntQueue()
+   iq.put(5)
+   iq.put(6)
+   println(iq.lines(), iq.total())
+   println(drain(iq))
+   let sq := Queue[str]()
+   sq.put("a")
+   println(sq.lines(), drain(sq))
+}

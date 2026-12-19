@@ -1,0 +1,19 @@
+[3] 1 false
+a=1 2=b
+1=[7]
+3 q [2, 3]
+["z", "z", "z"]
+1=one one=1
+Stack Stack instance
+<Stack instance>
+error[E0024 EmptyContainerError]: pop from empty list
+ --> generic_nested.Y:6:54  in pop()
+  |
+6 |       define function pop() -> T: { return self.items.pop() }
+  |                                                      ^
+  = note: EmptyContainerError (code -3050100): an operation needs a non-empty container
+  = called from:
+      main() at generic_nested.Y:46:6
+
+Program crashed: error code -3050100, process exit status 1
+rc=1
