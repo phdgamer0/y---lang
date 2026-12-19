@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-6a515a6e.js";
+            window.path_to_searchindex_js = "searchindex-782cee17.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-a46c433f.js"></script>
@@ -884,25 +884,17 @@ define function main() -&gt; None: {
    let const p: Path = FileStream.Path("/tmp") / "ymm_ch16_strict_missing.txt"
    println(first_line(p))
    let const f: file = FileStream.safe_open(p)
+   println(f)
 }
 </code></pre>
-<pre><code class="language-text">warning[W0001 unused-variable]: 'f' is never read
-  --&gt; filestream_strict_bad.ymm:15:14
-   |
-15 |    let const f: file = FileStream.safe_open(p)
-   |              ^
-   = help: remove it, or start its name with '_' if it is unused on purpose
-   = suggestion: mark it as unused on purpose: `_f`
-15 ~    let const _f: file = FileStream.safe_open(p)
-
-error[S0017 type-mismatch]: cannot initialise 'f': found file | None, expected file
+<pre><code class="language-text">error[S0017 type-mismatch]: cannot initialise 'f': found file | None, expected file
   --&gt; filestream_strict_bad.ymm:15:34
    |
 15 |    let const f: file = FileStream.safe_open(p)
    |                                  ^ file | None
    = help: the value may be None: test `x is not None` first, or declare the target `file | None`
 
-error: could not compile filestream_strict_bad.ymm (1 error, 1 warning)
+error: could not compile filestream_strict_bad.ymm (1 error)
 </code></pre>
 <p>The enum members have type <code>int</code>. This section did not build FileStream programs natively.</p>
 <p>The three types of this library are written as annotations: <code>file</code>, <code>Path</code> and <code>Permission</code>, alone or inside <code>list[...]</code>, in parameters, results, variables and fields:</p>

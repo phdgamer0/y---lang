@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-6a515a6e.js";
+            window.path_to_searchindex_js = "searchindex-782cee17.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-a46c433f.js"></script>
@@ -497,27 +497,19 @@ define function main() -&gt; None: {
    let const code: int = Os.Console("exit 3")
    println(home === None, length(names) &gt; 0, code)
    let const bad: str = Os.Env("HOME")
+   println(bad)
 }
 </code></pre>
-<pre><code class="language-text">warning[W0001 unused-variable]: 'bad' is never read
- --&gt; os_strict.ymm:9:14
-  |
-9 |    let const bad: str = Os.Env("HOME")
-  |              ^^^
-  = help: remove it, or start its name with '_' if it is unused on purpose
-  = suggestion: mark it as unused on purpose: `_bad`
-9 ~    let const _bad: str = Os.Env("HOME")
-
-error[S0017 type-mismatch]: cannot initialise 'bad': found str | None, expected str
+<pre><code class="language-text">error[S0017 type-mismatch]: cannot initialise 'bad': found str | None, expected str
  --&gt; os_strict.ymm:9:27
   |
 9 |    let const bad: str = Os.Env("HOME")
   |                           ^ str | None
   = help: the value may be None: test `x is not None` first, or declare the target `str | None`
 
-error: could not compile os_strict.ymm (1 error, 1 warning)
+error: could not compile os_strict.ymm (1 error)
 </code></pre>
-<p>The warning and the error come from the last line, which assigns <code>Os.Env</code> to a plain <code>str</code>. Without that line the program compiles; it printed <code>true true 3</code> in the VM and in a native build (<code>ymm -t</code>). Declare the variable as <code>str | None</code> and test it with <code>is None</code> or <code>is not None</code>, as the first line of <code>main</code> does.</p>
+<p>The error comes from the last two lines, which assign <code>Os.Env</code> to a plain <code>str</code> and print it (the <code>println</code> keeps the variable from also drawing an unused-variable warning). Without those two lines the program compiles; it printed <code>true true 3</code> in the VM and in a native build (<code>ymm -t</code>). Declare the variable as <code>str | None</code> and test it with <code>is None</code> or <code>is not None</code>, as the first line of <code>main</code> does.</p>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
 <p>Exercise 14-19. Write <code>file_count(dir)</code> that returns how many entries <code>Os.ListNames</code> finds, and test it on a directory you create.</p>
 <p>Exercise 14-20. Use <code>Os.Exec("date +%Y")</code> and compare it with <code>Time.Format(Time.Now(), "%Y")</code>. Why is the first one one character longer (hint: look at the end of the string)? Then use <code>Os.Console</code> to run <code>exit 7</code> and print the status.</p>

@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-6a515a6e.js";
+            window.path_to_searchindex_js = "searchindex-782cee17.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-a46c433f.js"></script>
@@ -402,21 +402,20 @@ define function main() -&gt; None: {
 </code></pre>
 <pre><code class="language-text">&lt;5, 7, 9&gt; 32 3.7416573867739413 &lt;2&gt; &lt;-3, 6, -3&gt;
 </code></pre>
-<p>A program with three mistakes (the lines below are the error lines of the checker’s output):</p>
+<p>A program with two mistakes (the lines below are the error lines of the checker’s output):</p>
 <pre><code class="language-ymm">#mode=strict
 import Vector
 
 define function main() -&gt; None: {
-   let const a = vector(1, "x")
+   let const a := vector(1, "x")
    let const b: vector[int] = vector(1, 2)
    let const c: int = b.magnitude()
    println(a, c)
 }
 </code></pre>
-<pre><code class="language-text">error[S0001 untyped-declaration]: variable 'a' has no type
-error[S0017 type-mismatch]: a vector holds numbers, found str
+<pre><code class="language-text">error[S0017 type-mismatch]: a vector holds numbers, found str
 error[S0017 type-mismatch]: cannot initialise 'c': found float, expected int
-error: could not compile vector_strict_bad.ymm (3 errors)
+error: could not compile vector_strict_bad.ymm (2 errors)
 </code></pre>
 <p>Vector methods run through the VM’s own vector code in native builds, so results and error messages are the same.</p>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>

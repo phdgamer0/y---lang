@@ -838,6 +838,7 @@ book/ch04/bool_basic.ymm	strict	yes
 book/ch04/bool_count.ymm	strict	yes	
 book/ch04/bool_mul.ymm	strict	yes	
 book/ch04/bool_truth.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
+book/ch04/class_twice_dynamic.ymm	dynamic-by-purpose	no	deliberate error test: defines a class twice in a dynamic file (W0011, then NameError at run time; strict refuses: S0034)
 book/ch04/const_basic.ymm	dynamic-by-purpose	no	the program writes a const: cannot assign to 'MAX_USERS': it is const (ConstError at run time) (the original catches an error and prints it)
 book/ch04/const_class_field.ymm	dynamic-by-purpose	no	the program writes a const: cannot assign to 'Account.id': it is const (ConstError at run time) (the original ends with E0027 ConstError)
 book/ch04/const_copies.ymm	strict	yes	

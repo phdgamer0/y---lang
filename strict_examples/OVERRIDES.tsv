@@ -251,3 +251,4 @@ book/ch14/events_keys.ymm	library	'Events.Key.count' has no strict signature yet
 book/ch14/filestream_permission.ymm	library	FileStream.Permission(...) as a constructor call has no strict form yet (module, not a function)
 book/ch14/serial_device.ymm	skip	needs a serial device (hardware dependent: without one the original ends with RuntimeError: Failed to open port)
 book/ch14/serial_pty.ymm	skip	needs a pseudo-terminal pair from the OS (environment dependent: here the original ends with IndexError)
+book/ch04/class_twice_dynamic.ymm	dynamic-by-purpose	deliberate error test: defines a class twice in a dynamic file (W0011, then NameError at run time; strict refuses: S0034)

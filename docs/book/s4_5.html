@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-6a515a6e.js";
+            window.path_to_searchindex_js = "searchindex-782cee17.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-a46c433f.js"></script>
@@ -1196,7 +1196,7 @@ error: could not compile strict_unnarrowed_object.ymm (1 error)
 <pre><code class="language-ymm">#mode=strict
 define class C: {
    #public:
-      define function __construct__() -&gt; None: { let self.n: int = 1 }
+      define function __construct__() -&gt; object: { let self.n: int = 1 }
    #protected:
    #private:
 }
@@ -1209,17 +1209,9 @@ define function main() -&gt; None: {
    show(C())
 }
 </code></pre>
-<pre><code class="language-text">error[E0017 TypeError]: Return type mismatch in '__construct__': expected None, got object()
- --&gt; strict_narrowed_object.ymm:4:7  in __construct__()
-  |
-4 |       define function __construct__() -&gt; None: { let self.n: int = 1 }
-  |       ^^^^^^
-  = note: TypeError (code -3030000): a value has the wrong type for the operation
-  = called from:
-      main() at strict_narrowed_object.ymm:14:9
-
-Program crashed: error code -3030000, process exit status 1
+<pre><code class="language-text">1
 </code></pre>
+<p>A constructor is written <code>-&gt; object</code> in a strict file; <code>-&gt; None</code> there is a <code>TypeError</code> on the VM (<code>Return type mismatch in '__construct__': expected None, got object()</code>).</p>
 <p><strong>Names used before their definition (S0018).</strong> At the top level of a strict file a class or function must be defined above the line that inherits it or calls it. The VM raises <code>NameError</code> for the same program:</p>
 <pre><code class="language-ymm">#mode=strict
 define class B: inherits A: {
@@ -1275,6 +1267,38 @@ error[S0034 duplicate-overload]: the class 'A' is defined twice
   |              ^ second definition
 
 error: could not compile strict_class_twice.ymm (1 error, 1 warning)
+</code></pre>
+<p>The checker stops the strict file before it runs. Without <code>#mode=strict</code> the same two classes are a run-time error: the compiler only warns (<code>W0011</code>), the program starts, and the second <code>define class A</code> raises <code>NameError</code> (the process exits with status 1):</p>
+<pre><code class="language-ymm">define class A: {
+   #public:
+   #protected:
+   #private:
+}
+define class A: {
+   #public:
+   #protected:
+   #private:
+}
+define function main() -&gt; None: {
+   println(1)
+}
+</code></pre>
+<pre><code class="language-text">warning[W0011 duplicate-definition]: 'A' is defined twice
+ --&gt; class_twice_dynamic.ymm:6:14
+  |
+6 | define class A: {
+  |              ^
+  = help: the earlier definition on line 1 is not replaced: the program stops with a NameError when the second class is defined; remove one or rename it
+
+warning: class_twice_dynamic.ymm (1 warning)
+error[E0013 NameError]: Cannot redefine class 'A'
+ --&gt; class_twice_dynamic.ymm:6
+  |
+6 | define class A: {
+  | ^^^^^^
+  = note: NameError (code -3010000): a name is not defined
+
+Program crashed: error code -3010000, process exit status 1
 </code></pre>
 <pre><code class="language-ymm">#mode=strict
 define class Secret: {

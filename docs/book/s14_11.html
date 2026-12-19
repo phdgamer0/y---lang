@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-6a515a6e.js";
+            window.path_to_searchindex_js = "searchindex-782cee17.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-a46c433f.js"></script>
@@ -194,15 +194,22 @@
 <p>The handle prints as <code>&lt;SerialObj instance&gt;</code> and has type name <code>Serial</code> in strict code. Port names are device paths on Linux and macOS (<code>/dev/ttyUSB0</code>) and <code>COM3</code> and so on on Windows. On Linux the baud number is handed to the system’s termios call as it is. The pseudo-terminal runs above showed the numbers 9600, 115200 and 4000 arriving unchanged, on a C library whose speed constants equal the rate; on a system whose constants differ, stay with the standard rates (9600, 19200, 115200) and check the result on your device.</p>
 <p>The module needs no more than the checks shown: it does not report a short read, a framing error or a missing device that is still plugged in. A device that does not answer gives an empty string from <code>read</code>.</p>
 <h3 id="14112-what-can-be-run-without-hardware"><a class="header" href="#14112-what-can-be-run-without-hardware">14.11.2 What can be run without hardware</a></h3>
-<p>With a real device a program looks like this. It was <strong>not run</strong>:</p>
+<p>With a real device a program looks like this. The part that talks to a device was <strong>not run</strong>, because no device was available; what it prints on a machine with a board depends on the board. The <code>catch</code> makes it end with a clear message when the port cannot be opened:</p>
 <pre><code class="language-ymm">import Serial
 
 define function main(): {
-   let port = Serial.open("/dev/ttyUSB0", 9600)
-   port.write("hello")
-   println(port.read(64))
-   port.close()
+   try: {
+      let port = Serial.open("/dev/ttyUSB0", 9600)
+      port.write("hello")
+      println(port.read(64))
+      port.close()
+   } catch RuntimeError as e do: {
+      println("no device on /dev/ttyUSB0:", e.message)
+   }
 }
+</code></pre>
+<p>On the machine of this book, which has no <code>/dev/ttyUSB0</code>, the only real run was this one:</p>
+<pre><code class="language-text">no device on /dev/ttyUSB0: Failed to open port
 </code></pre>
 <p>Opening fails with a <code>RuntimeError</code> for a missing device, a directory and a file that is not a terminal. These runs need no hardware:</p>
 <pre><code class="language-ymm">import Serial
@@ -237,6 +244,10 @@ Serial.open() needs an integer for 'baud', got string()
 <pre><code class="language-ymm">import Serial
 
 define function main(const args): {
+   if length(args) &lt; 2: {
+      println("usage: serial_pty.ymm &lt;port&gt; &lt;baud&gt; (run it with serial_pty_helper.py)")
+      return
+   }
    let port = Serial.open(args[0], int(args[1]))
    println(port.write("ping"))
    println(port.read(16))
@@ -251,11 +262,15 @@ define function main(const args): {
 pong
 true
 </code></pre>
-<p>The first line is the number of bytes <code>write</code> returned, the second is what <code>read</code> received, and the third shows that a second <code>read</code> timed out with an empty string (after half a second). This tests <code>open</code>, <code>write</code>, <code>read</code> and <code>close</code> against a software terminal. It does not test a real device, a real baud rate on the wire or cables, which this chapter could not do.</p>
+<p>The first line is the number of bytes <code>write</code> returned, the second is what <code>read</code> received, and the third shows that a second <code>read</code> timed out with an empty string (after half a second). Started without the port and the baud rate, the program prints its usage line and ends. This tests <code>open</code>, <code>write</code>, <code>read</code> and <code>close</code> against a software terminal. It does not test a real device, a real baud rate on the wire or cables, which this chapter could not do.</p>
 <p>After <code>close</code> the handle is not checked: <code>write</code> returns -1 and <code>read</code> returns an empty string without raising, and a second <code>close</code> does nothing:</p>
 <pre><code class="language-ymm">import Serial
 
 define function main(const args): {
+   if length(args) &lt; 1: {
+      println("usage: serial_closed.ymm &lt;port&gt; (run it with serial_pty_helper.py)")
+      return
+   }
    let port = Serial.open(args[0], 9600)
    println(typeof(port), port)
    port.close()
