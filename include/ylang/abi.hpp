@@ -10,6 +10,10 @@
 #ifndef YLANG_ABI_HPP
 #define YLANG_ABI_HPP
 
+#ifdef _MSC_VER
+#include "msvc_compat.hpp" // like the other public headers (the export macro below has its own _WIN32 branch)
+#endif
+
 #define YLANG_ABI_VERSION 1u
 
 #if defined(_WIN32)
