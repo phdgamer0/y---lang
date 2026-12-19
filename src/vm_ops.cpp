@@ -2343,6 +2343,9 @@ static bool fitsAny(const Value &v, const vector<std::shared_ptr<TypeSpec>> &spe
 }
 
 static const TypeSpec *fitAlt(const Value &v, const TypeSpec &a, bool element) {
+	// plain value against a plain spec (int, float, string, ...): no copy of v, same answer as the general path below
+	if (v.type != ValueType::REFERENCE && v.type != ValueType::FIXED && a.base != ValueType::FIXED && a.className.empty() && a.args.empty() && !(element && a.isRef))
+		return baseFits(v.type, a.base) ? &a : nullptr;
 	Value x = v;
 	if (element && a.isRef) { // `[@string()]`: the element itself must be a reference
 		if (v.type != ValueType::REFERENCE || !v.get_ptr_safe())

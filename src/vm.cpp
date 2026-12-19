@@ -2884,6 +2884,17 @@ void VM::run(Chunk &chunk) {
 				OP(OP_FLOOR_DIV) : {
 				execute_op_int_div:
 					{
+						{ // int // int (divisor not 0 / -1): same result as EvaluateConstBinary
+							Value &fa = stack[stack.size() - 2];
+							const Value &fb = stack.back();
+							if (fa.type == ValueType::INT && fb.type == ValueType::INT && fb.iVal != 0 && fb.iVal != -1) {
+								long long q = fa.iVal / fb.iVal, r = fa.iVal - q * fb.iVal;
+								fa.iVal = (r != 0 && ((r ^ fb.iVal) < 0)) ? q - 1 : q;
+								fa.isConst = fa.isLocked = fa.isAddress = false, fa.fw = 0;
+								stack.pop_back();
+								DISPATCH();
+							}
+						}
 						Value b = pop();
 						Value a = pop();
 						if (!invokeBinaryDunder(a, b, "__int_divide__", "__r_int_divide__", line, col)) {
