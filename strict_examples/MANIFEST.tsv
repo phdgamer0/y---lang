@@ -851,7 +851,7 @@ book/ch04/conv_implicit.ymm	dynamic-by-purpose	no	variable changes type (int the
 book/ch04/conv_int.ymm	strict	yes	
 book/ch04/conv_int_err.ymm	strict	yes	
 book/ch04/conv_int_lax.ymm	strict	yes	
-book/ch04/conv_list.ymm	failed	no	checker: error[S0023 cannot-infer-type]: list() creates an empty list whose element type cannot be inferred
+book/ch04/conv_list.ymm	strict	yes	
 book/ch04/conv_special.ymm	strict	yes	
 book/ch04/conv_string.ymm	strict	yes	
 book/ch04/decl_basic.ymm	strict	yes	
@@ -1724,8 +1724,8 @@ book/ch06/a01_literals.ymm	strict	yes
 book/ch06/a01b_print_format.ymm	strict	yes	
 book/ch06/a02_empty.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
 book/ch06/a02b_empty_tuple.ymm	strict	yes	
-book/ch06/a03_convert.ymm	failed	no	checker: error[S0023 cannot-infer-type]: list() creates an empty list whose element type cannot be inferred
-book/ch06/a04_list_quirk.ymm	failed	no	checker: error[S0028 overload-resolution]: no signature of 'list' takes (int)
+book/ch06/a03_convert.ymm	strict	no	library result of type set[None] at 2:29
+book/ch06/a04_list_quirk.ymm	strict	yes	
 book/ch06/a05_pair.ymm	failed	no	checker: error[S0027 no-signature]: the built-in 'dict' has no strict signature yet
 book/ch06/a06_equality.ymm	strict	yes	
 book/ch06/a07_membership.ymm	strict	yes	
@@ -1773,7 +1773,7 @@ book/ch06/c04c_tuple_order.ymm	strict	yes
 book/ch06/c05_tuple_keys.ymm	strict	yes	
 book/ch06/c06_mistake_one_tuple.ymm	strict	yes	
 book/ch06/c07_mistake_assign.ymm	strict	yes	
-book/ch06/d01_set_basics.ymm	failed	no	checker: error[S0019 bad-call]: wrong number of arguments for 'set': got 5
+book/ch06/d01_set_basics.ymm	strict	no	variable type set[tuple[int, int] | int | float | str] at 4:4
 book/ch06/d02_set_order.ymm	strict	yes	
 book/ch06/d02b_set_object_copy.ymm	strict	yes	
 book/ch06/d03_set_mutation.ymm	strict	yes	
@@ -1884,7 +1884,7 @@ book/ch06/p12.ymm	strict	yes
 book/ch06/p13.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'vector' is not defined (the original ends with E0017 TypeError)
 book/ch06/p14.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: wrong number of arguments for str.center(): got 3 on a str (the original ends with E0023 ValueError)
 book/ch06/p15.ymm	failed	no	checker: error[S0020 no-such-member]: a str has no field 'join'
-book/ch06/p16.ymm	failed	no	checker: error[S0023 cannot-infer-type]: the element type of `{,}` cannot be inferred
+book/ch06/p16.ymm	strict	no	set literal of type set[None] at 12:17
 book/ch06/p17.ymm	strict	yes	
 book/ch06/p18.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to the element: found str, expected int (the original catches an error and prints it)
 book/ch06/p19.ymm	strict	yes	
@@ -1892,7 +1892,7 @@ book/ch06/p2.ymm	dynamic-by-purpose	no	the program calls with arguments no signa
 book/ch06/p20.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: wrong number of arguments for list[str].sort(): got 3 on a list[str] (the original catches an error and prints it)
 book/ch06/p21.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of str.map() takes (function[(str) -> int]) on a str (the original catches an error and prints it)
 book/ch06/p22.ymm	failed	no	checker: error[S0027 no-signature]: the built-in 'dict' has no strict signature yet
-book/ch06/p23.ymm	failed	no	checker: error[S0023 cannot-infer-type]: list() creates an empty list whose element type cannot be inferred
+book/ch06/p23.ymm	failed	no	checker: error[S0027 no-signature]: the built-in 'dict' has no strict signature yet
 book/ch06/p3.ymm	failed	no	checker: error[S0028 overload-resolution]: no signature of list[int].extend() takes (int) on a list[int]
 book/ch06/p4.ymm	failed	no	checker: error[S0023 cannot-infer-type]: the elements of this list have different types (int and list[int])
 book/ch06/p5.ymm	strict	yes	
@@ -3252,7 +3252,7 @@ book/ch13/catchimport.ymm	library	no	the library 'Nope' has no strict signatures
 book/ch13/cb.ymm	strict	yes	
 book/ch13/changepi.ymm	dynamic-by-purpose	no	the program writes a const: cannot assign to 'Math': it is const (ConstError at run time) (the original ends with E0027 ConstError)
 book/ch13/circular.ymm	strict	yes	
-book/ch13/collection_builders.ymm	failed	no	checker: error[S0023 cannot-infer-type]: list() creates an empty list whose element type cannot be inferred
+book/ch13/collection_builders.ymm	failed	no	checker: error[S0027 no-signature]: the built-in 'dict' has no strict signature yet
 book/ch13/constfn.ymm	failed	no	checker: error[S0031 unsupported-in-strict]: the library function 'Sqrt' cannot be used as a value: call it
 book/ch13/convert_big.ymm	strict	yes	
 book/ch13/counter.ymm	strict	yes	

@@ -2,8 +2,7 @@
    println(list("abc"))
    println(list((1, 2)), list({"a": 1, "b": 2}))
    println(list(1...4))
-   let e: list[int] = list()
-   println(e, list(5))
+   println(list(), list(5))
    let original : list[int] = [1, 2]
    let copy : list[int] = list(original)
    copy.append(3)

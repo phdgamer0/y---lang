@@ -504,6 +504,10 @@ static const char *kRows = R"ROWS(
 .float64(any) -> float64
 .string(any) -> str
 .list(iter[T]) -> list[T]
+.list(int) -> list[int]
+.list(float) -> list[float]
+.list(bool) -> list[bool]
+.list(T, T, *T) -> list[T]
 .bytes() -> bytes
 .bytes(int) -> bytes
 .bytes(str) -> bytes
@@ -511,6 +515,7 @@ static const char *kRows = R"ROWS(
 .bytes(iter[uint8]) -> bytes
 .bytes(iter[int]) -> bytes
 .set(iter[T]) -> set[T]
+.set(T, T, *T) -> set[T]
 .typeof(any) -> str
 .isConst(any) -> bool
 .isLocked(any) -> bool
@@ -562,6 +567,7 @@ static const char *kRows = R"ROWS(
 .clamp(int, int, int) -> int
 .clamp(float, float, float) -> float
 .tuple(iter[T]) -> tuple[T, ...]
+.tuple(T, T, *T) -> tuple[T, ...]
 .sorted(iter[T]) -> list[T]
 .sorted(iter[T], bool) -> list[T]
 .reversed(iter[T]) -> list[T]

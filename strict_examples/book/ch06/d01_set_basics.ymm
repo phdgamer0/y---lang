@@ -1,0 +1,7 @@
+#mode=strict define function main() -> None: {
+   let s : set[int] = set(3, 1, 2, 3, 1)
+   println(s, length(s))
+   let mixed : set[int | str | tuple[int, int] | float] = {1, "a", (1, 2), 2.5}
+   println(length(mixed))
+   for x in {7, 8, 9} do: { println(x) }
+}

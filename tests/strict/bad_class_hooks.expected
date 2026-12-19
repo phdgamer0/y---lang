@@ -37,6 +37,10 @@ error[S0028 overload-resolution]: no signature of 'list' takes (Money)
    |            ^^^^
    = help: the signatures are:
   .list(iter[T]) -> list[T]
+  .list(int) -> list[int]
+  .list(float) -> list[float]
+  .list(bool) -> list[bool]
+  .list(T, T, *T) -> list[T]
 
 error[S0028 overload-resolution]: no signature of 'length' takes (Plain)
   --> bad_class_hooks.Y:21:12

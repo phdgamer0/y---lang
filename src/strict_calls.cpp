@@ -491,6 +491,10 @@ TypeP StrictTc::call(CallExpr *c, TypeP expected) {
 	// built-in functions
 	if (name == "list" || name == "dict" || name == "set" || name == "tuple" || name == "vector") {
 		if (c->args.empty()) {
+			if (name == "tuple") { // tuple() is the empty tuple: no element, so nothing to infer
+				c->res = newRes(Resolved::Builtin, name, "", nullptr, 0, "tuple() -> tuple[]");
+				return tTuple({});
+			}
 			if (expected && ((name == "list" && expected->k == TK::List) || (name == "dict" && expected->k == TK::Dict) || (name == "set" && expected->k == TK::Set) || (name == "vector" && expected->k == TK::Vector))) {
 				c->res = newRes(Resolved::Builtin, name, "", nullptr, 0, name + "() -> " + expected->str());
 				return expected;
@@ -587,6 +591,16 @@ TypeP StrictTc::sigCall(const std::string &scope, const std::string &name, const
 				}
 			if (hint && hint->k == TK::List && hint->args[0]->k == TK::Any)
 				hint = nullptr;
+		}
+		if (!hint && scope.empty() && (name == "println" || name == "print" || name == "string" || name == "repr" || name == "typeof")) {
+			// an empty `[]`, `{}`, `{,}`, `list()`, `set()`, `dict()` handed to print: nothing is ever stored in it, so its element type is `None` (prints as the empty collection)
+			std::string cn = a->type == ExprType::CALL && static_cast<CallExpr *>(a)->args.empty() && !static_cast<CallExpr *>(a)->callee ? static_cast<CallExpr *>(a)->name : "";
+			if ((a->type == ExprType::LIST && static_cast<ListExpr *>(a)->elements.empty()) || cn == "list")
+				hint = tList(tNone());
+			else if ((a->type == ExprType::SET && static_cast<SetExpr *>(a)->elements.empty()) || cn == "set")
+				hint = tSet(tNone());
+			else if ((a->type == ExprType::DICT && static_cast<DictExpr *>(a)->items.empty()) || cn == "dict")
+				hint = tDict(tNone(), tNone());
 		}
 		if (a->type == ExprType::NUMBER && recv && recv->k == TK::Fixed) // `a.wrapping_add(10)`: a literal next to a fixed-width receiver takes its kind
 			hint = recv;

@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   println(list(), tuple(), set(), dict())
+   println([], {}, {,}, (,))
+   println(list(7), list(1, 2, 3), set(1, 1, 2), tuple(1, 2), list(2.5))
+   println(typeof([]), string({}))
+}
