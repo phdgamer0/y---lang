@@ -24,6 +24,11 @@ done
 case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) echo "SKIP native builds on Windows: scripts/transpile_check.py builds with g++ (gch, nm), not cl.exe; the strict-native report above ran, the msvc-native CI job compiles emitted C++ with cl"; rm -f "$log"; exit 0 ;; esac
 python3 "$here/../../../scripts/transpile_check.py" --ymm "$ymm" $flag "$here" > "$log" 2>&1
 status=$?
+if grep -q "No space left on device" "$log"; then # not a test failure: the scratch disk (the temp dir, a RAM disk here) filled up while the programs ran
+	echo "INFRASTRUCTURE ERROR: scratch disk full: ${YMM_CHECK_RUN:-${TMPDIR:-/tmp}} (free space, or set YMM_CHECK_RUN / YMM_CHECK_TMP / TMPDIR to a bigger disk, and run again)"
+	df -h "${YMM_CHECK_RUN:-${TMPDIR:-/tmp}}" 2>/dev/null | tail -1
+	rm -f "$log"; exit 2
+fi
 grep -E "^NOT PASSING" "$log" | head -20
 [ $status = 0 ] && echo "native backend tests: all programs pass" || tail -15 "$log"
 rm -f "$log"
