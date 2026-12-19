@@ -646,7 +646,11 @@ TypeP StrictTc::index(IndexExpr *e) {
 			if (x) {
 				TypeP t = strictEnumUnder(expr(x));
 				if (t->k != TK::Invalid && t->k != TK::Int)
-					err("bad-subscript", "a slice bound must be an int, found " + t->str(), x->line, x->col, "", t->str());
+				{
+					Diagnostic &d = err("bad-subscript", "a slice bound must be an int, found " + t->str(), x->line, x->col, "", t->str());
+					if (t->k == TK::BigInt)
+						d.helps.push_back("a bigint never becomes an int by itself, even when its value is small: write `int(x)` (a value that does not fit 64 bits stays a bigint, and storing it in an int raises TypeError at run time)");
+				}
 			}
 		e->index->sty = tSlice();
 		if (base->k == TK::Invalid)
@@ -692,7 +696,11 @@ TypeP StrictTc::index(IndexExpr *e) {
 	case TK::Str:
 	case TK::Tuple: {
 		if (idx->k != TK::Invalid && strictEnumUnder(idx)->k != TK::Int && idx->k != TK::Bool)
-			err("bad-subscript", "an index must be an int, found " + idx->str(), e->index->line, e->index->col, "", idx->str());
+		{
+			Diagnostic &d = err("bad-subscript", "an index must be an int, found " + idx->str(), e->index->line, e->index->col, "", idx->str());
+			if (idx->k == TK::BigInt)
+				d.helps.push_back("a bigint never becomes an int by itself, even when its value is small: write `int(x)` (a value that does not fit 64 bits stays a bigint, and storing it in an int raises TypeError at run time)");
+		}
 		if (base->k == TK::Str)
 			return tStr();
 		if (base->k == TK::Bytes)

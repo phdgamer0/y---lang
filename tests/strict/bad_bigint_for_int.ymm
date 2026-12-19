@@ -1,0 +1,15 @@
+#mode=strict
+~ a bigint is never an int by itself, even when it is small: the error says to write int(x)
+define function take(const n: int) -> int: { return n }
+define function maybe(const n: int | None) -> int: { return 0 }
+
+define function main() -> None: {
+   let const big: bigint = 2 ** 70 - 2 ** 70 + 3
+   let const digits: str = "0123456789"
+   println(digits[big])
+   println(digits[big:5])
+   println(take(big))
+   println(maybe(big))
+   let const n: int = big
+   println(digits[int(big)], take(int(big)), n)
+}

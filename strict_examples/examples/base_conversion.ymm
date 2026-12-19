@@ -1,0 +1,60 @@
+#mode=strict `
+  Converting numbers between bases.
+  Shows: the repeated-division algorithm written by hand (to any base 2..36),
+  parsing text in a base by hand with a digit table, the built-in helpers
+  (to_binary, to_hex, to_base, to_int(base), Math.ConvertToBase), and checking
+  that the hand-written code and the built-ins agree on many values.
+`
+
+import Math
+
+let const DIGITS : str = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+~ Repeated division: the remainders are the digits, last one first.
+define function to_base(const n: bigint, const base: int) -> str: {
+   if n > -1 and n < 1: { return "0" }
+   let const negative : bool = n < 0
+   let rest : bigint = abs(n)
+   let out : str = ""
+   while rest > 0 do: {
+      out = DIGITS[int(rest % base)] + out
+      rest = rest // base
+   }
+   return "-" + out if negative else out
+}
+
+~ The reverse: result = result * base + digit, left to right.
+define function from_base(const text: str, const base: int) -> bigint: {
+   let result : bigint = 0
+   for const ch in ($text).upper() do: {
+      let const d : int = DIGITS.index(ch)
+      if d >= base: { throw ValueError, f"'{ch}' is not a base-{base} digit" }
+      result = result * base + d
+   }
+   return result
+}
+
+define function main() -> None: {
+   let const n : int = 2024
+   for base in [2, 8, 10, 16, 36] do: { println(f"{n} in base {base:>2} = {to_base(n, base)}") }
+   println(from_base("7E8", 16), from_base("11111101000", 2), from_base("1K8", 36))
+
+   ~ The built-in equivalents on a variable.
+   println(n.to_binary(), n.to_octal(), n.to_hex(), n.to_base(36), "ff".to_int(16), Math.ConvertToBase("2024", 10, 2))
+
+   ~ The hand-written version also works on BigInt (the built-in methods need 64 bits).
+   let big : bigint = 2 ** 80
+   println(to_base(big, 16), from_base(to_base(big, 16), 16) === big)
+
+   ~ Round trip and agreement with the built-ins over many numbers.
+   let ok : bool = true
+   for const k in 0...300 do: {
+      let value : int = k * 7919
+      let const back : bigint = from_base(to_base(value, 7), 7)
+      if back < value or back > value: { ok = false }
+      if to_base(value, 16) !== value.to_hex(): { ok = false }
+   }
+   println("300 round trips ok:", ok)
+
+   try: { from_base("12", 2) } catch ValueError as e do: { println("error:", e.message) }
+}

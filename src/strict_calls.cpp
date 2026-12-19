@@ -221,6 +221,8 @@ static TypeP userCallArgs(StrictTc &ck, Expr *node, std::vector<Expr *> &args, s
 			bool arity = problems[0].find(" but ") == std::string::npos;
 			Diagnostic &d = ck.err(arity ? "bad-call" : "type-mismatch", "cannot call " + shown + ": " + problems[0], node->line, node->col, "", "");
 			d.helps.push_back("the definition is " + ck.describeFn(*cands[0]));
+			if (problems[0].find(" is bigint but ") != std::string::npos && problems[0].find("is int") != std::string::npos)
+				d.helps.push_back("a bigint never becomes an int by itself, even when its value is small: write `int(x)` (a value that does not fit 64 bits stays a bigint, and storing it in an int raises TypeError at run time)");
 		} else {
 			std::string argl;
 			for (size_t i = 0; i < types.size(); i++)
