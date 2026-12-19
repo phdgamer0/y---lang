@@ -2232,3 +2232,10 @@ Branch `strict/generics1` from `feature-transpiler`; user text `docs/generics.md
 - Measured (microbenchmark, loaded box): `std::shared_ptr` copy+destroy 4.8 ns equals the atomic policy; the single-thread policy native strict uses is 2.3-2.7 ns. On glibc 2.44 the VM's counts are atomic from the start, which contradicts the premise of design section 12.2 (VM counts atomic only once threaded); to be verified on the VM binary.
 - Found: `thread_local` recursion guards in the VM (`vm.cpp:339`, `vm_ops.cpp:20-22,282,321`, `objects.cpp`) are wrong for suspended tasks even at one worker; they move into the task context. Strict cannot prove a function value sendable from its type.
 - 14 owner questions (order of delivery, cut of version 1, preemption, `println`, locks, function values, VM multi-worker, C++17, hooked objects, detached tasks, stack size, platforms, copy notes, first slice). Nothing started.
+
+## Typed arguments (D156)
+
+- Measured first (`docs/perf-typed-args.md`): the Perf 1 suspicion was right. `enforceType` re-validates the whole collection on each call, in two passes (fit, then attach `elemSpec` element by element); typed `list[int]` with 1000 elements was 3.4x an untyped call for an `xs[i]` body and +55% for a summing body; `dict[str,int]` 3.9x; `list[list[int]]` 9x. `perf`: 72% of the time in the check.
+- Decision: no validated-flag cache. The rule needs a provably complete invalidation, and there is none: about 130 direct writes to the public `elements` / `items` containers, inner mutation cannot reach an outer cache, and the argument is copied per call.
+- Done: a cache-free fast path (`allFit` in `fitAlt`, attach pass skipped in `attachSpec` for plain scalar element / key / value specs). 1000-element `list[int]` typed call 0.055 -> 0.020 s (untyped 0.017); summing body 0.119 -> 0.082 (untyped 0.078); `list[list[int]]` 1000: 0.067 -> 0.023; dict[str,int] 1000: 0.194 -> 0.073. Other element types unchanged.
+- Test: `tests/typed_args_flat` (every mutation path, wrong element still caught). Left: the per-call shallow copy of a typed list argument (about 55% of the remaining cost) needs an owner ruling.
