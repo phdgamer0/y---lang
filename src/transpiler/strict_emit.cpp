@@ -9,7 +9,9 @@
 #include "strict_range.hpp" // value ranges: which checks a function can drop
 #include "ylang/errors.hpp" // findErrorType: the built-in error hierarchy
 #include "ylang/objects.hpp" // Value and EvaluateConstBinary: literal-only operations are folded by the VM compiler, which rounds signed zeros differently from run-time arithmetic
+#include <algorithm>
 #include <array>
+#include <cctype>
 #include <cmath>
 #include <cstring>
 #include <deque>
@@ -12104,6 +12106,77 @@ static std::string lowerStmtExprs(const std::string &s) {
 	return out;
 }
 
+bool gPrettyCpp = false; // --emit-cpp: readable output (Perf 1): readable variable names, `ys::i64`, indentation by brace depth
+
+// Perf 1, item 5. The emitted text is rewritten for a reader only when --emit-cpp is asked for; `-t` compiles the unchanged text.
+//  1. `v_count` becomes `count_` when no other name of the file is `count_` (a user variable never clashes with the emitter's `_t12`, `f_main_0`, `ys`, `std`)
+//  2. `long long` becomes `ys::i64` (the same type: std::int64_t is `long` on LP64 Linux, a different type from the `long long` the runtime's overloads use)
+//  3. every line is indented by its brace depth (the lowered lambdas arrive with the indentation of the statement that held them)
+static std::string prettyCpp(const std::string &s) {
+	auto idStart = [](char c) { return isalpha((unsigned char)c) || c == '_'; };
+	auto idChar = [](char c) { return isalnum((unsigned char)c) || c == '_'; };
+	// identifier tokens outside literals and comments; onId(a, b) gets the span of each
+	auto scan = [&](const std::function<void(size_t, size_t)> &onId) {
+		for (size_t i = 0; i < s.size();) {
+			char c = s[i];
+			if (c == '"' || c == '\'') { i = skipLit(s, i); continue; }
+			if (c == '/' && i + 1 < s.size() && s[i + 1] == '/') { size_t e = s.find('\n', i); i = e == std::string::npos ? s.size() : e; continue; }
+			if (isdigit((unsigned char)c)) { while (i < s.size() && (idChar(s[i]) || s[i] == '.')) i++; continue; } // a number (`0x1p+0`, `1LL`): one token, never a name
+			if (idStart(c)) { size_t e = i; while (e < s.size() && idChar(s[e])) e++; onId(i, e); i = e; continue; }
+			i++;
+		}
+	};
+	std::set<std::string> all;
+	scan([&](size_t a, size_t b) { all.insert(s.substr(a, b - a)); });
+	std::map<std::string, std::string> ren;
+	for (const std::string &t : all)
+		if (t.size() > 2 && t.compare(0, 2, "v_") == 0 && !all.count(t.substr(2) + "_")) ren[t] = t.substr(2) + "_";
+	std::string out;
+	out.reserve(s.size());
+	size_t last = 0;
+	scan([&](size_t a, size_t b) {
+		std::string t = s.substr(a, b - a), rep;
+		auto it = ren.find(t);
+		size_t end = b;
+		if (it != ren.end()) rep = it->second;
+		else if (t == "long" && s.compare(b, 5, " long") == 0 && !(b + 5 < s.size() && idChar(s[b + 5])) && !(a >= 9 && s.compare(a - 9, 9, "unsigned ") == 0)) { rep = "ys::i64"; end = b + 5; }
+		if (rep.empty()) return;
+		out.append(s, last, a - last);
+		out += rep;
+		last = end;
+	});
+	out.append(s, last, std::string::npos);
+	// indentation by brace depth
+	std::string res;
+	res.reserve(out.size() + out.size() / 8);
+	int depth = 0;
+	for (size_t i = 0; i < out.size();) {
+		size_t e = out.find('\n', i);
+		if (e == std::string::npos) e = out.size();
+		std::string body = out.substr(i, e - i);
+		i = e + 1;
+		size_t f = body.find_first_not_of(" \t");
+		if (f == std::string::npos) { res += "\n"; continue; }
+		body.erase(0, f);
+		int d = 0, lead = 0;
+		bool seenOther = false;
+		for (size_t k = 0; k < body.size(); k++) {
+			char c = body[k];
+			if (c == '"' || c == '\'') { k = skipLit(body, k) - 1; seenOther = true; continue; }
+			if (c == '/' && k + 1 < body.size() && body[k + 1] == '/') break;
+			if (c == '{') { d++; seenOther = true; }
+			else if (c == '}') { d--; if (!seenOther) lead++; }
+			else if (c != ' ') seenOther = true;
+		}
+		int ind = body[0] == '#' ? 0 : std::max(0, depth - lead);
+		res.append((size_t)ind * 4, ' ');
+		res += body;
+		res += "\n";
+		depth = std::max(0, depth + d);
+	}
+	return res;
+}
+
 bool strictEmitCpp(const std::vector<Stmt *> &program, const std::string &scriptName, std::string &cpp, std::string &why) {
 	Emitter em;
 	try {
@@ -12113,6 +12186,7 @@ bool strictEmitCpp(const std::vector<Stmt *> &program, const std::string &script
 			for (char c : cpp) { if (c == '\001') g += "({"; else g += c; }
 			cpp = g;
 		} else cpp = lowerStmtExprs(cpp);
+		if (gPrettyCpp) cpp = prettyCpp(cpp);
 		return true;
 	} catch (const Unsup &u) {
 		why = u.what + " at " + std::to_string(u.line) + ":" + std::to_string(u.col);
