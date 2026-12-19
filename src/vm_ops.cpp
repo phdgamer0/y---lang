@@ -17,29 +17,27 @@ void VM::markObject(HeapObject *obj) {
 		if (!obj || obj->gc_marked)
 			return;
 		// a very long chain of objects would recurse until the C stack is gone: past a depth, objects wait in a list
-		TaskCtx &ctx = taskCtx();
-		int &depth = ctx.markDepth;
-		bool &draining = ctx.markDraining;
-		auto &pending = ctx.markPending;
+		int &depth = g_hot.markDepth;
+		auto &pending = taskCtx().markPending;
 		if (depth >= 500) {
 			pending.push_back(obj);
 			return;
 		}
 		struct Scope {
-			TaskCtx &c;
 			VM *vm;
 			~Scope() {
-				if (--c.markDepth == 0 && !c.markDraining) {
-					c.markDraining = true;
-					while (!c.markPending.empty()) {
-						HeapObject *o = c.markPending.back();
-						c.markPending.pop_back();
+				if (--g_hot.markDepth == 0 && !g_hot.markDraining) {
+					g_hot.markDraining = true;
+					auto &pend = taskCtx().markPending;
+					while (!pend.empty()) {
+						HeapObject *o = pend.back();
+						pend.pop_back();
 						vm->markObject(o);
 					}
-					c.markDraining = false;
+					g_hot.markDraining = false;
 				}
 			}
-		} scope{ctx, this};
+		} scope{this};
 		depth++;
 		obj->gc_marked = true;
 		switch (obj->type) {
@@ -162,7 +160,7 @@ void VM::markObject(HeapObject *obj) {
 	}
 
 void VM::gcMarkRoots() {
-		HeapObject *curr = taskCtx().gcHead;
+		HeapObject *curr = g_hot.gcHead;
 		while (curr) {
 			curr->gc_marked = false;
 			curr = curr->gc_next;
@@ -208,7 +206,7 @@ void runDestructor(const Value &self) {
 	if (taskCtx().activeVMs.empty())
 		return;
 	VM *vm = taskCtx().activeVMs.front();
-	taskCtx().destructorDepth++;
+	g_hot.destructorDepth++;
 	try {
 		tryCastDunder(self, "__destruct__", 0, 0, vm->globals, vm->methodResolver, vm->importResolver);
 	} catch (LangError &e) {
@@ -217,7 +215,7 @@ void runDestructor(const Value &self) {
 			w.file = e.file;
 			if (warningCaught(w)) { // a `catch Warning` is waiting: the VM raises it at its next safe point (a destructor cannot throw from here)
 				if (!taskCtx().pendingDestructorWarning)
-					taskCtx().pendingDestructorWarning = std::make_unique<LangError>(w), taskCtx().pendingWarning = true;
+					taskCtx().pendingDestructorWarning = std::make_unique<LangError>(w), g_hot.pendingWarning = true;
 			} else {
 				std::cout.flush();
 				renderDiagnostic(std::cerr, toDiagnostic(w, true), diagSourceText, diagSourceName);
@@ -226,7 +224,7 @@ void runDestructor(const Value &self) {
 		}
 	} catch (...) {
 	}
-	taskCtx().destructorDepth--;
+	g_hot.destructorDepth--;
 }
 Value instanceValue(const std::shared_ptr<InstanceObject> &sp) {
 	Value v;
@@ -260,7 +258,7 @@ void VM::raisePendingWarning() {
 		return;
 	LangError w = *taskCtx().pendingDestructorWarning;
 	taskCtx().pendingDestructorWarning.reset();
-	taskCtx().pendingWarning = false;
+	g_hot.pendingWarning = false;
 	throw w;
 }
 
@@ -279,9 +277,8 @@ InstanceObject::~InstanceObject() {
 	}
 	// a long chain of objects (linked list) would free recursively and overflow the C stack: past a depth the fields
 	// are queued and freed by the outermost destructor instead
-	TaskCtx &ctx = taskCtx();
-	int &depth = ctx.destroyDepth;
-	auto &backlog = ctx.destroyBacklog;
+	int &depth = g_hot.destroyDepth;
+	auto &backlog = taskCtx().destroyBacklog;
 	if (depth >= 200) {
 		backlog.push_back(std::move(fields));
 		return;
@@ -402,10 +399,10 @@ void VM::deleteInstance(const Value &v) {
 		runDestructor(v);
 	inst->deleted = true;
 	// the caller's copy is one reference; any more are other variables/elements/fields: find them and make them NoType
-	if (v.ref.use_count() > 1 && taskCtx().destructorDepth == 0) {
-		taskCtx().gcKillTarget = inst;
+	if (v.ref.use_count() > 1 && g_hot.destructorDepth == 0) {
+		g_hot.gcKillTarget = inst;
 		gcMarkRoots();
-		taskCtx().gcKillTarget = nullptr;
+		g_hot.gcKillTarget = nullptr;
 	}
 }
 
@@ -413,13 +410,13 @@ void VM::deleteInstance(const Value &v) {
 // that keeps a large structure alive spend most of its time marking it again and again (quadratic in the heap size).
 // The next collection now waits for as many allocations as there were live objects, at least 50000: the marking work
 // stays in proportion to the allocation work. Small heaps behave exactly as before. The callers still test
-// `taskCtx().gcAllocCount > 50000`; the counter is set below zero here to make the wait longer.
+// `g_hot.gcAllocCount > 50000`; the counter is set below zero here to make the wait longer.
 void VM::gc_collect() {
 		gcMarkRoots();
 		// objects about to be freed as unreachable garbage: every destructor runs first, while all of them are still whole
 		// (a destructor may reach a sibling in the same cycle); then whatever they made reachable again is marked and kept
 		std::vector<Value> doomed;
-		for (HeapObject *c = taskCtx().gcHead; c; c = c->gc_next)
+		for (HeapObject *c = g_hot.gcHead; c; c = c->gc_next)
 			if (!c->gc_marked && c->type == ValueType::INSTANCE) {
 				auto *inst = static_cast<InstanceObject *>(c);
 				if (inst->needsDestruct && !inst->destructed)
@@ -427,24 +424,24 @@ void VM::gc_collect() {
 						doomed.push_back(instanceValue(sp));
 			}
 		if (!doomed.empty()) {
-			for (size_t i = doomed.size(); i-- > 0;) // taskCtx().gcHead is the newest object: run oldest first
+			for (size_t i = doomed.size(); i-- > 0;) // g_hot.gcHead is the newest object: run oldest first
 				if (!static_cast<InstanceObject *>(doomed[i].ref.get())->destructed)
 					runDestructor(doomed[i]);
 			doomed.clear();
 			gcMarkRoots();
 		}
-		taskCtx().gcCursor = taskCtx().gcHead;
+		g_hot.gcCursor = g_hot.gcHead;
 		int live = 0;
-		while (taskCtx().gcCursor) {
-			HeapObject *c = taskCtx().gcCursor;
+		while (g_hot.gcCursor) {
+			HeapObject *c = g_hot.gcCursor;
 			if (!c->gc_marked)
 				c->breakCycles();
 			else if (live < 1000000000)
 				live++;
-			if (taskCtx().gcCursor == c)
-				taskCtx().gcCursor = c->gc_next;
+			if (g_hot.gcCursor == c)
+				g_hot.gcCursor = c->gc_next;
 		}
-		taskCtx().gcAllocCount = 50000 - std::max(50000, live); // 0 for a small heap
+		g_hot.gcAllocCount = 50000 - std::max(50000, live); // 0 for a small heap
 	}
 
 // y-- spelling of a type, for error messages
@@ -1339,9 +1336,9 @@ void printWarning(const LangError &w0) {
 	if (warningCaught(w0))
 		throw w0;
 	LangError w = w0;
-	if (w.line == 0 && taskCtx().warnLine > 0) { // a warning raised below the VM loop: the position of the operation that ran
-		w.line = taskCtx().warnLine;
-		w.col = taskCtx().warnCol;
+	if (w.line == 0 && g_hot.warnLine > 0) { // a warning raised below the VM loop: the position of the operation that ran
+		w.line = g_hot.warnLine;
+		w.col = g_hot.warnCol;
 	}
 	// ruling 13 (2026-12-14): every run-time warning goes through the diagnostic renderer on stderr, like `throw Warning`
 	std::cout.flush();
@@ -1456,10 +1453,10 @@ Value floorToInt(double q) {
 
 Value EvaluateConstBinaryAt(int line, int col, TokenType op, const Value &a, const Value &b) {
 	struct Reset { // the position is only good while this operation runs
-		~Reset() { taskCtx().warnLine = taskCtx().warnCol = 0; }
+		~Reset() { g_hot.warnLine = g_hot.warnCol = 0; }
 	} reset;
-	taskCtx().warnLine = line;
-	taskCtx().warnCol = col;
+	g_hot.warnLine = line;
+	g_hot.warnCol = col;
 	return EvaluateConstBinary(op, a, b);
 }
 Value EvaluateConstBinary(TokenType op, const Value &a0, const Value &b0) {

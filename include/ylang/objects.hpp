@@ -152,47 +152,56 @@ struct Value {
 };
 // Everything the interpreter keeps between calls that belongs to ONE running task: the cycle-collector list, the recursion
 // guards of every deep walk (print, compare, hash, copy, free, mark), the destructor state, the warning position, the random
-// generator. It used to be spread over `static thread_local` locals and globals; one object makes it possible to give every
-// task its own (concurrency proposal, phase 1). Today there is one context (the main task) and `g_taskCtx` always points at it:
-// a later scheduler switches the pointer when it switches tasks. Not part of it: caches owned by code objects (Chunk, shared
+// generator. TaskHot (below) is the part read on hot paths; TaskCtx the containers. It used to be spread over `static thread_local` locals
+// and globals; one object makes it possible to give every task its own (concurrency proposal, phase 1). Today there is one context (the main task) and `g_taskCtx` always
+// points at it: a later scheduler switches the pointer (and the hot state) when it switches tasks. Not part of it: caches owned by code objects (Chunk, shared
 // by every task by design), the class epoch and env shape counters (process-wide invalidation stamps), configuration set once
 // at start (g_maxCallDepth, g_scriptArgs, g_cloneDunders, g_shareInstances, g_fixedRelease) and the destructor registry.
 struct VM;
-struct TaskCtx {
+// The part of a task's state that the interpreter reads on its hot paths (every allocation, call, loop turn): plain
+// integers and pointers, constant-initialised, so it needs no indirection and no "is it built yet" test. `g_hot` always holds
+// the state of the task that is RUNNING; a scheduler saves it into the old task's TaskCtx::saved and loads the new task's
+// when it switches (TaskCtx::suspend / resume). With one task, `g_hot` is that task's state for the whole run.
+struct TaskHot {
 	// cycle collector: every HeapObject is linked here when it is made
 	HeapObject *gcHead = nullptr;
 	int gcAllocCount = 0;
 	int gcDeleteCount = 0;
 	HeapObject *gcCursor = nullptr; // sweep position; ~HeapObject advances it so deleting the current node is safe
 	HeapObject *gcKillTarget = nullptr; // set only while `delete` sweeps the program for references to the deleted object
-	std::vector<VM *> activeVMs; // the VMs running on this task, outermost first (nested ones run dunders and native callbacks)
-	// recursion guards (each pairs a depth or an "active" set with a limit that raises RecursionError or cuts the walk)
+	// recursion guards (each pairs a depth with a limit that raises RecursionError or cuts the walk)
 	int runDepth = 0; // VM::run() nested through natives and dunders
 	int nestDepth = 0; // NestGuard: print, string, copy, compare, sum over nested containers
 	int eqDepth = 0; // Value::strictEquals
-	std::set<std::pair<const void *, const void *>> eqActive; // container pairs being compared (a list holding itself)
 	int hashDepth = 0, hashInstDepth = 0; // hashing of containers and of objects met inside objects
 	int instTextDepth = 0; // __display__ calling itself
-	std::unordered_set<const HeapObject *> replActive; // REPL echo of a container holding itself
-	std::unordered_set<const HeapObject *> toStringActive; // valueToString of a container holding itself
-	int freeDepth = 0; // freeDeep: container chains freed past a depth are parked here
-	std::vector<std::shared_ptr<void>> freeBacklog;
+	int freeDepth = 0; // freeDeep: container chains freed past a depth are parked in TaskCtx::freeBacklog
 	int markDepth = 0; // VM::markObject
 	bool markDraining = false;
-	std::vector<HeapObject *> markPending;
-	int destroyDepth = 0; // instance fields freed past a depth are parked here
-	std::vector<std::unordered_map<std::string, Value>> destroyBacklog;
-	std::vector<const HeapObject *> copying; // objects whose __copy__ is running (binding the receiver is not a new copy)
-	// destructors
+	int destroyDepth = 0; // instance fields freed past a depth are parked in TaskCtx::destroyBacklog
 	int destructorDepth = 0; // > 0 while a __destruct__ runs: no sweeping of the VM stacks from inside (they may be mid-resize)
-	std::unique_ptr<LangError> pendingDestructorWarning; // a destructor's error that a `catch Warning` will take
-	bool pendingWarning = false; // set with the line above: VM::raisePendingWarning() throws it
-	// where the VM is, for a warning raised below it with no position of its own (printWarning)
-	int warnLine = 0, warnCol = 0;
-	Value tomb; // what a dead reference reads and writes
+	bool pendingWarning = false; // a destructor failed under a `catch Warning`: VM::raisePendingWarning() throws it
+	int warnLine = 0, warnCol = 0; // where the VM is, for a warning raised below it with no position of its own (printWarning)
 	// preemption budget (phase 1 measurement only: counted at loop back-edges when built with -DYLANG_BACKEDGE_BUDGET, never read otherwise)
 	int backedgeBudget = 10000;
 	long backedgeExpiries = 0;
+};
+inline TaskHot g_hot;
+
+struct TaskCtx {
+	TaskHot saved; // the hot state while this task is not running
+	void suspend() { saved = g_hot; }
+	void resume() { g_hot = saved; }
+	std::vector<VM *> activeVMs; // the VMs running on this task, outermost first (nested ones run dunders and native callbacks)
+	std::set<std::pair<const void *, const void *>> eqActive; // container pairs being compared (a list holding itself)
+	std::unordered_set<const HeapObject *> replActive; // REPL echo of a container holding itself
+	std::unordered_set<const HeapObject *> toStringActive; // valueToString of a container holding itself
+	std::vector<std::shared_ptr<void>> freeBacklog;
+	std::vector<HeapObject *> markPending;
+	std::vector<std::unordered_map<std::string, Value>> destroyBacklog;
+	std::vector<const HeapObject *> copying; // objects whose __copy__ is running (binding the receiver is not a new copy)
+	std::unique_ptr<LangError> pendingDestructorWarning; // a destructor's error that a `catch Warning` will take
+	Value tomb; // what a dead reference reads and writes
 	// Random: one generator per task, seeded from std::random_device on first use
 	std::mt19937 &rng() {
 		if (!rngReady) {
@@ -227,13 +236,12 @@ struct HeapObject {
 	HeapObject *gc_prev = nullptr;
 
 	void gcLink() {
-		TaskCtx &c = taskCtx();
-		if (c.gcHead) {
-			c.gcHead->gc_prev = this;
-			this->gc_next = c.gcHead;
+		if (g_hot.gcHead) {
+			g_hot.gcHead->gc_prev = this;
+			this->gc_next = g_hot.gcHead;
 		}
-		c.gcHead = this;
-		c.gcAllocCount++;
+		g_hot.gcHead = this;
+		g_hot.gcAllocCount++;
 	}
 
 	HeapObject(ValueType t, bool locked = false) : type(t), typeLocked(locked) {
@@ -267,24 +275,22 @@ struct HeapObject {
 	}
 
 	virtual ~HeapObject() {
-		TaskCtx &c = taskCtx();
-		if (c.gcCursor == this)
-			c.gcCursor = gc_next;
+		if (g_hot.gcCursor == this)
+			g_hot.gcCursor = gc_next;
 		if (gc_prev)
 			gc_prev->gc_next = gc_next;
 		if (gc_next)
 			gc_next->gc_prev = gc_prev;
-		if (c.gcHead == this)
-			c.gcHead = gc_next;
-		c.gcDeleteCount++;
+		if (g_hot.gcHead == this)
+			g_hot.gcHead = gc_next;
+		g_hot.gcDeleteCount++;
 	}
 	virtual void breakCycles() {}
 };
 // a container chain far deeper than the C stack frees recursively: past a depth the elements are parked and freed by the outermost destructor instead
 template <class C> void freeDeep(C &c) {
-	TaskCtx &ctx = taskCtx();
-	int &depth = ctx.freeDepth;
-	auto &backlog = ctx.freeBacklog;
+	int &depth = g_hot.freeDepth;
+	auto &backlog = taskCtx().freeBacklog;
 	if (depth >= 200) {
 		backlog.push_back(std::make_shared<C>(std::move(c)));
 		return;
@@ -1414,7 +1420,7 @@ std::string valueToString(const Value &v, int line = 0, int col = 0);
 // every recursive walk over nested containers (print, string, copy, compare, sum) holds one of these: past MAX_NEST_DEPTH levels it raises RecursionError instead of overflowing the C stack
 constexpr int MAX_NEST_DEPTH = 1000;
 struct NestGuard {
-	static int &depth() { return taskCtx().nestDepth; }
+	static int &depth() { return g_hot.nestDepth; }
 	NestGuard() {
 		if (++depth() > MAX_NEST_DEPTH) {
 			--depth();

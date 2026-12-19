@@ -1371,3 +1371,12 @@ Owner-approved generics version 1 (D153), branch `strict/generics1` from `featur
 - Not done: a "validated" flag/version cache. There is no mutation choke point (about 130 direct writes to the public `elements` / `items` containers), inner-collection mutation cannot reach the outer cache, and the argument is a fresh copy per call.
 - Done instead: single-pass validation for collections of one plain scalar element type (and plain dict sides), no cached state. 1000-element `list[int]`: 0.055 -> 0.020 s per 3000 calls (untyped 0.017). Test `tests/typed_args_flat`.
 - Open: a typed list argument is still shallow-copied on each call (about 55% of what is left); untyped read-only parameters are not. A ruling on that copy is the next lever.
+
+## Concurrency phases 0-1
+
+- Owner GO 2026-12-20 for phases 0 and 1 of `docs/concurrency-proposal.md`; the 14 answers are recorded there (section 8; Q5 changed the plan: `Mutex[T]` and `Atomic[T]` are in 1.0). Results: section 9.
+- Phase 0: `tests/concurrency/` has 35 spec programs with `.expected` files, pending until phase 2 (the runner `tests/concurrency/run.sh` reports them as PENDING, never failing), plus `state_guards` which runs today. Wired into `scripts/checks_for_change.sh` and `portability.yml`. The `TransferError`/`DeadlockError`/`TaskFailedError` texts the design does not spell out, the seed of `deterministic_lost_update` and the interleaving in `deterministic_same_seed` are provisional.
+- Phase 1: the hidden VM state (collector list, recursion guards, destructor and warning state, random generator, `activeVMs`) is in `TaskHot` (`g_hot`, constant-initialised, no indirection) and `TaskCtx` (containers, `taskCtx()`); no behaviour change, instruction counts identical on 11 of the 17 VM benchmarks, within 0.25% on 5. ABI is now 2: libraries built before must be rebuilt.
+- Found: the VM's `shared_ptr` counts are non-atomic only while the process is single-threaded (`__libc_single_threaded`); with any thread they cost 15-42% on object-heavy benchmarks. Section 2.7's claim that the VM already pays for atomic counts was wrong. A multi-worker VM is therefore expensive; I/O and timers must not use a helper thread in the VM.
+- Found: the loop back-edge budget counter (`-DYLANG_BACKEDGE_BUDGET`, off by default) costs +1.5-3.6% instructions, about +1% cycles, on the tightest loops.
+- Left (phase 2): code-object caches, class epoch / env shape stamps, destructor registry, native `strict_rt` thread-locals, a tick on calls (loops only now).

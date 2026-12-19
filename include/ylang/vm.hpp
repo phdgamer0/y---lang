@@ -55,7 +55,7 @@ struct VM {
 	void markObject(HeapObject *obj);
 	void markChunk(Chunk *c); // the constants of a code chunk (folded containers must outlive every collection)
 	void markValue(Value &v, int depth = 0) {
-		if (taskCtx().gcKillTarget && v.ref.get() == taskCtx().gcKillTarget) { // `delete`: a surviving reference to the destroyed object
+		if (g_hot.gcKillTarget && v.ref.get() == g_hot.gcKillTarget) { // `delete`: a surviving reference to the destroyed object
 			v = Value::NoType();
 			return;
 		}

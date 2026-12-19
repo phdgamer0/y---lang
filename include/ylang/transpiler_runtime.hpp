@@ -1687,7 +1687,7 @@ inline void __y_release_env(Env *e, bool unwinding = false) {
     }
     if (!anyDtor || want.size() < 2) return;
     std::vector<std::vector<Var *> *> newestFirst;
-    for (HeapObject *h = taskCtx().gcHead; h && newestFirst.size() < want.size(); h = h->gc_next) {
+    for (HeapObject *h = g_hot.gcHead; h && newestFirst.size() < want.size(); h = h->gc_next) {
         auto it = want.find(h);
         if (it != want.end()) newestFirst.push_back(&it->second);
     }
@@ -2549,7 +2549,7 @@ inline int __y_gc_threshold = 50000;
 inline size_t __y_gc_seen = 0;
 inline std::vector<std::shared_ptr<InstanceObject>> __y_gc_garbage() {
     std::vector<std::shared_ptr<InstanceObject>> all;
-    for (HeapObject *c = taskCtx().gcHead; c; c = c->gc_next)
+    for (HeapObject *c = g_hot.gcHead; c; c = c->gc_next)
         if (c->type == ValueType::INSTANCE)
             if (auto sp = static_cast<InstanceObject *>(c)->weak_from_this().lock()) all.push_back(std::move(sp));
     __y_gc_seen = all.size();
@@ -2573,12 +2573,12 @@ inline std::vector<std::shared_ptr<InstanceObject>> __y_gc_garbage() {
             }
     }
     std::vector<std::shared_ptr<InstanceObject>> garbage;
-    for (size_t k = all.size(); k-- > 0;) // taskCtx().gcHead is the newest: oldest first
+    for (size_t k = all.size(); k-- > 0;) // g_hot.gcHead is the newest: oldest first
         if (!live.count(all[k].get())) garbage.push_back(std::move(all[k]));
     return garbage;
 }
 inline void __y_gc_cycles() {
-    taskCtx().gcAllocCount = 0;
+    g_hot.gcAllocCount = 0;
     auto garbage = __y_gc_garbage();
     if (garbage.empty()) return;
     bool ran = false;
@@ -2601,9 +2601,9 @@ inline void __y_gc_cycles() {
     parked.clear();
     __y_gc_threshold = (int)std::max<size_t>(50000, 2 * __y_gc_seen);
 }
-inline void __y_gc_poll() { if (__builtin_expect(taskCtx().gcAllocCount > __y_gc_threshold, 0) && __y_has_destructors) __y_gc_cycles(); }
+inline void __y_gc_poll() { if (__builtin_expect(g_hot.gcAllocCount > __y_gc_threshold, 0) && __y_has_destructors) __y_gc_cycles(); }
 inline Value __y_call_vm(const Value &callee, const std::vector<Value> &args, __YOp *site) {
-    if (__y_has_destructors && taskCtx().gcAllocCount > __y_gc_threshold) __y_gc_cycles();
+    if (__y_has_destructors && g_hot.gcAllocCount > __y_gc_threshold) __y_gc_cycles();
     static __YOp anywhere(OpCode::OP_CALL, 2);
     if (args.size() > 255) throw TooManyArgumentsError("Too many arguments", 0, 0);
     // a class with a transpiled constructor, an object with a transpiled __call__: the body runs here, not inside a nested VM run
@@ -2992,7 +2992,7 @@ inline void __y_define_class(const std::shared_ptr<Env> &env, const char *name, 
 // return, a delete); here those points call this
 // a Warning that nothing catches is shown and the program goes on (the run loop of the VM does the same with the throw)
 inline void __y_pending() {
-    if (!taskCtx().pendingWarning) return;
+    if (!g_hot.pendingWarning) return;
     try { transpiled_vm.raisePendingWarning(); }
     catch (LangError &e) {
         if (!isWarningError(e) || warningCaught(e)) throw;
@@ -3176,10 +3176,10 @@ inline void __y_delete(__YOp &del, const Value &ref) {
     while (target.type == ValueType::REFERENCE && target.get_ptr_safe()) target = *target.get_ptr_safe();
     del(ref);
     if (target.type == ValueType::INSTANCE && target.ref.use_count() > 1) {
-        taskCtx().gcKillTarget = target.ref.get();
+        g_hot.gcKillTarget = target.ref.get();
         transpiled_vm.markEnv(y_transpile_globals.get());
         for (Env *e : __y_live_envs) transpiled_vm.markEnv(e);
-        taskCtx().gcKillTarget = nullptr;
+        g_hot.gcKillTarget = nullptr;
     }
     __y_pending();
 }

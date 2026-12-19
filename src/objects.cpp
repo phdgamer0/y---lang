@@ -29,14 +29,14 @@ bool g_shareInstances = false;
 bool (*instanceCloneHook)(const Value &, Value &) = nullptr;
 static std::string instanceText(const Value &v) {
 	auto *inst = static_cast<InstanceObject *>(v.ref.get());
-	int &depth = taskCtx().instTextDepth;
+	int &depth = g_hot.instTextDepth;
 	std::string out;
 	if (instanceTextHook) {
 		if (depth > 100)
 			throw RecursionError("__display__ calls itself without end (the object is converted to text inside its own __display__)", 0, 0);
 		struct Guard {
-			Guard() { taskCtx().instTextDepth++; }
-			~Guard() { taskCtx().instTextDepth--; }
+			Guard() { g_hot.instTextDepth++; }
+			~Guard() { g_hot.instTextDepth--; }
 		} guard;
 		if (instanceTextHook(v, out))
 			return out;
@@ -962,7 +962,7 @@ struct EqGuard {
 
 bool Value::strictEquals(const Value &other) const {
 	// two different containers that contain themselves would recurse until the native stack is gone
-	int &eqDepth = taskCtx().eqDepth;
+	int &eqDepth = g_hot.eqDepth;
 	struct EqDepth {
 		bool on;
 		EqDepth(int &d, bool o) : on(o) {
@@ -976,7 +976,7 @@ bool Value::strictEquals(const Value &other) const {
 		}
 		~EqDepth() {
 			if (on)
-				taskCtx().eqDepth--;
+				g_hot.eqDepth--;
 		}
 	} eqGuard(eqDepth, type > ValueType::BOOL && type != ValueType::BIGINT && type != ValueType::FIXED);
 	if (type == ValueType::REFERENCE || other.type == ValueType::REFERENCE) { // compare targets; a dead reference is NoType
@@ -1142,10 +1142,10 @@ std::size_t ValueHash::operator()(const Value &v) const {
 	if (v.type == ValueType::STRING && v.ref)
 		return std::hash<string>{}(static_cast<StringObject *>(v.ref.get())->value) + 0x9e3779b9;
 	// containers hash their contents; past this depth (an object that holds itself) stop descending: equal values still hash alike
-	int &depth = taskCtx().hashDepth;
+	int &depth = g_hot.hashDepth;
 	struct DepthGuard {
-		DepthGuard() { ++taskCtx().hashDepth; }
-		~DepthGuard() { --taskCtx().hashDepth; }
+		DepthGuard() { ++g_hot.hashDepth; }
+		~DepthGuard() { --g_hot.hashDepth; }
 	} depthGuard;
 	if (depth > 32)
 		return 0;
@@ -1189,12 +1189,12 @@ std::size_t ValueHash::operator()(const Value &v) const {
 		hash_combine(std::hash<string>{}(inst->klass->name));
 		// an object met inside another object hashes by its class only: objects that point at each other (a grid of cells)
 		// would otherwise be walked along every path (exponential). Equal objects still hash alike.
-		int &instDepth = taskCtx().hashInstDepth;
+		int &instDepth = g_hot.hashInstDepth;
 		if (instDepth > 0)
 			break;
 		struct InstDepth {
-			InstDepth() { ++taskCtx().hashInstDepth; }
-			~InstDepth() { --taskCtx().hashInstDepth; }
+			InstDepth() { ++g_hot.hashInstDepth; }
+			~InstDepth() { --g_hot.hashInstDepth; }
 		} instGuard;
 		size_t fieldsXor = 0;
 		for (const auto &[key, val] : inst->fields) {

@@ -105,7 +105,7 @@ Tasks cannot outlive the scope that started them; the scope joins them; an error
   | `__shared_ptr<_S_atomic>` | 4.6-4.8 |
   | `__shared_ptr<_S_single>` (what native strict uses) | 2.3-2.7 |
 
-  The plain `shared_ptr` equals the atomic policy in a program with no threads and no `-pthread`: with glibc 2.34 and later libstdc++ always takes the atomic path. The design (12.2, "VM specifics") assumed the VM's counts turn atomic only when a second thread exists, and built a "10% gate" and a "single worker by default" decision on it. If that holds on the owner's toolchains, the VM already pays for atomic counts, a multi-worker VM adds nothing to count cost, and that gate loses its reason. Not verified on the VM binary itself and not on older glibc (the check is a one-hour task in phase 1: `perf stat` on a benchmark with and without `-DYS_ATOMIC_RC`-style policy forcing).
+  The plain `shared_ptr` equals the atomic policy in a program with no threads and no `-pthread`: with glibc 2.34 and later libstdc++ always takes the atomic path. The design (12.2, "VM specifics") assumed the VM's counts turn atomic only when a second thread exists, and built a "10% gate" and a "single worker by default" decision on it. If that holds on the owner's toolchains, the VM already pays for atomic counts, a multi-worker VM adds nothing to count cost, and that gate loses its reason. **Corrected 2026-12-20 (section 9.3): measured on the real VM binary, this does not hold.** The `ymm` process is single-threaded, libstdc++ takes the non-atomic path through `__libc_single_threaded`, and the counts turn atomic (15-42% slower on object-heavy benchmarks) as soon as any thread exists. The microbenchmark above had a thread.
 - **Native, measured earlier.** Switching to the single-thread policy cut instructions of `object_tree` from 219 to 142 Mi and `linked_list` from 714 to 606 Mi (report.md, S11 entry): atomic counts would cost 15-55% more instructions on pointer-heavy programs. That is why the design keeps non-atomic counts for task-local objects and a `shared` header bit for the few shared ones (design 12.2 B6, native gate 1%).
 - **Contended counts** (several cores incrementing one hot object) cost 10-100x the uncontended price from cache-line bouncing. Not measured; the isolation model avoids it by construction because only frozen and sync objects can be reached from two tasks.
 - **A GIL instead** (one lock around the VM, many OS threads): simplest for the VM, no parallel speed-up, and does nothing for native. Not recommended; it would be thrown away when the isolated model needs real parallelism.
@@ -310,4 +310,124 @@ Consequences for the plan:
 
 ## 9. Phase 0 and 1 results (2026-12-20)
 
-PHASE1_PLACEHOLDER
+### 9.1 Phase 0: the conformance suite
+
+`tests/concurrency/` holds 35 programs for the 1.0 semantics, each a `NAME.ymm` with a `NAME.expected` (program output plus `rc=N`), and a runner `tests/concurrency/run.sh [ymm] [--try-pending]`. A first line `~ pending: <phase and reason>` marks a test whose feature does not exist yet: the runner prints `PENDING` and does not run it, so the suite documents the spec without failing CI. `~ flags: ...` adds `ymm` flags (`--deterministic=0`, `--deterministic=0..100`, `--no-move`). With `--try-pending` the pending programs are run; one that already passes is reported `PENDING-PASSES` (remove its pending line). Exit status 1 only for a failing non-pending test or a malformed one. The suite runs in `scripts/checks_for_change.sh` (when `src/`, `include/` or the suite change) and in the `portability.yml` CI job.
+
+Programs (all pending except the last):
+
+| area | tests |
+|---|---|
+| spawn and capture table (design 3.1) | `spawn_function_join`, `capture_copy`, `capture_const_shared`, `lambda_transfer`, `frozen_graph_shared` |
+| `TransferError` cases | `transfer_ref_capture`, `transfer_return_ref`, `transfer_closure_ref`, `filestream_task_local`, `task_failed_error` |
+| channels | `channel_basic`, `channel_closed`, `channel_timeout`, `select_basic`, `select_send_not_consumed` |
+| lifetime, errors, cancellation | `scope_exit_join`, `task_error_join`, `aggregate_order`, `cancel_basic`, `cancel_sticky`, `cancel_scope_error`, `completion_order` |
+| deadlock | `deadlock_quiescence`, `deadlock_join_cycle`, `deadlock_timer_not_error` |
+| determinism and time | `deterministic_lost_update`, `deterministic_same_seed`, `sleep_virtual_clock`, `random_per_task`, `println_whole_lines` |
+| move versus copy (design 10.3) | `move_equals_copy` (`--no-move`), `copy_hook_never_moved` |
+| sync types (Q5) | `mutex_guard`, `atomic_ops` |
+| limits | `task_recursion_limit` (64 KB slot) |
+| runs today | `state_guards`: self-containing list, nested equality, 1100-deep nesting, a 30,000-node chain freed, `__copy__`, `shuffle`/`sample`; it pins the phase 1 state split |
+
+Provisional: every `TransferError`/`DeadlockError`/`TaskFailedError` text that the design does not spell out (marked "text provisional" in the program's pending line), the seed that `deterministic_lost_update` finds, and the interleaving in `deterministic_same_seed` (the expected files are written by hand from the design; phase 2 regenerates the seed-dependent ones and reviews them). Rule used by the programs at one worker: `spawn` queues the task and the parent runs on until it blocks (join, recv, sleep, `yield()`, scope end); ready tasks start in FIFO order.
+
+Not covered yet (phase 2 adds them with the runtime): the 10M-task leak run, ASan runs of stack release, the transfer-copy statistics (`--trace-transfer`), `Task.each`/priorities/`RwLock`/`Thread.start` (1.1), 8-joiner `__copy__` concurrency (needs workers).
+
+### 9.2 Phase 1: the VM state split
+
+No behaviour change for any program. The hidden interpreter state that used to sit in `static thread_local` locals and process globals moved into one object, `TaskCtx`, in `include/ylang/objects.hpp` (`taskCtx()` returns the current one). Today there is one context and the pointer never changes; phase 2 switches it, and the hot part, when it switches tasks.
+
+The state is split in two for speed. `TaskHot` is plain integers and pointers, constant-initialised, held in the global `g_hot`: it always holds the state of the task that RUNS, accesses compile to the same single load as the old globals, and `TaskCtx::suspend()/resume()` copy it out and in on a switch. The containers are in `TaskCtx` and reached through `taskCtx()` (created on first use, because another translation unit may allocate an object before this header's initialisers run).
+
+State moved (before -> after):
+
+| state | where it was | now |
+|---|---|---|
+| cycle-collector list `gc_head`, `gc_alloc_count`, `gc_delete_count`, `gc_cursor` | inline globals, `objects.hpp` | `g_hot.gcHead/gcAllocCount/gcDeleteCount/gcCursor` |
+| `gcKillTarget` (`delete` sweep) | inline global, `vm.hpp` | `g_hot.gcKillTarget` |
+| `activeVMs` (the VMs running on this task) | inline global, `vm.hpp` | `TaskCtx::activeVMs` |
+| `VM::run` nesting depth (500) | `static thread_local`, `vm.cpp` | `g_hot.runDepth` |
+| `NestGuard` depth (1000) | `static thread_local`, `objects.hpp` | `g_hot.nestDepth` |
+| `strictEquals` depth and the pair set | 2x `static thread_local`, `objects.cpp` | `g_hot.eqDepth`, `TaskCtx::eqActive` |
+| hash depth and object-in-object hash depth | 2x `static thread_local`, `objects.cpp` | `g_hot.hashDepth`, `g_hot.hashInstDepth` |
+| `__display__` recursion depth | `static thread_local`, `objects.cpp` | `g_hot.instTextDepth` |
+| REPL echo and `valueToString` "active" sets (`<self>`) | 2x `static thread_local` sets, `vm.cpp`, `objects.cpp` | `TaskCtx::replActive`, `TaskCtx::toStringActive` |
+| `freeDeep` depth and backlog | `static thread_local`, `objects.hpp` | `g_hot.freeDepth`, `TaskCtx::freeBacklog` |
+| `markObject` depth, draining flag, pending list | 3x `static thread_local`, `vm_ops.cpp` | `g_hot.markDepth/markDraining`, `TaskCtx::markPending` |
+| instance-field free depth and backlog | 2x `static thread_local`, `vm_ops.cpp` | `g_hot.destroyDepth`, `TaskCtx::destroyBacklog` |
+| objects whose `__copy__` runs | `static thread_local` vector, `vm_ops.cpp` | `TaskCtx::copying` |
+| dead-reference target `tomb` | `static thread_local Value`, `objects.cpp` | `TaskCtx::tomb` |
+| destructor depth and the pending destructor warning | file-level globals, `vm_ops.cpp` | `g_hot.destructorDepth`, `TaskCtx::pendingDestructorWarning` |
+| `g_pendingWarning`, `g_warnLine`, `g_warnCol` | globals, `vm.hpp`, `vm_ops.cpp` | `g_hot.pendingWarning/warnLine/warnCol` |
+| 4 random generators (3 `static std::mt19937` in `methods.cpp`: list `shuffle`, `sample` for lists and for tuples; 1 in `lib_typed.cpp`) | function statics, each seeded separately | one `TaskCtx::rng()` (seeded from `std::random_device` on first use) |
+
+Audited and left where they are, with the reason (phase 2 must decide each):
+
+- **Code-object caches** (`Chunk::globalCache`, `Chunk::attrCache`, function call caches, quickened bytecode): owned by the chunk and shared by every task by design; they change nothing about task state but need per-worker copies or locking in a multi-worker VM (design 13.2). Not touched.
+- **`g_classEpoch`, `g_envShape`**: process-wide invalidation stamps for those caches; shared by every task. Not touched.
+- **Configuration set once at start**: `g_maxCallDepth`, `g_scriptArgs`, `g_cloneDunders`, `g_shareInstances`, `g_fixedRelease`. Immutable after startup; nothing to move.
+- **Destructor registry** (`destructibles()`, `destructSeq` in `vm_ops.cpp`): the table of live objects with `__destruct__` for the exit pass. Process-wide on purpose; under per-task domains it becomes per-task (design 13.1). Left.
+- **`borrowedStr`** (`vm.cpp`): a pointer compared, never dereferenced, set and read within one instruction pair. Left (a task switch cannot happen between the two uses).
+- **`loadDepth` (bytecode loader), `importedFiles`/`expandingMacros` (lexer)**: compile and load time only, not run by tasks. Left.
+- **`fixed.cpp` `seen` (warn once per mix)**, `error_runtime.cpp` registry and class index, `methods_ext.cpp`/`methods.cpp` method-name tables, `ffi_cache`: process-wide caches or tables filled on first use; need a lock in a multi-worker VM, nothing for one worker.
+- **Native strict runtime** (`strict_rt.hpp`: `disp_depth`, `hk_stack`, `active`, `nest_depth`, `gc_ticks`): out of scope (VM state split); phase 4 does the native equivalent.
+- **What still lives in `VM`**: the value stack, frames, `stackLife`, `runChunks`. These are per VM object already; phase 2 gives each task its own VM-level stack as planned (section 4).
+
+ABI: `YLANG_ABI_VERSION` is 2. A library built against the old headers inlines `HeapObject`'s constructor and so wrote to its own copy of `gc_head`; refusing it with the usual "rebuild the library" message is the safe outcome.
+
+### 9.3 Measurements
+
+All on the dev machine (12 cores, other jobs running, load 8-18), `taskset -c 3`, minimum of 5-11 interleaved runs, `perf stat` on user-space instructions and cycles. Instruction counts are exact; cycle counts carry about +-3% layout and load noise (the VM is one huge computed-goto function: a rebuild that changes no executed instruction still moves some benchmarks by a few percent either way). Benchmarks: `tests/bench/*.ymm` (17 programs), LTO release builds, g++, glibc 2.44.
+
+**State split, before versus after** (base = `1fa769dd`, new = phase 1). Instructions: identical to the million on 11 of 17 benchmarks; -0.15% (`builtin_methods`), -0.23% (`dunder_add`), -0.06% (`module_call`), +0.15% (`field_write`), +0.04% (`private_fields`), -2.4% on the 248M `str_concat` (noise of random-seed and allocation). Cycles, new versus base:
+
+| bench | delta | bench | delta |
+|---|---|---|---|
+| builtin_methods | -6.8% | loop_typed | +1.4% |
+| call_loop | -0.3% | loop_untyped | +0.5% |
+| dunder_add | -1.0% | loop_while | +3.0% |
+| field_read | -0.5% | method_call | -1.3% |
+| field_write | +0.6% | method_inherit | -1.8% |
+| general_fib | +1.0% | module_call | -1.1% |
+| general_loop | +1.0% | private_fields | -0.2% |
+| list_sum | +1.9% | str_concat | +0.7% |
+| loop_nested | +0.7% | mean of 17 | -0.1% |
+
+Verdict: no measurable slowdown (identical instruction counts, mean cycle delta -0.1%); the individual deltas of -6.8% .. +3.0% are layout noise. A first version of the split put everything behind one lazily created `taskCtx()` pointer and cost +1.4% instructions on call-heavy loops (and +9% .. +15% cycles in one noisy run); it was replaced by `g_hot` for that reason.
+
+**VM `shared_ptr` count policy, measured on the real `ymm` binary.** Correction to section 2.7: the VM's counts are NOT atomic in a single-threaded process. libstdc++ chooses per call through `__libc_single_threaded` (glibc 2.32+; read with `gdb` on `ymm` at the first `VM::run`: `1`) and takes the non-atomic path while the process has never created a thread. The 2.7 microbenchmark measured 4.8 ns for `std::shared_ptr`, the atomic cost; it must have run with a thread or built so that the dispatch took the atomic path (not checked which). To get the cost on the real VM, the same binary was run with and without an `LD_PRELOAD` library that starts one idle thread (`__libc_single_threaded` becomes `0`, counts become `lock`-prefixed). Cycles, atomic versus current:
+
+| bench (copies Values) | atomic | bench | atomic |
+|---|---|---|---|
+| field_read | +42% | dunder_add | +32% |
+| private_fields | +37% | field_write | +31% |
+| method_inherit | +38% | method_call | +36% |
+| list_sum | +26% | module_call | +16% |
+| builtin_methods | +15% | str_concat | +4% |
+| loop_* , general_loop, general_fib, call_loop | -0.2% .. +3.6% (they copy no handle) | | |
+
+So the moment a second thread exists in a VM process, programs that copy Values (field access, method calls, collections) run 15-42% slower. Consequences: (1) design 12.2's premise ("VM counts are non-atomic until a second thread exists") is correct, and 2.7's reading of it was wrong; (2) a multi-worker VM breaks the 10% gate of design 12.2 on 9 of 17 benchmarks unless the counts are replaced (a `shared`-bit scheme costs a branch per count change in a `Value` copy, which the VM cannot add cheaply because `Value` holds `std::shared_ptr`); (3) this supports the owner's Q7 decision to build native multi-worker first: the VM stays one worker, and any thread the VM process starts for I/O or timers (phase 5) must not start before a task needs it, or it must not touch Values. A VM that starts a helper thread only for I/O still makes every count atomic for the rest of the process: phase 5 should use `epoll` in the worker thread, not a helper thread. Not verified: libstdc++ on glibc older than 2.32 (the dispatch there uses `__gthread_active_p`, true once libpthread is linked, which is always since glibc 2.34); MSVC's STL counts are always atomic; libc++ counts are always atomic.
+
+**Back-edge budget counter** (Q3). Prototype: `-DYLANG_BACKEDGE_BUDGET` (off by default, `YLANG_BACKEDGE_TICK()` in `src/vm.cpp`) decrements `g_hot.backedgeBudget` at the two loop back-edge instructions (`OP_LOOP`, `OP_Q_POP_LOOP`) and on zero refills it to 10,000 and counts an expiry (checked: `loop_untyped`, 20M turns, 2000 expiries; phase 2 switches tasks there instead of counting). Cost, budget build versus default build, same noise caveats:
+
+| bench | instructions | cycles |
+|---|---|---|
+| loop_untyped | +2.3% | +0.4% |
+| loop_while | +3.6% | -0.2% |
+| loop_nested | +2.7% | +2.5% |
+| loop_typed | +2.1% | +0.6% |
+| general_loop | +2.3% | +1.3% |
+| list_sum | +1.5% | -1.2% |
+
+About 4 to 8 extra instructions per loop turn (load, decrement, store, branch; the existing `gcAllocCount` test at the same instruction already reads `g_hot`). Cycle cost is +1% on average, inside the layout noise, on loops whose body is only a few instructions (these benchmarks are the worst case: real loop bodies are longer). The design target of 1-2% (design 5.7 item 11) holds on cycles. The counter is a plain `int` because tasks switch only at one worker; function calls do not tick (a deep recursion without a loop never expires, so phase 2 must also tick on calls, one more test per call, or accept that recursion is a cooperative section; to be measured then).
+
+### 9.4 What phase 2 needs
+
+1. **Task switching.** `TaskCtx::suspend()/resume()` exist and copy `g_hot`; the pointer `g_taskCtx` must be switched with it. Add the per-task VM-level state next to them: value stack and frames (today members of `VM`), `runChunks`, `stackLife`, the hook stacks, the current exception, the cancel flag, the grace deadline (design 12.7 item 7).
+2. **Per-task collector list.** `g_hot.gcHead` is already per task through `suspend/resume`; `VM::gc_collect()` must walk the running task's list only and mark from that task's roots (it marks from `activeVMs` of its own context: already per task now). Transfer relinks nodes (design 13.1). The threshold `gcAllocCount > 50000 && activeVMs.size() == 1` stays per task.
+3. **Re-entrant `VM::run()` sites.** `__copy__`, `__destruct__`, comparators, library callbacks run a nested VM on the same task (`TaskCtx::activeVMs`). A task must not switch while one is on the stack unless its VM stack lives in the task (the plan's "pinned `run()`" rule, design 6.1). They are the call sites of `bindCopyHook`, `tryCastDunder`, `runDestructor`, `markObject`'s callers and every `activeVMs.back()` use in `vm_ops.cpp`.
+4. **The VM must not become multi-threaded** before phase B: any thread, even an idle one, makes every `shared_ptr` count atomic (15-42% on object-heavy programs). I/O and timers (phase 5) belong in the worker thread (`epoll`, `timerfd`), not in a helper thread; `Thread.start` (1.1) is the only place a second thread may appear, and it must be started lazily.
+5. **Back-edge tick on calls.** Loops tick; calls do not. A runaway recursion needs a tick at call or the stack-limit check; measure it with the call benchmarks.
+6. **Libraries.** ABI is 2. A C++ library that allocates objects on a task other than the one that loads it is not handled; phase 2 treats library calls as running on the calling task (design 3.4 "thread-affine").
+7. **Not yet split, to decide in phase 2** (listed in 9.2): the destructor registry (per task once domains exist), code-object caches (shared, read-mostly: fine at one worker), `borrowedStr`.
+8. **The conformance suite** becomes the gate: remove the `pending` line of each program as its feature lands; the seed-dependent expectations (`deterministic_*`) are regenerated and reviewed at that point.

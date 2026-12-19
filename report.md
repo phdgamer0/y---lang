@@ -2244,3 +2244,13 @@ Branch `strict/generics1` from `feature-transpiler`; user text `docs/generics.md
 - Decision: no validated-flag cache. The rule needs a provably complete invalidation, and there is none: about 130 direct writes to the public `elements` / `items` containers, inner mutation cannot reach an outer cache, and the argument is copied per call.
 - Done: a cache-free fast path (`allFit` in `fitAlt`, attach pass skipped in `attachSpec` for plain scalar element / key / value specs). 1000-element `list[int]` typed call 0.055 -> 0.020 s (untyped 0.017); summing body 0.119 -> 0.082 (untyped 0.078); `list[list[int]]` 1000: 0.067 -> 0.023; dict[str,int] 1000: 0.194 -> 0.073. Other element types unchanged.
 - Test: `tests/typed_args_flat` (every mutation path, wrong element still caught). Left: the per-call shallow copy of a typed list argument (about 55% of the remaining cost) needs an owner ruling.
+
+## Concurrency phases 0-1 (D158)
+
+- Owner answers to the 14 proposal questions recorded in `docs/concurrency-proposal.md` section 8 (single worker first; `Mutex[T]`/`Atomic[T]`/`select` in 1.0; back-edge budget; 64 KB task stacks; VM tasks everywhere, native Linux first; no detached tasks; FileStream task-local). GO for phases 0 and 1 only.
+- Phase 0: `tests/concurrency/` (35 pending spec programs + `state_guards`, runner `run.sh`, wired into `checks_for_change.sh` and CI). Pending tests are reported, not run.
+- Phase 1: `TaskHot`/`TaskCtx` replace 20 hidden pieces of VM state (`thread_local` guards, `gc_head` and counters, `activeVMs`, warning position, destructor state, 4 `mt19937`). `g_hot` holds the running task's plain state with the old single-load cost; `taskCtx()` holds the containers. No behaviour change; ABI version 2.
+- Measured: instruction counts identical on 11 of 17 benchmarks (5 within +-0.25%, `str_concat` -2.4%), mean cycle delta -0.1% (layout noise +-3%). A first design with one lazily created pointer cost +1.4% instructions on call loops and was replaced.
+- Measured: VM refcounts are atomic only once a thread exists (`__libc_single_threaded`): +15..42% cycles on object-heavy benchmarks with one idle thread. Corrects proposal 2.7; supports "multi-worker VM only after measuring" (Q7).
+- Measured: back-edge budget counter +1.5..3.6% instructions, about +1% cycles (flag `-DYLANG_BACKEDGE_BUDGET`, off).
+- Phase 2 needs: task switch of `g_hot`/`g_taskCtx` with per-task VM stacks, per-task collector walk, no helper threads in the VM, a tick on calls, pinned re-entrant `run()` sites. Details: proposal 9.4.
