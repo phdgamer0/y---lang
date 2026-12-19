@@ -1,0 +1,73 @@
+warning[W0044 never-changed]: 'k' is never changed
+  --> set_share_objects.Y:16:8
+   |
+16 |    let k = {1, 2}
+   |        ^ only read
+   = help: a variable that is only read can be `let const k = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const k`
+16 ~    let const k = {1, 2}
+
+warning[W0044 never-changed]: 'e' is never changed
+  --> set_share_objects.Y:18:8
+   |
+18 |    for e in s do: { println("literal", e.x, e is p) }
+   |        ^ only read
+   = help: write `for const e in ...`
+   = suggestion: make it const: `for const`
+18 ~    for const e in s do: { println("literal", e.x, e is p) }
+
+warning[W0044 never-changed]: 'e' is never changed
+  --> set_share_objects.Y:19:8
+   |
+19 |    for e in t do: { println("add", e.x, e is p) }
+   |        ^ only read
+   = help: write `for const e in ...`
+   = suggestion: make it const: `for const`
+19 ~    for const e in t do: { println("add", e.x, e is p) }
+
+warning[W0044 never-changed]: 'e' is never changed
+  --> set_share_objects.Y:20:8
+   |
+20 |    for e in u do: { println("literal $", e.x, e is p) }
+   |        ^ only read
+   = help: write `for const e in ...`
+   = suggestion: make it const: `for const`
+20 ~    for const e in u do: { println("literal $", e.x, e is p) }
+
+warning[W0044 never-changed]: 'e' is never changed
+  --> set_share_objects.Y:21:8
+   |
+21 |    for e in v do: { println("add $", e.x, e is p) }
+   |        ^ only read
+   = help: write `for const e in ...`
+   = suggestion: make it const: `for const`
+21 ~    for const e in v do: { println("add $", e.x, e is p) }
+
+warning[W0044 never-changed]: 'e' is never changed
+  --> set_share_objects.Y:22:8
+   |
+22 |    for e in w do: { println("set(list)", e.x, e is p) }
+   |        ^ only read
+   = help: write `for const e in ...`
+   = suggestion: make it const: `for const`
+22 ~    for const e in w do: { println("set(list)", e.x, e is p) }
+
+warning[W0044 never-changed]: 'r' is never changed
+  --> set_share_objects.Y:24:8
+   |
+24 |    let r = {q}
+   |        ^ only read
+   = help: a variable that is only read can be `let const r = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const r`
+24 ~    let const r = {q}
+
+warning: set_share_objects.Y (7 warnings)
+literal 5 true
+add 5 true
+literal $ 1 false
+add $ 1 false
+set(list) 5 true
+true true 1
+{1, 2}
+Program finished successfully in X seconds with code 0
+rc=0

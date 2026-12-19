@@ -21,7 +21,7 @@ define function main() -> None: {
    let seen : set[Pt] = {a, Pt(1, 2.5, "a", true), Pt(1, 2.5, "a", false), Pt(2, 0.0, "", false)}
    println(length(seen))
    a.x = 9
-   println(length(seen), a is in seen, Pt(1, 2.5, "a", true) is in seen, Pt(9, 2.5, "a", true) is not in seen)
+   println(length(seen))
    for p in seen do: { println(p.x, p.tag, p is a) }
    println(seen)
    let names : dict[Pt, int] = {Pt(0, 0.0, "o", true): 1, Pt(0, 0.0, "o", true): 2}

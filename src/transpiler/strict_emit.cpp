@@ -7314,7 +7314,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			Em v = ex(x);
 			if (v.big && !safeInt(x)) unsup("set element that can overflow", e->line, e->col);
 			std::string t = r + "e" + std::to_string(n++);
-			if (objKey(e->sty->args[0])) { if (!v.ty || cppT(v.ty) != cppT(e->sty->args[0])) unsup("set of objects built from another class", x->line, x->col); s += " " + cppKey(e->sty->args[0]) + " " + t + " = ys::dp(" + conv(v, ek, sk, x->line, x->col, e->sty->args[0]) + ");"; rev += " " + r + ".insert(std::move(" + t + "));"; continue; } // 8J: a set keeps a copy of each element
+			if (objKey(e->sty->args[0])) { if (!v.ty || cppT(v.ty) != cppT(e->sty->args[0])) unsup("set of objects built from another class", x->line, x->col); s += " " + cppKey(e->sty->args[0]) + " " + t + " = " + conv(v, ek, sk, x->line, x->col, e->sty->args[0]) + ";"; rev += " " + r + ".insert(std::move(" + t + "));"; continue; } // 2026-12-19 (rulings 6): a set holds the objects themselves, like a list
 			s += " " + cppT(e->sty->args[0]) + " " + t + " = " + conv(v, ek, sk, x->line, x->col, e->sty->args[0]) + ";";
 			rev += " " + r + ".insert(std::move(" + t + "));";
 		}

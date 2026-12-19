@@ -1,0 +1,27 @@
+define class P: {
+   #public:
+      define function __construct__(x) -> object: { let self.x = x }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let p = P(1)
+   let s = {p}
+   let t = set()
+   t.add(p)
+   let u = {$p}
+   let v = set()
+   v.add($p)
+   let w = set([p])
+   let k = {1, 2}
+   p.x = 5
+   for e in s do: { println("literal", e.x, e is p) }
+   for e in t do: { println("add", e.x, e is p) }
+   for e in u do: { println("literal $", e.x, e is p) }
+   for e in v do: { println("add $", e.x, e is p) }
+   for e in w do: { println("set(list)", e.x, e is p) }
+   let q = P(2)
+   let r = {q}
+   println(q is in r, P(2) is in r, length(r))
+   println(k)
+}

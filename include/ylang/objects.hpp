@@ -1430,6 +1430,8 @@ struct FunctionObject : HeapObject {
 	}
 };
 static void setAdd(ValueSet &elems, const Value &v) {
+	// 2026-12-19: a set holds the objects themselves (like a list); `s.add($o)` / `{$o}` copies. Mutating an element changes its hash: the set is then unreliable (Python's rule)
+	ShareInstancesScope share_;
 	Value finalVal = deepCopy(v);
 	finalVal.isConst = true;
 	elems.insert(finalVal);
