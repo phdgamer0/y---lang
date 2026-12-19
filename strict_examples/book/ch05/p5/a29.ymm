@@ -1,0 +1,1 @@
+#mode=strict define function main() -> None: { let x: int | None = None  let r: int | None = @x  r = 3  println(x)  let y: int | None = $x  println(y) }

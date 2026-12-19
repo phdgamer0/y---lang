@@ -1,0 +1,8 @@
+#mode=strict define function make_doubler() -> function[(int) -> int]: {
+   return define lambda function(x: int) -> int: { return x * 2 }
+}
+
+define function main() -> None: {
+   let d := make_doubler()
+   println(d(21))
+}

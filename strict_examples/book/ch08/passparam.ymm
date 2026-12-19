@@ -1,0 +1,11 @@
+#mode=strict define function map_with(f: function[(int, int) -> int], items: list[int], extra: int) -> list[int]: {
+   let out : list[int] = []
+   for it in items do: { out.append(f(it, extra)) }
+   return out
+}
+
+define function main() -> None: {
+   let offset : int = 100
+   let add_offset := define lambda function(x: int, k: int) -> int: { return x + k }
+   println(map_with(add_offset, [1, 2, 3], offset))
+}

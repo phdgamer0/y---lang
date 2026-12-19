@@ -14,3 +14,13 @@ book/ch04/decl_branch.ymm
 book/ch04/p5.ymm
 book/ch04/typed_names.ymm
 book/ch05/ex/vector_param.ymm
+book/ch05/p4/a23.ymm
+book/ch05/p5/a29.ymm
+book/ch05/p6/a51.ymm
+book/ch07/p7/a05.ymm
+book/ch08/callable.ymm
+book/ch08/dispatch.ymm
+book/ch08/passparam.ymm
+book/ch08/returnconst.ymm
+book/ch08/returnfn.ymm
+book/ch09/ex94.ymm

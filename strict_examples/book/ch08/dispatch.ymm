@@ -1,0 +1,15 @@
+#mode=strict define function add(a: int, b: int) -> int: { return a + b }
+define function sub(a: int, b: int) -> int: { return a - b }
+define function mul(a: int, b: int) -> int: { return a * b }
+
+define function main() -> None: {
+   let table : dict[str, function[(int, int) -> int]] = {"+": add, "-": sub, "*": mul}
+   for op in ["+", "-", "*", "/"] do: {
+      if op is in table: {
+         let fn := table[op]
+         println("6", op, "3 =", fn(6, 3))
+      } else: {
+         println("unknown operator", op)
+      }
+   }
+}

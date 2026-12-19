@@ -1147,7 +1147,7 @@ book/ch05/p4/a19.ymm	strict	yes
 book/ch05/p4/a20.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0029 OwnershipError too (Cannot take reference of non-lvalue (only variables, list/dict elements and prop)
 book/ch05/p4/a21.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'undefined_name' is not defined (the original ends with E0013 NameError)
 book/ch05/p4/a22.ymm	strict	yes	
-book/ch05/p4/a23.ymm	failed	no	checker: error[S0023 cannot-infer-type]: 'o' would have the type None: write the type, for example `let o: int | None = None`
+book/ch05/p4/a23.ymm	strict	no	reference of this type at 2:27
 book/ch05/p4/a24.ymm	strict	yes	
 book/ch05/p4/a25.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected expression)
 book/ch05/p4/b01.ymm	strict	yes	
@@ -1290,7 +1290,7 @@ book/ch05/p5/a25.ymm	dynamic-by-purpose	no	deliberate error test: the original f
 book/ch05/p5/a26.ymm	strict	yes	
 book/ch05/p5/a27.ymm	strict	yes	
 book/ch05/p5/a28.ymm	strict	yes	
-book/ch05/p5/a29.ymm	failed	no	checker: error[S0023 cannot-infer-type]: 'x' would have the type None: write the type, for example `let x: int | None = None`
+book/ch05/p5/a29.ymm	strict	no	reference of this type at 1:74
 book/ch05/p5/a30.ymm	strict	yes	
 book/ch05/p5/a31.ymm	strict	yes	
 book/ch05/p5/a32.ymm	strict	yes	
@@ -1423,7 +1423,7 @@ book/ch05/p6/a47.ymm	strict	yes
 book/ch05/p6/a48.ymm	strict	yes	
 book/ch05/p6/a49.ymm	strict	yes	
 book/ch05/p6/a50.ymm	strict	yes	
-book/ch05/p6/a51.ymm	failed	no	checker: error[S0023 cannot-infer-type]: 'x' would have the type None: write the type, for example `let x: int | None = None`
+book/ch05/p6/a51.ymm	strict	no	variable type None at 2:1
 book/ch05/p6/a52.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected expression)
 book/ch05/p6/a53.ymm	strict	yes	
 book/ch05/p6/a54.ymm	strict	yes	
@@ -2094,7 +2094,7 @@ book/ch07/p7/a01.ymm	strict	yes
 book/ch07/p7/a02.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to 'x': found str, expected int (the original ends with E0017 TypeError)
 book/ch07/p7/a03.ymm	strict	yes	
 book/ch07/p7/a04.ymm	dynamic-by-purpose	no	assign to loop variable of another type
-book/ch07/p7/a05.ymm	failed	no	checker: error[S0007 bare-collection-type]: the type of 'd' is a bare 'dict': it has no element types
+book/ch07/p7/a05.ymm	strict	yes	
 book/ch07/p7/a06.ymm	strict	yes	
 book/ch07/p7/a07.ymm	strict	yes	
 book/ch07/p7/a08.ymm	strict	yes	
@@ -2365,7 +2365,7 @@ book/ch08/cacheerror.ymm	strict	yes
 book/ch08/cachekey.ymm	strict	yes	
 book/ch08/cachelist.ymm	strict	yes	
 book/ch08/cachetypes.ymm	strict	yes	
-book/ch08/callable.ymm	failed	no	checker: error[S0005 missing-return-type]: 'make_doubler' has no return type [the traced run saw: function]
+book/ch08/callable.ymm	strict	yes	
 book/ch08/callobj.ymm	strict	yes	
 book/ch08/collatz.ymm	strict	yes	
 book/ch08/constparam.ymm	dynamic-by-purpose	no	the program writes a const: list[int].append() changes its receiver, which is const (ConstError at run time) (the original catches an error and prints it)
@@ -2380,7 +2380,7 @@ book/ch08/defaultparam.ymm	strict	yes
 book/ch08/defaultret.ymm	strict	yes	
 book/ch08/defaults.ymm	strict	yes	
 book/ch08/defaultsentinel.ymm	strict	yes	
-book/ch08/dispatch.ymm	failed	no	checker: error[S0027 no-signature]: the type of 'table' is a bare 'function': it has no signature
+book/ch08/dispatch.ymm	strict	yes	
 book/ch08/dupparam.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Duplicate parameter name 'a')
 book/ch08/fibcached.ymm	strict	yes	
 book/ch08/fibint.ymm	strict	yes	
@@ -2436,7 +2436,7 @@ book/ch08/overloaddefault.ymm	strict	yes
 book/ch08/overloadlist.ymm	failed	no	checker: error[S0028 overload-resolution]: no overload of 'kind' takes (list[float])
 book/ch08/overloadvalue.ymm	failed	no	checker: error[S0028 overload-resolution]: 'f' has several overloads: it cannot be used as a value
 book/ch08/parens.ymm	strict	yes	
-book/ch08/passparam.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'f' of 'map_with' has no type [the traced run saw: function]
+book/ch08/passparam.ymm	strict	yes	
 book/ch08/positional.ymm	strict	yes	
 book/ch08/positionallast.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Positional argument cannot follow a keyword argument)
 book/ch08/printpair.ymm	strict	yes	
@@ -2451,8 +2451,8 @@ book/ch08/refvalue.ymm	strict	yes
 book/ch08/replaced.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with duplicate-definition too ('f' is defined twice with the same parameters)
 book/ch08/returncheck.ymm	dynamic-by-purpose	no	deliberate typed parameter/return TypeError demo
 book/ch08/returncollection.ymm	dynamic-by-purpose	no	deliberate typed parameter/return TypeError demo
-book/ch08/returnconst.ymm	failed	no	checker: error[S0007 bare-collection-type]: the type of the result of 'whole' is a bare 'list': it has no element types
-book/ch08/returnfn.ymm	failed	no	checker: error[S0005 missing-return-type]: 'make_doubler' has no return type [the traced run saw: function]
+book/ch08/returnconst.ymm	strict	no	in-place method on the result of a user call (the VM returns the very object) at 8:18
+book/ch08/returnfn.ymm	strict	yes	
 book/ch08/returnlocal.ymm	strict	yes	
 book/ch08/returnref.ymm	strict	yes	
 book/ch08/returntwo.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected expression)
@@ -2567,7 +2567,7 @@ book/ch09/ex89.ymm	dynamic-by-purpose	no	deliberate error test: the original fai
 book/ch09/ex90.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: cannot call the constructor of 'Version': '__construct__' is missing the argument 'major' (the original catches an error and prints it)
 book/ch09/ex91.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: cannot call the constructor of 'Needs': '__construct__' is missing the argument 'v' (the original catches an error and prints it)
 book/ch09/ex92.ymm	strict	yes	
-book/ch09/ex94.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot return from 'create': found Shape, expected Circle
+book/ch09/ex94.ymm	strict	no	method call kind at 4:66
 book/ch09/ex95.ymm	failed	no	checker: error[S0020 no-such-member]: class 'A' has no parent class: `__super__` raises AttributeError
 book/ch09/ex96.ymm	dynamic-by-purpose	no	the program reaches the end of a typed function: 'ident' is declared `-> None` but returns a T (the original catches an error and prints it)
 book/ch09/ex97.ymm	failed	no	checker: error[E0008 SyntaxError]: Unknown type 'bound'
