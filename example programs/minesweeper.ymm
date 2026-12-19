@@ -8,7 +8,7 @@
 `
 ~ needs: Raylib (a graphical window; install with: yenv install Raylib)
 
-import * from Raylib
+import Raylib
 import Vector
 import RandChoice from Random
 
@@ -24,6 +24,15 @@ let const BLOCK_SIZE = 60
 let const V_BLOCK_SIZE = <60, 60>
 
 let gameOver = false
+
+~ The window is made in main(); the drawing code uses it.
+let win = None
+
+~ Font.measure gives a Vector2; the layout math below uses vectors.
+define function text_size_of(font, text, size, spacing):{
+   let m = font.measure(text, size, spacing)
+   return <m.x, m.y>
+}
 
 ~ RETURN TYPE LOCKING: '-> const tuple()' enforces that this function must 
 ~ return an immutable tuple container.
@@ -54,7 +63,7 @@ define class Block: {
       ~ TYPE-LOCKED PARAMETERS & DEFAULTS
       define function __construct__(pos:vector(), isMine:bool(), isFlagged:bool(), isRevealed:bool(), number:int(0), len:int(BLOCK_SIZE)):{
          let self.pos = pos
-         let self.rec = Rectangle(pos[0] + 1, pos[1] + 1, len - 2, len - 2)
+         let self.rec = Raylib.Rectangle(pos[0] + 1, pos[1] + 1, len - 2, len - 2)
          let self.isMine = isMine
          let self.isRevealed = isRevealed
          let self.isFlagged = isFlagged
@@ -72,7 +81,7 @@ define class Block: {
 
 define class Grid:{
    #public:
-      define function __construct__(pos:vector(), mine_texture:object(), flag_texture:object(), font:object(), grid_color:object(WHITE), block_color:object(BLUE), base_color:object(GRAY)):{
+      define function __construct__(pos:vector(), mine_texture:object(), flag_texture:object(), font:object(), grid_color:object(Raylib.Color.WHITE), block_color:object(Raylib.Color.BLUE), base_color:object(Raylib.Color.GRAY)):{
          let self.pos = pos
          
          ~ STRICT TYPE-LOCK: self.mine_list can only ever be a tuple.
@@ -104,14 +113,14 @@ define class Grid:{
          let self.first_click = false
       }
       
-      define function get_first_click() -> object():{
+      define function get_first_click():{
          if self.first_click: {return}
-         let Mpos = GetMousePosition()
+         let Mpos = <Raylib.Mouse.x(), Raylib.Mouse.y()>
          let current_coord = (Mpos - self.pos) // self.len
          
          if current_coord[0] >= 0 and current_coord[0] < GRID_W and current_coord[1] >= 0 and current_coord[1] < GRID_H: {
             ~ 0 is the Raylib identifier for Left Mouse Button
-            if IsMouseButtonPressed(0):{
+            if Raylib.Mouse.is_button_pressed(Raylib.MouseButton.LEFT):{
                self.mines = generate_mine(current_coord)
                self.update_blocks()
                self.chained_reveal(current_coord)
@@ -122,7 +131,7 @@ define class Grid:{
       }
       
       define function display():{
-         DrawRectangleV(self.pos, <GRID_W, GRID_H> * (BLOCK_SIZE), self.grid_color)
+         win.draw_rectangle_v(self.pos, <GRID_W, GRID_H> * (BLOCK_SIZE), self.grid_color)
          
          ~ ITERATOR LOOPS: Traverse the 2D grid seamlessly.
          for rows in self.grid_list do:{
@@ -191,18 +200,18 @@ define class Grid:{
       define function draw_win_screen():{
          let txt1 = "YOU WON!"
          let txt2 = "PRESS ENTER TO PLAY AGAIN"
-         let txt1M = MeasureTextEx(self.font, txt1, 25, 1)
-         let txt2M = MeasureTextEx(self.font, txt2, 25, 1)
+         let txt1M = text_size_of(self.font, txt1, 25, 1)
+         let txt2M = text_size_of(self.font, txt2, 25, 1)
          
          let text_size1 = (<W, H> - txt1M - <0, txt2M[1]>) // 2
          let text_size2 = (<W, H> - txt2M + <0, txt1M[1]>) // 2
          
-         DrawRectangleV(<0, H - 100> // 2, <W, 100>, Color(0, 0, 0, 160))
-         DrawTextEx(self.font, txt1, text_size1, 25, 1, WHITE)
-         DrawTextEx(self.font, txt2, text_size2, 25, 1, WHITE)
+         win.draw_rectangle_v(<0, H - 100> // 2, <W, 100>, Raylib.Color(0, 0, 0, 160))
+         self.font.draw(txt1, text_size1, 25, 1, Raylib.Color.WHITE)
+         self.font.draw(txt2, text_size2, 25, 1, Raylib.Color.WHITE)
          
          ~ 257 is the Raylib keycode for ENTER
-         if IsKeyPressed(257):{
+         if Raylib.Keyboard.is_pressed(Raylib.Key.ENTER):{
             self.RESET()
             return
          }
@@ -211,17 +220,17 @@ define class Grid:{
       define function draw_lose_screen():{
          let txt1 = "YOU LOST!"
          let txt2 = "PRESS ENTER TO PLAY AGAIN"
-         let txt1M = MeasureTextEx(self.font, txt1, 25, 1)
-         let txt2M = MeasureTextEx(self.font, txt2, 25, 1)
+         let txt1M = text_size_of(self.font, txt1, 25, 1)
+         let txt2M = text_size_of(self.font, txt2, 25, 1)
          
          let text_size1 = (<W, H> - txt1M - <0, txt2M[1]>) // 2
          let text_size2 = (<W, H> - txt2M + <0, txt1M[1]>) // 2
          
-         DrawRectangleV(<0, H - 100> // 2, <W, 100>, Color(0, 0, 0, 160))
-         DrawTextEx(self.font, txt1, text_size1, 25, 1, WHITE)
-         DrawTextEx(self.font, txt2, text_size2, 25, 1, WHITE)
+         win.draw_rectangle_v(<0, H - 100> // 2, <W, 100>, Raylib.Color(0, 0, 0, 160))
+         self.font.draw(txt1, text_size1, 25, 1, Raylib.Color.WHITE)
+         self.font.draw(txt2, text_size2, 25, 1, Raylib.Color.WHITE)
          
-         if IsKeyPressed(257):{
+         if Raylib.Keyboard.is_pressed(Raylib.Key.ENTER):{
             self.RESET()
             return
          }
@@ -251,7 +260,7 @@ define class Grid:{
       }
       
       define function check_for_flag_or_reveal():{
-         if IsKeyPressed(257):{
+         if Raylib.Keyboard.is_pressed(Raylib.Key.ENTER):{
             self.RESET()
             return
          }
@@ -261,14 +270,14 @@ define class Grid:{
             println('YOU WON!')
          }
          
-         let Mpos = GetMousePosition()
+         let Mpos = <Raylib.Mouse.x(), Raylib.Mouse.y()>
          let current_coord = (Mpos - self.pos) // (self.len)
          
          if current_coord[0] >= 0 and current_coord[0] < GRID_W and current_coord[1] >= 0 and current_coord[1] < GRID_H: {
             let block = self.grid_list[current_coord[0]][current_coord[1]]
             
             ~ Left Click
-            if IsMouseButtonPressed(0):{
+            if Raylib.Mouse.is_button_pressed(Raylib.MouseButton.LEFT):{
                if block.isFlagged: {return}
                elif block.isMine: {
                   self.trigger_lose_screen()
@@ -277,7 +286,7 @@ define class Grid:{
                else: self.chained_reveal(current_coord) 
             }
             ~ Right Click
-            elif IsMouseButtonPressed(1) and not block.isRevealed:{
+            elif Raylib.Mouse.is_button_pressed(Raylib.MouseButton.RIGHT) and not block.isRevealed:{
                if self.flag_amount > 0 and not block.isFlagged:{
                   block.isFlagged = true
                   self.flag_amount--
@@ -310,28 +319,28 @@ define class Grid:{
       }
       
       define function draw_details(block:object()):{
-         DrawRectangleRec(block.rec, self.base_color)
+         win.draw_rectangle_rec(block.rec, self.base_color)
          
          if block.isMine:{
-            let src = Rectangle(0, 0, self.mine_texture.width, self.mine_texture.height)
-            DrawTexturePro(self.mine_texture, src, block.rec, <0, 0>, 0.0, WHITE)
+            let src = Raylib.Rectangle(0, 0, self.mine_texture.width, self.mine_texture.height)
+            self.mine_texture.draw_pro(src, block.rec, <0, 0>, 0.0, Raylib.Color.WHITE)
          }
          elif block.num > -1:{
             let txt = f'{block.num}'
-            let text_size = MeasureTextEx(self.font, txt, 20, 1)
+            let text_size = text_size_of(self.font, txt, 20, 1)
             let vec = block.pos + (<self.len, self.len> - text_size) // 2
             
             ~ 'obj' refers to the Grid class static context to access NUM_COLOR.
-            DrawTextEx(self.font, txt, vec, 20, 1, obj.NUM_COLOR[block.num])
+            self.font.draw(txt, vec, 20, 1, obj.NUM_COLOR[block.num])
          }
       }
       
       define function draw_block_dynamically(block:object()):{
-         if not block.isRevealed: DrawRectangleRec(block.rec, self.block_color)
+         if not block.isRevealed: win.draw_rectangle_rec(block.rec, self.block_color)
          
          if block.isFlagged:{
-            let src = Rectangle(0, 0, self.flag_texture.width, self.flag_texture.height)
-            DrawTexturePro(self.flag_texture, src, block.rec, <0, 0>, 0.0, WHITE)
+            let src = Raylib.Rectangle(0, 0, self.flag_texture.width, self.flag_texture.height)
+            self.flag_texture.draw_pro(src, block.rec, <0, 0>, 0.0, Raylib.Color.WHITE)
          }
       }
       
@@ -339,33 +348,33 @@ define class Grid:{
       ~ PROTECTED STATIC IMMUTABLE: Bound to 'obj' and unchangeable. 
       ~ Contains the specific colors for each number in Minesweeper.
       let const obj.NUM_COLOR = (
-         Color(0x00, 0x00, 0x00, 0x00), ~ zero
-         Color(0x00, 0x00, 0xFF, 0xFF), ~ one
-         Color(0x00, 0xFF, 0x00, 0xFF), ~ two
-         Color(0xFF, 0x00, 0x00, 0xFF), ~ three
-         Color(0x00, 0x00, 0x87, 0xFF), ~ four
-         Color(0x9B, 0x2C, 0x00, 0xFF), ~ five
-         Color(0x00, 0xFF, 0xFF, 0xFF), ~ six
-         Color(0x00, 0x00, 0x00, 0xFF), ~ seven
-         Color(0x80, 0x80, 0x80, 0xFF)  ~ eight
+         Raylib.Color(0x00, 0x00, 0x00, 0x00), ~ zero
+         Raylib.Color(0x00, 0x00, 0xFF, 0xFF), ~ one
+         Raylib.Color(0x00, 0xFF, 0x00, 0xFF), ~ two
+         Raylib.Color(0xFF, 0x00, 0x00, 0xFF), ~ three
+         Raylib.Color(0x00, 0x00, 0x87, 0xFF), ~ four
+         Raylib.Color(0x9B, 0x2C, 0x00, 0xFF), ~ five
+         Raylib.Color(0x00, 0xFF, 0xFF, 0xFF), ~ six
+         Raylib.Color(0x00, 0x00, 0x00, 0xFF), ~ seven
+         Raylib.Color(0x80, 0x80, 0x80, 0xFF)  ~ eight
       )
 }
 
 define function main():{
-   SetConfigFlags(8192)
-   InitWindow(W, H, NAME)
-   SetTargetFPS(FPS)
+   Raylib.set_config_flags(Raylib.Flag.WINDOW_HIGHDPI)
+   win = Raylib.Window(W, H, NAME)
+   win.set_target_fps(FPS)
    
-   let mine_texture = LoadTexture('src/minesweeper_mine.png')
-   let flag_texture = LoadTexture('src/minesweeper_flag.png')
-   let font  = LoadFont('src/ARIAL.TTF')
+   let mine_texture = Raylib.Texture('src/minesweeper_mine.png')
+   let flag_texture = Raylib.Texture('src/minesweeper_flag.png')
+   let font  = Raylib.Font('src/ARIAL.TTF')
    let base
    
    let grid = Grid(<(W - (BLOCK_SIZE) * (GRID_W)), (H - (BLOCK_SIZE) * (GRID_H))> // 2, mine_texture, flag_texture, font)
    
-   while not WindowShouldClose() do:{
-      BeginDrawing()
-      ClearBackground(BLACK)
+   while not win.should_close() do:{
+      win.begin_drawing()
+      win.clear(Raylib.Color.BLACK)
       
       if not grid.first_click:{
          grid.get_first_click()
@@ -375,15 +384,7 @@ define function main():{
       }
       else: break
       
-      EndDrawing()
+      win.end_drawing()
    }
    
-   UnloadFont(font)
-   UnloadTexture(flag_texture)
-   UnloadTexture(mine_texture)
-   
-   ~ TYPE CHECKING: typeof() allows for explicit runtime type checks.
-   if typeof(base) === "instance": UnloadTexture(base)
-   
-   CloseWindow()
 }

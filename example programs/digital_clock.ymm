@@ -9,7 +9,7 @@
 `
 ~ needs: Raylib (a graphical window; install with: yenv install Raylib)
 
-import * from Raylib
+import Raylib
 import * from Math
 import Time
 import Vector
@@ -19,6 +19,9 @@ import Vector
 let const W = 1000
 let const H = 600
 let const FPS = 60
+
+~ The window is made in main(); the segments draw on it.
+let win = None
 let const SEGMENT_TRI_LEN = 20
 let const SEGMENT_REC_LEN = 60
 let const SEGMENT_CIRCLE_RADIUS = 15
@@ -39,8 +42,8 @@ define class Segment: {
       ~ MAGIC METHODS: __construct__ is the built-in initializer (constructor).
       ~ PARAMETERS:
       ~ - pos:vector() -> Type-locked to the vector type.
-      ~ - OffColor:object(GRAY) -> Has a default value of GRAY if omitted.
-      define function __construct__(pos:vector(), mode:int(), OffColor:object(GRAY), LitColor:object(RED)):{
+      ~ - OffColor:object(Raylib.Color.GRAY) -> Has a default value of Raylib.Color.GRAY if omitted.
+      define function __construct__(pos:vector(), mode:int(), OffColor:object(Raylib.Color.GRAY), LitColor:object(Raylib.Color.RED)):{
          ~ LOGICAL GATES & ERROR HANDLING: y-- uses explicit wording for checks.
          if mode is not in [obj.VERT, obj.HOR, obj.DDOT]: throw ValueError, "mode should be either Segement.VERT, Segment.HOR or Segement.DDOT"
          
@@ -72,33 +75,33 @@ define class Segment: {
                ~ MULTI-ASSIGNMENT: y-- allows clean unpacking into multiple variables.
                ~ Note the native Vector math: self.pos + <-COS60, SIN60> * SEGMENT_TRI_LEN
                let top, left, right = self.pos, (self.pos + <-COS60, SIN60> * SEGMENT_TRI_LEN), (self.pos + <COS60, SIN60> * SEGMENT_TRI_LEN)
-               DrawTriangle(top, left, right, color)
+               win.draw_triangle(top, left, right, color)
                
                ~ middle rectangle
-               DrawRectangleV(left, <SEGMENT_TRI_LEN, SEGMENT_REC_LEN>, color)
+               win.draw_rectangle_v(left, <SEGMENT_TRI_LEN, SEGMENT_REC_LEN>, color)
                
                ~ bottom triangle
                let top_left, top_right, bottom =  (left + <0, SEGMENT_REC_LEN>), (right + <0, SEGMENT_REC_LEN>), (top + <0, (SEGMENT_REC_LEN + 2 * SEGMENT_TRI_LEN * SIN60)>)
-               DrawTriangle(top_left, bottom, top_right, color)
+               win.draw_triangle(top_left, bottom, top_right, color)
                break
             }
             case 1 then do:{
                ~ left triangle
                let left, top, bottom = self.pos, (self.pos +  <SIN60, -COS60> * SEGMENT_TRI_LEN), (self.pos + <SIN60, COS60> * SEGMENT_TRI_LEN)
-               DrawTriangle(top, left, bottom, color)
+               win.draw_triangle(top, left, bottom, color)
                
                ~ middle rectangle
-               DrawRectangleV(top, <SEGMENT_REC_LEN, SEGMENT_TRI_LEN>, color)
+               win.draw_rectangle_v(top, <SEGMENT_REC_LEN, SEGMENT_TRI_LEN>, color)
                
                ~ right triangle
-               DrawTriangle(top + <SEGMENT_REC_LEN, 0>, bottom + <SEGMENT_REC_LEN, 0>, left + <SEGMENT_REC_LEN + 2 * SEGMENT_TRI_LEN * SIN60, 0>, color)
+               win.draw_triangle(top + <SEGMENT_REC_LEN, 0>, bottom + <SEGMENT_REC_LEN, 0>, left + <SEGMENT_REC_LEN + 2 * SEGMENT_TRI_LEN * SIN60, 0>, color)
                break
             }
             case 2 do:{
                ~ upper circle
-               DrawCircleV(self.pos + <25 , 50 + SEGMENT_CIRCLE_RADIUS>, SEGMENT_CIRCLE_RADIUS, color)
+               win.draw_circle_v(self.pos + <25 , 50 + SEGMENT_CIRCLE_RADIUS>, SEGMENT_CIRCLE_RADIUS, color)
                ~ lower circle
-               DrawCircleV(self.pos + <25 , 75 + 4 * SEGMENT_CIRCLE_RADIUS>, SEGMENT_CIRCLE_RADIUS, color)
+               win.draw_circle_v(self.pos + <25 , 75 + 4 * SEGMENT_CIRCLE_RADIUS>, SEGMENT_CIRCLE_RADIUS, color)
                break
             }
             default do: {
@@ -117,7 +120,7 @@ define class Segment: {
 
 define class Multiplexer: {
    #public:
-      define function __construct__(pos:vector(), seperation:int(25), OffColor:object(GRAY), LitColor:object(RED)):{
+      define function __construct__(pos:vector(), seperation:int(25), OffColor:object(Raylib.Color.GRAY), LitColor:object(Raylib.Color.RED)):{
          ```
          ~     E
          ~    ___
@@ -286,8 +289,8 @@ define class Multiplexer: {
   Code outside main() is strictly for declarations (classes, functions, vars).
 `
 define function main():{
-   let C = Color(100,100,100,40)
-   SetConfigFlags(8192)
+   let C = Raylib.Color(100,100,100,40)
+   Raylib.set_config_flags(Raylib.Flag.WINDOW_HIGHDPI)
    ~ THE 'omit' KEYWORD: 
    ~ The Multiplexer constructor takes (pos, separation, OffColor, LitColor).
    ~ By using 'omit', we skip the 'separation' argument, forcing it to use 
@@ -300,16 +303,16 @@ define function main():{
    let sep1 = Segment(<300, 200>, Segment.DDOT, C)
    let sep2 = Segment(<655, 200>, Segment.DDOT, C)
    
-   InitWindow(W, H, "Digital Clock")
-   SetTargetFPS(FPS)
+   win = Raylib.Window(W, H, "Digital Clock")
+   win.set_target_fps(FPS)
    let lis_ddot = 0
    let on = false
    
-   while not WindowShouldClose() do:{
-      BeginDrawing()
+   while not win.should_close() do:{
+      win.begin_drawing()
       let time = Time.Local(Time.Now())
-      ClearBackground(BLACK)
-      DrawFPS(10, 10)
+      win.clear(Raylib.Color.BLACK)
+      win.draw_fps(10, 10)
       
       hourM.display(time["hour"])
       minuteM.display(time["min"])
@@ -330,7 +333,6 @@ define function main():{
       sep1.display()
       sep2.display()
       
-      EndDrawing()
+      win.end_drawing()
    }
-   CloseWindow()
 }

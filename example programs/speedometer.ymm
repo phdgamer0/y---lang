@@ -9,7 +9,7 @@
 ~ needs: Raylib (a graphical window; install with: yenv install Raylib)
 
 import * from Math
-import * from Raylib
+import Raylib
 
 ~ CONSTANTS: Fully optimized at compile time.
 let const CIRCLE_RADIUS = 300
@@ -18,14 +18,17 @@ let const WIN_WIDTH = 800
 
 ~ MUTABLE VARIABLES: Declared with 'let', these can change during runtime.
 let THICKNESS = 2
+
+~ The window is made in main(); the drawing functions draw on it.
+let win = None
 let car_speed = 0
 let our_speed = 0
 let step = 0.0001
 let SPEED_STEP = 1
 
 define function Draw_Speed_Meter(outer_color, inside_color, line_colors, _number_colors): {
-	DrawCircleSector(<WIN_WIDTH/2, WIN_HEIGHT/2 >, CIRCLE_RADIUS + 3, 150, 390, 400, outer_color)
-	DrawCircleSector(<WIN_WIDTH/2, WIN_HEIGHT/2 >, CIRCLE_RADIUS, 150, 390, 400, inside_color)
+	win.draw_circle_sector(<WIN_WIDTH/2, WIN_HEIGHT/2 >, CIRCLE_RADIUS + 3, 150, 390, 400, outer_color)
+	win.draw_circle_sector(<WIN_WIDTH/2, WIN_HEIGHT/2 >, CIRCLE_RADIUS, 150, 390, 400, inside_color)
 	Draw_Speed_Lines(line_colors)
 }
 
@@ -44,61 +47,61 @@ define function Draw_Speed_Lines(line_colors): {
       ~ NATIVE BOOLEAN CONVERSION: 0 is falsy, non-zero is truthy.
       if not(j % 2): {
          ~ Vector addition/subtraction and indexing (outer[0], outer[1])
-         DrawLineEx(outer, <outer[0] - 30 * Cos(i), outer[1] + 30 * Sin(i) >, THICKNESS, line_colors)
+         win.draw_line_ex(outer, <outer[0] - 30 * Cos(i), outer[1] + 30 * Sin(i) >, THICKNESS, line_colors)
          
          ~ SWITCH STATEMENT: Using 'then do:' continues evaluation, but here 
          ~ we explicitly 'break' in each case.
          switch (j):{
             case 0 then do: {
-               DrawText(f'{j*10}', outer[0] - 40 * Cos(i), outer[1] + 60 * Sin(i), 20, WHITE)
+               win.draw_text(f'{j*10}', int(outer[0] - 40 * Cos(i)), int(outer[1] + 60 * Sin(i)), 20, Raylib.Color.WHITE)
                break
             }
             case 2 then do: {
-               DrawText(f'{j*10}', outer[0] - 40 * Cos(i), outer[1] + 90 * Sin(i), 20, WHITE)
+               win.draw_text(f'{j*10}', int(outer[0] - 40 * Cos(i)), int(outer[1] + 90 * Sin(i)), 20, Raylib.Color.WHITE)
                break
             }
             case 4 then do: {
-               DrawText(f'{j*10}', outer[0] - 40 * Cos(i), outer[1] + 10 * Sin(i), 20, WHITE)
+               win.draw_text(f'{j*10}', int(outer[0] - 40 * Cos(i)), int(outer[1] + 10 * Sin(i)), 20, Raylib.Color.WHITE)
                break
             }
             case 6 then do: {
-               DrawText(f'{j*10}', outer[0] - 40 * Cos(i), outer[1] + 30 * Sin(i), 20, WHITE)
+               win.draw_text(f'{j*10}', int(outer[0] - 40 * Cos(i)), int(outer[1] + 30 * Sin(i)), 20, Raylib.Color.WHITE)
                break
             }
             case 8 then do: {
-               DrawText(f'{j*10}', outer[0] - 40 * Cos(i), outer[1] + 35 * Sin(i), 20, WHITE)
+               win.draw_text(f'{j*10}', int(outer[0] - 40 * Cos(i)), int(outer[1] + 35 * Sin(i)), 20, Raylib.Color.WHITE)
                break
             }
             case 10 then do: {
-               DrawText(f'{j*10}', outer[0] - 10 * Cos(i), outer[1] + 40 * Sin(i), 20, WHITE)
+               win.draw_text(f'{j*10}', int(outer[0] - 10 * Cos(i)), int(outer[1] + 40 * Sin(i)), 20, Raylib.Color.WHITE)
                break
             }
             case 12 then do: {
-               DrawText(f'{j*10}', outer[0] - 10, outer[1] + 40 * Sin(i), 20, WHITE)
+               win.draw_text(f'{j*10}', int(outer[0] - 10), int(outer[1] + 40 * Sin(i)), 20, Raylib.Color.WHITE)
                break
             }
             case 14 then do: {
-               DrawText(f'{j*10}', outer[0] - 80 * Cos(i), outer[1] + 37 * Sin(i), 20, RED)
+               win.draw_text(f'{j*10}', int(outer[0] - 80 * Cos(i)), int(outer[1] + 37 * Sin(i)), 20, Raylib.Color.RED)
                break
             }
             case 16 then do: {
-               DrawText(f'{j*10}', outer[0] - 70 * Cos(i), outer[1] + 40 * Sin(i), 20, RED)
+               win.draw_text(f'{j*10}', int(outer[0] - 70 * Cos(i)), int(outer[1] + 40 * Sin(i)), 20, Raylib.Color.RED)
                break
             }
             case 18 then do: {
-               DrawText(f'{j*10}', outer[0] - 70 * Cos(i), outer[1] + 37 * Sin(i), 20, RED)
+               win.draw_text(f'{j*10}', int(outer[0] - 70 * Cos(i)), int(outer[1] + 37 * Sin(i)), 20, Raylib.Color.RED)
                break
             }
             case 20 then do: {
-               DrawText(f'{j*10}', outer[0] - 70 * Cos(i), outer[1] + 10 * Sin(i), 20, RED)
+               win.draw_text(f'{j*10}', int(outer[0] - 70 * Cos(i)), int(outer[1] + 10 * Sin(i)), 20, Raylib.Color.RED)
                break
             }
             case 22 then do: {
-               DrawText(f'{j*10}', outer[0] - 70 * Cos(i), outer[1] + 70 * Sin(i), 20, RED)
+               win.draw_text(f'{j*10}', int(outer[0] - 70 * Cos(i)), int(outer[1] + 70 * Sin(i)), 20, Raylib.Color.RED)
                break
             }
             case 24 do: {
-               DrawText(f'{j*10}', outer[0] - 75 * Cos(i), outer[1] + 60 * Sin(i), 20, RED)
+               win.draw_text(f'{j*10}', int(outer[0] - 75 * Cos(i)), int(outer[1] + 60 * Sin(i)), 20, Raylib.Color.RED)
                break
             }
             default do: {
@@ -106,21 +109,21 @@ define function Draw_Speed_Lines(line_colors): {
             }
          }
       }
-      else: DrawLineEx(outer, <outer[0] - 20 * Cos(i), outer[1] + 20 * Sin(i) >, THICKNESS / 2, line_colors)
+      else: win.draw_line_ex(outer, <outer[0] - 20 * Cos(i), outer[1] + 20 * Sin(i) >, THICKNESS / 2, line_colors)
 	}
 }
 
 define function Draw_speed_line(step): {
 	if car_speed < our_speed: {
-	   DrawLineEx(<WIN_WIDTH/2, WIN_HEIGHT/2 >, <400 + 250 * Cos(7 * PI / 6 - PI * our_speed / 180), 400 - 250 * Sin(7 * PI / 6 - PI * our_speed / 180) >, THICKNESS, RED)
+	   win.draw_line_ex(<WIN_WIDTH/2, WIN_HEIGHT/2 >, <400 + 250 * Cos(7 * PI / 6 - PI * our_speed / 180), 400 - 250 * Sin(7 * PI / 6 - PI * our_speed / 180) >, THICKNESS, Raylib.Color.RED)
       ~ Calling the lambda function
       our_speed -= lam(step)
    }
    elif car_speed > our_speed: {
-      DrawLineEx(<WIN_WIDTH/2, WIN_HEIGHT/2 >, <400 + 250 * Cos(7 * PI / 6 - PI * our_speed / 180), 400 - 250 * Sin(7 * PI / 6 - PI * our_speed / 180) >, THICKNESS, RED)
+      win.draw_line_ex(<WIN_WIDTH/2, WIN_HEIGHT/2 >, <400 + 250 * Cos(7 * PI / 6 - PI * our_speed / 180), 400 - 250 * Sin(7 * PI / 6 - PI * our_speed / 180) >, THICKNESS, Raylib.Color.RED)
       our_speed += lam(step)
    }
-	else: DrawLineEx(<WIN_WIDTH/2, WIN_HEIGHT/2 >, <400 + 250 * Cos(7 * PI / 6 - PI * car_speed / 180), 400 - 250 * Sin(7 * PI / 6 - PI * car_speed / 180) >, THICKNESS, RED)
+	else: win.draw_line_ex(<WIN_WIDTH/2, WIN_HEIGHT/2 >, <400 + 250 * Cos(7 * PI / 6 - PI * car_speed / 180), 400 - 250 * Sin(7 * PI / 6 - PI * car_speed / 180) >, THICKNESS, Raylib.Color.RED)
 }
 
 `
@@ -135,18 +138,18 @@ let lam = define lambda function(k: float(0.05)) -> float(): {
 
 define function show_details(): {
     ~ F-strings evaluate variables inline
-	DrawText(f"{car_speed} Km/h", WIN_WIDTH/2-40, WIN_HEIGHT/2 - 125, 20, WHITE)
+	win.draw_text(f"{car_speed} Km/h", int(WIN_WIDTH/2-40), int(WIN_HEIGHT/2 - 125), 20, Raylib.Color.WHITE)
 }
 
 define function main(): {
    ~ 1. Stop Windows from lying
-   SetConfigFlags(8192)
+   Raylib.set_config_flags(Raylib.Flag.WINDOW_HIGHDPI)
 
-   InitWindow(WIN_WIDTH, WIN_HEIGHT, "speedometer")
-   SetTargetFPS(60)
+   win = Raylib.Window(WIN_WIDTH, WIN_HEIGHT, "speedometer")
+   win.set_target_fps(60)
    
    ~ 2. Ask the OS for the true monitor scale (e.g., 1.25)
-   let _scale = GetWindowScaleF()
+   let _scale = win.scale_dpi().x
    
    `
      TEXTURE CACHING OPTIMIZATION:
@@ -156,43 +159,41 @@ define function main(): {
      texture, saving massive amounts of CPU/GPU overhead!
    `
    for i in range(2) do:{
-      BeginDrawing()
-      ClearBackground(BLACK)
-      Draw_Speed_Meter(SKYBLUE, BLACK, WHITE, RED)
-      EndDrawing()
+      win.begin_drawing()
+      win.clear(Raylib.Color.BLACK)
+      Draw_Speed_Meter(Raylib.Color.SKYBLUE, Raylib.Color.BLACK, Raylib.Color.WHITE, Raylib.Color.RED)
+      win.end_drawing()
    }
    
-   let img = LoadImageFromScreen()
-   let txt = LoadTextureFromImage(img)
-   UnloadImage(img) ~ Free RAM!
+   let img = win.screenshot_image()
+   let txt = img.to_texture()
+   img.close() ~ Free RAM!
    
-   while not WindowShouldClose() do: {
-      BeginDrawing()
-      ClearBackground(BLACK)
+   while not win.should_close() do: {
+      win.begin_drawing()
+      win.clear(Raylib.Color.BLACK)
       
       ~ 3. THE SCALE FIX: 
       ~ Windows bloated the screenshot by our 'scale' factor.
       ~ We use DrawTexturePro to crush it perfectly back into our logical window!
-      let src = Rectangle(0, 0, txt.width, txt.height)
-      let dest = Rectangle(0, 0, WIN_WIDTH, WIN_HEIGHT)
-      DrawTexturePro(txt, src, dest, <0, 0>, 0.0, WHITE)
+      let src = Raylib.Rectangle(0, 0, txt.width, txt.height)
+      let dest = Raylib.Rectangle(0, 0, WIN_WIDTH, WIN_HEIGHT)
+      txt.draw_pro(src, dest, <0, 0>, 0.0, Raylib.Color.WHITE)
       
       ~ STRING.ASCII() CASTING:
-      if car_speed < 240 and(IsKeyPressed("W".ascii()) or IsKeyDown("W".ascii())): {
+      if car_speed < 240 and(Raylib.Keyboard.is_pressed("W".ascii()) or Raylib.Keyboard.is_down("W".ascii())): {
          car_speed += SPEED_STEP
       }
-      elif car_speed > 0 and(IsKeyPressed("S".ascii()) or IsKeyDown("S".ascii())): {
+      elif car_speed > 0 and(Raylib.Keyboard.is_pressed("S".ascii()) or Raylib.Keyboard.is_down("S".ascii())): {
          car_speed -= SPEED_STEP
       }
       
       show_details()
       Draw_speed_line(0.05)
-      DrawFPS(10, 10)
+      win.draw_fps(10, 10)
       
-      EndDrawing()
+      win.end_drawing()
    }
    
-   ~ Always unload Raylib textures to prevent memory leaks!
-   UnloadTexture(txt)
-   CloseWindow()
+   ~ Textures and the window unload themselves when the last reference goes.
 }

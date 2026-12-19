@@ -12,7 +12,7 @@
 `
 ~ needs: Raylib (a graphical window; install with: yenv install Raylib)
 
-import * from Raylib
+import Raylib
 import * from Math
 import Vector
 
@@ -32,12 +32,12 @@ let const PATH = "absolute/path/to/value_for_cpp_compile.h"
 
 ~ TUPLE CREATION: Enclosing values in parentheses creates an immutable Tuple. 
 let const COLOR_MAP = (
-   Color(0XFF, 0XD5, 0X4F, 0XFF),
-   Color(0XFF, 0X8C, 0X00, 0XFF),
-   Color(0XE6, 0X3E, 0X00, 0XFF),
-   Color(0X93, 0X00, 0X77, 0XFF),
-   Color(0X3A, 0X00, 0X88, 0XFF),
-   Color(0X0A, 0X00, 0X1A, 0XFF)
+   Raylib.Color(0XFF, 0XD5, 0X4F, 0XFF),
+   Raylib.Color(0XFF, 0X8C, 0X00, 0XFF),
+   Raylib.Color(0XE6, 0X3E, 0X00, 0XFF),
+   Raylib.Color(0X93, 0X00, 0X77, 0XFF),
+   Raylib.Color(0X3A, 0X00, 0X88, 0XFF),
+   Raylib.Color(0X0A, 0X00, 0X1A, 0XFF)
 )
 
 let zoom = 2.0F
@@ -72,13 +72,13 @@ define function choose_the_best_color(num:int()):{
    let new_g = int(lcolor.g * (1 - t) + rcolor.g * t)
    let new_b = int(lcolor.b * (1 - t) + rcolor.b * t)
    
-   return Color(new_r, new_g, new_b, 255)
+   return Raylib.Color(new_r, new_g, new_b, 255)
 }
 
 define function main():{
-   SetConfigFlags(8192)
-   InitWindow(W, H, NAME)
-   SetTargetFPS(FPS)
+   Raylib.set_config_flags(Raylib.Flag.WINDOW_HIGHDPI)
+   let win = Raylib.Window(W, H, NAME)
+   win.set_target_fps(FPS)
    
    `
      THE C++ PAYLOAD:
@@ -87,7 +87,11 @@ define function main():{
      the string directly using concatenation!
    `
    let code = "
-   #include <raylib.h>
+   #include <cstdio>
+   #include <vector>
+
+   // raylib is not linked into the compiled code, so it has its own tiny Color.
+   struct Color { unsigned char r, g, b, a; };
    #include <array>
    #include <chrono>
    
@@ -121,7 +125,7 @@ define function main():{
    
    float dx = (max_x - min_x) / (float)W;
    float dy = (max_y - min_y) / (float)H;
-   std::vector<Color> pixel_buffer(W * H);
+   std::vector<long long> pixel_buffer(W * H * 4);
    auto start_time = std::chrono::high_resolution_clock::now();
    
    // 2. MULTI-THREADED MATH (Writes safely to RAM)
@@ -142,21 +146,16 @@ define function main():{
             iteration++;
          }
          // Save the color into the thread-safe flat array instead of drawing!
-         pixel_buffer[pixel_y * W + pixel_x] = precomputed_palette[iteration];
-      }
-   }
-   
-   // 3. SINGLE-THREADED DRAWING (Safely talks to the GPU)
-   for (int pixel_y = 0; pixel_y < H; pixel_y++) {
-      for (int pixel_x = 0; pixel_x < W; pixel_x++) {
-         DrawPixel(pixel_x, pixel_y, pixel_buffer[pixel_y * W + pixel_x]);
+         Color c = precomputed_palette[iteration];
+         long long i4 = (pixel_y * W + pixel_x) * 4;
+         pixel_buffer[i4] = c.r; pixel_buffer[i4 + 1] = c.g; pixel_buffer[i4 + 2] = c.b; pixel_buffer[i4 + 3] = c.a;
       }
    }
    
    auto end_time = std::chrono::high_resolution_clock::now();
    auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(end_time - start_time);
-   TraceLog(LOG_INFO, \"PURE C++ EXECUTION TIME: %d ms\", (int)duration.count());
-   return 0;
+   std::printf(\"PURE C++ EXECUTION TIME: %d ms\\n\", (int)duration.count());
+   return pixel_buffer;
    "
    
    ~ THE C++ ARGUMENT BINDING:
@@ -172,38 +171,28 @@ define function main():{
       "max_y" : max_y
    }
    
-   ~ 'None' is the explicit representation of an absent value.
-   let retVal = None
-   
-   for flush in range(2) do:{   
-      BeginDrawing()
-      ClearBackground(BLACK)
-      ~ THE FFI EXECUTION:
-      ~ This compiles the string using the local C++ compiler with -O3 optimizations,
-      ~ executes it seamlessly, and returns control to the y-- VM!
-      ~ We are leaving almost 480 million computations to the optimized backend.
-      cppCompile(code, retVal, args, PATH)
-      ~ Dont forget to pass the Path to the function as well! 
-      
-      EndDrawing()
-   }
+   ~ THE FFI EXECUTION:
+   ~ This compiles the string using the local C++ compiler with -O3 optimizations,
+   ~ executes it seamlessly, and returns control to the y-- VM!
+   ~ We are leaving almost 480 million computations to the optimized backend.
+   ~ The C++ code cannot draw (raylib lives inside the Raylib library, not in the compiled
+   ~ code), so it returns the pixels as a flat list of R, G, B, A bytes.
+   ~ Dont forget to pass the Path to the function as well! 
+   let pixels = cppCompile(code, [], args, PATH)
   
-   ~ Back in y--, we capture the screen output the C++ code just drew.
-   let img = LoadImageFromScreen()
-   let txt = LoadTextureFromImage(img)
-   UnloadImage(img)
-   let src = Rectangle(0, 0, txt.width, txt.height)
-   let dest = Rectangle(0, 0, W, H)
-   while not WindowShouldClose() do:{
-      BeginDrawing()
-      ClearBackground(COLOR_MAP[0])
+   ~ Back in y--, we put those pixels into a texture on the GPU.
+   let txt = Raylib.Image.gen_color(W, H, Raylib.Color.BLACK).to_texture()
+   txt.update(pixels)
+   let src = Raylib.Rectangle(0, 0, txt.width, txt.height)
+   let dest = Raylib.Rectangle(0, 0, W, H)
+   while not win.should_close() do:{
+      win.begin_drawing()
+      win.clear(COLOR_MAP[0])
       
       ~ Render the static texture computed by our native C++ payload
-      DrawTexturePro(txt, src, dest, <0, 0>, 0.0F, WHITE)   
+      txt.draw_pro(src, dest, <0, 0>, 0.0F, Raylib.Color.WHITE)   
       
-      EndDrawing()
+      win.end_drawing()
    }
    
-   UnloadTexture(txt)
-   CloseWindow()
 }
