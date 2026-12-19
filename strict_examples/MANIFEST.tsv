@@ -896,7 +896,7 @@ book/ch04/fn_values.ymm	strict	yes
 book/ch04/fn_values_bad.ymm	dynamic-by-purpose	no	deliberate error test: the original is refused by the checker too (S0031: abs has several signatures, no function value in strict)
 book/ch04/generic_dynamic.ymm	strict	yes	
 book/ch04/generic_errors.ymm	dynamic-by-purpose	no	deliberate error test: the original is refused by the checker too (S0043 generic-operation on T, plus the bare Stack and wrong type-argument count)
-book/ch04/generic_first.ymm	strict	no	return of a string or list that is shared with a list at 3:53
+book/ch04/generic_first.ymm	strict	yes	
 book/ch04/generic_stack.ymm	strict	yes	
 book/ch04/int_basic.ymm	strict	yes	
 book/ch04/int_big.ymm	strict	yes	
