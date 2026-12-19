@@ -1,6 +1,7 @@
 #include "ylang/int128.hpp"
 // Stage S2 of `#mode=strict`: the static type of every expression (operators, literals, indexing, fields).
 #include "strict_internal.hpp"
+#include "strict_generic.hpp"
 #include "strict_walk.hpp"
 #include "ylang/type_test.hpp"
 #include "ylang/fixed_kinds.hpp"
@@ -249,6 +250,9 @@ TypeP StrictTc::exprInner(Expr *e, TypeP expected) {
 		if (v->name == "None")
 			return tNone();
 		VarInfo *vi = lookup(v->name);
+		if (!vi)
+			if (const GenericDecl *gd = gen::decl(v->name))
+				return genericValue(v, *gd);
 		if (vi) {
 			switch (vi->kind) {
 			case VarInfo::Function:
@@ -640,6 +644,11 @@ TypeP StrictTc::comprehension(CompExpr *c, TypeP expected) {
 // ------------------------------------------------------------------ index, slice, fields
 TypeP StrictTc::index(IndexExpr *e) {
 	TypeP base = expr(e->base);
+	if (base->k == TK::Var) {
+		refuseVar(base, "an index", e);
+		if (e->index) expr(e->index);
+		return tInvalid();
+	}
 	if (e->index && e->index->type == ExprType::SLICE) {
 		auto *s = static_cast<SliceExpr *>(e->index);
 		for (Expr *x : {s->start, s->end, s->step})
@@ -849,6 +858,8 @@ TypeP StrictTc::get(GetExpr *g) {
 	TypeP ot = expr(g->object);
 	if (ot->k == TK::Invalid)
 		return ot;
+	if (refuseVar(ot, "the member '" + g->name + "'", g))
+		return tInvalid();
 	if (ot->k == TK::Module && ot->name.compare(0, 5, "file:") == 0) {
 		auto mit = modules.find(ot->name.substr(5));
 		auto mod = mit == modules.end() ? nullptr : mit->second;
@@ -1490,13 +1501,16 @@ TypeP StrictTc::binary(BinExpr *b, TypeP expected) {
 	// unary forms
 	if (b->op == TokenType::NOT) {
 		TypeP t = expr(b->right);
-		(void)t;
+		if (refuseVar(t, "'not'", b))
+			return tInvalid();
 		return tBool();
 	}
 	if (b->op == TokenType::BITWISE_NOT) {
 		TypeP t = strictEnumUnder(expr(b->right));
 		if (t->k == TK::Invalid)
 			return t;
+		if (refuseVar(t, "'!!'", b))
+			return tInvalid();
 		if (t->k == TK::Fixed && !fwIsFloat(fwFromName(t->name)))
 			return t;
 		if (t->k == TK::Int || t->k == TK::Bool)
@@ -1530,6 +1544,8 @@ TypeP StrictTc::binary(BinExpr *b, TypeP expected) {
 		}
 		if (t->k == TK::Invalid)
 			return t;
+		if (refuseVar(t, "unary '-'", b))
+			return tInvalid();
 		if (t->k == TK::Int || t->k == TK::Bool)
 			return tInt();
 		if (t->k == TK::Float || t->k == TK::BigInt || t->k == TK::Vector) // -<1, 2> negates every element
@@ -1580,5 +1596,14 @@ TypeP StrictTc::binary(BinExpr *b, TypeP expected) {
 			L = expr(b->left, R);
 	}
 	(void)expected;
+	if (b->op == TokenType::IS || b->op == TokenType::IS_NOT) {
+		if (L->k == TK::Var) {
+			refuseVar(L, "a type test", b, "generic-narrow");
+			return tBool();
+		}
+	} else if ((L->k == TK::Var || R->k == TK::Var) && b->op != TokenType::STRICT_EQ && b->op != TokenType::STRICT_NEQ) {
+		refuseVar(L->k == TK::Var ? L : R, std::string("'") + opText(b->op) + "'", b);
+		return tInvalid();
+	}
 	return binaryTypes(b->op, L, R, b);
 }

@@ -24,6 +24,7 @@ static std::map<std::string, std::map<std::string, TypeP>> &libConstants() {
 }
 bool (*gStrictDescends)(const std::string &, const std::string &) = nullptr;
 TypeP (*gStrictClassIter)(const std::string &) = nullptr;
+std::string (*gStrictClassDisplay)(const std::string &) = nullptr;
 TypeP (*gStrictEnumUnder)(const std::string &) = nullptr;
 
 // ------------------------------------------------------------------ interning
@@ -99,6 +100,7 @@ TypeP tVarTuple(TypeP e) {
 	t.flex = true;
 	return intern(t);
 }
+TypeP tVar(const std::string &n) { return simple(TK::Var, n.c_str()); }
 TypeP tClass(const std::string &n) {
 	SType t;
 	t.k = TK::Class;
@@ -208,9 +210,10 @@ std::string SType::str() const {
 	case TK::Dict: return list("dict[");
 	case TK::Pair: return list("pair[");
 	case TK::Tuple: return flex ? "tuple[" + args[0]->str() + ", ...]" : list("tuple[");
-	case TK::Class: return name == "path" ? "Path" : name == "permission" ? "Permission" : name == "serial" ? "Serial" : name; // the FileStream types are written with a capital
+	case TK::Class: return name == "path" ? "Path" : name == "permission" ? "Permission" : name == "serial" ? "Serial" : gStrictClassDisplay ? gStrictClassDisplay(name) : name; // the FileStream types are written with a capital
 	case TK::ClassObj: return name.empty() ? "class" : "class[" + name + "]";
 	case TK::Enum: return name;
+	case TK::Var: return name;
 	case TK::Module: return "module " + name;
 	case TK::Any: {
 		std::string s = name.empty() ? "any" : name;

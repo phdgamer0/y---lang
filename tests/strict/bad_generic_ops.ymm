@@ -1,0 +1,22 @@
+#mode=strict
+define function add[T](const a: T, const b: T) -> T: { return a + b }
+define function less[T](const a: T, const b: T) -> bool: { return a < b }
+define function neg[T](const a: T) -> T: { return -a }
+define function idx[T](const a: T) -> int: { return a[0] }
+define function size_of[T](const a: T) -> int: { return a.size() }
+define function field_of[T](const a: T) -> int: { return a.x }
+define function call_it[T](const a: T) -> int: { return a() }
+define function as_int[T](const a: T) -> int: { return a }
+define function from_int[T]() -> T: { let x: T = 5 return x }
+define function loop_over[T](const a: T) -> None: { for const x in a do: { println(x) } }
+define function truthy[T](const a: T) -> bool: { if a: { return true } return false }
+define function loose_eq[T](const a: T, const b: T) -> bool: { return a == b }
+define function ok_none[T](const a: T, const b: T | None) -> bool: { if b is None: { return false } return a === b }
+define function ok_things[T](const a: T, const b: T) -> list[T]: {
+   println(a)
+   if a === b: { return [a, b] }
+   return [a]
+}
+define function main() -> None: {
+   println(ok_things(1, 2))
+}

@@ -1,0 +1,47 @@
+#mode=strict
+define class Stack[T]: {
+   #public:
+      define function __construct__() -> object: { let self.items: list[T] = [] }
+      define function push(const x: T) -> Stack[T]: { self.items.append(x) return self }
+      define function pop() -> T: { return self.items.pop() }
+      define function size() -> int: { return length(self.items) }
+      define function empty() -> bool: { return length(self.items) === 0 }
+      define function name() -> str: { return self.__class_name__ }
+   #protected:
+   #private:
+}
+define class Pair[K, V]: {
+   #public:
+      define function __construct__(const k: K, const v: V) -> object: {
+         let self.key: K = k
+         let self.value: V = v
+      }
+      define function flip() -> Pair[V, K]: { return Pair[V, K](self.value, self.key) }
+      define function show() -> str: { return string(self.key) + "=" + string(self.value) }
+   #protected:
+   #private:
+}
+define function last[T](const xs: list[T]) -> T: { return xs[length(xs) - 1] }
+define function count_down[T](const xs: list[T], const n: int) -> list[T]: {
+   if n === 0: { return [] }
+   return [xs[0]] + count_down(xs, n - 1)
+}
+define function both[A, B](const a: A, const b: B) -> Pair[A, B]: { return Pair[A, B](a, b) }
+define function main() -> None: {
+   let ss := Stack[list[int]]()
+   ss.push([1, 2]).push([3])
+   println(ss.pop(), ss.size(), ss.empty())
+   let sp := Stack[Pair[str, int]]()
+   sp.push(Pair[str, int]("a", 1))
+   println(sp.pop().show(), Pair[str, int]("b", 2).flip().show())
+   let q: Pair[int, list[int]] = Pair[int, list[int]](1, [7])
+   println(q.show())
+   println(last([1, 2, 3]), last(["p", "q"]), last([[1], [2, 3]]))
+   println(count_down(["z"], 3))
+   let b := both(1, "one")
+   println(b.show(), b.flip().show())
+   let s2 := Stack[int]()
+   println(s2.name(), Stack[str]().name(), typeof(s2))
+   println(s2)
+   s2.pop()
+}

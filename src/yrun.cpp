@@ -754,7 +754,22 @@ int main(int argc, char *argv[]) {
 			bool nativeStrict = false;
 			if (pragma.strict) {
 				if (std::getenv("YMM_STRICT_OLD")) nativeWhy = "forced to the old backend (YMM_STRICT_OLD)";
-				else onBigStack([&] { gFxRelease = releaseBuild; gIntOverflow = intOverflow; gPrettyCpp = emitOnly; nativeStrict = strictEmitCpp(program, p.stem().string(), nativeCpp, nativeWhy); });
+				else onBigStack([&] {
+					gFxRelease = releaseBuild; gIntOverflow = intOverflow; gPrettyCpp = emitOnly;
+					std::vector<Stmt *> monoProgram; // generics (docs/generics.md): the program with one ordinary class / function per instance
+					bool hasGenerics = false;
+					for (Stmt *t : program)
+						if (t && ((t->type == StmtType::CLASS && !static_cast<ClassStmt *>(t)->typeParams.empty()) || (t->type == StmtType::FUNC && !static_cast<FuncStmt *>(t)->typeParams.empty()))) hasGenerics = true;
+					if (hasGenerics) {
+						StrictOptions mo;
+						mo.file = scriptArgs[0];
+						for (auto &kv : interp.env->vars) mo.knownBuiltins.push_back(kv.first);
+						mo.mono = true;
+						mo.monoOut = &monoProgram;
+						strictTypeCheck(program, mo);
+					}
+					nativeStrict = strictEmitCpp(hasGenerics ? monoProgram : program, p.stem().string(), nativeCpp, nativeWhy);
+				});
 				if (strictReport) std::cerr << "strict-native: " << (nativeStrict ? "yes" : "no: " + nativeWhy) << "\n";
 			}
 			CppTranspiler transpiler(&chunk);

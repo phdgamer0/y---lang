@@ -13,6 +13,8 @@ struct ParamInfo {
 	Expr *defaultValue = nullptr;
 };
 struct StrictModule;
+struct GenericDecl;
+struct GenInst;
 struct FuncInfo {
 	std::string name, owner; // owner: the class for a method, "" for a function
 	std::vector<ParamInfo> params;
@@ -115,6 +117,8 @@ struct StrictTc {
 	GetExpr *assignTargetNode = nullptr; // the field being stored to: a missing field is S0009, a method S0010 (as in S1), not S0020
 	int quiet = 0; // >0: pre-passes whose diagnostics are dropped
 	bool dumping = false;
+	bool mono = false;  // generics: rewrite the AST to the instances (native backend only)
+	bool isSub = false; // checking an imported module: generics are not supported there
 	std::string curFn;
 	std::map<std::string, TypeP> globalTypes; // top-level variables, kept after the scopes are gone (a module's exports)
 	std::vector<std::string> knownBuiltins;
@@ -217,6 +221,10 @@ struct StrictTc {
 	TypeP getExpected = nullptr;
 	TypeP lambda(LambdaExpr *l, TypeP expected);
 	TypeP call(CallExpr *c, TypeP expected);
+	TypeP genericCall(CallExpr *c, const GenericDecl &g, TypeP expected);
+	TypeP genericValue(VarExpr *v, const GenericDecl &g);
+	bool refuseVar(TypeP t, const std::string &what, Expr *at, const char *kind = "generic-operation"); // a type parameter used in a way version 1 does not allow
+	std::vector<std::string> genericParents(ClassStmt *c); // the parent names with `inherits Base[int]` made into instance names
 	TypeP callClassValue(CallExpr *c, TypeP classType);
 	TypeP classHookResult(CallExpr *c);
 	TypeP methodCall(MethodCallExpr *m, TypeP expected);
@@ -242,3 +250,6 @@ struct StrictTc {
 	// ---- modules
 	std::shared_ptr<StrictModule> loadModule(const std::string &path, ImportStmt *at);
 };
+
+// strict_calls.cpp: the one overload of `cands` that fits a call
+TypeP strictUserCall(StrictTc &ck, Expr *node, std::vector<Expr *> &args, std::vector<std::shared_ptr<FuncInfo>> &cands, const std::string &shown, Resolved::Kind kind, std::vector<CopyMode> *modes);

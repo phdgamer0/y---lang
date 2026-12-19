@@ -348,6 +348,18 @@ const char *cppOf(K k) {
 K elemOf(K k) { return k == K::LI ? K::I : k == K::LF ? K::F : K::B; }
 const char *elemCpp(K k) { return k == K::LI ? "long long" : k == K::LF ? "double" : "ys::B8"; }
 
+// generics: an instance is emitted as `Stack_int`; the program sees the name it wrote (`Stack`)
+std::map<std::string, std::string> gMonoDisplay;
+std::string dn(const std::string &s) {
+	auto it = gMonoDisplay.find(s);
+	if (it != gMonoDisplay.end()) return it->second;
+	size_t dot = s.find('.');
+	if (dot != std::string::npos) {
+		auto j = gMonoDisplay.find(s.substr(0, dot));
+		if (j != gMonoDisplay.end()) return j->second + s.substr(dot);
+	}
+	return s;
+}
 std::string quote(const std::string &s) {
 	std::string r = "\"";
 	char buf[8];
@@ -2380,6 +2392,11 @@ public:
 		gUserClasses.clear();
 		gClassParents.clear();
 		gEnumKind.clear();
+		gMonoDisplay.clear();
+		for (Stmt *t : program0) {
+			if (t && t->type == StmtType::CLASS && !static_cast<ClassStmt *>(t)->genericOrigin.empty()) gMonoDisplay[static_cast<ClassStmt *>(t)->name] = static_cast<ClassStmt *>(t)->genericOrigin;
+			if (t && t->type == StmtType::FUNC && !static_cast<FuncStmt *>(t)->genericOrigin.empty()) gMonoDisplay[static_cast<FuncStmt *>(t)->name] = static_cast<FuncStmt *>(t)->genericOrigin;
+		}
 		push(); // globals
 		{ // LT3: a top-level `let g : int = 6` after `let g : int = 5` of the file is the same name bound again (the functions read the latest value): an assignment, when both are plain scalars of one type
 			std::map<std::string, LetStmt *> firstLet;
@@ -2731,7 +2748,7 @@ public:
 			gfnDefs += "static " + cppT(fd->sty) + " gfn_" + n + " = " + namedFnValueRaw(n, ve).c + ";\n";
 		}
 		std::string cids;
-		for (CInfo *ci : classOrder) cids += "inline const ys::ClassId ys_cid_" + ci->name + "{" + quote(ci->name) + ", [](const ys::Obj *o) { return dynamic_cast<const C_" + ci->name + " *>(o) != nullptr; }};\ninline const ys::ClassId *C_" + ci->name + "::ys_clsid() const { return &ys_cid_" + ci->name + "; }\n"; // LT8A
+		for (CInfo *ci : classOrder) cids += "inline const ys::ClassId ys_cid_" + ci->name + "{" + quote(dn(ci->name)) + ", [](const ys::Obj *o) { return dynamic_cast<const C_" + ci->name + " *>(o) != nullptr; }};\ninline const ys::ClassId *C_" + ci->name + "::ys_clsid() const { return &ys_cid_" + ci->name + "; }\n"; // LT8A
 		o << fwd << structs << cids << globals << "\n" << protos << gfnDefs << "\n" << classDefs << defs << "\n";
 		o << "static void y_top() {\n";
 		if (!dynGlobals.empty() || !objGlobals.empty() || !dtorClasses.empty() || usesLibs) {
@@ -3285,7 +3302,7 @@ public:
 				FuncStmt *df = nullptr;
 				for (FuncStmt *f : ci.methods) if (f->name == "__destruct__") df = f;
 				st += "    ys::Obj *ys_dobj() override { return this; }\n    bool ys_predtor() override { ys_run_dtor(); return true; }\n";
-				st += "    void ys_run_dtor() override { if (ddead) return; ddead = true; try { static const std::vector<const char *> _all = {\"Error\"}; ys::TryReg _tr(&_all); " + fns[df].cpp + "(); } catch (ys::Error &_de) { ys::dtor_failed(" + quote(ci.name) + ", _de); } }\n";
+				st += "    void ys_run_dtor() override { if (ddead) return; ddead = true; try { static const std::vector<const char *> _all = {\"Error\"}; ys::TryReg _tr(&_all); " + fns[df].cpp + "(); } catch (ys::Error &_de) { ys::dtor_failed(" + quote(dn(ci.name)) + ", _de); } }\n";
 				st += "    void ys_dkids(std::vector<ys::op<ys::Obj>> &o) override;\n"; // out of line: the field classes are complete there
 				d += "void " + C + "::ys_dkids(std::vector<ys::op<ys::Obj>> &o) {\n" + dk + "}\n";
 			}
@@ -3315,7 +3332,7 @@ public:
 			}
 		}
 		if (isErr) st += "    std::vector<std::string> ys_lineage() const override;\n";
-		st += "    const char *ys_cname() const override { return " + quote(ci.name) + "; }\n";
+		st += "    const char *ys_cname() const override { return " + quote(dn(ci.name)) + "; }\n";
 		st += "    const ys::ClassId *ys_clsid() const override;\n";
 		if (gHashCls.count(ci.name)) st += "    std::size_t ys_vhash() const override;\n";
 		st += "    bool ys_ideq(const ys::Obj &) const override;\n    std::string ys_str() const override;\n" + std::string(hasInspect(ci) ? "    std::string ys_lstr() const override;\n" : "") + "    ys::op<ys::Obj> ys_clone(ys::Memo &) const override;\n    void ys_deepen_" + ci.name + "(ys::Memo &);\n};\n";
@@ -3351,8 +3368,8 @@ public:
 			d += "std::string " + C + "::ys_str() const {\n";
 			if (use && kindOf(use->retSty) != K::S) d += "    ys::DispGuard _dg;\n    const_cast<" + C + " *>(this)->C_" + fns[use].cls->name + "::" + fns[use].cpp + "();\n    ys::raise(\"TypeError\", " + quote(use->name + "() must return a string, got " + vmTypeName(use->retSty, use->line, use->col)) + ", ys::g_disp_line, ys::g_disp_col);\n";
 			else if (use) d += "    ys::DispGuard _dg;\n    return const_cast<" + C + " *>(this)->C_" + fns[use].cls->name + "::" + fns[use].cpp + "();\n";
-			else if (isErr) d += "    return ys::fmt_err(*this, " + quote(ci.name) + ");\n";
-			else d += "    return \"<" + ci.name + " instance>\";\n";
+			else if (isErr) d += "    return ys::fmt_err(*this, " + quote(dn(ci.name)) + ");\n";
+			else d += "    return \"<" + dn(ci.name) + " instance>\";\n";
 			d += "}\n";
 			if (hasInspect(ci)) { // LT-B4: inside a container the VM shows __inspect__ (else __display__)
 				FuncStmt *insp = nullptr;
@@ -3371,7 +3388,7 @@ public:
 				std::string vh = ft->k == TK::Int ? "std::hash<long long>{}(f_" + n + ")" : ft->k == TK::Float ? "std::hash<double>{}(f_" + n + ")" : ft->k == TK::Bool ? "std::hash<bool>{}(f_" + n + ")" : "std::hash<std::string>{}(f_" + n + ")";
 				d += "    ph = std::hash<std::string>{}(" + quote(n) + ");\n    ph ^= (" + vh + " + 0x9e3779b9) + 0x9e3779b9 + (ph << 6) + (ph >> 2);\n    fx ^= ph;\n";
 			}
-			d += "    std::size_t seed = 0;\n    seed ^= std::hash<std::string>{}(" + quote(ci.name) + ") + 0x9e3779b9 + (seed << 6) + (seed >> 2);\n    seed ^= fx + 0x9e3779b9 + (seed << 6) + (seed >> 2);\n    return seed;\n}\n";
+			d += "    std::size_t seed = 0;\n    seed ^= std::hash<std::string>{}(" + quote(dn(ci.name)) + ") + 0x9e3779b9 + (seed << 6) + (seed >> 2);\n    seed ^= fx + 0x9e3779b9 + (seed << 6) + (seed >> 2);\n    return seed;\n}\n";
 		}
 		// `===` on objects compares the class and every field, deeply (the VM's strictEquals; probed in docs/strict-mode-log-s5.md)
 		{
@@ -3386,7 +3403,7 @@ public:
 		if (isErr) { // the class, its user ancestors, then the built-in ones (the VM's class chain of an error instance)
 			std::string lin;
 			std::string root;
-			for (CInfo *x : ci.mro) { lin += (lin.empty() ? "" : ", ") + quote(x->name); if (!x->errRoot.empty()) root = x->errRoot; }
+			for (CInfo *x : ci.mro) { lin += (lin.empty() ? "" : ", ") + quote(dn(x->name)); if (!x->errRoot.empty()) root = x->errRoot; }
 			for (std::string b = root; !b.empty();) {
 				lin += ", " + quote(b);
 				const ErrorTypeInfo *ei = findErrorType(b);
@@ -6337,7 +6354,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 				std::string rd = sr.mode == 0 ? "this->ys_sget_" + g->name + "()" : "sget_" + sr.cls->name + "_" + g->name + "()";
 				std::string wr = sr.mode == 0 ? "this->ys_sset_" + g->name : "sset_" + sr.cls->name + "_" + g->name;
 				// the VM names the class that is written: the run-time class for `obj`, the named class for `Class.f`
-				Sink sk{"ys::S_FIELD", sr.mode == 0 ? "(std::string(this->ys_cname()) + " + quote("." + g->name) + ").c_str()" : sr.cls->name + "." + g->name, a->line, a->col};
+				Sink sk{"ys::S_FIELD", sr.mode == 0 ? "(std::string(this->ys_cname()) + " + quote("." + g->name) + ").c_str()" : dn(sr.cls->name) + "." + g->name, a->line, a->col};
 				sk.raw = sr.mode == 0;
 				if (a->op == TokenType::ASSIGN && fk == K::S && a->value->type != ExprType::STRING) unsup("assignment of a non-literal string to a static field (is it the program's constant or a new string?)", a->line, a->col);
 				if (a->op == TokenType::ASSIGN) out += I + wr + "(" + convE(a->value, fk, sk, tg->sty) + ");\n";
@@ -10186,7 +10203,7 @@ Em Emitter::bindCall(FnInfo &fi, const std::vector<Expr *> &cargs, int line, int
 			std::string named;
 			for (auto &pn : namedFixed) named += (named.empty() ? "" : ", ") + quote(pn);
 			for (auto &kn : kwNamed) named += (named.empty() ? "" : ", ") + quote(kn.name);
-			kwPre += "ys::kw_check(" + kwD + ", " + quote(fd->name) + ", {" + kwFixed + "}, {" + named + "}, " + (kIdx < np ? "true" : "false") + ", " + loc + "); ";
+			kwPre += "ys::kw_check(" + kwD + ", " + quote(dn(fd->name)) + ", {" + kwFixed + "}, {" + named + "}, " + (kIdx < np ? "true" : "false") + ", " + loc + "); ";
 			for (size_t q = 0; q < np; q++) {
 				const ParamSpec &pq = fd->params[q];
 				if (q == kIdx) continue;

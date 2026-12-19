@@ -13,6 +13,12 @@ class Parser {
 	int scopeDepth = 0;
 	int nestDepth = 0; // parseExpr/parseBlock nesting, capped so deep source gives a SyntaxError instead of a stack overflow
 	std::set<string> classNames; // `define class X` seen anywhere in the tokens: X is usable as a type
+	std::set<string> genericNames; // `define class X[T]` / `define function f[T]` seen anywhere: `X[int]` in an expression names type arguments
+	std::set<string> tvars;		  // the type parameters of the generic declaration being parsed
+	std::map<string, std::shared_ptr<TypeSpec>> tsubst; // making an instance: type parameter -> the type it is bound to
+	string instName;				  // making an instance: the name of the declaration
+	std::vector<std::shared_ptr<TypeSpec>> parseTypeArgs(); // after `[`: `int, str]`
+	std::shared_ptr<GenericSrc> captureGeneric(size_t from);
 
  public:
 	bool anyClassType = false; // loading saved type text: any unknown name is a class
@@ -70,6 +76,8 @@ class Parser {
 	std::shared_ptr<TypeSpec> parseTypeSpec(bool topLevel = true, bool elemConst = false);
 	ValueType typeNameToValueType(const string &t, const Token &at);
 	Stmt *parseStmt();
+	// a generic declaration parsed again with its type parameters bound (tsubst) and renamed to `name`: an ordinary declaration
+	static Stmt *instantiate(const GenericSrc &src, const std::map<string, std::shared_ptr<TypeSpec>> &bound, const string &name);
 };
 // -------------------- RUNTIME -------------------
 

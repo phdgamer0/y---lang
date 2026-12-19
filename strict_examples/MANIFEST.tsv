@@ -3854,7 +3854,7 @@ example programs/rpn_calculator.ymm	dynamic-by-purpose	no	an empty collection li
 example programs/serial_module.ymm	dynamic-by-purpose	no	deliberate TypeError test: Serial.open(PORT, "fast") that the checker refuses
 example programs/sorting_algorithms.ymm	strict	yes	
 example programs/speedometer.ymm	library	no	the library 'Raylib' has no strict signatures yet
-example programs/stack_and_queue.ymm	failed	no	the Stack holds int and str values: no single element type (`list[int | str]` would need push/pop result types int | str)
+example programs/stack_and_queue.ymm	strict	yes	
 example programs/state_machine.ymm	strict	yes	
 example programs/string_methods_edit.ymm	strict	yes	
 example programs/string_methods_query.ymm	strict	yes	

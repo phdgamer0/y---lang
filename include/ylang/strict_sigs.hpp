@@ -28,6 +28,8 @@ TypeP tDict(TypeP k, TypeP v);
 TypeP tTuple(const std::vector<TypeP> &e);
 TypeP tVarTuple(TypeP e);
 TypeP tClass(const std::string &name);
+TypeP tVar(const std::string &name); // a type parameter of a generic declaration
+extern std::string (*gStrictClassDisplay)(const std::string &name); // an instance of a generic class is named `Stack_int`: shown as `Stack[int]`
 TypeP tClassObj(const std::string &name);
 TypeP tEnum(const std::string &name);	// a member of enum `name`
 TypeP strictEnumUnder(TypeP t);			// the int / str an Enum type is at run time; any other type gives itself

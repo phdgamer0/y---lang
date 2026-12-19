@@ -2206,3 +2206,15 @@ Branch `strict/perf1` from `feature-transpiler`; notes in `docs/perf-1.md` and `
 - `int(bigint)` raises OverflowError past 64 bits (`int overflow: int(V) (N bits) needs M bits, int holds 64 (signed: 63+sign)`), in the VM and both native backends; strict hint text updated. `int(1e30)` and `int("huge")` still give a bigint; `int(uint64 > 2**63-1)` now raises.
 - Book: only `examples/ch04/conv_int.ymm` (`int(2 ** 80)`) changes.
 - Tests: `fixes12_bigint_eq` in `tests/`, `tests/transpile`, `tests/strict/native`.
+
+## Generics 1 (D153)
+
+Branch `strict/generics1` from `feature-transpiler`; user text `docs/generics.md`, notes in `docs/longtail.md` ("Generics 1").
+
+- Syntax: `define function first[T](...)`, `define class Stack[T]` / `Pair[K, V]`, `Stack[int]()`, `first[int](xs)`, `let s: Stack[int] = Stack()`, `inherits Stack[int]`. No constraints, no narrowing of `T`, invariant instances.
+- VM and dynamic files: type parameters erased (parsed, then dropped); `.ymc` / `.yb` unchanged.
+- Checker: the generic body is checked once with opaque `T`; a call infers `T` and uses a concrete instance (an ordinary class or function named `Stack_int` / `first_int`, made by parsing the generic's tokens again). New codes S0042-S0046.
+- Native: monomorphisation, one class or function per type argument list; run-time names stay `Stack`.
+- `stack_and_queue` now strict with `Stack[T]` / `Queue[T]`: manifest failed 1 -> 0, strict 2,522 -> 2,523, native 2,472 -> 2,473.
+- Tests: `tests/generics_erased`, `ok_generic_basic`, five `bad_generic_*`, native `generic_basic` / `_nested` / `_objects` / `_compose`. Checks: `tests/run.sh` 341/0, `tests/strict/run.sh` 256/0, examples 0 failures, sanitizer clean 1,002.
+- Not done (version 2): constraints, generic methods, class type arguments from constructor arguments, generics across imports, variance.

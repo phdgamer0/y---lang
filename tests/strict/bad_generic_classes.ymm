@@ -1,0 +1,36 @@
+#mode=strict
+define class Box[T]: {
+   #public:
+      define function __construct__(const v: T) -> object: { let self.v: T = v }
+      define function get() -> T: { return self.v }
+      define function put(const v: T) -> None: { self.v = v }
+      define function map[U](const f: function[(T) -> U]) -> U: { return f(self.v) }
+   #protected:
+   #private:
+}
+define class Plain: {
+   #public:
+      define function __construct__() -> object: { let self.n: int = 0 }
+   #protected:
+   #private:
+}
+define class Wrong: inherits Box: {
+   #public:
+   #protected:
+   #private:
+}
+define function takes(const b: Box[int | str]) -> None: { println(b.get()) }
+define function main() -> None: {
+   let a: Box = Box[int](1)
+   let b: Box[int, int] = Box[int](1)
+   let c: Box[str] = Box[int](1)
+   let d: Box[int | str] = Box[int](1)
+   let e: int = Box[str]("a").get()
+   let f: Plain[int] = Plain()
+   let g := Box(1)
+   let h: Box[int] = Box[int]("x")
+   let i := Box[int](1)
+   i.put("s")
+   takes(Box[int](2))
+   println(Box[int, str](1).get())
+}

@@ -323,6 +323,40 @@ Parser::Parser(vector<Token> &t) : tokens(t) {
 	for (size_t i = 0; i + 1 < tokens.size(); i++)
 		if (tokens[i].type == TokenType::CLASS && tokens[i + 1].type == TokenType::IDENTIFIER)
 			classNames.insert(tokens[i + 1].value);
+	for (size_t i = 0; i + 3 < tokens.size(); i++) // `define class X[` / `define [cached] function f[`
+		if (tokens[i].type == TokenType::DEFINE) {
+			size_t k = i + 1;
+			if (tokens[k].type == TokenType::CACHED) k++;
+			if ((tokens[k].type == TokenType::CLASS || tokens[k].type == TokenType::FUNCTION) && k + 2 < tokens.size() && tokens[k + 1].type == TokenType::IDENTIFIER && tokens[k + 2].type == TokenType::LBRACKET)
+				genericNames.insert(tokens[k + 1].value);
+		}
+}
+
+vector<std::shared_ptr<TypeSpec>> Parser::parseTypeArgs() {
+	vector<std::shared_ptr<TypeSpec>> r;
+	do {
+		r.push_back(parseTypeSpec(false, true));
+	} while (match(TokenType::COMMA));
+	consume(TokenType::RBRACKET, "Expected ']' after the type arguments");
+	return r;
+}
+std::shared_ptr<GenericSrc> Parser::captureGeneric(size_t from) {
+	auto g = std::make_shared<GenericSrc>();
+	g->tokens.assign(tokens.begin() + from, tokens.begin() + pos);
+	g->tokens.push_back(tokens.back()); // the END token
+	g->classNames = classNames;
+	g->genericNames = genericNames;
+	return g;
+}
+Stmt *Parser::instantiate(const GenericSrc &src, const std::map<string, std::shared_ptr<TypeSpec>> &bound, const string &name) {
+	vector<Token> toks = src.tokens;
+	Parser p(toks);
+	p.classNames = src.classNames;
+	p.genericNames = src.genericNames;
+	p.tsubst = bound;
+	p.instName = name;
+	p.checkFallOff = false;
+	return p.parseStmt();
 }
 
 bool Parser::isAtEnd() { return peek().type == TokenType::END; }
@@ -1267,6 +1301,14 @@ Expr *Parser::parsePrimary() {
 		}
 	postfix:
 		while (true) {
+			if (expr && expr->type == ExprType::VAR && peek().type == TokenType::LBRACKET && peek().line == tokens[pos - 1].line) { // `Stack[int]`, `first[int]`: type arguments of a generic name
+				auto *gv = static_cast<VarExpr *>(expr);
+				if (gv->typeArgs.empty() && genericNames.count(gv->name)) {
+					advance();
+					gv->typeArgs = parseTypeArgs();
+					continue;
+				}
+			}
 			// a call or ++/-- on the next line starts a new statement
 			bool sameLine = pos == 0 || peek().line == tokens[pos - 1].line;
 			if (sameLine && match(TokenType::LPAREN)) {
@@ -1308,8 +1350,11 @@ Expr *Parser::parsePrimary() {
 						} while (match(TokenType::COMMA));
 					}
 					consume(TokenType::RPAREN, "Expected ')' to close the call");
-				if (auto v = dynamic_cast<VarExpr *>(expr))
-					expr = setPos(new CallExpr(v->name, args, modes), startTok);
+				if (auto v = dynamic_cast<VarExpr *>(expr)) {
+					auto *ce = new CallExpr(v->name, args, modes);
+					ce->typeArgs = v->typeArgs;
+					expr = setPos(ce, startTok);
+				}
 				else {
 					auto *call = new CallExpr("", args, modes);
 					call->callee = expr;
@@ -1441,6 +1486,19 @@ std::shared_ptr<TypeSpec> Parser::parseTypeSpec(bool topLevel, bool elemConst) {
 		else {
 			consume(TokenType::IDENTIFIER, "Expected type name");
 			t = tokens[pos - 1].value;
+			if (tsubst.count(t)) { // making an instance: the type parameter is the type it is bound to
+				auto b = std::make_shared<TypeSpec>(*tsubst[t]);
+				b->isRef |= a->isRef;
+				b->isConst |= a->isConst;
+				alts.push_back(b);
+				continue;
+			}
+			if (tvars.count(t)) { // a type parameter: no run-time check
+				a->base = ValueType::NOTYPE;
+				a->tvar = t;
+				alts.push_back(a);
+				continue;
+			}
 			// a library class or enum: `KitTest.Buffer` (the module name, then the name inside it)
 			while (isupper((unsigned char)t[0]) && peek().type == TokenType::DOT && pos + 1 < tokens.size() && tokens[pos + 1].type == TokenType::IDENTIFIER) {
 				advance();
@@ -1498,6 +1556,9 @@ std::shared_ptr<TypeSpec> Parser::parseTypeSpec(bool topLevel, bool elemConst) {
 			consume(TokenType::IDENTIFIER, "Expected a class name in class[...]");
 			a->className = tokens[pos - 1].value;
 			consume(TokenType::RBRACKET, "Expected ']' after the class name");
+		} else if (a->base == ValueType::INSTANCE && peek().type == TokenType::LBRACKET && !a->className.empty()) { // Stack[int]
+			advance();
+			a->typeArgs = parseTypeArgs();
 		} else if (match(TokenType::LBRACKET)) {
 			if (a->base != ValueType::LIST && a->base != ValueType::SET && a->base != ValueType::VECTOR &&
 				 a->base != ValueType::TUPLE && a->base != ValueType::DICT && a->base != ValueType::PAIRED)
@@ -1871,16 +1932,38 @@ Stmt *Parser::parseStmt() {
 			}
 		}
 		if (isClass) {
+			size_t declFrom = pos;
 			Token startTok = advance();
 			consume(TokenType::CLASS, "Expected 'class' keyword");
 			consume(TokenType::IDENTIFIER, "Expected class name");
 			string className = tokens[pos - 1].value;
+			string genericName = className;
+			vector<string> typeParams;
+			if (match(TokenType::LBRACKET)) { // define class Stack[T]
+				do {
+					consume(TokenType::IDENTIFIER, "Expected a type parameter name");
+					typeParams.push_back(tokens[pos - 1].value);
+				} while (match(TokenType::COMMA));
+				consume(TokenType::RBRACKET, "Expected ']' after the type parameters");
+			}
+			bool isInstance = !instName.empty() && declFrom == 0;
+			if (isInstance) {
+				className = instName;
+				typeParams.clear();
+			}
+			std::set<string> savedTvars = tvars;
+			for (auto &tp : typeParams)
+				tvars.insert(tp);
 			consume(TokenType::COLON, "Expected ':' after class name");
 			vector<string> parents;
+			vector<vector<std::shared_ptr<TypeSpec>>> parentArgs;
 			if (match(TokenType::INHERITS)) {
 				do {
 					consume(TokenType::IDENTIFIER, "Expected parent class name");
 					parents.push_back(tokens[pos - 1].value);
+					parentArgs.emplace_back();
+					if (match(TokenType::LBRACKET)) // inherits Base[int]
+						parentArgs.back() = parseTypeArgs();
 				} while (match(TokenType::COMMA));
 				consume(TokenType::COLON,
 					"Expected ':' after inheritance declaration");
@@ -1938,11 +2021,18 @@ Stmt *Parser::parseStmt() {
 					"blocks.",
 					startTok.line, startTok.col);
 			}
-			return setPos(new ClassStmt(className, parents, publicBody,
-								  privateBody, protectedBody),
-				startTok);
+			tvars = savedTvars;
+			auto *cls = new ClassStmt(className, parents, publicBody, privateBody, protectedBody);
+			cls->typeParams = typeParams;
+			bool anyArgs = false;
+			for (auto &pa : parentArgs) anyArgs |= !pa.empty();
+			if (anyArgs) cls->parentArgs = parentArgs;
+			if (!typeParams.empty()) cls->gsrc = captureGeneric(declFrom);
+			if (isInstance) cls->genericOrigin = genericName;
+			return setPos(cls, startTok);
 		}
 		if (isNamedFunction) {
+			size_t declFrom = pos;
 			Token defTok = advance();
 			bool isCached = false;
 			if (match(TokenType::CACHED))
@@ -1951,6 +2041,23 @@ Stmt *Parser::parseStmt() {
 			consume(TokenType::IDENTIFIER, "Expected function name");
 			string fname = tokens[pos - 1].value;
 			int fnameLine = tokens[pos - 1].line, fnameCol = tokens[pos - 1].col;
+			string genericName = fname;
+			vector<string> typeParams;
+			if (match(TokenType::LBRACKET)) { // define function first[T](...)
+				do {
+					consume(TokenType::IDENTIFIER, "Expected a type parameter name");
+					typeParams.push_back(tokens[pos - 1].value);
+				} while (match(TokenType::COMMA));
+				consume(TokenType::RBRACKET, "Expected ']' after the type parameters");
+			}
+			bool isInstance = !instName.empty() && declFrom == 0;
+			if (isInstance) {
+				fname = instName;
+				typeParams.clear();
+			}
+			std::set<string> savedTvars = tvars;
+			for (auto &tp : typeParams)
+				tvars.insert(tp);
 			vector<CaptureSpec> fcaptures;
 			bool fHasCaptures = parseCaptureList(fcaptures);
 			ValueType retType = ValueType::NOTYPE;
@@ -2092,7 +2199,11 @@ Stmt *Parser::parseStmt() {
 			if (checkFallOff && retNeedsReturn && fname != "__construct__" && fname != "__destruct__" && !blockLeaves(body))
 				throw SyntaxError("'" + fname + "' is declared `-> " + retText + "` but can reach its end without returning a value", fnameLine, fnameCol)
 					.help("every path must `return` a value, `throw`, or loop forever; a function that returns nothing is written `-> None`");
+			tvars = savedTvars;
 			auto *fn = new FuncStmt(fname, params, retArgs, body, retType, retConst, isCached, retRef);
+			fn->typeParams = typeParams;
+			if (!typeParams.empty()) fn->gsrc = captureGeneric(declFrom);
+			if (isInstance) fn->genericOrigin = genericName;
 			fn->captures = fcaptures;
 			fn->hasCaptures = fHasCaptures;
 			fn->returnSpec = returnSpec;

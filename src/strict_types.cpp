@@ -2,6 +2,7 @@
 // expressions are in strict_expr.cpp and calls in strict_calls.cpp.
 #include "installed_ymm.hpp"
 #include "strict_internal.hpp"
+#include "strict_generic.hpp"
 #include "strict_walk.hpp"
 #include "ylang/lexer.hpp"
 #include "ylang/fixed_kinds.hpp"
@@ -95,6 +96,8 @@ TypeP StrictTc::resolveSpec(const TypeSpec *s, ValueType base, bool havePlain, i
 		}
 		return tInvalid(); // NoType and bare collections are S0006 / S0007
 	}
+	if (!s->tvar.empty())
+		return tVar(s->tvar);
 	if (s->isJson)
 		return tJson();
 	if (!s->alts.empty()) {
@@ -190,6 +193,22 @@ TypeP StrictTc::resolveSpec(const TypeSpec *s, ValueType base, bool havePlain, i
 	case ValueType::INSTANCE: {
 		if (s->className.empty() || s->className == "object")
 			return tClass("object");
+		if (const GenericDecl *g = gen::decl(s->className); g && g->isClass && !findClass(s->className)) { // Stack[int]
+			if (s->typeArgs.size() != g->tparams.size()) {
+				err("generic-arity", "'" + g->name + "' takes " + std::to_string(g->tparams.size()) + " type argument(s): write " + g->name + "[" + g->tparams[0] + (g->tparams.size() > 1 ? ", ..." : "") + "]", line, col, g->name, "in the type of " + what);
+				return tInvalid();
+			}
+			std::vector<TypeP> args;
+			for (auto &ta : s->typeArgs) args.push_back(resolveSpec(ta.get(), ValueType::NOTYPE, false, line, col, what));
+			const GenInst *gi = gen::request(g->name, args);
+			if (!gi) return tInvalid();
+			if (mono) { const_cast<TypeSpec *>(s)->className = gi->name; const_cast<TypeSpec *>(s)->typeArgs.clear(); }
+			return tClass(gi->name);
+		}
+		if (!s->typeArgs.empty() && !gen::decl(s->className)) {
+			err("generic-arity", "'" + s->className + "' is not a generic class: it takes no type arguments", line, col, s->className, "not generic");
+			return tInvalid();
+		}
 		ClassData *cd = findClass(s->className);
 		if (!cd && (s->className == "Path" || s->className == "Permission" || s->className == "Serial")) // the library handle types (a user class of the same name wins)
 			return tClass(s->className == "Path" ? "path" : s->className == "Permission" ? "permission" : "serial");
@@ -367,8 +386,8 @@ void StrictTc::buildClass(ClassStmt *c, const std::shared_ptr<StrictModule> &) {
 		return;
 	cd->resolved = true;
 	cd->decl = c;
-	cd->parents = c->parents;
-	for (auto &p : c->parents) {
+	cd->parents = genericParents(c);
+	for (auto &p : cd->parents) {
 		if (p == "Enum")
 			cd->isEnum = true;
 		else if (ClassData *pd = findClass(p)) {
@@ -379,7 +398,7 @@ void StrictTc::buildClass(ClassStmt *c, const std::shared_ptr<StrictModule> &) {
 		} else
 			err("unknown-name", "the parent class '" + p + "' of '" + c->name + "' is not defined", c->line, c->col, p, "unknown class");
 	}
-	if (c->parents.size() > 1) {
+	if (cd->parents.size() > 1) {
 		bool ok = true;
 		mroC3(c->name, 0, &ok);
 		if (!ok)
@@ -677,6 +696,7 @@ std::shared_ptr<StrictModule> StrictTc::loadModule(const std::string &path, Impo
 	gModulesByFile[full] = mod;
 	StrictTc sub;
 	sub.file = full;
+	sub.isSub = true;
 	sub.modules = modules;
 	sub.knownBuiltins = knownBuiltins;
 	sub.program(mod->program);
@@ -1156,6 +1176,8 @@ void StrictTc::checkCondition(Expr *c) {
 	if (!c)
 		return;
 	TypeP t = expr(c); // every static type has a truthiness (as in the VM)
+	if (refuseVar(t, "a condition", c)) // generics 1: T is any type, its truth is not a property of the generic
+		return;
 	if (t && t->k == TK::Class && findMethods(t->name, "__to_bool__"))
 		killPaths(); // the truth of an object runs its __to_bool__
 }
@@ -1939,6 +1961,9 @@ std::vector<std::pair<std::string, VarInfo>> StrictTc::captureVars(const std::ve
 }
 
 void StrictTc::checkFunc(FuncStmt *f, ClassData *cls) {
+	if (!f->typeParams.empty())
+		err("generic-unsupported", std::string(cls ? "the method '" : "the nested function '") + f->name + "' has type parameters of its own: version 1 of generics allows them only on a top-level function and on a class", f->nameLine ? f->nameLine : f->line, f->nameLine ? f->nameCol : f->col, f->name, "type parameters here")
+			.helps.push_back("put the type parameter on the class (`define class Box[T]`) or on a top-level function");
 	fn = FnCtx();
 	fn.name = f->name;
 	fn.cls = cls;
@@ -2152,6 +2177,13 @@ void StrictTc::program(const std::vector<Stmt *> &prog) {
 	scopes.clear();
 	narrows.clear();
 	push();
+	if (isSub)
+		for (Stmt *t : prog) {
+			bool g = t && ((t->type == StmtType::CLASS && !static_cast<ClassStmt *>(t)->typeParams.empty()) || (t->type == StmtType::FUNC && !static_cast<FuncStmt *>(t)->typeParams.empty()));
+			if (g)
+				err("generic-unsupported", "a generic declaration in an imported module: version 1 of generics works inside one file", t->line, t->col, "", "generic in a module")
+					.helps.push_back("move the generic class or function into the file that uses it");
+		}
 	collect(prog);
 	// global functions, classes and built-ins are looked up by name
 	for (auto &kv : funcs) {
@@ -2252,22 +2284,71 @@ void StrictTc::program(const std::vector<Stmt *> &prog) {
 		gStrictDescends = [](const std::string &a, const std::string &b) { return gCurrent && gCurrent->descends(a, b); };
 }
 
+static void fixDiag(Diagnostic &d) {
+	d.title = gen::fixText(d.title);
+	d.label = gen::fixText(d.label);
+	d.focus = gen::fixText(d.focus);
+	for (auto &h : d.helps) h = gen::fixText(h);
+	for (auto &n : d.notes) n = gen::fixText(n);
+}
 std::vector<Diagnostic> strictTypeCheck(const std::vector<Stmt *> &prog, const StrictOptions &opts) {
-	gModuleSources.clear();
-	gModulesByFile.clear();
-	StrictTc ck;
-	ck.file = opts.file;
-	ck.dumping = opts.dump;
-	ck.knownBuiltins = opts.knownBuiltins;
-	gInferredReturns = opts.inferredReturns;
-	ck.program(prog);
-	gInferredReturns = nullptr;
-	if (opts.dumpOut)
-		*opts.dumpOut = ck.renderDump();
-	std::stable_sort(ck.out.begin(), ck.out.end(), [](const Diagnostic &a, const Diagnostic &b) {
+	gen::reset(prog);
+	bool generic = gen::any();
+	std::vector<Diagnostic> result;
+	if (generic) { // a name used by a generic and by another declaration: the generic takes the calls, the other could never be reached
+		std::map<std::string, int> seen;
+		for (Stmt *s : prog) {
+			std::string n = !s ? "" : s->type == StmtType::CLASS ? static_cast<ClassStmt *>(s)->name : s->type == StmtType::FUNC ? static_cast<FuncStmt *>(s)->name : "";
+			if (n.empty() || !gen::decl(n)) continue;
+			if (++seen[n] > 1) {
+				Diagnostic d;
+				d.kind = "generic-unsupported";
+				d.title = "'" + n + "' is a generic declaration and is defined again: version 1 of generics has no overloads of a generic";
+				d.line = s->line;
+				d.col = s->col;
+				d.label = "second definition";
+				result.push_back(d);
+			}
+		}
+	}
+	for (int pass = 0;; pass++) {
+		gModuleSources.clear();
+		gModulesByFile.clear();
+		gen::clearPendingSeen();
+		StrictTc ck;
+		ck.file = opts.file;
+		ck.dumping = opts.dump;
+		ck.knownBuiltins = opts.knownBuiltins;
+		ck.mono = opts.mono && generic;
+		gInferredReturns = opts.inferredReturns;
+		ck.program(generic ? gen::augment(prog, false) : prog);
+		gInferredReturns = nullptr;
+		if (generic && gen::pending()) { // instances were asked for that do not exist yet: make them and check again (this pass's messages may be wrong)
+			if (pass > 60 || gen::count() > 400) {
+				Diagnostic d;
+				d.kind = "generic-unsupported";
+				d.title = "too many instances of generic declarations: a generic function that calls itself with a larger type each time (`f[list[T]]` inside `f[T]`) never ends";
+				d.line = d.col = 1;
+				if (const GenericDecl *big = gen::biggest()) { d.line = big->decl->line; d.col = big->decl->col; d.label = "'" + big->name + "' keeps making new instances"; }
+				result.push_back(d);
+				break;
+			}
+			gen::materialize();
+			continue;
+		}
+		if (opts.dumpOut)
+			*opts.dumpOut = ck.renderDump();
+		for (auto &d : ck.out) result.push_back(d);
+		break;
+	}
+	if (opts.monoOut)
+		*opts.monoOut = generic ? gen::augment(prog, true) : prog;
+	if (generic)
+		for (auto &d : result) fixDiag(d);
+	std::stable_sort(result.begin(), result.end(), [](const Diagnostic &a, const Diagnostic &b) {
 		return a.line != b.line ? a.line < b.line : a.col < b.col;
 	});
-	return ck.out;
+	return result;
 }
 
 std::string StrictTc::renderDump() {

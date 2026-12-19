@@ -1,0 +1,39 @@
+#mode=strict
+define function first[T](const xs: list[T]) -> T: { return xs[0] }
+define function apply[T](const f: function[(T) -> T], const x: T) -> T: { return f(x) }
+define function pair_of[K, V](const k: K, const v: V) -> tuple[K, V]: { return (k, v) }
+define function same[T](const a: T, const b: T) -> bool: { return a === b }
+define class Stack[T]: {
+   #public:
+      define function __construct__() -> object: { let self.items: list[T] = [] }
+      define function push(const x: T) -> Stack[T]: { self.items.append(x) return self }
+      define function pop() -> T: { return self.items.pop() }
+      define function size() -> int: { return length(self.items) }
+   #protected:
+   #private:
+}
+define class IntStack: inherits Stack[int]: {
+   #public:
+   #protected:
+   #private:
+}
+define function inc(const x: int) -> int: { return x + 1 }
+define function main() -> None: {
+   println(first([3, 4]), first(["a", "b"]), first[int]([9]))
+   println(apply(inc, 4))
+   let const p := pair_of("k", 2)
+   println(p)
+   println(same(1, 1), same("a", "b"))
+   let s := Stack[int]()
+   s.push(1).push(2)
+   let const top: int = s.pop()
+   println(top, s.size())
+   let t: Stack[str] = Stack()
+   t.push("x")
+   println(t.pop(), typeof(t))
+   let i := IntStack()
+   i.push(5)
+   println(i.pop() + 1)
+   let const fs := [first[int]]
+   println(fs[0]([7, 8]))
+}
