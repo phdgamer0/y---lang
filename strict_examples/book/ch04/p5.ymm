@@ -1,0 +1,26 @@
+#mode=strict define function main() -> None: {
+   let a: int()
+   println(a, typeof(a))
+   let b: int(5)
+   println(b)
+   let c: string("hi")
+   println(c)
+   let d: float()
+   println(d)
+   let e: bool()
+   println(e)
+   let l: list[int]
+   println(l)
+   let m: list[int] = [1, 2, 3]
+   println(m)
+   let n: dict[int, int]
+   println(n)
+   let t: tuple[int]
+   println(t)
+   let s: set[int]
+   println(s)
+   let st: str()
+   println("[" + st + "]")
+   let o: None
+   println(o)
+}

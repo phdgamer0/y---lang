@@ -270,7 +270,7 @@ book/ch01/p5/t2.ymm	strict	yes
 book/ch01/p5/t3.ymm	strict	yes	
 book/ch01/p5/t4.ymm	failed	no	output differs from the original (rc 1 against 0): -[] warning[W0044 never-changed]: 'args' is never changed
 book/ch01/p5/t5.ymm	strict	yes	
-book/ch01/p5/t6.ymm	failed	no	checker: error[S0007 bare-collection-type]: the type of parameter 'args' of 'main' is a bare 'list': it has no element types
+book/ch01/p5/t6.ymm	strict	yes	
 book/ch01/p5/t7.ymm	strict	yes	
 book/ch01/p5/t8.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected expression)
 book/ch01/p5/t9.ymm	strict	yes	
@@ -787,12 +787,12 @@ book/ch03/paren1.ymm	dynamic-by-purpose	no	deliberate error test: the original f
 book/ch03/post1.ymm	strict	yes	
 book/ch03/post2.ymm	dynamic-by-purpose	no	the program calls something that is not a function: 'x' is a int, not a function (the original ends with E0018 NotCallableError)
 book/ch03/post3.ymm	strict	yes	
-book/ch03/post3b.ymm	failed	no	checker: error[S0027 no-signature]: the type of 'fns' is a bare 'function': it has no signature
+book/ch03/post3b.ymm	strict	yes	
 book/ch03/post4.ymm	strict	yes	
 book/ch03/post5.ymm	strict	yes	
 book/ch03/post6.ymm	strict	yes	
 book/ch03/post7.ymm	dynamic-by-purpose	no	the program calls something that is not a function: 'x' is a int, not a function (the original ends with E0018 NotCallableError)
-book/ch03/post8.ymm	failed	no	checker: error[S0005 missing-return-type]: 'pick' has no return type [the traced run saw: function]
+book/ch03/post8.ymm	strict	yes	
 book/ch03/pow1.ymm	strict	yes	
 book/ch03/pow2.ymm	strict	yes	
 book/ch03/pow3.ymm	strict	yes	
@@ -855,7 +855,7 @@ book/ch04/conv_list.ymm	failed	no	checker: error[S0023 cannot-infer-type]: list(
 book/ch04/conv_special.ymm	strict	yes	
 book/ch04/conv_string.ymm	strict	yes	
 book/ch04/decl_basic.ymm	strict	yes	
-book/ch04/decl_branch.ymm	failed	no	checker: error[S0001 untyped-declaration]: variable 'label' has no type
+book/ch04/decl_branch.ymm	strict	no	declaration without a value at 3:4
 book/ch04/decl_dynamic.ymm	dynamic-by-purpose	no	variable changes type (typed-ness demo)
 book/ch04/decl_global.ymm	strict	yes	
 book/ch04/decl_mismatch.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Mismatch in number of variables and values)
@@ -906,7 +906,7 @@ book/ch04/p13.ymm	dynamic-by-purpose	no	the program writes a const: list[int].ap
 book/ch04/p2.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to 'k': found float, expected int (the original ends with E0017 TypeError)
 book/ch04/p3.ymm	strict	yes	
 book/ch04/p4.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
-book/ch04/p5.ymm	failed	no	checker: error[S0007 bare-collection-type]: the type of 'l' is a bare 'list': it has no element types
+book/ch04/p5.ymm	strict	no	declaration without a value at 2:4
 book/ch04/p6.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete a' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
 book/ch04/p7.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'y' is not defined (the original catches an error and prints it)
 book/ch04/p8.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'secret' is not defined (the original catches an error and prints it)
@@ -941,7 +941,7 @@ book/ch04/typed_fn.ymm	dynamic-by-purpose	no	deliberate typed-variable/return Ty
 book/ch04/typed_forms.ymm	failed	no	checker: error[S0007 bare-collection-type]: the type of 'd' is a bare 'dict': it has no element types
 book/ch04/typed_list.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of list[int].append() takes (str) on a list[int] (the original catches an error and prints it)
 book/ch04/typed_multi.ymm	dynamic-by-purpose	no	deliberate typed-variable/return TypeError demo
-book/ch04/typed_names.ymm	failed	no	checker: error[S0007 bare-collection-type]: the type of 'f' is a bare 'list': it has no element types
+book/ch04/typed_names.ymm	strict	no	variable type None at 21:4
 book/ch04/typed_nested.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of list[int].append() takes (str) on a list[int] (the original catches an error and prints it)
 book/ch04/typed_nolet.ymm	dynamic-by-purpose	no	deliberate typed-variable/return TypeError demo
 book/ch04/typed_ref.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of list[int].append() takes (str) on a list[int] (the original catches an error and prints it)
@@ -1097,7 +1097,7 @@ book/ch05/ex/three_forms.ymm	strict	yes
 book/ch05/ex/tuple_elements_const.ymm	strict	yes	
 book/ch05/ex/vector_copy_let.ymm	strict	yes	
 book/ch05/ex/vector_deep.ymm	strict	yes	
-book/ch05/ex/vector_param.ymm	failed	no	checker: error[S0007 bare-collection-type]: the type of parameter 'v' of 'by_value' is a bare 'vector': it has no element types
+book/ch05/ex/vector_param.ymm	strict	no	vector or list-tuple parameter at 1:14
 book/ch05/ex/vector_shared.ymm	strict	yes	
 book/ch05/n/a1.ymm	strict	yes	
 book/ch05/n/a2.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to 'v': found int, expected str (the original ends with E0029 OwnershipError)

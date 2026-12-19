@@ -1,0 +1,15 @@
+#mode=strict define function inc(n: int) -> int: {
+   return n + 1
+}
+
+define function pick(which: bool) -> function[(int) -> int]: {
+   return inc if which else define lambda function(n: int) -> int: { return n * 10 }
+}
+
+define function main() -> None: {
+   println(pick(true)(5), pick(false)(5))
+   println([inc, inc][1](1), {"f": inc}["f"](2))
+   let words : list[str] = ["a", "b"]
+   println(words[0].upper(), "x y".split(" ")[1].upper())
+   println((inc)(1) + (inc)(2))
+}

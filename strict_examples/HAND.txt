@@ -7,3 +7,10 @@ book/ch15/p7/d/c36.ymm
 book/ch01/lap6.ymm
 book/ch01/lap7.ymm
 book/ch01/p4/l7.ymm
+book/ch01/p5/t6.ymm
+book/ch03/post3b.ymm
+book/ch03/post8.ymm
+book/ch04/decl_branch.ymm
+book/ch04/p5.ymm
+book/ch04/typed_names.ymm
+book/ch05/ex/vector_param.ymm
