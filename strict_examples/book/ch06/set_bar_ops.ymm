@@ -1,0 +1,12 @@
+#mode=strict define function main() -> None: {
+   let const a : set[int] = {1, 2, 3, 4}
+   let const b : set[int] = {3, 4, 5}
+   println((a | b) === {1, 2, 3, 4, 5}, (a & b) === {3, 4})
+   let c : set[int] = {9}
+   c |= a
+   println(c === {1, 2, 3, 4, 9})
+   c &= b
+   println(c === {3, 4})
+   println(3 | 5, 0 | 5, 0 & 5, 3 & 5)
+   println(5 | a, 0 & a)
+}

@@ -1,0 +1,27 @@
+#mode=strict import FileStream
+import Os
+
+define function main() -> None: {
+   let const dir : str = "/tmp/ymm_ch16_pos"
+   Os.MkDir(dir)
+   let const D := FileStream.Direction
+   let f := FileStream.open(dir + "/p.txt", D.CREATE, D.TRUNCATE)
+   println(f.size(), f.tell(), f.eof())
+   f.write("alpha\nbeta\ngamma\n")
+   f.flush()
+   println(f.size(), f.tell())
+   f.rewind()
+   println(f.read_line(), f.tell())
+   println(f.read_line(true) === "beta\n", f.eof())
+   println(f.read_line(), f.eof(), f.read_line())
+   println(f.seek(-6, FileStream.Whence.END), f.read())
+   println(f.seek(2), f.seek(3, FileStream.Whence.CURRENT), f.tell())
+   f.truncate(5)
+   println(f.size())
+   f.rewind()
+   println(f.read_raw(3), f.read_raw())
+   f.truncate()
+   println(f.size())
+   f.close()
+   Os.RmDir(dir, true)
+}

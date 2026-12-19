@@ -1,0 +1,17 @@
+#mode=strict import Regex
+import FileStream
+import Os
+
+define function main() -> None: {
+   Os.MkDir("/tmp/ymm_ch16_regex")
+   Os.Make("/tmp/ymm_ch16_regex", "log.txt")
+   let f := FileStream.open("/tmp/ymm_ch16_regex/log.txt")
+   f.write("ERROR disk full\nINFO ok\nERROR net down\n")
+   f.rewind()
+   println(Regex.find_all("ERROR \\w+", f))
+   println(Regex.find_all("ERROR \\w+", f))
+   f.rewind()
+   println(Regex.replace("INFO", f, "NOTE"))
+   f.close()
+   Os.RmDir("/tmp/ymm_ch16_regex", true)
+}

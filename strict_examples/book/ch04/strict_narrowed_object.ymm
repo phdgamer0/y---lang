@@ -1,0 +1,15 @@
+#mode=strict
+define class C: {
+   #public:
+      define function __construct__() -> None: { let self.n: int = 1 }
+   #protected:
+   #private:
+}
+define function show(const o: object()) -> None: {
+   if o is C as const v: {
+      println(v.n)
+   }
+}
+define function main() -> None: {
+   show(C())
+}

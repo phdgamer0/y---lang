@@ -1,0 +1,13 @@
+#mode=strict
+import Math
+
+define function main() -> None: {
+   let const root: float = Math.Sqrt(2)
+   let const floor: int = Math.Floor(2.5)
+   let const mean: float = Math.Mean([1, 2, 3])
+   let const prod: int = Math.Product([1, 2, 3])
+   let const hi: int = Math.Clamp(15, 0, 10)
+   let const lo: float = Math.Clamp(-1.5, 0.0, 1.0)
+   let const g: int = Math.Gcd(12, 18)
+   println(root, floor, mean, prod, hi, lo, g, Math.PI)
+}

@@ -780,6 +780,14 @@ book/ch03/macro6.ymm	dynamic-by-purpose	no	deliberate error test: the original f
 book/ch03/macro7.ymm	strict	yes	
 book/ch03/macro8.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (recursive <<replace>> macro: A -> B -> A)
 book/ch03/macro9.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (recursive <<replace>> macro: LOOP -> LOOP)
+book/ch03/macro_build.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too ('MODE' is not a <<replace>> macro or -D name (a <<if>> condition has only litera)
+book/ch03/macro_define.ymm	strict	yes	
+book/ch03/macro_engrave.ymm	strict	yes	
+book/ch03/macro_if.ymm	strict	yes	
+book/ch03/macro_if_bad.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too ('n' is not a <<replace>> macro or -D name (a <<if>> condition has only literals,)
+book/ch03/macro_import.ymm	strict	yes	
+book/ch03/macro_import_lib.ymm	strict	yes	
+book/ch03/macro_import_missing.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (<<import>>: cannot read the file 'nothing_here.ymm')
 book/ch03/neg1.ymm	strict	yes	
 book/ch03/own1.ymm	strict	yes	
 book/ch03/own2.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0029 OwnershipError too (Cannot take reference of non-lvalue (only variables, list/dict elements and prop)
@@ -895,6 +903,9 @@ book/ch04/int_bigback.ymm	dynamic-by-purpose	no	`small = n - 2**70 + 5`: bigint 
 book/ch04/int_bigmix.ymm	strict	yes	
 book/ch04/int_lock_overflow.ymm	strict	yes	
 book/ch04/int_powerok.ymm	strict	yes	
+book/ch04/json_bad_index.ymm	dynamic-by-purpose	no	the program indexes with the wrong type: a json cannot be indexed (the original catches an error and prints it)
+book/ch04/json_narrow.ymm	strict	yes	
+book/ch04/json_tuple.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to 'w': found tuple[int, int], expected json (the original ends with E0017 TypeError)
 book/ch04/lint_div0.ymm	strict	yes	
 book/ch04/lock_basic.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to 'k': found float, expected int (the original catches an error and prints it)
 book/ch04/lock_collections.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of list[int].append() takes (str) on a list[int] (the original catches an error and prints it)
@@ -940,6 +951,14 @@ book/ch04/slice_at.ymm	strict	yes
 book/ch04/str_basic.ymm	strict	yes	
 book/ch04/str_concat_err.ymm	strict	yes	
 book/ch04/str_concat_ok.ymm	strict	yes	
+book/ch04/strict_class_twice.ymm	dynamic-by-purpose	no	deliberate error test: defines a class twice (the VM warns, strict refuses: S0034)
+book/ch04/strict_const_copy_inner.ymm	dynamic-by-purpose	no	the program writes a const: cannot assign to 'm[...]': it is const (ConstError at run time) (the original catches an error and prints it)
+book/ch04/strict_instance_on_class.ymm	dynamic-by-purpose	no	deliberate error test: the original is refused by the checker too (S0039 instance method called on the class)
+book/ch04/strict_narrowed_object.ymm	strict	yes	
+book/ch04/strict_override_result.ymm	dynamic-by-purpose	no	deliberate error test: the original is refused by the checker too (S0040 override returns another type)
+book/ch04/strict_protected_ctor.ymm	dynamic-by-purpose	no	the program touches a private member: cannot create 'Secret': its constructor is protected (the original catches an error and prints it)
+book/ch04/strict_unnarrowed_object.ymm	dynamic-by-purpose	no	deliberate error test: the original is refused by the checker too (S0041 field of an unnarrowed object())
+book/ch04/strict_use_before_define.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'A' is used before its definition: the class 'B' inherits it, but it is defined later in the file (the original catches an error and prints it)
 book/ch04/typed_alias.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of list[int].append() takes (str) on a list[int] (the original catches an error and prints it)
 book/ch04/typed_basic.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to 'count': found str, expected int (the original catches an error and prints it)
 book/ch04/typed_class.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot initialise '_p': found Shape, expected Circle (the original catches an error and prints it)
@@ -964,6 +983,8 @@ book/ch04/typed_wrongstart.ymm	dynamic-by-purpose	no	the program gives a name a 
 book/ch04/typeof_all.ymm	dynamic-by-purpose	no	`let a` with no value / no type (untyped declaration demo)
 book/ch04/union_field.ymm	strict	yes	
 book/ch04/union_field_bad.ymm	dynamic-by-purpose	no	the program uses a member that does not exist: a Cat | Dog has no field 'lives' (the original catches an error and prints it)
+book/ch04/union_order.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to 'v': found list[int], expected int | float | str | None (the original catches an error and prints it)
+book/ch04/union_order_float.ymm	strict	yes	
 book/ch05/a01.ymm	strict	yes	
 book/ch05/a02.ymm	dynamic-by-purpose	no	owner ruling 2026-12-16: a member on a union (inner.append on int | list[int]) needs explicit narrowing (`x is list[int]` / `x as list[int]`), never implicit; the untyped original relies on it
 book/ch05/ex/alias_objects_in_list.ymm	strict	yes	
@@ -1914,6 +1935,8 @@ book/ch06/p6.ymm	strict	yes
 book/ch06/p7.ymm	strict	yes	
 book/ch06/p8.ymm	dynamic-by-purpose	no	mixed set literal `{1, 2.0, "a", (1, 2)}` (a tuple next to scalars has no element type); set + set
 book/ch06/p9.ymm	strict	yes	
+book/ch06/set_bar_ops.ymm	strict	no	`and=` / `or=` on this type at 6:6
+book/ch06/set_op_nonset.ymm	dynamic-by-purpose	no	deliberate TypeError: a set | int (a set operator with a non-set; strict refuses S0022)
 book/ch06/t.ymm	strict	yes	
 book/ch06/t2.ymm	strict	yes	
 book/ch06/t3.ymm	dynamic-by-purpose	no	deliberate TypeError tests: vector(1, "a") puts a str into a vector, lambdas without types
@@ -2382,6 +2405,12 @@ book/ch08/cachelist.ymm	strict	yes
 book/ch08/cachetypes.ymm	strict	yes	
 book/ch08/callable.ymm	strict	yes	
 book/ch08/callobj.ymm	strict	yes	
+book/ch08/capture_const.ymm	strict	yes	
+book/ch08/capture_constwrite.ymm	dynamic-by-purpose	no	the program writes a const: cannot assign to 'total': it is const (ConstError at run time) (the original ends with E0008 SyntaxError)
+book/ch08/capture_escape.ymm	strict	yes	
+book/ch08/capture_iife.ymm	strict	yes	
+book/ch08/capture_lint.ymm	dynamic-by-purpose	no	demo of the unmutated-ref-capture lint: the VM warns, strict refuses it as an error
+book/ch08/capture_shared.ymm	strict	yes	
 book/ch08/collatz.ymm	strict	yes	
 book/ch08/constparam.ymm	dynamic-by-purpose	no	the program writes a const: list[int].append() changes its receiver, which is const (ConstError at run time) (the original catches an error and prints it)
 book/ch08/counter.ymm	strict	yes	
@@ -2412,6 +2441,7 @@ book/ch08/keyworderrors.ymm	dynamic-by-purpose	no	the program calls with the wro
 book/ch08/keywords.ymm	strict	yes	
 book/ch08/kwquirk.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: cannot call 'f': the parameter 'a' is given twice (the original ends with E0021 TooManyArgumentsError)
 book/ch08/lambda.ymm	strict	yes	
+book/ch08/lambda_nodefault.ymm	dynamic-by-purpose	no	the program reaches the end of a typed function: the lambda is declared `-> int` but can reach its end without returning a value (the original ends with E0008 SyntaxError)
 book/ch08/lambdaparams.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: cannot call 'add': it has the type function[(int, int) -> int], which takes 2 arguments, got 1 (the original catches an error and prints it)
 book/ch08/lambdarec.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'fact' is not defined (the original catches an error and prints it) [after a missing annotation the checker also reports it]
 book/ch08/lambdarec2.ymm	dynamic-by-purpose	no	`fact2(self_fn, n)` takes itself as an argument: its function type is recursive and cannot be written (the self-reference of the global `fact` is accepted now, test ok_lambda_self_ref)
@@ -2588,6 +2618,7 @@ book/ch09/ex96.ymm	dynamic-by-purpose	no	the program reaches the end of a typed 
 book/ch09/ex97.ymm	dynamic-by-purpose	no	deliberate MissingArgument error: `h = T.get; h()` calls an unbound method without its instance (the checker refuses the call)
 book/ch09/ex98.ymm	dynamic-by-purpose	no	`f.show(None)` deliberate TypeError (no overload)
 book/ch09/ex99.ymm	strict	yes	
+book/ch09/super_lexical.ymm	strict	no	.__super__ of this class at 11:59
 book/ch09/t5.ymm	dynamic-by-purpose	no	the program touches a private member: 'cash' is private in class 'W' (the original catches an error and prints it)
 book/ch10/assign1.ymm	dynamic-by-purpose	no	`g.b = 6` adds an undeclared field at run time (the `__assign__` hook is not called for fields); strict refuses undeclared fields on purpose
 book/ch10/at1.ymm	strict	no	field of type dict[tuple[int, int] | str, int | str] at 6:10
@@ -3140,6 +3171,7 @@ book/ch12/r05.ymm	strict	yes
 book/ch12/r06.ymm	strict	yes	
 book/ch12/r07.ymm	strict	yes	
 book/ch12/r08.ymm	strict	yes	
+book/ch12/removed_name.ymm	library	no	'FileStream.Open' has no strict signature yet
 book/ch12/s01.ymm	strict	yes	
 book/ch12/s02.ymm	strict	yes	
 book/ch12/s03.ymm	strict	yes	
@@ -3294,6 +3326,7 @@ book/ch13/g4.ymm	dynamic-by-purpose	no	the program calls with the wrong argument
 book/ch13/g5.ymm	strict	yes	
 book/ch13/g6.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: wrong number of arguments for Os.IsDir: got 0 (the original ends with E0020 MissingArgumentError)
 book/ch13/geometry.ymm	strict	yes	
+book/ch13/gizmo_missing.ymm	library	no	the library 'Gizmo' has no strict signatures yet
 book/ch13/h1.ymm	strict	yes	
 book/ch13/h2.ymm	strict	yes	
 book/ch13/h3.ymm	strict	yes	
@@ -3427,6 +3460,7 @@ book/ch13/shape.ymm	strict	yes
 book/ch13/sr.ymm	strict	yes	
 book/ch13/star.ymm	strict	yes	
 book/ch13/star_collision.ymm	strict	yes	
+book/ch13/strict_library_call.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot initialise 't': found float, expected str (the original catches an error and prints it)
 book/ch13/string_floats.ymm	strict	yes	
 book/ch13/sub/user.ymm	strict	yes	
 book/ch13/sub/util.ymm	strict	yes	
@@ -3448,73 +3482,144 @@ book/ch13/y1.ymm	strict	yes
 book/ch13/y2.ymm	strict	yes	
 book/ch13/z1.ymm	strict	yes	
 book/ch13/z2.ymm	strict	yes	
+book/ch14/bytes_file.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: unknown class 'Direction' in class[Direction] of 'D' (the original catches an error and prints it)
+book/ch14/bytes_literal.ymm	strict	yes	
 book/ch14/convert_big.ymm	strict	yes	
+book/ch14/cppcompile_failure.ymm	dynamic-by-purpose	no	the program has a C++ compile error: 'cppCompile' is not available in strict files (the original catches an error and prints it)
+book/ch14/cppcompile_strict.ymm	dynamic-by-purpose	no	the program has a C++ compile error: 'cppCompile' is not available in strict files (the original catches an error and prints it)
+book/ch14/cppcompile_types.ymm	dynamic-by-purpose	no	cppCompile is not available in strict files (S0013)
 book/ch14/events_args.ymm	dynamic-by-purpose	no	deliberate TypeError / ArgumentError tests of Events.key_press("a") and Events.mouse_move(1) that the checker refuses
+book/ch14/events_errors.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of Events.key_press takes (str) (the original catches an error and prints it)
 book/ch14/events_import.ymm	strict	yes	
+book/ch14/events_keys.ymm	library	no	'Events.Key.count' has no strict signature yet (enum module methods)
+book/ch14/events_strict_bad.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of Events.key_press takes (str) (the original catches an error and prints it)
 book/ch14/ffi_errors.ymm	dynamic-by-purpose	no	the program has a C++ compile error: 'cppCompile' is not available in strict files (the original catches an error and prints it)
 book/ch14/ffi_lists.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred [after a missing annotation the checker also reports it]
 book/ch14/ffi_sum.ymm	skip	no	C++ FFI: cppCompile needs a C++ compiler at run time, nothing for the checker to type
+book/ch14/filestream_constants.ymm	dynamic-by-purpose	no	list of different enum modules (FileStream.Mode, FileStream.Direction ...) has no common element type
+book/ch14/filestream_errors.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: unknown class 'Direction' in class[Direction] of 'D' (the original catches an error and prints it)
+book/ch14/filestream_meta.ymm	strict	no	library result of type Path at 9:13
+book/ch14/filestream_path_files.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: unknown class 'Direction' in class[Direction] of 'D' (the original catches an error and prints it)
+book/ch14/filestream_path_names.ymm	strict	no	variable type Path at 4:4
+book/ch14/filestream_permission.ymm	library	no	FileStream.Permission(...) as a constructor call has no strict form yet (module, not a function)
+book/ch14/filestream_position.ymm	strict	yes	
+book/ch14/filestream_read_forms.ymm	strict	no	for over this type at 11:4
+book/ch14/filestream_strict.ymm	strict	no	parameter type Path at 4:1
+book/ch14/filestream_strict_bad.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot initialise 'f': found file | None, expected file (the original catches an error and prints it)
 book/ch14/fs1.ymm	strict	yes	
 book/ch14/fs2.ymm	strict	yes	
 book/ch14/fs_append.ymm	strict	yes	
 book/ch14/fs_closed.ymm	strict	yes	
+book/ch14/fs_existing.ymm	strict	yes	
+book/ch14/fs_flags_perm.ymm	strict	no	variable type Path at 8:4
 book/ch14/fs_methods.ymm	strict	yes	
+book/ch14/fs_new.ymm	strict	no	variable type Path at 8:4
 book/ch14/fs_safeopen.ymm	strict	no	library result of type file | bool at 6:22
 book/ch14/fs_truncate.ymm	strict	yes	
+book/ch14/fs_types.ymm	strict	no	function result type Permission at 4:1
 book/ch14/logbook.ymm	strict	no	function returning a dict (the VM folds a call with constant arguments at compile time and the folded dict comes back with its keys re-inserted: another order) at 12:1
 book/ch14/logtools.ymm	strict	no	function returning a dict (the VM folds a call with constant arguments at compile time and the folded dict comes back with its keys re-inserted: another order) at 12:1
 book/ch14/math_argcount.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: wrong number of arguments for Math.Sqrt: got 0 (the original ends with E0020 MissingArgumentError)
+book/ch14/math_args.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: wrong number of arguments for Math.Sin: got 2 (the original catches an error and prints it)
 book/ch14/math_base.ymm	strict	yes	
 book/ch14/math_base_errors.ymm	strict	yes	
+book/ch14/math_base_types.ymm	dynamic-by-purpose	no	deliberate TypeError tests: Math.ConvertToBase(25, 10, 2) with an int where a str is needed
 book/ch14/math_basic.ymm	strict	yes	
+book/ch14/math_basic_ref.ymm	strict	yes	
 book/ch14/math_big.ymm	strict	yes	
 book/ch14/math_constants.ymm	strict	yes	
 book/ch14/math_domain.ymm	strict	yes	
+book/ch14/math_integers.ymm	dynamic-by-purpose	no	deliberate TypeError tests: Math.Factorial(2**70) bigint, Math.Gcd(2.5, 4)
 book/ch14/math_maprange.ymm	strict	yes	
 book/ch14/math_number_errors.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
 book/ch14/math_numbers.ymm	strict	yes	
 book/ch14/math_pi_full.ymm	strict	yes	
 book/ch14/math_radians.ymm	strict	yes	
 book/ch14/math_round.ymm	strict	yes	
+book/ch14/math_scale.ymm	strict	yes	
 book/ch14/math_sqrt_neg.ymm	strict	yes	
 book/ch14/math_stats.ymm	strict	yes	
+book/ch14/math_stats_ref.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
+book/ch14/math_strict.ymm	strict	yes	
+book/ch14/math_strict_bad.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot initialise 'a': found float, expected int (the original catches an error and prints it)
 book/ch14/math_string.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of Math.Sqrt takes (str) (the original ends with E0017 TypeError)
 book/ch14/math_triangle.ymm	strict	yes	
 book/ch14/math_trig.ymm	strict	yes	
+book/ch14/math_trig_ref.ymm	strict	yes	
 book/ch14/o_Events.ymm	strict	yes	
 book/ch14/o_FFI.ymm	library	no	the library 'FFI' has no strict signatures yet
 book/ch14/o_Serial.ymm	strict	yes	
 book/ch14/o_Socket.ymm	library	no	the library 'Socket' has no strict signatures yet
 book/ch14/os_env.ymm	strict	yes	
+book/ch14/os_errors.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of Os.RmDir takes (str, int) (the original catches an error and prints it)
 book/ch14/os_errors_more.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: wrong number of arguments for Os.Exists: got 1 (the original catches an error and prints it)
 book/ch14/os_files.ymm	strict	yes	
 book/ch14/os_filesize_missing.ymm	strict	yes	
+book/ch14/os_lines_env.ymm	strict	no	library result of type Path at 7:39
+book/ch14/os_make_truncates.ymm	strict	no	library result of type Path at 7:39
 book/ch14/os_shell.ymm	strict	yes	
+book/ch14/os_shell_details.ymm	strict	yes	
+book/ch14/os_strict.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot initialise 'bad': found str | None, expected str (the original catches an error and prints it)
+book/ch14/overview_strict.ymm	strict	yes	
 book/ch14/random_deck.ymm	strict	yes	
 book/ch14/random_dice.ymm	strict	yes	
+book/ch14/random_facts.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
 book/ch14/random_range.ymm	skip	no	output is random (the original differs between runs; it passed one comparison by chance)
+book/ch14/random_shuffle_sample.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
+book/ch14/random_strict.ymm	strict	yes	
+book/ch14/random_strict_bad.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot initialise 'a': found int, expected str (the original catches an error and prints it)
 book/ch14/random_tour.ymm	strict	yes	
+book/ch14/regex_bytes.ymm	strict	yes	
 book/ch14/regex_clean.ymm	strict	yes	
 book/ch14/regex_contacts.ymm	strict	yes	
+book/ch14/regex_empty.ymm	strict	yes	
+book/ch14/regex_errors.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of Regex.match takes (str, None) (the original catches an error and prints it)
 book/ch14/regex_file.ymm	strict	yes	
+book/ch14/regex_file_position.ymm	strict	yes	
+book/ch14/regex_forms.ymm	strict	yes	
+book/ch14/regex_strict.ymm	strict	yes	
+book/ch14/regex_strict_bad.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot initialise 'ok': found bool, expected list[str] (the original catches an error and prints it)
 book/ch14/regex_tour.ymm	strict	yes	
 book/ch14/regex_validate.ymm	strict	yes	
+book/ch14/serial_closed.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of Serial.open takes (int, int) (the original ends with E0031 IndexError)
+book/ch14/serial_device.ymm	skip	no	needs a serial device (hardware dependent: without one the original ends with RuntimeError: Failed to open port)
 book/ch14/serial_fail.ymm	dynamic-by-purpose	no	deliberate TypeError / ArgumentError tests of Serial.open(5, 9600) and Serial.open(port) that the checker refuses
+book/ch14/serial_open.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of Serial.open takes (int, int) (the original catches an error and prints it)
+book/ch14/serial_pty.ymm	skip	no	needs a pseudo-terminal pair from the OS (environment dependent: here the original ends with IndexError)
+book/ch14/serial_strict.ymm	strict	yes	
+book/ch14/serial_strict_bad.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of Serial.open takes (str, str) (the original catches an error and prints it)
 book/ch14/socket_missing.ymm	library	no	the library 'Socket' has no strict signatures yet
+book/ch14/socket_strict.ymm	library	no	the library 'Socket' has no strict signatures yet
+book/ch14/socket_try.ymm	library	no	the library 'Socket' has no strict signatures yet
 book/ch14/system_args.ymm	strict	yes	
 book/ch14/system_args_star.ymm	strict	yes	
 book/ch14/system_basics.ymm	strict	yes	
 book/ch14/system_beep.ymm	strict	yes	
 book/ch14/system_color.ymm	strict	yes	
+book/ch14/system_colors.ymm	strict	yes	
+book/ch14/system_errors.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of System.Exit takes (str) (the original catches an error and prints it)
 book/ch14/system_exit.ymm	strict	yes	
+book/ch14/system_strict.ymm	strict	yes	
 book/ch14/time_clock.ymm	strict	yes	
 book/ch14/time_format.ymm	strict	yes	
+book/ch14/time_format_ref.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of Time.Format takes (str, str) (the original catches an error and prints it)
 book/ch14/time_fraction.ymm	strict	yes	
 book/ch14/time_lenient.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of Time.Sleep takes (str) (the original catches an error and prints it)
 book/ch14/time_local.ymm	strict	yes	
+book/ch14/time_local_order.ymm	strict	yes	
+book/ch14/time_local_ref.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of Time.Local takes (str) (the original catches an error and prints it)
+book/ch14/time_measure.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of Time.Sleep takes (None) (the original catches an error and prints it)
 book/ch14/time_now_length.ymm	strict	yes	
+book/ch14/time_strict.ymm	strict	yes	
+book/ch14/time_strict_bad.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of Time.Sleep takes (str) (the original catches an error and prints it)
+book/ch14/vector_algebra.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of vector[int].dot() takes (list[int]) on a vector[int] (the original catches an error and prints it)
 book/ch14/vector_build.ymm	strict	yes	
+book/ch14/vector_constructor.ymm	dynamic-by-purpose	no	deliberate TypeError tests: vector(1, "a"), vector(true), vector(None) ...
+book/ch14/vector_functional.ymm	dynamic-by-purpose	no	the program uses an operator on the wrong types: '+' does not work on vector[int] and int (the original catches an error and prints it)
+book/ch14/vector_inplace.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of vector[float].expand() takes (int) on a vector[float] (the original catches an error and prints it)
 book/ch14/vector_literal.ymm	strict	yes	
+book/ch14/vector_strict.ymm	strict	yes	
+book/ch14/vector_strict_bad.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot initialise 'c': found float, expected int (the original catches an error and prints it) [after a missing annotation the checker also reports it
 book/ch14/vector_whole.ymm	strict	yes	
 book/ch15/b/a.ymm	strict	yes	
 book/ch15/b/a2.ymm	strict	yes	
@@ -3542,6 +3647,8 @@ book/ch15/big2.ymm	strict	yes
 book/ch15/biglock.ymm	strict	yes	
 book/ch15/boom.ymm	strict	yes	
 book/ch15/boom2.ymm	strict	yes	
+book/ch15/capt_native.ymm	strict	yes	
+book/ch15/capt_top.ymm	strict	no	a capture list on a top-level function (only `define lambda function<<...>>` closures are native) at 3:1
 book/ch15/cli/args.ymm	strict	yes	
 book/ch15/cli/crash.ymm	strict	yes	
 book/ch15/cli/et.ymm	strict	yes	

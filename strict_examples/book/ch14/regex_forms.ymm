@@ -1,0 +1,13 @@
+#mode=strict import Regex
+
+define function main() -> None: {
+   println(Regex.match("\\d{4}-\\d{2}", "2026-12"), Regex.match("\\d{4}", "2026-12"))
+   println(Regex.search("(\\d+)-(\\d+)", "tel 12-34 and 56-78"))
+   println(Regex.search("(a)(b)?", "ac"), Regex.search("z", "abc"))
+   println(Regex.find_all("\\w+", "a_b c-d"), Regex.find_all("(a)(b)", "abab"))
+   println(Regex.replace("a", "banana", "o"), Regex.replace("(a)(n)", "banana", "$2$1"))
+   println(Regex.replace("a", "banana", "[$0]"), Regex.replace("a", "banana", "[$&]"), Regex.replace("a", "banana", "$$"))
+   println(Regex.replace("a", "banana", "$5") === "bnn", Regex.replace("a", "banana", "\\1"))
+   println(Regex.match("[[:alpha:]]+", "abc"), Regex.match("(a)\\1", "aa"), Regex.match("a|ab", "ab"))
+   println(Regex.match("a.c", "a\nc"), Regex.match("^abc$", "abc"), Regex.match("\\bfoo", "foo"))
+}

@@ -1,0 +1,8 @@
+#mode=strict import System
+
+define function main() -> None: {
+   for const name in ["red", "green", "yellow", "blue", "magenta", "cyan", "white", "reset"] do: {
+      let c : str = System.Color("x", name)
+      println(name, length(c), c.replace(chr(27), "ESC"))
+   }
+}

@@ -1,0 +1,4 @@
+#mode=strict import Time
+define function main() -> None: {
+   println(Time.Local(1000036800))
+}

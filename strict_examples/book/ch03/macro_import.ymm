@@ -1,0 +1,7 @@
+#mode=strict <<import>> "macro_import_lib.ymm"
+<<import>> "macro_import_lib.ymm"
+
+define function main() -> None: {
+   println(twice(21))
+   println(LIB_VERSION)
+}

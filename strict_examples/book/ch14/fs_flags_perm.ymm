@@ -1,0 +1,37 @@
+#mode=strict import FileStream
+import Os
+
+define function main() -> None: {
+   let const D := FileStream.Direction
+   let const dir : str = "/tmp/ymm_ch13g"
+   Os.MkDir(dir)
+   let const path := FileStream.Path(dir) / "log.txt"
+   let f := FileStream.open(path, D.CREATE, D.TRUNCATE)
+   f.write("hello world")
+   f.write("!")
+   f.rewind()
+   println(f.read())
+   f.seek(0)
+   f.write("J")
+   f.seek(6)
+   f.write("W")
+   f.rewind()
+   println(f.read())
+   f.close()
+   println(FileStream.safe_open(dir + "/missing.txt", "no file", D.READ))
+   let const g: file | str = FileStream.safe_open(dir + "/log.txt", "no file", D.READ)
+   println(typeof(g) === "file")
+   let const p := path.permissions()
+   println(p, p.to_octal(), p.to_int())
+   path.set_permissions(0o600)
+   println(path.permissions(), path.permissions() === 0o600)
+   path.add_permissions(FileStream.Permission.GROUP_READ)
+   println(path.permissions(), path.permissions().group_can_read())
+   let const special := FileStream.Permission(0o4755)
+   println(special, special.to_octal(), FileStream.Permission.STICKY, FileStream.Permission.SETGID.add(FileStream.Permission.OWNER_ALL, FileStream.Permission.GROUP_READ))
+   path.set_permissions(0o2640)
+   println(path.permissions(), path.permissions().has(FileStream.Permission.SETGID))
+   println(path.owner_id() >= 0, path.group_id() >= 0)
+   try: { FileStream.Permission(0o10000) } catch ValueError as e do: { println(e.message) }
+   Os.RmDir(dir, true)
+}

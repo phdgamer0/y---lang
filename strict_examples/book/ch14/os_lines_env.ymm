@@ -1,0 +1,14 @@
+#mode=strict import Os
+import FileStream
+
+define function main() -> None: {
+   let const dir : str = "/tmp/ymm_ch16_lines"
+   Os.MkDir(dir)
+   let f := FileStream.open(FileStream.Path(dir) / "w.txt", FileStream.Direction.CREATE)
+   f.write("one\ntwo\r\nthree")
+   f.close()
+   println(Os.ListNames(dir + "/w.txt"))
+   Os.SetEnv("YMM_CH16_X", "42")
+   println(Os.Env("YMM_CH16_X"), Os.Exec("echo $YMM_CH16_X"))
+   Os.RmDir(dir, true)
+}

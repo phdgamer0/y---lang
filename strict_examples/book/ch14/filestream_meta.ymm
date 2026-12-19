@@ -1,0 +1,25 @@
+#mode=strict import FileStream
+import Os
+
+define function main() -> None: {
+   let const D := FileStream.Direction
+   let const dir : str = "/tmp/ymm_ch16_meta"
+   Os.MkDir(dir)
+   let f := FileStream.open(dir + "/m.bin", D.CREATE, D.TRUNCATE, FileStream.Mode.BINARY)
+   println(f.path(), f.is_binary(), f.flags(), f.flags() === 8192 + 16384 + 512)
+   f.write_bytes([1, 2, 3])
+   f.flush()
+   f.set_modified_time(1000000000)
+   println(f.modified_time(), typeof(f.modified_time()))
+   f.set_permissions(0o640)
+   f.add_permissions(FileStream.Permission.OTHERS_READ)
+   f.remove_permissions(0o040)
+   println(f.permissions(), f.owner_id() >= 0, f.group_id() >= 0)
+   let const moved := f.move_to(dir + "/n.bin")
+   println(f.path(), moved, f.is_open())
+   let const copy := f.copy_to(dir + "/c.bin")
+   println(copy.size(), Os.ListNames(dir).sort())
+   f.remove()
+   println(f.is_open(), Os.ListNames(dir).sort())
+   Os.RmDir(dir, true)
+}

@@ -1,0 +1,11 @@
+#mode=strict define function main() -> None: {
+   let limit : int = 3
+   let seen : list[int] = [1, 2]
+   let const check := define lambda function<<@const limit, @const seen>>(x: int) -> bool: {
+      return x > limit or length(seen) > 2
+   }
+   println(check(1))
+   limit = 0
+   seen.append(3)
+   println(check(1), check(0))
+}

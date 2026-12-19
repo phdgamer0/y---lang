@@ -1,0 +1,12 @@
+#mode=strict
+define function make_account() -> list[function[(int) -> int]]: {
+   let balance: int = 100
+   let const deposit := define lambda function<<@balance>>(x: int) -> int: { balance += x return balance }
+   let const withdraw := define lambda function<<@balance>>(x: int) -> int: { balance -= x return balance }
+   return [deposit, withdraw]
+}
+
+define function main() -> None: {
+   let const ops := make_account()
+   println(ops[0](50), ops[1](30), ops[0](1))
+}

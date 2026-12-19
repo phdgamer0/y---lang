@@ -1,0 +1,10 @@
+#mode=strict
+import System
+
+define function main() -> None: {
+   let const p: str = System.Platform()
+   let const a: list[str] = System.Args()
+   let const n: int = System.ProcessId()
+   println(p, length(a), n > 0)
+   System.Exit(2)
+}

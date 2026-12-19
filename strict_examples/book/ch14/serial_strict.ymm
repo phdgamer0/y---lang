@@ -1,0 +1,17 @@
+#mode=strict
+import Serial
+
+define function ping(port: Serial) -> str: {
+   let const sent: int = port.write("ping")
+   println(sent)
+   return port.read(16)
+}
+
+define function main() -> None: {
+   try: {
+      let const p: Serial = Serial.open("/dev/ttyNOPE0", 9600)
+      println(ping(p))
+   } catch RuntimeError as e do: {
+      println(e.message)
+   }
+}

@@ -1,0 +1,11 @@
+#mode=strict
+import Random
+
+define function main() -> None: {
+   let const pick: int = Random.RandChoice([4, 5, 6])
+   let const word: str = Random.RandChoice(["a", "b"])
+   let const some: list[int] = Random.Sample([1, 2, 3, 4], 2)
+   let const text: str = Random.Shuffle("abc")
+   let const f: float = Random.RandFloat()
+   println(pick >= 4, length(word), length(some), length(text), f < 1.0)
+}

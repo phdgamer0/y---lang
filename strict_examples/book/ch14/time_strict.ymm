@@ -1,0 +1,10 @@
+#mode=strict
+import Time
+
+define function main() -> None: {
+   let const start: float = Time.Clock()
+   Time.Sleep(5)
+   let const parts: dict[str, int] = Time.Local(1000036800)
+   let const text: str = Time.Format(1000036800, "%Y-%m-%d")
+   println(Time.Clock() - start >= 5.0, parts["year"], text)
+}

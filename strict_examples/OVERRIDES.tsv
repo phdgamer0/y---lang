@@ -236,3 +236,18 @@ book/ch06/p22.ymm	dynamic-by-purpose	deliberate TypeError: `pair("ab", [1, 2])` 
 book/ch04/bigint_eq.ymm	dynamic-by-purpose	deliberate: a bigint key on a dict[int, ...] and a bigint in a set / list of int (the VM compares by value; strict refuses the bigint where an int is wanted, ruling 7)
 book/ch04/fn_values_bad.ymm	dynamic-by-purpose	deliberate error test: the original is refused by the checker too (S0031: abs has several signatures, no function value in strict)
 book/ch04/generic_errors.ymm	dynamic-by-purpose	deliberate error test: the original is refused by the checker too (S0043 generic-operation on T, plus the bare Stack and wrong type-argument count)
+book/ch04/strict_class_twice.ymm	dynamic-by-purpose	deliberate error test: defines a class twice (the VM warns, strict refuses: S0034)
+book/ch04/strict_instance_on_class.ymm	dynamic-by-purpose	deliberate error test: the original is refused by the checker too (S0039 instance method called on the class)
+book/ch04/strict_override_result.ymm	dynamic-by-purpose	deliberate error test: the original is refused by the checker too (S0040 override returns another type)
+book/ch04/strict_unnarrowed_object.ymm	dynamic-by-purpose	deliberate error test: the original is refused by the checker too (S0041 field of an unnarrowed object())
+book/ch06/set_op_nonset.ymm	dynamic-by-purpose	deliberate TypeError: a set | int (a set operator with a non-set; strict refuses S0022)
+book/ch08/capture_lint.ymm	dynamic-by-purpose	demo of the unmutated-ref-capture lint: the VM warns, strict refuses it as an error
+book/ch14/cppcompile_types.ymm	dynamic-by-purpose	cppCompile is not available in strict files (S0013)
+book/ch14/filestream_constants.ymm	dynamic-by-purpose	list of different enum modules (FileStream.Mode, FileStream.Direction ...) has no common element type
+book/ch14/math_base_types.ymm	dynamic-by-purpose	deliberate TypeError tests: Math.ConvertToBase(25, 10, 2) with an int where a str is needed
+book/ch14/math_integers.ymm	dynamic-by-purpose	deliberate TypeError tests: Math.Factorial(2**70) bigint, Math.Gcd(2.5, 4)
+book/ch14/vector_constructor.ymm	dynamic-by-purpose	deliberate TypeError tests: vector(1, "a"), vector(true), vector(None) ...
+book/ch14/events_keys.ymm	library	'Events.Key.count' has no strict signature yet (enum module methods)
+book/ch14/filestream_permission.ymm	library	FileStream.Permission(...) as a constructor call has no strict form yet (module, not a function)
+book/ch14/serial_device.ymm	skip	needs a serial device (hardware dependent: without one the original ends with RuntimeError: Failed to open port)
+book/ch14/serial_pty.ymm	skip	needs a pseudo-terminal pair from the OS (environment dependent: here the original ends with IndexError)
