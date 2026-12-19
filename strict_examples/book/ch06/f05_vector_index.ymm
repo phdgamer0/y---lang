@@ -1,0 +1,14 @@
+#mode=strict define function main() -> None: {
+   let v := <3, 4, 5>
+   println(v[0], v[-1])
+   v[0] = 10
+   println(v)
+   for c in v do: { println(c) }
+   println(list(v), tuple(v))
+   try: { println(v[7]) } catch IndexError as e do: { println(e.message) }
+   let copy: vector[int] = v
+   copy[1] = 0
+   let ref := @v
+   ref[2] = 0
+   println(v, copy)
+}

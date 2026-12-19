@@ -135,3 +135,96 @@ book/ch10/ovl2.ymm	dynamic-by-purpose	owner ruling 2026-12-19: a member of an `o
 book/ch04/const_listcopy.ymm	dynamic-by-purpose	owner ruling 2026-12-19: a write into an inner value of a copy of a const list is a compile-time const-write (S0026) in strict; the original shows the run-time ConstError on purpose
 book/ch05/ex/const_copy_inner.ymm	dynamic-by-purpose	owner ruling 2026-12-19: a write into an inner value of a copy of a const list is a compile-time const-write (S0026) in strict; the original shows the run-time ConstError on purpose
 book/ch05/p6/b17.ymm	dynamic-by-purpose	owner ruling 2026-12-19: a write into an inner value of a copy of a const list is a compile-time const-write (S0026) in strict; the original shows the run-time ConstError on purpose
+book/ch01/p4/a9.ymm	dynamic-by-purpose	main's parameter receives the args list; `a: int=1` conflicts (TypeError at run time is the point)
+book/ch01/p5/t4.ymm	dynamic-by-purpose	main(args: int = 5): the VM passes a list; strict refuses a non-list type for main's parameter
+book/ch01/p6/e4.ymm	dynamic-by-purpose	`x = x ^ i`: `^` is the logical xor and gives a bool, so the int variable `x` becomes a bool
+book/ch02/deep2.ymm	dynamic-by-purpose	recursion-depth test whose arguments nest lists one level deeper per call (a, b untypeable)
+book/ch03/assign1.ymm	dynamic-by-purpose	`a /= 4` makes the int variable a float, then `a &&= 10`: the variable changes type on purpose
+book/ch03/assign5.ymm	dynamic-by-purpose	`a &= 5` / `name |= "x"`: op= results change the variable's type
+book/ch03/fstr14.ymm	dynamic-by-purpose	`d["k"] > 3` on a dict with int and str values (int | str > int refused)
+book/ch04/int_bigback.ymm	dynamic-by-purpose	`small = n - 2**70 + 5`: bigint expression that is an int at run time; strict types it bigint
+book/ch04/lock_none.ymm	dynamic-by-purpose	`let slot := None; slot = 1` deliberate TypeError (locked to None)
+book/ch04/lock_numbers.ymm	dynamic-by-purpose	`n /= 4` on an int variable is a deliberate TypeError
+book/ch04/none_basic.ymm	dynamic-by-purpose	`typeof(unset)` of an untyped `let unset` prints NoType: a strict copy prints None
+book/ch04/typed_forms.ymm	dynamic-by-purpose	`let w: NoType = "anything"`, `dictionary`, `lambda`: untyped spellings on purpose
+book/ch05/ex/deep_param.ymm	dynamic-by-purpose	appends an int to a list of lists (shows the shallow copy); strict refuses
+book/ch05/ex/nested_alias_dict.ymm	dynamic-by-purpose	dict with list and str values (`backup["paths"].append`)
+book/ch05/ex/param_modes.ymm	dynamic-by-purpose	appends an int to a list of lists
+book/ch05/ex/param_shallow.ymm	dynamic-by-purpose	appends an int to a list of lists
+book/ch05/ex/ref_dict_entry.ymm	dynamic-by-purpose	dict with int and list values, entry reference
+book/ch05/p4/f08.ymm	dynamic-by-purpose	`c.l.append(2)` on a `let const c`: the original ends with ConstError on purpose (the checker reports it)
+book/ch05/p6/a09.ymm	dynamic-by-purpose	list that contains itself (`a.append(a)`): no finite type
+book/ch05/u01.ymm	skip	the program prints wall-clock times (`Time.Clock()`): its output differs on every run, so no strict copy can be compared
+book/ch05/y01.ymm	dynamic-by-purpose	`c.next.v = 99` through a `Node | None` field without a check
+book/ch06/b04_extend_errors.ymm	dynamic-by-purpose	`l.extend(5)` deliberate TypeError
+book/ch06/b08_concat.ymm	dynamic-by-purpose	`[3, [4]]` mixed list then `c[3].append(5)`
+book/ch06/b13_aggregate.ymm	dynamic-by-purpose	`["a", 1].sum()` deliberate TypeError (also `[1, 2.0].sum()` on list[int | float])
+book/ch06/b15_utilities.ymm	dynamic-by-purpose	nested mixed lists (`[1, [2, [3, [4]]]].flatten()`)
+book/ch06/b15b_in_place.ymm	dynamic-by-purpose	nested mixed lists flattened in place
+book/ch06/d04_set_algebra.ymm	dynamic-by-purpose	`a.union([1, 2])` deliberate TypeError
+book/ch06/g07_range_functional.ymm	dynamic-by-purpose	`r.map(f)` on a range is a deliberate TypeError
+book/ch06/i02_slice_types.ymm	dynamic-by-purpose	`{1, 2}[0:1]` deliberate TypeError (a set cannot be sliced)
+book/ch06/j07_functional_errors.ymm	dynamic-by-purpose	`nums.map(5)` and `nums.map()` deliberate errors
+book/ch06/l05_typed_signature.ymm	dynamic-by-purpose	deliberate TypeErrors through typed parameter and return
+book/ch06/n03_matrix.ymm	dynamic-by-purpose	`multiply(a, [[1.5]])` deliberate TypeError
+book/ch06/p10.ymm	dynamic-by-purpose	dict literal with int, float, tuple, bool and str keys, list key `{[1]: 2}`, dict.select
+book/ch06/p15.ymm	dynamic-by-purpose	`" ".join == 0` (method as a value compared), str.resize, upper(false)
+book/ch06/p3.ymm	dynamic-by-purpose	`a.extend(5)` and `a.extend((1, 2))` deliberate TypeErrors
+book/ch06/p4.ymm	dynamic-by-purpose	mixed nested lists (`flatten`), `join` of mixed elements, heap and sample methods
+book/ch06/p8.ymm	dynamic-by-purpose	mixed set literal `{1, 2.0, "a", (1, 2)}` (a tuple next to scalars has no element type); set + set
+book/ch07/foreach_unpack_pairs.ymm	dynamic-by-purpose	`[(1, 2), [3, 4]]` tuple and list mixed on purpose; `for a, b in [(1, 2, 3)]`
+book/ch07/p7/c05.ymm	dynamic-by-purpose	`2**70 - 2**70` is bigint statically, int at run time (typeof prints int)
+book/ch07/p7/d07.ymm	dynamic-by-purpose	`__traverse__` only throws (its result is None): looping over the object is a deliberate error
+book/ch07/p7/d08.ymm	dynamic-by-purpose	typed function whose only `return` is inside a `for`: the end is reachable (E: missing return)
+book/ch07/p7/e03.ymm	dynamic-by-purpose	typed function whose only `return` is inside a `for` / `try`: the end is reachable
+book/ch07/p7/h01.ymm	dynamic-by-purpose	list of int, float and bigint summed into an int accumulator
+book/ch07/p7/h02.ymm	dynamic-by-purpose	list of int, str, None, list, tuple, set (typeof of each)
+book/ch07/search_nested.ymm	dynamic-by-purpose	records with `str` and `list[str]` values in one dict
+book/ch08/arity.ymm	dynamic-by-purpose	`combine("x", 1)` deliberate TypeError (no overload)
+book/ch08/lambdarec2.ymm	dynamic-by-purpose	`fact2(self_fn, n)` takes itself as an argument: its function type is recursive and cannot be written (the self-reference of the global `fact` is accepted now, test ok_lambda_self_ref)
+book/ch08/methodvalue.ymm	dynamic-by-purpose	`show(5)` deliberate TypeError; also bound method value `p.get` / `P.get` (o: method values)
+book/ch08/namedarg.ymm	dynamic-by-purpose	`apply(f, x)` is called with an int function and a str function (needs generics: `f` takes `int` in one call and `str` in the next)
+book/ch08/overloadbool.ymm	dynamic-by-purpose	`f(true)` picks the int overload: a bool is an int to the VM, strict keeps bool and int apart (g(true) for `x: int` is an error too)
+book/ch08/overloadlist.ymm	dynamic-by-purpose	`kind([1.5])` deliberate TypeError (no overload)
+book/ch09/ex122.ymm	dynamic-by-purpose	`kind()` / `k()` on class values then `.speak()`: the class of the result is not known statically (`object()`)
+book/ch09/ex124.ymm	dynamic-by-purpose	`bad() -> Point` returns an `Other`: deliberate TypeError
+book/ch09/ex37.ymm	dynamic-by-purpose	`a.fetch()` deliberate AttributeError (method of the subclass only)
+book/ch09/ex95.ymm	dynamic-by-purpose	`A.__super__` on a class without parent: deliberate AttributeError
+book/ch09/ex98.ymm	dynamic-by-purpose	`f.show(None)` deliberate TypeError (no overload)
+book/ch10/assign1.ymm	dynamic-by-purpose	`g.b = 6` adds an undeclared field at run time (the `__assign__` hook is not called for fields); strict refuses undeclared fields on purpose
+book/ch10/comp7.ymm	dynamic-by-purpose	`__minus_eq__` returns a str that replaces the `Acc` variable (variable changes type)
+book/ch10/conv4.ymm	dynamic-by-purpose	`__to_int__` returns a str on purpose (TypeError); `vector(w)` with `__to_vector__` returning a list
+book/ch10/enum6.ymm	dynamic-by-purpose	Enum with bool / None / list values: `Dup.name(true)`, `Dup.has(None)`
+book/ch10/iter8.ymm	dynamic-by-purpose	`list(OnlyAdvance())` deliberate error (class with `__advance__` and no `__traverse__`)
+book/ch10/ref3.ymm	dynamic-by-purpose	`reset(@o): o = 0` replaces a class instance by an int through a reference
+book/ch10/refl12.ymm	dynamic-by-purpose	`v.__class_name__` on the elements of a mixed list (int, float, str, None, list, tuple, set, dict, bool): dynamic reflection over a union (the list literal also drops `bool` from its union)
+book/ch10/reflect_tools.ymm	dynamic-by-purpose	reflection through untyped `obj` parameters (`obj.__mro__`, `__function_names__`, `__variable_pairs__`)
+book/ch10/table1.ymm	dynamic-by-purpose	the `op=` hooks return a str that replaces the variable (`c1 += 2` makes c1 the text "plus_eq"); the mirrored comparison `1 < t` is accepted now (FIXED, test ok_cmp_mirror)
+book/ch11p3/ex060.ymm	dynamic-by-purpose	`e.x` through `catch ValueError as e` where the thrown value is the subclass (dynamic field)
+book/ch11x/no_super.ymm	dynamic-by-purpose	`e.x` through `catch ValueError as e` where the thrown value is the subclass; `s.line` deliberate AttributeError
+book/ch12/errmod.ymm	dynamic-by-purpose	module that uses an undefined name on purpose (`missing_thing`): NameError at run time
+book/ch12/y10b.ymm	dynamic-by-purpose	typed function that falls off its end on purpose (`println("reachable")` then no return)
+book/ch13/b7.ymm	dynamic-by-purpose	`Math.Sqrt(true)`: bool to a numeric library function; also `Math.Arcsin(2.0)` domain errors
+book/ch13/builtins_errors.ymm	dynamic-by-purpose	`sorted(5)`, `abs("x")`, `clamp(5, 10, 0)`: deliberate errors from built-ins
+book/ch13/constfn.ymm	dynamic-by-purpose	`Sqrt = 5` assigns to an imported function (const): deliberate ConstError; imported function used as a value
+book/ch13/import_class_typed.ymm	dynamic-by-purpose	`area_of(7)` deliberate TypeError against a typed parameter
+book/ch13/leaky.ymm	dynamic-by-purpose	module that uses a name from another scope on purpose (`prefix`): NameError
+book/ch13/range_limits.ymm	dynamic-by-purpose	`range()`, `range("a")`, `range(1, 4, 0)` deliberate errors
+book/ch13/scope_starcopy.ymm	dynamic-by-purpose	`count += 5` on a variable imported with `import *` (a copy; ConstError at run time)
+book/ch14/b2/spread.ymm	dynamic-by-purpose	`add3(1, *xs)` / `add3(**{...})`: spread arguments whose count is not static
+book/ch14/proj/p5.ymm	dynamic-by-purpose	listing fragment of the tally project: calls `evaluate`, `Session`, ... defined in other parts (like proj/p2, p3, p4)
+book/ch14/proj/stage3.ymm	dynamic-by-purpose	`evaluate` returns `[None, value]` or `[name, value]`: a list that holds None or a str next to a Fraction (same as the dynamic-by-purpose proj/stage4)
+book/ch14/proj_old/p4.ymm	dynamic-by-purpose	listing fragment of the tally project (`evaluate`, `TallyError` defined elsewhere)
+book/ch14/proj_old/p5.ymm	dynamic-by-purpose	listing fragment of the tally project (`evaluate`, `Session`, `ParseFailure` defined in other parts)
+book/ch14/proj_old/stage3.ymm	dynamic-by-purpose	same as proj/stage3 (list holding None or a str next to a Fraction)
+book/ch14/proj_old/stage4.ymm	dynamic-by-purpose	`None` put into a `list[Fraction | str]` (like proj/stage4, dynamic-by-purpose)
+book/ch15/p4/d/d12.ymm	dynamic-by-purpose	`k() -> int` returns 1.5 on purpose
+book/ch15/p4/d/e04.ymm	dynamic-by-purpose	`q()` on an int: deliberate NotCallableError
+book/ch15/p5/rich.ymm	dynamic-by-purpose	`d = {"a": 1, "b": [1, 2]}` then `d["b"][0]`: dict with int and list values
+book/ch15/p7/d/c09.ymm	dynamic-by-purpose	`w(1.5)` deliberate TypeError against `int | str`
+book/ch15/p7/d/c47.ymm	dynamic-by-purpose	nested mixed dict `{"x": {"y": [1, {"z": 2}]}}`
+example programs/huffman_tree.ymm	dynamic-by-purpose	the tree is built from `Node | None` links that are walked without a check (`start.data`), `other:object()` is compared, nodes hold tuples or None
+example programs/lists_and_slices.ymm	dynamic-by-purpose	`[1, [2, [3, 4]], 5].flatten()` mixed nested list and `xs.get(10, "none")` (int or str)
+example programs/matrix_multiplication.ymm	dynamic-by-purpose	matrix power grows into bigint values stored into an int matrix
+example programs/text_table_formatter.ymm	dynamic-by-purpose	table rows mix str, int and float cells (`[header] + rows`)
+book/ch01/p6/many_args.ymm	dynamic-by-purpose	the original does not compile (E0033: 300 parameter names exceed the 256 names / constants per function): a limit demo
