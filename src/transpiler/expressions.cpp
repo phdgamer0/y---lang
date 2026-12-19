@@ -38,6 +38,7 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 	}
 	case ExprType::VAR: {
 		auto v = static_cast<VarExpr *>(e);
+		if (v->name == "self") methodUsesSelf = true;
 		if (v->name == "\x01L") return "_sl"; // operand temporaries of a sequenced operator
 		if (v->name == "\x01R") return "_sr";
 		if (auto *nv = lookupNativeVar(v->name)) {
@@ -64,7 +65,10 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 		if (call->name == "super") { // the next class in the MRO of the method's object
 			VarExpr selfVar("self"), objVar("obj");
 			std::string op = newOp("OP_SUPER", 0, "", "", e->line, e->col);
-			return "__y_super(" + op + ", " + (inMethod() ? "__y_val(" + transpileExpr(&selfVar) + ")" : std::string("Value::None()")) + ", " + (inMethod() ? "__y_val(" + transpileExpr(&objVar) + ")" : std::string("Value::None()")) + ")";
+			const bool wasUsingSelf = methodUsesSelf; // `super()` names self only for the runtime: the VM's compiler does not count it, so `Cls.m()` with super() still runs
+			std::string selfText = inMethod() ? "__y_val(" + transpileExpr(&selfVar) + ")" : std::string("Value::None()");
+			methodUsesSelf = wasUsingSelf;
+			return "__y_super(" + op + ", " + selfText + ", " + (inMethod() ? "__y_val(" + transpileExpr(&objVar) + ")" : std::string("Value::None()")) + ")";
 		}
 		auto it = (call->callee || hasSpread) ? userFunctions.end() : findUserFn(call->name);
 		if (it != userFunctions.end()) { // a default that is not a literal runs in the callee's scope (it may use earlier parameters): the VM's binder does it

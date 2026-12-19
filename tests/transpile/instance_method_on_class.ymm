@@ -1,0 +1,35 @@
+~ an instance method (its body names self) called on the class raises, as in the VM; a method without self still runs there
+define class Parent: {
+   #public:
+      define function __construct__(n): { let self.name = n }
+      define function me(): { return self }
+      define function get(): { return self.name }
+      define function setit(v): { self.name = v }
+      define function bump(): { self.name += 1 }
+      define function who(): { return obj.__class_name__ }
+      define function one(): { return 1 }
+      define function tag(): { return "parent" }
+   #protected:
+   #private:
+}
+define class Child: inherits Parent: {
+   #public:
+      define function tag(): { return super().tag() + "!" }
+      define function __construct__(n): {
+         Parent.__construct__(self, n)
+      }
+   #protected:
+   #private:
+}
+define function main(): {
+   println(Parent.who(), Parent.one(), Parent(1).me().name)
+   try: { println(Parent.me()) } catch AttributeError as e do: { println(e.__class_name__, e.message) }
+   try: { println(Parent.get()) } catch AttributeError as e do: { println(e.message) }
+   try: { Parent.setit(2) } catch AttributeError as e do: { println(e.message) }
+   try: { Parent.bump() } catch AttributeError as e do: { println(e.message) }
+   try: { println(Child("x").name) } catch AttributeError as e do: { println(e.message) }
+   println(Child.tag())
+   let p = Parent(5)
+   p.bump()
+   println(p.get())
+}
