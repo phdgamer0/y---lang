@@ -2704,6 +2704,24 @@ void ByteCodeCompiler::compile(Expr *e) {
 		}
 		case ExprType::LIST: {
 			auto l = static_cast<ListExpr *>(e);
+			Value tmpl;
+			if (l->elements.size() >= 2 && constMembershipLiteral(l, tmpl) && tmpl.type == ValueType::LIST) { // a literal of plain numbers / bools: built from a constant of the chunk
+				bool plain = true;
+				for (Expr *el : l->elements)
+					plain = plain && !(el->type == ExprType::NUMBER && static_cast<NumberExpr *>(el)->lit); // a marked literal carries FW_LITERAL when compiled
+				for (const Value &v : static_cast<ListObject *>(tmpl.ref.get())->elements)
+					plain = plain && (v.type == ValueType::INT || v.type == ValueType::FLOAT || v.type == ValueType::BOOL);
+				if (plain) {
+					chunk->constants.push_back(tmpl); // not addConstant: it merges lists that compare equal ([0.0] and [-0.0])
+					int index = (int)chunk->constants.size() - 1;
+					if (index > 65535)
+						throw MemoryError("Too many constants in one chunk (limit 65535)", l->line, l->col);
+					emitByte(OpCode::OP_BUILD_LIST_CONST, l->line, l->col);
+					chunk->write((index >> 8) & 0xff, l->line, l->col);
+					chunk->write(index & 0xff, l->line, l->col);
+					break;
+				}
+			}
 			for (auto item : l->elements) {
 				compile(item);
 				pushTemp();

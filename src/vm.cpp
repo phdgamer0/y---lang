@@ -502,7 +502,7 @@ void VM::run(Chunk &chunk) {
 		&&TARGET_OP_TRY_EXIT, &&TARGET_OP_CATCH, &&TARGET_OP_RETHROW,
 		&&TARGET_OP_END_FINALLY, &&TARGET_OP_CHECK_TYPE,
 		&&TARGET_OP_SET_LOCAL_POP, &&TARGET_OP_ARITH_LOCAL, &&TARGET_OP_POP_JUMP_IF_FALSE,
-		&&TARGET_OP_SPREAD_ARG, &&TARGET_OP_SPREAD_EXPAND, &&TARGET_OP_UNPACK_DICT_REF, &&TARGET_OP_INCDEC, &&TARGET_OP_UNPACK_N, &&TARGET_OP_JUMP_IF_NOT_OBJECT, &&TARGET_OP_BIND_ALIAS, &&TARGET_OP_IS_IN_CONST,
+		&&TARGET_OP_SPREAD_ARG, &&TARGET_OP_SPREAD_EXPAND, &&TARGET_OP_UNPACK_DICT_REF, &&TARGET_OP_INCDEC, &&TARGET_OP_UNPACK_N, &&TARGET_OP_JUMP_IF_NOT_OBJECT, &&TARGET_OP_BIND_ALIAS, &&TARGET_OP_IS_IN_CONST, &&TARGET_OP_BUILD_LIST_CONST,
 		// quickened instructions (same order as the OpCode enum)
 		&&TARGET_OP_Q_GET2, &&TARGET_OP_Q_LL_BIN, &&TARGET_OP_Q_LK_BIN, &&TARGET_OP_Q_LL_CMPJ, &&TARGET_OP_Q_LK_CMPJ, &&TARGET_OP_Q_CMPJ,
 		&&TARGET_OP_Q_BIN_SC_SLP, &&TARGET_OP_Q_BIN_SC_CT_SLP, &&TARGET_OP_Q_SC_SLP, &&TARGET_OP_Q_SC_CT_SLP, &&TARGET_OP_Q_POP_LOOP, &&TARGET_OP_Q_GETVAR_CALL,
@@ -3522,6 +3522,18 @@ void VM::run(Chunk &chunk) {
 							}
 							stack.push_back(Value::Bool(!found));
 						}
+					}
+					DISPATCH();
+				}
+				OP(OP_BUILD_LIST_CONST) : { // Perf 1: `[1, 2, 3]` of plain numbers: one instruction instead of a push per element
+					{
+						uint16_t index = (ip[0] << 8) | ip[1];
+						ip += 2;
+						if (index >= currentChunk->constants.size() || currentChunk->constants[index].type != ValueType::LIST)
+							throw RuntimeError("corrupt bytecode: list constant index out of range", line, col);
+						auto list = std::make_shared<ListObject>();
+						list->elements = static_cast<ListObject *>(currentChunk->constants[index].ref.get())->elements;
+						stack.push_back(Value::FromExisting(list, ValueType::LIST));
 					}
 					DISPATCH();
 				}
