@@ -10,6 +10,8 @@
 #ifndef YLANG_ABI_HPP
 #define YLANG_ABI_HPP
 
+#include "msvc_compat.hpp"
+
 #define YLANG_ABI_VERSION 1u
 
 #if defined(_WIN32)
