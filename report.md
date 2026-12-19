@@ -2159,3 +2159,11 @@ Branch `strict/rulings6` from `feature-transpiler`; notes in `docs/longtail.md` 
 - Sets share objects (owner 2026-12-19): `setAdd` leaves class instances as they are (VM and native); `s.add($o)` / `{$o}` copy. Equality and hash stay structural; mutating an element breaks the set's hash invariant (documented, not prevented). Dict keys: an object key was never copied (only list / set / bytes keys), so no change there. Output changes: the book's ch06 section 6.4.2 `Box` example (`5` / `1` becomes `5` / `5`); the native test `set_dict_objects`.
 - Built-in `json` type: checker type, `is ... as` narrowing (`dict[str, json]`, `list[json]`, scalars; `is int` gives `int | bigint`), literals, library signatures (`json` in rows, kit parameter check), native support through `ys::V`. y-lib-json 0.1.2 returns `json` where it returned `any`.
 - Tests: VM `tests/set_share_objects`; strict `ok_json_narrow`, `ok_json_mutate`, `bad_json_misuse`, libs `ok_json`, `bad_json`; native `json_basic`, `json_more`, `set_dict_objects`.
+
+## Constant membership (D149)
+
+Branch `strict/isin` from `feature-transpiler`; notes in `docs/longtail.md` ("Constant membership").
+
+- `x is in [constants]` (list, set or tuple literal of int / float / str / bool literals) is built once: VM opcode `OP_IS_IN_CONST` (constant pool, no copy; hash set for more than 8 all-int or all-str elements), strict native `static const` at the call site, old native backend `static const Value`. Results are those of before (`1.0 is in [1, 2]` stays false).
+- Literal list arguments for a parameter the callee only reads: strict native only (existing `const &` rule); the VM is not changed (it copies list arguments per call anyway).
+- Timings: see the table in `docs/longtail.md`.
