@@ -2179,3 +2179,14 @@ Branch `strict/isin` from `feature-transpiler`; notes in `docs/longtail.md` ("Co
 - `x is in [constants]` (list, set or tuple literal of int / float / str / bool literals) is built once: VM opcode `OP_IS_IN_CONST` (constant pool, no copy; hash set for more than 8 all-int or all-str elements), strict native `static const` at the call site, old native backend `static const Value`. Results are those of before (`1.0 is in [1, 2]` stays false).
 - Literal list arguments for a parameter the callee only reads: strict native only (existing `const &` rule); the VM is not changed (it copies list arguments per call anyway).
 - Timings: see the table in `docs/longtail.md`.
+
+## Perf 1 (D151)
+
+Branch `strict/perf1` from `feature-transpiler`; notes in `docs/perf-1.md` and `docs/longtail.md` ("Perf 1").
+
+- Profile of the 41 bench programs (VM and native) written down with numbers; native was already at geomean 0.93 of hand C++ (instructions 0.835), the VM's top costs are the dispatch loop, the operand stack `push_back`, `callValue`, `fitAlt`.
+- VM: int fast path for `//` (`collatz` 3.43 s -> 2.45 s), `fitAlt` plain-value fast path, `OP_BUILD_LIST_CONST` (list literal of plain numbers from a chunk constant, 0.57 s -> 0.36 s for an 8-element literal in a loop).
+- Strict native: typed, reserved int comprehensions with an overflow redo (0.97 s -> 0.22 s for 100 x 1M elements), `reserve` for list / range comprehensions and `list + list`.
+- `--emit-cpp` is readable: `count_` for `v_count`, `ys::i64`, indentation by brace depth; `-t` text unchanged.
+- Measured and not done: native `static const` for local constant lists (slower), VM frozen constants (cannot be proven in the single-pass compiler), more folding / fusion (already there). C++ standard stays 17.
+- Checks: `checks_for_change.sh feature-transpiler` all lanes 0, `tests/run.sh` 340/0, `tests/strict/run.sh` 236/0, examples 3,866 rows 0 failures, sanitizer clean 991.
