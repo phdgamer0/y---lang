@@ -2605,7 +2605,7 @@ book/ch10/cont2.ymm	strict	yes
 book/ch10/cont3.ymm	strict	yes	
 book/ch10/conv1.ymm	strict	yes	
 book/ch10/conv2.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'vector' is not defined (the original ends with E0017 TypeError) [after a missing annotation the checker also reports it]
-book/ch10/conv3.ymm	failed	no	checker: error[S0028 overload-resolution]: no signature of 'range' takes (Span)
+book/ch10/conv3.ymm	strict	no	magic method __to_range__ at 7:7
 book/ch10/conv4.ymm	failed	no	checker: error[S0017 type-mismatch]: a vector holds numbers, found W
 book/ch10/conv5.ymm	strict	yes	
 book/ch10/copy1.ymm	strict	yes	
@@ -2664,7 +2664,7 @@ book/ch10/iter1.ymm	dynamic-by-purpose	no	the program indexes with the wrong typ
 book/ch10/iter2.ymm	strict	yes	
 book/ch10/iter3.ymm	strict	yes	
 book/ch10/iter4.ymm	strict	yes	
-book/ch10/iter5.ymm	failed	no	checker: rc -11
+book/ch10/iter5.ymm	strict	yes	
 book/ch10/iter6.ymm	strict	yes	
 book/ch10/iter7.ymm	strict	yes	
 book/ch10/iter8.ymm	failed	no	checker: error[S0028 overload-resolution]: no signature of 'list' takes (OnlyAdvance)
@@ -2727,8 +2727,8 @@ book/ch10/un3.ymm	strict	yes
 book/ch10/un4.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected expression)
 book/ch10/un5.ymm	strict	yes	
 book/ch10/un6.ymm	strict	no	unary minus on this type at 21:24
-book/ch10/vec1.ymm	failed	no	checker: error[S0007 bare-collection-type]: the type of the result of '__to_vector__' is a bare 'vector': it has no element types
-book/ch10/vec2.ymm	failed	no	checker: error[S0007 bare-collection-type]: the type of the result of '__to_vector__' is a bare 'vector': it has no element types
+book/ch10/vec1.ymm	strict	no	magic method __to_vector__ at 5:7
+book/ch10/vec2.ymm	strict	no	magic method __to_vector__ at 5:7
 book/ch11/e01.ymm	strict	yes	
 book/ch11/e02.ymm	strict	yes	
 book/ch11/e03.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'undefined_thing' is not defined (the original catches an error and prints it)

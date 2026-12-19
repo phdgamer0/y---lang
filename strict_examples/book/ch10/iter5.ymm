@@ -1,0 +1,25 @@
+#mode=strict define class Fib: {
+   #public:
+      define function __construct__(limit: int) -> object: {
+         let self.limit : int = limit
+         let self.a : int = 0
+         let self.b : int = 1
+      }
+      define function __traverse__() -> Fib: { return self }
+      define function __advance__(step: int) -> int: {
+         if self.a > self.limit: { throw IteratorError, "past the limit" }
+         let out : int = self.a
+         let t : int = self.a + self.b
+         self.a = self.b
+         self.b = t
+         return out
+      }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let f : Fib = Fib(50)
+   for x in f do: { println(x) }
+   println("again:")
+   for x in Fib(5) do: { println(x) }
+}

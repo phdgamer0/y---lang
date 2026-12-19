@@ -1,0 +1,13 @@
+#mode=strict import Vector
+define class W: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+      define function __to_vector__() -> vector[int]: { return <self.n, self.n + 1> }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let v := vector(W(3))
+   println(v, typeof(v))
+   println(v + <1, 1>)
+}

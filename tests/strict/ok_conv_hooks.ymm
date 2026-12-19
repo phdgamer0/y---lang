@@ -1,0 +1,18 @@
+#mode=strict
+import Vector
+define class Span: {
+   #public:
+      define function __construct__(a: int, b: int): {
+         let self.a: int = a
+         let self.b: int = b
+      }
+      define function __to_range__() -> range: { return range(self.a, self.b) }
+      define function __to_vector__() -> vector[int]: { return <self.a, self.b> }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let const s: Span = Span(2, 5)
+   for const i in range(s) do: { println(i) }
+   println(vector(s))
+}

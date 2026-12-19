@@ -384,7 +384,7 @@ TypeP StrictTc::classHookResult(CallExpr *c) {
 	auto hook = [&](const char *m) { auto *ms = findMethods(k, m); return ms && !ms->empty() ? (*ms)[0] : nullptr; };
 	if (n == "length")
 		return hook("__count__") ? tInt() : nullptr;
-	static const std::map<std::string, std::pair<const char *, TK>> conv = {{"list", {"__to_list__", TK::List}}, {"set", {"__to_set__", TK::Set}}, {"tuple", {"__to_tuple__", TK::Tuple}}, {"dict", {"__to_dict__", TK::Dict}}};
+	static const std::map<std::string, std::pair<const char *, TK>> conv = {{"list", {"__to_list__", TK::List}}, {"set", {"__to_set__", TK::Set}}, {"tuple", {"__to_tuple__", TK::Tuple}}, {"dict", {"__to_dict__", TK::Dict}}, {"range", {"__to_range__", TK::Range}}, {"vector", {"__to_vector__", TK::Vector}}};
 	auto it = conv.find(n);
 	if (it != conv.end()) {
 		auto h = hook(it->second.first);
@@ -476,6 +476,11 @@ TypeP StrictTc::call(CallExpr *c, TypeP expected) {
 			TypeP t = expr(a);
 			if (t->k == TK::Invalid)
 				continue;
+			if (t->k == TK::Class && c->args.size() == 1)
+				if (TypeP h = classHookResult(c)) { // vector(obj) with the object's vector hook
+					c->res = newRes(Resolved::Builtin, name, "", nullptr, 0, "vector(object) -> " + h->str());
+					return h;
+				}
 			if (!t->isNum()) {
 				err("type-mismatch", "a vector holds numbers, found " + t->str(), a->line, a->col, "", t->str());
 				continue;

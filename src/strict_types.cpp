@@ -2093,8 +2093,14 @@ void StrictTc::program(const std::vector<Stmt *> &prog) {
 		if (!ms || ms->empty() || !(*ms)[0]->ret)
 			return nullptr;
 		TypeP rt = (*ms)[0]->ret;
-		if (TypeP e = strictIterElem(rt))
-			return e;
+		static thread_local int depth = 0; // `__traverse__` returning `self` (the object is its own iterator) must not recurse for ever
+		if (rt->k != TK::Class || depth < 4) {
+			depth++;
+			TypeP e = strictIterElem(rt);
+			depth--;
+			if (e)
+				return e;
+		}
 		if (rt->k == TK::Class) { // an iterator object: `__advance__(step)` gives each element
 			auto *adv = gCurrent->findMethods(rt->name, "__advance__");
 			if (adv && !adv->empty() && (*adv)[0]->ret && (*adv)[0]->ret->k != TK::None)

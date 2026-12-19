@@ -32,3 +32,5 @@ book/ch10/at1.ymm
 book/ch10/comp1.ymm
 book/ch10/fraction.ymm
 example programs/wordle.ymm
+book/ch10/vec1.ymm
+book/ch10/vec2.ymm
