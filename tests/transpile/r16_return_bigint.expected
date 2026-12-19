@@ -1,5 +1,5 @@
-false false false integer integer
-integer false
+true true true integer integer
+integer true
 integer true
 Program finished successfully in X seconds with code 0
 rc=0

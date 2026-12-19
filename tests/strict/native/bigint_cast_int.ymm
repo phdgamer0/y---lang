@@ -1,5 +1,5 @@
 #mode=strict
-~ a bigint that is wanted as an int is cast: int(x); a value that does not fit 64 bits stays a bigint and the store into an int is a TypeError
+~ a bigint that is wanted as an int is cast: int(x); int(x) of a value that does not fit 64 bits raises OverflowError
 define function digit(const rest: bigint, const base: int) -> str: {
    let const digits: str = "0123456789ABCDEF"
    return digits[int(rest % base)]
@@ -11,5 +11,5 @@ define function main() -> None: {
    try: {
       let const n: int = int(big * 4)
       println(n)
-   } catch TypeError as e do: { println("does not fit:", e.message) }
+   } catch OverflowError as e do: { println("does not fit:", e.message) }
 }

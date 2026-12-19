@@ -1,4 +1,4 @@
 B F
-does not fit: Type mismatch for 'n': expected int(), got bigint()
+does not fit: int overflow: int(4722366482869645213740) (73 bits) needs 74 bits, int holds 64 (signed: 63+sign)
 Program finished successfully in X seconds with code 0
 rc=0

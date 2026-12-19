@@ -3573,7 +3573,8 @@ void VM::run(Chunk &chunk) {
 								if (it->second.kind) cs = &it->second;
 							}
 							if (cs) { // a value of another kind than the list's is never found (strictEquals compares the kind too)
-								if (cs->kind == 1) found = lhs.type == ValueType::INT && cs->ints.count(lhs.iVal);
+								long long bigSmall; // a BigInt that fits 64 bits is `===` to the int
+								if (cs->kind == 1) found = lhs.type == ValueType::INT ? cs->ints.count(lhs.iVal) > 0 : lhs.type == ValueType::BIGINT && static_cast<BigIntObject *>(lhs.ref.get())->fitsInt64(bigSmall) && cs->ints.count(bigSmall) > 0;
 								else found = lhs.type == ValueType::STRING && cs->strs.count(lhs.asString());
 							} else {
 								for (const auto &item : els)

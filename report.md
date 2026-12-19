@@ -2199,3 +2199,10 @@ Branch `strict/perf1` from `feature-transpiler`; notes in `docs/perf-1.md` and `
 - `--emit-cpp` is readable: `count_` for `v_count`, `ys::i64`, indentation by brace depth; `-t` text unchanged.
 - Measured and not done: native `static const` for local constant lists (slower), VM frozen constants (cannot be proven in the single-pass compiler), more folding / fusion (already there). C++ standard stays 17.
 - Checks: `checks_for_change.sh feature-transpiler` all lanes 0, `tests/run.sh` 340/0, `tests/strict/run.sh` 236/0, examples 3,866 rows 0 failures, sanitizer clean 991.
+
+## Fixes 12 (D152)
+
+- `===` / `!==` between a bigint and an int compares the value (`Value::strictEquals`): `let r: bigint = 0; r === 0` is true, also for `is in`, `list.index`, dict and set keys. Hashing: a BigInt that fits 64 bits hashes as the int of that value (before, every BigInt hashed alike), so `{5: ..}[bigint(5)]` works and one set holds one 5. bigint vs float stays false (as `1 === 1.0`). `base_conversion` strict copies use `===` again.
+- `int(bigint)` raises OverflowError past 64 bits (`int overflow: int(V) (N bits) needs M bits, int holds 64 (signed: 63+sign)`), in the VM and both native backends; strict hint text updated. `int(1e30)` and `int("huge")` still give a bigint; `int(uint64 > 2**63-1)` now raises.
+- Book: only `examples/ch04/conv_int.ymm` (`int(2 ** 80)`) changes.
+- Tests: `fixes12_bigint_eq` in `tests/`, `tests/transpile`, `tests/strict/native`.

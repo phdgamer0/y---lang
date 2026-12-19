@@ -12,7 +12,7 @@ let const DIGITS : str = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 ~ Repeated division: the remainders are the digits, last one first.
 define function to_base(const n: bigint, const base: int) -> str: {
-   if n > -1 and n < 1: { return "0" }
+   if n === 0: { return "0" }
    let const negative : bool = n < 0
    let rest : bigint = abs(n)
    let out : str = ""
@@ -51,7 +51,7 @@ define function main() -> None: {
    for const k in 0...300 do: {
       let value : int = k * 7919
       let const back : bigint = from_base(to_base(value, 7), 7)
-      if back < value or back > value: { ok = false }
+      if back !== value: { ok = false }
       if to_base(value, 16) !== value.to_hex(): { ok = false }
    }
    println("300 round trips ok:", ok)

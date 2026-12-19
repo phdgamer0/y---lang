@@ -1,0 +1,60 @@
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> fixes12_bigint_eq.Y:41:17
+   |
+41 |    println(five == 5, five == 6, hi == 5, big(0) == 0)
+   |                 ^^
+   = help: `x == 5` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+41 ~    println(five === 5, five == 6, hi == 5, big(0) == 0)
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> fixes12_bigint_eq.Y:41:28
+   |
+41 |    println(five == 5, five == 6, hi == 5, big(0) == 0)
+   |                            ^^
+   = help: `x == 6` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+41 ~    println(five == 5, five === 6, hi == 5, big(0) == 0)
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> fixes12_bigint_eq.Y:41:37
+   |
+41 |    println(five == 5, five == 6, hi == 5, big(0) == 0)
+   |                                     ^^
+   = help: `x == 5` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+41 ~    println(five == 5, five == 6, hi === 5, big(0) == 0)
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> fixes12_bigint_eq.Y:41:50
+   |
+41 |    println(five == 5, five == 6, hi == 5, big(0) == 0)
+   |                                                  ^^
+   = help: `x == 0` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+41 ~    println(five == 5, five == 6, hi == 5, big(0) === 0)
+
+warning: fixes12_bigint_eq.Y (4 warnings)
+true true false false true false
+true true false
+true false true false false
+true true false false
+true true false
+false false false
+true true true
+true false true true
+true true
+false true false
+3 again again minus huge2
+3 true true true true
+1 2 2
+2 1 0
+true true true true
+5 integer 9223372036854775807 -9223372036854775808
+int overflow: int(9223372036854775808) (64 bits) needs 65 bits, int holds 64 (signed: 63+sign)
+int overflow: int(-9223372036854775809) (64 bits) needs 65 bits, int holds 64 (signed: 63+sign)
+int overflow: int(1180591620717411303424) (71 bits) needs 72 bits, int holds 64 (signed: 63+sign)
+int overflow: int(-1180591620717411303424) (71 bits) needs 71 bits, int holds 64 (signed: 63+sign)
+true true integer
+Program finished successfully in X seconds with code 0
+rc=0

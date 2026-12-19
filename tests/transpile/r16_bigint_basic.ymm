@@ -1,4 +1,4 @@
-~ bigint places: a small int passed to a bigint parameter or returned as a bigint becomes a BigInt (=== with an int is false, an index with it is out of range),
+~ bigint places: a small int passed to a bigint parameter or returned as a bigint becomes a BigInt (=== with an int compares the value, an index with it is out of range; int(x) turns it into an int),
 ~ arithmetic results are ints again when they fit 64 bits, a typed bigint variable keeps whatever is stored
 define function ident(n: bigint) -> bigint: { return n }
 define function widen(n: int) -> bigint: { return n }

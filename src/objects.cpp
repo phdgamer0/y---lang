@@ -985,8 +985,17 @@ bool Value::strictEquals(const Value &other) const {
 		Value b = other.type == ValueType::REFERENCE ? (other.get_ptr_safe() && other.get_ptr_safe() != &other ? *other.get_ptr_safe() : na) : other;
 		return a.strictEquals(b);
 	}
-	if (type != other.type)
+	if (type != other.type) {
+		if (type == ValueType::BIGINT && other.type == ValueType::INT) { // by numeric value (2026-12-19)
+			long long v;
+			return static_cast<BigIntObject *>(ref.get())->fitsInt64(v) && v == other.iVal;
+		}
+		if (type == ValueType::INT && other.type == ValueType::BIGINT) {
+			long long v;
+			return static_cast<BigIntObject *>(other.ref.get())->fitsInt64(v) && v == iVal;
+		}
 		return false;
+	}
 	if (ref && ref == other.ref && (type == ValueType::LIST || type == ValueType::BYTES || type == ValueType::SET || type == ValueType::DICT || type == ValueType::TUPLE || type == ValueType::VECTOR)) // one container is equal to itself (also when it contains itself)
 		return true;
 	EqGuard guard;
@@ -1151,6 +1160,18 @@ std::size_t ValueHash::operator()(const Value &v) const {
 	case ValueType::FLOAT:
 		hash_combine(std::hash<double>{}(v.asFloat()));
 		break;
+	case ValueType::BIGINT: { // a value that fits 64 bits hashes as that int (it is `===` to it); a big one by its limbs
+		auto *b = static_cast<BigIntObject *>(v.ref.get());
+		long long small;
+		if (b->fitsInt64(small))
+			hash_combine(std::hash<long long>{}(small));
+		else {
+			hash_combine(b->isNegative);
+			for (uint32_t c : b->chunks)
+				hash_combine(c);
+		}
+		break;
+	}
 	case ValueType::FIXED:
 		hash_combine((fwKind(v) >= FW_F32 ? std::hash<double>{}(v.fVal) : std::hash<long long>{}(v.iVal)) + fwKind(v));
 		break;

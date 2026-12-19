@@ -1,0 +1,48 @@
+~ Fixes 12 (2026-12-19): === between a bigint and an int compares the value; int(bigint) raises OverflowError past 64 bits
+define function big(const n): {
+   let const r: bigint = n
+   return r
+}
+
+define function main(): {
+   let const five = big(5)
+   println(five === 5, 5 === five, five !== 5, 5 !== five, five === big(5), five === 6)
+   println(big(0) === 0, big(-5) === -5, big(-5) !== -5)
+   let const hi = 2 ** 70
+   println(hi === 2 ** 70, hi !== 2 ** 70, (hi - hi) === 0, hi === 0, hi === 2 ** 70 + 1)
+   ~ the 64-bit edge
+   let const m = big(2 ** 63 - 1)
+   println(m === 9223372036854775807, m + 1 === 2 ** 63, (m + 1) !== 9223372036854775808, 2 ** 63 === 9223372036854775807)
+   let const n = big(-(2 ** 63))
+   println(n === -9223372036854775807 - 1, n - 1 === -(2 ** 63) - 1, n - 1 === -9223372036854775807 - 1)
+   ~ a float is another type, as for an int
+   println(five === 5.0, hi === 2.0 ** 70, 5 === 5.0)
+   ~ is in: short list, long list (hash path), set, tuple, negatives, the edge
+   println(five is in [1, 2, 5], five is in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], five is not in [1, 2, 3, 4, 6, 7, 8, 9, 10, 11])
+   println(big(-3) is in [-3, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], big(11) is in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], five is in (1, 5), five is in {5, 7})
+   println(m is in [9223372036854775807, 1, 2, 3, 4, 5, 6, 7, 8, 9], n is in [-9223372036854775807 - 1, 1, 2, 3, 4, 5, 6, 7, 8, 9])
+   println(hi is in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], hi is in [2 ** 70, 1], (m + 1) is in [9223372036854775807, 1])
+   ~ dict and set keys: a bigint 5 and the int 5 are one key
+   let d = {5: "five", -5: "minus"}
+   d[five] = "again"
+   d[hi] = "huge"
+   d[2 ** 70] = "huge2"
+   println(length(d), d[5], d[big(5)], d[big(-5)], d[hi])
+   let s = {5, 2 ** 70}
+   s.add(five)
+   s.add(hi)
+   s.add(big(6))
+   println(length(s), five is in s, big(6) is in s, 6 is in s, hi is in s)
+   let t = {big(7): 1}
+   t[7] = 2
+   println(length(t), t[7], t[big(7)])
+   println([5, big(5), 6].count(5), [1, five, 3].index(5), [big(1), 2].index(1))
+   ~ == is still truthiness
+   println(five == 5, five == 6, hi == 5, big(0) == 0)
+   ~ int() of a bigint
+   println(int(five), typeof(int(five)), int(m), int(n))
+   for const v in [m + 1, n - 1, hi, -hi] do: {
+      try: { println(int(v)) } catch OverflowError as e do: { println(e.message) }
+   }
+   println(bigint(2 ** 70) === 2 ** 70, bigint(5) === 5, typeof(bigint(5)))
+}
