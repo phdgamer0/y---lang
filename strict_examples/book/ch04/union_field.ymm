@@ -1,0 +1,20 @@
+#mode=strict
+define class Cat: {
+   #public:
+      define function __construct__() -> object: {
+         let self.name: str = "Tom"
+         let self.lives: int = 9
+      }
+   #protected:
+   #private:
+}
+define class Dog: {
+   #public:
+      define function __construct__() -> object: { let self.name: str = "Rex" }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let const xs: list[Cat | Dog] = [Cat(), Dog()]
+   for const x in xs do: { println(x.name) }
+}

@@ -1,0 +1,12 @@
+#mode=strict
+import Math
+
+define function apply(const f: function[(int | float) -> float], const x: float) -> float: { return f(x) }
+
+define function main() -> None: {
+   let const root := Math.Sqrt
+   println(apply(root, 16.0))
+   let const n := length
+   println(n("hello"), n([1, 2, 3]))
+   println(typeof(n))
+}

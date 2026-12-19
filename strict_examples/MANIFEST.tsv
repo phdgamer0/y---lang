@@ -824,6 +824,8 @@ book/ch03/unary3.ymm	dynamic-by-purpose	no	deliberate error test: the original f
 book/ch03/unary4.ymm	strict	yes	
 book/ch03/unary5.ymm	dynamic-by-purpose	no	the program uses an operator on the wrong types: '!!' needs an int, found float (the original ends with E0017 TypeError)
 book/ch03/unary6.ymm	strict	yes	
+book/ch04/bigint_eq.ymm	dynamic-by-purpose	no	deliberate: a bigint key on a dict[int, ...] and a bigint in a set / list of int (the VM compares by value; strict refuses the bigint where an int is wanted, ruling 7)
+book/ch04/bigint_for_int.ymm	dynamic-by-purpose	no	the program indexes with the wrong type: an index must be an int, found bigint (the original catches an error and prints it)
 book/ch04/bool_basic.ymm	strict	yes	
 book/ch04/bool_count.ymm	strict	yes	
 book/ch04/bool_mul.ymm	strict	yes	
@@ -881,6 +883,12 @@ book/ch04/float_div0.ymm	strict	yes
 book/ch04/float_inf.ymm	strict	yes	
 book/ch04/float_lit400.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (float literal out of range)
 book/ch04/float_range.ymm	strict	yes	
+book/ch04/fn_values.ymm	strict	yes	
+book/ch04/fn_values_bad.ymm	dynamic-by-purpose	no	deliberate error test: the original is refused by the checker too (S0031: abs has several signatures, no function value in strict)
+book/ch04/generic_dynamic.ymm	strict	yes	
+book/ch04/generic_errors.ymm	dynamic-by-purpose	no	deliberate error test: the original is refused by the checker too (S0043 generic-operation on T, plus the bare Stack and wrong type-argument count)
+book/ch04/generic_first.ymm	strict	no	return of a string or list that is shared with a list at 3:53
+book/ch04/generic_stack.ymm	strict	yes	
 book/ch04/int_basic.ymm	strict	yes	
 book/ch04/int_big.ymm	strict	yes	
 book/ch04/int_bigback.ymm	dynamic-by-purpose	no	`small = n - 2**70 + 5`: bigint expression that is an int at run time; strict types it bigint
@@ -896,6 +904,7 @@ book/ch04/lock_nolet.ymm	dynamic-by-purpose	no	the program gives a name a value 
 book/ch04/lock_none.ymm	dynamic-by-purpose	no	`let slot := None; slot = 1` deliberate TypeError (locked to None)
 book/ch04/lock_numbers.ymm	dynamic-by-purpose	no	`n /= 4` on an int variable is a deliberate TypeError
 book/ch04/lock_uncaught.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to 'age': found str, expected int (the original ends with E0017 TypeError)
+book/ch04/method_values.ymm	strict	yes	
 book/ch04/none_basic.ymm	dynamic-by-purpose	no	`typeof(unset)` of an untyped `let unset` prints NoType: a strict copy prints None
 book/ch04/num_methods.ymm	strict	yes	
 book/ch04/p1.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred [after a missing annotation the checker also reports it]
@@ -912,9 +921,11 @@ book/ch04/p7.ymm	dynamic-by-purpose	no	the program uses a name that is not defin
 book/ch04/p8.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'secret' is not defined (the original catches an error and prints it)
 book/ch04/p8_bad.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'secret' is not defined (the original ends with E0013 NameError) [after a missing annotation the checker also reports it]
 book/ch04/p9.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot initialise 'o2': found int, expected object (the original catches an error and prints it)
+book/ch04/pair_type.ymm	strict	yes	
 book/ch04/print_pair.ymm	strict	yes	
 book/ch04/project_stock.ymm	dynamic-by-purpose	no	the program uses an operator on the wrong types: '<' does not work on str and int (the original catches an error and prints it)
 book/ch04/q.ymm	strict	yes	
+book/ch04/reflect_json.ymm	strict	no	field of type json at 14:25
 book/ch04/scope_blocks.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'y' is not defined (the original catches an error and prints it)
 book/ch04/scope_clash.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with nested-function-clash too (nested function 'helper' has the same name as a global function)
 book/ch04/scope_dup.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with duplicate-definition too ('total' is defined twice with the same parameters) [after a missing annotation the checker also reports it]
@@ -925,6 +936,7 @@ book/ch04/scope_nested.ymm	dynamic-by-purpose	no	the program uses a name that is
 book/ch04/scope_order_bad.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'double' is used before its definition (the original ends with E0013 NameError)
 book/ch04/scope_order_ok.ymm	strict	yes	
 book/ch04/scope_shadow.ymm	strict	yes	
+book/ch04/slice_at.ymm	strict	yes	
 book/ch04/str_basic.ymm	strict	yes	
 book/ch04/str_concat_err.ymm	strict	yes	
 book/ch04/str_concat_ok.ymm	strict	yes	
@@ -950,6 +962,8 @@ book/ch04/typed_union.ymm	dynamic-by-purpose	no	the program gives a name a value
 book/ch04/typed_unknown.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Unknown type 'any')
 book/ch04/typed_wrongstart.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot initialise 'size': found str, expected int (the original ends with E0017 TypeError)
 book/ch04/typeof_all.ymm	dynamic-by-purpose	no	`let a` with no value / no type (untyped declaration demo)
+book/ch04/union_field.ymm	strict	yes	
+book/ch04/union_field_bad.ymm	dynamic-by-purpose	no	the program uses a member that does not exist: a Cat | Dog has no field 'lives' (the original catches an error and prints it)
 book/ch05/a01.ymm	strict	yes	
 book/ch05/a02.ymm	dynamic-by-purpose	no	owner ruling 2026-12-16: a member on a union (inner.append on int | list[int]) needs explicit narrowing (`x is list[int]` / `x as list[int]`), never implicit; the untyped original relies on it
 book/ch05/ex/alias_objects_in_list.ymm	strict	yes	
@@ -2034,6 +2048,7 @@ book/ch07/if_nested.ymm	strict	yes
 book/ch07/if_no_condition.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too ('if' needs a condition before ':')
 book/ch07/if_oneline.ymm	strict	yes	
 book/ch07/if_second_line.ymm	strict	yes	
+book/ch07/is_in_const.ymm	strict	yes	
 book/ch07/j01.ymm	strict	yes	
 book/ch07/j02.ymm	strict	yes	
 book/ch07/j03.ymm	strict	yes	

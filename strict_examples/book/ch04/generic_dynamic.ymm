@@ -1,0 +1,14 @@
+#mode=strict define function first[T](const xs: list[T]) -> T: { return xs[0] }
+
+define class Box[T]: {
+   #public:
+      define function __construct__(v: str) -> object: { let self.v : str = v }
+   #protected:
+   #private:
+}
+
+define function main() -> None: {
+   println(first([3, 4]), first[str](["a"]))
+   let b := Box[int]("not an int")
+   println(b.v)
+}
