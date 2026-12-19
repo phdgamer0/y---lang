@@ -1905,6 +1905,8 @@ struct Local {
 	bool isConst = false;
 	bool hasKnownValue = false;
 	Value knownValue;
+	bool hasConstColl = false; // `let const xs = [1, 2, 3]`: the constant list, so `x is in xs` reads it in place (D154)
+	Value constColl;
 	bool hasKnownType = false;
 	ValueType knownType = ValueType::NOTYPE;
 	std::shared_ptr<TypeSpec> spec; // declared type: every store is checked

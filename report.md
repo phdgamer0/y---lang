@@ -2199,3 +2199,11 @@ Branch `strict/perf1` from `feature-transpiler`; notes in `docs/perf-1.md` and `
 - `--emit-cpp` is readable: `count_` for `v_count`, `ys::i64`, indentation by brace depth; `-t` text unchanged.
 - Measured and not done: native `static const` for local constant lists (slower), VM frozen constants (cannot be proven in the single-pass compiler), more folding / fusion (already there). C++ standard stays 17.
 - Checks: `checks_for_change.sh feature-transpiler` all lanes 0, `tests/run.sh` 340/0, `tests/strict/run.sh` 236/0, examples 3,866 rows 0 failures, sanitizer clean 991.
+
+## Leftovers 1 (D154)
+
+Branch `strict/left1` from `feature-transpiler`; notes in `docs/longtail.md` ("Leftovers 1").
+
+- Flaky `tests/strict/run.sh`: the failing item is the native sub-suite, caused by the shared RAM temp dir filling (ENOSPC); `transpile_check.py` leaked its folder templates. Fixed (cleanup at exit), and a full scratch disk is now reported as an infrastructure error.
+- Examples that write a fixed `/tmp` path no longer race in the check scripts (machine-wide lock around their runs).
+- `x is in xs` with `let const xs = [constants]`: VM `OP_IS_IN_CONST` (2.6 s to 1.17 s on the bench) and strict native static (no measurable gain).
