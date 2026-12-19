@@ -1,5 +1,8 @@
 # Native gap: strict rows without a native program
 
+Summary after long tail 8L (manifest: strict 2,446, native 2,429; before: strict 2,452, native 2,408): (a) done 8L: 28 rows; (a) left open: 3 (`ch05/p7/b26`, `ch08/spreaddict`, `A/cached_functions_and_lambdas`, designs in docs/longtail.md); rows that left the strict set by owner ruling: 6 (`ch09/ex39`, `ch09/ex55`, `ch10/ovl2`, `ch04/const_listcopy`, `ch05/ex/const_copy_inner`, `ch05/p6/b17`); (b) by nature: 13 (unchanged); (c): 0.
+
+
 Rows of `strict_examples/MANIFEST.tsv` with status `strict` and native `no` at the start of long tail 7: 175 (strict 2463, native 2288).
 
 Buckets: **(a)** fixable in the native backend, **(b)** by nature impossible or pointless natively, **(c)** checker bug (the checker should have refused it). "100%" = every (a) and (c) row done.
@@ -56,7 +59,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch05/p6/c26 | a | DONE (long tail 8D) | reference of this type at 4:1 |
 | ch05/p6/k07 | a | DONE (long tail 8D) | reference into a list that the function changes, passes on or reassigns at 3:1 |
 | ch05/p7/b13 | a | done (8F) | reference to a dict entry of this type at 4:4 |
-| ch05/p7/b26 | a | open | variable type list[int \| bigint] at 3:4 |
+| ch05/p7/b26 | a | open | open: needs a live alias of a `ys::Num` cell for a typed `bigint` reference (design below, docs/longtail.md "Long tail 8L") (was: variable type list[int \| bigint] at 3:4) |
 | ch05/p7/b31 | a | DONE (long tail 8D) | reference loop over a dict that the body mentions at 4:4 |
 | ch05/p7/b58 | a | done (8J) | unpacking of this value at 4:4 |
 | ch05/p7/c104 | a | DONE (long tail 7) | reference to this variable at 6:4 |
@@ -92,7 +95,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch08/nested_scope | c | DONE (long tail 8C) | S0018 unknown-name: a nested function no longer leaks into the global scope; the row left the strict set (dynamic-by-purpose) |
 | ch08/overload | a | done (8B) | parameter type list[int] \| None at 5:1 |
 | ch08/refdict | a | DONE (long tail 8A) | reference into this list at 9:4 |
-| ch08/spreaddict | a | open | function result type list[int \| dict[str, int]] at 3:1 |
+| ch08/spreaddict | a | open | open: `**dict` from a variable needs run-time binding of the keys to parameters (design below, docs/longtail.md "Long tail 8L") (was: function result type list[int \| dict[str, int]] at 3:1) |
 | ch08/starkwargs | a | done (8B) | variadic parameter of type int \| bool \| str at 2:1 |
 | ch08/starlist | a | done (8B) | parameter type int \| list[int] at 1:14 |
 | ch09/ex07 | a | DONE (long tail 8A) | variable type class[Point] at 10:4 |
@@ -181,11 +184,11 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch15/p7/d/c06 | a | DONE (long tail 7) | list method sort on a list of objects at 12:7 |
 | ch15/p7/d/c42 | a | done (8L) | `sum([int expr that can overflow ...])` sums the BigInt list on the spot; reverse() of a list of cells printed or dropped |
 | ch15/tour/t_args | a | done (8J) | spread argument at 11:5 |
-| A/cached_functions_and_lambdas | a | open | variable type dict[str, function[(int) -> int]] at 49:4 |
+| A/cached_functions_and_lambdas | a | open | open: a dict of function values needs `Cp<ys::Fn>` dict cells and a call through an index (design below, docs/longtail.md "Long tail 8L") (was: variable type dict[str, function[(int) -> int]] at 49:4) |
 | A/dictionaries | a | done (8L) | the VM dict methods on a dict of scalar unions (merge, has_value, sorted_keys ...), on a copy read back |
 | A/files_and_os | a | done (8L) | `file | str` (a library fallback result) held as the VM value (V), printed |
 | A/float_formatting | a | done (8L) | float.clamp with an int bound, printed at once: the VM method, its result formatted by the VM |
-| A/linked_list | a | open | argument of this type for a library call at 103:12 |
+| A/linked_list | a | done (8L) | list(obj) of a __traverse__ that returns a list (the call, then a copy) |
 | A/magic_methods_containers | a | done (8L) | `list(songs)` of a variadic, `Cls(*list)` into a variadic constructor, `list(obj)` of a __traverse__ that returns a list |
 | A/ranges_and_vectors | a | done (8L) | list() of a reversed range (the bounds' type is kept) |
 | A/references_and_copies | a | DONE (long tail 8D) | a `$` parameter that holds objects or shared cells (the VM copies the argument, with its __clone__ hook) at 14:1 |
