@@ -3815,7 +3815,7 @@ example programs/dictionaries.ymm	strict	yes
 example programs/digital_clock.ymm	library	no	the library 'Raylib' has no strict signatures yet
 example programs/enums.ymm	dynamic-by-purpose	no	the program writes a const: cannot assign to 'Color.RED': it is const (ConstError at run time) (the original catches an error and prints it)
 example programs/errors_custom_classes.ymm	strict	yes	
-example programs/errors_try_catch_finally.ymm	failed	no	lookup(items, key) is called with a list and with a dict: no single parameter type exists
+example programs/errors_try_catch_finally.ymm	strict	yes	
 example programs/files_and_os.ymm	strict	yes	
 example programs/float_formatting.ymm	strict	yes	
 example programs/fstring_format_specs.ymm	strict	yes	
