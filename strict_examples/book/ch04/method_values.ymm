@@ -1,0 +1,16 @@
+#mode=strict
+define class Counter: {
+   #public:
+      define function __construct__(start: int): { let self.n: int = start }
+      define function add(const k: int) -> int: { self.n += k return self.n }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let c := Counter(10)
+   let const bound := c.add
+   let const unbound := Counter.add
+   println(bound(5))
+   println(unbound(c, 100))
+   println(typeof(bound), typeof(unbound))
+}

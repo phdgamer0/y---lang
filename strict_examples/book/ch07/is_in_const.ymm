@@ -1,0 +1,14 @@
+#mode=strict define function is_vowel(const ch: str) -> bool: { return ch is in ["a", "e", "i", "o", "u"] }
+define function is_small_prime(const n: int) -> bool: { return n is in (2, 3, 5, 7, 11, 13, 17, 19, 23) }
+
+define function main() -> None: {
+   let const vowels : list[str] = ["a", "e", "i", "o", "u"]
+   let count : int = 0
+   for const ch in "a quick brown fox" do: { if is_vowel(ch): { count += 1 } }
+   println(count)
+   let primes : list[int] = []
+   for let i := 0 if i < 30 then i++ do: { if is_small_prime(i): { primes.append(i) } }
+   println(primes)
+   println(1.0 is in [1, 2], 2 is in [1, 2])
+   println("e" is in vowels, "z" is in vowels)
+}

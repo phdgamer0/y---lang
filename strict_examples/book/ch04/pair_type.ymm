@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+   let const p: pair[str, int] = pair(["a", "b"], [1, 2])
+   let const d := dict(p)
+   println(d)
+   let const d2 := dict(pair(["x"], [9]), pair(["y"], [8]))
+   println(d2)
+   let const d3 := dict("k": 1, "j": 2)
+   println(d3)
+}
