@@ -2140,3 +2140,7 @@ Branch `strict/libs1` from `feature-transpiler`; manual `docs/libraries.md`, not
 - Strict native code calls C++ libraries through the VM value bridge: typed values to VM values and back by the signature, library objects as handles (`ys::V`), callbacks, `__destruct__` through the VM at the last reference and at program end, lists of library objects. Identical output to the VM on the kit test library (`tests/strict/libs`, built by the test harness) and on `y-lib-qrgen` and `y-lib-json` (built from copies in /tmp; json needed one line changed for the current dict type).
 - Public headers: every header with a GCC builtin includes `msvc_compat.hpp` by its own folder; a test fails when a new one does not.
 - Limits: `any` results cannot be held in a variable, library objects are not class fields / captures / dict values, no `delete` / `$x` / `@x` on them, properties of library objects are not in the description. Requests to the kit and libraries are in the final report of this branch.
+
+## Fixes 9 (D144)
+
+Branch `strict/fix9` from `feature-transpiler`. VM: the hash of an object inside an object uses its class only (a grid of linked cells hashed exponentially; test `tests/set_cyclic_objects`); a set of a deeply connected object graph still hits the 1000-level copy limit by design. `ray_caster`: demo bug (huge first-frame dt), fixed in the demo. Native: `dict[str, function[...]]` and `table[name](6)` (`A/cached_functions_and_lambdas` done, test `tests/strict/native/dict_of_functions`). Details in docs/longtail.md "Fixes 9".

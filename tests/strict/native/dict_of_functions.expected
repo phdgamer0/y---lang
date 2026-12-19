@@ -1,0 +1,48 @@
+warning[W0044 never-changed]: 'x' is never changed
+ --> dict_of_functions.Y:2:20
+  |
+2 | define function sq(x: int) -> int: { return x * x }
+  |                    ^ only read
+  = help: write `const x` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const x`
+2 ~ define function sq(const x: int) -> int: { return x * x }
+
+warning[W0044 never-changed]: 'x' is never changed
+ --> dict_of_functions.Y:3:21
+  |
+3 | define function neg(x: int) -> int: { return -x }
+  |                     ^ only read
+  = help: write `const x` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const x`
+3 ~ define function neg(const x: int) -> int: { return -x }
+
+warning[W0044 never-changed]: 'name' is never changed
+ --> dict_of_functions.Y:9:8
+  |
+9 |    for name in table.sorted_keys() do: { println(name, table[name](6)) }
+  |        ^^^^ only read
+  = help: write `for const name in ...`
+  = suggestion: make it const: `for const`
+9 ~    for const name in table.sorted_keys() do: { println(name, table[name](6)) }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> dict_of_functions.Y:18:57
+   |
+18 |    try: { println(table["cube"](1)) } catch KeyError as e do: { println("missing") }
+   |                                                         ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+18 ~    try: { println(table["cube"](1)) } catch KeyError as _e do: { println("missing") }
+
+warning: dict_of_functions.Y (4 warnings)
+neg -6
+sq 36
+triple 18
+16 3
+true false
+-5 true
+-2 6
+true false
+missing
+Program finished successfully in X seconds with code 0
+rc=0
