@@ -34,6 +34,8 @@ def dyn_names(static):
         if base == "json":  # None, bool, int, float, str, list or dict
             out.update(["None", "boolean", "integer", "float", "string", "list", "dictionary"])
             continue
+        if base == "function":  # a built-in or library function used as a value is a "native function"
+            out.add("native")
         out.update([BASE[base]] if base in BASE else ["instance", "integer", "string"])  # a class name: an object, or an enum (its members are plain ints / strs)
     # `T | bigint` with a fixed-width int T is the widening family: at run time the value may have widened to any wider kind of the same signedness
     if "integer" in out:

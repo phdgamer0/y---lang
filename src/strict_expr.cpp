@@ -254,7 +254,7 @@ TypeP StrictTc::exprInner(Expr *e, TypeP expected) {
 			case VarInfo::Function:
 				if (vi->funcs.size() > 1) {
 					err("overload-resolution", "'" + v->name + "' has several overloads: it cannot be used as a value", e->line, e->col, v->name, "overloaded")
-						.helps.push_back("call it, or give the overloads different names");
+						.helps.push_back("wrap the overload you want in a lambda: `define lambda function(x: T) -> R: { return " + v->name + "(x) }`, or give the overloads different names");
 					return tInvalid();
 				}
 				e->res = newRes(Resolved::UserFunction, v->name, "", vi->funcs[0]->decl, 0);
@@ -264,18 +264,22 @@ TypeP StrictTc::exprInner(Expr *e, TypeP expected) {
 			default: break;
 			}
 			if (vi->type && vi->type->k == TK::Any && vi->type->name == "@fn") {
-				if (TypeP ft = rowAsValue("@" + vi->module, v->name, expected))
+				if (TypeP ft = rowAsValue("@" + vi->module, v->name, expected)) {
+					e->res = newRes(Resolved::ModuleFunction, v->name, vi->module);
 					return ft;
-				err("unsupported-in-strict", "the library function '" + v->name + "' cannot be used as a value: call it", e->line, e->col, v->name, "library function");
+				}
+				err("unsupported-in-strict", "the library function '" + v->name + "' has several signatures: it cannot be used as a value", e->line, e->col, v->name, "library function").helps.push_back("wrap it in a lambda: `define lambda function(x: T) -> R: { return " + v->name + "(x) }`");
 				return tInvalid();
 			}
 			return varType(v->name, vi);
 		}
 		// built-in function used as a value
 		if (!strictRows("", v->name).empty()) {
-			if (TypeP ft = rowAsValue("", v->name, expected))
+			if (TypeP ft = rowAsValue("", v->name, expected)) {
+				e->res = newRes(Resolved::Builtin, v->name, "");
 				return ft;
-			err("unsupported-in-strict", "the built-in function '" + v->name + "' cannot be used as a value in a strict file: call it", e->line, e->col, v->name, "built-in");
+			}
+			err("unsupported-in-strict", "the built-in function '" + v->name + "' has several signatures: it cannot be used as a value in a strict file", e->line, e->col, v->name, "built-in").helps.push_back("wrap it in a lambda: `define lambda function(x: T) -> R: { return " + v->name + "(x) }`");
 			return tInvalid();
 		}
 		for (auto &k : knownBuiltins)
@@ -752,41 +756,62 @@ TypeP StrictTc::index(IndexExpr *e) {
 	}
 }
 
-// a built-in or library function used as a value: its signature row that fits the function type the context wants (`function[(int) -> int]` takes `abs`)
+// a built-in or library function used as a value: its signature row that fits the function type the context wants (`function[(int) -> int]` takes `abs`);
+// with no such context the function must have exactly ONE signature (ruling 2026-12-19: `let f = length`, `Math.Sqrt` as an argument), typed from that row
 TypeP StrictTc::rowAsValue(const std::string &scope, const std::string &name, TypeP expected) {
 	std::function<bool(TypeP)> concrete = [&](TypeP t) {
-		if (!t || t->k == TK::Any || t->k == TK::Invalid)
+		if (!t || t->k == TK::Invalid)
 			return false;
+		if (t->k == TK::Any)
+			return t->name == "num" || t->name == "xnum" || t->name == "sized"; // shown below as int | float (num) or kept (sized)
 		for (TypeP a : t->args)
 			if (!concrete(a))
 				return false;
 		return !t->ret || concrete(t->ret);
 	};
-	TypeP only = nullptr;
-	int n = 0;
+	auto valueType = [&](TypeP t) { return t->k == TK::Any && (t->name == "num" || t->name == "xnum") ? tUnion({tInt(), tFloat()}) : t; };
+	std::vector<TypeP> cands; // the non-variadic rows as function types; a row that is a prefix of a longer one with the same result (optional parameters) is dropped
+	bool variadic = false;
 	for (const SigRow *r : strictRows(scope, name)) {
 		if (r->variadic) {
 			if (expected && expected->k == TK::Func && r->params.size() == 1 && r->params[0]->k == TK::Any && r->params[0]->name.empty() && r->ret && r->ret->k == TK::None && strictAssignable(tNone(), expected->ret))
 				return tFunc(expected->args, tNone());
+			variadic = true;
 			continue;
 		}
 		bool ok = r->ret && concrete(r->ret);
 		for (size_t k = 0; k < r->params.size(); k++)
-			ok = ok && !r->optional[k] && concrete(r->params[k]);
+			ok = ok && concrete(r->params[k]);
 		if (!ok)
 			continue;
-		TypeP ft = tFunc(r->params, r->ret);
+		std::vector<TypeP> ps;
+		for (TypeP p : r->params)
+			ps.push_back(valueType(p));
+		TypeP ft = tFunc(ps, valueType(r->ret));
 		if (expected && expected->k == TK::Func && expected->args.size() == ft->args.size() && strictAssignable(ft->ret, expected->ret)) {
 			bool fits = true;
 			for (size_t k = 0; k < ft->args.size(); k++)
 				fits = fits && strictAssignable(expected->args[k], ft->args[k]);
 			if (fits)
-				return ft;
+				return tFunc(expected->args, ft->ret); // the parameter types the context wants (`float` for a row that takes any number)
 		}
-		n++;
-		only = ft;
+		cands.push_back(ft);
 	}
-	return !expected && n == 1 ? only : nullptr;
+	if (variadic)
+		return nullptr;
+	for (size_t i = 0; i < cands.size(); i++)
+		for (size_t j = 0; j < cands.size(); j++)
+			if (i != j && cands[i]->args.size() < cands[j]->args.size() && cands[i]->ret->str() == cands[j]->ret->str()) {
+				bool prefix = true;
+				for (size_t k = 0; k < cands[i]->args.size(); k++)
+					prefix = prefix && cands[i]->args[k]->str() == cands[j]->args[k]->str();
+				if (prefix) {
+					cands.erase(cands.begin() + i);
+					i--;
+					break;
+				}
+			}
+	return cands.size() == 1 ? cands[0] : nullptr;
 }
 
 TypeP StrictTc::get(GetExpr *g) {
@@ -815,9 +840,11 @@ TypeP StrictTc::get(GetExpr *g) {
 		if (it != consts.end())
 			return it->second;
 		if (!strictRows("@" + ot->name, g->name).empty()) {
-			if (TypeP ft = rowAsValue("@" + ot->name, g->name, getExpected))
+			if (TypeP ft = rowAsValue("@" + ot->name, g->name, getExpected)) {
+				g->res = newRes(Resolved::ModuleFunction, g->name, ot->name);
 				return ft;
-			err("unsupported-in-strict", "the library function '" + ot->name + "." + g->name + "' cannot be used as a value: call it", g->line, g->col, g->name, "library function");
+			}
+			err("unsupported-in-strict", "the library function '" + ot->name + "." + g->name + "' has several signatures: it cannot be used as a value", g->line, g->col, g->name, "library function").helps.push_back("wrap it in a lambda: `define lambda function(x: T) -> R: { return " + ot->name + "." + g->name + "(x) }`");
 		}
 		else
 			err("no-such-member", "the library '" + ot->name + "' has no '" + g->name + "' with a strict signature", g->line, g->col, g->name, "unknown");

@@ -1,0 +1,15 @@
+#mode=strict define class Cnt: {
+    #public:
+        define function __construct__() -> object: { let self.n : int = 0 }
+        define function inc() -> Cnt: { self.n += 1
+ return self }
+    #private:
+    #protected:
+}
+define function main() -> None: {
+    let c : Cnt = Cnt()
+    c.inc().inc().inc()
+    println(c.n)
+    let const fs: list[function[(int) -> int]] = [abs, define lambda function(x: int) -> int: { return x + 1 }]
+    println(fs[0](-3), fs[1](3))
+}

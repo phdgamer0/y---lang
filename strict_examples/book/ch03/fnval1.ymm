@@ -1,0 +1,12 @@
+#mode=strict define function twice(x: int) -> int: {
+   return x * 2
+}
+
+define function main() -> None: {
+   println(twice, typeof(twice))
+   println(f"{twice} {length}", typeof(length))
+   let xs : list[int] = [1, 2, 3]
+   println(typeof(xs[0..2]), typeof(0..2))
+   let g : function[(int) -> int] = twice
+   println(g(21), g === twice)
+}

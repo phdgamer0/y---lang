@@ -1442,7 +1442,9 @@ inline std::shared_ptr<int> fn_id(const char *key) { // one identity per named f
 	if (!p) p = std::make_shared<int>(0);
 	return p;
 }
-template <class R, class... A> inline std::string fmt_fn(const Fn<R(A...)> &x) { return *x.name ? std::string("<function ") + x.name + ">" : std::string("<function>"); }
+inline std::shared_ptr<int> fn_id_native(const char *key) { auto p = fn_id(key); *p = 1; return p; } // a built-in / library function used as a value: the VM calls it a "native function"
+template <class R, class... A> inline std::string typeof_fn(const Fn<R(A...)> &x) { return x.id && *x.id == 1 ? "native function" : "function"; }
+template <class R, class... A> inline std::string fmt_fn(const Fn<R(A...)> &x) { if (x.id && *x.id == 1) return "<native function>"; return *x.name ? std::string("<function ") + x.name + ">" : std::string("<function>"); }
 template <class R, class... A, size_t... Ix> inline V vfn_call(const Fn<R(A...)> &fn, const std::vector<V> &a, std::index_sequence<Ix...>) {
 	if constexpr (std::is_void<R>::value) { fn.f(from<std::decay_t<A>>(a[Ix])...); return V::none(); }
 	else return vof(fn.f(from<std::decay_t<A>>(a[Ix])...));

@@ -228,3 +228,7 @@ example programs/lists_and_slices.ymm	dynamic-by-purpose	`[1, [2, [3, 4]], 5].fl
 example programs/matrix_multiplication.ymm	dynamic-by-purpose	matrix power grows into bigint values stored into an int matrix
 example programs/text_table_formatter.ymm	dynamic-by-purpose	table rows mix str, int and float cells (`[header] + rows`)
 book/ch01/p6/many_args.ymm	dynamic-by-purpose	the original does not compile (E0033: 300 parameter names exceed the 256 names / constants per function): a limit demo
+book/ch02/q11.ymm	dynamic-by-purpose	prints `print` / `println` as values; they have several signatures (rulings 2026-12-19: refused, wrap in a lambda), and the row tests the built-in value itself
+book/ch08/asvalue.ymm	dynamic-by-purpose	`typeof(print)`: print has several signatures, so it is no value in a strict file (rulings 2026-12-19); the row tests the built-in value itself
+book/ch08/fncompare.ymm	dynamic-by-purpose	`print === print`, `print === max`: built-ins with several signatures are no values in a strict file (rulings 2026-12-19)
+book/ch13/n7.ymm	dynamic-by-purpose	`typeof(Abs)` / `Abs = 3`: Math.Abs has three signatures, so it is no value in a strict file (rulings 2026-12-19); the row tests the imported function itself

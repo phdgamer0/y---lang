@@ -44,17 +44,18 @@ error[S0020 no-such-member]: a str has no method 'format'
 warning[W0001 unused-variable]: 'g' is never read
  --> bad_no_signature.Y:7:8
   |
-7 |    let g := length
+7 |    let g := abs
   |        ^
   = help: remove it, or start its name with '_' if it is unused on purpose
   = suggestion: mark it as unused on purpose: `_g`
-7 ~    let _g := length
+7 ~    let _g := abs
 
-error[S0031 unsupported-in-strict]: the built-in function 'length' cannot be used as a value in a strict file: call it
+error[S0031 unsupported-in-strict]: the built-in function 'abs' has several signatures: it cannot be used as a value in a strict file
  --> bad_no_signature.Y:7:13
   |
-7 |    let g := length
-  |             ^^^^^^ built-in
+7 |    let g := abs
+  |             ^^^ built-in
+  = help: wrap it in a lambda: `define lambda function(x: T) -> R: { return abs(x) }`
 
 error: could not compile bad_no_signature.Y (6 errors, 2 warnings)
 rc=1

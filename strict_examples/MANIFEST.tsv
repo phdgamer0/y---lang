@@ -280,7 +280,7 @@ book/ch01/p5/v1.ymm	dynamic-by-purpose	no	the program uses a name that is not de
 book/ch01/p5/v2.ymm	dynamic-by-purpose	no	the program uses a member that does not exist: a int has no method 'size' (the original ends with E0015 AttributeError)
 book/ch01/p5/v3.ymm	strict	yes	
 book/ch01/p5/x1.ymm	strict	yes	
-book/ch01/p5/x2.ymm	failed	no	checker: error[S0031 unsupported-in-strict]: the built-in function 'exit' cannot be used as a value in a strict file: call it
+book/ch01/p5/x2.ymm	strict	yes	
 book/ch01/p5/x3.ymm	strict	yes	
 book/ch01/p5/x4.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of 'exit' takes (float) (the original ends with E0017 TypeError)
 book/ch01/p5/x5.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of 'exit' takes (bool) (the original ends with E0017 TypeError)
@@ -601,7 +601,7 @@ book/ch02/phase.ymm	strict	yes
 book/ch02/printpair.ymm	strict	yes	
 book/ch02/q1.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'b' is not defined (the original ends with E0013 NameError)
 book/ch02/q10.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: the built-in 'println' does not take named arguments in a strict file (the original ends with E0022 UnknownArgumentError)
-book/ch02/q11.ymm	failed	no	checker: error[S0031 unsupported-in-strict]: the built-in function 'println' cannot be used as a value in a strict file: call it
+book/ch02/q11.ymm	dynamic-by-purpose	no	prints `print` / `println` as values; they have several signatures (rulings 2026-12-19: refused, wrap in a lambda), and the row tests the built-in value itself
 book/ch02/q2.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with duplicate-definition too ('main' is defined twice)
 book/ch02/q3.ymm	dynamic-by-purpose	no	the program calls something that is not a function: 'f' is a int, not a function (the original ends with E0018 NotCallableError)
 book/ch02/q4.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to 'x': found float, expected int (the original ends with E0017 TypeError)
@@ -704,7 +704,7 @@ book/ch03/float6.ymm	dynamic-by-purpose	no	the program uses a member that does n
 book/ch03/float7.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (malformed number '1e')
 book/ch03/float8.ymm	strict	yes	
 book/ch03/float9.ymm	strict	yes	
-book/ch03/fnval1.ymm	failed	no	checker: error[S0031 unsupported-in-strict]: the built-in function 'length' cannot be used as a value in a strict file: call it
+book/ch03/fnval1.ymm	strict	yes	
 book/ch03/fstr1.ymm	strict	yes	
 book/ch03/fstr10.ymm	strict	yes	
 book/ch03/fstr11.ymm	strict	yes	
@@ -2353,7 +2353,7 @@ book/ch07/z2.ymm	strict	yes
 book/ch07/z3.ymm	strict	yes	
 book/ch08/afterstar.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Parameter cannot follow *args.)
 book/ch08/arity.ymm	dynamic-by-purpose	no	`combine("x", 1)` deliberate TypeError (no overload)
-book/ch08/asvalue.ymm	failed	no	checker: error[S0031 unsupported-in-strict]: the built-in function 'print' cannot be used as a value in a strict file: call it
+book/ch08/asvalue.ymm	dynamic-by-purpose	no	`typeof(print)`: print has several signatures, so it is no value in a strict file (rulings 2026-12-19); the row tests the built-in value itself
 book/ch08/bestmatch.ymm	strict	yes	
 book/ch08/bestmulti.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no overload of 'f' takes (int, int) (the original ends with E0017 TypeError)
 book/ch08/bigparam.ymm	dynamic-by-purpose	no	deliberate typed parameter/return TypeError demo
@@ -2387,7 +2387,7 @@ book/ch08/fibint.ymm	strict	yes
 book/ch08/fillref.ymm	strict	yes	
 book/ch08/find.ymm	strict	yes	
 book/ch08/first.ymm	strict	yes	
-book/ch08/fncompare.ymm	failed	no	checker: error[S0031 unsupported-in-strict]: the built-in function 'print' cannot be used as a value in a strict file: call it
+book/ch08/fncompare.ymm	dynamic-by-purpose	no	`print === print`, `print === max`: built-ins with several signatures are no values in a strict file (rulings 2026-12-19)
 book/ch08/globals.ymm	strict	yes	
 book/ch08/greeter.ymm	strict	yes	
 book/ch08/hanoi.ymm	strict	yes	
@@ -3337,7 +3337,7 @@ book/ch13/m1.ymm	strict	yes
 book/ch13/m2.ymm	strict	yes	
 book/ch13/math_no_member.ymm	library	no	'Math.Nope' has no strict signature yet
 book/ch13/max_list.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
-book/ch13/memberasvalue.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'f' of 'apply_all' has no type [the traced run saw: native function]
+book/ch13/memberasvalue.ymm	strict	yes	
 book/ch13/module_catch.ymm	strict	yes	
 book/ch13/module_trace.ymm	strict	yes	
 book/ch13/multistar.ymm	strict	yes	
@@ -3347,7 +3347,7 @@ book/ch13/n3.ymm	strict	yes
 book/ch13/n4.ymm	strict	yes	
 book/ch13/n5.ymm	strict	yes	
 book/ch13/n6.ymm	strict	yes	
-book/ch13/n7.ymm	failed	no	checker: error[S0031 unsupported-in-strict]: the library function 'Abs' cannot be used as a value: call it
+book/ch13/n7.ymm	dynamic-by-purpose	no	`typeof(Abs)` / `Abs = 3`: Math.Abs has three signatures, so it is no value in a strict file (rulings 2026-12-19); the row tests the imported function itself
 book/ch13/named.ymm	strict	yes	
 book/ch13/nested_path.ymm	strict	yes	
 book/ch13/no_extension.ymm	library	no	the library 'pure' has no strict signatures yet
@@ -3391,7 +3391,7 @@ book/ch13/s2.ymm	dynamic-by-purpose	no	the program writes a const: cannot assign
 book/ch13/s3.ymm	dynamic-by-purpose	no	the program writes a const: cannot assign to 'Math': it is const (ConstError at run time) (the original ends with E0027 ConstError)
 book/ch13/s4.ymm	failed	no	checker: error[S0020 no-such-member]: the library 'Math' has no '__function_names__' with a strict signature
 book/ch13/s5.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'Round' is not defined (the original ends with E0013 NameError)
-book/ch13/s6.ymm	failed	no	checker: error[S0031 unsupported-in-strict]: the library function 'Math.Sqrt' cannot be used as a value: call it
+book/ch13/s6.ymm	strict	yes	
 book/ch13/scope_a.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'Sqrt' is not defined (the original ends with E0013 NameError)
 book/ch13/scope_b.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'Time' is not defined (the original ends with E0013 NameError)
 book/ch13/scope_c.ymm	strict	yes	
@@ -3735,7 +3735,7 @@ book/ch16/p7/d/c06.ymm	strict	yes
 book/ch16/p7/d/c07.ymm	strict	yes	
 book/ch16/p7/d/c08.ymm	strict	yes	
 book/ch16/p7/d/c09.ymm	dynamic-by-purpose	no	`w(1.5)` deliberate TypeError against `int | str`
-book/ch16/p7/d/c10.ymm	failed	no	checker: error[E0008 SyntaxError]: Unknown type 'native'
+book/ch16/p7/d/c10.ymm	strict	yes	
 book/ch16/p7/d/c11.ymm	dynamic-by-purpose	no	owner ruling 2026-12-16: a str put into a list[int] is an error; the program does it on purpose to show the TypeError
 book/ch16/p7/d/c12.ymm	strict	yes	
 book/ch16/p7/d/c13.ymm	strict	yes	

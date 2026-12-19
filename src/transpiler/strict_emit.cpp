@@ -189,6 +189,7 @@ K kindOf(TypeP t) {
 		}()) return K::RG;
 		if (strictFloatBeforeInt() && hasMember(t, TK::Int) && hasMember(t, TK::Float)) return K::X; // the VM stores an int as a float there (written order, S17)
 		return classOfType(t) ? K::O : optInner(t) ? K::P : isNumUnion(t) ? K::NM : (isScalarUnion(t) || isClassUnion(t)) ? K::U : K::X;
+	case TK::Any: return t->name == "sized" ? K::RG : K::X; // `let f = length`: the parameter is any sized value, held as the VM's own value
 	case TK::Enum: { auto it = gEnumKind.find(t->name); return it == gEnumKind.end() ? K::X : it->second; }
 	case TK::Func: {
 		if (!t->ret || bigT(t->ret)) return K::X;
@@ -4222,6 +4223,7 @@ public:
 			if (osk.kind == "ys::S_LOCKED" || osk.kind == "ys::S_ELEM") unsup("optional store through this sink", line, col);
 			return cppT(wty) + "(" + conv(e, kindOf(optInner(wty)), osk, line, col, optInner(wty)) + ")";
 		}
+		if (want == K::RG && wty && wty->k == TK::Any) return vOf(e, line, col); // the parameter of `length` as a value: any sized argument, handed to the VM as it is
 		if (want == K::I && bigT(wty)) { // a declared bigint place takes an int or a BigInt as it is (the coercion to a BigInt happens at parameter entry and result: to_bg)
 			if (e.k == K::B) return "ys::mk((long long)(" + e.c + "))";
 			if (e.k != K::I) unsup("conversion to bigint", line, col);
@@ -7475,6 +7477,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 	}
 	case ExprType::GET: {
 		auto *g = static_cast<GetExpr *>(e);
+		if (e->res && e->res->kind == Resolved::ModuleFunction && e->sty && e->sty->k == TK::Func) return namedFnValueRaw(g->name, e); // `Math.Sqrt` as a value
 		if (g->object->sty && g->object->sty->k == TK::Module && g->object->sty->name.compare(0, 5, "file:") == 0) { // `f.NAME`: a variable of the module
 			auto mit = modId.find(g->object->sty->name.substr(5));
 			if (mit == modId.end() || mit->second < 0) unsup("namespace member of a module that is not loaded", e->line, e->col);
@@ -10586,16 +10589,17 @@ Em Emitter::namedFnValueRaw(const std::string &name, Expr *e) {
 		std::string ps, as;
 		for (size_t i = 0; i < e->sty->args.size(); i++) {
 			K ak = kindOf(e->sty->args[i]);
-			if (!(ak == K::I || ak == K::F || ak == K::B || ak == K::S)) unsup("function value from '" + name + "' (argument of this type)", e->line, e->col);
-			ps += (i ? ", " : "") + (ak == K::S ? "const " + cppT(e->sty->args[i]) + " &" : cppT(e->sty->args[i])) + " a" + std::to_string(i);
-			as += (i ? ", " : "") + vOf(Em{"a" + std::to_string(i), ak, false, e->sty->args[i]}, e->line, e->col);
+			if (!(ak == K::I || ak == K::F || ak == K::B || ak == K::S || (ak == K::NM && e->sty->args[i]->k == TK::Union) || (ak == K::RG && e->sty->args[i]->k == TK::Any))) unsup("function value from '" + name + "' (argument of this type)", e->line, e->col);
+			ps += (i ? ", " : "") + (ak == K::S || ak == K::RG || ak == K::NM ? "const " + cppT(e->sty->args[i]) + " &" : cppT(e->sty->args[i])) + " a" + std::to_string(i);
+			as += (i ? ", " : "") + (ak == K::RG ? "a" + std::to_string(i) : vOf(Em{"a" + std::to_string(i), ak, false, e->sty->args[i]}, e->line, e->col));
 		}
 		K rk = kindOf(e->sty->ret);
 		if (!(rk == K::N || rk == K::I || rk == K::F || rk == K::B || rk == K::S)) unsup("function value from '" + name + "' (result of this type)", e->line, e->col);
-		std::string call = "ys::call_func(" + quote(name) + ", {" + as + "}, " + std::to_string(e->line) + ", " + std::to_string(e->col) + ")";
+		bool lib = e->res && e->res->kind == Resolved::ModuleFunction;
+		std::string call = lib ? "ys::call_mod(" + quote(e->res->owner) + ", " + quote(name) + ", {" + as + "}, " + std::to_string(e->line) + ", " + std::to_string(e->col) + ")" : "ys::call_func(" + quote(name) + ", {" + as + "}, " + std::to_string(e->line) + ", " + std::to_string(e->col) + ")";
 		std::string R = rk == K::N ? "void" : cppT(e->sty->ret);
 		std::string body = rk == K::N ? call + ";" : rk == K::I ? "return ys::as_int(" + call + ", ys::S_RETURN, \"" + name + "\", " + std::to_string(e->line) + ", " + std::to_string(e->col) + ");" : "return " + fromV(call, e->sty->ret, e->line, e->col).c + ";";
-		return Em{cppT(e->sty) + "{[](" + ps + ") -> " + R + " { " + body + " }, " + quote(name) + ", ys::fn_id(" + quote("builtin:" + name) + ")}", K::FN, false, e->sty};
+		return Em{cppT(e->sty) + "{[](" + ps + ") -> " + R + " { " + body + " }, " + quote(name) + ", ys::fn_id_native(" + quote((lib ? "lib:" + e->res->owner + "." : std::string("builtin:")) + name) + ")}", K::FN, false, e->sty};
 	}
 	if (n != 1) unsup("function value from '" + name + "' (not one function of that name)", e->line, e->col);
 	bool anyRef = false;
@@ -11295,7 +11299,7 @@ Em Emitter::callExpr(CallExpr *c) {
 			if (v.k == K::T) return Em{"((void)(" + v.c + "), std::string(\"tuple\"))", K::S};
 			if (v.k == K::D) return Em{"((void)(" + v.c + "), std::string(\"dictionary\"))", K::S};
 			if (v.k == K::SE) return Em{"((void)(" + v.c + "), std::string(\"set\"))", K::S};
-			if (v.k == K::FN) return Em{"((void)(" + v.c + "), std::string(\"function\"))", K::S};
+			if (v.k == K::FN) return Em{"ys::typeof_fn(" + v.c + ")", K::S};
 			if (v.k == K::VC) return Em{"((void)(" + v.c + "), std::string(\"vector\"))", K::S};
 			if (v.k == K::CL) return Em{"((void)(" + v.c + "), std::string(\"class\"))", K::S}; // 8F
 			if (v.k == K::TL) return Em{"((void)(" + v.c + "), std::string(\"tuple\"))", K::S};

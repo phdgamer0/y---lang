@@ -37,3 +37,5 @@ book/ch10/vec2.ymm
 book/ch06/e09_nested.ymm
 example programs/list_functional_methods.ymm
 book/ch06/f05_vector_index.ymm
+book/ch13/memberasvalue.ymm
+book/ch16/p7/d/c10.ymm

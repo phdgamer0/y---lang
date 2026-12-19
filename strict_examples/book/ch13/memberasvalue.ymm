@@ -1,0 +1,13 @@
+#mode=strict import Abs from Math
+
+define function apply_all(const f: function[(int) -> int], const values: list[int]) -> list[int]: {
+   let out : list[int] = []
+   for const v in values do: out.append(f(v))
+   return out
+}
+
+define function main() -> None: {
+   let const a: function[(int) -> int] = Abs
+   println(typeof(a))
+   println(apply_all(Abs, [-1, 2, -3]))
+}
