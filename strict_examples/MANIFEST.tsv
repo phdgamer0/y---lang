@@ -2434,7 +2434,7 @@ book/ch08/overload.ymm	strict	yes
 book/ch08/overloadbool.ymm	dynamic-by-purpose	no	`f(true)` picks the int overload: a bool is an int to the VM, strict keeps bool and int apart (g(true) for `x: int` is an error too)
 book/ch08/overloaddefault.ymm	strict	yes	
 book/ch08/overloadlist.ymm	dynamic-by-purpose	no	`kind([1.5])` deliberate TypeError (no overload)
-book/ch08/overloadvalue.ymm	failed	no	checker: error[S0028 overload-resolution]: 'f' has several overloads: it cannot be used as a value
+book/ch08/overloadvalue.ymm	dynamic-by-purpose	no	`let g = f` with two overloads of f: an overloaded function is no value in a strict file (rulings 2026-12-19: wrap it in a lambda); the row tests the overloaded value itself
 book/ch08/parens.ymm	strict	yes	
 book/ch08/passparam.ymm	strict	yes	
 book/ch08/positional.ymm	strict	yes	
@@ -2510,7 +2510,7 @@ book/ch09/ex124.ymm	dynamic-by-purpose	no	`bad() -> Point` returns an `Other`: d
 book/ch09/ex125.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to field 'ratio': found int | list[int], expected float (the original catches an error and prints it)
 book/ch09/ex126.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: the call to 'D.f' is ambiguous: several overloads fit equally well (the original ends with E0013 NameError)
 book/ch09/ex127.ymm	strict	yes	
-book/ch09/ex128.ymm	failed	no	checker: error[S0031 unsupported-in-strict]: 'get' is a method: it cannot be used as a value, call it with `()`
+book/ch09/ex128.ymm	strict	yes	
 book/ch09/ex129.ymm	dynamic-by-purpose	no	the program uses a value that may be None: '.n' on a value that may be None (Res | None) (the original catches an error and prints it)
 book/ch09/ex13.ymm	dynamic-by-purpose	no	the program assigns an undeclared field: class 'A' does not declare a field 'm': this assignment would add one (the original ends with E0015 AttributeError)
 book/ch09/ex130.ymm	dynamic-by-purpose	no	the program assigns an undeclared field: class 'Tag' does not declare a field '__class_name__': this assignment would add one (the original catches an error and prints it)
@@ -2570,7 +2570,7 @@ book/ch09/ex92.ymm	strict	yes
 book/ch09/ex94.ymm	strict	no	method call kind at 4:66
 book/ch09/ex95.ymm	dynamic-by-purpose	no	`A.__super__` on a class without parent: deliberate AttributeError
 book/ch09/ex96.ymm	dynamic-by-purpose	no	the program reaches the end of a typed function: 'ident' is declared `-> None` but returns a T (the original catches an error and prints it)
-book/ch09/ex97.ymm	failed	no	checker: error[E0008 SyntaxError]: Unknown type 'bound'
+book/ch09/ex97.ymm	dynamic-by-purpose	no	deliberate MissingArgument error: `h = T.get; h()` calls an unbound method without its instance (the checker refuses the call)
 book/ch09/ex98.ymm	dynamic-by-purpose	no	`f.show(None)` deliberate TypeError (no overload)
 book/ch09/ex99.ymm	strict	yes	
 book/ch09/t5.ymm	dynamic-by-purpose	no	the program touches a private member: 'cash' is private in class 'W' (the original catches an error and prints it)
@@ -2579,7 +2579,7 @@ book/ch10/at1.ymm	strict	no	field of type dict[tuple[int, int] | str, int | str]
 book/ch10/bit1.ymm	strict	yes	
 book/ch10/bit2.ymm	strict	yes	
 book/ch10/bitassign.ymm	strict	yes	
-book/ch10/bound1.ymm	failed	no	checker: error[S0027 no-signature]: the reflection value '__plus__' has no static type (its length or its value types depend on run-time values)
+book/ch10/bound1.ymm	strict	yes	
 book/ch10/bound2.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: a call through a function value takes plain positional arguments (the original catches an error and prints it)
 book/ch10/call1.ymm	strict	yes	
 book/ch10/clone1.ymm	strict	yes	

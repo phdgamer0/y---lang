@@ -39,3 +39,5 @@ example programs/list_functional_methods.ymm
 book/ch06/f05_vector_index.ymm
 book/ch13/memberasvalue.ymm
 book/ch16/p7/d/c10.ymm
+book/ch09/ex128.ymm
+book/ch10/bound1.ymm

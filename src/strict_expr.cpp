@@ -869,7 +869,7 @@ TypeP StrictTc::get(GetExpr *g) {
 			return tInvalid();
 		std::string where;
 		const FieldInfo *f = findField(ot->name, g->name, &where);
-		if (!f && g->name.size() > 4 && g->name.compare(0, 2, "__") == 0) { // reflection (design R19): static tables of names
+		if (!f && g->name.size() > 4 && g->name.compare(0, 2, "__") == 0 && !findMethods(ot->name, g->name)) { // reflection (design R19): static tables of names
 			static const std::map<std::string, TypeP> refl = {
 				{"__class_name__", tStr()}, {"__mro__", tList(tStr())}, {"__parents__", tVarTuple(tStr())}, {"__var_names__", tSet(tStr())}, {"__ordered_var_names__", tList(tStr())}, {"__function_count__", tInt()}, {"__var_count__", tInt()}, {"__all_count__", tInt()},
 				{"__all_names__", tSet(tStr())}, {"__function_names__", tDict(tStr(), tList(tStr()))}, {"__variable_names__", tDict(tStr(), tDict(tStr(), tList(tStr())))}};
@@ -913,9 +913,23 @@ TypeP StrictTc::get(GetExpr *g) {
 		if (auto *ms = findMethods(ot->name, g->name)) {
 			std::string mw;
 			findMethods(ot->name, g->name, &mw);
-			if (ot->k == TK::Class && ms->size() == 1 && (*ms)[0]->type && accessible((*ms)[0]->access, mw))
-				return (*ms)[0]->type; // a bound method: a function value that remembers the object
-			err("unsupported-in-strict", "'" + g->name + "' is a method: it cannot be used as a value, call it with `()`", g->line, g->col, g->name, "method");
+			// a method as a value (ruling 2026-12-19): `t.get` is a function bound to t, `T.get` takes the instance as its first argument (the VM does the same)
+			if (ms->size() == 1 && (*ms)[0]->type && accessible((*ms)[0]->access, mw)) {
+				if (ot->k == TK::Class) {
+					g->res = newRes(Resolved::BoundMethod, g->name, ot->name, (*ms)[0]->decl, (*ms)[0]->index);
+					return (*ms)[0]->type;
+				}
+				std::vector<TypeP> ps{tClass(ot->name)};
+				for (TypeP a : (*ms)[0]->type->args)
+					ps.push_back(a);
+				g->res = newRes(Resolved::UnboundMethod, g->name, ot->name, (*ms)[0]->decl, (*ms)[0]->index);
+				return tFunc(ps, (*ms)[0]->type->ret ? (*ms)[0]->type->ret : tInvalid());
+			}
+			if (ms->size() > 1)
+				err("overload-resolution", "'" + g->name + "' has several overloads: it cannot be used as a value", g->line, g->col, g->name, "overloaded")
+					.helps.push_back("wrap the overload you want in a lambda: `define lambda function(x: T) -> R: { return obj." + g->name + "(x) }`");
+			else
+				err("access-violation", "'" + g->name + "' is not accessible here", g->line, g->col, g->name, "method");
 			return tInvalid();
 		}
 		std::vector<std::string> names;

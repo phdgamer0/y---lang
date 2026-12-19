@@ -185,10 +185,10 @@ Test: `tests/strict/ok_many_typed_decls`.
 | `book/ch06/p23.ymm` | built-in `pair(keys, values)` / `dict(pair(...))` / `dict("a": 1)`: there is no `pair` type to give them (OWNER: add an opaque `pair[K, V]` type, or refuse `pair` in strict files?) (the rest of the row, empty collections and list(7), is accepted now) | failed |
 | `book/ch08/asvalue.ymm` | built-in `print` used as a value (`typeof(print)`) | (ruling 1: print / println / Math.Abs have several signatures: refused, wrap in a lambda; the row tests the value itself) | dynamic-by-purpose |
 | `book/ch08/fncompare.ymm` | built-in `print` used as a value (`p === print`, `p === max`) | (ruling 1: print / println / Math.Abs have several signatures: refused, wrap in a lambda; the row tests the value itself) | dynamic-by-purpose |
-| `book/ch08/overloadvalue.ymm` | overloaded function used as a value (`let g = f`) | failed |
-| `book/ch09/ex128.ymm` | bound method value `t.twice`, `t.get`, `T.get` (method as a value) | failed |
-| `book/ch09/ex97.ymm` | bound method values (`t.get`, `[t.get, u.get]`, `T.get`); the converter wrote the type `bound` | failed |
-| `book/ch10/bound1.ymm` | `a.__plus__` / `Num.__plus__` bound method values | failed |
+| `book/ch08/overloadvalue.ymm` | overloaded function used as a value (`let g = f`) | (ruling 2: an overloaded function is no value, and an unbound method needs its instance; the row tests that) | dynamic-by-purpose |
+| `book/ch09/ex128.ymm` | bound method value `t.twice`, `t.get`, `T.get` (method as a value) | (ruling 2: bound / unbound method values; hand copy) | strict |
+| `book/ch09/ex97.ymm` | bound method values (`t.get`, `[t.get, u.get]`, `T.get`); the converter wrote the type `bound` | (ruling 2: an overloaded function is no value, and an unbound method needs its instance; the row tests that) | dynamic-by-purpose |
+| `book/ch10/bound1.ymm` | `a.__plus__` / `Num.__plus__` bound method values | (ruling 2: bound / unbound method values; hand copy) | strict |
 | `book/ch10/info1.ymm` | `__var_pairs__`, `__var_values__`: reflection values without a static type (policy: type them `list[tuple[str, object]]` or refuse) | failed |
 | `book/ch10/mixed1.ymm` | `o.v` on `Meters \| Feet` (both classes have `v`): union member access needs narrowing under the 2026-12-16 ruling; allow a member present in every class of the union? | failed |
 | `book/ch10/mro1.ymm` | `__var_values__` / `__var_pairs__` / `__var_reverse_pairs__` reflection values without a static type | failed |

@@ -1,0 +1,16 @@
+error[S0028 overload-resolution]: 'show' has several overloads: it cannot be used as a value
+  --> bad_method_value_overloaded.Y:13:21
+   |
+13 |    let const g := p.show
+   |                     ^^^^ overloaded
+   = help: wrap the overload you want in a lambda: `define lambda function(x: T) -> R: { return obj.show(x) }`
+
+error[S0028 overload-resolution]: 'show' has several overloads: it cannot be used as a value
+  --> bad_method_value_overloaded.Y:14:21
+   |
+14 |    let const h := P.show
+   |                     ^^^^ overloaded
+   = help: wrap the overload you want in a lambda: `define lambda function(x: T) -> R: { return obj.show(x) }`
+
+error: could not compile bad_method_value_overloaded.Y (2 errors)
+rc=1

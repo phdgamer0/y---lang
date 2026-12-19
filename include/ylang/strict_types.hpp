@@ -51,7 +51,9 @@ struct Resolved {
 		Magic,		  // an operator on a class operand: name = the dunder, owner = the class holding it, decl
 		MagicReverse,  // `__r_plus__` etc. on the right operand
 		EnumMember,	  // `Color.RED`: owner = Color, name = RED
-		ImportedFunction // from a strict module: owner = module path, decl in that module
+		ImportedFunction, // from a strict module: owner = module path, decl in that module
+		BoundMethod,	  // `t.get` as a value: a function that remembers the object (owner = the static class, decl = the method)
+		UnboundMethod	  // `T.get` as a value: a function whose first parameter is the instance
 	} kind = Builtin;
 	std::string name, owner, sig;
 	const FuncStmt *decl = nullptr;

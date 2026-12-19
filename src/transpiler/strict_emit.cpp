@@ -6741,6 +6741,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 	Em ex0(Expr *e, bool discard);
 	Em compExpr(CompExpr *c);
 	Em lambdaExpr(LambdaExpr *l);
+	Em methodValue(GetExpr *g);
 	// a tuple literal that is the value of a `return` or of a typed `let`: an int element that outgrows 64 bits makes the VM raise a tuple type mismatch with a text
 	// that depends on that statement (docs/strict-mode-log-s8.md); everywhere else such a literal makes the file fall back
 	// S25 (D81 b): an int comprehension whose element can outgrow 64 bits. The VM keeps the BigInt in an untyped list: a typed `let` / `return` of it raises a type mismatch that
@@ -7478,6 +7479,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 	case ExprType::GET: {
 		auto *g = static_cast<GetExpr *>(e);
 		if (e->res && e->res->kind == Resolved::ModuleFunction && e->sty && e->sty->k == TK::Func) return namedFnValueRaw(g->name, e); // `Math.Sqrt` as a value
+		if (e->res && (e->res->kind == Resolved::BoundMethod || e->res->kind == Resolved::UnboundMethod)) return methodValue(g); // `t.get` / `T.get` as a value
 		if (g->object->sty && g->object->sty->k == TK::Module && g->object->sty->name.compare(0, 5, "file:") == 0) { // `f.NAME`: a variable of the module
 			auto mit = modId.find(g->object->sty->name.substr(5));
 			if (mit == modId.end() || mit->second < 0) unsup("namespace member of a module that is not loaded", e->line, e->col);
@@ -7759,7 +7761,8 @@ std::string Emitter::handle(Expr *x, TypeP et) {
 		return "ys::mkc<" + T + ">(" + ex(x).c + ")";
 	}
 	case ExprType::TERNARY: unsup("conditional in a list element", x->line, x->col);
-	case ExprType::GET: unsup("attribute in a list element", x->line, x->col);
+	case ExprType::GET: if (x->res && (x->res->kind == Resolved::BoundMethod || x->res->kind == Resolved::UnboundMethod || x->res->kind == Resolved::ModuleFunction)) break; // a function value: the list takes a copy
+		unsup("attribute in a list element", x->line, x->col);
 	default: break;
 	}
 	if ((isList(kindOf(et)) || kindOf(et) == K::G || kindOf(et) == K::LX) && (x->type == ExprType::CALL || x->type == ExprType::METHOD_CALL) && !freshListExpr(x)) // LT8I: a call can return a list that is held elsewhere (`return self.items`); the VM puts that very list into this one
@@ -10626,6 +10629,55 @@ Em Emitter::namedFnValueRaw(const std::string &name, Expr *e) {
 		return Em{"ys::FnRefMaker<" + T.substr(7, T.size() - 8) + ">::make([](" + rps + ") -> " + R + " { return " + found->cpp + "(" + as + "); }, " + quote(name) + ", ys::fn_id(" + quote(found->cpp) + "))", K::FN, false, e->sty};
 	}
 	return Em{T + "{[](" + ps + ") -> " + R + " { return " + found->cpp + "(" + as + "); }, " + quote(name) + ", ys::fn_id(" + quote(found->cpp) + ")}", K::FN, false, e->sty};
+}
+
+// `t.get` (a function bound to t) and `T.get` (the instance is the first argument) as values: a lambda built here, checked by hand, that calls the method.
+// The bound one captures the receiver variable (shared, as the VM's bound method holds the object); the result remembers what the VM calls it (`bound method`).
+Em Emitter::methodValue(GetExpr *g) {
+	const Resolved *r = g->res;
+	bool bound = r->kind == Resolved::BoundMethod;
+	TypeP ft = g->sty;
+	if (!ft || ft->k != TK::Func || !r->decl) unsup("method value of this type", g->line, g->col);
+	for (auto &p : r->decl->params)
+		if (p.isVariadic || p.isKwargs || p.defaultValue || p.mode == CopyMode::REF) unsup("method value of a method with a variadic, default or reference parameter", g->line, g->col);
+	if (bound && g->object->type != ExprType::VAR) unsup("bound method of a receiver that is not a variable", g->line, g->col);
+	if (bound && static_cast<VarExpr *>(g->object)->name == "self") unsup("bound method of self", g->line, g->col);
+	std::vector<ParamSpec> ps;
+	std::vector<Expr *> callArgs;
+	Expr *recv = nullptr;
+	for (size_t i = 0; i < ft->args.size(); i++) {
+		ParamSpec p;
+		p.name = "ys_bm" + std::to_string(i);
+		p.isConst = true;
+		p.written = true;
+		p.sty = ft->args[i];
+		p.line = g->line; p.col = g->col;
+		ps.push_back(p);
+		auto *ve = new VarExpr(p.name);
+		ve->sty = ft->args[i]; ve->line = g->line; ve->col = g->col;
+		if (!bound && i == 0) recv = ve; else callArgs.push_back(ve);
+	}
+	if (bound) recv = g->object;
+	auto *mc = new MethodCallExpr(recv, g->name, callArgs);
+	auto *rs = new Resolved(*r);
+	rs->kind = Resolved::Method;
+	mc->res = rs; mc->sty = ft->ret; mc->line = g->line; mc->col = g->col;
+	Stmt *body;
+	if (ft->ret && ft->ret->k == TK::None) body = new ExprStmt(mc); else body = new ReturnStmt(mc);
+	body->line = g->line; body->col = g->col;
+	auto *l = new LambdaExpr(ps, ValueType::NOTYPE, {}, false, {body}, false);
+	l->line = g->line; l->col = g->col;
+	l->sty = ft; l->retSty = ft->ret; l->retWritten = true;
+	if (bound) {
+		CaptureSpec c;
+		c.name = static_cast<VarExpr *>(g->object)->name;
+		c.line = g->line; c.col = g->col;
+		l->captures.push_back(c);
+		l->hasCaptures = true;
+	}
+	Em v = lambdaExpr(l);
+	std::string nm = quote(bound ? r->owner + "." + g->name : g->name);
+	return Em{(bound ? "ys::mark_bound(" : "ys::mark_named(") + v.c + ", " + nm + ")", v.k, v.big, v.ty};
 }
 
 // `define lambda function(...) -> T: { ... }`: a captureless C++ lambda; the checker refuses a captured local, so the body sees its parameters and the globals

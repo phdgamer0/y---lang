@@ -232,3 +232,5 @@ book/ch02/q11.ymm	dynamic-by-purpose	prints `print` / `println` as values; they 
 book/ch08/asvalue.ymm	dynamic-by-purpose	`typeof(print)`: print has several signatures, so it is no value in a strict file (rulings 2026-12-19); the row tests the built-in value itself
 book/ch08/fncompare.ymm	dynamic-by-purpose	`print === print`, `print === max`: built-ins with several signatures are no values in a strict file (rulings 2026-12-19)
 book/ch13/n7.ymm	dynamic-by-purpose	`typeof(Abs)` / `Abs = 3`: Math.Abs has three signatures, so it is no value in a strict file (rulings 2026-12-19); the row tests the imported function itself
+book/ch09/ex97.ymm	dynamic-by-purpose	deliberate MissingArgument error: `h = T.get; h()` calls an unbound method without its instance (the checker refuses the call)
+book/ch08/overloadvalue.ymm	dynamic-by-purpose	`let g = f` with two overloads of f: an overloaded function is no value in a strict file (rulings 2026-12-19: wrap it in a lambda); the row tests the overloaded value itself
