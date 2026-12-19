@@ -1,3 +1,4 @@
+#include "installed_ymm.hpp"
 #include "ylang/int128.hpp"
 #include <cstdlib>
 #include <functional>
@@ -306,6 +307,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 						std::error_code ec;
 						if (!fs::exists(fp, ec) && fp.is_relative() && !lexSourcePath.empty())
 							fp = fs::path(lexSourcePath).parent_path() / fp;
+						if (!fs::exists(fp, ec)) { std::string inst = installedYmmPath(imp->libName); if (!inst.empty()) fp = inst; }
 						std::ifstream in(fp, std::ios::binary);
 						if (in) {
 							std::stringstream ss;

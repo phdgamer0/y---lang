@@ -9,7 +9,7 @@
 `
 ~ needs: Raylib
 
-import * from Raylib
+import Raylib
 import * from Math
 import RandChoice from Random
 import Vector
@@ -26,6 +26,9 @@ let const BLOCK_LEN_PICKED = GRID_LEN
 let const DEFAULT_POS = <W // 2, H * 0.75>
 let GAME_OVER = false
 let score = 0
+
+~ The window is made in main(); the classes draw on it.
+let win = None
 
 ~ Turns 25 numbers (a 5x5 mask, row-major) into a list of 5 rows. The last row's last
 ~ two values hold the shape's width and height. Missing cells become false.
@@ -53,9 +56,9 @@ define class Block: {
          self.drag_offset = <0, 0>
       }
       define function check_for_drag():{
-         let x, y = GetMouseX(), GetMouseY()
+         let x, y = Raylib.Mouse.x(), Raylib.Mouse.y()
          let mouse_pos = <x, y>
-         if IsMouseButtonPressed(0): {
+         if Raylib.Mouse.is_button_pressed(Raylib.MouseButton.LEFT): {
             let is_inside_x = x >= self.pos[0] and x <= self.pos[0] + (BLOCK_LEN * 5)
             let is_inside_y = y >= self.pos[1] and y <= self.pos[1] + (BLOCK_LEN * 5)
             if is_inside_x and is_inside_y: {
@@ -63,10 +66,10 @@ define class Block: {
                self.drag_offset = mouse_pos - self.pos 
             }
          }
-         if self.is_dragging and IsMouseButtonDown(0): {
+         if self.is_dragging and Raylib.Mouse.is_button_down(Raylib.MouseButton.LEFT): {
             self.pos = mouse_pos - self.drag_offset
          }
-         if IsMouseButtonReleased(0): {
+         if Raylib.Mouse.is_button_released(Raylib.MouseButton.LEFT): {
             self.is_dragging = false
          }
       }
@@ -75,8 +78,8 @@ define class Block: {
          for let i = 0 if i < self.model[-1][-1] then i++ do:{
             for let j = 0 if j < self.model[-1][-2] then j++ do:{
                if self.model[i][j]:{
-                  DrawRectangleV(self.pos + <i * len, j * len>, <len, len>, WHITE)
-                  DrawRectangleV(self.pos + <1, 1> + <i * len, j * len>, <len, len> - <2 ,2>, self.color)
+                  win.draw_rectangle_v(self.pos + <i * len, j * len>, <len, len>, Raylib.Color.WHITE)
+                  win.draw_rectangle_v(self.pos + <1, 1> + <i * len, j * len>, <len, len> - <2 ,2>, self.color)
                }
             }
          }
@@ -346,12 +349,12 @@ define class Block: {
          ])
       )
       let const obj.colors = (
-         RED, BLUE, GREEN, ORANGE, PURPLE, PINK, SKYBLUE, BROWN, MAGENTA, VIOLET, BEIGE
+         Raylib.Color.RED, Raylib.Color.BLUE, Raylib.Color.GREEN, Raylib.Color.ORANGE, Raylib.Color.PURPLE, Raylib.Color.PINK, Raylib.Color.SKYBLUE, Raylib.Color.BROWN, Raylib.Color.MAGENTA, Raylib.Color.VIOLET, Raylib.Color.BEIGE
       )
 }
 define class Grid: {
    #public:
-      define function __construct__(pos:vector(), offColor:object(BLACK)):{
+      define function __construct__(pos:vector(), offColor:object(Raylib.Color.BLACK)):{
          let self.MainGrid := [[[false, offColor]] * GRID_NUM for i in range(GRID_NUM)]
          let self.pos = pos
          let self.offColor = offColor
@@ -360,8 +363,8 @@ define class Grid: {
          self.check_for_drop(block)
          for let i = 0 if i < GRID_NUM then i++ do:{
             for let j = 0 if j < GRID_NUM then j++ do:{
-               DrawRectangleV(self.pos + GRID_LEN * <i, j>, <GRID_LEN, GRID_LEN>, WHITE)
-               DrawRectangleV(self.pos + <1, 1> + GRID_LEN * <i, j>, <GRID_LEN - 2, GRID_LEN - 2>, self.MainGrid[i][j][1])
+               win.draw_rectangle_v(self.pos + GRID_LEN * <i, j>, <GRID_LEN, GRID_LEN>, Raylib.Color.WHITE)
+               win.draw_rectangle_v(self.pos + <1, 1> + GRID_LEN * <i, j>, <GRID_LEN - 2, GRID_LEN - 2>, self.MainGrid[i][j][1])
             }
          }
       }
@@ -455,15 +458,15 @@ define class Grid: {
       let self.cleanable_cols = []
 }
 define function main():{
-   SetConfigFlags(8192)
+   Raylib.set_config_flags(Raylib.Flag.WINDOW_HIGHDPI)
    let block = Block(<(W - BLOCK_LEN * 5) // 2, 3 * H // 4 - 2 * BLOCK_LEN>)
    let grid = Grid(<(W - GRID_LEN * GRID_NUM) // 2, 20>)
-   InitWindow(W, H, "Block Blast")
-   SetTargetFPS(FPS)
-   while not WindowShouldClose() do:{
-      BeginDrawing()
-      ClearBackground(BLACK)
-      DrawFPS(10, 10)
+   win = Raylib.Window(W, H, "Block Blast")
+   win.set_target_fps(FPS)
+   while not win.should_close() do:{
+      win.begin_drawing()
+      win.clear(Raylib.Color.BLACK)
+      win.draw_fps(10, 10)
       grid.display(block)
       if GAME_OVER:{
          grid.reset()
@@ -472,9 +475,8 @@ define function main():{
       }
       block.display()
       block.check_for_drag()
-      DrawText(f'SCORE: {score}', W - 10 * 12, 20, 20, WHITE)
+      win.draw_text(f'SCORE: {score}', W - 10 * 12, 20, 20, Raylib.Color.WHITE)
       
-      EndDrawing()
+      win.end_drawing()
    }
-   CloseWindow()
 }

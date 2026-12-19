@@ -9,7 +9,7 @@
 ~ needs: Raylib (a graphical window; install with: yenv install Raylib)
 
 ~ IMPORTS: Mixing Namespace imports and Partial imports.
-~ 'import Raylib' requires prefixing (Raylib.InitWindow). 
+~ 'import Raylib' requires prefixing (Raylib.Window). 
 ~ 'import RandChoice from Random' allows calling RandChoice() directly.
 import Raylib 
 import Math 
@@ -22,8 +22,8 @@ let const NAME = "Color guesser"
 let const FPS = 60
 let const ALPHA = 255
 
-~ RANGE GENERATOR: '...' creates a native Range object (0 up to, but not including, 256).
-let const RGB_RANGE = 0...256
+~ RANGE GENERATOR: '...' creates a native Range object (0 up to 255, ends included, the highest valid color channel).
+let const RGB_RANGE = 0...255
 
 let const W_MID = <0, H> // 2
 let const SEG = 20
@@ -31,10 +31,12 @@ let const SEG = 20
 ~ This global color object will be passed by reference to the sliders.
 let BackgroundColor = Raylib.Color(0, 0, 0, 255)
 
+~ The window is global: the classes below draw on it.
+let win = Raylib.Window(W, H, NAME)
+
 define function main():{
-   Raylib.InitWindow(W, H, NAME)
-   Raylib.SetTargetFPS(FPS)
-   let ARIAL = Raylib.LoadFont('src/ARIAL.TTF')
+   win.set_target_fps(FPS)
+   let ARIAL = Raylib.Font('src/ARIAL.TTF')
    let GeneratorObject = ColorGen(ARIAL)
    
    ~ PASS BY REFERENCE (Implicit):
@@ -47,19 +49,19 @@ define function main():{
    
    let score, frame_counter = 0, 0
    
-   while not Raylib.WindowShouldClose() do:{
-      Raylib.BeginDrawing()
-      Raylib.ClearBackground(BackgroundColor)
+   while not win.should_close() do:{
+      win.begin_drawing()
+      win.clear(BackgroundColor)
       
       ~ STRING TO ASCII: 'I'.ascii() converts the string to its integer keycode.
-      GeneratorObject.display(Raylib.IsKeyDown('I'.ascii()))
+      GeneratorObject.display(Raylib.Keyboard.is_down('I'.ascii()))
       
       R_slider.display()
       G_slider.display()
       B_slider.display()
  
       ~ 257 is the Raylib keycode for ENTER
-      if Raylib.IsKeyPressed(257):{
+      if Raylib.Keyboard.is_pressed(Raylib.Key.ENTER):{
          score = Score_Calculator(GeneratorObject.color, BackgroundColor)
          BackgroundColor.r = 0
          BackgroundColor.g = 0
@@ -75,8 +77,8 @@ define function main():{
          
          ~ STRING MANIPULATION: .rjust(3, '0') pads the string with zeroes on the left!
          let str = f"SCORE : {string(score).rjust(3, '0')}%"
-         let ln = Raylib.MeasureTextEx(ARIAL, str, 20, 1)
-         Raylib.DrawTextEx(ARIAL, str, <W // 2 - ln[0], H // 4> + ln // 2, 20, 1, Raylib.WHITE)
+         let ln = ARIAL.measure(str, 20, 1)
+         ARIAL.draw(str, Raylib.Vector2(W // 2 - ln.x, H // 4) + ln / 2, 20, 1, Raylib.Color.WHITE)
          
          frame_counter++
          if frame_counter is 3 * FPS: GeneratorObject.reset()
@@ -85,10 +87,8 @@ define function main():{
          frame_counter = 0
       }
 
-      Raylib.EndDrawing()
+      win.end_drawing()
    }
-   Raylib.UnloadFont(ARIAL)
-   Raylib.CloseWindow()
 }
 
 define class ColorGen: {
@@ -100,20 +100,20 @@ define class ColorGen: {
          ~ even though we are currently inside the #public block.
          let private self.font = font
          let private self.colorInfo = f"R : {string(self.color.r).rjust(3, '0')}\nG : {string(self.color.g).rjust(3, '0')}\nB : {string(self.color.b).rjust(3, '0')}"
-         let private self.colorInfoLength = Raylib.MeasureTextEx(self.font, self.colorInfo, 25, 1)
+         let private self.colorInfoLength = self.font.measure(self.colorInfo, 25, 1)
       }
       
       define function display(show_details:bool(false)):{
-         Raylib.DrawRectangleV(W_MID, <W, H // 2>, self.color)
+         win.draw_rectangle_v(W_MID, <W, H // 2>, self.color)
          if show_details: {
-            Raylib.DrawRectangleV(<W // 2 - self.colorInfoLength[0] // 2, H // 2>, self.colorInfoLength, Raylib.BLACK)
-            Raylib.DrawTextEx(self.font, self.colorInfo, <W // 2 - self.colorInfoLength[0] // 2, H // 2>, 25, 1, Raylib.WHITE)}
+            win.draw_rectangle_v(<W // 2 - self.colorInfoLength.x // 2, H // 2>, self.colorInfoLength, Raylib.Color.BLACK)
+            self.font.draw(self.colorInfo, <W // 2 - self.colorInfoLength.x // 2, H // 2>, 25, 1, Raylib.Color.WHITE)}
       }
       
       define function reset():{
          self.color = obj.GENERATE()
          self.colorInfo = f"R : {string(self.color.r).rjust(3, '0')}\nG : {string(self.color.g).rjust(3, '0')}\nB : {string(self.color.b).rjust(3, '0')}"
-         self.colorInfoLength = Raylib.MeasureTextEx(self.font, self.colorInfo, 25, 1)
+         self.colorInfoLength = self.font.measure(self.colorInfo, 25, 1)
       }
       
    #private:
@@ -134,7 +134,7 @@ define class ColorGen: {
 define class Slider: { 
    ~ defines a vetical slider with a small display above and a channel name blow it to show the current value
    #public:
-      define function __construct__(pos:vector(), size_vector:vector(), font:object(), font_size:int(16), font_spacing:int(1), channel_name:string(''), colorObj:object(BackgroundColor), color:object(Raylib.WHITE)):{
+      define function __construct__(pos:vector(), size_vector:vector(), font:object(), font_size:int(16), font_spacing:int(1), channel_name:string(''), colorObj:object(BackgroundColor), color:object(Raylib.Color.WHITE)):{
          ~~~~~~~~~~~ slider bar ~~~~~~~~~~~
          let private self.pos = pos
          let private self.size_vector = size_vector
@@ -157,15 +157,15 @@ define class Slider: {
       
       define function display():{
          ~~~~~~~~~~~ static vertical line ~~~~~~~~~~~
-         Raylib.DrawRectangleRounded(self.slider_bar_outline, 1.0F, SEG, Raylib.BLACK)
-         Raylib.DrawRectangleRounded(self.slider_bar, 1.0F, SEG, self.color)
+         win.draw_rectangle_rounded(self.slider_bar_outline, 1.0F, SEG, Raylib.Color.BLACK)
+         win.draw_rectangle_rounded(self.slider_bar, 1.0F, SEG, self.color)
          
          ~~~~~~~~~~~ move logic ~~~~~~~~~~~~
          self.check__and__update__rect()
          
          ~~~~~~~~~~~ drawing the moveavble rect ~~~~~~~
-         Raylib.DrawRectangleRec(self.slider_rect_outline, Raylib.BLACK)
-         Raylib.DrawRectangleRec(self.slider_rect, self.color)
+         win.draw_rectangle_rec(self.slider_rect_outline, Raylib.Color.BLACK)
+         win.draw_rectangle_rec(self.slider_rect, self.color)
        
          ~~~~~~~~~~~ channel details ~~~~~~~~~~~
          let str = ''
@@ -186,9 +186,9 @@ define class Slider: {
             }
          }
          
-         let strlen = Raylib.MeasureTextEx(self.font, str, self.font_size, self.font_spacing)
-         Raylib.DrawRectangleV(self.pos + <-20, self.size_vector[1] + strlen[1]>, strlen, Raylib.BLACK)
-         Raylib.DrawTextEx(self.font, str, self.pos + <-20, self.size_vector[1] + strlen[1]> ,self.font_size, self.font_spacing, Raylib.WHITE)
+         let strlen = self.font.measure(str, self.font_size, self.font_spacing)
+         win.draw_rectangle_v(self.pos + <-20, self.size_vector[1] + strlen.y>, strlen, Raylib.Color.BLACK)
+         self.font.draw(str, self.pos + <-20, self.size_vector[1] + strlen.y> ,self.font_size, self.font_spacing, Raylib.Color.WHITE)
       }
       
       define function reset():{
@@ -198,8 +198,8 @@ define class Slider: {
       
    #private:
          define function check__and__update__rect():{
-            let mouse_pos = Raylib.GetMousePosition()
-            if Raylib.IsMouseButtonPressed(0): {
+            let mouse_pos = Raylib.Mouse.position()
+            if Raylib.Mouse.is_button_pressed(Raylib.MouseButton.LEFT): {
                let is_x_in = mouse_pos[0] >= self.slider_rect_outline.x and mouse_pos[0] <= self.slider_rect_outline.x + self.slider_rect_outline.width
                let is_y_in = mouse_pos[1] >= self.slider_rect_outline.y and mouse_pos[1] <= self.slider_rect_outline.y + self.slider_rect_outline.height
                
@@ -209,7 +209,7 @@ define class Slider: {
                }
             }
             
-            if self.is_dragging and Raylib.IsMouseButtonDown(0): {
+            if self.is_dragging and Raylib.Mouse.is_button_down(Raylib.MouseButton.LEFT): {
                let clamped_result = 0
                if mouse_pos[1] - self.drag_offset[1] < self.pos[1] - self.slider_rect.height // 2: clamped_result = self.pos[1] - self.slider_rect.height // 2
                elif mouse_pos[1] - self.drag_offset[1] > self.pos[1] + self.size_vector[1] - self.slider_rect.height // 2: clamped_result = self.pos[1] + self.size_vector[1] - self.slider_rect.height // 2
@@ -219,7 +219,7 @@ define class Slider: {
                self.slider_rect_outline.y = self.slider_rect.y - 1
             }
  
-            if Raylib.IsMouseButtonReleased(0): {
+            if Raylib.Mouse.is_button_released(Raylib.MouseButton.LEFT): {
                self.is_dragging = false
             }
             

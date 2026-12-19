@@ -11,7 +11,7 @@
 `
 ~ needs: Raylib (a graphical window; install with: yenv install Raylib)
 
-import * from Raylib
+import Raylib
 import * from Math
 import RandChoice from Random
 import Vector
@@ -61,6 +61,9 @@ let SWITCH_TO_RAY_CAST = false
 let RELEASE_THE_ENEMY = false
 let GAME_OVER = false
 
+~ The window is made in main(); the drawing code uses it.
+let win = None
+
 define class Player:{
    #public:
       define function __construct__(pos:vector(), fov:float(), render_distance:int(), len:int(15)):{
@@ -80,7 +83,7 @@ define class Player:{
          let private self.drag_offset = <0, 0>
       }
       
-      define function display_2D(color:object(GREEN)):{
+      define function display_2D(color:object(Raylib.Color.GREEN)):{
          self.AngToDir()
          let center = self.pos + <self.len // 2, self.len // 2>
          let true_center_ang = self.start_ang + 90.0F
@@ -90,36 +93,36 @@ define class Player:{
             let current_ray_ang = starting_ray_angle + i
             let ray_dir = <Cos(current_ray_ang * RAD), -Sin(current_ray_ang * RAD)>
             let ray_end = center + ray_dir * DDA(center, ray_dir, self.render_distance)[0]
-            DrawLineV(center, ray_end, RED)
+            win.draw_line_v(center, ray_end, Raylib.Color.RED)
          }
-         DrawRectangleV(self.pos, <self.len, self.len>, color)
+         win.draw_rectangle_v(self.pos, <self.len, self.len>, color)
       }
       
       define function update_cam_2D():{
-         let delta = GetMouseDelta()
-         self.start_ang -= delta[0] * 40 * X 
+         let delta = Raylib.Mouse.delta()
+         self.start_ang -= delta.x * 40 * X 
       }
       
       define function update_pos_2D():{
          self.AngToDir()
-         let dt = GetFrameTime()
+         let dt = win.frame_time()
          let speed = K * dt
          let dx = 0.0F
          let dy = 0.0F
          
-         if IsKeyPressed('W'.ascii()) or IsKeyDown('W'.ascii()):{
+         if Raylib.Keyboard.is_pressed('W'.ascii()) or Raylib.Keyboard.is_down('W'.ascii()):{
             dx += self.direction[0] * speed
             dy += self.direction[1] * speed
          }
-         if IsKeyPressed('S'.ascii()) or IsKeyDown('S'.ascii()):{
+         if Raylib.Keyboard.is_pressed('S'.ascii()) or Raylib.Keyboard.is_down('S'.ascii()):{
             dx -= self.direction[0] * speed
             dy -= self.direction[1] * speed
          }
-         if IsKeyPressed('A'.ascii()) or IsKeyDown('A'.ascii()):{
+         if Raylib.Keyboard.is_pressed('A'.ascii()) or Raylib.Keyboard.is_down('A'.ascii()):{
             dx += self.direction[1] * speed
             dy -= self.direction[0] * speed
          }
-         if IsKeyPressed('D'.ascii()) or IsKeyDown('D'.ascii()):{
+         if Raylib.Keyboard.is_pressed('D'.ascii()) or Raylib.Keyboard.is_down('D'.ascii()):{
             dx -= self.direction[1] * speed
             dy += self.direction[0] * speed
          }
@@ -162,12 +165,12 @@ define class Player:{
          let sky_turn_offset_x = self.start_ang * (W / 360.0F) 
          let sky_offset_x = sky_turn_offset_x + sky_pos_offset_x
          
-         let sky_src_rec = Rectangle(sky_offset_x, sky_pos_offset_y, W, H // 2)
-         let ground_src_rec = Rectangle(ground_offset_x, ground_offset_y, W, H // 2)
-         let sky_dest_rec = Rectangle(0, 0, W, H // 2)
-         let ground_dest_rec = Rectangle(0, H // 2, W, H // 2)
-         DrawTexturePro(sky, sky_src_rec, sky_dest_rec, <0, 0>, 0.0F, WHITE)
-         DrawTexturePro(ground, ground_src_rec, ground_dest_rec, <0, 0>, 0.0F, Color(150, 150, 150, 255))
+         let sky_src_rec = Raylib.Rectangle(sky_offset_x, sky_pos_offset_y, W, H // 2)
+         let ground_src_rec = Raylib.Rectangle(ground_offset_x, ground_offset_y, W, H // 2)
+         let sky_dest_rec = Raylib.Rectangle(0, 0, W, H // 2)
+         let ground_dest_rec = Raylib.Rectangle(0, H // 2, W, H // 2)
+         sky.draw_pro(sky_src_rec, sky_dest_rec, <0, 0>, 0.0F, Raylib.Color.WHITE)
+         ground.draw_pro(ground_src_rec, ground_dest_rec, <0, 0>, 0.0F, Raylib.Color(150, 150, 150, 255))
          
          let z_buffer = []
          
@@ -192,16 +195,16 @@ define class Player:{
                ~ Distance shading
                let intensity = (1.0F - (scale / self.render_distance))
                if intensity < 0.0F: intensity = 0.0F
-               let c = Color(120 * intensity, 120 * intensity, 255 * intensity, 255)
+               let c = Raylib.Color(int(120 * intensity), int(120 * intensity), int(255 * intensity), 255)
                
-               let Rect = Rectangle(draw_x, draw_y, strip_width + 1.0F, wall_height)
+               let Rect = Raylib.Rectangle(draw_x, draw_y, strip_width + 1.0F, wall_height)
                let _txt_height = map_range(wall_height, 0, 800, 0, 640)
                let excat_coord = center + ray_dir * scale
                
                let percentage = None
                percentage = ((excat_coord[1] if hit_vert else excat_coord[0]) % MAP_BLOCK_LENGTH) / MAP_BLOCK_LENGTH
-               let sourceRec = Rectangle(percentage * 640, 0 , 1.0F, 640)
-               DrawTexturePro(wall_texture, sourceRec, Rect, <0, 0>, 0.0F, c)
+               let sourceRec = Raylib.Rectangle(percentage * 640, 0 , 1.0F, 640)
+               wall_texture.draw_pro(sourceRec, Rect, <0, 0>, 0.0F, c)
             }            
          }
          
@@ -227,9 +230,9 @@ define class Player:{
                ~ Z-Buffer check to ensure the enemy isn't drawn through walls
                if strip_index >= 0 and strip_index < length(z_buffer):{
                   if dist < z_buffer[strip_index]:{
-                     let dest_rec = Rectangle(draw_x, draw_y, sprite_size, sprite_size)
-                     let src_rec = Rectangle(0, 0, 899, 900)
-                     DrawTexturePro(enemy.texture, src_rec, dest_rec, <0, 0>, 0.0F, WHITE)
+                     let dest_rec = Raylib.Rectangle(draw_x, draw_y, sprite_size, sprite_size)
+                     let src_rec = Raylib.Rectangle(0, 0, 899, 900)
+                     enemy.texture.draw_pro(src_rec, dest_rec, <0, 0>, 0.0F, Raylib.Color.WHITE)
                   }
                }
             }
@@ -264,8 +267,8 @@ define class Enemy:{
          let obj.PATH_TABLE = obj.__generate_path_table__(obj.TupleToGraph(map))
       }
       
-      define function display_2D(color:object(RED)):{
-         DrawRectangleV(self.pos, <self.len, self.len>, color)
+      define function display_2D(color:object(Raylib.Color.RED)):{
+         win.draw_rectangle_v(self.pos, <self.len, self.len>, color)
       }
       
       define function MoveToPlayer(playerPos:vector()):{
@@ -282,7 +285,7 @@ define class Enemy:{
          
          let center_position_x = MAP_START[0] + enemy_block_pos[0] * MAP_BLOCK_LENGTH + (MAP_BLOCK_LENGTH - self.len) // 2
          let center_position_y = MAP_START[1] + enemy_block_pos[1] * MAP_BLOCK_LENGTH + (MAP_BLOCK_LENGTH - self.len) // 2
-         let dt = GetFrameTime() 
+         let dt = win.frame_time() 
          
          let next_block = obj.PATH_TABLE[tuple(enemy_block_pos, player_block_pos)]
          
@@ -435,22 +438,21 @@ define function DDA(Begin:vector(), Dir:vector(), RenderDistance:float()) -> lis
 
 define function render_map() -> object():{
    for flush in range(5) do:{
-      BeginDrawing()
-      ClearBackground(BLACK)
+      win.begin_drawing()
+      win.clear(Raylib.Color.BLACK)
       for let width = 0 if width < MAP_W then width++ do:{
          for let height = 0 if height < MAP_H then height++ do:{
-            DrawRectangleV(MAP_START + <width, height> * MAP_BLOCK_LENGTH, <MAP_BLOCK_LENGTH, MAP_BLOCK_LENGTH>, WHITE if MAP[height][width] else BLACK)
+            win.draw_rectangle_v(MAP_START + <width, height> * MAP_BLOCK_LENGTH, <MAP_BLOCK_LENGTH, MAP_BLOCK_LENGTH>, Raylib.Color.WHITE if MAP[height][width] else Raylib.Color.BLACK)
          }
       }
-      EndDrawing()
+      win.end_drawing()
    }
    
-   let img = LoadImageFromScreen()
-   let txt = LoadTextureFromImage(img)
-   UnloadImage(img)
-   BeginDrawing()
-   ClearBackground(BLACK)
-   EndDrawing()
+   let img = win.screenshot_image()
+   let txt = img.to_texture()
+   win.begin_drawing()
+   win.clear(Raylib.Color.BLACK)
+   win.end_drawing()
    return txt
 }
 
@@ -458,32 +460,30 @@ define function render_ground_sky() -> list():{
    let r = 4
    let coord = (<RandChoice(r...W), RandChoice(r...H)> for i in range(60))
    for flush in range(5) do:{
-      BeginDrawing()
-      ClearBackground(BLACK)
+      win.begin_drawing()
+      win.clear(Raylib.Color.BLACK)
       for let vertical_line = H if vertical_line > 0 then vertical_line-- do:{
          let colr_intense = map_range(vertical_line, 0, H, 0, 255)
-         DrawLineV(<0, vertical_line>, <W, vertical_line>, Color(0, 0, colr_intense, 255))
+         win.draw_line_v(<0, vertical_line>, <W, vertical_line>, Raylib.Color(0, 0, int(colr_intense), 255))
       }
       for i in coord do:{
-         DrawCircleV(i, r, GRAY)
+         win.draw_circle_v(i, r, Raylib.Color.GRAY)
       }
-      EndDrawing()
+      win.end_drawing()
    }
    
-   let img1 = LoadImageFromScreen()
-   let img2 = LoadImageFromScreen()
-   let sky_txt = LoadTextureFromImage(img1)
-   ImageFlipVertical(img2)
-   ImageFlipHorizontal(img2)
-   ImageBlurGaussian(img2, 3)
-   ImageColorBrightness(img2, -100)
-   let ground_txt = LoadTextureFromImage(img2)
-   UnloadImage(img1)
-   UnloadImage(img2)
+   let img1 = win.screenshot_image()
+   let img2 = win.screenshot_image()
+   let sky_txt = img1.to_texture()
+   img2.flip_vertical()
+   img2.flip_horizontal()
+   img2.blur_gaussian(3)
+   img2.color_brightness(-100)
+   let ground_txt = img2.to_texture()
 
-   BeginDrawing()
-   ClearBackground(BLACK)
-   EndDrawing()
+   win.begin_drawing()
+   win.clear(Raylib.Color.BLACK)
+   win.end_drawing()
    
    ~ Returns a standard list container.
    return [sky_txt, ground_txt]
@@ -493,21 +493,21 @@ define function map_range(current_num:float(), current_range_start:float(), curr
    return (current_num - current_range_start) * (goal_range_end - goal_range_start) / (current_range_end - current_range_start) + goal_range_start
 }
 
-define function TransitionToDeathScreen(death_screen:object(), font:object(), text_len:vector(), frame:int(0)):{
+define function TransitionToDeathScreen(death_screen:object(), font:object(), text_len:object(), frame:int(0)):{
    let alpha = map_range(frame, 0, 3 * FPS, 0, 255)
-   let src = Rectangle(0, 0, 1920, 1080)
-   let dest = Rectangle(0, 0, W, H)
-   DrawTexturePro(death_screen, src, dest, <0, 0>, 0.0F, Color(255, 255, 255, alpha))
-   DrawTextEx(font, "Press ENTER to restart...",  <W // 2, H // 2> - text_len // 2 + <0, 60>, 20, 1, Color(255, 255, 255, alpha))
+   let src = Raylib.Rectangle(0, 0, 1920, 1080)
+   let dest = Raylib.Rectangle(0, 0, W, H)
+   death_screen.draw_pro(src, dest, <0, 0>, 0.0F, Raylib.Color(255, 255, 255, int(alpha)))
+   font.draw("Press ENTER to restart...",  Raylib.Vector2(W // 2, H // 2 + 60) - text_len / 2, 20, 1, Raylib.Color(255, 255, 255, int(alpha)))
 }
 
 define function main():{
-   SetConfigFlags(8192)
-   InitWindow(W, H, NAME)
-   SetTargetFPS(FPS)
-   BeginDrawing()
-   ClearBackground(BLACK)
-   EndDrawing()
+   Raylib.set_config_flags(Raylib.Flag.WINDOW_HIGHDPI)
+   win = Raylib.Window(W, H, NAME)
+   win.set_target_fps(FPS)
+   win.begin_drawing()
+   win.clear(Raylib.Color.BLACK)
+   win.end_drawing()
    let txture = render_map()
    let sky_ground_texture_array = render_ground_sky()
    
@@ -517,36 +517,36 @@ define function main():{
    let sky = @sky_ground_texture_array[0]
    let ground = @sky_ground_texture_array[1]
    
-   let wall_texture = LoadTexture('src/pixwall.png')
-   let enemy_txture = LoadTexture("src/images.png")
-   let death_screen_texture = LoadTexture('src/death_screen.png')
-   let arial_font = LoadFont('src/ARIAL.TTF')
+   let wall_texture = Raylib.Texture('src/pixwall.png')
+   let enemy_txture = Raylib.Texture("src/images.png")
+   let death_screen_texture = Raylib.Texture('src/death_screen.png')
+   let arial_font = Raylib.Font('src/ARIAL.TTF')
    
-   let Loading_length = MeasureTextEx(arial_font, "LOADING...", 20, 1)
-   let game_over_length = MeasureTextEx(arial_font, "Press ENTER to restart...", 20, 1)
-   DrawTextEx(arial_font, "LOADING...", <W // 2, H // 2> - Loading_length // 2, 20, 1, WHITE)
-   EndDrawing()
+   let Loading_length = arial_font.measure("LOADING...", 20, 1)
+   let game_over_length = arial_font.measure("Press ENTER to restart...", 20, 1)
+   arial_font.draw("LOADING...", Raylib.Vector2(W // 2, H // 2) - Loading_length / 2, 20, 1, Raylib.Color.WHITE)
+   win.end_drawing()
    
    ~ Instantiating the objects
    let enemy = Enemy(MAP_START + <11, 6> * MAP_BLOCK_LENGTH, K * 5 // 6, enemy_txture, MAP)
    let player = Player(MAP_START + <1, 1> * MAP_BLOCK_LENGTH, DEFAULT_PLAYER_FOV, 150)
    
-   SetMousePosition(0, H // 2)
+   Raylib.Mouse.set_position(0, H // 2)
    let death_frame_count = 0
-   let src = Rectangle(0, 0, txture.width, txture.height)
-   let dest = Rectangle(0, 0, W, H)
-   while not WindowShouldClose() do:{
-      BeginDrawing()
-      ClearBackground(BLACK)
+   let src = Raylib.Rectangle(0, 0, txture.width, txture.height)
+   let dest = Raylib.Rectangle(0, 0, W, H)
+   while not win.should_close() do:{
+      win.begin_drawing()
+      win.clear(Raylib.Color.BLACK)
       
       if SWITCH_TO_RAY_CAST:{
          player.display_ray_cast(wall_texture, sky, ground, enemy)
       }
       else:{
          
-         DrawTexturePro(txture, src, dest, <0, 0>, 0.0F, WHITE)
-         player.display_2D(GREEN)
-         enemy.display_2D(RED)
+         txture.draw_pro(src, dest, <0, 0>, 0.0F, Raylib.Color.WHITE)
+         player.display_2D(Raylib.Color.GREEN)
+         enemy.display_2D(Raylib.Color.RED)
       }
       
       if RELEASE_THE_ENEMY:
@@ -554,8 +554,8 @@ define function main():{
          
       if not GAME_OVER:{
          ~ STRING TO INT CASTING: `.ascii()` converts a string character to its integer code natively.
-         if IsKeyPressed("M".ascii()): SWITCH_TO_RAY_CAST = not SWITCH_TO_RAY_CAST
-         if IsKeyPressed("R".ascii()): RELEASE_THE_ENEMY = not RELEASE_THE_ENEMY
+         if Raylib.Keyboard.is_pressed("M".ascii()): SWITCH_TO_RAY_CAST = not SWITCH_TO_RAY_CAST
+         if Raylib.Keyboard.is_pressed("R".ascii()): RELEASE_THE_ENEMY = not RELEASE_THE_ENEMY
          player.update_pos_2D()
          player.update_cam_2D()
       }
@@ -571,7 +571,7 @@ define function main():{
          }
          
          ~ 257 is the Raylib keycode for ENTER
-         if IsKeyPressed(257):{
+         if Raylib.Keyboard.is_pressed(Raylib.Key.ENTER):{
             player.pos = MAP_START + <1, 1> * MAP_BLOCK_LENGTH
             enemy.pos = MAP_START + <11, 6> * MAP_BLOCK_LENGTH
             GAME_OVER = false
@@ -582,16 +582,8 @@ define function main():{
          }
       }
       
-      DrawFPS(10, 10)
-      EndDrawing()
+      win.draw_fps(10, 10)
+      win.end_drawing()
    }
    
-   UnloadFont(arial_font)
-   UnloadTexture(death_screen_texture)
-   UnloadTexture(wall_texture)
-   UnloadTexture(sky)
-   UnloadTexture(ground)
-   UnloadTexture(txture)
-   UnloadTexture(enemy_txture)
-   CloseWindow()
 }

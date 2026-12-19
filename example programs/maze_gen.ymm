@@ -8,7 +8,7 @@
 `
 ~ needs: Raylib (a graphical window; install with: yenv install Raylib)
 
-import * from Raylib
+import Raylib
 import * from Math
 import * from Random
 import Vector
@@ -18,6 +18,9 @@ let const W = 800
 let const H = 800
 let const FPS = 60
 let const NAME = "Maze Gen"
+
+~ The window is made in main(); display_grid draws on it.
+let win = None
 
 ~ NATIVE VECTORS: <X, Y> directly constructs a 2D math vector object.
 let const MIDDLE = <W // 2, H // 2> 
@@ -149,8 +152,8 @@ define function Generate_Grid(width:int(), height:int()) -> list():{
 
 let res_list = Generate_Grid(W_GRID, H_GRID)
 
-~ TYPE-LOCKED DEFAULTS: path_color:object(BLACK) defaults to Raylib's BLACK object if omitted.
-define function display_grid(lis:list(), _path_color:object(BLACK), wall_color:object(WHITE)):{
+~ TYPE-LOCKED DEFAULTS: path_color:object(Raylib.Color.BLACK) defaults to Raylib's BLACK object if omitted.
+define function display_grid(lis:list(), _path_color:object(Raylib.Color.BLACK), wall_color:object(Raylib.Color.WHITE)):{
    
    ~ ITERATOR LOOPS: Traverse containers directly
    for i in lis do:{
@@ -164,19 +167,19 @@ define function display_grid(lis:list(), _path_color:object(BLACK), wall_color:o
                ~ 'do:' means this is the final case evaluated before default.
                switch k: {
                   case "up" then do: {
-                     DrawLineV(j.pos, j.pos + <DEFAULT_GRIDBOX_LENGTH, 0>, wall_color)
+                     win.draw_line_v(j.pos, j.pos + <DEFAULT_GRIDBOX_LENGTH, 0>, wall_color)
                      break
                   }
                   case "down" then do:{
-                     DrawLineV(j.pos + <0, DEFAULT_GRIDBOX_LENGTH>, j.pos + <DEFAULT_GRIDBOX_LENGTH, DEFAULT_GRIDBOX_LENGTH>, wall_color)
+                     win.draw_line_v(j.pos + <0, DEFAULT_GRIDBOX_LENGTH>, j.pos + <DEFAULT_GRIDBOX_LENGTH, DEFAULT_GRIDBOX_LENGTH>, wall_color)
                      break
                   }
                   case "left" then do:{
-                     DrawLineV(j.pos, j.pos + <0, DEFAULT_GRIDBOX_LENGTH>, wall_color)
+                     win.draw_line_v(j.pos, j.pos + <0, DEFAULT_GRIDBOX_LENGTH>, wall_color)
                      break
                   }
                   case "right" do:{
-                     DrawLineV(j.pos + <DEFAULT_GRIDBOX_LENGTH, 0>, j.pos + <DEFAULT_GRIDBOX_LENGTH, DEFAULT_GRIDBOX_LENGTH>, wall_color)
+                     win.draw_line_v(j.pos + <DEFAULT_GRIDBOX_LENGTH, 0>, j.pos + <DEFAULT_GRIDBOX_LENGTH, DEFAULT_GRIDBOX_LENGTH>, wall_color)
                      break
                   }
                   default do: {
@@ -198,11 +201,12 @@ define function Randomized_DFS(@lis:list()):{
    let opposites = {"left" : "right", "up" : "down", "right" : "left", "down" : "up"}
    
    ~ SETS: Unordered collections of unique elements, ideal for fast 'visited' state checks.
+   ~ The set holds each cell's position (a tuple): hashing a whole cell would walk its neighbours, which point back.
    let visited := set()
    
    ~ SLICING/INDEXING: Python-style negative indexing seamlessly grabs the last element.
    let start = lis[-1][0]
-   visited.add(start)
+   visited.add(tuple(start.pos))
    start.set_as_visited()
    
    let stack = [start]
@@ -211,8 +215,8 @@ define function Randomized_DFS(@lis:list()):{
    ~ TRUTHINESS: Containers like lists evaluate to 'true' natively as long as they aren't empty.
    while stack do:{
       let curr_cell = stack.pop()
-      if curr_cell is not in visited:{
-         visited.add(curr_cell)
+      if tuple(curr_cell.pos) is not in visited:{
+         visited.add(tuple(curr_cell.pos))
          curr_cell.set_as_visited()
       }
       
@@ -229,7 +233,7 @@ define function Randomized_DFS(@lis:list()):{
          curr_cell.brokenWalls[choice] = true
          curr_cell.nibs[choice].brokenWalls[opposites[choice]] = true
          curr_cell.nibs[choice].set_as_visited()
-         visited.add(curr_cell.nibs[choice])
+         visited.add(tuple(curr_cell.nibs[choice].pos))
          stack.append(curr_cell.nibs[choice])
       }
    }
@@ -240,35 +244,33 @@ define function Randomized_DFS(@lis:list()):{
   Execution strictly begins in main().
 `
 define function main():{
-   SetConfigFlags(8192)
+   Raylib.set_config_flags(Raylib.Flag.WINDOW_HIGHDPI)
    ~ Generating the maze path
    Randomized_DFS(res_list)
    
-   InitWindow(W, H, NAME)
-   SetTargetFPS(FPS)
+   win = Raylib.Window(W, H, NAME)
+   win.set_target_fps(FPS)
    for flush in range(2) do:{   
-      BeginDrawing()
-      ClearBackground(BLACK)
+      win.begin_drawing()
+      win.clear(Raylib.Color.BLACK)
       
       ~ Drawing the maze ONCE
       display_grid(res_list)
-      EndDrawing()
+      win.end_drawing()
    }
    
    ~ Capturing the drawn screen into a Texture so we don't have to re-compute 
    ~ and redraw the entire maze logic every single frame!
-   let txt = LoadTextureFromImage(LoadImageFromScreen())
-   let src = Rectangle(0, 0, txt.width, txt.height)
-   let dest = Rectangle(0, 0, W, H)
+   let txt = win.screenshot_image().to_texture()
+   let src = Raylib.Rectangle(0, 0, txt.width, txt.height)
+   let dest = Raylib.Rectangle(0, 0, W, H)
    
-   while not WindowShouldClose() do:{
-      BeginDrawing()
-      ClearBackground(BLACK)
-      DrawTexturePro(txt, src, dest, <0, 0>, 0.0F, WHITE)
-      DrawFPS(10, 10)
-      EndDrawing()
+   while not win.should_close() do:{
+      win.begin_drawing()
+      win.clear(Raylib.Color.BLACK)
+      txt.draw_pro(src, dest, <0, 0>, 0.0F, Raylib.Color.WHITE)
+      win.draw_fps(10, 10)
+      win.end_drawing()
    }
    
-   UnloadTexture(txt)
-   CloseWindow()
 }

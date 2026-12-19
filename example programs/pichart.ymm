@@ -32,14 +32,14 @@ define class PiChart: {
          
          ~ TUPLE COMPREHENSION: Generates a frozen, immutable sequence of random Raylib 
          ~ Colors on the fly! Using parentheses () builds a tuple, while [] builds a list.
-         let private self.COLOR_TABLE = (Raylib.Color(RandChoice(0...256), RandChoice(0...256), RandChoice(0...256), 255) for i in self.data)
+         let private self.COLOR_TABLE = (Raylib.Color(RandChoice(0...255), RandChoice(0...255), RandChoice(0...255), 255) for i in self.data)
          
          let private self.weighted_data = self.__calculate__wieght__()
       }
       
-      define function display():{
+      define function display(win:object()):{
          ~ MULTI-ASSIGNMENT: Extracting X and Y coordinates cleanly in one line.
-         let x, y = Raylib.GetMouseX(), Raylib.GetMouseY()
+         let x, y = Raylib.Mouse.x(), Raylib.Mouse.y()
          
          ~ NATIVE POWER OPERATOR (**): Calculates exponents directly for clean math!
          let _is_inside_circle = (x - self.pos[0]) ** 2 + (y - self.pos[1]) ** 2 <= self.radius ** 2 
@@ -47,7 +47,7 @@ define class PiChart: {
          let ang = 0
          for v in self.weighted_data do:{
             ~ 'obj' CONTEXT: Accessing the static MAX_TRIANGLE_SEGMENT class variable
-            Raylib.DrawCircleSector(self.pos, self.radius, ang, ang + v[0], obj.MAX_TRIANGLE_SEGMENT, v[1])
+            win.draw_circle_sector(self.pos, self.radius, ang, ang + v[0], obj.MAX_TRIANGLE_SEGMENT, v[1])
             ang += v[0]
          }
       }
@@ -76,18 +76,18 @@ define function main():{
      We build the PiChart using a List Comprehension directly in the constructor arguments!
      [RandChoice(10...100) for i in range(10)] generates a list of 10 random integers.
    `
-   Raylib.SetConfigFlags(8192)
+   Raylib.set_config_flags(Raylib.Flag.WINDOW_HIGHDPI)
    let pChart = PiChart(<W, H> // 2, 300, [RandChoice(10...100) for i in range(10)])
    
-   Raylib.InitWindow(W, H, NAME)
-   Raylib.SetTargetFPS(FPS)
+   let win = Raylib.Window(W, H, NAME)
+   win.set_target_fps(FPS)
    
-   while not Raylib.WindowShouldClose() do:{
-      Raylib.BeginDrawing()
-      Raylib.ClearBackground(Raylib.BLACK)
+   while not win.should_close() do:{
+      win.begin_drawing()
+      win.clear(Raylib.Color.BLACK)
       
-      pChart.display()
+      pChart.display(win)
       
-      Raylib.EndDrawing()
+      win.end_drawing()
    } 
 }
