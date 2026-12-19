@@ -1,0 +1,17 @@
+true true false false
+true false true false
+true true true false
+true true false
+true true true
+true false
+true true true
+true false true false
+9223372036854775807 -9223372036854775808 5 9223372036854775808
+int overflow: int(9223372036854775808) (64 bits) needs 65 bits, int holds 64 (signed: 63+sign)
+int overflow: int(-9223372036854775809) (64 bits) needs 65 bits, int holds 64 (signed: 63+sign)
+int overflow: int(1180591620717411303424) (71 bits) needs 72 bits, int holds 64 (signed: 63+sign)
+int overflow: int(-1180591620717411303424) (71 bits) needs 71 bits, int holds 64 (signed: 63+sign)
+9223372036854775807
+int overflow: int(18446744073709551615) (64 bits) needs 65 bits, int holds 64 (signed: 63+sign)
+Program finished successfully in X seconds with code 0
+rc=0

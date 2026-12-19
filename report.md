@@ -2207,3 +2207,9 @@ Branch `strict/left1` from `feature-transpiler`; notes in `docs/longtail.md` ("L
 - Flaky `tests/strict/run.sh`: the failing item is the native sub-suite, caused by the shared RAM temp dir filling (ENOSPC); `transpile_check.py` leaked its folder templates. Fixed (cleanup at exit), and a full scratch disk is now reported as an infrastructure error.
 - Examples that write a fixed `/tmp` path no longer race in the check scripts (machine-wide lock around their runs).
 - `x is in xs` with `let const xs = [constants]`: VM `OP_IS_IN_CONST` (2.6 s to 1.17 s on the bench) and strict native static (no measurable gain).
+## Fixes 12 (D152)
+
+- `===` / `!==` between a bigint and an int compares the value (`Value::strictEquals`): `let r: bigint = 0; r === 0` is true, also for `is in`, `list.index`, dict and set keys. Hashing: a BigInt that fits 64 bits hashes as the int of that value (before, every BigInt hashed alike), so `{5: ..}[bigint(5)]` works and one set holds one 5. bigint vs float stays false (as `1 === 1.0`). `base_conversion` strict copies use `===` again.
+- `int(bigint)` raises OverflowError past 64 bits (`int overflow: int(V) (N bits) needs M bits, int holds 64 (signed: 63+sign)`), in the VM and both native backends; strict hint text updated. `int(1e30)` and `int("huge")` still give a bigint; `int(uint64 > 2**63-1)` now raises.
+- Book: only `examples/ch04/conv_int.ymm` (`int(2 ** 80)`) changes.
+- Tests: `fixes12_bigint_eq` in `tests/`, `tests/transpile`, `tests/strict/native`.

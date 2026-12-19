@@ -1,0 +1,32 @@
+#mode=strict
+~ === between a bigint and an int compares the numeric value (owner ruling 2026-12-19); a bigint that fits 64 bits is an int
+define function small(const n: int) -> bigint: {
+   let const r: bigint = n
+   return r
+}
+
+define function main() -> None: {
+   let const r: bigint = 0
+   println(r === 0, 0 === r, r !== 0, r === 1)
+   let const big: bigint = 2 ** 70
+   println(big === 2 ** 70, big !== 2 ** 70, (big - big) === 0, big === 0)
+   println(small(5) === 5, 5 === small(5), small(-5) === -5, small(5) !== 5)
+   ~ the 64-bit edge
+   let const m: bigint = 2 ** 63 - 1
+   println(m === 9223372036854775807, m + 1 === 2 ** 63, (m + 1) !== 9223372036854775808)
+   let const n: bigint = -(2 ** 63)
+   println(n === -9223372036854775807 - 1, n - 1 === -(2 ** 63) - 1, n - 1 !== -9223372036854775808)
+   println((2 ** 63) === (2 ** 63), (2 ** 63) === 9223372036854775807)
+   ~ is in, a short list and a long one (the hash path)
+   let const five: bigint = 5
+   println(five is in [1, 2, 5], five is in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], five is not in [1, 2, 3, 4, 6, 7, 8, 9, 10, 11])
+   let const il: list[int] = [7, 1, 2, 3, 4, 5, 6, 8, 9, 10]
+   println(small(7) is in il, small(11) is in il, small(-3) is in [-3, 1], big is in [1, 2, 3])
+   ~ int(x) of a bigint: an int when it fits, OverflowError past 64 bits
+   println(int(m), int(n), int(five), int(m) + 1)
+   for const v in [m + 1, n - 1, big, -big] do: {
+      try: { println(int(v)) } catch OverflowError as e do: { println(e.message) }
+   }
+   println(int(uint64(9223372036854775807)))
+   try: { println(int(uint64(18446744073709551615))) } catch OverflowError as e do: { println(e.message) }
+}

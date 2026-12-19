@@ -1,113 +1,12 @@
-warning[W0041 identical-branches]: both results of this conditional expression are the same
-  --> fuzzb_11_0.Y:73:21
-   |
-73 |    try: { b6 = ((b6 if b6 > b6 else b6) if (b6 if b6 > b6 else b6) > (b6 ** 1) else (b6 ** 1)) } catch Error as e25 do: { println("E", e25.message) }
-   |                     ^^
-   = help: the condition changes nothing; write the value alone, or fix one of the two results
-
-warning[W0005 self-comparison]: 'b6' is compared with itself
-  --> fuzzb_11_0.Y:73:27
-   |
-73 |    try: { b6 = ((b6 if b6 > b6 else b6) if (b6 if b6 > b6 else b6) > (b6 ** 1) else (b6 ** 1)) } catch Error as e25 do: { println("E", e25.message) }
-   |                           ^
-   = help: the result never depends on the value; compare it with something else
-
-warning[W0041 identical-branches]: both results of this conditional expression are the same
-  --> fuzzb_11_0.Y:73:48
-   |
-73 |    try: { b6 = ((b6 if b6 > b6 else b6) if (b6 if b6 > b6 else b6) > (b6 ** 1) else (b6 ** 1)) } catch Error as e25 do: { println("E", e25.message) }
-   |                                                ^^
-   = help: the condition changes nothing; write the value alone, or fix one of the two results
-
-warning[W0005 self-comparison]: 'b6' is compared with itself
-  --> fuzzb_11_0.Y:73:54
-   |
-73 |    try: { b6 = ((b6 if b6 > b6 else b6) if (b6 if b6 > b6 else b6) > (b6 ** 1) else (b6 ** 1)) } catch Error as e25 do: { println("E", e25.message) }
-   |                                                      ^
-   = help: the result never depends on the value; compare it with something else
-
-warning[W0005 self-comparison]: 'b6' is compared with itself
-  --> fuzzb_11_0.Y:74:58
-   |
-74 |    try: { println(b6, string(b6), f"{b6}", b6 === 30, b6 !== b6) } catch Error as e26 do: { println("E", e26.message) }
-   |                                                          ^^^
-   = help: the result never depends on the value; compare it with something else
-
-warning[W0030 division-by-zero]: division by zero
-  --> fuzzb_11_0.Y:94:39
-   |
-94 |    try: { println(((b10 if b10 > (b10 // 0) else (b10 // 0)) << 64), ((b10 if b10 > (b10 // 0) else (b10 // 0)) << 64) === 3, ((b10 if b10 > (b10 // 0) else (b10 // 0)) << 64) < 18446744073709551616) } catch Error as e41 do: { println("E", e41.message) }
-   |                                       ^^
-   = help: this raises DivisionByZeroError every time it runs
-
-warning[W0030 division-by-zero]: division by zero
-  --> fuzzb_11_0.Y:94:55
-   |
-94 |    try: { println(((b10 if b10 > (b10 // 0) else (b10 // 0)) << 64), ((b10 if b10 > (b10 // 0) else (b10 // 0)) << 64) === 3, ((b10 if b10 > (b10 // 0) else (b10 // 0)) << 64) < 18446744073709551616) } catch Error as e41 do: { println("E", e41.message) }
-   |                                                       ^^
-   = help: this raises DivisionByZeroError every time it runs
-
-warning[W0030 division-by-zero]: division by zero
-  --> fuzzb_11_0.Y:94:90
-   |
-94 |    try: { println(((b10 if b10 > (b10 // 0) else (b10 // 0)) << 64), ((b10 if b10 > (b10 // 0) else (b10 // 0)) << 64) === 3, ((b10 if b10 > (b10 // 0) else (b10 // 0)) << 64) < 18446744073709551616) } catch Error as e41 do: { println("E", e41.message) }
-   |                                                                                          ^^
-   = help: this raises DivisionByZeroError every time it runs
-
-warning[W0030 division-by-zero]: division by zero
-  --> fuzzb_11_0.Y:94:106
-   |
-94 |    try: { println(((b10 if b10 > (b10 // 0) else (b10 // 0)) << 64), ((b10 if b10 > (b10 // 0) else (b10 // 0)) << 64) === 3, ((b10 if b10 > (b10 // 0) else (b10 // 0)) << 64) < 18446744073709551616) } catch Error as e41 do: { println("E", e41.message) }
-   |                                                                                                          ^^
-   = help: this raises DivisionByZeroError every time it runs
-
-warning[W0030 division-by-zero]: division by zero
-  --> fuzzb_11_0.Y:94:147
-   |
-94 |    try: { println(((b10 if b10 > (b10 // 0) else (b10 // 0)) << 64), ((b10 if b10 > (b10 // 0) else (b10 // 0)) << 64) === 3, ((b10 if b10 > (b10 // 0) else (b10 // 0)) << 64) < 18446744073709551616) } catch Error as e41 do: { println("E", e41.message) }
-   |                                                                                                                                                   ^^
-   = help: this raises DivisionByZeroError every time it runs
-
-warning[W0030 division-by-zero]: division by zero
-  --> fuzzb_11_0.Y:94:163
-   |
-94 |    try: { println(((b10 if b10 > (b10 // 0) else (b10 // 0)) << 64), ((b10 if b10 > (b10 // 0) else (b10 // 0)) << 64) === 3, ((b10 if b10 > (b10 // 0) else (b10 // 0)) << 64) < 18446744073709551616) } catch Error as e41 do: { println("E", e41.message) }
-   |                                                                                                                                                                   ^^
-   = help: this raises DivisionByZeroError every time it runs
-
-warning[W0005 self-comparison]: 'b10' is compared with itself
-  --> fuzzb_11_0.Y:96:63
-   |
-96 |    try: { println(b10, string(b10), f"{b10}", b10 === 21, b10 !== b10) } catch Error as e43 do: { println("E", e43.message) }
-   |                                                               ^^^
-   = help: the result never depends on the value; compare it with something else
-
-warning[W0005 self-comparison]: 'b14' is compared with itself
-   --> fuzzb_11_0.Y:129:92
-    |
-129 |    try: { println(b14, string(b14), f"{b14}", b14 === 1000000000000000000000000000000, b14 !== b14) } catch Error as e70 do: { println("E", e70.message) }
-    |                                                                                            ^^^
-    = help: the result never depends on the value; compare it with something else
-
-warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
-   --> fuzzb_11_0.Y:130:86
-    |
-130 |    try: { println(bint(-1) + 0.5, bint(9) / 4, bint(7) // 2, float(bint(5)), bint(4) == 4, bint(3) == bint(0)) } catch Error as e71 do: { println("E", e71.message) }
-    |                                                                                      ^^
-    = help: `x == 4` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
-    = suggestion: compare the values with `===`
-130 ~    try: { println(bint(-1) + 0.5, bint(9) / 4, bint(7) // 2, float(bint(5)), bint(4) === 4, bint(3) == bint(0)) } catch Error as e71 do: { println("E", e71.message) }
-
-warning: fuzzb_11_0.Y (14 warnings)
-E List index out of range
+E int overflow: int(-85070591730234615916572198060643319815) (127 bits) needs 128 bits, int holds 64 (signed: 63+sign)
 [86774654389985474851041572344532460625752911706349760673632256, -9223372036854775807, 9223372036854775806, 38, 9223372036854775807, -39614081247908796759917199362] 6 86774654389985474851041572344532460625752911706349760673632256 -39614081247908796759917199362 false true [-39614081247908796759917199362, 9223372036854775807, 38, 9223372036854775806, -9223372036854775807, 86774654389985474851041572344532460625752911706349760673632256]
 260323963169956424553124717033597263035015019062775112833626214 true
-E List index out of range
+-39614081247908796759917199362 86774654389985474851041572344532460625752911706349760673632256
 -39614081247908796759917199362 [86774654389985474851041572344532460625752911706349760673632256, -9223372036854775807, 9223372036854775806, 38, 9223372036854775807]
 6 7 3 3
 E Slice step cannot be zero
- [-7, -1, 3, -3, -8, -4] 6
-3628800 false false
+ [-4] 1
+3628800 false true
 12 19740274219868223167 -0.0 bb false 99
 15 433494437 1.5  true 103
 -3 433494437 2.0  false 107
@@ -126,7 +25,7 @@ cnone 0
 x [-5, 1, 8, 0, 6, 7] 6
 x [-1, 8, -5, 1, 8, 0, 6, 7] 8
  [6, 0, 8, 1] 4
-E List index out of range
+10 0 1
 -3 1346269 -0.0  false 116
 15 21 -0.0 apple false 118
 cnone 1
@@ -136,13 +35,13 @@ E Division by zero
 12 12 12 false false
 [6, -3, 101] 3 6 101 false true [101, -3, 6]
 312 true
-E List index out of range
+6 101
 101 [6, -3]
 E Key not found: 6
 E Key not found: -3
 [340282366920938463479186102352090684270, 340282366920938463479186102352090684270] 2 340282366920938463479186102352090684270 340282366920938463479186102352090684270 false true [340282366920938463479186102352090684270, 340282366920938463479186102352090684270]
 2041694201525630780875116614112544105620 true
-E List index out of range
+340282366920938463479186102352090684270 340282366920938463479186102352090684270
 340282366920938463479186102352090684270 [340282366920938463479186102352090684270]
 340282366920938463479186102352090684270 false false
 -21 false false

@@ -312,6 +312,11 @@ std::string slow_str(I a) {
 	return s;
 }
 I big_lit(const char *dec) { return fromValue(Value::BigInt(std::string(dec))); }
+bool big_small(I x, i64 &out) {
+	bool fits = static_cast<BigIntObject *>(bigv(x.b).ref.get())->fitsInt64(out);
+	big_free(x.b);
+	return fits;
+}
 I to_bg(I x) { return x.b ? x : I{0, mkbig(Value::BigInt((long long)x.v))}; }
 I slow_clone(I a) { return I{a.v, mkbig(bigv(a.b))}; }
 bool slow_truthy(I a) {
@@ -357,6 +362,16 @@ I from_double(double d, int line, int col) {
 		Value r = boot().interp.env->get("int");
 		auto *nf = static_cast<NativeFunctionObject *>(r.ref.get());
 		return fromValue(nf->func({Value::Float(d)}, line, col));
+	});
+	return I{0, nullptr};
+}
+I int_of(I x, int line, int col) { // int(x) of a bigint: the VM's own int(): an int when it fits 64 bits, else OverflowError
+	if (!x.b) return x;
+	Value v = toValue(x);
+	big_free(x.b);
+	GUARD(line, col, {
+		Value r = boot().interp.env->get("int");
+		return fromValue(static_cast<NativeFunctionObject *>(r.ref.get())->func({v}, line, col));
 	});
 	return I{0, nullptr};
 }
