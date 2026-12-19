@@ -1,0 +1,196 @@
+warning[W0044 never-changed]: 'x' is never changed
+ --> json_more.Y:6:8
+  |
+6 |    for x in xs do: {
+  |        ^ only read
+  = help: write `for const x in ...`
+  = suggestion: make it const: `for const`
+6 ~    for const x in xs do: {
+
+warning[W0044 never-changed]: 'n' is never changed
+ --> json_more.Y:7:22
+  |
+7 |       if x is int as n: { return int(n) }
+  |                      ^ only read
+  = help: bind it with `as const n`
+  = suggestion: make it const: `const n`
+7 ~       if x is int as const n: { return int(n) }
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> json_more.Y:13:8
+   |
+13 |    for k in d do: {
+   |        ^ only read
+   = help: write `for const k in ...`
+   = suggestion: make it const: `for const`
+13 ~    for const k in d do: {
+
+warning[W0044 never-changed]: 'v' is never changed
+  --> json_more.Y:14:11
+   |
+14 |       let v: json = d[k]
+   |           ^ only read
+   = help: a variable that is only read can be `let const v = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const v`
+14 ~       let const v: json = d[k]
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> json_more.Y:15:22
+   |
+15 |       if v is int as n: { t += n }
+   |                      ^ only read
+   = help: bind it with `as const n`
+   = suggestion: make it const: `const n`
+15 ~       if v is int as const n: { t += n }
+
+warning[W0044 never-changed]: 'f' is never changed
+  --> json_more.Y:16:26
+   |
+16 |       elif v is float as f: { t += f }
+   |                          ^ only read
+   = help: bind it with `as const f`
+   = suggestion: make it const: `const f`
+16 ~       elif v is float as const f: { t += f }
+
+warning[W0044 never-changed]: 'v' is never changed
+  --> json_more.Y:21:8
+   |
+21 |    let v: json = make()
+   |        ^ only read
+   = help: a variable that is only read can be `let const v = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const v`
+21 ~    let const v: json = make()
+
+warning[W0044 never-changed]: 'xs' is never changed
+  --> json_more.Y:27:11
+   |
+27 |       let xs: json = d["xs"]
+   |           ^^ only read
+   = help: a variable that is only read can be `let const xs = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const xs`
+27 ~       let const xs: json = d["xs"]
+
+warning[W0044 never-changed]: 'e' is never changed
+  --> json_more.Y:30:14
+   |
+30 |          for e in l do: { println(typeof(e), e) }
+   |              ^ only read
+   = help: write `for const e in ...`
+   = suggestion: make it const: `for const`
+30 ~          for const e in l do: { println(typeof(e), e) }
+
+warning[W0044 never-changed]: 'o' is never changed
+  --> json_more.Y:32:28
+   |
+32 |       if d["o"] is dict as o: {
+   |                            ^ only read
+   = help: bind it with `as const o`
+   = suggestion: make it const: `const o`
+32 ~       if d["o"] is dict as const o: {
+
+warning[W0044 never-changed]: 'dd' is never changed
+  --> json_more.Y:33:34
+   |
+33 |          if o["deep"] is list as dd: { println(dd[1]) }
+   |                                  ^^ only read
+   = help: bind it with `as const dd`
+   = suggestion: make it const: `const dd`
+33 ~          if o["deep"] is list as const dd: { println(dd[1]) }
+
+warning[W0044 never-changed]: 's' is never changed
+  --> json_more.Y:41:19
+   |
+41 |    if w is str as s: { println(s + "!") }
+   |                   ^ only read
+   = help: bind it with `as const s`
+   = suggestion: make it const: `const s`
+41 ~    if w is str as const s: { println(s + "!") }
+
+warning[W0044 never-changed]: 'f' is never changed
+  --> json_more.Y:43:21
+   |
+43 |    if w is float as f: { println(f / 2) }
+   |                     ^ only read
+   = help: bind it with `as const f`
+   = suggestion: make it const: `const f`
+43 ~    if w is float as const f: { println(f / 2) }
+
+warning[W0044 never-changed]: 'b' is never changed
+  --> json_more.Y:45:20
+   |
+45 |    if w is bool as b: { println(!b) }
+   |                    ^ only read
+   = help: bind it with `as const b`
+   = suggestion: make it const: `const b`
+45 ~    if w is bool as const b: { println(!b) }
+
+warning[W0044 never-changed]: 'big' is never changed
+  --> json_more.Y:48:8
+   |
+48 |    let big: json = 12345678901234567890123
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const big = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const big`
+48 ~    let const big: json = 12345678901234567890123
+
+warning[W0044 never-changed]: 'bn' is never changed
+  --> json_more.Y:49:24
+   |
+49 |    if big is bigint as bn: { println(bn + 1) }
+   |                        ^^ only read
+   = help: bind it with `as const bn`
+   = suggestion: make it const: `const bn`
+49 ~    if big is bigint as const bn: { println(bn + 1) }
+
+warning[W0044 never-changed]: 'bi' is never changed
+  --> json_more.Y:50:21
+   |
+50 |    if big is int as bi: { println(bi * 2) }
+   |                     ^^ only read
+   = help: bind it with `as const bi`
+   = suggestion: make it const: `const bi`
+50 ~    if big is int as const bi: { println(bi * 2) }
+
+warning[W0044 never-changed]: 'ys' is never changed
+  --> json_more.Y:51:8
+   |
+51 |    let ys: list[json] = [1, "a", [2]]
+   |        ^^ only read
+   = help: a variable that is only read can be `let const ys = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const ys`
+51 ~    let const ys: list[json] = [1, "a", [2]]
+
+warning[W0044 never-changed]: 'dd' is never changed
+  --> json_more.Y:53:8
+   |
+53 |    let dd: dict[str, json] = {"k": 1, "j": [1]}
+   |        ^^ only read
+   = help: a variable that is only read can be `let const dd = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const dd`
+53 ~    let const dd: dict[str, json] = {"k": 1, "j": [1]}
+
+warning: json_more.Y (19 warnings)
+not none
+dictionary {"n" : 1, "xs" : [1, 2.5, "s", None, true], "o" : {"deep" : [[1], [2, 3]]}} {"n" : 1, "xs" : [1, 2.5, "s", None, true], "o" : {"deep" : [[1], [2, 3]]}}
+3 1.0
+5 1 s None
+integer 1
+float 2.5
+string s
+None None
+boolean true
+[2, 3]
+5 integer
+true true
+x!
+0.75
+false
+true false true
+12345678901234567890124
+24691357802469135780246
+[1, "a", [2]] 3
+{"k" : 1, "j" : [1]} 1
+missing Key not found: nope
+range List index out of range
+Program finished successfully in X seconds with code 0
+rc=0

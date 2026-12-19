@@ -60,6 +60,7 @@ TypeP tBigInt() { static TypeP t = simple(TK::BigInt); return t; }
 TypeP tFixed(const std::string &n) { return simple(TK::Fixed, n.c_str()); }
 TypeP tNone() { static TypeP t = simple(TK::None); return t; }
 TypeP tBytes() { static TypeP t = simple(TK::Bytes); return t; }
+TypeP tJson() { static TypeP t = simple(TK::Json); return t; }
 TypeP tRange() { static TypeP t = simple(TK::Range); return t; } // element type unknown (a declared `range`)
 TypeP tRangeOf(TypeP elem) { // S22: element type follows the bounds and step (int, or float when any is float)
 	SType t;
@@ -196,6 +197,7 @@ std::string SType::str() const {
 	case TK::Fixed: return name;
 	case TK::None: return "None";
 	case TK::Bytes: return "bytes";
+	case TK::Json: return "json";
 	case TK::Range: return args.empty() ? "range" : list("range[");
 	case TK::List: return list("list[");
 	case TK::Set: return list("set[");
@@ -235,11 +237,27 @@ static bool classAssignable(const std::string &from, const std::string &to) {
 			return true;
 	return gStrictDescends && gStrictDescends(from, to);
 }
+bool strictJsonFits(TypeP t) {
+	switch (t->k) {
+	case TK::Invalid: case TK::Json: case TK::None: case TK::Bool: case TK::Int: case TK::BigInt: case TK::Float: case TK::Str: return true;
+	case TK::List: return strictJsonFits(t->args[0]);
+	case TK::Dict: return t->args[0]->k == TK::Str && strictJsonFits(t->args[1]);
+	case TK::Union:
+		for (TypeP a : t->args)
+			if (!strictJsonFits(a))
+				return false;
+		return true;
+	case TK::Enum: return strictJsonFits(strictEnumUnder(t));
+	default: return false;
+	}
+}
 bool strictAssignable(TypeP from, TypeP to) {
 	if (from == to || from->k == TK::Invalid || to->k == TK::Invalid)
 		return true;
 	if (to->k == TK::Any)
 		return true;
+	if (to->k == TK::Json)
+		return strictJsonFits(from);
 	if (to->k == TK::Union) {
 		if (from->k == TK::Union) {
 			if (from->flex)
@@ -1307,6 +1325,7 @@ struct RowParser {
 		if (n == "None") return tNone();
 		if (n == "range") return tRange();
 		if (n == "bytes") return tBytes();
+		if (n == "json") return tJson();
 		if (n == "any") return tAny("");
 		if (n == "fixed") return tAny("fixed");
 		if (n == "num" || n == "xnum" || n == "sized" || n == "self") return tAny(n);
@@ -1486,6 +1505,7 @@ std::string strictScopeKey(TypeP t) {
 	case TK::BigInt: return "num";
 	case TK::Range: return "range";
 	case TK::Bytes: return "bytes";
+	case TK::Json: return "json";
 	case TK::Fixed: return "fixed";
 	case TK::Vector: return "vector";
 	case TK::Class: return strictOpaqueClass(t->name) ? t->name : "";

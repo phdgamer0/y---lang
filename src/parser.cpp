@@ -1452,10 +1452,19 @@ std::shared_ptr<TypeSpec> Parser::parseTypeSpec(bool topLevel, bool elemConst) {
 			if (a->base == ValueType::FIXED)
 				a->fw = fwFromName(t);
 		} catch (SyntaxError &) {
-			if (!anyClassType && !classNames.count(t) && !isupper((unsigned char)t[0]))
-				throw;
-			a->base = ValueType::INSTANCE; // a class name
-			a->className = t;
+			if (t == "json" && !classNames.count(t)) { // the built-in JSON value type: what the VM checks is the top level; the strict checker types the nesting
+				a->isJson = true;
+				for (ValueType vt : {ValueType::NONE, ValueType::BOOL, ValueType::INT, ValueType::BIGINT, ValueType::FLOAT, ValueType::STRING, ValueType::LIST, ValueType::DICT}) {
+					auto m = std::make_shared<TypeSpec>();
+					m->base = vt;
+					a->alts.push_back(m);
+				}
+			} else {
+				if (!anyClassType && !classNames.count(t) && !isupper((unsigned char)t[0]))
+					throw;
+				a->base = ValueType::INSTANCE; // a class name
+				a->className = t;
+			}
 		}
 		bool hasParens = match(TokenType::LPAREN); // lambdas allowed `-> int` without ()
 		if (hasParens && peek().type != TokenType::RPAREN) {
@@ -2481,6 +2490,8 @@ bool TypeSpec::hasRef() const {
 
 string TypeSpec::str() const {
 	string out;
+	if (isJson)
+		return string(isConst ? "const " : "") + (isRef ? "@" : "") + "json";
 	for (size_t i = 0; i < alts.size(); i++)
 		out += (i ? "|" : "") + alts[i]->str();
 	if (!alts.empty())

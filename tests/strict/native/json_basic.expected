@@ -1,0 +1,59 @@
+warning[W0044 never-changed]: 'v' is never changed
+ --> json_basic.Y:2:22
+  |
+2 | define function show(v: json) -> None: {
+  |                      ^ only read
+  = help: write `const v` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const v`
+2 ~ define function show(const v: json) -> None: {
+
+warning[W0044 never-changed]: 'k' is never changed
+ --> json_basic.Y:4:11
+  |
+4 |       for k in d do: { println(k, typeof(d[k])) }
+  |           ^ only read
+  = help: write `for const k in ...`
+  = suggestion: make it const: `for const`
+4 ~       for const k in d do: { println(k, typeof(d[k])) }
+
+warning[W0044 never-changed]: 'l' is never changed
+ --> json_basic.Y:5:24
+  |
+5 |    } elif v is list as l: {
+  |                        ^ only read
+  = help: bind it with `as const l`
+  = suggestion: make it const: `const l`
+5 ~    } elif v is list as const l: {
+
+warning[W0044 never-changed]: 'n' is never changed
+ --> json_basic.Y:7:23
+  |
+7 |    } elif v is int as n: {
+  |                       ^ only read
+  = help: bind it with `as const n`
+  = suggestion: make it const: `const n`
+7 ~    } elif v is int as const n: {
+
+warning[W0044 never-changed]: 's' is never changed
+ --> json_basic.Y:9:23
+  |
+9 |    } elif v is str as s: {
+  |                       ^ only read
+  = help: bind it with `as const s`
+  = suggestion: make it const: `const s`
+9 ~    } elif v is str as const s: {
+
+warning: json_basic.Y (5 warnings)
+a list
+b string
+c None
+5
+6
+hi!
+None
+3
+k integer
+j list
+{"a" : [1, 2], "b" : "x", "c" : None}
+Program finished successfully in X seconds with code 0
+rc=0

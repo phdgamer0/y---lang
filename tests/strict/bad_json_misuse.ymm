@@ -1,0 +1,31 @@
+#mode=strict
+define class Pt: {
+   #public:
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let v: json = {"a": 1}
+   let x: int = v
+   let y = v["a"]
+   let z = v + 1
+   let t: json = (1, 2)
+   let w: json = {1: 2}
+   let s: set[int] = {1}
+   let u: json = s
+   let q: list[int] = [1]
+   let r: json = q
+   let f: float = 2.5
+   let g: json = f
+   println(length(v))
+   v.keys()
+   for k in v do: { println(k) }
+   if v is dict as d: {
+      let bad: int = d["a"]
+      let ok: json = d["a"]
+   }
+   if v is int as n: {
+      let m: str = n
+   }
+   let p: json = Pt()
+}

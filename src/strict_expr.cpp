@@ -402,6 +402,8 @@ static bool isEmptyLiteral(Expr *e) {
 }
 
 TypeP StrictTc::list(ListExpr *e, TypeP expected) {
+	if (expected && expected->k == TK::Json)
+		expected = tList(tJson()); // a list literal where json is wanted holds json values
 	TypeP want = expected && expected->k == TK::List ? expected->args[0] : nullptr;
 	if (expected && expected->k == TK::Union)
 		for (TypeP a : expected->args)
@@ -487,6 +489,8 @@ TypeP StrictTc::setLit(SetExpr *e, TypeP expected) {
 	return bad || !el ? tInvalid() : tSet(el);
 }
 TypeP StrictTc::dictLit(DictExpr *e, TypeP expected) {
+	if (expected && expected->k == TK::Json)
+		expected = tDict(tStr(), tJson());
 	TypeP wk = expected && expected->k == TK::Dict ? expected->args[0] : nullptr;
 	TypeP wv = expected && expected->k == TK::Dict ? expected->args[1] : nullptr;
 	if (e->items.empty()) {
@@ -569,7 +573,7 @@ TypeP StrictTc::comprehension(CompExpr *c, TypeP expected) {
 			if (vs.size() == 1) {
 				TypeP el = strictIterElem(it);
 				if (!el) {
-					err("bad-subscript", "cannot loop over a value of type " + it->str(), iterable->line, iterable->col, "", it->str());
+					{ Diagnostic &d = err("bad-subscript", "cannot loop over a value of type " + it->str(), iterable->line, iterable->col, "", it->str()); if (it->k == TK::Json) d.helps.push_back("narrow it first: `if v is dict as d:`, `is list as l`, `is int as n`, ... (docs/json-type.md)"); }
 					el = tInvalid();
 				}
 				types[0] = el;
@@ -743,7 +747,7 @@ TypeP StrictTc::index(IndexExpr *e) {
 		if (base->hasNone())
 			err("possibly-none", "cannot index a value that may be None (" + base->str() + ")", e->line, e->col, "", base->str()).helps.push_back("test `x is not None` first");
 		else
-			err("bad-subscript", "a " + base->str() + " cannot be indexed", e->line, e->col, "", base->str());
+			{ Diagnostic &d = err("bad-subscript", "a " + base->str() + " cannot be indexed", e->line, e->col, "", base->str()); if (base->k == TK::Json) d.helps.push_back("narrow it first: `if v is dict as d:`, `is list as l`, `is int as n`, ... (docs/json-type.md)"); }
 		return tInvalid();
 	}
 }

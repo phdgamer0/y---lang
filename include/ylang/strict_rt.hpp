@@ -974,6 +974,7 @@ inline std::vector<ys::Cp<std::string>> strvec(const std::vector<std::string> &v
 inline V tup_el(const ys::Cp<std::string> &x) { return V::s(*x); }
 template <class T> inline V tup_el(const T &x) { return V::of(x); }
 template <class T> inline V tup_from(const std::vector<T> &v) { std::vector<V> e; e.reserve(v.size()); for (const auto &x : v) e.push_back(tup_el(x)); return V::tup(e); } // a list as the VM's tuple
+int json_kind(const V &v); // 0 None, 1 bool, 2 int, 3 bigint, 4 float, 5 str, 6 list, 7 dict (-1: not a JSON value)
 bool in_range(const V &item, const V &range); // `x is in r` for a range value
 struct RngInfo { double s, e, st; bool incl, isF; };
 RngInfo range_info(const V &range); // the fields of the VM's RangeObject (a loop over a range value, LT2)

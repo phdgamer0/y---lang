@@ -167,9 +167,11 @@ bool tupKey(TypeP t) { // LT7: a tuple of ints and strings as a dict key / set e
 	return true;
 }
 static bool libList(TypeP t) { return t && t->k == TK::List && t->args.size() == 1 && libClassType(t->args[0]); } // list[KitTest.Buffer]: the VM's own list of library objects, held as a ys::V (reads only)
+// `json`, `list[json]`, `dict[str, json]` (docs/json-type.md): the VM's own value held as a ys::V; narrowing (`is dict as d`) and reads go through the VM
+static bool jsonT(TypeP t) { return t && (t->k == TK::Json || (t->k == TK::List && t->args.size() == 1 && t->args[0]->k == TK::Json) || (t->k == TK::Dict && t->args.size() == 2 && t->args[0]->k == TK::Str && t->args[1]->k == TK::Json)); }
 K kindOf(TypeP t) {
 	if (!t) return K::X;
-	if (isWideUnion(t) || isFxUnion(t) || libList(t)) return K::RG;
+	if (isWideUnion(t) || isFxUnion(t) || libList(t) || jsonT(t)) return K::RG;
 	if (isIntBig(t)) return K::I;
 	switch (t->k) {
 	case TK::Int: return K::I;
@@ -4296,6 +4298,7 @@ public:
 			if (e.k != K::VC || !wty || !e.ty || e.ty->str() != wty->str()) unsup("vector stored into a place of another type", line, col);
 			return e.c;
 		}
+		if (want == K::RG && jsonT(wty)) return e.k == K::RG ? e.c : vOf(e, line, col); // a store into json: the VM's value of any JSON-shaped native value
 		if (want == K::RG && wty && isFxUnion(wty)) { // a store into `uint8 | uint16`: the VM's enforceType on the value (the first member it fits)
 			bool ok = (e.k == K::RG && e.ty && e.ty->str() == wty->str()) || e.k == K::FX || (e.k == K::I && !e.big) || e.k == K::F || e.k == K::NL;
 			if (!ok) unsup("conversion to a union of fixed-width types", line, col);
@@ -4357,10 +4360,18 @@ public:
 	std::set<LetStmt *> asElide; // an `as n` of a string that is never written, in a block where its source does not change: n is a const reference, not a copy
 	static bool tagKind(K k) { return k == K::N || k == K::U || k == K::P || k == K::NM || k == K::I || k == K::F || k == K::B || k == K::S || k == K::NL; }
 	// one tag test per member that passes: `v is int` on `int | str` is one std::holds_alternative
+	// a json value read by name or by index of one (`d["o"]`, `l[0]`): reading it twice (the test, then the `as` binding) changes nothing; the index and the element can only raise
+	static bool jsonPure(Expr *x) {
+		if (!x || !x->sty || x->sty->k != TK::Json) return false;
+		if (x->type == ExprType::VAR) return true;
+		if (x->type != ExprType::INDEX) return false;
+		auto *ix = static_cast<IndexExpr *>(x);
+		return jsonPure(ix->base) || (ix->base && ix->base->sty && jsonT(ix->base->sty) && ix->base->sty->k != TK::Json && ix->base->type == ExprType::VAR && (ix->index->type == ExprType::STRING || ix->index->type == ExprType::NUMBER || ix->index->type == ExprType::VAR));
+	}
 	Em tagTest(const StrictTest &t, int line, int col) {
 		TypeP st = t.src->sty;
 		if (!st) unsup("type test without a type", line, col);
-		if (effectful(t.src)) unsup("type test of a value with effects", line, col);
+		if (effectful(t.src) && !jsonPure(t.src)) unsup("type test of a value with effects", line, col);
 		Em L = ex(t.src);
 		auto yes = [&](TypeP a) { return t.pick(a) != t.neg; };
 		std::string c;
@@ -4384,6 +4395,14 @@ public:
 			c = yes(st) ? "true" : "false";
 		} else if (L.k == K::N && st && st->k == TK::None && !L.c.empty()) { // a field of type None: read it (it may raise), then the answer is static
 			c = "((void)(" + L.c + "), " + (yes(st) ? "true" : "false") + ")";
+		} else if (L.k == K::RG && st->k == TK::Json) { // json: one kind test per member the test lets through (ys::json_kind: 0 None, 1 bool, 2 int, 3 bigint, 4 float, 5 str, 6 list, 7 dict)
+			std::string orr;
+			int code = 0;
+			for (TypeP a : {tNone(), tBool(), tInt(), tBigInt(), tFloat(), tStr(), tList(tJson()), tDict(tStr(), tJson())}) {
+				if (yes(a)) orr += (orr.empty() ? "" : " || ") + std::string("ys::json_kind(") + L.c + ") == " + std::to_string(code);
+				code++;
+			}
+			c = orr.empty() ? "false" : orr;
 		} else unsup("type test on this type", line, col);
 		return Em{"(" + c + ")", K::B};
 	}
@@ -4427,6 +4446,15 @@ public:
 		TypeP st = src->sty, nt = l->sty;
 		if (!st || !nt) unsup("`as` binding without types", l->line, l->col);
 		K nk = kindOf(nt);
+		if (st->k == TK::Json) { // `v is dict as d`: the value read out of the VM's by the narrowed type (a scalar by value, a list / dict stays the VM's own)
+			if (val->type == ExprType::OWNERSHIP) unsup("`as @n` / `as $n` of a json value", l->line, l->col);
+			if (nk == K::N || nk == K::X || (nk == K::RG && !jsonT(nt))) unsup("`as` binding of a json value to " + nt->str(), l->line, l->col);
+			if (effectful(src) && !jsonPure(src)) unsup("`as` binding of a value with effects", l->line, l->col);
+			Em L = ex(src);
+			if (L.k != K::RG) unsup("`as` binding of this json value", l->line, l->col);
+			finishLet(l->name, nk, false, fromV(L.c, nt, l->line, l->col).c, l->line, l->col, out, false, bigT(nt), nt);
+			return;
+		}
 		if (!(nk == K::I || nk == K::F || nk == K::B || nk == K::S || nk == K::U || nk == K::O || (nk == K::T && tupleAlt(nt)))) unsup("`as` binding of type " + nt->str(), l->line, l->col);
 		if (val->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(val)->mode == CopyMode::DEEP && (nk == K::O || nk == K::U)) unsup("`as $n` of an object", l->line, l->col);
 		if (bigT(nt)) unsup("`as` binding of a bigint", l->line, l->col);
@@ -7242,6 +7270,11 @@ Em Emitter::ex0(Expr *e, bool discard) {
 		for (auto &el : l->elements) // LT8A: `[@l[0]]` holds a copy of the value (probed: the VM does not keep the reference)
 			if (el->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(el)->mode == CopyMode::REF && el->sty && (el->sty->k == TK::Int || el->sty->k == TK::Float || el->sty->k == TK::Bool || el->sty->k == TK::Str) && static_cast<OwnershipExpr *>(el)->expr->sty && static_cast<OwnershipExpr *>(el)->expr->sty->k == el->sty->k) el = static_cast<OwnershipExpr *>(el)->expr;
 			K k = kindOf(e->sty);
+			if (jsonT(e->sty)) { // a list literal of json values: the VM's list, filled in order
+				std::string s2 = "([&]() { ys::V _l = ys::V::newlist();";
+				for (auto *x : l->elements) s2 += " ys::V::push(_l, " + vOf(ex(x), e->line, e->col) + ");";
+				return Em{s2 + " return _l; })()", K::RG, false, e->sty};
+			}
 			if (libList(e->sty)) { // a list of library objects: the VM's list, filled in order
 				std::string s2 = "([&]() { ys::V _l = ys::V::newlist();";
 				for (auto *x : l->elements) s2 += " ys::V::push(_l, " + vOf(ex(x), e->line, e->col) + ");";
@@ -7386,6 +7419,11 @@ Em Emitter::ex0(Expr *e, bool discard) {
 	}
 	case ExprType::DICT: {
 		auto *dl = static_cast<DictExpr *>(e);
+		if (jsonT(e->sty)) { // a dict literal of json values: the VM's dict, filled in order
+			std::string s2 = "([&]() { ys::V _d = ys::V::newdict();";
+			for (auto &kv : dl->items) s2 += " ys::V::dict_put(_d, " + vOf(ex(kv.first), e->line, e->col) + ", " + vOf(ex(kv.second), e->line, e->col) + ");";
+			return Em{s2 + " return _d; })()", K::RG, false, e->sty};
+		}
 		if (kindOf(e->sty) != K::D) unsup("dict literal of type " + e->sty->str(), e->line, e->col);
 		if (bigT(e->sty->args[1]) && !dl->items.empty()) unsup("dict literal with bigint values", e->line, e->col);
 		K kk = kindOf(e->sty->args[0]), vk = kindOf(e->sty->args[1]);
@@ -7740,7 +7778,7 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 		if (it == fns.end() || !it->second.cls || !classOfType(ix->base->sty)) unsup("index method outside the file", ix->line, ix->col);
 		return bindCall(it->second, {ix->index}, ix->line, ix->col, objRef(ix->base), it->second.cpp, it->second.ret);
 	}
-	if (ix->base->sty && (ix->base->sty->k == TK::Bytes || libList(ix->base->sty) || (ix->base->sty->k == TK::Tuple && kindOf(ix->base->sty) == K::RG))) { // (a tuple of any length too) bytes: the VM's own indexing on the BytesObject (reads only; a store is refused where it is emitted)
+	if (ix->base->sty && (ix->base->sty->k == TK::Bytes || libList(ix->base->sty) || (jsonT(ix->base->sty) && ix->base->sty->k != TK::Json) || (ix->base->sty->k == TK::Tuple && kindOf(ix->base->sty) == K::RG))) { // (a tuple of any length too) bytes: the VM's own indexing on the BytesObject (reads only; a store is refused where it is emitted)
 		Em base = ex(ix->base);
 		if (ix->index->type == ExprType::SLICE) {
 			auto *sl = static_cast<SliceExpr *>(ix->index);
@@ -7756,7 +7794,7 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 		}
 		if (ix->index->type == ExprType::RANGE) unsup("a range as the index of bytes", ix->line, ix->col);
 		Em idx = ex(ix->index);
-		if (idx.k != K::I) unsup("index of this type", ix->line, ix->col);
+		if (idx.k != K::I && !(idx.k == K::S && ix->base->sty->k == TK::Dict && jsonT(ix->base->sty))) unsup("index of this type", ix->line, ix->col);
 		return fromV("ys::vm_index(" + base.c + ", " + vOf(idx, ix->line, ix->col) + ", " + where + ")", ix->sty, ix->line, ix->col);
 	}
 	if (ix->base->sty && ix->base->sty->k == TK::Range && ix->index->type != ExprType::SLICE && ix->index->type != ExprType::RANGE) { // LT-B1: r[i] on a range value: the VM's own indexing
@@ -7970,12 +8008,16 @@ Em Emitter::binExpr(BinExpr *b) {
 		if (b->op == TokenType::COLON) unsup("named argument outside a call", b->line, b->col);
 		if ((b->op == TokenType::STRICT_EQ || b->op == TokenType::STRICT_NEQ) && (b->left->type == ExprType::CALL || b->right->type == ExprType::CALL)) {
 			StrictTest st;
-			if (strictTestParse(b, st) && st.src->sty && tagKind(kindOf(st.src->sty))) return tagTest(st, b->line, b->col);
+			if (strictTestParse(b, st) && st.src->sty && (tagKind(kindOf(st.src->sty)) || st.src->sty->k == TK::Json)) return tagTest(st, b->line, b->col);
+		}
+		if (b->op == TokenType::STRICT_EQ || b->op == TokenType::STRICT_NEQ) { // `v === None` on json
+			StrictTest st;
+			if (strictTestParse(b, st) && st.src && st.src->sty && st.src->sty->k == TK::Json) return tagTest(st, b->line, b->col);
 		}
 		if (b->op == TokenType::IS || b->op == TokenType::IS_NOT) {
 			bool neg = b->op == TokenType::IS_NOT;
 			Expr *r = b->right;
-			{ StrictTest st; if (strictTestParse(b, st) && st.src->sty && tagKind(kindOf(st.src->sty))) return tagTest(st, b->line, b->col); }
+			{ StrictTest st; if (strictTestParse(b, st) && st.src->sty && (tagKind(kindOf(st.src->sty)) || st.src->sty->k == TK::Json)) return tagTest(st, b->line, b->col); }
 			if (r->type == ExprType::VAR && gUserClasses.count(static_cast<VarExpr *>(r)->name) && b->left->sty && isClassUnion(b->left->sty)) {
 				std::string cn = static_cast<VarExpr *>(r)->name;
 				bool exact = false, related = false;
@@ -9592,6 +9634,22 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 
 	Em c = ex(col);
 
+	if (jsonT(col->sty) && col->sty->k != TK::Json) { // for over a list[json] (the elements by position) or a dict[str, json] (its keys), read from the VM's value
+		if (c.k != K::RG || refLoop || f->loopVars.size() != 1 || f->varStys.size() != 1) unsup("this loop over a json collection", f->line, f->col);
+		const std::string li = tmp(), lc = tmp();
+		const bool isD = col->sty->k == TK::Dict;
+		out += I + "{\n" + I + "    const ys::V " + lc + " = " + (isD ? "ys::V::dict_keys(" + c.c + ")" : c.c) + ";\n";
+		out += I + "    for (size_t " + li + " = 0; " + li + " < ys::V::len(" + lc + "); ++" + li + ") {\n";
+		push();
+		VarInfo &vi = declare(f->loopVars[0], isD ? K::S : K::RG, false, f->line, f->col, f->varStys[0]);
+		out += I + "        " + (isD ? "std::string " : "ys::V ") + vi.cpp + " = " + (isD ? "ys::as_s(ys::V::at(" + lc + ", " + li + "))" : "ys::V::at(" + lc + ", " + li + ")") + ";\n";
+		loops.push_back({li + " += "});
+		bodyOf(f, out, d + 2);
+		loops.pop_back();
+		pop();
+		out += I + "    }\n" + I + "}\n";
+		return;
+	}
 	if (libList(col->sty) && c.k == K::RG && !refLoop && f->loopVars.size() == 1 && f->varStys.size() == 1 && libClassType(f->varStys[0])) { // for over a list of library objects: the elements by position, as the VM reads them
 		const std::string li = tmp(), lc = tmp();
 		out += I + "{\n" + I + "    const ys::V " + lc + " = " + c.c + ";\n";
@@ -11241,7 +11299,7 @@ Em Emitter::callExpr(CallExpr *c) {
 			if (v.k == K::VC) return Em{"((void)(" + v.c + "), std::string(\"vector\"))", K::S};
 			if (v.k == K::CL) return Em{"((void)(" + v.c + "), std::string(\"class\"))", K::S}; // 8F
 			if (v.k == K::TL) return Em{"((void)(" + v.c + "), std::string(\"tuple\"))", K::S};
-			if (v.k == K::RG && v.ty && (v.ty->k == TK::Class || v.ty->k == TK::Bytes || v.ty->k == TK::Tuple || isWideUnion(v.ty) || isFxUnion(v.ty))) return Em{"ys::as_s(ys::call_func(\"typeof\", {" + v.c + "}, " + where + "))", K::S}; // a file handle
+			if (v.k == K::RG && v.ty && (v.ty->k == TK::Class || v.ty->k == TK::Bytes || v.ty->k == TK::Tuple || jsonT(v.ty) || isWideUnion(v.ty) || isFxUnion(v.ty))) return Em{"ys::as_s(ys::call_func(\"typeof\", {" + v.c + "}, " + where + "))", K::S}; // a file handle
 			if (v.k == K::RG) return Em{"((void)(" + v.c + "), std::string(\"range\"))", K::S};
 		}
 		if (n == "abs" && c->args.size() == 1) {
@@ -11306,7 +11364,7 @@ Em Emitter::callExpr(CallExpr *c) {
 		if (n == "repr") { // LT1: the VM's own repr for a scalar or a flat list (an object would call its magic methods)
 			if (c->args.size() != 1) unsup("built-in function repr", c->line, c->col);
 			Em av = ex(c->args[0]);
-			if (!(av.k == K::I || av.k == K::F || av.k == K::B || av.k == K::S || av.k == K::LI || av.k == K::LF || av.k == K::LB || av.k == K::TL)) unsup("built-in function repr of this type", c->line, c->col);
+			if (!(av.k == K::I || av.k == K::F || av.k == K::B || av.k == K::S || av.k == K::LI || av.k == K::LF || av.k == K::LB || av.k == K::TL || (av.k == K::RG && jsonT(av.ty)))) unsup("built-in function repr of this type", c->line, c->col);
 			return fromV("ys::call_func(\"repr\", {" + vOf(av, c->line, c->col) + "}, " + where + ")", c->sty, c->line, c->col);
 		}
 		if (n == "range" && kindOf(c->sty) != K::RG) unsup("built-in function range", c->line, c->col);

@@ -121,6 +121,15 @@ bool StrictTc::parseTest(Expr *c, TestInfo &t) {
 
 // the type of the tested value inside the branch where the condition is true (positive) or false
 TypeP StrictTc::narrowedBy(TypeP t, const TestInfo &ti, bool positive) {
+	if (t->k == TK::Json) { // `if v is dict as d:` only (the `as` binding; the test alone does not change v): the json members the test lets through
+		if (!asTest || !positive || ti.neg || !ti.cls.empty())
+			return t;
+		std::vector<TypeP> keep;
+		for (TypeP m : {tNone(), tBool(), tInt(), tBigInt(), tFloat(), tStr(), tList(tJson()), tDict(tStr(), tJson())})
+			if (ti.pick(m))
+				keep.push_back(m);
+		return keep.empty() ? t : keep.size() == 1 ? keep[0] : tUnion(keep);
+	}
 	if (t->k != TK::Union)
 		return t;
 	bool testHolds = positive != ti.neg; // the branch where the underlying test (`x is T`) is true

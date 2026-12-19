@@ -1,0 +1,27 @@
+#mode=strict
+define function show(const v: json) -> None: {
+   if v is dict as const d: {
+      for const k in d do: { println(k, typeof(d[k])) }
+   } elif v is list as const l: {
+      println(length(l))
+   } elif v is int as const n: {
+      println(n + 1)
+   } elif v is str as const s: {
+      println(s + "!")
+   } else: {
+      println(typeof(v))
+   }
+}
+define function main() -> None: {
+   let v: json = {"a": [1, 2], "b": "x", "c": None}
+   show(v)
+   show([1, "two", 3.0, None, true])
+   show(5)
+   show("hi")
+   show(None)
+   let l: list[json] = [1, "a", [2]]
+   show(l)
+   let d: dict[str, json] = {"k": 1, "j": [1]}
+   show(d)
+   println(v)
+}

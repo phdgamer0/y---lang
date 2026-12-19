@@ -1,0 +1,39 @@
+#mode=strict
+define class Holder: {
+   #public:
+      define function __construct__(v: json) -> object: { let self.v: json = v }
+   #protected:
+   #private:
+}
+define function make() -> json: {
+   return {"n": 1}
+}
+define function main() -> None: {
+   let v: json = make()
+   if v === None: { println("none") }
+   if v !== None: { println("not none") }
+   println(typeof(v), string(v), repr(v))
+   let l: list[json] = []
+   l.append(1)
+   l.append("s")
+   l.append(v)
+   l.append(None)
+   println(l)
+   let d: dict[str, json] = {}
+   d["a"] = 1
+   d["b"] = [1, 2]
+   d["c"] = l
+   println(d)
+   let const h: Holder = Holder(d)
+   println(h.v)
+   let w: json = d
+   w = 5
+   w = None
+   w = "x"
+   w = 1.5
+   w = true
+   println(w)
+   if l[0] is int as const n: { println(n * 2) }
+   if d["a"] is int as const m: { println(m + 1) }
+   if w is float as const f: { println(f / 2) }
+}

@@ -1,0 +1,10 @@
+not none
+dictionary {"n" : 1} {"n" : 1}
+[1, "s", {"n" : 1}, None]
+{"a" : 1, "b" : [1, 2], "c" : [1, "s", {"n" : 1}, None]}
+{"a" : 1, "b" : [1, 2], "c" : [1, "s", {"n" : 1}, None]}
+true
+2
+2
+Program finished successfully in X seconds with code 0
+rc=0

@@ -152,6 +152,7 @@ struct TypeSpec {
 	vector<std::shared_ptr<TypeSpec>> args;
 	vector<std::shared_ptr<TypeSpec>> alts;
 	string className; // base is INSTANCE: only instances of this class (or a subclass) fit; base is CLASS (`class[Shape]`): only that class or a subclass
+	bool isJson = false; // `json` (2026-12-19): alts are None, bool, int, bigint, float, str, list, dict (all the VM checks); the strict checker knows the type
 	bool variadic = false; // `tuple[int, ...]`: any length, every element fits args[0]
 	// `function[(int, str) -> int]` (strict files): the signature of a function value. The VM ignores it (a plain `function`).
 	bool hasSig = false;
