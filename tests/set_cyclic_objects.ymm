@@ -1,0 +1,37 @@
+define class Cell: {
+   #public:
+      define function __construct__(x):{
+         let self.x = x
+         let self.l = None
+         let self.r = None
+         let self.u = None
+         let self.d = None
+      }
+   #private:
+   #protected:
+}
+define function main():{
+   let const n = 6
+   let g = []
+   for const i in range(n*n) do: { g.append(Cell(i)) }
+   for const i in range(n*n) do: {
+      if i % n > 0: { g[i].l = g[i-1] }
+      if i % n < n-1: { g[i].r = g[i+1] }
+      if i >= n: { g[i].u = g[i-n] }
+      if i < n*(n-1): { g[i].d = g[i+n] }
+   }
+   let s = set()
+   for c in g do: { s.add(c) }
+   println(s.is_empty())
+   let const same = g[0] === g[2] or g[0] === g[0]
+   println(same)
+   println(g[0] === g[1])
+   let a = Cell(1)
+   let b = Cell(1)
+   a.l = b
+   b.l = a
+   let u = set()
+   u.add(a)
+   println(a === b)
+   println("done")
+}
