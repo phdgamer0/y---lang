@@ -503,7 +503,7 @@ ymm says: the type argument str for T of 'total' is not one of int | float
 How to fix:
 Pass a type the constraint allows, or widen the constraint in the declaration. Inside the generic, an operation is allowed when it is valid for every allowed type; an unconstrained T still only stores, returns, passes on, prints and compares with `===`.
 )TXT"},
-		{"generic-unsupported", R"TXT(Generics version 1 has: generic functions, generic classes, explicit type arguments, inference from the call. It does not have: methods with type parameters of their own, a generic function that shares its name with another function, generics imported from a module, constraints.
+		{"generic-unsupported", R"TXT(Generics have: generic functions, classes and methods, constraints, explicit type arguments, inference from the call and from a constructor, generics across import. They do not have: a generic function or method that shares its name with another, a generic nested function, an imported generic whose body needs a name only its module has.
 
 Example:
     define function first[T](xs: list[T]) -> T: { return xs[0] }
@@ -512,7 +512,7 @@ Example:
 ymm says: 'first' has type parameters: write first[int]
 
 How to fix:
-Write the type arguments (`first[int]`), or move the generic into the file that uses it.
+Write the type arguments (`first[int]`), give the generic its own name, or (for an imported generic that uses a helper of its module) pass the helper as an argument or move the generic into the file that uses it.
 )TXT"},
 		{"duplicate-overload", R"TXT(Overloads differ in their parameter types; a second definition with the same types can never be chosen.
 
