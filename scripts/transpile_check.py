@@ -17,7 +17,7 @@ Exit status: 0, or with --strict 1 if any counted program is not `pass`.
 Backend: a `#mode=strict` program is built either by the native backend (src/transpiler/strict_emit.cpp, the C++ includes strict_rt.hpp: `new`)
 or by the old one (`old`, a silent fallback). The report counts both; --native turns a strict program on the old backend into `unsupported`.
 """
-import glob, itertools, signal, argparse, collections, concurrent.futures as cf, hashlib, json, os, re, shutil, subprocess, sys, tempfile, threading, time
+import atexit, glob, itertools, signal, argparse, collections, concurrent.futures as cf, hashlib, json, os, re, shutil, subprocess, sys, tempfile, threading, time
 
 TIMEOUT = int(os.environ.get("YMM_CHECK_TIMEOUT", "10"))
 CLASSES = ["pass", "unsupported", "cpp_error", "runtime_diff", "native_crash", "timeout", "vm_skip", "by_nature"]
@@ -106,6 +106,17 @@ class Env:
 TEMPLATES, TEMPLATE_LOCK = {}, threading.Lock()
 
 
+def drop_templates():
+    # the folder templates were never removed: every run left a copy of the program folder in the (RAM) temp dir, and a full disk showed up as a random
+    # "checker error OSError(28)" in tests/strict/run.sh
+    for t in list(TEMPLATES.values()):
+        shutil.rmtree(t, ignore_errors=True)
+    TEMPLATES.clear()
+
+
+atexit.register(drop_templates)
+
+
 def fill_sandbox(d, src_dir):
     """files of the program's folder copied, sub-folders and big files linked"""
     for name in os.listdir(src_dir):
@@ -147,6 +158,7 @@ def stop_children(sig, _frame):
             os.killpg(g, 9)
         except OSError:
             pass
+    drop_templates()
     os._exit(128 + sig)  # not sys.exit: the pool threads would keep starting programs
 
 
