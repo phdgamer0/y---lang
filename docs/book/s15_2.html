@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -256,7 +256,26 @@ define function main(): {
 </code></pre>
 <pre><code class="language-bash">ymm -c -h typed_fn.ymm
 </code></pre>
-<pre><code class="language-text">Successfully compiled to typed_fn.yb
+<pre><code class="language-text">warning[W0044 never-changed]: 'xs' is never changed
+ --&gt; typed_fn.ymm:1:23
+  |
+1 | define function typed(xs: list()[int()], n: int() = 3) -&gt; int(): {
+  |                       ^^ only read
+  = help: write `const xs` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const xs`
+1 ~ define function typed(const xs: list()[int()], n: int() = 3) -&gt; int(): {
+
+warning[W0044 never-changed]: 'n' is never changed
+ --&gt; typed_fn.ymm:1:42
+  |
+1 | define function typed(xs: list()[int()], n: int() = 3) -&gt; int(): {
+  |                                          ^ only read
+  = help: write `const n` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const n`
+1 ~ define function typed(xs: list()[int()], const n: int() = 3) -&gt; int(): {
+
+warning: typed_fn.ymm (2 warnings)
+Successfully compiled to typed_fn.yb
 </code></pre>
 <pre><code class="language-text">.function 0
   .name "typed"
@@ -378,9 +397,9 @@ define function main(): {
 <pre><code class="language-bash">ymm consts.yb
 </code></pre>
 <pre><code class="language-text">-42 2.5 true tab	here "quoted" ; not a comment 123456789012345678901234567890 None
-[1, "two", [3.0]] (1, 2) &lt;1, 2, 3.5&gt; {7, 8} {"k" : 5, "j" : [1, 2]} inf
+[1, "two", [3.0]] (1, 2) &lt;1.0, 2.0, 3.5&gt; {7, 8} {"k" : 5, "j" : [1, 2]} inf
 </code></pre>
-<p>Four things in that output are worth noticing. The semicolon inside the string was not taken for a comment. The <code>FLOAT 3</code> inside the nested list printed as <code>3.0</code>, because a float is a float whatever the digits look like. The set printed in a different order from the one in the file, because a set has no order. And the dictionary has both of its entries because its count was 4. A common slip is to write <code>DICT 2</code> for a two-entry dictionary. The loader then reads only the first key and value, and the other two words are never looked at, so the second entry silently disappears. Section 15.11 lists this among the common mistakes.</p>
+<p>Four things in that output are worth noticing. The semicolon inside the string was not taken for a comment. The <code>FLOAT 3</code> inside the nested list printed as <code>3.0</code>, because a float is a float whatever the digits look like. The set and the dictionary printed their elements in the order of the file (<code>{7, 8}</code> for <code>SET 2 INT 7 INT 8</code>), the same insertion order a literal in source code gives. The vector printed <code>&lt;1.0, 2.0, 3.5&gt;</code>: a vector holds floats, so the two <code>INT</code> elements became floats. And the dictionary has both of its entries because its count was 4. A common slip is to write <code>DICT 2</code> for a two-entry dictionary. The loader then reads only the first key and value, and the other two words are never looked at, so the second entry silently disappears. Section 15.11 lists this among the common mistakes.</p>
 <p>The compiler itself uses only some of these tags. <code>INT</code>, <code>FLOAT</code>, <code>STR</code>, <code>BIG</code>, <code>BOOL</code> and <code>FUNC</code> appear in compiled files. A list, tuple or dictionary written in source is built at run time by the instructions <code>BUILD_LIST</code>, <code>BUILD_TUPLE</code> and <code>BUILD_DICT</code> (section 15.5), not stored as a constant. The collection tags, <code>NOTY</code> and <code>OMIT</code> exist so that every kind of value the VM can hold in a constant pool can be saved and loaded again.</p>
 <p>One more rule about the pool: instructions that need a name (<code>GET_VAR</code>, <code>DEFINE_VAR</code>, <code>GET_PROPERTY</code> and several others) take the index of a <code>STR</code> constant. The text format does not have a separate table of names. The name <code>println</code> is a string constant like any other, and each chunk keeps its own copy. That is why <code>println</code> is in the constant list of every function that calls it.</p>
 <h3 id="1524-functions-the-main-chunk-and-the-null-chunk"><a class="header" href="#1524-functions-the-main-chunk-and-the-null-chunk">15.2.4 Functions, the main chunk and the null chunk</a></h3>
@@ -401,7 +420,45 @@ define function main(): {
 <pre><code class="language-bash">ymm deflt.ymm
 ymm -c -h deflt.ymm
 </code></pre>
-<pre><code class="language-text">1 -1
+<pre><code class="language-text">warning[W0044 never-changed]: 'xs' is never changed
+ --&gt; deflt.ymm:1:22
+  |
+1 | define function find(xs, target) -&gt; int(-1): {
+  |                      ^^ only read
+  = help: write `const xs` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const xs`
+1 ~ define function find(const xs, target) -&gt; int(-1): {
+
+warning[W0044 never-changed]: 'target' is never changed
+ --&gt; deflt.ymm:1:26
+  |
+1 | define function find(xs, target) -&gt; int(-1): {
+  |                          ^^^^^^ only read
+  = help: write `const target` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const target`
+1 ~ define function find(xs, const target) -&gt; int(-1): {
+
+warning: deflt.ymm (2 warnings)
+1 -1
+warning[W0044 never-changed]: 'xs' is never changed
+ --&gt; deflt.ymm:1:22
+  |
+1 | define function find(xs, target) -&gt; int(-1): {
+  |                      ^^ only read
+  = help: write `const xs` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const xs`
+1 ~ define function find(const xs, target) -&gt; int(-1): {
+
+warning[W0044 never-changed]: 'target' is never changed
+ --&gt; deflt.ymm:1:26
+  |
+1 | define function find(xs, target) -&gt; int(-1): {
+  |                          ^^^^^^ only read
+  = help: write `const target` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const target`
+1 ~ define function find(xs, const target) -&gt; int(-1): {
+
+warning: deflt.ymm (2 warnings)
 Successfully compiled to deflt.yb
 </code></pre>
 <pre><code class="language-text">.function 0

@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -274,19 +274,19 @@ Program crashed: error code -3020000, process exit status 1
 <p>Deleting a variable affects references to it, but not copies:</p>
 <pre><code class="language-ymm">define function main(): {
    let data = [1, 2, 3]
-   let copy = data
+   let const copy = data
    let ref = @data
    delete data
    println(data)
    println(copy)
-   println(ref)
+   try: { println(ref) } catch ReferenceError do: { println("ref: ReferenceError") }
 }
 </code></pre>
 <pre><code class="language-text">NoType
 [1, 2, 3]
-NoType
+ref: ReferenceError
 </code></pre>
-<p><code>copy</code> is a separate copy and keeps <code>[1, 2, 3]</code>. <code>ref</code>, made with <code>@data</code>, is a reference to the variable <code>data</code>, so it sees what <code>data</code> sees, which is now nothing. A reference whose target is gone reads as <code>NoType</code> from then on, and it never comes back to life, even if the name is assigned again. This is the “dead reference” rule that Chapter 5 describes.</p>
+<p><code>copy</code> is a separate copy and keeps <code>[1, 2, 3]</code>. <code>ref</code>, made with <code>@data</code>, is a reference to the variable <code>data</code>, so it sees what <code>data</code> sees, which is now nothing. A reference whose target is gone is dead: reading or writing it raises a <code>ReferenceError</code> from then on, and it never comes back to life, even if the name is assigned again. This is the “dead reference” rule that Chapter 5 describes.</p>
 <h3 id="473-destructors"><a class="header" href="#473-destructors">4.7.3 Destructors</a></h3>
 <p>A class may define <code>__destruct__</code>. It runs when the last reference to the object goes away, and in four situations in particular:</p>
 <pre><code class="language-ymm">define class Tracer: {
@@ -297,7 +297,7 @@ NoType
    #protected:
 }
 define function work(): {
-   let t = Tracer("local")
+   let const t = Tracer("local")
    println("working with", t.name)
 }
 define function main(): {
@@ -307,7 +307,7 @@ define function main(): {
    a = 5
    println("a reassigned, now", a)
    let b = Tracer("b")
-   let other = b
+   let const other = b
    delete b
    println("deleted b; other holds", typeof(other))
    let items = [Tracer("first"), Tracer("second")]
@@ -332,7 +332,7 @@ destroying second
 <li>On <code>delete</code>, the destructor runs at once, even if other names refer to the same object. Those other names then read <code>NoType</code>: <code>other</code> holds nothing after <code>delete b</code>. Delete is the way to say “this object is finished”, whoever else still has a name for it.</li>
 <li><code>delete items[0]</code> removes the element and destroys the object it held (<code>first</code>).</li>
 </ul>
-<p>The object <code>second</code> is still alive when <code>main</code> ends, so it is destroyed then. At the end of the program every object that is still alive is destroyed, the oldest first. The garbage collector also destroys objects that are only reachable from each other (a cycle) when it frees them. If a destructor itself raises an error, the error becomes a <code>Warning</code> (Chapter 11), so one failing cleanup does not stop the program. You can catch that warning with <code>catch Warning</code>:</p>
+<p>The object <code>second</code> is still alive when <code>main</code> ends, so it is destroyed then. At the end of the program every object that is still alive is destroyed, the newest first. The garbage collector also destroys objects that are only reachable from each other (a cycle) when it frees them. If a destructor itself raises an error, the error becomes a <code>Warning</code> (Chapter 11), so one failing cleanup does not stop the program. You can catch that warning with <code>catch Warning</code>:</p>
 <pre><code class="language-ymm">define class Fragile: {
    #public:
       define function __destruct__(): { throw ValueError("cleanup failed") }
@@ -374,11 +374,11 @@ ConstError: Cannot delete a const value
 <p>The messages for the collection cases say that you cannot delete from a const <code>list()</code> or <code>dict()</code>. A <code>ConstError</code> is the same error you get for any other attempt to change a const value (section 4.8).</p>
 <h3 id="common-mistakes"><a class="header" href="#common-mistakes">Common mistakes</a></h3>
 <p><strong>Believing <code>delete x</code> frees the name.</strong> After <code>delete x</code>, <code>x</code> still exists and holds <code>NoType</code>.</p>
-<p><strong>Believing <code>delete x</code> deletes the object for everybody.</strong> The destructor runs and every other name for the object reads <code>NoType</code>. If you only meant “stop using my name for it”, stop using it, or assign <code>None</code> to the variable.</p>
+<p><strong>Believing <code>delete x</code> deletes the object for everybody.</strong> The destructor runs and every other plain name for the object reads <code>NoType</code>; references to it are dead. If you only meant “stop using my name for it”, stop using it, or assign <code>None</code> to the variable.</p>
 <p><strong>Deleting while looping.</strong> Deleting <code>xs[i]</code> inside an index loop moves the later elements down, so the element that slides into position <code>i</code> is skipped when the loop moves on to <code>i + 1</code>. With <code>[2, 4, 6, 7]</code>, a loop that deletes every even element removes only <code>2</code> and <code>6</code>. Build a new list instead (Chapter 6), or count backwards.</p>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
-<p>Exercise 4-31. Make a list of five integers, <code>delete</code> the middle one, and print the list and its length. Then make a dictionary with three keys and delete one. What happens when you delete the same key twice?</p>
-<p>Exercise 4-32. Write a class <code>Connection</code> with a <code>__construct__</code> that prints “open” and a <code>__destruct__</code> that prints “closed”. Create two objects in <code>main</code>, delete only one, and observe the output.</p>
+<p>Exercise 4-34. Make a list of five integers, <code>delete</code> the middle one, and print the list and its length. Then make a dictionary with three keys and delete one. What happens when you delete the same key twice?</p>
+<p>Exercise 4-35. Write a class <code>Connection</code> with a <code>__construct__</code> that prints “open” and a <code>__destruct__</code> that prints “closed”. Create two objects in <code>main</code>, delete only one, and observe the output.</p>
 
                     </main>
 

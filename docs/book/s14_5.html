@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -282,11 +282,26 @@ yenv run demo
 ==&gt; Running src/main.ymm
 ✓ Process completed.
 </code></pre>
+<h3 id="1455a-components-libraries-and-the-index"><a class="header" href="#1455a-components-libraries-and-the-index">14.5.5a Components, libraries and the index</a></h3>
+<p>Newer versions of Yenv (the source in the <code>Yenv</code> repository; the binary used for this book is older and shows the short command list above) manage more than the compiler. This section is taken from the help text of that source and was not run here.</p>
+<pre><code class="language-text">install toolchain [--branch b]   ymm + kit + all libraries + lsp + editors.
+install ymm [--branch b]         The language (any branch, e.g. feature-transpiler, unified, main).
+install lsp [--branch b]         The language server.
+install editors [vscode|nvim|emacs]...   Editor support.
+install &lt;lib&gt;[@ref]              A library (raylib, sdl3, audio, tui, httplib, crypto, json, qrgen, opennn).
+install                          Inside a project: syncs ymm.json with the imports, installs dependencies.
+update [component...]            Updates everything installed (or the named ones), following stored branches.
+outdated | check                 Shows installed vs remote commit per component; changes nothing.
+list                             Installed components, branch and commit.
+submit [folder]                  Checks a library's ylib.json and prints the index pull request steps.
+</code></pre>
+<p>A library name is looked up in <strong>y-lib-index</strong>, a repository of one JSON file per library (<code>libs/&lt;name&gt;.json</code>) that names the git repository, the kind (<code>cpp</code> or <code>ymm</code>) and, for each version, its tag, its commit and the ABI versions of <code>ymm</code> it works with. <code>yenv install json</code> takes the newest version whose ABI fits the installed <code>ymm</code>, builds it (a C++ library) or copies it (a <code>.ymm</code> library), installs the library’s own dependencies first, and writes <code>ylib.json</code> and the signature files next to it so that strict files can import it. <code>yenv install &lt;git URL&gt;</code> installs a library that is not in the index. When <code>ymm</code> is updated, <code>yenv update</code> rebuilds the installed libraries against it, because a library built against old headers is refused by the ABI stamp (section 13.14.5).</p>
+<p>To publish a library, put <code>ylib.json</code> in the root of its repository (the library kit writes it with <code>YMM_LIB_DESCRIBE=&lt;folder&gt;</code>), tag a release <code>v&lt;version&gt;</code>, and run <code>yenv submit &lt;folder&gt;</code>. It checks the manifest, the remote and the tag, prints the index entry and the pull-request steps, and changes nothing; you then open a pull request that adds <code>libs/&lt;name&gt;.json</code> to y-lib-index. A published version is never edited: a new version is another entry.</p>
 <h3 id="1456-when-to-use-yenv"><a class="header" href="#1456-when-to-use-yenv">14.5.6 When to use Yenv</a></h3>
 <p>Use plain <code>ymm</code> for scripts and for anything you are still experimenting with: it has no setup. Use Yenv when a program has become a project, when you want the same commands on every machine, or when you want Yenv to manage the compiler version for you. Everything Yenv does can be done by hand with <code>ymm</code>, <code>cp</code> and <code>mkdir</code>; it only saves you the typing.</p>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
-<p>Exercise 14-20. Create a project with <code>yenv init</code>, replace its <code>main.ymm</code> with the Fibonacci program of section 14.4, and run it from source, as <code>dev</code> and as <code>release</code>. Which of the three starts fastest for a tiny program, and which is fastest for <code>fib(32)</code>? Why does the answer to the second question not depend on the mode?</p>
-<p>Exercise 14-21. Make a project directory with a data file in it, write a program that opens the file by a relative path, and run it with <code>yenv run PROJECT</code> from the directory above the project. Then run it with plain <code>ymm</code> from the same directory. What changes?</p>
+<p>Exercise 14-21. Create a project with <code>yenv init</code>, replace its <code>main.ymm</code> with the Fibonacci program of section 14.4, and run it from source, as <code>dev</code> and as <code>release</code>. Which of the three starts fastest for a tiny program, and which is fastest for <code>fib(32)</code>? Why does the answer to the second question not depend on the mode?</p>
+<p>Exercise 14-22. Make a project directory with a data file in it, write a program that opens the file by a relative path, and run it with <code>yenv run PROJECT</code> from the directory above the project. Then run it with plain <code>ymm</code> from the same directory. What changes?</p>
 
                     </main>
 

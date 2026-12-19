@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -283,7 +283,7 @@ error: could not compile syn2.ymm (2 errors)
 <p>The parser also gives some errors a <code>help</code> line, such as the one that tells you to put <code>do</code> before <code>:</code> in a <code>for</code> loop. These hints exist because they are common slips. For instance, a counting loop is written with <code>do:</code>:</p>
 <pre><code class="language-ymm">define function main(): {
    let total = 0
-   for i in 0..5 do: {
+   for const i in 0..5 do: {
       total += i
    }
    println(total)
@@ -323,10 +323,10 @@ error: could not compile typo.ymm (1 error)
 </code></pre>
 <p>The parser’s result is a list of statements, the syntax tree of the whole file. After this point no stage looks at your text again, except to print a source line in an error message. They work from the tree and from the positions stored in it.</p>
 <h3 id="233-stage-three-the-linter"><a class="header" href="#233-stage-three-the-linter">2.3.3 Stage three: the linter</a></h3>
-<p>If the file parsed, the linter looks at the tree. The linter does not change the program and cannot stop it. It looks for code that is legal but suspicious, and it produces <strong>warnings</strong>. There are 43 lints, from <code>unused-variable</code> and <code>undefined-name</code> to <code>use-before-definition</code>, <code>truthiness-comparison</code> and <code>unused-parameter</code>. Each has a code (<code>W0001</code>, <code>W0002</code>, …) that appears in the header of its warning. Chapter 12, Diagnostics and Lints, describes each of them in depth. Here is the idea in one example:</p>
+<p>If the file parsed, the linter looks at the tree. The linter does not change the program and cannot stop it. It looks for code that is legal but suspicious, and it produces <strong>warnings</strong>. There are 45 lints, from <code>unused-variable</code> and <code>undefined-name</code> to <code>use-before-definition</code>, <code>truthiness-comparison</code> and <code>unused-parameter</code>. Each has a code (<code>W0001</code>, <code>W0002</code>, …) that appears in the header of its warning. Chapter 12, Diagnostics and Lints, describes each of them in depth. Here is the idea in one example:</p>
 <pre><code class="language-ymm">define function main(): {
    let unused = 5
-   let n = 3
+   let const n = 3
    println(n + missing)
    return
    println("never")
@@ -373,10 +373,10 @@ Program crashed: error code -3010000, process exit status 1
 <p>The linter runs only if the parse found no errors, because a broken tree could produce misleading warnings.</p>
 <p>Many lints know the correction. A warning of that kind adds a <code>suggestion</code> line and shows the corrected source line under a <code>~</code> gutter. The next program has two such mistakes: <code>==</code> compares <em>truthiness</em> (Chapter 3), so <code>n == 5</code> is the wrong operator for comparing values, and <code>s.upper()</code> changes <code>s</code> itself, because methods work in place and return the receiver (Chapter 5):</p>
 <pre><code class="language-ymm">define function main(): {
-   let n = 5
+   let const n = 5
    if n == 5: println("five")
    let s = "abc"
-   let t = s.upper()
+   let const t = s.upper()
    println(s, t)
 }
 </code></pre>
@@ -390,13 +390,13 @@ Program crashed: error code -3010000, process exit status 1
 3 ~    if n === 5: println("five")
 
 warning[W0022 inplace-result]: 'upper' also changes 's' itself
- --&gt; lint2.ymm:5:12
+ --&gt; lint2.ymm:5:18
   |
-5 |    let t = s.upper()
-  |            ^
+5 |    let const t = s.upper()
+  |                  ^
   = help: methods work in place and return the receiver, so 't' and 's' both hold the new value; `($s).upper(...)` works on a copy
   = suggestion: work on a copy: `($s).upper(...)`
-5 ~    let t = ($s).upper()
+5 ~    let const t = ($s).upper()
 
 warning: lint2.ymm (2 warnings)
 five
@@ -409,16 +409,19 @@ ABC ABC
   -    if n == 5: println("five")
   +    if n === 5: println("five")
 lint2.ymm:5: inplace-result: work on a copy: `($s).upper(...)`
-  -    let t = s.upper()
-  +    let t = ($s).upper()
-lint2.ymm: 2 fixes available (dry run: the file is unchanged)
+  -    let const t = s.upper()
+  +    let const t = ($s).upper()
+lint2.ymm:4: never-changed: make it const: `let const s`
+  -    let s = "abc"
+  +    let const s = "abc"
+lint2.ymm: 3 fixes available (dry run: the file is unchanged)
 </code></pre>
-<p>After <code>ymm fix lint2.ymm</code> the file holds <code>if n === 5:</code> and <code>let t = ($s).upper()</code>, and it runs without warnings. The parentheses and the <code>$</code> in <code>($s).upper()</code> make a deep copy first, so <code>s</code> keeps its value. (Writing <code>$s.upper()</code> without the parentheses is not the same thing.)</p>
+<p>After <code>ymm fix lint2.ymm</code> the file holds <code>if n === 5:</code>, <code>let const t = ($s).upper()</code> and <code>let const s = "abc"</code> (the third fix appears because, once <code>s</code> is no longer changed by the call, nothing writes to it any more), and it runs without warnings. The parentheses and the <code>$</code> in <code>($s).upper()</code> make a deep copy first, so <code>s</code> keeps its value. (Writing <code>$s.upper()</code> without the parentheses is not the same thing.)</p>
 <p>Every diagnostic has an explanation page. <code>ymm explain</code> alone lists all the error kinds and lints with their codes. <code>ymm explain E0013</code> (or <code>ymm explain NameError</code>, or the name of a lint such as <code>ymm explain unused-variable</code>) prints the page for one of them: what it means, a program that causes it, how to fix it and how to catch it.</p>
 <h3 id="234-stage-four-the-compiler"><a class="header" href="#234-stage-four-the-compiler">2.3.4 Stage four: the compiler</a></h3>
 <p>The compiler walks the syntax tree and produces <strong>bytecode</strong>. Its output is a structure the source calls a <code>Chunk</code>: a list of instruction bytes, a table of constants (the numbers, strings and functions the code mentions), and, for each instruction, the line and column it came from. Every function has its own chunk. The file as a whole has one more chunk, the “main” chunk, which holds the top-level declarations.</p>
 <p>You can see the compiler’s output. <code>ymm -c -h file.ymm</code> writes a readable assembly listing into <code>file.yb</code>. Here is a small program and the bytecode of its two functions.</p>
-<pre><code class="language-ymm">define function add(a, b): {
+<pre><code class="language-ymm">define function add(const a, const b): {
    return a + b
 }
 
@@ -526,7 +529,7 @@ cat add.yb
 }
 
 define function main(): {
-   for i in 0..3 do: {
+   for const i in 0..3 do: {
       println(i)
    }
    continue
@@ -584,7 +587,7 @@ ymm trace.ymc
 <p>Every compiled file begins with a header that names its format version, and, for the <code>.yb</code> listing, a <code>.version</code> line and a <code>.source</code> line that records the path, size and hash of the source it was compiled from. A file written by an older <code>ymm</code> is refused with a message that says to recompile it; section 2.3.6 shows what that looks like.</p>
 <p>Everything that is checked at compile time is checked by <code>-c</code>: syntax errors, the lints, the compile errors such as <code>break</code> outside a loop. What is not checked is anything that happens at run time. Compare these two programs, each compiled with <code>-c</code>:</p>
 <pre><code class="language-ymm">define function main(): {
-   let d = 0
+   let const d = 0
    println(1 / d)
 }
 </code></pre>
@@ -642,7 +645,7 @@ Program crashed: error code -3400100, process exit status 1
 FATAL ERROR: cannot load bad5.yb: corrupt bytecode at offset 33: execution leaves the code (jump target or fall-through past the end)
 </code></pre>
 <p>The third is a binary <code>.ymc</code> file cut off after sixty bytes. The fourth is a <code>.yb</code> file whose <code>.version</code> line was changed to say version 7:</p>
-<pre><code class="language-text">FATAL ERROR: cannot load trunc.ymc: corrupt or truncated file (string longer than the file)
+<pre><code class="language-text">FATAL ERROR: cannot load trunc.ymc: corrupt or truncated file (code size)
 FATAL ERROR: cannot load ver.yb: assembly format version 7 is not supported (this ymm reads version 1): recompile from the .ymm source
 </code></pre>
 <p>A file that is not a compiled file at all, such as the text <code>garbage</code> saved as <code>junk.ymc</code>, is turned away by the header check:</p>
@@ -653,7 +656,7 @@ FATAL ERROR: cannot load ver.yb: assembly format version 7 is not supported (thi
 <p>The virtual machine is the part that runs your program. Its design is simple, and understanding it makes several behaviours of y– predictable.</p>
 <p><strong>The stack.</strong> The VM has a single stack of values, a list that grows and shrinks at one end. Instructions take their inputs from the top of the stack and put their results there. <code>GET_LOCAL</code> pushes, <code>ADD</code> pops two and pushes one, <code>CALL</code> consumes a function and its arguments and leaves the result. Local variables also live on this stack: a function’s locals occupy a contiguous run of stack slots, which is why a local can be reached by slot number.</p>
 <p><strong>Frames.</strong> Every call creates a frame, a small record holding which function is running, where in its bytecode it is, and where its locals begin on the stack. Calling pushes a frame; returning pops it. The list of frames is what the error report prints as <code>called from</code>. It is also what limits recursion: the VM allows at most 20,000 nested calls, and when a program calls itself more deeply (or holds so many live values that the stack would overflow), the VM raises a <code>RecursionError</code> instead of running out of memory.</p>
-<pre><code class="language-ymm">define function down(n): {
+<pre><code class="language-ymm">define function down(const n): {
    return down(n + 1)
 }
 
@@ -668,7 +671,7 @@ define function main(): {
 <pre><code class="language-text">caught: Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.
 </code></pre>
 <p>The recursion was caught like any other error: the program recovered and carried on. Recursion that is deep but finite works fine, as the following program shows with a depth of ten thousand calls:</p>
-<pre><code class="language-ymm">define function depth(n): {
+<pre><code class="language-ymm">define function depth(const n): {
    if n === 0: return 0
    return 1 + depth(n - 1)
 }

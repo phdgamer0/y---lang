@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -182,7 +182,7 @@
 <li><code>xor</code>, <code>nxor</code>, <code>nand</code> and <code>nor</code> (and <code>^</code>) call dunders; <code>and</code>, <code>or</code> and <code>not</code> do not.</li>
 <li><code>__display__</code>, <code>__inspect__</code> and <code>__to_string__</code> produce text for <code>println</code>, containers, <code>repr()</code>, f-strings and <code>string()</code> in the orders of Section 10.4.4. The default text is <code>&lt;ClassName instance&gt;</code>.</li>
 <li><code>__copy__</code> runs when an already-held object is stored with <code>let</code>; a deep copy (<code>$x</code>, a <code>$</code> parameter, nested objects) runs <code>__clone__</code> for every instance of the class; <code>@x</code> runs <code>__ref__</code>.</li>
-<li><code>__destruct__</code> runs when the last reference goes, at scope end in declaration order, on <code>delete</code>, when the collector frees a cycle, and at program end oldest first. An error in it is a printed warning.</li>
+<li><code>__destruct__</code> runs when the last reference goes, at scope end in reverse declaration order, on <code>delete</code>, when the collector frees a cycle, and at program end newest first. An error in it is a printed warning.</li>
 <li><code>__count__</code>, <code>__at__</code>, <code>__put__</code>, <code>__has__</code>, <code>__lacks__</code> and <code>__call__</code> make an object a container or a function; <code>__has__</code> and <code>__lacks__</code> derive from each other. <code>__traverse__</code> (and <code>__advance__</code> on an iterator object, ending with <code>IteratorError</code>) make it iterable, and <code>list(obj)</code> walks it.</li>
 <li>The conversion dunders <code>__to_int__</code>, <code>__to_float__</code>, <code>__to_bool__</code>, <code>__to_list__</code>, <code>__to_set__</code>, <code>__to_tuple__</code>, <code>__to_dict__</code>, <code>__to_vector__</code> and <code>__to_range__</code> hook the built-in conversion functions and hand back what they return. <code>__to_bool__</code> also controls <code>if</code> and <code>while</code>.</li>
 <li>An enum is a class that inherits <code>Enum</code>. Its members are constants numbered from 0, and <code>names</code>, <code>values</code>, <code>items</code>, <code>count</code>, <code>name</code>, <code>value</code> and <code>has</code> work on the class. An enum rejects new members, changes and deletions with a <code>ConstError</code>.</li>

@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -191,7 +191,7 @@ define class Fraction: {
             n = 0 - n
             d = 0 - d
          }
-         let g = gcd(0 - n if n &lt; 0 else n, d)
+         let const g = gcd(0 - n if n &lt; 0 else n, d)
          let self.n = n // g
          let self.d = d // g
       }
@@ -203,7 +203,7 @@ define class Fraction: {
          if typeof(o) === "integer": { o = Fraction(o) }
          return Fraction(self.n * o.d + o.n * self.d, self.d * o.d)
       }
-      define function __r_plus__(o): { return self + o }
+      define function __r_plus__(const o): { return self + o }
       define function __minus__(o): {
          if typeof(o) === "integer": { o = Fraction(o) }
          return Fraction(self.n * o.d - o.n * self.d, self.d * o.d)
@@ -213,16 +213,16 @@ define class Fraction: {
          if typeof(o) === "integer": { o = Fraction(o) }
          return Fraction(self.n * o.n, self.d * o.d)
       }
-      define function __r_times__(o): { return self * o }
+      define function __r_times__(const o): { return self * o }
       define function __divide__(o): {
          if typeof(o) === "integer": { o = Fraction(o) }
          return Fraction(self.n * o.d, self.d * o.n)
       }
       define function __increment__(): { self.n = self.n + self.d }
-      define function __identical__(o): { return self.n === o.n and self.d === o.d }
-      define function __distinct__(o): { return not (self === o) }
-      define function __equals__(o): { return self.n === o.n and self.d === o.d }
-      define function __less__(o): { return self.n * o.d &lt; o.n * self.d }
+      define function __identical__(const o): { return self.n === o.n and self.d === o.d }
+      define function __distinct__(const o): { return not (self === o) }
+      define function __equals__(const o): { return self.n === o.n and self.d === o.d }
+      define function __less__(const o): { return self.n * o.d &lt; o.n * self.d }
       define function __to_float__(): { return self.n / self.d }
       define function __to_string__(): { return string(self.n) + "/" + string(self.d) }
       define function __to_bool__(): { return self.n !== 0 }
@@ -230,8 +230,8 @@ define class Fraction: {
    #protected:
 }
 define function main(): {
-   let a = Fraction(1, 2)
-   let b = Fraction(3, 4)
+   let const a = Fraction(1, 2)
+   let const b = Fraction(3, 4)
    println(a + b, a - b, a * b, a / b)
    println(a + 1, 1 + a, 2 - a, 3 * b)
    println(Fraction(6, 8), Fraction(4, -2))
@@ -244,7 +244,7 @@ define function main(): {
    println(c, f"c is {c}")
    let parts = [Fraction(1, 3), Fraction(1, 6), Fraction(1, 2)]
    let total = Fraction(0)
-   for p in parts do: { total = total + p }
+   for const p in parts do: { total = total + p }
    println(total)
    parts.sort()
    println(parts)

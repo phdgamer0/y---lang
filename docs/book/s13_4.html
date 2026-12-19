@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -240,27 +240,25 @@ a 1 2.5 true None [1, "x"] (1,) {"k" : 1}
 </code></pre>
 <p>When an instance of your own class is printed, <code>println</code> and <code>print</code> call the class’s <code>__display__</code> method if it has one (Chapter 10, Magic Methods, Enums and Reflection). Strings print without quotes at top level and with quotes when they are inside a list, tuple or dict.</p>
 <h3 id="1342-input"><a class="header" href="#1342-input">13.4.2 input</a></h3>
-<p><code>input(prompt)</code> writes the prompt, without a newline, reads one line from standard input and returns it as a string. If the input has ended (end of file), it returns <code>None</code>.</p>
+<p><code>input(prompt)</code> writes the prompt, without a newline, flushes it so that it appears before the program waits, reads one line from standard input and returns it as a string. If the input has ended (end of file), it raises an <code>EOFError</code>.</p>
 <p>A second argument asks for a converted value. The <strong>type of the second argument</strong> selects the conversion: pass <code>0</code> to get an <code>int</code>, <code>0.0</code> to get a <code>float</code>. The value itself is ignored:</p>
 <pre><code class="language-ymm">define function main(): {
-   let name = input("name? ")
-   let age = input("age? ", 0)
-   let h = input("height? ", 0.0)
+   let const name = input("name? ")
+   let const age = input("age? ", 0)
+   let const h = input("height? ", 0.0)
    println(name, age + 1, h * 2, typeof(age))
-   println(input("more? "))
+   try: { println(input("more? ")) } catch EOFError do: { println("no more input") }
 }
 </code></pre>
 <pre><code class="language-text">name? age? height? Ada 37 3.0 integer
-more? None
+more? no more input
 </code></pre>
-<p>This program was run with the three lines <code>Ada</code>, <code>36</code> and <code>1.5</code> on standard input. Because the input came from a pipe, nothing was echoed, so the prompts and the final line run together. In a terminal you would see your own typing after each prompt. The last <code>input</code> found the end of the input and returned <code>None</code>.</p>
-<p><strong>Blank lines are input.</strong> An empty line is a line: <code>input</code> returns the empty string <code>""</code>, and only the end of the input returns <code>None</code>. That difference lets you read until the input runs out, keeping every blank line along the way:</p>
+<p>This program was run with the three lines <code>Ada</code>, <code>36</code> and <code>1.5</code> on standard input. Because the input came from a pipe, nothing was echoed, so the prompts and the final line run together. In a terminal you would see your own typing after each prompt. The last <code>input</code> found the end of the input and raised an <code>EOFError</code>, which the program caught.</p>
+<p><strong>Blank lines are input.</strong> An empty line is a line: <code>input</code> returns the empty string <code>""</code>, and only the end of the input raises <code>EOFError</code>. That difference lets you read until the input runs out, keeping every blank line along the way:</p>
 <pre><code class="language-ymm">define function main(): {
    let lines = []
    while true do: {
-      let line = input()
-      if line === None: break
-      lines.append(line)
+      try: { lines.append(input()) } catch EOFError do: { break }
    }
    println(length(lines), lines)
 }
@@ -270,8 +268,8 @@ more? None
 <p>The program was given the text <code>a</code>, an empty line, <code>b</code>, and two more empty lines. It collected five lines. The prompt is optional (<code>input()</code> prints nothing), and a trailing carriage return from a Windows-style file is removed.</p>
 <p>When the line cannot be converted, the call fails with a <code>ValueError</code> that names the text and the type:</p>
 <pre><code class="language-ymm">define function main(): {
-   let name = input("name? ")
-   let age = input("age? ", 0)
+   let const name = input("name? ")
+   let const age = input("age? ", 0)
    println(name, age)
 }
 </code></pre>
@@ -298,7 +296,7 @@ Program crashed: error code -3050000, process exit status 1
 }
 
 define function main(): {
-   let n = ask_number("n? ")
+   let const n = ask_number("n? ")
    println("got", n)
 }
 </code></pre>
@@ -387,7 +385,7 @@ Program crashed: error code -3050000, process exit status 1
 <p><code>int(None)</code> and <code>int([1])</code> are errors of a different kind: “Cannot cast … to int”, a <code>TypeError</code>, because those values are not text and have no integer meaning.</p>
 <p><code>bigint(x)</code> converts a number or a text of digits to an arbitrary-size integer, and <code>bigint(5) ** 30</code> shows what that buys. A text that does not fit in 64 bits converts to a BigInt even with <code>int</code>. <code>typeof</code> reports it with the same name as a normal integer, <code>integer</code>:</p>
 <pre><code class="language-ymm">define function main(): {
-   let big = int("99999999999999999999")
+   let const big = int("99999999999999999999")
    println(big, typeof(big), big + 1)
 }
 </code></pre>
@@ -403,11 +401,12 @@ Program crashed: error code -3050000, process exit status 1
 }
 </code></pre>
 <pre><code class="language-text">[1, 2, 3, 4] ["a", "b", "c"] [1, 2] [3]
-{2, 1} (1, 2) ("a", "b")
+{1, 2} (1, 2) ("a", "b")
 [] {,} () {:}
-{"b" : 2, "a" : 1}
+{"a" : 1, "b" : 2}
 </code></pre>
-<p>Look closely at four results. <code>list("abc")</code> is <code>["a", "b", "c"]</code>: a string converts to the list of its characters, and <code>tuple("ab")</code> and <code>set("abc")</code> work the same way. A dict converts to the list of its keys (<code>list({"a": 1})</code> is <code>["a"]</code>), and a single non-container value becomes a one-element list (<code>list(5)</code> is <code>[5]</code>). The order of a set or dict when printed is not the order you inserted: do not depend on it.</p>
+<p>Look closely at four results. <code>list("abc")</code> is <code>["a", "b", "c"]</code>: a string converts to the list of its characters, and <code>tuple("ab")</code> and <code>set("abc")</code> work the same way. A dict converts to the list of its keys (<code>list({"a": 1})</code> is <code>["a"]</code>), and a single non-container value becomes a one-element list (<code>list(5)</code> is <code>[5]</code>). A set or dict prints in the order its elements were inserted (Chapter 6).</p>
+<p><code>bytes(n)</code>, <code>bytes(list)</code> and <code>bytes(text)</code> build the packed byte array of section 13.10.5.</p>
 <p><code>dict</code> takes <code>key : value</code> pairs written as arguments, as shown. Giving it anything else (<code>dict([1, 2])</code>) is a <code>TypeError</code> that says what it wants: <code>key : value</code> arguments or a <code>pair()</code> object.</p>
 <p><strong>range.</strong> <code>range(n)</code>, <code>range(a, b)</code> and <code>range(a, b, step)</code> build a range, the same object that <code>a..b</code> builds. The end is exclusive, and a step may be negative or fractional:</p>
 <pre><code class="language-ymm">define function main(): {
@@ -442,8 +441,8 @@ range() step must not be zero
    println(dict(pair(1..4, ["x", "y", "z"])))
 }
 </code></pre>
-<pre><code class="language-text">{"b" : 2, "a" : 1}
-{3 : "z", 2 : "y", 1 : "x"}
+<pre><code class="language-text">{"a" : 1, "b" : 2}
+{1 : "x", 2 : "y", 3 : "z"}
 </code></pre>
 <p>A pair is an ordinary value (<code>typeof</code> says <code>pair</code>), but its main use is to be handed to <code>dict</code>; printing one shows only an object address. Passing non-containers, as in <code>pair("x", 1)</code>, is a <code>TypeError</code>, and calling <code>pair</code> with one argument is an error. In practice a dict literal is clearer; <code>pair</code> is useful when you already have two parallel lists.</p>
 <h3 id="1345-inspecting-values-typeof-length-isconst-islocked"><a class="header" href="#1345-inspecting-values-typeof-length-isconst-islocked">13.4.5 Inspecting values: typeof, length, isConst, isLocked</a></h3>
@@ -599,7 +598,7 @@ true false false true
 A 65 ☺ "a\nb" 2.0 [1, "x", None]
 </code></pre>
 <ul>
-<li><code>abs(x)</code> is the absolute value of an int, a float or a BigInt. <code>round(x)</code> rounds to the nearest integer, halves away from zero (<code>round(2.5)</code> is <code>3</code>, <code>round(-2.5)</code> is <code>-3</code>), and <code>round(x, n)</code> keeps <code>n</code> decimals.</li>
+<li><code>abs(x)</code> is the absolute value of an int, a float or a BigInt. <code>round(x)</code> rounds to the nearest integer, halves away from zero (<code>round(2.5)</code> is <code>3</code>, <code>round(-2.5)</code> is <code>-3</code>), and <code>round(x, n)</code> keeps <code>n</code> decimals. The result of <code>round(x)</code> is always an integer: a float of about 1e19 or more, too big for a 64-bit integer, gives a BigInt (<code>round(1e19)</code> is <code>10000000000000000000</code>).</li>
 <li><code>clamp(x, lo, hi)</code> limits <code>x</code> to the range from <code>lo</code> to <code>hi</code>. It raises an error when <code>lo</code> is larger than <code>hi</code>.</li>
 <li><code>divmod(a, b)</code> returns the pair <code>(quotient, remainder)</code> as a tuple. The quotient rounds down, so <code>divmod(-17, 5)</code> is <code>(-4, 3)</code>. Dividing by zero is an error.</li>
 <li><code>sorted(items)</code> returns a new sorted list from a list, tuple, set, range or string. A true second argument sorts from the largest down. <code>reversed(items)</code> returns the elements in the opposite order. Both leave <code>items</code> alone.</li>

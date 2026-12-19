@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -176,7 +176,7 @@
                         <h2 id="66-vectors"><a class="header" href="#66-vectors">6.6 Vectors</a></h2>
 <p>A vector is an ordered sequence of numbers with the arithmetic of linear algebra built in: you can add two vectors, scale one, take a dot product, or normalize it. Use a vector, instead of a list of numbers, for positions, velocities, colors and anything else you would add and scale as a unit.</p>
 <h3 id="661-creating-vectors"><a class="header" href="#661-creating-vectors">6.6.1 Creating vectors</a></h3>
-<p>The literal is a comma-separated list of numbers in angle brackets: <code>&lt;3, 4&gt;</code>. The <code>vector(...)</code> constructor does the same from ordinary expressions, which is handy when the components are variables. The constructor is part of the <code>Vector</code> module, which you import with <code>import Vector</code> (Chapter 13 describes imports). The literal works without any import. The components keep their own types: <code>&lt;3, 4&gt;</code> holds ints and <code>vector(1.5, 2)</code> holds a float and an int.</p>
+<p>The literal is a comma-separated list of numbers in angle brackets: <code>&lt;3, 4&gt;</code>. The <code>vector(...)</code> constructor does the same from ordinary expressions, which is handy when the components are variables. The constructor is part of the <code>Vector</code> module, which you import with <code>import Vector</code> (Chapter 13 describes imports). The literal works without any import. The components are 64-bit ints or floats, and a vector with one float holds only floats: <code>&lt;3, 4&gt;</code> holds ints, and <code>&lt;1.5, 2&gt;</code> and <code>vector(1.5, 2)</code> hold the floats <code>1.5</code> and <code>2.0</code>.</p>
 <pre><code class="language-ymm">import Vector
 
 define function main(): {
@@ -188,8 +188,8 @@ define function main(): {
    println(a.dimension(), b.dimension())
 }
 </code></pre>
-<pre><code class="language-text">&lt;3, 4&gt; &lt;1.5, 2, 3&gt; vector
-&lt;0.0, 0.0, 0.0&gt; &lt;1.5, 2&gt;
+<pre><code class="language-text">&lt;3, 4&gt; &lt;1.5, 2.0, 3.0&gt; vector
+&lt;0.0, 0.0, 0.0&gt; &lt;1.5, 2.0&gt;
 2 3
 </code></pre>
 <p><code>vector()</code> with no arguments makes a three-dimensional vector of float zeros. Each component must be a number; anything else throws a <code>TypeError</code>.</p>
@@ -210,10 +210,10 @@ Program crashed: error code -3030000, process exit status 1
 </code></pre>
 <p>The number of components is <code>dimension()</code>; the built-in <code>length</code> gives the same number.</p>
 <h3 id="662-arithmetic"><a class="header" href="#662-arithmetic">6.6.2 Arithmetic</a></h3>
-<p>The operators <code>+</code> and <code>-</code> work component by component and need two vectors of the same dimension. <code>*</code> and <code>/</code> with a number scale the vector. <code>*</code> between two vectors is the dot product, and gives a number. Division always makes the components floats, since <code>/</code> on ints is a float. The compound forms <code>+=</code>, <code>-=</code> and <code>*=</code> work too.</p>
+<p>The operators <code>+</code> and <code>-</code> work component by component and need two vectors of the same dimension. <code>*</code> and <code>/</code> with a number scale the vector. <code>*</code> between two vectors is the dot product, and gives a number. Division always makes the components floats, since <code>/</code> on ints is a float (so <code>vector[int] / n</code> is a <code>vector[float]</code>, also for the strict checker). An int component that grows past 64 bits (<code>&lt;9223372036854775807, 1&gt; + &lt;1, 1&gt;</code>) raises an <code>OverflowError</code>: vector components never turn into big integers. The compound forms <code>+=</code>, <code>-=</code> and <code>*=</code> work too.</p>
 <pre><code class="language-ymm">define function main(): {
    let v = &lt;3, 4&gt;
-   let w = &lt;1, 2&gt;
+   let const w = &lt;1, 2&gt;
    println(v + w, v - w)
    println(v * 2, 2 * v, v / 2)
    println(v * w)
@@ -246,13 +246,13 @@ Program crashed: error code -3050000, process exit status 1
 </code></pre>
 <p>Unary minus negates every component (<code>-v</code>). Adding a plain number to a vector (<code>v + 1</code>) is a <code>TypeError</code>: stay with vector-with-vector for <code>+</code> and <code>-</code>, and vector-with-number for <code>*</code> and <code>/</code>.</p>
 <h3 id="663-indexing-and-iteration"><a class="header" href="#663-indexing-and-iteration">6.6.3 Indexing and iteration</a></h3>
-<p>Components are read with <code>v[i]</code>, including negative indexes, and are assigned with <code>v[i] = x</code>. Reading past the end throws an <code>IndexError</code>. A <code>for</code> loop walks the components, and <code>list(v)</code> and <code>tuple(v)</code> convert to the other types. A vector is mutable. As with lists, <code>let alias = v</code> makes a copy of the vector, so changing <code>alias</code> does not change <code>v</code> (Chapter 5, Ownership, Copies and References, explains why; use <code>@v</code> for a reference).</p>
+<p>Components are read with <code>v[i]</code>, including negative indexes, and are assigned with <code>v[i] = x</code>. Reading past the end throws an <code>IndexError</code>. A <code>for</code> loop walks the components, and <code>list(v)</code> and <code>tuple(v)</code> convert to the other types. A vector is mutable. As with lists, <code>let alias = v</code> makes a copy of the vector, so changing <code>alias</code> does not change <code>v</code> (Chapter 5, Ownership, Copies and References, explains why; use <code>@v</code> for a reference). <code>let alias := v</code> shares the vector instead, as it does for any other object: both names are the same vector.</p>
 <pre><code class="language-ymm">define function main(): {
    let v = &lt;3, 4, 5&gt;
    println(v[0], v[-1])
    v[0] = 10
    println(v)
-   for c in v do: { println(c) }
+   for const c in v do: { println(c) }
    println(list(v), tuple(v))
    try: { println(v[7]) } catch IndexError as e do: { println(e.message) }
    let copy = v
@@ -282,7 +282,7 @@ Vector index out of range
 <tr><td><code>magnitude()</code></td><td>the length, as a float</td></tr>
 <tr><td><code>unitVec()</code></td><td>a vector of length 1 pointing the same way; throws for a zero vector</td></tr>
 <tr><td><code>dot(w)</code></td><td>the dot product; the dimensions must match</td></tr>
-<tr><td><code>cross(w)</code></td><td>the cross product; for two 3D vectors a vector, for two 2D vectors the number <code>x1*y2 - y1*x2</code>; other dimensions throw</td></tr>
+<tr><td><code>cross(w)</code></td><td>the cross product; for two 3D vectors a vector, for two 2D vectors the float <code>x1*y2 - y1*x2</code>; other dimensions throw</td></tr>
 <tr><td><code>projectOnto(w)</code></td><td>the projection of the vector onto <code>w</code>; throws if <code>w</code> is zero</td></tr>
 <tr><td><code>vector_reversal()</code></td><td>reverses the components in place and returns the vector</td></tr>
 <tr><td><code>expand(n)</code></td><td>appends <code>n</code> zeros in place (increases the dimension)</td></tr>
@@ -311,12 +311,12 @@ Vector index out of range
 <pre><code class="language-text">5.0 &lt;0.6, 0.8&gt;
 32 &lt;-3, 6, -3&gt;
 &lt;1.0, 0.0, 0.0&gt;
--2
+-2.0
 &lt;3, 2, 1&gt;
 &lt;3, 2, 1, 0, 0&gt; 5
 &lt;3, 2&gt;
 </code></pre>
-<p>The cross product of two 2D vectors is the plain number <code>1*4 - 2*3 = -2</code>, not a vector. In 3D the result is the usual vector.</p>
+<p>The cross product of two 2D vectors is the float <code>1*4 - 2*3 = -2.0</code>, not a vector. In 3D the result is the usual vector.</p>
 <p><code>expand</code>, <code>shrink</code> and <code>vector_reversal</code> change the vector in place; the other methods return new values. The error cases:</p>
 <pre><code class="language-ymm">define function main(): {
    try: { println(&lt;1, 2&gt;.cross(&lt;1, 2, 3&gt;)) } catch Error as e do: { println(e.message) }
@@ -353,14 +353,14 @@ Vector index out of range
 <h3 id="666-comparing-vectors-and-the-limits"><a class="header" href="#666-comparing-vectors-and-the-limits">6.6.6 Comparing vectors and the limits</a></h3>
 <p><code>===</code> compares vectors component by component, and by numeric value: <code>&lt;1, 2&gt; === &lt;1.0, 2.0&gt;</code> is true, because a vector holds numbers and <code>1</code> and <code>1.0</code> are the same number there. Vectors order lexicographically, so <code>&lt;1, 2&gt; &lt; &lt;1, 3&gt;</code> is true. <code>==</code> is loose as always. <code>length(v)</code> is the dimension, <code>x is in v</code> searches the components by numeric value, and the built-ins <code>sum</code>, <code>min</code> and <code>max</code> accept a vector. A vector has no <code>sum()</code> method of its own: call the built-in, <code>sum(v)</code>.</p>
 <pre><code class="language-ymm">define function main(): {
-   let v = &lt;3, 4&gt;
+   let const v = &lt;3, 4&gt;
    println(v === &lt;3, 4&gt;, v === &lt;4, 3&gt;, v === &lt;3.0, 4.0&gt;, v &lt; &lt;3, 5&gt;, v == &lt;0, 0&gt;)
    println(4.0 is in v)
    println(sum(v), max(v), length(v), 4 is in v, 5 is in v)
 }
 </code></pre>
 <pre><code class="language-text">true false true true true
-true
+false
 7 4 2 true false
 </code></pre>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>

@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -177,9 +177,9 @@
 <p>Three programs that use the collections together.</p>
 <h3 id="6151-shortest-path-on-a-grid"><a class="header" href="#6151-shortest-path-on-a-grid">6.15.1 Shortest path on a grid</a></h3>
 <p>A breadth-first search finds the shortest path between two cells of a grid with walls. It uses a set of tuples for the walls, a dictionary from cell to distance, and a list as a queue with a head index so that nothing is shifted.</p>
-<pre><code class="language-ymm">define function neighbors(p, w, h): {
+<pre><code class="language-ymm">define function neighbors(const p, const w, const h): {
    let out = []
-   for d in [(1, 0), (-1, 0), (0, 1), (0, -1)] do: {
+   for const d in [(1, 0), (-1, 0), (0, 1), (0, -1)] do: {
       let x = p[0] + d[0]
       let y = p[1] + d[1]
       if x &gt;= 0 and x &lt; w and y &gt;= 0 and y &lt; h: { out.append((x, y)) }
@@ -187,7 +187,7 @@
    return out
 }
 
-define function shortest(walls, w, h, start, goal): {
+define function shortest(const walls, w, h, start, const goal): {
    let dist = {start: 0}
    let queue = [start]
    let head = 0
@@ -217,7 +217,7 @@ define function main(): {
 <p>The first call has to walk around the wall: down three, across three, up three, nine steps. The second grid is walled off completely, and the function returns <code>-1</code>. The program uses <code>===</code> to compare tuples, <code>is not in</code> on both a set and a dictionary, and a list that only grows.</p>
 <h3 id="6152-a-grade-report"><a class="header" href="#6152-a-grade-report">6.15.2 A grade report</a></h3>
 <p>This program groups students by grade, computes statistics for each group with the list methods, and prints the report in a stable order.</p>
-<pre><code class="language-ymm">define function letter(score): {
+<pre><code class="language-ymm">define function letter(const score): {
    if score &gt;= 90: { return "A" }
    if score &gt;= 80: { return "B" }
    if score &gt;= 70: { return "C" }
@@ -236,7 +236,7 @@ define function main(): {
    }
    let letters = groups.keys()
    letters.sort()
-   for g in letters do: {
+   for const g in letters do: {
       let members = groups[g]
       let marks = [scores[m] for m in members]
       println(g, members.join(","), "avg", marks.average(), "best", marks.max())
@@ -254,15 +254,15 @@ class average 82.83333333333333 upper median 88
 <p><code>groups.get_default(g, [])</code> creates the list for a new letter. Its return value is ignored here: the call exists for its effect of storing the empty list under <code>g</code>. (If the key exists it does nothing.) Each group’s marks come from a comprehension that reads <code>scores</code>, which a lambda could not do.</p>
 <h3 id="6153-matrix-multiplication"><a class="header" href="#6153-matrix-multiplication">6.15.3 Matrix multiplication</a></h3>
 <p>A matrix is a list of rows, and each row is a list. The program multiplies two matrices with nested loops and a typed signature, then transposes the result with a comprehension.</p>
-<pre><code class="language-ymm">define function multiply(a: list[list[int]], b: list[list[int]]) -&gt; list[list[int]]: {
-   let n = length(a)
-   let m = length(b[0])
-   let k = length(b)
+<pre><code class="language-ymm">define function multiply(const a: list[list[int]], const b: list[list[int]]) -&gt; list[list[int]]: {
+   let const n = length(a)
+   let const m = length(b[0])
+   let const k = length(b)
    let out = [[0 for _ in 0..m] for _ in 0..n]
-   for i in 0..n do: {
-      for j in 0..m do: {
+   for const i in 0..n do: {
+      for const j in 0..m do: {
          let acc = 0
-         for t in 0..k do: { acc += a[i][t] * b[t][j] }
+         for const t in 0..k do: { acc += a[i][t] * b[t][j] }
          out[i][j] = acc
       }
    }
@@ -277,7 +277,7 @@ define function main(): {
    let a = [[1, 2], [3, 4], [5, 6]]
    let b = [[7, 8, 9], [10, 11, 12]]
    let c = multiply(a, b)
-   for row in c do: { println(row) }
+   for const row in c do: { println(row) }
    println(transpose(c))
    try: { multiply(a, [[1.5]]) } catch TypeError as e do: { println(e.message) }
 }

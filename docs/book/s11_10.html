@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -201,7 +201,7 @@ Assertion failed on line 10
 <pre><code class="language-ymm">define function average(items): {
    assert length(items) &gt; 0, "average() needs at least one item"
    let total = 0
-   for v in items do: { total += v }
+   for const v in items do: { total += v }
    return total / length(items)
 }
 define function main(): {

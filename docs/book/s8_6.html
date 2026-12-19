@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -179,11 +179,11 @@
 <p>A parameter whose name starts with <code>*</code> collects all the positional arguments that are left over into a <strong>tuple</strong>.</p>
 <pre><code class="language-ymm">define function total(*nums): {
    let s = 0
-   for n in nums do: { s += n }
+   for const n in nums do: { s += n }
    return s
 }
 
-define function head(first, *rest): {
+define function head(const first, *rest): {
    println(first, rest)
 }
 
@@ -236,7 +236,7 @@ define function main(): {
 </code></pre>
 <p>To pass the elements of a list or tuple as separate arguments, write a star in the call: <code>count(*l)</code>. This is <strong>spreading</strong>. It works with any function, not only those with <code>*args</code>, and it may be mixed with ordinary arguments and with other spreads:</p>
 <pre><code class="language-ymm">define function count(*args): { return length(args) }
-define function add3(a, b, c): { return a + b + c }
+define function add3(const a, const b, const c): { return a + b + c }
 
 define function main(): {
    let l = [1, 2, 3]
@@ -260,7 +260,7 @@ Too many arguments: 'add3' takes 3 but 4 were given
 <p>The star expands a list, a tuple or any other sequence into one argument per element, in order, at the position where it stands. The expanded arguments count like hand-written ones, so too few or too many raise the usual argument errors. Spreading is the reverse of collecting: <code>*args</code> in a definition gathers arguments into a tuple, and <code>*xs</code> in a call scatters a sequence into arguments. A built-in takes a spread as well (<code>max(*[3, 9, 2])</code> is <code>9</code>).</p>
 <p>A call may expand at most 255 arguments through <code>*</code> and <code>**</code> together. To pass more elements than that, give the function the list itself as one parameter instead of spreading it:</p>
 <pre><code class="language-ymm">define function count(*xs): { return length(xs) }
-define function total(xs): { return length(xs) }
+define function total(const xs): { return length(xs) }
 
 define function main(): {
    let big = list(0..300)
@@ -274,7 +274,7 @@ define function main(): {
 Too many arguments in a call with '*' / '**' (300; the limit is 255)
 </code></pre>
 <p>Spread a dict with two stars and its keys become keyword arguments:</p>
-<pre><code class="language-ymm">define function box(width, height, depth = 1): { return width * height * depth }
+<pre><code class="language-ymm">define function box(const width, const height, const depth = 1): { return width * height * depth }
 define function describe(a, b = 0, **rest): { return [a, b, rest] }
 
 define function main(): {
@@ -296,7 +296,7 @@ Unknown keyword argument 'colour' for 'box'
 <pre><code class="language-ymm">define function settings(**opts): {
    let names = opts.keys()
    names.sort()
-   for name in names do: {
+   for const name in names do: {
       println(name, "=", opts[name])
    }
 }
@@ -309,7 +309,7 @@ define function main(): {
 color = red
 width = 80
 </code></pre>
-<p>We sorted the keys before printing. A dict has no promised order, and the pairs may come out in a different order from the one you wrote (the dict itself is described in Chapter 6). If the order matters to your output, sort or look up the keys you expect.</p>
+<p>We sorted the keys before printing. Without the sort the pairs would come out in the order the call wrote them (a dict keeps insertion order, Chapter 6), so the sort is only needed when you want alphabetical order.</p>
 <p>You can have both <code>*args</code> and <code>**kwargs</code>. The <code>**kwargs</code> parameter must be last:</p>
 <pre><code class="language-ymm">define function show(*args, **kwargs): {
    println(args, kwargs)
@@ -334,7 +334,7 @@ define function main(): {
 </code></pre>
 <p>With no keyword arguments <code>kwargs</code> is an empty dict, shown as <code>{:}</code>.</p>
 <p>A keyword argument that matches a named parameter binds to that parameter and goes nowhere else. <code>**kwargs</code> holds only the keywords that matched nothing:</p>
-<pre><code class="language-ymm">define function f(a, *args, **kw): {
+<pre><code class="language-ymm">define function f(const a, *args, **kw): {
    println(a, args, kw)
 }
 
@@ -347,7 +347,7 @@ define function main(): {
 </code></pre>
 <pre><code class="language-text">1 (2,) {"k" : 3}
 1 () {:}
-1 () {"c" : 3, "b" : 2}
+1 () {"b" : 2, "c" : 3}
 error[E0021 TooManyArgumentsError]: Argument 'a' given twice (by position and by keyword)
  --&gt; kwquirk.ymm:9:4  in main()
   |
@@ -385,9 +385,9 @@ Type mismatch for 'opts': expected int(), got string()
 <p>Each element is checked and converted like any typed parameter (Section 8.5.2).</p>
 <h3 id="864-patterns-for-variadic-functions"><a class="header" href="#864-patterns-for-variadic-functions">8.6.4 Patterns for variadic functions</a></h3>
 <p>A variadic function is a good fit for “do this to everything I list”, such as a logging helper or a function that takes a few optional switches:</p>
-<pre><code class="language-ymm">define function log(level, *parts): {
+<pre><code class="language-ymm">define function log(const level, *parts): {
    let line = "[" + level + "]"
-   for p in parts do: { line = line + " " + string(p) }
+   for const p in parts do: { line = line + " " + string(p) }
    println(line)
 }
 
@@ -403,7 +403,7 @@ define function main(): {
 </code></pre>
 <p>Notice that the fixed parameter comes first, and the variable ones follow. This is the usual shape: one or two things every call needs, then the optional extras.</p>
 <p>For more than a handful of options, a dict parameter that the caller builds explicitly is often clearer than <code>**kwargs</code>, because the caller can create and reuse it:</p>
-<pre><code class="language-ymm">define function draw(shape, opts = {}): {
+<pre><code class="language-ymm">define function draw(const shape, opts = {}): {
    let width = 1
    if "width" is in opts: { width = opts["width"] }
    println(shape, "with width", width)

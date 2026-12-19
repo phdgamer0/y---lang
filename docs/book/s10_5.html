@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -200,20 +200,20 @@
          let self.y = y
       }
       define function __display__(): { return "V(" + string(self.x) + ", " + string(self.y) + ")" }
-      define function __plus__(o): { return V(self.x + o.x, self.y + o.y) }
-      define function __minus__(o): { return V(self.x - o.x, self.y - o.y) }
-      define function __times__(k): { return V(self.x * k, self.y * k) }
-      define function __r_times__(k): { return V(self.x * k, self.y * k) }
-      define function __divide__(k): { return V(self.x / k, self.y / k) }
-      define function __int_divide__(k): { return V(self.x // k, self.y // k) }
-      define function __modulo__(k): { return V(self.x % k, self.y % k) }
-      define function __power__(k): { return V(self.x ** k, self.y ** k) }
+      define function __plus__(const o): { return V(self.x + o.x, self.y + o.y) }
+      define function __minus__(const o): { return V(self.x - o.x, self.y - o.y) }
+      define function __times__(const k): { return V(self.x * k, self.y * k) }
+      define function __r_times__(const k): { return V(self.x * k, self.y * k) }
+      define function __divide__(const k): { return V(self.x / k, self.y / k) }
+      define function __int_divide__(const k): { return V(self.x // k, self.y // k) }
+      define function __modulo__(const k): { return V(self.x % k, self.y % k) }
+      define function __power__(const k): { return V(self.x ** k, self.y ** k) }
    #private:
    #protected:
 }
 define function main(): {
-   let a = V(6, 8)
-   let b = V(1, 2)
+   let const a = V(6, 8)
+   let const b = V(1, 2)
    println(a + b)
    println(a - b)
    println(a * 2)
@@ -240,18 +240,18 @@ V(36, 64)
    #public:
       define function __construct__(x): { let self.x = x }
       define function __display__(): { return "V(" + string(self.x) + ")" }
-      define function __plus__(o): { return V(self.x + o) }
-      define function __r_plus__(o): { return V(o + self.x + 1000) }
-      define function __r_minus__(o): { return V(o - self.x) }
-      define function __r_divide__(o): { return V(o / self.x) }
-      define function __r_int_divide__(o): { return V(o // self.x) }
-      define function __r_modulo__(o): { return V(o % self.x) }
-      define function __r_power__(o): { return V(o ** self.x) }
+      define function __plus__(const o): { return V(self.x + o) }
+      define function __r_plus__(const o): { return V(o + self.x + 1000) }
+      define function __r_minus__(const o): { return V(o - self.x) }
+      define function __r_divide__(const o): { return V(o / self.x) }
+      define function __r_int_divide__(const o): { return V(o // self.x) }
+      define function __r_modulo__(const o): { return V(o % self.x) }
+      define function __r_power__(const o): { return V(o ** self.x) }
    #private:
    #protected:
 }
 define function main(): {
-   let a = V(5)
+   let const a = V(5)
    println(a + 1)
    println(1 + a)
    println(100 - a)
@@ -279,7 +279,7 @@ TypeError: Unsupported operand types for -: V and int()
    #public:
       define function __construct__(v): { let self.v = v }
       define function __display__(): { return string(self.v) + "m" }
-      define function __plus__(o): {
+      define function __plus__(const o): {
          println("  Meters.__plus__")
          return Meters(self.v + o.v)
       }
@@ -290,11 +290,11 @@ define class Feet: {
    #public:
       define function __construct__(v): { let self.v = v }
       define function __display__(): { return string(self.v) + "ft" }
-      define function __plus__(o): {
+      define function __plus__(const o): {
          println("  Feet.__plus__")
          return Feet(self.v + o.v)
       }
-      define function __r_plus__(o): {
+      define function __r_plus__(const o): {
          println("  Feet.__r_plus__")
          return Feet(self.v + o.v * 3)
       }
@@ -302,8 +302,8 @@ define class Feet: {
    #protected:
 }
 define function main(): {
-   let m = Meters(2)
-   let f = Feet(10)
+   let const m = Meters(2)
+   let const f = Feet(10)
    println(m + m)
    println(f + m)
    println(m + f)
@@ -327,32 +327,32 @@ define function main(): {
    #public:
       define function __construct__(n): { let self.n = n }
       define function __display__(): { return "Acc(" + string(self.n) + ")" }
-      define function __plus__(k): { return Acc(self.n + k) }
-      define function __plus_eq__(k): {
+      define function __plus__(const k): { return Acc(self.n + k) }
+      define function __plus_eq__(const k): {
          self.n = self.n + k
          return self
       }
-      define function __minus_eq__(k): {
+      define function __minus_eq__(const k): {
          self.n = self.n - k
          return self
       }
-      define function __times_eq__(k): {
+      define function __times_eq__(const k): {
          self.n = self.n * k
          return self
       }
-      define function __divide_eq__(k): {
+      define function __divide_eq__(const k): {
          self.n = self.n / k
          return self
       }
-      define function __int_divide_eq__(k): {
+      define function __int_divide_eq__(const k): {
          self.n = self.n // k
          return self
       }
-      define function __modulo_eq__(k): {
+      define function __modulo_eq__(const k): {
          self.n = self.n % k
          return self
       }
-      define function __power_eq__(k): {
+      define function __power_eq__(const k): {
          self.n = self.n ** k
          return self
       }
@@ -390,7 +390,7 @@ Acc(0.5)
 <pre><code class="language-ymm">define class Acc: {
    #public:
       define function __construct__(n): { let self.n = n }
-      define function __plus_eq__(k): {
+      define function __plus_eq__(const k): {
          println("  plus_eq", k)
          self.n = self.n + k
       }
@@ -399,7 +399,7 @@ Acc(0.5)
 }
 define function main(): {
    let a = Acc(1)
-   let alias = a
+   let const alias = a
    a += 2
    println(a.n, alias.n, a is alias)
    a += 1
@@ -415,15 +415,15 @@ define function main(): {
 <pre><code class="language-ymm">define class Acc: {
    #public:
       define function __construct__(n): { let self.n = n }
-      define function __plus_eq__(k): { self.n += k }
-      define function __times_eq__(k): { self.n *= k }
+      define function __plus_eq__(const k): { self.n += k }
+      define function __times_eq__(const k): { self.n *= k }
       define function __display__(): { return f"Acc({self.n})" }
    #private:
    #protected:
 }
 define function main(): {
    let a = Acc(2)
-   let alias = a
+   let const alias = a
    a += 5
    a *= 3
    println(a, alias, a is alias)
@@ -444,9 +444,9 @@ Acc(11)
    #public:
       define function __construct__(n): { let self.n = n }
       define function __display__(): { return f"Acc({self.n})" }
-      define function __plus_eq__(k): { return Acc(self.n + k + 100) }
+      define function __plus_eq__(const k): { return Acc(self.n + k + 100) }
       define function __minus_eq__(k): { return "text" }
-      define function __times_eq__(k): { self.n *= k return self }
+      define function __times_eq__(const k): { self.n *= k return self }
    #private:
    #protected:
 }
@@ -471,7 +471,7 @@ text
    #public:
       define function __construct__(n): { let self.n = n }
       define function __display__(): { return "OnlyPlus(" + string(self.n) + ")" }
-      define function __plus__(k): { return OnlyPlus(self.n + k) }
+      define function __plus__(const k): { return OnlyPlus(self.n + k) }
    #private:
    #protected:
 }
@@ -530,7 +530,7 @@ Unsupported operand type for unary -: P
 }
 define function main(): {
    let p = P()
-   let q = P()
+   let const q = P()
    try: { println(p + 1) } catch Error as e do: { println(e) }
    try: { println(p - 1) } catch Error as e do: { println(e) }
    try: { println(p * 2) } catch Error as e do: { println(e) }
@@ -546,7 +546,7 @@ define function main(): {
    try: { println(1 is in p) } catch Error as e do: { println(e) }
    try: { println(int(p)) } catch Error as e do: { println(e) }
    try: { println(bool(p)) } catch Error as e do: { println(e) }
-   try: { for x in p do: { println(x) } } catch Error as e do: { println(e) }
+   try: { for const x in p do: { println(x) } } catch Error as e do: { println(e) }
 }
 </code></pre>
 <pre><code class="language-text">TypeError: Unsupported operand types for +: P and int()

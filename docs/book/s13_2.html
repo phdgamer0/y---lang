@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -337,7 +337,7 @@ define function main(): {
 <p>A function imported from a module is a value like any other function. It has a type, it can be stored in a variable and passed around:</p>
 <pre><code class="language-ymm">import Abs from Math
 
-define function apply_all(f, values): {
+define function apply_all(const f, values): {
    let out = []
    for v in values do: out.append(f(v))
    return out
@@ -372,7 +372,7 @@ Program crashed: error code -3060000, process exit status 1
 <p>The error is a <code>ConstError</code>, and it also covers adding a new member to the module and deleting one. A star import protects the constants too (assigning to <code>PI</code> after <code>import * from Math</code> is a <code>ConstError</code>). A function or class you import by name is const as well: you can call it, but assigning to it is a <code>ConstError</code> too (section 13.2.7).</p>
 <h3 id="1326-imports-inside-functions-and-blocks"><a class="header" href="#1326-imports-inside-functions-and-blocks">13.2.6 Imports inside functions and blocks</a></h3>
 <p>An import may also appear inside a function body or inside any block (<code>if</code>, a loop body, <code>try</code>). The names it creates are <strong>locals</strong> of that scope. They obey the rules for any local: they exist from the import to the end of the enclosing block, they hide a global of the same name, and they are gone afterwards. <code>import Sqrt from Math</code> inside <code>hyp</code> creates a local <code>Sqrt</code> in <code>hyp</code>; <code>main</code> cannot see it:</p>
-<pre><code class="language-ymm">define function hyp(a, b): {
+<pre><code class="language-ymm">define function hyp(const a, const b): {
    import Sqrt from Math
    return Sqrt(a * a + b * b)
 }
@@ -442,7 +442,7 @@ Program crashed: error code -3010000, process exit status 1
 </code></pre>
 <p>A local import lets two functions each say <code>import Math</code> without any clash, and it leaves the global scope alone. The imports of the top level of a file are the only ones that create globals. (<code>import * from ...</code> cannot list its names, so it always copies them into the global scope.)</p>
 <p>The module itself is not loaded again for each scope: a module’s body runs once per program, however many functions or loop iterations import it. The next program has a global called <code>hello</code>, and a function that imports a different <code>hello</code> from <code>scope_mod.ymm</code> (the module is shown after the program). The local one hides the global inside <code>first</code>, and the global is back afterwards. The second function imports inside a loop body, and the name is bound again at each iteration without running the module again. The line printed by the module’s own initialiser appears once:</p>
-<pre><code class="language-ymm">let hello = "the global hello"
+<pre><code class="language-ymm">let const hello = "the global hello"
 
 define function first(): {
    import hello, Box from "scope_mod.ymm"
@@ -464,8 +464,8 @@ define function main(): {
    second()
 }
 </code></pre>
-<pre><code class="language-text">scope_mod loads
-the global hello
+<pre><code class="language-text">the global hello
+scope_mod loads
 hi from scope_mod
 7
 the global hello
@@ -490,7 +490,7 @@ define class Box: {
    #protected:
 }
 </code></pre>
-<p>A function or lambda defined inside a scope does not see the scope’s locals, imported or not (Chapter 8 explains why: y– has no closures). If it needs the imported name, it imports it itself or receives it as an argument.</p>
+<p>A function or lambda defined inside a scope does not see the scope’s locals, imported or not (Chapter 8 explains why: y– has no implicit closures, only explicit capture lists). If it needs the imported name, it imports it itself or receives it as an argument.</p>
 <p>An import statement can also fail while the program runs, and you can catch the failure like any error. The failing import below is inside a <code>try</code> block:</p>
 <pre><code class="language-ymm">define function main(): {
    try: {

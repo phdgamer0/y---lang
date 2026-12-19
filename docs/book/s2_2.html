@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -228,7 +228,7 @@ error: could not compile top_stmt.ymm (1 error)
 <pre><code class="language-text">no params
 </code></pre>
 <p>A <code>main</code> that declares a parameter receives the command-line words as <strong>one list</strong>. The list holds only the words you typed after the script’s path; the script’s own name is not in it. With no extra words the list is empty:</p>
-<pre><code class="language-ymm">define function main(args): {
+<pre><code class="language-ymm">define function main(const args): {
    println(length(args), args)
 }
 </code></pre>
@@ -249,28 +249,28 @@ error: could not compile top_stmt.ymm (1 error)
 </code></pre>
 <p>The first element is the script’s path exactly as you typed it. Choose <code>main(args)</code> when you only care about the words, which is the usual case, and <code>main(*args)</code> when the program needs to know its own name, for example to print a usage line.</p>
 <p>Because <code>main(args)</code> receives a single list, giving <code>main</code> several named parameters does not spread the words over them. The runner passes one value, so the second parameter is missing:</p>
-<pre><code class="language-ymm">define function main(prog, a, b): {
+<pre><code class="language-ymm">define function main(const prog, const a, const b): {
    println(prog, a, b)
 }
 </code></pre>
 <pre><code class="language-text">error[E0020 MissingArgumentError]: Missing required argument 'a'
  --&gt; args3.ymm:1:1
   |
-1 | define function main(prog, a, b): {
+1 | define function main(const prog, const a, const b): {
   | ^^^^^^
   = note: MissingArgumentError (code -3040100): a required argument was not passed
 
 Program crashed: error code -3040100, process exit status 1
 </code></pre>
 <p>The parameter of <code>main</code> may carry a type. The list is what <code>main</code> receives, so <code>main(args: list)</code> works and <code>main(args: int)</code> does not; the check is the ordinary parameter check, and it fails before the first line of <code>main</code> runs:</p>
-<pre><code class="language-ymm">define function main(a: int): {
+<pre><code class="language-ymm">define function main(const a: int): {
    println(a)
 }
 </code></pre>
 <pre><code class="language-text">error[E0017 TypeError]: Type mismatch for 'a': expected int(), got list()
  --&gt; typedmain.ymm:1:1
   |
-1 | define function main(a: int): {
+1 | define function main(const a: int): {
   | ^^^^^^
   = note: TypeError (code -3030000): a value has the wrong type for the operation
 
@@ -279,7 +279,7 @@ Program crashed: error code -3030000, process exit status 1
 <p>If you want named values, take the list and pick them out inside <code>main</code>: <code>let a = args[0]</code>.</p>
 <p>A script may start with a <code>#!</code> line, so that it can be run directly on a Unix system. The runner ignores that first line:</p>
 <pre><code class="language-ymm">#!/usr/bin/env ymm
-define function main(args): {
+define function main(const args): {
    println("hello", args)
 }
 </code></pre>
@@ -287,7 +287,7 @@ define function main(args): {
 <pre><code class="language-text">hello ["a", "b"]
 </code></pre>
 <p>The program must have <strong>exactly one</strong> <code>main</code>. If it has none, <code>ymm</code> still runs the top-level declarations, and then it has nothing to call. It warns about that before it starts:</p>
-<pre><code class="language-ymm">let x = 5
+<pre><code class="language-ymm">let const x = 5
 define function f(): {
    println(x)
 }
@@ -295,7 +295,7 @@ define function f(): {
 <pre><code class="language-text">warning[W0012 missing-main]: this program has no main() function
  --&gt; nomain.ymm:1:1
   |
-1 | let x = 5
+1 | let const x = 5
   | ^^^
   = help: the program runs `define function main(): { ... }`; without it only the top-level declarations are executed
 
@@ -322,9 +322,9 @@ error: could not compile twomain.ymm (1 error)
 <p>The linter (stage three, section 2.3.3) found the duplicate in the text, and this lint is an error: the program does not start, and nothing from either <code>main</code> ran. The <code>help</code> line names the line of the earlier definition. The header carries only the name of the lint, <code>duplicate-definition</code>, with no code: compile-time errors that the linter raises are named like the errors of your own classes. A duplicate is decided from the text alone, before any code runs; the same holds for any function that is defined twice with the same parameters.</p>
 <h3 id="224-global-variables-and-their-initial-values"><a class="header" href="#224-global-variables-and-their-initial-values">2.2.4 Global variables and their initial values</a></h3>
 <p>Global variables are declarations, so they are allowed at the top level. They are not constants of the language, though: their initial value is an expression, and that expression is computed when the program starts, before <code>main</code>, in the order the declarations appear in the file.</p>
-<pre><code class="language-ymm">let greeting = "hi"
+<pre><code class="language-ymm">let const greeting = "hi"
 let const LIMIT = 3
-let items = [1, 2, 3]
+let const items = [1, 2, 3]
 
 define function main(): {
    println(greeting, LIMIT, items)
@@ -337,7 +337,7 @@ define function main(): {
    println("building table")
    return [1, 2]
 }
-let table = make_table()
+let const table = make_table()
 
 define function main(): {
    println("main starts", table)
@@ -350,7 +350,7 @@ main starts [1, 2]
 <p>Now reverse the order, putting the <code>let</code> before the function:</p>
 <pre><code class="language-ymm">let a = 10
 let b = a * 2
-let table = make_table()
+let const table = make_table()
 
 define function make_table(): {
    println("building table")
@@ -362,18 +362,18 @@ define function main(): {
 }
 </code></pre>
 <pre><code class="language-text">warning[W0007 use-before-definition]: 'make_table' is called before it is defined
- --&gt; order.ymm:3:13
+ --&gt; order.ymm:3:19
   |
-3 | let table = make_table()
-  |             ^^^^^^^^^^
+3 | let const table = make_table()
+  |                   ^^^^^^^^^^
   = help: functions are not hoisted: move `define function make_table` (line 5) above this line
 
 warning: order.ymm (1 warning)
 error[E0013 NameError]: Undefined variable 'make_table'
- --&gt; order.ymm:3:13
+ --&gt; order.ymm:3:19
   |
-3 | let table = make_table()
-  |             ^^^^^^^^^^
+3 | let const table = make_table()
+  |                   ^^^^^^^^^^
   = note: NameError (code -3010000): a name is not defined
   = help: declare it first: let make_table = ...
 
@@ -382,26 +382,26 @@ Program crashed: error code -3010000, process exit status 1
 <p>This is an important observation, and it differs from C, where a prototype lets you call a function declared later. Some languages <strong>hoist</strong> declarations: before running anything they move every function definition to the top of its scope, so that a function can be used above the place where it is written. JavaScript does this for <code>function</code> declarations. y– does not. A top-level <code>define function</code> is carried out in order, as the file’s declarations are processed: a function exists once its declaration has been reached. Inside a function body you may call functions that are defined further down the file, because by the time the body runs, every declaration has been processed. But a global initialiser runs while the file is still being processed, so it can see only what came before it.</p>
 <p>You get two reports about the same mistake, and they say the same thing at two different moments. The linter’s <code>use-before-definition</code> warning arrives first, before the program starts, and it names the line where the function is defined and the fix. Its help text says “functions are not hoisted”, which is the sentence to remember. The <code>NameError</code> then arrives when the machine reaches the line. The lint fires for a call to a function that is defined further down, written directly in a global initialiser. It is a prediction like every lint: it cannot see a call hidden behind another function.</p>
 <p>The same rule applies to global variables. A global’s initialiser can read only the globals declared above it, and there is no lint for this case, only the error when the program starts:</p>
-<pre><code class="language-ymm">let a = b + 1
-let b = 2
+<pre><code class="language-ymm">let const a = b + 1
+let const b = 2
 
 define function main(): {
    println(a, b)
 }
 </code></pre>
 <pre><code class="language-text">error[E0013 NameError]: Undefined variable 'b'
- --&gt; global_order.ymm:1:9
+ --&gt; global_order.ymm:1:15
   |
-1 | let a = b + 1
-  |         ^
+1 | let const a = b + 1
+  |               ^
   = note: NameError (code -3010000): a name is not defined
   = help: declare it first: let b = ...
 
 Program crashed: error code -3010000, process exit status 1
 </code></pre>
 <p>A function <strong>value</strong> is no different from a call. <code>let handler = later</code> copies the function that <code>later</code> names, and <code>later</code> does not exist yet when that line runs:</p>
-<pre><code class="language-ymm">let total = 0
-let handler = later
+<pre><code class="language-ymm">let const total = 0
+let const handler = later
 
 define function later(): {
    return "later"
@@ -412,10 +412,10 @@ define function main(): {
 }
 </code></pre>
 <pre><code class="language-text">error[E0013 NameError]: Undefined variable 'later'
- --&gt; global_fnval.ymm:2:15
+ --&gt; global_fnval.ymm:2:21
   |
-2 | let handler = later
-  |               ^^^^^
+2 | let const handler = later
+  |                     ^^^^^
   = note: NameError (code -3010000): a name is not defined
   = help: declare it first: let later = ...
 
@@ -426,9 +426,9 @@ Program crashed: error code -3010000, process exit status 1
    println(count_up(3))
 }
 
-let step = 2
+let const step = 2
 
-define function count_up(n): {
+define function count_up(const n): {
    return n + step
 }
 </code></pre>
@@ -439,7 +439,7 @@ define function count_up(n): {
 <pre><code class="language-ymm">define function zero(): {
    return 0
 }
-let a = 10
+let const a = 10
 let b = a / zero()
 
 define function main(): {
@@ -456,7 +456,7 @@ define function main(): {
 Program crashed: error code -3400100, process exit status 1
 </code></pre>
 <p><code>main</code> never ran. The process exit status is 1; the number <code>-3400100</code> is the y– error code, and Chapter 11 lists them all. (The initialiser divides by a call, <code>zero()</code>, because the linter also reads the text: a division by a literal zero gets a warning of its own, as the next program shows.)</p>
-<pre><code class="language-ymm">let a = 10
+<pre><code class="language-ymm">let const a = 10
 let b = a / 0
 
 define function main(): {
@@ -510,7 +510,7 @@ define function main(): {
    bump()
    bump()
    println(counter)
-   let counter = 100
+   let const counter = 100
    bump()
    println(counter)
 }
@@ -556,7 +556,7 @@ define function main(): {
 <p>You can also import single names. The imported function still runs against its home module’s globals:</p>
 <pre><code class="language-ymm">import bump, twice from "counter.ymm"
 
-let count = 100
+let const count = 100
 
 define function main(): {
    println(bump(), twice())

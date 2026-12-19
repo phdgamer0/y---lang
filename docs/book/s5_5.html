@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -229,9 +229,9 @@ Mira (copy) [-30]
 }
 
 define function main(): {
-   let b = Box(1)
+   let const b = Box(1)
    try: {
-      let c = $b
+      let const c = $b
       println(c.n)
    } catch TypeError as e do: {
       println(e.message)
@@ -261,7 +261,7 @@ define function main(): {
    b.items.append(1)
    println(a.items, b.items)
 
-   let l = [a]
+   let const l = [a]
    let l2 = $l
    l2[0].items.append(3)
    println(a.items, l2[0].items)
@@ -293,11 +293,11 @@ define class Holder: {
 }
 
 define function main(): {
-   let h = Holder(Acc(1))
-   let h2 = $h
+   let const h = Holder(Acc(1))
+   let const h2 = $h
    println(h.a.n, h2.a.n)
-   let tail = [Acc(2), Acc(3)]
-   let copy = $tail
+   let const tail = [Acc(2), Acc(3)]
+   let const copy = $tail
    println(copy[0].n, copy[1].n)
 }
 </code></pre>
@@ -323,7 +323,7 @@ define function make(): { return Pt(7) }
 define function main(): {
    println("make")
    let a = Pt(1)
-   let m = make()
+   let const m = make()
    println("alias")
    let b = a
    b.x = 2
@@ -332,7 +332,7 @@ define function main(): {
    b = a
    println("list")
    let l = [a]
-   let n = l
+   let const n = l
    println(length(n), m.x)
 }
 </code></pre>
@@ -352,7 +352,7 @@ list
 <li>Plain reassignment <code>b = a</code> calls it too.</li>
 <li>Neither building a list of points (<code>[a]</code>) nor copying that list (<code>let n = l</code>) calls the hook. A shallow copy of a list does not visit its elements.</li>
 </ol>
-<p>Passing an object to a function does not call it either; the parameter receives the same object. So an object passed without a mark is <strong>shared with the callee</strong>, whatever the class says in <code>__copy__</code>:</p>
+<p>Passing an object to a function calls it too: a plain parameter is a binding like <code>let</code>, so the callee works on the copy (a brand-new object passed as an argument is moved in, with no copy). So an object passed without a mark is <strong>copied for the callee</strong> when the class has <code>__copy__</code>, and shared when it has not:</p>
 <pre><code class="language-ymm">define class Pt: {
    #public:
       define function __construct__(x): { let self.x = x }
@@ -369,9 +369,9 @@ define function main(): {
    println(a.x)
 }
 </code></pre>
-<pre><code class="language-text">0
+<pre><code class="language-text">5
 </code></pre>
-<p>If you want the callee to get its own copy, mark the parameter with <code>$</code> (the callee then gets a deep copy of the object), or copy inside the function.</p>
+<p>If you want the callee to get a deep copy, mark the parameter with <code>$</code> (the callee then gets a copy made by <code>__clone__</code> or the ordinary deep copy). Mark it <code>@</code> to hand it the object itself: <code>__ref__</code> runs instead of <code>__copy__</code>.</p>
 <h3 id="553-__ref__-taking-a-reference-to-an-object"><a class="header" href="#553-__ref__-taking-a-reference-to-an-object">5.5.3 <code>__ref__</code>: taking a reference to an object</a></h3>
 <p><code>__ref__</code> is called whenever you take a reference to an instance with <code>@</code>. Its return value is what the reference then refers to. A class can use it to log, count, or hand out a different object.</p>
 <pre><code class="language-ymm">define class Pt: {

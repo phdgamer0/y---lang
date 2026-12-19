@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -223,7 +223,7 @@ define function main(): {
 
 define function main(): {
    let grid = [[1], [2]]
-   let result = scribble(grid)
+   let const result = scribble(grid)
    println(grid)
    println(result)
 }
@@ -343,6 +343,25 @@ append, $ parameter, @ argument:         [1]
 </div>
 <p>Two points follow. First, the <code>@</code> in the definition decides: a function declared <code>inc(@x)</code> changes the variable of every caller, for numbers and for containers alike, and the caller cannot forget to ask for it. Writing <code>@</code> at the call as well is still good style, because it shows the reader of the call that the variable may change. Second, <code>$</code> is a promise that the caller’s data is safe: nothing in the call can turn it into a reference. A plain parameter is the only flavour that the call itself can switch to a reference by writing <code>@</code>; that is a useful way to let one call, but not another, give write access.</p>
 <p>The rule holds for functions called by name, as all of the examples here do. A parameter declared with <code>@</code> also keeps its type check: a typed reference parameter such as <code>@x: int()</code> raises a <code>TypeError</code> when the variable it would bind holds another type (Section 8.5.6).</p>
+<p>An <code>@</code> at the call passes the reference whether or not the parameter is typed. A typed plain parameter used to take a copy when the call wrote <code>@</code>; it no longer does:</p>
+<pre><code class="language-ymm">define function ap(x: list[int]) -&gt; None: { x.append(0) }
+define function ap2(x) -&gt; None: { x.append(0) }
+define function main(): {
+   let l: list[int] = [1]
+   ap(@l)
+   println(l)
+   ap2(@l)
+   println(l)
+   ap(l)
+   println(l)
+}
+</code></pre>
+<p>Output:</p>
+<pre><code>[1, 0]
+[1, 0, 0]
+[1, 0, 0]
+</code></pre>
+<p>The first call changes <code>l</code>, as the second always did; the third, without <code>@</code>, is a copy again and leaves <code>l</code> alone. The same holds in strict files, natively compiled ones included (<code>ap(@l)</code> for a typed list, dict, set or object parameter).</p>
 <h3 id="844-what-may-be-passed-by-reference"><a class="header" href="#844-what-may-be-passed-by-reference">8.4.4 What may be passed by reference</a></h3>
 <p>The argument after <code>@</code> must be something that has a place to live: a variable, or an element of a list.</p>
 <pre><code class="language-ymm">define function reset(@x): {
@@ -412,7 +431,7 @@ define function main(): {
 <p>Mark a parameter <code>const</code> and the function may read it but not change it. A <code>const</code> parameter protects both against assignment and, for containers, against mutating methods:</p>
 <pre><code class="language-ymm">define function total(const xs): {
    let s = 0
-   for x in xs do: { s += x }
+   for const x in xs do: { s += x }
    return s
 }
 
@@ -458,12 +477,12 @@ define function main(): {
    let v = 1
    bump(v)
    println("by name, plain argument:", v)
-   let b = bump
+   let const b = bump
    b(v)
    println("through a variable, plain argument:", v)
    b(@v)
    println("through a variable, @ argument:", v)
-   let step = define lambda function(@x): { x += 1 }
+   let const step = define lambda function(@x): { x += 1 }
    step(v)
    println("lambda, plain argument:", v)
    step(@v)

@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -256,7 +256,7 @@ falsy
 }
 define function main(): {
    let s = Span(2, 6)
-   for i in range(s) do: { println(i) }
+   for const i in range(s) do: { println(i) }
    println(list(s))
 }
 </code></pre>
@@ -277,7 +277,7 @@ define class W: {
    #protected:
 }
 define function main(): {
-   let v = vector(W(3))
+   let const v = vector(W(3))
    println(v, typeof(v))
    println(v + &lt;1, 1&gt;)
 }
@@ -330,7 +330,7 @@ __to_int__ must return an int, not string
    #protected:
 }
 define function main(): {
-   let b = Bad()
+   let const b = Bad()
    try: { println(int(b)) } catch TypeError as e do: { println(e.message) }
    try: { println(float(b)) } catch TypeError as e do: { println(e.message) }
    try: { println(length(b)) } catch TypeError as e do: { println(e.message) }

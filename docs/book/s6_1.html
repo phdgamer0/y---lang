@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -177,12 +177,12 @@
 <h3 id="611-literals"><a class="header" href="#611-literals">6.1.1 Literals</a></h3>
 <p>Each collection type has its own literal syntax. The program below creates one of each and prints them with <code>println</code>. <code>println(...)</code> writes its arguments separated by single spaces and then ends the line. Its sibling <code>print(...)</code> writes the same text but stays on the line, so the next output continues where it stopped. Use <code>println</code> when each result deserves its own line, and <code>print</code> for prompts, progress marks and lines you build piece by piece. The <code>&lt;...&gt;</code> vector literal needs no import. Only the <code>vector(...)</code> constructor comes from the <code>Vector</code> module (section 6.6; Chapter 13, Modules and the Standard Library, covers modules in general).</p>
 <pre><code class="language-ymm">define function main(): {
-   let l = [3, 1, 2]
-   let t = (1, 2)
-   let s = {1, 2}
-   let d = {"a": 1}
-   let v = &lt;1, 2, 3&gt;
-   let r = 0...5
+   let const l = [3, 1, 2]
+   let const t = (1, 2)
+   let const s = {1, 2}
+   let const d = {"a": 1}
+   let const v = &lt;1, 2, 3&gt;
+   let const r = 0...5
    println(l, t, s, d, v, r)
    println(typeof(l), typeof(t), typeof(s), typeof(d), typeof(v), typeof(r), typeof("x"))
 }
@@ -227,8 +227,8 @@ list tuple set dictionary vector range string
    println([], (), {,}, {})
    println(typeof([]), typeof(()), typeof({,}), typeof({}))
    println(length([]), length(()), length({,}), length({}))
-   let one = (5,)
-   let not_a_tuple = (5)
+   let const one = (5,)
+   let const not_a_tuple = (5)
    println(one, typeof(one))
    println(not_a_tuple, typeof(not_a_tuple))
 }
@@ -241,7 +241,7 @@ list tuple set dictionary
 </code></pre>
 <p>The empty dictionary prints as <code>{:}</code>, the empty set as <code>{,}</code> and the empty tuple as <code>()</code>. That is a useful reminder of which is which. The empty tuple can be written <code>()</code> or <code>(,)</code>; both mean the same value, and it prints as <code>()</code>.</p>
 <pre><code class="language-ymm">define function main(): {
-   let e = ()
+   let const e = ()
    println(e, typeof(e), length(e), e === (,))
 }
 </code></pre>
@@ -259,15 +259,15 @@ list tuple set dictionary
 }
 </code></pre>
 <pre><code class="language-text">[] () {,} {:}
-[1, 2, 3] (1, 2) {2, 1}
+[1, 2, 3] (1, 2) {1, 2}
 [3] [4, 5] [1, 2, 3]
-{2, 1} {3} {3, 2, 1}
+{1, 2} {3} {1, 2, 3}
 (1, 2) (3,) (1, 2, 3)
-{"o", "l", "e", "h"}
+{"h", "e", "l", "o"}
 </code></pre>
 <p>Three details deserve attention.</p>
 <p>First, <code>set([1, 1, 2])</code> removes the duplicate, which is the quickest way to deduplicate a list. (A list also has <code>unique()</code>, in section 6.2.)</p>
-<p>Second, <code>set("hello")</code> splits a string into one-character strings and drops the repeated <code>l</code>. The order of the printed set is up to the implementation.</p>
+<p>Second, <code>set("hello")</code> splits a string into one-character strings and drops the repeated <code>l</code>. The set prints its elements in the order they were first added.</p>
 <p>Third, <code>list(...)</code> with one argument converts that argument to a list. A list gives a copy of itself, a string gives a list of its characters, a dictionary gives a list of its keys, and any other single value is wrapped in a one-element list:</p>
 <pre><code class="language-ymm">define function main(): {
    println(list([1, 2]))
@@ -286,17 +286,17 @@ list tuple set dictionary
 <p>So <code>list(a)</code> is a quick way to copy the outer list of <code>a</code>, and <code>list("abc")</code> is the list of characters of the string (the string method <code>chars()</code>, section 6.8, gives the same result). The copy is shallow: inner lists are shared. A constant list copies the same way: <code>list(c)</code> of a <code>let const c = [1, 2]</code> is an independent, changeable list. For an independent copy use <code>$</code> (Chapter 5). Slicing with <code>l[:]</code> also copies. With two or more arguments, <code>list</code> collects the arguments themselves, so <code>list([1], [2])</code> is <code>[[1], [2]]</code>.</p>
 <p>Dictionaries are built with <code>dict(pair(keys, values))</code>. <code>pair</code> takes two containers and zips them: the first is the keys, the second the values. Duplicate keys are dropped (the first occurrence wins), and the result is as long as the shorter of the two.</p>
 <pre><code class="language-ymm">define function main(): {
-   let d = dict(pair(["x", "y"], [1, 2]))
+   let const d = dict(pair(["x", "y"], [1, 2]))
    println(d)
    println(dict(pair(1...3, [10, 20, 30])))
    println(dict(pair([1, 1, 2], [5, 6, 7])))
    println(dict(pair(["a", "b", "c"], [1, 2])))
 }
 </code></pre>
-<pre><code class="language-text">{"y" : 2, "x" : 1}
-{3 : 30, 2 : 20, 1 : 10}
-{2 : 6, 1 : 5}
-{"b" : 2, "a" : 1}
+<pre><code class="language-text">{"x" : 1, "y" : 2}
+{1 : 10, 2 : 20, 3 : 30}
+{1 : 5, 2 : 6}
+{"a" : 1, "b" : 2}
 </code></pre>
 <p><code>pair</code> produces an ordinary value of its own type: <code>typeof</code> reports <code>pair</code> and <code>length</code> counts the entries. Its printed form is <code>&lt;Paired Object at ...&gt;</code> followed by a memory address, so you rarely print it; only <code>dict</code> knows how to consume it. Most programs write a dictionary literal instead.</p>
 <h3 id="614-equality-and-membership"><a class="header" href="#614-equality-and-membership">6.1.4 Equality and membership</a></h3>
@@ -356,7 +356,7 @@ false false true
 <tr><td>set</td><td><code>x</code> is a member</td></tr>
 <tr><td>dict</td><td><code>x</code> is a key</td></tr>
 <tr><td>tuple</td><td>some element is strictly equal to <code>x</code></td></tr>
-<tr><td>vector</td><td>some element equals <code>x</code> numerically (<code>2.0 is in &lt;1, 2&gt;</code> is true)</td></tr>
+<tr><td>vector</td><td>some element is strictly equal to <code>x</code> (<code>2.0 is in &lt;1, 2&gt;</code> is false: the elements are ints)</td></tr>
 <tr><td>range</td><td><code>x</code> is a number in the range, on a step</td></tr>
 </tbody>
 </table>
@@ -366,7 +366,7 @@ false false true
    println("an" is in "banana", "xx" is in "banana")
    println(1 is in {1, 2}, 3 is in {1, 2})
    println("z" is in {"z": 26}, 26 is in {"z": 26})
-   let r = 0...10..2
+   let const r = 0...10..2
    println(4 is in r, 5 is in r, 12 is in r)
    println(3 is not in [1, 2])
 }
@@ -378,9 +378,9 @@ true false
 true false false
 true
 </code></pre>
-<p><code>is in</code> also works on tuples and vectors. For a tuple, as for a list and a set, it is strict like <code>===</code>: <code>2.0 is in (1, 2)</code> is false because <code>2.0</code> is a float and the elements are ints. A vector holds numbers and compares them by value, so <code>2.0 is in &lt;1, 2&gt;</code> is true. Dictionary membership tests keys only. To test for a value, use <code>d.values()</code> and search that list. A range written inline after <code>is in</code> needs parentheses: <code>3 is in (1...5)</code>, because <code>..</code> and <code>...</code> bind looser than <code>is in</code> (section 6.7).</p>
+<p><code>is in</code> also works on tuples and vectors. For a tuple, as for a list and a set, it is strict like <code>===</code>: <code>2.0 is in (1, 2)</code> is false because <code>2.0</code> is a float and the elements are ints. A vector holds numbers and compares them like <code>===</code> too, so <code>2.0 is in &lt;1, 2&gt;</code> is false (the elements are ints) and <code>2.0 is in &lt;1.0, 2.0&gt;</code> is true. <code>is in</code> never compares an int with a float. Dictionary membership tests keys only. To test for a value, use <code>d.values()</code> and search that list. A range written inline after <code>is in</code> needs parentheses: <code>3 is in (1...5)</code>, because <code>..</code> and <code>...</code> bind looser than <code>is in</code> (section 6.7).</p>
 <pre><code class="language-ymm">define function main(): {
-   let t = (1, 2, 3)
+   let const t = (1, 2, 3)
    println(2 is in t, 7 is in t, 7 is not in t)
    println(t.count(2) &gt; 0)
    println(t.index(2))

@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -177,7 +177,7 @@
 <p>Every control-flow statement asks a yes-or-no question. The question is an expression, called the condition. Before you write your first <code>if</code>, you need to know two facts about conditions in y–: which values count as true, and which comparison operator to use.</p>
 <h3 id="711-truthiness"><a class="header" href="#711-truthiness">7.1.1 Truthiness</a></h3>
 <p>A condition does not have to be a <code>bool</code>. Any value can be used as a condition, and y– converts it to true or false by asking whether the value is <em>truthy</em>. The program below asks that question of fourteen different values.</p>
-<pre><code class="language-ymm">define function check(v): {
+<pre><code class="language-ymm">define function check(const v): {
     if v: println(v, "is truthy") else: println(v, "is falsy")
 }
 define function main(): {
@@ -216,7 +216,7 @@ false is falsy
 <p>The program calls <code>println</code>, which writes its arguments separated by single spaces and then ends the line. Its sibling <code>print</code> writes the same text and stays on the line, so the next output continues right after it. Use <code>println</code> for ordinary output. Use <code>print</code> where staying on the line is the point: a prompt, a progress line, or a line that you build piece by piece in a loop.</p>
 <pre><code class="language-ymm">define function main(): {
     print("Counting: ")
-    for i in 1...5 do: print(f"{i} ")
+    for const i in 1...5 do: print(f"{i} ")
     println()
     println("done", 5)
     print("a", "b")
@@ -252,7 +252,7 @@ a bc
 <p>Chapter 3, Lexical Structure and Expressions, describes the comparison operators in full. One fact about them decides whether your control flow is correct, so it is repeated here with real output.</p>
 <p>The operator <code>==</code> does not compare two values. It converts both to <code>bool</code> through the truthiness rule above and compares the two booleans. The strict operator <code>===</code> compares type and value.</p>
 <pre><code class="language-ymm">define function main(): {
-    let w = "a"
+    let const w = "a"
     println(w == "b", w === "b")
     println("abc" == "xyz", "" == "a", "a" != "b")
     println("1" == 1, "a" == 1, None == 0)
@@ -270,7 +270,7 @@ true true
 <p>Read the first line: <code>"a" == "b"</code> is <code>true</code>, because both strings are non-empty and therefore both truthy. The second line shows the same thing for two longer strings. The empty string is falsy, so <code>"" == "a"</code> is <code>false</code>. The third line shows that <code>"1" == 1</code> is true (both truthy) and so is <code>None == 0</code> (both falsy). Two different lists are “equal” because both are truthy. The strict operator behaves the way you expect: <code>1 === 1.0</code> is <code>false</code> because an int is not a float.</p>
 <p>Here is what that does to a loop that looks for the letter <code>b</code>.</p>
 <pre><code class="language-ymm">define function main(): {
-    for w in ["a", "b", "c"] do: {
+    for const w in ["a", "b", "c"] do: {
         if w == "b": println("found b? looking at", w)
     }
 }
@@ -291,7 +291,7 @@ found b? looking at c
 </code></pre>
 <p>All three letters match. The linter spots the mistake before the program runs and shows the fix as a <code>~</code> line: the same condition with <code>===</code>. The fix is a single character.</p>
 <pre><code class="language-ymm">define function main(): {
-    for w in ["a", "b", "c"] do: {
+    for const w in ["a", "b", "c"] do: {
         if w === "b": println("found b, looking at", w)
     }
 }
@@ -305,7 +305,7 @@ found b? looking at c
 <p>The logical operators <code>and</code>, <code>or</code> and <code>not</code> combine conditions. Chapter 3 gives the full list, including <code>xor</code>, <code>nand</code>, <code>nor</code> and <code>nxor</code>. Two details matter for control flow.</p>
 <p>First, <code>and</code> and <code>or</code> stop as soon as the answer is known. In <code>a and b</code>, if <code>a</code> is falsy then <code>b</code> is not evaluated. This lets you guard an expression:</p>
 <pre><code class="language-ymm">define function main(): {
-    let items = []
+    let const items = []
     if length(items) &gt; 0 and items[0] &gt; 5: println("first item is big")
     else: println("nothing to look at")
 }
@@ -315,7 +315,7 @@ found b? looking at c
 <p>If <code>and</code> did not stop early, <code>items[0]</code> would fail on the empty list. It never runs.</p>
 <p>Second, <code>not</code> binds more tightly than the comparison operators. That means <code>not n === 5</code> is read as <code>(not n) === 5</code>, which is almost never what you want. Put the comparison in parentheses, or use <code>!==</code>.</p>
 <pre><code class="language-ymm">define function main(): {
-    let n = 4
+    let const n = 4
     println(not n === 5, not (n === 5), (not n) === 5, not n)
     if not (n === 5): println("not five")
     if n !== 5: println("also not five")

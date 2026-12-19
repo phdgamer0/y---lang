@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -222,7 +222,7 @@ define function main(): {
    println("p is", p)
    println(f"p = {p}")
    println("p: " + string(p))
-   let d = {"a": p}
+   let const d = {"a": p}
    println(d)
 }
 </code></pre>
@@ -244,7 +244,7 @@ p: (3, 4)
    #protected:
 }
 define function main(): {
-   let t = Temp(21)
+   let const t = Temp(21)
    println(string(t))
    println(t)
    println(f"now: {t}")
@@ -407,7 +407,7 @@ define class HasDisplayInspectToString: {
    #private:
    #protected:
 }
-define function row(label, o): {
+define function row(const label, o): {
    println(label, "|", o, "|", string(o), "|", f"{o}", "|", [o])
 }
 define function main(): {

@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -190,7 +190,7 @@ define function main(): {
    println(a + b, a - b, a * 2)
    println(a.dot(b), a.cross(b), a.dimension())
    println(vector(3, 4).magnitude(), vector(3, 4).unitVec())
-   println(vector(1, 2) == vector(1, 2))
+   println(vector(1, 2) === vector(1, 2))
    println(vector(1.5, 2.5))
 }
 </code></pre>
@@ -213,8 +213,8 @@ true
 <tr><td><code>dot(other)</code></td><td>the dot product</td></tr>
 <tr><td><code>cross(other)</code></td><td>the cross product (three dimensions)</td></tr>
 <tr><td><code>projectOnto(other)</code></td><td>the projection onto <code>other</code></td></tr>
-<tr><td><code>expand(n)</code></td><td>the vector with <code>n</code> zeros appended</td></tr>
-<tr><td><code>shrink(n)</code></td><td>the vector with the last <code>n</code> components removed</td></tr>
+<tr><td><code>expand(n)</code></td><td>appends <code>n</code> zeros to the vector itself (it changes in place) and returns it</td></tr>
+<tr><td><code>shrink(n)</code></td><td>removes the last <code>n</code> components from the vector itself and returns it</td></tr>
 </tbody>
 </table>
 </div>

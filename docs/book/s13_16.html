@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -244,7 +244,7 @@ Program crashed: error code -3020000, process exit status 1
 <tr><td><code>Time</code></td><td><code>Sleep</code>, <code>Now</code>, <code>Clock</code>, <code>Format</code>, <code>Local</code></td></tr>
 <tr><td><code>System</code></td><td><code>Exit</code>, <code>Args</code>, <code>ProcessId</code>, <code>Platform</code>, <code>Color</code>, <code>Beep</code>, <code>ReadKey</code></td></tr>
 <tr><td><code>Os</code></td><td><code>Make</code>, <code>Remove</code>, <code>Exists</code>, <code>ListNames</code>, <code>MkDir</code>, <code>RmDir</code>, <code>Cwd</code>, <code>Cd</code>, <code>Rename</code>, <code>Env</code>, <code>SetEnv</code>, <code>Copy</code>, <code>FileSize</code>, <code>IsDir</code>, <code>IsFile</code>, <code>Direct</code>, <code>Console</code>, <code>Exec</code></td></tr>
-<tr><td><code>FileStream</code></td><td><code>Open</code>, <code>SafeOpen</code></td></tr>
+<tr><td><code>FileStream</code></td><td><code>open</code>, <code>safe_open</code>, <code>Path</code>, <code>Permission</code>, <code>Mode</code>, <code>Direction</code>, <code>PathOption</code>, <code>Whence</code></td></tr>
 <tr><td><code>Regex</code></td><td><code>match</code>, <code>search</code>, <code>find_all</code>, <code>replace</code></td></tr>
 <tr><td><code>Vector</code></td><td><code>vector</code></td></tr>
 <tr><td><code>Events</code></td><td><code>key_down</code>, <code>key_up</code>, <code>key_press</code>, <code>mouse_move</code>, <code>mouse_down</code>, <code>mouse_up</code>, <code>mouse_click</code>, <code>mouse_click_every</code></td></tr>
@@ -263,10 +263,10 @@ Program crashed: error code -3020000, process exit status 1
 <li>Classes from files can be imported by name, through the dictionary (<code>shape.Box(3, 4)</code>) or with a star import.</li>
 <li>Compare strings with <code>===</code>.</li>
 <li>Every standard function checks its arguments and raises a specific error; catch <code>IOError</code> to handle every file-system failure of <code>Os</code> and <code>FileStream</code> at once.</li>
-<li><code>FileStream.Open</code> needs an existing file; <code>Write</code> appends, <code>Write(x, true)</code> replaces the content, <code>Close</code> flushes, and a second <code>Close</code> does nothing.</li>
+<li><code>FileStream.open</code> without flags needs an existing file; <code>write</code> writes at the current position (0 after <code>open</code>, the end with <code>Direction.APPEND</code>), <code>write(x, true)</code> replaces the content, <code>close</code> flushes, and a second <code>close</code> does nothing.</li>
 <li><code>RandChoice(1..6)</code> never returns 6.</li>
 <li>Floats print with every digit that distinguishes them, so <code>33.300000000000004</code> is a normal result; format with <code>{x:.1f}</code> for display.</li>
-<li><code>Os.Console</code> and <code>Os.Direct</code> return the exit status; <code>Time.Sleep</code> takes fractions of a millisecond; <code>input()</code> returns <code>""</code> for a blank line and <code>None</code> at the end of the input.</li>
+<li><code>Os.Console</code> and <code>Os.Direct</code> return the exit status; <code>Time.Sleep</code> takes fractions of a millisecond; <code>input()</code> returns <code>""</code> for a blank line and raises <code>EOFError</code> at the end of the input.</li>
 </ol>
 
                     </main>

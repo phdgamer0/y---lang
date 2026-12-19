@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -340,7 +340,7 @@ D
       let HIDDEN = 8
    #protected:
 }
-define function describe(mask): {
+define function describe(const mask): {
    let out = []
    for pair in Perm.items() do: {
       if (mask &amp;&amp; pair[1]) !== 0: { out.append(pair[0]) }
@@ -389,7 +389,7 @@ define function main(): {
 <pre><code class="language-text">painting GREEN
 painting RED
 not a Color: 7
-{1 : "green", 0 : "red"}
+{0 : "red", 1 : "green"}
 0 integer
 ["Color", "Enum"] ("Enum",)
 </code></pre>

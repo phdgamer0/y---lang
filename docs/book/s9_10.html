@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -205,7 +205,7 @@
       }
       define function value(): { return self.price * self.qty }
       define function label(): { return f"#{self.id} {self.name}" }
-      define function restock(n): {
+      define function restock(const n): {
          if n &lt;= 0: { throw ValueError, "restock amount must be positive" }
          self.qty += n
          return self
@@ -236,7 +236,7 @@ define class Inventory: {
          for it in self.items do: { t += it.value() }
          return t
       }
-      define function find(name): {
+      define function find(const name): {
          for it in self.items do: {
             if it.name === name: { return it }
          }
@@ -290,16 +290,16 @@ define class Cat: {
    #protected:
    #private:
 }
-define function make(kind): {
+define function make(const kind): {
    return kind()
 }
 define function main(): {
    let kinds = [Dog, Cat, Dog]
-   for k in kinds do: { println(k().speak()) }
+   for const k in kinds do: { println(k().speak()) }
    println(make(Cat).speak())
    let table = {"d": Dog, "c": Cat}
    println(table["c"]().speak())
-   let c = table["c"]
+   let const c = table["c"]
    println(c().speak())
 }
 </code></pre>
@@ -320,7 +320,7 @@ meow
 </thead>
 <tbody>
 <tr><td>assigning to a misspelt field is an error</td><td>it creates a new field (9.3.2)</td><td>create every field in the constructor; type or const the ones that matter</td></tr>
-<tr><td><code>a.shared = 50</code> changes a class field</td><td>it creates an instance field that hides the class field (9.3.5)</td><td>write <code>ClassName.shared</code> or <code>obj.shared</code></td></tr>
+<tr><td><code>a.shared = 50</code> creates an instance field</td><td>it writes the class field, for every object (9.3.5)</td><td>declare per-object data with <code>let self.name</code> in the constructor</td></tr>
 <tr><td><code>obj.count += 1</code> in an inherited method counts the whole hierarchy</td><td>each class gets its own counter (9.3.7)</td><td>write the class name: <code>Registry.count += 1</code></td></tr>
 <tr><td>a typed field accepts any number</td><td><code>int()</code> refuses <code>2.5</code>; only <code>float()</code> takes an int (9.3.4)</td><td>declare the type you mean</td></tr>
 <tr><td>calling an instance method on the class is reported as such</td><td><code>self</code> is <code>None</code> and the first field read fails (9.5.5)</td><td>call it on an object</td></tr>

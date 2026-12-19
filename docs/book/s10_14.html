@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -199,7 +199,7 @@
          let private self.pin = 1234
          let protected self.tag = "std"
       }
-      define function deposit(n): { self.balance = self.balance + n }
+      define function deposit(const n): { self.balance = self.balance + n }
       define function show(): { return self.owner }
    #private:
       let RATE = 3
@@ -209,11 +209,11 @@
 }
 define function main(): {
    let a = Account("ann", 10)
-   let f = a.__function_names__
+   let const f = a.__function_names__
    println("public:", f["public"])
    println("private:", f["private"])
    println("protected:", f["protected"])
-   let v = a.__variable_names__
+   let const v = a.__variable_names__
    println(v["public"]["instance"], v["public"]["class"])
    println(v["private"]["instance"], v["private"]["class"])
    println(v["protected"]["instance"], v["protected"]["class"])
@@ -244,10 +244,10 @@ protected: ["fee"]
    #protected:
 }
 define function dump(obj): {
-   let pairs = obj.__variable_pairs__["public"]["instance"]
+   let const pairs = obj.__variable_pairs__["public"]["instance"]
    let keys = pairs.keys()
    keys.sort()
-   for k in keys do: { println(" ", k, "=", pairs[k]) }
+   for const k in keys do: { println(" ", k, "=", pairs[k]) }
 }
 define function main(): {
    let p = P(1, "two")
@@ -282,7 +282,7 @@ define function main(): {
    let mine = $f["public"]
    mine.append("extra")
    println(mine, f["public"])
-   let live = it.__variable_pairs__["public"]["instance"]
+   let const live = it.__variable_pairs__["public"]["instance"]
    println(live["n"])
    it.n = 6
    println(live["n"])
@@ -313,13 +313,13 @@ pairs are const
 }
 define function main(): {
    let it = Item()
-   let live = it.__variable_pairs__
+   let const live = it.__variable_pairs__
    let snap = $it.__variable_pairs__
    it.n = 6
    it.tags.append("b")
    println(live["public"]["instance"]["n"], live["public"]["instance"]["tags"])
    println(snap["public"]["instance"]["n"], snap["public"]["instance"]["tags"])
-   let s2 = $live
+   let const s2 = $live
    it.n = 7
    println(s2["public"]["instance"]["n"], live["public"]["instance"]["n"])
    snap["public"]["instance"]["n"] = 1
@@ -366,7 +366,7 @@ define class Pt: {
    #protected:
 }
 define function main(): {
-   let b = B()
+   let const b = B()
    println(b.__class_name__, B.__class_name__)
    println(b.__super__, B.__super__)
    try: { println(A.__super__) } catch AttributeError as e do: { println(e.message) }
@@ -458,7 +458,7 @@ B.hi &gt; A.hi B.hi &gt; A.hi
 <p>The reflection properties are for classes and objects only. Reading <code>__class_name__</code> on any other kind of value is an error, not a placeholder:</p>
 <pre><code class="language-ymm">define function main(): {
    let probes = [1, 2.5, "s", None, [1], (1,), {1}, {"a": 1}, true]
-   for v in probes do: {
+   for const v in probes do: {
       try: { println(v.__class_name__) } catch Error as e do: { println(typeof(v), "-&gt;", e) }
    }
 }
@@ -528,7 +528,7 @@ define class D: inherits B, C: {
 }
 define function main(): {
    println(D.__mro__)
-   let d = D()
+   let const d = D()
    println(d.__mro__)
    println(d.__var_count__, d.__function_count__, d.__all_count__)
    println(d.__var_names__)
@@ -544,13 +544,13 @@ define function main(): {
 <pre><code class="language-text">["D", "B", "C", "A"]
 ["D", "B", "C", "A"]
 4 2 6
-{"X", "Y", "a", "z"}
-{"protected" : [], "private" : [], "public" : ["__construct__", "hello"]}
-{"hello", "__construct__", "X", "Y", "a", "z"}
-[3, 0, 2, 1]
-{"X" : 1, "Y" : 2, "a" : 0, "z" : 3}
-{1 : "X", 2 : "Y", 0 : "a", 3 : "z"}
-2 {"X", "Y"}
+{"a", "z", "Y", "X"}
+{"public" : ["__construct__", "hello"], "private" : [], "protected" : []}
+{"a", "z", "Y", "X", "__construct__", "hello"}
+[0, 3, 2, 1]
+{"a" : 0, "z" : 3, "Y" : 2, "X" : 1}
+{0 : "a", 3 : "z", 2 : "Y", 1 : "X"}
+2 {"Y", "X"}
 ("B", "C") ("B", "C")
 </code></pre>
 <p>This program also prints the older properties; they are explained in 10.14.5. Look at the first two lines. <code>D</code> inherits <code>B</code> and <code>C</code>, and both inherit <code>A</code>. The MRO is <code>D, B, C, A</code>: each class appears once, parents before grandparents and the order of the declared parents kept. Chapter 9 explains how it is computed.</p>
@@ -617,7 +617,7 @@ Program crashed: error code -3030000, process exit status 1
 </code></pre>
 <p><code>A</code> is listed before <code>B</code>, although <code>B</code> already inherits <code>A</code>, so no order can put every class after its own parents. List the more specific class first (<code>inherits B, A</code>), as the previous program does.</p>
 <h3 id="10145-the-older-properties"><a class="header" href="#10145-the-older-properties">10.14.5 The older properties</a></h3>
-<p>Before the four views existed, the language had a set of properties with the <code>__var_</code>, <code>__function_</code> and <code>__all_</code> prefixes. They still work, and the names are the ones that appear in the table of Section 10.1.4. They count and list <strong>public</strong> names only, and the collections they return are sets, lists and dicts, so their order is not the declaration order and not sorted:</p>
+<p>Before the four views existed, the language had a set of properties with the <code>__var_</code>, <code>__function_</code> and <code>__all_</code> prefixes. They still work, and the names are the ones that appear in the table of Section 10.1.4. They count and list <strong>public</strong> names only, and the collections they return are sets, lists and dicts. The set <code>__var_names__</code> and the dict <code>__var_pairs__</code> are made for fast lookup (<code>"x" is in p.__var_names__</code>, <code>p.__var_pairs__["x"]</code>), and <strong>their order is not promised</strong>: do not write a program that depends on it. When you need the fields in a known order, use the two ordered members, <code>__ordered_var_names__</code> (a list of strings) and <code>__ordered_var_pairs__</code> (a dict in that order). The four newer views sort their names alphabetically:</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -626,9 +626,11 @@ Program crashed: error code -3030000, process exit status 1
 <tbody>
 <tr><td><code>__mro__</code></td><td>list of class names, as shown above</td></tr>
 <tr><td><code>__var_count__</code></td><td>number of public variables</td></tr>
-<tr><td><code>__var_names__</code></td><td>a set of the public variable names</td></tr>
+<tr><td><code>__var_names__</code></td><td>a set of the public variable names (no promised order)</td></tr>
+<tr><td><code>__ordered_var_names__</code></td><td>a list of the public variable names in declaration order</td></tr>
 <tr><td><code>__var_values__</code></td><td>a list of the public variable values, one per variable</td></tr>
-<tr><td><code>__var_pairs__</code></td><td>a dict name to value, one entry per variable</td></tr>
+<tr><td><code>__var_pairs__</code></td><td>a dict name to value, one entry per variable (no promised order)</td></tr>
+<tr><td><code>__ordered_var_pairs__</code></td><td>the same dict, in the order of <code>__ordered_var_names__</code></td></tr>
 <tr><td><code>__var_reverse_pairs__</code></td><td>a dict value to name</td></tr>
 <tr><td><code>__function_count__</code></td><td>number of public methods</td></tr>
 <tr><td><code>__all_count__</code></td><td>variables plus functions</td></tr>
@@ -651,9 +653,10 @@ Program crashed: error code -3030000, process exit status 1
    #protected:
 }
 define function main(): {
-   let p = P()
+   let const p = P()
    println(p.__var_count__, p.__var_names__)
    println(p.__var_pairs__)
+   println(p.__ordered_var_names__)
    println(p.__var_values__)
    println(p.__variable_names__)
    println(p.__variable_pairs__["public"]["instance"])
@@ -661,18 +664,19 @@ define function main(): {
    println(p.__all_count__, p.__all_names__)
 }
 </code></pre>
-<pre><code class="language-text">4 {"KIND", "x", "y", "z"}
-{"KIND" : "point", "x" : 0, "y" : 0, "z" : 7}
-[7, 0, 0, "point"]
-{"protected" : {"class" : [], "instance" : []}, "private" : {"class" : [], "instance" : ["secret"]}, "public" : {"class" : ["KIND"], "instance" : ["x", "y", "z"]}}
+<pre><code class="language-text">4 {"x", "y", "z", "KIND"}
+{"x" : 0, "y" : 0, "z" : 7, "KIND" : "point"}
+["x", "y", "z", "KIND"]
+[0, 0, 7, "point"]
+{"public" : {"instance" : ["x", "y", "z"], "class" : ["KIND"]}, "private" : {"instance" : ["secret"], "class" : []}, "protected" : {"instance" : [], "class" : []}}
 {"x" : 0, "y" : 0, "z" : 7}
-2 {"protected" : [], "private" : ["hidden"], "public" : ["__construct__", "norm"]}
-6 {"__construct__", "KIND", "x", "y", "norm", "z"}
+2 {"public" : ["__construct__", "norm"], "private" : ["hidden"], "protected" : []}
+6 {"x", "y", "z", "KIND", "norm", "__construct__"}
 </code></pre>
 <p>Compare these results with the new views, for the same object:</p>
 <ul>
 <li><code>__var_count__</code> is 4 (<code>KIND</code>, <code>x</code>, <code>y</code>, <code>z</code>): the private field <code>secret</code> is not counted. The new <code>__variable_names__</code> lists <code>secret</code> under <code>private</code>.</li>
-<li><code>__var_pairs__</code> printed four pairs, and <code>x</code> and <code>y</code> are both there although both hold 0: the pairs and the values keep one entry per <strong>variable</strong>, whatever the values are. <code>__var_values__</code> printed <code>[7, 0, 0, "point"]</code>, with the 0 twice.</li>
+<li><code>__var_pairs__</code> printed four pairs, and <code>x</code> and <code>y</code> are both there although both hold 0: the pairs and the values keep one entry per <strong>variable</strong>, whatever the values are. <code>__var_values__</code> printed <code>[0, 0, 7, "point"]</code>, with the 0 twice.</li>
 <li><code>__function_count__</code> is 2: the public methods only. The newer <code>__function_names__</code> includes the private <code>hidden</code>.</li>
 </ul>
 <p><code>__var_reverse_pairs__</code> is the exception that cannot keep every variable, since it is a dict keyed by value and a key occurs once:</p>
@@ -687,7 +691,7 @@ define function main(): {
    #protected:
 }
 define function main(): {
-   let p = Pt()
+   let const p = Pt()
    println(p.__var_count__)
    println(p.__var_pairs__)
    println(length(p.__var_values__), p.__var_values__)
@@ -698,15 +702,47 @@ define function main(): {
 </code></pre>
 <pre><code class="language-text">3
 {"x" : 0, "y" : 0, "label" : "p"}
-3 ["p", 0, 0]
+3 [0, 0, "p"]
 {0 : "y", "p" : "label"}
 {"x" : 0, "y" : 0, "label" : p}
 set list dictionary
 </code></pre>
-<p>The three variables <code>x</code>, <code>y</code> and <code>label</code> give <code>__var_count__</code> 3, three pairs, and three values, but the reverse dict holds two entries: both <code>x</code> and <code>y</code> have the value 0, and only one of the names (<code>y</code>) is kept. Use <code>__variable_pairs__</code> when you need every name.</p>
+<p>The three variables <code>x</code>, <code>y</code> and <code>label</code> give <code>__var_count__</code> 3, three pairs, and three values, but the reverse dict holds two entries: both <code>x</code> and <code>y</code> have the value 0, and only one of the names (<code>y</code>, the last one in declaration order) is kept. Use <code>__variable_pairs__</code> when you need every name.</p>
 <p>The same program shows the types: <code>__var_names__</code> is a set, <code>__var_values__</code> a list and <code>__var_pairs__</code> a dict (<code>typeof</code> says <code>dictionary</code>).</p>
-<p>Use the older properties for quick counts (<code>__var_count__</code>, <code>__function_count__</code>) and <code>__mro__</code>. For anything that must be complete or ordered, use the four newer views.</p>
+<p>Use the older properties for quick counts (<code>__var_count__</code>, <code>__function_count__</code>) and <code>__mro__</code>. For anything that must be complete, use the four newer views; for the fields in declaration order, use <code>__ordered_var_names__</code> and <code>__ordered_var_pairs__</code>.</p>
 <p>Note that <code>__function_names__</code> is the name of a property that gives a dict by access, as in Section 10.14.1; the older <code>__var_names__</code> stays a set.</p>
+<p>The ordered members list the fields of the base classes first, then those of the class itself, each in the order the fields were created; a field added later (by a method, after the constructor) comes after the declared ones, and class (static) fields come after all instance fields. Here <code>B</code> creates <code>z</code> and <code>a</code>, and <code>D</code>, which inherits <code>B</code>, adds <code>m</code> and <code>b</code> later:</p>
+<pre><code class="language-ymm">define class B: {
+   #public:
+      define function __construct__(): {
+         let self.z = 1
+         let self.a = 2
+      }
+   #private:
+   #protected:
+}
+define class D: inherits B: {
+   #public:
+      define function grow(): {
+         let self.m = 3
+         let self.b = 4
+      }
+   #private:
+   #protected:
+}
+define function main(): {
+   let d = D()
+   d.grow()
+   println(d.__ordered_var_names__, d.__var_values__)
+   println(d.__ordered_var_pairs__)
+   println(d.__variable_names__["public"]["instance"])
+}
+</code></pre>
+<pre><code class="language-text">["z", "a", "m", "b"] [1, 2, 3, 4]
+{"z" : 1, "a" : 2, "m" : 3, "b" : 4}
+["a", "b", "m", "z"]
+</code></pre>
+<p>The last line is the sorted list of <code>__variable_names__</code>, for comparison.</p>
 <h3 id="10146-writing-generic-code"><a class="header" href="#10146-writing-generic-code">10.14.6 Writing generic code</a></h3>
 <p>With reflection you can write functions that work for any class. The next program has an <code>is_a</code> check built on <code>__mro__</code>, a <code>has_method</code> check built on <code>__function_names__</code>, a <code>to_dict</code> that copies the public fields, and a <code>describe</code> that prints a class summary:</p>
 <pre><code class="language-ymm">define class Animal: {
@@ -728,30 +764,30 @@ define class Dog: inherits Animal: {
    #private:
    #protected:
 }
-define function is_a(obj, class_name): {
+define function is_a(const obj, const class_name): {
    return class_name is in obj.__mro__
 }
-define function has_method(obj, name): {
-   let groups = obj.__function_names__
+define function has_method(obj, const name): {
+   let const groups = obj.__function_names__
    return name is in groups["public"]
 }
 define function to_dict(obj): {
    let out = {}
    let pairs = obj.__variable_pairs__["public"]["instance"]
-   for k in pairs.keys() do: { out[k] = pairs[k] }
+   for const k in pairs.keys() do: { out[k] = pairs[k] }
    return out
 }
 define function describe(cls): {
    println("class", cls.__mro__[0])
    println("  parents:", cls.__parents__)
-   let f = cls.__function_names__["public"]
+   let const f = cls.__function_names__["public"]
    println("  public methods:", f)
 }
 define function main(): {
    let d = Dog("Rex", ["sit", "roll"])
    println(is_a(d, "Animal"), is_a(d, "Dog"), is_a(d, "Cat"))
    println(has_method(d, "speak"), has_method(d, "fly"))
-   let snap = to_dict(d)
+   let const snap = to_dict(d)
    println(snap["name"], snap["tricks"], length(snap))
    describe(Dog)
    describe(Animal)
@@ -788,11 +824,11 @@ define function main(): {
    let d = Dog()
    println(d is Dog, d is Animal, d is Cat)
    println(d is not Cat, d is not Animal)
-   let a = Animal()
+   let const a = Animal()
    println(a is Dog, a is Animal)
    println(Dog is Animal, Dog is Dog)
    println(3 is Dog, None is Dog, [d] is Dog)
-   let e = d
+   let const e = d
    println(d is e, d is Dog())
    try: { throw ValueError, "x" } catch Error as err do: {
       println(err is ValueError, err is Error, err is KeyError)

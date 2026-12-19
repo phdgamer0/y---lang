@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -286,7 +286,7 @@ define class D: inherits B, C: {
    #private:
 }
 define function main(): {
-   let d = D()
+   let const d = D()
    println(d.a, d.b, d.c, d.d)
 }
 </code></pre>
@@ -302,7 +302,7 @@ A init
 <pre><code class="language-ymm">define class Logger: {
    #public:
       define function __construct__(prefix): { let self.prefix = prefix }
-      define function log(m): { println(self.prefix + m) }
+      define function log(const m): { println(self.prefix + m) }
    #protected:
    #private:
 }
@@ -372,6 +372,43 @@ define function main(): {
 x y
 </code></pre>
 <p>Both <code>P</code> and <code>Q</code> list <code>X</code> before <code>Y</code>, so <code>R</code> has a consistent order: itself, <code>P</code>, <code>Q</code>, then <code>X</code> and <code>Y</code>. Print <code>__mro__</code> while you design a hierarchy: if the class is created, the order it shows is exactly the order that <code>super()</code> and method lookup will use.</p>
+<p>A strict file (Chapter 4) accepts multiple inheritance. The checker linearises the parents exactly as the VM does (C3), looks fields and methods up along that order, and types <code>super()</code> as the next class in it. A program whose parents cannot be linearised is a compile error there instead of the run-time <code>TypeError</code>. The native backend builds them too (<code>ymm -t</code>, Chapter 14, section 14.4.7): the order is computed at run time and the output is the same as on the VM. A few combinations are still refused with a reason, among them a class in such a family that has a destructor, static fields or <code>__copy__</code>.</p>
+<pre><code class="language-ymm">#mode=strict
+define class A: {
+   #public:
+      let self.a: int = 1
+      define function who() -&gt; str: { return "A" }
+   #protected:
+   #private:
+}
+define class B: inherits A: {
+   #public:
+      define function who() -&gt; str: { return "B&gt;" + super().who() }
+   #protected:
+   #private:
+}
+define class C: inherits A: {
+   #public:
+      define function who() -&gt; str: { return "C&gt;" + super().who() }
+   #protected:
+   #private:
+}
+define class D: inherits B, C: {
+   #public:
+      define function who() -&gt; str: { return "D&gt;" + super().who() }
+   #protected:
+   #private:
+}
+define function main() -&gt; None: {
+   let d : D = D()
+   println(d.who())
+   println(D.__mro__)
+}
+</code></pre>
+<p>Output:</p>
+<pre><code>D&gt;B&gt;C&gt;A
+["D", "B", "C", "A"]
+</code></pre>
 <h3 id="996-choosing-between-single-and-multiple-inheritance"><a class="header" href="#996-choosing-between-single-and-multiple-inheritance">9.9.6 Choosing between single and multiple inheritance</a></h3>
 <ul>
 <li>Use single inheritance for “is a” relations: a <code>Dog</code> is an <code>Animal</code>.</li>

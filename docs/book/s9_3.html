@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -386,11 +386,11 @@ define class NoCtor: {
 }
 define function main(): {
    let a = Cart("ann")
-   let b = Cart("bob")
+   let const b = Cart("bob")
    a.add("x")
    println(a.items, a.count, a.owner)
    println(b.items, b.count, b.owner)
-   let n = NoCtor()
+   let const n = NoCtor()
    println(n.items)
 }
 </code></pre>
@@ -426,9 +426,9 @@ define class Kid2: inherits Base: {
    #private:
 }
 define function main(): {
-   let k = Kid()
+   let const k = Kid()
    println(k.made, k.base_tag, k.kid_tag)
-   let k2 = Kid2()
+   let const k2 = Kid2()
    println(k2.made, k2.base_tag, k2.kid2_tag)
 }
 </code></pre>
@@ -491,14 +491,14 @@ define function main(): {
    println(a.shared, b.shared, C.shared)
 }
 </code></pre>
-<pre><code class="language-text">50 1 1
-50 7 7
+<pre><code class="language-text">50 50 50
+7 7 7
 </code></pre>
-<p>Read this one carefully, because it surprises most people. <code>a.shared = 50</code> does not change the class field. It creates an <em>instance</em> field named <code>shared</code> on <code>a</code>, which hides the class field for <code>a</code> only. <code>b</code> and <code>C</code> still see <code>1</code>. Then <code>b.setShared(7)</code> assigns through <code>obj</code>, which is the class, so the class field becomes 7. <code>b.shared</code> and <code>C.shared</code> now say 7, but <code>a</code> still has its own <code>shared</code>, <code>50</code>, which hides the class field.</p>
+<p>Read this one carefully. <code>a.shared = 50</code> writes the <strong>class</strong> field, although it is written through an instance: there is one <code>shared</code>, so <code>a.shared</code>, <code>b.shared</code> and <code>C.shared</code> all say 50. No instance field is created. Then <code>b.setShared(7)</code> assigns through <code>obj</code>, which is the class, and all three say 7.</p>
 <p>The rules, in short:</p>
 <ul>
 <li>Reading <code>object.name</code> looks for an instance field first and then for a class field (in the class and then in its parents).</li>
-<li>Writing <code>object.name = value</code> always writes an instance field.</li>
+<li>Writing <code>object.name = value</code> writes the class field when <code>name</code> is a class field (of the object’s class or of a parent), and an instance field otherwise (a new name creates one). An instance field that was declared with <code>let self.name</code> in the constructor is an instance field and is written as such.</li>
 <li>Writing <code>obj.name = value</code> inside a method, or <code>ClassName.name = value</code> anywhere, writes the class field.</li>
 </ul>
 <p>Class fields are good for constants (the value of pi, a default timeout) and for counters and registries shared by all objects. They are a poor place for data that should differ per object.</p>
@@ -519,13 +519,13 @@ define class Bag: {
 }
 define function main(): {
    let a = Config()
-   let b = Config()
+   let const b = Config()
    a.mine.append(1)
    a.defaults.append("oops")
    println(a.mine, b.mine)
    println(b.defaults, Config.defaults)
    let x = Bag()
-   let y = Bag()
+   let const y = Bag()
    x.items.append(1)
    println(x.items, y.items)
 }
@@ -556,7 +556,7 @@ define class Special: inherits Registry: {
    #private:
 }
 define function main(): {
-   let a = Registry("a")
+   let const a = Registry("a")
    println(a.name)
    let s = Special("s")
    println(Registry.items, Special.items)
@@ -671,7 +671,7 @@ Program crashed: error code -3010000, process exit status 1
    #private:
 }
 define function main(): {
-   let a = A()
+   let const a = A()
    println(a.v)
    println(self.v)
 }

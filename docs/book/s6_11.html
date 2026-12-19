@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -202,8 +202,8 @@
 </code></pre>
 <pre><code class="language-text">[1, 4, 9, 16, 25]
 [2, 4, 6, 8, 10]
-{0, 2, 1}
-{4 : 16, 3 : 9, 2 : 4, 1 : 1}
+{1, 2, 0}
+{1 : 1, 2 : 4, 3 : 9, 4 : 16}
 (2, 4, 6)
 ["A", "B", "C"]
 [[1, 2, 3], [2, 4, 6], [3, 6, 9]]
@@ -216,7 +216,7 @@
    println([k for k in {"a": 1, "b": 2}])
 }
 </code></pre>
-<pre><code class="language-text">{0 : 9, 2 : 8, 1 : 7}
+<pre><code class="language-text">{1 : 7, 2 : 8, 0 : 9}
 ["a", "b"]
 </code></pre>
 <p>The keys 0, 1 and 2 each appeared three times, and each shows the last value written. The second line shows a dictionary as a source: it yields its keys.</p>
@@ -233,7 +233,7 @@
 <pre><code class="language-text">[11, 21, 12, 22]
 [2, 3, 6]
 [1, 2, 3]
-{22, 12, 21, 11}
+{11, 21, 12, 22}
 (11, 21, 12, 22)
 </code></pre>
 <p>The second <code>for</code> is the inner loop, so for each <code>x</code> all the <code>y</code> values are produced before the next <code>x</code>. The third line shows the most common use, flattening a list of lists: read it as “for each <code>row</code>, for each <code>x</code> in that row, produce <code>x</code>”. The set form drops duplicate results, and the tuple form builds a tuple.</p>
@@ -246,7 +246,7 @@
    println(pairs)
 }
 </code></pre>
-<pre><code class="language-text">{2 : 20, 1 : 20}
+<pre><code class="language-text">{1 : 20, 2 : 20}
 [[11, 21], [12, 22]]
 [11, 21, 12, 22]
 </code></pre>
@@ -271,7 +271,7 @@
 </code></pre>
 <pre><code class="language-text">["a1", "b2", "c3"]
 [4, 6]
-{3 : "c", 2 : "b", 1 : "a"}
+{1 : "a", 2 : "b", 3 : "c"}
 2 (1, 2, 3)
 ["ax", "ay", "bx", "by", "cx", "cy"]
 </code></pre>
@@ -279,9 +279,9 @@
 <h3 id="6112-making-a-grid"><a class="header" href="#6112-making-a-grid">6.11.2 Making a grid</a></h3>
 <p>A comprehension is the right way to build a table of independent rows, though <code>[[0] * 3] * 2</code> also makes independent rows in y– (section 6.2.4). The advantage of the comprehension is that the cell value can depend on the position.</p>
 <pre><code class="language-ymm">define function main(): {
-   let n = 4
+   let const n = 4
    let identity = [[1 if r === c else 0 for c in 0..n] for r in 0..n]
-   for row in identity do: { println(row) }
+   for const row in identity do: { println(row) }
 }
 </code></pre>
 <pre><code class="language-text">[1, 0, 0, 0]

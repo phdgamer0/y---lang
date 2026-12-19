@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -226,7 +226,7 @@ end of main
 <p>Follow the output. <code>make()</code> created <code>inner</code> and held it in a local, so the destructor ran when <code>make</code> returned, before <code>after make</code> printed. <code>_a = Res("b")</code> replaced the first object, which nothing else held, so <code>close a</code> came out on that very line, and <code>open b</code> came out before it because the new object is built first. Setting <code>_a = None</code> closed <code>b</code>. The last block shows that sharing matters. After <code>let _alias = b</code> two names hold <code>c</code>. Setting <code>b = None</code> removed one holder, and <code>close c</code> did not appear (the output says <code>one reference left</code>). Only <code>_alias = None</code> removed the last holder.</p>
 <p>The names that start with an underscore are there to keep the program free of the <code>unused-variable</code> lint (Chapter 12): the variables are written but never read.</p>
 <h3 id="1032-scope-end-and-its-order"><a class="header" href="#1032-scope-end-and-its-order">10.3.2 Scope end and its order</a></h3>
-<p>When a block ends, every variable declared in it goes out of scope. The objects that only those variables held are destructed, <strong>in the order in which the variables were declared</strong>, oldest first. That is the opposite of C++, which destroys locals in reverse order.</p>
+<p>When a block ends, every variable declared in it goes out of scope. The objects that only those variables held are destructed, <strong>in the reverse order in which the variables were declared</strong>, newest first, as in C++. An object moves with its owners: a variable, a list, a field of another object or the caller’s variable each keep it alive, and the destructor runs when the last owner is gone.</p>
 <pre><code class="language-ymm">define class Res: {
    #public:
       define function __construct__(name): { let self.name = name }
@@ -248,16 +248,16 @@ define function main(): {
       println("inside if")
    }
    println("after if")
-   for i in 0...2 do: {
+   for const i in 0...2 do: {
       let _t = Res("loop " + string(i))
    }
    println("after loop")
 }
 </code></pre>
 <pre><code class="language-text">work body done
-close first
-close second
 close third
+close second
+close first
 back in main
 inside if
 close in-if
@@ -267,7 +267,7 @@ close loop 1
 close loop 2
 after loop
 </code></pre>
-<p><code>work</code> declared <code>_first</code>, <code>_second</code> and <code>_third</code>, and they were closed in that order when <code>work</code> returned. The <code>if</code> block ended before <code>after if</code> printed, and each pass of the <code>for</code> loop destructed the object of that pass, because the variable lives for one iteration. The condition <code>length("x") === 1</code> is true; it is written that way only so that the linter does not report a constant condition.</p>
+<p><code>work</code> declared <code>_first</code>, <code>_second</code> and <code>_third</code>, and they were closed in the opposite order (<code>third</code>, <code>second</code>, <code>first</code>) when <code>work</code> returned. The <code>if</code> block ended before <code>after if</code> printed, and each pass of the <code>for</code> loop destructed the object of that pass, because the variable lives for one iteration. The condition <code>length("x") === 1</code> is true; it is written that way only so that the linter does not report a constant condition.</p>
 <p>A function does not have to end normally. When an error unwinds out of a function, the locals of the function are destructed on the way:</p>
 <pre><code class="language-ymm">define class Res: {
    #public:
@@ -301,12 +301,12 @@ close b
 cleared
 close t
 replaced
-close outer
 close t2
+close outer
 </code></pre>
 <p>The <code>risky</code> call threw, so <code>close risky</code> came out before the <code>catch</code> block ran. <code>_l.clear()</code> removed both elements at once, so <code>close a</code> and <code>close b</code> printed before <code>cleared</code>. And <code>_t = _u</code> replaced the object in <code>_t</code>, which nothing else held, so <code>close t</code> printed before <code>replaced</code>; the object <code>t2</code> is now held by both <code>_t</code> and <code>_u</code>, and it closes only at the end of the program, together with <code>outer</code>.</p>
 <h3 id="1033-delete"><a class="header" href="#1033-delete">10.3.3 <code>delete</code></a></h3>
-<p><code>delete x</code> runs the destructor of the object <strong>now</strong>, even if other references exist, and then every other reference to it reads <code>NoType</code> (Chapter 4). It is the way to end an object’s life explicitly. It works on a variable, a dict entry (<code>delete d[k]</code>) and a list element (<code>delete xs[i]</code>, which removes the element).</p>
+<p><code>delete x</code> runs the destructor of the object <strong>now</strong>, even if other references exist, and then every other plain name for it reads <code>NoType</code> and every reference to it is dead (Chapter 4). It is the way to end an object’s life explicitly. It works on a variable, a dict entry (<code>delete d[k]</code>) and a list element (<code>delete xs[i]</code>, which removes the element).</p>
 <pre><code class="language-ymm">define class Res: {
    #public:
       define function __construct__(name): { let self.name = name }
@@ -316,11 +316,12 @@ close t2
 }
 define function main(): {
    let a = Res("a")
-   let b = a
+   let const b = a
    let c = @a
    delete a
    println("after delete")
-   println(a, b, c)
+   println(a, b)
+   try: { println(c) } catch ReferenceError do: { println("c: ReferenceError") }
    let d = {"k": Res("in dict")}
    delete d["k"]
    println(d)
@@ -334,7 +335,8 @@ define function main(): {
 </code></pre>
 <pre><code class="language-text">close a
 after delete
-NoType NoType NoType
+NoType NoType
+c: ReferenceError
 close in dict
 {:}
 close e1
@@ -375,7 +377,7 @@ after churn
 </code></pre>
 <p><code>cycle unreachable, not freed yet</code> printed first, because setting the two variables to <code>None</code> leaves the objects holding each other. During the loop the collector found them and ran both destructors, and each destructor still saw its partner whole (<code>linked to b</code>, <code>linked to a</code>): inside a destructor, every field of the object, and every object reachable from it, is still intact. The exact moment is not under your control. If the program never allocates enough, the cycle is collected at the end of the program, which is the next case.</p>
 <h3 id="1035-the-end-of-the-program"><a class="header" href="#1035-the-end-of-the-program">10.3.5 The end of the program</a></h3>
-<p>When the program ends, every object that is still alive is destructed, <strong>oldest first</strong>, locals of <code>main</code> before globals:</p>
+<p>When the program ends, every object that is still alive is destructed, <strong>newest first</strong>, locals of <code>main</code> before globals:</p>
 <pre><code class="language-ymm">define class Res: {
    #public:
       define function __construct__(name): { let self.name = name }
@@ -393,14 +395,14 @@ define function main(): {
 }
 </code></pre>
 <pre><code class="language-text">end of main
-close x
-close y
 close item 0
 close item 1
-close global 1
+close y
+close x
 close global 2
+close global 1
 </code></pre>
-<p>After <code>end of main</code> the locals of <code>main</code> went first, in declaration order (<code>x</code>, <code>y</code>, then the two items of the list), and then the global variables, in the order they were created. A program that must not leave work half done can therefore rely on the destructor even if it returns early or ends without cleaning up. It cannot rely on the order between objects that depend on each other: if one object uses another in its destructor, hold the other in a field, so that it stays alive until the first one is gone.</p>
+<p>After <code>end of main</code> the locals of <code>main</code> went first, in reverse declaration order (the list with its two items, then <code>y</code>, then <code>x</code>; the items of a list are destructed front to back), and then the global variables, newest first (<code>global 2</code>, <code>global 1</code>). The objects that are still alive at the very end are ordered by creation, not by variable: an object that sits in the field of another one is destructed right after its holder. A program that must not leave work half done can therefore rely on the destructor even if it returns early or ends without cleaning up. It cannot rely on the order between objects that depend on each other: if one object uses another in its destructor, hold the other in a field, so that it stays alive until the first one is gone.</p>
 <h3 id="1036-errors-in-a-destructor"><a class="header" href="#1036-errors-in-a-destructor">10.3.6 Errors in a destructor</a></h3>
 <p>An error thrown inside <code>__destruct__</code> cannot propagate: the code that triggered the destructor may be a plain assignment far away from the object, and it has not asked for anything. The error is turned into a <strong>Warning</strong>. Unless a <code>catch Warning</code> clause is around, it is printed through the normal report, the program continues, and the destructor is not run again:</p>
 <pre><code class="language-ymm">define class Boom: {
@@ -510,7 +512,7 @@ done
 <h3 id="10310-common-mistakes"><a class="header" href="#10310-common-mistakes">10.3.10 Common mistakes</a></h3>
 <p><strong>Assuming the destructor runs on the line where you think the object was last used.</strong> It runs when the last holder lets go. A forgotten alias, a copy in a list or a field of another object keeps the object alive; the destructor then runs later, or at the end of the program.</p>
 <p><strong>Relying on a <code>try</code> to catch a destructor’s error.</strong> The error is a warning that is printed; the <code>try</code> never sees it (Section 10.3.6).</p>
-<p><strong>Expecting reverse order.</strong> Locals are destructed in declaration order, not in the reverse.</p>
+<p><strong>Expecting declaration order.</strong> Locals are destructed in the reverse of their declaration order, like C++. The objects in a list are destructed front to back when the list goes.</p>
 <h3 id="10311-exercises"><a class="header" href="#10311-exercises">10.3.11 Exercises</a></h3>
 <p>Exercise 10-8. Write a class <code>Handle</code> whose constructor prints “open” and whose <code>__destruct__</code> prints “close”. Create three handles in a list and <code>delete</code> them with a <code>for @h in</code> loop. What do the list elements become? Then do the same without <code>delete</code> and without the loop, by calling <code>clear()</code> on the list.</p>
 <p>Exercise 10-9. Make two objects hold each other, set both variables to <code>None</code>, and print a line afterwards. Does the destructor line come before or after it? Add a loop that allocates many lists and see how that changes the order.</p>

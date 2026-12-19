@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -185,7 +185,7 @@
    #protected:
 }
 define function main(): {
-   for w in Words("the quick brown fox") do: { println(w) }
+   for const w in Words("the quick brown fox") do: { println(w) }
    println([w for w in Words("a b c")])
 }
 </code></pre>
@@ -216,7 +216,7 @@ define function main(): {
 <pre><code class="language-ymm">define class CountIter: {
    #public:
       define function __construct__(n): { let self.n = n }
-      define function __advance__(step): {
+      define function __advance__(const step): {
          if step &gt;= self.n: { throw IteratorError, "done" }
          return self.n - step
       }
@@ -231,7 +231,7 @@ define class Countdown: {
    #protected:
 }
 define function main(): {
-   for x in Countdown(4) do: { println(x) }
+   for const x in Countdown(4) do: { println(x) }
    let total = 0
    for a, b in Countdown(3), [10, 20, 30] do: { total += a * b }
    println(total)
@@ -299,9 +299,9 @@ define function main(): {
 }
 define function main(): {
    let f = Fib(50)
-   for x in f do: { println(x) }
+   for const x in f do: { println(x) }
    println("again:")
-   for x in Fib(5) do: { println(x) }
+   for const x in Fib(5) do: { println(x) }
 }
 </code></pre>
 <pre><code class="language-text">0
@@ -335,7 +335,7 @@ again:
 define class CountIter: {
    #public:
       define function __construct__(n): { let self.n = n }
-      define function __advance__(step): {
+      define function __advance__(const step): {
          if step &gt;= self.n: { throw IteratorError, "done" }
          return self.n - step
       }
@@ -375,17 +375,17 @@ define function main(): {
 <pre><code class="language-text">[10, 20, 30]
 [4, 3, 2, 1]
 ["from to_list"]
-(3, 2, 1) {30, 20, 10}
+(3, 2, 1) {10, 20, 30}
 [&lt;OnlyAdvance instance&gt;]
 []
 </code></pre>
-<p>The first two lines are <code>list</code> over a class whose <code>__traverse__</code> returns a list and over a class whose <code>__traverse__</code> returns an iterator object. <code>Both</code> defines <code>__traverse__</code> (giving <code>[7, 8, 9]</code>) and <code>__to_list__</code> (giving one string), and <code>list</code> returned the string’s list. <code>tuple(Countdown(3))</code> and <code>set(Row())</code> walk their arguments in the same way: the iterator gave the tuple <code>(3, 2, 1)</code> and the list gave the set <code>{30, 20, 10}</code> (a set prints in hash order). A class with only <code>__advance__</code> (<code>OnlyAdvance</code>) is not iterable, so <code>list</code> gave a list that holds the object, and an empty iterator (<code>Countdown(0)</code>) gave <code>[]</code>.</p>
+<p>The first two lines are <code>list</code> over a class whose <code>__traverse__</code> returns a list and over a class whose <code>__traverse__</code> returns an iterator object. <code>Both</code> defines <code>__traverse__</code> (giving <code>[7, 8, 9]</code>) and <code>__to_list__</code> (giving one string), and <code>list</code> returned the string’s list. <code>tuple(Countdown(3))</code> and <code>set(Row())</code> walk their arguments in the same way: the iterator gave the tuple <code>(3, 2, 1)</code> and the list gave the set <code>{30, 20, 10}</code> (a set prints in insertion order). A class with only <code>__advance__</code> (<code>OnlyAdvance</code>) is not iterable, so <code>list</code> gave a list that holds the object, and an empty iterator (<code>Countdown(0)</code>) gave <code>[]</code>.</p>
 <h3 id="1094-__advance__-alone-is-not-enough"><a class="header" href="#1094-__advance__-alone-is-not-enough">10.9.4 <code>__advance__</code> alone is not enough</a></h3>
 <p><code>__advance__</code> is only called on the object returned by <code>__traverse__</code>. A class that defines only <code>__advance__</code> cannot be looped over:</p>
 <pre><code class="language-ymm">define class Countdown: {
    #public:
       define function __construct__(n): { let self.n = n }
-      define function __advance__(step): {
+      define function __advance__(const step): {
          if step &gt;= self.n: { throw IteratorError, "done" }
          return self.n - step
       }
@@ -393,7 +393,7 @@ define function main(): {
    #protected:
 }
 define function main(): {
-   for x in Countdown(4) do: { println(x) }
+   for const x in Countdown(4) do: { println(x) }
    let total = 0
    for a, b in Countdown(3), [10, 20, 30] do: { total += a * b }
    println(total)
@@ -402,7 +402,7 @@ define function main(): {
 <pre><code class="language-text">error[E0017 TypeError]: Object is not iterable
   --&gt; iter1.ymm:12:4  in main()
    |
-12 |    for x in Countdown(4) do: { println(x) }
+12 |    for const x in Countdown(4) do: { println(x) }
    |    ^^^
    = note: TypeError (code -3030000): a value has the wrong type for the operation
 
@@ -412,7 +412,7 @@ Program crashed: error code -3030000, process exit status 1
 <pre><code class="language-ymm">define class Both: {
    #public:
       define function __traverse__(): { return [1, 2, 3] }
-      define function __advance__(i): {
+      define function __advance__(const i): {
          if i &gt;= 2: { throw IteratorError, "end" }
          return i * 100
       }
@@ -420,7 +420,7 @@ Program crashed: error code -3030000, process exit status 1
    #protected:
 }
 define function main(): {
-   for x in Both() do: { println(x) }
+   for const x in Both() do: { println(x) }
 }
 </code></pre>
 <pre><code class="language-text">1

@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -174,24 +174,24 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h2 id="64-sets"><a class="header" href="#64-sets">6.4 Sets</a></h2>
-<p>A set is an unordered collection of distinct values. Its job is to answer “is this value in here” quickly and to enforce uniqueness.</p>
+<p>A set is a collection of distinct values; it has no indexes, but it remembers the order in which the values were first added. Its job is to answer “is this value in here” quickly and to enforce uniqueness.</p>
 <h3 id="641-creating-sets-and-the-order-of-elements"><a class="header" href="#641-creating-sets-and-the-order-of-elements">6.4.1 Creating sets and the order of elements</a></h3>
 <p>A set literal uses braces with no colons. Duplicates collapse into one, and the compiler warns when a literal repeats an element (lint <code>duplicate-key</code>), because the repeat is almost always a typo. The program below builds its set with <code>set(...)</code>, which takes the repeats without complaint. The elements can be any values that compare strictly.</p>
 <pre><code class="language-ymm">define function main(): {
-   let s = set(3, 1, 2, 3, 1)
+   let const s = set(3, 1, 2, 3, 1)
    println(s, length(s))
-   let mixed = {1, "a", (1, 2), 2.5}
+   let const mixed = {1, "a", (1, 2), 2.5}
    println(length(mixed))
-   for x in {7, 8, 9} do: { println(x) }
+   for const x in {7, 8, 9} do: { println(x) }
 }
 </code></pre>
-<pre><code class="language-text">{2, 1, 3} 3
+<pre><code class="language-text">{3, 1, 2} 3
 4
 7
 8
 9
 </code></pre>
-<p>The interpreter stores a set as a hash table. The order in which elements print and iterate is whatever order that table happens to give. It is not sorted and not the insertion order, and it may change between versions. Never rely on it. When you need an order, build a list and sort it:</p>
+<p>A set keeps its elements in <strong>insertion order</strong>, on every platform and in both the virtual machine and native programs: printing, <code>for</code> and <code>list(...)</code> give the elements in the order they were first added. Adding an element that is already there does not move it; removing an element and adding it again puts it at the end. A set literal fills in source order, so <code>{3, 1, 2}</code> prints as <code>{3, 1, 2}</code>. The order is not sorted. When you need a sorted order, build a list and sort it:</p>
 <pre><code class="language-ymm">define function main(): {
    let s = {30, 10, 20}
    let ordered = list(s)
@@ -211,7 +211,7 @@
 <tr><td><code>add(x)</code></td><td>inserts <code>x</code> (nothing happens if it is already there)</td><td>the set</td></tr>
 <tr><td><code>remove(x)</code></td><td>removes <code>x</code>; throws <code>KeyError</code> if absent</td><td>the set</td></tr>
 <tr><td><code>discard(x)</code></td><td>removes <code>x</code> if present; silent if absent</td><td>the set</td></tr>
-<tr><td><code>pop()</code></td><td>removes and returns one arbitrary element</td><td>the element</td></tr>
+<tr><td><code>pop()</code></td><td>removes and returns the first element in iteration order (the oldest one)</td><td>the element</td></tr>
 <tr><td><code>clear()</code></td><td>removes everything</td><td>the set</td></tr>
 <tr><td><code>reserve(n)</code></td><td>pre-allocates room for <code>n</code> elements</td><td><code>None</code></td></tr>
 </tbody>
@@ -228,7 +228,7 @@
    s.discard(99)
    s.discard(1)
    println(length(s), 1 is in s, 2 is in s)
-   let one = s.pop()
+   let const one = s.pop()
    println(typeof(one), length(s))
    s.clear()
    println(s, length(s))
@@ -255,13 +255,13 @@ pop from empty set
 
 define function main(): {
    let b = Box(1)
-   let l = [b]
+   let const l = [b]
    let s = {b}
    let t = {$b}
    b.v = 5
    println(l[0].v)
-   for x in s do: { println(x.v) }
-   for x in t do: { println(x.v) }
+   for const x in s do: { println(x.v) }
+   for const x in t do: { println(x.v) }
 }
 </code></pre>
 <pre><code class="language-text">5
@@ -290,10 +290,10 @@ define function main(): {
 <pre><code class="language-ymm">define function main(): {
    let a = {1, 2, 3, 4}
    let b = {3, 4, 5}
-   let u = a.union(b)
-   let i = a.intersection(b)
-   let d = a.difference(b)
-   let x = a.symmetric_difference(b)
+   let const u = a.union(b)
+   let const i = a.intersection(b)
+   let const d = a.difference(b)
+   let const x = a.symmetric_difference(b)
    println(length(u), length(i), length(d), length(x))
    println(3 is in i, 1 is in d, 5 is in x)
    println(a.issubset({1, 2, 3, 4, 5}), a.issuperset({1, 2}), a.isdisjoint({9}), a.isdisjoint(b))
@@ -320,15 +320,41 @@ true
 <tr><td>`a</td><td></td><td>b`</td></tr>
 <tr><td><code>a + b</code></td><td><code>a.union(b)</code></td><td>in <code>a</code> or <code>b</code></td></tr>
 <tr><td><code>a &amp;&amp; b</code></td><td><code>a.intersection(b)</code></td><td>in both</td></tr>
+<tr><td><code>a | b</code></td><td><code>a.union(b)</code></td><td>in <code>a</code> or <code>b</code></td></tr>
+<tr><td><code>a &amp; b</code></td><td><code>a.intersection(b)</code></td><td>in both</td></tr>
+<tr><td><code>a ^ b</code></td><td><code>a.symmetric_difference(b)</code></td><td>in exactly one</td></tr>
 <tr><td><code>a - b</code></td><td><code>a.difference(b)</code></td><td>in <code>a</code>, not in <code>b</code></td></tr>
 <tr><td><code>a ^^ b</code></td><td><code>a.symmetric_difference(b)</code></td><td>in exactly one</td></tr>
 </tbody>
 </table>
 </div>
-<p>The compound forms <code>-=</code>, <code>||=</code> and <code>&amp;&amp;=</code> assign the result back to the left variable. A non-set operand (<code>a - [1]</code>) is a <code>TypeError</code>. Write parentheses around a set expression you compare with <code>===</code>, as the program below does: <code>===</code> binds tighter than <code>&amp;&amp;</code>, <code>||</code> and <code>^^</code>. These are the bitwise operators of Chapter 3, which on sets mean the set algebra.</p>
+<p>The compound forms <code>-=</code>, <code>||=</code> and <code>&amp;&amp;=</code> assign the result back to the left variable. A non-set operand (<code>a - [1]</code>) is a <code>TypeError</code>. Write parentheses around a set expression you compare with <code>===</code>, as the program below does: <code>===</code> binds tighter than <code>&amp;&amp;</code>, <code>||</code> and <code>^^</code>. The doubled forms are the bitwise operators of Chapter 3, which on sets mean the set algebra.</p>
+<p>The single symbols <code>|</code> and <code>&amp;</code> give the same union and intersection when both operands are sets. On any other operands they are still the logical <code>or</code> and <code>and</code> of Chapter 3 (<code>3 | 5</code> is <code>3</code>, <code>0 &amp; 5</code> is <code>0</code>, and the right side is skipped when the left one decides). So with a set on the left both sides are evaluated, and the right one must be a set as well: <code>{1, 2} | 5</code> is a <code>TypeError</code> (use <code>or</code> for a logical test). A non-set on the left keeps the logical meaning even when a set is on the right: <code>5 | {1, 2}</code> is <code>5</code>. The words <code>and</code> and <code>or</code> never mean set algebra. The forms <code>|=</code> and <code>&amp;=</code> assign the union or intersection back. The single <code>^</code> is the symmetric difference when both operands are sets; on any other operands it is still the logical <code>xor</code> of Chapter 3. A set on the left of <code>^</code> needs a set on the right, as for <code>|</code> and <code>&amp;</code>. The forms <code>^^</code> and <code>^^=</code> keep working, and <code>^=</code> assigns the symmetric difference back.</p>
+<pre><code class="language-ymm">define function main(): {
+   let const u = {1, 2, 3}
+   let const v = {2, 3, 4}
+   println(sorted(list(u ^ v)), sorted(list(u ^^ v)), 5 ^ 0, 1 xor 1, 3 ^ 3)
+   let w = {9}
+   w ^= u
+   println(sorted(list(w)))
+   try: { println(u | 5) } catch TypeError as e do: { println(e.message) }
+   try: { println(u &amp; 0) } catch TypeError as e do: { println(e.message) }
+   try: { println(u ^ 1) } catch TypeError as e do: { println(e.message) }
+   println(5 | u, 0 &amp; u, 1 ^ u)
+}
+</code></pre>
+<p>Output:</p>
+<pre><code>[1, 4] [1, 4] true false false
+[1, 2, 3, 9]
+a set | needs a set on the right, got int (use `or` for a logical test)
+a set &amp; needs a set on the right, got int (use `and` for a logical test)
+a set ^ needs a set on the right, got int (use `xor` for a logical test)
+5 0 false
+</code></pre>
+<p>In a strict file (Chapter 4) the same mistake is a compile error, <code>'or' does not work on set[int] and int</code>, with the same advice.</p>
 <pre><code class="language-ymm">define function main(): {
    let a = {1, 2, 3, 4}
-   let b = {3, 4, 5}
+   let const b = {3, 4, 5}
    println(length(a - b), length(a || b), length(a &amp;&amp; b), length(a ^^ b), length(a + b))
    println((a - b) === {1, 2}, (a &amp;&amp; b) === {3, 4}, (a ^^ b) === {1, 2, 5})
    a -= {1}
@@ -346,6 +372,26 @@ true
 true
 Unsupported operand types for -: set() and list()
 {2, 9} {3, 4, 5}
+</code></pre>
+<p>The next program shows the single symbols on sets, in their compound forms, and on other values.</p>
+<pre><code class="language-ymm">define function main(): {
+   let const a = {1, 2, 3, 4}
+   let const b = {3, 4, 5}
+   println((a | b) === {1, 2, 3, 4, 5}, (a &amp; b) === {3, 4})
+   let c = {9}
+   c |= a
+   println(c === {1, 2, 3, 4, 9})
+   c &amp;= b
+   println(c === {3, 4})
+   println(3 | 5, 0 | 5, 0 &amp; 5, 3 &amp; 5)
+   println(5 | a, 0 &amp; a)
+}
+</code></pre>
+<pre><code class="language-text">true true
+true
+true
+3 5 0 5
+5 0
 </code></pre>
 <p>Sets are ordered by inclusion: <code>a &lt; b</code> is true when <code>a</code> is a proper subset of <code>b</code>, and <code>a &lt;= b</code> when it is a subset. Two sets where neither contains the other are not ordered either way. The named methods <code>is_subset</code>, <code>is_superset</code> and <code>is_disjoint</code> (and the older spellings <code>issubset</code>, <code>issuperset</code>, <code>isdisjoint</code>) give the same answers.</p>
 <pre><code class="language-ymm">define function main(): {
@@ -366,7 +412,7 @@ true true true
    println(s === {1, 6})
    let t = {3, 1, 2, 4}
    println(t.any(), t.all(), t.sum(), t.min(), t.max(), t.to_list().sorted(), t.is_empty())
-   let parts = t.partition(define lambda function(x): { return x &gt; 2 })
+   let const parts = t.partition(define lambda function(x): { return x &gt; 2 })
    println(parts[0] === {3, 4}, parts[1] === {1, 2})
 }
 </code></pre>
@@ -376,7 +422,7 @@ true true 10 1 4 [1, 2, 3, 4] false
 true true
 </code></pre>
 <h3 id="645-joining-a-set-into-text"><a class="header" href="#645-joining-a-set-into-text">6.4.5 Joining a set into text</a></h3>
-<p><code>join(sep)</code> glues the text of every element. Because the order is arbitrary, the result is arbitrary too; sort a list first if you need a stable string.</p>
+<p><code>join(sep)</code> glues the text of every element. The elements come in the order of the set (insertion order), so the text is the same on every run; sort a list first if you need alphabetical order.</p>
 <pre><code class="language-ymm">define function main(): {
    let s = {"b"}
    println(s.join("-"))

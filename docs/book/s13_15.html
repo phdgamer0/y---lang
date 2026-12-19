@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -182,21 +182,21 @@ let const LEVELS = ["ERROR", "WARN", "INFO"]
 
 define function level_of(line): {
    let found = Regex.search("^(\\w+) ", line)
-   if length(found) == 0: return "NONE"
+   if length(found) === 0: return "NONE"
    return found[1]
 }
 
 define function count_levels(lines): {
    let counts = {}
    for line in lines do: {
-      let lv = level_of(line)
+      let const lv = level_of(line)
       if lv is in counts: counts[lv] += 1
       else: counts[lv] = 1
    }
    return counts
 }
 
-define function percent(part, whole): {
+define function percent(const part, const whole): {
    return Math.RoundToPower(part * 100.0 / whole, -1)
 }
 </code></pre>
@@ -210,24 +210,24 @@ define function main(): {
    let dir = "/tmp/ymm_logbook"
    Os.MkDir(dir)
    Os.Make(dir, "app.log")
-   let log = FileStream.Open(dir + "/app.log")
-   log.Write("INFO started\n")
-   log.Write("INFO user ada logged in\n")
-   log.Write("WARN disk at 91%\n")
-   log.Write("ERROR cannot open db\n")
-   log.Write("INFO user bob logged in\n")
-   log.Write("ERROR timeout after 30s\n")
-   log.Close()
+   let log = FileStream.open(dir + "/app.log")
+   log.write("INFO started\n")
+   log.write("INFO user ada logged in\n")
+   log.write("WARN disk at 91%\n")
+   log.write("ERROR cannot open db\n")
+   log.write("INFO user bob logged in\n")
+   log.write("ERROR timeout after 30s\n")
+   log.close()
 
    let lines = Os.ListNames(dir + "/app.log")
    let counts = count_levels(lines)
-   for level in LEVELS do: {
+   for const level in LEVELS do: {
       if level is in counts: {
          let pct = percent(counts[level], length(lines))
          println(level, counts[level], f"{pct:.1f}%")
       }
    }
-   let errors = Regex.find_all("ERROR [a-z ]+", lines[3] + " " + lines[5])
+   let const errors = Regex.find_all("ERROR [a-z ]+", lines[3] + " " + lines[5])
    println(errors)
    Os.RmDir(dir, true)
 }

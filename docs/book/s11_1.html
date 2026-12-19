@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -177,7 +177,7 @@
 <h3 id="1111-a-first-crash"><a class="header" href="#1111-a-first-crash">11.1.1 A first crash</a></h3>
 <p>Start with a program that fails and does nothing about it:</p>
 <pre><code class="language-ymm">define function main(): {
-   let items = [10, 20, 30]
+   let const items = [10, 20, 30]
    println("before")
    println(items[7])
    println("after")
@@ -213,7 +213,7 @@ a b
 <h3 id="1112-catching-it"><a class="header" href="#1112-catching-it">11.1.2 Catching it</a></h3>
 <p>Here is the same failing access, but this time the program expects it:</p>
 <pre><code class="language-ymm">define function main(): {
-   let items = [10, 20, 30]
+   let const items = [10, 20, 30]
    try: {
       println(items[7])
    } catch IndexError as e do: {
@@ -253,7 +253,7 @@ the program carries on
 <p>Printing an error shows the class name, a colon, and the message:</p>
 <pre><code class="language-ymm">define function main(): {
    try: {
-      let d = {"a": 1}
+      let const d = {"a": 1}
       println(d["b"])
    } catch KeyError as e do: {
       println(e)
@@ -267,8 +267,8 @@ the program carries on
 <p>The second line of output builds the string by hand with <code>e.message</code>, to show that the message does not include the class name. If the message is empty, <code>println</code> shows only the class name. You will see that in section 11.7.</p>
 <p>The constructor of every error class also accepts its two parameters by keyword, in either order, and either one may be left out. A missing <code>message</code> is the empty string and a missing <code>code</code> is the class’s own code. The same program shows that a shift whose result could never fit in memory raises <code>MemoryError</code> at once instead of trying to build it:</p>
 <pre><code class="language-ymm">define function main(): {
-   let a = ValueError(message="bad width", code=42)
-   let b = ValueError(code=7)
+   let const a = ValueError(message="bad width", code=42)
+   let const b = ValueError(code=7)
    println(a.message, a.code)
    println("[" + b.message + "]", b.code)
    try: {
@@ -290,7 +290,7 @@ shift: Integer result too large for &lt;&lt;
 </code></pre>
 <p>An error you build yourself, without throwing it, is an ordinary object:</p>
 <pre><code class="language-ymm">define function main(): {
-   let e = IndexError("made by hand")
+   let const e = IndexError("made by hand")
    println(e)
    println(e.message, e.code)
 }

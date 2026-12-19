@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -189,7 +189,7 @@ define function main(): begin
    println(AREA)
    SHOW
    println("PI inside a string stays PI")
-   let PIE = 3
+   let const PIE = 3
    println(PIE)
 end
 </code></pre>
@@ -211,7 +211,7 @@ PI inside a string stays PI
 <pre><code class="language-ymm">&lt;&lt;replace&gt;&gt; "SQ" with "x * x"
 
 define function main(): {
-   let x = 5
+   let const x = 5
    println(SQ)
    println(10 - SQ)
    println(2 * SQ)
@@ -336,9 +336,159 @@ define function main(): {
 error: could not compile macro8.ymm (1 error)
 </code></pre>
 <p>The error shows the cycle, <code>A -&gt; B -&gt; A</code>, and says what is wrong; the program does not start. A macro that names only itself (<code>"LOOP" with "LOOP"</code>) gets the same message with a chain of one.</p>
-<p><strong>Exercise 3-51.</strong> Define macros <code>UNTIL</code> and <code>ENDIF</code>, or others of your own, so that you can write a small function in a different style. Run it.</p>
-<p><strong>Exercise 3-52.</strong> Define <code>DOUBLE</code> as <code>"2 *"</code> and write <code>DOUBLE 21</code>. Is the result what you expect? What about <code>1 + DOUBLE 21</code>?</p>
-<p><strong>Exercise 3-53.</strong> Create a macro that prints a line of dashes, and call it three times.</p>
+<h3 id="3154-pasting-a-file-with-import"><a class="header" href="#3154-pasting-a-file-with-import">3.15.4 Pasting a file with <code>&lt;&lt;import&gt;&gt;</code></a></h3>
+<p><code>&lt;&lt;import&gt;&gt; "file"</code> pastes the text of a file at that point, before the parser runs. The path is relative to the file that holds the <code>&lt;&lt;import&gt;&gt;</code>. Each file is pasted once per program, like <code>#pragma once</code> in C, so a repeated import and a cycle (a imports b, b imports a) do nothing the second time. A <code>&lt;&lt;replace&gt;&gt;</code> macro defined in the pasted file works after the import. A file that cannot be read is a compile error, and compilation stops.</p>
+<pre><code class="language-ymm">&lt;&lt;import&gt;&gt; "macro_import_lib.ymm"
+&lt;&lt;import&gt;&gt; "macro_import_lib.ymm"
+
+define function main(): {
+   println(twice(21))
+   println(LIB_VERSION)
+}
+</code></pre>
+<pre><code class="language-text">42
+3
+</code></pre>
+<p><code>macro_import_lib.ymm</code> defines <code>twice</code> and the macro <code>LIB_VERSION</code>. The second import is skipped: if the file were pasted twice, <code>twice</code> would be defined twice.</p>
+<pre><code class="language-ymm">&lt;&lt;import&gt;&gt; "nothing_here.ymm"
+
+define function main(): {
+   println(1)
+}
+</code></pre>
+<pre><code class="language-text">error[E0008 SyntaxError]: &lt;&lt;import&gt;&gt;: cannot read the file 'nothing_here.ymm'
+ --&gt; macro_import_missing.ymm:1:1
+  |
+1 | &lt;&lt;import&gt;&gt; "nothing_here.ymm"
+  | ^^
+  = help: the path is relative to the file that has the &lt;&lt;import&gt;&gt;
+
+error: could not compile macro_import_missing.ymm (1 error)
+</code></pre>
+<p>This is text pasting, not the <code>import</code> statement of Chapter 12: the pasted code is part of the importing file, shares its names, and is not a module. The line numbers of a message about pasted code are the line numbers inside the pasted file (a lexer error adds a note that names the file).</p>
+<h3 id="3155-conditional-text-with-if-and-ifdef"><a class="header" href="#3155-conditional-text-with-if-and-ifdef">3.15.5 Conditional text with <code>&lt;&lt;if&gt;&gt;</code> and <code>&lt;&lt;ifdef&gt;&gt;</code></a></h3>
+<p>The lexer can also drop text before the parser sees it, as <code>#if</code> does in C. <code>&lt;&lt;if&gt;&gt; condition</code>, <code>&lt;&lt;elif&gt;&gt; condition</code>, <code>&lt;&lt;else&gt;&gt;</code> and <code>&lt;&lt;endif&gt;&gt;</code> keep the first branch whose condition holds and throw the others away, so a dropped branch may hold anything, even code that is not valid y–. Conditions may be nested. A condition is written on the line of the directive and uses only literals (int, float, bool, str), <code>&lt;&lt;replace&gt;&gt;</code> macro names, <code>-D</code> values, the comparisons <code>===</code>, <code>!==</code>, <code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code> and <code>&gt;=</code>, <code>and</code>, <code>or</code>, <code>not</code>, arithmetic and parentheses. Anything else (a variable, a call, <code>==</code>) is a compile error with the position of the offending word.</p>
+<p><code>&lt;&lt;ifdef&gt;&gt; NAME</code> … <code>&lt;&lt;endifdef&gt;&gt;</code> (with an optional <code>&lt;&lt;else&gt;&gt;</code>) keeps its text when <code>NAME</code> is defined: when it is a <code>&lt;&lt;replace&gt;&gt;</code> name given earlier in this file or in a pasted one, or a <code>-D</code> name (below). <code>&lt;&lt;ifndef&gt;&gt;</code> is the opposite.</p>
+<pre><code class="language-ymm">&lt;&lt;replace&gt;&gt; "LEVEL" with "2"
+
+define function main(): {
+   &lt;&lt;if&gt;&gt; LEVEL &gt;= 3
+      println("verbose")
+   &lt;&lt;elif&gt;&gt; LEVEL === 2 and "a" &lt; "b"
+      println("normal")
+   &lt;&lt;else&gt;&gt;
+      println("quiet")
+   &lt;&lt;endif&gt;&gt;
+   &lt;&lt;if&gt;&gt; false
+      this is not valid y-- code ( at all
+   &lt;&lt;endif&gt;&gt;
+   &lt;&lt;ifdef&gt;&gt; LEVEL
+      println("LEVEL is defined")
+   &lt;&lt;endifdef&gt;&gt;
+   &lt;&lt;ifdef&gt;&gt; TRACE
+      println("tracing")
+   &lt;&lt;else&gt;&gt;
+      println("TRACE is not defined")
+   &lt;&lt;endifdef&gt;&gt;
+}
+</code></pre>
+<pre><code class="language-text">normal
+LEVEL is defined
+TRACE is not defined
+</code></pre>
+<p>A variable is not a literal, so it cannot decide which text is kept:</p>
+<pre><code class="language-ymm">define function main(): {
+   let n = 3
+   &lt;&lt;if&gt;&gt; n &gt;= 2
+      println("big")
+   &lt;&lt;endif&gt;&gt;
+}
+</code></pre>
+<pre><code class="language-text">error[E0008 SyntaxError]: 'n' is not a &lt;&lt;replace&gt;&gt; macro or -D name (a &lt;&lt;if&gt;&gt; condition has only literals, macro names and -D values)
+ --&gt; macro_if_bad.ymm:3:11
+  |
+3 |    &lt;&lt;if&gt;&gt; n &gt;= 2
+  |           ^
+  = help: a condition has literals, &lt;&lt;replace&gt;&gt; names, -D names, comparisons, and/or/not, arithmetic and parentheses
+
+error: could not compile macro_if_bad.ymm (1 error)
+</code></pre>
+<p>The scan for the end of a dropped branch looks for the next directive at the same nesting level and does not know about strings, so a dropped branch should not contain the text <code>&lt;&lt;if&gt;&gt;</code> or <code>&lt;&lt;endif&gt;&gt;</code> inside a string.</p>
+<p><strong>Defining names from the command line.</strong> <code>ymm -D NAME file.ymm</code> defines <code>NAME</code> (as <code>1</code>), <code>ymm -D NAME=value file.ymm</code> defines it with a value, and the file <code>ymm.json</code> next to the program may hold <code>"defines": {"NAME": value}</code> (a <code>-D</code> on the command line wins). A defined name behaves like a <code>&lt;&lt;replace&gt;&gt;</code> macro: <code>&lt;&lt;ifdef&gt;&gt; NAME</code> is true, and <code>NAME</code> in a condition (or in the code) stands for the value. A value that is not a number or <code>true</code> / <code>false</code> is a string.</p>
+<pre><code class="language-ymm">define function main(): {
+   &lt;&lt;ifdef&gt;&gt; TRACE
+      println("tracing, level", TRACE)
+   &lt;&lt;else&gt;&gt;
+      println("not tracing")
+   &lt;&lt;endifdef&gt;&gt;
+}
+</code></pre>
+<pre><code class="language-text">$ ymm macro_define.ymm
+not tracing
+$ ymm -D TRACE=2 macro_define.ymm
+tracing, level 2
+</code></pre>
+<h3 id="3156-embedding-a-file-with-engrave"><a class="header" href="#3156-embedding-a-file-with-engrave">3.15.6 Embedding a file with <code>&lt;&lt;engrave&gt;&gt;</code></a></h3>
+<p><code>&lt;&lt;engrave&gt;&gt; "file" as "name"</code> reads a file when the program is compiled and declares <code>let const name: bytes</code> with the bytes of the file in it, like <code>#embed</code> in C23 (the <code>bytes</code> type is in Chapter 13). The path is relative to the file that holds the directive. A file that cannot be read is a compile error. The bytes are a <code>b"..."</code> constant (section 13.10.5) of the compiled program, so a <code>.ymc</code> file or a strict-mode native build needs no data file at run time (the old native backend refuses the <code>bytes</code> type). An empty file gives an empty <code>bytes</code>.</p>
+<pre><code class="language-ymm">&lt;&lt;engrave&gt;&gt; "macro_engrave.dat" as "blob"
+
+define function main(): {
+   println(blob)
+   println(length(blob), blob[0], blob[3])
+}
+</code></pre>
+<pre><code class="language-text">bytes([0, 1, 10, 255])
+4 0 255
+</code></pre>
+<p>A file of one megabyte compiles in a few milliseconds.</p>
+<h3 id="3157-one-file-several-builds-and-the-list-of-directives"><a class="header" href="#3157-one-file-several-builds-and-the-list-of-directives">3.15.7 One file, several builds, and the list of directives</a></h3>
+<p>The directives above combine into a build switch. This file picks its text with <code>&lt;&lt;ifndef&gt;&gt;</code> (is the name undefined?) and with <code>&lt;&lt;if&gt;&gt; MODE === "debug"</code> (what value does <code>-D MODE=...</code> give?):</p>
+<pre><code class="language-ymm">define function main(): {
+   &lt;&lt;ifndef&gt;&gt; FAST
+      println("slow path")
+   &lt;&lt;else&gt;&gt;
+      println("fast path")
+   &lt;&lt;endifdef&gt;&gt;
+   &lt;&lt;if&gt;&gt; MODE === "debug"
+      println("debug build")
+   &lt;&lt;else&gt;&gt;
+      println("other build")
+   &lt;&lt;endif&gt;&gt;
+}
+</code></pre>
+<p>Without <code>-D</code>, <code>MODE</code> is not a name, so the condition is an error. Give it on the command line, as many times as you need (<code>-D NAME</code> and <code>-DNAME=value</code> are the same as <code>-D NAME=value</code>):</p>
+<pre><code class="language-text">$ ymm macro_build.ymm
+error[E0008 SyntaxError]: 'MODE' is not a &lt;&lt;replace&gt;&gt; macro or -D name (a &lt;&lt;if&gt;&gt; condition has only literals, macro names and -D values)
+ --&gt; macro_build.ymm:7:11
+  |
+7 |    &lt;&lt;if&gt;&gt; MODE === "debug"
+  |           ^^^^
+  = help: a condition has literals, &lt;&lt;replace&gt;&gt; names, -D names, comparisons, and/or/not, arithmetic and parentheses
+
+error: could not compile macro_build.ymm (1 error)
+$ ymm -D FAST -D MODE=debug macro_build.ymm
+fast path
+debug build
+</code></pre>
+<p>The same names can live in <code>ymm.json</code> next to the program, <code>{"defines": {"FAST": true, "MODE": "debug"}}</code>; running <code>ymm macro_build.ymm</code> then prints the same two lines as the <code>-D</code> run. A <code>-D</code> on the command line wins over the file. Here is every <code>&lt;&lt;...&gt;&gt;</code> directive in one table:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Directive</th><th>Effect</th></tr>
+</thead>
+<tbody>
+<tr><td><code>&lt;&lt;replace&gt;&gt; "NAME" with "text"</code></td><td>replace the word <code>NAME</code> by tokens (3.15)</td></tr>
+<tr><td><code>&lt;&lt;import&gt;&gt; "file"</code></td><td>paste a file once (3.15.4)</td></tr>
+<tr><td><code>&lt;&lt;if&gt;&gt; cond</code>, <code>&lt;&lt;elif&gt;&gt; cond</code>, <code>&lt;&lt;else&gt;&gt;</code>, <code>&lt;&lt;endif&gt;&gt;</code></td><td>keep the first branch whose literal condition holds (3.15.5)</td></tr>
+<tr><td><code>&lt;&lt;ifdef&gt;&gt; NAME</code>, <code>&lt;&lt;ifndef&gt;&gt; NAME</code>, <code>&lt;&lt;else&gt;&gt;</code>, <code>&lt;&lt;endifdef&gt;&gt;</code></td><td>keep text when a macro or <code>-D</code> name is (not) defined</td></tr>
+<tr><td><code>&lt;&lt;engrave&gt;&gt; "file" as "name"</code></td><td>declare <code>let const name: bytes</code> holding a file (3.15.6)</td></tr>
+<tr><td><code>function&lt;&lt;a, @b, $c, *&gt;&gt;(...)</code></td><td>a capture list of a nested function or lambda, not a macro: Chapter 8, section 8.12 (<code>&lt;&lt;@const a&gt;&gt;</code> is a read-only reference, and a captured <code>@a</code> that the body never changes is reported)</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>Exercise 3-52.</strong> Define macros <code>UNTIL</code> and <code>ENDIF</code>, or others of your own, so that you can write a small function in a different style. Run it.</p>
+<p><strong>Exercise 3-53.</strong> Define <code>DOUBLE</code> as <code>"2 *"</code> and write <code>DOUBLE 21</code>. Is the result what you expect? What about <code>1 + DOUBLE 21</code>?</p>
+<p><strong>Exercise 3-54.</strong> Create a macro that prints a line of dashes, and call it three times.</p>
 
                     </main>
 

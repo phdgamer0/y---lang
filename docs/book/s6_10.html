@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -266,7 +266,7 @@ warning: j02_loose_trap.ymm (1 warning)
 }
 </code></pre>
 <pre><code class="language-text">(3, 2) (true, false, true)
-{3, 2}
+{2, 3}
 {40}
 &lt;2, 3&gt;
 bnn
@@ -275,12 +275,12 @@ bnn
 <pre><code class="language-ymm">define function main(): {
    let stock = {"apple": 7, "fig": 0, "pear": 4}
    let long_name = define lambda function(k): { return length(k) &gt; 3 }
-   let long_names = stock.select(long_name)
+   let const long_names = stock.select(long_name)
    println(typeof(long_names), length(long_names), long_names["apple"])
    println(length(stock.reject(long_name)), stock.reject(long_name)["fig"])
-   let parts = stock.partition(long_name)
+   let const parts = stock.partition(long_name)
    println(typeof(parts), length(parts[0]), length(parts[1]))
-   let lengths = stock.map(define lambda function(k): { return length(k) })
+   let const lengths = stock.map(define lambda function(k): { return length(k) })
    println(typeof(lengths), length(lengths))
    println(stock.All_Of(define lambda function(k): { return length(k) &gt; 2 }))
    println(stock.find(define lambda function(k): { return k === "fig" }))
@@ -333,7 +333,7 @@ Program crashed: error code -3010000, process exit status 1
 </code></pre>
 <p>The lambda cannot see <code>limit</code>. Lambdas see globals, so the usual workaround is a top-level constant, or a comprehension (section 6.11), which runs inside the function and can read its locals:</p>
 <pre><code class="language-ymm">define function main(): {
-   let limit = 3
+   let const limit = 3
    let nums = [1, 2, 3, 4, 5]
    println([x for x in nums if x &gt; limit])
 }

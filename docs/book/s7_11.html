@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -178,7 +178,7 @@
 <h3 id="7111-comprehensions-with-several-clauses"><a class="header" href="#7111-comprehensions-with-several-clauses">7.11.1 Comprehensions with several clauses</a></h3>
 <p>A comprehension is a loop that builds a collection (Chapter 6, Collections). It may have more than one <code>for</code> clause and more than one <code>if</code> clause. The clauses nest from left to right, exactly like the nested loops they replace: the first <code>for</code> is the outermost loop, and each <code>if</code> filters the combinations built so far.</p>
 <pre><code class="language-ymm">define function main(): {
-    let pairs = [[a, b] for a in range(1, 5) for b in range(a, 5) if (a + b) % 2 === 0]
+    let const pairs = [[a, b] for a in range(1, 5) for b in range(a, 5) if (a + b) % 2 === 0]
     println(pairs)
 }
 </code></pre>
@@ -199,7 +199,7 @@
 </code></pre>
 <p>Because the second clause starts at <code>a</code>, each pair appears once. A third <code>for</code> clause gives three nested loops. The next program finds Pythagorean triples, the integer solutions of <code>a * a + b * b === c * c</code>:</p>
 <pre><code class="language-ymm">define function main(): {
-    let triples = [[a, b, c] for a in range(1, 20) for b in range(a, 20) for c in range(b, 20) if a * a + b * b === c * c]
+    let const triples = [[a, b, c] for a in range(1, 20) for b in range(a, 20) for c in range(b, 20) if a * a + b * b === c * c]
     println(triples)
 }
 </code></pre>
@@ -208,7 +208,7 @@
 <p>An <code>if</code> can also sit between two <code>for</code> clauses. It then filters the outer loop before the inner loop starts, which skips work. Here the words shorter than four letters are dropped first, and only the remaining words are searched for vowels:</p>
 <pre><code class="language-ymm">define function main(): {
     let words = ["apple", "fig", "cherry", "kiwi"]
-    let vowels = [f"{w}:{ch}" for w in words if length(w) &gt; 3 for ch in w if ch is in "aeiou"]
+    let const vowels = [f"{w}:{ch}" for w in words if length(w) &gt; 3 for ch in w if ch is in "aeiou"]
     println(vowels)
 }
 </code></pre>
@@ -218,12 +218,12 @@
 <pre><code class="language-ymm">define function main(): {
     let xs = [3, 1, 4, 1, 5, 9, 2, 6]
     println([x * x for x in xs if x &gt; 2 if x % 2 === 1])
-    let table = {f"{a}x{b}": a * b for a in range(1, 4) for b in range(1, 4) if a &lt;= b}
+    let const table = {f"{a}x{b}": a * b for a in range(1, 4) for b in range(1, 4) if a &lt;= b}
     println(table)
 }
 </code></pre>
 <pre><code class="language-text">[9, 25, 81]
-{"3x3" : 9, "2x3" : 6, "2x2" : 4, "1x3" : 3, "1x2" : 2, "1x1" : 1}
+{"1x1" : 1, "1x2" : 2, "1x3" : 3, "2x2" : 4, "2x3" : 6, "3x3" : 9}
 </code></pre>
 <p>A comprehension can also walk a dict with two variables, as a <code>for k, v in d</code> loop does:</p>
 <pre><code class="language-ymm">define function main(): {
@@ -235,7 +235,7 @@
 <pre><code class="language-text">["a1", "b2"]
 [4]
 </code></pre>
-<p>The order of the entries in a dict comes from the hash of its keys, as section 7.7.4 explained, and not from the order of the loops. Use a comprehension when the loop body is one expression and one condition. When you need <code>break</code>, <code>continue</code>, a second statement, or an update of a variable outside the loop, write the loops out.</p>
+<p>The entries of a dict come out in the order they were inserted, as section 7.7.4 explained. Use a comprehension when the loop body is one expression and one condition. When you need <code>break</code>, <code>continue</code>, a second statement, or an update of a variable outside the loop, write the loops out.</p>
 <h3 id="7112-updating-a-dict-in-place"><a class="header" href="#7112-updating-a-dict-in-place">7.11.2 Updating a dict in place</a></h3>
 <p>Section 7.7.4 showed that <code>for k, @v in d</code> binds <code>v</code> to the stored value. That makes in-place updates of every entry a short loop. The keys never change during the walk, so you can also decide per entry what to do:</p>
 <pre><code class="language-ymm">define function main(): {
@@ -267,9 +267,9 @@
 <p>Use a plain <code>for k, v in d</code> when you only read, a <code>@const</code> reference when you read large values and want the compiler to refuse accidental writes, and <code>@v</code> when you change the values. Changing the values through <code>@v</code> is the only change this section recommends while you walk a dict.</p>
 <h3 id="7113-searching-nested-collections"><a class="header" href="#7113-searching-nested-collections">7.11.3 Searching nested collections</a></h3>
 <p>A search that stops at the first hit is a for-each loop with <code>break</code> or <code>return</code>. When the search has two levels, as in a list of records that each hold a list of tags, the inner loop finds the hit and the outer loop must also stop. A function with <code>return</code> is the cleanest form. This one returns the name of the first record that has a given tag:</p>
-<pre><code class="language-ymm">define function owner_of(records, tag): {
+<pre><code class="language-ymm">define function owner_of(records, const tag): {
     for r in records do: {
-        for t in r["tags"] do: {
+        for const t in r["tags"] do: {
             if t === tag: return r["name"]
         }
     }
@@ -291,7 +291,7 @@ define function main(): {
     let candidates = [12, 17, 21, 23, 25, 29]
     for n in candidates do: {
         let composite = false
-        for d in range(2, n) do: {
+        for const d in range(2, n) do: {
             if n % d === 0: {
                 composite = true
                 break
@@ -316,7 +316,7 @@ define function main(): {
         while i + n &lt; length(xs) and xs[i + n] === x do: n += 1
         out.append([x, n])
         i += n
-        skip n - 1
+        skip n
     }
     return out
 }
@@ -330,14 +330,14 @@ define function main(): {
 []
 [["a", 3], ["b", 1], ["c", 2]]
 </code></pre>
-<p><code>i</code> tracks the position of <code>x</code> in <code>xs</code>, because <code>skip</code> moves the iterator and the loop does not keep a counter for you. A <code>skip 0</code> (when <code>n</code> is 1) does nothing, so single elements need no special case. The function also works on a string, since a string is iterated and indexed like a list.</p>
+<p><code>i</code> tracks the position of <code>x</code> in <code>xs</code>, because <code>skip</code> moves the iterator and the loop does not keep a counter for you. <code>skip n</code> ends the pass and passes over the other <code>n - 1</code> elements of the run, so single elements (<code>n</code> is 1) need no special case. The function also works on a string, since a string is iterated and indexed like a list.</p>
 <h3 id="7115-a-command-loop-with-switch-and-continue"><a class="header" href="#7115-a-command-loop-with-switch-and-continue">7.11.5 A command loop with switch and continue</a></h3>
 <p>The <code>switch</code> statement and <code>continue</code> combine in the shape of a small interpreter: a loop reads one command per pass, and a switch chooses the action. Blank lines and comments are cases that do nothing except move to the next command.</p>
 <pre><code class="language-ymm">define function main(): {
     let lines = ["push 3", "push 4", "# add them", "", "add", "print", "mul", "push 10", "mul", "print"]
     let stack = []
-    for line in lines do: {
-        let parts = line.split()
+    for const line in lines do: {
+        let const parts = line.split()
         switch "" if length(parts) === 0 else parts[0]: {
             case "" then do: { continue }
             case "#" then do: { continue }
@@ -376,17 +376,17 @@ mul needs two values, stack is [7]
 <p>Each <code>break</code> leaves the switch and the loop goes on to the next line. Each <code>continue</code> leaves the switch and starts the next line at once. In this program the two behave alike, because nothing follows the switch in the loop body; add a statement after the switch (a command counter, say) and <code>continue</code> is the form that skips it.</p>
 <h3 id="7116-built-ins-that-replace-loops"><a class="header" href="#7116-built-ins-that-replace-loops">7.11.6 Built-ins that replace loops</a></h3>
 <p>Many loops only walk a list to ask a question or to pair elements up. The list type has methods for these jobs, and <code>enumerate</code>, <code>zip</code>, <code>any</code>, <code>all</code>, <code>sorted</code> and <code>reversed</code> also exist as plain functions (Chapter 6, Collections, lists them all). The methods that take a test use a function value, here the named function <code>big</code>.</p>
-<pre><code class="language-ymm">define function big(x): {
+<pre><code class="language-ymm">define function big(const x): {
     return x &gt; 2
 }
 define function main(): {
     let names = ["ann", "bob", "cy"]
-    for t in enumerate(names) do: println(t[0], t[1])
-    for t in zip(names, [31, 25, 40]) do: println(t)
-    for t in names.enumerate(1) do: println(t)
+    for const t in enumerate(names) do: println(t[0], t[1])
+    for const t in zip(names, [31, 25, 40]) do: println(t)
+    for const t in names.enumerate(1) do: println(t)
     println([1, 2, 3].any(big), [1, 2, 3].all(big), [1, 2, 3].find_index(big))
     println(any([0, 0]), all([1, 1]), sorted([3, 1, 2]), reversed([1, 2, 3]))
-    for w in [1, 2, 3, 4].windows(2) do: println(w)
+    for const w in [1, 2, 3, 4].windows(2) do: println(w)
 }
 </code></pre>
 <pre><code class="language-text">0 ann

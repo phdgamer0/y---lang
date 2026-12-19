@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -185,8 +185,8 @@
 }
 
 define function main(): {
-   let a = tick()
-   let b = tick
+   let const a = tick()
+   let const b = tick
    println(a)
    println(b())
 }
@@ -220,21 +220,21 @@ error: could not compile replaced.ymm (1 error)
 <p>A function may be defined inside another function. The inner function is created when the outer one runs, and it is visible inside the outer function.</p>
 <pre><code class="language-ymm">define function main(): {
    println(early(3))
-   define function f(n): {
+   define function f(const n): {
       if n &lt;= 0: { return 0 }
       return 1 + f(n - 1)
    }
    println(f(3))
 }
 
-define function early(x): { return x + 100 }
+define function early(const x): { return x + 100 }
 </code></pre>
 <pre><code class="language-text">103
 3
 </code></pre>
 <p>The nested <code>f</code> is recursive, calling itself by name. Nested functions are mainly useful for keeping a small helper next to the one function that uses it. Outside the function that defines it, the helper does not exist:</p>
 <pre><code class="language-ymm">define function outer(): {
-   define function helper(x): { return x * 10 }
+   define function helper(const x): { return x * 10 }
    return helper(4)
 }
 
@@ -297,7 +297,7 @@ error: could not compile nestedclash.ymm (1 error)
 <p>You cannot use the local variables of the function that called you, nor of an enclosing function. A function sees globals as they are at the time of the call, so a global that changes between two calls is read with its new value each time.</p>
 <pre><code class="language-ymm">let limit = 10
 
-define function over(n): { return n &gt; limit }
+define function over(const n): { return n &gt; limit }
 
 define function main(): {
    println(over(11))

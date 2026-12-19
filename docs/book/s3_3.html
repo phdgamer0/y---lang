@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -176,13 +176,13 @@
                         <h2 id="33-identifiers-and-keywords"><a class="header" href="#33-identifiers-and-keywords">3.3 Identifiers and keywords</a></h2>
 <p>An <strong>identifier</strong> is the name of a variable, function, class, parameter or field. In y– it starts with an ASCII letter or an underscore and continues with ASCII letters, digits and underscores. Case matters: <code>count</code> and <code>Count</code> are different names.</p>
 <pre><code class="language-ymm">define function main(): {
-   let count = 1
+   let const count = 1
    let _hidden = 2
-   let camelCase = 3
-   let snake_case = 4
-   let x2 = 5
+   let const camelCase = 3
+   let const snake_case = 4
+   let const x2 = 5
    let _ = 6
-   let Count = 7
+   let const Count = 7
    println(count, _hidden, camelCase, snake_case, x2, _, Count)
    println(count == Count, count === Count)
 }
@@ -215,9 +215,9 @@ error: could not compile ident2.ymm (2 errors)
 </code></pre>
 <p>A name cannot contain a hyphen. <code>my-var</code> is the name <code>my</code>, the operator <code>-</code>, and the name <code>var</code>. This is why the example below prints <code>-1</code> for <code>a-b</code>: it is a subtraction.</p>
 <pre><code class="language-ymm">define function main(): {
-   let a = 1
-   let b = 2
-   let a_b = 10
+   let const a = 1
+   let const b = 2
+   let const a_b = 10
    println(a-b, a - b, a_b)
 }
 </code></pre>
@@ -303,8 +303,8 @@ error: could not compile ident3.ymm (2 errors)
 <p>Two more words, <code>self</code> and <code>obj</code>, are rejected as variable names too. The error message calls them reserved “inside classes”, but <code>let self = 1</code> in an ordinary function is rejected as well. Chapter 9 explains what they mean.</p>
 <p>Some words you might expect on the list are not reserved at all. <code>as</code> appears in <code>catch ... as e</code>, but it is only recognised there; <code>super</code> is not reserved; <code>None</code> is a built-in value; <code>main</code> is just the name the runner looks for. The following program is legal and silent.</p>
 <pre><code class="language-ymm">define function main(): {
-   let as = 1
-   let super = 2
+   let const as = 1
+   let const super = 2
    println(as + super)
 }
 </code></pre>
@@ -312,15 +312,15 @@ error: could not compile ident3.ymm (2 errors)
 </code></pre>
 <p>A built-in name such as <code>print</code>, <code>None</code>, <code>int</code> or <code>string</code> can be redefined as a variable, and <code>ymm</code> will warn you that you did so, because from then on the built-in is hidden.</p>
 <pre><code class="language-ymm">define function main(): {
-   let print = 5
+   let const print = 5
    print("hello")
 }
 </code></pre>
 <pre><code class="language-text">warning[W0003 shadowed-builtin]: 'print' hides the built-in of the same name
- --&gt; ident6.ymm:2:8
+ --&gt; ident6.ymm:2:14
   |
-2 |    let print = 5
-  |        ^^^^^
+2 |    let const print = 5
+  |              ^^^^^
   = help: rename it; while it exists, calls to the built-in 'print' reach this variable instead
 
 warning: ident6.ymm (1 warning)

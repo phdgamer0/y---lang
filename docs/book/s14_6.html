@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -307,7 +307,7 @@ k
 let unused = 3
 exit
 </code></pre>
-<pre><code class="language-bash">ymm &lt; repl2.txt
+<pre><code class="language-bash">ymm &lt; repl2.txt | tail -n +5
 </code></pre>
 <pre><code class="language-text">-&gt; "now text"
 error[E0013 NameError]: Function 'f' is already defined with the same parameters
@@ -343,9 +343,9 @@ Exiting the interactive shell...
 <li>To run a prepared set of lines, use a redirect as shown above: <code>ymm &lt; lines.txt</code>. This is also a convenient way to write quick regression checks for yourself.</li>
 </ul>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
-<p>Exercise 14-22. Start the shell and define a function with a loop that spans several lines. Introduce a syntax error on the last line. What happens to the lines you already typed?</p>
-<p>Exercise 14-23. In the shell, define a function <code>h(n)</code>, then define it again with the same parameter list, then with two parameters. Which of the three definitions are accepted, and which calls work afterwards?</p>
-<p>Exercise 14-24. Use <code>ts</code> to turn off value printing, run a series of definitions quickly, and turn it back on. Why would this be useful for a script piped into the shell?</p>
+<p>Exercise 14-23. Start the shell and define a function with a loop that spans several lines. Introduce a syntax error on the last line. What happens to the lines you already typed?</p>
+<p>Exercise 14-24. In the shell, define a function <code>h(n)</code>, then define it again with the same parameter list, then with two parameters. Which of the three definitions are accepted, and which calls work afterwards?</p>
+<p>Exercise 14-25. Use <code>ts</code> to turn off value printing, run a series of definitions quickly, and turn it back on. Why would this be useful for a script piped into the shell?</p>
 
                     </main>
 

@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -196,10 +196,10 @@
       define function __construct__(): { let self.items = [] }
       define function add(x): { self.items.append(x) }
       define function __count__(): { return length(self.items) }
-      define function __at__(i): { return self.items[i] }
-      define function __put__(i, v): { self.items[i] = v }
-      define function __has__(x): { return x is in self.items }
-      define function __lacks__(x): { return x is not in self.items }
+      define function __at__(const i): { return self.items[i] }
+      define function __put__(const i, v): { self.items[i] = v }
+      define function __has__(const x): { return x is in self.items }
+      define function __lacks__(const x): { return x is not in self.items }
    #private:
    #protected:
 }
@@ -235,12 +235,12 @@ IndexError: List index out of range
          let self.h = h
          let self.cells = {}
       }
-      define function __at__(key): {
+      define function __at__(const key): {
          println("  __at__", key)
          if key is in self.cells: { return self.cells[key] }
          return 0
       }
-      define function __put__(key, value): {
+      define function __put__(const key, value): {
          println("  __put__", key, value)
          self.cells[key] = value
       }
@@ -272,8 +272,8 @@ grid
 <p>Several details are visible here. A tuple works as a key (<code>g[(1, 2)]</code>). The compound assignment <code>g[(1, 2)] += 10</code> was split into one <code>__at__</code> call to read the value, then one <code>__put__</code> call to write the sum back. A string key works. The program ends there on purpose: a slice such as <code>g[1:3]</code> is not a plain key.</p>
 <pre><code class="language-ymm">define class G: {
    #public:
-      define function __at__(k): {
-         let t = typeof(k)
+      define function __at__(const k): {
+         let const t = typeof(k)
          println("  type:", t, " integer:", t === "integer", " string:", t === "string", " tuple:", t === "tuple")
          return 0
       }
@@ -299,7 +299,7 @@ define function main(): {
 <pre><code class="language-ymm">define class Bag: {
    #public:
       define function __construct__(): { let self.items = ["a", "b"] }
-      define function __has__(x): {
+      define function __has__(const x): {
          println("  __has__", x)
          return x is in self.items
       }
@@ -309,7 +309,7 @@ define function main(): {
 define class Gap: {
    #public:
       define function __construct__(): { let self.items = ["a", "b"] }
-      define function __lacks__(x): {
+      define function __lacks__(const x): {
          println("  __lacks__", x)
          return x is not in self.items
       }
@@ -329,15 +329,15 @@ define class Neither: {
    #protected:
 }
 define function main(): {
-   let b = Bag()
+   let const b = Bag()
    println("a" is in b, "q" is in b)
    println("a" is not in b, "q" is not in b)
-   let g = Gap()
+   let const g = Gap()
    println("a" is not in g, "q" is not in g)
    println("a" is in g, "q" is in g)
-   let both = Both()
+   let const both = Both()
    println(1 is in both, 1 is not in both)
-   let n = Neither()
+   let const n = Neither()
    println(1 is in n, 1 is not in n)
 }
 </code></pre>
@@ -363,12 +363,12 @@ false true
 <pre><code class="language-ymm">define class T: {
    #public:
       define function __construct__(): { let self.d = {"a": 1, "b": 2} }
-      define function __at__(k): { return self.d[k] }
-      define function __delete__(k): {
+      define function __at__(const k): { return self.d[k] }
+      define function __delete__(const k): {
          println("deleting", k)
          delete self.d[k]
       }
-      define function __has__(k): { return k is in self.d }
+      define function __has__(const k): { return k is in self.d }
    #private:
    #protected:
 }
@@ -389,28 +389,28 @@ false true
 <pre><code class="language-ymm">define class Adder: {
    #public:
       define function __construct__(n): { let self.n = n }
-      define function __call__(x): { return x + self.n }
+      define function __call__(const x): { return x + self.n }
    #private:
    #protected:
 }
 define class Greeter: {
    #public:
-      define function __call__(name, greeting = "Hello"): { return greeting + ", " + name }
+      define function __call__(const name, const greeting = "Hello"): { return greeting + ", " + name }
    #private:
    #protected:
 }
-define function apply(f, v): { return f(v) }
+define function apply(const f, v): { return f(v) }
 define function main(): {
    let add5 = Adder(5)
    println(add5(10))
    println(apply(add5, 1))
-   let g = Greeter()
+   let const g = Greeter()
    println(g("Ann"), g("Bob", "Hi"))
    println(map_all([Adder(1), Adder(10)], 7))
 }
 define function map_all(fs, v): {
    let out = []
-   for f in fs do: { out.append(f(v)) }
+   for const f in fs do: { out.append(f(v)) }
    return out
 }
 </code></pre>
@@ -439,19 +439,19 @@ Hello, Ann Hi, Bob
          }
       }
       define function __count__(): { return length(self.data) }
-      define function __at__(i): {
+      define function __at__(const i): {
          if i &lt; 0 or i &gt;= length(self.data): { throw IndexError, "ring index " + string(i) + " out of range" }
          return self.data[(self.start + i) % length(self.data)]
       }
-      define function __put__(i, v): {
+      define function __put__(const i, v): {
          if i &lt; 0 or i &gt;= length(self.data): { throw IndexError, "ring index " + string(i) + " out of range" }
          self.data[(self.start + i) % length(self.data)] = v
       }
-      define function __has__(x): { return x is in self.data }
-      define function __lacks__(x): { return x is not in self.data }
+      define function __has__(const x): { return x is in self.data }
+      define function __lacks__(const x): { return x is not in self.data }
       define function __traverse__(): {
          let out = []
-         for i in range(length(self.data)) do: { out.append(self[i]) }
+         for const i in range(length(self.data)) do: { out.append(self[i]) }
          return out
       }
       define function __display__(): { return "Ring" + string(self.__traverse__()) }
@@ -460,13 +460,13 @@ Hello, Ann Hi, Bob
 }
 define function main(): {
    let r = Ring(3)
-   for i in range(1, 6) do: { r.push(i * 10) }
+   for const i in range(1, 6) do: { r.push(i * 10) }
    println(r)
    println(length(r), r[0], r[2])
    r[1] = 99
    println(r)
    println(99 is in r, 10 is in r, 10 is not in r)
-   for x in r do: { println("item", x) }
+   for const x in r do: { println("item", x) }
    try: { println(r[3]) } catch IndexError as e do: { println(e.message) }
 }
 </code></pre>

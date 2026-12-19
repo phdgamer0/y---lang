@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -227,7 +227,7 @@ marked, @ at the call:    4
 define class Acct: {
    #public:
       define function __construct__(): { let self.balance = 100 }
-      define function adjust(@v, d): { v += d }
+      define function adjust(@v, const d): { v += d }
    #private:
    #protected:
 }
@@ -242,7 +242,7 @@ define function main(): {
    a.adjust(@a.balance, 5)
    println(a.balance)
 
-   let fn = marked
+   let const fn = marked
    let n = 1
    fn(n)
    println(n)
@@ -351,7 +351,7 @@ Program crashed: error code -3030000, process exit status 1
 <pre><code class="language-ymm">define class Account: {
    #public:
       define function __construct__(): { let self.balance = 100 }
-      define function adjust(@amount, delta): { amount = amount + delta }
+      define function adjust(@amount, const delta): { amount = amount + delta }
    #private:
    #protected:
 }
@@ -426,9 +426,9 @@ define function main(): {
 <p><code>plain_clear_to</code> assigned its parameter and the caller never knew: the parameter was a private shallow copy. <code>clear_to</code> assigned through a reference, and the caller’s list became <code>[9]</code>. Contrast this with the “pass-by-pointer” style in C, where <code>*lst = ...</code> is needed to do the same, and with Python, where assigning a parameter never affects the caller and the only way to change a caller’s list is to mutate it in place.</p>
 <h3 id="587-references-defaults-and-recursion"><a class="header" href="#587-references-defaults-and-recursion">5.8.7 References, defaults and recursion</a></h3>
 <p>A reference parameter may be followed by parameters with default values (<code>y = 5</code> below). A reference parameter may also be passed along to a recursive call, and each level then writes to the same original:</p>
-<pre><code class="language-ymm">define function add(@x, y = 5): { x = x + y }
+<pre><code class="language-ymm">define function add(@x, const y = 5): { x = x + y }
 
-define function total(@n, k): {
+define function total(@n, const k): {
    if k === 0: return n
    n = n + k
    return total(@n, k - 1)
@@ -458,7 +458,7 @@ define function main(): {
 
 define function main(): {
    let clicks = 0
-   for i in range(0, 5) do: {
+   for const i in range(0, 5) do: {
       if i % 2 === 0: tick(@clicks)
    }
    println(clicks)
@@ -587,6 +587,7 @@ warning: param_const.ymm (1 warning)
 Cannot assign to const variable
 </code></pre>
 <p>The compiler sees the assignment to a const name before the program runs and prints the <code>const-reassignment</code> warning with the position of the write. The program still starts, and the write raises the <code>ConstError</code> that the <code>catch</code> handles. Wherever the example is a deliberate mistake, the warning is part of what you see.</p>
+<p>A const <em>argument</em> does not turn a plain parameter into a const one. Only the word <code>const</code> in the parameter list does that. If you hand a const number, string, list or dict to a plain parameter <code>x</code>, the function receives a writable copy and the caller’s variable is not touched. The elements that the copy shares with the original stay const. An object is shared and not copied, so a const object stays const inside the function: a method that writes to it fails there too, and <code>let c = o</code> of a const <code>o</code> gives a const <code>c</code>. <code>@x</code> of a const variable is still a <code>ConstError</code>, because a reference would write into the const variable itself. Section 4.8.4 has a program that shows each case.</p>
 <h3 id="5812-common-mistakes"><a class="header" href="#5812-common-mistakes">5.8.12 Common mistakes</a></h3>
 <p><strong>Mistake: a reference parameter and a function that never writes.</strong> If the function does not assign through the parameter, you do not need <code>@</code>; you pay in confusion for nothing. Use <code>@const</code> (5.10) when the only reason for <code>@</code> is to avoid a copy.</p>
 <p><strong>Mistake: mutating a plain parameter and expecting the caller to see it.</strong> For a container, a method call such as <code>lst.append(v)</code> on a plain parameter mutates the <em>copy</em>. The program below expects <code>l</code> to grow:</p>

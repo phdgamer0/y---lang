@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -195,18 +195,18 @@
    #public:
       define function __construct__(bits): { let self.bits = bits }
       define function __display__(): { return "Flags(" + string(self.bits) + ")" }
-      define function __bit_and__(o): { return Flags(self.bits &amp;&amp; o.bits) }
-      define function __bit_or__(o): { return Flags(self.bits || o.bits) }
-      define function __bit_xor__(o): { return Flags(self.bits ^^ o.bits) }
-      define function __bit_shl__(n): { return Flags(self.bits &lt;&lt; n) }
-      define function __bit_shr__(n): { return Flags(self.bits &gt;&gt; n) }
-      define function __r_bit_or__(n): { return Flags(n || self.bits) }
+      define function __bit_and__(const o): { return Flags(self.bits &amp;&amp; o.bits) }
+      define function __bit_or__(const o): { return Flags(self.bits || o.bits) }
+      define function __bit_xor__(const o): { return Flags(self.bits ^^ o.bits) }
+      define function __bit_shl__(const n): { return Flags(self.bits &lt;&lt; n) }
+      define function __bit_shr__(const n): { return Flags(self.bits &gt;&gt; n) }
+      define function __r_bit_or__(const n): { return Flags(n || self.bits) }
    #private:
    #protected:
 }
 define function main(): {
-   let a = Flags(12)
-   let b = Flags(10)
+   let const a = Flags(12)
+   let const b = Flags(10)
    println(a &amp;&amp; b)
    println(a || b)
    println(a ^^ b)
@@ -227,11 +227,11 @@ Flags(13)
 <pre><code class="language-ymm">define class Bits: {
    #public:
       define function __construct__(v): { let self.v = v }
-      define function __bit_and__(o): { return Bits(self.v &amp;&amp; o) }
-      define function __bit_or__(o): { return Bits(self.v || o) }
-      define function __bit_xor__(o): { return Bits(self.v ^^ o) }
-      define function __bit_shl__(o): { return Bits(self.v &lt;&lt; o) }
-      define function __bit_shr__(o): { return Bits(self.v &gt;&gt; o) }
+      define function __bit_and__(const o): { return Bits(self.v &amp;&amp; o) }
+      define function __bit_or__(const o): { return Bits(self.v || o) }
+      define function __bit_xor__(const o): { return Bits(self.v ^^ o) }
+      define function __bit_shl__(const o): { return Bits(self.v &lt;&lt; o) }
+      define function __bit_shr__(const o): { return Bits(self.v &gt;&gt; o) }
       define function __display__(): { return "Bits(" + string(self.v) + ")" }
    #private:
    #protected:
@@ -261,13 +261,13 @@ Bits(20)
    #public:
       define function __construct__(v): { let self.v = v }
       define function __and_equals__(o): { println("and_equals") return self }
-      define function __bit_and__(o): { return T(self.v &amp;&amp; o.v) }
+      define function __bit_and__(const o): { return T(self.v &amp;&amp; o.v) }
    #private:
    #protected:
 }
 define function main(): {
    let a = T(6)
-   let b = T(3)
+   let const b = T(3)
    a &amp;&amp;= b
    println(a.v)
 }
@@ -286,8 +286,8 @@ define function main(): {
    #protected:
 }
 define function main(): {
-   let a = T(1)
-   let b = T(2)
+   let const a = T(1)
+   let const b = T(2)
    println(a and b)
    println(a or b)
    println(not a)
@@ -304,8 +304,8 @@ T(2) T(1) false
 <pre><code class="language-ymm">define class Sig: {
    #public:
       define function __construct__(on): { let self.on = on }
-      define function __xor__(o): { return Sig(self.on !== o.on) }
-      define function __nxor__(o): { return Sig(self.on === o.on) }
+      define function __xor__(const o): { return Sig(self.on !== o.on) }
+      define function __nxor__(const o): { return Sig(self.on === o.on) }
       define function __nand__(o): { return "nand dunder" }
       define function __nor__(o): { return "nor dunder" }
       define function __display__(): { return "Sig(" + string(self.on) + ")" }
@@ -331,13 +331,13 @@ nand dunder nor dunder
 <pre><code class="language-ymm">define class Sig: {
    #public:
       define function __construct__(on): { let self.on = on }
-      define function __r_xor__(o): { return "r_xor " + string(o) }
-      define function __r_nxor__(o): { return "r_nxor " + string(o) }
+      define function __r_xor__(const o): { return "r_xor " + string(o) }
+      define function __r_nxor__(const o): { return "r_nxor " + string(o) }
    #private:
    #protected:
 }
 define function main(): {
-   let s = Sig(true)
+   let const s = Sig(true)
    println(1 xor s)
    println(5 nxor s)
 }
@@ -349,8 +349,8 @@ r_nxor 5
 <pre><code class="language-ymm">define class Sig: {
    #public:
       define function __construct__(on): { let self.on = on }
-      define function __r_nand__(o): { return "r_nand " + string(o) }
-      define function __r_nor__(o): { return "r_nor " + string(o) }
+      define function __r_nand__(const o): { return "r_nand " + string(o) }
+      define function __r_nor__(const o): { return "r_nor " + string(o) }
    #private:
    #protected:
 }
@@ -361,11 +361,11 @@ define class Plain: {
    #protected:
 }
 define function main(): {
-   let s = Sig(true)
+   let const s = Sig(true)
    println(1 nand s)
    println(0 nor s)
    println(true nand true, false nor false)
-   let p = Plain()
+   let const p = Plain()
    println(p nand p, p nor 0)
    println(s nand 1)
 }
@@ -385,7 +385,7 @@ false
    #protected:
 }
 define function main(): {
-   let v = F()
+   let const v = F()
    println(bool(v), not v, !v, v xor true, v nxor false, v and 1, v or 5, v &amp; 1, v | 5)
    println(v nand true, v nor false)
    if v: { println("yes") } else: { println("no") }
@@ -422,11 +422,11 @@ true false
    #protected:
 }
 define function main(): {
-   let n = N(5)
+   let const n = N(5)
    println(-n)
    println(!!n)
    println(-(-n))
-   let m = -n
+   let const m = -n
    println(m, n)
 }
 </code></pre>
@@ -473,7 +473,7 @@ define class B: {
 }
 define class C: {
    #public:
-      define function __r_minus__(o): { return "r_minus " + string(o) }
+      define function __r_minus__(const o): { return "r_minus " + string(o) }
    #private:
    #protected:
 }
@@ -532,14 +532,14 @@ define class D: {
 }
 define function main(): {
    let c = C(1)
-   let a = c++
+   let const a = c++
    println(a, c, a is c, a === c)
-   let b = ++c
+   let const b = ++c
    println(b, c)
    let d = D(1)
-   let x = d++
+   let const x = d++
    println(x, d)
-   let y = ++d
+   let const y = ++d
    println(y, d)
    let l = [C(1)]
    l[0]++
@@ -566,10 +566,10 @@ C(8)
    #private:
    #protected:
 }
-define function len_of(l): { return length(l) }
+define function len_of(const l): { return length(l) }
 define function main(): {
    let c = C()
-   let old = c++
+   let const old = c++
    println(old.items, c.items)
 }
 </code></pre>
@@ -587,8 +587,8 @@ define function main(): {
 }
 define function main(): {
    let c = C(5)
-   let old = c++
-   let now = --c
+   let const old = c++
+   let const now = --c
    println(old, now, c)
    println(c++, c)
    println(c--, c)

@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -424,7 +424,7 @@ define class LedgerError: inherits Error: {
 }
 define class BadLine: inherits LedgerError: {
    #public:
-      define function __construct__(line, why): {
+      define function __construct__(line, const why): {
          super().__construct__("bad line '" + line + "': " + why, 9001)
          let self.line_text = line
       }
@@ -433,7 +433,7 @@ define class BadLine: inherits LedgerError: {
 }
 define class Overdrawn: inherits LedgerError: {
    #public:
-      define function __construct__(name, short): {
+      define function __construct__(const name, short): {
          super().__construct__(name + " would be overdrawn by " + string(short), 9002)
          let self.short = short
       }
@@ -451,7 +451,7 @@ define function parseLine(line): {
    }
 }
 
-define function apply(current, name, amount): {
+define function apply(const current, name, const amount): {
    if current + amount &lt; 0: { throw Overdrawn(name, -(current + amount)) }
    return current + amount
 }
@@ -473,12 +473,12 @@ define function main(): {
    }
    println("balances:", ledger)
    println(length(failures), "failures")
-   for f in failures do: {
+   for const f in failures do: {
       println(" ", f.code, f.message)
    }
 }
 </code></pre>
-<pre><code class="language-text">balances: {"bob" : 50, "ann" : 0}
+<pre><code class="language-text">balances: {"ann" : 0, "bob" : 50}
 3 failures
   9002 bob would be overdrawn by 30
   9001 bad line 'carol': expected name:amount

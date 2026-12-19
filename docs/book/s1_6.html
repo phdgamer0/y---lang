@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -183,7 +183,7 @@
 </code></pre>
 <pre><code class="language-bash">$ ls -l hello.ymm hello.ymc
 </code></pre>
-<pre><code class="language-text">-rw-r--r-- 1 phd phd 366 Nov 28 06:55 hello.ymc
+<pre><code class="language-text">-rw-r--r-- 1 phd phd 306 Nov 28 06:55 hello.ymc
 -rw-r--r-- 1 phd phd  55 Nov 28 03:02 hello.ymm
 </code></pre>
 <p>The output file takes the name of the source file with the extension changed. It is placed in the folder that you ran the command from, which is not necessarily the folder that holds the source. The <code>.ymc</code> file is binary. It is larger than the source for a tiny program like this one, because it carries a header, a table of constants and the instructions. The header holds a format version and a fingerprint of the source file, which <code>ymm</code> uses when it loads the file.</p>
@@ -243,7 +243,7 @@ exit status: 1
 </code></pre>
 <pre><code class="language-bash">$ head -c 40 hello.ymc &gt; cut.ymc; ymm cut.ymc; echo "exit status: $?"
 </code></pre>
-<pre><code class="language-text">FATAL ERROR: cannot load cut.ymc: corrupt or truncated file (string longer than the file)
+<pre><code class="language-text">FATAL ERROR: cannot load cut.ymc: corrupt or truncated file (unexpected end of file)
 exit status: 1
 </code></pre>
 <p>The loader verifies the bytecode before it runs, so a truncated or edited file is rejected up front instead of misbehaving later.</p>
@@ -350,7 +350,7 @@ error: could not compile e_typo.ymm (1 error, 2 warnings)
 <p>The compile ended with an error and wrote no <code>.ymc</code>. In the normal run, the same program printed the warnings, and then died with a <code>NameError</code> when it reached the line. Compare the two. Compiling lets you find the mistake without running the program, which matters for programs that do things you do not want to repeat, such as writing files.</p>
 <p>The compile-only mode catches mistakes in code paths that never run in your tests. A normal run catches them only if execution gets there.</p>
 <p>A compiled file does not contain the modules it imports. <code>import "file.ymm"</code> is resolved when the <code>.ymc</code> runs, relative to the folder the program is started from, not the folder that holds the <code>.ymc</code>. This pair of files is a program and a module:</p>
-<pre><code class="language-ymm">define function twice(n): {
+<pre><code class="language-ymm">define function twice(const n): {
    return n * 2
 }
 </code></pre>
@@ -398,7 +398,11 @@ Program crashed: error code -3200100, process exit status 1
 <tr><td><code>ymm -c file.ymm</code></td><td>Writes <code>file.ymc</code> into the current folder. Long form: <code>--compile</code>.</td></tr>
 <tr><td><code>ymm -c -h file.ymm</code></td><td>Writes <code>file.yb</code> instead. Long form of <code>-h</code>: <code>--humanreadable</code>.</td></tr>
 <tr><td><code>ymm --emit-cpp file.ymm [-o out.cpp]</code></td><td>Writes the C++ translation only and does not build it.</td></tr>
-<tr><td><code>ymm -t file.ymm</code></td><td>Transpiles to C++ and builds a native binary. Long form: <code>--transpile</code>.</td></tr>
+<tr><td><code>ymm --max-depth N file.ymm</code></td><td>Sets the limit of nested calls (100 to 5,000,000, default 20,000). Chapter 8, section 8.10.4.</td></tr>
+<tr><td><code>ymm -t file.ymm [-o out]</code></td><td>Transpiles to C++ and builds a native binary. Long form: <code>--transpile</code>. <code>-o out</code> names the executable (the default is the file name without <code>.ymm</code>).</td></tr>
+<tr><td><code>ymm --release -c file.ymm</code>, <code>ymm --release -t file.ymm</code></td><td>Release build: every warning is an error, and overflow of fixed-width integers (<code>uint8</code> and the like) wraps around instead of raising <code>OverflowError</code>.</td></tr>
+<tr><td><code>ymm --int-overflow=bigint|raise|wrap -t file.ymm</code></td><td>Native strict builds only: what a plain <code>int</code> does when a result leaves 64 bits. <code>bigint</code> (the default) is the VM’s rule, <code>raise</code> throws <code>OverflowError</code>, <code>wrap</code> wraps in two’s complement. Also accepted with <code>--emit-cpp</code>. Section 14.4.7.</td></tr>
+<tr><td><code>ymm --strict-report -t file.ymm</code></td><td>Prints one line on stderr that says whether a strict file took the native backend (<code>strict-native: yes</code>) or why it did not.</td></tr>
 </tbody>
 </table>
 </div>
@@ -415,7 +419,7 @@ Program crashed: error code -3200100, process exit status 1
 Usage: ymm [-c [-h] | -t] &lt;file.ymm|file.ymc|file.yb&gt; [args...], ymm fix &lt;file.ymm&gt;, ymm explain [code]   (ymm --help for more)
 </code></pre>
 <h3 id="165-the-transpiler"><a class="header" href="#165-the-transpiler">1.6.5 The transpiler</a></h3>
-<p><code>ymm -t program.ymm</code> translates a program to C++ source, writes <code>program.cpp</code> next to the source, and builds a native executable with CMake. It is partial: it covers only part of the language. It needs the source tree that <code>ymm</code> was built from, because the build paths are fixed when <code>ymm</code> is compiled. That means it does not work with the prebuilt binaries. This chapter does not run it, and Chapter 14 (Tools, Internals and a Final Project) covers it and its limits.</p>
+<p><code>ymm -t program.ymm</code> translates a program to C++ source, writes <code>program.cpp</code> next to the source, and builds a native executable with CMake. It is partial: it covers only part of the language, though a file that starts with <code>#mode=strict</code> (Chapter 4) is built by a second, typed backend that covers most of it. <code>-o name</code> chooses the name of the executable. It needs the source tree that <code>ymm</code> was built from, because the build paths are fixed when <code>ymm</code> is compiled. That means it does not work with the prebuilt binaries. This chapter does not run it, and Chapter 14 (Tools, Internals and a Final Project) covers it and its limits.</p>
 <h3 id="166-which-form-should-you-use"><a class="header" href="#166-which-form-should-you-use">1.6.6 Which form should you use?</a></h3>
 <p>For everyday work, run the <code>.ymm</code> file. The check-and-compile step is fast, and the run reports warnings that the compiled forms skip. A <code>.ymc</code> is tied to the <code>ymm</code> that wrote it, so recompile after you update <code>ymm</code>. Use <code>-c</code> when you want to catch mistakes without running, or when you want to give a program to someone without giving away the source, or when start-up time matters. Use <code>-c -h</code> to learn how the compiler translates your code.</p>
 <h3 id="exercises-for-16"><a class="header" href="#exercises-for-16">Exercises for 1.6</a></h3>

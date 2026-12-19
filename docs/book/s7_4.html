@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -303,10 +303,10 @@ define function main(): {
 <pre><code class="language-ymm">define function main(): {
     let lo = 0
     let hi = 99
-    let target = 37
+    let const target = 37
     let guesses = 0
     while lo &lt;= hi do: {
-        let mid = (lo + hi) // 2
+        let const mid = (lo + hi) // 2
         guesses += 1
         if mid === target: {
             println("found", mid, "in", guesses, "guesses")
@@ -321,7 +321,7 @@ define function main(): {
 <p>Notice that <code>let mid</code> is declared inside the loop body. Each pass starts with a fresh <code>mid</code>; it does not exist after the loop. Section 7.8.4 discusses the scope of names declared in loop bodies.</p>
 <h3 id="744-building-a-list-of-results"><a class="header" href="#744-building-a-list-of-results">7.4.4 Building a list of results</a></h3>
 <p>Often a <code>while</code> loop collects results until it has enough of them. This one finds the first ten primes, using the <code>is_prime</code> test that the loop in the previous example inspired.</p>
-<pre><code class="language-ymm">define function is_prime(n): {
+<pre><code class="language-ymm">define function is_prime(const n): {
     if n &lt; 2: return false
     let d = 2
     while d * d &lt;= n do: {

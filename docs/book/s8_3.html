@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -176,11 +176,11 @@
                         <h2 id="83-parameters"><a class="header" href="#83-parameters">8.3 Parameters</a></h2>
 <h3 id="831-positional-parameters"><a class="header" href="#831-positional-parameters">8.3.1 Positional parameters</a></h3>
 <p>The simplest parameter is a bare name. Arguments are matched to such parameters by position: the first argument goes to the first parameter, the second to the second, and so on.</p>
-<pre><code class="language-ymm">define function rect_area(width, height): {
+<pre><code class="language-ymm">define function rect_area(const width, const height): {
    return width * height
 }
 
-define function describe(name, age, city): {
+define function describe(const name, const age, const city): {
    println(name, "is", age, "and lives in", city)
 }
 
@@ -193,7 +193,7 @@ define function main(): {
 Ada is 36 and lives in London
 </code></pre>
 <p>You must pass exactly as many arguments as there are parameters, unless some parameters have defaults (next section). Pass too few and the call fails with a <code>MissingArgumentError</code>; pass too many and it fails with a <code>TooManyArgumentsError</code>. Both inherit from <code>ArgumentError</code>, so a <code>catch ArgumentError</code> handles either, and there is a third subclass, <code>UnknownArgumentError</code>, for keyword arguments (Section 8.3.3).</p>
-<pre><code class="language-ymm">define function add(a, b): { return a + b }
+<pre><code class="language-ymm">define function add(const a, const b): { return a + b }
 
 define function main(): {
    try: { add(1) } catch MissingArgumentError as e do: { println("few:", e.message, e.code) }
@@ -248,7 +248,7 @@ Program crashed: error code -3040100, process exit status 1
 <p>Error checking of arguments happens when the call executes, not when the program is compiled. A program that contains <code>add(1)</code> still starts; it fails only if that line is reached. Chapter 12 describes the errors the compiler does catch up front.</p>
 <h3 id="832-default-values"><a class="header" href="#832-default-values">8.3.2 Default values</a></h3>
 <p>Give a parameter a default with <code>=</code>. If the caller leaves that argument out, the default is used.</p>
-<pre><code class="language-ymm">define function greet(name, greeting = "hello", punctuation = "."): {
+<pre><code class="language-ymm">define function greet(const name, const greeting = "hello", const punctuation = "."): {
    println(greeting + ", " + name + punctuation)
 }
 
@@ -352,7 +352,7 @@ define function main(): {
 <p>Notice <code>===</code> here. We use strict comparison throughout this chapter whenever we compare for exact equality. Loose <code>==</code> and <code>!=</code> compare only whether two values are both true or both false in the boolean sense, so <code>4 == 5</code> is true. Chapter 3 explains this fully.</p>
 <h3 id="833-keyword-arguments"><a class="header" href="#833-keyword-arguments">8.3.3 Keyword arguments</a></h3>
 <p>At the call you may name an argument: <code>f(b = 2)</code>. Named arguments can be given in any order and can be mixed with positional ones, with all the positional ones first.</p>
-<pre><code class="language-ymm">define function box(width, height, depth = 1): {
+<pre><code class="language-ymm">define function box(const width, const height, const depth = 1): {
    return width * height * depth
 }
 
@@ -370,7 +370,7 @@ define function main(): {
 </code></pre>
 <p>Naming makes calls with many parameters easier to read, and it lets you skip a default in the middle and set a later one: in <code>box(2, 3, depth = 4)</code> there is nothing to skip, but with <code>f(a, b = 1, c = 2)</code> the call <code>f(0, c = 9)</code> leaves <code>b</code> alone.</p>
 <p>Keyword arguments are checked against the parameter names. Each kind of mistake has its own error. A name that does not exist is an <code>UnknownArgumentError</code>; a parameter that is given both by position and by keyword is a <code>TooManyArgumentsError</code>, because that parameter received two values:</p>
-<pre><code class="language-ymm">define function box(width, height): { return width * height }
+<pre><code class="language-ymm">define function box(const width, const height): { return width * height }
 
 define function main(): {
    try: { box(1, 2, depth = 3) } catch UnknownArgumentError as e do: { println("unknown name:", e.message, e.code) }
@@ -417,7 +417,7 @@ error: could not compile positionallast.ymm (1 error)
 <p>Keyword arguments work for functions you define in y–. The built-in functions (<code>println</code>, <code>max</code>, <code>range</code>, <code>typeof</code>, and so on) are native code and take their arguments by position only. A keyword given to one of them raises an <code>ArgumentError</code> whose message says so (<code>max(a = 1, b = 2)</code> reports that <code>max()</code> does not take keyword arguments). The methods of the built-in types are a different matter: <code>d.sorted_keys(reverse = true)</code> accepts its option by name, as the man pages in <code>Documentations/ValueTypeDoc</code> show.</p>
 <h3 id="834-skipping-an-argument-with-omit"><a class="header" href="#834-skipping-an-argument-with-omit">8.3.4 Skipping an argument with <code>omit</code></a></h3>
 <p>Sometimes you want to give a later argument but let an earlier one fall back to its default, and you do not want to use names. The keyword <code>omit</code> stands for “use the default here”.</p>
-<pre><code class="language-ymm">define function connect(host = "localhost", port = 8080, secure = false): {
+<pre><code class="language-ymm">define function connect(const host = "localhost", const port = 8080, const secure = false): {
    println(host, port, secure)
 }
 

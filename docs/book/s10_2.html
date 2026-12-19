@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -185,9 +185,9 @@
 <tr><th>Syntax</th><th>Dunder</th><th>Called when</th></tr>
 </thead>
 <tbody>
-<tr><td><code>let b = a</code> (a plain copy)</td><td><code>__copy__</code></td><td>an object that something else already holds is stored in a new variable</td></tr>
+<tr><td><code>let b = a</code> (a plain binding)</td><td><code>__copy__</code></td><td>an object that something else already holds is bound to a new name: <code>let</code>, <code>=</code>, a plain argument, a field or element store, <code>append</code>, <code>insert</code>, <code>add</code>, a loop variable</td></tr>
 <tr><td><code>$a</code></td><td><code>__clone__</code></td><td>a deep copy reaches an instance (<code>$a</code>, a <code>$</code> parameter, or an object nested in a deep-copied value)</td></tr>
-<tr><td><code>@a</code></td><td><code>__ref__</code></td><td>a reference to an instance is taken</td></tr>
+<tr><td><code>@a</code></td><td><code>__ref__</code></td><td>a reference to an instance is taken (<code>let r = @a</code>, <code>f(@a)</code>, <code>@xs[i]</code>, <code>@o.f</code>, <code>for @x in xs</code>)</td></tr>
 </tbody>
 </table>
 </div>
@@ -207,7 +207,7 @@ define function main(): {
    println("1: let a = Box(1)")
    let a = Box(1)
    println("2: let b = a")
-   let b = a
+   let const b = a
    println("3: take(a)")
    println(take(a))
    println("4: a = Box(2)")
@@ -215,7 +215,7 @@ define function main(): {
    println("5: list")
    let l = [a]
    println("6: for")
-   for x in l do: { println(x.n) }
+   for const x in l do: { println(x.n) }
    println(a.n, b.n)
 }
 </code></pre>
@@ -223,22 +223,24 @@ define function main(): {
 2: let b = a
   __copy__ 1
 3: take(a)
-1
+  __copy__ 1
+101
 4: a = Box(2)
 5: list
 6: for
-2
+  __copy__ 2
+102
 2 101
 </code></pre>
 <p>The <code>__copy__</code> in <code>Box</code> builds a new <code>Box</code> with a number 100 higher, so we can see when a copy is made. The output shows:</p>
 <ul>
 <li><code>let a = Box(1)</code> did not call <code>__copy__</code>. The object on the right is brand new and nothing else holds it, so there is nothing to copy. The variable <code>a</code> holds <code>Box(1)</code>.</li>
 <li><code>let b = a</code> called <code>__copy__</code> on the object in <code>a</code>, which <code>a</code> still holds. <code>b</code> got the new <code>Box(101)</code>.</li>
-<li>Passing <code>a</code> to <code>take(a)</code> did not call <code>__copy__</code>. The function saw the same object.</li>
+<li>Passing <code>a</code> to <code>take(a)</code> called <code>__copy__</code>: a plain parameter is a binding like <code>let</code>, so the function received the copy (<code>take</code> returned <code>101</code>).</li>
 <li>The assignment <code>a = Box(2)</code> did not call it either: again the right-hand side is a fresh object. The last line, <code>2 101</code>, shows <code>a</code> holding <code>Box(2)</code> and <code>b</code> holding the copy.</li>
-<li>Putting <code>a</code> in a list, and iterating over a list with <code>for x in l</code>, called nothing.</li>
+<li>Putting <code>a</code> in a list literal called nothing: <code>[a]</code> shares its elements. Iterating with <code>for x in l</code> called it again, because the loop variable is bound to the element like any plain variable (the loop printed <code>102</code>, the copy of <code>Box(2)</code>).</li>
 </ul>
-<p>The practical rule: the <code>__copy__</code> of an object runs when an object that is already held somewhere is stored into a new variable. Arguments, list literals, loop variables and brand-new objects do not call it. If you write a <code>__copy__</code> that makes a different object from the original, as the example does on purpose, every such <code>let</code> stores that different object. The safe design is for <code>__copy__</code> to return an object equal to <code>self</code>, normally one that shares the same inner collections, which is what “shallow” means.</p>
+<p>The practical rule: the <code>__copy__</code> of an object runs at every plain binding of an object that is already held somewhere: <code>let</code>, <code>=</code>, <code>:=</code>, a by-value argument (also by keyword or default), a field store (<code>o.f = x</code>), an element store (<code>xs[i] = x</code>, <code>d[k] = x</code>), <code>append</code>, <code>insert</code>, <code>add</code>, each element of <code>extend</code>, and the variable of <code>for x in xs</code>. It does not depend on how many names share the object, only on whether the right-hand side is an object that exists already. A brand-new object (the result of a call or of a constructor, held by nothing else yet) is moved in, so <code>let a = Box(1)</code> and <code>f(Box(1))</code> call nothing, and neither do list, tuple, dict and set literals, <code>*args</code>, the receiver <code>self</code> of a method, or a <code>return</code>. If you write a <code>__copy__</code> that makes a different object from the original, as the example does on purpose, every such <code>let</code> stores that different object. The safe design is for <code>__copy__</code> to return an object equal to <code>self</code>, normally one that shares the same inner collections, which is what “shallow” means.</p>
 <p><code>$a</code> calls <code>__clone__</code> and <code>@a</code> calls <code>__ref__</code>:</p>
 <pre><code class="language-ymm">define class Box: {
    #public:
@@ -254,13 +256,13 @@ define function main(): {
    #private:
    #protected:
 }
-define function show(x): { println("  in show", x.items) }
+define function show(const x): { println("  in show", x.items) }
 define function main(): {
    let a = Box([1, 2])
    println("let b = a")
-   let b = a
+   let const b = a
    println("let c = $a")
-   let c = $a
+   let const c = $a
    println("let d = @a")
    let d = @a
    println("show(a)")
@@ -278,6 +280,7 @@ let c = $a
   __clone__ called
 let d = @a
 show(a)
+  __copy__ called
   in show [1, 2]
 show(@a)
   in show [1, 2]
@@ -286,7 +289,7 @@ show($a)
   in show [1, 2]
 [1, 2] [1, 2] [1, 2]
 </code></pre>
-<p>In the output, <code>let b = a</code> called <code>__copy__</code> once (the first line of <code>__copy__ called</code>). <code>let c = $a</code> printed <code>__clone__ called</code> exactly once. <code>let d = @a</code> printed nothing, because the class has no <code>__ref__</code>, so the reference is taken the usual way. <code>show($a)</code> printed <code>__clone__ called</code> before the function ran, because the <code>$</code> is applied to <code>a</code> before the call. The list in <code>b.items</code> is the list of <code>a</code>, and <code>c.items</code> is another list, because <code>__clone__</code> here returns <code>Box($self.items)</code>. The <code>$</code> inside it is the ordinary deep copy of the list.</p>
+<p>In the output, <code>let b = a</code> called <code>__copy__</code> once (the first line of <code>__copy__ called</code>), and so did <code>show(a)</code>, whose parameter is a plain binding. <code>let c = $a</code> printed <code>__clone__ called</code> exactly once. <code>let d = @a</code> printed nothing, because the class has no <code>__ref__</code>, so the reference is taken the usual way; <code>show(@a)</code> printed nothing for the same reason. <code>show($a)</code> printed <code>__clone__ called</code> before the function ran, because the <code>$</code> is applied to <code>a</code> before the call. The list in <code>b.items</code> is the list of <code>a</code>, and <code>c.items</code> is another list, because <code>__clone__</code> here returns <code>Box($self.items)</code>. The <code>$</code> inside it is the ordinary deep copy of the list.</p>
 <p><code>__ref__</code> is called when <code>@x</code> is applied to an instance. A class without <code>__ref__</code> gets an ordinary reference.</p>
 <pre><code class="language-ymm">define class T: {
    #public:
@@ -371,8 +374,8 @@ define class Outer: {
 }
 define function main(): {
    let a = Outer()
-   let b = a
-   let c = $a
+   let const b = a
+   let const c = $a
    a.items.append(3)
    a.inner.v = 99
    println(a.items, b.items, c.items)
@@ -436,16 +439,16 @@ define function take($c): { return c.name }
 define function main(): {
    let c = Conn("solo")
    println("direct")
-   let d = $c
+   let const d = $c
    println(d.name)
    println("by-value parameter")
    println(take(c))
    println("inside a list")
-   let l = $[c]
+   let const l = $[c]
    println(l[0].name)
    println("inside another object")
-   let h = {"conn": c}
-   let h2 = $h
+   let const h = {"conn": c}
+   let const h2 = $h
    println(h2["conn"].name)
 }
 </code></pre>
@@ -474,7 +477,7 @@ solo-copy
 }
 define function main(): {
    let a = Box(1)
-   let b = a
+   let const b = a
    println(b)
 }
 </code></pre>

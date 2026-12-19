@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -175,7 +175,7 @@
                     <main>
                         <h2 id="141-bytecode-files-ymc-and-yb"><a class="header" href="#141-bytecode-files-ymc-and-yb">14.1 Bytecode files: <code>.ymc</code> and <code>.yb</code></a></h2>
 <p>Chapter 1 showed that <code>ymm -c file.ymm</code> compiles a program instead of running it, and Chapter 2 explained the pipeline: the lexer turns text into tokens, the parser turns tokens into a syntax tree, the linter inspects the tree, and the compiler turns the tree into bytecode that the virtual machine runs. Compiling with <code>-c</code> stops after the compiler and saves the bytecode. Here is the program we will use for the whole section.</p>
-<pre><code class="language-ymm">define function square(n) -&gt; int(): {
+<pre><code class="language-ymm">define function square(const n) -&gt; int(): {
     return n * n
 }
 
@@ -205,19 +205,27 @@ usage: ymm                          start the interactive shell
        ymm -c file.ymm              compile to file.ymc (in the current directory)
        ymm -c -h file.ymm           compile to the readable file.yb
        ymm --emit-cpp file.ymm [-o out.cpp]   write the C++ only, do not compile
-       ymm -t file.ymm              transpile to C++ and build a native executable
+       ymm -t file.ymm [-o out]     transpile to C++ and build a native executable (default name: file)
+       ymm --release -c|-t file.ymm warnings are errors; fixed-width overflow wraps instead of raising
+       ymm --int-overflow=bigint|raise|wrap --emit-cpp|-t file.ymm   native strict code only: a plain `int` that leaves 64 bits becomes a bigint
+                                    (default, the VM's rule), raises OverflowError, or wraps (two's complement); `bigint` variables are unchanged
+       ymm --strict-report -t file.ymm   say on stderr whether a strict file took the native backend
        ymm file.ymc|file.yb         run a compiled program
        ymm fix file.ymm             apply the suggestions of the diagnostics to the file
        ymm fix --dry-run file.ymm   show what `fix` would change
        ymm explain E0012            explain an error code, an error type or a lint in depth
        ymm explain                  list every error code and lint
+       ymm --max-depth N file.ymm   allow N nested calls before RecursionError (default 20000; also ymm.json
+                                    "max_call_depth" next to the program, or the environment variable YMM_MAX_DEPTH)
+       ymm -D NAME[=value] file.ymm define NAME for &lt;&lt;ifdef&gt;&gt; / &lt;&lt;if&gt;&gt; (also ymm.json "defines": {"NAME": value})
        ymm -h, --help               show this help
        ymm --version                show the version
 y-- 1.0.0
 </code></pre>
+<p><code>-t</code> takes <code>-o out</code> to name the executable. <code>--release</code> goes with <code>-c</code> or <code>-t</code>: every warning is an error, and fixed-width integers wrap on overflow instead of raising <code>OverflowError</code> (section 14.4.6). <code>--strict-report -t</code> prints on stderr whether a strict file took the native backend. <code>--int-overflow=bigint|raise|wrap</code> chooses what a plain <code>int</code> does in a native strict build when it leaves 64 bits (section 14.4.7).</p>
 <p><code>-h</code> alone prints the same help, and <code>ymm</code> with no arguments starts the shell (section 14.6). The words after the script’s path belong to the program. A <code>main</code> with one parameter receives them as one list, empty when there are none; a <code>main</code> with a variadic parameter receives a tuple whose first element is the script’s path; <code>main()</code> receives nothing.</p>
 <pre><code class="language-ymm">#!/usr/bin/env ymm
-define function main(args): {
+define function main(const args): {
     println(length(args), args)
 }
 </code></pre>
@@ -230,7 +238,7 @@ ymm args.ymm one "two words" 3
 <p>The first line of that file, <code>#!/usr/bin/env ymm</code>, is ignored by <code>ymm</code>, so a script can be made executable and started by name. Every argument arrives as a string.</p>
 <p>Two more driver behaviours are worth knowing before you read compiled files. A program without a <code>main</code> still loads, but the linter says so (the <code>missing-main</code> lint, Appendix D); two <code>main</code> functions, or any function defined twice with the same parameters, is an error. And when a program ends with an uncaught error, the last line tells you the error code and that the process exited with status 1:</p>
 <pre><code class="language-ymm">define function main(): {
-    let d = 0
+    let const d = 0
     println(1 / d)
 }
 </code></pre>
@@ -289,9 +297,9 @@ instead.
 <p>A diagnostic that knows the correction says so. It adds a <code>= suggestion:</code> line and the corrected source line, marked with <code>~</code> in the gutter. <code>ymm fix file.ymm</code> applies every such suggestion and rewrites the file; <code>ymm fix --dry-run file.ymm</code> only prints what it would change. Here is a program with four fixable problems:</p>
 <pre><code class="language-ymm">define function main(): {
     let name = "yaz"
-    let count = 3
+    let const count = 3
     let s = "abc"
-    let t = s.upper()
+    let const t = s.upper()
     if count == 3: { println(t, s) }
     println(f"done")
 }
@@ -309,13 +317,13 @@ instead.
 2 ~     let _name = "yaz"
 
 warning[W0022 inplace-result]: 'upper' also changes 's' itself
- --&gt; fixme.ymm:5:13
+ --&gt; fixme.ymm:5:19
   |
-5 |     let t = s.upper()
-  |             ^
+5 |     let const t = s.upper()
+  |                   ^
   = help: methods work in place and return the receiver, so 't' and 's' both hold the new value; `($s).upper(...)` works on a copy
   = suggestion: work on a copy: `($s).upper(...)`
-5 ~     let t = ($s).upper()
+5 ~     let const t = ($s).upper()
 
 warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
  --&gt; fixme.ymm:6:14
@@ -576,7 +584,7 @@ Successfully compiled to sq.yb
 <p>Several of the “fast” opcodes are what the changelog calls fused instructions: one opcode doing the work of a short sequence. <code>SET_LOCAL_POP</code> is a store followed by a pop. <code>ARITH_LOCAL</code> is “read a local, do arithmetic with a constant, write it back”. <code>JUMP_IF_NOT_LT</code> fuses a comparison with the jump that tests it. They are why a loop like <code>for let i = 0 if i &lt; n then i++</code> costs only a few instructions per iteration.</p>
 <h3 id="1415-a-function-with-a-try"><a class="header" href="#1415-a-function-with-a-try">14.1.5 A function with a <code>try</code></a></h3>
 <p>Exception handling is also visible in the bytecode. Here is a program with a function that catches an error and a loop that uses a locked variable.</p>
-<pre><code class="language-ymm">define function ratio(a: int, b: int): {
+<pre><code class="language-ymm">define function ratio(const a: int, const b: int): {
     try: {
         return a // b
     } catch DivisionByZeroError do: {
@@ -587,7 +595,7 @@ Successfully compiled to sq.yb
 define function main(): {
     let total := 0
     let items = [4, 8, 15]
-    for v in items do: {
+    for const v in items do: {
         total += v
     }
     println(f"total={total}", ratio(total, 0))
@@ -642,7 +650,7 @@ Successfully compiled to safe.yb
 <p><code>SET_FLAGS 2</code> is the <code>:=</code> lock. The constants <code>4</code>, <code>8</code> and <code>15</code> are pushed one at a time and <code>BUILD_LIST 3</code> gathers them. The <code>GET_LOCAL</code> operands show slot numbers: <code>total</code> is slot 0, <code>items</code> is slot 1, and the iterator machinery takes slots 2 and 3, so the loop variable <code>v</code> is slot 4. The <code>FOR_ITER</code> operands are the jump distance, the number of loop variables, and two bit masks that record which loop variables are references (<code>for @v</code>) and which are <code>const</code>.</p>
 <h3 id="1416-spread-comprehensions-and-finally-in-the-listing"><a class="header" href="#1416-spread-comprehensions-and-finally-in-the-listing">14.1.6 Spread, comprehensions and <code>finally</code> in the listing</a></h3>
 <p>Three newer features show up as instructions of their own. The first is spread in a call. <code>add3(1, *xs)</code> cannot be a plain <code>CALL 3</code>, because the number of arguments is not known until the list <code>xs</code> is looked at.</p>
-<pre><code class="language-ymm">define function add3(a, b, c): {
+<pre><code class="language-ymm">define function add3(const a, const b, const c): {
     return a + b + c
 }
 
@@ -731,7 +739,7 @@ Successfully compiled to comp.yb
 </code></pre>
 <p>Read it as two nested loops. <code>BUILD_LIST 0</code> creates the result. The first <code>FOR_ITER</code> (address 7) walks <code>a</code>, the second (address 18) walks <code>b</code>. The <code>if x !== y</code> clause is <code>STRICT_NEQ</code> and <code>JUMP_IF_FALSE</code>; when it passes, the element expression is computed (<code>MUL</code>) and <code>LIST_APPEND 7</code> adds it to the list that lives 7 slots down the stack. Each <code>LOOP</code> jumps back to its own <code>FOR_ITER</code>. (The filter is written <code>!==</code> on purpose: the loose <code>!=</code> compares truthiness, and two non-zero numbers are loosely equal, so <code>x != y</code> would reject every pair here.)</p>
 <p>The third is <code>finally</code>. The VM has no separate “finally” mechanism that runs after the fact. The compiler copies the <code>finally</code> block to every place where control can leave the <code>try</code>, so that it runs exactly once on every path:</p>
-<pre><code class="language-ymm">define function parse(text): {
+<pre><code class="language-ymm">define function parse(const text): {
     try: {
         return int(text)
     } catch ValueError do: {
@@ -845,7 +853,7 @@ ymm junk.ymc
 ymm cut.ymc
 </code></pre>
 <pre><code class="language-text">FATAL ERROR: cannot load junk.ymc: not a ymm compiled file (missing header); it was made by an older ymm or is damaged: recompile it from the .ymm source with `ymm -c`
-FATAL ERROR: cannot load cut.ymc: corrupt or truncated file (string longer than the file)
+FATAL ERROR: cannot load cut.ymc: corrupt or truncated file (unexpected end of file)
 </code></pre>
 <p>Every refusal has the same form, <code>FATAL ERROR: cannot load FILE: REASON</code>, and the exit status is 1. Nothing of the program has run.</p>
 <p>The second layer is a <strong>bytecode verifier</strong>. It does not trust the instructions inside a file that has a good header either. For each function it checks that every opcode exists, that each instruction is whole, that every constant index points into the constant pool and has the type the instruction needs, that the line table is as long as the code, and, by following every path through the code and counting the values on the stack, that no instruction takes more values than are there, that two paths meeting at one instruction agree about the stack height, that every local slot named exists, and that every jump lands on the start of an instruction inside the code. These are the properties the virtual machine relies on to run without checking each one again. Here are four ways to break them, each made from <code>sq.yb</code> with <code>sed</code>:</p>
@@ -879,7 +887,7 @@ ymm b5.yb
 <p>The sum of 1, 2 and 3 is 6, not 14. A change to a constant, as in the first example, is also invisible to it. Values are not typed by the verifier either: an <code>ADD</code> fed two lists is not a corrupt file, it is a runtime <code>TypeError</code>, which the VM reports like any other. So the rule is: a damaged file is refused or fails with an ordinary error, and does not crash the interpreter; a deliberately altered one still does what the new instructions say. Do not run a bytecode file from someone you would not run a program from.</p>
 <h3 id="1418-errors-from-compiled-programs"><a class="header" href="#1418-errors-from-compiled-programs">14.1.8 Errors from compiled programs</a></h3>
 <p>A compiled program knows the line and column of every instruction, and its header remembers which <code>.ymm</code> it came from. When that file is still where it was and has not changed (same size, same hash), an uncaught error shows the source line and the underline exactly as it does for the <code>.ymm</code>.</p>
-<pre><code class="language-ymm">define function pick(items, i): {
+<pre><code class="language-ymm">define function pick(items, const i): {
     return items[i]
 }
 

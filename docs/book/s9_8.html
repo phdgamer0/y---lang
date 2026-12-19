@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -311,7 +311,7 @@ define function main(): {
 <pre><code class="language-ymm">define class Base: {
    #public:
       define function __construct__(name): { let self.name = name }
-      define function greet(greeting = "hello"): { return f"{greeting}, {self.name}" }
+      define function greet(const greeting = "hello"): { return f"{greeting}, {self.name}" }
    #protected:
    #private:
 }
@@ -379,9 +379,9 @@ define class Leaf: inherits Mid: {
    #private:
 }
 define function main(): {
-   let m = Mid(1)
+   let const m = Mid(1)
    println(m.a)
-   let l = Leaf(2, 3)
+   let const l = Leaf(2, 3)
    println(l.a, l.b)
    try: { let _z = Mid() } catch Error as e do: { println(e.message) }
 }
@@ -454,7 +454,7 @@ define class Child: inherits Parent: {
    #private:
 }
 define function main(): {
-   let c = Child("x")
+   let const c = Child("x")
    println(c.name)
 }
 </code></pre>
@@ -466,7 +466,7 @@ define function main(): {
    = note: AttributeError (code -3020000): an object has no such field or method
    = help: call it on an object: `Cls().method()`
    = called from:
-       main() at ex48.ymm:16:12
+       main() at ex48.ymm:16:18
 
 Program crashed: error code -3020000, process exit status 1
 </code></pre>
@@ -570,20 +570,20 @@ area() must be overridden
 <pre><code class="language-ymm">define class Animal: { #public: #protected: #private: }
 define class Dog: inherits Animal: { #public: #protected: #private: }
 define class Cat: inherits Animal: { #public: #protected: #private: }
-define function count_kind(items, kind): {
+define function count_kind(items, const kind): {
    let n = 0
-   for it in items do: {
+   for const it in items do: {
       if it is kind: { n += 1 }
    }
    return n
 }
 define function main(): {
-   let d = Dog()
+   let const d = Dog()
    println(d is Dog, d is Animal, d is Cat)
    println(d is not Cat, 5 is Dog, None is Animal)
    let zoo = [Dog(), Cat(), Dog(), Animal()]
    println(count_kind(zoo, Dog), count_kind(zoo, Animal), count_kind(zoo, Cat))
-   let c = Cat()
+   let const c = Cat()
    println(d is c, d is d)
    println(Dog is Dog)
 }
@@ -598,7 +598,7 @@ true
 <p><code>x.__class_name__</code> gives the name of the object’s own class as a string, and <code>x.__mro__</code> lists the class names from the object’s class up through its ancestors, which is the way to test for a class by name:</p>
 <pre><code class="language-ymm">define class Animal: { #public: #protected: #private: }
 define class Dog: inherits Animal: { #public: #protected: #private: }
-define function is_named(o, name): { return name is in o.__mro__ }
+define function is_named(const o, const name): { return name is in o.__mro__ }
 define function main(): {
    let d = Dog()
    println(d.__class_name__, Dog.__class_name__)
@@ -617,14 +617,14 @@ define class Q: inherits P: { #public: #protected: #private: }
 define function takes(_o: object()): { return "ok" }
 define function main(): {
    let q = Q()
-   let r = q
+   let const r = q
    println(q is r, q is Q(), q is not r)
    println(typeof(q), typeof(Q))
    println(q.__parents__, Q.__parents__)
    println(takes(q))
    try: { takes(5) } catch Error as e do: { println(e.message) }
    println(q is P, q is Q, P() is Q)
-   let l: list()[object()] = [P(), Q()]
+   let const l: list()[object()] = [P(), Q()]
    println(length(l))
 }
 </code></pre>
@@ -637,6 +637,33 @@ true true false
 2
 </code></pre>
 <p>Here <code>q is r</code> is true (two names, one object), <code>q is Q()</code> is false (the right side is a new object, a different one), and <code>q is not r</code> is false. In <code>println(q is P, q is Q, P() is Q)</code> the right side is a class each time: <code>q is P</code> is true because <code>Q</code> inherits <code>P</code>, <code>q is Q</code> is true, and <code>P() is Q</code> is false because a <code>P</code> is not a <code>Q</code>. <code>takes(5)</code> is refused because <code>5</code> is not an object, and the message names the expected and the given type. A list typed <code>list()[object()]</code> accepts instances of any class.</p>
+<p>In a strict file (Chapter 4) the check happens before the program runs: an argument that is not an instance of some class is a compile-time error, and <code>if o is C as v:</code> narrows <code>o</code> to the class <code>C</code> inside the block, so the fields of <code>C</code> can be read through <code>v</code>:</p>
+<pre><code class="language-ymm">#mode=strict
+define class C: { #public: let n := 4  #protected: #private: }
+define class D: { #public: let m := 9  #protected: #private: }
+define function describe(const o: object()) -&gt; string(): {
+   if o is C as const v: { return "C " + string(v.n) }
+   return "other"
+}
+define function main() -&gt; int(): {
+   println(describe(C()))
+   println(describe(D()))
+   return 0
+}
+</code></pre>
+<pre><code class="language-text">C 4
+other
+</code></pre>
+<p>The native build (<code>ymm -t</code>) prints the same. Adding <code>println(describe(5))</code> to <code>main</code> stops the compiler:</p>
+<pre><code class="language-text">error[S0017 type-mismatch]: cannot call 'describe': argument 1 ('o') is int but the parameter is object
+  --&gt; obj_any.ymm:11:12
+   |
+11 |    println(describe(5))
+   |            ^^^^^^^^
+   = help: the definition is describe(o: object) -&gt; str
+
+error: could not compile obj_any.ymm (1 error)
+</code></pre>
 <p><strong>Class names as types.</strong> A class name works wherever a type is expected: a declaration, a parameter, a return type, a field. An object of that class fits, and so does an object of any subclass; an object of an unrelated class, or a value that is not an object, is a <code>TypeError</code>:</p>
 <pre><code class="language-ymm">define class Point: {
    #public:
@@ -651,7 +678,7 @@ define class Pixel: inherits Point: {
    #private:
 }
 define class Other: { #public: #protected: #private: }
-define function norm1(p: Point): { return p.x + p.y }
+define function norm1(const p: Point): { return p.x + p.y }
 define function make() -&gt; Point: { return Pixel(1, 2, "red") }
 define function bad() -&gt; Point: { return Other() }
 define function main(): {

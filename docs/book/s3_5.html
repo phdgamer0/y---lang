@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -194,8 +194,8 @@
 </div>
 <p>There is no unary plus: <code>+5</code> is a syntax error (section 3.10).</p>
 <pre><code class="language-ymm">define function main(): {
-   let a = 17
-   let b = 5
+   let const a = 17
+   let const b = 5
    println("a + b  =", a + b)
    println("a - b  =", a - b)
    println("a * b  =", a * b)
@@ -240,8 +240,8 @@ float integer
    println(7 // 2, 7 % 2, -7 // 2, -7 % 2)
    println(7 // -2, 7 % -2, -7 // -2, -7 % -2)
    println(7.5 // 2, -7.5 // 2, 7.5 % 2, -7.5 % 2, -7.0 % 2)
-   let a = -7
-   let b = 2
+   let const a = -7
+   let const b = 2
    println(a // b * b + a % b === a)
    println(a // b, a % b, a / b)
 }
@@ -274,16 +274,16 @@ true
 </code></pre>
 <p><code>3 ** 2 + 2</code> and <code>3 ** 2 * 2</code> do what mathematics says. So do the forms where the power is on the right of <code>*</code>, <code>/</code>, <code>//</code>, <code>%</code>, <code>+</code> and <code>-</code>.</p>
 <pre><code class="language-ymm">define function main(): {
-   let a = 2
-   let b = 3
+   let const a = 2
+   let const b = 3
    println(a * b ** 2)
 }
 </code></pre>
 <pre><code class="language-text">18
 </code></pre>
 <pre><code class="language-ymm">define function main(): {
-   let a = 2
-   let b = 3
+   let const a = 2
+   let const b = 3
    println(a * (b ** 2))
    println(b ** 2 * a)
    println(a + b ** 2)
@@ -297,7 +297,7 @@ true
 </code></pre>
 <p><code>a * b ** 2</code> is <code>a * (b ** 2)</code>, and <code>10 - b ** 2</code> is <code>10 - (b ** 2)</code>. The right operand of <code>*</code> is a power expression, so a power never has to be parenthesised. The same holds for division.</p>
 <pre><code class="language-ymm">define function main(): {
-   let a = 8
+   let const a = 8
    println(a / 2 ** 2)
 }
 </code></pre>
@@ -306,7 +306,7 @@ true
 <h4 id="unary-minus-and-power"><a class="header" href="#unary-minus-and-power">Unary minus and power</a></h4>
 <p>Unary minus is looser than <code>**</code>: <code>-x ** 2</code> means <code>-(x ** 2)</code>, as in mathematics and in Python.</p>
 <pre><code class="language-ymm">define function main(): {
-   let x = 3
+   let const x = 3
    println(-x ** 2)
    println(-(x ** 2))
    println(0 - x ** 2)
@@ -324,7 +324,7 @@ true
 </code></pre>
 <p>With <code>x = 3</code> the first line prints -9, the negative of the square, and <code>(-x) ** 2</code> is 9. The exponent may carry its own minus sign: <code>2 ** -x</code> parses as <code>2 ** (-x)</code>, which is 0.125. The prefix operators <code>not</code>, <code>!!</code>, <code>$</code>, <code>@</code>, <code>++</code> and <code>--</code> are tighter than <code>**</code>, so <code>not x ** 2</code> is <code>(not x) ** 2</code> (section 3.13 lists every level).</p>
 <pre><code class="language-ymm">define function main(): {
-   let x = 3
+   let const x = 3
    println(-x ** 2, (-x) ** 2, not x ** 2, !!x ** 2)
    println(2 ** 3 * 2, 2 * 3 ** 2, 10 - 2 ** 2 * 2, 2 * 3 ** 2 ** 2)
    println(8 // 2 ** 2, 7 % 2 ** 2, 6 / 2 ** 2, 2 ** -1, -2 ** -2)
@@ -353,7 +353,7 @@ true
 </code></pre>
 <p><code>2 ** -1</code> is 0.5, <code>1 ** -5</code> is <code>1.0</code> (a float, even though the value is whole), and <code>2 ** 0.5</code> is the square root of two. <code>0 ** 0</code> is 1, and <code>0 ** 5</code> is 0. The one impossible case is zero raised to a negative number:</p>
 <pre><code class="language-ymm">define function main(): {
-   let zero = 0
+   let const zero = 0
    println(zero ** -1)
 }
 </code></pre>
@@ -370,8 +370,8 @@ Program crashed: error code -3400100, process exit status 1
 <h3 id="354-big-integers"><a class="header" href="#354-big-integers">3.5.4 Big integers</a></h3>
 <p>All integer arithmetic checks for overflow. When a result no longer fits in 64 bits, the value silently becomes a BigInt of unlimited size, for <code>+</code>, <code>-</code>, <code>*</code>, <code>**</code>, <code>//</code>, <code>%</code> and the shifts of section 3.9. When a result fits in 64 bits again, it is an ordinary integer again.</p>
 <pre><code class="language-ymm">define function main(): {
-   let big = 9223372036854775807
-   let small = -9223372036854775807
+   let const big = 9223372036854775807
+   let const small = -9223372036854775807
    println(big + 1)
    println(small - 2)
    println(big * 3)
@@ -392,7 +392,7 @@ Program crashed: error code -3400100, process exit status 1
 <p><code>3 ** 39</code> is the last power of three that fits in 63 bits; <code>3 ** 40</code> and above are BigInts, and the printed values are exact. The cost is speed: BigInt arithmetic is much slower than 64-bit arithmetic, so a loop that overflows by accident becomes slow without any warning. A variable that you have locked to the 64-bit representation raises a <code>TypeError</code> instead of growing (section 3.4.2 and Chapter 4).</p>
 <p>Division, remainder, true division and conversion to a float work on BigInts and follow the same rules as for ordinary integers.</p>
 <pre><code class="language-ymm">define function main(): {
-   let b = 2 ** 70
+   let const b = 2 ** 70
    println(b // 3, b % 1000)
    println(-b // 3, -b % 1000)
    println(b / 3, b / b, typeof(b / b))
@@ -411,7 +411,7 @@ Program crashed: error code -3400100, process exit status 1
 <p><code>//</code> and <code>%</code> floor as before (<code>-b // 3</code> is one lower than <code>b // 3</code> negated, and <code>-b % 1000</code> is <code>1000 - b % 1000</code>). <code>b / 3</code> is a float and loses digits, as any float does, while <code>b // 3</code> is exact. <code>b / b</code> is the float 1.0. A BigInt result that fits in 64 bits is an ordinary integer, so <code>b - (b - 5)</code> is the integer 5.</p>
 <p>The smallest 64-bit integer is a good test, because its negation does not fit.</p>
 <pre><code class="language-ymm">define function main(): {
-   let low = -9223372036854775807 - 1
+   let const low = -9223372036854775807 - 1
    println(low)
    println(-low)
    println(low - 1)
@@ -419,7 +419,7 @@ Program crashed: error code -3400100, process exit status 1
    println(low // -1, low % -1)
    println(typeof(-low), typeof(low))
    let fact = 1
-   for i in 1...25 do: {
+   for const i in 1...25 do: {
       fact *= i
    }
    println(fact)
@@ -438,8 +438,8 @@ integer integer
 <p><code>-low</code> is 9223372036854775808, a BigInt, and <code>low - 1</code> goes one past the other end. The last two lines build 25 factorial by repeated multiplication and take it apart again with <code>//</code> and <code>%</code>: all exact. Comparing a BigInt with a float is covered in section 3.6.2.</p>
 <p>The built-in <code>bigint(x)</code> converts a number, a boolean or a string of digits to an integer of unlimited size:</p>
 <pre><code class="language-ymm">define function main(): {
-   let a = bigint(5)
-   let b = bigint("123456789012345678901234567890")
+   let const a = bigint(5)
+   let const b = bigint("123456789012345678901234567890")
    println(a, typeof(a), b, typeof(b))
    println(bigint(2 ** 70) + 1)
    println(bigint(3.0), bigint(true))
@@ -459,7 +459,7 @@ instance Invalid literal for bigint(): 'x1'
 <h3 id="355-division-by-zero"><a class="header" href="#355-division-by-zero">3.5.5 Division by zero</a></h3>
 <p>Dividing by zero raises <code>DivisionByZeroError</code> for <code>/</code>, <code>//</code> and <code>%</code>, for integers, BigInts and floats alike. Chapter 11 covers errors fully; here is the short version, with <code>try</code> and <code>catch</code>.</p>
 <pre><code class="language-ymm">define function main(): {
-   let n = 0
+   let const n = 0
    println(5 / n)
 }
 </code></pre>
@@ -474,7 +474,7 @@ Program crashed: error code -3400100, process exit status 1
 </code></pre>
 <p>The error report shows the message, the location of the operator, and the error’s numeric code. Left uncaught it ends the program. The same errors can be caught.</p>
 <pre><code class="language-ymm">define function main(): {
-   let n = 0
+   let const n = 0
    try: {
       println(5 // n)
    } catch DivisionByZeroError as e do: {
@@ -539,7 +539,7 @@ Program crashed: error code -3030000, process exit status 1
 <pre><code class="language-ymm">define function main(): {
    println([1, 2] + [3], [0] * 3)
    println([1, 2] + [3] === [1, 2, 3])
-   let xs = [1, 2]
+   let const xs = [1, 2]
    println(xs + [3], xs)
 }
 </code></pre>
@@ -639,7 +639,7 @@ Program crashed: error code -3030000, process exit status 1
    println(true &lt; 2, 1 &lt; true, true &gt; false, true &lt;= 1, true === 1, true == 1)
    println(true &amp;&amp; false, true || false, true ^^ true, true &lt;&lt; 3)
    let total = 0
-   for ok in [true, false, true, true] do: {
+   for const ok in [true, false, true, true] do: {
       total += ok
    }
    println(total)

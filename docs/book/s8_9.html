@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -236,7 +236,7 @@ define function main(): {
 <p>The cache stores results by the values of the arguments, after the defaults have been filled in. So all of these calls to the same function share a single entry:</p>
 <pre><code class="language-ymm">let calls = 0
 
-define cached function add(a, b = 2): {
+define cached function add(const a, const b = 2): {
    calls += 1
    return a + b
 }
@@ -280,7 +280,7 @@ define function main(): {
 <p>Containers are compared by content. Two different lists with equal elements hit the same entry:</p>
 <pre><code class="language-ymm">let calls = 0
 
-define cached function size(items): {
+define cached function size(const items): {
    calls += 1
    return length(items)
 }
@@ -342,7 +342,7 @@ second failure
 <h3 id="894-cached-lambdas"><a class="header" href="#894-cached-lambdas">8.9.4 Cached lambdas</a></h3>
 <p>Lambdas, introduced in Section 8.11, can be cached too. The keyword order is <code>define cached lambda function</code>:</p>
 <pre><code class="language-ymm">define function main(): {
-   let f = define cached lambda function(x): {
+   let const f = define cached lambda function(x): {
       println("lam", x)
       return x * 2
    }

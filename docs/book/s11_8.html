@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -229,7 +229,7 @@ outer sees line 2
    #private:
    #protected:
 }
-define function readRecord(id): {
+define function readRecord(const id): {
    let table = {1: "alpha", 2: "beta"}
    return table[id]
 }
@@ -258,7 +258,7 @@ caused by: KeyError: Key not found: 9
 <p>Wrap when a lower-level error would be meaningless to the caller. Rethrow unchanged when the error is already meaningful and you only want to add logging or release something.</p>
 <h3 id="1183-retrying"><a class="header" href="#1183-retrying">11.8.3 Retrying</a></h3>
 <p>Some errors are temporary. A handler can try again. Here an operation fails twice and succeeds on the third attempt:</p>
-<pre><code class="language-ymm">define function attempt(n): {
+<pre><code class="language-ymm">define function attempt(const n): {
    if n &lt; 3: { throw IOError, "flaky " + string(n) }
    return "ok on attempt " + string(n)
 }
@@ -283,12 +283,12 @@ ok on attempt 3
 <p>The loop runs until <code>result</code> has a value. Each failure is caught inside the loop, printed, and the loop continues. Real programs add a limit to the number of attempts, so that a permanent failure does not loop forever, and a delay between attempts. Without a limit, the example would never stop if <code>attempt</code> always failed.</p>
 <h3 id="1184-translating-errors-into-values"><a class="header" href="#1184-translating-errors-into-values">11.8.4 Translating errors into values</a></h3>
 <p>Some failures are expected so often that an error is the wrong tool. A search that finds nothing is not exceptional. For those cases, return a value that means “nothing”:</p>
-<pre><code class="language-ymm">define function safeDivide(a, b): {
+<pre><code class="language-ymm">define function safeDivide(const a, const b): {
    if b === 0: { return None }
    return a / b
 }
 define function main(): {
-   let r = safeDivide(10, 0)
+   let const r = safeDivide(10, 0)
    if r === None: { println("no result") } else: { println(r) }
    println(safeDivide(10, 4))
 }

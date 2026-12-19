@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -180,14 +180,14 @@
 <h3 id="312-there-is-no-statement-terminator"><a class="header" href="#312-there-is-no-statement-terminator">3.1.2 There is no statement terminator</a></h3>
 <p>In C you end a statement with <code>;</code>. In y– you do not end statements with anything. A statement ends where the parser can see that the next token cannot continue it. That rule is easy to live with, and the examples below show the consequences.</p>
 <pre><code class="language-ymm">define function main(): {
-   let a = 1
-   let b = 2 let c = 3
+   let const a = 1
+   let const b = 2 let const c = 3
    println(a, b, c)
-   let total = a +
+   let const total = a +
       b +
       c
    println(total)
-   let items = [
+   let const items = [
       10,
       20,
       30
@@ -206,11 +206,11 @@ one two three
 <p>Look at what happened. Two <code>let</code> statements share line 3, and the parser had no trouble telling them apart, because after <code>let b = 2</code> the token <code>let</code> cannot continue the expression <code>2</code>. The expression <code>a +</code> is continued on the next line because an operator is waiting for its right operand, and a list literal can be spread over several lines because it is still open. Calls work the same way: the arguments of <code>println</code> are spread over three lines.</p>
 <p>Because there is no terminator, the reverse also holds: a newline does not end an expression when what follows can continue it. Look at this program.</p>
 <pre><code class="language-ymm">define function main(): {
-   let x = 5
-   let y = x
+   let const x = 5
+   let const y = x
       + 1
    println(y)
-   let z = x +
+   let const z = x +
       1
    println(z)
 }
@@ -222,12 +222,12 @@ one two three
 <p>The same rule works in the other direction for two kinds of line. A line that starts with <code>++x</code>, <code>--x</code> or an opening parenthesis starts a new statement; it is never read as a continuation of the line above. The program below has a lambda call on its own line right after a <code>let</code>. Without the rule the parser would have read <code>i(...)</code> as a call of the previous expression.</p>
 <pre><code class="language-ymm">define function main(): {
    let i = 5
-   let total = i
+   let const total = i
    ++i
    (define lambda function(x): { println("lambda", x) })(i)
    --i
    println(total, i)
-   let j = 1
+   let const j = 1
    println(j
       + 1)
 }

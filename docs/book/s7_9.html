@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -177,7 +177,7 @@
 <p>The <code>switch</code> statement compares one value against a list of cases and runs the block of the case that matches. If you know <code>switch</code> from C, Java or JavaScript, forget how it ends: in y– a <code>switch</code> does not run one case and stop. It <em>repeats</em>. After a case body finishes, the switch evaluates its value again and starts matching from the top, and it keeps doing so until something leaves it with <code>break</code> or <code>return</code>. This one rule explains every other detail of the statement, so the section begins with it.</p>
 <h3 id="791-the-shape-of-a-switch"><a class="header" href="#791-the-shape-of-a-switch">7.9.1 The shape of a switch</a></h3>
 <pre><code class="language-ymm">define function main(): {
-    let n = 2
+    let const n = 2
     switch n: {
         case 1 then do: {
             println("one")
@@ -241,7 +241,7 @@ error: could not compile switch_case_after_do.ymm (1 error)
 </code></pre>
 <p>The message calls the earlier <code>do</code> “implying terminal”. The fix is to write <code>then do</code> on every case except the last. The last case before <code>default</code> can also be written <code>then do</code>, which is legal and behaves the same:</p>
 <pre><code class="language-ymm">define function main(): {
-    let n = 1
+    let const n = 1
     switch n: {
         case 1 then do: {
             println("one")
@@ -469,7 +469,7 @@ one
 <p>Case 3 reassigns <code>code</code> to 1 and reaches the end of its body. The switch re-matches, finds case 1, prints <code>one</code> and breaks.</p>
 <h3 id="795-matching-is-strict"><a class="header" href="#795-matching-is-strict">7.9.5 Matching is strict</a></h3>
 <p>A switch compares the value with each case value using strict equality, the same operator as <code>===</code>. There is no conversion. The types and the values must both be the same, so <code>1</code>, <code>1.0</code>, <code>"1"</code> and <code>true</code> are four different cases:</p>
-<pre><code class="language-ymm">define function classify(v): {
+<pre><code class="language-ymm">define function classify(const v): {
     switch v: {
         case 1 then do: {
             return "int one"
@@ -511,7 +511,7 @@ something else
 </code></pre>
 <p>The output above is stdout only (<code>2&gt;/dev/null</code>): the linter also prints a warning on stderr for this program. It is not part of this lesson.</p>
 <p>This is why a <code>switch</code> does not suffer from the <code>==</code> problem described in section 7.1.2. A <code>switch</code> on strings works as you would hope:</p>
-<pre><code class="language-ymm">define function apply(op, a, b): {
+<pre><code class="language-ymm">define function apply(const op, const a, const b): {
     switch op: {
         case "+" then do: { return a + b }
         case "-" then do: { return a - b }
@@ -537,7 +537,7 @@ None
 </code></pre>
 <p>The division prints <code>3.0</code>, not <code>3</code>: <code>/</code> on two ints always gives a float, and a whole float keeps its <code>.0</code>. Use <code>//</code> when you want an integer result. Each case here is one line, because each returns. The <code>return</code> leaves the switch and the function, so none of these cases needs a <code>break</code>.</p>
 <p>Lists, big numbers, and other values that never equal a case value simply reach the default block:</p>
-<pre><code class="language-ymm">define function lookup(v): {
+<pre><code class="language-ymm">define function lookup(const v): {
     switch v: {
         case 1 then do: {
             return "one"
@@ -566,8 +566,8 @@ other other
 <h3 id="796-case-values-can-be-expressions"><a class="header" href="#796-case-values-can-be-expressions">7.9.6 Case values can be expressions</a></h3>
 <p>A case value is any expression. It can be a variable, a calculation, or a call. The cases are checked from the top, and the first match wins.</p>
 <pre><code class="language-ymm">define function main(): {
-    let limit = 2
-    let n = 2
+    let const limit = 2
+    let const n = 2
     switch n: {
         case limit do: {
             println("matches the variable limit")
@@ -594,7 +594,7 @@ expression case
 </code></pre>
 <p>When every case is an integer literal and the literals lie within 256 of each other, the compiler builds a jump table, which finds the right case in one step instead of testing each case. In every other situation the cases are tested one by one from the top. You never have to choose between the two. The behaviour is the same in every case, including a duplicated case value.</p>
 <pre><code class="language-ymm">define function main(): {
-    let n = 1
+    let const n = 1
     switch n: {
         case 1 then do: {
             println("first 1")
@@ -606,7 +606,7 @@ expression case
         }
         default do: { break }
     }
-    let s = "a"
+    let const s = "a"
     switch s: {
         case "a" then do: {
             println("first a")
@@ -662,7 +662,7 @@ error: could not compile switch_no_default.ymm (1 error)
 </code></pre>
 <p>The requirement is deliberate. A switch that silently does nothing for an unknown value hides bugs, so you must write down what should happen, even if the answer is <code>break</code>. A switch may have only a default block:</p>
 <pre><code class="language-ymm">define function main(): {
-    let n = 3
+    let const n = 3
     switch n: {
         default do: {
             println("only default")
@@ -698,7 +698,7 @@ error: could not compile switch_default_first.ymm (1 error)
 <h3 id="798-break-return-and-loops-around-a-switch"><a class="header" href="#798-break-return-and-loops-around-a-switch">7.9.8 break, return and loops around a switch</a></h3>
 <p>Inside a switch, <code>break</code> leaves the switch. If the switch sits inside a loop, the loop goes on with its next statement after the switch. This is the same as in C: <code>break</code> belongs to the switch. A programmer who wants to leave the loop has to do something else, as the second example shows.</p>
 <pre><code class="language-ymm">define function main(): {
-    for i in range(3) do: {
+    for const i in range(3) do: {
         switch i: {
             case 1 do: {
                 println("one")
@@ -722,7 +722,7 @@ end of iteration 2
 </code></pre>
 <p>Each iteration ran the switch once and then reached the line after it. To leave the loop from inside a switch, set a flag that the loop condition tests, or <code>return</code>:</p>
 <pre><code class="language-ymm">define function main(): {
-    let items = [1, 2, 3, 4, 5]
+    let const items = [1, 2, 3, 4, 5]
     let stop = false
     let i = 0
     while i &lt; length(items) and not stop do: {
@@ -748,8 +748,8 @@ stop at 4
 </code></pre>
 <p>A switch can be put inside another switch. The inner <code>break</code> leaves only the inner one.</p>
 <pre><code class="language-ymm">define function main(): {
-    let a = 1
-    let b = "x"
+    let const a = 1
+    let const b = "x"
     switch a: {
         case 1 do: {
             switch b: {
@@ -769,7 +769,7 @@ stop at 4
 </code></pre>
 <p><code>continue</code> inside a switch is not about the switch at all: it ends the current pass of the enclosing loop. Because the switch is itself a loop that repeats until it is left, <code>continue</code> is a way out of it, like <code>break</code>, but it also skips the rest of the enclosing loop’s body.</p>
 <pre><code class="language-ymm">define function main(): {
-    for i in range(4) do: {
+    for const i in range(4) do: {
         switch i: {
             case 1 then do: {
                 println("skipping", i)
@@ -800,8 +800,8 @@ end of iteration 3
 <pre><code class="language-ymm">define function main(): {
     let lines = ["add 5", "# note", "", "add 7", "bad line", "add 1"]
     let total = 0
-    for line in lines do: {
-        let parts = line.split()
+    for const line in lines do: {
+        let const parts = line.split()
         switch "" if length(parts) === 0 else parts[0]: {
             case "" then do: { continue }
             case "#" then do: { continue }
@@ -828,7 +828,7 @@ total 13
     let text = "the quick  brown fox"
     let state = "between"
     let words = 0
-    for ch in text do: {
+    for const ch in text do: {
         switch state: {
             case "between" then do: {
                 if ch !== " ": {
@@ -855,10 +855,10 @@ total 13
 <h3 id="7910-locals-inside-a-case"><a class="header" href="#7910-locals-inside-a-case">7.9.10 Locals inside a case</a></h3>
 <p>A case body is a block. A variable declared in it is local to the block:</p>
 <pre><code class="language-ymm">define function main(): {
-    let v = 1
+    let const v = 1
     switch v: {
         case 1 do: {
-            let local = "inner"
+            let const local = "inner"
             println(local)
             break
         }
@@ -884,7 +884,7 @@ zero
 <h3 id="7911-switch-or-if"><a class="header" href="#7911-switch-or-if">7.9.11 switch or if?</a></h3>
 <p>Use <code>switch</code> when one value selects among many exact alternatives, or when you want a state machine. Use <code>if</code>/<code>elif</code> when the tests are ranges (<code>n &gt; 10</code>), when several conditions combine, or when there are two branches. A <code>switch</code> on a number can be compiled into a jump table and is fast for many cases. For two or three alternatives, an <code>if</code> chain is usually shorter.</p>
 <p>Here is a function that turns a day number into a name. It is a good use of switch: seven exact values and each case returns.</p>
-<pre><code class="language-ymm">define function day_name(d): {
+<pre><code class="language-ymm">define function day_name(const d): {
     switch d: {
         case 1 then do: { return "Monday" }
         case 2 then do: { return "Tuesday" }

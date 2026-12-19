@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -261,7 +261,7 @@ define function main(): {
     let xs = [1, 2]
     xs[1]++
     let n = 5
-    let old = n++
+    let const old = n++
     println(counter, LIMIT, p.hits, xs, old, n)
 }
 </code></pre>
@@ -310,7 +310,17 @@ Successfully compiled to glob.yb
 <pre><code class="language-bash">ymm t_typed.ymm
 ymm -c -h t_typed.ymm
 </code></pre>
-<pre><code class="language-text">30 5 9
+<pre><code class="language-text">warning[W0044 never-changed]: 'mode' is never changed
+ --&gt; t_typed.ymm:3:9
+  |
+3 |     let mode := 5
+  |         ^^^^ only read
+  = help: a variable that is only read can be `let const mode = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const mode`
+3 ~     let const mode := 5
+
+warning: t_typed.ymm (1 warning)
+30 5 9
 error[E0017 TypeError]: Type mismatch for 'age': expected int(), got string()
  --&gt; t_typed.ymm:6:9  in main()
   |
@@ -319,6 +329,16 @@ error[E0017 TypeError]: Type mismatch for 'age': expected int(), got string()
   = note: TypeError (code -3030000): a value has the wrong type for the operation
 
 Program crashed: error code -3030000, process exit status 1
+warning[W0044 never-changed]: 'mode' is never changed
+ --&gt; t_typed.ymm:3:9
+  |
+3 |     let mode := 5
+  |         ^^^^ only read
+  = help: a variable that is only read can be `let const mode = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const mode`
+3 ~     let const mode := 5
+
+warning: t_typed.ymm (1 warning)
 Successfully compiled to t_typed.yb
 </code></pre>
 <pre><code class="language-text">.function 0
@@ -421,7 +441,35 @@ Successfully compiled to t_arith.yb
 </code></pre>
 <pre><code class="language-bash">ymm t_logic.ymm
 </code></pre>
-<pre><code class="language-text">true false true false
+<pre><code class="language-text">warning[W0044 never-changed]: 'a' is never changed
+ --&gt; t_logic.ymm:2:9
+  |
+2 |     let a = 3
+  |         ^ only read
+  = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const a`
+2 ~     let const a = 3
+
+warning[W0044 never-changed]: 'b' is never changed
+ --&gt; t_logic.ymm:3:9
+  |
+3 |     let b = 4
+  |         ^ only read
+  = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const b`
+3 ~     let const b = 4
+
+warning[W0044 never-changed]: 'l' is never changed
+ --&gt; t_logic.ymm:4:9
+  |
+4 |     let l = [3, 5]
+  |         ^ only read
+  = help: a variable that is only read can be `let const l = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const l`
+4 ~     let const l = [3, 5]
+
+warning: t_logic.ymm (3 warnings)
+true false true false
 true true
 true false
 4
@@ -494,7 +542,7 @@ true false
 </div>
 <p>“False” means what Chapter 3 said it means in a condition: <code>false</code>, <code>0</code>, <code>None</code>, an empty string or collection. An object may define <code>__to_bool__</code> to decide for itself.</p>
 <p>An <code>if</code> compiles to a test and jumps. The <code>sign</code> function from earlier is the clearest example.</p>
-<pre><code class="language-ymm">define function sign(n): {
+<pre><code class="language-ymm">define function sign(const n): {
     if n &gt; 0: {
         return "positive"
     } elif n &lt; 0: {
@@ -560,7 +608,27 @@ Successfully compiled to ifelse.yb
 <pre><code class="language-bash">ymm t_switch.ymm
 ymm -c -h t_switch.ymm
 </code></pre>
-<pre><code class="language-text">two
+<pre><code class="language-text">warning[W0044 never-changed]: 's' is never changed
+ --&gt; t_switch.ymm:2:9
+  |
+2 |     let s = 2
+  |         ^ only read
+  = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const s`
+2 ~     let const s = 2
+
+warning: t_switch.ymm (1 warning)
+two
+warning[W0044 never-changed]: 's' is never changed
+ --&gt; t_switch.ymm:2:9
+  |
+2 |     let s = 2
+  |         ^ only read
+  = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const s`
+2 ~     let const s = 2
+
+warning: t_switch.ymm (1 warning)
 Successfully compiled to t_switch.yb
 </code></pre>
 <pre><code class="language-text">0000  CONSTANT 0 @2:13
@@ -611,12 +679,32 @@ Successfully compiled to t_switch.yb
 <pre><code class="language-bash">ymm t_loops.ymm
 ymm -c -h t_loops.ymm
 </code></pre>
-<pre><code class="language-text">0
+<pre><code class="language-text">warning[W0044 never-changed]: 'i' is never changed
+  --&gt; t_loops.ymm:10:9
+   |
+10 |     for i in 1...2 do: {
+   |         ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+10 ~     for const i in 1...2 do: {
+
+warning: t_loops.ymm (1 warning)
+0
 1
 2
 0
 1
 2
+warning[W0044 never-changed]: 'i' is never changed
+  --&gt; t_loops.ymm:10:9
+   |
+10 |     for i in 1...2 do: {
+   |         ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+10 ~     for const i in 1...2 do: {
+
+warning: t_loops.ymm (1 warning)
 Successfully compiled to t_loops.yb
 </code></pre>
 <pre><code class="language-text">0000  CONSTANT 0 @2:17
@@ -723,18 +811,28 @@ Successfully compiled to t_multi.yb
 0072  POP @11:5
 </code></pre>
 <p>In the first loop the two lists <code>a</code> and <code>b</code> are slots 0 and 1, and the dictionary is slot 2. Each list becomes a stream (<code>TO_STREAM</code> twice), so the stack holds <code>[a, b, d, S1, S2, position]</code>, and <code>FOR_ITER 0 17 2 0 0</code> has a stream count of 2. Each step pushes two values, which are slots 6 and 7, and the body reads them with <code>GET_LOCAL 6</code> and <code>GET_LOCAL 7</code>. At the end of a step two <code>POP</code>s remove them, and at the exit three <code>POP</code>s remove the position and the two streams. In the second loop, <code>UNPACK_DICT_REF</code> replaces the dictionary by two lists, the keys and the references to the values, and the loop then runs over those two lists as a loop with 2 streams. The variable <code>v</code> is slot 7 and holds a reference, which is why <code>v += 1</code> is an <code>INC_LOCAL 7</code> that changes the dictionary: the dictionary prints as <code>{"k" : 2}</code> after the loop.</p>
-<p><code>break</code> is a <code>JUMP</code> to the exit code, after the <code>POP</code> that removes the loop variable. <code>continue</code> is a <code>POP</code> of the loop variable and a <code>LOOP</code> back to the header. <code>skip n</code> is <code>CONSTANT n</code> and <code>SKIP_ITER s</code>, which adds <code>n</code> to the position counter at slot <code>s</code> and pops the amount, so that the next <code>FOR_ITER</code> sees the later position. The test program here prints every other element.</p>
+<p><code>break</code> is a <code>JUMP</code> to the exit code, after the <code>POP</code> that removes the loop variable. <code>continue</code> is a <code>POP</code> of the loop variable and a <code>LOOP</code> back to the header. <code>skip n</code> skips the next <code>n - 1</code> elements and ends the pass, so it is <code>CONSTANT n-1</code>, <code>SKIP_ITER s</code>, which adds that amount to the position counter at slot <code>s</code> and pops it, and then the same <code>POP</code> and <code>LOOP</code> as <code>continue</code>; the next <code>FOR_ITER</code> sees the later position. The test program here uses <code>skip 2</code>, so it prints every other element.</p>
 <pre><code class="language-ymm">define function main(): {
     for i in [1, 2, 3, 4, 5] do: {
         println(i)
-        skip 1
+        skip 2
     }
     println(true nand false, 1 xor 0)
 }
 </code></pre>
 <pre><code class="language-bash">ymm t_skipn.ymm
 </code></pre>
-<pre><code class="language-text">1
+<pre><code class="language-text">warning[W0044 never-changed]: 'i' is never changed
+ --&gt; t_skipn.ymm:2:9
+  |
+2 |     for i in [1, 2, 3, 4, 5] do: {
+  |         ^ only read
+  = help: write `for const i in ...`
+  = suggestion: make it const: `for const`
+2 ~     for const i in [1, 2, 3, 4, 5] do: {
+
+warning: t_skipn.ymm (1 warning)
+1
 3
 5
 true true
@@ -742,21 +840,23 @@ true true
 <pre><code class="language-text">0010  BUILD_LIST 5 @2:14
 0012  TO_STREAM @2:5
 0013  CONSTANT 5 @2:5
-0015  FOR_ITER 0 18 1 0 0 @2:5
+0015  FOR_ITER 0 22 1 0 0 @2:5
 0021  GET_LOCAL 2 @3:17
 0023  GET_VAR 6 @3:9  ; println
 0025  CALL 1 @3:9
 0027  POP @3:9
-0028  CONSTANT 0 @4:14
+0028  CONSTANT 1 @4:14
 0030  SKIP_ITER 1 @4:9
-0032  POP @2:5
-0033  LOOP 0 21 @2:5  ; -&gt; 15
+0032  POP @4:9
+0033  LOOP 0 21 @4:9  ; -&gt; 15
 0036  POP @2:5
-0037  POP @2:5
+0037  LOOP 0 25 @2:5  ; -&gt; 15
+0040  POP @2:5
+0041  POP @2:5
 </code></pre>
 <p><code>SKIP_ITER 1</code> at 0030 adds 1 to the position in slot 1 (the stream is slot 0 here, because the list was never given a name). The loop variable is slot 2. The next <code>FOR_ITER</code> finds the position advanced by one extra step, so the element after the current one is skipped. The <code>break</code> and <code>continue</code> forms are in <code>t_skip.yb</code>.</p>
 <pre><code class="language-ymm">define function main(): {
-    for i in [1, 2, 3, 4] do: {
+    for const i in [1, 2, 3, 4] do: {
         if i === 2: continue
         if i === 4: break
         println(i)
@@ -764,21 +864,21 @@ true true
 }
 </code></pre>
 <pre><code class="language-text">0019  GET_LOCAL 2 @3:12
-0021  CONSTANT 1 @3:18
+0021  CONSTANT 5 @3:18
 0023  STRICT_EQ @3:14
 0024  POP_JUMP_IF_FALSE 0 7 @3:9  ; -&gt; 34
 0027  POP @3:21
 0028  LOOP 0 18 @3:21  ; -&gt; 13
 0031  JUMP 0 0 @3:9  ; -&gt; 34
 0034  GET_LOCAL 2 @4:12
-0036  CONSTANT 3 @4:18
+0036  CONSTANT 6 @4:18
 0038  STRICT_EQ @4:14
 0039  POP_JUMP_IF_FALSE 0 7 @4:9  ; -&gt; 49
 0042  POP @4:21
 0043  JUMP 0 14 @4:21  ; -&gt; 60
 0046  JUMP 0 0 @4:9  ; -&gt; 49
 0049  GET_LOCAL 2 @5:17
-0051  GET_VAR 5 @5:9  ; println
+0051  GET_VAR 7 @5:9  ; println
 0053  CALL 1 @5:9
 0055  POP @5:9
 0056  POP @2:5
@@ -790,7 +890,7 @@ true true
 <h3 id="1556-calls-and-returns"><a class="header" href="#1556-calls-and-returns">15.5.6 Calls and returns</a></h3>
 <p><code>CALL n</code> pops the callee and calls it with the <code>n</code> values below it. <code>INVOKE name n</code> is the method-call form: it expects the receiver below its <code>n</code> arguments and looks the method up by the name in a constant. <code>RETURN</code> pops the result and leaves the frame. Section 15.3.4 described all three in detail.</p>
 <p>Calls with default values, variadic parameters and keyword arguments all use the same <code>CALL</code>. The decision about which argument goes where is made by the VM when the call runs, not by the compiler. Here is a function with a default, a rest parameter and four kinds of call.</p>
-<pre><code class="language-ymm">define function show(a, b = 2, *rest): {
+<pre><code class="language-ymm">define function show(const a, const b = 2, *rest): {
     println(a, b, rest)
 }
 
@@ -865,8 +965,82 @@ Successfully compiled to t_args.yb
 <pre><code class="language-bash">ymm t_coll.ymm
 ymm -c -h t_coll.ymm
 </code></pre>
-<pre><code class="language-text">&lt;1, 2, 3&gt; [10, 99, 30] 10 {"b" : 2, "a" : 1} [99, 30] a
+<pre><code class="language-text">warning[W0044 never-changed]: 'v' is never changed
+ --&gt; t_coll.ymm:2:9
+  |
+2 |     let v = &lt;1, 2, 3&gt;
+  |         ^ only read
+  = help: a variable that is only read can be `let const v = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const v`
+2 ~     let const v = &lt;1, 2, 3&gt;
+
+warning[W0044 never-changed]: 't' is never changed
+ --&gt; t_coll.ymm:5:9
+  |
+5 |     let t = l[0]
+  |         ^ only read
+  = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const t`
+5 ~     let const t = l[0]
+
+warning[W0044 never-changed]: 's' is never changed
+ --&gt; t_coll.ymm:9:9
+  |
+9 |     let s = {x * 2 for x in [1, 2]}
+  |         ^ only read
+  = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const s`
+9 ~     let const s = {x * 2 for x in [1, 2]}
+
+warning[W0044 never-changed]: 'm' is never changed
+  --&gt; t_coll.ymm:10:9
+   |
+10 |     let m = {k: k + 1 for k in [1, 2]}
+   |         ^ only read
+   = help: a variable that is only read can be `let const m = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const m`
+10 ~     let const m = {k: k + 1 for k in [1, 2]}
+
+warning: t_coll.ymm (4 warnings)
+&lt;1, 2, 3&gt; [10, 99, 30] 10 {"b" : 2, "a" : 1} [99, 30] a
 {4, 2} {2 : 3, 1 : 2}
+warning[W0044 never-changed]: 'v' is never changed
+ --&gt; t_coll.ymm:2:9
+  |
+2 |     let v = &lt;1, 2, 3&gt;
+  |         ^ only read
+  = help: a variable that is only read can be `let const v = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const v`
+2 ~     let const v = &lt;1, 2, 3&gt;
+
+warning[W0044 never-changed]: 't' is never changed
+ --&gt; t_coll.ymm:5:9
+  |
+5 |     let t = l[0]
+  |         ^ only read
+  = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const t`
+5 ~     let const t = l[0]
+
+warning[W0044 never-changed]: 's' is never changed
+ --&gt; t_coll.ymm:9:9
+  |
+9 |     let s = {x * 2 for x in [1, 2]}
+  |         ^ only read
+  = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const s`
+9 ~     let const s = {x * 2 for x in [1, 2]}
+
+warning[W0044 never-changed]: 'm' is never changed
+  --&gt; t_coll.ymm:10:9
+   |
+10 |     let m = {k: k + 1 for k in [1, 2]}
+   |         ^ only read
+   = help: a variable that is only read can be `let const m = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const m`
+10 ~     let const m = {k: k + 1 for k in [1, 2]}
+
+warning: t_coll.ymm (4 warnings)
 Successfully compiled to t_coll.yb
 </code></pre>
 <pre><code class="language-text">0000  CONSTANT 0 @2:14
@@ -981,7 +1155,7 @@ Successfully compiled to t_coll.yb
 define class Kid: inherits Base: {
     #public:
         let KIND = "kid"
-        define function __construct__(n): {
+        define function __construct__(const n): {
             super().__construct__(n + 1)
         }
     #private:
@@ -1159,7 +1333,7 @@ Successfully compiled to refs.yb
 <p><code>let r = @x</code> has no <code>GET_LOCAL</code>. It is <code>REF_LOCAL 0</code> at 0002, which pushes a <strong>reference</strong> to slot 0. <code>r</code> is slot 1, a slot that holds a reference. <code>r = 5</code> at 0004 and 0006 is <code>CONSTANT 1</code> and <code>SET_LOCAL_POP 1</code>, and this works on the target, because <code>SET_LOCAL</code> and <code>GET_LOCAL</code> see through a reference: assigning to a slot that holds a reference assigns to what it refers to. <code>REF_LOCAL</code> of a slot that is already a reference passes the reference on.</p>
 <p><code>let e = @l[1]</code> is the list, the index and <code>REF_INDEX</code>, which pushes a reference to element 1. <code>bump(@x)</code> at 0025 is <code>REF_LOCAL 0</code> as the argument, so <code>bump</code> receives a reference and its <code>n += 1</code> changes <code>x</code>. <code>REF_VAR n</code> is the same for a global variable. <code>REF_PROPERTY n</code> is for a field.</p>
 <p><code>delete c</code> is <code>REF_LOCAL 4</code> at 0035 and <code>DELETE</code> at 0037: a reference to the variable, and the instruction that empties what it refers to (the variable keeps its slot and now holds <code>NoType</code>; the list that was in it is released). <code>DELETE</code> pushes <code>None</code>, so a <code>POP</code> follows. The slot stays on the stack, which is the reason why <code>delete</code> leaves the name valid, as Chapter 4 explained.</p>
-<p>One more fact about references and the stack: a reference to a local slot knows which stack position it points to and checks, whenever it is used, that the position is still the same variable. After the function returns, the position is gone and the reference reads as <code>NoType</code>. This is the “dead reference” of Chapter 5, and <code>RETURN</code> is where it is enforced. If the returned value is a reference to a slot of the frame that is ending, the VM raises an <code>OwnershipError</code>.</p>
+<p>One more fact about references and the stack: a reference to a local slot knows which stack position it points to and checks, whenever it is used, that the position is still the same variable. After the function returns, the position is gone and using the reference raises a <code>ReferenceError</code>. This is the “dead reference” of Chapter 5, and <code>RETURN</code> is where it is enforced. If the returned value is a reference to a slot of the frame that is ending, the VM raises an <code>OwnershipError</code>.</p>
 <h3 id="15510-try-catch-and-finally"><a class="header" href="#15510-try-catch-and-finally">15.5.10 <code>try</code>, <code>catch</code> and <code>finally</code></a></h3>
 <p>Exceptions use a handler stack that each frame keeps. <code>TRY_ENTER</code> pushes a handler, <code>TRY_EXIT</code> pops it. When an error is thrown, the VM looks at the handler on top of the current frame (and then the callers’ frames), cuts the stack back to the depth it had at <code>TRY_ENTER</code>, pushes the error object, and jumps to the handler’s address. The listing for a <code>try</code> with a <code>finally</code> is the best way to see the layout.</p>
 <pre><code class="language-ymm">define class MyError: inherits Error: {

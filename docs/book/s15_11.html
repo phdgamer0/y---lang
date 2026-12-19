@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -222,10 +222,10 @@ ymm biglist1.ymm 2&gt;&amp;1 | cut -c1-72 | head -5
 </code></pre>
 <pre><code class="language-text">255
 error[E0033 RangeError]: Too many elements or arguments in one expressio
- --&gt; biglist1.ymm:2:14
+ --&gt; biglist1.ymm:2:20
   |
-2 |     let xs = [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
-  |              ^
+2 |     let const xs = [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+  |                    ^
 </code></pre>
 <p>The caret is under the opening bracket. Calls with 300 arguments (<code>big/bigcall.ymm</code>) get the same message under the opening parenthesis. Build large lists in pieces, with <code>+</code> or with <code>append</code> in a loop, or read them from a file.</p>
 <p><strong>More than 256 constants in one function, with a name among them.</strong> A chunk can address 256 constants with the one-byte <code>CONSTANT</code> and 65536 with <code>CONSTANT_LONG</code>. Instructions that name a global variable or a property (<code>GET_VAR</code>, <code>DEFINE_VAR</code>, <code>GET_PROPERTY</code> and the others) have only one byte for the index of the name. The compiler adds a constant to the pool when it first meets it, so the limit bites when a name is first used after 256 other constants. The program <code>big/many.ymm</code> adds 300 different numbers to a variable and then prints it; <code>println</code> is first met after all of them:</p>

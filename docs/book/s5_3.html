@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -178,8 +178,8 @@
 <pre><code class="language-ymm">define function main(): {
    let inner = [1, 2]
    let outer = [inner, 3]
-   let shallow = outer
-   let deep = $outer
+   let const shallow = outer
+   let const deep = $outer
 
    inner.append(99)
 
@@ -301,7 +301,7 @@ define function main(): {
 <p><strong>Mistake: thinking a shallow copy of a matrix is independent.</strong> This is the classic. A grid is a list of rows; copying the grid with a plain assignment shares the rows.</p>
 <pre><code class="language-ymm">define function main(): {
    let grid = [[0, 0], [0, 0]]
-   let saved = grid
+   let const saved = grid
 
    grid[0][0] = 1
 
@@ -315,7 +315,7 @@ saved [[1, 0], [0, 0]]
 <p><code>saved</code> shows the change. The fix is a deep copy, because a grid has an inside:</p>
 <pre><code class="language-ymm">define function main(): {
    let grid = [[0, 0], [0, 0]]
-   let saved = $grid
+   let const saved = $grid
 
    grid[0][0] = 1
 

@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -182,11 +182,11 @@
 let const SIDES = 4
 let counter = 0
 
-define function area(w, h): {
+define function area(const w, const h): {
    return w * h
 }
 
-define function circle_area(r): {
+define function circle_area(const r): {
    return Math.PI * r * r
 }
 
@@ -211,7 +211,7 @@ define class Point: {
 define function main(): {
    println(typeof(geometry))
    println(geometry["SIDES"])
-   let f = geometry["area"]
+   let const f = geometry["area"]
    println(f(3, 4))
    println(geometry.keys())
 }
@@ -256,6 +256,30 @@ define function main(): {
 }
 </code></pre>
 <p>So a file import gives you functions and classes alike, whichever of the three forms you choose. The next form brings a class into your program under its own name.</p>
+<h3 id="1331a-giving-a-module-another-name"><a class="header" href="#1331a-giving-a-module-another-name">13.3.1a Giving a module another name</a></h3>
+<p>The only way to alias an imported module is a constant reference: <code>let const d = @geometry</code> makes <code>d</code> another name for the same module, and <code>d</code> can never be changed. Every other way of copying a module is an error. The compiler refuses the ones it can see (<code>let g = geometry</code>, <code>let g = @geometry</code>, <code>g = geometry</code>, <code>f(@geometry)</code>); a module that reaches a copy at run time (passing it by value to a function) raises a <code>TypeError</code>.</p>
+<pre><code class="language-ymm">import "module_alias_lib.ymm"
+define function take(m): { m = 1
+   println(typeof(m)) }
+define function main(): {
+   let const d = @module_alias_lib
+   println(d.f(), d.K, module_alias_lib.K)
+   try: { take(module_alias_lib) } catch TypeError as e do: { println(e.message) }
+}
+</code></pre>
+<p>Output:</p>
+<pre><code>5 5 5
+an imported module cannot be copied or passed as a value (the only alias is `let const alias = @module`)
+</code></pre>
+<p>and <code>let g = module_alias_lib</code> is rejected before the program starts:</p>
+<pre><code>error[E0008 SyntaxError]: 'module_alias_lib' is an imported module: it cannot be copied, assigned or passed as a value
+ --&gt; module_alias_bad.ymm:4:12
+  |
+4 |    let g = module_alias_lib
+  |            ^^^^^^^^^^^^^^^^
+  = help: the only alias of a module is `let const alias = @module_alias_lib`
+</code></pre>
+<p>In a strict file the checker types <code>d</code> as the same module namespace; the file namespaces of Chapter 4 (<code>import "f.ymm"</code> declares a const name <code>f</code>) follow the same rule, so <code>let g := f</code> is an error there too and <code>let const g := @f</code> is the alias.</p>
 <h3 id="1332-importing-named-members-from-a-file"><a class="header" href="#1332-importing-named-members-from-a-file">13.3.2 Importing named members from a file</a></h3>
 <p><code>import Box from "shape.ymm"</code> brings the class itself into your program:</p>
 <pre><code class="language-ymm">import Box from "shape.ymm"
@@ -357,14 +381,14 @@ define function main(): {
 <pre><code class="language-text">helperhelper
 </code></pre>
 <p><strong>A module function does not see your program.</strong> The reverse direction is closed. <code>leaky.ymm</code> contains a function that uses a name, <code>prefix</code>, which it never defines:</p>
-<pre><code class="language-ymm">define function greet(name): {
+<pre><code class="language-ymm">define function greet(const name): {
    return prefix + ", " + name
 }
 </code></pre>
 <p>A program can define <code>prefix</code> in its own globals, but the function still does not find it. It looks in <code>leaky.ymm</code>:</p>
 <pre><code class="language-ymm">import greet from "leaky.ymm"
 
-let prefix = "Hello"
+let const prefix = "Hello"
 
 define function main(): {
    println(prefix)
@@ -388,7 +412,7 @@ Program crashed: error code -3010000, process exit status 1
 <p><strong>Module variables belong to the module.</strong> <code>counter.ymm</code> has a module-level <code>let count = 10</code>, and its functions change it. A program that has its own <code>count</code> has a different variable with the same name:</p>
 <pre><code class="language-ymm">import peek, bump from "counter.ymm"
 
-let count = 100
+let const count = 100
 
 define function main(): {
    println(peek())
@@ -419,7 +443,7 @@ define function main(): {
 12
 </code></pre>
 <p>Both <code>bump</code> calls change the same <code>count</code>, so the three results are 11, 12 and 12. The file was loaded once (section 13.3.7).</p>
-<p>This is the late binding of Chapter 2 with one addition: a function does not capture the local variables of the place where it was written (there are no closures), but it does belong to a file, and the globals of that file are its globals. Nested functions and lambdas inside a module function follow the same rule.</p>
+<p>This is the late binding of Chapter 2 with one addition: a function does not capture the local variables of the place where it was written (there are no implicit closures), but it does belong to a file, and the globals of that file are its globals. Nested functions and lambdas inside a module function follow the same rule.</p>
 <p><strong>A module name reads the module’s current value; a star import gives copies.</strong> <code>counter.count</code> and <code>counter["count"]</code> ask the module each time. The names from <code>import * from "counter.ymm"</code> are filled once, when the import runs. Calling <code>bump</code> afterwards changes the module’s <code>count</code>, not a star-imported copy:</p>
 <pre><code class="language-ymm">import "counter.ymm"
 
@@ -451,7 +475,7 @@ define function main(): {
 <p>The program’s own names never leak into the module, and the module’s names enter your program only when you import them. A program can even define a name that a module uses internally, without disturbing it:</p>
 <pre><code class="language-ymm">import circle_area from "geometry.ymm"
 
-let Math = "mine"
+let const Math = "mine"
 
 define function main(): {
    println(Math)
@@ -636,14 +660,14 @@ define function main(): {
 <p><strong>Circular imports.</strong> If <code>even.ymm</code> imports <code>odd.ymm</code> and <code>odd.ymm</code> imports <code>even.ymm</code>, neither can finish loading before the other. <code>ymm</code> detects this and raises <code>CircularImportError</code>:</p>
 <pre><code class="language-ymm">import is_odd from "odd.ymm"
 
-define function is_even(n): {
+define function is_even(const n): {
    if n === 0: return true
    return is_odd(n - 1)
 }
 </code></pre>
 <pre><code class="language-ymm">import is_even from "even.ymm"
 
-define function is_odd(n): {
+define function is_odd(const n): {
    if n === 0: return false
    return is_even(n - 1)
 }
@@ -695,7 +719,7 @@ Program crashed: error code -2000100, process exit status 1
 <pre><code class="language-ymm">let balance = 0
 let const LIMIT = 100
 
-define function deposit(n): {
+define function deposit(const n): {
    if balance + n &gt; LIMIT: throw ValueError, "over the limit"
    balance += n
    return balance
@@ -705,7 +729,7 @@ define function check(x): {
    return helper(x)
 }
 
-define function helper(x): {
+define function helper(const x): {
    return 10 / x
 }
 </code></pre>

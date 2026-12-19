@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -176,11 +176,11 @@
                         <h2 id="27-how-the-design-shapes-the-way-you-write-programs"><a class="header" href="#27-how-the-design-shapes-the-way-you-write-programs">2.7 How the design shapes the way you write programs</a></h2>
 <p>The earlier sections described mechanisms. This section turns them into advice. None of it is a rule of the language, but all of it follows from the rules.</p>
 <h3 id="271-put-data-flow-in-the-parameter-list"><a class="header" href="#271-put-data-flow-in-the-parameter-list">2.7.1 Put data flow in the parameter list</a></h3>
-<p>There are no closures, and a function cannot reach into the local variables of the one that called it. Therefore the way to get a value into a function is a parameter, and the way to get a value out is a return value. That sounds like a restriction, and it is also a benefit: a function’s signature tells you everything it can depend on, except the globals.</p>
+<p>A function does not capture variables by itself (there are capture lists, Chapter 8, section 8.12.7), and it cannot reach into the local variables of the one that called it. Therefore the way to get a value into a function is a parameter, and the way to get a value out is a return value. That sounds like a restriction, and it is also a benefit: a function’s signature tells you everything it can depend on, except the globals.</p>
 <p>A good habit is to treat global variables as constants, in practice, even though the language lets you assign to them. A global declared with <code>let const</code> makes this a fact:</p>
 <pre><code class="language-ymm">let const LIMIT = 3
 
-define function over_limit(n): {
+define function over_limit(const n): {
    return n &gt; LIMIT
 }
 

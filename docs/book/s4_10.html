@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -230,10 +230,10 @@
 </div>
 <p>A last way to think about all this: y– gives you a dial for each variable. At the dynamic end, <code>let x = 1</code>, anything is allowed. In the middle, <code>let x := 1</code>, the type is fixed by the first value. Further on, <code>let x: int = 1</code>, you name the type and the element types of collections. At the far end, <code>let const x = 1</code>, the value is frozen. You choose the setting for each variable, and the language enforces it with a precise error at the line where you break your own rule.</p>
 <h3 id="review-exercises"><a class="header" href="#review-exercises">Review exercises</a></h3>
-<p>Exercise 4-37. Write a program of about 30 lines that keeps a list of student names and marks. Choose, for each variable, the right level of restriction from the table above, and explain your choices in comments.</p>
-<p>Exercise 4-38. Take the stock keeper of section 4.9. Add a function <code>restock(item, amount)</code> that returns a new item with the quantity increased. Does it need <code>const</code> on its parameters? Why or why not?</p>
-<p>Exercise 4-39. Write a function <code>describe_type(x)</code> that returns one of <code>"number"</code>, <code>"text"</code>, <code>"flag"</code>, <code>"nothing"</code> or <code>"other"</code> using <code>typeof</code>. Run it on at least ten different values, including a BigInt, an unassigned variable and a list.</p>
-<p>Exercise 4-40. Using only what you learned in this chapter, explain why this program stops with an error and say which of the three tools (lock, declared type, const) is responsible:</p>
+<p>Exercise 4-40. Write a program of about 30 lines that keeps a list of student names and marks. Choose, for each variable, the right level of restriction from the table above, and explain your choices in comments.</p>
+<p>Exercise 4-41. Take the stock keeper of section 4.9. Add a function <code>restock(item, amount)</code> that returns a new item with the quantity increased. Does it need <code>const</code> on its parameters? Why or why not?</p>
+<p>Exercise 4-42. Write a function <code>describe_type(x)</code> that returns one of <code>"number"</code>, <code>"text"</code>, <code>"flag"</code>, <code>"nothing"</code> or <code>"other"</code> using <code>typeof</code>. Run it on at least ten different values, including a BigInt, an unassigned variable and a list.</p>
+<p>Exercise 4-43. Using only what you learned in this chapter, explain why this program stops with an error and say which of the three tools (lock, declared type, const) is responsible:</p>
 <pre><code class="language-ymm">let const A = [1]
 define function main(): {
    let x := 1

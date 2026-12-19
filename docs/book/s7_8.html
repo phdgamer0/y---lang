@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -183,7 +183,7 @@
 <tbody>
 <tr><td><code>break</code></td><td>leave the innermost loop (or switch) now</td><td>every loop, and <code>switch</code></td></tr>
 <tr><td><code>continue</code></td><td>end this pass and go on to the next</td><td>every loop</td></tr>
-<tr><td><code>skip n</code></td><td>advance the iterator by <code>n</code> extra steps</td><td><code>for ... in</code> loops only</td></tr>
+<tr><td><code>skip n</code></td><td>end the pass and skip the next <code>n - 1</code> elements (bare <code>skip</code> is <code>skip 1</code>)</td><td><code>for ... in</code> loops only</td></tr>
 </tbody>
 </table>
 </div>
@@ -223,13 +223,13 @@ found is true
 <p>The flag <code>found</code> carries the “stop everything” message out of the inner loop. The inner <code>break</code> ends the inner loop; the check after it ends the outer loop.</p>
 <p><code>break</code> works the same way in every loop form, including <code>for ... in</code>. The loop variable and the iterator are cleaned up when the loop is left, so names declared after the loop behave normally and an outer loop carries on undisturbed. The first program breaks out of a for-each loop and then declares a new variable. The second nests two for-each loops and breaks the inner one on every pass of the outer one:</p>
 <pre><code class="language-ymm">define function main(): {
-    let before = "before"
+    let const before = "before"
     let data = [0, 1, 2, 3, 4]
-    for j in data do: {
+    for const j in data do: {
         if j === 2: break
         println(j)
     }
-    let after = "after"
+    let const after = "after"
     println(before, after)
 }
 </code></pre>
@@ -238,8 +238,8 @@ found is true
 before after
 </code></pre>
 <pre><code class="language-ymm">define function main(): {
-    for i in [0, 1, 2] do: {
-        for j in [0, 1, 2] do: {
+    for const i in [0, 1, 2] do: {
+        for const j in [0, 1, 2] do: {
             if j === 2: break
             println(i, j)
         }
@@ -304,8 +304,8 @@ None
 </table>
 </div>
 <pre><code class="language-ymm">define function main(): {
-    for i in range(3) do: {
-        for j in range(3) do: {
+    for const i in range(3) do: {
+        for const j in range(3) do: {
             if j === 1: continue
             println(i, j)
         }
@@ -323,7 +323,7 @@ None
 <pre><code class="language-ymm">define function main(): {
     let words = ["apple", "", "pear", "", "fig"]
     let total = 0
-    for w in words do: {
+    for const w in words do: {
         if w === "": continue
         total += length(w)
         println(w, length(w))
@@ -337,12 +337,12 @@ fig 3
 total letters: 12
 </code></pre>
 <h3 id="783-skip"><a class="header" href="#783-skip">7.8.3 skip</a></h3>
-<p><code>skip n</code> is specific to y–. It is valid only in a <code>for ... in</code> loop and it advances the iterator by <code>n</code> elements right away, without running the body for them. Then the body continues from the next statement, and the next pass starts after the skipped elements.</p>
+<p><code>skip n</code> is specific to y–. It is valid only in a <code>for ... in</code> loop. It <strong>ends the current pass, like <code>continue</code>, and also skips the next <code>n - 1</code> elements</strong>: the body does not run for them. The count must be written on the same line as <code>skip</code>. A bare <code>skip</code> means <code>skip 1</code>: it ends the pass and skips nothing more, so it is the same as <code>continue</code>.</p>
 <p>Here is the simplest case, a loop over <code>range(10)</code> that skips two numbers after every multiple of three:</p>
 <pre><code class="language-ymm">define function main(): {
-    for i in range(10) do: {
+    for const i in range(10) do: {
         println("at", i)
-        if i % 3 === 0: skip 2
+        if i % 3 === 0: skip 3
     }
 }
 </code></pre>
@@ -351,13 +351,13 @@ at 3
 at 6
 at 9
 </code></pre>
-<p>At 0 the loop skips 1 and 2 and the next pass is at 3. At 3 it skips 4 and 5 and the next pass is at 6, and so on. The statement does not end the current pass: the code after <code>skip</code> still runs, and it still sees the loop variable with its old value. The next example prints before and after a <code>skip</code>:</p>
+<p>At 0 the pass ends and the loop skips 1 and 2 (<code>skip 3</code> is the pass itself plus two more), so the next pass is at 3. At 3 it skips 4 and 5, and so on. Because <code>skip</code> ends the pass, the code after it does not run. The next example prints before and after a <code>skip</code>:</p>
 <pre><code class="language-ymm">define function main(): {
-    for w in ["a", "b", "c", "d", "e", "f", "g"] do: {
+    for const w in ["a", "b", "c", "d", "e", "f", "g"] do: {
         println("top", w)
         if w === "b": {
-            skip 1
-            println("after skip, w is", w)
+            skip 2
+            println("never printed")
         }
         println("bottom", w)
     }
@@ -366,8 +366,6 @@ at 9
 <pre><code class="language-text">top a
 bottom a
 top b
-after skip, w is b
-bottom b
 top d
 bottom d
 top e
@@ -377,31 +375,28 @@ bottom f
 top g
 bottom g
 </code></pre>
-<p>The pass for <code>b</code> runs to the end with <code>w</code> still equal to <code>"b"</code>. The element <code>c</code> was skipped, and the next pass handles <code>d</code>. If you want “skip and also abandon the rest of this pass”, combine the two statements:</p>
+<p>At <code>b</code> the pass ends at the <code>skip 2</code>: the line <code>never printed</code> does not run, <code>c</code> is skipped, and the next pass handles <code>d</code>. <code>skip 1</code> would have ended the pass and skipped nothing. A bare <code>skip</code> is the same as <code>continue</code> when you only want to leave the pass:</p>
 <pre><code class="language-ymm">define function main(): {
     let words = ["a", "b", "c", "d", "e", "f"]
-    for w in words do: {
-        if w === "b": {
-            skip 1
-            continue
-        }
+    for const w in words do: {
+        if w === "b": skip
         println(w)
     }
 }
 </code></pre>
 <pre><code class="language-text">a
+c
 d
 e
 f
 </code></pre>
-<p>Here <code>b</code> and the skipped <code>c</code> are not printed. The other elements are.</p>
-<p>The count can be any expression, evaluated each time:</p>
+<p><code>b</code> is not printed, and the other elements are. The count can be any expression, evaluated each time:</p>
 <pre><code class="language-ymm">define function main(): {
     let items = ["a", "b", "c", "d", "e", "f"]
-    let step = 2
-    for it in items do: {
+    let const step = 2
+    for const it in items do: {
         println(it)
-        skip step - 1
+        skip step
     }
 }
 </code></pre>
@@ -410,52 +405,47 @@ c
 e
 </code></pre>
 <p>This prints every second element. It is a short way to walk a list with a stride.</p>
-<p>Skipping past the end ends the loop normally. Skipping zero does nothing:</p>
+<p>Skipping past the end ends the loop normally. <code>skip 1</code> skips no element:</p>
 <pre><code class="language-ymm">define function main(): {
     let words = ["a", "b", "c", "d", "e", "f"]
-    for w in words do: {
-        skip 0
-        println("zero", w)
+    for const w in words do: {
+        skip 1
+        println("never printed", w)
     }
     println("--")
-    for w in words do: {
+    for const w in words do: {
         println("big", w)
         skip 100
     }
 }
 </code></pre>
-<pre><code class="language-text">zero a
-zero b
-zero c
-zero d
-zero e
-zero f
---
+<pre><code class="language-text">--
 big a
 </code></pre>
-<p>The first loop prints every element, because <code>skip 0</code> changes nothing. The second prints only <code>a</code>, because <code>skip 100</code> moves past the end of the list and the loop ends normally. In effect, <code>skip</code> with a large count ends a for-each loop through its normal exit. Prefer <code>break</code> for that, which says what you mean.</p>
+<p>The first loop never reaches its <code>println</code>, because <code>skip 1</code> ends every pass, and it visits every element. The second prints only <code>a</code>, because <code>skip 100</code> moves past the end of the list and the loop ends normally. In effect, <code>skip</code> with a large count ends a for-each loop through its normal exit. Prefer <code>break</code> for that, which says what you mean.</p>
 <p>The count may be as large as an integer can be. <code>skip 9223372036854775807</code> ends the loop just as <code>skip 100</code> does, and a huge negative count moves back only as far as the first element.</p>
-<p>A negative count moves backwards. The next pass then visits the same element again:</p>
+<p><code>skip 0</code> is an error. Written as a number it stops the compiler (<code>skip amount must not be 0</code>); a count that works out to 0 while the program runs raises <code>ValueError</code> with the same message. To redo the pass for the same element, use a <code>while</code> loop over an index instead.</p>
+<p>A negative count ends the pass and moves back. The loop never ends unless something stops it, so give it a limit. With <code>skip -1</code> the loop steps back to the element before:</p>
 <pre><code class="language-ymm">define function main(): {
     let tries = 0
-    for w in ["a", "b", "c"] do: {
+    for const w in ["a", "b", "c"] do: {
         println(w)
         tries += 1
-        if tries &lt; 3: skip -1
+        if w === "b" &amp; tries &lt; 3: skip -1
     }
 }
 </code></pre>
 <pre><code class="language-text">a
-a
+b
 a
 b
 c
 </code></pre>
-<p>The loop printed <code>a</code> three times and then went on to <code>b</code> and <code>c</code>: each <code>skip -1</code> moved back one step, and the normal step forward returned to the same element. Use this as a retry mechanism with a limit, as here, and never without one.</p>
+<p>At <code>b</code> the first time, <code>skip -1</code> returned to <code>a</code>; the loop printed <code>a</code> and <code>b</code> again, and went on.</p>
 <p>A negative count that reaches back past the first element does not fail. The iterator stops at the start and the loop restarts at the first element:</p>
 <pre><code class="language-ymm">define function main(): {
     let seen = 0
-    for w in ["a", "b", "c", "d"] do: {
+    for const w in ["a", "b", "c", "d"] do: {
         println(w)
         seen += 1
         if seen === 3: skip -10
@@ -484,8 +474,11 @@ passes: 6
 }
 </code></pre>
 <pre><code class="language-text">1 x
+2 y
 3 z
+4 w
 5 v
+6 u
 </code></pre>
 <p>Because <code>skip</code> is tied to the iterator of a <code>for ... in</code> loop, it is an error anywhere else. The compiler checks this before the program runs:</p>
 <pre><code class="language-ymm">define function main(): {
@@ -535,7 +528,7 @@ error: could not compile skip_outside.ymm (1 error)
 </code></pre>
 <p>And inside a <code>switch</code>, even one nested in a for-each loop, it is also refused, because the innermost construct is the <code>switch</code>:</p>
 <pre><code class="language-ymm">define function main(): {
-    for i in range(3) do: {
+    for const i in range(3) do: {
         switch i: {
             case 0 do: {
                 skip 1
@@ -558,7 +551,7 @@ error: could not compile skip_in_switch.ymm (1 error)
 <p>A variable declared with <code>let</code> inside a loop body lives for one pass. The next pass declares it again from scratch. That is why <code>let mid = ...</code> in the binary search works without error. The name is not visible after the loop. If you need a value after the loop, declare the variable before the loop and assign inside it:</p>
 <pre><code class="language-ymm">define function main(): {
     let last = None
-    for w in ["x", "y", "z"] do: {
+    for const w in ["x", "y", "z"] do: {
         let upper = w + w
         last = upper
     }
@@ -569,7 +562,7 @@ error: could not compile skip_in_switch.ymm (1 error)
 </code></pre>
 <h3 id="785-return-inside-loops"><a class="header" href="#785-return-inside-loops">7.8.5 return inside loops</a></h3>
 <p><code>return</code> leaves the function from any depth of loops. It is often the simplest way to stop a search. Early return is preferred over setting a flag and breaking when the loop is the last thing in the function. You saw it in <code>smallest_divisor</code>, <code>is_prime</code> and <code>find_pair</code>. Here is one more, which finds the first word longer than a limit:</p>
-<pre><code class="language-ymm">define function first_long(words, limit): {
+<pre><code class="language-ymm">define function first_long(words, const limit): {
     for w in words do: {
         if length(w) &gt; limit: return w
     }

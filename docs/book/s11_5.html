@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -187,9 +187,9 @@
 <p>Step 4 is the important one. The <code>finally</code> block runs exactly once on every path out of the statement, and the next sections check each path.</p>
 <h3 id="1152-else-the-code-that-needs-a-clean-run"><a class="header" href="#1152-else-the-code-that-needs-a-clean-run">11.5.2 else: the code that needs a clean run</a></h3>
 <p>The <code>else</code> block runs when the <code>try</code> block finished normally, and not when a catch clause ran:</p>
-<pre><code class="language-ymm">define function attempt(text): {
+<pre><code class="language-ymm">define function attempt(const text): {
    try: {
-      let n = int(text)
+      let const n = int(text)
       println("parsed", n)
    } catch ValueError do: {
       println("not a number:", text)
@@ -287,7 +287,7 @@ error: could not compile b3.ymm (1 error)
 </code></pre>
 <h3 id="1153-finally-on-every-path"><a class="header" href="#1153-finally-on-every-path">11.5.3 finally: on every path</a></h3>
 <p>Here is a function with all the ways out of a <code>try</code> statement that do not involve a loop. Each call takes a different path:</p>
-<pre><code class="language-ymm">define function path(n): {
+<pre><code class="language-ymm">define function path(const n): {
    try: {
       if n === 0: { return "try returned" }
       if n === 1: { throw ValueError, "boom" }
@@ -392,7 +392,7 @@ outer finally
 inner finally
 outer: raised by the handler
 </code></pre>
-<pre><code class="language-ymm">define function parse(text): {
+<pre><code class="language-ymm">define function parse(const text): {
    try: {
       return int(text)
    } catch ValueError do: {
@@ -414,7 +414,7 @@ parsed zz
 <p>For <code>parse("zz")</code> the conversion threw, the handler returned <code>-1</code>, and <code>parsed zz</code> printed before the <code>-1</code> went back to the caller. In each case the <code>finally</code> block ran once.</p>
 <p>A <code>finally</code> inside a loop runs once per iteration:</p>
 <pre><code class="language-ymm">define function main(): {
-   for n in [1, 2, 3] do: {
+   for const n in [1, 2, 3] do: {
       try: {
          println("work on", n)
       } finally do: {
@@ -433,7 +433,7 @@ done with 3
 <h3 id="1154-break-continue-and-return-across-a-try"><a class="header" href="#1154-break-continue-and-return-across-a-try">11.5.4 break, continue and return across a try</a></h3>
 <p>A <code>break</code>, <code>continue</code> or <code>return</code> that leaves a <code>try</code> statement also runs its <code>finally</code> clause first. Here <code>continue</code> and <code>break</code> leave the <code>try</code> block, and then leave a catch block:</p>
 <pre><code class="language-ymm">define function main(): {
-   for i in range(4) do: {
+   for const i in range(4) do: {
       try: {
          if i === 1: { continue }
          if i === 3: { break }
@@ -443,7 +443,7 @@ done with 3
       }
    }
    println("loop done")
-   for i in range(3) do: {
+   for const i in range(3) do: {
       try: {
          throw ValueError, "v"
       } catch ValueError do: {
@@ -491,7 +491,7 @@ checked 8
 <p>The loop returned on the first even number. <code>checked 3</code> and <code>checked 5</code> came from the iterations that ran to the end, and <code>checked 8</code> came from the iteration that returned. The <code>finally</code> clause ran before <code>first_even</code> handed back 8.</p>
 <p>Jumps out of an <code>else</code> block are covered as well:</p>
 <pre><code class="language-ymm">define function main(): {
-   for i in range(3) do: {
+   for const i in range(3) do: {
       try: {
          println("body", i)
       } catch ValueError do: {

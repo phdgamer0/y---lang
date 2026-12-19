@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -788,7 +788,7 @@ Program crashed: error code -3010000, process exit status 1
 <p>The rule has an exception in the other direction. A line that starts with <code>++</code>, <code>--</code> or <code>(</code> always starts a new statement; it is never read as the continuation of the line above. Without that exception, <code>n</code> followed on the next line by <code>++m</code> would be read as <code>n ++ m</code>. Here the lines <code>++n</code>, <code>(m)</code> and <code>--k</code> are three statements:</p>
 <pre><code class="language-ymm">define function main(): {
    let n = 5
-   let m = n
+   let const m = n
    ++n
    (m)
    println(n, m)

@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -189,7 +189,7 @@
 <tr><td><code>p = &amp;z;</code></td><td><code>p = @z</code></td></tr>
 <tr><td><code>void f(int *a)</code> and <code>f(&amp;x)</code></td><td><code>define function f(@a)</code> and <code>f(@x)</code></td></tr>
 <tr><td><code>p[2]</code> for an element pointer</td><td><code>@l[2]</code> (a reference to one element)</td></tr>
-<tr><td>dangling pointer to a local</td><td>a reference that reads <code>NoType</code></td></tr>
+<tr><td>dangling pointer to a local</td><td>a dead reference: <code>ReferenceError</code></td></tr>
 <tr><td><code>memcpy</code> of a struct</td><td><code>let b = a</code> for a list; <code>$</code> for a nested structure</td></tr>
 </tbody>
 </table>
@@ -197,7 +197,7 @@
 <h3 id="5132-c-references"><a class="header" href="#5132-c-references">5.13.2 C++ references</a></h3>
 <p>A C++ reference is an alias that is bound once and cannot be re-seated. <code>int &amp;r = x;</code> binds <code>r</code> to <code>x</code>, and <code>r = y;</code> copies <code>y</code> into <code>x</code>. In y–, <code>r = y</code> also writes into <code>x</code>, but <code>r = @y</code> re-seats. If you treat a y– reference as “a C++ reference that I can re-seat with <code>@</code>”, you will be right nearly always.</p>
 <p>The sharper difference is in the default. In C++ a class type passed by value is copied by the copy constructor. In y– an object passed by value is shared, and a list passed by value gets a shallow copy. In C++ you would pass <code>const std::vector&lt;int&gt; &amp;</code> to avoid a copy; in y– you pass <code>@const</code>. In C++ you write <code>T &amp;</code> in the parameter list, and the caller does nothing special. In y– a top-level function with an <code>@</code> parameter behaves the same way, but the convention is that the caller writes the <code>@</code> as well (and for a method it is required). That is a deliberate choice: you can see a possible side effect at the call, without reading the function.</p>
-<p>A dangling C++ reference (to a local that has gone) is undefined behaviour. In y– it is <code>NoType</code>.</p>
+<p>A dangling C++ reference (to a local that has gone) is undefined behaviour. In y– it is a <code>ReferenceError</code>.</p>
 <h3 id="5133-rust-borrowing"><a class="header" href="#5133-rust-borrowing">5.13.3 Rust borrowing</a></h3>
 <p>Rust has the same three concepts with stronger rules: moving a value (the original is invalid afterwards), borrowing it (<code>&amp;T</code>, read-only, and <code>&amp;mut T</code>, writable, at most one at a time), and cloning it (<code>.clone()</code>, always explicit). The compiler proves that no reference outlives its owner and that no two writers overlap.</p>
 <div class="table-wrapper">
@@ -212,7 +212,7 @@
 <tr><td><code>fn f(x: &amp;mut i32)</code> and <code>f(&amp;mut x)</code></td><td><code>define function f(@x)</code> and <code>f(@x)</code></td></tr>
 <tr><td><code>fn f(x: &amp;[i32])</code> and <code>f(&amp;v)</code></td><td><code>define function f(@const x)</code> and <code>f(@v)</code></td></tr>
 <tr><td>moving a value into a function</td><td>no equivalent; a plain use copies or shares</td></tr>
-<tr><td>borrow checker rejects a reference that outlives its owner</td><td><code>OwnershipError</code> for the direct case; <code>NoType</code> for the rest</td></tr>
+<tr><td>borrow checker rejects a reference that outlives its owner</td><td><code>OwnershipError</code> for the direct case; <code>ReferenceError</code> for the rest</td></tr>
 <tr><td>two <code>&amp;mut</code> to one variable rejected</td><td>allowed (<code>twice(@x, @x)</code>)</td></tr>
 </tbody>
 </table>

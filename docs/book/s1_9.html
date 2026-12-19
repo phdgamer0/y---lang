@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -282,13 +282,16 @@ Program crashed: error code -3010000, process exit status 1
 fx.ymm:2: unused-variable: mark it as unused on purpose: `_unused`
   -    let unused = 5
   +    let _unused = 5
-fx.ymm: 2 fixes available (dry run: the file is unchanged)
+fx.ymm:3: never-changed: make it const: `let const count`
+  -    let count = 3
+  +    let const count = 3
+fx.ymm: 3 fixes available (dry run: the file is unchanged)
 </code></pre>
-<p>Run <code>ymm fix file.ymm</code> without <code>--dry-run</code> to rewrite the file, and read the result before you keep it. The fixes are made together and do not collide: here <code>cuont</code> becomes <code>count</code>, which is now read, so <code>count</code> keeps its name, and only <code>unused</code> becomes <code>_unused</code>. Two fixes are applied, and the program then runs and prints <code>3</code>. A fix is still a guess about what you meant, so look at the diff, or use <code>--dry-run</code> first, whenever the program matters. When there is nothing to correct, <code>ymm fix</code> says <code>nothing to fix</code> and leaves the file alone.</p>
+<p>Run <code>ymm fix file.ymm</code> without <code>--dry-run</code> to rewrite the file, and read the result before you keep it. The fixes are made together and do not collide: here <code>cuont</code> becomes <code>count</code>, which is now read, so <code>count</code> keeps its name, but nothing ever writes to it, so it also becomes <code>let const count</code>, and <code>unused</code> becomes <code>_unused</code>. Three fixes are applied, and the program then runs and prints <code>3</code>. A fix is still a guess about what you meant, so look at the diff, or use <code>--dry-run</code> first, whenever the program matters. When there is nothing to correct, <code>ymm fix</code> says <code>nothing to fix</code> and leaves the file alone.</p>
 <p>Variables whose names start with an underscore are exempt from the unused-variable warning. Use an underscore when a variable is unused on purpose.</p>
 <p>The linter also knows the mistakes that are easy to make early on. This program compares with <code>==</code> and divides by a literal zero:</p>
 <pre><code class="language-ymm">define function main(): {
-   let n = 2
+   let const n = 2
    if n == 5: println("five")
    println(10 / 0)
 }
@@ -384,7 +387,7 @@ error: could not compile e_multi.ymm (3 errors)
 <li>Chained operators: an expression with more than 4000 operators in a row, such as <code>1+1+1+...</code>, is a <code>SyntaxError</code> (“Expression is too long”).</li>
 <li>Names and constants: one function, and the top level of a file as a whole, may use at most 256 names and distinct constants together. A value that appears many times counts once; a list literal of 255 different numbers does not fit. Every <code>define function</code> and every top-level <code>let</code> uses at least one name, so a single file holds about 128 top-level definitions. Build long tables with a loop, <code>append</code> or <code>extend</code>, read them from a file, or split a program into modules (Chapter 13 (Modules and the Standard Library)).</li>
 <li>Elements per expression: a literal or call with more than 255 elements or arguments is a <code>RangeError</code> of its own, even when all the elements are equal.</li>
-<li>Recursion: 20,000 nested calls, then a <code>RecursionError</code> with the <code>called from</code> list described in 1.9.3.</li>
+<li>Recursion: 20,000 nested calls by default (<code>ymm --max-depth N</code> changes it), then a <code>RecursionError</code> with the <code>called from</code> list described in 1.9.3.</li>
 </ul>
 <p>Running out of one of these gives a message that names the limit, for example <code>error[E0033 RangeError]: Too many elements or arguments in one expression (limit 255)</code>. Nothing is cut off silently: the program does not start.</p>
 

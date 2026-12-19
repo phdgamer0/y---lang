@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -208,8 +208,8 @@ error: could not compile in4.ymm (1 error)
 <p><code>is</code> asks whether two operands are the same thing. For primitive values (integers, floats, booleans, <code>None</code>) that means the same type and the same value, exactly like <code>===</code>. For objects that live on the heap (lists, dictionaries and so on) it means the <em>very same object</em>, not merely an equal one.</p>
 <pre><code class="language-ymm">define function main(): {
    let a = [1, 2]
-   let b = a
-   let c = $a
+   let const b = a
+   let const c = $a
    let d = @a
    println("a is b:", a is b)
    println("a is c:", a is c)
@@ -250,12 +250,12 @@ define class Dog: inherits Animal: {
 
 define function main(): {
    let d = Dog("rex")
-   let a = Animal("generic")
+   let const a = Animal("generic")
    println(d is Dog, d is Animal, a is Dog, a is Animal)
    println(d is not Dog, a is not Dog)
    println(1 is Dog, "text" is Animal, None is Animal, [d] is Animal)
    println(d.__class_name__, a.__class_name__)
-   let same = d
+   let const same = d
    println(same is d, d is a)
 }
 </code></pre>
@@ -266,7 +266,18 @@ Dog Animal
 true false
 </code></pre>
 <p><code>d is Dog</code> and <code>d is Animal</code> are both true, since <code>Dog</code> inherits from <code>Animal</code>. <code>a is Dog</code> is false: an <code>Animal</code> is not a <code>Dog</code>. <code>is not</code> negates the test. The values on the third line are not instances of anything, so every answer is false, even <code>[d] is Animal</code>, because the list is not an animal even if it holds one. <code>__class_name__</code> gives the name of the object’s own class as a string. When the right operand is a variable that holds an instance rather than a class, <code>is</code> keeps its identity meaning: <code>same is d</code> is true because <code>same</code> holds the very same object, and <code>d is a</code> is false because <code>a</code> is a different object.</p>
-<p>The test only applies to classes you define. <code>3 is int</code> is an identity test between the integer 3 and the type name <code>int</code>, which is false. Use <code>typeof(x) === "integer"</code> to test the type of a primitive.</p>
+<h4 id="is-with-a-type-name-a-type-test"><a class="header" href="#is-with-a-type-name-a-type-test"><code>is</code> with a type name: a type test</a></h4>
+<p>When the right operand is the name of a built-in type (<code>int</code>, <code>float</code>, <code>bool</code>, <code>bigint</code>, <code>str</code> or <code>string</code>, <code>list</code>, <code>dict</code>, <code>set</code>, <code>tuple</code>, <code>vector</code>, <code>range</code>), <code>is</code> is a type test: <code>3 is int</code> is true. This works for every value and does not depend on what a variable called <code>int</code> might hold. <code>is not</code> negates it.</p>
+<pre><code class="language-ymm">define function main(): {
+   let const x = 3
+   println(x is int, x is float, "a" is str, [1] is list, x is not str)
+   println(typeof(x) === "integer")
+}
+</code></pre>
+<pre><code class="language-text">true false true true true
+true
+</code></pre>
+<p><code>typeof(x) === "integer"</code> also works, and you may prefer it when you need the type as text. A type test followed by <code>as</code> narrows a value to a name for a block (Chapter 4, section 4.5.12). Do not confuse the type name <code>int</code> with the call <code>int()</code>: <code>5 is int()</code> compares <code>5</code> with the value that <code>int()</code> returns, and is false.</p>
 <h3 id="3112-is-in-and-is-not-in"><a class="header" href="#3112-is-in-and-is-not-in">3.11.2 <code>is in</code> and <code>is not in</code></a></h3>
 <p><code>a is in c</code> tests membership. What “member” means depends on the container.</p>
 <ul>
@@ -337,7 +348,7 @@ true
 <h3 id="3114-precedence-of-the-is-family"><a class="header" href="#3114-precedence-of-the-is-family">3.11.4 Precedence of the <code>is</code> family</a></h3>
 <p><code>is in</code> is a comparison operator, so its operands are additive expressions: <code>1 + 1 is in xs</code> means <code>(1 + 1) is in xs</code>, and <code>n - 1 is in [6]</code> means <code>(n - 1) is in [6]</code>. And a <code>not</code> in front of it binds first, as section 3.8 showed. Write <code>x is not in items</code>.</p>
 <pre><code class="language-ymm">define function main(): {
-   let xs = [1, 2, 3]
+   let const xs = [1, 2, 3]
    println(2 is in xs and 5 is not in xs)
    println(5 is not in xs)
    println(not 5 is in xs)
@@ -351,9 +362,9 @@ false
 true
 true
 </code></pre>
-<p><strong>Exercise 3-38.</strong> Write a function <code>vowel_count(word)</code> that counts the characters of a string for which <code>ch is in "aeiou"</code>. (Use a <code>for</code> loop over the characters; Chapter 7 shows how.)</p>
-<p><strong>Exercise 3-39.</strong> Make two lists with equal contents. Show that <code>===</code> is true and <code>is</code> is false, then make <code>is</code> true by taking a reference.</p>
-<p><strong>Exercise 3-40.</strong> Check whether <code>3 is in {1: "a", 3: "b"}</code>, then whether <code>"a" is in {1: "a"}</code>. Explain both answers.</p>
+<p><strong>Exercise 3-39.</strong> Write a function <code>vowel_count(word)</code> that counts the characters of a string for which <code>ch is in "aeiou"</code>. (Use a <code>for</code> loop over the characters; Chapter 7 shows how.)</p>
+<p><strong>Exercise 3-40.</strong> Make two lists with equal contents. Show that <code>===</code> is true and <code>is</code> is false, then make <code>is</code> true by taking a reference.</p>
+<p><strong>Exercise 3-41.</strong> Check whether <code>3 is in {1: "a", 3: "b"}</code>, then whether <code>"a" is in {1: "a"}</code>. Explain both answers.</p>
 
                     </main>
 

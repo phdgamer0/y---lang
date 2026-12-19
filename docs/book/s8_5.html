@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -176,15 +176,15 @@
                         <h2 id="85-typed-parameters"><a class="header" href="#85-typed-parameters">8.5 Typed parameters</a></h2>
 <p>Chapter 4 introduced type specifications such as <code>int()</code>, <code>string()</code>, <code>list()[int()]</code> and unions written with <code>|</code>. A parameter may carry one. After the name, write a colon and the spec. The empty parentheses of a spec are optional, so <code>x: int</code> and <code>x: int()</code> mean the same, as do <code>-&gt; int</code> and <code>-&gt; int()</code>, and <code>list[int]</code> and <code>list()[int()]</code>. This chapter writes the parentheses in most places, because they are where a default goes (Section 8.5.3), and uses the short form here and there so that you recognise both.</p>
 <h3 id="851-fixing-the-type-of-a-parameter"><a class="header" href="#851-fixing-the-type-of-a-parameter">8.5.1 Fixing the type of a parameter</a></h3>
-<pre><code class="language-ymm">define function area(w: int(), h: int()) -&gt; int(): {
+<pre><code class="language-ymm">define function area(const w: int(), const h: int()) -&gt; int(): {
    return w * h
 }
 
-define function perimeter(w: int, h: int) -&gt; int: {
+define function perimeter(const w: int, const h: int) -&gt; int: {
    return 2 * (w + h)
 }
 
-define function scale(x: float(), factor: float()): {
+define function scale(const x: float(), const factor: float()): {
    return x * factor
 }
 
@@ -229,7 +229,7 @@ text
 <p>The message says what the parameter holds and what it was given. <code>g</code> has an untyped parameter, so it may hold a number first and a string later. The attempt to change the type of a locked parameter is a <code>TypeError</code>, as it is for any locked variable (Chapter 4).</p>
 <h3 id="852-what-a-mismatch-looks-like"><a class="header" href="#852-what-a-mismatch-looks-like">8.5.2 What a mismatch looks like</a></h3>
 <p>When an argument does not fit, you get a <code>TypeError</code> that names the parameter and both types:</p>
-<pre><code class="language-ymm">define function area(w: int(), h: int()): { return w * h }
+<pre><code class="language-ymm">define function area(const w: int(), const h: int()): { return w * h }
 
 define function main(): {
    try: { area("a", 2) } catch TypeError as e do: { println(e.message) }
@@ -253,7 +253,7 @@ Type mismatch for 'w': expected int(), got float()
 <li>A boolean is accepted for an <code>int()</code> or a <code>float()</code> parameter and becomes <code>1</code> or <code>0</code> (<code>1.0</code> or <code>0.0</code>), as it does in arithmetic. <code>area(true, 2)</code> is <code>2</code>.</li>
 <li>An integer too big for 64 bits (a BigInt, Chapter 4) is accepted only by a <code>bigint()</code> parameter, or by a union that lists it. Neither <code>int()</code> nor <code>float()</code> takes it.</li>
 </ul>
-<pre><code class="language-ymm">define function twice(x: bigint()): { return x * 2 }
+<pre><code class="language-ymm">define function twice(const x: bigint()): { return x * 2 }
 define function plain(x: int()): { return x }
 
 define function main(): {
@@ -270,7 +270,7 @@ Type mismatch for 'x': expected int(), got bigint()
 <p>The check names the type of what it was given. For a collection the message also describes its contents, as the next sections show.</p>
 <h3 id="853-typed-defaults"><a class="header" href="#853-typed-defaults">8.5.3 Typed defaults</a></h3>
 <p>A type spec can carry the default value inside its parentheses. <code>string("anon")</code> means “a string parameter, and the default is <code>"anon"</code>”:</p>
-<pre><code class="language-ymm">define function label(s: string("anon")): {
+<pre><code class="language-ymm">define function label(const s: string("anon")): {
    return "&lt;" + s + "&gt;"
 }
 
@@ -297,11 +297,11 @@ define function main(): {
 <p>A spec can describe what a collection holds. The check covers every element:</p>
 <pre><code class="language-ymm">define function total(xs: list()[int()]) -&gt; int(): {
    let s = 0
-   for x in xs do: { s += x }
+   for const x in xs do: { s += x }
    return s
 }
 
-define function count_keys(d: dict()[string(), int()]): {
+define function count_keys(const d: dict()[string(), int()]): {
    return length(d)
 }
 
@@ -325,7 +325,7 @@ Type mismatch for 'd': expected dict()[string(), int()], got dict()[string(), st
 <p>The rules for typed collections themselves, including nesting and unions inside them, are in Chapter 6, Collections.</p>
 <h3 id="855-unions"><a class="header" href="#855-unions">8.5.5 Unions</a></h3>
 <p>Join specs with <code>|</code> to accept several types:</p>
-<pre><code class="language-ymm">define function show(v: int()|string()|None): {
+<pre><code class="language-ymm">define function show(const v: int()|string()|None): {
    return "&lt;" + string(v) + "&gt;"
 }
 

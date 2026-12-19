@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -247,7 +247,7 @@ Program crashed: error code -3060000, process exit status 1
 <p>The function printed the value, then failed on the assignment. The error report ends with the line of the call in <code>main</code>. A function that really only reads gets what it needs:</p>
 <pre><code class="language-ymm">define function total(@const l): {
    let t = 0
-   for v in l do: { t += v }
+   for const v in l do: { t += v }
    return t
 }
 

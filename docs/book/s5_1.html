@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -178,8 +178,8 @@
 <pre><code class="language-ymm">define function main(): {
    let a = [1, 2, 3]
 
-   let shallow = a
-   let deep = $a
+   let const shallow = a
+   let const deep = $a
    let ref = @a
 
    a.append(4)
@@ -200,7 +200,7 @@ ref     [1, 2, 3, 4]
 <p>The deep copy <code>deep</code> looks the same as the shallow copy in this example, because the list holds only integers. The difference between <code>$a</code> and a plain <code>a</code> only shows when the list holds other containers. We will build an example that shows it in section 5.3.</p>
 <p>A word on the two output functions used in every example. <code>println(...)</code> writes its arguments, separated by spaces, and ends the line. <code>print(...)</code> writes them and stays on the same line, so the next output continues after it. Examples here use <code>println</code> unless staying on the line is the point:</p>
 <pre><code class="language-ymm">define function main(): {
-   let a = [1, 2]
+   let const a = [1, 2]
    print("a is ")
    println(a)
    print(1, 2)
@@ -246,11 +246,11 @@ ref     [1, 2, 3, 4]
 <tr><td>Independent copy of a flat value</td><td><code>b = a</code></td><td><code>b = a</code></td><td><code>let b = a;</code> (for <code>Copy</code> types) or <code>a.clone()</code></td><td><code>b = a</code> (ints only)</td><td><code>let b = a</code></td></tr>
 <tr><td>Independent copy of a whole structure</td><td>hand-written</td><td>copy constructor</td><td><code>a.clone()</code></td><td><code>copy.deepcopy(a)</code></td><td><code>let b = $a</code></td></tr>
 <tr><td>Read-only second name</td><td><code>const int *p</code></td><td><code>const int &amp;r</code></td><td><code>let r = &amp;a;</code></td><td>(no such thing)</td><td><code>let const r = @a</code></td></tr>
-<tr><td>Name that can outlive its target</td><td>possible (dangling pointer)</td><td>possible (dangling reference)</td><td>rejected at compile time</td><td>impossible (garbage collected)</td><td>possible; reads as <code>NoType</code></td></tr>
+<tr><td>Name that can outlive its target</td><td>possible (dangling pointer)</td><td>possible (dangling reference)</td><td>rejected at compile time</td><td>impossible (garbage collected)</td><td>possible; <code>ReferenceError</code></td></tr>
 </tbody>
 </table>
 </div>
-<p>The last row is the most unusual one for y–. C and C++ let you hold a pointer to something that has gone away, and the program has undefined behaviour when you use it. Rust forbids it with the borrow checker, and your program does not compile. y– allows it at run time and gives a definite, checkable answer: reading a dead reference gives the value <code>NoType</code>. We will spend the whole of section 5.7 on this.</p>
+<p>The last row is the most unusual one for y–. C and C++ let you hold a pointer to something that has gone away, and the program has undefined behaviour when you use it. Rust forbids it with the borrow checker, and your program does not compile. y– allows it at run time and gives a definite answer: using a dead reference raises a <code>ReferenceError</code>, which a program can catch. We will spend the whole of section 5.7 on this.</p>
 <h3 id="514-what-ownership-means-here"><a class="header" href="#514-what-ownership-means-here">5.1.4 What “ownership” means here</a></h3>
 <p>The chapter title says “ownership”, and the word needs a definition, because it is used loosely in other languages. In y–, a variable <strong>owns</strong> the value it was given by <code>let</code>. A shallow or deep copy creates a new variable that owns its own new value. A reference does not own anything: it borrows. When the owner goes away (the function returns, the block ends, the element is removed from the list), a reference to it is left with nothing to point at.</p>
 <p>You will sometimes see this idea written as “who is responsible for this value”. In y– the answer is always one of two things: the variable that was declared with <code>let</code> (and then holds the value), or, for a value that lives inside a container, the container. A reference never takes the responsibility.</p>

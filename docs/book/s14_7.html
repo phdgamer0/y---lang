@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -216,32 +216,32 @@ define class Fraction: {
                 num = -num
                 den = -den
             }
-            let g = gcd(-num if num &lt; 0 else num, den)
+            let const g = gcd(-num if num &lt; 0 else num, den)
             let self.num = num // g
             let self.den = den // g
         }
 
-        define function __plus__(other): {
+        define function __plus__(const other): {
             return Fraction(self.num * other.den + other.num * self.den, self.den * other.den)
         }
 
-        define function __minus__(other): {
+        define function __minus__(const other): {
             return Fraction(self.num * other.den - other.num * self.den, self.den * other.den)
         }
 
-        define function __times__(other): {
+        define function __times__(const other): {
             return Fraction(self.num * other.num, self.den * other.den)
         }
 
-        define function __divide__(other): {
+        define function __divide__(const other): {
             return Fraction(self.num * other.den, self.den * other.num)
         }
 
-        define function __equals__(other): {
+        define function __equals__(const other): {
             return self.num === other.num and self.den === other.den
         }
 
-        define function __less__(other): {
+        define function __less__(const other): {
             return self.num * other.den &lt; other.num * self.den
         }
 
@@ -259,7 +259,7 @@ define class Fraction: {
 <p>The dunder methods are the part of Chapter 10 at work. <code>__plus__</code>, <code>__minus__</code>, <code>__times__</code> and <code>__divide__</code> are called for <code>+</code>, <code>-</code>, <code>*</code> and <code>/</code> when the left operand is a <code>Fraction</code>. Each builds a new fraction with the textbook formula, and the constructor reduces it. <code>__equals__</code> is called for <code>==</code>, and <code>__less__</code> for <code>&lt;</code>. The last method turns the value into text. <code>__display__</code> is the one hook that <code>print</code>, <code>string()</code> and f-strings all use (they fall back to <code>__to_string__</code> when there is no <code>__display__</code>), so the rest of the program can write <code>{value}</code> inside an f-string and get <code>5/6</code>, and can apply a format spec to it: <code>{b:&gt;5}</code> pads the text of the fraction to five characters.</p>
 <p>Now the first <code>main</code>:</p>
 <pre><code class="language-ymm">define function main(): {
-    let a = Fraction(1, 2)
+    let const a = Fraction(1, 2)
     let b = Fraction(1, 3)
     println(a + b)
     println(a - b)
@@ -285,7 +285,7 @@ sum is 5/6: true, a is 2/3: false
 <p>1/2 + 1/3 is 5/6, 1/2 - 1/3 is 1/6, their product is 1/6 and their quotient is 3/2. <code>Fraction(6, -8)</code> was normalised to <code>-3/4</code>, and <code>Fraction(4, 2)</code> to <code>2</code>. The next line shows <code>==</code> working through <code>__equals__</code>: the sum equals 5/6 and 1/2 does not equal 2/3. The last line shows <code>string(a)</code> and the format spec on an instance.</p>
 <h4 id="why--inside-the-class"><a class="header" href="#why--inside-the-class">Why <code>===</code> inside the class</a></h4>
 <p>Look again at <code>__equals__</code>:</p>
-<pre><code class="language-ymm">define function __equals__(other): {
+<pre><code class="language-ymm">define function __equals__(const other): {
     return self.num === other.num and self.den === other.den
 }
 </code></pre>
@@ -293,7 +293,7 @@ sum is 5/6: true, a is 2/3: false
 <pre><code class="language-ymm">define class Money: {
     #public:
         define function __construct__(cents): { let self.cents = cents }
-        define function __equals__(other): {
+        define function __equals__(const other): {
             return self.cents == other.cents
         }
     #private:
@@ -301,8 +301,8 @@ sum is 5/6: true, a is 2/3: false
 }
 
 define function main(): {
-    let a = Money(100)
-    let b = Money(250)
+    let const a = Money(100)
+    let const b = Money(250)
     println(a == b)
 }
 </code></pre>
@@ -453,21 +453,21 @@ primary   = NUMBER | IDENT | IDENT "(" [expr {"," expr}] ")" | "(" expr ")"
 <pre><code class="language-ymm">
 ~ ---- evaluation ----
 
-define cached function binom(n: int, k: int) -&gt; int: {
+define cached function binom(const n: int, k: int) -&gt; int: {
     if k === 0 or k === n: return 1
     return binom(n - 1, k - 1) + binom(n - 1, k)
 }
 
-define function fraction_power(base, e: int): {
+define function fraction_power(const base, e: int): {
     let result = Fraction(1)
-    let count = -e if e &lt; 0 else e
+    let const count = -e if e &lt; 0 else e
     for let i = 0 if i &lt; count then i++ do: { result = result * base }
     if e &lt; 0: return Fraction(1) / result
     return result
 }
 
 define function parse_number(tok): {
-    let parts = tok.text.split(".")
+    let const parts = tok.text.split(".")
     if length(parts) &gt; 2: throw ParseFailure(f"'{tok.text}' is not a number", tok.pos)
     if length(parts) === 1: return Fraction(int(parts[0]))
     return Fraction(int(parts[0] + parts[1]), 10 ** length(parts[1]))
@@ -505,7 +505,7 @@ define class Parser: {
             return tok
         }
 
-        define function expect(kind, what): {
+        define function expect(const kind, const what): {
             let tok = self.peek()
             if tok.kind !== kind: {
                 throw ParseFailure(f"expected {what}", tok.pos)
@@ -516,8 +516,8 @@ define class Parser: {
         define function expr(): {
             let left = self.term()
             while self.peek().kind === TokenKind.PLUS or self.peek().kind === TokenKind.MINUS do: {
-                let op = self.advance()
-                let right = self.term()
+                let const op = self.advance()
+                let const right = self.term()
                 if op.kind === TokenKind.PLUS: left = left + right
                 else: left = left - right
             }
@@ -528,7 +528,7 @@ define class Parser: {
             let left = self.power()
             while self.peek().kind === TokenKind.STAR or self.peek().kind === TokenKind.SLASH do: {
                 let op = self.advance()
-                let right = self.power()
+                let const right = self.power()
                 if op.kind === TokenKind.STAR: left = left * right
                 else: {
                     if right.num === 0: throw EvalError("division by zero", op.pos)
@@ -588,7 +588,7 @@ define class Parser: {
                 }
             }
             self.expect(TokenKind.RPAREN, "')'")
-            let name = name_tok.text
+            let const name = name_tok.text
             if name === "abs" and length(args) === 1: {
                 if args[0] &lt; Fraction(0): return Fraction(0) - args[0]
                 return args[0]
@@ -627,7 +627,7 @@ define function evaluate(line: string, vars) -&gt; list: {
     let vars = {}
     let lines = ["1/2 + 1/3", "2 ^ 10", "2 ^ -2", "0.75 * 4", "-(1 + 2) * 3", "choose(30, 15)", "min(1/3, 1/4)", "abs(2 - 7)"]
     for line in lines do: {
-        let result = evaluate(line, vars)
+        let const result = evaluate(line, vars)
         println(f"{line:&lt;15} =&gt; {result[1]}")
     }
     println(evaluate("rate = 3/8", vars)[0])
@@ -658,7 +658,7 @@ define class Session: {
             let private self.failures = 0
         }
 
-        define function run_line(raw: string): {
+        define function run_line(const raw: string): {
             let line = ($raw).strip()
             if length(line) === 0 or line[0] === "#": return
             self.lines_run += 1
@@ -713,7 +713,7 @@ define class Session: {
 </code></pre>
 <p>The counters <code>lines_run</code> and <code>failures</code> are <strong>private</strong> fields, declared <code>let private self.lines_run = 0</code>. Nothing outside <code>Session</code> can read or change them; the public methods <code>failed()</code> and <code>summary()</code> report them, and the next section shows what happens when code tries to reach in.</p>
 <p>The <code>try</code> has two <code>catch</code> blocks and an <code>else</code>. <code>catch TallyError as e then do:</code> takes our whole family of errors at once (the lexer, parser and evaluator errors all inherit <code>TallyError</code>), prints the line, a caret positioned with <code>' ' * e.pos</code> inside an f-string (quotes are allowed inside the braces), and the message. The <code>then do</code> means another <code>catch</code> follows. The second block, <code>catch DivisionByZeroError as e do:</code>, catches the built-in error that the fraction class throws, and since it is the last catch it ends in <code>do</code>. The <code>else do:</code> block runs only when <code>evaluate</code> raised nothing: it stores the variable and prints the result. Putting the printing there rather than inside the <code>try</code> means that the <code>catch</code> blocks guard exactly one thing, the evaluation, and a failure while printing cannot be mistaken for a bad input line. <code>parsed</code> is declared before the <code>try</code> so that the <code>else</code> block can see it.</p>
-<p>The <code>vars</code> command makes a list of the names with <code>list(self.vars)</code>, sorts it, and prints each as <code>{name:&lt;6} = {value}</code>, with a format spec that pads the names to the same width. It sorts because the iteration order of a dictionary is not something to rely on. The session ends with <code>summary()</code>, a one-line report.</p>
+<p>The <code>vars</code> command makes a list of the names with <code>list(self.vars)</code>, sorts it, and prints each as <code>{name:&lt;6} = {value}</code>, with a format spec that pads the names to the same width. It sorts so that the listing is alphabetical; a dictionary alone would list the names in the order they were first assigned. The session ends with <code>summary()</code>, a one-line report.</p>
 <pre><code class="language-ymm">
 define function main(): {
     let s = Session()
@@ -801,7 +801,7 @@ Program crashed: error code -3020100, process exit status 1
 </code></pre>
 <p>The method <code>bump</code> changes <code>count</code> freely, because methods of the class may use its private fields, and <code>total</code> reads it. The assignment from <code>main</code> raises an <code>AccessError</code> (a kind of <code>AttributeError</code>) that names the field and the class. Add a method for what the outside needs, instead of making the field public.</p>
 <p><strong>Counting arguments from 1.</strong> <code>main(args)</code> receives the words after the script’s path as one list, so the first argument is <code>args[0]</code>. A program that expects the script’s path at index 0, as <code>main(*args)</code> provides, goes one too far:</p>
-<pre><code class="language-ymm">define function main(args): {
+<pre><code class="language-ymm">define function main(const args): {
     println("first argument:", args[1])
 }
 </code></pre>
@@ -817,7 +817,7 @@ Program crashed: error code -3020100, process exit status 1
 Program crashed: error code -3080000, process exit status 1
 </code></pre>
 <p>The list had one element, so <code>args[1]</code> is out of range. The difference between the two forms is easy to see:</p>
-<pre><code class="language-ymm">define function main(args): {
+<pre><code class="language-ymm">define function main(const args): {
     println(length(args), args)
 }
 </code></pre>
@@ -833,8 +833,8 @@ ymm m4.ymm a b
 </code></pre>
 <p>With <code>main(args)</code> the list holds only <code>"a"</code> and <code>"b"</code>. With a variadic <code>main(*args)</code> the tuple starts with the script’s path. Tally uses <code>main(args)</code>.</p>
 <h3 id="1475-stage-5-files-a-self-test-and-reflection"><a class="header" href="#1475-stage-5-files-a-self-test-and-reflection">14.7.5 Stage 5: files, a self-test and reflection</a></h3>
-<p>The last layer is the entry point: it reads a script file, offers a <code>--test</code> switch that checks the program against known answers, and an <code>--about</code> switch that uses reflection. The file begins with one import, <code>import Open from FileStream</code> (<code>p0.ymm</code>); imports are among the few things allowed at the top level.</p>
-<pre><code class="language-ymm">import Open from FileStream
+<p>The last layer is the entry point: it reads a script file, offers a <code>--test</code> switch that checks the program against known answers, and an <code>--about</code> switch that uses reflection. The file begins with one import, <code>import open from FileStream</code> (<code>p0.ymm</code>); imports are among the few things allowed at the top level.</p>
+<pre><code class="language-ymm">import open from FileStream
 </code></pre>
 <pre><code class="language-ymm">~ ---- self test and entry point ----
 
@@ -845,7 +845,7 @@ define function self_test(): {
         ["min(1/3, 1/4)", "1/4"], ["1 - 1/2 - 1/4", "1/4"], ["2 * 3 ^ 2", "18"]
     ]
     for pair in cases do: {
-        let got = string(evaluate(pair[0], {})[1])
+        let const got = string(evaluate(pair[0], {})[1])
         assert got === pair[1], f"{pair[0]} gave {got}, expected {pair[1]}"
     }
     let failed = 0
@@ -861,14 +861,14 @@ define function run_file(path: string) -&gt; int: {
     let session = Session()
     let file = None
     try: {
-        file = Open(path)
-        for line in file.ReadLines() do: { session.run_line(line) }
+        file = open(path)
+        for line in file.read_lines() do: { session.run_line(line) }
         return session.failed()
     } catch FileNotFoundError do: {
         println("cannot open " + path)
         return 2
     } finally do: {
-        if file !== None: file.Close()
+        if file !== None: file.close()
         println(session.summary())
     }
 }
@@ -960,16 +960,16 @@ total = 5997/100
 <p>A program that works deserves a measurement before anyone guesses at speed. We add <code>import Time</code> and a <code>main</code> that feeds thousands of generated lines through a session.</p>
 <pre><code class="language-ymm">define function main(): {
     let s = Session()
-    let t0 = Time.Clock()
+    let const t0 = Time.Clock()
     for let i = 0 if i &lt; 2000 then i++ do: {
         s.run_line(f"x{i % 50} = {i} / 7 + choose(24, 12)")
     }
-    let t1 = Time.Clock()
+    let const t1 = Time.Clock()
     println(f"2000 assignments: {t1 - t0:.0f} ms")
     for let i = 0 if i &lt; 2000 then i++ do: {
         s.run_line(f"(({i} + 1) * 3 - 2) ^ 3 / 11")
     }
-    let t2 = Time.Clock()
+    let const t2 = Time.Clock()
     println(f"2000 bigger expressions: {t2 - t1:.0f} ms")
     println(s.summary())
 }
@@ -984,13 +984,13 @@ total = 5997/100
 <p>About a quarter of a second for each batch of 2,000 lines: roughly a tenth of a millisecond per line, with output. Where does the time go? A second <code>main</code> times the three layers separately on one representative line:</p>
 <pre><code class="language-ymm">define function main(): {
     let line = "(1234 + 1) * 3 - 2 ^ 3 / 11"
-    let t0 = Time.Clock()
+    let const t0 = Time.Clock()
     for let i = 0 if i &lt; 2000 then i++ do: { tokenize(line) }
-    let t1 = Time.Clock()
+    let const t1 = Time.Clock()
     for let i = 0 if i &lt; 2000 then i++ do: { evaluate(line, {}) }
-    let t2 = Time.Clock()
+    let const t2 = Time.Clock()
     for let i = 0 if i &lt; 20000 then i++ do: { Fraction(i, 7) }
-    let t3 = Time.Clock()
+    let const t3 = Time.Clock()
     println(f"tokenize x2000: {t1 - t0:.0f} ms")
     println(f"tokenize + parse + evaluate x2000: {t2 - t1:.0f} ms")
     println(f"Fraction(i, 7) x20000: {t3 - t2:.0f} ms")
@@ -1030,14 +1030,14 @@ Fraction(i, 7) x20000: 27 ms
 </table>
 </div>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
-<p>Exercise 14-25. Add a <code>%</code> operator (remainder of whole numbers) to Tally. Which three places in the program must change: the lexer’s <code>symbols</code>, the <code>TokenKind</code> enum, and which parser level?</p>
-<p>Exercise 14-26. Add the functions <code>max(a, b)</code> and <code>round(x)</code> (to the nearest whole number) to <code>Parser.call</code>. Add the cases to <code>self_test</code>.</p>
-<p>Exercise 14-27. Make <code>vars</code> print the variables in the order they were assigned. (Hint: keep a list of names in <code>Session</code>.)</p>
-<p>Exercise 14-28. Teach Tally a <code>print</code> command and a <code>clear</code> command so that a script can show a single value and reset the variables. Where does the new code belong: the parser or the session?</p>
-<p>Exercise 14-29. Replace <code>Fraction</code>’s <code>__plus__</code> and friends so that they also accept a plain whole number on the right (<code>Fraction(1, 2) + 1</code>). Hint: overloads by type are described in Chapter 10.</p>
-<p>Exercise 14-30. Write a <code>--repl</code> switch for Tally that reads lines with <code>input()</code> until the user types <code>quit</code>.</p>
-<p>Exercise 14-31. Add a public method <code>reset()</code> to <code>Session</code> that clears the variables and both counters. Try to do it from <code>main</code> without a method and read the error you get.</p>
-<p>Exercise 14-32. Raise the project’s quality by running <code>ymm tally.ymm --test</code> after every change. Break one of the expected answers in <code>self_test</code> on purpose and read the <code>AssertionError</code> report that results.</p>
+<p>Exercise 14-26. Add a <code>%</code> operator (remainder of whole numbers) to Tally. Which three places in the program must change: the lexer’s <code>symbols</code>, the <code>TokenKind</code> enum, and which parser level?</p>
+<p>Exercise 14-27. Add the functions <code>max(a, b)</code> and <code>round(x)</code> (to the nearest whole number) to <code>Parser.call</code>. Add the cases to <code>self_test</code>.</p>
+<p>Exercise 14-28. Make <code>vars</code> print the variables in the order they were assigned. (Hint: keep a list of names in <code>Session</code>.)</p>
+<p>Exercise 14-29. Teach Tally a <code>print</code> command and a <code>clear</code> command so that a script can show a single value and reset the variables. Where does the new code belong: the parser or the session?</p>
+<p>Exercise 14-30. Replace <code>Fraction</code>’s <code>__plus__</code> and friends so that they also accept a plain whole number on the right (<code>Fraction(1, 2) + 1</code>). Hint: overloads by type are described in Chapter 10.</p>
+<p>Exercise 14-31. Write a <code>--repl</code> switch for Tally that reads lines with <code>input()</code> until the user types <code>quit</code>.</p>
+<p>Exercise 14-32. Add a public method <code>reset()</code> to <code>Session</code> that clears the variables and both counters. Try to do it from <code>main</code> without a method and read the error you get.</p>
+<p>Exercise 14-33. Raise the project’s quality by running <code>ymm tally.ymm --test</code> after every change. Break one of the expected answers in <code>self_test</code> on purpose and read the <code>AssertionError</code> report that results.</p>
 
                     </main>
 

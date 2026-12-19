@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -186,7 +186,7 @@
 <p>Everything else is <strong>truthy</strong>. In particular the string <code>"0"</code>, the string <code>"false"</code> and a string made of a space are all truthy, a list that holds one zero, <code>[0]</code>, is truthy, and any non-zero number is truthy, including negative numbers.</p>
 <pre><code class="language-ymm">define function main(): {
    let samples = [0, 0.0, 1, -3, 0.25, "", "0", "false", " ", [], [0], {,}, {0}, (,), (0,), None, true, false, 0..0, 0..1, &lt;&gt;, &lt;0&gt;]
-   for s in samples do: {
+   for const s in samples do: {
       println(typeof(s), s, "-&gt;", not not s)
    }
 }
@@ -227,7 +227,7 @@ warning: truth1.ymm (1 warning)
 <p>The same table, as a program that uses the loose comparison to test truthiness (<code>v == true</code>):</p>
 <pre><code class="language-ymm">define function main(): {
    let values = [0, 0.0, 1, -1, 0.5, "", "0", "a", " ", [], [0], {}, {0}, None, true, false]
-   for v in values do: {
+   for const v in values do: {
       println(typeof(v), v, "truthy" if v == true else "falsy")
    }
 }
@@ -276,12 +276,12 @@ warning: eq4.ymm (1 warning)
 </tbody>
 </table>
 </div>
-<p>The symbols are alternate spellings of the same tokens: the lexer turns <code>&amp;</code> into <code>and</code>, <code>|</code> into <code>or</code>, <code>^</code> into <code>xor</code> and <code>!</code> into <code>not</code>, and the parser cannot tell them apart. The doubled symbols <code>&amp;&amp;</code>, <code>||</code>, <code>^^</code> and <code>!!</code> are something else; they are the <em>bitwise</em> operators of section 3.9. The two sets are easy to confuse. Remember it as: words and single symbols are logic, doubled symbols are bits.</p>
+<p>The symbols are alternate spellings of the same tokens: the lexer turns <code>&amp;</code> into <code>and</code>, <code>|</code> into <code>or</code>, <code>^</code> into <code>xor</code> and <code>!</code> into <code>not</code>. There is one exception: <code>|</code> and <code>&amp;</code> between two set values such as <code>{1, 2}</code> are the union and the intersection (section 6.4.4), and the right side is then evaluated as well. With any other operands they behave exactly like <code>or</code> and <code>and</code>. The doubled symbols <code>&amp;&amp;</code>, <code>||</code>, <code>^^</code> and <code>!!</code> are something else; they are the <em>bitwise</em> operators of section 3.9. The two sets are easy to confuse. Remember it as: words and single symbols are logic, doubled symbols are bits.</p>
 <p>Here is the full truth table for the six binary operators, produced by the language itself.</p>
 <pre><code class="language-ymm">define function main(): {
    println("A     B     and   or    xor   nand  nor   nxor")
-   for a in [false, true] do: {
-      for b in [false, true] do: {
+   for const a in [false, true] do: {
+      for const b in [false, true] do: {
          println(a, b, a and b, a or b, a xor b, a nand b, a nor b, a nxor b)
       }
    }
@@ -296,12 +296,12 @@ true true true true false false false true
 <p>Reading the rows: <code>nand</code> is true except when both are true; <code>nor</code> is true only when both are false; <code>nxor</code> is the opposite of <code>xor</code>, which is the same as “the two values are the same truth value” (compare section 3.7, where <code>==</code> computes exactly this).</p>
 <h3 id="383-short-circuiting"><a class="header" href="#383-short-circuiting">3.8.3 Short-circuiting</a></h3>
 <p><code>and</code> and <code>or</code> stop as soon as the answer is known. If the left operand of <code>and</code> is falsy, the right operand is never evaluated. If the left operand of <code>or</code> is truthy, the right operand is never evaluated. <code>nand</code> and <code>nor</code> are different: they always evaluate both operands, like <code>xor</code> and <code>nxor</code>, because an object on either side may define the operator’s hook (<code>__nand__</code> or <code>__nor__</code> for a left operand, <code>__r_nand__</code> or <code>__r_nor__</code> for a right one) and decide the result itself (Chapter 8, Classes). The program makes this visible by having the operands print when they are evaluated.</p>
-<pre><code class="language-ymm">define function yes(tag): {
+<pre><code class="language-ymm">define function yes(const tag): {
    println("  evaluated", tag)
    return true
 }
 
-define function no(tag): {
+define function no(const tag): {
    println("  evaluated", tag)
    return false
 }
@@ -334,7 +334,7 @@ nxor: false
 </code></pre>
 <p>For each operator, look at which <code>evaluated</code> lines appear. <code>no("a1") and yes("a2")</code> evaluates only the first operand, because <code>false and anything</code> is false. <code>yes("o1") or no("o2")</code> likewise stops after the first. <code>nand</code>, <code>nor</code>, <code>xor</code> and <code>nxor</code> print both lines.</p>
 <p>Short-circuiting is what makes this pattern safe:</p>
-<pre><code class="language-ymm">define function first_positive(items, index): {
+<pre><code class="language-ymm">define function first_positive(const items, const index): {
    if index &lt; length(items) and items[index] &gt; 0: {
       return "positive"
    }
@@ -349,13 +349,13 @@ define function main(): {
 <pre><code class="language-text">positive no no
 </code></pre>
 <p>If <code>index</code> is out of range the first operand is false and the second is never evaluated, so <code>items[7]</code> never runs and there is no out-of-range error. With <code>xor</code>, which evaluates both sides, the same call would fail.</p>
-<p>The symbolic forms behave identically, because they are the same tokens. The program below repeats the experiment with <code>&amp;</code>, <code>|</code>, <code>^</code> and <code>!</code>: only <code>s5 ^ s6</code> evaluates both operands, since <code>^</code> is <code>xor</code>.</p>
-<pre><code class="language-ymm">define function yes(tag): {
+<p>The symbolic forms behave identically (sets aside, see above), because they are the same tokens. The program below repeats the experiment with <code>&amp;</code>, <code>|</code>, <code>^</code> and <code>!</code>: only <code>s5 ^ s6</code> evaluates both operands, since <code>^</code> is <code>xor</code>.</p>
+<pre><code class="language-ymm">define function yes(const tag): {
    println("  evaluated", tag)
    return true
 }
 
-define function no(tag): {
+define function no(const tag): {
    println("  evaluated", tag)
    return false
 }
@@ -405,11 +405,11 @@ integer boolean boolean
 <p><code>3 and 4</code> is 4, <code>0 and 4</code> is 0, <code>"" or "default"</code> is <code>"default"</code>, and <code>[] or [1]</code> is <code>[1]</code>. The <code>typeof</code> line confirms: <code>3 and 4</code> is an integer, while <code>3 nand 4</code> and <code>3 xor 4</code> are booleans. A chain returns the first falsy value for <code>and</code> and the first truthy value for <code>or</code>, or the last operand if there is none.</p>
 <p>This yields two useful idioms.</p>
 <pre><code class="language-ymm">define function main(): {
-   let name = ""
-   let shown = name or "anonymous"
+   let const name = ""
+   let const shown = name or "anonymous"
    println(shown)
-   let limit = 0
-   let chosen = limit or 10
+   let const limit = 0
+   let const chosen = limit or 10
    println(chosen)
    let items = []
    println(items and items[0])
@@ -456,7 +456,7 @@ true
    println(1 &lt;&lt; 2 &gt; 3, (1 &lt;&lt; 2) &gt; 3)
    println(2 &lt; 3 === true, (2 &lt; 3) === true)
    println(1 &lt; 2 and 2 &lt; 3 or false)
-   let n = 7
+   let const n = 7
    println(not n === 5, (not n) === 5, not (n === 5))
    println(-n + 10, -(n + 10))
    println(n - 1 is in [6], (n - 1) is in [6])
@@ -473,7 +473,7 @@ true true
 <p>On the fifth line, with <code>n = 7</code>, <code>not n === 5</code> is <code>(not n) === 5</code>: <code>not 7</code> is <code>false</code>, and <code>false === 5</code> is <code>false</code>. The second form, <code>(not n) === 5</code>, is written out explicitly to show it prints the same; the third, <code>not (n === 5)</code>, is <code>true</code>. All three differ from what a Python programmer would write for the first. If you want to negate a comparison, put parentheses around the comparison. Or use <code>!==</code> and <code>!=</code>, which exist for exactly that reason.</p>
 <p>The same applies to <code>is in</code>: <code>not 5 is in xs</code> means <code>(not 5) is in xs</code>.</p>
 <pre><code class="language-ymm">define function main(): {
-   let xs = [1, 2, 3]
+   let const xs = [1, 2, 3]
    println(2 is in xs and 5 is not in xs)
    println(5 is not in xs)
    println(not 5 is in xs)
@@ -488,10 +488,10 @@ true
 true
 </code></pre>
 <p>The fourth line, <code>not 5 is in xs</code>, is <code>false</code>, even though 5 is not in the list, because it tests whether the boolean <code>false</code> is in the list. The correct spellings are <code>5 is not in xs</code> and <code>not (5 is in xs)</code>.</p>
-<p><strong>Exercise 3-28.</strong> Without running it, work out the value of <code>1 and 2 or 3</code>, <code>0 and 2 or 3</code>, <code>0 or 0 and 3</code>, <code>(0 or 0) and 3</code>. Then run it.</p>
-<p><strong>Exercise 3-29.</strong> Write <code>max_of_two(a, b)</code> using only <code>and</code>, <code>or</code> and comparisons, no <code>if</code> and no ternary. (Hint: the result of <code>and</code>/<code>or</code> is an operand.)</p>
-<p><strong>Exercise 3-30.</strong> Write a function <code>implies(p, q)</code> (“if p then q”) using only the operators of this section.</p>
-<p><strong>Exercise 3-31.</strong> Why is <code>x is not in items</code> better than <code>not x is in items</code>? Check your answer on <code>x = 5</code> and <code>items = [1, 2, 3]</code>.</p>
+<p><strong>Exercise 3-29.</strong> Without running it, work out the value of <code>1 and 2 or 3</code>, <code>0 and 2 or 3</code>, <code>0 or 0 and 3</code>, <code>(0 or 0) and 3</code>. Then run it.</p>
+<p><strong>Exercise 3-30.</strong> Write <code>max_of_two(a, b)</code> using only <code>and</code>, <code>or</code> and comparisons, no <code>if</code> and no ternary. (Hint: the result of <code>and</code>/<code>or</code> is an operand.)</p>
+<p><strong>Exercise 3-31.</strong> Write a function <code>implies(p, q)</code> (“if p then q”) using only the operators of this section.</p>
+<p><strong>Exercise 3-32.</strong> Why is <code>x is not in items</code> better than <code>not x is in items</code>? Check your answer on <code>x = 5</code> and <code>items = [1, 2, 3]</code>.</p>
 
                     </main>
 

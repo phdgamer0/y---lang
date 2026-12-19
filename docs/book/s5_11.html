@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -264,13 +264,13 @@ define function main(): {
    let ps = [P(1), P(2)]
 
    for p in ps do: { p.n = p.n * 10 }
-   for p in ps do: { println(p.n) }
+   for const p in ps do: { println(p.n) }
 
    for p in ps do: { p = P(0) }
-   for p in ps do: { println(p.n) }
+   for const p in ps do: { println(p.n) }
 
    for @p in ps do: { p = P(0) }
-   for p in ps do: { println(p.n) }
+   for const p in ps do: { println(p.n) }
 }
 </code></pre>
 <pre><code class="language-text">warning[W0040 loop-variable-reassigned]: the loop variable 'p' is overwritten
@@ -328,7 +328,7 @@ append blocked
 <p>A loop over a list reads the list as it iterates, so adding elements while the loop runs makes the loop visit them. The same applies to a <code>for @v</code> loop.</p>
 <pre><code class="language-ymm">define function main(): {
    let grow = [1]
-   for @g in grow do: {
+   for @const g in grow do: {
       if g &lt; 4: { grow.append(g + 1) }
    }
    println(grow)
@@ -380,7 +380,7 @@ blocked b
 <p>A string loop variable is a one-character string. A string, a range and a set do not store their items as places that a reference could point at, so <code>for @c in</code> over any of them is a TypeError. Loop without the <code>@</code>:</p>
 <pre><code class="language-ymm">define function main(): {
    let s = "abc"
-   for c in s do: { println(c) }
+   for const c in s do: { println(c) }
 }
 </code></pre>
 <pre><code class="language-text">a
@@ -390,13 +390,13 @@ c
 <p>The reference form is refused, and the message names the type and says why:</p>
 <pre><code class="language-ymm">define function main(): {
    let s = "abc"
-   for @c in s do: { println(c) }
+   for @const c in s do: { println(c) }
 }
 </code></pre>
 <pre><code class="language-text">error[E0017 TypeError]: Cannot loop by reference over a string(): its items are not stored places
  --&gt; loop_string.ymm:3:4  in main()
   |
-3 |    for @c in s do: { println(c) }
+3 |    for @const c in s do: { println(c) }
   |    ^^^
   = note: TypeError (code -3030000): a value has the wrong type for the operation
   = help: loop without @, or loop over a list
@@ -408,7 +408,7 @@ Program crashed: error code -3030000, process exit status 1
 <p>A list comprehension has its own loop variable, a copy of each element. It cannot write into the source collection, and so it is safe:</p>
 <pre><code class="language-ymm">define function main(): {
    let l = [1, 2, 3]
-   let doubled = [x * 2 for x in l]
+   let const doubled = [x * 2 for x in l]
    println(l, doubled)
 }
 </code></pre>
@@ -426,7 +426,7 @@ Program crashed: error code -3030000, process exit status 1
 
 define function main(): {
    let items = [Item(1), Item(2), Item(3)]
-   for it in items do: {
+   for const it in items do: {
       if it.n === 2: { break }
       println("saw", it.n)
    }

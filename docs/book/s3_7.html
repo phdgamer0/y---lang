@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -345,8 +345,8 @@ warning: eq1.ymm (13 warnings)
 </blockquote>
 <p>The <code>if</code> statement shows what goes wrong when you use <code>==</code> for values.</p>
 <pre><code class="language-ymm">define function main(): {
-   let a = 2
-   let b = 3
+   let const a = 2
+   let const b = 3
    if a == b: {
       println("a and b are 'equal'")
    }
@@ -409,13 +409,13 @@ define function b(x): {
 }
 
 define function main(): {
-   let f = a
-   let g = a
-   let h = b
+   let const f = a
+   let const g = a
+   let const h = b
    println(f === g, f === h, f !== h)
    let l = define lambda function(x): { return x }
-   let m = define lambda function(x): { return x }
-   let k = l
+   let const m = define lambda function(x): { return x }
+   let const k = l
    println(l === k, l === m, [a] === [a])
 }
 </code></pre>
@@ -425,8 +425,8 @@ true false true
 <p><code>f</code> and <code>g</code> hold the same function <code>a</code>, so they are strictly equal, while <code>a</code> and <code>b</code> have identical bodies and are not. Two lambdas written separately are two different functions. A list holding the same function twice compares equal to itself element by element, as for any other value.</p>
 <p>The mismatch of int and float also catches people.</p>
 <pre><code class="language-ymm">define function main(): {
-   let x = 1
-   let y = 1.0
+   let const x = 1
+   let const y = 1.0
    println(x === y)
    println(x &lt;= y and x &gt;= y)
    println(x - y === 0.0)
@@ -443,13 +443,13 @@ integer float
 <p><code>1 === 1.0</code> is false: the types differ. If you need numeric equality across types, compare with <code>&lt;=</code> and <code>&gt;=</code> as in the second line (this is exact for integers and floats that hold equal values), or convert one side to the other type. The third line uses subtraction: <code>x - y</code> is a float, and comparing it with <code>0.0</code> using <code>===</code> works for exact equality. The fourth converts through multiplication. Ordinary floating-point caution applies; compare computed floats with a tolerance, not with <code>===</code>.</p>
 <h3 id="372-comparing-with-none"><a class="header" href="#372-comparing-with-none">3.7.2 Comparing with <code>None</code></a></h3>
 <p>To check whether a variable is <code>None</code>, use <code>===</code> or <code>is</code>.</p>
-<pre><code class="language-ymm">define function same(a, b): {
+<pre><code class="language-ymm">define function same(const a, const b): {
    return a === b
 }
 
 define function main(): {
    println(same(3, 3), same(3, 3.0), same("a", "a"), same([1], [1]), same(None, None))
-   let nothing = None
+   let const nothing = None
    println(nothing === None, nothing == None, nothing !== None)
    println(0 === None, 0 == None, "" == None, [] == None)
 }
@@ -499,7 +499,7 @@ warning: eq6.ymm (4 warnings)
 <h3 id="373-warnings-about-comparisons"><a class="header" href="#373-warnings-about-comparisons">3.7.3 Warnings about comparisons</a></h3>
 <p>Two lints watch over the traps of this section. The <code>truthiness-comparison</code> lint fires when <code>==</code> or <code>!=</code> has a literal (a number, a string, <code>None</code>) on one side, because that is almost always a value comparison written with the wrong operator. Its warning carries a suggestion, the corrected line.</p>
 <pre><code class="language-ymm">define function main(): {
-   let x = 2
+   let const x = 2
    if x == 5: {
       println("x is five")
    }
@@ -540,7 +540,7 @@ lint1.ymm: 2 fixes available (dry run: the file is unchanged)
 <p>Without <code>--dry-run</code>, <code>ymm fix lint1.ymm</code> writes the changes into the file. <code>ymm explain truthiness-comparison</code> prints the long explanation, including the one case where the warning is a false alarm: comparing truthiness on purpose (<code>flag == true</code>) is valid, and the <code>redundant-bool-comparison</code> lint then tells you to write <code>if flag:</code> instead.</p>
 <p>Comparing a variable with itself is almost always a typo, and the <code>self-comparison</code> lint says so.</p>
 <pre><code class="language-ymm">define function main(): {
-   let a = 7
+   let const a = 7
    println(a == a)
 }
 </code></pre>
@@ -554,15 +554,15 @@ warning[W0005 self-comparison]: 'a' is compared with itself
 
 warning: eq7.ymm (1 warning)
 </code></pre>
-<p>Chapter 12 describes all 43 lints. Warnings do not stop the program, as the <code>true</code> printed after the warning shows.</p>
+<p>Chapter 12 describes all 45 lints. Warnings do not stop the program, as the <code>true</code> printed after the warning shows.</p>
 <h3 id="374-common-mistakes"><a class="header" href="#374-common-mistakes">3.7.4 Common mistakes</a></h3>
 <p><strong>Using <code>==</code> to compare values.</strong> See above; the fix is <code>===</code>.</p>
 <p><strong>Comparing integers and floats with <code>===</code>.</strong> <code>1 === 1.0</code> is false.</p>
 <p><strong>Testing for None with <code>==</code>.</strong> Use <code>===</code>.</p>
 <p><strong>Comparing floats for equality at all.</strong> <code>0.1 + 0.2 === 0.3</code> is false in every language that uses IEEE doubles.</p>
-<p><strong>Exercise 3-25.</strong> Without running the program, predict the results of <code>1 == 2</code>, <code>"" == 0</code>, <code>[] == {}</code>, <code>None == false</code>, and <code>"false" == false</code>. Then run them.</p>
-<p><strong>Exercise 3-26.</strong> Write a function <code>numeric_equal(a, b)</code> that returns true when <code>a</code> and <code>b</code> hold the same number, whether integers or floats.</p>
-<p><strong>Exercise 3-27.</strong> Write a function <code>is_none(x)</code> and test it on <code>0</code>, <code>""</code>, <code>[]</code>, <code>None</code> and <code>false</code>.</p>
+<p><strong>Exercise 3-26.</strong> Without running the program, predict the results of <code>1 == 2</code>, <code>"" == 0</code>, <code>[] == {}</code>, <code>None == false</code>, and <code>"false" == false</code>. Then run them.</p>
+<p><strong>Exercise 3-27.</strong> Write a function <code>numeric_equal(a, b)</code> that returns true when <code>a</code> and <code>b</code> hold the same number, whether integers or floats.</p>
+<p><strong>Exercise 3-28.</strong> Write a function <code>is_none(x)</code> and test it on <code>0</code>, <code>""</code>, <code>[]</code>, <code>None</code> and <code>false</code>.</p>
 
                     </main>
 

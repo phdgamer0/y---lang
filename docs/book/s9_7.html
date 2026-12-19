@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -248,10 +248,10 @@ define function main(): {
    deep[0].n = 100
    same[1].n = 200
    println(xs[0].n, xs[1].n)
-   let tup = (Box(3), 4)
-   let tup_copy = $tup
+   let const tup = (Box(3), 4)
+   let const tup_copy = $tup
    println(tup_copy[0] is tup[0], tup_copy[0].n)
-   let table = {"k": Box(5)}
+   let const table = {"k": Box(5)}
    let table_copy = $table
    table_copy["k"].n = 6
    println(table["k"].n, table_copy["k"].n)
@@ -308,10 +308,10 @@ define class Q: {
    #private:
 }
 define function main(): {
-   let a = P(1)
-   let b = P(1)
-   let c = P(2)
-   let d = Q(1)
+   let const a = P(1)
+   let const b = P(1)
+   let const c = P(2)
+   let const d = Q(1)
    println("identity:", a is a, a is b)
    println("strict:", a === b, a === c, a === d)
    println("negated:", a !== c, a !== b)
@@ -341,14 +341,14 @@ define function cheapest(items): {
 define function main(): {
    let items = [Item("pen", 3), Item("book", 12), Item("cup", 5)]
    for it in items do: { it.price += 1 }
-   for it in items do: { println(it.name, it.price) }
+   for const it in items do: { println(it.name, it.price) }
    println(cheapest(items).name)
    let by_name = {}
    for it in items do: { by_name[it.name] = it }
    by_name["cup"].price = 0
    println(items[2].price)
    let total = 0
-   for it in items do: { total += it.price }
+   for const it in items do: { total += it.price }
    println(total)
 }
 </code></pre>
@@ -361,7 +361,7 @@ pen
 </code></pre>
 <p>The first loop raises every price by one, and the changes stick: <code>it</code> is a handle to the object in the list, not a copy of it. The dictionary <code>by_name</code> holds the same objects as the list, so <code>by_name["cup"].price = 0</code> is visible as <code>items[2].price</code>. This is how you build an index over a set of objects: several collections, one set of objects.</p>
 <p>This is different from a list of numbers, where <code>for n in numbers do: { n += 1 }</code> changes nothing (Chapter 5). The reason is that an assignment to a name (<code>n += 1</code>) rebinds the name, while <code>it.price += 1</code> changes a field of the object the name points to.</p>
-<p>Finding an object in a collection does not need the same handle: the searching methods and the hashed collections compare objects by value, the way <code>===</code> does (section 9.7.3). Two objects of one class with equal fields are the same element for <code>index</code>, <code>count</code>, <code>is in</code>, sets and dictionary keys. Repeating a list with <code>*</code> copies each element, so <code>[Pt(0, 0)] * 3</code> holds three independent objects, unlike <code>[p, p, p]</code>, which holds the same handle three times:</p>
+<p>Finding an object in a collection does not need the same handle: the searching methods and the hashed collections compare objects by value, the way <code>===</code> does (section 9.7.3). Two objects of one class with equal fields are the same element for <code>index</code>, <code>count</code>, <code>is in</code>, sets and dictionary keys. Repeating a list with <code>*</code> puts the same object in every slot, so <code>[Pt(0, 0)] * 3</code> holds one object three times, exactly like <code>[p, p, p]</code> (lists, dictionaries and strings inside the list are still copied for each slot, section 6.2.4):</p>
 <pre><code class="language-ymm">define class Pt: {
    #public:
       define function __construct__(x, y): { let self.x = x  let self.y = y }
@@ -369,9 +369,9 @@ pen
    #private:
 }
 define function main(): {
-   let pts = [Pt(1, 2), Pt(3, 4)]
+   let const pts = [Pt(1, 2), Pt(3, 4)]
    println(pts.index(Pt(3, 4)), pts.count(Pt(1, 2)), Pt(9, 9) is in pts)
-   let seen = {Pt(1, 2), Pt(1, 2), Pt(5, 5)}
+   let const seen = {Pt(1, 2), Pt(1, 2), Pt(5, 5)}
    println(length(seen))
    let names = {}
    names[Pt(0, 0)] = "origin"
@@ -385,9 +385,34 @@ define function main(): {
 <pre><code class="language-text">1 1 false
 2
 1 zero
-[7, 0, 0]
+[7, 7, 7]
 </code></pre>
-<p><code>pts.index(Pt(3, 4))</code> finds the second point although the argument is a brand-new object. The set keeps one of the two <code>Pt(1, 2)</code> objects, so its length is 2, and the second assignment to <code>names[Pt(0, 0)]</code> replaces the first value instead of adding a key. The last two lines show the repetition: changing <code>row[0].x</code> leaves the other two points at 0. A class that needs another notion of equality defines <code>__equals__</code>, <code>__identical__</code> and <code>__hash__</code> (Chapter 10).</p>
+<p><code>pts.index(Pt(3, 4))</code> finds the second point although the argument is a brand-new object. The set keeps one of the two <code>Pt(1, 2)</code> objects, so its length is 2, and the second assignment to <code>names[Pt(0, 0)]</code> replaces the first value instead of adding a key. The last two lines show the repetition: the three slots of <code>row</code> hold one <code>Pt</code>, so changing <code>row[0].x</code> changes what all three show. Build three separate objects with a comprehension, <code>[Pt(0, 0) for i in 0..3]</code> if you need them independent. The same holds in a native build (<code>ymm -t</code>). The next program makes the point with a counter. <code>[p] * 3</code> and <code>[p, p, p]</code> hold <code>p</code> itself, so a change through one slot shows in all of them and in <code>p</code>; a comprehension with <code>$p</code> fills each slot with its own deep copy. A list of numbers is different: <code>[[0] * 3] * 2</code> still gives independent rows (section 6.2.4).</p>
+<pre><code class="language-ymm">define class Pt: {
+   #public:
+      define function __construct__(): { let self.n = 0 }
+      define function bump(): { self.n += 1 }
+   #private:
+   #protected:
+}
+define function main(): {
+   let p = Pt()
+   let shared = [p] * 3
+   shared[0].bump()
+   println(shared[0].n, shared[1].n, shared[2].n, p.n)
+   let own = [$p for i in 0..3]
+   own[0].bump()
+   println(own[0].n, own[1].n, own[2].n, p.n)
+   let grid = [[0] * 3] * 2
+   grid[0][0] = 9
+   println(grid)
+}
+</code></pre>
+<pre><code class="language-text">1 1 1 1
+2 1 1 1
+[[9, 0, 0], [0, 0, 0]]
+</code></pre>
+<p>A class that needs another notion of equality defines <code>__equals__</code>, <code>__identical__</code> and <code>__hash__</code> (Chapter 10).</p>
 <h3 id="975-const-objects"><a class="header" href="#975-const-objects">9.7.5 Const objects</a></h3>
 <p>You can make an object constant with <code>let const</code>. Nothing reachable through that name may then be changed: no field assignment, no method that assigns to a field, no mutating call on a list the object holds:</p>
 <pre><code class="language-ymm">define class Counter: {
@@ -478,7 +503,7 @@ caught: pop from empty stack
 <pre><code class="language-ymm">define class Wallet: {
    #public:
       define function __construct__(cash): { let self.cash = cash }
-      define function pay(n): {
+      define function pay(const n): {
          if n &gt; self.cash: { throw ValueError, f"need {n}, have {self.cash}" }
          self.cash -= n
       }
@@ -491,7 +516,7 @@ define class Person: {
          let self.name = name
          let self.wallet = Wallet(cash)
       }
-      define function buy(item, price): {
+      define function buy(const item, price): {
          self.wallet.pay(price)
          println(self.name, "bought", item)
       }
@@ -520,7 +545,7 @@ refused: need 900, have 15
    #private:
 }
 define function scoped(): {
-   let r = Res("inner")
+   let const r = Res("inner")
    println("in scoped", r.name)
 }
 define function main(): {
@@ -533,7 +558,7 @@ define function main(): {
    b = None
    println("b cleared")
    let c = Res("c")
-   let d = Res("d")
+   let const d = Res("d")
    println(d.name)
    delete c
    println("after delete")
@@ -554,7 +579,7 @@ close c
 after delete
 close d
 </code></pre>
-<p><code>inner</code> is closed as soon as <code>scoped</code> returns, because its only handle was the local <code>r</code>. Object <code>a</code> has two handles. Setting <code>a = None</code> removes one, and nothing happens (<code>a cleared</code> comes first); setting <code>b = None</code> removes the last, and <code>close a</code> runs at that moment. <code>delete c</code> is the explicit form: it destroys the object right away, and any other name that still referred to it then reads as <code>NoType</code>. Object <code>d</code> is still alive when <code>main</code> ends; objects that are still alive at the end of the program are destructed then, oldest first, and <code>close d</code> is printed last. The garbage collector also runs the destructor of objects that kept each other alive in a cycle.</p>
+<p><code>inner</code> is closed as soon as <code>scoped</code> returns, because its only handle was the local <code>r</code>. Object <code>a</code> has two handles. Setting <code>a = None</code> removes one, and nothing happens (<code>a cleared</code> comes first); setting <code>b = None</code> removes the last, and <code>close a</code> runs at that moment. <code>delete c</code> is the explicit form: it destroys the object right away, and any other plain name that still referred to it then reads as <code>NoType</code> (a reference to it is dead). Object <code>d</code> is still alive when <code>main</code> ends; objects that are still alive at the end of the program are destructed then, newest first. The garbage collector also runs the destructor of objects that kept each other alive in a cycle.</p>
 <p>A destructor cannot stop the object from going away. If it throws, the error is reported as a warning and the program carries on, so do not rely on a destructor for anything the program must get right; use an explicit <code>close</code> method for that and keep <code>__destruct__</code> as a safety net.</p>
 <p>That warning is a value you can catch. A <code>catch Warning</code> around the code that drops the last handle receives it, with the failure named in its message:</p>
 <pre><code class="language-ymm">define class Res: {

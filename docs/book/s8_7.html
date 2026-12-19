@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -176,9 +176,9 @@
                         <h2 id="87-return-values"><a class="header" href="#87-return-values">8.7 Return values</a></h2>
 <h3 id="871-return"><a class="header" href="#871-return">8.7.1 <code>return</code></a></h3>
 <p><code>return expression</code> leaves the function immediately and gives <code>expression</code> to the caller. Code after it in the same path is never run. A function may have many <code>return</code> statements: the usual pattern is to handle special cases early and finish with the main result.</p>
-<pre><code class="language-ymm">define function find(items, target): {
+<pre><code class="language-ymm">define function find(items, const target): {
    let i = 0
-   for it in items do: {
+   for const it in items do: {
       if it === target: { return i }
       i += 1
    }
@@ -221,7 +221,7 @@ error: could not compile returntwo.ymm (1 error)
 }
 
 define function main(): {
-   let r = minmax([3, 9, 1, 4])
+   let const r = minmax([3, 9, 1, 4])
    println(r)
    println(r[0], r[1])
 }
@@ -238,11 +238,11 @@ define function main(): {
 <li>It states the type of the value the function returns.</li>
 <li>If the spec carries a value in its parentheses, that value is the default return: the result when the function ends without returning.</li>
 </ol>
-<pre><code class="language-ymm">define function f(x) -&gt; int(5): {
+<pre><code class="language-ymm">define function f(const x) -&gt; int(5): {
    if x &gt; 1: { return 9 }
 }
 
-define function g(x) -&gt; string("none"): {
+define function g(const x) -&gt; string("none"): {
    if x &gt; 1: { return "big" }
 }
 
@@ -260,18 +260,40 @@ true
 </code></pre>
 <p><code>f(0)</code> does not reach the <code>return</code>, so it produces the default 5; <code>f(3)</code> returns 9. The same happens with a bare <code>return</code>: it also gives the default.</p>
 <p>This feature is handy for “found/not found” functions where the caller wants a sentinel without writing an explicit <code>return</code> at the end. It is also easy to overuse. A function whose result depends on falling off the end can be harder to read than one with an explicit final <code>return</code>. Use the default return when it makes the function shorter without hiding what it does.</p>
-<p>If the spec has no value in the parentheses, the default stays <code>None</code>, even for container types:</p>
+<p>If the spec has no value in the parentheses, there is no fallback, and a function that declares a result type must produce one on every path. A path that ends without a <code>return</code> is a compile error, whatever the type (<code>-&gt; int</code>, <code>-&gt; str</code>, <code>-&gt; list()</code>, <code>-&gt; dict()</code>):</p>
 <pre><code class="language-ymm">define function make_list() -&gt; list(): { }
-define function seeded() -&gt; list([1, 2]): { }
-define function make_dict() -&gt; dict(): { return }
 
 define function main(): {
-   println(make_list(), seeded(), make_dict())
+   println(make_list())
 }
 </code></pre>
-<pre><code class="language-text">None [1, 2] None
+<pre><code class="language-text">error[E0008 SyntaxError]: 'make_list' is declared `-&gt; list` but can reach its end without returning a value
+ --&gt; nodefault.ymm:1:17
+  |
+1 | define function make_list() -&gt; list(): { }
+  |                 ^^^^^^^^^
+  = help: every path must `return` a value, `throw`, or loop forever; a function that returns nothing is written `-&gt; None`
+
+error: could not compile nodefault.ymm (1 error)
 </code></pre>
-<p>Be careful with this one: <code>-&gt; list()</code> does not mean “an empty list unless something else is returned”. It means “a list when something is returned”, and the fallback stays <code>None</code>. If you want an empty list as the fallback, put it in the spec, <code>-&gt; list([])</code>, or say <code>return []</code> explicitly. The default in the parentheses can be any value of that type, as <code>seeded</code> shows.</p>
+<p>A path counts as finished when it ends in <code>return</code>, <code>throw</code>, <code>exit()</code> or an endless <code>while true</code> loop, and an <code>if</code>, <code>try</code> or <code>switch</code> counts when every branch does. The rule does not apply to a function with no <code>-&gt; ...</code>, to <code>-&gt; None</code>, to a spec that includes <code>None</code> (<code>-&gt; int | None</code>), or to a spec with a value in the parentheses (<code>-&gt; int(5)</code> above): those may fall off the end. A bare <code>return</code> still hands back the default of the spec, an empty list for <code>-&gt; list()</code>. Where you want an empty list as the fallback, say so: <code>-&gt; list([])</code> or <code>return []</code>.</p>
+<p>The same rule holds for a lambda (Section 8.11) with a <code>-&gt; ...</code> clause. A lambda whose body can reach its end without a <code>return</code> is rejected at compile time, with the same exemptions (<code>-&gt; None</code>, a spec that includes <code>None</code>, a written default such as <code>-&gt; int(5)</code>, and no <code>-&gt;</code> at all):</p>
+<pre><code class="language-ymm">define function main(): {
+   let const f = define lambda function(n: int) -&gt; int: {
+      if n &gt; 0: { return 1 }
+   }
+   println(f(1))
+}
+</code></pre>
+<pre><code class="language-text">error[E0008 SyntaxError]: a lambda is declared `-&gt; int` but can reach its end without returning a value
+ --&gt; lambda_nodefault.ymm:2:18
+  |
+2 |    let const f = define lambda function(n: int) -&gt; int: {
+  |                  ^^^^^^
+  = help: every path must `return` a value, `throw`, or loop forever; a lambda that returns nothing is written `-&gt; None`
+
+error: could not compile lambda_nodefault.ymm (1 error)
+</code></pre>
 <h3 id="874-return-types-are-checked-and-values-are-converted"><a class="header" href="#874-return-types-are-checked-and-values-are-converted">8.7.4 Return types are checked, and values are converted</a></h3>
 <p>When a return type is given, the returned value is checked against it. Scalars are converted when that is possible, and anything else raises a <code>TypeError</code>.</p>
 <pre><code class="language-ymm">define function a() -&gt; int(): { return "s" }
@@ -299,7 +321,7 @@ false boolean
 </code></pre>
 <p>Read these results as a rule: the return type acts as a cast. A float with no fractional part becomes an int (a fractional float such as <code>2.9</code> is a <code>TypeError</code>), an int becomes a float, a number becomes a string, a string that looks like a number becomes an int, an integer becomes a boolean. Only a value that cannot be converted without loss, such as the string <code>"s"</code> or the float <code>2.9</code> for <code>int()</code>, is an error. Conversions are described in Chapter 4, Variables, Types and Constness.</p>
 <p>Be aware that this conversion means a return type does not prove that the function returned a value of that type; it proves that the result could be made into one. A whole number follows the rules of Section 8.5.2: a function declared <code>-&gt; int()</code> that produces a BigInt raises a <code>TypeError</code>, so a function whose results may outgrow 64 bits is declared <code>-&gt; bigint()</code> or <code>-&gt; int() | bigint()</code>. The message names the function, the expected type and the type found (<code>Return type mismatch in 'fib': expected int(), got bigint()</code>). If you want a hard failure when the types differ, check the type yourself, or use a collection spec, which is checked strictly:</p>
-<pre><code class="language-ymm">define function pick(k) -&gt; list()[int(), string()]|list()[list()[int()]]: {
+<pre><code class="language-ymm">define function pick(const k) -&gt; list()[int(), string()]|list()[list()[int()]]: {
    if k === 1: { return [1, "a", 2] }
    if k === 2: { return [[1, 2], [3]] }
    return [1.5]

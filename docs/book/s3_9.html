@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -191,8 +191,8 @@
 </table>
 </div>
 <pre><code class="language-ymm">define function main(): {
-   let a = 12
-   let b = 10
+   let const a = 12
+   let const b = 10
    println("a &amp;&amp; b  =", a &amp;&amp; b)
    println("a || b  =", a || b)
    println("a ^^ b  =", a ^^ b)
@@ -220,7 +220,7 @@ a &gt;&gt; 2  = 3
    println(1 &lt;&lt; 62, 1 &lt;&lt; 63, 1 &lt;&lt; 64, 1 &lt;&lt; 100)
    println(1 &lt;&lt; 2 &lt;&lt; 3, 256 &gt;&gt; 2 &gt;&gt; 1)
    println(!!0, !!-1, !!255)
-   let big = 2 ** 70
+   let const big = 2 ** 70
    println(big &gt;&gt; 60, big &amp;&amp; 255, big || 1)
 }
 </code></pre>
@@ -233,7 +233,7 @@ a &gt;&gt; 2  = 3
 <p><code>1 &lt;&lt; 63</code> is 9223372036854775808, a BigInt; <code>1 &lt;&lt; 100</code> is 2 to the power 100. Shifting right by 70 gives 0 for a positive number and -1 for a negative one. The bitwise operators also accept BigInts as operands: <code>big &gt;&gt; 60</code> is 1024.</p>
 <p>BigInts behave as if they had infinitely many sign bits, the same two’s complement view that the 64-bit operators use. <code>&gt;&gt;</code> rounds toward negative infinity, so <code>-(2 ** 70) &gt;&gt; 71</code> is -1 and not 0. <code>&amp;&amp;</code>, <code>||</code>, <code>^^</code> and <code>!!</code> give the result that the same operation would give on a very wide two’s complement number, whatever the signs of the operands. A float that is whole and in range converts exactly with <code>int()</code>, even past 2 to the power 63:</p>
 <pre><code class="language-ymm">define function main(): {
-   let a = -(2 ** 70)
+   let const a = -(2 ** 70)
    println(a &gt;&gt; 69, a &gt;&gt; 71, -(3 &lt;&lt; 90) &gt;&gt; 90)
    println(a || 1, a ^^ 0xFF, a &amp;&amp; -(2 ** 65))
    println(!!(2 ** 64), !!(-(2 ** 64)), -1 &amp;&amp; 2 ** 64)
@@ -343,14 +343,14 @@ warning: bit5.ymm (2 warnings)
 <p>The two warnings in the output name the traps in this one line: <code>&amp;&amp;</code> is the bitwise operator (<code>bitwise-on-conditions</code>), and <code>10 == 8</code> compares truthiness (<code>truthiness-comparison</code>). <code>12 &amp;&amp; 10 == 8</code> is <code>12 &amp;&amp; (10 == 8)</code>, which is <code>12 &amp;&amp; false</code>. The comparison produces a boolean, the boolean counts as 0, and the answer is 0 whatever the numbers are. The program runs and prints a wrong value. The fix is to put the bitwise expression in parentheses: <code>(12 &amp;&amp; 10) == 8</code>. In practice, always parenthesise bitwise operations that are part of a larger expression. It costs nothing and it keeps you from relying on an order of operations that few people remember.</p>
 <p>The shift operators are a level tighter than the comparisons and looser than <code>+</code> and <code>-</code>. That means <code>1 &lt;&lt; 1 + 1</code> is <code>1 &lt;&lt; (1 + 1)</code>, which is 4, and <code>1 + 1 &lt;&lt; 2</code> is <code>(1 + 1) &lt;&lt; 2</code>, which is 8. A shift may stand on either side of a comparison, so <code>mask &lt; 1 &lt;&lt; 2</code> is <code>mask &lt; (1 &lt;&lt; 2)</code> and <code>1 &lt;&lt; 2 &lt; 5</code> is <code>(1 &lt;&lt; 2) &lt; 5</code>.</p>
 <pre><code class="language-ymm">define function main(): {
-   let mask = 1
+   let const mask = 1
    println(mask &lt; 1 &lt;&lt; 2)
 }
 </code></pre>
 <pre><code class="language-text">true
 </code></pre>
 <pre><code class="language-ymm">define function main(): {
-   let mask = 1
+   let const mask = 1
    println(mask &lt; (1 &lt;&lt; 2), (mask &lt;&lt; 2) &gt; 3, mask &lt;&lt; 2 &gt; 3)
    println(1 &lt;&lt; 1 + 1)
    println(1 + 1 &lt;&lt; 2)
@@ -364,7 +364,7 @@ warning: bit5.ymm (2 warnings)
    println(12 &amp;&amp; 10 == 8)
    println((12 &amp;&amp; 10) == 8, 12 &amp;&amp; 10 === 8)
    println(true &amp;&amp; true, false || true, true ^^ true)
-   let mask = 1
+   let const mask = 1
    println(mask &lt; 1 &lt;&lt; 2, 1 &lt;&lt; 2 &lt; 5, mask &lt;&lt; 2 &gt; 3)
    println(1 + 1 &lt;&lt; 2, 1 &lt;&lt; 1 + 1, 6 || 1 &amp;&amp; 3, 1 ^^ 3 &amp;&amp; 2)
 }
@@ -444,9 +444,9 @@ warning: bit10.ymm (7 warnings)
 <p>Bit flags are the typical use of these operators. The program below packs three permissions into one integer, sets and tests them, and toggles one. It also uses the compound assignments that come in section 3.14.</p>
 <pre><code class="language-ymm">define function main(): {
    let flags = 0
-   let READ = 1
-   let WRITE = 2
-   let EXEC = 4
+   let const READ = 1
+   let const WRITE = 2
+   let const EXEC = 4
    flags ||= READ
    flags ||= EXEC
    println(flags)
@@ -466,10 +466,10 @@ false true
 2
 </code></pre>
 <p><code>flags ||= READ</code> sets a bit, <code>flags &amp;&amp; WRITE</code> tests one (nonzero when it is set), <code>flags ^^= READ</code> toggles one, and the shift assignments multiply and divide by powers of two. The comparison <code>(flags &amp;&amp; WRITE) != 0</code> is parenthesised, and it works for the right reason: <code>!=</code> is loose, but <code>0</code> is falsy and the result of <code>&amp;&amp;</code> is falsy exactly when the bit is clear, so the loose comparison coincides with the strict one in this one case. A safer spelling is <code>!==</code>.</p>
-<p><strong>Exercise 3-32.</strong> Write a function <code>is_power_of_two(n)</code> that uses <code>&amp;&amp;</code> and <code>-</code> and no loops.</p>
-<p><strong>Exercise 3-33.</strong> Write a function that counts the number of set bits in an integer using <code>&amp;&amp;</code>, <code>&gt;&gt;</code> and a loop.</p>
-<p><strong>Exercise 3-34.</strong> What is <code>!!0</code>? <code>!!-1</code>? <code>!!255</code>? Check each against the identity <code>!!a === -a - 1</code>.</p>
-<p><strong>Exercise 3-35.</strong> Why does <code>1 &lt; 1 &lt;&lt; 2</code> fail to compile while <code>1 &lt;&lt; 2 &gt; 1</code> does not?</p>
+<p><strong>Exercise 3-33.</strong> Write a function <code>is_power_of_two(n)</code> that uses <code>&amp;&amp;</code> and <code>-</code> and no loops.</p>
+<p><strong>Exercise 3-34.</strong> Write a function that counts the number of set bits in an integer using <code>&amp;&amp;</code>, <code>&gt;&gt;</code> and a loop.</p>
+<p><strong>Exercise 3-35.</strong> What is <code>!!0</code>? <code>!!-1</code>? <code>!!255</code>? Check each against the identity <code>!!a === -a - 1</code>.</p>
+<p><strong>Exercise 3-36.</strong> Why does <code>1 &lt; 1 &lt;&lt; 2</code> fail to compile while <code>1 &lt;&lt; 2 &gt; 1</code> does not?</p>
 
                     </main>
 

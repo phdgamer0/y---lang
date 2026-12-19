@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -175,7 +175,7 @@
                     <main>
                         <h2 id="1510-editing-compiled-programs"><a class="header" href="#1510-editing-compiled-programs">15.10 Editing compiled programs</a></h2>
 <p>A <code>.yb</code> file is an ordinary text file, so any tool that edits text can patch a compiled program. This section shows the useful patches and, as important, the limits. We use a small program with a function and a deliberate division by zero.</p>
-<pre><code class="language-ymm">define function total(price, qty): {
+<pre><code class="language-ymm">define function total(const price, const qty): {
     return price * qty + 5
 }
 
@@ -273,7 +273,17 @@ define function main(): {
 diff sumsq.yb sumsq_add.yb
 ymm sumsq_add.yb
 </code></pre>
-<pre><code class="language-text">Successfully compiled to sumsq.yb
+<pre><code class="language-text">warning[W0044 never-changed]: 'n' is never changed
+ --&gt; sumsq.ymm:1:24
+  |
+1 | define function square(n) -&gt; int(): {
+  |                        ^ only read
+  = help: write `const n` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const n`
+1 ~ define function square(const n) -&gt; int(): {
+
+warning: sumsq.ymm (1 warning)
+Successfully compiled to sumsq.yb
 42a43
 &gt;     6 : STR "patched"
 66c67,71

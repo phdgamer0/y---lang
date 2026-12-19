@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -179,7 +179,7 @@
 <h3 id="181-step-1-a-list-of-laps"><a class="header" href="#181-step-1-a-list-of-laps">1.8.1 Step 1: a list of laps</a></h3>
 <p>Start with a list of four lap times in seconds and print it:</p>
 <pre><code class="language-ymm">define function main(): {
-   let laps = [72.5, 70.1, 69.8, 71.3]
+   let const laps = [72.5, 70.1, 69.8, 71.3]
    println("Laps:", laps)
    println("Count:", length(laps))
 }
@@ -228,10 +228,10 @@ Program finished successfully in 8.4845e-05 seconds with code 0
 <p>You can already see the quality of the language’s checking. Try changing <code>laps[0]</code> to <code>laps[4]</code> in the line that sets <code>best</code>. The list has only four elements, so the program stops with an error that points at the index.</p>
 <h3 id="183-step-3-a-function-that-formats-times"><a class="header" href="#183-step-3-a-function-that-formats-times">1.8.3 Step 3: a function that formats times</a></h3>
 <p>Seconds like <code>283.7</code> are hard to read. A lap time is easier to read as minutes and seconds: <code>4:43</code>. We will write a function that does the conversion:</p>
-<pre><code class="language-ymm">define function clock(seconds) -&gt; string(): {
-   let whole = int(seconds)
-   let minutes = whole // 60
-   let rest = string(whole % 60).rjust(2, "0")
+<pre><code class="language-ymm">define function clock(const seconds) -&gt; string(): {
+   let const whole = int(seconds)
+   let const minutes = whole // 60
+   let const rest = string(whole % 60).rjust(2, "0")
    return f"{minutes}:{rest}"
 }
 
@@ -292,10 +292,10 @@ Program finished successfully in 9.4003e-05 seconds with code 0
 <p><code>.2f</code> fixes the number of decimals, a bare number such as <code>5</code> sets a minimum width, <code>&gt;6</code> right-aligns text in six characters, <code>,</code> groups thousands, <code>x</code> prints hexadecimal and <code>.1%</code> prints a fraction as a percentage. The first line shows how plain floats print: <code>2.0</code> and <code>1000.0</code> keep their <code>.0</code>, and <code>10 / 5</code> is the float <code>2.0</code>. The second line shows that <code>float("2.5")</code> gives the float 2.5, and that <code>//</code> and <code>%</code> round toward minus infinity, so <code>-7 // 2</code> is <code>-4</code>. A specifier that does not make sense raises a <code>FormatError</code>; Chapter 3 (Lexical Structure and Expressions) lists the specifiers.</p>
 <h3 id="184-step-4-reading-laps-from-the-user"><a class="header" href="#184-step-4-reading-laps-from-the-user">1.8.4 Step 4: reading laps from the user</a></h3>
 <p>Hard-coded laps are useless. The next step reads them from standard input, and takes a title for the session from the command line. The new program has a new <code>main</code>:</p>
-<pre><code class="language-ymm">define function clock(seconds) -&gt; string(): {
-   let whole = int(seconds)
-   let minutes = whole // 60
-   let rest = string(whole % 60).rjust(2, "0")
+<pre><code class="language-ymm">define function clock(const seconds) -&gt; string(): {
+   let const whole = int(seconds)
+   let const minutes = whole // 60
+   let const rest = string(whole % 60).rjust(2, "0")
    return f"{minutes}:{rest}"
 }
 
@@ -306,8 +306,12 @@ define function main(args): {
 
    let laps = []
    while true do: {
-      let value = input("lap&gt; ", 0.0)
-      if value is None: break
+      let value = None
+      try: {
+         value = input("lap&gt; ", 0.0)
+      } catch EOFError do: {
+         break
+      }
       laps.append(value)
    }
    println("")
@@ -357,12 +361,16 @@ Program finished successfully in 0.000140512 seconds with code 0
 <p>The title has a default. If the user passes an argument, it replaces the default. Without the test, <code>args[0]</code> on an empty list would be an <code>IndexError</code>.</p>
 <pre><code class="language-ymm">   let laps = []
    while true do: {
-      let value = input("lap&gt; ", 0.0)
-      if value is None: break
+      let value = None
+      try: {
+         value = input("lap&gt; ", 0.0)
+      } catch EOFError do: {
+         break
+      }
       laps.append(value)
    }
 </code></pre>
-<p>The empty brackets make an empty list. <code>while true do: {</code> repeats forever, until <code>break</code> leaves the loop. <code>input("lap&gt; ", 0.0)</code> prints the prompt and reads one line. The second argument, the float <code>0.0</code>, asks for the line to be converted to a float. When the input ends, <code>input</code> returns <code>None</code>, and the test <code>value is None</code> becomes true. The <code>is</code> operator checks identity. It is the right way to ask whether a value is <code>None</code>. Then <code>break</code> leaves the loop. Otherwise the lap is appended to the list.</p>
+<p>The empty brackets make an empty list. <code>while true do: {</code> repeats forever, until <code>break</code> leaves the loop. <code>input("lap&gt; ", 0.0)</code> prints the prompt and reads one line. The second argument, the float <code>0.0</code>, asks for the line to be converted to a float. When the input ends, <code>input</code> raises an <code>EOFError</code>. The <code>try</code> around it catches that error, and the handler leaves the loop with <code>break</code>. (<code>try</code> and <code>catch</code> are explained in Chapter 11; here it is enough to know that the handler runs when the error happens.) Otherwise the lap is appended to the list.</p>
 <pre><code class="language-ymm">   println("")
    println("Laps recorded:", length(laps))
    if length(laps) === 0: return
@@ -394,10 +402,10 @@ Program crashed: error code -3050000, process exit status 1
 <p>The program crashed with the kind of report you read in Section 1.4.2. It points at the <code>input</code> call that failed. The <code>fast</code> line was not a number, and nothing in the program expected that. A program that reads from people must expect it.</p>
 <h3 id="185-step-5-surviving-bad-input"><a class="header" href="#185-step-5-surviving-bad-input">1.8.5 Step 5: surviving bad input</a></h3>
 <p>The cure is to catch the error. A <code>try</code> block runs its statements, and if a <code>ValueError</code> is thrown inside it, the matching <code>catch</code> block runs instead of crashing the program. Here is the loop in its new form. This is the whole program, so you can type it in:</p>
-<pre><code class="language-ymm">define function clock(seconds) -&gt; string(): {
-   let whole = int(seconds)
-   let minutes = whole // 60
-   let rest = string(whole % 60).rjust(2, "0")
+<pre><code class="language-ymm">define function clock(const seconds) -&gt; string(): {
+   let const whole = int(seconds)
+   let const minutes = whole // 60
+   let const rest = string(whole % 60).rjust(2, "0")
    return f"{minutes}:{rest}"
 }
 
@@ -411,11 +419,12 @@ define function main(args): {
       let value = None
       try: {
          value = input("lap&gt; ", 0.0)
-      } catch ValueError do: {
+      } catch ValueError then do: {
          println("  not a number, try again")
          continue
+      } catch EOFError do: {
+         break
       }
-      if value is None: break
       laps.append(value)
    }
    println("")
@@ -468,10 +477,10 @@ Program finished successfully in 0.000212356 seconds with code 0
       }
 </code></pre>
 <p><code>try: {</code> opens the block that may fail. <code>} catch ValueError do: {</code> names the error class and starts the handler. A handler that does not need the error object, as this one does not, leaves out <code>as e</code>. Inside the handler, <code>continue</code> goes straight back to the top of the loop for the next line.</p>
-<p>There is one more detail. The variable <code>value</code> is created before the <code>try</code> and not inside it. A variable declared inside a block lives only in that block. If the <code>let</code> were inside the <code>try</code>, <code>value</code> would not exist after the closing brace, and the line <code>if value is None: break</code> could not see it. This small program shows the rule:</p>
+<p>There is one more detail. The variable <code>value</code> is created before the <code>try</code> and not inside it. A variable declared inside a block lives only in that block. If the <code>let</code> were inside the <code>try</code>, <code>value</code> would not exist after the closing brace, and the line that appends <code>value</code> to the list could not see it. This small program shows the rule:</p>
 <pre><code class="language-ymm">define function main(): {
    try: {
-      let inner = 5
+      let const inner = 5
       println(inner)
    } catch ValueError do: {
       println("never")
@@ -504,10 +513,10 @@ Program crashed: error code -3010000, process exit status 1
 <p>The <code>ValueError</code> class is one of many. All built-in errors descend from a root class named <code>Error</code>, and you can write your own.</p>
 <h3 id="186-step-6-organize-with-a-class"><a class="header" href="#186-step-6-organize-with-a-class">1.8.6 Step 6: organize with a class</a></h3>
 <p>The program is a single long <code>main</code>. Its calculations (total, best, worst, average) are a natural group of operations on one piece of data, the list of laps. A class keeps the data and the operations together. Here is the program again, with a <code>Session</code> class that owns the title and the laps:</p>
-<pre><code class="language-ymm">define function clock(seconds) -&gt; string(): {
-   let whole = int(seconds)
-   let minutes = whole // 60
-   let rest = string(whole % 60).rjust(2, "0")
+<pre><code class="language-ymm">define function clock(const seconds) -&gt; string(): {
+   let const whole = int(seconds)
+   let const minutes = whole // 60
+   let const rest = string(whole % 60).rjust(2, "0")
    return f"{minutes}:{rest}"
 }
 
@@ -552,11 +561,12 @@ define function read_laps(session): {
       let value = None
       try: {
          value = input("lap&gt; ", 0.0)
-      } catch ValueError do: {
+      } catch ValueError then do: {
          println("  not a number, try again")
          continue
+      } catch EOFError do: {
+         break
       }
-      if value is None: break
       session.add(value)
    }
 }
@@ -637,10 +647,10 @@ Program finished successfully in 7.4629e-05 seconds with code 0
 </code></pre>
 <h3 id="187-step-7-the-table"><a class="header" href="#187-step-7-the-table">1.8.7 Step 7: the table</a></h3>
 <p>The last step adds the part that makes the report useful: a table with one row per lap. Each row shows the lap number, the time, how far it is from the best lap, and a bar made of <code>#</code> characters whose length grows with the gap. The best lap is marked. Only the <code>Session</code> class changes: a new method <code>table</code>, and one new line in <code>report</code> that calls it.</p>
-<pre><code class="language-ymm">define function clock(seconds) -&gt; string(): {
-   let whole = int(seconds)
-   let minutes = whole // 60
-   let rest = string(whole % 60).rjust(2, "0")
+<pre><code class="language-ymm">define function clock(const seconds) -&gt; string(): {
+   let const whole = int(seconds)
+   let const minutes = whole // 60
+   let const rest = string(whole % 60).rjust(2, "0")
    return f"{minutes}:{rest}"
 }
 
@@ -669,13 +679,13 @@ define class Session: {
          return self.total() / self.count()
       }
       define function table(): {
-         let best = self.best()
+         let const best = self.best()
          let n = 0
          for lap in self.laps do: {
             n++
             let gap = lap - best
-            let bar = "#" * (int(gap * 2) + 1)
-            let marker = "  &lt;- best" if gap === 0 else ""
+            let const bar = "#" * (int(gap * 2) + 1)
+            let const marker = "  &lt;- best" if gap === 0 else ""
             let delta = f"+{gap:.1f}"
             println(f"{string(n).rjust(2)}  {clock(lap)}  {delta.ljust(6)} {bar}{marker}")
          }
@@ -698,11 +708,12 @@ define function read_laps(session): {
       let value = None
       try: {
          value = input("lap&gt; ", 0.0)
-      } catch ValueError do: {
+      } catch ValueError then do: {
          println("  not a number, try again")
          continue
+      } catch EOFError do: {
+         break
       }
-      if value is None: break
       session.add(value)
    }
 }
@@ -739,13 +750,13 @@ Program finished successfully in 0.000278004 seconds with code 0
 <p>Compare the table rows with the laps in the input. Lap 3, at <code>1:09</code>, is the best, so it has a gap of zero, a bar of one <code>#</code> and the marker. Lap 1 is 2.7 seconds slower, so its bar is longer. The delta column uses the format specifier <code>.1f</code>, so every gap shows one decimal. Without it, subtraction noise would print <code>+2.700000000000003</code>. The bar grows by one <code>#</code> for every half second of gap, plus one so that even the best lap has a bar.</p>
 <p>The new method is worth reading line by line.</p>
 <pre><code class="language-ymm">      define function table(): {
-         let best = self.best()
+         let const best = self.best()
          let n = 0
          for lap in self.laps do: {
             n++
-            let gap = lap - best
-            let bar = "#" * (int(gap * 2) + 1)
-            let marker = "  &lt;- best" if gap === 0 else ""
+            let const gap = lap - best
+            let const bar = "#" * (int(gap * 2) + 1)
+            let const marker = "  &lt;- best" if gap === 0 else ""
             let delta = f"+{gap}"
             println(f"{string(n).rjust(2)}  {clock(lap)}  {delta.ljust(6)} {bar}{marker}")
          }
@@ -782,24 +793,24 @@ Program finished successfully in 0.000332966 seconds with code 0
 </code></pre>
 <pre><code class="language-bash">$ wc -l lap7.yb
 </code></pre>
-<pre><code class="language-text">634 lap7.yb
+<pre><code class="language-text">645 lap7.yb
 </code></pre>
 <pre><code class="language-bash">$ head -n 12 lap7.yb
 </code></pre>
 <pre><code class="language-text">; Generated by y--lang Assembler
 .version 1
-.source "/home/phd/Desktop/CppStuff/Projects/y--lang/ylang-book-work/examples/ch01/lap7.ymm" 2161 9934099689103654328
+.source "/home/phd/Desktop/CppStuff/Projects/y--lang/ylang-book-work/examples/ch01/lap7.ymm" 2222 10592897774199920966
 
 .function 0
   .name "clock"
   .params 1
-    "seconds" 0 0 0 0 0
+    "seconds" 0 0 1 0 0
     .default
       .nullchunk
   .returnType 4
   .returnsConst 0
 </code></pre>
-<p>That is more than 600 lines of listing for an 82-line program. The first function in the listing is <code>clock</code>, the first function defined in the source. The header lines <code>.version</code> and <code>.source</code> come first, as they did for <code>hello.yb</code>.</p>
+<p>That is more than 600 lines of listing for an 83-line program. The first function in the listing is <code>clock</code>, the first function defined in the source. The header lines <code>.version</code> and <code>.source</code> come first, as they did for <code>hello.yb</code>.</p>
 <h3 id="189-what-the-tour-showed"><a class="header" href="#189-what-the-tour-showed">1.8.9 What the tour showed</a></h3>
 <p>In seven steps the program used lists, loops, conditionals, functions with return types, string methods and f-strings, command-line arguments, typed input, exceptions and a class. It also turned up several of the rules that the later chapters teach: that a block ends where its brace says, that a variable lives in the block that created it, that f-string format specifiers control how many digits a float shows, that <code>int(...)</code> truncates, and that <code>main(args)</code> receives the command-line words as a list.</p>
 <p>Here are the lessons in a list, each with the chapter that explains it.</p>

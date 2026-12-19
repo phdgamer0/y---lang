@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -174,7 +174,7 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h2 id="appendix-d-lints"><a class="header" href="#appendix-d-lints">Appendix D: Lints</a></h2>
-<p>A lint is a check that the linter makes on the whole file before the program runs. Most lints produce a warning and the program runs anyway. Two of them, <code>duplicate-definition</code> and <code>nested-function-clash</code>, are errors: the program does not start, and their reports print a header without the <code>W</code> code (<code>error[duplicate-definition]</code>). There are 43 lints. Each has a code from <code>W0001</code> to <code>W0043</code> and a name, and <code>ymm explain &lt;code or name&gt;</code> prints its page: what it detects, an example, the fix, and when it is a false alarm. A lint that knows the correction adds a <code>= suggestion:</code> line, and <code>ymm fix</code> applies them (section 14.1.1). To silence a lint on purpose, follow the fix column of the table below: usually that means starting a name with <code>_</code>, or writing the code the way the lint suggests.</p>
+<p>A lint is a check that the linter makes on the whole file before the program runs. Most lints produce a warning and the program runs anyway. Two of them, <code>duplicate-definition</code> and <code>nested-function-clash</code>, are errors: the program does not start, and their reports print a header without the <code>W</code> code (<code>error[duplicate-definition]</code>). There are 45 lints. Each has a code from <code>W0001</code> to <code>W0045</code> and a name, and <code>ymm explain &lt;code or name&gt;</code> prints its page: what it detects, an example, the fix, and when it is a false alarm. A lint that knows the correction adds a <code>= suggestion:</code> line, and <code>ymm fix</code> applies them (section 14.1.1). To silence a lint on purpose, follow the fix column of the table below: usually that means starting a name with <code>_</code>, or writing the code the way the lint suggests.</p>
 <p>The first program triggers thirteen of the original lints at once:</p>
 <pre><code class="language-ymm">define function early(n): {
     return n
@@ -189,7 +189,7 @@ define function spin(n): {
 }
 
 define function main(): {
-    let length = 3
+    let const length = 3
     let spare = 1
     let n = 2
     let n = 3
@@ -234,7 +234,7 @@ error[E0013 NameError]: Undefined variable 'missing'
 
 define function later(): { return 1 }
 
-define function twice(x): { return x * 2 }
+define function twice(const x): { return x * 2 }
 
 define function Main(): { println(twice(start)) }
 </code></pre>
@@ -266,10 +266,10 @@ error[E0013 NameError]: Undefined variable 'later'
 Program crashed: error code -3010000, process exit status 1
 </code></pre>
 <p>Here, too, the lint saw the problem before the run: <code>later</code> is called by a top-level <code>let</code> before it has been defined, and the NameError that ends the program is the one <code>use-before-definition</code> predicted. The two lints that are errors are shown by the next program. Defining a function twice with the same parameters, or giving a nested function the name of a global one, stops the compile and nothing runs:</p>
-<pre><code class="language-ymm">define function twice(x): { return x * 2 }
-define function twice(x): { return x + x }
+<pre><code class="language-ymm">define function twice(const x): { return x * 2 }
+define function twice(const x): { return x + x }
 
-define function size(xs): { return length(xs) }
+define function size(const xs): { return length(xs) }
 
 define function main(): {
     define function size(xs): { return 0 }
@@ -281,7 +281,7 @@ define function main(): {
 <pre><code class="language-text">error[duplicate-definition]: 'twice' is defined twice with the same parameters
  --&gt; lints4.ymm:2:17
   |
-2 | define function twice(x): { return x + x }
+2 | define function twice(const x): { return x + x }
   |                 ^^^^^
   = help: the earlier definition is on line 1; remove one, or give the two different parameters (an overload)
 
@@ -311,7 +311,7 @@ define class Child: inherits Base: {
     #protected:
 }
 
-define function pick(a, b): {
+define function pick(const a, b): {
     if a: { return 1 }
     return
 }
@@ -321,10 +321,10 @@ define function tail(n, unused): {
 }
 
 define function main(): {
-    let n = 5
+    let const n = 5
     let s = "abc"
     let t = s.upper()
-    let xs = [3, 1, 2]
+    let const xs = [3, 1, 2]
     length(xs)
     switch n: {
         case 1 then do: { break }
@@ -338,7 +338,7 @@ define function main(): {
     if n == true: { println("bool") }
     if n &gt; 1: { println("a") } elif n &gt; 1: { println("b") }
     if n &gt; 2: { }
-    let d = {"k": 1, "k": 2}
+    let const d = {"k": 1, "k": 2}
     assert true
     println(5 / 0)
     println(f"plain")
@@ -438,6 +438,8 @@ error[E0050 DivisionByZeroError]: Division by zero
 <tr><td>W0041</td><td><code>identical-branches</code></td><td>Both branches of a ternary are the same expression.</td><td>Correct the branch, or drop the condition.</td></tr>
 <tr><td>W0042</td><td><code>negative-step-range</code></td><td>A literal range whose bounds make it empty.</td><td>Write the bounds in order (start below end). False alarm: A range that depends on variables is not checked; if emptiness is intended, write a comment.</td></tr>
 <tr><td>W0043</td><td><code>nested-function-clash</code></td><td>A nested function has the name of a global function.</td><td>Give the nested function its own name, or move it to the top level, where functions with different parameters are overloads.</td></tr>
+<tr><td>W0044</td><td><code>never-changed</code></td><td>A variable, parameter, loop variable or <code>as</code> binding that is only read could be const.</td><td>Declare it const (<code>ymm fix</code> does it). False alarm: the check works without types; a call of a callable object that changes itself is not seen as a change.</td></tr>
+<tr><td>W0045</td><td><code>removed-file-name</code></td><td>A PascalCase <code>FileStream</code> name (<code>Open</code>, <code>SafeOpen</code>, <code>Read</code>, <code>Write</code>, …) that was renamed to snake_case.</td><td>Use the new name (<code>ymm fix</code> does it). False alarm: none expected; it goes by the inferred type <code>file</code> and stays silent when the type is not known.</td></tr>
 </tbody>
 </table>
 </div>

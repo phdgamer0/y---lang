@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -176,7 +176,7 @@
                         <h1 id="chapter-12-diagnostics-and-lints"><a class="header" href="#chapter-12-diagnostics-and-lints">Chapter 12: Diagnostics and Lints</a></h1>
 <p>A language is judged as much by how it fails as by how it works. When you make a mistake, a good implementation tells you what went wrong, where, and what to try next, and it does so without burying the one useful line in a wall of noise. This chapter is about everything <code>ymm</code> tells you when something is wrong with a program: the syntax errors it finds before running a line, the lints (warnings) it raises about code that is legal but suspicious, and the runtime reports it prints when a running program crashes.</p>
 <p>You will learn how to read each part of a report, what the codes in the headers mean, how <code>ymm explain</code> and <code>ymm fix</code> turn a report into an explanation and a repair, how the parser recovers so that one run shows you many mistakes instead of one, what every lint checks and exactly when it stays quiet, how the “did you mean” suggestions are chosen, and how to use all of this as a debugging method. Chapter 11, Errors and Exceptions, covers the errors your own programs throw and catch. This chapter covers the messages the tool itself prints, which is the other half of the same story.</p>
-<p>Each example is saved as a file with a short name such as <code>u01.ymm</code>, and those names appear in the locations that <code>ymm</code> prints. Output that <code>ymm</code> writes to the terminal goes to the standard error stream, so all the examples were run with the shell redirect <code>2&gt;&amp;1</code> to capture it next to the program’s own output. Programs write their lines with <code>println</code>, which ends the line, and with <code>print</code>, which does not (section 12.1 shows the pair). The last line the runner prints, <code>Program finished successfully in X seconds with code 0</code>, was explained in Chapter 1 and is left out of the output blocks here.</p>
+<p>Each example is saved as a file with a short name such as <code>u01.ymm</code>, and those names appear in the locations that <code>ymm</code> prints. Output that <code>ymm</code> writes to the terminal goes to the standard error stream, so the output blocks show both streams together, as the shell redirect <code>2&gt;&amp;1</code> would. Programs write their lines with <code>println</code>, which ends the line, and with <code>print</code>, which does not (section 12.1 shows the pair).</p>
 
                     </main>
 

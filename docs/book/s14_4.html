@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -265,48 +265,52 @@ inline auto fib(long long n) -&gt; long long {
 <h3 id="1443-what-it-supports-and-what-it-refuses"><a class="header" href="#1443-what-it-supports-and-what-it-refuses">14.4.3 What it supports, and what it refuses</a></h3>
 <p>The transpiler handles these statements: <code>let</code> (single and multiple), assignment (single, multiple, compound), <code>if</code>/<code>elif</code>/<code>else</code>, <code>while</code>, <code>do</code>/<code>while</code>, C-style <code>for</code>, <code>for ... in</code> over one or several collections, <code>switch</code>, <code>try</code>/<code>catch</code>/<code>else</code>/<code>finally</code>, <code>return</code>, <code>break</code>, <code>continue</code>, <code>skip</code>, <code>assert</code> and <code>throw</code>. It handles numbers, strings, booleans, f-strings, lists, dictionaries, sets, tuples, vectors, ranges, slices, indexing, comprehensions with one <code>for</code> and at most one <code>if</code>, ternary expressions, lambdas, calls to user functions and to built-in functions and methods, and the <code>@</code> and <code>$</code> operators on variables.</p>
 <p>Error handling follows the VM. <code>catch ValueError as e</code> gives <code>e</code> the real error object with <code>.message</code>, <code>.code</code> and <code>.line</code>; <code>throw</code> accepts an error instance; <code>else do:</code> runs when no error occurred; and <code>finally</code> runs on every path out of the <code>try</code>: an error that escapes, a <code>catch</code> that throws or returns, <code>break</code>, <code>continue</code> and <code>return</code>. Uncaught errors are printed in the same format as the VM’s report (without the quoted source line).</p>
-<p>What it does <strong>not</strong> handle, it refuses. The transpiler first walks the whole program and collects every construct it cannot translate. If there is at least one, it prints one <code>error[unsupported]</code> report for each, with the position, plus a closing line that counts them, writes nothing and builds nothing:</p>
-<pre><code class="language-ymm">define class Box: {
-    #public:
-        define function __construct__(v): { let self.v = v }
-    #private:
-    #protected:
+<p>What it does <strong>not</strong> handle, it refuses. The transpiler first walks the whole program and collects every construct it cannot translate. If there is at least one, it prints one <code>error[unsupported]</code> report for each, with the position, plus a closing line that counts them, writes nothing and builds nothing. Capture lists (Chapter 8, section 8.12.7) are native. Both backends build <code>define lambda function&lt;&lt;...&gt;&gt;</code> with <code>x</code>, <code>$x</code>, <code>@x</code>, <code>@const x</code>, <code>*</code>, <code>@*</code> and <code>$*</code>, a lambda that is called on the spot, and a nested function with a list. A <code>@</code> capture of a closure that can outlive its function (it is returned, stored in a variable that is used for more than calls, or passed as an argument) lives in a heap cell that the closure shares with the function, as in the VM, so the returned closure keeps working:</p>
+<pre><code class="language-ymm">define function make_counter(): {
+   let n = 0
+   return define lambda function&lt;&lt;@n&gt;&gt;(): {
+      n += 1
+      return n
+   }
 }
 
 define function main(): {
-    let b = Box(3)
-    println(b.v)
+   let const k = 2
+   let const f = define lambda function&lt;&lt;k&gt;&gt;(x: int): { return x * k }
+   println(f(3), define lambda function&lt;&lt;@const k&gt;&gt;(x: int): { return x + k }(10))
+   let const a = make_counter()
+   println(a(), a(), a())
 }
 </code></pre>
-<pre><code class="language-bash">ymm -t cls.ymm
+<pre><code class="language-bash">ymm -t capt_native.ymm
+./capt_native
 </code></pre>
-<pre><code class="language-text">error[unsupported]: `ymm -t` cannot transpile class definition
- --&gt; cls.ymm:1:1
-  |
-1 | define class Box: {
-  | ^^^^^^
-  = help: run it with `ymm cls.ymm` (the VM supports every construct), or remove this construct
+<pre><code class="language-text">6 12
+1 2 3
+</code></pre>
+<p>A copy capture follows the copy rules of its type: a number, string, tuple or object handle starts again from the captured value at every call, and a list, dict, set or list of objects is one container that every call of the closure shares. The refusals each name their reason. The old backend does not take a capture list on a top-level function, whose meaning is a snapshot of the global variables made when the definition runs:</p>
+<pre><code class="language-ymm">let const base = 10
 
-error: could not transpile cls.ymm (1 unsupported construct)
+define function scaled&lt;&lt;base&gt;&gt;(x: int): { return x * base }
+
+define function main(): {
+   println(scaled(3))
+}
 </code></pre>
-<p>These are the constructs it refuses, from the source:</p>
-<div class="table-wrapper">
-<table>
-<thead>
-<tr><th>Construct</th><th>Message of the report</th></tr>
-</thead>
-<tbody>
-<tr><td><code>define class</code></td><td><code>`ymm -t` cannot transpile class definition</code></td></tr>
-<tr><td><code>import</code> of anything but a built-in module (your own <code>.ymm</code> files)</td><td><code>`ymm -t` cannot transpile import of 'name' (only built-in modules)</code></td></tr>
-<tr><td><code>delete</code></td><td><code>`ymm -t` cannot transpile delete</code></td></tr>
-<tr><td>spread in a call, <code>f(*xs)</code> and <code>f(**d)</code></td><td><code>`ymm -t` cannot transpile this expression</code></td></tr>
-<tr><td>a comprehension with more than one <code>for</code> or <code>if</code></td><td><code>`ymm -t` cannot transpile a comprehension with more than one `for` / `if`</code></td></tr>
-<tr><td>any other construct it has no translation for</td><td><code>`ymm -t` cannot transpile this statement</code> or <code>this expression</code></td></tr>
-</tbody>
-</table>
-</div>
-<p>A call on an expression other than a name, such as <code>fns[0](4)</code> or <code>f(x)(y)</code>, is refused too, with a syntax error that says to call a named function instead. Since most programs larger than a script use a class, a custom import or <code>delete</code>, expect to meet these messages. Each one ends with the same advice: run it with <code>ymm</code>, because the VM supports every construct.</p>
-<p>The check is the whole story for the constructs above: a program that passes it runs natively with the semantics of the VM. Two details are worth knowing, and both follow the VM.</p>
+<pre><code class="language-bash">ymm -t capt_top.ymm
+</code></pre>
+<pre><code class="language-text">error[unsupported]: `ymm -t` cannot transpile a capture list on a top-level function (only nested functions and lambdas take one natively; run the program with ymm)
+ --&gt; capt_top.ymm:3:1
+  |
+3 | define function scaled&lt;&lt;base&gt;&gt;(x: int): { return x * base }
+  | ^^^^^^
+  = help: run it with `ymm capt_top.ymm` (the VM supports every construct), or remove this construct
+
+error: could not transpile capt_top.ymm (1 unsupported construct)
+</code></pre>
+<p>(The warning about the parameter <code>x</code> that the same file also prints is left out.) A strict-mode file that the strict backend cannot build falls back to the old one, and with <code>YMM_STRICT_REPORT=1</code> the reason is printed: a closure stored in a list or in a field (the strict backend has no list or field of functions), a <code>@</code> capture of a loop variable or of a reference in a closure that may outlive the function, and a captured container that the closure assigns as a whole.</p>
+<p>Earlier editions of the transpiler also refused classes, imports of your own files, <code>delete</code>, spread calls such as <code>f(*xs)</code>, comprehensions with several <code>for</code> clauses and calls of an expression such as <code>fns[0](4)</code>. They are accepted now. Any other construct without a translation would be reported as <code>`ymm -t` cannot transpile this statement</code> or <code>this expression</code>, with the same closing advice: run it with <code>ymm</code>, because the VM supports every construct. A compile error of the ordinary kind (a syntax error, a duplicate definition) is reported before the transpiler starts.</p>
+<p>A program that passes the check runs natively with the semantics of the VM. Two details are worth knowing, and both follow the VM.</p>
 <p><strong>Built-in modules.</strong> <code>import Math</code> and the other built-in modules are accepted. The generated <code>main</code> resolves the module by name, with the same loader the VM uses, before the first statement runs, so <code>Math.Sqrt(16)</code> works in the executable as it does here:</p>
 <pre><code class="language-ymm">import Math
 
@@ -318,7 +322,7 @@ define function main(): {
 </code></pre>
 <pre><code class="language-text">4.0
 </code></pre>
-<p>Your own <code>.ymm</code> modules stay refused, as the table says.</p>
+<p>Imports of your own <code>.ymm</code> files are accepted too; the module is loaded by the same loader as in the VM.</p>
 <p><strong>The arguments of <code>main</code>.</strong> The generated <code>main</code> hands the command line to your <code>main</code> exactly as the VM does (section 14.1.1): <code>main()</code> receives nothing, <code>main(args)</code> one list of the words after the program name, <code>main(*args)</code> a tuple whose first element is the program’s name.</p>
 <p>The next program shows the error handling working as in the VM:</p>
 <pre><code class="language-ymm">define function risky(n): {
@@ -365,7 +369,7 @@ cleanup
 <p>Both runs print <code>caught: too big</code> and <code>cleanup</code>. The second call, <code>risky(9)</code>, is uncaught, so both end by reporting the <code>ValueError</code>. The VM’s report is shown above. The native executable prints the same layout (a header with the code, the location, the note, the error code line <code>Program crashed: error code -3050000, process exit status 1</code>) but cannot quote the source line, because the executable does not carry the source.</p>
 <h3 id="1444-a-program-that-transpiles-cleanly"><a class="header" href="#1444-a-program-that-transpiles-cleanly">14.4.4 A program that transpiles cleanly</a></h3>
 <p>A program with only functions, collections, control flow and <code>try</code>/<code>catch</code> is within the transpiler’s reach. This one uses a dictionary comprehension, a list comprehension, a <code>switch</code>, a lambda and a caught division error:</p>
-<pre><code class="language-ymm">define function safe_div(a, b): {
+<pre><code class="language-ymm">define function safe_div(const a, const b): {
     try: {
         return a // b
     } catch DivisionByZeroError do: {
@@ -373,7 +377,7 @@ cleanup
     }
 }
 
-define function classify(n: int()) -&gt; string(): {
+define function classify(const n: int()) -&gt; string(): {
     switch n % 3: {
         case 0 then do: { return "fizz" }
         case 1 do: { return "one" }
@@ -383,13 +387,13 @@ define function classify(n: int()) -&gt; string(): {
 
 define function main(): {
     let words = ["pear", "fig", "apple"]
-    let lens = {w: length(w) for w in words}
+    let const lens = {w: length(w) for w in words}
     println(lens)
     println(safe_div(7, 2), safe_div(1, 0))
-    let sq = [x * x for x in 1...5]
+    let const sq = [x * x for x in 1...5]
     println(sq)
     for n in 0...3 do: { println(classify(n)) }
-    let add = define lambda function(a, b): { return a + b }
+    let const add = define lambda function(a, b): { return a + b }
     println(add(2, 3))
 }
 </code></pre>
@@ -425,6 +429,127 @@ identical
 <p>Exercise 14-17. Write a prime sieve with typed parameters, run it with the VM and with <code>-t</code>, and compare the timings. Then add a <code>define class</code> to the same file and transpile it again. What happens?</p>
 <p>Exercise 14-18. Open the generated <code>.cpp</code> of one of your programs. Find a variable that became a native <code>long long</code>, and one that stayed a <code>Value</code>. What did your source code do to cause each?</p>
 <p>Exercise 14-19. Take a program that uses a comprehension with two <code>for</code> clauses. Rewrite it with an inner loop and <code>append</code> so that <code>-t</code> accepts it, and compare the outputs.</p>
+<h3 id="1446-strict-files-and-the-typed-backend"><a class="header" href="#1446-strict-files-and-the-typed-backend">14.4.6 Strict files and the typed backend</a></h3>
+<p>A file that starts with <code>#mode=strict</code> (Chapter 4, section 4.5.13) has a type for every name, field and call, and <code>ymm -t</code> and <code>ymm --emit-cpp</code> use that to write different C++. The ordinary backend of the sections above builds on the VM’s own value type and keeps the locals that it cannot prove to be numbers in an environment object. The strict backend writes plain C++ types: an <code>int</code> is a <code>long long</code>, a <code>float</code> a <code>double</code>, a <code>str</code> a <code>std::string</code>, a <code>list[int]</code> a <code>std::vector&lt;long long&gt;</code>, and a class becomes a <code>struct</code>. The program keeps its meaning: it prints what the VM prints, with the same error messages, and the strict checks only reject programs.</p>
+<pre><code class="language-ymm">#mode=strict
+
+define function add(const a: int, const b: int) -&gt; int: {
+   return a + b
+}
+
+define function main() -&gt; None: {
+   println(add(2, 3))
+}
+</code></pre>
+<pre><code class="language-bash">ymm --emit-cpp strict_add.ymm -o strict_add.cpp
+</code></pre>
+<p>The function <code>add</code> becomes a C++ function on two <code>long long</code> values (the file is shown without its first lines, which include the runtime header):</p>
+<pre><code class="language-text">static __attribute__((hot)) long long f_add_0(long long v_a, long long v_b);
+static __attribute__((hot)) void f_main_0();
+
+static __attribute__((hot)) long long f_add_0(long long v_a, long long v_b) {
+    ys::leaf_check();
+    return ({ long long _t1 = v_a; long long _t2 = v_b; long long _t3 = _t1; long long _t4 = _t2; ({ long long _t5; if (__builtin_expect(__builtin_add_overflow(_t3, _t4, &amp;_t5), 0)) ys::ovf_bin2(ys::ADD, _t3, _t4, ({ static const ys::OvfSite _st{ys::S_RETURN, "add", 4, 4}; &amp;_st; })); _t5; }); });
+    ys::raise("TypeError", "Return type mismatch in 'add': expected int(), got None()", 0, 0);
+}
+static __attribute__((hot)) void f_main_0() {
+    ys::Frame _frame;
+    (void)(({ auto _t7 = f_add_0(2LL, 3LL); ys::LB _t6; _t6.i(_t7); _t6.nl(); }));
+}
+
+</code></pre>
+<p>The runtime header <code>ylang/strict_rt.hpp</code> provides the <code>ys::</code> helpers. The addition of two <code>int</code> values is the compiler’s own overflow-checking add (<code>__builtin_add_overflow</code>); only when the result does not fit in 64 bits does the code call a <code>ys::</code> helper, which raises the error or makes a bigint as the declared type allows. Every function carries <code>__attribute__((hot))</code>, which tells the C++ compiler to optimise it for speed. Native code for a strict program is made the same way as for any other, with <code>ymm -t</code>. The text shown here was written by <code>ymm --emit-cpp</code>; the build itself was not run for this book.</p>
+<p><strong>Exercise 14-20.</strong> Write a strict program with a class that has two typed fields and run <code>ymm --emit-cpp</code> on it. Find the <code>struct</code> and its fields in the output.</p>
+<p>The checker also refuses, before the program starts, what the VM would raise while it runs: an instance method called on a class, an override that changes the result type, a member of an unnarrowed <code>object()</code>, a class or function used before its definition, a class defined twice, a protected constructor called from outside, and a write into a copy of a const list. Chapter 4, section 4.5.16 shows each of them with its error code (<code>S0039</code>, <code>S0040</code>, <code>S0041</code>, <code>S0018</code>, <code>S0034</code>, <code>S0021</code>, <code>S0026</code>), section 4.5.17 describes the <code>json</code> type, and section 13.14.5 explains how a strict file uses a C++ library through its signature file and how <code>ymm -t</code> calls it.</p>
+<h3 id="1447-what-the-strict-backend-builds-and-the-options-of--t"><a class="header" href="#1447-what-the-strict-backend-builds-and-the-options-of--t">14.4.7 What the strict backend builds, and the options of <code>-t</code></a></h3>
+<p>The strict backend has grown past plain functions, lists and simple classes. These now build natively and behave as on the VM:</p>
+<ul>
+<li>namespaces of imported files and the alias <code>let const d := @mod</code>, with calls <code>d.fn()</code> and constants <code>mod.NAME</code>;</li>
+<li>multiple inheritance, with the same C3 order as the VM, worked out at run time, and <code>super()</code> through that order;</li>
+<li>the cycle collector, with the VM’s rule (a collection once more than 50,000 heap objects were allocated), so objects that only refer to each other are destroyed and their destructors run;</li>
+<li>functions and methods that return references (<code>return @self.items</code>, <code>return self.items[i]</code>);</li>
+<li><code>__parents__</code> and <code>__mro__</code> on classes and instances, and tuple comprehensions;</li>
+<li>unions of fixed-width kinds such as <code>uint8 | uint16</code> or <code>int32 | float32</code>, with or without <code>None</code> (a value is stored in the first member that takes it, trying the integer kinds first, smallest to largest, and then the float kinds, whatever order you wrote them in; the VM and the native build do the same, so <code>let const a: float32 | uint8 = 3</code> holds a <code>uint8</code>, and <code>let const c: float32 | int8 = 2.0</code> holds a <code>float32</code>);</li>
+<li>a top-level initialiser that calls a function defined later raises <code>NameError</code> at start-up, as on the VM.</li>
+</ul>
+<p>Two things are still missing. Variables, parameters and fields of type <code>tuple[T, ...]</code>, and the type <code>class[T]</code> (section 4.5.14), are accepted by the checker but not by the native backend yet. With such a program <code>-t</code> still produces an executable through the older backend. <code>--strict-report</code> says why the strict backend was not used. Here is a strict program that imports a file and takes an alias:</p>
+<pre><code class="language-ymm">#mode=strict
+define function sq(const n: int) -&gt; int: { return n * n }
+let const K: int = 7
+</code></pre>
+<p>Save it as <code>modx.ymm</code>. The main file is:</p>
+<pre><code class="language-ymm">#mode=strict
+import "modx.ymm"
+define function main() -&gt; None: {
+   let const d := @modx
+   println(d.sq(4), modx.K)
+}
+</code></pre>
+<pre><code class="language-bash">ymm --strict-report -t ns.ymm -o nsapp
+./nsapp
+</code></pre>
+<pre><code class="language-text">strict-native: yes
+Writing nsapp.cpp and executable nsapp (files with these names are replaced)
+Successfully transpiled C++ code to nsapp.cpp
+Compiling with CMake (linking y-- core)...
+Successfully built native executable: nsapp
+16 7
+</code></pre>
+<p>The first line is the report. A program that uses a <code>tuple[int, ...]</code> parameter gives instead:</p>
+<pre><code class="language-text">strict-native: no: parameter type tuple[int, ...] at 2:1
+</code></pre>
+<p>and is built by the old backend (the environment variable <code>YMM_STRICT_REPORT=1</code> prints the same line without the option). <code>-o nsapp</code> named the executable and the C++ file <code>nsapp</code>; without <code>-o</code> both take the name of the source file.</p>
+<p><code>--release</code> is for programs you ship. With <code>-c</code> or <code>-t</code> every warning becomes an error, so the build stops until the program is clean, and fixed-width arithmetic wraps around as in C instead of raising <code>OverflowError</code>. This program adds 10 to a <code>uint8</code> holding 250:</p>
+<pre><code class="language-ymm">#mode=strict
+define function main() -&gt; None: {
+   let const a: uint8 = 250
+   let const b: uint8 = a + 10
+   println(b)
+}
+</code></pre>
+<pre><code class="language-bash">ymm -t wrap.ymm -o plain
+./plain
+ymm --release -t wrap.ymm -o rel
+./rel
+</code></pre>
+<pre><code class="language-text">error[E0051 OverflowError]: uint8 overflow: 250 (8 bits) + 10 (4 bits) needs 9 bits, uint8 holds 8 (unsigned)
+ --&gt; wrap.ymm:4:27
+  = note: OverflowError (code -3400200): a result is too large to represent
+
+Program crashed: error code -3400200, process exit status 1
+4
+</code></pre>
+<p>(The build messages of the two <code>ymm -t</code> commands are left out.) The message gives the bit count of each operand and of the type: the bit count of a number is the bit length of its magnitude (250 is <code>11111010</code>, 8 bits; 10 is 4 bits; 0 counts as 1 bit), and “needs” is the width the result would take, including the sign bit for a signed type. Here 260 needs 9 bits and <code>uint8</code> holds 8. <code>--release</code> applies only to <code>-c</code> and <code>-t</code>: a plain <code>ymm wrap.ymm</code> still raises the error, and the VM never wraps.</p>
+<p><code>--int-overflow=bigint|raise|wrap</code> decides what a plain <code>int</code> does in a native strict build when a result leaves 64 bits. It goes with <code>-t</code> or <code>--emit-cpp</code> and has no effect on the VM or on <code>bigint</code> variables. <code>bigint</code> is the default and is the rule of the VM. <code>raise</code> makes the overflow an <code>OverflowError</code> that names the operation, the bit counts and the flag, and <code>wrap</code> wraps in two’s complement, as C does. This program adds 1 to the largest 64-bit integer, in a variable declared <code>int</code>:</p>
+<pre><code class="language-ymm">#mode=strict
+define function main() -&gt; None: {
+   let const n: int = 9223372036854775807
+   let const m: int = n + 1
+   println(m)
+}
+</code></pre>
+<pre><code class="language-bash">ymm -t big.ymm -o bigb
+./bigb
+ymm --int-overflow=raise -t big.ymm -o bigb
+./bigb
+ymm --int-overflow=wrap -t big.ymm -o bigb
+./bigb
+</code></pre>
+<pre><code class="language-text">error[E0017 TypeError]: Type mismatch for 'm': expected int(), got bigint()
+ --&gt; big.ymm:4:4
+  = note: TypeError (code -3030000): a value has the wrong type for the operation
+
+Program crashed: error code -3030000, process exit status 1
+error[E0051 OverflowError]: Integer overflow: 9223372036854775807 (63 bits) + 1 (1 bit) needs 65 bits, int holds 64 (signed: 63+sign) (--int-overflow=raise)
+ --&gt; big.ymm:4:25
+  = note: OverflowError (code -3400200): a result is too large to represent
+
+Program crashed: error code -3400200, process exit status 1
+-9223372036854775808
+</code></pre>
+<p>The message reads the same way: <code>9223372036854775807</code> has 63 bits and <code>1</code> has 1, the sum needs 65 bits (the largest 64-bit <code>int</code> is 63 magnitude bits plus the sign), and <code>int</code> holds 64. A fixed-width message has the same shape and ends with the width of the type and <code>unsigned</code>, or <code>signed: 7+sign</code> for <code>int8</code> (<code>100 + 100</code> as <code>int8</code> needs 9 bits: 200 takes 8, plus the sign); only the plain <code>int</code> message names the flag.</p>
+<p>With the default the program stops with a <code>TypeError</code>, because the result is a bigint and <code>m</code> is a locked <code>int</code> (Chapter 4), exactly as in the VM. A variable that may hold a bigint keeps working under every setting. <code>--release</code> is separate: it changes fixed-width kinds such as <code>uint8</code>, not plain <code>int</code>.</p>
+<p><strong>Exercise 14-21.</strong> Build the multiple-inheritance example of section 9.9.5 with <code>ymm --strict-report -t</code> and compare its output with the VM’s.</p>
 
                     </main>
 

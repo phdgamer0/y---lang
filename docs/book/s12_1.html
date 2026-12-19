@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -296,15 +296,23 @@ usage: ymm                          start the interactive shell
        ymm -c file.ymm              compile to file.ymc (in the current directory)
        ymm -c -h file.ymm           compile to the readable file.yb
        ymm --emit-cpp file.ymm [-o out.cpp]   write the C++ only, do not compile
-       ymm -t file.ymm              transpile to C++ and build a native executable
+       ymm -t file.ymm [-o out]     transpile to C++ and build a native executable (default name: file)
+       ymm --release -c|-t file.ymm warnings are errors; fixed-width overflow wraps instead of raising
+       ymm --int-overflow=bigint|raise|wrap --emit-cpp|-t file.ymm   native strict code only: a plain `int` that leaves 64 bits becomes a bigint
+                                    (default, the VM's rule), raises OverflowError, or wraps (two's complement); `bigint` variables are unchanged
+       ymm --strict-report -t file.ymm   say on stderr whether a strict file took the native backend
        ymm file.ymc|file.yb         run a compiled program
        ymm fix file.ymm             apply the suggestions of the diagnostics to the file
        ymm fix --dry-run file.ymm   show what `fix` would change
        ymm explain E0012            explain an error code, an error type or a lint in depth
        ymm explain                  list every error code and lint
+       ymm --max-depth N file.ymm   allow N nested calls before RecursionError (default 20000; also ymm.json
+                                    "max_call_depth" next to the program, or the environment variable YMM_MAX_DEPTH)
+       ymm -D NAME[=value] file.ymm define NAME for &lt;&lt;ifdef&gt;&gt; / &lt;&lt;if&gt;&gt; (also ymm.json "defines": {"NAME": value})
        ymm -h, --help               show this help
        ymm --version                show the version
 </code></pre>
+<p>Three options of that list matter for diagnostics. <code>--release</code> goes with <code>-c</code> or <code>-t</code> and turns every warning into an error, so a build that prints any lint fails with <code>error: could not compile ... (1 error)</code>; each such report carries the note <code>this is an error because of --release (a warning is an error there)</code>. It also makes fixed-width integers wrap around on overflow instead of raising <code>OverflowError</code>. <code>-o out</code> goes with <code>-t</code> and names the executable. <code>--strict-report</code> goes with <code>-t</code> and prints, on the error stream, whether a strict file was built by the strict native backend or why it was refused. A fourth option, <code>--int-overflow=bigint|raise|wrap</code>, goes with <code>-t</code> or <code>--emit-cpp</code>; for native strict programs it chooses whether a plain <code>int</code> that leaves 64 bits becomes a bigint (the default), raises <code>OverflowError</code>, or wraps (section 14.4.7).</p>
 <h3 id="1213-color"><a class="header" href="#1213-color">12.1.3 Color</a></h3>
 <p>When the error stream is a terminal, <code>ymm</code> colors its reports: errors in bold red, warnings in bold yellow, the <code>--&gt;</code> arrow and gutter in blue, labels in bold. When the stream is a file or a pipe, there are no color codes at all, which is why the output in this book is plain. If you set the environment variable <code>NO_COLOR</code> to anything, color is switched off even on a terminal. The text of the report is identical either way. Here is a warning with a suggestion, captured from a real terminal session with the escape sequences made visible (<code>^[</code> is the escape character):</p>
 <pre><code class="language-text">^[[1;33mwarning^[[0m^[[1;33m[W0001 unused-variable]^[[0m^[[1m: 'unused' is never read^[[0m

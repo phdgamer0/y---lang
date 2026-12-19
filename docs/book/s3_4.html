@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -255,7 +255,7 @@ error: could not compile int6.ymm (3 errors)
 <h3 id="342-integers-do-not-overflow"><a class="header" href="#342-integers-do-not-overflow">3.4.2 Integers do not overflow</a></h3>
 <p>An integer in y– is a 64-bit signed value as long as it fits, and becomes an arbitrary-precision integer (“BigInt”) when it does not. The program does not have to do anything for that to happen, and <code>typeof</code> calls both <code>integer</code>.</p>
 <pre><code class="language-ymm">define function main(): {
-   let big = 9223372036854775807
+   let const big = 9223372036854775807
    println(big + 1)
    println(big * big)
    println(-big - 2)
@@ -347,8 +347,8 @@ true true 1000.0 150.0
 </code></pre>
 <p>Exponent notation is what you want for very large and very small numbers, such as physical constants.</p>
 <pre><code class="language-ymm">define function main(): {
-   let avogadro = 6.02214076e23
-   let planck = 6.62607015e-34
+   let const avogadro = 6.02214076e23
+   let const planck = 6.62607015e-34
    println(avogadro)
    println(planck)
    println(avogadro * planck)
@@ -416,9 +416,9 @@ warning: float2.ymm (2 warnings)
 <p><code>1e15</code> prints in full and <code>1e16</code> does not. <code>0.00001</code> prints in full and <code>0.000001</code> prints as <code>1e-06</code>. These are printing rules only; the value does not change, and a literal may use either spelling.</p>
 <p>A float that overflows becomes infinity instead of stopping the program. <code>inf</code> and <code>nan</code> print under those names. (Division by zero is different: it raises an error, as section 3.5.5 shows, and so does <code>0.0 ** -1</code>.)</p>
 <pre><code class="language-ymm">define function main(): {
-   let big = 1e308
+   let const big = 1e308
    println(big * 10, -big * 10, typeof(big * 10))
-   let inf = big * 10
+   let const inf = big * 10
    println(inf - inf, inf - 1e308)
    println(inf &gt; big, -inf &lt; -big)
 }
@@ -497,8 +497,8 @@ error: could not compile float7.ymm (1 error)
 <h3 id="344-booleans-and-none"><a class="header" href="#344-booleans-and-none">3.4.4 Booleans and None</a></h3>
 <p><code>true</code> and <code>false</code> are the two values of type <code>boolean</code>. <code>None</code> is the single value of type <code>None</code>; it means “no value”. All three are built in. <code>true</code> and <code>false</code> are reserved words, while <code>None</code> is a built-in name (so it can be shadowed, as the warning above showed, but you should not).</p>
 <pre><code class="language-ymm">define function main(): {
-   let t = true
-   let f = false
+   let const t = true
+   let const f = false
    println(t, f, None)
    println(typeof(t), typeof(None))
    println(true + 1, false + 1)
@@ -513,7 +513,7 @@ false true
 <p>Booleans take part in arithmetic as the numbers 1 and 0: <code>true + 1</code> is 2. This is a rule of the language, not an accident, and section 3.5.8 lists what it means for each operator.</p>
 <p>Spelling matters: <code>True</code> is not a keyword. The program below is legal; it just defines a variable that has a capital letter.</p>
 <pre><code class="language-ymm">define function main(): {
-   let True = 1
+   let const True = 1
    println(True)
 }
 </code></pre>
@@ -522,8 +522,8 @@ false true
 <h3 id="345-string-literals"><a class="header" href="#345-string-literals">3.4.5 String literals</a></h3>
 <p>A string literal is text between double quotes or between single quotes. There is no difference between the two forms. Use the one that lets you avoid escaping the other.</p>
 <pre><code class="language-ymm">define function main(): {
-   let a = "double quotes"
-   let b = 'single quotes'
+   let const a = "double quotes"
+   let const b = 'single quotes'
    println(a, b)
    println("it's fine", 'say "hi"')
    println('it\'s', "say \"hi\"")
@@ -659,7 +659,7 @@ error: could not compile str8.ymm (3 errors)
 <h4 id="strings-may-span-lines"><a class="header" href="#strings-may-span-lines">Strings may span lines</a></h4>
 <p>A string literal may contain real newlines. The newline then becomes part of the string.</p>
 <pre><code class="language-ymm">define function main(): {
-   let poem = "roses are red
+   let const poem = "roses are red
 violets are blue"
    println(poem)
    println(length(poem))
@@ -724,15 +724,15 @@ error: could not compile str7.ymm (1 error)
 <p>Use <code>+</code> (section 3.5.6) to join strings.</p>
 <h3 id="346-formatted-strings-f-strings"><a class="header" href="#346-formatted-strings-f-strings">3.4.6 Formatted strings (f-strings)</a></h3>
 <p>A string literal with an <code>f</code> or <code>F</code> immediately before the opening quote is a <strong>formatted string</strong>. Inside it, <code>{</code> starts an expression and <code>}</code> ends it. The expression is evaluated, converted to text and inserted into the string. After the expression you may add a colon and a <strong>format specification</strong> that says how the text is laid out; section 3.4.7 teaches that language in full.</p>
-<pre><code class="language-ymm">define function square(x): {
+<pre><code class="language-ymm">define function square(const x): {
    return x * x
 }
 
 define function main(): {
-   let name = "Ada"
+   let const name = "Ada"
    let n = 7
-   let xs = [1, 2, 3]
-   let d = {"k": 5}
+   let const xs = [1, 2, 3]
+   let const d = {"k": 5}
    println(f"hello {name}")
    println(f'n = {n}, n + 1 = {n + 1}')
    println(f"square: {square(n)}")
@@ -784,7 +784,7 @@ warning: fstr1.ymm (2 warnings)
 <p>An f-string can hold any expression: names, arithmetic, calls, indexing, slices, even a conditional expression. Each piece is converted to text the way <code>println</code> converts it, so the dict <code>d</code> appears as <code>{"k" : 5}</code>, exactly as <code>println(d)</code> shows it. Escape sequences in the literal parts work as in any other string (<code>\t</code> above). The last line shows an f-string with no field at all; <code>ymm</code> warns (<code>useless-fstring</code>) and its suggestion is to drop the <code>f</code>.</p>
 <p>An f-string is an ordinary string once it has been evaluated. It has type <code>string</code>, it can be compared and measured like any other, and <code>f"{1 + 1}"</code> is the text <code>"2"</code>, not the integer 2.</p>
 <pre><code class="language-ymm">define function main(): {
-   let n = 7
+   let const n = 7
    println(f"a{1}b" === "a1b")
    println(f"{1 + 1}" === "2", f"{1 + 1}" === 2)
    println(typeof(f"{n}"), length(f"{n}{n}"))
@@ -799,7 +799,7 @@ string 2
 <pre><code class="language-ymm">define function main(): {
    println(f"{{}} {{x}} {{{1 + 1}}} }}{{")
    println(f"{{ {3:&gt;4} }}")
-   let n = 7
+   let const n = 7
    println(f"{{n}} is {n}")
 }
 </code></pre>
@@ -825,7 +825,7 @@ error: could not compile fstr19.ymm (1 error)
 <h4 id="quotes-inside-the-braces"><a class="header" href="#quotes-inside-the-braces">Quotes inside the braces</a></h4>
 <p>The expression may contain string literals, and they may use the same quote character as the f-string. The lexer follows the nesting of the braces and of the strings inside them, so <code>f"{d["k"]}"</code> is fine. Brackets, parentheses and braces inside the expression nest as you would expect, and a colon inside them, or inside a string, does not start a format specification.</p>
 <pre><code class="language-ymm">define function main(): {
-   let d = {"k": 1}
+   let const d = {"k": 1}
    println(f"{d["k"]}")
 }
 </code></pre>
@@ -833,7 +833,7 @@ error: could not compile fstr19.ymm (1 error)
 </code></pre>
 <pre><code class="language-ymm">define function main(): {
    let d = {"k": 5, "name": "Ada"}
-   let xs = [10, 20, 30]
+   let const xs = [10, 20, 30]
    println(f"{d["k"]} {d['name']} {d["name"]:&gt;5}")
    println(f"{"a" + "b"} {'x' if d["k"] &gt; 3 else "y"} {xs[1:]}")
    println(f"{"a:b"} {"}"} {'{'} {"{{"} {d["k"]}")
@@ -1131,15 +1131,15 @@ Program crashed: error code -3050200, process exit status 1
 <p>A specification may itself contain <code>{...}</code> fields, so a width, a precision, a fill character or an alignment can come from a variable.</p>
 <pre><code class="language-ymm">define function main(): {
    let pi = 3.14159265
-   let width = 10
-   let digits = 3
+   let const width = 10
+   let const digits = 3
    println(f"[{pi:{width}.{digits}f}]")
    println(f"[{pi:&lt;{width}.2f}]")
    println(f"[{"ab":*^{width}}]")
    for w in 4..8 do: {
       println(f"{w:{w}}|")
    }
-   let fill = "-"
+   let const fill = "-"
    println(f"{42:{fill}&gt;8}")
 }
 </code></pre>
@@ -1154,7 +1154,7 @@ Program crashed: error code -3050200, process exit status 1
 </code></pre>
 <p><code>{pi:{width}.{digits}f}</code> reads the width 10 and the precision 3 from variables, and the fields can sit anywhere inside the specification: <code>{pi:&lt;{width}.2f}</code> takes only the width, <code>{"ab":*^{width}}</code> centres with stars, and in the loop the width of each line is the value being printed. A nested field is replaced by the text of its value before the specification is read, so a value that does not make a valid specification is a <code>FormatError</code>:</p>
 <pre><code class="language-ymm">define function main(): {
-   let w = "x"
+   let const w = "x"
    try: {
       println(f"{3.5:{w}.2f}")
    } catch FormatError as e do: {
@@ -1197,7 +1197,7 @@ error: could not compile fstr20.ymm (1 error)
 </code></pre>
 <p>A runtime error inside an f-string, such as a call to a method that does not exist, is reported with the real line and the position of the call.</p>
 <pre><code class="language-ymm">define function main(): {
-   let xs = [1, 2]
+   let const xs = [1, 2]
    println(f"{xs.length()}")
 }
 </code></pre>

@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -232,7 +232,7 @@
    y = 9
    println(x, y)
 
-   let z = r + 1
+   let const z = r + 1
    println(z)
 
    let s = "str"
@@ -296,15 +296,15 @@ string
 <pre><code class="language-ymm">define function main(): {
    let x = 1
    let r = @x
-   let r = 5
+   let const r = 5
    println(x, r)
 }
 </code></pre>
 <pre><code class="language-text">warning[W0004 redeclared-variable]: 'r' is declared again in the same scope
- --&gt; ref_let_shadow.ymm:4:8
+ --&gt; ref_let_shadow.ymm:4:14
   |
-4 |    let r = 5
-  |        ^
+4 |    let const r = 5
+  |              ^
   = help: the second `let` replaces the first; assign with `r = ...` instead, or use another name
 
 warning: ref_let_shadow.ymm (1 warning)
@@ -424,17 +424,19 @@ define function main(): {
 {"count" : 21, "paths" : ["/a", "/b"]}
 </code></pre>
 <p>The reference <code>r</code> wrote into the dict (<code>r = 10</code>), and the later <code>d["count"] = 20</code> shows through <code>r</code>. A dict entry can be passed to a function with a reference parameter, as <code>bump(@d["count"])</code> does. The reference <code>p</code> to the entry <code>"paths"</code> is a reference to a list, so <code>p.append</code> changes the list in the dict.</p>
-<p>Like an element reference, an entry reference names a slot of one particular dict. If you give the variable a new dict, the reference still points into the old one. The key must exist when you take the reference, or you get a <code>KeyError</code>:</p>
+<p>Like an element reference, an entry reference names a slot of one particular dict. If you give the variable a new dict, the old dict has no owner left and is freed, so the reference is dead and using it raises a <code>ReferenceError</code>. The key must exist when you take the reference, or you get a <code>KeyError</code>:</p>
 <pre><code class="language-ymm">define function main(): {
    let d = {"count": 2}
    let r = @d["count"]
    d = {"count": 50}
-   println(r, d)
+   try: { println(r, d) } catch ReferenceError do: { println("r: ReferenceError") }
+   println(d)
 
    try: { let z = @d["missing"] println(z) } catch KeyError as e do: { println(e.message) }
 }
 </code></pre>
-<pre><code class="language-text">2 {"count" : 50}
+<pre><code class="language-text">r: ReferenceError
+{"count" : 50}
 Cannot take a reference to a missing dictionary key
 </code></pre>
 <h3 id="565-what-you-cannot-take-a-reference-to"><a class="header" href="#565-what-you-cannot-take-a-reference-to">5.6.5 What you cannot take a reference to</a></h3>
@@ -517,11 +519,11 @@ error: could not compile ref_call_result.ymm (1 error)
 <p>Notice also that using a reference <em>inside</em> an expression is fine. Only the <code>@</code> itself needs a place. <code>@a + 1</code> reads <code>a</code> through the reference and adds one:</p>
 <pre><code class="language-ymm">define function main(): {
    let a = 1
-   let b = @a + 1
+   let const b = @a + 1
    println(b)
    println(-@a)
-   let e = @a === 1
-   let c = @a &lt; 2
+   let const e = @a === 1
+   let const c = @a &lt; 2
    println(e, c)
 }
 </code></pre>
@@ -529,8 +531,8 @@ error: could not compile ref_call_result.ymm (1 error)
 -1
 true true
 </code></pre>
-<h3 id="566-an-element-reference-pins-the-container-not-the-variable"><a class="header" href="#566-an-element-reference-pins-the-container-not-the-variable">5.6.6 An element reference pins the container, not the variable</a></h3>
-<p>A reference such as <code>@l[0]</code> is made of two parts: the list object, and an index into it. It is not a reference to the variable <code>l</code>. If you give <code>l</code> a new list afterwards, the reference still points into the old list.</p>
+<h3 id="566-an-element-reference-follows-its-container-not-the-variable"><a class="header" href="#566-an-element-reference-follows-its-container-not-the-variable">5.6.6 An element reference follows its container, not the variable</a></h3>
+<p>A reference such as <code>@l[0]</code> is made of two parts: the list object, and an index into it. It is not a reference to the variable <code>l</code>. If you give <code>l</code> a new list afterwards, the old list has no owner left, and the reference is dead.</p>
 <pre><code class="language-ymm">define function main(): {
    let l = [1, 2, 3]
    let whole = @l
@@ -539,16 +541,16 @@ true true
    l = [100, 200]
 
    println(whole)
-   println(first)
+   try: { println(first) } catch ReferenceError do: { println("first: ReferenceError") }
    l.clear()
-   println(first)
+   try: { println(first) } catch ReferenceError do: { println("first: ReferenceError") }
 }
 </code></pre>
 <pre><code class="language-text">[100, 200]
-1
-1
+first: ReferenceError
+first: ReferenceError
 </code></pre>
-<p><code>whole</code> is a reference to the <em>variable</em> <code>l</code>, so it sees the replacement list. <code>first</code> is a reference to slot 0 of the <em>old</em> list, which is still alive because the reference holds it; <code>l.clear()</code> clears the new list and does not touch it. The consequence is that you must think of a reference to an element as “slot i of this list object”, and of a reference to a variable as “this variable”.</p>
+<p><code>whole</code> is a reference to the <em>variable</em> <code>l</code>, so it sees the replacement list. <code>first</code> was a reference to slot 0 of the <em>old</em> list. A reference does not keep its list alive, so the old list was freed when <code>l</code> got the new one, and using <code>first</code> raises a <code>ReferenceError</code>; <code>l.clear()</code> changes nothing about that. The consequence is that you must think of a reference to an element as “slot i of this list object”, and of a reference to a variable as “this variable”.</p>
 <h3 id="567-lists-of-references"><a class="header" href="#567-lists-of-references">5.6.7 Lists of references</a></h3>
 <p>A list may hold references. Put <code>@</code> in front of each item you add. Reading the list reads through each reference; assigning to a slot <em>replaces</em> the reference in that slot and leaves the original alone.</p>
 <pre><code class="language-ymm">define function main(): {

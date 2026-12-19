@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -183,7 +183,7 @@
 <tbody>
 <tr><td><code>Platform()</code></td><td>none</td><td><code>"linux"</code>, <code>"macos"</code>, <code>"windows"</code> or <code>"unknown"</code></td></tr>
 <tr><td><code>ProcessId()</code></td><td>none</td><td>integer process id</td></tr>
-<tr><td><code>Args()</code></td><td>none</td><td>list of strings: the full command line</td></tr>
+<tr><td><code>Args()</code></td><td>none</td><td>list of strings: the script path, then the arguments</td></tr>
 <tr><td><code>Color(text, name)</code></td><td>a string and a color name</td><td>the string wrapped in ANSI color codes</td></tr>
 <tr><td><code>Exit(code)</code></td><td>optional integer</td><td>never returns</td></tr>
 <tr><td><code>Beep(freq, ms)</code></td><td>two positive numbers (int or float)</td><td>None</td></tr>
@@ -204,19 +204,19 @@ true
 </code></pre>
 <p>The program prints <code>true</code> twice on Linux. <code>Platform</code> is the portable way to choose between behaviors, for example to pick a shell command for <code>Os.Console</code> (section 13.9). The comparison uses <code>===</code>, as advised in 13.6.2. These three functions take no arguments, and passing one is a <code>TooManyArgumentsError</code> (as for every function in this chapter that takes none).</p>
 <h3 id="1382-command-line-arguments"><a class="header" href="#1382-command-line-arguments">13.8.2 Command-line arguments</a></h3>
-<p><code>System.Args()</code> returns the entire command line as a list of strings: the path of the <code>ymm</code> binary, then the script path, then the arguments you passed. Most programs do not need it, because <code>main</code> receives the arguments directly. A <code>main</code> declared with one plain parameter gets <strong>one list</strong> holding the words after the script path (an empty list when there are none):</p>
+<p><code>System.Args()</code> returns a list of strings: the script path as you typed it, then the arguments you passed. The path of the <code>ymm</code> binary and its own flags are not part of it. Most programs do not need it, because <code>main</code> receives the arguments directly. A <code>main</code> declared with one plain parameter gets <strong>one list</strong> holding the words after the script path (an empty list when there are none):</p>
 <pre><code class="language-ymm">import System
 
-define function main(args): {
+define function main(const args): {
    println(args, length(args))
-   let argv = System.Args()
-   println(length(argv), argv[1], argv[2:])
+   let const argv = System.Args()
+   println(length(argv), argv[0], argv[1:])
 }
 </code></pre>
 <pre><code class="language-text">["p", "q"] 2
-4 system_args.ymm ["p", "q"]
+3 system_args.ymm ["p", "q"]
 </code></pre>
-<p>This was run as <code>ymm system_args.ymm p q</code>. The first item of <code>System.Args()</code> is the path to the interpreter, which varies by machine, so the program prints only the rest: the script path as you typed it, and a slice with the user arguments. A <code>main()</code> with no parameters receives nothing.</p>
+<p>This was run as <code>ymm system_args.ymm p q</code>. The first item of <code>System.Args()</code> is the script path as you typed it (<code>system_args.ymm</code>), followed by the user arguments. A <code>main()</code> with no parameters receives nothing.</p>
 <p>The variadic form <code>main(*args)</code> gets a tuple that starts with the script path, followed by the arguments:</p>
 <pre><code class="language-ymm">define function main(*args): {
    println(args)
@@ -230,7 +230,7 @@ define function main(args): {
 <pre><code class="language-ymm">import System
 
 define function main(): {
-   let c = System.Color("ok", "green")
+   let const c = System.Color("ok", "green")
    println(length(c), c[1], c[2], c[3])
    println(length(System.Color("hi", "red")))
    try: {
@@ -246,7 +246,7 @@ error: invalid color 'chartreuse'
 </code></pre>
 <p>The text and the color code are one string, so <code>length</code> counts the escape bytes too: <code>"ok"</code> becomes 11 bytes: the escape byte (octal <code>\033</code>, which you can also write in a string literal), then <code>[32m</code>, then the text, then <code>ESC[0m</code>. The printed bytes after the invisible escape are <code>[</code>, <code>3</code> and <code>2</code>, the code for green. A <code>reset</code> color emits the reset sequence on its own, followed by the text. An unknown color name is a <code>ValueError</code> that quotes the name and lists the valid ones in a help line. A missing argument, an extra argument and a text that is not a string raise the usual argument errors. When your output is piped into a file, the escape codes end up in the file. Check <code>Platform()</code> or whether you are writing to a terminal before coloring output you intend to save.</p>
 <h3 id="1384-exit-beep-and-readkey"><a class="header" href="#1384-exit-beep-and-readkey">13.8.4 Exit, Beep and ReadKey</a></h3>
-<p><code>System.Exit(code)</code> behaves like the built-in <code>exit</code> (section 13.4.7): the process stops at once with that status. The code must be an integer: <code>System.Exit("x")</code> and <code>System.Exit(1.5)</code> are <code>TypeError</code>s, and two arguments are a <code>TooManyArgumentsError</code>.</p>
+<p><code>System.Exit(code)</code> behaves like the built-in <code>exit</code> (section 13.4.7): the process stops at once with that status. The code must be an integer from 0 to 255 (<code>System.Exit(300)</code> is a <code>ValueError</code>, unlike the built-in <code>exit</code>, which keeps the low eight bits): <code>System.Exit("x")</code> and <code>System.Exit(1.5)</code> are <code>TypeError</code>s, and two arguments are a <code>TooManyArgumentsError</code>.</p>
 <pre><code class="language-ymm">import Exit from System
 
 define function main(): {

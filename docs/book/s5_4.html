@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -185,13 +185,13 @@
 }
 
 define function main(): {
-   let bag = Bag()
+   let const bag = Bag()
    let items = $bag.items
    items[0].append(7)
    println(bag.items)
    println(items)
 
-   let rows = [[1], [2]]
+   let const rows = [[1], [2]]
    let copies = [$rows[0], $rows[1]]
    copies[0].append(5)
    println(rows, copies)
@@ -224,7 +224,7 @@ define function main(): {
 define function main(): {
    let a = Node(1)
    let b = Node(2)
-   let nodes = [a, b]
+   let const nodes = [a, b]
 
    let copy = $nodes
    copy[0].v = -1
@@ -253,7 +253,7 @@ define function main(): {
 
 define function main(): {
    let o = Node(1)
-   let twin = [o, o]
+   let const twin = [o, o]
    let copy = $twin
 
    copy[0].v = 42
@@ -267,8 +267,8 @@ define function main(): {
 <p>A tuple holds its elements, and the elements may be containers. A plain copy of a tuple makes a new tuple around the same elements. A deep copy copies the elements too:</p>
 <pre><code class="language-ymm">define function main(): {
    let a = [1]
-   let t = (a, 2)
-   let copy = $t
+   let const t = (a, 2)
+   let const copy = $t
 
    a.append(2)
    println(t)
@@ -355,6 +355,29 @@ define function main(): {
 [[1, 2], 0]
 </code></pre>
 <p>Compare with <code>param_shallow</code> in 5.3.4: here the inner list is not shared, so the caller’s <code>data</code> never changes. Section 5.8 covers parameters in full.</p>
+<h3 id="548-a-deep-copy-of-a-const-collection"><a class="header" href="#548-a-deep-copy-of-a-const-collection">5.4.8 A deep copy of a const collection</a></h3>
+<p>A deep copy is independent of its source, and that includes the <code>const</code>. <code>let a := $b</code> of a const list (or dict) holding lists, strings or objects gives a fully mutable copy: the list itself and everything inside it can be changed, and <code>b</code> is untouched:</p>
+<pre><code class="language-ymm">define function main(): {
+   let const b = [[1, 2], "str"]
+   let a := $b
+   a.append(3)
+   a[0].append(9)
+   a[1] += "!"
+   println(a, b)
+
+   let const words = ["x", "y"]
+   let plain: list[str] = $words
+   let frozen: list[const str] = $words
+   println(isConst(plain[0]), isConst(frozen[0]), isConst(frozen))
+   frozen.append("z")
+   println(frozen, words)
+}
+</code></pre>
+<pre><code class="language-text">[[1, 2, 9], "str!", 3] [[1, 2], "str"]
+false true false
+["x", "y", "z"] ["x", "y"]
+</code></pre>
+<p>The type is inferred in <code>let a := $b</code>, so the copy is simply mutable. When you write the type, the type decides. <code>list[str]</code> holds plain strings, and <code>list[const str]</code> is a mutable list whose strings are <code>const</code>; <code>const</code> in front of an element type works the same way for dict values (<code>dict[str, const list[int]]</code>). Only the elements that are in the copy when it is bound are marked, so <code>frozen.append("z")</code> adds a plain string.</p>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
 <p>Exercise 5-10. A dict <code>d</code> maps names to lists of scores. Write a function that takes <code>d</code>, appends a score to one name’s list, and returns the changed dict, without changing the caller’s <code>d</code>. Do it twice: once with <code>$</code> at the call site, once with <code>$</code> in the parameter.</p>
 <p>Exercise 5-11. Make a list of three <code>Node</code> objects and deep-copy it. Print <code>copy[0].v</code> before and after you change <code>nodes[0].v</code>. What does this tell you about <code>$</code> and objects? Then put the same object into the list twice before copying, and find out whether the copy holds one object or two.</p>

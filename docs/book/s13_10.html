@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -174,29 +174,29 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h2 id="1310-filestream"><a class="header" href="#1310-filestream">13.10 FileStream</a></h2>
-<p><code>Os</code> can list and move files. <code>FileStream</code> reads and writes their contents. It has two functions, <code>Open</code> and <code>SafeOpen</code>, and both return a <strong>file handle</strong>, a value of type <code>file</code> with its own methods.</p>
+<p><code>Os</code> can list and move files. <code>FileStream</code> reads and writes their contents. It has two functions, <code>open</code> and <code>safe_open</code>, and both return a <strong>file handle</strong>, a value of type <code>file</code> with its own methods. (Older programs used the names <code>Open</code>, <code>SafeOpen</code>, <code>IsOpen</code>, <code>Write</code>, <code>Clear</code>, <code>Read</code>, <code>ReadLines</code> and <code>Close</code>. Those names were removed: using one is an <code>AttributeError</code> whose help line names the new name, and <code>ymm fix</code> renames them.)</p>
 <div class="table-wrapper">
 <table>
 <thead>
 <tr><th>Function</th><th>Arguments</th><th>Result</th></tr>
 </thead>
 <tbody>
-<tr><td><code>Open(path)</code></td><td>a string path</td><td>a file handle; <code>FileNotFoundError</code> if the file cannot be opened</td></tr>
-<tr><td><code>SafeOpen(path, fallback)</code></td><td>a path and an optional fallback value</td><td>a file handle, or <code>fallback</code> (default <code>None</code>)</td></tr>
+<tr><td><code>open(path, *flags)</code></td><td>a string path or a <code>Path</code>, and optional flags (13.10.4)</td><td>a file handle; <code>FileNotFoundError</code> if the file cannot be opened</td></tr>
+<tr><td><code>safe_open(path, fallback, *flags)</code></td><td>a path, an optional fallback value, then optional flags</td><td>a file handle, or <code>fallback</code> (default <code>None</code>)</td></tr>
 </tbody>
 </table>
 </div>
-<p>There is one rule that catches newcomers: <strong>the file must already exist</strong>. <code>Open</code> does not create files. Create an empty one first with <code>Os.Make(dir, name)</code> (section 13.9) and then open it.</p>
+<p>There is one rule that catches newcomers: <strong>without flags the file must already exist</strong>. <code>open</code> does not create files unless you pass <code>Direction.CREATE</code> (13.10.4). Create an empty one first with <code>Os.Make(dir, name)</code> (section 13.9) and then open it.</p>
 <h3 id="13101-opening-and-failing"><a class="header" href="#13101-opening-and-failing">13.10.1 Opening and failing</a></h3>
-<p><code>SafeOpen</code> is the non-throwing variant, handy for optional files:</p>
+<p><code>safe_open</code> is the non-throwing variant, handy for optional files:</p>
 <pre><code class="language-ymm">import FileStream
 
 define function main(): {
-   let f = FileStream.SafeOpen("/tmp/definitely_missing.txt")
+   let const f = FileStream.safe_open("/tmp/definitely_missing.txt")
    println(f)
-   println(FileStream.SafeOpen("/tmp/definitely_missing.txt", false))
+   println(FileStream.safe_open("/tmp/definitely_missing.txt", false))
    try: {
-      FileStream.Open("/tmp/definitely_missing.txt")
+      FileStream.open("/tmp/definitely_missing.txt")
    } catch FileNotFoundError as e do: {
       println(e.message)
    }
@@ -206,7 +206,7 @@ define function main(): {
 false
 Cannot find or open file: /tmp/definitely_missing.txt
 </code></pre>
-<p><code>SafeOpen</code> returned <code>None</code> for the missing file, <code>false</code> when given <code>false</code> as the fallback, and <code>Open</code> raised <code>FileNotFoundError</code>. The fallback can be any value, so you can pass a sentinel your code understands. A directory is not a file you can open: <code>Open("/tmp")</code> is a <code>FileNotFoundError</code> too. Both functions check their arguments like the rest of the standard library: the path must be a string (a number is a <code>TypeError</code>), and a missing path is a <code>MissingArgumentError</code>.</p>
+<p><code>safe_open</code> returned <code>None</code> for the missing file, <code>false</code> when given <code>false</code> as the fallback, and <code>open</code> raised <code>FileNotFoundError</code>. The fallback can be any value, so you can pass a sentinel your code understands. A directory is not a file you can open: <code>open("/tmp")</code> is a <code>FileNotFoundError</code> too. Both functions check their arguments like the rest of the standard library: the path must be a string (a number is a <code>TypeError</code>), and a missing path is a <code>MissingArgumentError</code>. With flags the fallback comes first and the flags after it: <code>FileStream.safe_open(path, "none", Direction.READ)</code>.</p>
 <h3 id="13102-the-file-handle-methods"><a class="header" href="#13102-the-file-handle-methods">13.10.2 The file handle methods</a></h3>
 <div class="table-wrapper">
 <table>
@@ -214,14 +214,15 @@ Cannot find or open file: /tmp/definitely_missing.txt
 <tr><th>Method</th><th>Arguments</th><th>Result</th></tr>
 </thead>
 <tbody>
-<tr><td><code>Write(value)</code></td><td>any value</td><td>appends the text form of <code>value</code> at the end; no newline is added</td></tr>
-<tr><td><code>Write(value, true)</code></td><td>any value and <code>true</code></td><td><strong>replaces</strong> the whole content with the text form of <code>value</code></td></tr>
-<tr><td><code>Read()</code></td><td>none</td><td>the whole file as one string</td></tr>
-<tr><td><code>ReadLines()</code></td><td>none</td><td>a list of lines without their newline</td></tr>
-<tr><td><code>ReadLines(true)</code></td><td><code>true</code></td><td>the lines with their newline kept</td></tr>
-<tr><td><code>Clear()</code></td><td>none</td><td>empties the file</td></tr>
-<tr><td><code>Close()</code></td><td>none</td><td>flushes and closes the handle</td></tr>
-<tr><td><code>IsOpen()</code></td><td>none</td><td>boolean</td></tr>
+<tr><td><code>write(value)</code></td><td>any value</td><td>writes the text form of <code>value</code> at the current position (the start of the file after <code>open</code>, the end with <code>Direction.APPEND</code>); no newline is added</td></tr>
+<tr><td><code>write(value, true)</code></td><td>any value and <code>true</code></td><td><strong>replaces</strong> the whole content with the text form of <code>value</code></td></tr>
+<tr><td><code>read()</code></td><td>none</td><td>the rest of the file, from the current position, as one string</td></tr>
+<tr><td><code>read_lines()</code></td><td>none</td><td>a list of the remaining lines without their newline</td></tr>
+<tr><td><code>read_lines(true)</code></td><td><code>true</code></td><td>the remaining lines with their newline kept</td></tr>
+<tr><td><code>rewind()</code></td><td>none</td><td>moves the position back to 0, so the next read starts at the top (<code>seek(0)</code> does the same)</td></tr>
+<tr><td><code>clear()</code></td><td>none</td><td>empties the file</td></tr>
+<tr><td><code>close()</code></td><td>none</td><td>flushes and closes the handle</td></tr>
+<tr><td><code>is_open()</code></td><td>none</td><td>boolean</td></tr>
 </tbody>
 </table>
 </div>
@@ -231,20 +232,24 @@ import Os
 define function main(): {
    Os.MkDir("/tmp/ymm_ch13")
    Os.Make("/tmp/ymm_ch13", "notes.txt")
-   let f = FileStream.Open("/tmp/ymm_ch13/notes.txt")
-   println(f.IsOpen(), typeof(f))
-   f.Write("first\n")
-   f.Write("second\n")
-   f.Write(42)
-   println(f.Read())
-   println(f.ReadLines())
-   println(f.ReadLines(true))
-   f.Write("fresh", true)
-   println(f.Read())
-   f.Clear()
-   println(length(f.Read()))
-   f.Close()
-   println(f.IsOpen())
+   let f = FileStream.open("/tmp/ymm_ch13/notes.txt")
+   println(f.is_open(), typeof(f))
+   f.write("first\n")
+   f.write("second\n")
+   f.write(42)
+   f.rewind()
+   println(f.read())
+   f.rewind()
+   println(f.read_lines())
+   f.rewind()
+   println(f.read_lines(true))
+   f.write("fresh", true)
+   f.rewind()
+   println(f.read())
+   f.clear()
+   println(length(f.read()))
+   f.close()
+   println(f.is_open())
    println(Os.FileSize("/tmp/ymm_ch13/notes.txt"))
    Os.RmDir("/tmp/ymm_ch13", true)
 }
@@ -264,30 +269,34 @@ false
 </code></pre>
 <p>Walk through the output.</p>
 <ol>
-<li><code>Write</code> adds text at the end and never adds a newline. That is why the program writes <code>"first\n"</code> itself. <code>Write(42)</code> writes the characters <code>42</code>, because any value is converted to text.</li>
-<li><code>Read()</code> returns everything, and you can call it again; it always starts at the beginning. The file ends with <code>42</code> and no newline.</li>
-<li><code>ReadLines()</code> splits into a list of three strings. With <code>true</code>, each line keeps its <code>\n</code>, which the printed list shows as a line break inside the element. The last line, <code>"42"</code>, has none because the file has none after it.</li>
-<li><code>Write("fresh", true)</code> replaced the <strong>whole content</strong>: the file held three lines and now holds only <code>fresh</code>. The second argument means “replace what is there”. Without it, <code>Write</code> appends.</li>
-<li><code>Clear()</code> leaves a file of zero bytes, and <code>FileSize</code> confirms it after <code>Close()</code>.</li>
-<li>After <code>Close()</code>, <code>IsOpen()</code> is <code>false</code>.</li>
+<li><code>write</code> puts the text at the current position of the handle. A new handle starts at the beginning, and the position moves past each write, so the three writes follow each other. <code>write</code> never adds a newline, which is why the program writes <code>"first\n"</code> itself. <code>write(42)</code> writes the characters <code>42</code>, because any value is converted to text.</li>
+<li><code>read()</code> returns everything from the current position to the end of the file and leaves the position at the end. After the writes the position is at the end, so the program calls <code>rewind()</code> (back to position 0) before each read; without it <code>read()</code> would return an empty string. The file ends with <code>42</code> and no newline.</li>
+<li><code>read_lines()</code> reads the same way and splits into a list of three strings. With <code>true</code>, each line keeps its <code>\n</code>, which the printed list shows as a line break inside the element. The last line, <code>"42"</code>, has none because the file has none after it.</li>
+<li><code>write("fresh", true)</code> replaced the <strong>whole content</strong>: the file held three lines and now holds only <code>fresh</code>. The second argument means “replace what is there”. Without it, <code>write</code> continues at the current position.</li>
+<li><code>clear()</code> leaves a file of zero bytes, and <code>FileSize</code> confirms it after <code>close()</code>.</li>
+<li>After <code>close()</code>, <code>is_open()</code> is <code>false</code>.</li>
 </ol>
-<p>Replacing and appending can be mixed on one handle, in any order. This short program shows the difference between <code>Write(x)</code> and <code>Write(x, true)</code> step by step:</p>
+<p>Replacing and appending can be mixed on one handle, in any order. This short program shows the difference between <code>write(x)</code> and <code>write(x, true)</code> step by step:</p>
 <pre><code class="language-ymm">import FileStream
 import Os
 
 define function main(): {
    Os.MkDir("/tmp/ymm_ch13f")
    Os.Make("/tmp/ymm_ch13f", "t.txt")
-   let f = FileStream.Open("/tmp/ymm_ch13f/t.txt")
-   f.Write("abcdef")
-   f.Write("zz", true)
-   println(f.Read(), length(f.Read()))
-   f.Write("tail")
-   println(f.Read())
-   f.Write(["a", 1])
-   f.Write(None)
-   println(f.Read())
-   f.Close()
+   let f = FileStream.open("/tmp/ymm_ch13f/t.txt")
+   f.write("abcdef")
+   f.write("zz", true)
+   f.rewind()
+   let const s = f.read()
+   println(s, length(s))
+   f.write("tail")
+   f.rewind()
+   println(f.read())
+   f.write(["a", 1])
+   f.write(None)
+   f.rewind()
+   println(f.read())
+   f.close()
    Os.RmDir("/tmp/ymm_ch13f", true)
 }
 </code></pre>
@@ -295,21 +304,22 @@ define function main(): {
 zztail
 zztail["a", 1]None
 </code></pre>
-<p>The file held <code>abcdef</code>; <code>Write("zz", true)</code> left exactly <code>zz</code>, two bytes, not <code>zzcdef</code>. The next plain <code>Write</code> appended <code>tail</code>. Any value can be written: a list is written as its printed text (<code>["a", 1]</code>) and <code>None</code> as the text <code>None</code>.</p>
-<p>Using a closed handle raises a <code>FileClosedError</code> that you can catch. It applies to every method except <code>IsOpen</code> and <code>Close</code>. A second <code>Close()</code> is allowed and does nothing:</p>
+<p>The file held <code>abcdef</code>; <code>write("zz", true)</code> left exactly <code>zz</code>, two bytes, not <code>zzcdef</code>. The next plain <code>write</code> appended <code>tail</code>. Any value can be written: a list is written as its printed text (<code>["a", 1]</code>) and <code>None</code> as the text <code>None</code>.</p>
+<h3 id="13103-closed-handles-arguments-and-the-position"><a class="header" href="#13103-closed-handles-arguments-and-the-position">13.10.3 Closed handles, arguments and the position</a></h3>
+<p>Using a closed handle raises a <code>FileClosedError</code> that you can catch. It applies to every method except <code>is_open</code> and <code>close</code>. A second <code>close()</code> is allowed and does nothing:</p>
 <pre><code class="language-ymm">import FileStream
 import Os
 
 define function main(): {
    Os.MkDir("/tmp/ymm_ch13b")
    Os.Make("/tmp/ymm_ch13b", "a.txt")
-   let f = FileStream.Open("/tmp/ymm_ch13b/a.txt")
-   f.Write("x")
-   f.Close()
-   println(f.IsOpen())
-   try: { f.Write("y") } catch FileClosedError as e do: { println(e.message, e.code) }
-   try: { println(f.Read()) } catch Error as e do: { println(e.message) }
-   f.Close()
+   let f = FileStream.open("/tmp/ymm_ch13b/a.txt")
+   f.write("x")
+   f.close()
+   println(f.is_open())
+   try: { f.write("y") } catch FileClosedError as e do: { println(e.message, e.code) }
+   try: { println(f.read()) } catch Error as e do: { println(e.message) }
+   f.close()
    println("closed twice, no error")
    Os.RmDir("/tmp/ymm_ch13b", true)
 }
@@ -319,40 +329,171 @@ Cannot perform operation on closed file -3300400
 Cannot perform operation on closed file
 closed twice, no error
 </code></pre>
-<p>The method calls check their arguments too: the replace flag of <code>Write</code> and the flag of <code>ReadLines</code> must be bools, and a string there is an error. <code>Write()</code> with nothing to write, <code>Read(1)</code> and <code>ReadLines(1, 2)</code> raise an <code>ArgumentError</code>, and an unknown method name raises an <code>AttributeError</code>.</p>
-<p>Two more behaviours worth knowing. Opening a file does not lock it, and <code>Write</code> appends to what the file already contains, so opening an existing file and writing adds to the end:</p>
+<p>The method calls check their arguments too: the replace flag of <code>write</code> and the flag of <code>read_lines</code> must be bools, and a string there is an error. <code>write()</code> with nothing to write, <code>read(1)</code> and <code>read_lines(1, 2)</code> raise an <code>ArgumentError</code>, and an unknown method name raises an <code>AttributeError</code>.</p>
+<p>Two more behaviours worth knowing. Opening a file does not lock it. And a new handle starts at position 0, so <code>write</code> on an existing file overwrites from the start; <code>read()</code> and <code>read_lines()</code> read from the current position to the end and leave the position at the end of the file, so a <code>write</code> after them adds to the end, and a second <code>read()</code> returns an empty string until you call <code>rewind()</code>. To add to a file without reading it first, open it with <code>Direction.APPEND</code> (section 13.10.4):</p>
 <pre><code class="language-ymm">import FileStream
 import Os
 
 define function main(): {
    Os.MkDir("/tmp/ymm_ch13e")
    Os.Make("/tmp/ymm_ch13e", "t.txt")
-   let f = FileStream.Open("/tmp/ymm_ch13e/t.txt")
-   f.Write("one\ntwo\n")
-   f.Close()
-   let g = FileStream.Open("/tmp/ymm_ch13e/t.txt")
-   println(g.Read())
-   println(g.ReadLines())
-   g.Write("three\n")
-   println(g.ReadLines())
-   g.Close()
+   let f = FileStream.open("/tmp/ymm_ch13e/t.txt")
+   f.write("one\ntwo\n")
+   f.close()
+   let g = FileStream.open("/tmp/ymm_ch13e/t.txt")
+   g.write("ONE")
+   g.rewind()
+   println(g.read_lines())
+   g.write("three\n")
+   g.rewind()
+   println(g.read_lines())
+   g.close()
+   let h = FileStream.open("/tmp/ymm_ch13e/t.txt", FileStream.Direction.APPEND)
+   h.write("four\n")
+   h.rewind()
+   println(h.read_lines())
+   h.close()
    println(Os.ListNames("/tmp/ymm_ch13e/t.txt"))
    Os.RmDir("/tmp/ymm_ch13e", true)
 }
 </code></pre>
-<pre><code class="language-text">one
-two
-
-["one", "two"]
-["one", "two", "three"]
-["one", "two", "three"]
+<pre><code class="language-text">["ONE", "two"]
+["ONE", "two", "three"]
+["ONE", "two", "three", "four"]
+["ONE", "two", "three", "four"]
 </code></pre>
-<p>The last line shows that <code>Os.ListNames</code> on a file gives the same lines as <code>ReadLines</code>.</p>
-<p>Always call <code>Close()</code> when you finish writing, and only once: the handle flushes pending output when it closes, and closing it again is an error. A file handle is also not a context manager (no <code>with</code>), so you must pair open and close yourself; wrap the work in <code>try</code>/<code>finally</code> when failure is possible (Chapter 11).</p>
+<p><code>g.write("ONE")</code> replaced the first three characters of the file, because the position was 0. <code>rewind()</code> and <code>read_lines()</code> read the whole file and moved the position to the end, so <code>write("three\n")</code> added a line. <code>h</code>, opened with <code>Direction.APPEND</code>, wrote <code>four</code> at the end without a read. The last line shows that <code>Os.ListNames</code> on a file gives the same lines as <code>read_lines</code>.</p>
+<p><code>close()</code> is optional: a handle flushes and closes by itself when the last variable that holds it goes away (the end of the function that opened it, or the variable set to <code>None</code>). Call it when the file must be closed at a known point. Closing twice does nothing. A file handle is not a context manager (no <code>with</code>); wrap the work in <code>try</code>/<code>finally</code> when failure is possible (Chapter 11).</p>
+<h3 id="13104-flags-path-and-permission"><a class="header" href="#13104-flags-path-and-permission">13.10.4 Flags, Path and Permission</a></h3>
+<p><code>open</code> takes flags after the path. They are members of <code>FileStream.Mode</code> (<code>TEXT</code>, <code>BINARY</code>), <code>FileStream.Direction</code> (<code>READ</code>, <code>WRITE</code>, <code>READ_WRITE</code>, <code>APPEND</code>, <code>CREATE</code>, <code>TRUNCATE</code>, <code>EXCLUSIVE</code>) and <code>FileStream.PathOption</code> (<code>FOLLOW_SYMLINKS</code>, <code>NO_FOLLOW</code>, <code>CREATE_PARENTS</code>). Pass each as its own argument. <code>Direction.CREATE</code> makes a missing file, <code>Direction.TRUNCATE</code> empties it on opening, <code>Direction.APPEND</code> makes every write go to the end, and <code>Direction.READ</code> alone refuses writes with a <code>PermissionError</code>. Contradicting flags (<code>Mode.TEXT</code> with <code>Mode.BINARY</code>) are a <code>ValueError</code>, even from <code>safe_open</code>.</p>
+<p><code>FileStream.Path(part...)</code> makes a <code>Path</code> object, and <code>/</code> joins paths; <code>open</code>, <code>safe_open</code> and the other path methods take a <code>Path</code> where they take a string.</p>
+<p><code>write(x)</code> and <code>write_bytes(x)</code> write at the current position of the handle, as file writes do in other languages, and they overwrite what is there. A handle starts at position 0 and the position moves with every write, read and <code>seek(offset)</code>. Every read (<code>read</code>, <code>read_lines</code>, <code>read_line</code>, <code>read_bytes</code>, <code>read_raw</code> and <code>for line in f</code>) starts at the current position too, so after a write call <code>rewind()</code> (or <code>seek(0)</code>) to read the file from the top; a handle that is only read from after <code>open</code> needs nothing. A handle opened with <code>Direction.APPEND</code> starts at the end and always writes at the end, wherever <code>seek</code> has moved the read position. A program that opens an existing file and writes without seeking now overwrites the start of the file; add <code>Direction.APPEND</code> to make it add to the end.</p>
+<p><code>f.permissions()</code> and <code>path.permissions()</code> return a <code>Permission</code> object, not a number. It prints in the <code>ls</code> form, has <code>to_octal()</code> and <code>to_int()</code>, the methods <code>owner_can_read()</code> through <code>others_can_exec()</code>, <code>has</code>, <code>add</code> and <code>remove</code> (these two return a new <code>Permission</code>), and the constants <code>Permission.OWNER_READ</code>, <code>GROUP_WRITE</code>, <code>OTHERS_EXEC</code>, <code>ALL</code> and the rest. <code>Permission(0o644)</code> builds one from an octal number from <code>0</code> to <code>0o7777</code>; anything else is a <code>ValueError</code>. The three bits above <code>0o777</code> are the constants <code>Permission.SETUID</code> (<code>0o4000</code>), <code>SETGID</code> (<code>0o2000</code>) and <code>STICKY</code> (<code>0o1000</code>). <code>to_string</code> and <code>println</code> show them as <code>ls -l</code> does: <code>s</code> or <code>S</code> in the owner and group execute places, <code>t</code> or <code>T</code> in the others place (lower case when the execute bit is also set, upper case when it is not), and <code>to_octal</code> then gives four digits. <code>set_permissions</code>, <code>add_permissions</code> and <code>remove_permissions</code> accept a <code>Permission</code>, an octal number or several constants; there is no <code>|</code> operator on permissions, so you combine constants by passing several arguments (or with <code>add</code>). <code>owner_id()</code> and <code>group_id()</code> on a handle or a <code>Path</code> return the numeric user and group id as plain ints (<code>-1</code> on Windows), and <code>set_owner(uid)</code> or <code>set_owner(uid, gid)</code> changes them; only the superuser may give a file to another user, and <code>set_owner</code> raises an <code>IOError</code> on Windows.</p>
+<pre><code class="language-ymm">import FileStream
+import Os
+
+define function main(): {
+   let const D = FileStream.Direction
+   let const dir = "/tmp/ymm_ch13g"
+   Os.MkDir(dir)
+   let const path = FileStream.Path(dir) / "log.txt"
+   let f = FileStream.open(path, D.CREATE, D.TRUNCATE)
+   f.write("hello world")
+   f.write("!")
+   f.rewind()
+   println(f.read())
+   f.seek(0)
+   f.write("J")
+   f.seek(6)
+   f.write("W")
+   f.rewind()
+   println(f.read())
+   f.close()
+   println(FileStream.safe_open(dir + "/missing.txt", "no file", D.READ))
+   println(FileStream.safe_open(dir + "/log.txt", "no file", D.READ).is_open())
+   let const p = path.permissions()
+   println(p, p.to_octal(), p.to_int())
+   path.set_permissions(0o600)
+   println(path.permissions(), path.permissions() === 0o600)
+   path.add_permissions(FileStream.Permission.GROUP_READ)
+   println(path.permissions(), path.permissions().group_can_read())
+   let const special = FileStream.Permission(0o4755)
+   println(special, special.to_octal(), FileStream.Permission.STICKY, FileStream.Permission.SETGID.add(FileStream.Permission.OWNER_ALL, FileStream.Permission.GROUP_READ))
+   path.set_permissions(0o2640)
+   println(path.permissions(), path.permissions().has(FileStream.Permission.SETGID))
+   println(path.owner_id() &gt;= 0, path.group_id() &gt;= 0)
+   try: { FileStream.Permission(0o10000) } catch ValueError as e do: { println(e.message) }
+   Os.RmDir(dir, true)
+}
+</code></pre>
+<pre><code class="language-text">hello world!
+Jello World!
+no file
+true
+rw-r--r-- 0o644 420
+rw------- true
+rw-r----- true
+rwsr-xr-x 0o4755 --------T rwxr-S---
+rw-r-S--- true
+true true
+Permission() needs permission bits between 0 and 0o7777, got 4096
+</code></pre>
+<p>The third line of output depends on the <code>umask</code> of the shell, so a different machine may print <code>rw-r--r--</code> as something else. The first two writes followed each other because the position moved on after each one; after <code>seek(0)</code> the next write replaced the <code>h</code> and after <code>seek(6)</code> the <code>w</code>.</p>
+<p>In a strict file (Chapter 4, section 4.5) the three types of this library can be written as annotations: <code>file</code>, <code>Path</code> and <code>Permission</code>, alone or inside <code>list[...]</code>, in parameters, results, variables and fields:</p>
+<pre><code class="language-ymm">#mode=strict
+import FileStream
+
+define function mode_of(p: Path) -&gt; Permission: {
+   return p.permissions()
+}
+
+define function open_log(p: Path) -&gt; file: {
+   return FileStream.open(p, FileStream.Direction.CREATE, FileStream.Direction.APPEND)
+}
+
+define function main() -&gt; None: {
+   let const p: Path = FileStream.Path("/tmp") / "ymm_ch13_types.txt"
+   let const logs: list[file] = [open_log(p), open_log(p)]
+   logs[0].write("a")
+   logs[1].write("b")
+   println(p.size(), mode_of(p).owner_can_write(), p.owner_id() &gt;= 0)
+   p.remove()
+}
+</code></pre>
+<pre><code class="language-text">2 true true
+</code></pre>
+<p>Passing the wrong kind of value is a type error like any other: <code>name_of("a.txt")</code> for a parameter <code>p: Path</code> stops with <code>S0017 type-mismatch: cannot call 'name_of': argument 1 ('p') is str but the parameter is Path</code>. A class of your own named <code>Path</code> or <code>Permission</code> takes the name in your program. The names are the single words <code>Path</code> and <code>Permission</code>; a dotted <code>FileStream.Path</code> is not a type name.</p>
+<h3 id="13105-binary-data-bytes"><a class="header" href="#13105-binary-data-bytes">13.10.5 Binary data: <code>bytes</code></a></h3>
+<p><code>read_bytes</code> returns a <code>bytes</code> value: a mutable array that holds one byte per element, like Python’s <code>bytearray</code>. A <code>list</code> of small numbers costs 32 bytes for every element, because every y– value is 32 bytes wide; a <code>bytes</code> costs one, so ten million bytes take about ten megabytes. <code>write_bytes</code> takes a <code>bytes</code>, a list of ints from 0 to 255, or a string.</p>
+<p><code>bytes()</code> makes an empty one, <code>bytes(n)</code> makes <code>n</code> zero bytes, <code>bytes(list)</code> converts each element (an int from 0 to 255, or a fixed-width integer that fits) and <code>bytes(text)</code> gives the UTF-8 bytes of a string. There is no literal form. An element reads as a <code>uint8</code> (an unsigned 8-bit number, also spelled <code>byte</code>; <code>typeof</code> says <code>"uint8"</code>), a store takes an int that fits and raises <code>OverflowError</code> or <code>TypeError</code> otherwise, and the usual list operations work: <code>b[i]</code>, slices (also as the target of an assignment), <code>length</code>, <code>for</code>, <code>is in</code>, <code>+</code>, <code>*</code>, <code>===</code>, <code>&lt;</code>, <code>list(b)</code>, and the methods <code>append</code>, <code>extend</code>, <code>insert</code>, <code>remove</code>, <code>pop</code>, <code>clear</code>, <code>find</code>, <code>index</code>, <code>count</code>, <code>reverse</code> and <code>sort</code>. <code>hex()</code> gives the text <code>"0102ff"</code>, and <code>to_str()</code> decodes UTF-8 (a <code>ValueError</code> names the first bad byte). A binding copies a <code>bytes</code> and <code>$</code> and <code>@</code> behave as they do for lists. It prints as <code>bytes([1, 2, 255])</code> and <code>typeof</code> gives <code>"bytes"</code>.</p>
+<pre><code class="language-ymm">import FileStream
+import Os
+
+define function main(): {
+   let const path = "ymm_ch13_bytes.bin"
+   let const D = FileStream.Direction
+   let f = FileStream.open(path, D.CREATE, D.TRUNCATE, D.READ_WRITE, FileStream.Mode.BINARY)
+   let data = bytes([0, 1, 2, 250, 251, 255])
+   println(f.write_bytes(data), f.write_bytes("hi"))
+   f.rewind()
+   let back = f.read_bytes()
+   println(back, typeof(back), length(back))
+   println(back[3], typeof(back[3]), back[-2:], back.hex(), back[6:].to_str())
+   back[0] = 9
+   back.append(7)
+   println(back, back === data, list(back[:3]))
+   try: { back[0] = 256 } catch OverflowError as e do: { println(e.message) }
+   try: { back.append("x") } catch TypeError as e do: { println(e.message) }
+   f.close()
+   Os.Remove(path)
+}
+</code></pre>
+<pre><code class="language-text">6 2
+bytes([0, 1, 2, 250, 251, 255, 104, 105]) bytes 8
+250 uint8 bytes([104, 105]) 000102fafbff6869 hi
+bytes([9, 1, 2, 250, 251, 255, 104, 105, 7]) false [9, 1, 2]
+uint8(256) does not fit uint8 (0 to 255)
+a bytes element must be an int from 0 to 255, got string()
+</code></pre>
+<p><code>f.write_bytes(data)</code> wrote six bytes and <code>write_bytes("hi")</code> two more. <code>read_bytes()</code> without an argument reads the rest of the file, and <code>back[6:].to_str()</code> turned the last two bytes back into text. In a strict file (Chapter 4, section 4.5) <code>bytes</code> is a type (<code>let data: bytes = ...</code>), its elements are <code>uint8</code>, and a native build (<code>ymm -t</code>) holds the value without changing it, and refuses, with the reason, a program that stores into a <code>bytes</code>, loops over one with <code>for</code> or calls a method that changes one.</p>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
-<p>Exercise 13-32. Write a program that creates a file, writes the numbers 1 to 10 one per line, reads them back with <code>ReadLines</code>, converts them with <code>int</code>, and prints their sum.</p>
-<p>Exercise 13-33. Write <code>read_or_default(path, text)</code> that returns the file’s contents, or <code>text</code> when the file does not exist, using <code>SafeOpen</code>.</p>
-<p>Exercise 13-34. What happens if you call <code>Write("zz", true)</code> on a file that holds <code>abcdef</code>? Predict the content, then check with <code>Read()</code>. Then write a function <code>append_line(path, text)</code> that adds a line to the end of a file and closes the handle even when <code>Write</code> fails.</p>
+<p>A <code>bytes</code> constant can be written in the source as <code>b"..."</code> (or <code>b'...'</code>). The text holds ASCII characters and escapes: <code>\xNN</code> for any byte from 0 to 255, and the usual <code>\n \t \r \a \b \f \v \0 \\ \" \'</code>. A raw non-ASCII character, an unknown escape or a missing closing quote is a compile error. <code>b""</code> is an empty <code>bytes</code>. The literal is a constant of the compiled <code>.ymc</code> and <code>.yb</code> files, and every evaluation gives a fresh object, so changing the result does not change the literal. The letter <code>b</code> stays an ordinary name when no quote follows it directly. The macro <code>&lt;&lt;engrave&gt;&gt; "file" as "name"</code> (section 3.15.6) declares a <code>let const</code> <code>bytes</code> holding a whole file in the same way.</p>
+<pre><code class="language-ymm">define function main(): {
+   let const magic = b"\x89PNG\r\n"
+   println(magic, length(magic), magic[0])
+   println(b"", b"say \"hi\"\x00")
+   let const b = 5
+   println(b + 1)
+}
+</code></pre>
+<pre><code class="language-text">bytes([137, 80, 78, 71, 13, 10]) 6 137
+bytes([]) bytes([115, 97, 121, 32, 34, 104, 105, 34, 0])
+6
+</code></pre>
+<p>Exercise 13-32. Write a program that creates a file, writes the numbers 1 to 10 one per line, reads them back with <code>read_lines</code>, converts them with <code>int</code>, and prints their sum.</p>
+<p>Exercise 13-33. Write <code>read_or_default(path, text)</code> that returns the file’s contents, or <code>text</code> when the file does not exist, using <code>safe_open</code>.</p>
+<p>Exercise 13-34. What happens if you call <code>write("zz", true)</code> on a file that holds <code>abcdef</code>? Predict the content, then <code>rewind()</code> and check with <code>read()</code>. Then write a function <code>append_line(path, text)</code> that adds a line to the end of a file and closes the handle even when <code>write</code> fails.</p>
+<p>Exercise 13-34a. Open a file with <code>Direction.CREATE</code> and <code>Direction.TRUNCATE</code>, write <code>abcdef</code>, <code>seek(2)</code>, write <code>ZZ</code>, <code>rewind()</code> and read the file back. Then repeat it with <code>Direction.APPEND</code> and compare.</p>
 
                     </main>
 

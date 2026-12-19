@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -235,7 +235,7 @@ Program crashed: error code -3030000, process exit status 1
 </code></pre>
 <pre><code class="language-text">[None, 4, 5, "text"]
 a list variable cannot become a tuple
-{"b" : "any value", "a" : 1}
+{"a" : 1, "b" : "any value"}
 </code></pre>
 <p>Every assignment to <code>items</code> here is a list or a modification of the list, so the lock is satisfied; the tuple <code>(1, 2)</code> is a different type, and the <code>TypeError</code> message names both types. Appending a string to the list is not an assignment to the variable at all. The list itself is unrestricted. If you want a list that only accepts integers, you want a typed collection, which is section 4.5.4.</p>
 <p>Because the lock is on the whole type, <code>let names := {"a": 1}</code> can take any value into any key.</p>

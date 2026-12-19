@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -181,7 +181,7 @@
 <tr><th>Function</th><th>Arguments</th><th>Returns</th></tr>
 </thead>
 <tbody>
-<tr><td><code>Make(dir, name)</code></td><td>two strings</td><td>None; creates an empty file</td></tr>
+<tr><td><code>Make(dir, name)</code></td><td>two strings</td><td>None; creates an empty file (an existing file is emptied)</td></tr>
 <tr><td><code>Exists(dir, name)</code></td><td>two strings</td><td>boolean</td></tr>
 <tr><td><code>IsFile(path)</code></td><td>a path</td><td>boolean</td></tr>
 <tr><td><code>IsDir(path)</code></td><td>a path</td><td>boolean</td></tr>
@@ -269,12 +269,12 @@ string
 <pre><code class="language-ymm">import Os
 
 define function main(): {
-   let code = Os.Console("echo from the shell")
+   let const code = Os.Console("echo from the shell")
    println("code:", code)
-   let out = Os.Exec("echo captured")
+   let const out = Os.Exec("echo captured")
    println(out === "captured\n", length(out))
    println(Os.Exec("printf 'a\\nb\\n'").split("\n"))
-   let rc = Os.Direct("echo to-a-file", "/tmp/ymm_direct.txt")
+   let const rc = Os.Direct("echo to-a-file", "/tmp/ymm_direct.txt")
    println(rc, Os.ListNames("/tmp/ymm_direct.txt"))
    Os.Remove("/tmp/ymm_direct.txt")
    println(Os.Console("exit 3"))

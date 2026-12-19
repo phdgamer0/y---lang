@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -222,7 +222,7 @@ Cannot put string() into list()[int()]
    let xs: list()[int()] = [1, 2]
    try: { xs = [1, "z"] } catch TypeError as e do: { println(e.message) }
    try: {
-      let bad: list()[str()] = [x for x in 1...3]
+      let const bad: list()[str()] = [x for x in 1...3]
       println(bad)
    } catch TypeError as e do: { println(e.message) }
    println(xs)
@@ -242,10 +242,10 @@ Type mismatch for 'bad': expected list()[string()], got list()[int()]
    println(length(scores))
    let seen: set[int] = {1, 2}
    try: { seen.add("q") } catch TypeError as e do: { println(e.message) }
-   let pair_t: tuple[int, str] = (1, "a")
+   let const pair_t: tuple[int, str] = (1, "a")
    println(pair_t)
    try: {
-      let wrong: tuple[int, str] = ("a", 1)
+      let const wrong: tuple[int, str] = ("a", 1)
       println(wrong)
    } catch TypeError as e do: { println(e.message) }
 }
@@ -287,11 +287,11 @@ Cannot put list()[string()] into dict()[string(), list()[int()]] as a value
 </code></pre>
 <h3 id="6125-typed-parameters-and-return-types"><a class="header" href="#6125-typed-parameters-and-return-types">6.12.5 Typed parameters and return types</a></h3>
 <p>Collection types work in function signatures, where they act as a contract that is checked on the call and on the return.</p>
-<pre><code class="language-ymm">define function total(xs: list[int]) -&gt; int: {
+<pre><code class="language-ymm">define function total(const xs: list[int]) -&gt; int: {
    return xs.sum()
 }
 
-define function halves(n: int) -&gt; list[int]: {
+define function halves(const n: int) -&gt; list[int]: {
    return [i * 1.5 for i in 0...n]
 }
 
@@ -327,7 +327,7 @@ define function main(): {
    let ps: list[Point] = [Point(1), Point3(2)]
    println(length(ps))
    try: { ps.append(5) } catch TypeError as e do: { println(e.message) }
-   let p: Point = Point3(1)
+   let const p: Point = Point3(1)
    println(p.x)
    let nums = [1, 2]
    grow(nums)
@@ -360,7 +360,7 @@ Type mismatch for 'xs': expected list()[int()], got list()[string()]
    let fl: list[float] = [1.5, 2.5]
    fl.append(3)
    println(fl, typeof(fl[2]))
-   let single: float = 1
+   let const single: float = 1
    println(single, typeof(single))
 }
 </code></pre>

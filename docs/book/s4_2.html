@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -185,7 +185,7 @@
 define function hello(): { return 1 }
 define function main(): {
    let nothing
-   let lam = define lambda function(x): { return x }
+   let const lam = define lambda function(x): { return x }
    println(typeof(nothing), typeof(None))
    println(typeof(1), typeof(2 ** 80), typeof(1.5), typeof(true), typeof("s"))
    println(typeof([1]), typeof((1, 2)), typeof({1, 2}), typeof({1: 2}), typeof(1...5))
@@ -230,8 +230,8 @@ instance
 <h3 id="421-integers"><a class="header" href="#421-integers">4.2.1 Integers</a></h3>
 <p>An integer is a whole number, positive, negative or zero. You write one as plain digits (Chapter 3 also shows hexadecimal and binary forms). The usual arithmetic works:</p>
 <pre><code class="language-ymm">define function main(): {
-   let a = 17
-   let b = 5
+   let const a = 17
+   let const b = 5
    println(a + b, a - b, a * b)
    println(a / b, a // b, a % b)
    println(-a // b, -a % b)
@@ -267,10 +267,10 @@ integer
 <h4 id="integers-never-overflow"><a class="header" href="#integers-never-overflow">Integers never overflow</a></h4>
 <p>In C, C++ and Rust an <code>int</code> has a fixed size and wraps around or panics when a result is too large. In y– an integer that does not fit in 64 bits becomes a BigInt, an integer with as many digits as it needs. You do not do anything to ask for this when a variable is declared with plain <code>let</code>, and <code>typeof</code> reports <code>integer</code> for both forms. (A variable locked with <code>:=</code> or declared <code>int()</code> is the exception. It never grows, and an overflow is a <code>TypeError</code>; sections 4.4.2 and 4.5.2 explain.)</p>
 <pre><code class="language-ymm">define function main(): {
-   let edge = 9223372036854775807
+   let const edge = 9223372036854775807
    println(edge, typeof(edge))
    println(edge + 1, typeof(edge + 1))
-   let a = 3037000500
+   let const a = 3037000500
    println(a * a)
    let b = 1
    for let i = 0 if i &lt; 70 then i++ do: {
@@ -293,9 +293,9 @@ integer
 <p>Line two shows the exact boundary: the largest 64-bit signed integer is <code>9223372036854775807</code>, and adding 1 to it gives <code>9223372036854775808</code> instead of wrapping to a negative number. Line three is a product that overflows 64 bits. The loop doubles a number 70 times and gets exactly <code>2 ** 70</code>. The factorial of 25 is far beyond 64 bits and is exact.</p>
 <p>When a BigInt result shrinks back into the 64-bit range, it becomes an ordinary integer again, so there is never a “small BigInt” to confuse you. Comparisons and arithmetic between the two forms work the same way, and <code>//</code> and <code>%</code> floor for BigInts as they do for small integers:</p>
 <pre><code class="language-ymm">define function main(): {
-   let n = 2 ** 70
+   let const n = 2 ** 70
    println(n)
-   let small = n - 2 ** 70 + 5
+   let const small = n - 2 ** 70 + 5
    println(small, typeof(small))
    println(n // 1024, n % 1000, -n)
    println(n == 2 ** 70, n &gt; 2 ** 69, n &lt; 5)
@@ -310,12 +310,12 @@ true
 </code></pre>
 <p>A BigInt also mixes with floats. Adding a float, dividing with <code>/</code>, comparing with a float and <code>float(big)</code> all work. The result of mixed arithmetic is a float, with the usual limit of about 16 significant digits, while <code>//</code> between two BigInts stays exact:</p>
 <pre><code class="language-ymm">define function main(): {
-   let big = 2 ** 80
+   let const big = 2 ** 80
    println(big + 0.5)
    println(big / 3)
    println(big / big, typeof(big / big))
    println(big // big, typeof(big // big))
-   println(big &gt; 1e20, big &lt; 1e30, big == 2.0 ** 80)
+   println(big &gt; 1e20, big &lt; 1e30, big &gt;= 2.0 ** 80)
    println(float(big))
    println(big * big)
 }
@@ -334,14 +334,14 @@ true true true
 <h3 id="422-floats"><a class="header" href="#422-floats">4.2.2 Floats</a></h3>
 <p>A float is a double-precision floating-point number (the C <code>double</code>). A literal has a decimal point: <code>3.14</code>. The suffix <code>f</code> also makes a float (<code>1.5f</code>).</p>
 <pre><code class="language-ymm">define function main(): {
-   let pi = 3.14159265358979
+   let const pi = 3.14159265358979
    println(pi, typeof(pi))
    println(1.0, 2.50, 100.0 / 8)
    println(1 / 3, 2 / 3, 10 / 4)
    println(123456789.5, 0.000123, 1000000.0)
    println(1 + 2.0, typeof(1 + 2.0), 3 * 1.5)
    println(7.5 // 2, 7.5 % 2)
-   let f = 1.5f
+   let const f = 1.5f
    println(f, typeof(f))
 }
 </code></pre>
@@ -353,12 +353,12 @@ true true true
 3 1.5
 1.5 float
 </code></pre>
-<p>There is one float format everywhere: <code>println</code>, <code>string()</code>, f-strings and joining with <code>+</code> all use it. It is the shortest text that reads back as exactly the same number (the shortest round-trip form). <code>1 / 3</code> prints as <code>0.3333333333333333</code> and <code>3.14159265358979</code> prints as itself, with all its digits. A float whose value is a whole number keeps a <code>.0</code>, so <code>1.0</code>, <code>100.0</code> and <code>1000000.0</code> are floats and <code>1</code>, <code>100</code> and <code>1000000</code> are integers. You can tell the two apart in the output without calling <code>typeof</code>. Very large and very small numbers switch to exponent notation (<code>1e+16</code>, <code>1e-07</code>). The value in the variable is never rounded, only the display. If you need to control how many digits are shown, format the number yourself (Chapter 3 shows f-strings with specs such as <code>{x:.2f}</code>).</p>
+<p>There is one float format everywhere: <code>println</code>, <code>string()</code>, f-strings and joining with <code>+</code> all use it. It is the shortest text that reads back as exactly the same number (the shortest round-trip form). <code>1 / 3</code> prints as <code>0.3333333333333333</code> and <code>3.14159265358979</code> prints as itself, with all its digits. A float whose value is a whole number keeps a <code>.0</code>, so <code>1.0</code>, <code>100.0</code> and <code>1000000.0</code> are floats and <code>1</code>, <code>100</code> and <code>1000000</code> are integers. You can tell the two apart in the output without calling <code>typeof</code>. Very large and very small numbers switch to exponent notation (<code>1e+16</code>, <code>1e-07</code>). The value in the variable is never rounded, only the display. A float has two zeros, <code>0.0</code> and <code>-0.0</code>; the negation of <code>0.0</code> is <code>-0.0</code> (Chapter 3, section 3.10.1). If you need to control how many digits are shown, format the number yourself (Chapter 3 shows f-strings with specs such as <code>{x:.2f}</code>).</p>
 <p>Mixing an integer and a float in arithmetic gives a float. <code>1 + 2.0</code> is the float <code>3.0</code>. The operators <code>//</code> and <code>%</code> work on floats too: <code>7.5 % 2</code> is <code>1.5</code>, and <code>7.5 // 2</code> is <code>3</code>, which is an integer.</p>
 <h4 id="comparing-floats"><a class="header" href="#comparing-floats">Comparing floats</a></h4>
 <p>Binary floating point cannot store <code>0.1</code> exactly. So <code>0.1 + 0.2</code> is slightly more than <code>0.3</code>:</p>
 <pre><code class="language-ymm">define function main(): {
-   let x = 0.1 + 0.2
+   let const x = 0.1 + 0.2
    println(x)
    println(x === 0.3)
    println(x - 0.3 &lt; 0.000001 and 0.3 - x &lt; 0.000001)
@@ -385,7 +385,7 @@ false true
 <h4 id="division-by-zero"><a class="header" href="#division-by-zero">Division by zero</a></h4>
 <p>Dividing by zero is an error for integers and for floats. There is no infinity or not-a-number result from dividing:</p>
 <pre><code class="language-ymm">define function main(): {
-   let zero = 0
+   let const zero = 0
    try: { println(1.0 / zero) } catch DivisionByZeroError as e do: { println(e.message) }
    try: { println(5 % zero) } catch DivisionByZeroError as e do: { println(e.message) }
    try: { println(5 // zero) } catch DivisionByZeroError as e do: { println(e.message) }
@@ -406,23 +406,23 @@ Program crashed: error code -3400100, process exit status 1
 </code></pre>
 <p>Remainder and integer division by zero are errors too, with their own messages. All three are <code>DivisionByZeroError</code>, and you can catch them (Chapter 11). The divisor in this program is the variable <code>zero</code>, not the literal <code>0</code>. When the divisor is a literal zero, the linter sees the error before the program runs and says so:</p>
 <pre><code class="language-ymm">define function main(): {
-   let rate = 10 / 0
+   let const rate = 10 / 0
    println(rate)
 }
 </code></pre>
 <pre><code class="language-text">warning[W0030 division-by-zero]: division by zero
- --&gt; lint_div0.ymm:2:18
+ --&gt; lint_div0.ymm:2:24
   |
-2 |    let rate = 10 / 0
-  |                  ^
+2 |    let const rate = 10 / 0
+  |                        ^
   = help: this raises DivisionByZeroError every time it runs
 
 warning: lint_div0.ymm (1 warning)
 error[E0050 DivisionByZeroError]: Division by zero
- --&gt; lint_div0.ymm:2:18  in main()
+ --&gt; lint_div0.ymm:2:24  in main()
   |
-2 |    let rate = 10 / 0
-  |                  ^
+2 |    let const rate = 10 / 0
+  |                        ^
   = note: DivisionByZeroError (code -3400100): a number was divided by zero
 
 Program crashed: error code -3400100, process exit status 1
@@ -471,8 +471,8 @@ error: could not compile float_lit400.ymm (1 error)
 <h3 id="423-booleans"><a class="header" href="#423-booleans">4.2.3 Booleans</a></h3>
 <p>A boolean is <code>true</code> or <code>false</code>. Comparisons such as <code>&lt;</code> and <code>===</code> produce booleans, and the logical operators <code>and</code>, <code>or</code> and <code>not</code> work on them.</p>
 <pre><code class="language-ymm">define function main(): {
-   let yes = true
-   let no = false
+   let const yes = true
+   let const no = false
    println(yes, no, typeof(yes))
    println(3 &gt; 2, 3 === 4, "a" &lt; "b")
    println(yes and no, yes or no, not yes)
@@ -489,7 +489,7 @@ false true false
    println(true * 3, true + true, typeof(true + true))
    println(true / 2, true ** 3, -true)
    println(true * 1.5, typeof(true * 1.5))
-   let t = true
+   let const t = true
    println(t === 1, t === true)
 }
 </code></pre>
@@ -499,7 +499,7 @@ false true false
 false true
 </code></pre>
 <p><code>true + true</code> is the integer <code>2</code>. The strict comparison <code>t === 1</code> is <code>false</code>, because a boolean is not an integer (Chapter 3), while <code>t === true</code> is <code>true</code>. (The loose <code>t == 1</code> would be <code>true</code>, since <code>==</code> only compares truthiness; the linter warns about it with <code>truthiness-comparison</code>, and this book writes <code>===</code> whenever it means equality.)</p>
-<p>When a diagnostic knows the correction, it prints a <code>= suggestion:</code> line and the corrected source line, marked with <code>~</code> in the gutter. The command <code>ymm fix</code> applies such corrections to the file; with <code>--dry-run</code> it only shows them. Take a file <code>fix_demo.ymm</code> whose <code>main</code> contains <code>let count = 3</code> and <code>println(count == 4)</code>:</p>
+<p>When a diagnostic knows the correction, it prints a <code>= suggestion:</code> line and the corrected source line, marked with <code>~</code> in the gutter. The command <code>ymm fix</code> applies such corrections to the file; with <code>--dry-run</code> it only shows them. Take a file <code>fix_demo.ymm</code> whose <code>main</code> contains <code>let const count = 3</code> and <code>println(count == 4)</code>:</p>
 <pre><code class="language-bash">ymm fix --dry-run fix_demo.ymm
 </code></pre>
 <pre><code class="language-text">fix_demo.ymm:3: truthiness-comparison: compare the values with `===`
@@ -511,7 +511,7 @@ fix_demo.ymm: 1 fix available (dry run: the file is unchanged)
 <pre><code class="language-ymm">define function main(): {
    let scores = [40, 75, 90, 55, 100]
    let passed = 0
-   for s in scores do: {
+   for const s in scores do: {
       passed += int(s &gt;= 60)
    }
    println(passed, "of", length(scores), "passed")
@@ -542,8 +542,8 @@ fix_demo.ymm: 1 fix available (dry run: the file is unchanged)
    println(bool(""), bool(" "), bool("false"))
    println(bool([]), bool([0]), bool(tuple()), bool({}), bool(set()))
    println(bool(None), bool(true), bool(false))
-   let e = ""
-   let zero_list = [0]
+   let const e = ""
+   let const zero_list = [0]
    if e: { println("empty string is true") } else: { println("empty string is false") }
    if zero_list: { println("[0] is true") }
    let z
@@ -562,11 +562,11 @@ NoType is false
 <h3 id="424-strings"><a class="header" href="#424-strings">4.2.4 Strings</a></h3>
 <p>A string is a sequence of characters, written in double or single quotes. There is no separate character type: <code>name[0]</code> is a string of length one.</p>
 <pre><code class="language-ymm">define function main(): {
-   let a = "double quotes"
-   let b = 'single quotes'
-   let c = "it's fine"
+   let const a = "double quotes"
+   let const b = 'single quotes'
+   let const c = "it's fine"
    println(a, b, c)
-   let name = "y--"
+   let const name = "y--"
    println("Hello, " + name + "!")
    println(name * 3)
    println(length(name), length(""), name[0], name[2], name[-1])
@@ -593,7 +593,7 @@ y-- has 3 characters
 </ul>
 <p>Joining a string and a number works, because <code>+</code> turns the number into text:</p>
 <pre><code class="language-ymm">define function main(): {
-   let n = 5
+   let const n = 5
    println("n = " + string(n))
    println(f"n = {n}")
    println("n =", n)
@@ -606,19 +606,19 @@ n = 5
 <p>The three lines are equivalent ways to put a number in a message. Note that <code>println</code> itself joins its arguments with a space. For more on strings (every method, slicing, escapes) see Chapter 3 and Chapter 6.</p>
 <h3 id="425-none"><a class="header" href="#425-none">4.2.5 None</a></h3>
 <p><code>None</code> is a value that means “there is no value here”. It is the result of a function that finds nothing, an optional field that was not given, or a variable you deliberately emptied. <code>None</code> has its own type, and <code>typeof(None)</code> is <code>"None"</code>.</p>
-<pre><code class="language-ymm">define function find(xs, target): {
+<pre><code class="language-ymm">define function find(xs, const target): {
    for x in xs do: {
       if x === target: { return x }
    }
    return None
 }
 define function main(): {
-   let r = find([1, 2, 3], 5)
+   let const r = find([1, 2, 3], 5)
    println(r, typeof(r))
    println(r is None, r is not None, r === None)
-   let hit = find([1, 2, 3], 2)
+   let const hit = find([1, 2, 3], 2)
    if hit is not None: { println("found", hit) }
-   let nothing = None
+   let const nothing = None
    let unset
    println(typeof(nothing), typeof(unset))
    println(nothing, unset)

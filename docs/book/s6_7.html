@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -209,11 +209,11 @@
 [1, 2, 3, 4, 5] [1, 2, 3, 4] [0, 2, 4, 6, 8, 10] [10, 7, 4, 1]
 [0.0, 0.25, 0.5, 0.75, 1.0] [0, 1, 2, 3]
 </code></pre>
-<p>The step is written after a second <code>..</code>, and a negative step counts down. Ranges can have float bounds and float steps. A range whose direction does not match its step is empty: <code>5...1</code> with the default step of +1 has no values. The compiler warns about such a literal (lint <code>negative-step-range</code>, code W0042) and suggests <code>range(5, 0, -1)</code> for the countdown (it holds 5 to 1); the warnings in the output below are that lint.</p>
+<p>The step is written after a second <code>..</code>, and a negative step counts down. Ranges can have float bounds and float steps; the value number <code>k</code> is always computed as <code>start + step * k</code>, never as a running sum, so <code>list(range(1, 2, 0.1))</code>, a <code>for</code> loop over the same range and <code>sum</code> see the same numbers. A range whose direction does not match its step is empty: <code>5...1</code> with the default step of +1 has no values. The compiler warns about such a literal (lint <code>negative-step-range</code>, code W0042) and suggests <code>range(5, 0, -1)</code> for the countdown (it holds 5 to 1); the warnings in the output below are that lint.</p>
 <pre><code class="language-ymm">define function main(): {
    println(list(5...1), length(5...1))
    println(list(5...1..-1))
-   let n = 5
+   let const n = 5
    println(list(0...n - 1), list(0..n))
 }
 </code></pre>
@@ -263,9 +263,9 @@ true
 <h3 id="672-reading-a-range"><a class="header" href="#672-reading-a-range">6.7.2 Reading a range</a></h3>
 <p><code>length(r)</code> gives the number of values. <code>r[i]</code> computes the <code>i</code>-th value, and a negative index counts from the end, as for a list. The index is checked against the length: one past either end throws an <code>IndexError</code>. A slice of a range is a <em>list</em> of the selected values (section 6.9), and so is a range used as an index into a list or another range: <code>[10, 20, 30, 40][1...2]</code> is <code>[20, 30]</code>. Anything other than an int, a slice or a range as the index is a <code>TypeError</code>; a float such as <code>1.0</code> counts too.</p>
 <pre><code class="language-ymm">define function main(): {
-   let big = 0...1000000000
+   let const big = 0...1000000000
    println(length(big), big[999999999], 999999 is in big)
-   let r = 2...6
+   let const r = 2...6
    println(length(r), r[0], r[4])
    println(r[-1], r[-5])
    try: { println(r[5]) } catch IndexError as e do: { println(e.message) }
@@ -342,10 +342,10 @@ Method 'map' requires a container (List, Set, Tuple, Vector, Dict, or String)
 <h3 id="674-membership-and-iteration"><a class="header" href="#674-membership-and-iteration">6.7.4 Membership and iteration</a></h3>
 <p><code>x is in (a...b)</code> takes the step into account (and, as the parentheses show, a range after <code>is in</code> must be written in parentheses): <code>4 is in (0...10..2)</code> is true and <code>5 is in (0...10..2)</code> is false. Looping over a range is the usual way to count in y–, and it never builds the whole list in memory.</p>
 <pre><code class="language-ymm">define function main(): {
-   for i in 1..4 do: { println(i) }
-   for i in 3...1..-1 do: { println(i) }
+   for const i in 1..4 do: { println(i) }
+   for const i in 3...1..-1 do: { println(i) }
    let total = 0
-   for i in 1...100 do: { total += i }
+   for const i in 1...100 do: { total += i }
    println(total)
 }
 </code></pre>
@@ -360,18 +360,18 @@ Method 'map' requires a container (List, Set, Tuple, Vector, Dict, or String)
 <h3 id="common-mistakes"><a class="header" href="#common-mistakes">Common mistakes</a></h3>
 <p><strong>Forgetting that <code>..</code> excludes the end.</strong></p>
 <pre><code class="language-ymm">define function main(): {
-   let l = [10, 20, 30]
-   for i in 0...length(l) do: { println(l[i]) }
+   let const l = [10, 20, 30]
+   for const i in 0...length(l) do: { println(l[i]) }
 }
 </code></pre>
 <pre><code class="language-text">10
 20
 30
 error[E0031 IndexError]: List index out of range
- --&gt; g09_mistake_exclusive.ymm:3:42  in main()
+ --&gt; g09_mistake_exclusive.ymm:3:48  in main()
   |
-3 |    for i in 0...length(l) do: { println(l[i]) }
-  |                                          ^
+3 |    for const i in 0...length(l) do: { println(l[i]) }
+  |                                                ^
   = note: IndexError (code -3080000): an index is out of range
 
 Program crashed: error code -3080000, process exit status 1

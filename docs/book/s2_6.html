@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -189,8 +189,8 @@
 <p>Integers are 64 bits wide, and the language protects you from silent overflow in one of two ways, depending on the variable. An ordinary variable simply grows: when an arithmetic result does not fit, the value becomes a BigInt, an object holding a number of any size. A type-locked integer cannot grow, because growing would change its type, and a locked variable never changes type: the overflow is a <code>TypeError</code>. The next program shows the ordinary case (the full story, including <code>BigInt</code> itself and the locks, is in Chapter 4):</p>
 <pre><code class="language-ymm">define function main(): {
    let a = 1
-   let b := 2
-   let c: int() = 3
+   let const b := 2
+   let const c: int() = 3
    println(a + b + c)
    a = "text"
    println(a)
@@ -292,9 +292,9 @@ define function main(): {
 <p>A class may define a method named <code>__destruct__</code> (Chapter 10 lists the other magic methods). The VM calls it once, when an instance of the class is about to go away. It is the place to release something the object owns, such as a file or a connection, and it is how a y– program gets deterministic cleanup. The VM runs it in four situations:</p>
 <ol>
 <li><strong>The last reference goes away.</strong> A counted object is freed at once, and its destructor runs at that moment. A local that goes out of scope, a variable that is overwritten and a container that is cleared all drop references.</li>
-<li><strong><code>delete x</code></strong> destroys the object immediately, even when other variables still hold it. Those other references read as <code>NoType</code> afterwards.</li>
+<li><strong><code>delete x</code></strong> destroys the object immediately, even when other variables still hold it. Those other plain names read as <code>NoType</code> afterwards, and every reference to it is dead (<code>ReferenceError</code>).</li>
 <li><strong>The collector finds a cycle.</strong> A destructor in a cycle runs when the collector reclaims it, so the moment is not fixed.</li>
-<li><strong>The program ends.</strong> Objects still alive when <code>main</code> returns, or when an uncaught error ends the program, are destroyed, oldest first, before the runner prints its closing line.</li>
+<li><strong>The program ends.</strong> Objects still alive when <code>main</code> returns, or when an uncaught error ends the program, are destroyed, newest first, before the runner prints its closing line.</li>
 </ol>
 <p>The first, second and fourth cases show up in one program:</p>
 <pre><code class="language-ymm">define class Node: {
@@ -311,7 +311,7 @@ define function main(): {
 }
 
 define function scope(): {
-   let n = Node("local")
+   let const n = Node("local")
    println("in scope", n.name)
 }
 
@@ -326,7 +326,7 @@ define function main(): {
    println("made", b.name)
    delete b
    println("after delete")
-   let keep = Node("kept")
+   let const keep = Node("kept")
    println("end of main", keep.name)
 }
 </code></pre>
@@ -357,7 +357,7 @@ destroying kept
 
 define function main(): {
    let first = Res("first")
-   let second = Res("second")
+   let const second = Res("second")
    let alias = first
    println("start", first.name, second.name)
    first = None
@@ -463,7 +463,7 @@ main goes on
 </code></pre>
 <p>A destructor runs at most once for an object, even when the destructor stores <code>self</code> somewhere and so brings the object back to life. Chapter 10, Magic Methods, Enums and Reflection, treats <code>__destruct__</code> as a magic method; the point here is when the machine calls it.</p>
 <h3 id="264-references-and-the-stack"><a class="header" href="#264-references-and-the-stack">2.6.4 References and the stack</a></h3>
-<p>A reference (<code>@x</code>) points at a variable slot, not at an object. If the variable lives on the stack (a local), the reference is only meaningful while the function is running. The VM tracks that: each reference to a local remembers a “generation”, and a reference whose local has gone reads as <code>NoType</code> afterwards. Chapter 5 shows this in detail. The design choice here is worth knowing: returning a reference to a local is rejected at the point of the <code>return</code>, instead of producing a dangling pointer that crashes later.</p>
+<p>A reference (<code>@x</code>) points at a variable slot, not at an object. If the variable lives on the stack (a local), the reference is only meaningful while the function is running. The VM tracks that: each reference to a local remembers a “generation”, and a reference whose local has gone is dead: using it raises a <code>ReferenceError</code>. Chapter 5 shows this in detail. The design choice here is worth knowing: returning a reference to a local is rejected at the point of the <code>return</code>, instead of producing a dangling pointer that crashes later.</p>
 <pre><code class="language-ymm">define function make(): {
    let local = 5
    return @local

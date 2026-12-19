@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -183,7 +183,7 @@
 <li><strong>Use the positions.</strong> The <code>@line:col</code> suffix says which source text each instruction came from. A run of instructions with the same position is one expression or statement.</li>
 </ol>
 <h3 id="1571-a-function-with-an-if-elif-and-else"><a class="header" href="#1571-a-function-with-an-if-elif-and-else">15.7.1 A function with an <code>if</code>, <code>elif</code> and <code>else</code></a></h3>
-<pre><code class="language-ymm">define function sign(n): {
+<pre><code class="language-ymm">define function sign(const n): {
     if n &gt; 0: {
         return "positive"
     } elif n &lt; 0: {
@@ -304,8 +304,28 @@ Successfully compiled to while.yb
 <pre><code class="language-bash">ymm foreach.ymm
 ymm -c -h foreach.ymm
 </code></pre>
-<pre><code class="language-text">ann
+<pre><code class="language-text">warning[W0044 never-changed]: 'n' is never changed
+ --&gt; foreach.ymm:3:9
+  |
+3 |     for n in names do: {
+  |         ^ only read
+  = help: write `for const n in ...`
+  = suggestion: make it const: `for const`
+3 ~     for const n in names do: {
+
+warning: foreach.ymm (1 warning)
+ann
 bob
+warning[W0044 never-changed]: 'n' is never changed
+ --&gt; foreach.ymm:3:9
+  |
+3 |     for n in names do: {
+  |         ^ only read
+  = help: write `for const n in ...`
+  = suggestion: make it const: `for const`
+3 ~     for const n in names do: {
+
+warning: foreach.ymm (1 warning)
 Successfully compiled to foreach.yb
 </code></pre>
 <pre><code class="language-text">0000  CONSTANT 0 @2:18  ; ann
@@ -369,8 +389,46 @@ define function main(): {
 <pre><code class="language-bash">ymm defaults.ymm
 ymm -c -h defaults.ymm
 </code></pre>
-<pre><code class="language-text">Hello Ann
+<pre><code class="language-text">warning[W0044 never-changed]: 'name' is never changed
+ --&gt; defaults.ymm:1:23
+  |
+1 | define function greet(name, greeting = "Hello"): {
+  |                       ^^^^ only read
+  = help: write `const name` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const name`
+1 ~ define function greet(const name, greeting = "Hello"): {
+
+warning[W0044 never-changed]: 'greeting' is never changed
+ --&gt; defaults.ymm:1:29
+  |
+1 | define function greet(name, greeting = "Hello"): {
+  |                             ^^^^^^^^ only read
+  = help: write `const greeting` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const greeting`
+1 ~ define function greet(name, const greeting = "Hello"): {
+
+warning: defaults.ymm (2 warnings)
+Hello Ann
 Hi Bob
+warning[W0044 never-changed]: 'name' is never changed
+ --&gt; defaults.ymm:1:23
+  |
+1 | define function greet(name, greeting = "Hello"): {
+  |                       ^^^^ only read
+  = help: write `const name` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const name`
+1 ~ define function greet(const name, greeting = "Hello"): {
+
+warning[W0044 never-changed]: 'greeting' is never changed
+ --&gt; defaults.ymm:1:29
+  |
+1 | define function greet(name, greeting = "Hello"): {
+  |                             ^^^^^^^^ only read
+  = help: write `const greeting` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const greeting`
+1 ~ define function greet(name, const greeting = "Hello"): {
+
+warning: defaults.ymm (2 warnings)
 Successfully compiled to defaults.yb
 </code></pre>
 <pre><code class="language-text">.function 0

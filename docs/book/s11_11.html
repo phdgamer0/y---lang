@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -188,7 +188,7 @@
 <p>Do not swallow errors. A catch block that does nothing, which the <code>empty-catch</code> lint warns about, leaves the program in an unknown state and removes the evidence. If you decide that ignoring an error is right, say why in a comment and print a line at least.</p>
 <h3 id="11113-cleanup-belongs-in-finally"><a class="header" href="#11113-cleanup-belongs-in-finally">11.11.3 Cleanup belongs in finally</a></h3>
 <p>Anything that must be released, closed or undone when a block is left, however it is left, goes into a <code>finally</code> clause. The clause runs on success, on a handled error, on an unhandled one, and on <code>return</code>, <code>break</code> and <code>continue</code>, so the cleanup is written once:</p>
-<pre><code class="language-ymm">define function process(name, fail): {
+<pre><code class="language-ymm">define function process(const name, const fail): {
    println("open", name)
    try: {
       if fail: { throw IOError, "read failed on " + name }
@@ -223,7 +223,7 @@ main saw: read failed on b.txt
    #private:
    #protected:
 }
-define function parseAge(text): {
+define function parseAge(const text): {
    let n = int(text)
    if n &lt; 0 or n &gt; 150: { throw AgeError("age out of range: " + string(n), 2001) }
    return n

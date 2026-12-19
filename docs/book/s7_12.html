@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -200,7 +200,7 @@ always
 </code></pre>
 <p><strong>self-comparison.</strong> A value compared with itself, which is a typo for something else:</p>
 <pre><code class="language-ymm">define function main(): {
-    let n = 3
+    let const n = 3
     if n === n: println("same")
 }
 </code></pre>
@@ -221,7 +221,7 @@ same
 }
 define function main(): {
     println(f())
-    for i in range(2) do: {
+    for const i in range(2) do: {
         break
         println("after break", i)
     }
@@ -245,7 +245,7 @@ warning: lint_unreachable.ymm (2 warnings)
 1
 </code></pre>
 <p>The lint also sees through an <code>if</code>/<code>else</code> whose every branch leaves the block. Code after it never runs, and the message names the <code>if</code>:</p>
-<pre><code class="language-ymm">define function sign(n): {
+<pre><code class="language-ymm">define function sign(const n): {
     if n &lt; 0: {
         return "neg"
     } else: {
@@ -255,7 +255,7 @@ warning: lint_unreachable.ymm (2 warnings)
 }
 define function main(): {
     println(sign(1))
-    for i in range(3) do: {
+    for const i in range(3) do: {
         if i === 1: {
             continue
         } else: {
@@ -286,7 +286,7 @@ other
 <p><strong>unused-variable.</strong> A variable declared with <code>let</code> inside a loop body and never read is reported. The loop variable of a <code>for ... in</code> loop is not reported, so a loop that only counts passes needs no special name:</p>
 <pre><code class="language-ymm">define function main(): {
     let count = 0
-    for i in range(3) do: {
+    for const i in range(3) do: {
         let scratch = i * 2
         count += 1
     }
@@ -331,7 +331,7 @@ warning: lint_switch_exit.ymm (1 warning)
 <p>The lints below look at the conditions of <code>if</code>, <code>elif</code>, <code>while</code> and the conditional expression, and at the shape of the branches. Each one is a mistake that the language accepts and that runs, usually with the wrong result.</p>
 <p><strong>truthiness-comparison.</strong> <code>==</code> or <code>!=</code> with a literal operand compares truthiness (section 7.1.2). The warning suggests <code>===</code> or <code>!==</code>:</p>
 <pre><code class="language-ymm">define function main(): {
-    let x = 3
+    let const x = 3
     if x == 5: println("five")
     println("done")
 }
@@ -352,8 +352,8 @@ done
 <p>The program runs, and <code>five</code> is printed, because 3 and 5 are both truthy.</p>
 <p><strong>bitwise-on-conditions.</strong> <code>&amp;&amp;</code> and <code>||</code> are the bitwise operators in y–, not the logical ones. A comparison on each side means that the logical <code>&amp;</code> (or <code>and</code>) was meant:</p>
 <pre><code class="language-ymm">define function main(): {
-    let a = 3
-    let b = 1
+    let const a = 3
+    let const b = 1
     if a &gt; 1 &amp;&amp; b &lt; 2: println("both")
 }
 </code></pre>
@@ -371,7 +371,7 @@ both
 </code></pre>
 <p><strong>chained-comparison.</strong> <code>a &lt; b &lt; c</code> is <code>(a &lt; b) &lt; c</code>, which compares a <code>bool</code> with <code>c</code>. The warning suggests <code>a &lt; b &amp; b &lt; c</code>:</p>
 <pre><code class="language-ymm">define function main(): {
-    let n = 5
+    let const n = 5
     if 1 &lt; n &lt; 10: println("inside")
 }
 </code></pre>
@@ -387,7 +387,7 @@ inside
 </code></pre>
 <p><strong>duplicate-condition.</strong> An <code>elif</code> that repeats an earlier condition of the same chain never runs:</p>
 <pre><code class="language-ymm">define function main(): {
-    let n = 5
+    let const n = 5
     if n &gt; 3: println("big") elif n &gt; 3: println("also big")
 }
 </code></pre>
@@ -403,16 +403,16 @@ big
 </code></pre>
 <p><strong>identical-branches.</strong> Both results of a conditional expression are the same, so the condition has no effect:</p>
 <pre><code class="language-ymm">define function main(): {
-    let n = 5
-    let label = "big" if n &gt; 3 else "big"
+    let const n = 5
+    let const label = "big" if n &gt; 3 else "big"
     println(label)
 }
 </code></pre>
 <pre><code class="language-text">warning[W0041 identical-branches]: both results of this conditional expression are the same
- --&gt; lint_identical.ymm:3:23
+ --&gt; lint_identical.ymm:3:29
   |
-3 |     let label = "big" if n &gt; 3 else "big"
-  |                       ^^
+3 |     let const label = "big" if n &gt; 3 else "big"
+  |                             ^^
   = help: the condition changes nothing; write the value alone, or fix one of the two results
 
 warning: lint_identical.ymm (1 warning)
@@ -420,7 +420,7 @@ big
 </code></pre>
 <p><strong>empty-block.</strong> An <code>if</code> or a loop with an empty body does nothing:</p>
 <pre><code class="language-ymm">define function main(): {
-    let n = 5
+    let const n = 5
     if n &gt; 3: { }
     while n &gt; 100 do: { }
 }
@@ -460,19 +460,19 @@ warning: lint_infinite.ymm (1 warning)
 </code></pre>
 <p><strong>shadowed-variable.</strong> A <code>let</code> in an inner block that hides a variable of an outer block. The outer variable is untouched, so the last line prints 10:</p>
 <pre><code class="language-ymm">define function main(): {
-    let total = 10
+    let const total = 10
     for i in range(3) do: {
-        let total = i
+        let const total = i
         println(total)
     }
     println(total)
 }
 </code></pre>
 <pre><code class="language-text">warning[W0026 shadowed-variable]: 'total' hides the variable of the same name
- --&gt; lint_shadow.ymm:4:13
+ --&gt; lint_shadow.ymm:4:19
   |
-4 |         let total = i
-  |             ^^^^^
+4 |         let const total = i
+  |                   ^^^^^
   = help: the outer 'total' (line 2) is untouched and comes back when this block ends; assign with `total = ...` to change it, or pick another name
 
 warning: lint_shadow.ymm (1 warning)
@@ -482,7 +482,7 @@ warning: lint_shadow.ymm (1 warning)
 10
 </code></pre>
 <p><strong>inconsistent-return.</strong> Some <code>return</code> statements give a value and a bare <code>return</code> does not, so the caller sometimes gets <code>None</code>. Write <code>return None</code> when that is intended:</p>
-<pre><code class="language-ymm">define function sign(n): {
+<pre><code class="language-ymm">define function sign(const n): {
     if n &gt; 0: { return 1 }
     if n &lt; 0: { return -1 }
     return
@@ -521,7 +521,7 @@ ok
 <h3 id="7122-letting-ymm-fix-them-and-explaining-them"><a class="header" href="#7122-letting-ymm-fix-them-and-explaining-them">7.12.2 Letting ymm fix them, and explaining them</a></h3>
 <p>When a warning knows the correction it prints a <code>= suggestion:</code> line. The command <code>ymm fix file.ymm</code> applies every suggestion in the file and rewrites it. Add <code>--dry-run</code> to see the changes without touching the file. This program has two truthiness comparisons:</p>
 <pre><code class="language-ymm">define function main(): {
-    let x = 3
+    let const x = 3
     if x == 5: println("five")
     if x != 4: println("not four")
 }

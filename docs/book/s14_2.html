@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -193,7 +193,7 @@
 <p>A function’s local variables are not looked up by name. When the compiler compiles a function, it gives each parameter and each <code>let</code> a slot number, and the compiled code says <code>GET_LOCAL 3</code>. The slots are consecutive positions on the value stack starting at the frame’s base pointer. That is why locals are fast and globals are slower: a local is an array index, a global is a table lookup by string.</p>
 <p>You saw in section 14.1 that a <code>for</code> loop uses two hidden slots for the iterator before its loop variables. Slots are assigned in the order of declaration.</p>
 <p>A module’s functions run against their own module’s globals. Each imported <code>.ymm</code> file has its own global table, and the VM switches to it when it calls one of the module’s functions and back when the call returns, so an imported function sees the functions and variables of its own module and not those of the program that imported it (Chapter 13).</p>
-<p>The rule from Chapter 2 that a nested function cannot see the locals of the function around it now has a mechanical explanation. A nested function is compiled as its own function with its own frame and its own slots. When it names a variable that is not one of its own locals, the compiler emits <code>GET_VAR</code>, a global lookup, because there is no instruction for “slot 2 of the caller’s frame”. There are no closures because there is nowhere to keep captured variables.</p>
+<p>The rule from Chapter 2 that a nested function cannot see the locals of the function around it now has a mechanical explanation. A nested function is compiled as its own function with its own frame and its own slots. When it names a variable that is not one of its own locals, the compiler emits <code>GET_VAR</code>, a global lookup, because there is no instruction for “slot 2 of the caller’s frame”. There are no implicit closures because there is nowhere to keep captured variables. A capture list (Chapter 8, section 8.12.7) is the compiler’s answer: it adds the captured names as extra local slots after the parameters and makes a copy of the function value that carries the captured values, and every call pushes them after the arguments. A <code>@</code> capture carries a reference to the stack slot of the variable. When the frame ends and the slot is about to be popped, the VM moves the value into a heap cell that every closure holding a reference to that slot shares, so the closure outlives the function.</p>
 <h3 id="1423-calling-a-function"><a class="header" href="#1423-calling-a-function">14.2.3 Calling a function</a></h3>
 <p><code>CALL n</code> pops the callee from the stack and looks at what it is.</p>
 <ul>
@@ -206,13 +206,13 @@
 <p>Method calls on built-in types, like <code>names.append("x")</code>, are <code>INVOKE</code> instructions that go to a table of native methods. They do not go through <code>CALL</code>.</p>
 <h3 id="1424-typed-instructions-and-why-declarations-help"><a class="header" href="#1424-typed-instructions-and-why-declarations-help">14.2.4 Typed instructions and why declarations help</a></h3>
 <p>Look back at the two functions in this program.</p>
-<pre><code class="language-ymm">define function dynamic_sum(n): {
+<pre><code class="language-ymm">define function dynamic_sum(const n): {
     let s = 0
     for let i = 0 if i &lt; n then i++ do: { s += i % 7 }
     return s
 }
 
-define function locked_sum(n: int) -&gt; int: {
+define function locked_sum(const n: int) -&gt; int: {
     let s := 0
     for let i := 0 if i &lt; n then i++ do: { s += i % 7 }
     return s
@@ -318,7 +318,7 @@ locked: Cannot change type of locked variable (an int() stays an int(); no growi
 <ol>
 <li>when the last reference to the instance goes away (counting drops it to zero);</li>
 <li>when the collector frees a cycle that contains it;</li>
-<li>at the end of the program, for every instance that is still alive, oldest first;</li>
+<li>at the end of the program, for every instance that is still alive, newest first (an instance held in a field of another one right after its holder);</li>
 <li>at once, when you write <code>delete x</code> for a variable that holds it.</li>
 </ol>
 <p>The first and the fourth are shown here.</p>
@@ -334,7 +334,7 @@ locked: Cannot change type of locked variable (an int() stays an int(); no growi
 }
 
 define function use(): {
-    let r = Res("temp")
+    let const r = Res("temp")
     println("using", r.name)
 }
 
@@ -342,7 +342,7 @@ define function main(): {
     use()
     println("after use")
     let a = Res("a")
-    let b = a
+    let const b = a
     delete a
     println("after delete, b is", b)
     let _keep = Res("kept")
@@ -362,10 +362,10 @@ after delete, b is NoType
 open kept
 open also
 end of main
-close kept
 close also
+close kept
 </code></pre>
-<p><code>use</code> creates <code>temp</code>, and the instance is closed when <code>use</code> returns, because its only reference was the local <code>r</code>. In <code>main</code>, <code>delete a</code> runs the destructor immediately and then makes every other reference to the object read as <code>NoType</code>: <code>b</code> was a second name for it, and printing <code>b</code> shows <code>NoType</code>. The two instances that are still alive when <code>main</code> ends are closed afterwards, oldest first (<code>kept</code> before <code>also</code>), after the last line of the program has printed. If a destructor throws, the error is not allowed to disturb the program: it is printed as a warning, and execution continues.</p>
+<p><code>use</code> creates <code>temp</code>, and the instance is closed when <code>use</code> returns, because its only reference was the local <code>r</code>. In <code>main</code>, <code>delete a</code> runs the destructor immediately and then makes every other reference to the object read as <code>NoType</code>: <code>b</code> was a second name for it, and printing <code>b</code> shows <code>NoType</code>. The two instances that are still alive when <code>main</code> ends are closed afterwards, in the reverse order of their declaration (<code>also</code> before <code>kept</code>), after the last line of the program has printed. If a destructor throws, the error is not allowed to disturb the program: it is printed as a warning, and execution continues.</p>
 <pre><code class="language-ymm">define class Fragile: {
     #public:
         define function __destruct__(): { throw ValueError, "cannot close" }
@@ -413,7 +413,7 @@ define function main(): {
 <pre><code class="language-text">caught: __destruct__ of Fragile failed: ValueError: cannot close
 still running
 </code></pre>
-<p>The same rule makes destructors safe inside a cycle. In the next program <code>link</code> makes two nodes that point at each other and returns. Counting cannot free them. The program prints nothing between “link returned” and “end of main”, and the nodes are closed when the program ends, oldest first:</p>
+<p>The same rule makes destructors safe inside a cycle. In the next program <code>link</code> makes two nodes that point at each other and returns. Counting cannot free them. The program prints nothing between “link returned” and “end of main”, and the nodes are closed when the program ends, newest first:</p>
 <pre><code class="language-ymm">define class Node: {
     #public:
         define function __construct__(name): {
@@ -445,8 +445,8 @@ define function main(): {
 make b
 link returned
 end of main
-free a
 free b
+free a
 </code></pre>
 <p>A program that makes many cycles does not wait for the end. This one creates 100,000 cyclic pairs, 200,000 instances, each with a destructor that counts. The collector runs while the loop is still going, runs the destructors of the dead pairs, and frees them, so memory stays flat:</p>
 <pre><code class="language-ymm">let freed = 0
@@ -477,11 +477,11 @@ define function main(): {
 </code></pre>
 <p>The destructors that the collector ran are visible in <code>freed</code>. The exact moment of a collection is not part of the language, so a program must not depend on it; the only guarantees are the four moments above. Use <code>delete</code> when cleanup code has to run at a known point, and <code>try</code>/<code>finally</code> (Chapter 11) when cleanup must happen even if an error leaves the block. <code>finally</code> is the better tool for files and locks, because it does not depend on who else still holds the object.</p>
 <h3 id="1427-references-to-locals-and-why-they-die"><a class="header" href="#1427-references-to-locals-and-why-they-die">14.2.7 References to locals and why they die</a></h3>
-<p>Chapter 5 said that a reference to a local variable dies when the local does, and that a dead reference reads as <code>NoType</code>. The VM implements this with a small structure called the stack life table. When you take <code>@x</code> of a local, the VM records, for that stack slot, a generation number, and the reference remembers it. When a function returns, the VM clears the generation numbers of all its slots. A later read through the reference compares the numbers, sees that they differ, and yields <code>NoType</code> instead of reading whatever now lives in that slot. A dead reference stays dead: the generation numbers only go up, so even when a later call puts a different variable in the same slot, the old reference still reads <code>NoType</code>. If no reference to a local was ever taken in the program, the table is never touched and the bookkeeping costs nothing.</p>
+<p>Chapter 5 said that a reference to a local variable dies when the local does, and that a dead reference raises a <code>ReferenceError</code>. The VM implements this with a small structure called the stack life table. When you take <code>@x</code> of a local, the VM records, for that stack slot, a generation number, and the reference remembers it. When a function returns, the VM clears the generation numbers of all its slots. A later read through the reference compares the numbers, sees that they differ, and raises a <code>ReferenceError</code> instead of reading whatever now lives in that slot. A dead reference stays dead: the generation numbers only go up, so even when a later call puts a different variable in the same slot, the old reference still raises a <code>ReferenceError</code>. If no reference to a local was ever taken in the program, the table is never touched and the bookkeeping costs nothing.</p>
 <p>References to heap objects, such as an element of a list, work differently: they keep the owning object alive, so they stay valid as long as the owner exists.</p>
 <h3 id="1428-the-recursion-limit"><a class="header" href="#1428-the-recursion-limit">14.2.8 The recursion limit</a></h3>
-<p>The VM stops a recursion at <strong>20,000 nested calls</strong> and throws a <code>RecursionError</code>. There is a second limit behind it: the value stack of the main program holds 520,000 values, and a call that would find it nearly full throws a <code>RecursionError</code> too, with a different message. The second limit is the one you meet when each call has very many locals, because each local takes a slot. (Code that runs inside a nested VM, such as the body of a dunder method called from a native routine, has only 65,000 values.) A runaway recursion is caught and can be handled like any other error:</p>
-<pre><code class="language-ymm">define function depth(n): {
+<p>The VM stops a recursion at <strong>20,000 nested calls</strong> by default and throws a <code>RecursionError</code>. (<code>ymm --max-depth N</code>, a <code>"max_call_depth"</code> key in <code>ymm.json</code> and the environment variable <code>YMM_MAX_DEPTH</code> change the number; Chapter 8, section 8.10.4, shows how.) There is a second limit behind it: the value stack of the main program holds 26 values for each call that the limit allows, 520,000 values at the default, and a call that would find it nearly full throws a <code>RecursionError</code> too, with a different message. The stack grows when you raise the limit. The second limit is the one you meet when each call has very many locals, because each local takes a slot. (Code that runs inside a nested VM, such as the body of a dunder method called from a native routine, has only 65,000 values.) A runaway recursion is caught and can be handled like any other error:</p>
+<pre><code class="language-ymm">define function depth(const n): {
     return depth(n + 1)
 }
 
@@ -498,7 +498,7 @@ define function main(): {
 <pre><code class="language-text">Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.
 </code></pre>
 <p>A well-behaved deep recursion works up to the limit. This one counts to 5,000 and to 19,990, then fails on 30,000 and catches the error:</p>
-<pre><code class="language-ymm">define function count(n): {
+<pre><code class="language-ymm">define function count(const n): {
     if n === 0: return 0
     return 1 + count(n - 1)
 }
@@ -520,15 +520,15 @@ define function main(): {
 30000 is too deep: -3120000
 </code></pre>
 <p>An uncaught <code>RecursionError</code> prints the usual report, and the trace folds the repeated frames: the line <code>count() at ... (x19997)</code> in such a report means that call was repeated 19,997 times. A function with eight locals still reaches the first limit: this program finds, by binary search, the deepest recursion that works for such a function:</p>
-<pre><code class="language-ymm">define function fat(n): {
-    let a = 1
-    let b = 2
-    let c = 3
-    let d = 4
-    let e = 5
-    let f = 6
-    let g = 7
-    let h = 8
+<pre><code class="language-ymm">define function fat(const n): {
+    let const a = 1
+    let const b = 2
+    let const c = 3
+    let const d = 4
+    let const e = 5
+    let const f = 6
+    let const g = 7
+    let const h = 8
     if n === 0: return a + b + c + d + e + f + g + h
     return fat(n - 1) + a
 }
@@ -554,10 +554,10 @@ define function main(): {
 </code></pre>
 <pre><code class="language-bash">ymm depth3.ymm
 </code></pre>
-<pre><code class="language-text">deepest working call with 8 locals: 19997
+<pre><code class="language-text">deepest working call with 8 locals: 19996
 </code></pre>
-<p>The answer is 19,997, not 20,000: <code>main</code>, <code>find_limit</code> and the first calls take the remaining three frames. The eight locals did not matter, because 20,000 calls of about a dozen slots fit in the 520,000 values. A function with forty locals is another matter:</p>
-<pre><code class="language-ymm">define function fat(n): {
+<p>The answer is 19,996, not 20,000: <code>main</code> and <code>find_limit</code> are on the stack too, and so is the last call, the one with <code>n === 0</code>; the limit check keeps one more frame free. The eight locals did not matter, because 20,000 calls of about a dozen slots fit in the 520,000 values. A function with forty locals is another matter:</p>
+<pre><code class="language-ymm">define function fat(const n): {
     let _v0 = 0
     let _v1 = 1
     let _v2 = 2
@@ -616,7 +616,7 @@ define function main(): {
 <pre><code class="language-text">Value stack exhausted: too many live values (deep recursion with many locals).
 1039
 </code></pre>
-<p>The 1,000-deep call works. The 15,000-deep call needs about 43 slots per level, 645,000 in all, and the value stack gives out first. The second message names the cause, and it is the same error type: <code>catch RecursionError</code> handles both. If you need more depth than the stack allows, rewrite the recursion as a loop. A loop uses no stack per iteration, so a list of a million elements is no problem for <code>for</code>, but a naive recursive walk of it would be.</p>
+<p>The 1,000-deep call works. The 15,000-deep call needs about 43 slots per level, 645,000 in all, and the value stack gives out first. With <code>ymm --max-depth 100000 depth4.ymm</code> the stack is large enough and the first line is <code>15039</code> instead of the error message. The message names the cause, and it is the same error type as the call limit: <code>catch RecursionError</code> handles both. If you need more depth than the stack allows, rewrite the recursion as a loop. A loop uses no stack per iteration, so a list of a million elements is no problem for <code>for</code>, but a naive recursive walk of it would be.</p>
 <p>A second kind of depth limit applies to data. The VM walks containers recursively in <code>print</code>, <code>string()</code>, <code>repr()</code>, the <code>$</code> copy, <code>===</code>, <code>&lt;</code>, <code>sum</code> and <code>flatten</code>, and it stops at <strong>1,000 nested containers</strong> with a <code>RecursionError</code>. Freeing a deep chain needs no recursion, so dropping a long linked list of objects is safe. A list that contains itself is not an error: it prints with <code>&lt;self&gt;</code> where the loop closes.</p>
 <pre><code class="language-ymm">define function main(): {
     let l = []

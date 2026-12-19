@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -190,7 +190,7 @@
 <tr><td><code>-&gt;</code></td><td>Return type, checked and converted. A scalar spec acts as a cast, except that an <code>int()</code> return never takes a BigInt. Collection specs are checked strictly. <code>@</code> and <code>const</code> may precede the type.</td></tr>
 <tr><td>Overloading</td><td>Same name, different parameter types or counts. Best match: exact, then castable, then untyped. Ties are an “Ambiguous call” <code>TypeError</code>. The same parameter list twice is a <code>NameError</code>. A bool fits <code>int()</code> and <code>float()</code>; a BigInt fits only <code>bigint()</code>.</td></tr>
 <tr><td><code>cached</code></td><td>Memoizes by argument values. Use for pure, expensive functions. No way to clear. Errors are not cached.</td></tr>
-<tr><td>Recursion</td><td>Allowed and common. At most 20,000 nested calls (<code>RecursionError</code>). No tail-call optimization.</td></tr>
+<tr><td>Recursion</td><td>Allowed and common. At most 20,000 nested calls by default (<code>ymm --max-depth N</code> changes it), then <code>RecursionError</code>. No tail-call optimization.</td></tr>
 <tr><td>Lambdas</td><td><code>define lambda function(...)</code>. Stored, passed, or called in place: any expression can be called.</td></tr>
 <tr><td>Closures</td><td>None. Functions see their own locals and globals only. Use parameters, data structures or <code>__call__</code> objects.</td></tr>
 <tr><td><code>main</code></td><td><code>main()</code> gets nothing. <code>main(args)</code> gets a list of the words after the script path. <code>main(*args)</code> gets a tuple with the script path first. Return value ignored.</td></tr>

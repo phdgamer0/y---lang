@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -179,11 +179,11 @@
 </code></pre>
 <p>The condition is in the middle, as in Python. You can use the whole expression anywhere a value is allowed: in a <code>let</code>, as a function argument, inside <code>println</code>, or in a <code>return</code>.</p>
 <pre><code class="language-ymm">define function main(): {
-    let n = 5
-    let kind = "big" if n &gt; 3 else "small"
+    let const n = 5
+    let const kind = "big" if n &gt; 3 else "small"
     println(kind)
     println("even" if n % 2 === 0 else "odd")
-    let x = (n * 2 if n &gt; 3 else n) + 1
+    let const x = (n * 2 if n &gt; 3 else n) + 1
     println(x)
     println(1 + 2 if n &gt; 3 else 10)
 }
@@ -197,8 +197,8 @@ odd
 <h3 id="731-chaining"><a class="header" href="#731-chaining">7.3.1 Chaining</a></h3>
 <p>Conditional expressions chain from the right: the <code>else</code> part can be another conditional expression.</p>
 <pre><code class="language-ymm">define function main(): {
-    for n in [-4, 0, 9] do: {
-        let sign = "negative" if n &lt; 0 else "zero" if n === 0 else "positive"
+    for const n in [-4, 0, 9] do: {
+        let const sign = "negative" if n &lt; 0 else "zero" if n === 0 else "positive"
         println(n, sign)
     }
 }
@@ -210,7 +210,7 @@ odd
 <p>Two levels read fine. Three or more are better written as an <code>if</code>/<code>elif</code> chain, where each test has a line of its own.</p>
 <h3 id="732-when-to-use-it"><a class="header" href="#732-when-to-use-it">7.3.2 When to use it</a></h3>
 <p>Use a conditional expression when you are choosing between two values for one name. Use an <code>if</code> statement when the branches do different things. A good test is whether both branches are short and have the same shape.</p>
-<pre><code class="language-ymm">define function plural(count, word): {
+<pre><code class="language-ymm">define function plural(const count, word): {
     return word if count === 1 else word + "s"
 }
 define function limit(x, lo, hi): {

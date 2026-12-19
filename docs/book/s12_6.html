@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -210,7 +210,7 @@ define class ConfigError: inherits AppError: {
    #private:
    #protected:
 }
-define function load(key): {
+define function load(const key): {
    throw ConfigError("missing key " + key, 42)
 }
 define function main(): {
@@ -231,10 +231,10 @@ Program crashed: error code 42, process exit status 1
 <p>The first note says <code>ConfigError (code 42) inherits AppError -&gt; Error</code>: a <code>ConfigError</code> is an <code>AppError</code>, which is an <code>Error</code>. The code <code>42</code> is the one passed to the constructor, and it is also the first number printed in <code>Program crashed: error code 42, process exit status 1</code>. The process exit status of this program is 1 (12.1.2).</p>
 <h3 id="1262-the-call-trace"><a class="header" href="#1262-the-call-trace">12.6.2 The call trace</a></h3>
 <p><code>called from:</code> lists the callers, from the nearest outward. Each entry shows <code>name()</code> and the location of the call that was made. The first line of the report already gives the function where the error happened, and the trace starts one level up. Look at this one again:</p>
-<pre><code class="language-ymm">define function inner(n): {
+<pre><code class="language-ymm">define function inner(const n): {
    return 10 / n
 }
-define function middle(n): {
+define function middle(const n): {
    return inner(n - 1) + 1
 }
 define function outer(): {
@@ -266,7 +266,7 @@ Program crashed: error code -3400100, process exit status 1
       define function __construct__(w): {
          let self.w = w
       }
-      define function ratio(h): {
+      define function ratio(const h): {
          return self.w / h
       }
    #private:
@@ -303,7 +303,7 @@ Program crashed: error code -3400100, process exit status 1
 <p>The report says <code>in ratio()</code>, and <code>main</code> called it at line 15, column 13. The method is shown by its short name, without the class. (The unused-variable warning above it is for <code>f</code>, which is a leftover from the program.)</p>
 <h3 id="1263-deep-and-repeated-recursion"><a class="header" href="#1263-deep-and-repeated-recursion">12.6.3 Deep and repeated recursion</a></h3>
 <p>When a function calls itself, the trace would repeat the same line over and over. <code>ymm</code> folds a run of <em>identical</em> entries (same function, same line) into one line with a count:</p>
-<pre><code class="language-ymm">define function fact(n): {
+<pre><code class="language-ymm">define function fact(const n): {
    if n === 0: { return 1 / n }
    return n * fact(n - 1)
 }
@@ -325,11 +325,11 @@ Program crashed: error code -3400100, process exit status 1
 </code></pre>
 <p>The factorial recursed five levels and then divided by zero. The trace has <code>fact()</code> at line 3, column 15 once, with <code>(x5)</code> after it. Without folding, the trace would have five identical lines.</p>
 <p>The fold only applies to <em>consecutive identical</em> entries. Two functions that call each other alternate, and are not folded:</p>
-<pre><code class="language-ymm">define function even(n): {
+<pre><code class="language-ymm">define function even(const n): {
    if n === 0: { return 1 / n }
    return odd(n - 1)
 }
-define function odd(n): {
+define function odd(const n): {
    return even(n - 1)
 }
 define function main(): {
@@ -353,7 +353,7 @@ Program crashed: error code -3400100, process exit status 1
 </code></pre>
 <p><code>even</code> and <code>odd</code> call each other, so the trace goes <code>odd</code>, <code>even</code>, <code>odd</code>, <code>even</code>, <code>main</code>, one line each. If this recursion were a thousand levels deep, the trace would have a thousand lines. Keep this in mind when you read a long trace for a mutual recursion: the interesting part is usually the first few lines and the last few.</p>
 <p>The folding matters most for runaway recursion. A function that calls itself without a base case runs until the recursion limit:</p>
-<pre><code class="language-ymm">define function down(n): {
+<pre><code class="language-ymm">define function down(const n): {
    return down(n + 1)
 }
 define function main(): {
@@ -629,9 +629,9 @@ done
 </code></pre>
 <p>The program prints <code>working</code>, then <code>caught a warning</code> (the destructor ran when <code>_r</code> went out of scope, at the end of the <code>try</code> block, and its error arrived as a <code>Warning</code>), and then <code>done</code>.</p>
 <h3 id="exercises-for-126"><a class="header" href="#exercises-for-126">Exercises for 12.6</a></h3>
-<p>Exercise 12-54. Write three functions that call each other in a chain, with an error at the end, and read the trace. Then make the chain a loop of two functions and compare.</p>
-<p>Exercise 12-55. Use <code>throw e</code> inside a <code>catch</code> and compare the report to the one you get when the error is not caught. What changes in the location line and in the notes?</p>
-<p>Exercise 12-56. Import a function from a file you wrote that fails inside the function. Compare the line the report names with the actual file.</p>
+<p>Exercise 12-55. Write three functions that call each other in a chain, with an error at the end, and read the trace. Then make the chain a loop of two functions and compare.</p>
+<p>Exercise 12-56. Use <code>throw e</code> inside a <code>catch</code> and compare the report to the one you get when the error is not caught. What changes in the location line and in the notes?</p>
+<p>Exercise 12-57. Import a function from a file you wrote that fails inside the function. Compare the line the report names with the actual file.</p>
 
                     </main>
 

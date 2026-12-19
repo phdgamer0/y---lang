@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -191,7 +191,7 @@
 <p>Returns: <code>-&gt; @T</code> may return a reference to something that outlives the call (a reference parameter, an element of one, a global); returning a reference to a local is an <code>OwnershipError</code>.</p>
 <p>Const: follows the name and references to it; a plain copy frees only its own top level, a deep copy frees everything.</p>
 <p>Loops: <code>for v</code> copies; <code>for @v</code> aliases; <code>for @const v</code> aliases read-only.</p>
-<p>Dead references: read as <code>NoType</code> everywhere and never come back, silently ignore writes, raise <code>TypeError</code> in arithmetic; avoid creating them. Deleting an object kills every reference to it.</p>
+<p>Dead references: raise <code>ReferenceError</code> on every read and write and never come back; avoid creating them. Deleting an object kills every reference to it.</p>
 <p>Rules of thumb:</p>
 <ol>
 <li>Decide for every variable who the owner is, and let references live shorter than their owner.</li>

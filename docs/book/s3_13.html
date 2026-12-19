@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -253,7 +253,7 @@ true or true xor true   true true false
    println(1 &lt;&lt; 2 &gt; 3, (1 &lt;&lt; 2) &gt; 3)
    println(2 &lt; 3 === true, (2 &lt; 3) === true)
    println(1 &lt; 2 and 2 &lt; 3 or false)
-   let n = 7
+   let const n = 7
    println(not n === 5, (not n) === 5, not (n === 5))
    println(-n + 10, -(n + 10))
    println(n - 1 is in [6], (n - 1) is in [6])
@@ -289,9 +289,9 @@ true true
 error: could not compile paren1.ymm (1 error)
 </code></pre>
 <p>The error names the place where the parser gave up (<code>println</code>, on the next line) and says what to add. When the position looks wrong, look at the line above it.</p>
-<p><strong>Exercise 3-44.</strong> Fully parenthesise <code>a or b and c xor d</code>, <code>1 + 2 &lt;&lt; 3 * 4</code>, <code>x == y is in z</code>, and <code>-a ** b ** c</code>. Check each with a program that prints both forms.</p>
-<p><strong>Exercise 3-45.</strong> The expression <code>not a is in b == c</code> is hard to read. Fully parenthesise it according to the table.</p>
-<p><strong>Exercise 3-46.</strong> Which of <code>2 * 3 ** 2</code>, <code>-3 ** 2</code>, <code>not 3 ** 2</code> and <code>2 ** -3 ** 2</code> give a different value when <code>**</code> is parenthesised first? Work them out, then run them.</p>
+<p><strong>Exercise 3-45.</strong> Fully parenthesise <code>a or b and c xor d</code>, <code>1 + 2 &lt;&lt; 3 * 4</code>, <code>x == y is in z</code>, and <code>-a ** b ** c</code>. Check each with a program that prints both forms.</p>
+<p><strong>Exercise 3-46.</strong> The expression <code>not a is in b == c</code> is hard to read. Fully parenthesise it according to the table.</p>
+<p><strong>Exercise 3-47.</strong> Which of <code>2 * 3 ** 2</code>, <code>-3 ** 2</code>, <code>not 3 ** 2</code> and <code>2 ** -3 ** 2</code> give a different value when <code>**</code> is parenthesised first? Work them out, then run them.</p>
 
                     </main>
 

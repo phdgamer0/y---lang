@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -189,7 +189,7 @@
 <p>Here is a complete example of the whole process. The program below averages scores.</p>
 <pre><code class="language-ymm">define function average(values): {
    let total = 0
-   for v in values do: {
+   for const v in values do: {
       total += v
    }
    return total / length(values)
@@ -200,7 +200,7 @@ define function describe(scores): {
    for s in scores do: {
       if s &gt; bst: { best = s }
    }
-   let avg = average(scores)
+   let const avg = average(scores)
    try: {
       return f"best {best}, average {avg}"
    } catch ZeroDivisionError do: { }
@@ -215,7 +215,7 @@ define function main(): {
 <p><em>Fix the typo.</em> Change <code>bst</code> to <code>best</code> (this version is saved as <code>p03.ymm</code>). Run again:</p>
 <pre><code class="language-ymm">define function average(values): {
    let total = 0
-   for v in values do: {
+   for const v in values do: {
       total += v
    }
    return total / length(values)
@@ -226,7 +226,7 @@ define function describe(scores): {
    for s in scores do: {
       if s &gt; best: { best = s }
    }
-   let avg = average(scores)
+   let const avg = average(scores)
    try: {
       return f"best {best}, average {avg}"
    } catch ZeroDivisionError do: { }
@@ -268,9 +268,9 @@ Program crashed: error code -3080000, process exit status 1
 <p><em>Decide what the catch was for.</em> The author wanted to survive an empty list. The catch could never have worked: its name is wrong, its body is empty, and the failing line is not even inside the <code>try</code>. Even if all three were right, the better design is to test first, which is what <code>p02.ymm</code> does.</p>
 <p><em>Finish.</em> The program is clean, the output is right, and there is nothing to catch for a case that was handled by a test.</p>
 <h3 id="exercises-for-129"><a class="header" href="#exercises-for-129">Exercises for 12.9</a></h3>
-<p>Exercise 12-57. Take any program you wrote in an earlier chapter and run it. How many warnings do you get? For each one, decide whether it is a typo, stale code or a design warning, and fix it.</p>
-<p>Exercise 12-58. Introduce a typo on purpose into a working program (change <code>length</code> to <code>lenght</code>, for example). Do you hear about it from the linter, from the compiler with <code>-c</code>, or only at run time?</p>
-<p>Exercise 12-59. Write a program that is clean under all 43 lints but still crashes. What kind of mistakes can the lints not see?</p>
+<p>Exercise 12-58. Take any program you wrote in an earlier chapter and run it. How many warnings do you get? For each one, decide whether it is a typo, stale code or a design warning, and fix it.</p>
+<p>Exercise 12-59. Introduce a typo on purpose into a working program (change <code>length</code> to <code>lenght</code>, for example). Do you hear about it from the linter, from the compiler with <code>-c</code>, or only at run time?</p>
+<p>Exercise 12-60. Write a program that is clean under all 45 lints but still crashes. What kind of mistakes can the lints not see?</p>
 
                     </main>
 

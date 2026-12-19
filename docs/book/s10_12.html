@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -272,10 +272,10 @@ define function main(): {
    #private:
    #protected:
 }
-define function turn_right(d): {
+define function turn_right(const d): {
    return (d + 1) % Dir.count()
 }
-define function label(d): {
+define function label(const d): {
    switch d: {
       case Dir.NORTH then do: { return "up" }
       case Dir.EAST then do: { return "right" }
@@ -285,7 +285,7 @@ define function label(d): {
 }
 define function main(): {
    let d = Dir.NORTH
-   for i in range(5) do: {
+   for const i in range(5) do: {
       println(i, Dir.name(d), label(d))
       d = turn_right(d)
    }
@@ -299,9 +299,9 @@ define function main(): {
 2 SOUTH down
 3 WEST left
 4 NORTH up
-{3 : "WEST", 2 : "SOUTH", 1 : "EAST", 0 : "NORTH"}
+{0 : "NORTH", 1 : "EAST", 2 : "SOUTH", 3 : "WEST"}
 </code></pre>
-<p>Each <code>case Dir.NORTH then do: {...}</code> compares the switch value with the member and returns the label, and the last arm is the <code>default</code> branch. The final loop builds a reverse lookup table from value to name. It is printed in the hash order of the dictionary, not in declaration order (Chapter 6). Note also how the loop reads each tuple: <code>for n, v in Dir.items()</code> would not pair the name with the value, because with two names the <code>for</code> statement loops over <em>two collections</em> at once (Chapter 7), and fails with <code>Cannot unpack non-dictionary</code>. Take one tuple per iteration and index it with <code>pair[0]</code> and <code>pair[1]</code>.</p>
+<p>Each <code>case Dir.NORTH then do: {...}</code> compares the switch value with the member and returns the label, and the last arm is the <code>default</code> branch. The final loop builds a reverse lookup table from value to name. It is printed in the insertion order of the dictionary, which is the order the loop added the entries (Chapter 6). Note also how the loop reads each tuple: <code>for n, v in Dir.items()</code> would not pair the name with the value, because with two names the <code>for</code> statement loops over <em>two collections</em> at once (Chapter 7), and fails with <code>Cannot unpack non-dictionary</code>. Take one tuple per iteration and index it with <code>pair[0]</code> and <code>pair[1]</code>.</p>
 <p>A larger use is a state machine. This one has two enums, <code>State</code> and <code>Event</code>, a class that holds the current state, and a <code>fire</code> method that applies an event. The names come from the enums when it logs each transition:</p>
 <pre><code class="language-ymm">define class State: inherits Enum: {
    #public:
@@ -361,7 +361,7 @@ define function main(): {
    for ev in [Event.START, Event.PAUSE, Event.PAUSE, Event.RESUME, Event.STOP, Event.START] do: {
       m.fire(ev)
    }
-   for line in m.log do: { println(line) }
+   for const line in m.log do: { println(line) }
    println(m)
    println("states:", State.names())
 }

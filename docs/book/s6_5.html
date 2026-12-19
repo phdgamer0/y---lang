@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -196,25 +196,25 @@ true false
 </code></pre>
 <p>Assigning to a key that does not exist creates it. Assigning to one that exists replaces its value. There is no way to get an “undefined” element by accident, which is why a plain read of a missing key is an error.</p>
 <h3 id="652-ordering"><a class="header" href="#652-ordering">6.5.2 Ordering</a></h3>
-<p>A dictionary is a hash table. The order in which <code>println</code>, <code>keys()</code> and <code>for</code> show the pairs is decided by the table, not by you. In the next program the pairs were inserted from 1 up, and they come out in a different order.</p>
+<p>A dictionary is a hash table that remembers <strong>insertion order</strong>: <code>println</code>, <code>keys()</code>, <code>values()</code>, <code>items()</code> and <code>for</code> show the pairs in the order the keys were first added, on every platform, in the virtual machine and in native programs. Assigning to a key that exists keeps its place; removing a key and adding it again puts it at the end. A dictionary literal fills in source order, and a key that is repeated in a literal keeps its first position and takes the last value (the compiler warns about it, lint <code>duplicate-key</code>). In the next program the pairs come out exactly as they went in.</p>
 <pre><code class="language-ymm">define function main(): {
    let d = {}
    for i in 1...6 do: { d[i * 7] = i }
    println(d)
    let names = {}
-   for w in ["pear", "apple", "fig", "kiwi", "plum"] do: { names[w] = length(w) }
+   for const w in ["pear", "apple", "fig", "kiwi", "plum"] do: { names[w] = length(w) }
    println(names)
 }
 </code></pre>
-<pre><code class="language-text">{42 : 6, 35 : 5, 28 : 4, 21 : 3, 14 : 2, 7 : 1}
-{"plum" : 4, "kiwi" : 4, "fig" : 3, "apple" : 5, "pear" : 4}
+<pre><code class="language-text">{7 : 1, 14 : 2, 21 : 3, 28 : 4, 35 : 5, 42 : 6}
+{"pear" : 4, "apple" : 5, "fig" : 3, "kiwi" : 4, "plum" : 4}
 </code></pre>
-<p>Do not write code that depends on that order. When you need a predictable order, ask for the keys, sort them, and walk the sorted list.</p>
+<p>The order is the order of insertion, not sorted order. When you need keys in sorted order, ask for the keys, sort them, and walk the sorted list.</p>
 <pre><code class="language-ymm">define function main(): {
-   let stock = {"pear": 4, "apple": 7, "fig": 2}
+   let const stock = {"pear": 4, "apple": 7, "fig": 2}
    let ks = stock.keys()
    ks.sort()
-   for k in ks do: { println(k, stock[k]) }
+   for const k in ks do: { println(k, stock[k]) }
 }
 </code></pre>
 <pre><code class="language-text">apple 7
@@ -232,7 +232,7 @@ pear 4
 <tr><td><code>get_default(k, d)</code></td><td>the value for <code>k</code>; if absent, <strong>stores</strong> <code>d</code> under <code>k</code> and returns it</td><td>the value</td></tr>
 <tr><td><code>update(other)</code></td><td>copies every pair of <code>other</code> into the dictionary, replacing equal keys</td><td><code>None</code></td></tr>
 <tr><td><code>pop(k)</code></td><td>removes <code>k</code> and returns its value</td><td>the value</td></tr>
-<tr><td><code>pop()</code></td><td>removes an arbitrary pair, returns its value</td><td>the value</td></tr>
+<tr><td><code>pop()</code></td><td>removes the first pair in iteration order (the oldest), returns its value</td><td>the value</td></tr>
 <tr><td><code>keys()</code></td><td>a list of the keys</td><td>list</td></tr>
 <tr><td><code>values()</code></td><td>a list of the values</td><td>list</td></tr>
 <tr><td><code>items()</code></td><td>a list of <code>(key, value)</code> tuples</td><td>list</td></tr>
@@ -253,7 +253,7 @@ pear 4
    println(d["a"], d["k"], length(d))
    println(d.pop("k"), length(d))
    println(d.keys().sort(false, false), d.values().sort(false, false))
-   for it in d.items() do: { println(it[0], it[1]) }
+   for const it in d.items() do: { println(it[0], it[1]) }
 }
 </code></pre>
 <pre><code class="language-text">3 3
@@ -262,9 +262,9 @@ pear 4
 100 5 4
 5 3
 ["a", "b", "c"] [2, 3, 100]
-c 3
 a 100
 b 2
+c 3
 </code></pre>
 <p><code>pop(k)</code> on a missing key throws a <code>KeyError</code>. <code>pop()</code> with no key removes some pair; use it only to drain a dictionary in no particular order.</p>
 <pre><code class="language-ymm">define function main(): {
@@ -294,13 +294,13 @@ Cannot delete key a: it is not in the dictionary
 <p>The most common dictionary program counts things. The idiom is <code>counts[w] = counts.get(w, 0) + 1</code>.</p>
 <pre><code class="language-ymm">define function main(): {
    let counts = {}
-   let text = "the cat and the hat and the bat"
+   let const text = "the cat and the hat and the bat"
    for w in text.split() do: {
       counts[w] = counts.get(w, 0) + 1
    }
    let ks = counts.keys()
    ks.sort()
-   for k in ks do: { println(k, counts[k]) }
+   for const k in ks do: { println(k, counts[k]) }
 }
 </code></pre>
 <pre><code class="language-text">and 2
@@ -313,7 +313,7 @@ the 3
 <p>A plain <code>for</code> over a dictionary gives the keys. With two loop variables you get a key and its value. (Chapter 7 covers the <code>for</code> forms.)</p>
 <pre><code class="language-ymm">define function main(): {
    let d = {"x": 10}
-   for k in d do: { println(k) }
+   for const k in d do: { println(k) }
    for k, v in d do: { println(k, v) }
    let total = 0
    let prices = {"a": 3, "b": 4, "c": 5}
@@ -347,7 +347,7 @@ x 10
 </code></pre>
 <p>Keys of different types can live in one dictionary, and <code>1</code> and <code>true</code> are different keys. A key of type <code>float</code> such as <code>2.5</code> works as well. Lists are accepted by the interpreter as keys, but you should not use them, because a mutable key cannot be found again once it changes. Use a tuple.</p>
 <pre><code class="language-ymm">define function main(): {
-   let d = {1: "int", true: "bool", "s": "string", (1, 2): "tuple", 2.5: "float"}
+   let const d = {1: "int", true: "bool", "s": "string", (1, 2): "tuple", 2.5: "float"}
    println(d[1], d[true], d["s"], d[(1, 2)], d[2.5])
    println(length(d))
 }
@@ -367,7 +367,7 @@ x 10
 1
 </code></pre>
 <h3 id="658-more-dictionary-methods"><a class="header" href="#658-more-dictionary-methods">6.5.8 More dictionary methods</a></h3>
-<p>The extended methods follow the convention of section 6.2.11: a method that edits the dictionary says so and returns it, a query returns a new value. <code>has_key</code>, <code>has_value</code>, <code>find_key</code>, <code>key_of_max</code> and <code>key_of_min</code> look things up; <code>sorted_keys</code> and <code>sorted_by_value</code> give ordered lists (the latter as <code>(key, value)</code> tuples), which is the clean way out of the hash order of section 6.5.2; <code>map_values</code>, <code>map_keys</code>, <code>filter_keys</code> and <code>filter_values</code> build new dictionaries; <code>any</code>, <code>all</code> and <code>count</code> take a lambda of <em>two</em> parameters, the key and the value.</p>
+<p>The extended methods follow the convention of section 6.2.11: a method that edits the dictionary says so and returns it, a query returns a new value. <code>has_key</code>, <code>has_value</code>, <code>find_key</code>, <code>key_of_max</code> and <code>key_of_min</code> look things up; <code>sorted_keys</code> and <code>sorted_by_value</code> give ordered lists (the latter as <code>(key, value)</code> tuples), which is the way to get sorted order instead of the insertion order of section 6.5.2; <code>map_values</code>, <code>map_keys</code>, <code>filter_keys</code> and <code>filter_values</code> build new dictionaries; <code>any</code>, <code>all</code> and <code>count</code> take a lambda of <em>two</em> parameters, the key and the value.</p>
 <pre><code class="language-ymm">define function main(): {
    let d = {"a": 3, "b": 1, "c": 2}
    let twice = define lambda function(v): { return v * 2 }
@@ -382,9 +382,9 @@ x 10
 </code></pre>
 <pre><code class="language-text">true true b a b
 ["a", "b", "c"] ["c", "b", "a"] [("b", 1), ("c", 2), ("a", 3)] [("a", 3), ("c", 2), ("b", 1)]
-{"c" : 4, "b" : 2, "a" : 6} {"B" : 1, "C" : 2, "A" : 3} {"c" : 2, "a" : 3}
+{"a" : 6, "b" : 2, "c" : 4} {"A" : 3, "B" : 1, "C" : 2} {"a" : 3, "c" : 2}
 true false 2
-{2 : "c", 1 : "b", 3 : "a"} [("a", 3), ("b", 1), ("c", 2)] false true
+{3 : "a", 1 : "b", 2 : "c"} [("a", 3), ("b", 1), ("c", 2)] false true
 {"a" : 3, "b" : 1, "c" : 2}
 </code></pre>
 <p><code>invert</code> swaps keys and values; when two keys share a value, only one of them survives. <code>to_list</code> returns the <code>(key, value)</code> tuples, like <code>items</code>. The editing methods are <code>merge(other)</code>, which copies every pair of <code>other</code> in (the other side wins on a clash), <code>merge_with(other, f)</code>, which settles a clash with <code>f(old, new)</code>, and <code>get_or_insert(key, value)</code>, the same operation as <code>get_default</code>: it stores the value when the key is missing and returns whatever the key holds.</p>
@@ -419,8 +419,8 @@ true false 2
 Program crashed: error code -3090000, process exit status 1
 </code></pre>
 <p>The fix is <code>counts["a"] = counts.get("a", 0) + 1</code>.</p>
-<p><strong>Relying on iteration order.</strong> If a program prints a dictionary in a fixed order only by luck, it will break the day the table grows. Sort the keys.</p>
-<p><strong>Expecting <code>d.pop()</code> to remove the last inserted pair.</strong> It removes an arbitrary pair; there is no “last”.</p>
+<p><strong>Expecting sorted order.</strong> A dictionary and a set iterate in insertion order, not in the order of the keys. If a report must be sorted, sort the keys.</p>
+<p><strong>Expecting <code>d.pop()</code> to remove the last inserted pair.</strong> It removes the first (the oldest) pair.</p>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
 <p>Exercise 6-16. Count the letters of a string with a dictionary and print the letters in alphabetical order with their counts.</p>
 <p>Exercise 6-17. Write <code>invert(d)</code>, returning a dictionary that maps each value of <code>d</code> to its key. What happens if two keys share a value?</p>

@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -182,7 +182,7 @@
 <p><strong>Starting a line with <code>++</code> or <code>--</code>.</strong> It joins the line before it. Use <code>x++</code>, or put <code>++x</code> at the start of a block.</p>
 <p><strong>Assuming <code>__display__</code> is for <code>println</code> only, or <code>__to_string__</code> for <code>string()</code> only.</strong> <code>__display__</code> is tried first by <code>println</code>, f-strings and <code>string()</code>, and <code>__to_string__</code> is the fallback for all three. Section 10.4.4 has the table.</p>
 <p><strong>Putting <code>f"{self}"</code> inside <code>__display__</code>.</strong> It calls <code>__display__</code> again and ends in a <code>RecursionError</code>.</p>
-<p><strong>Relying on <code>__destruct__</code> order between independent objects, or on catching its errors.</strong> Locals go in declaration order, and an error in the destructor is a printed warning that no <code>try</code> sees.</p>
+<p><strong>Relying on <code>__destruct__</code> order between independent objects, or on catching its errors.</strong> Locals go in the reverse of their declaration order, and an error in the destructor is a printed warning that no <code>try</code> sees.</p>
 <p><strong>Expecting <code>let b = a</code> to copy an object.</strong> It shares the object unless <code>__copy__</code> exists; use <code>$a</code> for an independent one.</p>
 <p><strong>Defining only <code>__advance__</code>.</strong> Add <code>__traverse__</code>.</p>
 <p><strong>Reading reflection properties on values that are not objects.</strong> Each one is an <code>AttributeError</code>.</p>
@@ -191,7 +191,7 @@
 <pre><code class="language-ymm">define class Countdown: {
    #public:
       define function __construct__(n): { let self.n = n }
-      define function __advance__(step): {
+      define function __advance__(const step): {
          if step &gt;= self.n: { throw IteratorError, "done" }
          return self.n - step
       }
@@ -199,7 +199,7 @@
    #protected:
 }
 define function main(): {
-   for x in Countdown(4) do: { println(x) }
+   for const x in Countdown(4) do: { println(x) }
    let total = 0
    for a, b in Countdown(3), [10, 20, 30] do: { total += a * b }
    println(total)
@@ -208,7 +208,7 @@ define function main(): {
 <pre><code class="language-text">error[E0017 TypeError]: Object is not iterable
   --&gt; iter1.ymm:12:4  in main()
    |
-12 |    for x in Countdown(4) do: { println(x) }
+12 |    for const x in Countdown(4) do: { println(x) }
    |    ^^^
    = note: TypeError (code -3030000): a value has the wrong type for the operation
 

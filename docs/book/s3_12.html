@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -177,9 +177,9 @@
 <h3 id="3121-x-if-condition-else-y"><a class="header" href="#3121-x-if-condition-else-y">3.12.1 <code>x if condition else y</code></a></h3>
 <p>y– has a conditional expression, written with the value first: <code>a if condition else b</code>. It evaluates the condition, and yields <code>a</code> if the condition is truthy, and <code>b</code> otherwise. Only the chosen branch is evaluated.</p>
 <pre><code class="language-ymm">define function main(): {
-   let n = 7
+   let const n = 7
    println("odd" if n % 2 === 1 else "even")
-   let label = "big" if n &gt; 5 else "small"
+   let const label = "big" if n &gt; 5 else "small"
    println(label)
    println(1 if 0 else 2, 1 if [0] else 2, "y" if "" else "n")
    println((10 if n &gt; 5 else 20) + 1)
@@ -196,13 +196,13 @@ big
 <p>The conditional expression has the lowest precedence of all the operators except the range operators, which sit just above it. Everything to its left is the “then” value, everything between <code>if</code> and <code>else</code> is the condition, and everything after <code>else</code> is the “else” value. <code>1 + 2 if n else 0</code> is <code>(1 + 2) if n else 0</code>.</p>
 <h3 id="3122-chaining"><a class="header" href="#3122-chaining">3.12.2 Chaining</a></h3>
 <p>The expression is right associative: <code>a if c1 else b if c2 else c</code> means <code>a if c1 else (b if c2 else c)</code>. That lets you write a chain of tests without nesting parentheses.</p>
-<pre><code class="language-ymm">define function grade(score): {
+<pre><code class="language-ymm">define function grade(const score): {
    return "A" if score &gt;= 90 else "B" if score &gt;= 80 else "C" if score &gt;= 70 else "F"
 }
 
 define function main(): {
    println(grade(95), grade(85), grade(72), grade(10))
-   let n = 5
+   let const n = 5
    println(1 + 2 if n else 0)
    println([k * 2 if k % 2 === 0 else k for k in [1, 2, 3, 4]])
 }
@@ -212,7 +212,7 @@ define function main(): {
 [1, 4, 3, 8]
 </code></pre>
 <p><code>grade</code> returns “A” for 90 and above, “B” for 80 and above, and so on. The program also shows a conditional expression inside a list comprehension (<code>[k * 2 if k % 2 == 0 else k for k in ...]</code>), where it selects the value. Chapter 6 explains comprehensions and their own optional <code>if</code> filter, which is not a conditional expression.</p>
-<pre><code class="language-ymm">define function describe(n): {
+<pre><code class="language-ymm">define function describe(const n): {
    return "zero" if n === 0 else "positive" if n &gt; 0 else "negative"
 }
 
@@ -249,8 +249,8 @@ error: could not compile tern3.ymm (1 error)
    println(typeof(0..5), length(0..5), length(0...5))
    println(..3, ...3)
    println(1 + 1 .. 2 * 3)
-   let lo = 2
-   let hi = 6
+   let const lo = 2
+   let const hi = 6
    println(lo..hi, lo ... hi)
    println(4 is in (lo..hi))
    println(1.5..4)
@@ -274,7 +274,7 @@ warning: range1.ymm (1 warning)
 </code></pre>
 <p>You can leave out the start: <code>..3</code> is the range from 0 to 3 and <code>...3</code> includes 3. Range bounds can be any expression that does not contain a conditional or another range: arithmetic works (<code>1 + 1 .. 2 * 3</code> is <code>[2..6)</code>), and so do variables and calls. A conditional expression as a bound needs parentheses, as in <code>0..(1 if c else 2)</code>. A range may have float bounds (<code>1.5..4</code>). And <code>5..0</code> is a range that is empty; it prints with its bounds, <code>[5..0)</code>, and <code>ymm</code> warns about it with the <code>negative-step-range</code> lint (Chapter 12), whose help line suggests <code>range(5, 0, -1)</code> for counting down. A negative step walks downward.</p>
 <pre><code class="language-ymm">define function main(): {
-   let r = 1 + 1 .. 4
+   let const r = 1 + 1 .. 4
    println(r, typeof(r))
    println(3 is in (1..5) and 7 is not in (1..5))
    println(0 .. 6 .. 2, 6 .. 0 .. -2)
@@ -289,10 +289,10 @@ true
 <p>The first line shows that a range operator has lower precedence than <code>+</code>. The second uses parentheses for <code>is in</code>. The third shows ranges with steps in both directions. The fourth shows <code>length(0..10..3)</code>, which is 4: the numbers 0, 3, 6 and 9.</p>
 <p>Ranges are most often used in <code>for</code> loops.</p>
 <pre><code class="language-ymm">define function main(): {
-   for i in 1...3 do: {
+   for const i in 1...3 do: {
       println(i)
    }
-   for i in 10..0..-3 do: {
+   for const i in 10..0..-3 do: {
       println(i)
    }
 }
@@ -306,9 +306,9 @@ true
 1
 </code></pre>
 <p><code>for i in 1...3</code> visits 1, 2 and 3. The loop <code>for i in 10..0..-3</code> visits 10, 7, 4 and 1. Chapter 7 covers loops and Chapter 6 covers range methods.</p>
-<p><strong>Exercise 3-41.</strong> Write <code>sign(n)</code> returning <code>-1</code>, <code>0</code> or <code>1</code> using one conditional expression chain.</p>
-<p><strong>Exercise 3-42.</strong> Predict the value of <code>println(5 if 0 else 6 if 0 else 7)</code>.</p>
-<p><strong>Exercise 3-43.</strong> Print the range <code>0..20..5</code> and check which of 5, 10, 12, 20 are members.</p>
+<p><strong>Exercise 3-42.</strong> Write <code>sign(n)</code> returning <code>-1</code>, <code>0</code> or <code>1</code> using one conditional expression chain.</p>
+<p><strong>Exercise 3-43.</strong> Predict the value of <code>println(5 if 0 else 6 if 0 else 7)</code>.</p>
+<p><strong>Exercise 3-44.</strong> Print the range <code>0..20..5</code> and check which of 5, 10, 12, 20 are members.</p>
 
                     </main>
 

@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -176,6 +176,16 @@
                         <h2 id="127-compile-time-checks-with--c"><a class="header" href="#127-compile-time-checks-with--c">12.7 Compile-time checks with -c</a></h2>
 <p>The command <code>ymm -c file.ymm</code> compiles a source file to a <code>.ymc</code> bytecode file, and (as Chapter 1 described) the compiler is the step that turns the tree into bytecode. In <code>-c</code> mode the compiler checks names <em>statically</em>, that is, without running anything. In a plain run these checks are not performed; the same mistake would be found when the line runs.</p>
 <p>Here is a program with two functions that each use an unknown name:</p>
+<pre><code class="language-ymm">define function a(): {
+   return missing_one
+}
+define function b(): {
+   return missing_two + 1
+}
+define function main(): {
+   println(a(), b())
+}
+</code></pre>
 <pre><code class="language-bash">ymm -c k01.ymm
 </code></pre>
 <pre><code class="language-text">warning[W0002 undefined-name]: 'missing_one' is not defined
@@ -242,6 +252,13 @@ Program crashed: error code -3010000, process exit status 1
 <p>In a plain run, both names are lints, the program starts, and it crashes at the first of them, <code>missing_one</code>. The second function is never reached, so the plain run never finds <code>missing_two</code> at all except through the lint. Compile mode finds both, because it checks every function before running anything, which makes <code>-c</code> a useful check to run before you give a file to someone else.</p>
 <p>Two limits of the compile check are good to know.</p>
 <p><em>One error per top-level declaration.</em> The compiler stops compiling a function at its first error and moves to the next declaration. With three bad names in the same function you get one compile error and three lints. This is the difference between <code>-c</code> on <code>n01.ymm</code>, which has three unknown names in <code>main</code>:</p>
+<pre><code class="language-ymm">define function main(): {
+   let total = 5
+   println(totl)
+   println(prnt(1))
+   println(undefined_thing)
+}
+</code></pre>
 <pre><code class="language-bash">ymm -c n01.ymm
 </code></pre>
 <pre><code class="language-text">warning[W0001 unused-variable]: 'total' is never read
@@ -288,7 +305,12 @@ warning[W0002 undefined-name]: 'undefined_thing' is not defined
 error: could not compile n01.ymm (1 error, 4 warnings)
 </code></pre>
 <p>You see the lints for all of the names <code>totl</code>, <code>prnt</code> and <code>undefined_thing</code>, and a single compile error, for <code>totl</code>, the first one. The summary says <code>(1 error, 4 warnings)</code>. The compile error has a suggestion of its own (<code>did you mean 'total'?</code>) built with the rule of 12.5.</p>
-<p><em>Nothing is written on error.</em> When the compile fails, no <code>.ymc</code> file is created or changed. When it succeeds the output is one line, <code>Successfully compiled to file.ymc</code>, with no warnings if the file is clean:</p>
+<p><em>Nothing is written on error.</em> When the compile fails, no <code>.ymc</code> file is created or changed. When it succeeds the output is one line, <code>Successfully compiled to file.ymc</code>, with no warnings if the file is clean. The file <code>k02.ymm</code> is clean:</p>
+<pre><code class="language-ymm">define function main(): {
+   let const x = 1
+   println(x)
+}
+</code></pre>
 <pre><code class="language-bash">ymm -c k02.ymm
 </code></pre>
 <pre><code class="language-text">Successfully compiled to k02.ymc
@@ -300,7 +322,7 @@ error: could not compile n01.ymm (1 error, 4 warnings)
 <pre><code class="language-text">FATAL ERROR: cannot load bad.ymc: not a ymm compiled file (missing header); it was made by an older ymm or is damaged: recompile it from the .ymm source with `ymm -c`
 status 1
 Successfully compiled to a04.ymc
-FATAL ERROR: cannot load cut.ymc: corrupt or truncated file (string longer than the file)
+FATAL ERROR: cannot load cut.ymc: corrupt or truncated file (code size)
 </code></pre>
 <p>An error that happens while a compiled file runs is reported like any other, with the excerpt when the source file is still there (12.2.2).</p>
 

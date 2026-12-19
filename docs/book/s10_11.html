@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -183,16 +183,16 @@
          let self.y = y
       }
       define function __display__(): { return "Vec(" + string(self.x) + ", " + string(self.y) + ")" }
-      define function __times__(k: int()): { return Vec(self.x * k, self.y * k) }
-      define function __times__(o: object()): { return self.x * o.x + self.y * o.y }
-      define function __plus__(o: object()): { return Vec(self.x + o.x, self.y + o.y) }
-      define function __plus__(n: int()): { return Vec(self.x + n, self.y + n) }
+      define function __times__(const k: int()): { return Vec(self.x * k, self.y * k) }
+      define function __times__(const o: object()): { return self.x * o.x + self.y * o.y }
+      define function __plus__(const o: object()): { return Vec(self.x + o.x, self.y + o.y) }
+      define function __plus__(const n: int()): { return Vec(self.x + n, self.y + n) }
    #private:
    #protected:
 }
 define function main(): {
-   let a = Vec(1, 2)
-   let b = Vec(3, 4)
+   let const a = Vec(1, 2)
+   let const b = Vec(3, 4)
    println(a * 3)
    println(a * b)
    println(a + b)
@@ -214,8 +214,8 @@ TypeError: No matching overload found with provided arguments
 <pre><code class="language-ymm">define class Vec: {
    #public:
       define function __construct__(x): { let self.x = x }
-      define function __plus__(o: Vec): { return Vec(self.x + o.x) }
-      define function __plus__(o: int()): { return Vec(self.x + o) }
+      define function __plus__(const o: Vec): { return Vec(self.x + o.x) }
+      define function __plus__(const o: int()): { return Vec(self.x + o) }
       define function __display__(): { return f"Vec({self.x})" }
    #private:
    #protected:
@@ -231,12 +231,12 @@ define class Other: {
    #private:
    #protected:
 }
-define function norm(v: Vec): { return abs(v.x) }
+define function norm(const v: Vec): { return abs(v.x) }
 define function main(): {
-   let a = Vec(1)
+   let const a = Vec(1)
    println(a + Vec(2), a + 10, a + Vec3(5))
    println(norm(Vec3(-4)))
-   let v: Vec = Vec3(7)
+   let const v: Vec = Vec3(7)
    println(v)
    try: { println(a + Other()) } catch TypeError as e do: { println(e.message) }
    try: { println(norm(3)) } catch TypeError as e do: { println(e.message) }

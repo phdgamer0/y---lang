@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -355,9 +355,9 @@ IndexError
 <p>Every class in the table is thrown by something. The interpreter and the standard library raise the most specific class that describes the failure, so a caller can catch as narrowly or as widely as it wants. The following program provokes a range of failures and prints the class of each:</p>
 <pre><code class="language-ymm">import Math
 import Os
-define function two(a, b): { return a + b }
+define function two(const a, const b): { return a + b }
 define function named(a): { return a }
-define function climb(n): { return climb(n + 1) }
+define function climb(const n): { return climb(n + 1) }
 define function dangling(): { let x = 1 return @x }
 define class Box: {
    #public:
@@ -367,18 +367,18 @@ define class Box: {
       define function secret(): { return 1 }
    #protected:
 }
-define function show(label, e): { println(label + ":", e.__class_name__) }
+define function show(const label, const e): { println(label + ":", e.__class_name__) }
 define function main(): {
-   let f = two
-   let g = named
-   let zero = 0
+   let const f = two
+   let const g = named
+   let const zero = 0
    try: { f(1) } catch Error as e do: { show("missing argument", e) }
    try: { f(1, 2, 3) } catch Error as e do: { show("extra argument", e) }
    try: { g(1, b=2) } catch Error as e do: { show("unknown keyword", e) }
-   try: { let b = Box() println(b.missing) } catch Error as e do: { show("unknown field", e) }
+   try: { let const b = Box() println(b.missing) } catch Error as e do: { show("unknown field", e) }
    try: { let b = Box() b.secret() } catch Error as e do: { show("private method", e) }
-   try: { let b = Box() println(b.hidden) } catch Error as e do: { show("private field", e) }
-   try: { let n = 5 n() } catch Error as e do: { show("call a number", e) }
+   try: { let const b = Box() println(b.hidden) } catch Error as e do: { show("private field", e) }
+   try: { let const n = 5 n() } catch Error as e do: { show("call a number", e) }
    try: { println(10 // zero) } catch Error as e do: { show("integer division", e) }
    try: { println(10 % zero) } catch Error as e do: { show("modulo", e) }
    try: { println(1.5 / zero) } catch Error as e do: { show("float division", e) }
@@ -453,7 +453,7 @@ missing module: ModuleNotFoundError
 <tr><td>changing a const value</td><td><code>ConstError</code></td></tr>
 <tr><td>giving a locked or typed variable a value of another type</td><td><code>TypeError</code></td></tr>
 <tr><td>returning a reference to a local</td><td><code>OwnershipError</code></td></tr>
-<tr><td>calls nested more than 20,000 deep</td><td><code>RecursionError</code></td></tr>
+<tr><td>calls nested deeper than the limit (20,000 by default, see Chapter 8)</td><td><code>RecursionError</code></td></tr>
 <tr><td>a string or list repeated into something enormous</td><td><code>MemoryError</code></td></tr>
 <tr><td>a failed <code>assert</code></td><td><code>AssertionError</code></td></tr>
 <tr><td>a file that does not exist</td><td><code>FileNotFoundError</code></td></tr>
@@ -477,7 +477,7 @@ missing module: ModuleNotFoundError
    #private:
    #protected:
 }
-define function show(label, e): { println(label + ":", e.__class_name__, "|", e.message) }
+define function show(const label, const e): { println(label + ":", e.__class_name__, "|", e.message) }
 define function main(): {
    try: { println("a" - 1) } catch Error as e do: { show("string minus int", e) }
    try: { println(None + 1) } catch Error as e do: { show("None plus int", e) }
@@ -485,8 +485,8 @@ define function main(): {
    try: { println(-"a") } catch Error as e do: { show("negate a string", e) }
    try: { println("a" &lt; 1) } catch Error as e do: { show("order string and int", e) }
    try: { println(Point() * 2) } catch Error as e do: { show("object times int", e) }
-   try: { let n = 5 n() } catch Error as e do: { show("call a number", e) }
-   try: { for v in 5 do: { println(v) } } catch Error as e do: { show("loop over an int", e) }
+   try: { let const n = 5 n() } catch Error as e do: { show("call a number", e) }
+   try: { for const v in 5 do: { println(v) } } catch Error as e do: { show("loop over an int", e) }
 }
 </code></pre>
 <pre><code class="language-text">string minus int: TypeError | Unsupported operand types for -: string() and int()
@@ -501,7 +501,7 @@ loop over an int: TypeError | Object is not iterable
 <p>The same goes for ordering unrelated types and for an object whose class does not define the matching dunder method (Chapter 10, Magic Methods, Enums and Reflection). Calling something that is not a function, and looping over something that is not a collection, are <code>TypeError</code>s as well. You never get a silent <code>None</code> or a made-up value from a nonsense operation.</p>
 <h4 id="conversion-errors"><a class="header" href="#conversion-errors">Conversion errors</a></h4>
 <p>Converting a value with <code>int</code>, <code>float</code> or a format spec fails in one of two ways. If the type can be converted in general but this particular content cannot, you get a <code>ValueError</code>, or a <code>FormatError</code> for a bad f-string spec. If the type cannot be converted at all, you get a <code>TypeError</code>:</p>
-<pre><code class="language-ymm">define function show(label, e): { println(label + ":", e.__class_name__, "|", e.message) }
+<pre><code class="language-ymm">define function show(const label, const e): { println(label + ":", e.__class_name__, "|", e.message) }
 define function main(): {
    try: { println(int("12abc")) } catch Error as e do: { show("int of 12abc", e) }
    try: { println(int("1.9")) } catch Error as e do: { show("int of 1.9", e) }
@@ -546,15 +546,15 @@ error: could not compile bare_throw.ymm (1 error)
 <h4 id="built-in-functions-delete-and-numbers"><a class="header" href="#built-in-functions-delete-and-numbers">Built-in functions, delete and numbers</a></h4>
 <p>The built-in functions and methods check their arguments and raise precise errors. This program triggers a selection of them; the labels say what each line did:</p>
 <pre><code class="language-ymm">import Os
-define function show(label, e): { println(label + ":", e.__class_name__, "|", e.message) }
+define function show(const label, const e): { println(label + ":", e.__class_name__, "|", e.message) }
 define function main(): {
-   let inf = 1e300 * 1e300
-   let nan = inf - inf
-   let zero = 0.0
+   let const inf = 1e300 * 1e300
+   let const nan = inf - inf
+   let const zero = 0.0
    let xs = [1, 2, 3]
    let d = {"a": 1}
    let step = 0
-   let idx = 1.5
+   let const idx = 1.5
    try: { println(int(inf)) } catch Error as e do: { show("int(inf)", e) }
    try: { println(int(nan)) } catch Error as e do: { show("int(nan)", e) }
    try: { println(zero ** -1) } catch Error as e do: { show("0.0 ** -1", e) }
@@ -563,7 +563,7 @@ define function main(): {
    try: { delete d["z"] } catch Error as e do: { show("delete missing key", e) }
    try: { delete xs[9] } catch Error as e do: { show("delete missing index", e) }
    try: { let const k = [1, 2] delete k[0] } catch Error as e do: { show("delete from const", e) }
-   try: { for @v in d do: { println(v) } } catch Error as e do: { show("for @v over a dict", e) }
+   try: { for @const v in d do: { println(v) } } catch Error as e do: { show("for @v over a dict", e) }
    try: { println(length()) } catch Error as e do: { show("length()", e) }
    try: { println(length(xs, xs)) } catch Error as e do: { show("length(xs, xs)", e) }
    try: { println(sum(xs, bogus=1)) } catch Error as e do: { show("unknown keyword", e) }
@@ -612,8 +612,8 @@ define class Other: {
    #protected:
 }
 define function takes(p: Point): { return p.x }
-define function amb(a: int(), b): { return a + b }
-define function amb(a, b: int()): { return a * b }
+define function amb(const a: int(), const b): { return a + b }
+define function amb(const a, const b: int()): { return a * b }
 define function main(): {
    let p = Point(1)
    let o = Other()
@@ -654,7 +654,7 @@ Program crashed: error code -3010000, process exit status 1
 <p><code>main</code> never ran. Section 11.6 of this chapter explains how an error unwinds through calls; this one has no call to unwind through, so the program stops at once.</p>
 <h3 id="1126-reading-a-code-as-a-category"><a class="header" href="#1126-reading-a-code-as-a-category">11.2.6 Reading a code as a category</a></h3>
 <p>Since codes are grouped by family, a program can treat them as ranges. This is not something to reach for often, because a catch clause is clearer, but it is useful when a program receives errors from many sources and wants to log or count them by kind:</p>
-<pre><code class="language-ymm">define function category(code): {
+<pre><code class="language-ymm">define function category(const code): {
    if code &lt;= -7000000: { return "warning" }
    if code &lt;= -3000000: { return "runtime" }
    if code &lt;= -2000000: { return "parse" }

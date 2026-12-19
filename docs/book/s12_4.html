@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -175,7 +175,7 @@
                     <main>
                         <h2 id="124-the-lints-one-by-one"><a class="header" href="#124-the-lints-one-by-one">12.4 The lints, one by one</a></h2>
 <p>A <em>lint</em> is a warning about code that is legal but probably not what you meant. The name comes from the C tool <code>lint</code>, which picked fluff off programs. In y–, the lints are computed once, before the program runs, by walking the syntax tree. They never change what your program does, and they never stop it from running.</p>
-<p>There are 43 lints, each with a code (<code>W0001</code> to <code>W0043</code>, section 12.2.4). They fall into seven groups. The table lists them all; the section that treats each one is in the last column.</p>
+<p>There are 45 lints, each with a code (<code>W0001</code> to <code>W0045</code>, section 12.2.4). They fall into seven groups. The table lists them all; the section that treats each one is in the last column.</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -225,22 +225,25 @@
 <tr><td></td><td><code>negative-step-range</code></td><td>a literal range such as <code>5..1</code> that is empty</td><td>12.4.20</td></tr>
 <tr><td>calls and classes</td><td><code>argument-count</code></td><td>a call with a number of arguments that no definition takes</td><td>12.4.21</td></tr>
 <tr><td></td><td><code>missing-super-call</code></td><td>a constructor of a subclass that never calls <code>super()</code></td><td>12.4.21</td></tr>
+<tr><td></td><td><code>never-changed</code></td><td>a variable, parameter, loop variable or <code>as</code> binding that is only read and could be <code>const</code></td><td>12.4.21</td></tr>
+<tr><td></td><td><code>removed-file-name</code></td><td>a PascalCase <code>FileStream</code> name (<code>Open</code>, <code>SafeOpen</code>, <code>Read</code>, <code>Write</code>, …) that was renamed to snake_case</td><td>12.4.21</td></tr>
+<tr><td></td><td><code>unmutated-ref-capture</code></td><td>a <code>&lt;&lt;@a&gt;&gt;</code> capture of a closure whose body never changes <code>a</code>: write <code>&lt;&lt;@const a&gt;&gt;</code></td><td>12.4.21</td></tr>
 </tbody>
 </table>
 </div>
-<p>The sections keep the order in which the checker grew: the first ten lints, 12.4.1 to 12.4.9, the next six, 12.4.10 to 12.4.15, and then 27 more in five groups of related lints, 12.4.17 to 12.4.21. Section 12.4.22 puts the lints together in one program.</p>
+<p>The sections keep the order in which the checker grew: the first ten lints, 12.4.1 to 12.4.9, the next six, 12.4.10 to 12.4.15 (with their exercises in 12.4.16), and then 29 more in five groups of related lints, 12.4.17 to 12.4.21. Section 12.4.22 puts the lints together in one program.</p>
 <p>Each lint is described below in the same way: what it checks, why it matters, a real example with its output, the exact rules that decide when it fires and when it does not, and how to make it go away. The <em>exact rules</em> come from reading the checker and testing it, and they show where the checks are narrow. A lint is a syntactic guess, not a proof, and you will meet both false alarms and mistakes the lint cannot see. Knowing which is which is the skill.</p>
 <p>The checker works with two simple ideas, which explain most of the rules.</p>
 <p>First, it keeps a stack of <em>scopes</em>, one for each block. When <code>let</code> declares a name, the name is added to the innermost scope, together with a flag that says whether it has been read. When the block ends, the names that were never read are reported.</p>
 <p>Second, it knows the <em>global names</em> before it starts reading. It scans the top level for functions, classes, <code>let</code> variables and imports and records them, so a function may call another function that is defined further down the file. The built-in names (such as <code>print</code>, <code>length</code>, <code>Math</code>, <code>ValueError</code>) are known too. Inside a function, the functions that are defined in the same block are known from the start of the block as well, wherever they are written in it.</p>
-<p>One consequence of the first idea: <em>a function sees only its own names, the nested functions of the block it is defined in, and the globals, never the locals of the function around it</em>. That is how y– itself works (it has no closures, Chapter 8), and the linter follows the same rule.</p>
+<p>One consequence of the first idea: <em>a function sees only its own names, the nested functions of the block it is defined in, and the globals, never the locals of the function around it</em>. That is how y– itself works (it has no implicit closures, Chapter 8), and the linter follows the same rule.</p>
 <h3 id="1241-unused-variable"><a class="header" href="#1241-unused-variable">12.4.1 unused-variable</a></h3>
 <p><strong>What it checks.</strong> A variable declared with <code>let</code> inside a function (or in any block) that is never read.</p>
 <p><strong>Why.</strong> An unused variable is usually a mistake: a result you meant to use, a leftover from a refactoring, or a variable you meant to read but misspelled somewhere else, in which case the misspelling is the real bug.</p>
 <pre><code class="language-ymm">define function main(): {
    let unused = 1
    let _quiet = 2
-   let used = 3
+   let const used = 3
    println(used)
 }
 </code></pre>
@@ -270,8 +273,6 @@ warning: u01.ymm (1 warning)
 2 |    let x = 1
   |        ^
   = help: remove it, or start its name with '_' if it is unused on purpose
-  = suggestion: mark it as unused on purpose: `_x`
-2 ~    let _x = 1
 
 warning: u02.ymm (1 warning)
 </code></pre>
@@ -287,7 +288,7 @@ warning: u02.ymm (1 warning)
 <p><code>count += 1</code> and <code>count++</code> produce no warning. In truth the program computes a value no one looks at, but the linter only asks whether a read exists, and <code>+=</code> and <code>++</code> contain a read. The same goes for <code>total = total + x</code>, which reads <code>total</code> on the right-hand side:</p>
 <pre><code class="language-ymm">define function main(): {
    let total = 0
-   let x = 4
+   let const x = 4
    total = total + x
 }
 </code></pre>
@@ -295,8 +296,8 @@ warning: u02.ymm (1 warning)
 </code></pre>
 <p>No warning, although <code>total</code> is never used for anything. This is a <em>false negative</em>: the linter cannot see that the value is a dead end. A variable that is only fed from itself is never reported. Compare <code>u12.ymm</code>, where <code>total</code> is assigned twice from other variables and never read:</p>
 <pre><code class="language-ymm">define function main(): {
-   let a = 1
-   let b = 2
+   let const a = 1
+   let const b = 2
    let total = a + b
    total = a * b
 }
@@ -307,8 +308,6 @@ warning: u02.ymm (1 warning)
 4 |    let total = a + b
   |        ^^^^^
   = help: remove it, or start its name with '_' if it is unused on purpose
-  = suggestion: mark it as unused on purpose: `_total`
-4 ~    let _total = a + b
 
 warning: u12.ymm (1 warning)
 </code></pre>
@@ -361,7 +360,7 @@ c-style
 </code></pre>
 <p>Neither the loop variable <code>i</code> nor the C-style counter <code>k</code> nor the comprehension variable <code>n</code> was flagged. Only <code>sq</code> is.</p>
 <p>A parameter that is never used is a different lint, <code>unused-parameter</code> (12.4.19), so the parameters are not part of this one:</p>
-<pre><code class="language-ymm">define function helper(a, b, c): {
+<pre><code class="language-ymm">define function helper(const a, const b, const c): {
    return a + b + c
 }
 define function main(): {
@@ -464,7 +463,7 @@ warning: u09.ymm (2 warnings)
 <pre><code class="language-ymm">define function main(): {
    let a: int() = 1
    let const b = 2
-   let c := 3
+   let const c := 3
    let a2 = 1
    let a2 = 2
    println(f"{c}")
@@ -686,7 +685,7 @@ Program crashed: error code -3010000, process exit status 1
 <p>Both lines are reported, the assignment and the read. The runtime error that follows points at the same name, line 2 column 4.</p>
 <p><strong>Loop variables end with the loop.</strong></p>
 <pre><code class="language-ymm">define function main(): {
-   for i in [1, 2] do: { println(i) }
+   for const i in [1, 2] do: { println(i) }
    println(i)
 }
 </code></pre>
@@ -717,10 +716,10 @@ Program crashed: error code -3010000, process exit status 1
    println(LIMIT)
    println(Box(3).v)
 }
-define function helper(n): {
+define function helper(const n): {
    return n * LIMIT
 }
-let LIMIT = 10
+let const LIMIT = 10
 define class Box: {
    #public:
       define function __construct__(v): { let self.v = v }
@@ -735,7 +734,7 @@ define class Box: {
 <p>No warnings. <code>helper</code> is defined after <code>main</code>, <code>LIMIT</code> after <code>helper</code>, <code>Box</code> after both.</p>
 <p><strong>Functions do not see the locals of the function around them.</strong> This is the rule of y– that surprises people from other languages, and the linter enforces it. A nested function that uses a variable of its parent is reported as undefined, and it really is: the program crashes.</p>
 <pre><code class="language-ymm">define function main(): {
-   let x = 1
+   let const x = 1
    define function show(): {
       println(x)
    }
@@ -743,13 +742,13 @@ define class Box: {
 }
 </code></pre>
 <pre><code class="language-text">warning[W0001 unused-variable]: 'x' is never read
- --&gt; u13.ymm:2:8
+ --&gt; u13.ymm:2:14
   |
-2 |    let x = 1
-  |        ^
+2 |    let const x = 1
+  |              ^
   = help: remove it, or start its name with '_' if it is unused on purpose
   = suggestion: mark it as unused on purpose: `_x`
-2 ~    let _x = 1
+2 ~    let const _x = 1
 
 warning[W0002 undefined-name]: 'x' is not defined
  --&gt; u13.ymm:4:15
@@ -776,10 +775,10 @@ Program crashed: error code -3010000, process exit status 1
    define function one(): { return two() }
    define function two(): { return 2 }
    println(one())
-   let sq = define lambda function(n): { return n * n }
+   let const sq = define lambda function(n): { return n * n }
    println(sq(3))
    let k = 10
-   let bad = define lambda function(n): { return n * k }
+   let const bad = define lambda function(n): { return n * k }
    println(bad(1))
 }
 </code></pre>
@@ -793,20 +792,20 @@ Program crashed: error code -3010000, process exit status 1
 7 ~    let _k = 10
 
 warning[W0002 undefined-name]: 'k' is not defined
- --&gt; f03.ymm:8:54
+ --&gt; f03.ymm:8:60
   |
-8 |    let bad = define lambda function(n): { return n * k }
-  |                                                      ^ not found in this scope
+8 |    let const bad = define lambda function(n): { return n * k }
+  |                                                            ^ not found in this scope
   = help: define it with `let k = ...` before this line
 
 warning: f03.ymm (2 warnings)
 2
 9
 error[E0013 NameError]: Undefined variable 'k'
- --&gt; f03.ymm:8:54
+ --&gt; f03.ymm:8:60
   |
-8 |    let bad = define lambda function(n): { return n * k }
-  |                                                      ^
+8 |    let const bad = define lambda function(n): { return n * k }
+  |                                                            ^
   = note: NameError (code -3010000): a name is not defined
   = help: declare it first: let k = ...
   = called from:
@@ -956,7 +955,7 @@ done
 </code></pre>
 <p>The warning is placed at the first dead statement, and the help names the statement that made it dead and its line. The checker reports it once per block, however many dead statements there are:</p>
 <pre><code class="language-ymm">define function main(): {
-   for i in [1, 2, 3] do: {
+   for const i in [1, 2, 3] do: {
       if i === 2: { continue }
       println(i)
       break
@@ -1073,7 +1072,7 @@ this still runs
 </code></pre>
 <p>The <code>throw Notice(...)</code> prints a <code>warning[Notice]</code> block and execution goes on, and no <code>unreachable-code</code> warning appears for the line after it.</p>
 <p>The check follows the logic of <code>if</code> and <code>else</code>. If every branch leaves, and there is an <code>else</code>, then the <code>if</code> statement as a whole leaves, and whatever follows it is dead. A bare <code>return</code> (no value) ends a block like any other:</p>
-<pre><code class="language-ymm">define function sign(n): {
+<pre><code class="language-ymm">define function sign(const n): {
    if n &lt; 0: {
       return "negative"
    } elif n === 0: {
@@ -1083,7 +1082,7 @@ this still runs
    }
    println("after the if")
 }
-define function early(n): {
+define function early(const n): {
    if n &gt; 5: {
       return
       println("never")
@@ -1114,7 +1113,7 @@ negative
 small
 </code></pre>
 <p>Every path through <code>sign</code> returns (the <code>if</code>, the <code>elif</code> and the <code>else</code> all do), so the <code>println</code> on line 9 is dead, and the help names the <code>if</code> on line 2 instead of a single statement: “every branch of the if/else on line 2 returns, throws, breaks or continues”. In <code>early</code>, the <code>return</code> with no value ends its block and the next line is dead. Both rules need the full set of branches. An <code>if</code> with no <code>else</code>, or with one branch that can fall through, does not end the block, because the code after it can run:</p>
-<pre><code class="language-ymm">define function f(n): {
+<pre><code class="language-ymm">define function f(const n): {
    if n &gt; 0: { return 1 }
    println("reachable")
 }
@@ -1128,7 +1127,7 @@ define function main(): {
 </code></pre>
 <p>The check stays local in one more way. It looks at one block at a time, from the top down, and reports the first dead statement. A <code>return</code> inside a <code>while</code> body, for instance, ends that body, not the code after the loop.</p>
 <p>Other places where the rule applies: inside the arms of a <code>switch</code>, inside <code>try</code> and <code>catch</code> blocks, in loop bodies and inside lambdas:</p>
-<pre><code class="language-ymm">define function f(n): {
+<pre><code class="language-ymm">define function f(const n): {
    switch n: {
       case 1 then do: {
          return "one"
@@ -1176,22 +1175,22 @@ cleanup
 </code></pre>
 <p>The second program shows a <code>return</code> inside a <code>try</code> with a <code>finally</code>. The statement after the <code>return</code> is dead, but the <code>finally</code> block is not: the output shows <code>cleanup</code> printed, then <code>1</code>. The checker does not treat <code>finally</code> as dead code.</p>
 <pre><code class="language-ymm">define function main(): {
-   let f = define lambda function(n): { let waste = 1
+   let const f = define lambda function(n): { let waste = 1
       return n }
    println(f(1))
-   let g = define lambda function(n): { return 1
+   let const g = define lambda function(n): { return 1
       println(2) }
    println(g(1))
 }
 </code></pre>
 <pre><code class="language-text">warning[W0001 unused-variable]: 'waste' is never read
- --&gt; m03.ymm:2:45
+ --&gt; m03.ymm:2:51
   |
-2 |    let f = define lambda function(n): { let waste = 1
-  |                                             ^^^^^
+2 |    let const f = define lambda function(n): { let waste = 1
+  |                                                   ^^^^^
   = help: remove it, or start its name with '_' if it is unused on purpose
   = suggestion: mark it as unused on purpose: `_waste`
-2 ~    let f = define lambda function(n): { let _waste = 1
+2 ~    let const f = define lambda function(n): { let _waste = 1
 
 warning[W0008 unreachable-code]: this code never runs
  --&gt; m03.ymm:6:7
@@ -1503,7 +1502,7 @@ define function main(): {
 <p><strong>What it checks.</strong> A <code>catch</code> block with no statements at all. A block that holds only a comment is empty too, since comments are not statements.</p>
 <p><strong>Why.</strong> An empty catch hides an error completely. Errors that vanish are the hardest to debug, because the symptom appears much later and far away.</p>
 <pre><code class="language-ymm">define function main(): {
-   let zero = 0
+   let const zero = 0
    try: {
       println(10 / zero)
    } catch DivisionByZeroError do: { }
@@ -1609,15 +1608,15 @@ warning: s09.ymm (1 warning)
 </code></pre>
 <p>The method <code>bump</code> does <code>self.n = self.n</code> and then increments; the first line does nothing, and the lint says so at the second <code>self.n</code>.</p>
 <pre><code class="language-ymm">define function main(): {
-   let x = 5
-   let y = 5
+   let const x = 5
+   let const y = 5
    if x == x: { println("a") }
    if x != x: { println("b") }
    if x &lt; x: { println("c") }
    if x === x: { println("d") }
    if x == y: { println("e") }
    println(x + 0 == x + 0)
-   let nan = 0.0 / 1
+   let const nan = 0.0 / 1
    if nan != nan: { println("nan trick") }
 }
 </code></pre>
@@ -1675,7 +1674,7 @@ true
    while false do: { println("never") }
    while true do: { break }
    while 1 do: { break }
-   let x = 1 if true else 2
+   let const x = 1 if true else 2
    do: { println("once") } while false
    println(x)
 }
@@ -1730,7 +1729,7 @@ once
 <p>For <code>if</code> and <code>elif</code>, both polarities are flagged. For <code>while</code>, only the “always false” one.</p>
 <p>The checker only examines <em>literals</em>. It does not evaluate anything:</p>
 <pre><code class="language-ymm">define function main(): {
-   let x = 5
+   let const x = 5
    if 1 === 1: { println("tautology") }
    if x &gt; 0 or true: { println("or true") }
    if "text": { println("string") }
@@ -1758,18 +1757,18 @@ not
 <p><strong>What it checks.</strong> A name of your own that is the name of a built-in: a variable declared with <code>let</code> (in a function, a block, or at the top level of the file), a function declared with <code>define function</code> (top-level or nested), a function or lambda parameter, or a class. The built-in may be a function such as <code>print</code> or <code>length</code>, a type function such as <code>list</code> or <code>int</code>, or an error class such as <code>Error</code>.</p>
 <p><strong>Why.</strong> Names in y– are looked up at run time, and a local variable is found before a built-in. Once you write <code>let length = 3</code>, every call to <code>length(...)</code> in that scope reaches your variable instead of the function. The program does not crash right away, which is what makes it dangerous.</p>
 <pre><code class="language-ymm">define function main(): {
-   let n = 3
+   let const n = 3
    println(length([1, 2]))
-   let length = 10
+   let const length = 10
    println(length)
    println(n)
 }
 </code></pre>
 <pre><code class="language-text">warning[W0003 shadowed-builtin]: 'length' hides the built-in of the same name
- --&gt; s06.ymm:4:8
+ --&gt; s06.ymm:4:14
   |
-4 |    let length = 10
-  |        ^^^^^^
+4 |    let const length = 10
+  |              ^^^^^^
   = help: rename it; while it exists, calls to the built-in 'length' reach this variable instead
 
 warning: s06.ymm (1 warning)
@@ -1779,33 +1778,33 @@ warning: s06.ymm (1 warning)
 </code></pre>
 <p>The first call, <code>length([1, 2])</code>, prints <code>2</code>, since it comes before the declaration. After the declaration, <code>length</code> is the number 10. A call to <code>length(...)</code> there would be a call of an integer, an error. The warning is placed at the name and its help tells you the consequence.</p>
 <pre><code class="language-ymm">define function main(): {
-   let list = [1]
-   let print2 = 2
-   let length = 3
-   let type = "t"
-   let range = 1
+   let const list = [1]
+   let const print2 = 2
+   let const length = 3
+   let const type = "t"
+   let const range = 1
    println(list, print2, length, type, range)
 }
 </code></pre>
 <pre><code class="language-text">warning[W0003 shadowed-builtin]: 'list' hides the built-in of the same name
- --&gt; s04.ymm:2:8
+ --&gt; s04.ymm:2:14
   |
-2 |    let list = [1]
-  |        ^^^^
+2 |    let const list = [1]
+  |              ^^^^
   = help: rename it; while it exists, calls to the built-in 'list' reach this variable instead
 
 warning[W0003 shadowed-builtin]: 'length' hides the built-in of the same name
- --&gt; s04.ymm:4:8
+ --&gt; s04.ymm:4:14
   |
-4 |    let length = 3
-  |        ^^^^^^
+4 |    let const length = 3
+  |              ^^^^^^
   = help: rename it; while it exists, calls to the built-in 'length' reach this variable instead
 
 warning[W0003 shadowed-builtin]: 'range' hides the built-in of the same name
- --&gt; s04.ymm:6:8
+ --&gt; s04.ymm:6:14
   |
-6 |    let range = 1
-  |        ^^^^^
+6 |    let const range = 1
+  |              ^^^^^
   = help: rename it; while it exists, calls to the built-in 'range' reach this variable instead
 
 warning: s04.ymm (3 warnings)
@@ -1856,13 +1855,13 @@ warning: s05.ymm (2 warnings)
 </code></pre>
 <p>There are two warnings: the local <code>input</code>, and the top-level <code>define function println(x)</code>, which the lint underlines at the name <code>println</code>. The program prints nothing at all, and that is the proof of the danger: <code>println(input)</code> and <code>println(size(1))</code> called the user’s version, which returns its argument and prints nothing. Do not do this.</p>
 <p>Parameters and globals are reported in the same way:</p>
-<pre><code class="language-ymm">let list = [1, 2]
+<pre><code class="language-ymm">let const list = [1, 2]
 define function sum(items): {
    let total = 0
-   for v in items do: { total += v }
+   for const v in items do: { total += v }
    return total
 }
-define function show(print, max): {
+define function show(const print, const max): {
    return print + max
 }
 define function main(): {
@@ -1870,10 +1869,10 @@ define function main(): {
 }
 </code></pre>
 <pre><code class="language-text">warning[W0003 shadowed-builtin]: 'list' hides the built-in of the same name
- --&gt; y09.ymm:1:5
+ --&gt; y09.ymm:1:11
   |
-1 | let list = [1, 2]
-  |     ^^^^
+1 | let const list = [1, 2]
+  |           ^^^^
   = help: rename it; while it exists, calls to the built-in 'list' reach this variable instead
 
 warning[W0003 shadowed-builtin]: 'sum' hides the built-in of the same name
@@ -1884,17 +1883,17 @@ warning[W0003 shadowed-builtin]: 'sum' hides the built-in of the same name
   = help: rename it; while it exists, calls to the built-in 'sum' reach this variable instead
 
 warning[W0003 shadowed-builtin]: 'print' hides the built-in of the same name
- --&gt; y09.ymm:7:22
+ --&gt; y09.ymm:7:28
   |
-7 | define function show(print, max): {
-  |                      ^^^^^
+7 | define function show(const print, const max): {
+  |                            ^^^^^
   = help: rename it; while it exists, calls to the built-in 'print' reach this variable instead
 
 warning[W0003 shadowed-builtin]: 'max' hides the built-in of the same name
- --&gt; y09.ymm:7:29
+ --&gt; y09.ymm:7:41
   |
-7 | define function show(print, max): {
-  |                             ^^^
+7 | define function show(const print, const max): {
+  |                                         ^^^
   = help: rename it; while it exists, calls to the built-in 'max' reach this variable instead
 
 warning: y09.ymm (4 warnings)
@@ -1911,7 +1910,7 @@ warning: y09.ymm (4 warnings)
 <h3 id="12410-missing-main"><a class="header" href="#12410-missing-main">12.4.10 missing-main</a></h3>
 <p><strong>What it checks.</strong> A program, as a whole file, that has no function called <code>main</code>.</p>
 <p><strong>Why.</strong> A y– program starts by calling <code>main()</code> (Chapter 2). Without it, nothing runs except the top-level declarations: the functions and classes are created, the global <code>let</code> statements are evaluated, and the program ends. The result is a program that exits with status 0 and does nothing. That is almost never what you want, and it is easy to do after renaming a function or when you run the wrong file.</p>
-<pre><code class="language-ymm">define function helper(n): {
+<pre><code class="language-ymm">define function helper(const n): {
    return n + 1
 }
 let answer = 42
@@ -1919,7 +1918,7 @@ let answer = 42
 <pre><code class="language-text">warning[W0012 missing-main]: this program has no main() function
  --&gt; y01.ymm:1:1
   |
-1 | define function helper(n): {
+1 | define function helper(const n): {
   | ^^^^^^
   = help: the program runs `define function main(): { ... }`; without it only the top-level declarations are executed
 
@@ -1969,10 +1968,10 @@ warning: y02.ymm (1 warning)
 <p><strong>What it checks.</strong> At the top level of a file, a function that has the same name and the same parameters as one defined earlier, or a class that has the same name as one defined earlier.</p>
 <p><strong>Why.</strong> The second definition would replace the first, so the first could never be called. Usually one of the two is a pasted copy that should have been renamed, and the program does not do what its text suggests.</p>
 <p>For a function, y– treats this as a mistake and refuses to start the program. The check reports it as an error, before anything runs, and the summary says <code>could not compile</code>:</p>
-<pre><code class="language-ymm">define function area(w, h): {
+<pre><code class="language-ymm">define function area(const w, const h): {
    return w * h
 }
-define function area(w, h): {
+define function area(const w, const h): {
    return w * h * 2
 }
 define function main(): {
@@ -1982,7 +1981,7 @@ define function main(): {
 <pre><code class="language-text">error[duplicate-definition]: 'area' is defined twice with the same parameters
  --&gt; y03b.ymm:4:17
   |
-4 | define function area(w, h): {
+4 | define function area(const w, const h): {
   |                 ^^^^
   = help: the earlier definition is on line 1; remove one, or give the two different parameters (an overload)
 
@@ -1990,13 +1989,13 @@ error: could not compile y03b.ymm (1 error)
 </code></pre>
 <p>The report is for the name of the second definition, and its help names the line of the first: “the earlier definition is on line 1; remove one, or give the two different parameters (an overload)”. The severity is <code>error</code>, and the header carries no code (the check is still the lint <code>duplicate-definition</code>, <code>W0011</code> in <code>ymm explain</code>): the same check reports a repeated class as a warning (below). Nothing runs, so the program prints nothing.</p>
 <p><strong>What counts as “the same”.</strong> The lint compares the <em>signature</em>: the names of the parameters, whether each is <code>*args</code> or <code>**kwargs</code>, and the declared types. The default values are not part of it, so <code>f(a, b)</code> and <code>f(a, b = 2)</code> are the same signature. Functions with different parameter lists are different functions: they are <em>overloads</em>, which y– allows (Chapter 8). This program defines three functions called <code>area</code>, and there is nothing to report:</p>
-<pre><code class="language-ymm">define function area(w, h): {
+<pre><code class="language-ymm">define function area(const w, const h): {
    return w * h
 }
-define function area(w): {
+define function area(const w): {
    return w * w
 }
-define function area(w, h, d): {
+define function area(const w, const h, const d): {
    return w * h * d
 }
 define function main(): {
@@ -2140,8 +2139,8 @@ Successfully compiled to t13.ymc
 <p><strong>What it checks.</strong> A statement that is only an expression, whose value is computed and thrown away, when the expression can have no effect: a name, a number, a string, <code>true</code> or <code>false</code>, a comparison or arithmetic on such things, a field read (<code>x.length</code>), an element read (<code>xs[0]</code>), or a list of those.</p>
 <p><strong>Why.</strong> An expression statement only matters for its side effects, and these expressions have none. They usually mean that a line does not say what its author thought: <code>x + 1</code> instead of <code>x = x + 1</code>, <code>x == 4</code> instead of an <code>if</code>, a name with no call parentheses (<code>cleanup</code> instead of <code>cleanup()</code>), or a mistyped keyword.</p>
 <pre><code class="language-ymm">define function main(): {
-   let x = 4
-   let name = "ann"
+   let const x = 4
+   let const name = "ann"
    x + 1
    x
    name
@@ -2230,8 +2229,8 @@ Program crashed: error code -3020000, process exit status 1
 <h3 id="12414-use-before-definition"><a class="header" href="#12414-use-before-definition">12.4.14 use-before-definition</a></h3>
 <p><strong>What it checks.</strong> A <code>let</code> at the top level of the file whose value calls a function that is defined further down the file.</p>
 <p><strong>Why.</strong> The functions of a file are known to each other before anything runs, so a function body may call a function defined below it. That is not true for the <em>initialisers</em> of global variables. They run, in order, while the file is being loaded, and the functions are created in order too. A global <code>let</code> that calls a function which has not been created yet fails with a <code>NameError</code>.</p>
-<pre><code class="language-ymm">let base = 10
-let limit = compute()
+<pre><code class="language-ymm">let const base = 10
+let const limit = compute()
 define function compute(): {
    return base * 2
 }
@@ -2240,29 +2239,29 @@ define function main(): {
 }
 </code></pre>
 <pre><code class="language-text">warning[W0007 use-before-definition]: 'compute' is called before it is defined
- --&gt; y07.ymm:2:13
+ --&gt; y07.ymm:2:19
   |
-2 | let limit = compute()
-  |             ^^^^^^^
+2 | let const limit = compute()
+  |                   ^^^^^^^
   = help: functions are not hoisted: move `define function compute` (line 3) above this line
 
 warning: y07.ymm (1 warning)
 error[E0013 NameError]: Undefined variable 'compute'
- --&gt; y07.ymm:2:13
+ --&gt; y07.ymm:2:19
   |
-2 | let limit = compute()
-  |             ^^^^^^^
+2 | let const limit = compute()
+  |                   ^^^^^^^
   = note: NameError (code -3010000): a name is not defined
   = help: declare it first: let compute = ...
 
 Program crashed: error code -3010000, process exit status 1
 </code></pre>
 <p>The warning is placed at the call and names the line of the definition: “functions are not hoisted: move <code>define function compute</code> (line 3) above this line”. The run then fails at the same place, with the NameError that the warning predicted. The cure is to move the function up, above the <code>let</code>:</p>
-<pre><code class="language-ymm">let base = 10
+<pre><code class="language-ymm">let const base = 10
 define function compute(): {
    return base * 2
 }
-let limit = compute()
+let const limit = compute()
 define function main(): {
    println(limit)
 }
@@ -2312,12 +2311,30 @@ define function main(): {
   |     ^
   = help: the second `let` replaces the first; assign with `g = ...` instead, or use another name
 
+warning[W0044 never-changed]: 'g' is never changed
+ --&gt; y08.ymm:2:5
+  |
+2 | let g = 2
+  |     ^ only read
+  = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const g`
+2 ~ let const g = 2
+
 warning[W0004 redeclared-variable]: 'a' is declared again in the same scope
  --&gt; y08.ymm:5:8
   |
 5 |    let a = 2
   |        ^
   = help: the second `let` replaces the first; assign with `a = ...` instead, or use another name
+
+warning[W0044 never-changed]: 'a' is never changed
+ --&gt; y08.ymm:5:8
+  |
+5 |    let a = 2
+  |        ^ only read
+  = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const a`
+5 ~    let const a = 2
 
 warning[W0026 shadowed-variable]: 'a' hides the variable of the same name
  --&gt; y08.ymm:7:11
@@ -2326,7 +2343,16 @@ warning[W0026 shadowed-variable]: 'a' hides the variable of the same name
   |           ^
   = help: the outer 'a' (line 5) is untouched and comes back when this block ends; assign with `a = ...` to change it, or pick another name
 
-warning: y08.ymm (3 warnings)
+warning[W0044 never-changed]: 'a' is never changed
+ --&gt; y08.ymm:7:11
+  |
+7 |       let a = 3
+  |           ^ only read
+  = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const a`
+7 ~       let const a = 3
+
+warning: y08.ymm (6 warnings)
 3
 2 2
 </code></pre>
@@ -2341,26 +2367,26 @@ warning: y08.ymm (3 warnings)
 <li>A redeclared variable is also checked by <code>unused-variable</code>, so it can give two warnings (see the <code>a2</code> example in 12.4.1).</li>
 </ul>
 <p>This program shows one reported case and the silent ones:</p>
-<pre><code class="language-ymm">define function main(a): {
-   let a = 1
+<pre><code class="language-ymm">define function main(const a): {
+   let const a = 1
    let k = 0
    for let i = 0 if i &lt; 2 then i++ do: { k += i }
    for let i = 0 if i &lt; 2 then i++ do: { k += i }
    try: {
-      let t = 1
+      let const t = 1
       println(t)
    } catch Error do: {
-      let t = 2
+      let const t = 2
       println(t)
    }
    println(a, k)
 }
 </code></pre>
 <pre><code class="language-text">warning[W0004 redeclared-variable]: 'a' is declared again in the same scope
- --&gt; t14.ymm:2:8
+ --&gt; t14.ymm:2:14
   |
-2 |    let a = 1
-  |        ^
+2 |    let const a = 1
+  |              ^
   = help: 'a' is already a parameter; assign with `a = ...` instead, or use another name
 
 warning: t14.ymm (1 warning)
@@ -2369,7 +2395,7 @@ warning: t14.ymm (1 warning)
 </code></pre>
 <p>One report, for <code>let a = 1</code> on line 2: <code>a</code> is already a parameter. Nothing else is reported: the two <code>for</code> loops each own an <code>i</code>, and <code>t</code> is declared once in the <code>try</code> body and once in the <code>catch</code> body.</p>
 <p><strong>How to silence it.</strong> Use <code>name = value</code> to change a variable. If you need a second variable, give it its own name. If the first declaration was a mistake, delete it.</p>
-<h3 id="exercises-for-12410-to-12415"><a class="header" href="#exercises-for-12410-to-12415">Exercises for 12.4.10 to 12.4.15</a></h3>
+<h3 id="12416-exercises-for-12410-to-12415"><a class="header" href="#12416-exercises-for-12410-to-12415">12.4.16 Exercises for 12.4.10 to 12.4.15</a></h3>
 <p>Exercise 12-26. Write a file with <code>define function Main()</code>. Read the warning. Does the program do anything when you run it?</p>
 <p>Exercise 12-27. Define two functions called <code>size</code>, one with the parameter <code>x</code> and one with <code>x, y</code>. Is there a warning? Make the two parameter lists equal and run the program again. What happens at run time?</p>
 <p>Exercise 12-28. Write a <code>switch</code> on a local variable whose <code>case</code> body only calls <code>println</code>. Compile it with <code>-c</code>. Add <code>break</code>, and compile it again.</p>
@@ -2380,8 +2406,8 @@ warning: t14.ymm (1 warning)
 <p>Seven lints look at comparisons and conditions. Most of them exist because y– differs from the language you may know best: <code>==</code> and <code>!=</code> compare <em>truthiness</em>, <code>===</code> and <code>!==</code> compare <em>values</em>, <code>a &lt; b &lt; c</code> means <code>(a &lt; b) &lt; c</code>, and <code>&amp;&amp;</code> is a bitwise operator, not “and” (Chapter 3 treats the operators). Each lint catches the place where the habit of another language turns into a wrong answer.</p>
 <p><strong>truthiness-comparison.</strong> <em>What it checks.</em> A <code>==</code> or <code>!=</code> with a literal on one side: a number, a string, <code>None</code>. <em>Why.</em> <code>x == 5</code> does not ask whether <code>x</code> is five. It asks whether <code>x</code> and <code>5</code> are both true or both false in the sense of Chapter 3, and every non-zero number is true. So <code>count == 7</code> is true when <code>count</code> is 5. The program below asks three questions of <code>count</code>, which is 5, and then prints the loose and the strict answer to <code>2 == 5</code>:</p>
 <pre><code class="language-ymm">define function main(): {
-   let count = 5
-   let flag = 0
+   let const count = 5
+   let const flag = 0
    if count == 5: { println("five") }
    if count == 7: { println("seven") }
    if count != 0: { println("nonzero") }
@@ -2438,23 +2464,23 @@ false
 <p><em>The rules.</em> Only a literal on one side counts. <code>x == y</code> with two variables is not reported, since the lint cannot know what <code>y</code> holds. A comparison with <code>true</code> or <code>false</code> is reported by <code>redundant-bool-comparison</code> below, not by this lint. The strict operators are never reported by this lint. If the loose meaning is what you want, because you really mean “is it truthy”, write the condition alone: <code>if count: { ... }</code>.</p>
 <p><strong>bitwise-on-conditions.</strong> <em>What it checks.</em> <code>&amp;&amp;</code> or <code>||</code> with a comparison or a boolean on either side. <em>Why.</em> In y– the doubled operators work on the bits of integers: <code>&amp;&amp;</code> is bitwise and, <code>||</code> is bitwise or. They do not stop early, and on booleans they give an integer. The logical operators are the single ones, <code>&amp;</code> and <code>|</code>, or the words <code>and</code> and <code>or</code>.</p>
 <pre><code class="language-ymm">define function main(): {
-   let a = 3
-   let b = 1
-   let both = a &gt; 1 &amp;&amp; b &lt; 2
-   let ok = a &gt; 1 &amp; b &lt; 2
+   let const a = 3
+   let const b = 1
+   let const both = a &gt; 1 &amp;&amp; b &lt; 2
+   let const ok = a &gt; 1 &amp; b &lt; 2
    println(both)
    println(ok)
    println(a &gt; 1 || b &gt; 5)
 }
 </code></pre>
 <pre><code class="language-text">warning[W0019 bitwise-on-conditions]: `&amp;&amp;` is the bitwise operator
- --&gt; k02.ymm:4:21
+ --&gt; k02.ymm:4:27
   |
-4 |    let both = a &gt; 1 &amp;&amp; b &lt; 2
-  |                     ^^
+4 |    let const both = a &gt; 1 &amp;&amp; b &lt; 2
+  |                           ^^
   = help: in y-- `&amp;&amp;` works on the bits of integers and does not short-circuit; the logical operator is `&amp;` (or `and`)
   = suggestion: use the logical operator `&amp;`
-4 ~    let both = a &gt; 1 &amp; b &lt; 2
+4 ~    let const both = a &gt; 1 &amp; b &lt; 2
 
 warning[W0019 bitwise-on-conditions]: `||` is the bitwise operator
  --&gt; k02.ymm:8:18
@@ -2473,7 +2499,7 @@ true
 <p>The first line of output is <code>1</code>, not <code>true</code>: <code>a &gt; 1 &amp;&amp; b &lt; 2</code> is the bitwise and of two booleans and gives the integer 1. The version with <code>&amp;</code> gives <code>true</code>, and the last line (<code>||</code>, flagged too) gives <code>1</code> again. The suggestion replaces the operator with the logical one.</p>
 <p><strong>chained-comparison.</strong> <em>What it checks.</em> Two ordering operators in a row: <code>1 &lt; x &lt; 10</code>. <em>Why.</em> The expression is <code>(1 &lt; x) &lt; 10</code>. The true or false result of the first comparison is then compared with 10, and that is nearly always true:</p>
 <pre><code class="language-ymm">define function main(): {
-   let x = 5
+   let const x = 5
    println(1 &lt; x &lt; 10)
    println(10 &lt; x &lt; 1)
    println(1 &lt; x &amp; x &lt; 10)
@@ -2501,7 +2527,7 @@ true
 <p><code>10 &lt; x &lt; 1</code> is true too, though no number is both above 10 and below 1. The lint underlines the second operator and tells you the correct form, <code>a &lt; b &amp; b &lt; c</code>. Only the ordering operators <code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code> and <code>&gt;=</code> are checked. Chains of <code>==</code> or <code>===</code> are not reported.</p>
 <p><strong>float-comparison.</strong> <em>What it checks.</em> <code>===</code> or <code>!==</code> with a float literal that has a fractional part, as in <code>total === 0.3</code>. <em>Why.</em> Floats carry rounding error: <code>0.1 + 0.2</code> is <code>0.30000000000000004</code>, so the strict comparison with <code>0.3</code> is false.</p>
 <pre><code class="language-ymm">define function main(): {
-   let total = 0.1 + 0.2
+   let const total = 0.1 + 0.2
    if total === 0.3: { println("equal") } else: { println("different") }
    println(total)
    if abs(total - 0.3) &lt; 0.000001: { println("close enough") }
@@ -2530,7 +2556,7 @@ not half
 </code></pre>
 <p>The program prints <code>different</code> for the comparison with <code>0.3</code>, and <code>close enough</code> for the version that compares the distance with a small tolerance. The <code>help</code> of the lint shows the same remedy, <code>abs(a - b) &lt; 1e-9</code>. Float literals that are whole numbers (<code>0.0</code>, <code>1.0</code>) are exempt, because those values are exact:</p>
 <pre><code class="language-ymm">define function main(): {
-   let x = 1.5
+   let const x = 1.5
    println(x === 1.0)
    println(x === 2.5)
    println(2.5 !== x)
@@ -2560,7 +2586,7 @@ false
 <p>Only the two comparisons with <code>2.5</code> are reported. (The loose <code>x == 2.5</code> is a <code>truthiness-comparison</code>, not a <code>float-comparison</code>.)</p>
 <p><strong>redundant-bool-comparison.</strong> <em>What it checks.</em> <code>==</code> or <code>!=</code> against <code>true</code> or <code>false</code>, with the literal on either side. <em>Why.</em> <code>==</code> already compares truthiness, so <code>ready == false</code> says no more than <code>not ready</code>, and <code>ready == true</code> no more than <code>ready</code>. The strict forms <code>=== true</code> and <code>!== true</code> are not reported: they test for the value <code>true</code> itself, which is a different question.</p>
 <pre><code class="language-ymm">define function main(): {
-   let b = true
+   let const b = true
    println(b === true)
    println(b != true)
    println(true == b)
@@ -2599,7 +2625,7 @@ true
 <p>The first line, <code>b === true</code>, is silent. <code>b != true</code> and <code>true == b</code> are reported. <code>b == 1</code> is a different lint, <code>truthiness-comparison</code>, since <code>1</code> is a number and not a boolean. Notice that <code>b == 1</code> printed <code>true</code> because <code>b</code> is true and <code>1</code> is true; it would print <code>true</code> for <code>b == 5</code> as well.</p>
 <p><strong>duplicate-condition.</strong> <em>What it checks.</em> An <code>elif</code> whose condition is the same as an earlier one in the same chain. <em>Why.</em> The first branch with a true condition wins, so the later copy can never run. It is usually a pasted line whose condition was not edited.</p>
 <pre><code class="language-ymm">define function main(): {
-   let n = 3
+   let const n = 3
    if n &gt; 5: {
       println("big")
    } elif n &gt; 5: {
@@ -2622,7 +2648,7 @@ medium
 <p>The first <code>n &gt; 5</code> is false, so the second <code>n &gt; 5</code> is false as well and the branch is dead. The output is <code>medium</code>, from the third branch. The report is placed at the repeated condition. Conditions are compared as text of the expression, so <code>n &gt; 5</code> and <code>5 &lt; n</code> count as different.</p>
 <p><strong>duplicate-case.</strong> <em>What it checks.</em> Two <code>case</code> values of one <code>switch</code> that are the same literal. <em>Why.</em> The first matching case wins, so the second body never runs.</p>
 <pre><code class="language-ymm">define function main(): {
-   let color = "red"
+   let const color = "red"
    switch color: {
       case "red" then do: { println("stop") break }
       case "green" then do: { println("go") break }
@@ -2682,22 +2708,22 @@ warning: k09.ymm (2 warnings)
 <p><strong>inplace-result.</strong> <em>What it checks.</em> <code>let t = s.upper()</code> and any other <code>let</code> or assignment that stores the result of an in-place method called on a plain variable. <em>Why.</em> The method has already changed <code>s</code>, so <code>t</code> and <code>s</code> are the same value. A programmer who expects <code>s</code> to stay as it was, as in most other languages, loses it.</p>
 <pre><code class="language-ymm">define function main(): {
    let s = "abc"
-   let t = s.upper()
+   let const t = s.upper()
    println(s)
    println(t)
-   let u = ($s).lower()
+   let const u = ($s).lower()
    println(s)
    println(u)
 }
 </code></pre>
 <pre><code class="language-text">warning[W0022 inplace-result]: 'upper' also changes 's' itself
- --&gt; k08.ymm:3:12
+ --&gt; k08.ymm:3:18
   |
-3 |    let t = s.upper()
-  |            ^
+3 |    let const t = s.upper()
+  |                  ^
   = help: methods work in place and return the receiver, so 't' and 's' both hold the new value; `($s).upper(...)` works on a copy
   = suggestion: work on a copy: `($s).upper(...)`
-3 ~    let t = ($s).upper()
+3 ~    let const t = ($s).upper()
 
 warning: k08.ymm (1 warning)
 ABC
@@ -2714,11 +2740,11 @@ abc
 <h3 id="12419-parameters-imports-and-shadowing"><a class="header" href="#12419-parameters-imports-and-shadowing">12.4.19 Parameters, imports and shadowing</a></h3>
 <p>Five lints are about names that exist but do no work, or that hide each other.</p>
 <p><strong>unused-parameter.</strong> <em>What it checks.</em> A parameter of a function that the body never reads. <em>Why.</em> Either the code that used it was removed, and the callers still pass a value, or the body uses another name by mistake.</p>
-<pre><code class="language-ymm">define function area(width, height, unit): {
+<pre><code class="language-ymm">define function area(const width, const height, unit): {
    return width * height
 }
 
-define function describe(_prefix, name): {
+define function describe(_prefix, const name): {
    return f"item {name}"
 }
 
@@ -2728,10 +2754,10 @@ define function main(): {
 }
 </code></pre>
 <pre><code class="language-text">warning[W0024 unused-parameter]: parameter 'unit' is never read
- --&gt; k20.ymm:1:37
+ --&gt; k20.ymm:1:49
   |
-1 | define function area(width, height, unit): {
-  |                                     ^^^^
+1 | define function area(const width, const height, unit): {
+  |                                                 ^^^^
   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
 
 warning: k20.ymm (1 warning)
@@ -2743,7 +2769,7 @@ item pen
 <pre><code class="language-ymm">import Math
 import Os
 
-define function area(w, h, unit): {
+define function area(const w, const h, unit): {
    let unit = "cm"
    return w * h
 }
@@ -2782,37 +2808,37 @@ warning: k11.ymm (3 warnings)
 </code></pre>
 <p><code>Os</code> is imported on line 2 and never used, and the report is at its name. <code>Math</code> is used by <code>Math.Sqrt(16)</code>. The program also shows two neighbours of the lint: <code>let unit = "cm"</code> in <code>area</code> redeclares the parameter <code>unit</code> (<code>redeclared-variable</code>, 12.4.15), and it is unused, so <code>unused-variable</code> reports the same name. (Chapter 13 describes imports.)</p>
 <p><strong>shadowed-variable.</strong> <em>What it checks.</em> A <code>let</code> in an inner block (an <code>if</code>, a loop, a <code>try</code>) whose name is already a variable or a parameter of an outer block of the same function. <em>Why.</em> The new variable hides the old one inside the block, and the assignments to it do not reach the old one. The old value comes back when the block ends. It is the same trap as in many languages, and in y– there is no closure to make it useful.</p>
-<pre><code class="language-ymm">define function scale(values, factor): {
+<pre><code class="language-ymm">define function scale(values, const factor): {
    let result = []
-   for v in values do: {
-      let factor = factor * 2
+   for const v in values do: {
+      let const factor = factor * 2
       result.append(v * factor)
    }
    return result
 }
 
 define function main(): {
-   let n = 10
-   for n in [1, 2] do: { println(n) }
+   let const n = 10
+   for const n in [1, 2] do: { println(n) }
    if n &gt; 5: {
-      let n = 0
+      let const n = 0
       println(n)
    }
    println(n, scale([1, 2], 3))
 }
 </code></pre>
 <pre><code class="language-text">warning[W0026 shadowed-variable]: 'factor' hides the parameter of the same name
- --&gt; k19.ymm:4:11
+ --&gt; k19.ymm:4:17
   |
-4 |       let factor = factor * 2
-  |           ^^^^^^
+4 |       let const factor = factor * 2
+  |                 ^^^^^^
   = help: the outer 'factor' (line 1) is untouched and comes back when this block ends; assign with `factor = ...` to change it, or pick another name
 
 warning[W0026 shadowed-variable]: 'n' hides the variable of the same name
-  --&gt; k19.ymm:14:11
+  --&gt; k19.ymm:14:17
    |
-14 |       let n = 0
-   |           ^
+14 |       let const n = 0
+   |                 ^
    = help: the outer 'n' (line 11) is untouched and comes back when this block ends; assign with `n = ...` to change it, or pick another name
 
 warning: k19.ymm (2 warnings)
@@ -2907,12 +2933,12 @@ warning: k12.ymm (3 warnings)
 <p><strong>empty-block.</strong> <em>What it checks.</em> An <code>if</code>, a <code>while</code> or a <code>for</code> whose body is <code>{ }</code>. <em>Why.</em> The statement does nothing. It is a placeholder that was never filled in, or code that was deleted without the statement around it.</p>
 <p><strong>negative-step-range.</strong> <em>What it checks.</em> A literal range with a bound that makes it empty: <code>5..1</code>, <code>10...1</code>, <code>1..1</code>. <em>Why.</em> A range counts upwards, so a loop over it never runs. For a range that goes the wrong way the help says how to count down, with <code>range(a, b, -1)</code>; for equal bounds it says the range is always empty.</p>
 <pre><code class="language-ymm">define function main(): {
-   let n = 4
+   let const n = 4
    if n &gt; 1: { } else: { println("small") }
    while n &gt; 5 do: { }
-   for i in 10...1 do: { println(i) }
-   for i in 1..1 do: { println(i) }
-   for i in range(5, 1) do: { println(i) }
+   for const i in 10...1 do: { println(i) }
+   for const i in 1..1 do: { println(i) }
+   for const i in range(5, 1) do: { println(i) }
    println("done")
 }
 </code></pre>
@@ -2931,17 +2957,17 @@ warning[W0027 empty-block]: this while has an empty body
   = help: it does nothing; write the body, or remove the statement
 
 warning[W0042 negative-step-range]: this range is empty
- --&gt; k26.ymm:5:13
+ --&gt; k26.ymm:5:19
   |
-5 |    for i in 10...1 do: { println(i) }
-  |             ^^
+5 |    for const i in 10...1 do: { println(i) }
+  |                   ^^
   = help: a range counts upwards: 10 to 1 holds nothing; swap the bounds, or count down with range(10, 0, -1)
 
 warning[W0042 negative-step-range]: this range is empty
- --&gt; k26.ymm:6:13
+ --&gt; k26.ymm:6:19
   |
-6 |    for i in 1..1 do: { println(i) }
-  |             ^
+6 |    for const i in 1..1 do: { println(i) }
+  |                   ^
   = help: an exclusive range with equal bounds is always empty; use 1...1 to include the value
 
 warning: k26.ymm (4 warnings)
@@ -2953,12 +2979,12 @@ done
 <p><strong>identical-branches.</strong> <em>What it checks.</em> The conditional expression <code>a if c else b</code> with the same expression for <code>a</code> and <code>b</code>. <em>Why.</em> The condition changes nothing.</p>
 <pre><code class="language-ymm">define function main(): {
    println(f"no fields here")
-   let n = 3
+   let const n = 3
    println(f"n is {n}")
    assert true
    assert 1
    assert n &gt; 0
-   for i in 5..1 do: { println(i) }
+   for const i in 5..1 do: { println(i) }
    println("big" if n &gt; 2 else "big")
 }
 </code></pre>
@@ -2986,10 +3012,10 @@ warning[W0032 constant-assert]: this assert can never fail
   = help: the condition is a literal that is always true; assert something the program computes
 
 warning[W0042 negative-step-range]: this range is empty
- --&gt; k13.ymm:8:13
+ --&gt; k13.ymm:8:19
   |
-8 |    for i in 5..1 do: { println(i) }
-  |             ^
+8 |    for const i in 5..1 do: { println(i) }
+  |                   ^
   = help: a range counts upwards: 5 to 1 holds nothing; swap the bounds, or count down with range(5, 1, -1)
 
 warning[W0041 identical-branches]: both results of this conditional expression are the same
@@ -3006,7 +3032,7 @@ big
 </code></pre>
 <p>The <code>f"no fields here"</code> on line 2 is reported with a <code>suggestion</code> that removes the prefix. <code>assert true</code> and <code>assert 1</code> are reported, and <code>assert n &gt; 0</code> is not. The <code>5..1</code> loop is reported as a <code>negative-step-range</code> and the conditional <code>"big" if n &gt; 2 else "big"</code> as <code>identical-branches</code>. The output is the three lines that do run.</p>
 <pre><code class="language-ymm">define function main(): {
-   let n = 4
+   let const n = 4
    println(n if n &gt; 1 else n)
    println(1 if n &gt; 1 else 2)
    assert false, "never reached"
@@ -3035,23 +3061,23 @@ Program crashed: error code -3110000, process exit status 1
 <p>The first <code>println</code> is reported, and the second, with different results, is not. <code>assert false, "never reached"</code> is not reported, and so it crashes with the message as the title of the error.</p>
 <p><strong>duplicate-key.</strong> <em>What it checks.</em> A dictionary literal that lists a key twice, or a set literal that lists an element twice. <em>Why.</em> One entry is lost, and the lost one is usually the one the author wanted.</p>
 <pre><code class="language-ymm">define function main(): {
-   let d = {"a": 1, "b": 2, "a": 3}
-   let s = {1, 2, 2}
+   let const d = {"a": 1, "b": 2, "a": 3}
+   let const s = {1, 2, 2}
    println(length(d), length(s))
 }
 </code></pre>
 <pre><code class="language-text">warning[W0029 duplicate-key]: key "a" appears twice in this literal
- --&gt; k10.ymm:2:29
+ --&gt; k10.ymm:2:35
   |
-2 |    let d = {"a": 1, "b": 2, "a": 3}
-  |                             ^^^
+2 |    let const d = {"a": 1, "b": 2, "a": 3}
+  |                                   ^^^
   = help: the later value replaces the earlier one; remove one of the two entries
 
 warning[W0029 duplicate-key]: element 2 appears twice in this literal
- --&gt; k10.ymm:3:19
+ --&gt; k10.ymm:3:25
   |
-3 |    let s = {1, 2, 2}
-  |                   ^
+3 |    let const s = {1, 2, 2}
+  |                         ^
   = help: a set keeps one copy; remove the repeat
 
 warning: k10.ymm (2 warnings)
@@ -3060,7 +3086,7 @@ warning: k10.ymm (2 warnings)
 <p>Both repeats are reported at the second occurrence. The dictionary has two entries and the set two elements, though the literals list three: one of each repeated pair is lost. Remove the repeat, or correct the key that you mistyped.</p>
 <p><strong>division-by-zero.</strong> <em>What it checks.</em> <code>/</code>, <code>//</code> or <code>%</code> with a literal zero on the right, also in the updating forms: <code>n / 0</code>, <code>n % 0</code>, <code>n // 0.0</code>, <code>n /= 0</code>, <code>n %= 0</code>. <em>Why.</em> The operation raises <code>DivisionByZeroError</code> every time it runs.</p>
 <pre><code class="language-ymm">define function main(): {
-   let n = 7
+   let const n = 7
    println(n / 0)
    println(n % 0)
    println(n // 0.0)
@@ -3106,14 +3132,14 @@ Program crashed: error code -3400100, process exit status 1
 <h3 id="12421-functions-and-classes"><a class="header" href="#12421-functions-and-classes">12.4.21 Functions and classes</a></h3>
 <p>Six lints check the shape of functions, loops and classes.</p>
 <p><strong>inconsistent-return.</strong> <em>What it checks.</em> A function in which some <code>return</code> statements carry a value and a bare <code>return</code> does not. <em>Why.</em> The caller gets a value on some paths and <code>None</code> on others, and has to test for it. The bare <code>return</code> is the one that is reported.</p>
-<pre><code class="language-ymm">define function sign(n): {
+<pre><code class="language-ymm">define function sign(const n): {
    if n &gt; 0: { return 1 }
    if n &lt; 0: { return -1 }
    return
 }
 
-define function find(xs, v): {
-   for x in xs do: {
+define function find(xs, const v): {
+   for const x in xs do: {
       if x === v: { return "found" }
    }
 }
@@ -3183,7 +3209,7 @@ Successfully compiled to k16.ymc
 </code></pre>
 <p>Only the second loop of <code>k16.ymm</code> is reported. The check is local. A <code>break</code> of the loop counts as an exit, and so does a <code>return</code> or a <code>throw</code>; a <code>break</code> that only leaves a nested loop does not, so <code>while true do: { for i in [1] do: { break } }</code> is reported. A <code>do: { ... } while true</code> loop is checked the same way. Loops that never end for another reason (a condition that is never false but is not the literal <code>true</code>) are not found.</p>
 <p><strong>argument-count.</strong> <em>What it checks.</em> A call of a function of the program, by its plain name, with a number of arguments that no definition of that name accepts. Defaults and <code>*args</code> are counted in. <em>Why.</em> The call raises <code>MissingArgumentError</code> or <code>TooManyArgumentsError</code> every time it runs.</p>
-<pre><code class="language-ymm">define function add(a, b): {
+<pre><code class="language-ymm">define function add(const a, const b): {
    return a + b
 }
 
@@ -3243,7 +3269,7 @@ define class Dog: inherits Animal: {
 }
 
 define function main(): {
-   let d = Dog("rex", 3)
+   let const d = Dog("rex", 3)
    println(d.tricks)
 }
 </code></pre>
@@ -3278,7 +3304,7 @@ define class Dog: inherits Animal: {
 }
 
 define function main(): {
-   let d = Dog("rex", 3)
+   let const d = Dog("rex", 3)
    println(d.name, d.tricks)
 }
 </code></pre>
@@ -3302,11 +3328,157 @@ define function main(): {
 error: could not compile k18.ymm (1 error)
 </code></pre>
 <p>The report is at the name of the nested function, with the line of the global one in the help. Rename the nested function. (Chapter 8 describes nested functions.)</p>
+<p><strong>never-changed.</strong> <em>What it checks.</em> A variable, a parameter, a loop variable or an <code>as</code> binding that the program reads but never changes. <em>Why.</em> Such a name could be <code>const</code>, and then the compiler would refuse a later write, where otherwise a wrong write is found only when the line runs. The lint is the counterpart of the unused <code>mut</code> warning of Rust. It is on by default, as is every lint.</p>
+<pre><code class="language-ymm">define function area(w, h): {
+   return w * h
+}
+
+define function main(): {
+   let limit = 10
+   let total = 0
+   for i in 1..limit do: { total += i }
+   let names = ["ann", "bob"]
+   for name in names do: { println(name) }
+   println(area(2, 3), total)
+}
+</code></pre>
+<pre><code class="language-text">warning[W0044 never-changed]: 'w' is never changed
+ --&gt; lint_never.ymm:1:22
+  |
+1 | define function area(w, h): {
+  |                      ^ only read
+  = help: write `const w` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const w`
+1 ~ define function area(const w, h): {
+
+warning[W0044 never-changed]: 'h' is never changed
+ --&gt; lint_never.ymm:1:25
+  |
+1 | define function area(w, h): {
+  |                         ^ only read
+  = help: write `const h` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const h`
+1 ~ define function area(w, const h): {
+
+warning[W0044 never-changed]: 'limit' is never changed
+ --&gt; lint_never.ymm:6:8
+  |
+6 |    let limit = 10
+  |        ^^^^^ only read
+  = help: a variable that is only read can be `let const limit = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const limit`
+6 ~    let const limit = 10
+
+warning[W0044 never-changed]: 'i' is never changed
+ --&gt; lint_never.ymm:8:8
+  |
+8 |    for i in 1..limit do: { total += i }
+  |        ^ only read
+  = help: write `for const i in ...`
+  = suggestion: make it const: `for const`
+8 ~    for const i in 1..limit do: { total += i }
+
+warning[W0044 never-changed]: 'name' is never changed
+  --&gt; lint_never.ymm:10:8
+   |
+10 |    for name in names do: { println(name) }
+   |        ^^^^ only read
+   = help: write `for const name in ...`
+   = suggestion: make it const: `for const`
+10 ~    for const name in names do: { println(name) }
+
+warning: lint_never.ymm (5 warnings)
+ann
+bob
+6 45
+</code></pre>
+<p>Each warning names the variable and carries a <code>suggestion</code> with the fixed line. <code>ymm fix</code> applies them (section 12.2.5). The warnings are in the order of the compiler’s walk, parameters first. After the fixes, the program is the following one, and the linter has nothing to say:</p>
+<pre><code class="language-ymm">define function area(const w, const h): {
+   return w * h
+}
+
+define function main(): {
+   let const limit = 10
+   let total = 0
+   for const i in 1..limit do: { total += i }
+   let names = ["ann", "bob"]
+   for const name in names do: { println(name) }
+   println(area(2, 3), total)
+}
+</code></pre>
+<pre><code class="language-text">ann
+bob
+6 45
+</code></pre>
+<p>The names the lint leaves alone are: names that start with an underscore, a <code>let</code> without a value, <code>@</code> and <code>$</code> parameters, variadic parameters, and variables that are never read (that is <code>unused-variable</code>). The lint counts a variable as changed when the program assigns it, assigns to an element or a field of it, increments it, takes <code>@x</code> of it, passes it to a function or method of your own (which could change it), stores it in another variable, a list or a field, or returns it. A method that is not known to leave its receiver alone counts as a change too: the string methods <code>upper</code>, <code>lower</code>, <code>strip</code> and <code>replace</code>, for example, change their receiver in y–, so a string that you call them on is not reported.</p>
+<p>The check works without types, so it can be wrong. To stay on the safe side, calling a variable (<code>c()</code>) counts as a change whenever a class in the file defines <code>__call__</code>, because the call may change the object; the counter of Section 8.12.4 is not reported for that reason. When a warning is a false alarm, leave the declaration as it is; the warning is only advice. A name that starts with <code>_</code> is never reported, but use that only for names that are meant to be unused. Many programs in this book declare their variables <code>let const</code> for this reason.</p>
+<p>Exercise 12-47. Take a program of Chapter 7 that has no <code>const</code> in it and run it. Apply <code>ymm fix --dry-run</code> and read what it would change. Then find a variable that the lint reports and that you do not want to make const, and explain why.</p>
+<p><strong>removed-file-name.</strong> <em>What it checks.</em> A call of a PascalCase name that <code>FileStream</code> and its file handles used to have: <code>FileStream.Open</code>, <code>FileStream.SafeOpen</code>, and <code>IsOpen</code>, <code>Write</code>, <code>Clear</code>, <code>Read</code>, <code>ReadLines</code> or <code>Close</code> on a value whose type is <code>file</code>. The lint works out that type from the code, the way the strict checker does (also for files that are not strict): a handle from <code>FileStream.open(...)</code>, from a function that returns one, from a list of handles, a loop variable over such a list, or a field that holds one. <em>Why.</em> The library names are snake_case now (Chapter 13, section 13.10) and the old names were removed, so the program stops with an <code>AttributeError</code>. The lint names the new name and carries a suggestion that <code>ymm fix</code> applies.</p>
+<pre><code class="language-ymm">import FileStream
+
+define function main(): {
+   let const f = FileStream.Open("removed_name.ymm")
+   println(f.ReadLines()[0])
+   f.Close()
+}
+</code></pre>
+<pre><code class="language-text">warning[W0045 removed-file-name]: 'Open' was renamed 'open'
+ --&gt; removed_name.ymm:4:29
+  |
+4 |    let const f = FileStream.Open("removed_name.ymm")
+  |                             ^^^^
+  = help: the PascalCase FileStream names were removed; use 'open'
+  = suggestion: use the new name: `open`
+4 ~    let const f = FileStream.open("removed_name.ymm")
+
+warning[W0045 removed-file-name]: 'ReadLines' was renamed 'read_lines'
+ --&gt; removed_name.ymm:5:14
+  |
+5 |    println(f.ReadLines()[0])
+  |              ^^^^^^^^^
+  = help: the PascalCase FileStream names were removed; use 'read_lines'
+  = suggestion: use the new name: `read_lines`
+5 ~    println(f.read_lines()[0])
+
+warning[W0045 removed-file-name]: 'Close' was renamed 'close'
+ --&gt; removed_name.ymm:6:6
+  |
+6 |    f.Close()
+  |      ^^^^^
+  = help: the PascalCase FileStream names were removed; use 'close'
+  = suggestion: use the new name: `close`
+6 ~    f.close()
+
+warning: removed_name.ymm (3 warnings)
+error[E0015 AttributeError]: 'FileStream' object has no attribute 'Open'
+ --&gt; removed_name.ymm:4:28  in main()
+  |
+4 |    let const f = FileStream.Open("removed_name.ymm")
+  |                            ^
+  = note: AttributeError (code -3020000): an object has no such field or method
+  = help: 'Open' was renamed 'open'
+
+Program crashed: error code -3020000, process exit status 1
+</code></pre>
+<p>The program then stops with <code>AttributeError: 'FileStream' object has no attribute 'Open'</code> and the help line <code>'Open' was renamed 'open'</code>. <code>ymm fix --dry-run</code> shows the rewrites:</p>
+<pre><code class="language-text">removed_name.ymm:4: removed-file-name: use the new name: `open`
+  -    let const f = FileStream.Open("removed_name.ymm")
+  +    let const f = FileStream.open("removed_name.ymm")
+removed_name.ymm:5: removed-file-name: use the new name: `read_lines`
+  -    println(f.ReadLines()[0])
+  +    println(f.read_lines()[0])
+removed_name.ymm:6: removed-file-name: use the new name: `close`
+  -    f.Close()
+  +    f.close()
+removed_name.ymm: 3 fixes available (dry run: the file is unchanged)
+</code></pre>
+<p>False alarm: none expected. The lint goes by the type of the receiver and never by the name of the method, so a method called <code>Read</code> or <code>Write</code> on your own class is not reported, even next to file handles. When the type is not known (a parameter without a written type, a value that comes from a mixed list) the lint stays silent, and so it does for a whole file that has a type problem of its own; the <code>AttributeError</code> at run time still names the new name.</p>
 <h3 id="exercises-for-12421"><a class="header" href="#exercises-for-12421">Exercises for 12.4.21</a></h3>
-<p>Exercise 12-47. Write a function that returns a value on one path and executes a bare <code>return</code> on another. Find the lint, then make every path return a value.</p>
-<p>Exercise 12-48. Write a loop <code>while true do: { ... }</code> with no <code>break</code>. Compile it with <code>-c</code> and read the report. Add <code>if n &gt; 3: { break }</code> and compile again.</p>
-<p>Exercise 12-49. Call a function with one argument too few, and with one too many. Which messages do you get before the run, and which after it?</p>
-<p>Exercise 12-50. Write a class <code>B</code> that inherits <code>A</code> and has its own constructor. Make <code>A</code>’s constructor set a field, read the field in <code>B</code>, and compare the program with and without the call to <code>super().__construct__(...)</code>.</p>
+<p>Exercise 12-48. Write a function that returns a value on one path and executes a bare <code>return</code> on another. Find the lint, then make every path return a value.</p>
+<p>Exercise 12-49. Write a loop <code>while true do: { ... }</code> with no <code>break</code>. Compile it with <code>-c</code> and read the report. Add <code>if n &gt; 3: { break }</code> and compile again.</p>
+<p>Exercise 12-50. Call a function with one argument too few, and with one too many. Which messages do you get before the run, and which after it?</p>
+<p>Exercise 12-51. Write a class <code>B</code> that inherits <code>A</code> and has its own constructor. Make <code>A</code>’s constructor set a field, read the field in <code>B</code>, and compare the program with and without the call to <code>super().__construct__(...)</code>.</p>
+<p><strong><code>unmutated-ref-capture</code>.</strong> A closure that captures a variable by reference (<code>&lt;&lt;@a&gt;&gt;</code>, Chapter 8, section 8.12.7) is allowed to change it. If the body never does, <code>&lt;&lt;@const a&gt;&gt;</code> states what the closure does: it still sees later changes of <code>a</code>, and a write is a compile error. The lint reads the body without types and is conservative: an assignment, a compound assignment, <code>++</code>, an index or field store, passing the name on as <code>@a</code> or to another function, or a method that is not known to be read-only counts as a change. It checks the names written one by one, not <code>@*</code>. It is a warning, except in a <code>#mode=strict</code> file and under <code>--release</code>, where it is an error. <code>ymm fix</code> rewrites <code>@a</code> to <code>@const a</code>. <code>--release</code> also turns every other warning into an error: the report keeps its text and gets the note <code>this is an error because of --release</code>.</p>
 <h3 id="12422-all-the-lints-together"><a class="header" href="#12422-all-the-lints-together">12.4.22 All the lints together</a></h3>
 <p>The interpreter’s test suite includes one program that raises nine of the lints in a single run. It is a useful summary because you see the ordering rules in action. The warnings are sorted by line, the program still runs, and the program’s own output follows the summary.</p>
 <pre><code class="language-ymm">~ lint warnings: the program still runs
@@ -3323,9 +3495,9 @@ define function main(): {
    if true: { println("always") }
    try: { throw ValueError, "x" } catch RuntimeError then do: { println("rt") } catch ValueError do: { println("v") }
    try: { println(1) } catch ZeroDivisionError do: { }
-   let print2 = 1
+   let const print2 = 1
    println(helper(), print2)
-   let length = 3
+   let const length = 3
    println(length)
 }
 </code></pre>
@@ -3388,10 +3560,10 @@ warning[W0015 empty-catch]: errors caught here are silently ignored
    = help: handle the error, or at least print it: catch ZeroDivisionError as e do: { println(e) }
 
 warning[W0003 shadowed-builtin]: 'length' hides the built-in of the same name
-  --&gt; l01.ymm:17:8
+  --&gt; l01.ymm:17:14
    |
-17 |    let length = 3
-   |        ^^^^^^
+17 |    let const length = 3
+   |              ^^^^^^
    = help: rename it; while it exists, calls to the built-in 'length' reach this variable instead
 
 warning: l01.ymm (9 warnings)

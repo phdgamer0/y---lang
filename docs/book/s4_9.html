@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -219,7 +219,7 @@ define function main(): {
    } catch ConstError as e do: {
       println("categories are fixed:", e.message)
    }
-   let average: float = total / length(stock)
+   let const average: float = total / length(stock)
    println("average:", average)
 }
 </code></pre>
@@ -228,7 +228,7 @@ robot [toy] x3  (low)
 atlas [book] x5
 total units: 20
 low stock: ["robot"]
-rejected: Cannot put dict()[string(), string()|float()] into list()[dict()[string(), string()|int()]]
+rejected: Cannot put dict()[string(), string()|float()] into list()[dict()[string(), int()|string()]]
 categories are fixed: Cannot call mutating method 'append' on const object
 average: 6.666666666666667
 </code></pre>

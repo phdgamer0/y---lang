@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -209,13 +209,13 @@ true false
 <p>A plain assignment of a string gives the new variable its own copy of the text. Nothing you do to one name, whether you append to it, assign to one of its characters or call a method on it, shows in the other. The expression <code>s += "b"</code> builds a new string and stores it in <code>s</code>, and the test suite has a program written to guard exactly this. Here is a version of it:</p>
 <pre><code class="language-ymm">define function main(): {
    let s = "a"
-   let t = s
+   let const t = s
    s += "b"
    println(t)
    println(s)
 
    let l = ["x"]
-   let m = l[0]
+   let const m = l[0]
    l[0] += "y"
    println(m)
    println(l)
@@ -252,23 +252,23 @@ abc ABC
 <p>Nothing in y– lets one string name change the text another name sees, except a reference, which we will meet in 5.6.</p>
 <p>The same in-place rule has a trap when you store the result of a method. A method such as <code>upper()</code> changes its receiver and returns it, so <code>let up = s.upper()</code> changes <code>s</code> too. The compiler warns with <code>inplace-result</code> and suggests the fix: apply the method to a deep copy, <code>($s).upper()</code>. (<code>$s.upper()</code> is not the same thing; it copies the result, after the change.)</p>
 <pre><code class="language-ymm">define function main(): {
-   let s = "abc"
-   let up = ($s).upper()
+   let const s = "abc"
+   let const up = ($s).upper()
    println(s, up)
 
    let t = "abc"
-   let up2 = t.upper()
+   let const up2 = t.upper()
    println(t, up2)
 }
 </code></pre>
 <pre><code class="language-text">warning[W0022 inplace-result]: 'upper' also changes 't' itself
- --&gt; string_inplace_result.ymm:7:14
+ --&gt; string_inplace_result.ymm:7:20
   |
-7 |    let up2 = t.upper()
-  |              ^
+7 |    let const up2 = t.upper()
+  |                    ^
   = help: methods work in place and return the receiver, so 'up2' and 't' both hold the new value; `($t).upper(...)` works on a copy
   = suggestion: work on a copy: `($t).upper(...)`
-7 ~    let up2 = ($t).upper()
+7 ~    let const up2 = ($t).upper()
 
 warning: string_inplace_result.ymm (1 warning)
 abc ABC
@@ -323,6 +323,18 @@ b [100, 2, 3, 4]
 </code></pre>
 <pre><code class="language-text">&lt;1, 2, 3&gt;
 &lt;50, 2, 3&gt;
+</code></pre>
+<p><code>let v2 := v1</code> is the exception: it shares the vector, the way a plain <code>let</code> shares an object. (For a list, <code>:=</code> copies just like <code>=</code>.)</p>
+<pre><code class="language-ymm">define function main(): {
+   let v1 = &lt;1, 2, 3&gt;
+   let v2 := v1
+   v2[0] = 50
+   println(v1)
+   println(v2 === v1)
+}
+</code></pre>
+<pre><code class="language-text">&lt;50, 2, 3&gt;
+true
 </code></pre>
 <p>A vector given to a function with a plain parameter is copied too, so only a reference parameter lets the function change the caller’s vector:</p>
 <pre><code class="language-ymm">define function by_value(v): { v[0] = 100 }
@@ -402,7 +414,7 @@ define function main(): {
 
 define function main(): {
    let position = Position(0, 0)
-   let saved = position
+   let const saved = position
    position.x = 10
    println("position", position.x, position.y)
    println("saved   ", saved.x, saved.y)
@@ -421,7 +433,7 @@ saved    10 0
 
 define function main(): {
    let position = Position(0, 0)
-   let saved = $position
+   let const saved = $position
    position.x = 10
    println("position", position.x, position.y)
    println("saved   ", saved.x, saved.y)

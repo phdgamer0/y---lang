@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -186,7 +186,7 @@
 <pre><code class="language-ymm">define class Num: {
    #public:
       define function __construct__(v): { let self.v = v }
-      define function __plus__(o): { return Num(self.v + o.v) }
+      define function __plus__(const o): { return Num(self.v + o.v) }
       define function __display__(): { return "Num(" + string(self.v) + ")" }
    #private:
    #protected:
@@ -203,7 +203,7 @@ define function main(): {
    println(a + b)
    println(a.__plus__(b))
    println(a.__display__())
-   let c = Big(10)
+   let const c = Big(10)
    println(c + a)
    println(a + c)
    println(c)
@@ -246,7 +246,7 @@ Num(3)
 <pre><code class="language-ymm">define class Num: {
    #public:
       define function __construct__(v): { let self.v = v }
-      define function __plus__(o): { return Num(self.v + o.v) }
+      define function __plus__(const o): { return Num(self.v + o.v) }
       define function __display__(): { return f"Num({self.v})" }
    #private:
    #protected:
@@ -254,11 +254,11 @@ Num(3)
 define function main(): {
    let a = Num(1)
    let b = Num(2)
-   let add = a.__plus__
+   let const add = a.__plus__
    println(typeof(add))
    println(add)
    println(add(b))
-   let h = Num.__plus__
+   let const h = Num.__plus__
    println(h(a, b))
 }
 </code></pre>
@@ -272,7 +272,7 @@ Num(3)
 <pre><code class="language-ymm">define class Scale: {
    #public:
       define function __construct__(k): { let self.k = k }
-      define function apply(x): { return x * self.k }
+      define function apply(const x): { return x * self.k }
    #private:
    #protected:
 }
@@ -281,7 +281,7 @@ define function main(): {
    let xs = [1, 2, 3]
    println(xs.map(triple.apply))
    println(xs.map(abs))
-   let f = triple.apply
+   let const f = triple.apply
    println(f(5), f(x = 6))
    try: {
       f(1, 2)
@@ -304,7 +304,7 @@ Too many arguments: 'apply' takes 1 but 2 were given
 <pre><code class="language-ymm">define class V: {
    #public:
       define function __construct__(x): { let self.x = x }
-      define function __plus__(o): {
+      define function __plus__(const o): {
          if o.x &lt; 0: { throw ValueError, "no negatives" }
          return V(self.x + o.x)
       }
@@ -314,7 +314,7 @@ Too many arguments: 'apply' takes 1 but 2 were given
    #protected:
 }
 define function main(): {
-   let a = V(1)
+   let const a = V(1)
    try: { println((a + V(-1)).x) } catch ValueError as e do: { println("caught", e.message, e.line) }
    try: { println(a - V(2)) } catch Error as e do: { println(e) }
    try: { println(a * V(2)) } catch Error as e do: { println(e) }
@@ -346,7 +346,7 @@ private times
 <tr><td>Containers</td><td><code>__count__</code>, <code>__at__</code>, <code>__put__</code>, <code>__has__</code>, <code>__lacks__</code>, <code>__call__</code></td><td>10.8</td></tr>
 <tr><td>Iteration</td><td><code>__traverse__</code>, <code>__advance__</code></td><td>10.9</td></tr>
 <tr><td>Conversions</td><td><code>__to_int__</code>, <code>__to_float__</code>, <code>__to_bool__</code>, <code>__to_list__</code>, <code>__to_set__</code>, <code>__to_tuple__</code>, <code>__to_dict__</code>, <code>__to_vector__</code>, <code>__to_range__</code></td><td>10.10</td></tr>
-<tr><td>Information</td><td><code>__mro__</code>, <code>__var_count__</code>, <code>__var_names__</code>, <code>__var_values__</code>, <code>__var_pairs__</code>, <code>__var_reverse_pairs__</code>, <code>__function_count__</code>, <code>__function_names__</code>, <code>__all_count__</code>, <code>__all_names__</code></td><td>10.14 (read-only properties)</td></tr>
+<tr><td>Information</td><td><code>__mro__</code>, <code>__var_count__</code>, <code>__var_names__</code>, <code>__var_values__</code>, <code>__var_pairs__</code>, <code>__var_reverse_pairs__</code>, <code>__ordered_var_names__</code>, <code>__ordered_var_pairs__</code>, <code>__function_count__</code>, <code>__function_names__</code>, <code>__all_count__</code>, <code>__all_names__</code></td><td>10.14 (read-only properties)</td></tr>
 </tbody>
 </table>
 </div>

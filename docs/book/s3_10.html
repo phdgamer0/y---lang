@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -196,7 +196,7 @@
 <h3 id="3101-negation-and-the-absence-of-unary-plus"><a class="header" href="#3101-negation-and-the-absence-of-unary-plus">3.10.1 Negation, and the absence of unary plus</a></h3>
 <p>The unary minus works on numbers, and there is no unary plus, so <code>+5</code> is a syntax error. Unary minus may be stacked: <code>- -n</code> is <code>n</code>. The program shows the forms that work.</p>
 <pre><code class="language-ymm">define function main(): {
-   let n = 5
+   let const n = 5
    println(-n, - -n, -(-n), -(n - 10))
    println(not true, not 0, not "", not [1])
    println(!true, !0, ! 5)
@@ -256,12 +256,23 @@ error: could not compile unary3.ymm (1 error)
 }
 
 define function main(): {
-   let v = V(3)
+   let const v = V(3)
    println(-v, - -v)
 }
 </code></pre>
 <pre><code class="language-text">V(-3) V(3)
 </code></pre>
+<p>The unary minus of a float flips its sign bit, so it follows the IEEE 754 rule that there are two zeros, <code>0.0</code> and <code>-0.0</code>. <code>-0.0</code> is the negation of <code>0.0</code>, and it is what you get from <code>-z</code> when <code>z</code> is <code>0.0</code>, and from a product such as <code>z * -1</code>. The binary minus is different: <code>0.0 - 0.0</code> is <code>0.0</code>. The two zeros are equal and neither is greater than the other, but they print differently.</p>
+<pre><code class="language-ymm">define function main(): {
+   let const z = 0.0
+   println(0.0, -0.0, -z, 0.0 - 0.0, z * -1)
+   println(-0.0 === 0.0, -0.0 &lt; 0.0, -0.0 &gt; 0.0)
+}
+</code></pre>
+<pre><code class="language-text">0.0 -0.0 -0.0 0.0 -0.0
+true false false
+</code></pre>
+<p>The result is the same when the compiler computes <code>-0.0</code> while it reads the program (constant folding) and when it is computed at run time. An integer has no negative zero: <code>-0</code> is <code>0</code>.</p>
 <p>Unary minus binds looser than <code>**</code> and tighter than <code>*</code>: <code>-2 ** 2</code> is <code>-(2 ** 2)</code>, and <code>-a * b</code> is <code>(-a) * b</code>. The other prefix operators (<code>not</code>, <code>!</code>, <code>!!</code>, <code>$</code>, <code>@</code>, <code>++</code>, <code>--</code>) bind tighter than <code>**</code>. Section 3.13 gives the full order.</p>
 <h3 id="3102-increment-and-decrement-as-prefix-operators"><a class="header" href="#3102-increment-and-decrement-as-prefix-operators">3.10.2 Increment and decrement as prefix operators</a></h3>
 <p><code>++x</code> and <code>--x</code> are valid expressions as well as statements. The section on assignment (3.14) explains the difference between the prefix and postfix forms. Here you need only one fact: the operand of <code>++</code> and <code>--</code> must be something you can assign to, and <code>--5</code> is rejected.</p>
@@ -305,8 +316,8 @@ error: could not compile own2.ymm (1 error)
 <h3 id="3104-calls-indexes-and-member-access"><a class="header" href="#3104-calls-indexes-and-member-access">3.10.4 Calls, indexes and member access</a></h3>
 <p>Calls, indexing and member access are written after the thing they apply to, and they chain: <code>words[1][0]</code>, <code>text.split(" ")[1]</code>, <code>[1, 2, 3][1:][0]</code>. They bind tighter than anything else in the language, so <code>-xs[0]</code> negates the element and <code>xs[0] ** 2</code> squares it.</p>
 <pre><code class="language-ymm">define function main(): {
-   let text = "hello world"
-   let words = text.split(" ")
+   let const text = "hello world"
+   let const words = text.split(" ")
    println(words, words[1], words[1][0], text[-5:], text[::-1])
    println(words[0][0] + words[1][0])
    println([1, 2, 3][1:][0], [[1, 2], [3, 4]][1][0])
@@ -322,7 +333,7 @@ hw
 <p>Indexing counts from 0. Negative indexes count from the end: <code>xs[-1]</code> is the last element. A slice <code>[start:end:step]</code> takes a range of elements and any of its three parts may be omitted: <code>text[::-1]</code> reverses a string, <code>text[-5:]</code> is the last five characters. Chapter 6 covers indexing and slicing for each collection type.</p>
 <p>An index that is out of range raises <code>IndexError</code>, and a missing dictionary key raises <code>KeyError</code>.</p>
 <pre><code class="language-ymm">define function main(): {
-   let xs = [1, 2]
+   let const xs = [1, 2]
    println(xs[5])
 }
 </code></pre>
@@ -336,7 +347,7 @@ hw
 Program crashed: error code -3080000, process exit status 1
 </code></pre>
 <pre><code class="language-ymm">define function main(): {
-   let d = {"a": 1}
+   let const d = {"a": 1}
    println(d["b"])
 }
 </code></pre>
@@ -350,18 +361,18 @@ Program crashed: error code -3080000, process exit status 1
 Program crashed: error code -3090000, process exit status 1
 </code></pre>
 <p>Any expression that produces a function can be called. A call is written after its target, and the target may be a name, an element of a list or dictionary, a parenthesised expression, a lambda, or the result of another call. You can call a function through any variable that holds it, and also directly:</p>
-<pre><code class="language-ymm">define function twice(x): {
+<pre><code class="language-ymm">define function twice(const x): {
    return x * 2
 }
 
 define function main(): {
-   let f = twice
+   let const f = twice
    println(f(4), (twice)(5))
 }
 </code></pre>
 <pre><code class="language-text">8 10
 </code></pre>
-<pre><code class="language-ymm">define function twice(x): {
+<pre><code class="language-ymm">define function twice(const x): {
    return x * 2
 }
 
@@ -370,9 +381,9 @@ define function adder(_n): {
 }
 
 define function main(): {
-   let fns = [twice, define lambda function(x): { return x + 1 }]
+   let const fns = [twice, define lambda function(x): { return x + 1 }]
    println(fns[0](4), fns[1](4))
-   let table = {"double": twice}
+   let const table = {"double": twice}
    println(table["double"](9))
    println((define lambda function(x): { return x * 3 })(2))
    println(adder(1)(21))
@@ -386,11 +397,11 @@ define function main(): {
 10
 </code></pre>
 <p><code>fns[0](4)</code> calls the function stored in the list, <code>table["double"](9)</code> the one stored in the dictionary, <code>(define lambda function(x): {...})(2)</code> calls a lambda in the same expression that creates it, and <code>adder(1)(21)</code> calls the function that <code>adder</code> returns. Chapter 8 covers functions as values.</p>
-<pre><code class="language-ymm">define function inc(n): {
+<pre><code class="language-ymm">define function inc(const n): {
    return n + 1
 }
 
-define function pick(which): {
+define function pick(const which): {
    return inc if which else define lambda function(n): { return n * 10 }
 }
 
@@ -410,7 +421,7 @@ A Y
 <p>In this program <code>pick(true)(5)</code> calls the function that <code>pick</code> chose, a conditional expression can yield either of two functions, and a call can follow an index, a key lookup, or a method call that returns a function. Calls chain with indexes and method calls without limit.</p>
 <p>Calling a value that is not a function raises <code>NotCallableError</code> (a kind of <code>TypeError</code>), with a message that names the type of the value, <code>Object is not callable: int()</code>:</p>
 <pre><code class="language-ymm">define function main(): {
-   let x = 3
+   let const x = 3
    println(x(1))
 }
 </code></pre>
@@ -424,16 +435,16 @@ A Y
 Program crashed: error code -3030100, process exit status 1
 </code></pre>
 <p>A function is a value, and it prints as <code>&lt;function name&gt;</code>, in <code>println</code> and in an f-string alike. A built-in prints as <code>&lt;native function&gt;</code>. A range used as an index slices, like a slice expression, a float used as an index is a <code>TypeError</code>, and <code>int(inf)</code> raises <code>OverflowError</code>:</p>
-<pre><code class="language-ymm">define function twice(x): {
+<pre><code class="language-ymm">define function twice(const x): {
    return x * 2
 }
 
 define function main(): {
    println(twice, typeof(twice))
    println(f"{twice} {length}", typeof(length))
-   let xs = [1, 2, 3]
+   let const xs = [1, 2, 3]
    println(typeof(xs[0..2]), typeof(0..2))
-   let g = twice
+   let const g = twice
    println(g(21), g === twice)
 }
 </code></pre>
@@ -443,7 +454,7 @@ list range
 42 true
 </code></pre>
 <pre><code class="language-ymm">define function main(): {
-   let xs = [10, 20, 30, 40, 50]
+   let const xs = [10, 20, 30, 40, 50]
    println(xs[1..3], xs[...2], xs[0..5..2])
    try: {
       println(xs[1.0])
@@ -457,7 +468,7 @@ list range
    }
 }
 define function inf_value(): {
-   let big = 1e308
+   let const big = 1e308
    return big * 10
 }
 </code></pre>
@@ -465,8 +476,8 @@ define function inf_value(): {
 List index must be int or slice
 Cannot convert inf to int
 </code></pre>
-<p><strong>Exercise 3-36.</strong> Write an expression that reverses a list <code>[1, 2, 3]</code> and takes the first element of the reversed list, using one slice and one index.</p>
-<p><strong>Exercise 3-37.</strong> Predict the output of <code>println(-[10, 20][1])</code>.</p>
+<p><strong>Exercise 3-37.</strong> Write an expression that reverses a list <code>[1, 2, 3]</code> and takes the first element of the reversed list, using one slice and one index.</p>
+<p><strong>Exercise 3-38.</strong> Predict the output of <code>println(-[10, 20][1])</code>.</p>
 
                     </main>
 

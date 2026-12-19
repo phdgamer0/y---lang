@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -176,17 +176,17 @@
                         <h2 id="81-your-first-functions"><a class="header" href="#81-your-first-functions">8.1 Your first functions</a></h2>
 <h3 id="811-defining-and-calling"><a class="header" href="#811-defining-and-calling">8.1.1 Defining and calling</a></h3>
 <p>A function is defined with the keywords <code>define function</code>, followed by its name, a parenthesised list of parameters, a colon, and a body in braces.</p>
-<pre><code class="language-ymm">define function greet(name): {
+<pre><code class="language-ymm">define function greet(const name): {
    println("hello", name)
 }
 
-define function square(n): {
+define function square(const n): {
    return n * n
 }
 
 define function main(): {
    greet("ana")
-   let r = square(7)
+   let const r = square(7)
    println(r)
    println(square(2.5))
 }
@@ -207,8 +207,8 @@ define function main(): {
 <p>The statement <code>return n * n</code> ends the function at once and sends the value of <code>n * n</code> back to the caller. A call is an expression, so you can store its result in a variable (<code>let r = square(7)</code>) or use it directly as an argument to another call (<code>println(square(2.5))</code>). Notice that <code>square</code> works with an integer and with a float alike: parameters in y– have no type unless you give them one (Section 8.5).</p>
 <h3 id="812-printing-println-and-print"><a class="header" href="#812-printing-println-and-print">8.1.2 Printing: <code>println</code> and <code>print</code></a></h3>
 <p>Every program so far has printed with <code>println</code>. It writes its arguments, separated by single spaces, and then ends the line, so the next output starts on a fresh line. Its sibling <code>print</code> writes the same text but stays on the line. Use <code>println</code> by default. Use <code>print</code> when staying on the line is the point: a prompt, a progress indicator, or a line that you build piece by piece.</p>
-<pre><code class="language-ymm">define function row(n): {
-   for i in 1...n do: {
+<pre><code class="language-ymm">define function row(const n): {
+   for const i in 1...n do: {
       print(i * i, "")
    }
    println()
@@ -249,17 +249,17 @@ define function main(): {
 <p>Notice that the function changes its own parameter <code>n</code>. That is allowed, and it does not change the caller’s variable, a point we return to in Section 8.4.</p>
 <h3 id="813-functions-that-return-nothing"><a class="header" href="#813-functions-that-return-nothing">8.1.3 Functions that return nothing</a></h3>
 <p>A function does not have to return a value. If execution reaches the closing brace without meeting a <code>return</code>, or meets a bare <code>return</code>, the call produces <code>None</code>, the “no value” value.</p>
-<pre><code class="language-ymm">define function shout(text): {
+<pre><code class="language-ymm">define function shout(const text): {
    println(text, "...")
 }
 
-define function early(n): {
+define function early(const n): {
    if n &lt; 0: { return }
    println("n is fine")
 }
 
 define function main(): {
-   let a = shout("hey")
+   let const a = shout("hey")
    println(a)
    println(early(-1))
    early(1)
@@ -273,7 +273,7 @@ n is fine
 <p><code>shout</code> has no <code>return</code>, so <code>a</code> is <code>None</code>. <code>early(-1)</code> takes the bare <code>return</code> and prints <code>None</code> for its result; <code>early(1)</code> runs to the end. When you do not care about a function’s result you simply call it as a statement, as <code>early(1)</code> is called on the last line, and the value is thrown away.</p>
 <p>Section 8.7 shows that you can change what “nothing” means with <code>-&gt;</code>.</p>
 <p>A function that sometimes returns a value and sometimes returns nothing is usually a bug, because the caller has to remember to check for <code>None</code>. The compiler warns about the bare <code>return</code> with the <code>inconsistent-return</code> lint:</p>
-<pre><code class="language-ymm">define function sign(n): {
+<pre><code class="language-ymm">define function sign(const n): {
    if n &gt; 0: { return 1 }
    if n &lt; 0: { return -1 }
    return
@@ -296,11 +296,11 @@ warning: inconsistent.ymm (1 warning)
 <p>The program runs, and <code>sign(0)</code> is <code>None</code>. Return a value on every path (<code>return 0</code> here), or on none.</p>
 <h3 id="814-a-function-is-also-a-value"><a class="header" href="#814-a-function-is-also-a-value">8.1.4 A function is also a value</a></h3>
 <p>The name <code>square</code> is a variable that holds a function. You can print its type, copy it into another variable, store it in a list, or pass it to another function.</p>
-<pre><code class="language-ymm">define function square(n): { return n * n }
+<pre><code class="language-ymm">define function square(const n): { return n * n }
 
 define function main(): {
    println(typeof(square))
-   let s = square
+   let const s = square
    println(s(9))
    println(typeof(print))
 }
@@ -319,7 +319,7 @@ native function
 
 define function first(x): { return second(x) + 1 }
 
-define function second(x): { return x * 10 }
+define function second(const x): { return x * 10 }
 </code></pre>
 <pre><code class="language-text">31
 </code></pre>

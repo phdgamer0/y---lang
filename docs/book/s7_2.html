@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -177,7 +177,7 @@
 <p>The <code>if</code> statement runs a block of statements only when its condition is truthy. You can add any number of <code>elif</code> branches and one final <code>else</code> branch. Exactly one branch runs: the first whose condition is truthy, or the <code>else</code> branch if none is.</p>
 <h3 id="721-the-basic-form"><a class="header" href="#721-the-basic-form">7.2.1 The basic form</a></h3>
 <pre><code class="language-ymm">define function main(): {
-    let n = 7
+    let const n = 7
     if n &gt; 10: {
         println("big")
     } elif n &gt; 5: {
@@ -200,7 +200,7 @@
 <p>The conditions are tested from top to bottom. With <code>n</code> equal to 7, the first test (<code>n &gt; 10</code>) fails, the second (<code>n &gt; 5</code>) succeeds, and the program prints <code>medium</code>. The third branch is never looked at. Because the order matters, put the most specific test first. Reversing the first two conditions in this program would still print <code>medium</code>, but only by luck: if you tested <code>n &gt; 5</code> first, a value of 20 would also print <code>medium</code>.</p>
 <p>The word <code>elif</code> is a single keyword. The two-word form <code>else if</code> also works, and it behaves the same way, as the next example shows.</p>
 <pre><code class="language-ymm">define function main(): {
-    let n = 4
+    let const n = 4
     if n === 1: println("one")
     else if n === 4: println("four")
     else: println("other")
@@ -212,7 +212,7 @@
 <h3 id="722-braces-and-single-statements"><a class="header" href="#722-braces-and-single-statements">7.2.2 Braces and single statements</a></h3>
 <p>When a branch holds exactly one statement, you can leave out the braces and write the statement after the colon. You can mix both styles in one chain.</p>
 <pre><code class="language-ymm">define function main(): {
-    let n = 7
+    let const n = 7
     if n &lt; 10: println("under ten")
     if n === 7: println("seven") else: println("not seven")
     if n &gt; 3 and n &lt; 10: {
@@ -228,7 +228,7 @@ still the same branch
 </code></pre>
 <p>A brace-less branch holds one statement only. If you add a second line below it without braces, that line is not part of the branch. It runs every time:</p>
 <pre><code class="language-ymm">define function main(): {
-    let n = 20
+    let const n = 20
     if n &lt; 10: println("small")
         println("this line always runs")
 }
@@ -282,7 +282,7 @@ error: could not compile colon_else.ymm (1 error)
 <p>Because the colon is mandatory, a one-line <code>if</code> is easy to spot: <code>if cond: statement</code>. The condition may be any expression, including one with parentheses, so nothing in the condition can be confused with the start of the body.</p>
 <h3 id="724-chains-and-layout"><a class="header" href="#724-chains-and-layout">7.2.4 Chains and layout</a></h3>
 <p>A long chain of <code>elif</code> branches reads best when each branch is on its own line and the condition tests the same thing each time. Here is a function that turns a score into a grade.</p>
-<pre><code class="language-ymm">define function grade(score): {
+<pre><code class="language-ymm">define function grade(const score): {
     if score &gt;= 90: return "A"
     elif score &gt;= 80: return "B"
     elif score &gt;= 70: return "C"
@@ -300,7 +300,7 @@ define function main(): {
 12 F
 </code></pre>
 <p>Each <code>return</code> leaves the function at once, so no later test runs. You could even drop the <code>elif</code> and write plain <code>if</code> lines, because a <code>return</code> ends the function before the next test. That style is called a guard chain and is common in functions that validate arguments.</p>
-<pre><code class="language-ymm">define function describe_age(age): {
+<pre><code class="language-ymm">define function describe_age(const age): {
     if age &lt; 0: return "invalid"
     if age &lt; 13: return "child"
     if age &lt; 20: return "teenager"
@@ -320,7 +320,7 @@ define function main(): {
 <p>Guard chains keep each rule on one line and avoid deep nesting. Notice the final <code>return "senior"</code> has no <code>else</code>: it is reached only when all the tests failed.</p>
 <h3 id="725-nesting"><a class="header" href="#725-nesting">7.2.5 Nesting</a></h3>
 <p>An <code>if</code> can sit inside the block of another <code>if</code>, to any depth. Nesting is the right tool when the inner question only makes sense if the outer answer is yes. If you find yourself nesting more than two or three levels, consider a guard chain, a helper function, or <code>and</code>.</p>
-<pre><code class="language-ymm">define function ticket_price(age, is_student): {
+<pre><code class="language-ymm">define function ticket_price(const age, const is_student): {
     if age &lt; 5: {
         return 0
     } else: {
@@ -339,7 +339,7 @@ define function main(): {
 <pre><code class="language-text">0 8 10 15
 </code></pre>
 <p>The same function with <code>elif</code> is flatter and easier to read, and it gives the same answers:</p>
-<pre><code class="language-ymm">define function ticket_price(age, is_student): {
+<pre><code class="language-ymm">define function ticket_price(const age, const is_student): {
     if age &lt; 5: return 0
     elif age &lt; 18: return 8
     elif is_student: return 10
@@ -354,14 +354,14 @@ define function main(): {
 <h3 id="726-conditions-with-in-and-and-or"><a class="header" href="#726-conditions-with-in-and-and-or">7.2.6 Conditions with <code>in</code>, <code>and</code> and <code>or</code></a></h3>
 <p>Membership is tested with <code>is in</code>, and its negation is <code>is not in</code>. Chapter 3 explains these operators. The plain word <code>in</code> alone is not an operator, because <code>in</code> is reserved for the <code>for ... in</code> loop.</p>
 <pre><code class="language-ymm">define function main(): {
-    let vowels = ["a", "e", "i", "o", "u"]
-    for ch in "education" do: {
+    let const vowels = ["a", "e", "i", "o", "u"]
+    for const ch in "education" do: {
         if ch is in vowels: println(ch, "vowel")
     }
-    let age = 20
-    let ok = age &gt;= 18 and age &lt; 65
+    let const age = 20
+    let const ok = age &gt;= 18 and age &lt; 65
     if ok: println("working age")
-    let x = 7
+    let const x = 7
     if x % 2 !== 0 and x &gt; 5: println("odd and big")
     if x &lt; 5 or x &gt; 6: println("outside five to six")
 }
@@ -394,9 +394,9 @@ error: could not compile if_in_error.ymm (1 error)
 </code></pre>
 <p>Write <code>ch is in vowels</code>. The message also mentions <code>is not in</code> for the opposite test. <code>is in</code> works on lists, tuples, sets, dicts, strings, vectors and ranges. A tuple is a natural fit for a fixed set of allowed values, and a range tests a span. The range must be in parentheses, because <code>..</code> and <code>...</code> bind looser than <code>is in</code>:</p>
 <pre><code class="language-ymm">define function main(): {
-    let t = (1, 2, 3)
+    let const t = (1, 2, 3)
     println(2 is in t, 5 is in t, 5 is not in t, "x" is in ("x", "y"))
-    let n = 3
+    let const n = 3
     if n is in (1...5): println("n is between one and five")
     if n is not in (10...20): println("n is not in ten to twenty")
 }

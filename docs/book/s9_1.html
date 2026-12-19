@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -248,7 +248,7 @@ end
 define function main(): {
    println(Point(0).x)
    Point(1)
-   let p = Point
+   let const p = Point
    println(p(2).x)
 }
 </code></pre>
@@ -266,7 +266,7 @@ define function main(): {
    #protected:
    #private:
 }
-let origin = Point(0)
+let const origin = Point(0)
 define function main(): {
    println(origin.x)
 }
@@ -287,8 +287,8 @@ define class Pixel: inherits Point: {
    #private:
 }
 define function main(): {
-   let p = Point()
-   let q = Pixel()
+   let const p = Point()
+   let const q = Pixel()
    println(p)
    println(q)
    println(string(p), f"{q}")

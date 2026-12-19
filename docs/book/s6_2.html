@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -194,7 +194,7 @@ List index out of range
 List index must be int or slice
 [20, 30, 40]
 </code></pre>
-<p>Both ends are checked: index <code>5</code> is one past the last element, and <code>-6</code> is one before the first. An index must be an integer: a float index, even a whole one such as <code>1.0</code>, is a <code>TypeError</code>. A range as the index takes a slice and returns a new list (section 6.9). Use <code>get</code> when a missing element is a normal case and an <code>IndexError</code> when it is a bug that should stop the program.</p>
+<p>Both ends are checked: index <code>5</code> is one past the last element, and <code>-6</code> is one before the first. An index must be an integer: a float index, even a whole one such as <code>1.0</code>, is a <code>TypeError</code>. A range as the index takes a slice and returns a new list (section 6.9; its bounds are slice bounds, so a negative bound counts from the back: <code>l[1..-1]</code> leaves out the first and the last element). Use <code>get</code> when a missing element is a normal case and an <code>IndexError</code> when it is a bug that should stop the program.</p>
 <h3 id="622-changing-a-list"><a class="header" href="#622-changing-a-list">6.2.2 Changing a list</a></h3>
 <p>Assigning to an index replaces that element. Assigning to an index that does not exist throws an <code>IndexError</code>: a list does not grow by assignment. Use <code>append</code> or <code>insert</code> for that.</p>
 <pre><code class="language-ymm">define function main(): {
@@ -238,9 +238,9 @@ List assignment index out of range
    println(l)
    l.insert(-1, 55)
    println(l)
-   let last = l.pop()
-   let first = l.pop(0)
-   let second_last = l.pop(-2)
+   let const last = l.pop()
+   let const first = l.pop(0)
+   let const second_last = l.pop(-2)
    println(last, first, second_last, l)
    l.remove(77)
    println(l)
@@ -300,7 +300,7 @@ pop from empty list
 <pre><code class="language-ymm">define function main(): {
    let l = [1, 2]
    println(l.append(3), l)
-   let before = length(l)
+   let const before = length(l)
    l.append(4)
    println(before, length(l))
 }
@@ -324,28 +324,31 @@ pop from empty list
 [2, 3, 4]
 Cannot delete index 10: the list has 3 elements
 </code></pre>
-<p>A reference to an element (<code>let r = @l[1]</code>, Chapter 5) does not survive the deletion of that element: after <code>delete l[1]</code> the name <code>r</code> reads as <code>NoType</code>. The same holds for a reference to a dictionary entry after <code>delete d[k]</code>.</p>
+<p>A reference to an element (<code>let r = @l[1]</code>, Chapter 5) does not survive the deletion of that element: after <code>delete l[1]</code> the name <code>r</code> is dead, and reading or writing it raises a <code>ReferenceError</code> (the program above catches it and prints <code>q: ReferenceError</code>). The same holds for a reference to a dictionary entry after <code>delete d[k]</code>.</p>
 <pre><code class="language-ymm">define function main(): {
    let l = [1, 2, 3]
    let q = @l[1]
    println(q)
    delete l[1]
-   println(q, l)
+   try: { println(q, l) } catch ReferenceError do: { println("q: ReferenceError") }
+   println(l)
    let d = {"a": 1}
    let r = @d["a"]
    delete d["a"]
-   println(r)
+   try: { println(r) } catch ReferenceError do: { println("r: ReferenceError") }
 }
 </code></pre>
 <pre><code class="language-text">2
-NoType [1, 3]
-NoType
+q: ReferenceError
+[1, 3]
+r: ReferenceError
 </code></pre>
 <h3 id="624-joining-and-repeating-lists"><a class="header" href="#624-joining-and-repeating-lists">6.2.4 Joining and repeating lists</a></h3>
 <p><code>+</code> makes a new list from two lists, <code>*</code> repeats a list, and <code>+=</code> appends to the left-hand list in place. Neither side of a <code>+</code> is changed. The new list is a new container, but it is only a <em>shallow</em> copy: the elements are shared. If an element is itself a list, the new list and the old one hold the same inner list. The program <code>tests/list_concat.ymm</code> that ships with the language checks this; the same behavior in a smaller form:</p>
 <pre><code class="language-ymm">define function main(): {
-   let a = [1, 2]
-   let b = [3, [4]]
+   let const a = [1, 2]
+   let b = [0, [4]]
+   b[0] = 3
    let c = a + b
    println(c)
    c[3].append(5)
@@ -362,11 +365,11 @@ NoType
 [[5, 0, 0], [0, 0, 0]]
 </code></pre>
 <p>The second line shows the sharing: appending to <code>c[3]</code> also changed <code>b</code>, because both lists hold the same inner list. Chapter 5, Ownership, Copies and References, explains how to make a deep copy with <code>$</code> when you need an independent one.</p>
-<p>Repetition behaves differently. The last two lines show that <code>[[0] * 3] * 2</code> makes two independent rows. In Python, the same expression makes two references to one inner list, so changing one row changes both. In y– the repeated elements are copies, so each row is independent.</p>
+<p>Repetition behaves differently. The last two lines show that <code>[[0] * 3] * 2</code> makes two independent rows. In Python, the same expression makes two references to one inner list, so changing one row changes both. In y– each repeated list is copied, so each row is independent. (Only lists, dictionaries and strings are copied per slot. A class instance is not: <code>[obj] * 3</code> holds the same instance three times, in the VM and in native builds, and <code>[$obj for i in 0..3]</code> is the way to get independent copies; section 9.7.4 has a run example.)</p>
 <h3 id="625-searching-and-counting"><a class="header" href="#625-searching-and-counting">6.2.5 Searching and counting</a></h3>
 <p><code>count(x)</code> returns how many elements are strictly equal to <code>x</code>. <code>index(x)</code> returns the position of the first one, or <code>-1</code> if there is none. Both compare with <code>===</code> rules, so <code>1</code> and <code>1.0</code> are different.</p>
 <pre><code class="language-ymm">define function main(): {
-   let l = [4, 1, 3, 1, 4, 4]
+   let const l = [4, 1, 3, 1, 4, 4]
    println(l.count(4), l.count(9), l.count(1.0))
    println(l.index(3), l.index(4), l.index(9))
    println([[1], [2]].index([2]))
@@ -422,7 +425,7 @@ true false
    println(l.reverse(false), l)
    l.reverse()
    println(l)
-   let doubled = [1, 2, 3].reverse(false, define lambda function(x): { return x * 2 })
+   let const doubled = [1, 2, 3].reverse(false, define lambda function(x): { return x * 2 })
    println(doubled)
 }
 </code></pre>
@@ -513,7 +516,7 @@ sum() requires numeric values
    let n = [[1, 2], [3, [4]]]
    n.flatten()
    println(n)
-   let keep = [5, 5, 6]
+   let const keep = [5, 5, 6]
    let fresh = $keep
    fresh.unique()
    println(keep, fresh)
@@ -540,7 +543,7 @@ Sample larger than population
    let l = [1, 2, 3, 4, 5, 6, 7]
    let picked = l.sample(3)
    println(length(picked), length(picked.unique()))
-   let copy = $l
+   let const copy = $l
    l.shuffle()
    println(length(l), l.sum(), copy.sum())
    l.sort()
@@ -578,13 +581,23 @@ NoType
    println(length(m), m.char_codes())
 }
 </code></pre>
-<pre><code class="language-text">DeprecationWarning: Using a value smaller than the length of the container might cause loss of data...
+<pre><code class="language-text">warning[E0063 DeprecationWarning]: Using a value smaller than the length of the container might cause loss of data...
+ --&gt; t.ymm:3:5
+  |
+3 |    l.resize(2)
+  |     ^
+
 [1, 2]
-DeprecationWarning: Using a value smaller than the length of the container might cause loss of data...
+warning[E0063 DeprecationWarning]: Using a value smaller than the length of the container might cause loss of data...
+ --&gt; t.ymm:6:5
+  |
+6 |    m.resize(3)
+  |     ^
+
 hel 3
 5 [104, 101, 108, 32, 32]
 </code></pre>
-<p>A string grows by padding with spaces (code 32), as the <code>char_codes()</code> list shows. To pad to a width without changing the string, use <code>pad_right</code> (section 6.8.9). Warnings can be caught (Chapter 11, Errors and Exceptions) with <code>catch Warning</code>. A catch lets you react to the warning, for example by logging it, but it does not undo the shrink: after <code>l.resize(1)</code> below the list already holds one element.</p>
+<p>A string grows by padding with spaces (code 32), as the <code>char_codes()</code> list shows. The warning is printed on the error stream like every run-time warning: a <code>warning[E0063 DeprecationWarning]</code> report with the source line, the same shape as a <code>throw Warning</code>. To pad to a width without changing the string, use <code>pad_right</code> (section 6.8.9). Warnings can be caught (Chapter 11, Errors and Exceptions) with <code>catch Warning</code>. A catch lets you react to the warning, for example by logging it, but it does not undo the shrink: after <code>l.resize(1)</code> below the list already holds one element.</p>
 <pre><code class="language-ymm">define function main(): {
    let l = [1, 2, 3]
    try: { l.resize(1) } catch Warning as w do: { println("caught:", w.message) }
@@ -603,7 +616,7 @@ caught: reserve() has no effect: the container already has at least the requeste
 <pre><code class="language-ymm">define function main(): {
    let h = [5, 1, 9, 3, 7]
    h.MaxHeapify()
-   let top = h.MaxHeapPop()
+   let const top = h.MaxHeapPop()
    println(top)
    h.MaxHeapPush(10)
    println(h.MaxHeapPop(), h.MaxHeapPop(), h.MaxHeapPop())
@@ -676,15 +689,15 @@ list.take() needs n &gt;= 0, got -1
 </code></pre>
 <pre><code class="language-text">12 112 12 [4, 5, 8, 10, 12]
 true false false true true
-{true : [1, 3], false : [4, 2, 2]} {true : 2, false : 3}
+{false : [4, 2, 2], true : [1, 3]} {false : 3, true : 2}
 1 3 120
 4 1
 [1, 2, 2, 3, 4] [4, 3, 2, 2, 1] [2, 2, 3, 1, 4] [4, 3, 2, 2, 1]
 2 2 1.0400000000000003 1.019803902718557 48 [4, 5, 8, 10, 12] [-3, 2, -1, 0] (1, 4)
-{2, 3, 1, 4} (4, 1, 3, 2, 2) {"b" : 2, "a" : 1}
+{4, 1, 3, 2} (4, 1, 3, 2, 2) {"a" : 1, "b" : 2}
 [4, 1, 3, 2, 2]
 </code></pre>
-<p><code>any</code>, <code>all</code> and <code>none</code> without an argument test the truthiness of the elements; <code>all</code> of an empty list is true. <code>sorted()</code>, <code>sorted_by(f)</code> and <code>reversed()</code> are the copying twins of <code>sort</code> and <code>reverse</code>: they return a new list and never touch the receiver. <code>variance</code> and <code>stddev</code> are the population versions. The grouping dictionaries print in the table’s own order, which you must not rely on (section 6.5.2).</p>
+<p><code>any</code>, <code>all</code> and <code>none</code> without an argument test the truthiness of the elements; <code>all</code> of an empty list is true. <code>sorted()</code>, <code>sorted_by(f)</code> and <code>reversed()</code> are the copying twins of <code>sort</code> and <code>reverse</code>: they return a new list and never touch the receiver. <code>variance</code> and <code>stddev</code> are the population versions. The grouping dictionaries print their keys in the order the groups first appeared (section 6.5.2).</p>
 <p>The <code>Math</code> library has statistics for lists as well (<code>Math.Mean</code>, <code>Math.Median</code>, <code>Math.Gcd</code>, <code>Math.Clamp</code>; Chapter 13). The same query names also exist as built-in functions that take any collection: <code>sorted(l)</code>, <code>reversed(l)</code>, <code>enumerate(l)</code>, <code>zip(a, b)</code>, <code>any(l)</code>, <code>all(l)</code>, <code>abs(x)</code>, <code>round(x, digits)</code>, <code>chr(n)</code>, <code>ord(s)</code>, <code>divmod(a, b)</code>, <code>repr(x)</code> and <code>clamp(x, lo, hi)</code>. Chapter 13 describes them.</p>
 <pre><code class="language-ymm">define function main(): {
    let l = [4, 1, 3, 2, 2]
@@ -707,8 +720,8 @@ true false false true true
    println([1, 2, 5].insert_sorted(3), [1, 1, 2, 2, 1].dedup(), [1, 2, 1, 3].remove_all(1))
    println([1, 2, 3, 4].remove_if(define lambda function(x): { return x &gt; 2 }), [1, 2, 3, 4].retain(define lambda function(x): { return x &gt; 2 }))
    println([1, None, 2].compact(), [1, 2, 3].intersperse(0), [1, 2].interleave([8, 9, 10]), [1, 2].repeat(3))
-   let c = [5, 6, 7]
-   let d = ($c).swap(0, 2)
+   let const c = [5, 6, 7]
+   let const d = ($c).swap(0, 2)
    println(c, d)
 }
 </code></pre>
@@ -736,8 +749,8 @@ true false false true true
 <p>A negative index in <code>insert</code> names the element to insert <em>before</em>, so <code>-1</code> puts the new value in front of the last element. Use <code>append</code> to add at the end.</p>
 <p><strong>Using <code>==</code> to compare lists.</strong></p>
 <pre><code class="language-ymm">define function main(): {
-   let a = [1, 2, 3]
-   let b = [9, 9]
+   let const a = [1, 2, 3]
+   let const b = [9, 9]
    if a == b: { println("equal?") }
    if a === b: { println("really equal") } else: { println("different") }
 }
@@ -747,8 +760,8 @@ different
 </code></pre>
 <p><strong>Indexing with <code>-1</code> after a failed <code>index</code>.</strong></p>
 <pre><code class="language-ymm">define function main(): {
-   let l = [10, 20, 30]
-   let i = l.index(99)
+   let const l = [10, 20, 30]
+   let const i = l.index(99)
    println(i)
    println(l[i])
 }

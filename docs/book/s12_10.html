@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -190,7 +190,7 @@ N ~ the corrected source line
 </code></pre>
 <p>The code in the brackets is <code>E</code> and four digits for an error class and <code>W</code> and four digits for a lint. <code>ymm explain CODE</code> prints the page for it, and <code>ymm fix file.ymm</code> applies the <code>suggestion</code> lines. A class that you define yourself has no code, and its header reads <code>error[Kind]</code>.</p>
 <h3 id="12102-lint-summary"><a class="header" href="#12102-lint-summary">12.10.2 Lint summary</a></h3>
-<p>Every lint has a code, <code>W0001</code> to <code>W0043</code>, in the order of the table below. The severity is <code>warning</code> except where the table says <code>error</code>. A <code>suggestion</code> in the last column means that the report carries a suggestion that <code>ymm fix</code> can apply.</p>
+<p>Every lint has a code, <code>W0001</code> to <code>W0045</code>, in the order of the table below. The severity is <code>warning</code> except where the table says <code>error</code>. A <code>suggestion</code> in the last column means that the report carries a suggestion that <code>ymm fix</code> can apply.</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -240,6 +240,8 @@ N ~ the corrected source line
 <tr><td>W0041</td><td><code>identical-branches</code></td><td>warning</td><td>the <code>if</code> of the conditional</td><td>writing the value alone</td></tr>
 <tr><td>W0042</td><td><code>negative-step-range</code></td><td>warning</td><td>the range operator</td><td>swapping the bounds, or <code>range(a, b, -1)</code></td></tr>
 <tr><td>W0043</td><td><code>nested-function-clash</code></td><td>error</td><td>the nested function’s name</td><td>renaming it</td></tr>
+<tr><td>W0044</td><td><code>never-changed</code></td><td>warning</td><td>the name of the variable, parameter, loop variable or <code>as</code> binding</td><td>adding <code>const</code> (suggestion)</td></tr>
+<tr><td>W0045</td><td><code>removed-file-name</code></td><td>warning</td><td>the old method name</td><td>the snake_case name (suggestion)</td></tr>
 </tbody>
 </table>
 </div>
@@ -289,9 +291,9 @@ N ~ the corrected source line
 </table>
 </div>
 <h3 id="exercises-for-1210"><a class="header" href="#exercises-for-1210">Exercises for 12.10</a></h3>
-<p>Exercise 12-60. For each lint in the table, write the smallest program that triggers it and no other lint.</p>
-<p>Exercise 12-61. Choose three entries of the cheat sheet and write a program for each, then compare the actual report with the table.</p>
-<p>Exercise 12-62. Write a program that produces a warning, a runtime error, and a non-zero exit status, and save its error stream to a file. Explain every line of the file.</p>
+<p>Exercise 12-61. For each lint in the table, write the smallest program that triggers it and no other lint.</p>
+<p>Exercise 12-62. Choose three entries of the cheat sheet and write a program for each, then compare the actual report with the table.</p>
+<p>Exercise 12-63. Write a program that produces a warning, a runtime error, and a non-zero exit status, and save its error stream to a file. Explain every line of the file.</p>
 
                     </main>
 

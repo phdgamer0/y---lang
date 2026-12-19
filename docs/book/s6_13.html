@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -198,7 +198,7 @@
    for k, v in {"x": 1} do: { println(k, v) }
    for i, x in enumerate(names) do: { println(i, x) }
    for a, b in [(1, 2), (3, 4)] do: { println(a + b) }
-   for ch in "hi" do: { println(ch) }
+   for const ch in "hi" do: { println(ch) }
 }
 </code></pre>
 <pre><code class="language-text">a 1
@@ -245,8 +245,8 @@ Cannot assign to const reference
 <p>To get both the position and the element, loop over the indexes with a range. <code>0..length(l)</code> is the idiom, because <code>..</code> excludes the end.</p>
 <pre><code class="language-ymm">define function main(): {
    let words = ["a", "bb", "ccc"]
-   for i in 0..length(words) do: { println(i, words[i]) }
-   for i in length(words) - 1...0..-1 do: { println(words[i]) }
+   for const i in 0..length(words) do: { println(i, words[i]) }
+   for const i in length(words) - 1...0..-1 do: { println(words[i]) }
    for i, w in 0..length(words), words do: { println(i, w) }
 }
 </code></pre>
@@ -263,9 +263,9 @@ a
 <p>The last loop uses the two-collection form to pair each index with each element. The built-in <code>enumerate(l)</code> gives the same pairs as <code>(index, element)</code> tuples, one loop variable at a time:</p>
 <pre><code class="language-ymm">define function main(): {
    let words = ["a", "bb", "ccc"]
-   for p in enumerate(words) do: { println(p[0], p[1]) }
-   for p in words.enumerate(1) do: { println(p) }
-   for p in zip(words, [10, 20]) do: { println(p) }
+   for const p in enumerate(words) do: { println(p[0], p[1]) }
+   for const p in words.enumerate(1) do: { println(p) }
+   for const p in zip(words, [10, 20]) do: { println(p) }
 }
 </code></pre>
 <pre><code class="language-text">0 a
@@ -286,7 +286,7 @@ a
    println(nums)
    for @v in nums do: { v *= 10 }
    println(nums)
-   for i in 0..length(nums) do: { nums[i] += 1 }
+   for const i in 0..length(nums) do: { nums[i] += 1 }
    println(nums)
 }
 </code></pre>
@@ -299,7 +299,7 @@ a
 <p>The loop walks the list by position, and the list can change under it. Removing an element shifts the later ones one place left, so the loop skips the element that moved into the gap.</p>
 <pre><code class="language-ymm">define function main(): {
    let m = [1, 2, 3, 4]
-   for v in m do: { if v === 2: { m.remove(2) } println(v) }
+   for const v in m do: { if v === 2: { m.remove(2) } println(v) }
    println(m)
 }
 </code></pre>
@@ -313,7 +313,7 @@ a
    let m = [1, 2, 3, 4]
    for v in $m do: { if v % 2 === 0: { m.remove(v) } }
    println(m)
-   let kept = [v for v in [1, 2, 3, 4] if v % 2 !== 0]
+   let const kept = [v for v in [1, 2, 3, 4] if v % 2 !== 0]
    println(kept)
 }
 </code></pre>
@@ -325,9 +325,9 @@ a
 <pre><code class="language-ymm">define function main(): {
    let mat = [[1, 2], [3, 4]]
    let total = 0
-   for row in mat do: { for cell in row do: { total += cell } }
+   for row in mat do: { for const cell in row do: { total += cell } }
    println(total)
-   for p in [(1, "a"), (2, "b")] do: { println(p[0], p[1]) }
+   for const p in [(1, "a"), (2, "b")] do: { println(p[0], p[1]) }
 }
 </code></pre>
 <pre><code class="language-text">10
@@ -335,13 +335,13 @@ a
 2 b
 </code></pre>
 <h3 id="6136-iterating-in-a-defined-order"><a class="header" href="#6136-iterating-in-a-defined-order">6.13.6 Iterating in a defined order</a></h3>
-<p>Sets and dictionaries have no defined order. When the output must be stable, sort the keys or the elements first, as in section 6.5.2. For a dictionary sorted by <em>value</em>, sort a list of <code>(value, key)</code> tuples:</p>
+<p>Sets and dictionaries iterate in insertion order (sections 6.4.1 and 6.5.2), not sorted order. When the output must be sorted, sort the keys or the elements first. For a dictionary sorted by <em>value</em>, sort a list of <code>(value, key)</code> tuples:</p>
 <pre><code class="language-ymm">define function main(): {
    let votes = {"ann": 3, "bob": 5, "cy": 4}
    let flipped = []
    for k, v in votes do: { flipped.append((v, k)) }
    flipped.sort(true, true, define lambda function(a, b): { return a[0] &lt; b[0] })
-   for t in flipped do: { println(t[1], t[0]) }
+   for const t in flipped do: { println(t[1], t[0]) }
 }
 </code></pre>
 <pre><code class="language-text">bob 5

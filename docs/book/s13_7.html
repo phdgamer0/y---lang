@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -193,21 +193,21 @@
 <p><code>Now()</code> is wall-clock time, the thing you would print as a date. It is a float with a fractional part for sub-second precision. <code>Clock()</code> counts milliseconds from an arbitrary starting point; its only use is to subtract two readings to find how long something took:</p>
 <pre><code class="language-ymm">import Time
 
-define function slow_sum(n): {
+define function slow_sum(const n): {
    let total = 0
-   for i in 0..n do: total += i
+   for const i in 0..n do: total += i
    return total
 }
 
 define function main(): {
-   let start = Time.Clock()
-   let r = slow_sum(100000)
-   let elapsed = Time.Clock() - start
+   let const start = Time.Clock()
+   let const r = slow_sum(100000)
+   let const elapsed = Time.Clock() - start
    println(r)
    println(elapsed &gt;= 0.0)
-   let before = Time.Now()
+   let const before = Time.Now()
    Time.Sleep(200)
-   let gap = Time.Now() - before
+   let const gap = Time.Now() - before
    println(gap &gt;= 0.19, gap &lt; 1.0)
 }
 </code></pre>
@@ -248,16 +248,16 @@ define function main(): {
 <pre><code class="language-ymm">import Time
 
 define function main(): {
-   let parts = Time.Local(1000000000.0)
+   let const parts = Time.Local(1000000000.0)
    println(parts["year"], parts["month"], parts["day"], parts["weekday"])
-   let days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+   let const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
    println(days[parts["weekday"]])
 }
 </code></pre>
 <pre><code class="language-text">2001 9 9 0
 Sun
 </code></pre>
-<p>The order of the keys when you print the whole dictionary is arbitrary (the keys came out as <code>sec, min, hour, day, weekday, month, year</code> when tested), so index the fields by name.</p>
+<p>Printing the whole dictionary shows the keys in the order <code>year, month, weekday, day, hour, min, sec</code>, but index the fields by name.</p>
 <h3 id="1374-number-types-and-errors"><a class="header" href="#1374-number-types-and-errors">13.7.4 Number types and errors</a></h3>
 <p>The functions check their arguments like every other module (section 13.5). Timestamps and durations are “numbers”: an integer is accepted wherever a float is expected, but a string, <code>None</code> or a bool is a <code>TypeError</code> that names the parameter. A missing or extra argument is a <code>MissingArgumentError</code> or <code>TooManyArgumentsError</code>, and a negative sleep time is a <code>ValueError</code>:</p>
 <pre><code class="language-ymm">import Time
@@ -282,11 +282,11 @@ Time.Local() is missing the argument 'timestamp'
 <pre><code class="language-ymm">import Time
 
 define function main(): {
-   let a = Time.Clock()
+   let const a = Time.Clock()
    Time.Sleep(1.5)
-   let b = Time.Clock()
+   let const b = Time.Clock()
    Time.Sleep(250.5)
-   let c = Time.Clock()
+   let const c = Time.Clock()
    println(b - a &gt;= 1.5, b - a &lt; 50.0)
    println(c - b &gt;= 250.5, c - b &lt; 300.0)
 }

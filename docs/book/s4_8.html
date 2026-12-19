@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -410,7 +410,7 @@ true false
    let const s = "ab"
    try: { s[0] = "x" } catch ConstError as e do: { println("index:", e.message) }
    try: { s += "c" } catch ConstError as e do: { println("append:", e.message) }
-   let t = s + "c"
+   let const t = s + "c"
    println(s, t)
    let u = s
    u[0] = "X"
@@ -438,7 +438,7 @@ true false
 <p>A function can promise not to change an argument by declaring the parameter <code>const</code>, and it can take a reference with <code>@const</code>:</p>
 <pre><code class="language-ymm">define function total(const xs): {
    let s = 0
-   for x in xs do: { s += x }
+   for const x in xs do: { s += x }
    return s
 }
 define function sneaky(const xs): { xs.append(1) }
@@ -464,6 +464,47 @@ const param: Cannot call mutating method 'append' on const object
 <li><code>@const xs</code> receives a reference to the caller’s variable and promises not to write through it. Reading works. <code>poke(@data)</code> tries to assign an element and is refused. The caller’s list is unchanged.</li>
 </ul>
 <p>A <code>@const</code> parameter is the cheap way to give a function read-only access to a large list: nothing is copied and nothing can be changed. Chapter 8 lists all the parameter forms.</p>
+<h4 id="a-const-argument-is-passed-on-as-a-plain-value"><a class="header" href="#a-const-argument-is-passed-on-as-a-plain-value">A const argument is passed on as a plain value</a></h4>
+<p>A <code>const</code> argument does not make the parameter const. The parameter is const only when the function says so with <code>const</code> in its parameter list. A number, a string, a list or a dict that is passed by value arrives in the function as a copy that the function may change; the caller’s variable stays as it was. The elements that a list or dict shares with the caller stay const, as they do for <code>let copy = original</code> (section 4.8.3).</p>
+<p>An object is different, because objects are shared and not copied (Chapter 5, Ownership, Copies and References). A const object that is passed to a function is the same object, and it is still const there: a method that writes to it fails, just as it does in the caller. The same is true for <code>let c = o</code> when <code>o</code> is a const object: <code>c</code> is const too.</p>
+<pre><code class="language-ymm">define class Counter: {
+   #public:
+      define function __construct__(): { let self.n = 0 }
+      define function bump(): { self.n += 1 }
+   #protected:
+   #private:
+}
+
+define function by_value(n, s, xs): {
+   n += 1
+   s += "!"
+   xs.append(4)
+   println(n, s, xs)
+}
+
+define function keeps_const(const xs): { xs.append(5) }
+
+define function touch(c): { c.bump() }
+
+define function main(): {
+   let const n = 1
+   let const s = "hi"
+   let const xs = [1, 2, 3]
+   by_value(n, s, xs)
+   println(n, s, xs)
+   try: { keeps_const(xs) } catch ConstError as e do: { println("const parameter:", e.message) }
+   let const c = Counter()
+   try: { touch(c) } catch ConstError as e do: { println("object:", e.message) }
+   println(c.n)
+}
+</code></pre>
+<pre><code class="language-text">2 hi! [1, 2, 3, 4]
+1 hi [1, 2, 3]
+const parameter: Cannot call mutating method 'append' on const object
+object: Cannot change property 'n' of a const object
+0
+</code></pre>
+<p><code>by_value</code> changes its three parameters and prints the changed values, although all three arguments are const in <code>main</code>. After the call, <code>main</code> still sees <code>1</code>, <code>"hi"</code> and <code>[1, 2, 3]</code>. <code>keeps_const</code> declares <code>const xs</code>, so its <code>append</code> is refused. <code>touch(c)</code> hands a const object to a plain parameter, and <code>c.bump()</code> is refused all the same, because the object is shared and the const belongs to it. Passing <code>@n</code> of a const variable to a plain <code>@</code> parameter is still a <code>ConstError</code>, since a reference writes into the caller’s variable (Chapter 5, section 5.10).</p>
 <h3 id="485-const-loop-variables"><a class="header" href="#485-const-loop-variables">4.8.5 Const loop variables</a></h3>
 <p>The variable of a <code>for ... in</code> loop receives a copy of each element by default. <code>for @v in list</code> makes it a reference to the element, so assignments reach the list, and <code>for @const v in list</code> makes it a read-only reference:</p>
 <pre><code class="language-ymm">define function main(): {
@@ -583,6 +624,7 @@ Program crashed: error code -3060000, process exit status 1
 </code></pre>
 <p>The error message names the field (<code>id</code>, or <code>Account.BANK</code> for a class field). The last line, which is not inside a <code>try</code>, shows the uncaught report. Chapter 9 describes fields.</p>
 <h3 id="487-why-const"><a class="header" href="#487-why-const">4.8.7 Why const?</a></h3>
+<p>A lint helps you decide: <code>never-changed</code> (<code>W0044</code>) warns about a variable, parameter or loop variable that is only read and could be <code>const</code>, and <code>ymm fix</code> adds the word for you (Chapter 12, section 12.4.21). It is a suggestion, not a rule; leave a variable alone when you want to keep the option of changing it.</p>
 <p>There are three reasons to use <code>let const</code>.</p>
 <ol>
 <li><strong>It documents intent.</strong> When a reader sees <code>let const TAX_RATE = 0.2</code>, they know that the value is the same everywhere in the program.</li>
@@ -596,10 +638,10 @@ Program crashed: error code -3060000, process exit status 1
 <p><strong>Assuming a const variable is a const type.</strong> The constness is attached to the variable (and to the value you reach through it). A copy such as <code>let y = x</code> is a new variable that can change at its top level, except for objects, which stay the same object.</p>
 <p><strong>Catching the wrong error.</strong> Changing a const raises <code>ConstError</code>; breaking a type lock or a declared type raises <code>TypeError</code>. They are different classes.</p>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
-<p>Exercise 4-33. Declare a const list of the names of the months. Try to sort it, append to it, and assign to one element. Then copy it, sort the copy, and print both.</p>
-<p>Exercise 4-34. Write a function <code>first_word(const text)</code> that returns the first word of a string (use a loop and indexing). What happens if you try to modify <code>text</code> inside?</p>
-<p>Exercise 4-35. Build a const nested list with <code>let const m = [[1, 2], [3, 4]]</code>. Use <code>let c = m</code> and try to change <code>c[0][0]</code>. Does it work? Does <code>m</code> change? Repeat with <code>$m</code>.</p>
-<p>Exercise 4-36. Write a class with a method that increments a counter. Make an instance <code>let const</code>, call the method, and read the error. Which line does the report point to, the call or the write?</p>
+<p>Exercise 4-36. Declare a const list of the names of the months. Try to sort it, append to it, and assign to one element. Then copy it, sort the copy, and print both.</p>
+<p>Exercise 4-37. Write a function <code>first_word(const text)</code> that returns the first word of a string (use a loop and indexing). What happens if you try to modify <code>text</code> inside?</p>
+<p>Exercise 4-38. Build a const nested list with <code>let const m = [[1, 2], [3, 4]]</code>. Use <code>let c = m</code> and try to change <code>c[0][0]</code>. Does it work? Does <code>m</code> change? Repeat with <code>$m</code>.</p>
+<p>Exercise 4-39. Write a class with a method that increments a counter. Make an instance <code>let const</code>, call the method, and read the error. Which line does the report point to, the call or the write?</p>
 
                     </main>
 

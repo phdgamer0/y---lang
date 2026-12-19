@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -230,10 +230,10 @@ FATAL ERROR: cannot load e18_nobody.yb: unknown directive in a function header i
 <pre><code class="language-bash">ymm e14_version.yb
 ymm e15_noversion.yb
 </code></pre>
-<pre><code class="language-text">FATAL ERROR: cannot load e14_version.yb: assembly format version 2 is not supported (this ymm reads version 1): recompile from the .ymm source
+<pre><code class="language-text">FATAL ERROR: cannot load e14_version.yb: assembly format version 3 is not supported (this ymm reads version 1): recompile from the .ymm source
 FATAL ERROR: cannot load e15_noversion.yb: missing '.version' line: this is not a ymm assembly file, or it was made by an older ymm; recompile it from the .ymm source with `ymm -c -h`
 </code></pre>
-<p>The two messages carry a hint: recompile from the <code>.ymm</code> source. The first line of a <code>.yb</code> is the only thing that says which dialect of the format it is written in, and this release reads version 1 only. A <code>.ymc</code> file with a version other than 1 is refused with a similar message (shown in section 14.1.7).</p>
+<p>The two messages carry a hint: recompile from the <code>.ymm</code> source. The first line of a <code>.yb</code> is the only thing that says which dialect of the format it is written in, and this release reads version 1 (the version that <code>-c -h</code> writes). It also accepts version 2, which belongs to files compiled from <code>#mode=strict</code> sources; any other number is refused. A <code>.ymc</code> file with a version other than 1 or 2 is refused with a similar message (shown in section 14.1.7).</p>
 <p>Now the verifier proper. The first four are failures of the first pass.</p>
 <pre><code class="language-bash">ymm e03_const.yb
 ymm e04_nametype.yb

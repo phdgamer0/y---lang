@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -254,7 +254,7 @@ Program crashed: error code -3030000, process exit status 1
 <p>Fail-fast has a price, and it is worth stating it honestly. A program that would have limped on and produced approximately the right output in a forgiving language will crash in y–. You will see more errors while developing. The language’s answer is that crashes in development are cheap and wrong answers in production are not. The language also offers <code>try</code>/<code>catch</code> for the cases where you can really recover.</p>
 <p>The index case follows the same pattern:</p>
 <pre><code class="language-ymm">define function main(): {
-   let items = [1, 2, 3]
+   let const items = [1, 2, 3]
    println(items[5])
 }
 </code></pre>

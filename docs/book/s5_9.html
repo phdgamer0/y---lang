@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -239,7 +239,7 @@ define function main(): {
 <p>Global variables outlive every call, so a function may hand out references to them:</p>
 <pre><code class="language-ymm">let table = [1, 2, 3]
 
-define function slot(i): { return @table[i] }
+define function slot(const i): { return @table[i] }
 
 define function main(): {
    let s = slot(1)
@@ -291,7 +291,7 @@ define function main(): {
 }
 
 define function main(): {
-   let r = f()
+   let const r = f()
    println(r)
 }
 </code></pre>
@@ -302,7 +302,7 @@ define function main(): {
   |    ^^^^^^
   = note: OwnershipError (code -3070000): a value was used after its owner gave it up
   = called from:
-      main() at return_ref_local.ymm:7:12
+      main() at return_ref_local.ymm:7:18
 
 Program crashed: error code -3070000, process exit status 1
 </code></pre>
@@ -314,7 +314,7 @@ Program crashed: error code -3070000, process exit status 1
 }
 
 define function main(): {
-   let r = f()
+   let const r = f()
    println(r)
 }
 </code></pre>
@@ -325,7 +325,7 @@ define function main(): {
   |    ^^^^^^
   = note: OwnershipError (code -3070000): a value was used after its owner gave it up
   = called from:
-      main() at return_ref_type_local.ymm:7:12
+      main() at return_ref_type_local.ymm:7:18
 
 Program crashed: error code -3070000, process exit status 1
 </code></pre>
@@ -337,7 +337,7 @@ Program crashed: error code -3070000, process exit status 1
 
 define function main(): {
    let n = 1
-   let a = keep(@n)
+   let const a = keep(@n)
    println(a)
 }
 </code></pre>
@@ -348,7 +348,7 @@ define function main(): {
   |    ^^^^^^
   = note: OwnershipError (code -3070000): a value was used after its owner gave it up
   = called from:
-      main() at return_ref_copied_param.ymm:8:12
+      main() at return_ref_copied_param.ymm:8:18
 
 Program crashed: error code -3070000, process exit status 1
 </code></pre>

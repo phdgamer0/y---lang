@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -183,9 +183,9 @@
 <tbody>
 <tr><td>1</td><td><code>value if condition else other</code></td><td>ternary; the value comes first</td></tr>
 <tr><td>2</td><td><code>a..b</code>, <code>a...b</code>, <code>a..b..step</code></td><td>range; <code>..</code> excludes the end, <code>...</code> includes it; the start may be left out. The bounds are <code>or</code> expressions.</td></tr>
-<tr><td>3</td><td><code>or</code>, <code>nor</code>, <code>|</code></td><td><code>|</code> is the symbolic form of <code>or</code></td></tr>
+<tr><td>3</td><td><code>or</code>, <code>nor</code>, <code>|</code></td><td><code>|</code> is the symbolic form of <code>or</code>, except between two sets (union)</td></tr>
 <tr><td>4</td><td><code>xor</code>, <code>nxor</code>, <code>^</code></td><td><code>^</code> is the symbolic form of <code>xor</code></td></tr>
-<tr><td>5</td><td><code>and</code>, <code>nand</code>, <code>&amp;</code></td><td><code>&amp;</code> is the symbolic form of <code>and</code></td></tr>
+<tr><td>5</td><td><code>and</code>, <code>nand</code>, <code>&amp;</code></td><td><code>&amp;</code> is the symbolic form of <code>and</code>, except between two sets (intersection)</td></tr>
 <tr><td>6</td><td><code>||</code></td><td>bitwise or</td></tr>
 <tr><td>7</td><td><code>^^</code></td><td>bitwise xor</td></tr>
 <tr><td>8</td><td><code>&amp;&amp;</code></td><td>bitwise and</td></tr>
@@ -282,7 +282,7 @@ true
 <li><code>1 + 2 &lt;&lt; 1</code> is 6: the shift is looser than <code>+</code>, so it is <code>(1 + 2) &lt;&lt; 1</code>.</li>
 <li><code>1 + 2 * 3</code> is 7.</li>
 <li><code>true or false and false</code> is <code>true</code>: <code>and</code> binds tighter than <code>or</code>.</li>
-<li><code>true | false &amp; false</code> is <code>true</code>: the single-character <code>|</code> and <code>&amp;</code> are only other spellings of <code>or</code> and <code>and</code>, with the same precedence. The bitwise operators are the doubled forms <code>||</code>, <code>^^</code>, <code>&amp;&amp;</code> and <code>!!</code> (and <code>&lt;&lt;</code>, <code>&gt;&gt;</code>). <code>(1 || 2) ^^ (3 &amp;&amp; 4)</code> is <code>3</code> and so is <code>1 || 2 ^^ 3 &amp;&amp; 4</code>, because <code>&amp;&amp;</code> binds tightest of the three, then <code>^^</code>, then <code>||</code>: that is <code>1 || (2 ^^ (3 &amp;&amp; 4))</code>, which is also 3.</li>
+<li><code>true | false &amp; false</code> is <code>true</code>: the single-character <code>|</code> and <code>&amp;</code> are other spellings of <code>or</code> and <code>and</code>, with the same precedence (between two sets they are the union and the intersection). The bitwise operators are the doubled forms <code>||</code>, <code>^^</code>, <code>&amp;&amp;</code> and <code>!!</code> (and <code>&lt;&lt;</code>, <code>&gt;&gt;</code>). <code>(1 || 2) ^^ (3 &amp;&amp; 4)</code> is <code>3</code> and so is <code>1 || 2 ^^ 3 &amp;&amp; 4</code>, because <code>&amp;&amp;</code> binds tightest of the three, then <code>^^</code>, then <code>||</code>: that is <code>1 || (2 ^^ (3 &amp;&amp; 4))</code>, which is also 3.</li>
 <li>The bitwise operators bind more loosely than the comparisons, which is the opposite of the order in C. <code>6 &amp;&amp; 3 == 2</code> means <code>6 &amp;&amp; (3 == 2)</code>, that is <code>6 &amp;&amp; false</code>, which is <code>0</code> (a boolean counts as 0 or 1 in bitwise operations too). What a C programmer would mean, <code>(6 &amp;&amp; 3) == 2</code>, needs its parentheses and is <code>true</code>. When you mix bitwise operators with anything else, use parentheses.</li>
 <li><code>2 is in [1, 2]</code> is <code>true</code>. There is no bare <code>in</code> operator: <code>2 in [1, 2]</code> is a syntax error. Always write <code>is in</code>.</li>
 <li><code>1 &lt; 2 == true</code> is <code>true</code>: comparisons are on a single level and group from the left, so this is <code>(1 &lt; 2) == true</code>.</li>
@@ -295,9 +295,9 @@ true
 <li>A power may follow <code>*</code>, <code>/</code>, <code>//</code> and <code>%</code> directly, and a comparison may follow a shift: these all parse the way arithmetic suggests.</li>
 </ul>
 <pre><code class="language-ymm">define function main(): {
-    let a = 2
-    let b = 3
-    let c = 2
+    let const a = 2
+    let const b = 3
+    let const c = 2
     println(a * b ** c)
     println(2 ** -1)
     println(-b ** 2, (-b) ** 2)

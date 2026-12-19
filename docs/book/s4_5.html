@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -179,9 +179,9 @@
 <p>Put a colon and a type after the variable name:</p>
 <pre><code class="language-ymm">define function main(): {
    let count: int = 4
-   let name: string = "Ada"
-   let ratio: float = 0.5
-   let ok: bool = true
+   let const name: string = "Ada"
+   let const ratio: float = 0.5
+   let const ok: bool = true
    println(count, name, ratio, ok)
    count = 10
    println(count)
@@ -214,14 +214,14 @@ TypeError: Type mismatch for 'count': expected int(), got float()
 <p>Notice that the messages always write a type with parentheses, <code>int()</code>, even though the program did not. A spec may be written with or without empty parentheses: <code>int</code> and <code>int()</code>, <code>list[int]</code> and <code>list()[int()]</code> mean the same thing. Use the short form when you write code and read the long form in messages. Parentheses with something inside them mean something else (a default value, section 4.5.9), so <code>int()</code> with nothing inside is only the long spelling of <code>int</code>.</p>
 <p>The first value is checked too:</p>
 <pre><code class="language-ymm">define function main(): {
-   let size: int = "big"
+   let const size: int = "big"
    println(size)
 }
 </code></pre>
 <pre><code class="language-text">error[E0017 TypeError]: Type mismatch for 'size': expected int(), got string()
  --&gt; typed_wrongstart.ymm:2:4  in main()
   |
-2 |    let size: int = "big"
+2 |    let const size: int = "big"
   |    ^^^
   = note: TypeError (code -3030000): a value has the wrong type for the operation
 
@@ -262,6 +262,7 @@ rejected
 <tr><td><code>set()</code></td><td>any set</td></tr>
 <tr><td><code>dict()</code> (also <code>dictionary()</code>)</td><td>any dictionary</td></tr>
 <tr><td><code>range()</code></td><td>a range such as <code>1...5</code></td></tr>
+<tr><td><code>bytes()</code></td><td>a packed array of bytes (Chapter 13, section 13.10.5)</td></tr>
 <tr><td><code>vector()</code></td><td>a vector (needs the Vector module, Chapter 13)</td></tr>
 <tr><td><code>function()</code> (also <code>lambda()</code>)</td><td>a function or lambda</td></tr>
 <tr><td><code>object()</code></td><td>an instance of any class</td></tr>
@@ -278,21 +279,21 @@ rejected
    #private:
    #protected:
 }
-define function twice(x): { return x * 2 }
+define function twice(const x): { return x * 2 }
 define function main(): {
-   let a: int() = 1
-   let b: float() = 1.5
-   let c: bool() = false
-   let d: string() = "s"
-   let e: str() = "short spelling"
-   let f: list() = [1]
-   let g: tuple() = (1, 2)
-   let h: set() = {1}
-   let i: dict() = {1: 2}
-   let j: range() = 1...5
-   let k: function() = twice
-   let l: object() = Dog()
-   let m: None = None
+   let const a: int() = 1
+   let const b: float() = 1.5
+   let const c: bool() = false
+   let const d: string() = "s"
+   let const e: str() = "short spelling"
+   let const f: list() = [1]
+   let const g: tuple() = (1, 2)
+   let const h: set() = {1}
+   let const i: dict() = {1: 2}
+   let const j: range() = 1...5
+   let const k: function() = twice
+   let const l: object() = Dog()
+   let const m: None = None
    println(a, b, c, d, e, f, g, h, i, j, k(2), l.name, m)
 }
 </code></pre>
@@ -300,15 +301,15 @@ define function main(): {
 </code></pre>
 <p>The word <code>string()</code> and the shorter <code>str()</code> mean the same thing. Inside error messages y– always prints <code>string()</code>.</p>
 <p>Two more spellings work, though you will rarely need them: <code>dictionary()</code> and <code>lambda()</code> are accepted as other names for <code>dict()</code> and <code>function()</code>, and <code>NoType()</code> accepts any value. The next program uses the short forms, including inside collection types and nested ones:</p>
-<pre><code class="language-ymm">define function twice(x): { return x * 2 }
+<pre><code class="language-ymm">define function twice(const x): { return x * 2 }
 define function main(): {
    let n: int = 5
-   let m: int() = 6
+   let const m: int() = 6
    let names: list[str] = ["a", "b"]
-   let table: dict[str, list[int]] = {"x": [1, 2]}
-   let d: dictionary = {1: 2}
-   let f: lambda = twice
-   let w: NoType = "anything"
+   let const table: dict[str, list[int]] = {"x": [1, 2]}
+   let const d: dictionary = {1: 2}
+   let const f: lambda = twice
+   let const w: NoType = "anything"
    println(n, m, names, table, d, f(2), w)
    try: {
       n = "text"
@@ -343,7 +344,7 @@ define class Circle: inherits Shape: {
    #private:
    #protected:
 }
-define function describe(s: Shape) -&gt; string: {
+define function describe(const s: Shape) -&gt; string: {
    return "shape " + s.name
 }
 define function main(): {
@@ -366,19 +367,19 @@ TypeError: Type mismatch for 's': expected Shape, got int()
    f = 3
    println(f, typeof(f))
    try: {
-      let b: bool = 1
+      let const b: bool = 1
       println(b)
    } catch TypeError as e do: {
       println("TypeError:", e.message)
    }
    try: {
-      let n: int = 2.5
+      let const n: int = 2.5
       println(n)
    } catch TypeError as e do: {
       println("TypeError:", e.message)
    }
    try: {
-      let big: int = 2 ** 80
+      let const big: int = 2 ** 80
       println(big)
    } catch TypeError as e do: {
       println("TypeError:", e.message)
@@ -432,6 +433,32 @@ None
 </code></pre>
 <p><code>let id: int | string = 7</code> accepts either type and nothing else. A float is rejected. The usual case is a value that may be missing: <code>int | None</code> means “an integer, or nothing”. It documents which variables can hold <code>None</code> and enforces the rule.</p>
 <p>A union is not locked to its first type. After <code>id = 7</code>, the assignment <code>id = "seven"</code> is fine, because both are allowed by the declaration. This is the difference between a union and a plain type: a plain type like <code>int()</code> pins the variable to one type, and a union lets it move between the listed ones.</p>
+<p>The members of a union have one fixed order, whatever order you write them in: <code>int</code>, <code>float</code>, <code>bool</code>, <code>str</code>, <code>bigint</code>, <code>None</code>, and then the collections. A message that lists the members always lists them in that order, and a value goes to the first member that fits it, so an <code>int</code> is never taken by a <code>float</code> member that you happened to write first:</p>
+<pre><code class="language-ymm">define function main(): {
+   let v: string|float|int|None = 5
+   try: { v = [1] } catch TypeError as e do: { println(e.message) }
+   let w: list|int|string|bool = true
+   try: { w = 2.5 } catch TypeError as e do: { println(e.message) }
+   println(typeof(v), typeof(w))
+   v = 3
+   println(typeof(v))
+}
+</code></pre>
+<pre><code class="language-text">Type mismatch for 'v': expected int()|float()|string()|None(), got list()[int()]
+Type mismatch for 'w': expected int()|bool()|string()|list(), got float()
+integer boolean
+integer
+</code></pre>
+<p>The first message shows <code>string|float|int|None</code>, written in another order, listed as <code>int()|float()|string()|None()</code>. The second program shows that <code>float|int</code> keeps a stored <code>3</code> an integer, whichever way round the union is written:</p>
+<pre><code class="language-ymm">define function main(): {
+   let const f: float|int = 3
+   let const g: int|float = 3
+   println(typeof(f), typeof(g))
+}
+</code></pre>
+<pre><code class="language-text">integer integer
+</code></pre>
+<p>A class, a fixed-width type or <code>any</code> in a union keeps the position you wrote it in.</p>
 <h3 id="454-typed-collections"><a class="header" href="#454-typed-collections">4.5.4 Typed collections</a></h3>
 <p>After the name of a collection type, square brackets list the types of the elements. <code>list[int]</code> (long form <code>list()[int()]</code>) is “a list of integers”:</p>
 <pre><code class="language-ymm">define function main(): {
@@ -462,7 +489,7 @@ Type mismatch for 'xs': expected list()[int()], got list()[int(), string()]
    let temps: list[float] = [20.5, 21.0]
    temps.append(22)
    println(temps, typeof(temps[2]), typeof(temps[0]))
-   let f: float = 22
+   let const f: float = 22
    println(f, typeof(f))
 }
 </code></pre>
@@ -477,10 +504,10 @@ Type mismatch for 'xs': expected list()[int()], got list()[int(), string()]
    try: { ages["cy"] = "old" } catch TypeError as e do: { println(e.message) }
    try: { ages[3] = 3 } catch TypeError as e do: { println(e.message) }
    println(ages)
-   let t: tuple[int, str] = (1, "a")
+   let const t: tuple[int, str] = (1, "a")
    println(t)
    try: {
-      let u: tuple[int, str] = ("a", 1)
+      let const u: tuple[int, str] = ("a", 1)
       println(u)
    } catch TypeError as e do: {
       println(e.message)
@@ -492,7 +519,7 @@ Type mismatch for 'xs': expected list()[int()], got list()[int(), string()]
 </code></pre>
 <pre><code class="language-text">Cannot put string() into dict()[string(), int()] as a value
 Cannot put int() into dict()[string(), int()] as a key
-{"bob" : 25, "ann" : 31}
+{"ann" : 31, "bob" : 25}
 (1, "a")
 Type mismatch for 'u': expected tuple()[int(), string()], got tuple()[string(), int()]
 Cannot put string() into set()[int()]
@@ -523,7 +550,7 @@ Cannot put string() into list()[int()]
 Cannot put list()[string()] into list()[list()[int()]]
 Cannot put list()[string()] into dict()[string(), list()[int()]] as a value
 Cannot put string() into list()[int()]
-{"b" : [2, 3], "a" : [1]}
+{"a" : [1], "b" : [2, 3]}
 Cannot put float() into list()[int(), string()]
 [1, "a", "b", 2]
 </code></pre>
@@ -610,10 +637,10 @@ ConstError: Cannot assign to const variable
 <p>Both spellings are accepted: <code>let const x: int = 10</code> and <code>let x: const int = 10</code>. Either way, an assignment raises a <code>ConstError</code>, not a <code>TypeError</code>: it is the constness that is violated. The linter reports each assignment to a const name before the program runs, with the <code>const-reassignment</code> warning (code <code>W0039</code>): the line will raise <code>ConstError</code> every time it runs, which the output shows. Constness itself is the subject of section 4.8.</p>
 <h3 id="458-typed-parameters-and-return-types"><a class="header" href="#458-typed-parameters-and-return-types">4.5.8 Typed parameters and return types</a></h3>
 <p>The same specs appear on function parameters and after <code>-&gt;</code> for the return value. Chapter 8, Functions, covers this in depth; the following program shows the checks. The parameter of <code>broken</code> is called <code>_n</code> because it is never read, and a name that starts with an underscore tells the linter that this is on purpose (otherwise it prints the <code>unused-parameter</code> warning):</p>
-<pre><code class="language-ymm">define function area(w: float, h: float) -&gt; float: {
+<pre><code class="language-ymm">define function area(const w: float, const h: float) -&gt; float: {
    return w * h
 }
-define function label(n: int) -&gt; string: {
+define function label(const n: int) -&gt; string: {
    return "#" + n
 }
 define function broken(_n: int) -&gt; int: {
@@ -747,6 +774,162 @@ class typed: Cannot change type of locked field 'Account.created': it holds int(
 <li>Variables whose type is obvious from the first value and must not change: <code>:=</code>.</li>
 <li>Variables in code that other people read, variables that hold external data, and all collections whose element type matters: typed declarations.</li>
 </ul>
+<h3 id="4512-type-tests-and-narrowing"><a class="header" href="#4512-type-tests-and-narrowing">4.5.12 Type tests and narrowing</a></h3>
+<p>A union type says that a value can be one of several types. To work with it you first ask which one you have. <code>is</code> followed by a type name is a <strong>type test</strong>: <code>x is int</code>, <code>x is str</code>, <code>x is list</code>, and so on for <code>float</code>, <code>bool</code>, <code>bigint</code>, <code>dict</code>, <code>set</code>, <code>tuple</code>, <code>vector</code> and <code>range</code>. <code>is not</code> negates it. The test works in every program, whatever the declared type of the variable is, and it does not depend on a variable of the same name: a variable called <code>list</code> does not change the meaning of <code>x is list</code>.</p>
+<pre><code class="language-ymm">define function main(): {
+   let const big = 2 ** 70
+   println(typeof(big), big is int, big is bigint, 5 is bigint, 5 is int(), 5.0 is float)
+   println("a" is str, [1] is list, None is not int, (1, 2) is tuple)
+}
+</code></pre>
+<pre><code class="language-text">integer true true false true true
+true true true true
+</code></pre>
+<p><code>int</code> matches every integer, also a BigInt, in agreement with <code>typeof</code>, which calls both <code>integer</code>. <code>bigint</code> matches only a BigInt. <code>5 is int()</code> means the same as <code>5 is int</code>: a type name followed by empty parentheses is read as the type test too (<code>x is list()</code>, <code>x is str()</code>). With an argument, <code>x is int(3)</code> is a plain comparison with the value <code>int(3)</code> returns. <code>x is None</code> and <code>x is SomeClass</code> keep their meaning from Chapter 3, section 3.11.</p>
+<p>The test is most useful together with <code>as</code>. <code>if v is int as n: { ... }</code> runs the block when <code>v</code> is an <code>int</code> and makes <code>n</code> a variable that holds it, with the narrowed type, for the block only. There are five forms, which differ in what <code>n</code> is, exactly as the matching <code>let</code> does:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Written</th><th><code>n</code> is</th><th>Same as</th></tr>
+</thead>
+<tbody>
+<tr><td><code>v is T as n</code></td><td>a copy</td><td><code>let n = v</code></td></tr>
+<tr><td><code>v is T as const n</code></td><td>a read-only copy</td><td><code>let const n = v</code></td></tr>
+<tr><td><code>v is T as @n</code></td><td>a reference to <code>v</code></td><td><code>let n = @v</code></td></tr>
+<tr><td><code>v is T as @const n</code></td><td>a read-only reference to <code>v</code></td><td><code>let const n = @v</code></td></tr>
+<tr><td><code>v is T as $n</code></td><td>a deep copy</td><td><code>let n = $v</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>The <code>as</code> part also works with <code>elif</code> and <code>while</code>. The thing that is tested must be a name, a field or an element (not a call), and the test must be a type test, <code>typeof(v) === "..."</code>, <code>v !== None</code> or <code>v is not None</code>.</p>
+<pre><code class="language-ymm">define function main(): {
+   let const a = 10
+   let b = 10
+   let const c = [1]
+   let d = [1]
+   if a is int as n: { n += 1 println("copy", n) }
+   if b is int as @r: { r += 1 }
+   if c is list as $copy: { copy.append(2) println("deep copy", copy) }
+   if d is list as @live: { live.append(2) }
+   println(a, b, c, d)
+   let const k = 5
+   if k is int as @const kr: { println("read only", kr) }
+}
+</code></pre>
+<pre><code class="language-text">copy 11
+deep copy [1, 2]
+10 11 [1] [1, 2]
+read only 5
+</code></pre>
+<p><code>n</code> is a copy, so <code>n += 1</code> leaves <code>a</code> alone. <code>r</code> is a reference, so <code>r += 1</code> changes <code>b</code>. <code>$copy</code> is independent of <code>c</code> and may be changed although <code>c</code> is const; <code>live</code> is a reference into <code>d</code>, and the append shows in <code>d</code>. A reference to a const variable is const (Chapter 5, Ownership, Copies and References, section 5.10), and <code>@const</code> says so in the source. Chapter 12 explains why the linter suggests <code>as const n</code> for a binding that is only read.</p>
+<p>A function can branch on the type of its argument this way:</p>
+<pre><code class="language-ymm">define function describe(const v): {
+   if v is int as const n: { return f"int {n + 1}" }
+   elif v is str as const s: { return f"text {s}" }
+   elif v is list as const items: { return f"list of {length(items)}" }
+   elif v is None: { return "nothing" }
+   return "something else"
+}
+
+define function main(): {
+   println(describe(41))
+   println(describe("hi"))
+   println(describe([1, 2]))
+   println(describe(None))
+   println(describe(2.5))
+   let const big = 2 ** 70
+   println(big is int, big is bigint, 3 is bigint, "a" is not int)
+}
+</code></pre>
+<pre><code class="language-text">int 42
+text hi
+list of 2
+nothing
+something else
+true true false true
+</code></pre>
+<p><strong>Exercise 4-22.</strong> Write <code>kind(v)</code> that returns <code>"int"</code>, <code>"float"</code>, <code>"text"</code> or <code>"other"</code> with <code>is</code> tests, and call it with <code>3</code>, <code>3.5</code>, <code>"x"</code>, <code>[1]</code> and <code>2 ** 80</code>.</p>
+<p><strong>Exercise 4-23.</strong> Rewrite the second branch of <code>describe</code> with <code>as @n</code> and an in-place change. What does the caller see?</p>
+<h3 id="4513-strict-files"><a class="header" href="#4513-strict-files">4.5.13 Strict files</a></h3>
+<p>A file whose first line is <code>#mode=strict</code> is a <strong>strict</strong> file. In a strict file the compiler wants to know the type of every name before the program runs. The language is the same; strict mode only refuses programs that leave a type open, and it reports a wrong use of a type before the program starts. A program that passes the check runs and prints what it would print without the line.</p>
+<p>The rules in short: every function, method and lambda has a written parameter type and a result type (<code>-&gt; None</code> for no result); every <code>let</code> either gives its type (<code>let x: int = 1</code>) or locks the type of the value with <code>:=</code>; class fields are typed; a bare <code>list</code> or <code>dict</code> needs its element types (<code>list[int]</code>). The checker’s errors have codes that start with <code>S</code>, and <code>ymm explain S0004</code> describes one.</p>
+<pre><code class="language-ymm">#mode=strict
+
+define class Account: {
+   #public:
+      define function __construct__(owner: str, balance: int): {
+         let self.owner: str = owner
+         let self.balance: int = balance
+      }
+      define function deposit(const amount: int) -&gt; None: {
+         self.balance += amount
+      }
+   #protected:
+   #private:
+}
+
+define function total(const xs: list[int]) -&gt; int: {
+   let acc := 0
+   for const x in xs do: { acc += x }
+   return acc
+}
+
+define function show(const value: int | None) -&gt; None: {
+   if value is int as const v: { println("int", v) } else: { println("none") }
+}
+
+define function main() -&gt; None: {
+   let acct := Account("ann", 10)
+   acct.deposit(5)
+   println(acct.owner, acct.balance, total([1, 2, 3]))
+   show(7)
+   show(None)
+}
+</code></pre>
+<pre><code class="language-text">ann 15 6
+int 7
+none
+</code></pre>
+<p>The program passes the check, so it runs like any other. The next one breaks three rules:</p>
+<pre><code class="language-ymm">#mode=strict
+
+define function add(const a, const b: int) -&gt; int: {
+   let t = a + b
+   return t
+}
+
+define function main() -&gt; None: {
+   let const label: str = add(1, 2)
+   println(label)
+}
+</code></pre>
+<pre><code class="language-text">error[S0004 untyped-parameter]: parameter 'a' of 'add' has no type
+ --&gt; strict_bad.ymm:3:27
+  |
+3 | define function add(const a, const b: int) -&gt; int: {
+  |                           ^ no type
+  = help: write the type after the name: `a: int`; `*rest: int` and `**opts: str` also take one
+
+error[S0001 untyped-declaration]: variable 't' has no type
+ --&gt; strict_bad.ymm:4:8
+  |
+4 |    let t = a + b
+  |        ^ no type
+  = help: a strict file fixes the type of every variable: write `let t := value` (the type of the value) or `let t: T = value`
+  = suggestion: fix the type from the value: `let t := ...`
+4 ~    let t := a + b
+
+error[S0017 type-mismatch]: cannot initialise 'label': found int, expected str
+ --&gt; strict_bad.ymm:9:27
+  |
+9 |    let const label: str = add(1, 2)
+  |                           ^^^ int
+  = help: the only implicit conversion is int to float (and int to bigint)
+
+error: could not compile strict_bad.ymm (3 errors)
+</code></pre>
+<p>The first error is a parameter without a type. The second is a <code>let</code> without a type, and the report shows the fix, <code>let t := ...</code>. The third is a type mismatch: <code>add</code> returns an <code>int</code> and <code>label</code> was declared <code>str</code>. The program does not start, as for any compile error. <code>ymm explain S0017</code> and the other <code>S</code> codes list the checks. A strict file is also what <code>ymm -t</code> can turn into fast native code; Chapter 14, Tools, Internals and a Final Project, describes the transpiler.</p>
+<p><strong>Exercise 4-24.</strong> Put <code>#mode=strict</code> on the first line of a program from Chapter 1. Read the errors, fix them one at a time, and note how many of them are missing types and how many are real mistakes.</p>
 <h3 id="common-mistakes"><a class="header" href="#common-mistakes">Common mistakes</a></h3>
 <p><strong>Using a bare <code>int</code> for numbers that may be large.</strong> <code>int</code> rejects a BigInt with a <code>TypeError</code>. Use <code>bigint</code>, or <code>int | bigint</code>, when the value may not fit in 64 bits (4.5.2).</p>
 <p><strong>Typing only one of several names.</strong> <code>let u, v: int = 1, 2</code> types <code>v</code> and leaves <code>u</code> untyped. Write <code>let u: int, v: int = 1, 2</code> (4.5.6).</p>
@@ -766,11 +949,368 @@ class typed: Cannot change type of locked field 'Account.created': it holds int(
 error: could not compile typed_unknown.ymm (1 error)
 </code></pre>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
-<p>Exercise 4-22. Declare <code>let temps: list[float] = [20.5, 21.0, 19.5]</code> and append the integer <code>22</code>. Does it work? Print <code>typeof</code> of the element you appended and compare it with the elements you wrote as floats.</p>
-<p>Exercise 4-23. Write a declaration for a dictionary that maps a string to a list of integers. Add two entries. Then try to add an entry whose list has a string in it, and read the error message.</p>
-<p>Exercise 4-24. Declare <code>let v: int | None = None</code>. Write a loop that assigns a number to it, and one that assigns it back to <code>None</code>. Predict whether a <code>float</code> can be assigned to it.</p>
-<p>Exercise 4-25. Write a function <code>safe_div(a: float, b: float) -&gt; float</code> that returns <code>0.0</code> when <code>b</code> is <code>0.0</code>. Call it with integer arguments and look at the type of the result with <code>typeof</code>.</p>
-<p>Exercise 4-26. Define a class <code>Animal</code> and a class <code>Dog</code> that inherits from it. Write <code>let a: Animal = Dog()</code> and <code>let d: Dog = Animal()</code>. Which line fails, and with which error?</p>
+<p>Exercise 4-25. Declare <code>let temps: list[float] = [20.5, 21.0, 19.5]</code> and append the integer <code>22</code>. Does it work? Print <code>typeof</code> of the element you appended and compare it with the elements you wrote as floats.</p>
+<p>Exercise 4-26. Write a declaration for a dictionary that maps a string to a list of integers. Add two entries. Then try to add an entry whose list has a string in it, and read the error message.</p>
+<p>Exercise 4-27. Declare <code>let v: int | None = None</code>. Write a loop that assigns a number to it, and one that assigns it back to <code>None</code>. Predict whether a <code>float</code> can be assigned to it.</p>
+<p>Exercise 4-28. Write a function <code>safe_div(a: float, b: float) -&gt; float</code> that returns <code>0.0</code> when <code>b</code> is <code>0.0</code>. Call it with integer arguments and look at the type of the result with <code>typeof</code>.</p>
+<p>Exercise 4-29. Define a class <code>Animal</code> and a class <code>Dog</code> that inherits from it. Write <code>let a: Animal = Dog()</code> and <code>let d: Dog = Animal()</code>. Which line fails, and with which error?</p>
+<h3 id="4514-tuples-of-any-length-class-values-and-reflection-in-strict-files"><a class="header" href="#4514-tuples-of-any-length-class-values-and-reflection-in-strict-files">4.5.14 Tuples of any length, class values and reflection in strict files</a></h3>
+<p>A tuple type such as <code>tuple[int, str]</code> has one type per position, so its length is part of the type. Many tuples have no fixed length: the result of <code>tuple(xs)</code>, of a generator expression <code>(x * 2 for x in xs)</code>, of a slice, and of methods such as <code>take</code> or <code>sample</code>. Their type is written <code>tuple[int, ...]</code>: any number of elements, all of them <code>int</code>. A fixed tuple goes where a <code>tuple[int, ...]</code> is wanted. The other way round is refused, because the checker cannot know the length.</p>
+<p>A class is a value too. The type <code>class[Shape]</code> holds <code>Shape</code> or any class that inherits from it, and calling the value makes an instance, so <code>kind()</code> has the type <code>Shape</code>. The type <code>class</code> alone holds any class. The reflection values of a class have types as well: <code>__parents__</code> is a <code>tuple[str, ...]</code>, <code>__mro__</code> a <code>list[str]</code>, <code>__var_names__</code> a <code>set[str]</code> (no promised order; <code>__ordered_var_names__</code> is a <code>list[str]</code> in declaration order), and <code>__super__</code> the first parent class.</p>
+<pre><code class="language-ymm">#mode=strict
+
+define class Shape: {
+   #public:
+      define function __construct__() -&gt; object: { let self.sides: int = 0 }
+      define function name() -&gt; str: { return "shape" }
+   #protected:
+   #private:
+}
+define class Square: inherits Shape: {
+   #public:
+      define function name() -&gt; str: { return "square" }
+   #protected:
+   #private:
+}
+
+define function make(const kind: class[Shape]) -&gt; Shape: { return kind() }
+define function total(const t: tuple[int, ...]) -&gt; int: { return t.sum() }
+
+define function main() -&gt; None: {
+   let const scores: tuple[int, ...] = (3, 1, 2)
+   let const doubled: tuple[int, ...] = (x * 2 for x in scores)
+   println(total(scores), total(doubled), total(scores[1:3]), scores.take(2))
+   let const kinds: dict[str, class[Shape]] = {"plain": Shape, "square": Square}
+   println(make(Shape).name(), make(Square).name(), kinds["square"]().name())
+   println(Square.__parents__, Square.__super__, Square.__mro__, Square().__var_names__)
+}
+</code></pre>
+<pre><code class="language-text">6 12 3 (3, 1)
+shape square square
+("Shape",) &lt;class 'Shape'&gt; ["Square", "Shape"] {"sides"}
+</code></pre>
+<p>Moving a <code>tuple[int, ...]</code> into a <code>tuple[int, int]</code> is an error, and <code>ymm</code> says so before the program runs:</p>
+<pre><code class="language-text">error[S0017 type-mismatch]: cannot initialise 'p': found tuple[int, ...], expected tuple[int, int]
+</code></pre>
+<p>The native C++ backend does not translate variables, parameters and fields of type <code>tuple[T, ...]</code>, or the type <code>class[T]</code>, yet. <code>ymm --strict-report -t</code> says so, <code>-t</code> then builds the program with the older backend, and the program runs on the VM as usual. Tuple comprehensions and <code>__parents__</code> / <code>__mro__</code> do build natively.</p>
+<h3 id="4515-members-of-a-union-need-a-narrowing"><a class="header" href="#4515-members-of-a-union-need-a-narrowing">4.5.15 Members of a union need a narrowing</a></h3>
+<p>In a strict file a value of a union type such as <code>int | list[int]</code> has only what every alternative has. Calling a method that only some alternatives have is a compile error, since the checker cannot know which alternative will be there:</p>
+<pre><code class="language-ymm">#mode=strict
+define function add_one(const x: int | list[int]) -&gt; None: {
+   x.append(1)
+}
+define function main() -&gt; None: {
+   let xs: list[int] = [5]
+   add_one(xs)
+   println(xs)
+}
+</code></pre>
+<pre><code class="language-text">error[S0020 no-such-member]: '.append()' on a value of the union type int | list[int]: the alternatives have different methods; narrow it first: `if x is list: { ... }` or `if x is list as v: { ... }`
+ --&gt; un5.ymm:3:6
+  |
+3 |    x.append(1)
+  |      ^^^^^^ int | list[int]
+  = help: narrow the value first: `if x is list: { ... }` or `if x is list as v: { ... }`
+
+error: could not compile un5.ymm (1 error)
+</code></pre>
+<p>Narrow with a type test that binds a name (section 4.5.12). Inside the block the name has the narrowed type:</p>
+<pre><code class="language-ymm">#mode=strict
+define function add_one(const x: int | list[int]) -&gt; int: {
+   if x is list as const l: {
+      return length(l)
+   }
+   return 1
+}
+define function main() -&gt; None: {
+   println(add_one([4, 5, 6]), add_one(7))
+}
+</code></pre>
+<pre><code class="language-text">3 1
+</code></pre>
+<p><code>is</code> takes the bare kind (<code>is list</code>, not <code>is list[int]</code>). A plain <code>if x is list:</code> narrows <code>x</code> itself inside the block, which is enough when <code>x</code> is a variable you may change; a const parameter such as the one above cannot be changed through <code>.append()</code> at all, so the example binds a name and only reads it. A dynamic file has no such rule: a union there only restricts what is stored.</p>
+<p>Exercise 4-44. Write a strict function that takes <code>int | str</code> and returns its length for a string and its square for an integer. Which narrowing do you need for each branch?</p>
+<h3 id="4516-what-a-strict-file-refuses"><a class="header" href="#4516-what-a-strict-file-refuses">4.5.16 What a strict file refuses</a></h3>
+<p>Section 4.5.13 gave the rules in short. A strict file also refuses some programs that the VM would reject only when it runs them, so that the mistake is reported before the program starts. The checker reports each one with a code that starts with <code>S</code>. Every example below is a complete file, and the output is what <code>ymm</code> prints for it.</p>
+<p><strong>An instance method called on the class (S0039).</strong> A method whose body uses <code>self</code> needs an object. <code>Who.me()</code> has none, so the VM raises <code>AttributeError</code> at run time (Chapter 9, section 9.5), and a strict file does not compile:</p>
+<pre><code class="language-ymm">#mode=strict
+define class Who: {
+   #public:
+      define function __construct__() -&gt; None: { let self.n: int = 1 }
+      define function me() -&gt; int: { return self.n }
+   #protected:
+   #private:
+}
+define function main() -&gt; None: {
+   println(Who.me())
+}
+</code></pre>
+<pre><code class="language-text">error[S0039 instance-method-on-class]: instance method 'me' of class 'Who' called on the class (no instance)
+  --&gt; strict_instance_on_class.ymm:10:16
+   |
+10 |    println(Who.me())
+   |                ^^ needs an object
+   = help: call it on an object, or write the method without `self`
+
+error: could not compile strict_instance_on_class.ymm (1 error)
+</code></pre>
+<p>A method that uses only <code>obj</code> (section 9.5.5) may still be called on the class.</p>
+<p><strong>An override that changes the result type (S0040).</strong> An override keeps the result type of the method it overrides. There is no covariance: <code>-&gt; float</code> over <code>-&gt; int</code>, <code>-&gt; int</code> over <code>-&gt; None</code> and <code>-&gt; int</code> over <code>-&gt; int | float</code> are all errors:</p>
+<pre><code class="language-ymm">#mode=strict
+define class A: {
+   #public:
+      define function f() -&gt; int: { return 1 }
+   #protected:
+   #private:
+}
+define class B: inherits A: {
+   #public:
+      define function f() -&gt; float: { return 1.5 }
+   #protected:
+   #private:
+}
+define function main() -&gt; None: {
+   println(B().f())
+}
+</code></pre>
+<pre><code class="language-text">error[S0040 override-result]: 'f' of 'B' returns float, but the method it overrides in 'A' returns int
+  --&gt; strict_override_result.ymm:10:23
+   |
+10 |       define function f() -&gt; float: { return 1.5 }
+   |                       ^ result differs
+   = help: an override keeps the result type of the method it overrides; declare the same `-&gt; int` in both
+
+error: could not compile strict_override_result.ymm (1 error)
+</code></pre>
+<p><strong>A member of an <code>object()</code> that was not narrowed (S0041).</strong> The type <code>object()</code> stands for an instance of any class, so the checker does not know its fields. Narrow it first with <code>is ... as</code>:</p>
+<pre><code class="language-ymm">#mode=strict
+define class C: {
+   #public:
+      define function __construct__() -&gt; None: { let self.n: int = 1 }
+   #protected:
+   #private:
+}
+define function show(const o: object()) -&gt; None: {
+   println(o.n)
+}
+define function main() -&gt; None: {
+   show(C())
+}
+</code></pre>
+<pre><code class="language-text">error[S0041 unnarrowed-object]: '.n' on an `object()`: its class is not known; narrow it first with `if o is C as v:`
+ --&gt; strict_unnarrowed_object.ymm:9:14
+  |
+9 |    println(o.n)
+  |              ^ object()
+  = help: the VM looks the member up by name at run time; a strict file asks `if o is C as v:` and uses `v`
+
+error: could not compile strict_unnarrowed_object.ymm (1 error)
+</code></pre>
+<p>With the narrowing, the same read is accepted:</p>
+<pre><code class="language-ymm">#mode=strict
+define class C: {
+   #public:
+      define function __construct__() -&gt; None: { let self.n: int = 1 }
+   #protected:
+   #private:
+}
+define function show(const o: object()) -&gt; None: {
+   if o is C as const v: {
+      println(v.n)
+   }
+}
+define function main() -&gt; None: {
+   show(C())
+}
+</code></pre>
+<pre><code class="language-text">error[E0017 TypeError]: Return type mismatch in '__construct__': expected None, got object()
+ --&gt; strict_narrowed_object.ymm:4:7  in __construct__()
+  |
+4 |       define function __construct__() -&gt; None: { let self.n: int = 1 }
+  |       ^^^^^^
+  = note: TypeError (code -3030000): a value has the wrong type for the operation
+  = called from:
+      main() at strict_narrowed_object.ymm:14:9
+
+Program crashed: error code -3030000, process exit status 1
+</code></pre>
+<p><strong>Names used before their definition (S0018).</strong> At the top level of a strict file a class or function must be defined above the line that inherits it or calls it. The VM raises <code>NameError</code> for the same program:</p>
+<pre><code class="language-ymm">#mode=strict
+define class B: inherits A: {
+   #public:
+   #protected:
+   #private:
+}
+define class A: {
+   #public:
+   #protected:
+   #private:
+}
+define function main() -&gt; None: {
+   println(1)
+}
+</code></pre>
+<pre><code class="language-text">error[S0018 unknown-name]: 'A' is used before its definition: the class 'B' inherits it, but it is defined later in the file
+ --&gt; strict_use_before_define.ymm:2:26
+  |
+2 | define class B: inherits A: {
+  |                          ^ defined below
+
+error: could not compile strict_use_before_define.ymm (1 error)
+</code></pre>
+<p>A nested function that is called from outside the function that holds it is refused with the same code.</p>
+<p><strong>A class defined twice (S0034)</strong> is an error, as is a call to a protected or private constructor from outside the class (S0021):</p>
+<pre><code class="language-ymm">#mode=strict
+define class A: {
+   #public:
+   #protected:
+   #private:
+}
+define class A: {
+   #public:
+   #protected:
+   #private:
+}
+define function main() -&gt; None: {
+   println(1)
+}
+</code></pre>
+<pre><code class="language-text">warning[W0011 duplicate-definition]: 'A' is defined twice
+ --&gt; strict_class_twice.ymm:7:14
+  |
+7 | define class A: {
+  |              ^
+  = help: the earlier definition on line 2 is not replaced: the program stops with a NameError when the second class is defined; remove one or rename it
+
+error[S0034 duplicate-overload]: the class 'A' is defined twice
+ --&gt; strict_class_twice.ymm:7:14
+  |
+7 | define class A: {
+  |              ^ second definition
+
+error: could not compile strict_class_twice.ymm (1 error, 1 warning)
+</code></pre>
+<pre><code class="language-ymm">#mode=strict
+define class Secret: {
+   #public:
+   #protected:
+      define function __construct__() -&gt; None: { let self.n: int = 1 }
+   #private:
+}
+define function main() -&gt; None: {
+   let const s := Secret()
+   println(s)
+}
+</code></pre>
+<pre><code class="language-text">error[S0021 access-violation]: cannot create 'Secret': its constructor is protected
+ --&gt; strict_protected_ctor.ymm:9:19
+  |
+9 |    let const s := Secret()
+  |                   ^^^^^^ protected
+  = help: only methods of 'Secret' and its subclasses may create it
+
+error: could not compile strict_protected_ctor.ymm (1 error)
+</code></pre>
+<p><strong>A write inside a copy of a const list (S0026).</strong> <code>let m = c</code> of a <code>let const</code> list makes a new outer list that still shares its inner lists, and the inner lists are const too. A write into them is a <code>ConstError</code> in the VM and a compile error in a strict file. Make a deep copy with <code>$c</code> when you want a list you may change:</p>
+<pre><code class="language-ymm">#mode=strict
+define function main() -&gt; None: {
+   let const c: list[list[int]] = [[1, 2], [3]]
+   let m: list[list[int]] = c
+   m[0][0] = 9
+   println(c)
+}
+</code></pre>
+<pre><code class="language-text">error[S0026 const-write]: cannot assign to 'm[...]': it is const (ConstError at run time)
+ --&gt; strict_const_copy_inner.ymm:5:8
+  |
+5 |    m[0][0] = 9
+  |        ^ const
+  = help: drop `const` from the declaration, or keep the value as it is
+
+error: could not compile strict_const_copy_inner.ymm (1 error)
+</code></pre>
+<h3 id="4517-the-json-type"><a class="header" href="#4517-the-json-type">4.5.17 The <code>json</code> type</a></h3>
+<p><code>json</code> is a type for data that has the shape of a JSON document: <code>None</code>, <code>bool</code>, <code>int</code>, <code>bigint</code>, <code>float</code>, <code>str</code>, a list of json values, or a dict with <code>str</code> keys and json values. It is a built-in type of strict files (it is also accepted as a type in a plain file, where the VM checks only the top level of the value). The values are ordinary y– values, not a new kind of object.</p>
+<p>Anything of that shape can be assigned to a <code>json</code> variable, parameter or result: <code>list[int]</code> and <code>dict[str, list[str]]</code> fit. A tuple, a set, an object, a function or a dict with other keys does not. In a plain file the VM refuses it when it is stored:</p>
+<pre><code class="language-ymm">define function main(): {
+   let w: json = {"a": 1}
+   println(w)
+   w = (1, 2)
+   println(w)
+}
+</code></pre>
+<pre><code class="language-text">{"a" : 1}
+error[E0017 TypeError]: Type mismatch for 'w': expected json, got tuple()[int(), int()]
+ --&gt; json_tuple.ymm:4:6  in main()
+  |
+4 |    w = (1, 2)
+  |      ^
+  = note: TypeError (code -3030000): a value has the wrong type for the operation
+
+Program crashed: error code -3030000, process exit status 1
+</code></pre>
+<p>A json value has no members, so the checker refuses <code>v["a"]</code>, <code>v + 1</code>, <code>length(v)</code> and a <code>for</code> loop over it until you ask what it is. You can print it, compare it with <code>None</code>, ask <code>typeof</code>, or pass it on. To look inside, narrow it with <code>is ... as</code>:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>test</th><th>the binding has the type</th></tr>
+</thead>
+<tbody>
+<tr><td><code>v is dict as d</code></td><td><code>dict[str, json]</code></td></tr>
+<tr><td><code>v is list as l</code></td><td><code>list[json]</code></td></tr>
+<tr><td><code>v is str as s</code>, <code>is float as f</code>, <code>is bool as b</code></td><td><code>str</code>, <code>float</code>, <code>bool</code></td></tr>
+<tr><td><code>v is int as n</code></td><td><code>int | bigint</code> (a JSON number too big for an <code>int</code> is a <code>bigint</code>)</td></tr>
+<tr><td><code>v is bigint as n</code></td><td><code>bigint</code></td></tr>
+<tr><td><code>v === None</code></td><td>an ordinary condition, no binding</td></tr>
+</tbody>
+</table>
+</div>
+<p>Only the <code>as</code> form narrows a json value. A value read out of a narrowed container is json again, to be narrowed in its turn (<code>if d["a"] is int as n:</code>).</p>
+<pre><code class="language-ymm">#mode=strict
+define function show(const v: json) -&gt; None: {
+   if v is dict as const d: {
+      for const k in d do: { println(k, typeof(d[k])) }
+   } elif v is list as const l: {
+      println("list of", length(l))
+   } elif v is int as const n: {
+      println(n + 1)
+   } else: {
+      println(typeof(v))
+   }
+}
+define function main() -&gt; None: {
+   let const w: json = {"a": [1, 2.5, "x", None], "b": true}
+   show(w)
+   show([1, 2])
+   show(41)
+   show("text")
+   println(w)
+}
+</code></pre>
+<pre><code class="language-text">a list
+b boolean
+list of 2
+42
+string
+{"a" : [1, 2.5, "x", None], "b" : true}
+</code></pre>
+<p>A read without narrowing is refused:</p>
+<pre><code class="language-ymm">#mode=strict
+define function main() -&gt; None: {
+   let const w: json = {"a": [1, 2]}
+   println(w["a"])
+}
+</code></pre>
+<pre><code class="language-text">error[S0032 bad-subscript]: a json cannot be indexed
+ --&gt; json_bad_index.ymm:4:13
+  |
+4 |    println(w["a"])
+  |             ^ json
+  = help: narrow it first: `if v is dict as d:`, `is list as l`, `is int as n`, ... (docs/json-type.md)
+
+error: could not compile json_bad_index.ymm (1 error)
+</code></pre>
+<p>Libraries that read JSON (the <code>json</code> library of section 13.14.4) declare their results as <code>json</code>, so you narrow what they return instead of casting. The native backend (<code>ymm -t</code>) holds a json value as the VM’s own value: it can pass, print, narrow and read it, but it does not change a json container in place (<code>l.append(x)</code>), keep one in a class field or capture one in a closure. Such a program still runs in the VM.</p>
 
                     </main>
 

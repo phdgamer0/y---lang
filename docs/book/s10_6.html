@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -197,8 +197,8 @@
 <p>You need one fact from Chapter 3 before you write <code>__equals__</code>. The operator <code>==</code> in y– is the <strong>loose</strong> comparison, and it compares <em>truthiness</em>: two values are <code>==</code> if they are both truthy or both falsy. That is why <code>1 == 2</code> is <code>true</code> and <code>"a" == "b"</code> is <code>true</code>. The strict operator <code>===</code> compares type and value. This program prints a few results:</p>
 <pre><code class="language-ymm">define function main(): {
    println(1 == 2, 100 == 250, 3 == 3, "a" == "b", 1.5 == 2.5, 100 === 250)
-   let x = 100
-   let y = 250
+   let const x = 100
+   let const y = 250
    println(x == y, x != y, x === y)
 }
 </code></pre>
@@ -256,21 +256,21 @@ true false false
 <pre><code class="language-ymm">define class Money: {
    #public:
       define function __construct__(c): { let self.cents = c }
-      define function __equals__(o): { return self.cents === o.cents }
-      define function __differs__(o): { return self.cents !== o.cents }
-      define function __identical__(o): { return self.cents === o.cents }
-      define function __distinct__(o): { return self.cents !== o.cents }
-      define function __less__(o): { return self.cents &lt; o.cents }
-      define function __less_eq__(o): { return self.cents &lt;= o.cents }
-      define function __greater__(o): { return self.cents &gt; o.cents }
-      define function __greater_eq__(o): { return self.cents &gt;= o.cents }
+      define function __equals__(const o): { return self.cents === o.cents }
+      define function __differs__(const o): { return self.cents !== o.cents }
+      define function __identical__(const o): { return self.cents === o.cents }
+      define function __distinct__(const o): { return self.cents !== o.cents }
+      define function __less__(const o): { return self.cents &lt; o.cents }
+      define function __less_eq__(const o): { return self.cents &lt;= o.cents }
+      define function __greater__(const o): { return self.cents &gt; o.cents }
+      define function __greater_eq__(const o): { return self.cents &gt;= o.cents }
    #private:
    #protected:
 }
 define function main(): {
-   let a = Money(100)
-   let b = Money(250)
-   let c = Money(100)
+   let const a = Money(100)
+   let const b = Money(250)
+   let const c = Money(100)
    println(a == b, a == c, a != b, a != c)
    println(a === c, a !== c, a === b, a !== b)
    println(a &lt; b, a &lt;= c, a &gt; b, a &gt;= c)
@@ -287,13 +287,13 @@ true true false false
 <pre><code class="language-ymm">define class Money: {
    #public:
       define function __construct__(c): { let self.cents = c }
-      define function __less__(o): { return self.cents &lt; o.cents }
+      define function __less__(const o): { return self.cents &lt; o.cents }
    #private:
    #protected:
 }
 define function main(): {
-   let a = Money(100)
-   let b = Money(250)
+   let const a = Money(100)
+   let const b = Money(250)
    println(a &lt; b)
    println(b &lt; a)
    println(a &gt; b)
@@ -302,7 +302,7 @@ define function main(): {
    try: { println(a &gt;= b) } catch Error as e do: { println(e) }
    let l = [Money(5), Money(1), Money(3)]
    l.sort()
-   for m in l do: { println(m.cents) }
+   for const m in l do: { println(m.cents) }
    println(max(Money(1), Money(9)).cents)
 }
 </code></pre>
@@ -322,13 +322,13 @@ false
 <pre><code class="language-ymm">define class Money: {
    #public:
       define function __construct__(c): { let self.cents = c }
-      define function __greater__(o): { return self.cents &gt; o.cents }
+      define function __greater__(const o): { return self.cents &gt; o.cents }
    #private:
    #protected:
 }
 define function main(): {
-   let a = Money(100)
-   let b = Money(250)
+   let const a = Money(100)
+   let const b = Money(250)
    println(a &gt; b, b &gt; a)
    println(a &lt; b, b &lt; a)
 }
@@ -341,24 +341,24 @@ true false
 <pre><code class="language-ymm">define class E: {
    #public:
       define function __construct__(n): { let self.n = n }
-      define function __equals__(o): { println("  __equals__") return self.n === o.n }
+      define function __equals__(const o): { println("  __equals__") return self.n === o.n }
    #private:
    #protected:
 }
 define class I: {
    #public:
       define function __construct__(n): { let self.n = n }
-      define function __identical__(o): { println("  __identical__") return self.n === o.n }
+      define function __identical__(const o): { println("  __identical__") return self.n === o.n }
    #private:
    #protected:
 }
 define function main(): {
-   let a = E(1)
-   let b = E(1)
+   let const a = E(1)
+   let const b = E(1)
    println(a == b)
    println(a != b)
-   let c = I(1)
-   let d = I(2)
+   let const c = I(1)
+   let const d = I(2)
    println(c === d)
    println(c !== d)
    println(c == d, c != d)
@@ -388,10 +388,10 @@ define class Q: {
    #protected:
 }
 define function main(): {
-   let a = P(1)
-   let b = P(1)
-   let c = P(2)
-   let d = Q(1)
+   let const a = P(1)
+   let const b = P(1)
+   let const c = P(2)
+   let const d = Q(1)
    println(a == b, a == c, a == d)
    println(a === b, a === c, a === d)
    println(a != c, a !== b)
@@ -419,13 +419,13 @@ false
 <pre><code class="language-ymm">define class Money: {
    #public:
       define function __construct__(c): { let self.cents = c }
-      define function __equals__(o): { return self.cents == o.cents }
+      define function __equals__(const o): { return self.cents == o.cents }
    #private:
    #protected:
 }
 define function main(): {
-   let a = Money(100)
-   let b = Money(250)
+   let const a = Money(100)
+   let const b = Money(250)
    println(a == b)
 }
 </code></pre>

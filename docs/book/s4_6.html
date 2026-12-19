@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -178,15 +178,15 @@
 <h3 id="461-block-scope"><a class="header" href="#461-block-scope">4.6.1 Block scope</a></h3>
 <p>A variable created with <code>let</code> exists from the line of its declaration to the end of the innermost block that contains it. A block is the text between <code>{</code> and <code>}</code>: a function body, an <code>if</code> branch, a loop body, a <code>try</code> body.</p>
 <pre><code class="language-ymm">define function main(): {
-   let x = 1
+   let const x = 1
    if x &gt; 0: {
-      let y = 2
-      let x = 10
+      let const y = 2
+      let const x = 10
       println("inside:", x, y)
    }
    println("outside x:", x)
    for let i = 0 if i &lt; 2 then i++ do: {
-      let square = i * i
+      let const square = i * i
       println(i, square)
    }
    try: {
@@ -202,10 +202,10 @@
 }
 </code></pre>
 <pre><code class="language-text">warning[W0026 shadowed-variable]: 'x' hides the variable of the same name
- --&gt; scope_blocks.ymm:5:11
+ --&gt; scope_blocks.ymm:5:17
   |
-5 |       let x = 10
-  |           ^
+5 |       let const x = 10
+  |                 ^
   = help: the outer 'x' (line 2) is untouched and comes back when this block ends; assign with `x = ...` to change it, or pick another name
 
 warning[W0002 undefined-name]: 'y' is not defined
@@ -238,7 +238,7 @@ NameError: Undefined variable 'i'
 </ul>
 <p>A <code>for ... in</code> loop works the same way for its variable:</p>
 <pre><code class="language-ymm">define function main(): {
-   for item in [1, 2, 3] do: {
+   for const item in [1, 2, 3] do: {
       println(item)
    }
    try: {
@@ -266,7 +266,7 @@ NameError: Undefined variable 'item'
 <pre><code class="language-ymm">define function main(): {
    let count = 1
    if count &gt; 0: {
-      let count = 5
+      let const count = 5
       println("inner:", count)
    }
    println("outer:", count)
@@ -277,10 +277,10 @@ NameError: Undefined variable 'item'
 }
 </code></pre>
 <pre><code class="language-text">warning[W0026 shadowed-variable]: 'count' hides the variable of the same name
- --&gt; scope_shadow.ymm:4:11
+ --&gt; scope_shadow.ymm:4:17
   |
-4 |       let count = 5
-  |           ^^^^^
+4 |       let const count = 5
+  |                 ^^^^^
   = help: the outer 'count' (line 2) is untouched and comes back when this block ends; assign with `count = ...` to change it, or pick another name
 
 warning: scope_shadow.ymm (1 warning)
@@ -319,25 +319,25 @@ global total 101
 <h3 id="463-global-declarations-run-in-order"><a class="header" href="#463-global-declarations-run-in-order">4.6.3 Global declarations run in order</a></h3>
 <p>The top-level declarations execute from top to bottom, before <code>main()</code> is called. A global whose value is computed by a function call needs that function to exist already. Declaring the function after the use is an error, and the linter sees it coming. The <code>use-before-definition</code> warning says that functions are not hoisted (moved up to the top of the file) and tells you which line to move:</p>
 <pre><code class="language-ymm">let A = 2
-let B = double(A)
-define function double(n): { return n * 2 }
+let const B = double(A)
+define function double(const n): { return n * 2 }
 define function main(): {
    println(A, B)
 }
 </code></pre>
 <pre><code class="language-text">warning[W0007 use-before-definition]: 'double' is called before it is defined
- --&gt; scope_order_bad.ymm:2:9
+ --&gt; scope_order_bad.ymm:2:15
   |
-2 | let B = double(A)
-  |         ^^^^^^
+2 | let const B = double(A)
+  |               ^^^^^^
   = help: functions are not hoisted: move `define function double` (line 3) above this line
 
 warning: scope_order_bad.ymm (1 warning)
 error[E0013 NameError]: Undefined variable 'double'
- --&gt; scope_order_bad.ymm:2:9
+ --&gt; scope_order_bad.ymm:2:15
   |
-2 | let B = double(A)
-  |         ^^^^^^
+2 | let const B = double(A)
+  |               ^^^^^^
   = note: NameError (code -3010000): a name is not defined
   = help: declare it first: let double = ...
 
@@ -345,8 +345,8 @@ Program crashed: error code -3010000, process exit status 1
 </code></pre>
 <p>Define the function first:</p>
 <pre><code class="language-ymm">let A = 2
-define function double(n): { return n * 2 }
-let B = double(A)
+define function double(const n): { return n * 2 }
+let const B = double(A)
 define function main(): {
    println(A, B)
 }
@@ -354,11 +354,11 @@ define function main(): {
 <pre><code class="language-text">2 4
 </code></pre>
 <p>Inside functions, order does not matter. When <code>main</code> calls <code>double</code>, all the top-level declarations have run. The order rule applies only to the code that runs at the top level, which is why you should keep top-level initializers simple.</p>
-<h3 id="464-no-closures-nested-functions-see-globals-not-locals"><a class="header" href="#464-no-closures-nested-functions-see-globals-not-locals">4.6.4 No closures: nested functions see globals, not locals</a></h3>
+<h3 id="464-no-implicit-capture-nested-functions-see-globals-not-locals"><a class="header" href="#464-no-implicit-capture-nested-functions-see-globals-not-locals">4.6.4 No implicit capture: nested functions see globals, not locals</a></h3>
 <p>A function defined inside another function can use the global variables, but it cannot see the local variables of the function that encloses it:</p>
-<pre><code class="language-ymm">let G = "global"
+<pre><code class="language-ymm">let const G = "global"
 define function main(): {
-   let local = "local"
+   let const local = "local"
    define function inner(): {
       println(G)
    }
@@ -386,7 +386,28 @@ global
 NameError: Undefined variable 'local'
 local
 </code></pre>
-<p><code>inner</code> prints the global <code>G</code>. <code>peek</code> tries to print <code>local</code>, which belongs to <code>main</code>, and fails with a <code>NameError</code>. The linter anticipates it with an <code>undefined-name</code> warning. This is a deliberate choice: a function in y– does not capture the variables around it (the feature that other languages call a closure). It keeps the meaning of every function independent of where it is written. If a nested function needs a value, pass it as a parameter. Chapter 8, Functions, shows patterns for working without closures.</p>
+<p><code>inner</code> prints the global <code>G</code>. <code>peek</code> tries to print <code>local</code>, which belongs to <code>main</code>, and fails with a <code>NameError</code>. The linter anticipates it with an <code>undefined-name</code> warning. This is a deliberate choice: a function in y– does not capture the variables around it by itself (the feature that other languages call a closure). It keeps the meaning of every function independent of where it is written. If a nested function needs a value, pass it as a parameter, or name the variables to take in a capture list, <code>define function inner&lt;&lt;local&gt;&gt;(): { ... }</code>. Chapter 8, Functions, shows both and the patterns for working without closures.</p>
+<p>A nested function is local to the function that contains it. Code outside that function cannot call it; the name is a <code>NameError</code> there.</p>
+<pre><code class="language-ymm">define function outer(): {
+   define function helper(const x): { return x * 2 }
+   return helper(4)
+}
+define function main(): {
+   println(outer())
+   try: { println(helper(1)) } catch NameError as e do: { println("NameError:", e.message) }
+}
+</code></pre>
+<pre><code class="language-text">warning[W0002 undefined-name]: 'helper' is not defined
+ --&gt; nest.ymm:7:19
+  |
+7 |    try: { println(helper(1)) } catch NameError as e do: { println("NameError:", e.message) }
+  |                   ^^^^^^ not found in this scope
+  = help: define it with `let helper = ...` before this line
+
+warning: nest.ymm (1 warning)
+8
+NameError: Undefined variable 'helper'
+</code></pre>
 <p>A nested function may not reuse the name of a global function. The definition would silently add an overload to the global one, so y– refuses it before the program starts:</p>
 <pre><code class="language-ymm">define function helper(): { return 1 }
 define function main(): {
@@ -405,7 +426,7 @@ error: could not compile scope_clash.ymm (1 error)
 </code></pre>
 <p>The same holds for two global functions with the same name and the same parameters: the second definition is an error, and <code>main</code> never runs.</p>
 <pre><code class="language-ymm">define function total(a): { return a }
-define function total(b): { return b + 1 }
+define function total(const b): { return b + 1 }
 define function main(): {
    println(total(1))
 }
@@ -413,7 +434,7 @@ define function main(): {
 <pre><code class="language-text">error[duplicate-definition]: 'total' is defined twice with the same parameters
  --&gt; scope_dup.ymm:2:17
   |
-2 | define function total(b): { return b + 1 }
+2 | define function total(const b): { return b + 1 }
   |                 ^^^^^
   = help: the earlier definition is on line 1; remove one, or give the two different parameters (an overload)
 
@@ -438,17 +459,17 @@ define function main(): {
 </code></pre>
 <p>The list made inside <code>make</code> is still alive in <code>main</code>, because <code>main</code> holds it. You do not free memory yourself. y– finds values that nothing refers to and reclaims them; Chapter 14 describes how.</p>
 <p>References are the exception worth knowing about. A reference (<code>@x</code>, Chapter 5) points to a variable, not to a value, and a reference to a local variable stops being valid when that variable’s scope ends. y– does not let you return such a reference from a function. Chapter 5 covers it in full.</p>
-<p>A destructor, a method named <code>__destruct__</code>, runs when the last reference to an object goes away. That happens when the local variable that holds the only reference goes out of scope at the end of a function, when you assign something else to the variable, and when you <code>delete</code> the object (section 4.7). Objects that are still alive when the program ends are destroyed then, oldest first. A cleanup written in <code>__destruct__</code> therefore runs without a call from you, and section 4.7.3 shows each case.</p>
+<p>A destructor, a method named <code>__destruct__</code>, runs when the last reference to an object goes away. That happens when the local variable that holds the only reference goes out of scope at the end of a function, when you assign something else to the variable, and when you <code>delete</code> the object (section 4.7). Objects that are still alive when the program ends are destroyed then, newest first. Locals die in the reverse order of their declaration, like C++. A cleanup written in <code>__destruct__</code> therefore runs without a call from you, and section 4.7.3 shows each case.</p>
 <h3 id="common-mistakes"><a class="header" href="#common-mistakes">Common mistakes</a></h3>
 <p><strong>Using a variable after its block.</strong> Declare it in the outer scope first (<code>let label</code>) and assign inside the block.</p>
 <p><strong>Shadowing by accident.</strong> <code>let total = 0</code> inside a loop body creates a new variable on each iteration and the outer <code>total</code> stays at its old value. Use <code>total += x</code> (no <code>let</code>).</p>
 <p><strong>Calling a function from a top-level initializer before it is defined.</strong> Put function definitions before the variables that use them.</p>
 <p><strong>Expecting a nested function to see its parent’s locals.</strong> Pass them as parameters.</p>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
-<p>Exercise 4-27. Write a loop that sums the numbers 1 to 10 in a variable declared inside the loop body. Run it and see what the sum is after the loop. Then move the declaration so it works.</p>
-<p>Exercise 4-28. Define a global <code>counter</code> and a function <code>next_id()</code> that adds one to it and returns it. Call it three times from <code>main</code>. Then change <code>next_id</code> to declare <code>let counter = 0</code> as its first line. What happens, and why?</p>
-<p>Exercise 4-29. Write a function that contains a nested function using a local variable of the outer function. Run it and read the error. Rewrite it so the value is passed in.</p>
-<p>Exercise 4-30. Write a block that shadows a variable, run it, and read the <code>shadowed-variable</code> warning. Then rewrite the block so that it assigns to the outer variable instead.</p>
+<p>Exercise 4-30. Write a loop that sums the numbers 1 to 10 in a variable declared inside the loop body. Run it and see what the sum is after the loop. Then move the declaration so it works.</p>
+<p>Exercise 4-31. Define a global <code>counter</code> and a function <code>next_id()</code> that adds one to it and returns it. Call it three times from <code>main</code>. Then change <code>next_id</code> to declare <code>let counter = 0</code> as its first line. What happens, and why?</p>
+<p>Exercise 4-32. Write a function that contains a nested function using a local variable of the outer function. Run it and read the error. Rewrite it so the value is passed in.</p>
+<p>Exercise 4-33. Write a block that shadows a variable, run it, and read the <code>shadowed-variable</code> warning. Then rewrite the block so that it assigns to the outer variable instead.</p>
 
                     </main>
 

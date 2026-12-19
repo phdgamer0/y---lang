@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -185,13 +185,13 @@
 <p>The first experiment compares an untyped summing loop with one that has <code>:=</code> locks and typed parameters. This is the program from section 14.2 at a larger scale.</p>
 <pre><code class="language-ymm">import Time
 
-define function dynamic_sum(n): {
+define function dynamic_sum(const n): {
     let s = 0
     for let i = 0 if i &lt; n then i++ do: { s += i % 7 }
     return s
 }
 
-define function locked_sum(n: int()) -&gt; int(): {
+define function locked_sum(const n: int()) -&gt; int(): {
     let s := 0
     for let i := 0 if i &lt; n then i++ do: { s += i % 7 }
     return s
@@ -199,11 +199,11 @@ define function locked_sum(n: int()) -&gt; int(): {
 
 define function main(): {
     let n = 5000000
-    let t0 = Time.Clock()
-    let a = dynamic_sum(n)
-    let t1 = Time.Clock()
-    let b = locked_sum(n)
-    let t2 = Time.Clock()
+    let const t0 = Time.Clock()
+    let const a = dynamic_sum(n)
+    let const t1 = Time.Clock()
+    let const b = locked_sum(n)
+    let const t2 = Time.Clock()
     println(a, b)
     println("dynamic ms:", (t1 - t0) // 1)
     println("locked  ms:", (t2 - t1) // 1)
@@ -223,13 +223,13 @@ locked  ms: 250
 
 define function total_copy(items): {
     let s = 0
-    for v in items do: { s += v }
+    for const v in items do: { s += v }
     return s
 }
 
 define function total_ref(@const items): {
     let s = 0
-    for v in items do: { s += v }
+    for const v in items do: { s += v }
     return s
 }
 
@@ -307,7 +307,7 @@ define function main(): {
     let t = Time.Clock()
     let s = 0
     for rep in 0...9 do: {
-        for row in rows do: { s += row[3] }
+        for const row in rows do: { s += row[3] }
     }
     println("for row in rows     ms:", (Time.Clock() - t) // 1, s)
 
@@ -324,7 +324,7 @@ define function main(): {
     println("3^2999 as BigInt    ms:", (Time.Clock() - t) // 1, length(string(acc)), "digits")
 
     t = Time.Clock()
-    let evens = [n for n in 0...99999 if n % 2 === 0]
+    let const evens = [n for n in 0...99999 if n % 2 === 0]
     println("comprehension       ms:", (Time.Clock() - t) // 1, length(evens))
     t = Time.Clock()
     let manual = []
@@ -347,11 +347,11 @@ manual loop         ms: 29 50000
 
 let counter = 0
 
-define function bump_global(n): {
+define function bump_global(const n): {
     for let i = 0 if i &lt; n then i++ do: { counter += 1 }
 }
 
-define function bump_local(n): {
+define function bump_local(const n): {
     let c = 0
     for let i = 0 if i &lt; n then i++ do: { c += 1 }
     return c
@@ -360,12 +360,12 @@ define function bump_local(n): {
 define class Acc: {
     #public:
         define function __construct__(): { let self.total = 0 }
-        define function add(v): { self.total += v }
+        define function add(const v): { self.total += v }
     #private:
     #protected:
 }
 
-define function plain_add(t, v): {
+define function plain_add(const t, const v): {
     return t + v
 }
 
@@ -375,7 +375,7 @@ define function main(): {
     bump_global(n)
     println("global counter ms:", (Time.Clock() - t) // 1)
     t = Time.Clock()
-    let c = bump_local(n)
+    let const c = bump_local(n)
     println("local counter  ms:", (Time.Clock() - t) // 1, c, counter)
 
     let acc = Acc()
@@ -418,7 +418,7 @@ define class Node: {
     #protected:
 }
 
-define function link(cyclic): {
+define function link(const cyclic): {
     let a = Node()
     let b = Node()
     a.other = b
@@ -430,7 +430,7 @@ define function main(): {
     let t = Time.Clock()
     let n = 0
     for let i = 0 if i &lt; 500 then i++ do: {
-        let copy = big
+        let const copy = big
         n += length(copy)
     }
     println(f"500 copies of a 1 MB string: {Time.Clock() - t:.0f} ms", n)

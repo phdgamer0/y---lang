@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -223,7 +223,7 @@ Program crashed: error code -3080000, process exit status 1
 <p>The error was found in <code>c()</code>, at line 3. The block <code>called from:</code> lists the calls that were active, innermost first: <code>c</code> was called from <code>b</code> at line 2, <code>b</code> from <code>a</code> at line 1, and <code>a</code> from <code>main</code> at line 6. Read it like a path back to where your program started. Methods appear in the same way, named by the method:</p>
 <pre><code class="language-ymm">define class Sensor: {
    #public:
-      define function read(n): {
+      define function read(const n): {
          if n &gt; 3: { throw RangeError, "channel " + string(n) + " out of range" }
          return n * 10
       }
@@ -252,7 +252,7 @@ Program crashed: error code -3100000, process exit status 1
 <h3 id="1164-errors-in-lambdas-and-methods"><a class="header" href="#1164-errors-in-lambdas-and-methods">11.6.4 Errors in lambdas and methods</a></h3>
 <p>Lambdas and methods propagate errors exactly as named functions do. A catch around the call of a lambda handles the error from inside it:</p>
 <pre><code class="language-ymm">define function main(): {
-   let f = define lambda function(x): { return 10 // x }
+   let const f = define lambda function(x): { return 10 // x }
    try: {
       println(f(0))
    } catch DivisionByZeroError as e do: {
@@ -264,7 +264,7 @@ Program crashed: error code -3100000, process exit status 1
 </code></pre>
 <h3 id="1165-recursion-errors"><a class="header" href="#1165-recursion-errors">11.6.5 Recursion errors</a></h3>
 <p>A function that calls itself without end eventually exhausts the call stack. The interpreter detects this and throws a <code>RecursionError</code>, which can be caught like any error:</p>
-<pre><code class="language-ymm">define function depth(n): { return depth(n + 1) }
+<pre><code class="language-ymm">define function depth(const n): { return depth(n + 1) }
 define function main(): {
    try: {
       depth(0)
@@ -277,8 +277,8 @@ define function main(): {
 <pre><code class="language-text">caught a RecursionError
 -3120000
 </code></pre>
-<p>The limit is 20,000 nested calls. A recursion that stays below it finishes, and one that goes past it raises the error, whose message gives the limit and a hint:</p>
-<pre><code class="language-ymm">define function depth(n): {
+<p>The default limit is 20,000 nested calls (Chapter 8, section 8.10.4, shows how to change it). A recursion that stays below it finishes, and one that goes past it raises the error, whose message gives the limit and a hint:</p>
+<pre><code class="language-ymm">define function depth(const n): {
    if n === 0: { return 0 }
    return 1 + depth(n - 1)
 }
@@ -326,7 +326,7 @@ define function main(): {
    let a = Resource("first")
    delete a
    println("after delete")
-   let b = Resource("second")
+   let const b = Resource("second")
    println("using", b.name)
 }
 </code></pre>

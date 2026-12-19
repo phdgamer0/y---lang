@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -195,7 +195,7 @@
       }
       define function history_size(): { return length(self.entries()) }
    #protected:
-      define function record(kind, n): { obj.log.append(f"{kind} {n}") }
+      define function record(const kind, const n): { obj.log.append(f"{kind} {n}") }
       let log = []
    #private:
       define function entries(): { return obj.log }
@@ -275,7 +275,7 @@ Cannot access private field 'b' of 'F'
 Cannot access protected field 'c' of 'F'
 Cannot access protected field 'd' of 'F'
 Cannot access private field 'b' of 'F'
-{"protected" : {"class" : [], "instance" : ["c", "d"]}, "private" : {"class" : [], "instance" : ["b"]}, "public" : {"class" : [], "instance" : ["a"]}}
+{"public" : {"instance" : ["a"], "class" : []}, "private" : {"instance" : ["b"], "class" : []}, "protected" : {"instance" : ["c", "d"], "class" : []}}
 </code></pre>
 <p><code>a</code> is public: the constructor is under <code>#public:</code> and the <code>let</code> has no tag. <code>b</code> and <code>c</code> carry tags, so they are private and protected. <code>d</code> is created by <code>helper</code>, which sits under <code>#protected:</code>, so <code>d</code> is protected. Reads and writes from outside are both refused. The reflection property <code>__variable_names__</code> (Chapter 10) lists the fields by level and agrees.</p>
 <p>Body declarations follow the same rule:</p>
@@ -288,7 +288,7 @@ Cannot access private field 'b' of 'F'
       let self.secret = 2
 }
 define function main(): {
-   let s = Safe(1)
+   let const s = Safe(1)
    println(s.code)
    println(s.code, s.hidden, s.secret)
 }
@@ -353,7 +353,7 @@ Cannot access private field 'q' of 'Base'
 <pre><code class="language-ymm">define class Money: {
    #public:
       define function __construct__(c): { let private self.cents = c }
-      define function plus(other): { return Money(self.cents + other.cents) }
+      define function plus(const other): { return Money(self.cents + other.cents) }
       define function text(): { return string(self.cents) }
    #protected:
    #private:
@@ -379,7 +379,7 @@ Cannot access private field 'cents' of 'Money'
 <pre><code class="language-ymm">define class Wallet: {
    #public:
       define function __construct__(cash): { let private self.cash = cash }
-      define function spend(n): { self.cash -= n }
+      define function spend(const n): { self.cash -= n }
       define function balance(): { return self.cash }
    #protected:
    #private:
@@ -412,11 +412,11 @@ Program crashed: error code -3020100, process exit status 1
 <pre><code class="language-ymm">define class Account: {
    #public:
       define function __construct__(balance): { let private self.balance = balance }
-      define function deposit(n): {
+      define function deposit(const n): {
          if n &lt;= 0: { throw ValueError, "deposit must be positive" }
          self.balance += n
       }
-      define function withdraw(n): {
+      define function withdraw(const n): {
          if n &gt; self.balance: { throw ValueError, f"cannot withdraw {n} from {self.balance}" }
          self.balance -= n
       }
@@ -521,8 +521,8 @@ Cannot access private method 'helper' of 'Base'
          if Config.shared is None: { Config.shared = Config() }
          return Config.shared
       }
-      define function put(key, value): { self.settings[key] = value }
-      define function get(key): { return self.settings[key] }
+      define function put(const key, value): { self.settings[key] = value }
+      define function get(const key): { return self.settings[key] }
    #protected:
    #private:
       let shared = None

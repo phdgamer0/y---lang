@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -246,9 +246,9 @@ true false
 
 define function main(): {
    let text = "ada: 555-0100, bob: 555-0199, cy: none"
-   let numbers = Regex.find_all("\\d{3}-\\d{4}", text)
+   let const numbers = Regex.find_all("\\d{3}-\\d{4}", text)
    println(numbers, length(numbers))
-   let first = Regex.search("(\\w+): (\\d{3})-(\\d{4})", text)
+   let const first = Regex.search("(\\w+): (\\d{3})-(\\d{4})", text)
    println(first)
    println(first[1], first[2] + first[3])
 }
@@ -273,7 +273,7 @@ define function main(): {
 27/11/2026
 </code></pre>
 <h3 id="13114-files-as-subjects"><a class="header" href="#13114-files-as-subjects">13.11.4 Files as subjects</a></h3>
-<p>Wherever a subject is expected you may pass an open file handle instead of a string. The module reads the whole file and matches against its text:</p>
+<p>Wherever a subject is expected you may pass an open file handle instead of a string. The module reads the rest of the file, from the handle’s current position to the end, exactly like <code>read()</code>, and matches against that text. The position ends at the end of the file, so rewind a handle that you wrote or already read before you hand it over (the <code>f.rewind()</code> below):</p>
 <pre><code class="language-ymm">import Regex
 import FileStream
 import Os
@@ -281,10 +281,11 @@ import Os
 define function main(): {
    Os.MkDir("/tmp/ymm_ch13")
    Os.Make("/tmp/ymm_ch13", "log.txt")
-   let f = FileStream.Open("/tmp/ymm_ch13/log.txt")
-   f.Write("ERROR disk full\nINFO ok\nERROR net down\n")
+   let f = FileStream.open("/tmp/ymm_ch13/log.txt")
+   f.write("ERROR disk full\nINFO ok\nERROR net down\n")
+   f.rewind()
    println(Regex.find_all("ERROR \\w+", f))
-   f.Close()
+   f.close()
    Os.RmDir("/tmp/ymm_ch13", true)
 }
 </code></pre>

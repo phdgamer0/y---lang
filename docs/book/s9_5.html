@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -188,7 +188,7 @@
          self.state = (self.state * 1103515245 + 12345) % 2147483648
          return self.state % 6 + 1
       }
-      define function roll_many(n): {
+      define function roll_many(const n): {
          let out = []
          for let i = 0 if i &lt; n then i++ do: { out.append(self.roll()) }
          return out
@@ -215,14 +215,14 @@ define function main(): {
    #public:
       define function __construct__(): { let self.total = 0 }
       define function add(*nums): {
-         for n in nums do: { self.total += n }
+         for const n in nums do: { self.total += n }
          return self.total
       }
-      define function fact(n): {
+      define function fact(const n): {
          if n &lt;= 1: return 1
          return n * self.fact(n - 1)
       }
-      define function describe(label, width = 6, **opts): {
+      define function describe(const label, const width = 6, **opts): {
          return f"{label}:{width}:{opts}"
       }
    #protected:
@@ -333,7 +333,7 @@ define function main(): {
    println(Shape().describe())
    println(Circle().describe())
    println(Circle.describe())
-   let c = Circle().create()
+   let const c = Circle().create()
    println(c.__class_name__)
    println(Circle.create().__class_name__)
 }
@@ -365,13 +365,43 @@ define function main(): {
 Class 'A' has no parent class
 </code></pre>
 <p>Outside a method, <code>C.__super__</code> is <code>B</code>. Inside a method, <code>obj.__super__</code> is the parent of the class of the object the method was called on: <code>up</code> is written in <code>B</code>, so it answers <code>A</code> for a <code>B</code> object and <code>B</code> for a <code>C</code> object. (<code>super()</code> is different: it always starts after the class that wrote the method, section 9.8.2.) Reading <code>__super__</code> of a class with no parent raises an <code>AttributeError</code>.</p>
+<p><code>self.__super__</code> is different from <code>obj.__super__</code>. Inside a method, <code>self.__super__</code> is lexical, like <code>super()</code>: it is the parent of the class that wrote the method, whatever class the object has. Outside a method, and for <code>obj.__super__</code>, it is the parent of the object’s own class:</p>
+<pre><code class="language-ymm">define class A: {
+   #public:
+      define function hi(): { return "A.hi" }
+   #protected:
+   #private:
+}
+define class B: inherits A: {
+   #public:
+      define function hi(): { return "B.hi" }
+      define function lexical(): { return self.__super__ }
+      define function by_class(): { return obj.__super__ }
+   #protected:
+   #private:
+}
+define class C: inherits B: {
+   #public:
+   #protected:
+   #private:
+}
+define function main(): {
+   let const c = C()
+   println(c.__super__, B().lexical(), c.lexical())
+   println(c.by_class())
+}
+</code></pre>
+<pre><code class="language-text">&lt;class 'B'&gt; &lt;class 'A'&gt; &lt;class 'A'&gt;
+&lt;class 'B'&gt;
+</code></pre>
+<p><code>lexical</code> is written in <code>B</code>, so it answers <code>A</code> for a <code>B</code> object and for a <code>C</code> object. <code>c.__super__</code>, outside any method, is <code>B</code>, and <code>obj.__super__</code> in <code>by_class</code> is <code>B</code> as well, because <code>obj</code> is <code>C</code>.</p>
 <h3 id="955-methods-that-need-no-object"><a class="header" href="#955-methods-that-need-no-object">9.5.5 Methods that need no object</a></h3>
 <p>A method that never touches <code>self</code> can be called on the class itself, without creating an object. It may use <code>obj</code> to reach the class fields:</p>
 <pre><code class="language-ymm">define class Util: {
    #public:
       let PI = 3
-      define function area(r): { return obj.PI * r * r }
-      define function twice(x): { return x * 2 }
+      define function area(const r): { return obj.PI * r * r }
+      define function twice(const x): { return x * 2 }
    #protected:
    #private:
 }
@@ -418,21 +448,21 @@ Unknown keyword argument 'z' for '__construct__' -3040300
    #public:
       define function __construct__(v): { let self.v = v }
       define function get(): { return self.v }
-      define function add(n): { self.v += n  return self.v }
+      define function add(const n): { self.v += n  return self.v }
    #protected:
    #private:
 }
-define function call_it(f): { return f() }
+define function call_it(const f): { return f() }
 define function main(): {
    let t = T(5)
-   let g = t.get
-   let add = t.add
+   let const g = t.get
+   let const add = t.add
    println(g(), add(2), g(), t.v)
    println(call_it(t.get))
    let u = T(100)
    let fs = [t.get, u.get]
-   for f in fs do: { println(f()) }
-   let h = T.get
+   for const f in fs do: { println(f()) }
+   let const h = T.get
    try: { println(h()) } catch Error as e do: { println(e.message) }
 }
 </code></pre>
@@ -448,16 +478,16 @@ Missing required argument 'self'
    #public:
       define function __construct__(v): { let self.v = v }
       define function get(): { return self.v }
-      define function twice(k): { return self.v * k }
+      define function twice(const k): { return self.v * k }
    #protected:
    #private:
 }
 define function main(): {
    let t = T(7)
-   let g = t.twice
+   let const g = t.twice
    println(g(3), t.get)
    println(typeof(t.get), typeof(T.get))
-   let h = T.get
+   let const h = T.get
    println(h(t))
    println(T.get)
 }
@@ -472,10 +502,10 @@ bound method function
 <p>Chapter 8 showed that several functions may share a name when their parameter types differ. Methods can be overloaded the same way, with as many versions as you need, and the call picks the version whose parameters match the arguments (by type and by count):</p>
 <pre><code class="language-ymm">define class Fmt: {
    #public:
-      define function show(v: int()): { return "int:" + string(v) }
-      define function show(v: string()): { return "string:" + v }
-      define function show(v: float()): { return "float:" + string(v) }
-      define function show(v: list()): { return f"list of {length(v)}" }
+      define function show(const v: int()): { return "int:" + string(v) }
+      define function show(const v: string()): { return "string:" + v }
+      define function show(const v: float()): { return "float:" + string(v) }
+      define function show(const v: list()): { return f"list of {length(v)}" }
       define function show(v, w): { return "two values" }
    #protected:
    #private:
@@ -560,8 +590,8 @@ Tag x
 <pre><code class="language-ymm">define class Money: {
    #public:
       define function __construct__(cents): { let protected self.cents = cents }
-      define function plus(other): { return Money(self.cents + other.cents) }
-      define function bigger_than(other): { return self.cents &gt; other.cents }
+      define function plus(const other): { return Money(self.cents + other.cents) }
+      define function bigger_than(const other): { return self.cents &gt; other.cents }
       define function text(): { return f"{self.cents // 100}.{self.cents % 100}" }
    #protected:
    #private:

@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -416,7 +416,7 @@ error: could not compile assign6.ymm (1 error)
    println(i--, i)
    println(--i, i)
    let j = 1
-   let k = j++ + j++
+   let const k = j++ + j++
    println(j, k)
 }
 </code></pre>
@@ -450,10 +450,10 @@ done 3
 <p><strong>Using <code>!!=</code>.</strong> It does not exist. Write <code>a = !!a</code>.</p>
 <p><strong>Expecting <code>x++</code> to return the new value.</strong> The postfix form returns the old value.</p>
 <p><strong>Writing <code>x = x++</code>.</strong> The postfix form returns the old value, so the assignment overwrites the increment.</p>
-<p><strong>Exercise 3-47.</strong> Write a loop that sums the integers from 1 to 100 using <code>+=</code>.</p>
-<p><strong>Exercise 3-48.</strong> Show with a program that <code>i++</code> and <code>++i</code> differ when they are used as arguments of a call but are the same as statements.</p>
-<p><strong>Exercise 3-49.</strong> Implement a function that sets bit <code>n</code> of a number, clears it, and toggles it, using <code>||=</code>, <code>&amp;&amp;=</code> with <code>!!</code>, and <code>^^=</code>.</p>
-<p><strong>Exercise 3-50.</strong> Use <code>|=</code> to give a variable a default: start with <code>let port = 0</code> and write a line so that <code>port</code> becomes 8080 only when it is falsy. Then explain why <code>|=</code> would be a mistake if 0 were a legal port.</p>
+<p><strong>Exercise 3-48.</strong> Write a loop that sums the integers from 1 to 100 using <code>+=</code>.</p>
+<p><strong>Exercise 3-49.</strong> Show with a program that <code>i++</code> and <code>++i</code> differ when they are used as arguments of a call but are the same as statements.</p>
+<p><strong>Exercise 3-50.</strong> Implement a function that sets bit <code>n</code> of a number, clears it, and toggles it, using <code>||=</code>, <code>&amp;&amp;=</code> with <code>!!</code>, and <code>^^=</code>.</p>
+<p><strong>Exercise 3-51.</strong> Use <code>|=</code> to give a variable a default: start with <code>let port = 0</code> and write a line so that <code>port</code> becomes 8080 only when it is falsy. Then explain why <code>|=</code> would be a mistake if 0 were a legal port.</p>
 
                     </main>
 

@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -223,7 +223,7 @@ best 95 worst 61 passed 4
 <p>Start the minimum and the maximum from the first element, not from zero, so that the result is right for lists of negative numbers.</p>
 <h3 id="7103-retrying-with-a-limit"><a class="header" href="#7103-retrying-with-a-limit">7.10.3 Retrying with a limit</a></h3>
 <p>A <code>while</code> loop with two exit conditions is the pattern for retrying: keep going while the work has not succeeded and the attempts have not run out.</p>
-<pre><code class="language-ymm">define function flaky(attempt): {
+<pre><code class="language-ymm">define function flaky(const attempt): {
     return attempt &gt;= 3
 }
 define function main(): {
@@ -249,13 +249,13 @@ succeeded after 3 attempts
     let m = [[1, 2, 3], [4, 5, 6]]
     for row in m do: {
         let line = ""
-        for x in row do: line += f"{x} "
+        for const x in row do: line += f"{x} "
         println(line)
     }
     let t = []
-    for c in range(3) do: {
+    for const c in range(3) do: {
         let col = []
-        for r in range(2) do: col.append(m[r][c])
+        for const r in range(2) do: col.append(m[r][c])
         t.append(col)
     }
     println(t)
@@ -268,7 +268,7 @@ succeeded after 3 attempts
 <h3 id="7105-a-sieve"><a class="header" href="#7105-a-sieve">7.10.5 A sieve</a></h3>
 <p>The sieve of Eratosthenes combines counting loops, a nested loop with a custom step, and a zip loop to read the result.</p>
 <pre><code class="language-ymm">define function main(): {
-    let limit = 30
+    let const limit = 30
     let is_p = []
     for i in range(limit + 1) do: is_p.append(true)
     is_p[0] = false

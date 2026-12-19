@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -174,8 +174,8 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h2 id="57-references-that-outlive-their-target"><a class="header" href="#57-references-that-outlive-their-target">5.7 References that outlive their target</a></h2>
-<p>A reference is only as long-lived as the thing it refers to. Variables disappear when their function returns or their block ends. List elements disappear when you remove them. If a reference is still around when that happens, y– does not crash, and it does not give you stale memory. The reference becomes <strong>dead</strong>, and reading it gives the value <code>NoType</code>.</p>
-<p>Compare the other languages. A C pointer to a local variable keeps pointing at the stack slot after the function returns; reading it is undefined behaviour and may print the old value, garbage, or crash. A C++ reference does the same. Rust refuses to compile the program. y– sits between them: the program compiles and runs, and the dead reference gives one predictable value that you can test for.</p>
+<p>A reference is only as long-lived as the thing it refers to. Variables disappear when their function returns or their block ends. List elements disappear when you remove them. If a reference is still around when that happens, y– does not crash, and it does not give you stale memory. The reference becomes <strong>dead</strong>, and reading or writing it raises a <code>ReferenceError</code>. A reference to an element does not own the list or dict it points into: when the list is replaced, cleared or freed, its references are dead.</p>
+<p>Compare the other languages. A C pointer to a local variable keeps pointing at the stack slot after the function returns; reading it is undefined behaviour and may print the old value, garbage, or crash. A C++ reference does the same. Rust refuses to compile the program. y– sits between them: the program compiles and runs, and the dead reference raises one predictable error that you can catch.</p>
 <h3 id="571-locals-of-a-function-that-returned"><a class="header" href="#571-locals-of-a-function-that-returned">5.7.1 Locals of a function that returned</a></h3>
 <p>A function’s local variables die when it returns. A reference to one can escape by being stored in a container that is returned (returning <code>@z</code> itself is rejected; see 5.9).</p>
 <pre><code class="language-ymm">define function leak() -&gt; list(): {
@@ -187,31 +187,31 @@
 }
 
 define function main(): {
-   let r = leak()
-   println(r)
-   println(r[0])
+   let const r = leak()
+   try: { println(r) } catch ReferenceError do: { println("r: ReferenceError") }
+   try: { println(r[0]) } catch ReferenceError do: { println("r[0]: ReferenceError") }
 }
 </code></pre>
 <pre><code class="language-text">[alive, 7]
-[NoType, NoType]
-NoType
+r: ReferenceError
+r[0]: ReferenceError
 </code></pre>
-<p>Inside <code>leak</code> the references are live and print their targets. After the call, the owners <code>a</code> and <code>b</code> are gone and both slots read <code>NoType</code>.</p>
+<p>Inside <code>leak</code> the references are live and print their targets. After the call, the owners <code>a</code> and <code>b</code> are gone and both references are dead: printing the list or reading an element raises a <code>ReferenceError</code> (the text of a list is built before anything is printed, so nothing half-printed is left).</p>
 <h3 id="572-variables-of-a-block-that-ended"><a class="header" href="#572-variables-of-a-block-that-ended">5.7.2 Variables of a block that ended</a></h3>
 <p>A <code>{ ... }</code> block has its own variables. They die when the block ends, even if the function continues.</p>
 <pre><code class="language-ymm">define function main(): {
    let keep = []
-   let ready = true
+   let const ready = true
    if ready: {
       let inner = 42
       keep.append(@inner)
       println(keep)
    }
-   println(keep)
+   try: { println(keep) } catch ReferenceError do: { println("keep: ReferenceError") }
 }
 </code></pre>
 <pre><code class="language-text">[42]
-[NoType]
+keep: ReferenceError
 </code></pre>
 <p>This is the same class of mistake as returning the address of a local in C, with a milder result. Loop bodies are blocks, so every iteration’s locals die at the end of the iteration:</p>
 <pre><code class="language-ymm">define function main(): {
@@ -220,17 +220,17 @@ NoType
       let sq = i * i
       refs.append(@sq)
    }
-   println(refs)
+   try: { println(refs) } catch ReferenceError do: { println("refs: ReferenceError") }
 
    let vals = []
-   for i in range(0, 3) do: { vals.append(i * i) }
+   for const i in range(0, 3) do: { vals.append(i * i) }
    println(vals)
 }
 </code></pre>
-<pre><code class="language-text">[NoType, NoType, NoType]
+<pre><code class="language-text">refs: ReferenceError
 [0, 1, 4]
 </code></pre>
-<p>The first list holds three dead references. The second, which holds copies of the values, is almost always what you meant.</p>
+<p>The first list holds three dead references, so printing it raises a <code>ReferenceError</code>. The second, which holds copies of the values, is almost always what you meant.</p>
 <h3 id="573-elements-that-were-removed"><a class="header" href="#573-elements-that-were-removed">5.7.3 Elements that were removed</a></h3>
 <p>A reference to a list element names an index. If the list shrinks so that the index no longer exists, the reference is dead. Methods that move elements, such as <code>insert</code>, <code>reverse</code> and <code>sort</code>, also kill element references, even though every index is still valid; <code>append</code> and <code>extend</code> do not, because no existing element moves.</p>
 <pre><code class="language-ymm">define function main(): {
@@ -238,55 +238,60 @@ NoType
    let q = @l[1]
    l.pop()
    l.pop()
-   println(q)
+   try: { println(q) } catch ReferenceError do: { println("q: ReferenceError") }
 }
 </code></pre>
-<pre><code class="language-text">NoType
+<pre><code class="language-text">q: ReferenceError
 </code></pre>
-<p>A dead reference never comes back to life. If the list grows again so that the index is valid, the reference still reads <code>NoType</code>, and a write through it goes nowhere:</p>
+<p>A dead reference never comes back to life. If the list grows again so that the index is valid, the reference is still dead, and a write through it raises a <code>ReferenceError</code> too:</p>
 <pre><code class="language-ymm">define function main(): {
    let l = [1, 2, 3]
    let q = @l[1]
    l.pop()
    l.pop()
-   println(q)
+   try: { println(q) } catch ReferenceError do: { println("q: ReferenceError") }
 
    l.append(5)
    l.append(6)
-   println(q, l)
+   try: { println(q, l) } catch ReferenceError do: { println("q: ReferenceError") }
 
-   q = 77
-   println(l, q)
+   try: { q = 77 } catch ReferenceError do: { println("write q: ReferenceError") }
+   println(l)
 }
 </code></pre>
-<pre><code class="language-text">NoType
-NoType [1, 5, 6]
-[1, 5, 6] NoType
+<pre><code class="language-text">q: ReferenceError
+q: ReferenceError
+write q: ReferenceError
+[1, 5, 6]
 </code></pre>
 <p>The new <code>5</code> and <code>6</code> are new elements. The reference named the old element, and that element is gone for good. Entries of a dict die the same way when you delete the key:</p>
 <pre><code class="language-ymm">define function main(): {
    let d = {"a": 1, "b": 2}
    let r = @d["a"]
    delete d["a"]
-   println(r, d)
+   try: { println(r) } catch ReferenceError do: { println("r: ReferenceError") }
+   println(d)
    d["a"] = 3
-   println(r, d)
+   try: { println(r) } catch ReferenceError do: { println("r: ReferenceError") }
+   println(d)
 }
 </code></pre>
-<pre><code class="language-text">NoType {"b" : 2}
-NoType {"a" : 3, "b" : 2}
+<pre><code class="language-text">r: ReferenceError
+{"b" : 2}
+r: ReferenceError
+{"b" : 2, "a" : 3}
 </code></pre>
 <p>Writing the key again makes a new entry. The old reference stays dead.</p>
 <p>A loop over a dict with a single loop variable walks the keys, and keys cannot be changed in place. Asking for a reference to them is an <code>OwnershipError</code> with its own message:</p>
 <pre><code class="language-ymm">define function main(): {
    let d = {"a": 1}
-   for @v in d do: { println(v) }
+   for @const v in d do: { println(v) }
 }
 </code></pre>
 <pre><code class="language-text">error[E0029 OwnershipError]: Cannot loop over the keys of a dictionary by reference
  --&gt; loop_dict_keys_ref.ymm:3:4  in main()
   |
-3 |    for @v in d do: { println(v) }
+3 |    for @const v in d do: { println(v) }
   |    ^^^
   = note: OwnershipError (code -3070000): a value was used after its owner gave it up
   = help: a single loop variable gets the keys, which cannot be changed in place; write `for k, @v in d` to change the values
@@ -300,34 +305,38 @@ Program crashed: error code -3070000, process exit status 1
    l.append(5)
    println(q)
    l.sort()
-   println(q, l)
+   try: { println(q) } catch ReferenceError do: { println("q: ReferenceError") }
+   println(l)
 }
 </code></pre>
 <pre><code class="language-text">3
-NoType [1, 2, 3, 5]
+q: ReferenceError
+[1, 2, 3, 5]
 </code></pre>
-<p><code>append</code> leaves <code>q</code> alive. <code>sort</code> moves the elements, and <code>q</code> reads <code>NoType</code> afterwards although <code>l[0]</code> exists.</p>
+<p><code>append</code> leaves <code>q</code> alive. <code>sort</code> moves the elements, and <code>q</code> is dead afterwards although <code>l[0]</code> exists.</p>
 <h3 id="574-deleted-variables"><a class="header" href="#574-deleted-variables">5.7.4 Deleted variables</a></h3>
 <p>The <code>delete</code> statement (Chapter 4) removes a variable. A reference to it is dead afterwards, and declaring a new variable with the same name does not bring it back:</p>
 <pre><code class="language-ymm">define function main(): {
    let x = 10
    let r = @x
    delete x
-   println(r)
-   let x = 2
-   println(r, x)
+   try: { println(r) } catch ReferenceError do: { println("r: ReferenceError") }
+   let const x = 2
+   try: { println(r) } catch ReferenceError do: { println("r: ReferenceError") }
+   println(x)
 }
 </code></pre>
 <pre><code class="language-text">warning[W0004 redeclared-variable]: 'x' is declared again in the same scope
- --&gt; dead_delete.ymm:6:8
+ --&gt; dead_delete.ymm:6:14
   |
-6 |    let x = 2
-  |        ^
+6 |    let const x = 2
+  |              ^
   = help: the second `let` replaces the first; assign with `x = ...` instead, or use another name
 
 warning: dead_delete.ymm (1 warning)
-NoType
-NoType 2
+r: ReferenceError
+r: ReferenceError
+2
 </code></pre>
 <p>The <code>redeclared-variable</code> warning appears because the second <code>let x</code> is in the same scope as the first; it is part of the example and not of the lesson.</p>
 <p>A write through the dead reference does not bring the variable back. The reference stays dead, and the deleted name stays deleted:</p>
@@ -335,13 +344,14 @@ NoType 2
    let x = 1
    let r = @x
    delete x
-   r = 2
-   println(typeof(r), typeof(x))
+   try: { r = 2 } catch ReferenceError do: { println("write r: ReferenceError") }
+   println(typeof(x))
 }
 </code></pre>
-<pre><code class="language-text">NoType NoType
+<pre><code class="language-text">write r: ReferenceError
+NoType
 </code></pre>
-<p>A deleted object is a stronger case. <code>delete</code> on a variable that holds an object destroys the object at once (its <code>__destruct__</code> runs, if it has one), whatever other names point at it. Every other name for that object then reads <code>NoType</code>, including plain variables that were assigned from it:</p>
+<p>A deleted object is a stronger case. <code>delete</code> on a variable that holds an object destroys the object at once (its <code>__destruct__</code> runs, if it has one), whatever other names point at it. Every other name for that object then reads <code>NoType</code> (and every reference to it is dead), including plain variables that were assigned from it:</p>
 <pre><code class="language-ymm">define class Box: {
    #public:
       define function __construct__(v): { let self.v = v }
@@ -352,36 +362,36 @@ NoType 2
 
 define function main(): {
    let o = Box(1)
-   let o2 = o
+   let const o2 = o
    let ro = @o
    delete o
-   println(typeof(ro), typeof(o2))
+   try: { println(typeof(ro)) } catch ReferenceError do: { println("ro: ReferenceError") }
+   println(typeof(o2))
 }
 </code></pre>
 <pre><code class="language-text">destruct
-NoType NoType
+ro: ReferenceError
+NoType
 </code></pre>
-<p>The destructor ran at the <code>delete</code>, before the <code>print</code>. Both <code>ro</code> (a reference) and <code>o2</code> (a plain name for the same object) now read <code>NoType</code>. Use <code>delete</code> on an object only when you mean to end its life for everyone who holds it.</p>
+<p>The destructor ran at the <code>delete</code>, before the <code>print</code>. The reference <code>ro</code> is dead (<code>ReferenceError</code>) and <code>o2</code> (a plain name for the same object) now reads <code>NoType</code>. Use <code>delete</code> on an object only when you mean to end its life for everyone who holds it.</p>
 <h3 id="575-using-a-dead-reference"><a class="header" href="#575-using-a-dead-reference">5.7.5 Using a dead reference</a></h3>
-<p>A dead reference reads as <code>NoType</code> wherever you use it. Printing it shows <code>NoType</code>. A dead reference that is <em>copied</em> into another variable is a plain <code>NoType</code> value, which you can test with <code>typeof</code>. Assigning through a dead element reference does nothing: it is not an error and it changes nothing.</p>
+<p>A dead reference raises a <code>ReferenceError</code> wherever you use it: reading it, printing it, copying it into another variable, taking its <code>typeof</code>, doing arithmetic or a comparison with it, testing it in a condition, and assigning through it. Nothing is silently dropped and no <code>NoType</code> value appears.</p>
 <pre><code class="language-ymm">define function main(): {
    let l = [1, 2, 3]
    let q = @l[2]
    l.pop()
 
-   let copy = q
-   println(copy)
-   println(typeof(copy))
+   try: { let const copy = q println(copy) } catch ReferenceError do: { println("copy: ReferenceError") }
 
-   q = 5
-   println(l, q)
+   try: { q = 5 } catch ReferenceError do: { println("write q: ReferenceError") }
+   println(l)
 }
 </code></pre>
-<pre><code class="language-text">NoType
-NoType
-[1, 2] NoType
+<pre><code class="language-text">copy: ReferenceError
+write q: ReferenceError
+[1, 2]
 </code></pre>
-<p>The program kept running without a message, and <code>l</code> is still <code>[1, 2]</code>: the write to <code>q</code> went nowhere. Arithmetic is different. <code>NoType</code> is not a number, so an operation on a dead reference raises a <code>TypeError</code> like any other nonsense operand:</p>
+<p>Every use raised, the write to <code>q</code> as well, and <code>l</code> is still <code>[1, 2]</code>. Uncaught, the error ends the program like any other:</p>
 <pre><code class="language-ymm">define function main(): {
    let l = [1, 2, 3]
    let q = @l[2]
@@ -389,16 +399,16 @@ NoType
    println(q + 1)
 }
 </code></pre>
-<pre><code class="language-text">error[E0017 TypeError]: Unsupported operand types for +: NoType and int()
- --&gt; dead_arith.ymm:5:14  in main()
+<pre><code class="language-text">error[E0036 ReferenceError]: the reference is dead: the element, field, key or variable it pointed to no longer exists
+ --&gt; dead_arith.ymm:5:12  in main()
   |
 5 |    println(q + 1)
-  |              ^
-  = note: TypeError (code -3030000): a value has the wrong type for the operation
+  |            ^
+  = note: ReferenceError (code -3130000): a reference cannot be used
 
-Program crashed: error code -3030000, process exit status 1
+Program crashed: error code -3130000, process exit status 1
 </code></pre>
-<p>Comparisons do not raise. A dead reference is false in a condition, like <code>0</code>, <code>None</code> and the empty list, so a test with <code>if</code> cannot tell it from them. A strict comparison with <code>===</code> compares type and value, and <code>NoType</code> is a type of its own, so the dead reference is not strictly equal to <code>1</code>, <code>0</code> or <code>None</code>:</p>
+<p>Comparisons and conditions raise as well, so a dead reference cannot be mistaken for <code>0</code>, <code>None</code> or an empty list:</p>
 <pre><code class="language-ymm">define function leak() -&gt; list(): {
    let a = 1
    let refs = [@a]
@@ -407,30 +417,25 @@ Program crashed: error code -3030000, process exit status 1
 
 define function main(): {
    let r = leak()
-   println(r[0])
-   println(r[0] === 1, r[0] === 0, r[0] === None)
-   if r[0]: {
-      println("live")
-   } else: {
-      println("dead reads as false")
-   }
-   let d = r[0]
-   println(typeof(d))
+   try: { println(r[0]) } catch ReferenceError do: { println("read: ReferenceError") }
+   try: { println(r[0] === 1) } catch ReferenceError do: { println("comparison: ReferenceError") }
+   try: { if r[0]: { println("live") } else: { println("dead") } } catch ReferenceError do: { println("condition: ReferenceError") }
+   try: { let const d = r[0] println(typeof(d)) } catch ReferenceError do: { println("copy: ReferenceError") }
 }
 </code></pre>
-<pre><code class="language-text">NoType
-false false false
-dead reads as false
-NoType
+<pre><code class="language-text">read: ReferenceError
+comparison: ReferenceError
+condition: ReferenceError
+copy: ReferenceError
 </code></pre>
-<p>Do not use <code>if r:</code> or <code>==</code> to ask whether a reference is dead, since <code>0</code> and <code>None</code> give the same answers. To test, copy it into a variable and check the type: <code>typeof(d)</code> is <code>NoType</code> for a dead reference and something else for any live value. (<code>NoType</code> is also the type of a variable that was never given a value, so the check cannot tell those two cases apart. See Chapter 4.)</p>
+<p>To ask whether a reference is still alive, use it inside a <code>try</code> and catch the <code>ReferenceError</code>. (<code>NoType</code> is the type of a variable that was never given a value or that was deleted; it is not what a dead reference gives. See Chapter 4.)</p>
 <h3 id="576-rules-for-staying-out-of-trouble"><a class="header" href="#576-rules-for-staying-out-of-trouble">5.7.6 Rules for staying out of trouble</a></h3>
 <ol>
 <li>A reference should not outlive its owner. Use the reference inside the function or block where its target lives.</li>
 <li>Do not store references in a container that is returned, or kept in a global, unless the targets are also long-lived (global variables, or objects that you hold elsewhere).</li>
 <li>Do not hold on to a reference to a list element across any operation that shrinks or reorders the list.</li>
 <li>If you must return something that refers to a local, return a copy (<code>return $thing</code> or just <code>return thing</code>), not <code>@thing</code>.</li>
-<li>If you see <code>NoType</code> where you expected a value, look for a reference whose owner is gone.</li>
+<li>If you see a <code>ReferenceError</code>, look for a reference whose owner is gone.</li>
 </ol>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
 <p>Exercise 5-19. Write a function <code>make()</code> that returns a list of three references to three local variables. Print the list inside the function and after the call. Which value do you see in each case?</p>

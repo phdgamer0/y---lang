@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -215,7 +215,7 @@
    for (double x : xs) out.push_back(x / total);
    return out;
    "
-   let shares = cppCompile(code, [], {"xs" : [1.0, 3.0]})
+   let const shares = cppCompile(code, [], {"xs" : [1.0, 3.0]})
    println(shares, typeof(shares))
    println(cppCompile("return name + std::string(\"!\");", "", {"name" : "ada"}))
    println(cppCompile("return flag &amp;&amp; count &gt; 2;", true, {"flag" : true, "count" : 3}))

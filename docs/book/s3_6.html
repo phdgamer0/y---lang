@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -257,7 +257,7 @@ true false
    println(3 &gt; 2 &gt; 1)
    println(1 &lt; 3 &lt; 2)
    println(1 &lt; 2 and 2 &lt; 3)
-   let x = 5
+   let const x = 5
    println(0 &lt; x and x &lt; 10)
 }
 </code></pre>
@@ -293,8 +293,8 @@ warning: cmp3.ymm (3 warnings)
 <h3 id="362-bigints-in-comparisons"><a class="header" href="#362-bigints-in-comparisons">3.6.2 BigInts in comparisons</a></h3>
 <p>Integers that have outgrown 64 bits compare correctly with each other, with ordinary integers, and with floats.</p>
 <pre><code class="language-ymm">define function main(): {
-   let a = 2 ** 70
-   let b = 2 ** 71
+   let const a = 2 ** 70
+   let const b = 2 ** 71
    println(a &lt; b, a &gt; b, a &lt;= b, a &gt;= b)
    println(a &gt; 5, 5 &lt; a, a &lt; 5, -a &lt; 5)
    println(a &gt; 1.5, 1.5 &gt; a, a &lt; 2.0 ** 80, a &gt;= 1e21, a &gt;= 1e22)
@@ -309,10 +309,28 @@ true true true
 1.1805916207174113e+21 float
 </code></pre>
 <p><code>a</code> is 2 to the power 70, about 1.18e21. Every comparison above is exact: <code>a &lt; b</code>, <code>a &gt; 5</code>, <code>-a &lt; 5</code>, and the comparisons with floats (<code>a &gt; 1.5</code>, <code>a &lt; 2.0 ** 80</code>, <code>a &gt;= 1e21</code>). <code>2 ** 70 &lt; 2 ** 71</code> is true whether the operands are variables or constants. <code>a === 2 ** 70</code> is true: two BigInts with the same value are strictly equal. <code>a == b</code> is true as well, because <code>==</code> only compares truthiness and both are non-zero (section 3.7). The last line converts the BigInt to a float, which keeps only about 16 digits.</p>
-<p><strong>Exercise 3-21.</strong> Sort three strings by hand using only <code>&lt;</code> and <code>if</code>. What happens with mixed case?</p>
-<p><strong>Exercise 3-22.</strong> Write a function <code>between(x, low, high)</code> that returns true when <code>low &lt;= x</code> and <code>x &lt;= high</code>.</p>
-<p><strong>Exercise 3-23.</strong> Predict <code>println(2 &lt; 3 &lt; 4, 4 &gt; 3 &gt; 2, 5 &gt; 4 &gt; 3)</code>, then run it. Explain each result in terms of booleans as numbers.</p>
-<p><strong>Exercise 3-24.</strong> Write a function <code>less(a, b)</code> that compares two tuples element by element and returns a boolean, since <code>&lt;</code> cannot.</p>
+<p>Comparisons between an integer and a float are exact too, also where a float can no longer tell neighbouring integers apart. A float carries 53 bits of precision, so above <code>2 ** 53</code> (9007199254740992) it skips odd integers: the integer 9007199254740993 does not exist as a float and rounds to 9007199254740992.0. <code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code> and <code>&gt;=</code> do not round the integer. They compare the real values, so the integer 9007199254740993 is greater than the float 9007199254740992.0. The same holds for BigInts and for <code>is in</code> on a vector (Chapter 6, Collections).</p>
+<pre><code class="language-ymm">import Vector
+
+define function main(): {
+   let const big = 9007199254740993
+   let const f = 9007199254740992.0
+   println(big &gt; f, big &lt; f, big &gt;= f, big &lt;= f)
+   println(float(big) === f)
+   let const v = vector(9007199254740993, 2)
+   println(f is in v, big is in v)
+}
+</code></pre>
+<pre><code class="language-text">true false true false
+true
+false true
+</code></pre>
+<p>The first line is the exact answer: <code>big</code> is larger than <code>f</code>, so <code>&gt;</code> and <code>&gt;=</code> hold. The second line shows what rounding would have done: <code>float(big)</code> is the float 9007199254740992.0, equal to <code>f</code>. The vector holds the integer 9007199254740993, so <code>f is in v</code> is false, although the two numbers are equal after rounding, and <code>big is in v</code> is true. The equality operator <code>==</code> is not part of this: it still compares truthiness only (section 3.7), so <code>big == f</code> is true for the reason that both numbers are non-zero.</p>
+<p><strong>Exercise 3-21.</strong> In a program, compare <code>2 ** 60</code> with <code>float(2 ** 60) + 1.0</code> using <code>&lt;</code>, <code>&gt;</code> and <code>===</code>. Explain the three answers.</p>
+<p><strong>Exercise 3-22.</strong> Sort three strings by hand using only <code>&lt;</code> and <code>if</code>. What happens with mixed case?</p>
+<p><strong>Exercise 3-23.</strong> Write a function <code>between(x, low, high)</code> that returns true when <code>low &lt;= x</code> and <code>x &lt;= high</code>.</p>
+<p><strong>Exercise 3-24.</strong> Predict <code>println(2 &lt; 3 &lt; 4, 4 &gt; 3 &gt; 2, 5 &gt; 4 &gt; 3)</code>, then run it. Explain each result in terms of booleans as numbers.</p>
+<p><strong>Exercise 3-25.</strong> Write a function <code>less(a, b)</code> that compares two tuples element by element and returns a boolean, since <code>&lt;</code> cannot.</p>
 
                     </main>
 

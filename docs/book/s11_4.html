@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -210,7 +210,7 @@ error: could not compile b1.ymm (1 error)
 </ol>
 <p>Step 3 matters when you write the <code>try</code> block. Statements after the failing one do not run, so a variable they would have set is not set. Here is the sequence in a program:</p>
 <pre><code class="language-ymm">define function main(): {
-   let n = 5
+   let const n = 5
    try: {
       println("one")
       if n &gt; 3: { throw ValueError, "boom" }
@@ -231,7 +231,7 @@ after the whole statement
 <p>The output shows <code>one</code>, but not <code>two</code>: the <code>throw</code> ended the <code>try</code> block. Then the handler ran and printed the message, then the <code>finally</code> clause ran, and then the statement after the whole <code>try</code> statement ran. (The <code>finally</code> clause is explained in section 11.5. For now, notice that it ran at the end.)</p>
 <h3 id="1143-catching-several-classes"><a class="header" href="#1143-catching-several-classes">11.4.3 Catching several classes</a></h3>
 <p>A clause can name several classes separated by commas. It handles an error that matches any one of them:</p>
-<pre><code class="language-ymm">define function classify(n): {
+<pre><code class="language-ymm">define function classify(const n): {
    try: {
       if n === 0: { throw ValueError, "zero" }
       if n === 1: { throw KeyError, "one" }

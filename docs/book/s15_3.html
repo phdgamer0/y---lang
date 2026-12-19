@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -186,7 +186,45 @@
 <pre><code class="language-bash">ymm expr.ymm
 ymm -c -h expr.ymm
 </code></pre>
-<pre><code class="language-text">14
+<pre><code class="language-text">warning[W0044 never-changed]: 'a' is never changed
+ --&gt; expr.ymm:2:9
+  |
+2 |     let a = 2
+  |         ^ only read
+  = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const a`
+2 ~     let const a = 2
+
+warning[W0044 never-changed]: 'b' is never changed
+ --&gt; expr.ymm:3:9
+  |
+3 |     let b = 3
+  |         ^ only read
+  = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const b`
+3 ~     let const b = 3
+
+warning: expr.ymm (2 warnings)
+14
+warning[W0044 never-changed]: 'a' is never changed
+ --&gt; expr.ymm:2:9
+  |
+2 |     let a = 2
+  |         ^ only read
+  = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const a`
+2 ~     let const a = 2
+
+warning[W0044 never-changed]: 'b' is never changed
+ --&gt; expr.ymm:3:9
+  |
+3 |     let b = 3
+  |         ^ only read
+  = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const b`
+3 ~     let const b = 3
+
+warning: expr.ymm (2 warnings)
 Successfully compiled to expr.yb
 </code></pre>
 <pre><code class="language-text">0000  CONSTANT 0 @2:13
@@ -248,8 +286,64 @@ Successfully compiled to expr.yb
 <pre><code class="language-bash">ymm block.ymm
 ymm -c -h block.ymm
 </code></pre>
-<pre><code class="language-text">2
+<pre><code class="language-text">warning[W0044 never-changed]: 'a' is never changed
+ --&gt; block.ymm:2:9
+  |
+2 |     let a = 1
+  |         ^ only read
+  = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const a`
+2 ~     let const a = 1
+
+warning[W0044 never-changed]: 'b' is never changed
+ --&gt; block.ymm:4:13
+  |
+4 |         let b = 2
+  |             ^ only read
+  = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const b`
+4 ~         let const b = 2
+
+warning[W0044 never-changed]: 'c' is never changed
+ --&gt; block.ymm:7:9
+  |
+7 |     let c = 3
+  |         ^ only read
+  = help: a variable that is only read can be `let const c = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const c`
+7 ~     let const c = 3
+
+warning: block.ymm (3 warnings)
+2
 3
+warning[W0044 never-changed]: 'a' is never changed
+ --&gt; block.ymm:2:9
+  |
+2 |     let a = 1
+  |         ^ only read
+  = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const a`
+2 ~     let const a = 1
+
+warning[W0044 never-changed]: 'b' is never changed
+ --&gt; block.ymm:4:13
+  |
+4 |         let b = 2
+  |             ^ only read
+  = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const b`
+4 ~         let const b = 2
+
+warning[W0044 never-changed]: 'c' is never changed
+ --&gt; block.ymm:7:9
+  |
+7 |     let c = 3
+  |         ^ only read
+  = help: a variable that is only read can be `let const c = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const c`
+7 ~     let const c = 3
+
+warning: block.ymm (3 warnings)
 Successfully compiled to block.yb
 </code></pre>
 <pre><code class="language-text">0000  CONSTANT 0 @2:13
@@ -294,7 +388,7 @@ Program crashed: error code -3010000, process exit status 1
 </ol>
 <p>The arguments are not copied to a new place. They already lie where the callee’s parameters are supposed to be, so slot 0 of the callee is the first argument. When the callee returns, <code>RETURN</code> takes the top of the stack as the result, discards everything from the base pointer upwards (the arguments and all of the callee’s locals and temporaries), and pushes the result in their place. The caller’s stack looks as though the arguments and the callee had been replaced by one value.</p>
 <p>Here is the program with two functions that the next walkthrough uses.</p>
-<pre><code class="language-ymm">define function add(a, b): {
+<pre><code class="language-ymm">define function add(const a, const b): {
     return a + b
 }
 
@@ -342,7 +436,7 @@ define function main(): {
 </div>
 <p>Four details of the protocol have consequences that you will meet when writing bytecode.</p>
 <p>First, the argument count in <code>CALL</code> must match what the callee expects, or the VM uses its slow path, which fills in default values, collects <code>*args</code> and matches keyword arguments. The verifier does not know how many parameters the callee has, because the callee is looked up by name when the call runs. Calling a function with too few arguments is a run-time <code>MissingArgumentError</code>, and with too many a <code>TooManyArgumentsError</code>, never a load-time refusal. The linter does warn about a call it can see is wrong, but only when you compile from source; the compiled file below carries no warning and reports the error when it runs.</p>
-<pre><code class="language-ymm">define function add(a, b): {
+<pre><code class="language-ymm">define function add(const a, const b): {
     return a + b
 }
 

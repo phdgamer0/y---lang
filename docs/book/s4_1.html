@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -177,10 +177,10 @@
 <h3 id="411-the-let-keyword"><a class="header" href="#411-the-let-keyword">4.1.1 The <code>let</code> keyword</a></h3>
 <p>You create a variable with <code>let</code>. After <code>let</code> comes the name, then <code>=</code>, then the value.</p>
 <pre><code class="language-ymm">define function main(): {
-   let count = 3
-   let name = "Ada"
-   let ratio = 0.75
-   let done = false
+   let const count = 3
+   let const name = "Ada"
+   let const ratio = 0.75
+   let const done = false
    println(count, name, ratio, done)
 }
 </code></pre>
@@ -197,7 +197,7 @@
    }
    println(" done")
    let total = 0
-   for n in [4, 5, 6] do: {
+   for const n in [4, 5, 6] do: {
       print(n, "")
       total += n
    }
@@ -230,7 +230,7 @@ integer
 <p><code>NoType</code> means “this name exists but nothing has been put in it”. It is different from <code>None</code>, which is a real value that means “no result” (section 4.2.6 explains both). The built-in function <code>typeof</code> returns the name of a value’s type as a string. We use it throughout this chapter. For a variable that has never been assigned it returns <code>"NoType"</code>. After the assignment <code>later = 42</code> the same variable holds an integer.</p>
 <p>Declaring without a value is useful when the value is decided later, for example in different branches of an <code>if</code>:</p>
 <pre><code class="language-ymm">define function main(): {
-   let score = 72
+   let const score = 72
    let label
    if score &gt; 50: { label = "pass" } else: { label = "fail" }
    println(label)
@@ -329,16 +329,16 @@ None None
 <h3 id="416-declaring-the-same-name-twice"><a class="header" href="#416-declaring-the-same-name-twice">4.1.6 Declaring the same name twice</a></h3>
 <p>Writing <code>let</code> for a name that already exists in the same scope is not an error, but it is almost always a mistake, so the linter warns about it. The second <code>let</code> declares the variable again, and the new value replaces the old one:</p>
 <pre><code class="language-ymm">define function main(): {
-   let a = 1
-   let a = "again"
+   let const a = 1
+   let const a = "again"
    println(a)
 }
 </code></pre>
 <pre><code class="language-text">warning[W0004 redeclared-variable]: 'a' is declared again in the same scope
- --&gt; decl_redecl.ymm:3:8
+ --&gt; decl_redecl.ymm:3:14
   |
-3 |    let a = "again"
-  |        ^
+3 |    let const a = "again"
+  |              ^
   = help: the second `let` replaces the first; assign with `a = ...` instead, or use another name
 
 warning: decl_redecl.ymm (1 warning)
@@ -348,8 +348,8 @@ again
 <p>Names that start with an underscore are exempt from <code>unused-variable</code>, but not from this warning.</p>
 <h3 id="417-variables-at-the-top-level"><a class="header" href="#417-variables-at-the-top-level">4.1.7 Variables at the top level</a></h3>
 <p>A program may declare variables outside any function, at the top level. These are global variables. They are created when the program starts, in the order they appear in the file, before <code>main()</code> runs:</p>
-<pre><code class="language-ymm">let greeting = "hello"
-let limit = 3 * 4
+<pre><code class="language-ymm">let const greeting = "hello"
+let const limit = 3 * 4
 define function main(): {
    println(greeting, limit)
 }

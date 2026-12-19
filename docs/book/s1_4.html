@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -191,7 +191,7 @@ Program finished successfully in 3.5343e-05 seconds with code 0
 <p>When an error is not caught, the program stops, the error report goes to standard error, and the process exits with status 1. Here is a program that divides by zero after printing one line. The divisor is a variable on purpose: with a literal <code>1 / 0</code> the linter would see the mistake before the run and warn about it (Section 1.9.1):</p>
 <pre><code class="language-ymm">define function main(): {
    println("a")
-   let zero = 0
+   let const zero = 0
    println(1 / zero)
 }
 </code></pre>
@@ -224,7 +224,7 @@ exit status: 1
    println(double(21))
 }
 
-define function double(n): { return n * 2 }
+define function double(const n): { return n * 2 }
 </code></pre>
 <pre><code class="language-bash">$ ymm order.ymm
 </code></pre>
@@ -271,7 +271,7 @@ error: could not compile m_dup.ymm (1 error)
 </code></pre>
 <h3 id="144-passing-arguments-to-your-program"><a class="header" href="#144-passing-arguments-to-your-program">1.4.4 Passing arguments to your program</a></h3>
 <p>Words after the file name are given to your program as strings. A <code>main</code> that declares one parameter receives a single list that holds those words, in order. If there are none, the list is empty. The script’s own path is not in it:</p>
-<pre><code class="language-ymm">define function main(args): {
+<pre><code class="language-ymm">define function main(const args): {
    println(typeof(args), args)
 }
 </code></pre>
@@ -298,7 +298,7 @@ Program finished successfully in 3.4993e-05 seconds with code 0
 <p>A parameter with a star in front, written <code>*args</code>, collects the arguments into a tuple instead. With that spelling <code>main</code> is called the way a C program is: the first value is the path of the script, followed by the words. Chapter 8 (Functions) covers variadic parameters.</p>
 <pre><code class="language-ymm">define function main(*args): {
    println(typeof(args), length(args))
-   for a in args do: println("arg:", a)
+   for const a in args do: println("arg:", a)
 }
 </code></pre>
 <pre><code class="language-bash">$ ymm args.ymm one "two words" 3
@@ -314,7 +314,7 @@ Program finished successfully in 4.8261e-05 seconds with code 0
 <h3 id="145-reading-from-standard-input"><a class="header" href="#145-reading-from-standard-input">1.4.5 Reading from standard input</a></h3>
 <p><code>input(prompt)</code> prints the prompt, reads one line from standard input, and returns it without the newline. Here is a program that asks for a name:</p>
 <pre><code class="language-ymm">define function main(): {
-   let name = input("Name? ")
+   let const name = input("Name? ")
    println("Hi,", name)
 }
 </code></pre>
@@ -324,14 +324,14 @@ Program finished successfully in 4.8261e-05 seconds with code 0
 Program finished successfully in 6.6978e-05 seconds with code 0
 </code></pre>
 <p>The shell supplied <code>Ada</code> through a pipe, so the program saw a line of text without the user typing. This is the technique that this chapter uses to run interactive programs in a repeatable way.</p>
-<p><code>input</code> accepts an optional second argument that tells it what type to return. Pass a float, and it parses the line as a float. Pass an int, and it parses an int. Section 1.8 uses this. It also returns <code>None</code> when the input ends. Here is a short program that shows all three behaviours, including what happens when the text is not a number. The loop in <code>main</code> of the tour project will build on this:</p>
+<p><code>input</code> accepts an optional second argument that tells it what type to return. Pass a float, and it parses the line as a float. Pass an int, and it parses an int. Section 1.8 uses this. At the end of the input it raises an <code>EOFError</code>. Here is a short program that shows all three behaviours, including what happens when the text is not a number. The loop in <code>main</code> of the tour project will build on this:</p>
 <pre><code class="language-ymm">define function main(): {
-   let a = input("a? ", 0.0)
+   let const a = input("a? ", 0.0)
    println(a, typeof(a))
-   let b = input("b? ", 0)
+   let const b = input("b? ", 0)
    println(b, typeof(b))
-   try: { let c = input("c? ", 0.0) println(c) } catch ValueError as e do: { println("bad:", e.message) }
-   println(input("d? ", 0.0))
+   try: { let const c = input("c? ", 0.0) println(c) } catch ValueError as e do: { println("bad:", e.message) }
+   try: { println(input("d? ", 0.0)) } catch EOFError do: { println("end of input") }
 }
 </code></pre>
 <pre><code class="language-bash">$ printf '2.5\n3\nxyz\n' | ymm probe4.ymm
@@ -339,23 +339,22 @@ Program finished successfully in 6.6978e-05 seconds with code 0
 <pre><code class="language-text">a? 2.5 float
 b? 3 integer
 c? bad: Could not convert input 'xyz' to float
-d? None
+d? end of input
 Program finished successfully in 0.000168285 seconds with code 0
 </code></pre>
-<p>The first prompt read <code>2.5</code> as a float. The second read <code>3</code> as an int. The third line, <code>xyz</code>, was not a number, and the call threw a <code>ValueError</code>, which the <code>catch</code> block caught. Its message names the line and the type it could not become. The fourth call found the end of the input and returned <code>None</code>.</p>
-<p>Two behaviours of <code>input</code> are worth knowing before you rely on it. An empty line is a real answer: <code>input</code> returns the empty string for it, so a blank line can mean “I am done”. Only the end of the input gives <code>None</code>. The next program reads a blank line first, then a name, then reaches the end:</p>
+<p>The first prompt read <code>2.5</code> as a float. The second read <code>3</code> as an int. The third line, <code>xyz</code>, was not a number, and the call threw a <code>ValueError</code>, which the <code>catch</code> block caught. Its message names the line and the type it could not become. The fourth call found the end of the input and raised an <code>EOFError</code>, which the second <code>catch</code> handled.</p>
+<p>Two behaviours of <code>input</code> are worth knowing before you rely on it. An empty line is a real answer: <code>input</code> returns the empty string for it, so a blank line can mean “I am done”. Only the end of the input raises an <code>EOFError</code>. The next program reads a blank line first, then a name, then reaches the end:</p>
 <pre><code class="language-ymm">define function main(): {
-   let first = input("first&gt; ")
-   let second = input("second&gt; ")
+   let const first = input("first&gt; ")
+   let const second = input("second&gt; ")
    println(first === "", second)
-   let third = input("third&gt; ")
-   println(third)
+   try: { println(input("third&gt; ")) } catch EOFError do: { println("end of input") }
 }
 </code></pre>
 <pre><code class="language-bash">$ printf '\nAda\n' | ymm blank.ymm
 </code></pre>
 <pre><code class="language-text">first&gt; second&gt; true Ada
-third&gt; None
+third&gt; end of input
 Program finished successfully in 8.2393e-05 seconds with code 0
 </code></pre>
 <p>A line that ends in a carriage return and newline (<code>\r\n</code>, as many Windows tools write) keeps the <code>\r</code> at the end of the string: only the newline is removed. Strip it with <code>.trim()</code> when your input may come from such a file.</p>
@@ -411,6 +410,7 @@ before
 Program finished successfully in 4.2952e-05 seconds with code 0
 </code></pre>
 <p>The program ended normally. The warning appears first, before the program starts, because the linter runs over the whole file before anything executes. The program still ran: lints never stop a program. Chapter 12 (Diagnostics and Lints) lists every lint.</p>
+<p>One lint is worth knowing before you write your own programs: <code>never-changed</code> (code <code>W0044</code>) notices a variable, parameter or loop variable that the program only reads, and suggests declaring it <code>const</code>. That is why many programs in this book say <code>let const x = 5</code> where other books would say <code>let x = 5</code>. Chapter 4 explains <code>const</code>, and section 12.4.21 explains the lint. Where an example in this book is not about that lint, its output block leaves the <code>never-changed</code> warnings out, so that the block shows what the program prints; <code>ymm</code> itself prints them.</p>
 <h3 id="exercises-for-14"><a class="header" href="#exercises-for-14">Exercises for 1.4</a></h3>
 <p>Exercise 1-8. Write a program that prints each of its command-line arguments on its own line, and prints the number of arguments after the loop. Then change <code>main(args)</code> to <code>main(*args)</code> and see what changes.</p>
 <p>Exercise 1-9. Write a program that reads two numbers with <code>input</code> and prints their sum. Run it with the numbers piped in. Then run it with a line that is not a number.</p>

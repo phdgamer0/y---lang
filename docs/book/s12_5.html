@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -401,7 +401,7 @@ Program crashed: error code -3010000, process exit status 1
          let self.owner = owner
          let self.balance = 0
       }
-      define function deposit(n): {
+      define function deposit(const n): {
          self.balance += n
       }
    #private:
@@ -506,9 +506,9 @@ Program crashed: error code -3200100, process exit status 1
 <p><em>The name is right and the suggestion is a coincidence.</em> A short name can be one edit away from an unrelated word that starts with the same letter. Ignore the suggestion and read your code.</p>
 <p><em>There is no suggestion at all.</em> For <code>catch MyCustomError</code> the lint offers nothing, because no error name starts the same way and is near in spelling. A missing suggestion is information too: the thing you meant probably does not exist yet, as with a class you forgot to define.</p>
 <h3 id="exercises-for-125"><a class="header" href="#exercises-for-125">Exercises for 12.5</a></h3>
-<p>Exercise 12-51. Write a variable named <code>message</code> and then refer to it as <code>mesage</code>, <code>mesagge</code>, <code>msg</code> and <code>essage</code>. Which spellings get a suggestion? Compute the distances by hand and check them against the table and the first-letter rule.</p>
-<p>Exercise 12-52. Call a method on an instance of a class you wrote, misspelling the method name by one letter. Is there a suggestion? Do the same with a list method.</p>
-<p>Exercise 12-53. Find a pair of one-letter names and show that no suggestion is ever made for them. Then find a pair of two-letter names that does get one.</p>
+<p>Exercise 12-52. Write a variable named <code>message</code> and then refer to it as <code>mesage</code>, <code>mesagge</code>, <code>msg</code> and <code>essage</code>. Which spellings get a suggestion? Compute the distances by hand and check them against the table and the first-letter rule.</p>
+<p>Exercise 12-53. Call a method on an instance of a class you wrote, misspelling the method name by one letter. Is there a suggestion? Do the same with a list method.</p>
+<p>Exercise 12-54. Find a pair of one-letter names and show that no suggestion is ever made for them. Then find a pair of two-letter names that does get one.</p>
 
                     </main>
 

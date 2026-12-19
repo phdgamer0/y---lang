@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -177,6 +177,7 @@
 <p>A program that runs with no warnings is a program in which the checker found nothing to say. That is a useful state to keep: if every file you write is clean, a new warning is always news, never noise. This section collects the habits that keep a program clean.</p>
 <p><strong>Declare names before you use them, and keep them in the narrowest block.</strong> A variable that is only needed inside a loop belongs inside the loop. A variable that is used after an <code>if</code> must be declared before the <code>if</code>. Both rules prevent <code>undefined-name</code> and make the <code>unused-variable</code> warnings meaningful.</p>
 <p><strong>Pass values in; do not reach out.</strong> A nested function or a lambda cannot see the locals around it. The cure is the parameter. Do not look for a way around the lint, since the lint is telling the truth about the language.</p>
+<p><strong>Declare what never changes as <code>const</code>.</strong> A variable, parameter or loop variable that the program only reads gets a <code>never-changed</code> warning (12.4.21). Write <code>let const x = ...</code>, <code>const x</code> in a parameter list or <code>for const v in ...</code>, or let <code>ymm fix</code> do it. Keep a plain <code>let</code> where the warning is a false alarm.</p>
 <p><strong>Prefix deliberately unused names with <code>_</code>.</strong> In a destructuring such as <code>let a, _b = pair</code>, a reader sees at once that the second value is deliberately ignored.</p>
 <p><strong>Handle errors; do not swallow them.</strong> An <code>empty-catch</code> is a warning for a good reason. If you do not know what to do about an error, print it or let it propagate. Catch specific classes, put the most specific one first, and use only names that exist.</p>
 <p><strong>Do not name variables, functions or parameters after built-ins.</strong> Use <code>items</code> instead of <code>list</code>, <code>total</code> instead of <code>sum</code>, <code>count</code> instead of <code>length</code>, <code>text</code> instead of <code>string</code>. The rule covers globals, function names and parameters too.</p>
@@ -231,7 +232,7 @@ Program crashed: error code -3010000, process exit status 1
 <p>The listing of <code>p01.ymm</code> is:</p>
 <pre><code class="language-ymm">define function average(values): {
    let total = 0
-   for v in values do: {
+   for const v in values do: {
       total += v
    }
    return total / length(values)
@@ -242,7 +243,7 @@ define function describe(scores): {
    for s in scores do: {
       if s &gt; bst: { best = s }
    }
-   let avg = average(scores)
+   let const avg = average(scores)
    try: {
       return f"best {best}, average {avg}"
    } catch ZeroDivisionError do: { }
@@ -256,7 +257,7 @@ define function main(): {
 <p>And here is the repaired version, <code>p02.ymm</code>, which handles the empty list with an explicit test instead of a catch and is warning-free:</p>
 <pre><code class="language-ymm">define function average(values): {
    let total = 0
-   for v in values do: {
+   for const v in values do: {
       total += v
    }
    return total / length(values)
@@ -268,7 +269,7 @@ define function describe(scores): {
    for s in scores do: {
       if s &gt; best: { best = s }
    }
-   let avg = average(scores)
+   let const avg = average(scores)
    return f"best {best}, average {avg}"
 }
 

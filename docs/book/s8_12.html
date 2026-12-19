@@ -3,7 +3,7 @@
     <head>
         <!-- Book generated using mdBook -->
         <meta charset="UTF-8">
-        <title>8.12 No closures - The y-- Book</title>
+        <title>8.12 Closures: no implicit capture, and capture lists - The y-- Book</title>
 
 
         <!-- Custom HTML head -->
@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -173,9 +173,9 @@
 
                 <div id="mdbook-content" class="content">
                     <main>
-                        <h2 id="812-no-closures"><a class="header" href="#812-no-closures">8.12 No closures</a></h2>
+                        <h2 id="812-closures-no-implicit-capture-and-capture-lists"><a class="header" href="#812-closures-no-implicit-capture-and-capture-lists">8.12 Closures: no implicit capture, and capture lists</a></h2>
 <h3 id="8121-what-this-means"><a class="header" href="#8121-what-this-means">8.12.1 What this means</a></h3>
-<p>In many languages a function defined inside another function can use the variables of the outer function even after the outer function has returned. Such a function is called a <strong>closure</strong>: it closes over the variables around it. y– does not have closures. A nested function or a lambda sees</p>
+<p>In many languages a function defined inside another function can use the variables of the outer function even after the outer function has returned. Such a function is called a <strong>closure</strong>: it closes over the variables around it. y– does not capture variables by itself. Unless you ask for it with a capture list (section 8.12.7), a nested function or a lambda sees</p>
 <ul>
 <li>its own parameters and locals,</li>
 <li>global variables,</li>
@@ -183,33 +183,33 @@
 </ul>
 <p>and nothing else. In particular it does not see the local variables of the function it was written in.</p>
 <pre><code class="language-ymm">define function main(): {
-   let local = 5
-   define function inner(x): { return x + local }
+   let const local = 5
+   define function inner(const x): { return x + local }
    println(inner(1))
 }
 </code></pre>
 <pre><code class="language-text">warning[W0001 unused-variable]: 'local' is never read
- --&gt; noclosure.ymm:2:8
+ --&gt; noclosure.ymm:2:14
   |
-2 |    let local = 5
-  |        ^^^^^
+2 |    let const local = 5
+  |              ^^^^^
   = help: remove it, or start its name with '_' if it is unused on purpose
   = suggestion: mark it as unused on purpose: `_local`
-2 ~    let _local = 5
+2 ~    let const _local = 5
 
 warning[W0002 undefined-name]: 'local' is not defined
- --&gt; noclosure.ymm:3:43
+ --&gt; noclosure.ymm:3:49
   |
-3 |    define function inner(x): { return x + local }
-  |                                           ^^^^^ not found in this scope
+3 |    define function inner(const x): { return x + local }
+  |                                                 ^^^^^ not found in this scope
   = help: define it with `let local = ...` before this line
 
 warning: noclosure.ymm (2 warnings)
 error[E0013 NameError]: Undefined variable 'local'
- --&gt; noclosure.ymm:3:43  in inner()
+ --&gt; noclosure.ymm:3:49  in inner()
   |
-3 |    define function inner(x): { return x + local }
-  |                                           ^^^^^
+3 |    define function inner(const x): { return x + local }
+  |                                                 ^^^^^
   = note: NameError (code -3010000): a name is not defined
   = help: declare it first: let local = ...
   = called from:
@@ -220,7 +220,7 @@ Program crashed: error code -3010000, process exit status 1
 <p>The linter reports <code>local</code> as not defined in <code>inner</code> and also as never read in <code>main</code> (it is only “used” inside a function that cannot see it). At run time the call fails with a <code>NameError</code> and the trace points into <code>inner()</code>. A lambda behaves the same way:</p>
 <pre><code class="language-ymm">define function main(): {
    let local = 5
-   let f = define lambda function(x): { return x + local }
+   let const f = define lambda function(x): { return x + local }
    println(f(1))
 }
 </code></pre>
@@ -234,18 +234,18 @@ Program crashed: error code -3010000, process exit status 1
 2 ~    let _local = 5
 
 warning[W0002 undefined-name]: 'local' is not defined
- --&gt; noclosure2.ymm:3:52
+ --&gt; noclosure2.ymm:3:58
   |
-3 |    let f = define lambda function(x): { return x + local }
-  |                                                    ^^^^^ not found in this scope
+3 |    let const f = define lambda function(x): { return x + local }
+  |                                                          ^^^^^ not found in this scope
   = help: define it with `let local = ...` before this line
 
 warning: noclosure2.ymm (2 warnings)
 error[E0013 NameError]: Undefined variable 'local'
- --&gt; noclosure2.ymm:3:52
+ --&gt; noclosure2.ymm:3:58
   |
-3 |    let f = define lambda function(x): { return x + local }
-  |                                                    ^^^^^
+3 |    let const f = define lambda function(x): { return x + local }
+  |                                                          ^^^^^
   = note: NameError (code -3010000): a name is not defined
   = help: declare it first: let local = ...
   = called from:
@@ -256,7 +256,7 @@ Program crashed: error code -3010000, process exit status 1
 <p>This is how the language is designed (Chapter 2, How y– Is Designed): a function’s behaviour depends only on its parameters and on globals, never on a hidden environment that outlives the enclosing call. It is easy to see what a function can touch. The price is that some patterns from other languages need a different shape, and the rest of this section shows the usual ones.</p>
 <h3 id="8122-pattern-pass-the-data-as-a-parameter"><a class="header" href="#8122-pattern-pass-the-data-as-a-parameter">8.12.2 Pattern: pass the data as a parameter</a></h3>
 <p>The simplest workaround: whatever the inner function needs from outside becomes an extra parameter.</p>
-<pre><code class="language-ymm">define function map_with(f, items, extra): {
+<pre><code class="language-ymm">define function map_with(const f, items, extra): {
    let out = []
    for it in items do: { out.append(f(it, extra)) }
    return out
@@ -313,7 +313,7 @@ define class Adder: {
       define function __construct__(amount): {
          let self.amount = amount
       }
-      define function __call__(x): {
+      define function __call__(const x): {
          return x + self.amount
       }
    #private:
@@ -323,22 +323,250 @@ define class Adder: {
 define function main(): {
    let c = Counter(10)
    println(c(), c(), c())
-   let add5 = Adder(5)
+   let const add5 = Adder(5)
    println(add5(10), add5(20))
 }
 </code></pre>
 <pre><code class="language-text">11 12 13
 15 25
 </code></pre>
-<p><code>Adder(5)</code> plays the role of the closure <code>lambda x: x + 5</code>: it remembers <code>5</code> in <code>self.amount</code>. Because <code>add5</code> is an ordinary value that can be called with one argument, it can be handed to any function that expects a function.</p>
+<p><code>c</code> stays a plain <code>let</code>: each call <code>c()</code> changes <code>self.n</code>, so <code>let const c</code> would make the second call fail with a <code>ConstError</code>. The <code>never-changed</code> lint of Chapter 12 knows this: when a class defines <code>__call__</code>, it counts calling a variable as a change. <code>Adder(5)</code> plays the role of the closure <code>lambda x: x + 5</code>: it remembers <code>5</code> in <code>self.amount</code>. Because <code>add5</code> is an ordinary value that can be called with one argument, it can be handed to any function that expects a function.</p>
 <h3 id="8125-pattern-use-a-global-for-a-constant"><a class="header" href="#8125-pattern-use-a-global-for-a-constant">8.12.5 Pattern: use a global for a constant</a></h3>
 <p>If a value really is constant for the whole program, such as a configuration limit, make it a global. Functions and lambdas can read globals freely (Section 8.2.4). Do not use a global to simulate a per-call closure; two users of the same function would share it.</p>
 <h3 id="8126-why-recursion-works"><a class="header" href="#8126-why-recursion-works">8.12.6 Why recursion works</a></h3>
 <p>A nested function can still call itself by name, and a global lambda can call itself, because a function’s own name is not a captured local; it is found as a name that is visible from everywhere. That was Section 8.10.6.</p>
+<h3 id="8127-capture-lists"><a class="header" href="#8127-capture-lists">8.12.7 Capture lists</a></h3>
+<p>When a nested function or a lambda needs a variable of the function around it, you can say so. A <strong>capture list</strong> between <code>&lt;&lt;</code> and <code>&gt;&gt;</code> goes after the word <code>function</code> (and after the name, for a nested function) and before the parameters. Every name in the list is taken from the enclosing function when the function value is made, and inside the function it is a local variable with the same name.</p>
+<pre><code class="language-ymm">define function make_adder(n): {
+   return define lambda function&lt;&lt;n&gt;&gt;(x): { return x + n }
+}
+
+define function main(): {
+   let const add5 = make_adder(5)
+   let const add10 = make_adder(10)
+   println(add5(1), add10(1))
+}
+</code></pre>
+<pre><code class="language-text">6 11
+</code></pre>
+<p><code>make_adder(5)</code> makes a lambda that carries the number 5, and <code>make_adder(10)</code> makes another that carries 10. The lambda keeps its <code>n</code> after <code>make_adder</code> has returned. The three ways to take a name differ in what the function gets, in the same way as <code>let</code> does:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>In the list</th><th>The function gets</th><th>Like</th></tr>
+</thead>
+<tbody>
+<tr><td><code>x</code></td><td>a shallow copy</td><td><code>let c = x</code></td></tr>
+<tr><td><code>$x</code></td><td>a deep copy</td><td><code>let c = $x</code></td></tr>
+<tr><td><code>@x</code></td><td>a reference to the variable</td><td><code>let c = @x</code></td></tr>
+<tr><td><code>@const x</code></td><td>a reference that the function may read but not write</td><td><code>for @const v in xs</code></td></tr>
+<tr><td><code>*</code></td><td>a shallow copy of every name the body uses</td><td></td></tr>
+<tr><td><code>@*</code> and <code>$*</code></td><td>a reference to, or a deep copy of, every such name</td><td></td></tr>
+</tbody>
+</table>
+</div>
+<p>The star takes the variables of the enclosing function and the top-level <code>let</code> variables that the body uses. Functions, classes and built-ins are global anyway and are not captured. Names and one star can be mixed in one list (<code>&lt;&lt;@a, $b, c, *&gt;&gt;</code>), and an empty list <code>&lt;&lt;&gt;&gt;</code> is allowed. A function without a list works as before.</p>
+<p>The values are taken once, when the function value is created. A later change of the variable outside is not seen, except through <code>@</code>. A name that does not exist fails at once, when the function value is made.</p>
+<pre><code class="language-ymm">define function main(): {
+   let rate = 2
+   let offset = 1
+   let const f = define lambda function&lt;&lt;*&gt;&gt;(x): { return x * rate + offset }
+   rate = 100
+   println(f(5))
+   try: {
+      let const g = define lambda function&lt;&lt;nope&gt;&gt;(x): { return x }
+      println(g(1))
+   } catch NameError as e do: { println("NameError:", e.message) }
+}
+</code></pre>
+<pre><code class="language-text">warning[W0002 undefined-name]: 'nope' is not defined
+ --&gt; capture_star.ymm:8:45
+  |
+8 |       let const g = define lambda function&lt;&lt;nope&gt;&gt;(x): { return x }
+  |                                             ^^^^ not found in this scope
+  = help: did you mean 'None'?
+  = suggestion: rename it to `None`
+8 ~       let const g = define lambda function&lt;&lt;None&gt;&gt;(x): { return x }
+
+warning: capture_star.ymm (1 warning)
+11
+NameError: Undefined variable 'nope'
+</code></pre>
+<p><code>rate</code> was 2 when <code>f</code> was created, so <code>f(5)</code> is <code>5 * 2 + 1</code>, although <code>rate</code> is 100 by the time of the call. <code>&lt;&lt;nope&gt;&gt;</code> names a variable that does not exist: the linter warns, and the program fails with a <code>NameError</code> on the line that makes the function.</p>
+<p>A captured name is a local variable of the function, and a plain capture is a copy. A number that is captured by copy starts again from the captured value at every call, and a change inside does not reach the enclosing function. A captured list or object is a different matter, because the copy is shallow and belongs to the function value: it lives as long as the function does and every call of the function sees the changes of the earlier calls, while the original list outside stays as it was.</p>
+<pre><code class="language-ymm">define function main(): {
+   let a = 1
+   let b = [1]
+   let c = [1]
+   let const f = define lambda function&lt;&lt;a, $b, c&gt;&gt;(): {
+      a += 10
+      b.append(2)
+      c.append(2)
+      return (a, length(b), length(c))
+   }
+   println(f())
+   println(f())
+   println(a, b, c)
+}
+</code></pre>
+<pre><code class="language-text">(11, 2, 2)
+(11, 3, 3)
+1 [1] [1]
+</code></pre>
+<p><code>a</code> is back at 1 for every call, so each call returns 11. The list <code>b</code> was captured with <code>$</code> and <code>c</code> with a plain copy; both belong to <code>f</code> and grow from call to call (the length is 2, then 3). The outside variables <code>a</code>, <code>b</code> and <code>c</code> are not touched. This is the way to keep a counter inside a function that you return:</p>
+<pre><code class="language-ymm">define function make_counter(): {
+   let state = [0]
+   return define lambda function&lt;&lt;state&gt;&gt;(): {
+      state[0] += 1
+      return state[0]
+   }
+}
+
+define function main(): {
+   let const c1 = make_counter()
+   let const c2 = make_counter()
+   println(c1(), c1(), c1(), c2())
+}
+</code></pre>
+<pre><code class="language-text">1 2 3 1
+</code></pre>
+<p><code>make_counter</code> is called twice and each counter has its own <code>state</code>. To change a variable of the enclosing function, capture it with <code>@</code>:</p>
+<pre><code class="language-ymm">define function main(): {
+   let total = 0
+   let log = []
+   let const note = define lambda function&lt;&lt;@total, @log&gt;&gt;(x: int): {
+      total += x
+      log.append(x)
+   }
+   note(3)
+   note(4)
+   println(total, log)
+}
+</code></pre>
+<pre><code class="language-text">7 [3, 4]
+</code></pre>
+<p>A <code>@</code> capture keeps the variable alive for as long as the function value exists. When the enclosing function returns, its locals are gone, but a variable that a closure holds by reference moves into a cell that the closure owns; the closure carries on reading and writing it. That makes a counter that lives in the function that returns it:</p>
+<pre><code class="language-ymm">define function make_counter(): {
+   let n = 0
+   return define lambda function&lt;&lt;@n&gt;&gt;(): {
+      n += 1
+      return n
+   }
+}
+
+define function main(): {
+   let const a = make_counter()
+   let const b = make_counter()
+   println(a(), a(), a(), b())
+}
+</code></pre>
+<pre><code class="language-text">1 2 3 1
+</code></pre>
+<p>Each call of <code>make_counter</code> makes a new <code>n</code>, so <code>a</code> and <code>b</code> count separately. Two closures that capture the same variable with <code>@</code> share the one cell, so a change that one of them makes is seen by the other:</p>
+<pre><code class="language-ymm">define function make_account(): {
+   let balance = 100
+   let const deposit = define lambda function&lt;&lt;@balance&gt;&gt;(x: int): { balance += x return balance }
+   let const withdraw = define lambda function&lt;&lt;@balance&gt;&gt;(x: int): { balance -= x return balance }
+   return [deposit, withdraw]
+}
+
+define function main(): {
+   let const ops = make_account()
+   println(ops[0](50), ops[1](30), ops[0](1))
+}
+</code></pre>
+<pre><code class="language-text">150 120 121
+</code></pre>
+<p>(Only a reference to a <em>local variable</em> of a function that has ended is kept alive this way. A reference to a list element or an object field is still dead once the list or the object is gone, Chapter 5, section 5.7.)</p>
+<p>A nested function takes a list in the same place, after its name:</p>
+<pre><code class="language-ymm">define function main(): {
+   let const k = 3
+   define function times&lt;&lt;k&gt;&gt;(const x): { return x * k }
+   println(times(4))
+}
+</code></pre>
+<pre><code class="language-text">12
+</code></pre>
+<p>The old patterns of this section (a parameter, a dict or list that is passed with <code>@</code>, an object with <code>__call__</code>) all still work. A capture list is the shorter way when the function is made on the spot, and a class is still the better one when state and behaviour belong together or when the function has to be used in other files. Native builds (Chapter 14) run capture lists as well, in strict-mode files and in plain ones: <code>x</code>, <code>$x</code>, <code>@x</code>, <code>@const x</code>, <code>*</code>, <code>@*</code> and <code>$*</code>, a call on the spot, and nested functions with a list. A <code>@</code> capture of a closure that is returned or handed on lives in a heap cell that the closure holds, as in the VM, so the closure may outlive the function. What a native build cannot do it refuses with the reason, and the VM runs it: Chapter 14 lists the cases.</p>
+<h3 id="8128-read-only-references-const"><a class="header" href="#8128-read-only-references-const">8.12.8 Read-only references: <code>@const</code></a></h3>
+<p>A closure often only looks at a variable that the code around it keeps changing. <code>@const x</code> takes a reference like <code>@x</code> (the closure sees every later change of the outer variable) but forbids writing it inside the closure:</p>
+<pre><code class="language-ymm">define function main(): {
+   let limit = 3
+   let seen = [1, 2]
+   let const check = define lambda function&lt;&lt;@const limit, @const seen&gt;&gt;(x: int): {
+      return x &gt; limit or length(seen) &gt; 2
+   }
+   println(check(1))
+   limit = 0
+   seen.append(3)
+   println(check(1), check(0))
+}
+</code></pre>
+<pre><code class="language-text">false
+true true
+</code></pre>
+<p>The first <code>check(1)</code> is false, because 1 is not above 3 and <code>seen</code> has two elements. After the outer code lowers <code>limit</code> and grows <code>seen</code>, the same closure says <code>true</code>, since it reads the variables themselves and not copies. A write is refused when the program is compiled: an assignment, a compound assignment, <code>++</code> and <code>--</code>, <code>delete</code>, a method that changes its receiver (<code>append</code>, <code>pop</code>, <code>sort</code>, …), passing the name on with <code>@</code>, and making a closure that captures it with <code>@</code>:</p>
+<pre><code class="language-ymm">define function main(): {
+   let total = 0
+   let const add = define lambda function&lt;&lt;@const total&gt;&gt;(x: int): {
+      total += x
+      return total
+   }
+   println(add(1))
+}
+</code></pre>
+<pre><code class="language-text">error[E0008 SyntaxError]: 'total' is captured with `@const`: the closure may read it but not change it (an assignment); capture it with `@total` to write it
+ --&gt; capture_constwrite.ymm:4:13
+  |
+4 |       total += x
+  |             ^^
+
+error: could not compile capture_constwrite.ymm (1 error)
+</code></pre>
+<p>The reverse mistake is caught too. If a closure captures <code>@a</code> and its body never changes <code>a</code>, <code>@const a</code> says what it means, so ymm warns (the check is conservative: anything that might change the variable, such as passing it to another function or calling a method that is not known to be read-only on it, counts as a change). In a <code>#mode=strict</code> file, and when the program is run or compiled with <code>--release</code>, this is an error, and under <code>--release</code> every other warning is an error too, with the note that says so:</p>
+<pre><code class="language-ymm">define function main(): {
+   let a = 1
+   let b = 2
+   let const f = define lambda function&lt;&lt;@a, @b&gt;&gt;(): {
+      b += 1
+      return a + b
+   }
+   a = 10
+   println(f(), b)
+}
+</code></pre>
+<pre><code class="language-text">warning[W0046 unmutated-ref-capture]: 'a' is captured by reference but the closure never changes it
+ --&gt; capture_lint.ymm:4:43
+  |
+4 |    let const f = define lambda function&lt;&lt;@a, @b&gt;&gt;(): {
+  |                                           ^ only read in the body
+  = help: capture it with `@const a`: it still sees later changes of the outer variable, and the compiler refuses a write
+  = suggestion: capture it read-only: `@const a`
+4 ~    let const f = define lambda function&lt;&lt;@const a, @b&gt;&gt;(): {
+
+warning: capture_lint.ymm (1 warning)
+13 3
+</code></pre>
+<p><code>b</code> is changed by the closure, so <code>@b</code> is right; <code>a</code> is only read, so the lint suggests <code>@const a</code> (<code>ymm fix capture_lint.ymm</code> applies it). The lint looks at names written one by one in the list; <code>@*</code> captures every name the body uses and is not checked.</p>
+<h3 id="8129-calling-a-lambda-on-the-spot"><a class="header" href="#8129-calling-a-lambda-on-the-spot">8.12.9 Calling a lambda on the spot</a></h3>
+<p>A lambda that is followed on the same line by an argument list is called right away, and the expression is the result of the call:</p>
+<pre><code class="language-ymm">define function main(): {
+   let const k = 4
+   println(define lambda function&lt;&lt;k&gt;&gt;(x: int): { return x * k }(5))
+   let const sq = define lambda function&lt;&lt;&gt;&gt;(x: int) -&gt; int: { return x * x }(7)
+   println(sq)
+}
+</code></pre>
+<pre><code class="language-text">20
+49
+</code></pre>
+<p>This is handy for a block of code that needs its own local names and produces one value. The <code>(</code> has to follow the closing <code>}</code> on the same line; on the next line it would start a new statement. A named nested function is not called this way: define it, then call it by name on the next line.</p>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
 <p>Exercise 8-42. Write <code>make_adder(n)</code> the way you would in another language, returning a lambda that mentions <code>n</code>. Run it, read the error, and rewrite it with a class that has <code>__call__</code>.</p>
 <p>Exercise 8-43. Write an accumulator with a dict: <code>make_acc()</code> and <code>add_to(@acc, x)</code> that returns the running total.</p>
 <p>Exercise 8-44. Write a <code>Multiplier</code> class with <code>__call__</code> and use it with <code>map_list</code> from Section 8.11.3.</p>
+<p>Exercise 8-45. Rewrite <code>make_adder(n)</code> from Exercise 8-42 with a capture list. Then write <code>make_acc()</code> that returns a function with a captured list as its state, and call two accumulators to check that they do not share it.</p>
+<p>Exercise 8-46. Run the <code>depth(50000)</code> program of Section 8.10.4 with <code>ymm --max-depth 30000</code>, then with <code>--max-depth 60000</code>. Where does the <code>RecursionError</code> come from in the first run? Then put <code>"max_call_depth"</code> in a <code>ymm.json</code> and set <code>YMM_MAX_DEPTH</code> to a different value. Which one wins?</p>
 
                     </main>
 

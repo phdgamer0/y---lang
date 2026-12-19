@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -177,7 +177,7 @@
 <h3 id="8111-lambdas"><a class="header" href="#8111-lambdas">8.11.1 Lambdas</a></h3>
 <p>A <strong>lambda</strong> is a function without a name, written where you need it. It has the same parts as a <code>define function</code> (parameters, optional <code>-&gt;</code>, a body in braces), but it is an expression: it produces a function value that you can store in a variable or pass along.</p>
 <pre><code class="language-ymm">define function main(): {
-   let square = define lambda function(x): {
+   let const square = define lambda function(x): {
       return x * x
    }
    println(square(5))
@@ -190,18 +190,18 @@ function
 <p>The syntax is <code>define lambda function(parameters) -&gt; spec: { body }</code>. After <code>let square =</code>, the variable <code>square</code> holds the function, and <code>square(5)</code> calls it. The body is a full block: it can contain several statements, loops, and <code>return</code>, not just one expression as in some languages.</p>
 <p>Everything from the earlier sections about parameters applies to lambdas: defaults, <code>@</code>, <code>$</code>, <code>const</code>, types, variadics, and the <code>-&gt;</code> return clause.</p>
 <pre><code class="language-ymm">define function main(): {
-   let add = define lambda function(a, b = 10): { return a + b }
+   let const add = define lambda function(a, b = 10): { return a + b }
    println(add(1), add(1, 2), add(b = 1, a = 5))
 
-   let count = define lambda function(*xs): { return length(xs) }
+   let const count = define lambda function(*xs): { return length(xs) }
    println(count(1, 2, 3))
 
-   let bump = define lambda function(@n): { n += 1 }
+   let const bump = define lambda function(@n): { n += 1 }
    let k = 1
    bump(@k)
    println(k)
 
-   let label = define lambda function(x: int()) -&gt; string(): { return "n=" + string(x) }
+   let const label = define lambda function(x: int()) -&gt; string(): { return "n=" + string(x) }
    println(label(4))
    try: { label("a") } catch TypeError as e do: { println(e.message) }
 }
@@ -214,17 +214,17 @@ Type mismatch for 'x': expected int(), got string()
 </code></pre>
 <h3 id="8112-calling-any-expression"><a class="header" href="#8112-calling-any-expression">8.11.2 Calling any expression</a></h3>
 <p>A call is not limited to a variable name. Any expression that produces a function can be followed by an argument list: an element of a list, a value looked up in a dict, the result of another call, or a lambda in parentheses that you call where you write it.</p>
-<pre><code class="language-ymm">define function inc(n): { return n + 1 }
+<pre><code class="language-ymm">define function inc(const n): { return n + 1 }
 
 define function make_doubler(): {
    return define lambda function(x): { return x * 2 }
 }
 
 define function main(): {
-   let ops = [inc, define lambda function(x): { return x * 2 }]
+   let const ops = [inc, define lambda function(x): { return x * 2 }]
    println(ops[1](5))
    println(ops[0](ops[1](5)))
-   let table = {"sq": define lambda function(x): { return x * x }}
+   let const table = {"sq": define lambda function(x): { return x * x }}
    println(table["sq"](9))
    println((define lambda function(x): { return x + 100 })(1))
    println(make_doubler()(21))
@@ -240,13 +240,13 @@ define function main(): {
 <p>Calling a lambda in place is rarely better than writing the expression, but it is the shape you meet when a function hands out a function and you want the result at once.</p>
 <h3 id="8113-passing-functions-to-functions"><a class="header" href="#8113-passing-functions-to-functions">8.11.3 Passing functions to functions</a></h3>
 <p>A function that takes a function as a parameter is called a <strong>higher-order function</strong>. The parameter is a normal one; the function simply calls it.</p>
-<pre><code class="language-ymm">define function map_list(f, items): {
+<pre><code class="language-ymm">define function map_list(const f, items): {
    let out = []
    for it in items do: { out.append(f(it)) }
    return out
 }
 
-define function filter_list(pred, items): {
+define function filter_list(const pred, items): {
    let out = []
    for it in items do: {
       if pred(it): { out.append(it) }
@@ -254,7 +254,7 @@ define function filter_list(pred, items): {
    return out
 }
 
-define function reduce_list(f, items, start): {
+define function reduce_list(const f, items, start): {
    let acc = start
    for it in items do: { acc = f(acc, it) }
    return acc
@@ -272,9 +272,9 @@ define function main(): {
 21
 </code></pre>
 <p>These three are the classic trio: transform every element, keep some, and fold the list into one value. Passing a lambda directly as an argument, as in the first <code>println</code>, is the main reason lambdas exist. A named function works equally well:</p>
-<pre><code class="language-ymm">define function apply(f, x): { return f(x) }
-define function twice(f, x): { return f(f(x)) }
-define function inc(n): { return n + 1 }
+<pre><code class="language-ymm">define function apply(const f, x): { return f(x) }
+define function twice(const f, x): { return f(f(x)) }
+define function inc(const n): { return n + 1 }
 
 define function main(): {
    println(apply(inc, 4))
@@ -283,7 +283,7 @@ define function main(): {
    println(apply(abs_diff_from_ten, 3))
 }
 
-define function abs_diff_from_ten(n): {
+define function abs_diff_from_ten(const n): {
    if n &gt; 10: { return n - 10 }
    return 10 - n
 }
@@ -294,7 +294,7 @@ really?
 7
 </code></pre>
 <p>Another use is to let the caller choose a rule. Here, a function with a default behaviour that the caller can replace:</p>
-<pre><code class="language-ymm">define function apply(x, f = define lambda function(v): { return v }): {
+<pre><code class="language-ymm">define function apply(x, const f = define lambda function(v): { return v }): {
    return f(x)
 }
 
@@ -308,15 +308,15 @@ define function main(): {
 </code></pre>
 <h3 id="8114-storing-functions-in-data"><a class="header" href="#8114-storing-functions-in-data">8.11.4 Storing functions in data</a></h3>
 <p>Functions are values, so lists and dicts may hold them. A dict from names to functions is a <strong>dispatch table</strong>, a tidy replacement for a long <code>if</code>/<code>elif</code> chain:</p>
-<pre><code class="language-ymm">define function add(a, b): { return a + b }
-define function sub(a, b): { return a - b }
-define function mul(a, b): { return a * b }
+<pre><code class="language-ymm">define function add(const a, const b): { return a + b }
+define function sub(const a, const b): { return a - b }
+define function mul(const a, const b): { return a * b }
 
 define function main(): {
    let table = {"+": add, "-": sub, "*": mul}
-   for op in ["+", "-", "*", "/"] do: {
+   for const op in ["+", "-", "*", "/"] do: {
       if op is in table: {
-         let fn = table[op]
+         let const fn = table[op]
          println("6", op, "3 =", fn(6, 3))
       } else: {
          println("unknown operator", op)
@@ -336,7 +336,7 @@ unknown operator /
 }
 
 define function main(): {
-   let d = make_doubler()
+   let const d = make_doubler()
    println(d(21))
 }
 </code></pre>
@@ -348,14 +348,14 @@ define function main(): {
 define function g(): { return 1 }
 
 define function main(): {
-   let a = f
-   let b = f
-   let c = g
+   let const a = f
+   let const b = f
+   let const c = g
    println(a === b, a === f, a === c, a !== c)
-   let p = print
+   let const p = print
    println(p === print, p === max)
    let sq = define lambda function(x): { return x * x }
-   let alias = sq
+   let const alias = sq
    println(sq === alias, sq === define lambda function(x): { return x * x })
 }
 </code></pre>
@@ -366,13 +366,13 @@ true false
 <p><code>a</code> and <code>b</code> are the same function, so they are equal; <code>f</code> and <code>g</code> do the same thing but are two functions. A lambda is a function created each time its expression runs, so two lambdas that look alike are different. Identity is enough to ask “is this the function I stored?”, which is how you find a function in a list of callbacks. It cannot tell you whether two functions compute the same result.</p>
 <h3 id="8116-built-in-functions-are-values-too"><a class="header" href="#8116-built-in-functions-are-values-too">8.11.6 Built-in functions are values too</a></h3>
 <p>Built-in functions such as <code>println</code> can be passed around like your own functions:</p>
-<pre><code class="language-ymm">define function each(f, items): {
+<pre><code class="language-ymm">define function each(const f, items): {
    for it in items do: { f(it) }
 }
 
 define function main(): {
    each(println, ["a", "b", "c"])
-   let p = println
+   let const p = println
    p("through a variable")
 }
 </code></pre>
@@ -391,12 +391,12 @@ through a variable
 #protected:
 }
 
-define function show(p: P): { println(p.x) }
+define function show(const p: P): { println(p.x) }
 
 define function main(): {
    let p = P(4)
-   let bound = p.get
-   let plain = P.get
+   let const bound = p.get
+   let const plain = P.get
    println(typeof(bound), bound, bound())
    println(plain(p))
    show(p)
@@ -413,7 +413,7 @@ Type mismatch for 'p': expected P, got int()
 <p>Exercise 8-38. Write <code>apply_n(f, x, n)</code> that applies <code>f</code> to <code>x</code> <code>n</code> times. Use it with a lambda that doubles.</p>
 <p>Exercise 8-39. Write <code>sort_by(items, key_fn)</code> using any simple sorting algorithm that orders by <code>key_fn(item)</code> rather than by the item itself.</p>
 <p>Exercise 8-40. Build a dispatch table for a tiny calculator that supports <code>+</code>, <code>-</code>, <code>*</code>, <code>/</code> and reports division by zero with a message instead of an error.</p>
-<p>Exercise 8-41. Write a function <code>compose(f, g)</code> that returns a function computing <code>f(g(x))</code>. Why can you not write it with a lambda that mentions <code>f</code> and <code>g</code>? (Read the next section.) Then call <code>apply_n</code>-style code with a function fetched from a list: <code>fs[0](3)</code>.</p>
+<p>Exercise 8-41. Write a function <code>compose(f, g)</code> that returns a function computing <code>f(g(x))</code>. Why does a lambda that only mentions <code>f</code> and <code>g</code> not work? (Read the next section, which also shows how to make it work.) Then call <code>apply_n</code>-style code with a function fetched from a list: <code>fs[0](3)</code>.</p>
 
                     </main>
 

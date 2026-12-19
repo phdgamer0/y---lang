@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -182,7 +182,7 @@
 }
 
 define function main(): {
-   let t = (3, 1, 2, 3)
+   let const t = (3, 1, 2, 3)
    println(t[0], t[-1], t[1:3], t[::-1], length(t))
    let r = min_max([4, 9, 2, 7])
    println(r[0], r[1])
@@ -191,7 +191,7 @@ define function main(): {
    let p, q, w = (1, 2, 3)
    println(p + q + w)
    try: { let _a, _b = (1, 2, 3) } catch ValueError as e do: { println(e.message) }
-   let nested = ((1, 2), (3, 4))
+   let const nested = ((1, 2), (3, 4))
    println(nested[1][0])
 }
 </code></pre>
@@ -229,7 +229,7 @@ Tuple index out of range
 <p><code>delete t[0]</code> is refused as well, since it would remove an element: the message says that an element of a tuple cannot be deleted because it cannot change.</p>
 <p>A <code>$</code> copy (Chapter 5) of a tuple is a new tuple. It is still a tuple, so its own elements cannot be reassigned, but the lists inside it are fully mutable again, and changing them leaves the original alone:</p>
 <pre><code class="language-ymm">define function main(): {
-   let t = (1, [2])
+   let const t = (1, [2])
    let s = $t
    s[1].append(3)
    println(s, t)
@@ -243,7 +243,7 @@ Tuple object does not support item assignment
 <p><code>+</code> joins two tuples into a new, third tuple. Neither operand changes, and both sides must be tuples: <code>(1, 2) + [3]</code> is a <code>TypeError</code>. <code>+=</code> is allowed too, because it does not change the old tuple: it builds the longer one and makes the variable refer to it. There is no <code>*</code> for tuples.</p>
 <pre><code class="language-ymm">define function main(): {
    let a = (1, 2)
-   let b = a + (3, 4)
+   let const b = a + (3, 4)
    println(a, b, (1,) + (2,), () + (9,))
    a += (5,)
    println(a, b)
@@ -261,7 +261,7 @@ Unsupported operand types for *: tuple() and int()
    let t = (1, 2, 3)
    let l = list(t)
    l.append(4)
-   let bigger = tuple(l)
+   let const bigger = tuple(l)
    println(t, bigger)
 }
 </code></pre>
@@ -290,7 +290,7 @@ Unsupported operand types for *: tuple() and int()
    println(t.count(3), t.index(2), t.index(9))
    println(t.sum(), t.min(), t.max(), t.average())
    println(t.join("+"))
-   let s = t.sample(2)
+   let const s = t.sample(2)
    println(length(s), typeof(s))
 }
 </code></pre>
@@ -314,8 +314,8 @@ Unsupported operand types for *: tuple() and int()
 <pre><code class="language-text">3 3 (3, 1) (3,) ((3, 1, 2), (1, 2, 3))
 ((3, "a"), (1, "b")) ((0, 3), (1, 1), (2, 2), (3, 3))
 (1, 2, 3, 3) (3, 2, 1, 3) 9
-2.5 3 (1, 3) (3, 4, 6, 9) [3, 1, 2, 3] {2, 1, 3}
-{0 : [2], 1 : [3, 1, 3]}
+2.5 3 (1, 3) (3, 4, 6, 9) [3, 1, 2, 3] {3, 1, 2}
+{1 : [3, 1, 3], 0 : [2]}
 tuple tuple
 </code></pre>
 <p>The comparison operators order tuples by their first element only. <code>(1, 2) &lt; (1, 3)</code> is false, and so is <code>(1, 2) &gt; (1, 3)</code>: the first elements are equal, so neither tuple is the smaller, while <code>&lt;=</code> and <code>&gt;=</code> are both true. An empty tuple is smaller than any tuple with elements. Use <code>===</code> to ask whether two tuples hold the same values.</p>
@@ -332,9 +332,9 @@ tuple tuple
 <h3 id="635-where-tuples-shine"><a class="header" href="#635-where-tuples-shine">6.3.5 Where tuples shine</a></h3>
 <p>Tuples are hashable by value, so they can be dictionary keys and set members, which lists cannot do reliably. A grid coordinate is the classic key.</p>
 <pre><code class="language-ymm">define function main(): {
-   let grid = {(0, 0): "start", (2, 1): "wall"}
+   let const grid = {(0, 0): "start", (2, 1): "wall"}
    println(grid[(2, 1)])
-   let seen = {(1, 2), (1, 2), (2, 1)}
+   let const seen = {(1, 2), (1, 2), (2, 1)}
    println(length(seen))
    println((1, 2) === (1, 2), (1, 2) === (2, 1))
    println((1, 2) == (9, 9))
@@ -349,8 +349,8 @@ true
 <h3 id="common-mistakes"><a class="header" href="#common-mistakes">Common mistakes</a></h3>
 <p><strong>Forgetting the trailing comma.</strong></p>
 <pre><code class="language-ymm">define function main(): {
-   let a = (5)
-   let b = (5,)
+   let const a = (5)
+   let const b = (5,)
    println(typeof(a), typeof(b))
    println(length(b))
 }

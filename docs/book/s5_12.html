@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -202,13 +202,13 @@ define function touch_ref(@l): { return l[0] }
 define function main(): {
    let big = [i for i in range(0, 200000)]
 
-   let t0 = Time.Clock()
+   let const t0 = Time.Clock()
    for let i = 0 if i &lt; 200 then i++ do: { touch(big) }
-   let t1 = Time.Clock()
+   let const t1 = Time.Clock()
    for let i = 0 if i &lt; 200 then i++ do: { touch_ref(@big) }
-   let t2 = Time.Clock()
+   let const t2 = Time.Clock()
    for let i = 0 if i &lt; 200 then i++ do: { touch_deep(big) }
-   let t3 = Time.Clock()
+   let const t3 = Time.Clock()
 
    println("shallow ms", t1 - t0)
    println("ref ms    ", t2 - t1)

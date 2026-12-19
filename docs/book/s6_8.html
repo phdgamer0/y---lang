@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -178,10 +178,10 @@
 <h3 id="681-reading-and-slicing"><a class="header" href="#681-reading-and-slicing">6.8.1 Reading and slicing</a></h3>
 <p>Strings index and slice exactly like lists. <code>s[i]</code> is a one-character string, negative indexes count from the end, and slices copy.</p>
 <pre><code class="language-ymm">define function main(): {
-   let s = "banana"
+   let const s = "banana"
    println(s[0], s[-1], s[1:4], s[:3], s[3:], s[::2], s[::-1])
    try: { println(s[10]) } catch IndexError as e do: { println(e.message) }
-   for c in "abc" do: { println(c) }
+   for const c in "abc" do: { println(c) }
 }
 </code></pre>
 <pre><code class="language-text">b a ana ban ana bnn ananab
@@ -373,7 +373,7 @@ hi a&gt;&gt; &lt;&lt;a
 </code></pre>
 <p><code>count(sub, start, end)</code> counts non-overlapping occurrences. <code>index(sub)</code> returns the position of the first occurrence and throws a <code>ValueError</code> when there is none (unlike the list <code>index</code>, which returns <code>-1</code>). <code>endswith(suffix)</code> tests the end.</p>
 <pre><code class="language-ymm">define function main(): {
-   let s = "banana"
+   let const s = "banana"
    println(s.count("a"), s.count("an"), s.count("a", 2), s.count("a", 0, 3), "aaa".count("aa"))
    println(s.index("n"), s.index("a"))
    try: { println(s.index("zz")) } catch ValueError as e do: { println(e.message) }
@@ -474,7 +474,7 @@ Hello, World
 </code></pre>
 <p><code>before</code>, <code>after</code> and <code>between</code> return text, or <code>None</code> when the marker is absent; <code>partition</code> returns a tuple <code>(before, separator, after)</code> and, for a missing separator, <code>(s, "", "")</code>. <code>levenshtein</code> is the edit distance, the number of single-character insertions, deletions and replacements that turn one string into the other. The character tests are false for the empty string. Indexes and lengths count bytes, as in section 6.8.1.</p>
 <pre><code class="language-ymm">define function main(): {
-   let s = "hello world"
+   let const s = "hello world"
    println(($s).pad_left(13, "."), ($s).pad_right(13, "."), "42".zfill(5), "-42".zfill(5), "ab".repeat(3))
    println(($s).title(), ($s).swapcase(), "  hi  ".trim(), "xxhixx".trim("x"), "  hi".trim_left(), "hi  ".trim_right())
    println(($s).remove_prefix("hello "), ($s).remove_suffix(" world"), ($s).replace("o", "0"), ($s).replace_first("o", "0"), ($s).replace_last("o", "0"))

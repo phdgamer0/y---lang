@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -190,7 +190,7 @@
 </div>
 <p>Negative <code>start</code> and <code>stop</code> count from the end. An index that is out of range does not throw; it is clamped to the ends. A <code>step</code> of zero throws a <code>ValueError</code>.</p>
 <pre><code class="language-ymm">define function main(): {
-   let l = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+   let const l = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
    println(l[2:5], l[:3], l[7:], l[:])
    println(l[::3], l[1::2], l[::-1], l[8:2:-2])
    println(l[-3:], l[:-3], l[-5:-2])
@@ -209,7 +209,7 @@ Slice step cannot be zero
 <pre><code class="language-ymm">define function main(): {
    println((1, 2, 3, 4)[1:3], "hello"[1:-1], &lt;1, 2, 3&gt;[0:2])
    println("stressed"[::-1])
-   let r = 0...10
+   let const r = 0...10
    println(r[2:5], r[::5], r[-3:], typeof(r[2:5]))
    try: { println({1, 2}[0:1]) } catch TypeError as e do: { println(e.message) }
    println([10, 20, 30, 40][1...2], "hello"[1..3], [10, 20, 30, 40][range(0, 4, 2)])
@@ -221,7 +221,7 @@ desserts
 Sets are unordered collections and do not support indexing or slicing.
 [20, 30] el [10, 30]
 </code></pre>
-<p>The last line uses a range as the index. A range selects the same positions a slice would, so <code>l[1...2]</code> is <code>l[1:3]</code> and <code>l[range(0, 4, 2)]</code> is <code>l[0:4:2]</code>, and the result is a new list of the selected elements.</p>
+<p>The last line uses a range as the index. A range selects the same positions a slice would, so <code>l[1...2]</code> is <code>l[1:3]</code> and <code>l[range(0, 4, 2)]</code> is <code>l[0:4:2]</code>, and the result is a new list of the selected elements. The bounds are slice bounds at both ends: a negative bound counts from the back, so <code>l[0..-1]</code> is <code>l[0:-1]</code> and <code>l[1...-1]</code> reaches the last element. A range that runs backwards (<code>l[3..1]</code>) selects nothing. The same holds when the range is the target of an assignment: <code>l[0..-1] = [9]</code> replaces everything but the last element.</p>
 <h3 id="692-a-slice-is-a-shallow-copy"><a class="header" href="#692-a-slice-is-a-shallow-copy">6.9.2 A slice is a shallow copy</a></h3>
 <p>The slice is a new list, so appending to it does not change the original. But it is a <em>shallow</em> copy: elements that are lists are the same lists in both. <code>l[:]</code> is the idiom for “a new list with the same elements”.</p>
 <pre><code class="language-ymm">define function main(): {

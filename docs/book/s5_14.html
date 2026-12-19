@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -184,18 +184,18 @@
 </ol>
 <pre><code class="language-ymm">define function report(@const stock): {
    let names = ["apple", "pear", "plum"]
-   for n in names do: {
+   for const n in names do: {
       println(n, stock[n])
    }
 }
 
-define function restock(@stock, name, amount): {
+define function restock(@stock, const name, const amount): {
    stock[name] = stock[name] + amount
 }
 
-define function count_low(@const stock, limit, @total): {
+define function count_low(@const stock, const limit, @total): {
    let names = ["apple", "pear", "plum"]
-   for n in names do: {
+   for const n in names do: {
       if stock[n] &lt; limit: { total += 1 }
    }
 }

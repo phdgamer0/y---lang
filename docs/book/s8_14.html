@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-938631d0.js";
+            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-cf3f39a0.js"></script>
+        <script src="toc-04f2e6ff.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -176,12 +176,12 @@
                         <h2 id="814-common-mistakes"><a class="header" href="#814-common-mistakes">8.14 Common mistakes</a></h2>
 <h3 id="8141-forgetting-return"><a class="header" href="#8141-forgetting-return">8.14.1 Forgetting <code>return</code></a></h3>
 <p>A function body that only computes an expression does nothing with it:</p>
-<pre><code class="language-ymm">define function double(n): {
+<pre><code class="language-ymm">define function double(const n): {
    n * 2
 }
 
 define function main(): {
-   let r = double(4)
+   let const r = double(4)
    println(r)
 }
 </code></pre>
@@ -215,7 +215,7 @@ Program crashed: error code -3030000, process exit status 1
 <pre><code class="language-ymm">define function tick(): { return "tick" }
 
 define function main(): {
-   let t = tick
+   let const t = tick
    println(typeof(t))
    println(t + "!")
 }
@@ -242,7 +242,7 @@ define function main(): {
 <h3 id="8144-using--in-only-one-place"><a class="header" href="#8144-using--in-only-one-place">8.14.4 Using <code>@</code> in only one place</a></h3>
 <p>A <code>@</code> in the definition without a <code>@</code> at the call still binds a reference (Section 8.4.3), so <code>inc(n)</code> with <code>define function inc(@x)</code> changes <code>n</code>. The reverse, a plain parameter called with <code>@</code>, also gives the function a reference. Neither is wrong, but a reader of <code>inc(n)</code> cannot tell that <code>n</code> may change. Write the <code>@</code> in both places.</p>
 <h3 id="8145-a-typo-in-a-function-name"><a class="header" href="#8145-a-typo-in-a-function-name">8.14.5 A typo in a function name</a></h3>
-<pre><code class="language-ymm">define function total(xs): { return length(xs) }
+<pre><code class="language-ymm">define function total(const xs): { return length(xs) }
 
 define function main(): {
    println(totl([1, 2]))
@@ -271,7 +271,7 @@ Program crashed: error code -3010000, process exit status 1
 <p>The linter prints a warning when the file is compiled, with a “did you mean” suggestion, and the program still starts. The call fails with a <code>NameError</code> as soon as it runs. Read the warnings; they are the cheapest way to catch typos (Chapter 12).</p>
 <h3 id="8146-calling-something-that-is-not-a-function"><a class="header" href="#8146-calling-something-that-is-not-a-function">8.14.6 Calling something that is not a function</a></h3>
 <pre><code class="language-ymm">define function main(): {
-   let x = 1
+   let const x = 1
    x(2)
 }
 </code></pre>
