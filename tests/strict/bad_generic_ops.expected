@@ -67,5 +67,19 @@ error[S0032 bad-subscript]: cannot loop over a value of type T
 11 | define function loop_over[T](const a: T) -> None: { for const x in a do: { println(x) } }
    |                                                                    ^ T
 
-error: could not compile bad_generic_ops.Y (10 errors)
+error[S0043 generic-operation]: a condition on a value of type T: a type parameter can only be stored, returned, passed on, printed and compared with `===`
+  --> bad_generic_ops.Y:12:53
+   |
+12 | define function truthy[T](const a: T) -> bool: { if a: { return true } return false }
+   |                                                     ^ T
+   = help: version 1 of generics has no constraints: take a function argument that does the work, or write the function for the concrete types
+
+error[S0043 generic-operation]: '==' on a value of type T: a type parameter can only be stored, returned, passed on, printed and compared with `===`
+  --> bad_generic_ops.Y:13:73
+   |
+13 | define function loose_eq[T](const a: T, const b: T) -> bool: { return a == b }
+   |                                                                         ^^ T
+   = help: version 1 of generics has no constraints: take a function argument that does the work, or write the function for the concrete types
+
+error: could not compile bad_generic_ops.Y (12 errors)
 rc=1

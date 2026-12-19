@@ -43,3 +43,4 @@ book/ch09/ex128.ymm
 book/ch10/bound1.ymm
 example programs/base_conversion.ymm
 example programs/errors_try_catch_finally.ymm
+example programs/stack_and_queue.ymm

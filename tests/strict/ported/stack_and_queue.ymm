@@ -1,31 +1,31 @@
 #mode=strict
 ~ Strict port of example programs/stack_and_queue.ymm: same output.
-~ No generics: the original Stack holds ints in main and strings in balanced(), so the items are `int | str`.
+~ Generics: the original Stack holds ints in main and strings in balanced(), so Stack[T] and Queue[T] (docs/generics.md).
 
-define class Stack: {
+define class Stack[T]: {
    #public:
-      let self.items: list[int | str] = []
+      let self.items: list[T] = []
       define function __construct__() -> object: { }
-      define function push(x: int | str) -> Stack: { self.items.append(x) return self }
-      define function pop() -> int | str: {
+      define function push(x: T) -> Stack[T]: { self.items.append(x) return self }
+      define function pop() -> T: {
          if self.is_empty(): { throw EmptyContainerError, "pop from empty stack" }
          return self.items.pop()
       }
-      define function peek() -> int | str: { return self.items.last() }
+      define function peek() -> T: { return self.items.last() }
       define function is_empty() -> bool: { return length(self.items) === 0 }
       define function size() -> int: { return length(self.items) }
-      define function __traverse__() -> list[int | str]: { return self.items }
+      define function __traverse__() -> list[T]: { return self.items }
       define function __display__() -> str: { return "Stack" + string(self.items) }
    #protected:
    #private:
 }
 
-define class Queue: {
+define class Queue[T]: {
    #public:
-      let self.items: list[str] = []
+      let self.items: list[T] = []
       define function __construct__() -> object: { }
-      define function enqueue(x: str) -> Queue: { self.items.append(x) return self }
-      define function dequeue() -> str: {
+      define function enqueue(x: T) -> Queue[T]: { self.items.append(x) return self }
+      define function dequeue() -> T: {
          if length(self.items) === 0: { throw EmptyContainerError, "dequeue from empty queue" }
          return self.items.pop(0)
       }
@@ -37,7 +37,7 @@ define class Queue: {
 
 define function balanced(text: str) -> bool: {
    let const pairs: dict[str, str] = {")": "(", "]": "[", "}": "{"}
-   let stack := Stack()
+   let stack := Stack[str]()
    for ch in text do: {
       if ch is in "([{": { stack.push(ch) }
       elif ch is in ")]}": {
@@ -49,7 +49,7 @@ define function balanced(text: str) -> bool: {
 
 define function bfs(graph: dict[str, list[str]], start: str) -> list[str]: {
    let seen := [start]
-   let queue := Queue().enqueue(start)
+   let queue := Queue[str]().enqueue(start)
    while not queue.is_empty() do: {
       let const node := queue.dequeue()
       for next in graph[node] do: {
@@ -60,19 +60,19 @@ define function bfs(graph: dict[str, list[str]], start: str) -> list[str]: {
 }
 
 define function main() -> None: {
-   let s := Stack().push(1).push(2).push(3)
+   let s := Stack[int]().push(1).push(2).push(3)
    println(s, s.size(), s.peek())
    println("popped", s.pop())
    println(s)
    for const x in s do: { print(x, " ") }
    println()
 
-   let q := Queue().enqueue("a").enqueue("b").enqueue("c")
+   let q := Queue[str]().enqueue("a").enqueue("b").enqueue("c")
    println(q)
    println("dequeued", q.dequeue())
    println(q)
 
-   try: { Stack().pop() } catch EmptyContainerError as e do: { println("error:", e.message) }
+   try: { Stack[int]().pop() } catch EmptyContainerError as e do: { println("error:", e.message) }
 
    for t in ["(a[b]{c})", "(]", "((", ""] do: { println(f"{t:<10} balanced: {balanced(t)}") }
 

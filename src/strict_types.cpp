@@ -1176,6 +1176,8 @@ void StrictTc::checkCondition(Expr *c) {
 	if (!c)
 		return;
 	TypeP t = expr(c); // every static type has a truthiness (as in the VM)
+	if (refuseVar(t, "a condition", c)) // generics 1: T is any type, its truth is not a property of the generic
+		return;
 	if (t && t->k == TK::Class && findMethods(t->name, "__to_bool__"))
 		killPaths(); // the truth of an object runs its __to_bool__
 }

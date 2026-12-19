@@ -1,0 +1,35 @@
+#mode=strict
+define function first[T](const xs: list[T]) -> T: { return xs[0] }
+define function twice[T](const x: T) -> list[T]: { return [x, x] }
+define function head_twice[T](const xs: list[T]) -> list[T]: { return twice(first(xs)) }
+define function fold[T, A](const xs: list[T], const start: A, const f: function[(A, T) -> A]) -> A: {
+   let acc: A = start
+   for const x in xs do: { acc = f(acc, x) }
+   return acc
+}
+define function wrap_all[T](const xs: list[T]) -> list[Box[T]]: {
+   let out: list[Box[T]] = []
+   for const x in xs do: { out.append(Box[T](x)) }
+   return out
+}
+define class Box[T]: {
+   #public:
+      define function __construct__(const v: T) -> object: { let self.v: T = v }
+      define function get() -> T: { return self.v }
+      define function again() -> list[T]: { return twice(self.v) }
+      define function first_of(const xs: list[T]) -> T: { return first(xs) }
+   #protected:
+   #private:
+}
+define function add(const a: int, const b: int) -> int: { return a + b }
+define function longer(const a: int, const s: str) -> int: { return a + length(s) }
+define function show_get[T](const b: Box[T]) -> T: { return b.get() }
+define function main() -> None: {
+   println(head_twice([4, 5]), head_twice([1.5]))
+   println(fold([1, 2, 3], 0, add), fold(["ab", "c"], 0, longer))
+   let boxes := wrap_all([10, 20])
+   println(boxes[1].get(), length(boxes))
+   let b := Box[int](7)
+   println(b.again(), Box[int](3).first_of([8, 9]), show_get(b))
+   println(show_get(Box[float](1.5)))
+}
