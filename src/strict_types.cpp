@@ -1179,6 +1179,16 @@ void StrictTc::checkLet(LetStmt *l) {
 		t = asTest ? narrowedBy(vt, *asTest, true) : vt; // `if v is int as n:` n has the narrowed type (a union stays a union)
 		if (asTest && !asTest->neg && !asTest->cls.empty() && vt->k == TK::Class && vt->name == "object" && !findClass("object"))
 			t = tClass(asTest->cls); // `if o is Shape as s:` on an `object()`: the only way to its members
+		else if (asTest && !asTest->neg && !asTest->cls.empty() && findClass(asTest->cls)) { // `if s is Circle as c:` with s a Shape (or Shape | None): c is a Circle
+			auto down = [&](TypeP a) { return a->k == TK::Class && a->name != asTest->cls && findClass(a->name) && descends(asTest->cls, a->name); };
+			if (down(t))
+				t = tClass(asTest->cls);
+			else if (t->k == TK::Union) {
+				bool any = false;
+				for (TypeP a : t->args) if (down(a)) any = true;
+				if (any) t = tClass(asTest->cls);
+			}
+		}
 	} else if (vt) {
 		t = vt;
 		if (t->k == TK::None) {

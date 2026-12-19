@@ -1,0 +1,42 @@
+warning[W0044 never-changed]: 's' is never changed
+  --> narrow_subclass_as.Y:18:22
+   |
+18 | define function area(s: Shape) -> int: {
+   |                      ^ only read
+   = help: write `const s` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const s`
+18 ~ define function area(const s: Shape) -> int: {
+
+warning[W0044 never-changed]: 'c' is never changed
+  --> narrow_subclass_as.Y:19:22
+   |
+19 |    if s is Circle as c: { return c.r * c.r * 3 }
+   |                      ^ only read
+   = help: bind it with `as const c`
+   = suggestion: make it const: `const c`
+19 ~    if s is Circle as const c: { return c.r * c.r * 3 }
+
+warning[W0044 never-changed]: 'c' is never changed
+  --> narrow_subclass_as.Y:24:22
+   |
+24 |    if a is Circle as c: { println(c.r) }
+   |                      ^ only read
+   = help: bind it with `as const c`
+   = suggestion: make it const: `const c`
+24 ~    if a is Circle as const c: { println(c.r) }
+
+warning[W0044 never-changed]: 'c2' is never changed
+  --> narrow_subclass_as.Y:26:22
+   |
+26 |    if b is Circle as c2: { println(c2.r) } else: { println("not a circle") }
+   |                      ^^ only read
+   = help: bind it with `as const c2`
+   = suggestion: make it const: `const c2`
+26 ~    if b is Circle as const c2: { println(c2.r) } else: { println("not a circle") }
+
+warning: narrow_subclass_as.Y (4 warnings)
+3
+not a circle
+12 0
+Program finished successfully in X seconds with code 0
+rc=0

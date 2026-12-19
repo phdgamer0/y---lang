@@ -1,0 +1,28 @@
+#mode=strict
+~ `if s is Circle as c:` types c as Circle when s is a Shape or a Shape | None (the checker and the native downcast)
+define class Shape: {
+   #public:
+      define function __construct__() -> object: { let self.k : int = 0 }
+   #private:
+   #protected:
+}
+define class Circle: inherits Shape: {
+   #public:
+      define function __construct__(r: int) -> object: {
+         super().__construct__()
+         let self.r : int = r
+      }
+   #private:
+   #protected:
+}
+define function area(s: Shape) -> int: {
+   if s is Circle as c: { return c.r * c.r * 3 }
+   return 0
+}
+define function main() -> None: {
+   let const a : Shape | None = Circle(3)
+   if a is Circle as c: { println(c.r) }
+   let const b : Shape | None = Shape()
+   if b is Circle as c2: { println(c2.r) } else: { println("not a circle") }
+   println(area(Circle(2)), area(Shape()))
+}

@@ -4444,6 +4444,15 @@ public:
 		} else if (L.k == K::P) {
 			if (nk == K::U || (!raw && kindOf(st) != K::P)) unsup("`as` binding of this optional", l->line, l->col);
 			get = "(*" + L.c + ")";
+			if (nk == K::O && nt->k == TK::Class && gUserClasses.count(nt->name) && cppT(nt) != cppT(st->k == TK::Union ? optInner(st) : st)) { // `s is Circle as c` with s a `Shape | None`: the subclass handle
+				if (isRef) unsup("`as @n` to a subclass", l->line, l->col);
+				get = "ys::downcast<C_" + nt->name + ">(" + get + ")";
+				lval = false;
+			}
+		} else if (L.k == K::O && nk == K::O && st->k == TK::Class && nt->k == TK::Class && st->name != nt->name && gUserClasses.count(nt->name) && st->name != "object") { // `s is Circle as c` with s a Shape: the subclass handle
+			if (isRef) unsup("`as @n` to a subclass", l->line, l->col);
+			get = "ys::downcast<C_" + nt->name + ">(" + L.c + ")";
+			lval = false;
 		} else if (L.k == K::NM) {
 			if (nk != K::F || isRef) unsup("`as` binding of an `int | float`", l->line, l->col);
 			get = "ys::num_f(" + L.c + ")";
