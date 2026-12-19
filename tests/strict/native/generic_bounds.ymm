@@ -1,0 +1,81 @@
+#mode=strict
+define class Shape: {
+   #public:
+      define function __construct__(const n: str) -> object: { let self.name: str = n }
+      define function area() -> float: { return 0.0 }
+      define function describe() -> str: { return self.name + ":" + string(self.area()) }
+   #protected:
+   #private:
+}
+define class Square: inherits Shape: {
+   #public:
+      define function __construct__(const s: float) -> object: {
+         super().__construct__("square")
+         let self.side: float = s
+      }
+      define function area() -> float: { return self.side * self.side }
+   #protected:
+   #private:
+}
+define class Circle: inherits Shape: {
+   #public:
+      define function __construct__(const r: float) -> object: {
+         super().__construct__("circle")
+         let self.r: float = r
+      }
+      define function area() -> float: { return 3.0 * self.r * self.r }
+   #protected:
+   #private:
+}
+define function total[T: int | float](const xs: list[T], const start: T) -> T: {
+   let t: T = start
+   for const x in xs do: { t = t + x }
+   return t
+}
+define function biggest[T: int | float](const a: T, const b: T) -> T: {
+   if a > b: { return a }
+   return b
+}
+define function twice[T: int | float](const a: T) -> T: { return a * a + a - a }
+define function flip[T: int | float](const a: T) -> T: { return -a }
+define function show_all[S: Shape](const xs: list[S]) -> list[str]: {
+   let out: list[str] = []
+   for const s in xs do: { out.append(s.describe()) }
+   return out
+}
+define function area_sum[S: Shape](const xs: list[S]) -> float: {
+   let t: float = 0.0
+   for const s in xs do: { t += s.area() }
+   return t
+}
+define function name_of[S: Shape](const s: S) -> str: { return s.name }
+define class Acc[T: int | float]: {
+   #public:
+      define function __construct__(const start: T) -> object: { let self.value: T = start }
+      define function add(const x: T) -> Acc[T]: { self.value = self.value + x return self }
+      define function get() -> T: { return self.value }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   println(total([1, 2, 3], 0))
+   println(total([1.5, 2.5], 0.0))
+   println(total([], 0))
+   println(biggest(3, 9))
+   println(biggest(2.5, 1.5))
+   println(twice(7))
+   println(twice(0.5))
+   println(flip(4))
+   println(flip(2.5))
+   println(show_all([Square(2.0), Square(3.0)]))
+   println(show_all([Circle(1.0)]))
+   println(area_sum([Square(2.0), Square(1.0)]))
+   println(name_of(Circle(2.0)))
+   println(name_of(Shape("plain")))
+   let a := Acc[int](5)
+   a.add(3).add(4)
+   println(a.get())
+   let b := Acc[float](0.5)
+   b.add(1.25)
+   println(b.get())
+}

@@ -1939,10 +1939,12 @@ Stmt *Parser::parseStmt() {
 			string className = tokens[pos - 1].value;
 			string genericName = className;
 			vector<string> typeParams;
+			vector<std::shared_ptr<TypeSpec>> typeBounds;
 			if (match(TokenType::LBRACKET)) { // define class Stack[T]
 				do {
 					consume(TokenType::IDENTIFIER, "Expected a type parameter name");
 					typeParams.push_back(tokens[pos - 1].value);
+					typeBounds.push_back(match(TokenType::COLON) ? parseTypeSpec(false) : nullptr); // `[T: int | float]`, `[T: Shape]`
 				} while (match(TokenType::COMMA));
 				consume(TokenType::RBRACKET, "Expected ']' after the type parameters");
 			}
@@ -2024,6 +2026,7 @@ Stmt *Parser::parseStmt() {
 			tvars = savedTvars;
 			auto *cls = new ClassStmt(className, parents, publicBody, privateBody, protectedBody);
 			cls->typeParams = typeParams;
+			cls->typeBounds = typeBounds;
 			bool anyArgs = false;
 			for (auto &pa : parentArgs) anyArgs |= !pa.empty();
 			if (anyArgs) cls->parentArgs = parentArgs;
@@ -2043,10 +2046,12 @@ Stmt *Parser::parseStmt() {
 			int fnameLine = tokens[pos - 1].line, fnameCol = tokens[pos - 1].col;
 			string genericName = fname;
 			vector<string> typeParams;
+			vector<std::shared_ptr<TypeSpec>> typeBounds;
 			if (match(TokenType::LBRACKET)) { // define function first[T](...)
 				do {
 					consume(TokenType::IDENTIFIER, "Expected a type parameter name");
 					typeParams.push_back(tokens[pos - 1].value);
+					typeBounds.push_back(match(TokenType::COLON) ? parseTypeSpec(false) : nullptr); // `[T: int | float]`, `[T: Shape]`
 				} while (match(TokenType::COMMA));
 				consume(TokenType::RBRACKET, "Expected ']' after the type parameters");
 			}
@@ -2202,6 +2207,7 @@ Stmt *Parser::parseStmt() {
 			tvars = savedTvars;
 			auto *fn = new FuncStmt(fname, params, retArgs, body, retType, retConst, isCached, retRef);
 			fn->typeParams = typeParams;
+			fn->typeBounds = typeBounds;
 			if (!typeParams.empty()) fn->gsrc = captureGeneric(declFrom);
 			if (isInstance) fn->genericOrigin = genericName;
 			fn->captures = fcaptures;

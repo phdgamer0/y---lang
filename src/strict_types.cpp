@@ -96,8 +96,12 @@ TypeP StrictTc::resolveSpec(const TypeSpec *s, ValueType base, bool havePlain, i
 		}
 		return tInvalid(); // NoType and bare collections are S0006 / S0007
 	}
-	if (!s->tvar.empty())
-		return tVar(s->tvar);
+	if (!s->tvar.empty()) {
+		if (!s->tbound) return tVar(s->tvar);
+		TypeP b = resolveSpec(s->tbound.get(), ValueType::NOTYPE, false, line, col, "the constraint of " + s->tvar);
+		if (b->k == TK::Invalid) return tVar(s->tvar);
+		return tVarBound(s->tvar, b->k == TK::Union ? b->args : std::vector<TypeP>{b});
+	}
 	if (s->isJson)
 		return tJson();
 	if (!s->alts.empty()) {
@@ -200,6 +204,7 @@ TypeP StrictTc::resolveSpec(const TypeSpec *s, ValueType base, bool havePlain, i
 			}
 			std::vector<TypeP> args;
 			for (auto &ta : s->typeArgs) args.push_back(resolveSpec(ta.get(), ValueType::NOTYPE, false, line, col, what));
+			if (!checkBounds(*g, args, line, col)) return tInvalid();
 			const GenInst *gi = gen::request(g->name, args);
 			if (!gi) return tInvalid();
 			if (mono) { const_cast<TypeSpec *>(s)->className = gi->name; const_cast<TypeSpec *>(s)->typeArgs.clear(); }
@@ -1175,7 +1180,7 @@ void StrictTc::block(std::vector<Stmt *> &body, bool newScope) {
 void StrictTc::checkCondition(Expr *c) {
 	if (!c)
 		return;
-	TypeP t = expr(c); // every static type has a truthiness (as in the VM)
+	TypeP t = unbound(expr(c)); // every static type has a truthiness (as in the VM)
 	if (refuseVar(t, "a condition", c)) // generics 1: T is any type, its truth is not a property of the generic
 		return;
 	if (t && t->k == TK::Class && findMethods(t->name, "__to_bool__"))

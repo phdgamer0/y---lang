@@ -6,6 +6,7 @@
 #define YLANG_STRICT_GENERIC_HPP
 #include "ylang/strict_sigs.hpp"
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -14,6 +15,7 @@ struct GenericDecl {
 	bool isClass = false;
 	std::string name;
 	std::vector<std::string> tparams;
+	std::vector<std::shared_ptr<TypeSpec>> bounds; // per type parameter: its constraint or null (generics 2)
 };
 struct GenInst {
 	std::string name;	  // `Stack_int`

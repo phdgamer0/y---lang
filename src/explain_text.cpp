@@ -492,6 +492,17 @@ ymm says: 'x' has the type parameter T: it cannot be narrowed
 How to fix:
 Write one function per type (overloads), or test the value at the call site where its type is known.
 )TXT"},
+		{"generic-bound", R"TXT(A type parameter can carry a constraint: `[T: int | float]` allows only those types, `[T: Shape]` allows Shape and its subclasses. A call or a type argument that gives T another type breaks it.
+
+Example:
+    define function total[T: int | float](const xs: list[T], const start: T) -> T: { let t: T = start for x in xs: { t = t + x } return t }
+    println(total(["a"], "b"))
+
+ymm says: the type argument str for T of 'total' is not one of int | float
+
+How to fix:
+Pass a type the constraint allows, or widen the constraint in the declaration. Inside the generic, an operation is allowed when it is valid for every allowed type; an unconstrained T still only stores, returns, passes on, prints and compares with `===`.
+)TXT"},
 		{"generic-unsupported", R"TXT(Generics version 1 has: generic functions, generic classes, explicit type arguments, inference from the call. It does not have: methods with type parameters of their own, a generic function that shares its name with another function, generics imported from a module, constraints.
 
 Example:

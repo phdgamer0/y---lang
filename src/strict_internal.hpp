@@ -223,6 +223,8 @@ struct StrictTc {
 	TypeP call(CallExpr *c, TypeP expected);
 	TypeP genericCall(CallExpr *c, const GenericDecl &g, TypeP expected);
 	TypeP genericValue(VarExpr *v, const GenericDecl &g);
+	TypeP unbound(TypeP t) { TypeP b = varBound(t); return b ? b : t; } // a constrained type parameter seen as its constraint
+	bool checkBounds(const GenericDecl &g, const std::vector<TypeP> &targs, int line, int col); // false (and an error) when a type argument breaks a constraint
 	bool refuseVar(TypeP t, const std::string &what, Expr *at, const char *kind = "generic-operation"); // a type parameter used in a way version 1 does not allow
 	std::vector<std::string> genericParents(ClassStmt *c); // the parent names with `inherits Base[int]` made into instance names
 	TypeP callClassValue(CallExpr *c, TypeP classType);

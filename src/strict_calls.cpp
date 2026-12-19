@@ -825,7 +825,7 @@ TypeP StrictTc::superCall(MethodCallExpr *m) {
 TypeP StrictTc::methodCall(MethodCallExpr *m, TypeP expected) {
 	if (m->object && m->object->type == ExprType::CALL && !static_cast<CallExpr *>(m->object)->callee && static_cast<CallExpr *>(m->object)->name == "super")
 		return superCall(m);
-	TypeP ot = expr(m->object);
+	TypeP ot = unbound(expr(m->object));
 	if (ot->k == TK::Invalid || ot->k == TK::Var) {
 		for (auto *a : m->args)
 			expr(isNamedArg(a) ? static_cast<BinExpr *>(a)->right : a);

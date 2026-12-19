@@ -4,6 +4,7 @@
 #include "ylang/parser.hpp"
 #include <algorithm>
 #include <cctype>
+#include <cstdint>
 #include <set>
 
 namespace {
@@ -13,7 +14,7 @@ struct State {
 	std::map<std::string, GenInst> byName;
 	std::map<std::string, std::string> byKey;		  // key -> instance name
 	std::map<std::string, std::vector<std::string>> perGeneric; // generic -> instance names in creation order
-	struct Pend { std::string generic, key, name; std::vector<TypeP> args; };
+	struct Pend { std::string generic, key, ikey, name; std::vector<TypeP> args; };
 	std::vector<Pend> pend;
 	std::set<std::string> usedNames;
 	bool seen = false;
@@ -46,6 +47,13 @@ std::shared_ptr<TypeSpec> specOf(TypeP t) {
 	case TK::Var: {
 		auto s = mkSpec(ValueType::NOTYPE);
 		s->tvar = t->name;
+		if (!t->args.empty()) { // a constrained parameter keeps its constraint
+			auto b = std::make_shared<TypeSpec>();
+			if (t->args.size() == 1) b = specOf(t->args[0]);
+			else
+				for (TypeP a : t->args) b->alts.push_back(specOf(a));
+			s->tbound = b;
+		}
 		return s;
 	}
 	case TK::List: case TK::Set: case TK::Vector: {
@@ -159,20 +167,24 @@ const GenInst *request(const std::string &generic, const std::vector<TypeP> &arg
 	State &st = S();
 	auto d = st.decls.find(generic);
 	if (d == st.decls.end()) return nullptr;
-	std::string key = generic + "[";
+	std::string key = generic + "[", ikey = key;
 	for (size_t i = 0; i < args.size(); i++) {
 		if (args[i]->k == TK::Invalid) return nullptr;
 		key += (i ? ", " : "") + args[i]->str();
+		ikey += (i ? ", " : "") + args[i]->str();
+		if (args[i]->k == TK::Var && !args[i]->args.empty() && !(i < d->second.tparams.size() && args[i]->name == d->second.tparams[i])) // a constrained parameter of another generic is a different type from an unconstrained one of the same name
+			ikey += "#" + std::to_string(reinterpret_cast<uintptr_t>(args[i]));
 	}
 	key += "]";
-	auto it = st.byKey.find(key);
+	ikey += "]";
+	auto it = st.byKey.find(ikey);
 	if (it != st.byKey.end()) return &st.byName[it->second];
 	for (auto &p : st.pend)
-		if (p.key == key) { st.seen = true; return nullptr; }
+		if (p.ikey == ikey) { st.seen = true; return nullptr; }
 	std::string base = mangle(key), name = base;
 	for (int n = 2; st.usedNames.count(name); n++) name = base + "_" + std::to_string(n);
 	st.usedNames.insert(name);
-	st.pend.push_back({generic, key, name, args});
+	st.pend.push_back({generic, key, ikey, name, args});
 	st.seen = true;
 	return nullptr;
 }
@@ -185,7 +197,11 @@ bool materialize() {
 		const GenericDecl &g = st.decls[p.generic];
 		std::shared_ptr<GenericSrc> src = g.isClass ? static_cast<ClassStmt *>(g.decl)->gsrc : static_cast<FuncStmt *>(g.decl)->gsrc;
 		std::map<std::string, std::shared_ptr<TypeSpec>> bound;
-		for (size_t i = 0; i < g.tparams.size() && i < p.args.size(); i++) bound[g.tparams[i]] = specOf(p.args[i]);
+		for (size_t i = 0; i < g.tparams.size() && i < p.args.size(); i++) {
+			bound[g.tparams[i]] = specOf(p.args[i]);
+			// the generic's own checking instance: its parameters carry the declared constraints
+			if (p.args[i]->k == TK::Var && p.args[i]->args.empty() && p.args[i]->name == g.tparams[i] && i < g.bounds.size() && g.bounds[i]) bound[g.tparams[i]]->tbound = g.bounds[i];
+		}
 		GenInst gi;
 		gi.name = p.name;
 		gi.key = p.key;
@@ -199,7 +215,7 @@ bool materialize() {
 			gi.decl = nullptr;
 		}
 		st.byName[p.name] = gi;
-		st.byKey[p.key] = p.name;
+		st.byKey[p.ikey] = p.name;
 		if (gi.decl) st.perGeneric[p.generic].push_back(p.name);
 	}
 	return true;
@@ -219,9 +235,11 @@ void reset(const std::vector<Stmt *> &prog) {
 			g.isClass = true;
 			g.name = static_cast<ClassStmt *>(s)->name;
 			g.tparams = static_cast<ClassStmt *>(s)->typeParams;
+			g.bounds = static_cast<ClassStmt *>(s)->typeBounds;
 		} else if (s->type == StmtType::FUNC && !static_cast<FuncStmt *>(s)->typeParams.empty() && static_cast<FuncStmt *>(s)->gsrc) {
 			g.name = static_cast<FuncStmt *>(s)->name;
 			g.tparams = static_cast<FuncStmt *>(s)->typeParams;
+			g.bounds = static_cast<FuncStmt *>(s)->typeBounds;
 		} else
 			continue;
 		if (st.decls.count(g.name)) continue; // a second one with the name: the checker reports it
@@ -394,6 +412,7 @@ std::vector<std::string> StrictTc::genericParents(ClassStmt *c) {
 		}
 		std::vector<TypeP> args;
 		for (auto &ta : c->parentArgs[i]) args.push_back(resolveSpec(ta.get(), ValueType::NOTYPE, false, c->line, c->col, "a type argument of the parent '" + r[i] + "'"));
+		if (!checkBounds(*g, args, c->line, c->col)) { drop[i] = true; continue; }
 		const GenInst *gi = gen::request(r[i], args);
 		if (gi) {
 			r[i] = gi->name;
@@ -409,6 +428,20 @@ std::vector<std::string> StrictTc::genericParents(ClassStmt *c) {
 	for (size_t i = 0; i < r.size(); i++)
 		if (!drop[i]) kept.push_back(r[i]);
 	return kept;
+}
+
+bool StrictTc::checkBounds(const GenericDecl &g, const std::vector<TypeP> &targs, int line, int col) {
+	bool ok = true;
+	for (size_t i = 0; i < g.bounds.size() && i < targs.size(); i++) {
+		if (!g.bounds[i] || targs[i]->k == TK::Invalid) continue;
+		TypeP bt = resolveSpec(g.bounds[i].get(), ValueType::NOTYPE, false, line, col, "the constraint of " + g.tparams[i]);
+		if (bt->k == TK::Invalid || strictAssignable(targs[i], bt)) continue;
+		std::string shown = bt->str();
+		err("generic-bound", "the type argument " + targs[i]->str() + " for " + g.tparams[i] + " of '" + g.name + "' is not " + (bt->k == TK::Union ? "one of " + shown : bt->k == TK::Class ? shown + " or a subclass of it" : shown), line, col, g.name, "breaks the constraint " + g.tparams[i] + ": " + shown)
+			.helps.push_back("the declaration says `" + g.tparams[i] + ": " + shown + "`: use a type that fits it");
+		ok = false;
+	}
+	return ok;
 }
 
 TypeP StrictTc::genericValue(VarExpr *v, const GenericDecl &g) {
@@ -428,6 +461,7 @@ TypeP StrictTc::genericValue(VarExpr *v, const GenericDecl &g) {
 	}
 	std::vector<TypeP> targs;
 	for (auto &ta : v->typeArgs) targs.push_back(resolveSpec(ta.get(), ValueType::NOTYPE, false, v->line, v->col, "a type argument of '" + g.name + "'"));
+	if (!checkBounds(g, targs, v->line, v->col)) return tInvalid();
 	const GenInst *gi = gen::request(g.name, targs);
 	if (!gi) return tInvalid();
 	if (g.isClass) {
@@ -537,6 +571,10 @@ TypeP StrictTc::genericCall(CallExpr *c, const GenericDecl &g, TypeP expected) {
 			}
 			targs.push_back(it->second);
 		}
+	}
+	if (!checkBounds(g, targs, c->line, c->col)) {
+		evalArgs();
+		return tInvalid();
 	}
 	const GenInst *gi = gen::request(g.name, targs);
 	if (!gi) { // made between two passes (or an argument was already an error)

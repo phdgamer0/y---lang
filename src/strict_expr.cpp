@@ -643,7 +643,7 @@ TypeP StrictTc::comprehension(CompExpr *c, TypeP expected) {
 
 // ------------------------------------------------------------------ index, slice, fields
 TypeP StrictTc::index(IndexExpr *e) {
-	TypeP base = expr(e->base);
+	TypeP base = unbound(expr(e->base));
 	if (base->k == TK::Var) {
 		refuseVar(base, "an index", e);
 		if (e->index) expr(e->index);
@@ -855,7 +855,7 @@ static TypeP reflectionType(const std::string &name) {
 }
 
 TypeP StrictTc::get(GetExpr *g) {
-	TypeP ot = expr(g->object);
+	TypeP ot = unbound(expr(g->object));
 	if (ot->k == TK::Invalid)
 		return ot;
 	if (refuseVar(ot, "the member '" + g->name + "'", g))
@@ -1500,13 +1500,13 @@ TypeP StrictTc::binaryTypes(TokenType op, TypeP L, TypeP R, BinExpr *node, bool 
 TypeP StrictTc::binary(BinExpr *b, TypeP expected) {
 	// unary forms
 	if (b->op == TokenType::NOT) {
-		TypeP t = expr(b->right);
+		TypeP t = unbound(expr(b->right));
 		if (refuseVar(t, "'not'", b))
 			return tInvalid();
 		return tBool();
 	}
 	if (b->op == TokenType::BITWISE_NOT) {
-		TypeP t = strictEnumUnder(expr(b->right));
+		TypeP t = strictEnumUnder(unbound(expr(b->right)));
 		if (t->k == TK::Invalid)
 			return t;
 		if (refuseVar(t, "'!!'", b))
@@ -1534,7 +1534,7 @@ TypeP StrictTc::binary(BinExpr *b, TypeP expected) {
 					return alt;
 				}
 		b->left->sty = tInt();
-		TypeP t = strictEnumUnder(expr(b->right));
+		TypeP t0 = expr(b->right), t = strictEnumUnder(unbound(t0));
 		if (t->k == TK::Fixed) {
 			uint8_t fk = fwFromName(t->name);
 			if (fwIsSigned(fk) || fwIsFloat(fk))
@@ -1547,9 +1547,9 @@ TypeP StrictTc::binary(BinExpr *b, TypeP expected) {
 		if (refuseVar(t, "unary '-'", b))
 			return tInvalid();
 		if (t->k == TK::Int || t->k == TK::Bool)
-			return tInt();
+			return t0->k == TK::Var && t->k == TK::Int ? t0 : tInt();
 		if (t->k == TK::Float || t->k == TK::BigInt || t->k == TK::Vector) // -<1, 2> negates every element
-			return t;
+			return t0->k == TK::Var ? t0 : t;
 		if (t->k == TK::Union && !t->hasNone()) {
 			std::vector<TypeP> r;
 			for (TypeP a : t->args) {
@@ -1560,7 +1560,8 @@ TypeP StrictTc::binary(BinExpr *b, TypeP expected) {
 					return tInvalid();
 				}
 			}
-			return tUnion(r, t->flex);
+			TypeP res = tUnion(r, t->flex);
+			return t0->k == TK::Var && res == t ? t0 : res; // -x of a constrained T is a T
 		}
 		if (t->k == TK::Class) {
 			if (auto *ms = findMethods(t->name, "__negative__")) {
@@ -1601,9 +1602,18 @@ TypeP StrictTc::binary(BinExpr *b, TypeP expected) {
 			refuseVar(L, "a type test", b, "generic-narrow");
 			return tBool();
 		}
-	} else if ((L->k == TK::Var || R->k == TK::Var) && b->op != TokenType::STRICT_EQ && b->op != TokenType::STRICT_NEQ) {
-		refuseVar(L->k == TK::Var ? L : R, std::string("'") + opText(b->op) + "'", b);
-		return tInvalid();
+	} else if (b->op != TokenType::STRICT_EQ && b->op != TokenType::STRICT_NEQ) {
+		TypeP L0 = L, R0 = R; // a constrained T: the operation must be valid for every allowed type (checked on the constraint)
+		L = unbound(L);
+		R = unbound(R);
+		if (L->k == TK::Var || R->k == TK::Var) {
+			refuseVar(L->k == TK::Var ? L : R, std::string("'") + opText(b->op) + "'", b);
+			return tInvalid();
+		}
+		TypeP res = binaryTypes(b->op, L, R, b);
+		bool arith = b->op == TokenType::PLUS || b->op == TokenType::MINUS || b->op == TokenType::STAR || b->op == TokenType::SLASH || b->op == TokenType::FLOOR_DIV || b->op == TokenType::MOD || b->op == TokenType::POW;
+		if (arith && L0 == R0 && L0->k == TK::Var && res == L) return L0; // T op T is a T
+		return res;
 	}
 	return binaryTypes(b->op, L, R, b);
 }

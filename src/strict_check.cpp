@@ -53,6 +53,7 @@ const std::vector<LintInfo> &strictTable() {
 		{"generic-conflict", "the arguments of a call to a generic function give different types to one type parameter"},
 		{"generic-narrow", "a type test on a value whose type is a type parameter: a generic body behaves the same for every type"},
 		{"generic-unsupported", "a generic form version 1 does not have (a method with its own type parameters, an overloaded generic, a generic imported from a module, a generic function used as a value without type arguments)"},
+		{"generic-bound", "a type argument that breaks the constraint of a type parameter (`[T: int | float]`, `[T: Shape]`)"},
 	};
 	return table;
 }

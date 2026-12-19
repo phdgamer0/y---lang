@@ -1,0 +1,37 @@
+#mode=strict
+define class Shape: {
+   #public:
+      define function __construct__(const n: str) -> object: { let self.name: str = n }
+   #protected:
+   #private:
+}
+define class Other: {
+   #public:
+      define function __construct__() -> object: { let self.x: int = 1 }
+   #protected:
+   #private:
+}
+define function total[T: int | float](const xs: list[T], const start: T) -> T: {
+   let t: T = start
+   for const x in xs do: { t = t + x }
+   return t
+}
+define function bad_str[T: int | float](const a: T) -> str: { return a }
+define function bad_literal[T: int | float]() -> T: { let x: T = 0 return x }
+define function bad_method[T: int | float](const a: T) -> int: { return a.size() }
+define function bad_field[S: Shape](const s: S) -> int: { return s.nothing }
+define function bad_plus[S: Shape](const a: S, const b: S) -> S: { return a + b }
+define function bad_narrow[T: int | float](const a: T) -> int: { if a is int: { return 1 } return 0 }
+define function nobound[T](const a: T) -> T: { return total([a], a) }
+define class Box[T: Shape]: {
+   #public:
+      define function __construct__(const x: T) -> object: { let self.x: T = x }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   println(total(["a"], "b"))
+   println(total[str](["a"], "b"))
+   let b := Box[Other](Other())
+   let c: Box[int] = Box[int](1)
+}
