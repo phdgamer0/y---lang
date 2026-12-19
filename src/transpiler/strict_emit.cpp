@@ -8331,6 +8331,18 @@ Em Emitter::fxMethod(MethodCallExpr *m, Em recv) {
 	return finish(T + " " + a + " = " + recv.c + "; " + T + " " + b + " = " + arg.c + "; ", "ys::fx::arith<" + T + ">('" + std::string(1, op) + "', " + a + ", " + b + ")");
 }
 
+// D149: a list / set literal of plain constants (numbers, strings, bools, negative numbers): a temporary nobody can observe or change
+static bool plainConstLit(Expr *e) {
+	if (e->type != ExprType::LIST && e->type != ExprType::SET) return false;
+	const std::vector<Expr *> &els = e->type == ExprType::LIST ? static_cast<ListExpr *>(e)->elements : static_cast<SetExpr *>(e)->elements;
+	for (Expr *x : els) {
+		if (x->type == ExprType::BINARY && static_cast<BinExpr *>(x)->unary && static_cast<BinExpr *>(x)->op == TokenType::MINUS && static_cast<BinExpr *>(x)->right) x = static_cast<BinExpr *>(x)->right;
+		if (!((x->type == ExprType::NUMBER && !static_cast<NumberExpr *>(x)->fw) || x->type == ExprType::STRING || x->type == ExprType::BOOL)) return false;
+	}
+	return true;
+}
+static std::string hoistStatic(const std::string &c) { return "([]() -> const auto & { static const auto c_ = " + c + "; return c_; }())"; }
+
 Em Emitter::binary(TokenType op, Em L, Em R, bool lEff, bool rEff, Expr *rexpr, Expr *lexpr, int line, int col, TypeP lt, TypeP rt) {
 	std::string where = std::to_string(line) + ", " + std::to_string(col);
 	if (L.k == K::ER || R.k == K::ER) unsup("operator on a caught error value", line, col);
@@ -8781,6 +8793,11 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 		else if (L.k == K::O && (R.k == K::LI || R.k == K::LF || R.k == K::LB || R.k == K::S)) // LT7: an object (its __missing__ is a plain name) is never in a list of numbers or a string (probed)
 			return Em{seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string c) { return "((void)(" + a + "), (void)(" + c + "), " + (neg ? "true" : "false") + ")"; }), K::B};
 		else unsup("`is in` on these types", line, col);
+		// D149: a list / set literal of plain constants is a temporary nobody can observe: built once into a function-local static (no heap allocation per test)
+		if (rexpr && (rexpr->type == ExprType::LIST || rexpr->type == ExprType::SET) && R.k != K::D && R.k != K::S && !R.c.empty() && R.c[0] != '\001' && !getenv("YS_NO_PROOFS")) {
+			bool plain = plainConstLit(rexpr);
+			if (plain) R.c = hoistStatic(R.c);
+		}
 		std::string r = seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string b) { return fn + "(" + (okeyIn.empty() ? a : okeyIn + "(" + a + ")") + ", " + b + ")"; });
 		return Em{(neg ? "(!" : "(") + r + ")", K::B};
 	}
@@ -10362,6 +10379,10 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 					if (q != i && mentions && effectful(bound[q])) safe = false;
 				}
 				if (safe) ar.keep = true; else ar.cp = true;
+			} else if (i < fi.cref.size() && fi.cref[i] && x->type == ExprType::LIST && plainConstLit(x) && ar.e.k == ar.want && !ar.e.big && !ar.e.c.empty() && ar.e.c[0] != '\001' && !getenv("YS_NO_PROOFS")) {
+				// D149: a literal list of constants for a parameter the callee only reads (`const &`): built once per call site, not per call
+				ar.e.c = hoistStatic(ar.e.c);
+				ar.keep = true;
 			}
 		}
 		int eff = 0;

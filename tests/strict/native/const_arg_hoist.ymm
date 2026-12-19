@@ -1,0 +1,43 @@
+#mode=strict
+~ native backend test: a literal list of constants given to a parameter the callee only reads is built once per call site (D149); a callee that writes or keeps it gets a fresh list each call
+
+let store: list[list[int]] = []
+
+define class Box: {
+   #public:
+      define function total(const tv: list[int]) -> int: {
+         let t: int = 0
+         for const x in tv do: { t += x }
+         return t
+      }
+   #private:
+   #protected:
+}
+
+define function readOnly(const ro: list[int]) -> int: { return ro[0] + ro[2] + length(ro) }
+define function mutates(xs: list[int]) -> int: {
+   xs.append(9)
+   return length(xs)
+}
+define function keeps(xs: list[int]) -> None: { store.append(xs) }
+define function depth(const dv: list[int], const n: int) -> int: {
+   if n === 0: { return length(dv) }
+   return depth(dv, n - 1) + dv[1]
+}
+define function words(const w: list[str]) -> str: { return w[1] + length(w) }
+define function name(const s: str) -> int: { return length(s) }
+
+define function main() -> None: {
+   let t: int = 0
+   for const i in 0..1000 do: { t += readOnly([1, 2, 3]) }
+   println(t)
+   println(mutates([1, 2, 3]), mutates([1, 2, 3]), mutates([1, 2, 3]))
+   for const i in 0..2 do: { keeps([1, 2, 3]) }
+   println(store, store[0] === store[1])
+   store[0].append(7)
+   println(store)
+   println(depth([4, 5, 6], 3))
+   let b: Box = Box()
+   println(b.total([1, 2, 3]), b.total([10, 20]))
+   println(words(["x", "y", "z"]), name("hello"))
+}
