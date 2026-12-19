@@ -1,0 +1,23 @@
+~ `is in` a literal of constants: the literal is built once (D149), the results are as before
+define function f(const x): { return x is in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20] }
+define function g(const s): { return s is not in ["a", "bb", "ccc"] }
+define function h(const x): { return x is in {1, 2, 3} }
+define function t(const x): { return x is in (1, "a", 2.5, true) }
+define function main():{
+   let total = 0
+   for const i in 0..30 do: { if f(i) === true: { total += 1 } }
+   println(total)
+   println(f(-1), f(20), f(21), f(1.0), f("1"))
+   println(g("a"), g("bb"), g("x"), g(1))
+   println(h(2), h(2.0), h(true), h(9))
+   println(t(1), t(1.0), t("a"), t(2.5), t(2), t(true), t(false))
+   println(1.0 is in [1, 2], 2 is in [1.0, 2.0, 3.0], 2.0 is in [1.0, 2.0], 1 is in [true, 2], true is in [1, 2])
+   println(-3 is in [-3, -2], -3 is not in [3], (1 + 1) is in [2 * 1, 7], -1.5 is in [-1.5])
+   println(1 is in [], "a" is in [], 1 is not in [])
+   println(2 is in [1, "a", 2.5, 2], 3 is in [1, "a", 2.5, 2])
+   let n = 0
+   for const i in 0..1000 do: { if i % 7 is in [0, 3, 5] and i is not in (4, 8, 12): { n += 1 } }
+   println(n)
+   let k = 3
+   println(k is in [k, 5], 5 is in [k, 5])
+}

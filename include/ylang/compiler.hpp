@@ -89,6 +89,7 @@ struct ByteCodeCompiler {
 	void emitLoop(int loopStart, int line, int col);
 	void emitFunction(FuncStmt *f, bool isMethod = false, const vector<Stmt *> &fieldInits = {});
 	bool tryExtractConstant(Expr *e, Value &outVal);
+	bool constMembershipLiteral(Expr *e, Value &out); // D149
 };
 // 1. Detect the Compiler
 // clang refuses `goto *table[..]` that leaves the scope of a local with a destructor (the VM loop does that in places), so it uses the switch loop
