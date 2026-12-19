@@ -502,6 +502,7 @@ static const char *kRows = R"ROWS(
 .byte(any) -> uint8
 .float32(any) -> float32
 .float64(any) -> float64
+.string() -> str
 .string(any) -> str
 .list(iter[T]) -> list[T]
 .list(int) -> list[int]

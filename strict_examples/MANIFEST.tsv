@@ -3868,4 +3868,4 @@ example programs/time_module.ymm	strict	yes
 example programs/tuples_and_sets.ymm	strict	yes	
 example programs/variables_locks_const.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to 'x': found str, expected int (the original catches an error and prints it)
 example programs/word_frequency.ymm	strict	yes	
-example programs/wordle.ymm	failed	no	checker: error[S0023 cannot-infer-type]: list() creates an empty list whose element type cannot be inferred
+example programs/wordle.ymm	strict	no	call in a top-level initialiser at 21:66

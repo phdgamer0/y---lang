@@ -1073,7 +1073,7 @@ def repair(ymm, text, d, orig, hints=None, rounds=80):
             if tgt == "done":
                 continue
             for e in errs:
-                if e[0] == "S0023" and "`[]`" in e[2] or "`{}`" in e[2]:
+                if e[0] == "S0023" and ("`[]`" in e[2] or "`{}`" in e[2] or "creates an empty" in e[2]):
                     try:
                         at = offset(text, e[3], e[4])
                     except ValueError:
@@ -1082,7 +1082,7 @@ def repair(ymm, text, d, orig, hints=None, rounds=80):
                     k = text.rfind(":=", ls, at)
                     if k < 0:
                         continue
-                    if "`{}`" in e[2]:
+                    if "`{}`" in e[2] or "empty dict" in e[2]:
                         ts = ["dict[%s, %s]" % (a_, b_) for a_ in ("str", "int") for b_ in ("int", "str", "float", "bool", "list[int]", "list[str]", "list[float]")]
                     else:
                         ts = ["list[%s]" % x for x in BASIC + classes]
