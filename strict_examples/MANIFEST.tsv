@@ -3345,7 +3345,7 @@ book/ch13/length_error.ymm	dynamic-by-purpose	no	the program calls with argument
 book/ch13/lib/bank.ymm	strict	yes	
 book/ch13/localimport.ymm	strict	yes	
 book/ch13/lockedname.ymm	strict	yes	
-book/ch13/logbook.ymm	strict	no	import of logtools.ymm (module not available or named two files) at 5:1
+book/ch13/logbook.ymm	strict	no	function returning a dict (the VM folds a call with constant arguments at compile time and the folded dict comes back with its keys re-inserted: another order) at 12:1
 book/ch13/logbook_named.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0013 NameError too (Undefined variable 'Regex')
 book/ch13/logtools.ymm	strict	no	function returning a dict (the VM folds a call with constant arguments at compile time and the folded dict comes back with its keys re-inserted: another order) at 12:1
 book/ch13/m1.ymm	strict	yes	
@@ -3371,8 +3371,8 @@ book/ch13/math_triangle.ymm	strict	yes
 book/ch13/math_trig.ymm	strict	yes	
 book/ch13/max_list.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
 book/ch13/memberasvalue.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'f' of 'apply_all' has no type [the traced run saw: native function]
-book/ch13/module_catch.ymm	strict	no	import of lib/bank.ymm (module not available or named two files) at 2:1
-book/ch13/module_trace.ymm	strict	no	import of lib/bank.ymm (module not available or named two files) at 2:1
+book/ch13/module_catch.ymm	strict	yes	
+book/ch13/module_trace.ymm	strict	yes	
 book/ch13/multistar.ymm	strict	yes	
 book/ch13/n1.ymm	strict	yes	
 book/ch13/n2.ymm	strict	yes	

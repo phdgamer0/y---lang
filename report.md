@@ -2159,3 +2159,12 @@ Branch `strict/rulings6` from `feature-transpiler`; notes in `docs/longtail.md` 
 - Sets share objects (owner 2026-12-19): `setAdd` leaves class instances as they are (VM and native); `s.add($o)` / `{$o}` copy. Equality and hash stay structural; mutating an element breaks the set's hash invariant (documented, not prevented). Dict keys: an object key was never copied (only list / set / bytes keys), so no change there. Output changes: the book's ch06 section 6.4.2 `Box` example (`5` / `1` becomes `5` / `5`); the native test `set_dict_objects`.
 - Built-in `json` type: checker type, `is ... as` narrowing (`dict[str, json]`, `list[json]`, scalars; `is int` gives `int | bigint`), literals, library signatures (`json` in rows, kit parameter check), native support through `ys::V`. y-lib-json 0.1.2 returns `json` where it returned `any`.
 - Tests: VM `tests/set_share_objects`; strict `ok_json_narrow`, `ok_json_mutate`, `bad_json_misuse`, libs `ok_json`, `bad_json`; native `json_basic`, `json_more`, `set_dict_objects`.
+
+## Strict long tail 1 (D147)
+
+Branch `strict/slt1` from `feature-transpiler`; plan and per-row table in `docs/strict-gap.md`, notes in `docs/longtail.md` ("Strict long tail 1").
+
+- Manifest: strict 2,446 -> 2,504, native 2,433 -> 2,459, failed 178 -> 27, dynamic-by-purpose 1,189 -> 1,281, skip 25 -> 26 (`strict_manifest_native.py`: problems 0).
+- Buckets of the failed rows: g 22 (checker gaps, all fixed), b 34 (converter copies, all fixed: 36 hand copies and two converter rules), d 92 (now dynamic-by-purpose), o 27 (open, eight owner questions in `docs/strict-gap.md`), skip 1.
+- VM / compiler: identical type specs share one slot (E0033 "Too many typed declarations" only when 256 different types are used); checker crash on `__traverse__` returning `self` fixed.
+- Tests: 12 new `ok_*` in `tests/strict`.
