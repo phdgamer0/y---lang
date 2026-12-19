@@ -956,6 +956,22 @@ TypeP StrictTc::get(GetExpr *g) {
 			d.helps.push_back("did you mean '" + guess + "'?");
 		return tInvalid();
 	}
+	if (ot->k == TK::Union && !ot->hasNone() && g != assignTargetNode) { // ruling 2026-12-19: a read without narrowing when every class of the union has this field, with the same type
+		TypeP common = nullptr;
+		bool ok = !ot->args.empty();
+		for (TypeP a : ot->args) {
+			const FieldInfo *f = a->k == TK::Class && findClass(a->name) ? findField(a->name, g->name, nullptr) : nullptr;
+			std::string where;
+			if (f)
+				findField(a->name, g->name, &where);
+			ok = ok && f && f->type && !f->isStatic && accessible(f->access, where) && (!common || common == f->type);
+			if (!ok)
+				break;
+			common = f->type;
+		}
+		if (ok && common)
+			return common;
+	}
 	if (ot->hasNone() && ot->k == TK::Union) {
 		err("possibly-none", "'." + g->name + "' on a value that may be None (" + ot->str() + ")", g->line, g->col, g->name, "may be None")
 			.helps.push_back("test `x is not None` first");

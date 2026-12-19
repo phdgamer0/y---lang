@@ -1,0 +1,31 @@
+#mode=strict
+~ a field of a union of classes is read without narrowing only when every class has it with one type
+define class A: {
+   #public:
+      define function __construct__() -> object: {
+         let self.n: int = 1
+         let self.same: int = 2
+         let self.only_a: int = 3
+      }
+   #private:
+   #protected:
+}
+define class B: {
+   #public:
+      define function __construct__() -> object: {
+         let self.n: str = "x"
+         let self.same: int = 4
+      }
+   #private:
+   #protected:
+}
+
+define function main() -> None: {
+   let u: A | B = A()
+   println(u.same)
+   println(u.n)
+   println(u.only_a)
+   u.same = 5
+   let w: A | B | None = None
+   println(w.same)
+}

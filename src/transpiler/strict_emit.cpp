@@ -7672,6 +7672,15 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			std::string rv = tmp();
 			return fromV("\001 ys::V " + rv + " = " + recv.c + "; ys::get_field(" + rv + ", " + quote(g->name) + ", " + std::to_string(g->line) + ", " + std::to_string(g->col) + "); })", e->sty, e->line, e->col);
 		}
+		if (g->object->sty && g->object->sty->k == TK::Union && kindOf(g->object->sty) == K::U && isClassUnion(g->object->sty) && e->sty) { // a field every class of the union has, with one type (checked): read through the variant
+			K fk = kindOf(e->sty);
+			bool simple = fk == K::I || fk == K::F || fk == K::B || fk == K::S;
+			for (TypeP a : g->object->sty->args) if (a->k != TK::Class || !classOfType(a) || trackedF(a, g->name)) simple = false;
+			if (simple && !bigT(e->sty)) {
+				Em o = ex(g->object);
+				return Em{"std::visit([&](const auto &o_) -> " + cppT(e->sty) + " { return o_->f_" + g->name + "; }, " + o.c + ")", fk, false, e->sty};
+			}
+		}
 		if (g->object->sty && g->object->sty->k == TK::Class && g->object->sty->name == "object") unsup("member ." + g->name + " of an `object()` read without narrowing (needs `if o is C as v:`)", e->line, e->col);
 		unsup("attribute ." + g->name, e->line, e->col);
 	}

@@ -1,0 +1,33 @@
+#mode=strict define class Meters: {
+   #public:
+      define function __construct__(v: int) -> object: { let self.v : int = v }
+      define function __display__() -> str: { return string(self.v) + "m" }
+      define function __plus__(o: Feet | Meters) -> Meters: {
+         println("  Meters.__plus__")
+         return Meters(self.v + o.v)
+      }
+   #private:
+   #protected:
+}
+define class Feet: {
+   #public:
+      define function __construct__(v: int) -> object: { let self.v : int = v }
+      define function __display__() -> str: { return string(self.v) + "ft" }
+      define function __plus__(o: Meters) -> Feet: {
+         println("  Feet.__plus__")
+         return Feet(self.v + o.v)
+      }
+      define function __r_plus__(o: Feet) -> Feet: {
+         println("  Feet.__r_plus__")
+         return Feet(self.v + o.v * 3)
+      }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let m : Meters = Meters(2)
+   let f : Feet = Feet(10)
+   println(m + m)
+   println(f + m)
+   println(m + f)
+}
