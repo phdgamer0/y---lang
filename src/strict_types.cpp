@@ -1383,6 +1383,9 @@ void StrictTc::checkAssign(AssignStmt *a) {
 			checkAgainst(a->value, target, "assign to '" + static_cast<VarExpr *>(a->target)->name + "'");
 			killNarrow(static_cast<VarExpr *>(a->target)->name);
 			// assigning None / a value narrows a `T | None` variable
+		} else if (target->k != TK::Invalid && a->target->type == ExprType::INDEX && static_cast<IndexExpr *>(a->target)->index && static_cast<IndexExpr *>(a->target)->index->type == ExprType::SLICE && target->k == TK::List && vt->k != TK::Invalid &&
+				   vt->k == TK::Tuple && strictIterElem(vt) && strictAssignable(strictIterElem(vt), target->args[0])) {
+			// `l[-2:] = (5,)`: a slice takes any collection of fitting elements
 		} else if (target->k != TK::Invalid) {
 			std::string nm = a->target->type == ExprType::GET ? "field '" + static_cast<GetExpr *>(a->target)->name + "'" : "the element";
 			checkAgainst(a->value, target, "assign to " + nm);

@@ -1841,7 +1841,7 @@ book/ch06/h20_string_parse.ymm	strict	yes
 book/ch06/i01_slices.ymm	strict	yes	
 book/ch06/i02_slice_types.ymm	failed	no	checker: error[S0032 bad-subscript]: a set[int] cannot be sliced
 book/ch06/i03_slice_copy.ymm	strict	yes	
-book/ch06/i04_slice_assign.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot assign to the element: found tuple[int], expected list[int]
+book/ch06/i04_slice_assign.ymm	strict	no	slice assignment at 3:11
 book/ch06/i05_slice_replace.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to the element: found int, expected list[int] (the original catches an error and prints it)
 book/ch06/j01_functional_list.ymm	strict	yes	
 book/ch06/j02_loose_trap.ymm	strict	yes	
