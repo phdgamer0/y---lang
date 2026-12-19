@@ -1183,6 +1183,8 @@ TypeP StrictTc::binaryTypes(TokenType op, TypeP L, TypeP R, BinExpr *node, bool 
 	}
 	L = strictEnumUnder(L); // arithmetic, ordering and `+` work on the underlying int / str
 	R = strictEnumUnder(R);
+	if (op == TokenType::PLUS && ((L->k == TK::None && R->k == TK::Str) || (R->k == TK::None && L->k == TK::Str)))
+		return tStr(); // "x" + None is "xNone": `+` with a str joins the text of the other side
 	if (L->k == TK::None || R->k == TK::None)
 		return bad("None has no operators; test `x is not None` first");
 	if (isWideningUnion(L) || isWideningUnion(R)) {

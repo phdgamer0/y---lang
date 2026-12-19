@@ -640,7 +640,7 @@ book/ch03/arith11.ymm	strict	yes
 book/ch03/arith12.ymm	dynamic-by-purpose	no	the program uses an operator on the wrong types: '-' does not work on str and str (the original ends with E0017 TypeError)
 book/ch03/arith13.ymm	dynamic-by-purpose	no	the program uses an operator on the wrong types: '-' does not work on str and int (the original ends with E0017 TypeError)
 book/ch03/arith14.ymm	dynamic-by-purpose	no	the program uses an operator on the wrong types: '-' does not work on str and int (the original catches an error and prints it)
-book/ch03/arith15.ymm	failed	no	checker: error[S0022 operator-type]: '+' does not work on str and None
+book/ch03/arith15.ymm	strict	yes	
 book/ch03/arith2.ymm	strict	yes	
 book/ch03/arith3.ymm	strict	yes	
 book/ch03/arith4.ymm	strict	yes	
@@ -648,7 +648,7 @@ book/ch03/arith5.ymm	strict	yes
 book/ch03/arith5b.ymm	strict	yes	
 book/ch03/arith6.ymm	strict	yes	
 book/ch03/arith7.ymm	strict	yes	
-book/ch03/arith8.ymm	failed	no	checker: error[S0022 operator-type]: '+' does not work on str and None
+book/ch03/arith8.ymm	strict	yes	
 book/ch03/arith9.ymm	dynamic-by-purpose	no	the program uses an operator on the wrong types: '*' does not work on int and str (the original ends with E0017 TypeError)
 book/ch03/assign1.ymm	failed	no	checker: error[S0022 operator-type]: '&&' does not work on float and int
 book/ch03/assign2.ymm	strict	yes	
