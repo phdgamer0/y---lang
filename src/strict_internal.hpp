@@ -118,7 +118,9 @@ struct StrictTc {
 	int quiet = 0; // >0: pre-passes whose diagnostics are dropped
 	bool dumping = false;
 	bool mono = false;  // generics: rewrite the AST to the instances (native backend only)
-	bool isSub = false; // checking an imported module: generics are not supported there
+	bool isSub = false; // checking an imported module
+	bool inImported = false; // checking an instance of a generic imported from a module (its diagnostics are folded into one message at the import)
+	std::string importedMsg, importedWhat, importedCur;
 	std::string curFn;
 	std::map<std::string, TypeP> globalTypes; // top-level variables, kept after the scopes are gone (a module's exports)
 	std::vector<std::string> knownBuiltins;
@@ -221,6 +223,9 @@ struct StrictTc {
 	TypeP getExpected = nullptr;
 	TypeP lambda(LambdaExpr *l, TypeP expected);
 	TypeP call(CallExpr *c, TypeP expected);
+	bool inferGeneric(const std::string &gname, const std::vector<std::string> &tparams, FuncInfo &fi, const std::vector<Expr *> &args, TypeP expected, int line, int col, std::vector<TypeP> &targs, bool report);
+	bool checkBoundsOf(const std::string &gname, const std::vector<std::string> &tparams, const std::vector<std::shared_ptr<TypeSpec>> &bounds, const std::vector<TypeP> &targs, int line, int col);
+	TypeP genericMethodCall(MethodCallExpr *m, const std::string &cls, const std::vector<std::shared_ptr<FuncInfo>> &cands, TypeP expected, const std::string &shown, int kind);
 	TypeP genericCall(CallExpr *c, const GenericDecl &g, TypeP expected);
 	TypeP genericValue(VarExpr *v, const GenericDecl &g);
 	TypeP unbound(TypeP t) { TypeP b = varBound(t); return b ? b : t; } // a constrained type parameter seen as its constraint

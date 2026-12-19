@@ -905,6 +905,10 @@ TypeP StrictTc::methodCall(MethodCallExpr *m, TypeP expected) {
 					return tInvalid();
 				}
 				std::vector<std::shared_ptr<FuncInfo>> cands = *ms;
+				bool genericMethod = !m->typeArgs.empty();
+				for (auto &mi : cands) genericMethod = genericMethod || (mi->decl && !mi->decl->typeParams.empty());
+				if (genericMethod)
+					return genericMethodCall(m, ot->name, cands, expected, "'" + ot->name + "." + m->method + "'", (int)Resolved::StaticMethod);
 				return strictUserCall(*this, m, m->args, cands, "'" + ot->name + "." + m->method + "'", Resolved::StaticMethod, nullptr);
 			}
 			for (auto *a : m->args)
@@ -934,6 +938,10 @@ TypeP StrictTc::methodCall(MethodCallExpr *m, TypeP expected) {
 					return tInvalid();
 				}
 			std::vector<std::shared_ptr<FuncInfo>> cands = *ms;
+			bool genericMethod = !m->typeArgs.empty();
+			for (auto &mi : cands) genericMethod = genericMethod || (mi->decl && !mi->decl->typeParams.empty());
+			if (genericMethod)
+				return genericMethodCall(m, ot->name, cands, expected, "'" + ot->name + "." + m->method + "'", (int)Resolved::Method);
 			return strictUserCall(*this, m, m->args, cands, "'" + ot->name + "." + m->method + "'", Resolved::Method, nullptr);
 		}
 		// a field that holds a function

@@ -1,0 +1,31 @@
+#mode=strict
+define class Box[T]: {
+   #public:
+      define function __construct__(const x: T) -> object: { let self.value: T = x }
+      define function get() -> T: { return self.value }
+      define function map[U](const f: function[(T) -> U]) -> Box[U]: { return Box[U](f(self.value)) }
+      define function both[U](const o: U) -> tuple[T, U]: { return (self.value, o) }
+      define function twice_map[U](const f: function[(T) -> U]) -> list[U]: { return [self.map(f).get(), self.map[U](f).get()] }
+   #protected:
+   #private:
+}
+define class Util: {
+   #public:
+      define function __construct__() -> object: { let self.n: int = 1 }
+      define function wrap[U](const x: U) -> list[U]: { return [x] }
+   #protected:
+   #private:
+}
+define function inc(const n: int) -> int: { return n + 1 }
+define function main() -> None: {
+   let b := Box(10)
+   let s: Box[int] = b.map(inc)
+   println(s.get(), b.both("x"), b.both[float](1.5), b.twice_map(inc))
+   let c := Box("s")
+   println(c.map(define lambda function(const x: str) -> int: { return length(x) }).get())
+   let u := Util()
+   let const w: list[str] = u.wrap("a")
+   println(w, u.wrap(3), u.wrap[int](2))
+   let p := Box(Box(1))
+   println(p.get().get())
+}

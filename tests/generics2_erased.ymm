@@ -1,0 +1,30 @@
+~ generics 2 (docs/generics.md): constraints, generic methods, explicit method type arguments and Box(1) are accepted and erased in a dynamic file
+define class Shape: {
+   #public:
+      define function __construct__(const n: str) -> object: { let self.name: str = n }
+   #protected:
+   #private:
+}
+define function total[T: int | float](const xs: list[T], const start: T) -> T: {
+   let t := start
+   for const x in xs do: { t = t + x }
+   return t
+}
+define function name_of[S: Shape](const s: S) -> str: { return s.name }
+define class Box[T]: {
+   #public:
+      define function __construct__(const x: T) -> object: { let self.value: T = x }
+      define function get() -> T: { return self.value }
+      define function map[U](const f: function[(T) -> U]) -> Box[U]: { return Box[U](f(self.value)) }
+      define function scaled[U: int | float](const k: U) -> str: { return string(self.value) + "*" + string(k) }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   println(total([1, 2, 3], 0), total[float]([1.5], 1.0))
+   println(name_of(Shape("sq")))
+   let b := Box(4)
+   println(b.get(), b.map(define lambda function(const n: int) -> str: { return "n" + string(n) }).get())
+   println(b.map[str](define lambda function(const n: int) -> str: { return "m" + string(n) }).get())
+   println(b.scaled(2), b.scaled[float](0.5))
+}

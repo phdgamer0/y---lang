@@ -19,6 +19,11 @@ Diagnostic &StrictTc::err(const char *kind, const std::string &title, int line, 
 		sink = Diagnostic();
 		return sink;
 	}
+	if (inImported) { // inside an instance of an imported generic the positions are the module's: one message at the import says it
+		if (importedMsg.empty()) { importedMsg = title; importedWhat = importedCur; }
+		sink = Diagnostic();
+		return sink;
+	}
 	Diagnostic d;
 	d.kind = kind;
 	d.title = title;
@@ -699,12 +704,43 @@ std::shared_ptr<StrictModule> StrictTc::loadModule(const std::string &path, Impo
 	}
 	modules[path] = mod; // before checking: a module importing itself cycles once
 	gModulesByFile[full] = mod;
-	StrictTc sub;
-	sub.file = full;
-	sub.isSub = true;
-	sub.modules = modules;
-	sub.knownBuiltins = knownBuiltins;
-	sub.program(mod->program);
+	StrictTc subLocal;
+	std::unique_ptr<StrictTc> keep;
+	std::vector<Stmt *> emitProg = mod->program;
+	{
+		bool modGenerics = false;
+		for (Stmt *t : mod->program)
+			if (t && ((t->type == StmtType::CLASS && !static_cast<ClassStmt *>(t)->typeParams.empty()) || (t->type == StmtType::FUNC && !static_cast<FuncStmt *>(t)->typeParams.empty()))) modGenerics = true;
+		if (!modGenerics) {
+			subLocal.file = full;
+			subLocal.isSub = true;
+			subLocal.modules = modules;
+			subLocal.knownBuiltins = knownBuiltins;
+			subLocal.program(mod->program);
+		} else { // a module with generics of its own: its registry is separate from the importing file's while it is checked (its instances are for its own use)
+			auto saved = gen::save();
+			gen::reset(mod->program);
+			for (int pass = 0;; pass++) {
+				gen::clearPendingSeen();
+				auto one = std::make_unique<StrictTc>();
+				one->file = full;
+				one->isSub = true;
+				one->modules = modules;
+				one->knownBuiltins = knownBuiltins;
+				one->mono = mono;
+				one->program(gen::augment(mod->program, false));
+				if (gen::pending() && pass < 60 && gen::count() < 400) {
+					gen::materialize();
+					continue;
+				}
+				keep = std::move(one);
+				break;
+			}
+			if (mono) emitProg = gen::augment(mod->program, true);
+			gen::restore(saved);
+		}
+	}
+	StrictTc &sub = keep ? *keep : subLocal;
 	for (auto &d : sub.out)
 		if (d.severity == Severity::Error) {
 			err("interop-import", "the strict module \"" + path + "\" has errors (line " + std::to_string(d.line) + ": " + d.title + ")", at->line, at->col, "", "module has errors")
@@ -726,7 +762,7 @@ std::shared_ptr<StrictModule> StrictTc::loadModule(const std::string &path, Impo
 		auto &e = gModuleSources[path];
 		if (!e.full.empty() && e.full != full) e.ambiguous = true;
 		e.full = full;
-		e.program = mod->program;
+		e.program = emitProg;
 	}
 	return mod;
 }
@@ -784,6 +820,7 @@ void StrictTc::checkImport(ImportStmt *s) {
 			declare(nm, vi);
 			return;
 		}
+		gen::addImported(mod->program, s, s->line, s->col, lib); // generics of the module: their instances are made in this file
 		std::vector<std::string> names = s->symbols;
 		if (names.size() == 1 && names[0] == "*") {
 			names.clear();
@@ -809,6 +846,8 @@ void StrictTc::checkImport(ImportStmt *s) {
 			} else if (mod->globals.count(n)) {
 				vi.kind = VarInfo::Import;
 				vi.type = mod->globals[n];
+			} else if (gen::isImported(n)) {
+				continue; // a generic of the module: found by name where it is used
 			} else {
 				err("unknown-name", "the module \"" + lib + "\" has no name '" + n + "'", s->line, s->col, n, "not in the module");
 				vi.type = tInvalid();
@@ -1966,9 +2005,9 @@ std::vector<std::pair<std::string, VarInfo>> StrictTc::captureVars(const std::ve
 }
 
 void StrictTc::checkFunc(FuncStmt *f, ClassData *cls) {
-	if (!f->typeParams.empty())
-		err("generic-unsupported", std::string(cls ? "the method '" : "the nested function '") + f->name + "' has type parameters of its own: version 1 of generics allows them only on a top-level function and on a class", f->nameLine ? f->nameLine : f->line, f->nameLine ? f->nameCol : f->col, f->name, "type parameters here")
-			.helps.push_back("put the type parameter on the class (`define class Box[T]`) or on a top-level function");
+	if (!f->typeParams.empty() && !cls)
+		err("generic-unsupported", "the nested function '" + f->name + "' has type parameters of its own: generics are allowed on a top-level function, a class and a method", f->nameLine ? f->nameLine : f->line, f->nameLine ? f->nameCol : f->col, f->name, "type parameters here")
+			.helps.push_back("move the function to the top level, or put the type parameter on the enclosing generic");
 	fn = FnCtx();
 	fn.name = f->name;
 	fn.cls = cls;
@@ -2182,13 +2221,6 @@ void StrictTc::program(const std::vector<Stmt *> &prog) {
 	scopes.clear();
 	narrows.clear();
 	push();
-	if (isSub)
-		for (Stmt *t : prog) {
-			bool g = t && ((t->type == StmtType::CLASS && !static_cast<ClassStmt *>(t)->typeParams.empty()) || (t->type == StmtType::FUNC && !static_cast<FuncStmt *>(t)->typeParams.empty()));
-			if (g)
-				err("generic-unsupported", "a generic declaration in an imported module: version 1 of generics works inside one file", t->line, t->col, "", "generic in a module")
-					.helps.push_back("move the generic class or function into the file that uses it");
-		}
 	collect(prog);
 	// global functions, classes and built-ins are looked up by name
 	for (auto &kv : funcs) {
@@ -2254,12 +2286,17 @@ void StrictTc::program(const std::vector<Stmt *> &prog) {
 			continue;
 		if (s->type == StmtType::FUNC) {
 			auto *f = static_cast<FuncStmt *>(s);
+			inImported = !f->genericOrigin.empty() && gen::isImported(f->genericOrigin);
+			if (inImported) importedCur = f->genericOrigin;
 			checkFunc(f, nullptr);
+			inImported = false;
 		} else if (s->type == StmtType::CLASS) {
 			auto *c = static_cast<ClassStmt *>(s);
 			ClassData *cd = findClass(c->name);
 			if (!cd || cd->decl != c)
 				continue;
+			inImported = !c->genericOrigin.empty() && gen::isImported(c->genericOrigin);
+			if (inImported) importedCur = c->genericOrigin;
 			for (auto *body : {&c->publicBody, &c->privateBody, &c->protectedBody})
 				for (Stmt *m : *body) {
 					if (!m)
@@ -2276,7 +2313,13 @@ void StrictTc::program(const std::vector<Stmt *> &prog) {
 						curFn = "";
 					}
 				}
+			inImported = false;
 		}
+	}
+	if (!importedMsg.empty()) {
+		const GenericDecl *gd = gen::decl(importedWhat);
+		err("generic-unsupported", "the generic '" + importedWhat + "' imported from \"" + (gd ? gd->importPath : std::string()) + "\" does not check in this file: " + importedMsg, gd ? gd->importLine : 1, gd ? gd->importCol : 1, importedWhat, "imported generic")
+			.helps.push_back("an imported generic may use only built-in names, its type parameters and the generics of its own module: pass a helper function as an argument, or move the generic into this file");
 	}
 	if (!scopes.empty())
 		for (auto &kv : scopes[0])
@@ -2324,11 +2367,12 @@ std::vector<Diagnostic> strictTypeCheck(const std::vector<Stmt *> &prog, const S
 		ck.file = opts.file;
 		ck.dumping = opts.dump;
 		ck.knownBuiltins = opts.knownBuiltins;
+		generic = gen::any(); // an import in the first pass can bring generics in
 		ck.mono = opts.mono && generic;
 		gInferredReturns = opts.inferredReturns;
 		ck.program(generic ? gen::augment(prog, false) : prog);
 		gInferredReturns = nullptr;
-		if (generic && gen::pending()) { // instances were asked for that do not exist yet: make them and check again (this pass's messages may be wrong)
+		if (gen::any() && gen::pending()) { // instances were asked for that do not exist yet: make them and check again (this pass's messages may be wrong)
 			if (pass > 60 || gen::count() > 400) {
 				Diagnostic d;
 				d.kind = "generic-unsupported";

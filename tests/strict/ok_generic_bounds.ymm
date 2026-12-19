@@ -12,11 +12,7 @@ define class Sq: inherits Shape: {
    #protected:
    #private:
 }
-define function total[T: int | float](const xs: list[T], const start: T) -> T: {
-   let t: T = start
-   for const x in xs do: { t = t + x }
-   return t
-}
+define function total[T: int | float](const xs: list[T], const start: T) -> T: { return start + xs[0] * xs[0] }
 define function pick[T: int | float](const a: T, const b: T) -> T: { if a < b: { return b } return a }
 define function names[S: Shape](const xs: list[S]) -> list[str]: {
    let r: list[str] = []

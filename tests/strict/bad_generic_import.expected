@@ -1,0 +1,16 @@
+error[S0046 generic-unsupported]: the generic 'uses_helper' imported from "mod_generics_helper.Y" does not check in this file: 'private_helper' is not defined
+ --> bad_generic_import.Y:3:8
+  |
+3 | import uses_helper, fine, bounded from "mod_generics_helper.Y"
+  |        ^^^^^^^^^^^ imported generic
+  = help: an imported generic may use only built-in names, its type parameters and the generics of its own module: pass a helper function as an argument, or move the generic into this file
+
+error[S0047 generic-bound]: the type argument str for T of 'bounded' is not one of int | float
+ --> bad_generic_import.Y:7:12
+  |
+7 |    println(bounded("x"))
+  |            ^^^^^^^ breaks the constraint T: int | float
+  = help: the declaration says `T: int | float`: use a type that fits it
+
+error: could not compile bad_generic_import.Y (2 errors)
+rc=1

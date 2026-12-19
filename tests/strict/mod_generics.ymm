@@ -1,0 +1,28 @@
+#mode=strict
+~ a strict module with generics: a function, constrained functions, classes (one with a generic method), a generic that uses another generic of the module
+define class Pair[A, B]: {
+   #public:
+      define function __construct__(const a: A, const b: B) -> object: { let self.a: A = a let self.b: B = b }
+      define function swap() -> Pair[B, A]: { return Pair[B, A](self.b, self.a) }
+      define function show() -> str: { return "(" + string(self.a) + ", " + string(self.b) + ")" }
+   #protected:
+   #private:
+}
+define class Stack[T]: {
+   #public:
+      define function __construct__() -> object: { let self.items: list[T] = [] }
+      define function push(const x: T) -> Stack[T]: { self.items.append(x) return self }
+      define function pop() -> T: { return self.items.pop() }
+      define function size() -> int: { return length(self.items) }
+      define function mapped[U](const f: function[(T) -> U]) -> list[U]: {
+         let out: list[U] = []
+         for const x in self.items do: { out.append(f(x)) }
+         return out
+      }
+   #protected:
+   #private:
+}
+define function first[T](const xs: list[T]) -> T: { return xs[0] }
+define function twice[T: int | float](const a: T) -> T: { return a + a }
+define function zip_first[A, B](const xs: list[A], const ys: list[B]) -> Pair[A, B]: { return Pair[A, B](xs[0], ys[0]) }
+define function module_note() -> str: { return "from the module: " + string(first([1, 2])) }

@@ -1,0 +1,60 @@
+#mode=strict
+define class Box[T]: {
+   #public:
+      define function __construct__(const x: T) -> object: { let self.value: T = x }
+      define function get() -> T: { return self.value }
+      define function map[U](const f: function[(T) -> U]) -> Box[U]: { return Box[U](f(self.value)) }
+      define function pair_with[U](const other: U) -> tuple[T, U]: { return (self.value, other) }
+      define function describe[U: int | float](const scale: U) -> str: { return string(self.value) + "*" + string(scale) }
+   #protected:
+   #private:
+}
+define class Stack[T]: {
+   #public:
+      define function __construct__() -> object: { let self.items: list[T] = [] }
+      define function push(const x: T) -> Stack[T]: { self.items.append(x) return self }
+      define function mapped[U](const f: function[(T) -> U]) -> list[U]: {
+         let out: list[U] = []
+         for const x in self.items do: { out.append(f(x)) }
+         return out
+      }
+      define function fold[A](const start: A, const f: function[(A, T) -> A]) -> A: {
+         let acc: A = start
+         for const x in self.items do: { acc = f(acc, x) }
+         return acc
+      }
+   #protected:
+   #private:
+}
+define class Util: {
+   #public:
+      define function __construct__() -> object: { let self.tag: str = "util" }
+      define function twice[U](const x: U) -> list[U]: { return [x, x] }
+      define function label[U](const x: U) -> str: { return self.tag + ":" + string(x) }
+   #protected:
+   #private:
+}
+define function to_str(const n: int) -> str: { return "<" + string(n) + ">" }
+define function main() -> None: {
+   let b := Box[int](20)
+   let s := b.map(to_str)
+   println(s.get())
+   let l := b.map[float](define lambda function(const n: int) -> float: { return n / 8 })
+   println(l.get())
+   println(b.pair_with("x"))
+   println(b.pair_with[bool](true))
+   println(b.describe(3))
+   println(b.describe(1.5))
+   let st := Stack[int]()
+   st.push(1).push(2).push(3)
+   println(st.mapped(to_str))
+   println(st.fold(0, define lambda function(const a: int, const x: int) -> int: { return a + x * x }))
+   println(st.fold[str]("", define lambda function(const a: str, const x: int) -> str: { return a + string(x) }))
+   let u := Util()
+   println(u.twice(4))
+   println(u.twice[str]("ab"))
+   println(u.label(7))
+   println(u.label("z"))
+   let nested := Box[Box[int]](Box[int](5))
+   println(nested.map(define lambda function(const q: Box[int]) -> int: { return q.get() + 1 }).get())
+}

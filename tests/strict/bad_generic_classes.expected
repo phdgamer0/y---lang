@@ -1,10 +1,3 @@
-error[S0046 generic-unsupported]: the method 'map' has type parameters of its own: version 1 of generics allows them only on a top-level function and on a class
- --> bad_generic_classes.Y:7:23
-  |
-7 |       define function map[U](const f: function[(T) -> U]) -> U: { return f(self.v) }
-  |                       ^^^ type parameters here
-  = help: put the type parameter on the class (`define class Box[T]`) or on a top-level function
-
 error[S0042 generic-arity]: the parent 'Box' is generic: write its type arguments, `Box[T]`
   --> bad_generic_classes.Y:17:30
    |
@@ -113,13 +106,6 @@ warning[W0001 unused-variable]: 'g' is never read
    = suggestion: mark it as unused on purpose: `_g`
 30 ~    let _g := Box(1)
 
-error[S0023 cannot-infer-type]: Box() needs its type arguments: the class is generic
-  --> bad_generic_classes.Y:30:13
-   |
-30 |    let g := Box(1)
-   |             ^^^ generic class
-   = help: write `Box[T]()` with the type, or declare the variable: `let s: Box[int] = Box()`
-
 warning[W0001 unused-variable]: 'h' is never read
   --> bad_generic_classes.Y:31:8
    |
@@ -156,5 +142,5 @@ error[S0042 generic-arity]: 'Box' takes 1 type argument(s), got 2
 35 |    println(Box[int, str](1).get())
    |            ^^^ wrong number of type arguments
 
-error: could not compile bad_generic_classes.Y (13 errors, 8 warnings)
+error: could not compile bad_generic_classes.Y (11 errors, 8 warnings)
 rc=1
