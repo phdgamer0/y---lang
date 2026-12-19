@@ -31,6 +31,7 @@ error[S0028 overload-resolution]: no signature of str.find() takes (int) on a st
   = help: the signatures are:
   str.find(str) -> int
   str.find(str, int) -> int
+  str.find(function[(str) -> bool]) -> str | None
 
 error[S0028 overload-resolution]: no signature of str.center() takes (str) on a str
  --> bad_str_methods.Y:4:64

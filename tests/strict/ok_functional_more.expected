@@ -1,0 +1,9 @@
+{3, 4} {1, 2} {10, 20, 30, 40}
+[{3, 4}, {1, 2}] 3 false true false false
+{"apple" : 7} {"fig" : 0} [{"apple" : 7}, {"fig" : 0}] apple
+[5, 3] false true
+[1, 1, 1, 1, 1, 1] n
+["aaa", "bnn"]
+[2, 1] [8, 6]
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1743,7 +1743,7 @@ book/ch06/b08_concat.ymm	failed	no	checker: error[S0022 operator-type]: '+' does
 book/ch06/b09_search.ymm	strict	yes	
 book/ch06/b10_sort.ymm	strict	yes	
 book/ch06/b11_sort_lambda.ymm	strict	yes	
-book/ch06/b12_reverse.ymm	failed	no	checker: error[S0019 bad-call]: wrong number of arguments for list[int].reverse(): got 2 on a list[int]
+book/ch06/b12_reverse.ymm	strict	yes	
 book/ch06/b13_aggregate.ymm	failed	no	checker: error[S0022 operator-type]: list[int | float].sum() needs a collection of one number type, found list[int | float]
 book/ch06/b14_builtin_sum.ymm	strict	yes	
 book/ch06/b15_utilities.ymm	failed	no	checker: error[S0023 cannot-infer-type]: the elements of this list have different types (int and list[int])
@@ -1780,7 +1780,7 @@ book/ch06/d03_set_mutation.ymm	strict	yes
 book/ch06/d04_set_algebra.ymm	failed	no	checker: error[S0028 overload-resolution]: no signature of set[int].union() takes (list[int]) on a set[int]
 book/ch06/d05_set_plus.ymm	dynamic-by-purpose	no	the program uses an operator on the wrong types: '-' does not work on set[int] and list[int] (the original catches an error and prints it)
 book/ch06/d05b_set_order.ymm	strict	yes	
-book/ch06/d05c_set_bulk.ymm	failed	no	checker: error[S0020 no-such-member]: a set[int] has no method 'partition'
+book/ch06/d05c_set_bulk.ymm	strict	no	set method add_all at 3:5
 book/ch06/d06_set_join.ymm	strict	yes	
 book/ch06/d07_set_uses.ymm	strict	yes	
 book/ch06/d08_mistake_empty_set.ymm	dynamic-by-purpose	no	the program uses a member that does not exist: a dict[int, int] has no method 'add' (the original ends with E0015 AttributeError)
@@ -1833,7 +1833,7 @@ book/ch06/h12_search.ymm	dynamic-by-purpose	no	the program calls with the wrong 
 book/ch06/h13_tests.ymm	strict	yes	
 book/ch06/h14_sort_reverse.ymm	strict	yes	
 book/ch06/h15_string_ops.ymm	strict	yes	
-book/ch06/h16_string_functional.ymm	failed	no	checker: error[S0028 overload-resolution]: no signature of str.map() takes (function[(str) -> int]) on a str
+book/ch06/h16_string_functional.ymm	strict	yes	
 book/ch06/h17_mistake_ignore.ymm	strict	yes	
 book/ch06/h18_string_search.ymm	strict	yes	
 book/ch06/h19_string_edit.ymm	strict	yes	
@@ -1845,8 +1845,8 @@ book/ch06/i04_slice_assign.ymm	failed	no	checker: error[S0017 type-mismatch]: ca
 book/ch06/i05_slice_replace.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to the element: found int, expected list[int] (the original catches an error and prints it)
 book/ch06/j01_functional_list.ymm	strict	yes	
 book/ch06/j02_loose_trap.ymm	strict	yes	
-book/ch06/j03_functional_types.ymm	failed	no	checker: error[S0020 no-such-member]: a set[int] has no method 'select'
-book/ch06/j04_functional_dict.ymm	failed	no	checker: error[S0020 no-such-member]: a dict[str, int] has no method 'select'
+book/ch06/j03_functional_types.ymm	strict	no	set method select at 4:21
+book/ch06/j04_functional_dict.ymm	strict	no	variable type list[dict[str, int]] at 7:4
 book/ch06/j05_no_closure.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'limit' is not defined (the original ends with E0013 NameError) [after a missing annotation the checker also reports it]
 book/ch06/j06_comprehension_instead.ymm	strict	yes	
 book/ch06/j07_functional_errors.ymm	failed	no	checker: error[S0028 overload-resolution]: no signature of list[int].map() takes (int) on a list[int]

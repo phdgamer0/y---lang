@@ -1,0 +1,9 @@
+#mode=strict define function main() -> None: {
+   let s : str = "banana"
+   println(s.select(define lambda function(c: str) -> bool: { return c !== "a" }))
+   println(s.map(define lambda function(c: str) -> str: { return c.upper() }))
+   println(s.map(define lambda function(c: str) -> int: { return 1 }))
+   println(s.find(define lambda function(c: str) -> bool: { return c === "n" }))
+   println(s.All_Of(define lambda function(c: str) -> bool: { return c.isalpha() }))
+   println(s.partition(define lambda function(c: str) -> bool: { return c === "a" }))
+}

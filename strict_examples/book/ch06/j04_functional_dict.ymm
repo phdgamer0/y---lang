@@ -1,0 +1,13 @@
+#mode=strict define function main() -> None: {
+   let stock : dict[str, int] = {"apple": 7, "fig": 0, "pear": 4}
+   let long_name := define lambda function(k: str) -> bool: { return length(k) > 3 }
+   let long_names : dict[str, int] = stock.select(long_name)
+   println(typeof(long_names), length(long_names), long_names["apple"])
+   println(length(stock.reject(long_name)), stock.reject(long_name)["fig"])
+   let parts : list[dict[str, int]] = stock.partition(long_name)
+   println(typeof(parts), length(parts[0]), length(parts[1]))
+   let lengths : list[int] = stock.map(define lambda function(k: str) -> int: { return length(k) })
+   println(typeof(lengths), length(lengths))
+   println(stock.All_Of(define lambda function(k: str) -> bool: { return length(k) > 2 }))
+   println(stock.find(define lambda function(k: str) -> bool: { return k === "fig" }))
+}

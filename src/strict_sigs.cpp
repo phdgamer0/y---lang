@@ -699,6 +699,7 @@ list[T].compact() -> list[T]
 !list[T].fill(T) -> self
 !list[T].reverse() -> self
 !list[T].reverse(bool) -> self
+list[T].reverse(bool, function[(T) -> U]) -> list[U]
 !list[T].append(T) -> self
 !list[T].sort() -> self
 !list[T].sort(bool) -> self
@@ -825,8 +826,20 @@ str.One_Of(function[(str) -> bool]) -> bool
 str.select(function[(str) -> bool]) -> str
 str.reject(function[(str) -> bool]) -> str
 str.map(function[(str) -> str]) -> str
+str.map(function[(str) -> U]) -> list[U]
+str.find(function[(str) -> bool]) -> str | None
+str.partition(function[(str) -> bool]) -> list[str]
 
 # ---- dict
+dict[K, V].select(function[(K) -> bool]) -> dict[K, V]
+dict[K, V].reject(function[(K) -> bool]) -> dict[K, V]
+dict[K, V].partition(function[(K) -> bool]) -> list[dict[K, V]]
+dict[K, V].map(function[(K) -> U]) -> list[U]
+dict[K, V].find(function[(K) -> bool]) -> K | None
+dict[K, V].All_Of(function[(K) -> bool]) -> bool
+dict[K, V].Any_Of(function[(K) -> bool]) -> bool
+dict[K, V].None_Of(function[(K) -> bool]) -> bool
+dict[K, V].One_Of(function[(K) -> bool]) -> bool
 dict[K, V].get(K) -> V | None
 dict[K, V].get(K, V) -> V
 !dict[K, V].get_default(K, V) -> V
@@ -862,6 +875,15 @@ dict[K, V].sorted_keys(bool) -> list[K]
 dict[K, V].to_list() -> list[tuple[K, V]]
 
 # ---- set
+set[T].select(function[(T) -> bool]) -> set[T]
+set[T].reject(function[(T) -> bool]) -> set[T]
+set[T].map(function[(T) -> U]) -> set[U]
+set[T].partition(function[(T) -> bool]) -> list[set[T]]
+set[T].find(function[(T) -> bool]) -> T | None
+set[T].All_Of(function[(T) -> bool]) -> bool
+set[T].Any_Of(function[(T) -> bool]) -> bool
+set[T].None_Of(function[(T) -> bool]) -> bool
+set[T].One_Of(function[(T) -> bool]) -> bool
 !set[T].add(T) -> self
 !set[T].remove(T) -> self
 !set[T].discard(T) -> self
