@@ -2714,7 +2714,7 @@ book/ch10/refl8.ymm	dynamic-by-purpose	no	the program uses a member that does no
 book/ch10/refl9.ymm	strict	yes	
 book/ch10/reflect_tools.ymm	dynamic-by-purpose	no	reflection through untyped `obj` parameters (`obj.__mro__`, `__function_names__`, `__variable_pairs__`)
 book/ch10/ring.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of 'length' takes (Ring) (the original catches an error and prints it)
-book/ch10/sl2.ymm	failed	no	checker: error[E0008 SyntaxError]: Unknown type 'slice'
+book/ch10/sl2.ymm	strict	no	parameter type int | slice | str at 3:7
 book/ch10/snap2.ymm	dynamic-by-purpose	no	__variable_pairs__ reflection (heterogeneous values)
 book/ch10/sup2.ymm	strict	yes	
 book/ch10/table1.ymm	dynamic-by-purpose	no	the `op=` hooks return a str that replaces the variable (`c1 += 2` makes c1 the text "plus_eq"); the mirrored comparison `1 < t` is accepted now (FIXED, test ok_cmp_mirror)

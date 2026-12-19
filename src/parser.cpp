@@ -1405,7 +1405,7 @@ ValueType Parser::typeNameToValueType(const string &t, const Token &at) {
 		{"dict", ValueType::DICT}, {"dictionary", ValueType::DICT}, {"set", ValueType::SET},
 		{"tuple", ValueType::TUPLE}, {"range", ValueType::RANGE}, {"vector", ValueType::VECTOR}, {"bytes", ValueType::BYTES},
 		{"function", ValueType::FUNCTION}, {"lambda", ValueType::FUNCTION}, {"object", ValueType::INSTANCE},
-		{"None", ValueType::NONE}, {"file", ValueType::FILE}, {"NoType", ValueType::NOTYPE}, {"class", ValueType::CLASS}};
+		{"None", ValueType::NONE}, {"file", ValueType::FILE}, {"slice", ValueType::SLICE}, {"NoType", ValueType::NOTYPE}, {"class", ValueType::CLASS}};
 	auto it = names.find(t);
 	if (it == names.end()) {
 		if (fwFromName(t) != FW_NONE)
@@ -2467,6 +2467,7 @@ const char *typeName(ValueType t) {
 	case ValueType::BYTES: return "bytes";
 	case ValueType::DICT: return "dict";
 	case ValueType::PAIRED: return "pair";
+	case ValueType::SLICE: return "slice";
 	case ValueType::SET: return "set";
 	case ValueType::TUPLE: return "tuple";
 	case ValueType::RANGE: return "range";

@@ -16,6 +16,7 @@ TypeP tNone();
 TypeP tRange();
 TypeP tBytes();
 TypeP tJson();
+TypeP tSlice();
 TypeP tPair(TypeP k, TypeP v);
 bool strictJsonFits(TypeP t); // a value of this type is JSON-shaped (assignable to json)
 TypeP tRangeOf(TypeP elem);

@@ -663,6 +663,7 @@ V V::native(std::function<V(const std::vector<V> &)> f) {
 		return *vp(r);
 	}));
 }
+V V::slice(const V &lo, const V &hi, const V &step) { return mk(Value::Slice(*vp(lo), *vp(hi), *vp(step))); }
 V V::tup(const std::vector<V> &e) {
 	std::vector<Value> x;
 	x.reserve(e.size());
@@ -678,7 +679,15 @@ V V::dict_keys(const V &d) { V r = newlist(); for (auto &kv : static_cast<DictOb
 V V::newdict() { auto d = std::make_shared<DictObject>(); return mk(Value::Dict(d->items)); }
 void V::dict_put(V &d, const V &k, const V &v) { static_cast<DictObject *>(vp(d)->ref.get())->items[*vp(k)] = *vp(v); }
 V V::dict_vals(const V &d) { V r = newlist(); for (auto &kv : static_cast<DictObject *>(vp(d)->ref.get())->items) push(r, mk(kv.second)); return r; }
-std::string V::str(const V &v) { return valueToString(*vp(v)); }
+std::string V::str(const V &v) {
+	const Value &x = *vp(v);
+	if (x.type == ValueType::SLICE) { // the VM prints a slice as `<slice 1:3>` (its valueToString has no case for it)
+		auto *sl = static_cast<SliceObject *>(x.ref.get());
+		auto part = [](const Value &y) { return y.type == ValueType::NOTYPE || y.type == ValueType::NONE ? std::string() : valueToString(y); };
+		return "<slice " + part(sl->start) + ":" + part(sl->end) + (part(sl->step).empty() ? "" : ":" + part(sl->step)) + ">";
+	}
+	return valueToString(x);
+}
 static const Value &deref(const V &v) {
 	const Value *x = vp(v);
 	if (x->type == ValueType::REFERENCE && x->get_ptr_safe()) x = x->get_ptr_safe();

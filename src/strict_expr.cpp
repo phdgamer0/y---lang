@@ -648,9 +648,21 @@ TypeP StrictTc::index(IndexExpr *e) {
 				if (t->k != TK::Invalid && t->k != TK::Int)
 					err("bad-subscript", "a slice bound must be an int, found " + t->str(), x->line, x->col, "", t->str());
 			}
-		e->index->sty = tAny("slice");
+		e->index->sty = tSlice();
 		if (base->k == TK::Invalid)
 			return base;
+		if (base->k == TK::Class) { // a class with `__at__(s: slice)`: the VM hands it the slice object
+			auto *ms = findMethods(base->name, "__at__");
+			if (ms)
+				for (auto &m : *ms)
+					if (m->params.size() >= 1 && strictAssignable(tSlice(), m->params[0].type)) {
+						e->res = newRes(Resolved::Magic, "__at__", m->owner, m->decl, m->index);
+						return m->ret;
+					}
+			err("bad-subscript", ms ? "no __at__ of class '" + base->name + "' takes a slice" : "class '" + base->name + "' cannot be sliced: it has no __at__", e->index->line, e->index->col, "", "slice")
+				.helps.push_back("declare `__at__(s: slice)`");
+			return tInvalid();
+		}
 		if (base->k == TK::List || base->k == TK::Str || base->k == TK::Vector || base->k == TK::Bytes)
 			return base;
 		if (base->k == TK::Range)

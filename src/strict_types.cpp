@@ -70,6 +70,7 @@ static TypeP plain(ValueType t) {
 	case ValueType::BIGINT: return tBigInt();
 	case ValueType::NONE: return tNone();
 	case ValueType::RANGE: return tRange();
+	case ValueType::SLICE: return tSlice();
 	case ValueType::BYTES: return tBytes();
 	case ValueType::FILE: return tClass("file"); // S22: the handle FileStream.Open returns, writable as a type
 	default: return nullptr;

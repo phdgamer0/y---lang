@@ -61,6 +61,7 @@ TypeP tFixed(const std::string &n) { return simple(TK::Fixed, n.c_str()); }
 TypeP tNone() { static TypeP t = simple(TK::None); return t; }
 TypeP tBytes() { static TypeP t = simple(TK::Bytes); return t; }
 TypeP tJson() { static TypeP t = simple(TK::Json); return t; }
+TypeP tSlice() { static TypeP t = simple(TK::Slice); return t; }
 TypeP tRange() { static TypeP t = simple(TK::Range); return t; } // element type unknown (a declared `range`)
 TypeP tRangeOf(TypeP elem) { // S22: element type follows the bounds and step (int, or float when any is float)
 	SType t;
@@ -199,6 +200,7 @@ std::string SType::str() const {
 	case TK::None: return "None";
 	case TK::Bytes: return "bytes";
 	case TK::Json: return "json";
+	case TK::Slice: return "slice";
 	case TK::Range: return args.empty() ? "range" : list("range[");
 	case TK::List: return list("list[");
 	case TK::Set: return list("set[");
@@ -1364,6 +1366,7 @@ struct RowParser {
 		if (n == "range") return tRange();
 		if (n == "bytes") return tBytes();
 		if (n == "json") return tJson();
+		if (n == "slice") return tSlice();
 		if (n == "any") return tAny("");
 		if (n == "fixed") return tAny("fixed");
 		if (n == "num" || n == "xnum" || n == "sized" || n == "self") return tAny(n);

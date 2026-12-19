@@ -923,6 +923,7 @@ public:
 	static V lf(const std::vector<double> &x);
 	static V lb(const std::vector<B8> &x);
 	static V none();
+	static V slice(const V &lo, const V &hi, const V &step); // the VM's slice object (a missing part is None)
 	static V of(i64 x) { return i(x); }
 	static V of(I x) { return I_(x); }
 	static V of(double x) { return f(x); }

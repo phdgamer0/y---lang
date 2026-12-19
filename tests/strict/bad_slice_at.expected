@@ -1,0 +1,45 @@
+error[S0020 no-such-member]: a slice has no field 'start'
+  --> bad_slice_at.Y:18:20
+   |
+18 |          println(s.start)
+   |                    ^^^^^ slice
+   = help: built-in types have methods, not fields: call `start()` if it is one
+
+error[S0032 bad-subscript]: no __at__ of class 'OnlyInt' takes a slice
+  --> bad_slice_at.Y:29:13
+   |
+29 |    println(a[1:3])
+   |             ^ slice
+   = help: declare `__at__(s: slice)`
+
+error[S0032 bad-subscript]: class 'Plain' cannot be sliced: it has no __at__
+  --> bad_slice_at.Y:30:13
+   |
+30 |    println(p[1:3])
+   |             ^ slice
+   = help: declare `__at__(s: slice)`
+
+error[S0032 bad-subscript]: a slice bound must be an int, found float
+  --> bad_slice_at.Y:31:14
+   |
+31 |    println(c[1.5:3])
+   |              ^ float
+
+warning[W0001 unused-variable]: 's' is never read
+  --> bad_slice_at.Y:32:14
+   |
+32 |    let const s: slice = 5
+   |              ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_s`
+32 ~    let const _s: slice = 5
+
+error[S0017 type-mismatch]: cannot initialise 's': found int, expected slice
+  --> bad_slice_at.Y:32:25
+   |
+32 |    let const s: slice = 5
+   |                         ^ int
+   = help: the only implicit conversion is int to float (and int to bigint)
+
+error: could not compile bad_slice_at.Y (5 errors, 1 warning)
+rc=1

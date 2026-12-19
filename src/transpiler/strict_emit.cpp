@@ -189,6 +189,7 @@ K kindOf(TypeP t) {
 		}()) return K::RG;
 		if (strictFloatBeforeInt() && hasMember(t, TK::Int) && hasMember(t, TK::Float)) return K::X; // the VM stores an int as a float there (written order, S17)
 		return classOfType(t) ? K::O : optInner(t) ? K::P : isNumUnion(t) ? K::NM : (isScalarUnion(t) || isClassUnion(t)) ? K::U : K::X;
+	case TK::Slice: return K::RG; // `x[a:b:c]` handed to `__at__(s: slice)`: the VM's own slice object
 	case TK::Pair: return K::RG; // `pair(keys, values)`: the VM's own opaque object, held as a ys::V
 	case TK::Any: return t->name == "sized" ? K::RG : K::X; // `let f = length`: the parameter is any sized value, held as the VM's own value
 	case TK::Enum: { auto it = gEnumKind.find(t->name); return it == gEnumKind.end() ? K::X : it->second; }
@@ -7684,6 +7685,18 @@ Em Emitter::ex0(Expr *e, bool discard) {
 		if (g->object->sty && g->object->sty->k == TK::Class && g->object->sty->name == "object") unsup("member ." + g->name + " of an `object()` read without narrowing (needs `if o is C as v:`)", e->line, e->col);
 		unsup("attribute ." + g->name, e->line, e->col);
 	}
+	case ExprType::SLICE: { // `x[a:b:c]` handed to a class's `__at__(s: slice)`: the VM's slice object
+		auto *sl = static_cast<SliceExpr *>(e);
+		Expr *parts[3] = {sl->start, sl->end, sl->step};
+		std::string args;
+		for (int i = 0; i < 3; i++) {
+			if (!parts[i]) { args += std::string(i ? ", " : "") + "ys::V::none()"; continue; }
+			Em v = ex(parts[i]);
+			if (v.k != K::I) unsup("slice bound of this type", e->line, e->col);
+			args += std::string(i ? ", " : "") + vOf(v, e->line, e->col);
+		}
+		return Em{"ys::V::slice(" + args + ")", K::RG, false, e->sty};
+	}
 	case ExprType::RANGE: { // S21: `a..b`, `a...b`, `a..b..s` as a value (a for-loop header is handled by the loop)
 		auto *r = static_cast<RangeExpr *>(e);
 		if (kindOf(e->sty) != K::RG) unsup("range of this type", e->line, e->col);
@@ -11387,7 +11400,7 @@ Em Emitter::callExpr(CallExpr *c) {
 			if (v.k == K::VC) return Em{"((void)(" + v.c + "), std::string(\"vector\"))", K::S};
 			if (v.k == K::CL) return Em{"((void)(" + v.c + "), std::string(\"class\"))", K::S}; // 8F
 			if (v.k == K::TL) return Em{"((void)(" + v.c + "), std::string(\"tuple\"))", K::S};
-			if (v.k == K::RG && v.ty && (v.ty->k == TK::Class || v.ty->k == TK::Pair || v.ty->k == TK::Bytes || v.ty->k == TK::Tuple || jsonT(v.ty) || isWideUnion(v.ty) || isFxUnion(v.ty))) return Em{"ys::as_s(ys::call_func(\"typeof\", {" + v.c + "}, " + where + "))", K::S}; // a file handle
+			if (v.k == K::RG && v.ty && (v.ty->k == TK::Class || v.ty->k == TK::Pair || v.ty->k == TK::Slice || v.ty->k == TK::Bytes || v.ty->k == TK::Tuple || jsonT(v.ty) || isWideUnion(v.ty) || isFxUnion(v.ty))) return Em{"ys::as_s(ys::call_func(\"typeof\", {" + v.c + "}, " + where + "))", K::S}; // a file handle
 			if (v.k == K::RG) return Em{"((void)(" + v.c + "), std::string(\"range\"))", K::S};
 		}
 		if (n == "abs" && c->args.size() == 1) {
