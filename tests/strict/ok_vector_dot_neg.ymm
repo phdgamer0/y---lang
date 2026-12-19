@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   let const v: vector[int] = <3, 4>
+   let const w: vector[int] = <1, 2>
+   let const x: vector[float] = <0.5, 2.0>
+   println(v * w, v * x, -v, -x)
+}

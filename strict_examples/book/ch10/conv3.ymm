@@ -1,0 +1,16 @@
+#mode=strict define class Span: {
+   #public:
+      define function __construct__(a: int, b: int) -> object: {
+         let self.a : int = a
+         let self.b : int = b
+      }
+      define function __to_range__() -> range: { return range(self.a, self.b) }
+      define function __to_list__() -> list[int]: { return [self.a, self.b] }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let s : Span = Span(2, 6)
+   for i in range(s) do: { println(i) }
+   println(list(s))
+}

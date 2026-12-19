@@ -1,0 +1,11 @@
+#mode=strict define function main() -> None: {
+   let s : set[int] = {1}
+   s.add_all([5, 6])
+   println(s === {1, 5, 6})
+   s.remove_all([5])
+   println(s === {1, 6})
+   let t : set[int] = {3, 1, 2, 4}
+   println(t.any(), t.all(), t.sum(), t.min(), t.max(), t.to_list().sorted(), t.is_empty())
+   let parts : list[set[int]] = t.partition(define lambda function(x: int) -> bool: { return x > 2 })
+   println(parts[0] === {3, 4}, parts[1] === {1, 2})
+}

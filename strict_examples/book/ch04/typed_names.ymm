@@ -1,0 +1,23 @@
+#mode=strict define class Dog: {
+   #public:
+      define function __construct__(): { let self.name : str = "Rex" }
+   #private:
+   #protected:
+}
+define function twice(x: int) -> int: { return x * 2 }
+define function main() -> None: {
+   let a: int() = 1
+   let b: float() = 1.5
+   let c: bool() = false
+   let d: string() = "s"
+   let e: str() = "short spelling"
+   let f: list[int] = [1]
+   let g: tuple[int, int] = (1, 2)
+   let h: set[int] = {1}
+   let i: dict[int, int] = {1: 2}
+   let j: range = 1...5
+   let k: function[(int) -> int] = twice
+   let l: Dog = Dog()
+   let m: None = None
+   println(a, b, c, d, e, f, g, h, i, j, k(2), l.name, m)
+}

@@ -1,0 +1,9 @@
+#mode=strict define function safeDivide(a: int, b: int) -> float | None: {
+   if b === 0: { return None }
+   return a / b
+}
+define function main() -> None: {
+   let r: float | None = safeDivide(10, 0)
+   if r === None: { println("no result") } else: { println(r) }
+   println(safeDivide(10, 4))
+}

@@ -1,0 +1,16 @@
+#mode=strict let balance : int = 0
+let const LIMIT : int = 100
+
+define function deposit(n: int) -> int: {
+   if balance + n > LIMIT: throw ValueError, "over the limit"
+   balance += n
+   return balance
+}
+
+define function check(x: int) -> float: {
+   return helper(x)
+}
+
+define function helper(x: int) -> float: {
+   return 10 / x
+}

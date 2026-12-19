@@ -3233,14 +3233,27 @@ void ByteCodeCompiler::emitLoop(int loopStart, int line, int col) {
 	}
 
 void ByteCodeCompiler::emitTypeCheck(const std::shared_ptr<TypeSpec> &spec, const string &name, int line, int col) {
-	if (chunk->typeSpecs.size() >= 256)
-		throw RangeError("Too many typed declarations in one function", line, col);
-	chunk->typeSpecs.push_back(spec);
+	// an identical spec (same text, same warn flag, no default expressions) is shared: 300 `total += N` on one `int` variable need one spec, not 300
+	int specIdx = -1;
+	if (spec && spec->defaults.empty())
+		for (size_t i = 0; i < chunk->typeSpecs.size(); i++) {
+			const auto &o = chunk->typeSpecs[i];
+			if (o && o->defaults.empty() && o->warnPlain == spec->warnPlain && o->str() == spec->str()) {
+				specIdx = (int)i;
+				break;
+			}
+		}
+	if (specIdx < 0) {
+		if (chunk->typeSpecs.size() >= 256)
+			throw RangeError("Too many typed declarations in one function (limit 256 different types per function or top level)", line, col);
+		chunk->typeSpecs.push_back(spec);
+		specIdx = (int)chunk->typeSpecs.size() - 1;
+	}
 	int nameIdx = chunk->addConstant(Value::String(name));
 	if (nameIdx > 255)
 		throw RangeError("Too many names and constants in one function (limit 256 per function or top level; each variable name and each distinct value uses one)", line, col);
 	emitByte(OpCode::OP_CHECK_TYPE, line, col);
-	chunk->write((uint8_t)(chunk->typeSpecs.size() - 1), line, col);
+	chunk->write((uint8_t)specIdx, line, col);
 	chunk->write((uint8_t)nameIdx, line, col);
 }
 

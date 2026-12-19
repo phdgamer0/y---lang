@@ -1183,6 +1183,8 @@ TypeP StrictTc::binaryTypes(TokenType op, TypeP L, TypeP R, BinExpr *node, bool 
 	}
 	L = strictEnumUnder(L); // arithmetic, ordering and `+` work on the underlying int / str
 	R = strictEnumUnder(R);
+	if (op == TokenType::PLUS && ((L->k == TK::None && R->k == TK::Str) || (R->k == TK::None && L->k == TK::Str)))
+		return tStr(); // "x" + None is "xNone": `+` with a str joins the text of the other side
 	if (L->k == TK::None || R->k == TK::None)
 		return bad("None has no operators; test `x is not None` first");
 	if (isWideningUnion(L) || isWideningUnion(R)) {
@@ -1236,6 +1238,8 @@ TypeP StrictTc::binaryTypes(TokenType op, TypeP L, TypeP R, BinExpr *node, bool 
 					return tBool();
 				}
 			}
+			if (L->k != TK::Class && R->k == TK::Class && findMethods(R->name, alt)) // `1 < t` runs t.__greater__(1): the VM mirrors the operator for a class on the right
+				return tBool();
 			std::string why;
 			if (!orderable(L, R, &why))
 				return bad(why.empty() ? "" : why);
@@ -1329,6 +1333,8 @@ TypeP StrictTc::binaryTypes(TokenType op, TypeP L, TypeP R, BinExpr *node, bool 
 			return L;
 		if ((L->k == TK::Bytes && R->k == TK::Int) || (R->k == TK::Bytes && L->k == TK::Int))
 			return tBytes();
+		if (L->k == TK::Vector && R->k == TK::Vector) // vector * vector is the dot product: a number
+			return L->args[0]->k == TK::Int && R->args[0]->k == TK::Int ? tInt() : tFloat();
 		if (L->k == TK::Vector && rn)
 			return R->k == TK::Float && L->args[0]->k != TK::Float ? tVector(tFloat()) : L; // int elements times a float are floats
 		if (R->k == TK::Vector && ln)
@@ -1439,7 +1445,7 @@ TypeP StrictTc::binary(BinExpr *b, TypeP expected) {
 			return t;
 		if (t->k == TK::Int || t->k == TK::Bool)
 			return tInt();
-		if (t->k == TK::Float || t->k == TK::BigInt)
+		if (t->k == TK::Float || t->k == TK::BigInt || t->k == TK::Vector) // -<1, 2> negates every element
 			return t;
 		if (t->k == TK::Union && !t->hasNone()) {
 			std::vector<TypeP> r;
@@ -1458,6 +1464,8 @@ TypeP StrictTc::binary(BinExpr *b, TypeP expected) {
 				b->res = newRes(Resolved::Magic, "__negative__", (*ms)[0]->owner, (*ms)[0]->decl, (*ms)[0]->index);
 				return (*ms)[0]->ret ? (*ms)[0]->ret : tInvalid();
 			}
+			if (findMethods(t->name, "__r_minus__")) // no __negative__: the VM runs 0 - x, that is __r_minus__
+				return binaryTypes(TokenType::MINUS, tInt(), t, b, false);
 		}
 		if (t->hasNone() && t->k == TK::Union) {
 			err("possibly-none", "unary '-' on a value that may be None (" + t->str() + ")", b->line, b->col, "-", "may be None").helps.push_back("test `x is not None` first");

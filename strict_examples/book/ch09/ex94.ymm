@@ -1,0 +1,23 @@
+#mode=strict define class Shape: {
+   #public:
+      define function name() -> str: { return "shape" }
+      define function describe() -> str: { return "I am a " + obj.name() }
+      define function create() -> Shape: { return obj() }
+   #protected:
+   #private:
+}
+define class Circle: inherits Shape: {
+   #public:
+      define function name() -> str: { return "circle" }
+      define function describe() -> str: { return super().describe() + "!" }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   println(Shape().describe())
+   println(Circle().describe())
+   println(Circle.describe())
+   let c : Shape = Circle().create()
+   println(c.__class_name__)
+   println(Circle.create().__class_name__)
+}

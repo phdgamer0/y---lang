@@ -1,0 +1,15 @@
+#mode=strict define function inc(n: int) -> int: { return n + 1 }
+
+define function make_doubler() -> function[(int) -> int]: {
+   return define lambda function(x: int) -> int: { return x * 2 }
+}
+
+define function main() -> None: {
+   let ops : list[function[(int) -> int]] = [inc, define lambda function(x: int) -> int: { return x * 2 }]
+   println(ops[1](5))
+   println(ops[0](ops[1](5)))
+   let table : dict[str, function[(int) -> int]] = {"sq": define lambda function(x: int) -> int: { return x * x }}
+   println(table["sq"](9))
+   println((define lambda function(x: int) -> int: { return x + 100 })(1))
+   println(make_doubler()(21))
+}

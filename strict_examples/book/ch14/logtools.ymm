@@ -1,0 +1,24 @@
+#mode=strict import Regex
+import Math
+
+let const LEVELS : list[str] = ["ERROR", "WARN", "INFO"]
+
+define function level_of(line: str) -> str: {
+   let found : list[str] = Regex.search("^(\\w+) ", line)
+   if length(found) == 0: return "NONE"
+   return found[1]
+}
+
+define function count_levels(lines: list[str]) -> dict[str, int]: {
+   let counts : dict[str, int] = {}
+   for line in lines do: {
+      let lv : str = level_of(line)
+      if lv is in counts: counts[lv] += 1
+      else: counts[lv] = 1
+   }
+   return counts
+}
+
+define function percent(part: int, whole: int) -> float: {
+   return Math.RoundToPower(part * 100.0 / whole, -1)
+}

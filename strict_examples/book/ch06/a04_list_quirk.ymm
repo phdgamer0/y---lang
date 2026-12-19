@@ -1,0 +1,7 @@
+#mode=strict define function main() -> None: {
+   println(list([1, 2]))
+   println(list("abc"))
+   println(list({"a": 1, "b": 2}))
+   println(list(7))
+   println(list(1, 2, 3))
+}

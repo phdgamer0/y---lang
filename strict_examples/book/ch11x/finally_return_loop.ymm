@@ -1,0 +1,13 @@
+#mode=strict define function first_even(items: list[int]) -> int | None: {
+   for n in items do: {
+      try: {
+         if n % 2 === 0: { return n }
+      } finally do: {
+         println("checked", n)
+      }
+   }
+   return None
+}
+define function main() -> None: {
+   println(first_even([3, 5, 8, 9]))
+}

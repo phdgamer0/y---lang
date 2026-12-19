@@ -1,0 +1,53 @@
+#mode=strict define class Acc: {
+   #public:
+      define function __construct__(n: int | float) -> object: { let self.n: int | float = n }
+      define function __display__() -> str: { return "Acc(" + string(self.n) + ")" }
+      define function __plus__(k: int) -> Acc: { return Acc(self.n + k) }
+      define function __plus_eq__(k: int) -> Acc: {
+         self.n = self.n + k
+         return self
+      }
+      define function __minus_eq__(k: int) -> Acc: {
+         self.n = self.n - k
+         return self
+      }
+      define function __times_eq__(k: int) -> Acc: {
+         self.n = self.n * k
+         return self
+      }
+      define function __divide_eq__(k: int) -> Acc: {
+         self.n = self.n / k
+         return self
+      }
+      define function __int_divide_eq__(k: int) -> Acc: {
+         self.n = self.n // k
+         return self
+      }
+      define function __modulo_eq__(k: int) -> Acc: {
+         self.n = self.n % k
+         return self
+      }
+      define function __power_eq__(k: int) -> Acc: {
+         self.n = self.n ** k
+         return self
+      }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let a : Acc = Acc(10)
+   a += 5
+   println(a)
+   a -= 3
+   println(a)
+   a *= 2
+   println(a)
+   a //= 5
+   println(a)
+   a **= 3
+   println(a)
+   a %= 7
+   println(a)
+   a /= 2
+   println(a)
+}

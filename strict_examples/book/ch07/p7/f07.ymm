@@ -1,0 +1,5 @@
+#mode=strict define function main() -> None: {
+let d : dict[str, int] = {"a": 1}
+let y : int | str = d["b"] if "b" is in d else "none"
+println(y)
+}

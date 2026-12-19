@@ -1,0 +1,8 @@
+#mode=strict define function main() -> None: {
+   let l : list[int] = [1, 2, 3]
+   println(l.reverse(false), l)
+   l.reverse()
+   println(l)
+   let doubled : list[int] = [1, 2, 3].reverse(false, define lambda function(x: int) -> int: { return x * 2 })
+   println(doubled)
+}

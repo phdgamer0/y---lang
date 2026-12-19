@@ -1,0 +1,6 @@
+#mode=strict define function main() -> None: {
+   println("ab" + "cd", "n = " + 5, 5 + " apples")
+   println("ab" * 3, "ab" * 0, "ab" * -2)
+   println("x" + 1.5, "x" + true, "x" + None)
+   println("v" + [1, 2])
+}

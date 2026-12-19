@@ -1,0 +1,17 @@
+#mode=strict define function twice(x: int) -> int: {
+   return x * 2
+}
+
+define function adder(_n: int) -> function[(int) -> int]: {
+   return twice
+}
+
+define function main() -> None: {
+   let fns : list[function[(int) -> int]] = [twice, define lambda function(x: int) -> int: { return x + 1 }]
+   println(fns[0](4), fns[1](4))
+   let table : dict[str, function[(int) -> int]] = {"double": twice}
+   println(table["double"](9))
+   println((define lambda function(x: int) -> int: { return x * 3 })(2))
+   println(adder(1)(21))
+   println((twice)(5))
+}

@@ -1,0 +1,11 @@
+#mode=strict
+define class C: {
+   #public:
+      define function __r_minus__(const o: int) -> str: { return "r_minus " + string(o) }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let const c: C = C()
+   println(-c, 5 - c)
+}

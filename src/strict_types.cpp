@@ -1164,6 +1164,14 @@ void StrictTc::checkLet(LetStmt *l) {
 	if (l->spec)
 		declared = resolveSpec(l->spec.get(), ValueType::NOTYPE, false, l->line, l->col, "'" + nm + "'");
 	TypeP vt = nullptr;
+	if (!field && declared && declared->k == TK::Func && l->value && l->value->type == ExprType::LAMBDA) {
+		// `let fact: function[(int) -> int] = lambda ...` may call `fact` in its own body: the name exists (with the written type) while the body is checked
+		VarInfo pre;
+		pre.kind = fn.name.empty() && scopes.size() == 1 ? VarInfo::Global : VarInfo::Local;
+		pre.type = declared;
+		pre.isConst = l->isConst;
+		declare(nm, pre);
+	}
 	if (l->value)
 		vt = expr(l->value, declared);
 	TypeP t;
@@ -1383,6 +1391,9 @@ void StrictTc::checkAssign(AssignStmt *a) {
 			checkAgainst(a->value, target, "assign to '" + static_cast<VarExpr *>(a->target)->name + "'");
 			killNarrow(static_cast<VarExpr *>(a->target)->name);
 			// assigning None / a value narrows a `T | None` variable
+		} else if (target->k != TK::Invalid && a->target->type == ExprType::INDEX && static_cast<IndexExpr *>(a->target)->index && static_cast<IndexExpr *>(a->target)->index->type == ExprType::SLICE && target->k == TK::List && vt->k != TK::Invalid &&
+				   vt->k == TK::Tuple && strictIterElem(vt) && strictAssignable(strictIterElem(vt), target->args[0])) {
+			// `l[-2:] = (5,)`: a slice takes any collection of fitting elements
 		} else if (target->k != TK::Invalid) {
 			std::string nm = a->target->type == ExprType::GET ? "field '" + static_cast<GetExpr *>(a->target)->name + "'" : "the element";
 			checkAgainst(a->value, target, "assign to " + nm);
@@ -2093,8 +2104,14 @@ void StrictTc::program(const std::vector<Stmt *> &prog) {
 		if (!ms || ms->empty() || !(*ms)[0]->ret)
 			return nullptr;
 		TypeP rt = (*ms)[0]->ret;
-		if (TypeP e = strictIterElem(rt))
-			return e;
+		static thread_local int depth = 0; // `__traverse__` returning `self` (the object is its own iterator) must not recurse for ever
+		if (rt->k != TK::Class || depth < 4) {
+			depth++;
+			TypeP e = strictIterElem(rt);
+			depth--;
+			if (e)
+				return e;
+		}
 		if (rt->k == TK::Class) { // an iterator object: `__advance__(step)` gives each element
 			auto *adv = gCurrent->findMethods(rt->name, "__advance__");
 			if (adv && !adv->empty() && (*adv)[0]->ret && (*adv)[0]->ret->k != TK::None)
