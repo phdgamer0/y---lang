@@ -67,3 +67,7 @@ Remaining cost after the change (`perf`, `xs[i]` body): `Value::List` 30% + list
 ## Tests
 
 `tests/typed_args_flat`: after every mutation path (append, insert, extend, index store, slice store, `+=`, alias, `@` out-param inside a called function, sort/reverse, dict value store, dict key store, nested inner append, `list[int | str]`, `list[float]` widening, bool in `list[int]`) the typed call still raises on a wrong element. Note: once a list has been passed to a typed parameter it keeps its `elemSpec`, so a later wrong write is already refused at the write (`fl inner write TypeError`).
+
+## Checks (D156)
+
+`tests/run.sh` 344/0, `tests/strict/run.sh` 256/0, `checks_for_change.sh feature-transpiler` (VM change: corpus, native-all, fuzz) exit 0, `strict_examples_check.py --all`: 3866 rows, 1 verification failure `book/ch04/conv_int.ymm` (`int(2 ** 80)` raises OverflowError; the same on a ymm built before this change, so not from this work), `strict_sanitize.py tests/strict/native`: clean 1004.
