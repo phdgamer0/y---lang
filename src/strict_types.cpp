@@ -152,6 +152,10 @@ TypeP StrictTc::resolveSpec(const TypeSpec *s, ValueType base, bool havePlain, i
 		if (s->args.size() != 2)
 			return tInvalid();
 		return tDict(resolveSpec(s->args[0].get(), ValueType::NOTYPE, false, line, col, what), resolveSpec(s->args[1].get(), ValueType::NOTYPE, false, line, col, what));
+	case ValueType::PAIRED:
+		if (s->args.size() != 2)
+			return tInvalid();
+		return tPair(resolveSpec(s->args[0].get(), ValueType::NOTYPE, false, line, col, what), resolveSpec(s->args[1].get(), ValueType::NOTYPE, false, line, col, what));
 	case ValueType::TUPLE: {
 		if (s->args.empty())
 			return tInvalid();

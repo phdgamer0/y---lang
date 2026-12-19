@@ -13,7 +13,7 @@ import argparse, os, re, subprocess, sys, tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BASE = {**{k: k for k in ("int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64", "float32", "float64")}, "int": "integer", "bigint": "integer", "float": "float", "str": "string", "bool": "boolean", "None": "None",
         "list": "list", "dict": "dictionary", "set": "set", "tuple": "tuple", "vector": "vector", "file": "file", "range": "range",
-        "function": "function", "class": "class"}
+        "function": "function", "class": "class", "pair": "pair"}
 
 
 def dyn_names(static):

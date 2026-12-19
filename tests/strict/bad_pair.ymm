@@ -1,0 +1,13 @@
+#mode=strict
+~ a pair is opaque: no members, containers only, one key type, and its type is checked
+define function main() -> None: {
+   let const p := pair(["a"], [1])
+   println(p.keys())
+   println(p.first)
+   println(pair("ab", [1, 2]))
+   println(pair(1, 2))
+   println(dict(p, pair([2], [3])))
+   let const q: pair[int, int] = pair(["a"], [1])
+   println(dict("a": 1, 2: 3))
+   println(p[0])
+}

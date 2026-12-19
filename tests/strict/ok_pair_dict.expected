@@ -1,0 +1,14 @@
+{"x" : 1, "y" : 2}
+{1 : 10, 2 : 20, 3 : 30}
+{1 : 5, 2 : 6}
+{"a" : 1, "b" : 2}
+pair 2
+2
+{"a" : 1, "b" : 2}
+{"a" : 1, "b" : 2}
+{"a" : 1, "b" : 2.5}
+{"a" : 1, "b" : 2}
+{1 : "one", 2 : "two"}
+{"p" : 1.5, "q" : 2.5}
+Program finished successfully in X seconds with code 0
+rc=0

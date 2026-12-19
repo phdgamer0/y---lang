@@ -88,6 +88,7 @@ TypeP tSet(TypeP e) { return cont(TK::Set, {e}); }
 TypeP tVector(TypeP e) { return cont(TK::Vector, {e}); }
 TypeP tDict(TypeP k, TypeP v) { return cont(TK::Dict, {k, v}); }
 TypeP tTuple(const std::vector<TypeP> &e) { return cont(TK::Tuple, e); }
+TypeP tPair(TypeP k, TypeP v) { return cont(TK::Pair, {k, v}); }
 // the value of a variadic parameter `*xs: T`: a tuple of any length, every element a T
 TypeP tVarTuple(TypeP e) {
 	if (e->k == TK::Invalid) return e;
@@ -203,6 +204,7 @@ std::string SType::str() const {
 	case TK::Set: return list("set[");
 	case TK::Vector: return list("vector[");
 	case TK::Dict: return list("dict[");
+	case TK::Pair: return list("pair[");
 	case TK::Tuple: return flex ? "tuple[" + args[0]->str() + ", ...]" : list("tuple[");
 	case TK::Class: return name == "path" ? "Path" : name == "permission" ? "Permission" : name == "serial" ? "Serial" : name; // the FileStream types are written with a capital
 	case TK::ClassObj: return name.empty() ? "class" : "class[" + name + "]";
@@ -364,9 +366,11 @@ bool strictUnify(TypeP p, TypeP a, Bindings &b) {
 		if (n == "xnum") // an int, float, bigint or fixed-width number (range bounds)
 			return a->isNum() || a->k == TK::Fixed;
 		if (n == "sized")
-			return a->k == TK::List || a->k == TK::Set || a->k == TK::Dict || a->k == TK::Tuple || a->k == TK::Str || a->k == TK::Range || a->k == TK::Vector || a->k == TK::Bytes || (a->k == TK::Class && a->name == "file");
-		if (n == "iter" || n == "seq") {
+			return a->k == TK::List || a->k == TK::Set || a->k == TK::Dict || a->k == TK::Tuple || a->k == TK::Str || a->k == TK::Range || a->k == TK::Vector || a->k == TK::Bytes || a->k == TK::Pair || (a->k == TK::Class && a->name == "file");
+		if (n == "iter" || n == "seq" || n == "cont") {
 			if (n == "seq" && a->k != TK::List && a->k != TK::Tuple)
+				return false;
+			if (n == "cont" && a->k != TK::List && a->k != TK::Tuple && a->k != TK::Set && a->k != TK::Range) // `pair(...)` takes containers, not a str or a dict (TypeError in the VM)
 				return false;
 			TypeP e = strictIterElem(a);
 			if (!e)
@@ -408,6 +412,7 @@ bool strictUnify(TypeP p, TypeP a, Bindings &b) {
 	case TK::Set:
 	case TK::Vector:
 	case TK::Dict:
+	case TK::Pair:
 	case TK::Tuple:
 		if (a->k != p->k)
 			return false;
@@ -446,6 +451,7 @@ TypeP strictSubst(TypeP p, const Bindings &b, TypeP self) {
 	case TK::Set: return tSet(strictSubst(p->args[0], b, self));
 	case TK::Vector: return tVector(strictSubst(p->args[0], b, self));
 	case TK::Dict: return tDict(strictSubst(p->args[0], b, self), strictSubst(p->args[1], b, self));
+	case TK::Pair: return tPair(strictSubst(p->args[0], b, self), strictSubst(p->args[1], b, self));
 	case TK::Tuple: {
 		std::vector<TypeP> e;
 		for (TypeP x : p->args)
@@ -517,6 +523,8 @@ static const char *kRows = R"ROWS(
 .bytes(iter[int]) -> bytes
 .set(iter[T]) -> set[T]
 .set(T, T, *T) -> set[T]
+.pair(cont[K], cont[V]) -> pair[K, V]
+.dict(pair[K, V], *pair[K, V]) -> dict[K, V]
 .typeof(any) -> str
 .isConst(any) -> bool
 .isLocked(any) -> bool
@@ -1395,8 +1403,9 @@ struct RowParser {
 		if (n == "permission") return tClass("permission");
 		if (n == "serial") return tClass("serial");
 		if (n == "dict") return tDict(a[0], a[1]);
+		if (n == "pair") return tPair(a[0], a[1]);
 		if (n == "tuple") return varTuple ? tVarTuple(a[0]) : tTuple(a);
-		if (n == "iter" || n == "seq") {
+		if (n == "iter" || n == "seq" || n == "cont") {
 			return strictAnyWith(n, a);
 		}
 		return tInvalid();

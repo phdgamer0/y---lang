@@ -189,6 +189,7 @@ K kindOf(TypeP t) {
 		}()) return K::RG;
 		if (strictFloatBeforeInt() && hasMember(t, TK::Int) && hasMember(t, TK::Float)) return K::X; // the VM stores an int as a float there (written order, S17)
 		return classOfType(t) ? K::O : optInner(t) ? K::P : isNumUnion(t) ? K::NM : (isScalarUnion(t) || isClassUnion(t)) ? K::U : K::X;
+	case TK::Pair: return K::RG; // `pair(keys, values)`: the VM's own opaque object, held as a ys::V
 	case TK::Any: return t->name == "sized" ? K::RG : K::X; // `let f = length`: the parameter is any sized value, held as the VM's own value
 	case TK::Enum: { auto it = gEnumKind.find(t->name); return it == gEnumKind.end() ? K::X : it->second; }
 	case TK::Func: {
@@ -11177,8 +11178,25 @@ Em Emitter::callExpr(CallExpr *c) {
 	}
 	case Resolved::Builtin: {
 		const std::string &n = c->res->name;
+		if (n == "dict" && !c->args.empty() && named(c->args[0])) { // `dict("a": 1)`: the dict literal {"a": 1}
+			std::vector<std::pair<Expr *, Expr *>> items;
+			for (auto *a : c->args) {
+				if (!named(a)) unsup("named argument to a built-in", c->line, c->col);
+				items.push_back({static_cast<BinExpr *>(a)->left, static_cast<BinExpr *>(a)->right});
+			}
+			DictExpr de(items);
+			de.line = c->line; de.col = c->col; de.sty = c->sty;
+			return ex(&de);
+		}
 		for (auto *a : c->args)
 			if (named(a)) unsup("named argument to a built-in", c->line, c->col);
+		if (n == "pair" || (n == "dict" && !c->args.empty() && c->args[0]->sty && c->args[0]->sty->k == TK::Pair)) { // the VM's own opaque pair object; `dict(pair(...), ...)` builds the dict there and reads it back
+			std::string as;
+			for (size_t i = 0; i < c->args.size(); i++) as += (i ? ", " : "") + vOf(ex(c->args[i]), c->line, c->col);
+			std::string call = "ys::call_func(" + quote(n) + ", {" + as + "}, " + std::to_string(c->line) + ", " + std::to_string(c->col) + ")";
+			if (n == "pair") return Em{call, K::RG, false, c->sty};
+			return fromV(call, c->sty, c->line, c->col);
+		}
 		if (n == "vector") return vecCall(c);
 		if (fwFromName(n) != FW_NONE) return fxCall(c, fwFromName(n));
 		if (n == "println" || n == "print") {
@@ -11355,7 +11373,7 @@ Em Emitter::callExpr(CallExpr *c) {
 			if (v.k == K::VC) return Em{"((void)(" + v.c + "), std::string(\"vector\"))", K::S};
 			if (v.k == K::CL) return Em{"((void)(" + v.c + "), std::string(\"class\"))", K::S}; // 8F
 			if (v.k == K::TL) return Em{"((void)(" + v.c + "), std::string(\"tuple\"))", K::S};
-			if (v.k == K::RG && v.ty && (v.ty->k == TK::Class || v.ty->k == TK::Bytes || v.ty->k == TK::Tuple || jsonT(v.ty) || isWideUnion(v.ty) || isFxUnion(v.ty))) return Em{"ys::as_s(ys::call_func(\"typeof\", {" + v.c + "}, " + where + "))", K::S}; // a file handle
+			if (v.k == K::RG && v.ty && (v.ty->k == TK::Class || v.ty->k == TK::Pair || v.ty->k == TK::Bytes || v.ty->k == TK::Tuple || jsonT(v.ty) || isWideUnion(v.ty) || isFxUnion(v.ty))) return Em{"ys::as_s(ys::call_func(\"typeof\", {" + v.c + "}, " + where + "))", K::S}; // a file handle
 			if (v.k == K::RG) return Em{"((void)(" + v.c + "), std::string(\"range\"))", K::S};
 		}
 		if (n == "abs" && c->args.size() == 1) {

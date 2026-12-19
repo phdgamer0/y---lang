@@ -1,0 +1,25 @@
+#mode=strict
+~ the opaque pair[K, V] type: pair(keys, values), dict(pair, ...), dict("a": 1) typed like a literal
+define function build(const keys: list[str], const values: list[int]) -> int: {
+   let const p: pair[str, int] = pair(keys, values)
+   println(typeof(p), length(p))
+   return length(dict(p))
+}
+
+define function main() -> None: {
+   let const d := dict(pair(["x", "y"], [1, 2]))
+   println(d)
+   println(dict(pair(1...3, [10, 20, 30])))
+   println(dict(pair([1, 1, 2], [5, 6, 7])))
+   println(dict(pair(["a", "b", "c"], [1, 2])))
+   println(build(["k", "l"], [7, 8]))
+   println(dict(pair(["a"], [1]), pair(["b"], [2])))
+   let const e: dict[str, int] = dict("a": 1, "b": 2)
+   println(e)
+   println(dict("a": 1, "b": 2.5))
+   println(dict(a: 1, b: 2))
+   println(dict(1: "one", 2: "two"))
+   let names: list[str] = ["p", "q"]
+   let const q := pair(names, [1.5, 2.5])
+   println(dict(q))
+}

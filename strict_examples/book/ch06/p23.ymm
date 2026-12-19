@@ -1,0 +1,13 @@
+#mode=strict define function main() -> None: {
+   println(list(), tuple(), set(), dict())
+   println(list(1, 2, 3), tuple(1, 2), set(1, 1, 2))
+   println(list([1, 2]), list({3}), list((4, 5)), list(1...3))
+   println(set([1, 1, 2]), set((3, 3)), set(1...3))
+   println(tuple([1, 2]), tuple({3}), tuple(1...3))
+   println(list(7), typeof(list(7)))
+   let a : list[int] = list(1...3)
+   a.append(4)
+   println(a)
+   println(dict(pair(["x", "y"], [1, 2])))
+   println(dict(pair(1...3, [10, 20, 30])), dict(pair([1,1,2], [5, 6, 7])))
+}

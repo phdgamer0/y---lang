@@ -1726,7 +1726,7 @@ book/ch06/a02_empty.ymm	dynamic-by-purpose	no	an empty collection literal with n
 book/ch06/a02b_empty_tuple.ymm	strict	yes	
 book/ch06/a03_convert.ymm	strict	no	library result of type set[None] at 2:29
 book/ch06/a04_list_quirk.ymm	strict	yes	
-book/ch06/a05_pair.ymm	failed	no	checker: error[S0027 no-signature]: the built-in 'dict' has no strict signature yet
+book/ch06/a05_pair.ymm	strict	yes	
 book/ch06/a06_equality.ymm	strict	yes	
 book/ch06/a07_membership.ymm	strict	yes	
 book/ch06/a08_tuple_in.ymm	strict	yes	
@@ -1891,8 +1891,8 @@ book/ch06/p19.ymm	strict	yes
 book/ch06/p2.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of list[int].get() takes (int, str) on a list[int] (the original catches an error and prints it)
 book/ch06/p20.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: wrong number of arguments for list[str].sort(): got 3 on a list[str] (the original catches an error and prints it)
 book/ch06/p21.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of str.map() takes (function[(str) -> int]) on a str (the original catches an error and prints it)
-book/ch06/p22.ymm	failed	no	checker: error[S0027 no-signature]: the built-in 'dict' has no strict signature yet
-book/ch06/p23.ymm	failed	no	checker: error[S0027 no-signature]: the built-in 'dict' has no strict signature yet
+book/ch06/p22.ymm	dynamic-by-purpose	no	deliberate TypeError: `pair("ab", [1, 2])` (a pair takes containers, not a str); the checker refuses the call
+book/ch06/p23.ymm	strict	no	library result of type set[None] at 2:29
 book/ch06/p3.ymm	dynamic-by-purpose	no	`a.extend(5)` and `a.extend((1, 2))` deliberate TypeErrors
 book/ch06/p4.ymm	dynamic-by-purpose	no	mixed nested lists (`flatten`), `join` of mixed elements, heap and sample methods
 book/ch06/p5.ymm	strict	yes	
@@ -3252,7 +3252,7 @@ book/ch13/catchimport.ymm	library	no	the library 'Nope' has no strict signatures
 book/ch13/cb.ymm	strict	yes	
 book/ch13/changepi.ymm	dynamic-by-purpose	no	the program writes a const: cannot assign to 'Math': it is const (ConstError at run time) (the original ends with E0027 ConstError)
 book/ch13/circular.ymm	strict	yes	
-book/ch13/collection_builders.ymm	failed	no	checker: error[S0027 no-signature]: the built-in 'dict' has no strict signature yet
+book/ch13/collection_builders.ymm	strict	no	library result of type set[None] at 4:20
 book/ch13/constfn.ymm	dynamic-by-purpose	no	`Sqrt = 5` assigns to an imported function (const): deliberate ConstError; imported function used as a value
 book/ch13/counter.ymm	strict	yes	
 book/ch13/cwd_dependent.ymm	strict	yes	
@@ -3361,13 +3361,13 @@ book/ch13/odd.ymm	strict	no	import of even.ymm (module not available or named tw
 book/ch13/p1.ymm	strict	yes	
 book/ch13/p2.ymm	strict	yes	
 book/ch13/p3.ymm	strict	yes	
-book/ch13/p4.ymm	failed	no	checker: error[S0027 no-signature]: the built-in 'dict' has no strict signature yet
+book/ch13/p4.ymm	skip	no	output of the original differs between two runs (time, random or a timing line)
 book/ch13/p5.ymm	strict	yes	
 book/ch13/p6.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of 'length' takes (int) (the original ends with E0017 TypeError)
 book/ch13/p7.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
 book/ch13/p8.ymm	strict	yes	
 book/ch13/p9.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: wrong number of arguments for 'input': got 2 (the original ends with E0017 TypeError)
-book/ch13/pair_builder.ymm	failed	no	checker: error[S0027 no-signature]: the built-in 'pair' has no strict signature yet
+book/ch13/pair_builder.ymm	strict	yes	
 book/ch13/print_basics.ymm	strict	yes	
 book/ch13/print_line.ymm	strict	yes	
 book/ch13/pure.ymm	strict	yes	

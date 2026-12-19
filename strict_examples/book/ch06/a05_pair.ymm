@@ -1,0 +1,7 @@
+#mode=strict define function main() -> None: {
+   let d : dict[str, int] = dict(pair(["x", "y"], [1, 2]))
+   println(d)
+   println(dict(pair(1...3, [10, 20, 30])))
+   println(dict(pair([1, 1, 2], [5, 6, 7])))
+   println(dict(pair(["a", "b", "c"], [1, 2])))
+}
