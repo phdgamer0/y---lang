@@ -11320,7 +11320,7 @@ Em Emitter::callExpr(CallExpr *c) {
 				uint8_t fk = fxK(v.ty);
 				if (n == "float") return Em{fk == FW_U64 ? "ys::tof(ys::fx::u64_to_I(" + v.c + "))" : "(double)(" + v.c + ")", K::F};
 				if (fwIsFloat(fk)) return Em{"ys::d2i((double)(" + v.c + "), " + where + ")", K::I, true};
-				if (fk == FW_U64) return Em{"ys::fx::u64_to_I(" + v.c + ")", K::I, true};
+				if (fk == FW_U64) return n == "int" ? Em{"ys::int_of(ys::fx::u64_to_I(" + v.c + "), " + where + ")", K::I, true} : Em{"ys::fx::u64_to_I(" + v.c + ")", K::I, true};
 				return Em{"(long long)(" + v.c + ")", K::I};
 			}
 			if (v.k == K::O && (n == "int" || n == "float")) { // the class's own __to_int__ / __to_float__ (the VM insists on an int / a number)
@@ -11345,7 +11345,7 @@ Em Emitter::callExpr(CallExpr *c) {
 				if (v.k == K::S) return Em{"ys::as_f(ys::call_func(\"float\", {ys::V::of(" + v.c + ")}, " + where + "))", K::F};
 				unsup("float() of this type", c->line, c->col);
 			}
-			if (v.k == K::I) return v;
+			if (v.k == K::I) return v.big ? Em{"ys::int_of(" + v.c + ", " + where + ")", K::I, true} : v;
 			if (v.k == K::B) return Em{"(long long)(" + v.c + ")", K::I};
 			if (v.k == K::F) return Em{"ys::d2i(" + v.c + ", " + where + ")", K::I, true};
 			if (v.k == K::S) return Em{"ys::as_I(ys::call_func(\"int\", {ys::V::of(" + v.c + ")}, " + where + "))", K::I, true};

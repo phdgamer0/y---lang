@@ -426,6 +426,7 @@ inline double fmodf_(double a, double b, int line, int col) {
 	return (r != 0 && ((r < 0) != (b < 0))) ? r + b : r;
 }
 I ffloor(double a, double b, int line, int col);	// float `//`
+I int_of(I x, int line, int col); // int(bigint): an int when it fits 64 bits, else OverflowError (the VM's int())
 I from_double(double d, int line, int col);			// int(float)
 inline I d2i(double d, int line, int col) {
 	if (d > -9.0e18 && d < 9.0e18) return I{(i64)d, nullptr};
@@ -685,7 +686,8 @@ template <class T> inline std::vector<T> list_mul(const std::vector<T> &v, I n) 
 	}
 	return r;
 }
-inline bool list_has_big(I x, const std::vector<i64> &v) { if (x.b) { big_free(x.b); return false; } return std::find(v.begin(), v.end(), x.v) != v.end(); }
+bool big_small(I x, i64 &out); // a boxed BigInt that fits 64 bits: its value (`===` to that int); frees the box
+inline bool list_has_big(I x, const std::vector<i64> &v) { if (x.b && !big_small(x, x.v)) return false; return std::find(v.begin(), v.end(), x.v) != v.end(); }
 template <class T> inline std::vector<T> list_cat(const std::vector<T> &a, const std::vector<T> &b) { std::vector<T> r(a); r.insert(r.end(), b.begin(), b.end()); return r; }
 // `x is in (a, b, c)`: an element of the same type that is equal
 template <class T, class E> inline bool tup_eq(const T &x, const E &e) { if constexpr (std::is_same_v<T, E>) return x == e; else return false; }

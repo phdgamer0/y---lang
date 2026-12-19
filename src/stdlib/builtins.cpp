@@ -262,8 +262,13 @@ void Interpreter::registerBuiltins() {
 			v = fixedToPlain(v); // int(uint8(5)) is the plain int 5; int(float32(2.5)) truncates like a float
 		if (v.type == ValueType::INT)
 			return v;
-		if (v.type == ValueType::BIGINT)
-			return v;
+		if (v.type == ValueType::BIGINT) { // int(x) of a bigint: an int when it fits 64 bits, else OverflowError (2026-12-19)
+			long long small;
+			auto *bo = static_cast<BigIntObject *>(v.ref.get());
+			if (bo->fitsInt64(small))
+				return Value::Int(small);
+			throw OverflowError(fwBigToIntMsg(*bo), l, c);
+		}
 		if (v.type == ValueType::BOOL)
 			return Value::Int(v.asBool() ? 1 : 0);
 		if (v.type == ValueType::FLOAT) {
@@ -298,6 +303,8 @@ void Interpreter::registerBuiltins() {
 	env->set("bigint", Value::Native([intFn](const vector<Value> &args, int l, int c) {
 		rejectKeywordArgs("bigint", args, l, c);
 		Value v;
+		if (args.size() == 1 && args[0].type == ValueType::BIGINT)
+			return args[0];
 		try {
 			v = intFn(args, l, c); // same conversions as int(), then widened
 		} catch (LangError &e) {

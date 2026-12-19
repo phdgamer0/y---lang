@@ -649,7 +649,7 @@ TypeP StrictTc::index(IndexExpr *e) {
 				{
 					Diagnostic &d = err("bad-subscript", "a slice bound must be an int, found " + t->str(), x->line, x->col, "", t->str());
 					if (t->k == TK::BigInt)
-						d.helps.push_back("a bigint never becomes an int by itself, even when its value is small: write `int(x)` (a value that does not fit 64 bits stays a bigint, and storing it in an int raises TypeError at run time)");
+						d.helps.push_back("a bigint never becomes an int by itself, even when its value is small: write `int(x)` (it raises OverflowError when the value does not fit 64 bits)");
 				}
 			}
 		e->index->sty = tSlice();
@@ -699,7 +699,7 @@ TypeP StrictTc::index(IndexExpr *e) {
 		{
 			Diagnostic &d = err("bad-subscript", "an index must be an int, found " + idx->str(), e->index->line, e->index->col, "", idx->str());
 			if (idx->k == TK::BigInt)
-				d.helps.push_back("a bigint never becomes an int by itself, even when its value is small: write `int(x)` (a value that does not fit 64 bits stays a bigint, and storing it in an int raises TypeError at run time)");
+				d.helps.push_back("a bigint never becomes an int by itself, even when its value is small: write `int(x)` (it raises OverflowError when the value does not fit 64 bits)");
 		}
 		if (base->k == TK::Str)
 			return tStr();

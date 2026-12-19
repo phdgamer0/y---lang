@@ -2188,3 +2188,10 @@ Branch `strict/rulings7` from `feature-transpiler`; notes in `docs/longtail.md` 
 - One function value for built-ins / library functions with one signature, bound and unbound method values, opaque `pair[K, V]` and `dict(k: v)`, json reflection values, common-field reads on a class union, a `slice` type for `__at__`, `int(x)` hint for bigint. Each has native support except value reflection.
 - Findings for the owner: `Math.__function_names__` is a dict in the VM; a slice has no members in the VM; `===` of a typed bigint and an int is false; `int(big)` of a too-large value is a TypeError at the store, not an OverflowError.
 - Generics: design only (`docs/generics-design.md`, 10 questions).
+
+## Fixes 12 (D152)
+
+- `===` / `!==` between a bigint and an int compares the value (`Value::strictEquals`): `let r: bigint = 0; r === 0` is true, also for `is in`, `list.index`, dict and set keys. Hashing: a BigInt that fits 64 bits hashes as the int of that value (before, every BigInt hashed alike), so `{5: ..}[bigint(5)]` works and one set holds one 5. bigint vs float stays false (as `1 === 1.0`). `base_conversion` strict copies use `===` again.
+- `int(bigint)` raises OverflowError past 64 bits (`int overflow: int(V) (N bits) needs M bits, int holds 64 (signed: 63+sign)`), in the VM and both native backends; strict hint text updated. `int(1e30)` and `int("huge")` still give a bigint; `int(uint64 > 2**63-1)` now raises.
+- Book: only `examples/ch04/conv_int.ymm` (`int(2 ** 80)`) changes.
+- Tests: `fixes12_bigint_eq` in `tests/`, `tests/transpile`, `tests/strict/native`.

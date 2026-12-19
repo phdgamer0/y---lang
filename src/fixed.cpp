@@ -140,6 +140,20 @@ std::string fwCtorOverflowMsg(uint8_t k, const std::string &shown) {
 	return std::string(fwName(k)) + "(" + shown + ") does not fit " + fwRangeText(k);
 }
 
+// int(x) of a bigint that does not fit 64 bits (one text for the VM and both native runtimes); same form as fwOverflowDetail
+std::string fwBigToIntMsg(const BigIntObject &b) {
+	size_t top = b.chunks.size() - 1;
+	int bits = (int)top * 32;
+	for (uint32_t t = b.chunks[top]; t; t >>= 1)
+		bits++;
+	int ones = 0;
+	for (uint32_t c : b.chunks)
+		ones += __builtin_popcount(c);
+	int needs = b.isNegative && ones == 1 ? bits : bits + 1; // -(2**k) needs k+1 bits in two's complement
+	std::string shown = b.chunks.size() > 4 ? std::string(b.isNegative ? "-" : "") + "..." : valueToString(Value::BigInt(std::make_shared<BigIntObject>(b)));
+	return "int overflow: int(" + shown + ") " + bitsText(bits) + " needs " + std::to_string(needs) + " bits, int holds 64 (signed: 63+sign)";
+}
+
 Value Value::Fixed(uint8_t kind, long long bits) {
 	Value v;
 	v.type = ValueType::FIXED;

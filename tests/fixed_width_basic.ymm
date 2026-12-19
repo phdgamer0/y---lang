@@ -56,7 +56,7 @@ define function main(): {
    println(float32(0.5) < 0.75, float32(0.1) == 0.1, float32(0.1) === float32(0.1), float32(1) < uint8(2))
    println(uint8(255) > 254.5, uint64(18446744073709551615) < 1.8446744073709552e19)
    println("-- conversions")
-   println(int(uint8(7)), float(uint8(7)), string(uint8(7)), bool(uint8(0)), bool(uint8(2)), int(float32(2.75)), int(uint64(18446744073709551615)))
+   println(int(uint8(7)), float(uint8(7)), string(uint8(7)), bool(uint8(0)), bool(uint8(2)), int(float32(2.75)), int(uint64(9223372036854775807)))
    println(string(float32(0.1)), f"{uint8(5)} and {float32(2.5)}", uint8(5) + "x")
    println(uint8(65) is uint8, uint8(65) is int, 5 is uint8, 3i8 is int8, 3i8 is uint8)
    println("-- keys and containers")
