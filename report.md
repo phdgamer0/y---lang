@@ -2254,3 +2254,10 @@ Branch `strict/generics1` from `feature-transpiler`; user text `docs/generics.md
 - Measured: VM refcounts are atomic only once a thread exists (`__libc_single_threaded`): +15..42% cycles on object-heavy benchmarks with one idle thread. Corrects proposal 2.7; supports "multi-worker VM only after measuring" (Q7).
 - Measured: back-edge budget counter +1.5..3.6% instructions, about +1% cycles (flag `-DYLANG_BACKEDGE_BUDGET`, off).
 - Phase 2 needs: task switch of `g_hot`/`g_taskCtx` with per-task VM stacks, per-task collector walk, no helper threads in the VM, a tick on calls, pinned re-entrant `run()` sites. Details: proposal 9.4.
+
+## FFI proposal (D161)
+
+- Design only, no code: `docs/ffi-proposal.md` (branch `docs/ffi`). Calling plain C functions from `.so`/`.dylib`/`.dll` with typed `extern "lib": { define function ... }` blocks, no C++ wrapper.
+- Recommendation: libffi (optional dependency, vendored for MSVC) in the VM; `extern "C"` declarations with run-time `dlsym` loading in the strict native backend (`--ffi=link` optional); `ptr`/`ptr[T]` fixed kind, `extern struct` (C layout), `@` out-params, `owned_str`, synchronous callbacks first (thunk pool in native), `int`/`float` banned in extern signatures, lint (not `unsafe` blocks) in v1, crash-trace names the foreign function.
+- Library impact (estimate): raylib about 85-90% and sdl3 about 80% of calls could become pure `.ymm` + extern (generator already exists); 6 of 9 libraries stay C++ (no C ABI). Phases 0-2 (useful core) 14-17 days, everything 45-60.
+- 15 owner questions in section 9. Nothing started.
