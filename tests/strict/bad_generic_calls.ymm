@@ -1,0 +1,19 @@
+#mode=strict
+define function same[T](const a: T, const b: T) -> bool: { return a === b }
+define function first[T](const xs: list[T]) -> T: { return xs[0] }
+define function make[T]() -> T: { let x: list[T] = [] return x[0] }
+define function twice[A, B](const a: A, const b: B) -> tuple[A, B]: { return (a, b) }
+define function main() -> None: {
+   println(same(1, "x"))
+   println(same[int](1, "x"))
+   println(same[int, str](1, 2))
+   println(same[str](1, 2))
+   println(first(5))
+   println(first([1, 2], 3))
+   println(make())
+   println(twice[int](1, 2))
+   let f := first
+   let g := twice[int, str]
+   println(g)
+   let xs: list[str] = first([[1]])
+}

@@ -1,0 +1,49 @@
+// Generics version 1 (docs/generics.md): the registry of generic declarations and their instances, shared by the strict type checker passes.
+// An instance is an ordinary declaration made by parsing the generic's tokens again with the type parameters bound (Parser::instantiate), named
+// `Stack_int`; the checker types and checks it like any other class or function. A generic body is checked once as the instance whose type
+// arguments are the opaque types `T` (TK::Var).
+#ifndef YLANG_STRICT_GENERIC_HPP
+#define YLANG_STRICT_GENERIC_HPP
+#include "ylang/strict_sigs.hpp"
+#include <map>
+#include <string>
+#include <vector>
+
+struct GenericDecl {
+	Stmt *decl = nullptr;
+	bool isClass = false;
+	std::string name;
+	std::vector<std::string> tparams;
+};
+struct GenInst {
+	std::string name;	  // `Stack_int`
+	std::string key;	  // `Stack[int]` (what the user reads)
+	std::string generic; // `Stack`
+	std::vector<TypeP> args;
+	Stmt *decl = nullptr; // the ClassStmt / FuncStmt made for it
+	bool hasVar = false;  // an argument contains a type parameter: a checking instance, never emitted
+	bool isClass = false;
+};
+namespace gen {
+void reset(const std::vector<Stmt *> &prog); // finds the generic declarations of a program and makes their checking instances
+bool any();
+const GenericDecl *decl(const std::string &name);
+const GenInst *instOf(const std::string &instanceName);
+// the instance of `generic` for these type arguments; null when it does not exist yet (it is made between two checker passes) or an argument is invalid
+const GenInst *request(const std::string &generic, const std::vector<TypeP> &args);
+bool materialize();	// makes the requested instances; true when there were any
+bool pending();
+size_t count();
+const GenericDecl *biggest(); // the generic with the most instances (the one that grows without end)
+// the program with every generic declaration replaced by its instances (a program without generics gives itself)
+std::vector<Stmt *> augment(const std::vector<Stmt *> &prog, bool emission);
+std::string display(const std::string &name);	  // `Stack_int` -> `Stack[int]`; any other name gives itself
+std::string fixText(const std::string &text);	  // every instance name in a message shown as the user wrote it
+bool hasVar(TypeP t);
+TypeP subst(TypeP t, const std::map<std::string, TypeP> &b); // type parameters replaced; an instance of a generic class is requested again (Invalid when it is pending)
+bool unify(TypeP pattern, TypeP actual, std::map<std::string, TypeP> &b);
+bool pendingSeen(); // an instance was asked for during this pass that does not exist yet
+void clearPendingSeen();
+} // namespace gen
+
+#endif

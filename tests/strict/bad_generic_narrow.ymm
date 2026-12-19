@@ -1,0 +1,16 @@
+#mode=strict
+define function kind[T](const a: T) -> str: {
+   if a is int: { return "int" }
+   if a is not None: { return "something" }
+   return "none"
+}
+define class Box[T]: {
+   #public:
+      define function __construct__(const v: T) -> object: { let self.v: T = v }
+      define function is_text() -> bool: { return self.v is str }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   println(kind(1))
+}

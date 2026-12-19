@@ -22,6 +22,7 @@ enum class TK { Invalid, // an error was reported; compatible with everything, s
 	Slice,  // `slice` (2026-12-19): what `x[a:b:c]` hands an `__at__`; opaque (the VM gives it no members), usable as a parameter type
 	Pair,   // `pair[K, V]` (2026-12-19): the opaque object `pair(keys, values)` returns; only `dict(...)`, `length`, `typeof` and printing take it
 	Json,   // `json` (2026-12-19): None, bool, int, bigint, float, str, list[json] or dict[str, json]; no members: narrow it with `is dict as d` first
+	Var,    // name: a type parameter inside a generic declaration (docs/generics.md): opaque, only stored, returned, passed on, printed and compared with ===
 	Fixed   // name: int8 .. uint64, float32, float64 (prototype, docs/fixed-width-proto.md); no implicit conversion in or out
 };
 
@@ -67,6 +68,8 @@ struct StrictOptions {
 	bool dump = false;
 	std::string *dumpOut = nullptr; // when set: filled with the type dump
 	std::vector<std::string> knownBuiltins; // the global names of the interpreter (built-in functions and classes)
+	bool mono = false; // native backend: instantiate the generics and rewrite the AST to the instances (never for a program the VM runs)
+	std::vector<Stmt *> *monoOut = nullptr; // with mono: the program to emit (the generic declarations replaced by their instances)
 	const std::map<const FuncStmt *, const SType *> *inferredReturns = nullptr; // the linter's second pass: the result type of functions written without `-> T`
 };
 

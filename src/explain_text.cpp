@@ -450,6 +450,59 @@ ymm says: '.x' on an `object()`: its class is not known; narrow it first with `i
 How to fix:
     if o is C as v: { return v.x }
 )TXT"},
+		{"generic-arity", R"TXT(A generic declaration takes exactly the type arguments it lists, and a generic class must always be named with them.
+
+Example:
+    define class Stack[T]: { ... }
+    let s: Stack = Stack[int]()
+
+ymm says: 'Stack' takes 1 type argument(s): write Stack[T]
+
+How to fix:
+Write `Stack[int]`, one type argument for each name in the brackets of the declaration.
+)TXT"},
+		{"generic-operation", R"TXT(Inside a generic declaration a value of type `T` can be stored, returned, passed on, printed and compared with `===` and `!==`. Nothing else is allowed, because T may be any type (there are no constraints in version 1).
+
+Example:
+    define function add[T](a: T, b: T) -> T: { return a + b }
+
+ymm says: '+' on a value of type T: a type parameter has no operators or members
+
+How to fix:
+Write the function for the concrete types (two overloads), or take a function argument that does the work: `define function fold[T](xs: list[T], f: function[(T, T) -> T]) -> T`.
+)TXT"},
+		{"generic-conflict", R"TXT(The arguments of a call to a generic function must give each type parameter one type.
+
+Example:
+    define function same[T](a: T, b: T) -> T: { return a }
+    same(1, "x")
+
+ymm says: the arguments give T both int and str
+
+How to fix:
+Pass values of one type, or write the type argument: `same[str](...)`.
+)TXT"},
+		{"generic-narrow", R"TXT(A type test on a value of type `T` (`x is int`) would make a generic function do different things for different types. That is overloading, not generics.
+
+Example:
+    define function f[T](x: T) -> None: { if x is int: { println("int") } }
+
+ymm says: 'x' has the type parameter T: it cannot be narrowed
+
+How to fix:
+Write one function per type (overloads), or test the value at the call site where its type is known.
+)TXT"},
+		{"generic-unsupported", R"TXT(Generics version 1 has: generic functions, generic classes, explicit type arguments, inference from the call. It does not have: methods with type parameters of their own, a generic function that shares its name with another function, generics imported from a module, constraints.
+
+Example:
+    define function first[T](xs: list[T]) -> T: { return xs[0] }
+    let f = first
+
+ymm says: 'first' has type parameters: write first[int]
+
+How to fix:
+Write the type arguments (`first[int]`), or move the generic into the file that uses it.
+)TXT"},
 		{"duplicate-overload", R"TXT(Overloads differ in their parameter types; a second definition with the same types can never be chosen.
 
 Example:

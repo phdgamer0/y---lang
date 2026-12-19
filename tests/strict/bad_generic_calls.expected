@@ -1,0 +1,103 @@
+error[S0044 generic-conflict]: the arguments of 'same' give T both int (argument 1) and str (argument 2)
+ --> bad_generic_calls.Y:7:12
+  |
+7 |    println(same(1, "x"))
+  |            ^^^^ conflicting types
+  = help: pass values of one type, or write the type argument: `same[int](...)`
+
+error[S0017 type-mismatch]: cannot call 'same[int]': argument 2 ('b') is str but the parameter is int
+ --> bad_generic_calls.Y:8:12
+  |
+8 |    println(same[int](1, "x"))
+  |            ^^^^
+  = help: the definition is same[int](a: int, b: int) -> bool
+
+error[S0042 generic-arity]: 'same' takes 1 type argument(s), got 2
+ --> bad_generic_calls.Y:9:12
+  |
+9 |    println(same[int, str](1, 2))
+  |            ^^^^ wrong number of type arguments
+
+error[S0017 type-mismatch]: cannot call 'same[str]': argument 1 ('a') is int but the parameter is str
+  --> bad_generic_calls.Y:10:12
+   |
+10 |    println(same[str](1, 2))
+   |            ^^^^
+   = help: the definition is same[str](a: str, b: str) -> bool
+
+error[S0017 type-mismatch]: cannot call 'first': argument 1 ('xs') is int but the parameter is list[T]
+  --> bad_generic_calls.Y:11:12
+   |
+11 |    println(first(5))
+   |            ^^^^^
+   = help: the definition is first[T](xs: list[T]) -> T
+
+warning[W0036 argument-count]: 'first' is called with 2 arguments, but it takes 1
+  --> bad_generic_calls.Y:12:12
+   |
+12 |    println(first([1, 2], 3))
+   |            ^^^^^
+   = help: the definition is on line 3; this call raises an argument error when it runs
+
+error[S0019 bad-call]: cannot call 'first[int]': 'first[int]' takes 1 argument, got more
+  --> bad_generic_calls.Y:12:12
+   |
+12 |    println(first([1, 2], 3))
+   |            ^^^^^
+   = help: the definition is first[int](xs: list[int]) -> int
+
+error[S0023 cannot-infer-type]: the type parameter T of 'make' cannot be inferred from this call
+  --> bad_generic_calls.Y:13:12
+   |
+13 |    println(make())
+   |            ^^^^ cannot infer T
+   = help: write the type argument: `make[int](...)`
+
+error[S0042 generic-arity]: 'twice' takes 2 type argument(s), got 1
+  --> bad_generic_calls.Y:14:12
+   |
+14 |    println(twice[int](1, 2))
+   |            ^^^^^ wrong number of type arguments
+
+warning[W0001 unused-variable]: 'f' is never read
+  --> bad_generic_calls.Y:15:8
+   |
+15 |    let f := first
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_f`
+15 ~    let _f := first
+
+error[S0046 generic-unsupported]: 'first' has type parameters: write the type arguments, `first[int]`
+  --> bad_generic_calls.Y:15:13
+   |
+15 |    let f := first
+   |             ^^^^^ generic function
+
+warning[W0044 never-changed]: 'g' is never changed
+  --> bad_generic_calls.Y:16:8
+   |
+16 |    let g := twice[int, str]
+   |        ^ only read
+   = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const g`
+16 ~    let const g := twice[int, str]
+
+warning[W0001 unused-variable]: 'xs' is never read
+  --> bad_generic_calls.Y:18:8
+   |
+18 |    let xs: list[str] = first([[1]])
+   |        ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_xs`
+18 ~    let _xs: list[str] = first([[1]])
+
+error[S0017 type-mismatch]: cannot initialise 'xs': found list[int], expected list[str]
+  --> bad_generic_calls.Y:18:24
+   |
+18 |    let xs: list[str] = first([[1]])
+   |                        ^^^^^ list[int]
+   = help: the only implicit conversion is int to float (and int to bigint)
+
+error: could not compile bad_generic_calls.Y (10 errors, 4 warnings)
+rc=1

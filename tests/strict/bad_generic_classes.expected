@@ -1,0 +1,160 @@
+error[S0046 generic-unsupported]: the method 'map' has type parameters of its own: version 1 of generics allows them only on a top-level function and on a class
+ --> bad_generic_classes.Y:7:23
+  |
+7 |       define function map[U](const f: function[(T) -> U]) -> U: { return f(self.v) }
+  |                       ^^^ type parameters here
+  = help: put the type parameter on the class (`define class Box[T]`) or on a top-level function
+
+error[S0042 generic-arity]: the parent 'Box' is generic: write its type arguments, `Box[T]`
+  --> bad_generic_classes.Y:17:30
+   |
+17 | define class Wrong: inherits Box: {
+   |                              ^^^ type arguments missing
+
+warning[W0001 unused-variable]: 'a' is never read
+  --> bad_generic_classes.Y:24:8
+   |
+24 |    let a: Box = Box[int](1)
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_a`
+24 ~    let _a: Box = Box[int](1)
+
+error[S0042 generic-arity]: 'Box' takes 1 type argument(s): write Box[T]
+  --> bad_generic_classes.Y:24:11
+   |
+24 |    let a: Box = Box[int](1)
+   |           ^^^ in the type of 'a'
+
+warning[W0001 unused-variable]: 'b' is never read
+  --> bad_generic_classes.Y:25:8
+   |
+25 |    let b: Box[int, int] = Box[int](1)
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_b`
+25 ~    let _b: Box[int, int] = Box[int](1)
+
+error[S0042 generic-arity]: 'Box' takes 1 type argument(s): write Box[T]
+  --> bad_generic_classes.Y:25:11
+   |
+25 |    let b: Box[int, int] = Box[int](1)
+   |           ^^^ in the type of 'b'
+
+warning[W0001 unused-variable]: 'c' is never read
+  --> bad_generic_classes.Y:26:8
+   |
+26 |    let c: Box[str] = Box[int](1)
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_c`
+26 ~    let _c: Box[str] = Box[int](1)
+
+error[S0017 type-mismatch]: cannot initialise 'c': found Box[int], expected Box[str]
+  --> bad_generic_classes.Y:26:22
+   |
+26 |    let c: Box[str] = Box[int](1)
+   |                      ^^^ Box[int]
+   = help: the only implicit conversion is int to float (and int to bigint)
+
+warning[W0001 unused-variable]: 'd' is never read
+  --> bad_generic_classes.Y:27:8
+   |
+27 |    let d: Box[int | str] = Box[int](1)
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_d`
+27 ~    let _d: Box[int | str] = Box[int](1)
+
+error[S0017 type-mismatch]: cannot initialise 'd': found Box[int], expected Box[int | str]
+  --> bad_generic_classes.Y:27:28
+   |
+27 |    let d: Box[int | str] = Box[int](1)
+   |                            ^^^ Box[int]
+   = help: the only implicit conversion is int to float (and int to bigint)
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> bad_generic_classes.Y:28:8
+   |
+28 |    let e: int = Box[str]("a").get()
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+28 ~    let _e: int = Box[str]("a").get()
+
+error[S0017 type-mismatch]: cannot initialise 'e': found str, expected int
+  --> bad_generic_classes.Y:28:30
+   |
+28 |    let e: int = Box[str]("a").get()
+   |                              ^ str
+   = help: the only implicit conversion is int to float (and int to bigint)
+
+warning[W0001 unused-variable]: 'f' is never read
+  --> bad_generic_classes.Y:29:8
+   |
+29 |    let f: Plain[int] = Plain()
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_f`
+29 ~    let _f: Plain[int] = Plain()
+
+error[S0042 generic-arity]: 'Plain' is not a generic class: it takes no type arguments
+  --> bad_generic_classes.Y:29:11
+   |
+29 |    let f: Plain[int] = Plain()
+   |           ^^^^^ not generic
+
+warning[W0001 unused-variable]: 'g' is never read
+  --> bad_generic_classes.Y:30:8
+   |
+30 |    let g := Box(1)
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_g`
+30 ~    let _g := Box(1)
+
+error[S0023 cannot-infer-type]: Box() needs its type arguments: the class is generic
+  --> bad_generic_classes.Y:30:13
+   |
+30 |    let g := Box(1)
+   |             ^^^ generic class
+   = help: write `Box[T]()` with the type, or declare the variable: `let s: Box[int] = Box()`
+
+warning[W0001 unused-variable]: 'h' is never read
+  --> bad_generic_classes.Y:31:8
+   |
+31 |    let h: Box[int] = Box[int]("x")
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_h`
+31 ~    let _h: Box[int] = Box[int]("x")
+
+error[S0017 type-mismatch]: cannot call the constructor of 'Box[int]': argument 1 ('v') is str but the parameter is int
+  --> bad_generic_classes.Y:31:22
+   |
+31 |    let h: Box[int] = Box[int]("x")
+   |                      ^^^
+   = help: the definition is __construct__(v: int)
+
+error[S0017 type-mismatch]: cannot call 'Box[int].put': argument 1 ('v') is str but the parameter is int
+  --> bad_generic_classes.Y:33:5
+   |
+33 |    i.put("s")
+   |     ^
+   = help: the definition is put(v: int) -> None
+
+error[S0017 type-mismatch]: cannot call 'takes': argument 1 ('b') is Box[int] but the parameter is Box[int | str]
+  --> bad_generic_classes.Y:34:4
+   |
+34 |    takes(Box[int](2))
+   |    ^^^^^
+   = help: the definition is takes(b: Box[int | str]) -> None
+
+error[S0042 generic-arity]: 'Box' takes 1 type argument(s), got 2
+  --> bad_generic_classes.Y:35:12
+   |
+35 |    println(Box[int, str](1).get())
+   |            ^^^ wrong number of type arguments
+
+error: could not compile bad_generic_classes.Y (13 errors, 8 warnings)
+rc=1

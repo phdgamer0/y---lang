@@ -1,0 +1,23 @@
+error[S0045 generic-narrow]: a type test on a value of type T: a generic body does the same for every type, so a type parameter cannot be narrowed
+ --> bad_generic_narrow.Y:3:9
+  |
+3 |    if a is int: { return "int" }
+  |         ^^ T
+  = help: write one function per type (overloads), or test the value where its type is known, at the call site
+
+error[S0045 generic-narrow]: a type test on a value of type T: a generic body does the same for every type, so a type parameter cannot be narrowed
+ --> bad_generic_narrow.Y:4:9
+  |
+4 |    if a is not None: { return "something" }
+  |         ^^ T
+  = help: write one function per type (overloads), or test the value where its type is known, at the call site
+
+error[S0045 generic-narrow]: a type test on a value of type T: a generic body does the same for every type, so a type parameter cannot be narrowed
+  --> bad_generic_narrow.Y:10:58
+   |
+10 |       define function is_text() -> bool: { return self.v is str }
+   |                                                          ^^ T
+   = help: write one function per type (overloads), or test the value where its type is known, at the call site
+
+error: could not compile bad_generic_narrow.Y (3 errors)
+rc=1

@@ -1,0 +1,21 @@
+warning[W0024 unused-parameter]: parameter 'b' is never read
+ --> bad_generic_unsupported.Y:3:43
+  |
+3 | define function pick[T](const a: T, const b: T) -> T: { return a }
+  |                                           ^
+  = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+error[S0046 generic-unsupported]: 'pick' is a generic declaration and is defined again: version 1 of generics has no overloads of a generic
+ --> bad_generic_unsupported.Y:3:1
+  |
+3 | define function pick[T](const a: T, const b: T) -> T: { return a }
+  | ^^^^^^ second definition
+
+error[S0046 generic-unsupported]: too many instances of generic declarations: a generic function that calls itself with a larger type each time (`f[list[T]]` inside `f[T]`) never ends
+ --> bad_generic_unsupported.Y:4:1
+  |
+4 | define function grow[T](const x: T, const n: int) -> int: {
+  | ^^^^^^ 'grow' keeps making new instances
+
+error: could not compile bad_generic_unsupported.Y (2 errors, 1 warning)
+rc=1

@@ -48,6 +48,11 @@ const std::vector<LintInfo> &strictTable() {
 		{"instance-method-on-class", "an instance method (its body uses `self`) called on the class itself, with no object"},
 		{"override-result", "a method that overrides another with a different result type (no covariance)"},
 		{"unnarrowed-object", "a field or method of an `object()` value that was not narrowed to a class first"},
+		{"generic-arity", "a generic function or class written with the wrong number of type arguments, or a generic class named without any"},
+		{"generic-operation", "an operation on a value of a type parameter `T` (`+`, `<`, a method, an index, a call): version 1 has no constraints"},
+		{"generic-conflict", "the arguments of a call to a generic function give different types to one type parameter"},
+		{"generic-narrow", "a type test on a value whose type is a type parameter: a generic body behaves the same for every type"},
+		{"generic-unsupported", "a generic form version 1 does not have (a method with its own type parameters, an overloaded generic, a generic imported from a module, a generic function used as a value without type arguments)"},
 	};
 	return table;
 }
@@ -258,7 +263,7 @@ struct Checker {
 				bare(plainBase, what, line, col, focus);
 			return;
 		}
-		if (spec->isJson)
+		if (spec->isJson || !spec->tvar.empty())
 			return; // `json`: its members are fixed
 		if (!spec->alts.empty()) {
 			for (auto &a : spec->alts)

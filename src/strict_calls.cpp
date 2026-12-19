@@ -1,5 +1,6 @@
 // Stage S2 of `#mode=strict`: calls (functions, methods, constructors, built-ins, function values) resolved at compile time.
 #include "strict_internal.hpp"
+#include "strict_generic.hpp"
 #include "strict_walk.hpp"
 #include <algorithm>
 
@@ -151,7 +152,7 @@ bool StrictTc::bindArgs(FuncInfo &fi, std::vector<Expr *> &args, std::vector<Typ
 }
 
 // the one overload of `cands` that fits; reports when none or several do
-static TypeP userCallArgs(StrictTc &ck, Expr *node, std::vector<Expr *> &args, std::vector<std::shared_ptr<FuncInfo>> &cands, const std::string &shown, Resolved::Kind kind, std::vector<CopyMode> *modes) {
+TypeP strictUserCall(StrictTc &ck, Expr *node, std::vector<Expr *> &args, std::vector<std::shared_ptr<FuncInfo>> &cands, const std::string &shown, Resolved::Kind kind, std::vector<CopyMode> *modes) {
 	(void)modes;
 	// hints for the arguments: one candidate, or all agreeing at a position
 	std::vector<TypeP> types(args.size(), tInvalid());
@@ -342,7 +343,7 @@ TypeP StrictTc::constructorCall(CallExpr *c, ClassData *cd) {
 	}
 	std::vector<std::shared_ptr<FuncInfo>> cands = *ms;
 	// the constructor of a parent may be private/protected: not our concern here (same rule as methods)
-	TypeP r = userCallArgs(*this, c, c->args, cands, "the constructor of '" + cd->name + "'", Resolved::Constructor, &c->modes);
+	TypeP r = strictUserCall(*this, c, c->args, cands, "the constructor of '" + cd->name + "'", Resolved::Constructor, &c->modes);
 	if (c->res)
 		const_cast<Resolved *>(c->res)->owner = cd->name;
 	(void)r;
@@ -403,18 +404,23 @@ TypeP StrictTc::call(CallExpr *c, TypeP expected) {
 		if (ft->k == TK::Class) {
 			if (auto *ms = findMethods(ft->name, "__call__")) {
 				std::vector<std::shared_ptr<FuncInfo>> cands = *ms;
-				return userCallArgs(*this, c, c->args, cands, "'" + ft->name + ".__call__'", Resolved::Magic, &c->modes);
+				return strictUserCall(*this, c, c->args, cands, "'" + ft->name + ".__call__'", Resolved::Magic, &c->modes);
 			}
 		}
 		if (ft->k == TK::ClassObj) // a class held in a value: calling it makes an instance of the class (or a subclass)
 			return callClassValue(c, ft);
 		for (auto *a : c->args)
 			expr(isNamedArg(a) ? static_cast<BinExpr *>(a)->right : a);
+		if (refuseVar(ft, "a call", c))
+			return tInvalid();
 		if (ft->k != TK::Invalid)
 			err("not-callable", "a value of type " + ft->str() + " is not callable", c->line, c->col, "", ft->str());
 		return tInvalid();
 	}
 	const std::string &name = c->name;
+	if (const GenericDecl *gd = gen::decl(name))
+		if (!lookup(name))
+			return genericCall(c, *gd, expected);
 	if (name == "cppCompile") { // S0013 reports it
 		for (auto *a : c->args)
 			expr(isNamedArg(a) ? static_cast<BinExpr *>(a)->right : a);
@@ -430,7 +436,7 @@ TypeP StrictTc::call(CallExpr *c, TypeP expected) {
 		switch (vi->kind) {
 		case VarInfo::Function: {
 			std::vector<std::shared_ptr<FuncInfo>> cands = vi->funcs; // a copy: checking the arguments may rebuild the scopes
-			return userCallArgs(*this, c, c->args, cands, "'" + name + "'", Resolved::UserFunction, &c->modes);
+			return strictUserCall(*this, c, c->args, cands, "'" + name + "'", Resolved::UserFunction, &c->modes);
 		}
 		case VarInfo::Class: {
 			ClassData *cd = findClass(vi->cls);
@@ -453,12 +459,14 @@ TypeP StrictTc::call(CallExpr *c, TypeP expected) {
 			if (t->k == TK::Class)
 				if (auto *ms = findMethods(t->name, "__call__")) {
 					std::vector<std::shared_ptr<FuncInfo>> cands = *ms;
-					return userCallArgs(*this, c, c->args, cands, "'" + name + "'", Resolved::Magic, &c->modes);
+					return strictUserCall(*this, c, c->args, cands, "'" + name + "'", Resolved::Magic, &c->modes);
 				}
 			if (t->k == TK::ClassObj)
 				return callClassValue(c, t);
 			for (auto *a : c->args)
 				expr(isNamedArg(a) ? static_cast<BinExpr *>(a)->right : a);
+			if (refuseVar(t, "a call", c))
+				return tInvalid();
 			if (t->k != TK::Invalid)
 				err("not-callable", "'" + name + "' is a " + t->str() + ", not a function", c->line, c->col, name, t->str());
 			return tInvalid();
@@ -795,7 +803,7 @@ TypeP StrictTc::superCall(MethodCallExpr *m) {
 		auto *ms = own && own->methods.count(m->method) ? &own->methods[m->method] : nullptr;
 		if (ms) {
 			std::vector<std::shared_ptr<FuncInfo>> cands = *ms;
-			TypeP r = userCallArgs(*this, m, m->args, cands, "'super()." + m->method + "'", Resolved::SuperCall, nullptr);
+			TypeP r = strictUserCall(*this, m, m->args, cands, "'super()." + m->method + "'", Resolved::SuperCall, nullptr);
 			return m->method == "__construct__" ? tNone() : r;
 		}
 		ClassData *pd = findClass(p);
@@ -818,9 +826,10 @@ TypeP StrictTc::methodCall(MethodCallExpr *m, TypeP expected) {
 	if (m->object && m->object->type == ExprType::CALL && !static_cast<CallExpr *>(m->object)->callee && static_cast<CallExpr *>(m->object)->name == "super")
 		return superCall(m);
 	TypeP ot = expr(m->object);
-	if (ot->k == TK::Invalid) {
+	if (ot->k == TK::Invalid || ot->k == TK::Var) {
 		for (auto *a : m->args)
 			expr(isNamedArg(a) ? static_cast<BinExpr *>(a)->right : a);
+		refuseVar(ot, "the method '" + m->method + "'", m);
 		return tInvalid();
 	}
 	if (ot->k == TK::Module && ot->name.compare(0, 5, "file:") == 0) {
@@ -838,14 +847,14 @@ TypeP StrictTc::methodCall(MethodCallExpr *m, TypeP expected) {
 		}
 		if (mod->funcs.count(m->method)) {
 			std::vector<std::shared_ptr<FuncInfo>> cands = mod->funcs[m->method];
-			r = userCallArgs(*this, m, m->args, cands, "'" + m->method + "'", Resolved::UserFunction, nullptr);
+			r = strictUserCall(*this, m, m->args, cands, "'" + m->method + "'", Resolved::UserFunction, nullptr);
 		} else if (mod->classes.count(m->method)) {
 			ClassData *cd = mod->classes[m->method].get();
 			classes[m->method] = mod->classes[m->method];
 			auto *ms = findMethods(cd->name, "__construct__");
 			if (ms) {
 				std::vector<std::shared_ptr<FuncInfo>> cands = *ms;
-				userCallArgs(*this, m, m->args, cands, "the constructor of '" + cd->name + "'", Resolved::Constructor, nullptr);
+				strictUserCall(*this, m, m->args, cands, "the constructor of '" + cd->name + "'", Resolved::Constructor, nullptr);
 			} else
 				for (auto *a : m->args)
 					expr(isNamedArg(a) ? static_cast<BinExpr *>(a)->right : a);
@@ -896,7 +905,7 @@ TypeP StrictTc::methodCall(MethodCallExpr *m, TypeP expected) {
 					return tInvalid();
 				}
 				std::vector<std::shared_ptr<FuncInfo>> cands = *ms;
-				return userCallArgs(*this, m, m->args, cands, "'" + ot->name + "." + m->method + "'", Resolved::StaticMethod, nullptr);
+				return strictUserCall(*this, m, m->args, cands, "'" + ot->name + "." + m->method + "'", Resolved::StaticMethod, nullptr);
 			}
 			for (auto *a : m->args)
 				expr(isNamedArg(a) ? static_cast<BinExpr *>(a)->right : a);
@@ -925,7 +934,7 @@ TypeP StrictTc::methodCall(MethodCallExpr *m, TypeP expected) {
 					return tInvalid();
 				}
 			std::vector<std::shared_ptr<FuncInfo>> cands = *ms;
-			return userCallArgs(*this, m, m->args, cands, "'" + ot->name + "." + m->method + "'", Resolved::Method, nullptr);
+			return strictUserCall(*this, m, m->args, cands, "'" + ot->name + "." + m->method + "'", Resolved::Method, nullptr);
 		}
 		// a field that holds a function
 		if (const FieldInfo *f = findField(ot->name, m->method))
