@@ -3635,7 +3635,7 @@ book/ch15/arith.ymm	strict	yes
 book/ch15/big/bigcall.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0033 RangeError too (Too many elements or arguments in one expression (limit 255))
 book/ch15/big/biglist.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0033 RangeError too (Too many elements or arguments in one expression (limit 255))
 book/ch15/big/biglist1.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0033 RangeError too (Too many elements or arguments in one expression (limit 255))
-book/ch15/big/early.ymm	failed	no	checker: error[E0033 RangeError]: Too many typed declarations in one function
+book/ch15/big/early.ymm	strict	yes	
 book/ch15/big/list255.ymm	strict	yes	
 book/ch15/big/many.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0033 RangeError too (Too many names and constants in one function (limit 256 per function or top leve)
 book/ch15/big/typedmany.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0033 RangeError too (Too many names and constants in one function (limit 256 per function or top leve)
@@ -3704,7 +3704,7 @@ book/ch15/p4/d/e21.ymm	strict	yes
 book/ch15/p4/d/f1_old.ymm	strict	yes	
 book/ch15/p4/dic255.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0033 RangeError too (Too many names and constants in one function (limit 256 per function or top leve)
 book/ch15/p4/dic256.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0033 RangeError too (Too many elements or arguments in one expression (limit 255))
-book/ch15/p4/early.ymm	failed	no	checker: error[E0033 RangeError]: Too many typed declarations in one function
+book/ch15/p4/early.ymm	strict	yes	
 book/ch15/p4/edge253.ymm	strict	yes	
 book/ch15/p4/edge254.ymm	strict	yes	
 book/ch15/p4/late.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0033 RangeError too (Too many names and constants in one function (limit 256 per function or top leve)
@@ -3789,7 +3789,7 @@ book/ch15/tour/t_coll.ymm	strict	yes
 book/ch15/tour/t_import.ymm	strict	yes	
 book/ch15/tour/t_logic.ymm	strict	yes	
 book/ch15/tour/t_loops.ymm	strict	yes	
-book/ch15/tour/t_many.ymm	failed	no	checker: error[E0033 RangeError]: Too many typed declarations in one function
+book/ch15/tour/t_many.ymm	strict	yes	
 book/ch15/tour/t_multi.ymm	strict	yes	
 book/ch15/tour/t_skip.ymm	strict	yes	
 book/ch15/tour/t_skipn.ymm	strict	yes	
