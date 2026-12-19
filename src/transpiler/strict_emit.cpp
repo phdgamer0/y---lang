@@ -5132,10 +5132,12 @@ public:
 		}
 		bool gElem = lv && lv->k == K::G && lv->ty && lv->ty->args.size() == 1 && (kindOf(lv->ty->args[0]) == K::LI || kindOf(lv->ty->args[0]) == K::LF || kindOf(lv->ty->args[0]) == K::LB || kindOf(lv->ty->args[0]) == K::S) && !bigT(lv->ty->args[0]);
 		const bool oElem = lv && lv->k == K::LO && lv->ty && lv->ty->k == TK::List && lv->ty->args.size() == 1 && l->sty && cppT(l->sty) == cppT(lv->ty->args[0]) && classOfType(l->sty) && !refHookOf(classOfType(l->sty)->name) && !copyClasses.count(classOfType(l->sty)->name); // 8D: `@l[i]` of a list of objects: the slot
-		if (!lv || lv->global || !lv->aliasOk || lv->boxed || lv->isAlias || !(lv->k == K::LI || lv->k == K::LF || lv->k == K::LB || gElem || oElem || (lv->k == K::D && !lv->gcnt.empty()))) unsup("reference into this list", l->line, l->col);
+		// 8M: `let r: bigint = @l[i]` of a `list[bigint | int]`: r is the element's ys::Num cell (kept alive by the reference) seen as an owning int
+		const bool numElem = lv && lv->k == K::G && lv->ty && lv->ty->k == TK::List && lv->ty->args.size() == 1 && bigT(lv->ty->args[0]) && l->sty && l->sty->k == TK::BigInt && l->spec != nullptr && cppK(lv->k, lv->ty) == "std::vector<ys::Cp<ys::Num>>";
+		if (!lv || lv->global || !lv->aliasOk || lv->boxed || lv->isAlias || !(lv->k == K::LI || lv->k == K::LF || lv->k == K::LB || gElem || oElem || numElem || (lv->k == K::D && !lv->gcnt.empty()))) unsup("reference into this list", l->line, l->col);
 		if (!lv->gcnt.empty() && constNames.count(ln)) unsup("reference into a const list that the function changes (a write raises ConstError)", l->line, l->col);
 		if (!lv->gcnt.empty()) { elemERef(l, ix, lv, out); return; }
-		K ek = oElem ? K::O : gElem ? kindOf(lv->ty->args[0]) : elemOf(lv->k);
+		K ek = numElem ? K::I : oElem ? K::O : gElem ? kindOf(lv->ty->args[0]) : elemOf(lv->k);
 		if (!gElem && !oElem && constNames.count(ln) && !constNames.count(l->name) && kindOf(l->sty) == ek && !bigT(l->sty) && !(l->sty && l->sty->k == TK::Union)) { // LT7: `@l[i]` of a `let const` list: the list never changes, so the reference is a const copy of the element; a write raises ConstError
 			auto bi = binds.find(ln);
 			if (anyLambda || bi == binds.end() || bi->second.n != 1 || bi->second.odd || !bi->second.isConst || ln == l->name || !constRefUsesOk(l->name, ek)) unsup("reference to or of a const variable", l->line, l->col);
@@ -5162,6 +5164,7 @@ public:
 			else if (st->type == StmtType::FOR_EACH) { for (auto &n : static_cast<ForEachStmt *>(st)->loopVars) if (n == ln || n == l->name) decls++; for (auto *c : static_cast<ForEachStmt *>(st)->collections) okUse.insert(c); } // iterating the list does not resize it (a body that does mentions it as an in-place receiver: bad)
 			else if (st->type == StmtType::ASSIGN) {
 				auto *a = static_cast<AssignStmt *>(st);
+				if (numElem && a->target->type == ExprType::INDEX && static_cast<IndexExpr *>(a->target)->base->type == ExprType::VAR && static_cast<VarExpr *>(static_cast<IndexExpr *>(a->target)->base)->name == ln) bad = true; // a store into the list replaces the cell the reference holds
 				if (a->target->type == ExprType::VAR && (static_cast<VarExpr *>(a->target)->name == ln || (static_cast<VarExpr *>(a->target)->name == l->name && a->value && a->value->type == ExprType::OWNERSHIP && !(a->op == TokenType::ASSIGN && a->value->type == ExprType::OWNERSHIP && elemKeyOf(a->value) == elemKeyOf(o))))) bad = true;
 			} else if (st->type == StmtType::MULTI_ASSIGN) {
 				for (auto *t : static_cast<MultiAssignStmt *>(st)->targets) if (t->type == ExprType::VAR && (static_cast<VarExpr *>(t)->name == ln || static_cast<VarExpr *>(t)->name == l->name)) bad = true;
@@ -5190,6 +5193,14 @@ public:
 		if (bad || decls > 2 || (ln == l->name && decls > 1)) unsup("reference into a list that the function changes, passes on or reassigns", l->line, l->col);
 		Em idx = ex(ix->index);
 		if (idx.k != K::I || idx.big) unsup("reference index of this type", l->line, l->col);
+		if (numElem) {
+			std::string keep = tmp();
+			out += ind(1) + "auto " + keep + " = ys::at(" + lv->cpp + ", " + idx.c + ", " + loc(ix) + ");\n"; // the cell stays alive as long as the reference
+			VarInfo &nv = declare(l->name, K::I, true, l->line, l->col, l->sty);
+			nv.dyn = true; nv.typedBig = true; nv.isAlias = true; nv.aliasOk = false;
+			out += ind(1) + "ys::IOwn &" + nv.cpp + " = ys::num_iown(*" + keep + ");\n";
+			return;
+		}
 		VarInfo &vi = declare(l->name, ek, l->spec == nullptr, l->line, l->col, gElem ? lv->ty->args[0] : oElem ? l->sty : nullptr);
 		vi.viaRef = l->spec == nullptr;
 		vi.elemKey = elemKeyOf(o);

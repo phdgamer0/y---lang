@@ -1258,6 +1258,8 @@ struct Num {
 	Num &operator=(Num &&o) noexcept { if (this != &o) { if (i.b) big_free(i.b); isF = o.isF; i = o.i; f = o.f; o.i = I{0, nullptr}; } return *this; }
 	~Num() { if (i.b) big_free(i.b); }
 };
+// 8M: the int of a Num cell as an owning int (IOwn adds no member to I): a typed bigint reference into a list[bigint | int]
+inline IOwn &num_iown(Num &n) { if (n.isF) raise("TypeError", "internal: a float where an int was expected", 0, 0); return static_cast<IOwn &>(n.i); }
 template <class L> struct BigWB { // 8D: `for @x in <list[bigint]>`: x is a copy; the slot takes it back when the round ends
 	L &l; size_t i; const IOwn &v;
 	BigWB(L &l_, size_t i_, const IOwn &v_) : l(l_), i(i_), v(v_) {}
