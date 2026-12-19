@@ -1,0 +1,7 @@
+#mode=strict
+define function foo(const xs: list[int]) -> int: { return xs[0] + xs[2] + length(xs) }
+define function main() -> None: {
+   let t: int = 0
+   for const i in 0..10000000 do: { t += foo([1, 2, 3]) }
+   println(t)
+}
