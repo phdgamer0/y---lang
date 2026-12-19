@@ -756,6 +756,17 @@ V call_method(V &recv, const char *name, std::initializer_list<V> args, int line
 	});
 	return V();
 }
+V get_field(V &recv, const char *name, int line, int col) {
+	GUARD(line, col, {
+		if (vp(recv)->type != ValueType::INSTANCE) throw AttributeError(std::string("object has no field '") + name + "'", line, col);
+		auto *inst = static_cast<InstanceObject *>(vp(recv)->ref.get());
+		auto it = inst->fields.find(name);
+		if (it == inst->fields.end()) throw AttributeError(std::string("'") + inst->klass->name + "' object has no attribute '" + name + "'", line, col);
+		return mk(it->second);
+	});
+	return V();
+}
+V make_ref(V &target) { return mk(Value::Reference(vp(target), nullptr)); }
 V call_func(const char *name, std::initializer_list<V> args, int line, int col) {
 	GUARD(line, col, {
 		Value f = boot().interp.env->get(name);

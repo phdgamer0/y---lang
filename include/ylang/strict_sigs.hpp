@@ -50,6 +50,7 @@ struct SigRow {
 	bool mutating = false;
 	std::vector<TypeP> params;
 	std::vector<bool> optional; // the parameter may be left out (all optional ones come last)
+	std::vector<bool> ref;		// `@T`: a reference out-parameter of a library function, the call passes `@x`
 	bool variadic = false;		// the last parameter repeats
 	TypeP ret = nullptr;			// may contain pattern variables, or an Any named "self" (the receiver type)
 	std::string text;
@@ -89,6 +90,8 @@ const std::vector<std::pair<std::string, long long>> *strictLibEnumMembers(const
 // the hooks src/strict_libs.cpp registers rows and constants with
 void strictAddLibRow(const std::string &sig, bool instanceMethod, const std::map<std::string, TypeP> &typeNames);
 TypeP strictParseLibType(const std::string &text, const std::map<std::string, TypeP> &typeNames);
+TypeP strictLibField(const std::string &cls, const std::string &name, bool *readonly); // a property of a library class (its parents' too), or null
+void strictAddLibField(const std::string &cls, const std::string &name, TypeP t, bool readonly);
 void strictAddLibConstants(const std::string &scope, const std::map<std::string, TypeP> &c);
 void strictAddLibOpaque(const std::string &qualifiedClass, const std::string &parent);
 void strictCopyParentRows(const std::string &cls, const std::string &parent);

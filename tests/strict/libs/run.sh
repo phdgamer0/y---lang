@@ -3,6 +3,7 @@
 # a copy of y-lib-kit/ymmlib.hpp) is built here, described (YMM_LIB_DESCRIBE writes KitTest.json next to it), and then
 #  ok_*.ymm   the strict checker accepts the file with the library's signatures, the VM prints <name>.expected, and the native
 #             executable (ymm -t: the library is loaded through the VM value bridge) prints the same
+#  vm_*.ymm   the checker accepts the file and the VM prints <name>.expected; the native backend refuses it
 #  bad_*.ymm  the checker refuses the file: the diagnostics equal <name>.expected
 #  nosig_*.ymm the library is installed without its description file: the file is refused with the reason
 # usage: tests/strict/libs/run.sh [path/to/ymm] [--update]   (--update rewrites the .expected files from the VM / the checker)
@@ -40,7 +41,7 @@ cd "$w" || exit 1
 printf "import KitTest\n" > describe.ymm
 YMM_LIB_DESCRIBE="$w" "$ymm" describe.ymm > /dev/null 2>&1
 [ -f KitTest.json ] || { echo "FAIL: the library wrote no KitTest.json"; exit 1; }
-for f in ok_*.ymm bad_*.ymm; do
+for f in ok_*.ymm bad_*.ymm vm_*.ymm; do
 	name="${f%.ymm}"
 	n=$((n + 1))
 	case "$name" in
@@ -56,6 +57,13 @@ for f in ok_*.ymm bad_*.ymm; do
 		nat="$($to "./$name" 2>&1 </dev/null | norm)"
 		[ "$nat" = "$out" ] || { echo "FAIL $name: the native output differs from the VM's"; diff <(printf '%s\n' "$out") <(printf '%s\n' "$nat") | head -10; fail=1; }
 		;;
+	vm_*)
+		out="$($to "$ymm" "$f" 2>&1 </dev/null | norm)"
+		if [ $update = 1 ]; then printf '%s\n' "$out" > "$here/$name.expected"; continue; fi
+		[ "$out" = "$(norm < "$here/$name.expected")" ] || { echo "FAIL $name: the VM output differs from $name.expected"; diff <(printf '%s\n' "$out") <(norm < "$here/$name.expected") | head -10; fail=1; continue; }
+		rep="$("$ymm" --emit-cpp --strict-report "$f" -o /dev/null 2>&1 </dev/null | grep '^strict-native')"
+		case "$rep" in "strict-native: no"*) ;; *) echo "FAIL $name: expected the native backend to refuse ($rep)"; fail=1 ;; esac
+		;;
 	bad_*)
 		out="$($to "$ymm" "$f" 2>&1 </dev/null | norm | sed -E 's/\.ymm([^A-Za-z0-9_]|$)/.Y\1/g')"
 		if [ $update = 1 ]; then printf '%s\n' "$out" > "$here/$name.expected"; continue; fi
@@ -67,5 +75,7 @@ done
 mkdir nosig && cp "liby-kittest.$so" nosig/ && cp "$here"/nosig_kittest.ymm nosig/ && (cd nosig && out="$($to "$ymm" nosig_kittest.ymm 2>&1 </dev/null | norm | sed -E 's/\.ymm([^A-Za-z0-9_]|$)/.Y\1/g')"; if [ $update = 1 ]; then printf '%s\n' "$out" > "$here/nosig_kittest.expected"; else [ "$out" = "$(cat "$here/nosig_kittest.expected")" ] || { echo "FAIL nosig_kittest: diagnostics differ"; diff <(printf '%s\n' "$out") "$here/nosig_kittest.expected" | head; exit 1; }; fi) || fail=1
 # the manifest form: the same rows in ylib.json (a `signatures` array), no <Module>.json
 mkdir manifest && cp "liby-kittest.$so" manifest/ && cp "$here"/ok_manifest.ymm manifest/ && cp "$here"/ylib.json manifest/ && (cd manifest && out="$($to "$ymm" ok_manifest.ymm 2>&1 </dev/null | norm)"; if [ $update = 1 ]; then printf '%s\n' "$out" > "$here/ok_manifest.expected"; else [ "$out" = "$(norm < "$here/ok_manifest.expected")" ] || { echo "FAIL ok_manifest: output differs"; diff <(printf '%s\n' "$out") <(norm < "$here/ok_manifest.expected") | head; exit 1; }; fi) || fail=1
+# a manifest with a `modules` list: the entry of the imported module is used
+mkdir multi && cp "liby-kittest.$so" multi/ && cp "$here"/ok_multi.ymm multi/ && cp "$here"/multi/ylib.json multi/ && (cd multi && out="$($to "$ymm" ok_multi.ymm 2>&1 </dev/null | norm)"; if [ $update = 1 ]; then printf '%s\n' "$out" > "$here/ok_multi.expected"; else [ "$out" = "$(norm < "$here/ok_multi.expected")" ] || { echo "FAIL ok_multi: output differs"; diff <(printf '%s\n' "$out") <(norm < "$here/ok_multi.expected") | head; exit 1; }; fi) || fail=1
 [ $fail = 0 ] && echo "strict library tests: $n programs pass (checker, vm, native)"
 exit $fail

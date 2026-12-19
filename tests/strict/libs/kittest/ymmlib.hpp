@@ -13,13 +13,30 @@
 #include <unordered_map>
 #include <vector>
 
+#ifndef YMMLIB_DEFAULT_VERSION
+#ifdef YLIB_VERSION
+#define YMMLIB_DEFAULT_VERSION YLIB_VERSION
+#else
+#define YMMLIB_DEFAULT_VERSION "0.0.0"
+#endif
+#endif
+
 namespace ymmlib {
 
 struct Param {
 	std::string name; // a trailing '?' marks an optional parameter (only at the end of the list)
 	std::string type; // int float num str bool bigint any list[T] dict[K, V] set[T] tuple vector function ClassName, A | B
 	// a name starting with '*' (only the last parameter) takes any number of arguments of the type, none included
+	// a name starting with '@' is a reference out-parameter (`f(@out)`): the function assigns through the reference; the
+	// argument is not type-checked here, and the description marks it "ref": true
 };
+inline bool isRefParam(const Param &p) { return !p.name.empty() && p.name[0] == '@'; }
+inline std::string bareName(const Param &p) {
+	std::string n = p.name;
+	if (!n.empty() && (n[0] == '@' || n[0] == '*')) n.erase(0, 1);
+	if (!n.empty() && n.back() == '?') n.pop_back();
+	return n;
+}
 
 // a parsed type: alternatives of (kind, element type)
 struct Type {
@@ -230,7 +247,7 @@ inline std::string jsonStr(const std::string &s) {
 	return o + "\"";
 }
 
-inline std::string declJson(const Decl &d, const std::string &owner) {
+inline std::string declJson(const Decl &d, const std::string &owner, bool isStatic = false) {
 	std::string o = "{\"name\": " + jsonStr(d.name) + ", \"params\": [", row = "@" + owner + "." + d.name + "(";
 	for (size_t i = 0; i < d.params.size(); i++) {
 		const Param &p = d.params[i];
@@ -241,11 +258,11 @@ inline std::string declJson(const Decl &d, const std::string &owner) {
 			continue;
 		}
 		bool opt = !p.name.empty() && p.name.back() == '?';
-		o += std::string(i ? ", " : "") + "{\"name\": " + jsonStr(opt ? p.name.substr(0, p.name.size() - 1) : p.name) + ", \"type\": " + jsonStr(p.type) + ", \"optional\": " + (opt ? "true" : "false") + "}";
+		o += std::string(i ? ", " : "") + "{\"name\": " + jsonStr(bareName(p)) + ", \"type\": " + jsonStr(p.type) + ", \"optional\": " + (opt ? "true" : "false") + (isRefParam(p) ? ", \"ref\": true" : "") + "}";
 		row += std::string(i ? ", " : "") + p.type + (opt ? "?" : "");
 	}
 	row += ") -> " + d.ret;
-	return o + "], \"returns\": " + jsonStr(d.ret) + ", \"doc\": " + jsonStr(d.doc) + ", \"sig\": " + jsonStr(row) + "}";
+	return o + "], \"returns\": " + jsonStr(d.ret) + ", \"doc\": " + jsonStr(d.doc) + ", \"static\": " + (isStatic ? "true" : "false") + ", \"sig\": " + jsonStr(row) + "}";
 }
 
 // wraps an implementation with the argument guard
@@ -275,11 +292,13 @@ inline NativeFunc guarded(const std::string &full, const Decl &d, Impl impl, Cla
 			if (!fits(a[base + i], types.back()))
 				throw TypeError(full + ": argument " + std::to_string(i + 1) + " (" + params.back().name.substr(1) + ") must be " + types.back().text + ", got " + typeOf(a[base + i]), l, c);
 		for (size_t i = 0; i < std::min(n, fixed); i++) {
+			if (isRefParam(params[i]))
+				continue;
 			bool opt = params[i].name.back() == '?';
 			if (opt && a[base + i].type == ValueType::NONE)
 				continue;
 			if (!fits(a[base + i], types[i]))
-				throw TypeError(full + ": argument " + std::to_string(i + 1) + " '" + (opt ? params[i].name.substr(0, params[i].name.size() - 1) : params[i].name) + "' must be " + types[i].text + ", got " + typeOf(a[base + i]), l, c);
+				throw TypeError(full + ": argument " + std::to_string(i + 1) + " '" + bareName(params[i]) + "' must be " + types[i].text + ", got " + typeOf(a[base + i]), l, c);
 		}
 		Args args{a, base, l, c, cls};
 		return impl(args);
@@ -400,7 +419,7 @@ class Class {
 	// a function called on the class itself (Texture.from_image(img)): it gets only its arguments
 	Class &staticFn(const std::string &n, std::vector<Param> params, const std::string &ret, const std::string &d, Impl impl) {
 		Decl decl{n, ret, d, params};
-		jsonStatics.push_back(declJson(decl, module + "." + klass->name));
+		jsonStatics.push_back(declJson(decl, module + "." + klass->name, true));
 		klass->staticFields[n] = Value::Native(guarded(module + "." + klass->name + "." + n, decl, impl, this, false));
 		return *this;
 	}
@@ -410,7 +429,13 @@ class Class {
 		klass->staticFields[n] = v;
 		return *this;
 	}
-	std::vector<std::string> jsonStatics, jsonConstants;
+	std::vector<std::string> jsonStatics, jsonConstants, jsonProperties;
+	// a field of the object that the constructor (or a method) sets on a.self(): described for the checker and the
+	// language server; `readonly` says a program must not assign it
+	Class &property(const std::string &n, const std::string &type, const std::string &d, bool readonly = false) {
+		jsonProperties.push_back("{\"name\": " + jsonStr(n) + ", \"type\": " + jsonStr(type) + ", \"doc\": " + jsonStr(d) + ", \"readonly\": " + (readonly ? "true" : "false") + "}");
+		return *this;
+	}
 	Class &method(const std::string &n, std::vector<Param> params, const std::string &ret, const std::string &d, Impl impl) {
 		Decl decl{n, ret, d, params};
 		jsonMethods.push_back(declJson(decl, module + "." + klass->name));
@@ -445,6 +470,8 @@ class Module {
 	std::string doc;
 	std::vector<std::string> jsonFns, jsonValues;
 	std::vector<Class *> classList;
+	std::string libVersion = YMMLIB_DEFAULT_VERSION;
+	std::vector<std::pair<std::string, std::string>> libDeps; // name, version requirement
 
 	void bind(const std::string &name, const Value &v) {
 		ns->staticFields[name] = v;
@@ -460,6 +487,10 @@ class Module {
 		 : env(std::move(e)), symbols(sym), ns(std::make_shared<ClassObject>(name)), doc(d) {
 		ns->mro.push_back(ns.get());
 	}
+	// manifest data of ylib.json (YMM_LIB_DESCRIBE): the library's version (default: -DYLIB_VERSION="x.y.z" at build time,
+	// else 0.0.0) and the libraries it needs (name, version requirement such as ">=0.1.0")
+	Module &version(const std::string &v) { libVersion = v; return *this; }
+	Module &depends(const std::string &name, const std::string &req = "*") { libDeps.push_back({name, req}); return *this; }
 	// for libraries that take function arguments: call(fn, {args}, line, col)
 	Caller caller() const { return Caller(env); }
 	Module &fn(const std::string &n, std::vector<Param> params, const std::string &ret, const std::string &d, Impl impl) {
@@ -518,30 +549,50 @@ class Module {
 			std::string mj;
 			for (size_t i = 0; i < c->jsonMethods.size(); i++)
 				mj += (i ? ",\n      " : "") + c->jsonMethods[i];
-			std::string sj, kj;
+			std::string sj, kj, pj;
+			for (size_t i = 0; i < c->jsonProperties.size(); i++)
+				pj += (i ? ", " : "") + c->jsonProperties[i];
 			for (size_t i = 0; i < c->jsonStatics.size(); i++)
 				sj += (i ? ",\n      " : "") + c->jsonStatics[i];
 			for (size_t i = 0; i < c->jsonConstants.size(); i++)
 				kj += (i ? ",\n      " : "") + c->jsonConstants[i];
-			cj += std::string(cj.empty() ? "" : ",\n    ") + "{\"name\": " + jsonStr(c->name()) + ", \"doc\": " + jsonStr(c->doc) + ", \"parent\": " + (c->parentName.empty() ? std::string("null") : jsonStr(c->parentName)) + ", \"resource\": " + (c->store->release ? "true" : "false") + ", \"constructor\": " + c->ctorJson + ", \"methods\": [\n      " + mj + "], \"statics\": [\n      " + sj + "], \"constants\": [\n      " + kj + "]}";
+			cj += std::string(cj.empty() ? "" : ",\n    ") + "{\"name\": " + jsonStr(c->name()) + ", \"doc\": " + jsonStr(c->doc) + ", \"parent\": " + (c->parentName.empty() ? std::string("null") : jsonStr(c->parentName)) + ", \"resource\": " + (c->store->release ? "true" : "false") + ", \"constructor\": " + c->ctorJson + ", \"methods\": [\n      " + mj + "], \"statics\": [\n      " + sj + "], \"constants\": [\n      " + kj + "], \"properties\": [" + pj + "]}";
 		}
 		Value m;
 		m.type = ValueType::CLASS;
 		m.ref = ns;
 		env->set(ns->name, m, false, false);
 		if (const char *dir = getenv("YMM_LIB_DESCRIBE")) {
-			std::string path = std::string(dir) + "/" + ns->name + ".json";
-			if (FILE *f = fopen(path.c_str(), "w")) {
-				auto join = [](const std::vector<std::string> &v) {
-					std::string o;
-					for (size_t i = 0; i < v.size(); i++)
-						o += (i ? ",\n    " : "") + v[i];
-					return o;
-				};
-				fprintf(f, "{\"module\": %s, \"doc\": %s,\n  \"functions\": [\n    %s],\n  \"values\": [\n    %s],\n  \"enums\": [\n    %s],\n  \"classes\": [\n    %s]}\n",
-					jsonStr(ns->name).c_str(), jsonStr(doc).c_str(), join(jsonFns).c_str(), join(jsonValues).c_str(), join(jsonEnums).c_str(), cj.c_str());
-				fclose(f);
-			}
+			auto join = [](const std::vector<std::string> &v) {
+				std::string o;
+				for (size_t i = 0; i < v.size(); i++)
+					o += (i ? ",\n    " : "") + v[i];
+				return o;
+			};
+			std::string body = "\"module\": " + jsonStr(ns->name) + ", \"doc\": " + jsonStr(doc) + ",\n  \"functions\": [\n    " + join(jsonFns) + "],\n  \"values\": [\n    " + join(jsonValues) +
+				"],\n  \"enums\": [\n    " + join(jsonEnums) + "],\n  \"classes\": [\n    " + cj + "]}\n";
+			auto write = [&](const std::string &path, const std::string &text) {
+				if (FILE *f = fopen(path.c_str(), "w")) {
+					fputs(text.c_str(), f);
+					fclose(f);
+				}
+			};
+			write(std::string(dir) + "/" + ns->name + ".json", "{" + body);
+			// the manifest: ONE ylib.json per library (yenv reads it); the description is the same data as <Module>.json
+			std::string lower = ns->name, deps;
+			for (char &ch : lower)
+				ch = (char)tolower((unsigned char)ch);
+			for (size_t i = 0; i < libDeps.size(); i++)
+				deps += std::string(i ? ", " : "") + jsonStr(libDeps[i].first) + ": " + jsonStr(libDeps[i].second);
+#if defined(_WIN32)
+			std::string entry = "y-" + lower + ".dll";
+#elif defined(__APPLE__)
+			std::string entry = "liby-" + lower + ".dylib";
+#else
+			std::string entry = "liby-" + lower + ".so";
+#endif
+			write(std::string(dir) + "/ylib.json", "{\"name\": " + jsonStr(ns->name) + ", \"version\": " + jsonStr(libVersion) + ", \"kind\": \"cpp\", \"entry\": " + jsonStr(entry) + ", \"abi\": " + std::to_string(YLANG_ABI_VERSION) +
+				", \"dependencies\": {" + deps + "},\n  " + body);
 		}
 	}
 };

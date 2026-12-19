@@ -660,6 +660,17 @@ TypeP StrictTc::sigCall(const std::string &scope, const std::string &name, const
 		d.helps.push_back("the signatures are:\n" + cands.substr(0, cands.size() - 1));
 		return tInvalid();
 	}
+	for (size_t i = 0; i < args.size() && i < chosen->ref.size(); i++) // a library reference out-parameter: the call writes `@x`, and x must be writable
+		if (chosen->ref[i]) {
+			Expr *a = args[i];
+			if (a->type != ExprType::OWNERSHIP || static_cast<OwnershipExpr *>(a)->mode != CopyMode::REF || !lvalue(static_cast<OwnershipExpr *>(a)->expr)) {
+				err("bad-call", "argument " + std::to_string(i + 1) + " of " + shown + " is a reference parameter: pass a variable written `@x`", a->line, a->col, "", "reference parameter");
+				return tInvalid();
+			}
+			std::string cw;
+			if (isConstTarget(static_cast<OwnershipExpr *>(a)->expr, &cw, true))
+				err("const-write", shown + " writes through argument " + std::to_string(i + 1) + ", which is const (ConstError at run time)", a->line, a->col, "", "const");
+		}
 	if (chosen->needsNumeric) {
 		auto it = chosenB.v.find("T");
 		if (it != chosenB.v.end() && it->second->k != TK::Invalid && !it->second->isNum() && !(it->second->k == TK::Union && !it->second->hasNone())) {

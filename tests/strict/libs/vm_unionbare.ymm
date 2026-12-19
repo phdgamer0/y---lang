@@ -1,0 +1,19 @@
+#mode=strict
+~ library tests: a union result with bare list / dict members: the checker accepts and narrows it, the native backend refuses (unknown elements)
+import KitTest
+
+define function describe(const text: str) -> str: {
+   let v := KitTest.Parse(text)
+   if v is int: { return "int " + string(v + 1) }
+   if v is float: { return "float " + string(v * 2) }
+   if v is str: { return "str " + v.upper() }
+   if v is bool: { return "bool" }
+   if v is list: { return "list " + string(length(v)) }
+   if v is dict: { return "dict " + string(length(v)) }
+   return "none"
+}
+
+define function main() -> None: {
+   for t in ["12", "2.5", "abc", "true", "null", "[]", "{}"] do: { println(describe(t)) }
+   println(KitTest.Parse("42"))
+}

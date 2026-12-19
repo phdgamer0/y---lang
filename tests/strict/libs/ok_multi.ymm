@@ -1,0 +1,7 @@
+#mode=strict
+~ library tests: a ylib.json with a `modules` list (one library, several modules): the entry of this module is used
+import KitTest
+
+define function main() -> None: {
+   println(KitTest.Add(2, 3))
+}

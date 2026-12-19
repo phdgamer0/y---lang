@@ -84,15 +84,40 @@ extern "C" void YlangLoadModule(std::shared_ptr<Env> env, const std::vector<std:
 	P.staticFn("origin", {}, "Pt", "The origin.", [&P](Args &) {
 		Value v = P.make(nullptr);
 		static_cast<InstanceObject *>(v.ref.get())->fields["x"] = Value::Int(0);
+		static_cast<InstanceObject *>(v.ref.get())->fields["tag"] = Value::String("origin");
 		return v;
 	});
 	P.staticFn("at", {{"x", "int"}}, "Pt", "A point at x.", [&P](Args &a) {
 		Value v = P.make(nullptr);
 		static_cast<InstanceObject *>(v.ref.get())->fields["x"] = Value::Int(a.i(0));
+		static_cast<InstanceObject *>(v.ref.get())->fields["tag"] = Value::String("at");
 		return v;
 	});
+	P.property("x", "int", "The x coordinate.", true).property("tag", "str", "A label.");
 	P.constant("LIMIT", Value::Int(99), "int", "A constant.");
 	m.enumeration("Opt", "Flags.", {{"A", 1}, {"B", 2}, {"C", 4}});
 	m.fn("Combine", {{"base", "int"}, {"*flags", "Opt | list | int"}}, "int", "base ORed with every flag given.", [](Args &a) { return Value::Int(a.i(0) | a.flags(1)); });
+	m.fn("Divmod", {{"a", "int"}, {"b", "int"}, {"@rem", "int"}}, "int", "a / b; the remainder is written to rem.", [](Args &a) {
+		if (a.i(1) == 0) throw ValueError("KitTest.Divmod: b is zero", a.line, a.col);
+		*a.v(2).get_ptr_safe() = Value::Int(a.i(0) % a.i(1));
+		return Value::Int(a.i(0) / a.i(1));
+	});
+	m.fn("Parse", {{"text", "str"}}, "dict | list | str | int | float | bool | None", "A value from a text: ints and floats as numbers, true / false, null, [] an empty list, {} an empty dict, else the text.", [](Args &a) {
+		std::string t = a.s(0);
+		if (t == "null") return Value::None();
+		if (t == "true" || t == "false") return Value::Bool(t == "true");
+		if (t == "[]") return Value::List({});
+		if (t == "{}") return Value::Dict(ValueMap());
+		char *end = nullptr;
+		long long n = strtoll(t.c_str(), &end, 10);
+		if (!t.empty() && *end == 0) return Value::Int(n);
+		double d = strtod(t.c_str(), &end);
+		if (!t.empty() && *end == 0) return Value::Float(d);
+		return Value::String(t);
+	});
+	m.fn("Pick", {{"n", "int"}}, "int | str | None", "None for 0, an int for 1, else the text.", [](Args &a) {
+		if (a.i(0) == 0) return Value::None();
+		return a.i(0) == 1 ? Value::Int(10) : Value::String("text");
+	});
 	m.finish();
 }

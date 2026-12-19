@@ -7600,6 +7600,11 @@ Em Emitter::ex0(Expr *e, bool discard) {
 				if (narrowedOpt(g)) return Em{guardObj(g->object, 'g', g->name, g->line, g->col) + ck + "->f_" + g->name + ".value()", fk, false, e->sty};
 				return Em{guardObj(g->object, 'g', g->name, g->line, g->col) + ck + "->f_" + g->name, fk, false, e->sty};
 			}
+		if (libClassType(g->object->sty) && strictLibField(g->object->sty->name, g->name, nullptr)) { // a property of a library object: the field of the VM's instance
+			Em recv = ex(g->object);
+			std::string rv = tmp();
+			return fromV("\001 ys::V " + rv + " = " + recv.c + "; ys::get_field(" + rv + ", " + quote(g->name) + ", " + std::to_string(g->line) + ", " + std::to_string(g->col) + "); })", e->sty, e->line, e->col);
+		}
 		if (g->object->sty && g->object->sty->k == TK::Class && g->object->sty->name == "object") unsup("member ." + g->name + " of an `object()` read without narrowing (needs `if o is C as v:`)", e->line, e->col);
 		unsup("attribute ." + g->name, e->line, e->col);
 	}
@@ -10725,12 +10730,26 @@ Em Emitter::libCall(const std::string &owner, const std::string &name, const std
 }
 Em Emitter::libCall0(const std::string &owner, const std::string &name, const std::vector<Expr *> &args, TypeP sty, int line, int col) {
 	std::vector<Em> ems;
-	for (auto *a : args) ems.push_back(ex(a));
+	std::string refDecls, refBack; // `f(@x)`: a reference out-parameter of a library function: x goes in a VM value, the function writes it, x reads it back
+	for (auto *a : args) {
+		if (a->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(a)->mode == CopyMode::REF) {
+			Expr *t = static_cast<OwnershipExpr *>(a)->expr;
+			Em place = t->type == ExprType::VAR ? ex(t) : Em{"", K::X};
+			if (!(place.k == K::I || place.k == K::F || place.k == K::B || place.k == K::S) || place.big || !t->sty) unsup("reference argument of this kind to a library function", a->line, a->col);
+			std::string tv = tmp();
+			refDecls += "ys::V " + tv + " = " + vOf(place, a->line, a->col) + "; ";
+			Sink sk{"ys::S_TYPED", "", a->line, a->col};
+			refBack += place.c + " = " + conv(fromV(tv, t->sty, a->line, a->col), place.k, sk, a->line, a->col, t->sty) + "; ";
+			ems.push_back(Em{"ys::make_ref(" + tv + ")", K::RG});
+			continue;
+		}
+		ems.push_back(ex(a));
+	}
 	const std::string where = std::to_string(line) + ", " + std::to_string(col);
 	const std::string key = owner + "." + name;
 	static const bool boxedOnly = getenv("YMM_STRICT_BOXED_LIB") != nullptr; // benchmarks: the S20 path, every library call through ys::call_mod
 	for (const TypedLib &t : typedLibs) {
-		if (boxedOnly) break;
+		if (boxedOnly || !refDecls.empty()) break;
 		if (key != t.key || strlen(t.args) != ems.size()) continue;
 		std::vector<std::string> tv(ems.size()); // the typed argument
 		std::vector<bool> big(ems.size(), false);
@@ -10793,7 +10812,11 @@ Em Emitter::libCall0(const std::string &owner, const std::string &name, const st
 	}
 	std::string list;
 	for (size_t i = 0; i < ems.size(); i++) list += (i ? ", " : "") + vOf(ems[i], line, col);
-	return fromV("ys::call_mod(" + quote(owner) + ", " + quote(name) + ", {" + list + "}, " + where + ")", sty, line, col);
+	Em res = fromV("ys::call_mod(" + quote(owner) + ", " + quote(name) + ", {" + list + "}, " + where + ")", sty, line, col);
+	if (refDecls.empty()) return res;
+	if (res.k == K::N) return Em{"((void)\001 " + refDecls + res.c + "; " + refBack + "0; }))", K::N};
+	std::string rn = tmp();
+	return Em{"\001 " + refDecls + "auto " + rn + " = " + res.c + "; " + refBack + rn + "; })", res.k, res.big, res.ty};
 }
 
 Em Emitter::callExpr(CallExpr *c) {
