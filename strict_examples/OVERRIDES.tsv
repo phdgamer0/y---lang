@@ -6,7 +6,7 @@ example programs/functions_overloads_typed.ymm	dynamic-by-purpose	deliberate Typ
 example programs/functions_varargs_spread.ymm	dynamic-by-purpose	deliberate TypeError: mean_of(1, "x") on typed varargs
 example programs/errors_try_catch_finally.ymm	failed	lookup(items, key) is called with a list and with a dict: no single parameter type exists
 example programs/stack_and_queue.ymm	failed	the Stack holds int and str values: no single element type (`list[int | str]` would need push/pop result types int | str)
-book/ch13/random_range.ymm	skip	output is random (the original differs between runs; it passed one comparison by chance)
+book/ch14/random_range.ymm	skip	output is random (the original differs between runs; it passed one comparison by chance)
 book/ch01/p5/d8.ymm	dynamic-by-purpose	typeof(println): builtin as value probe
 book/ch01/p5/d9.ymm	dynamic-by-purpose	rebinding str var to int (probe)
 book/ch01/p7/b44.ymm	dynamic-by-purpose	self-containing list
@@ -103,7 +103,7 @@ book/ch12/d01.ymm	dynamic-by-purpose	catch of an undefined error class (delibera
 book/ch12/i13.ymm	dynamic-by-purpose	catch of an undefined error class (deliberate)
 book/ch12/k14.ymm	dynamic-by-purpose	inconsistent return lint demo
 book/ch12/l01.ymm	dynamic-by-purpose	catch of an undefined error class (deliberate)
-book/ch13/ffi_sum.ymm	skip	C++ FFI: cppCompile needs a C++ compiler at run time, nothing for the checker to type
+book/ch14/ffi_sum.ymm	skip	C++ FFI: cppCompile needs a C++ compiler at run time, nothing for the checker to type
 book/ch13/q1.ymm	skip	C++ FFI: cppCompile needs a C++ compiler at run time, nothing for the checker to type
 book/ch13/q2.ymm	skip	C++ FFI: cppCompile needs a C++ compiler at run time, nothing for the checker to type
 book/ch13/q3.ymm	skip	C++ FFI: cppCompile needs a C++ compiler at run time, nothing for the checker to type
@@ -112,13 +112,13 @@ example programs/maze_gen.ymm	library	the library 'Raylib' has no strict signatu
 example programs/reflection_properties.ymm	dynamic-by-purpose	__variable_pairs__ reflection (heterogeneous values)
 book/ch01/p6/.ymm	skip	a file named `.ymm` has no name: ymm refuses to open it (the original and any strict copy alike)
 book/ch12/i04.ymm	dynamic-by-purpose	the original ends with AttributeError: `Math.sqrt` does not exist (the library names are capitalised); the checker refuses it as a missing signature
-book/ch15/inh.ymm	dynamic-by-purpose	the original ends with AttributeError: `Math.floor` does not exist (the library names are capitalised)
-book/ch15/p6/base_inh.ymm	dynamic-by-purpose	the original ends with AttributeError: `Math.floor` does not exist (the library names are capitalised)
+book/ch16/inh.ymm	dynamic-by-purpose	the original ends with AttributeError: `Math.floor` does not exist (the library names are capitalised)
+book/ch16/p6/base_inh.ymm	dynamic-by-purpose	the original ends with AttributeError: `Math.floor` does not exist (the library names are capitalised)
 book/ch09/ex120.ymm	dynamic-by-purpose	deliberate MRO conflict: the original ends with TypeError (inconsistent method resolution order); the checker refuses the class too
 book/ch10/refl4.ymm	dynamic-by-purpose	deliberate MRO conflict: the original ends with TypeError (inconsistent method resolution order); the checker refuses the class too
 book/ch13/even.ymm	dynamic-by-purpose	deliberate circular import: the original ends with CircularImportError (even.ymm and odd.ymm import each other)
-book/ch14/proj/main7.ymm	dynamic-by-purpose	the original ends with NameError (`Time` is used without `import Time`, `tokenize` / `evaluate` are not imported): a deliberate missing-import demo
-book/ch14/proj_old/main7.ymm	dynamic-by-purpose	the original ends with NameError (`Time` is used without `import Time`, `tokenize` / `evaluate` are not imported): a deliberate missing-import demo
+book/ch15/proj/main7.ymm	dynamic-by-purpose	the original ends with NameError (`Time` is used without `import Time`, `tokenize` / `evaluate` are not imported): a deliberate missing-import demo
+book/ch15/proj_old/main7.ymm	dynamic-by-purpose	the original ends with NameError (`Time` is used without `import Time`, `tokenize` / `evaluate` are not imported): a deliberate missing-import demo
 book/ch05/p6/c27.ymm	dynamic-by-purpose	deliberate type error through a reference: `r = @x; r = 2**70` raises TypeError on the VM (x is int)
 book/ch05/p6/c28.ymm	dynamic-by-purpose	deliberate type error through a reference: `r = @x; r = None` raises TypeError on the VM (x is int)
 book/ch08/nodefault.ymm	dynamic-by-purpose	deliberate missing-return demo: the original does not compile (E0008 SyntaxError, `-> list` can reach its end without returning a value)
@@ -128,7 +128,7 @@ book/ch05/z03.ymm	dynamic-by-purpose	owner ruling 2026-12-16: .append() on a uni
 book/ch06/l06_typed_copies.ymm	dynamic-by-purpose	owner ruling 2026-12-16: a str put into a list[int] is an error; the program appends str to a list[int] on purpose
 book/ch06/l02_typed_init.ymm	dynamic-by-purpose	owner ruling 2026-12-16: a str put into a list[int] is an error; the program does it on purpose to show the TypeError
 book/ch09/ex133.ymm	dynamic-by-purpose	owner ruling 2026-12-16: a str put into a list[int] is an error; the program does it on purpose to show the TypeError
-book/ch15/p7/d/c11.ymm	dynamic-by-purpose	owner ruling 2026-12-16: a str put into a list[int] is an error; the program does it on purpose to show the TypeError
+book/ch16/p7/d/c11.ymm	dynamic-by-purpose	owner ruling 2026-12-16: a str put into a list[int] is an error; the program does it on purpose to show the TypeError
 book/ch09/ex39.ymm	dynamic-by-purpose	owner ruling 2026-12-19: an override must keep the result type (no covariance); the checker refuses `-> int` over `-> None` (S0039), the original ran it
 book/ch09/ex55.ymm	dynamic-by-purpose	owner ruling 2026-12-19: an override must keep the result type (no covariance); the checker refuses `-> float` over `-> int` (S0039), the original ran it
 book/ch10/ovl2.ymm	dynamic-by-purpose	owner ruling 2026-12-19: a member of an `object()` needs `if o is C as v:` first; the checker refuses `o.x` (S0040), the original reads it by name at run time
@@ -211,18 +211,18 @@ book/ch13/import_class_typed.ymm	dynamic-by-purpose	`area_of(7)` deliberate Type
 book/ch13/leaky.ymm	dynamic-by-purpose	module that uses a name from another scope on purpose (`prefix`): NameError
 book/ch13/range_limits.ymm	dynamic-by-purpose	`range()`, `range("a")`, `range(1, 4, 0)` deliberate errors
 book/ch13/scope_starcopy.ymm	dynamic-by-purpose	`count += 5` on a variable imported with `import *` (a copy; ConstError at run time)
-book/ch14/b2/spread.ymm	dynamic-by-purpose	`add3(1, *xs)` / `add3(**{...})`: spread arguments whose count is not static
-book/ch14/proj/p5.ymm	dynamic-by-purpose	listing fragment of the tally project: calls `evaluate`, `Session`, ... defined in other parts (like proj/p2, p3, p4)
-book/ch14/proj/stage3.ymm	dynamic-by-purpose	`evaluate` returns `[None, value]` or `[name, value]`: a list that holds None or a str next to a Fraction (same as the dynamic-by-purpose proj/stage4)
-book/ch14/proj_old/p4.ymm	dynamic-by-purpose	listing fragment of the tally project (`evaluate`, `TallyError` defined elsewhere)
-book/ch14/proj_old/p5.ymm	dynamic-by-purpose	listing fragment of the tally project (`evaluate`, `Session`, `ParseFailure` defined in other parts)
-book/ch14/proj_old/stage3.ymm	dynamic-by-purpose	same as proj/stage3 (list holding None or a str next to a Fraction)
-book/ch14/proj_old/stage4.ymm	dynamic-by-purpose	`None` put into a `list[Fraction | str]` (like proj/stage4, dynamic-by-purpose)
-book/ch15/p4/d/d12.ymm	dynamic-by-purpose	`k() -> int` returns 1.5 on purpose
-book/ch15/p4/d/e04.ymm	dynamic-by-purpose	`q()` on an int: deliberate NotCallableError
-book/ch15/p5/rich.ymm	dynamic-by-purpose	`d = {"a": 1, "b": [1, 2]}` then `d["b"][0]`: dict with int and list values
-book/ch15/p7/d/c09.ymm	dynamic-by-purpose	`w(1.5)` deliberate TypeError against `int | str`
-book/ch15/p7/d/c47.ymm	dynamic-by-purpose	nested mixed dict `{"x": {"y": [1, {"z": 2}]}}`
+book/ch15/b2/spread.ymm	dynamic-by-purpose	`add3(1, *xs)` / `add3(**{...})`: spread arguments whose count is not static
+book/ch15/proj/p5.ymm	dynamic-by-purpose	listing fragment of the tally project: calls `evaluate`, `Session`, ... defined in other parts (like proj/p2, p3, p4)
+book/ch15/proj/stage3.ymm	dynamic-by-purpose	`evaluate` returns `[None, value]` or `[name, value]`: a list that holds None or a str next to a Fraction (same as the dynamic-by-purpose proj/stage4)
+book/ch15/proj_old/p4.ymm	dynamic-by-purpose	listing fragment of the tally project (`evaluate`, `TallyError` defined elsewhere)
+book/ch15/proj_old/p5.ymm	dynamic-by-purpose	listing fragment of the tally project (`evaluate`, `Session`, `ParseFailure` defined in other parts)
+book/ch15/proj_old/stage3.ymm	dynamic-by-purpose	same as proj/stage3 (list holding None or a str next to a Fraction)
+book/ch15/proj_old/stage4.ymm	dynamic-by-purpose	`None` put into a `list[Fraction | str]` (like proj/stage4, dynamic-by-purpose)
+book/ch16/p4/d/d12.ymm	dynamic-by-purpose	`k() -> int` returns 1.5 on purpose
+book/ch16/p4/d/e04.ymm	dynamic-by-purpose	`q()` on an int: deliberate NotCallableError
+book/ch16/p5/rich.ymm	dynamic-by-purpose	`d = {"a": 1, "b": [1, 2]}` then `d["b"][0]`: dict with int and list values
+book/ch16/p7/d/c09.ymm	dynamic-by-purpose	`w(1.5)` deliberate TypeError against `int | str`
+book/ch16/p7/d/c47.ymm	dynamic-by-purpose	nested mixed dict `{"x": {"y": [1, {"z": 2}]}}`
 example programs/huffman_tree.ymm	dynamic-by-purpose	the tree is built from `Node | None` links that are walked without a check (`start.data`), `other:object()` is compared, nodes hold tuples or None
 example programs/lists_and_slices.ymm	dynamic-by-purpose	`[1, [2, [3, 4]], 5].flatten()` mixed nested list and `xs.get(10, "none")` (int or str)
 example programs/matrix_multiplication.ymm	dynamic-by-purpose	matrix power grows into bigint values stored into an int matrix

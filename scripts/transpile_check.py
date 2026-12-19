@@ -26,11 +26,11 @@ CLASSES = ["pass", "unsupported", "cpp_error", "runtime_diff", "native_crash", "
 # A program listed here that passes stays `pass` (except random output); one that does not pass is filed as by_nature.
 BY_NATURE = {
     "ch13/h1.ymm": "prints the script path / Os.args: the VM run and the native binary have different ones",
-    "ch13/system_args.ymm": "prints the script path / Os.args: the VM run and the native binary have different ones",
-    "ch14/depth3.ymm": "probes the VM's value-stack size (the count moved by one with the new binding code); a native program has no value stack",
-    "ch14/perf1.ymm": "prints timings",
-    "ch14/depth4.ymm": "probes the VM's value-stack size; a native program has no value stack",
-    "ch13/random_range.ymm": "random output",
+    "ch14/system_args.ymm": "prints the script path / Os.args: the VM run and the native binary have different ones",
+    "ch15/depth3.ymm": "probes the VM's value-stack size (the count moved by one with the new binding code); a native program has no value stack",
+    "ch15/perf1.ymm": "prints timings",
+    "ch15/depth4.ymm": "probes the VM's value-stack size; a native program has no value stack",
+    "ch14/random_range.ymm": "random output",
     "ch13/u1.ymm": "random output",
 }
 

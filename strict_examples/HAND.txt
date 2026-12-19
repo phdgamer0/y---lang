@@ -3,7 +3,7 @@ book/ch08/builtinvalue.ymm
 book/ch09/ex111.ymm
 book/ch10/deep2.ymm
 book/ch10/dtor3.ymm
-book/ch15/p7/d/c36.ymm
+book/ch16/p7/d/c36.ymm
 book/ch01/lap6.ymm
 book/ch01/lap7.ymm
 book/ch01/p4/l7.ymm
@@ -27,7 +27,7 @@ book/ch09/ex94.ymm
 book/ch11p3/ex046.ymm
 book/ch11x/finally_return_loop.ymm
 book/ch13/lib/bank.ymm
-book/ch13/logtools.ymm
+book/ch14/logtools.ymm
 book/ch10/at1.ymm
 book/ch10/comp1.ymm
 book/ch10/fraction.ymm
