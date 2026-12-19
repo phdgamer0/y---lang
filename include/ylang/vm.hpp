@@ -145,6 +145,7 @@ std::string typeSpecName(ValueType t);
 int typeFitScore(ValueType want, ValueType got);
 bool coerceToType(Value &v, ValueType want);
 const TypeSpec *enforceType(Value &v, const std::shared_ptr<TypeSpec> &spec, const std::string &what, int line, int col);
+void checkFitOnly(const Value &v, const std::shared_ptr<TypeSpec> &spec, const std::string &what, int line, int col); // enforceType's check without attaching anything to v (D159)
 bool valueFitsType(const Value &v, const TypeSpec &spec);
 void checkRefLoop(const Value &nv, const Value *dst, int line, int col);
 void checkRefWrite(const Value &ref, const Value &v, int line, int col); // write through @xs[i] / @d[k]

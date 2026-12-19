@@ -768,6 +768,8 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 		};
 		// apply the copy mode to a bound argument; `$` always copies (even if the caller passed `@arg`)
 		auto applyMode = [&](Value v, const ParamSpec &p) {
+			if (p.readOnly && (v.type == ValueType::LIST || v.type == ValueType::SET || v.type == ValueType::DICT) && !(v.type == ValueType::DICT && static_cast<DictObject *>(v.ref.get())->isModule))
+				return v; // D159: the body only reads it, no copy
 			if (p.mode == CopyMode::DEEP) {
 				if (v.type == ValueType::REFERENCE) {
 					Value *t = v.get_ptr_safe();
@@ -926,9 +928,13 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 			}
 			bool specConst = false;
 			if (p.spec && argVal.type != ValueType::OMIT_MARKER) {
-				const TypeSpec *alt = enforceType(argVal, p.spec, "'" + p.name + "'", line, col);
+				const TypeSpec *alt = nullptr;
+				if (p.readOnly && (argVal.type == ValueType::LIST || argVal.type == ValueType::SET || argVal.type == ValueType::DICT))
+					checkFitOnly(argVal, p.spec, "'" + p.name + "'", line, col); // the caller's own object: validate, attach nothing
+				else
+					alt = enforceType(argVal, p.spec, "'" + p.name + "'", line, col);
 				// an `@` argument always passes the reference, whether or not the parameter is typed (owner ruling 2026-12-15, F4)
-				if (alt->isConst) {
+				if (alt && alt->isConst) {
 					argVal.isConst = true;
 					specConst = true;
 				}
@@ -2627,6 +2633,11 @@ const TypeSpec *enforceType(Value &v, const std::shared_ptr<TypeSpec> &spec, con
 	attachSpec(v, alt, spec);
 	markConstElements(v, *alt);
 	return alt;
+}
+
+void checkFitOnly(const Value &v, const std::shared_ptr<TypeSpec> &spec, const string &what, int line, int col) {
+	if (!fitSpec(v, *spec, false))
+		throwTypeMismatch(what, spec, v, line, col);
 }
 
 bool valueFitsType(const Value &v, const TypeSpec &spec) { return fitSpec(v, spec, false) != nullptr; }
