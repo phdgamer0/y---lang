@@ -240,8 +240,8 @@ extern "c": {
 define function by_int(a: ptr, b: ptr) -> int32: {
    let x: int32 = Ffi.read[int32](a, 0)
    let y: int32 = Ffi.read[int32](b, 0)
-   if x < y then: { return int32(-1) }
-   if x === y then: { return int32(0) }
+   if x < y: { return int32(-1) }
+   if x === y: { return int32(0) }
    return int32(1)
 }
 qsort(buf, 10, 4, by_int)
