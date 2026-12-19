@@ -1,0 +1,16 @@
+#mode=strict
+define function main() -> None: {
+   let l : list[bigint | int] = [2**70, 1, 5]
+   let r : bigint = @l[0]
+   r += 1
+   println(l)
+   let s : bigint = @l[1]
+   s = s * 2**65
+   println(l, s)
+   s -= 2**65 * 2
+   println(l, s)
+   let t : bigint = @l[2]
+   t += 1
+   println(r, t, l)
+   println(r === l[0])
+}

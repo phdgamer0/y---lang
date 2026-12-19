@@ -1258,6 +1258,8 @@ struct Num {
 	Num &operator=(Num &&o) noexcept { if (this != &o) { if (i.b) big_free(i.b); isF = o.isF; i = o.i; f = o.f; o.i = I{0, nullptr}; } return *this; }
 	~Num() { if (i.b) big_free(i.b); }
 };
+// 8M: the int of a Num cell as an owning int (IOwn adds no member to I): a typed bigint reference into a list[bigint | int]
+inline IOwn &num_iown(Num &n) { if (n.isF) raise("TypeError", "internal: a float where an int was expected", 0, 0); return static_cast<IOwn &>(n.i); }
 template <class L> struct BigWB { // 8D: `for @x in <list[bigint]>`: x is a copy; the slot takes it back when the round ends
 	L &l; size_t i; const IOwn &v;
 	BigWB(L &l_, size_t i_, const IOwn &v_) : l(l_), i(i_), v(v_) {}
@@ -1823,7 +1825,11 @@ template <class K, class V> inline std::string fmt_d(const Dict<K, V> &d) {
 	for (auto &kv : d) { if (!first) r += ", "; first = false; r += dfmt(kv.first) + " : " + dfmt(kv.second); }
 	return r + "}";
 }
-template <class K, class V> inline std::string dfmt(const ys::Cp<Dict<K, V>> &p) { return fmt_d(*p); } // a dict held by a dict
+template <class K, class V> inline std::string dfmt(const ys::Cp<Dict<K, V>> &p) { return fmt_d(*p); }
+// 8M: a dict member of a union is a shared cell like a list member
+template <class K, class V> inline bool utruthy_x(const ys::Cp<Dict<K, V>> &x) { return !x->empty(); }
+template <class K, class W> inline std::string fmt_ux(const ys::Cp<Dict<K, W>> &x) { return fmt_d(*x); }
+template <class K, class V> inline bool ueq_val(const ys::Cp<Dict<K, V>> &a, const ys::Cp<Dict<K, V>> &b) { return *a == *b; } // a dict held by a dict
 template <class... T> inline std::string dfmt(const std::tuple<T...> &t) { // a tuple prints (a, b); one element (a,)
 	std::string r = "(";
 	size_t i = 0;
@@ -1926,6 +1932,19 @@ template <class V> inline bool lseq(const V &a, const V &b) {
 }
 // the **kw dict of a call: the keywords are inserted in the order written, a `**dict` in its iteration order
 template <class D, class V> inline void kw_add(D &d, const std::string &k, V &&v) { d[k] = std::forward<V>(v); }
+// 8M: a `**dict` bound at run time, with the VM's order and texts (vm_ops.cpp): repeated / unknown keys first, then each parameter in turn
+template <class D> inline void kw_check(const D &d, const char *fn, std::initializer_list<const char *> fixed, std::initializer_list<const char *> named, bool open, int line, int col) {
+	for (auto &kv : d) {
+		const std::string &k = kv.first;
+		for (auto n : named) if (k == n) raise("TooManyArgumentsError", "Argument '" + k + "' given twice", line, col);
+		bool ok = open;
+		for (auto n : fixed) ok = ok || k == n;
+		if (!ok) raise("UnknownArgumentError", "Unknown keyword argument '" + k + "' for '" + fn + "'", line, col);
+	}
+}
+template <class D> inline void kw_nodup(const D &d, const char *n, int line, int col) { if (d.find(std::string(n)) != d.end()) raise("TooManyArgumentsError", std::string("Argument '") + n + "' given twice (by position and by keyword)", line, col); }
+template <class D> inline const typename D::mapped_type *kw_find(const D &d, const char *n) { auto it = d.find(std::string(n)); return it == d.end() ? nullptr : &it->second; }
+template <class D> inline void kw_rest(D &out, const D &d, std::initializer_list<const char *> fixed) { for (auto &kv : d) { bool f = false; for (auto n : fixed) f = f || kv.first == n; if (!f) out[kv.first] = kv.second; } }
 template <class D> inline void kw_add(D &d, const D &src) { for (auto &kv : src) d[kv.first] = kv.second; }
 // `$d`: a copy keeps the order
 template <class K, class V> inline Dict<K, V> dcopy(const Dict<K, V> &d) { return d; }

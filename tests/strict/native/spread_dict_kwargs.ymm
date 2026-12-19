@@ -1,0 +1,11 @@
+#mode=strict
+define function box(width: int, height: int, depth: int = 1) -> int: { return width * height * depth }
+define function describe(a: int, b: int = 0, **rest: int) -> list[int | dict[str, int]]: { return [a, b, rest] }
+
+define function main() -> None: {
+   let dims : dict[str, int] = {"width": 2, "height": 3}
+   println(box(**dims))
+   println(box(1, **{"height": 5, "depth": 2}))
+   println(describe(**{"a": 1, "z": 26}))
+   try: { box(**{"width": 1, "height": 1, "colour": 3}) } catch UnknownArgumentError as e do: { println(e.message) }
+}

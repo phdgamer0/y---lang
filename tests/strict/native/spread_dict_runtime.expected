@@ -1,0 +1,76 @@
+warning[W0044 never-changed]: 'width' is never changed
+ --> spread_dict_runtime.Y:2:21
+  |
+2 | define function box(width: int, height: int, depth: int = 1) -> int: { return width * height * depth }
+  |                     ^^^^^ only read
+  = help: write `const width` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const width`
+2 ~ define function box(const width: int, height: int, depth: int = 1) -> int: { return width * height * depth }
+
+warning[W0044 never-changed]: 'height' is never changed
+ --> spread_dict_runtime.Y:2:33
+  |
+2 | define function box(width: int, height: int, depth: int = 1) -> int: { return width * height * depth }
+  |                                 ^^^^^^ only read
+  = help: write `const height` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const height`
+2 ~ define function box(width: int, const height: int, depth: int = 1) -> int: { return width * height * depth }
+
+warning[W0044 never-changed]: 'depth' is never changed
+ --> spread_dict_runtime.Y:2:46
+  |
+2 | define function box(width: int, height: int, depth: int = 1) -> int: { return width * height * depth }
+  |                                              ^^^^^ only read
+  = help: write `const depth` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const depth`
+2 ~ define function box(width: int, height: int, const depth: int = 1) -> int: { return width * height * depth }
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> spread_dict_runtime.Y:3:22
+  |
+3 | define function rest(a: int, **kw: int) -> int: { return a + length(kw) }
+  |                      ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+3 ~ define function rest(const a: int, **kw: int) -> int: { return a + length(kw) }
+
+warning[W0044 never-changed]: 'greeting' is never changed
+ --> spread_dict_runtime.Y:4:23
+  |
+4 | define function greet(greeting: str, name: str = "you") -> str: { return greeting + ", " + name }
+  |                       ^^^^^^^^ only read
+  = help: write `const greeting` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const greeting`
+4 ~ define function greet(const greeting: str, name: str = "you") -> str: { return greeting + ", " + name }
+
+warning[W0044 never-changed]: 'name' is never changed
+ --> spread_dict_runtime.Y:4:38
+  |
+4 | define function greet(greeting: str, name: str = "you") -> str: { return greeting + ", " + name }
+  |                                      ^^^^ only read
+  = help: write `const name` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const name`
+4 ~ define function greet(greeting: str, const name: str = "you") -> str: { return greeting + ", " + name }
+
+warning: spread_dict_runtime.Y (6 warnings)
+Missing required argument 'height'
+Unknown keyword argument 'colour' for 'box'
+Argument 'width' given twice (by position and by keyword)
+Argument 'width' given twice
+Missing required argument 'width'
+24
+Unknown keyword argument 'a' for 'box'
+Unknown keyword argument 'b' for 'box'
+Missing required argument 'a'
+2
+4
+Argument 'a' given twice (by position and by keyword)
+3
+Missing required argument 'a'
+Argument 'width' given twice (by position and by keyword)
+Argument 'width' given twice (by position and by keyword)
+hi, you hi, bob
+Missing required argument 'greeting'
+Argument 'greeting' given twice (by position and by keyword)
+Program finished successfully in X seconds with code 0
+rc=0

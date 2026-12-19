@@ -1,6 +1,6 @@
 # Native gap: strict rows without a native program
 
-Summary after long tail 8L (manifest: strict 2,446, native 2,430; before: strict 2,452, native 2,408): (a) done 8L: 28 rows; (a) left open: 3 (`ch05/p7/b26`, `ch08/spreaddict`, `A/cached_functions_and_lambdas`, designs in docs/longtail.md); rows that left the strict set by owner ruling: 6 (`ch09/ex39`, `ch09/ex55`, `ch10/ovl2`, `ch04/const_listcopy`, `ch05/ex/const_copy_inner`, `ch05/p6/b17`); (b) by nature: 13 (unchanged); (c): 0.
+Summary after long tail 8M (manifest: strict 2,446, native 2,433; before: strict 2,446, native 2,431): (a) done 8M: 2 rows (`ch05/p7/b26`, `ch08/spreaddict`); (a) done 8L: 29 rows (including `A/cached_functions_and_lambdas`, done in fixes 9); (a) left open: 0; rows that left the strict set by owner ruling: 6 (`ch09/ex39`, `ch09/ex55`, `ch10/ovl2`, `ch04/const_listcopy`, `ch05/ex/const_copy_inner`, `ch05/p6/b17`); (b) by nature: 13 (unchanged); (c): 0.
 
 
 Rows of `strict_examples/MANIFEST.tsv` with status `strict` and native `no` at the start of long tail 7: 175 (strict 2463, native 2288).
@@ -59,7 +59,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch05/p6/c26 | a | DONE (long tail 8D) | reference of this type at 4:1 |
 | ch05/p6/k07 | a | DONE (long tail 8D) | reference into a list that the function changes, passes on or reassigns at 3:1 |
 | ch05/p7/b13 | a | done (8F) | reference to a dict entry of this type at 4:4 |
-| ch05/p7/b26 | a | open | open: needs a live alias of a `ys::Num` cell for a typed `bigint` reference (design below, docs/longtail.md "Long tail 8L") (was: variable type list[int \| bigint] at 3:4) |
+| ch05/p7/b26 | a | done (8M) | a typed `bigint` reference `@l[i]` into a `list[bigint \| int]` is the element's `ys::Num` cell seen as an owning int (the cell is kept alive; a store into the list makes the file fall back) |
 | ch05/p7/b31 | a | DONE (long tail 8D) | reference loop over a dict that the body mentions at 4:4 |
 | ch05/p7/b58 | a | done (8J) | unpacking of this value at 4:4 |
 | ch05/p7/c104 | a | DONE (long tail 7) | reference to this variable at 6:4 |
@@ -95,7 +95,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch08/nested_scope | c | DONE (long tail 8C) | S0018 unknown-name: a nested function no longer leaks into the global scope; the row left the strict set (dynamic-by-purpose) |
 | ch08/overload | a | done (8B) | parameter type list[int] \| None at 5:1 |
 | ch08/refdict | a | DONE (long tail 8A) | reference into this list at 9:4 |
-| ch08/spreaddict | a | open | open: `**dict` from a variable needs run-time binding of the keys to parameters (design below, docs/longtail.md "Long tail 8L") (was: function result type list[int \| dict[str, int]] at 3:1) |
+| ch08/spreaddict | a | done (8M) | `**dict` of a variable (or a literal that names a parameter) is bound at run time with the VM's errors (`ys::kw_check`); a `dict[str, scalar]` member of a union is a shared cell |
 | ch08/starkwargs | a | done (8B) | variadic parameter of type int \| bool \| str at 2:1 |
 | ch08/starlist | a | done (8B) | parameter type int \| list[int] at 1:14 |
 | ch09/ex07 | a | DONE (long tail 8A) | variable type class[Point] at 10:4 |
