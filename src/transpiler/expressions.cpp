@@ -1,6 +1,17 @@
 #include "internal.hpp"
 #include "ylang/type_test.hpp"
 
+// D149: `x is in [1, 2, 3]` (a list, set or tuple literal of plain constants) is a temporary nobody can observe: built once into a function-local static
+static bool constMembership(Expr *e) {
+	if (!e || (e->type != ExprType::LIST && e->type != ExprType::SET && e->type != ExprType::TUPLE)) return false;
+	const std::vector<Expr *> &els = e->type == ExprType::LIST ? static_cast<ListExpr *>(e)->elements : e->type == ExprType::SET ? static_cast<SetExpr *>(e)->elements : static_cast<TupleExpr *>(e)->elements;
+	for (Expr *x : els) {
+		if (x->type == ExprType::BINARY && static_cast<BinExpr *>(x)->unary && static_cast<BinExpr *>(x)->op == TokenType::MINUS && static_cast<BinExpr *>(x)->right) x = static_cast<BinExpr *>(x)->right;
+		if (!((x->type == ExprType::NUMBER && !static_cast<NumberExpr *>(x)->fw) || x->type == ExprType::STRING || x->type == ExprType::BOOL)) return false;
+	}
+	return true;
+}
+
 std::string CppTranspiler::transpileExprRaw(Expr *e) {
 	g_curTranspiler = this;
 	if (!e)
@@ -956,6 +967,8 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 		}
 		string left = operand(bin->left);
 		string right = operand(bin->right);
+		if ((bin->op == TokenType::IS_IN || bin->op == TokenType::IS_NOT_IN) && constMembership(bin->right))
+			right = "([&]() -> const Value & { static const Value c_ = __y_val(" + right + "); return c_; }())";
 		{ // a typed string operand is a std::string: the helpers take Values
 			auto strNative = [&](Expr *x) {
 				if (!x)
@@ -1264,6 +1277,8 @@ std::string CppTranspiler::transpileCond(Expr *e) {
 		auto bin = static_cast<BinExpr *>(e);
 		string left = operand(bin->left);
 		string right = operand(bin->right);
+		if ((bin->op == TokenType::IS_IN || bin->op == TokenType::IS_NOT_IN) && constMembership(bin->right))
+			right = "([&]() -> const Value & { static const Value c_ = __y_val(" + right + "); return c_; }())";
 		switch (bin->op) {
 		case TokenType::LT:
 			return "__y_lt(" + left + ", " + right + ")";
