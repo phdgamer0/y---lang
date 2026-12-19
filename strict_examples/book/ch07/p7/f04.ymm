@@ -1,0 +1,5 @@
+#mode=strict define function main() -> None: {
+let n : int = 0
+let y : int | float = 1/n if n else 7
+println(y)
+}

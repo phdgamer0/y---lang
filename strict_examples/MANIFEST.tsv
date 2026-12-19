@@ -1063,7 +1063,7 @@ book/ch05/ex/ref_call_result.ymm	dynamic-by-purpose	no	the program calls with th
 book/ch05/ex/ref_chain.ymm	strict	yes	
 book/ch05/ex/ref_container.ymm	strict	yes	
 book/ch05/ex/ref_copy_out.ymm	strict	yes	
-book/ch05/ex/ref_dict_entry.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot initialise 'r': found int | list[str], expected int
+book/ch05/ex/ref_dict_entry.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot call 'bump': argument 1 ('n') is int | list[str] but the parameter is int
 book/ch05/ex/ref_dict_pins.ymm	strict	yes	
 book/ch05/ex/ref_equality.ymm	strict	yes	
 book/ch05/ex/ref_field.ymm	strict	yes	
@@ -2171,10 +2171,10 @@ book/ch07/p7/e08.ymm	strict	yes
 book/ch07/p7/f01.ymm	strict	yes	
 book/ch07/p7/f02.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected ')' to close the call)
 book/ch07/p7/f03.ymm	failed	no	checker: error[S0023 cannot-infer-type]: the type of 'y' cannot be inferred: the value is int | float
-book/ch07/p7/f04.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot initialise 'y': found int | float, expected int
+book/ch07/p7/f04.ymm	strict	yes	
 book/ch07/p7/f05.ymm	strict	yes	
 book/ch07/p7/f06.ymm	strict	yes	
-book/ch07/p7/f07.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot initialise 'y': found int | str, expected str
+book/ch07/p7/f07.ymm	strict	yes	
 book/ch07/p7/f08.ymm	strict	yes	
 book/ch07/p7/f09.ymm	strict	yes	
 book/ch07/p7/g01.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected 'default' block. Default is required.)
@@ -2411,7 +2411,7 @@ book/ch08/methodvalue.ymm	failed	no	checker: error[S0031 unsupported-in-strict]:
 book/ch08/minmax.ymm	strict	yes	
 book/ch08/missingparen.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected ')' to close the call)
 book/ch08/mutual.ymm	strict	yes	
-book/ch08/namedarg.ymm	failed	no	checker: error[S0005 missing-return-type]: 'apply' has no return type [the traced run saw: int, str]
+book/ch08/namedarg.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'f' of 'apply' has no type [the traced run saw: function]
 book/ch08/nested.ymm	strict	yes	
 book/ch08/nested_scope.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'helper' is not defined (the original ends with E0013 NameError)
 book/ch08/nestedclash.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with nested-function-clash too (nested function 'helper' has the same name as a global function)
@@ -2504,7 +2504,7 @@ book/ch09/ex117.ymm	dynamic-by-purpose	no	the program calls with arguments no si
 book/ch09/ex119.ymm	strict	yes	
 book/ch09/ex120.ymm	dynamic-by-purpose	no	deliberate MRO conflict: the original ends with TypeError (inconsistent method resolution order); the checker refuses the class too
 book/ch09/ex121.ymm	strict	yes	
-book/ch09/ex122.ymm	failed	no	checker: error[S0020 no-such-member]: class 'object' has no method 'speak'
+book/ch09/ex122.ymm	failed	no	checker: error[S0041 unnarrowed-object]: '.speak()' on an `object()`: its class is not known; narrow it first with `if o is C as v:`
 book/ch09/ex123.ymm	strict	yes	
 book/ch09/ex124.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot return from 'bad': found Other, expected Point
 book/ch09/ex125.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to field 'ratio': found int | list[int], expected float (the original catches an error and prints it)
@@ -2645,7 +2645,7 @@ book/ch10/eqbug2.ymm	strict	yes
 book/ch10/eqdefault.ymm	dynamic-by-purpose	no	the program uses an operator on the wrong types: '<' does not work on P and P (the original catches an error and prints it)
 book/ch10/err1.ymm	dynamic-by-purpose	no	the program uses an operator on the wrong types: no __minus__ of class 'V' takes a V (the original catches an error and prints it)
 book/ch10/explicit.ymm	strict	yes	
-book/ch10/fraction.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'o' of '__plus__' has no type [the traced run saw: Fraction, int]
+book/ch10/fraction.ymm	failed	no	checker: error[S0020 no-such-member]: a Fraction | int has no field 'd'
 book/ch10/hang1.ymm	skip	no	original times out (60 s)
 book/ch10/inc1.ymm	strict	yes	
 book/ch10/inc2.ymm	strict	yes	
@@ -2699,7 +2699,7 @@ book/ch10/priv1.ymm	dynamic-by-purpose	no	the program touches a private member: 
 book/ch10/propover.ymm	strict	yes	
 book/ch10/ref1.ymm	strict	yes	
 book/ch10/ref2.ymm	strict	yes	
-book/ch10/ref3.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'o' of 'reset' has no type [the traced run saw: Hooked, Plain]
+book/ch10/ref3.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot assign to 'o': found int, expected Hooked | Plain
 book/ch10/refl1.ymm	strict	yes	
 book/ch10/refl10.ymm	dynamic-by-purpose	no	the program uses a member that does not exist: a int has no field '__parents__' (the original catches an error and prints it)
 book/ch10/refl11.ymm	dynamic-by-purpose	no	__variable_pairs__ reflection (heterogeneous values)
@@ -2714,7 +2714,7 @@ book/ch10/refl8.ymm	dynamic-by-purpose	no	the program uses a member that does no
 book/ch10/refl9.ymm	strict	yes	
 book/ch10/reflect_tools.ymm	failed	no	checker: error[S0005 missing-return-type]: '__display__' has no return type [the traced run never reached it]
 book/ch10/ring.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of 'length' takes (Ring) (the original catches an error and prints it)
-book/ch10/sl2.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'k' of '__at__' has no type [the traced run saw: int, slice, str]
+book/ch10/sl2.ymm	failed	no	checker: error[E0008 SyntaxError]: Unknown type 'slice'
 book/ch10/snap2.ymm	dynamic-by-purpose	no	__variable_pairs__ reflection (heterogeneous values)
 book/ch10/sup2.ymm	strict	yes	
 book/ch10/table1.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'o' of '__nand__' has no type [the traced run never reached it]
