@@ -1801,7 +1801,7 @@ book/ch06/e13_dict_extended.ymm	strict	yes
 book/ch06/e14_dict_merge.ymm	strict	yes	
 book/ch06/f01_vector_create.ymm	strict	yes	
 book/ch06/f02_vector_type_error.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'vector' is not defined (the original ends with E0017 TypeError)
-book/ch06/f03_vector_arith.ymm	failed	no	checker: error[S0022 operator-type]: '*' does not work on vector[int] and vector[int]
+book/ch06/f03_vector_arith.ymm	strict	no	product of two vectors at 6:14
 book/ch06/f04_vector_mismatch.ymm	strict	yes	
 book/ch06/f05_vector_index.ymm	failed	no	output differs from the original (rc 0 against 0): -<10, 4, 0> <10, 0, 5> +<10, 0, 0> <10, 0, 0> warning[W0044 never-changed]: 'c' is never changed
 book/ch06/f06_vector_methods.ymm	strict	yes	

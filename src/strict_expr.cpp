@@ -1333,6 +1333,8 @@ TypeP StrictTc::binaryTypes(TokenType op, TypeP L, TypeP R, BinExpr *node, bool 
 			return L;
 		if ((L->k == TK::Bytes && R->k == TK::Int) || (R->k == TK::Bytes && L->k == TK::Int))
 			return tBytes();
+		if (L->k == TK::Vector && R->k == TK::Vector) // vector * vector is the dot product: a number
+			return L->args[0]->k == TK::Int && R->args[0]->k == TK::Int ? tInt() : tFloat();
 		if (L->k == TK::Vector && rn)
 			return R->k == TK::Float && L->args[0]->k != TK::Float ? tVector(tFloat()) : L; // int elements times a float are floats
 		if (R->k == TK::Vector && ln)
@@ -1443,7 +1445,7 @@ TypeP StrictTc::binary(BinExpr *b, TypeP expected) {
 			return t;
 		if (t->k == TK::Int || t->k == TK::Bool)
 			return tInt();
-		if (t->k == TK::Float || t->k == TK::BigInt)
+		if (t->k == TK::Float || t->k == TK::BigInt || t->k == TK::Vector) // -<1, 2> negates every element
 			return t;
 		if (t->k == TK::Union && !t->hasNone()) {
 			std::vector<TypeP> r;
