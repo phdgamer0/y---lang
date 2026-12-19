@@ -1599,7 +1599,7 @@ book/ch05/p7/b22.ymm	dynamic-by-purpose	no	deliberate error test: the original f
 book/ch05/p7/b23.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too ('const' needs 'let' before it)
 book/ch05/p7/b24.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too ('const' needs 'let' before it)
 book/ch05/p7/b25.ymm	strict	yes	
-book/ch05/p7/b26.ymm	strict	no	reference into this list at 4:4
+book/ch05/p7/b26.ymm	strict	yes	
 book/ch05/p7/b27.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected expression)
 book/ch05/p7/b28.ymm	strict	yes	
 book/ch05/p7/b29.ymm	strict	yes	
@@ -2459,7 +2459,7 @@ book/ch08/returntwo.ymm	dynamic-by-purpose	no	deliberate error test: the origina
 book/ch08/shadow.ymm	strict	yes	
 book/ch08/shallow.ymm	strict	yes	
 book/ch08/specref.ymm	dynamic-by-purpose	no	the program uses a member that does not exist: '.append()' on a value of the union type int | list[int]: the alternatives have different methods (the original catches an error and prints it)
-book/ch08/spreaddict.ymm	strict	no	function result type list[int | dict[str, int]] at 3:1
+book/ch08/spreaddict.ymm	strict	yes	
 book/ch08/spreadlimit.ymm	strict	yes	
 book/ch08/starargs.ymm	strict	yes	
 book/ch08/starkwargs.ymm	strict	yes	

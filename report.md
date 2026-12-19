@@ -2144,3 +2144,10 @@ Branch `strict/libs1` from `feature-transpiler`; manual `docs/libraries.md`, not
 ## Fixes 9 (D144)
 
 Branch `strict/fix9` from `feature-transpiler`. VM: the hash of an object inside an object uses its class only (a grid of linked cells hashed exponentially; test `tests/set_cyclic_objects`); a set of a deeply connected object graph still hits the 1000-level copy limit by design. `ray_caster`: demo bug (huge first-frame dt), fixed in the demo. Native: `dict[str, function[...]]` and `table[name](6)` (`A/cached_functions_and_lambdas` done, test `tests/strict/native/dict_of_functions`). Details in docs/longtail.md "Fixes 9".
+
+## Long tail 8M (D145)
+
+Branch `strict/lt8m` from `feature-transpiler`; notes in `docs/longtail.md` ("Long tail 8M"), rows in `docs/native-gap.md` (`done (8M)`).
+
+- Native: `**dict` spread bound at run time with the VM's error texts (`ys::kw_check` / `kw_nodup` / `kw_find` / `kw_rest`); a `dict[str, scalar]` member of a union (shared cell); typed `bigint` reference into a `list[bigint | int]` (alias of the `Num` cell).
+- Rows: `ch08/spreaddict`, `ch05/p7/b26`. Manifest: strict 2,446, native 2,433, problems 0. No open (a) rows.
