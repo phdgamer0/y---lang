@@ -1,5 +1,6 @@
 // Fixed-width numbers: construction, conversion, printing and arithmetic. See include/ylang/fixed.hpp and docs/fixed-width-proto.md.
 #include "ylang/fixed.hpp"
+#include <bitset>
 #include <cfloat>
 #include <set>
 
@@ -148,7 +149,7 @@ std::string fwBigToIntMsg(const BigIntObject &b) {
 		bits++;
 	int ones = 0;
 	for (uint32_t c : b.chunks)
-		ones += __builtin_popcount(c);
+		ones += (int)std::bitset<32>(c).count();
 	int needs = b.isNegative && ones == 1 ? bits : bits + 1; // -(2**k) needs k+1 bits in two's complement
 	std::string shown = b.chunks.size() > 4 ? std::string(b.isNegative ? "-" : "") + "..." : valueToString(Value::BigInt(std::make_shared<BigIntObject>(b)));
 	return "int overflow: int(" + shown + ") " + bitsText(bits) + " needs " + std::to_string(needs) + " bits, int holds 64 (signed: 63+sign)";
