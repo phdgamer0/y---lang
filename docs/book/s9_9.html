@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
+            window.path_to_searchindex_js = "searchindex-36efa68e.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-04f2e6ff.js"></script>
+        <script src="toc-a46c433f.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -372,7 +372,7 @@ define function main(): {
 x y
 </code></pre>
 <p>Both <code>P</code> and <code>Q</code> list <code>X</code> before <code>Y</code>, so <code>R</code> has a consistent order: itself, <code>P</code>, <code>Q</code>, then <code>X</code> and <code>Y</code>. Print <code>__mro__</code> while you design a hierarchy: if the class is created, the order it shows is exactly the order that <code>super()</code> and method lookup will use.</p>
-<p>A strict file (Chapter 4) accepts multiple inheritance. The checker linearises the parents exactly as the VM does (C3), looks fields and methods up along that order, and types <code>super()</code> as the next class in it. A program whose parents cannot be linearised is a compile error there instead of the run-time <code>TypeError</code>. The native backend builds them too (<code>ymm -t</code>, Chapter 14, section 14.4.7): the order is computed at run time and the output is the same as on the VM. A few combinations are still refused with a reason, among them a class in such a family that has a destructor, static fields or <code>__copy__</code>.</p>
+<p>A strict file (Chapter 4) accepts multiple inheritance. The checker linearises the parents exactly as the VM does (C3), looks fields and methods up along that order, and types <code>super()</code> as the next class in it. A program whose parents cannot be linearised is a compile error there instead of the run-time <code>TypeError</code>. The native backend builds them too (<code>ymm -t</code>, Chapter 15, section 15.4.7): the order is computed at run time and the output is the same as on the VM. A few combinations are still refused with a reason, among them a class in such a family that has a destructor, static fields or <code>__copy__</code>.</p>
 <pre><code class="language-ymm">#mode=strict
 define class A: {
    #public:

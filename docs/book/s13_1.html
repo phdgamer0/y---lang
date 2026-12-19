@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
+            window.path_to_searchindex_js = "searchindex-36efa68e.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-04f2e6ff.js"></script>
+        <script src="toc-a46c433f.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -209,7 +209,7 @@ define function main(): {
 </code></pre>
 <p>Notice where the <code>import</code> line sits. Chapter 2 explained that only declarations may appear at the top level of a program, and an import is a declaration. Imports normally come first, before any function, but the language only requires that they appear at the top level (an import inside a function or a block also works and is local to it; see section 13.2.6).</p>
 <h3 id="1311-what-modules-exist"><a class="header" href="#1311-what-modules-exist">13.1.1 What modules exist</a></h3>
-<p>The binary you built contains these modules. Chapter 16, The Standard Library, is the reference for each of them: every function with its signature, its errors and examples.</p>
+<p>The binary you built contains these modules. Chapter 14, The Standard Library, is the reference for each of them: every function with its signature, its errors and examples.</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -226,13 +226,13 @@ define function main(): {
 <tr><td><code>Vector</code></td><td>The <code>vector()</code> constructor for n-dimensional vectors</td><td>nothing</td></tr>
 <tr><td><code>Events</code></td><td>Fake keyboard and mouse input</td><td>a graphical desktop (X11 on Linux)</td></tr>
 <tr><td><code>Serial</code></td><td>Serial ports</td><td>a serial device</td></tr>
-<tr><td><code>Socket</code></td><td>TCP and UDP sockets</td><td>an external library file (see 13.14)</td></tr>
-<tr><td><code>Raylib</code></td><td>Graphics and sound</td><td>an external library file (see 13.14)</td></tr>
+<tr><td><code>Socket</code></td><td>TCP and UDP sockets</td><td>an external library file (see section 14.12)</td></tr>
+<tr><td><code>Raylib</code></td><td>Graphics and sound</td><td>an external library file (see section 13.5)</td></tr>
 </tbody>
 </table>
 </div>
-<p>The first eight need nothing beyond the <code>ymm</code> binary. <code>Socket</code> and <code>Raylib</code> are not compiled into <code>ymm</code>: they are shared libraries that <code>ymm</code> looks for on disk when you import them. On the machine used to write this chapter neither was installed, so those two modules are described but not run.</p>
-<p>There is also one built-in function, <code>cppCompile</code>, that is not a module but belongs to the “outside world” group: it compiles a piece of C++ code and calls it. It is covered in section 13.13.</p>
+<p>The first eight need nothing beyond the <code>ymm</code> binary. <code>Socket</code> and <code>Raylib</code> are not compiled into <code>ymm</code>: they are shared libraries that <code>ymm</code> looks for on disk when you import them (section 13.5).</p>
+<p>There is also one built-in function, <code>cppCompile</code>, that is not a module but belongs to the “outside world” group: it compiles a piece of C++ code and calls it. It is covered in section 14.13.</p>
 <h3 id="1312-module-names-are-case-sensitive"><a class="header" href="#1312-module-names-are-case-sensitive">13.1.2 Module names are case sensitive</a></h3>
 <p>Module names start with a capital letter: <code>Math</code>, not <code>math</code>. The comparison is exact. A wrong spelling is a <code>ModuleNotFoundError</code>:</p>
 <pre><code class="language-ymm">import math

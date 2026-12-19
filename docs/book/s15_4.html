@@ -3,7 +3,7 @@
     <head>
         <!-- Book generated using mdBook -->
         <meta charset="UTF-8">
-        <title>15.4 Reading one instruction line - The y-- Book</title>
+        <title>15.4 The C++ transpiler: ymm -t - The y-- Book</title>
 
 
         <!-- Custom HTML head -->
@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
+            window.path_to_searchindex_js = "searchindex-36efa68e.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-04f2e6ff.js"></script>
+        <script src="toc-a46c433f.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -173,71 +173,383 @@
 
                 <div id="mdbook-content" class="content">
                     <main>
-                        <h2 id="154-reading-one-instruction-line"><a class="header" href="#154-reading-one-instruction-line">15.4 Reading one instruction line</a></h2>
-<h3 id="1541-the-parts-of-a-line"><a class="header" href="#1541-the-parts-of-a-line">15.4.1 The parts of a line</a></h3>
-<p>Take one line from <code>price.yb</code>, a program used in section 15.10.</p>
-<pre><code class="language-text">0019  DIV @7:16
+                        <h2 id="154-the-c-transpiler-ymm--t"><a class="header" href="#154-the-c-transpiler-ymm--t">15.4 The C++ transpiler: <code>ymm -t</code></a></h2>
+<p><code>ymm -t file.ymm</code> translates a program into C++, writes the C++ next to the source, compiles it, and leaves a native executable beside it. For programs that only use the part of the language the transpiler understands, the result is dramatically faster. For a program that uses anything else, <code>ymm -t</code> says so before it writes or builds anything.</p>
+<p>Because <code>ymm -t</code> writes into the build tree of <code>ymm</code> itself (see below), this section describes the transpiler from its source (<code>src/transpiler.cpp</code> and <code>src/yrun.cpp</code>). Its output blocks, apart from the VM runs, are shown as one earlier run printed them; they were not re-run for each edition of the book, unlike every other block in this chapter.</p>
+<h3 id="1541-what-it-produces"><a class="header" href="#1541-what-it-produces">15.4.1 What it produces</a></h3>
+<p>Take a recursive Fibonacci with typed parameters.</p>
+<pre><code class="language-ymm">define function fib(n: int()) -&gt; int(): {
+    if n &lt; 2: return n
+    return fib(n - 1) + fib(n - 2)
+}
+
+define function main(): {
+    let total := 0
+    for i in 0...20 do: {
+        total += fib(i)
+    }
+    println("sum of fib(0..20) =", total)
+    println(fib(32))
+}
 </code></pre>
-<p>It has three parts, and a fourth that is sometimes present.</p>
-<ol>
-<li><strong>The address</strong>, <code>0019</code>: the position of the instruction’s first byte in the chunk, counted from 0, in decimal, zero-padded to four digits. The assembler computes it when it writes the file. <strong>The loader ignores it.</strong> It reads the line, throws the first word away, and appends bytes to the chunk, so the address of an instruction is always the number of bytes that came before it, whatever the text says. The address is there for you. Jumps use byte distances, and the address column is how you count them.</li>
-<li><strong>The mnemonic</strong>, <code>DIV</code>: the name of the opcode, without the <code>OP_</code> prefix that the enum has in the VM’s source. A mnemonic is looked up in a table built from the whole enum, so every one of the 141 opcodes has exactly one spelling, always in capital letters.</li>
-<li><strong>The operands</strong>, here none. Every number after the mnemonic is one operand byte. The loader converts each to a byte and refuses a number outside 0 to 255.</li>
-<li><strong>The position</strong>, <code>@7:16</code>: line 7, column 16 of the source. It starts with <code>@</code>. The column is optional: <code>@7</code> alone is allowed, and so is leaving the position out altogether. It is not stored as text but in the chunk’s line table, and the VM uses it for error messages. Positions are not operands, so they never count when the loader checks how many operands an instruction has.</li>
-</ol>
-<p>After the position a generated note may follow, introduced by <code>;</code>. In <code>GET_VAR 3 @7:14  ; range</code> the note says that constant 3 is the name <code>range</code>. For jumps the note shows where the jump lands: <code>LOOP 0 21 @7:5  ; -&gt; 13</code>. The note is made by the writer and thrown away by the reader. You can leave it out of lines you write, and an out-of-date note does no harm. It does mislead the next reader, though.</p>
-<h3 id="1542-how-many-operand-bytes"><a class="header" href="#1542-how-many-operand-bytes">15.4.2 How many operand bytes?</a></h3>
-<p>There is no length field in the file and no punctuation between instructions. The number of operand bytes is a property of the opcode, fixed in a table that the VM, the writer, the loader and the verifier all share. After reading a line, the loader counts the numbers and compares the count with the table. An instruction with too few or too many operands is refused, because it “would shift every instruction after it”.</p>
-<pre><code class="language-text">FATAL ERROR: cannot load e09_ops.yb: wrong number of operands in .yb file: 0004  CALL
+<pre><code class="language-bash">ymm fibt.ymm
+ymm -t fibt.ymm
+ls fibt*
 </code></pre>
-<p>The widths are these. Everything else has no operand bytes at all.</p>
-<div class="table-wrapper">
-<table>
-<thead>
-<tr><th>Operand bytes</th><th>Opcodes</th></tr>
-</thead>
-<tbody>
-<tr><td>1</td><td><code>CONSTANT</code>, <code>GET_VAR</code>, <code>SET_VAR</code>, <code>GET_LOCAL</code>, <code>SET_LOCAL</code>, <code>SET_LOCAL_POP</code>, <code>INC_LOCAL</code>, <code>REF_LOCAL</code>, <code>REF_VAR</code>, <code>REF_PROPERTY</code>, <code>GET_PROPERTY</code>, <code>DEBUG_NAME</code>, <code>SET_FLAGS</code>, <code>CALL</code>, <code>CLASS</code>, <code>METHOD</code>, <code>IMPORT</code>, <code>BUILD_LIST</code>, <code>BUILD_TUPLE</code>, <code>BUILD_SET</code>, <code>BUILD_DICT</code>, <code>BUILD_VECTOR</code>, <code>BUILD_FSTRING</code>, <code>BUILD_RANGE</code>, <code>LIST_APPEND</code>, <code>SET_ADD</code>, <code>DICT_SET</code>, <code>SKIP_ITER</code>, <code>SPREAD_ARG</code>, <code>SPREAD_EXPAND</code>, <code>INCDEC</code></td></tr>
-<tr><td>2</td><td><code>CONSTANT_LONG</code>, <code>DEFINE_VAR</code>, <code>JUMP</code>, <code>JUMP_IF_FALSE</code>, <code>JUMP_IF_NOT_OBJECT</code>, <code>POP_JUMP_IF_FALSE</code>, <code>LOOP</code>, <code>INVOKE</code>, <code>SET_PROPERTY</code>, <code>CLASS_FIELD</code>, <code>INC_INDEX</code>, <code>CHECK_TYPE</code>, <code>ARITH_LOCAL</code></td></tr>
-<tr><td>3</td><td><code>INC_PROPERTY</code></td></tr>
-<tr><td>4</td><td><code>JUMP_IF_NOT_LT</code>, <code>TRY_ENTER</code></td></tr>
-<tr><td>5</td><td><code>FOR_ITER</code></td></tr>
-<tr><td>variable</td><td><code>CATCH</code> (1 + n), <code>SWITCH_TABLE</code> (2 + 2n), <code>DEFINE_REF</code> and <code>SET_REF</code> (2, or 3 when the second operand is 12)</td></tr>
-</tbody>
-</table>
-</div>
-<p>The three variable-length opcodes need a word. In <code>CATCH 2 1 2</code> the first operand is a count n, and n constant indexes follow, so the instruction has 3 operand bytes. In <code>SWITCH_TABLE 0 2 0 9 0 21</code> the second operand is the number of table entries, and each entry is a 2-byte jump offset, so it has 2 + 2 × 2 = 6 operand bytes. <code>DEFINE_REF 4 12 1</code> has a third operand because its second operand, 12, is the opcode number of <code>REF_VAR</code>; with another sub-instruction it has two.</p>
-<h3 id="1543-operands-of-one-and-two-bytes"><a class="header" href="#1543-operands-of-one-and-two-bytes">15.4.3 Operands of one and two bytes</a></h3>
-<p>What the bytes mean depends on the instruction, but there are only a few patterns.</p>
-<p><strong>A constant index.</strong> One byte, so a chunk can address 256 constants with <code>CONSTANT 0</code> to <code>CONSTANT 255</code>. A chunk with more constants uses <code>CONSTANT_LONG hi lo</code>, with a 2-byte index (<code>hi × 256 + lo</code>, up to 65535). The compiler picks between the two on its own. The names used by <code>GET_VAR</code>, <code>DEFINE_VAR</code> and the others cannot be wider than one byte, so a name that first appears after 256 other constants of the same function is refused by the compiler (section 15.11). For a hand-written file the rule is simpler: write <code>CONSTANT n</code> for n up to 255 and <code>CONSTANT_LONG hi lo</code> beyond.</p>
-<p><strong>A local slot.</strong> One byte. A function can address 256 slots of its frame in this way.</p>
-<p><strong>A count.</strong> One byte: the number of arguments of <code>CALL</code>, the number of values of <code>BUILD_LIST</code> and its relatives. This is where the limit of 255 call arguments and 255 elements per <code>BUILD_</code> instruction comes from. The compiler checks the limit and refuses a longer literal or call with a <code>RangeError</code>; section 15.11 shows the message.</p>
-<p><strong>A jump offset.</strong> Two bytes, big-endian: the first byte is the high half. For <code>JUMP</code>, <code>JUMP_IF_FALSE</code>, <code>POP_JUMP_IF_FALSE</code> and <code>JUMP_IF_NOT_OBJECT</code> the offset is <strong>forward</strong> and is counted <strong>from the end of the instruction</strong>, which is the address of the next instruction. The target is therefore <code>address + 3 + offset</code>. For <code>LOOP</code> the offset is <strong>backward</strong>, also from the end of the instruction: the target is <code>address + 3 - offset</code>. The note in the listing does this arithmetic for you.</p>
-<div class="table-wrapper">
-<table>
-<thead>
-<tr><th>Line</th><th>Arithmetic</th><th>Target</th></tr>
-</thead>
-<tbody>
-<tr><td><code>0011  JUMP 0 17</code></td><td>11 + 3 + 17</td><td>31</td></tr>
-<tr><td><code>0005  POP_JUMP_IF_FALSE 0 6</code></td><td>5 + 3 + 6</td><td>14</td></tr>
-<tr><td><code>0031  LOOP 0 21</code></td><td>31 + 3 - 21</td><td>13</td></tr>
-<tr><td><code>0026  LOOP 1 4</code></td><td>26 + 3 - (256 + 4)</td><td>-231, which the verifier refuses</td></tr>
-</tbody>
-</table>
-</div>
-<p>The last row shows the 2-byte form with a nonzero high byte. An offset such as 300 is written as the two numbers <code>1 44</code>, because 300 = 1 × 256 + 44. Jumps over more than 65535 bytes cannot be expressed, so a single function’s code is limited in a way that a single chunk of the binary file is not.</p>
-<p>Two of the longer instructions have offsets inside a longer operand, and their offsets are counted from different places. <code>FOR_ITER hi lo count refMask constMask</code> has its exit offset first, counted from the end of its first three bytes, which is the same as <code>address + 3 + offset</code>, as the verifier checks it. <code>JUMP_IF_NOT_LT slot const hi lo</code> has its offset last, counted from the end of the whole 5-byte instruction. <code>TRY_ENTER</code> is the odd one: its two offsets are counted from the address of its first operand byte, one past the opcode, and the second one (for a <code>finally</code>) is 0 when there is no handler. The examples in section 15.5 decode one of each.</p>
-<h3 id="1544-reading-jump_if_not_lt-0-1-0-14"><a class="header" href="#1544-reading-jump_if_not_lt-0-1-0-14">15.4.4 Reading <code>JUMP_IF_NOT_LT 0 1 0 14</code></a></h3>
-<p>Here is a real line, from a <code>while</code> loop in section 15.5.</p>
-<pre><code class="language-text">0004  JUMP_IF_NOT_LT 0 1 0 14 @4:5
+<pre><code class="language-text">sum of fib(0..20) = 17710
+2178309
+Writing fibt.cpp and executable fibt (files with these names are replaced)
+Successfully transpiled C++ code to fibt.cpp
+Compiling with CMake (linking y-- core)...
+Successfully built native executable: fibt
+fibt
+fibt.cpp
+fibt.ymm
 </code></pre>
-<p>The opcode is at address 4 and has 4 operand bytes, so the next instruction is at 4 + 1 + 4 = 9. The operands are: slot 0, constant 1, and the offset <code>0 14</code> = 14. The instruction means: compare the local in slot 0 with constant 1 (in that loop, the integer 5), and if the local is <strong>not</strong> less than the constant, jump forward by 14 bytes from address 9, which is address 23. If it is less, continue to address 9. A comparison, a conditional jump and two lookups in one instruction: this is what the book calls a fused instruction. Section 15.5.11 lists them all.</p>
+<p><code>-t</code> announces that it will write <code>fibt.cpp</code> and an executable <code>fibt</code>, replacing files with those names, and does so. The build is done by the C++ toolchain (through <code>cmake</code> and your C++ compiler), so <code>-t</code> needs the <code>ymm</code> source tree and its build directory to still exist: their locations are fixed when <code>ymm</code> is built. Because the build tree is shared, transpiling a program also overwrites <code>build/release/transpiled.cpp</code> and the <code>transpiled_bin</code> program inside it. Do not keep anything you need there. If a directory already has the name of the executable, <code>-t</code> stops with a fatal error instead of replacing it. The first transpile after a fresh build of <code>ymm</code> takes much longer than later ones, because the C++ headers have to be compiled once.</p>
+<p>Now run both and time them.</p>
+<pre><code class="language-bash">time ymm fibt.ymm
+time ./fibt
+</code></pre>
+<pre><code class="language-text">sum of fib(0..20) = 17710
+2178309
+sum of fib(0..20) = 17710
+2178309
+real 0.729s
+real 0.016s
+</code></pre>
+<p>The VM needs about three quarters of a second. The native program finishes in a few hundredths: more than forty times faster, with the same output. The two lines of output are identical because the transpiled program uses the same runtime library as <code>ymm</code> itself: it calls the same functions for printing, string conversion and error construction.</p>
+<h3 id="1542-what-the-generated-c-looks-like"><a class="header" href="#1542-what-the-generated-c-looks-like">15.4.2 What the generated C++ looks like</a></h3>
+<p>You can open <code>fibt.cpp</code> and read it. This is the function:</p>
+<pre><code class="language-text">
+// --- User Function Definitions ---
+inline auto fib(long long n) -&gt; long long {
+    __y_stack_check();
+    if ((n &lt; 2LL)) {
+    return n;
+    }
+    return __y_ck_add(fib(__y_ck_sub(n, 1LL)), fib(__y_ck_sub(n, 2LL)));
+    return 0LL;
+}
+</code></pre>
+<p>The typed signature <code>fib(n: int()) -&gt; int()</code> became a C++ function taking and returning <code>long long</code>. The arithmetic became <code>__y_ck_add</code> and <code>__y_ck_sub</code>, which are checked integer operations (they notice overflow and fall back to big integers like the VM does). The comparison <code>n &lt; 2</code> became a plain C++ comparison. The generator did this because the parameter was declared. Compare the <code>main</code> function, whose locals were not declared, and which uses <code>for i in 0...20</code>:</p>
+<pre><code class="language-text">    __y_stack_check();
+    auto current_env = std::make_shared&lt;Env&gt;();
+    current_env-&gt;parent = y_transpile_globals;
+    long long y_total_0 = 0LL;
+    {
+        EnvRestorer env_restorer_outer(current_env);
+        long long _iter_idx_0 = 0;
+        Value _col_0 = __y_range(__y_val(Value::Int(0LL)), __y_val(Value::Int(20LL)), Value::Int(1LL), true, true);
+        if (const auto* _vec_0 = __y_get_vector_ptr(_col_0)) {
+            size_t _len_0 = _vec_0-&gt;size();
+            for (; (size_t)_iter_idx_0 &lt; _len_0; _iter_idx_0++) {
+                current_env-&gt;set("i", (*_vec_0)[_iter_idx_0], false, false);
+    y_total_0 = __y_ck_add(y_total_0, fib(__y_to_int(__y_get(current_env, "i"))));
+            }
+        } else {
+            auto _items_0 = __y_to_vector(_col_0);
+            size_t _len_0 = _items_0.size();
+            for (; (size_t)_iter_idx_0 &lt; _len_0; _iter_idx_0++) {
+                current_env-&gt;set("i", _items_0[_iter_idx_0], false, false);
+    y_total_0 = __y_ck_add(y_total_0, fib(__y_to_int(__y_get(current_env, "i"))));
+            }
+        }
+    }
+    __y_call(__y_get(current_env, "println"), {__y_val(Value::String("sum of fib(0..20) =")), __y_val(y_total_0)});
+    __y_call(__y_get(current_env, "println"), {__y_val(fib(32LL))});
+    return;
+}
+</code></pre>
+<p>Here the loop variable <code>i</code> lives in an environment object (<code>current_env-&gt;set("i", ...)</code>) and every read is a lookup (<code>__y_get(current_env, "i")</code>). The accumulator <code>total</code>, declared with <code>:=</code>, is a native <code>long long</code>. The transpiler has a type inference pass that decides, for every variable, whether it can be a native C++ variable or has to be a dynamic <code>Value</code>. The more your program tells it, the more native code you get. Declared types and <code>:=</code> are the way to say so.</p>
+<h3 id="1543-what-it-supports-and-what-it-refuses"><a class="header" href="#1543-what-it-supports-and-what-it-refuses">15.4.3 What it supports, and what it refuses</a></h3>
+<p>The transpiler handles these statements: <code>let</code> (single and multiple), assignment (single, multiple, compound), <code>if</code>/<code>elif</code>/<code>else</code>, <code>while</code>, <code>do</code>/<code>while</code>, C-style <code>for</code>, <code>for ... in</code> over one or several collections, <code>switch</code>, <code>try</code>/<code>catch</code>/<code>else</code>/<code>finally</code>, <code>return</code>, <code>break</code>, <code>continue</code>, <code>skip</code>, <code>assert</code> and <code>throw</code>. It handles numbers, strings, booleans, f-strings, lists, dictionaries, sets, tuples, vectors, ranges, slices, indexing, comprehensions with one <code>for</code> and at most one <code>if</code>, ternary expressions, lambdas, calls to user functions and to built-in functions and methods, and the <code>@</code> and <code>$</code> operators on variables.</p>
+<p>Error handling follows the VM. <code>catch ValueError as e</code> gives <code>e</code> the real error object with <code>.message</code>, <code>.code</code> and <code>.line</code>; <code>throw</code> accepts an error instance; <code>else do:</code> runs when no error occurred; and <code>finally</code> runs on every path out of the <code>try</code>: an error that escapes, a <code>catch</code> that throws or returns, <code>break</code>, <code>continue</code> and <code>return</code>. Uncaught errors are printed in the same format as the VM’s report (without the quoted source line).</p>
+<p>What it does <strong>not</strong> handle, it refuses. The transpiler first walks the whole program and collects every construct it cannot translate. If there is at least one, it prints one <code>error[unsupported]</code> report for each, with the position, plus a closing line that counts them, writes nothing and builds nothing. Capture lists (Chapter 8, section 8.12.7) are native. Both backends build <code>define lambda function&lt;&lt;...&gt;&gt;</code> with <code>x</code>, <code>$x</code>, <code>@x</code>, <code>@const x</code>, <code>*</code>, <code>@*</code> and <code>$*</code>, a lambda that is called on the spot, and a nested function with a list. A <code>@</code> capture of a closure that can outlive its function (it is returned, stored in a variable that is used for more than calls, or passed as an argument) lives in a heap cell that the closure shares with the function, as in the VM, so the returned closure keeps working:</p>
+<pre><code class="language-ymm">define function make_counter(): {
+   let n = 0
+   return define lambda function&lt;&lt;@n&gt;&gt;(): {
+      n += 1
+      return n
+   }
+}
+
+define function main(): {
+   let const k = 2
+   let const f = define lambda function&lt;&lt;k&gt;&gt;(x: int): { return x * k }
+   println(f(3), define lambda function&lt;&lt;@const k&gt;&gt;(x: int): { return x + k }(10))
+   let const a = make_counter()
+   println(a(), a(), a())
+}
+</code></pre>
+<pre><code class="language-bash">ymm -t capt_native.ymm
+./capt_native
+</code></pre>
+<pre><code class="language-text">6 12
+1 2 3
+</code></pre>
+<p>A copy capture follows the copy rules of its type: a number, string, tuple or object handle starts again from the captured value at every call, and a list, dict, set or list of objects is one container that every call of the closure shares. The refusals each name their reason. The old backend does not take a capture list on a top-level function, whose meaning is a snapshot of the global variables made when the definition runs:</p>
+<pre><code class="language-ymm">let const base = 10
+
+define function scaled&lt;&lt;base&gt;&gt;(x: int): { return x * base }
+
+define function main(): {
+   println(scaled(3))
+}
+</code></pre>
+<pre><code class="language-bash">ymm -t capt_top.ymm
+</code></pre>
+<pre><code class="language-text">error[unsupported]: `ymm -t` cannot transpile a capture list on a top-level function (only nested functions and lambdas take one natively; run the program with ymm)
+ --&gt; capt_top.ymm:3:1
+  |
+3 | define function scaled&lt;&lt;base&gt;&gt;(x: int): { return x * base }
+  | ^^^^^^
+  = help: run it with `ymm capt_top.ymm` (the VM supports every construct), or remove this construct
+
+error: could not transpile capt_top.ymm (1 unsupported construct)
+</code></pre>
+<p>(The warning about the parameter <code>x</code> that the same file also prints is left out.) A strict-mode file that the strict backend cannot build falls back to the old one, and with <code>YMM_STRICT_REPORT=1</code> the reason is printed: a closure stored in a list or in a field (the strict backend has no list or field of functions), a <code>@</code> capture of a loop variable or of a reference in a closure that may outlive the function, and a captured container that the closure assigns as a whole.</p>
+<p>Earlier editions of the transpiler also refused classes, imports of your own files, <code>delete</code>, spread calls such as <code>f(*xs)</code>, comprehensions with several <code>for</code> clauses and calls of an expression such as <code>fns[0](4)</code>. They are accepted now. Any other construct without a translation would be reported as <code>`ymm -t` cannot transpile this statement</code> or <code>this expression</code>, with the same closing advice: run it with <code>ymm</code>, because the VM supports every construct. A compile error of the ordinary kind (a syntax error, a duplicate definition) is reported before the transpiler starts.</p>
+<p>A program that passes the check runs natively with the semantics of the VM. Two details are worth knowing, and both follow the VM.</p>
+<p><strong>Built-in modules.</strong> <code>import Math</code> and the other built-in modules are accepted. The generated <code>main</code> resolves the module by name, with the same loader the VM uses, before the first statement runs, so <code>Math.Sqrt(16)</code> works in the executable as it does here:</p>
+<pre><code class="language-ymm">import Math
+
+define function main(): {
+    println(Math.Sqrt(16))
+}
+</code></pre>
+<pre><code class="language-bash">ymm imp.ymm
+</code></pre>
+<pre><code class="language-text">4.0
+</code></pre>
+<p>Imports of your own <code>.ymm</code> files are accepted too; the module is loaded by the same loader as in the VM.</p>
+<p><strong>The arguments of <code>main</code>.</strong> The generated <code>main</code> hands the command line to your <code>main</code> exactly as the VM does (section 15.1.1): <code>main()</code> receives nothing, <code>main(args)</code> one list of the words after the program name, <code>main(*args)</code> a tuple whose first element is the program’s name.</p>
+<p>The next program shows the error handling working as in the VM:</p>
+<pre><code class="language-ymm">define function risky(n): {
+    if n &gt; 1: throw ValueError, "too big"
+    return n
+}
+
+define function main(): {
+    try: {
+        risky(5)
+    } catch ValueError as e do: {
+        println("caught:", e.message)
+    } finally do: {
+        println("cleanup")
+    }
+    risky(9)
+    println("not reached")
+}
+</code></pre>
+<p>Interpreter first, then the native version:</p>
+<pre><code class="language-bash">ymm diff1.ymm
+ymm -t diff1.ymm
+./diff1
+</code></pre>
+<pre><code class="language-text">caught: too big
+cleanup
+error[E0023 ValueError]: too big
+ --&gt; diff1.ymm:2:15  in risky()
+  |
+2 |     if n &gt; 1: throw ValueError, "too big"
+  |               ^^^^^
+  = note: ValueError (code -3050000): a value has the right type but an invalid content
+  = called from:
+      main() at diff1.ymm:14:5
+
+Program crashed: error code -3050000, process exit status 1
+Writing diff1.cpp and executable diff1 (files with these names are replaced)
+Successfully transpiled C++ code to diff1.cpp
+Compiling with CMake (linking y-- core)...
+Successfully built native executable: diff1
+caught: too big
+cleanup
+</code></pre>
+<p>Both runs print <code>caught: too big</code> and <code>cleanup</code>. The second call, <code>risky(9)</code>, is uncaught, so both end by reporting the <code>ValueError</code>. The VM’s report is shown above. The native executable prints the same layout (a header with the code, the location, the note, the error code line <code>Program crashed: error code -3050000, process exit status 1</code>) but cannot quote the source line, because the executable does not carry the source.</p>
+<h3 id="1544-a-program-that-transpiles-cleanly"><a class="header" href="#1544-a-program-that-transpiles-cleanly">15.4.4 A program that transpiles cleanly</a></h3>
+<p>A program with only functions, collections, control flow and <code>try</code>/<code>catch</code> is within the transpiler’s reach. This one uses a dictionary comprehension, a list comprehension, a <code>switch</code>, a lambda and a caught division error:</p>
+<pre><code class="language-ymm">define function safe_div(const a, const b): {
+    try: {
+        return a // b
+    } catch DivisionByZeroError do: {
+        return -1
+    }
+}
+
+define function classify(const n: int()) -&gt; string(): {
+    switch n % 3: {
+        case 0 then do: { return "fizz" }
+        case 1 do: { return "one" }
+        default do: { return "other" }
+    }
+}
+
+define function main(): {
+    let words = ["pear", "fig", "apple"]
+    let const lens = {w: length(w) for w in words}
+    println(lens)
+    println(safe_div(7, 2), safe_div(1, 0))
+    let const sq = [x * x for x in 1...5]
+    println(sq)
+    for n in 0...3 do: { println(classify(n)) }
+    let const add = define lambda function(a, b): { return a + b }
+    println(add(2, 3))
+}
+</code></pre>
+<pre><code class="language-bash">ymm mix2.ymm &gt; interp.txt
+ymm -t mix2.ymm
+./mix2 &gt; native.txt
+diff interp.txt native.txt &amp;&amp; echo identical
+</code></pre>
+<pre><code class="language-text">Writing mix2.cpp and executable mix2 (files with these names are replaced)
+Successfully transpiled C++ code to mix2.cpp
+Compiling with CMake (linking y-- core)...
+Successfully built native executable: mix2
+{"fig" : 3, "apple" : 5, "pear" : 4}
+3 -1
+[1, 4, 9, 16, 25]
+fizz
+one
+other
+fizz
+5
+identical
+</code></pre>
+<p>That is the target use of the transpiler: take a compute-heavy program with no classes and no imports of your own, give it declared types in its hot functions, and turn it into an executable. For everything else, use the VM. The VM is the reference implementation of the language: when the VM and the transpiler disagree, the VM is right.</p>
+<h3 id="1545-common-mistakes"><a class="header" href="#1545-common-mistakes">15.4.5 Common mistakes</a></h3>
+<p><strong>Assuming a transpiled build is complete.</strong> The transpiler is the younger implementation and the VM is the reference. Run the native program and compare its output with the interpreter’s before you rely on it, as the <code>diff</code> in the last example does.</p>
+<p><strong>Moving the executable and the source.</strong> <code>-t</code> writes <code>name.cpp</code> and <code>name</code> in the same directory as <code>name.ymm</code>, and replaces files with those names. Transpile a copy of the source in a scratch directory.</p>
+<p><strong>Expecting <code>-t</code> to work on <code>.ymc</code> or <code>.yb</code>.</strong> It takes <code>.ymm</code> source only.</p>
+<pre><code class="language-bash">ymm -t sq.ymc
+</code></pre>
+<pre><code class="language-text">FATAL ERROR: -t transpiles .ymm source files; sq.ymc is already compiled.
+</code></pre>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
-<p>Exercise 15-10. A listing shows <code>0042  LOOP 0 31</code>. Where does the loop jump to?</p>
-<p>Exercise 15-11. You want a forward jump of exactly 300 bytes. Write the two operands of <code>JUMP</code>.</p>
-<p>Exercise 15-12. <code>CATCH 3 5 6 7</code> is followed by another instruction. At which address does the next instruction start if the <code>CATCH</code> is at address 100?</p>
-<p>Exercise 15-13. Why can an instruction’s printed address be wrong and the program still run? Why does a deleted instruction line nevertheless break a program that contains jumps?</p>
+<p>Exercise 15-17. Write a prime sieve with typed parameters, run it with the VM and with <code>-t</code>, and compare the timings. Then add a <code>define class</code> to the same file and transpile it again. What happens?</p>
+<p>Exercise 15-18. Open the generated <code>.cpp</code> of one of your programs. Find a variable that became a native <code>long long</code>, and one that stayed a <code>Value</code>. What did your source code do to cause each?</p>
+<p>Exercise 15-19. Take a program that uses a comprehension with two <code>for</code> clauses. Rewrite it with an inner loop and <code>append</code> so that <code>-t</code> accepts it, and compare the outputs.</p>
+<h3 id="1546-strict-files-and-the-typed-backend"><a class="header" href="#1546-strict-files-and-the-typed-backend">15.4.6 Strict files and the typed backend</a></h3>
+<p>A file that starts with <code>#mode=strict</code> (Chapter 4, section 4.5.13) has a type for every name, field and call, and <code>ymm -t</code> and <code>ymm --emit-cpp</code> use that to write different C++. The ordinary backend of the sections above builds on the VM’s own value type and keeps the locals that it cannot prove to be numbers in an environment object. The strict backend writes plain C++ types: an <code>int</code> is a <code>long long</code>, a <code>float</code> a <code>double</code>, a <code>str</code> a <code>std::string</code>, a <code>list[int]</code> a <code>std::vector&lt;long long&gt;</code>, and a class becomes a <code>struct</code>. The program keeps its meaning: it prints what the VM prints, with the same error messages, and the strict checks only reject programs.</p>
+<pre><code class="language-ymm">#mode=strict
+
+define function add(const a: int, const b: int) -&gt; int: {
+   return a + b
+}
+
+define function main() -&gt; None: {
+   println(add(2, 3))
+}
+</code></pre>
+<pre><code class="language-bash">ymm --emit-cpp strict_add.ymm -o strict_add.cpp
+</code></pre>
+<p>The function <code>add</code> becomes a C++ function on two <code>long long</code> values (the file is shown without its first lines, which include the runtime header):</p>
+<pre><code class="language-text">static __attribute__((hot)) long long f_add_0(long long v_a, long long v_b);
+static __attribute__((hot)) void f_main_0();
+
+static __attribute__((hot)) long long f_add_0(long long v_a, long long v_b) {
+    ys::leaf_check();
+    return ({ long long _t1 = v_a; long long _t2 = v_b; long long _t3 = _t1; long long _t4 = _t2; ({ long long _t5; if (__builtin_expect(__builtin_add_overflow(_t3, _t4, &amp;_t5), 0)) ys::ovf_bin2(ys::ADD, _t3, _t4, ({ static const ys::OvfSite _st{ys::S_RETURN, "add", 4, 4}; &amp;_st; })); _t5; }); });
+    ys::raise("TypeError", "Return type mismatch in 'add': expected int(), got None()", 0, 0);
+}
+static __attribute__((hot)) void f_main_0() {
+    ys::Frame _frame;
+    (void)(({ auto _t7 = f_add_0(2LL, 3LL); ys::LB _t6; _t6.i(_t7); _t6.nl(); }));
+}
+
+</code></pre>
+<p>The runtime header <code>ylang/strict_rt.hpp</code> provides the <code>ys::</code> helpers. The addition of two <code>int</code> values is the compiler’s own overflow-checking add (<code>__builtin_add_overflow</code>); only when the result does not fit in 64 bits does the code call a <code>ys::</code> helper, which raises the error or makes a bigint as the declared type allows. Every function carries <code>__attribute__((hot))</code>, which tells the C++ compiler to optimise it for speed. Native code for a strict program is made the same way as for any other, with <code>ymm -t</code>. The text shown here was written by <code>ymm --emit-cpp</code>; the build itself was not run for this book.</p>
+<p><strong>Exercise 15-20.</strong> Write a strict program with a class that has two typed fields and run <code>ymm --emit-cpp</code> on it. Find the <code>struct</code> and its fields in the output.</p>
+<p>The checker also refuses, before the program starts, what the VM would raise while it runs: an instance method called on a class, an override that changes the result type, a member of an unnarrowed <code>object()</code>, a class or function used before its definition, a class defined twice, a protected constructor called from outside, and a write into a copy of a const list. Chapter 4, section 4.5.16 shows each of them with its error code (<code>S0039</code>, <code>S0040</code>, <code>S0041</code>, <code>S0018</code>, <code>S0034</code>, <code>S0021</code>, <code>S0026</code>), section 4.5.17 describes the <code>json</code> type, and section 13.5.1 explains how a strict file uses a C++ library through its signature file and how <code>ymm -t</code> calls it.</p>
+<h3 id="1547-what-the-strict-backend-builds-and-the-options-of--t"><a class="header" href="#1547-what-the-strict-backend-builds-and-the-options-of--t">15.4.7 What the strict backend builds, and the options of <code>-t</code></a></h3>
+<p>The strict backend has grown past plain functions, lists and simple classes. These now build natively and behave as on the VM:</p>
+<ul>
+<li>namespaces of imported files and the alias <code>let const d := @mod</code>, with calls <code>d.fn()</code> and constants <code>mod.NAME</code>;</li>
+<li>multiple inheritance, with the same C3 order as the VM, worked out at run time, and <code>super()</code> through that order;</li>
+<li>the cycle collector, with the VM’s rule (a collection once more than 50,000 heap objects were allocated), so objects that only refer to each other are destroyed and their destructors run;</li>
+<li>functions and methods that return references (<code>return @self.items</code>, <code>return self.items[i]</code>);</li>
+<li><code>__parents__</code> and <code>__mro__</code> on classes and instances, and tuple comprehensions;</li>
+<li>unions of fixed-width kinds such as <code>uint8 | uint16</code> or <code>int32 | float32</code>, with or without <code>None</code> (a value is stored in the first member that takes it, trying the integer kinds first, smallest to largest, and then the float kinds, whatever order you wrote them in; the VM and the native build do the same, so <code>let const a: float32 | uint8 = 3</code> holds a <code>uint8</code>, and <code>let const c: float32 | int8 = 2.0</code> holds a <code>float32</code>);</li>
+<li>a top-level initialiser that calls a function defined later raises <code>NameError</code> at start-up, as on the VM.</li>
+</ul>
+<p>Two things are still missing. Variables, parameters and fields of type <code>tuple[T, ...]</code>, and the type <code>class[T]</code> (section 4.5.14), are accepted by the checker but not by the native backend yet. With such a program <code>-t</code> still produces an executable through the older backend. <code>--strict-report</code> says why the strict backend was not used. Here is a strict program that imports a file and takes an alias:</p>
+<pre><code class="language-ymm">#mode=strict
+define function sq(const n: int) -&gt; int: { return n * n }
+let const K: int = 7
+</code></pre>
+<p>Save it as <code>modx.ymm</code>. The main file is:</p>
+<pre><code class="language-ymm">#mode=strict
+import "modx.ymm"
+define function main() -&gt; None: {
+   let const d := @modx
+   println(d.sq(4), modx.K)
+}
+</code></pre>
+<pre><code class="language-bash">ymm --strict-report -t ns.ymm -o nsapp
+./nsapp
+</code></pre>
+<pre><code class="language-text">strict-native: yes
+Writing nsapp.cpp and executable nsapp (files with these names are replaced)
+Successfully transpiled C++ code to nsapp.cpp
+Compiling with CMake (linking y-- core)...
+Successfully built native executable: nsapp
+16 7
+</code></pre>
+<p>The first line is the report. A program that uses a <code>tuple[int, ...]</code> parameter gives instead:</p>
+<pre><code class="language-text">strict-native: no: parameter type tuple[int, ...] at 2:1
+</code></pre>
+<p>and is built by the old backend (the environment variable <code>YMM_STRICT_REPORT=1</code> prints the same line without the option). <code>-o nsapp</code> named the executable and the C++ file <code>nsapp</code>; without <code>-o</code> both take the name of the source file.</p>
+<p><code>--release</code> is for programs you ship. With <code>-c</code> or <code>-t</code> every warning becomes an error, so the build stops until the program is clean, and fixed-width arithmetic wraps around as in C instead of raising <code>OverflowError</code>. This program adds 10 to a <code>uint8</code> holding 250:</p>
+<pre><code class="language-ymm">#mode=strict
+define function main() -&gt; None: {
+   let const a: uint8 = 250
+   let const b: uint8 = a + 10
+   println(b)
+}
+</code></pre>
+<pre><code class="language-bash">ymm -t wrap.ymm -o plain
+./plain
+ymm --release -t wrap.ymm -o rel
+./rel
+</code></pre>
+<pre><code class="language-text">error[E0051 OverflowError]: uint8 overflow: 250 (8 bits) + 10 (4 bits) needs 9 bits, uint8 holds 8 (unsigned)
+ --&gt; wrap.ymm:4:27
+  = note: OverflowError (code -3400200): a result is too large to represent
+
+Program crashed: error code -3400200, process exit status 1
+4
+</code></pre>
+<p>(The build messages of the two <code>ymm -t</code> commands are left out.) The message gives the bit count of each operand and of the type: the bit count of a number is the bit length of its magnitude (250 is <code>11111010</code>, 8 bits; 10 is 4 bits; 0 counts as 1 bit), and “needs” is the width the result would take, including the sign bit for a signed type. Here 260 needs 9 bits and <code>uint8</code> holds 8. <code>--release</code> applies only to <code>-c</code> and <code>-t</code>: a plain <code>ymm wrap.ymm</code> still raises the error, and the VM never wraps.</p>
+<p><code>--int-overflow=bigint|raise|wrap</code> decides what a plain <code>int</code> does in a native strict build when a result leaves 64 bits. It goes with <code>-t</code> or <code>--emit-cpp</code> and has no effect on the VM or on <code>bigint</code> variables. <code>bigint</code> is the default and is the rule of the VM. <code>raise</code> makes the overflow an <code>OverflowError</code> that names the operation, the bit counts and the flag, and <code>wrap</code> wraps in two’s complement, as C does. This program adds 1 to the largest 64-bit integer, in a variable declared <code>int</code>:</p>
+<pre><code class="language-ymm">#mode=strict
+define function main() -&gt; None: {
+   let const n: int = 9223372036854775807
+   let const m: int = n + 1
+   println(m)
+}
+</code></pre>
+<pre><code class="language-bash">ymm -t big.ymm -o bigb
+./bigb
+ymm --int-overflow=raise -t big.ymm -o bigb
+./bigb
+ymm --int-overflow=wrap -t big.ymm -o bigb
+./bigb
+</code></pre>
+<pre><code class="language-text">error[E0017 TypeError]: Type mismatch for 'm': expected int(), got bigint()
+ --&gt; big.ymm:4:4
+  = note: TypeError (code -3030000): a value has the wrong type for the operation
+
+Program crashed: error code -3030000, process exit status 1
+error[E0051 OverflowError]: Integer overflow: 9223372036854775807 (63 bits) + 1 (1 bit) needs 65 bits, int holds 64 (signed: 63+sign) (--int-overflow=raise)
+ --&gt; big.ymm:4:25
+  = note: OverflowError (code -3400200): a result is too large to represent
+
+Program crashed: error code -3400200, process exit status 1
+-9223372036854775808
+</code></pre>
+<p>The message reads the same way: <code>9223372036854775807</code> has 63 bits and <code>1</code> has 1, the sum needs 65 bits (the largest 64-bit <code>int</code> is 63 magnitude bits plus the sign), and <code>int</code> holds 64. A fixed-width message has the same shape and ends with the width of the type and <code>unsigned</code>, or <code>signed: 7+sign</code> for <code>int8</code> (<code>100 + 100</code> as <code>int8</code> needs 9 bits: 200 takes 8, plus the sign); only the plain <code>int</code> message names the flag.</p>
+<p>With the default the program stops with a <code>TypeError</code>, because the result is a bigint and <code>m</code> is a locked <code>int</code> (Chapter 4), exactly as in the VM. A variable that may hold a bigint keeps working under every setting. <code>--release</code> is separate: it changes fixed-width kinds such as <code>uint8</code>, not plain <code>int</code>.</p>
+<p><strong>Exercise 15-21.</strong> Build the multiple-inheritance example of section 9.9.5 with <code>ymm --strict-report -t</code> and compare its output with the VM’s.</p>
 
                     </main>
 

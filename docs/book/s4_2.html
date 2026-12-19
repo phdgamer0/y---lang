@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
+            window.path_to_searchindex_js = "searchindex-36efa68e.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-04f2e6ff.js"></script>
+        <script src="toc-a46c433f.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -330,7 +330,7 @@ true true true
 </code></pre>
 <p>Everything that fits in 64 bits is an ordinary integer: <code>big // big</code> is <code>1</code>, an integer, and <code>big / big</code> is <code>1.0</code>, a float.</p>
 <p>When you want to say that a variable may hold a BigInt, there is a type spec for it, written <code>bigint()</code> (or just <code>bigint</code>). Section 4.5.2 shows it. A number becomes a BigInt by being too large, and <code>int("123456789012345678901234567890")</code> or <code>int(1e20)</code> give one too. The function <code>bigint(x)</code> converts explicitly; section 4.3.1 shows it.</p>
-<p>The price of BigInt is speed. Ordinary 64-bit integer arithmetic is the fast path in the virtual machine, and BigInt arithmetic is much slower. A program that stays within 64 bits never pays for the feature. Chapter 14, Tools, Internals and a Final Project, discusses performance.</p>
+<p>The price of BigInt is speed. Ordinary 64-bit integer arithmetic is the fast path in the virtual machine, and BigInt arithmetic is much slower. A program that stays within 64 bits never pays for the feature. Chapter 15, Tools, Internals and a Final Project, discusses performance.</p>
 <h3 id="422-floats"><a class="header" href="#422-floats">4.2.2 Floats</a></h3>
 <p>A float is a double-precision floating-point number (the C <code>double</code>). A literal has a decimal point: <code>3.14</code>. The suffix <code>f</code> also makes a float (<code>1.5f</code>).</p>
 <pre><code class="language-ymm">define function main(): {
@@ -658,7 +658,7 @@ None NoType
 7 7 (3, 2) 0
 3 3.14
 </code></pre>
-<p><code>n.is_prime()</code> tests primality, <code>n.digits()</code> lists the decimal digits, <code>n.to_hex()</code> gives the text <code>C</code>, and <code>n.gcd(18)</code> is the greatest common divisor. <code>clamp(0, 10)</code> limits a value to a range. <code>factorial()</code> returns a BigInt when the result is large. <code>digit_sum()</code> and <code>bit_length()</code> do what they say. Because the methods are queries, <code>n.clamp(0, 10)</code> on its own line changes nothing; store the result if you want it. The full list is in the man pages (<code>ValueTypeDoc/int</code>, <code>ValueTypeDoc/float</code>), and the <code>Math</code> module (Chapter 13) has the same tools as functions: <code>Math.Gcd</code>, <code>Math.IsPrime</code>, <code>Math.Factorial</code>, <code>Math.Clamp</code> and more.</p>
+<p><code>n.is_prime()</code> tests primality, <code>n.digits()</code> lists the decimal digits, <code>n.to_hex()</code> gives the text <code>C</code>, and <code>n.gcd(18)</code> is the greatest common divisor. <code>clamp(0, 10)</code> limits a value to a range. <code>factorial()</code> returns a BigInt when the result is large. <code>digit_sum()</code> and <code>bit_length()</code> do what they say. Because the methods are queries, <code>n.clamp(0, 10)</code> on its own line changes nothing; store the result if you want it. The full list is in the man pages (<code>ValueTypeDoc/int</code>, <code>ValueTypeDoc/float</code>), and the <code>Math</code> module (Chapter 14) has the same tools as functions: <code>Math.Gcd</code>, <code>Math.IsPrime</code>, <code>Math.Factorial</code>, <code>Math.Clamp</code> and more.</p>
 <h3 id="common-mistakes"><a class="header" href="#common-mistakes">Common mistakes</a></h3>
 <p><strong>Testing a string for truth.</strong> <code>if answer:</code> is true for the text <code>"no"</code>. Write <code>if answer === "yes":</code>.</p>
 <p><strong>Comparing floats with <code>===</code>.</strong> <code>0.1 + 0.2 === 0.3</code> is false. Compare the difference with a small tolerance.</p>

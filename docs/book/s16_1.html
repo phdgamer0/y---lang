@@ -3,7 +3,7 @@
     <head>
         <!-- Book generated using mdBook -->
         <meta charset="UTF-8">
-        <title>16.1 Using the modules - The y-- Book</title>
+        <title>16.1 Where bytecode sits - The y-- Book</title>
 
 
         <!-- Custom HTML head -->
@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
+            window.path_to_searchindex_js = "searchindex-36efa68e.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-04f2e6ff.js"></script>
+        <script src="toc-a46c433f.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -173,79 +173,114 @@
 
                 <div id="mdbook-content" class="content">
                     <main>
-                        <h2 id="161-using-the-modules"><a class="header" href="#161-using-the-modules">16.1 Using the modules</a></h2>
-<p>A standard module is built into <code>ymm</code>; there is nothing to install. <code>import Math</code> makes the name <code>Math</code> available, and <code>Math.Sqrt(2)</code> calls a member of it. <code>import Sqrt from Math</code> brings one member in as a plain name, and <code>import * from Math</code> brings all of them. Module names are case sensitive (<code>math</code> is not <code>Math</code>). Chapter 13, section 13.2 describes every import form, and a module object is a constant: you cannot assign to it.</p>
-<p>The modules are:</p>
-<div class="table-wrapper">
-<table>
-<thead>
-<tr><th>Section</th><th>Module</th><th>What it is for</th></tr>
-</thead>
-<tbody>
-<tr><td>16.2</td><td><code>Math</code></td><td>constants, rounding, roots, trigonometry, logarithms, number theory, statistics</td></tr>
-<tr><td>16.3</td><td><code>Random</code></td><td>random numbers, choices, shuffles and samples</td></tr>
-<tr><td>16.4</td><td><code>Time</code></td><td>the clock, sleeping, formatting and calendar fields</td></tr>
-<tr><td>16.5</td><td><code>Regex</code></td><td>regular expressions</td></tr>
-<tr><td>16.6</td><td><code>Vector</code></td><td>numeric vectors (<code>vector(...)</code>, <code>&lt;1, 2, 3&gt;</code>)</td></tr>
-<tr><td>16.7</td><td><code>System</code></td><td>the process, its arguments, terminal colours, the beep and keys</td></tr>
-<tr><td>16.8</td><td><code>Os</code></td><td>files and directories, the environment, shell commands</td></tr>
-<tr><td>16.9</td><td><code>FileStream</code></td><td>reading and writing files, paths and permissions</td></tr>
-<tr><td>16.10</td><td><code>Events</code></td><td>synthetic keyboard and mouse input</td></tr>
-<tr><td>16.11</td><td><code>Serial</code></td><td>serial ports</td></tr>
-<tr><td>16.12</td><td><code>Socket</code></td><td>network sockets</td></tr>
-<tr><td>16.13</td><td><code>cppCompile</code></td><td>calling C++ code from y–</td></tr>
-</tbody>
-</table>
-</div>
-<p>The built-in functions (<code>println</code>, <code>length</code>, <code>sorted</code> and the others of section 13.4) are always there and need no import. Libraries that are not part of <code>ymm</code>, such as Raylib, are loaded from shared files and are the subject of section 13.14.</p>
-<h3 id="1611-how-the-signatures-are-written"><a class="header" href="#1611-how-the-signatures-are-written">16.1.1 How the signatures are written</a></h3>
-<p>The signatures in this chapter use the notation of the strict-mode checker, because that table is the one place where every parameter and result type is written down. <code>num</code> stands for <code>int | float</code>; <code>T?</code> is an optional parameter; <code>*T</code> is a parameter that repeats; <code>-&gt;</code> gives the result. For example <code>Math.Floor(num) -&gt; int</code> says that <code>Floor</code> takes an integer or a float and returns an integer. In a plain file the same functions accept the same values and raise the same errors; the types are simply not checked before the program runs.</p>
-<h3 id="1612-errors-common-to-all-modules"><a class="header" href="#1612-errors-common-to-all-modules">16.1.2 Errors common to all modules</a></h3>
-<p>A module function checks its arguments before it does anything, so the errors have the same shape everywhere:</p>
-<div class="table-wrapper">
-<table>
-<thead>
-<tr><th>Situation</th><th>Error</th></tr>
-</thead>
-<tbody>
-<tr><td>fewer arguments than required</td><td><code>MissingArgumentError</code>, with a help line <code>usage: Module.Function(x)</code></td></tr>
-<tr><td>more arguments than the function takes</td><td><code>TooManyArgumentsError</code></td></tr>
-<tr><td>an argument of the wrong type</td><td><code>TypeError</code></td></tr>
-<tr><td>a right type with a bad value (a negative root, an empty range)</td><td><code>ValueError</code> or a more specific error</td></tr>
-<tr><td>a name the module does not have</td><td><code>AttributeError: 'Math' object has no attribute 'Nope'</code></td></tr>
-<tr><td>a module that is not built in and not installed</td><td><code>ModuleNotFoundError</code></td></tr>
-</tbody>
-</table>
-</div>
-<p>All of these can be caught with <code>try</code> and <code>catch</code> (Chapter 11). The sections below list the errors that are specific to each function.</p>
-<h3 id="1613-strict-files-and-native-builds"><a class="header" href="#1613-strict-files-and-native-builds">16.1.3 Strict files and native builds</a></h3>
-<p>In a file that starts with <code>#mode=strict</code> (Chapter 4, section 4.5.13) every call of a module function is checked against its signature before the program runs, and every module constant has a type (<code>Math.PI</code> is a <code>float</code>). A call with the wrong argument types, or a result stored in a variable of another type, is a compile error:</p>
-<pre><code class="language-ymm">#mode=strict
-import Math
-import Os
-
-define function main() -&gt; None: {
-   let const r: float = Math.Sqrt(2)
-   let const n: int = Math.Floor(r * 100)
-   println(r, n, Math.PI &gt; 3)
-   let const here: str = Os.Cwd()
-   println(typeof(here), length(here) &gt; 0)
+                        <h2 id="161-where-bytecode-sits"><a class="header" href="#161-where-bytecode-sits">16.1 Where bytecode sits</a></h2>
+<h3 id="1611-from-source-text-to-running-instructions"><a class="header" href="#1611-from-source-text-to-running-instructions">16.1.1 From source text to running instructions</a></h3>
+<p>Chapter 2 described the pipeline: the lexer turns text into tokens, the parser turns tokens into a syntax tree, the linter inspects the tree, the compiler turns the tree into bytecode, and the virtual machine (the VM) executes the bytecode. This chapter lives in the last two boxes. The compiler’s output is a <strong>chunk</strong>. A chunk is three things kept together: a list of bytes (the code), a list of constants, and a table that says, for every byte of code, which source line and column it came from.</p>
+<pre><code class="language-text">  source.ymm --lexer--&gt; tokens --parser--&gt; tree --linter--&gt; tree --compiler--&gt; chunk --VM--&gt; result
+                                                                                |
+                                                                 ymm -c  ------&gt;+----&gt; file.ymc   (binary)
+                                                                 ymm -c -h ----&gt;+----&gt; file.yb    (text)
+</code></pre>
+<p>A program compiles into one <strong>main chunk</strong> (the top level of the file) and one chunk for each function, for each default value of a parameter and for each default return value. The function chunks are not stored beside the main chunk. A function is a constant: the constant list of the chunk that defines it has an entry that is the function, and the function owns its chunk. The text format gives each function a number and refers to it by that number, which is why you see <code>FUNC 0</code> in a constant list.</p>
+<p>When you run <code>ymm file.ymm</code>, the pipeline runs in one go and nothing is saved. When you run <code>ymm -c file.ymm</code>, it stops after the compiler and saves the chunks. When you run <code>ymm file.ymc</code> or <code>ymm file.yb</code>, the first four boxes are skipped. The file is read back into chunks, the chunks are checked by the verifier (section 16.9), and the VM runs them. This is why a compiled program starts a little faster and why it cannot report syntax errors: there is no syntax any more.</p>
+<h3 id="1612-the-two-formats-hold-the-same-information"><a class="header" href="#1612-the-two-formats-hold-the-same-information">16.1.2 The two formats hold the same information</a></h3>
+<p><code>ymm -c file.ymm</code> writes <code>file.ymc</code>, a binary file made to be small and quick to load. <code>ymm -c -h file.ymm</code> writes <code>file.yb</code>, a text file made to be read and edited. Both are written in the current directory, named after the source file. They contain the same information, and <code>ymm</code> runs either. Here is the smallest program, compiled both ways.</p>
+<pre><code class="language-ymm">define function main(): {
+    println("Hello, bytecode")
 }
 </code></pre>
-<pre><code class="language-text">1.4142135623730951 141 true
-string true
+<pre><code class="language-bash">ymm -c hello.ymm
+ymm -c -h hello.ymm
+wc -c hello.ymc hello.yb
+ymm hello.ymc
+ymm hello.yb
+ymm hello.ymm
 </code></pre>
-<p>The same program with a deliberate type mistake (<code>let const bad: str = Math.Sqrt(9)</code>) is refused like this:</p>
-<pre><code class="language-text">error[S0017 type-mismatch]: cannot initialise 'bad': found float, expected str
-  --&gt; overview_strict.ymm:11:29
-   |
-11 |    let const bad: str = Math.Sqrt(9)
-   |                             ^ float
-   = help: the only implicit conversion is int to float (and int to bigint)
+<pre><code class="language-text">Successfully compiled to hello.ymc
+Successfully compiled to hello.yb
+ 375 hello.ymc
+ 715 hello.yb
+1090 total
+Hello, bytecode
+Hello, bytecode
+Hello, bytecode
+</code></pre>
+<p>The binary file is 375 bytes and the text file is 715. The text is bigger because numbers are spelled out in digits and because it carries the generated notes after each <code>;</code>. The three runs print the same line. Which one <code>ymm</code> treats as binary and which as text is decided by the file’s extension alone: <code>.ymc</code> is read as binary, <code>.yb</code> as text. A <code>.yb</code> file that has been renamed to <code>.ymc</code> is refused as “not a ymm compiled file”, and the other way round it is refused for its missing <code>.version</code> line.</p>
+<p>Here is the text format’s version of <code>hello.ymm</code>.</p>
+<pre><code class="language-text">; Generated by y--lang Assembler
+.version 1
+.source "/home/phd/Desktop/CppStuff/Projects/y--lang/ylang-book-work/examples/ch16/intro/hello.ymm" 59 13870914188924661095
 
-error: could not compile overview_strict.ymm (1 error, 1 warning)
+.function 0
+  .name "main"
+  .params 0
+  .returnType 0
+  .returnsConst 0
+  .isCached 0
+  .returnsRef 0
+  .retChunks 0
+  .body
+    .const
+    0 : STR "Hello, bytecode"
+    1 : STR "println"
+    .code
+    0000  CONSTANT 0 @2:13  ; Hello, bytecode
+    0002  GET_VAR 1 @2:5  ; println
+    0004  CALL 1 @2:5
+    0006  POP @2:5
+    0007  NOTYPE @1:1
+    0008  RETURN @1:1
+    .endchunk
+
+.main
+  .const
+  0 : FUNC 0
+  1 : STR "main"
+  .code
+  0000  CONSTANT 0 @1:1
+  0002  DEFINE_VAR 1 0 @1:1  ; main
+  0005  NOTYPE @1:1
+  0006  RETURN @1:1
+  .endchunk
 </code></pre>
-<p>(The program was run with that line included to obtain the message; the line was then removed from the file above, and the warning the compiler printed for the unused variable is left out of the text above.) Strict files build natively with <code>ymm -t</code>; the native program prints the same text as the VM for the program above. Each module section ends with a note on what is typed, and on what a native build does with the module. Modules that need hardware, a display or a network were not run natively in this book.</p>
+<p>Everything in this chapter is about reading files like this one. Before we take it apart, note how little there is. The program has one function, <code>main</code>, and that function has nine bytes of code: it pushes the string, looks up <code>println</code>, calls it with one argument, discards the result and returns. The main chunk has seven bytes of code: it pushes the function and stores it under the global name <code>main</code>. That is all that “defining a function” means at the machine level. It is a store into a global variable.</p>
+<h3 id="1613-the-header-and-what-the-loader-checks"><a class="header" href="#1613-the-header-and-what-the-loader-checks">16.1.3 The header and what the loader checks</a></h3>
+<p>The first three meaningful lines of a <code>.yb</code> file are the header.</p>
+<pre><code class="language-text">; Generated by y--lang Assembler
+.version 1
+.source "/path/to/hello.ymm" 59 13870914188924661095
+</code></pre>
+<p>The first line is a comment. A comment starts with a semicolon and runs to the end of the line. The loader strips comments from every line before it reads it, with one exception that matters: a semicolon inside a quoted string is not a comment. You can see this in section 16.2.</p>
+<p><code>.version 1</code> is the version of the format. The loader looks for it before anything else. Blank lines and comment lines may come before it, but nothing else may. If the line is missing, or if the number is not the number this <code>ymm</code> reads (1 in this release), the loader stops with a message that tells you to recompile from the source. The messages are shown in section 16.9. A <code>.ymc</code> file has the same check in binary form: four magic bytes (<code>Y</code>, <code>M</code>, <code>C</code> and the byte <code>1a</code>), then the version as a 4-byte number.</p>
+<p><code>.source "path" size hash</code> is optional. It records the absolute path of the <code>.ymm</code> the program was compiled from, its size in bytes and a hash of its text (a 64-bit hash of the FNV-1a kind; you will never need to compute it by hand). The loader uses it for one thing only: to quote the lines of the source when a runtime error is reported. If the file at that path still exists and still has the same size and the same hash, the error report shows the offending source line with its underline. If not, or if there is no <code>.source</code> line, the report shows only the position and the name of the function. Section 16.10 plays with this, because the loader trusts the line, the size and the hash without asking any further question.</p>
+<p>After the header, the loader makes two passes over the text. The first pass finds every <code>.function N</code> line and creates an empty function with that number; this is what allows a constant to name a function that appears later in the file. A number that appears twice is refused. The second pass reads everything: the function blocks, then the main chunk. Finally the verifier walks the main chunk and every function that the main chunk can reach through its constants. If the loader or the verifier finds a problem, nothing of the program runs. The error is printed as <code>FATAL ERROR: cannot load FILE: REASON</code> and the exit status is 1.</p>
+<h3 id="1614-two-facts-that-save-time"><a class="header" href="#1614-two-facts-that-save-time">16.1.4 Two facts that save time</a></h3>
+<p>The first fact: <code>ymm</code> does not care how a program got to be bytecode. A hand-written <code>.yb</code> is loaded by exactly the same code as a compiled one. There is no “trusted” format. Anything you can express in the text format will be loaded, checked and run.</p>
+<p>The second fact: the runner looks at the main chunk only after it has run it. The main chunk is run first, from its first byte to its <code>RETURN</code>. In a compiled program it does nothing but define functions, classes and global variables. Then the runner looks for a global named <code>main</code>, and if there is one it calls it. If there is none, the run simply ends. The next program has no <code>main</code> at all, and no function. Its main chunk prints a line.</p>
+<pre><code class="language-text">.version 1
+
+.main
+  .const
+  0 : STR "no main function at all"
+  1 : STR "println"
+  .code
+  0000  CONSTANT 0
+  0002  GET_VAR 1
+  0004  CALL 1
+  0006  POP
+  0007  NOTYPE
+  0008  RETURN
+  .endchunk
+</code></pre>
+<pre><code class="language-bash">ymm smallest.yb
+</code></pre>
+<pre><code class="language-text">no main function at all
+</code></pre>
+<p>The compiler never produces a main chunk like this one, because the parser does not allow statements at the top level (Chapter 2 gave the reason). The machine itself has no such rule. It will run any code that passes the verifier, wherever it sits. We will use this fact in section 16.8 to write the shortest possible programs.</p>
+<h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
+<p>Exercise 16-1. Compile one of your own programs both ways with <code>ymm -c file.ymm</code> and <code>ymm -c -h file.ymm</code>. Compare the sizes of the two files with <code>ls -l</code>. Which is smaller, and why do you think the other is bigger?</p>
+<p>Exercise 16-2. Rename a <code>.yb</code> file to <code>.ymc</code> and run it. Then rename a <code>.ymc</code> to <code>.yb</code> and run it. Write down the two messages. What does the difference tell you about how <code>ymm</code> decides the format?</p>
+<p>Exercise 16-3. Compile a program that has a syntax error. Is a <code>.yb</code> file written? Why can a compiled program never report a syntax error when it runs?</p>
 
                     </main>
 

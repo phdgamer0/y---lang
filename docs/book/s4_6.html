@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
+            window.path_to_searchindex_js = "searchindex-36efa68e.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-04f2e6ff.js"></script>
+        <script src="toc-a46c433f.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -457,7 +457,7 @@ define function main(): {
 <pre><code class="language-text">inside make: 3
 [1, 2, 3, 4]
 </code></pre>
-<p>The list made inside <code>make</code> is still alive in <code>main</code>, because <code>main</code> holds it. You do not free memory yourself. y– finds values that nothing refers to and reclaims them; Chapter 14 describes how.</p>
+<p>The list made inside <code>make</code> is still alive in <code>main</code>, because <code>main</code> holds it. You do not free memory yourself. y– finds values that nothing refers to and reclaims them; Chapter 15 describes how.</p>
 <p>References are the exception worth knowing about. A reference (<code>@x</code>, Chapter 5) points to a variable, not to a value, and a reference to a local variable stops being valid when that variable’s scope ends. y– does not let you return such a reference from a function. Chapter 5 covers it in full.</p>
 <p>A destructor, a method named <code>__destruct__</code>, runs when the last reference to an object goes away. That happens when the local variable that holds the only reference goes out of scope at the end of a function, when you assign something else to the variable, and when you <code>delete</code> the object (section 4.7). Objects that are still alive when the program ends are destroyed then, newest first. Locals die in the reverse order of their declaration, like C++. A cleanup written in <code>__destruct__</code> therefore runs without a call from you, and section 4.7.3 shows each case.</p>
 <h3 id="common-mistakes"><a class="header" href="#common-mistakes">Common mistakes</a></h3>

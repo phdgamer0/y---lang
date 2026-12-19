@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
+            window.path_to_searchindex_js = "searchindex-36efa68e.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-04f2e6ff.js"></script>
+        <script src="toc-a46c433f.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -429,7 +429,7 @@ $ ymm -D TRACE=2 macro_define.ymm
 tracing, level 2
 </code></pre>
 <h3 id="3156-embedding-a-file-with-engrave"><a class="header" href="#3156-embedding-a-file-with-engrave">3.15.6 Embedding a file with <code>&lt;&lt;engrave&gt;&gt;</code></a></h3>
-<p><code>&lt;&lt;engrave&gt;&gt; "file" as "name"</code> reads a file when the program is compiled and declares <code>let const name: bytes</code> with the bytes of the file in it, like <code>#embed</code> in C23 (the <code>bytes</code> type is in Chapter 13). The path is relative to the file that holds the directive. A file that cannot be read is a compile error. The bytes are a <code>b"..."</code> constant (section 13.10.5) of the compiled program, so a <code>.ymc</code> file or a strict-mode native build needs no data file at run time (the old native backend refuses the <code>bytes</code> type). An empty file gives an empty <code>bytes</code>.</p>
+<p><code>&lt;&lt;engrave&gt;&gt; "file" as "name"</code> reads a file when the program is compiled and declares <code>let const name: bytes</code> with the bytes of the file in it, like <code>#embed</code> in C23 (the <code>bytes</code> type is in Chapter 14). The path is relative to the file that holds the directive. A file that cannot be read is a compile error. The bytes are a <code>b"..."</code> constant (section 14.9.8) of the compiled program, so a <code>.ymc</code> file or a strict-mode native build needs no data file at run time (the old native backend refuses the <code>bytes</code> type). An empty file gives an empty <code>bytes</code>.</p>
 <pre><code class="language-ymm">&lt;&lt;engrave&gt;&gt; "macro_engrave.dat" as "blob"
 
 define function main(): {

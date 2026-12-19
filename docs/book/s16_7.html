@@ -3,7 +3,7 @@
     <head>
         <!-- Book generated using mdBook -->
         <meta charset="UTF-8">
-        <title>16.7 System - The y-- Book</title>
+        <title>16.7 Reading compiler output - The y-- Book</title>
 
 
         <!-- Custom HTML head -->
@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
+            window.path_to_searchindex_js = "searchindex-36efa68e.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-04f2e6ff.js"></script>
+        <script src="toc-a46c433f.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -173,132 +173,534 @@
 
                 <div id="mdbook-content" class="content">
                     <main>
-                        <h2 id="167-system"><a class="header" href="#167-system">16.7 System</a></h2>
-<p><code>System</code> describes the running process and the terminal it runs in: the platform, the process id, the command line, the exit status, colored text, the terminal bell and single key presses. It is built into <code>ymm</code>; there is nothing to install. Section 13.8 introduces it with examples; this section is the complete reference.</p>
-<pre><code class="language-ymm">import System                       # System.Platform(), System.Exit(2), ...
-import Exit, Args from System       # the names alone
+                        <h2 id="167-reading-compiler-output"><a class="header" href="#167-reading-compiler-output">16.7 Reading compiler output</a></h2>
+<p>Knowing the instructions is not the same as reading a listing quickly. This section reads six small programs the way you would read an unknown listing, and for each of them writes out the stack. You will find that the method is always the same.</p>
+<ol>
+<li><strong>Find the functions and the main chunk.</strong> Names tell you which block is which. Classes show up as <code>CLASS</code> in the main chunk, and the functions that become their methods are the ones named in <code>METHOD</code> instructions.</li>
+<li><strong>Look at the constants.</strong> They are the program’s vocabulary: its numbers, its strings, and every name it uses. Half of the program is visible there.</li>
+<li><strong>Mark the jump targets.</strong> Every <code>; -&gt; N</code> note is a place where control can arrive from elsewhere. Draw a line from each jump to its target. What is between the lines is a block.</li>
+<li><strong>Track the stack.</strong> Start from the depth at the entry (the number of parameters) and follow each instruction. The depth is the same on every path that reaches an instruction, and the verifier insists on it. If you lose count, you have misread an instruction.</li>
+<li><strong>Use the positions.</strong> The <code>@line:col</code> suffix says which source text each instruction came from. A run of instructions with the same position is one expression or statement.</li>
+</ol>
+<h3 id="1671-a-function-with-an-if-elif-and-else"><a class="header" href="#1671-a-function-with-an-if-elif-and-else">16.7.1 A function with an <code>if</code>, <code>elif</code> and <code>else</code></a></h3>
+<pre><code class="language-ymm">define function sign(const n): {
+    if n &gt; 0: {
+        return "positive"
+    } elif n &lt; 0: {
+        return "negative"
+    } else: {
+        return "zero"
+    }
+}
+
+define function main(): {
+    println(sign(5))
+    println(sign(-2))
+    println(sign(0))
+}
 </code></pre>
-<h3 id="1671-reference"><a class="header" href="#1671-reference">16.7.1 Reference</a></h3>
-<p>The strict signature is the row the checker uses (<code>src/strict_sigs.cpp</code>); <code>T?</code> is an optional last parameter and <code>num</code> is <code>int | float</code>.</p>
+<pre><code class="language-text">0000  GET_LOCAL 0 @2:8
+0002  CONSTANT 0 @2:12
+0004  GT @2:10
+0005  POP_JUMP_IF_FALSE 0 6 @2:5  ; -&gt; 14
+0008  CONSTANT 1 @3:16  ; positive
+0010  RETURN @3:9
+0011  JUMP 0 17 @2:5  ; -&gt; 31
+0014  GET_LOCAL 0 @4:12
+0016  CONSTANT 0 @4:16
+0018  LT @4:14
+0019  POP_JUMP_IF_FALSE 0 6 @2:5  ; -&gt; 28
+0022  CONSTANT 2 @5:16  ; negative
+0024  RETURN @5:9
+0025  JUMP 0 3 @2:5  ; -&gt; 31
+0028  CONSTANT 3 @7:16  ; zero
+0030  RETURN @7:9
+0031  NOTYPE @1:1
+0032  RETURN @1:1
+</code></pre>
+<p>Call <code>sign(-2)</code>. The frame of <code>sign</code> begins with one value, the parameter <code>n</code>, so the depth at entry is 1. The table shows the depth and the contents of the frame.</p>
 <div class="table-wrapper">
 <table>
 <thead>
-<tr><th>Function</th><th>Strict signature</th><th>Behaviour</th><th>Errors</th></tr>
+<tr><th>Address</th><th>Instruction</th><th>Frame afterwards</th><th>Notes</th></tr>
 </thead>
 <tbody>
-<tr><td><code>Exit(code)</code></td><td><code>Exit(int?) -&gt; None</code></td><td>stops the process at once with that status (0 to 255); 0 when no code is given</td><td><code>TypeError</code> for a non-integer (<code>Exit("x")</code>, <code>Exit(1.5)</code>), <code>ValueError</code> outside 0 to 255, <code>TooManyArgumentsError</code></td></tr>
-<tr><td><code>Args()</code></td><td><code>Args() -&gt; list[str]</code></td><td>the script path as typed, then the user arguments; the <code>ymm</code> binary and its flags are not included</td><td><code>TooManyArgumentsError</code> if given an argument</td></tr>
-<tr><td><code>ProcessId()</code></td><td><code>ProcessId() -&gt; int</code></td><td>the operating system’s process id</td><td>as <code>Args</code></td></tr>
-<tr><td><code>Platform()</code></td><td><code>Platform() -&gt; str</code></td><td><code>"linux"</code>, <code>"macos"</code>, <code>"windows"</code> or <code>"unknown"</code>, fixed when <code>ymm</code> was built</td><td>as <code>Args</code></td></tr>
-<tr><td><code>Color(text, name)</code></td><td><code>Color(str, str) -&gt; str</code></td><td><code>text</code> between an ANSI color code and a reset code</td><td><code>MissingArgumentError</code>, <code>TooManyArgumentsError</code>, <code>TypeError</code> (either argument not a string), <code>ValueError</code> for an unknown name</td></tr>
-<tr><td><code>Beep(frequency, duration)</code></td><td><code>Beep(num, num) -&gt; None</code></td><td>rings the terminal bell</td><td><code>TypeError</code> for a non-number, <code>ValueError</code> when either is not positive</td></tr>
-<tr><td><code>ReadKey()</code></td><td><code>ReadKey() -&gt; str</code></td><td>one key press as a one-character string, no echo, no Enter</td><td>as <code>Args</code></td></tr>
+<tr><td>0000</td><td><code>GET_LOCAL 0</code></td><td><code>[-2, -2]</code></td><td>copy of <code>n</code></td></tr>
+<tr><td>0002</td><td><code>CONSTANT 0</code></td><td><code>[-2, -2, 0]</code></td><td></td></tr>
+<tr><td>0004</td><td><code>GT</code></td><td><code>[-2, false]</code></td><td><code>-2 &gt; 0</code></td></tr>
+<tr><td>0005</td><td><code>POP_JUMP_IF_FALSE 0 6</code></td><td><code>[-2]</code></td><td>pops the <code>false</code>, jumps to 0014</td></tr>
+<tr><td>0014</td><td><code>GET_LOCAL 0</code></td><td><code>[-2, -2]</code></td><td>the <code>elif</code> begins</td></tr>
+<tr><td>0016</td><td><code>CONSTANT 0</code></td><td><code>[-2, -2, 0]</code></td><td></td></tr>
+<tr><td>0018</td><td><code>LT</code></td><td><code>[-2, true]</code></td><td></td></tr>
+<tr><td>0019</td><td><code>POP_JUMP_IF_FALSE 0 6</code></td><td><code>[-2]</code></td><td>pops the <code>true</code>, falls through</td></tr>
+<tr><td>0022</td><td><code>CONSTANT 2</code></td><td><code>[-2, "negative"]</code></td><td></td></tr>
+<tr><td>0024</td><td><code>RETURN</code></td><td></td><td>the frame is cut to its base; the caller receives <code>"negative"</code></td></tr>
 </tbody>
 </table>
 </div>
-<p>The module has no constants.</p>
-<h3 id="1672-platform-process-id-and-arguments"><a class="header" href="#1672-platform-process-id-and-arguments">16.7.2 Platform, process id and arguments</a></h3>
-<pre><code class="language-ymm">import System
-
-define function main(const args): {
-   println(System.Platform(), System.ProcessId() &gt; 0)
-   println(args, System.Args())
-   println(typeof(System.Args()), typeof(System.ProcessId()))
+<p>The three branches are the three runs of instructions between the jump targets, 0008 to 0011, 0022 to 0025 and 0028 to 0030. All of them end in <code>RETURN</code> here, because the source returns in every branch. A branch that did not return would end with <code>JUMP</code> to 0031, the place after the whole <code>if</code>. The unused <code>JUMP 0 17</code> at 0011 and <code>JUMP 0 3</code> at 0025 are dead code: the <code>RETURN</code> before each of them always leaves first. The compiler does not remove it. The verifier accepts the jumps because they land at the start of an instruction at a stack depth that agrees with the depth where the other paths arrive.</p>
+<p>The depth is 1 at every instruction between tests, and 2 only while a comparison is being computed. That is the shape of every <code>if</code> chain: the condition is evaluated, consumed by the jump, and nothing is left behind.</p>
+<h3 id="1672-a-while-loop"><a class="header" href="#1672-a-while-loop">16.7.2 A <code>while</code> loop</a></h3>
+<pre><code class="language-ymm">define function main(): {
+    let i = 0
+    let total = 0
+    while i &lt; 5 do: {
+        total += i
+        i++
+    }
+    println(total)
 }
 </code></pre>
-<pre><code class="language-text">linux true
-[] ["system_platform.ymm"]
-list integer
+<pre><code class="language-bash">ymm while.ymm
+ymm -c -h while.ymm
 </code></pre>
-<p><code>system_platform.ymm</code> was run without arguments. <code>main(args)</code> and <code>System.Args()</code> see the same words, but <code>Args()</code> has the script path in front. With arguments, run as <code>ymm system_args.ymm one "two words"</code>:</p>
-<pre><code class="language-ymm">import System
-
-define function main(const args): {
-   println(args)
-   println(System.Args())
+<pre><code class="language-text">10
+Successfully compiled to while.yb
+</code></pre>
+<pre><code class="language-text">0000  CONSTANT 0 @2:13
+0002  CONSTANT 0 @3:17
+0004  JUMP_IF_NOT_LT 0 1 0 14 @4:5
+0009  GET_LOCAL 1 @5:15
+0011  GET_LOCAL 0 @5:18
+0013  IADD @5:15
+0014  SET_LOCAL_POP 1 @5:15
+0016  INC_LOCAL 0 @6:10
+0018  SET_LOCAL_POP 0 @6:10
+0020  LOOP 0 19 @4:5  ; -&gt; 4
+0023  GET_LOCAL 1 @8:13
+0025  GET_VAR 2 @8:5  ; println
+0027  CALL 1 @8:5
+0029  POP @8:5
+0030  NOTYPE @1:1
+0031  RETURN @1:1
+</code></pre>
+<p>There are two locals, <code>i</code> (slot 0) and <code>total</code> (slot 1). The first two instructions create them: <code>CONSTANT 0</code> twice, both zero (constant 0 is <code>INT 0</code>). The loop is from 0004 to 0020. The first iteration, with <code>i = 0</code> and <code>total = 0</code>:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Address</th><th>Instruction</th><th>Frame afterwards</th><th>Notes</th></tr>
+</thead>
+<tbody>
+<tr><td>0004</td><td><code>JUMP_IF_NOT_LT 0 1 0 14</code></td><td><code>[0, 0]</code></td><td><code>i</code> is 0, less than the constant 5: continue</td></tr>
+<tr><td>0009</td><td><code>GET_LOCAL 1</code></td><td><code>[0, 0, 0]</code></td><td><code>total</code></td></tr>
+<tr><td>0011</td><td><code>GET_LOCAL 0</code></td><td><code>[0, 0, 0, 0]</code></td><td><code>i</code></td></tr>
+<tr><td>0013</td><td><code>IADD</code></td><td><code>[0, 0, 0]</code></td><td><code>total + i</code>; the <code>I</code> because the source says <code>+=</code></td></tr>
+<tr><td>0014</td><td><code>SET_LOCAL_POP 1</code></td><td><code>[0, 0]</code></td><td>store in <code>total</code></td></tr>
+<tr><td>0016</td><td><code>INC_LOCAL 0</code></td><td><code>[1, 0]</code></td><td><code>i++</code>; the fast path skips the <code>SET_LOCAL_POP</code> at 0018</td></tr>
+<tr><td>0020</td><td><code>LOOP 0 19</code></td><td><code>[1, 0]</code></td><td>back to 0004</td></tr>
+</tbody>
+</table>
+</div>
+<p>The second iteration has <code>i = 1</code>, adds 1 to <code>total</code>, and so on. When <code>i</code> reaches 5 the test at 0004 jumps to 0023, and the loop’s body is never entered again. The frame at that moment is <code>[5, 10]</code>. Count what the loop costs per iteration: four instructions for <code>total += i</code>, two for <code>i++</code> (the second is skipped), two for the test and the jump back. Eight instruction dispatches, no allocation.</p>
+<p>Notice what is not in the listing: there is no instruction for <code>while</code>, no instruction for “end of block”, and no separate counter. A loop is a conditional jump out and an unconditional jump back, and that is all.</p>
+<h3 id="1673-a-for-loop-over-a-list"><a class="header" href="#1673-a-for-loop-over-a-list">16.7.3 A <code>for</code> loop over a list</a></h3>
+<pre><code class="language-ymm">define function main(): {
+    let names = ["ann", "bob"]
+    for n in names do: {
+        println(n)
+    }
 }
 </code></pre>
-<pre><code class="language-text">["one", "two words"]
-["system_args.ymm", "one", "two words"]
+<pre><code class="language-bash">ymm foreach.ymm
+ymm -c -h foreach.ymm
 </code></pre>
-<p>A <code>main</code> with one plain parameter receives the arguments without the script name; <code>main(*args)</code> receives a tuple that starts with it (section 13.8.2 shows both). The command-line words are always strings: convert a number with <code>int(args[0])</code>.</p>
-<h3 id="1673-color"><a class="header" href="#1673-color">16.7.3 Color</a></h3>
-<p><code>Color</code> accepts the names <code>red</code>, <code>green</code>, <code>yellow</code>, <code>blue</code>, <code>magenta</code>, <code>cyan</code>, <code>white</code> and <code>reset</code>, in lower case only. The escape byte (code 27) is shown as <code>ESC</code> in the output below:</p>
-<pre><code class="language-ymm">import System
+<pre><code class="language-text">warning[W0044 never-changed]: 'n' is never changed
+ --&gt; foreach.ymm:3:9
+  |
+3 |     for n in names do: {
+  |         ^ only read
+  = help: write `for const n in ...`
+  = suggestion: make it const: `for const`
+3 ~     for const n in names do: {
+
+warning: foreach.ymm (1 warning)
+ann
+bob
+warning[W0044 never-changed]: 'n' is never changed
+ --&gt; foreach.ymm:3:9
+  |
+3 |     for n in names do: {
+  |         ^ only read
+  = help: write `for const n in ...`
+  = suggestion: make it const: `for const`
+3 ~     for const n in names do: {
+
+warning: foreach.ymm (1 warning)
+Successfully compiled to foreach.yb
+</code></pre>
+<pre><code class="language-text">0000  CONSTANT 0 @2:18  ; ann
+0002  CONSTANT 1 @2:25  ; bob
+0004  BUILD_LIST 2 @2:17
+0006  GET_LOCAL 0 @3:14
+0008  TO_STREAM @3:5
+0009  CONSTANT 2 @3:5
+0011  FOR_ITER 0 14 1 0 0 @3:5
+0017  GET_LOCAL 3 @4:17
+0019  GET_VAR 3 @4:9  ; println
+0021  CALL 1 @4:9
+0023  POP @4:9
+0024  POP @3:5
+0025  LOOP 0 17 @3:5  ; -&gt; 11
+0028  POP @3:5
+0029  POP @3:5
+0030  NOTYPE @1:1
+0031  RETURN @1:1
+</code></pre>
+<p>The stack of the whole function, instruction by instruction, with <code>L</code> for the list and <code>S</code> for the stream made from it.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Address</th><th>Instruction</th><th>Frame afterwards</th><th>Notes</th></tr>
+</thead>
+<tbody>
+<tr><td>0000</td><td><code>CONSTANT 0</code></td><td><code>["ann"]</code></td><td></td></tr>
+<tr><td>0002</td><td><code>CONSTANT 1</code></td><td><code>["ann", "bob"]</code></td><td></td></tr>
+<tr><td>0004</td><td><code>BUILD_LIST 2</code></td><td><code>[L]</code></td><td><code>L</code> is slot 0, the variable <code>names</code></td></tr>
+<tr><td>0006</td><td><code>GET_LOCAL 0</code></td><td><code>[L, L]</code></td><td>the collection of the loop</td></tr>
+<tr><td>0008</td><td><code>TO_STREAM</code></td><td><code>[L, S]</code></td><td>an iterable stream over the list; slot 1</td></tr>
+<tr><td>0009</td><td><code>CONSTANT 2</code></td><td><code>[L, S, 0]</code></td><td>the position, slot 2</td></tr>
+<tr><td>0011</td><td><code>FOR_ITER 0 14 1 0 0</code></td><td><code>[L, S, 1, "ann"]</code></td><td>the element is pushed (slot 3); the position becomes 1</td></tr>
+<tr><td>0017</td><td><code>GET_LOCAL 3</code></td><td><code>[L, S, 1, "ann", "ann"]</code></td><td>the loop variable <code>n</code></td></tr>
+<tr><td>0019</td><td><code>GET_VAR 3</code></td><td><code>[L, S, 1, "ann", "ann", println]</code></td><td></td></tr>
+<tr><td>0021</td><td><code>CALL 1</code></td><td><code>[L, S, 1, "ann", result]</code></td><td>prints <code>ann</code></td></tr>
+<tr><td>0023</td><td><code>POP</code></td><td><code>[L, S, 1, "ann"]</code></td><td>discard the result</td></tr>
+<tr><td>0024</td><td><code>POP</code></td><td><code>[L, S, 1]</code></td><td>discard the loop variable</td></tr>
+<tr><td>0025</td><td><code>LOOP 0 17</code></td><td><code>[L, S, 1]</code></td><td>back to 0011</td></tr>
+<tr><td>0011</td><td><code>FOR_ITER</code></td><td><code>[L, S, 2, "bob"]</code></td><td>second element</td></tr>
+<tr><td>…</td><td></td><td></td><td>the same body</td></tr>
+<tr><td>0011</td><td><code>FOR_ITER</code></td><td><code>[L, S, 2]</code></td><td>no third element: jump to 0028 with the stack unchanged</td></tr>
+<tr><td>0028</td><td><code>POP</code></td><td><code>[L, S]</code></td><td>discard the position</td></tr>
+<tr><td>0029</td><td><code>POP</code></td><td><code>[L]</code></td><td>discard the stream</td></tr>
+</tbody>
+</table>
+</div>
+<p>Three observations. The loop variable is not a new slot that exists before the loop. It is pushed by <code>FOR_ITER</code> at each step and popped at the end of each step, so it occupies slot 3 only while the body runs. The list <code>names</code> still sits in slot 0 below the loop, untouched. And the function ends with a stack of <code>[L]</code>, which <code>RETURN</code> throws away together with the frame.</p>
+<p>The <code>FOR_ITER</code> mask operands (<code>0 0</code>) say that the loop variable is a plain copy of the element. This is what Chapter 5 meant by “<code>for v in list</code> gives a copy of each element”: the copy is made by <code>FOR_ITER</code> because the reference bit of the mask is clear. <code>for @v in names</code> sets the bit, and the VM then pushes a reference to the element in the list instead.</p>
+<h3 id="1674-a-call-with-default-parameters"><a class="header" href="#1674-a-call-with-default-parameters">16.7.4 A call with default parameters</a></h3>
+<pre><code class="language-ymm">define function greet(name, greeting = "Hello"): {
+    println(greeting, name)
+}
 
 define function main(): {
-   for const name in ["red", "green", "yellow", "blue", "magenta", "cyan", "white", "reset"] do: {
-      let c = System.Color("x", name)
-      println(name, length(c), c.replace(chr(27), "ESC"))
-   }
+    greet("Ann")
+    greet("Bob", "Hi")
 }
 </code></pre>
-<pre><code class="language-text">red 10 ESC[31mxESC[0m
-green 10 ESC[32mxESC[0m
-yellow 10 ESC[33mxESC[0m
-blue 10 ESC[34mxESC[0m
-magenta 10 ESC[35mxESC[0m
-cyan 10 ESC[36mxESC[0m
-white 10 ESC[37mxESC[0m
-reset 9 ESC[0mxESC[0m
+<pre><code class="language-bash">ymm defaults.ymm
+ymm -c -h defaults.ymm
 </code></pre>
-<p>Every color adds 9 bytes to the text (<code>ESC[3Nm</code> in front and <code>ESC[0m</code> behind). <code>reset</code> adds the reset code twice, which is why its row is one byte shorter. A color name in capitals is a <code>ValueError</code> (<code>invalid color 'RED'</code>). Write colored text to a terminal only; a file or a pipe receives the escape bytes as they are.</p>
-<h3 id="1674-exit-status"><a class="header" href="#1674-exit-status">16.7.4 Exit status</a></h3>
-<p><code>System.Exit(code)</code> and the built-in <code>exit</code> (section 13.4.7) do the same. Without a code the status is 0:</p>
-<pre><code class="language-ymm">import System
+<pre><code class="language-text">warning[W0044 never-changed]: 'name' is never changed
+ --&gt; defaults.ymm:1:23
+  |
+1 | define function greet(name, greeting = "Hello"): {
+  |                       ^^^^ only read
+  = help: write `const name` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const name`
+1 ~ define function greet(const name, greeting = "Hello"): {
 
-define function main(const args): {
-   println("before")
-   if length(args) &gt; 0: { System.Exit(int(args[0])) }
-   System.Exit()
-   println("never")
+warning[W0044 never-changed]: 'greeting' is never changed
+ --&gt; defaults.ymm:1:29
+  |
+1 | define function greet(name, greeting = "Hello"): {
+  |                             ^^^^^^^^ only read
+  = help: write `const greeting` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const greeting`
+1 ~ define function greet(name, const greeting = "Hello"): {
+
+warning: defaults.ymm (2 warnings)
+Hello Ann
+Hi Bob
+warning[W0044 never-changed]: 'name' is never changed
+ --&gt; defaults.ymm:1:23
+  |
+1 | define function greet(name, greeting = "Hello"): {
+  |                       ^^^^ only read
+  = help: write `const name` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const name`
+1 ~ define function greet(const name, greeting = "Hello"): {
+
+warning[W0044 never-changed]: 'greeting' is never changed
+ --&gt; defaults.ymm:1:29
+  |
+1 | define function greet(name, greeting = "Hello"): {
+  |                             ^^^^^^^^ only read
+  = help: write `const greeting` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const greeting`
+1 ~ define function greet(name, const greeting = "Hello"): {
+
+warning: defaults.ymm (2 warnings)
+Successfully compiled to defaults.yb
+</code></pre>
+<pre><code class="language-text">.function 0
+  .name "greet"
+  .params 2
+    "name" 0 0 0 0 0
+    .default
+      .nullchunk
+    "greeting" 0 0 0 0 0
+    .default
+      .const
+      0 : STR "Hello"
+      .code
+      0000  CONSTANT 0 @1:40  ; Hello
+      0002  RETURN @1:1
+      .endchunk
+  .returnType 0
+  .returnsConst 0
+  .isCached 0
+  .returnsRef 0
+  .retChunks 0
+  .body
+    .const
+    0 : STR "println"
+    .code
+    0000  GET_LOCAL 1 @2:13
+    0002  GET_LOCAL 0 @2:23
+    0004  GET_VAR 0 @2:5  ; println
+    0006  CALL 2 @2:5
+    0008  POP @2:5
+    0009  NOTYPE @1:1
+    0010  RETURN @1:1
+</code></pre>
+<pre><code class="language-text">0000  CONSTANT 0 @6:11  ; Ann
+0002  GET_VAR 1 @6:5  ; greet
+0004  CALL 1 @6:5
+0006  POP @6:5
+0007  CONSTANT 2 @7:11  ; Bob
+0009  CONSTANT 3 @7:18  ; Hi
+0011  GET_VAR 1 @7:5  ; greet
+0013  CALL 2 @7:5
+0015  POP @7:5
+0016  NOTYPE @5:1
+0017  RETURN @5:1
+</code></pre>
+<p>Both calls have the same shape: arguments, callee, <code>CALL n</code>. The first, <code>greet("Ann")</code>, has <code>n = 1</code>. The function has two parameters, so the VM cannot use its fast path, which needs the argument count to match the parameter count. It notices that <code>greeting</code> is missing, runs the default chunk of that parameter (<code>CONSTANT 0</code>, <code>RETURN</code>, which yields <code>"Hello"</code>) and builds the frame <code>["Ann", "Hello"]</code>. Inside <code>greet</code>, <code>GET_LOCAL 1</code> is <code>greeting</code> and <code>GET_LOCAL 0</code> is <code>name</code>, so <code>println(greeting, name)</code> pushes <code>"Hello"</code> first, then <code>"Ann"</code>, then <code>println</code> and <code>CALL 2</code>.</p>
+<p>The second call, <code>greet("Bob", "Hi")</code>, has <code>n = 2</code>, which matches the parameter count. The two arguments sit exactly where the parameters are supposed to be, the VM takes the fast path, and the default chunk is never run. This is a good example of the difference between what a listing shows and what the VM does. The two calls differ in the bytecode only by one instruction (<code>CONSTANT 3</code>) and the count. The work of filling in the default is done inside the one <code>CALL</code>.</p>
+<p>A call with a default is a little slower than one that supplies everything, because of the extra work in <code>CALL</code>. It is a very small difference: this is the reason Chapter 15 told you not to avoid defaults for speed.</p>
+<h3 id="1675-a-class-with-a-method"><a class="header" href="#1675-a-class-with-a-method">16.7.5 A class with a method</a></h3>
+<pre><code class="language-ymm">define class Counter: {
+    #public:
+        define function __construct__(start): {
+            let self.n = start
+        }
+        define function bump(): {
+            self.n = self.n + 1
+            return self.n
+        }
+    #private:
+    #protected:
 }
-</code></pre>
-<pre><code class="language-text">before
-</code></pre>
-<p>The shell variable <code>$?</code> shows the status: the run above, with no argument, ends with status 0 (checked with <code>echo $?</code>), and <code>ymm system_exit.ymm 7</code> ends with status 7. A status outside 0 to 255 is a <code>ValueError</code> (<code>System.Exit() status must be between 0 and 255, got 300</code>); 255 is accepted.</p>
-<h3 id="1675-errors"><a class="header" href="#1675-errors">16.7.5 Errors</a></h3>
-<pre><code class="language-ymm">import System
 
 define function main(): {
-   try: { System.Exit("x") } catch TypeError as e do: { println(e.message) }
-   try: { System.Color("a") } catch MissingArgumentError as e do: { println(e.message) }
-   try: { System.Color("a", "red", 1) } catch TooManyArgumentsError as e do: { println(e.message) }
-   try: { System.Color("a", "RED") } catch ValueError as e do: { println(e.message) }
-   try: { System.Beep("a", 1) } catch TypeError as e do: { println(e.message) }
-   try: { System.Beep(-1, 1) } catch ValueError as e do: { println(e.message) }
-   try: { System.Platform(1) } catch ArgumentError as e do: { println(e.message) }
-   try: { System.Nope() } catch AttributeError as e do: { println(e.message) }
+    let c = Counter(10)
+    println(c.bump())
 }
 </code></pre>
-<pre><code class="language-text">System.Exit() needs an integer for 'code', got string()
-System.Color() is missing the argument 'color'
-System.Color() takes at most 2 arguments, got 3
-invalid color 'RED'
-System.Beep() needs a number for 'frequency', got string()
-Frequency or duration should be positive
-System.Platform() takes no arguments, got 1
-'System' object has no attribute 'Nope'
+<pre><code class="language-bash">ymm cls.ymm
+ymm -c -h cls.ymm
 </code></pre>
-<p><code>Beep</code> and <code>ReadKey</code> are interactive. On Linux <code>Beep</code> writes the bell character (code 7) to standard output and ignores both numbers after checking them; on Windows it calls the system <code>Beep</code> with a frequency in hertz and a duration in milliseconds. <code>ReadKey</code> switches the terminal to unbuffered mode, reads one character and restores the terminal. It needs a terminal on standard input. This book’s examples could not run it, because they run without a keyboard; the behaviour above comes from the manual page and the source, not from a run.</p>
-<h3 id="1676-strict-mode-and-native-code"><a class="header" href="#1676-strict-mode-and-native-code">16.7.6 Strict mode and native code</a></h3>
-<p>All seven functions have rows, so a <code>#mode=strict</code> file type-checks calls to them (this section did not build the example natively):</p>
-<pre><code class="language-ymm">#mode=strict
-import System
-
-define function main() -&gt; None: {
-   let const p: str = System.Platform()
-   let const a: list[str] = System.Args()
-   let const n: int = System.ProcessId()
-   println(p, length(a), n &gt; 0)
-   System.Exit(2)
+<pre><code class="language-text">11
+Successfully compiled to cls.yb
+</code></pre>
+<pre><code class="language-text">.const
+0 : STR "Counter"
+1 : FUNC 0
+2 : FUNC 1
+3 : FUNC 2
+4 : STR "main"
+.code
+0000  CONSTANT 0 @1  ; Counter
+0002  CLASS 0 @1
+0004  CONSTANT 1 @3:9
+0006  METHOD 0 @1
+0008  CONSTANT 2 @6:9
+0010  METHOD 0 @1
+0012  DEFINE_VAR 0 0 @1  ; Counter
+0015  CONSTANT 3 @14:1
+0017  DEFINE_VAR 4 0 @14:1  ; main
+0020  NOTYPE @14:1
+0021  RETURN @14:1
+</code></pre>
+<pre><code class="language-text">0000  GET_LOCAL 0 @4:13
+0002  GET_LOCAL 2 @4:26
+0004  SET_PROPERTY 0 16 @4:13  ; n
+0007  POP @4:13
+0008  NOTYPE @3:9
+0009  RETURN @3:9
+</code></pre>
+<pre><code class="language-text">0000  GET_LOCAL 0 @7:13
+0002  GET_LOCAL 0 @7:22
+0004  GET_PROPERTY 0 @7:26  ; n
+0006  CONSTANT 1 @7:31
+0008  ADD @7:29
+0009  SET_PROPERTY 0 0 @7:20  ; n
+0012  POP @7:20
+0013  GET_LOCAL 0 @8:20
+0015  GET_PROPERTY 0 @8:24  ; n
+0017  RETURN @8:13
+0018  NOTYPE @6:9
+0019  RETURN @6:9
+</code></pre>
+<pre><code class="language-text">0000  CONSTANT 0 @15:21
+0002  GET_VAR 1 @15:13  ; Counter
+0004  CALL 1 @15:13
+0006  SHALLOW_COPY @15:5
+0007  GET_LOCAL 0 @16:13
+0009  INVOKE 2 0 @16:14  ; bump
+0012  GET_VAR 3 @16:5  ; println
+0014  CALL 1 @16:5
+0016  POP @16:5
+0017  NOTYPE @14:1
+0018  RETURN @14:1
+</code></pre>
+<p>The main chunk builds the class: <code>CONSTANT 0</code> (the name), <code>CLASS 0</code>, then two <code>CONSTANT</code>/<code>METHOD 0</code> pairs for the two methods (functions 0 and 1), and <code>DEFINE_VAR 0 0</code> to store <code>Counter</code>. Then it stores <code>main</code>. Nothing here runs the constructor or the method; it only builds the class.</p>
+<p><code>main</code> (function 2) creates the instance and calls the method. The table shows its frame, with <code>I</code> for the instance and <code>C</code> for the class <code>Counter</code>.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Address</th><th>Instruction</th><th>Frame afterwards</th><th>Notes</th></tr>
+</thead>
+<tbody>
+<tr><td>0000</td><td><code>CONSTANT 0</code></td><td><code>[10]</code></td><td>the constructor argument</td></tr>
+<tr><td>0002</td><td><code>GET_VAR 1</code></td><td><code>[10, Counter]</code></td><td>the class is the callee</td></tr>
+<tr><td>0004</td><td><code>CALL 1</code></td><td><code>[I]</code></td><td>see below</td></tr>
+<tr><td>0006</td><td><code>SHALLOW_COPY</code></td><td><code>[I]</code></td><td><code>let c = ...</code>; <code>c</code> is slot 0</td></tr>
+<tr><td>0007</td><td><code>GET_LOCAL 0</code></td><td><code>[I, I]</code></td><td>the receiver of the method call</td></tr>
+<tr><td>0009</td><td><code>INVOKE 2 0</code></td><td><code>[I, 11]</code></td><td>method <code>bump</code> with no arguments; see below</td></tr>
+<tr><td>0012</td><td><code>GET_VAR 3</code></td><td><code>[I, 11, println]</code></td><td></td></tr>
+<tr><td>0014</td><td><code>CALL 1</code></td><td><code>[I, result]</code></td><td>prints <code>11</code></td></tr>
+<tr><td>0016</td><td><code>POP</code></td><td><code>[I]</code></td><td></td></tr>
+</tbody>
+</table>
+</div>
+<p><code>CALL 1</code> on a class creates an empty instance and starts the constructor, function 0, with the instance and the class pushed in front of the argument. The constructor’s own frame is <code>[I, C, 10]</code>, so slot 0 is <code>self</code>, slot 1 is <code>obj</code> and slot 2 is <code>start</code>.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Address</th><th>Instruction</th><th>Constructor frame afterwards</th></tr>
+</thead>
+<tbody>
+<tr><td>0000</td><td><code>GET_LOCAL 0</code></td><td><code>[I, C, 10, I]</code></td></tr>
+<tr><td>0002</td><td><code>GET_LOCAL 2</code></td><td><code>[I, C, 10, I, 10]</code></td></tr>
+<tr><td>0004</td><td><code>SET_PROPERTY 0 16</code></td><td><code>[I, C, 10, 10]</code> (the field <code>n</code> is created with the value 10)</td></tr>
+<tr><td>0007</td><td><code>POP</code></td><td><code>[I, C, 10]</code></td></tr>
+<tr><td>0008</td><td><code>NOTYPE</code></td><td><code>[I, C, 10, NoType]</code></td></tr>
+<tr><td>0009</td><td><code>RETURN</code></td><td>the VM ignores the value and returns slot 0, the instance, to the caller</td></tr>
+</tbody>
+</table>
+</div>
+<p><code>INVOKE 2 0</code> takes the receiver <code>I</code> from the stack, finds <code>bump</code> in its class, pushes the two hidden arguments below the explicit ones (none here) and runs function 1 with the frame <code>[I, C]</code>. The table below is <code>bump</code>.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Address</th><th>Instruction</th><th><code>bump</code>’s frame afterwards</th></tr>
+</thead>
+<tbody>
+<tr><td>0000</td><td><code>GET_LOCAL 0</code></td><td><code>[I, C, I]</code></td></tr>
+<tr><td>0002</td><td><code>GET_LOCAL 0</code></td><td><code>[I, C, I, I]</code></td></tr>
+<tr><td>0004</td><td><code>GET_PROPERTY 0</code></td><td><code>[I, C, I, 10]</code></td></tr>
+<tr><td>0006</td><td><code>CONSTANT 1</code></td><td><code>[I, C, I, 10, 1]</code></td></tr>
+<tr><td>0008</td><td><code>ADD</code></td><td><code>[I, C, I, 11]</code></td></tr>
+<tr><td>0009</td><td><code>SET_PROPERTY 0 0</code></td><td><code>[I, C, 11]</code> (flag 0: an assignment, not a declaration)</td></tr>
+<tr><td>0012</td><td><code>POP</code></td><td><code>[I, C]</code></td></tr>
+<tr><td>0013</td><td><code>GET_LOCAL 0</code></td><td><code>[I, C, I]</code></td></tr>
+<tr><td>0015</td><td><code>GET_PROPERTY 0</code></td><td><code>[I, C, 11]</code></td></tr>
+<tr><td>0017</td><td><code>RETURN</code></td><td>the caller gets 11</td></tr>
+</tbody>
+</table>
+</div>
+<p>Look at the two statements in <code>bump</code>. <code>self.n = self.n + 1</code> evaluates the object first (to be the target of the store), then the object again and its field, then the constant and the addition. The store consumes the object and the new value and pushes the value back, so <code>POP</code> is needed. <code>return self.n</code> is the load and the return. There is no instruction that names the class: the method is found at run time, from the instance.</p>
+<h3 id="1676-a-try-and-catch"><a class="header" href="#1676-a-try-and-catch">16.7.6 A <code>try</code> and <code>catch</code></a></h3>
+<pre><code class="language-ymm">define function main(): {
+    try: {
+        throw ValueError, "bad"
+    } catch ValueError as e do: {
+        println("caught", e.message)
+    } finally do: {
+        println("done")
+    }
 }
 </code></pre>
-<pre><code class="language-text">linux 1 true
+<pre><code class="language-bash">ymm trycatch.ymm
+ymm -c -h trycatch.ymm
 </code></pre>
-<p>The program printed the platform, the number of arguments and <code>true</code>, then ended with status 2 through <code>System.Exit(2)</code>. Assigning a result to the wrong type is a compile error:</p>
-<pre><code class="language-text">S0017 type-mismatch: cannot initialise 'p': found str, expected int
+<pre><code class="language-text">caught bad
+done
+Successfully compiled to trycatch.yb
 </code></pre>
+<pre><code class="language-text">0000  TRY_ENTER 0 53 0 0 @2
+0005  TRY_ENTER 0 13 0 0 @2
+0010  CONSTANT 0 @3:27  ; bad
+0012  CONSTANT 1 @3  ; ValueError
+0014  THROW @3:9
+0015  TRY_EXIT @2
+0016  JUMP 0 24 @2  ; -&gt; 43
+0019  CATCH 1 1 @2
+0022  JUMP_IF_FALSE 0 16 @2  ; -&gt; 41
+0025  POP @2
+0026  CONSTANT 2 @5:17  ; caught
+0028  GET_LOCAL 0 @5:27
+0030  GET_PROPERTY 3 @5:28  ; message
+0032  GET_VAR 4 @5:9  ; println
+0034  CALL 2 @5:9
+0036  POP @5:9
+0037  POP @2
+0038  JUMP 0 2 @2  ; -&gt; 43
+0041  POP @2
+0042  RETHROW @2
+0043  TRY_EXIT @2
+0044  CONSTANT 5 @7:17  ; done
+0046  GET_VAR 4 @7:9  ; println
+0048  CALL 1 @7:9
+0050  POP @7:9
+0051  JUMP 0 10 @2  ; -&gt; 64
+0054  CONSTANT 5 @7:17  ; done
+0056  GET_VAR 4 @7:9  ; println
+0058  CALL 1 @7:9
+0060  POP @7:9
+0061  GET_LOCAL 0 @2
+0063  RETHROW @2
+0064  NOTYPE @1:1
+0065  RETURN @1:1
+</code></pre>
+<p>Trace the path where the error is thrown. The frame is empty at the start, because <code>main</code> has no locals. <code>H</code> is the stack of handlers, which is kept next to the value stack.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Address</th><th>Instruction</th><th>Frame</th><th>Handlers</th><th>Notes</th></tr>
+</thead>
+<tbody>
+<tr><td>0000</td><td><code>TRY_ENTER 0 53 0 0</code></td><td><code>[ ]</code></td><td>outer (catch at 54)</td><td>for the <code>finally</code></td></tr>
+<tr><td>0005</td><td><code>TRY_ENTER 0 13 0 0</code></td><td><code>[ ]</code></td><td>outer, inner (catch at 19)</td><td>for the <code>catch</code></td></tr>
+<tr><td>0010</td><td><code>CONSTANT 0</code></td><td><code>["bad"]</code></td><td></td><td></td></tr>
+<tr><td>0012</td><td><code>CONSTANT 1</code></td><td><code>["bad", "ValueError"]</code></td><td></td><td></td></tr>
+<tr><td>0014</td><td><code>THROW</code></td><td></td><td></td><td>an error is thrown. The VM pops the inner handler, cuts the frame to depth 0 and pushes the error <code>E</code>, then jumps to 0019</td></tr>
+<tr><td>0019</td><td><code>CATCH 1 1</code></td><td><code>[E, true]</code></td><td>outer</td><td><code>E</code> is a <code>ValueError</code></td></tr>
+<tr><td>0022</td><td><code>JUMP_IF_FALSE 0 16</code></td><td><code>[E, true]</code></td><td>outer</td><td>true: no jump</td></tr>
+<tr><td>0025</td><td><code>POP</code></td><td><code>[E]</code></td><td>outer</td><td></td></tr>
+<tr><td>0026</td><td><code>CONSTANT 2</code></td><td><code>[E, "caught"]</code></td><td></td><td></td></tr>
+<tr><td>0028</td><td><code>GET_LOCAL 0</code></td><td><code>[E, "caught", E]</code></td><td></td><td><code>e</code> is slot 0</td></tr>
+<tr><td>0030</td><td><code>GET_PROPERTY 3</code></td><td><code>[E, "caught", "bad"]</code></td><td></td><td><code>e.message</code></td></tr>
+<tr><td>0032</td><td><code>GET_VAR 4</code></td><td><code>[E, "caught", "bad", println]</code></td><td></td><td></td></tr>
+<tr><td>0034</td><td><code>CALL 2</code></td><td><code>[E, result]</code></td><td></td><td>prints <code>caught bad</code></td></tr>
+<tr><td>0036</td><td><code>POP</code></td><td><code>[E]</code></td><td></td><td></td></tr>
+<tr><td>0037</td><td><code>POP</code></td><td><code>[ ]</code></td><td></td><td><code>e</code> goes out of scope</td></tr>
+<tr><td>0038</td><td><code>JUMP 0 2</code></td><td><code>[ ]</code></td><td></td><td>to 0043</td></tr>
+<tr><td>0043</td><td><code>TRY_EXIT</code></td><td><code>[ ]</code></td><td>none</td><td>removes the outer handler</td></tr>
+<tr><td>0044 to 0050</td><td></td><td><code>[ ]</code></td><td></td><td><code>println("done")</code></td></tr>
+<tr><td>0051</td><td><code>JUMP 0 10</code></td><td><code>[ ]</code></td><td></td><td>over the second copy of the <code>finally</code> code, to 0064</td></tr>
+</tbody>
+</table>
+</div>
+<p>The two handlers explain the two <code>TRY_ENTER</code>s. If <code>println("caught", e.message)</code> itself threw, the VM would find the outer handler on top and jump to 0054, which runs the <code>finally</code> code and then rethrows (<code>GET_LOCAL 0</code>, <code>RETHROW</code> at 0061 and 0063). The same would happen for an error with a type that no <code>catch</code> names: it reaches 0041 (<code>POP</code>) and <code>RETHROW</code> at 0042, which throws the error again, and the outer handler runs the <code>finally</code> code.</p>
+<p>The path where no error occurs is shorter. After the body, <code>TRY_EXIT</code> at 0015 removes the inner handler, and <code>JUMP 0 24</code> goes to 0043, where the outer handler is removed and the <code>finally</code> code runs.</p>
+<h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
+<p>Exercise 16-23. Trace <code>sign(7)</code> through the listing of 16.7.1. At which address does it return, and what is the frame at that moment?</p>
+<p>Exercise 16-24. In the <code>while</code> listing, suppose you change the constant <code>INT 5</code> to <code>INT 3</code>. What are the values of <code>i</code> and <code>total</code> when the loop ends? Check your answer by editing the <code>.yb</code> and running it.</p>
+<p>Exercise 16-25. In 16.7.3, what is in the frame at the moment <code>GET_VAR 3</code> runs in the second iteration? Write the full frame.</p>
+<p>Exercise 16-26. Compile <code>define function f(a, b = a + 1): { return b }</code> and read the default chunk of <code>b</code>. Which slot does it use for <code>a</code>, and why does that work?</p>
+<p>Exercise 16-27. Write a class with a method that takes one parameter. Which slot is the parameter in? Check it in the listing.</p>
+<p>Exercise 16-28. In 16.7.6, change <code>catch ValueError as e</code> to <code>catch TypeError as e</code> in the source and read the new listing. What is different, and what happens at run time when the <code>ValueError</code> is thrown?</p>
 
                     </main>
 

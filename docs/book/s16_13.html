@@ -3,7 +3,7 @@
     <head>
         <!-- Book generated using mdBook -->
         <meta charset="UTF-8">
-        <title>16.13 Calling C++ (cppCompile and the FFI) - The y-- Book</title>
+        <title>16.13 Answers to the exercises - The y-- Book</title>
 
 
         <!-- Custom HTML head -->
@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
+            window.path_to_searchindex_js = "searchindex-36efa68e.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-04f2e6ff.js"></script>
+        <script src="toc-a46c433f.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -173,151 +173,50 @@
 
                 <div id="mdbook-content" class="content">
                     <main>
-                        <h2 id="1613-calling-c-cppcompile-and-the-ffi"><a class="header" href="#1613-calling-c-cppcompile-and-the-ffi">16.13 Calling C++ (cppCompile and the FFI)</a></h2>
-<p><code>cppCompile</code> is a built-in function, not a module: nothing needs importing. It compiles a body of C++ with the system’s <code>g++</code> into a shared library, loads it, runs it with values from your program and returns a y– value. It exists for the rare hot loop where bytecode is too slow. Section 13.13 is the introduction. The machine needs <code>g++</code>, and the first call with new code takes seconds.</p>
-<h3 id="16131-reference"><a class="header" href="#16131-reference">16.13.1 Reference</a></h3>
-<pre><code class="language-text">cppCompile(code, sample_result, args, header_path)
-</code></pre>
-<div class="table-wrapper">
-<table>
-<thead>
-<tr><th>Parameter</th><th>Type</th><th>Meaning</th></tr>
-</thead>
-<tbody>
-<tr><td><code>code</code></td><td><code>str</code></td><td>the body of a C++ function that must <code>return</code> a value; lines that start with <code>#include</code> are moved to the top of the generated file</td></tr>
-<tr><td><code>sample_result</code></td><td>any value</td><td>a value of the type you expect back; it decides the type of the result. <code>None</code> accepts what C++ returns</td></tr>
-<tr><td><code>args</code></td><td><code>dict</code></td><td>maps a C++ variable name to a y– value; each entry becomes a variable of that name in the code</td></tr>
-<tr><td><code>header_path</code></td><td><code>str</code>, optional</td><td>a header that declares <code>Value</code>; when left out <code>ymm</code> looks for <code>include/ylang/objects.hpp</code> next to the binary, in the directory named by <code>YLANG_HOME</code>, in <code>~/.yenv</code> and in the current directory</td></tr>
-</tbody>
-</table>
-</div>
-<p>Type mapping, in both directions:</p>
-<div class="table-wrapper">
-<table>
-<thead>
-<tr><th>y– value</th><th>C++ type</th></tr>
-</thead>
-<tbody>
-<tr><td><code>int</code></td><td><code>long long</code></td></tr>
-<tr><td><code>float</code></td><td><code>double</code></td></tr>
-<tr><td><code>bool</code></td><td><code>bool</code></td></tr>
-<tr><td><code>str</code></td><td><code>std::string</code></td></tr>
-<tr><td><code>list</code>, <code>vector</code></td><td><code>std::vector&lt;T&gt;</code>, <code>T</code> from the first element</td></tr>
-<tr><td><code>dict</code></td><td><code>std::unordered_map&lt;K, V&gt;</code> from the first entry</td></tr>
-<tr><td><code>set</code></td><td><code>std::unordered_set&lt;T&gt;</code></td></tr>
-</tbody>
-</table>
-</div>
-<p><code>cppCompile</code> has no strict signature: <strong>it is refused in a <code>#mode=strict</code> file</strong> (16.13.5). The compile command is <code>g++ -std=c++17 -shared -fPIC -O3 -fopenmp</code>. The generated source and the library are written to <code>/tmp/y_macro_&lt;hash&gt;.cpp</code> and <code>.so</code>, where the hash comes from the code and the names and types of the arguments. Inside one run a repeat call with the same code and argument types reuses the loaded library; a new run compiles again. The compiler’s output goes to standard output.</p>
-<h3 id="16132-scalars-text-and-containers"><a class="header" href="#16132-scalars-text-and-containers">16.13.2 Scalars, text and containers</a></h3>
-<pre><code class="language-ymm">define function main(): {
-   let code = "
-   long long total = 0;
-   for (long long i = 1; i &lt;= n; i++) total += i * i;
-   return total;
-   "
-   println(cppCompile(code, 0, {"n" : 1000}))
-   println(cppCompile(code, 0, {"n" : 10}))
-}
-</code></pre>
-<pre><code class="language-text">333833500
-385
-</code></pre>
-<p>The call returns the sum of squares 1 to 1000, and the second call, with the same code and types, reuses the library. A list, a string and a bool:</p>
-<pre><code class="language-ymm">define function main(): {
-   let code = "
-   #include &lt;numeric&gt;
-   double total = std::accumulate(xs.begin(), xs.end(), 0.0);
-   std::vector&lt;double&gt; out;
-   for (double x : xs) out.push_back(x / total);
-   return out;
-   "
-   let const shares = cppCompile(code, [], {"xs" : [1.0, 3.0]})
-   println(shares, typeof(shares))
-   println(cppCompile("return name + std::string(\"!\");", "", {"name" : "ada"}))
-   println(cppCompile("return flag &amp;&amp; count &gt; 2;", true, {"flag" : true, "count" : 3}))
-}
-</code></pre>
-<pre><code class="language-text">[0.25, 0.75] list
-ada!
-true
-</code></pre>
-<p>A dict goes in and comes out as an <code>std::unordered_map</code>, and the sample result decides the result type. The program below also shows that an int argument can feed a <code>double</code> result (the sample <code>0.0</code>), and the other scalar conversions:</p>
-<pre><code class="language-ymm">define function main(): {
-   let code = "
-   std::unordered_map&lt;std::string, long long&gt; out;
-   for (auto &amp;kv : words) out[kv.first] = (long long)kv.first.size() * kv.second;
-   return out;
-   "
-   let const r = cppCompile(code, {"a": 0}, {"words": {"ab": 2, "cde": 3}})
-   println(r["ab"], r["cde"], length(r), typeof(r))
-   println(cppCompile("return x * 2.5;", 0.0, {"x": 4}), cppCompile("return x * 2;", 0, {"x": 21}))
-   println(cppCompile("return s + std::to_string(n);", "", {"s": "n=", "n": 7}))
-   println(cppCompile("return (long long)v.size();", 0, {"v": [10, 20, 30]}))
-}
-</code></pre>
-<pre><code class="language-text">4 9 2 dictionary
-10.0 42
-n=7
-3
-</code></pre>
-<p>The sample for a dict result is a non-empty dict (<code>{"a": 0}</code>), because an empty container cannot be typed.</p>
-<h3 id="16133-errors"><a class="header" href="#16133-errors">16.13.3 Errors</a></h3>
-<p>The arguments are checked before anything is compiled:</p>
-<pre><code class="language-ymm">define function main(): {
-   try: { cppCompile("return 1;", 0) } catch ArgumentError as e do: { println(e.__class_name__, e.message) }
-   try: { cppCompile("return 1;", 0, {}, "h", 5) } catch ArgumentError as e do: { println(e.__class_name__, e.message) }
-   try: { cppCompile(5, 0, {}) } catch TypeError as e do: { println(e.message) }
-   try: { cppCompile("return 1;", 0, {"e" : []}) } catch TypeError as e do: { println(e.message) }
-}
-</code></pre>
-<pre><code class="language-text">MissingArgumentError cppCompile() needs at least 3 arguments: code, return type and an args dict
-TooManyArgumentsError cppCompile() takes at most 4 arguments, got 5
-cppCompile() expects a string of C++ code, a return type value, a dict of arguments and optionally the header path
-Cannot deduce deep C++ type from empty container
-</code></pre>
-<div class="table-wrapper">
-<table>
-<thead>
-<tr><th>Situation</th><th>Error</th></tr>
-</thead>
-<tbody>
-<tr><td>fewer than 3 or more than 4 arguments</td><td><code>MissingArgumentError</code>, <code>TooManyArgumentsError</code></td></tr>
-<tr><td><code>code</code> not a string, or <code>args</code> not a dict</td><td><code>TypeError</code></td></tr>
-<tr><td>an empty list, dict or set in <code>args</code> or as the sample</td><td><code>TypeError</code> (<code>Cannot deduce deep C++ type from empty container</code>)</td></tr>
-<tr><td>a value with no C++ type (for example <code>None</code>)</td><td><code>TypeError</code></td></tr>
-<tr><td>the y– headers cannot be found</td><td><code>FileNotFoundError</code>, help: pass the header path as the 4th argument</td></tr>
-<tr><td><code>g++</code> rejects the code</td><td><code>RuntimeError</code> <code>C++ FFI Compilation failed!</code>; the compiler’s own messages are printed first</td></tr>
-<tr><td>the library cannot be loaded, or has no entry</td><td><code>RuntimeError</code></td></tr>
-</tbody>
-</table>
-</div>
-<p>A compile error looks like this (the compiler’s messages name a temporary file whose name changes, so only the final lines are shown; the command is <code>ymm cppcompile_failure.ymm | grep RuntimeError</code>):</p>
-<pre><code class="language-text">RuntimeError C++ FFI Compilation failed!
-RuntimeError C++ FFI Compilation failed!
-</code></pre>
-<p>The first call named a variable that does not exist in the C++ code; the second gave a header path that does not exist. Test the C++ in a normal C++ program first: the compiler’s line numbers refer to the generated file, which has about eighty lines of helper code before yours.</p>
-<h3 id="16134-safety"><a class="header" href="#16134-safety">16.13.4 Safety</a></h3>
-<p>The code runs with all the powers of your process: it can write anywhere, crash the interpreter or loop forever. Never build the code string from text you did not write. The files in <code>/tmp</code> stay after the program ends and are named by the hash of the code.</p>
-<h3 id="16135-strict-mode-and-native-code"><a class="header" href="#16135-strict-mode-and-native-code">16.13.5 Strict mode and native code</a></h3>
-<p><code>cppCompile</code> is an error in a strict file, because its result has no static type:</p>
-<pre><code class="language-ymm">#mode=strict
-define function main() -&gt; None: {
-   let const total: int = cppCompile("return n * 2;", 0, {"n": 21})
-   println(total)
-}
-</code></pre>
-<pre><code class="language-text">error[S0013 cpp-compile]: 'cppCompile' is not available in strict files
- --&gt; cppcompile_strict.ymm:3:27
-  |
-3 |    let const total: int = cppCompile("return n * 2;", 0, {"n": 21})
-  |                           ^^^^^^^^^^
-  = help: its result has no static type; move the call to a file without `#mode=strict` and import it, once typed foreign functions exist they will replace it
-
-error: could not compile cppcompile_strict.ymm (1 error)
-</code></pre>
-<p>The suggestion in the message is the intended route: put the call in a file without <code>#mode=strict</code> and import it. The checker refuses it, so a strict (and therefore native) program never contains it; run such programs in the VM.</p>
-<p>Typed foreign functions for libraries written in C++ (the library kit, <code>liby-&lt;name&gt;.so</code>) are another facility; see section 13.14.4 and <code>docs/libraries.md</code>.</p>
+                        <h2 id="1613-answers-to-the-exercises"><a class="header" href="#1613-answers-to-the-exercises">16.13 Answers to the exercises</a></h2>
+<p>Where an exercise asks you to run something, the answer says what you should see. The programs mentioned are in <code>examples/ch15</code>.</p>
+<p><strong>15-1.</strong> The <code>.ymc</code> is smaller (375 bytes against 715 for the smallest program in 16.1.2). The <code>.yb</code> spells numbers as digits, repeats words such as <code>.returnType</code>, and carries notes after the <code>;</code>. The binary stores each operand as one byte and counts as 4-byte numbers.</p>
+<p><strong>15-2.</strong> A <code>.yb</code> renamed to <code>.ymc</code> gives <code>not a ymm compiled file (missing header)...</code>. A <code>.ymc</code> renamed to <code>.yb</code> gives <code>missing '.version' line...</code>. The extension alone decides which loader runs, and each loader complains about the first thing it expects.</p>
+<p><strong>15-3.</strong> No <code>.yb</code> file is written: the compiler prints the syntax errors and <code>could not compile</code>. A compiled file is made from a syntax tree that already passed the parser, and the running program never sees the source text, so there is nothing left to parse.</p>
+<p><strong>15-4.</strong> The parameter line, <code>"n" 2 0 0 0 0</code>: the first number after the name is the copy mode, and 2 means reference.</p>
+<p><strong>15-5.</strong> <code>0 : LIST 2 INT 1 LIST 2 INT 2 INT 3</code> and <code>1 : STR "a;b"</code>. The semicolon inside quotes is not a comment.</p>
+<p><strong>15-6.</strong> Every chunk has its own constant pool, and an instruction can address only the pool of the chunk it is in. A function that calls <code>println</code> therefore has to have the name in its own pool.</p>
+<p><strong>15-7.</strong> <code>a</code> is slot 0, <code>b</code> slot 1, <code>c</code> slot 2 and <code>d</code> slot 3. The body is <code>GET_LOCAL 0</code>, <code>GET_LOCAL 1</code>, <code>ADD</code>, <code>SHALLOW_COPY</code> (the stack becomes <code>[1, 2, 3, 3]</code>, and the last 3 is <code>d</code>), then <code>GET_LOCAL 3</code>, <code>GET_LOCAL 2</code>, <code>MUL</code> (<code>[1, 2, 3, 3, 9]</code>) and <code>RETURN</code>. The compiled listing is <code>ex_dummy.yb</code>; it prints 9.</p>
+<p><strong>15-8.</strong> The callee is looked up by name when the call runs, so the verifier cannot know what function will be called or how many parameters it has. It can only check how many values the call pops, which is <code>n + 1</code>.</p>
+<p><strong>15-9.</strong> The two values <code>3</code> and <code>4</code> at the bottom of the frame are slots 0 and 1 of <code>add</code>, its parameters. The copies pushed by <code>GET_LOCAL</code> are temporaries above them. <code>ADD</code> takes the two temporaries and pushes the result; the slots stay where they are until <code>RETURN</code> cuts the frame.</p>
+<p><strong>15-10.</strong> To 45 - 31 = 14.</p>
+<p><strong>15-11.</strong> <code>1 44</code>, because 300 = 1 × 256 + 44.</p>
+<p><strong>15-12.</strong> At 105. The instruction has one opcode byte, one count byte and three constant indexes, five bytes.</p>
+<p><strong>15-13.</strong> The loader never reads the address, so a wrong address is harmless. A deleted line removes bytes from the code, but the offsets inside the jumps still describe the old distances, so a jump that crossed the deleted instruction now lands too far or in the middle of an instruction. <code>e21_deleted.yb</code> is an example.</p>
+<p><strong>15-14.</strong> The loop is <code>CONSTANT 0</code>, <code>JUMP_IF_NOT_LT 0 1 0 7</code>, <code>INC_LOCAL 0</code>, <code>SET_LOCAL_POP 0</code>, <code>LOOP 0 12</code>. The operands of <code>JUMP_IF_NOT_LT</code> at address 2 are slot 0, constant 1 (the 3) and the offset 7. The next instruction is at 7, so the jump goes to 7 + 7 = 14, the <code>NOTYPE</code> after the loop.</p>
+<p><strong>15-15.</strong> Four: <code>GET_LOCAL 0</code>, <code>CONSTANT 1</code>, <code>ADD</code>, <code>SHALLOW_COPY</code>. The product <code>2 * 3</code> was folded into the constant 6.</p>
+<p><strong>15-16.</strong> The list <code>n</code> is slot 0, the stream slot 1, the position slot 2, and the loop variable, pushed by <code>FOR_ITER</code>, slot 3. Without <code>n</code>, the stream would be slot 0, the position slot 1 and the variable slot 2.</p>
+<p><strong>15-17.</strong> The first mask changes from 0 to 1 (bit 0 for the first stream): <code>FOR_ITER 0 11 1 1 0</code> in <code>ex_ref.yb</code>, whose loop prints <code>[2, 3]</code>.</p>
+<p><strong>15-18.</strong> The cleanup has to run on every way of leaving the statement: normal completion, an error, and a <code>return</code>. The compiler writes one copy of the code for each way (three for a <code>try</code> with a <code>return</code>, as in <code>tfret.yb</code>), so the code needs no separate mechanism for returning to the right place afterwards. A single copy would need one, and the <code>END_FINALLY</code> instruction and the second offset of <code>TRY_ENTER</code> exist for that, but the compiler does not use them.</p>
+<p><strong>15-19.</strong> The operand of <code>METHOD</code>: <code>METHOD 1</code> is private, <code>METHOD 0</code> public and <code>METHOD 2</code> protected.</p>
+<p><strong>15-20.</strong> <code>BUILD_DICT 3</code> pops 3 pairs and pushes one dictionary (net effect -2). <code>CALL 2</code> pops 2 arguments and the callee and pushes the result (net effect -2). With 5 values on the stack, both leave 3.</p>
+<p><strong>15-21.</strong> <code>JUMP</code>, <code>JUMP_IF_FALSE</code>, <code>POP_JUMP_IF_FALSE</code>, <code>JUMP_IF_NOT_OBJECT</code> and <code>LOOP</code> take a 2-byte offset (and <code>FOR_ITER</code>, <code>JUMP_IF_NOT_LT</code> and <code>TRY_ENTER</code> have offsets inside longer operands). Only <code>LOOP</code> jumps backward.</p>
+<p><strong>15-22.</strong> The verifier rejects the file with <code>stack depth differs where paths join (2 vs 3)</code> (<code>broken/e24_nopop.yb</code>), because the boolean stays on the stack in the loop body and the jump back arrives with one more value. <code>cond.yb</code> with the same change (<code>broken/e25_cond_nopop.yb</code>) loads and prints <code>9</code> and <code>big</code>, because both paths keep the same extra boolean, so they agree. The verifier finds inconsistent stacks, not stacks that are consistently too deep.</p>
+<p><strong>15-23.</strong> <code>sign(7)</code>: the first comparison <code>7 &gt; 0</code> is true, so <code>POP_JUMP_IF_FALSE</code> at 0005 does not jump and the code at 0008 runs: <code>CONSTANT 1</code> gives <code>[7, "positive"]</code> and <code>RETURN</code> at 0010 returns <code>"positive"</code>.</p>
+<p><strong>15-24.</strong> With <code>INT 3</code> the loop runs for <code>i</code> = 0, 1, 2. At the end <code>i</code> is 3 and <code>total</code> is 0 + 1 + 2 = 3. The program prints 3.</p>
+<p><strong>15-25.</strong> <code>[L, S, 2, "bob", "bob"]</code>: the list, the stream, the position 2 (it was advanced by <code>FOR_ITER</code>), the element, and the copy of the element that <code>GET_LOCAL 3</code> pushed. Here <code>L</code> is the list and <code>S</code> the stream.</p>
+<p><strong>15-26.</strong> The default chunk of <code>b</code> is <code>GET_LOCAL 0</code>, <code>CONSTANT 0</code>, <code>ADD</code>, <code>RETURN</code> (<code>ex_f.yb</code>). <code>a</code> is slot 0 because the default chunk starts with the parameters before <code>b</code> on its stack. <code>f(1)</code> returns 2 and <code>f(1, 7)</code> returns 7.</p>
+<p><strong>15-27.</strong> Slot 2. Slots 0 and 1 are <code>self</code> and <code>obj</code>.</p>
+<p><strong>15-28.</strong> The <code>CATCH</code> names <code>TypeError</code> (a different constant). At run time the <code>ValueError</code> does not match, so <code>RETHROW</code> throws it again. The outer handler runs the <code>finally</code> code, which prints <code>done</code>, and the error crashes the program (<code>ex_tc.ymm</code>).</p>
+<p><strong>15-29.</strong> <code>hand/ex_pow.yb</code> is <code>CONSTANT 0</code> (2), <code>CONSTANT 1</code> (10), <code>POW</code>, <code>GET_VAR 2</code>, <code>CALL 1</code>, <code>POP</code>, <code>NOTYPE</code>, <code>RETURN</code>, and it prints <code>1024</code>. <code>hand/ex_countdown.yb</code> keeps <code>i</code> in slot 0 and loops with <code>GT</code>, <code>POP_JUMP_IF_FALSE 0 17</code>, the print, <code>SUB</code>, <code>SET_LOCAL_POP 0</code> and <code>LOOP 0 25</code>. It prints 3, 2, 1.</p>
+<p><strong>15-30.</strong> <code>hand/ex_double.yb</code> gives <code>main</code> the function number 1 and <code>double</code> the number 0 or the other way round. It does not matter, because the numbers are only handles for the main chunk’s <code>FUNC</code> constants. It prints 42.</p>
+<p><strong>15-31.</strong> The line <code>2 : INT 10</code>: change it to <code>INT 100</code>. The program prints 5050.</p>
+<p><strong>15-32.</strong> <code>hand/ex_sum_fused.yb</code> uses <code>JUMP_IF_NOT_LT 0 2 0 14</code> with constant 2 equal to 11 (the test is <code>i &lt; 11</code>, not <code>i &lt;= 10</code>), <code>INC_LOCAL 0</code> with its <code>SET_LOCAL_POP 0</code>, and <code>LOOP 0 19</code>, because the <code>LOOP</code> is at address 20 and jumps back to 4. It prints 55.</p>
+<p><strong>15-33.</strong> <code>hand/ex_even.yb</code>: <code>is_even</code> is <code>GET_LOCAL 0</code>, <code>CONSTANT 0</code> (2), <code>MOD</code>, <code>CONSTANT 1</code> (0), <code>STRICT_EQ</code>, <code>RETURN</code>. <code>main</code> calls it with 4 and 7 and prints both values with one <code>println</code>, <code>CALL 2</code>. The output is <code>true false</code>.</p>
+<p><strong>15-34.</strong> <code>hand/ex_both.yb</code>: the line from the main chunk appears first, then the line from <code>main()</code>. The runner runs the main chunk first, and calls <code>main</code> only afterwards.</p>
+<p><strong>15-35.</strong> <code>stack underflow in RETURN (needs 1 values, has 0)</code> at offset 7 (<code>broken/m01_nonotype.yb</code>).</p>
+<p><strong>15-36.</strong> In <code>fact</code>, <code>JUMP_IF_FALSE</code> does not pop the comparison. The path that jumps and the path that falls through both have the boolean on top, so the two arrive at address 11 with the same depth, and the verifier accepts the file. The program still prints <code>10! = 3628800</code>. Every call leaves an extra boolean on the stack, which wastes space, but the values that the code reads are slots, which sit below the extra value, and the values it combines are on top of it, so the results do not change.</p>
+<p><strong>15-37.</strong> The depth at address 19 is 4: the list in slot 0, the stream in slot 1, the position in slot 2 and the element pushed by <code>FOR_ITER</code> in slot 3. Replacing <code>GET_LOCAL 3</code> by <code>CALL 255</code> shows <code>has 4</code>.</p>
+<p><strong>15-38.</strong> For the <code>NameError</code>: change the name in <code>GET_VAR 1</code> of <code>hello.yb</code> to <code>"printlnx"</code>, as in section 16.3.3. For the <code>TypeError</code>: use <code>ADD</code> on a string and a list, or make the callee a string as in <code>m03_order.yb</code>. Both load, because the verifier knows neither the globals nor the types.</p>
+<p><strong>15-39.</strong> Change <code>ADD @2:24</code> at address 0007 of <code>total</code> to <code>SUB @2:24</code>. The program computes <code>12 * 3 - 5 = 31</code>.</p>
+<p><strong>15-40.</strong> One constant at the end of the pool, <code>7 : INT 99</code>, and the instructions <code>CONSTANT 7</code>, <code>GET_VAR 5</code>, <code>CALL 1</code> and <code>POP</code> before the final <code>NOTYPE</code>. <code>GET_VAR 5</code> names <code>println</code>.</p>
+<p><strong>15-41.</strong> The constant is <code>02 00 03 00 00 00 00 00 00 00</code>, and it comes right after the 12, in the same order as in <code>price.yb</code>. In the file of the examples folder it starts at offset 442, so its value byte is at 444 (the offsets depend on the length of the source path in the header). Writing <code>04</code> there gives a total of <code>12 * 4 + 5 = 53</code>, which <code>ymm</code> prints.</p>
+<p><strong>15-42.</strong> Change the <code>@5:column</code> suffix on the instruction that raises the error to <code>@1:column</code>. Any of the other instructions may keep its position. The <code>.source</code> header must remain unchanged, or the report will not quote the source.</p>
 
                     </main>
 

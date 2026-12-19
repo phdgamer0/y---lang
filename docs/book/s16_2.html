@@ -3,7 +3,7 @@
     <head>
         <!-- Book generated using mdBook -->
         <meta charset="UTF-8">
-        <title>16.2 Math - The y-- Book</title>
+        <title>16.2 The layout of a .yb file - The y-- Book</title>
 
 
         <!-- Custom HTML head -->
@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
+            window.path_to_searchindex_js = "searchindex-36efa68e.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-04f2e6ff.js"></script>
+        <script src="toc-a46c433f.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -173,257 +173,353 @@
 
                 <div id="mdbook-content" class="content">
                     <main>
-                        <h2 id="162-math"><a class="header" href="#162-math">16.2 Math</a></h2>
-<p><code>Math</code> is the module of numeric functions that the language does not build in: rounding, roots, trigonometry, logarithms, integer number theory, statistics, and number-base conversion. It also holds ten numeric constants. Every name in it starts with a capital letter. Section 13.5 teaches the module with longer worked examples; this section is the complete reference and checks every edge the module has.</p>
-<pre><code class="language-ymm">import Math                       # use Math.Sqrt(2)
-import Sqrt, PI from Math         # or take names
-import * from Math                # or all of them
-</code></pre>
-<h3 id="1621-reference-constants"><a class="header" href="#1621-reference-constants">16.2.1 Reference: constants</a></h3>
-<p>All ten constants are floats. The module object is constant, so <code>Math.PI = 3</code> is an error (section 13.2.5).</p>
+                        <h2 id="162-the-layout-of-a-yb-file"><a class="header" href="#162-the-layout-of-a-yb-file">16.2 The layout of a <code>.yb</code> file</a></h2>
+<h3 id="1621-the-directives"><a class="header" href="#1621-the-directives">16.2.1 The directives</a></h3>
+<p>A <code>.yb</code> file is a sequence of lines. Each line is either blank, a <strong>directive</strong> (it starts with a dot), a constant line, an instruction line, or a parameter line. Leading spaces never matter: the indentation in the files above is only for the reader. The next table lists every directive the loader knows and what it expects.</p>
 <div class="table-wrapper">
 <table>
 <thead>
-<tr><th>Name</th><th>Value</th><th>Meaning</th></tr>
+<tr><th>Directive</th><th>Where</th><th>Meaning</th></tr>
 </thead>
 <tbody>
-<tr><td><code>PI</code></td><td>3.141592653589793</td><td>circle constant</td></tr>
-<tr><td><code>TAU</code></td><td>6.283185307179586</td><td><code>2 * PI</code></td></tr>
-<tr><td><code>E</code></td><td>2.718281828459045</td><td>Euler’s number</td></tr>
-<tr><td><code>PHI</code></td><td>1.618033988749894</td><td>golden ratio</td></tr>
-<tr><td><code>G</code></td><td>6.6743e-11</td><td>gravitational constant</td></tr>
-<tr><td><code>G_EARTH</code></td><td>9.80665</td><td>standard gravity</td></tr>
-<tr><td><code>EPSILON_0</code></td><td>8.8541878128e-12</td><td>vacuum permittivity</td></tr>
-<tr><td><code>PLANCK_H</code></td><td>6.62607015e-34</td><td>Planck constant</td></tr>
-<tr><td><code>INF</code></td><td>inf</td><td>positive infinity</td></tr>
-<tr><td><code>NAN</code></td><td>nan</td><td>not a number; <code>Math.NAN === Math.NAN</code> is <code>false</code></td></tr>
+<tr><td><code>.version N</code></td><td>header</td><td>The format version. Must be 1 in this release. Must come first.</td></tr>
+<tr><td><code>.source "path" size hash</code></td><td>header</td><td>The source the program came from. Optional.</td></tr>
+<tr><td><code>.function N</code></td><td>top level</td><td>Starts the description of function number N. Numbers are chosen freely but must be unique.</td></tr>
+<tr><td><code>.name "text"</code></td><td>in a function</td><td>The function’s name.</td></tr>
+<tr><td><code>.params N</code></td><td>in a function</td><td>The number of parameters. N parameter lines follow, each with its own <code>.default</code>.</td></tr>
+<tr><td><code>.type SPEC</code></td><td>after a parameter line</td><td>The declared type spec of that parameter, for example <code>list()[int()]</code>. Optional.</td></tr>
+<tr><td><code>.default</code></td><td>after each parameter</td><td>Introduces the chunk that computes the parameter’s default value: either a <code>.nullchunk</code> (no default) or a whole chunk.</td></tr>
+<tr><td><code>.returnType N</code></td><td>in a function</td><td>The declared return type as a number.</td></tr>
+<tr><td><code>.returnSpec SPEC</code></td><td>in a function</td><td>The declared return spec, if it is more than a plain type. Optional.</td></tr>
+<tr><td><code>.returnsConst N</code></td><td>in a function</td><td>1 if the function returns a const value.</td></tr>
+<tr><td><code>.isCached N</code></td><td>in a function</td><td>1 for a <code>cached</code> function.</td></tr>
+<tr><td><code>.returnsRef N</code></td><td>in a function</td><td>1 if the function returns a reference.</td></tr>
+<tr><td><code>.retChunks N</code></td><td>in a function</td><td>The number of default-return chunks (0 or 1 in practice). Each is introduced by <code>.retchunk</code>.</td></tr>
+<tr><td><code>.body</code></td><td>in a function</td><td>Introduces the function’s code chunk.</td></tr>
+<tr><td><code>.main</code></td><td>top level</td><td>Introduces the main chunk.</td></tr>
+<tr><td><code>.typespec SPEC</code></td><td>in a chunk, before <code>.const</code></td><td>One declared type used by a <code>CHECK_TYPE</code> instruction of this chunk. The order matters.</td></tr>
+<tr><td><code>.const</code></td><td>in a chunk</td><td>Introduces the constant list.</td></tr>
+<tr><td><code>.code</code></td><td>in a chunk</td><td>Introduces the instruction list.</td></tr>
+<tr><td><code>.endchunk</code></td><td>in a chunk</td><td>Ends the chunk.</td></tr>
+<tr><td><code>.nullchunk</code></td><td>where a chunk is expected</td><td>“There is no chunk here.”</td></tr>
 </tbody>
 </table>
 </div>
-<h3 id="1622-reference-functions"><a class="header" href="#1622-reference-functions">16.2.2 Reference: functions</a></h3>
-<p>In the signatures <code>num</code> means <code>int</code>, <code>float</code> or <code>bigint</code>. The “strict signature” column is the row the strict checker uses; the VM accepts the same calls and a few more, as the notes say.</p>
+<p>The loader is not strict about the order of the header lines of a function. It reads them in a loop and recognises each by its first word, so <code>.returnType</code> could come before <code>.name</code>. It does insist on three things. The parameter lines must follow <code>.params</code> immediately, each one followed (after an optional <code>.type</code> line) by its <code>.default</code> and the chunk or <code>.nullchunk</code> after it. The <code>.body</code> directive must come last in the function, because it reads the chunk and then leaves the function. And every function needs a body. A function with no <code>.body</code> line makes the loader keep reading header lines until the end of the file, so the main chunk is swallowed and the loader reports <code>no code in file</code>; a function whose body is <code>.nullchunk</code> is refused with <code>corrupt bytecode: function 'main' has no code</code>. A header line that is missing is not an error; the field simply keeps its default (no parameters, no declared return type, not cached, not const).</p>
+<p>That leniency is what made the very short functions in section 16.1 possible. The hand-written files in this chapter write only <code>.name</code>, <code>.params</code> and <code>.body</code>.</p>
+<h3 id="1622-the-parameter-line"><a class="header" href="#1622-the-parameter-line">16.2.2 The parameter line</a></h3>
+<p>Each parameter is one line of a name and five numbers.</p>
+<pre><code class="language-text">"xs" 0 6 0 0 0
+</code></pre>
+<p>The numbers are, in order: the copy mode, the declared type, the const flag, the variadic flag and the keyword-arguments flag.</p>
 <div class="table-wrapper">
 <table>
 <thead>
-<tr><th>Function</th><th>Strict signature</th><th>Notes</th></tr>
+<tr><th>Number</th><th>Values</th></tr>
 </thead>
 <tbody>
-<tr><td><code>Abs(x)</code></td><td><code>(int) -&gt; int</code>, <code>(float) -&gt; float</code>, <code>(bigint) -&gt; bigint</code></td><td>keeps the type; <code>Abs(-2**63)</code> is a bigint</td></tr>
-<tr><td><code>Floor(x)</code></td><td><code>(num) -&gt; int</code></td><td>toward minus infinity; the result grows into a bigint when needed; <code>ValueError</code> for <code>inf</code> and <code>nan</code></td></tr>
-<tr><td><code>Ceil(x)</code></td><td><code>(num) -&gt; int</code></td><td>toward plus infinity; same errors</td></tr>
-<tr><td><code>Trunc(x)</code></td><td><code>(num) -&gt; int</code></td><td>toward zero; same errors</td></tr>
-<tr><td><code>Sgn(x)</code>, <code>Sign(x)</code></td><td><code>(num) -&gt; int</code></td><td><code>-1</code>, <code>0</code> or <code>1</code>; two names for one function; <code>ValueError</code> for <code>nan</code></td></tr>
-<tr><td><code>Sqrt(x)</code></td><td><code>(num) -&gt; float</code></td><td><code>ValueError</code> when <code>x &lt; 0</code>; <code>Sqrt(inf)</code> is <code>inf</code></td></tr>
-<tr><td><code>Cbrt(x)</code></td><td><code>(num) -&gt; float</code></td><td>negative input allowed</td></tr>
-<tr><td><code>Exp(x)</code></td><td><code>(num) -&gt; float</code></td><td><code>e</code> to the <code>x</code>; <code>Exp(1000)</code> is <code>inf</code></td></tr>
-<tr><td><code>Log(x)</code>, <code>Log2(x)</code>, <code>Log10(x)</code></td><td><code>(num) -&gt; float</code></td><td><code>ValueError</code> when <code>x &lt; 0</code>; <code>Log(0)</code> is <code>-inf</code>; <code>Log(nan)</code> is <code>nan</code></td></tr>
-<tr><td><code>Sin</code>, <code>Cos</code>, <code>Tan</code></td><td><code>(num) -&gt; float</code></td><td>radians; <code>Sin(inf)</code> is <code>nan</code></td></tr>
-<tr><td><code>Sinh</code>, <code>Cosh</code>, <code>Tanh</code></td><td><code>(num) -&gt; float</code></td><td><code>Sinh(1000)</code> is <code>inf</code>, <code>Tanh(1000)</code> is <code>1.0</code></td></tr>
-<tr><td><code>Arcsin</code>, <code>Arccos</code>, <code>Arctan</code></td><td><code>(num) -&gt; float</code></td><td><code>Arcsin(2)</code> is <code>nan</code> (no error)</td></tr>
-<tr><td><code>Arcsinh</code>, <code>Arccosh</code>, <code>Arctanh</code></td><td><code>(num) -&gt; float</code></td><td><code>Arccosh(0.5)</code> is <code>nan</code>, <code>Arctanh(1)</code> is <code>inf</code>, <code>Arctanh(2)</code> is <code>nan</code></td></tr>
-<tr><td><code>Atan2(y, x)</code></td><td><code>(num, num) -&gt; float</code></td><td>angle of the point <code>(x, y)</code>, from <code>-PI</code> to <code>PI</code>; <code>Atan2(0, 0)</code> is <code>0.0</code></td></tr>
-<tr><td><code>DegToRad(x)</code>, <code>RadToDeg(x)</code></td><td><code>(num) -&gt; float</code></td><td>angle conversion</td></tr>
-<tr><td><code>Hypot(x, y)</code></td><td><code>(num, num) -&gt; float</code></td><td><code>Sqrt(x*x + y*y)</code> without overflow in the middle</td></tr>
-<tr><td><code>Lerp(a, b, t)</code></td><td><code>(num, num, num) -&gt; float</code></td><td><code>a + (b - a) * t</code>; <code>t</code> outside 0..1 extrapolates</td></tr>
-<tr><td><code>MapRange(x, in_min, in_max, out_min, out_max)</code></td><td><code>(num, num, num, num, num) -&gt; float</code></td><td>linear remap; a zero-width input range gives <code>out_min</code>; <code>x</code> outside the input range extrapolates</td></tr>
-<tr><td><code>Clamp(x, lo, hi)</code></td><td><code>(int, int, int) -&gt; int</code>, <code>(float, float, float) -&gt; float</code></td><td><code>ValueError</code> when <code>lo &gt; hi</code>; with mixed int and float arguments the VM returns the bound or value it picked (<code>Clamp(5, 1, 3.5)</code> is <code>3.5</code>, <code>Clamp(5, 0.5, 9)</code> is <code>5</code>), and the checker types such a call as <code>float</code></td></tr>
-<tr><td><code>RoundToPower(x, p)</code></td><td><code>(int, num) -&gt; int | float</code>, <code>(float, num) -&gt; float</code></td><td>nearest multiple of <code>10**p</code>, halves away from zero</td></tr>
-<tr><td><code>ConvertToBase(text, from, to)</code></td><td><code>(str, int, int) -&gt; str</code></td><td>digit strings only, bases 2 to 36, input up to <code>2**128</code></td></tr>
-<tr><td><code>Gcd(a, b)</code></td><td><code>(int, int) -&gt; int</code>, <code>(bigint, bigint) -&gt; bigint</code></td><td>never negative; <code>Gcd(0, 0)</code> is <code>0</code></td></tr>
-<tr><td><code>Lcm(a, b)</code></td><td><code>(int, int) -&gt; int</code></td><td>never negative; <code>0</code> if either is <code>0</code>; the result may be a bigint</td></tr>
-<tr><td><code>Factorial(n)</code></td><td><code>(int) -&gt; int</code></td><td><code>0 &lt;= n &lt;= 20000</code>, exact</td></tr>
-<tr><td><code>Fib(n)</code></td><td><code>(int) -&gt; int</code></td><td><code>0 &lt;= n &lt;= 100000</code>, exact; <code>Fib(0)</code> is <code>0</code></td></tr>
-<tr><td><code>Comb(n, k)</code>, <code>Perm(n, k)</code></td><td><code>(int, int) -&gt; int</code></td><td><code>n &gt;= 0</code> and <code>k &gt;= 0</code>; <code>0</code> when <code>k &gt; n</code>; <code>Perm</code> also needs <code>k &lt;= 20000</code></td></tr>
-<tr><td><code>IsPrime(n)</code></td><td><code>(int) -&gt; bool</code></td><td>exact for every 64-bit integer; <code>false</code> for <code>n &lt; 2</code></td></tr>
-<tr><td><code>Mean</code>, <code>Median</code>, <code>Variance</code>, <code>StdDev</code></td><td><code>(iter[num]) -&gt; float</code></td><td>list, tuple, set or range; <code>Variance</code> and <code>StdDev</code> are population values (divide by <code>n</code>); <code>EmptyContainerError</code> when empty</td></tr>
-<tr><td><code>Product(items)</code></td><td><code>(iter[int]) -&gt; int</code>, <code>(iter[float]) -&gt; float</code></td><td>exact (grows into a bigint); <code>1</code> for an empty container</td></tr>
+<tr><td>copy mode</td><td>0 = shallow copy (the default for a plain parameter), 1 = deep copy (<code>$x</code>), 2 = reference (<code>@x</code>)</td></tr>
+<tr><td>type</td><td>0 means no type was declared; otherwise the type code from the next table</td></tr>
+<tr><td>const</td><td>1 for a <code>const</code> parameter</td></tr>
+<tr><td>variadic</td><td>1 for <code>*args</code></td></tr>
+<tr><td>keyword arguments</td><td>1 for <code>**kwargs</code></td></tr>
 </tbody>
 </table>
 </div>
-<p>Argument checking is the same everywhere. A missing argument is a <code>MissingArgumentError</code>, an extra one a <code>TooManyArgumentsError</code> (both are <code>ArgumentError</code>s), and a value of the wrong type is a <code>TypeError</code> that names the function, the parameter and the type it got. The functions that take one number accept an <code>int</code>, a <code>float</code> or a <code>bigint</code>; some of them accept a <code>bool</code> as <code>1</code> or <code>0</code> (<code>Math.Floor(true)</code> is <code>1</code>) and some refuse it (<code>Lerp</code>, <code>IsPrime</code>, the statistics), so do not pass bools.</p>
-<h3 id="1623-numbers-rounding-signs-and-roots"><a class="header" href="#1623-numbers-rounding-signs-and-roots">16.2.3 Numbers: rounding, signs and roots</a></h3>
-<pre><code class="language-ymm">import Math
+<p>The type codes are the positions of the types in the VM’s internal list. The same numbers appear in <code>.returnType</code>.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Code</th><th>Type</th><th>Code</th><th>Type</th><th>Code</th><th>Type</th></tr>
+</thead>
+<tbody>
+<tr><td>0</td><td>none declared</td><td>9</td><td>slice</td><td>17</td><td>function</td></tr>
+<tr><td>1</td><td><code>None</code></td><td>10</td><td>BigInt</td><td>18</td><td>native function</td></tr>
+<tr><td>2</td><td><code>int()</code></td><td>11</td><td>reference</td><td>19</td><td>file</td></tr>
+<tr><td>3</td><td><code>float()</code></td><td>12</td><td>paired (key and value)</td><td>20</td><td>overload set</td></tr>
+<tr><td>4</td><td><code>string()</code></td><td>13</td><td>super</td><td>21</td><td>omit marker</td></tr>
+<tr><td>5</td><td><code>bool()</code></td><td>14</td><td>range</td><td>22</td><td>error</td></tr>
+<tr><td>6</td><td><code>list()</code></td><td>15</td><td>tuple</td><td>23</td><td>class</td></tr>
+<tr><td>7</td><td><code>vector()</code></td><td>16</td><td>set</td><td>24</td><td>instance</td></tr>
+<tr><td>8</td><td><code>dict()</code></td><td></td><td></td><td></td><td></td></tr>
+</tbody>
+</table>
+</div>
+<p>The earlier listings show examples: in <code>typed</code> from the next listing, the parameter <code>xs: list()[int()]</code> has type code 6 and the parameter <code>n: int() = 3</code> has type code 2, and the function’s return type is 2.</p>
+<pre><code class="language-ymm">define function typed(xs: list()[int()], n: int() = 3) -&gt; int(): {
+    return length(xs) + n
+}
 
 define function main(): {
-   println(Math.Abs(-7), Math.Abs(-2.5), Math.Abs(-2**70))
-   println(Math.Floor(-2.5), Math.Ceil(-2.5), Math.Trunc(-2.5), Math.Sgn(-2.5))
-   println(typeof(Math.Floor(2.5)), typeof(Math.Sqrt(16)), typeof(Math.Abs(3)))
-   println(Math.Sqrt(2), Math.Cbrt(-27), Math.Hypot(3, 4))
-   println(Math.Floor(1e19), Math.Trunc(-1e19))
-   try: { println(Math.Floor(Math.INF)) } catch ValueError as e do: { println(e.message) }
-   try: { println(Math.Sgn(Math.NAN)) } catch ValueError as e do: { println(e.message) }
-   println(Math.Sqrt(Math.INF), Math.Abs(Math.NAN))
+    println(typed([1, 2], 4), typed([5]))
 }
 </code></pre>
-<pre><code class="language-text">7 2.5 1180591620717411303424
--3 -2 -2 -1
-integer float integer
-1.4142135623730951 -3.0 5.0
-10000000000000000000 -10000000000000000000
-Math.Floor() needs a finite number
-Math.Sgn() needs a number that is not NaN
-inf nan
+<pre><code class="language-bash">ymm -c -h typed_fn.ymm
 </code></pre>
-<p>The third line shows the type rule: <code>Floor</code> returns an integer even for a float, <code>Sqrt</code> returns a float even for a perfect square, and <code>Abs</code> keeps the type it was given. <code>Floor</code>, <code>Ceil</code> and <code>Trunc</code> accept results that no longer fit in 64 bits (<code>Floor(1e19)</code>), and refuse <code>inf</code> and <code>nan</code> with a <code>ValueError</code> because those have no integer value. <code>Sgn</code> refuses only <code>nan</code>. <code>Sqrt(inf)</code> and <code>Abs(nan)</code> are not errors; they return <code>inf</code> and <code>nan</code>.</p>
-<h3 id="1624-scaling-and-rounding-to-a-power-of-ten"><a class="header" href="#1624-scaling-and-rounding-to-a-power-of-ten">16.2.4 Scaling and rounding to a power of ten</a></h3>
-<pre><code class="language-ymm">import Math
+<pre><code class="language-text">warning[W0044 never-changed]: 'xs' is never changed
+ --&gt; typed_fn.ymm:1:23
+  |
+1 | define function typed(xs: list()[int()], n: int() = 3) -&gt; int(): {
+  |                       ^^ only read
+  = help: write `const xs` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const xs`
+1 ~ define function typed(const xs: list()[int()], n: int() = 3) -&gt; int(): {
+
+warning[W0044 never-changed]: 'n' is never changed
+ --&gt; typed_fn.ymm:1:42
+  |
+1 | define function typed(xs: list()[int()], n: int() = 3) -&gt; int(): {
+  |                                          ^ only read
+  = help: write `const n` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const n`
+1 ~ define function typed(xs: list()[int()], const n: int() = 3) -&gt; int(): {
+
+warning: typed_fn.ymm (2 warnings)
+Successfully compiled to typed_fn.yb
+</code></pre>
+<pre><code class="language-text">.function 0
+  .name "typed"
+  .params 2
+    "xs" 0 6 0 0 0
+    .type list()[int()]
+    .default
+      .nullchunk
+    "n" 0 2 0 0 0
+    .default
+      .const
+      0 : INT 3
+      .code
+      0000  CONSTANT 0 @1:53
+      0002  RETURN @1:1
+      .endchunk
+  .returnType 2
+  .returnsConst 0
+  .isCached 0
+  .returnsRef 0
+  .retChunks 0
+  .body
+    .const
+    0 : STR "length"
+    .code
+    0000  GET_LOCAL 0 @2:19
+    0002  GET_VAR 0 @2:12  ; length
+    0004  CALL 1 @2:12
+    0006  GET_LOCAL 1 @2:25
+    0008  ADD @2:23
+    0009  RETURN @2:5
+    0010  NOTYPE @1:1
+    0011  RETURN @1:1
+</code></pre>
+<p>Look at the second parameter, <code>n</code>. It has a default, and the default is not a value but a tiny chunk: one constant (<code>INT 3</code>) and two instructions that push it and return it. When a call omits the argument, the VM runs this chunk and uses the result. The chunk sees the parameters that come before it as its own first stack slots, which is how a default can refer to an earlier parameter. The first parameter has no default, so its <code>.default</code> line is followed by <code>.nullchunk</code>. The <code>.type list()[int()]</code> line carries the full spec, because the type code alone says only “list”.</p>
+<h3 id="1623-the-constants"><a class="header" href="#1623-the-constants">16.2.3 The constants</a></h3>
+<p>A constant line has the form <code>INDEX : TAG payload</code>. The index is for the reader; the loader ignores the number and appends each constant to the list in the order it meets them. The list is numbered from 0, and instructions refer to constants by position. If you insert a constant in the middle of a list and give it the right-looking number, you will not get what you want: it still takes the position of its line. Keep the numbering honest and add new constants at the end.</p>
+<p>The loader reads every payload as a sequence of space-separated words. A word that begins with a double quote runs to the matching closing quote and may hold spaces. Inside a string, <code>\n</code>, <code>\r</code>, <code>\t</code>, <code>\\</code> and <code>\"</code> mean what they mean in source code. Any other backslash sequence is the character after the backslash. This table lists every tag.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Tag</th><th>Payload</th><th>Value</th></tr>
+</thead>
+<tbody>
+<tr><td><code>INT</code></td><td>a whole number</td><td>an integer. A number outside the 64-bit range is refused.</td></tr>
+<tr><td><code>FLOAT</code></td><td>a decimal number, or <code>inf</code>, <code>-inf</code>, <code>nan</code></td><td>a float. The writer prints 17 significant digits, enough to read back the exact same number.</td></tr>
+<tr><td><code>BOOL</code></td><td><code>true</code> or <code>false</code></td><td>a boolean. Anything other than <code>true</code> reads as false.</td></tr>
+<tr><td><code>STR</code></td><td>a quoted string</td><td>a string</td></tr>
+<tr><td><code>BIG</code></td><td>decimal digits</td><td>a BigInt (an integer too large for 64 bits)</td></tr>
+<tr><td><code>NONE</code></td><td>none</td><td><code>None</code></td></tr>
+<tr><td><code>NOTY</code></td><td>none</td><td><code>NoType</code>, the “no value” marker</td></tr>
+<tr><td><code>OMIT</code></td><td>none</td><td>the omit marker used for skipped arguments</td></tr>
+<tr><td><code>FUNC</code></td><td>a function number</td><td>the function with that number</td></tr>
+<tr><td><code>LIST</code></td><td>a count, then that many values</td><td>a list</td></tr>
+<tr><td><code>TUPLE</code></td><td>a count, then that many values</td><td>a tuple</td></tr>
+<tr><td><code>VEC</code></td><td>a count, then that many values</td><td>a vector</td></tr>
+<tr><td><code>SET</code></td><td>a count, then that many values</td><td>a set</td></tr>
+<tr><td><code>DICT</code></td><td>a count, then that many values</td><td>a dictionary: the values alternate key, value, key, value, and the count is the number of values, so twice the number of entries</td></tr>
+</tbody>
+</table>
+</div>
+<p>Values inside a <code>LIST</code>, <code>TUPLE</code>, <code>VEC</code>, <code>SET</code> or <code>DICT</code> are written the same way, tag first, and may nest. A program that holds every tag, run by hand, shows what each one becomes.</p>
+<pre><code class="language-text">.version 1
+
+.function 0
+  .name "main"
+  .params 0
+  .body
+    .const
+    0 : INT -42
+    1 : FLOAT 2.5
+    2 : BOOL true
+    3 : STR "tab\there \"quoted\" ; not a comment"
+    4 : BIG 123456789012345678901234567890
+    5 : NONE
+    6 : LIST 3 INT 1 STR "two" LIST 1 FLOAT 3
+    7 : TUPLE 2 INT 1 INT 2
+    8 : VEC 3 INT 1 INT 2 FLOAT 3.5
+    9 : SET 2 INT 7 INT 8
+    10 : DICT 4 STR "k" INT 5 STR "j" LIST 2 INT 1 INT 2
+    11 : STR "println"
+</code></pre>
+<p>The numbers are a negative integer, a float, a boolean, a string that holds a tab escape, quotation marks and a semicolon, a BigInt, <code>None</code>, a list that contains a nested list, a tuple, a vector, a set and a dictionary with two entries (so <code>DICT 4</code>). The rest of the file prints the constants with <code>println</code>. Here is the complete file, then its output.</p>
+<pre><code class="language-text">    12 : FLOAT inf
+    .code
+    0000  CONSTANT 0
+    0002  CONSTANT 1
+    0004  CONSTANT 2
+    0006  CONSTANT 3
+    0008  CONSTANT 4
+    0010  CONSTANT 5
+    0012  GET_VAR 11
+    0014  CALL 6
+    0016  POP
+    0017  CONSTANT 6
+    0019  CONSTANT 7
+    0021  CONSTANT 8
+    0023  CONSTANT 9
+    0025  CONSTANT 10
+    0027  CONSTANT 12
+    0029  GET_VAR 11
+    0031  CALL 6
+    0033  POP
+    0034  NOTYPE
+    0035  RETURN
+    .endchunk
+
+.main
+  .const
+  0 : FUNC 0
+  1 : STR "main"
+  .code
+  0000  CONSTANT 0
+  0002  DEFINE_VAR 1 0
+  0005  NOTYPE
+  0006  RETURN
+  .endchunk
+</code></pre>
+<pre><code class="language-bash">ymm consts.yb
+</code></pre>
+<pre><code class="language-text">-42 2.5 true tab	here "quoted" ; not a comment 123456789012345678901234567890 None
+[1, "two", [3.0]] (1, 2) &lt;1.0, 2.0, 3.5&gt; {7, 8} {"k" : 5, "j" : [1, 2]} inf
+</code></pre>
+<p>Four things in that output are worth noticing. The semicolon inside the string was not taken for a comment. The <code>FLOAT 3</code> inside the nested list printed as <code>3.0</code>, because a float is a float whatever the digits look like. The set and the dictionary printed their elements in the order of the file (<code>{7, 8}</code> for <code>SET 2 INT 7 INT 8</code>), the same insertion order a literal in source code gives. The vector printed <code>&lt;1.0, 2.0, 3.5&gt;</code>: a vector holds floats, so the two <code>INT</code> elements became floats. And the dictionary has both of its entries because its count was 4. A common slip is to write <code>DICT 2</code> for a two-entry dictionary. The loader then reads only the first key and value, and the other two words are never looked at, so the second entry silently disappears. Section 16.11 lists this among the common mistakes.</p>
+<p>The compiler itself uses only some of these tags. <code>INT</code>, <code>FLOAT</code>, <code>STR</code>, <code>BIG</code>, <code>BOOL</code> and <code>FUNC</code> appear in compiled files. A list, tuple or dictionary written in source is built at run time by the instructions <code>BUILD_LIST</code>, <code>BUILD_TUPLE</code> and <code>BUILD_DICT</code> (section 16.5), not stored as a constant. The collection tags, <code>NOTY</code> and <code>OMIT</code> exist so that every kind of value the VM can hold in a constant pool can be saved and loaded again.</p>
+<p>One more rule about the pool: instructions that need a name (<code>GET_VAR</code>, <code>DEFINE_VAR</code>, <code>GET_PROPERTY</code> and several others) take the index of a <code>STR</code> constant. The text format does not have a separate table of names. The name <code>println</code> is a string constant like any other, and each chunk keeps its own copy. That is why <code>println</code> is in the constant list of every function that calls it.</p>
+<h3 id="1624-functions-the-main-chunk-and-the-null-chunk"><a class="header" href="#1624-functions-the-main-chunk-and-the-null-chunk">16.2.4 Functions, the main chunk and the null chunk</a></h3>
+<p>The blocks appear in this order in a compiled file: first the <code>.function</code> blocks, numbered from 0 in the order in which a depth-first walk over the constants of the main chunk meets them, then <code>.main</code>. Methods of a class are functions like any other. The compiler writes them as ordinary <code>.function</code> blocks, and the class is assembled at run time by the main chunk (section 16.5.8). Their name is the method’s name, with no mention of the class.</p>
+<p>A function body is a chunk. A chunk has up to four parts, always in this order: zero or more <code>.typespec</code> lines, <code>.const</code>, <code>.code</code>, and <code>.endchunk</code>. A chunk that has constants needs its <code>.const</code> line before them. Without it the constant lines are skipped without a message (they are neither directives nor inside a section), and the first instruction that uses a constant is refused by the verifier as having an index out of range. A chunk with no constants may have an empty <code>.const</code> or no <code>.const</code> line at all. The hand-written <code>larger</code> function of section 16.8 has an empty one.</p>
+<p><code>.nullchunk</code> stands where a whole chunk is allowed to be absent: after a parameter’s <code>.default</code>, in <code>.body</code> (but a function without code is refused later) and in <code>.retchunk</code>. It is an error in the middle of a chunk, because the rest of the chunk would then be read as something else; the loader reports it as a corrupt file.</p>
+<p>A <strong>default-return chunk</strong> holds the value that a function returns when its code runs off the end. It exists for declarations like <code>-&gt; int(-1)</code> (Chapter 8). The next program shows both a default-return chunk and how the body looks.</p>
+<pre><code class="language-ymm">define function find(xs, target) -&gt; int(-1): {
+    for i in 0...length(xs) - 1 do: {
+        if xs[i] === target: return i
+    }
+}
 
 define function main(): {
-   println(Math.Clamp(15, 0, 10), Math.Clamp(-1.5, 0.0, 1.0), Math.Clamp(5, 1, 3.5))
-   println(Math.Lerp(0, 100, 0.25), Math.Lerp(10, 20, 2), Math.Lerp(10, 20, -1))
-   println(Math.MapRange(75.0, 0.0, 100.0, 0.0, 1.0), Math.MapRange(15, 0, 10, 0, 1))
-   println(Math.RoundToPower(1234, 2), Math.RoundToPower(1250, 2), Math.RoundToPower(-1250, 2))
-   println(Math.RoundToPower(3.14159, -3), Math.RoundToPower(1234, 0), Math.RoundToPower(15, 1))
-   println(typeof(Math.RoundToPower(1234, 2)), typeof(Math.RoundToPower(1234.5, 2)), typeof(Math.RoundToPower(5, -1)))
-   try: { Math.Clamp(5, 10, 0) } catch ValueError as e do: { println(e.message) }
+    println(find([5, 6, 7], 6), find([5, 6, 7], 9))
 }
 </code></pre>
-<pre><code class="language-text">10 0.0 3.5
-25.0 30.0 0.0
-0.75 1.5
-1200 1300 -1300
-3.142 1234 20
-integer float float
-Math.Clamp() needs lo &lt;= hi, got 10 and 0
+<pre><code class="language-bash">ymm deflt.ymm
+ymm -c -h deflt.ymm
 </code></pre>
-<p><code>Clamp</code> with all three arguments of one type returns that type. <code>Lerp</code> always returns a float, and <code>MapRange</code> too; in the second <code>MapRange</code> call <code>15</code> is outside <code>0..10</code>, so the answer <code>1.5</code> is outside <code>0..1</code>: there is no clamping. <code>RoundToPower(x, p)</code> rounds to a multiple of ten to the power <code>p</code>: <code>p = 2</code> is hundreds and <code>p = -3</code> is thousandths. The result is an <code>int</code> when <code>x</code> is an <code>int</code> and <code>p</code> is not negative, and a float otherwise (<code>RoundToPower(5, -1)</code> is <code>5.0</code>). A fractional power is not rejected and its result is not a useful number; pass whole powers.</p>
-<h3 id="1625-angles-exponentials-and-logarithms"><a class="header" href="#1625-angles-exponentials-and-logarithms">16.2.5 Angles, exponentials and logarithms</a></h3>
-<pre><code class="language-ymm">import Math
+<pre><code class="language-text">warning[W0044 never-changed]: 'xs' is never changed
+ --&gt; deflt.ymm:1:22
+  |
+1 | define function find(xs, target) -&gt; int(-1): {
+  |                      ^^ only read
+  = help: write `const xs` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const xs`
+1 ~ define function find(const xs, target) -&gt; int(-1): {
 
-define function main(): {
-   let const deg = 60.0
-   let const rad = Math.DegToRad(deg)
-   println(rad, Math.RadToDeg(rad))
-   println(Math.Sin(rad) * Math.Sin(rad) + Math.Cos(rad) * Math.Cos(rad))
-   println(Math.Atan2(1.0, -1.0), Math.Atan2(-1.0, -1.0), Math.Atan2(0, 0))
-   println(Math.Hypot(5, 12), Math.Hypot(1e200, 1e200))
-   println(Math.Exp(0), Math.Exp(1), Math.Exp(1000))
-   println(Math.Log(8.0) / Math.Log(2.0), Math.Log2(8.0), Math.Log10(0.001))
-   println(Math.Log(0), Math.Arcsin(2), Math.Arccosh(0.5), Math.Arctanh(1), Math.Sin(Math.INF))
-   println(Math.Tanh(1000), Math.Sinh(1000))
-}
-</code></pre>
-<pre><code class="language-text">1.0471975511965976 59.99999999999999
-1.0
-2.356194490192345 -2.356194490192345 0.0
-13.0 1.414213562373095e+200
-1.0 2.718281828459045 inf
-3.0 3.0 -3.0
--inf nan nan inf nan
-1.0 inf
-</code></pre>
-<p><code>DegToRad(60.0)</code> and back gives <code>59.99999999999999</code>, not <code>60.0</code>: these are ordinary floating-point results, so compare with a tolerance. Domain errors split in two. The three logarithms and <code>Sqrt</code> raise a <code>ValueError</code> for a negative argument; the inverse trigonometric functions, <code>Arccosh</code> and <code>Arctanh</code> return <code>nan</code> or <code>inf</code> instead of raising, and so does everything that overflows (<code>Exp(1000)</code>). A <code>nan</code> is the only value for which <code>x !== x</code> is <code>true</code>, because <code>Math.NAN === Math.NAN</code> is <code>false</code>.</p>
-<h3 id="1626-integer-functions"><a class="header" href="#1626-integer-functions">16.2.6 Integer functions</a></h3>
-<pre><code class="language-ymm">import Math
+warning[W0044 never-changed]: 'target' is never changed
+ --&gt; deflt.ymm:1:26
+  |
+1 | define function find(xs, target) -&gt; int(-1): {
+  |                          ^^^^^^ only read
+  = help: write `const target` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const target`
+1 ~ define function find(xs, const target) -&gt; int(-1): {
 
-define function main(): {
-   println(Math.Gcd(-12, 18), Math.Gcd(0, 0), Math.Lcm(-4, 6), Math.Lcm(0, 5))
-   println(Math.Lcm(2**62, 2**62 - 1))
-   println(Math.Factorial(0), Math.Factorial(21))
-   println(Math.Fib(90), Math.Fib(93))
-   println(Math.Comb(10, 3), Math.Comb(5, 6), Math.Perm(10, 3), Math.Perm(3, 5))
-   println(Math.IsPrime(0), Math.IsPrime(-7), Math.IsPrime(97), Math.IsPrime(2**61 - 1))
-   try: { Math.IsPrime(2.0) } catch TypeError as e do: { println(e.message) }
-   try: { Math.Factorial(20001) } catch ValueError as e do: { println(e.message) }
-   try: { Math.Fib(-1) } catch ValueError as e do: { println(e.message) }
-   try: { Math.Comb(5, -1) } catch ValueError as e do: { println(e.message) }
-   try: { Math.Perm(30000, 20001) } catch ValueError as e do: { println(e.message) }
-   try: { Math.Gcd(2**70, 4) } catch TypeError as e do: { println(e.message) }
-}
-</code></pre>
-<pre><code class="language-text">6 0 12 0
-21267647932558653961849226946058125312
-1 51090942171709440000
-2880067194370816120 12200160415121876738
-120 0 720 0
-false false true true
-Math.IsPrime() needs an int for 'n', got float()
-Math.Factorial() needs 0 &lt;= n &lt;= 20000, got 20001
-Math.Fib() needs 0 &lt;= n &lt;= 100000, got -1
-Math.Comb() needs n &gt;= 0 and k &gt;= 0, got 5 and -1
-Math.Perm() needs k &lt;= 20000
-Math.Gcd() needs an int for 'a', got a value of another type
-</code></pre>
-<p>These functions are exact: <code>Factorial(21)</code>, <code>Fib(93)</code> and the least common multiple of two 62-bit numbers are all past 64 bits and are returned as bigints. <code>IsPrime</code> is exact for the whole 64-bit range, including <code>2**61 - 1</code>.</p>
-<p>The limits are part of the behaviour. <code>Factorial</code> stops at 20000, <code>Fib</code> at 100000, and <code>Perm</code> at <code>k = 20000</code>. The integer arguments must be ints: a float or a bool is a <code>TypeError</code>, and so is an integer outside the 64-bit signed range (<code>Gcd(2**70, 4)</code> above), with the one exception of magnitude <code>2**63</code>: <code>Gcd(-2**63, 0)</code> works and gives <code>9223372036854775808</code>. The checker’s row for <code>Gcd</code> lists a <code>bigint</code> form, but the VM does not accept values of that size. A bigint can still be a result: <code>Lcm</code>, <code>Factorial</code>, <code>Fib</code>, <code>Comb</code>, <code>Perm</code> and <code>Product</code> grow past 64 bits from int arguments.</p>
-<h3 id="1627-statistics"><a class="header" href="#1627-statistics">16.2.7 Statistics</a></h3>
-<pre><code class="language-ymm">import Math
+warning: deflt.ymm (2 warnings)
+1 -1
+warning[W0044 never-changed]: 'xs' is never changed
+ --&gt; deflt.ymm:1:22
+  |
+1 | define function find(xs, target) -&gt; int(-1): {
+  |                      ^^ only read
+  = help: write `const xs` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const xs`
+1 ~ define function find(const xs, target) -&gt; int(-1): {
 
-define function main(): {
-   let const data = [2, 4, 4, 4, 5, 5, 7, 9]
-   println(Math.Mean(data), Math.Median(data), Math.Variance(data), Math.StdDev(data))
-   println(Math.Mean({1, 2, 3}), Math.Mean((1, 2)), Math.Mean(1..5), Math.Median([5, 1, 3]))
-   println(Math.Product([2, 3, 4]), Math.Product([1.5, 2]), Math.Product([]), Math.Product(1..25))
-   try: { Math.Mean([]) } catch EmptyContainerError as e do: { println(e.message) }
-   try: { Math.Mean([1, "a"]) } catch TypeError as e do: { println(e.message) }
-   try: { Math.Mean(5) } catch TypeError as e do: { println(e.message) }
-   try: { Math.Product(["a"]) } catch TypeError as e do: { println(e.message) }
-}
-</code></pre>
-<pre><code class="language-text">5.0 4.5 4.0 2.0
-2.0 1.5 2.5 3.0
-24 3.0 1 620448401733239439360000
-Math.Mean() needs at least one number
-Math.Mean() needs a number, got string()
-Math.Mean() needs an iterable (list, tuple, set, range, string), got int()
-Math.Product() needs a number, got string()
-</code></pre>
-<p><code>Median</code> of an even number of values is the mean of the two middle ones, so it is always a float. <code>Variance</code> and <code>StdDev</code> divide by <code>n</code>, not <code>n - 1</code>; the variance of a single value is <code>0.0</code>. The container may be a list, tuple, set or range (<code>Mean(1..5)</code> is <code>2.5</code>). The values must be numbers: a bool or a string is a <code>TypeError</code>. An empty container is an <code>EmptyContainerError</code>, except for <code>Product</code>, which returns <code>1</code>.</p>
-<h3 id="1628-argument-errors-and-converttobase"><a class="header" href="#1628-argument-errors-and-converttobase">16.2.8 Argument errors and <code>ConvertToBase</code></a></h3>
-<pre><code class="language-ymm">import Math
+warning[W0044 never-changed]: 'target' is never changed
+ --&gt; deflt.ymm:1:26
+  |
+1 | define function find(xs, target) -&gt; int(-1): {
+  |                          ^^^^^^ only read
+  = help: write `const target` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const target`
+1 ~ define function find(xs, const target) -&gt; int(-1): {
 
-define function main(): {
-   try: { Math.Sin(1, 2) } catch ArgumentError as e do: { println(e.__class_name__, e.message) }
-   try: { Math.MapRange(1, 2, 3) } catch ArgumentError as e do: { println(e.__class_name__, e.message) }
-   try: { Math.Sqrt(None) } catch TypeError as e do: { println(e.message) }
-   try: { Math.Nope(1) } catch AttributeError as e do: { println(e.message) }
-   try: { Math.Log2(-1) } catch ValueError as e do: { println(e.message) }
-   try: { Math.ConvertToBase(25, 10, 2) } catch TypeError as e do: { println(e.message) }
-   println(Math.ConvertToBase("", 10, 2), Math.ConvertToBase("zz", 36, 16))
-}
+warning: deflt.ymm (2 warnings)
+Successfully compiled to deflt.yb
 </code></pre>
-<pre><code class="language-text">TooManyArgumentsError Math.Sin() takes at most 1 argument, got 2
-MissingArgumentError Math.MapRange() is missing the argument 'out_min'
-Math.Sqrt() needs a number, got None
-'Math' object has no attribute 'Nope'
-Math.Log2() argument cannot be negative
-Math.ConvertToBase() needs a string for 'num_str', got int()
-0 50F
+<pre><code class="language-text">.function 0
+  .name "find"
+  .params 2
+    "xs" 0 0 0 0 0
+    .default
+      .nullchunk
+    "target" 0 0 0 0 0
+    .default
+      .nullchunk
+  .returnType 2
+  .returnsConst 0
+  .isCached 0
+  .returnsRef 0
+  .retChunks 1
+    .retchunk
+      .const
+      0 : INT -1
+      .code
+      0000  CONSTANT 0 @1:41
+      0002  RETURN @1:1
+      .endchunk
+  .body
+    .const
+    0 : INT 0
+    1 : STR "length"
+    2 : INT 1
+    .code
+    0000  CONSTANT 0 @2:14
+    0002  GET_LOCAL 0 @2:25
+    0004  GET_VAR 1 @2:18  ; length
+    0006  CALL 1 @2:18
+    0008  CONSTANT 2 @2:31
+    0010  SUB @2:29
+    0011  CONSTANT 2 @2:14
+    0013  BUILD_RANGE 3 @2:14
+    0015  TO_STREAM @2:5
+    0016  CONSTANT 0 @2:5
+    0018  FOR_ITER 0 24 1 0 0 @2:5
+    0024  GET_LOCAL 0 @3:12
+    0026  GET_LOCAL 4 @3:15
+    0028  GET_INDEX @3:14
+    0029  GET_LOCAL 1 @3:22
+    0031  STRICT_EQ @3:18
+    0032  POP_JUMP_IF_FALSE 0 6 @3:9  ; -&gt; 41
+    0035  GET_LOCAL 4 @3:37
+    0037  RETURN @3:30
+    0038  JUMP 0 0 @3:9  ; -&gt; 41
+    0041  POP @2:5
+    0042  LOOP 0 27 @2:5  ; -&gt; 18
+    0045  POP @2:5
+    0046  POP @2:5
+    0047  NOTYPE @1:1
+    0048  RETURN @1:1
 </code></pre>
-<p><code>ConvertToBase</code> is the only function in the module that works on text. It takes digits as a string, so <code>ConvertToBase(25, 10, 2)</code> is a <code>TypeError</code>, and the empty string converts to <code>"0"</code>. Bases outside 2 to 36, and a digit that does not belong to the source base, are <code>ValueError</code>s; a number above <code>2**128</code> is an <code>OverflowError</code> (section 13.5.5).</p>
-<h3 id="1629-strict-mode-and-native-code"><a class="header" href="#1629-strict-mode-and-native-code">16.2.9 Strict mode and native code</a></h3>
-<p>All the functions above have signature rows, so a <code>#mode=strict</code> file can call them and the checker knows the result types. The module is a constant namespace, and <code>Math.Nope</code> is refused at compile time.</p>
-<pre><code class="language-ymm">#mode=strict
-import Math
-
-define function main() -&gt; None: {
-   let const root: float = Math.Sqrt(2)
-   let const floor: int = Math.Floor(2.5)
-   let const mean: float = Math.Mean([1, 2, 3])
-   let const prod: int = Math.Product([1, 2, 3])
-   let const hi: int = Math.Clamp(15, 0, 10)
-   let const lo: float = Math.Clamp(-1.5, 0.0, 1.0)
-   let const g: int = Math.Gcd(12, 18)
-   println(root, floor, mean, prod, hi, lo, g, Math.PI)
-}
-</code></pre>
-<pre><code class="language-text">1.4142135623730951 2 2.0 6 10 0.0 6 3.141592653589793
-</code></pre>
-<pre><code class="language-ymm">#mode=strict
-import Math
-
-define function main() -&gt; None: {
-   let const a: int = Math.Mean([1, 2])
-   let const b: float = Math.Sqrt("4")
-   println(a, b, Math.Nope(1))
-}
-</code></pre>
-<pre><code class="language-text">error[S0017 type-mismatch]: cannot initialise 'a': found float, expected int
-error[S0028 overload-resolution]: no signature of Math.Sqrt takes (str)
-error[S0027 no-signature]: 'Math.Nope' has no strict signature yet
-error: could not compile math_strict_bad.ymm (3 errors)
-</code></pre>
-<p>The error lines above are the <code>ymm -c</code> output with the source excerpts removed. <code>ymm -t</code> builds the same program into a native executable; the module functions run the same code as the VM, so the output is identical.</p>
+<p>The header line <code>.retChunks 1</code> is followed by <code>.retchunk</code> and a chunk of its own: push <code>-1</code>, return. The body’s last two instructions, <code>NOTYPE</code> and <code>RETURN</code>, make the function return the marker “no value”, and the VM turns that marker into the result of the default-return chunk. A function without a declared default returns <code>None</code> in the same way. That is the whole mechanism of “falling off the end”.</p>
+<h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
+<p>Exercise 16-4. Which line of a <code>.yb</code> file tells the loader a parameter is a reference parameter (<code>@n</code>)? Compile <code>define function bump(@n): { n += 1 }</code> and find it.</p>
+<p>Exercise 16-5. Write a <code>.const</code> list that contains the list <code>[1, [2, 3]]</code> and the string <code>a;b</code>. Do not run it yet; write the two lines, then check them against the rules above.</p>
+<p>Exercise 16-6. Why does <code>println</code> appear in the constant list of every function that calls it, and not once in a shared table?</p>
 
                     </main>
 

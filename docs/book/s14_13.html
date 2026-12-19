@@ -3,7 +3,7 @@
     <head>
         <!-- Book generated using mdBook -->
         <meta charset="UTF-8">
-        <title>15.12 Summary - The y-- Book</title>
+        <title>14.13 Calling C++ (cppCompile and the FFI) - The y-- Book</title>
 
 
         <!-- Custom HTML head -->
@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
+            window.path_to_searchindex_js = "searchindex-36efa68e.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-04f2e6ff.js"></script>
+        <script src="toc-a46c433f.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -173,27 +173,163 @@
 
                 <div id="mdbook-content" class="content">
                     <main>
-                        <h2 id="1512-summary"><a class="header" href="#1512-summary">15.12 Summary</a></h2>
-<ul>
-<li>A y– program is compiled to <strong>chunks</strong>: one main chunk, and one chunk for each function, default value and default return. A chunk is code bytes, a list of constants and a table of source positions. <code>.ymc</code> is the binary form and <code>.yb</code> the text form of the same thing.</li>
-<li>A <code>.yb</code> file has a header (<code>.version 1</code>, an optional <code>.source</code>), a <code>.function N</code> block for each function, and a <code>.main</code> chunk. A chunk is <code>.const</code>, <code>.code</code> and <code>.endchunk</code>, with optional <code>.typespec</code> lines in front.</li>
-<li>Constants are <code>INT</code>, <code>FLOAT</code>, <code>BOOL</code>, <code>STR</code>, <code>BIG</code>, <code>NONE</code>, <code>NOTY</code>, <code>OMIT</code>, <code>FUNC</code>, <code>LIST</code>, <code>TUPLE</code>, <code>VEC</code>, <code>SET</code> and <code>DICT</code>. Collections give a count first, and a <code>DICT</code> counts keys and values.</li>
-<li>The VM has one value stack. A local variable is a slot of the current frame, assigned in order. A global is looked up by the name in a string constant. A call pushes the arguments and then the callee, and <code>CALL n</code> makes a frame that begins at the first argument.</li>
-<li>An instruction line is an address (ignored by the loader), a mnemonic, operand bytes and an optional <code>@line:col</code>. The number of operand bytes is fixed by the opcode. A jump offset is two bytes, high byte first, counted from the end of the instruction (forward) or back from it (<code>LOOP</code>).</li>
-<li>The 141 opcodes fall into constants, locals and globals, arithmetic and logic, jumps, loops and iteration, calls, collections, classes, references and copies, errors, imports and a few fused instructions that stand for common short sequences. A few opcodes are never emitted or do not run.</li>
-<li>The verifier checks every instruction’s operands and then follows every path, counting the stack. It rejects bad opcodes, indexes, slots and jumps, stack underflow, a depth that disagrees where paths meet, and code that runs off the end. It does not check types, argument counts, whether a global exists or unreachable code.</li>
-<li>Because the format is plain text, a compiled program can be read, patched and written by hand. A patch must preserve the widths of the instructions or fix the jumps. The positions and the <code>.source</code> line are trusted without checking.</li>
-</ul>
+                        <h2 id="1413-calling-c-cppcompile-and-the-ffi"><a class="header" href="#1413-calling-c-cppcompile-and-the-ffi">14.13 Calling C++ (cppCompile and the FFI)</a></h2>
+<p><code>cppCompile</code> is a built-in function, not a module: nothing needs importing. It compiles a body of C++ with the system’s <code>g++</code> into a shared library, loads it, runs it with values from your program and returns a y– value. It exists for the rare hot loop where bytecode is too slow.</p>
+<p>The example program <code>julian.ymm</code> uses it to compute a fractal. The machine needs <code>g++</code>, and the first call with new code takes seconds.</p>
+<h3 id="14131-reference"><a class="header" href="#14131-reference">14.13.1 Reference</a></h3>
+<pre><code class="language-text">cppCompile(code, sample_result, args, header_path)
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Parameter</th><th>Type</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>code</code></td><td><code>str</code></td><td>the body of a C++ function that must <code>return</code> a value; lines that start with <code>#include</code> are moved to the top of the generated file</td></tr>
+<tr><td><code>sample_result</code></td><td>any value</td><td>a value of the type you expect back; it decides the type of the result. <code>None</code> accepts what C++ returns</td></tr>
+<tr><td><code>args</code></td><td><code>dict</code></td><td>maps a C++ variable name to a y– value; each entry becomes a variable of that name in the code</td></tr>
+<tr><td><code>header_path</code></td><td><code>str</code>, optional</td><td>a header that declares <code>Value</code>; when left out <code>ymm</code> looks for <code>include/ylang/objects.hpp</code> next to the binary, in the directory named by <code>YLANG_HOME</code>, in <code>~/.yenv</code> and in the current directory</td></tr>
+</tbody>
+</table>
+</div>
+<p>Type mapping, in both directions:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>y– value</th><th>C++ type</th></tr>
+</thead>
+<tbody>
+<tr><td><code>int</code></td><td><code>long long</code></td></tr>
+<tr><td><code>float</code></td><td><code>double</code></td></tr>
+<tr><td><code>bool</code></td><td><code>bool</code></td></tr>
+<tr><td><code>str</code></td><td><code>std::string</code></td></tr>
+<tr><td><code>list</code>, <code>vector</code></td><td><code>std::vector&lt;T&gt;</code>, <code>T</code> from the first element</td></tr>
+<tr><td><code>dict</code></td><td><code>std::unordered_map&lt;K, V&gt;</code> from the first entry</td></tr>
+<tr><td><code>set</code></td><td><code>std::unordered_set&lt;T&gt;</code></td></tr>
+</tbody>
+</table>
+</div>
+<p><code>cppCompile</code> has no strict signature: <strong>it is refused in a <code>#mode=strict</code> file</strong> (14.13.5). The compile command is <code>g++ -std=c++17 -shared -fPIC -O3 -fopenmp</code>. The generated source and the library are written to <code>/tmp/y_macro_&lt;hash&gt;.cpp</code> and <code>.so</code>, where the hash comes from the code and the names and types of the arguments. Inside one run a repeat call with the same code and argument types reuses the loaded library; a new run compiles again. The compiler’s output goes to standard output. If the code includes a header whose name contains <code>raylib</code>, the compile command also links <code>-lraylib</code>.</p>
+<h3 id="14132-scalars-text-and-containers"><a class="header" href="#14132-scalars-text-and-containers">14.13.2 Scalars, text and containers</a></h3>
+<pre><code class="language-ymm">define function main(): {
+   let code = "
+   long long total = 0;
+   for (long long i = 1; i &lt;= n; i++) total += i * i;
+   return total;
+   "
+   println(cppCompile(code, 0, {"n" : 1000}))
+   println(cppCompile(code, 0, {"n" : 10}))
+}
+</code></pre>
+<pre><code class="language-text">333833500
+385
+</code></pre>
+<p>The call returns the sum of squares 1 to 1000, and the second call, with the same code and types, reuses the library. A list, a string and a bool:</p>
+<pre><code class="language-ymm">define function main(): {
+   let code = "
+   #include &lt;numeric&gt;
+   double total = std::accumulate(xs.begin(), xs.end(), 0.0);
+   std::vector&lt;double&gt; out;
+   for (double x : xs) out.push_back(x / total);
+   return out;
+   "
+   let const shares = cppCompile(code, [], {"xs" : [1.0, 3.0]})
+   println(shares, typeof(shares))
+   println(cppCompile("return name + std::string(\"!\");", "", {"name" : "ada"}))
+   println(cppCompile("return flag &amp;&amp; count &gt; 2;", true, {"flag" : true, "count" : 3}))
+}
+</code></pre>
+<pre><code class="language-text">[0.25, 0.75] list
+ada!
+true
+</code></pre>
+<p>A dict goes in and comes out as an <code>std::unordered_map</code>, and the sample result decides the result type. The program below also shows that an int argument can feed a <code>double</code> result (the sample <code>0.0</code>), and the other scalar conversions:</p>
+<pre><code class="language-ymm">define function main(): {
+   let code = "
+   std::unordered_map&lt;std::string, long long&gt; out;
+   for (auto &amp;kv : words) out[kv.first] = (long long)kv.first.size() * kv.second;
+   return out;
+   "
+   let const r = cppCompile(code, {"a": 0}, {"words": {"ab": 2, "cde": 3}})
+   println(r["ab"], r["cde"], length(r), typeof(r))
+   println(cppCompile("return x * 2.5;", 0.0, {"x": 4}), cppCompile("return x * 2;", 0, {"x": 21}))
+   println(cppCompile("return s + std::to_string(n);", "", {"s": "n=", "n": 7}))
+   println(cppCompile("return (long long)v.size();", 0, {"v": [10, 20, 30]}))
+}
+</code></pre>
+<pre><code class="language-text">4 9 2 dictionary
+10.0 42
+n=7
+3
+</code></pre>
+<p>The sample for a dict result is a non-empty dict (<code>{"a": 0}</code>), because an empty container cannot be typed.</p>
+<h3 id="14133-errors"><a class="header" href="#14133-errors">14.13.3 Errors</a></h3>
+<p>The arguments are checked before anything is compiled:</p>
+<pre><code class="language-ymm">define function main(): {
+   try: { cppCompile("return 1;", 0) } catch ArgumentError as e do: { println(e.__class_name__, e.message) }
+   try: { cppCompile("return 1;", 0, {}, "h", 5) } catch ArgumentError as e do: { println(e.__class_name__, e.message) }
+   try: { cppCompile(5, 0, {}) } catch TypeError as e do: { println(e.message) }
+   try: { cppCompile("return 1;", 0, {"e" : []}) } catch TypeError as e do: { println(e.message) }
+}
+</code></pre>
+<pre><code class="language-text">MissingArgumentError cppCompile() needs at least 3 arguments: code, return type and an args dict
+TooManyArgumentsError cppCompile() takes at most 4 arguments, got 5
+cppCompile() expects a string of C++ code, a return type value, a dict of arguments and optionally the header path
+Cannot deduce deep C++ type from empty container
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Situation</th><th>Error</th></tr>
+</thead>
+<tbody>
+<tr><td>fewer than 3 or more than 4 arguments</td><td><code>MissingArgumentError</code>, <code>TooManyArgumentsError</code></td></tr>
+<tr><td><code>code</code> not a string, or <code>args</code> not a dict</td><td><code>TypeError</code></td></tr>
+<tr><td>an empty list, dict or set in <code>args</code> or as the sample</td><td><code>TypeError</code> (<code>Cannot deduce deep C++ type from empty container</code>)</td></tr>
+<tr><td>a value with no C++ type (for example <code>None</code>)</td><td><code>TypeError</code></td></tr>
+<tr><td>the y– headers cannot be found</td><td><code>FileNotFoundError</code>, help: pass the header path as the 4th argument</td></tr>
+<tr><td>the code has no <code>return</code></td><td>the compiler rejects it: <code>RuntimeError</code> <code>C++ FFI Compilation failed!</code></td></tr>
+<tr><td><code>g++</code> rejects the code</td><td><code>RuntimeError</code> <code>C++ FFI Compilation failed!</code>; the compiler’s own messages are printed first</td></tr>
+<tr><td>the library cannot be loaded, or has no entry</td><td><code>RuntimeError</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>A compile error looks like this (the compiler’s messages name a temporary file whose name changes, so only the final lines are shown; the command is <code>ymm cppcompile_failure.ymm | grep RuntimeError</code>):</p>
+<pre><code class="language-text">RuntimeError C++ FFI Compilation failed!
+RuntimeError C++ FFI Compilation failed!
+</code></pre>
+<p>The first call named a variable that does not exist in the C++ code; the second gave a header path that does not exist. Test the C++ in a normal C++ program first, and move it into the string once it compiles. The compiler’s line numbers refer to the generated file, which has about eighty lines of helper code before yours. Look for the lines near <code>In lambda function</code> in the output. A mistake in your code usually also produces a few follow-on errors about <code>RetType</code>, which you can ignore.</p>
+<h3 id="14134-safety"><a class="header" href="#14134-safety">14.13.4 Safety</a></h3>
+<p>The code runs with all the powers of your process: it can write anywhere, crash the interpreter or loop forever. Never build the code string from text you did not write. The files in <code>/tmp</code> stay after the program ends and are named by the hash of the code.</p>
+<h3 id="14135-strict-mode-and-native-code"><a class="header" href="#14135-strict-mode-and-native-code">14.13.5 Strict mode and native code</a></h3>
+<p><code>cppCompile</code> is an error in a strict file, because its result has no static type:</p>
+<pre><code class="language-ymm">#mode=strict
+define function main() -&gt; None: {
+   let const total: int = cppCompile("return n * 2;", 0, {"n": 21})
+   println(total)
+}
+</code></pre>
+<pre><code class="language-text">error[S0013 cpp-compile]: 'cppCompile' is not available in strict files
+ --&gt; cppcompile_strict.ymm:3:27
+  |
+3 |    let const total: int = cppCompile("return n * 2;", 0, {"n": 21})
+  |                           ^^^^^^^^^^
+  = help: its result has no static type; move the call to a file without `#mode=strict` and import it, once typed foreign functions exist they will replace it
+
+error: could not compile cppcompile_strict.ymm (1 error)
+</code></pre>
+<p>The suggestion in the message is the intended route: put the call in a file without <code>#mode=strict</code> and import it. The checker refuses it, so a strict (and therefore native) program never contains it; run such programs in the VM.</p>
+<p>Typed foreign functions for libraries written in C++ (the library kit, <code>liby-&lt;name&gt;.so</code>) are another facility; see section 13.5 and <code>docs/libraries.md</code>.</p>
 
                     </main>
 
                     <nav class="nav-wrapper" aria-label="Page navigation">
                         <!-- Mobile navigation buttons -->
-                            <a rel="prev" href="s15_11.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                            <a rel="prev" href="s14_12.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
                                 <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
                             </a>
 
-                            <a rel="next prefetch" href="s15_13.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                            <a rel="next prefetch" href="s14_14.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
                                 <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
                             </a>
 
@@ -203,11 +339,11 @@
             </div>
 
             <nav class="nav-wide-wrapper" aria-label="Page navigation">
-                    <a rel="prev" href="s15_11.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                    <a rel="prev" href="s14_12.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
                         <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
                     </a>
 
-                    <a rel="next prefetch" href="s15_13.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                    <a rel="next prefetch" href="s14_14.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
                         <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
                     </a>
             </nav>

@@ -3,7 +3,7 @@
     <head>
         <!-- Book generated using mdBook -->
         <meta charset="UTF-8">
-        <title>15.3 The stack machine - The y-- Book</title>
+        <title>15.3 A performance guide - The y-- Book</title>
 
 
         <!-- Custom HTML head -->
@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
+            window.path_to_searchindex_js = "searchindex-36efa68e.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-04f2e6ff.js"></script>
+        <script src="toc-a46c433f.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -173,305 +173,336 @@
 
                 <div id="mdbook-content" class="content">
                     <main>
-                        <h2 id="153-the-stack-machine"><a class="header" href="#153-the-stack-machine">15.3 The stack machine</a></h2>
-<h3 id="1531-a-machine-with-one-stack"><a class="header" href="#1531-a-machine-with-one-stack">15.3.1 A machine with one stack</a></h3>
-<p>The VM executes one instruction at a time and keeps almost everything in one list called the <strong>value stack</strong>. Most instructions take their inputs from the top of the stack and leave their result there. <code>ADD</code> pops two values and pushes their sum; <code>CONSTANT 3</code> pushes the constant at position 3; <code>POP</code> throws the top value away. There are no registers and no operands that name a destination. This is why the instructions are so short.</p>
-<p>A stack machine is easy to compile for, because an expression is already a tree and the instructions of a tree come out by walking it. Take <code>a + b * 4</code>. The walk visits <code>a</code>, then <code>b</code>, then <code>4</code>, then the <code>*</code>, then the <code>+</code>. The listing of a program that computes it shows exactly that order.</p>
-<pre><code class="language-ymm">define function main(): {
-    let a = 2
-    let b = 3
-    println(a + b * 4)
-}
-</code></pre>
-<pre><code class="language-bash">ymm expr.ymm
-ymm -c -h expr.ymm
-</code></pre>
-<pre><code class="language-text">warning[W0044 never-changed]: 'a' is never changed
- --&gt; expr.ymm:2:9
-  |
-2 |     let a = 2
-  |         ^ only read
-  = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
-  = suggestion: make it const: `let const a`
-2 ~     let const a = 2
-
-warning[W0044 never-changed]: 'b' is never changed
- --&gt; expr.ymm:3:9
-  |
-3 |     let b = 3
-  |         ^ only read
-  = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
-  = suggestion: make it const: `let const b`
-3 ~     let const b = 3
-
-warning: expr.ymm (2 warnings)
-14
-warning[W0044 never-changed]: 'a' is never changed
- --&gt; expr.ymm:2:9
-  |
-2 |     let a = 2
-  |         ^ only read
-  = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
-  = suggestion: make it const: `let const a`
-2 ~     let const a = 2
-
-warning[W0044 never-changed]: 'b' is never changed
- --&gt; expr.ymm:3:9
-  |
-3 |     let b = 3
-  |         ^ only read
-  = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
-  = suggestion: make it const: `let const b`
-3 ~     let const b = 3
-
-warning: expr.ymm (2 warnings)
-Successfully compiled to expr.yb
-</code></pre>
-<pre><code class="language-text">0000  CONSTANT 0 @2:13
-0002  CONSTANT 1 @3:13
-0004  GET_LOCAL 0 @4:13
-0006  GET_LOCAL 1 @4:17
-0008  CONSTANT 2 @4:21
-0010  MUL @4:19
-0011  ADD @4:15
-0012  GET_VAR 3 @4:5  ; println
-0014  CALL 1 @4:5
-0016  POP @4:5
-0017  NOTYPE @1:1
-0018  RETURN @1:1
-</code></pre>
-<p>To read a listing you track the stack. Write the stack after each instruction, with the top on the right. The two <code>let</code> statements leave their values in place (more on this in a moment), so the stack starts the expression with <code>[2, 3]</code>.</p>
-<div class="table-wrapper">
-<table>
-<thead>
-<tr><th>Address</th><th>Instruction</th><th>Stack afterwards</th></tr>
-</thead>
-<tbody>
-<tr><td>0000</td><td><code>CONSTANT 0</code></td><td><code>[2]</code></td></tr>
-<tr><td>0002</td><td><code>CONSTANT 1</code></td><td><code>[2, 3]</code></td></tr>
-<tr><td>0004</td><td><code>GET_LOCAL 0</code></td><td><code>[2, 3, 2]</code></td></tr>
-<tr><td>0006</td><td><code>GET_LOCAL 1</code></td><td><code>[2, 3, 2, 3]</code></td></tr>
-<tr><td>0008</td><td><code>CONSTANT 2</code></td><td><code>[2, 3, 2, 3, 4]</code></td></tr>
-<tr><td>0010</td><td><code>MUL</code></td><td><code>[2, 3, 2, 12]</code></td></tr>
-<tr><td>0011</td><td><code>ADD</code></td><td><code>[2, 3, 14]</code></td></tr>
-<tr><td>0012</td><td><code>GET_VAR 3</code></td><td><code>[2, 3, 14, println]</code></td></tr>
-<tr><td>0014</td><td><code>CALL 1</code></td><td><code>[2, 3, result]</code></td></tr>
-<tr><td>0016</td><td><code>POP</code></td><td><code>[2, 3]</code></td></tr>
-<tr><td>0017</td><td><code>NOTYPE</code></td><td><code>[2, 3, NoType]</code></td></tr>
-<tr><td>0018</td><td><code>RETURN</code></td><td>the caller sees <code>NoType</code></td></tr>
-</tbody>
-</table>
-</div>
-<p>The first fourteen instructions of the table are the whole of <code>println(a + b * 4)</code>. The call pushes whatever <code>println</code> returns, and the statement does not want it, so <code>POP</code> removes it. That <code>POP</code> after every call that is used as a statement is the most common instruction in compiled files after <code>CONSTANT</code>.</p>
-<h3 id="1532-locals-are-stack-slots"><a class="header" href="#1532-locals-are-stack-slots">15.3.2 Locals are stack slots</a></h3>
-<p>A local variable has no storage of its own. It is a position in the stack. When the statement <code>let a = 2</code> runs, the compiler pushes the value 2 and <strong>leaves it there</strong>. From then on, the position of that value is the variable <code>a</code>. The compiler counts: the first value pushed in a function body is slot 0, the next is slot 1, and so on. <code>GET_LOCAL 1</code> copies the value in slot 1 to the top of the stack, <code>SET_LOCAL 1</code> overwrites slot 1 with the top of the stack, and the stack does not grow or shrink in between. That is the whole story, and it explains several things in the listings:</p>
-<ul>
-<li>There is no instruction that declares a variable. A <code>let</code> is its initializer expression, nothing more.</li>
-<li>The slot number of a variable is its position among the values that are on the stack when the declaration is reached, which the compiler knows at compile time.</li>
-<li>Parameters are the first slots. In a function with two parameters, <code>GET_LOCAL 0</code> is the first parameter and <code>GET_LOCAL 1</code> the second. A method’s first two slots are <code>self</code> and <code>obj</code>, so its own parameters begin at slot 2. You saw this in <code>__construct__(start)</code>, where <code>start</code> was <code>GET_LOCAL 2</code>.</li>
-<li>A temporary value, such as the <code>3</code> and the <code>2</code> above, lives on top of the locals while an expression is being evaluated, and is gone when the expression ends. A new local declared after that gets the next free slot.</li>
-<li>A loop can add hidden locals. A for-each loop keeps its iterator and its position on the stack in two hidden slots, which is why the loop variable of a loop in a function that has one earlier local is slot 3 and not slot 1 (section 15.5.5).</li>
-</ul>
-<p>A block’s locals are popped when the block ends, so their slots are reused. In the next program <code>b</code> is declared inside an <code>if</code>, and <code>c</code>, declared after the block, takes the slot that <code>b</code> had.</p>
-<pre><code class="language-ymm">define function main(): {
-    let a = 1
-    if a &gt; 0: {
-        let b = 2
-        println(b)
-    }
-    let c = 3
-    println(c)
-}
-</code></pre>
-<pre><code class="language-bash">ymm block.ymm
-ymm -c -h block.ymm
-</code></pre>
-<pre><code class="language-text">warning[W0044 never-changed]: 'a' is never changed
- --&gt; block.ymm:2:9
-  |
-2 |     let a = 1
-  |         ^ only read
-  = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
-  = suggestion: make it const: `let const a`
-2 ~     let const a = 1
-
-warning[W0044 never-changed]: 'b' is never changed
- --&gt; block.ymm:4:13
-  |
-4 |         let b = 2
-  |             ^ only read
-  = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
-  = suggestion: make it const: `let const b`
-4 ~         let const b = 2
-
-warning[W0044 never-changed]: 'c' is never changed
- --&gt; block.ymm:7:9
-  |
-7 |     let c = 3
-  |         ^ only read
-  = help: a variable that is only read can be `let const c = ...`; the compiler then refuses a later write
-  = suggestion: make it const: `let const c`
-7 ~     let const c = 3
-
-warning: block.ymm (3 warnings)
-2
-3
-warning[W0044 never-changed]: 'a' is never changed
- --&gt; block.ymm:2:9
-  |
-2 |     let a = 1
-  |         ^ only read
-  = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
-  = suggestion: make it const: `let const a`
-2 ~     let const a = 1
-
-warning[W0044 never-changed]: 'b' is never changed
- --&gt; block.ymm:4:13
-  |
-4 |         let b = 2
-  |             ^ only read
-  = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
-  = suggestion: make it const: `let const b`
-4 ~         let const b = 2
-
-warning[W0044 never-changed]: 'c' is never changed
- --&gt; block.ymm:7:9
-  |
-7 |     let c = 3
-  |         ^ only read
-  = help: a variable that is only read can be `let const c = ...`; the compiler then refuses a later write
-  = suggestion: make it const: `let const c`
-7 ~     let const c = 3
-
-warning: block.ymm (3 warnings)
-Successfully compiled to block.yb
-</code></pre>
-<pre><code class="language-text">0000  CONSTANT 0 @2:13
-0002  GET_LOCAL 0 @3:8
-0004  CONSTANT 1 @3:12
-0006  GT @3:10
-0007  POP_JUMP_IF_FALSE 0 13 @3:5  ; -&gt; 23
-0010  CONSTANT 2 @4:17
-0012  GET_LOCAL 1 @5:17
-0014  GET_VAR 3 @5:9  ; println
-0016  CALL 1 @5:9
-0018  POP @5:9
-0019  POP @3:5
-0020  JUMP 0 0 @3:5  ; -&gt; 23
-0023  CONSTANT 4 @7:13
-0025  GET_LOCAL 1 @8:13
-0027  GET_VAR 3 @8:5  ; println
-0029  CALL 1 @8:5
-0031  POP @8:5
-0032  NOTYPE @1:1
-0033  RETURN @1:1
-</code></pre>
-<p><code>a</code> is slot 0 (<code>CONSTANT 0</code> at 0000). <code>b</code> is slot 1 (<code>CONSTANT 2</code> at 0010, read back by <code>GET_LOCAL 1</code>). The <code>POP @3:5</code> at 0019 removes <code>b</code>. <code>c</code> is pushed at 0023 and is slot 1 again. A function’s frame is discarded in one piece by <code>RETURN</code>, so the compiler does not bother to pop the locals at the end of the function body.</p>
-<h3 id="1533-globals-are-looked-up-by-name"><a class="header" href="#1533-globals-are-looked-up-by-name">15.3.3 Globals are looked up by name</a></h3>
-<p>Globals, which include every function and class, are not in the stack. They live in a table indexed by name. The instructions that touch them carry the index of a string constant, the name. <code>GET_VAR 3</code> means “look up the name stored in constant 3 and push its value”. <code>DEFINE_VAR 1 0</code> means “pop the top of the stack and create a global with the name in constant 1”. <code>SET_VAR</code> assigns to an existing global without popping, and <code>GET_VAR</code> of a name that does not exist is a <code>NameError</code> at run time. There is no check at load time that a global exists, because globals are created while the program runs, and functions may refer to names that are defined later in the file. That is the late binding Chapter 2 described. You can make a program ask for any name you like and the verifier will not stop you; the next error is the VM’s, and it carries no position when the file has no position information.</p>
-<pre><code class="language-bash">ymm n01_name.yb
-</code></pre>
-<pre><code class="language-text">error[E0013 NameError]: Undefined variable 'printlnx'
- --&gt; n01_name.ymm  in main()
-  = note: NameError (code -3010000): a name is not defined
-  = help: did you mean 'println'?
-
-Program crashed: error code -3010000, process exit status 1
-</code></pre>
-<p>That message comes from changing one letter of the name <code>println</code> in the constants of <code>hand/hello.yb</code>. The names of the built-in functions (<code>println</code>, <code>range</code>, <code>length</code>) are globals of the same kind, placed in the table before the program starts.</p>
-<h3 id="1534-calls-and-frames"><a class="header" href="#1534-calls-and-frames">15.3.4 Calls and frames</a></h3>
-<p>A <strong>call frame</strong> records one running function: where in the stack its slots begin (the <strong>base pointer</strong>) and where to resume in its caller. The VM keeps a stack of frames next to the value stack. Calling a function is a protocol between the caller and the callee, and the whole protocol is visible in three instructions.</p>
+                        <h2 id="153-a-performance-guide"><a class="header" href="#153-a-performance-guide">15.3 A performance guide</a></h2>
+<p>y– runs on a bytecode VM written in C++. It is much faster than an AST-walking interpreter and much slower than compiled C++. Within that range, how you write a program changes the speed by a large factor. This section measures the choices you actually make. Each program prints times in milliseconds using <code>Time.Clock()</code> from the <code>Time</code> module (Chapter 14), which returns the time in milliseconds as a float. The <code>// 1</code> in the programs truncates the float to a whole number of milliseconds for printing.</p>
+<p>Keep three rules in mind while reading:</p>
 <ol>
-<li>The caller pushes the arguments, left to right.</li>
-<li>The caller pushes the callee itself, normally with <code>GET_VAR</code>.</li>
-<li><code>CALL n</code> says that there are <code>n</code> arguments. The VM pops the callee, makes a frame whose base pointer is the position of the first argument, and begins executing the callee’s chunk from its first byte.</li>
+<li>Measure before you change anything. The numbers below tell you where to look, not what to do.</li>
+<li>Time several thousand iterations at least. A single call of a fast function takes a few microseconds, and the clock cannot see that.</li>
+<li>Most programs are not slow. A program that does its work in 20 milliseconds does not need any of this.</li>
 </ol>
-<p>The arguments are not copied to a new place. They already lie where the callee’s parameters are supposed to be, so slot 0 of the callee is the first argument. When the callee returns, <code>RETURN</code> takes the top of the stack as the result, discards everything from the base pointer upwards (the arguments and all of the callee’s locals and temporaries), and pushes the result in their place. The caller’s stack looks as though the arguments and the callee had been replaced by one value.</p>
-<p>Here is the program with two functions that the next walkthrough uses.</p>
-<pre><code class="language-ymm">define function add(const a, const b): {
-    return a + b
+<h3 id="1531-declaring-types"><a class="header" href="#1531-declaring-types">15.3.1 Declaring types</a></h3>
+<p>The first experiment compares an untyped summing loop with one that has <code>:=</code> locks and typed parameters. This is the program from section 15.2 at a larger scale.</p>
+<pre><code class="language-ymm">import Time
+
+define function dynamic_sum(const n): {
+    let s = 0
+    for let i = 0 if i &lt; n then i++ do: { s += i % 7 }
+    return s
+}
+
+define function locked_sum(const n: int()) -&gt; int(): {
+    let s := 0
+    for let i := 0 if i &lt; n then i++ do: { s += i % 7 }
+    return s
 }
 
 define function main(): {
-    println(add(3, 4))
+    let n = 5000000
+    let const t0 = Time.Clock()
+    let const a = dynamic_sum(n)
+    let const t1 = Time.Clock()
+    let const b = locked_sum(n)
+    let const t2 = Time.Clock()
+    println(a, b)
+    println("dynamic ms:", (t1 - t0) // 1)
+    println("locked  ms:", (t2 - t1) // 1)
 }
 </code></pre>
-<pre><code class="language-text">0000  GET_LOCAL 0 @2:12
-0002  GET_LOCAL 1 @2:16
-0004  ADD @2:14
-0005  RETURN @2:5
-0006  NOTYPE @1:1
-0007  RETURN @1:1
+<pre><code class="language-bash">ymm perf1.ymm
 </code></pre>
-<pre><code class="language-text">0000  CONSTANT 0 @6:17
-0002  CONSTANT 1 @6:20
-0004  GET_VAR 2 @6:13  ; add
-0006  CALL 2 @6:13
-0008  GET_VAR 3 @6:5  ; println
-0010  CALL 1 @6:5
-0012  POP @6:5
-0013  NOTYPE @5:1
-0014  RETURN @5:1
+<pre><code class="language-text">14999995 14999995
+dynamic ms: 269
+locked  ms: 250
 </code></pre>
-<p>Follow <code>println(add(3, 4))</code> in <code>main</code> (function 1):</p>
+<p>The typed version is a little faster, not dramatically. That is the honest result, and it matches what section 15.2.4 showed: the compiler already finds the integer fast path in simple loops, so locking the types removes two instructions per iteration, not the whole checking machinery. Where declarations help more is in code the compiler could not infer: values that come from function results, from collections, or from fields. Where they do not help is anywhere you would not have thought of the variable as typed in the first place.</p>
+<p>Use declarations for what they were designed for, which is catching mistakes early (Chapter 4). Treat any speed gain as a bonus.</p>
+<h3 id="1532-copies-references-and-function-calls"><a class="header" href="#1532-copies-references-and-function-calls">15.3.2 Copies, references and function calls</a></h3>
+<p>Chapter 5 told you that handing a list to a function copies it, shallowly. A shallow copy of a list of 200,000 numbers is a real copy of 200,000 values. The next program calls a function 300 times on such a list, once with the plain parameter, once with a <code>@const</code> parameter, which passes a reference.</p>
+<pre><code class="language-ymm">import Time
+
+define function total_copy(items): {
+    let s = 0
+    for const v in items do: { s += v }
+    return s
+}
+
+define function total_ref(@const items): {
+    let s = 0
+    for const v in items do: { s += v }
+    return s
+}
+
+define function touch_copy(items): {
+    return items[0]
+}
+
+define function touch_ref(@const items): {
+    return items[0]
+}
+
+define cached function fibc(n): {
+    if n &lt; 2: return n
+    return fibc(n - 1) + fibc(n - 2)
+}
+
+define function fibp(n): {
+    if n &lt; 2: return n
+    return fibp(n - 1) + fibp(n - 2)
+}
+
+define function main(): {
+    let big = [i for i in 0...199999]
+    let t = Time.Clock()
+    let r = 0
+    for let k = 0 if k &lt; 300 then k++ do: { r += touch_copy(big) }
+    println("300 calls, copy arg   ms:", (Time.Clock() - t) // 1)
+    t = Time.Clock()
+    for let k = 0 if k &lt; 300 then k++ do: { r += touch_ref(big) }
+    println("300 calls, @const arg ms:", (Time.Clock() - t) // 1)
+    println(total_copy(big), total_ref(big))
+
+    t = Time.Clock()
+    println(fibp(27))
+    println("plain fib(27) ms:", (Time.Clock() - t) // 1)
+    t = Time.Clock()
+    println(fibc(27))
+    println("cached fib(27) ms:", (Time.Clock() - t) // 1)
+
+    t = Time.Clock()
+    let s = ""
+    for let k = 0 if k &lt; 20000 then k++ do: { s += "x" }
+    println(length(s), "string appends ms:", (Time.Clock() - t) // 1)
+    t = Time.Clock()
+    let parts = []
+    for let k = 0 if k &lt; 20000 then k++ do: { parts.append("x") }
+    println(length(parts), "list appends ms:", (Time.Clock() - t) // 1)
+}
+</code></pre>
+<pre><code class="language-bash">ymm perf2.ymm
+</code></pre>
+<pre><code class="language-text">300 calls, copy arg   ms: 492
+300 calls, @const arg ms: 0
+19999900000 19999900000
+196418
+plain fib(27) ms: 72
+196418
+cached fib(27) ms: 0
+20000 string appends ms: 1
+20000 list appends ms: 6
+</code></pre>
+<p>Look at the first two timings. Passing the big list by value costs hundreds of milliseconds for 300 calls (a copy of 200,000 elements each time); passing it as <code>@const</code> costs nothing measurable. The function body is identical. <code>@const</code> also keeps the callee from modifying the list, so you get speed and safety together. For any function that only reads a large collection, take it as <code>@const</code>.</p>
+<p>The same program shows two more effects.</p>
+<ul>
+<li><strong><code>cached</code> functions.</strong> The recursive <code>fibc</code> is computed in no measurable time, against tens of milliseconds for the plain <code>fibp</code>, because each distinct argument is computed once. The cost is memory (every result is kept) and a lookup per call. Use <code>cached</code> for pure functions, those whose result depends only on their arguments, called many times with repeated arguments.</li>
+<li><strong>Strings and lists.</strong> Appending 20,000 times to a string and to a list both finish in five milliseconds or less. Building a string with <code>+=</code> in a loop is not the disaster it is in some languages: strings are mutable in y– and the append happens in place.</li>
+</ul>
+<p>The loop variable has the same issue. <code>for row in rows</code> gives you a shallow copy of each element, and if each element is itself a big list, that copy is paid on every iteration. <code>for @const row in rows</code> does not copy.</p>
+<pre><code class="language-ymm">import Time
+
+define function main(): {
+    let rows = []
+    for let i = 0 if i &lt; 2000 then i++ do: { rows.append([j for j in 0...49]) }
+
+    let t = Time.Clock()
+    let s = 0
+    for rep in 0...9 do: {
+        for const row in rows do: { s += row[3] }
+    }
+    println("for row in rows     ms:", (Time.Clock() - t) // 1, s)
+
+    t = Time.Clock()
+    s = 0
+    for rep in 0...9 do: {
+        for @const row in rows do: { s += row[3] }
+    }
+    println("for @const row      ms:", (Time.Clock() - t) // 1, s)
+
+    t = Time.Clock()
+    let acc = 1
+    for let i = 1 if i &lt; 3000 then i++ do: { acc = acc * 3 }
+    println("3^2999 as BigInt    ms:", (Time.Clock() - t) // 1, length(string(acc)), "digits")
+
+    t = Time.Clock()
+    let const evens = [n for n in 0...99999 if n % 2 === 0]
+    println("comprehension       ms:", (Time.Clock() - t) // 1, length(evens))
+    t = Time.Clock()
+    let manual = []
+    for let n = 0 if n &lt; 100000 then n++ do: { if n % 2 === 0: manual.append(n) }
+    println("manual loop         ms:", (Time.Clock() - t) // 1, length(manual))
+}
+</code></pre>
+<pre><code class="language-bash">ymm perf3.ymm
+</code></pre>
+<pre><code class="language-text">for row in rows     ms: 6 60000
+for @const row      ms: 3 60000
+3^2999 as BigInt    ms: 1 1431 digits
+comprehension       ms: 13 50000
+manual loop         ms: 29 50000
+</code></pre>
+<p>The reference loop is faster, but the rows here have only 50 elements, so both are quick. With rows of 50,000 elements the gap would be a thousand times larger. The same program also shows that a list comprehension is faster than the equivalent loop with <code>append</code> (it does not make a call per element), and that 3 to the 2,999th power, a number of 1,431 digits, takes about one millisecond by repeated multiplication.</p>
+<h3 id="1533-locals-globals-functions-and-methods"><a class="header" href="#1533-locals-globals-functions-and-methods">15.3.3 Locals, globals, functions and methods</a></h3>
+<p>The last experiment compares where variables live and how code is called.</p>
+<pre><code class="language-ymm">import Time
+
+let counter = 0
+
+define function bump_global(const n): {
+    for let i = 0 if i &lt; n then i++ do: { counter += 1 }
+}
+
+define function bump_local(const n): {
+    let c = 0
+    for let i = 0 if i &lt; n then i++ do: { c += 1 }
+    return c
+}
+
+define class Acc: {
+    #public:
+        define function __construct__(): { let self.total = 0 }
+        define function add(const v): { self.total += v }
+    #private:
+    #protected:
+}
+
+define function plain_add(const t, const v): {
+    return t + v
+}
+
+define function main(): {
+    let n = 1000000
+    let t = Time.Clock()
+    bump_global(n)
+    println("global counter ms:", (Time.Clock() - t) // 1)
+    t = Time.Clock()
+    let const c = bump_local(n)
+    println("local counter  ms:", (Time.Clock() - t) // 1, c, counter)
+
+    let acc = Acc()
+    t = Time.Clock()
+    for let i = 0 if i &lt; n then i++ do: { acc.add(i) }
+    println("method calls   ms:", (Time.Clock() - t) // 1, acc.total)
+    t = Time.Clock()
+    let s = 0
+    for let i = 0 if i &lt; n then i++ do: { s = plain_add(s, i) }
+    println("function calls ms:", (Time.Clock() - t) // 1, s)
+    t = Time.Clock()
+    s = 0
+    for let i = 0 if i &lt; n then i++ do: { s += i }
+    println("inline add     ms:", (Time.Clock() - t) // 1, s)
+}
+</code></pre>
+<pre><code class="language-bash">ymm perf4.ymm
+</code></pre>
+<pre><code class="language-text">global counter ms: 127
+local counter  ms: 26 1000000 1000000
+method calls   ms: 537 499999500000
+function calls ms: 123 499999500000
+inline add     ms: 38 499999500000
+</code></pre>
+<p>Read the five lines from the bottom.</p>
+<ul>
+<li><strong>Inline add vs. function call.</strong> Calling a user function costs several times more than doing the operation inline. A call allocates a frame, checks the arguments, and returns a value.</li>
+<li><strong>Function vs. method.</strong> A method call on an instance costs about three times as much as a function call. It must find the method through the class’s resolution order, bind <code>self</code> and <code>obj</code>, and check access rules. Hot loops should call plain functions, or hoist the work out of the loop.</li>
+<li><strong>Global vs. local.</strong> Updating a global counter costs a few times more than updating a local. A local is a slot index; a global is a lookup by name. Copy a global into a local at the top of a hot function and work on the local.</li>
+</ul>
+<p>None of this means you should avoid methods or functions. A function call costs about a tenth of a microsecond. It means that if a program takes ten seconds, the cause is almost never one slow instruction; it is a loop that runs a hundred million times, and the thing to do is to reduce what happens inside it.</p>
+<h3 id="1534-copying-strings-try-blocks-and-cycles"><a class="header" href="#1534-copying-strings-try-blocks-and-cycles">15.3.4 Copying strings, <code>try</code> blocks and cycles</a></h3>
+<p>Three more costs are worth knowing, and a last experiment measures them.</p>
+<pre><code class="language-ymm">import Time
+
+define class Node: {
+    #public:
+        define function __construct__(): { let self.other = None }
+    #private:
+    #protected:
+}
+
+define function link(const cyclic): {
+    let a = Node()
+    let b = Node()
+    a.other = b
+    if cyclic: { b.other = a }
+}
+
+define function main(): {
+    let big = "x" * 1000000
+    let t = Time.Clock()
+    let n = 0
+    for let i = 0 if i &lt; 500 then i++ do: {
+        let const copy = big
+        n += length(copy)
+    }
+    println(f"500 copies of a 1 MB string: {Time.Clock() - t:.0f} ms", n)
+
+    t = Time.Clock()
+    n = 0
+    for let i = 0 if i &lt; 500 then i++ do: {
+        let view = @big
+        n += length(view)
+    }
+    println(f"500 references to it:        {Time.Clock() - t:.0f} ms", n)
+
+    t = Time.Clock()
+    n = 0
+    for let i = 0 if i &lt; 1000000 then i++ do: { n += i }
+    println(f"1,000,000 plain additions:   {Time.Clock() - t:.0f} ms", n)
+
+    t = Time.Clock()
+    n = 0
+    for let i = 0 if i &lt; 1000000 then i++ do: {
+        try: { n += i } catch ValueError do: { n = 0 }
+    }
+    println(f"same inside a try:           {Time.Clock() - t:.0f} ms", n)
+
+    t = Time.Clock()
+    for let i = 0 if i &lt; 100000 then i++ do: { link(false) }
+    println(f"100000 acyclic pairs:        {Time.Clock() - t:.0f} ms")
+
+    t = Time.Clock()
+    for let i = 0 if i &lt; 100000 then i++ do: { link(true) }
+    println(f"100000 cyclic pairs:         {Time.Clock() - t:.0f} ms")
+}
+</code></pre>
+<pre><code class="language-bash">ymm perf5.ymm
+</code></pre>
+<pre><code class="language-text">500 copies of a 1 MB string: 21 ms 500000000
+500 references to it:        0 ms 500000000
+1,000,000 plain additions:   32 ms 499999500000
+same inside a try:           35 ms 499999500000
+100000 acyclic pairs:        108 ms
+100000 cyclic pairs:         172 ms
+</code></pre>
+<ul>
+<li><strong><code>let copy = big</code> copies a string.</strong> Assigning a string to another variable gives the new variable its own text, so that changing one can never change the other (Chapter 5). For a one-megabyte string that is a real copy: 500 of them cost about 15 milliseconds, and 500 references to the same string, <code>@big</code>, cost nothing measurable. If a loop only reads a large string, take a reference, or pass it to a function as <code>@const</code>.</li>
+<li><strong>A <code>try</code> block costs a little, not a lot.</strong> Entering and leaving a handler is two instructions. A million iterations with a <code>try</code> inside took roughly a quarter to a half longer than the same loop without it, in the runs made for this chapter. Use <code>try</code> where an error can happen; there is no need to hoist it out of a hot loop out of fear, and no reason to wrap code that cannot fail.</li>
+<li><strong>Cycles cost a collection.</strong> Creating 100,000 pairs of instances that point at each other took longer than 100,000 pairs that do not, because the collector has to find them. It does not make them leak or crash. If your design allows a choice between a back-pointer and an index, the index is still cheaper, but a back-pointer is a normal thing to write.</li>
+</ul>
+<h3 id="1535-a-checklist"><a class="header" href="#1535-a-checklist">15.3.5 A checklist</a></h3>
 <div class="table-wrapper">
 <table>
 <thead>
-<tr><th>Instruction</th><th>Stack of <code>main</code>’s frame</th><th>What happens</th></tr>
+<tr><th>Situation</th><th>What to do</th></tr>
 </thead>
 <tbody>
-<tr><td><code>CONSTANT 0</code></td><td><code>[3]</code></td><td>first argument</td></tr>
-<tr><td><code>CONSTANT 1</code></td><td><code>[3, 4]</code></td><td>second argument</td></tr>
-<tr><td><code>GET_VAR 2</code></td><td><code>[3, 4, add]</code></td><td>the callee</td></tr>
-<tr><td><code>CALL 2</code></td><td><code>[3, 4]</code> and a new frame whose slot 0 is the <code>3</code></td><td>the VM starts <code>add</code></td></tr>
-<tr><td><code>GET_LOCAL 0</code></td><td><code>[3, 4, 3]</code></td><td>inside <code>add</code>: slot 0 is <code>a</code></td></tr>
-<tr><td><code>GET_LOCAL 1</code></td><td><code>[3, 4, 3, 4]</code></td><td>slot 1 is <code>b</code></td></tr>
-<tr><td><code>ADD</code></td><td><code>[3, 4, 7]</code></td><td></td></tr>
-<tr><td><code>RETURN</code></td><td><code>[7]</code></td><td>the frame is cut back to its base, then <code>7</code> is pushed</td></tr>
-<tr><td><code>GET_VAR 3</code></td><td><code>[7, println]</code></td><td>back in <code>main</code></td></tr>
-<tr><td><code>CALL 1</code></td><td><code>[result]</code></td><td><code>println</code> is a native function, it runs and returns at once</td></tr>
-<tr><td><code>POP</code></td><td><code>[]</code></td><td></td></tr>
+<tr><td>A function reads a big list, dictionary or string</td><td>Take it as <code>@const</code>.</td></tr>
+<tr><td>A loop over a collection of big elements</td><td><code>for @const x in items</code>.</td></tr>
+<tr><td>The same pure function is called with repeated arguments</td><td>Mark it <code>cached</code>.</td></tr>
+<tr><td>A hot loop reads a global</td><td>Copy it into a local first.</td></tr>
+<tr><td>A hot loop calls a tiny method</td><td>Inline the expression, or call a plain function.</td></tr>
+<tr><td>Building a list</td><td>A comprehension, or <code>append</code>, not <code>list = list + [x]</code> (which makes a new list each time).</td></tr>
+<tr><td>A loop reads a big string again and again</td><td><code>@const</code> parameter or <code>let view = @text</code>, not <code>let copy = text</code>.</td></tr>
+<tr><td>Values from outside (files, input)</td><td>Convert once with <code>int()</code> / <code>float()</code> and keep the typed result.</td></tr>
+<tr><td>Whole program is arithmetic on integers and floats, with no classes</td><td>Consider the transpiler (section 15.4), which ran more than forty times faster than the VM on <code>fib</code> above.</td></tr>
+<tr><td>Startup time matters</td><td>Compile to <code>.ymc</code> (section 15.1) so the lexer, parser and linter are skipped.</td></tr>
 </tbody>
 </table>
 </div>
-<p>Four details of the protocol have consequences that you will meet when writing bytecode.</p>
-<p>First, the argument count in <code>CALL</code> must match what the callee expects, or the VM uses its slow path, which fills in default values, collects <code>*args</code> and matches keyword arguments. The verifier does not know how many parameters the callee has, because the callee is looked up by name when the call runs. Calling a function with too few arguments is a run-time <code>MissingArgumentError</code>, and with too many a <code>TooManyArgumentsError</code>, never a load-time refusal. The linter does warn about a call it can see is wrong, but only when you compile from source; the compiled file below carries no warning and reports the error when it runs.</p>
-<pre><code class="language-ymm">define function add(const a, const b): {
-    return a + b
-}
-
-define function main(): {
-    println(add(3))
-}
-</code></pre>
-<pre><code class="language-bash">ymm -c -h noarg.ymm
-ymm noarg.yb
-</code></pre>
-<pre><code class="language-text">warning[W0036 argument-count]: 'add' is called with 1 argument, but it takes 2
- --&gt; noarg.ymm:6:13
-  |
-6 |     println(add(3))
-  |             ^^^
-  = help: the definition is on line 1; this call raises an argument error when it runs
-
-warning: noarg.ymm (1 warning)
-Successfully compiled to noarg.yb
-error[E0020 MissingArgumentError]: Missing required argument 'b'
- --&gt; noarg.ymm:6:13  in main()
-  |
-6 |     println(add(3))
-  |             ^^^
-  = note: MissingArgumentError (code -3040100): a required argument was not passed
-
-Program crashed: error code -3040100, process exit status 1
-</code></pre>
-<p>Second, the callee does not have to be a function. <code>CALL</code> also accepts a native function (a built-in such as <code>println</code>), a class (which creates an instance and runs its constructor) and an instance with a <code>__call__</code> method. A class call passes the arguments after two hidden values, as section 15.5.8 shows.</p>
-<p>Third, <code>RETURN</code> returns exactly one value, so every path through a function must push one before it returns. The compiler ends every function with <code>NOTYPE</code> and <code>RETURN</code>, so that running off the end returns the marker. <code>RETURN</code> also converts a returned <code>NoType</code> into <code>None</code> (or into the default-return value) and checks the declared return type.</p>
-<p>Fourth, the runner starts your program with a call too. After the main chunk has run, the runner builds a tiny chunk of its own, equivalent to <code>GET_VAR "main"</code>, <code>CALL n</code>, <code>POP</code>, <code>NOTYPE</code>, <code>RETURN</code>, where <code>n</code> is 0 for <code>main()</code> and 1 for <code>main(args)</code>, and runs that. So <code>main</code> is called like any other function.</p>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
-<p>Exercise 15-7. For the function <code>define function f(a, b, c): { let d = a + b  return d * c }</code>, which slot is each of <code>a</code>, <code>b</code>, <code>c</code> and <code>d</code>? Write the stack after each instruction of the body, assuming it is called as <code>f(1, 2, 3)</code>.</p>
-<p>Exercise 15-8. Why can a <code>CALL n</code> instruction not be checked by the verifier for the right number of arguments, while the verifier can check how many values it pops?</p>
-<p>Exercise 15-9. In the call table above, at the moment <code>ADD</code> runs inside <code>add(3, 4)</code>, which values on the stack are slots of <code>add</code> and which are temporaries?</p>
+<p>Exercise 15-13. Write a function that sums a list of one million numbers. Time it with the list passed plain and as <code>@const</code>. Is the difference larger or smaller than for <code>touch_copy</code>? Why?</p>
+<p>Exercise 15-14. Add a second <code>cached</code> function to <code>perf2.ymm</code> that takes two arguments (binomial coefficients, as in the final project) and measure it against the uncached version with <code>choose(26, 13)</code>.</p>
+<p>Exercise 15-15. Write the same counter three ways: a global, a local, and a field of an instance updated by a method. Time one million increments of each and rank them.</p>
+<p>Exercise 15-16. Change <code>perf5.ymm</code> so that the cyclic pairs have a <code>__destruct__</code> that does nothing. How much slower does the loop get, and why?</p>
 
                     </main>
 

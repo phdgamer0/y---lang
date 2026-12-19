@@ -7,13 +7,13 @@ Rows of `strict_examples/MANIFEST.tsv` with status `strict` and native `no` at t
 
 Buckets: **(a)** fixable in the native backend, **(b)** by nature impossible or pointless natively, **(c)** checker bug (the checker should have refused it). "100%" = every (a) and (c) row done.
 
-Counts at the start: a=153, b=13, c=9. Done in long tail 7: a=18, c=0. Open: a=135, b=13, c=9. Long tail 8C: c done 6 (+5 rows found that were not in this table: `ch02/order`, `ch04/scope_order_bad`, `ch12/y07`, `ch14/lints2`, `ch01/p6/c2`, native yes but a NameError on the VM), 3 moved to (a) (`ch09/ex39`, `ex55`, `ex92`): open a=138, c=0.
+Counts at the start: a=153, b=13, c=9. Done in long tail 7: a=18, c=0. Open: a=135, b=13, c=9. Long tail 8C: c done 6 (+5 rows found that were not in this table: `ch02/order`, `ch04/scope_order_bad`, `ch12/y07`, `ch15/lints2`, `ch01/p6/c2`, native yes but a NameError on the VM), 3 moved to (a) (`ch09/ex39`, `ex55`, `ex92`): open a=138, c=0.
 Counts at the start: a=153, b=13, c=9. Done in long tail 7: a=18, c=0. Open: a=135, b=13, c=9.
 Long tail 8B: 21 (a) rows done (state `done (8B)`).
 Long tail 8E: 19 (a) rows done (state `done (8E)`): native 2,331 -> 2,350 of 2,452.
 Long tail 8F: 7 reference / class-value rows done (state `done (8F)`: a29, a46, c02, c17, b13, q07, ex92) plus overloaded, variadic and default-taking constructors in a class value call (no row).
 Long tail 8H: 10 (a) rows done (state `done (8H)`: e02, c12, conv_int_err, vc, vd, f08, clone1, deep_tuple, p11, insp1).
-Counts at the start: a=153, b=13, c=9. Done in long tail 7: a=18, c=0. Open: a=135, b=13, c=9. Long tail 8C: c done 6 (+5 rows found that were not in this table: `ch02/order`, `ch04/scope_order_bad`, `ch12/y07`, `ch14/lints2`, `ch01/p6/c2`, native yes but a NameError on the VM), 3 moved to (a) (`ch09/ex39`, `ex55`, `ex92`): open a=138, c=0. Long tail 8D: 14 more rows done (13 reference rows, `ch10/isop2` through the bare `class`): manifest native 2,301 -> 2,323 (the refresh also records the eight rows of long tail 8A; `ch05/ex/param_swap`, `ch05/p4/b24`, `ch05/p6/b25`, `ch05/r01` came for free with the element-reference argument relaxation).
+Counts at the start: a=153, b=13, c=9. Done in long tail 7: a=18, c=0. Open: a=135, b=13, c=9. Long tail 8C: c done 6 (+5 rows found that were not in this table: `ch02/order`, `ch04/scope_order_bad`, `ch12/y07`, `ch15/lints2`, `ch01/p6/c2`, native yes but a NameError on the VM), 3 moved to (a) (`ch09/ex39`, `ex55`, `ex92`): open a=138, c=0. Long tail 8D: 14 more rows done (13 reference rows, `ch10/isop2` through the bare `class`): manifest native 2,301 -> 2,323 (the refresh also records the eight rows of long tail 8A; `ch05/ex/param_swap`, `ch05/p4/b24`, `ch05/p6/b25`, `ch05/r01` came for free with the element-reference argument relaxation).
 
 Reason column: the manifest's reason (the shape the backend refused), or the bucket reason for (b) and (c).
 
@@ -162,7 +162,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch13/k4 | a | done (8E) | import of the variable count (a copy taken at import time; only constants are native) at 1:14 |
 | ch13/l7 | b | open | imports a module that is missing, not strict or named twice: the VM runs it untyped / raises ModuleNotFoundError |
 | ch13/lockedname | a | done (8E) | a name imported from a library and defined by the file at 4:1 |
-| ch13/logbook | b | open | imports a module that is missing, not strict or named twice: the VM runs it untyped / raises ModuleNotFoundError |
+| ch14/logbook | b | open | imports a module that is missing, not strict or named twice: the VM runs it untyped / raises ModuleNotFoundError |
 | ch13/module_catch | b | open | imports a module that is missing, not strict or named twice: the VM runs it untyped / raises ModuleNotFoundError |
 | ch13/module_trace | b | open | imports a module that is missing, not strict or named twice: the VM runs it untyped / raises ModuleNotFoundError |
 | ch13/n6 | a | done (8E) | a name imported from a library and defined by the file at 2:1 |
@@ -173,17 +173,17 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch13/star_collision | a | done (8E) | import of the variable count (a copy taken at import time; only constants are native) at 6:1 |
 | ch13/vc | a | done (8H) | const vector at 4:4 |
 | ch13/vd | a | done (8H) | in-place vector method whose result is used at 7:24 |
-| ch14/prec4 | a | DONE (long tail 7) | compound assignment operator at 14:8 |
-| ch14/proj/stage1 | a | done (8J) | argument of this type for a library call at 68:33 |
-| ch15/bugs/top_level_ref_index | a | DONE (long tail 8D) | reference expression at the top level at 5:1 |
-| ch15/deflt | a | DONE (long tail 7) | a default return value that is not a literal of the result type at 1:14 |
-| ch15/p4/d/d01 | a | done (8B) | variable type dict[str, int \| list[int]] at 3:5 |
-| ch15/p4/d/e16 | a | done (8I) | list method sort on a list of lists or strings (the VM keeps the element objects) at 4:7 |
-| ch15/p5/rich2 | a | DONE (long tail 8A) | reference into a list that the function changes, passes on or reassigns at 6:3 |
-| ch15/p7/d/c04 | a | done (8E) | variable type dict[str, tuple[int, int] \| list[int]] at 5:5 |
-| ch15/p7/d/c06 | a | DONE (long tail 7) | list method sort on a list of objects at 12:7 |
-| ch15/p7/d/c42 | a | done (8L) | `sum([int expr that can overflow ...])` sums the BigInt list on the spot; reverse() of a list of cells printed or dropped |
-| ch15/tour/t_args | a | done (8J) | spread argument at 11:5 |
+| ch15/prec4 | a | DONE (long tail 7) | compound assignment operator at 14:8 |
+| ch15/proj/stage1 | a | done (8J) | argument of this type for a library call at 68:33 |
+| ch16/bugs/top_level_ref_index | a | DONE (long tail 8D) | reference expression at the top level at 5:1 |
+| ch16/deflt | a | DONE (long tail 7) | a default return value that is not a literal of the result type at 1:14 |
+| ch16/p4/d/d01 | a | done (8B) | variable type dict[str, int \| list[int]] at 3:5 |
+| ch16/p4/d/e16 | a | done (8I) | list method sort on a list of lists or strings (the VM keeps the element objects) at 4:7 |
+| ch16/p5/rich2 | a | DONE (long tail 8A) | reference into a list that the function changes, passes on or reassigns at 6:3 |
+| ch16/p7/d/c04 | a | done (8E) | variable type dict[str, tuple[int, int] \| list[int]] at 5:5 |
+| ch16/p7/d/c06 | a | DONE (long tail 7) | list method sort on a list of objects at 12:7 |
+| ch16/p7/d/c42 | a | done (8L) | `sum([int expr that can overflow ...])` sums the BigInt list on the spot; reverse() of a list of cells printed or dropped |
+| ch16/tour/t_args | a | done (8J) | spread argument at 11:5 |
 | A/cached_functions_and_lambdas | a | done (fixes 9) | done (fixes 9): `dict[str, function[...]]` holds `ys::Fn` values (immutable, identity kept), `table[name](6)` is a call through an index, `sorted_keys` works |
 | A/dictionaries | a | done (8L) | the VM dict methods on a dict of scalar unions (merge, has_value, sorted_keys ...), on a copy read back |
 | A/files_and_os | a | done (8L) | `file | str` (a library fallback result) held as the VM value (V), printed |

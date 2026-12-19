@@ -1,0 +1,996 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>14.9 FileStream - The y-- Book</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="favicon-8114d1fc.png">
+        <link rel="stylesheet" href="css/variables-8adf115d.css">
+        <link rel="stylesheet" href="css/general-e96d0476.css">
+        <link rel="stylesheet" href="css/chrome-d279d366.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "searchindex-36efa68e.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="toc-a46c433f.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">The y-- Book</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/phdgamer0/y---lang" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h2 id="149-filestream"><a class="header" href="#149-filestream">14.9 FileStream</a></h2>
+<p><code>Os</code> can list and move files. <code>FileStream</code> reads and writes their contents. It has two functions, <code>open</code> and <code>safe_open</code>, which return a <strong>file handle</strong> (a value of type <code>file</code> with its own methods), and three classes of values the handle works with: <code>Path</code> (a file name as an object), <code>Permission</code> (permission bits) and the flag enums <code>Mode</code>, <code>Direction</code>, <code>PathOption</code> and <code>Whence</code>. It is built into <code>ymm</code>.</p>
+<pre><code class="language-ymm">import FileStream
+import open, safe_open, Path from FileStream
+</code></pre>
+<p>The old PascalCase names (<code>Open</code>, <code>SafeOpen</code>, <code>IsOpen</code>, <code>Write</code>, <code>Clear</code>, <code>Read</code>, <code>ReadLines</code>, <code>Close</code>) were removed. Using one is an <code>AttributeError</code> whose help line gives the new name, and <code>ymm fix</code> renames them.</p>
+<h3 id="1491-module-reference"><a class="header" href="#1491-module-reference">14.9.1 Module reference</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Member</th><th>Strict signature</th><th>Behaviour</th></tr>
+</thead>
+<tbody>
+<tr><td><code>open(path, *flags)</code></td><td><code>open(str | Path, *int) -&gt; file</code></td><td>opens a file; without flags it must exist and is opened for reading and writing in text mode; each flag is a separate argument</td></tr>
+<tr><td><code>safe_open(path, fail, *flags)</code></td><td><code>safe_open(str | Path) -&gt; file | None</code>, <code>safe_open(str | Path, T, *int) -&gt; file | T</code></td><td>like <code>open</code>, but a failure that comes from the disk returns <code>fail</code> (default <code>None</code>); wrong flags still raise</td></tr>
+<tr><td><code>Path(part...)</code></td><td><code>Path(*str | Path) -&gt; Path</code></td><td>joins the parts into a path; no parts is <code>.</code></td></tr>
+<tr><td><code>Permission(bits)</code></td><td><code>Permission() -&gt; Permission</code>, <code>Permission(int) -&gt; Permission</code></td><td>permission bits from <code>0</code> to <code>0o7777</code></td></tr>
+<tr><td><code>Mode</code>, <code>Direction</code>, <code>PathOption</code>, <code>Whence</code></td><td>enums of <code>int</code></td><td>flags and seek origins, below</td></tr>
+</tbody>
+</table>
+</div>
+<p>The four enums have the members of any y– enum (<code>names()</code>, <code>values()</code>, <code>items()</code>, <code>count()</code>, <code>name(v)</code>, <code>value(s)</code>), and the members are plain integers:</p>
+<pre><code class="language-ymm">import FileStream
+
+define function main(): {
+   for const e in [FileStream.Mode, FileStream.Direction, FileStream.PathOption, FileStream.Whence] do: {
+      println(e.items())
+   }
+   println(FileStream.Mode.name(256), FileStream.Direction.name(8192))
+   println(FileStream.Direction.count(), typeof(FileStream.Direction.READ))
+   try: { FileStream.Direction.name(16) } catch KeyError as e do: { println(e.message) }
+}
+</code></pre>
+<pre><code class="language-text">[("TEXT", 256), ("BINARY", 512)]
+[("READ", 1024), ("WRITE", 2048), ("READ_WRITE", 3072), ("APPEND", 4096), ("CREATE", 8192), ("TRUNCATE", 16384), ("EXCLUSIVE", 32768)]
+[("FOLLOW_SYMLINKS", 65536), ("NO_FOLLOW", 131072), ("CREATE_PARENTS", 262144)]
+[("START", 0), ("CURRENT", 1), ("END", 2)]
+TEXT CREATE
+7 integer
+Direction has no member with value 16
+</code></pre>
+<p>Flags go to <code>open</code> and <code>safe_open</code>, one argument each. <code>Mode</code> picks text or binary (the two together are a <code>ValueError</code>); <code>Direction</code> picks what the handle may do:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Flag</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>Direction.READ</code></td><td>read only; a write raises <code>PermissionError</code></td></tr>
+<tr><td><code>Direction.WRITE</code></td><td>write only; a read raises <code>PermissionError</code></td></tr>
+<tr><td><code>Direction.READ_WRITE</code></td><td>both (also the default)</td></tr>
+<tr><td><code>Direction.APPEND</code></td><td>every write goes to the end; the handle starts at the end</td></tr>
+<tr><td><code>Direction.CREATE</code></td><td>create the file when it is missing</td></tr>
+<tr><td><code>Direction.TRUNCATE</code></td><td>empty the file on opening</td></tr>
+<tr><td><code>Direction.EXCLUSIVE</code></td><td>with <code>CREATE</code>: fail with <code>IOError</code> when the file exists; alone it is a <code>ValueError</code></td></tr>
+<tr><td><code>PathOption.CREATE_PARENTS</code></td><td>with <code>CREATE</code>: also make the missing directories</td></tr>
+<tr><td><code>PathOption.FOLLOW_SYMLINKS</code>, <code>NO_FOLLOW</code></td><td>whether a symbolic link is followed</td></tr>
+<tr><td><code>Whence.START</code>, <code>CURRENT</code>, <code>END</code></td><td>the origin of <code>seek(offset, whence)</code></td></tr>
+</tbody>
+</table>
+</div>
+<p><code>safe_open</code> returns the failure value for <code>FileNotFoundError</code>, <code>PermissionError</code> and <code>IOError</code> only. A flag that is not a flag (<code>open(f, "text")</code>, a <code>TypeError</code>; <code>open(f, 12345)</code>, a <code>ValueError</code>) is an error in both functions.</p>
+<p>There is one rule that catches newcomers: <strong>without flags the file must already exist</strong>. <code>open</code> does not create files unless you pass <code>Direction.CREATE</code>. Create an empty one first with <code>Os.Make(dir, name)</code> (section 14.8) and then open it.</p>
+<p>A directory is not a file you can open, and <code>Path(part...)</code> makes a <code>Path</code> object that <code>open</code>, <code>safe_open</code> and the other path methods take wherever they take a string (14.9.6).</p>
+<h3 id="1492-opening-and-failing"><a class="header" href="#1492-opening-and-failing">14.9.2 Opening and failing</a></h3>
+<p><code>safe_open</code> is the non-throwing variant, handy for optional files:</p>
+<pre><code class="language-ymm">import FileStream
+
+define function main(): {
+   let const f = FileStream.safe_open("/tmp/definitely_missing.txt")
+   println(f)
+   println(FileStream.safe_open("/tmp/definitely_missing.txt", false))
+   try: {
+      FileStream.open("/tmp/definitely_missing.txt")
+   } catch FileNotFoundError as e do: {
+      println(e.message)
+   }
+}
+</code></pre>
+<pre><code class="language-text">None
+false
+Cannot find or open file: /tmp/definitely_missing.txt
+</code></pre>
+<p><code>safe_open</code> returned <code>None</code> for the missing file, <code>false</code> when given <code>false</code> as the fallback, and <code>open</code> raised <code>FileNotFoundError</code>. The fallback can be any value, so you can pass a sentinel your code understands. A directory is not a file you can open: <code>open("/tmp")</code> is a <code>FileNotFoundError</code> too. Both functions check their arguments like the rest of the standard library: the path must be a string (a number is a <code>TypeError</code>), and a missing path is a <code>MissingArgumentError</code>. With flags the fallback comes first and the flags after it: <code>FileStream.safe_open(path, "none", Direction.READ)</code>.</p>
+<h3 id="1493-file-handle-methods"><a class="header" href="#1493-file-handle-methods">14.9.3 File handle methods</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Method</th><th>Strict signature</th><th>Behaviour</th></tr>
+</thead>
+<tbody>
+<tr><td><code>is_open()</code></td><td><code>-&gt; bool</code></td><td>false after <code>close()</code></td></tr>
+<tr><td><code>close()</code></td><td><code>-&gt; None</code></td><td>flushes and closes; closing twice is allowed</td></tr>
+<tr><td><code>write(x)</code></td><td><code>write(any) -&gt; None</code></td><td>writes the text form of <code>x</code> at the current position; no newline is added</td></tr>
+<tr><td><code>write(x, true)</code></td><td><code>write(any, bool) -&gt; None</code></td><td>replaces the whole content with <code>x</code></td></tr>
+<tr><td><code>write_bytes(x)</code></td><td><code>write_bytes(str | list[int] | bytes) -&gt; int</code></td><td>writes bytes at the current position and returns how many</td></tr>
+<tr><td><code>read()</code></td><td><code>-&gt; str</code></td><td>the rest of the file as one string</td></tr>
+<tr><td><code>read_lines(keep)</code></td><td><code>read_lines() -&gt; list[str]</code>, <code>read_lines(bool) -&gt; list[str]</code></td><td>the remaining lines; <code>true</code> keeps the <code>\n</code></td></tr>
+<tr><td><code>read_line(keep)</code></td><td><code>read_line() -&gt; str | None</code>, <code>read_line(bool) -&gt; str | None</code></td><td>the next line, or <code>None</code> at the end</td></tr>
+<tr><td><code>read_bytes(n)</code></td><td><code>read_bytes() -&gt; bytes</code>, <code>read_bytes(int) -&gt; bytes</code></td><td>the rest, or <code>n</code> bytes, as a <code>bytes</code> value</td></tr>
+<tr><td><code>read_raw(n)</code></td><td><code>read_raw() -&gt; str</code>, <code>read_raw(int) -&gt; str</code></td><td>the rest, or <code>n</code> bytes, as a string without text translation</td></tr>
+<tr><td><code>seek(offset, whence)</code></td><td><code>seek(int) -&gt; int</code>, <code>seek(int, int) -&gt; int</code></td><td>moves the position and returns the new one; a position before the start is a <code>ValueError</code></td></tr>
+<tr><td><code>tell()</code></td><td><code>-&gt; int</code></td><td>the current position</td></tr>
+<tr><td><code>rewind()</code></td><td><code>-&gt; None</code></td><td>position 0 (same as <code>seek(0)</code>)</td></tr>
+<tr><td><code>eof()</code></td><td><code>-&gt; bool</code></td><td>true when nothing is left to read</td></tr>
+<tr><td><code>flush()</code></td><td><code>-&gt; None</code></td><td>pushes buffered writes to the disk</td></tr>
+<tr><td><code>size()</code></td><td><code>-&gt; int</code></td><td>the size in bytes (it flushes first)</td></tr>
+<tr><td><code>truncate(n)</code></td><td><code>truncate() -&gt; None</code>, <code>truncate(int) -&gt; None</code></td><td>cuts (or extends) the file to <code>n</code> bytes; without <code>n</code>, empties it</td></tr>
+<tr><td><code>clear()</code></td><td><code>-&gt; None</code></td><td>empties the file</td></tr>
+<tr><td><code>is_binary()</code></td><td><code>-&gt; bool</code></td><td>whether <code>Mode.BINARY</code> was given</td></tr>
+<tr><td><code>flags()</code></td><td><code>-&gt; int</code></td><td>the sum of the flags given to <code>open</code> (0 for none)</td></tr>
+<tr><td><code>path()</code></td><td><code>-&gt; Path</code></td><td>the file’s path (updated by <code>move_to</code>)</td></tr>
+<tr><td><code>permissions()</code></td><td><code>-&gt; Permission</code></td><td>the permission bits</td></tr>
+<tr><td><code>set_permissions(*p)</code>, <code>add_permissions(*p)</code>, <code>remove_permissions(*p)</code></td><td><code>(*int | Permission) -&gt; None</code></td><td>replace, add or remove bits</td></tr>
+<tr><td><code>owner_id()</code>, <code>group_id()</code></td><td><code>-&gt; int</code></td><td>numeric user and group id (<code>-1</code> on Windows)</td></tr>
+<tr><td><code>set_owner(uid)</code>, <code>set_owner(uid, gid)</code></td><td><code>-&gt; None</code></td><td>needs the right to change owners; <code>IOError</code> on Windows</td></tr>
+<tr><td><code>modified_time()</code></td><td><code>-&gt; float</code></td><td>seconds since 1970</td></tr>
+<tr><td><code>set_modified_time(t)</code></td><td><code>(num) -&gt; None</code></td><td>sets that time</td></tr>
+<tr><td><code>copy_to(dest)</code>, <code>copy_to(dest, overwrite)</code></td><td><code>-&gt; Path</code></td><td>copies the file (not a directory); <code>false</code> refuses to replace an existing file; a directory as <code>dest</code> gets the file name appended</td></tr>
+<tr><td><code>move_to(dest)</code></td><td><code>-&gt; Path</code></td><td>moves the file; the handle follows it</td></tr>
+<tr><td><code>remove()</code></td><td><code>-&gt; None</code></td><td>closes the handle and deletes the file</td></tr>
+</tbody>
+</table>
+</div>
+<p>A <code>for</code> loop over a handle visits the remaining lines without their newlines. Every method except <code>is_open</code> and <code>close</code> raises <code>FileClosedError</code> (code -3300400) on a closed handle.</p>
+<p>The next program uses the basic methods on a file it creates, reads the content back in several ways, replaces it and empties it:</p>
+<pre><code class="language-ymm">import FileStream
+import Os
+
+define function main(): {
+   Os.MkDir("/tmp/ymm_ch13")
+   Os.Make("/tmp/ymm_ch13", "notes.txt")
+   let f = FileStream.open("/tmp/ymm_ch13/notes.txt")
+   println(f.is_open(), typeof(f))
+   f.write("first\n")
+   f.write("second\n")
+   f.write(42)
+   f.rewind()
+   println(f.read())
+   f.rewind()
+   println(f.read_lines())
+   f.rewind()
+   println(f.read_lines(true))
+   f.write("fresh", true)
+   f.rewind()
+   println(f.read())
+   f.clear()
+   f.rewind()
+   println(length(f.read()))
+   f.close()
+   println(f.is_open())
+   println(Os.FileSize("/tmp/ymm_ch13/notes.txt"))
+   Os.RmDir("/tmp/ymm_ch13", true)
+}
+</code></pre>
+<pre><code class="language-text">true file
+first
+second
+42
+["first", "second", "42"]
+["first
+", "second
+", "42"]
+fresh
+0
+false
+0
+</code></pre>
+<p>Walk through the output.</p>
+<ol>
+<li><code>write</code> puts the text at the current position of the handle. A new handle starts at the beginning, and the position moves past each write, so the three writes follow each other. <code>write</code> never adds a newline, which is why the program writes <code>"first\n"</code> itself. <code>write(42)</code> writes the characters <code>42</code>, because any value is converted to text.</li>
+<li><code>read()</code> returns everything from the current position to the end of the file and leaves the position at the end. After the writes the position is at the end, so the program calls <code>rewind()</code> (back to position 0) before each read; without it <code>read()</code> would return an empty string. The file ends with <code>42</code> and no newline.</li>
+<li><code>read_lines()</code> reads the same way and splits into a list of three strings. With <code>true</code>, each line keeps its <code>\n</code>, which the printed list shows as a line break inside the element. The last line, <code>"42"</code>, has none because the file has none after it.</li>
+<li><code>write("fresh", true)</code> replaced the <strong>whole content</strong>: the file held three lines and now holds only <code>fresh</code>. The second argument means “replace what is there”. Without it, <code>write</code> continues at the current position.</li>
+<li><code>clear()</code> leaves a file of zero bytes, and <code>FileSize</code> confirms it after <code>close()</code>.</li>
+<li>After <code>close()</code>, <code>is_open()</code> is <code>false</code>.</li>
+</ol>
+<p>Replacing and appending can be mixed on one handle, in any order. This short program shows the difference between <code>write(x)</code> and <code>write(x, true)</code> step by step:</p>
+<pre><code class="language-ymm">import FileStream
+import Os
+
+define function main(): {
+   Os.MkDir("/tmp/ymm_ch13f")
+   Os.Make("/tmp/ymm_ch13f", "t.txt")
+   let f = FileStream.open("/tmp/ymm_ch13f/t.txt")
+   f.write("abcdef")
+   f.write("zz", true)
+   f.rewind()
+   let const s = f.read()
+   println(s, length(s))
+   f.write("tail")
+   f.rewind()
+   println(f.read())
+   f.write(["a", 1])
+   f.write(None)
+   f.rewind()
+   println(f.read())
+   f.close()
+   Os.RmDir("/tmp/ymm_ch13f", true)
+}
+</code></pre>
+<pre><code class="language-text">zz 2
+zztail
+zztail["a", 1]None
+</code></pre>
+<p>The file held <code>abcdef</code>; <code>write("zz", true)</code> left exactly <code>zz</code>, two bytes, not <code>zzcdef</code>. The next plain <code>write</code> appended <code>tail</code>. Any value can be written: a list is written as its printed text (<code>["a", 1]</code>) and <code>None</code> as the text <code>None</code>.</p>
+<h3 id="1494-the-position-closed-handles-and-arguments"><a class="header" href="#1494-the-position-closed-handles-and-arguments">14.9.4 The position, closed handles and arguments</a></h3>
+<p>Using a closed handle raises a <code>FileClosedError</code> that you can catch. It applies to every method except <code>is_open</code> and <code>close</code>. A second <code>close()</code> is allowed and does nothing:</p>
+<pre><code class="language-ymm">import FileStream
+import Os
+
+define function main(): {
+   Os.MkDir("/tmp/ymm_ch13b")
+   Os.Make("/tmp/ymm_ch13b", "a.txt")
+   let f = FileStream.open("/tmp/ymm_ch13b/a.txt")
+   f.write("x")
+   f.close()
+   println(f.is_open())
+   try: { f.write("y") } catch FileClosedError as e do: { println(e.message, e.code) }
+   try: { println(f.read()) } catch Error as e do: { println(e.message) }
+   f.close()
+   println("closed twice, no error")
+   Os.RmDir("/tmp/ymm_ch13b", true)
+}
+</code></pre>
+<pre><code class="language-text">false
+Cannot perform operation on closed file -3300400
+Cannot perform operation on closed file
+closed twice, no error
+</code></pre>
+<p>The method calls check their arguments too: the replace flag of <code>write</code> and the flag of <code>read_lines</code> must be bools, and a string there is an error. <code>write()</code> with nothing to write, <code>read(1)</code> and <code>read_lines(1, 2)</code> raise an <code>ArgumentError</code>, and an unknown method name raises an <code>AttributeError</code>.</p>
+<p>Two more behaviours worth knowing. Opening a file does not lock it. And a new handle starts at position 0, so <code>write</code> on an existing file overwrites from the start; <code>read()</code> and <code>read_lines()</code> read from the current position to the end and leave the position at the end of the file, so a <code>write</code> after them adds to the end, and a second <code>read()</code> returns an empty string until you call <code>rewind()</code>. To add to a file without reading it first, open it with <code>Direction.APPEND</code> (section 14.9.1):</p>
+<pre><code class="language-ymm">import FileStream
+import Os
+
+define function main(): {
+   Os.MkDir("/tmp/ymm_ch13e")
+   Os.Make("/tmp/ymm_ch13e", "t.txt")
+   let f = FileStream.open("/tmp/ymm_ch13e/t.txt")
+   f.write("one\ntwo\n")
+   f.close()
+   let g = FileStream.open("/tmp/ymm_ch13e/t.txt")
+   g.write("ONE")
+   g.rewind()
+   println(g.read_lines())
+   g.write("three\n")
+   g.rewind()
+   println(g.read_lines())
+   g.close()
+   let h = FileStream.open("/tmp/ymm_ch13e/t.txt", FileStream.Direction.APPEND)
+   h.write("four\n")
+   h.rewind()
+   println(h.read_lines())
+   h.close()
+   println(Os.ListNames("/tmp/ymm_ch13e/t.txt"))
+   Os.RmDir("/tmp/ymm_ch13e", true)
+}
+</code></pre>
+<pre><code class="language-text">["ONE", "two"]
+["ONE", "two", "three"]
+["ONE", "two", "three", "four"]
+["ONE", "two", "three", "four"]
+</code></pre>
+<p><code>g.write("ONE")</code> replaced the first three characters of the file, because the position was 0. <code>rewind()</code> and <code>read_lines()</code> read the whole file and moved the position to the end, so <code>write("three\n")</code> added a line. <code>h</code>, opened with <code>Direction.APPEND</code>, wrote <code>four</code> at the end without a read. The last line shows that <code>Os.ListNames</code> on a file gives the same lines as <code>read_lines</code>.</p>
+<p><code>close()</code> is optional: a handle flushes and closes by itself when the last variable that holds it goes away (the end of the function that opened it, or the variable set to <code>None</code>). Call it when the file must be closed at a known point. Closing twice does nothing. A file handle is not a context manager (no <code>with</code>); wrap the work in <code>try</code>/<code>finally</code> when failure is possible (Chapter 11).</p>
+<p><code>write(x)</code> and <code>write_bytes(x)</code> write at the current position and overwrite what is there, as file writes do in other languages. Every read (<code>read</code>, <code>read_lines</code>, <code>read_line</code>, <code>read_bytes</code>, <code>read_raw</code> and <code>for line in f</code>) starts at the current position too, so after a write call <code>rewind()</code> (or <code>seek(0)</code>) to read the file from the top; a handle that is only read from after <code>open</code> needs nothing. A handle opened with <code>Direction.APPEND</code> starts at the end and always writes at the end, wherever <code>seek</code> has moved the read position.</p>
+<p>One position serves reading and writing. A new handle is at 0, each read or write moves it, and <code>Direction.APPEND</code> makes every write go to the end anyway. After writing, call <code>rewind()</code> to read from the top:</p>
+<pre><code class="language-ymm">import FileStream
+import Os
+
+define function main(): {
+   let const dir = "/tmp/ymm_ch16_pos"
+   Os.MkDir(dir)
+   let const D = FileStream.Direction
+   let f = FileStream.open(dir + "/p.txt", D.CREATE, D.TRUNCATE)
+   println(f.size(), f.tell(), f.eof())
+   f.write("alpha\nbeta\ngamma\n")
+   f.flush()
+   println(f.size(), f.tell())
+   f.rewind()
+   println(f.read_line(), f.tell())
+   println(f.read_line(true) === "beta\n", f.eof())
+   println(f.read_line(), f.eof(), f.read_line())
+   println(f.seek(-6, FileStream.Whence.END), f.read())
+   println(f.seek(2), f.seek(3, FileStream.Whence.CURRENT), f.tell())
+   f.truncate(5)
+   println(f.size())
+   f.rewind()
+   println(f.read_raw(3), f.read_raw())
+   f.truncate()
+   println(f.size())
+   f.close()
+   Os.RmDir(dir, true)
+}
+</code></pre>
+<pre><code class="language-text">0 0 true
+17 17
+alpha 6
+true false
+gamma true None
+11 gamma
+
+2 5 5
+5
+alp ha
+0
+</code></pre>
+<p><code>size()</code> reports 17 only after <code>flush()</code>; the 0 on the first line is the size right after <code>TRUNCATE</code>. <code>seek(-6, Whence.END)</code> went six bytes before the end (the word <code>gamma</code> and its newline), and <code>read_line</code> returned <code>None</code> at the end of the file.</p>
+<p>Reading has more forms than <code>read</code> and <code>read_lines</code>. <code>read_bytes</code> gives a <code>bytes</code> value (section 14.9.8), <code>read_raw</code> a string, and <code>write_bytes</code> takes a string, a list of ints or a <code>bytes</code>:</p>
+<pre><code class="language-ymm">import FileStream
+import Os
+
+define function main(): {
+   let const D = FileStream.Direction
+   let const dir = "/tmp/ymm_ch16_forms"
+   Os.MkDir(dir)
+   let f = FileStream.open(dir + "/f.txt", D.CREATE, D.TRUNCATE)
+   f.write("red\ngreen\nblue\n")
+   f.rewind()
+   for const line in f do: { println(length(line), line) }
+   f.rewind()
+   println(f.read_bytes(3), f.read_raw(2), f.read_line())
+   println(f.write_bytes("!!"), f.write_bytes([65, 66]), f.write_bytes(bytes([67])))
+   f.rewind()
+   println(f.read())
+   f.truncate(50)
+   println(f.size())
+   f.close()
+   Os.RmDir(dir, true)
+}
+</code></pre>
+<pre><code class="language-text">3 red
+5 green
+4 blue
+bytes([114, 101, 100]) 
+g reen
+2 2 1
+red
+green
+!!ABC
+50
+</code></pre>
+<p>The loop printed the line lengths without the newline (3, 5, 4). The <code>read_raw(2)</code> result starts with the newline that ended <code>red</code>, which is why <code>g</code> appears on a line of its own. The <code>write_bytes</code> calls overwrote the last bytes of the file at the current position, and <code>truncate(50)</code> extended the file to 50 bytes.</p>
+<h3 id="1495-metadata-permissions-time-owner-copy-and-move"><a class="header" href="#1495-metadata-permissions-time-owner-copy-and-move">14.9.5 Metadata: permissions, time, owner, copy and move</a></h3>
+<pre><code class="language-ymm">import FileStream
+import Os
+
+define function main(): {
+   let const D = FileStream.Direction
+   let const dir = "/tmp/ymm_ch16_meta"
+   Os.MkDir(dir)
+   let f = FileStream.open(dir + "/m.bin", D.CREATE, D.TRUNCATE, FileStream.Mode.BINARY)
+   println(f.path(), f.is_binary(), f.flags(), f.flags() === 8192 + 16384 + 512)
+   f.write_bytes([1, 2, 3])
+   f.flush()
+   f.set_modified_time(1000000000)
+   println(f.modified_time(), typeof(f.modified_time()))
+   f.set_permissions(0o640)
+   f.add_permissions(FileStream.Permission.OTHERS_READ)
+   f.remove_permissions(0o040)
+   println(f.permissions(), f.owner_id() &gt;= 0, f.group_id() &gt;= 0)
+   let const moved = f.move_to(dir + "/n.bin")
+   println(f.path(), moved, f.is_open())
+   let const copy = f.copy_to(dir + "/c.bin")
+   println(copy.size(), Os.ListNames(dir).sort())
+   f.remove()
+   println(f.is_open(), Os.ListNames(dir).sort())
+   Os.RmDir(dir, true)
+}
+</code></pre>
+<pre><code class="language-text">/tmp/ymm_ch16_meta/m.bin true 25088 true
+1000000000.0 float
+rw----r-- true true
+/tmp/ymm_ch16_meta/n.bin /tmp/ymm_ch16_meta/n.bin true
+3 ["c.bin", "n.bin"]
+false ["c.bin"]
+</code></pre>
+<p>Call <code>flush()</code> before <code>set_modified_time</code>: a buffered write that reaches the disk later moves the time again. After <code>move_to</code>, <code>f.path()</code> is the new path, and the handle still works. <code>f.remove()</code> closes the handle and deletes the file, so <code>is_open()</code> is false.</p>
+<h3 id="1496-path"><a class="header" href="#1496-path">14.9.6 Path</a></h3>
+<p><code>FileStream.Path(part...)</code> builds a path object; <code>/</code> joins one more part. A <code>Path</code> prints as its text, compares with <code>===</code> by text, and goes anywhere a path string goes (<code>open</code>, <code>safe_open</code>, <code>Os</code> takes strings only). Paths use <code>/</code> on every system.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Method</th><th>Strict signature</th><th>Behaviour</th></tr>
+</thead>
+<tbody>
+<tr><td><code>text()</code></td><td><code>-&gt; str</code></td><td>the path as a string</td></tr>
+<tr><td><code>parent()</code></td><td><code>-&gt; Path</code></td><td>the directory part (<code>.</code> for a bare name)</td></tr>
+<tr><td><code>name()</code>, <code>stem()</code>, <code>extension()</code></td><td><code>-&gt; str</code></td><td><code>report.final.txt</code>, <code>report.final</code>, <code>.txt</code></td></tr>
+<tr><td><code>parts()</code></td><td><code>-&gt; list[str]</code></td><td>the components, with <code>/</code> first for an absolute path</td></tr>
+<tr><td><code>is_absolute()</code></td><td><code>-&gt; bool</code></td><td></td></tr>
+<tr><td><code>join(*parts)</code></td><td><code>-&gt; Path</code></td><td>same as <code>/</code> with several parts</td></tr>
+<tr><td><code>with_name(n)</code>, <code>with_extension(e)</code></td><td><code>-&gt; Path</code></td><td>replace the last component or the extension (<code>""</code> removes it)</td></tr>
+<tr><td><code>absolute()</code></td><td><code>-&gt; Path</code></td><td>in front of the working directory; the path need not exist</td></tr>
+<tr><td><code>normalize()</code></td><td><code>-&gt; Path</code></td><td>removes <code>.</code> and <code>x/..</code> by text only</td></tr>
+<tr><td><code>canonical()</code></td><td><code>-&gt; Path</code></td><td>follows symbolic links; <code>FileNotFoundError</code> when the path does not exist</td></tr>
+<tr><td><code>relative(base)</code></td><td><code>-&gt; Path</code></td><td>this path as seen from <code>base</code> (text only)</td></tr>
+<tr><td><code>exists()</code>, <code>is_file()</code>, <code>is_dir()</code>, <code>is_symlink()</code></td><td><code>-&gt; bool</code></td><td>never raise</td></tr>
+<tr><td><code>list()</code></td><td><code>-&gt; list[Path]</code></td><td>the entries of a directory, sorted by name</td></tr>
+<tr><td><code>make_dir()</code></td><td><code>-&gt; None</code></td><td>creates the directory and its parents</td></tr>
+<tr><td><code>open(*flags)</code>, <code>safe_open()</code>, <code>safe_open(fail, *flags)</code></td><td><code>-&gt; file</code>, <code>file | None</code>, <code>file | T</code></td><td>as the module functions</td></tr>
+<tr><td><code>size()</code></td><td><code>-&gt; int</code></td><td>bytes; a directory is an <code>IOError</code></td></tr>
+<tr><td><code>permissions()</code>, <code>set_permissions</code>, <code>add_permissions</code>, <code>remove_permissions</code>, <code>owner_id</code>, <code>group_id</code>, <code>set_owner</code>, <code>modified_time</code>, <code>set_modified_time</code></td><td>as for a handle</td><td></td></tr>
+<tr><td><code>copy_to(dest)</code>, <code>copy_to(dest, overwrite)</code>, <code>move_to(dest)</code></td><td><code>-&gt; Path</code></td><td>as for a handle</td></tr>
+<tr><td><code>remove()</code></td><td><code>-&gt; None</code></td><td>deletes a file or an empty directory</td></tr>
+</tbody>
+</table>
+</div>
+<pre><code class="language-ymm">import FileStream
+
+define function main(): {
+   let const p = FileStream.Path("/home/ann") / "docs" / "report.final.txt"
+   println(p, p.text(), typeof(p))
+   println(p.parent(), p.name(), p.stem(), p.extension())
+   println(p.parts(), p.is_absolute(), FileStream.Path("a/b").is_absolute())
+   println(p.with_name("notes.md"), p.with_extension("pdf"), p.with_extension(""))
+   println(p.relative("/home/ann"), p.join("x", "y"))
+   println(FileStream.Path("a/./b/../c").normalize(), FileStream.Path("a", "b") === FileStream.Path("a/b"))
+   println(FileStream.Path(), FileStream.Path("/"), FileStream.Path("/").parent())
+   println(p.exists(), p.is_file(), p.is_dir(), p.is_symlink())
+}
+</code></pre>
+<pre><code class="language-text">/home/ann/docs/report.final.txt /home/ann/docs/report.final.txt instance
+/home/ann/docs report.final.txt report.final .txt
+["/", "home", "ann", "docs", "report.final.txt"] true false
+/home/ann/docs/notes.md /home/ann/docs/report.final.pdf /home/ann/docs/report.final
+docs/report.final.txt /home/ann/docs/report.final.txt/x/y
+a/c true
+. / /
+false false false false
+</code></pre>
+<p><code>with_extension("")</code> took the <code>.txt</code> off, and <code>normalize</code> removed <code>./</code> and <code>b/..</code> without looking at the disk. <code>relative("/home/ann")</code> gives the path below <code>/home/ann</code>. Methods that work on the disk:</p>
+<pre><code class="language-ymm">import FileStream
+
+define function main(): {
+   let const D = FileStream.Direction
+   let const root = FileStream.Path("/tmp") / "ymm_ch16_path"
+   root.make_dir()
+   println(root.exists(), root.is_dir())
+   let f = (root / "a.txt").open(D.CREATE)
+   f.write("hello")
+   f.close()
+   (root / "b.txt").open(D.CREATE).close()
+   let names = []
+   for const q in root.list() do: { names.append(q.name()) }
+   println(names.sort())
+   let const c = (root / "a.txt").copy_to(root / "copy.txt")
+   println(c, c.size())
+   try: { (root / "a.txt").copy_to(root / "copy.txt", false) } catch IOError as e do: { println(e.message) }
+   println((root / "a.txt").copy_to(root / "copy.txt").size())
+   let const m = (root / "copy.txt").move_to(root / "moved.txt")
+   println(m.name(), (root / "copy.txt").exists(), m.exists())
+   m.remove()
+   println(m.exists(), (root / "nothing").safe_open("nope"))
+   println(root.canonical() === root, root.absolute())
+   (root / "a.txt").remove()
+   (root / "b.txt").remove()
+   root.remove()
+   println(root.exists())
+}
+</code></pre>
+<pre><code class="language-text">true true
+["a.txt", "b.txt"]
+/tmp/ymm_ch16_path/copy.txt 5
+cannot copy to '/tmp/ymm_ch16_path/copy.txt': it already exists
+5
+moved.txt false true
+false nope
+true /tmp/ymm_ch16_path
+false
+</code></pre>
+<p><code>copy_to</code> replaces an existing file by default; <code>copy_to(dest, false)</code> raises an <code>IOError</code> that says <code>it already exists</code>. <code>Path.remove</code> deletes a file or an empty directory, so the program removes the files first (use <code>Os.RmDir(path, true)</code> for a tree).</p>
+<h3 id="1497-permission"><a class="header" href="#1497-permission">14.9.7 Permission</a></h3>
+<p>A <code>Permission</code> is an immutable value that holds the permission bits. It prints in the <code>ls</code> form, and it compares with <code>===</code> against another <code>Permission</code> or an integer. The constants are members of <code>FileStream.Permission</code>: <code>NONE</code>, <code>OWNER_READ</code>, <code>OWNER_WRITE</code>, <code>OWNER_EXEC</code>, <code>OWNER_ALL</code>, <code>GROUP_READ</code>, <code>GROUP_WRITE</code>, <code>GROUP_EXEC</code>, <code>GROUP_ALL</code>, <code>OTHERS_READ</code>, <code>OTHERS_WRITE</code>, <code>OTHERS_EXEC</code>, <code>OTHERS_ALL</code>, <code>ALL</code>, and the three special bits <code>SETUID</code>, <code>SETGID</code> and <code>STICKY</code>.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Method</th><th>Strict signature</th><th>Behaviour</th></tr>
+</thead>
+<tbody>
+<tr><td><code>owner_can_read()</code>, <code>owner_can_write()</code>, <code>owner_can_exec()</code></td><td><code>-&gt; bool</code></td><td>likewise <code>group_can_...</code> and <code>others_can_...</code></td></tr>
+<tr><td><code>has(*p)</code></td><td><code>-&gt; bool</code></td><td>every bit of every argument is set</td></tr>
+<tr><td><code>add(*p)</code>, <code>remove(*p)</code></td><td><code>-&gt; Permission</code></td><td>a new value; the receiver does not change</td></tr>
+<tr><td><code>to_int()</code></td><td><code>-&gt; int</code></td><td><code>0o644</code> is 420</td></tr>
+<tr><td><code>to_octal()</code></td><td><code>-&gt; str</code></td><td><code>0o644</code>, or four digits with a special bit</td></tr>
+<tr><td><code>to_string()</code></td><td><code>-&gt; str</code></td><td><code>rw-r--r--</code></td></tr>
+</tbody>
+</table>
+</div>
+<pre><code class="language-ymm">import FileStream
+
+define function main(): {
+   let const P = FileStream.Permission
+   for const p in [P.NONE, P.OWNER_READ, P.OWNER_ALL, P.GROUP_WRITE, P.OTHERS_EXEC, P.ALL, P.SETUID, P.SETGID, P.STICKY] do: {
+      println(p, p.to_octal(), p.to_int())
+   }
+   let const m = P(0o754)
+   println(m, m.owner_can_exec(), m.group_can_write(), m.others_can_read())
+   println(m.has(P.OWNER_ALL), m.has(P.OWNER_READ, P.GROUP_READ), m.has(P.OTHERS_WRITE))
+   println(m.add(P.OTHERS_WRITE), m.remove(P.OWNER_EXEC, P.GROUP_EXEC), m)
+   println(m === 0o754, m === P(492), m === P.ALL, m.to_string())
+   println(P(0o1777), P(0o2755), P(0o4644))
+   try: { P(0o10000) } catch ValueError as e do: { println(e.message) }
+   try: { P("rw") } catch TypeError as e do: { println(e.message) }
+}
+</code></pre>
+<pre><code class="language-text">--------- 0o000 0
+r-------- 0o400 256
+rwx------ 0o700 448
+----w---- 0o020 16
+--------x 0o001 1
+rwxrwxrwx 0o777 511
+--S------ 0o4000 2048
+-----S--- 0o2000 1024
+--------T 0o1000 512
+rwxr-xr-- true false true
+true true false
+rwxr-xrw- rw-r--r-- rwxr-xr--
+true true false rwxr-xr--
+rwxrwxrwt rwxr-sr-x rwSr--r--
+Permission() needs permission bits between 0 and 0o7777, got 4096
+Permission() needs a Permission or an octal int, got string()
+</code></pre>
+<p>There is no <code>|</code> operator on permissions: combine constants as several arguments (<code>has</code>, <code>add</code>, <code>set_permissions</code>). <code>Permission(bits)</code> takes an int from <code>0</code> to <code>0o7777</code>; any other number is a <code>ValueError</code>, and a value that is neither an int nor a <code>Permission</code> is a <code>TypeError</code>. Special bits print as <code>s</code>/<code>S</code> (set-user-id and set-group-id) and <code>t</code>/<code>T</code> (sticky); the lower-case letter means the execute bit is also set.</p>
+<p><code>f.permissions()</code> and <code>path.permissions()</code> return a <code>Permission</code> object, not a number. <code>set_permissions</code>, <code>add_permissions</code> and <code>remove_permissions</code> accept a <code>Permission</code>, an octal number or several constants. <code>owner_id()</code> and <code>group_id()</code> on a handle or a <code>Path</code> return the numeric user and group id as plain ints (<code>-1</code> on Windows), and <code>set_owner(uid)</code> or <code>set_owner(uid, gid)</code> changes them; only the superuser may give a file to another user, and <code>set_owner</code> raises an <code>IOError</code> on Windows.</p>
+<p>The next program uses flags, <code>seek</code> and permissions together. Its output depends on the <code>umask</code> of the shell (the third and fourth lines of permissions), so a different machine may print <code>rw-r--r--</code> as something else. The first two writes followed each other because the position moved on after each one; after <code>seek(0)</code> the next write replaced the <code>h</code> and after <code>seek(6)</code> the <code>w</code>:</p>
+<pre><code class="language-ymm">import FileStream
+import Os
+
+define function main(): {
+   let const D = FileStream.Direction
+   let const dir = "/tmp/ymm_ch13g"
+   Os.MkDir(dir)
+   let const path = FileStream.Path(dir) / "log.txt"
+   let f = FileStream.open(path, D.CREATE, D.TRUNCATE)
+   f.write("hello world")
+   f.write("!")
+   f.rewind()
+   println(f.read())
+   f.seek(0)
+   f.write("J")
+   f.seek(6)
+   f.write("W")
+   f.rewind()
+   println(f.read())
+   f.close()
+   println(FileStream.safe_open(dir + "/missing.txt", "no file", D.READ))
+   println(FileStream.safe_open(dir + "/log.txt", "no file", D.READ).is_open())
+   let const p = path.permissions()
+   println(p, p.to_octal(), p.to_int())
+   path.set_permissions(0o600)
+   println(path.permissions(), path.permissions() === 0o600)
+   path.add_permissions(FileStream.Permission.GROUP_READ)
+   println(path.permissions(), path.permissions().group_can_read())
+   let const special = FileStream.Permission(0o4755)
+   println(special, special.to_octal(), FileStream.Permission.STICKY, FileStream.Permission.SETGID.add(FileStream.Permission.OWNER_ALL, FileStream.Permission.GROUP_READ))
+   path.set_permissions(0o2640)
+   println(path.permissions(), path.permissions().has(FileStream.Permission.SETGID))
+   println(path.owner_id() &gt;= 0, path.group_id() &gt;= 0)
+   try: { FileStream.Permission(0o10000) } catch ValueError as e do: { println(e.message) }
+   Os.RmDir(dir, true)
+}
+</code></pre>
+<pre><code class="language-text">hello world!
+Jello World!
+no file
+true
+rw-r--r-- 0o644 420
+rw------- true
+rw-r----- true
+rwsr-xr-x 0o4755 --------T rwxr-S---
+rw-r-S--- true
+true true
+Permission() needs permission bits between 0 and 0o7777, got 4096
+</code></pre>
+<h3 id="1498-binary-data-bytes"><a class="header" href="#1498-binary-data-bytes">14.9.8 Binary data: <code>bytes</code></a></h3>
+<p><code>read_bytes</code> returns a <code>bytes</code> value: a mutable array that holds one byte per element, like Python’s <code>bytearray</code>. A <code>list</code> of small numbers costs 32 bytes for every element, because every y– value is 32 bytes wide; a <code>bytes</code> costs one, so ten million bytes take about ten megabytes. <code>write_bytes</code> takes a <code>bytes</code>, a list of ints from 0 to 255, or a string.</p>
+<p><code>bytes()</code> makes an empty one, <code>bytes(n)</code> makes <code>n</code> zero bytes, <code>bytes(list)</code> converts each element (an int from 0 to 255, or a fixed-width integer that fits) and <code>bytes(text)</code> gives the UTF-8 bytes of a string. There is no literal form. An element reads as a <code>uint8</code> (an unsigned 8-bit number, also spelled <code>byte</code>; <code>typeof</code> says <code>"uint8"</code>), a store takes an int that fits and raises <code>OverflowError</code> or <code>TypeError</code> otherwise, and the usual list operations work: <code>b[i]</code>, slices (also as the target of an assignment), <code>length</code>, <code>for</code>, <code>is in</code>, <code>+</code>, <code>*</code>, <code>===</code>, <code>&lt;</code>, <code>list(b)</code>, and the methods <code>append</code>, <code>extend</code>, <code>insert</code>, <code>remove</code>, <code>pop</code>, <code>clear</code>, <code>find</code>, <code>index</code>, <code>count</code>, <code>reverse</code> and <code>sort</code>. <code>hex()</code> gives the text <code>"0102ff"</code>, and <code>to_str()</code> decodes UTF-8 (a <code>ValueError</code> names the first bad byte). A binding copies a <code>bytes</code> and <code>$</code> and <code>@</code> behave as they do for lists. It prints as <code>bytes([1, 2, 255])</code> and <code>typeof</code> gives <code>"bytes"</code>.</p>
+<pre><code class="language-ymm">import FileStream
+import Os
+
+define function main(): {
+   let const path = "ymm_ch13_bytes.bin"
+   let const D = FileStream.Direction
+   let f = FileStream.open(path, D.CREATE, D.TRUNCATE, D.READ_WRITE, FileStream.Mode.BINARY)
+   let data = bytes([0, 1, 2, 250, 251, 255])
+   println(f.write_bytes(data), f.write_bytes("hi"))
+   f.rewind()
+   let back = f.read_bytes()
+   println(back, typeof(back), length(back))
+   println(back[3], typeof(back[3]), back[-2:], back.hex(), back[6:].to_str())
+   back[0] = 9
+   back.append(7)
+   println(back, back === data, list(back[:3]))
+   try: { back[0] = 256 } catch OverflowError as e do: { println(e.message) }
+   try: { back.append("x") } catch TypeError as e do: { println(e.message) }
+   f.close()
+   Os.Remove(path)
+}
+</code></pre>
+<pre><code class="language-text">6 2
+bytes([0, 1, 2, 250, 251, 255, 104, 105]) bytes 8
+250 uint8 bytes([104, 105]) 000102fafbff6869 hi
+bytes([9, 1, 2, 250, 251, 255, 104, 105, 7]) false [9, 1, 2]
+uint8(256) does not fit uint8 (0 to 255)
+a bytes element must be an int from 0 to 255, got string()
+</code></pre>
+<p><code>f.write_bytes(data)</code> wrote six bytes and <code>write_bytes("hi")</code> two more. <code>read_bytes()</code> without an argument reads the rest of the file, and <code>back[6:].to_str()</code> turned the last two bytes back into text. In a strict file (Chapter 4, section 4.5) <code>bytes</code> is a type (<code>let data: bytes = ...</code>), its elements are <code>uint8</code>, and a native build (<code>ymm -t</code>) holds the value without changing it, and refuses, with the reason, a program that stores into a <code>bytes</code>, loops over one with <code>for</code> or calls a method that changes one.</p>
+<p>A <code>bytes</code> constant can be written in the source as <code>b"..."</code> (or <code>b'...'</code>). The text holds ASCII characters and escapes: <code>\xNN</code> for any byte from 0 to 255, and the usual <code>\n \t \r \a \b \f \v \0 \\ \" \'</code>. A raw non-ASCII character, an unknown escape or a missing closing quote is a compile error. <code>b""</code> is an empty <code>bytes</code>. The literal is a constant of the compiled <code>.ymc</code> and <code>.yb</code> files, and every evaluation gives a fresh object, so changing the result does not change the literal. The letter <code>b</code> stays an ordinary name when no quote follows it directly. The macro <code>&lt;&lt;engrave&gt;&gt; "file" as "name"</code> (section 3.15.6) declares a <code>let const</code> <code>bytes</code> holding a whole file in the same way.</p>
+<pre><code class="language-ymm">define function main(): {
+   let const magic = b"\x89PNG\r\n"
+   println(magic, length(magic), magic[0])
+   println(b"", b"say \"hi\"\x00")
+   let const b = 5
+   println(b + 1)
+}
+</code></pre>
+<pre><code class="language-text">bytes([137, 80, 78, 71, 13, 10]) 6 137
+bytes([]) bytes([115, 97, 121, 32, 34, 104, 105, 34, 0])
+6
+</code></pre>
+<h3 id="1499-errors"><a class="header" href="#1499-errors">14.9.9 Errors</a></h3>
+<pre><code class="language-ymm">import FileStream
+
+define function main(): {
+   let const D = FileStream.Direction
+   let const dir = "/tmp/ymm_ch16_ferr"
+   FileStream.Path(dir).make_dir()
+   let const file = dir + "/e.txt"
+   try: { FileStream.open(file) } catch FileNotFoundError as e do: { println("1", e.message) }
+   try: { FileStream.open(dir) } catch FileNotFoundError as e do: { println("2", e.message) }
+   try: { FileStream.open(file, FileStream.Mode.TEXT, FileStream.Mode.BINARY) } catch ValueError as e do: { println("3", e.message) }
+   try: { FileStream.open(file, D.EXCLUSIVE) } catch ValueError as e do: { println("4", e.message) }
+   try: { FileStream.open(file, "text") } catch TypeError as e do: { println("5", e.message) }
+   let f = FileStream.open(file, D.CREATE, D.EXCLUSIVE)
+   f.close()
+   try: { FileStream.open(file, D.CREATE, D.EXCLUSIVE) } catch IOError as e do: { println("6", e.message) }
+   try: { FileStream.open(file, D.READ).write("x") } catch PermissionError as e do: { println("7", e.message) }
+   try: { FileStream.open(file, D.WRITE).read() } catch PermissionError as e do: { println("8", e.message) }
+   try: { f.seek(0) } catch FileClosedError as e do: { println("9", e.message, e.code) }
+   let g = FileStream.open(file)
+   try: { g.seek(-1) } catch ValueError as e do: { println("10", e.message) }
+   try: { g.seek(0, 9) } catch ValueError as e do: { println("11", e.message) }
+   try: { g.read(1) } catch ArgumentError as e do: { println("12", e.message) }
+   try: { g.fly() } catch AttributeError as e do: { println("13", e.message) }
+   try: { FileStream.Path(5) } catch TypeError as e do: { println("14", e.message) }
+   try: { FileStream.Path(dir).list()[0].list() } catch IOError as e do: { println("15", e.message) }
+   try: { FileStream.Path(dir + "/none").size() } catch FileNotFoundError as e do: { println("16", e.message) }
+   try: { FileStream.Path(dir + "/none").canonical() } catch FileNotFoundError as e do: { println("17", e.message) }
+   try: { FileStream.Open(file) } catch AttributeError as e do: { println("18", e.message) }
+   g.close()
+   FileStream.Path(file).remove()
+   FileStream.Path(dir).remove()
+}
+</code></pre>
+<pre><code class="language-text">1 Cannot find or open file: /tmp/ymm_ch16_ferr/e.txt
+2 Cannot find or open file: /tmp/ymm_ch16_ferr
+3 FileStream.open(): Mode.TEXT and Mode.BINARY together
+4 FileStream.open(): Direction.EXCLUSIVE only means something together with Direction.CREATE
+5 FileStream.open() flags must come from FileStream.Mode, Direction or PathOption, got string()
+6 cannot create '/tmp/ymm_ch16_ferr/e.txt': it already exists (Direction.EXCLUSIVE)
+7 file was not opened for writing: /tmp/ymm_ch16_ferr/e.txt
+8 file was not opened for reading: /tmp/ymm_ch16_ferr/e.txt
+9 Cannot perform operation on closed file -3300400
+10 file.seek() cannot go before the start of the file (position -1)
+11 file.seek() whence must be FileStream.Whence.START, CURRENT or END
+12 read() takes no arguments
+13 file() has no method 'fly'
+14 Path() needs a string or a Path for 'part', got int()
+15 '/tmp/ymm_ch16_ferr/e.txt' is not a directory
+16 Cannot find file: /tmp/ymm_ch16_ferr/none
+17 Cannot find file: /tmp/ymm_ch16_ferr/none
+18 'FileStream' object has no attribute 'Open'
+</code></pre>
+<p><code>FileNotFoundError</code> covers a missing file and a directory given to <code>open</code>. <code>PermissionError</code> covers a handle used against its flags. Use <code>catch IOError</code> to catch both.</p>
+<h3 id="14910-strict-mode-and-native-code"><a class="header" href="#14910-strict-mode-and-native-code">14.9.10 Strict mode and native code</a></h3>
+<p><code>file</code>, <code>Path</code> and <code>Permission</code> are type names in strict files, alone or in <code>list[...]</code>. The checker knows that <code>safe_open</code> can return <code>None</code> and requires the test:</p>
+<pre><code class="language-ymm">#mode=strict
+import FileStream
+
+define function first_line(p: Path) -&gt; str: {
+   let const f: file | None = FileStream.safe_open(p)
+   if f is None: { return "(missing)" }
+   let const line: str | None = f.read_line()
+   if line is None: { return "" }
+   return line
+}
+
+define function main() -&gt; None: {
+   let const p: Path = FileStream.Path("/tmp") / "ymm_ch16_strict_missing.txt"
+   println(first_line(p))
+}
+</code></pre>
+<pre><code class="language-text">(missing)
+</code></pre>
+<p>The same file with one more line, <code>let const f: file = FileStream.safe_open(p)</code>, is refused:</p>
+<pre><code class="language-ymm">#mode=strict
+import FileStream
+
+define function first_line(p: Path) -&gt; str: {
+   let const f: file | None = FileStream.safe_open(p)
+   if f is None: { return "(missing)" }
+   let const line: str | None = f.read_line()
+   if line is None: { return "" }
+   return line
+}
+
+define function main() -&gt; None: {
+   let const p: Path = FileStream.Path("/tmp") / "ymm_ch16_strict_missing.txt"
+   println(first_line(p))
+   let const f: file = FileStream.safe_open(p)
+}
+</code></pre>
+<pre><code class="language-text">warning[W0001 unused-variable]: 'f' is never read
+  --&gt; filestream_strict_bad.ymm:15:14
+   |
+15 |    let const f: file = FileStream.safe_open(p)
+   |              ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_f`
+15 ~    let const _f: file = FileStream.safe_open(p)
+
+error[S0017 type-mismatch]: cannot initialise 'f': found file | None, expected file
+  --&gt; filestream_strict_bad.ymm:15:34
+   |
+15 |    let const f: file = FileStream.safe_open(p)
+   |                                  ^ file | None
+   = help: the value may be None: test `x is not None` first, or declare the target `file | None`
+
+error: could not compile filestream_strict_bad.ymm (1 error, 1 warning)
+</code></pre>
+<p>The enum members have type <code>int</code>. This section did not build FileStream programs natively.</p>
+<p>The three types of this library are written as annotations: <code>file</code>, <code>Path</code> and <code>Permission</code>, alone or inside <code>list[...]</code>, in parameters, results, variables and fields:</p>
+<pre><code class="language-ymm">#mode=strict
+import FileStream
+
+define function mode_of(p: Path) -&gt; Permission: {
+   return p.permissions()
+}
+
+define function open_log(p: Path) -&gt; file: {
+   return FileStream.open(p, FileStream.Direction.CREATE, FileStream.Direction.APPEND)
+}
+
+define function main() -&gt; None: {
+   let const p: Path = FileStream.Path("/tmp") / "ymm_ch13_types.txt"
+   let const logs: list[file] = [open_log(p), open_log(p)]
+   logs[0].write("a")
+   logs[1].write("b")
+   println(p.size(), mode_of(p).owner_can_write(), p.owner_id() &gt;= 0)
+   p.remove()
+}
+</code></pre>
+<pre><code class="language-text">2 true true
+</code></pre>
+<p>Passing the wrong kind of value is a type error like any other: <code>name_of("a.txt")</code> for a parameter <code>p: Path</code> stops with <code>S0017 type-mismatch: cannot call 'name_of': argument 1 ('p') is str but the parameter is Path</code>. A class of your own named <code>Path</code> or <code>Permission</code> takes the name in your program. The names are the single words <code>Path</code> and <code>Permission</code>; a dotted <code>FileStream.Path</code> is not a type name.</p>
+<p><code>bytes</code> is a type too (<code>let data: bytes = ...</code>), its elements are <code>uint8</code>, and a native build (<code>ymm -t</code>) holds the value without changing it. It refuses, with the reason, a program that stores into a <code>bytes</code>, loops over one with <code>for</code> or calls a method that changes one.</p>
+<h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
+<p>Exercise 14-22. Write a program that creates a file, writes the numbers 1 to 10 one per line, reads them back with <code>read_lines</code>, converts them with <code>int</code>, and prints their sum.</p>
+<p>Exercise 14-23. Write <code>read_or_default(path, text)</code> that returns the file’s contents, or <code>text</code> when the file does not exist, using <code>safe_open</code>.</p>
+<p>Exercise 14-24. What happens if you call <code>write("zz", true)</code> on a file that holds <code>abcdef</code>? Predict the content, then <code>rewind()</code> and check with <code>read()</code>. Then write a function <code>append_line(path, text)</code> that adds a line to the end of a file and closes the handle even when <code>write</code> fails.</p>
+<p>Exercise 14-25. Open a file with <code>Direction.CREATE</code> and <code>Direction.TRUNCATE</code>, write <code>abcdef</code>, <code>seek(2)</code>, write <code>ZZ</code>, <code>rewind()</code> and read the file back. Then repeat it with <code>Direction.APPEND</code> and compare.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="s14_8.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="s14_10.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="s14_8.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="s14_10.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="elasticlunr-ef4e11c1.min.js"></script>
+        <script src="mark-09e88c2c.min.js"></script>
+        <script src="searcher-09f2665d.js"></script>
+
+        <script src="clipboard-1626706a.min.js"></script>
+        <script src="highlight-abc7f01d.js"></script>
+        <script src="book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="ymm-highlight-1a386753.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

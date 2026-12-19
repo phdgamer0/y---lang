@@ -3,7 +3,7 @@
     <head>
         <!-- Book generated using mdBook -->
         <meta charset="UTF-8">
-        <title>15.2 The layout of a .yb file - The y-- Book</title>
+        <title>15.2 How the virtual machine runs your program - The y-- Book</title>
 
 
         <!-- Custom HTML head -->
@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
+            window.path_to_searchindex_js = "searchindex-36efa68e.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-04f2e6ff.js"></script>
+        <script src="toc-a46c433f.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -173,353 +173,489 @@
 
                 <div id="mdbook-content" class="content">
                     <main>
-                        <h2 id="152-the-layout-of-a-yb-file"><a class="header" href="#152-the-layout-of-a-yb-file">15.2 The layout of a <code>.yb</code> file</a></h2>
-<h3 id="1521-the-directives"><a class="header" href="#1521-the-directives">15.2.1 The directives</a></h3>
-<p>A <code>.yb</code> file is a sequence of lines. Each line is either blank, a <strong>directive</strong> (it starts with a dot), a constant line, an instruction line, or a parameter line. Leading spaces never matter: the indentation in the files above is only for the reader. The next table lists every directive the loader knows and what it expects.</p>
-<div class="table-wrapper">
-<table>
-<thead>
-<tr><th>Directive</th><th>Where</th><th>Meaning</th></tr>
-</thead>
-<tbody>
-<tr><td><code>.version N</code></td><td>header</td><td>The format version. Must be 1 in this release. Must come first.</td></tr>
-<tr><td><code>.source "path" size hash</code></td><td>header</td><td>The source the program came from. Optional.</td></tr>
-<tr><td><code>.function N</code></td><td>top level</td><td>Starts the description of function number N. Numbers are chosen freely but must be unique.</td></tr>
-<tr><td><code>.name "text"</code></td><td>in a function</td><td>The function’s name.</td></tr>
-<tr><td><code>.params N</code></td><td>in a function</td><td>The number of parameters. N parameter lines follow, each with its own <code>.default</code>.</td></tr>
-<tr><td><code>.type SPEC</code></td><td>after a parameter line</td><td>The declared type spec of that parameter, for example <code>list()[int()]</code>. Optional.</td></tr>
-<tr><td><code>.default</code></td><td>after each parameter</td><td>Introduces the chunk that computes the parameter’s default value: either a <code>.nullchunk</code> (no default) or a whole chunk.</td></tr>
-<tr><td><code>.returnType N</code></td><td>in a function</td><td>The declared return type as a number.</td></tr>
-<tr><td><code>.returnSpec SPEC</code></td><td>in a function</td><td>The declared return spec, if it is more than a plain type. Optional.</td></tr>
-<tr><td><code>.returnsConst N</code></td><td>in a function</td><td>1 if the function returns a const value.</td></tr>
-<tr><td><code>.isCached N</code></td><td>in a function</td><td>1 for a <code>cached</code> function.</td></tr>
-<tr><td><code>.returnsRef N</code></td><td>in a function</td><td>1 if the function returns a reference.</td></tr>
-<tr><td><code>.retChunks N</code></td><td>in a function</td><td>The number of default-return chunks (0 or 1 in practice). Each is introduced by <code>.retchunk</code>.</td></tr>
-<tr><td><code>.body</code></td><td>in a function</td><td>Introduces the function’s code chunk.</td></tr>
-<tr><td><code>.main</code></td><td>top level</td><td>Introduces the main chunk.</td></tr>
-<tr><td><code>.typespec SPEC</code></td><td>in a chunk, before <code>.const</code></td><td>One declared type used by a <code>CHECK_TYPE</code> instruction of this chunk. The order matters.</td></tr>
-<tr><td><code>.const</code></td><td>in a chunk</td><td>Introduces the constant list.</td></tr>
-<tr><td><code>.code</code></td><td>in a chunk</td><td>Introduces the instruction list.</td></tr>
-<tr><td><code>.endchunk</code></td><td>in a chunk</td><td>Ends the chunk.</td></tr>
-<tr><td><code>.nullchunk</code></td><td>where a chunk is expected</td><td>“There is no chunk here.”</td></tr>
-</tbody>
-</table>
-</div>
-<p>The loader is not strict about the order of the header lines of a function. It reads them in a loop and recognises each by its first word, so <code>.returnType</code> could come before <code>.name</code>. It does insist on three things. The parameter lines must follow <code>.params</code> immediately, each one followed (after an optional <code>.type</code> line) by its <code>.default</code> and the chunk or <code>.nullchunk</code> after it. The <code>.body</code> directive must come last in the function, because it reads the chunk and then leaves the function. And every function needs a body. A function with no <code>.body</code> line makes the loader keep reading header lines until the end of the file, so the main chunk is swallowed and the loader reports <code>no code in file</code>; a function whose body is <code>.nullchunk</code> is refused with <code>corrupt bytecode: function 'main' has no code</code>. A header line that is missing is not an error; the field simply keeps its default (no parameters, no declared return type, not cached, not const).</p>
-<p>That leniency is what made the very short functions in section 15.1 possible. The hand-written files in this chapter write only <code>.name</code>, <code>.params</code> and <code>.body</code>.</p>
-<h3 id="1522-the-parameter-line"><a class="header" href="#1522-the-parameter-line">15.2.2 The parameter line</a></h3>
-<p>Each parameter is one line of a name and five numbers.</p>
-<pre><code class="language-text">"xs" 0 6 0 0 0
-</code></pre>
-<p>The numbers are, in order: the copy mode, the declared type, the const flag, the variadic flag and the keyword-arguments flag.</p>
-<div class="table-wrapper">
-<table>
-<thead>
-<tr><th>Number</th><th>Values</th></tr>
-</thead>
-<tbody>
-<tr><td>copy mode</td><td>0 = shallow copy (the default for a plain parameter), 1 = deep copy (<code>$x</code>), 2 = reference (<code>@x</code>)</td></tr>
-<tr><td>type</td><td>0 means no type was declared; otherwise the type code from the next table</td></tr>
-<tr><td>const</td><td>1 for a <code>const</code> parameter</td></tr>
-<tr><td>variadic</td><td>1 for <code>*args</code></td></tr>
-<tr><td>keyword arguments</td><td>1 for <code>**kwargs</code></td></tr>
-</tbody>
-</table>
-</div>
-<p>The type codes are the positions of the types in the VM’s internal list. The same numbers appear in <code>.returnType</code>.</p>
-<div class="table-wrapper">
-<table>
-<thead>
-<tr><th>Code</th><th>Type</th><th>Code</th><th>Type</th><th>Code</th><th>Type</th></tr>
-</thead>
-<tbody>
-<tr><td>0</td><td>none declared</td><td>9</td><td>slice</td><td>17</td><td>function</td></tr>
-<tr><td>1</td><td><code>None</code></td><td>10</td><td>BigInt</td><td>18</td><td>native function</td></tr>
-<tr><td>2</td><td><code>int()</code></td><td>11</td><td>reference</td><td>19</td><td>file</td></tr>
-<tr><td>3</td><td><code>float()</code></td><td>12</td><td>paired (key and value)</td><td>20</td><td>overload set</td></tr>
-<tr><td>4</td><td><code>string()</code></td><td>13</td><td>super</td><td>21</td><td>omit marker</td></tr>
-<tr><td>5</td><td><code>bool()</code></td><td>14</td><td>range</td><td>22</td><td>error</td></tr>
-<tr><td>6</td><td><code>list()</code></td><td>15</td><td>tuple</td><td>23</td><td>class</td></tr>
-<tr><td>7</td><td><code>vector()</code></td><td>16</td><td>set</td><td>24</td><td>instance</td></tr>
-<tr><td>8</td><td><code>dict()</code></td><td></td><td></td><td></td><td></td></tr>
-</tbody>
-</table>
-</div>
-<p>The earlier listings show examples: in <code>typed</code> from the next listing, the parameter <code>xs: list()[int()]</code> has type code 6 and the parameter <code>n: int() = 3</code> has type code 2, and the function’s return type is 2.</p>
-<pre><code class="language-ymm">define function typed(xs: list()[int()], n: int() = 3) -&gt; int(): {
-    return length(xs) + n
+                        <h2 id="152-how-the-virtual-machine-runs-your-program"><a class="header" href="#152-how-the-virtual-machine-runs-your-program">15.2 How the virtual machine runs your program</a></h2>
+<p>The virtual machine (VM) is the part of <code>ymm</code> that executes bytecode. This section describes it at the level you need to predict what a program costs and why some errors look the way they do. It is not a specification of the C++ implementation, and none of it is something your programs can observe directly.</p>
+<h3 id="1521-values"><a class="header" href="#1521-values">15.2.1 Values</a></h3>
+<p>Every value in a running program is one <code>Value</code>. A <code>Value</code> has a type tag (<code>INT</code>, <code>FLOAT</code>, <code>STRING</code>, <code>BOOL</code>, <code>LIST</code>, <code>DICT</code>, <code>INSTANCE</code>, <code>FUNCTION</code>, and the rest of the types of Chapter 4), a few flags (is it <code>const</code>, is its type locked by <code>:=</code>), and a payload. For <code>int</code>, <code>float</code> and <code>bool</code> the payload is the number itself, stored right in the value: no memory is allocated. For everything else (strings, lists, dictionaries, sets, tuples, vectors, ranges, instances, functions, classes, big integers, file handles) the payload is a pointer to an object on the heap, and the value holds a shared, counted pointer to it.</p>
+<p>Two consequences follow, and both come back in the performance guide:</p>
+<ul>
+<li>Integer, float and boolean arithmetic does not allocate. A loop that only does arithmetic on numbers creates no garbage.</li>
+<li>Copying a value is cheap for numbers and for “handle” types, and costs a real copy for containers <em>when the language semantics ask for one</em>. Chapter 5 explained that passing a list to a function gives the function a shallow copy. That copy is the expensive step. Section 15.3 measures it.</li>
+</ul>
+<p>A <code>reference</code> (<code>@x</code>) is also a <code>Value</code>, with the type <code>REFERENCE</code>. It holds the address of the variable or element it refers to, plus enough information to know whether that variable is still alive.</p>
+<h3 id="1522-the-stack-the-frames-and-the-globals"><a class="header" href="#1522-the-stack-the-frames-and-the-globals">15.2.2 The stack, the frames and the globals</a></h3>
+<p>The VM is a stack machine. It has:</p>
+<ol>
+<li><strong>One value stack</strong>, a single array of <code>Value</code>s that all function calls share. Instructions like <code>GET_LOCAL</code> and <code>MUL</code> push and pop on its top. The main program’s stack may grow to 520,000 values.</li>
+<li><strong>A stack of call frames.</strong> A frame records which function is running, where in its code it is (the instruction pointer), and where its locals start on the value stack (the “base pointer”). Calling a function pushes a frame; <code>RETURN</code> pops it. A frame also holds a stack of active <code>try</code> handlers, which is how <code>TRY_ENTER</code> and <code>TRY_EXIT</code> work: a handler is pushed when a <code>try</code> begins and popped when it ends, and when an error is thrown the VM looks through the current frame’s handlers for one that catches it, unwinding frames as needed.</li>
+<li><strong>The globals</strong>, a table from names to values. Functions, classes, top-level <code>let</code>s, imported modules and the built-in functions live here. <code>GET_VAR</code> and <code>DEFINE_VAR</code> work on it by name.</li>
+</ol>
+<p>A function’s local variables are not looked up by name. When the compiler compiles a function, it gives each parameter and each <code>let</code> a slot number, and the compiled code says <code>GET_LOCAL 3</code>. The slots are consecutive positions on the value stack starting at the frame’s base pointer. That is why locals are fast and globals are slower: a local is an array index, a global is a table lookup by string.</p>
+<p>You saw in section 15.1 that a <code>for</code> loop uses two hidden slots for the iterator before its loop variables. Slots are assigned in the order of declaration.</p>
+<p>A module’s functions run against their own module’s globals. Each imported <code>.ymm</code> file has its own global table, and the VM switches to it when it calls one of the module’s functions and back when the call returns, so an imported function sees the functions and variables of its own module and not those of the program that imported it (Chapter 13).</p>
+<p>The rule from Chapter 2 that a nested function cannot see the locals of the function around it now has a mechanical explanation. A nested function is compiled as its own function with its own frame and its own slots. When it names a variable that is not one of its own locals, the compiler emits <code>GET_VAR</code>, a global lookup, because there is no instruction for “slot 2 of the caller’s frame”. There are no implicit closures because there is nowhere to keep captured variables. A capture list (Chapter 8, section 8.12.7) is the compiler’s answer: it adds the captured names as extra local slots after the parameters and makes a copy of the function value that carries the captured values, and every call pushes them after the arguments. A <code>@</code> capture carries a reference to the stack slot of the variable. When the frame ends and the slot is about to be popped, the VM moves the value into a heap cell that every closure holding a reference to that slot shares, so the closure outlives the function.</p>
+<h3 id="1523-calling-a-function"><a class="header" href="#1523-calling-a-function">15.2.3 Calling a function</a></h3>
+<p><code>CALL n</code> pops the callee from the stack and looks at what it is.</p>
+<ul>
+<li>A <strong>y– function</strong>: the VM checks the arguments against the parameters (counts, keyword names, declared types, copy modes), pushes a new frame whose locals begin at the first argument, and continues executing in the callee’s chunk. <code>RETURN</code> pops the result, discards the callee’s locals, pops the frame and pushes the result for the caller.</li>
+<li>A <strong>native function</strong> (<code>println</code>, <code>length</code>, every library function): the arguments are collected into a vector, the C++ function is called, and its result is pushed. No frame is created.</li>
+<li>A <strong>class</strong>: the VM makes an empty instance, finds the nearest <code>__construct__</code> up the method resolution order (so a subclass without one uses its parent’s, as Chapter 9 said), and calls it with the instance as <code>self</code>.</li>
+<li>An <strong>overload set</strong> (Chapter 8): the VM computes a signature from the number and types of the arguments and picks the matching function.</li>
+<li>A <strong>cached</strong> function: before running the body, the VM looks the arguments up in the function’s cache; if the call was seen before, it returns the stored result.</li>
+</ul>
+<p>Method calls on built-in types, like <code>names.append("x")</code>, are <code>INVOKE</code> instructions that go to a table of native methods. They do not go through <code>CALL</code>.</p>
+<h3 id="1524-typed-instructions-and-why-declarations-help"><a class="header" href="#1524-typed-instructions-and-why-declarations-help">15.2.4 Typed instructions and why declarations help</a></h3>
+<p>Look back at the two functions in this program.</p>
+<pre><code class="language-ymm">define function dynamic_sum(const n): {
+    let s = 0
+    for let i = 0 if i &lt; n then i++ do: { s += i % 7 }
+    return s
+}
+
+define function locked_sum(const n: int) -&gt; int: {
+    let s := 0
+    for let i := 0 if i &lt; n then i++ do: { s += i % 7 }
+    return s
 }
 
 define function main(): {
-    println(typed([1, 2], 4), typed([5]))
+    println(dynamic_sum(10), locked_sum(10))
 }
 </code></pre>
-<pre><code class="language-bash">ymm -c -h typed_fn.ymm
+<p>The <code>.yb</code> for the loop body of <code>dynamic_sum</code>, with an untyped parameter, and <code>locked_sum</code>, with <code>n: int</code> and <code>:=</code> locals:</p>
+<pre><code class="language-bash">ymm -c -h loops.ymm
 </code></pre>
-<pre><code class="language-text">warning[W0044 never-changed]: 'xs' is never changed
- --&gt; typed_fn.ymm:1:23
-  |
-1 | define function typed(xs: list()[int()], n: int() = 3) -&gt; int(): {
-  |                       ^^ only read
-  = help: write `const xs` in the parameter list; a write in the body then raises an error at once
-  = suggestion: make it const: `const xs`
-1 ~ define function typed(const xs: list()[int()], n: int() = 3) -&gt; int(): {
-
-warning[W0044 never-changed]: 'n' is never changed
- --&gt; typed_fn.ymm:1:42
-  |
-1 | define function typed(xs: list()[int()], n: int() = 3) -&gt; int(): {
-  |                                          ^ only read
-  = help: write `const n` in the parameter list; a write in the body then raises an error at once
-  = suggestion: make it const: `const n`
-1 ~ define function typed(xs: list()[int()], const n: int() = 3) -&gt; int(): {
-
-warning: typed_fn.ymm (2 warnings)
-Successfully compiled to typed_fn.yb
-</code></pre>
-<pre><code class="language-text">.function 0
-  .name "typed"
-  .params 2
-    "xs" 0 6 0 0 0
-    .type list()[int()]
-    .default
-      .nullchunk
-    "n" 0 2 0 0 0
-    .default
-      .const
-      0 : INT 3
-      .code
-      0000  CONSTANT 0 @1:53
-      0002  RETURN @1:1
-      .endchunk
-  .returnType 2
-  .returnsConst 0
-  .isCached 0
-  .returnsRef 0
-  .retChunks 0
-  .body
-    .const
-    0 : STR "length"
+<pre><code class="language-text">Successfully compiled to loops.yb
+== function 0
     .code
-    0000  GET_LOCAL 0 @2:19
-    0002  GET_VAR 0 @2:12  ; length
-    0004  CALL 1 @2:12
-    0006  GET_LOCAL 1 @2:25
-    0008  ADD @2:23
-    0009  RETURN @2:5
-    0010  NOTYPE @1:1
-    0011  RETURN @1:1
-</code></pre>
-<p>Look at the second parameter, <code>n</code>. It has a default, and the default is not a value but a tiny chunk: one constant (<code>INT 3</code>) and two instructions that push it and return it. When a call omits the argument, the VM runs this chunk and uses the result. The chunk sees the parameters that come before it as its own first stack slots, which is how a default can refer to an earlier parameter. The first parameter has no default, so its <code>.default</code> line is followed by <code>.nullchunk</code>. The <code>.type list()[int()]</code> line carries the full spec, because the type code alone says only “list”.</p>
-<h3 id="1523-the-constants"><a class="header" href="#1523-the-constants">15.2.3 The constants</a></h3>
-<p>A constant line has the form <code>INDEX : TAG payload</code>. The index is for the reader; the loader ignores the number and appends each constant to the list in the order it meets them. The list is numbered from 0, and instructions refer to constants by position. If you insert a constant in the middle of a list and give it the right-looking number, you will not get what you want: it still takes the position of its line. Keep the numbering honest and add new constants at the end.</p>
-<p>The loader reads every payload as a sequence of space-separated words. A word that begins with a double quote runs to the matching closing quote and may hold spaces. Inside a string, <code>\n</code>, <code>\r</code>, <code>\t</code>, <code>\\</code> and <code>\"</code> mean what they mean in source code. Any other backslash sequence is the character after the backslash. This table lists every tag.</p>
-<div class="table-wrapper">
-<table>
-<thead>
-<tr><th>Tag</th><th>Payload</th><th>Value</th></tr>
-</thead>
-<tbody>
-<tr><td><code>INT</code></td><td>a whole number</td><td>an integer. A number outside the 64-bit range is refused.</td></tr>
-<tr><td><code>FLOAT</code></td><td>a decimal number, or <code>inf</code>, <code>-inf</code>, <code>nan</code></td><td>a float. The writer prints 17 significant digits, enough to read back the exact same number.</td></tr>
-<tr><td><code>BOOL</code></td><td><code>true</code> or <code>false</code></td><td>a boolean. Anything other than <code>true</code> reads as false.</td></tr>
-<tr><td><code>STR</code></td><td>a quoted string</td><td>a string</td></tr>
-<tr><td><code>BIG</code></td><td>decimal digits</td><td>a BigInt (an integer too large for 64 bits)</td></tr>
-<tr><td><code>NONE</code></td><td>none</td><td><code>None</code></td></tr>
-<tr><td><code>NOTY</code></td><td>none</td><td><code>NoType</code>, the “no value” marker</td></tr>
-<tr><td><code>OMIT</code></td><td>none</td><td>the omit marker used for skipped arguments</td></tr>
-<tr><td><code>FUNC</code></td><td>a function number</td><td>the function with that number</td></tr>
-<tr><td><code>LIST</code></td><td>a count, then that many values</td><td>a list</td></tr>
-<tr><td><code>TUPLE</code></td><td>a count, then that many values</td><td>a tuple</td></tr>
-<tr><td><code>VEC</code></td><td>a count, then that many values</td><td>a vector</td></tr>
-<tr><td><code>SET</code></td><td>a count, then that many values</td><td>a set</td></tr>
-<tr><td><code>DICT</code></td><td>a count, then that many values</td><td>a dictionary: the values alternate key, value, key, value, and the count is the number of values, so twice the number of entries</td></tr>
-</tbody>
-</table>
-</div>
-<p>Values inside a <code>LIST</code>, <code>TUPLE</code>, <code>VEC</code>, <code>SET</code> or <code>DICT</code> are written the same way, tag first, and may nest. A program that holds every tag, run by hand, shows what each one becomes.</p>
-<pre><code class="language-text">.version 1
-
-.function 0
-  .name "main"
-  .params 0
-  .body
-    .const
-    0 : INT -42
-    1 : FLOAT 2.5
-    2 : BOOL true
-    3 : STR "tab\there \"quoted\" ; not a comment"
-    4 : BIG 123456789012345678901234567890
-    5 : NONE
-    6 : LIST 3 INT 1 STR "two" LIST 1 FLOAT 3
-    7 : TUPLE 2 INT 1 INT 2
-    8 : VEC 3 INT 1 INT 2 FLOAT 3.5
-    9 : SET 2 INT 7 INT 8
-    10 : DICT 4 STR "k" INT 5 STR "j" LIST 2 INT 1 INT 2
-    11 : STR "println"
-</code></pre>
-<p>The numbers are a negative integer, a float, a boolean, a string that holds a tab escape, quotation marks and a semicolon, a BigInt, <code>None</code>, a list that contains a nested list, a tuple, a vector, a set and a dictionary with two entries (so <code>DICT 4</code>). The rest of the file prints the constants with <code>println</code>. Here is the complete file, then its output.</p>
-<pre><code class="language-text">    12 : FLOAT inf
-    .code
-    0000  CONSTANT 0
-    0002  CONSTANT 1
-    0004  CONSTANT 2
-    0006  CONSTANT 3
-    0008  CONSTANT 4
-    0010  CONSTANT 5
-    0012  GET_VAR 11
-    0014  CALL 6
-    0016  POP
-    0017  CONSTANT 6
-    0019  CONSTANT 7
-    0021  CONSTANT 8
-    0023  CONSTANT 9
-    0025  CONSTANT 10
-    0027  CONSTANT 12
-    0029  GET_VAR 11
-    0031  CALL 6
-    0033  POP
-    0034  NOTYPE
-    0035  RETURN
+    0000  CONSTANT 0 @2:13
+    0002  CONSTANT 0 @3:17
+    0004  GET_LOCAL 2 @3:22
+    0006  GET_LOCAL 0 @3:26
+    0008  LT @3:24
+    0009  POP_JUMP_IF_FALSE 0 17 @3:5  ; -&gt; 29
+    0012  GET_LOCAL 1 @3:45
+    0014  GET_LOCAL 2 @3:48
+    0016  CONSTANT 1 @3:52
+    0018  MOD @3:50
+    0019  IADD @3:45
+    0020  SET_LOCAL_POP 1 @3:45
+    0022  INC_LOCAL 2 @3:34
+    0024  SET_LOCAL_POP 2 @3:34
+    0026  LOOP 0 25 @3:5  ; -&gt; 4
+    0029  POP @3:5
+    0030  GET_LOCAL 1 @4:12
+    0032  RETURN @4:5
+    0033  NOTYPE @1:1
+    0034  RETURN @1:1
     .endchunk
+== function 1
+    .code
+    0000  CONSTANT 0 @8:14
+    0002  SET_FLAGS 2 @8:5
+    0004  CONSTANT 0 @9:18
+    0006  SET_FLAGS 2 @0
+    0008  GET_LOCAL 2 @9:23
+    0010  GET_LOCAL 0 @9:27
+    0012  LT @9:25
+    0013  POP_JUMP_IF_FALSE 0 15 @9:5  ; -&gt; 31
+    0016  GET_LOCAL 2 @9:49
+    0018  CONSTANT 1 @9:53
+    0020  MOD @9:51
+    0021  ARITH_LOCAL 1 0 @9:46
+    0024  INC_LOCAL 2 @9:35
+    0026  SET_LOCAL_POP 2 @9:35
+    0028  LOOP 0 23 @9:5  ; -&gt; 8
+    0031  POP @9:5
+    0032  GET_LOCAL 1 @10:12
+    0034  RETURN @10:5
+    0035  NOTYPE @7:1
+    0036  RETURN @7:1
+    .endchunk
+</code></pre>
+<p>Function 0 is <code>dynamic_sum</code>, function 1 is <code>locked_sum</code>. The general instructions, <code>LT</code>, <code>MOD</code> and <code>ADD</code>, check the types of their operands every time they run and decide what to do: add two ints, add an int and a float, concatenate two strings, call an <code>__plus__</code> method, grow to a big integer on overflow. Typed instructions skip the decision.</p>
+<p>In <code>dynamic_sum</code>, the compiler can see that <code>s</code> starts as the integer 0 and that <code>i % 7</code> is an integer, so it emits <code>IADD</code> for <code>s += i % 7</code>, even though nothing was declared. In <code>locked_sum</code> it does more: the <code>:=</code> lock proves that <code>s</code> and <code>i</code> stay integers for the whole function, so the whole statement becomes one <code>ARITH_LOCAL</code> instruction that reads <code>s</code>, adds the value on the stack, checks for overflow and writes the result back, with no intermediate pushes and pops. The two loop bodies differ by two instructions per iteration (six against four). The loop step <code>i++</code> is the pair <code>INC_LOCAL 2</code> and <code>SET_LOCAL_POP 2</code> at the end of each listing: the VM performs the increment in place and skips the store that follows it, and the verifier of section 15.1.7 insists that the store is there. Section 15.3 measures what that is worth: not much for this loop, because the first version was already well optimised.</p>
+<p>The compiler’s inference is local and conservative. It looks at one function at a time. If a variable might hold something else at some point (it is assigned from a call whose return type is unknown, for example), the compiler emits the general instruction. Declaring types does two things for the VM: it lets the compiler choose cheaper instructions, and it lets the VM stop checking.</p>
+<h3 id="1525-integer-overflow-and-big-integers"><a class="header" href="#1525-integer-overflow-and-big-integers">15.2.5 Integer overflow and big integers</a></h3>
+<p>An <code>int</code> is a 64-bit signed integer. The typed integer instructions check for overflow, and when a result does not fit they produce a <code>BigInt</code> instead, which is an arbitrary-size integer stored on the heap as a list of 32-bit chunks. That is why <code>3 ** 200</code> just works in y–, and why <code>9223372036854775807 + 1</code> prints <code>9223372036854775808</code>. A result that fits in 64 bits again is an ordinary <code>int</code> again; a “small BigInt” never exists. Chapter 4 explains what locking a variable with <code>:=</code> or a type declaration means for integers: a locked <code>int</code> never grows, so the same overflow is a <code>TypeError</code> there. A variable declared <code>bigint</code> (or <code>int | bigint</code>) keeps whatever it is given.</p>
+<pre><code class="language-ymm">define function main(): {
+    let free = 9223372036854775807
+    free += 1
+    println(free)
+    let n := 9223372036854775807
+    try: {
+        n += 1
+    } catch TypeError as e do: {
+        println("locked:", e.message)
+    }
+    let wide: bigint = 2 ** 63
+    wide += 1
+    println(wide, 3 ** 70)
+}
+</code></pre>
+<pre><code class="language-bash">ymm biglock.ymm
+</code></pre>
+<pre><code class="language-text">9223372036854775808
+locked: Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)
+9223372036854775809 2503155504993241601315571986085849
+</code></pre>
+<p>A big integer costs more per operation than a machine integer, but computing 3 to the power 2,999 by repeated multiplication takes about a millisecond (section 15.3), so it is not a cliff.</p>
+<h3 id="1526-memory-reference-counting-and-a-cycle-collector"><a class="header" href="#1526-memory-reference-counting-and-a-cycle-collector">15.2.6 Memory: reference counting and a cycle collector</a></h3>
+<p>Heap objects (strings, lists, instances, and so on) are managed in two layers.</p>
+<ol>
+<li><strong>Reference counting.</strong> Every <code>Value</code> that points at a heap object holds a counted pointer. When the last value that points to an object goes away, the object is freed immediately, at that moment, deterministically. Most garbage disappears this way: a list built inside a function and not returned is freed when the function returns.</li>
+<li><strong>A cycle collector.</strong> Counting cannot free two objects that point at each other, because each keeps the other’s count above zero. For these, the VM tracks every heap object in a list. Every time more than 50,000 new heap objects have been allocated, at the next function call or loop back-edge, the VM runs a collection. It marks everything reachable from the value stack, the globals, the call frames and the built-in classes. What is left unmarked is garbage that only points at itself. The VM runs the destructors of the unmarked instances first, while every object in the cycle is still whole, then asks each unmarked object to break its links so that the counting layer can free it.</li>
+</ol>
+<p>The practical consequences:</p>
+<ul>
+<li>You never free anything and you cannot leak by forgetting to. <code>delete x</code> removes a variable, not memory.</li>
+<li>Memory use in a program that builds and discards many objects stays flat, because counting frees them as they die, and the collector reclaims the cycles.</li>
+<li>The collector runs at allocation-count intervals, not on a timer and not when memory is low, so its cost is proportional to how many heap objects your program creates. A program that mostly does arithmetic never triggers it.</li>
+<li>Back-pointers are safe. A tree whose children point to their parent, or two objects that refer to each other, is an ordinary cycle that the collector frees once nothing outside can reach it.</li>
+</ul>
+<h4 id="destructors"><a class="header" href="#destructors">Destructors</a></h4>
+<p>A class can define <code>__destruct__</code> (Chapter 10). The VM calls it at four moments:</p>
+<ol>
+<li>when the last reference to the instance goes away (counting drops it to zero);</li>
+<li>when the collector frees a cycle that contains it;</li>
+<li>at the end of the program, for every instance that is still alive, newest first (an instance held in a field of another one right after its holder);</li>
+<li>at once, when you write <code>delete x</code> for a variable that holds it.</li>
+</ol>
+<p>The first and the fourth are shown here.</p>
+<pre><code class="language-ymm">define class Res: {
+    #public:
+        define function __construct__(name): {
+            let self.name = name
+            println("open", name)
+        }
+        define function __destruct__(): { println("close", self.name) }
+    #private:
+    #protected:
+}
 
-.main
-  .const
-  0 : FUNC 0
-  1 : STR "main"
-  .code
-  0000  CONSTANT 0
-  0002  DEFINE_VAR 1 0
-  0005  NOTYPE
-  0006  RETURN
-  .endchunk
+define function use(): {
+    let const r = Res("temp")
+    println("using", r.name)
+}
+
+define function main(): {
+    use()
+    println("after use")
+    let a = Res("a")
+    let const b = a
+    delete a
+    println("after delete, b is", b)
+    let _keep = Res("kept")
+    let _also = Res("also")
+    println("end of main")
+}
 </code></pre>
-<pre><code class="language-bash">ymm consts.yb
+<pre><code class="language-bash">ymm life.ymm
 </code></pre>
-<pre><code class="language-text">-42 2.5 true tab	here "quoted" ; not a comment 123456789012345678901234567890 None
-[1, "two", [3.0]] (1, 2) &lt;1.0, 2.0, 3.5&gt; {7, 8} {"k" : 5, "j" : [1, 2]} inf
+<pre><code class="language-text">open temp
+using temp
+close temp
+after use
+open a
+close a
+after delete, b is NoType
+open kept
+open also
+end of main
+close also
+close kept
 </code></pre>
-<p>Four things in that output are worth noticing. The semicolon inside the string was not taken for a comment. The <code>FLOAT 3</code> inside the nested list printed as <code>3.0</code>, because a float is a float whatever the digits look like. The set and the dictionary printed their elements in the order of the file (<code>{7, 8}</code> for <code>SET 2 INT 7 INT 8</code>), the same insertion order a literal in source code gives. The vector printed <code>&lt;1.0, 2.0, 3.5&gt;</code>: a vector holds floats, so the two <code>INT</code> elements became floats. And the dictionary has both of its entries because its count was 4. A common slip is to write <code>DICT 2</code> for a two-entry dictionary. The loader then reads only the first key and value, and the other two words are never looked at, so the second entry silently disappears. Section 15.11 lists this among the common mistakes.</p>
-<p>The compiler itself uses only some of these tags. <code>INT</code>, <code>FLOAT</code>, <code>STR</code>, <code>BIG</code>, <code>BOOL</code> and <code>FUNC</code> appear in compiled files. A list, tuple or dictionary written in source is built at run time by the instructions <code>BUILD_LIST</code>, <code>BUILD_TUPLE</code> and <code>BUILD_DICT</code> (section 15.5), not stored as a constant. The collection tags, <code>NOTY</code> and <code>OMIT</code> exist so that every kind of value the VM can hold in a constant pool can be saved and loaded again.</p>
-<p>One more rule about the pool: instructions that need a name (<code>GET_VAR</code>, <code>DEFINE_VAR</code>, <code>GET_PROPERTY</code> and several others) take the index of a <code>STR</code> constant. The text format does not have a separate table of names. The name <code>println</code> is a string constant like any other, and each chunk keeps its own copy. That is why <code>println</code> is in the constant list of every function that calls it.</p>
-<h3 id="1524-functions-the-main-chunk-and-the-null-chunk"><a class="header" href="#1524-functions-the-main-chunk-and-the-null-chunk">15.2.4 Functions, the main chunk and the null chunk</a></h3>
-<p>The blocks appear in this order in a compiled file: first the <code>.function</code> blocks, numbered from 0 in the order in which a depth-first walk over the constants of the main chunk meets them, then <code>.main</code>. Methods of a class are functions like any other. The compiler writes them as ordinary <code>.function</code> blocks, and the class is assembled at run time by the main chunk (section 15.5.8). Their name is the method’s name, with no mention of the class.</p>
-<p>A function body is a chunk. A chunk has up to four parts, always in this order: zero or more <code>.typespec</code> lines, <code>.const</code>, <code>.code</code>, and <code>.endchunk</code>. A chunk that has constants needs its <code>.const</code> line before them. Without it the constant lines are skipped without a message (they are neither directives nor inside a section), and the first instruction that uses a constant is refused by the verifier as having an index out of range. A chunk with no constants may have an empty <code>.const</code> or no <code>.const</code> line at all. The hand-written <code>larger</code> function of section 15.8 has an empty one.</p>
-<p><code>.nullchunk</code> stands where a whole chunk is allowed to be absent: after a parameter’s <code>.default</code>, in <code>.body</code> (but a function without code is refused later) and in <code>.retchunk</code>. It is an error in the middle of a chunk, because the rest of the chunk would then be read as something else; the loader reports it as a corrupt file.</p>
-<p>A <strong>default-return chunk</strong> holds the value that a function returns when its code runs off the end. It exists for declarations like <code>-&gt; int(-1)</code> (Chapter 8). The next program shows both a default-return chunk and how the body looks.</p>
-<pre><code class="language-ymm">define function find(xs, target) -&gt; int(-1): {
-    for i in 0...length(xs) - 1 do: {
-        if xs[i] === target: return i
+<p><code>use</code> creates <code>temp</code>, and the instance is closed when <code>use</code> returns, because its only reference was the local <code>r</code>. In <code>main</code>, <code>delete a</code> runs the destructor immediately and then makes every other reference to the object read as <code>NoType</code>: <code>b</code> was a second name for it, and printing <code>b</code> shows <code>NoType</code>. The two instances that are still alive when <code>main</code> ends are closed afterwards, in the reverse order of their declaration (<code>also</code> before <code>kept</code>), after the last line of the program has printed. If a destructor throws, the error is not allowed to disturb the program: it is printed as a warning, and execution continues.</p>
+<pre><code class="language-ymm">define class Fragile: {
+    #public:
+        define function __destruct__(): { throw ValueError, "cannot close" }
+    #private:
+    #protected:
+}
+
+define function main(): {
+    let f = Fragile()
+    delete f
+    println("still running")
+}
+</code></pre>
+<pre><code class="language-bash">ymm dtor_err.ymm
+</code></pre>
+<pre><code class="language-text">warning[E0062 Warning]: __destruct__ of Fragile failed: ValueError: cannot close
+ --&gt; dtor_err.ymm:3:43
+  |
+3 |         define function __destruct__(): { throw ValueError, "cannot close" }
+  |                                           ^^^^^
+
+still running
+</code></pre>
+<p>The warning is an ordinary <code>Warning</code> value, so a <code>catch Warning</code> around the <code>delete</code> (or around the code that drops the last reference) takes it, and the statements after the <code>delete</code> in the <code>try</code> block do not run:</p>
+<pre><code class="language-ymm">define class Fragile: {
+    #public:
+        define function __destruct__(): { throw ValueError, "cannot close" }
+    #private:
+    #protected:
+}
+
+define function main(): {
+    let f = Fragile()
+    try: {
+        delete f
+        println("after delete")
+    } catch Warning as w do: {
+        println("caught:", w.message)
+    }
+    println("still running")
+}
+</code></pre>
+<pre><code class="language-bash">ymm dtor_catch.ymm
+</code></pre>
+<pre><code class="language-text">caught: __destruct__ of Fragile failed: ValueError: cannot close
+still running
+</code></pre>
+<p>The same rule makes destructors safe inside a cycle. In the next program <code>link</code> makes two nodes that point at each other and returns. Counting cannot free them. The program prints nothing between “link returned” and “end of main”, and the nodes are closed when the program ends, newest first:</p>
+<pre><code class="language-ymm">define class Node: {
+    #public:
+        define function __construct__(name): {
+            let self.name = name
+            let self.other = None
+            println("make", name)
+        }
+        define function __destruct__(): { println("free", self.name) }
+    #private:
+    #protected:
+}
+
+define function link(): {
+    let a = Node("a")
+    let b = Node("b")
+    a.other = b
+    b.other = a
+}
+
+define function main(): {
+    link()
+    println("link returned")
+    println("end of main")
+}
+</code></pre>
+<pre><code class="language-bash">ymm cycle1.ymm
+</code></pre>
+<pre><code class="language-text">make a
+make b
+link returned
+end of main
+free b
+free a
+</code></pre>
+<p>A program that makes many cycles does not wait for the end. This one creates 100,000 cyclic pairs, 200,000 instances, each with a destructor that counts. The collector runs while the loop is still going, runs the destructors of the dead pairs, and frees them, so memory stays flat:</p>
+<pre><code class="language-ymm">let freed = 0
+
+define class Node: {
+    #public:
+        define function __construct__(): { let self.other = None }
+        define function __destruct__(): { freed += 1 }
+    #private:
+    #protected:
+}
+
+define function link(): {
+    let a = Node()
+    let b = Node()
+    a.other = b
+    b.other = a
+}
+
+define function main(): {
+    for let i = 0 if i &lt; 100000 then i++ do: { link() }
+    println("destructors run before the loop ended:", freed &gt; 0)
+}
+</code></pre>
+<pre><code class="language-bash">ymm cycle2.ymm
+</code></pre>
+<pre><code class="language-text">destructors run before the loop ended: true
+</code></pre>
+<p>The destructors that the collector ran are visible in <code>freed</code>. The exact moment of a collection is not part of the language, so a program must not depend on it; the only guarantees are the four moments above. Use <code>delete</code> when cleanup code has to run at a known point, and <code>try</code>/<code>finally</code> (Chapter 11) when cleanup must happen even if an error leaves the block. <code>finally</code> is the better tool for files and locks, because it does not depend on who else still holds the object.</p>
+<h3 id="1527-references-to-locals-and-why-they-die"><a class="header" href="#1527-references-to-locals-and-why-they-die">15.2.7 References to locals and why they die</a></h3>
+<p>Chapter 5 said that a reference to a local variable dies when the local does, and that a dead reference raises a <code>ReferenceError</code>. The VM implements this with a small structure called the stack life table. When you take <code>@x</code> of a local, the VM records, for that stack slot, a generation number, and the reference remembers it. When a function returns, the VM clears the generation numbers of all its slots. A later read through the reference compares the numbers, sees that they differ, and raises a <code>ReferenceError</code> instead of reading whatever now lives in that slot. A dead reference stays dead: the generation numbers only go up, so even when a later call puts a different variable in the same slot, the old reference still raises a <code>ReferenceError</code>. If no reference to a local was ever taken in the program, the table is never touched and the bookkeeping costs nothing.</p>
+<p>References to heap objects, such as an element of a list, work differently: they keep the owning object alive, so they stay valid as long as the owner exists.</p>
+<h3 id="1528-the-recursion-limit"><a class="header" href="#1528-the-recursion-limit">15.2.8 The recursion limit</a></h3>
+<p>The VM stops a recursion at <strong>20,000 nested calls</strong> by default and throws a <code>RecursionError</code>. (<code>ymm --max-depth N</code>, a <code>"max_call_depth"</code> key in <code>ymm.json</code> and the environment variable <code>YMM_MAX_DEPTH</code> change the number; Chapter 8, section 8.10.4, shows how.) There is a second limit behind it: the value stack of the main program holds 26 values for each call that the limit allows, 520,000 values at the default, and a call that would find it nearly full throws a <code>RecursionError</code> too, with a different message. The stack grows when you raise the limit. The second limit is the one you meet when each call has very many locals, because each local takes a slot. (Code that runs inside a nested VM, such as the body of a dunder method called from a native routine, has only 65,000 values.) A runaway recursion is caught and can be handled like any other error:</p>
+<pre><code class="language-ymm">define function depth(const n): {
+    return depth(n + 1)
+}
+
+define function main(): {
+    try: {
+        depth(0)
+    } catch RecursionError as e do: {
+        println(e.message)
     }
 }
+</code></pre>
+<pre><code class="language-bash">ymm depth.ymm
+</code></pre>
+<pre><code class="language-text">Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.
+</code></pre>
+<p>A well-behaved deep recursion works up to the limit. This one counts to 5,000 and to 19,990, then fails on 30,000 and catches the error:</p>
+<pre><code class="language-ymm">define function count(const n): {
+    if n === 0: return 0
+    return 1 + count(n - 1)
+}
 
 define function main(): {
-    println(find([5, 6, 7], 6), find([5, 6, 7], 9))
+    println(count(5000))
+    println(count(19990))
+    try: {
+        count(30000)
+    } catch RecursionError as e do: {
+        println("30000 is too deep:", e.code)
+    }
 }
 </code></pre>
-<pre><code class="language-bash">ymm deflt.ymm
-ymm -c -h deflt.ymm
+<pre><code class="language-bash">ymm depth2.ymm
 </code></pre>
-<pre><code class="language-text">warning[W0044 never-changed]: 'xs' is never changed
- --&gt; deflt.ymm:1:22
-  |
-1 | define function find(xs, target) -&gt; int(-1): {
-  |                      ^^ only read
-  = help: write `const xs` in the parameter list; a write in the body then raises an error at once
-  = suggestion: make it const: `const xs`
-1 ~ define function find(const xs, target) -&gt; int(-1): {
-
-warning[W0044 never-changed]: 'target' is never changed
- --&gt; deflt.ymm:1:26
-  |
-1 | define function find(xs, target) -&gt; int(-1): {
-  |                          ^^^^^^ only read
-  = help: write `const target` in the parameter list; a write in the body then raises an error at once
-  = suggestion: make it const: `const target`
-1 ~ define function find(xs, const target) -&gt; int(-1): {
-
-warning: deflt.ymm (2 warnings)
-1 -1
-warning[W0044 never-changed]: 'xs' is never changed
- --&gt; deflt.ymm:1:22
-  |
-1 | define function find(xs, target) -&gt; int(-1): {
-  |                      ^^ only read
-  = help: write `const xs` in the parameter list; a write in the body then raises an error at once
-  = suggestion: make it const: `const xs`
-1 ~ define function find(const xs, target) -&gt; int(-1): {
-
-warning[W0044 never-changed]: 'target' is never changed
- --&gt; deflt.ymm:1:26
-  |
-1 | define function find(xs, target) -&gt; int(-1): {
-  |                          ^^^^^^ only read
-  = help: write `const target` in the parameter list; a write in the body then raises an error at once
-  = suggestion: make it const: `const target`
-1 ~ define function find(xs, const target) -&gt; int(-1): {
-
-warning: deflt.ymm (2 warnings)
-Successfully compiled to deflt.yb
+<pre><code class="language-text">5000
+19990
+30000 is too deep: -3120000
 </code></pre>
-<pre><code class="language-text">.function 0
-  .name "find"
-  .params 2
-    "xs" 0 0 0 0 0
-    .default
-      .nullchunk
-    "target" 0 0 0 0 0
-    .default
-      .nullchunk
-  .returnType 2
-  .returnsConst 0
-  .isCached 0
-  .returnsRef 0
-  .retChunks 1
-    .retchunk
-      .const
-      0 : INT -1
-      .code
-      0000  CONSTANT 0 @1:41
-      0002  RETURN @1:1
-      .endchunk
-  .body
-    .const
-    0 : INT 0
-    1 : STR "length"
-    2 : INT 1
-    .code
-    0000  CONSTANT 0 @2:14
-    0002  GET_LOCAL 0 @2:25
-    0004  GET_VAR 1 @2:18  ; length
-    0006  CALL 1 @2:18
-    0008  CONSTANT 2 @2:31
-    0010  SUB @2:29
-    0011  CONSTANT 2 @2:14
-    0013  BUILD_RANGE 3 @2:14
-    0015  TO_STREAM @2:5
-    0016  CONSTANT 0 @2:5
-    0018  FOR_ITER 0 24 1 0 0 @2:5
-    0024  GET_LOCAL 0 @3:12
-    0026  GET_LOCAL 4 @3:15
-    0028  GET_INDEX @3:14
-    0029  GET_LOCAL 1 @3:22
-    0031  STRICT_EQ @3:18
-    0032  POP_JUMP_IF_FALSE 0 6 @3:9  ; -&gt; 41
-    0035  GET_LOCAL 4 @3:37
-    0037  RETURN @3:30
-    0038  JUMP 0 0 @3:9  ; -&gt; 41
-    0041  POP @2:5
-    0042  LOOP 0 27 @2:5  ; -&gt; 18
-    0045  POP @2:5
-    0046  POP @2:5
-    0047  NOTYPE @1:1
-    0048  RETURN @1:1
+<p>An uncaught <code>RecursionError</code> prints the usual report, and the trace folds the repeated frames: the line <code>count() at ... (x19997)</code> in such a report means that call was repeated 19,997 times. A function with eight locals still reaches the first limit: this program finds, by binary search, the deepest recursion that works for such a function:</p>
+<pre><code class="language-ymm">define function fat(const n): {
+    let const a = 1
+    let const b = 2
+    let const c = 3
+    let const d = 4
+    let const e = 5
+    let const f = 6
+    let const g = 7
+    let const h = 8
+    if n === 0: return a + b + c + d + e + f + g + h
+    return fat(n - 1) + a
+}
+
+define function find_limit(): {
+    let lo = 1
+    let hi = 30000
+    while lo &lt; hi do: {
+        let mid = (lo + hi + 1) // 2
+        try: {
+            fat(mid)
+            lo = mid
+        } catch RecursionError do: {
+            hi = mid - 1
+        }
+    }
+    return lo
+}
+
+define function main(): {
+    println("deepest working call with 8 locals:", find_limit())
+}
 </code></pre>
-<p>The header line <code>.retChunks 1</code> is followed by <code>.retchunk</code> and a chunk of its own: push <code>-1</code>, return. The body’s last two instructions, <code>NOTYPE</code> and <code>RETURN</code>, make the function return the marker “no value”, and the VM turns that marker into the result of the default-return chunk. A function without a declared default returns <code>None</code> in the same way. That is the whole mechanism of “falling off the end”.</p>
+<pre><code class="language-bash">ymm depth3.ymm
+</code></pre>
+<pre><code class="language-text">deepest working call with 8 locals: 19996
+</code></pre>
+<p>The answer is 19,996, not 20,000: <code>main</code> and <code>find_limit</code> are on the stack too, and so is the last call, the one with <code>n === 0</code>; the limit check keeps one more frame free. The eight locals did not matter, because 20,000 calls of about a dozen slots fit in the 520,000 values. A function with forty locals is another matter:</p>
+<pre><code class="language-ymm">define function fat(const n): {
+    let _v0 = 0
+    let _v1 = 1
+    let _v2 = 2
+    let _v3 = 3
+    let _v4 = 4
+    let _v5 = 5
+    let _v6 = 6
+    let _v7 = 7
+    let _v8 = 8
+    let _v9 = 9
+    let _v10 = 10
+    let _v11 = 11
+    let _v12 = 12
+    let _v13 = 13
+    let _v14 = 14
+    let _v15 = 15
+    let _v16 = 16
+    let _v17 = 17
+    let _v18 = 18
+    let _v19 = 19
+    let _v20 = 20
+    let _v21 = 21
+    let _v22 = 22
+    let _v23 = 23
+    let _v24 = 24
+    let _v25 = 25
+    let _v26 = 26
+    let _v27 = 27
+    let _v28 = 28
+    let _v29 = 29
+    let _v30 = 30
+    let _v31 = 31
+    let _v32 = 32
+    let _v33 = 33
+    let _v34 = 34
+    let _v35 = 35
+    let _v36 = 36
+    let _v37 = 37
+    let _v38 = 38
+    let _v39 = 39
+    if n === 0: return _v0 + _v39
+    return fat(n - 1) + _v1
+}
+
+define function main(): {
+    try: {
+        println(fat(15000))
+    } catch RecursionError as e do: {
+        println(e.message)
+    }
+    println(fat(1000))
+}
+</code></pre>
+<pre><code class="language-bash">ymm depth4.ymm
+</code></pre>
+<pre><code class="language-text">Value stack exhausted: too many live values (deep recursion with many locals).
+1039
+</code></pre>
+<p>The 1,000-deep call works. The 15,000-deep call needs about 43 slots per level, 645,000 in all, and the value stack gives out first. With <code>ymm --max-depth 100000 depth4.ymm</code> the stack is large enough and the first line is <code>15039</code> instead of the error message. The message names the cause, and it is the same error type as the call limit: <code>catch RecursionError</code> handles both. If you need more depth than the stack allows, rewrite the recursion as a loop. A loop uses no stack per iteration, so a list of a million elements is no problem for <code>for</code>, but a naive recursive walk of it would be.</p>
+<p>A second kind of depth limit applies to data. The VM walks containers recursively in <code>print</code>, <code>string()</code>, <code>repr()</code>, the <code>$</code> copy, <code>===</code>, <code>&lt;</code>, <code>sum</code> and <code>flatten</code>, and it stops at <strong>1,000 nested containers</strong> with a <code>RecursionError</code>. Freeing a deep chain needs no recursion, so dropping a long linked list of objects is safe. A list that contains itself is not an error: it prints with <code>&lt;self&gt;</code> where the loop closes.</p>
+<pre><code class="language-ymm">define function main(): {
+    let l = []
+    for i in 0...6000 do: {
+        l = [l]
+    }
+    try: {
+        println(length(string(l)))
+    } catch RecursionError as e do: {
+        println("string:", e.message)
+    }
+    let self_ref = [1, 2]
+    self_ref.append(self_ref)
+    println(self_ref)
+    println(length(self_ref))
+}
+</code></pre>
+<pre><code class="language-text">string: Maximum nesting depth exceeded (1000 nested containers). Does a container hold itself, or is the nesting far too deep?
+[1, 2, &lt;self&gt;]
+3
+</code></pre>
+<p>Real data is rarely nested more than a handful of levels. If you meet this error, look first for a container that holds itself; the message asks that question for the same reason.</p>
+<h3 id="1529-what-happens-when-an-error-is-thrown"><a class="header" href="#1529-what-happens-when-an-error-is-thrown">15.2.9 What happens when an error is thrown</a></h3>
+<p>When an instruction fails, for example <code>GET_INDEX</code> with a bad index, it throws a C++ exception inside the VM. The VM’s main loop catches it and does the following, in order:</p>
+<ol>
+<li>It looks in the current frame’s handler stack for the innermost handler. If there is one, it truncates the value stack to the depth recorded when the handler was entered, builds the error value that a <code>catch ... as e</code> will see, and jumps to the handler’s catch address.</li>
+<li>The catch code compares the error’s class against the listed types (walking the error’s parents, which is why <code>catch RuntimeError</code> catches a <code>KeyError</code>). If nothing matches, <code>RETHROW</code> throws it again and the search continues in the next frame out.</li>
+<li>If the <code>try</code> has a <code>finally</code> block, its code runs exactly once on every way out: after the <code>try</code> body finishes, after a <code>catch</code> block, after an <code>else</code> block, when an error escapes because no <code>catch</code> matches or because a <code>catch</code> throws, and when <code>return</code>, <code>break</code> or <code>continue</code> leaves the block. The compiler copies the <code>finally</code> code to each of those exits (section 15.1.6), so the VM has nothing special to do. An error that was in flight when the <code>finally</code> began is thrown again when the block ends. A <code>return</code> inside the <code>finally</code> replaces the pending error or the pending return value: the error is swallowed. Chapter 11 has the rules from the language side.</li>
+<li>If a frame has no handlers, the VM pops it and records the call as part of the trace. When the last frame is gone, the error goes to the runner, which prints the report with the trace you saw in section 15.1.8 and ends the program with a status of 1 and the error’s code in the last line.</li>
+</ol>
+<p>A <code>Warning</code> takes a different road. When one is thrown and no <code>catch Warning</code> (or <code>catch</code> of a parent) wants it, it is printed through the same renderer as an error and execution continues after the <code>throw</code>. When a <code>catch</code> does take it, it behaves like any other caught error.</p>
+<p>This is also why the “called from” lines list the functions from the innermost to the outermost: the VM collects them while unwinding.</p>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
-<p>Exercise 15-4. Which line of a <code>.yb</code> file tells the loader a parameter is a reference parameter (<code>@n</code>)? Compile <code>define function bump(@n): { n += 1 }</code> and find it.</p>
-<p>Exercise 15-5. Write a <code>.const</code> list that contains the list <code>[1, [2, 3]]</code> and the string <code>a;b</code>. Do not run it yet; write the two lines, then check them against the rules above.</p>
-<p>Exercise 15-6. Why does <code>println</code> appear in the constant list of every function that calls it, and not once in a shared table?</p>
+<p>Exercise 15-7. Write a function with eight local variables and a recursive call. Find, by experiment, roughly how deep it can recurse before a <code>RecursionError</code>. Does adding more locals change the depth? Does removing them all change it?</p>
+<p>Exercise 15-8. Compile a function that takes a <code>@const</code> list parameter and one that takes a plain list parameter. Is there any difference in the bytecode of the <em>callee</em>? Where does the difference between the two calls actually show up?</p>
+<p>Exercise 15-9. Explain, using the frame and slot description above, why a lambda cannot read a local variable of the function that created it.</p>
+<p>Exercise 15-10. Write a class whose destructor prints a message and build a chain of three instances in which each one holds the next. Drop the head of the chain in a function. In which order do the messages appear?</p>
+<p>Exercise 15-11. Make two instances that point at each other, give one of them a destructor, and call <code>delete</code> on one of the variables that holds them. What do the other variables read afterwards?</p>
+<p>Exercise 15-12. Write a class whose destructor throws. Drop the last reference to an instance inside a <code>try</code> with <code>catch Warning</code>, once with <code>delete</code> and once by returning from a function that held it. In which case does the <code>catch</code> run, and what does the <code>try</code> block do after the drop?</p>
 
                     </main>
 

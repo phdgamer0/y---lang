@@ -3,7 +3,7 @@
     <head>
         <!-- Book generated using mdBook -->
         <meta charset="UTF-8">
-        <title>14.6 The REPL in depth - The y-- Book</title>
+        <title>14.6 Vector - The y-- Book</title>
 
 
         <!-- Custom HTML head -->
@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
+            window.path_to_searchindex_js = "searchindex-36efa68e.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-04f2e6ff.js"></script>
+        <script src="toc-a46c433f.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -173,179 +173,255 @@
 
                 <div id="mdbook-content" class="content">
                     <main>
-                        <h2 id="146-the-repl-in-depth"><a class="header" href="#146-the-repl-in-depth">14.6 The REPL in depth</a></h2>
-<p>Running <code>ymm</code> with no arguments starts the interactive shell, the REPL (read, evaluate, print, loop). Chapter 1 used it for a first look. This section covers how it differs from running a file, because several of the rules of Chapter 2 are relaxed there.</p>
-<h3 id="1461-what-the-shell-does"><a class="header" href="#1461-what-the-shell-does">14.6.1 What the shell does</a></h3>
-<p>The banner lists the three special commands:</p>
-<pre><code class="language-text">y-- 1.0.0 Interactive Shell
-Type 'exit' to quit.
-Type 'ts' to toggle output suppression.
-Type 'clear' to clear the screen.
+                        <h2 id="146-vector"><a class="header" href="#146-vector">14.6 Vector</a></h2>
+<p>A <strong>vector</strong> is a fixed-length list of numbers with arithmetic: you can add two vectors, scale one, take a dot product or a cross product, and ask for a length. The type is built in and needs no module to use in expressions: a vector literal in angle brackets, <code>&lt;1, 2, 3&gt;</code>, works anywhere, and its methods work without any import.</p>
+<pre><code class="language-ymm">define function main(): {
+   println(&lt;1, 2&gt; + &lt;3, 4&gt;)
+}
 </code></pre>
-<p>On a terminal the prompt is <code>&gt;&gt;&gt;</code>, and <code>...</code> when a statement is not finished. The line editor provides history (up and down arrows), editing keys, and syntax colouring of what you type. In the transcripts below the input is piped to <code>ymm</code> rather than typed, so the prompts and colours do not appear, but the evaluation is identical. Each line of output starting with <code>-&gt;</code> is the value of an expression the shell evaluated for you.</p>
+<pre><code class="language-text">&lt;4, 6&gt;
+</code></pre>
+<p>The <code>Vector</code> module exists for one reason: it adds the function <code>vector(...)</code>, which builds a vector from computed values, for example in a loop, where a literal cannot be written. Import the name from the module:</p>
+<pre><code class="language-ymm">import Vector
+
+define function main(): {
+   let a = vector(1, 2, 3)
+   let b = vector(4, 5, 6)
+   println(a + b, a - b, a * 2)
+   println(a.dot(b), a.cross(b), a.dimension())
+   println(vector(3, 4).magnitude(), vector(3, 4).unitVec())
+   println(vector(1, 2) == vector(1, 2))
+   println(vector(1.5, 2.5))
+}
+</code></pre>
+<pre><code class="language-text">&lt;5, 7, 9&gt; &lt;-3, -3, -3&gt; &lt;2, 4, 6&gt;
+32 &lt;-3, 6, -3&gt; 3
+5.0 &lt;0.6, 0.8&gt;
+true
+&lt;1.5, 2.5&gt;
+</code></pre>
+<p>The operators work componentwise (<code>a + b</code>, <code>a - b</code>), and <code>a * 2</code> scales. A vector built from integers keeps integers; mixing in floats gives floats.</p>
+<h3 id="1461-reference-the-constructor"><a class="header" href="#1461-reference-the-constructor">14.6.1 Reference: the constructor</a></h3>
 <div class="table-wrapper">
 <table>
 <thead>
-<tr><th>Command</th><th>Effect</th></tr>
+<tr><th>Call</th><th>Strict signature</th><th>Result</th></tr>
 </thead>
 <tbody>
-<tr><td><code>exit</code> or <code>quit</code></td><td>Leave the shell.</td></tr>
-<tr><td><code>ts</code></td><td>Toggle the printing of expression values (the <code>-&gt;</code> lines). It still prints what <code>print</code> and <code>println</code> print.</td></tr>
-<tr><td><code>clear</code></td><td>Clear the terminal.</td></tr>
+<tr><td><code>vector(x, y, ...)</code></td><td>numbers to <code>vector[int]</code> or <code>vector[float]</code></td><td>a vector with one component per argument</td></tr>
+<tr><td><code>vector()</code></td><td><code>vector[float]</code></td><td>the 3-dimensional zero vector <code>&lt;0.0, 0.0, 0.0&gt;</code></td></tr>
 </tbody>
 </table>
 </div>
-<p>The special commands are only recognised when they are the entire line and you are not in the middle of a multi-line statement.</p>
-<h3 id="1462-a-session"><a class="header" href="#1462-a-session">14.6.2 A session</a></h3>
-<p>Here is a session, in the form of a file of lines that is fed to the shell. The program <code>repl1.txt</code> is shown first, then what the shell printed for it.</p>
-<pre><code class="language-text">let x = 5
-x * 2
-let names = ["ada", "bob"]
-names
-define function twice(n): {
-    return n * 2
+<p>Every argument must be an <code>int</code> or a <code>float</code>. If all are ints the vector holds ints; one float makes every component a float (<code>vector(1, 2.5)</code> is <code>&lt;1.0, 2.5&gt;</code>). A bool, a string, <code>None</code> or a list is a <code>TypeError</code>, and an int that does not fit in 64 bits is an <code>OverflowError</code>. There is no limit on the number of components.</p>
+<pre><code class="language-ymm">import Vector
+
+define function main(): {
+   println(vector(), vector(7), vector(1, 2.5), vector(1, 2, 3))
+   let const squares = vector(1, 4, 9, 16)
+   println(squares, squares.dimension(), typeof(squares), length(squares))
+   println(&lt;1, 2&gt; + &lt;3, 4&gt;, vector(1, 2) === vector(1, 2.0), vector(1, 2) === vector(2, 1))
+   try: { vector(1, "a") } catch TypeError as e do: { println(e.message) }
+   try: { vector(true) } catch TypeError as e do: { println(e.message) }
+   try: { vector(None) } catch TypeError as e do: { println(e.message) }
+   try: { vector([1, 2]) } catch TypeError as e do: { println(e.message) }
+   try: { vector(2**70) } catch OverflowError as e do: { println(e.message) }
 }
-twice(21)
-x = twice(x)
-x
-if x &gt; 5: {
-    println("big")
+</code></pre>
+<pre><code class="language-text">&lt;0.0, 0.0, 0.0&gt; &lt;7&gt; &lt;1.0, 2.5&gt; &lt;1, 2, 3&gt;
+&lt;1, 4, 9, 16&gt; 4 vector 4
+&lt;4, 6&gt; true false
+Vector arguments must be numbers
+Vector arguments must be numbers
+Vector arguments must be numbers
+Vector arguments must be numbers
+an int element of a vector must fit 64 bits (a result outgrew the int range)
+</code></pre>
+<p>The module has no members of its own besides the function, so <code>import Vector</code> gives you <code>vector</code>. The named form <code>import vector from Vector</code> and the star form <code>import * from Vector</code> run the same way:</p>
+<pre><code class="language-ymm">import Vector
+
+define function main(): {
+   println(vector(3, 4))
 }
-println("hi")
-define class Dot: {
-    #public:
-        define function __construct__(a): { let self.a = a }
-    #private:
-    #protected:
+</code></pre>
+<pre><code class="language-text">&lt;3, 4&gt;
+</code></pre>
+<h3 id="1462-reference-operators"><a class="header" href="#1462-reference-operators">14.6.2 Reference: operators</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Expression</th><th>Result</th></tr>
+</thead>
+<tbody>
+<tr><td><code>a + b</code>, <code>a - b</code></td><td>componentwise; <code>ValueError</code> (“Vector dimension mismatch”) for different sizes</td></tr>
+<tr><td><code>a * k</code>, <code>k * a</code>, <code>a / k</code></td><td>scale every component; <code>/</code> always gives floats</td></tr>
+<tr><td><code>a * b</code></td><td>the dot product of two vectors of one size</td></tr>
+<tr><td><code>-a</code></td><td>every component negated</td></tr>
+<tr><td><code>a === b</code></td><td><code>true</code> when the sizes match and the components are equal (<code>1</code> equals <code>1.0</code>)</td></tr>
+<tr><td><code>a[i]</code>, <code>a[i] = x</code></td><td>read and write one component; negative indexes count from the end; <code>IndexError</code> out of range</td></tr>
+<tr><td><code>a[i:j]</code></td><td>a slice, as a vector</td></tr>
+<tr><td><code>length(a)</code>, <code>sum(a)</code>, <code>list(a)</code>, <code>for x in a</code></td><td>the number of components (the same as <code>dimension()</code>), their sum (<code>sum(vector(1, 2, 3))</code> is <code>6</code>), a list, iteration</td></tr>
+<tr><td><code>a + 1</code></td><td><code>TypeError</code>: a vector and a scalar do not add</td></tr>
+</tbody>
+</table>
+</div>
+<p><code>==</code> on vectors follows the loose rule of Chapter 3, so it compares truthiness; use <code>===</code> to compare the components.</p>
+<h3 id="1463-reference-methods"><a class="header" href="#1463-reference-methods">14.6.3 Reference: methods</a></h3>
+<p>The strict signatures use <code>T</code> for the element type of the receiver. Methods marked “in place” change the receiver and return it.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Method</th><th>Strict signature</th><th>Notes</th></tr>
+</thead>
+<tbody>
+<tr><td><code>dimension()</code></td><td><code>() -&gt; int</code></td><td>the number of components</td></tr>
+<tr><td><code>magnitude()</code></td><td><code>() -&gt; float</code></td><td>the Euclidean length</td></tr>
+<tr><td><code>unitVec()</code></td><td><code>() -&gt; vector[float]</code></td><td>length 1; <code>MathError</code> for the zero vector</td></tr>
+<tr><td><code>dot(other)</code></td><td><code>(vector[int]) -&gt; int</code>, <code>(vector[U]) -&gt; float</code></td><td><code>ValueError</code> (“Dimension mismatch”) for different sizes; <code>TypeError</code> if <code>other</code> is not a vector</td></tr>
+<tr><td><code>cross(other)</code></td><td><code>(vector[int]) -&gt; float | vector[int]</code>, <code>(vector[U]) -&gt; float | vector[float]</code></td><td>two 3-D vectors give a vector; two 2-D vectors give the number <code>x1*y2 - y1*x2</code>; other sizes are a <code>ValueError</code></td></tr>
+<tr><td><code>projectOnto(other)</code></td><td><code>(vector[U]) -&gt; vector[float]</code></td><td><code>MathError</code> when <code>other</code> is the zero vector; projecting the zero vector gives zero</td></tr>
+<tr><td><code>vector_reversal()</code></td><td><code>() -&gt; self</code></td><td>in place: reverses the components</td></tr>
+<tr><td><code>expand(n)</code></td><td><code>(int) -&gt; self</code></td><td>in place: appends <code>n</code> zeros; negative <code>n</code> is a <code>ValueError</code>, a float is a <code>TypeError</code></td></tr>
+<tr><td><code>shrink(n)</code></td><td><code>(int) -&gt; self</code></td><td>in place: removes the last <code>n</code> components; the vector must keep at least one</td></tr>
+<tr><td><code>All_Of(f)</code>, <code>Any_Of(f)</code>, <code>None_Of(f)</code>, <code>One_Of(f)</code></td><td><code>(function[(T) -&gt; bool]) -&gt; bool</code></td><td>all, any, none, or exactly one component satisfies <code>f</code></td></tr>
+<tr><td><code>find(f)</code></td><td><code>(function[(T) -&gt; bool]) -&gt; T | None</code></td><td>the first component for which <code>f</code> is true</td></tr>
+<tr><td><code>select(f)</code>, <code>reject(f)</code></td><td><code>(function[(T) -&gt; bool]) -&gt; vector[T]</code></td><td>the components that pass, or do not pass</td></tr>
+<tr><td><code>partition(f)</code></td><td><code>(function[(T) -&gt; bool]) -&gt; list[vector[T]]</code></td><td><code>[passing, failing]</code></td></tr>
+<tr><td><code>map(f)</code></td><td><code>(function[(T) -&gt; int]) -&gt; vector[int]</code>, <code>(... -&gt; float) -&gt; vector[float]</code>, <code>(... -&gt; U) -&gt; list[U]</code></td><td>a vector when <code>f</code> returns numbers, a list otherwise</td></tr>
+</tbody>
+</table>
+</div>
+<p>There is no <code>sorted</code>, <code>append</code> or <code>pop</code> on a vector: its length changes only through <code>expand</code> and <code>shrink</code>.</p>
+<h3 id="1464-dot-cross-length-and-projection"><a class="header" href="#1464-dot-cross-length-and-projection">14.6.4 Dot, cross, length and projection</a></h3>
+<pre><code class="language-ymm">import Vector
+
+define function main(): {
+   let const a = vector(1, 2, 3)
+   let const b = vector(4, 5, 6)
+   println(a.dot(b), a * b, a.dot(vector(4, 5, 6.0)))
+   println(a.cross(b), vector(1, 2).cross(vector(3, 4)), a.cross(vector(1.5, 2, 3)))
+   println(vector(3, 4).magnitude(), vector(3, 4).unitVec(), a.projectOnto(vector(1, 0, 0)))
+   println(vector(0, 0, 0).projectOnto(vector(1, 0, 0)))
+   try: { vector(0, 0).unitVec() } catch MathError as e do: { println(e.message) }
+   try: { a.projectOnto(vector(0, 0, 0)) } catch MathError as e do: { println(e.message) }
+   try: { a.dot(vector(1, 2)) } catch ValueError as e do: { println(e.message) }
+   try: { vector(1).cross(vector(2)) } catch ValueError as e do: { println(e.message) }
+   try: { vector(1, 2, 3, 4).cross(vector(1, 2, 3, 4)) } catch ValueError as e do: { println(e.message) }
+   try: { a.dot([1, 2, 3]) } catch TypeError as e do: { println(e.message) }
+   try: { a.magnitude(1) } catch ArgumentError as e do: { println(e.message) }
 }
-let d = Dot(3)
-d.a
-d.b
-x +
-    1
-x * )
-import Math
-Math.Sqrt(2)
-ts
-x
-ts
-x
-exit
 </code></pre>
-<pre><code class="language-bash">ymm &lt; repl1.txt
+<pre><code class="language-text">32 32 32.0
+&lt;-3, 6, -3&gt; -2.0 &lt;0.0, 1.5, -1.0&gt;
+5.0 &lt;0.6, 0.8&gt; &lt;1.0, 0.0, 0.0&gt;
+&lt;0.0, 0.0, 0.0&gt;
+Cannot get unit vector of zero vector
+Cannot project onto zero vector
+Dimension mismatch
+The cross product is only defined for 2D and 3D vectors
+Binary cross product is not defined for dimensions &gt; 3
+Argument must be a vector
+magnitude() takes no arguments
 </code></pre>
-<pre><code class="language-text">y-- 1.0.0 Interactive Shell
-Type 'exit' to quit.
-Type 'ts' to toggle output suppression.
-Type 'clear' to clear the screen.
--&gt; 10
--&gt; ["ada", "bob"]
--&gt; 42
--&gt; 10
-big
-hi
--&gt; 3
-error[E0015 AttributeError]: Instance of 'Dot' has no attribute 'b'
- --&gt; &lt;input&gt;:1:2
-  |
-1 | d.b
-  |  ^
-  = note: AttributeError (code -3020000): an object has no such field or method
+<p>The dot product of two int vectors is an <code>int</code>, and of an int and a float vector a float. The 2-D cross product is a single number (<code>-2.0</code> here, a float because the module computes it in floating point), the 3-D one a vector. The projection of <code>&lt;1, 2, 3&gt;</code> onto the x axis is <code>&lt;1.0, 0.0, 0.0&gt;</code>. A vector method that is called with an argument it does not take (<code>a.magnitude(1)</code>) is an <code>ArgumentError</code>.</p>
+<h3 id="1465-changing-a-vector-in-place"><a class="header" href="#1465-changing-a-vector-in-place">14.6.5 Changing a vector in place</a></h3>
+<p><code>vector_reversal</code>, <code>expand</code> and <code>shrink</code> change the vector they are called on and return that same vector. This is different from the other collections’ non-mutating methods, and it is easy to miss when you print the result of a call:</p>
+<pre><code class="language-ymm">import Vector
 
--&gt; 11
-error[E0008 SyntaxError]: Expected expression
- --&gt; &lt;input&gt;:1:5
-  |
-1 | x * )
-  |     ^ found ')'
+define function main(): {
+   let v = vector(1, 2, 3)
+   let const r = v.vector_reversal()
+   println(v, r)
+   let w = vector(1, 2)
+   w.expand(2)
+   println(w)
+   w.shrink(1)
+   w[0] = 9
+   println(w, w[-1], w[0:2])
+   let const u = vector(1, 2)
+   let c = $u
+   c.expand(1)
+   println(u, c)
+   println(vector(1.5, 2).expand(1))
+   try: { vector(1, 2, 3).shrink(3) } catch ValueError as e do: { println(e.message) }
+   try: { vector(1, 2).expand(-1) } catch ValueError as e do: { println(e.message) }
+   try: { vector(1, 2).expand(1.5) } catch TypeError as e do: { println(e.message) }
+   try: { println(v[3]) } catch IndexError as e do: { println(e.message) }
+}
+</code></pre>
+<pre><code class="language-text">&lt;3, 2, 1&gt; &lt;3, 2, 1&gt;
+&lt;1, 2, 0, 0&gt;
+&lt;9, 2, 0&gt; 0 &lt;9, 2&gt;
+&lt;1, 2&gt; &lt;1, 2, 0&gt;
+&lt;1.5, 2.0, 0&gt;
+Vector cannot be shrunk below 1 dimension
+Cannot expand by negative amount
+expand() needs an int argument, got float()
+Vector index out of range
+</code></pre>
+<p>After <code>v.vector_reversal()</code>, both <code>v</code> and <code>r</code> show <code>&lt;3, 2, 1&gt;</code> because <code>r</code> is <code>v</code>. <code>w.expand(2)</code> grew <code>w</code> itself. To keep the original, copy first with <code>$</code> (<code>c = $u</code> above: <code>u</code> stays <code>&lt;1, 2&gt;</code>). An in-place <code>expand</code> on a float vector appends an integer zero, so the components of <code>vector(1.5, 2).expand(1)</code> print as <code>&lt;1.5, 2.0, 0&gt;</code>. <code>shrink</code> refuses to produce an empty vector, and <code>v[3]</code> on a three-component vector is an <code>IndexError</code>.</p>
+<h3 id="1466-functional-methods-and-operators"><a class="header" href="#1466-functional-methods-and-operators">14.6.6 Functional methods and operators</a></h3>
+<pre><code class="language-ymm">import Vector
 
--&gt; 1.4142135623730951
-output suppression enabled
-output suppression disabled
--&gt; 10
-Exiting the interactive shell...
+define function main(): {
+   let const v = vector(1, 2, 3, 4)
+   let const big = define lambda function(x): { return x &gt; 2 }
+   println(v.All_Of(big), v.Any_Of(big), v.None_Of(big), v.One_Of(define lambda function(x): { return x === 4 }))
+   println(v.find(big), v.find(define lambda function(x): { return x &gt; 9 }))
+   println(v.select(big), v.reject(big), v.partition(big))
+   println(v.map(define lambda function(x): { return x * 10 }), v.map(define lambda function(x): { return x / 2 }))
+   println(v.map(define lambda function(x): { return string(x) }))
+   println([x * x for x in v], sum(v), list(v), v / 2, -v, 2 * v, v - v)
+   try: { println(v + 1) } catch TypeError as e do: { println(e.message) }
+   try: { println(&lt;1, 2&gt; + &lt;1, 2, 3&gt;) } catch ValueError as e do: { println(e.message) }
+}
 </code></pre>
-<p>Go through the output.</p>
-<ul>
-<li><code>let x = 5</code> produced no output. A statement that is not an expression does not print anything.</li>
-<li><code>x * 2</code> printed <code>-&gt; 10</code>. An expression statement has its value printed, in the form you would write it in a program: strings have their quotes, so <code>-&gt; ["ada", "bob"]</code> is a list of two strings and <code>-&gt; "now text"</code> (in the next transcript) is a string. A number, a list and a string are no longer easy to confuse.</li>
-<li><code>define function twice</code> spans three lines. The shell notices the open <code>{</code> and keeps reading until the braces balance. It does the same for unclosed parentheses and square brackets, and for an expression that is plainly unfinished: <code>x +</code> at the end of a line continues on the next line, so <code>x +</code> followed by <code>    1</code> evaluated to <code>-&gt; 11</code>.</li>
-<li><code>x = twice(x)</code> printed nothing, because an assignment is a statement. The following <code>x</code> shows <code>-&gt; 10</code>: the variable was assigned 5 * 2.</li>
-<li><code>println("hi")</code> printed <code>hi</code> and nothing else. <code>println</code> is a call, but the shell does not echo the <code>None</code> it returns, so no <code>-&gt; None</code> clutters the output.</li>
-<li>The class definition and the variable <code>d</code> persisted from line to line. Everything you define stays defined until you leave.</li>
-<li>The error for <code>d.b</code> was reported with the same format as in a file, with the location <code>&lt;input&gt;:1:2</code>, and the shell carried on. An error in the shell never ends the session. A line that can never be completed, such as <code>x * )</code>, is reported at once as a syntax error.</li>
-<li><code>import Math</code> worked, and <code>Math.Sqrt(2)</code> printed <code>-&gt; 1.4142135623730951</code>, the shortest text that reads back as the same float.</li>
-<li>After <code>ts</code>, <code>x</code> printed nothing, because the value printing was turned off. After a second <code>ts</code>, <code>-&gt; 10</code> came back.</li>
-</ul>
-<h3 id="1463-how-the-shell-differs-from-a-file"><a class="header" href="#1463-how-the-shell-differs-from-a-file">14.6.3 How the shell differs from a file</a></h3>
-<p>Three rules of the language are relaxed for the shell.</p>
-<ol>
-<li><strong>Statements at the top level.</strong> In a file, only declarations may appear outside functions, and a program must have <code>main</code>. In the shell you can write <code>if</code>, <code>for</code>, <code>println(...)</code> and assignments directly. The shell compiles each entry as a separate small program in a “REPL mode” that allows this, and runs it against the globals left by earlier entries.</li>
-<li><strong>Variables can be redeclared and change type.</strong> <code>let a = 1</code> followed by <code>let a = "now text"</code> is accepted, and <code>a</code> then prints <code>-&gt; "now text"</code>. In a file the second <code>let</code> in the same scope would be a <code>redeclared-variable</code> lint. Functions are different: a second definition of a function with the <em>same parameters</em> is an error even in the shell, in a file as well, because the second would silently replace the first. A definition with other parameters is a new overload, and both exist.</li>
-<li><strong>No lints.</strong> The shell does not run the linter. A typo in a variable name is an error when that line runs, and you do not get the warnings about unused variables, unreachable code and the rest (Chapter 12).</li>
-</ol>
-<pre><code class="language-text">let a = 1
-let a = "now text"
-a
-define function f(): { return 1 }
-define function f(): { return 2 }
-f()
-define function g(n): { return n }
-define function g(n, m): { return n + m }
-g(1) 
-g(1, 2)
-let total = 1 +
-    2 +
-    3
-total
-"quoted"
-[1, "two", 3.0]
-let k := 5
-k = "five"
-k = 7
-k
-let unused = 3
-exit
+<pre><code class="language-text">false true false true
+3 None
+&lt;3, 4&gt; &lt;1, 2&gt; [&lt;3, 4&gt;, &lt;1, 2&gt;]
+&lt;10, 20, 30, 40&gt; &lt;0.5, 1.0, 1.5, 2.0&gt;
+["1", "2", "3", "4"]
+[1, 4, 9, 16] 10 [1, 2, 3, 4] &lt;0.5, 1.0, 1.5, 2.0&gt; &lt;-1, -2, -3, -4&gt; &lt;2, 4, 6, 8&gt; &lt;0, 0, 0, 0&gt;
+Unsupported operand types for +: vector() and int()
+Vector dimension mismatch
 </code></pre>
-<pre><code class="language-bash">ymm &lt; repl2.txt | tail -n +5
-</code></pre>
-<pre><code class="language-text">-&gt; "now text"
-error[E0013 NameError]: Function 'f' is already defined with the same parameters
- --&gt; &lt;input&gt;:1:1
-  |
-1 | define function f(): { return 2 }
-  | ^^^^^^
-  = note: NameError (code -3010000): a function was defined twice with the same parameters
+<p><code>select</code>, <code>reject</code>, <code>partition</code> and <code>map</code> keep the result a vector as long as the values are numbers; <code>map</code> with a function that returns strings gives a list. <code>v / 2</code> gives floats (<code>&lt;0.5, 1.0, ...&gt;</code>), while <code>v - v</code> stays an int vector. Adding a scalar to a vector is a <code>TypeError</code>, and two vectors of different sizes cannot be added.</p>
+<h3 id="1467-strict-mode-and-native-code"><a class="header" href="#1467-strict-mode-and-native-code">14.6.7 Strict mode and native code</a></h3>
+<p>A strict program gives vectors a type: <code>vector[int]</code> or <code>vector[float]</code>. The constructor’s element type follows its arguments (all ints: <code>vector[int]</code>; any float, or no argument: <code>vector[float]</code>), and the checker refuses a non-number argument (<code>a vector holds numbers, found str</code>) and a wrong declared element type. Lambdas passed to the functional methods are typed from the element type.</p>
+<pre><code class="language-ymm">#mode=strict
+import Vector
 
--&gt; 1
--&gt; 1
--&gt; 3
--&gt; 6
--&gt; "quoted"
--&gt; [1, "two", 3.0]
-error[E0017 TypeError]: Cannot change type of locked variable 'k'
- --&gt; &lt;input&gt;:1:1
-  |
-1 | k = "five"
-  | ^
-  = note: TypeError (code -3030000): a value has the wrong type for the operation
-
--&gt; 7
-Exiting the interactive shell...
+define function main() -&gt; None: {
+   let const a: vector[int] = vector(1, 2, 3)
+   let const b: vector[int] = vector(4, 5, 6)
+   let const d: int = a.dot(b)
+   let const m: float = a.magnitude()
+   let const evens: vector[int] = a.select(define lambda function(x: int) -&gt; bool: { return x % 2 === 0 })
+   println(a + b, d, m, evens, a.cross(b))
+}
 </code></pre>
-<p>(The banner, the first four lines of output, was cut with <code>tail</code>.) The redefinition of <code>f</code> is refused with a <code>NameError</code> that names the function. <code>g(1)</code> and <code>g(1, 2)</code> find two different overloads. The <code>let total = 1 +</code> spread over three lines continued as one entry and gave 6. A variable locked with <code>:=</code> keeps its lock in the shell: <code>k = "five"</code> is a <code>TypeError</code>, and <code>k = 7</code> afterwards works, because the variable was not damaged.</p>
-<p>Everything else is the same: the same lexer, parser, compiler and VM, the same errors, the same modules. A function defined in the shell is a normal function, and the loop and arithmetic speed are those of a program in a file.</p>
-<h3 id="1464-working-habits"><a class="header" href="#1464-working-habits">14.6.4 Working habits</a></h3>
-<ul>
-<li>Use the shell to check a library function’s exact return value before you write code around it: <code>Math.Sqrt(2)</code>, <code>"a,b".split(",")</code>, <code>length([1,2])</code>.</li>
-<li>Use it to test one function at a time. Paste the definition, then call it with awkward arguments.</li>
-<li>Do not build programs in it. There is no way to save a session, and the first mistake in a long definition means retyping it. Write a file, run it, and keep the shell for questions.</li>
-<li>To run a prepared set of lines, use a redirect as shown above: <code>ymm &lt; lines.txt</code>. This is also a convenient way to write quick regression checks for yourself.</li>
-</ul>
+<pre><code class="language-text">&lt;5, 7, 9&gt; 32 3.7416573867739413 &lt;2&gt; &lt;-3, 6, -3&gt;
+</code></pre>
+<p>A program with three mistakes (the lines below are the error lines of the checker’s output):</p>
+<pre><code class="language-ymm">#mode=strict
+import Vector
+
+define function main() -&gt; None: {
+   let const a = vector(1, "x")
+   let const b: vector[int] = vector(1, 2)
+   let const c: int = b.magnitude()
+   println(a, c)
+}
+</code></pre>
+<pre><code class="language-text">error[S0001 untyped-declaration]: variable 'a' has no type
+error[S0017 type-mismatch]: a vector holds numbers, found str
+error[S0017 type-mismatch]: cannot initialise 'c': found float, expected int
+error: could not compile vector_strict_bad.ymm (3 errors)
+</code></pre>
+<p>Vector methods run through the VM’s own vector code in native builds, so results and error messages are the same.</p>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
-<p>Exercise 14-23. Start the shell and define a function with a loop that spans several lines. Introduce a syntax error on the last line. What happens to the lines you already typed?</p>
-<p>Exercise 14-24. In the shell, define a function <code>h(n)</code>, then define it again with the same parameter list, then with two parameters. Which of the three definitions are accepted, and which calls work afterwards?</p>
-<p>Exercise 14-25. Use <code>ts</code> to turn off value printing, run a series of definitions quickly, and turn it back on. Why would this be useful for a script piped into the shell?</p>
+<p>Exercise 14-15. Write <code>angle_between(a, b)</code> that returns the angle in radians between two vectors, using <code>dot</code>, <code>magnitude</code> and <code>Math.Arccos</code>.</p>
+<p>Exercise 14-16. Build the vector of the first five squares by writing the five arguments to <code>vector(...)</code>, then find its <code>magnitude()</code> and <code>unitVec()</code>.</p>
 
                     </main>
 

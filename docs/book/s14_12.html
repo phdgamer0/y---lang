@@ -3,7 +3,7 @@
     <head>
         <!-- Book generated using mdBook -->
         <meta charset="UTF-8">
-        <title>15.10 Editing compiled programs - The y-- Book</title>
+        <title>14.12 Socket - The y-- Book</title>
 
 
         <!-- Custom HTML head -->
@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
+            window.path_to_searchindex_js = "searchindex-36efa68e.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-04f2e6ff.js"></script>
+        <script src="toc-a46c433f.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -173,254 +173,87 @@
 
                 <div id="mdbook-content" class="content">
                     <main>
-                        <h2 id="1510-editing-compiled-programs"><a class="header" href="#1510-editing-compiled-programs">15.10 Editing compiled programs</a></h2>
-<p>A <code>.yb</code> file is an ordinary text file, so any tool that edits text can patch a compiled program. This section shows the useful patches and, as important, the limits. We use a small program with a function and a deliberate division by zero.</p>
-<pre><code class="language-ymm">define function total(const price, const qty): {
-    return price * qty + 5
-}
+                        <h2 id="1412-socket"><a class="header" href="#1412-socket">14.12 Socket</a></h2>
+<p><strong><code>Socket</code> is not part of <code>ymm</code>.</strong> A program that says <code>import Socket</code> fails, as it would for any module that does not exist:</p>
+<pre><code class="language-ymm">import Socket
 
 define function main(): {
-    println("total:", total(12, 3))
-    println(10 / 0)
+   println(typeof(Socket))
 }
 </code></pre>
-<pre><code class="language-bash">ymm -c -h price.ymm
-ymm -c price.ymm
-</code></pre>
-<pre><code class="language-text">warning[W0030 division-by-zero]: division by zero
- --&gt; price.ymm:7:16
+<pre><code class="language-text">error[E0041 ModuleNotFoundError]: Unknown module 'Socket'
+ --&gt; socket_missing.ymm:1
   |
-7 |     println(10 / 0)
-  |                ^
-  = help: this raises DivisionByZeroError every time it runs
+1 | import Socket
+  | ^^^^^^
+  = note: ModuleNotFoundError (code -3200100): no module with that name or path exists
+  = help: the library 'Socket' is not installed; install it with `yenv install Socket`, or to import a file name it with its extension: import "Socket.ymm"
 
-warning: price.ymm (1 warning)
-Successfully compiled to price.yb
-warning[W0030 division-by-zero]: division by zero
- --&gt; price.ymm:7:16
-  |
-7 |     println(10 / 0)
-  |                ^
-  = help: this raises DivisionByZeroError every time it runs
-
-warning: price.ymm (1 warning)
-Successfully compiled to price.ymc
+Program crashed: error code -3200100, process exit status 1
 </code></pre>
-<pre><code class="language-text">0000  GET_LOCAL 0 @2:12
-0002  GET_LOCAL 1 @2:20
-0004  MUL @2:18
-0005  CONSTANT 0 @2:26
-0007  ADD @2:24
-0008  RETURN @2:5
-0009  NOTYPE @1:1
-0010  RETURN @1:1
-</code></pre>
-<pre><code class="language-text">.const
-0 : STR "total:"
-1 : INT 12
-2 : INT 3
-3 : STR "total"
-4 : STR "println"
-5 : INT 10
-6 : INT 0
-</code></pre>
-<p>The compiler prints a lint warning, <code>division-by-zero</code>, for the literal <code>10 / 0</code>, as the output above shows. It does not fold that expression, so the <code>DIV</code> is in the file, and the error happens when the program runs.</p>
-<h3 id="15101-patching-a-constant"><a class="header" href="#15101-patching-a-constant">15.10.1 Patching a constant</a></h3>
-<p>The price is <code>12</code>, constant 1 of <code>main</code>. Change it to 20 with <code>sed</code>:</p>
-<pre><code class="language-bash">sed 's/^    1 : INT 12$/    1 : INT 20/' price.yb &gt; p1.yb
-diff price.yb p1.yb
-ymm p1.yb 2&gt;&amp;1 | head -1
-</code></pre>
-<pre><code class="language-text">44c44
-&lt;     1 : INT 12
----
-&gt;     1 : INT 20
-total: 65
-</code></pre>
-<p>The program computes <code>20 * 3 + 5 = 65</code>. The patch is one line, and the rest of the file is unchanged, including the positions and the <code>.source</code> header. A constant change cannot break anything the verifier looks at: the pool has the same number of entries and the same types. Changing the <strong>type</strong> of a constant is a different matter, because the verifier does not know what is on the stack. Turning <code>INT 12</code> into <code>STR "12"</code> is accepted, and the multiplication that follows becomes a string repeated three times, with 5 joined at the end:</p>
-<pre><code class="language-bash">sed 's/^    1 : INT 12$/    1 : STR "12"/' price.yb &gt; p8.yb
-ymm p8.yb 2&gt;&amp;1 | head -1
-</code></pre>
-<pre><code class="language-text">total: 1212125
-</code></pre>
-<h3 id="15102-patching-an-instruction"><a class="header" href="#15102-patching-an-instruction">15.10.2 Patching an instruction</a></h3>
-<p>An instruction can be replaced by another one with the same number of operand bytes, because that keeps every later address where it was. In <code>total</code>, the <code>MUL</code> at address 4 has no operands. <code>ADD</code> has none either.</p>
-<pre><code class="language-bash">sed 's/^    0004  MUL @2:18$/    0004  ADD @2:18/' price.yb &gt; p2.yb
-diff price.yb p2.yb
-ymm p2.yb 2&gt;&amp;1 | head -1
-</code></pre>
-<pre><code class="language-text">25c25
-&lt;     0004  MUL @2:18
----
-&gt;     0004  ADD @2:18
-total: 20
-</code></pre>
-<p>The result is <code>12 + 3 + 5 = 20</code>. Swapping <code>MUL</code> for <code>SUB</code> gives <code>12 - 3 + 5 = 14</code>, which <code>ymm</code> confirms when you run it (the file is <code>p9.yb</code>). In the same way, <code>LT</code> can become <code>GT</code> to flip a loop, <code>JUMP_IF_FALSE</code> can become <code>POP_JUMP_IF_FALSE</code> if you also fix the stack, and <code>GET_VAR 3</code> can name another global by changing the constant that it indexes. It is also possible to swap an instruction for one with a <strong>different</strong> number of operands, but then every later instruction moves, so every jump that crosses the change must be recomputed, and the addresses in the file must be updated if you want to keep reading it.</p>
-<p>You can add code at the end of a function without disturbing any jump, because no jump crosses the end. This program prints the sum of squares. The file <code>sumsq_add.yb</code> is the compiled <code>sumsq.yb</code> with one new constant (<code>6 : STR "patched"</code>) and four new instructions before the final <code>NOTYPE</code>.</p>
-<pre><code class="language-ymm">define function square(n) -&gt; int(): {
-    return n * n
-}
-
-define function main(): {
-    let total = 0
-    for i in range(1, 4) do: {
-        total += square(i)
-    }
-    println(total)
+<p>The manual page <code>Documentations/LibDoc/Socket/socket.txt</code> describes a <code>Socket</code> module, and says in its first lines that it belongs to an external library (<code>liby-socket</code>) that would be installed like <code>Raylib</code>, next to <code>ymm</code>, in <code>./build</code> or in <code>~/.yenv/lib</code>. No such library was installed here, so nothing below the manual was run. The source of <code>ymm</code> contains no socket code.</p>
+<p>Because the import is an ordinary statement, a program can test for the module with <code>try</code>:</p>
+<pre><code class="language-ymm">define function main(): {
+   try: {
+      import Socket
+      println("Socket is installed:", typeof(Socket))
+   } catch ModuleNotFoundError as e do: {
+      println("no Socket module:", e.message)
+   }
 }
 </code></pre>
-<pre><code class="language-bash">ymm -c -h sumsq.ymm
-diff sumsq.yb sumsq_add.yb
-ymm sumsq_add.yb
+<pre><code class="language-text">no Socket module: Unknown module 'Socket'
 </code></pre>
-<pre><code class="language-text">warning[W0044 never-changed]: 'n' is never changed
- --&gt; sumsq.ymm:1:24
+<p>In a <code>#mode=strict</code> file the same import is refused at compile time:</p>
+<pre><code class="language-ymm">#mode=strict
+import Socket
+
+define function main() -&gt; None: {
+   println(1)
+}
+</code></pre>
+<pre><code class="language-text">error[S0027 no-signature]: the library 'Socket' has no strict signatures yet
+ --&gt; socket_strict.ymm:2:8
   |
-1 | define function square(n) -&gt; int(): {
-  |                        ^ only read
-  = help: write `const n` in the parameter list; a write in the body then raises an error at once
-  = suggestion: make it const: `const n`
-1 ~ define function square(const n) -&gt; int(): {
+2 | import Socket
+  |        ^^^^^^ no signatures
+  = help: covered: Math, Random, Time, Os, System, Regex, FileStream, Vector, Events, Serial (see docs/strict-mode-log-s2.md and -s19.md); the rest need a file without `#mode=strict`
 
-warning: sumsq.ymm (1 warning)
-Successfully compiled to sumsq.yb
-42a43
-&gt;     6 : STR "patched"
-66c67,71
-&lt;     0043  NOTYPE @5:1
----
-&gt;     0043  CONSTANT 6
-&gt;     0045  GET_VAR 5
-&gt;     0047  CALL 1
-&gt;     0049  POP
-&gt;     0050  NOTYPE @5:1
-14
-patched
+error: could not compile socket_strict.ymm (1 error)
 </code></pre>
-<p>The new instructions are <code>CONSTANT 6</code>, <code>GET_VAR 5</code> (<code>println</code>), <code>CALL 1</code> and <code>POP</code>. The constant was added at the end of the pool, so no index changed. The new addresses (0043 to 0049) are the real ones, but the <code>NOTYPE</code> and the <code>RETURN</code> below them still show their old addresses, 0043 and 0044, in the file. That does not matter, because the loader ignores addresses. It would matter if you wanted to read the file again with confidence.</p>
-<h3 id="15103-patching-a-binary-file"><a class="header" href="#15103-patching-a-binary-file">15.10.3 Patching a binary file</a></h3>
-<p>A <code>.ymc</code> can be patched with a hex editor or with <code>dd</code>. It is more work, because you have to find the bytes, and it is limited to changes that keep the size of the file the same. The chunk is stored as a code size, the code bytes, a constant count and then the constants (section 14.1.9). An integer constant is a type byte (2 for <code>INT</code>), a flag byte for const (0) and eight bytes of value, little-endian. The price 12 therefore looks like <code>02 00 0c 00 00 00 00 00 00 00</code> somewhere in the file. Look for it.</p>
-<pre><code class="language-bash">xxd -s 432 -l 16 price.ymc
-</code></pre>
-<pre><code class="language-text">000001b0: 0200 0c00 0000 0000 0000 0200 0300 0000  ................
-</code></pre>
-<p>(The offset 432 depends on the length of the source path stored in the header, which is why it differs from machine to machine. Find the pattern with <code>xxd price.ymc</code> and look for <code>0200 0c00 0000</code>.) The value byte is at offset 434. Replace it by 20 (hexadecimal 14) with <code>dd</code>, and run the result.</p>
-<pre><code class="language-bash">cp price.ymc p3.ymc
-printf '\x14' | dd of=p3.ymc bs=1 seek=434 conv=notrunc 2&gt;/dev/null
-cmp -l price.ymc p3.ymc
-ymm p3.ymc 2&gt;&amp;1 | head -1
-</code></pre>
-<pre><code class="language-text">435  14  24
-total: 65
-</code></pre>
-<p><code>cmp -l</code> lists the one byte that differs: offset 435 in its one-based counting, old value 14 (octal for 12), new value 24 (octal for 20). The program prints 65, as with the text patch. Anything that changes the length of the file, such as a longer string, would change the counts that follow it and corrupt every offset in the file, so that is what the text format is for.</p>
-<h3 id="15104-the-line-table-and-the-source-header"><a class="header" href="#15104-the-line-table-and-the-source-header">15.10.4 The line table and the source header</a></h3>
-<p>Two kinds of information in the file are not code: the positions (<code>@line:col</code>) and the <code>.source</code> header. They do not affect what the program does, but they affect what its error messages say, and the VM trusts them completely.</p>
-<p>Take the error in <code>price.ymm</code>: the division at line 7, column 16. The compiled program reports it with the source line quoted, because the <code>.ymm</code> still has the size and the hash that the header says it has.</p>
-<pre><code class="language-bash">ymm price.yb 2&gt;&amp;1 | tail -9
-</code></pre>
-<pre><code class="language-text">total: 41
-error[E0050 DivisionByZeroError]: Division by zero
- --&gt; price.ymm:7:16  in main()
-  |
-7 |     println(10 / 0)
-  |                ^
-  = note: DivisionByZeroError (code -3400100): a number was divided by zero
-
-Program crashed: error code -3400100, process exit status 1
-</code></pre>
-<p>The report is made from three things: the position of the failing instruction (<code>@7:16</code> on the <code>DIV</code>), the source file named in the header, and the check that the file is unchanged. Change the position, and the report follows it.</p>
-<pre><code class="language-bash">sed 's/^    0019  DIV @7:16$/    0019  DIV @2:12/' price.yb &gt; p4.yb
-ymm p4.yb 2&gt;&amp;1 | tail -9
-</code></pre>
-<pre><code class="language-text">total: 41
-error[E0050 DivisionByZeroError]: Division by zero
- --&gt; price.ymm:2:12  in main()
-  |
-2 |     return price * qty + 5
-  |            ^^^^^
-  = note: DivisionByZeroError (code -3400100): a number was divided by zero
-
-Program crashed: error code -3400100, process exit status 1
-</code></pre>
-<p>The error is the same division, but the report points at line 2 of the source and quotes <code>return price * qty + 5</code>, because that is where the line table says it is. The VM does not check that the position is sensible. If you strip all positions, the report keeps only the file name and the function.</p>
-<pre><code class="language-bash">sed 's/ @[0-9:]*//' price.yb &gt; p5.yb
-ymm p5.yb 2&gt;&amp;1 | tail -6
-</code></pre>
-<pre><code class="language-text">total: 41
-error[E0050 DivisionByZeroError]: Division by zero
- --&gt; price.ymm  in main()
-  = note: DivisionByZeroError (code -3400100): a number was divided by zero
-
-Program crashed: error code -3400100, process exit status 1
-</code></pre>
-<p>And if you remove the <code>.source</code> line, the report names the file after the <code>.yb</code> file (with <code>.ymm</code> in place of <code>.yb</code>), keeps the position, and cannot quote a line, because it has no source to quote.</p>
-<pre><code class="language-bash">grep -v '^.source' price.yb &gt; p6.yb
-ymm p6.yb 2&gt;&amp;1 | tail -6
-</code></pre>
-<pre><code class="language-text">total: 41
-error[E0050 DivisionByZeroError]: Division by zero
- --&gt; p6.ymm:7:16  in main()
-  = note: DivisionByZeroError (code -3400100): a number was divided by zero
-
-Program crashed: error code -3400100, process exit status 1
-</code></pre>
-<p>The same mechanism lets a hand-written file borrow a source. <code>divide.yb</code> is a tiny hand-written program that divides 10 by 0, with the position <code>@7:16</code> on the <code>DIV</code>. Without a header it reports only the position. Now copy the <code>.source</code> line from <code>price.yb</code> into a copy of it.</p>
-<pre><code class="language-bash">ymm divide.yb
-(head -1 divide.yb; grep '^.source' ../edit/price.yb; tail -n +2 divide.yb) &gt; divide_src.yb
-ymm divide_src.yb
-</code></pre>
-<pre><code class="language-text">error[E0050 DivisionByZeroError]: Division by zero
- --&gt; divide.ymm:7:16  in main()
-  = note: DivisionByZeroError (code -3400100): a number was divided by zero
-
-Program crashed: error code -3400100, process exit status 1
-error[E0050 DivisionByZeroError]: Division by zero
- --&gt; price.ymm:7:16  in main()
-  |
-7 |     println(10 / 0)
-  |                ^
-  = note: DivisionByZeroError (code -3400100): a number was divided by zero
-
-Program crashed: error code -3400100, process exit status 1
-</code></pre>
-<p>The hand-written file now shows line 7 of <code>price.ymm</code> as if it had compiled from it. That is a harmless trick here, but it shows the limit of the mechanism. The header says “these lines belong to this source”, and the loader believes it. It is not a signature that proves the bytecode came from that source. A patched program keeps its old header, so its errors keep quoting the source it was compiled from, even though it no longer does what that source says. If you patch a program in a way that matters, remove the <code>.source</code> line, or you will send whoever reads the error report to a line of code that is not running.</p>
-<h3 id="15105-what-can-go-wrong-and-what-cannot"><a class="header" href="#15105-what-can-go-wrong-and-what-cannot">15.10.5 What can go wrong, and what cannot</a></h3>
+<h3 id="14121-what-the-manual-describes-not-run"><a class="header" href="#14121-what-the-manual-describes-not-run">14.12.1 What the manual describes (not run)</a></h3>
+<p>The reference below is copied from the manual page. It is <strong>not verified</strong> against any binary.</p>
 <div class="table-wrapper">
 <table>
 <thead>
-<tr><th>Edit</th><th>Allowed?</th><th>Why</th></tr>
+<tr><th>Member</th><th>Manual signature</th></tr>
 </thead>
 <tbody>
-<tr><td>Change the value of a constant</td><td>yes</td><td>nothing depends on it except the program’s meaning</td></tr>
-<tr><td>Add a constant at the end of the pool</td><td>yes</td><td>existing indexes stay</td></tr>
-<tr><td>Insert a constant in the middle</td><td>no</td><td>every later index moves; instructions are not updated</td></tr>
-<tr><td>Replace an instruction by one of the same width</td><td>yes</td><td>addresses stay</td></tr>
-<tr><td>Replace an instruction by one of a different width</td><td>with care</td><td>all later addresses move; recompute every jump that crosses the change</td></tr>
-<tr><td>Insert or delete an instruction in straight-line code before a jump</td><td>with care</td><td>the same</td></tr>
-<tr><td>Add instructions at the end of a function, before the last <code>RETURN</code></td><td>yes</td><td>no jump crosses the end</td></tr>
-<tr><td>Delete a line without replacing it</td><td>usually breaks</td><td>jump offsets still count the old bytes</td></tr>
-<tr><td>Edit a <code>.ymc</code> and change its size</td><td>no</td><td>counts and offsets in the file stop agreeing</td></tr>
-<tr><td>Edit the <code>.source</code> line</td><td>allowed, and a lie</td><td>the hash is not a check on the bytecode</td></tr>
+<tr><td>constants</td><td><code>AF_INET</code>, <code>AF_INET6</code>, <code>SOCK_STREAM</code>, <code>SOCK_DGRAM</code>, <code>SOCK_RAW</code>, <code>IPPROTO_TCP</code>, <code>IPPROTO_UDP</code>, <code>SOL_SOCKET</code>, <code>SO_REUSEADDR</code>, <code>SO_BROADCAST</code></td></tr>
+<tr><td><code>Socket.create(domain, type, protocol)</code></td><td>returns a socket object</td></tr>
+<tr><td><code>s.bind(host, port)</code></td><td><code>none</code></td></tr>
+<tr><td><code>s.listen(backlog)</code></td><td><code>none</code></td></tr>
+<tr><td><code>s.accept()</code></td><td>a new socket object for the connection</td></tr>
+<tr><td><code>s.connect(host, port)</code></td><td><code>none</code></td></tr>
+<tr><td><code>s.send(data)</code></td><td>returns an int, the bytes sent</td></tr>
+<tr><td><code>s.recv(size)</code></td><td>returns a string</td></tr>
+<tr><td><code>s.close()</code></td><td><code>none</code></td></tr>
+<tr><td><code>s.setblocking(blocking)</code></td><td><code>none</code></td></tr>
+<tr><td><code>s.setsockopt(level, optname, value)</code></td><td><code>none</code></td></tr>
 </tbody>
 </table>
 </div>
-<p>The verifier is the safety net for all of these: a patch that breaks the structure of a function is refused at load, with a message that points at the address. A patch that keeps the structure and changes the meaning is accepted. This is the reason a <code>.ymc</code> or a <code>.yb</code> from a source you do not know should be treated like any executable.</p>
-<h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
-<p>Exercise 15-39. Patch <code>edit/price.yb</code> so that the program prints <code>total: 31</code>. Do it with a single instruction swap.</p>
-<p>Exercise 15-40. Add a line to <code>edit/sumsq.yb</code> that prints the number <code>99</code> after the sum. Which constants and instructions do you need?</p>
-<p>Exercise 15-41. Find the byte pattern of the constant <code>3</code> in <code>edit/price.ymc</code> (the quantity) and patch it to <code>4</code>. What is the new total?</p>
-<p>Exercise 15-42. Compile a program of your own that has an error at line 5. Edit the <code>.yb</code> so that the error is reported at line 1 instead. What do you have to change?</p>
+<p>Libraries that <code>ymm</code> loads at run time are described in section 13.5 and, for strict mode, in <code>docs/libraries.md</code>.</p>
 
                     </main>
 
                     <nav class="nav-wrapper" aria-label="Page navigation">
                         <!-- Mobile navigation buttons -->
-                            <a rel="prev" href="s15_9.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                            <a rel="prev" href="s14_11.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
                                 <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
                             </a>
 
-                            <a rel="next prefetch" href="s15_11.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                            <a rel="next prefetch" href="s14_13.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
                                 <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
                             </a>
 
@@ -430,11 +263,11 @@ Program crashed: error code -3400100, process exit status 1
             </div>
 
             <nav class="nav-wide-wrapper" aria-label="Page navigation">
-                    <a rel="prev" href="s15_9.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                    <a rel="prev" href="s14_11.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
                         <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
                     </a>
 
-                    <a rel="next prefetch" href="s15_11.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                    <a rel="next prefetch" href="s14_13.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
                         <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
                     </a>
             </nav>

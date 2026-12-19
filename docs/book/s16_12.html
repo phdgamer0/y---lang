@@ -3,7 +3,7 @@
     <head>
         <!-- Book generated using mdBook -->
         <meta charset="UTF-8">
-        <title>16.12 Socket - The y-- Book</title>
+        <title>16.12 Summary - The y-- Book</title>
 
 
         <!-- Custom HTML head -->
@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
+            window.path_to_searchindex_js = "searchindex-36efa68e.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-04f2e6ff.js"></script>
+        <script src="toc-a46c433f.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -173,77 +173,17 @@
 
                 <div id="mdbook-content" class="content">
                     <main>
-                        <h2 id="1612-socket"><a class="header" href="#1612-socket">16.12 Socket</a></h2>
-<p><strong><code>Socket</code> is not part of <code>ymm</code>.</strong> A program that says <code>import Socket</code> fails, as it would for any module that does not exist:</p>
-<pre><code class="language-ymm">import Socket
-
-define function main(): {
-   println(typeof(Socket))
-}
-</code></pre>
-<pre><code class="language-text">error[E0041 ModuleNotFoundError]: Unknown module 'Socket'
- --&gt; socket_missing.ymm:1
-  |
-1 | import Socket
-  | ^^^^^^
-  = note: ModuleNotFoundError (code -3200100): no module with that name or path exists
-  = help: the library 'Socket' is not installed; install it with `yenv install Socket`, or to import a file name it with its extension: import "Socket.ymm"
-
-Program crashed: error code -3200100, process exit status 1
-</code></pre>
-<p>The manual page <code>Documentations/LibDoc/Socket/socket.txt</code> describes a <code>Socket</code> module, and says in its first lines that it belongs to an external library (<code>liby-socket</code>) that would be installed like <code>Raylib</code>, next to <code>ymm</code>, in <code>./build</code> or in <code>~/.yenv/lib</code>. No such library was installed here, so nothing below the manual was run. The source of <code>ymm</code> contains no socket code.</p>
-<p>Because the import is an ordinary statement, a program can test for the module with <code>try</code>:</p>
-<pre><code class="language-ymm">define function main(): {
-   try: {
-      import Socket
-      println("Socket is installed:", typeof(Socket))
-   } catch ModuleNotFoundError as e do: {
-      println("no Socket module:", e.message)
-   }
-}
-</code></pre>
-<pre><code class="language-text">no Socket module: Unknown module 'Socket'
-</code></pre>
-<p>In a <code>#mode=strict</code> file the same import is refused at compile time:</p>
-<pre><code class="language-ymm">#mode=strict
-import Socket
-
-define function main() -&gt; None: {
-   println(1)
-}
-</code></pre>
-<pre><code class="language-text">error[S0027 no-signature]: the library 'Socket' has no strict signatures yet
- --&gt; socket_strict.ymm:2:8
-  |
-2 | import Socket
-  |        ^^^^^^ no signatures
-  = help: covered: Math, Random, Time, Os, System, Regex, FileStream, Vector, Events, Serial (see docs/strict-mode-log-s2.md and -s19.md); the rest need a file without `#mode=strict`
-
-error: could not compile socket_strict.ymm (1 error)
-</code></pre>
-<h3 id="16121-what-the-manual-describes-not-run"><a class="header" href="#16121-what-the-manual-describes-not-run">16.12.1 What the manual describes (not run)</a></h3>
-<p>The reference below is copied from the manual page. It is <strong>not verified</strong> against any binary.</p>
-<div class="table-wrapper">
-<table>
-<thead>
-<tr><th>Member</th><th>Manual signature</th></tr>
-</thead>
-<tbody>
-<tr><td>constants</td><td><code>AF_INET</code>, <code>AF_INET6</code>, <code>SOCK_STREAM</code>, <code>SOCK_DGRAM</code>, <code>SOCK_RAW</code>, <code>IPPROTO_TCP</code>, <code>IPPROTO_UDP</code>, <code>SOL_SOCKET</code>, <code>SO_REUSEADDR</code>, <code>SO_BROADCAST</code></td></tr>
-<tr><td><code>Socket.create(domain, type, protocol)</code></td><td>returns a socket object</td></tr>
-<tr><td><code>s.bind(host, port)</code></td><td><code>none</code></td></tr>
-<tr><td><code>s.listen(backlog)</code></td><td><code>none</code></td></tr>
-<tr><td><code>s.accept()</code></td><td>a new socket object for the connection</td></tr>
-<tr><td><code>s.connect(host, port)</code></td><td><code>none</code></td></tr>
-<tr><td><code>s.send(data)</code></td><td>returns an int, the bytes sent</td></tr>
-<tr><td><code>s.recv(size)</code></td><td>returns a string</td></tr>
-<tr><td><code>s.close()</code></td><td><code>none</code></td></tr>
-<tr><td><code>s.setblocking(blocking)</code></td><td><code>none</code></td></tr>
-<tr><td><code>s.setsockopt(level, optname, value)</code></td><td><code>none</code></td></tr>
-</tbody>
-</table>
-</div>
-<p>Libraries that <code>ymm</code> loads at run time are described in section 13.14.4 and, for strict mode, in <code>docs/libraries.md</code>.</p>
+                        <h2 id="1612-summary"><a class="header" href="#1612-summary">16.12 Summary</a></h2>
+<ul>
+<li>A y– program is compiled to <strong>chunks</strong>: one main chunk, and one chunk for each function, default value and default return. A chunk is code bytes, a list of constants and a table of source positions. <code>.ymc</code> is the binary form and <code>.yb</code> the text form of the same thing.</li>
+<li>A <code>.yb</code> file has a header (<code>.version 1</code>, an optional <code>.source</code>), a <code>.function N</code> block for each function, and a <code>.main</code> chunk. A chunk is <code>.const</code>, <code>.code</code> and <code>.endchunk</code>, with optional <code>.typespec</code> lines in front.</li>
+<li>Constants are <code>INT</code>, <code>FLOAT</code>, <code>BOOL</code>, <code>STR</code>, <code>BIG</code>, <code>NONE</code>, <code>NOTY</code>, <code>OMIT</code>, <code>FUNC</code>, <code>LIST</code>, <code>TUPLE</code>, <code>VEC</code>, <code>SET</code> and <code>DICT</code>. Collections give a count first, and a <code>DICT</code> counts keys and values.</li>
+<li>The VM has one value stack. A local variable is a slot of the current frame, assigned in order. A global is looked up by the name in a string constant. A call pushes the arguments and then the callee, and <code>CALL n</code> makes a frame that begins at the first argument.</li>
+<li>An instruction line is an address (ignored by the loader), a mnemonic, operand bytes and an optional <code>@line:col</code>. The number of operand bytes is fixed by the opcode. A jump offset is two bytes, high byte first, counted from the end of the instruction (forward) or back from it (<code>LOOP</code>).</li>
+<li>The 141 opcodes fall into constants, locals and globals, arithmetic and logic, jumps, loops and iteration, calls, collections, classes, references and copies, errors, imports and a few fused instructions that stand for common short sequences. A few opcodes are never emitted or do not run.</li>
+<li>The verifier checks every instruction’s operands and then follows every path, counting the stack. It rejects bad opcodes, indexes, slots and jumps, stack underflow, a depth that disagrees where paths meet, and code that runs off the end. It does not check types, argument counts, whether a global exists or unreachable code.</li>
+<li>Because the format is plain text, a compiled program can be read, patched and written by hand. A patch must preserve the widths of the instructions or fix the jumps. The positions and the <code>.source</code> line are trusted without checking.</li>
+</ul>
 
                     </main>
 

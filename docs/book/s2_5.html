@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
+            window.path_to_searchindex_js = "searchindex-36efa68e.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-04f2e6ff.js"></script>
+        <script src="toc-a46c433f.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -486,7 +486,7 @@ Program crashed: error code -3030000, process exit status 1
 </code></pre>
 <p>The first call fits only the overload whose first parameter is an <code>int</code>, the second fits only the other. <code>f(1, 2)</code> fits both equally, and the call is a <code>TypeError</code> that says so. Make one of the overloads more specific, or call with arguments that decide the matter.</p>
 <h3 id="256-what-late-binding-costs-and-what-the-compiler-does-about-it"><a class="header" href="#256-what-late-binding-costs-and-what-the-compiler-does-about-it">2.5.6 What late binding costs, and what the compiler does about it</a></h3>
-<p>Looking a name up at run time costs more than reading a numbered slot. The implementation is careful about it: every <code>GET_VAR</code> instruction carries a small cache that remembers which variable its name resolved to last time, and the cache is valid as long as the set of global names has not changed. A loop that calls the same function a million times does not pay for a million full lookups. Still, the structure is a fact worth knowing: <strong>locals are cheaper than globals</strong>. If a hot loop reads a global value on every iteration, copying the value into a local before the loop (<code>let n = limit</code>) is a legitimate and easy speed-up. Chapter 14 measures this.</p>
+<p>Looking a name up at run time costs more than reading a numbered slot. The implementation is careful about it: every <code>GET_VAR</code> instruction carries a small cache that remembers which variable its name resolved to last time, and the cache is valid as long as the set of global names has not changed. A loop that calls the same function a million times does not pay for a million full lookups. Still, the structure is a fact worth knowing: <strong>locals are cheaper than globals</strong>. If a hot loop reads a global value on every iteration, copying the value into a local before the loop (<code>let n = limit</code>) is a legitimate and easy speed-up. Chapter 15 measures this.</p>
 <h3 id="common-mistakes"><a class="header" href="#common-mistakes">Common mistakes</a></h3>
 <p><strong>Calling a nested function’s captured variable.</strong> The program in section 2.5.5 is the classic case. If you see <code>NameError</code> for a name that you can see right there in the enclosing function, the cause is the absence of closures. Pass it as an argument.</p>
 <p><strong>Expecting a global initialiser to see later definitions.</strong> Section 2.2.4. The initialiser runs in order, because functions are not hoisted. The <code>use-before-definition</code> warning points at the call and names the line to move. Reorder the file or move the work into <code>main</code>.</p>

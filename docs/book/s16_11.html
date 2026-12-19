@@ -3,7 +3,7 @@
     <head>
         <!-- Book generated using mdBook -->
         <meta charset="UTF-8">
-        <title>16.11 Serial - The y-- Book</title>
+        <title>16.11 Common mistakes - The y-- Book</title>
 
 
         <!-- Custom HTML head -->
@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
+            window.path_to_searchindex_js = "searchindex-36efa68e.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-04f2e6ff.js"></script>
+        <script src="toc-a46c433f.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -173,148 +173,84 @@
 
                 <div id="mdbook-content" class="content">
                     <main>
-                        <h2 id="1611-serial"><a class="header" href="#1611-serial">16.11 Serial</a></h2>
-<p><code>Serial</code> talks to a serial port (a UART, for example a microcontroller board on <code>/dev/ttyUSB0</code>). It has one function, <code>open</code>, which returns a handle with three methods. Section 13.14.2 is the short introduction.</p>
-<pre><code class="language-ymm">import Serial
+                        <h2 id="1611-common-mistakes"><a class="header" href="#1611-common-mistakes">16.11 Common mistakes</a></h2>
+<p>Most of the mistakes of the previous sections were caught by the verifier. These five are not caught by the verifier: three are found by the loader or the VM with a message that has to be read carefully, and two are not found at all. Each one is a real file in the <code>examples/ch15/broken</code> folder.</p>
+<p><strong>Pushing the callee before the arguments.</strong> In <code>CALL n</code>, the callee is on top of the stack, after its arguments. If the order is reversed, <code>CALL</code> takes the last argument for the callee.</p>
+<pre><code class="language-bash">ymm m03_order.yb
 </code></pre>
-<h3 id="16111-reference"><a class="header" href="#16111-reference">16.11.1 Reference</a></h3>
-<div class="table-wrapper">
-<table>
-<thead>
-<tr><th>Member</th><th>Strict signature</th><th>Behaviour</th><th>Errors</th></tr>
-</thead>
-<tbody>
-<tr><td><code>Serial.open(port, baud)</code></td><td><code>open(str, int) -&gt; Serial</code></td><td>opens the device <code>port</code> at <code>baud</code> bits per second, 8 data bits, no parity, one stop bit, no flow control; reads time out after half a second</td><td><code>RuntimeError</code> <code>Failed to open port</code> (no such device, or a directory); <code>RuntimeError</code> <code>Error from tcgetattr</code> (the file is not a terminal device); <code>TypeError</code>, <code>MissingArgumentError</code>, <code>TooManyArgumentsError</code> for bad arguments</td></tr>
-<tr><td><code>port.read(size)</code></td><td><code>read(int) -&gt; str</code></td><td>up to <code>size</code> bytes as a string; an empty string when nothing arrived within the time-out</td><td><code>TypeError</code>, <code>MissingArgumentError</code></td></tr>
-<tr><td><code>port.write(data)</code></td><td><code>write(str) -&gt; int</code></td><td>sends the string and returns the number of bytes written</td><td><code>TypeError</code> for a non-string</td></tr>
-<tr><td><code>port.close()</code></td><td><code>close() -&gt; None</code></td><td>releases the port</td><td></td></tr>
-</tbody>
-</table>
-</div>
-<p>The handle prints as <code>&lt;SerialObj instance&gt;</code> and has type name <code>Serial</code> in strict code. Port names are device paths on Linux and macOS (<code>/dev/ttyUSB0</code>) and <code>COM3</code> and so on on Windows. On Linux the baud number is handed to the system’s termios call as it is. The pseudo-terminal runs above showed the numbers 9600, 115200 and 4000 arriving unchanged, on a C library whose speed constants equal the rate; on a system whose constants differ, stay with the standard rates (9600, 19200, 115200) and check the result on your device.</p>
-<p>The module needs no more than the checks shown: it does not report a short read, a framing error or a missing device that is still plugged in. A device that does not answer gives an empty string from <code>read</code>.</p>
-<h3 id="16112-what-can-be-run-without-hardware"><a class="header" href="#16112-what-can-be-run-without-hardware">16.11.2 What can be run without hardware</a></h3>
-<p>Opening fails with a <code>RuntimeError</code> for a missing device, a directory and a file that is not a terminal. These runs need no hardware:</p>
-<pre><code class="language-ymm">import Serial
+<pre><code class="language-text">error[E0018 NotCallableError]: Object is not callable: string()
+ --&gt; m03_order.ymm  in main()
+  = note: NotCallableError (code -3030100): a value that is not a function was called
 
-define function main(): {
-   let const names = ["/dev/ttyNOPE0", "/dev/null", "/tmp"]
-   for const port in names do: {
-      try: {
-         Serial.open(port, 9600)
-         println(port, "opened")
-      } catch RuntimeError as e do: {
-         println(port, e.__class_name__, e.message)
-      }
-   }
-   try: { Serial.open(5, 9600) } catch TypeError as e do: { println(e.message) }
-   try: { Serial.open("/dev/null") } catch MissingArgumentError as e do: { println(e.message) }
-   try: { Serial.open("/dev/null", 9600, 1) } catch TooManyArgumentsError as e do: { println(e.message) }
-   try: { Serial.open("/dev/null", "fast") } catch TypeError as e do: { println(e.message) }
-   try: { Serial.close() } catch AttributeError as e do: { println(e.message) }
-}
+Program crashed: error code -3030100, process exit status 1
 </code></pre>
-<pre><code class="language-text">/dev/ttyNOPE0 RuntimeError Failed to open port
-/dev/null RuntimeError Error from tcgetattr
-/tmp RuntimeError Failed to open port
-Serial.open() needs a string for 'port', got int()
-Serial.open() is missing the argument 'baud'
-Serial.open() takes at most 2 arguments, got 3
-Serial.open() needs an integer for 'baud', got string()
-'Serial' object has no attribute 'close'
+<p>The verifier accepts it (the depth is right), and the VM complains that the value it found is not callable. The fix: arguments first, <code>GET_VAR</code> last.</p>
+<p><strong>Forgetting <code>NOTYPE</code> before <code>RETURN</code>.</strong> <code>RETURN</code> pops a value, so the stack must not be empty.</p>
+<pre><code class="language-bash">ymm m01_nonotype.yb
 </code></pre>
-<p>A <strong>pseudo-terminal</strong> is a terminal device that exists only in software, and <code>Serial</code> can open one. The program below takes the port and the baud rate from its command line:</p>
-<pre><code class="language-ymm">import Serial
-
-define function main(const args): {
-   let port = Serial.open(args[0], int(args[1]))
-   println(port.write("ping"))
-   println(port.read(16))
-   println(port.read(16) === "")
-   port.close()
-}
+<pre><code class="language-text">FATAL ERROR: cannot load m01_nonotype.yb: corrupt bytecode at offset 7: stack underflow in RETURN (needs 1 values, has 0)
 </code></pre>
-<p>To run it without hardware, the helper script <code>serial_pty_helper.py</code> (in the examples folder, Python 3 and a Unix system) creates a pseudo-terminal, starts <code>ymm serial_pty.ymm &lt;port&gt; 9600</code>, reads the four bytes <code>ping</code> the program sends, answers <code>pong</code>, and prints the program’s output:</p>
-<pre><code class="language-bash">python3 serial_pty_helper.py serial_pty.ymm 9600
+<p><strong>Writing a string without its quotes.</strong> A <code>STR</code> payload is a quoted word, and the loader insists on the quotes. A word without them is refused before the verifier runs, and so is an unterminated string or an escape other than <code>\n</code>, <code>\t</code>, <code>\r</code>, <code>\\</code> and <code>\"</code>:</p>
+<pre><code class="language-bash">ymm m04_noquote.yb
 </code></pre>
-<pre><code class="language-text">4
-pong
-true
+<pre><code class="language-text">FATAL ERROR: cannot load m04_noquote.yb: a STR constant in a .yb file needs a quoted string, got Hello
 </code></pre>
-<p>The first line is the number of bytes <code>write</code> returned, the second is what <code>read</code> received, and the third shows that a second <code>read</code> timed out with an empty string (after half a second). This tests <code>open</code>, <code>write</code>, <code>read</code> and <code>close</code> against a software terminal. It does not test a real device, a real baud rate on the wire or cables, which this chapter could not do.</p>
-<p>After <code>close</code> the handle is not checked: <code>write</code> returns -1 and <code>read</code> returns an empty string without raising, and a second <code>close</code> does nothing:</p>
-<pre><code class="language-ymm">import Serial
-
-define function main(const args): {
-   let port = Serial.open(args[0], 9600)
-   println(typeof(port), port)
-   port.close()
-   println(port.write("x"), port.read(4) === "")
-   port.close()
-   try: { port.flush() } catch AttributeError as e do: { println(e.message) }
-   try: { port.read() } catch MissingArgumentError as e do: { println(e.message) }
-   try: { port.read("4") } catch TypeError as e do: { println(e.message) }
-   try: { port.write(5) } catch TypeError as e do: { println(e.message) }
-}
+<p>The file was <code>0 : STR Hello</code>. The message quotes the word it got. Write <code>0 : STR "Hello"</code>.</p>
+<p><strong>A dictionary count that is too small.</strong> <code>DICT n</code> counts the values (keys and values), not the entries. With <code>DICT 2</code> and two entries in the text, the loader sees tokens left over after the first entry and refuses the line. Compare:</p>
+<pre><code class="language-bash">ymm m05_dict.yb
+ymm m05_dict_ok.yb
 </code></pre>
-<pre><code class="language-bash">python3 serial_pty_helper.py serial_closed.ymm
+<pre><code class="language-text">FATAL ERROR: cannot load m05_dict.yb: extra text after the constant in .yb file: 0 : DICT 2 STR "a" INT 1 STR "b" INT 2
+{"a" : 1, "b" : 2}
 </code></pre>
-<pre><code class="language-text">instance &lt;SerialObj instance&gt;
--1 true
-'SerialObj' object has no attribute 'flush'
-Serial.read() is missing the argument 'size'
-Serial.read() needs an integer for 'size', got string()
-Serial.write() needs a string for 'data', got int()
+<p><strong>Forgetting the flags operand of <code>DEFINE_VAR</code>.</strong> <code>DEFINE_VAR</code> has two operand bytes, the name and the flags. The mistake is caught by the operand count, with the line quoted:</p>
+<pre><code class="language-bash">ymm m02_flags.yb
 </code></pre>
-<h3 id="16113-strict-mode"><a class="header" href="#16113-strict-mode">16.11.3 Strict mode</a></h3>
-<p>The checker has the rows of <code>Serial.open</code> and the three methods:</p>
-<pre><code class="language-ymm">#mode=strict
-import Serial
-
-define function ping(port: Serial) -&gt; str: {
-   let const sent: int = port.write("ping")
-   println(sent)
-   return port.read(16)
-}
-
-define function main() -&gt; None: {
-   try: {
-      let const p: Serial = Serial.open("/dev/ttyNOPE0", 9600)
-      println(ping(p))
-   } catch RuntimeError as e do: {
-      println(e.message)
-   }
-}
+<pre><code class="language-text">FATAL ERROR: cannot load m02_flags.yb: wrong number of operands in .yb file: 0002  DEFINE_VAR 1
 </code></pre>
-<pre><code class="language-text">Failed to open port
+<p><strong>Deleting an instruction without fixing the jumps.</strong> Deleting the <code>POP</code> at address 29 of <code>cond.yb</code> shifts the code that follows it by one byte, but the jump offsets still count the old distances, so the jump that crosses the deleted line now lands in the middle of the next instruction.</p>
+<pre><code class="language-bash">ymm e21_deleted.yb
 </code></pre>
-<p>The program printed the <code>RuntimeError</code> message because <code>/dev/ttyNOPE0</code> does not exist. Wrong argument types are compile errors:</p>
-<pre><code class="language-ymm">#mode=strict
-import Serial
-
-define function main() -&gt; None: {
-   let const p: Serial = Serial.open("/dev/ttyNOPE0", "9600")
-   let const n: str = p.write("x")
-   println(n)
-}
+<pre><code class="language-text">FATAL ERROR: cannot load e21_deleted.yb: corrupt bytecode at offset 20: jump into the middle of an instruction
 </code></pre>
-<pre><code class="language-text">error[S0028 overload-resolution]: no signature of Serial.open takes (str, str)
- --&gt; serial_strict_bad.ymm:5:32
+<p>If the verifier does not notice, the program does the wrong thing quietly, so test a patched file as you would test a patched program. Replace an instruction by another one of the same width instead of deleting it. A one-byte <code>NOT</code> or a <code>POP</code> can stand in for a removed one-byte instruction while keeping all the offsets.</p>
+<h3 id="limits-of-the-compiler-more-than-255-of-something"><a class="header" href="#limits-of-the-compiler-more-than-255-of-something">Limits of the compiler: more than 255 of something</a></h3>
+<p>Most operands are one byte, so most counts stop at 255. The compiler knows this. When a program needs more than a byte can hold, it refuses to compile it, with a <code>RangeError</code> that points into the source. Three limits are worth knowing, and each has a way around it.</p>
+<p><strong>More than 255 elements in a literal, or arguments in a call.</strong> <code>BUILD_LIST</code>, its relatives and <code>CALL</code> carry the count in one byte. A list, tuple, set or dict literal, or a call, with 256 or more items is refused. The program <code>big/list255.ymm</code> has 255 elements and runs. <code>big/biglist1.ymm</code> has 300:</p>
+<pre><code class="language-bash">ymm list255.ymm
+ymm biglist1.ymm 2&gt;&amp;1 | cut -c1-72 | head -5
+</code></pre>
+<pre><code class="language-text">255
+error[E0033 RangeError]: Too many elements or arguments in one expressio
+ --&gt; biglist1.ymm:2:20
   |
-5 |    let const p: Serial = Serial.open("/dev/ttyNOPE0", "9600")
-  |                                ^
-  = help: the signatures are:
-  @Serial.open(str, int) -&gt; serial
-
-error[S0017 type-mismatch]: cannot initialise 'n': found int, expected str
- --&gt; serial_strict_bad.ymm:6:24
-  |
-6 |    let const n: str = p.write("x")
-  |                        ^ int
-  = help: the only implicit conversion is int to float (and int to bigint)
-
-error: could not compile serial_strict_bad.ymm (2 errors)
+2 |     let const xs = [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+  |                    ^
 </code></pre>
+<p>The caret is under the opening bracket. Calls with 300 arguments (<code>big/bigcall.ymm</code>) get the same message under the opening parenthesis. Build large lists in pieces, with <code>+</code> or with <code>append</code> in a loop, or read them from a file.</p>
+<p><strong>More than 256 constants in one function, with a name among them.</strong> A chunk can address 256 constants with the one-byte <code>CONSTANT</code> and 65536 with <code>CONSTANT_LONG</code>. Instructions that name a global variable or a property (<code>GET_VAR</code>, <code>DEFINE_VAR</code>, <code>GET_PROPERTY</code> and the others) have only one byte for the index of the name. The compiler adds a constant to the pool when it first meets it, so the limit bites when a name is first used after 256 other constants. The program <code>big/many.ymm</code> adds 300 different numbers to a variable and then prints it; <code>println</code> is first met after all of them:</p>
+<pre><code class="language-bash">ymm many.ymm
+ymm -c -h many.ymm 2&gt;&amp;1 | head -3
+</code></pre>
+<pre><code class="language-text">error[E0033 RangeError]: Too many names and constants in one function (limit 256 per function or top level; each variable name and each distinct value uses one)
+   --&gt; many.ymm:303:5
+    |
+303 |     println(total)
+    |     ^^^^^^^
+
+error: could not compile many.ymm (1 error)
+error[E0033 RangeError]: Too many names and constants in one function (limit 256 per function or top level; each variable name and each distinct value uses one)
+   --&gt; many.ymm:303:5
+    |
+</code></pre>
+<p>The error is raised at the line of the name that does not fit, and no <code>.yb</code> is written. The same program with a <code>println(total)</code> before the 300 additions (<code>big/early.ymm</code>) compiles, because the name is already in the pool at a small position, and the numbers after it use <code>CONSTANT_LONG</code>:</p>
+<pre><code class="language-bash">ymm early.ymm
+</code></pre>
+<pre><code class="language-text">0
+344850
+</code></pre>
+<p>In practice this bites only generated code and very long functions. If you meet it, split the function, or use each name once near the top. The program <code>t_many.ymm</code> of section 16.5.1 does its work in a function that uses no name after position 255.</p>
+<p><strong>Typed declarations.</strong> <code>CHECK_TYPE</code> also has a one-byte operand for the name of the variable, and the same error follows: a function with 128 <code>let v: int() = ...</code> declarations, which need 256 constants for the values and the names, is refused with <code>error[E0033 RangeError]: Too many names and constants in one function</code> (with the limit spelled out), at the declaration that would not fit (<code>big/typedmany.ymm</code>). A jump over more than 65535 bytes is checked as well, with “Too much code to jump over!”.</p>
 
                     </main>
 

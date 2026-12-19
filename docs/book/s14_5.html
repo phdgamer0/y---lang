@@ -3,7 +3,7 @@
     <head>
         <!-- Book generated using mdBook -->
         <meta charset="UTF-8">
-        <title>14.5 Yenv: projects and toolchains - The y-- Book</title>
+        <title>14.5 Regex - The y-- Book</title>
 
 
         <!-- Custom HTML head -->
@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
+            window.path_to_searchindex_js = "searchindex-36efa68e.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-04f2e6ff.js"></script>
+        <script src="toc-a46c433f.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -173,135 +173,316 @@
 
                 <div id="mdbook-content" class="content">
                     <main>
-                        <h2 id="145-yenv-projects-and-toolchains"><a class="header" href="#145-yenv-projects-and-toolchains">14.5 Yenv: projects and toolchains</a></h2>
-<p><code>ymm</code> runs one file at a time. For a program of several files, or for installing and updating the language itself, there is a second tool called <strong>Yenv</strong> (<code>yenv</code>). It is a separate program, with its own repository, that manages the toolchain and projects, much as <code>cargo</code> does for Rust. This section covers what it does and how to use it. Yenv is written by the same author as <code>ymm</code> and ships on its own schedule, so its commands may grow beyond what is described here; <code>yenv help</code> is the authority.</p>
-<h3 id="1451-the-commands"><a class="header" href="#1451-the-commands">14.5.1 The commands</a></h3>
-<pre><code class="language-bash">yenv help
-</code></pre>
-<pre><code class="language-text">Yenv - Ymm Package &amp; Language Manager
-Usage: yenv &lt;command&gt; [options]
-
-Commands:
-  install ymm      Globally installs the Ymm compiler toolchain.
-  install &lt;lib&gt;[@ref]  Installs a library (optionally a git tag/branch).
-  install          Inside a project: installs ymm.json dependencies.
-  init &lt;name&gt;      Initializes a new Ymm project.
-  build [mode]     Builds the project (modes: dev, release).
-  run [mode]       Runs the project (modes: default, dev, release).
-  update           Updates Yenv and the Ymm toolchain.
-  help             Shows this help message.
-</code></pre>
+                        <h2 id="145-regex"><a class="header" href="#145-regex">14.5 Regex</a></h2>
+<p><code>Regex</code> finds and rewrites text with <strong>regular expressions</strong>. A regular expression (regex) is a small pattern language: <code>\d+</code> means “one or more digits”, <code>[aeiou]</code> means “any one vowel”. The module has four functions, all with the pattern first and the text second. Note the argument order: <strong>pattern first, then the text</strong>. It is the opposite of what some other languages use.</p>
+<p>Because y– strings treat a backslash as an escape character, a backslash inside a pattern must be doubled. The regex <code>\d+</code> is written <code>"\\d+"</code>.</p>
+<h3 id="1451-reference"><a class="header" href="#1451-reference">14.5.1 Reference</a></h3>
 <div class="table-wrapper">
 <table>
 <thead>
-<tr><th>Command</th><th>What it does</th></tr>
+<tr><th>Function</th><th>Strict signature</th><th>Result</th></tr>
 </thead>
 <tbody>
-<tr><td><code>yenv install ymm</code></td><td>Downloads the language’s repository, builds it, and installs the compiler under <code>~/.yenv/bin/</code>. Needs a network connection and a C++ toolchain.</td></tr>
-<tr><td><code>yenv install &lt;lib&gt;[@ref]</code></td><td>Installs a library (a shared module that your programs <code>import</code>) from its repository, optionally at a git tag or branch.</td></tr>
-<tr><td><code>yenv install</code></td><td>Inside a project: installs every dependency listed in <code>ymm.json</code>.</td></tr>
-<tr><td><code>yenv init &lt;name&gt;</code></td><td>Creates a project directory with a starter program and a manifest.</td></tr>
-<tr><td><code>yenv build [dev|release]</code></td><td>Compiles the project to bytecode in <code>build/</code>.</td></tr>
-<tr><td><code>yenv run [dev|release]</code></td><td>Runs the project: from source, or from the compiled bytecode.</td></tr>
-<tr><td><code>yenv update</code></td><td>Checks for newer versions of Yenv and of the language, and rebuilds if there are any.</td></tr>
+<tr><td><code>match(pattern, subject)</code></td><td><code>(str, str | file) -&gt; bool</code></td><td><code>true</code> when the <strong>whole</strong> subject matches</td></tr>
+<tr><td><code>search(pattern, subject)</code></td><td><code>(str, str | file) -&gt; list[str]</code></td><td>the first match, then its capture groups in order; <code>[]</code> when nothing matches</td></tr>
+<tr><td><code>find_all(pattern, subject)</code></td><td><code>(str, str | file) -&gt; list[str]</code></td><td>the text of every non-overlapping match, without groups</td></tr>
+<tr><td><code>replace(pattern, subject, replacement)</code></td><td><code>(str, str | file, str) -&gt; str</code></td><td>the subject with every match replaced</td></tr>
 </tbody>
 </table>
 </div>
-<p><code>install</code> and <code>update</code> talk to GitHub and build C++ code; they are described below but not run in this book. The other commands work on local files and are shown with real output.</p>
-<h3 id="1452-installing-and-updating"><a class="header" href="#1452-installing-and-updating">14.5.2 Installing and updating</a></h3>
-<p>Yenv itself is bootstrapped once from its source with <code>make install</code>, which puts the <code>yenv</code> binary on your <code>PATH</code>. After that, <code>yenv install ymm</code> fetches the language’s source into <code>~/.yenv/toolchain/</code>, builds it, and copies the compiled binary to <code>~/.yenv/bin/</code>. For the commands below to find the compiler, <code>~/.yenv/bin</code> must be on your <code>PATH</code>. Yenv records the commit hash of what it built in <code>~/.yenv/ymm_commit.txt</code>, and <code>yenv update</code> compares it against the latest commit on GitHub. If they differ, it pulls the changes into the same source tree, keeps the cached build directory so only changed files are rebuilt, and replaces the binary.</p>
-<p>Yenv’s <code>build</code> and <code>run</code> commands start the compiler <code>ymm</code> from <code>~/.yenv/bin/</code>. If that file does not exist, they use the first <code>ymm</code> on your <code>PATH</code>, so a <code>ymm</code> you built yourself, as Chapter 1 described, works with Yenv without <code>yenv install ymm</code>. The compiler accepts the same command-line arguments as always, because it is the same program.</p>
-<p>A library install, <code>yenv install raylib</code> for example, clones <code>y-lib-raylib</code> from the same GitHub account, builds it with CMake against the headers of the installed toolchain (so <code>yenv install ymm</code> has to come first), and copies the shared library it produces into <code>~/.yenv/lib/</code>. That directory is one of the places where <code>import</code> looks for modules, after the current directory and <code>build/</code> (Chapter 13). Inside a project, the command also records the library in the manifest. There is no lock file and no checksum: a reference is whatever git resolves to at install time.</p>
-<h3 id="1453-creating-a-project"><a class="header" href="#1453-creating-a-project">14.5.3 Creating a project</a></h3>
-<pre><code class="language-bash">yenv init demo
-</code></pre>
-<pre><code class="language-text">==&gt; Initializing Ymm project: demo
-✓ Project 'demo' created.
-:: Run 'cd demo &amp;&amp; yenv run' to start.
-</code></pre>
-<p>The command creates a directory <code>demo</code> with a <code>src</code> directory holding the entry point, and a manifest, <code>ymm.json</code>.</p>
-<pre><code class="language-text">define function main():{
-    println("Hello, Ymm! Welcome to demo")
+<p>The subject is a string or an open file handle (<code>FileStream</code>, section 14.9); a file is read from its current position to its end, and its position is at the end afterwards. There are no constants.</p>
+<p>The dialect is ECMAScript, the one JavaScript uses: character classes (<code>[a-z]</code>, <code>[[:alpha:]]</code>, <code>\d</code>, <code>\w</code>, <code>\s</code> and their capitals), anchors (<code>^</code>, <code>$</code>, <code>\b</code>), repetition (<code>*</code>, <code>+</code>, <code>?</code>, <code>{n,m}</code>), alternation, capture groups, non-capturing groups <code>(?:...)</code>, back-references (<code>\1</code>) and look-ahead (<code>(?=...)</code>, <code>(?!...)</code>) and <code>[^...]</code> classes. The dot does not match a newline, and <code>^</code> and <code>$</code> match only at the start and end of the whole subject, not at each line.</p>
+<p>Some features the dialect does not have are refused with an error that says so: inline flags such as <code>(?i)</code>, named groups <code>(?&lt;n&gt;...)</code> and look-behind <code>(?&lt;=...)</code>.</p>
+<h3 id="1452-the-four-functions"><a class="header" href="#1452-the-four-functions">14.5.2 The four functions</a></h3>
+<p>A tour of all four:</p>
+<pre><code class="language-ymm">import Regex
+
+define function main(): {
+   println(Regex.match("\\d+", "123"), Regex.match("\\d+", "12abc"))
+   println(Regex.search("(\\w+)@(\\w+)", "mail user@host.com now"))
+   println(Regex.search("\\d+", "no digits"))
+   println(Regex.find_all("\\d+", "a1 b22 c333"))
+   println(Regex.replace("\\d+", "abc 123 def 456", "NUM"))
+   println(Regex.replace("(\\w+)", "hello", "[$1]"))
+   println(Regex.replace("(\\w+) (\\w+)", "hello world", "$2 $1"))
+   println(Regex.find_all("[aeiou]", "education"))
+   println(length(Regex.find_all("\\s+", "a b  c   d")))
+   println(Regex.match("[A-Z][a-z]+", "Hello"))
 }
 </code></pre>
-<pre><code class="language-text">{
-    "dependencies": {},
-    "project": {
-        "entry_point": "src/main.ymm",
-        "name": "demo",
-        "version": "0.1.0"
-    }
+<pre><code class="language-text">true false
+["user@host", "user", "host"]
+[]
+["1", "22", "333"]
+abc NUM def NUM
+[hello]
+world hello
+["e", "u", "a", "i", "o"]
+3
+true
+</code></pre>
+<p>The next program looks at the details of the result shapes and of the replacement text:</p>
+<pre><code class="language-ymm">import Regex
+
+define function main(): {
+   println(Regex.match("\\d{4}-\\d{2}", "2026-12"), Regex.match("\\d{4}", "2026-12"))
+   println(Regex.search("(\\d+)-(\\d+)", "tel 12-34 and 56-78"))
+   println(Regex.search("(a)(b)?", "ac"), Regex.search("z", "abc"))
+   println(Regex.find_all("\\w+", "a_b c-d"), Regex.find_all("(a)(b)", "abab"))
+   println(Regex.replace("a", "banana", "o"), Regex.replace("(a)(n)", "banana", "$2$1"))
+   println(Regex.replace("a", "banana", "[$0]"), Regex.replace("a", "banana", "[$&amp;]"), Regex.replace("a", "banana", "$$"))
+   println(Regex.replace("a", "banana", "$5") === "bnn", Regex.replace("a", "banana", "\\1"))
+   println(Regex.match("[[:alpha:]]+", "abc"), Regex.match("(a)\\1", "aa"), Regex.match("a|ab", "ab"))
+   println(Regex.match("a.c", "a\nc"), Regex.match("^abc$", "abc"), Regex.match("\\bfoo", "foo"))
 }
 </code></pre>
-<p>The manifest records the project’s name, version, entry point (<code>src/main.ymm</code>, the file that <code>build</code> and <code>run</code> use) and a list of dependencies (empty to begin with). Yenv reads the name and the entry point on every command. The <code>dependencies</code> object maps a library name to a git reference, or to <code>"*"</code> for whatever is current; <code>yenv install</code> with no arguments installs all of them, and <code>yenv install &lt;lib&gt;</code> adds the library it just installed. A manifest written by an older Yenv may still have a <code>compiler_options.include_paths</code> list. Yenv ignores it and prints a warning, because <code>ymm</code> has no include-path option: imports look in the current directory, in <code>build/</code> and in <code>~/.yenv/lib</code>. To use code from other <code>.ymm</code> files, use <code>import</code> with a path as Chapter 13 describes, relative to where the program runs.</p>
-<h3 id="1454-running-and-building"><a class="header" href="#1454-running-and-building">14.5.4 Running and building</a></h3>
-<p>Run these inside the project directory.</p>
-<pre><code class="language-bash">cd demo
-yenv run
+<pre><code class="language-text">true false
+["12-34", "12", "34"]
+["a", "a", ""] []
+["a_b", "c", "d"] ["ab", "ab"]
+bonono bnanaa
+b[a]n[a]n[a] b[a]n[a]n[a] b$n$n$
+true b\1n\1n\1
+true true true
+false true true
 </code></pre>
-<pre><code class="language-text">Hello, Ymm! Welcome to demo
+<p>Points from the output:</p>
+<ul>
+<li><code>search</code> returns the whole match first, and then one string per group. A group that took no part in the match is an empty string (<code>["a", "a", ""]</code>), so the length of the list is always one plus the number of groups in the pattern.</li>
+<li><code>find_all</code> ignores groups and returns only the matched text.</li>
+<li>In <code>replace</code>, <code>$1</code> to <code>$9</code> stand for the groups, <code>$0</code> and <code>$&amp;</code> for the whole match, and <code>$$</code> for a dollar sign. A group that does not exist is replaced by nothing (<code>$5</code> above). A backslash is not special in the replacement: <code>"\\1"</code> puts a backslash and a <code>1</code> in the result.</li>
+<li>The match is leftmost, and alternation is tried in order, but <code>match</code> still looks for any way for the whole subject to match (<code>"a|ab"</code> matches <code>"ab"</code>).</li>
+</ul>
+<h3 id="1453-match-is-all-or-nothing"><a class="header" href="#1453-match-is-all-or-nothing">14.5.3 match is all or nothing</a></h3>
+<p><code>match</code> succeeds only when the <strong>entire</strong> subject fits the pattern. <code>Regex.match("\\d+", "12abc")</code> is <code>false</code> even though the text starts with digits. This makes <code>match</code> the right tool for validating input (does this field contain only digits?) and the wrong tool for looking inside text. To look inside, use <code>search</code> or <code>find_all</code>.</p>
+<p>A validation helper is a good example:</p>
+<pre><code class="language-ymm">import Regex
 
-==&gt; Running src/main.ymm
-✓ Process completed.
-</code></pre>
-<p><code>yenv run</code> with no mode runs the source file directly, the same as <code>ymm src/main.ymm</code>. The greeting comes from <code>ymm</code>; the <code>==&gt; Running</code> header and the “Process completed” line come from Yenv. Yenv and the program it starts are two processes writing to the same output. On a terminal their lines appear in order; when the output goes through a pipe, as it did to make the listing above, the program’s greeting can come out before Yenv’s header, because the two processes buffer differently.</p>
-<p>The two build modes produce the two bytecode formats from section 14.1.</p>
-<pre><code class="language-bash">yenv build dev
-yenv run dev
-yenv build release
-yenv run release
-ls build
-</code></pre>
-<pre><code class="language-text">Successfully compiled to main.yb
+define function is_number(text): {
+   return Regex.match("-?\\d+", text)
+}
 
-==&gt; Building demo in dev mode...
-✓ Build completed. Output saved to build/main.yb
-Hello, Ymm! Welcome to demo
+define function is_ident(text): {
+   return Regex.match("[A-Za-z_][A-Za-z0-9_]*", text)
+}
 
-==&gt; Running build/main.yb
-✓ Process completed.
-Successfully compiled to main.ymc
+define function main(): {
+   println(is_number("42"), is_number("-7"), is_number("4x"), is_number(""))
+   println(is_ident("total_2"), is_ident("2total"))
+}
+</code></pre>
+<pre><code class="language-text">true true false false
+true false
+</code></pre>
+<p><code>int</code> is strict too (section 13.4.3), but <code>match</code> goes further: it tells you whether a string is a number without raising an error, so a program can test the text first and convert it only if the test passes.</p>
+<h3 id="1454-search-groups-and-find_all"><a class="header" href="#1454-search-groups-and-find_all">14.5.4 search, groups and find_all</a></h3>
+<p><code>search</code> returns a list. Element 0 is the whole match, and elements 1, 2, … are the <strong>capture groups</strong>, the parts of the pattern in parentheses, in order. In <code>"(\\w+)@(\\w+)"</code> the first group is the user name and the second is the first word of the domain. The result for the first match only is returned, and <code>[]</code> means no match. Test it with <code>length(result) === 0</code>.</p>
+<p><code>find_all</code> returns only the full text of each match, not the groups, and continues until the end of the subject. Matches do not overlap.</p>
+<p>An address-book example that uses both:</p>
+<pre><code class="language-ymm">import Regex
 
-==&gt; Building demo in release mode...
-✓ Build completed. Output saved to build/main.ymc
-Hello, Ymm! Welcome to demo
+define function main(): {
+   let text = "ada: 555-0100, bob: 555-0199, cy: none"
+   let numbers = Regex.find_all("\\d{3}-\\d{4}", text)
+   println(numbers, length(numbers))
+   let first = Regex.search("(\\w+): (\\d{3})-(\\d{4})", text)
+   println(first)
+   println(first[1], first[2] + first[3])
+}
+</code></pre>
+<pre><code class="language-text">["555-0100", "555-0199"] 2
+["ada: 555-0100", "ada", "555", "0100"]
+ada 5550100
+warning[W0044 never-changed]: 'numbers' is never changed
+ --&gt; regex_contacts.ymm:5:8
+  |
+5 |    let numbers = Regex.find_all("\\d{3}-\\d{4}", text)
+  |        ^^^^^^^ only read
+  = help: a variable that is only read can be `let const numbers = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const numbers`
+5 ~    let const numbers = Regex.find_all("\\d{3}-\\d{4}", text)
 
-==&gt; Running build/main.ymc
-✓ Process completed.
-main.yb
-main.ymc
-</code></pre>
-<p><code>yenv build dev</code> runs <code>ymm -c -h</code> on the entry point (a readable <code>.yb</code>) and <code>yenv build release</code> runs <code>ymm -c</code> (a compact <code>.ymc</code>). The result goes into <code>build/</code>. <code>yenv run dev</code> and <code>yenv run release</code> run the compiled file, building it first if it does not exist yet. Extra arguments after the mode are passed to the compiler or to the program.</p>
-<h3 id="1455-the-working-directory"><a class="header" href="#1455-the-working-directory">14.5.5 The working directory</a></h3>
-<p>Yenv’s second convenience is that it fixes the working directory. When one of the arguments you give it is a directory that contains <code>ymm.json</code>, as in <code>yenv run release /path/to/project</code>, Yenv changes into that directory first and then runs the program from there. A program that opens <code>data/input.txt</code> therefore finds it relative to the project root, no matter where you were when you typed the command. This is the only way Yenv finds a project: without such an argument it looks for <code>ymm.json</code> in the current directory and nowhere else, so from a subdirectory of the project it stops with <code>No ymm.json found in the current directory.</code> With a plain <code>ymm</code>, relative paths are relative to wherever you ran the command.</p>
-<pre><code class="language-bash">cd ..
-yenv run demo
-</code></pre>
-<pre><code class="language-text">Hello, Ymm! Welcome to demo
+warning[W0044 never-changed]: 'first' is never changed
+ --&gt; regex_contacts.ymm:7:8
+  |
+7 |    let first = Regex.search("(\\w+): (\\d{3})-(\\d{4})", text)
+  |        ^^^^^ only read
+  = help: a variable that is only read can be `let const first = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const first`
+7 ~    let const first = Regex.search("(\\w+): (\\d{3})-(\\d{4})", text)
 
-==&gt; Running src/main.ymm
-✓ Process completed.
+warning: regex_contacts.ymm (2 warnings)
 </code></pre>
-<h3 id="1455a-components-libraries-and-the-index"><a class="header" href="#1455a-components-libraries-and-the-index">14.5.5a Components, libraries and the index</a></h3>
-<p>Newer versions of Yenv (the source in the <code>Yenv</code> repository; the binary used for this book is older and shows the short command list above) manage more than the compiler. This section is taken from the help text of that source and was not run here.</p>
-<pre><code class="language-text">install toolchain [--branch b]   ymm + kit + all libraries + lsp + editors.
-install ymm [--branch b]         The language (any branch, e.g. feature-transpiler, unified, main).
-install lsp [--branch b]         The language server.
-install editors [vscode|nvim|emacs]...   Editor support.
-install &lt;lib&gt;[@ref]              A library (raylib, sdl3, audio, tui, httplib, crypto, json, qrgen, opennn).
-install                          Inside a project: syncs ymm.json with the imports, installs dependencies.
-update [component...]            Updates everything installed (or the named ones), following stored branches.
-outdated | check                 Shows installed vs remote commit per component; changes nothing.
-list                             Installed components, branch and commit.
-submit [folder]                  Checks a library's ylib.json and prints the index pull request steps.
+<h3 id="1455-replace-and-group-references"><a class="header" href="#1455-replace-and-group-references">14.5.5 replace and group references</a></h3>
+<p><code>replace</code> rewrites every match. In the replacement text <code>$1</code>, <code>$2</code>, … stand for the capture groups, so you can reorder or wrap pieces. <code>"$2 $1"</code> swapped two words in the tour above. To delete matches, replace with an empty string:</p>
+<pre><code class="language-ymm">import Regex
+
+define function main(): {
+   let messy = "  too    many   spaces  "
+   println(Regex.replace("\\s+", messy, " "))
+   println(Regex.replace("[^0-9]", "tel: (555) 010-0199", ""))
+   println(Regex.replace("(\\d+)-(\\d+)-(\\d+)", "2026-11-27", "$3/$2/$1"))
+}
 </code></pre>
-<p>A library name is looked up in <strong>y-lib-index</strong>, a repository of one JSON file per library (<code>libs/&lt;name&gt;.json</code>) that names the git repository, the kind (<code>cpp</code> or <code>ymm</code>) and, for each version, its tag, its commit and the ABI versions of <code>ymm</code> it works with. <code>yenv install json</code> takes the newest version whose ABI fits the installed <code>ymm</code>, builds it (a C++ library) or copies it (a <code>.ymm</code> library), installs the library’s own dependencies first, and writes <code>ylib.json</code> and the signature files next to it so that strict files can import it. <code>yenv install &lt;git URL&gt;</code> installs a library that is not in the index. When <code>ymm</code> is updated, <code>yenv update</code> rebuilds the installed libraries against it, because a library built against old headers is refused by the ABI stamp (section 13.14.5).</p>
-<p>To publish a library, put <code>ylib.json</code> in the root of its repository (the library kit writes it with <code>YMM_LIB_DESCRIBE=&lt;folder&gt;</code>), tag a release <code>v&lt;version&gt;</code>, and run <code>yenv submit &lt;folder&gt;</code>. It checks the manifest, the remote and the tag, prints the index entry and the pull-request steps, and changes nothing; you then open a pull request that adds <code>libs/&lt;name&gt;.json</code> to y-lib-index. A published version is never edited: a new version is another entry.</p>
-<h3 id="1456-when-to-use-yenv"><a class="header" href="#1456-when-to-use-yenv">14.5.6 When to use Yenv</a></h3>
-<p>Use plain <code>ymm</code> for scripts and for anything you are still experimenting with: it has no setup. Use Yenv when a program has become a project, when you want the same commands on every machine, or when you want Yenv to manage the compiler version for you. Everything Yenv does can be done by hand with <code>ymm</code>, <code>cp</code> and <code>mkdir</code>; it only saves you the typing.</p>
+<pre><code class="language-text"> too many spaces 
+5550100199
+27/11/2026
+</code></pre>
+<h3 id="1456-empty-matches"><a class="header" href="#1456-empty-matches">14.5.6 Empty matches</a></h3>
+<p>A pattern that can match the empty string matches at every position, and the functions report that:</p>
+<pre><code class="language-ymm">import Regex
+
+define function main(): {
+   println(Regex.match("a*", ""), Regex.match("", ""), Regex.match("", "a"))
+   println(Regex.search("x*", "abc"), Regex.search("", "abc"))
+   println(Regex.find_all("", "ab"), Regex.find_all("x*", "axb"))
+   println(Regex.replace("", "ab", "-"), Regex.replace("x*", "abc", "-"))
+   println(Regex.find_all("\\d", "") , Regex.replace("a", "", "x") === "")
+   println(Regex.find_all("^a", "a\na"), Regex.find_all("a$", "a\na"))
+}
+</code></pre>
+<pre><code class="language-text">true true false
+[""] [""]
+["", "", ""] ["", "x", "", ""]
+-a-b- -a-b-c-
+[] true
+["a"] ["a"]
+</code></pre>
+<p><code>find_all("", "ab")</code> returns three empty strings: one before <code>a</code>, one between, one after <code>b</code>. <code>replace</code> inserts the replacement at each of them. <code>search</code> with such a pattern returns <code>[""]</code>, a one-element list that holds an empty string; <code>[]</code> still means no match at all. An empty subject has no matches for a pattern that needs at least one character.</p>
+<h3 id="1457-text-is-bytes"><a class="header" href="#1457-text-is-bytes">14.5.7 Text is bytes</a></h3>
+<p>The engine works on bytes, not on characters. An ASCII pattern works as expected on text that contains other characters, but a single non-ASCII character takes more than one byte, so <code>.</code> matches one byte of it:</p>
+<pre><code class="language-ymm">import Regex
+
+define function main(): {
+   println(Regex.match("h.llo", "hello"), Regex.match("h.llo", "héllo"))
+   println(Regex.match("h..llo", "héllo"), Regex.match("héllo", "héllo"))
+   println(Regex.search("é+", "caféé!"), Regex.find_all("\\w+", "naïve"))
+}
+</code></pre>
+<pre><code class="language-text">true false
+true true
+["é"] ["na", "ve"]
+</code></pre>
+<p><code>h.llo</code> does not match <code>héllo</code> (the <code>é</code> is two bytes), <code>h..llo</code> does. A pattern that spells the whole character (<code>é+</code>) matches it, and <code>\w</code> matches ASCII letters, digits and <code>_</code> only, so <code>naïve</code> is split around the <code>ï</code>. If a program must handle all of Unicode, test the pattern on sample text first or use the string methods of Chapter 6. For a simple substring test those string methods are lighter than a pattern anyway; use <code>Regex</code> when the shape of the text matters.</p>
+<h3 id="1458-files-as-subjects"><a class="header" href="#1458-files-as-subjects">14.5.8 Files as subjects</a></h3>
+<p>Wherever a subject is expected you may pass an open file handle instead of a string. The module reads the rest of the file, from the handle’s current position to the end, exactly like <code>read()</code>, and matches against that text. The position ends at the end of the file, so rewind a handle that you wrote or already read before you hand it over (the <code>f.rewind()</code> below):</p>
+<pre><code class="language-ymm">import Regex
+import FileStream
+import Os
+
+define function main(): {
+   Os.MkDir("/tmp/ymm_ch13")
+   Os.Make("/tmp/ymm_ch13", "log.txt")
+   let f = FileStream.open("/tmp/ymm_ch13/log.txt")
+   f.write("ERROR disk full\nINFO ok\nERROR net down\n")
+   println(Regex.find_all("ERROR \\w+", f))
+   f.close()
+   Os.RmDir("/tmp/ymm_ch13", true)
+}
+</code></pre>
+<pre><code class="language-text">[]
+</code></pre>
+<p>The next program reads the same file again to show the position. The first <code>find_all</code> reads from the start (after <code>rewind</code>) to the end. The second returns <code>[]</code> because the position is now at the end. After another <code>rewind</code>, <code>replace</code> returns the whole text, including the unchanged lines. The handle stays open and is not closed by the module.</p>
+<pre><code class="language-ymm">import Regex
+import FileStream
+import Os
+
+define function main(): {
+   Os.MkDir("/tmp/ymm_ch16_regex")
+   Os.Make("/tmp/ymm_ch16_regex", "log.txt")
+   let f = FileStream.open("/tmp/ymm_ch16_regex/log.txt")
+   f.write("ERROR disk full\nINFO ok\nERROR net down\n")
+   f.rewind()
+   println(Regex.find_all("ERROR \\w+", f))
+   println(Regex.find_all("ERROR \\w+", f))
+   f.rewind()
+   println(Regex.replace("INFO", f, "NOTE"))
+   f.close()
+   Os.RmDir("/tmp/ymm_ch16_regex", true)
+}
+</code></pre>
+<pre><code class="language-text">["ERROR disk", "ERROR net"]
+[]
+ERROR disk full
+NOTE ok
+ERROR net down
+</code></pre>
+<h3 id="1459-errors"><a class="header" href="#1459-errors">14.5.9 Errors</a></h3>
+<p>A malformed pattern raises a <code>RuntimeError</code> whose message begins with <code>Regex error:</code>, followed by the reason from the regex engine. Argument mistakes are reported before the pattern is read: a missing argument is a <code>MissingArgumentError</code>, an extra one a <code>TooManyArgumentsError</code>, and a <code>pattern</code> or <code>replacement</code> that is not a string is a <code>TypeError</code>. A subject that is neither a string nor an open file is an <code>ArgumentError</code>:</p>
+<pre><code class="language-ymm">import Regex
+
+define function try_pattern(pattern): {
+   try: { println(pattern, "-&gt;", Regex.match(pattern, "x")) } catch RuntimeError as e do: { println(pattern, "!!", e.message) }
+}
+
+define function main(): {
+   try_pattern("(")
+   try_pattern("[")
+   try_pattern("a{2,1}")
+   try_pattern("*a")
+   try_pattern("\\")
+   try_pattern("(?i)a")
+   try_pattern("(?&lt;n&gt;a)")
+   try_pattern("(?&lt;=a)b")
+   try_pattern("\\1(a)")
+   try_pattern("(?=x)x")
+   try: { Regex.match("a", None) } catch ArgumentError as e do: { println(e.message) }
+   try: { Regex.replace("a", 1, "c") } catch ArgumentError as e do: { println(e.message) }
+   try: { Regex.replace(1, "a", "c") } catch TypeError as e do: { println(e.message) }
+   try: { Regex.search("a") } catch ArgumentError as e do: { println(e.__class_name__, e.message) }
+   try: { Regex.find_all("a", "b", "c") } catch ArgumentError as e do: { println(e.__class_name__, e.message) }
+}
+</code></pre>
+<pre><code class="language-text">( !! Regex error: Mismatched '(' and ')' in regular expression
+[ !! Regex error: Unexpected character within '[...]' in regular expression
+a{2,1} !! Regex error: Invalid range in '{}' in regular expression
+*a !! Regex error: invalid pattern '*a' (for example nothing before a repeat like '*')
+\ !! Regex error: Invalid escape at end of regular expression
+(?i)a !! Regex error: unsupported syntax '(?i...' in '(?i)a' (inline flags such as (?i) are not supported; only (?: (?= (?! groups are)
+(?&lt;n&gt;a) !! Regex error: Invalid '(?...)' zero-width assertion in regular expression
+(?&lt;=a)b !! Regex error: Invalid '(?...)' zero-width assertion in regular expression
+\1(a) !! Regex error: Back-reference index exceeds current sub-expression count.
+(?=x)x -&gt; true
+Regex subject must be a String or a File
+Regex subject must be a String or a File
+Regex.replace() needs a string for 'pattern', got int()
+MissingArgumentError Regex.search() is missing the argument 'subject'
+TooManyArgumentsError Regex.find_all() takes at most 2 arguments, got 3
+</code></pre>
+<p>A bad pattern is a <code>RuntimeError</code> whose message starts with <code>Regex error:</code> and then gives the reason; the lines above are the exact messages for the common mistakes. A subject that is not a string or a file is an <code>ArgumentError</code> (not a <code>TypeError</code>), while a pattern or replacement that is not a string is a <code>TypeError</code>. Print <code>e.message</code> to see what went wrong, and use <code>e.__class_name__</code> when you need the name of the error class (Chapter 11).</p>
+<h3 id="14510-strict-mode-and-native-code"><a class="header" href="#14510-strict-mode-and-native-code">14.5.10 Strict mode and native code</a></h3>
+<p>The four rows give the exact result types, so strict code can declare <code>list[str]</code> for <code>search</code> and <code>find_all</code>, and the checker refuses a wrong argument count. The <code>file</code> in the signature is the type of a <code>FileStream</code> handle.</p>
+<pre><code class="language-ymm">#mode=strict
+import Regex
+
+define function main() -&gt; None: {
+   let const ok: bool = Regex.match("\\d+", "123")
+   let const parts: list[str] = Regex.search("(\\w+)@(\\w+)", "ada@host")
+   let const digits: list[str] = Regex.find_all("\\d", "a1b2")
+   let const text: str = Regex.replace("\\d", "a1b2", "#")
+   println(ok, parts, digits, text)
+}
+</code></pre>
+<pre><code class="language-text">true ["ada@host", "ada", "host"] ["1", "2"] a#b#
+</code></pre>
+<p>A program with two mistakes (the lines below are the error lines of the checker’s output):</p>
+<pre><code class="language-ymm">#mode=strict
+import Regex
+
+define function main() -&gt; None: {
+   let const ok: list[str] = Regex.match("a", "a")
+   println(ok, Regex.replace("a", "b"))
+}
+</code></pre>
+<pre><code class="language-text">error[S0017 type-mismatch]: cannot initialise 'ok': found bool, expected list[str]
+error[S0019 bad-call]: wrong number of arguments for Regex.replace: got 2
+error: could not compile regex_strict_bad.ymm (2 errors)
+</code></pre>
+<p>Native code runs the same matcher, so patterns and error messages are the same.</p>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
-<p>Exercise 14-21. Create a project with <code>yenv init</code>, replace its <code>main.ymm</code> with the Fibonacci program of section 14.4, and run it from source, as <code>dev</code> and as <code>release</code>. Which of the three starts fastest for a tiny program, and which is fastest for <code>fib(32)</code>? Why does the answer to the second question not depend on the mode?</p>
-<p>Exercise 14-22. Make a project directory with a data file in it, write a program that opens the file by a relative path, and run it with <code>yenv run PROJECT</code> from the directory above the project. Then run it with plain <code>ymm</code> from the same directory. What changes?</p>
+<p>Exercise 14-12. Use <code>find_all</code> to extract every word that starts with a capital letter from a sentence.</p>
+<p>Exercise 14-13. Write <code>normalize_phone(text)</code> that removes everything except digits with <code>replace</code>, then checks with <code>match</code> that exactly ten digits remain.</p>
+<p>Exercise 14-14. Use <code>replace</code> with groups to turn <code>"last, first"</code> into <code>"first last"</code>.</p>
 
                     </main>
 

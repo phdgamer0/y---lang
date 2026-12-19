@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
+            window.path_to_searchindex_js = "searchindex-36efa68e.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-04f2e6ff.js"></script>
+        <script src="toc-a46c433f.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -190,7 +190,7 @@
 <tr><td>Sequences</td><td><code>sorted</code>, <code>reversed</code>, <code>enumerate</code>, <code>zip</code>, <code>any</code>, <code>all</code></td></tr>
 <tr><td>Characters and text forms</td><td><code>chr</code>, <code>ord</code>, <code>repr</code></td></tr>
 <tr><td>Leaving the program</td><td><code>exit</code></td></tr>
-<tr><td>Foreign code</td><td><code>cppCompile</code> (section 13.13), <code>vector</code> (after <code>import Vector</code>, section 13.12)</td></tr>
+<tr><td>Foreign code</td><td><code>cppCompile</code> (section 14.13), <code>vector</code> (after <code>import Vector</code>, section 14.6)</td></tr>
 </tbody>
 </table>
 </div>
@@ -352,7 +352,7 @@ error[E0023 ValueError]: Invalid literal for int(): '12abc'
 
 Program crashed: error code -3050000, process exit status 1
 </code></pre>
-<p><code>int("12abc")</code>, <code>int("3.7")</code>, <code>int("")</code> and <code>int("0x1f")</code> all fail the same way. If you want to accept a decimal string, convert with <code>float</code> first and then <code>int</code>: <code>int(float("3.7"))</code> is <code>3</code>. To test a string before converting, use a pattern, for example <code>Regex.match("-?\\d+", text)</code> (section 13.11). <code>float</code> is strict in the same way, with its own message:</p>
+<p><code>int("12abc")</code>, <code>int("3.7")</code>, <code>int("")</code> and <code>int("0x1f")</code> all fail the same way. If you want to accept a decimal string, convert with <code>float</code> first and then <code>int</code>: <code>int(float("3.7"))</code> is <code>3</code>. To test a string before converting, use a pattern, for example <code>Regex.match("-?\\d+", text)</code> (section 14.5). <code>float</code> is strict in the same way, with its own message:</p>
 <pre><code class="language-ymm">define function main(): {
    println(float("2.5"), float("1e3"))
    println(float("x"))
@@ -406,7 +406,7 @@ Program crashed: error code -3050000, process exit status 1
 {"a" : 1, "b" : 2}
 </code></pre>
 <p>Look closely at four results. <code>list("abc")</code> is <code>["a", "b", "c"]</code>: a string converts to the list of its characters, and <code>tuple("ab")</code> and <code>set("abc")</code> work the same way. A dict converts to the list of its keys (<code>list({"a": 1})</code> is <code>["a"]</code>), and a single non-container value becomes a one-element list (<code>list(5)</code> is <code>[5]</code>). A set or dict prints in the order its elements were inserted (Chapter 6).</p>
-<p><code>bytes(n)</code>, <code>bytes(list)</code> and <code>bytes(text)</code> build the packed byte array of section 13.10.5.</p>
+<p><code>bytes(n)</code>, <code>bytes(list)</code> and <code>bytes(text)</code> build the packed byte array of section 14.9.8.</p>
 <p><code>dict</code> takes <code>key : value</code> pairs written as arguments, as shown. Giving it anything else (<code>dict([1, 2])</code>) is a <code>TypeError</code> that says what it wants: <code>key : value</code> arguments or a <code>pair()</code> object.</p>
 <p><strong>range.</strong> <code>range(n)</code>, <code>range(a, b)</code> and <code>range(a, b, step)</code> build a range, the same object that <code>a..b</code> builds. The end is exclusive, and a step may be negative or fractional:</p>
 <pre><code class="language-ymm">define function main(): {

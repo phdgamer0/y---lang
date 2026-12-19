@@ -3,7 +3,7 @@
     <head>
         <!-- Book generated using mdBook -->
         <meta charset="UTF-8">
-        <title>14.2 How the virtual machine runs your program - The y-- Book</title>
+        <title>14.2 Math - The y-- Book</title>
 
 
         <!-- Custom HTML head -->
@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
+            window.path_to_searchindex_js = "searchindex-36efa68e.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-04f2e6ff.js"></script>
+        <script src="toc-a46c433f.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -173,489 +173,567 @@
 
                 <div id="mdbook-content" class="content">
                     <main>
-                        <h2 id="142-how-the-virtual-machine-runs-your-program"><a class="header" href="#142-how-the-virtual-machine-runs-your-program">14.2 How the virtual machine runs your program</a></h2>
-<p>The virtual machine (VM) is the part of <code>ymm</code> that executes bytecode. This section describes it at the level you need to predict what a program costs and why some errors look the way they do. It is not a specification of the C++ implementation, and none of it is something your programs can observe directly.</p>
-<h3 id="1421-values"><a class="header" href="#1421-values">14.2.1 Values</a></h3>
-<p>Every value in a running program is one <code>Value</code>. A <code>Value</code> has a type tag (<code>INT</code>, <code>FLOAT</code>, <code>STRING</code>, <code>BOOL</code>, <code>LIST</code>, <code>DICT</code>, <code>INSTANCE</code>, <code>FUNCTION</code>, and the rest of the types of Chapter 4), a few flags (is it <code>const</code>, is its type locked by <code>:=</code>), and a payload. For <code>int</code>, <code>float</code> and <code>bool</code> the payload is the number itself, stored right in the value: no memory is allocated. For everything else (strings, lists, dictionaries, sets, tuples, vectors, ranges, instances, functions, classes, big integers, file handles) the payload is a pointer to an object on the heap, and the value holds a shared, counted pointer to it.</p>
-<p>Two consequences follow, and both come back in the performance guide:</p>
-<ul>
-<li>Integer, float and boolean arithmetic does not allocate. A loop that only does arithmetic on numbers creates no garbage.</li>
-<li>Copying a value is cheap for numbers and for “handle” types, and costs a real copy for containers <em>when the language semantics ask for one</em>. Chapter 5 explained that passing a list to a function gives the function a shallow copy. That copy is the expensive step. Section 14.3 measures it.</li>
-</ul>
-<p>A <code>reference</code> (<code>@x</code>) is also a <code>Value</code>, with the type <code>REFERENCE</code>. It holds the address of the variable or element it refers to, plus enough information to know whether that variable is still alive.</p>
-<h3 id="1422-the-stack-the-frames-and-the-globals"><a class="header" href="#1422-the-stack-the-frames-and-the-globals">14.2.2 The stack, the frames and the globals</a></h3>
-<p>The VM is a stack machine. It has:</p>
-<ol>
-<li><strong>One value stack</strong>, a single array of <code>Value</code>s that all function calls share. Instructions like <code>GET_LOCAL</code> and <code>MUL</code> push and pop on its top. The main program’s stack may grow to 520,000 values.</li>
-<li><strong>A stack of call frames.</strong> A frame records which function is running, where in its code it is (the instruction pointer), and where its locals start on the value stack (the “base pointer”). Calling a function pushes a frame; <code>RETURN</code> pops it. A frame also holds a stack of active <code>try</code> handlers, which is how <code>TRY_ENTER</code> and <code>TRY_EXIT</code> work: a handler is pushed when a <code>try</code> begins and popped when it ends, and when an error is thrown the VM looks through the current frame’s handlers for one that catches it, unwinding frames as needed.</li>
-<li><strong>The globals</strong>, a table from names to values. Functions, classes, top-level <code>let</code>s, imported modules and the built-in functions live here. <code>GET_VAR</code> and <code>DEFINE_VAR</code> work on it by name.</li>
-</ol>
-<p>A function’s local variables are not looked up by name. When the compiler compiles a function, it gives each parameter and each <code>let</code> a slot number, and the compiled code says <code>GET_LOCAL 3</code>. The slots are consecutive positions on the value stack starting at the frame’s base pointer. That is why locals are fast and globals are slower: a local is an array index, a global is a table lookup by string.</p>
-<p>You saw in section 14.1 that a <code>for</code> loop uses two hidden slots for the iterator before its loop variables. Slots are assigned in the order of declaration.</p>
-<p>A module’s functions run against their own module’s globals. Each imported <code>.ymm</code> file has its own global table, and the VM switches to it when it calls one of the module’s functions and back when the call returns, so an imported function sees the functions and variables of its own module and not those of the program that imported it (Chapter 13).</p>
-<p>The rule from Chapter 2 that a nested function cannot see the locals of the function around it now has a mechanical explanation. A nested function is compiled as its own function with its own frame and its own slots. When it names a variable that is not one of its own locals, the compiler emits <code>GET_VAR</code>, a global lookup, because there is no instruction for “slot 2 of the caller’s frame”. There are no implicit closures because there is nowhere to keep captured variables. A capture list (Chapter 8, section 8.12.7) is the compiler’s answer: it adds the captured names as extra local slots after the parameters and makes a copy of the function value that carries the captured values, and every call pushes them after the arguments. A <code>@</code> capture carries a reference to the stack slot of the variable. When the frame ends and the slot is about to be popped, the VM moves the value into a heap cell that every closure holding a reference to that slot shares, so the closure outlives the function.</p>
-<h3 id="1423-calling-a-function"><a class="header" href="#1423-calling-a-function">14.2.3 Calling a function</a></h3>
-<p><code>CALL n</code> pops the callee from the stack and looks at what it is.</p>
-<ul>
-<li>A <strong>y– function</strong>: the VM checks the arguments against the parameters (counts, keyword names, declared types, copy modes), pushes a new frame whose locals begin at the first argument, and continues executing in the callee’s chunk. <code>RETURN</code> pops the result, discards the callee’s locals, pops the frame and pushes the result for the caller.</li>
-<li>A <strong>native function</strong> (<code>println</code>, <code>length</code>, every library function): the arguments are collected into a vector, the C++ function is called, and its result is pushed. No frame is created.</li>
-<li>A <strong>class</strong>: the VM makes an empty instance, finds the nearest <code>__construct__</code> up the method resolution order (so a subclass without one uses its parent’s, as Chapter 9 said), and calls it with the instance as <code>self</code>.</li>
-<li>An <strong>overload set</strong> (Chapter 8): the VM computes a signature from the number and types of the arguments and picks the matching function.</li>
-<li>A <strong>cached</strong> function: before running the body, the VM looks the arguments up in the function’s cache; if the call was seen before, it returns the stored result.</li>
-</ul>
-<p>Method calls on built-in types, like <code>names.append("x")</code>, are <code>INVOKE</code> instructions that go to a table of native methods. They do not go through <code>CALL</code>.</p>
-<h3 id="1424-typed-instructions-and-why-declarations-help"><a class="header" href="#1424-typed-instructions-and-why-declarations-help">14.2.4 Typed instructions and why declarations help</a></h3>
-<p>Look back at the two functions in this program.</p>
-<pre><code class="language-ymm">define function dynamic_sum(const n): {
-    let s = 0
-    for let i = 0 if i &lt; n then i++ do: { s += i % 7 }
-    return s
-}
-
-define function locked_sum(const n: int) -&gt; int: {
-    let s := 0
-    for let i := 0 if i &lt; n then i++ do: { s += i % 7 }
-    return s
-}
+                        <h2 id="142-math"><a class="header" href="#142-math">14.2 Math</a></h2>
+<p>The <code>Math</code> module holds the numeric functions that are too specialised to be built into the language: rounding, roots, trigonometry, logarithms, integer number theory, statistics and number-base conversion. It also holds ten numeric constants. Every function takes numbers and returns a number (or, for one function, a string). Names in <code>Math</code> start with a capital letter, as do the names in every other standard module. Angles are always in radians, and the module has no degrees-based functions except the two converters. Section 13.2 describes the import forms (<code>import Math</code>, <code>import Sqrt, PI from Math</code>, <code>import * from Math</code>).</p>
+<h3 id="1421-arguments-and-errors-common-to-every-function"><a class="header" href="#1421-arguments-and-errors-common-to-every-function">14.2.1 Arguments and errors common to every function</a></h3>
+<p>Most functions accept an <code>int</code>, a <code>float</code> or a <code>bigint</code>. They do not accept strings, <code>None</code> or collections, and they say so with a <code>TypeError</code>:</p>
+<pre><code class="language-ymm">import Math
 
 define function main(): {
-    println(dynamic_sum(10), locked_sum(10))
+   println(Math.Sqrt("4"))
 }
 </code></pre>
-<p>The <code>.yb</code> for the loop body of <code>dynamic_sum</code>, with an untyped parameter, and <code>locked_sum</code>, with <code>n: int</code> and <code>:=</code> locals:</p>
-<pre><code class="language-bash">ymm -c -h loops.ymm
-</code></pre>
-<pre><code class="language-text">Successfully compiled to loops.yb
-== function 0
-    .code
-    0000  CONSTANT 0 @2:13
-    0002  CONSTANT 0 @3:17
-    0004  GET_LOCAL 2 @3:22
-    0006  GET_LOCAL 0 @3:26
-    0008  LT @3:24
-    0009  POP_JUMP_IF_FALSE 0 17 @3:5  ; -&gt; 29
-    0012  GET_LOCAL 1 @3:45
-    0014  GET_LOCAL 2 @3:48
-    0016  CONSTANT 1 @3:52
-    0018  MOD @3:50
-    0019  IADD @3:45
-    0020  SET_LOCAL_POP 1 @3:45
-    0022  INC_LOCAL 2 @3:34
-    0024  SET_LOCAL_POP 2 @3:34
-    0026  LOOP 0 25 @3:5  ; -&gt; 4
-    0029  POP @3:5
-    0030  GET_LOCAL 1 @4:12
-    0032  RETURN @4:5
-    0033  NOTYPE @1:1
-    0034  RETURN @1:1
-    .endchunk
-== function 1
-    .code
-    0000  CONSTANT 0 @8:14
-    0002  SET_FLAGS 2 @8:5
-    0004  CONSTANT 0 @9:18
-    0006  SET_FLAGS 2 @0
-    0008  GET_LOCAL 2 @9:23
-    0010  GET_LOCAL 0 @9:27
-    0012  LT @9:25
-    0013  POP_JUMP_IF_FALSE 0 15 @9:5  ; -&gt; 31
-    0016  GET_LOCAL 2 @9:49
-    0018  CONSTANT 1 @9:53
-    0020  MOD @9:51
-    0021  ARITH_LOCAL 1 0 @9:46
-    0024  INC_LOCAL 2 @9:35
-    0026  SET_LOCAL_POP 2 @9:35
-    0028  LOOP 0 23 @9:5  ; -&gt; 8
-    0031  POP @9:5
-    0032  GET_LOCAL 1 @10:12
-    0034  RETURN @10:5
-    0035  NOTYPE @7:1
-    0036  RETURN @7:1
-    .endchunk
-</code></pre>
-<p>Function 0 is <code>dynamic_sum</code>, function 1 is <code>locked_sum</code>. The general instructions, <code>LT</code>, <code>MOD</code> and <code>ADD</code>, check the types of their operands every time they run and decide what to do: add two ints, add an int and a float, concatenate two strings, call an <code>__plus__</code> method, grow to a big integer on overflow. Typed instructions skip the decision.</p>
-<p>In <code>dynamic_sum</code>, the compiler can see that <code>s</code> starts as the integer 0 and that <code>i % 7</code> is an integer, so it emits <code>IADD</code> for <code>s += i % 7</code>, even though nothing was declared. In <code>locked_sum</code> it does more: the <code>:=</code> lock proves that <code>s</code> and <code>i</code> stay integers for the whole function, so the whole statement becomes one <code>ARITH_LOCAL</code> instruction that reads <code>s</code>, adds the value on the stack, checks for overflow and writes the result back, with no intermediate pushes and pops. The two loop bodies differ by two instructions per iteration (six against four). The loop step <code>i++</code> is the pair <code>INC_LOCAL 2</code> and <code>SET_LOCAL_POP 2</code> at the end of each listing: the VM performs the increment in place and skips the store that follows it, and the verifier of section 14.1.7 insists that the store is there. Section 14.3 measures what that is worth: not much for this loop, because the first version was already well optimised.</p>
-<p>The compiler’s inference is local and conservative. It looks at one function at a time. If a variable might hold something else at some point (it is assigned from a call whose return type is unknown, for example), the compiler emits the general instruction. Declaring types does two things for the VM: it lets the compiler choose cheaper instructions, and it lets the VM stop checking.</p>
-<h3 id="1425-integer-overflow-and-big-integers"><a class="header" href="#1425-integer-overflow-and-big-integers">14.2.5 Integer overflow and big integers</a></h3>
-<p>An <code>int</code> is a 64-bit signed integer. The typed integer instructions check for overflow, and when a result does not fit they produce a <code>BigInt</code> instead, which is an arbitrary-size integer stored on the heap as a list of 32-bit chunks. That is why <code>3 ** 200</code> just works in y–, and why <code>9223372036854775807 + 1</code> prints <code>9223372036854775808</code>. A result that fits in 64 bits again is an ordinary <code>int</code> again; a “small BigInt” never exists. Chapter 4 explains what locking a variable with <code>:=</code> or a type declaration means for integers: a locked <code>int</code> never grows, so the same overflow is a <code>TypeError</code> there. A variable declared <code>bigint</code> (or <code>int | bigint</code>) keeps whatever it is given.</p>
-<pre><code class="language-ymm">define function main(): {
-    let free = 9223372036854775807
-    free += 1
-    println(free)
-    let n := 9223372036854775807
-    try: {
-        n += 1
-    } catch TypeError as e do: {
-        println("locked:", e.message)
-    }
-    let wide: bigint = 2 ** 63
-    wide += 1
-    println(wide, 3 ** 70)
-}
-</code></pre>
-<pre><code class="language-bash">ymm biglock.ymm
-</code></pre>
-<pre><code class="language-text">9223372036854775808
-locked: Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)
-9223372036854775809 2503155504993241601315571986085849
-</code></pre>
-<p>A big integer costs more per operation than a machine integer, but computing 3 to the power 2,999 by repeated multiplication takes about a millisecond (section 14.3), so it is not a cliff.</p>
-<h3 id="1426-memory-reference-counting-and-a-cycle-collector"><a class="header" href="#1426-memory-reference-counting-and-a-cycle-collector">14.2.6 Memory: reference counting and a cycle collector</a></h3>
-<p>Heap objects (strings, lists, instances, and so on) are managed in two layers.</p>
-<ol>
-<li><strong>Reference counting.</strong> Every <code>Value</code> that points at a heap object holds a counted pointer. When the last value that points to an object goes away, the object is freed immediately, at that moment, deterministically. Most garbage disappears this way: a list built inside a function and not returned is freed when the function returns.</li>
-<li><strong>A cycle collector.</strong> Counting cannot free two objects that point at each other, because each keeps the other’s count above zero. For these, the VM tracks every heap object in a list. Every time more than 50,000 new heap objects have been allocated, at the next function call or loop back-edge, the VM runs a collection. It marks everything reachable from the value stack, the globals, the call frames and the built-in classes. What is left unmarked is garbage that only points at itself. The VM runs the destructors of the unmarked instances first, while every object in the cycle is still whole, then asks each unmarked object to break its links so that the counting layer can free it.</li>
-</ol>
-<p>The practical consequences:</p>
-<ul>
-<li>You never free anything and you cannot leak by forgetting to. <code>delete x</code> removes a variable, not memory.</li>
-<li>Memory use in a program that builds and discards many objects stays flat, because counting frees them as they die, and the collector reclaims the cycles.</li>
-<li>The collector runs at allocation-count intervals, not on a timer and not when memory is low, so its cost is proportional to how many heap objects your program creates. A program that mostly does arithmetic never triggers it.</li>
-<li>Back-pointers are safe. A tree whose children point to their parent, or two objects that refer to each other, is an ordinary cycle that the collector frees once nothing outside can reach it.</li>
-</ul>
-<h4 id="destructors"><a class="header" href="#destructors">Destructors</a></h4>
-<p>A class can define <code>__destruct__</code> (Chapter 10). The VM calls it at four moments:</p>
-<ol>
-<li>when the last reference to the instance goes away (counting drops it to zero);</li>
-<li>when the collector frees a cycle that contains it;</li>
-<li>at the end of the program, for every instance that is still alive, newest first (an instance held in a field of another one right after its holder);</li>
-<li>at once, when you write <code>delete x</code> for a variable that holds it.</li>
-</ol>
-<p>The first and the fourth are shown here.</p>
-<pre><code class="language-ymm">define class Res: {
-    #public:
-        define function __construct__(name): {
-            let self.name = name
-            println("open", name)
-        }
-        define function __destruct__(): { println("close", self.name) }
-    #private:
-    #protected:
-}
-
-define function use(): {
-    let const r = Res("temp")
-    println("using", r.name)
-}
-
-define function main(): {
-    use()
-    println("after use")
-    let a = Res("a")
-    let const b = a
-    delete a
-    println("after delete, b is", b)
-    let _keep = Res("kept")
-    let _also = Res("also")
-    println("end of main")
-}
-</code></pre>
-<pre><code class="language-bash">ymm life.ymm
-</code></pre>
-<pre><code class="language-text">open temp
-using temp
-close temp
-after use
-open a
-close a
-after delete, b is NoType
-open kept
-open also
-end of main
-close also
-close kept
-</code></pre>
-<p><code>use</code> creates <code>temp</code>, and the instance is closed when <code>use</code> returns, because its only reference was the local <code>r</code>. In <code>main</code>, <code>delete a</code> runs the destructor immediately and then makes every other reference to the object read as <code>NoType</code>: <code>b</code> was a second name for it, and printing <code>b</code> shows <code>NoType</code>. The two instances that are still alive when <code>main</code> ends are closed afterwards, in the reverse order of their declaration (<code>also</code> before <code>kept</code>), after the last line of the program has printed. If a destructor throws, the error is not allowed to disturb the program: it is printed as a warning, and execution continues.</p>
-<pre><code class="language-ymm">define class Fragile: {
-    #public:
-        define function __destruct__(): { throw ValueError, "cannot close" }
-    #private:
-    #protected:
-}
-
-define function main(): {
-    let f = Fragile()
-    delete f
-    println("still running")
-}
-</code></pre>
-<pre><code class="language-bash">ymm dtor_err.ymm
-</code></pre>
-<pre><code class="language-text">warning[E0062 Warning]: __destruct__ of Fragile failed: ValueError: cannot close
- --&gt; dtor_err.ymm:3:43
+<pre><code class="language-text">error[E0017 TypeError]: Math.Sqrt() needs a number, got string()
+ --&gt; math_string.ymm:4:16  in main()
   |
-3 |         define function __destruct__(): { throw ValueError, "cannot close" }
-  |                                           ^^^^^
+4 |    println(Math.Sqrt("4"))
+  |                ^
+  = note: TypeError (code -3030000): a value has the wrong type for the operation
 
-still running
+Program crashed: error code -3030000, process exit status 1
 </code></pre>
-<p>The warning is an ordinary <code>Warning</code> value, so a <code>catch Warning</code> around the <code>delete</code> (or around the code that drops the last reference) takes it, and the statements after the <code>delete</code> in the <code>try</code> block do not run:</p>
-<pre><code class="language-ymm">define class Fragile: {
-    #public:
-        define function __destruct__(): { throw ValueError, "cannot close" }
-    #private:
-    #protected:
-}
+<p>Every function in every standard module also checks its arguments before it does anything. A missing argument is a <code>MissingArgumentError</code> that names the parameter and shows the usage; an extra one is a <code>TooManyArgumentsError</code>; a value of the wrong type is a <code>TypeError</code> that names the parameter and the type it received (<code>ConvertToBase()</code> below shows that form). The first two are subclasses of <code>ArgumentError</code>, so <code>catch ArgumentError</code> catches them together; the third is an ordinary <code>TypeError</code> (Chapter 11, Errors and Exceptions):</p>
+<pre><code class="language-ymm">import Math
 
 define function main(): {
-    let f = Fragile()
-    try: {
-        delete f
-        println("after delete")
-    } catch Warning as w do: {
-        println("caught:", w.message)
-    }
-    println("still running")
+   println(Math.Sqrt())
 }
 </code></pre>
-<pre><code class="language-bash">ymm dtor_catch.ymm
-</code></pre>
-<pre><code class="language-text">caught: __destruct__ of Fragile failed: ValueError: cannot close
-still running
-</code></pre>
-<p>The same rule makes destructors safe inside a cycle. In the next program <code>link</code> makes two nodes that point at each other and returns. Counting cannot free them. The program prints nothing between “link returned” and “end of main”, and the nodes are closed when the program ends, newest first:</p>
-<pre><code class="language-ymm">define class Node: {
-    #public:
-        define function __construct__(name): {
-            let self.name = name
-            let self.other = None
-            println("make", name)
-        }
-        define function __destruct__(): { println("free", self.name) }
-    #private:
-    #protected:
-}
+<pre><code class="language-text">error[E0020 MissingArgumentError]: Math.Sqrt() is missing the argument 'x'
+ --&gt; math_argcount.ymm:4:16  in main()
+  |
+4 |    println(Math.Sqrt())
+  |                ^
+  = note: MissingArgumentError (code -3040100): a required argument was not passed
+  = help: usage: Math.Sqrt(x)
 
-define function link(): {
-    let a = Node("a")
-    let b = Node("b")
-    a.other = b
-    b.other = a
-}
+Program crashed: error code -3040100, process exit status 1
+</code></pre>
+<p>Some functions accept a <code>bool</code> as <code>1</code> or <code>0</code> (<code>Math.Floor(true)</code> is <code>1</code>) and some refuse it (<code>Lerp</code>, <code>IsPrime</code>, the statistics), so do not pass bools. More argument errors, and what a name the module does not have gives:</p>
+<pre><code class="language-ymm">import Math
 
 define function main(): {
-    link()
-    println("link returned")
-    println("end of main")
+   try: { Math.Sin(1, 2) } catch ArgumentError as e do: { println(e.__class_name__, e.message) }
+   try: { Math.MapRange(1, 2, 3) } catch ArgumentError as e do: { println(e.__class_name__, e.message) }
+   try: { Math.Sqrt(None) } catch TypeError as e do: { println(e.message) }
+   try: { Math.Nope(1) } catch AttributeError as e do: { println(e.message) }
+   try: { Math.Log2(-1) } catch ValueError as e do: { println(e.message) }
 }
 </code></pre>
-<pre><code class="language-bash">ymm cycle1.ymm
+<pre><code class="language-text">TooManyArgumentsError Math.Sin() takes at most 1 argument, got 2
+MissingArgumentError Math.MapRange() is missing the argument 'out_min'
+Math.Sqrt() needs a number, got None
+'Math' object has no attribute 'Nope'
+Math.Log2() argument cannot be negative
 </code></pre>
-<pre><code class="language-text">make a
-make b
-link returned
-end of main
-free b
-free a
-</code></pre>
-<p>A program that makes many cycles does not wait for the end. This one creates 100,000 cyclic pairs, 200,000 instances, each with a destructor that counts. The collector runs while the loop is still going, runs the destructors of the dead pairs, and frees them, so memory stays flat:</p>
-<pre><code class="language-ymm">let freed = 0
-
-define class Node: {
-    #public:
-        define function __construct__(): { let self.other = None }
-        define function __destruct__(): { freed += 1 }
-    #private:
-    #protected:
-}
-
-define function link(): {
-    let a = Node()
-    let b = Node()
-    a.other = b
-    b.other = a
-}
-
-define function main(): {
-    for let i = 0 if i &lt; 100000 then i++ do: { link() }
-    println("destructors run before the loop ended:", freed &gt; 0)
-}
-</code></pre>
-<pre><code class="language-bash">ymm cycle2.ymm
-</code></pre>
-<pre><code class="language-text">destructors run before the loop ended: true
-</code></pre>
-<p>The destructors that the collector ran are visible in <code>freed</code>. The exact moment of a collection is not part of the language, so a program must not depend on it; the only guarantees are the four moments above. Use <code>delete</code> when cleanup code has to run at a known point, and <code>try</code>/<code>finally</code> (Chapter 11) when cleanup must happen even if an error leaves the block. <code>finally</code> is the better tool for files and locks, because it does not depend on who else still holds the object.</p>
-<h3 id="1427-references-to-locals-and-why-they-die"><a class="header" href="#1427-references-to-locals-and-why-they-die">14.2.7 References to locals and why they die</a></h3>
-<p>Chapter 5 said that a reference to a local variable dies when the local does, and that a dead reference raises a <code>ReferenceError</code>. The VM implements this with a small structure called the stack life table. When you take <code>@x</code> of a local, the VM records, for that stack slot, a generation number, and the reference remembers it. When a function returns, the VM clears the generation numbers of all its slots. A later read through the reference compares the numbers, sees that they differ, and raises a <code>ReferenceError</code> instead of reading whatever now lives in that slot. A dead reference stays dead: the generation numbers only go up, so even when a later call puts a different variable in the same slot, the old reference still raises a <code>ReferenceError</code>. If no reference to a local was ever taken in the program, the table is never touched and the bookkeeping costs nothing.</p>
-<p>References to heap objects, such as an element of a list, work differently: they keep the owning object alive, so they stay valid as long as the owner exists.</p>
-<h3 id="1428-the-recursion-limit"><a class="header" href="#1428-the-recursion-limit">14.2.8 The recursion limit</a></h3>
-<p>The VM stops a recursion at <strong>20,000 nested calls</strong> by default and throws a <code>RecursionError</code>. (<code>ymm --max-depth N</code>, a <code>"max_call_depth"</code> key in <code>ymm.json</code> and the environment variable <code>YMM_MAX_DEPTH</code> change the number; Chapter 8, section 8.10.4, shows how.) There is a second limit behind it: the value stack of the main program holds 26 values for each call that the limit allows, 520,000 values at the default, and a call that would find it nearly full throws a <code>RecursionError</code> too, with a different message. The stack grows when you raise the limit. The second limit is the one you meet when each call has very many locals, because each local takes a slot. (Code that runs inside a nested VM, such as the body of a dunder method called from a native routine, has only 65,000 values.) A runaway recursion is caught and can be handled like any other error:</p>
-<pre><code class="language-ymm">define function depth(const n): {
-    return depth(n + 1)
-}
+<h3 id="1422-constants"><a class="header" href="#1422-constants">14.2.2 Constants</a></h3>
+<p>All ten constants are floats. The module object is constant, so <code>Math.PI = 3</code> is an error (section 13.2.5).</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Name</th><th>Value</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>PI</code></td><td>3.141592653589793</td><td>the ratio of a circle’s circumference to its diameter</td></tr>
+<tr><td><code>E</code></td><td>2.718281828459045</td><td>Euler’s number</td></tr>
+<tr><td><code>PHI</code></td><td>1.618033988749894</td><td>the golden ratio</td></tr>
+<tr><td><code>G</code></td><td>6.6743e-11</td><td>gravitational constant</td></tr>
+<tr><td><code>G_EARTH</code></td><td>9.80665</td><td>standard gravity in meters per second squared</td></tr>
+<tr><td><code>EPSILON_0</code></td><td>8.8541878128e-12</td><td>vacuum permittivity</td></tr>
+<tr><td><code>PLANCK_H</code></td><td>6.62607015e-34</td><td>Planck constant</td></tr>
+<tr><td><code>TAU</code></td><td>6.283185307179586</td><td><code>2 * PI</code>, one full turn in radians</td></tr>
+<tr><td><code>INF</code></td><td>inf</td><td>positive infinity</td></tr>
+<tr><td><code>NAN</code></td><td>nan</td><td>not a number</td></tr>
+</tbody>
+</table>
+</div>
+<pre><code class="language-ymm">import Math
 
 define function main(): {
-    try: {
-        depth(0)
-    } catch RecursionError as e do: {
-        println(e.message)
-    }
+   println(Math.PI, Math.E, Math.PHI)
+   println(Math.G, Math.G_EARTH, Math.EPSILON_0, Math.PLANCK_H)
+   println(Math.TAU, Math.INF, Math.NAN, Math.INF &gt; 1e308, Math.NAN === Math.NAN)
 }
 </code></pre>
-<pre><code class="language-bash">ymm depth.ymm
+<pre><code class="language-text">3.141592653589793 2.718281828459045 1.618033988749894
+6.6743e-11 9.80665 8.8541878128e-12 6.62607015e-34
+6.283185307179586 inf nan true false
 </code></pre>
-<pre><code class="language-text">Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.
-</code></pre>
-<p>A well-behaved deep recursion works up to the limit. This one counts to 5,000 and to 19,990, then fails on 30,000 and catches the error:</p>
-<pre><code class="language-ymm">define function count(const n): {
-    if n === 0: return 0
-    return 1 + count(n - 1)
-}
+<p><code>INF</code> is larger than every other number, and <code>NAN</code> is not equal to anything, itself included, so <code>Math.NAN === Math.NAN</code> is <code>false</code>. A <code>nan</code> is the only value for which <code>x !== x</code> is <code>true</code>.</p>
+<p><code>println</code> shows every digit that distinguishes the number, so the constants appear in full. The table above and the output agree. The text of <code>PI</code> is 17 characters long, so nothing is shortened:</p>
+<pre><code class="language-ymm">import Math
 
 define function main(): {
-    println(count(5000))
-    println(count(19990))
-    try: {
-        count(30000)
-    } catch RecursionError as e do: {
-        println("30000 is too deep:", e.code)
-    }
+   println(length(string(Math.PI)), Math.PI * 2)
 }
 </code></pre>
-<pre><code class="language-bash">ymm depth2.ymm
+<pre><code class="language-text">17 6.283185307179586
 </code></pre>
-<pre><code class="language-text">5000
-19990
-30000 is too deep: -3120000
-</code></pre>
-<p>An uncaught <code>RecursionError</code> prints the usual report, and the trace folds the repeated frames: the line <code>count() at ... (x19997)</code> in such a report means that call was repeated 19,997 times. A function with eight locals still reaches the first limit: this program finds, by binary search, the deepest recursion that works for such a function:</p>
-<pre><code class="language-ymm">define function fat(const n): {
-    let const a = 1
-    let const b = 2
-    let const c = 3
-    let const d = 4
-    let const e = 5
-    let const f = 6
-    let const g = 7
-    let const h = 8
-    if n === 0: return a + b + c + d + e + f + g + h
-    return fat(n - 1) + a
-}
-
-define function find_limit(): {
-    let lo = 1
-    let hi = 30000
-    while lo &lt; hi do: {
-        let mid = (lo + hi + 1) // 2
-        try: {
-            fat(mid)
-            lo = mid
-        } catch RecursionError do: {
-            hi = mid - 1
-        }
-    }
-    return lo
-}
-
-define function main(): {
-    println("deepest working call with 8 locals:", find_limit())
-}
-</code></pre>
-<pre><code class="language-bash">ymm depth3.ymm
-</code></pre>
-<pre><code class="language-text">deepest working call with 8 locals: 19996
-</code></pre>
-<p>The answer is 19,996, not 20,000: <code>main</code> and <code>find_limit</code> are on the stack too, and so is the last call, the one with <code>n === 0</code>; the limit check keeps one more frame free. The eight locals did not matter, because 20,000 calls of about a dozen slots fit in the 520,000 values. A function with forty locals is another matter:</p>
-<pre><code class="language-ymm">define function fat(const n): {
-    let _v0 = 0
-    let _v1 = 1
-    let _v2 = 2
-    let _v3 = 3
-    let _v4 = 4
-    let _v5 = 5
-    let _v6 = 6
-    let _v7 = 7
-    let _v8 = 8
-    let _v9 = 9
-    let _v10 = 10
-    let _v11 = 11
-    let _v12 = 12
-    let _v13 = 13
-    let _v14 = 14
-    let _v15 = 15
-    let _v16 = 16
-    let _v17 = 17
-    let _v18 = 18
-    let _v19 = 19
-    let _v20 = 20
-    let _v21 = 21
-    let _v22 = 22
-    let _v23 = 23
-    let _v24 = 24
-    let _v25 = 25
-    let _v26 = 26
-    let _v27 = 27
-    let _v28 = 28
-    let _v29 = 29
-    let _v30 = 30
-    let _v31 = 31
-    let _v32 = 32
-    let _v33 = 33
-    let _v34 = 34
-    let _v35 = 35
-    let _v36 = 36
-    let _v37 = 37
-    let _v38 = 38
-    let _v39 = 39
-    if n === 0: return _v0 + _v39
-    return fat(n - 1) + _v1
-}
+<h3 id="1423-reference-functions"><a class="header" href="#1423-reference-functions">14.2.3 Reference: functions</a></h3>
+<p>In the signatures <code>num</code> means <code>int</code>, <code>float</code> or <code>bigint</code>. The “strict signature” column is the row the strict checker uses (section 14.2.12); the VM accepts the same calls and a few more, as the notes say.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Function</th><th>Strict signature</th><th>Notes</th></tr>
+</thead>
+<tbody>
+<tr><td><code>Abs(x)</code></td><td><code>(int) -&gt; int</code>, <code>(float) -&gt; float</code>, <code>(bigint) -&gt; bigint</code></td><td>keeps the type; <code>Abs(-2**63)</code> is a bigint</td></tr>
+<tr><td><code>Floor(x)</code></td><td><code>(num) -&gt; int</code></td><td>toward minus infinity; the result grows into a bigint when needed; <code>ValueError</code> for <code>inf</code> and <code>nan</code></td></tr>
+<tr><td><code>Ceil(x)</code></td><td><code>(num) -&gt; int</code></td><td>toward plus infinity; same errors</td></tr>
+<tr><td><code>Trunc(x)</code></td><td><code>(num) -&gt; int</code></td><td>toward zero; same errors</td></tr>
+<tr><td><code>Sgn(x)</code></td><td><code>(num) -&gt; int</code></td><td><code>-1</code>, <code>0</code> or <code>1</code> (<code>Sgn(inf)</code> is <code>1</code>); <code>ValueError</code> for <code>nan</code> only</td></tr>
+<tr><td><code>Sign(x)</code></td><td><code>(num) -&gt; int</code></td><td>the same, but it never raises: <code>Sign(nan)</code> is <code>0</code> and <code>Sign(inf)</code> is <code>1</code></td></tr>
+<tr><td><code>Sqrt(x)</code></td><td><code>(num) -&gt; float</code></td><td><code>ValueError</code> when <code>x &lt; 0</code>; <code>Sqrt(inf)</code> is <code>inf</code></td></tr>
+<tr><td><code>Cbrt(x)</code></td><td><code>(num) -&gt; float</code></td><td>negative input allowed</td></tr>
+<tr><td><code>Exp(x)</code></td><td><code>(num) -&gt; float</code></td><td><code>e</code> to the <code>x</code>; <code>Exp(1000)</code> is <code>inf</code></td></tr>
+<tr><td><code>Log(x)</code>, <code>Log2(x)</code>, <code>Log10(x)</code></td><td><code>(num) -&gt; float</code></td><td><code>ValueError</code> when <code>x &lt; 0</code>; <code>Log(0)</code> is <code>-inf</code>; <code>Log(nan)</code> is <code>nan</code></td></tr>
+<tr><td><code>Sin</code>, <code>Cos</code>, <code>Tan</code></td><td><code>(num) -&gt; float</code></td><td>radians; <code>Sin(inf)</code> is <code>nan</code></td></tr>
+<tr><td><code>Sinh</code>, <code>Cosh</code>, <code>Tanh</code></td><td><code>(num) -&gt; float</code></td><td><code>Sinh(1000)</code> is <code>inf</code>, <code>Tanh(1000)</code> is <code>1.0</code></td></tr>
+<tr><td><code>Arcsin</code>, <code>Arccos</code>, <code>Arctan</code></td><td><code>(num) -&gt; float</code></td><td><code>Arcsin(2)</code> is <code>nan</code> (no error)</td></tr>
+<tr><td><code>Arcsinh</code>, <code>Arccosh</code>, <code>Arctanh</code></td><td><code>(num) -&gt; float</code></td><td><code>Arccosh(0.5)</code> is <code>nan</code>, <code>Arctanh(1)</code> is <code>inf</code>, <code>Arctanh(2)</code> is <code>nan</code></td></tr>
+<tr><td><code>Atan2(y, x)</code></td><td><code>(num, num) -&gt; float</code></td><td>angle of the point <code>(x, y)</code>, from <code>-PI</code> to <code>PI</code>; <code>Atan2(0, 0)</code> is <code>0.0</code></td></tr>
+<tr><td><code>DegToRad(x)</code>, <code>RadToDeg(x)</code></td><td><code>(num) -&gt; float</code></td><td>angle conversion</td></tr>
+<tr><td><code>Hypot(x, y)</code></td><td><code>(num, num) -&gt; float</code></td><td><code>Sqrt(x*x + y*y)</code> without overflow in the middle</td></tr>
+<tr><td><code>Lerp(a, b, t)</code></td><td><code>(num, num, num) -&gt; float</code></td><td><code>a + (b - a) * t</code>; <code>t</code> outside 0..1 extrapolates</td></tr>
+<tr><td><code>MapRange(x, in_min, in_max, out_min, out_max)</code></td><td><code>(num, num, num, num, num) -&gt; float</code></td><td>linear remap; a zero-width input range gives <code>out_min</code>; <code>x</code> outside the input range extrapolates</td></tr>
+<tr><td><code>Clamp(x, lo, hi)</code></td><td><code>(int, int, int) -&gt; int</code>, <code>(float, float, float) -&gt; float</code></td><td><code>ValueError</code> when <code>lo &gt; hi</code>; with mixed int and float arguments the VM returns the bound or value it picked (<code>Clamp(5, 1, 3.5)</code> is <code>3.5</code>, <code>Clamp(5, 0.5, 9)</code> is <code>5</code>), and the checker types such a call as <code>float</code></td></tr>
+<tr><td><code>RoundToPower(x, p)</code></td><td><code>(int, num) -&gt; int | float</code>, <code>(float, num) -&gt; float</code></td><td>nearest multiple of <code>10**p</code>, halves away from zero</td></tr>
+<tr><td><code>ConvertToBase(text, from, to)</code></td><td><code>(str, int, int) -&gt; str</code></td><td>digit strings only, bases 2 to 36, input up to <code>2**128</code></td></tr>
+<tr><td><code>Gcd(a, b)</code></td><td><code>(int, int) -&gt; int</code>, <code>(bigint, bigint) -&gt; bigint</code></td><td>never negative; <code>Gcd(0, 0)</code> is <code>0</code></td></tr>
+<tr><td><code>Lcm(a, b)</code></td><td><code>(int, int) -&gt; int</code>, <code>(bigint, bigint) -&gt; bigint</code></td><td>never negative; <code>0</code> if either is <code>0</code>; the result may be a bigint</td></tr>
+<tr><td><code>Factorial(n)</code></td><td><code>(int) -&gt; int</code></td><td><code>0 &lt;= n &lt;= 20000</code>, exact; a bigint <code>n</code> is a <code>ValueError</code></td></tr>
+<tr><td><code>Fib(n)</code></td><td><code>(int) -&gt; int</code></td><td><code>0 &lt;= n &lt;= 100000</code>, exact; <code>Fib(0)</code> is <code>0</code>; a bigint <code>n</code> is a <code>ValueError</code></td></tr>
+<tr><td><code>Comb(n, k)</code>, <code>Perm(n, k)</code></td><td><code>(int, int) -&gt; int</code></td><td><code>n &gt;= 0</code> and <code>k &gt;= 0</code>; <code>0</code> when <code>k &gt; n</code>; <code>Comb</code> needs <code>min(k, n - k) &lt;= 20000</code>, <code>Perm</code> needs <code>k &lt;= 20000</code> (both <code>ValueError</code>)</td></tr>
+<tr><td><code>IsPrime(n)</code></td><td><code>(int) -&gt; bool</code></td><td>exact for every 64-bit integer; <code>false</code> for <code>n &lt; 2</code></td></tr>
+<tr><td><code>Mean</code>, <code>Median</code>, <code>Variance</code>, <code>StdDev</code></td><td><code>(iter[num]) -&gt; float</code></td><td>list, tuple, set or range; <code>Variance</code> and <code>StdDev</code> are population values (divide by <code>n</code>); <code>EmptyContainerError</code> when empty</td></tr>
+<tr><td><code>Product(items)</code></td><td><code>(iter[int]) -&gt; int</code>, <code>(iter[float]) -&gt; float</code></td><td>exact (grows into a bigint); <code>1</code> for an empty container</td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="1424-rounding-signs-and-roots"><a class="header" href="#1424-rounding-signs-and-roots">14.2.4 Rounding, signs and roots</a></h3>
+<p><code>Floor</code> returns an integer even for a float argument, <code>Sqrt(4)</code> returns a float even though the answer is a whole number (it prints as <code>2.0</code>), and <code>Abs</code> keeps the type it was given:</p>
+<pre><code class="language-ymm">import Math
 
 define function main(): {
-    try: {
-        println(fat(15000))
-    } catch RecursionError as e do: {
-        println(e.message)
-    }
-    println(fat(1000))
+   println(Math.Sqrt(2), Math.Cbrt(27), Math.Cbrt(-8))
+   println(Math.Abs(-5), Math.Abs(-3.5), Math.Abs(0))
+   println(Math.Floor(3.7), Math.Floor(-3.7), Math.Ceil(3.2), Math.Ceil(-3.2))
+   println(Math.Sgn(5.0), Math.Sgn(-3), Math.Sgn(0))
+   println(typeof(Math.Floor(3.7)), typeof(Math.Sqrt(4)), typeof(Math.Abs(-2)))
 }
 </code></pre>
-<pre><code class="language-bash">ymm depth4.ymm
+<pre><code class="language-text">1.4142135623730951 3.0 -2.0
+5 3.5 0
+3 -4 4 -3
+1 -1 0
+integer float integer
 </code></pre>
-<pre><code class="language-text">Value stack exhausted: too many live values (deep recursion with many locals).
-1039
-</code></pre>
-<p>The 1,000-deep call works. The 15,000-deep call needs about 43 slots per level, 645,000 in all, and the value stack gives out first. With <code>ymm --max-depth 100000 depth4.ymm</code> the stack is large enough and the first line is <code>15039</code> instead of the error message. The message names the cause, and it is the same error type as the call limit: <code>catch RecursionError</code> handles both. If you need more depth than the stack allows, rewrite the recursion as a loop. A loop uses no stack per iteration, so a list of a million elements is no problem for <code>for</code>, but a naive recursive walk of it would be.</p>
-<p>A second kind of depth limit applies to data. The VM walks containers recursively in <code>print</code>, <code>string()</code>, <code>repr()</code>, the <code>$</code> copy, <code>===</code>, <code>&lt;</code>, <code>sum</code> and <code>flatten</code>, and it stops at <strong>1,000 nested containers</strong> with a <code>RecursionError</code>. Freeing a deep chain needs no recursion, so dropping a long linked list of objects is safe. A list that contains itself is not an error: it prints with <code>&lt;self&gt;</code> where the loop closes.</p>
-<pre><code class="language-ymm">define function main(): {
-    let l = []
-    for i in 0...6000 do: {
-        l = [l]
-    }
-    try: {
-        println(length(string(l)))
-    } catch RecursionError as e do: {
-        println("string:", e.message)
-    }
-    let self_ref = [1, 2]
-    self_ref.append(self_ref)
-    println(self_ref)
-    println(length(self_ref))
+<p>The last line shows the type rule. <code>Floor</code> and <code>Ceil</code> are different from <code>int(x)</code>: <code>int(-3.7)</code> truncates toward zero and gives <code>-3</code>, while <code>Math.Floor(-3.7)</code> gives <code>-4</code>. <code>Trunc</code> is the function that rounds toward zero.</p>
+<p><code>Abs</code> works on numbers that no longer fit in 64 bits:</p>
+<pre><code class="language-ymm">import Math
+
+define function main(): {
+   println(Math.Abs(-100000000000000000000000000))
 }
 </code></pre>
-<pre><code class="language-text">string: Maximum nesting depth exceeded (1000 nested containers). Does a container hold itself, or is the nesting far too deep?
-[1, 2, &lt;self&gt;]
-3
+<pre><code class="language-text">100000000000000000000000000
 </code></pre>
-<p>Real data is rarely nested more than a handful of levels. If you meet this error, look first for a container that holds itself; the message asks that question for the same reason.</p>
-<h3 id="1429-what-happens-when-an-error-is-thrown"><a class="header" href="#1429-what-happens-when-an-error-is-thrown">14.2.9 What happens when an error is thrown</a></h3>
-<p>When an instruction fails, for example <code>GET_INDEX</code> with a bad index, it throws a C++ exception inside the VM. The VM’s main loop catches it and does the following, in order:</p>
-<ol>
-<li>It looks in the current frame’s handler stack for the innermost handler. If there is one, it truncates the value stack to the depth recorded when the handler was entered, builds the error value that a <code>catch ... as e</code> will see, and jumps to the handler’s catch address.</li>
-<li>The catch code compares the error’s class against the listed types (walking the error’s parents, which is why <code>catch RuntimeError</code> catches a <code>KeyError</code>). If nothing matches, <code>RETHROW</code> throws it again and the search continues in the next frame out.</li>
-<li>If the <code>try</code> has a <code>finally</code> block, its code runs exactly once on every way out: after the <code>try</code> body finishes, after a <code>catch</code> block, after an <code>else</code> block, when an error escapes because no <code>catch</code> matches or because a <code>catch</code> throws, and when <code>return</code>, <code>break</code> or <code>continue</code> leaves the block. The compiler copies the <code>finally</code> code to each of those exits (section 14.1.6), so the VM has nothing special to do. An error that was in flight when the <code>finally</code> began is thrown again when the block ends. A <code>return</code> inside the <code>finally</code> replaces the pending error or the pending return value: the error is swallowed. Chapter 11 has the rules from the language side.</li>
-<li>If a frame has no handlers, the VM pops it and records the call as part of the trace. When the last frame is gone, the error goes to the runner, which prints the report with the trace you saw in section 14.1.8 and ends the program with a status of 1 and the error’s code in the last line.</li>
-</ol>
-<p>A <code>Warning</code> takes a different road. When one is thrown and no <code>catch Warning</code> (or <code>catch</code> of a parent) wants it, it is printed through the same renderer as an error and execution continues after the <code>throw</code>. When a <code>catch</code> does take it, it behaves like any other caught error.</p>
-<p>This is also why the “called from” lines list the functions from the innermost to the outermost: the VM collects them while unwinding.</p>
+<p><code>Sqrt</code> and <code>Cbrt</code> convert bigints to float first, so a huge bigint loses precision there. <code>Cbrt</code> is a floating-point computation like the others, so for results that are not whole numbers compare with a tolerance, or round, instead of testing for equality.</p>
+<p><code>Floor</code>, <code>Ceil</code> and <code>Trunc</code> also accept results that no longer fit in 64 bits (<code>Floor(1e19)</code> is <code>10000000000000000000</code>), and refuse <code>inf</code> and <code>nan</code> with a <code>ValueError</code> because those have no integer value. <code>Sgn</code> refuses only <code>nan</code>; <code>Sign</code> refuses nothing. <code>Sqrt(inf)</code> and <code>Abs(nan)</code> are not errors; they return <code>inf</code> and <code>nan</code>:</p>
+<pre><code class="language-ymm">import Math
+
+define function main(): {
+   println(Math.Trunc(-2.5), Math.Trunc(-1e19))
+   try: { println(Math.Floor(Math.INF)) } catch ValueError as e do: { println(e.message) }
+   try: { println(Math.Sgn(Math.NAN)) } catch ValueError as e do: { println(e.message) }
+   println(Math.Sign(Math.NAN), Math.Sign(Math.INF), Math.Sgn(Math.INF))
+   println(Math.Sqrt(Math.INF), Math.Abs(Math.NAN))
+}
+</code></pre>
+<pre><code class="language-text">-2 -10000000000000000000
+Math.Floor() needs a finite number
+Math.Sgn() needs a number that is not NaN
+0 1 1
+inf nan
+</code></pre>
+<p><strong>RoundToPower</strong> is the function to use when you want to round to hundreds, thousands or hundredths:</p>
+<pre><code class="language-ymm">import Math
+
+define function main(): {
+   println(Math.RoundToPower(1234, 2), Math.RoundToPower(1.2345, -2))
+   println(Math.RoundToPower(1250, 2), Math.RoundToPower(1250, 3), Math.RoundToPower(3.14159, -3))
+}
+</code></pre>
+<pre><code class="language-text">1200 1.23
+1300 1000 3.142
+</code></pre>
+<p><code>RoundToPower(1234, 2)</code> rounds to the nearest hundred, <code>1200</code>. A negative power rounds to decimals: <code>-2</code> means hundredths. Halves round away from zero (<code>1250</code> rounds to <code>1300</code>).</p>
+<p><strong>MapRange</strong> converts a value from one scale to another, which is the common task behind plotting and progress bars:</p>
+<pre><code class="language-ymm">import Math
+
+define function main(): {
+   println(Math.MapRange(0.5, 0.0, 1.0, 0.0, 100.0))
+   println(Math.MapRange(5.0, 0.0, 10.0, -1.0, 1.0))
+   println(Math.MapRange(5.0, 3.0, 3.0, 0.0, 10.0))
+}
+</code></pre>
+<pre><code class="language-text">50.0
+0.0
+0.0
+</code></pre>
+<p>The third call has an input range of zero width. Instead of dividing by zero, the function returns the lower end of the output range, <code>0.0</code>.</p>
+<h3 id="1425-clamp-lerp-and-the-rest-of-the-scaling-functions"><a class="header" href="#1425-clamp-lerp-and-the-rest-of-the-scaling-functions">14.2.5 Clamp, Lerp and the rest of the scaling functions</a></h3>
+<pre><code class="language-ymm">import Math
+
+define function main(): {
+   println(Math.Clamp(-1.5, 0.0, 1.0), Math.Clamp(5, 1, 3.5))
+   println(Math.Lerp(10, 20, -1))
+   println(Math.MapRange(15, 0, 10, 0, 1))
+   println(Math.RoundToPower(-1250, 2), Math.RoundToPower(1234, 0), Math.RoundToPower(15, 1))
+   println(typeof(Math.RoundToPower(1234, 2)), typeof(Math.RoundToPower(1234.5, 2)), typeof(Math.RoundToPower(5, -1)))
+}
+</code></pre>
+<pre><code class="language-text">0.0 3.5
+0.0
+1.5
+-1300 1234 20
+integer float float
+</code></pre>
+<p><code>Clamp</code> with all three arguments of one type returns that type. <code>Lerp</code> always returns a float, and so does <code>MapRange</code>; in the <code>MapRange</code> call <code>15</code> is outside <code>0..10</code>, so the answer <code>1.5</code> is outside <code>0..1</code>: there is no clamping. <code>RoundToPower(x, p)</code> rounds to a multiple of ten to the power <code>p</code>: <code>p = 2</code> is hundreds and <code>p = -3</code> is thousandths. The result is an <code>int</code> when <code>x</code> is an <code>int</code> and <code>p</code> is not negative, and a float otherwise (<code>RoundToPower(5, -1)</code> is <code>5.0</code>). A fractional power is not rejected and its result is not a useful number; pass whole powers.</p>
+<h3 id="1426-errors-in-the-domain"><a class="header" href="#1426-errors-in-the-domain">14.2.6 Errors in the domain</a></h3>
+<p>Mathematical functions are partial: some inputs have no answer. <code>Sqrt</code> and the logarithms reject negative numbers with a <code>ValueError</code>:</p>
+<pre><code class="language-ymm">import Math
+
+define function main(): {
+   let const r = Math.Sqrt(-1.0)
+   println(r)
+}
+</code></pre>
+<pre><code class="language-text">error[E0023 ValueError]: Math.Sqrt() argument cannot be negative
+ --&gt; math_sqrt_neg.ymm:4:22  in main()
+  |
+4 |    let const r = Math.Sqrt(-1.0)
+  |                      ^
+  = note: ValueError (code -3050000): a value has the right type but an invalid content
+
+Program crashed: error code -3050000, process exit status 1
+</code></pre>
+<p>Other out-of-domain cases do not raise anything. They return the special floating-point values <code>inf</code>, <code>-inf</code> and <code>nan</code> (“not a number”):</p>
+<pre><code class="language-ymm">import Math
+
+define function main(): {
+   println(Math.Log(0.0))
+   println(Math.Arcsin(2.0))
+   println(Math.Tan(Math.PI / 2.0))
+   println(Math.Log(-1.0))
+}
+</code></pre>
+<pre><code class="language-text">-inf
+nan
+1.633123935319537e+16
+error[E0023 ValueError]: Math.Log() argument cannot be negative
+ --&gt; math_domain.ymm:7:16  in main()
+  |
+7 |    println(Math.Log(-1.0))
+  |                ^
+  = note: ValueError (code -3050000): a value has the right type but an invalid content
+
+Program crashed: error code -3050000, process exit status 1
+</code></pre>
+<p>The first three print <code>-inf</code>, <code>nan</code> and a very large number (<code>1.633123935319537e+16</code>: floats with a large exponent print in scientific form), and the last one is a <code>ValueError</code>. <code>Sqrt</code>, <code>Log</code>, <code>Log2</code> and <code>Log10</code> raise it for negative input; <code>Arcsin</code>, <code>Arccos</code>, <code>Arccosh</code> and <code>Arctanh</code> return <code>nan</code> or <code>inf</code> instead, and so does everything that overflows (<code>Exp(1000)</code>). If your program computes with user-supplied values, check the domain yourself before calling, or catch the <code>ValueError</code>; <code>inf</code> and <code>nan</code> pass through later arithmetic silently.</p>
+<h3 id="1427-trigonometry-exponentials-and-logarithms"><a class="header" href="#1427-trigonometry-exponentials-and-logarithms">14.2.7 Trigonometry, exponentials and logarithms</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Group</th><th>Functions</th></tr>
+</thead>
+<tbody>
+<tr><td>Trigonometric</td><td><code>Sin</code>, <code>Cos</code>, <code>Tan</code></td></tr>
+<tr><td>Inverse trigonometric</td><td><code>Arcsin</code>, <code>Arccos</code>, <code>Arctan</code>, <code>Atan2(y, x)</code></td></tr>
+<tr><td>Hyperbolic</td><td><code>Sinh</code>, <code>Cosh</code>, <code>Tanh</code>, <code>Arcsinh</code>, <code>Arccosh</code>, <code>Arctanh</code></td></tr>
+<tr><td>Logarithms</td><td><code>Log</code> (natural), <code>Log2</code>, <code>Log10</code></td></tr>
+<tr><td>Conversion</td><td><code>DegToRad</code>, <code>RadToDeg</code></td></tr>
+</tbody>
+</table>
+</div>
+<pre><code class="language-ymm">import Math
+
+define function main(): {
+   println(Math.Sin(0.0), Math.Cos(0.0), Math.Tan(0.0))
+   println(Math.Sin(Math.PI / 2.0), Math.Cos(Math.PI))
+   println(Math.Sinh(1.0), Math.Cosh(0.0), Math.Tanh(0.0))
+   println(Math.Arcsin(1.0), Math.Arccos(0.0), Math.Arctan(1.0))
+   println(Math.Atan2(1.0, 1.0), Math.Atan2(0.0, -1.0))
+   println(Math.Arcsinh(0.0), Math.Arccosh(1.0), Math.Arctanh(0.0))
+   println(Math.Log(1.0), Math.Log(Math.E), Math.Log2(8.0), Math.Log10(100.0))
+}
+</code></pre>
+<pre><code class="language-text">0.0 1.0 0.0
+1.0 -1.0
+1.1752011936438014 1.0 0.0
+1.5707963267948966 1.5707963267948966 0.7853981633974483
+0.7853981633974483 3.141592653589793
+0.0 0.0 0.0
+0.0 1.0 3.0 2.0
+</code></pre>
+<p><code>Atan2(y, x)</code> is the arc tangent of <code>y / x</code> that uses the signs of both arguments to pick the right quadrant, so its result lies in the full circle from <code>-PI</code> to <code>PI</code>. That is why <code>Atan2(0.0, -1.0)</code> is <code>PI</code> (pointing left), where <code>Arctan</code> could never return it.</p>
+<p>Angles are radians. Passing degrees by mistake is a classic bug: <code>Math.Sin(30)</code> is the sine of thirty radians, not thirty degrees:</p>
+<pre><code class="language-ymm">import Math
+
+define function main(): {
+   println(Math.Sin(30))
+   println(Math.Sin(Math.DegToRad(30.0)))
+}
+</code></pre>
+<pre><code class="language-text">-0.9880316240928618
+0.49999999999999994
+</code></pre>
+<p>Here is a short program that uses several functions together: the sides of a right triangle with a hypotenuse of 10 and an angle of 30 degrees. It uses <code>:=</code> for the values that must not change type (Chapter 4):</p>
+<pre><code class="language-ymm">import Math
+
+define function main(): {
+   let angle := Math.DegToRad(30.0)
+   let const h := 10.0
+   println("rise:", h * Math.Sin(angle))
+   println("run:", h * Math.Cos(angle))
+   println("back:", Math.RadToDeg(Math.Atan2(5.0, 8.660254)))
+   println(Math.Log(1000) / Math.Log(10))
+}
+</code></pre>
+<pre><code class="language-text">rise: 4.999999999999999
+run: 8.660254037844387
+back: 30.00000010841618
+2.9999999999999996
+</code></pre>
+<p>The numbers show ordinary floating-point rounding: the rise is <code>4.999999999999999</code>, not <code>5</code>, and the last line, <code>ln(1000) / ln(10)</code>, is <code>2.9999999999999996</code>. The exact <code>3.0</code> comes straight from <code>Log10(1000)</code>. Round results for display with a format specifier such as <code>{x:.3f}</code> (section 13.4.1). <code>DegToRad(60.0)</code> and back gives <code>59.99999999999999</code>, not <code>60.0</code>, for the same reason.</p>
+<p>The edges of the group, one more time with the quadrants of <code>Atan2</code>, an overflow in <code>Hypot</code>, and the values that overflow to <code>inf</code> or are out of the domain:</p>
+<pre><code class="language-ymm">import Math
+
+define function main(): {
+   println(Math.Atan2(1.0, -1.0), Math.Atan2(-1.0, -1.0), Math.Atan2(0, 0))
+   println(Math.Hypot(5, 12), Math.Hypot(1e200, 1e200))
+   println(Math.Exp(1), Math.Exp(1000), Math.Log10(0.001))
+   println(Math.Arccosh(0.5), Math.Arctanh(1), Math.Arctanh(2), Math.Sin(Math.INF))
+   println(Math.Tanh(1000), Math.Sinh(1000))
+}
+</code></pre>
+<pre><code class="language-text">2.356194490192345 -2.356194490192345 0.0
+13.0 1.414213562373095e+200
+2.718281828459045 inf -3.0
+nan inf nan nan
+1.0 inf
+</code></pre>
+<p><code>Hypot(1e200, 1e200)</code> is finite although <code>1e200 * 1e200</code> is not. <code>Arccosh</code> requires an argument of at least 1, and <code>Arctanh</code> an argument strictly between -1 and 1; outside that they return <code>nan</code> (or <code>inf</code> at exactly 1).</p>
+<h3 id="1428-converttobase"><a class="header" href="#1428-converttobase">14.2.8 ConvertToBase</a></h3>
+<p><code>ConvertToBase(text, from, to)</code> converts a <strong>string</strong> of digits from one base to another and returns a string. It is the only function in the module that works on text. Bases run from 2 to 36; digits above 9 are letters:</p>
+<pre><code class="language-ymm">import Math
+
+define function main(): {
+   println(Math.ConvertToBase("ff", 16, 10), Math.ConvertToBase("255", 10, 2), Math.ConvertToBase("0", 10, 16))
+   println(Math.ConvertToBase("255", 10, 36), Math.ConvertToBase("FF", 16, 2), Math.ConvertToBase("zz", 36, 10))
+}
+</code></pre>
+<pre><code class="language-text">255 11111111 0
+73 11111111 1295
+</code></pre>
+<p>Both upper and lower case digits are accepted on input, and the output uses upper case. The input is text, so write it as a string even when it contains only digits. The arguments are checked: the text must be a string and the bases integers, so <code>ConvertToBase(25, 10, 2)</code> is a <code>TypeError</code>, and the empty string converts to <code>"0"</code>:</p>
+<pre><code class="language-ymm">import Math
+
+define function main(): {
+   try: { Math.ConvertToBase(25, 10, 2) } catch TypeError as e do: { println(e.message) }
+   println(Math.ConvertToBase("", 10, 2))
+}
+</code></pre>
+<pre><code class="language-text">Math.ConvertToBase() needs a string for 'num_str', got int()
+0
+</code></pre>
+<p>Digits that are not valid in the source base, and bases outside 2 to 36, raise a <code>ValueError</code> whose message names the offending text or the allowed range:</p>
+<pre><code class="language-ymm">import Math
+
+define function main(): {
+   try: { Math.ConvertToBase("12", 2, 10) } catch ValueError as e do: { println(e.message) }
+   try: { Math.ConvertToBase("12", 1, 10) } catch ValueError as e do: { println(e.message) }
+}
+</code></pre>
+<pre><code class="language-text">ConvertToBase(): '12' is not a valid base-2 number
+ConvertToBase(): bases must be between 2 and 36
+</code></pre>
+<p>Only non-negative whole numbers are supported: a leading minus sign is not a digit, so <code>"-5"</code> is rejected like any other invalid text.</p>
+<p>The numbers may be large: the input can go up to <code>2**128</code> (a larger value is an <code>OverflowError</code>), and the digits are exact:</p>
+<pre><code class="language-ymm">import Math
+
+define function main(): {
+   println(Math.ConvertToBase("ffffffffffffffff", 16, 2))
+   println(Math.ConvertToBase("99999999999999999999", 10, 16))
+   println(Math.Abs(-2**63), Math.Gcd(-2**63, 0), Math.Floor(1e19))
+   try: { Math.ConvertToBase("340282366920938463463374607431768211456", 10, 16) } catch OverflowError as e do: { println(e.message) }
+}
+</code></pre>
+<pre><code class="language-text">1111111111111111111111111111111111111111111111111111111111111111
+56BC75E2D630FFFFF
+9223372036854775808 9223372036854775808 10000000000000000000
+ConvertToBase(): '340282366920938463463374607431768211456' is too large (limit 2**128)
+</code></pre>
+<h3 id="1429-number-theory-and-combinatorics"><a class="header" href="#1429-number-theory-and-combinatorics">14.2.9 Number theory and combinatorics</a></h3>
+<p>The rest of the module covers integers and lists of numbers. Integer results are exact: when a value no longer fits in 64 bits it becomes a bigint, so these functions do not overflow. The reference table above lists each function; this program uses several of them, with a few helpers (<code>Clamp</code>, <code>Lerp</code>, <code>Hypot</code>, <code>Exp</code>, <code>Trunc</code>, <code>Sign</code>):</p>
+<pre><code class="language-ymm">import Math
+
+define function main(): {
+   println(Math.Gcd(12, 18), Math.Lcm(4, 6), Math.IsPrime(97), Math.IsPrime(1))
+   println(Math.Factorial(5), Math.Factorial(25))
+   println(Math.Fib(10), Math.Fib(100))
+   println(Math.Comb(52, 5), Math.Perm(5, 2), Math.Comb(3, 5))
+   println(Math.Clamp(15, 0, 10), Math.Lerp(0, 10, 0.5), Math.Lerp(0, 10, 1.5))
+   println(Math.Hypot(3, 4), Math.Exp(0), Math.Trunc(-2.9), Math.Sign(-9))
+}
+</code></pre>
+<pre><code class="language-text">6 12 true false
+120 15511210043330985984000000
+55 354224848179261915075
+2598960 20 0
+10 5.0 15.0
+5.0 1.0 -2 -1
+</code></pre>
+<p><code>Factorial(25)</code> and <code>Fib(100)</code> are far beyond 64 bits and are still exact. <code>Clamp(x, lo, hi)</code> limits <code>x</code> to <code>lo..hi</code>, <code>Lerp(a, b, t)</code> does not require <code>t</code> to lie in 0..1, and <code>Hypot(x, y)</code> is <code>Sqrt(x*x + y*y)</code> without intermediate overflow. The edges and the limits:</p>
+<pre><code class="language-ymm">import Math
+
+define function main(): {
+   println(Math.Gcd(-12, 18), Math.Gcd(0, 0), Math.Lcm(-4, 6), Math.Lcm(0, 5))
+   println(Math.Lcm(2**62, 2**62 - 1))
+   println(Math.Gcd(2**70, 4), Math.Lcm(2**70, 6))
+   println(Math.Factorial(0), Math.Factorial(21))
+   println(Math.Fib(90), Math.Fib(93))
+   println(Math.Comb(10, 3), Math.Comb(5, 6), Math.Perm(10, 3), Math.Perm(3, 5))
+   println(Math.IsPrime(0), Math.IsPrime(-7), Math.IsPrime(97), Math.IsPrime(2**61 - 1))
+   try: { Math.Factorial(20001) } catch ValueError as e do: { println(e.message) }
+   try: { Math.Fib(-1) } catch ValueError as e do: { println(e.message) }
+   try: { Math.Comb(5, -1) } catch ValueError as e do: { println(e.message) }
+   try: { Math.Perm(30000, 20001) } catch ValueError as e do: { println(e.message) }
+   try: { Math.Factorial(2**70) } catch ValueError as e do: { println(e.message) }
+   try: { Math.Gcd(2.5, 4) } catch TypeError as e do: { println(e.message) }
+}
+</code></pre>
+<pre><code class="language-text">6 0 12 0
+21267647932558653961849226946058125312
+4 3541774862152233910272
+1 51090942171709440000
+2880067194370816120 12200160415121876738
+120 0 720 0
+false false true true
+Math.Factorial() needs 0 &lt;= n &lt;= 20000, got 20001
+Math.Fib() needs 0 &lt;= n &lt;= 100000, got -1
+Math.Comb() needs n &gt;= 0 and k &gt;= 0, got 5 and -1
+Math.Perm() needs k &lt;= 20000
+Math.Factorial() needs 0 &lt;= n &lt;= 20000, got 1180591620717411303424
+Math.Gcd() needs an int for 'a', got float()
+</code></pre>
+<p>These functions are exact: <code>Factorial(21)</code>, <code>Fib(93)</code> and the least common multiple of two 62-bit numbers are all past 64 bits and are returned as bigints. <code>IsPrime</code> is exact for the whole 64-bit range, including <code>2**61 - 1</code>.</p>
+<p>The limits are part of the behaviour. <code>Factorial</code> stops at 20000, <code>Fib</code> at 100000, <code>Perm</code> at <code>k = 20000</code> and <code>Comb</code> when the smaller of <code>k</code> and <code>n - k</code> is above 20000; each raises <code>ValueError</code>, and so does a bigint <code>n</code> for <code>Factorial</code> and <code>Fib</code>. <code>Gcd</code> and <code>Lcm</code> accept bigints (<code>Gcd(2**70, 4)</code> is <code>4</code>). The other integer arguments must be ints: a float or a bool is a <code>TypeError</code> (<code>Gcd(2.5, 4)</code> above), and so is an integer outside the 64-bit signed range. A bigint can also be a result: <code>Lcm</code>, <code>Factorial</code>, <code>Fib</code>, <code>Comb</code>, <code>Perm</code> and <code>Product</code> grow past 64 bits from int arguments.</p>
+<h3 id="14210-statistics"><a class="header" href="#14210-statistics">14.2.10 Statistics</a></h3>
+<p>The statistics functions take one container: a list, tuple, set or range.</p>
+<pre><code class="language-ymm">import Math
+
+define function main(): {
+   let data = [2, 4, 4, 4, 5, 5, 7, 9]
+   println(Math.Mean(data), Math.Median(data), Math.Variance(data), Math.StdDev(data))
+   println(Math.Median([3, 1, 2]), Math.Median([4, 1, 3, 2]), Math.Product([1, 2, 3, 4]), Math.Product(1..30))
+}
+</code></pre>
+<pre><code class="language-text">5.0 4.5 4.0 2.0
+2.0 2.5 24 8841761993739701954543616000000
+</code></pre>
+<p>The median of an even count is the mean of the two middle values (<code>2.5</code> for four numbers), so <code>Median</code> always returns a float. <code>Variance</code> and <code>StdDev</code> divide by <code>n</code>, not <code>n - 1</code>; the variance of a single value is <code>0.0</code>. The values must be numbers: a bool or a string is a <code>TypeError</code>. An empty container is an <code>EmptyContainerError</code>, except for <code>Product</code>, which returns <code>1</code>:</p>
+<pre><code class="language-ymm">import Math
+
+define function main(): {
+   println(Math.Mean({1, 2, 3}), Math.Mean((1, 2)), Math.Mean(1..5))
+   println(Math.Product([2, 3, 4]), Math.Product([1.5, 2]), Math.Product([]))
+   try: { Math.Mean([]) } catch EmptyContainerError as e do: { println(e.__class_name__, e.message) }
+   try: { Math.Mean(5) } catch TypeError as e do: { println(e.message) }
+   try: { Math.Product(["a"]) } catch TypeError as e do: { println(e.message) }
+}
+</code></pre>
+<pre><code class="language-text">2.0 1.5 2.5
+24 3.0 1
+EmptyContainerError Math.Mean() needs at least one number
+Math.Mean() needs an iterable (list, tuple, set, range, string), got int()
+Math.Product() needs a number, got string()
+</code></pre>
+<h3 id="14211-errors-of-the-number-functions"><a class="header" href="#14211-errors-of-the-number-functions">14.2.11 Errors of the number functions</a></h3>
+<p>An out-of-range argument such as <code>Factorial(-1)</code> or <code>Clamp(1, 5, 0)</code> is reported with the function name and the allowed range; an empty container, a non-number and a non-int are reported the same way:</p>
+<pre><code class="language-ymm">import Math
+
+define function main(): {
+   try: { println(Math.Factorial(-1)) } catch Error as e do: { println(e.message) }
+   try: { println(Math.Clamp(1, 5, 0)) } catch Error as e do: { println(e.message) }
+   try: { println(Math.Mean([])) } catch Error as e do: { println(e.message) }
+   try: { println(Math.Mean(["a"])) } catch Error as e do: { println(e.message) }
+   try: { println(Math.IsPrime(2.5)) } catch Error as e do: { println(e.message) }
+}
+</code></pre>
+<pre><code class="language-text">Math.Factorial() needs 0 &lt;= n &lt;= 20000, got -1
+Math.Clamp() needs lo &lt;= hi, got 5 and 0
+Math.Mean() needs at least one number
+Math.Mean() needs a number, got string()
+Math.IsPrime() needs an int for 'n', got float()
+</code></pre>
+<h3 id="14212-strict-mode-and-native-code"><a class="header" href="#14212-strict-mode-and-native-code">14.2.12 Strict mode and native code</a></h3>
+<p>All the functions above have signature rows, so a <code>#mode=strict</code> file can call them and the checker knows the result types. The module is a constant namespace, and <code>Math.Nope</code> is refused at compile time.</p>
+<pre><code class="language-ymm">#mode=strict
+import Math
+
+define function main() -&gt; None: {
+   let const root: float = Math.Sqrt(2)
+   let const floor: int = Math.Floor(2.5)
+   let const mean: float = Math.Mean([1, 2, 3])
+   let const prod: int = Math.Product([1, 2, 3])
+   let const hi: int = Math.Clamp(15, 0, 10)
+   let const lo: float = Math.Clamp(-1.5, 0.0, 1.0)
+   let const g: int = Math.Gcd(12, 18)
+   println(root, floor, mean, prod, hi, lo, g, Math.PI)
+}
+</code></pre>
+<pre><code class="language-text">1.4142135623730951 2 2.0 6 10 0.0 6 3.141592653589793
+</code></pre>
+<pre><code class="language-ymm">#mode=strict
+import Math
+
+define function main() -&gt; None: {
+   let const a: int = Math.Mean([1, 2])
+   let const b: float = Math.Sqrt("4")
+   println(a, b, Math.Nope(1))
+}
+</code></pre>
+<pre><code class="language-text">error[S0017 type-mismatch]: cannot initialise 'a': found float, expected int
+ --&gt; math_strict_bad.ymm:5:27
+  |
+5 |    let const a: int = Math.Mean([1, 2])
+  |                           ^ float
+  = help: a float never becomes an int by itself: write `int(x)` (truncates) or `Math.Floor(x)`
+
+error[S0028 overload-resolution]: no signature of Math.Sqrt takes (str)
+ --&gt; math_strict_bad.ymm:6:29
+  |
+6 |    let const b: float = Math.Sqrt("4")
+  |                             ^
+  = help: the signatures are:
+  @Math.Sqrt(num) -&gt; float
+
+error[S0027 no-signature]: 'Math.Nope' has no strict signature yet
+ --&gt; math_strict_bad.ymm:7:23
+  |
+7 |    println(a, b, Math.Nope(1))
+  |                       ^^^^ no signature
+
+error: could not compile math_strict_bad.ymm (3 errors)
+</code></pre>
+<p>The checker reports all three mistakes of the second program before it runs anything. <code>ymm -t</code> builds the same program into a native executable; the module functions run the same code as the VM, so the output is identical.</p>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
-<p>Exercise 14-7. Write a function with eight local variables and a recursive call. Find, by experiment, roughly how deep it can recurse before a <code>RecursionError</code>. Does adding more locals change the depth? Does removing them all change it?</p>
-<p>Exercise 14-8. Compile a function that takes a <code>@const</code> list parameter and one that takes a plain list parameter. Is there any difference in the bytecode of the <em>callee</em>? Where does the difference between the two calls actually show up?</p>
-<p>Exercise 14-9. Explain, using the frame and slot description above, why a lambda cannot read a local variable of the function that created it.</p>
-<p>Exercise 14-10. Write a class whose destructor prints a message and build a chain of three instances in which each one holds the next. Drop the head of the chain in a function. In which order do the messages appear?</p>
-<p>Exercise 14-11. Make two instances that point at each other, give one of them a destructor, and call <code>delete</code> on one of the variables that holds them. What do the other variables read afterwards?</p>
-<p>Exercise 14-12. Write a class whose destructor throws. Drop the last reference to an instance inside a <code>try</code> with <code>catch Warning</code>, once with <code>delete</code> and once by returning from a function that held it. In which case does the <code>catch</code> run, and what does the <code>try</code> block do after the drop?</p>
+<p>Exercise 14-1. Write <code>distance(x1, y1, x2, y2)</code> using <code>Math.Sqrt</code>. Test it with the points (0, 0) and (3, 4).</p>
+<p>Exercise 14-2. Use <code>Math.MapRange</code> to convert a temperature of 25.0 degrees Celsius to Fahrenheit, using the input range [0, 100] and the output range [32, 212].</p>
+<p>Exercise 14-3. Write a program that prints <code>Math.Floor(x)</code>, <code>int(x)</code> and <code>Math.RoundToPower(x, 0)</code> for <code>x</code> equal to <code>2.5</code>, <code>-2.5</code> and <code>-2.4</code>. Which pairs agree?</p>
+<p>Exercise 14-4. Use <code>Math.Fib</code> and <code>Math.Factorial</code> to print the first digit count of <code>Fib(200)</code> and of <code>Factorial(30)</code>: convert each with <code>string</code> and use <code>length</code>.</p>
+<p>Exercise 14-5. Print the binary, octal and hexadecimal text of 255, using only <code>Math.ConvertToBase</code>.</p>
 
                     </main>
 

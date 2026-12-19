@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
+            window.path_to_searchindex_js = "searchindex-36efa68e.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-04f2e6ff.js"></script>
+        <script src="toc-a46c433f.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -220,7 +220,7 @@ ref ms     0.035400390625
 deep ms    953.85595703125
 </code></pre>
 <p>The numbers depend on the machine and change from run to run, so read them for their proportions and not their values. The proportions are stable: the reference costs next to nothing, the shallow copy costs time proportional to the list length, and the deep copy costs more than the shallow one, because it builds every element again.</p>
-<p>(The unit is milliseconds, from <code>Time.Clock()</code>; the module is covered in Chapter 13, Modules and the Standard Library.)</p>
+<p>(The unit is milliseconds, from <code>Time.Clock()</code>; the module is covered in Chapter 14, The Standard Library.)</p>
 <h3 id="5121-the-practical-advice"><a class="header" href="#5121-the-practical-advice">5.12.1 The practical advice</a></h3>
 <ol>
 <li><strong>Pass large containers to read-only functions with <code>@const</code>.</strong> It copies nothing, and the function cannot change the container. This is the y– equivalent of <code>const T &amp;</code> in C++.</li>
@@ -241,7 +241,7 @@ deep ms    953.85595703125
 <li><strong>Vectors are copied like lists</strong>, so pass a big vector to a read-only function with <code>@const</code> too. <strong>Objects are shared</strong>, so passing them costs nothing; the question for them is not speed but whether sharing is what you want.</li>
 </ol>
 <h3 id="5122-memory-and-lifetime"><a class="header" href="#5122-memory-and-lifetime">5.12.2 Memory and lifetime</a></h3>
-<p>Under the surface, y– values are reference-counted. When the last name for a heap value goes away, the value is freed at once. A reference holds the value (or the container, for an element reference) alive as long as the reference exists. That is why <code>@l[0]</code> in 5.6.6 kept the old list alive. The consequence for your programs is that a long-lived reference to an element of a big list can keep the whole list in memory. Chapter 14, Tools, Internals and a Final Project, describes the VM’s memory model in more detail.</p>
+<p>Under the surface, y– values are reference-counted. When the last name for a heap value goes away, the value is freed at once. A reference holds the value (or the container, for an element reference) alive as long as the reference exists. That is why <code>@l[0]</code> in 5.6.6 kept the old list alive. The consequence for your programs is that a long-lived reference to an element of a big list can keep the whole list in memory. Chapter 15, Tools, Internals and a Final Project, describes the VM’s memory model in more detail.</p>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
 <p>Exercise 5-35. Reproduce the measurement of 5.12 on lists of 1,000, 100,000 and 1,000,000 elements. How does each of the three costs grow with the size?</p>
 <p>Exercise 5-36. Write a function <code>sum_all(@const l)</code> and another <code>sum_copy(l)</code>. Time each on a list of 500,000 integers. What do you conclude about when <code>@const</code> matters?</p>

@@ -1,4 +1,4 @@
-~ round 9: a search for the recursion limit that calls the recursive function by name from a function called by main (the VM gets 19,997; ch14/depth3)
+~ round 9: a search for the recursion limit that calls the recursive function by name from a function called by main (the VM gets 19,997; ch15/depth3)
 define function fat(n): {
     let a = 1
     let b = 2

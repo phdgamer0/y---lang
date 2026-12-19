@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
+            window.path_to_searchindex_js = "searchindex-36efa68e.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-04f2e6ff.js"></script>
+        <script src="toc-a46c433f.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -385,7 +385,7 @@ error: could not compile e_multi.ymm (3 errors)
 <ul>
 <li>Nesting: more than 1000 nested brackets, parentheses or blocks is a <code>SyntaxError</code> (“Nesting is too deep”).</li>
 <li>Chained operators: an expression with more than 4000 operators in a row, such as <code>1+1+1+...</code>, is a <code>SyntaxError</code> (“Expression is too long”).</li>
-<li>Names and constants: one function, and the top level of a file as a whole, may use at most 256 names and distinct constants together. A value that appears many times counts once; a list literal of 255 different numbers does not fit. Every <code>define function</code> and every top-level <code>let</code> uses at least one name, so a single file holds about 128 top-level definitions. Build long tables with a loop, <code>append</code> or <code>extend</code>, read them from a file, or split a program into modules (Chapter 13 (Modules and the Standard Library)).</li>
+<li>Names and constants: one function, and the top level of a file as a whole, may use at most 256 names and distinct constants together. A value that appears many times counts once; a list literal of 255 different numbers does not fit. Every <code>define function</code> and every top-level <code>let</code> uses at least one name, so a single file holds about 128 top-level definitions. Build long tables with a loop, <code>append</code> or <code>extend</code>, read them from a file, or split a program into modules (Chapter 13, Modules and Built-in Functions).</li>
 <li>Elements per expression: a literal or call with more than 255 elements or arguments is a <code>RangeError</code> of its own, even when all the elements are equal.</li>
 <li>Recursion: 20,000 nested calls by default (<code>ymm --max-depth N</code> changes it), then a <code>RecursionError</code> with the <code>called from</code> list described in 1.9.3.</li>
 </ul>

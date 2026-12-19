@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
+            window.path_to_searchindex_js = "searchindex-36efa68e.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-04f2e6ff.js"></script>
+        <script src="toc-a46c433f.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -207,7 +207,7 @@ define function main(): {
 [4, 3, 6, 5, 2, 1, 6, 1]
 </code></pre>
 <p>This is a small linear congruential generator (a classic way to make pseudo-random numbers). The object’s whole state is one field, <code>state</code>. <code>roll</code> changes it and returns a number from 1 to 6; <code>roll_many</code> calls <code>self.roll()</code> repeatedly. Two dice built with the same seed give the same sequence, because each carries its own <code>state</code>. That is the main reason to use objects: a function with hidden state that you can have many copies of.</p>
-<p>(For real random numbers, use the Random module of Chapter 13.)</p>
+<p>(For real random numbers, use the Random module of Chapter 14.)</p>
 <h3 id="952-methods-calling-methods"><a class="header" href="#952-methods-calling-methods">9.5.2 Methods calling methods</a></h3>
 <p>A method calls another method of the same object through <code>self</code>, exactly as outside code would call it through a variable: <code>self.roll()</code>. Without the <code>self.</code> the interpreter would look for a global function called <code>roll</code>, and fail.</p>
 <p>Recursion works the same way:</p>

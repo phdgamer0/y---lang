@@ -3,7 +3,7 @@
     <head>
         <!-- Book generated using mdBook -->
         <meta charset="UTF-8">
-        <title>13.13 Calling C++: cppCompile - The y-- Book</title>
+        <title>14.14 Putting it together: a log summary - The y-- Book</title>
 
 
         <!-- Custom HTML head -->
@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
+            window.path_to_searchindex_js = "searchindex-36efa68e.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-04f2e6ff.js"></script>
+        <script src="toc-a46c433f.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -173,92 +173,87 @@
 
                 <div id="mdbook-content" class="content">
                     <main>
-                        <h2 id="1313-calling-c-cppcompile"><a class="header" href="#1313-calling-c-cppcompile">13.13 Calling C++: cppCompile</a></h2>
-<p><code>cppCompile</code> is a built-in function that is not part of any module. It takes a string of C++ code, compiles it into a shared library with the system’s <code>g++</code>, loads it, and runs it with values from your program. The result comes back as a y– value. It exists for the rare hot loop where even the bytecode machine is too slow (the example program <code>julian.ymm</code> uses it to compute a fractal).</p>
-<p>The call has three required arguments and one optional one:</p>
-<pre><code class="language-text">cppCompile(code, sample_result, args, header_path)
-</code></pre>
-<div class="table-wrapper">
-<table>
-<thead>
-<tr><th>Argument</th><th>Meaning</th></tr>
-</thead>
-<tbody>
-<tr><td><code>code</code></td><td>a string containing the body of a C++ function; it must <code>return</code> a value</td></tr>
-<tr><td><code>sample_result</code></td><td>a value whose type is the type you expect back; <code>None</code> accepts whatever C++ returns</td></tr>
-<tr><td><code>args</code></td><td>a dictionary mapping a C++ variable name to a y– value</td></tr>
-<tr><td><code>header_path</code></td><td>optional: a header that declares <code>Value</code>. When it is left out, <code>ymm</code> finds <code>include/ylang/objects.hpp</code> next to the binary, in <code>~/.yenv</code>, or in the current directory</td></tr>
-</tbody>
-</table>
-</div>
-<p>Each entry of <code>args</code> becomes a C++ variable with the same name in the code, with a type chosen from the y– value: an integer becomes <code>long long</code>, a float <code>double</code>, a boolean <code>bool</code>, a string <code>std::string</code>, a list or vector <code>std::vector</code> of the type of its first element, a dict <code>std::unordered_map</code>, and a set <code>std::unordered_set</code>. Lines that start with <code>#include</code> in your code are moved to the top of the generated file. The return value is converted back the same way: a <code>std::vector</code> becomes a list, a <code>std::string</code> a string, a <code>std::unordered_map</code> a dict.</p>
-<pre><code class="language-ymm">define function main(): {
-   let code = "
-   long long total = 0;
-   for (long long i = 1; i &lt;= n; i++) total += i * i;
-   return total;
-   "
-   println(cppCompile(code, 0, {"n" : 1000}))
-   println(cppCompile(code, 0, {"n" : 10}))
+                        <h2 id="1414-putting-it-together-a-log-summary"><a class="header" href="#1414-putting-it-together-a-log-summary">14.14 Putting it together: a log summary</a></h2>
+<p>The final program of this chapter uses a module of your own, two standard modules and the built-ins. It writes a small log file, reads it back, counts the lines by level, and prints percentages. The module comes first:</p>
+<pre><code class="language-ymm">import Regex
+import Math
+
+let const LEVELS = ["ERROR", "WARN", "INFO"]
+
+define function level_of(line): {
+   let found = Regex.search("^(\\w+) ", line)
+   if length(found) === 0: return "NONE"
+   return found[1]
+}
+
+define function count_levels(lines): {
+   let counts = {}
+   for line in lines do: {
+      let const lv = level_of(line)
+      if lv is in counts: counts[lv] += 1
+      else: counts[lv] = 1
+   }
+   return counts
+}
+
+define function percent(const part, const whole): {
+   return Math.RoundToPower(part * 100.0 / whole, -1)
 }
 </code></pre>
-<pre><code class="language-text">333833500
-385
-</code></pre>
-<p>The number <code>333833500</code> is the sum of the squares from 1 to 1000, which the C++ loop computed. The second call has the same code and the same argument types, so it reuses the compiled library and returns at once.</p>
-<p>The first call with new code takes a few seconds, because it runs the compiler and saves the library under <code>/tmp</code> with a name based on a hash of the code. A repeat call in the same run reuses the loaded library, so calling <code>cppCompile</code> inside a loop pays for the compile only once. Lists work as arguments and as results. This program normalises a list of floats, and passes a string and a bool as well:</p>
-<pre><code class="language-ymm">define function main(): {
-   let code = "
-   #include &lt;numeric&gt;
-   double total = std::accumulate(xs.begin(), xs.end(), 0.0);
-   std::vector&lt;double&gt; out;
-   for (double x : xs) out.push_back(x / total);
-   return out;
-   "
-   let const shares = cppCompile(code, [], {"xs" : [1.0, 3.0]})
-   println(shares, typeof(shares))
-   println(cppCompile("return name + std::string(\"!\");", "", {"name" : "ada"}))
-   println(cppCompile("return flag &amp;&amp; count &gt; 2;", true, {"flag" : true, "count" : 3}))
+<p>The module follows the rules from 13.3.5: it imports what its functions need (<code>Regex</code> and <code>Math</code>), and the program that uses it does not have to. Here is the program:</p>
+<pre><code class="language-ymm">import FileStream
+import Os
+import Regex
+import count_levels, percent, LEVELS from "logtools.ymm"
+
+define function main(): {
+   let dir = "/tmp/ymm_logbook"
+   Os.MkDir(dir)
+   Os.Make(dir, "app.log")
+   let log = FileStream.open(dir + "/app.log")
+   log.write("INFO started\n")
+   log.write("INFO user ada logged in\n")
+   log.write("WARN disk at 91%\n")
+   log.write("ERROR cannot open db\n")
+   log.write("INFO user bob logged in\n")
+   log.write("ERROR timeout after 30s\n")
+   log.close()
+
+   let lines = Os.ListNames(dir + "/app.log")
+   let counts = count_levels(lines)
+   for const level in LEVELS do: {
+      if level is in counts: {
+         let pct = percent(counts[level], length(lines))
+         println(level, counts[level], f"{pct:.1f}%")
+      }
+   }
+   let const errors = Regex.find_all("ERROR [a-z ]+", lines[3] + " " + lines[5])
+   println(errors)
+   Os.RmDir(dir, true)
 }
 </code></pre>
-<pre><code class="language-text">[0.25, 0.75] list
-ada!
-true
+<pre><code class="language-text">ERROR 2 33.3%
+WARN 1 16.7%
+INFO 3 50.0%
+["ERROR cannot open db ", "ERROR timeout after "]
 </code></pre>
-<p>The <code>#include &lt;numeric&gt;</code> line was moved to the top of the generated file. The second argument is only a sample: <code>[]</code>, <code>""</code> and <code>true</code> tell <code>cppCompile</code> which y– type to give back.</p>
-<p>The arguments are checked before anything is compiled, with the usual argument errors:</p>
-<pre><code class="language-ymm">define function main(): {
-   try: { cppCompile("return 1;", 0) } catch ArgumentError as e do: { println(e.__class_name__, e.message) }
-   try: { cppCompile("return 1;", 0, {}, "h", 5) } catch ArgumentError as e do: { println(e.__class_name__, e.message) }
-   try: { cppCompile(5, 0, {}) } catch TypeError as e do: { println(e.message) }
-   try: { cppCompile("return 1;", 0, {"e" : []}) } catch TypeError as e do: { println(e.message) }
-}
-</code></pre>
-<pre><code class="language-text">MissingArgumentError cppCompile() needs at least 3 arguments: code, return type and an args dict
-TooManyArgumentsError cppCompile() takes at most 4 arguments, got 5
-cppCompile() expects a string of C++ code, a return type value, a dict of arguments and optionally the header path
-Cannot deduce deep C++ type from empty container
-</code></pre>
-<p>Several limits apply.</p>
-<ul>
-<li><strong>Empty containers.</strong> A list or dict that is empty cannot be typed, and the call fails with the <code>TypeError</code> shown above. A value that has no C++ equivalent (such as <code>None</code>) is a <code>TypeError</code> as well.</li>
-<li><strong>A return is required.</strong> The code is the body of a function that must return a value; a body without <code>return</code> does not compile.</li>
-<li><strong>Compile errors.</strong> If your C++ is wrong, the compiler’s messages are printed and the call fails with <code>RuntimeError: C++ FFI Compilation failed!</code>.</li>
-<li><strong>Trust.</strong> The code runs with all the powers of the process. Never build it from untrusted input.</li>
-<li><strong>Tooling.</strong> The machine needs <code>g++</code>. If the code includes a header whose name contains <code>raylib</code>, the compile command also links <code>-lraylib</code>.</li>
-</ul>
-<h3 id="13131-writing-and-running-the-call-safely"><a class="header" href="#13131-writing-and-running-the-call-safely">13.13.1 Writing and running the call safely</a></h3>
-<p>Test the C++ in a normal C++ file first, and move it into the string once it compiles. The messages from <code>g++</code> refer to line numbers of the generated file, which has about eighty lines of helper templates before your code. Look for the lines near <code>In lambda function</code> in the output. A mistake in your code usually also produces a few follow-on errors about <code>RetType</code>, which you can ignore.</p>
+<p>Read it from the top. The program creates a directory and an empty file with <code>Os</code>, opens the file with <code>FileStream</code>, and writes six lines (each with its own newline, as section 14.9 explained). <code>Os.ListNames</code> on the file returns the six lines. <code>count_levels</code>, from the module, counts the first word of each line. The loop over <code>LEVELS</code> (also from the module) prints the counts in a fixed order, which a bare dictionary would not give. <code>percent</code> uses <code>Math.RoundToPower(x, -1)</code> to round to one decimal, and the f-string prints it with exactly one digit after the point, so <code>2</code> of <code>6</code> lines is <code>33.3%</code> and <code>3</code> of <code>6</code> is <code>50.0%</code>.</p>
+<p>Two scopes are at work. The program imports <code>Regex</code> itself because <code>main</code> calls <code>Regex.find_all</code>: the <code>Regex</code> that <code>logtools.ymm</code> imported belongs to the module (section 13.3.4). In the other direction, <code>count_levels</code> calls <code>level_of</code>, which the program never imported, and still finds it, because the function runs in its own module. If you delete the <code>import Regex</code> line from the program, only <code>main</code> breaks. The linter reports <code>Regex</code> as undefined, and the run stops at <code>Regex.find_all</code> with a <code>NameError</code>, while the module keeps working.</p>
+<p>The last output line shows the regular expression’s trailing space: the pattern <code>[a-z ]+</code> also matches the space before the next word, so each match ends with a space. Tightening the pattern is Exercise 14-27.</p>
+<h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
+<p>Exercise 14-26. Move the code that writes the log into a second module, <code>logwriter.ymm</code>, with a function <code>write_log(dir, lines)</code>. Decide which import form makes sense for it and why. Does the main program need to import anything that <code>logwriter.ymm</code> imports?</p>
+<p>Exercise 14-27. Change the regular expression so the matches carry no trailing space.</p>
+<p>Exercise 14-28. Add the time of the summary to the output, using <code>Time.Format(Time.Now(), "%H:%M")</code>. Do you need to change <code>logtools.ymm</code>?</p>
 
                     </main>
 
                     <nav class="nav-wrapper" aria-label="Page navigation">
                         <!-- Mobile navigation buttons -->
-                            <a rel="prev" href="s13_12.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                            <a rel="prev" href="s14_13.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
                                 <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
                             </a>
 
-                            <a rel="next prefetch" href="s13_14.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                            <a rel="next prefetch" href="ch15.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
                                 <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
                             </a>
 
@@ -268,11 +263,11 @@ Cannot deduce deep C++ type from empty container
             </div>
 
             <nav class="nav-wide-wrapper" aria-label="Page navigation">
-                    <a rel="prev" href="s13_12.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                    <a rel="prev" href="s14_13.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
                         <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
                     </a>
 
-                    <a rel="next prefetch" href="s13_14.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                    <a rel="next prefetch" href="ch15.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
                         <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
                     </a>
             </nav>

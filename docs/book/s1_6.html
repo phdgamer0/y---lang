@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
+            window.path_to_searchindex_js = "searchindex-36efa68e.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-04f2e6ff.js"></script>
+        <script src="toc-a46c433f.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -303,7 +303,7 @@ exit status: 1
 <li><code>POP</code> discards the result of the call, because the call was used as a statement.</li>
 <li><code>NOTYPE</code> and <code>RETURN</code> return from the function with no value.</li>
 </ol>
-<p>The section named <code>.main</code> at the bottom is the top-level code of the program. It does only one thing: it defines the name <code>main</code> as the function that was compiled above. That is the whole program. Chapter 14 (Tools, Internals and a Final Project) explains how to read larger listings and how the virtual machine runs them.</p>
+<p>The section named <code>.main</code> at the bottom is the top-level code of the program. It does only one thing: it defines the name <code>main</code> as the function that was compiled above. That is the whole program. Chapter 15 (Tools, Internals and a Final Project) explains how to read larger listings and how the virtual machine runs them.</p>
 <p>A <code>.yb</code> file is not only for reading. <code>ymm</code> runs it:</p>
 <pre><code class="language-bash">$ ymm hello.yb
 </code></pre>
@@ -401,7 +401,7 @@ Program crashed: error code -3200100, process exit status 1
 <tr><td><code>ymm --max-depth N file.ymm</code></td><td>Sets the limit of nested calls (100 to 5,000,000, default 20,000). Chapter 8, section 8.10.4.</td></tr>
 <tr><td><code>ymm -t file.ymm [-o out]</code></td><td>Transpiles to C++ and builds a native binary. Long form: <code>--transpile</code>. <code>-o out</code> names the executable (the default is the file name without <code>.ymm</code>).</td></tr>
 <tr><td><code>ymm --release -c file.ymm</code>, <code>ymm --release -t file.ymm</code></td><td>Release build: every warning is an error, and overflow of fixed-width integers (<code>uint8</code> and the like) wraps around instead of raising <code>OverflowError</code>.</td></tr>
-<tr><td><code>ymm --int-overflow=bigint|raise|wrap -t file.ymm</code></td><td>Native strict builds only: what a plain <code>int</code> does when a result leaves 64 bits. <code>bigint</code> (the default) is the VM’s rule, <code>raise</code> throws <code>OverflowError</code>, <code>wrap</code> wraps in two’s complement. Also accepted with <code>--emit-cpp</code>. Section 14.4.7.</td></tr>
+<tr><td><code>ymm --int-overflow=bigint|raise|wrap -t file.ymm</code></td><td>Native strict builds only: what a plain <code>int</code> does when a result leaves 64 bits. <code>bigint</code> (the default) is the VM’s rule, <code>raise</code> throws <code>OverflowError</code>, <code>wrap</code> wraps in two’s complement. Also accepted with <code>--emit-cpp</code>. Section 15.4.7.</td></tr>
 <tr><td><code>ymm --strict-report -t file.ymm</code></td><td>Prints one line on stderr that says whether a strict file took the native backend (<code>strict-native: yes</code>) or why it did not.</td></tr>
 </tbody>
 </table>
@@ -419,7 +419,7 @@ Program crashed: error code -3200100, process exit status 1
 Usage: ymm [-c [-h] | -t] &lt;file.ymm|file.ymc|file.yb&gt; [args...], ymm fix &lt;file.ymm&gt;, ymm explain [code]   (ymm --help for more)
 </code></pre>
 <h3 id="165-the-transpiler"><a class="header" href="#165-the-transpiler">1.6.5 The transpiler</a></h3>
-<p><code>ymm -t program.ymm</code> translates a program to C++ source, writes <code>program.cpp</code> next to the source, and builds a native executable with CMake. It is partial: it covers only part of the language, though a file that starts with <code>#mode=strict</code> (Chapter 4) is built by a second, typed backend that covers most of it. <code>-o name</code> chooses the name of the executable. It needs the source tree that <code>ymm</code> was built from, because the build paths are fixed when <code>ymm</code> is compiled. That means it does not work with the prebuilt binaries. This chapter does not run it, and Chapter 14 (Tools, Internals and a Final Project) covers it and its limits.</p>
+<p><code>ymm -t program.ymm</code> translates a program to C++ source, writes <code>program.cpp</code> next to the source, and builds a native executable with CMake. It is partial: it covers only part of the language, though a file that starts with <code>#mode=strict</code> (Chapter 4) is built by a second, typed backend that covers most of it. <code>-o name</code> chooses the name of the executable. It needs the source tree that <code>ymm</code> was built from, because the build paths are fixed when <code>ymm</code> is compiled. That means it does not work with the prebuilt binaries. This chapter does not run it, and Chapter 15 (Tools, Internals and a Final Project) covers it and its limits.</p>
 <h3 id="166-which-form-should-you-use"><a class="header" href="#166-which-form-should-you-use">1.6.6 Which form should you use?</a></h3>
 <p>For everyday work, run the <code>.ymm</code> file. The check-and-compile step is fast, and the run reports warnings that the compiled forms skip. A <code>.ymc</code> is tied to the <code>ymm</code> that wrote it, so recompile after you update <code>ymm</code>. Use <code>-c</code> when you want to catch mistakes without running, or when you want to give a program to someone without giving away the source, or when start-up time matters. Use <code>-c -h</code> to learn how the compiler translates your code.</p>
 <h3 id="exercises-for-16"><a class="header" href="#exercises-for-16">Exercises for 1.6</a></h3>

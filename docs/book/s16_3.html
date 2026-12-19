@@ -3,7 +3,7 @@
     <head>
         <!-- Book generated using mdBook -->
         <meta charset="UTF-8">
-        <title>16.3 Random - The y-- Book</title>
+        <title>16.3 The stack machine - The y-- Book</title>
 
 
         <!-- Custom HTML head -->
@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
+            window.path_to_searchindex_js = "searchindex-36efa68e.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-04f2e6ff.js"></script>
+        <script src="toc-a46c433f.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -173,130 +173,305 @@
 
                 <div id="mdbook-content" class="content">
                     <main>
-                        <h2 id="163-random"><a class="header" href="#163-random">16.3 Random</a></h2>
-<p><code>Random</code> gives pseudo-random numbers: a float in <code>[0, 1)</code>, a random element, a shuffled copy, a sample without repeats. One Mersenne Twister generator serves the whole program. It is seeded from the operating system when the first function is called. The module has no function to set the seed, so a run cannot be repeated, and the examples below print only facts that hold on every run. Section 13.6 has more teaching examples.</p>
-<h3 id="1631-reference"><a class="header" href="#1631-reference">16.3.1 Reference</a></h3>
+                        <h2 id="163-the-stack-machine"><a class="header" href="#163-the-stack-machine">16.3 The stack machine</a></h2>
+<h3 id="1631-a-machine-with-one-stack"><a class="header" href="#1631-a-machine-with-one-stack">16.3.1 A machine with one stack</a></h3>
+<p>The VM executes one instruction at a time and keeps almost everything in one list called the <strong>value stack</strong>. Most instructions take their inputs from the top of the stack and leave their result there. <code>ADD</code> pops two values and pushes their sum; <code>CONSTANT 3</code> pushes the constant at position 3; <code>POP</code> throws the top value away. There are no registers and no operands that name a destination. This is why the instructions are so short.</p>
+<p>A stack machine is easy to compile for, because an expression is already a tree and the instructions of a tree come out by walking it. Take <code>a + b * 4</code>. The walk visits <code>a</code>, then <code>b</code>, then <code>4</code>, then the <code>*</code>, then the <code>+</code>. The listing of a program that computes it shows exactly that order.</p>
+<pre><code class="language-ymm">define function main(): {
+    let a = 2
+    let b = 3
+    println(a + b * 4)
+}
+</code></pre>
+<pre><code class="language-bash">ymm expr.ymm
+ymm -c -h expr.ymm
+</code></pre>
+<pre><code class="language-text">warning[W0044 never-changed]: 'a' is never changed
+ --&gt; expr.ymm:2:9
+  |
+2 |     let a = 2
+  |         ^ only read
+  = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const a`
+2 ~     let const a = 2
+
+warning[W0044 never-changed]: 'b' is never changed
+ --&gt; expr.ymm:3:9
+  |
+3 |     let b = 3
+  |         ^ only read
+  = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const b`
+3 ~     let const b = 3
+
+warning: expr.ymm (2 warnings)
+14
+warning[W0044 never-changed]: 'a' is never changed
+ --&gt; expr.ymm:2:9
+  |
+2 |     let a = 2
+  |         ^ only read
+  = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const a`
+2 ~     let const a = 2
+
+warning[W0044 never-changed]: 'b' is never changed
+ --&gt; expr.ymm:3:9
+  |
+3 |     let b = 3
+  |         ^ only read
+  = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const b`
+3 ~     let const b = 3
+
+warning: expr.ymm (2 warnings)
+Successfully compiled to expr.yb
+</code></pre>
+<pre><code class="language-text">0000  CONSTANT 0 @2:13
+0002  CONSTANT 1 @3:13
+0004  GET_LOCAL 0 @4:13
+0006  GET_LOCAL 1 @4:17
+0008  CONSTANT 2 @4:21
+0010  MUL @4:19
+0011  ADD @4:15
+0012  GET_VAR 3 @4:5  ; println
+0014  CALL 1 @4:5
+0016  POP @4:5
+0017  NOTYPE @1:1
+0018  RETURN @1:1
+</code></pre>
+<p>To read a listing you track the stack. Write the stack after each instruction, with the top on the right. The two <code>let</code> statements leave their values in place (more on this in a moment), so the stack starts the expression with <code>[2, 3]</code>.</p>
 <div class="table-wrapper">
 <table>
 <thead>
-<tr><th>Function</th><th>Strict signature</th><th>Result</th></tr>
+<tr><th>Address</th><th>Instruction</th><th>Stack afterwards</th></tr>
 </thead>
 <tbody>
-<tr><td><code>RandFloat()</code></td><td><code>() -&gt; float</code></td><td>a float with <code>0.0 &lt;= x &lt; 1.0</code></td></tr>
-<tr><td><code>RandChoice(c)</code></td><td><code>(iter[T]) -&gt; T</code></td><td>one element of a list, tuple, string, set or range</td></tr>
-<tr><td><code>Shuffle(c)</code></td><td><code>(list[T]) -&gt; list[T]</code>, <code>(str) -&gt; str</code>, <code>(tuple[T, ...]) -&gt; tuple[T, ...]</code></td><td>a new, shuffled container of the same type; the argument is not changed</td></tr>
-<tr><td><code>Sample(c, k)</code></td><td><code>(iter[T], int) -&gt; list[T]</code>, <code>(set[T], int) -&gt; set[T]</code>, <code>(str, int) -&gt; str</code>, <code>(tuple[T, ...], int) -&gt; tuple[T, ...]</code></td><td><code>k</code> different elements, in random order</td></tr>
+<tr><td>0000</td><td><code>CONSTANT 0</code></td><td><code>[2]</code></td></tr>
+<tr><td>0002</td><td><code>CONSTANT 1</code></td><td><code>[2, 3]</code></td></tr>
+<tr><td>0004</td><td><code>GET_LOCAL 0</code></td><td><code>[2, 3, 2]</code></td></tr>
+<tr><td>0006</td><td><code>GET_LOCAL 1</code></td><td><code>[2, 3, 2, 3]</code></td></tr>
+<tr><td>0008</td><td><code>CONSTANT 2</code></td><td><code>[2, 3, 2, 3, 4]</code></td></tr>
+<tr><td>0010</td><td><code>MUL</code></td><td><code>[2, 3, 2, 12]</code></td></tr>
+<tr><td>0011</td><td><code>ADD</code></td><td><code>[2, 3, 14]</code></td></tr>
+<tr><td>0012</td><td><code>GET_VAR 3</code></td><td><code>[2, 3, 14, println]</code></td></tr>
+<tr><td>0014</td><td><code>CALL 1</code></td><td><code>[2, 3, result]</code></td></tr>
+<tr><td>0016</td><td><code>POP</code></td><td><code>[2, 3]</code></td></tr>
+<tr><td>0017</td><td><code>NOTYPE</code></td><td><code>[2, 3, NoType]</code></td></tr>
+<tr><td>0018</td><td><code>RETURN</code></td><td>the caller sees <code>NoType</code></td></tr>
 </tbody>
 </table>
 </div>
-<p>There are no constants. Names import as for every module (<code>import RandChoice from Random</code>).</p>
-<p>What each function accepts and returns:</p>
+<p>The first fourteen instructions of the table are the whole of <code>println(a + b * 4)</code>. The call pushes whatever <code>println</code> returns, and the statement does not want it, so <code>POP</code> removes it. That <code>POP</code> after every call that is used as a statement is the most common instruction in compiled files after <code>CONSTANT</code>.</p>
+<h3 id="1632-locals-are-stack-slots"><a class="header" href="#1632-locals-are-stack-slots">16.3.2 Locals are stack slots</a></h3>
+<p>A local variable has no storage of its own. It is a position in the stack. When the statement <code>let a = 2</code> runs, the compiler pushes the value 2 and <strong>leaves it there</strong>. From then on, the position of that value is the variable <code>a</code>. The compiler counts: the first value pushed in a function body is slot 0, the next is slot 1, and so on. <code>GET_LOCAL 1</code> copies the value in slot 1 to the top of the stack, <code>SET_LOCAL 1</code> overwrites slot 1 with the top of the stack, and the stack does not grow or shrink in between. That is the whole story, and it explains several things in the listings:</p>
 <ul>
-<li><code>RandChoice</code> takes a list, tuple, string (the result is a one-character string), set or range. A range respects its exclusive end and its step: <code>RandChoice(10..13)</code> is 10, 11 or 12, and <code>RandChoice(1..10..3)</code> is 1, 4 or 7. A range with a float bound gives floats, but the step is 1, so <code>0.0..1.0</code> holds only <code>0.0</code>. A dict, <code>None</code>, a number or a vector is a <code>TypeError</code>.</li>
-<li><code>Shuffle</code> takes a list, tuple or string. The empty container is allowed and returns an empty one. A set and a range are <code>TypeError</code>s with a message that tells you what to do instead (<code>list(my_set)</code>, or <code>Sample(r, length(r))</code>); anything else is a <code>TypeError</code> too.</li>
-<li><code>Sample</code> takes everything <code>RandChoice</code> takes. The result type follows the source: list for a list or a range, tuple for a tuple, string for a string, set for a set. <code>k</code> must be an <code>int</code>; <code>0</code> is fine and gives an empty container, a negative <code>k</code> or one larger than the container is a <code>ValueError</code>. <code>Sample(c, length(c))</code> is a shuffle that also works on sets and ranges.</li>
+<li>There is no instruction that declares a variable. A <code>let</code> is its initializer expression, nothing more.</li>
+<li>The slot number of a variable is its position among the values that are on the stack when the declaration is reached, which the compiler knows at compile time.</li>
+<li>Parameters are the first slots. In a function with two parameters, <code>GET_LOCAL 0</code> is the first parameter and <code>GET_LOCAL 1</code> the second. A method’s first two slots are <code>self</code> and <code>obj</code>, so its own parameters begin at slot 2. You saw this in <code>__construct__(start)</code>, where <code>start</code> was <code>GET_LOCAL 2</code>.</li>
+<li>A temporary value, such as the <code>3</code> and the <code>2</code> above, lives on top of the locals while an expression is being evaluated, and is gone when the expression ends. A new local declared after that gets the next free slot.</li>
+<li>A loop can add hidden locals. A for-each loop keeps its iterator and its position on the stack in two hidden slots, which is why the loop variable of a loop in a function that has one earlier local is slot 3 and not slot 1 (section 16.5.5).</li>
 </ul>
-<h3 id="1632-facts-that-hold-on-every-run"><a class="header" href="#1632-facts-that-hold-on-every-run">16.3.2 Facts that hold on every run</a></h3>
-<pre><code class="language-ymm">import Random
+<p>A block’s locals are popped when the block ends, so their slots are reused. In the next program <code>b</code> is declared inside an <code>if</code>, and <code>c</code>, declared after the block, takes the slot that <code>b</code> had.</p>
+<pre><code class="language-ymm">define function main(): {
+    let a = 1
+    if a &gt; 0: {
+        let b = 2
+        println(b)
+    }
+    let c = 3
+    println(c)
+}
+</code></pre>
+<pre><code class="language-bash">ymm block.ymm
+ymm -c -h block.ymm
+</code></pre>
+<pre><code class="language-text">warning[W0044 never-changed]: 'a' is never changed
+ --&gt; block.ymm:2:9
+  |
+2 |     let a = 1
+  |         ^ only read
+  = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const a`
+2 ~     let const a = 1
+
+warning[W0044 never-changed]: 'b' is never changed
+ --&gt; block.ymm:4:13
+  |
+4 |         let b = 2
+  |             ^ only read
+  = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const b`
+4 ~         let const b = 2
+
+warning[W0044 never-changed]: 'c' is never changed
+ --&gt; block.ymm:7:9
+  |
+7 |     let c = 3
+  |         ^ only read
+  = help: a variable that is only read can be `let const c = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const c`
+7 ~     let const c = 3
+
+warning: block.ymm (3 warnings)
+2
+3
+warning[W0044 never-changed]: 'a' is never changed
+ --&gt; block.ymm:2:9
+  |
+2 |     let a = 1
+  |         ^ only read
+  = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const a`
+2 ~     let const a = 1
+
+warning[W0044 never-changed]: 'b' is never changed
+ --&gt; block.ymm:4:13
+  |
+4 |         let b = 2
+  |             ^ only read
+  = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const b`
+4 ~         let const b = 2
+
+warning[W0044 never-changed]: 'c' is never changed
+ --&gt; block.ymm:7:9
+  |
+7 |     let c = 3
+  |         ^ only read
+  = help: a variable that is only read can be `let const c = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const c`
+7 ~     let const c = 3
+
+warning: block.ymm (3 warnings)
+Successfully compiled to block.yb
+</code></pre>
+<pre><code class="language-text">0000  CONSTANT 0 @2:13
+0002  GET_LOCAL 0 @3:8
+0004  CONSTANT 1 @3:12
+0006  GT @3:10
+0007  POP_JUMP_IF_FALSE 0 13 @3:5  ; -&gt; 23
+0010  CONSTANT 2 @4:17
+0012  GET_LOCAL 1 @5:17
+0014  GET_VAR 3 @5:9  ; println
+0016  CALL 1 @5:9
+0018  POP @5:9
+0019  POP @3:5
+0020  JUMP 0 0 @3:5  ; -&gt; 23
+0023  CONSTANT 4 @7:13
+0025  GET_LOCAL 1 @8:13
+0027  GET_VAR 3 @8:5  ; println
+0029  CALL 1 @8:5
+0031  POP @8:5
+0032  NOTYPE @1:1
+0033  RETURN @1:1
+</code></pre>
+<p><code>a</code> is slot 0 (<code>CONSTANT 0</code> at 0000). <code>b</code> is slot 1 (<code>CONSTANT 2</code> at 0010, read back by <code>GET_LOCAL 1</code>). The <code>POP @3:5</code> at 0019 removes <code>b</code>. <code>c</code> is pushed at 0023 and is slot 1 again. A function’s frame is discarded in one piece by <code>RETURN</code>, so the compiler does not bother to pop the locals at the end of the function body.</p>
+<h3 id="1633-globals-are-looked-up-by-name"><a class="header" href="#1633-globals-are-looked-up-by-name">16.3.3 Globals are looked up by name</a></h3>
+<p>Globals, which include every function and class, are not in the stack. They live in a table indexed by name. The instructions that touch them carry the index of a string constant, the name. <code>GET_VAR 3</code> means “look up the name stored in constant 3 and push its value”. <code>DEFINE_VAR 1 0</code> means “pop the top of the stack and create a global with the name in constant 1”. <code>SET_VAR</code> assigns to an existing global without popping, and <code>GET_VAR</code> of a name that does not exist is a <code>NameError</code> at run time. There is no check at load time that a global exists, because globals are created while the program runs, and functions may refer to names that are defined later in the file. That is the late binding Chapter 2 described. You can make a program ask for any name you like and the verifier will not stop you; the next error is the VM’s, and it carries no position when the file has no position information.</p>
+<pre><code class="language-bash">ymm n01_name.yb
+</code></pre>
+<pre><code class="language-text">error[E0013 NameError]: Undefined variable 'printlnx'
+ --&gt; n01_name.ymm  in main()
+  = note: NameError (code -3010000): a name is not defined
+  = help: did you mean 'println'?
+
+Program crashed: error code -3010000, process exit status 1
+</code></pre>
+<p>That message comes from changing one letter of the name <code>println</code> in the constants of <code>hand/hello.yb</code>. The names of the built-in functions (<code>println</code>, <code>range</code>, <code>length</code>) are globals of the same kind, placed in the table before the program starts.</p>
+<h3 id="1634-calls-and-frames"><a class="header" href="#1634-calls-and-frames">16.3.4 Calls and frames</a></h3>
+<p>A <strong>call frame</strong> records one running function: where in the stack its slots begin (the <strong>base pointer</strong>) and where to resume in its caller. The VM keeps a stack of frames next to the value stack. Calling a function is a protocol between the caller and the callee, and the whole protocol is visible in three instructions.</p>
+<ol>
+<li>The caller pushes the arguments, left to right.</li>
+<li>The caller pushes the callee itself, normally with <code>GET_VAR</code>.</li>
+<li><code>CALL n</code> says that there are <code>n</code> arguments. The VM pops the callee, makes a frame whose base pointer is the position of the first argument, and begins executing the callee’s chunk from its first byte.</li>
+</ol>
+<p>The arguments are not copied to a new place. They already lie where the callee’s parameters are supposed to be, so slot 0 of the callee is the first argument. When the callee returns, <code>RETURN</code> takes the top of the stack as the result, discards everything from the base pointer upwards (the arguments and all of the callee’s locals and temporaries), and pushes the result in their place. The caller’s stack looks as though the arguments and the callee had been replaced by one value.</p>
+<p>Here is the program with two functions that the next walkthrough uses.</p>
+<pre><code class="language-ymm">define function add(const a, const b): {
+    return a + b
+}
 
 define function main(): {
-   let const one = 1
-   let const f = Random.RandFloat()
-   println(typeof(f), f &gt;= 0.0, f &lt; 1.0)
-   println(Random.RandChoice([42]), Random.RandChoice("x"), Random.RandChoice((7,)), Random.RandChoice({9}))
-   let ok = true
-   for i in 0..200 do: {
-      let const n = Random.RandChoice(10..13)
-      let const x = Random.RandChoice(1..10..3)
-      if n &lt; 10 or n &gt; 12: ok = false
-      if x is not in [1, 4, 7]: ok = false
-   }
-   println(ok)
-   println(Random.RandChoice(0.0..1.0), typeof(Random.RandChoice(0.0..5.0)))
-   try: { Random.RandChoice([]) } catch EmptyContainerError as e do: { println(e.message) }
-   try: { Random.RandChoice(one..one) } catch EmptyContainerError as e do: { println(e.message) }
-   try: { Random.RandChoice({"a": 1}) } catch TypeError as e do: { println(e.message) }
+    println(add(3, 4))
 }
 </code></pre>
-<pre><code class="language-text">float true true
-42 x 7 9
-true
-0.0 float
-Cannot choose from empty container
-Cannot choose from empty range
-RandChoice requires a container (list, set, tuple, string, range)
+<pre><code class="language-text">0000  GET_LOCAL 0 @2:12
+0002  GET_LOCAL 1 @2:16
+0004  ADD @2:14
+0005  RETURN @2:5
+0006  NOTYPE @1:1
+0007  RETURN @1:1
 </code></pre>
-<p>The second line shows that choosing from a one-element container returns that element. The loop checks 200 draws from a range and from a stepped range, and <code>ok</code> stays <code>true</code>. Choosing from an empty list, string or tuple is an <code>EmptyContainerError</code> (“Cannot choose from empty container”); an empty range has its own message.</p>
-<h3 id="1633-shuffle-sample-and-errors"><a class="header" href="#1633-shuffle-sample-and-errors">16.3.3 Shuffle, Sample and errors</a></h3>
-<pre><code class="language-ymm">import Random
+<pre><code class="language-text">0000  CONSTANT 0 @6:17
+0002  CONSTANT 1 @6:20
+0004  GET_VAR 2 @6:13  ; add
+0006  CALL 2 @6:13
+0008  GET_VAR 3 @6:5  ; println
+0010  CALL 1 @6:5
+0012  POP @6:5
+0013  NOTYPE @5:1
+0014  RETURN @5:1
+</code></pre>
+<p>Follow <code>println(add(3, 4))</code> in <code>main</code> (function 1):</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Instruction</th><th>Stack of <code>main</code>’s frame</th><th>What happens</th></tr>
+</thead>
+<tbody>
+<tr><td><code>CONSTANT 0</code></td><td><code>[3]</code></td><td>first argument</td></tr>
+<tr><td><code>CONSTANT 1</code></td><td><code>[3, 4]</code></td><td>second argument</td></tr>
+<tr><td><code>GET_VAR 2</code></td><td><code>[3, 4, add]</code></td><td>the callee</td></tr>
+<tr><td><code>CALL 2</code></td><td><code>[3, 4]</code> and a new frame whose slot 0 is the <code>3</code></td><td>the VM starts <code>add</code></td></tr>
+<tr><td><code>GET_LOCAL 0</code></td><td><code>[3, 4, 3]</code></td><td>inside <code>add</code>: slot 0 is <code>a</code></td></tr>
+<tr><td><code>GET_LOCAL 1</code></td><td><code>[3, 4, 3, 4]</code></td><td>slot 1 is <code>b</code></td></tr>
+<tr><td><code>ADD</code></td><td><code>[3, 4, 7]</code></td><td></td></tr>
+<tr><td><code>RETURN</code></td><td><code>[7]</code></td><td>the frame is cut back to its base, then <code>7</code> is pushed</td></tr>
+<tr><td><code>GET_VAR 3</code></td><td><code>[7, println]</code></td><td>back in <code>main</code></td></tr>
+<tr><td><code>CALL 1</code></td><td><code>[result]</code></td><td><code>println</code> is a native function, it runs and returns at once</td></tr>
+<tr><td><code>POP</code></td><td><code>[]</code></td><td></td></tr>
+</tbody>
+</table>
+</div>
+<p>Four details of the protocol have consequences that you will meet when writing bytecode.</p>
+<p>First, the argument count in <code>CALL</code> must match what the callee expects, or the VM uses its slow path, which fills in default values, collects <code>*args</code> and matches keyword arguments. The verifier does not know how many parameters the callee has, because the callee is looked up by name when the call runs. Calling a function with too few arguments is a run-time <code>MissingArgumentError</code>, and with too many a <code>TooManyArgumentsError</code>, never a load-time refusal. The linter does warn about a call it can see is wrong, but only when you compile from source; the compiled file below carries no warning and reports the error when it runs.</p>
+<pre><code class="language-ymm">define function add(const a, const b): {
+    return a + b
+}
 
 define function main(): {
-   let const deck = [1, 2, 3, 4, 5, 6]
-   let const mixed = Random.Shuffle(deck)
-   println(deck, length(mixed), sum(mixed))
-   println(typeof(Random.Shuffle((1, 2))), typeof(Random.Shuffle("abc")), Random.Shuffle([]), Random.Shuffle("") === "")
-   println(typeof(Random.Sample(deck, 2)), typeof(Random.Sample((1, 2, 3), 2)), typeof(Random.Sample("abcd", 2)))
-   println(typeof(Random.Sample({1, 2, 3}, 2)), typeof(Random.Sample(1..10, 3)), typeof(Random.Sample(1..10..2, 3)))
-   let const picked = Random.Sample(deck, 6)
-   let sorted_pick = list(picked)
-   sorted_pick.sort()
-   println(sorted_pick === deck, Random.Sample(deck, 0))
-   try: { Random.Sample(deck, 7) } catch ValueError as e do: { println(e.message) }
-   try: { Random.Sample(deck, -1) } catch ValueError as e do: { println(e.message) }
-   try: { Random.Sample(deck, 1.5) } catch TypeError as e do: { println(e.message) }
-   try: { Random.Sample(5, 1) } catch TypeError as e do: { println(e.message) }
-   try: { Random.Shuffle(1..5) } catch TypeError as e do: { println(e.message) }
-   try: { Random.Shuffle({1, 2}) } catch TypeError as e do: { println(e.message) }
-   try: { Random.Shuffle(5) } catch TypeError as e do: { println(e.message) }
-   try: { Random.RandFloat(1) } catch ArgumentError as e do: { println(e.__class_name__, e.message) }
+    println(add(3))
 }
 </code></pre>
-<pre><code class="language-text">[1, 2, 3, 4, 5, 6] 6 21
-tuple string [] true
-list tuple string
-set list list
-true []
-Sample larger than population
-Sample count cannot be negative
-Random.Sample() needs an integer for 'count', got float()
-Sample requires a container
-Cannot shuffle a Range (result would not be a range). Use Sample(range, len) to get a shuffled list.
-Sets are unordered collections and cannot be shuffled. Cast to a list first using list(my_set).
-Shuffle requires a mutable sequence or string
-TooManyArgumentsError Random.RandFloat() takes no arguments, got 1
+<pre><code class="language-bash">ymm -c -h noarg.ymm
+ymm noarg.yb
 </code></pre>
-<p>The original <code>deck</code> prints unchanged after the shuffle, and the shuffled copy has the same length and sum. The sample of all six elements, sorted, equals the deck: a sample never repeats an element. Argument-count errors are <code>MissingArgumentError</code> and <code>TooManyArgumentsError</code>, both kinds of <code>ArgumentError</code>.</p>
-<h3 id="1634-strict-mode-and-native-code"><a class="header" href="#1634-strict-mode-and-native-code">16.3.4 Strict mode and native code</a></h3>
-<p><code>Random</code> has rows for all four functions, so strict code gets typed results (<code>let pick: int = Random.RandChoice([4, 5, 6])</code>). The checker refuses what the module would raise a <code>TypeError</code> for when it can see the type: a set to <code>Shuffle</code> has no matching signature.</p>
-<pre><code class="language-ymm">#mode=strict
-import Random
+<pre><code class="language-text">warning[W0036 argument-count]: 'add' is called with 1 argument, but it takes 2
+ --&gt; noarg.ymm:6:13
+  |
+6 |     println(add(3))
+  |             ^^^
+  = help: the definition is on line 1; this call raises an argument error when it runs
 
-define function main() -&gt; None: {
-   let const pick: int = Random.RandChoice([4, 5, 6])
-   let const word: str = Random.RandChoice(["a", "b"])
-   let const some: list[int] = Random.Sample([1, 2, 3, 4], 2)
-   let const text: str = Random.Shuffle("abc")
-   let const f: float = Random.RandFloat()
-   println(pick &gt;= 4, length(word), length(some), length(text), f &lt; 1.0)
-}
-</code></pre>
-<pre><code class="language-text">true 1 2 3 true
-</code></pre>
-<pre><code class="language-ymm">#mode=strict
-import Random
+warning: noarg.ymm (1 warning)
+Successfully compiled to noarg.yb
+error[E0020 MissingArgumentError]: Missing required argument 'b'
+ --&gt; noarg.ymm:6:13  in main()
+  |
+6 |     println(add(3))
+  |             ^^^
+  = note: MissingArgumentError (code -3040100): a required argument was not passed
 
-define function main() -&gt; None: {
-   let const a: str = Random.RandChoice([1, 2])
-   let const b = Random.Shuffle({1, 2})
-   println(a, b)
-}
+Program crashed: error code -3040100, process exit status 1
 </code></pre>
-<pre><code class="language-text">error[S0017 type-mismatch]: cannot initialise 'a': found int, expected str
-error[S0001 untyped-declaration]: variable 'b' has no type
-error[S0028 overload-resolution]: no signature of Random.Shuffle takes (set[int])
-error: could not compile random_strict_bad.ymm (3 errors)
-</code></pre>
-<p>Native code uses the same generator code as the VM, so the numbers differ from run to run there too.</p>
+<p>Second, the callee does not have to be a function. <code>CALL</code> also accepts a native function (a built-in such as <code>println</code>), a class (which creates an instance and runs its constructor) and an instance with a <code>__call__</code> method. A class call passes the arguments after two hidden values, as section 16.5.8 shows.</p>
+<p>Third, <code>RETURN</code> returns exactly one value, so every path through a function must push one before it returns. The compiler ends every function with <code>NOTYPE</code> and <code>RETURN</code>, so that running off the end returns the marker. <code>RETURN</code> also converts a returned <code>NoType</code> into <code>None</code> (or into the default-return value) and checks the declared return type.</p>
+<p>Fourth, the runner starts your program with a call too. After the main chunk has run, the runner builds a tiny chunk of its own, equivalent to <code>GET_VAR "main"</code>, <code>CALL n</code>, <code>POP</code>, <code>NOTYPE</code>, <code>RETURN</code>, where <code>n</code> is 0 for <code>main()</code> and 1 for <code>main(args)</code>, and runs that. So <code>main</code> is called like any other function.</p>
+<h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
+<p>Exercise 16-7. For the function <code>define function f(a, b, c): { let d = a + b  return d * c }</code>, which slot is each of <code>a</code>, <code>b</code>, <code>c</code> and <code>d</code>? Write the stack after each instruction of the body, assuming it is called as <code>f(1, 2, 3)</code>.</p>
+<p>Exercise 16-8. Why can a <code>CALL n</code> instruction not be checked by the verifier for the right number of arguments, while the verifier can check how many values it pops?</p>
+<p>Exercise 16-9. In the call table above, at the moment <code>ADD</code> runs inside <code>add(3, 4)</code>, which values on the stack are slots of <code>add</code> and which are temporaries?</p>
 
                     </main>
 

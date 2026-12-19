@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
+            window.path_to_searchindex_js = "searchindex-36efa68e.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-04f2e6ff.js"></script>
+        <script src="toc-a46c433f.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -398,7 +398,7 @@ Cannot change type of locked variable: it holds string(), got int()
 </code></pre>
 <p><code>a</code> is locked to integer and <code>b</code> to string. Both wrong assignments are refused, and the right ones go through. <code>let x, y := 1, 2</code> is the same as <code>let x := 1</code> followed by <code>let y := 2</code>. As with plain <code>=</code>, the number of names and values must match (section 4.1.3).</p>
 <h3 id="446-when-to-use-"><a class="header" href="#446-when-to-use-">4.4.6 When to use <code>:=</code></a></h3>
-<p>Use <code>:=</code> for a variable whose type is part of what the code means, such as a counter, an accumulator or a flag, especially in a loop that does a lot of work. Chapter 14 discusses what locked variables mean for performance. Do not use it on variables that hold optional values, or that start as <code>None</code> and later get a real value; use a union type for those.</p>
+<p>Use <code>:=</code> for a variable whose type is part of what the code means, such as a counter, an accumulator or a flag, especially in a loop that does a lot of work. Chapter 15 discusses what locked variables mean for performance. Do not use it on variables that hold optional values, or that start as <code>None</code> and later get a real value; use a union type for those.</p>
 <p><code>:=</code> is the lightest form of typing. It gives you “the same type for the whole life of the variable” without having to name the type. If you want to name the type, check the value being stored, or restrict what is inside a collection, use the typed declaration of the next section.</p>
 <h3 id="common-mistakes"><a class="header" href="#common-mistakes">Common mistakes</a></h3>
 <p><strong>Dividing a locked integer.</strong> <code>n /= 2</code> on an <code>n := 10</code> fails with a <code>TypeError</code> because <code>/</code> makes a float. Use <code>//</code>.</p>

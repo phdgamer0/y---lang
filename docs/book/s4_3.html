@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
+            window.path_to_searchindex_js = "searchindex-36efa68e.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-04f2e6ff.js"></script>
+        <script src="toc-a46c433f.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -238,7 +238,7 @@ DivisionByZeroError: Division by zero: 0 cannot be raised to a negative power
 1e-320 5e-324 inf -inf
 7 123456789012345678901234567890 100000000000000000000
 </code></pre>
-<p><code>int(Math.INF)</code> is an <code>OverflowError</code> and <code>int(Math.NAN)</code> is a <code>ValueError</code>. Both messages say what could not be converted. (<code>Math.INF</code> and <code>Math.NAN</code> come from the <code>Math</code> module, Chapter 13.) The third line is the float counterpart in section 4.2.2: zero to a negative power. The fourth line prints <code>inf</code> and <code>-inf</code> for what a float computation can produce, and the last shows <code>bigint</code> at work.</p>
+<p><code>int(Math.INF)</code> is an <code>OverflowError</code> and <code>int(Math.NAN)</code> is a <code>ValueError</code>. Both messages say what could not be converted. (<code>Math.INF</code> and <code>Math.NAN</code> come from the <code>Math</code> module, Chapter 14.) The third line is the float counterpart in section 4.2.2: zero to a negative power. The fourth line prints <code>inf</code> and <code>-inf</code> for what a float computation can produce, and the last shows <code>bigint</code> at work.</p>
 <p><code>int()</code> is strict with strings. The whole text must be one integer, with an optional sign and optional spaces around it. Anything else is a <code>ValueError</code>:</p>
 <pre><code class="language-ymm">define function main(): {
    let texts = ["1.9", "12abc", "", "0x10", "1e3", "+5", " 42", "-7"]
@@ -260,7 +260,7 @@ int(+5) = 5
 int( 42) = 42
 int(-7) = -7
 </code></pre>
-<p><code>int("1.9")</code>, <code>int("12abc")</code>, the empty string, a hexadecimal string and <code>"1e3"</code> are all rejected. To turn <code>"1.9"</code> into <code>1</code>, convert it with <code>float()</code> first and then truncate with <code>int()</code>. This makes <code>int()</code> a usable validator: wrap the call in <code>try</code> and the <code>catch ValueError</code> branch is the “not a number” case. Chapter 13, Modules and the Standard Library, covers <code>input()</code> and the <code>Regex</code> module, which are the tools for richer checks.</p>
+<p><code>int("1.9")</code>, <code>int("12abc")</code>, the empty string, a hexadecimal string and <code>"1e3"</code> are all rejected. To turn <code>"1.9"</code> into <code>1</code>, convert it with <code>float()</code> first and then truncate with <code>int()</code>. This makes <code>int()</code> a usable validator: wrap the call in <code>try</code> and the <code>catch ValueError</code> branch is the “not a number” case. Chapter 13, Modules and Built-in Functions, covers <code>input()</code>, and Chapter 14, The Standard Library, covers the <code>Regex</code> module, which are the tools for richer checks.</p>
 <h3 id="432-float"><a class="header" href="#432-float">4.3.2 <code>float()</code></a></h3>
 <p><code>float(x)</code> returns a float.</p>
 <pre><code class="language-ymm">define function main(): {
@@ -394,7 +394,7 @@ total: 5 total: 2.5
 <p>A class can define how its objects convert, by adding methods named <code>__to_int__</code>, <code>__to_float__</code>, <code>__to_bool__</code> and so on. The conversion functions check for them first. <code>string(obj)</code>, f-strings and <code>print</code> use <code>__display__</code> and then <code>__to_string__</code>, and <code>list(obj)</code> uses <code>__traverse__</code>. Chapter 10, Magic Methods, Enums and Reflection, describes these methods.</p>
 <h3 id="common-mistakes"><a class="header" href="#common-mistakes">Common mistakes</a></h3>
 <p><strong>Letting <code>int()</code> stop the program.</strong> <code>int("12abc")</code> raises a <code>ValueError</code>. When the text comes from outside, wrap the call in <code>try</code>/<code>catch ValueError</code>.</p>
-<p><strong>Expecting rounding.</strong> <code>int(2.9)</code> is <code>2</code>. For rounding, use <code>round(x)</code> (or <code>round(x, 2)</code> for two decimals), or <code>Floor</code>, <code>Ceil</code> and <code>RoundToPower</code> from the <code>Math</code> module (Chapter 13).</p>
+<p><strong>Expecting rounding.</strong> <code>int(2.9)</code> is <code>2</code>. For rounding, use <code>round(x)</code> (or <code>round(x, 2)</code> for two decimals), or <code>Floor</code>, <code>Ceil</code> and <code>RoundToPower</code> from the <code>Math</code> module (Chapter 14).</p>
 <p><strong>Expecting <code>int("2.5")</code> to truncate.</strong> It raises a <code>ValueError</code>. Write <code>int(float("2.5"))</code>.</p>
 <p><strong>Expecting <code>bool("false")</code> to follow the truthiness rule.</strong> It is <code>false</code>; every other non-empty string converts to <code>true</code>.</p>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>

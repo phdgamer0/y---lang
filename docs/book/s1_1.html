@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
+            window.path_to_searchindex_js = "searchindex-36efa68e.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-04f2e6ff.js"></script>
+        <script src="toc-a46c433f.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -204,10 +204,10 @@ Program finished successfully in 0.00241456 seconds with code 0
 <li>Errors are exceptions. The <code>try</code> block above indexes past the end of a list, which throws an <code>IndexError</code>. The <code>catch</code> block catches it and prints its message.</li>
 <li>The program defines a function named <code>main</code>. That is where it starts.</li>
 </ul>
-<p>The language ships with bindings to the Raylib graphics library, so people write small games with it. It also has modules for mathematics, time, files, regular expressions and sockets, which Chapter 13 (Modules and the Standard Library) covers. The interpreter reports problems with detailed, rustc-style messages that quote your source line and point at the exact character. Chapter 12 (Diagnostics and Lints) covers those in full. You will see several in this chapter.</p>
+<p>The language ships with bindings to the Raylib graphics library, so people write small games with it. It also has modules for mathematics, time, files, regular expressions and sockets, which Chapter 14 (The Standard Library) covers. The interpreter reports problems with detailed, rustc-style messages that quote your source line and point at the exact character. Chapter 12 (Diagnostics and Lints) covers those in full. You will see several in this chapter.</p>
 <h3 id="111-who-this-book-is-for"><a class="header" href="#111-who-this-book-is-for">1.1.1 Who this book is for</a></h3>
 <p>This book assumes you can program a little in some language. You should know what a variable, a function and a loop are. You do not need to know anything about C++, virtual machines or compilers. When y– does something that differs from the languages you probably know, the book says so and shows a short program that demonstrates it. When the reason for a design decision helps you remember it, the book gives the reason.</p>
-<p>The book is organised so that each chapter builds on the last. Chapter 2 (How y– Is Designed) explains the philosophy and the pipeline that turns your file into running code. Chapters 3 through 8 cover the core language: expressions, variables and types, ownership, collections, control flow and functions. Chapters 9 and 10 cover classes, magic methods, enums and reflection. Chapters 11 and 12 cover errors and diagnostics. Chapter 13 covers modules and the standard library. Chapter 14 covers the tools, the internals and a final project.</p>
+<p>The book is organised so that each chapter builds on the last. Chapter 2 (How y– Is Designed) explains the philosophy and the pipeline that turns your file into running code. Chapters 3 through 8 cover the core language: expressions, variables and types, ownership, collections, control flow and functions. Chapters 9 and 10 cover classes, magic methods, enums and reflection. Chapters 11 and 12 cover errors and diagnostics. Chapter 13 covers imports, your own modules and the built-in functions. Chapter 14 is the reference for the standard library. Chapter 15 covers the tools, the internals and a final project, and Chapter 16 reads and writes bytecode.</p>
 <h3 id="112-how-to-read-the-examples"><a class="header" href="#112-how-to-read-the-examples">1.1.2 How to read the examples</a></h3>
 <p>Code blocks marked as y– code are complete programs unless the text says otherwise. Output appears in a separate block directly after the code:</p>
 <pre><code class="language-ymm">define function main(): {

@@ -3,7 +3,7 @@
     <head>
         <!-- Book generated using mdBook -->
         <meta charset="UTF-8">
-        <title>14.3 A performance guide - The y-- Book</title>
+        <title>14.3 Random - The y-- Book</title>
 
 
         <!-- Custom HTML head -->
@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
+            window.path_to_searchindex_js = "searchindex-36efa68e.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-04f2e6ff.js"></script>
+        <script src="toc-a46c433f.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -173,336 +173,249 @@
 
                 <div id="mdbook-content" class="content">
                     <main>
-                        <h2 id="143-a-performance-guide"><a class="header" href="#143-a-performance-guide">14.3 A performance guide</a></h2>
-<p>y– runs on a bytecode VM written in C++. It is much faster than an AST-walking interpreter and much slower than compiled C++. Within that range, how you write a program changes the speed by a large factor. This section measures the choices you actually make. Each program prints times in milliseconds using <code>Time.Clock()</code> from the <code>Time</code> module (Chapter 13), which returns the time in milliseconds as a float. The <code>// 1</code> in the programs truncates the float to a whole number of milliseconds for printing.</p>
-<p>Keep three rules in mind while reading:</p>
-<ol>
-<li>Measure before you change anything. The numbers below tell you where to look, not what to do.</li>
-<li>Time several thousand iterations at least. A single call of a fast function takes a few microseconds, and the clock cannot see that.</li>
-<li>Most programs are not slow. A program that does its work in 20 milliseconds does not need any of this.</li>
-</ol>
-<h3 id="1431-declaring-types"><a class="header" href="#1431-declaring-types">14.3.1 Declaring types</a></h3>
-<p>The first experiment compares an untyped summing loop with one that has <code>:=</code> locks and typed parameters. This is the program from section 14.2 at a larger scale.</p>
-<pre><code class="language-ymm">import Time
-
-define function dynamic_sum(const n): {
-    let s = 0
-    for let i = 0 if i &lt; n then i++ do: { s += i % 7 }
-    return s
-}
-
-define function locked_sum(const n: int()) -&gt; int(): {
-    let s := 0
-    for let i := 0 if i &lt; n then i++ do: { s += i % 7 }
-    return s
-}
-
-define function main(): {
-    let n = 5000000
-    let const t0 = Time.Clock()
-    let const a = dynamic_sum(n)
-    let const t1 = Time.Clock()
-    let const b = locked_sum(n)
-    let const t2 = Time.Clock()
-    println(a, b)
-    println("dynamic ms:", (t1 - t0) // 1)
-    println("locked  ms:", (t2 - t1) // 1)
-}
-</code></pre>
-<pre><code class="language-bash">ymm perf1.ymm
-</code></pre>
-<pre><code class="language-text">14999995 14999995
-dynamic ms: 269
-locked  ms: 250
-</code></pre>
-<p>The typed version is a little faster, not dramatically. That is the honest result, and it matches what section 14.2.4 showed: the compiler already finds the integer fast path in simple loops, so locking the types removes two instructions per iteration, not the whole checking machinery. Where declarations help more is in code the compiler could not infer: values that come from function results, from collections, or from fields. Where they do not help is anywhere you would not have thought of the variable as typed in the first place.</p>
-<p>Use declarations for what they were designed for, which is catching mistakes early (Chapter 4). Treat any speed gain as a bonus.</p>
-<h3 id="1432-copies-references-and-function-calls"><a class="header" href="#1432-copies-references-and-function-calls">14.3.2 Copies, references and function calls</a></h3>
-<p>Chapter 5 told you that handing a list to a function copies it, shallowly. A shallow copy of a list of 200,000 numbers is a real copy of 200,000 values. The next program calls a function 300 times on such a list, once with the plain parameter, once with a <code>@const</code> parameter, which passes a reference.</p>
-<pre><code class="language-ymm">import Time
-
-define function total_copy(items): {
-    let s = 0
-    for const v in items do: { s += v }
-    return s
-}
-
-define function total_ref(@const items): {
-    let s = 0
-    for const v in items do: { s += v }
-    return s
-}
-
-define function touch_copy(items): {
-    return items[0]
-}
-
-define function touch_ref(@const items): {
-    return items[0]
-}
-
-define cached function fibc(n): {
-    if n &lt; 2: return n
-    return fibc(n - 1) + fibc(n - 2)
-}
-
-define function fibp(n): {
-    if n &lt; 2: return n
-    return fibp(n - 1) + fibp(n - 2)
-}
-
-define function main(): {
-    let big = [i for i in 0...199999]
-    let t = Time.Clock()
-    let r = 0
-    for let k = 0 if k &lt; 300 then k++ do: { r += touch_copy(big) }
-    println("300 calls, copy arg   ms:", (Time.Clock() - t) // 1)
-    t = Time.Clock()
-    for let k = 0 if k &lt; 300 then k++ do: { r += touch_ref(big) }
-    println("300 calls, @const arg ms:", (Time.Clock() - t) // 1)
-    println(total_copy(big), total_ref(big))
-
-    t = Time.Clock()
-    println(fibp(27))
-    println("plain fib(27) ms:", (Time.Clock() - t) // 1)
-    t = Time.Clock()
-    println(fibc(27))
-    println("cached fib(27) ms:", (Time.Clock() - t) // 1)
-
-    t = Time.Clock()
-    let s = ""
-    for let k = 0 if k &lt; 20000 then k++ do: { s += "x" }
-    println(length(s), "string appends ms:", (Time.Clock() - t) // 1)
-    t = Time.Clock()
-    let parts = []
-    for let k = 0 if k &lt; 20000 then k++ do: { parts.append("x") }
-    println(length(parts), "list appends ms:", (Time.Clock() - t) // 1)
-}
-</code></pre>
-<pre><code class="language-bash">ymm perf2.ymm
-</code></pre>
-<pre><code class="language-text">300 calls, copy arg   ms: 492
-300 calls, @const arg ms: 0
-19999900000 19999900000
-196418
-plain fib(27) ms: 72
-196418
-cached fib(27) ms: 0
-20000 string appends ms: 1
-20000 list appends ms: 6
-</code></pre>
-<p>Look at the first two timings. Passing the big list by value costs hundreds of milliseconds for 300 calls (a copy of 200,000 elements each time); passing it as <code>@const</code> costs nothing measurable. The function body is identical. <code>@const</code> also keeps the callee from modifying the list, so you get speed and safety together. For any function that only reads a large collection, take it as <code>@const</code>.</p>
-<p>The same program shows two more effects.</p>
-<ul>
-<li><strong><code>cached</code> functions.</strong> The recursive <code>fibc</code> is computed in no measurable time, against tens of milliseconds for the plain <code>fibp</code>, because each distinct argument is computed once. The cost is memory (every result is kept) and a lookup per call. Use <code>cached</code> for pure functions, those whose result depends only on their arguments, called many times with repeated arguments.</li>
-<li><strong>Strings and lists.</strong> Appending 20,000 times to a string and to a list both finish in five milliseconds or less. Building a string with <code>+=</code> in a loop is not the disaster it is in some languages: strings are mutable in y– and the append happens in place.</li>
-</ul>
-<p>The loop variable has the same issue. <code>for row in rows</code> gives you a shallow copy of each element, and if each element is itself a big list, that copy is paid on every iteration. <code>for @const row in rows</code> does not copy.</p>
-<pre><code class="language-ymm">import Time
-
-define function main(): {
-    let rows = []
-    for let i = 0 if i &lt; 2000 then i++ do: { rows.append([j for j in 0...49]) }
-
-    let t = Time.Clock()
-    let s = 0
-    for rep in 0...9 do: {
-        for const row in rows do: { s += row[3] }
-    }
-    println("for row in rows     ms:", (Time.Clock() - t) // 1, s)
-
-    t = Time.Clock()
-    s = 0
-    for rep in 0...9 do: {
-        for @const row in rows do: { s += row[3] }
-    }
-    println("for @const row      ms:", (Time.Clock() - t) // 1, s)
-
-    t = Time.Clock()
-    let acc = 1
-    for let i = 1 if i &lt; 3000 then i++ do: { acc = acc * 3 }
-    println("3^2999 as BigInt    ms:", (Time.Clock() - t) // 1, length(string(acc)), "digits")
-
-    t = Time.Clock()
-    let const evens = [n for n in 0...99999 if n % 2 === 0]
-    println("comprehension       ms:", (Time.Clock() - t) // 1, length(evens))
-    t = Time.Clock()
-    let manual = []
-    for let n = 0 if n &lt; 100000 then n++ do: { if n % 2 === 0: manual.append(n) }
-    println("manual loop         ms:", (Time.Clock() - t) // 1, length(manual))
-}
-</code></pre>
-<pre><code class="language-bash">ymm perf3.ymm
-</code></pre>
-<pre><code class="language-text">for row in rows     ms: 6 60000
-for @const row      ms: 3 60000
-3^2999 as BigInt    ms: 1 1431 digits
-comprehension       ms: 13 50000
-manual loop         ms: 29 50000
-</code></pre>
-<p>The reference loop is faster, but the rows here have only 50 elements, so both are quick. With rows of 50,000 elements the gap would be a thousand times larger. The same program also shows that a list comprehension is faster than the equivalent loop with <code>append</code> (it does not make a call per element), and that 3 to the 2,999th power, a number of 1,431 digits, takes about one millisecond by repeated multiplication.</p>
-<h3 id="1433-locals-globals-functions-and-methods"><a class="header" href="#1433-locals-globals-functions-and-methods">14.3.3 Locals, globals, functions and methods</a></h3>
-<p>The last experiment compares where variables live and how code is called.</p>
-<pre><code class="language-ymm">import Time
-
-let counter = 0
-
-define function bump_global(const n): {
-    for let i = 0 if i &lt; n then i++ do: { counter += 1 }
-}
-
-define function bump_local(const n): {
-    let c = 0
-    for let i = 0 if i &lt; n then i++ do: { c += 1 }
-    return c
-}
-
-define class Acc: {
-    #public:
-        define function __construct__(): { let self.total = 0 }
-        define function add(const v): { self.total += v }
-    #private:
-    #protected:
-}
-
-define function plain_add(const t, const v): {
-    return t + v
-}
-
-define function main(): {
-    let n = 1000000
-    let t = Time.Clock()
-    bump_global(n)
-    println("global counter ms:", (Time.Clock() - t) // 1)
-    t = Time.Clock()
-    let const c = bump_local(n)
-    println("local counter  ms:", (Time.Clock() - t) // 1, c, counter)
-
-    let acc = Acc()
-    t = Time.Clock()
-    for let i = 0 if i &lt; n then i++ do: { acc.add(i) }
-    println("method calls   ms:", (Time.Clock() - t) // 1, acc.total)
-    t = Time.Clock()
-    let s = 0
-    for let i = 0 if i &lt; n then i++ do: { s = plain_add(s, i) }
-    println("function calls ms:", (Time.Clock() - t) // 1, s)
-    t = Time.Clock()
-    s = 0
-    for let i = 0 if i &lt; n then i++ do: { s += i }
-    println("inline add     ms:", (Time.Clock() - t) // 1, s)
-}
-</code></pre>
-<pre><code class="language-bash">ymm perf4.ymm
-</code></pre>
-<pre><code class="language-text">global counter ms: 127
-local counter  ms: 26 1000000 1000000
-method calls   ms: 537 499999500000
-function calls ms: 123 499999500000
-inline add     ms: 38 499999500000
-</code></pre>
-<p>Read the five lines from the bottom.</p>
-<ul>
-<li><strong>Inline add vs. function call.</strong> Calling a user function costs several times more than doing the operation inline. A call allocates a frame, checks the arguments, and returns a value.</li>
-<li><strong>Function vs. method.</strong> A method call on an instance costs about three times as much as a function call. It must find the method through the class’s resolution order, bind <code>self</code> and <code>obj</code>, and check access rules. Hot loops should call plain functions, or hoist the work out of the loop.</li>
-<li><strong>Global vs. local.</strong> Updating a global counter costs a few times more than updating a local. A local is a slot index; a global is a lookup by name. Copy a global into a local at the top of a hot function and work on the local.</li>
-</ul>
-<p>None of this means you should avoid methods or functions. A function call costs about a tenth of a microsecond. It means that if a program takes ten seconds, the cause is almost never one slow instruction; it is a loop that runs a hundred million times, and the thing to do is to reduce what happens inside it.</p>
-<h3 id="1434-copying-strings-try-blocks-and-cycles"><a class="header" href="#1434-copying-strings-try-blocks-and-cycles">14.3.4 Copying strings, <code>try</code> blocks and cycles</a></h3>
-<p>Three more costs are worth knowing, and a last experiment measures them.</p>
-<pre><code class="language-ymm">import Time
-
-define class Node: {
-    #public:
-        define function __construct__(): { let self.other = None }
-    #private:
-    #protected:
-}
-
-define function link(const cyclic): {
-    let a = Node()
-    let b = Node()
-    a.other = b
-    if cyclic: { b.other = a }
-}
-
-define function main(): {
-    let big = "x" * 1000000
-    let t = Time.Clock()
-    let n = 0
-    for let i = 0 if i &lt; 500 then i++ do: {
-        let const copy = big
-        n += length(copy)
-    }
-    println(f"500 copies of a 1 MB string: {Time.Clock() - t:.0f} ms", n)
-
-    t = Time.Clock()
-    n = 0
-    for let i = 0 if i &lt; 500 then i++ do: {
-        let view = @big
-        n += length(view)
-    }
-    println(f"500 references to it:        {Time.Clock() - t:.0f} ms", n)
-
-    t = Time.Clock()
-    n = 0
-    for let i = 0 if i &lt; 1000000 then i++ do: { n += i }
-    println(f"1,000,000 plain additions:   {Time.Clock() - t:.0f} ms", n)
-
-    t = Time.Clock()
-    n = 0
-    for let i = 0 if i &lt; 1000000 then i++ do: {
-        try: { n += i } catch ValueError do: { n = 0 }
-    }
-    println(f"same inside a try:           {Time.Clock() - t:.0f} ms", n)
-
-    t = Time.Clock()
-    for let i = 0 if i &lt; 100000 then i++ do: { link(false) }
-    println(f"100000 acyclic pairs:        {Time.Clock() - t:.0f} ms")
-
-    t = Time.Clock()
-    for let i = 0 if i &lt; 100000 then i++ do: { link(true) }
-    println(f"100000 cyclic pairs:         {Time.Clock() - t:.0f} ms")
-}
-</code></pre>
-<pre><code class="language-bash">ymm perf5.ymm
-</code></pre>
-<pre><code class="language-text">500 copies of a 1 MB string: 21 ms 500000000
-500 references to it:        0 ms 500000000
-1,000,000 plain additions:   32 ms 499999500000
-same inside a try:           35 ms 499999500000
-100000 acyclic pairs:        108 ms
-100000 cyclic pairs:         172 ms
-</code></pre>
-<ul>
-<li><strong><code>let copy = big</code> copies a string.</strong> Assigning a string to another variable gives the new variable its own text, so that changing one can never change the other (Chapter 5). For a one-megabyte string that is a real copy: 500 of them cost about 15 milliseconds, and 500 references to the same string, <code>@big</code>, cost nothing measurable. If a loop only reads a large string, take a reference, or pass it to a function as <code>@const</code>.</li>
-<li><strong>A <code>try</code> block costs a little, not a lot.</strong> Entering and leaving a handler is two instructions. A million iterations with a <code>try</code> inside took roughly a quarter to a half longer than the same loop without it, in the runs made for this chapter. Use <code>try</code> where an error can happen; there is no need to hoist it out of a hot loop out of fear, and no reason to wrap code that cannot fail.</li>
-<li><strong>Cycles cost a collection.</strong> Creating 100,000 pairs of instances that point at each other took longer than 100,000 pairs that do not, because the collector has to find them. It does not make them leak or crash. If your design allows a choice between a back-pointer and an index, the index is still cheaper, but a back-pointer is a normal thing to write.</li>
-</ul>
-<h3 id="1435-a-checklist"><a class="header" href="#1435-a-checklist">14.3.5 A checklist</a></h3>
+                        <h2 id="143-random"><a class="header" href="#143-random">14.3 Random</a></h2>
+<p>The <code>Random</code> module produces pseudo-random values: a float in <code>[0, 1)</code>, a random element, a shuffled copy, a sample without repeats. Internally it uses a Mersenne Twister generator that serves the whole program and is seeded from the operating system’s random device the first time any function is used. There is no function to set the seed: two runs of the same program produce different numbers, so you cannot make a random program repeat itself.</p>
+<p>That makes it hard to show output. The examples below print only facts that are always true, such as lengths and types.</p>
+<h3 id="1431-reference"><a class="header" href="#1431-reference">14.3.1 Reference</a></h3>
 <div class="table-wrapper">
 <table>
 <thead>
-<tr><th>Situation</th><th>What to do</th></tr>
+<tr><th>Function</th><th>Strict signature</th><th>Result</th></tr>
 </thead>
 <tbody>
-<tr><td>A function reads a big list, dictionary or string</td><td>Take it as <code>@const</code>.</td></tr>
-<tr><td>A loop over a collection of big elements</td><td><code>for @const x in items</code>.</td></tr>
-<tr><td>The same pure function is called with repeated arguments</td><td>Mark it <code>cached</code>.</td></tr>
-<tr><td>A hot loop reads a global</td><td>Copy it into a local first.</td></tr>
-<tr><td>A hot loop calls a tiny method</td><td>Inline the expression, or call a plain function.</td></tr>
-<tr><td>Building a list</td><td>A comprehension, or <code>append</code>, not <code>list = list + [x]</code> (which makes a new list each time).</td></tr>
-<tr><td>A loop reads a big string again and again</td><td><code>@const</code> parameter or <code>let view = @text</code>, not <code>let copy = text</code>.</td></tr>
-<tr><td>Values from outside (files, input)</td><td>Convert once with <code>int()</code> / <code>float()</code> and keep the typed result.</td></tr>
-<tr><td>Whole program is arithmetic on integers and floats, with no classes</td><td>Consider the transpiler (section 14.4), which ran more than forty times faster than the VM on <code>fib</code> above.</td></tr>
-<tr><td>Startup time matters</td><td>Compile to <code>.ymc</code> (section 14.1) so the lexer, parser and linter are skipped.</td></tr>
+<tr><td><code>RandFloat()</code></td><td><code>() -&gt; float</code></td><td>a float with <code>0.0 &lt;= x &lt; 1.0</code></td></tr>
+<tr><td><code>RandChoice(c)</code></td><td><code>(iter[T]) -&gt; T</code></td><td>one element of a list, tuple, string, set or range</td></tr>
+<tr><td><code>Shuffle(c)</code></td><td><code>(list[T]) -&gt; list[T]</code>, <code>(str) -&gt; str</code>, <code>(tuple[T, ...]) -&gt; tuple[T, ...]</code></td><td>a new, shuffled container of the same type; the argument is not changed</td></tr>
+<tr><td><code>Sample(c, k)</code></td><td><code>(iter[T], int) -&gt; list[T]</code>, <code>(set[T], int) -&gt; set[T]</code>, <code>(str, int) -&gt; str</code>, <code>(tuple[T, ...], int) -&gt; tuple[T, ...]</code></td><td><code>k</code> different elements, in random order</td></tr>
 </tbody>
 </table>
 </div>
+<p>There are no constants. Names import as for every module (<code>import RandChoice from Random</code>, or <code>import * from Random</code>; section 13.2). Like every module object, <code>Random</code> is constant: assigning to it is an error (section 13.2.5).</p>
+<p>What each function accepts and returns:</p>
+<ul>
+<li><code>RandChoice</code> takes a list, tuple, string (the result is a one-character string), set or range. A range respects its exclusive end and its step: <code>RandChoice(10..13)</code> is 10, 11 or 12, and <code>RandChoice(1..10..3)</code> is 1, 4 or 7. A range with a float bound gives floats, but the step is 1, so <code>0.0..1.0</code> holds only <code>0.0</code>. A dict, <code>None</code>, a number or a vector is a <code>TypeError</code>.</li>
+<li><code>Shuffle</code> takes a list, tuple or string and returns a new one of the same type. The empty container is allowed and returns an empty one. A set and a range are <code>TypeError</code>s with a message that tells you what to do instead (<code>list(my_set)</code>, or <code>Sample(r, length(r))</code>); anything else is a <code>TypeError</code> too.</li>
+<li><code>Sample</code> takes everything <code>RandChoice</code> takes. The result type follows the source: list for a list or a range, tuple for a tuple, string for a string, set for a set. <code>k</code> must be an <code>int</code>; <code>0</code> is fine and gives an empty container, a negative <code>k</code> or one larger than the container is a <code>ValueError</code>. <code>Sample(c, length(c))</code> is a shuffle that also works on sets and ranges.</li>
+<li>A missing argument is a <code>MissingArgumentError</code>, an extra one (<code>Random.RandFloat(1)</code>) is a <code>TooManyArgumentsError</code>, and a <code>count</code> that is not an integer is a <code>TypeError</code>.</li>
+</ul>
+<h3 id="1432-a-first-tour"><a class="header" href="#1432-a-first-tour">14.3.2 A first tour</a></h3>
+<pre><code class="language-ymm">import Random
+
+define function main(): {
+   let const f = Random.RandFloat()
+   println(f &gt;= 0.0 and f &lt; 1.0)
+   println(Random.RandChoice([7]), Random.RandChoice("z"), Random.RandChoice((5,)))
+   let l = [1, 2, 3, 4, 5]
+   let const s = Random.Shuffle(l)
+   println(l, length(s), sum(s))
+   println(typeof(Random.Shuffle((1, 2, 3))), typeof(Random.Shuffle("abc")))
+   let const p = Random.Sample([1, 2, 3, 4, 5], 3)
+   println(length(p), typeof(p))
+   println(typeof(Random.Sample("abcdef", 2)), length(Random.Sample("abcdef", 2)))
+   println(typeof(Random.Sample(1..20, 4)))
+   println(typeof(Random.Sample({1, 2, 3, 4}, 2)))
+}
+</code></pre>
+<pre><code class="language-text">true
+7 z 5
+[1, 2, 3, 4, 5] 5 15
+tuple string
+3 list
+string 2
+list
+set
+</code></pre>
+<p>Points to take from the output:</p>
+<ul>
+<li><code>Shuffle</code> does <strong>not</strong> change its argument. The original list printed <code>[1, 2, 3, 4, 5]</code> after the call, and the shuffled copy has the same length and the same sum. A shuffle is a permutation: no element is lost or duplicated.</li>
+<li><code>Shuffle</code> returns the type you gave it: a tuple stays a tuple, a string stays a string (its characters are shuffled).</li>
+<li><code>Sample</code> returns a list for a list or a range, a string for a string, a set for a set. It never repeats an element of the source.</li>
+<li>A one-element container always gives that element.</li>
+</ul>
+<h3 id="1433-ranges-and-the-end-point"><a class="header" href="#1433-ranges-and-the-end-point">14.3.3 Ranges and the end point</a></h3>
+<p><code>RandChoice</code> on a range respects the range’s exclusive end. <code>RandChoice(1..4)</code> can return 1, 2 or 3, never 4. A program can check this by collecting what it sees:</p>
+<pre><code class="language-ymm">import Random
+
+define function main(): {
+   let seen = set()
+   for i in 0..500 do: {
+      seen.add(Random.RandChoice(1..4))
+   }
+   println(sorted(list(seen)))
+   let const r = Random.RandChoice(0.0..1.0)
+   println(typeof(r))
+}
+</code></pre>
+<pre><code class="language-text">[1, 2, 3]
+float
+</code></pre>
+<p>After 500 draws, the set contains exactly 1, 2 and 3 (the program sorts it before printing, because a set has no order of its own). This is also why <code>RandChoice(1..6)</code> models a die with only five faces. For a six-sided die write <code>RandChoice(1..7)</code>. A range of floats works and gives floats.</p>
+<p>A fair-looking check that a die roll covers its faces:</p>
+<pre><code class="language-ymm">import Random
+
+define function main(): {
+   let counts = {}
+   for i in 0..2000 do: {
+      let const d = Random.RandChoice(1..7)
+      if d is in counts: counts[d] += 1
+      else: counts[d] = 1
+   }
+   let total = 0
+   for const k in counts.keys() do: total += counts[k]
+   println(total, length(counts))
+}
+</code></pre>
+<pre><code class="language-text">2000 6
+</code></pre>
+<p>Every one of the 2000 rolls is counted (<code>total</code> is 2000), and with overwhelming probability all six faces appear. The exact counts per face change on every run.</p>
+<p>The stepped range and the float range, with the errors of <code>RandChoice</code>. The loop checks 200 draws from a range and from a stepped range, and <code>ok</code> stays <code>true</code>. Choosing from an empty list, string or tuple is an <code>EmptyContainerError</code> (“Cannot choose from empty container”); an empty range has its own message:</p>
+<pre><code class="language-ymm">import Random
+
+define function main(): {
+   let const one = 1
+   println(Random.RandChoice({9}))
+   let ok = true
+   for i in 0..200 do: {
+      let const n = Random.RandChoice(10..13)
+      let const x = Random.RandChoice(1..10..3)
+      if n &lt; 10 or n &gt; 12: ok = false
+      if x is not in [1, 4, 7]: ok = false
+   }
+   println(ok)
+   println(Random.RandChoice(0.0..1.0), typeof(Random.RandChoice(0.0..5.0)))
+   try: { Random.RandChoice([]) } catch EmptyContainerError as e do: { println(e.message) }
+   try: { Random.RandChoice(one..one) } catch EmptyContainerError as e do: { println(e.message) }
+   try: { Random.RandChoice({"a": 1}) } catch TypeError as e do: { println(e.message) }
+   try: { Random.RandChoice(5) } catch TypeError as e do: { println(e.message) }
+}
+</code></pre>
+<pre><code class="language-text">9
+true
+0.0 float
+Cannot choose from empty container
+Cannot choose from empty range
+RandChoice requires a container (list, set, tuple, string, range)
+RandChoice requires a container (list, set, tuple, string, range)
+</code></pre>
+<h3 id="1434-a-shuffled-deck"><a class="header" href="#1434-a-shuffled-deck">14.3.4 A shuffled deck</a></h3>
+<p>This program shuffles a list of cards, deals two, and checks the deal:</p>
+<pre><code class="language-ymm">import Random
+
+define function same_items(a, b): {
+   let x = list(a)
+   let y = list(b)
+   x.sort()
+   y.sort()
+   return x === y
+}
+
+define function main(): {
+   let deck = ["A", "K", "Q", "J"]
+   let shuffled = Random.Shuffle(deck)
+   println(deck)
+   println(length(shuffled), same_items(deck, shuffled))
+   let const hand = Random.Sample(deck, 2)
+   println(length(hand), hand[0] !== hand[1])
+}
+</code></pre>
+<pre><code class="language-text">["A", "K", "Q", "J"]
+4 true
+2 true
+</code></pre>
+<p>The deal compares the two cards with <code>!==</code>, strict inequality. This matters here. The loose <code>!=</code> of Chapter 3 compares truthiness, not content: <code>"A" != "K"</code> is <code>false</code> because both strings are non-empty and so both are true. Use <code>===</code> and <code>!==</code> whenever you compare text or numbers for their value.</p>
+<h3 id="1435-shuffle-sample-and-errors"><a class="header" href="#1435-shuffle-sample-and-errors">14.3.5 Shuffle, Sample and errors</a></h3>
+<p>An empty container, a sample larger than its source, and the wrong type each have their own error. Sets cannot be shuffled because they have no order; the error message tells you to convert to a list first. A range cannot be shuffled either (its result would not be a range); <code>Sample(r, length(r))</code> returns all its elements in random order.</p>
+<pre><code class="language-ymm">import Random
+
+define function main(): {
+   let const deck = [1, 2, 3, 4, 5, 6]
+   println(Random.Shuffle([]), Random.Shuffle("") === "")
+   println(typeof(Random.Sample((1, 2, 3), 2)), typeof(Random.Sample(1..10..2, 3)))
+   let const picked = Random.Sample(deck, 6)
+   let sorted_pick = list(picked)
+   sorted_pick.sort()
+   println(sorted_pick === deck, Random.Sample(deck, 0))
+   try: { Random.Sample(deck, 7) } catch ValueError as e do: { println(e.message) }
+   try: { Random.Sample(deck, -1) } catch ValueError as e do: { println(e.message) }
+   try: { Random.Sample(deck, 1.5) } catch TypeError as e do: { println(e.message) }
+   try: { Random.Sample(5, 1) } catch TypeError as e do: { println(e.message) }
+   try: { Random.Shuffle(1..5) } catch TypeError as e do: { println(e.message) }
+   try: { Random.Shuffle({1, 2}) } catch TypeError as e do: { println(e.message) }
+   try: { Random.Shuffle(5) } catch TypeError as e do: { println(e.message) }
+   try: { Random.RandFloat(1) } catch ArgumentError as e do: { println(e.__class_name__, e.message) }
+}
+</code></pre>
+<pre><code class="language-text">[] true
+tuple list
+true []
+Sample larger than population
+Sample count cannot be negative
+Random.Sample() needs an integer for 'count', got float()
+Sample requires a container
+Cannot shuffle a Range (result would not be a range). Use Sample(range, len) to get a shuffled list.
+Sets are unordered collections and cannot be shuffled. Cast to a list first using list(my_set).
+Shuffle requires a mutable sequence or string
+TooManyArgumentsError Random.RandFloat() takes no arguments, got 1
+</code></pre>
+<p>The sample of all six elements, sorted, equals the deck: a sample never repeats an element.</p>
+<h3 id="1436-strict-mode-and-native-code"><a class="header" href="#1436-strict-mode-and-native-code">14.3.6 Strict mode and native code</a></h3>
+<p><code>Random</code> has rows for all four functions, so strict code gets typed results (<code>let pick: int = Random.RandChoice([4, 5, 6])</code>). The checker refuses what the module would raise a <code>TypeError</code> for when it can see the type: a set to <code>Shuffle</code> has no matching signature.</p>
+<pre><code class="language-ymm">#mode=strict
+import Random
+
+define function main() -&gt; None: {
+   let const pick: int = Random.RandChoice([4, 5, 6])
+   let const word: str = Random.RandChoice(["a", "b"])
+   let const some: list[int] = Random.Sample([1, 2, 3, 4], 2)
+   let const text: str = Random.Shuffle("abc")
+   let const f: float = Random.RandFloat()
+   println(pick &gt;= 4, length(word), length(some), length(text), f &lt; 1.0)
+}
+</code></pre>
+<pre><code class="language-text">true 1 2 3 true
+</code></pre>
+<pre><code class="language-ymm">#mode=strict
+import Random
+
+define function main() -&gt; None: {
+   let const a: str = Random.RandChoice([1, 2])
+   let const b = Random.Shuffle({1, 2})
+   println(a, b)
+}
+</code></pre>
+<pre><code class="language-text">error[S0017 type-mismatch]: cannot initialise 'a': found int, expected str
+ --&gt; random_strict_bad.ymm:5:29
+  |
+5 |    let const a: str = Random.RandChoice([1, 2])
+  |                             ^ int
+  = help: the only implicit conversion is int to float (and int to bigint)
+
+error[S0001 untyped-declaration]: variable 'b' has no type
+ --&gt; random_strict_bad.ymm:6:14
+  |
+6 |    let const b = Random.Shuffle({1, 2})
+  |              ^ no type
+  = help: a strict file fixes the type of every variable: write `let b := value` (the type of the value) or `let b: T = value`
+  = suggestion: fix the type from the value: `let b := ...`
+6 ~    let const b := Random.Shuffle({1, 2})
+
+error[S0028 overload-resolution]: no signature of Random.Shuffle takes (set[int])
+ --&gt; random_strict_bad.ymm:6:24
+  |
+6 |    let const b = Random.Shuffle({1, 2})
+  |                        ^
+  = help: the signatures are:
+  @Random.Shuffle(list[T]) -&gt; list[T]
+  @Random.Shuffle(str) -&gt; str
+  @Random.Shuffle(tuple[T, ...]) -&gt; tuple[T, ...]
+
+error: could not compile random_strict_bad.ymm (3 errors)
+</code></pre>
+<p>Native code uses the same generator code as the VM, so the numbers differ from run to run there too.</p>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
-<p>Exercise 14-13. Write a function that sums a list of one million numbers. Time it with the list passed plain and as <code>@const</code>. Is the difference larger or smaller than for <code>touch_copy</code>? Why?</p>
-<p>Exercise 14-14. Add a second <code>cached</code> function to <code>perf2.ymm</code> that takes two arguments (binomial coefficients, as in the final project) and measure it against the uncached version with <code>choose(26, 13)</code>.</p>
-<p>Exercise 14-15. Write the same counter three ways: a global, a local, and a field of an instance updated by a method. Time one million increments of each and rank them.</p>
-<p>Exercise 14-16. Change <code>perf5.ymm</code> so that the cyclic pairs have a <code>__destruct__</code> that does nothing. How much slower does the loop get, and why?</p>
+<p>Exercise 14-6. Write a function <code>roll(n)</code> that returns a list of <code>n</code> rolls of a six-sided die. Check with <code>sum</code> and <code>length</code> that the rolls are in range.</p>
+<p>Exercise 14-7. Write a program that picks three different names from a list of five names, using <code>Sample</code>, and prints how many it picked.</p>
+<p>Exercise 14-8. Use <code>RandFloat</code> to estimate the probability that two random floats add up to more than 1.5. Run it three times and compare.</p>
 
                     </main>
 

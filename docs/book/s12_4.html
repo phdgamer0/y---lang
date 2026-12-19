@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
+            window.path_to_searchindex_js = "searchindex-36efa68e.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-04f2e6ff.js"></script>
+        <script src="toc-a46c433f.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -3413,7 +3413,7 @@ bob
 <p>The names the lint leaves alone are: names that start with an underscore, a <code>let</code> without a value, <code>@</code> and <code>$</code> parameters, variadic parameters, and variables that are never read (that is <code>unused-variable</code>). The lint counts a variable as changed when the program assigns it, assigns to an element or a field of it, increments it, takes <code>@x</code> of it, passes it to a function or method of your own (which could change it), stores it in another variable, a list or a field, or returns it. A method that is not known to leave its receiver alone counts as a change too: the string methods <code>upper</code>, <code>lower</code>, <code>strip</code> and <code>replace</code>, for example, change their receiver in y–, so a string that you call them on is not reported.</p>
 <p>The check works without types, so it can be wrong. To stay on the safe side, calling a variable (<code>c()</code>) counts as a change whenever a class in the file defines <code>__call__</code>, because the call may change the object; the counter of Section 8.12.4 is not reported for that reason. When a warning is a false alarm, leave the declaration as it is; the warning is only advice. A name that starts with <code>_</code> is never reported, but use that only for names that are meant to be unused. Many programs in this book declare their variables <code>let const</code> for this reason.</p>
 <p>Exercise 12-47. Take a program of Chapter 7 that has no <code>const</code> in it and run it. Apply <code>ymm fix --dry-run</code> and read what it would change. Then find a variable that the lint reports and that you do not want to make const, and explain why.</p>
-<p><strong>removed-file-name.</strong> <em>What it checks.</em> A call of a PascalCase name that <code>FileStream</code> and its file handles used to have: <code>FileStream.Open</code>, <code>FileStream.SafeOpen</code>, and <code>IsOpen</code>, <code>Write</code>, <code>Clear</code>, <code>Read</code>, <code>ReadLines</code> or <code>Close</code> on a value whose type is <code>file</code>. The lint works out that type from the code, the way the strict checker does (also for files that are not strict): a handle from <code>FileStream.open(...)</code>, from a function that returns one, from a list of handles, a loop variable over such a list, or a field that holds one. <em>Why.</em> The library names are snake_case now (Chapter 13, section 13.10) and the old names were removed, so the program stops with an <code>AttributeError</code>. The lint names the new name and carries a suggestion that <code>ymm fix</code> applies.</p>
+<p><strong>removed-file-name.</strong> <em>What it checks.</em> A call of a PascalCase name that <code>FileStream</code> and its file handles used to have: <code>FileStream.Open</code>, <code>FileStream.SafeOpen</code>, and <code>IsOpen</code>, <code>Write</code>, <code>Clear</code>, <code>Read</code>, <code>ReadLines</code> or <code>Close</code> on a value whose type is <code>file</code>. The lint works out that type from the code, the way the strict checker does (also for files that are not strict): a handle from <code>FileStream.open(...)</code>, from a function that returns one, from a list of handles, a loop variable over such a list, or a field that holds one. <em>Why.</em> The library names are snake_case now (Chapter 14, section 14.9) and the old names were removed, so the program stops with an <code>AttributeError</code>. The lint names the new name and carries a suggestion that <code>ymm fix</code> applies.</p>
 <pre><code class="language-ymm">import FileStream
 
 define function main(): {

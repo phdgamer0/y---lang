@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
+            window.path_to_searchindex_js = "searchindex-36efa68e.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-04f2e6ff.js"></script>
+        <script src="toc-a46c433f.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -487,7 +487,7 @@ define function main(): {
 </code></pre>
 <pre><code class="language-text">12
 </code></pre>
-<p>The old patterns of this section (a parameter, a dict or list that is passed with <code>@</code>, an object with <code>__call__</code>) all still work. A capture list is the shorter way when the function is made on the spot, and a class is still the better one when state and behaviour belong together or when the function has to be used in other files. Native builds (Chapter 14) run capture lists as well, in strict-mode files and in plain ones: <code>x</code>, <code>$x</code>, <code>@x</code>, <code>@const x</code>, <code>*</code>, <code>@*</code> and <code>$*</code>, a call on the spot, and nested functions with a list. A <code>@</code> capture of a closure that is returned or handed on lives in a heap cell that the closure holds, as in the VM, so the closure may outlive the function. What a native build cannot do it refuses with the reason, and the VM runs it: Chapter 14 lists the cases.</p>
+<p>The old patterns of this section (a parameter, a dict or list that is passed with <code>@</code>, an object with <code>__call__</code>) all still work. A capture list is the shorter way when the function is made on the spot, and a class is still the better one when state and behaviour belong together or when the function has to be used in other files. Native builds (Chapter 15) run capture lists as well, in strict-mode files and in plain ones: <code>x</code>, <code>$x</code>, <code>@x</code>, <code>@const x</code>, <code>*</code>, <code>@*</code> and <code>$*</code>, a call on the spot, and nested functions with a list. A <code>@</code> capture of a closure that is returned or handed on lives in a heap cell that the closure holds, as in the VM, so the closure may outlive the function. What a native build cannot do it refuses with the reason, and the VM runs it: Chapter 15 lists the cases.</p>
 <h3 id="8128-read-only-references-const"><a class="header" href="#8128-read-only-references-const">8.12.8 Read-only references: <code>@const</code></a></h3>
 <p>A closure often only looks at a variable that the code around it keeps changing. <code>@const x</code> takes a reference like <code>@x</code> (the closure sees every later change of the outer variable) but forbids writing it inside the closure:</p>
 <pre><code class="language-ymm">define function main(): {

@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
+            window.path_to_searchindex_js = "searchindex-36efa68e.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-04f2e6ff.js"></script>
+        <script src="toc-a46c433f.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -262,13 +262,13 @@ rejected
 <tr><td><code>set()</code></td><td>any set</td></tr>
 <tr><td><code>dict()</code> (also <code>dictionary()</code>)</td><td>any dictionary</td></tr>
 <tr><td><code>range()</code></td><td>a range such as <code>1...5</code></td></tr>
-<tr><td><code>bytes()</code></td><td>a packed array of bytes (Chapter 13, section 13.10.5)</td></tr>
-<tr><td><code>vector()</code></td><td>a vector (needs the Vector module, Chapter 13)</td></tr>
+<tr><td><code>bytes()</code></td><td>a packed array of bytes (Chapter 14, section 14.9.8)</td></tr>
+<tr><td><code>vector()</code></td><td>a vector (needs the Vector module, Chapter 14)</td></tr>
 <tr><td><code>function()</code> (also <code>lambda()</code>)</td><td>a function or lambda</td></tr>
 <tr><td><code>object()</code></td><td>an instance of any class</td></tr>
 <tr><td><code>None</code></td><td>only <code>None</code></td></tr>
 <tr><td><code>NoType()</code></td><td>any value</td></tr>
-<tr><td><code>file()</code></td><td>a file object (Chapter 13)</td></tr>
+<tr><td><code>file()</code></td><td>a file object (Chapter 14)</td></tr>
 </tbody>
 </table>
 </div>
@@ -928,7 +928,7 @@ error[S0017 type-mismatch]: cannot initialise 'label': found int, expected str
 
 error: could not compile strict_bad.ymm (3 errors)
 </code></pre>
-<p>The first error is a parameter without a type. The second is a <code>let</code> without a type, and the report shows the fix, <code>let t := ...</code>. The third is a type mismatch: <code>add</code> returns an <code>int</code> and <code>label</code> was declared <code>str</code>. The program does not start, as for any compile error. <code>ymm explain S0017</code> and the other <code>S</code> codes list the checks. A strict file is also what <code>ymm -t</code> can turn into fast native code; Chapter 14, Tools, Internals and a Final Project, describes the transpiler.</p>
+<p>The first error is a parameter without a type. The second is a <code>let</code> without a type, and the report shows the fix, <code>let t := ...</code>. The third is a type mismatch: <code>add</code> returns an <code>int</code> and <code>label</code> was declared <code>str</code>. The program does not start, as for any compile error. <code>ymm explain S0017</code> and the other <code>S</code> codes list the checks. A strict file is also what <code>ymm -t</code> can turn into fast native code; Chapter 15, Tools, Internals and a Final Project, describes the transpiler.</p>
 <p><strong>Exercise 4-24.</strong> Put <code>#mode=strict</code> on the first line of a program from Chapter 1. Read the errors, fix them one at a time, and note how many of them are missing types and how many are real mistakes.</p>
 <h3 id="common-mistakes"><a class="header" href="#common-mistakes">Common mistakes</a></h3>
 <p><strong>Using a bare <code>int</code> for numbers that may be large.</strong> <code>int</code> rejects a BigInt with a <code>TypeError</code>. Use <code>bigint</code>, or <code>int | bigint</code>, when the value may not fit in 64 bits (4.5.2).</p>
@@ -1310,7 +1310,7 @@ define function main() -&gt; None: {
 
 error: could not compile json_bad_index.ymm (1 error)
 </code></pre>
-<p>Libraries that read JSON (the <code>json</code> library of section 13.14.4) declare their results as <code>json</code>, so you narrow what they return instead of casting. The native backend (<code>ymm -t</code>) holds a json value as the VM’s own value: it can pass, print, narrow and read it, but it does not change a json container in place (<code>l.append(x)</code>), keep one in a class field or capture one in a closure. Such a program still runs in the VM.</p>
+<p>Libraries that read JSON (the <code>json</code> library of section 13.5) declare their results as <code>json</code>, so you narrow what they return instead of casting. The native backend (<code>ymm -t</code>) holds a json value as the VM’s own value: it can pass, print, narrow and read it, but it does not change a json container in place (<code>l.append(x)</code>), keep one in a class field or capture one in a closure. Such a program still runs in the VM.</p>
 
                     </main>
 

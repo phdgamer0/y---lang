@@ -3254,7 +3254,6 @@ book/ch13/changepi.ymm	dynamic-by-purpose	no	the program writes a const: cannot 
 book/ch13/circular.ymm	strict	yes	
 book/ch13/collection_builders.ymm	failed	no	checker: error[S0023 cannot-infer-type]: list() creates an empty list whose element type cannot be inferred
 book/ch13/constfn.ymm	failed	no	checker: error[S0031 unsupported-in-strict]: the library function 'Sqrt' cannot be used as a value: call it
-book/ch13/convert_big.ymm	strict	yes	
 book/ch13/counter.ymm	strict	yes	
 book/ch13/cwd_dependent.ymm	strict	yes	
 book/ch13/cycle_main.ymm	strict	no	import of even.ymm (module not available or named two files) at 2:1
@@ -3267,24 +3266,12 @@ book/ch13/e1.ymm	strict	yes
 book/ch13/e2.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: wrong number of arguments for Regex.match: got 1 (the original catches an error and prints it)
 book/ch13/e3.ymm	strict	yes	
 book/ch13/even.ymm	dynamic-by-purpose	no	deliberate circular import: the original ends with CircularImportError (even.ymm and odd.ymm import each other)
-book/ch13/events_args.ymm	dynamic-by-purpose	no	deliberate TypeError / ArgumentError tests of Events.key_press("a") and Events.mouse_move(1) that the checker refuses
-book/ch13/events_import.ymm	strict	yes	
 book/ch13/exit_demo.ymm	strict	yes	
 book/ch13/f1.ymm	strict	yes	
 book/ch13/f2.ymm	failed	no	checker: error[S0023 cannot-infer-type]: the type of 'f' cannot be inferred: the value is file | None
 book/ch13/f3.ymm	strict	yes	
-book/ch13/ffi_errors.ymm	dynamic-by-purpose	no	the program has a C++ compile error: 'cppCompile' is not available in strict files (the original catches an error and prints it)
-book/ch13/ffi_lists.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred [after a missing annotation the checker also reports it]
-book/ch13/ffi_sum.ymm	skip	no	C++ FFI: cppCompile needs a C++ compiler at run time, nothing for the checker to type
 book/ch13/flags.ymm	strict	yes	
 book/ch13/float_error.ymm	strict	yes	
-book/ch13/fs1.ymm	strict	yes	
-book/ch13/fs2.ymm	strict	yes	
-book/ch13/fs_append.ymm	strict	yes	
-book/ch13/fs_closed.ymm	strict	yes	
-book/ch13/fs_methods.ymm	strict	yes	
-book/ch13/fs_safeopen.ymm	failed	no	checker: error[S0023 cannot-infer-type]: the type of 'f' cannot be inferred: the value is file | None
-book/ch13/fs_truncate.ymm	strict	yes	
 book/ch13/g1.ymm	strict	yes	
 book/ch13/g2.ymm	strict	yes	
 book/ch13/g3.ymm	strict	yes	
@@ -3345,30 +3332,10 @@ book/ch13/length_error.ymm	dynamic-by-purpose	no	the program calls with argument
 book/ch13/lib/bank.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot return from 'helper': found float, expected int
 book/ch13/localimport.ymm	strict	yes	
 book/ch13/lockedname.ymm	strict	yes	
-book/ch13/logbook.ymm	strict	no	import of logtools.ymm (module not available or named two files) at 5:1
 book/ch13/logbook_named.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0013 NameError too (Undefined variable 'Regex')
-book/ch13/logtools.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot use this key on a dict[int, int]: found str, expected int
 book/ch13/m1.ymm	strict	yes	
 book/ch13/m2.ymm	strict	yes	
-book/ch13/math_argcount.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: wrong number of arguments for Math.Sqrt: got 0 (the original ends with E0020 MissingArgumentError)
-book/ch13/math_base.ymm	strict	yes	
-book/ch13/math_base_errors.ymm	strict	yes	
-book/ch13/math_basic.ymm	strict	yes	
-book/ch13/math_big.ymm	strict	yes	
-book/ch13/math_constants.ymm	strict	yes	
-book/ch13/math_domain.ymm	strict	yes	
-book/ch13/math_maprange.ymm	strict	yes	
 book/ch13/math_no_member.ymm	library	no	'Math.Nope' has no strict signature yet
-book/ch13/math_number_errors.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
-book/ch13/math_numbers.ymm	strict	yes	
-book/ch13/math_pi_full.ymm	strict	yes	
-book/ch13/math_radians.ymm	strict	yes	
-book/ch13/math_round.ymm	strict	yes	
-book/ch13/math_sqrt_neg.ymm	strict	yes	
-book/ch13/math_stats.ymm	strict	yes	
-book/ch13/math_string.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of Math.Sqrt takes (str) (the original ends with E0017 TypeError)
-book/ch13/math_triangle.ymm	strict	yes	
-book/ch13/math_trig.ymm	strict	yes	
 book/ch13/max_list.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
 book/ch13/memberasvalue.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'f' of 'apply_all' has no type [the traced run saw: native function]
 book/ch13/module_catch.ymm	strict	no	import of lib/bank.ymm (module not available or named two files) at 2:1
@@ -3388,18 +3355,9 @@ book/ch13/nomodule.ymm	dynamic-by-purpose	no	the program uses a name that is not
 book/ch13/noprefix.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'Sqrt' is not defined (the original ends with E0013 NameError)
 book/ch13/notebook.ymm	strict	yes	
 book/ch13/notebook_const.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'notebook' is not defined (the original catches an error and prints it)
-book/ch13/o_Events.ymm	strict	yes	
-book/ch13/o_FFI.ymm	library	no	the library 'FFI' has no strict signatures yet
 book/ch13/o_OpenNN.ymm	library	no	the library 'OpenNN' has no strict signatures yet
 book/ch13/o_Raylib.ymm	library	no	the library 'Raylib' has no strict signatures yet
-book/ch13/o_Serial.ymm	strict	yes	
-book/ch13/o_Socket.ymm	library	no	the library 'Socket' has no strict signatures yet
 book/ch13/odd.ymm	strict	no	import of even.ymm (module not available or named two files) at 1:14
-book/ch13/os_env.ymm	strict	yes	
-book/ch13/os_errors.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: wrong number of arguments for Os.Exists: got 1 (the original catches an error and prints it)
-book/ch13/os_files.ymm	strict	yes	
-book/ch13/os_filesize_missing.ymm	strict	yes	
-book/ch13/os_shell.ymm	strict	yes	
 book/ch13/p1.ymm	strict	yes	
 book/ch13/p2.ymm	strict	yes	
 book/ch13/p3.ymm	strict	yes	
@@ -3424,21 +3382,10 @@ book/ch13/r2.ymm	library	no	the library 'Nope' has no strict signatures yet
 book/ch13/r3.ymm	library	no	'Nada' of the library 'Math' has no strict signature yet
 book/ch13/r4.ymm	strict	yes	
 book/ch13/r5.ymm	strict	yes	
-book/ch13/random_deck.ymm	strict	yes	
-book/ch13/random_dice.ymm	strict	yes	
-book/ch13/random_errors.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
-book/ch13/random_range.ymm	skip	no	output is random (the original differs between runs; it passed one comparison by chance)
-book/ch13/random_tour.ymm	strict	yes	
 book/ch13/range_builder.ymm	strict	yes	
 book/ch13/range_limits.ymm	failed	no	checker: error[S0019 bad-call]: wrong number of arguments for 'range': got 0
 book/ch13/raylib_missing.ymm	library	no	the library 'Raylib' has no strict signatures yet
 book/ch13/rc.ymm	dynamic-by-purpose	no	the program writes a const: cannot assign to 'Random': it is const (ConstError at run time) (the original ends with E0027 ConstError)
-book/ch13/regex_clean.ymm	strict	yes	
-book/ch13/regex_contacts.ymm	strict	yes	
-book/ch13/regex_errors.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: wrong number of arguments for Regex.match: got 1 (the original catches an error and prints it)
-book/ch13/regex_file.ymm	strict	yes	
-book/ch13/regex_tour.ymm	strict	yes	
-book/ch13/regex_validate.ymm	strict	yes	
 book/ch13/s1.ymm	strict	yes	
 book/ch13/s2.ymm	dynamic-by-purpose	no	the program writes a const: cannot assign to 'Math': it is const (ConstError at run time) (the original ends with E0027 ConstError)
 book/ch13/s3.ymm	dynamic-by-purpose	no	the program writes a const: cannot assign to 'Math': it is const (ConstError at run time) (the original ends with E0027 ConstError)
@@ -3461,9 +3408,7 @@ book/ch13/scope_snapshot.ymm	strict	yes
 book/ch13/scope_starcopy.ymm	failed	no	checker: error[S0026 const-write]: cannot assign to 'count': it is const (ConstError at run time)
 book/ch13/scope_state.ymm	strict	yes	
 book/ch13/scope_two.ymm	strict	yes	
-book/ch13/serial_fail.ymm	dynamic-by-purpose	no	deliberate TypeError / ArgumentError tests of Serial.open(5, 9600) and Serial.open(port) that the checker refuses
 book/ch13/shape.ymm	strict	yes	
-book/ch13/socket_missing.ymm	library	no	the library 'Socket' has no strict signatures yet
 book/ch13/sr.ymm	strict	yes	
 book/ch13/star.ymm	strict	yes	
 book/ch13/star_collision.ymm	strict	yes	
@@ -3474,18 +3419,6 @@ book/ch13/sum_max_min.ymm	dynamic-by-purpose	no	an empty collection literal with
 book/ch13/sum_strings.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of 'sum' takes (list[str]) (the original ends with E0017 TypeError)
 book/ch13/swap_noref.ymm	strict	yes	
 book/ch13/swap_refs.ymm	strict	yes	
-book/ch13/system_args.ymm	strict	yes	
-book/ch13/system_args_star.ymm	strict	yes	
-book/ch13/system_basics.ymm	strict	yes	
-book/ch13/system_beep.ymm	strict	yes	
-book/ch13/system_color.ymm	strict	yes	
-book/ch13/system_exit.ymm	strict	yes	
-book/ch13/time_clock.ymm	strict	yes	
-book/ch13/time_format.ymm	strict	yes	
-book/ch13/time_fraction.ymm	strict	yes	
-book/ch13/time_lenient.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of Time.Sleep takes (str) (the original catches an error and prints it)
-book/ch13/time_local.ymm	strict	yes	
-book/ch13/time_now_length.ymm	strict	yes	
 book/ch13/twice.ymm	strict	yes	
 book/ch13/typeof_names.ymm	strict	yes	
 book/ch13/u1.ymm	skip	no	output of the original differs between two runs (time, random or a timing line)
@@ -3493,11 +3426,6 @@ book/ch13/v1.ymm	strict	yes
 book/ch13/v2.ymm	strict	yes	
 book/ch13/vc.ymm	strict	yes	
 book/ch13/vd.ymm	strict	yes	
-book/ch13/vector_build.ymm	strict	yes	
-book/ch13/vector_error.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'vector' is not defined (the original ends with E0017 TypeError)
-book/ch13/vector_literal.ymm	strict	yes	
-book/ch13/vector_more.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'vector' is not defined (the original ends with E0023 ValueError)
-book/ch13/vector_whole.ymm	strict	yes	
 book/ch13/whole.ymm	strict	yes	
 book/ch13/withmodule.ymm	strict	yes	
 book/ch13/x1.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
@@ -3505,303 +3433,371 @@ book/ch13/y1.ymm	strict	yes
 book/ch13/y2.ymm	strict	yes	
 book/ch13/z1.ymm	strict	yes	
 book/ch13/z2.ymm	strict	yes	
-book/ch14/b/a.ymm	strict	yes	
-book/ch14/b/a2.ymm	strict	yes	
-book/ch14/b/bit.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected ')' to close the call)
-book/ch14/b/f.ymm	strict	yes	
-book/ch14/b/fin.ymm	strict	yes	
-book/ch14/b/g.ymm	strict	yes	
-book/ch14/b/gc1.ymm	strict	yes	
-book/ch14/b/gc2.ymm	strict	yes	
-book/ch14/b/gc3.ymm	strict	yes	
-book/ch14/b/h.ymm	strict	yes	
-book/ch14/b/i.ymm	strict	yes	
-book/ch14/b/j.ymm	strict	yes	
-book/ch14/b/k.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'Fraction' is not defined (the original ends with E0013 NameError)
-book/ch14/b/k2.ymm	strict	yes	
-book/ch14/b/r.ymm	strict	yes	
-book/ch14/b/r2.ymm	strict	yes	
-book/ch14/b/r3.ymm	strict	yes	
-book/ch14/b/t.ymm	strict	yes	
-book/ch14/b2/comp.ymm	strict	yes	
-book/ch14/b2/fin.ymm	strict	yes	
-book/ch14/b2/spread.ymm	failed	no	checker: error[S0019 bad-call]: cannot call 'add3': 'add3' takes 3 arguments, got more
-book/ch14/big.ymm	strict	yes	
-book/ch14/big2.ymm	strict	yes	
-book/ch14/biglock.ymm	strict	yes	
-book/ch14/boom.ymm	strict	yes	
-book/ch14/boom2.ymm	strict	yes	
-book/ch14/cli/args.ymm	strict	yes	
-book/ch14/cli/crash.ymm	strict	yes	
-book/ch14/cli/et.ymm	strict	yes	
-book/ch14/cli/nomain.ymm	strict	yes	
-book/ch14/cli/two.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with duplicate-definition too ('main' is defined twice)
-book/ch14/cli/va.ymm	strict	yes	
-book/ch14/codes.ymm	strict	yes	
-book/ch14/cyc.ymm	strict	yes	
-book/ch14/cyc_n.ymm	strict	yes	
-book/ch14/depth.ymm	strict	yes	
-book/ch14/depth2.ymm	strict	yes	
-book/ch14/depth3.ymm	strict	yes	
-book/ch14/depth4.ymm	strict	yes	
-book/ch14/fx/fixme.ymm	strict	yes	
-book/ch14/fx/orig.ymm	strict	yes	
-book/ch14/gc/cycle1.ymm	strict	yes	
-book/ch14/gc/cycle2.ymm	strict	yes	
-book/ch14/gc/dtor_catch.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete f' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
-book/ch14/gc/dtor_err.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete f' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
-book/ch14/gc/life.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete a' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
-book/ch14/kw.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected variable name)
-book/ch14/life.ymm	strict	yes	
-book/ch14/life2.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete r' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
-book/ch14/lints.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'missing' is not defined (the original ends with E0013 NameError) [after a missing annotation the checker also reports it]
-book/ch14/lints2.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'later' is used before its definition (the original ends with E0013 NameError)
-book/ch14/lints3.ymm	dynamic-by-purpose	no	the program reaches the end of a typed function: 'pick' must return a int here (the original ends with E0050 DivisionByZeroError) [after a missing annotation the checker also reports it]
-book/ch14/lints4.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with nested-function-clash too (nested function 'size' has the same name as a global function)
-book/ch14/loops.ymm	strict	yes	
-book/ch14/nest/nest.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
-book/ch14/perf1.ymm	skip	no	output of the original differs between two runs (time, random or a timing line)
-book/ch14/perf2.ymm	skip	no	output of the original differs between two runs (time, random or a timing line)
-book/ch14/perf3.ymm	skip	no	output of the original differs between two runs (time, random or a timing line)
-book/ch14/perf4.ymm	skip	no	output of the original differs between two runs (time, random or a timing line)
-book/ch14/perf5.ymm	skip	no	output of the original differs between two runs (time, random or a timing line)
-book/ch14/prec.ymm	strict	yes	
-book/ch14/prec2.ymm	strict	yes	
-book/ch14/prec3.ymm	strict	yes	
-book/ch14/prec4.ymm	strict	yes	
-book/ch14/prec5.ymm	strict	yes	
-book/ch14/prec6.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (A range after 'is in' needs parentheses: write 'x is in (a..b)', since '..' bind)
-book/ch14/proj/m1.ymm	strict	yes	
-book/ch14/proj/m2.ymm	strict	yes	
-book/ch14/proj/m3.ymm	strict	yes	
-book/ch14/proj/m4.ymm	strict	yes	
-book/ch14/proj/m5.ymm	dynamic-by-purpose	no	the program touches a private member: 'count' is private in class 'Counter' (the original ends with E0016 AccessError)
-book/ch14/proj/main1.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'Fraction' is not defined (the original ends with E0013 NameError)
-book/ch14/proj/main2.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'tokenize' is not defined (the original ends with E0013 NameError)
-book/ch14/proj/main3.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'evaluate' is not defined (the original ends with E0013 NameError)
-book/ch14/proj/main4.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'Session' is not defined (the original ends with E0013 NameError)
-book/ch14/proj/main6.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'Session' is not defined (the original ends with E0013 NameError)
-book/ch14/proj/main7.ymm	dynamic-by-purpose	no	the original ends with NameError (`Time` is used without `import Time`, `tokenize` / `evaluate` are not imported): a deliberate missing-import demo
-book/ch14/proj/p0.ymm	strict	yes	
-book/ch14/proj/p1.ymm	strict	yes	
-book/ch14/proj/p2.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred [after a missing annotation the checker also reports it]
-book/ch14/proj/p3.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred [after a missing annotation the checker also reports it]
-book/ch14/proj/p4.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
-book/ch14/proj/p5.ymm	failed	no	checker: error[S0018 unknown-name]: 'evaluate' is not defined
-book/ch14/proj/stage1.ymm	strict	yes	
-book/ch14/proj/stage2.ymm	strict	yes	
-book/ch14/proj/stage3.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot initialise field 'vars': found dict[str, int], expected dict[int, int]
-book/ch14/proj/stage4.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred [after a missing annotation the checker also reports it]
-book/ch14/proj/stage6.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred [after a missing annotation the checker also reports it]
-book/ch14/proj/stage7.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred [after a missing annotation the checker also reports it]
-book/ch14/proj/tally.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred [after a missing annotation the checker also reports it]
-book/ch14/proj_old/m1.ymm	strict	yes	
-book/ch14/proj_old/m2.ymm	strict	yes	
-book/ch14/proj_old/m3.ymm	strict	yes	
-book/ch14/proj_old/main1.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'Fraction' is not defined (the original ends with E0013 NameError)
-book/ch14/proj_old/main2.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'tokenize' is not defined (the original ends with E0013 NameError)
-book/ch14/proj_old/main3.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'evaluate' is not defined (the original ends with E0013 NameError)
-book/ch14/proj_old/main4.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'Session' is not defined (the original ends with E0013 NameError)
-book/ch14/proj_old/main6.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'Session' is not defined (the original ends with E0013 NameError)
-book/ch14/proj_old/main7.ymm	dynamic-by-purpose	no	the original ends with NameError (`Time` is used without `import Time`, `tokenize` / `evaluate` are not imported): a deliberate missing-import demo
-book/ch14/proj_old/p0.ymm	strict	yes	
-book/ch14/proj_old/p1.ymm	strict	yes	
-book/ch14/proj_old/p2.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred [after a missing annotation the checker also reports it]
-book/ch14/proj_old/p3.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred [after a missing annotation the checker also reports it]
-book/ch14/proj_old/p4.ymm	failed	no	checker: error[S0023 cannot-infer-type]: the key and value types of `{}` cannot be inferred
-book/ch14/proj_old/p5.ymm	failed	no	checker: error[S0018 unknown-name]: 'evaluate' is not defined
-book/ch14/proj_old/stage1.ymm	strict	yes	
-book/ch14/proj_old/stage2.ymm	strict	yes	
-book/ch14/proj_old/stage3.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot initialise field 'vars': found dict[str, int], expected dict[int, int]
-book/ch14/proj_old/stage4.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot put this in a list[Fraction | str]: found None, expected Fraction | str
-book/ch14/proj_old/stage6.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred [after a missing annotation the checker also reports it]
-book/ch14/proj_old/stage7.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred [after a missing annotation the checker also reports it]
-book/ch14/proj_old/tally.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred [after a missing annotation the checker also reports it]
-book/ch14/safe.ymm	strict	yes	
-book/ch14/sq.ymm	strict	yes	
-book/ch14/t1.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'type' is not defined (the original ends with E0013 NameError)
-book/ch14/tp/ce.ymm	dynamic-by-purpose	no	the program uses a member that does not exist: class 'IOError' has no field 'status' (the original catches an error and prints it)
-book/ch14/tp/cls.ymm	strict	yes	
-book/ch14/tp/diff1.ymm	strict	yes	
-book/ch14/tp/diff2.ymm	strict	yes	
-book/ch14/tp/diff3.ymm	strict	yes	
-book/ch14/tp/diff4.ymm	strict	yes	
-book/ch14/tp/fibt.ymm	strict	yes	
-book/ch14/tp/imp.ymm	strict	yes	
-book/ch14/tp/mix.ymm	strict	yes	
-book/ch14/tp/mix2.ymm	strict	yes	
-book/ch14/yp/demo/src/main.ymm	strict	yes	
-book/ch15/arith.ymm	strict	yes	
-book/ch15/big/bigcall.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0033 RangeError too (Too many elements or arguments in one expression (limit 255))
-book/ch15/big/biglist.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0033 RangeError too (Too many elements or arguments in one expression (limit 255))
-book/ch15/big/biglist1.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0033 RangeError too (Too many elements or arguments in one expression (limit 255))
-book/ch15/big/early.ymm	failed	no	checker: error[E0033 RangeError]: Too many typed declarations in one function
-book/ch15/big/list255.ymm	strict	yes	
-book/ch15/big/many.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0033 RangeError too (Too many names and constants in one function (limit 256 per function or top leve)
-book/ch15/big/typedmany.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0033 RangeError too (Too many names and constants in one function (limit 256 per function or top leve)
-book/ch15/block.ymm	strict	yes	
-book/ch15/broken/nomain.ymm	strict	yes	
-book/ch15/bugs/call_300_args.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0033 RangeError too (Too many elements or arguments in one expression (limit 255))
-book/ch15/bugs/list_literal_300.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0033 RangeError too (Too many elements or arguments in one expression (limit 255))
-book/ch15/bugs/many_constants.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0033 RangeError too (Too many names and constants in one function (limit 256 per function or top leve)
-book/ch15/bugs/nan_from_source.ymm	strict	yes	
-book/ch15/bugs/top_level_ref_index.ymm	strict	yes	
-book/ch15/call.ymm	strict	yes	
-book/ch15/cls.ymm	strict	yes	
-book/ch15/coll.ymm	strict	yes	
-book/ch15/defaults.ymm	strict	yes	
-book/ch15/deflt.ymm	strict	yes	
-book/ch15/edit/price.ymm	strict	yes	
-book/ch15/edit/sumsq.ymm	strict	yes	
-book/ch15/edit/typed_fn.ymm	strict	yes	
-book/ch15/ex_dummy.ymm	strict	yes	
-book/ch15/ex_f.ymm	strict	yes	
-book/ch15/ex_ref.ymm	strict	yes	
-book/ch15/ex_tc.ymm	strict	yes	
-book/ch15/ex_while.ymm	strict	yes	
-book/ch15/ex_x.ymm	strict	yes	
-book/ch15/expr.ymm	strict	yes	
-book/ch15/foreach.ymm	strict	yes	
-book/ch15/fuzz/nan.ymm	strict	yes	
-book/ch15/glob.ymm	strict	yes	
-book/ch15/ifelse.ymm	strict	yes	
-book/ch15/imp.ymm	strict	yes	
-book/ch15/inh.ymm	dynamic-by-purpose	no	the original ends with AttributeError: `Math.floor` does not exist (the library names are capitalised)
-book/ch15/intro/hello.ymm	strict	yes	
-book/ch15/misc.ymm	strict	yes	
-book/ch15/noarg.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: cannot call 'add': 'add' is missing the argument 'b' (the original ends with E0020 MissingArgumentError) [after a missing annotation the checker also report
-book/ch15/p4/a.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Duplicate parameter name 'a')
-book/ch15/p4/b.ymm	strict	yes	
-book/ch15/p4/cal255.ymm	strict	yes	
-book/ch15/p4/cal256.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0033 RangeError too (Too many elements or arguments in one expression (limit 255))
-book/ch15/p4/d/d01.ymm	strict	yes	
-book/ch15/p4/d/d02.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (All class statements must be inside a #public, #private, or #protected block.)
-book/ch15/p4/d/d03.ymm	strict	yes	
-book/ch15/p4/d/d04.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Typed, const or locked names cannot be unpacked from one value)
-book/ch15/p4/d/d05.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0010 UnexpectedTokenError too (y-- has no statement separator, so ';' is not allowed)
-book/ch15/p4/d/d06.ymm	strict	yes	
-book/ch15/p4/d/d07.ymm	strict	yes	
-book/ch15/p4/d/d08.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (All class statements must be inside a #public, #private, or #protected block.)
-book/ch15/p4/d/d09.ymm	dynamic-by-purpose	no	the program uses a member that does not exist: the library 'Math' has no 'Pi' with a strict signature (the original ends with E0015 AttributeError)
-book/ch15/p4/d/d10.ymm	strict	yes	
-book/ch15/p4/d/d11.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to 'v': found float, expected int (the original ends with E0017 TypeError)
-book/ch15/p4/d/d12.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot return from 'k': found float, expected int
-book/ch15/p4/d/d13.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected 'do' or 'then do' after case value)
-book/ch15/p4/d/d14.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'assert_true' is not defined (the original ends with E0013 NameError)
-book/ch15/p4/d/d15.ymm	strict	yes	
-book/ch15/p4/d/e02.ymm	strict	yes	
-book/ch15/p4/d/e04.ymm	failed	no	checker: error[S0033 not-callable]: 'q' is a int, not a function
-book/ch15/p4/d/e05.ymm	strict	yes	
-book/ch15/p4/d/e08.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected ':' after class name)
-book/ch15/p4/d/e13.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Unreachable case: the case before it ends with 'do', which closes the switch. Wr)
-book/ch15/p4/d/e15.ymm	strict	yes	
-book/ch15/p4/d/e16.ymm	strict	yes	
-book/ch15/p4/d/e17.ymm	dynamic-by-purpose	no	the program calls something that is not a function: 'f' is a int, not a function (the original ends with E0018 NotCallableError)
-book/ch15/p4/d/e18.ymm	strict	yes	
-book/ch15/p4/d/e19.ymm	strict	yes	
-book/ch15/p4/d/e20.ymm	strict	yes	
-book/ch15/p4/d/e21.ymm	strict	yes	
-book/ch15/p4/d/f1_old.ymm	strict	yes	
-book/ch15/p4/dic255.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0033 RangeError too (Too many names and constants in one function (limit 256 per function or top leve)
-book/ch15/p4/dic256.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0033 RangeError too (Too many elements or arguments in one expression (limit 255))
-book/ch15/p4/early.ymm	failed	no	checker: error[E0033 RangeError]: Too many typed declarations in one function
-book/ch15/p4/edge253.ymm	strict	yes	
-book/ch15/p4/edge254.ymm	strict	yes	
-book/ch15/p4/late.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0033 RangeError too (Too many names and constants in one function (limit 256 per function or top leve)
-book/ch15/p4/lst255.ymm	strict	yes	
-book/ch15/p4/lst256.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0033 RangeError too (Too many elements or arguments in one expression (limit 255))
-book/ch15/p4/m1.ymm	strict	yes	
-book/ch15/p4/set255.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0033 RangeError too (Too many names and constants in one function (limit 256 per function or top leve)
-book/ch15/p4/set256.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0033 RangeError too (Too many elements or arguments in one expression (limit 255))
-book/ch15/p4/str255.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0033 RangeError too (Too many names and constants in one function (limit 256 per function or top leve)
-book/ch15/p4/str256.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0033 RangeError too (Too many elements or arguments in one expression (limit 255))
-book/ch15/p4/tup255.ymm	strict	yes	
-book/ch15/p4/tup256.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0033 RangeError too (Too many elements or arguments in one expression (limit 255))
-book/ch15/p5/dd.ymm	dynamic-by-purpose	no	the program uses a member that does not exist: a list[int] has no method '__delete__' (the original ends with E0019 ArgumentError)
-book/ch15/p5/esc.ymm	strict	yes	
-book/ch15/p5/inv.ymm	strict	yes	
-book/ch15/p5/rich.ymm	failed	no	checker: error[S0032 bad-subscript]: a int | list[int] cannot be indexed
-book/ch15/p5/rich2.ymm	strict	yes	
-book/ch15/p6/base_cls.ymm	strict	yes	
-book/ch15/p6/base_coll.ymm	strict	yes	
-book/ch15/p6/base_defaults.ymm	strict	yes	
-book/ch15/p6/base_foreach.ymm	strict	yes	
-book/ch15/p6/base_glob.ymm	strict	yes	
-book/ch15/p6/base_imp.ymm	strict	yes	
-book/ch15/p6/base_inh.ymm	dynamic-by-purpose	no	the original ends with AttributeError: `Math.floor` does not exist (the library names are capitalised)
-book/ch15/p6/base_misc.ymm	strict	yes	
-book/ch15/p7/d/c01.ymm	dynamic-by-purpose	no	the program uses a member that does not exist: a list[int] has no method 'push' (the original ends with E0015 AttributeError)
-book/ch15/p7/d/c02.ymm	strict	yes	
-book/ch15/p7/d/c03.ymm	strict	yes	
-book/ch15/p7/d/c04.ymm	strict	yes	
-book/ch15/p7/d/c05.ymm	strict	yes	
-book/ch15/p7/d/c06.ymm	strict	yes	
-book/ch15/p7/d/c07.ymm	strict	yes	
-book/ch15/p7/d/c08.ymm	strict	yes	
-book/ch15/p7/d/c09.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot call 'w': argument 1 ('x') is float but the parameter is int | str
-book/ch15/p7/d/c10.ymm	failed	no	checker: error[E0008 SyntaxError]: Unknown type 'native'
-book/ch15/p7/d/c11.ymm	dynamic-by-purpose	no	owner ruling 2026-12-16: a str put into a list[int] is an error; the program does it on purpose to show the TypeError
-book/ch15/p7/d/c12.ymm	strict	yes	
-book/ch15/p7/d/c13.ymm	strict	yes	
-book/ch15/p7/d/c14.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
-book/ch15/p7/d/c15.ymm	strict	yes	
-book/ch15/p7/d/c16.ymm	strict	yes	
-book/ch15/p7/d/c17.ymm	strict	yes	
-book/ch15/p7/d/c18.ymm	strict	yes	
-book/ch15/p7/d/c19.ymm	strict	yes	
-book/ch15/p7/d/c20.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected expression after 'skip')
-book/ch15/p7/d/c21.ymm	strict	yes	
-book/ch15/p7/d/c22.ymm	strict	yes	
-book/ch15/p7/d/c23.ymm	strict	yes	
-book/ch15/p7/d/c24.ymm	strict	yes	
-book/ch15/p7/d/c25.ymm	strict	yes	
-book/ch15/p7/d/c26.ymm	strict	yes	
-book/ch15/p7/d/c27.ymm	strict	yes	
-book/ch15/p7/d/c28.ymm	strict	yes	
-book/ch15/p7/d/c29.ymm	strict	yes	
-book/ch15/p7/d/c30.ymm	strict	yes	
-book/ch15/p7/d/c31.ymm	strict	yes	
-book/ch15/p7/d/c32.ymm	strict	yes	
-book/ch15/p7/d/c33.ymm	strict	yes	
-book/ch15/p7/d/c34.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
-book/ch15/p7/d/c35.ymm	strict	yes	
-book/ch15/p7/d/c36.ymm	strict	yes	
-book/ch15/p7/d/c37.ymm	strict	yes	
-book/ch15/p7/d/c38.ymm	strict	yes	
-book/ch15/p7/d/c39.ymm	strict	yes	
-book/ch15/p7/d/c40.ymm	strict	yes	
-book/ch15/p7/d/c41.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete r' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
-book/ch15/p7/d/c42.ymm	strict	yes	
-book/ch15/p7/d/c43.ymm	strict	yes	
-book/ch15/p7/d/c44.ymm	strict	yes	
-book/ch15/p7/d/c45.ymm	strict	yes	
-book/ch15/p7/d/c46.ymm	strict	yes	
-book/ch15/p7/d/c47.ymm	failed	no	checker: error[S0032 bad-subscript]: a int | dict[str, int] cannot be indexed
-book/ch15/p7/d/c48.ymm	strict	yes	
-book/ch15/p7/d/c49.ymm	strict	yes	
-book/ch15/p7/d/c50.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'ZeroDivisionError' is not an error class (the original ends with E0050 DivisionByZeroError)
-book/ch15/refs.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete c' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
-book/ch15/rng.ymm	strict	yes	
-book/ch15/tfret.ymm	strict	yes	
-book/ch15/tour/t_args.ymm	strict	yes	
-book/ch15/tour/t_arith.ymm	strict	yes	
-book/ch15/tour/t_coll.ymm	strict	yes	
-book/ch15/tour/t_import.ymm	strict	yes	
-book/ch15/tour/t_logic.ymm	strict	yes	
-book/ch15/tour/t_loops.ymm	strict	yes	
-book/ch15/tour/t_many.ymm	failed	no	checker: error[E0033 RangeError]: Too many typed declarations in one function
-book/ch15/tour/t_multi.ymm	strict	yes	
-book/ch15/tour/t_skip.ymm	strict	yes	
-book/ch15/tour/t_skipn.ymm	strict	yes	
-book/ch15/tour/t_super.ymm	strict	yes	
-book/ch15/tour/t_switch.ymm	strict	yes	
-book/ch15/tour/t_throw.ymm	strict	yes	
-book/ch15/tour/t_truthy.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred [after a missing annotation the checker also reports it]
-book/ch15/tour/t_typed.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to 'age': found str, expected int (the original ends with E0017 TypeError)
-book/ch15/try2.ymm	strict	yes	
-book/ch15/trycatch.ymm	strict	yes	
-book/ch15/typed.ymm	strict	yes	
-book/ch15/while.ymm	strict	yes	
+book/ch14/convert_big.ymm	strict	yes	
+book/ch14/events_args.ymm	dynamic-by-purpose	no	deliberate TypeError / ArgumentError tests of Events.key_press("a") and Events.mouse_move(1) that the checker refuses
+book/ch14/events_import.ymm	strict	yes	
+book/ch14/ffi_errors.ymm	dynamic-by-purpose	no	the program has a C++ compile error: 'cppCompile' is not available in strict files (the original catches an error and prints it)
+book/ch14/ffi_lists.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred [after a missing annotation the checker also reports it]
+book/ch14/ffi_sum.ymm	skip	no	C++ FFI: cppCompile needs a C++ compiler at run time, nothing for the checker to type
+book/ch14/fs1.ymm	strict	yes	
+book/ch14/fs2.ymm	strict	yes	
+book/ch14/fs_append.ymm	strict	yes	
+book/ch14/fs_closed.ymm	strict	yes	
+book/ch14/fs_methods.ymm	strict	yes	
+book/ch14/fs_safeopen.ymm	failed	no	checker: error[S0023 cannot-infer-type]: the type of 'f' cannot be inferred: the value is file | None
+book/ch14/fs_truncate.ymm	strict	yes	
+book/ch14/logbook.ymm	strict	no	import of logtools.ymm (module not available or named two files) at 5:1
+book/ch14/logtools.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot use this key on a dict[int, int]: found str, expected int
+book/ch14/math_argcount.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: wrong number of arguments for Math.Sqrt: got 0 (the original ends with E0020 MissingArgumentError)
+book/ch14/math_base.ymm	strict	yes	
+book/ch14/math_base_errors.ymm	strict	yes	
+book/ch14/math_basic.ymm	strict	yes	
+book/ch14/math_big.ymm	strict	yes	
+book/ch14/math_constants.ymm	strict	yes	
+book/ch14/math_domain.ymm	strict	yes	
+book/ch14/math_maprange.ymm	strict	yes	
+book/ch14/math_number_errors.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
+book/ch14/math_numbers.ymm	strict	yes	
+book/ch14/math_pi_full.ymm	strict	yes	
+book/ch14/math_radians.ymm	strict	yes	
+book/ch14/math_round.ymm	strict	yes	
+book/ch14/math_sqrt_neg.ymm	strict	yes	
+book/ch14/math_stats.ymm	strict	yes	
+book/ch14/math_string.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of Math.Sqrt takes (str) (the original ends with E0017 TypeError)
+book/ch14/math_triangle.ymm	strict	yes	
+book/ch14/math_trig.ymm	strict	yes	
+book/ch14/o_Events.ymm	strict	yes	
+book/ch14/o_FFI.ymm	library	no	the library 'FFI' has no strict signatures yet
+book/ch14/o_Serial.ymm	strict	yes	
+book/ch14/o_Socket.ymm	library	no	the library 'Socket' has no strict signatures yet
+book/ch14/os_env.ymm	strict	yes	
+book/ch14/os_errors_more.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: wrong number of arguments for Os.Exists: got 1 (the original catches an error and prints it)
+book/ch14/os_files.ymm	strict	yes	
+book/ch14/os_filesize_missing.ymm	strict	yes	
+book/ch14/os_shell.ymm	strict	yes	
+book/ch14/random_deck.ymm	strict	yes	
+book/ch14/random_dice.ymm	strict	yes	
+book/ch14/random_range.ymm	skip	no	output is random (the original differs between runs; it passed one comparison by chance)
+book/ch14/random_tour.ymm	strict	yes	
+book/ch14/regex_clean.ymm	strict	yes	
+book/ch14/regex_contacts.ymm	strict	yes	
+book/ch14/regex_file.ymm	strict	yes	
+book/ch14/regex_tour.ymm	strict	yes	
+book/ch14/regex_validate.ymm	strict	yes	
+book/ch14/serial_fail.ymm	dynamic-by-purpose	no	deliberate TypeError / ArgumentError tests of Serial.open(5, 9600) and Serial.open(port) that the checker refuses
+book/ch14/socket_missing.ymm	library	no	the library 'Socket' has no strict signatures yet
+book/ch14/system_args.ymm	strict	yes	
+book/ch14/system_args_star.ymm	strict	yes	
+book/ch14/system_basics.ymm	strict	yes	
+book/ch14/system_beep.ymm	strict	yes	
+book/ch14/system_color.ymm	strict	yes	
+book/ch14/system_exit.ymm	strict	yes	
+book/ch14/time_clock.ymm	strict	yes	
+book/ch14/time_format.ymm	strict	yes	
+book/ch14/time_fraction.ymm	strict	yes	
+book/ch14/time_lenient.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of Time.Sleep takes (str) (the original catches an error and prints it)
+book/ch14/time_local.ymm	strict	yes	
+book/ch14/time_now_length.ymm	strict	yes	
+book/ch14/vector_build.ymm	strict	yes	
+book/ch14/vector_literal.ymm	strict	yes	
+book/ch14/vector_whole.ymm	strict	yes	
+book/ch15/b/a.ymm	strict	yes	
+book/ch15/b/a2.ymm	strict	yes	
+book/ch15/b/bit.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected ')' to close the call)
+book/ch15/b/f.ymm	strict	yes	
+book/ch15/b/fin.ymm	strict	yes	
+book/ch15/b/g.ymm	strict	yes	
+book/ch15/b/gc1.ymm	strict	yes	
+book/ch15/b/gc2.ymm	strict	yes	
+book/ch15/b/gc3.ymm	strict	yes	
+book/ch15/b/h.ymm	strict	yes	
+book/ch15/b/i.ymm	strict	yes	
+book/ch15/b/j.ymm	strict	yes	
+book/ch15/b/k.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'Fraction' is not defined (the original ends with E0013 NameError)
+book/ch15/b/k2.ymm	strict	yes	
+book/ch15/b/r.ymm	strict	yes	
+book/ch15/b/r2.ymm	strict	yes	
+book/ch15/b/r3.ymm	strict	yes	
+book/ch15/b/t.ymm	strict	yes	
+book/ch15/b2/comp.ymm	strict	yes	
+book/ch15/b2/fin.ymm	strict	yes	
+book/ch15/b2/spread.ymm	failed	no	checker: error[S0019 bad-call]: cannot call 'add3': 'add3' takes 3 arguments, got more
+book/ch15/big.ymm	strict	yes	
+book/ch15/big2.ymm	strict	yes	
+book/ch15/biglock.ymm	strict	yes	
+book/ch15/boom.ymm	strict	yes	
+book/ch15/boom2.ymm	strict	yes	
+book/ch15/cli/args.ymm	strict	yes	
+book/ch15/cli/crash.ymm	strict	yes	
+book/ch15/cli/et.ymm	strict	yes	
+book/ch15/cli/nomain.ymm	strict	yes	
+book/ch15/cli/two.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with duplicate-definition too ('main' is defined twice)
+book/ch15/cli/va.ymm	strict	yes	
+book/ch15/codes.ymm	strict	yes	
+book/ch15/cyc.ymm	strict	yes	
+book/ch15/cyc_n.ymm	strict	yes	
+book/ch15/depth.ymm	strict	yes	
+book/ch15/depth2.ymm	strict	yes	
+book/ch15/depth3.ymm	strict	yes	
+book/ch15/depth4.ymm	strict	yes	
+book/ch15/fx/fixme.ymm	strict	yes	
+book/ch15/fx/orig.ymm	strict	yes	
+book/ch15/gc/cycle1.ymm	strict	yes	
+book/ch15/gc/cycle2.ymm	strict	yes	
+book/ch15/gc/dtor_catch.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete f' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
+book/ch15/gc/dtor_err.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete f' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
+book/ch15/gc/life.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete a' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
+book/ch15/kw.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected variable name)
+book/ch15/life.ymm	strict	yes	
+book/ch15/life2.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete r' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
+book/ch15/lints.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'missing' is not defined (the original ends with E0013 NameError) [after a missing annotation the checker also reports it]
+book/ch15/lints2.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'later' is used before its definition (the original ends with E0013 NameError)
+book/ch15/lints3.ymm	dynamic-by-purpose	no	the program reaches the end of a typed function: 'pick' must return a int here (the original ends with E0050 DivisionByZeroError) [after a missing annotation the checker also reports it]
+book/ch15/lints4.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with nested-function-clash too (nested function 'size' has the same name as a global function)
+book/ch15/loops.ymm	strict	yes	
+book/ch15/nest/nest.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
+book/ch15/perf1.ymm	skip	no	output of the original differs between two runs (time, random or a timing line)
+book/ch15/perf2.ymm	skip	no	output of the original differs between two runs (time, random or a timing line)
+book/ch15/perf3.ymm	skip	no	output of the original differs between two runs (time, random or a timing line)
+book/ch15/perf4.ymm	skip	no	output of the original differs between two runs (time, random or a timing line)
+book/ch15/perf5.ymm	skip	no	output of the original differs between two runs (time, random or a timing line)
+book/ch15/prec.ymm	strict	yes	
+book/ch15/prec2.ymm	strict	yes	
+book/ch15/prec3.ymm	strict	yes	
+book/ch15/prec4.ymm	strict	yes	
+book/ch15/prec5.ymm	strict	yes	
+book/ch15/prec6.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (A range after 'is in' needs parentheses: write 'x is in (a..b)', since '..' bind)
+book/ch15/proj/m1.ymm	strict	yes	
+book/ch15/proj/m2.ymm	strict	yes	
+book/ch15/proj/m3.ymm	strict	yes	
+book/ch15/proj/m4.ymm	strict	yes	
+book/ch15/proj/m5.ymm	dynamic-by-purpose	no	the program touches a private member: 'count' is private in class 'Counter' (the original ends with E0016 AccessError)
+book/ch15/proj/main1.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'Fraction' is not defined (the original ends with E0013 NameError)
+book/ch15/proj/main2.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'tokenize' is not defined (the original ends with E0013 NameError)
+book/ch15/proj/main3.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'evaluate' is not defined (the original ends with E0013 NameError)
+book/ch15/proj/main4.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'Session' is not defined (the original ends with E0013 NameError)
+book/ch15/proj/main6.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'Session' is not defined (the original ends with E0013 NameError)
+book/ch15/proj/main7.ymm	dynamic-by-purpose	no	the original ends with NameError (`Time` is used without `import Time`, `tokenize` / `evaluate` are not imported): a deliberate missing-import demo
+book/ch15/proj/p0.ymm	strict	yes	
+book/ch15/proj/p1.ymm	strict	yes	
+book/ch15/proj/p2.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred [after a missing annotation the checker also reports it]
+book/ch15/proj/p3.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred [after a missing annotation the checker also reports it]
+book/ch15/proj/p4.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
+book/ch15/proj/p5.ymm	failed	no	checker: error[S0018 unknown-name]: 'evaluate' is not defined
+book/ch15/proj/stage1.ymm	strict	yes	
+book/ch15/proj/stage2.ymm	strict	yes	
+book/ch15/proj/stage3.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot initialise field 'vars': found dict[str, int], expected dict[int, int]
+book/ch15/proj/stage4.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred [after a missing annotation the checker also reports it]
+book/ch15/proj/stage6.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred [after a missing annotation the checker also reports it]
+book/ch15/proj/stage7.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred [after a missing annotation the checker also reports it]
+book/ch15/proj/tally.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred [after a missing annotation the checker also reports it]
+book/ch15/proj_old/m1.ymm	strict	yes	
+book/ch15/proj_old/m2.ymm	strict	yes	
+book/ch15/proj_old/m3.ymm	strict	yes	
+book/ch15/proj_old/main1.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'Fraction' is not defined (the original ends with E0013 NameError)
+book/ch15/proj_old/main2.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'tokenize' is not defined (the original ends with E0013 NameError)
+book/ch15/proj_old/main3.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'evaluate' is not defined (the original ends with E0013 NameError)
+book/ch15/proj_old/main4.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'Session' is not defined (the original ends with E0013 NameError)
+book/ch15/proj_old/main6.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'Session' is not defined (the original ends with E0013 NameError)
+book/ch15/proj_old/main7.ymm	dynamic-by-purpose	no	the original ends with NameError (`Time` is used without `import Time`, `tokenize` / `evaluate` are not imported): a deliberate missing-import demo
+book/ch15/proj_old/p0.ymm	strict	yes	
+book/ch15/proj_old/p1.ymm	strict	yes	
+book/ch15/proj_old/p2.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred [after a missing annotation the checker also reports it]
+book/ch15/proj_old/p3.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred [after a missing annotation the checker also reports it]
+book/ch15/proj_old/p4.ymm	failed	no	checker: error[S0023 cannot-infer-type]: the key and value types of `{}` cannot be inferred
+book/ch15/proj_old/p5.ymm	failed	no	checker: error[S0018 unknown-name]: 'evaluate' is not defined
+book/ch15/proj_old/stage1.ymm	strict	yes	
+book/ch15/proj_old/stage2.ymm	strict	yes	
+book/ch15/proj_old/stage3.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot initialise field 'vars': found dict[str, int], expected dict[int, int]
+book/ch15/proj_old/stage4.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot put this in a list[Fraction | str]: found None, expected Fraction | str
+book/ch15/proj_old/stage6.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred [after a missing annotation the checker also reports it]
+book/ch15/proj_old/stage7.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred [after a missing annotation the checker also reports it]
+book/ch15/proj_old/tally.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred [after a missing annotation the checker also reports it]
+book/ch15/safe.ymm	strict	yes	
+book/ch15/sq.ymm	strict	yes	
+book/ch15/t1.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'type' is not defined (the original ends with E0013 NameError)
+book/ch15/tp/ce.ymm	dynamic-by-purpose	no	the program uses a member that does not exist: class 'IOError' has no field 'status' (the original catches an error and prints it)
+book/ch15/tp/cls.ymm	strict	yes	
+book/ch15/tp/diff1.ymm	strict	yes	
+book/ch15/tp/diff2.ymm	strict	yes	
+book/ch15/tp/diff3.ymm	strict	yes	
+book/ch15/tp/diff4.ymm	strict	yes	
+book/ch15/tp/fibt.ymm	strict	yes	
+book/ch15/tp/imp.ymm	strict	yes	
+book/ch15/tp/mix.ymm	strict	yes	
+book/ch15/tp/mix2.ymm	strict	yes	
+book/ch15/yp/demo/src/main.ymm	strict	yes	
+book/ch16/arith.ymm	strict	yes	
+book/ch16/big/bigcall.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0033 RangeError too (Too many elements or arguments in one expression (limit 255))
+book/ch16/big/biglist.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0033 RangeError too (Too many elements or arguments in one expression (limit 255))
+book/ch16/big/biglist1.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0033 RangeError too (Too many elements or arguments in one expression (limit 255))
+book/ch16/big/early.ymm	failed	no	checker: error[E0033 RangeError]: Too many typed declarations in one function
+book/ch16/big/list255.ymm	strict	yes	
+book/ch16/big/many.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0033 RangeError too (Too many names and constants in one function (limit 256 per function or top leve)
+book/ch16/big/typedmany.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0033 RangeError too (Too many names and constants in one function (limit 256 per function or top leve)
+book/ch16/block.ymm	strict	yes	
+book/ch16/broken/nomain.ymm	strict	yes	
+book/ch16/bugs/call_300_args.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0033 RangeError too (Too many elements or arguments in one expression (limit 255))
+book/ch16/bugs/list_literal_300.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0033 RangeError too (Too many elements or arguments in one expression (limit 255))
+book/ch16/bugs/many_constants.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0033 RangeError too (Too many names and constants in one function (limit 256 per function or top leve)
+book/ch16/bugs/nan_from_source.ymm	strict	yes	
+book/ch16/bugs/top_level_ref_index.ymm	strict	yes	
+book/ch16/call.ymm	strict	yes	
+book/ch16/cls.ymm	strict	yes	
+book/ch16/coll.ymm	strict	yes	
+book/ch16/defaults.ymm	strict	yes	
+book/ch16/deflt.ymm	strict	yes	
+book/ch16/edit/price.ymm	strict	yes	
+book/ch16/edit/sumsq.ymm	strict	yes	
+book/ch16/edit/typed_fn.ymm	strict	yes	
+book/ch16/ex_dummy.ymm	strict	yes	
+book/ch16/ex_f.ymm	strict	yes	
+book/ch16/ex_ref.ymm	strict	yes	
+book/ch16/ex_tc.ymm	strict	yes	
+book/ch16/ex_while.ymm	strict	yes	
+book/ch16/ex_x.ymm	strict	yes	
+book/ch16/expr.ymm	strict	yes	
+book/ch16/foreach.ymm	strict	yes	
+book/ch16/fuzz/nan.ymm	strict	yes	
+book/ch16/glob.ymm	strict	yes	
+book/ch16/ifelse.ymm	strict	yes	
+book/ch16/imp.ymm	strict	yes	
+book/ch16/inh.ymm	dynamic-by-purpose	no	the original ends with AttributeError: `Math.floor` does not exist (the library names are capitalised)
+book/ch16/intro/hello.ymm	strict	yes	
+book/ch16/misc.ymm	strict	yes	
+book/ch16/noarg.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: cannot call 'add': 'add' is missing the argument 'b' (the original ends with E0020 MissingArgumentError) [after a missing annotation the checker also report
+book/ch16/p4/a.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Duplicate parameter name 'a')
+book/ch16/p4/b.ymm	strict	yes	
+book/ch16/p4/cal255.ymm	strict	yes	
+book/ch16/p4/cal256.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0033 RangeError too (Too many elements or arguments in one expression (limit 255))
+book/ch16/p4/d/d01.ymm	strict	yes	
+book/ch16/p4/d/d02.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (All class statements must be inside a #public, #private, or #protected block.)
+book/ch16/p4/d/d03.ymm	strict	yes	
+book/ch16/p4/d/d04.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Typed, const or locked names cannot be unpacked from one value)
+book/ch16/p4/d/d05.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0010 UnexpectedTokenError too (y-- has no statement separator, so ';' is not allowed)
+book/ch16/p4/d/d06.ymm	strict	yes	
+book/ch16/p4/d/d07.ymm	strict	yes	
+book/ch16/p4/d/d08.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (All class statements must be inside a #public, #private, or #protected block.)
+book/ch16/p4/d/d09.ymm	dynamic-by-purpose	no	the program uses a member that does not exist: the library 'Math' has no 'Pi' with a strict signature (the original ends with E0015 AttributeError)
+book/ch16/p4/d/d10.ymm	strict	yes	
+book/ch16/p4/d/d11.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to 'v': found float, expected int (the original ends with E0017 TypeError)
+book/ch16/p4/d/d12.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot return from 'k': found float, expected int
+book/ch16/p4/d/d13.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected 'do' or 'then do' after case value)
+book/ch16/p4/d/d14.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'assert_true' is not defined (the original ends with E0013 NameError)
+book/ch16/p4/d/d15.ymm	strict	yes	
+book/ch16/p4/d/e02.ymm	strict	yes	
+book/ch16/p4/d/e04.ymm	failed	no	checker: error[S0033 not-callable]: 'q' is a int, not a function
+book/ch16/p4/d/e05.ymm	strict	yes	
+book/ch16/p4/d/e08.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected ':' after class name)
+book/ch16/p4/d/e13.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Unreachable case: the case before it ends with 'do', which closes the switch. Wr)
+book/ch16/p4/d/e15.ymm	strict	yes	
+book/ch16/p4/d/e16.ymm	strict	yes	
+book/ch16/p4/d/e17.ymm	dynamic-by-purpose	no	the program calls something that is not a function: 'f' is a int, not a function (the original ends with E0018 NotCallableError)
+book/ch16/p4/d/e18.ymm	strict	yes	
+book/ch16/p4/d/e19.ymm	strict	yes	
+book/ch16/p4/d/e20.ymm	strict	yes	
+book/ch16/p4/d/e21.ymm	strict	yes	
+book/ch16/p4/d/f1_old.ymm	strict	yes	
+book/ch16/p4/dic255.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0033 RangeError too (Too many names and constants in one function (limit 256 per function or top leve)
+book/ch16/p4/dic256.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0033 RangeError too (Too many elements or arguments in one expression (limit 255))
+book/ch16/p4/early.ymm	failed	no	checker: error[E0033 RangeError]: Too many typed declarations in one function
+book/ch16/p4/edge253.ymm	strict	yes	
+book/ch16/p4/edge254.ymm	strict	yes	
+book/ch16/p4/late.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0033 RangeError too (Too many names and constants in one function (limit 256 per function or top leve)
+book/ch16/p4/lst255.ymm	strict	yes	
+book/ch16/p4/lst256.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0033 RangeError too (Too many elements or arguments in one expression (limit 255))
+book/ch16/p4/m1.ymm	strict	yes	
+book/ch16/p4/set255.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0033 RangeError too (Too many names and constants in one function (limit 256 per function or top leve)
+book/ch16/p4/set256.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0033 RangeError too (Too many elements or arguments in one expression (limit 255))
+book/ch16/p4/str255.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0033 RangeError too (Too many names and constants in one function (limit 256 per function or top leve)
+book/ch16/p4/str256.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0033 RangeError too (Too many elements or arguments in one expression (limit 255))
+book/ch16/p4/tup255.ymm	strict	yes	
+book/ch16/p4/tup256.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0033 RangeError too (Too many elements or arguments in one expression (limit 255))
+book/ch16/p5/dd.ymm	dynamic-by-purpose	no	the program uses a member that does not exist: a list[int] has no method '__delete__' (the original ends with E0019 ArgumentError)
+book/ch16/p5/esc.ymm	strict	yes	
+book/ch16/p5/inv.ymm	strict	yes	
+book/ch16/p5/rich.ymm	failed	no	checker: error[S0032 bad-subscript]: a int | list[int] cannot be indexed
+book/ch16/p5/rich2.ymm	strict	yes	
+book/ch16/p6/base_cls.ymm	strict	yes	
+book/ch16/p6/base_coll.ymm	strict	yes	
+book/ch16/p6/base_defaults.ymm	strict	yes	
+book/ch16/p6/base_foreach.ymm	strict	yes	
+book/ch16/p6/base_glob.ymm	strict	yes	
+book/ch16/p6/base_imp.ymm	strict	yes	
+book/ch16/p6/base_inh.ymm	dynamic-by-purpose	no	the original ends with AttributeError: `Math.floor` does not exist (the library names are capitalised)
+book/ch16/p6/base_misc.ymm	strict	yes	
+book/ch16/p7/d/c01.ymm	dynamic-by-purpose	no	the program uses a member that does not exist: a list[int] has no method 'push' (the original ends with E0015 AttributeError)
+book/ch16/p7/d/c02.ymm	strict	yes	
+book/ch16/p7/d/c03.ymm	strict	yes	
+book/ch16/p7/d/c04.ymm	strict	yes	
+book/ch16/p7/d/c05.ymm	strict	yes	
+book/ch16/p7/d/c06.ymm	strict	yes	
+book/ch16/p7/d/c07.ymm	strict	yes	
+book/ch16/p7/d/c08.ymm	strict	yes	
+book/ch16/p7/d/c09.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot call 'w': argument 1 ('x') is float but the parameter is int | str
+book/ch16/p7/d/c10.ymm	failed	no	checker: error[E0008 SyntaxError]: Unknown type 'native'
+book/ch16/p7/d/c11.ymm	dynamic-by-purpose	no	owner ruling 2026-12-16: a str put into a list[int] is an error; the program does it on purpose to show the TypeError
+book/ch16/p7/d/c12.ymm	strict	yes	
+book/ch16/p7/d/c13.ymm	strict	yes	
+book/ch16/p7/d/c14.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
+book/ch16/p7/d/c15.ymm	strict	yes	
+book/ch16/p7/d/c16.ymm	strict	yes	
+book/ch16/p7/d/c17.ymm	strict	yes	
+book/ch16/p7/d/c18.ymm	strict	yes	
+book/ch16/p7/d/c19.ymm	strict	yes	
+book/ch16/p7/d/c20.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected expression after 'skip')
+book/ch16/p7/d/c21.ymm	strict	yes	
+book/ch16/p7/d/c22.ymm	strict	yes	
+book/ch16/p7/d/c23.ymm	strict	yes	
+book/ch16/p7/d/c24.ymm	strict	yes	
+book/ch16/p7/d/c25.ymm	strict	yes	
+book/ch16/p7/d/c26.ymm	strict	yes	
+book/ch16/p7/d/c27.ymm	strict	yes	
+book/ch16/p7/d/c28.ymm	strict	yes	
+book/ch16/p7/d/c29.ymm	strict	yes	
+book/ch16/p7/d/c30.ymm	strict	yes	
+book/ch16/p7/d/c31.ymm	strict	yes	
+book/ch16/p7/d/c32.ymm	strict	yes	
+book/ch16/p7/d/c33.ymm	strict	yes	
+book/ch16/p7/d/c34.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
+book/ch16/p7/d/c35.ymm	strict	yes	
+book/ch16/p7/d/c36.ymm	strict	yes	
+book/ch16/p7/d/c37.ymm	strict	yes	
+book/ch16/p7/d/c38.ymm	strict	yes	
+book/ch16/p7/d/c39.ymm	strict	yes	
+book/ch16/p7/d/c40.ymm	strict	yes	
+book/ch16/p7/d/c41.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete r' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
+book/ch16/p7/d/c42.ymm	strict	yes	
+book/ch16/p7/d/c43.ymm	strict	yes	
+book/ch16/p7/d/c44.ymm	strict	yes	
+book/ch16/p7/d/c45.ymm	strict	yes	
+book/ch16/p7/d/c46.ymm	strict	yes	
+book/ch16/p7/d/c47.ymm	failed	no	checker: error[S0032 bad-subscript]: a int | dict[str, int] cannot be indexed
+book/ch16/p7/d/c48.ymm	strict	yes	
+book/ch16/p7/d/c49.ymm	strict	yes	
+book/ch16/p7/d/c50.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'ZeroDivisionError' is not an error class (the original ends with E0050 DivisionByZeroError)
+book/ch16/refs.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete c' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
+book/ch16/rng.ymm	strict	yes	
+book/ch16/tfret.ymm	strict	yes	
+book/ch16/tour/t_args.ymm	strict	yes	
+book/ch16/tour/t_arith.ymm	strict	yes	
+book/ch16/tour/t_coll.ymm	strict	yes	
+book/ch16/tour/t_import.ymm	strict	yes	
+book/ch16/tour/t_logic.ymm	strict	yes	
+book/ch16/tour/t_loops.ymm	strict	yes	
+book/ch16/tour/t_many.ymm	failed	no	checker: error[E0033 RangeError]: Too many typed declarations in one function
+book/ch16/tour/t_multi.ymm	strict	yes	
+book/ch16/tour/t_skip.ymm	strict	yes	
+book/ch16/tour/t_skipn.ymm	strict	yes	
+book/ch16/tour/t_super.ymm	strict	yes	
+book/ch16/tour/t_switch.ymm	strict	yes	
+book/ch16/tour/t_throw.ymm	strict	yes	
+book/ch16/tour/t_truthy.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred [after a missing annotation the checker also reports it]
+book/ch16/tour/t_typed.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to 'age': found str, expected int (the original ends with E0017 TypeError)
+book/ch16/try2.ymm	strict	yes	
+book/ch16/trycatch.ymm	strict	yes	
+book/ch16/typed.ymm	strict	yes	
+book/ch16/while.ymm	strict	yes	
 example programs/analog_clock.ymm	library	no	the library 'Raylib' has no strict signatures yet
 example programs/bank_account_simulation.ymm	strict	yes	
 example programs/base_conversion.ymm	failed	no	to_base indexes with `rest % base` (bigint when n is bigint: the checker wants an int index) and from_base returns a bigint that is not `===` to the same int (see log: bigint return representation)

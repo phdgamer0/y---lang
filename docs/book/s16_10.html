@@ -3,7 +3,7 @@
     <head>
         <!-- Book generated using mdBook -->
         <meta charset="UTF-8">
-        <title>16.10 Events - The y-- Book</title>
+        <title>16.10 Editing compiled programs - The y-- Book</title>
 
 
         <!-- Custom HTML head -->
@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
+            window.path_to_searchindex_js = "searchindex-36efa68e.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-04f2e6ff.js"></script>
+        <script src="toc-a46c433f.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -173,107 +173,244 @@
 
                 <div id="mdbook-content" class="content">
                     <main>
-                        <h2 id="1610-events"><a class="header" href="#1610-events">16.10 Events</a></h2>
-<p><code>Events</code> injects keyboard and mouse input into the desktop, as if a person typed and clicked. It is built into <code>ymm</code>. On Linux it uses the X11 <code>XTest</code> extension, and on Windows the <code>SendInput</code> interface; with no X display (or a <code>ymm</code> built without X11) the functions do nothing and raise no error. Section 13.14.1 is the short introduction.</p>
-<p><strong>What this section could not run.</strong> The machine this book was written on has a live desktop. A working <code>Events</code> call types into and clicks on real windows, so no program below calls one with valid arguments. Everything shown here is the part that is safe: the key table, the argument errors and the checker. The behaviour of the working calls is taken from the source (<code>src/stdlib/events.cpp</code>) and the manual page, and is marked as not run.</p>
-<pre><code class="language-ymm">import Events
+                        <h2 id="1610-editing-compiled-programs"><a class="header" href="#1610-editing-compiled-programs">16.10 Editing compiled programs</a></h2>
+<p>A <code>.yb</code> file is an ordinary text file, so any tool that edits text can patch a compiled program. This section shows the useful patches and, as important, the limits. We use a small program with a function and a deliberate division by zero.</p>
+<pre><code class="language-ymm">define function total(const price, const qty): {
+    return price * qty + 5
+}
+
+define function main(): {
+    println("total:", total(12, 3))
+    println(10 / 0)
+}
 </code></pre>
-<h3 id="16101-reference"><a class="header" href="#16101-reference">16.10.1 Reference</a></h3>
+<pre><code class="language-bash">ymm -c -h price.ymm
+ymm -c price.ymm
+</code></pre>
+<pre><code class="language-text">warning[W0030 division-by-zero]: division by zero
+ --&gt; price.ymm:7:16
+  |
+7 |     println(10 / 0)
+  |                ^
+  = help: this raises DivisionByZeroError every time it runs
+
+warning: price.ymm (1 warning)
+Successfully compiled to price.yb
+warning[W0030 division-by-zero]: division by zero
+ --&gt; price.ymm:7:16
+  |
+7 |     println(10 / 0)
+  |                ^
+  = help: this raises DivisionByZeroError every time it runs
+
+warning: price.ymm (1 warning)
+Successfully compiled to price.ymc
+</code></pre>
+<pre><code class="language-text">0000  GET_LOCAL 0 @2:12
+0002  GET_LOCAL 1 @2:20
+0004  MUL @2:18
+0005  CONSTANT 0 @2:26
+0007  ADD @2:24
+0008  RETURN @2:5
+0009  NOTYPE @1:1
+0010  RETURN @1:1
+</code></pre>
+<pre><code class="language-text">.const
+0 : STR "total:"
+1 : INT 12
+2 : INT 3
+3 : STR "total"
+4 : STR "println"
+5 : INT 10
+6 : INT 0
+</code></pre>
+<p>The compiler prints a lint warning, <code>division-by-zero</code>, for the literal <code>10 / 0</code>, as the output above shows. It does not fold that expression, so the <code>DIV</code> is in the file, and the error happens when the program runs.</p>
+<h3 id="16101-patching-a-constant"><a class="header" href="#16101-patching-a-constant">16.10.1 Patching a constant</a></h3>
+<p>The price is <code>12</code>, constant 1 of <code>main</code>. Change it to 20 with <code>sed</code>:</p>
+<pre><code class="language-bash">sed 's/^    1 : INT 12$/    1 : INT 20/' price.yb &gt; p1.yb
+diff price.yb p1.yb
+ymm p1.yb 2&gt;&amp;1 | head -1
+</code></pre>
+<pre><code class="language-text">44c44
+&lt;     1 : INT 12
+---
+&gt;     1 : INT 20
+total: 65
+</code></pre>
+<p>The program computes <code>20 * 3 + 5 = 65</code>. The patch is one line, and the rest of the file is unchanged, including the positions and the <code>.source</code> header. A constant change cannot break anything the verifier looks at: the pool has the same number of entries and the same types. Changing the <strong>type</strong> of a constant is a different matter, because the verifier does not know what is on the stack. Turning <code>INT 12</code> into <code>STR "12"</code> is accepted, and the multiplication that follows becomes a string repeated three times, with 5 joined at the end:</p>
+<pre><code class="language-bash">sed 's/^    1 : INT 12$/    1 : STR "12"/' price.yb &gt; p8.yb
+ymm p8.yb 2&gt;&amp;1 | head -1
+</code></pre>
+<pre><code class="language-text">total: 1212125
+</code></pre>
+<h3 id="16102-patching-an-instruction"><a class="header" href="#16102-patching-an-instruction">16.10.2 Patching an instruction</a></h3>
+<p>An instruction can be replaced by another one with the same number of operand bytes, because that keeps every later address where it was. In <code>total</code>, the <code>MUL</code> at address 4 has no operands. <code>ADD</code> has none either.</p>
+<pre><code class="language-bash">sed 's/^    0004  MUL @2:18$/    0004  ADD @2:18/' price.yb &gt; p2.yb
+diff price.yb p2.yb
+ymm p2.yb 2&gt;&amp;1 | head -1
+</code></pre>
+<pre><code class="language-text">25c25
+&lt;     0004  MUL @2:18
+---
+&gt;     0004  ADD @2:18
+total: 20
+</code></pre>
+<p>The result is <code>12 + 3 + 5 = 20</code>. Swapping <code>MUL</code> for <code>SUB</code> gives <code>12 - 3 + 5 = 14</code>, which <code>ymm</code> confirms when you run it (the file is <code>p9.yb</code>). In the same way, <code>LT</code> can become <code>GT</code> to flip a loop, <code>JUMP_IF_FALSE</code> can become <code>POP_JUMP_IF_FALSE</code> if you also fix the stack, and <code>GET_VAR 3</code> can name another global by changing the constant that it indexes. It is also possible to swap an instruction for one with a <strong>different</strong> number of operands, but then every later instruction moves, so every jump that crosses the change must be recomputed, and the addresses in the file must be updated if you want to keep reading it.</p>
+<p>You can add code at the end of a function without disturbing any jump, because no jump crosses the end. This program prints the sum of squares. The file <code>sumsq_add.yb</code> is the compiled <code>sumsq.yb</code> with one new constant (<code>6 : STR "patched"</code>) and four new instructions before the final <code>NOTYPE</code>.</p>
+<pre><code class="language-ymm">define function square(n) -&gt; int(): {
+    return n * n
+}
+
+define function main(): {
+    let total = 0
+    for i in range(1, 4) do: {
+        total += square(i)
+    }
+    println(total)
+}
+</code></pre>
+<pre><code class="language-bash">ymm -c -h sumsq.ymm
+diff sumsq.yb sumsq_add.yb
+ymm sumsq_add.yb
+</code></pre>
+<pre><code class="language-text">warning[W0044 never-changed]: 'n' is never changed
+ --&gt; sumsq.ymm:1:24
+  |
+1 | define function square(n) -&gt; int(): {
+  |                        ^ only read
+  = help: write `const n` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const n`
+1 ~ define function square(const n) -&gt; int(): {
+
+warning: sumsq.ymm (1 warning)
+Successfully compiled to sumsq.yb
+42a43
+&gt;     6 : STR "patched"
+66c67,71
+&lt;     0043  NOTYPE @5:1
+---
+&gt;     0043  CONSTANT 6
+&gt;     0045  GET_VAR 5
+&gt;     0047  CALL 1
+&gt;     0049  POP
+&gt;     0050  NOTYPE @5:1
+14
+patched
+</code></pre>
+<p>The new instructions are <code>CONSTANT 6</code>, <code>GET_VAR 5</code> (<code>println</code>), <code>CALL 1</code> and <code>POP</code>. The constant was added at the end of the pool, so no index changed. The new addresses (0043 to 0049) are the real ones, but the <code>NOTYPE</code> and the <code>RETURN</code> below them still show their old addresses, 0043 and 0044, in the file. That does not matter, because the loader ignores addresses. It would matter if you wanted to read the file again with confidence.</p>
+<h3 id="16103-patching-a-binary-file"><a class="header" href="#16103-patching-a-binary-file">16.10.3 Patching a binary file</a></h3>
+<p>A <code>.ymc</code> can be patched with a hex editor or with <code>dd</code>. It is more work, because you have to find the bytes, and it is limited to changes that keep the size of the file the same. The chunk is stored as a code size, the code bytes, a constant count and then the constants (section 15.1.9). An integer constant is a type byte (2 for <code>INT</code>), a flag byte for const (0) and eight bytes of value, little-endian. The price 12 therefore looks like <code>02 00 0c 00 00 00 00 00 00 00</code> somewhere in the file. Look for it.</p>
+<pre><code class="language-bash">xxd -s 432 -l 16 price.ymc
+</code></pre>
+<pre><code class="language-text">000001b0: 0200 0c00 0000 0000 0000 0200 0300 0000  ................
+</code></pre>
+<p>(The offset 432 depends on the length of the source path stored in the header, which is why it differs from machine to machine. Find the pattern with <code>xxd price.ymc</code> and look for <code>0200 0c00 0000</code>.) The value byte is at offset 434. Replace it by 20 (hexadecimal 14) with <code>dd</code>, and run the result.</p>
+<pre><code class="language-bash">cp price.ymc p3.ymc
+printf '\x14' | dd of=p3.ymc bs=1 seek=434 conv=notrunc 2&gt;/dev/null
+cmp -l price.ymc p3.ymc
+ymm p3.ymc 2&gt;&amp;1 | head -1
+</code></pre>
+<pre><code class="language-text">435  14  24
+total: 65
+</code></pre>
+<p><code>cmp -l</code> lists the one byte that differs: offset 435 in its one-based counting, old value 14 (octal for 12), new value 24 (octal for 20). The program prints 65, as with the text patch. Anything that changes the length of the file, such as a longer string, would change the counts that follow it and corrupt every offset in the file, so that is what the text format is for.</p>
+<h3 id="16104-the-line-table-and-the-source-header"><a class="header" href="#16104-the-line-table-and-the-source-header">16.10.4 The line table and the source header</a></h3>
+<p>Two kinds of information in the file are not code: the positions (<code>@line:col</code>) and the <code>.source</code> header. They do not affect what the program does, but they affect what its error messages say, and the VM trusts them completely.</p>
+<p>Take the error in <code>price.ymm</code>: the division at line 7, column 16. The compiled program reports it with the source line quoted, because the <code>.ymm</code> still has the size and the hash that the header says it has.</p>
+<pre><code class="language-bash">ymm price.yb 2&gt;&amp;1 | tail -9
+</code></pre>
+<pre><code class="language-text">total: 41
+error[E0050 DivisionByZeroError]: Division by zero
+ --&gt; price.ymm:7:16  in main()
+  |
+7 |     println(10 / 0)
+  |                ^
+  = note: DivisionByZeroError (code -3400100): a number was divided by zero
+
+Program crashed: error code -3400100, process exit status 1
+</code></pre>
+<p>The report is made from three things: the position of the failing instruction (<code>@7:16</code> on the <code>DIV</code>), the source file named in the header, and the check that the file is unchanged. Change the position, and the report follows it.</p>
+<pre><code class="language-bash">sed 's/^    0019  DIV @7:16$/    0019  DIV @2:12/' price.yb &gt; p4.yb
+ymm p4.yb 2&gt;&amp;1 | tail -9
+</code></pre>
+<pre><code class="language-text">total: 41
+error[E0050 DivisionByZeroError]: Division by zero
+ --&gt; price.ymm:2:12  in main()
+  |
+2 |     return price * qty + 5
+  |            ^^^^^
+  = note: DivisionByZeroError (code -3400100): a number was divided by zero
+
+Program crashed: error code -3400100, process exit status 1
+</code></pre>
+<p>The error is the same division, but the report points at line 2 of the source and quotes <code>return price * qty + 5</code>, because that is where the line table says it is. The VM does not check that the position is sensible. If you strip all positions, the report keeps only the file name and the function.</p>
+<pre><code class="language-bash">sed 's/ @[0-9:]*//' price.yb &gt; p5.yb
+ymm p5.yb 2&gt;&amp;1 | tail -6
+</code></pre>
+<pre><code class="language-text">total: 41
+error[E0050 DivisionByZeroError]: Division by zero
+ --&gt; price.ymm  in main()
+  = note: DivisionByZeroError (code -3400100): a number was divided by zero
+
+Program crashed: error code -3400100, process exit status 1
+</code></pre>
+<p>And if you remove the <code>.source</code> line, the report names the file after the <code>.yb</code> file (with <code>.ymm</code> in place of <code>.yb</code>), keeps the position, and cannot quote a line, because it has no source to quote.</p>
+<pre><code class="language-bash">grep -v '^.source' price.yb &gt; p6.yb
+ymm p6.yb 2&gt;&amp;1 | tail -6
+</code></pre>
+<pre><code class="language-text">total: 41
+error[E0050 DivisionByZeroError]: Division by zero
+ --&gt; p6.ymm:7:16  in main()
+  = note: DivisionByZeroError (code -3400100): a number was divided by zero
+
+Program crashed: error code -3400100, process exit status 1
+</code></pre>
+<p>The same mechanism lets a hand-written file borrow a source. <code>divide.yb</code> is a tiny hand-written program that divides 10 by 0, with the position <code>@7:16</code> on the <code>DIV</code>. Without a header it reports only the position. Now copy the <code>.source</code> line from <code>price.yb</code> into a copy of it.</p>
+<pre><code class="language-bash">ymm divide.yb
+(head -1 divide.yb; grep '^.source' ../edit/price.yb; tail -n +2 divide.yb) &gt; divide_src.yb
+ymm divide_src.yb
+</code></pre>
+<pre><code class="language-text">error[E0050 DivisionByZeroError]: Division by zero
+ --&gt; divide.ymm:7:16  in main()
+  = note: DivisionByZeroError (code -3400100): a number was divided by zero
+
+Program crashed: error code -3400100, process exit status 1
+error[E0050 DivisionByZeroError]: Division by zero
+ --&gt; price.ymm:7:16  in main()
+  |
+7 |     println(10 / 0)
+  |                ^
+  = note: DivisionByZeroError (code -3400100): a number was divided by zero
+
+Program crashed: error code -3400100, process exit status 1
+</code></pre>
+<p>The hand-written file now shows line 7 of <code>price.ymm</code> as if it had compiled from it. That is a harmless trick here, but it shows the limit of the mechanism. The header says “these lines belong to this source”, and the loader believes it. It is not a signature that proves the bytecode came from that source. A patched program keeps its old header, so its errors keep quoting the source it was compiled from, even though it no longer does what that source says. If you patch a program in a way that matters, remove the <code>.source</code> line, or you will send whoever reads the error report to a line of code that is not running.</p>
+<h3 id="16105-what-can-go-wrong-and-what-cannot"><a class="header" href="#16105-what-can-go-wrong-and-what-cannot">16.10.5 What can go wrong, and what cannot</a></h3>
 <div class="table-wrapper">
 <table>
 <thead>
-<tr><th>Function</th><th>Strict signature</th><th>Effect (not run)</th></tr>
+<tr><th>Edit</th><th>Allowed?</th><th>Why</th></tr>
 </thead>
 <tbody>
-<tr><td><code>key_down(key)</code></td><td><code>key_down(int) -&gt; None</code></td><td>presses and holds a key</td></tr>
-<tr><td><code>key_up(key)</code></td><td><code>key_up(int) -&gt; None</code></td><td>releases it</td></tr>
-<tr><td><code>key_press(key)</code></td><td><code>key_press(int) -&gt; None</code></td><td>presses and releases</td></tr>
-<tr><td><code>mouse_move(x, y)</code></td><td><code>mouse_move(int, int) -&gt; None</code></td><td>moves the pointer to screen position <code>x</code>, <code>y</code></td></tr>
-<tr><td><code>mouse_down(button)</code></td><td><code>mouse_down(int) -&gt; None</code></td><td>presses a button: 0 left, 1 right, 2 middle</td></tr>
-<tr><td><code>mouse_up(button)</code></td><td><code>mouse_up(int) -&gt; None</code></td><td>releases it</td></tr>
-<tr><td><code>mouse_click(button)</code></td><td><code>mouse_click(int) -&gt; None</code></td><td>presses and releases</td></tr>
-<tr><td><code>mouse_click_every(button, ms, escape_key)</code></td><td><code>mouse_click_every(int, int, int) -&gt; None</code></td><td>clicks every <code>ms</code> milliseconds until <code>escape_key</code> is held down</td></tr>
+<tr><td>Change the value of a constant</td><td>yes</td><td>nothing depends on it except the program’s meaning</td></tr>
+<tr><td>Add a constant at the end of the pool</td><td>yes</td><td>existing indexes stay</td></tr>
+<tr><td>Insert a constant in the middle</td><td>no</td><td>every later index moves; instructions are not updated</td></tr>
+<tr><td>Replace an instruction by one of the same width</td><td>yes</td><td>addresses stay</td></tr>
+<tr><td>Replace an instruction by one of a different width</td><td>with care</td><td>all later addresses move; recompute every jump that crosses the change</td></tr>
+<tr><td>Insert or delete an instruction in straight-line code before a jump</td><td>with care</td><td>the same</td></tr>
+<tr><td>Add instructions at the end of a function, before the last <code>RETURN</code></td><td>yes</td><td>no jump crosses the end</td></tr>
+<tr><td>Delete a line without replacing it</td><td>usually breaks</td><td>jump offsets still count the old bytes</td></tr>
+<tr><td>Edit a <code>.ymc</code> and change its size</td><td>no</td><td>counts and offsets in the file stop agreeing</td></tr>
+<tr><td>Edit the <code>.source</code> line</td><td>allowed, and a lie</td><td>the hash is not a check on the bytecode</td></tr>
 </tbody>
 </table>
 </div>
-<p>Every argument is an integer; a string, a float or a missing argument is an error before anything reaches the desktop. A plain integer is a platform key code (an X11 key symbol on Linux, such as <code>0x61</code> for <code>a</code>; a virtual-key code on Windows). For portable code use the <code>Key</code> enum.</p>
-<p><strong>Warning.</strong> <code>mouse_click_every</code> loops until the escape key is down. Without an X display the key can never be seen as down, so the call never returns. Always test it with a key you can press, and never run it in a program you cannot interrupt.</p>
-<h3 id="16102-the-key-enum"><a class="header" href="#16102-the-key-enum">16.10.2 The Key enum</a></h3>
-<p><code>Events.Key</code> has 67 members: <code>A</code> to <code>Z</code>, <code>NUM_0</code> to <code>NUM_9</code>, <code>F1</code> to <code>F12</code>, <code>ESCAPE</code>, <code>ENTER</code>, <code>TAB</code>, <code>SPACE</code>, <code>BACKSPACE</code>, <code>DELETE</code>, <code>INSERT</code>, <code>HOME</code>, <code>END</code>, <code>PAGE_UP</code>, <code>PAGE_DOWN</code>, <code>LEFT</code>, <code>UP</code>, <code>RIGHT</code>, <code>DOWN</code>, <code>SHIFT</code>, <code>CTRL</code>, <code>ALT</code> and <code>CAPS_LOCK</code>. Each value is the number <code>0x40000000</code> plus the member’s position, which is above every key code of both systems, so the functions can tell a <code>Key</code> from a platform code: a <code>Key</code> is translated to the platform’s code and any other integer passes through unchanged.</p>
-<pre><code class="language-ymm">import Events
-
-define function main(): {
-   let const K = Events.Key
-   println(K.count(), K.names()[:5], K.names()[-3:])
-   println(K.A, K.Z - K.A, K.NUM_0 - K.Z, K.F12 - K.F1)
-   println(K.name(K.ENTER), K.value("TAB") - K.A, K.A &lt; K.B)
-   println(typeof(K.A), typeof(K))
-   println(K.A === 0x40000000, K.A !== 0x61)
-}
-</code></pre>
-<pre><code class="language-text">67 ["A", "B", "C", "D", "E"] ["CTRL", "ALT", "CAPS_LOCK"]
-1073741824 25 1 11
-ENTER 50 true
-integer class
-true true
-</code></pre>
-<h3 id="16103-errors"><a class="header" href="#16103-errors">16.10.3 Errors</a></h3>
-<pre><code class="language-ymm">import Events
-
-define function main(): {
-   try: { Events.key_press("a") } catch TypeError as e do: { println(e.message) }
-   try: { Events.key_down() } catch MissingArgumentError as e do: { println(e.message) }
-   try: { Events.key_up(1, 2) } catch TooManyArgumentsError as e do: { println(e.message) }
-   try: { Events.mouse_move(1) } catch MissingArgumentError as e do: { println(e.message) }
-   try: { Events.mouse_move(1.5, 2) } catch TypeError as e do: { println(e.message) }
-   try: { Events.mouse_down("left") } catch TypeError as e do: { println(e.message) }
-   try: { Events.mouse_click_every(0, 100) } catch MissingArgumentError as e do: { println(e.message) }
-   try: { Events.mouse_click_every(0, "fast", 27) } catch TypeError as e do: { println(e.message) }
-   try: { Events.type_text("x") } catch AttributeError as e do: { println(e.message) }
-}
-</code></pre>
-<pre><code class="language-text">Events.key_press() needs an integer for 'key', got string()
-Events.key_down() is missing the argument 'key'
-Events.key_up() takes at most 1 argument, got 2
-Events.mouse_move() is missing the argument 'y'
-Events.mouse_move() needs an integer for 'x', got float()
-Events.mouse_down() needs an integer for 'button', got string()
-Events.mouse_click_every() is missing the argument 'escape_key'
-Events.mouse_click_every() needs an integer for 'interval', got string()
-'Events' object has no attribute 'type_text'
-</code></pre>
-<p>All of these happen before any event is sent, so they are safe to run. (The manual page says “ERRORS: None” for these functions; the argument checks are real.)</p>
-<h3 id="16104-strict-mode"><a class="header" href="#16104-strict-mode">16.10.4 Strict mode</a></h3>
-<p>The checker has a row for every function, so wrong calls are compile errors:</p>
-<pre><code class="language-ymm">#mode=strict
-import Events
-
-define function main() -&gt; None: {
-   Events.key_press("a")
-   Events.mouse_click(Events.Key.A, 1)
-   let const k: int = Events.Key.ENTER
-   println(k)
-}
-</code></pre>
-<pre><code class="language-text">error[S0028 overload-resolution]: no signature of Events.key_press takes (str)
- --&gt; events_strict_bad.ymm:5:10
-  |
-5 |    Events.key_press("a")
-  |          ^
-  = help: the signatures are:
-  @Events.key_press(int) -&gt; None
-
-error[S0019 bad-call]: wrong number of arguments for Events.mouse_click: got 2
- --&gt; events_strict_bad.ymm:6:10
-  |
-6 |    Events.mouse_click(Events.Key.A, 1)
-  |          ^
-  = help: the signatures are:
-  @Events.mouse_click(int) -&gt; None
-
-error: could not compile events_strict_bad.ymm (2 errors)
-</code></pre>
-<p>A key can be written <code>Events.Key.A</code> or as an integer: both have type <code>int</code> in strict code.</p>
+<p>The verifier is the safety net for all of these: a patch that breaks the structure of a function is refused at load, with a message that points at the address. A patch that keeps the structure and changes the meaning is accepted. This is the reason a <code>.ymc</code> or a <code>.yb</code> from a source you do not know should be treated like any executable.</p>
+<h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
+<p>Exercise 16-39. Patch <code>edit/price.yb</code> so that the program prints <code>total: 31</code>. Do it with a single instruction swap.</p>
+<p>Exercise 16-40. Add a line to <code>edit/sumsq.yb</code> that prints the number <code>99</code> after the sum. Which constants and instructions do you need?</p>
+<p>Exercise 16-41. Find the byte pattern of the constant <code>3</code> in <code>edit/price.ymc</code> (the quantity) and patch it to <code>4</code>. What is the new total?</p>
+<p>Exercise 16-42. Compile a program of your own that has an error at line 5. Edit the <code>.yb</code> so that the error is reported at line 1 instead. What do you have to change?</p>
 
                     </main>
 

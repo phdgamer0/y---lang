@@ -3,7 +3,7 @@
     <head>
         <!-- Book generated using mdBook -->
         <meta charset="UTF-8">
-        <title>16.6 Vector - The y-- Book</title>
+        <title>16.6 The complete opcode reference - The y-- Book</title>
 
 
         <!-- Custom HTML head -->
@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
+            window.path_to_searchindex_js = "searchindex-36efa68e.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-04f2e6ff.js"></script>
+        <script src="toc-a46c433f.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -173,215 +173,164 @@
 
                 <div id="mdbook-content" class="content">
                     <main>
-                        <h2 id="166-vector"><a class="header" href="#166-vector">16.6 Vector</a></h2>
-<p>A vector is a fixed-length list of numbers with arithmetic: <code>+</code>, <code>-</code>, scalar <code>*</code> and <code>/</code>, a dot product, a cross product, a length. The type is built in. A literal in angle brackets, <code>&lt;1, 2, 3&gt;</code>, works anywhere, and its methods work without any import. The <code>Vector</code> module exists for one reason: it adds the function <code>vector(...)</code>, which builds a vector from values computed at run time. Section 13.12 teaches the type; this section is the complete reference.</p>
-<h3 id="1661-reference-the-constructor"><a class="header" href="#1661-reference-the-constructor">16.6.1 Reference: the constructor</a></h3>
+                        <h2 id="166-the-complete-opcode-reference"><a class="header" href="#166-the-complete-opcode-reference">16.6 The complete opcode reference</a></h2>
+<p>This is every opcode of the VM, in the order of the enum in <code>include/ylang/objects.hpp</code>, which is also the order of the numbers in the binary format (the byte <code>00</code> is <code>CONSTANT</code>, <code>06</code> is <code>DEFINE_VAR</code>, <code>6f</code> is <code>RETURN</code>). The columns are the number of the opcode, its mnemonic, its operand bytes in the order they appear in a <code>.yb</code> line, its stack effect, and a short note. In the stack effects, the top of the stack is on the right, <code>[a b -&gt; r]</code> pops <code>b</code> and then <code>a</code> and pushes <code>r</code>, and a bare <code>[ ]</code> means that the instruction does not touch the stack. A lower-case name in the operands (<code>k</code>, <code>s</code>, <code>n</code>, <code>argc</code>) stands for one byte, and <code>hi lo</code> for a 2-byte number with the high byte first. The stack effects are the ones the verifier uses when it counts the stack (section 16.9) and the ones the VM implements; where the two forms of a count depend on an operand, the note says so.</p>
+<p>Instructions that the compiler never emits, or that the VM refuses to run, are marked in the note, and section 16.5.13 explains them.</p>
 <div class="table-wrapper">
 <table>
 <thead>
-<tr><th>Call</th><th>Strict signature</th><th>Result</th></tr>
+<tr><th>No.</th><th>Opcode</th><th>Operands</th><th>Stack effect</th><th>Notes</th></tr>
 </thead>
 <tbody>
-<tr><td><code>vector(x, y, ...)</code></td><td>numbers to <code>vector[int]</code> or <code>vector[float]</code></td><td>a vector with one component per argument</td></tr>
-<tr><td><code>vector()</code></td><td><code>vector[float]</code></td><td>the 3-dimensional zero vector <code>&lt;0.0, 0.0, 0.0&gt;</code></td></tr>
+<tr><td>0</td><td><code>CONSTANT</code></td><td><code>k</code></td><td><code>[ -&gt; v]</code></td><td>push constant k</td></tr>
+<tr><td>1</td><td><code>CONSTANT_LONG</code></td><td><code>hi lo</code></td><td><code>[ -&gt; v]</code></td><td>push constant hi*256+lo</td></tr>
+<tr><td>2</td><td><code>TRUE</code></td><td></td><td><code>[ -&gt; true]</code></td><td></td></tr>
+<tr><td>3</td><td><code>FALSE</code></td><td></td><td><code>[ -&gt; false]</code></td><td></td></tr>
+<tr><td>4</td><td><code>NONE</code></td><td></td><td><code>[ -&gt; None]</code></td><td></td></tr>
+<tr><td>5</td><td><code>NOTYPE</code></td><td></td><td><code>[ -&gt; NoType]</code></td><td>the “no value” marker; ends every function</td></tr>
+<tr><td>6</td><td><code>DEFINE_VAR</code></td><td><code>n flags</code></td><td><code>[v -&gt; ]</code></td><td>create global named by constant n; flags 1 const, 2 type-locked; a function of the same name becomes an overload</td></tr>
+<tr><td>7</td><td><code>GET_VAR</code></td><td><code>n</code></td><td><code>[ -&gt; v]</code></td><td>read global; NameError if missing</td></tr>
+<tr><td>8</td><td><code>SET_VAR</code></td><td><code>n</code></td><td><code>[v -&gt; v]</code></td><td>assign to existing global</td></tr>
+<tr><td>9</td><td><code>DEEP_COPY</code></td><td></td><td><code>[v -&gt; copy]</code></td><td><code>$x</code></td></tr>
+<tr><td>10</td><td><code>REF_LOCAL</code></td><td><code>s</code></td><td><code>[ -&gt; ref]</code></td><td>reference to local slot s (<code>@x</code>)</td></tr>
+<tr><td>11</td><td><code>DEFINE_REF</code></td><td><code>n sub [t]</code></td><td><code>[ ] or [base idx -&gt; ]</code></td><td>top-level <code>let n = @...</code>; sub 12 (REF_VAR) takes a third operand t, the target global; sub 13 (REF_INDEX) takes base and index from the stack</td></tr>
+<tr><td>12</td><td><code>REF_VAR</code></td><td><code>n</code></td><td><code>[ -&gt; ref]</code></td><td>reference to global n</td></tr>
+<tr><td>13</td><td><code>REF_INDEX</code></td><td></td><td><code>[base idx -&gt; ref]</code></td><td>reference to an element</td></tr>
+<tr><td>14</td><td><code>SET_REF</code></td><td><code>n sub [t]</code></td><td><code>[ ]</code></td><td>rebind an existing reference variable (same operands as DEFINE_REF)</td></tr>
+<tr><td>15</td><td><code>SHALLOW_COPY</code></td><td></td><td><code>[v -&gt; copy]</code></td><td>plain copy made by let, assignment and arguments</td></tr>
+<tr><td>16</td><td><code>MULTI_SET</code></td><td></td><td></td><td>not implemented: InternalError</td></tr>
+<tr><td>17</td><td><code>GET_LOCAL</code></td><td><code>s</code></td><td><code>[ -&gt; v]</code></td><td>push slot s (sees through a reference)</td></tr>
+<tr><td>18</td><td><code>SET_LOCAL</code></td><td><code>s</code></td><td><code>[v -&gt; v]</code></td><td>store top in slot s</td></tr>
+<tr><td>19</td><td><code>INC_LOCAL</code></td><td><code>s</code></td><td><code>[ ]</code></td><td>add 1 to slot s in place; must be followed by SET_LOCAL_POP s, which the VM skips on the fast path</td></tr>
+<tr><td>20</td><td><code>SET_FLAGS</code></td><td><code>flags</code></td><td><code>[v -&gt; v]</code></td><td>mark top const (1) or type-locked (2)</td></tr>
+<tr><td>21</td><td><code>REF_PROPERTY</code></td><td><code>n</code></td><td><code>[obj -&gt; ref]</code></td><td>reference to field n</td></tr>
+<tr><td>22</td><td><code>DELETE</code></td><td></td><td><code>[ref -&gt; None]</code></td><td>empty the target of a reference; <code>delete d[k]</code> removes the key</td></tr>
+<tr><td>23</td><td><code>ADD</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>a + b</td></tr>
+<tr><td>24</td><td><code>SUB</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>a - b</td></tr>
+<tr><td>25</td><td><code>MUL</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>a * b</td></tr>
+<tr><td>26</td><td><code>DIV</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>a / b (float result for ints)</td></tr>
+<tr><td>27</td><td><code>FAST_IADD</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>never emitted; trusts that both are ints</td></tr>
+<tr><td>28</td><td><code>FAST_ISUB</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>never emitted</td></tr>
+<tr><td>29</td><td><code>FAST_IMUL</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>never emitted</td></tr>
+<tr><td>30</td><td><code>FAST_IDIV</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>never emitted</td></tr>
+<tr><td>31</td><td><code>FAST_FADD</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>never emitted; trusts floats</td></tr>
+<tr><td>32</td><td><code>FAST_FSUB</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>never emitted</td></tr>
+<tr><td>33</td><td><code>FAST_FMUL</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>never emitted</td></tr>
+<tr><td>34</td><td><code>FAST_FDIV</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>never emitted</td></tr>
+<tr><td>35</td><td><code>FAST_SADD</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>never emitted; string join</td></tr>
+<tr><td>36</td><td><code>CTLE_TICK</code></td><td></td><td><code>[ ]</code></td><td>compile-time evaluator counter; not in saved files</td></tr>
+<tr><td>37</td><td><code>FLOOR_DIV</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>a // b</td></tr>
+<tr><td>38</td><td><code>MOD</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>a % b</td></tr>
+<tr><td>39</td><td><code>POW</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>a ** b</td></tr>
+<tr><td>40</td><td><code>IADD</code></td><td></td><td><code>[a b -&gt; r]</code></td><td><code>+=</code>: in place for strings, <code>__plus_eq__</code> for objects</td></tr>
+<tr><td>41</td><td><code>ISUB</code></td><td></td><td><code>[a b -&gt; r]</code></td><td><code>-=</code></td></tr>
+<tr><td>42</td><td><code>IMUL</code></td><td></td><td><code>[a b -&gt; r]</code></td><td><code>*=</code></td></tr>
+<tr><td>43</td><td><code>IDIV</code></td><td></td><td><code>[a b -&gt; r]</code></td><td><code>/=</code></td></tr>
+<tr><td>44</td><td><code>IFLOOR_DIV</code></td><td></td><td><code>[a b -&gt; r]</code></td><td><code>//=</code></td></tr>
+<tr><td>45</td><td><code>IMOD</code></td><td></td><td><code>[a b -&gt; r]</code></td><td><code>%=</code></td></tr>
+<tr><td>46</td><td><code>IPOW</code></td><td></td><td><code>[a b -&gt; r]</code></td><td><code>**=</code></td></tr>
+<tr><td>47</td><td><code>DUP</code></td><td></td><td><code>[a -&gt; a a]</code></td><td></td></tr>
+<tr><td>48</td><td><code>DUP_2</code></td><td></td><td><code>[a b -&gt; a b a b]</code></td><td></td></tr>
+<tr><td>49</td><td><code>EQ</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>loose <code>==</code></td></tr>
+<tr><td>50</td><td><code>NEQ</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>loose <code>!=</code></td></tr>
+<tr><td>51</td><td><code>LT</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>a &lt; b</td></tr>
+<tr><td>52</td><td><code>GT</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>a &gt; b</td></tr>
+<tr><td>53</td><td><code>LTE</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>a &lt;= b</td></tr>
+<tr><td>54</td><td><code>GTE</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>a &gt;= b</td></tr>
+<tr><td>55</td><td><code>COLON</code></td><td></td><td><code>[k v -&gt; pair]</code></td><td>pairs a key with its value (dict entries, keyword arguments)</td></tr>
+<tr><td>56</td><td><code>STRICT_NEQ</code></td><td></td><td><code>[a b -&gt; r]</code></td><td><code>!==</code></td></tr>
+<tr><td>57</td><td><code>NOT</code></td><td></td><td><code>[a -&gt; r]</code></td><td><code>not a</code></td></tr>
+<tr><td>58</td><td><code>AND</code></td><td></td><td></td><td>not implemented (<code>and</code> is compiled to jumps)</td></tr>
+<tr><td>59</td><td><code>OR</code></td><td></td><td></td><td>not implemented (<code>or</code> is compiled to jumps)</td></tr>
+<tr><td>60</td><td><code>XOR</code></td><td></td><td><code>[a b -&gt; r]</code></td><td><code>xor</code></td></tr>
+<tr><td>61</td><td><code>IS</code></td><td></td><td><code>[a b -&gt; r]</code></td><td><code>is</code></td></tr>
+<tr><td>62</td><td><code>IN</code></td><td></td><td></td><td>not implemented (<code>is in</code> is IS_IN)</td></tr>
+<tr><td>63</td><td><code>IS_NOT</code></td><td></td><td><code>[a b -&gt; r]</code></td><td><code>is not</code></td></tr>
+<tr><td>64</td><td><code>STRICT_EQ</code></td><td></td><td><code>[a b -&gt; r]</code></td><td><code>===</code></td></tr>
+<tr><td>65</td><td><code>IS_IN</code></td><td></td><td><code>[a b -&gt; r]</code></td><td><code>is in</code></td></tr>
+<tr><td>66</td><td><code>IS_NOT_IN</code></td><td></td><td><code>[a b -&gt; r]</code></td><td><code>is not in</code></td></tr>
+<tr><td>67</td><td><code>NXOR</code></td><td></td><td><code>[a b -&gt; r]</code></td><td><code>nxor</code></td></tr>
+<tr><td>68</td><td><code>NAND</code></td><td></td><td><code>[a b -&gt; r]</code></td><td><code>nand</code></td></tr>
+<tr><td>69</td><td><code>NOR</code></td><td></td><td><code>[a b -&gt; r]</code></td><td><code>nor</code></td></tr>
+<tr><td>70</td><td><code>NEGATE</code></td><td></td><td><code>[a -&gt; r]</code></td><td><code>-a</code></td></tr>
+<tr><td>71</td><td><code>INCREMENT</code></td><td></td><td></td><td>not implemented</td></tr>
+<tr><td>72</td><td><code>DECREMENT</code></td><td></td><td></td><td>not implemented</td></tr>
+<tr><td>73</td><td><code>BITWISE_AND</code></td><td></td><td><code>[a b -&gt; r]</code></td><td></td></tr>
+<tr><td>74</td><td><code>BITWISE_OR</code></td><td></td><td><code>[a b -&gt; r]</code></td><td></td></tr>
+<tr><td>75</td><td><code>BITWISE_XOR</code></td><td></td><td><code>[a b -&gt; r]</code></td><td></td></tr>
+<tr><td>76</td><td><code>BITWISE_NOT</code></td><td></td><td><code>[a -&gt; r]</code></td><td></td></tr>
+<tr><td>77</td><td><code>BITWISE_SHL</code></td><td></td><td><code>[a b -&gt; r]</code></td><td></td></tr>
+<tr><td>78</td><td><code>BITWISE_SHR</code></td><td></td><td><code>[a b -&gt; r]</code></td><td></td></tr>
+<tr><td>79</td><td><code>PRE_INCREMENT</code></td><td></td><td></td><td>not implemented</td></tr>
+<tr><td>80</td><td><code>PRE_DECREMENT</code></td><td></td><td></td><td>not implemented</td></tr>
+<tr><td>81</td><td><code>BUILD_LIST</code></td><td><code>n</code></td><td><code>[v1..vn -&gt; list]</code></td><td></td></tr>
+<tr><td>82</td><td><code>BUILD_TUPLE</code></td><td><code>n</code></td><td><code>[v1..vn -&gt; tuple]</code></td><td></td></tr>
+<tr><td>83</td><td><code>BUILD_SET</code></td><td><code>n</code></td><td><code>[v1..vn -&gt; set]</code></td><td></td></tr>
+<tr><td>84</td><td><code>BUILD_DICT</code></td><td><code>n</code></td><td><code>[p1..pn -&gt; dict]</code></td><td>n pairs made by COLON</td></tr>
+<tr><td>85</td><td><code>UNPACK_DICT</code></td><td></td><td><code>[dict -&gt; keys values]</code></td><td>two lists, for <code>for k, v in d</code></td></tr>
+<tr><td>86</td><td><code>BUILD_RANGE</code></td><td><code>flags</code></td><td><code>[start end step -&gt; range]</code></td><td>flag 1 start included, 2 end included</td></tr>
+<tr><td>87</td><td><code>BUILD_VECTOR</code></td><td><code>n</code></td><td><code>[v1..vn -&gt; vector]</code></td><td>elements must be numbers</td></tr>
+<tr><td>88</td><td><code>BUILD_FSTRING</code></td><td><code>n</code></td><td><code>[p1..pn -&gt; string]</code></td><td>joins the pieces</td></tr>
+<tr><td>89</td><td><code>BUILD_FILE</code></td><td></td><td></td><td>not implemented</td></tr>
+<tr><td>90</td><td><code>BUILD_SLICE</code></td><td></td><td><code>[start end step -&gt; slice]</code></td><td></td></tr>
+<tr><td>91</td><td><code>CLASS</code></td><td><code>p</code></td><td><code>[parents.. name -&gt; class]</code></td><td>p parent classes below the name</td></tr>
+<tr><td>92</td><td><code>METHOD</code></td><td><code>a</code></td><td><code>[class fn -&gt; class]</code></td><td>a: 0 public, 1 private, 2 protected</td></tr>
+<tr><td>93</td><td><code>GET_PROPERTY</code></td><td><code>n</code></td><td><code>[obj -&gt; v]</code></td><td>field or class member n</td></tr>
+<tr><td>94</td><td><code>SET_PROPERTY</code></td><td><code>n f</code></td><td><code>[obj v -&gt; v]</code></td><td>f: 16 declaration (<code>let self.n</code>), 4 const, 8 type-locked</td></tr>
+<tr><td>95</td><td><code>INC_PROPERTY</code></td><td><code>n inc prefix</code></td><td><code>[obj -&gt; v]</code></td><td><code>obj.n++</code> and friends</td></tr>
+<tr><td>96</td><td><code>CLASS_FIELD</code></td><td><code>f n</code></td><td><code>[class v -&gt; class]</code></td><td>f: access in low 2 bits, 4 const, 8 type-locked</td></tr>
+<tr><td>97</td><td><code>SUPER</code></td><td></td><td><code>[ -&gt; super]</code></td><td>reads slots 0 and 1 of the frame</td></tr>
+<tr><td>98</td><td><code>LIST_APPEND</code></td><td><code>d</code></td><td><code>[.. list .. v -&gt; ..]</code></td><td>list is d below the top after the pop</td></tr>
+<tr><td>99</td><td><code>SET_ADD</code></td><td><code>d</code></td><td><code>[.. set .. v -&gt; ..]</code></td><td>same</td></tr>
+<tr><td>100</td><td><code>DICT_SET</code></td><td><code>d</code></td><td><code>[.. dict .. k v -&gt; ..]</code></td><td>dict is d below the top after the two pops</td></tr>
+<tr><td>101</td><td><code>LIST_TO_TUPLE</code></td><td></td><td><code>[list -&gt; tuple]</code></td><td></td></tr>
+<tr><td>102</td><td><code>LIST_TO_VECTOR</code></td><td></td><td><code>[list -&gt; vector]</code></td><td></td></tr>
+<tr><td>103</td><td><code>GET_INDEX</code></td><td></td><td><code>[base idx -&gt; v]</code></td><td>also slicing and string indexing</td></tr>
+<tr><td>104</td><td><code>SET_INDEX</code></td><td></td><td><code>[base idx v -&gt; v]</code></td><td></td></tr>
+<tr><td>105</td><td><code>INC_INDEX</code></td><td><code>inc prefix</code></td><td><code>[base idx -&gt; v]</code></td><td><code>xs[i]++</code></td></tr>
+<tr><td>106</td><td><code>INVOKE</code></td><td><code>n argc</code></td><td><code>[recv a1..an -&gt; r]</code></td><td>call method n</td></tr>
+<tr><td>107</td><td><code>CALL</code></td><td><code>argc</code></td><td><code>[a1..an callee -&gt; r]</code></td><td>callee on top</td></tr>
+<tr><td>108</td><td><code>JUMP</code></td><td><code>hi lo</code></td><td><code>[ ]</code></td><td>forward jump</td></tr>
+<tr><td>109</td><td><code>JUMP_IF_FALSE</code></td><td><code>hi lo</code></td><td><code>[v -&gt; v]</code></td><td>forward if top is false; does not pop</td></tr>
+<tr><td>110</td><td><code>LOOP</code></td><td><code>hi lo</code></td><td><code>[ ]</code></td><td>backward jump</td></tr>
+<tr><td>111</td><td><code>RETURN</code></td><td></td><td><code>[v -&gt; ]</code></td><td>leave the frame; v goes to the caller</td></tr>
+<tr><td>112</td><td><code>TO_STREAM</code></td><td></td><td><code>[iterable -&gt; stream]</code></td><td></td></tr>
+<tr><td>113</td><td><code>JUMP_IF_NOT_LT</code></td><td><code>s k hi lo</code></td><td><code>[ ]</code></td><td>jump forward unless local s &lt; integer constant k</td></tr>
+<tr><td>114</td><td><code>BREAK</code></td><td></td><td></td><td>not implemented</td></tr>
+<tr><td>115</td><td><code>CONTINUE</code></td><td></td><td></td><td>not implemented</td></tr>
+<tr><td>116</td><td><code>SKIP</code></td><td></td><td></td><td>not implemented</td></tr>
+<tr><td>117</td><td><code>OMIT</code></td><td></td><td></td><td>not implemented</td></tr>
+<tr><td>118</td><td><code>FOR_ITER</code></td><td><code>hi lo c rm cm</code></td><td><code>[s1..sc pos -&gt; s1..sc pos v1..vc]</code></td><td>at the end: jump, stack unchanged</td></tr>
+<tr><td>119</td><td><code>SKIP_ITER</code></td><td><code>s</code></td><td><code>[n -&gt; ]</code></td><td>add n to the position counter in slot s</td></tr>
+<tr><td>120</td><td><code>SWITCH_TABLE</code></td><td><code>k n e1..en</code></td><td><code>[v -&gt; v]</code></td><td>integer jump table, entries are 2-byte offsets</td></tr>
+<tr><td>121</td><td><code>THROW</code></td><td></td><td><code>[value type -&gt; ]</code></td><td>type “” means value is an error object</td></tr>
+<tr><td>122</td><td><code>ASSERT</code></td><td></td><td></td><td>not implemented (assert is compiled to a THROW)</td></tr>
+<tr><td>123</td><td><code>IMPORT</code></td><td><code>n</code></td><td><code>[lib s1..sn -&gt; m1..mn]</code></td><td>n=0: [lib -&gt; module]</td></tr>
+<tr><td>124</td><td><code>POP</code></td><td></td><td><code>[v -&gt; ]</code></td><td></td></tr>
+<tr><td>125</td><td><code>DEBUG_NAME</code></td><td><code>n</code></td><td><code>[v -&gt; v]</code></td><td>debug builds only</td></tr>
+<tr><td>126</td><td><code>REPL_PRINT</code></td><td></td><td><code>[v -&gt; ]</code></td><td>shell: prints <code>-&gt; v</code></td></tr>
+<tr><td>127</td><td><code>TRY_ENTER</code></td><td><code>ch cl fh fl</code></td><td><code>[ ]</code></td><td>push a handler; offsets from the first operand byte; fh fl = 0 for none</td></tr>
+<tr><td>128</td><td><code>TRY_EXIT</code></td><td></td><td><code>[ ]</code></td><td>pop the handler</td></tr>
+<tr><td>129</td><td><code>CATCH</code></td><td><code>n t1..tn</code></td><td><code>[err -&gt; err bool]</code></td><td>does err match one of the named types</td></tr>
+<tr><td>130</td><td><code>RETHROW</code></td><td></td><td><code>[err -&gt; ]</code></td><td>throw again, keeping the position</td></tr>
+<tr><td>131</td><td><code>END_FINALLY</code></td><td></td><td><code>[ ]</code></td><td>never emitted by the compiler</td></tr>
+<tr><td>132</td><td><code>CHECK_TYPE</code></td><td><code>spec n</code></td><td><code>[v -&gt; v]</code></td><td>check against .typespec number spec</td></tr>
+<tr><td>133</td><td><code>SET_LOCAL_POP</code></td><td><code>s</code></td><td><code>[v -&gt; ]</code></td><td></td></tr>
+<tr><td>134</td><td><code>ARITH_LOCAL</code></td><td><code>s kind</code></td><td><code>[v -&gt; ]</code></td><td>local s op= v; kind 0 <code>+=</code>, 1 <code>-=</code>, 2 <code>*=</code></td></tr>
+<tr><td>135</td><td><code>POP_JUMP_IF_FALSE</code></td><td><code>hi lo</code></td><td><code>[v -&gt; ]</code></td><td>pop, then forward if it was false</td></tr>
+<tr><td>136</td><td><code>SPREAD_ARG</code></td><td><code>kind</code></td><td><code>[list v -&gt; list]</code></td><td>0 append v, 1 append every element, 2 append keyword pairs</td></tr>
+<tr><td>137</td><td><code>SPREAD_EXPAND</code></td><td><code>kind</code></td><td><code>[list callee -&gt; args callee]</code></td><td>kind 0 (call); kind 1 (invoke): list on top. Patches the count of the next CALL/INVOKE</td></tr>
+<tr><td>138</td><td><code>UNPACK_DICT_REF</code></td><td></td><td><code>[dict -&gt; keys refs]</code></td><td>like UNPACK_DICT with a reference to each value</td></tr>
+<tr><td>139</td><td><code>INCDEC</code></td><td><code>flags</code></td><td><code>[v -&gt; v]</code></td><td>flag 1 increment, 2 postfix (old value stays below)</td></tr>
+<tr><td>140</td><td><code>JUMP_IF_NOT_OBJECT</code></td><td><code>hi lo</code></td><td><code>[v -&gt; v]</code></td><td>forward unless top is an instance; does not pop</td></tr>
 </tbody>
 </table>
 </div>
-<p>Every argument must be an <code>int</code> or a <code>float</code>. If all are ints the vector holds ints; one float makes every component a float (<code>vector(1, 2.5)</code> is <code>&lt;1.0, 2.5&gt;</code>). A bool, a string, <code>None</code> or a list is a <code>TypeError</code>, and an int that does not fit in 64 bits is an <code>OverflowError</code>. There is no limit on the number of components. <code>import Vector</code>, <code>import vector from Vector</code> and <code>import * from Vector</code> all give you <code>vector</code>.</p>
-<pre><code class="language-ymm">import Vector
-
-define function main(): {
-   println(vector(), vector(7), vector(1, 2.5), vector(1, 2, 3))
-   let const squares = vector(1, 4, 9, 16)
-   println(squares, squares.dimension(), typeof(squares), length(squares))
-   println(&lt;1, 2&gt; + &lt;3, 4&gt;, vector(1, 2) === vector(1, 2.0), vector(1, 2) === vector(2, 1))
-   try: { vector(1, "a") } catch TypeError as e do: { println(e.message) }
-   try: { vector(true) } catch TypeError as e do: { println(e.message) }
-   try: { vector(None) } catch TypeError as e do: { println(e.message) }
-   try: { vector([1, 2]) } catch TypeError as e do: { println(e.message) }
-   try: { vector(2**70) } catch OverflowError as e do: { println(e.message) }
-}
-</code></pre>
-<pre><code class="language-text">&lt;0.0, 0.0, 0.0&gt; &lt;7&gt; &lt;1.0, 2.5&gt; &lt;1, 2, 3&gt;
-&lt;1, 4, 9, 16&gt; 4 vector 4
-&lt;4, 6&gt; true false
-Vector arguments must be numbers
-Vector arguments must be numbers
-Vector arguments must be numbers
-Vector arguments must be numbers
-an int element of a vector must fit 64 bits (a result outgrew the int range)
-</code></pre>
-<h3 id="1662-reference-operators"><a class="header" href="#1662-reference-operators">16.6.2 Reference: operators</a></h3>
-<div class="table-wrapper">
-<table>
-<thead>
-<tr><th>Expression</th><th>Result</th></tr>
-</thead>
-<tbody>
-<tr><td><code>a + b</code>, <code>a - b</code></td><td>componentwise; <code>ValueError</code> (“Vector dimension mismatch”) for different sizes</td></tr>
-<tr><td><code>a * k</code>, <code>k * a</code>, <code>a / k</code></td><td>scale every component; <code>/</code> always gives floats</td></tr>
-<tr><td><code>a * b</code></td><td>the dot product of two vectors of one size</td></tr>
-<tr><td><code>-a</code></td><td>every component negated</td></tr>
-<tr><td><code>a === b</code></td><td><code>true</code> when the sizes match and the components are equal (<code>1</code> equals <code>1.0</code>)</td></tr>
-<tr><td><code>a[i]</code>, <code>a[i] = x</code></td><td>read and write one component; negative indexes count from the end; <code>IndexError</code> out of range</td></tr>
-<tr><td><code>a[i:j]</code></td><td>a slice, as a vector</td></tr>
-<tr><td><code>length(a)</code>, <code>sum(a)</code>, <code>list(a)</code>, <code>for x in a</code></td><td>the number of components, their sum, a list, iteration</td></tr>
-<tr><td><code>a + 1</code></td><td><code>TypeError</code>: a vector and a scalar do not add</td></tr>
-</tbody>
-</table>
-</div>
-<h3 id="1663-reference-methods"><a class="header" href="#1663-reference-methods">16.6.3 Reference: methods</a></h3>
-<p>The strict signatures use <code>T</code> for the element type of the receiver. Methods marked “in place” change the receiver and return it.</p>
-<div class="table-wrapper">
-<table>
-<thead>
-<tr><th>Method</th><th>Strict signature</th><th>Notes</th></tr>
-</thead>
-<tbody>
-<tr><td><code>dimension()</code></td><td><code>() -&gt; int</code></td><td>the number of components</td></tr>
-<tr><td><code>magnitude()</code></td><td><code>() -&gt; float</code></td><td>the Euclidean length</td></tr>
-<tr><td><code>unitVec()</code></td><td><code>() -&gt; vector[float]</code></td><td>length 1; <code>MathError</code> for the zero vector</td></tr>
-<tr><td><code>dot(other)</code></td><td><code>(vector[int]) -&gt; int</code>, <code>(vector[U]) -&gt; float</code></td><td><code>ValueError</code> (“Dimension mismatch”) for different sizes; <code>TypeError</code> if <code>other</code> is not a vector</td></tr>
-<tr><td><code>cross(other)</code></td><td><code>(vector[int]) -&gt; float | vector[int]</code>, <code>(vector[U]) -&gt; float | vector[float]</code></td><td>two 3-D vectors give a vector; two 2-D vectors give the number <code>x1*y2 - y1*x2</code>; other sizes are a <code>ValueError</code></td></tr>
-<tr><td><code>projectOnto(other)</code></td><td><code>(vector[U]) -&gt; vector[float]</code></td><td><code>MathError</code> when <code>other</code> is the zero vector; projecting the zero vector gives zero</td></tr>
-<tr><td><code>vector_reversal()</code></td><td><code>() -&gt; self</code></td><td>in place: reverses the components</td></tr>
-<tr><td><code>expand(n)</code></td><td><code>(int) -&gt; self</code></td><td>in place: appends <code>n</code> zeros; negative <code>n</code> is a <code>ValueError</code>, a float is a <code>TypeError</code></td></tr>
-<tr><td><code>shrink(n)</code></td><td><code>(int) -&gt; self</code></td><td>in place: removes the last <code>n</code> components; the vector must keep at least one</td></tr>
-<tr><td><code>All_Of(f)</code>, <code>Any_Of(f)</code>, <code>None_Of(f)</code>, <code>One_Of(f)</code></td><td><code>(function[(T) -&gt; bool]) -&gt; bool</code></td><td>all, any, none, or exactly one component satisfies <code>f</code></td></tr>
-<tr><td><code>find(f)</code></td><td><code>(function[(T) -&gt; bool]) -&gt; T | None</code></td><td>the first component for which <code>f</code> is true</td></tr>
-<tr><td><code>select(f)</code>, <code>reject(f)</code></td><td><code>(function[(T) -&gt; bool]) -&gt; vector[T]</code></td><td>the components that pass, or do not pass</td></tr>
-<tr><td><code>partition(f)</code></td><td><code>(function[(T) -&gt; bool]) -&gt; list[vector[T]]</code></td><td><code>[passing, failing]</code></td></tr>
-<tr><td><code>map(f)</code></td><td><code>(function[(T) -&gt; int]) -&gt; vector[int]</code>, <code>(... -&gt; float) -&gt; vector[float]</code>, <code>(... -&gt; U) -&gt; list[U]</code></td><td>a vector when <code>f</code> returns numbers, a list otherwise</td></tr>
-</tbody>
-</table>
-</div>
-<p>There is no <code>sorted</code>, <code>append</code> or <code>pop</code> on a vector: its length changes only through <code>expand</code> and <code>shrink</code>.</p>
-<h3 id="1664-dot-cross-length-and-projection"><a class="header" href="#1664-dot-cross-length-and-projection">16.6.4 Dot, cross, length and projection</a></h3>
-<pre><code class="language-ymm">import Vector
-
-define function main(): {
-   let const a = vector(1, 2, 3)
-   let const b = vector(4, 5, 6)
-   println(a.dot(b), a * b, a.dot(vector(4, 5, 6.0)))
-   println(a.cross(b), vector(1, 2).cross(vector(3, 4)), a.cross(vector(1.5, 2, 3)))
-   println(vector(3, 4).magnitude(), vector(3, 4).unitVec(), a.projectOnto(vector(1, 0, 0)))
-   println(vector(0, 0, 0).projectOnto(vector(1, 0, 0)))
-   try: { vector(0, 0).unitVec() } catch MathError as e do: { println(e.message) }
-   try: { a.projectOnto(vector(0, 0, 0)) } catch MathError as e do: { println(e.message) }
-   try: { a.dot(vector(1, 2)) } catch ValueError as e do: { println(e.message) }
-   try: { vector(1).cross(vector(2)) } catch ValueError as e do: { println(e.message) }
-   try: { vector(1, 2, 3, 4).cross(vector(1, 2, 3, 4)) } catch ValueError as e do: { println(e.message) }
-   try: { a.dot([1, 2, 3]) } catch TypeError as e do: { println(e.message) }
-   try: { a.magnitude(1) } catch ArgumentError as e do: { println(e.message) }
-}
-</code></pre>
-<pre><code class="language-text">32 32 32.0
-&lt;-3, 6, -3&gt; -2.0 &lt;0.0, 1.5, -1.0&gt;
-5.0 &lt;0.6, 0.8&gt; &lt;1.0, 0.0, 0.0&gt;
-&lt;0.0, 0.0, 0.0&gt;
-Cannot get unit vector of zero vector
-Cannot project onto zero vector
-Dimension mismatch
-The cross product is only defined for 2D and 3D vectors
-Binary cross product is not defined for dimensions &gt; 3
-Argument must be a vector
-magnitude() takes no arguments
-</code></pre>
-<p>The dot product of two int vectors is an <code>int</code>, and of an int and a float vector a float. The 2-D cross product is a single number (<code>-2.0</code> here, a float because the module computes it in floating point), the 3-D one a vector. The projection of <code>&lt;1, 2, 3&gt;</code> onto the x axis is <code>&lt;1.0, 0.0, 0.0&gt;</code>.</p>
-<h3 id="1665-changing-a-vector-in-place"><a class="header" href="#1665-changing-a-vector-in-place">16.6.5 Changing a vector in place</a></h3>
-<p><code>vector_reversal</code>, <code>expand</code> and <code>shrink</code> change the vector they are called on and return that same vector. This is different from the other collections’ non-mutating methods, and it is easy to miss when you print the result of a call:</p>
-<pre><code class="language-ymm">import Vector
-
-define function main(): {
-   let v = vector(1, 2, 3)
-   let const r = v.vector_reversal()
-   println(v, r)
-   let w = vector(1, 2)
-   w.expand(2)
-   println(w)
-   w.shrink(1)
-   w[0] = 9
-   println(w, w[-1], w[0:2])
-   let const u = vector(1, 2)
-   let c = $u
-   c.expand(1)
-   println(u, c)
-   println(vector(1.5, 2).expand(1))
-   try: { vector(1, 2, 3).shrink(3) } catch ValueError as e do: { println(e.message) }
-   try: { vector(1, 2).expand(-1) } catch ValueError as e do: { println(e.message) }
-   try: { vector(1, 2).expand(1.5) } catch TypeError as e do: { println(e.message) }
-   try: { println(v[3]) } catch IndexError as e do: { println(e.message) }
-}
-</code></pre>
-<pre><code class="language-text">&lt;3, 2, 1&gt; &lt;3, 2, 1&gt;
-&lt;1, 2, 0, 0&gt;
-&lt;9, 2, 0&gt; 0 &lt;9, 2&gt;
-&lt;1, 2&gt; &lt;1, 2, 0&gt;
-&lt;1.5, 2.0, 0&gt;
-Vector cannot be shrunk below 1 dimension
-Cannot expand by negative amount
-expand() needs an int argument, got float()
-Vector index out of range
-</code></pre>
-<p>After <code>v.vector_reversal()</code>, both <code>v</code> and <code>r</code> show <code>&lt;3, 2, 1&gt;</code> because <code>r</code> is <code>v</code>. <code>w.expand(2)</code> grew <code>w</code> itself. To keep the original, copy first with <code>$</code> (<code>c = $u</code> above: <code>u</code> stays <code>&lt;1, 2&gt;</code>). An in-place <code>expand</code> on a float vector appends an integer zero, so the components of <code>vector(1.5, 2).expand(1)</code> print as <code>&lt;1.5, 2.0, 0&gt;</code>. <code>shrink</code> refuses to produce an empty vector, and <code>v[3]</code> on a three-component vector is an <code>IndexError</code>.</p>
-<h3 id="1666-functional-methods-and-operators"><a class="header" href="#1666-functional-methods-and-operators">16.6.6 Functional methods and operators</a></h3>
-<pre><code class="language-ymm">import Vector
-
-define function main(): {
-   let const v = vector(1, 2, 3, 4)
-   let const big = define lambda function(x): { return x &gt; 2 }
-   println(v.All_Of(big), v.Any_Of(big), v.None_Of(big), v.One_Of(define lambda function(x): { return x === 4 }))
-   println(v.find(big), v.find(define lambda function(x): { return x &gt; 9 }))
-   println(v.select(big), v.reject(big), v.partition(big))
-   println(v.map(define lambda function(x): { return x * 10 }), v.map(define lambda function(x): { return x / 2 }))
-   println(v.map(define lambda function(x): { return string(x) }))
-   println([x * x for x in v], sum(v), list(v), v / 2, -v, 2 * v, v - v)
-   try: { println(v + 1) } catch TypeError as e do: { println(e.message) }
-   try: { println(&lt;1, 2&gt; + &lt;1, 2, 3&gt;) } catch ValueError as e do: { println(e.message) }
-}
-</code></pre>
-<pre><code class="language-text">false true false true
-3 None
-&lt;3, 4&gt; &lt;1, 2&gt; [&lt;3, 4&gt;, &lt;1, 2&gt;]
-&lt;10, 20, 30, 40&gt; &lt;0.5, 1.0, 1.5, 2.0&gt;
-["1", "2", "3", "4"]
-[1, 4, 9, 16] 10 [1, 2, 3, 4] &lt;0.5, 1.0, 1.5, 2.0&gt; &lt;-1, -2, -3, -4&gt; &lt;2, 4, 6, 8&gt; &lt;0, 0, 0, 0&gt;
-Unsupported operand types for +: vector() and int()
-Vector dimension mismatch
-</code></pre>
-<p><code>select</code>, <code>reject</code>, <code>partition</code> and <code>map</code> keep the result a vector as long as the values are numbers; <code>map</code> with a function that returns strings gives a list. <code>v / 2</code> gives floats (<code>&lt;0.5, 1.0, ...&gt;</code>), while <code>v - v</code> stays an int vector. Adding a scalar to a vector is a <code>TypeError</code>, and two vectors of different sizes cannot be added.</p>
-<h3 id="1667-strict-mode-and-native-code"><a class="header" href="#1667-strict-mode-and-native-code">16.6.7 Strict mode and native code</a></h3>
-<p>A strict program gives vectors a type: <code>vector[int]</code> or <code>vector[float]</code>. The constructor’s element type follows its arguments (all ints: <code>vector[int]</code>; any float, or no argument: <code>vector[float]</code>), and the checker refuses a non-number argument (<code>a vector holds numbers, found str</code>) and a wrong declared element type. Lambdas passed to the functional methods are typed from the element type.</p>
-<pre><code class="language-ymm">#mode=strict
-import Vector
-
-define function main() -&gt; None: {
-   let const a: vector[int] = vector(1, 2, 3)
-   let const b: vector[int] = vector(4, 5, 6)
-   let const d: int = a.dot(b)
-   let const m: float = a.magnitude()
-   let const evens: vector[int] = a.select(define lambda function(x: int) -&gt; bool: { return x % 2 === 0 })
-   println(a + b, d, m, evens, a.cross(b))
-}
-</code></pre>
-<pre><code class="language-text">&lt;5, 7, 9&gt; 32 3.7416573867739413 &lt;2&gt; &lt;-3, 6, -3&gt;
-</code></pre>
-<pre><code class="language-ymm">#mode=strict
-import Vector
-
-define function main() -&gt; None: {
-   let const a = vector(1, "x")
-   let const b: vector[int] = vector(1, 2)
-   let const c: int = b.magnitude()
-   println(a, c)
-}
-</code></pre>
-<pre><code class="language-text">error[S0001 untyped-declaration]: variable 'a' has no type
-error[S0017 type-mismatch]: a vector holds numbers, found str
-error[S0017 type-mismatch]: cannot initialise 'c': found float, expected int
-error: could not compile vector_strict_bad.ymm (3 errors)
-</code></pre>
-<p>Vector methods run through the VM’s own vector code in native builds, so results and error messages are the same.</p>
+<p>Three reading aids for the table. First, “constant” in the notes always means an entry of the current chunk’s constant list, and a name constant must be a string. Second, the instructions with a count operand (<code>CALL</code>, the <code>BUILD_</code> family, <code>IMPORT</code>, <code>CLASS</code>, <code>CATCH</code>) change the stack by an amount that depends on the operand, so the verifier computes the effect from the operand. Third, the verifier treats an instruction with an unknown effect as an end: a placeholder opcode never “continues”, so the code after it is not required to have a consistent stack.</p>
+<h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
+<p>Exercise 16-20. Using only the table, give the stack effect of <code>BUILD_DICT 3</code> and of <code>CALL 2</code>. How many values does the stack have afterwards if it held 5 before?</p>
+<p>Exercise 16-21. Which opcodes of the table take a 2-byte jump offset, and which of those jump backward?</p>
+<p>Exercise 16-22. In <code>hand/sum.yb</code> (section 16.8.3), replace <code>POP_JUMP_IF_FALSE</code> by <code>JUMP_IF_FALSE</code> and try to run it. What does the verifier say, and why? Then make the same change in <code>hand/cond.yb</code> (section 16.8.5). Does that file load? What does the difference tell you about what the verifier can and cannot find?</p>
 
                     </main>
 

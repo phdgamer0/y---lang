@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
+            window.path_to_searchindex_js = "searchindex-36efa68e.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-04f2e6ff.js"></script>
+        <script src="toc-a46c433f.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -497,7 +497,7 @@ define function main(): {
 caught: pop from empty stack
 </code></pre>
 <p>Each <code>Node</code> knows its value and the next node; the <code>Stack</code> knows only the top node and the count. <code>push</code> creates a node whose <code>next</code> is the old top and makes it the new top; <code>pop</code> reads the top’s value and moves <code>top</code> to the next node. An empty stack has <code>top</code> equal to <code>None</code>. The test <code>self.top is None</code> uses <code>is</code>, which for <code>None</code> is the clearest way to ask “is there nothing here?”.</p>
-<p>Notice what the example does <em>not</em> do: it never frees a node. When the last handle to a node disappears (here, when <code>pop</code> moves <code>top</code> along), the interpreter’s garbage collector reclaims it (Chapter 14).</p>
+<p>Notice what the example does <em>not</em> do: it never frees a node. When the last handle to a node disappears (here, when <code>pop</code> moves <code>top</code> along), the interpreter’s garbage collector reclaims it (Chapter 15).</p>
 <h3 id="977-composition-objects-that-own-objects"><a class="header" href="#977-composition-objects-that-own-objects">9.7.7 Composition: objects that own objects</a></h3>
 <p>When an object holds other objects as parts, the relation is called <strong>composition</strong>: a <code>Person</code> has a <code>Wallet</code>; a car has an engine. Methods of the outer object forward work to the parts:</p>
 <pre><code class="language-ymm">define class Wallet: {

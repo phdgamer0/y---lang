@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
+            window.path_to_searchindex_js = "searchindex-36efa68e.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-04f2e6ff.js"></script>
+        <script src="toc-a46c433f.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -315,7 +315,7 @@ error: could not compile n01.ymm (1 error, 4 warnings)
 </code></pre>
 <pre><code class="language-text">Successfully compiled to k02.ymc
 </code></pre>
-<p>The <code>-c -h</code> form, which writes a readable <code>.yb</code> file, runs the same checks. Chapter 14 shows how to read the <code>.yb</code> assembly.</p>
+<p>The <code>-c -h</code> form, which writes a readable <code>.yb</code> file, runs the same checks. Chapter 15 shows how to read the <code>.yb</code> assembly.</p>
 <p><strong>Loading compiled files.</strong> A <code>.ymc</code> or <code>.yb</code> file starts with a header that says which format version wrote it. A file without the header, or with another version, is not run: <code>ymm</code> prints a <code>FATAL ERROR: cannot load ...</code> line, says why, and exits with status 1. Before the program runs, a verifier also checks that the bytecode is well formed, so a file that is truncated or structurally damaged is rejected with the same kind of line instead of crashing the virtual machine. The remedy is always in the message: compile again from the source.</p>
 <pre><code class="language-bash">printf 'garbage' &gt; bad.ymc; ymm bad.ymc; echo "status $?"; rm bad.ymc; ymm -c a04.ymm; head -c 60 a04.ymc &gt; cut.ymc; ymm cut.ymc; rm cut.ymc
 </code></pre>

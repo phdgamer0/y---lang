@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
+            window.path_to_searchindex_js = "searchindex-36efa68e.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-04f2e6ff.js"></script>
+        <script src="toc-a46c433f.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -464,7 +464,7 @@ cat add.yb
     0007  RETURN @1:1
     .endchunk
 </code></pre>
-<p>Ignore the lines under <code>.function</code> that describe parameters for now (Chapter 14, Tools, Internals and a Final Project, reads <code>.yb</code> files in detail). The part that matters is under <code>.code</code>. The body of <code>add</code> is four real instructions:</p>
+<p>Ignore the lines under <code>.function</code> that describe parameters for now (Chapter 15, Tools, Internals and a Final Project, reads <code>.yb</code> files in detail). The part that matters is under <code>.code</code>. The body of <code>add</code> is four real instructions:</p>
 <ul>
 <li><code>GET_LOCAL 0</code> pushes the first parameter, <code>a</code>, onto the machine’s stack.</li>
 <li><code>GET_LOCAL 1</code> pushes the second, <code>b</code>.</li>
@@ -577,7 +577,7 @@ error: could not compile cerr1.ymm (2 errors, 1 warning)
     0013  CONSTANT 1 @5:9
     0015  ARITH_LOCAL 1 0 @5:6
 </code></pre>
-<p><code>a += 2</code> became a fetch, a constant, an integer add (<code>IADD</code>) and a store. The statement <code>b += 2</code> became one fused instruction, <code>ARITH_LOCAL</code>, which updates the local in place, because the type of <code>b</code> is locked and it can never stop being a number of the right kind. This is one reason Chapter 14’s performance guide says that <code>:=</code> is both a safety feature and a speed feature.</p>
+<p><code>a += 2</code> became a fetch, a constant, an integer add (<code>IADD</code>) and a store. The statement <code>b += 2</code> became one fused instruction, <code>ARITH_LOCAL</code>, which updates the local in place, because the type of <code>b</code> is locked and it can never stop being a number of the right kind. This is one reason Chapter 15’s performance guide says that <code>:=</code> is both a safety feature and a speed feature.</p>
 <p>There is one limit to know about, because it shows that the compiler works on one constant table per function. A function can use at most 255 entries in its table of names and constants (variable names, numbers, strings and nested functions together). The top level of a file counts as one function for this purpose: every <code>let</code> and <code>define function</code> there adds its name and its value. A file of 128 top-level declarations therefore reaches the limit, and the compiler stops with <code>error[E0033 RangeError]: Too many names and constants in one function (limit 256 per function or top level; each variable name and each distinct value uses one)</code>, pointing at the declaration that did not fit. The same limit applies to a function body with a few hundred different literals. The cure is to split the file into modules (Chapter 13): each module has its own top level and its own tables. Equal constants are stored once, so <code>s += 7</code> written 300 times in a function counts as one constant.</p>
 <h3 id="235-compile-only-mode"><a class="header" href="#235-compile-only-mode">2.3.5 Compile-only mode</a></h3>
 <p>The compiler can run without running the program afterwards. <code>ymm -c file.ymm</code> writes the bytecode to <code>file.ymc</code>, and <code>-c -h</code> writes the readable <code>file.yb</code>. Then <code>ymm file.ymc</code> runs the compiled file, skipping the lexer, parser, linter and compiler:</p>
@@ -651,7 +651,7 @@ FATAL ERROR: cannot load ver.yb: assembly format version 7 is not supported (thi
 <p>A file that is not a compiled file at all, such as the text <code>garbage</code> saved as <code>junk.ymc</code>, is turned away by the header check:</p>
 <pre><code class="language-text">FATAL ERROR: cannot load junk.ymc: not a ymm compiled file (missing header); it was made by an older ymm or is damaged: recompile it from the .ymm source with `ymm -c`
 </code></pre>
-<p>Three practical consequences follow. A compiled file is tied to the <code>ymm</code> that wrote it: after you upgrade, recompile. You may hand-edit a <code>.yb</code> listing to experiment (Chapter 14 reads these files), and <code>ymm</code> will refuse the result with a precise message if the edit makes the program structurally impossible. And the verifier runs only on this path: a program compiled from source in the same run never needs it, because the compiler wrote the bytes a moment ago.</p>
+<p>Three practical consequences follow. A compiled file is tied to the <code>ymm</code> that wrote it: after you upgrade, recompile. You may hand-edit a <code>.yb</code> listing to experiment (Chapter 15 reads these files), and <code>ymm</code> will refuse the result with a precise message if the edit makes the program structurally impossible. And the verifier runs only on this path: a program compiled from source in the same run never needs it, because the compiler wrote the bytes a moment ago.</p>
 <h3 id="237-stage-five-the-virtual-machine"><a class="header" href="#237-stage-five-the-virtual-machine">2.3.7 Stage five: the virtual machine</a></h3>
 <p>The virtual machine is the part that runs your program. Its design is simple, and understanding it makes several behaviours of y– predictable.</p>
 <p><strong>The stack.</strong> The VM has a single stack of values, a list that grows and shrinks at one end. Instructions take their inputs from the top of the stack and put their results there. <code>GET_LOCAL</code> pushes, <code>ADD</code> pops two and pushes one, <code>CALL</code> consumes a function and its arguments and leaves the result. Local variables also live on this stack: a function’s locals occupy a contiguous run of stack slots, which is why a local can be reached by slot number.</p>
@@ -713,7 +713,7 @@ define function main(): {
 </code></pre>
 <pre><code class="language-text">196418
 </code></pre>
-<p>That is about 600,000 calls, and the whole run takes a few hundredths of a second on the machine used to write this chapter. Do not read that number as a benchmark. It is only meant to show that the machine is not slow enough to be worth worrying about when you write ordinary programs. Chapter 14 has the performance guide.</p>
+<p>That is about 600,000 calls, and the whole run takes a few hundredths of a second on the machine used to write this chapter. Do not read that number as a benchmark. It is only meant to show that the machine is not slow enough to be worth worrying about when you write ordinary programs. Chapter 15 has the performance guide.</p>
 <p><strong>Where errors come from.</strong> Most of the runtime errors you have seen so far are thrown by the VM, from inside an instruction: <code>ADD</code> throws a <code>TypeError</code> for an impossible addition, <code>GET_VAR</code> throws a <code>NameError</code> for an unknown name, <code>GET_INDEX</code> throws an <code>IndexError</code>. An error unwinds the frames, looking for a <code>try</code> that will catch it (Chapter 11). If there is none, it reaches the runner, which prints the report and exits with status 1.</p>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
 <p>Exercise 2-8. Compile <code>add.ymm</code> with <code>ymm -c -h</code> and read the <code>.yb</code> file. Find the instruction that reads the loop variable <code>i</code>, and the one that calls <code>add</code>. Which of the two refers to its target by number, and which by name?</p>

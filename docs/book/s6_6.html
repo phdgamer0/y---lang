@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
+            window.path_to_searchindex_js = "searchindex-36efa68e.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-04f2e6ff.js"></script>
+        <script src="toc-a46c433f.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -176,7 +176,7 @@
                         <h2 id="66-vectors"><a class="header" href="#66-vectors">6.6 Vectors</a></h2>
 <p>A vector is an ordered sequence of numbers with the arithmetic of linear algebra built in: you can add two vectors, scale one, take a dot product, or normalize it. Use a vector, instead of a list of numbers, for positions, velocities, colors and anything else you would add and scale as a unit.</p>
 <h3 id="661-creating-vectors"><a class="header" href="#661-creating-vectors">6.6.1 Creating vectors</a></h3>
-<p>The literal is a comma-separated list of numbers in angle brackets: <code>&lt;3, 4&gt;</code>. The <code>vector(...)</code> constructor does the same from ordinary expressions, which is handy when the components are variables. The constructor is part of the <code>Vector</code> module, which you import with <code>import Vector</code> (Chapter 13 describes imports). The literal works without any import. The components are 64-bit ints or floats, and a vector with one float holds only floats: <code>&lt;3, 4&gt;</code> holds ints, and <code>&lt;1.5, 2&gt;</code> and <code>vector(1.5, 2)</code> hold the floats <code>1.5</code> and <code>2.0</code>.</p>
+<p>The literal is a comma-separated list of numbers in angle brackets: <code>&lt;3, 4&gt;</code>. The <code>vector(...)</code> constructor does the same from ordinary expressions, which is handy when the components are variables. The constructor is part of the <code>Vector</code> module, which you import with <code>import Vector</code> (Chapter 13 describes imports; Chapter 14 describes the module). The literal works without any import. The components are 64-bit ints or floats, and a vector with one float holds only floats: <code>&lt;3, 4&gt;</code> holds ints, and <code>&lt;1.5, 2&gt;</code> and <code>vector(1.5, 2)</code> hold the floats <code>1.5</code> and <code>2.0</code>.</p>
 <pre><code class="language-ymm">import Vector
 
 define function main(): {
@@ -365,7 +365,7 @@ false
 </code></pre>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
 <p>Exercise 6-20. Write <code>distance(a, b)</code> returning the length of the difference of two vectors.</p>
-<p>Exercise 6-21. Use <code>dot</code> and <code>magnitude</code> to compute the angle between two vectors (you may use <code>Math.Acos</code> after <code>import Math</code>; see Chapter 13).</p>
+<p>Exercise 6-21. Use <code>dot</code> and <code>magnitude</code> to compute the angle between two vectors (you may use <code>Math.Acos</code> after <code>import Math</code>; see Chapter 14).</p>
 <p>Exercise 6-22. Make a three-dimensional vector, add a fourth component with <code>expand(1)</code>, then assign it with <code>v[3] = 7</code>.</p>
 
                     </main>

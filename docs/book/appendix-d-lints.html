@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
+            window.path_to_searchindex_js = "searchindex-36efa68e.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-04f2e6ff.js"></script>
+        <script src="toc-a46c433f.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -174,7 +174,7 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h2 id="appendix-d-lints"><a class="header" href="#appendix-d-lints">Appendix D: Lints</a></h2>
-<p>A lint is a check that the linter makes on the whole file before the program runs. Most lints produce a warning and the program runs anyway. Two of them, <code>duplicate-definition</code> and <code>nested-function-clash</code>, are errors: the program does not start, and their reports print a header without the <code>W</code> code (<code>error[duplicate-definition]</code>). There are 45 lints. Each has a code from <code>W0001</code> to <code>W0045</code> and a name, and <code>ymm explain &lt;code or name&gt;</code> prints its page: what it detects, an example, the fix, and when it is a false alarm. A lint that knows the correction adds a <code>= suggestion:</code> line, and <code>ymm fix</code> applies them (section 14.1.1). To silence a lint on purpose, follow the fix column of the table below: usually that means starting a name with <code>_</code>, or writing the code the way the lint suggests.</p>
+<p>A lint is a check that the linter makes on the whole file before the program runs. Most lints produce a warning and the program runs anyway. Two of them, <code>duplicate-definition</code> and <code>nested-function-clash</code>, are errors: the program does not start, and their reports print a header without the <code>W</code> code (<code>error[duplicate-definition]</code>). There are 45 lints. Each has a code from <code>W0001</code> to <code>W0045</code> and a name, and <code>ymm explain &lt;code or name&gt;</code> prints its page: what it detects, an example, the fix, and when it is a false alarm. A lint that knows the correction adds a <code>= suggestion:</code> line, and <code>ymm fix</code> applies them (section 15.1.1). To silence a lint on purpose, follow the fix column of the table below: usually that means starting a name with <code>_</code>, or writing the code the way the lint suggests.</p>
 <p>The first program triggers thirteen of the original lints at once:</p>
 <pre><code class="language-ymm">define function early(n): {
     return n
@@ -388,7 +388,7 @@ warning[W0001 unused-variable]: 'n' is never read
 warning: lints3.ymm (30 warnings)
 error[E0050 DivisionByZeroError]: Division by zero
 </code></pre>
-<p>The warnings come in source order, and the program still runs, so it ends with the error that <code>5 / 0</code> really raises (<code>division-by-zero</code> warned about it). A full report looks like the diagnostics in section 14.1.1: a header with the code, the position, the underlined code, a <code>= help:</code> line and, when the correction is known, <code>= suggestion:</code> and the corrected line. The table gives for each lint what it detects and how to fix or silence it. The text comes from <code>ymm explain</code>.</p>
+<p>The warnings come in source order, and the program still runs, so it ends with the error that <code>5 / 0</code> really raises (<code>division-by-zero</code> warned about it). A full report looks like the diagnostics in section 15.1.1: a header with the code, the position, the underlined code, a <code>= help:</code> line and, when the correction is known, <code>= suggestion:</code> and the corrected line. The table gives for each lint what it detects and how to fix or silence it. The text comes from <code>ymm explain</code>.</p>
 <div class="table-wrapper">
 <table>
 <thead>

@@ -3,7 +3,7 @@
     <head>
         <!-- Book generated using mdBook -->
         <meta charset="UTF-8">
-        <title>Chapter 14: Tools, Internals and a Final Project - The y-- Book</title>
+        <title>Chapter 14: The Standard Library - The y-- Book</title>
 
 
         <!-- Custom HTML head -->
@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
+            window.path_to_searchindex_js = "searchindex-36efa68e.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-04f2e6ff.js"></script>
+        <script src="toc-a46c433f.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -173,16 +173,14 @@
 
                 <div id="mdbook-content" class="content">
                     <main>
-                        <h1 id="chapter-14-tools-internals-and-a-final-project"><a class="header" href="#chapter-14-tools-internals-and-a-final-project">Chapter 14: Tools, Internals and a Final Project</a></h1>
-<p>The first thirteen chapters taught the language. This chapter looks at everything around it: the files the compiler writes, the machine that runs them, the tools that ship with <code>ymm</code>, and the places where the language’s design shows through in how fast a program runs. Then it puts the whole language to work in one long program, built in stages, with every stage run before the next one starts. The chapter ends with five appendices that you will use as reference: the keywords, the operator precedence table, the full error hierarchy, the lints, and a grammar summary.</p>
-<p>You do not need any of this to write y– programs. You need it when something is slow, when you want to ship a program without its source, when you want to know what <code>ymm</code> is doing on your behalf, or when you want a reference page open next to your editor. Read the sections in any order. The final project (section 14.7) depends only on the earlier chapters, not on the internals sections, so you can jump straight to it.</p>
-<p>All the timings in this chapter come from one machine and one build of <code>ymm</code> (version 1.0.0). They will differ on yours. Look at the ratios, not the absolute numbers.</p>
+                        <h1 id="chapter-14-the-standard-library"><a class="header" href="#chapter-14-the-standard-library">Chapter 14: The Standard Library</a></h1>
+<p>This chapter covers the modules that come with <code>ymm</code>, one section for each: its purpose, every function, class and constant with its signature, the errors it raises, small programs with the output they printed, and a note on strict files and native builds. How <code>import</code> works, and the built-in functions that need no import, are in Chapter 13, Modules and Built-in Functions.</p>
 
                     </main>
 
                     <nav class="nav-wrapper" aria-label="Page navigation">
                         <!-- Mobile navigation buttons -->
-                            <a rel="prev" href="s13_16.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                            <a rel="prev" href="s13_6.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
                                 <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
                             </a>
 
@@ -196,7 +194,7 @@
             </div>
 
             <nav class="nav-wide-wrapper" aria-label="Page navigation">
-                    <a rel="prev" href="s13_16.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                    <a rel="prev" href="s13_6.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
                         <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
                     </a>
 

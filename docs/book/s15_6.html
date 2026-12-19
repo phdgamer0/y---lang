@@ -3,7 +3,7 @@
     <head>
         <!-- Book generated using mdBook -->
         <meta charset="UTF-8">
-        <title>15.6 The complete opcode reference - The y-- Book</title>
+        <title>15.6 The REPL in depth - The y-- Book</title>
 
 
         <!-- Custom HTML head -->
@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
+            window.path_to_searchindex_js = "searchindex-36efa68e.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-04f2e6ff.js"></script>
+        <script src="toc-a46c433f.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -173,164 +173,179 @@
 
                 <div id="mdbook-content" class="content">
                     <main>
-                        <h2 id="156-the-complete-opcode-reference"><a class="header" href="#156-the-complete-opcode-reference">15.6 The complete opcode reference</a></h2>
-<p>This is every opcode of the VM, in the order of the enum in <code>include/ylang/objects.hpp</code>, which is also the order of the numbers in the binary format (the byte <code>00</code> is <code>CONSTANT</code>, <code>06</code> is <code>DEFINE_VAR</code>, <code>6f</code> is <code>RETURN</code>). The columns are the number of the opcode, its mnemonic, its operand bytes in the order they appear in a <code>.yb</code> line, its stack effect, and a short note. In the stack effects, the top of the stack is on the right, <code>[a b -&gt; r]</code> pops <code>b</code> and then <code>a</code> and pushes <code>r</code>, and a bare <code>[ ]</code> means that the instruction does not touch the stack. A lower-case name in the operands (<code>k</code>, <code>s</code>, <code>n</code>, <code>argc</code>) stands for one byte, and <code>hi lo</code> for a 2-byte number with the high byte first. The stack effects are the ones the verifier uses when it counts the stack (section 15.9) and the ones the VM implements; where the two forms of a count depend on an operand, the note says so.</p>
-<p>Instructions that the compiler never emits, or that the VM refuses to run, are marked in the note, and section 15.5.13 explains them.</p>
+                        <h2 id="156-the-repl-in-depth"><a class="header" href="#156-the-repl-in-depth">15.6 The REPL in depth</a></h2>
+<p>Running <code>ymm</code> with no arguments starts the interactive shell, the REPL (read, evaluate, print, loop). Chapter 1 used it for a first look. This section covers how it differs from running a file, because several of the rules of Chapter 2 are relaxed there.</p>
+<h3 id="1561-what-the-shell-does"><a class="header" href="#1561-what-the-shell-does">15.6.1 What the shell does</a></h3>
+<p>The banner lists the three special commands:</p>
+<pre><code class="language-text">y-- 1.0.0 Interactive Shell
+Type 'exit' to quit.
+Type 'ts' to toggle output suppression.
+Type 'clear' to clear the screen.
+</code></pre>
+<p>On a terminal the prompt is <code>&gt;&gt;&gt;</code>, and <code>...</code> when a statement is not finished. The line editor provides history (up and down arrows), editing keys, and syntax colouring of what you type. In the transcripts below the input is piped to <code>ymm</code> rather than typed, so the prompts and colours do not appear, but the evaluation is identical. Each line of output starting with <code>-&gt;</code> is the value of an expression the shell evaluated for you.</p>
 <div class="table-wrapper">
 <table>
 <thead>
-<tr><th>No.</th><th>Opcode</th><th>Operands</th><th>Stack effect</th><th>Notes</th></tr>
+<tr><th>Command</th><th>Effect</th></tr>
 </thead>
 <tbody>
-<tr><td>0</td><td><code>CONSTANT</code></td><td><code>k</code></td><td><code>[ -&gt; v]</code></td><td>push constant k</td></tr>
-<tr><td>1</td><td><code>CONSTANT_LONG</code></td><td><code>hi lo</code></td><td><code>[ -&gt; v]</code></td><td>push constant hi*256+lo</td></tr>
-<tr><td>2</td><td><code>TRUE</code></td><td></td><td><code>[ -&gt; true]</code></td><td></td></tr>
-<tr><td>3</td><td><code>FALSE</code></td><td></td><td><code>[ -&gt; false]</code></td><td></td></tr>
-<tr><td>4</td><td><code>NONE</code></td><td></td><td><code>[ -&gt; None]</code></td><td></td></tr>
-<tr><td>5</td><td><code>NOTYPE</code></td><td></td><td><code>[ -&gt; NoType]</code></td><td>the “no value” marker; ends every function</td></tr>
-<tr><td>6</td><td><code>DEFINE_VAR</code></td><td><code>n flags</code></td><td><code>[v -&gt; ]</code></td><td>create global named by constant n; flags 1 const, 2 type-locked; a function of the same name becomes an overload</td></tr>
-<tr><td>7</td><td><code>GET_VAR</code></td><td><code>n</code></td><td><code>[ -&gt; v]</code></td><td>read global; NameError if missing</td></tr>
-<tr><td>8</td><td><code>SET_VAR</code></td><td><code>n</code></td><td><code>[v -&gt; v]</code></td><td>assign to existing global</td></tr>
-<tr><td>9</td><td><code>DEEP_COPY</code></td><td></td><td><code>[v -&gt; copy]</code></td><td><code>$x</code></td></tr>
-<tr><td>10</td><td><code>REF_LOCAL</code></td><td><code>s</code></td><td><code>[ -&gt; ref]</code></td><td>reference to local slot s (<code>@x</code>)</td></tr>
-<tr><td>11</td><td><code>DEFINE_REF</code></td><td><code>n sub [t]</code></td><td><code>[ ] or [base idx -&gt; ]</code></td><td>top-level <code>let n = @...</code>; sub 12 (REF_VAR) takes a third operand t, the target global; sub 13 (REF_INDEX) takes base and index from the stack</td></tr>
-<tr><td>12</td><td><code>REF_VAR</code></td><td><code>n</code></td><td><code>[ -&gt; ref]</code></td><td>reference to global n</td></tr>
-<tr><td>13</td><td><code>REF_INDEX</code></td><td></td><td><code>[base idx -&gt; ref]</code></td><td>reference to an element</td></tr>
-<tr><td>14</td><td><code>SET_REF</code></td><td><code>n sub [t]</code></td><td><code>[ ]</code></td><td>rebind an existing reference variable (same operands as DEFINE_REF)</td></tr>
-<tr><td>15</td><td><code>SHALLOW_COPY</code></td><td></td><td><code>[v -&gt; copy]</code></td><td>plain copy made by let, assignment and arguments</td></tr>
-<tr><td>16</td><td><code>MULTI_SET</code></td><td></td><td></td><td>not implemented: InternalError</td></tr>
-<tr><td>17</td><td><code>GET_LOCAL</code></td><td><code>s</code></td><td><code>[ -&gt; v]</code></td><td>push slot s (sees through a reference)</td></tr>
-<tr><td>18</td><td><code>SET_LOCAL</code></td><td><code>s</code></td><td><code>[v -&gt; v]</code></td><td>store top in slot s</td></tr>
-<tr><td>19</td><td><code>INC_LOCAL</code></td><td><code>s</code></td><td><code>[ ]</code></td><td>add 1 to slot s in place; must be followed by SET_LOCAL_POP s, which the VM skips on the fast path</td></tr>
-<tr><td>20</td><td><code>SET_FLAGS</code></td><td><code>flags</code></td><td><code>[v -&gt; v]</code></td><td>mark top const (1) or type-locked (2)</td></tr>
-<tr><td>21</td><td><code>REF_PROPERTY</code></td><td><code>n</code></td><td><code>[obj -&gt; ref]</code></td><td>reference to field n</td></tr>
-<tr><td>22</td><td><code>DELETE</code></td><td></td><td><code>[ref -&gt; None]</code></td><td>empty the target of a reference; <code>delete d[k]</code> removes the key</td></tr>
-<tr><td>23</td><td><code>ADD</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>a + b</td></tr>
-<tr><td>24</td><td><code>SUB</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>a - b</td></tr>
-<tr><td>25</td><td><code>MUL</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>a * b</td></tr>
-<tr><td>26</td><td><code>DIV</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>a / b (float result for ints)</td></tr>
-<tr><td>27</td><td><code>FAST_IADD</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>never emitted; trusts that both are ints</td></tr>
-<tr><td>28</td><td><code>FAST_ISUB</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>never emitted</td></tr>
-<tr><td>29</td><td><code>FAST_IMUL</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>never emitted</td></tr>
-<tr><td>30</td><td><code>FAST_IDIV</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>never emitted</td></tr>
-<tr><td>31</td><td><code>FAST_FADD</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>never emitted; trusts floats</td></tr>
-<tr><td>32</td><td><code>FAST_FSUB</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>never emitted</td></tr>
-<tr><td>33</td><td><code>FAST_FMUL</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>never emitted</td></tr>
-<tr><td>34</td><td><code>FAST_FDIV</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>never emitted</td></tr>
-<tr><td>35</td><td><code>FAST_SADD</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>never emitted; string join</td></tr>
-<tr><td>36</td><td><code>CTLE_TICK</code></td><td></td><td><code>[ ]</code></td><td>compile-time evaluator counter; not in saved files</td></tr>
-<tr><td>37</td><td><code>FLOOR_DIV</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>a // b</td></tr>
-<tr><td>38</td><td><code>MOD</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>a % b</td></tr>
-<tr><td>39</td><td><code>POW</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>a ** b</td></tr>
-<tr><td>40</td><td><code>IADD</code></td><td></td><td><code>[a b -&gt; r]</code></td><td><code>+=</code>: in place for strings, <code>__plus_eq__</code> for objects</td></tr>
-<tr><td>41</td><td><code>ISUB</code></td><td></td><td><code>[a b -&gt; r]</code></td><td><code>-=</code></td></tr>
-<tr><td>42</td><td><code>IMUL</code></td><td></td><td><code>[a b -&gt; r]</code></td><td><code>*=</code></td></tr>
-<tr><td>43</td><td><code>IDIV</code></td><td></td><td><code>[a b -&gt; r]</code></td><td><code>/=</code></td></tr>
-<tr><td>44</td><td><code>IFLOOR_DIV</code></td><td></td><td><code>[a b -&gt; r]</code></td><td><code>//=</code></td></tr>
-<tr><td>45</td><td><code>IMOD</code></td><td></td><td><code>[a b -&gt; r]</code></td><td><code>%=</code></td></tr>
-<tr><td>46</td><td><code>IPOW</code></td><td></td><td><code>[a b -&gt; r]</code></td><td><code>**=</code></td></tr>
-<tr><td>47</td><td><code>DUP</code></td><td></td><td><code>[a -&gt; a a]</code></td><td></td></tr>
-<tr><td>48</td><td><code>DUP_2</code></td><td></td><td><code>[a b -&gt; a b a b]</code></td><td></td></tr>
-<tr><td>49</td><td><code>EQ</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>loose <code>==</code></td></tr>
-<tr><td>50</td><td><code>NEQ</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>loose <code>!=</code></td></tr>
-<tr><td>51</td><td><code>LT</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>a &lt; b</td></tr>
-<tr><td>52</td><td><code>GT</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>a &gt; b</td></tr>
-<tr><td>53</td><td><code>LTE</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>a &lt;= b</td></tr>
-<tr><td>54</td><td><code>GTE</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>a &gt;= b</td></tr>
-<tr><td>55</td><td><code>COLON</code></td><td></td><td><code>[k v -&gt; pair]</code></td><td>pairs a key with its value (dict entries, keyword arguments)</td></tr>
-<tr><td>56</td><td><code>STRICT_NEQ</code></td><td></td><td><code>[a b -&gt; r]</code></td><td><code>!==</code></td></tr>
-<tr><td>57</td><td><code>NOT</code></td><td></td><td><code>[a -&gt; r]</code></td><td><code>not a</code></td></tr>
-<tr><td>58</td><td><code>AND</code></td><td></td><td></td><td>not implemented (<code>and</code> is compiled to jumps)</td></tr>
-<tr><td>59</td><td><code>OR</code></td><td></td><td></td><td>not implemented (<code>or</code> is compiled to jumps)</td></tr>
-<tr><td>60</td><td><code>XOR</code></td><td></td><td><code>[a b -&gt; r]</code></td><td><code>xor</code></td></tr>
-<tr><td>61</td><td><code>IS</code></td><td></td><td><code>[a b -&gt; r]</code></td><td><code>is</code></td></tr>
-<tr><td>62</td><td><code>IN</code></td><td></td><td></td><td>not implemented (<code>is in</code> is IS_IN)</td></tr>
-<tr><td>63</td><td><code>IS_NOT</code></td><td></td><td><code>[a b -&gt; r]</code></td><td><code>is not</code></td></tr>
-<tr><td>64</td><td><code>STRICT_EQ</code></td><td></td><td><code>[a b -&gt; r]</code></td><td><code>===</code></td></tr>
-<tr><td>65</td><td><code>IS_IN</code></td><td></td><td><code>[a b -&gt; r]</code></td><td><code>is in</code></td></tr>
-<tr><td>66</td><td><code>IS_NOT_IN</code></td><td></td><td><code>[a b -&gt; r]</code></td><td><code>is not in</code></td></tr>
-<tr><td>67</td><td><code>NXOR</code></td><td></td><td><code>[a b -&gt; r]</code></td><td><code>nxor</code></td></tr>
-<tr><td>68</td><td><code>NAND</code></td><td></td><td><code>[a b -&gt; r]</code></td><td><code>nand</code></td></tr>
-<tr><td>69</td><td><code>NOR</code></td><td></td><td><code>[a b -&gt; r]</code></td><td><code>nor</code></td></tr>
-<tr><td>70</td><td><code>NEGATE</code></td><td></td><td><code>[a -&gt; r]</code></td><td><code>-a</code></td></tr>
-<tr><td>71</td><td><code>INCREMENT</code></td><td></td><td></td><td>not implemented</td></tr>
-<tr><td>72</td><td><code>DECREMENT</code></td><td></td><td></td><td>not implemented</td></tr>
-<tr><td>73</td><td><code>BITWISE_AND</code></td><td></td><td><code>[a b -&gt; r]</code></td><td></td></tr>
-<tr><td>74</td><td><code>BITWISE_OR</code></td><td></td><td><code>[a b -&gt; r]</code></td><td></td></tr>
-<tr><td>75</td><td><code>BITWISE_XOR</code></td><td></td><td><code>[a b -&gt; r]</code></td><td></td></tr>
-<tr><td>76</td><td><code>BITWISE_NOT</code></td><td></td><td><code>[a -&gt; r]</code></td><td></td></tr>
-<tr><td>77</td><td><code>BITWISE_SHL</code></td><td></td><td><code>[a b -&gt; r]</code></td><td></td></tr>
-<tr><td>78</td><td><code>BITWISE_SHR</code></td><td></td><td><code>[a b -&gt; r]</code></td><td></td></tr>
-<tr><td>79</td><td><code>PRE_INCREMENT</code></td><td></td><td></td><td>not implemented</td></tr>
-<tr><td>80</td><td><code>PRE_DECREMENT</code></td><td></td><td></td><td>not implemented</td></tr>
-<tr><td>81</td><td><code>BUILD_LIST</code></td><td><code>n</code></td><td><code>[v1..vn -&gt; list]</code></td><td></td></tr>
-<tr><td>82</td><td><code>BUILD_TUPLE</code></td><td><code>n</code></td><td><code>[v1..vn -&gt; tuple]</code></td><td></td></tr>
-<tr><td>83</td><td><code>BUILD_SET</code></td><td><code>n</code></td><td><code>[v1..vn -&gt; set]</code></td><td></td></tr>
-<tr><td>84</td><td><code>BUILD_DICT</code></td><td><code>n</code></td><td><code>[p1..pn -&gt; dict]</code></td><td>n pairs made by COLON</td></tr>
-<tr><td>85</td><td><code>UNPACK_DICT</code></td><td></td><td><code>[dict -&gt; keys values]</code></td><td>two lists, for <code>for k, v in d</code></td></tr>
-<tr><td>86</td><td><code>BUILD_RANGE</code></td><td><code>flags</code></td><td><code>[start end step -&gt; range]</code></td><td>flag 1 start included, 2 end included</td></tr>
-<tr><td>87</td><td><code>BUILD_VECTOR</code></td><td><code>n</code></td><td><code>[v1..vn -&gt; vector]</code></td><td>elements must be numbers</td></tr>
-<tr><td>88</td><td><code>BUILD_FSTRING</code></td><td><code>n</code></td><td><code>[p1..pn -&gt; string]</code></td><td>joins the pieces</td></tr>
-<tr><td>89</td><td><code>BUILD_FILE</code></td><td></td><td></td><td>not implemented</td></tr>
-<tr><td>90</td><td><code>BUILD_SLICE</code></td><td></td><td><code>[start end step -&gt; slice]</code></td><td></td></tr>
-<tr><td>91</td><td><code>CLASS</code></td><td><code>p</code></td><td><code>[parents.. name -&gt; class]</code></td><td>p parent classes below the name</td></tr>
-<tr><td>92</td><td><code>METHOD</code></td><td><code>a</code></td><td><code>[class fn -&gt; class]</code></td><td>a: 0 public, 1 private, 2 protected</td></tr>
-<tr><td>93</td><td><code>GET_PROPERTY</code></td><td><code>n</code></td><td><code>[obj -&gt; v]</code></td><td>field or class member n</td></tr>
-<tr><td>94</td><td><code>SET_PROPERTY</code></td><td><code>n f</code></td><td><code>[obj v -&gt; v]</code></td><td>f: 16 declaration (<code>let self.n</code>), 4 const, 8 type-locked</td></tr>
-<tr><td>95</td><td><code>INC_PROPERTY</code></td><td><code>n inc prefix</code></td><td><code>[obj -&gt; v]</code></td><td><code>obj.n++</code> and friends</td></tr>
-<tr><td>96</td><td><code>CLASS_FIELD</code></td><td><code>f n</code></td><td><code>[class v -&gt; class]</code></td><td>f: access in low 2 bits, 4 const, 8 type-locked</td></tr>
-<tr><td>97</td><td><code>SUPER</code></td><td></td><td><code>[ -&gt; super]</code></td><td>reads slots 0 and 1 of the frame</td></tr>
-<tr><td>98</td><td><code>LIST_APPEND</code></td><td><code>d</code></td><td><code>[.. list .. v -&gt; ..]</code></td><td>list is d below the top after the pop</td></tr>
-<tr><td>99</td><td><code>SET_ADD</code></td><td><code>d</code></td><td><code>[.. set .. v -&gt; ..]</code></td><td>same</td></tr>
-<tr><td>100</td><td><code>DICT_SET</code></td><td><code>d</code></td><td><code>[.. dict .. k v -&gt; ..]</code></td><td>dict is d below the top after the two pops</td></tr>
-<tr><td>101</td><td><code>LIST_TO_TUPLE</code></td><td></td><td><code>[list -&gt; tuple]</code></td><td></td></tr>
-<tr><td>102</td><td><code>LIST_TO_VECTOR</code></td><td></td><td><code>[list -&gt; vector]</code></td><td></td></tr>
-<tr><td>103</td><td><code>GET_INDEX</code></td><td></td><td><code>[base idx -&gt; v]</code></td><td>also slicing and string indexing</td></tr>
-<tr><td>104</td><td><code>SET_INDEX</code></td><td></td><td><code>[base idx v -&gt; v]</code></td><td></td></tr>
-<tr><td>105</td><td><code>INC_INDEX</code></td><td><code>inc prefix</code></td><td><code>[base idx -&gt; v]</code></td><td><code>xs[i]++</code></td></tr>
-<tr><td>106</td><td><code>INVOKE</code></td><td><code>n argc</code></td><td><code>[recv a1..an -&gt; r]</code></td><td>call method n</td></tr>
-<tr><td>107</td><td><code>CALL</code></td><td><code>argc</code></td><td><code>[a1..an callee -&gt; r]</code></td><td>callee on top</td></tr>
-<tr><td>108</td><td><code>JUMP</code></td><td><code>hi lo</code></td><td><code>[ ]</code></td><td>forward jump</td></tr>
-<tr><td>109</td><td><code>JUMP_IF_FALSE</code></td><td><code>hi lo</code></td><td><code>[v -&gt; v]</code></td><td>forward if top is false; does not pop</td></tr>
-<tr><td>110</td><td><code>LOOP</code></td><td><code>hi lo</code></td><td><code>[ ]</code></td><td>backward jump</td></tr>
-<tr><td>111</td><td><code>RETURN</code></td><td></td><td><code>[v -&gt; ]</code></td><td>leave the frame; v goes to the caller</td></tr>
-<tr><td>112</td><td><code>TO_STREAM</code></td><td></td><td><code>[iterable -&gt; stream]</code></td><td></td></tr>
-<tr><td>113</td><td><code>JUMP_IF_NOT_LT</code></td><td><code>s k hi lo</code></td><td><code>[ ]</code></td><td>jump forward unless local s &lt; integer constant k</td></tr>
-<tr><td>114</td><td><code>BREAK</code></td><td></td><td></td><td>not implemented</td></tr>
-<tr><td>115</td><td><code>CONTINUE</code></td><td></td><td></td><td>not implemented</td></tr>
-<tr><td>116</td><td><code>SKIP</code></td><td></td><td></td><td>not implemented</td></tr>
-<tr><td>117</td><td><code>OMIT</code></td><td></td><td></td><td>not implemented</td></tr>
-<tr><td>118</td><td><code>FOR_ITER</code></td><td><code>hi lo c rm cm</code></td><td><code>[s1..sc pos -&gt; s1..sc pos v1..vc]</code></td><td>at the end: jump, stack unchanged</td></tr>
-<tr><td>119</td><td><code>SKIP_ITER</code></td><td><code>s</code></td><td><code>[n -&gt; ]</code></td><td>add n to the position counter in slot s</td></tr>
-<tr><td>120</td><td><code>SWITCH_TABLE</code></td><td><code>k n e1..en</code></td><td><code>[v -&gt; v]</code></td><td>integer jump table, entries are 2-byte offsets</td></tr>
-<tr><td>121</td><td><code>THROW</code></td><td></td><td><code>[value type -&gt; ]</code></td><td>type “” means value is an error object</td></tr>
-<tr><td>122</td><td><code>ASSERT</code></td><td></td><td></td><td>not implemented (assert is compiled to a THROW)</td></tr>
-<tr><td>123</td><td><code>IMPORT</code></td><td><code>n</code></td><td><code>[lib s1..sn -&gt; m1..mn]</code></td><td>n=0: [lib -&gt; module]</td></tr>
-<tr><td>124</td><td><code>POP</code></td><td></td><td><code>[v -&gt; ]</code></td><td></td></tr>
-<tr><td>125</td><td><code>DEBUG_NAME</code></td><td><code>n</code></td><td><code>[v -&gt; v]</code></td><td>debug builds only</td></tr>
-<tr><td>126</td><td><code>REPL_PRINT</code></td><td></td><td><code>[v -&gt; ]</code></td><td>shell: prints <code>-&gt; v</code></td></tr>
-<tr><td>127</td><td><code>TRY_ENTER</code></td><td><code>ch cl fh fl</code></td><td><code>[ ]</code></td><td>push a handler; offsets from the first operand byte; fh fl = 0 for none</td></tr>
-<tr><td>128</td><td><code>TRY_EXIT</code></td><td></td><td><code>[ ]</code></td><td>pop the handler</td></tr>
-<tr><td>129</td><td><code>CATCH</code></td><td><code>n t1..tn</code></td><td><code>[err -&gt; err bool]</code></td><td>does err match one of the named types</td></tr>
-<tr><td>130</td><td><code>RETHROW</code></td><td></td><td><code>[err -&gt; ]</code></td><td>throw again, keeping the position</td></tr>
-<tr><td>131</td><td><code>END_FINALLY</code></td><td></td><td><code>[ ]</code></td><td>never emitted by the compiler</td></tr>
-<tr><td>132</td><td><code>CHECK_TYPE</code></td><td><code>spec n</code></td><td><code>[v -&gt; v]</code></td><td>check against .typespec number spec</td></tr>
-<tr><td>133</td><td><code>SET_LOCAL_POP</code></td><td><code>s</code></td><td><code>[v -&gt; ]</code></td><td></td></tr>
-<tr><td>134</td><td><code>ARITH_LOCAL</code></td><td><code>s kind</code></td><td><code>[v -&gt; ]</code></td><td>local s op= v; kind 0 <code>+=</code>, 1 <code>-=</code>, 2 <code>*=</code></td></tr>
-<tr><td>135</td><td><code>POP_JUMP_IF_FALSE</code></td><td><code>hi lo</code></td><td><code>[v -&gt; ]</code></td><td>pop, then forward if it was false</td></tr>
-<tr><td>136</td><td><code>SPREAD_ARG</code></td><td><code>kind</code></td><td><code>[list v -&gt; list]</code></td><td>0 append v, 1 append every element, 2 append keyword pairs</td></tr>
-<tr><td>137</td><td><code>SPREAD_EXPAND</code></td><td><code>kind</code></td><td><code>[list callee -&gt; args callee]</code></td><td>kind 0 (call); kind 1 (invoke): list on top. Patches the count of the next CALL/INVOKE</td></tr>
-<tr><td>138</td><td><code>UNPACK_DICT_REF</code></td><td></td><td><code>[dict -&gt; keys refs]</code></td><td>like UNPACK_DICT with a reference to each value</td></tr>
-<tr><td>139</td><td><code>INCDEC</code></td><td><code>flags</code></td><td><code>[v -&gt; v]</code></td><td>flag 1 increment, 2 postfix (old value stays below)</td></tr>
-<tr><td>140</td><td><code>JUMP_IF_NOT_OBJECT</code></td><td><code>hi lo</code></td><td><code>[v -&gt; v]</code></td><td>forward unless top is an instance; does not pop</td></tr>
+<tr><td><code>exit</code> or <code>quit</code></td><td>Leave the shell.</td></tr>
+<tr><td><code>ts</code></td><td>Toggle the printing of expression values (the <code>-&gt;</code> lines). It still prints what <code>print</code> and <code>println</code> print.</td></tr>
+<tr><td><code>clear</code></td><td>Clear the terminal.</td></tr>
 </tbody>
 </table>
 </div>
-<p>Three reading aids for the table. First, “constant” in the notes always means an entry of the current chunk’s constant list, and a name constant must be a string. Second, the instructions with a count operand (<code>CALL</code>, the <code>BUILD_</code> family, <code>IMPORT</code>, <code>CLASS</code>, <code>CATCH</code>) change the stack by an amount that depends on the operand, so the verifier computes the effect from the operand. Third, the verifier treats an instruction with an unknown effect as an end: a placeholder opcode never “continues”, so the code after it is not required to have a consistent stack.</p>
+<p>The special commands are only recognised when they are the entire line and you are not in the middle of a multi-line statement.</p>
+<h3 id="1562-a-session"><a class="header" href="#1562-a-session">15.6.2 A session</a></h3>
+<p>Here is a session, in the form of a file of lines that is fed to the shell. The program <code>repl1.txt</code> is shown first, then what the shell printed for it.</p>
+<pre><code class="language-text">let x = 5
+x * 2
+let names = ["ada", "bob"]
+names
+define function twice(n): {
+    return n * 2
+}
+twice(21)
+x = twice(x)
+x
+if x &gt; 5: {
+    println("big")
+}
+println("hi")
+define class Dot: {
+    #public:
+        define function __construct__(a): { let self.a = a }
+    #private:
+    #protected:
+}
+let d = Dot(3)
+d.a
+d.b
+x +
+    1
+x * )
+import Math
+Math.Sqrt(2)
+ts
+x
+ts
+x
+exit
+</code></pre>
+<pre><code class="language-bash">ymm &lt; repl1.txt
+</code></pre>
+<pre><code class="language-text">y-- 1.0.0 Interactive Shell
+Type 'exit' to quit.
+Type 'ts' to toggle output suppression.
+Type 'clear' to clear the screen.
+-&gt; 10
+-&gt; ["ada", "bob"]
+-&gt; 42
+-&gt; 10
+big
+hi
+-&gt; 3
+error[E0015 AttributeError]: Instance of 'Dot' has no attribute 'b'
+ --&gt; &lt;input&gt;:1:2
+  |
+1 | d.b
+  |  ^
+  = note: AttributeError (code -3020000): an object has no such field or method
+
+-&gt; 11
+error[E0008 SyntaxError]: Expected expression
+ --&gt; &lt;input&gt;:1:5
+  |
+1 | x * )
+  |     ^ found ')'
+
+-&gt; 1.4142135623730951
+output suppression enabled
+output suppression disabled
+-&gt; 10
+Exiting the interactive shell...
+</code></pre>
+<p>Go through the output.</p>
+<ul>
+<li><code>let x = 5</code> produced no output. A statement that is not an expression does not print anything.</li>
+<li><code>x * 2</code> printed <code>-&gt; 10</code>. An expression statement has its value printed, in the form you would write it in a program: strings have their quotes, so <code>-&gt; ["ada", "bob"]</code> is a list of two strings and <code>-&gt; "now text"</code> (in the next transcript) is a string. A number, a list and a string are no longer easy to confuse.</li>
+<li><code>define function twice</code> spans three lines. The shell notices the open <code>{</code> and keeps reading until the braces balance. It does the same for unclosed parentheses and square brackets, and for an expression that is plainly unfinished: <code>x +</code> at the end of a line continues on the next line, so <code>x +</code> followed by <code>    1</code> evaluated to <code>-&gt; 11</code>.</li>
+<li><code>x = twice(x)</code> printed nothing, because an assignment is a statement. The following <code>x</code> shows <code>-&gt; 10</code>: the variable was assigned 5 * 2.</li>
+<li><code>println("hi")</code> printed <code>hi</code> and nothing else. <code>println</code> is a call, but the shell does not echo the <code>None</code> it returns, so no <code>-&gt; None</code> clutters the output.</li>
+<li>The class definition and the variable <code>d</code> persisted from line to line. Everything you define stays defined until you leave.</li>
+<li>The error for <code>d.b</code> was reported with the same format as in a file, with the location <code>&lt;input&gt;:1:2</code>, and the shell carried on. An error in the shell never ends the session. A line that can never be completed, such as <code>x * )</code>, is reported at once as a syntax error.</li>
+<li><code>import Math</code> worked, and <code>Math.Sqrt(2)</code> printed <code>-&gt; 1.4142135623730951</code>, the shortest text that reads back as the same float.</li>
+<li>After <code>ts</code>, <code>x</code> printed nothing, because the value printing was turned off. After a second <code>ts</code>, <code>-&gt; 10</code> came back.</li>
+</ul>
+<h3 id="1563-how-the-shell-differs-from-a-file"><a class="header" href="#1563-how-the-shell-differs-from-a-file">15.6.3 How the shell differs from a file</a></h3>
+<p>Three rules of the language are relaxed for the shell.</p>
+<ol>
+<li><strong>Statements at the top level.</strong> In a file, only declarations may appear outside functions, and a program must have <code>main</code>. In the shell you can write <code>if</code>, <code>for</code>, <code>println(...)</code> and assignments directly. The shell compiles each entry as a separate small program in a “REPL mode” that allows this, and runs it against the globals left by earlier entries.</li>
+<li><strong>Variables can be redeclared and change type.</strong> <code>let a = 1</code> followed by <code>let a = "now text"</code> is accepted, and <code>a</code> then prints <code>-&gt; "now text"</code>. In a file the second <code>let</code> in the same scope would be a <code>redeclared-variable</code> lint. Functions are different: a second definition of a function with the <em>same parameters</em> is an error even in the shell, in a file as well, because the second would silently replace the first. A definition with other parameters is a new overload, and both exist.</li>
+<li><strong>No lints.</strong> The shell does not run the linter. A typo in a variable name is an error when that line runs, and you do not get the warnings about unused variables, unreachable code and the rest (Chapter 12).</li>
+</ol>
+<pre><code class="language-text">let a = 1
+let a = "now text"
+a
+define function f(): { return 1 }
+define function f(): { return 2 }
+f()
+define function g(n): { return n }
+define function g(n, m): { return n + m }
+g(1) 
+g(1, 2)
+let total = 1 +
+    2 +
+    3
+total
+"quoted"
+[1, "two", 3.0]
+let k := 5
+k = "five"
+k = 7
+k
+let unused = 3
+exit
+</code></pre>
+<pre><code class="language-bash">ymm &lt; repl2.txt | tail -n +5
+</code></pre>
+<pre><code class="language-text">-&gt; "now text"
+error[E0013 NameError]: Function 'f' is already defined with the same parameters
+ --&gt; &lt;input&gt;:1:1
+  |
+1 | define function f(): { return 2 }
+  | ^^^^^^
+  = note: NameError (code -3010000): a function was defined twice with the same parameters
+
+-&gt; 1
+-&gt; 1
+-&gt; 3
+-&gt; 6
+-&gt; "quoted"
+-&gt; [1, "two", 3.0]
+error[E0017 TypeError]: Cannot change type of locked variable 'k'
+ --&gt; &lt;input&gt;:1:1
+  |
+1 | k = "five"
+  | ^
+  = note: TypeError (code -3030000): a value has the wrong type for the operation
+
+-&gt; 7
+Exiting the interactive shell...
+</code></pre>
+<p>(The banner, the first four lines of output, was cut with <code>tail</code>.) The redefinition of <code>f</code> is refused with a <code>NameError</code> that names the function. <code>g(1)</code> and <code>g(1, 2)</code> find two different overloads. The <code>let total = 1 +</code> spread over three lines continued as one entry and gave 6. A variable locked with <code>:=</code> keeps its lock in the shell: <code>k = "five"</code> is a <code>TypeError</code>, and <code>k = 7</code> afterwards works, because the variable was not damaged.</p>
+<p>Everything else is the same: the same lexer, parser, compiler and VM, the same errors, the same modules. A function defined in the shell is a normal function, and the loop and arithmetic speed are those of a program in a file.</p>
+<h3 id="1564-working-habits"><a class="header" href="#1564-working-habits">15.6.4 Working habits</a></h3>
+<ul>
+<li>Use the shell to check a library function’s exact return value before you write code around it: <code>Math.Sqrt(2)</code>, <code>"a,b".split(",")</code>, <code>length([1,2])</code>.</li>
+<li>Use it to test one function at a time. Paste the definition, then call it with awkward arguments.</li>
+<li>Do not build programs in it. There is no way to save a session, and the first mistake in a long definition means retyping it. Write a file, run it, and keep the shell for questions.</li>
+<li>To run a prepared set of lines, use a redirect as shown above: <code>ymm &lt; lines.txt</code>. This is also a convenient way to write quick regression checks for yourself.</li>
+</ul>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
-<p>Exercise 15-20. Using only the table, give the stack effect of <code>BUILD_DICT 3</code> and of <code>CALL 2</code>. How many values does the stack have afterwards if it held 5 before?</p>
-<p>Exercise 15-21. Which opcodes of the table take a 2-byte jump offset, and which of those jump backward?</p>
-<p>Exercise 15-22. In <code>hand/sum.yb</code> (section 15.8.3), replace <code>POP_JUMP_IF_FALSE</code> by <code>JUMP_IF_FALSE</code> and try to run it. What does the verifier say, and why? Then make the same change in <code>hand/cond.yb</code> (section 15.8.5). Does that file load? What does the difference tell you about what the verifier can and cannot find?</p>
+<p>Exercise 15-23. Start the shell and define a function with a loop that spans several lines. Introduce a syntax error on the last line. What happens to the lines you already typed?</p>
+<p>Exercise 15-24. In the shell, define a function <code>h(n)</code>, then define it again with the same parameter list, then with two parameters. Which of the three definitions are accepted, and which calls work afterwards?</p>
+<p>Exercise 15-25. Use <code>ts</code> to turn off value printing, run a series of definitions quickly, and turn it back on. Why would this be useful for a script piped into the shell?</p>
 
                     </main>
 

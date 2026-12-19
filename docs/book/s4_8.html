@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
+            window.path_to_searchindex_js = "searchindex-36efa68e.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-04f2e6ff.js"></script>
+        <script src="toc-a46c433f.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -629,7 +629,7 @@ Program crashed: error code -3060000, process exit status 1
 <ol>
 <li><strong>It documents intent.</strong> When a reader sees <code>let const TAX_RATE = 0.2</code>, they know that the value is the same everywhere in the program.</li>
 <li><strong>It catches mistakes.</strong> An accidental <code>=</code> instead of <code>===</code>, or a function that modifies its argument, becomes a <code>ConstError</code> at the line of the mistake, not a wrong result somewhere else.</li>
-<li><strong>It tells the compiler too.</strong> The compiler knows that the value will not change. Chapter 14 describes what, if anything, it does with that knowledge.</li>
+<li><strong>It tells the compiler too.</strong> The compiler knows that the value will not change. Chapter 15 describes what, if anything, it does with that knowledge.</li>
 </ol>
 <p>The cost is that a const collection is read-only for good, and that you must copy it, with <code>$</code> when it nests, to get something you can edit.</p>
 <h3 id="common-mistakes"><a class="header" href="#common-mistakes">Common mistakes</a></h3>

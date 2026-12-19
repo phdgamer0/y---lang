@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
+            window.path_to_searchindex_js = "searchindex-36efa68e.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-04f2e6ff.js"></script>
+        <script src="toc-a46c433f.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -369,7 +369,7 @@ Type mismatch for 'xs': expected list()[int()], got list()[string()]
 </code></pre>
 <p>Both convert <code>1</code> to <code>1.0</code>, so the elements of a <code>list()[float()]</code> are always floats, whether they arrive through <code>append</code>, <code>insert</code>, <code>extend</code>, an index assignment or a slice assignment. The same holds for the values of a <code>dict()[str(), float()]</code> and the elements of a <code>set()[float()]</code>. The widening goes one way only: a <code>list()[int()]</code> rejects <code>2.5</code>, and neither type accepts a <code>bool</code> for a number. A whole float such as <code>3.0</code> is not an <code>int</code> either, so write <code>int(x)</code> when you mean it.</p>
 <h3 id="6127-when-to-use-them"><a class="header" href="#6127-when-to-use-them">6.12.7 When to use them</a></h3>
-<p>Typed collections catch a whole class of mistakes at the point where they happen: the wrong value is rejected on the <code>append</code>, not twenty lines later when the sum fails. Use them for the collections that cross function boundaries, the ones that live a long time, and the ones whose shape is part of the design (a list of coordinates, a dictionary of scores). They cost a check per write. Inside a small hot loop on a local list, an untyped list is faster; Chapter 14, Tools, Internals and a Final Project, discusses performance.</p>
+<p>Typed collections catch a whole class of mistakes at the point where they happen: the wrong value is rejected on the <code>append</code>, not twenty lines later when the sum fails. Use them for the collections that cross function boundaries, the ones that live a long time, and the ones whose shape is part of the design (a list of coordinates, a dictionary of scores). They cost a check per write. Inside a small hot loop on a local list, an untyped list is faster; Chapter 15, Tools, Internals and a Final Project, discusses performance.</p>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
 <p>Exercise 6-40. Declare <code>names: list[str]</code>, fill it from a loop, then try to append a number and print the message.</p>
 <p>Exercise 6-41. What does <code>let t: tuple[int, int] = (1, 2, 3)</code> do? Predict, then run it.</p>

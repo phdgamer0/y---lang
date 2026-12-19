@@ -3,7 +3,7 @@
     <head>
         <!-- Book generated using mdBook -->
         <meta charset="UTF-8">
-        <title>13.6 Random - The y-- Book</title>
+        <title>13.6 Reference tables - The y-- Book</title>
 
 
         <!-- Custom HTML head -->
@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7eea5bc8.js";
+            window.path_to_searchindex_js = "searchindex-36efa68e.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-04f2e6ff.js"></script>
+        <script src="toc-a46c433f.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -173,140 +173,81 @@
 
                 <div id="mdbook-content" class="content">
                     <main>
-                        <h2 id="136-random"><a class="header" href="#136-random">13.6 Random</a></h2>
-<p>The <code>Random</code> module produces pseudo-random values. Internally it uses a Mersenne Twister generator seeded from the operating system’s random device the first time any function is used, and all functions share one generator. There is no way to set the seed: two runs of the same program produce different numbers, so you cannot make a random program repeat itself.</p>
-<p>That makes it hard to show output. The examples below print only facts that are always true, such as lengths and types.</p>
+                        <h2 id="136-reference-tables"><a class="header" href="#136-reference-tables">13.6 Reference tables</a></h2>
+<h3 id="1361-import-forms"><a class="header" href="#1361-import-forms">13.6.1 Import forms</a></h3>
 <div class="table-wrapper">
 <table>
 <thead>
-<tr><th>Function</th><th>Arguments</th><th>Returns</th></tr>
+<tr><th>Statement</th><th>Creates</th></tr>
 </thead>
 <tbody>
-<tr><td><code>RandFloat()</code></td><td>none</td><td>a float in the range from 0 up to (not including) 1</td></tr>
-<tr><td><code>RandChoice(c)</code></td><td>a list, tuple, string, set or range</td><td>one element</td></tr>
-<tr><td><code>Shuffle(c)</code></td><td>a list, tuple or string (not a set or a range)</td><td>a new shuffled copy of the same type</td></tr>
-<tr><td><code>Sample(c, k)</code></td><td>a list, tuple, string, set or range, and a count</td><td><code>k</code> different elements</td></tr>
+<tr><td><code>import Math</code></td><td><code>Math</code></td></tr>
+<tr><td><code>import A, B from Math</code></td><td><code>A</code>, <code>B</code> (const: functions and classes; a module variable is a copy)</td></tr>
+<tr><td><code>import * from Math</code></td><td>every member</td></tr>
+<tr><td><code>import "dir/file.ymm"</code></td><td><code>file</code> (a dictionary)</td></tr>
+<tr><td><code>import A from "file.ymm"</code></td><td><code>A</code></td></tr>
+<tr><td><code>import * from "file.ymm"</code></td><td>every top-level name of the file</td></tr>
 </tbody>
 </table>
 </div>
-<pre><code class="language-ymm">import Random
+<h3 id="1362-errors-raised-while-importing-and-using-modules"><a class="header" href="#1362-errors-raised-while-importing-and-using-modules">13.6.2 Errors raised while importing and using modules</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Situation</th><th>Error</th></tr>
+</thead>
+<tbody>
+<tr><td>unknown standard module</td><td><code>ModuleNotFoundError</code>: Unknown module ‘Name’, with a suggestion when the name is close</td></tr>
+<tr><td><code>.ymm</code> file not found</td><td><code>ModuleNotFoundError</code>: Module file not found</td></tr>
+<tr><td>unknown library (not built in, no <code>liby-</code> file)</td><td><code>ModuleNotFoundError</code></td></tr>
+<tr><td>library file without the entry point</td><td><code>ImportError</code></td></tr>
+<tr><td>name missing from a module or file</td><td><code>InvalidImportError</code></td></tr>
+<tr><td>a member of an imported module used wrongly</td><td><code>AttributeError</code> for an unknown member (for example <code>Math.Nope</code>)</td></tr>
+<tr><td>missing argument to a module function</td><td><code>MissingArgumentError</code> (names the parameter and the usage)</td></tr>
+<tr><td>extra argument</td><td><code>TooManyArgumentsError</code></td></tr>
+<tr><td>wrong type of argument</td><td><code>TypeError</code></td></tr>
+<tr><td>out-of-domain value</td><td><code>ValueError</code></td></tr>
+<tr><td>file or directory problems in <code>Os</code> and <code>FileStream</code></td><td><code>FileNotFoundError</code>, <code>PermissionError</code>, <code>IOError</code>, <code>FileClosedError</code></td></tr>
+<tr><td>two files importing each other</td><td><code>CircularImportError</code></td></tr>
+<tr><td>a failure inside a module’s own code</td><td>the error that was raised, reported at the module’s file and line</td></tr>
+<tr><td>changing a module or one of its constants</td><td><code>ConstError</code></td></tr>
+<tr><td><code>import Math</code> twice in one scope</td><td>nothing: imports are idempotent</td></tr>
+<tr><td>a library that is not installed</td><td><code>ModuleNotFoundError</code> with a hint to run <code>yenv install Name</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>A call to a member that does not exist reports the member name, as shown below:</p>
+<pre><code class="language-ymm">import Math
 
 define function main(): {
-   let const f = Random.RandFloat()
-   println(f &gt;= 0.0 and f &lt; 1.0)
-   println(Random.RandChoice([7]), Random.RandChoice("z"), Random.RandChoice((5,)))
-   let l = [1, 2, 3, 4, 5]
-   let const s = Random.Shuffle(l)
-   println(l, length(s), sum(s))
-   println(typeof(Random.Shuffle((1, 2, 3))), typeof(Random.Shuffle("abc")))
-   let const p = Random.Sample([1, 2, 3, 4, 5], 3)
-   println(length(p), typeof(p))
-   println(typeof(Random.Sample("abcdef", 2)), length(Random.Sample("abcdef", 2)))
-   println(typeof(Random.Sample(1..20, 4)))
-   println(typeof(Random.Sample({1, 2, 3, 4}, 2)))
+   println(Math.Nope(3, 4))
 }
 </code></pre>
-<pre><code class="language-text">true
-7 z 5
-[1, 2, 3, 4, 5] 5 15
-tuple string
-3 list
-string 2
-list
-set
-</code></pre>
-<p>Points to take from the output:</p>
-<ul>
-<li><code>Shuffle</code> does <strong>not</strong> change its argument. The original list printed <code>[1, 2, 3, 4, 5]</code> after the call, and the shuffled copy has the same length and the same sum. A shuffle is a permutation: no element is lost or duplicated.</li>
-<li><code>Shuffle</code> returns the type you gave it: a tuple stays a tuple, a string stays a string (its characters are shuffled).</li>
-<li><code>Sample</code> returns a list for a list or a range, a string for a string, a set for a set. It never repeats an element of the source.</li>
-<li>A one-element container always gives that element.</li>
-</ul>
-<h3 id="1361-ranges-and-the-end-point"><a class="header" href="#1361-ranges-and-the-end-point">13.6.1 Ranges and the end point</a></h3>
-<p><code>RandChoice</code> on a range respects the range’s exclusive end. <code>RandChoice(1..4)</code> can return 1, 2 or 3, never 4. A program can check this by collecting what it sees:</p>
-<pre><code class="language-ymm">import Random
+<pre><code class="language-text">error[E0015 AttributeError]: 'Math' object has no attribute 'Nope'
+ --&gt; math_no_member.ymm:4:16  in main()
+  |
+4 |    println(Math.Nope(3, 4))
+  |                ^
+  = note: AttributeError (code -3020000): an object has no such field or method
 
-define function main(): {
-   let seen = set()
-   for i in 0..500 do: {
-      seen.add(Random.RandChoice(1..4))
-   }
-   println(seen)
-   let const r = Random.RandChoice(0.0..1.0)
-   println(typeof(r))
-}
+Program crashed: error code -3020000, process exit status 1
 </code></pre>
-<pre><code class="language-text">{1, 2, 3}
-float
-</code></pre>
-<p>After 500 draws, the set contains exactly 1, 2 and 3 (the set prints in the order of the first draw of each value, so the order shown here may differ from yours). This is also why <code>RandChoice(1..6)</code> models a die with only five faces. For a six-sided die write <code>RandChoice(1..7)</code>. A range of floats works and gives floats.</p>
-<p>A fair-looking check that a die roll covers its faces:</p>
-<pre><code class="language-ymm">import Random
-
-define function main(): {
-   let counts = {}
-   for i in 0..2000 do: {
-      let const d = Random.RandChoice(1..7)
-      if d is in counts: counts[d] += 1
-      else: counts[d] = 1
-   }
-   let total = 0
-   for const k in counts.keys() do: total += counts[k]
-   println(total, length(counts))
-}
-</code></pre>
-<pre><code class="language-text">2000 6
-</code></pre>
-<p>Every one of the 2000 rolls is counted (<code>total</code> is 2000), and with overwhelming probability all six faces appear. The exact counts per face change on every run.</p>
-<h3 id="1362-a-shuffled-deck"><a class="header" href="#1362-a-shuffled-deck">13.6.2 A shuffled deck</a></h3>
-<p>This program shuffles a list of cards, deals two, and checks the deal:</p>
-<pre><code class="language-ymm">import Random
-
-define function same_items(a, b): {
-   let x = list(a)
-   let y = list(b)
-   x.sort()
-   y.sort()
-   return x === y
-}
-
-define function main(): {
-   let deck = ["A", "K", "Q", "J"]
-   let shuffled = Random.Shuffle(deck)
-   println(deck)
-   println(length(shuffled), same_items(deck, shuffled))
-   let const hand = Random.Sample(deck, 2)
-   println(length(hand), hand[0] !== hand[1])
-}
-</code></pre>
-<pre><code class="language-text">["A", "K", "Q", "J"]
-4 true
-2 true
-</code></pre>
-<p>The deal compares the two cards with <code>!==</code>, strict inequality. This matters here. The loose <code>!=</code> of Chapter 3 compares truthiness, not content: <code>"A" != "K"</code> is <code>false</code> because both strings are non-empty and so both are true. Use <code>===</code> and <code>!==</code> whenever you compare text or numbers for their value.</p>
-<h3 id="1363-errors"><a class="header" href="#1363-errors">13.6.3 Errors</a></h3>
-<p>An empty container, a sample larger than its source, and the wrong type each have their own error:</p>
-<pre><code class="language-ymm">import Random
-
-define function main(): {
-   try: { Random.RandChoice([]) } catch EmptyContainerError as e do: { println("empty:", e.message) }
-   try: { Random.Sample([1, 2], 5) } catch ValueError as e do: { println("value:", e.message) }
-   try: { Random.Shuffle({1, 2}) } catch TypeError as e do: { println("type:", e.message) }
-   try: { Random.RandChoice(5) } catch TypeError as e do: { println("type:", e.message) }
-}
-</code></pre>
-<pre><code class="language-text">empty: Cannot choose from empty container
-value: Sample larger than population
-type: Sets are unordered collections and cannot be shuffled. Cast to a list first using list(my_set).
-type: RandChoice requires a container (list, set, tuple, string, range)
-</code></pre>
-<p>Sets cannot be shuffled because they have no order; the error message tells you to convert to a list first. A range cannot be shuffled either (its result would not be a range); <code>Sample(r, length(r))</code> returns all its elements in random order. The other argument checks are the same as in <code>Math</code>: a missing argument is a <code>MissingArgumentError</code>, an extra one (<code>Random.RandFloat(1)</code>) is a <code>TooManyArgumentsError</code>, and a <code>count</code> that is not an integer is a <code>TypeError</code>. A count of 0 gives an empty list, and a negative count is a <code>ValueError</code>.</p>
-<p>Importing names works as in 13.2: <code>import * from Random</code> gives you <code>RandFloat</code>, <code>RandChoice</code>, <code>Shuffle</code> and <code>Sample</code> directly. The example programs in the repository mostly import only <code>RandChoice</code>, with <code>import RandChoice from Random</code>.</p>
-<p>Like every module object, <code>Random</code> is constant: assigning to it is an error (section 13.2.5).</p>
-<h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
-<p>Exercise 13-21. Write a function <code>roll(n)</code> that returns a list of <code>n</code> rolls of a six-sided die. Check with <code>sum</code> and <code>length</code> that the rolls are in range.</p>
-<p>Exercise 13-22. Write a program that picks three different names from a list of five names, using <code>Sample</code>, and prints how many it picked.</p>
-<p>Exercise 13-23. Use <code>RandFloat</code> to estimate the probability that two random floats add up to more than 1.5. Run it three times and compare.</p>
+<h3 id="1363-built-in-functions"><a class="header" href="#1363-built-in-functions">13.6.3 Built-in functions</a></h3>
+<p><code>println</code>, <code>print</code>, <code>input</code>, <code>int</code>, <code>float</code>, <code>bool</code>, <code>string</code>, <code>bigint</code>, <code>list</code>, <code>set</code>, <code>tuple</code>, <code>dict</code>, <code>range</code>, <code>pair</code>, <code>typeof</code>, <code>length</code>, <code>isConst</code>, <code>isLocked</code>, <code>sum</code>, <code>max</code>, <code>min</code>, <code>swap</code>, <code>abs</code>, <code>round</code>, <code>clamp</code>, <code>divmod</code>, <code>sorted</code>, <code>reversed</code>, <code>enumerate</code>, <code>zip</code>, <code>any</code>, <code>all</code>, <code>chr</code>, <code>ord</code>, <code>repr</code>, <code>exit</code>, <code>cppCompile</code>, and <code>vector</code> after <code>import Vector</code>.</p>
+<h3 id="1364-pitfalls-checklist"><a class="header" href="#1364-pitfalls-checklist">13.6.4 Pitfalls checklist</a></h3>
+<ol>
+<li>The import order is <code>import names from Module</code>, never the Python order.</li>
+<li>Module names, and their member names, are case sensitive and start with a capital letter (<code>Regex.match</code> is the exception: its names are lower case).</li>
+<li>File imports are relative to the current directory, need the <code>.ymm</code> ending, and are loaded once.</li>
+<li>A module’s functions run in the module’s own scope: they see their file’s imports, functions and variables, never the importing program’s. Pass values in as arguments. A dictionary or star import gives you copies of the module’s values, not a live view, and the names it creates are const.</li>
+<li>Classes from files can be imported by name, through the dictionary (<code>shape.Box(3, 4)</code>) or with a star import.</li>
+<li>Compare strings with <code>===</code>.</li>
+<li>Every standard function checks its arguments and raises a specific error; catch <code>IOError</code> to handle every file-system failure of <code>Os</code> and <code>FileStream</code> at once.</li>
+<li><code>FileStream.open</code> without flags needs an existing file; <code>write</code> writes at the current position (0 after <code>open</code>, the end with <code>Direction.APPEND</code>), <code>write(x, true)</code> replaces the content, <code>close</code> flushes, and a second <code>close</code> does nothing.</li>
+<li><code>RandChoice(1..6)</code> never returns 6.</li>
+<li>Floats print with every digit that distinguishes them, so <code>33.300000000000004</code> is a normal result; format with <code>{x:.1f}</code> for display.</li>
+<li><code>Os.Console</code> and <code>Os.Direct</code> return the exit status; <code>Time.Sleep</code> takes fractions of a millisecond; <code>input()</code> returns <code>""</code> for a blank line and raises <code>EOFError</code> at the end of the input.</li>
+</ol>
 
                     </main>
 
@@ -316,7 +257,7 @@ type: RandChoice requires a container (list, set, tuple, string, range)
                                 <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
                             </a>
 
-                            <a rel="next prefetch" href="s13_7.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                            <a rel="next prefetch" href="ch14.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
                                 <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
                             </a>
 
@@ -330,7 +271,7 @@ type: RandChoice requires a container (list, set, tuple, string, range)
                         <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
                     </a>
 
-                    <a rel="next prefetch" href="s13_7.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                    <a rel="next prefetch" href="ch14.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
                         <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
                     </a>
             </nav>
