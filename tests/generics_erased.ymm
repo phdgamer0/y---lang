@@ -1,0 +1,34 @@
+~ generics (docs/generics.md): a dynamic file accepts `[T]` and ignores it
+define function first[T](xs: list[T]) -> T: { return xs[0] }
+define function apply[T](const f: function[(T) -> T], x: T) -> T: { return f(x) }
+define function pair_of[K, V](k: K, v: V) -> tuple[K, V]: { return (k, v) }
+define class Stack[T]: {
+   #public:
+      define function __construct__() -> object: { let self.items: list[T] = [] }
+      define function push(x: T) -> Stack[T]: { self.items.append(x) return self }
+      define function pop() -> T: { return self.items.pop() }
+      define function size() -> int: { return length(self.items) }
+   #protected:
+   #private:
+}
+define class IntStack: inherits Stack[int]: {
+   #public:
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   println(first([3, 4]), first(["a", "b"]), first[int]([9]))
+   println(apply(define lambda function(x: int) -> int: { return x + 1 }, 4))
+   println(pair_of("k", 2))
+   let s := Stack[int]()
+   s.push(1).push(2)
+   println(s.pop(), s.size())
+   let t: Stack[str] = Stack[str]()
+   t.push("x")
+   println(t.pop(), typeof(t))
+   let i := IntStack()
+   i.push(5)
+   println(i.pop())
+   let const fs := [first[int]]
+   println(fs[0]([7, 8]))
+}

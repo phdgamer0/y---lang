@@ -5,8 +5,11 @@
 #include "lexer.hpp"
 #include "errors.hpp"
 #include <map>
+#include <set>
+#include <memory>
 struct Value;
 struct Stmt;
+struct TypeSpec;
 struct SType;	  // include/ylang/strict_types.hpp: the static type the strict checker gives an expression (null outside strict files)
 struct Resolved; // what a call, method call or operator resolved to in a strict file
 // plain-function name -> which parameter positions are declared `@x`; lets `f(n)` bind a reference for `f(@x)`
@@ -39,6 +42,7 @@ struct BytesExpr : Expr { // b"...": a constant `bytes`
 struct VarExpr : Expr {
 	string name;
 	Value *cachedGlobal = nullptr;
+	vector<std::shared_ptr<TypeSpec>> typeArgs; // `Stack[int]` / `first[int]` (generics): the VM ignores them
 	VarExpr(const string &n) : Expr(ExprType::VAR), name(n) {}
 };
 struct BinExpr : Expr {
@@ -67,6 +71,7 @@ struct CallExpr : Expr {
 	vector<Expr *> args;
 	vector<CopyMode> modes;
 	Value *cachedFunc = nullptr;
+	vector<std::shared_ptr<TypeSpec>> typeArgs; // `first[int](xs)`, `Stack[int]()`: explicit type arguments (the VM ignores them)
 	Expr *callee = nullptr; // a call on an expression (fns[0](x), (lambda)(x), f(x)(y)); name is empty then
 	CallExpr(const string &n, const vector<Expr *> &a, vector<CopyMode> &m)
 		 : Expr(ExprType::CALL), name(n), args(a), modes(m) {}
@@ -153,13 +158,15 @@ struct TypeSpec {
 	vector<std::shared_ptr<TypeSpec>> alts;
 	string className; // base is INSTANCE: only instances of this class (or a subclass) fit; base is CLASS (`class[Shape]`): only that class or a subclass
 	bool isJson = false; // `json` (2026-12-19): alts are None, bool, int, bigint, float, str, list, dict (all the VM checks); the strict checker knows the type
+	string tvar;			// a type parameter of the enclosing generic declaration (base is NOTYPE: the VM does not check it)
+	vector<std::shared_ptr<TypeSpec>> typeArgs; // base is INSTANCE: `Stack[int]` (the VM checks only the class)
 	bool variadic = false; // `tuple[int, ...]`: any length, every element fits args[0]
 	// `function[(int, str) -> int]` (strict files): the signature of a function value. The VM ignores it (a plain `function`).
 	bool hasSig = false;
 	bool warnPlain = false; // a typed `let` of a fixed-width type whose value is not a literal: a plain int or float stored in it warns (ruling 14, 2026-12-14); not stored in .ymc/.yb
 	vector<std::shared_ptr<TypeSpec>> fnParams;
 	std::shared_ptr<TypeSpec> fnRet;
-	bool isPlain() const { return alts.empty() && args.empty() && className.empty() && !hasSig && fw == 0; } // fits the old single ValueType (+ @/const flags)
+	bool isPlain() const { return alts.empty() && args.empty() && className.empty() && !hasSig && fw == 0 && tvar.empty() && typeArgs.empty(); } // fits the old single ValueType (+ @/const flags)
 	bool hasRef() const;
 	string str() const; // canonical text, parsed back when loading .ymc/.yb
 };
@@ -327,7 +334,15 @@ struct ReturnStmt : Stmt {
 	Expr *value;
 	ReturnStmt(Expr *v) : Stmt(StmtType::RETURN), value(v) {}
 };
+// the tokens of a generic declaration: an instance is made by parsing them again with the type parameters bound (src/parser.cpp)
+struct GenericSrc {
+	vector<Token> tokens;
+	std::set<string> classNames, genericNames;
+};
 struct FuncStmt : Stmt {
+	vector<string> typeParams; // `define function first[T](...)`: non-empty = generic (the VM erases them)
+	std::shared_ptr<GenericSrc> gsrc;
+	string genericOrigin; // an instance made from a generic: the name the program wrote
 	vector<CaptureSpec> captures;
 	bool hasCaptures = false;
 	string name;
@@ -450,7 +465,11 @@ struct MultiAssignStmt : Stmt {
 };
 struct ClassStmt : Stmt {
 	string name;
+	vector<string> typeParams; // `define class Stack[T]`
+	std::shared_ptr<GenericSrc> gsrc;
+	string genericOrigin;
 	vector<string> parents;
+	vector<vector<std::shared_ptr<TypeSpec>>> parentArgs; // per parent: `inherits Base[int]` (empty when none)
 	vector<Stmt *> publicBody;
 	vector<Stmt *> privateBody;
 	vector<Stmt *> protectedBody;
