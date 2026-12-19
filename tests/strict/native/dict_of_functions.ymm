@@ -1,0 +1,19 @@
+#mode=strict
+define function sq(x: int) -> int: { return x * x }
+define function neg(x: int) -> int: { return -x }
+
+define function main() -> None: {
+   let const triple := define lambda function(x: int) -> int: { return x * 3 }
+   let table : dict[str, function[(int) -> int]] = {"sq": sq, "neg": neg}
+   table["triple"] = triple
+   for name in table.sorted_keys() do: { println(name, table[name](6)) }
+   println(table["sq"](table["neg"](4)), length(table))
+   println(table["sq"] === sq, table["sq"] === neg)
+   table["sq"] = neg
+   println(table["sq"](5), table["sq"] === neg)
+   let copy := $table
+   copy["neg"] = triple
+   println(table["neg"](2), copy["neg"](2))
+   println("sq" is in table, "cube" is in table)
+   try: { println(table["cube"](1)) } catch KeyError as e do: { println("missing") }
+}

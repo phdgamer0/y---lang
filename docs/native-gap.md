@@ -184,7 +184,7 @@ Reason column: the manifest's reason (the shape the backend refused), or the buc
 | ch15/p7/d/c06 | a | DONE (long tail 7) | list method sort on a list of objects at 12:7 |
 | ch15/p7/d/c42 | a | done (8L) | `sum([int expr that can overflow ...])` sums the BigInt list on the spot; reverse() of a list of cells printed or dropped |
 | ch15/tour/t_args | a | done (8J) | spread argument at 11:5 |
-| A/cached_functions_and_lambdas | a | open | open: a dict of function values needs `Cp<ys::Fn>` dict cells and a call through an index (design below, docs/longtail.md "Long tail 8L") (was: variable type dict[str, function[(int) -> int]] at 49:4) |
+| A/cached_functions_and_lambdas | a | done (fixes 9) | done (fixes 9): `dict[str, function[...]]` holds `ys::Fn` values (immutable, identity kept), `table[name](6)` is a call through an index, `sorted_keys` works |
 | A/dictionaries | a | done (8L) | the VM dict methods on a dict of scalar unions (merge, has_value, sorted_keys ...), on a copy read back |
 | A/files_and_os | a | done (8L) | `file | str` (a library fallback result) held as the VM value (V), printed |
 | A/float_formatting | a | done (8L) | float.clamp with an int bound, printed at once: the VM method, its result formatted by the VM |

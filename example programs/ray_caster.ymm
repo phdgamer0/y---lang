@@ -286,8 +286,13 @@ define class Enemy:{
          let center_position_x = MAP_START[0] + enemy_block_pos[0] * MAP_BLOCK_LENGTH + (MAP_BLOCK_LENGTH - self.len) // 2
          let center_position_y = MAP_START[1] + enemy_block_pos[1] * MAP_BLOCK_LENGTH + (MAP_BLOCK_LENGTH - self.len) // 2
          let dt = win.frame_time() 
+         ~ the first frames can last a second (window start-up): a step that long jumps through walls
+         if dt > 0.05F: dt = 0.05F
          
-         let next_block = obj.PATH_TABLE[tuple(enemy_block_pos, player_block_pos)]
+         ~ a position outside the walkable graph (a wall block, the border) has no entry: wait there
+         let path_key = tuple(enemy_block_pos, player_block_pos)
+         if path_key is not in obj.PATH_TABLE: return None
+         let next_block = obj.PATH_TABLE[path_key]
          
          ~ STRICT INEQUALITY (!==)
          if next_block[0] !== enemy_block_pos[0]:{

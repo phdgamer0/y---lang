@@ -3807,7 +3807,7 @@ example programs/bank_account_simulation.ymm	strict	yes
 example programs/base_conversion.ymm	failed	no	to_base indexes with `rest % base` (bigint when n is bigint: the checker wants an int index) and from_base returns a bigint that is not `===` to the same int (see log: bigint return representation)
 example programs/binary_search.ymm	strict	yes	
 example programs/block_blast.ymm	library	no	the library 'Raylib' has no strict signatures yet
-example programs/cached_functions_and_lambdas.ymm	strict	no	variable type dict[str, function[(int) -> int]] at 49:4
+example programs/cached_functions_and_lambdas.ymm	strict	yes	
 example programs/caesar_cipher.ymm	strict	yes	
 example programs/classes_basics_access.ymm	dynamic-by-purpose	no	the program touches a private member: 'pin' is private in class 'Account' (the original catches an error and prints it)
 example programs/classes_inheritance_super.ymm	dynamic-by-purpose	no	deliberate TypeError by calling report("not a shape") on a typed parameter; also reads __parents__ (no static type)

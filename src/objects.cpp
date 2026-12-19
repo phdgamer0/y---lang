@@ -1166,6 +1166,15 @@ std::size_t ValueHash::operator()(const Value &v) const {
 	case ValueType::INSTANCE: {
 		auto *inst = static_cast<InstanceObject *>(v.ref.get());
 		hash_combine(std::hash<string>{}(inst->klass->name));
+		// an object met inside another object hashes by its class only: objects that point at each other (a grid of cells)
+		// would otherwise be walked along every path (exponential). Equal objects still hash alike.
+		static thread_local int instDepth = 0;
+		if (instDepth > 0)
+			break;
+		struct InstDepth {
+			InstDepth() { ++instDepth; }
+			~InstDepth() { --instDepth; }
+		} instGuard;
 		size_t fieldsXor = 0;
 		for (const auto &[key, val] : inst->fields) {
 			size_t pairHash = std::hash<string>{}(key);
