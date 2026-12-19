@@ -2218,3 +2218,10 @@ Branch `strict/generics1` from `feature-transpiler`; user text `docs/generics.md
 - `stack_and_queue` now strict with `Stack[T]` / `Queue[T]`: manifest failed 1 -> 0, strict 2,522 -> 2,523, native 2,472 -> 2,473.
 - Tests: `tests/generics_erased`, `ok_generic_basic`, five `bad_generic_*`, native `generic_basic` / `_nested` / `_objects` / `_compose`. Checks: `tests/run.sh` 341/0, `tests/strict/run.sh` 256/0, examples 0 failures, sanitizer clean 1,002.
 - Not done (version 2): constraints, generic methods, class type arguments from constructor arguments, generics across imports, variance.
+
+## Concurrency proposal (D155)
+
+- `docs/concurrency-proposal.md` (design only, nothing in `src/`): survey of threads+locks, one-worker tasks, channels, isolated tasks with frozen sharing, async/await and structured scopes against this codebase; recommends the existing isolated-task design delivered in two steps: 1.0 single worker with the full transfer rules (`spawn`, `Task`, `Channel[T]`, scope-exit join, cancellation, `--deterministic`), 1.1 multi-worker with locks and atomics.
+- Measured (microbenchmark, loaded box): `std::shared_ptr` copy+destroy 4.8 ns equals the atomic policy; the single-thread policy native strict uses is 2.3-2.7 ns. On glibc 2.44 the VM's counts are atomic from the start, which contradicts the premise of design section 12.2 (VM counts atomic only once threaded); to be verified on the VM binary.
+- Found: `thread_local` recursion guards in the VM (`vm.cpp:339`, `vm_ops.cpp:20-22,282,321`, `objects.cpp`) are wrong for suspended tasks even at one worker; they move into the task context. Strict cannot prove a function value sendable from its type.
+- 14 owner questions (order of delivery, cut of version 1, preemption, `println`, locks, function values, VM multi-worker, C++17, hooked objects, detached tasks, stack size, platforms, copy notes, first slice). Nothing started.

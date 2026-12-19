@@ -2,7 +2,8 @@
 
 **Date:** 2026-12-15\
 **Status:** Design proposal; not an implementation specification\
-**Project:** Ymm / y-- (`.ymm`)
+**Project:** Ymm / y-- (`.ymm`)\
+**See also:** `docs/concurrency-design.md` (the semantic design with owner answers) and `docs/concurrency-proposal.md` (2026-12-19: model survey, recommended first version, phases, owner questions)
 
 ## Executive summary
 

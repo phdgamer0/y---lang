@@ -1,0 +1,279 @@
+# Concurrency proposal: what to build first, and what to ask the owner
+
+Status: PROPOSAL for the owner to decide (2026-12-19). Design only. Nothing here is implemented and nothing in `src/` or `include/` changes. Concurrency stays on hold until the owner says go.
+
+This is the decision document. The long semantic design already exists and has many owner answers: `docs/concurrency-design.md` (sections 1-13; called "the design" below) and the first research note `docs/ymm_concurrency_findings.md`. Prototype numbers: branch `proto/taskswitch`, `proto/taskswitch/README.md`. This document does three things the design does not: it compares the model families side by side, it cuts the design down to a smallest first version with a clear order of work, and it collects what is still undecided as self-contained questions (section 5). Where it says "design section N" it refers to `docs/concurrency-design.md`. Where it disagrees with the design it says so (section 6).
+
+## 1. Goals and non-goals
+
+Users should be able to:
+
+1. **Run CPU work in parallel.** Split a job over the cores and collect the results (`spawn` several tasks, `join`; later `Task.map`).
+2. **Wait without blocking the program.** Timers, sockets, files, `input()`: one task waits, others run. No `async`/`await`, no coloured functions (owner, design section 8).
+3. **Run background tasks.** A logger, a prefetcher, a worker fed by a queue, with a defined lifetime and defined error handling.
+4. **Get the same behaviour in the VM and in native builds**, and reproduce a failing interleaving in a test.
+
+Non-goals for version 1:
+
+- Shared mutable memory between tasks with user-written locking around plain lists or objects. Sharing is frozen values and a few sync types only.
+- Preemptive forced kill of a task. Cancellation is cooperative (design 10.7).
+- `async`/`await`, futures as values, stackless compilation of arbitrary functions.
+- Distributed or multi-process concurrency, actors with supervision trees, STM.
+- A parallel garbage collector. The VM keeps its cycle collector; it runs per task (design 12.2, 13.1).
+- Any claim about speed against Go or Tokio. Gates and numbers only (design 10.5).
+- Memory-model tuning for users: sequentially consistent atomics only (design 3.3).
+
+## 2. Survey of models that fit y--
+
+Facts about this codebase that decide most of the comparison (verified in the source on this branch unless marked):
+
+- **Collections share elements.** `[t]` shares `t`, `[$t]` copies (owner rule). So `let xs = [a, b]` followed by handing `xs` to another thread hands over `a` and `b` too. "Pass the list to a worker" is not a private copy unless a deep copy is made. This is the fact that kills unrestricted shared memory.
+- **VM values.** `Value` holds `std::shared_ptr<HeapObject>` (`include/ylang/objects.hpp:55`, `isConst` at :41). Counts are `shared_ptr` control blocks. Every heap object also sits in one process-wide intrusive list `gc_head` (`objects.hpp:143`, walked by the cycle collector in `src/vm_ops.cpp:163,421`). References (`@x`) are `(weak_ptr<StackLife>, slot index, generation)` (`objects.hpp:732`), not raw pointers; the value stack never moves (`include/ylang/vm.hpp:49`).
+- **VM hidden state.** `static thread_local` recursion guards and caches in `src/vm.cpp:40,339`, `src/vm_ops.cpp:20-22,282-283,321`, `src/objects.cpp:31,947,965,1145,1192,1433`, `include/ylang/objects.hpp:220-221,1352`; plain globals `g_warnLine/g_warnCol` (`src/vm_ops.cpp:1456`), `g_pendingWarning` (`vm.hpp:14`), `g_cloneDunders`, `g_shareInstances` (`src/objects.cpp:26-27`); lazy caches in code objects (`Chunk::globalCache`, `Chunk::attrCache`, function call caches, design 13 header); `static std::mt19937` generators (`src/methods.cpp:1372,1385,1879`, `include/ylang/lib_typed.hpp:93`).
+- **Native strict.** `ys::sp` is `std::__shared_ptr<T, _S_single>`: non-atomic counts on purpose (`include/ylang/strict_rt.hpp:41-44`); `Obj::rc` is a plain 64-bit integer (`strict_rt.hpp:69`). `main` runs on a 1 GB `makecontext` stack in the main thread (report.md, S11 entry). Runtime helpers use `thread_local` (`strict_rt.hpp:145,1631,1660,1724`).
+- **Language.** Generics v1 (`docs/generics.md`) make `Channel[T]` writable; native monomorphises (`Channel_int`). Generics have no constraints, so a user generic cannot say "T must be sendable". `Channel[T]` would be a built-in generic type like `list[T]`, checked by the compiler. The project is C++17.
+
+### 2.1 OS threads with shared memory and locks
+
+```
+let counter = Mutex(0)                       ~ lock around plain data
+let t = Thread.start(work, $big_list)        ~ explicit copy
+```
+
+- **Semantics.** Threads see the same heap. Locks protect data by convention.
+- **Sharing rules.** Poor fit. `[t]` shares inner objects, so a private copy needs `$` deep copies everywhere; one forgotten `$` is a race, and in dynamic mode nothing stops it. A `Mutex[T]` helps only if every path to the `T` goes through the guard, which holds only when `T` is never aliased from outside.
+- **VM memory.** Not thread-safe today: `gc_head` list, chunk caches, `thread_local` guards that assume one task per OS thread, plain globals. Every object would need a lock or the interpreter a global lock (a GIL).
+- **Cost of atomic counts.** See 2.7. VM counts are already atomic (measured below), so the count is not the blocker; the object contents and the intrusive list are.
+- **Strict checker.** Cannot prove race freedom without an aliasing analysis the language does not have.
+- **Native.** `std::thread` works in C++17 (`std::jthread` and stop tokens are C++20; we write our own stop flag, which design 3.4 wants anyway). Native counts are non-atomic and would all have to become atomic.
+- **Verdict.** Keep only as `Thread.start` for thread-affine FFI and blocking work, with the same transfer rules as tasks. Not the main model.
+
+### 2.2 Green threads / tasks on one OS thread (cooperative, run until block)
+
+```
+let a = spawn fib(30)
+let b = spawn fib(31)
+println(a.join() + b.join())
+```
+
+- **Semantics.** Many tasks, one worker. A task runs until it blocks (channel, lock, join, sleep, I/O) or its loop back-edge budget runs out. No parallel speed-up, but waiting overlaps, and a race on plain data is impossible between two tasks because only one runs at a time (interleaving races at sync points remain).
+- **Sharing rules.** Could ignore them, but should not: if the rules are enforced from day one (copy or move across a task boundary), the later switch to many workers changes no program.
+- **VM memory.** Nearly free: tasks are data (value stack, frames, instruction pointer). The work is splitting per-task state out of globals (section 4). Counts stay as they are.
+- **Checker.** Same checks as the isolated model (2.4); they are what make the later parallel step safe.
+- **Native.** Stackful tasks on pooled stacks with an assembly switch. Measured in `proto/taskswitch`: 8 ns per switch (16 ns round trip), 37 ns for a scheduler yield pair, 4.1 KB resident per blocked task (100k tasks 411 MB, 1M tasks 4.1 GB), 17.8 M short tasks/s on one core with the simple scheduler, 6.5 M/s with the multi-worker scheduler on one worker. `ucontext` is 19x slower per switch and is rejected.
+- **Verdict.** This is phase A of the recommendation: it delivers goals 2, 3 and 4 and fixes every semantic rule, with the smallest runtime.
+
+### 2.3 Actors and message passing (channels)
+
+```
+let jobs = Channel[int](64)
+let out = Channel[int](64)
+spawn<<@jobs, @out>>: { for n in jobs do: { out.send(n * n) } }
+```
+
+- **Semantics.** Tasks own their data and talk through channels. A bounded channel gives back-pressure.
+- **Sharing rules.** The natural fit: a sent value is deep-copied, moved when the compiler can prove last use, or shared when frozen (`let const`). The deep copy keeps aliasing inside the sent graph (memo), so `[a, a]` arrives as `[a', a']`. Cost is O(size of message) per send, which is the price of "collections share elements".
+- **VM memory.** A channel is a locked queue that owns the buffered graph (design 13.1 "domains"). The sender's graph is relinked or copied, so no object is reachable from two tasks.
+- **Checker.** Strict can check the element type statically for most `T`. It cannot see inside a `function[...]` value (a lambda that captured `@n` has the same static type as one that did not): function values stay a dynamic check, see Q6.
+- **Native.** A synchronised queue plus the task park/wake of the runtime. `Channel_int` after monomorphisation.
+- **Verdict.** The core of v1.
+
+### 2.4 Isolated tasks with frozen sharing (the design's model: R1-R3)
+
+This is 2.2 + 2.3 plus the rule that makes parallelism sound: the only objects reachable from two tasks are frozen graphs (`let const`, read only, counted atomically) and sync objects (`Channel`, `Task`, later `Mutex`, `Atomic`). `@` references never cross. Sections 10.0 and 12.2 of the design give the rules (R1-R3, B1-B9) and the `TransferError` cases. Checker: a capture list at `spawn` is compile-time visible, so strict gives exact errors; dynamic mode runs one transfer walk at the crossing. This is the model recommended here. It is Rust's `Send`/`Sync` and Pony's `iso`/`val`/`tag` with no new type vocabulary: the existing sigils are the contract.
+
+### 2.5 Async/await
+
+```
+async function fetch(url): { ... }
+let page = await fetch(u)
+```
+
+Rejected by the owner (design 3.5): it colours every function that can reach a wait. The design records why a state-machine transform cannot be bounded in a language with function values (10.2). C++20 coroutines are 8x faster to switch and 70x smaller per task in the prototype (56 B versus 4.1 KB), but need C++20 and the colouring transform; they remain a later optimisation for leaf tasks that strict can prove (design 10.2), behind the same task interface.
+
+### 2.6 Structured concurrency (task groups, nurseries)
+
+Tasks cannot outlive the scope that started them; the scope joins them; an error in one cancels the others; errors are collected. It is not a competing model; it is the lifetime rule of 2.4. y-- gets it from an existing rule: the task handle is an object, objects are destroyed at scope exit, destruction joins (ruling 2026-12-14). No `nursery` block is needed. An opt-in `spawn_group(on_failure: cancel)` is already agreed (design section 10 owner answers).
+
+### 2.7 Atomic refcounts: what they cost here
+
+- **VM, measured now.** Microbenchmark in `/tmp` (not committed): copy and destroy of one handle, `-O2`, g++ 16, glibc 2.44, one pinned core, load average about 4.6, so noisy:
+
+  | policy | ns per copy+destroy |
+  |---|---|
+  | `std::shared_ptr` (what `Value` uses) | 4.8 |
+  | `__shared_ptr<_S_atomic>` | 4.6-4.8 |
+  | `__shared_ptr<_S_single>` (what native strict uses) | 2.3-2.7 |
+
+  The plain `shared_ptr` equals the atomic policy in a program with no threads and no `-pthread`: with glibc 2.34 and later libstdc++ always takes the atomic path. The design (12.2, "VM specifics") assumed the VM's counts turn atomic only when a second thread exists, and built a "10% gate" and a "single worker by default" decision on it. If that holds on the owner's toolchains, the VM already pays for atomic counts, a multi-worker VM adds nothing to count cost, and that gate loses its reason. Not verified on the VM binary itself and not on older glibc (the check is a one-hour task in phase 1: `perf stat` on a benchmark with and without `-DYS_ATOMIC_RC`-style policy forcing).
+- **Native, measured earlier.** Switching to the single-thread policy cut instructions of `object_tree` from 219 to 142 Mi and `linked_list` from 714 to 606 Mi (report.md, S11 entry): atomic counts would cost 15-55% more instructions on pointer-heavy programs. That is why the design keeps non-atomic counts for task-local objects and a `shared` header bit for the few shared ones (design 12.2 B6, native gate 1%).
+- **Contended counts** (several cores incrementing one hot object) cost 10-100x the uncontended price from cache-line bouncing. Not measured; the isolation model avoids it by construction because only frozen and sync objects can be reached from two tasks.
+- **A GIL instead** (one lock around the VM, many OS threads): simplest for the VM, no parallel speed-up, and does nothing for native. Not recommended; it would be thrown away when the isolated model needs real parallelism.
+
+### 2.8 Summary
+
+| model | goal 1 parallel CPU | goal 2 wait | goal 3 background | race freedom provable | VM effort | native effort | fits `[t]` sharing |
+|---|---|---|---|---|---|---|---|
+| OS threads + locks | yes | blocks a thread | yes | no | high (lock everything) | medium | no |
+| tasks, one worker | no | yes | yes | trivial at one worker | medium | medium | needs copies anyway |
+| actors / channels | with workers | yes | yes | yes (by copy) | medium | medium | yes, by deep copy |
+| isolated tasks + frozen (R1-R3) | with workers | yes | yes | yes, strict at compile time, dynamic at crossing | medium + phase B high | medium + phase B high | yes |
+| async/await | with workers | yes | yes | needs `Send`-like rules | high (transform) | high (C++20) | n/a |
+| structured scopes | (lifetime rule) | | | | free from scope exit | | |
+
+## 3. Recommended version 1
+
+### 3.1 Shape: one semantics, two delivery steps
+
+**Phase A (version 1.0): isolated tasks on one worker.** Tasks, `Channel[T]`, `Task` handles, join at scope exit, cancellation, errors, deadlock detection, `--deterministic=SEED`, timers and blocking I/O that suspends only the calling task. The full transfer rules (copy, move, freeze, `TransferError`) are enforced from the first day, in strict at compile time and in dynamic mode at the crossing. One worker thread runs all tasks.
+
+**Phase B (version 1.1): many workers.** Work stealing, the `shared` header bit with atomic counts for frozen and sync objects, per-worker chunk caches, `Mutex[T]`, `RwLock[T]`, `Atomic[T]`, `Task.each/map/fold`, `Thread.start`. Native first, VM second and only if the gates pass.
+
+Why this cut. Real value comes first from semantics and from waiting/background work (goals 2-4), which need no atomics and no data-race reasoning. Parallel CPU work (goal 1) is the risky part, and the isolation rules make it a runtime switch afterwards: a program correct under one worker is race free under N workers, so phase B adds speed, not new rules. Each phase can ship alone. The prototype shows the switch is cheap enough for phase A on native (8 ns per switch) without any scheduler tuning; the multi-worker scheduler is not yet shown to scale (4.2 M/s on 12 workers versus 6.5 M/s on one, untuned and on a loaded machine, prototype README), so no all-core claim belongs in version 1.0.
+
+Mutex/RwLock/Atomic are in phase B, not A: with isolated tasks and channels, shared state can live in one owner task that others message, and at one worker a lock has nothing to protect against. Adding them later cannot break a 1.0 program. This differs from the design's stage 2, which lists them for the single-worker runtime (they are "trivially race-free with one worker"); the proposal defers them to keep 1.0 small (Q2).
+
+### 3.2 Syntax (all forms already agreed in design sections 3 and 8; shown as v1.0 surface)
+
+```
+define function fib(n: int) -> int: {
+   if n < 2: { return n }
+   return fib(n - 1) + fib(n - 2)
+}
+
+define function main(): {
+   ~ function form: arguments follow the capture rules ($x copy, plain = copy or move)
+   let a = spawn fib(30)
+   let b = spawn fib(31)
+   println(a.join() + b.join())
+
+   ~ block form with a capture list
+   let const config = load_config()          ~ frozen: shared, never copied
+   let results = Channel[int](64)
+   let data = [1, 2, 3]
+   spawn<<@const config, @results, data>>: {
+      results.send(length(data) + config.port)
+   }
+   println(results.recv())
+}                                            ~ tasks not yet joined are joined here
+```
+
+Capture table (design 3.1, owner-approved): `x` and `$x` copy or move; `@const x` shares a frozen value; `@x` only for sync types (`Channel`, `Task` in 1.0); any other `@x` is `TransferError` (compile error in strict). A channel loop: `for v in ch do: { ... }` ends when the channel is closed and empty. Methods: `send(v)`, `recv()`, `close()`, `try_send`, `recv(timeout: s)`. `Task`: `join()`, `cancel()`, `done()`, `detach()`, `cancel_after(s)`. Library: `yield()`, `sleep(s)`.
+
+`println` from several tasks: each `println` call writes its whole line (text plus newline) with one `write` under a per-stream lock, so lines never split in the middle, in VM and native, at any worker count. The order of lines from different tasks is the scheduling order. In phase A it is fully determined by the program and the back-edge budget (same input, same output). With several workers it is not determined; tests must not depend on it. `stdout` and `stderr` are separate streams with no cross-order promise. `print` (no newline) is the same one-write rule per call, so two tasks printing `"a"` and `"b"` can interleave between calls but never inside one.
+
+### 3.3 Errors
+
+Existing classes are unchanged. New ones, all decided in the design (names and places in `include/ylang/errors.hpp`/`src/errors.cpp` are to be added):
+
+| class | parent | when |
+|---|---|---|
+| `TransferError` | `RuntimeError` | a value cannot cross a task boundary (holds an `@` reference, a closure with `@` captures, a `__destruct__` class in a shared graph, a cycle in a shared graph) |
+| `CancelledError` | new root beside `Error` | the task was cancelled; `catch Error` does not catch it; sticky (design 10.7, owner) |
+| `AggregateError` | `Error` | scope exit with one or more failed or cancelled tasks; `e.errors` in spawn order (design 12.6, owner) |
+| `TaskFailedError` | `Error` | a task's own error cannot cross (fields hold a reference or a hooked object) |
+| `DeadlockError` | `RuntimeError` | provable cycle or quiescence only (design 10.4) |
+| `ClosedError` | `RuntimeError` | `send` on a closed channel, `recv` on closed and empty |
+| `TimeoutError` | `RuntimeError` | `recv(timeout: ...)`, `join(timeout: ...)` |
+
+### 3.4 Exceptions, cancellation, deadlock, determinism
+
+- **Error in a task.** The task ends. `join()` re-raises that task's own error unwrapped. A scope that exits holding unjoined tasks waits for them all and raises one `AggregateError` (entries in spawn order, so output is deterministic). A detached task's failure is printed to stderr and the exit code is unchanged (`--detached-errors=print|exit|ignore`, owner).
+- **Cancellation.** `t.cancel()` sets a sticky flag. The task gets `CancelledError` at its next suspension point or loop back-edge. `finally` and destructors run in a shield with a 5 s budget (design 12.3). A scope that exits by error cancels its running children first, then joins them. No forced kill.
+- **Deadlock.** Only the two provable cases of design 10.4: a lock/join cycle with known holders (phase B for locks; join cycles in A) and quiescence (all tasks blocked, no timer, I/O, thread or callback source). Everything else is a hang by definition; `ymm --dump-tasks` and `--diagnose-waits=S` help find it.
+- **Determinism in tests.** `ymm --deterministic=SEED`: one worker, every sync operation is a scheduling point with a seeded switch probability, virtual clock, same seed gives the same output (design 12.1 states exactly what it does and does not promise). In phase A the default one-worker run is already deterministic, so the existing `tests/*.ymm` + `.expected` pattern works: the test runner runs concurrency tests with `--deterministic=0`, and a second pass with several seeds checks that results that do not depend on order (sums, sorted output, collected by `join`) are equal. Programs whose expected text depends on `println` order from several tasks are written to run under one fixed seed only.
+
+### 3.5 What version 1.0 deliberately leaves out
+
+Priorities and priority inheritance, `select`, `RwLock`, `Mutex`, `Atomic`, `Task.each/map/fold`, `Thread.start`, the blocking pool, multi-worker VM, stackless leaf tasks, record/replay. All are specified in the design; none is needed to deliver goals 2-4, and every one can be added without changing a 1.0 program. The owner has already accepted several of these into "version 1" (design section 8: `Thread.start`, priorities); the proposal asks to move them one step later (Q2).
+
+## 4. Implementation plan
+
+Estimates are agent-sessions of focused work (a session is roughly one day of the pace seen so far), risk H/M/L. Order follows the design's stages (10.9) with the proposal's cut.
+
+| phase | work | effort | risk | gate |
+|---|---|---|---|---|
+| 0 Decide | owner answers section 5; write the conformance suite as `.ymm` + `.expected` (capture table, `TransferError` texts, move/copy equality with `--no-move`, cancellation, deadlock texts, aggregate order) | 3-4 | L | suite exists and fails |
+| 1 VM state split | `TaskCtx`: value stack, frames, `runDepth`, hook stacks, current exception, `StackLife`, per-task `gc_head`/alloc counter, warning position, cancel flag; audit every `thread_local`/global listed in section 2; mark re-entrant `VM::run()` sites (`__copy__`, `__destruct__`, comparators, library callbacks) | 6-8 | H | `tests/run.sh` unchanged, bench within noise |
+| 2 VM runtime, one worker | scheduler (FIFO run queue, back-edge budget), `spawn` both forms, `Task`, `Channel[T]`, scope-exit join, aggregate errors, transfer walk, cancellation, deadlock cases, `--deterministic`, timers (virtual clock), `sleep`, blocking `input()` as task suspension | 8-10 | M | suite green on VM |
+| 3 Strict checker | capture rules, `Channel[T]` as a built-in generic, `TransferError` as compile errors with identical texts, rule S (last use) and the copy-in-loop note, lint for swallowed `CancelledError` | 5-6 | M | same texts as dynamic mode |
+| 4 Native, one worker | `TaskContext` asm switch (x86-64, arm64, System V; Windows `.asm`/fibers later), stack slab with guard pages, software stack limit, runtime `ylang_rt` shared with the VM, monomorphised `Channel_T`; VM/native conformance on every test | 10-12 | H | native equals VM on the suite; ASan/UBSan clean; 100k blocked tasks within 8 KB each |
+| 5 I/O | epoll/kqueue/IOCP integration for files, sockets, `input()`; timer wheel; FileStream handle is task-affine (below) | 6-8 | M | tests with a pipe and a timer |
+| 6 Stdlib, book, tests | `docs/` chapter, `BOOK.md` section, `ymm explain` entries, `libtest.sh` coverage for libraries that touch tasks | 3-4 | L | |
+| B1 Multi-worker native | `shared` bit and atomic counts, work stealing with per-worker magazines and remote free, `Mutex`/`RwLock`/`Atomic`, `Task.each`, `Thread.start`; TSan on 1..16 workers; gate: 1% on single-task benchmarks, 4x short-task throughput on 6 cores | 15-20 | H | design 13.5 gates |
+| B2 Multi-worker VM | chunk caches per worker, locked memoised tables, frozen class/env tables; gate only if the VM counts prove non-atomic-by-default (2.7); else VM stays one worker | 10-15 | H | TSan clean, bench gate |
+
+Total for phase A about 41-52 sessions; B about 25-35. Phase A is usable without B.
+
+What must change in the VM core, concretely:
+
+- **GC and refcounts.** One cycle-collector list per task instead of the global `gc_head` (design 12.2, 13.1); transfer relinks nodes. Frozen nodes are unlinked and freed by count only. `Value`'s `shared_ptr` stays; phase B needs only the freeze guard (`frozen` bit tested on every mutating path next to `isConst`) because counts are already atomic on the tested toolchain (to be verified, 2.7).
+- **Globals and `thread_local` state.** Everything in the lists of section 2 either moves into `TaskCtx` (recursion depths, `active`/`copying` sets, `g_warnLine/Col`, `g_pendingWarning`) or becomes immutable after startup (`g_cloneDunders`, `g_shareInstances`, `g_scriptArgs`). A `thread_local` is wrong for a task that migrates or that is suspended in the middle of a guarded section; on one worker the first problem does not exist but the second does (two tasks interleaved inside `__copy__` share one `depth`).
+- **The stack.** VM tasks get fixed-address value stacks carved from slab mappings (one 1 GB reserve in 64 KB slots, lazily committed), because `StackRefObject::get_ptr` hands out `Value*` that live across instructions. The VM's own call-depth limit (`g_maxCallDepth`, `vm.hpp:12`) becomes per task and gives `RecursionError` against the slot size. Native uses the guard-page plus software limit plan of design 13.4.
+- **Builtins with hidden global state.** `Random`: three `static std::mt19937` in `src/methods.cpp` and one in `lib_typed.hpp:93` become one generator per task, seeded from the task id and the process seed; under `--deterministic=SEED` seeded from SEED so runs replay (this is a visible change: random numbers differ between versions of the VM; no program can depend on them today). `input()`/`FileStream`: reads suspend the task (phase 5); a `FileStream` has a destructor and an OS handle, so it is a `__destruct__` object and by rule B7 cannot be shared; sending one is `TransferError`; moving it through a channel is allowed when the sender gives it up (a move of a hooked type is otherwise forbidden, see Q9). Output streams: one lock per stream and the one-write rule of 3.2. `System.Args`, environment: read only after startup.
+- **Closures.** A closure that captures `@n` cannot leave its task (design 10.1); `<<@const a>>` of a frozen value can. This reuses the capture machinery of `docs/closures.md` unchanged.
+- **Destructors and dead refs.** Destructors run at scope exit inside the owning task (design 12.6); a task's stack slot is released only after `StackLife::kill`, so every leftover `@` raises `ReferenceError` as today, and R1 guarantees no other task holds one.
+- **C++ standard.** Phase A and B fit C++17: `std::thread`, own stop flag, `.S` files for the switch. `std::jthread`, `std::latch`, coroutines need C++20 (Q8).
+
+## 5. OWNER QUESTIONS
+
+Each question stands alone. The recommendation is mine; the owner decides.
+
+**Q1. Delivery order: single worker first, or parallel from the start?**
+Option A: ship isolated tasks on one worker (version 1.0), add multi-worker later (1.1), with the transfer rules enforced from day one. Option B: build the multi-worker runtime in the first release. Recommendation: A. It gives waiting, background tasks, deterministic tests and the whole semantics for about two thirds of the effort, carries no atomics risk, and makes B a speed step that changes no program. Cost of A: no parallel speed-up in 1.0, so "parallel CPU work" waits for 1.1.
+
+**Q2. How much of the design moves out of the first release?**
+The design plus owner answers already put `Thread.start`, priorities with inheritance, `select`, `RwLock`, `Mutex`, `Atomic`, `Task.each/map/fold` into "version 1". Option A: version 1.0 is only `spawn`, `Task`, `Channel[T]`, scope-exit join, cancellation, errors, deadlock cases, `--deterministic`, timers; everything else is 1.1+. Option B: keep the whole accepted list in 1.0. Option C: A plus `select` (it is queue logic that works at one worker and channels are hard to use without it). Recommendation: C. Priorities, locks, atomics, `Task.each`, `Thread.start` have no value at one worker or need the multi-worker runtime.
+
+**Q3. Preemption in the single-worker runtime.**
+Option A: a task runs until it blocks or its loop back-edge budget runs out (deterministic budget counted in back-edges, default about 10,000, `--task-budget=N`). Option B: purely cooperative, a task runs until it blocks or calls `yield()`; a long loop starves everything else. Recommendation: A. Option B makes a background task that computes for a second freeze all timers; A costs one counter test per back-edge (design 5.7 item 11 targets 1-2%, not yet measured; this proposal asks the VM stage to measure it before it is promised).
+
+**Q4. What `println` guarantees across tasks.**
+Option A: every `print`/`println` call is one atomic write under a per-stream lock; order between tasks is the scheduling order (deterministic at one worker). Option B: additionally buffer per task and flush at task end or when the task blocks (output grouped per task, never interleaved by line, but delayed). Option C: no promise. Recommendation: A. B surprises users who watch progress output, and C allows split lines.
+
+**Q5. `Mutex[T]` and `Atomic[T]`: needed at all in version 1?**
+Option A: not in 1.0; shared mutable state is an owner task plus a channel (an actor); locks come with multi-worker in 1.1. Option B: in 1.0 although at one worker they only guard against interleaving at sync points. Option C: never; message passing and `let const` only, no locks in the language ever (smallest language, but a counter shared by 8 workers costs a message per update). Recommendation: A for 1.0, then decide B vs C with real multi-worker programs in hand.
+
+**Q6. Function values (lambdas, function references) crossing a task boundary.**
+A `function[...]` value looks the same statically whether or not it captured `@n`, so strict cannot reject the bad ones from the type alone. Option A: allowed when the lambda is written at the crossing site (`spawn`, `send`) with a visible capture list that strict can check; any other function value in a message is checked at run time and fails with `TransferError`; named top-level functions are always allowed. Option B: no function values in messages in 1.0 (compile error in strict). Option C: all dynamic. Recommendation: A.
+
+**Q7. Is the multi-worker VM part of the plan, or native only?**
+The design set a 10% overhead gate for a multi-worker VM and assumed the VM's counts are non-atomic until a second thread starts. My microbenchmark (section 2.7) shows `std::shared_ptr` is already atomic on this machine (glibc 2.44), so a multi-worker VM may cost nothing extra for counts, but still needs per-worker caches, locked tables and a frozen-class rule (design 13.2). Option A: native gets parallelism (B1), the VM keeps one worker and the blocking pool; the VM is a development and test runtime. Option B: both (B1 and B2). Recommendation: decide after phase 1 verifies the VM count policy; default A, because the owner's priority is a stable VM and a transpiler, and B2 touches the interpreter's hottest paths.
+
+**Q8. Keep C++17 for the runtime?**
+Option A: stay on C++17 (hand-written `.S` context switch, `std::thread` plus own stop flag, no coroutines). Option B: move the runtime library, not user code generation, to C++20 for `std::jthread`, `std::latch`, `std::barrier`. Option C: C++20 only for an optional later coroutine back end. Recommendation: A for 1.0; C stays open as the later coroutine option. Nothing in the design needs C++20 and the build matrix (MSVC, older GCC) stays unchanged.
+
+**Q9. Moving hooked objects (a `FileStream`, any class with `__destruct__` or `__copy__`).**
+Today the design never moves a hooked object (the move would be observable) and a copy of a `FileStream` is not possible. So a file handle can never reach another task. Option A: add an explicit hand-over syntax for exactly these (illustrative spelling, not decided: `send(move f)` or a `move` capture; the sender's variable becomes dead and raises `ReferenceError` if used), strict checks last use. Option B: file handles are task-local; another task needs its own `FileStream` opened by path. Option C: let `FileStream` opt in as a sync type (internally locked). Recommendation: B for 1.0 (nothing is lost: open the file in the task that uses it), revisit A when a library needs it.
+
+**Q10. Detached tasks and process exit.**
+When `main` returns while detached tasks still run. Option A: the process waits for detached tasks (they are joined at program end) unless `--exit-with-tasks`. Option B: the process exits at once and detached tasks are dropped without running `finally`. Option C: no detached tasks in 1.0 (everything is joined at its scope), so the question disappears. Recommendation: C. Structured lifetimes are the point; add `detach()` when a real program asks for it, with A as its rule.
+
+**Q11. Task stack size and the limit on task count.**
+Native tasks need a fixed stack slot (default 16 KB virtual, 4 KB resident, `--task-stack=`); a task that recurses deeper gets `RecursionError` (VM) or the guard-page crash message (native). Option A: 16 KB default, run flag, documented. Option B: 64 KB default (costs address space, not memory; fewer surprises with deep recursion and glibc calls). Option C: growable stacks by copying (rejected in the design: native references point into stacks). Recommendation: B for the default, since the resident cost stays 4 KB per task; ask the prototype to confirm with the guard page (design 13.4).
+
+**Q12. Windows and macOS in version 1.**
+The earlier go-ahead included MSVC Windows. The context switch needs a separate `.asm` file for MSVC x64 (or Windows fibers), and macOS needs symbol-underscore and `madvise` differences, neither of which the prototype ran. Option A: Linux x86-64 plus arm64 (assembled, never run) in 1.0; Windows and macOS follow with their own gates. Option B: Windows and macOS in 1.0. Option C: VM tasks on all platforms in 1.0 (they need no assembly), native tasks on Linux first. Recommendation: C.
+
+**Q13. Should `Channel[T]` copy large messages, or should the checker push users to `let const`?**
+A send deep-copies unless the value is frozen or the compiler proves last use. A 100 MB list sent in a loop is 100 MB per message. Option A: copy, with the compile-time note "'big' is copied into N tasks; make it 'let const' to share it" (design 10.3, note level only). Option B: make the note a warning (an error under `--release`) for sends or spawns inside a loop of a variable declared outside it. Option C: no note. Recommendation: A. The owner already decided notes stay notes (design 10.10 g); B is cheap to turn on later.
+
+**Q14. Go-ahead and the first slice.**
+Option A: start phase 0 and 1 only (conformance suite and the VM state split; no behaviour change for any program, and the split is useful by itself because it removes hidden global state). Option B: wait. Option C: start the whole of phase A. Recommendation: A when the owner is ready; it is the only step with no language change.
+
+## 6. Differences from `docs/concurrency-design.md`
+
+The design stays the semantic reference. This proposal changes only these points, all for the owner to accept or reject above:
+
+1. **Order and scope of version 1** (Q1, Q2): 1.0 single worker with the full transfer rules; locks, atomics, priorities, `Thread.start`, `Task.each` move to 1.1.
+2. **VM count policy** (2.7, Q7): design 12.2 says libstdc++ makes `shared_ptr` counts atomic only once the process is multi-threaded. On glibc 2.44 here they are atomic from the start (4.8 ns versus 2.5 ns for the single-thread policy). To be verified on the real VM binary; if it holds, the "10% VM gate" and "single worker by default" reasoning of design 12.2 item (1)-(3) loses its premise.
+3. **Thread-local state is a bug source for tasks, not a help** (section 4): the design lists `gc_head` and caches but not the `thread_local` recursion guards; they must move into `TaskCtx` even at one worker.
+4. **Strict cannot prove sendability of function values** (Q6): the design says strict checks capture modes at compile time; that holds for the `spawn` capture list, not for a lambda that arrives as a value.
+
+## 7. What was not checked
+
+- No build or test was run for this proposal. Only a one-file microbenchmark of `shared_ptr` policies in `/tmp` (deleted after use), on a loaded machine (load about 4.6), uncontended, one pinned core.
+- The VM binary's actual count policy was not inspected (2.7).
+- Contended-count cost, the back-edge budget cost and all multi-worker numbers are estimates or the untuned prototype rows.
+- Effort figures are guesses scaled from earlier sessions; the prototype did not cover arm64 execution, Windows or macOS.
+- External references are those of the design (sections 10.11, 12.9); none was re-fetched here.
