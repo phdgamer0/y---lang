@@ -10,7 +10,9 @@ define function main() -> None: {
    let b : Box = Box(1)
    let l : list[Box] = [b]
    let s : set[Box] = {b}
+   let t : set[Box] = {$b}
    b.v = 5
    println(l[0].v)
    for x in s do: { println(x.v) }
+   for x in t do: { println(x.v) }
 }

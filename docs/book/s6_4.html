@@ -245,7 +245,7 @@ pop from empty set
 </code></pre>
 <p>Use <code>discard</code> when a missing element is fine and <code>remove</code> when it would be a bug. The same rule applies to <code>get</code> and the index operator on a list.</p>
 <p>A set cannot be indexed: <code>s[0]</code> is meaningless because there are no positions. Convert to a list if you need positions.</p>
-<p>A set stores its own copy of an object element, not the object you passed in. A list, tuple or dictionary stores the object itself, so a change made through the original name shows up inside them. A change made to the original after it went into a set does not reach the set:</p>
+<p>A set stores the object itself, like a list, tuple or dictionary: a change made through the original name shows up inside the set too. Put <code>$b</code> in the set when you want a copy that later changes do not reach:</p>
 <pre><code class="language-ymm">define class Box: {
    #public:
       define function __construct__(v): { let self.v = v }
@@ -257,15 +257,18 @@ define function main(): {
    let b = Box(1)
    let l = [b]
    let s = {b}
+   let t = {$b}
    b.v = 5
    println(l[0].v)
    for x in s do: { println(x.v) }
+   for x in t do: { println(x.v) }
 }
 </code></pre>
 <pre><code class="language-text">5
+5
 1
 </code></pre>
-<p>The set keeps the value the element had when it was added. The copy also means a class with a <code>__destruct__</code> runs that destructor for the temporary object and again, later, for the stored copy.</p>
+<p><code>s</code> holds <code>b</code> itself and sees the change; <code>t</code> holds the copy made by <code>$b</code> and keeps the value it had. A set looks its elements up by their fields, so changing an object while it is in a set can leave it filed under its old value: change it before you add it, or remove it, change it and add it again.</p>
 <h3 id="643-set-algebra"><a class="header" href="#643-set-algebra">6.4.3 Set algebra</a></h3>
 <p>Seven methods combine two sets. All of them need a <em>set</em> argument, not a list, and throw a <code>TypeError</code> otherwise. (Operators with the same effect are in section 6.4.4.) The first four return a new set and leave both inputs unchanged. The last three return a <code>bool</code>.</p>
 <div class="table-wrapper">

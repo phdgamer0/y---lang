@@ -397,20 +397,20 @@ define function main(): {
    #private:
 }
 define function main(): {
-   println(T.ident())
+   try: { println(T.ident()) } catch Error as e do: { println(e.__class_name__, e.message) }
    try: { println(T.get()) } catch Error as e do: { println(e.__class_name__, e.message) }
    try: { let _u = T() } catch MissingArgumentError as e do: { println(e.message) }
    try: { let _u = T(1, 2) } catch TooManyArgumentsError as e do: { println(e.message, e.code) }
    try: { let _u = T(1, z = 2) } catch UnknownArgumentError as e do: { println(e.message, e.code) }
 }
 </code></pre>
-<pre><code class="language-text">None
-AttributeError Cannot read property 'v' of None
+<pre><code class="language-text">AttributeError Instance method 'ident' of class 'T' called on the class (no instance)
+AttributeError Instance method 'get' of class 'T' called on the class (no instance)
 Missing required argument 'v'
 Too many arguments: '__construct__' takes 1 but 2 were given -3040200
 Unknown keyword argument 'z' for '__construct__' -3040300
 </code></pre>
-<p><code>T.ident()</code> returns <code>None</code>, as expected. <code>T.get()</code> has no object to take <code>v</code> from, and fails when it tries to read a field of <code>None</code>. Treat any call of an instance method on a class as a bug in your program.</p>
+<p><code>T.ident()</code> and <code>T.get()</code> both use <code>self</code>, and there is no object, so each call stops with an <code>AttributeError</code> before the method runs. Strict mode refuses such a call before the program runs.</p>
 <p>The last three lines show the three argument errors for a constructor: a missing argument is named, an unknown keyword is named, and for too many arguments the message counts only what you write (<code>takes 1 but 2 were given</code> for a constructor with one parameter called with two arguments). Each has its own error type and code, and all three are kinds of <code>ArgumentError</code>.</p>
 <h3 id="956-bound-methods"><a class="header" href="#956-bound-methods">9.5.6 Bound methods</a></h3>
 <p>Reading a method off an object without calling it gives a <strong>bound method</strong>: a function value that remembers the object it came from, so it can be called later with no object in sight:</p>

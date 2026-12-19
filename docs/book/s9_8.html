@@ -438,7 +438,7 @@ Instance of 'NoSuper' has no attribute 'x'
 <p><code>Kid</code> calls <code>super().__construct__(x)</code> (the order of the two lines in a constructor is yours to choose; <code>Kid</code> sets its own field first). <code>NoSuper</code> never calls it, so <code>x</code> is never created, and <code>show</code>, which is inherited, fails when it reads <code>self.x</code>. The rule, borrowed from other languages: <strong>a subclass constructor should call the parent constructor, unless it deliberately takes over its job.</strong></p>
 <p>ymm sees the omission before the program runs and prints the <code>missing-super-call</code> warning (lint W0038) at the constructor, with the fix in its help line. <code>ymm explain missing-super-call</code> prints the long form. The program still starts, and the <code>AttributeError</code> appears only when the missing field is read.</p>
 <p>Body declarations (section 9.3.4) are not lost either way: a subclass without its own constructor still gets its declared fields, and a subclass with one gets them before the constructor body starts. And inside an inherited constructor, <code>obj</code> is the class of the object being built, not the class that wrote the constructor (section 9.5.4).</p>
-<p>There is no way to call a parent’s method by naming the class. <code>Parent.__construct__(self, n)</code> does not work, because <code>self</code> is passed for you and the call is then seen as having one argument too many.:</p>
+<p>There is no way to call a parent’s method by naming the class. <code>Parent.__construct__(self, n)</code> does not work: calling a method that uses <code>self</code> on the class itself, with no object, is an error (use <code>super()</code> instead):</p>
 <pre><code class="language-ymm">define class Parent: {
    #public:
       define function __construct__(n): { let self.name = n }
@@ -458,18 +458,19 @@ define function main(): {
    println(c.name)
 }
 </code></pre>
-<pre><code class="language-text">error[E0021 TooManyArgumentsError]: Too many arguments: '__construct__' takes 1 but 2 were given
+<pre><code class="language-text">error[E0015 AttributeError]: Instance method '__construct__' of class 'Parent' called on the class (no instance)
   --&gt; ex48.ymm:10:16  in __construct__()
    |
 10 |          Parent.__construct__(self, n)
    |                ^
-   = note: TooManyArgumentsError (code -3040200): more arguments than parameters were passed
+   = note: AttributeError (code -3020000): an object has no such field or method
+   = help: call it on an object: `Cls().method()`
    = called from:
        main() at ex48.ymm:16:12
 
-Program crashed: error code -3040200, process exit status 1
+Program crashed: error code -3020000, process exit status 1
 </code></pre>
-<p>The run stops at the call with <code>TooManyArgumentsError</code>; the message says the constructor takes 1 argument and was given 2. Use <code>super().__construct__(n)</code> instead.</p>
+<p>The run stops at the call with <code>AttributeError</code>: <code>Parent.__construct__</code> is called on the class, with no object. Use <code>super().__construct__(n)</code> instead.</p>
 <p>If no ancestor has a constructor, calling <code>super().__construct__()</code> is still accepted and does nothing, so a subclass constructor can always start with that line, and <code>ymm</code> does not warn about a missing <code>super()</code> call in that case:</p>
 <pre><code class="language-ymm">define class Plain: {
    #public:
