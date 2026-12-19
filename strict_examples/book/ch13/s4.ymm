@@ -1,0 +1,4 @@
+#mode=strict import Math
+define function main() -> None: {
+   println(Math.__function_names__)
+}

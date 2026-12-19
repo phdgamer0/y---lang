@@ -7481,6 +7481,11 @@ Em Emitter::ex0(Expr *e, bool discard) {
 		auto *g = static_cast<GetExpr *>(e);
 		if (e->res && e->res->kind == Resolved::ModuleFunction && e->sty && e->sty->k == TK::Func) return namedFnValueRaw(g->name, e); // `Math.Sqrt` as a value
 		if (e->res && (e->res->kind == Resolved::BoundMethod || e->res->kind == Resolved::UnboundMethod)) return methodValue(g); // `t.get` / `T.get` as a value
+		if (g->name == "__function_names__" && g->object->sty && g->object->sty->k == TK::Module && g->object->sty->name == "Math" && kindOf(e->sty) == K::D) { // `Math.__function_names__`: the VM lists no function of a library (probed): three empty lists
+			std::string body = "\001 static " + cppT(e->sty) + " _d = [&]() { " + cppT(e->sty) + " _d; ";
+			for (const char *lv : {"public", "private", "protected"}) body += "_d[std::string(\"" + std::string(lv) + "\")] = ys::mkc<std::vector<ys::Cp<std::string>>>(std::vector<ys::Cp<std::string>>{}); ";
+			return Em{body + "return _d; }(); _d; })", K::D, false, e->sty};
+		}
 		if (g->object->sty && g->object->sty->k == TK::Module && g->object->sty->name.compare(0, 5, "file:") == 0) { // `f.NAME`: a variable of the module
 			auto mit = modId.find(g->object->sty->name.substr(5));
 			if (mit == modId.end() || mit->second < 0) unsup("namespace member of a module that is not loaded", e->line, e->col);

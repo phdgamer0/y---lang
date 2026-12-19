@@ -2654,7 +2654,7 @@ book/ch10/inc4.ymm	strict	yes
 book/ch10/inc5.ymm	strict	yes	
 book/ch10/inc6.ymm	strict	yes	
 book/ch10/inc7.ymm	strict	yes	
-book/ch10/info1.ymm	failed	no	checker: error[S0027 no-signature]: the reflection value '__var_pairs__' has no static type (its length or its value types depend on run-time values)
+book/ch10/info1.ymm	strict	no	field of type set[str] at 17:30
 book/ch10/inh1.ymm	strict	yes	
 book/ch10/insp1.ymm	strict	yes	
 book/ch10/insp2.ymm	strict	yes	
@@ -2677,7 +2677,7 @@ book/ch10/logic5.ymm	strict	yes
 book/ch10/logic6.ymm	strict	yes	
 book/ch10/machine.ymm	strict	yes	
 book/ch10/mixed1.ymm	failed	no	checker: error[S0020 no-such-member]: a Feet | Meters has no field 'v'
-book/ch10/mro1.ymm	failed	no	checker: error[S0027 no-signature]: the reflection value '__var_values__' has no static type (its length or its value types depend on run-time values)
+book/ch10/mro1.ymm	strict	no	static field in a class of a multiple-inheritance family at 1:14
 book/ch10/nodunder.ymm	dynamic-by-purpose	no	the program uses an operator on the wrong types: '+' does not work on P and int (the original catches an error and prints it)
 book/ch10/ops1.ymm	strict	yes	
 book/ch10/ops2.ymm	dynamic-by-purpose	no	the program uses an operator on the wrong types: '-' does not work on V and int (the original catches an error and prints it) [after a missing annotation the checker also reports it]
@@ -3389,7 +3389,7 @@ book/ch13/rc.ymm	dynamic-by-purpose	no	the program writes a const: cannot assign
 book/ch13/s1.ymm	strict	yes	
 book/ch13/s2.ymm	dynamic-by-purpose	no	the program writes a const: cannot assign to 'Math': it is const (ConstError at run time) (the original ends with E0027 ConstError)
 book/ch13/s3.ymm	dynamic-by-purpose	no	the program writes a const: cannot assign to 'Math': it is const (ConstError at run time) (the original ends with E0027 ConstError)
-book/ch13/s4.ymm	failed	no	checker: error[S0020 no-such-member]: the library 'Math' has no '__function_names__' with a strict signature
+book/ch13/s4.ymm	strict	yes	
 book/ch13/s5.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'Round' is not defined (the original ends with E0013 NameError)
 book/ch13/s6.ymm	strict	yes	
 book/ch13/scope_a.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'Sqrt' is not defined (the original ends with E0013 NameError)

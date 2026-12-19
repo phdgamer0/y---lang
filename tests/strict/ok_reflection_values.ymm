@@ -1,0 +1,30 @@
+#mode=strict
+~ reflection: name tables have types, value tables are json (narrowed before use), Math.__function_names__
+import Math
+
+define class P: {
+   #public:
+      let KIND: str = "point"
+      define function __construct__() -> object: {
+         let self.x: int = 0
+         let self.y: str = "s"
+      }
+   #private:
+   #protected:
+}
+
+define function main() -> None: {
+   let const p: P = P()
+   let const names: set[str] = p.__var_names__
+   println(names)
+   let const values := p.__var_values__
+   println(values)
+   if values is list as const l: { println(length(l)) }
+   let const pairs := p.__var_pairs__
+   if pairs is dict as const d: { println(d["x"], length(d)) }
+   println(p.__var_reverse_pairs__)
+   println(p.__variable_pairs__["public"]["instance"])
+   let const fnames: dict[str, list[str]] = Math.__function_names__
+   println(fnames)
+   println(P.__var_values__)
+}

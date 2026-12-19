@@ -1,0 +1,8 @@
+#mode=strict
+import Math
+
+define function main() -> None: {
+   let const fnames: dict[str, list[str]] = Math.__function_names__
+   println(fnames)
+   println(length(fnames["public"]), Math.__function_names__["private"])
+}

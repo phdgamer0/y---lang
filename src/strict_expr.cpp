@@ -814,6 +814,17 @@ TypeP StrictTc::rowAsValue(const std::string &scope, const std::string &name, Ty
 	return cands.size() == 1 ? cands[0] : nullptr;
 }
 
+// the static type of a reflection value (design R19): the tables of names have a type; the values a class or an object holds are the `json` value type (docs/json-type.md),
+// narrowed with `is list as l` / `is dict as d` before use (ruling 2026-12-19)
+static TypeP reflectionType(const std::string &name) {
+	static const std::map<std::string, TypeP> refl = {
+		{"__class_name__", tStr()}, {"__mro__", tList(tStr())}, {"__parents__", tVarTuple(tStr())}, {"__var_names__", tSet(tStr())}, {"__ordered_var_names__", tList(tStr())}, {"__function_count__", tInt()}, {"__var_count__", tInt()}, {"__all_count__", tInt()},
+		{"__all_names__", tSet(tStr())}, {"__function_names__", tDict(tStr(), tList(tStr()))}, {"__variable_names__", tDict(tStr(), tDict(tStr(), tList(tStr())))},
+		{"__var_values__", tJson()}, {"__var_pairs__", tJson()}, {"__var_reverse_pairs__", tJson()}, {"__variable_pairs__", tDict(tStr(), tDict(tStr(), tJson()))}};
+	auto r = refl.find(name);
+	return r == refl.end() ? nullptr : r->second;
+}
+
 TypeP StrictTc::get(GetExpr *g) {
 	TypeP ot = expr(g->object);
 	if (ot->k == TK::Invalid)
@@ -839,6 +850,9 @@ TypeP StrictTc::get(GetExpr *g) {
 		auto it = consts.find(g->name);
 		if (it != consts.end())
 			return it->second;
+		if (g->name.size() > 4 && g->name.compare(0, 2, "__") == 0 && strictRows("@" + ot->name, g->name).empty())
+			if (TypeP rt = reflectionType(g->name))
+				return rt; // `Math.__function_names__`: the same tables as for a class (what the VM gives a library)
 		if (!strictRows("@" + ot->name, g->name).empty()) {
 			if (TypeP ft = rowAsValue("@" + ot->name, g->name, getExpected)) {
 				g->res = newRes(Resolved::ModuleFunction, g->name, ot->name);
@@ -870,12 +884,8 @@ TypeP StrictTc::get(GetExpr *g) {
 		std::string where;
 		const FieldInfo *f = findField(ot->name, g->name, &where);
 		if (!f && g->name.size() > 4 && g->name.compare(0, 2, "__") == 0 && !findMethods(ot->name, g->name)) { // reflection (design R19): static tables of names
-			static const std::map<std::string, TypeP> refl = {
-				{"__class_name__", tStr()}, {"__mro__", tList(tStr())}, {"__parents__", tVarTuple(tStr())}, {"__var_names__", tSet(tStr())}, {"__ordered_var_names__", tList(tStr())}, {"__function_count__", tInt()}, {"__var_count__", tInt()}, {"__all_count__", tInt()},
-				{"__all_names__", tSet(tStr())}, {"__function_names__", tDict(tStr(), tList(tStr()))}, {"__variable_names__", tDict(tStr(), tDict(tStr(), tList(tStr())))}};
-			auto r = refl.find(g->name);
-			if (r != refl.end())
-				return r->second;
+			if (TypeP rt = reflectionType(g->name))
+				return rt;
 			if (g->name == "__super__") { // the first parent class; a class with no parent raises AttributeError at run time
 				ClassData *pd = cd->parents.empty() ? nullptr : findClass(cd->parents[0]);
 				if (pd)
