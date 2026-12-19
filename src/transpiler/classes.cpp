@@ -154,6 +154,8 @@ std::string CppTranspiler::transpileMethod(const std::string &className, FuncStm
 	currentFuncDefaultRet = f->defaultRetArgs.empty() ? nullptr : f->defaultRetArgs[0];
 	std::string savedOutput = output;
 	output = "";
+	const bool oldUsesSelf = methodUsesSelf;
+	methodUsesSelf = false;
 	sectionAccess = AccessLevel::PUBLIC; // body-level fields of the class already carry their section's access
 	for (auto *st : fieldInits)
 		transpileStmt(st);
@@ -217,6 +219,8 @@ std::string CppTranspiler::transpileMethod(const std::string &className, FuncStm
 	currentFuncNativeReturnType = oldNativeReturnType;
 	currentFuncDefaultRet = oldDefaultRet;
 
+	const bool usesSelf = methodUsesSelf;
+	methodUsesSelf = oldUsesSelf;
 	// the FunctionObject: parameters as the VM binds them, and a lambda that calls the C++ body with them
 	std::string specs;
 	std::string call;
@@ -266,7 +270,7 @@ std::string CppTranspiler::transpileMethod(const std::string &className, FuncStm
 	bool plainMethod = !f->isCached && !f->returnsConst && !f->returnsRef && f->returnType == ValueType::NOTYPE && !f->returnSpec && f->params.size() <= 4;
 	for (size_t i = 2; plainMethod && i < params.size(); i++)
 		plainMethod = !params[i].isVariadic && !params[i].isKwargs && !params[i].spec && !params[i].written && !params[i].isConst && params[i].mode == CopyMode::SHALLOW && params[i].type == ValueType::NOTYPE && info.paramTypeStrs[i] == "Value";
-	return "__y_method(" + cppStr(f->name) + ", {" + specs + "}, static_cast<ValueType>(" + std::to_string((int)f->returnType) + "), " + (f->returnsConst ? "true" : "false") + ", " + (f->returnsRef ? "true" : "false") + ", " + (f->isCached ? "true" : "false") + ", " + cppStr(f->returnSpec ? f->returnSpec->str() : "") + ", [](const std::vector<Value> &_a, int, int) -> Value { return " + cppName + "(" + call + "); }" + (plainMethod ? ", (void *)&" + cppName : std::string()) + ")";
+	return "__y_method(" + cppStr(f->name) + ", {" + specs + "}, static_cast<ValueType>(" + std::to_string((int)f->returnType) + "), " + (f->returnsConst ? "true" : "false") + ", " + (f->returnsRef ? "true" : "false") + ", " + (f->isCached ? "true" : "false") + ", " + cppStr(f->returnSpec ? f->returnSpec->str() : "") + ", [](const std::vector<Value> &_a, int, int) -> Value { return " + cppName + "(" + call + "); }" + (plainMethod ? ", (void *)&" + cppName : std::string(usesSelf ? ", nullptr" : "")) + (usesSelf ? ", true" : "") + ")";
 }
 
 // an int the compiler (and so the VM's `switch` table) is certain of: an int literal, `-literal`, a public int member of an enum defined earlier at top level

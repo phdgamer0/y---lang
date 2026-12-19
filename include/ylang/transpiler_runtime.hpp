@@ -3378,7 +3378,7 @@ inline Value __y_func(const char *name, std::vector<ParamSpec> params, ValueType
     return v;
 }
 // the FunctionObject of a method: parameters (self and obj first), and a chunk that hands the bound parameters to `body`
-inline Value __y_method(const char *name, std::vector<ParamSpec> params, ValueType rt, bool retConst, bool retRef, bool cached, const char *retSpec, NativeFunc body, void *direct = nullptr) {
+inline Value __y_method(const char *name, std::vector<ParamSpec> params, ValueType rt, bool retConst, bool retRef, bool cached, const char *retSpec, NativeFunc body, void *direct = nullptr, bool usesSelf = false) {
     std::vector<ParamSpec> all;
     all.push_back({"self", CopyMode::SHALLOW, ValueType::NOTYPE, nullptr, nullptr, false, false, false});
     all.push_back({"obj", CopyMode::SHALLOW, ValueType::NOTYPE, nullptr, nullptr, false, false, false});
@@ -3400,6 +3400,7 @@ inline Value __y_method(const char *name, std::vector<ParamSpec> params, ValueTy
     auto *f = new __YNative(all, rt, {}, retConst, {}, nullptr, cached, ch, retRef);
     f->body = body;
     f->direct = direct;
+    f->usesSelf = usesSelf;
     f->cell = cell;
     cell->fn = f;
     if (*retSpec) {

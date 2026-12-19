@@ -1,0 +1,10 @@
+Parent 1 1
+AttributeError Instance method 'me' of class 'Parent' called on the class (no instance)
+Instance method 'get' of class 'Parent' called on the class (no instance)
+Instance method 'setit' of class 'Parent' called on the class (no instance)
+Instance method 'bump' of class 'Parent' called on the class (no instance)
+Instance method '__construct__' of class 'Parent' called on the class (no instance)
+parent!
+6
+Program finished successfully in X seconds with code 0
+rc=0
