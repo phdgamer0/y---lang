@@ -1097,6 +1097,26 @@ def repair(ymm, text, d, orig, hints=None, rounds=80):
                         break
             if tgt == "done":
                 continue
+        if tgt is None:
+            # `let r = find(...)` whose value is `int | None` (a function that returns a value on one path and None on another):
+            # the checker will not infer a union, so the declaration gets the type the checker names
+            for e in errs:
+                mo = re.fullmatch(r"the type of '(\w+)' cannot be inferred: the value is (.+)", e[2])
+                if e[0] == "S0023" and mo:
+                    try:
+                        at = offset(text, e[3], e[4])
+                    except ValueError:
+                        break
+                    ls = text.rfind("\n", 0, at) + 1
+                    dm = re.compile(r"\blet\s+(const\s+)?%s\s*(:=|=)" % re.escape(mo.group(1))).search(text, ls, text.find("\n", at) if text.find("\n", at) > 0 else len(text))
+                    if dm:
+                        t2 = text[:dm.start()] + "let %s%s: %s =" % (dm.group(1) or "", mo.group(1), mo.group(2)) + text[dm.end():]
+                        e2, n2 = check_text(ymm, t2, d)
+                        if n2 < n and same_out(t2):
+                            text, tgt = t2, "done"
+                            break
+            if tgt == "done":
+                continue
         if tgt is None or n >= 99999:
             break
         c, k, msg, line, col = tgt

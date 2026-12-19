@@ -896,7 +896,7 @@ book/ch04/lock_nolet.ymm	dynamic-by-purpose	no	the program gives a name a value 
 book/ch04/lock_none.ymm	failed	no	checker: error[S0023 cannot-infer-type]: 'slot' would have the type None: write the type, for example `let slot: int | None = None`
 book/ch04/lock_numbers.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot assign the result of 'op=': found float, expected int
 book/ch04/lock_uncaught.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to 'age': found str, expected int (the original ends with E0017 TypeError)
-book/ch04/none_basic.ymm	failed	no	checker: error[S0023 cannot-infer-type]: the type of 'r' cannot be inferred: the value is int | None
+book/ch04/none_basic.ymm	failed	no	checker: error[S0001 untyped-declaration]: variable 'unset' has no type
 book/ch04/num_methods.ymm	strict	yes	
 book/ch04/p1.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred [after a missing annotation the checker also reports it]
 book/ch04/p10.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of list[int].append() takes (str) on a list[int] (the original catches an error and prints it)
@@ -2170,7 +2170,7 @@ book/ch07/p7/e07.ymm	strict	yes
 book/ch07/p7/e08.ymm	strict	yes	
 book/ch07/p7/f01.ymm	strict	yes	
 book/ch07/p7/f02.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected ')' to close the call)
-book/ch07/p7/f03.ymm	failed	no	checker: error[S0023 cannot-infer-type]: the type of 'y' cannot be inferred: the value is int | float
+book/ch07/p7/f03.ymm	strict	yes	
 book/ch07/p7/f04.ymm	strict	yes	
 book/ch07/p7/f05.ymm	strict	yes	
 book/ch07/p7/f06.ymm	strict	yes	
@@ -2863,7 +2863,7 @@ book/ch11p3/ex068.ymm	strict	yes
 book/ch11p3/ex069.ymm	strict	yes	
 book/ch11p3/ex070.ymm	strict	yes	
 book/ch11p3/ex071.ymm	strict	yes	
-book/ch11p3/ex072.ymm	failed	no	checker: error[S0023 cannot-infer-type]: the type of 'r' cannot be inferred: the value is float | None
+book/ch11p3/ex072.ymm	strict	yes	
 book/ch11p3/ex073.ymm	strict	yes	
 book/ch11p3/ex074.ymm	strict	yes	
 book/ch11p3/ex075.ymm	strict	yes	
@@ -2955,7 +2955,7 @@ book/ch11x/operands.ymm	dynamic-by-purpose	no	the program uses an operator on th
 book/ch11x/propagate.ymm	strict	yes	
 book/ch11x/recursion.ymm	strict	yes	
 book/ch11x/reserve.ymm	strict	no	resize / reserve (the VM raises a Warning) at 4:5
-book/ch11x/result_style.ymm	failed	no	checker: error[S0023 cannot-infer-type]: the type of 'r' cannot be inferred: the value is float | None
+book/ch11x/result_style.ymm	strict	yes	
 book/ch11x/rethrow_line.ymm	strict	yes	
 book/ch11x/rethrow_report.ymm	strict	yes	
 book/ch11x/retry.ymm	strict	yes	
@@ -3271,7 +3271,7 @@ book/ch13/events_args.ymm	dynamic-by-purpose	no	deliberate TypeError / ArgumentE
 book/ch13/events_import.ymm	strict	yes	
 book/ch13/exit_demo.ymm	strict	yes	
 book/ch13/f1.ymm	strict	yes	
-book/ch13/f2.ymm	failed	no	checker: error[S0023 cannot-infer-type]: the type of 'f' cannot be inferred: the value is file | None
+book/ch13/f2.ymm	strict	no	library result of type file | bool at 5:22
 book/ch13/f3.ymm	strict	yes	
 book/ch13/ffi_errors.ymm	dynamic-by-purpose	no	the program has a C++ compile error: 'cppCompile' is not available in strict files (the original catches an error and prints it)
 book/ch13/ffi_lists.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred [after a missing annotation the checker also reports it]
@@ -3283,7 +3283,7 @@ book/ch13/fs2.ymm	strict	yes
 book/ch13/fs_append.ymm	strict	yes	
 book/ch13/fs_closed.ymm	strict	yes	
 book/ch13/fs_methods.ymm	strict	yes	
-book/ch13/fs_safeopen.ymm	failed	no	checker: error[S0023 cannot-infer-type]: the type of 'f' cannot be inferred: the value is file | None
+book/ch13/fs_safeopen.ymm	strict	no	library result of type file | bool at 6:22
 book/ch13/fs_truncate.ymm	strict	yes	
 book/ch13/g1.ymm	strict	yes	
 book/ch13/g2.ymm	strict	yes	

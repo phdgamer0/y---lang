@@ -1,0 +1,12 @@
+#mode=strict import FileStream
+
+define function main() -> None: {
+   let f: file | None = FileStream.safe_open("/tmp/definitely_missing.txt")
+   println(f)
+   println(FileStream.safe_open("/tmp/definitely_missing.txt", false))
+   try: {
+      FileStream.open("/tmp/definitely_missing.txt")
+   } catch FileNotFoundError as e do: {
+      println(e.message)
+   }
+}
