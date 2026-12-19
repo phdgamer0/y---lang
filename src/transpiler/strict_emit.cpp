@@ -1872,10 +1872,12 @@ public:
 		};
 		visitStmts(bodies, [&](Stmt *st) {
 			switch (st->type) {
-			case StmtType::LET: mark(static_cast<LetStmt *>(st)->value); break;
-			case StmtType::ASSIGN: mark(static_cast<AssignStmt *>(st)->value); break;
+			// generics 2: `let v := f()` and `v = f()` of a plain variable copy the value in the VM (measured: a later change of v does not reach the list the result came from), so a
+			// result that only goes there is not shared; what keeps the very object is a list element, a receiver, an index base, a returned call, a field or element target
+			case StmtType::LET: break;
+			case StmtType::ASSIGN: if (static_cast<AssignStmt *>(st)->target && static_cast<AssignStmt *>(st)->target->type != ExprType::VAR) mark(static_cast<AssignStmt *>(st)->value); break;
 			case StmtType::RETURN: mark(static_cast<ReturnStmt *>(st)->value); break;
-			case StmtType::MULTI_LET: for (auto *v : static_cast<MultiLetStmt *>(st)->values) mark(v); break;
+			case StmtType::MULTI_LET: break;
 			case StmtType::MULTI_ASSIGN: for (auto *v : static_cast<MultiAssignStmt *>(st)->values) mark(v); break;
 			default: break;
 			}
@@ -5781,7 +5783,9 @@ public:
 			bool shared = false;
 			if (rv->type == ExprType::VAR) { VarInfo *vi = find(static_cast<VarExpr *>(rv)->name); shared = vi && vi->boxed; }
 if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && kindOf(static_cast<IndexExpr *>(rv)->base->sty) == K::G) shared = true;
-			if (shared && (allRisky || riskyResults.count(cur->f->name))) unsup("return of a string or list that is shared with a list", s->line, s->col);
+			// an instance of an imported generic exists only in this file: module code cannot call it, so `allRisky` (a module's callers are unknown) does not apply
+			bool mainOnly = !cur->f->genericOrigin.empty() || (cur->cls && cur->cls->decl && !cur->cls->decl->genericOrigin.empty());
+			if (shared && ((allRisky && !mainOnly) || riskyResults.count(cur->f->name))) unsup("return of a string or list that is shared with a list", s->line, s->col);
 		}
 		if (r->value->type == ExprType::COMPREHENSION || r->value->type == ExprType::LIST) { compSinkExpr = r->value; compSinkPre = "Type mismatch for the return value of '" + cur->f->name + "': "; compSinkLine = s->line; compSinkCol = s->col; compSinkPrint = false; }
 		if (r->value->type == ExprType::TUPLE) { tupSinkExpr = r->value; tupSinkPre = "Type mismatch for the return value of '" + cur->f->name + "': "; tupSinkLine = s->line; tupSinkCol = s->col; }

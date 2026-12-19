@@ -1,0 +1,9 @@
+["ann", "bob", "cy"] ann! By
+[[1, 2], [3], [4, 5, 6]] [1, 2, 99] [4, 5, 6, 7]
+["x", "y"] x? y
+[[1], [2, 3]] [2, 3, 4] [1]
+ann [1, 2] [4, 5, 6]
+[["a"], ["b", "c"]] ["a", "z"] a
+17
+Program finished successfully in X seconds with code 0
+rc=0
