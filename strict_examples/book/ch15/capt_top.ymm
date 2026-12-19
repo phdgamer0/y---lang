@@ -1,0 +1,7 @@
+#mode=strict let const base : int = 10
+
+define function scaled<<base>>(x: int) -> int: { return x * base }
+
+define function main() -> None: {
+   println(scaled(3))
+}

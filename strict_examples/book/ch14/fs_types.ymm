@@ -1,0 +1,19 @@
+#mode=strict
+import FileStream
+
+define function mode_of(p: Path) -> Permission: {
+   return p.permissions()
+}
+
+define function open_log(p: Path) -> file: {
+   return FileStream.open(p, FileStream.Direction.CREATE, FileStream.Direction.APPEND)
+}
+
+define function main() -> None: {
+   let const p: Path = FileStream.Path("/tmp") / "ymm_ch13_types.txt"
+   let const logs: list[file] = [open_log(p), open_log(p)]
+   logs[0].write("a")
+   logs[1].write("b")
+   println(p.size(), mode_of(p).owner_can_write(), p.owner_id() >= 0)
+   p.remove()
+}

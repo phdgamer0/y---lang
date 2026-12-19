@@ -1,0 +1,7 @@
+#mode=strict define function main() -> None: {
+   <<ifdef>> TRACE
+      println("tracing, level", TRACE)
+   <<else>>
+      println("not tracing")
+   <<endifdef>>
+}

@@ -1,0 +1,11 @@
+#mode=strict
+import Math
+import Os
+
+define function main() -> None: {
+   let const r: float = Math.Sqrt(2)
+   let const n: int = Math.Floor(r * 100)
+   println(r, n, Math.PI > 3)
+   let const here: str = Os.Cwd()
+   println(typeof(here), length(here) > 0)
+}

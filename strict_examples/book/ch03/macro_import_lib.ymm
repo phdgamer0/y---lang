@@ -1,0 +1,6 @@
+#mode=strict
+<<replace>> "LIB_VERSION" with "3"
+
+define function twice(const n: int) -> int: {
+   return n * 2
+}

@@ -1,0 +1,24 @@
+#mode=strict define class A: {
+   #public:
+      define function hi() -> str: { return "A.hi" }
+   #protected:
+   #private:
+}
+define class B: inherits A: {
+   #public:
+      define function hi() -> str: { return "B.hi" }
+      define function lexical() -> class[A]: { return self.__super__ }
+      define function by_class() -> class[A]: { return obj.__super__ }
+   #protected:
+   #private:
+}
+define class C: inherits B: {
+   #public:
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let const c : C = C()
+   println(c.__super__, B().lexical(), c.lexical())
+   println(c.by_class())
+}

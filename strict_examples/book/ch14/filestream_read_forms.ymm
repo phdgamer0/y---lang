@@ -1,0 +1,21 @@
+#mode=strict import FileStream
+import Os
+
+define function main() -> None: {
+   let const D := FileStream.Direction
+   let const dir : str = "/tmp/ymm_ch16_forms"
+   Os.MkDir(dir)
+   let f := FileStream.open(dir + "/f.txt", D.CREATE, D.TRUNCATE)
+   f.write("red\ngreen\nblue\n")
+   f.rewind()
+   for const line in f do: { println(length(line), line) }
+   f.rewind()
+   println(f.read_bytes(3), f.read_raw(2), f.read_line())
+   println(f.write_bytes("!!"), f.write_bytes([65, 66]), f.write_bytes(bytes([67])))
+   f.rewind()
+   println(f.read())
+   f.truncate(50)
+   println(f.size())
+   f.close()
+   Os.RmDir(dir, true)
+}

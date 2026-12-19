@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   let const k: int = 4
+   println(define lambda function<<k>>(x: int) -> int: { return x * k }(5))
+   let const sq := define lambda function<<>>(x: int) -> int: { return x * x }(7)
+   println(sq)
+}

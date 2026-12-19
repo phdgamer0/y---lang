@@ -1,0 +1,5 @@
+#mode=strict define function main() -> None: {
+   let const f: float|int = 3
+   let const g: int|float = 3
+   println(typeof(f), typeof(g))
+}

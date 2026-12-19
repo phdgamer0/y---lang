@@ -1,0 +1,6 @@
+#mode=strict <<engrave>> "macro_engrave.dat" as "blob"
+
+define function main() -> None: {
+   println(blob)
+   println(length(blob), blob[0], blob[3])
+}

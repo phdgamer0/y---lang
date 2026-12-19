@@ -1,0 +1,14 @@
+#mode=strict
+define function make_counter() -> function[() -> int]: {
+   let n: int = 0
+   return define lambda function<<@n>>() -> int: {
+      n += 1
+      return n
+   }
+}
+
+define function main() -> None: {
+   let const a := make_counter()
+   let const b := make_counter()
+   println(a(), a(), a(), b())
+}

@@ -1,0 +1,15 @@
+#mode=strict
+import FileStream
+
+define function first_line(p: Path) -> str: {
+   let const f: file | None = FileStream.safe_open(p)
+   if f is None: { return "(missing)" }
+   let const line: str | None = f.read_line()
+   if line is None: { return "" }
+   return line
+}
+
+define function main() -> None: {
+   let const p: Path = FileStream.Path("/tmp") / "ymm_ch16_strict_missing.txt"
+   println(first_line(p))
+}

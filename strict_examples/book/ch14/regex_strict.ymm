@@ -1,0 +1,10 @@
+#mode=strict
+import Regex
+
+define function main() -> None: {
+   let const ok: bool = Regex.match("\\d+", "123")
+   let const parts: list[str] = Regex.search("(\\w+)@(\\w+)", "ada@host")
+   let const digits: list[str] = Regex.find_all("\\d", "a1b2")
+   let const text: str = Regex.replace("\\d", "a1b2", "#")
+   println(ok, parts, digits, text)
+}

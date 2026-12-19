@@ -1,0 +1,11 @@
+#mode=strict import Os
+
+define function main() -> None: {
+   let const out : str = "/tmp/ymm_ch16_shell.txt"
+   println(Os.Exec("printf abc"), Os.Exec("exit 5") === "")
+   println(Os.Direct("{ echo to-out; echo to-err 1>&2; exit 4; }", out))
+   println(Os.ListNames(out))
+   println(Os.Console(""), Os.Console("exit 9"), Os.Console("no_such_command_ymm 2>/dev/null"))
+   println(Os.Direct("echo hi 2>/dev/null", "/no/such/dir/o.txt"))
+   Os.Remove(out)
+}

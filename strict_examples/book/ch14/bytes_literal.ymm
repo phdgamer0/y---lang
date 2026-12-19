@@ -1,0 +1,7 @@
+#mode=strict define function main() -> None: {
+   let const magic := b"\x89PNG\r\n"
+   println(magic, length(magic), magic[0])
+   println(b"", b"say \"hi\"\x00")
+   let const b : int = 5
+   println(b + 1)
+}

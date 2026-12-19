@@ -1,0 +1,9 @@
+#mode=strict import Math
+
+define function main() -> None: {
+   println(Math.Trunc(-2.5), Math.Trunc(-1e19))
+   try: { println(Math.Floor(Math.INF)) } catch ValueError as e do: { println(e.message) }
+   try: { println(Math.Sgn(Math.NAN)) } catch ValueError as e do: { println(e.message) }
+   println(Math.Sign(Math.NAN), Math.Sign(Math.INF), Math.Sgn(Math.INF))
+   println(Math.Sqrt(Math.INF), Math.Abs(Math.NAN))
+}

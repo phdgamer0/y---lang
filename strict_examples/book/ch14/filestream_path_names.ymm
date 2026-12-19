@@ -1,0 +1,13 @@
+#mode=strict import FileStream
+
+define function main() -> None: {
+   let const p := FileStream.Path("/home/ann") / "docs" / "report.final.txt"
+   println(p, p.text(), typeof(p))
+   println(p.parent(), p.name(), p.stem(), p.extension())
+   println(p.parts(), p.is_absolute(), FileStream.Path("a/b").is_absolute())
+   println(p.with_name("notes.md"), p.with_extension("pdf"), p.with_extension(""))
+   println(p.relative("/home/ann"), p.join("x", "y"))
+   println(FileStream.Path("a/./b/../c").normalize(), FileStream.Path("a", "b") === FileStream.Path("a/b"))
+   println(FileStream.Path(), FileStream.Path("/"), FileStream.Path("/").parent())
+   println(p.exists(), p.is_file(), p.is_dir(), p.is_symlink())
+}

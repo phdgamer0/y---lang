@@ -1,0 +1,14 @@
+#mode=strict import Os
+import FileStream
+
+define function main() -> None: {
+   let const dir : str = "/tmp/ymm_ch16_make"
+   Os.MkDir(dir)
+   let f := FileStream.open(FileStream.Path(dir) / "x.txt", FileStream.Direction.CREATE)
+   f.write("twelve bytes")
+   f.close()
+   println(Os.FileSize(dir + "/x.txt"))
+   Os.Make(dir, "x.txt")
+   println(Os.FileSize(dir + "/x.txt"))
+   Os.RmDir(dir, true)
+}

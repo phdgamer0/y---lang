@@ -1,0 +1,10 @@
+#mode=strict import Regex
+
+define function main() -> None: {
+   println(Regex.match("a*", ""), Regex.match("", ""), Regex.match("", "a"))
+   println(Regex.search("x*", "abc"), Regex.search("", "abc"))
+   println(Regex.find_all("", "ab"), Regex.find_all("x*", "axb"))
+   println(Regex.replace("", "ab", "-"), Regex.replace("x*", "abc", "-"))
+   println(Regex.find_all("\\d", "") , Regex.replace("a", "", "x") === "")
+   println(Regex.find_all("^a", "a\na"), Regex.find_all("a$", "a\na"))
+}

@@ -1,0 +1,7 @@
+#mode=strict import Regex
+
+define function main() -> None: {
+   println(Regex.match("h.llo", "hello"), Regex.match("h.llo", "héllo"))
+   println(Regex.match("h..llo", "héllo"), Regex.match("héllo", "héllo"))
+   println(Regex.search("é+", "caféé!"), Regex.find_all("\\w+", "naïve"))
+}
