@@ -17,9 +17,10 @@ SYNOPSIS
 DESCRIPTION
     Creates an empty file at directory/filename.  The path separator is
     appended automatically if the directory string does not end with '/'
-    or '\\'.  The resulting file is created via std::ofstream; if the
-    directory does not exist or write permission is denied, a PermissionError
-    is raised.
+    or '\\'.  The resulting file is created via std::ofstream: an existing
+    file is truncated to zero length (its content is lost).  If the
+    directory does not exist, FileNotFoundError is raised; other failures
+    (e.g. write permission denied) raise PermissionError.
 
 ARGUMENTS
     directory (string()) - Directory in which to create the file.
@@ -30,6 +31,7 @@ RETURN VALUE
 
 ERRORS
     ArgumentError   - if called with any number of arguments other than 2.
+    FileNotFoundError - if the directory does not exist.
     PermissionError - if the file cannot be created at the given path.
 
 EXAMPLES
@@ -48,6 +50,7 @@ SYNOPSIS
 DESCRIPTION
     Deletes the file at path using the C standard library std::remove.
     Only regular files are removed.  To remove directories use RmDir.
+    A missing file raises FileNotFoundError, a directory raises IOError.
 
 ARGUMENTS
     path (string()) - Path to the file to delete.
@@ -57,8 +60,10 @@ RETURN VALUE
 
 ERRORS
     ArgumentError   - if called with any number of arguments other than 1.
-    PermissionError - if removal fails (e.g. file does not exist, is a
-                      directory, or write permission is denied).
+    FileNotFoundError - if the file does not exist.
+    IOError         - if path is a directory (use RmDir).
+    PermissionError - if removal fails for another reason (e.g. write
+                      permission is denied).
 
 EXAMPLES
     Remove("/tmp/notes.txt")  -> none()
@@ -454,6 +459,10 @@ DESCRIPTION
     Runs command in the system shell, redirecting both stdout and stderr
     into file (using shell redirection "> file 2>&1").  Returns the exit
     status code of the shell command.
+
+    The redirection is appended to the whole command string, so with
+    "a; b" only the last command ("b > file 2>&1") writes into file.
+    Use "(a; b)" or "{ a; b; }" to capture everything.
 
     Wrong arguments raise MissingArgumentError, TooManyArgumentsError or TypeError.
 

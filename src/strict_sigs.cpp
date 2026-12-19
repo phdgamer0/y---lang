@@ -1010,6 +1010,7 @@ range.reverse(bool) -> range
 @Math.Gcd(int, int) -> int
 @Math.Gcd(bigint, bigint) -> bigint
 @Math.Lcm(int, int) -> int
+@Math.Lcm(bigint, bigint) -> bigint
 @Math.Factorial(int) -> int
 @Math.IsPrime(int) -> bool
 @Math.Fib(int) -> int

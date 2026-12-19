@@ -112,7 +112,7 @@ ARGUMENTS
     formatStr (string()) - strftime format string.
 
 RETURN VALUE
-    string() - The formatted date/time string, up to 79 characters.
+    string() - The formatted date/time string (any length).
 
 ERRORS
     ArgumentError - if called with any number of arguments other than 2.
@@ -140,26 +140,26 @@ DESCRIPTION
     The returned dict has the following keys (all int() values):
       "year"    - Full year (e.g. 2026)
       "month"   - Month of year, 1–12
-      "day"     - Day of month, 1–31
       "weekday" - Day of week, 0 (Sunday) – 6 (Saturday)
+      "day"     - Day of month, 1–31
       "hour"    - Hour, 0–23
       "min"     - Minute, 0–59
       "sec"     - Second, 0–60 (60 for a leap second)
-    Like every dict, it iterates in hash order, not in the order above:
-    read the parts by key.
+    The dict iterates in the order above (insertion order): year, month,
+    weekday, day, hour, min, sec.
 
 ARGUMENTS
     timestamp (float()) - Unix timestamp in seconds.
 
 RETURN VALUE
-    dict() - Dictionary with keys "year", "month", "day", "weekday",
+    dict() - Dictionary with keys "year", "month", "weekday", "day",
              "hour", "min", "sec" and int() values.
 
 ERRORS
     ArgumentError - if called with any number of arguments other than 1.
 
 EXAMPLES
-    Local(0.0)   -> {"year": 1970, "month": 1, "day": 1, "weekday": 4,
+    Local(0.0)   -> {"year": 1970, "month": 1, "weekday": 4, "day": 1,
                      "hour": 0, "min": 0, "sec": 0}
 
 SEE ALSO

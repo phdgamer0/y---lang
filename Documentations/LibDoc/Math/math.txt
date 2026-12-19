@@ -71,6 +71,7 @@ RETURN VALUE
 
 ERRORS
     ArgumentError - if called with any number of arguments other than 1.
+    ValueError - if num is inf or nan.
 
 EXAMPLES
     Floor(3.7)   -> 3
@@ -99,6 +100,7 @@ RETURN VALUE
 
 ERRORS
     ArgumentError - if called with any number of arguments other than 1.
+    ValueError - if num is inf or nan.
 
 EXAMPLES
     Ceil(3.2)   -> 4
@@ -182,6 +184,7 @@ RETURN VALUE
 
 ERRORS
     ArgumentError - if called with any number of arguments other than 1.
+    ValueError - if num is nan (inf gives 1 or -1).
 
 EXAMPLES
     Sgn(5.0)    -> 1
@@ -776,17 +779,18 @@ NAME
     Gcd - Math module
 
 SYNOPSIS
-    int() Gcd(a: int(), b: int())
+    int()|bigint() Gcd(a: int()|bigint(), b: int()|bigint())
 
 DESCRIPTION
     Greatest common divisor of a and b (always >= 0).
 
 ERRORS
     ArgumentError - if called with the wrong number of arguments.
-    TypeError - if an argument is not an int.
+    TypeError - if an argument is not an int or bigint.
 
 EXAMPLES
     Gcd(12, 18) -> 6
+    Gcd(2 ** 70, 6) -> 2
     Gcd(0, 5)   -> 5
 
 ────────────────────────────────────────────────────────────────────────────
@@ -794,17 +798,18 @@ NAME
     Lcm - Math module
 
 SYNOPSIS
-    int() Lcm(a: int(), b: int())
+    int()|bigint() Lcm(a: int()|bigint(), b: int()|bigint())
 
 DESCRIPTION
     Least common multiple (0 if either is 0). Returns a bigint on overflow.
 
 ERRORS
     ArgumentError - if called with the wrong number of arguments.
-    TypeError - if an argument is not an int.
+    TypeError - if an argument is not an int or bigint.
 
 EXAMPLES
     Lcm(4, 6) -> 12
+    Lcm(2 ** 70, 6) -> 3541774862152233910272
 
 ────────────────────────────────────────────────────────────────────────────
 NAME
@@ -820,6 +825,7 @@ ERRORS
     ArgumentError - if called with the wrong number of arguments.
     ValueError - if n < 0 or n > 20000.
     TypeError  - if n is not an int.
+    A bigint n is a ValueError (it is always out of range).
 
 EXAMPLES
     Factorial(5)  -> 120
@@ -927,6 +933,9 @@ ERRORS
     ArgumentError - if called with the wrong number of arguments.
     TypeError - if x is not a number.
 
+NOTES
+    Unlike Sgn, never raises on nan or inf: Sign(nan) is 0, Sign(inf) is 1.
+
 EXAMPLES
     Sign(-9) -> -1
 
@@ -959,7 +968,7 @@ DESCRIPTION
 
 ERRORS
     ArgumentError - if called with the wrong number of arguments.
-    ValueError - if n < 0 or n > 100000.
+    ValueError - if n < 0 or n > 100000 (also for a bigint n).
 
 EXAMPLES
     Fib(10)  -> 55
@@ -977,7 +986,7 @@ DESCRIPTION
 
 ERRORS
     ArgumentError - if called with the wrong number of arguments.
-    ValueError - if n < 0, k < 0 or k > 20000.
+    ValueError - if n < 0, k < 0 or min(k, n - k) > 20000.
 
 EXAMPLES
     Comb(5, 2) -> 10

@@ -13,6 +13,14 @@ Import examples:
     import Regex
     import match, search, find_all, replace from Regex
 
+Limits of the engine (std::regex, ECMAScript):
+  - no inline flags such as (?i), no named groups (?<name>...), no
+    look-behind; only (?: (?= (?! groups.  They raise RuntimeError.
+  - the pattern and the subject are matched as bytes, not as UTF-8
+    characters: "." matches one byte, so it can split a multi-byte
+    character.
+  - a subject that is neither a string nor a file raises ArgumentError.
+
 ────────────────────────────────────────────────────────────────────────────
 NAME
     match - Regex module
