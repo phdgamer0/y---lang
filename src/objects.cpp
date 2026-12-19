@@ -23,19 +23,20 @@ static bool isSharedMutable(const Value &e) {
 }
 std::function<bool(const Value &, std::string &)> instanceTextHook;
 std::function<bool(const Value &, std::string &)> instanceInspectHook;
+TaskCtx *taskCtxInit() { return g_taskCtx = new TaskCtx; }
 bool g_cloneDunders = false;
 bool g_shareInstances = false;
 bool (*instanceCloneHook)(const Value &, Value &) = nullptr;
 static std::string instanceText(const Value &v) {
 	auto *inst = static_cast<InstanceObject *>(v.ref.get());
-	static thread_local int depth = 0;
+	int &depth = taskCtx().instTextDepth;
 	std::string out;
 	if (instanceTextHook) {
 		if (depth > 100)
 			throw RecursionError("__display__ calls itself without end (the object is converted to text inside its own __display__)", 0, 0);
 		struct Guard {
-			Guard() { depth++; }
-			~Guard() { depth--; }
+			Guard() { taskCtx().instTextDepth++; }
+			~Guard() { taskCtx().instTextDepth--; }
 		} guard;
 		if (instanceTextHook(v, out))
 			return out;
@@ -944,8 +945,7 @@ bool Value::isTruthy() const {
 namespace {
 struct EqGuard {
 	static std::set<std::pair<const void *, const void *>> &active() {
-		static thread_local std::set<std::pair<const void *, const void *>> s;
-		return s;
+		return taskCtx().eqActive;
 	}
 	std::pair<const void *, const void *> key;
 	bool owns = false;
@@ -962,7 +962,7 @@ struct EqGuard {
 
 bool Value::strictEquals(const Value &other) const {
 	// two different containers that contain themselves would recurse until the native stack is gone
-	static thread_local int eqDepth = 0;
+	int &eqDepth = taskCtx().eqDepth;
 	struct EqDepth {
 		bool on;
 		EqDepth(int &d, bool o) : on(o) {
@@ -976,7 +976,7 @@ bool Value::strictEquals(const Value &other) const {
 		}
 		~EqDepth() {
 			if (on)
-				eqDepth--;
+				taskCtx().eqDepth--;
 		}
 	} eqGuard(eqDepth, type > ValueType::BOOL && type != ValueType::BIGINT && type != ValueType::FIXED);
 	if (type == ValueType::REFERENCE || other.type == ValueType::REFERENCE) { // compare targets; a dead reference is NoType
@@ -1142,10 +1142,10 @@ std::size_t ValueHash::operator()(const Value &v) const {
 	if (v.type == ValueType::STRING && v.ref)
 		return std::hash<string>{}(static_cast<StringObject *>(v.ref.get())->value) + 0x9e3779b9;
 	// containers hash their contents; past this depth (an object that holds itself) stop descending: equal values still hash alike
-	static thread_local int depth = 0;
+	int &depth = taskCtx().hashDepth;
 	struct DepthGuard {
-		DepthGuard() { ++depth; }
-		~DepthGuard() { --depth; }
+		DepthGuard() { ++taskCtx().hashDepth; }
+		~DepthGuard() { --taskCtx().hashDepth; }
 	} depthGuard;
 	if (depth > 32)
 		return 0;
@@ -1189,12 +1189,12 @@ std::size_t ValueHash::operator()(const Value &v) const {
 		hash_combine(std::hash<string>{}(inst->klass->name));
 		// an object met inside another object hashes by its class only: objects that point at each other (a grid of cells)
 		// would otherwise be walked along every path (exponential). Equal objects still hash alike.
-		static thread_local int instDepth = 0;
+		int &instDepth = taskCtx().hashInstDepth;
 		if (instDepth > 0)
 			break;
 		struct InstDepth {
-			InstDepth() { ++instDepth; }
-			~InstDepth() { --instDepth; }
+			InstDepth() { ++taskCtx().hashInstDepth; }
+			~InstDepth() { --taskCtx().hashInstDepth; }
 		} instGuard;
 		size_t fieldsXor = 0;
 		for (const auto &[key, val] : inst->fields) {
@@ -1430,7 +1430,7 @@ std::string valueToString(const Value &shown, int line, int col) {
 	NestGuard nestGuard;
 	const Value v = shown; // a copy keeps the object alive while user __to_string__ code runs (it may empty the container that holds `shown`)
 	// a container that contains itself prints "<self>" (as println does) instead of recursing forever
-	static thread_local std::unordered_set<const HeapObject *> active;
+	auto &active = taskCtx().toStringActive;
 	const HeapObject *activeKey = nullptr;
 	if (v.ref && (v.type == ValueType::LIST || v.type == ValueType::SET || v.type == ValueType::DICT || v.type == ValueType::VECTOR || v.type == ValueType::TUPLE)) {
 		if (!active.insert(v.ref.get()).second)
@@ -2116,7 +2116,7 @@ void throwDeadReference() {
 	throw ReferenceError("the reference is dead: the element, field, key or variable it pointed to no longer exists", 0, 0);
 }
 Value *deadRefTarget() {
-	static thread_local Value tomb;
+	Value &tomb = taskCtx().tomb;
 	tomb = Value::NoType(); // fresh each time, so a write through a dead reference never leaks into a read
 	return &tomb;
 }

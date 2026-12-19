@@ -37,10 +37,10 @@ static std::string replRepr(const Value &v) {
 			s += (i ? ", " : "") + replRepr(items[i]);
 		return s;
 	};
-	static thread_local std::unordered_set<const HeapObject *> active; // a list that holds itself echoes <self>
+	auto &active = taskCtx().replActive; // a list that holds itself echoes <self>
 	struct Release {
 		const HeapObject *k;
-		~Release() { if (k) active.erase(k); }
+		~Release() { if (k) taskCtx().replActive.erase(k); }
 	} release{nullptr};
 	if (v.ref && (v.type == ValueType::LIST || v.type == ValueType::TUPLE)) {
 		if (!active.insert(v.ref.get()).second)
@@ -334,15 +334,30 @@ void opStatHit(unsigned op) {
 	g_prevOp = op;
 }
 #endif
+// Loop back-edge budget (concurrency proposal Q3, phase 1 measurement). Off by default: with -DYLANG_BACKEDGE_BUDGET every loop
+// turn decrements a per-task counter; at zero it is refilled and the expiry counted (phase 2 will switch tasks there instead).
+#ifdef YLANG_BACKEDGE_BUDGET
+#define YLANG_BACKEDGE_TICK() \
+	do { \
+		TaskCtx &bc_ = taskCtx(); \
+		if (__builtin_expect(--bc_.backedgeBudget <= 0, 0)) { \
+			bc_.backedgeBudget = 10000; \
+			bc_.backedgeExpiries++; \
+		} \
+	} while (0)
+#else
+#define YLANG_BACKEDGE_TICK() ((void)0)
+#endif
 void VM::run(Chunk &chunk) {
 	// run() nested through natives and dunders uses the C stack; refuse before it overflows
-	static thread_local int runDepth = 0;
+	int &runDepth = taskCtx().runDepth;
 	if (runDepth >= 500)
 		throw RecursionError("Maximum recursion depth exceeded (500 nested native-to-VM calls). Check the base case of the recursive function.", 0, 0);
 	struct RunDepthGuard {
-		RunDepthGuard() { runDepth++; }
-		~RunDepthGuard() { runDepth--; }
-	} runDepthGuard;
+		int &d;
+		explicit RunDepthGuard(int &depth) : d(depth) { d++; }
+		~RunDepthGuard() { d--; }
+	} runDepthGuard(runDepth);
 #ifdef USE_COMPUTED_GOTOS
 	quickenChunk(chunk);
 #endif
@@ -913,7 +928,7 @@ void VM::run(Chunk &chunk) {
 			DISPATCH();
 #else
 		loop_start:
-			if (gc_alloc_count > 50000 && activeVMs.size() == 1 && !isCTLE) {  // GC only in the outermost VM: nested VMs (native callbacks) hold unrooted temporaries
+			if (taskCtx().gcAllocCount > 50000 && taskCtx().activeVMs.size() == 1 && !isCTLE) {  // GC only in the outermost VM: nested VMs (native callbacks) hold unrooted temporaries
 				gc_collect();
 			}
 			currentChunk = frame->function ? frame->function->chunk : &chunk;
@@ -1743,7 +1758,7 @@ void VM::run(Chunk &chunk) {
 					DISPATCH();
 				}
 				OP(OP_CALL) : {
-					if (gc_alloc_count > 50000 && activeVMs.size() == 1 && !isCTLE) {
+					if (taskCtx().gcAllocCount > 50000 && taskCtx().activeVMs.size() == 1 && !isCTLE) {
 						gc_collect();
 					}
 					{
@@ -3594,7 +3609,8 @@ void VM::run(Chunk &chunk) {
 						uint8_t lo = *ip++;
 						uint16_t offset = (hi << 8) | lo;
 						ip -= offset;
-						if (gc_alloc_count > 50000 && activeVMs.size() == 1 && !isCTLE) {
+						YLANG_BACKEDGE_TICK();
+						if (taskCtx().gcAllocCount > 50000 && taskCtx().activeVMs.size() == 1 && !isCTLE) {
 							gc_collect();
 						}
 					}
@@ -5024,7 +5040,7 @@ void VM::run(Chunk &chunk) {
 
 				OP(OP_TRY_EXIT) : {
 					{
-						if (g_pendingWarning)
+						if (taskCtx().pendingWarning)
 							raisePendingWarning(); // a destructor failed inside this try: its catch is still active
 						if (!frame->handlerStack.empty())
 							frame->handlerStack.pop_back();
@@ -5334,7 +5350,7 @@ void VM::run(Chunk &chunk) {
 						if (actualVal.type == ValueType::INSTANCE)
 							deleteInstance(actualVal); // __destruct__ now, other references die
 						stack.push_back(Value::None());
-						if (g_pendingWarning)
+						if (taskCtx().pendingWarning)
 							raisePendingWarning(); // the destructor failed under a `catch Warning`
 					}
 					DISPATCH();
@@ -5524,7 +5540,7 @@ void VM::run(Chunk &chunk) {
 					if (shouldReturnFromVM) {
 						return;
 					}
-					if (g_pendingWarning)
+					if (taskCtx().pendingWarning)
 						raisePendingWarning(); // a local's destructor failed as the function returned
 					DISPATCH();
 				}
@@ -5698,7 +5714,8 @@ void VM::run(Chunk &chunk) {
 						const uint16_t offset = (ip[1] << 8) | ip[2];
 						ip += 3;
 						ip -= offset;
-						if (gc_alloc_count > 50000 && activeVMs.size() == 1 && !isCTLE) {
+						YLANG_BACKEDGE_TICK();
+						if (taskCtx().gcAllocCount > 50000 && taskCtx().activeVMs.size() == 1 && !isCTLE) {
 							gc_collect();
 						}
 					}
@@ -5714,7 +5731,7 @@ void VM::run(Chunk &chunk) {
 						if (!slot.var || slot.shape != g_envShape || slot.env != globals.get())
 							QFALLBACK();
 						Var &v = *slot.var;
-						if (v.alias || v.value.type != ValueType::FUNCTION || gc_alloc_count > 50000 || (long)frames.size() >= g_maxCallDepth || stack.size() >= stackLimit)
+						if (v.alias || v.value.type != ValueType::FUNCTION || taskCtx().gcAllocCount > 50000 || (long)frames.size() >= g_maxCallDepth || stack.size() >= stackLimit)
 							QFALLBACK();
 						if (!inlineCall(static_cast<FunctionObject *>(v.value.ref.get()), ip[2], ip + 3))
 							QFALLBACK();

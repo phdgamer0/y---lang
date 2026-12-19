@@ -28,11 +28,7 @@ FailHook fail_hook = nullptr;
 	if (fail_hook) fail_hook(type, msg, line, col);
 	throw makeError(type, msg, line, col);
 }
-std::mt19937 &rng() {
-	static std::random_device rd;
-	static std::mt19937 gen(rd());
-	return gen;
-}
+std::mt19937 &rng() { return taskCtx().rng(); }
 double RandFloat() {
 	std::uniform_real_distribution<> dis(0.0, 1.0);
 	return dis(rng());

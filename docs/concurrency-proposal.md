@@ -1,6 +1,6 @@
 # Concurrency proposal: what to build first, and what to ask the owner
 
-Status: PROPOSAL for the owner to decide (2026-12-19). Design only. Nothing here is implemented and nothing in `src/` or `include/` changes. Concurrency stays on hold until the owner says go.
+Status: owner answered on 2026-12-20 (section 8, "Decided 2026-12-20") and gave GO for phases 0 and 1 only. Phase 0 (conformance suite) and phase 1 (VM state split, measurements) are done: section 9. Phases 2 and later are not started. Where sections 1-7 still say "proposal" or "recommended", section 8 wins.
 
 This is the decision document. The long semantic design already exists and has many owner answers: `docs/concurrency-design.md` (sections 1-13; called "the design" below) and the first research note `docs/ymm_concurrency_findings.md`. Prototype numbers: branch `proto/taskswitch`, `proto/taskswitch/README.md`. This document does three things the design does not: it compares the model families side by side, it cuts the design down to a smallest first version with a clear order of work, and it collects what is still undecided as self-contained questions (section 5). Where it says "design section N" it refers to `docs/concurrency-design.md`. Where it disagrees with the design it says so (section 6).
 
@@ -131,7 +131,7 @@ Tasks cannot outlive the scope that started them; the scope joins them; an error
 
 Why this cut. Real value comes first from semantics and from waiting/background work (goals 2-4), which need no atomics and no data-race reasoning. Parallel CPU work (goal 1) is the risky part, and the isolation rules make it a runtime switch afterwards: a program correct under one worker is race free under N workers, so phase B adds speed, not new rules. Each phase can ship alone. The prototype shows the switch is cheap enough for phase A on native (8 ns per switch) without any scheduler tuning; the multi-worker scheduler is not yet shown to scale (4.2 M/s on 12 workers versus 6.5 M/s on one, untuned and on a loaded machine, prototype README), so no all-core claim belongs in version 1.0.
 
-Mutex/RwLock/Atomic are in phase B, not A: with isolated tasks and channels, shared state can live in one owner task that others message, and at one worker a lock has nothing to protect against. Adding them later cannot break a 1.0 program. This differs from the design's stage 2, which lists them for the single-worker runtime (they are "trivially race-free with one worker"); the proposal defers them to keep 1.0 small (Q2).
+[Decided 2026-12-20: `Mutex[T]` and `Atomic[T]` are in 1.0, section 8; only `RwLock` stays 1.1.] Mutex/RwLock/Atomic are in phase B, not A: with isolated tasks and channels, shared state can live in one owner task that others message, and at one worker a lock has nothing to protect against. Adding them later cannot break a 1.0 program. This differs from the design's stage 2, which lists them for the single-worker runtime (they are "trivially race-free with one worker"); the proposal defers them to keep 1.0 small (Q2).
 
 ### 3.2 Syntax (all forms already agreed in design sections 3 and 8; shown as v1.0 surface)
 
@@ -277,3 +277,37 @@ The design stays the semantic reference. This proposal changes only these points
 - Contended-count cost, the back-edge budget cost and all multi-worker numbers are estimates or the untuned prototype rows.
 - Effort figures are guesses scaled from earlier sessions; the prototype did not cover arm64 execution, Windows or macOS.
 - External references are those of the design (sections 10.11, 12.9); none was re-fetched here.
+
+## 8. Decided 2026-12-20
+
+The owner answered all fourteen questions. Where an answer differs from the recommendation, the plan above is updated by this section (the earlier text is kept so the reasoning stays readable).
+
+| Q | Decision |
+|---|---|
+| Q1 | Single worker first: version 1.0 is isolated tasks on one worker; many workers are 1.1. |
+| Q2 | 1.0 = `spawn` (both forms), `Task`, `Channel[T]`, scope-exit join, cancellation, errors, deadlock detection, `--deterministic`, timers, and `select`. Priorities, `Task.each/map/fold`, `Thread.start` and `RwLock` are 1.1. |
+| Q3 | Back-edge budget preemption (option A). Cost measured in phase 1 (section 9). |
+| Q4 | `println`/`print`: one atomic write per call under a per-stream lock (option A). |
+| Q5 | `Mutex[T]` and `Atomic[T]` ARE in 1.0 (option B; the recommendation was A). |
+| Q6 | A lambda written at a `spawn`/`send` site is checked there; any other function value is checked at run time and fails with `TransferError`; named functions always cross (option A). |
+| Q7 | Native multi-worker first (B1); decide about a multi-worker VM after the phase 1 measurements (section 9.2). |
+| Q8 | C++17 for the runtime. |
+| Q9 | `FileStream` is task-local (option B). |
+| Q10 | No detached tasks in 1.0 (option C); `t.detach()` does not exist yet. |
+| Q11 | 64 KB task stacks (option B). |
+| Q12 | VM tasks on every platform, native tasks on Linux first (option C). |
+| Q13 | Big sends: the compile-time note only (option A). |
+| Q14 | Phases 0 and 1 now (option A). |
+
+Consequences for the plan:
+
+1. **`Mutex[T]` and `Atomic[T]` move from phase B to phase A** (sections 3.1, 3.5, 4). At one worker they guard against interleaving at sync points (every sync operation is a `--deterministic` scheduling point, design 12.1), and they fix the API before 1.1. The design's `Mutex` guard rules (an `@` reference that dies at scope exit, cannot be captured) and `Atomic` (`add`/`sub` raise `OverflowError`, `wrapping_*` wrap) apply unchanged. `RwLock[T]` stays 1.1. The multi-worker work of 1.1 then only has to make their implementation thread safe.
+2. **`select` is in 1.0** (Q2, option C of the proposal plus the owner's item list in Q5): design 10.8 applies. The case order, `else`/`after` and the "unchosen send is not consumed" rule are in the conformance suite.
+3. **Phase 0 test list** therefore includes `Mutex`, `Atomic` and `select` programs; they are in `tests/concurrency/` (section 9.1).
+4. **Phase 2 effort** grows by about 3-4 sessions for `Mutex[T]` and `Atomic[T]` (typed `Atomic[int8]` ... `Atomic[uint64]`, `bool`; the fixed-width overflow rules are already specified).
+5. Q10 removes the detached-failure flags (`--detached-errors=...`) from 1.0 and the "`detach()`" row of the `Task` method list in 3.2.
+6. Q12 means the phase 4 "native one worker" work is Linux x86-64 (arm64 assembled only); the VM runtime of phase 2 must not use any platform specific code.
+
+## 9. Phase 0 and 1 results (2026-12-20)
+
+PHASE1_PLACEHOLDER

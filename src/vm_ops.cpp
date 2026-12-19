@@ -17,27 +17,29 @@ void VM::markObject(HeapObject *obj) {
 		if (!obj || obj->gc_marked)
 			return;
 		// a very long chain of objects would recurse until the C stack is gone: past a depth, objects wait in a list
-		static thread_local int depth = 0;
-		static thread_local bool draining = false;
-		static thread_local std::vector<HeapObject *> pending;
+		TaskCtx &ctx = taskCtx();
+		int &depth = ctx.markDepth;
+		bool &draining = ctx.markDraining;
+		auto &pending = ctx.markPending;
 		if (depth >= 500) {
 			pending.push_back(obj);
 			return;
 		}
 		struct Scope {
+			TaskCtx &c;
 			VM *vm;
 			~Scope() {
-				if (--depth == 0 && !draining) {
-					draining = true;
-					while (!pending.empty()) {
-						HeapObject *o = pending.back();
-						pending.pop_back();
+				if (--c.markDepth == 0 && !c.markDraining) {
+					c.markDraining = true;
+					while (!c.markPending.empty()) {
+						HeapObject *o = c.markPending.back();
+						c.markPending.pop_back();
 						vm->markObject(o);
 					}
-					draining = false;
+					c.markDraining = false;
 				}
 			}
-		} scope{this};
+		} scope{ctx, this};
 		depth++;
 		obj->gc_marked = true;
 		switch (obj->type) {
@@ -160,12 +162,12 @@ void VM::markObject(HeapObject *obj) {
 	}
 
 void VM::gcMarkRoots() {
-		HeapObject *curr = gc_head;
+		HeapObject *curr = taskCtx().gcHead;
 		while (curr) {
 			curr->gc_marked = false;
 			curr = curr->gc_next;
 		}
-		for (VM *vm : activeVMs) {
+		for (VM *vm : taskCtx().activeVMs) {
 			for (Chunk *c : vm->runChunks)
 				markChunk(c);
 			for (auto &v : vm->stack)
@@ -198,17 +200,15 @@ std::unordered_map<InstanceObject *, unsigned long long> &destructibles() {
 	return *m;
 }
 unsigned long long destructSeq = 0;
-std::unique_ptr<LangError> pendingDestructorWarning; // a destructor's error that a `catch Warning` will take
-int destructorDepth = 0; // > 0 while a __destruct__ runs: no sweeping of the VM stacks from inside (they may be mid-resize)
 
 // run __destruct__ once on a live object; an error in it is shown as a Warning and goes no further
 void runDestructor(const Value &self) {
 	auto *inst = static_cast<InstanceObject *>(self.ref.get());
 	inst->destructed = true; // before the call: it can never run twice, even if the destructor resurrects the object
-	if (activeVMs.empty())
+	if (taskCtx().activeVMs.empty())
 		return;
-	VM *vm = activeVMs.front();
-	destructorDepth++;
+	VM *vm = taskCtx().activeVMs.front();
+	taskCtx().destructorDepth++;
 	try {
 		tryCastDunder(self, "__destruct__", 0, 0, vm->globals, vm->methodResolver, vm->importResolver);
 	} catch (LangError &e) {
@@ -216,8 +216,8 @@ void runDestructor(const Value &self) {
 			LangError w("Warning", "__destruct__ of " + inst->klass->name + " failed: " + e.type + ": " + e.message, -7000000, e.line, e.col);
 			w.file = e.file;
 			if (warningCaught(w)) { // a `catch Warning` is waiting: the VM raises it at its next safe point (a destructor cannot throw from here)
-				if (!pendingDestructorWarning)
-					pendingDestructorWarning = std::make_unique<LangError>(w), g_pendingWarning = true;
+				if (!taskCtx().pendingDestructorWarning)
+					taskCtx().pendingDestructorWarning = std::make_unique<LangError>(w), taskCtx().pendingWarning = true;
 			} else {
 				std::cout.flush();
 				renderDiagnostic(std::cerr, toDiagnostic(w, true), diagSourceText, diagSourceName);
@@ -226,7 +226,7 @@ void runDestructor(const Value &self) {
 		}
 	} catch (...) {
 	}
-	destructorDepth--;
+	taskCtx().destructorDepth--;
 }
 Value instanceValue(const std::shared_ptr<InstanceObject> &sp) {
 	Value v;
@@ -243,9 +243,9 @@ static const bool cloneHookInstalled = [] {
 		bool has = false;
 		for (auto *c : inst->klass->mro)
 			has = has || c->methods.count("__clone__");
-		if (!has || activeVMs.empty())
+		if (!has || taskCtx().activeVMs.empty())
 			return false;
-		VM *vm = activeVMs.front();
+		VM *vm = taskCtx().activeVMs.front();
 		auto r = tryCastDunder(v, "__clone__", 0, 0, vm->globals, vm->methodResolver, vm->importResolver);
 		if (r.first && (r.second.type == ValueType::NONE || r.second.type == ValueType::NOTYPE))
 			throw TypeError("__clone__ must return the new object (it returned nothing)", 0, 0);
@@ -256,11 +256,11 @@ static const bool cloneHookInstalled = [] {
 }();
 
 void VM::raisePendingWarning() {
-	if (!pendingDestructorWarning)
+	if (!taskCtx().pendingDestructorWarning)
 		return;
-	LangError w = *pendingDestructorWarning;
-	pendingDestructorWarning.reset();
-	g_pendingWarning = false;
+	LangError w = *taskCtx().pendingDestructorWarning;
+	taskCtx().pendingDestructorWarning.reset();
+	taskCtx().pendingWarning = false;
 	throw w;
 }
 
@@ -279,8 +279,9 @@ InstanceObject::~InstanceObject() {
 	}
 	// a long chain of objects (linked list) would free recursively and overflow the C stack: past a depth the fields
 	// are queued and freed by the outermost destructor instead
-	static thread_local int depth = 0;
-	static thread_local std::vector<unordered_map<string, Value>> backlog;
+	TaskCtx &ctx = taskCtx();
+	int &depth = ctx.destroyDepth;
+	auto &backlog = ctx.destroyBacklog;
 	if (depth >= 200) {
 		backlog.push_back(std::move(fields));
 		return;
@@ -312,13 +313,13 @@ InstanceObject::~InstanceObject() {
 
 std::vector<std::string> g_scriptArgs;
 bool bindCopyHook(Value &v, int line, int col, long extraHolders) {
-	if (v.type != ValueType::INSTANCE || !v.ref || v.ref.use_count() <= 1 + extraHolders || activeVMs.empty())
+	if (v.type != ValueType::INSTANCE || !v.ref || v.ref.use_count() <= 1 + extraHolders || taskCtx().activeVMs.empty())
 		return false;
 	auto *inst = static_cast<InstanceObject *>(v.ref.get());
 	if (!inst->klass->hasCopyHook())
 		return false;
 	// inside the __copy__ of an object, binding that same object (the receiver) is not a new copy: no recursion
-	static thread_local std::vector<const HeapObject *> copying;
+	auto &copying = taskCtx().copying;
 	for (const HeapObject *c : copying)
 		if (c == v.ref.get())
 			return false;
@@ -327,7 +328,7 @@ bool bindCopyHook(Value &v, int line, int col, long extraHolders) {
 		Guard(std::vector<const HeapObject *> &cc, const HeapObject *h) : c(cc) { c.push_back(h); }
 		~Guard() { c.pop_back(); }
 	} guard(copying, v.ref.get());
-	VM *vm = activeVMs.back();
+	VM *vm = taskCtx().activeVMs.back();
 	auto r = tryCastDunder(v, "__copy__", line, col, vm->globals, vm->methodResolver, vm->importResolver);
 	if (!r.first)
 		return false;
@@ -338,7 +339,7 @@ bool bindCopyHook(Value &v, int line, int col, long extraHolders) {
 }
 
 bool bindRefHook(const Value &v, Value &out, int line, int col) {
-	if (v.type != ValueType::INSTANCE || !v.ref || activeVMs.empty())
+	if (v.type != ValueType::INSTANCE || !v.ref || taskCtx().activeVMs.empty())
 		return false;
 	auto *inst = static_cast<InstanceObject *>(v.ref.get());
 	bool has = false;
@@ -346,7 +347,7 @@ bool bindRefHook(const Value &v, Value &out, int line, int col) {
 		has = has || c->methods.count("__ref__");
 	if (!has)
 		return false;
-	VM *vm = activeVMs.back();
+	VM *vm = taskCtx().activeVMs.back();
 	auto r = tryCastDunder(v, "__ref__", line, col, vm->globals, vm->methodResolver, vm->importResolver);
 	if (!r.first || (r.second.type == ValueType::INSTANCE && r.second.ref == v.ref))
 		return false;
@@ -401,10 +402,10 @@ void VM::deleteInstance(const Value &v) {
 		runDestructor(v);
 	inst->deleted = true;
 	// the caller's copy is one reference; any more are other variables/elements/fields: find them and make them NoType
-	if (v.ref.use_count() > 1 && destructorDepth == 0) {
-		gcKillTarget = inst;
+	if (v.ref.use_count() > 1 && taskCtx().destructorDepth == 0) {
+		taskCtx().gcKillTarget = inst;
 		gcMarkRoots();
-		gcKillTarget = nullptr;
+		taskCtx().gcKillTarget = nullptr;
 	}
 }
 
@@ -412,13 +413,13 @@ void VM::deleteInstance(const Value &v) {
 // that keeps a large structure alive spend most of its time marking it again and again (quadratic in the heap size).
 // The next collection now waits for as many allocations as there were live objects, at least 50000: the marking work
 // stays in proportion to the allocation work. Small heaps behave exactly as before. The callers still test
-// `gc_alloc_count > 50000`; the counter is set below zero here to make the wait longer.
+// `taskCtx().gcAllocCount > 50000`; the counter is set below zero here to make the wait longer.
 void VM::gc_collect() {
 		gcMarkRoots();
 		// objects about to be freed as unreachable garbage: every destructor runs first, while all of them are still whole
 		// (a destructor may reach a sibling in the same cycle); then whatever they made reachable again is marked and kept
 		std::vector<Value> doomed;
-		for (HeapObject *c = gc_head; c; c = c->gc_next)
+		for (HeapObject *c = taskCtx().gcHead; c; c = c->gc_next)
 			if (!c->gc_marked && c->type == ValueType::INSTANCE) {
 				auto *inst = static_cast<InstanceObject *>(c);
 				if (inst->needsDestruct && !inst->destructed)
@@ -426,24 +427,24 @@ void VM::gc_collect() {
 						doomed.push_back(instanceValue(sp));
 			}
 		if (!doomed.empty()) {
-			for (size_t i = doomed.size(); i-- > 0;) // gc_head is the newest object: run oldest first
+			for (size_t i = doomed.size(); i-- > 0;) // taskCtx().gcHead is the newest object: run oldest first
 				if (!static_cast<InstanceObject *>(doomed[i].ref.get())->destructed)
 					runDestructor(doomed[i]);
 			doomed.clear();
 			gcMarkRoots();
 		}
-		gc_cursor = gc_head;
+		taskCtx().gcCursor = taskCtx().gcHead;
 		int live = 0;
-		while (gc_cursor) {
-			HeapObject *c = gc_cursor;
+		while (taskCtx().gcCursor) {
+			HeapObject *c = taskCtx().gcCursor;
 			if (!c->gc_marked)
 				c->breakCycles();
 			else if (live < 1000000000)
 				live++;
-			if (gc_cursor == c)
-				gc_cursor = c->gc_next;
+			if (taskCtx().gcCursor == c)
+				taskCtx().gcCursor = c->gc_next;
 		}
-		gc_alloc_count = 50000 - std::max(50000, live); // 0 for a small heap
+		taskCtx().gcAllocCount = 50000 - std::max(50000, live); // 0 for a small heap
 	}
 
 // y-- spelling of a type, for error messages
@@ -1316,7 +1317,7 @@ static std::string opTypeName(const Value &v) {
 // peek at the OP_CATCH chain a handler jumps to (OP_CATCH n types.. OP_JUMP_IF_FALSE hi lo ... OP_POP, next OP_CATCH ...)
 bool warningCaught(const LangError &w) {
 	Value err = errorInstance(w);
-	for (VM *vm : activeVMs)
+	for (VM *vm : taskCtx().activeVMs)
 		for (const CallFrame &f : vm->frames)
 			for (const ExceptionHandler &h : f.handlerStack) {
 				if (!h.chunk || h.catchAddress < 0)
@@ -1338,9 +1339,9 @@ void printWarning(const LangError &w0) {
 	if (warningCaught(w0))
 		throw w0;
 	LangError w = w0;
-	if (w.line == 0 && g_warnLine > 0) { // a warning raised below the VM loop: the position of the operation that ran
-		w.line = g_warnLine;
-		w.col = g_warnCol;
+	if (w.line == 0 && taskCtx().warnLine > 0) { // a warning raised below the VM loop: the position of the operation that ran
+		w.line = taskCtx().warnLine;
+		w.col = taskCtx().warnCol;
 	}
 	// ruling 13 (2026-12-14): every run-time warning goes through the diagnostic renderer on stderr, like `throw Warning`
 	std::cout.flush();
@@ -1453,13 +1454,12 @@ Value floorToInt(double q) {
 	return Value::BigInt((q < 0 ? "-" : "") + ss.str());
 }
 
-int g_warnLine = 0, g_warnCol = 0; // where the VM is, for a warning raised below it with no position of its own (printWarning)
 Value EvaluateConstBinaryAt(int line, int col, TokenType op, const Value &a, const Value &b) {
 	struct Reset { // the position is only good while this operation runs
-		~Reset() { g_warnLine = g_warnCol = 0; }
+		~Reset() { taskCtx().warnLine = taskCtx().warnCol = 0; }
 	} reset;
-	g_warnLine = line;
-	g_warnCol = col;
+	taskCtx().warnLine = line;
+	taskCtx().warnCol = col;
 	return EvaluateConstBinary(op, a, b);
 }
 Value EvaluateConstBinary(TokenType op, const Value &a0, const Value &b0) {
@@ -2292,9 +2292,9 @@ bool isEnumTypeName(const string &name) { return classIsA(classNamed(name), "Enu
 
 // the class a type name stands for (looked up in the running program's globals), or nullptr
 __attribute__((noinline)) static ClassObject *classNamed(const string &name) {
-	if (activeVMs.empty())
+	if (taskCtx().activeVMs.empty())
 		return nullptr;
-	VM &vm = *activeVMs.back();
+	VM &vm = *taskCtx().activeVMs.back();
 	if (size_t dot = name.find('.'); dot != string::npos) { // `Module.Name`: a class inside a library's namespace
 		Var &mv = vm.globals->lookup(name.substr(0, dot));
 		const Value &m = mv.alias ? *mv.alias : mv.value;

@@ -1369,8 +1369,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			checkConst();
 			if (elems.empty())
 				return target;
-			static std::random_device rd;
-			static std::mt19937 gen(rd());
+			std::mt19937 &gen = taskCtx().rng();
 			std::shuffle(elems.begin(), elems.end(), gen);
 			elems.gen++; // elements changed places: references to positions are dead, as after sort()
 			return target;
@@ -1382,8 +1381,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 				error("Sample size cannot be negative", "ValueError");
 			if (k > (long long)elems.size())
 				error("Sample larger than population", "ValueError");
-			static std::random_device rd;
-			static std::mt19937 gen(rd());
+			std::mt19937 &gen = taskCtx().rng();
 			vector<Value> result = elems;
 			for (int i = 0; i < k; i++) {
 				std::uniform_int_distribution<> dis(i, (int)result.size() - 1);
@@ -1876,8 +1874,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 				error("Sample size cannot be negative", "ValueError");
 			if (k > (long long)elems.size())
 				error("Sample larger than population", "ValueError");
-			static std::random_device rd;
-			static std::mt19937 gen(rd());
+			std::mt19937 &gen = taskCtx().rng();
 			vector<Value> result = elems;
 			for (int i = 0; i < k; i++) {
 				std::uniform_int_distribution<> dis(i, (int)result.size() - 1);

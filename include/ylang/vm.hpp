@@ -7,12 +7,9 @@
 #include <deque>
 #include <optional>
 struct VM;
-inline std::vector<VM *> activeVMs;
 // nested calls the program may make before RecursionError (`ymm --max-depth N`, ymm.json "max_call_depth", env YMM_MAX_DEPTH)
 inline long g_maxCallDepth = 20000;
 inline std::string recursionText() { return "Maximum recursion depth exceeded (" + std::to_string(g_maxCallDepth) + " nested calls). Check the base case of the recursive function."; }
-inline bool g_pendingWarning = false; // a destructor failed under a `catch Warning`: VM::raisePendingWarning() throws it
-inline HeapObject *gcKillTarget = nullptr; // set only while `delete` sweeps the program for references to the deleted object
 
 struct VM {
 	VM(const VM &) = delete;
@@ -39,10 +36,10 @@ struct VM {
 	bool printOutput;
 	size_t stackLimit = 65000; // OP_CALL refuses to go deeper (the stack never reallocates: references point into it)
 	VM() {
-		activeVMs.push_back(this);
+		taskCtx().activeVMs.push_back(this);
 		globals = std::make_shared<Env>();
 		// the outermost VM runs the program: room for 20,000 nested calls with a few dozen locals each; nested VMs (dunders) stay small
-		const bool outermost = activeVMs.size() == 1;
+		const bool outermost = taskCtx().activeVMs.size() == 1;
 		// 26 slots per frame at the default depth; a larger --max-depth gets a longer value stack (reserved once: references point into it)
 		const size_t slots = std::max<size_t>(520000, (size_t)g_maxCallDepth * 26);
 		stackLimit = outermost ? slots : 65000;
@@ -53,12 +50,12 @@ struct VM {
 		printOutput = false;
 	}
 	~VM() {
-		activeVMs.erase(std::remove(activeVMs.begin(), activeVMs.end(), this), activeVMs.end());
+		taskCtx().activeVMs.erase(std::remove(taskCtx().activeVMs.begin(), taskCtx().activeVMs.end(), this), taskCtx().activeVMs.end());
 	}
 	void markObject(HeapObject *obj);
 	void markChunk(Chunk *c); // the constants of a code chunk (folded containers must outlive every collection)
 	void markValue(Value &v, int depth = 0) {
-		if (gcKillTarget && v.ref.get() == gcKillTarget) { // `delete`: a surviving reference to the destroyed object
+		if (taskCtx().gcKillTarget && v.ref.get() == taskCtx().gcKillTarget) { // `delete`: a surviving reference to the destroyed object
 			v = Value::NoType();
 			return;
 		}

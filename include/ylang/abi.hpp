@@ -14,7 +14,7 @@
 #include "msvc_compat.hpp" // like the other public headers (the export macro below has its own _WIN32 branch)
 #endif
 
-#define YLANG_ABI_VERSION 1u
+#define YLANG_ABI_VERSION 2u // 2: the collector list and the recursion guards live in TaskCtx (taskCtx()), not in inline globals
 
 #if defined(_WIN32)
 #define YLANG_ABI_EXPORT __declspec(dllexport)
