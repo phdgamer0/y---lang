@@ -1,0 +1,37 @@
+#mode=strict
+define function box(width: int, height: int, depth: int = 1) -> int: { return width * height * depth }
+define function rest(a: int, **kw: int) -> int: { return a + length(kw) }
+define function greet(greeting: str, name: str = "you") -> str: { return greeting + ", " + name }
+define function main() -> None: {
+   let e0: dict[str, int] = {}
+   let d1: dict[str, int] = {"width": 1}
+   let d2: dict[str, int] = {"width": 1, "height": 2, "colour": 3}
+   let d3: dict[str, int] = {"width": 1, "height": 2}
+   let d4: dict[str, int] = {"height": 2, "width": 3, "depth": 4}
+   let d5: dict[str, int] = {"a": 2, "b": 3, "c": 4}
+   let d6: dict[str, int] = {"b": 3}
+   let d7: dict[str, int] = {"a": 1, "b": 3}
+   let d8: dict[str, int] = {"c": 4, "b": 5}
+   let s1: dict[str, str] = {"greeting": "hi"}
+   let s2: dict[str, str] = {"greeting": "hi", "name": "bob"}
+   let s3: dict[str, str] = {"name": "bob"}
+   try: { println(box(**d1)) } catch Error as e do: { println(e.message) }
+   try: { println(box(**d2)) } catch Error as e do: { println(e.message) }
+   try: { println(box(1, **d3)) } catch Error as e do: { println(e.message) }
+   try: { println(box(width=1, **d3)) } catch Error as e do: { println(e.message) }
+   try: { println(box(**e0)) } catch Error as e do: { println(e.message) }
+   try: { println(box(**d4)) } catch Error as e do: { println(e.message) }
+   try: { println(box(**d5)) } catch Error as e do: { println(e.message) }
+   try: { println(box(5, **d6)) } catch Error as e do: { println(e.message) }
+   try: { println(rest(**d6)) } catch Error as e do: { println(e.message) }
+   try: { println(rest(**d7)) } catch Error as e do: { println(e.message) }
+   try: { println(rest(**d5)) } catch Error as e do: { println(e.message) }
+   try: { println(rest(1, **d7)) } catch Error as e do: { println(e.message) }
+   try: { println(rest(a=1, **d8)) } catch Error as e do: { println(e.message) }
+   try: { println(rest(**d8)) } catch Error as e do: { println(e.message) }
+   try: { println(box(1, 2, **d4)) } catch Error as e do: { println(e.message) }
+   try: { println(box(1, 2, 3, **d4)) } catch Error as e do: { println(e.message) }
+   println(greet(**s1), greet(**s2))
+   try: { println(greet(**s3)) } catch Error as e do: { println(e.message) }
+   try: { println(greet("a", **s2)) } catch Error as e do: { println(e.message) }
+}

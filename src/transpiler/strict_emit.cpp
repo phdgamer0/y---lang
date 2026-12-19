@@ -95,7 +95,10 @@ bool dictCell(TypeP vt) {
 	TK e = vt->args[0]->k;
 	return e == TK::Int || e == TK::Float || e == TK::Bool || e == TK::Str;
 }
-bool flatListT(TypeP a) { return a && a->k == TK::List && a->args.size() == 1 && (a->args[0]->k == TK::Int || a->args[0]->k == TK::Float || a->args[0]->k == TK::Bool); } // LT8B: a list member of a union is a shared cell (ys::Cp) in the variant
+bool flatListT(TypeP a) { // (8M: also a dict[str, scalar] member)
+	if (a && a->k == TK::Dict && a->args.size() == 2 && a->args[0]->k == TK::Str) return a->args[1]->k == TK::Int || a->args[1]->k == TK::Float || a->args[1]->k == TK::Bool || a->args[1]->k == TK::Str;
+	return a && a->k == TK::List && a->args.size() == 1 && (a->args[0]->k == TK::Int || a->args[0]->k == TK::Float || a->args[0]->k == TK::Bool);
+} // LT8B: a list member of a union is a shared cell (ys::Cp) in the variant
 bool tupleAlt(TypeP a) { return a && a->k == TK::Tuple && !a->flex && !a->args.empty() && kindOf(a) == K::T; } // LT8E: a tuple member of a union is the std::tuple itself (a tuple is immutable: no cell)
 bool isScalarUnion(TypeP t) { // int, float, bool, str, flat lists, tuples and None only, two or more of them (a std::variant, S17)
 	if (!t || t->k != TK::Union || t->args.size() < 2) return false;
@@ -1563,11 +1566,11 @@ public:
 		if (method) unsup("cached method", line, col);
 		for (auto &p : ps) {
 			K k = kindOf(p.sty);
-			bool uk = k == K::U && isScalarUnion(p.sty) && !hasMember(p.sty, TK::List); // LT8B: a union of scalars is the key as it is (the alternative and the value); a flat list is copied into the key
+			bool uk = k == K::U && isScalarUnion(p.sty) && !hasMember(p.sty, TK::List) && !hasMember(p.sty, TK::Dict); // LT8B: a union of scalars is the key as it is (the alternative and the value); a flat list is copied into the key
 			if (p.mode == CopyMode::REF || p.isVariadic || p.isKwargs || bigT(p.sty) || !(k == K::I || k == K::F || k == K::B || k == K::S || isList(k) || uk)) unsup("cached function with a parameter of type " + (p.sty ? p.sty->str() : std::string("?")), line, col);
 		}
 		K r = kindOf(ret);
-		if (!(r == K::I || r == K::F || r == K::B || r == K::S || r == K::N || (r == K::U && isScalarUnion(ret) && !hasMember(ret, TK::List)))) unsup("cached function returning " + (ret ? ret->str() : std::string("?")), line, col);
+		if (!(r == K::I || r == K::F || r == K::B || r == K::S || r == K::N || (r == K::U && isScalarUnion(ret) && !hasMember(ret, TK::List) && !hasMember(ret, TK::Dict)))) unsup("cached function returning " + (ret ? ret->str() : std::string("?")), line, col);
 	}
 	// the memo table type for these parameters and result, and the code that wraps an already emitted body `inner` (the text of a function that returns R)
 	std::string memoWrap(const std::vector<ParamSpec> &ps, K ret, TypeP retTy, const std::string &inner, const std::string &I, bool lam) {
@@ -4272,7 +4275,7 @@ public:
 				return T + "(std::in_place_type<" + P + ">, " + e.c + ")";
 			}
 			if (e.k == K::T && e.ty) { for (auto *m : wty->args) if (tupleAlt(m) && cppT(m) == cppT(e.ty)) return T + "(std::in_place_type<" + altCpp(m) + ">, " + e.c + ")"; }
-			if (isList(e.k)) { for (auto *m : wty->args) if (flatListT(m) && kindOf(m) == e.k) return T + "(std::in_place_type<" + altCpp(m) + ">, ys::mkc<" + cppT(m) + ">(" + e.c + "))"; } // LT8B: a list into a union with a list member: a new cell with a copy (the VM copies on let, parameter, result)
+			if (isList(e.k) || e.k == K::D) { for (auto *m : wty->args) if (flatListT(m) && kindOf(m) == e.k && cppT(m) == cppT(e.ty)) return T + "(std::in_place_type<" + altCpp(m) + ">, ys::mkc<" + cppT(m) + ">(" + e.c + "))"; } // LT8B: a list into a union with a list member: a new cell with a copy (the VM copies on let, parameter, result)
 			if (e.big && e.k == K::I && hasMember(wty, TK::Float)) return "ys::to_un_num<" + T + ">(ys::num_store(" + e.c + "))"; // a BigInt stored into a union with a float member becomes that float (probed)
 			if (e.k == K::I && hasMember(wty, TK::BigInt) && !hasMember(wty, TK::Float)) return "ys::to_un_int<" + T + ">(" + (e.big ? e.c : "ys::mk(" + e.c + ")") + ")"; // 8L
 			if (e.big) unsup("bigint into a union of scalars", line, col);
@@ -5625,6 +5628,7 @@ public:
 		case StmtType::MULTI_ASSIGN: multiAssign(static_cast<MultiAssignStmt *>(s), out, d); return;
 		case StmtType::RETURN: {
 			auto *r = static_cast<ReturnStmt *>(s);
+			retLit = r->value && r->value->type == ExprType::LIST ? r->value : nullptr;
 			if (!r->value) { emitJump('r', I, out, "", s->line, s->col); return; }
 			if (!fins.empty() && !(cur->ret == K::I || cur->ret == K::F || cur->ret == K::B || cur->ret == K::N || cur->ret == K::O || cur->ret == K::NM) && ((r->value->type == ExprType::VAR && static_cast<VarExpr *>(r->value)->name != "None") || r->value->type == ExprType::INDEX || r->value->type == ExprType::GET))
 				unsup("return of a variable or element that is not a number, bool or object inside try with finally (the VM returns the very object: the finally block's change shows in the result)", s->line, s->col);
@@ -6683,7 +6687,10 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 	std::string callUser(CallExpr *c, int line, int col);
 
 	// ---------------------------------------------------------------------------------------------- expressions
+	Expr *retLit = nullptr; // the list literal of the `return` being emitted (8M: a local dict in it dies with the call, so the list may own it)
+	std::map<Expr *, Em> rawEm; // synthetic argument expressions of a run-time `**dict` binding (bindCall): their C++ text is known already
 	Em ex(Expr *e, bool discard = false) {
+		if (!rawEm.empty()) if (auto rw = rawEm.find(e); rw != rawEm.end()) return rw->second;
 		if (e->sty && objKeyed(e->sty) && !soOk.count(e)) unsup("a set of objects or a dict keyed by objects used other than through a `let` literal, length, `is in`, a loop, an index or a print", e->line, e->col);
 		Em r = ex0(e, discard);
 		if (!r.ty) r.ty = e->sty;
@@ -7091,7 +7098,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			if (want == K::N || want == K::NL) return Em{"nullptr", K::NL};
 			if (want != K::P) return Em{"ys::unopt(" + vi->cpp + ")", want, false, e->sty};
 		}
-		if (vi->k == K::U && vi->ty && e->sty && flatListT(e->sty) && hasMember(vi->ty, TK::List)) return Em{"(*std::get<" + altCpp(e->sty) + ">(" + vi->cpp + "))", kindOf(e->sty), false, e->sty}; // LT8B: narrowed to the list member
+		if (vi->k == K::U && vi->ty && e->sty && flatListT(e->sty) && (hasMember(vi->ty, TK::List) || hasMember(vi->ty, TK::Dict))) return Em{"(*std::get<" + altCpp(e->sty) + ">(" + vi->cpp + "))", kindOf(e->sty), false, e->sty}; // LT8B: narrowed to the list member
 		if (vi->k == K::U && vi->ty && e->sty && (kindOf(e->sty) == K::I || kindOf(e->sty) == K::F || kindOf(e->sty) == K::B || kindOf(e->sty) == K::S || (kindOf(e->sty) == K::O && e->sty->k == TK::Class)) && !bigT(e->sty)) return Em{"std::get<" + altCpp(e->sty) + ">(" + vi->cpp + ")", kindOf(e->sty), false, kindOf(e->sty) == K::O ? e->sty : nullptr}; // the checker narrowed the name to one member (S18)
 		if (vi->k == K::U && vi->ty && e->sty && e->sty->k == TK::Union && kindOf(e->sty) == K::O && isClassUnion(vi->ty)) return Em{"ys::un_opt_obj<" + cppT(classOfType(e->sty)) + ">(" + vi->cpp + ")", K::O, false, e->sty}; // the union of objects narrowed to one class and None
 		if (vi->k == K::U && vi->ty && e->sty && kindOf(e->sty) == K::U && cppT(e->sty) != cppT(vi->ty)) return Em{"ys::un_narrow<" + cppT(e->sty) + ">(" + vi->cpp + ")", K::U, false, e->sty}; // the checker narrowed the name (None removed)
@@ -7678,6 +7685,9 @@ std::string Emitter::handle(Expr *x, TypeP et) {
 		VarInfo *vi = find(static_cast<VarExpr *>(x)->name);
 		if (kindOf(et) == K::FN && (!vi || !vi->boxed)) break; // a function value is a shared std::function (its captures are shared boxes): the list takes a copy in a cell of its own
 		if (!vi) unsup("name in a list", x->line, x->col);
+		if (!vi->boxed && kindOf(et) == K::D && retLit && fins.empty() && !vi->global && !vi->viaRef && !vi->capBoxed && !vi->eref && !vi->isAlias && !vi->dyn && !vi->borrowed) { // 8M: shortcut: only `return [.., d]` of a local or by-value dict: nothing can reach d after the return
+			for (Expr *el : static_cast<ListExpr *>(retLit)->elements) if (el == x) return "ys::mkc<" + cppT(et) + ">(" + vi->cpp + ")";
+		}
 		if (!vi->boxed) unsup("sharing a variable that is not held in a cell", x->line, x->col);
 		return vi->cpp;
 	}
@@ -9915,18 +9925,28 @@ Em Emitter::bindCall(FnInfo &fi, const std::vector<Expr *> &cargs, int line, int
 		struct Kw { std::string name; Expr *e; bool spread; };
 		std::vector<Kw> kwNamed; // the keywords of the call in the order written; a `**{literal}` stands for its entries
 		std::set<std::string> kwSeen;
-		std::set<std::string> fixedNames;
+		std::set<std::string> fixedNames, namedFixed;
+		Expr *rtSpread = nullptr; // a `**dict` bound at run time
 		for (size_t k = 0; k < np; k++) if (!fd->params[k].isKwargs && !fd->params[k].isVariadic) fixedNames.insert(fd->params[k].name);
 		for (Expr *a : cargs) {
 			if (a->type == ExprType::SPREAD && static_cast<SpreadExpr *>(a)->isDict) {
-				// only a dict literal with string-literal keys: the keys must be known to see that none names a parameter or repeats
+				// a dict literal with string-literal keys that name no parameter and do not repeat is bound now; any other `**dict` is bound at run time (8M)
 				Expr *de = static_cast<SpreadExpr *>(a)->expr;
-				if (kIdx == np || de->type != ExprType::DICT) unsup("spread argument", line, col);
-				for (auto &it : static_cast<DictExpr *>(de)->items) {
-					if (it.first->type != ExprType::STRING) unsup("spread dict with a key that is not a string literal", line, col);
-					const std::string &kn = static_cast<StringExpr *>(it.first)->val;
-					if (fixedNames.count(kn) || !kwSeen.insert(kn).second) unsup("spread dict key that names a parameter or repeats", line, col);
+				bool known = kIdx < np && de->type == ExprType::DICT;
+				if (known) {
+					std::set<std::string> tmpSeen = kwSeen;
+					for (auto &it : static_cast<DictExpr *>(de)->items) {
+						if (it.first->type != ExprType::STRING) { known = false; break; }
+						const std::string &kn = static_cast<StringExpr *>(it.first)->val;
+						if (fixedNames.count(kn) || !tmpSeen.insert(kn).second) { known = false; break; }
+					}
 				}
+				if (!known) {
+					if (rtSpread || vIdx < np || fi.cls) unsup("spread argument", line, col);
+					rtSpread = de;
+					continue;
+				}
+				for (auto &it : static_cast<DictExpr *>(de)->items) kwSeen.insert(static_cast<StringExpr *>(it.first)->val);
 				if (kwNamed.empty()) evalOrder.push_back(kIdx);
 				kwNamed.push_back({"", de, true});
 				continue;
@@ -9942,11 +9962,14 @@ Em Emitter::bindCall(FnInfo &fi, const std::vector<Expr *> &cargs, int line, int
 				if (k == np || k == vIdx || k == kIdx) {
 					if (kIdx == np || (k < np && (k == vIdx || k == kIdx))) unsup("unknown parameter name", line, col);
 					if (!kwSeen.insert(pn).second) unsup("argument given twice", line, col);
+					if (rtSpread) unsup("a named argument after a spread dict", line, col);
 					if (kwNamed.empty()) evalOrder.push_back(kIdx);
 					kwNamed.push_back({pn, bn->right, false});
 					continue;
 				}
 				if (bound[k]) unsup("argument given twice", line, col);
+				if (rtSpread) unsup("a named argument after a spread dict", line, col);
+				namedFixed.insert(pn);
 				bound[k] = bn->right;
 				evalOrder.push_back(k);
 			} else {
@@ -9960,6 +9983,51 @@ Em Emitter::bindCall(FnInfo &fi, const std::vector<Expr *> &cargs, int line, int
 				if (a->type == ExprType::OMIT_MARKER_EXPR) { pos++; continue; } // `omit`: the parameter takes its default
 				evalOrder.push_back(pos);
 				bound[pos++] = a;
+			}
+		}
+		std::string kwPre, kwD, kwFixed; // 8M: the run-time binding of a `**dict` (VM order: repeated / unknown keys, then each parameter in turn)
+		if (rtSpread) {
+			for (Expr *a : cargs) if (a->type == ExprType::OMIT_MARKER_EXPR) unsup("omit next to a spread dict", line, col);
+			Em de = ex(rtSpread);
+			if (de.k != K::D || !de.ty || de.ty->k != TK::Dict || de.ty->args.size() != 2 || de.ty->args[0]->k != TK::Str) unsup("spread dict of another type", line, col);
+			K vk = kindOf(de.ty->args[1]);
+			std::string vt = cppT(de.ty->args[1]), dt = cppT(de.ty);
+			if (!(vk == K::I || vk == K::F || vk == K::B || vk == K::S) || bigT(de.ty->args[1])) unsup("spread dict of another type", line, col);
+			for (size_t q = 0; q < np; q++) {
+				const ParamSpec &pq = fd->params[q];
+				if (bound[q] && effectful(bound[q])) unsup("a spread dict next to an argument with effects", line, col);
+				if (q == kIdx) { TypeP kd = kwargsDict(pq); if (!kd || cppT(kd) != dt) unsup("spread dict of another type", line, col); continue; }
+				if (!pq.sty || pq.mode != CopyMode::SHALLOW || cppT(pq.sty) != vt || bigT(pq.sty)) unsup("spread dict of another type", line, col);
+				kwFixed += (kwFixed.empty() ? "" : ", ") + quote(pq.name);
+			}
+			if (effectful(rtSpread)) unsup("a spread dict with effects", line, col);
+			std::string loc = std::to_string(line) + ", " + std::to_string(col);
+			kwD = tmp();
+			kwPre = "auto " + kwD + " = " + de.c + "; ";
+			std::string named;
+			for (auto &pn : namedFixed) named += (named.empty() ? "" : ", ") + quote(pn);
+			for (auto &kn : kwNamed) named += (named.empty() ? "" : ", ") + quote(kn.name);
+			kwPre += "ys::kw_check(" + kwD + ", " + quote(fd->name) + ", {" + kwFixed + "}, {" + named + "}, " + (kIdx < np ? "true" : "false") + ", " + loc + "); ";
+			for (size_t q = 0; q < np; q++) {
+				const ParamSpec &pq = fd->params[q];
+				if (q == kIdx) continue;
+				if (bound[q]) { if (!namedFixed.count(pq.name)) kwPre += "ys::kw_nodup(" + kwD + ", " + quote(pq.name) + ", " + loc + "); "; continue; }
+				std::string pv = tmp();
+				kwPre += "const " + vt + " *" + pv + " = ys::kw_find(" + kwD + ", " + quote(pq.name) + "); ";
+				std::string dflt;
+				if (pq.defaultValue) {
+					Expr *dv = pq.defaultValue;
+					if (dv->type != ExprType::NUMBER && dv->type != ExprType::STRING && dv->type != ExprType::BOOL) unsup("a spread dict next to a default that is not a literal", line, col);
+					Em dm = ex(dv);
+					if (dm.k != vk || dm.big) unsup("a spread dict next to a default of another kind", line, col);
+					dflt = conv(dm, vk, Sink{"ys::S_PARAM", pq.name, line, col}, line, col, pq.sty);
+				} else
+					kwPre += "if (!" + pv + ") ys::raise(\"MissingArgumentError\", " + quote("Missing required argument '" + pq.name + "'") + ", " + loc + "); ";
+				auto *sv = new VarExpr("_kv" + pv);
+				sv->sty = pq.sty; sv->line = line; sv->col = col;
+				rawEm[sv] = Em{pq.defaultValue ? "(" + pv + " ? *" + pv + " : (" + vt + ")(" + dflt + "))" : "(*" + pv + ")", vk, false, pq.sty};
+				bound[q] = sv;
+				evalOrder.push_back(q);
 			}
 		}
 		if (kIdx < np) {
@@ -10197,6 +10265,7 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 					} else
 						items += "ys::kw_add(_kw, " + quote(kn.name) + ", " + conv(ex(kn.e), ek, Sink{"ys::S_PARAM", p.name, line, col}, line, col, p.sty) + "); ";
 				}
+				if (!kwD.empty()) items += "ys::kw_rest(_kw, " + kwD + ", {" + kwFixed + "}); ";
 				ar.e = Em{"\001 " + dt + " _kw; " + items + "std::move(_kw); })", K::D, false, ar.wantTy};
 				continue;
 			}
@@ -10284,7 +10353,7 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 		r.k = retK;
 		if (bigT(fi.retTy)) { r.big = true; r.ty = fi.retTy; }
 		if (!temps && !recv.empty() && recv != "this") call = recv + call.substr(recvT.size());
-		r.c = temps ? "\001 " + pre + call + "; })" : call;
+		r.c = temps ? "\001 " + kwPre + pre + call + "; })" : kwPre.empty() ? call : "\001 " + kwPre + call + "; })";
 		if (fi.wide && fi.ret != K::NM) { // the method returns ys::Num; the declared result is narrower
 			if (fi.ret == K::F) r.c = "ys::num_f(" + r.c + ")";
 			else if (fi.ret == K::I) { r.c = "ys::num_I(" + r.c + ")"; r.big = true; }

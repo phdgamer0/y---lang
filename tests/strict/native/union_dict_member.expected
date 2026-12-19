@@ -1,0 +1,36 @@
+warning[W0044 never-changed]: 'l' is never changed
+ --> union_dict_member.Y:8:8
+  |
+8 |    let l: list[int | dict[str, int]] = mk(1, x=2, y=3)
+  |        ^ only read
+  = help: a variable that is only read can be `let const l = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const l`
+8 ~    let const l: list[int | dict[str, int]] = mk(1, x=2, y=3)
+
+warning[W0044 never-changed]: 'u' is never changed
+  --> union_dict_member.Y:11:8
+   |
+11 |    let u: int | dict[str, int] = pick(0)
+   |        ^ only read
+   = help: a variable that is only read can be `let const u = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const u`
+11 ~    let const u: int | dict[str, int] = pick(0)
+
+warning[W0044 never-changed]: 'v' is never changed
+  --> union_dict_member.Y:15:8
+   |
+15 |    let v: int | dict[str, int] = e
+   |        ^ only read
+   = help: a variable that is only read can be `let const v = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const v`
+15 ~    let const v: int | dict[str, int] = e
+
+warning: union_dict_member.Y (3 warnings)
+[1, {"x" : 2, "y" : 3}]
+2
+{"zero" : 0}
+5
+{:}
+empty
+Program finished successfully in X seconds with code 0
+rc=0

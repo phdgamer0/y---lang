@@ -1,0 +1,18 @@
+#mode=strict
+define function mk(a: int, **rest: int) -> list[int | dict[str, int]]: { return [a, rest] }
+define function pick(n: int) -> int | dict[str, int]: {
+   if n > 0: { return n }
+   return {"zero": 0}
+}
+define function main() -> None: {
+   let l: list[int | dict[str, int]] = mk(1, x=2, y=3)
+   println(l)
+   println(length(l))
+   let u: int | dict[str, int] = pick(0)
+   println(u)
+   println(pick(5))
+   let e: dict[str, int] = {}
+   let v: int | dict[str, int] = e
+   println(v)
+   if v: { println("truthy") } else: { println("empty") }
+}

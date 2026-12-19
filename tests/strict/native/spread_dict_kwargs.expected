@@ -1,0 +1,34 @@
+warning[W0044 never-changed]: 'width' is never changed
+ --> spread_dict_kwargs.Y:2:21
+  |
+2 | define function box(width: int, height: int, depth: int = 1) -> int: { return width * height * depth }
+  |                     ^^^^^ only read
+  = help: write `const width` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const width`
+2 ~ define function box(const width: int, height: int, depth: int = 1) -> int: { return width * height * depth }
+
+warning[W0044 never-changed]: 'height' is never changed
+ --> spread_dict_kwargs.Y:2:33
+  |
+2 | define function box(width: int, height: int, depth: int = 1) -> int: { return width * height * depth }
+  |                                 ^^^^^^ only read
+  = help: write `const height` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const height`
+2 ~ define function box(width: int, const height: int, depth: int = 1) -> int: { return width * height * depth }
+
+warning[W0044 never-changed]: 'depth' is never changed
+ --> spread_dict_kwargs.Y:2:46
+  |
+2 | define function box(width: int, height: int, depth: int = 1) -> int: { return width * height * depth }
+  |                                              ^^^^^ only read
+  = help: write `const depth` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const depth`
+2 ~ define function box(width: int, height: int, const depth: int = 1) -> int: { return width * height * depth }
+
+warning: spread_dict_kwargs.Y (3 warnings)
+6
+10
+[1, 0, {"z" : 26}]
+Unknown keyword argument 'colour' for 'box'
+Program finished successfully in X seconds with code 0
+rc=0
