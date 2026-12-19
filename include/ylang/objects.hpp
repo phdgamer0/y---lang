@@ -450,6 +450,16 @@ struct BigIntObject : HeapObject {
 	bool operator==(const BigIntObject &other) const {
 		return isNegative == other.isNegative && chunks == other.chunks;
 	}
+	// the value as a 64-bit int when it fits (a BigInt that holds a small value is `===` and hashes like that int)
+	bool fitsInt64(long long &out) const {
+		if (chunks.size() > 2)
+			return false;
+		unsigned long long mag = chunks[0] | (chunks.size() > 1 ? (unsigned long long)chunks[1] << 32 : 0ULL);
+		if (isNegative ? mag > 0x8000000000000000ULL : mag > 0x7FFFFFFFFFFFFFFFULL)
+			return false;
+		out = isNegative ? (long long)(0ULL - mag) : (long long)mag;
+		return true;
+	}
 	bool operator<(const BigIntObject &other) const;
 	bool operator>(const BigIntObject &other) const { return other < *this; }
 	bool absLess(const BigIntObject &other) const {
