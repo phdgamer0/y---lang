@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-36efa68e.js";
+            window.path_to_searchindex_js = "searchindex-6a515a6e.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-a46c433f.js"></script>
@@ -236,8 +236,9 @@ import       = "import" NAME
              | "import" STRING ;
 </code></pre>
 <h3 id="e3-definitions"><a class="header" href="#e3-definitions">E.3 Definitions</a></h3>
-<pre><code class="language-text">function_def = "define" [ "cached" ] "function" NAME "(" [ params ] ")"
+<pre><code class="language-text">function_def = "define" [ "cached" ] "function" NAME [ type_params ] "(" [ params ] ")"
                [ "-&gt;" ret_type ] ":" block ;
+type_params  = "[" NAME { "," NAME } "]" ;          (* generic function or class, Chapter 4, 4.5.18 *)
 lambda       = "define" [ "cached" ] "lambda" "function" "(" [ params ] ")" [ "-&gt;" ret_type ] ":" block ;
 params       = param { "," param } ;
 param        = { "@" | "$" | "const" } [ "*" | "**" ] NAME [ ":" type_spec ] [ "=" expr ] ;
@@ -245,10 +246,11 @@ param        = { "@" | "$" | "const" } [ "*" | "**" ] NAME [ ":" type_spec ] [ "
                  duplicate parameter names are a syntax error *)
 ret_type     = { "const" | "@" } type_spec ;
 
-class_def    = "define" "class" NAME ":" [ "inherits" NAME { "," NAME } ":" ] "{"
+class_def    = "define" "class" NAME [ type_params ] ":" [ "inherits" parent { "," parent } ":" ] "{"
                  { "#" ( "public" | "private" | "protected" ) ":" { class_member } }
                "}" ;
 class_member = let_stmt | function_def ;
+parent       = NAME [ "[" type_spec { "," type_spec } "]" ] ;      (* inherits Stack[int] *)
 </code></pre>
 <p>Every class body must contain the three <code>#public:</code>, <code>#private:</code> and <code>#protected:</code> tags, in any order, even if some are empty. A class member before the first tag is a syntax error.</p>
 <h3 id="e4-types"><a class="header" href="#e4-types">E.4 Types</a></h3>
@@ -256,9 +258,9 @@ class_member = let_stmt | function_def ;
 alternative  = { "@" | "const" } type_name [ "(" [ expr { "," expr } ] ")" ] [ "[" type_spec { "," type_spec } "]" ] ;
 type_name    = "int" | "bigint" | "float" | "bool" | "string" | "str" | "list" | "tuple" | "set"
              | "dict" | "dictionary" | "vector" | "range" | "bytes" | "function" | "lambda" | "object"
-             | "file" | "None" | "NoType" | CLASS_NAME ;
+             | "file" | "None" | "NoType" | "json" | "pair" | "slice" | CLASS_NAME ;
 </code></pre>
-<p>A class name is a type too: <code>let p: Point = Point()</code>, a parameter <code>p: Point</code>, a return type <code>-&gt; Point</code>, a field. An instance of a subclass fits; any other value is a <code>TypeError</code>. The parentheses after a type name are optional: <code>int</code> and <code>int()</code> are the same spec, and <code>list[int]</code> and <code>list()[int()]</code> are the same. Arguments in the parentheses are default values (<code>int(5)</code>, <code>dict("k": 1)</code>). The <code>[ ... ]</code> part, the element types, is allowed only after <code>list</code>, <code>set</code>, <code>vector</code>, <code>tuple</code> and <code>dict</code>; <code>dict[K, V]</code> takes exactly two. <code>const</code> is accepted only on the whole spec, not on an element type.</p>
+<p>A class name is a type too: <code>let p: Point = Point()</code>, a parameter <code>p: Point</code>, a return type <code>-&gt; Point</code>, a field. An instance of a subclass fits; any other value is a <code>TypeError</code>. The parentheses after a type name are optional: <code>int</code> and <code>int()</code> are the same spec, and <code>list[int]</code> and <code>list()[int()]</code> are the same. Arguments in the parentheses are default values (<code>int(5)</code>, <code>dict("k": 1)</code>). The <code>[ ... ]</code> part, the element types, is allowed after <code>list</code>, <code>set</code>, <code>vector</code>, <code>tuple</code>, <code>dict</code>, <code>pair</code> and the name of a generic class; <code>dict[K, V]</code> and <code>pair[K, V]</code> take exactly two, and after a generic class name the brackets are its type arguments (<code>Stack[int]</code>, <code>Pair[str, Stack[int]]</code>). A file without <code>#mode=strict</code> parses the type parameters and arguments and ignores them. <code>const</code> is accepted only on the whole spec, not on an element type.</p>
 <h3 id="e5-expressions"><a class="header" href="#e5-expressions">E.5 Expressions</a></h3>
 <p>Each rule is one precedence level of Appendix B, loosest first.</p>
 <pre><code class="language-text">expr         = ternary ;
@@ -279,7 +281,8 @@ mul          = power { ( "*" | "/" | "//" | "%" ) power } ;
 power        = unary [ "**" power ] ;
 unary        = "-" power | ( "not" | "!" ) unary | "!!" unary | "$" unary | "@" primary
              | ( "++" | "--" ) unary | primary ;
-primary      = atom { "(" [ args ] ")" | "[" index "]" | "." NAME [ "(" [ args ] ")" ] | "++" | "--" } ;
+primary      = atom { "[" type_spec { "," type_spec } "]" "(" [ args ] ")"     (* only after the name of a generic: first[int](xs), Stack[int]() *)
+                    | "(" [ args ] ")" | "[" index "]" | "." NAME [ "(" [ args ] ")" ] | "++" | "--" } ;
 index        = expr | [ expr ] ":" [ expr ] [ ":" [ expr ] ] ;
 args         = arg { "," arg } ;
 arg          = [ "@" | "$" ] expr | NAME ( "=" | ":" ) expr | "*" expr | "**" expr | "omit" ;

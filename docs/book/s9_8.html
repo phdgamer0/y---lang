@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-36efa68e.js";
+            window.path_to_searchindex_js = "searchindex-6a515a6e.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-a46c433f.js"></script>
@@ -215,6 +215,7 @@ Generic makes a sound
 <p>Look at what each call used. <code>d.speak()</code> found <code>Dog.speak</code>. <code>d.describe()</code> is not in <code>Dog</code>, so the interpreter looked in <code>Animal</code> and used that one. <code>d.fetch()</code> exists only in <code>Dog</code>. <code>Dog("Rex")</code> ran <code>Animal</code>’s constructor, because <code>Dog</code> defines none (section 9.8.3). And the plain <code>Animal</code> object has no <code>fetch</code>: the relation goes one way. A dog is an animal; an animal is not necessarily a dog.</p>
 <p>The last two lines use two reflection properties. <code>Dog.__mro__</code> is the list of classes the interpreter searches for a method, in order: <code>Dog</code>, then <code>Animal</code>. <code>Dog.__parents__</code> is a tuple of the direct parents’ names. Chapter 10 describes them (and the other reflection properties) in detail. Section 9.9 explains why the search order has a name.</p>
 <p>The rule for finding a method is simple: start at the object’s own class, then go through the parents in the order of the MRO, and use the first class that has a method of that name. This is called <strong>method resolution</strong>, and it uses the class of the <em>object</em>, not the class of the code that makes the call. That is what makes overriding useful, as the next section shows.</p>
+<p>A parent can also be an instance of a generic class: <code>define class IntStack: inherits Stack[int]: {...}</code> (section 4.5.18). A strict file checks that the child is used where a <code>Stack[int]</code> is wanted; a plain file ignores the brackets.</p>
 <h3 id="982-overriding-polymorphism-and-super"><a class="header" href="#982-overriding-polymorphism-and-super">9.8.2 Overriding, polymorphism and <code>super()</code></a></h3>
 <p>When a method of the parent calls another method through <code>self</code>, the call goes to the subclass’s version if there is one. This lets code written once work with every subclass:</p>
 <pre><code class="language-ymm">define class Shape: {

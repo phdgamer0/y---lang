@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-36efa68e.js";
+            window.path_to_searchindex_js = "searchindex-6a515a6e.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-a46c433f.js"></script>
@@ -498,6 +498,7 @@ bound method function
 &lt;function get&gt;
 </code></pre>
 <p><code>typeof</code> tells the two apart: a method read off an object is a <code>"bound method"</code>, one read off the class is a <code>"function"</code>. Printing a bound method shows the class and the method name (<code>&lt;bound method T.get&gt;</code>); printing the class’s function shows <code>&lt;function get&gt;</code>. <code>g(3)</code> runs <code>twice</code> on <code>t</code> with 3, and <code>h(t)</code> supplies the object by hand.</p>
+<p>In a strict file a bound method has a type, and <code>Counter.add</code> (the method read from the class) is a function that takes the instance first; section 4.5.19 shows both, with the limits for overloaded methods.</p>
 <h3 id="957-overloading-methods-by-type"><a class="header" href="#957-overloading-methods-by-type">9.5.7 Overloading methods by type</a></h3>
 <p>Chapter 8 showed that several functions may share a name when their parameter types differ. Methods can be overloaded the same way, with as many versions as you need, and the call picks the version whose parameters match the arguments (by type and by count):</p>
 <pre><code class="language-ymm">define class Fmt: {

@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-36efa68e.js";
+            window.path_to_searchindex_js = "searchindex-6a515a6e.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-a46c433f.js"></script>
@@ -291,7 +291,7 @@ integer
 1267650600228229401496703205376
 </code></pre>
 <p>Line two shows the exact boundary: the largest 64-bit signed integer is <code>9223372036854775807</code>, and adding 1 to it gives <code>9223372036854775808</code> instead of wrapping to a negative number. Line three is a product that overflows 64 bits. The loop doubles a number 70 times and gets exactly <code>2 ** 70</code>. The factorial of 25 is far beyond 64 bits and is exact.</p>
-<p>When a BigInt result shrinks back into the 64-bit range, it becomes an ordinary integer again, so there is never a “small BigInt” to confuse you. Comparisons and arithmetic between the two forms work the same way, and <code>//</code> and <code>%</code> floor for BigInts as they do for small integers:</p>
+<p>When a BigInt result shrinks back into the 64-bit range, it becomes an ordinary integer again. (A variable declared <code>bigint</code> is the exception: <code>let r: bigint = 0</code> keeps a BigInt that holds 0, but it still compares and prints like the small integer, as the next examples show.) Comparisons and arithmetic between the two forms work the same way, and <code>//</code> and <code>%</code> floor for BigInts as they do for small integers:</p>
 <pre><code class="language-ymm">define function main(): {
    let const n = 2 ** 70
    println(n)
@@ -329,6 +329,25 @@ true true true
 1461501637330902918203684832716283019655932542976
 </code></pre>
 <p>Everything that fits in 64 bits is an ordinary integer: <code>big // big</code> is <code>1</code>, an integer, and <code>big / big</code> is <code>1.0</code>, a float.</p>
+<p><code>===</code> and <code>!==</code> between a BigInt and an <code>int</code> compare the values, so <code>let r: bigint = 0</code> gives <code>r === 0</code> is <code>true</code>. The same holds wherever equality is used: <code>is in</code>, <code>list.index</code> and <code>list.count</code>, and as dict and set keys, where a BigInt 5 and the integer 5 are the same key (a set holds one 5). A float is a different type, so a BigInt is never <code>===</code> to a float, as <code>1 === 1.0</code> is false.</p>
+<pre><code class="language-ymm">define function main(): {
+   let const r: bigint = 0
+   println(r === 0, r !== 0, r === 0.0)
+   let const big: bigint = bigint(5)
+   let d = {5: "five"}
+   d[big] = "BIG"
+   println(d, length(d))
+   let s = {5}
+   s.add(big)
+   println(length(s), 5 is in [big])
+   println(2 ** 70 === 2 ** 70, 2 ** 70 === 2 ** 69)
+}
+</code></pre>
+<pre><code class="language-text">true false false
+{5 : "BIG"} 1
+1 true
+true false
+</code></pre>
 <p>When you want to say that a variable may hold a BigInt, there is a type spec for it, written <code>bigint()</code> (or just <code>bigint</code>). Section 4.5.2 shows it. A number becomes a BigInt by being too large, and <code>int("123456789012345678901234567890")</code> or <code>int(1e20)</code> give one too. The function <code>bigint(x)</code> converts explicitly; section 4.3.1 shows it.</p>
 <p>The price of BigInt is speed. Ordinary 64-bit integer arithmetic is the fast path in the virtual machine, and BigInt arithmetic is much slower. A program that stays within 64 bits never pays for the feature. Chapter 15, Tools, Internals and a Final Project, discusses performance.</p>
 <h3 id="422-floats"><a class="header" href="#422-floats">4.2.2 Floats</a></h3>

@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-36efa68e.js";
+            window.path_to_searchindex_js = "searchindex-6a515a6e.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-a46c433f.js"></script>
@@ -330,6 +330,7 @@ strings
 No matching overload found with provided arguments
 </code></pre>
 <p>Every element is checked, so a list of floats fits neither version.</p>
+<p><strong>Overloads and generics.</strong> Overloads pick a body by the types of the arguments. A generic function (section 4.5.18) has one body for every type, and cannot share its name with another function. Choose overloads when each type needs different code and a generic when the code is the same.</p>
 <h3 id="885-pitfalls"><a class="header" href="#885-pitfalls">8.8.5 Pitfalls</a></h3>
 <p>Three things about overloading are easy to miss.</p>
 <p>First, an overloaded name is still a single value. You can store <code>describe</code> in a variable and call it; the choice among overloads is made at each call, from the arguments of that call.</p>

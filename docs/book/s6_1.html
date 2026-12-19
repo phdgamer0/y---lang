@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-36efa68e.js";
+            window.path_to_searchindex_js = "searchindex-6a515a6e.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-a46c433f.js"></script>
@@ -284,7 +284,7 @@ list tuple set dictionary
 [1, 2, 3]
 </code></pre>
 <p>So <code>list(a)</code> is a quick way to copy the outer list of <code>a</code>, and <code>list("abc")</code> is the list of characters of the string (the string method <code>chars()</code>, section 6.8, gives the same result). The copy is shallow: inner lists are shared. A constant list copies the same way: <code>list(c)</code> of a <code>let const c = [1, 2]</code> is an independent, changeable list. For an independent copy use <code>$</code> (Chapter 5). Slicing with <code>l[:]</code> also copies. With two or more arguments, <code>list</code> collects the arguments themselves, so <code>list([1], [2])</code> is <code>[[1], [2]]</code>.</p>
-<p>Dictionaries are built with <code>dict(pair(keys, values))</code>. <code>pair</code> takes two containers and zips them: the first is the keys, the second the values. Duplicate keys are dropped (the first occurrence wins), and the result is as long as the shorter of the two.</p>
+<p>Dictionaries are built with <code>dict(pair(keys, values))</code>. <code>pair</code> takes two containers and zips them: the first is the keys, the second the values. Duplicate keys are dropped (the first occurrence wins), and the result is as long as the shorter of the two. In a strict file the result has the type <code>pair[K, V]</code>, which is only meant to be passed to <code>dict(...)</code> (section 4.5.19).</p>
 <pre><code class="language-ymm">define function main(): {
    let const d = dict(pair(["x", "y"], [1, 2]))
    println(d)
@@ -301,7 +301,7 @@ list tuple set dictionary
 <p><code>pair</code> produces an ordinary value of its own type: <code>typeof</code> reports <code>pair</code> and <code>length</code> counts the entries. Its printed form is <code>&lt;Paired Object at ...&gt;</code> followed by a memory address, so you rarely print it; only <code>dict</code> knows how to consume it. Most programs write a dictionary literal instead.</p>
 <h3 id="614-equality-and-membership"><a class="header" href="#614-equality-and-membership">6.1.4 Equality and membership</a></h3>
 <p>Chapter 3, Lexical Structure and Expressions, covers the operators in full. For collections three facts matter.</p>
-<p><code>===</code> compares type and contents, deeply. Two lists are strictly equal when they have the same elements in the same order. Two sets are strictly equal when they have the same members, regardless of order.</p>
+<p><code>===</code> compares type and contents, deeply. Two lists are strictly equal when they have the same elements in the same order. Two sets are strictly equal when they have the same members, regardless of order. The one place where two types count as equal is a BigInt and an <code>int</code> of the same value (<code>let r: bigint = 0</code> gives <code>r === 0</code>, and a dict or set holds one key for <code>5</code> and for a BigInt <code>5</code>; section 4.2.1).</p>
 <p><code>==</code> is <em>loose</em>: it asks whether both sides are equally truthy. For a number, “truthy” means non-zero. For a non-empty collection it means true. So <code>==</code> says <code>[1] == [2]</code> is true. The compiler knows this is rarely what you mean and warns whenever <code>==</code> or <code>!=</code> has a literal such as a number or a string on one side (the lint <code>truthiness-comparison</code>, code W0018). The program below deliberately uses <code>==</code> to show both the answers and the warnings.</p>
 <pre><code class="language-ymm">define function main(): {
    println([1, 2] === [1, 2], [1, 2] === [1, 2, 3], [1, 2] === [2, 1])

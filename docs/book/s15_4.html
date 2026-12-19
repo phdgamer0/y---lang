@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-36efa68e.js";
+            window.path_to_searchindex_js = "searchindex-6a515a6e.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-a46c433f.js"></script>
@@ -430,7 +430,7 @@ identical
 <p>Exercise 15-18. Open the generated <code>.cpp</code> of one of your programs. Find a variable that became a native <code>long long</code>, and one that stayed a <code>Value</code>. What did your source code do to cause each?</p>
 <p>Exercise 15-19. Take a program that uses a comprehension with two <code>for</code> clauses. Rewrite it with an inner loop and <code>append</code> so that <code>-t</code> accepts it, and compare the outputs.</p>
 <h3 id="1546-strict-files-and-the-typed-backend"><a class="header" href="#1546-strict-files-and-the-typed-backend">15.4.6 Strict files and the typed backend</a></h3>
-<p>A file that starts with <code>#mode=strict</code> (Chapter 4, section 4.5.13) has a type for every name, field and call, and <code>ymm -t</code> and <code>ymm --emit-cpp</code> use that to write different C++. The ordinary backend of the sections above builds on the VM’s own value type and keeps the locals that it cannot prove to be numbers in an environment object. The strict backend writes plain C++ types: an <code>int</code> is a <code>long long</code>, a <code>float</code> a <code>double</code>, a <code>str</code> a <code>std::string</code>, a <code>list[int]</code> a <code>std::vector&lt;long long&gt;</code>, and a class becomes a <code>struct</code>. The program keeps its meaning: it prints what the VM prints, with the same error messages, and the strict checks only reject programs.</p>
+<p>A file that starts with <code>#mode=strict</code> (Chapter 4, section 4.5.13) has a type for every name, field and call, and <code>ymm -t</code> and <code>ymm --emit-cpp</code> use that to write different C++. The ordinary backend of the sections above builds on the VM’s own value type and keeps the locals that it cannot prove to be numbers in an environment object. The strict backend writes plain C++ types: an <code>int</code> is a 64-bit integer (<code>ys::i64</code>), a <code>float</code> a <code>double</code>, a <code>str</code> a <code>std::string</code>, a <code>list[int]</code> a <code>std::vector&lt;long long&gt;</code>, and a class becomes a <code>struct</code>. The program keeps its meaning: it prints what the VM prints, with the same error messages, and the strict checks only reject programs.</p>
 <pre><code class="language-ymm">#mode=strict
 
 define function add(const a: int, const b: int) -&gt; int: {
@@ -443,24 +443,23 @@ define function main() -&gt; None: {
 </code></pre>
 <pre><code class="language-bash">ymm --emit-cpp strict_add.ymm -o strict_add.cpp
 </code></pre>
-<p>The function <code>add</code> becomes a C++ function on two <code>long long</code> values (the file is shown without its first lines, which include the runtime header):</p>
-<pre><code class="language-text">static __attribute__((hot)) long long f_add_0(long long v_a, long long v_b);
+<p>The function <code>add</code> becomes a C++ function on two <code>ys::i64</code> values (<code>ys::i64</code> is the runtime’s 64-bit integer type). The names are the ones in your program, with an underscore added when a name could clash with C++ (<code>a_</code>, <code>b_</code>), and the lines are indented by brace depth, so the file reads as C++. The file is shown without its first lines, which include the runtime header:</p>
+<pre><code class="language-text">static __attribute__((hot)) ys::i64 f_add_0(ys::i64 a_, ys::i64 b_);
 static __attribute__((hot)) void f_main_0();
 
-static __attribute__((hot)) long long f_add_0(long long v_a, long long v_b) {
+static __attribute__((hot)) ys::i64 f_add_0(ys::i64 a_, ys::i64 b_) {
     ys::leaf_check();
-    return ({ long long _t1 = v_a; long long _t2 = v_b; long long _t3 = _t1; long long _t4 = _t2; ({ long long _t5; if (__builtin_expect(__builtin_add_overflow(_t3, _t4, &amp;_t5), 0)) ys::ovf_bin2(ys::ADD, _t3, _t4, ({ static const ys::OvfSite _st{ys::S_RETURN, "add", 4, 4}; &amp;_st; })); _t5; }); });
+    return [&amp;]() __attribute__((always_inline)) { ys::i64 _t1 = a_; ys::i64 _t2 = b_; ys::i64 _t3 = _t1; ys::i64 _t4 = _t2; return [&amp;]() __attribute__((always_inline)) { ys::i64 _t5; if (__builtin_expect(__builtin_add_overflow(_t3, _t4, &amp;_t5), 0)) ys::ovf_bin2(ys::ADD, _t3, _t4, [&amp;]() __attribute__((always_inline)) { static const ys::OvfSite _st{ys::S_RETURN, "add", 4, 4}; return &amp;_st; }()); return _t5; }(); }();
     ys::raise("TypeError", "Return type mismatch in 'add': expected int(), got None()", 0, 0);
 }
 static __attribute__((hot)) void f_main_0() {
     ys::Frame _frame;
-    (void)(({ auto _t7 = f_add_0(2LL, 3LL); ys::LB _t6; _t6.i(_t7); _t6.nl(); }));
+    (void)([&amp;]() __attribute__((always_inline)) { auto _t7 = f_add_0(2LL, 3LL); ys::LB _t6; _t6.i(_t7); return _t6.nl(); }());
 }
-
 </code></pre>
 <p>The runtime header <code>ylang/strict_rt.hpp</code> provides the <code>ys::</code> helpers. The addition of two <code>int</code> values is the compiler’s own overflow-checking add (<code>__builtin_add_overflow</code>); only when the result does not fit in 64 bits does the code call a <code>ys::</code> helper, which raises the error or makes a bigint as the declared type allows. Every function carries <code>__attribute__((hot))</code>, which tells the C++ compiler to optimise it for speed. Native code for a strict program is made the same way as for any other, with <code>ymm -t</code>. The text shown here was written by <code>ymm --emit-cpp</code>; the build itself was not run for this book.</p>
 <p><strong>Exercise 15-20.</strong> Write a strict program with a class that has two typed fields and run <code>ymm --emit-cpp</code> on it. Find the <code>struct</code> and its fields in the output.</p>
-<p>The checker also refuses, before the program starts, what the VM would raise while it runs: an instance method called on a class, an override that changes the result type, a member of an unnarrowed <code>object()</code>, a class or function used before its definition, a class defined twice, a protected constructor called from outside, and a write into a copy of a const list. Chapter 4, section 4.5.16 shows each of them with its error code (<code>S0039</code>, <code>S0040</code>, <code>S0041</code>, <code>S0018</code>, <code>S0034</code>, <code>S0021</code>, <code>S0026</code>), section 4.5.17 describes the <code>json</code> type, and section 13.5.1 explains how a strict file uses a C++ library through its signature file and how <code>ymm -t</code> calls it.</p>
+<p>The checker also refuses, before the program starts, what the VM would raise while it runs: an instance method called on a class, an override that changes the result type, a member of an unnarrowed <code>object()</code>, a class or function used before its definition, a class defined twice, a protected constructor called from outside, and a write into a copy of a const list. Chapter 4, section 4.5.16 shows each of them with its error code (<code>S0039</code>, <code>S0040</code>, <code>S0041</code>, <code>S0018</code>, <code>S0034</code>, <code>S0021</code>, <code>S0026</code>), section 4.5.17 describes the <code>json</code> type, section 4.5.18 the generics and their codes <code>S0042</code> to <code>S0046</code> (the native backend builds one class or function for each list of type arguments), section 4.5.19 functions, methods and pairs as values, and section 13.5.1 explains how a strict file uses a C++ library through its signature file and how <code>ymm -t</code> calls it.</p>
 <h3 id="1547-what-the-strict-backend-builds-and-the-options-of--t"><a class="header" href="#1547-what-the-strict-backend-builds-and-the-options-of--t">15.4.7 What the strict backend builds, and the options of <code>-t</code></a></h3>
 <p>The strict backend has grown past plain functions, lists and simple classes. These now build natively and behave as on the VM:</p>
 <ul>

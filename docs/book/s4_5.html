@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-36efa68e.js";
+            window.path_to_searchindex_js = "searchindex-6a515a6e.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-a46c433f.js"></script>
@@ -176,7 +176,7 @@
                         <h2 id="45-typed-declarations-and-type-specs"><a class="header" href="#45-typed-declarations-and-type-specs">4.5 Typed declarations and type specs</a></h2>
 <p>Type locking with <code>:=</code> picks the type for you, from the first value. A typed declaration states the type in the program text and checks the first value against it. This is the tool to use when the declaration should read like documentation, when the type of the first value is not the type you want, or when you need to restrict the elements of a collection.</p>
 <h3 id="451-the-form"><a class="header" href="#451-the-form">4.5.1 The form</a></h3>
-<p>Put a colon and a type after the variable name:</p>
+<p>Put a colon and a type after the variable name. (A type may also carry type arguments in square brackets, <code>Stack[int]</code>, when the class or function is generic; section 4.5.18. A file without <code>#mode=strict</code> accepts the brackets and ignores them.)</p>
 <pre><code class="language-ymm">define function main(): {
    let count: int = 4
    let const name: string = "Ada"
@@ -269,6 +269,9 @@ rejected
 <tr><td><code>None</code></td><td>only <code>None</code></td></tr>
 <tr><td><code>NoType()</code></td><td>any value</td></tr>
 <tr><td><code>file()</code></td><td>a file object (Chapter 14)</td></tr>
+<tr><td><code>json</code></td><td><code>None</code>, numbers, strings, and lists and string-keyed dicts of json (section 4.5.17)</td></tr>
+<tr><td><code>pair[K, V]</code></td><td>what <code>pair(keys, values)</code> returns (strict files, section 4.5.19)</td></tr>
+<tr><td><code>slice</code></td><td>the index of <code>g[a:b]</code> given to <code>__at__</code> (strict files, section 4.5.19)</td></tr>
 </tbody>
 </table>
 </div>
@@ -403,7 +406,7 @@ TypeError: Type mismatch for 'big': expected int(), got bigint()
 8264141345021879123968
 </code></pre>
 <p>So <code>let f: float = 1</code> gives <code>1.0</code> as a float (<code>typeof</code> says <code>float</code>), and a later <code>f = 3</code> stays a float. But the conversion goes only in that direction. An <code>int</code> does not accept a float (<code>2.5</code>), a <code>bool</code> does not accept an integer, and a float does not turn into an integer. This asymmetry is deliberate: an integer converts to a float without loss of meaning, but the other way you would lose the fraction.</p>
-<p><code>int</code> is the 64-bit integer. It also rejects a BigInt, which is why <code>let big: int = 2 ** 80</code> fails: the value is a <code>bigint()</code>. This matches the lock of <code>:=</code> (section 4.4.2): an <code>int</code> variable never grows into a BigInt. A variable that may hold a number of any size is declared <code>bigint</code>, which accepts every integer, small ones too (the value <code>5</code> stays an ordinary integer, as the <code>typeof</code> line shows). A variable that should hold either kind is declared <code>int | bigint</code>, as the last lines do. The same rules apply to function parameters (section 4.5.8).</p>
+<p><code>int</code> is the 64-bit integer. It also rejects a BigInt, which is why <code>let big: int = 2 ** 80</code> fails: the value is a <code>bigint()</code>. This matches the lock of <code>:=</code> (section 4.4.2): an <code>int</code> variable never grows into a BigInt. A variable that may hold a number of any size is declared <code>bigint</code>, which accepts every integer, small ones too (the value <code>5</code> reports as <code>integer</code>, as the <code>typeof</code> line shows; section 4.2.1 explains how it compares). A variable that should hold either kind is declared <code>int | bigint</code>, as the last lines do. The same rules apply to function parameters (section 4.5.8).</p>
 <h3 id="453-union-types"><a class="header" href="#453-union-types">4.5.3 Union types</a></h3>
 <p>A variable that may legitimately hold one of several types uses a union. Separate the alternatives with <code>|</code>:</p>
 <pre><code class="language-ymm">define function main(): {
@@ -993,6 +996,33 @@ shape square square
 <pre><code class="language-text">error[S0017 type-mismatch]: cannot initialise 'p': found tuple[int, ...], expected tuple[int, int]
 </code></pre>
 <p>The native C++ backend does not translate variables, parameters and fields of type <code>tuple[T, ...]</code>, or the type <code>class[T]</code>, yet. <code>ymm --strict-report -t</code> says so, <code>-t</code> then builds the program with the older backend, and the program runs on the VM as usual. Tuple comprehensions and <code>__parents__</code> / <code>__mro__</code> do build natively.</p>
+<p>The <em>values</em> of an object’s fields are not one type, so the value tables of reflection (Chapter 10) are <code>json</code>: <code>__var_values__</code> (a list), <code>__var_pairs__</code> and <code>__var_reverse_pairs__</code> (dicts), and <code>__variable_pairs__</code>, which is a <code>dict[str, dict[str, json]]</code>. Narrow them with <code>is ... as</code> as in section 4.5.17 before reading inside:</p>
+<pre><code class="language-ymm">#mode=strict
+define class P: {
+   #public:
+      define function __construct__() -&gt; object: {
+         let self.a: int = 1
+         let self.b: str = "x"
+      }
+   #protected:
+   #private:
+}
+
+define function main() -&gt; None: {
+   let const p := P()
+   let const values := p.__var_values__
+   println(values)
+   if values is list as const l: { println(length(l)) }
+   let const pairs := p.__var_pairs__
+   if pairs is dict as const d: { println(d["a"], length(d)) }
+   println(typeof(values))
+}
+</code></pre>
+<pre><code class="language-text">[1, "x"]
+2
+1 2
+list
+</code></pre>
 <h3 id="4515-members-of-a-union-need-a-narrowing"><a class="header" href="#4515-members-of-a-union-need-a-narrowing">4.5.15 Members of a union need a narrowing</a></h3>
 <p>In a strict file a value of a union type such as <code>int | list[int]</code> has only what every alternative has. Calling a method that only some alternatives have is a compile error, since the checker cannot know which alternative will be there:</p>
 <pre><code class="language-ymm">#mode=strict
@@ -1029,6 +1059,62 @@ define function main() -&gt; None: {
 <pre><code class="language-text">3 1
 </code></pre>
 <p><code>is</code> takes the bare kind (<code>is list</code>, not <code>is list[int]</code>). A plain <code>if x is list:</code> narrows <code>x</code> itself inside the block, which is enough when <code>x</code> is a variable you may change; a const parameter such as the one above cannot be changed through <code>.append()</code> at all, so the example binds a name and only reads it. A dynamic file has no such rule: a union there only restricts what is stored.</p>
+<p><strong>A field that every alternative has needs no narrowing.</strong> The rule above is about methods. When the alternatives are all user classes that have a field of the given name, with one type, that is readable from here, the field can be read through the union. Writing through a union still needs a narrowing, and so does a method call:</p>
+<pre><code class="language-ymm">#mode=strict
+define class Cat: {
+   #public:
+      define function __construct__() -&gt; object: {
+         let self.name: str = "Tom"
+         let self.lives: int = 9
+      }
+   #protected:
+   #private:
+}
+define class Dog: {
+   #public:
+      define function __construct__() -&gt; object: { let self.name: str = "Rex" }
+   #protected:
+   #private:
+}
+define function main() -&gt; None: {
+   let const xs: list[Cat | Dog] = [Cat(), Dog()]
+   for const x in xs do: { println(x.name) }
+}
+</code></pre>
+<pre><code class="language-text">Tom
+Rex
+</code></pre>
+<p>A field that only some classes have is an error:</p>
+<pre><code class="language-ymm">#mode=strict
+define class Cat: {
+   #public:
+      define function __construct__() -&gt; object: {
+         let self.name: str = "Tom"
+         let self.lives: int = 9
+      }
+   #protected:
+   #private:
+}
+define class Dog: {
+   #public:
+      define function __construct__() -&gt; object: { let self.name: str = "Rex" }
+   #protected:
+   #private:
+}
+define function main() -&gt; None: {
+   let const y: Cat | Dog = Cat()
+   println(y.lives)
+}
+</code></pre>
+<pre><code class="language-text">error[S0020 no-such-member]: a Cat | Dog has no field 'lives'
+  --&gt; union_field_bad.ymm:19:14
+   |
+19 |    println(y.lives)
+   |              ^^^^^ Cat | Dog
+   = help: built-in types have methods, not fields: call `lives()` if it is one
+
+error: could not compile union_field_bad.ymm (1 error)
+</code></pre>
 <p>Exercise 4-44. Write a strict function that takes <code>int | str</code> and returns its length for a string and its square for an integer. Which narrowing do you need for each branch?</p>
 <h3 id="4516-what-a-strict-file-refuses"><a class="header" href="#4516-what-a-strict-file-refuses">4.5.16 What a strict file refuses</a></h3>
 <p>Section 4.5.13 gave the rules in short. A strict file also refuses some programs that the VM would reject only when it runs them, so that the mistake is reported before the program starts. The checker reports each one with a code that starts with <code>S</code>. Every example below is a complete file, and the output is what <code>ymm</code> prints for it.</p>
@@ -1311,6 +1397,303 @@ define function main() -&gt; None: {
 error: could not compile json_bad_index.ymm (1 error)
 </code></pre>
 <p>Libraries that read JSON (the <code>json</code> library of section 13.5) declare their results as <code>json</code>, so you narrow what they return instead of casting. The native backend (<code>ymm -t</code>) holds a json value as the VM’s own value: it can pass, print, narrow and read it, but it does not change a json container in place (<code>l.append(x)</code>), keep one in a class field or capture one in a closure. Such a program still runs in the VM.</p>
+<h3 id="4518-generic-functions-and-classes"><a class="header" href="#4518-generic-functions-and-classes">4.5.18 Generic functions and classes</a></h3>
+<p>A function or class that does the same for every type is written once, with <strong>type parameters</strong> in square brackets after its name. <code>first[T]</code> works on a list of anything and returns an element of the same type; <code>Stack[T]</code> holds items of one type that the user of the class picks. Generics belong to strict files (section 4.5.13): the checker finds the types, and a wrong use is an error before the program starts.</p>
+<pre><code class="language-ymm">#mode=strict
+
+define function first[T](const xs: list[T]) -&gt; T: { return xs[0] }
+define function pair_of[K, V](const k: K, const v: V) -&gt; tuple[K, V]: { return (k, v) }
+
+define function main() -&gt; None: {
+   let const n: int = first([3, 4])
+   let const s := first(["a", "b"])
+   let const m := first[int]([9])
+   let const p := pair_of("x", 1.5)
+   println(n, s, m, p)
+   println(typeof(n), typeof(s), typeof(p))
+}
+</code></pre>
+<pre><code class="language-text">3 a 9 ("x", 1.5)
+integer string tuple
+</code></pre>
+<p><code>T</code> is inferred from the arguments: the list of ints gives <code>T = int</code>, the list of strings <code>T = str</code>, and <code>first[int]([9])</code> writes the type argument out. The first argument that mentions <code>T</code> binds it and the later ones must fit (an <code>int</code> widens to <code>float</code> as everywhere). A parameter that appears only in the result, as in <code>make[T]() -&gt; T</code>, cannot be inferred and needs the written form <code>make[int]()</code>, or an expected type (<code>let xs: list[int] = make_empty()</code>). A function with several parameters lists them all: <code>pair_of[K, V]</code>.</p>
+<p>A class lists its parameters after the class name, and uses them for field types, parameters and results. A class always gets its type arguments, either written (<code>Stack[int]()</code>) or taken from the declared type (<code>let b: Stack[str] = Stack()</code>). A class may inherit one instance (<code>inherits Stack[int]</code>) or pass its own parameter on (<code>inherits Base[T]</code>):</p>
+<pre><code class="language-ymm">#mode=strict
+
+define class Stack[T]: {
+   #public:
+      define function __construct__() -&gt; object: { let self.items: list[T] = [] }
+      define function push(const x: T) -&gt; Stack[T]: { self.items.append(x) return self }
+      define function pop() -&gt; T: { return self.items.pop() }
+      define function size() -&gt; int: { return length(self.items) }
+   #protected:
+   #private:
+}
+
+define class Pair[K, V]: {
+   #public:
+      define function __construct__(const k: K, const v: V) -&gt; object: {
+         let self.key: K = k
+         let self.value: V = v
+      }
+   #protected:
+   #private:
+}
+
+define class IntStack: inherits Stack[int]: { #public: #protected: #private: }
+
+define function main() -&gt; None: {
+   let a := Stack[int]()
+   a.push(1).push(2)
+   println(a.pop(), a.size())
+   let b: Stack[str] = Stack()
+   b.push("x")
+   println(b.pop())
+   let c := IntStack()
+   c.push(7)
+   println(c.pop())
+   let const p := Pair[str, Stack[int]]("k", a)
+   println(p.key, p.value.size())
+   println(a.__class_name__)
+}
+</code></pre>
+<pre><code class="language-text">2 1
+x
+7
+k 1
+Stack
+</code></pre>
+<p>Three rules to remember.</p>
+<ul>
+<li><strong>Instances are separate types.</strong> <code>Stack[int]</code> is not a <code>Stack[str]</code>, and not a <code>Stack[int | str]</code> either, in the same way <code>list[int]</code> is not a <code>list[int | str]</code>. A subclass of an instance (<code>IntStack</code>) fits where a <code>Stack[int]</code> is wanted. Type arguments nest: <code>Stack[list[int]]</code>, <code>Pair[str, Stack[int]]</code>.</li>
+<li><strong>There are no constraints.</strong> Inside a generic, a value of type <code>T</code> can be stored, returned, passed on, printed, put into a <code>list[T]</code> and compared with <code>===</code> and <code>!==</code>. Nothing else is allowed: not <code>a + b</code>, not <code>a &lt; b</code>, not a method call, an index, a <code>for</code> loop, a truthiness test, and not a type test such as <code>a is int</code>, because the body must be right for every <code>T</code>. A function that needs an operation takes it as an argument, for instance <code>fold[T, A](xs: list[T], start: A, f: function[(A, T) -&gt; A]) -&gt; A</code>.</li>
+<li><strong>One name, one declaration.</strong> A generic cannot share its name with another function (no overloads of a generic), a method cannot have type parameters of its own, and a generic cannot be imported from another file yet.</li>
+</ul>
+<p>Each mistake has its own error code:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>code</th><th>name</th><th>when</th></tr>
+</thead>
+<tbody>
+<tr><td>S0042</td><td>generic-arity</td><td>the wrong number of type arguments, or a generic class named without them</td></tr>
+<tr><td>S0043</td><td>generic-operation</td><td>an operation on a <code>T</code> value that is not allowed</td></tr>
+<tr><td>S0044</td><td>generic-conflict</td><td>the arguments give <code>T</code> two types, as in <code>same(1, "x")</code></td></tr>
+<tr><td>S0045</td><td>generic-narrow</td><td>a type test on a <code>T</code> value</td></tr>
+<tr><td>S0046</td><td>generic-unsupported</td><td>method type parameters, an overloaded generic, a generic in an imported file, a generic function used as a value without type arguments, an instance that never ends (<code>f[T]</code> calling <code>f[list[T]]</code>)</td></tr>
+</tbody>
+</table>
+</div>
+<p>A type that cannot be inferred is the older <code>S0023 cannot-infer-type</code>, with a hint to write the type argument. This program has one mistake of each kind; the checker reports every one:</p>
+<pre><code class="language-ymm">#mode=strict
+
+define function same[T](const a: T, const _b: T) -&gt; T: { return a }
+define function add[T](const a: T, const b: T) -&gt; T: { return a + b }
+define function kind[T](const a: T) -&gt; str: {
+   if a is int: { return "int" }
+   return "other"
+}
+define class Stack[T]: {
+   #public:
+      define function __construct__() -&gt; object: { let self.items: list[T] = [] }
+   #protected:
+   #private:
+}
+
+define function main() -&gt; None: {
+   println(same(1, "x"))
+   let const s: Stack = Stack()
+   println(s)
+   let const t := Stack[int, str]()
+   println(t)
+}
+</code></pre>
+<pre><code class="language-text">error[S0043 generic-operation]: '+' on a value of type T: a type parameter can only be stored, returned, passed on, printed and compared with `===`
+ --&gt; generic_errors.ymm:4:65
+  |
+4 | define function add[T](const a: T, const b: T) -&gt; T: { return a + b }
+  |                                                                 ^ T
+  = help: version 1 of generics has no constraints: take a function argument that does the work, or write the function for the concrete types
+
+error[S0045 generic-narrow]: a type test on a value of type T: a generic body does the same for every type, so a type parameter cannot be narrowed
+ --&gt; generic_errors.ymm:6:9
+  |
+6 |    if a is int: { return "int" }
+  |         ^^ T
+  = help: write one function per type (overloads), or test the value where its type is known, at the call site
+
+error[S0044 generic-conflict]: the arguments of 'same' give T both int (argument 1) and str (argument 2)
+  --&gt; generic_errors.ymm:17:12
+   |
+17 |    println(same(1, "x"))
+   |            ^^^^ conflicting types
+   = help: pass values of one type, or write the type argument: `same[int](...)`
+
+error[S0042 generic-arity]: 'Stack' takes 1 type argument(s): write Stack[T]
+  --&gt; generic_errors.ymm:18:17
+   |
+18 |    let const s: Stack = Stack()
+   |                 ^^^^^ in the type of 's'
+
+error[S0023 cannot-infer-type]: Stack() needs its type arguments: the class is generic
+  --&gt; generic_errors.ymm:18:25
+   |
+18 |    let const s: Stack = Stack()
+   |                         ^^^^^ generic class
+   = help: write `Stack[T]()` with the type, or declare the variable: `let s: Stack[int] = Stack()`
+
+error[S0042 generic-arity]: 'Stack' takes 1 type argument(s), got 2
+  --&gt; generic_errors.ymm:20:19
+   |
+20 |    let const t := Stack[int, str]()
+   |                   ^^^^^ wrong number of type arguments
+
+error: could not compile generic_errors.ymm (6 errors)
+</code></pre>
+<p>A file without <code>#mode=strict</code> accepts the same text and ignores the brackets, since a dynamic file has no checker to give them a meaning. <code>Box[int]</code> below checks nothing about the value, and <code>first[str]</code> runs as <code>first</code>:</p>
+<pre><code class="language-ymm">define function first[T](const xs: list[T]) -&gt; T: { return xs[0] }
+
+define class Box[T]: {
+   #public:
+      define function __construct__(v): { let self.v = v }
+   #protected:
+   #private:
+}
+
+define function main(): {
+   println(first([3, 4]), first[str](["a"]))
+   let b = Box[int]("not an int")
+   println(b.v)
+}
+</code></pre>
+<pre><code class="language-text">warning[W0044 never-changed]: 'b' is never changed
+  --&gt; generic_dynamic.ymm:12:8
+   |
+12 |    let b = Box[int]("not an int")
+   |        ^ only read
+   = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const b`
+12 ~    let const b = Box[int]("not an int")
+
+warning: generic_dynamic.ymm (1 warning)
+3 a
+not an int
+</code></pre>
+<p>In the VM the type parameters are erased: a parameter declared <code>T</code> is not checked at run time, a <code>list[T]</code> is a <code>list</code>, and <code>Stack[int]</code> only checks that the value is a <code>Stack</code>. A program that passes the checker prints the same with or without the first line. <code>ymm -t</code> builds one ordinary class or function for each list of type arguments (<code>ymm --emit-cpp</code> shows <code>C_Stack_int</code> and <code>C_Stack_str</code> for the program above), so the code grows with the number of different instances, and all methods of an instance are built, called or not. At run time every instance is still called <code>Stack</code>: <code>__class_name__</code>, error messages and traces never show <code>Stack_int</code>.</p>
+<p>Not in this version: constraints (<code>[T: int | float]</code>), methods with their own type parameters, class type arguments inferred from a constructor call (<code>Box(1)</code>), generics across <code>import</code>, and variance.</p>
+<p>Exercise 4-45. Write a strict generic function <code>last[T](const xs: list[T]) -&gt; T</code> and call it with a <code>list[str]</code> and a <code>list[float]</code>. Then add <code>+</code> to a generic body and read the error.</p>
+<p>Exercise 4-46. Write <code>class Pair[A, B]</code> with fields <code>first</code> and <code>second</code> and a method <code>swap()</code> that returns a <code>Pair[B, A]</code>. Does the checker accept it? What does the result type of <code>swap</code> say about the instance it makes?</p>
+<h3 id="4519-functions-methods-and-pairs-as-values-in-a-strict-file"><a class="header" href="#4519-functions-methods-and-pairs-as-values-in-a-strict-file">4.5.19 Functions, methods and pairs as values in a strict file</a></h3>
+<p>A strict file types a function value from the function’s one signature, so these rules decide what you can store in a variable or pass on.</p>
+<p><strong>Built-in and library functions.</strong> A built-in that has one signature (<code>length</code>, <code>exit</code>, <code>Math.Sqrt</code>, <code>Math.Floor</code>, <code>Math.Hypot</code>) is an ordinary function value. A parameter that takes <code>num</code> in the manual is <code>int | float</code>. A built-in with several signatures (<code>abs</code>, <code>print</code>, <code>println</code>, <code>Math.Abs</code>) or a variable number of arguments is refused, with a hint to wrap it in a lambda. <code>typeof</code> of any of them is <code>native function</code>.</p>
+<pre><code class="language-ymm">#mode=strict
+import Math
+
+define function apply(const f: function[(int | float) -&gt; float], const x: float) -&gt; float: { return f(x) }
+
+define function main() -&gt; None: {
+   let const root := Math.Sqrt
+   println(apply(root, 16.0))
+   let const n := length
+   println(n("hello"), n([1, 2, 3]))
+   println(typeof(n))
+}
+</code></pre>
+<pre><code class="language-text">4.0
+5 3
+native function
+</code></pre>
+<pre><code class="language-ymm">#mode=strict
+define function main() -&gt; None: {
+   let const f := abs
+   println(f(-3))
+}
+</code></pre>
+<pre><code class="language-text">error[S0031 unsupported-in-strict]: the built-in function 'abs' has several signatures: it cannot be used as a value in a strict file
+ --&gt; fn_values_bad.ymm:3:19
+  |
+3 |    let const f := abs
+  |                   ^^^ built-in
+  = help: wrap it in a lambda: `define lambda function(x: T) -&gt; R: { return abs(x) }`
+
+error: could not compile fn_values_bad.ymm (1 error)
+</code></pre>
+<p><strong>Methods.</strong> <code>obj.add</code> is a bound method, a function that remembers <code>obj</code>; <code>Counter.add</code> is a function that takes the instance as its first argument (section 9.5.6). Both are typed from the method. An overloaded method cannot be taken as a value (wrap it in a lambda). <code>ymm -t</code> builds a bound method only from a receiver that is a variable, not from <code>self</code>.</p>
+<pre><code class="language-ymm">#mode=strict
+define class Counter: {
+   #public:
+      define function __construct__(start: int): { let self.n: int = start }
+      define function add(const k: int) -&gt; int: { self.n += k return self.n }
+   #protected:
+   #private:
+}
+define function main() -&gt; None: {
+   let c := Counter(10)
+   let const bound := c.add
+   let const unbound := Counter.add
+   println(bound(5))
+   println(unbound(c, 100))
+   println(typeof(bound), typeof(unbound))
+}
+</code></pre>
+<pre><code class="language-text">15
+115
+bound method function
+</code></pre>
+<p><strong>Pairs.</strong> The type <code>pair[K, V]</code> is what <code>pair(keys, values)</code> returns (section 6.1.3). It is opaque: you cannot read members from a pair, you hand it to <code>dict(...)</code>. The two arguments of <code>pair(...)</code> can be a list, set, tuple or range, but not a string. <code>dict(...)</code> takes any number of pairs and merges them, and <code>dict("k": 1, "j": 2)</code> is typed like a dict literal.</p>
+<pre><code class="language-ymm">#mode=strict
+define function main() -&gt; None: {
+   let const p: pair[str, int] = pair(["a", "b"], [1, 2])
+   let const d := dict(p)
+   println(d)
+   let const d2 := dict(pair(["x"], [9]), pair(["y"], [8]))
+   println(d2)
+   let const d3 := dict("k": 1, "j": 2)
+   println(d3)
+}
+</code></pre>
+<pre><code class="language-text">{"a" : 1, "b" : 2}
+{"x" : 9, "y" : 8}
+{"k" : 1, "j" : 2}
+</code></pre>
+<p><strong>The type <code>slice</code>.</strong> The index of <code>g[1:3]</code> and <code>g[::2]</code> reaches <code>__at__</code> as a <code>slice</code> value, and <code>g[1..3]</code> as a <code>range</code> (section 10.8). Write a different <code>__at__</code> for each kind of index. A slice has no members you can read, so the method can print it, pass it on or ask its <code>typeof</code>.</p>
+<pre><code class="language-ymm">#mode=strict
+define class Row: {
+   #public:
+      define function __at__(const i: int) -&gt; str: { return "item " + string(i) }
+      define function __at__(const s: slice) -&gt; str: { return typeof(s) }
+      define function __at__(const r: range) -&gt; str: { return "range " + string(r) }
+   #protected:
+   #private:
+}
+define function main() -&gt; None: {
+   let const r := Row()
+   println(r[2])
+   println(r[1:3], r[::2])
+   println(r[1..3])
+}
+</code></pre>
+<pre><code class="language-text">item 2
+slice slice
+range [1..3)
+</code></pre>
+<p><strong>A bigint where an <code>int</code> is wanted.</strong> A <code>bigint</code> never becomes an <code>int</code> by itself, not even when its value is small, so it cannot be used as an index, a slice bound, an argument for an <code>int</code> parameter or a store into an <code>int</code>. The error tells you to write <code>int(x)</code>, which raises <code>OverflowError</code> when the value does not fit 64 bits (section 4.3.1):</p>
+<pre><code class="language-ymm">#mode=strict
+define function main() -&gt; None: {
+   let const xs: list[int] = [1, 2, 3]
+   let const i: bigint = 1
+   println(xs[i])
+}
+</code></pre>
+<pre><code class="language-text">error[S0032 bad-subscript]: an index must be an int, found bigint
+ --&gt; bigint_for_int.ymm:5:15
+  |
+5 |    println(xs[i])
+  |               ^ bigint
+  = help: a bigint never becomes an int by itself, even when its value is small: write `int(x)` (it raises OverflowError when the value does not fit 64 bits)
+
+error: could not compile bigint_for_int.ymm (1 error)
+</code></pre>
 
                     </main>
 

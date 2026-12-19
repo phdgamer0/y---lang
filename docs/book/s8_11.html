@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-36efa68e.js";
+            window.path_to_searchindex_js = "searchindex-6a515a6e.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-a46c433f.js"></script>
@@ -381,6 +381,7 @@ b
 c
 through a variable
 </code></pre>
+<p>In a strict file <code>println</code> cannot be a value this way, because it has several signatures; only a built-in with a single signature, such as <code>length</code>, can (section 4.5.19).</p>
 <p><code>typeof(println)</code> is <code>native function</code>, to distinguish a function implemented inside the interpreter from one written in y–. A native function prints as <code>&lt;native function&gt;</code> and a function you wrote as <code>&lt;function name&gt;</code>, in <code>println</code> and in f-strings alike.</p>
 <p>A method of an object is a function value too. Reading a method without calling it gives a <strong>bound method</strong>: the function together with the object it belongs to. It can be stored in a variable and called later, and <code>typeof</code> calls it a <code>bound method</code>. The method as written on the class, <code>P.get</code>, needs the object as an argument. Classes themselves are the subject of Chapter 9, Classes and Objects.</p>
 <pre><code class="language-ymm">define class P: {

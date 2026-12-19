@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-36efa68e.js";
+            window.path_to_searchindex_js = "searchindex-6a515a6e.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-a46c433f.js"></script>
@@ -418,6 +418,27 @@ n is not in ten to twenty
   |                 ^ found '...'
 
 error: could not compile if_in_range_bare.ymm (1 error)
+</code></pre>
+<p><strong>A literal on the right is built once.</strong> When the right side of <code>is in</code> is a list, set or tuple literal of numbers, strings and booleans, as in <code>ch is in ["a", "e", "i", "o", "u"]</code>, the program builds that collection once and keeps it, instead of making a new one for every test. The result is the same as before (<code>1.0 is in [1, 2]</code> is still false: <code>1.0</code> and <code>1</code> are different types for <code>is in</code>). The same is done for a local <code>let const</code> list of such literals. A literal that contains a name, a call or <code>None</code> is built every time, as are lists that you change. Chapter 15 says more about speed.</p>
+<pre><code class="language-ymm">define function is_vowel(const ch): { return ch is in ["a", "e", "i", "o", "u"] }
+define function is_small_prime(const n): { return n is in (2, 3, 5, 7, 11, 13, 17, 19, 23) }
+
+define function main(): {
+   let const vowels = ["a", "e", "i", "o", "u"]
+   let count = 0
+   for const ch in "a quick brown fox" do: { if is_vowel(ch): { count += 1 } }
+   println(count)
+   let primes = []
+   for let i = 0 if i &lt; 30 then i++ do: { if is_small_prime(i): { primes.append(i) } }
+   println(primes)
+   println(1.0 is in [1, 2], 2 is in [1, 2])
+   println("e" is in vowels, "z" is in vowels)
+}
+</code></pre>
+<pre><code class="language-text">5
+[2, 3, 5, 7, 11, 13, 17, 19, 23]
+false true
+true false
 </code></pre>
 <h3 id="727-common-mistakes"><a class="header" href="#727-common-mistakes">7.2.7 Common mistakes</a></h3>
 <p><strong>Using <code>==</code> in a condition.</strong> Shown in section 7.1.2. The program runs and gives the wrong answer, which makes it the most expensive mistake in this chapter.</p>

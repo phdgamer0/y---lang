@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-36efa68e.js";
+            window.path_to_searchindex_js = "searchindex-6a515a6e.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-a46c433f.js"></script>
@@ -181,24 +181,27 @@
    println(int(3.99), int(-3.99), int(0.5))
    println(int("42"), int("-7"), int("  12"))
    println(int(true), int(false))
-   println(int(2 ** 80), int("123456789012345678901234567890"))
+   println(int(1e30), int("123456789012345678901234567890"))
    println(int(7), typeof(int("8")))
    println(int())
+   try: { println(int(2 ** 80)) } catch OverflowError as e do: { println("OverflowError:", e.message) }
 }
 </code></pre>
 <pre><code class="language-text">3 -3 0
 42 -7 12
 1 0
-1208925819614629174706176 123456789012345678901234567890
+1000000000000000019884624838656 123456789012345678901234567890
 7 integer
 0
+OverflowError: int overflow: int(1208925819614629174706176) (81 bits) needs 82 bits, int holds 64 (signed: 63+sign)
 </code></pre>
 <p>From these lines you can read the rules:</p>
 <ul>
 <li>A float is truncated toward zero: <code>int(3.99)</code> is <code>3</code> and <code>int(-3.99)</code> is <code>-3</code>. It is not rounded.</li>
 <li>A string of digits (with an optional sign, and leading spaces) is parsed. There is no limit on the number of digits: a long string gives a BigInt.</li>
 <li>A boolean becomes 1 or 0.</li>
-<li>A float too large for 64 bits becomes a BigInt. An integer, big or small, passes through unchanged.</li>
+<li>A float too large for 64 bits becomes a BigInt (<code>int(1e30)</code>), and so does a digit string too long for 64 bits. An <code>int</code> passes through unchanged.</li>
+<li>A BigInt that does not fit in 64 bits is refused with an <code>OverflowError</code>: <code>int(2 ** 80)</code> cannot return an <code>int</code>, which holds 64 bits. The message names the value, its size in bits and the size <code>int</code> has. A BigInt that does fit comes back as an ordinary <code>int</code>. To keep a number of any size, leave it as it is or use <code>bigint(x)</code>.</li>
 <li>With no argument, <code>int()</code> is <code>0</code>.</li>
 </ul>
 <p>When <code>int()</code> cannot make sense of its argument it raises an error. A string that is not a number is a <code>ValueError</code>: the type is right (a string) but the content is wrong. The message quotes the text. A value of an unsuitable type, such as a list or <code>None</code>, is a <code>TypeError</code>.</p>
