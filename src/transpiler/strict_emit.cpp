@@ -6743,6 +6743,42 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 	// that depends on that statement (docs/strict-mode-log-s8.md); everywhere else such a literal makes the file fall back
 	// S25 (D81 b): an int comprehension whose element can outgrow 64 bits. The VM keeps the BigInt in an untyped list: a typed `let` / `return` of it raises a type mismatch that
 	// names the element types, `println` shows the BigInt. Only those three places are matched (compSinkExpr); anywhere else the comprehension stays refused.
+	bool compFast = false; // Perf 1: compExpr is writing the typed pass of an int comprehension that can overflow
+	bool compPure(CompExpr *c) { // no call, lambda, increment or comprehension anywhere in it: evaluating it twice cannot be seen
+		bool ok = true;
+		auto chk = [&](Expr *e) {
+			if (e) visit(e, [&](Expr *y) {
+				switch (y->type) {
+				case ExprType::BOOL: case ExprType::NUMBER: case ExprType::STRING: case ExprType::VAR: case ExprType::BINARY: case ExprType::INDEX: case ExprType::RANGE: case ExprType::TERNARY: case ExprType::GET: break;
+				default: ok = false;
+				}
+			});
+		};
+		chk(c->expression); chk(c->iterable); chk(c->filter);
+		for (auto &cl : c->rest) { chk(cl.iterable); chk(cl.cond); }
+		return ok;
+	}
+	// `r.reserve(n);` for a comprehension without filter over one list variable or a plain int range; "" when the size is not known
+	std::string reserveHint(CompExpr *c, const std::string &r) {
+		if (c->filter || !c->rest.empty() || !c->iterable) return "";
+		Expr *it = c->iterable;
+		std::string n;
+		if (it->type == ExprType::VAR) {
+			Em e = ex(it);
+			if (isList(e.k) && e.c.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_") == std::string::npos) n = e.c + ".size()";
+		} else if (it->type == ExprType::RANGE) {
+			auto *rg = static_cast<RangeExpr *>(it);
+			auto simple = [&](Expr *x, std::string &o) {
+				if (!x) return false;
+				if (x->type == ExprType::NUMBER) { Em e = ex(x); if (e.k != K::I || e.big) return false; o = e.c; return true; }
+				if (x->type == ExprType::VAR) { Em e = ex(x); if (e.k != K::I || e.big || e.c.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_") != std::string::npos) return false; o = e.c; return true; }
+				return false;
+			};
+			std::string a, b;
+			if (!rg->step && rg->startInclusive && !rg->endInclusive && simple(rg->start, a) && simple(rg->end, b)) n = "ys::range_len(" + a + ", " + b + ")";
+		}
+		return n.empty() ? "" : "    " + r + ".reserve(" + n + ");\n";
+	}
 	const Expr *compSinkExpr = nullptr;
 	std::string compSinkPre;
 	int compSinkLine = 0, compSinkCol = 0;
@@ -9952,6 +9988,11 @@ Em Emitter::compExpr(CompExpr *c) {
 				if (ek == K::I) {
 					Em ee = ex(c->expression);
 					if (ee.big && !safeInt(c->expression)) {
+						if (compFast) { // typed fast pass: an overflow throws ys::CompOvf and the whole comprehension is redone with BigInts
+							Sink fsk{"ys::S_COMP", "", c->line, c->col};
+							o += ind(d) + r + ".push_back(" + convE(c->expression, K::I, fsk) + ");\n";
+							return;
+						}
 						if (c != compSinkExpr) unsup("comprehension with an int expression that can overflow (the VM keeps the BigInt in an untyped list)", c->expression->line, c->expression->col);
 						ovf = true; // the list holds ys::I: patched in where it is declared and returned
 						o += ind(d) + r + ".push_back(" + ee.c + ");\n";
@@ -9980,12 +10021,28 @@ Em Emitter::compExpr(CompExpr *c) {
 		delete f;
 	};
 	gen(0, 0, out, 1);
+	if (ovf && !compSinkPrint && !compSinkSum && !getenv("YS_NO_PROOFS") && compPure(c)) {
+		// Perf 1: the typed vector<i64> is filled with checked arithmetic (reserved when the size is known); the first overflow throws ys::CompOvf
+		// and the same loops run again with BigInts (the old code), so the error text of the VM is kept. The expressions have no calls, so running them twice is invisible.
+		std::string decl = "\001 " + cppK(rk, c->sty) + " " + r + ";\n";
+		std::string slowBody = out.substr(decl.size()), slowVar = r;
+		std::string fv = tmp(), fo;
+		r = fv;
+		compFast = true;
+		gen(0, 0, fo, 2);
+		compFast = false;
+		return Em{"\001 std::vector<long long> " + fv + ";\n" + reserveHint(c, fv) + "    try {\n" + fo + "    } catch (const ys::CompOvf &) {\n        std::vector<ys::I> " + slowVar + ";\n" + slowBody + "        return ys::comp_li(std::move(" + slowVar + "), " + quote(compSinkPre) + ", " + std::to_string(compSinkLine) + ", " + std::to_string(compSinkCol) + ");\n    }\n    " + fv + "; })", rk, false, c->sty};
+	}
 	if (ovf) {
 		std::string decl = "\001 " + cppK(rk, c->sty) + " " + r + ";\n";
 		out = "\001 std::vector<ys::I> " + r + ";\n" + out.substr(decl.size());
 		if (compSinkSum) { compSumDone = true; return Em{out + "ys::sum_vi(" + r + "); })", K::I, true}; }
 		if (compSinkPrint) return Em{out + "ys::fmt_vi(" + r + "); })", K::S};
 		return Em{out + "ys::comp_li(std::move(" + r + "), " + quote(compSinkPre) + ", " + std::to_string(compSinkLine) + ", " + std::to_string(compSinkCol) + "); })", rk, false, c->sty};
+	}
+	if (isList(rk) && !c->valueExpr) { // Perf 1: reserve the result when the size is known (no filter, one loop)
+		std::string decl = "\001 " + cppK(rk, c->sty) + " " + r + ";\n";
+		out.insert(decl.size(), reserveHint(c, r));
 	}
 	out += r + "; })";
 	return Em{out, rk, false, c->sty};
