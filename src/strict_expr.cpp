@@ -1236,6 +1236,8 @@ TypeP StrictTc::binaryTypes(TokenType op, TypeP L, TypeP R, BinExpr *node, bool 
 					return tBool();
 				}
 			}
+			if (L->k != TK::Class && R->k == TK::Class && findMethods(R->name, alt)) // `1 < t` runs t.__greater__(1): the VM mirrors the operator for a class on the right
+				return tBool();
 			std::string why;
 			if (!orderable(L, R, &why))
 				return bad(why.empty() ? "" : why);

@@ -2591,7 +2591,7 @@ book/ch10/cmp4.ymm	strict	yes
 book/ch10/cmp5.ymm	strict	yes	
 book/ch10/cmp6.ymm	strict	yes	
 book/ch10/cmp7.ymm	strict	yes	
-book/ch10/comp1.ymm	failed	no	checker: error[S0005 missing-return-type]: '__plus__' has no return type [the traced run never reached it]
+book/ch10/comp1.ymm	strict	no	field of this type at 7:17
 book/ch10/comp2.ymm	strict	yes	
 book/ch10/comp3.ymm	strict	yes	
 book/ch10/comp4.ymm	strict	yes	
