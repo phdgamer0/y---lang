@@ -1,0 +1,20 @@
+~ pending: phase 2 (select is in 1.0, Q2). A ready case runs; with `else` select never blocks; `after` is a timeout in seconds.
+~ flags: --deterministic=0
+define function main(): {
+   let a = Channel[int](1)
+   let b = Channel[str](1)
+   select: {
+      when a.recv() as x: { println("a", x) }
+      when b.recv() as y: { println("b", y) }
+      else: { println("nothing ready") }
+   }
+   b.send("hi")
+   select: {
+      when a.recv() as x: { println("a", x) }
+      when b.recv() as y: { println("b", y) }
+   }
+   select: {
+      when a.recv() as x: { println("a", x) }
+      after 0.5: { println("idle") }
+   }
+}

@@ -1,0 +1,2 @@
+task 'task 1' failed with MyErr
+rc=0

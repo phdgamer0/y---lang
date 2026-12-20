@@ -1,0 +1,22 @@
+~ D159: `__construct__(...) -> None` is accepted (the instance is not checked against the declared None)
+define class A: {
+   #public:
+      define function __construct__(x: int) -> None: { let self.x = x }
+   #private:
+   #protected:
+}
+define class B: inherits A: {
+   #public:
+      define function __construct__(x: int, y: int) -> None: {
+         super().__construct__(x)
+         let self.y = y
+      }
+   #private:
+   #protected:
+}
+define function main(): {
+   let const a = A(3)
+   println(a.x)
+   let const b = B(1, 2)
+   println(b.x, b.y)
+}

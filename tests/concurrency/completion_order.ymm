@@ -1,0 +1,16 @@
+~ pending: phase 2. design 12.6: at task end locals are destroyed in reverse order, then the captures, then the result is transferred.
+define class D: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+      define function __destruct__(): { println("destroy", self.n) }
+   #protected:
+   #private:
+}
+define function main(): {
+   let t = spawn<<>>: {
+      let one = D("local 1")
+      let two = D("local 2")
+      return 5
+   }
+   println(t.join())
+}

@@ -84,6 +84,9 @@ jobs:
           YMM_CHECK_TIMEOUT: 60  # native test programs on the slower runners (Windows) sometimes need more than the default 10 s
         run: bash tests/run.sh build/release/ymm
 
+      - name: Concurrency conformance (pending tests are reported, not failures)
+        run: bash tests/concurrency/run.sh build/release/ymm
+
       - name: Regression - main() without params
         run: |
           printf 'define function main():{\n   print(7)\n}\n' > nomain.ymm

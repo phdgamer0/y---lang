@@ -1,0 +1,193 @@
+// Native task runtime (concurrency proposal, "Native task runtime"): stackful tasks, a single-worker
+// scheduler, timers/IO waits (epoll + timerfd), channels, cancellation, deadlock detection.
+// Linux x86-64 only for now. Link src/task_rt.cpp and src/ctx_switch_x86_64.S (CMake target ylang_task_rt).
+//
+// Layout rule for the later multi-worker version: a Task is self contained (its own stack slot, wait link,
+// task-local storage, join state). Only Sched (run queue, timers, epoll) knows about workers.
+#pragma once
+#if !(defined(__x86_64__) && defined(__linux__))
+#error "native tasks not available on this platform yet (Linux x86-64 only; arm64, macOS and Windows follow)"
+#endif
+#include <cstddef>
+#include <cstdint>
+#include <deque>
+#include <exception>
+#include <functional>
+#include <stdexcept>
+#include <string>
+#include <utility>
+
+namespace ys {
+
+// Thrown at a switch point (yield, block, sleep, send/recv, join, tick) of a cancelled task.
+struct Cancelled : std::exception {
+	const char *what() const noexcept override { return "task cancelled"; }
+};
+struct ClosedError : std::runtime_error {
+	using std::runtime_error::runtime_error;
+};
+// Thrown by run() when no task can ever run again (no runnable task, no timer, no IO wait). The blocked tasks
+// were cancelled and unwound first.
+struct DeadlockError : std::runtime_error {
+	using std::runtime_error::runtime_error;
+};
+
+struct Task;
+struct JoinState;
+
+// Intrusive FIFO of blocked tasks (a task waits on at most one list).
+struct WaitList {
+	Task *head = nullptr, *tail = nullptr;
+	bool empty() const { return !head; }
+};
+
+// ---- configuration: call before the first spawn/run -------------------------------------------------
+void set_task_stack(size_t bytes);              // usable stack per task, rounded up to 4 KB, min 16 KB; default 64 KB
+void set_guard_slots(size_t n);                 // stacks with a guard page (VMAs are limited); default 20000
+void set_deterministic(uint64_t seed);          // seeded run-queue choice + virtual clock (--deterministic=SEED)
+void set_budget(int back_edges);                // task_tick() budget between preemption checks; default 10000
+using StackOverflowHook = void (*)(size_t stack_bytes); // runs in a signal handler: async-signal-safe calls only
+void set_stack_overflow_hook(StackOverflowHook h);      // default: RecursionError text on stderr, _exit(1)
+
+// ---- tasks ---------------------------------------------------------------------------------------------
+class Handle {
+public:
+	Handle() = default;
+	Handle(const Handle &) = delete;
+	Handle &operator=(const Handle &) = delete;
+	Handle(Handle &&o) noexcept : js_(o.js_) { o.js_ = nullptr; }
+	Handle &operator=(Handle &&o) noexcept;
+	~Handle();
+	bool valid() const { return js_ != nullptr; }
+	bool done() const;
+	void join();   // blocks the calling task; rethrows the task's exception (Cancelled included)
+	void cancel(); // sets the flag and wakes the task from whatever it waits on
+private:
+	friend Handle spawn(std::function<void()>);
+	explicit Handle(JoinState *j) : js_(j) {}
+	JoinState *js_ = nullptr;
+};
+
+// Start a task. Allowed before run() (it starts when run() does) and from inside any task.
+Handle spawn(std::function<void()> fn);
+// Run `root` as the first task and drive the scheduler until it ends; tasks still alive are then cancelled and
+// drained. Rethrows the root's exception; throws DeadlockError on quiescence.
+void run(std::function<void()> root);
+
+bool in_task();
+void yield();                                    // let other runnable tasks run
+void sleep_ns(int64_t ns);                       // timer; under --deterministic a virtual clock jumps instead
+int64_t now_ns();                                // monotonic (virtual under --deterministic)
+// Park until `fd` is ready for `events` (EPOLLIN, EPOLLOUT, ...); returns the ready events.
+uint32_t wait_fd(int fd, uint32_t events);
+bool cancelled();                                // flag of the current task
+void check_cancel();                             // throws Cancelled when flagged
+void sync_point();                               // deterministic mode: seeded chance to switch here
+void block_on(WaitList &wl);                     // park on a list (throws Cancelled if woken by cancel)
+bool wake_one(WaitList &wl);
+void wake_all(WaitList &wl);
+
+// Preemption hook for loop back-edges and calls. One decrement and a branch; the slow path runs once per budget
+// and returns at once when nothing else could run.
+extern int g_budget;
+void tick_slow();
+inline void task_tick() {
+	if (__builtin_expect(--g_budget < 0, 0)) tick_slow();
+}
+
+// Software stack check for stacks beyond the guarded ones (headroom 4 KB below the slot top limit).
+extern char *g_stack_limit; // lowest allowed sp of the running task (null outside tasks)
+[[noreturn]] void stack_overflow_now();
+inline void stack_check() {
+	if (__builtin_expect(g_stack_limit != nullptr && static_cast<char *>(__builtin_frame_address(0)) < g_stack_limit, 0)) stack_overflow_now();
+}
+
+// Statistics (tests, bench).
+struct Stats {
+	uint64_t spawned = 0, switches = 0, stacks_mapped = 0, stacks_free = 0, live = 0;
+};
+Stats stats();
+
+// ---- task-local storage ----------------------------------------------------------------------------------
+// For the native runtime's thread_locals (strict_rt): one T per task, created on first use, destroyed when the
+// task ends. Outside any task it is one per process.
+using TlsDtor = void (*)(void *);
+int tls_register(TlsDtor d);
+void *&tls_slot(int key);
+template <class T> class TaskLocal {
+public:
+	T &get() {
+		void *&s = tls_slot(key_);
+		if (!s) s = new T();
+		return *static_cast<T *>(s);
+	}
+	T &operator*() { return get(); }
+	T *operator->() { return &get(); }
+private:
+	int key_ = tls_register([](void *p) { delete static_cast<T *>(p); });
+};
+
+// ---- channel ----------------------------------------------------------------------------------------------
+// Bounded FIFO, capacity >= 1 (rendezvous is not implemented). send blocks when full, recv when empty; a closed
+// channel drains, then recv throws ClosedError; send on a closed channel throws ClosedError.
+template <class T> class Channel {
+public:
+	explicit Channel(size_t capacity = 1) : cap_(capacity ? capacity : 1) {}
+	Channel(const Channel &) = delete;
+	Channel &operator=(const Channel &) = delete;
+	~Channel() {
+		if (!sendq_.empty() || !recvq_.empty()) std::terminate(); // a task would wait on a dead list
+	}
+	void send(T v) {
+		sync_point();
+		check_cancel();
+		for (;;) {
+			if (closed_) throw ClosedError("send on a closed channel");
+			if (q_.size() < cap_) break;
+			block_on(sendq_);
+		}
+		q_.push_back(std::move(v));
+		wake_one(recvq_);
+	}
+	T recv() {
+		sync_point();
+		check_cancel();
+		for (;;) {
+			if (!q_.empty()) {
+				T v = std::move(q_.front());
+				q_.pop_front();
+				wake_one(sendq_);
+				return v;
+			}
+			if (closed_) throw ClosedError("receive from a closed channel");
+			block_on(recvq_);
+		}
+	}
+	bool try_send(T v) {
+		if (closed_ || q_.size() >= cap_) return false;
+		q_.push_back(std::move(v));
+		wake_one(recvq_);
+		return true;
+	}
+	bool try_recv(T &out) {
+		if (q_.empty()) return false;
+		out = std::move(q_.front());
+		q_.pop_front();
+		wake_one(sendq_);
+		return true;
+	}
+	void close() {
+		closed_ = true;
+		wake_all(sendq_);
+		wake_all(recvq_);
+	}
+	size_t size() const { return q_.size(); }
+	bool closed() const { return closed_; }
+private:
+	size_t cap_;
+	std::deque<T> q_;
+	bool closed_ = false;
+	WaitList sendq_, recvq_;
+};
+
+} // namespace ys

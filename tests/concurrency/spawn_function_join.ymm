@@ -1,0 +1,12 @@
+~ pending: phase 2 (VM tasks). spawn f(args) + join(): the result comes back, a task starts only when its parent blocks.
+define function fib(n: int) -> int: {
+   if n < 2: { return n }
+   return fib(n - 1) + fib(n - 2)
+}
+define function main(): {
+   let a = spawn fib(20)
+   let b = spawn fib(21)
+   println("spawned")
+   println(a.join() + b.join())
+   println(a.join())
+}

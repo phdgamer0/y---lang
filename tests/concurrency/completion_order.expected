@@ -1,0 +1,4 @@
+destroy local 2
+destroy local 1
+5
+rc=0

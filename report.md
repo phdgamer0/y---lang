@@ -2257,6 +2257,16 @@ Branch `strict/generics2` from `feature-transpiler`; user text `docs/generics.md
 - Done: a cache-free fast path (`allFit` in `fitAlt`, attach pass skipped in `attachSpec` for plain scalar element / key / value specs). 1000-element `list[int]` typed call 0.055 -> 0.020 s (untyped 0.017); summing body 0.119 -> 0.082 (untyped 0.078); `list[list[int]]` 1000: 0.067 -> 0.023; dict[str,int] 1000: 0.194 -> 0.073. Other element types unchanged.
 - Test: `tests/typed_args_flat` (every mutation path, wrong element still caught). Left: the per-call shallow copy of a typed list argument (about 55% of the remaining cost) needs an owner ruling.
 
+## Concurrency phases 0-1 (D158)
+
+- Owner answers to the 14 proposal questions recorded in `docs/concurrency-proposal.md` section 8 (single worker first; `Mutex[T]`/`Atomic[T]`/`select` in 1.0; back-edge budget; 64 KB task stacks; VM tasks everywhere, native Linux first; no detached tasks; FileStream task-local). GO for phases 0 and 1 only.
+- Phase 0: `tests/concurrency/` (35 pending spec programs + `state_guards`, runner `run.sh`, wired into `checks_for_change.sh` and CI). Pending tests are reported, not run.
+- Phase 1: `TaskHot`/`TaskCtx` replace 20 hidden pieces of VM state (`thread_local` guards, `gc_head` and counters, `activeVMs`, warning position, destructor state, 4 `mt19937`). `g_hot` holds the running task's plain state with the old single-load cost; `taskCtx()` holds the containers. No behaviour change; ABI version 2.
+- Measured: instruction counts identical on 11 of 17 benchmarks (5 within +-0.25%, `str_concat` -2.4%), mean cycle delta -0.1% (layout noise +-3%). A first design with one lazily created pointer cost +1.4% instructions on call loops and was replaced.
+- Measured: VM refcounts are atomic only once a thread exists (`__libc_single_threaded`): +15..42% cycles on object-heavy benchmarks with one idle thread. Corrects proposal 2.7; supports "multi-worker VM only after measuring" (Q7).
+- Measured: back-edge budget counter +1.5..3.6% instructions, about +1% cycles (flag `-DYLANG_BACKEDGE_BUDGET`, off).
+- Phase 2 needs: task switch of `g_hot`/`g_taskCtx` with per-task VM stacks, per-task collector walk, no helper threads in the VM, a tick on calls, pinned re-entrant `run()` sites. Details: proposal 9.4.
+
 ## FFI proposal (D161)
 
 - Design only, no code: `docs/ffi-proposal.md` (branch `docs/ffi`). Calling plain C functions from `.so`/`.dylib`/`.dll` with typed `extern "lib": { define function ... }` blocks, no C++ wrapper.
@@ -2273,3 +2283,17 @@ Branch `strict/left2` from `feature-transpiler`; notes in `docs/longtail.md` ("L
 - Native `__var_values__`, `__var_pairs__`, `__var_reverse_pairs__`, `__variable_pairs__` in the VM's exact order (base first, constructor order, inherited private shown public, one class variable per access level); refused cases stay on the old backend.
 - Old backend: `self.__super__` lexical like the VM (`ch09/super_lexical`); `ch04/generic_first` no longer differs.
 - `filestream_meta` flake: nondeterministic `modified_time()` (two clock reads), fixed in the library; check lock file moved to `/tmp`.
+
+## Fixes 13 (D159)
+
+- Typed collection parameters (`list[int]`, `set[int]`, `dict[str,int]`, flat `int` / `str` / `bool` elements) that the body provably only reads are no longer shallow-copied per call in the VM (`src/readonly_param.hpp`, `ParamSpec::readOnly`, `checkFitOnly`). Proof: every use of the name is an index read, a `for` / comprehension source, a non-identity operand or a plain argument of `length` / `print` / `sum` / `min` / `max` / `str`; the body calls nothing else and no method; no closure, return, store, `is`, `@`. Otherwise the copy stays. Residual limit: implicit operator overloads / `__str__` that change the caller's list through a global. `YMM_NO_READONLY_ARGS=1` turns it off.
+- Timings: `list[int]` 1000 x 3000 calls 0.059 -> 0.023 s; n=10 x 200000 0.302 -> 0.147 s; `list[str]` 0.048 -> 0.021 s; dict[str,int] 1000 0.145 -> 0.121 s (validation of each entry remains); summing body unchanged (loop dominates). Untyped parameters are copied too (the ruling's premise was not true); unchanged.
+- `__construct__(...) -> None` is accepted by the VM (the instance is not checked against a declared None); strict checker, strict native and old native already agreed. Book: three `-> None` constructor examples in ch04, all strict error examples (no run-time effect).
+- Tests: `typed_args_readonly`, `ctor_return_none` (VM, old native, strict native). Details: `docs/longtail.md` "Fixes 13".
+
+## Native task runtime (D163)
+
+- Branch `conc/native-rt`: the native side of the concurrency plan, runtime only. `include/ylang/task_rt.hpp`, `src/task_rt.cpp`, `src/ctx_switch_x86_64.S`, CMake target `ylang_task_rt`, tests in `tests/native_rt/` (20 tests, `run.sh` and `run.sh asan`).
+- Stackful tasks on 64 KB virtual stacks with a guard page, hand asm switch, single worker, seeded deterministic mode with a virtual clock, epoll+timerfd timers and fd waits, `Channel<T>`, cancellation, deadlock detection by quiescence, `TaskLocal<T>`, `task_tick()` hook, exceptions caught at the task entry and rethrown at join.
+- Numbers: 18.8 ns per switch, 37.6 ns per yield, 9.9 M short tasks/s on one core, 4.1 KB per blocked task, 103 ns per channel round trip. ASan+UBSan clean. Linux x86-64 only; other platforms get a compile-time "native tasks not available on this platform yet".
+- Details and open points: `docs/concurrency-proposal.md` section 8, `docs/longtail.md` "Native task runtime".

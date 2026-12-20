@@ -1,0 +1,13 @@
+~ pending: phase 2. bounded Channel[T]: send/recv, close, `for v in ch` ends when the channel is closed and empty.
+define function main(): {
+   let jobs = Channel[int](2)
+   let out = Channel[int](8)
+   let worker = spawn<<@jobs, @out>>: {
+      for n in jobs do: { out.send(n * n) }
+      out.close()
+   }
+   for i in range(1, 6) do: { jobs.send(i) }
+   jobs.close()
+   for r in out do: { println(r) }
+   worker.join()
+}

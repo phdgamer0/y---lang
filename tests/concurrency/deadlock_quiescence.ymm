@@ -1,0 +1,5 @@
+~ pending: phase 2. design 10.4 case 2: every task blocked and no timer/I/O/thread can wake anyone (text provisional).
+define function main(): {
+   let a = Channel[int](1)
+   try: { a.recv() } catch DeadlockError as e do: { println(e.message) }
+}

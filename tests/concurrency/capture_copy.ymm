@@ -1,0 +1,14 @@
+~ pending: phase 2. design 3.1 capture table: `x` gives the task its own deep copy; the parent's value is unchanged.
+define function main(): {
+   let data = [[1, 2], [3]]
+   let t = spawn<<data>>: {
+      data[0].append(99)
+      return length(data[0])
+   }
+   println(t.join())
+   println(data)
+   let c = [10]
+   let u = spawn<<$c>>: { c.append(11) return c }
+   println(u.join())
+   println(c)
+}

@@ -1,0 +1,13 @@
+~ pending: phase 2. design 10.3: a type with __copy__ is never moved; the hook runs once, in the sender, at the capture.
+define class H: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+      define function __copy__(): { println("__copy__", self.n) return H(self.n) }
+   #protected:
+   #private:
+}
+define function main(): {
+   let h = H(1)
+   let t = spawn<<h>>: { return h.n }
+   println(t.join())
+}
