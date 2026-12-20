@@ -14,6 +14,11 @@
 #endif
 #include "ylang/conc.hpp"
 #include "ylang/fixed.hpp"
+// AddressSanitizer must be told about the stack switch: without it every exception thrown on a task stack is reported as a stack-buffer-overflow
+#if !defined(_WIN32) && (defined(__SANITIZE_ADDRESS__) || (defined(__has_feature) && __has_feature(address_sanitizer)))
+#define YL_ASAN_FIBERS 1
+#include <sanitizer/common_interface_defs.h>
+#endif
 #include "ylang/lexer.hpp"
 #include "ylang/parser.hpp"
 #include "ylang/vm.hpp"
@@ -52,6 +57,11 @@ struct Coro {
 #else
 	ucontext_t uc;
 	void *stack = nullptr;
+#ifdef YL_ASAN_FIBERS
+	void *asanFake = nullptr;              // the fake stack of this coroutine while it is switched out
+	const void *asanBottom = nullptr;      // its stack bounds (a task: its mmap; main: learnt at the first switch away from it)
+	size_t asanSize = 0;
+#endif
 #endif
 	bool made = false;
 };
@@ -252,6 +262,10 @@ void taskMain();
 VOID CALLBACK fiberEntry(PVOID) { taskMain(); }
 #else
 void trampoline() { taskMain(); }
+#ifdef YL_ASAN_FIBERS
+TaskRec *g_asanPrev = nullptr; // the coroutine that switched to the one now running: where its stack bounds are stored
+void asanLanded(void *fake); // after a switch: tell ASan (defined below, needs TaskRec)
+#endif
 #endif
 void coroPrepare(TaskRec *t) {
 #ifdef _WIN32
@@ -320,6 +334,18 @@ inline void ehSave(TaskRec *) {}
 inline void ehLoad(TaskRec *) {}
 #endif
 
+#ifdef YL_ASAN_FIBERS
+void asanLanded(void *fake) {
+	const void *ob = nullptr;
+	size_t os = 0;
+	__sanitizer_finish_switch_fiber(fake, &ob, &os);
+	if (g_asanPrev && !g_asanPrev->co.stack && !g_asanPrev->co.asanBottom) { // main: remember its stack for the way back
+		g_asanPrev->co.asanBottom = ob;
+		g_asanPrev->co.asanSize = os;
+	}
+}
+#endif
+
 void reapZombie() {
 	Sched &s = S();
 	if (s.zombie) {
@@ -348,11 +374,20 @@ void switchTo(TaskRec *n) {
 	ehLoad(n);
 	if (!n->co.made)
 		coroPrepare(n);
+#ifdef YL_ASAN_FIBERS
+	{
+		g_asanPrev = from;
+		__sanitizer_start_switch_fiber(from->st == TaskRec::Done ? nullptr : &from->co.asanFake, n->co.stack ? n->co.stack : n->co.asanBottom, n->co.stack ? kCStack : n->co.asanSize);
+	}
+#endif
 	n->st = TaskRec::Running;
 #ifdef _WIN32
 	SwitchToFiber(n->co.fiber);
 #else
 	swapcontext(&from->co.uc, &n->co.uc);
+#ifdef YL_ASAN_FIBERS
+	asanLanded(S().cur->co.asanFake); // resumed: `from` runs again (S().cur is it)
+#endif
 #endif
 	reapZombie();
 }
@@ -865,6 +900,9 @@ void taskBody(TaskRec *t) {
 void taskMain() {
 	reapZombie();
 	TaskRec *t = S().cur;
+#ifdef YL_ASAN_FIBERS
+	asanLanded(nullptr); // a new coroutine starts on its own stack
+#endif
 	taskBody(t);
 	finishTask(t);
 }
