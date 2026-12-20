@@ -1,0 +1,11 @@
+deadline hit
+still cancelled (sticky)
+None
+true
+false
+7 false
+ok
+cancel_after() takes a number of seconds that is not negative (0 or None clears the deadline)
+catch Error does not see it
+Program finished successfully in X seconds with code 0
+rc=0

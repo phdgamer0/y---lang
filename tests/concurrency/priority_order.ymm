@@ -1,0 +1,11 @@
+~ spawn ... at low|normal|high: when the parent blocks, the runnable tasks start high first, then normal, then low
+define function main(): {
+   let log = Mutex[list[str]]([])
+   let a = spawn<<@log>> at low: { let l = log.lock() l.append("low") }
+   let b = spawn<<@log>>: { let l = log.lock() l.append("normal") }
+   let c = spawn<<@log>> at high: { let l = log.lock() l.append("high") }
+   a.join()
+   b.join()
+   c.join()
+   println(log.lock())
+}

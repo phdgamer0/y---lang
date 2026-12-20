@@ -1,0 +1,16 @@
+~ a deadline also stops a task that computes and never waits (the loop back-edge check), and a task that blocks for ever on a channel
+define function main(): {
+   let spin = spawn<<>>: {
+      let n = 0
+      try: {
+         while n >= 0 do: { n = n + 1 }
+      } catch DeadlineError do: { println("spinner stopped") }
+   }
+   spin.cancel_after(0.05)
+   spin.join()
+   let ch = Channel[int](1)
+   let waiter = spawn<<@ch>>: { ch.recv() }
+   waiter.cancel_after(0.05)
+   waiter.join()
+   println(waiter.timed_out())
+}

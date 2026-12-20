@@ -906,9 +906,15 @@ int main(int argc, char *argv[]) {
 						continue;
 					bool sp = t.value == "spawn" && n.line == t.line && (n.type == TokenType::BITWISE_SHL || n.type == TokenType::IDENTIFIER);
 					bool sel = t.value == "select" && n.type == TokenType::COLON && i + 2 < ctoks.size() && ctoks[i + 2].type == TokenType::LBRACE;
-					bool gen = (t.value == "Channel" || t.value == "Atomic" || t.value == "Mutex") && n.type == TokenType::LBRACKET;
+					bool gen = (t.value == "Channel" || t.value == "Atomic" || t.value == "Mutex" || t.value == "RwLock") && n.type == TokenType::LBRACKET;
+					bool userCls = false; // a program's own class named Task or Thread is not the built-in
+					if ((t.value == "Task" || t.value == "Thread") && n.type == TokenType::DOT)
+						for (size_t k = 0; k + 2 < ctoks.size() && !userCls; k++)
+							userCls = ctoks[k].type == TokenType::CLASS && ctoks[k + 1].type == TokenType::IDENTIFIER && ctoks[k + 1].value == t.value;
+					if ((t.value == "Task" || t.value == "Thread") && n.type == TokenType::DOT && !userCls)
+						gen = true; // Task.each / Task.map / Task.fold, Thread.start
 					if (sp || sel || gen)
-						transpiler.unsupportedAt("concurrency (`" + t.value + "`: spawn, select, Task, Channel, Mutex, Atomic) is VM-only for now; run the program with `ymm file.ymm` instead of building it natively", t.line, t.col);
+						transpiler.unsupportedAt("concurrency (`" + t.value + "`: spawn, select, Task, Thread, Channel, Mutex, RwLock, Atomic) is VM-only for now; run the program with `ymm file.ymm` instead of building it natively", t.line, t.col);
 				}
 			}
 			bool strictOnce = false; // a strict program the strict backend refuses: its reason is reported once, at its own position

@@ -1,0 +1,12 @@
+true thread 1
+answer 42
+true
+4
+3
+["thread sees 4"]
+None
+true
+thread failed
+<Thread 'thread 1'>
+Program finished successfully in X seconds with code 0
+rc=0

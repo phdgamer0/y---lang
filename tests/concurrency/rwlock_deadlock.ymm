@@ -1,0 +1,27 @@
+~ RwLock deadlocks are found like Mutex ones: no upgrade, no re-lock, a cycle through two locks
+define function upgrade(rw): {
+   let _r = rw.read()
+   let _w = rw.write()
+}
+define function main(): {
+   let rw = RwLock[int](1)
+   try: { upgrade(rw) } catch DeadlockError as e do: { println(e.message) }
+   let _g = rw.write()
+   try: { let _x = rw.read() } catch DeadlockError as e do: { println(e.message) }
+   try: { let _x = rw.write() } catch DeadlockError as e do: { println(e.message) }
+   println(rw.try_read() === None)
+   let a = RwLock[int](0)
+   let b = RwLock[int](0)
+   let t1 = spawn<<@a, @b>>: {
+      let _x = a.write()
+      sleep(0.05)
+      try: { let _y = b.write() } catch DeadlockError do: { println("t1: deadlock found") }
+   }
+   let t2 = spawn<<@a, @b>>: {
+      let _y = b.read()
+      sleep(0.01)
+      try: { let _x = a.read() } catch DeadlockError do: { println("t2: deadlock found") }
+   }
+   t1.join()
+   t2.join()
+}

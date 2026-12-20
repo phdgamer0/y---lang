@@ -1,0 +1,7 @@
+task 'main' (line 4) asks for write() of a RwLock it holds a read guard of: there is no upgrade (use write() from the start)
+task 'main' (line 10) reads a RwLock it already holds for writing
+task 'main' (line 11) writes a RwLock it already holds for writing
+true
+t1: deadlock found
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1,0 +1,29 @@
+~ priority inheritance on a Mutex: a high task that waits for a lock a low task holds lifts the holder above the normal task
+~ (without inheritance the order would be: normal, low releases, high got the lock)
+define function main(): {
+   let m = Mutex[int](0)
+   let log = Mutex[list[str]]([])
+   let ch = Channel[int](1)
+   let low = spawn<<@m, @log, @ch>> at low: {
+      let _g = m.lock()
+      ch.send(1)
+      yield()
+      let l = log.lock()
+      l.append("low releases")
+   }
+   ch.recv()
+   let high = spawn<<@m, @log>> at high: {
+      let _g = m.lock()
+      let l = log.lock()
+      l.append("high got the lock")
+   }
+   let normal = spawn<<@log>>: {
+      let l = log.lock()
+      l.append("normal")
+   }
+   low.join()
+   high.join()
+   normal.join()
+   let l = log.lock()
+   for const s in l do: { println(s) }
+}

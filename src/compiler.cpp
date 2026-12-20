@@ -1551,7 +1551,7 @@ void ByteCodeCompiler::compileTry(TryStmt *t) {
 				addLocal(catchBlock.binding); // the caught error already sits in this slot
 			for (auto st : catchBlock.body)
 				compileStmt(st);
-			if (std::find(catchBlock.types.begin(), catchBlock.types.end(), "CancelledError") != catchBlock.types.end())
+			if (std::find(catchBlock.types.begin(), catchBlock.types.end(), "CancelledError") != catchBlock.types.end() || std::find(catchBlock.types.begin(), catchBlock.types.end(), "DeadlineError") != catchBlock.types.end())
 				compileShieldEnd(ln); // the handler of a cancellation is done: cancellation is on again (src/conc.cpp)
 			endScope(ln, 0);
 			done.push_back(emitJump(OpCode::OP_JUMP, ln, 0));

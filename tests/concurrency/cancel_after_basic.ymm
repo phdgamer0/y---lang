@@ -1,0 +1,31 @@
+~ cancel_after(seconds): the task gets a DeadlineError (a CancelledError, not an Error); timed_out() tells a deadline from a manual cancel
+define function main(): {
+   let t = spawn<<>>: {
+      try: { sleep(10) } catch DeadlineError do: { println("deadline hit") }
+      try: { sleep(1) } catch CancelledError do: { println("still cancelled (sticky)") }
+   }
+   t.cancel_after(0.05)
+   println(t.join())
+   println(t.timed_out())
+   let u = spawn<<>>: { sleep(10) }
+   u.cancel_after(0.05)
+   u.cancel()
+   u.join()
+   println(u.timed_out())
+   let v = spawn<<>>: { return 7 }
+   v.cancel_after(5)
+   println(v.join(), v.timed_out())
+   let w = spawn<<>>: {
+      try: { sleep(0.05) } catch CancelledError do: { println("not cancelled") }
+      return "ok"
+   }
+   w.cancel_after(3)
+   w.cancel_after(None)
+   println(w.join())
+   try: { w.cancel_after(-1) } catch ValueError as e do: { println(e.message) }
+   let x = spawn<<>>: {
+      try: { sleep(10) } catch Error then do: { println("wrong: Error caught it") } catch DeadlineError do: { println("catch Error does not see it") }
+   }
+   x.cancel_after(0.01)
+   x.join()
+}
