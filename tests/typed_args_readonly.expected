@@ -1,0 +1,142 @@
+warning[W0044 never-changed]: 'x' is never changed
+ --> typed_args_readonly.Y:4:8
+  |
+4 |    for x in xs do: { s += x }
+  |        ^ only read
+  = help: write `for const x in ...`
+  = suggestion: make it const: `for const`
+4 ~    for const x in xs do: { s += x }
+
+warning[W0044 never-changed]: 'xs' is never changed
+ --> typed_args_readonly.Y:7:20
+  |
+7 | define function at(xs: list[int], i: int) -> int: { return xs[i] + length(xs) }
+  |                    ^^ only read
+  = help: write `const xs` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const xs`
+7 ~ define function at(const xs: list[int], i: int) -> int: { return xs[i] + length(xs) }
+
+warning[W0044 never-changed]: 'i' is never changed
+ --> typed_args_readonly.Y:7:35
+  |
+7 | define function at(xs: list[int], i: int) -> int: { return xs[i] + length(xs) }
+  |                                   ^ only read
+  = help: write `const i` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const i`
+7 ~ define function at(xs: list[int], const i: int) -> int: { return xs[i] + length(xs) }
+
+warning[W0044 never-changed]: 'k' is never changed
+ --> typed_args_readonly.Y:8:45
+  |
+8 | define function count_in(d: dict[str, int], k: str) -> int: {
+  |                                             ^ only read
+  = help: write `const k` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const k`
+8 ~ define function count_in(d: dict[str, int], const k: str) -> int: {
+
+warning[W0044 never-changed]: 'xs' is never changed
+  --> typed_args_readonly.Y:20:23
+   |
+20 | define function ident(xs: list[int], ys: list[int]) -> bool: { return xs is ys }
+   |                       ^^ only read
+   = help: write `const xs` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const xs`
+20 ~ define function ident(const xs: list[int], ys: list[int]) -> bool: { return xs is ys }
+
+warning[W0044 never-changed]: 'ys' is never changed
+  --> typed_args_readonly.Y:20:38
+   |
+20 | define function ident(xs: list[int], ys: list[int]) -> bool: { return xs is ys }
+   |                                      ^^ only read
+   = help: write `const ys` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const ys`
+20 ~ define function ident(xs: list[int], const ys: list[int]) -> bool: { return xs is ys }
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> typed_args_readonly.Y:22:37
+   |
+22 | define function rsum(xs: list[int], i: int) -> int: {
+   |                                     ^ only read
+   = help: write `const i` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const i`
+22 ~ define function rsum(xs: list[int], const i: int) -> int: {
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> typed_args_readonly.Y:28:8
+   |
+28 |    for x in xs do: { s += x }
+   |        ^ only read
+   = help: write `for const x in ...`
+   = suggestion: make it const: `for const`
+28 ~    for const x in xs do: { s += x }
+
+warning[W0044 never-changed]: 's' is never changed
+  --> typed_args_readonly.Y:38:22
+   |
+38 | define function has3(s: set[int]) -> bool: { return 3 is in s }
+   |                      ^ only read
+   = help: write `const s` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const s`
+38 ~ define function has3(const s: set[int]) -> bool: { return 3 is in s }
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> typed_args_readonly.Y:46:14
+   |
+46 |          for x in xs do: { s += x }
+   |              ^ only read
+   = help: write `for const x in ...`
+   = suggestion: make it const: `for const`
+46 ~          for const x in xs do: { s += x }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> typed_args_readonly.Y:63:48
+   |
+63 |    try: { total([1, "x"]) } catch TypeError as e do: { println("TypeError total") }
+   |                                                ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+63 ~    try: { total([1, "x"]) } catch TypeError as _e do: { println("TypeError total") }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> typed_args_readonly.Y:64:58
+   |
+64 |    try: { count_in({"a": "x"}, "a") } catch TypeError as e do: { println("TypeError count_in") }
+   |                                                          ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+64 ~    try: { count_in({"a": "x"}, "a") } catch TypeError as _e do: { println("TypeError count_in") }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> typed_args_readonly.Y:65:72
+   |
+65 |    try: { total([true]) println("bool is an int") } catch TypeError as e do: { println("TypeError bool") }
+   |                                                                        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+65 ~    try: { total([true]) println("bool is an int") } catch TypeError as _e do: { println("TypeError bool") }
+
+warning: typed_args_readonly.Y (13 warnings)
+6 5
+5 0
+TypeError total
+TypeError count_in
+TypeError bool
+[1, 2, "s"]
+[1, 2] [1, 2, 3]
+[1, 2, 3] [1, 2, 3, 9]
+4 [1, 2, 3]
+false
+4 [1, 2, 3]
+[1, 2, 4, 7]
+10
+3.0 [1, 2]
+6
+[1, 2, 3] [1, 2, 3, 4]
+1
+[1, 2, 3, 4] 77 [1, 2, 3, 4]
+true
+[2, 4, 6, 8]
+[1, 2, 3, 4]
+4
+Program finished successfully in X seconds with code 0
+rc=0

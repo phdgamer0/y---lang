@@ -5381,9 +5381,10 @@ void VM::run(Chunk &chunk) {
 										}
 									}
 								}
-								if (func->returnSpec)
+								const bool ctorNone = func->isCtor && (func->returnType == ValueType::NONE || (func->returnSpec && func->returnSpec->alts.empty() && func->returnSpec->base == ValueType::NONE)); // D159: `__construct__(...) -> None` is accepted, the instance is not checked against it
+								if (func->returnSpec && !ctorNone)
 									enforceType(result, func->returnSpec, "the return value of '" + func->name + "'", line, col);
-								if (func->returnType != ValueType::NOTYPE &&
+								if (func->returnType != ValueType::NOTYPE && !ctorNone &&
 									 result.type != func->returnType &&
 									 !(func->returnType == ValueType::INSTANCE && func->returnSpec && !func->returnSpec->className.empty())) { // `-> Color`: enforceType above decided
 									if (result.type == ValueType::REFERENCE && result.get_ptr_safe() && result.get_ptr_safe()->type == func->returnType) {

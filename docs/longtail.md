@@ -1384,3 +1384,29 @@ Owner GO 2026-12-20, branch `strict/generics2` from `feature-transpiler`. User t
 - Not done: a "validated" flag/version cache. There is no mutation choke point (about 130 direct writes to the public `elements` / `items` containers), inner-collection mutation cannot reach the outer cache, and the argument is a fresh copy per call.
 - Done instead: single-pass validation for collections of one plain scalar element type (and plain dict sides), no cached state. 1000-element `list[int]`: 0.055 -> 0.020 s per 3000 calls (untyped 0.017). Test `tests/typed_args_flat`.
 - Open: a typed list argument is still shallow-copied on each call (about 55% of what is left); untyped read-only parameters are not. A ruling on that copy is the next lever.
+
+## Fixes 13 (branch `strict/fixes13`, from `feature-transpiler`, 2026-12-20, D159)
+
+Owner rulings 2026-12-20.
+
+1. **Typed collection parameters the body only reads are not copied (VM).** A call used to shallow-copy every list / set / dict argument (`applyMode` in `callValue`) and then `enforceType` it (fit pass, attach pass). The compiler now proves, per parameter, that the body only reads it and marks `ParamSpec::readOnly` (`src/readonly_param.hpp`, set in `emitFunction`; `YMM_NO_READONLY_ARGS=1` turns it off). The call then passes the caller's object as it is and only validates it (`checkFitOnly`: the `fitSpec` check, nothing attached to the caller's object).
+   * Proof rules (anything else keeps the copy): a plain function (no method, no capture list, not generic, not `cached`, no `-> @`); parameter typed `list[T]`, `set[T]` or `dict[K, V]` with `T`, `K`, `V` each `int`, `str` or `bool` (no `float` / fixed-width / class / union / `const` / nested: those widen or tag elements, or hand out inner objects that a copy shares); parameter plain (not `@`, `$`, variadic, kwargs). Every use of the name in the body must be one of: `xs[i]` read (not an assignment / `del` / `++` target), `for x in xs` (not `for @`), a comprehension source, an operand of a binary operator except `is` / `is not` (identity), a plain argument of `length` / `print` / `println` / `sum` / `min` / `max` / `str`. Not allowed: `return xs`, `let y = xs`, `[xs]`, f-string, method call on it, any `@` expression in the body (`return @xs[0]`, found by book example `ch05/p5/a31`), assignment, a nested function / lambda / class / import / spread in the body. The body may call nothing but those built-ins and may call no method (so nothing can change the caller's list while the function runs). Passing `xs` to another user function is not allowed either, so that function gets its own copy as before (a call to a function that is itself read-only is not an exception: the rule is "keep copying").
+   * Residual limit: an operator overload or `__str__` that runs implicitly on an object elsewhere in the body could change the caller's list through a global. The rule cannot see types in a single pass.
+   * Not copied means: no `elemSpec` attached to the caller's list by the call (it was attached to the copy before, so the caller never saw it either).
+   * Untyped parameters: the ruling text says they are not copied. The code copies them too (`p.mode == SHALLOW` in `inlineCall` / `callValue`); not changed here (no proof for untyped elements, and `D156` measured the typed case).
+   * Tests: `tests/typed_args_readonly` (also `.ymc` / `.yb`, and old native `tests/transpile/typed_args_readonly`): wrong elements still raise, a global that stores the list gets a copy, return / mutation inside / `is` / pass-on / recursion / float widening / methods / `@` / set / comprehension, caller mutation between calls. The output is identical with `YMM_NO_READONLY_ARGS=1`.
+   * Timings (Release, wall clock, whole process; before = `YMM_NO_READONLY_ARGS=1`, body `length(xs)` unless noted):
+
+| program | before | after |
+|---|---:|---:|
+| `list[int]` n=10, 200000 calls | 0.302 s | 0.147 s |
+| `list[int]` n=1000, 3000 calls | 0.059 s | 0.023 s |
+| `list[int]` n=100000, 30 calls | 0.083 s | 0.039 s |
+| `list[str]` n=1000, 3000 calls | 0.048 s | 0.021 s |
+| `dict[str,int]` n=1000, 3000 calls | 0.145 s | 0.121 s |
+| `dict[str,int]` n=100000, 30 calls | 0.618 s | 0.463 s |
+| summing body, n=1000, 3000 calls | 0.168 s | 0.161 s |
+| mixed (`xs[i]` 30000x, sum 3000x, dict `length` 30000x) | 0.98 s | 0.42 s |
+
+   The dict rows stay high because the key / value validation (`fitSpec` per entry) is still run on each call.
+2. **`__construct__(...) -> None`.** The VM raised `TypeError: Return type mismatch in '__construct__': expected None, got object()`. A constructor's result is the instance; when the declared result is `None` the VM no longer checks it (`ctorNone` in `OP_RETURN`). Any other declared type is checked as before. The strict checker already accepted it; the strict native backend and the old native backend already ignored the declared type, so all four agree (test `ctor_return_none` in `tests`, `tests/transpile`, `tests/strict/native`). Book examples with a `-> None` constructor (`ylang-book-work/examples/ch04`): `strict_unnarrowed_object`, `strict_protected_ctor`, `strict_instance_on_class`; all three are strict error examples that stop at the checker (S0041, S0021, S0039), so they were not affected at run time. The book was not edited.

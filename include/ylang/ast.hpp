@@ -187,6 +187,7 @@ struct ParamSpec {
 	int line = 0, col = 0; // where the name is written (strict mode points here)
 	bool written = false;  // `: T` was written (spec/type alone cannot tell `x` from `x: NoType`)
 	const SType *sty = nullptr; // strict files: the parameter's static type
+	bool readOnly = false; // the compiler proved a typed flat collection parameter is only read (src/readonly_param.hpp): the call skips the copy
 };
 // `function<<@a, $b, c, *>>(...)`: what a lambda or nested function takes from the scope that creates it, when it is created
 struct CaptureSpec {
