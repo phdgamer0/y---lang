@@ -33,6 +33,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <new>
 #include <thread>
@@ -1088,9 +1089,9 @@ void run(std::function<void()> root) {
 		int n = G.det ? 1 : G.nworkers_cfg > 0 ? G.nworkers_cfg : (int)std::max(1u, std::thread::hardware_concurrency());
 		if (n > 256) n = 256;
 		G.nworkers = n;
-		static std::vector<Sched *> extra; // the other workers' schedulers are kept between runs (their stack pools are reused)
-		while ((int)extra.size() < n - 1) { extra.push_back(new Sched()); extra.back()->id = (int)extra.size(); }
-		for (int i = 0; i < n - 1; i++) G.workers.push_back(extra[(size_t)i]);
+		static std::vector<std::unique_ptr<Sched>> extra; // the other workers' schedulers are kept between runs (their stack pools are reused)
+		while ((int)extra.size() < n - 1) { extra.push_back(std::make_unique<Sched>()); extra.back()->id = (int)extra.size(); }
+		for (int i = 0; i < n - 1; i++) G.workers.push_back(extra[(size_t)i].get());
 		if (n > 1) {
 			g_mt = true;
 			for (int i = 1; i < n; i++) threads.emplace_back(worker_thread, G.workers[(size_t)i]);
