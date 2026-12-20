@@ -1,3 +1,4 @@
-cannot capture 'list' by reference into a task: it is a list; only Mutex, RwLock, Atomic, Channel, Task or a 'let const' value can be shared (capture 'list' to give the task a copy)
+cannot capture 'items' by reference into a task: it is a list; only Mutex, RwLock, Atomic, Channel, Task or a 'let const' value can be shared (capture 'items' to give the task a copy)
 [1, 2, 3]
+Program finished successfully in X seconds with code 0
 rc=0

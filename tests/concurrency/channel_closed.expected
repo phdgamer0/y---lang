@@ -3,4 +3,5 @@ false
 1
 recv: channel is closed and empty
 send: channel is closed
+Program finished successfully in X seconds with code 0
 rc=0

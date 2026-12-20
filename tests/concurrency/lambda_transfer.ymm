@@ -1,11 +1,10 @@
-~ pending: phase 2/3 (Q6). a lambda written at the spawn/send site is checked there; any other function value is checked at run time; named functions always cross.
 define function named(): { return "named ok" }
 define function main(): {
    let t = spawn named()
    println(t.join())
    let n = 2
    let held = define lambda function<<@n>>(): { return n }
-   try: { spawn held() } catch TransferError as e do: { println("lambda with @ capture refused") }
+   try: { spawn held() } catch TransferError do: { println("lambda with @ capture refused") }
    let fine = define lambda function<<n>>(): { return n * 2 }
    let u = spawn fine()
    println(u.join())

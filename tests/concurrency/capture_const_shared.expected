@@ -1,4 +1,4 @@
-task: cannot modify a const value
-2
+5
 [1, 2, 3]
+Program finished successfully in X seconds with code 0
 rc=0

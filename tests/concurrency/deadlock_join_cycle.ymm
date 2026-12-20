@@ -1,4 +1,3 @@
-~ pending: phase 2. design 10.4 case 1: a join cycle with known holders raises in the task that would close it (text provisional).
 define function main(): {
    let box = Channel[Task](1)
    let t = spawn<<@box>>: {

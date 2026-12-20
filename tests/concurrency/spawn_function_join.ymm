@@ -1,4 +1,3 @@
-~ pending: phase 2 (VM tasks). spawn f(args) + join(): the result comes back, a task starts only when its parent blocks.
 define function fib(n: int) -> int: {
    if n < 2: { return n }
    return fib(n - 1) + fib(n - 2)

@@ -1,4 +1,3 @@
-~ pending: phase 2. design 10.8: the value of an unchosen `when ch.send(v)` case is not consumed (no __copy__ run for it, v still usable).
 define class H: {
    #public:
       define function __construct__(n): { let self.n = n }

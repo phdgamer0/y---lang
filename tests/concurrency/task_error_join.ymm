@@ -1,4 +1,3 @@
-~ pending: phase 2. join() re-raises the task's own error, not wrapped.
 define function boom(): { throw ValueError, "bad input" }
 define function main(): {
    let t = spawn boom()

@@ -1,3 +1,4 @@
 5
 closure captures 'n' by reference (@n); a closure that leaves its task must capture by value or '@const' of a frozen value
+Program finished successfully in X seconds with code 0
 rc=0
