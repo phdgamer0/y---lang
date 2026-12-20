@@ -7666,19 +7666,19 @@ Em Emitter::ex0(Expr *e, bool discard) {
 						for (LetStmt *l : (*it)->cfields) {
 							std::string n = l->name.substr(5);
 							if (!rs.insert(n).second) continue;
-							int own = 0, near = 0;
+							int own = 0, nearAcc = 0;
 							accOfInst(&ci, n, own);
-							for (CInfo *x : ci.mro) if (accOfInst(x, n, near) || (stAcc.count(x) && stAcc[x].count(n) && (near = stAcc[x][n], true))) break;
-							items.push_back(It{n, "o_->f_" + n, l->sty, own, near, true});
+							for (CInfo *x : ci.mro) if (accOfInst(x, n, nearAcc) || (stAcc.count(x) && stAcc[x].count(n) && (nearAcc = stAcc[x][n], true))) break;
+							items.push_back(It{n, "o_->f_" + n, l->sty, own, nearAcc, true});
 						}
 					for (CInfo *x : ci.mro) {
 						int perSection[3] = {0, 0, 0}; // the VM walks a class's variables in hash order: one per section is safe
 						for (LetStmt *l : x->statics) if (++perSection[stAcc.count(x) && stAcc[x].count(l->name.substr(4)) ? stAcc[x][l->name.substr(4)] : 0] > 1) unsup(g->name + " of a class with several class variables of one access level (the VM lists them in hash order)", e->line, e->col);
 						for (LetStmt *l : x->statics) {
 							std::string n = l->name.substr(4);
-							int own = stAcc.count(x) && stAcc[x].count(n) ? stAcc[x][n] : 0, near = 0;
-							for (CInfo *y : ci.mro) if (accOfInst(y, n, near) || (stAcc.count(y) && stAcc[y].count(n) && (near = stAcc[y][n], true))) break;
-							items.push_back(It{n, "sget_" + x->name + "_" + n + "()", l->sty, own, near, false});
+							int own = stAcc.count(x) && stAcc[x].count(n) ? stAcc[x][n] : 0, nearAcc = 0;
+							for (CInfo *y : ci.mro) if (accOfInst(y, n, nearAcc) || (stAcc.count(y) && stAcc[y].count(n) && (nearAcc = stAcc[y][n], true))) break;
+							items.push_back(It{n, "sget_" + x->name + "_" + n + "()", l->sty, own, nearAcc, false});
 						}
 					}
 					auto vexp = [&](const It &it) {
