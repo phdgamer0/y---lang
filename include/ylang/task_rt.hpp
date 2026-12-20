@@ -16,6 +16,9 @@
 #include <stdexcept>
 #include <string>
 #include <utility>
+#ifdef _MSC_VER
+#include "msvc_compat.hpp" // like the other public headers (this header is Linux-only today)
+#endif
 
 namespace ys {
 
