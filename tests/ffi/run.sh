@@ -72,6 +72,20 @@ for f in "$here"/*.ymm; do
 			continue
 		fi
 	fi
+	if [ "${name#dyn_}" != "$name" ] && [ "$name" != dyn_thread_callback ]; then # the compiled forms (-c: .ymc, -c -h: .yb) run like the source
+		"$ymm" -c "$name.ymm" >/dev/null 2>&1 && "$ymm" -c -h "$name.ymm" >/dev/null 2>&1
+		strip() { awk '/^warning\[/ { skip = 1 } skip { if ($0 == "") skip = 0; next } /^warning: / { next } /^ *[0-9]* \|/ { next } { print }' | grep -v '^Program finished'; }
+		a="$(printf '%s\n' "$out" | strip)"
+		for ext in ymc yb; do
+			c="$($to "$ymm" "$name.$ext" </dev/null 2>&1 | norm | strip)"
+			if [ "$a" != "$c" ]; then
+				echo "FAIL $name (.$ext): the compiled program prints something else"
+				diff <(printf '%s\n' "$a") <(printf '%s\n' "$c") | head -6
+				fail=$((fail + 1))
+				continue 2
+			fi
+		done
+	fi
 	pass=$((pass + 1))
 done
 [ $update = 1 ] && { echo "updated"; exit 0; }

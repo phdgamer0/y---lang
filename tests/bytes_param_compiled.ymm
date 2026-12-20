@@ -1,0 +1,10 @@
+~ a bytes parameter and result type survive -c (.ymc) and -c -h (.yb): the loader used to refuse them ("bad parameter type")
+define function echo(b: bytes) -> bytes: { return b }
+define function fill(b: @bytes) -> None: { b[0] = 7 }
+
+define function main() -> None: {
+   let data = bytes([1, 2, 3])
+   println(echo(data))
+   fill(@data)
+   println(data)
+}

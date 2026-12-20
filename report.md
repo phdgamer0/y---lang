@@ -2337,3 +2337,15 @@ Branch `strict/left2` from `feature-transpiler`; notes in `docs/longtail.md` ("L
 - Refcounts: local objects keep plain counts (tasks move only at release/acquire hand-offs); frozen graphs and sync objects get atomic counts (shared bit in the count word, 1% gate, fallback scoped borrows). New finding: about 22 plain `std::shared_ptr` uses in `strict_rt.hpp` turn atomic once any thread exists (same +15-42% trap as the VM) and `thread_local`s must become `TaskLocal`.
 - Also specified: `RwLock`, `Task.each/map/fold` (lazy splitting), priorities with inheritance, `Thread.start` (FFI thread affinity), `cancel_after`.
 - VM (Q7): recommend staying single worker in 1.1 (phase-1 numbers), revisit an opt-in multi-worker VM after native numbers; process pool rejected. Platforms, tests (TSan now meaningful), benchmark gates B0-B5, phases M0-M8 (native Linux core about 37-50 sessions). 11 owner questions.
+
+## FFI 1 (D167)
+
+Branch `ffi/core` from `feature-transpiler` (`9baea0b4`). `extern` blocks call C libraries; user documentation `docs/ffi.md`, rulings in `docs/ffi-proposal.md`, details `docs/longtail.md` "FFI 1".
+
+- Syntax as decided: `extern "m" | "libm.so.6": { define function cos(x: float64) -> float64 }`, `extern "m" as M:`, `as "symbol"`, `-> int32 errno`, `owned_str free "fn"`, `callback(...) [retained]`, `extern struct` (`packed(n)`, `align(n)`, nested, arrays). Plain `int` / `float` are refused in both modes.
+- VM through libffi (optional, `-DYLANG_FFI`); strict native calls scalars, bool, str, `owned_str`, ptr and `@scalar` directly through pointers resolved at program start; everything else in native is refused with a reason.
+- S0051-S0056, W0047, `FFIError`; `ptr` kind; `Ffi` module; `ymm explain` texts for all of them.
+- Cost for programs without `extern`: none measurable (17 benchmarks, two rounds). Extern call: about 0.75 us in the VM.
+- Tests: `tests/ffi` 9 programs plus the C library; platform notes: Linux built and tested; macOS and msys2 use pkg-config / find_library, MSVC keeps FFI disabled (documented).
+- Next: native structs and callbacks, `--ffi=link`, the header tool `y-ffi-gen`.
+

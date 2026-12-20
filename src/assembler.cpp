@@ -749,7 +749,7 @@ Chunk *loadAssembly(std::istream &is, CompiledSource *src) {
 						bool ic, iv, ik;
 						argss >> m >> t >> ic >> iv >> ik;
 						std::string rest;
-						if (argss.fail() || (argss >> rest) || m < 0 || m > (int)CopyMode::REF || t < 0 || t > (int)ValueType::FIXED)
+						if (argss.fail() || (argss >> rest) || m < 0 || m > (int)CopyMode::REF || t < 0 || t > (int)ValueType::BYTES)
 							throw std::runtime_error("bad parameter line in .yb file: " + line);
 						p.mode = static_cast<CopyMode>(m);
 						p.type = static_cast<ValueType>(t);
@@ -772,7 +772,7 @@ Chunk *loadAssembly(std::istream &is, CompiledSource *src) {
 						throw std::runtime_error("'.returnSpec' has no value in .yb file");
 					f->returnSpec = parseSpecLine(line.substr(12));
 				} else if (line.substr(0, 11) == ".returnType") {
-					f->returnType = static_cast<ValueType>(directiveInt(11, 0, (int)ValueType::FIXED));
+					f->returnType = static_cast<ValueType>(directiveInt(11, 0, (int)ValueType::BYTES));
 				} else if (line.substr(0, 13) == ".returnsConst") {
 					f->returnsConst = directiveInt(13, 0, 1);
 				} else if (line.substr(0, 11) == ".returnsRef") {
