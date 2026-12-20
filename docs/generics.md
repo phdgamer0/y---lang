@@ -1,6 +1,6 @@
-# Generics (versions 1 to 3)
+# Generics (versions 1 to 4)
 
-A generic function or class is written once with type parameters and used with any type. Generics are part of strict mode (`#mode=strict`); a file without the pragma accepts the same text and ignores the brackets. Version 2 (constraints, generic methods, constructor inference, generics across `import`) is described in the sections marked "version 2". Version 3 (narrowing a `T` value, overloaded generics, the `Box[float](1)` fix, and why there is no variance) is the last section before the errors. Design notes and the open questions that were ruled on: `docs/generics-design.md`.
+A generic function or class is written once with type parameters and used with any type. Generics are part of strict mode (`#mode=strict`); a file without the pragma accepts the same text and ignores the brackets. Version 2 (constraints, generic methods, constructor inference, generics across `import`) is described in the sections marked "version 2". Version 3 (narrowing a `T` value, overloaded generics, the `Box[float](1)` fix, and why there is no variance) is the last section before the errors. Version 4 (operator constraints `has`, type tests for collections and fixed-width types, downcasts, floats in `T` slots, reflection names, imports) is the section after it. Design notes and the open questions that were ruled on: `docs/generics-design.md`.
 
 ## Writing a generic
 
@@ -88,8 +88,8 @@ println(first[int]([1]))
 
 * A generic function or class declared in a strict module is imported by name like any other name; its instances are made in the importing file (the module is checked once on its own, with its own generics). The VM is unaffected (erased).
 * The importing file sees every generic of the module that has a name in the `import` list, and (so a generic method or a generic the first one uses can be written) the other generics of that module; names are file-wide, not scoped to a block.
-* An instance is type-checked in the importing file. It may use built-in names, its type parameters and the generics of its own module; a helper function or class of the module that the importing file does not have is refused with one S0046 message at the `import` line. Pass the helper as an argument, or import it too (an instance is code of the importing file: any name it uses must exist there).
-* `import "m.ymm"` (the namespace form) does not give access to generics: write the names in the import.
+* An instance is type-checked in the importing file. It may use built-in names, its type parameters and the generics of its own module; a helper *function* of the module is found in the module (version 4, "6. Imports"); a helper class the importing file does not have is refused with one S0046 message at the `import` line (import it too).
+* `import "m.ymm"` (the namespace form) gives access to generic functions as `m.first(xs)` since version 4 (see "6. Imports").
 
 ## Version 3
 
@@ -140,16 +140,97 @@ define class Box[T]: { ... define function tag[U](const u: U) -> str: ...  defin
 
 A parameter written `T` whose type argument is `float` used to keep an int on the VM (erased) and become a float natively. The checker now converts at the call: an `int` argument for a parameter of an instance that was written `T` (`Box[float](1)`, `put(2)` on a `Box[float]`, `same(1, 2.5)`, `let b: Box[float] = Box(3)`, also named arguments) is wrapped in `float(...)` in the program, so the VM and the native backend both print `1.0`. This is what `let x: float = 1` does everywhere else (the typed binding converts), done at the call because the VM has no type argument at run time and cannot convert by itself. Not covered: an int stored into a `T` field of a `Box[float]` from outside (`b.value = 3`), an int in a list literal passed for `list[T]` with `T = float`, an int returned through a `T` result: write `3.0`. A dynamic file (no pragma) has no checker and keeps the int, as for every type parameter.
 
+## Version 4
+
+Everything here is decided while the program is checked or when an instance is made. The VM runs the same erased code as before (it is not slower: the checker only rewrites a few int literals into float literals), and an instance is still an ordinary function or class in the native backend: no boxing, no virtual call, no run-time type dispatch is added.
+
+### 1. Operator constraints: `[T: has __plus__ and __less__]`
+
+```
+define function total[T: has __plus__](xs: list[T], start: T) -> T: {
+   let acc: T = start
+   for const x in xs do: { acc = acc + x }
+   return acc
+}
+define function biggest[T: has __less__](const a: T, const b: T) -> T: { if a < b: { return b } return a }
+total([1, 2, 3], 0)                    ~ 6
+total(["a", "b"], "")                  ~ "ab"
+total([Vec(1, 2), Vec(3, 4)], Vec(0, 0))    ~ a class with __plus__
+```
+
+Options considered: (a) a `define protocol` declaration with method signatures (new statement, a second place to look, a signature language); (b) built-in names `Addable`, `Ordered`, `Hashable` (a closed list, and a name says nothing about which operator the body uses); (c) `T: has` followed by the operator methods. Chosen (c). The names are the operator methods the language already has (`__plus__`, `__less__` ...: what a class writes to overload `+`, `<`), so there is nothing new to learn, a body that uses `a + b` has an obvious line to add, and the error says which name is missing. `and` joins the names (a comma separates type parameters: `[T: has __plus__ and __less__, U]`).
+
+* The names: `__plus__ __minus__ __times__ __divide__ __int_divide__ __modulo__ __power__ __bit_and__ __bit_or__ __bit_xor__ __bit_shl__ __bit_shr__` (`a op b`: a `T`), `__less__` (`< > <= >=`), `__greater__` (`> <`), `__less_eq__`, `__greater_eq__` (a `bool`), `__negative__` (`-a`: a `T`). `__less__` is enough for all four comparisons, as for a class.
+* **Checked structurally at every instantiation** (call, explicit type arguments, `Acc[Vec]`, `inherits Base[Vec]`): the type argument must make `a op b` valid with both operands of that type, and an arithmetic result must be that type again. So `int` has `__plus__` and `__int_divide__` but not `__divide__` (`int / int` is a float), `float` has `__divide__`, `str` has `__plus__` and `__less__`, a class has what it defines. Otherwise S0047 generic-bound names the missing method. An unknown name is S0047 at the constraint.
+* Inside the body `a op b` needs both operands to be the same type parameter (a literal does not fit a `T`) and gives `T` (or `bool`); also `t += a`. Anything the constraint does not name is S0043 and the help line says which `has` to add.
+* **Native**: nothing is added. For `T = Vec` `acc + x` is the class's `__plus__` call, for `T = int` the native `+`; the instance is chosen when it is made, exactly as if the function had been written for that type.
+* Not offered: constraints by a method with a signature (`has size() -> int`). A body that needs methods takes a class bound (`[S: Shape]`), a body that needs an operation takes `has`; a function argument covers the rest.
+
+### 2 and 3. Type tests for collections and fixed-width types, downcasts
+
+```
+define function kind[T](const x: T) -> str: {
+   if x is list: { return "list of " + string(length(x)) }
+   elif x is uint8: { return "byte" }
+   elif x is Circle as const c: { return "circle " + string(c.radius()) }   ~ T = Shape
+   return "other"
+}
+```
+
+* `x is list`, `x is dict`, `x is set`, `x is tuple`, `x is vector`, `x is bytes`, `x is bigint`, `x is uint8` (every fixed-width type) and `typeof(x) === "list"` are accepted for a `T` value (they were S0045).
+* While `T` is opaque the generic is checked once and the branch of such a test is **not checked** (its value has no type yet: the element type depends on `T`). Every instance where the test is decided true checks the branch with the real type (`T = list[int]`: `x` is a `list[int]` there), a dead branch is dropped as before (version 3). The price: a mistake inside the branch is reported for the instance that reaches it, not at the declaration.
+* A downcast (`T = Shape`, `x is Circle`) is an ordinary run-time class test in the instance: `x` is a `Shape` and the test narrows it like any other class value. A union argument (`kind[int | list[int]]`) is a run-time test with the union narrowing of strict mode.
+* The element type itself cannot be tested (`x is list[int]` is not y--: the VM keeps no element type on a list). What the instance knows is already there: with `T = list[int]` the narrowed value has type `list[int]`.
+* Still refused (S0045): a test that is not a type test of `T` at all.
+* Native limits that are not generic ones: an `as` binding of a list or fixed-width value keeps the program on the old backend (use the value itself after the test).
+
+### 4. Floats in `T` slots
+
+An int that reaches a slot written `T` of an instance where `T` is float is a float on the VM as well: besides the call arguments of version 3, an assignment to a `T` field (`b.value = 3`), to an element of a `list[T]` field (`b.items[0] = 5`, `b.items = [1, 2]`) and the elements of a literal list, set, dict or tuple passed for `list[T]`, `dict[K, T]` ... are converted by the checker. An int literal becomes the float literal (`3` is `3.0` in the program), any other int expression is wrapped in `float(...)`. Cost: none for a literal, one conversion call for an int variable (what a typed `float` binding does anyway). A float value, or `T = int`, is not touched. What stays: a method call that stores into the erased collection (`b.items.append(4)`) keeps the int on the VM: write `4.0`; and a field whose first value is `None` locks its type on the VM (`Box[float | None](None)` then `b.value = 1.5` is a TypeError there).
+
+### 5b. Variance: `Box[Circle]` for `Box[Shape]`
+
+Options considered: (a) declaration-site variance (`Box[out T]`): sound only for a class with `const` fields and no mutating method, and still impossible natively (`Box_Circle` and `Box_Shape` are unrelated C++ classes; a copy loses identity and later changes); (b) read-only conversion at the call (`Box[Shape](bc)`): a copy, not the same object, and `Box[int]` as `Box[float]` makes the VM/native divergence of version 3 systematic; (c) keep invariance and make the refusal teach the ways out. Chosen (c), with its own code S0058 generic-variance (it was a plain type mismatch) whose message names both types and the two fixes that are sound and cost nothing:
+
+```
+define function show[S: Shape](const b: Box[S]) -> str: { ... }     ~ takes Box[Circle], Box[Shape], lists of them: one instance per type
+let b: Box[Shape] = Box(Circle(2.0))                                  ~ a fresh value takes T from the declaration
+show(Box(Circle(3.0)))                                                  ~ so does a fresh argument
+```
+
+What is refused is only an existing variable or field of one instance passed or assigned where the other is wanted: it can be changed through either name, so no zero-cost conversion exists. `list`, `dict`, `set` stay invariant.
+
+### 6. Imports
+
+```
+import "mod_generics.ymm"                       ~ the namespace form
+println(mod_generics.first([3, 4]), mod_generics.twice(2.5), mod_generics.first[float]([1.5]))
+import loud from "mod_gen_helper.ymm"           ~ loud calls shout() of its module: the instance finds it there
+```
+
+* **Namespace form**: `m.first(xs)` and `m.first[float](xs)` infer, check and instantiate like a named import; the instance is a function of the importing file (`m_first_int` natively; `m.first[int]` in messages) and a call is the ordinary call of that instance. The VM runs the erased original through the module object as before. Overloaded generic functions of the module work (`m.show(...)`). Generic classes of the module are still named, not qualified: `import Stack from "m.ymm"` (a type `m.Stack[int]` is not offered; the class names of a namespace-imported module are file-wide like those of a named import).
+* **Helper functions**: an instance is the module's code, so a name of the module's top level resolves in the module before the importing file's own: an instance of `loud` calls the module's `shout` even when the importing file defines another `shout`, and needs no `import shout`. The helper is visible to instances only: the importing file's own code still needs the import. Not yet: a helper *class* the importer did not import, and a generic of the module called by another generic of the module through the namespace form (qualified names are not visible inside the module's code): both stay the one S0046 at the `import` line, with the name.
+* Cost: none at run time; the checker loads the module's function table once per import.
+
+### 5a. Results that the VM shares (not done)
+
+A generic call whose result is the very string or list of a collection and is kept as a list element, a receiver, an index base or a returned call (`[first(xs), 1]`, `first(xs).append(3)`) still keeps the program on the old backend (`ymm --emit-cpp --strict-report` says why). Making it native needs the instance to return the element cell instead of a value (`ys::Cp<T>`), i.e. a second C++ function per instance and a cell-taking use at the call: the design is in "v4 decisions"; the cheap alternatives (copy on the VM or in the native instance) would change what the VM does today, so they are the owner's call.
+
+### 7. Names
+
+The program sees the name it wrote everywhere at run time: `__class_name__` (also `Box[int].__class_name__`), `<Box instance>`, error messages and the names of generic methods (`map`, never `map_str`). Reflection tables (`__function_names__`, `__function_count__`) list a generic method once under the name written, for every instance, whether or not that instance made one; the native backend now gives the same text as the VM. Compile-time messages print the source form `Stack[int]`. The VM cannot print `Stack[int]` at run time (it has no type arguments), so run-time text is `Stack` on both.
+
 ## Errors
 
 | code | kind | when |
 |---|---|---|
 | S0042 | generic-arity | wrong number of type arguments (also for a method), or a generic class named without them |
-| S0043 | generic-operation | an operation on a `T` value that its constraint (or, unconstrained, version 1) does not allow |
+| S0043 | generic-operation | an operation on a `T` value that its constraint (or, unconstrained, version 1) does not allow; with `has`, an operator the constraint does not name or a mixed operand |
 | S0044 | generic-conflict | the arguments give `T` two types (`same(1, "x")`) |
-| S0045 | generic-narrow | a type test on a `T` value that cannot be narrowed (a collection, a fixed-width type, a downcast to a subclass of the argument) |
+| S0045 | generic-narrow | a test on a `T` value that is not a type test the checker can read (collections, fixed-width types and downcasts are accepted since version 4) |
 | S0046 | generic-unsupported | an overload of a generic that the VM could not tell apart from it, a generic class defined twice, a nested generic function, several generic functions behind one function value, a generic function as a value without type arguments, an instantiation that never ends (`f[T]` calling `f[list[T]]`), an imported generic that needs a name its importer does not have |
-| S0047 | generic-bound | a type argument that does not satisfy the constraint of its type parameter |
+| S0047 | generic-bound | a type argument that does not satisfy the constraint of its type parameter (a type, a class, or `has` operators), an unknown name in `has` |
+| S0058 | generic-variance | an instance of a generic class where another instance of the same class is wanted (`Box[Circle]` for `Box[Shape]`) |
 
 A type that cannot be inferred is the existing `cannot-infer-type` (S0023) with the hint to write the type argument. `ymm explain S0043` has the long text.
 
@@ -161,12 +242,15 @@ A type that cannot be inferred is the existing `cannot-infer-type` (S0023) with 
 * **Cost**: code size grows with the number of distinct instances, and every method of a class instance is compiled even if the program calls only some. A generic that is checked once for the opaque `T` and once per instance reports each error once (same position and kind).
 * The generic body is checked once with `T` opaque (`TK::Var`), so a mistake is found without any call; instances are checked again with real types. Because the checker repeats its pass until no instance is missing (a few passes for nested generics), a program with generics is checked slightly slower.
 
-## Limits (ideas for later)
+## Limits (what is still not offered)
 
-* a trait-like "has `__plus__`" constraint; a downcast narrowing (`T = Shape`, `x is Circle`); narrowing a collection type from `T`
-* the native backend keeps its general limits for each instance: a result that is the very string or list of a collection and is kept as a list element, a receiver, an index base or a returned call (`[first(xs), 1]`, `first(xs).append(3)`) keeps the program on the old backend (`ymm --emit-cpp --strict-report` says why). A result that only goes into a `let` or a plain assignment is a copy in the VM, and native now.
-* an int stored into a `T` field of a `Box[float]` or a `list[T]` literal with `T = float` keeps the int on the VM and widens natively: the call-argument case is fixed in version 3, the rest is not (write `1.0`).
-* instance methods of generic methods show in reflection on the native backend only; `Stack_int`-style instance names never appear in output, `map_str`-style method names can in an error trace on the native backend.
+* constraints by a method with a signature (`has size() -> int`): use a class bound `[S: Shape]` or a function argument.
+* `x is list[int]` (an element type in a test): the VM keeps no element type; test `x is list` and let the instance decide.
+* variance (`Box[Circle]` for `Box[Shape]`): refused with S0058 and the ways out (above).
+* a generic call whose result the VM shares and that is kept as a list element, receiver, index base or returned call keeps the program on the old backend (5a above).
+* a method that stores into an erased collection (`b.items.append(4)` of a `Box[float]`) keeps the int on the VM: write `4.0`; a `T` field whose first value is `None` locks its type on the VM.
+* a helper class of an imported module that the importer did not import; `m.Stack[int]` as a type in the namespace form.
+* an `as` binding of a list, dict or fixed-width value stays native-refused (general native limit, not a generic one).
 
 ## v2 decisions (for the owner)
 
@@ -185,3 +269,14 @@ A type that cannot be inferred is the existing `cannot-infer-type` (S0023) with 
 2. Narrowing: checked once with the narrowed type; instances decide the test statically and drop the dead branch (a checker rewrite of the instance, so the native emitter never sees it). Tested types: int, float, bool, str, None, classes; collections, fixed-width types and downcasts stay S0045.
 3. Overloaded generics: allowed when told apart by arity or by parameter kind (the VM erases type parameters and must make the same choice as the checker); a generic and a plain function of one name follow the same rule. No tie-break rules for erased overlaps: they are refused at the declaration.
 4. `Box[float](1)`: the checker converts an int argument for a `T`-written parameter of an instance whose type argument is float (`float(x)` inserted in the program), because the VM cannot. Not complete (fields, literals, results).
+
+## v4 decisions (for the owner)
+
+1. Operator constraints are written `[T: has __plus__ and __less__]` (the language's own operator method names), checked structurally at each instantiation, one instance per type argument. Not offered: constraints with method signatures.
+2. A type test of a collection or fixed-width type on a `T` value is accepted; while `T` is opaque its branch is not checked, every instance that reaches it checks it (errors inside such a branch show per instance). The downcast `x is Circle` for `T = Shape` is a run-time class test (S0045 is left for tests the checker cannot read).
+3. `x is list[int]` is not offered (the VM keeps no element type).
+4. An int that reaches a `T` slot of an instance where `T` is float is converted by the checker (field assignment, element store of a field list, literal collections passed for `list[T]` / `dict[K, T]` / tuples). Int literals become float literals. The method-call stores into an erased collection and the `None`-locked field are not covered.
+5. Variance stays refused (S0058 generic-variance, a better message, no new feature): it is the only sound answer on the native backend without copies.
+6. Namespace-form imports reach generic functions (`m.f(xs)`); helper functions of the module resolve in the module for an instance. Helper classes and namespaced generic classes are not done.
+7. Reflection tables and `__class_name__` agree on both backends: the program's own names (`Box`, `map`), a generic method listed once whether or not an instance exists; `__function_count__` is native now (the other count and name tables are still VM-only and keep the program on the old backend instead of producing invalid C++).
+8. 5a (kept generic results the VM shares) is not done: two ways exist and both change an observable: return the element cell from the instance (an extra function per instance), or make the VM copy a generic result at the kept use. Owner: which?

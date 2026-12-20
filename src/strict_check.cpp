@@ -64,6 +64,7 @@ const std::vector<LintInfo> &strictTable() {
 		{"ffi-unavailable-platform", "an `extern` block in a program built for a target without dynamic libraries (WASM)"},
 		{"ffi-call", "a call of an extern function that breaks its declaration (a variadic argument without a fixed-width type, an out-parameter that is not a variable)"},
 		{"read-guard-write", "a write through the guard of `RwLock.read()`: a read guard is a const view of the value (use write() to change it)"},
+		{"generic-variance", "an instance of a generic class used where another instance of the same class is wanted (`Box[Circle]` for `Box[Shape]`): generic classes are invariant"},
 	};
 	return table;
 }

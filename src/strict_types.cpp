@@ -9,6 +9,7 @@
 #include "ylang/ffi.hpp"
 #include "ylang/parser.hpp"
 #include <algorithm>
+#include <cstdio>
 #include <fstream>
 #include <optional>
 #include <sstream>
@@ -52,6 +53,19 @@ Diagnostic &StrictTc::err(const char *kind, const std::string &title, int line, 
 void StrictTc::mismatch(const std::string &what, TypeP got, TypeP want, Expr *at, const std::string &extra) {
 	if (got->k == TK::Invalid || want->k == TK::Invalid)
 		return;
+	if (got->k == TK::Class && want->k == TK::Class && got != want) { // generics 4: Box[Circle] where Box[Shape] is wanted (or the other way): invariant, with the reasons and the ways out
+		const GenInst *gi = gen::instOf(got->name), *wi = gen::instOf(want->name);
+		if (gi && wi && gi->generic == wi->generic && gi->args.size() == wi->args.size()) {
+			bool related = false;
+			for (size_t i = 0; i < gi->args.size(); i++)
+				related = related || (gi->args[i] != wi->args[i] && (strictAssignable(gi->args[i], wi->args[i]) || strictAssignable(wi->args[i], gi->args[i])));
+			if (related) {
+				err("generic-variance", "cannot " + what + ": found " + got->str() + ", expected " + want->str() + ": a generic class is invariant", at->line, at->col, "", got->str())
+					.helps.push_back("`" + got->str() + "` and `" + want->str() + "` are different types (as `list[Circle]` is not a `list[Shape]`): the value can be changed through either name, and natively they are two classes. Make the value with the wanted type (`let b: " + want->str() + " = " + gi->generic + "(...)` takes the type argument from the declaration), or write the function for any argument: `[S: Shape](b: " + gi->generic + "[S])`");
+				return;
+			}
+		}
+	}
 	Diagnostic &d = err("type-mismatch", "cannot " + what + ": found " + got->str() + ", expected " + want->str(), at->line, at->col, "", got->str());
 	if (got->k == TK::Int && want->k == TK::BigInt)
 		return;
@@ -114,6 +128,15 @@ TypeP StrictTc::resolveSpec(const TypeSpec *s, ValueType base, bool havePlain, i
 	}
 	if (!s->tvar.empty()) {
 		if (!s->tbound) return tVar(s->tvar);
+		if (!s->tbound->has.empty()) { // `[T: has __plus__]`
+			int hl = line, hc = col;
+			if (!s->tbound->className.empty()) std::sscanf(s->tbound->className.c_str(), "%d:%d", &hl, &hc); // the constraint's own position: the parameter and the result of one declaration report it once
+			for (auto &n : s->tbound->has)
+				if (!hasOpKnown(n))
+					err("generic-bound", "'" + n + "' in the constraint of " + s->tvar + " is not an operator method", hl, hc, n, "unknown operator method")
+						.helps.push_back("the names are the operator methods of the language: __plus__, __minus__, __times__, __divide__, __int_divide__, __modulo__, __power__, __less__, __greater__, __less_eq__, __greater_eq__, __negative__, __bit_and__, __bit_or__, __bit_xor__, __bit_shl__, __bit_shr__");
+			return tVarHas(s->tvar, s->tbound->has);
+		}
 		TypeP b = resolveSpec(s->tbound.get(), ValueType::NOTYPE, false, line, col, "the constraint of " + s->tvar);
 		if (b->k == TK::Invalid) return tVar(s->tvar);
 		return tVarBound(s->tvar, b->k == TK::Union ? b->args : std::vector<TypeP>{b});
@@ -477,8 +500,10 @@ void StrictTc::buildClass(ClassStmt *c, const std::shared_ptr<StrictModule> &) {
 					fi.isConst = true;
 					fi.type = tEnum(c->name);
 					cd->enumMembers.push_back({n, t});
-				} else if (l->spec)
+				} else if (l->spec) {
 					fi.type = resolveSpec(l->spec.get(), ValueType::NOTYPE, false, l->line, l->col, "field '" + n + "'");
+					fi.viaTvar = l->spec->viaTvar();
+				}
 				cd->fields[n] = fi;
 			} else if (m->type == StmtType::MULTI_LET) {
 				auto *ml = static_cast<MultiLetStmt *>(m);
@@ -519,8 +544,10 @@ void StrictTc::buildClass(ClassStmt *c, const std::shared_ptr<StrictModule> &) {
 				fi.isConst = l->isConst;
 				fi.isStatic = l->name[0] == 'o';
 				fi.line = l->line;
-				if (l->spec)
+				if (l->spec) {
 					fi.type = resolveSpec(l->spec.get(), ValueType::NOTYPE, false, l->line, l->col, "field '" + n + "'");
+					fi.viaTvar = l->spec->viaTvar();
+				}
 				cd->fields[n] = fi;
 			}
 }
@@ -603,6 +630,10 @@ void StrictTc::pop() {
 }
 VarInfo *StrictTc::lookup(const std::string &n) {
 	for (size_t i = scopes.size(); i-- > 0;) {
+		if (i == 0 && inImported && !hiddenFuncs.empty()) { // the code of an instance is the module's code: a name of the module's top level is the module's, before the importing file's own
+			auto h = hiddenFuncs.find(n);
+			if (h != hiddenFuncs.end()) return &h->second;
+		}
 		auto it = scopes[i].find(n);
 		if (it != scopes[i].end())
 			return &it->second;
@@ -849,9 +880,28 @@ void StrictTc::checkImport(ImportStmt *s) {
 			vi.type = tModule(vi.module);
 			vi.isConst = true;
 			declare(nm, vi);
+			gen::addImported(mod->program, s, s->line, s->col, lib, nm); // generic functions of the module: `nm.first(xs)` (the instances are made in this file)
+			for (auto &kv : mod->funcs) { // the helpers an instance may call, found in the module's scope
+				if (kv.second.empty() || (kv.second[0]->decl && !kv.second[0]->decl->typeParams.empty())) continue;
+				VarInfo hv;
+				hv.kind = VarInfo::Function;
+				hv.funcs = kv.second;
+				hv.type = kv.second[0]->type;
+				hv.isConst = true;
+				hiddenFuncs[kv.first] = hv;
+			}
 			return;
 		}
 		gen::addImported(mod->program, s, s->line, s->col, lib); // generics of the module: their instances are made in this file
+		for (auto &kv : mod->funcs) { // the helpers an instance of one of those generics may call, found in the module's scope
+			if (kv.second.empty() || (kv.second[0]->decl && !kv.second[0]->decl->typeParams.empty())) continue;
+			VarInfo hv;
+			hv.kind = VarInfo::Function;
+			hv.funcs = kv.second;
+			hv.type = kv.second[0]->type;
+			hv.isConst = true;
+			hiddenFuncs[kv.first] = hv;
+		}
 		std::vector<std::string> names = s->symbols;
 		if (names.size() == 1 && names[0] == "*") {
 			names.clear();
@@ -1502,6 +1552,20 @@ void StrictTc::checkAssign(AssignStmt *a) {
 	}
 	if (a->op == TokenType::ASSIGN || a->op == TokenType::COLON_EQ) {
 		TypeP vt = expr(a->value, target);
+		if (target->k != TK::Invalid && a->value && a->target && !quiet) { // generics 4: an int stored into a `T` field / element that is float in this instance
+			bool viaT = false;
+			for (Expr *x = a->target; x && !viaT;) {
+				if (x->type == ExprType::GET) {
+					auto *g = static_cast<GetExpr *>(x);
+					TypeP ot = g->object->sty;
+					if (ot && ot->k == TK::Class)
+						if (const FieldInfo *f = findField(ot->name, g->name)) viaT = f->viaTvar;
+					x = g->object;
+				} else if (x->type == ExprType::INDEX) x = static_cast<IndexExpr *>(x)->base;
+				else break;
+			}
+			if (viaT && widenErased(a->value, target)) vt = a->value->sty ? a->value->sty : vt;
+		}
 		if (a->target && a->target->type == ExprType::VAR && target->k != TK::Invalid) {
 			checkAgainst(a->value, target, "assign to '" + static_cast<VarExpr *>(a->target)->name + "'");
 			killNarrow(static_cast<VarExpr *>(a->target)->name);

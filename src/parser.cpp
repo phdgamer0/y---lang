@@ -348,6 +348,9 @@ static void probeImportedGenerics(const string &modulePath, const std::set<strin
 Parser::Parser(vector<Token> &t) : tokens(t) {
 	for (const char *n : {"Channel", "Atomic", "Mutex", "RwLock"}) // built-in generic constructors: `Channel[int](4)` (the element type travels as a marker string, see concTypeMarker)
 		genericNames.insert(n);
+	for (size_t i = 0; i + 1 < tokens.size(); i++) // `import "file.ymm"` (the namespace form): `m.first[int](xs)` writes type arguments for any generic of the module
+		if (tokens[i].type == TokenType::IMPORT && tokens[i + 1].type == TokenType::STRING && (i + 2 >= tokens.size() || tokens[i + 2].type != TokenType::FROM))
+			probeImportedGenerics(tokens[i + 1].value, {}, true, genericNames);
 	for (size_t i = 0; i + 3 < tokens.size(); i++) // `import a, b from "file.ymm"` / `import * from "file.ymm"`
 		if (tokens[i].type == TokenType::IMPORT) {
 			size_t k = i + 1;
@@ -1175,7 +1178,7 @@ Expr *Parser::parsePrimary() {
 							mode = CopyMode::REF;
 						if (pspec->alts.empty() && pspec->isConst)
 							isConst = true;
-						viaT = pspec->fromTvar || (pspec->alts.size() == 1 && pspec->alts[0]->fromTvar);
+						viaT = pspec->viaTvar();
 						if (pspec->isPlain())
 							pspec = nullptr;
 					}
@@ -1615,6 +1618,20 @@ ValueType Parser::typeNameToValueType(const string &t, const Token &at) {
 }
 
 // type := alt ('|' alt)* ; alt := ('@' | 'const')* name '(' [defaults] ')' ['[' type (',' type)* ']']
+// generics 4: the constraint of a type parameter: a type (`int | float`, `Shape`) or the operators it must support (`has __plus__ and __less__`)
+std::shared_ptr<TypeSpec> Parser::parseTypeBound() {
+	if (peek().type == TokenType::IDENTIFIER && peek().value == "has" && pos + 1 < tokens.size() && tokens[pos + 1].type == TokenType::IDENTIFIER) {
+		auto s = std::make_shared<TypeSpec>();
+		s->className = std::to_string(peek().line) + ":" + std::to_string(peek().col); // where the constraint is written (an error about it points here)
+		advance();
+		do {
+			consume(TokenType::IDENTIFIER, "Expected an operator method name after 'has' (`__plus__`, `__less__`, ...)");
+			s->has.push_back(tokens[pos - 1].value);
+		} while (match(TokenType::AND));
+		return s;
+	}
+	return parseTypeSpec(false);
+}
 std::shared_ptr<TypeSpec> Parser::parseTypeSpec(bool topLevel, bool elemConst) {
 	vector<std::shared_ptr<TypeSpec>> alts;
 	do {
@@ -2209,7 +2226,7 @@ Stmt *Parser::parseStmt() {
 				do {
 					consume(TokenType::IDENTIFIER, "Expected a type parameter name");
 					typeParams.push_back(tokens[pos - 1].value);
-					typeBounds.push_back(match(TokenType::COLON) ? parseTypeSpec(false) : nullptr); // `[T: int | float]`, `[T: Shape]`
+					typeBounds.push_back(match(TokenType::COLON) ? parseTypeBound() : nullptr); // `[T: int | float]`, `[T: Shape]`, `[T: has __plus__ and __less__]`
 				} while (match(TokenType::COMMA));
 				consume(TokenType::RBRACKET, "Expected ']' after the type parameters");
 			}
@@ -2322,7 +2339,7 @@ Stmt *Parser::parseStmt() {
 				do {
 					consume(TokenType::IDENTIFIER, "Expected a type parameter name");
 					typeParams.push_back(tokens[pos - 1].value);
-					typeBounds.push_back(match(TokenType::COLON) ? parseTypeSpec(false) : nullptr); // `[T: int | float]`, `[T: Shape]`
+					typeBounds.push_back(match(TokenType::COLON) ? parseTypeBound() : nullptr); // `[T: int | float]`, `[T: Shape]`, `[T: has __plus__ and __less__]`
 				} while (match(TokenType::COMMA));
 				consume(TokenType::RBRACKET, "Expected ']' after the type parameters");
 			}
@@ -2409,7 +2426,7 @@ Stmt *Parser::parseStmt() {
 							mode = CopyMode::REF;
 						if (pspec->alts.empty() && pspec->isConst)
 							isConst = true;
-						viaT = pspec->fromTvar || (pspec->alts.size() == 1 && pspec->alts[0]->fromTvar);
+						viaT = pspec->viaTvar();
 						if (pspec->isPlain())
 							pspec = nullptr;
 					}

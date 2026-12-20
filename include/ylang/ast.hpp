@@ -163,6 +163,7 @@ struct TypeSpec {
 	bool fromTvar = false; // an instance's parameter written `T`: the bound type came from a type parameter (generics 3: the VM keeps an int in it, the checker converts at the call)
 	string tvar;			// a type parameter of the enclosing generic declaration (base is NOTYPE: the VM does not check it)
 	std::shared_ptr<TypeSpec> tbound; // generics 2: the constraint of that type parameter (`[T: int | float]`), checker only
+	vector<string> has;	 // generics 4: `[T: has __plus__ and __less__]`: the operator methods a type argument must support (a constraint spec only, checker only)
 	vector<std::shared_ptr<TypeSpec>> typeArgs; // base is INSTANCE: `Stack[int]` (the VM checks only the class)
 	bool variadic = false; // `tuple[int, ...]`: any length, every element fits args[0]
 	// `function[(int, str) -> int]` (strict files): the signature of a function value. The VM ignores it (a plain `function`).
@@ -172,6 +173,13 @@ struct TypeSpec {
 	std::shared_ptr<TypeSpec> fnRet;
 	bool isPlain() const { return alts.empty() && args.empty() && className.empty() && !hasSig && fw == 0 && tvar.empty() && typeArgs.empty(); } // fits the old single ValueType (+ @/const flags)
 	bool hasRef() const;
+	bool viaTvar() const { // generics 4: the type (anywhere inside it) came from a type parameter of an instance
+		if (fromTvar) return true;
+		for (auto &a : args) if (a && a->viaTvar()) return true;
+		for (auto &a : alts) if (a && a->viaTvar()) return true;
+		for (auto &a : typeArgs) if (a && a->viaTvar()) return true;
+		return false;
+	}
 	string str() const; // canonical text, parsed back when loading .ymc/.yb
 };
 std::shared_ptr<TypeSpec> parseTypeSpecText(const string &text);
@@ -478,6 +486,7 @@ struct ClassStmt : Stmt {
 	vector<std::shared_ptr<TypeSpec>> typeBounds;
 	std::shared_ptr<GenericSrc> gsrc;
 	string genericOrigin;
+	vector<std::pair<string, int>> erasedMethods; // generics 4: the generic methods an emitted instance does not carry (name, access 0 public / 1 private / 2 protected): reflection lists them like the VM
 	vector<string> parents;
 	vector<vector<std::shared_ptr<TypeSpec>>> parentArgs; // per parent: `inherits Base[int]` (empty when none)
 	vector<Stmt *> publicBody;

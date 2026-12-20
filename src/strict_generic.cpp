@@ -55,7 +55,11 @@ std::shared_ptr<TypeSpec> specOf(TypeP t) {
 	case TK::Var: {
 		auto s = mkSpec(ValueType::NOTYPE);
 		s->tvar = t->name;
-		if (!t->args.empty()) { // a constrained parameter keeps its constraint
+		if (!varHas(t).empty()) { // `[T: has __plus__]`
+			auto b = std::make_shared<TypeSpec>();
+			b->has = varHas(t);
+			s->tbound = b;
+		} else if (!t->args.empty()) { // a constrained parameter keeps its constraint
 			auto b = std::make_shared<TypeSpec>();
 			if (t->args.size() == 1) b = specOf(t->args[0]);
 			else
@@ -323,7 +327,7 @@ bool isImported(const std::string &generic) {
 	auto it = S().decls.find(generic);
 	return it != S().decls.end() && it->second.imported;
 }
-void addImported(const std::vector<Stmt *> &moduleProg, const Stmt *importStmt, int line, int col, const std::string &path) {
+void addImported(const std::vector<Stmt *> &moduleProg, const Stmt *importStmt, int line, int col, const std::string &path, const std::string &alias) {
 	State &st = S();
 	std::map<std::string, int> ordinal; // the second generic function of a name in the module is an overload
 	for (Stmt *s : moduleProg) {
@@ -340,6 +344,7 @@ void addImported(const std::vector<Stmt *> &moduleProg, const Stmt *importStmt, 
 			g.bounds = static_cast<FuncStmt *>(s)->typeBounds;
 		} else
 			continue;
+		if (!alias.empty() && !g.isClass) g.name = alias + "." + g.name; // the namespace form: a generic function is called `m.first` (a generic class keeps its name, file-wide as in a named import)
 		g.userName = g.name;
 		int ord = ordinal[g.userName]++;
 		if (ord > 0 && !g.isClass) g.name += "#" + std::to_string(ord + 1);
@@ -465,11 +470,14 @@ static Stmt *withoutGenericMethods(Stmt *s) {
 		for (Stmt *m : *v) any = any || (m && m->type == StmtType::FUNC && !static_cast<FuncStmt *>(m)->typeParams.empty());
 	if (!any) return s;
 	auto *copy = new ClassStmt(*c);
+	int acc = 0;
 	for (auto *v : {&copy->publicBody, &copy->privateBody, &copy->protectedBody}) {
 		std::vector<Stmt *> kept;
 		for (Stmt *m : *v)
 			if (!(m && m->type == StmtType::FUNC && !static_cast<FuncStmt *>(m)->typeParams.empty())) kept.push_back(m);
+			else if (m) copy->erasedMethods.push_back({static_cast<FuncStmt *>(m)->name, acc}); // the VM lists the generic method once, by the name written
 		*v = kept;
+		acc++;
 	}
 	return copy;
 }
@@ -613,12 +621,12 @@ static bool isNamed(Expr *a) { return a && a->type == ExprType::BINARY && static
 bool StrictTc::refuseVar(TypeP t, const std::string &what, Expr *at, const char *kind) {
 	if (!t || t->k != TK::Var) return false;
 	if (std::string(kind) == "generic-narrow") {
-		err(kind, what + " on a value of type " + t->str() + ": only int, float, bool, str, None or a class can be tested (a collection or a fixed-width type cannot be narrowed from a type parameter)", at->line, at->col, "", t->str())
+		err(kind, what + " on a value of type " + t->str() + ": only a type test (`x is int`, `x is list`, `x is Circle`, `typeof(x) === \"string\"`) narrows a type parameter", at->line, at->col, "", t->str())
 			.helps.push_back("write one function per type (overloads), or test the value where its type is known, at the call site");
 		return true;
 	}
 	err(kind, what + " on a value of type " + t->str() + ": a type parameter can only be stored, returned, passed on, printed and compared with `===`", at->line, at->col, "", t->str())
-		.helps.push_back("version 1 of generics has no constraints: take a function argument that does the work, or write the function for the concrete types");
+		.helps.push_back("constrain the type parameter (`[T: int | float]`, `[T: Shape]`, `[T: has __plus__ and __less__]`), take a function argument that does the work, or write the function for the concrete types");
 	return true;
 }
 
@@ -658,6 +666,74 @@ std::vector<std::string> StrictTc::genericParents(ClassStmt *c) {
 	return kept;
 }
 
+// generics 4: the operator methods a `has` constraint may name (the dunders of the language), the operators they stand for
+struct HasOp { const char *name; std::vector<TokenType> ops; bool cmp; bool unary; };
+static const std::vector<HasOp> &hasOps() {
+	static const std::vector<HasOp> t = {
+		{"__plus__", {TokenType::PLUS}, false, false}, {"__minus__", {TokenType::MINUS}, false, false}, {"__times__", {TokenType::STAR}, false, false},
+		{"__divide__", {TokenType::SLASH}, false, false}, {"__int_divide__", {TokenType::FLOOR_DIV}, false, false}, {"__modulo__", {TokenType::MOD}, false, false},
+		{"__power__", {TokenType::POW}, false, false}, {"__bit_and__", {TokenType::BITWISE_AND}, false, false}, {"__bit_or__", {TokenType::BITWISE_OR}, false, false},
+		{"__bit_xor__", {TokenType::BITWISE_XOR}, false, false}, {"__bit_shl__", {TokenType::BITWISE_SHL}, false, false}, {"__bit_shr__", {TokenType::BITWISE_SHR}, false, false},
+		{"__less__", {TokenType::LT, TokenType::GT, TokenType::LTE, TokenType::GTE}, true, false}, {"__greater__", {TokenType::GT, TokenType::LT}, true, false},
+		{"__less_eq__", {TokenType::LTE}, true, false}, {"__greater_eq__", {TokenType::GTE}, true, false}, {"__negative__", {TokenType::MINUS}, false, true},
+	};
+	return t;
+}
+static const HasOp *findHasOp(const std::string &n) {
+	for (auto &o : hasOps())
+		if (n == o.name) return &o;
+	return nullptr;
+}
+bool hasOpKnown(const std::string &n) { return findHasOp(n) != nullptr; }
+bool StrictTc::hasMissing(TypeP targ, const std::vector<std::string> &has, std::string &missing) {
+	for (auto &n : has) {
+		const HasOp *o = findHasOp(n);
+		if (!o) continue; // reported at the declaration
+		bool ok;
+		if (targ->k == TK::Var) { // a type parameter of another generic: it must declare the operator itself (or its constraint type must have it)
+			auto h = varHas(targ);
+			ok = std::find(h.begin(), h.end(), n) != h.end();
+			if (!ok)
+				if (TypeP b = varBound(targ)) {
+					std::string m2;
+					ok = !hasMissing(b, {n}, m2);
+				}
+		} else if (o->unary) {
+			ok = targ->k == TK::Int || targ->k == TK::Float || targ->k == TK::BigInt || (targ->k == TK::Fixed) || (targ->k == TK::Class && findMethods(targ->name, "__negative__"));
+		} else {
+			quiet++;
+			TypeP r = binaryTypes(o->ops[0], targ, targ, nullptr);
+			quiet--;
+			ok = r->k != TK::Invalid && (o->cmp || strictAssignable(r, targ));
+		}
+		if (!ok) { missing = n; return true; }
+	}
+	return false;
+}
+// `a + b` where both are the same type parameter with `has __plus__`: a T (arithmetic) or a bool (comparison). Null: not such a pair.
+TypeP StrictTc::hasOperation(TokenType op, TypeP L, TypeP R, BinExpr *at, bool report) {
+	if (L->k != TK::Var || varHas(L).empty()) return nullptr;
+	if (R->k != TK::Var || R != L) {
+		if (report && R->k != TK::Invalid)
+			err("generic-operation", std::string("'") + opText(op) + "' on " + L->str() + " and " + R->str() + ": a type parameter with `has` supports its operators between two values of that type parameter only", at ? at->line : 0, at ? at->col : 0, "", L->str())
+				.helps.push_back("`a " + std::string(opText(op)) + " b` needs both operands to be " + L->str() + " (a literal does not fit a type parameter: start from a parameter or an element)");
+		return tInvalid();
+	}
+	auto has = varHas(L);
+	for (auto &o : hasOps()) {
+		if (std::find(has.begin(), has.end(), o.name) == has.end() || o.unary) continue;
+		if (std::find(o.ops.begin(), o.ops.end(), op) != o.ops.end()) return o.cmp ? tBool() : L;
+	}
+	if (report) {
+		std::string need;
+		for (auto &o : hasOps())
+			if (!o.unary && std::find(o.ops.begin(), o.ops.end(), op) != o.ops.end()) { need = o.name; break; }
+		err("generic-operation", std::string("'") + opText(op) + "' on a value of type " + L->str() + ": the constraint does not say it has " + (need.empty() ? "that operator" : "`" + need + "`"), at ? at->line : 0, at ? at->col : 0, "", L->str())
+			.helps.push_back(need.empty() ? "this operator cannot be required with `has`" : "add it to the constraint: `" + L->name + ": has " + need + (has.empty() ? "" : " and " + has[0]) + "`");
+	}
+	return tInvalid();
+}
+
 bool StrictTc::checkBounds(const GenericDecl &g, const std::vector<TypeP> &targs, int line, int col) {
 	return checkBoundsOf(g.name, g.tparams, g.bounds, targs, line, col);
 }
@@ -665,6 +741,17 @@ bool StrictTc::checkBoundsOf(const std::string &gname, const std::vector<std::st
 	bool ok = true;
 	for (size_t i = 0; i < bounds.size() && i < targs.size(); i++) {
 		if (!bounds[i] || targs[i]->k == TK::Invalid) continue;
+		if (!bounds[i]->has.empty()) { // generics 4: `[T: has __plus__ and __less__]`, checked at every instantiation
+			std::string missing, list;
+			for (auto &n : bounds[i]->has) list += (list.empty() ? "" : " and ") + n;
+			if (hasMissing(targs[i], bounds[i]->has, missing)) {
+				bool known = findHasOp(missing) != nullptr;
+				err("generic-bound", known ? "the type argument " + targs[i]->str() + " for " + tparams[i] + " of '" + gname + "' has no `" + missing + "`: `" + tparams[i] + ": has " + list + "` needs `" + std::string(findHasOp(missing)->unary ? "-a" : "a op b") + "` to work on two values of that type" : "'" + missing + "' in the constraint of " + tparams[i] + " is not an operator method", line, col, gname, known ? "breaks the constraint " + tparams[i] + ": has " + list : "unknown operator method")
+					.helps.push_back(known ? "use a type that has it (a number or str for the arithmetic and ordering operators, or a class that defines `" + missing + "`)" : "the names are the operator methods of the language: __plus__, __minus__, __times__, __divide__, __int_divide__, __modulo__, __power__, __less__, __greater__, __less_eq__, __greater_eq__, __negative__, __bit_and__, __bit_or__, __bit_xor__, __bit_shl__, __bit_shr__");
+				ok = false;
+			}
+			continue;
+		}
 		TypeP bt = resolveSpec(bounds[i].get(), ValueType::NOTYPE, false, line, col, "the constraint of " + tparams[i]);
 		if (bt->k == TK::Invalid || strictAssignable(targs[i], bt)) continue;
 		std::string shown = bt->str();
@@ -1050,7 +1137,15 @@ TypeP StrictTc::genericTestType(const TestInfo &ti) {
 			if (found) return nullptr;
 			found = c;
 		}
-	return found; // list, dict, tuple, fixed-width ...: the element types are not known
+	if (found) return found;
+	// list, dict, set, tuple, vector, bytes, range and the fixed-width types: the element types are not known while T is opaque. The branch is not
+	// checked here (the type is Invalid, which accepts everything); every instance where the test is true checks it with the real type.
+	for (TypeP c : {tList(tInt()), tDict(tStr(), tInt()), tSet(tInt()), tVector(tInt()), tBytes(), tBigInt(), tRange()})
+		if (ti.pick(c)) return tInvalid();
+	for (const char *fx : {"int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64", "float32", "byte"})
+		if (ti.pick(tFixed(fx))) return tInvalid();
+	if (ti.pick(tTuple({tInt()}))) return tInvalid();
+	return nullptr;
 }
 
 int StrictTc::decideTest(Expr *c) {
@@ -1082,11 +1177,9 @@ int StrictTc::decideTest(Expr *c) {
 	case TK::Class:
 		if (!ti.cls.empty()) {
 			if (t->name == ti.cls || descends(t->name, ti.cls)) r = 1;
-			else if (descends(ti.cls, t->name)) {
-				err("generic-narrow", "the test `is " + ti.cls + "` on a value of type " + t->str() + " (a type parameter bound to a base class) would need a downcast: a generic body cannot narrow a type parameter to a subclass of its argument", c->line, c->col, "", t->str())
-					.helps.push_back("test where the type is known (at the call site), or take the narrowing as a function argument");
-				return -2;
-			} else r = 0;
+			else if (descends(ti.cls, t->name)) // a downcast (`T = Shape`, `x is Circle`): a run-time test, the value is narrowed like any class value
+				return -1;
+						else r = 0;
 			break;
 		}
 		r = 0;

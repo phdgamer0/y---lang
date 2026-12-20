@@ -1559,3 +1559,13 @@ Branch `strict/fixes14` (from `feature-transpiler` at `676382be`, 2026-12-20, D1
 11. **Str twins.** 42 methods (`upper` -> `uppered` ... `resize` -> `resized`), the table in `include/ylang/str_twins.hpp`, documented in `docs/std-streams.md`. Runtime: `Resolve_methods` runs the original on a copy. Strict: the checker rewrites the twin call to `($s).upper()`; a mutating str method on a const string is `S0026` with the twin named in the hint. `tests/str_twins`, `tests/strict/native/str_twins`, `tests/strict/bad_const_str_mutating`.
 
 Not done: native strict programs that use FFI varargs (still refused); `System.stdout` as a seekable FileStream; a flow-sensitive version of the const-method check.
+
+## Generics v4
+
+Branch `generics/v4`, user text `docs/generics.md` ("Version 4", "v4 decisions"), report entry "Generics v4 (D174)".
+
+- Code: `src/strict_generic.cpp` (`has` operator constraints: `hasMissing`, `hasOperation`; test narrowing in `genericTestType` / `decideTest`; `withoutGenericMethods` records `erasedMethods`), `src/strict_calls.cpp` (`widenErased`, variance message, namespace generic calls), `src/strict_types.cpp` (field `viaTvar`, `has` in `resolveSpec`, `hiddenFuncs` for helper functions, `mismatch` variance), `src/strict_expr.cpp`, `src/parser.cpp` (`parseTypeBound`, namespace-import probe), `src/transpiler/strict_emit.cpp` (names through `dn`, `__function_count__`, namespace call), `src/yrun.cpp` (`hasGenerics` also for the namespace form).
+- New code S0058 generic-variance (positional table in `src/strict_check.cpp`, text in `src/explain_text.cpp`); S0045 now only for tests the checker cannot read.
+- Tests: `ok_generic_has` / `_tests` / `_float_slots` / `_names` / `_namespace` / `_import_helper`, `bad_generic_has` / `_variance`, native twins `generic_has` / `_tests` / `_float_slots` / `_names` / `_namespace` / `_import_helper` (module `mod_gen_helper.ymm`); `bad_generic_narrow.expected` changed (the collection and downcast cases are accepted).
+- Perf: only the checker and the emitter changed; the VM and the compiler are untouched (see the numbers in the final report of the task).
+- Not done: see the report entry (5a, helper classes, namespaced generic classes as types).

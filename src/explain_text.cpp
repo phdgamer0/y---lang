@@ -461,7 +461,7 @@ ymm says: 'Stack' takes 1 type argument(s): write Stack[T]
 How to fix:
 Write `Stack[int]`, one type argument for each name in the brackets of the declaration.
 )TXT"},
-		{"generic-operation", R"TXT(Inside a generic declaration a value of type `T` can be stored, returned, passed on, printed and compared with `===` and `!==`. Nothing else is allowed, because T may be any type (there are no constraints in version 1).
+		{"generic-operation", R"TXT(Inside a generic declaration a value of type `T` can be stored, returned, passed on, printed and compared with `===` and `!==`. Nothing else is allowed, because T may be any type. Give the type parameter a constraint to allow more: `[T: int | float]` (arithmetic and comparison), `[S: Shape]` (the members of a class), `[T: has __plus__ and __less__]` (exactly those operators between two values of T).
 
 Example:
     define function add[T](a: T, b: T) -> T: { return a + b }
@@ -482,12 +482,12 @@ ymm says: the arguments give T both int and str
 How to fix:
 Pass values of one type, or write the type argument: `same[str](...)`.
 )TXT"},
-		{"generic-narrow", R"TXT(A type test on a value of type `T` may test int, float, bool, str, None or a class: `if x is int as const i:` narrows x to int in the true branch (the generic is checked once with T opaque; in an instance a test that cannot be true for the concrete type is dead code). Not possible: a test for a collection (`is list`, `is dict`: the element types are unknown), a fixed-width type, and a class test that would need a downcast (T = Shape, `x is Circle`).
+		{"generic-narrow", R"TXT(A type test on a value of type `T` narrows it in the branch where the test is true: `if x is int as const i:`, `x is list`, `x is uint8`, `x is Circle` (a class, also a subclass of the type argument), `typeof(x) === "string"`. The generic is checked once with T opaque (the branch of a collection or fixed-width test is checked in each instance that reaches it, with the real type) and the test is decided for each instance. Refused: a test the checker cannot read as a type test of the value.
 
 Example:
-    define function f[T](x: T) -> None: { if x is list: { println("list") } }
+    define function f[T](x: T) -> bool: { return x is whatever }
 
-ymm says: a type test on a value of type T: only int, float, bool, str, None or a class can be tested
+ymm says: a type test on a value of type T: only a type test (`x is int`, `x is list`, `x is Circle`, `typeof(x) === "string"`) narrows a type parameter
 
 How to fix:
 Test where the type is known (at the call site), or write one function per type (overloads).
@@ -608,6 +608,19 @@ ymm says: list[int].append() changes its receiver, which is a read guard of a Rw
 
 How to fix:
 Take the lock with `rw.write()` to change the value (there is no upgrade from read to write: ask for write() from the start), or only read through the guard.
+)TXT"},
+		{"generic-variance", R"TXT(`Box[Circle]` is not a `Box[Shape]`, and a `Box[Shape]` is not a `Box[Circle]`: an instance of a generic class only fits the same instance (a subclass of that instance fits too). Generic classes are invariant for the same reason `list[Circle]` is not a `list[Shape]`: both can be changed through any alias (`b.item = Shape()` would put a plain Shape into the Box[Circle]), and the native backend makes `Box[Circle]` and `Box[Shape]` two unrelated C++ classes.
+
+Example:
+    define class Box[T]: { #public: define function __construct__(x: T) -> object: { let self.item: T = x } #protected: #private: }
+    define function show(const b: Box[Shape]) -> None: { println(b.item.name) }
+    let c := Box[Circle](Circle(1.0))
+    show(c)
+
+ymm says: cannot pass this to 'show': found Box[Circle], expected Box[Shape]: a generic class is invariant
+
+How to fix:
+Make the value as a `Box[Shape]` (`let b: Box[Shape] = Box(Circle(1.0))` takes T from the declared type), or write the function for any shape: `define function show[S: Shape](const b: Box[S]) -> None:` accepts a Box[Circle], a Box[Shape] and a list of either, and is instantiated once per type.
 )TXT"},
 		{"generic-unsupported", R"TXT(Generics have: generic functions, classes and methods, constraints, explicit type arguments, inference from the call and from a constructor, generics across import. Generic functions and methods may be overloaded when the VM can tell the overloads apart (different numbers of parameters, or parameters of different kinds: list, dict, str, number, class). They do not have: an overload the VM could not tell apart from a generic (`f[T](x: T)` next to `f(x: str)`), a generic class defined twice, a generic nested function, one function value for several generic functions, an imported generic whose body needs a name only its module has.
 

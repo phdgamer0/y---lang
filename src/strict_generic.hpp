@@ -38,7 +38,7 @@ struct MethodInst {
 };
 namespace gen {
 // generics across import: registers the generic declarations of an imported module (`import first, Stack from "m.ymm"`); instances are made in this file
-void addImported(const std::vector<Stmt *> &moduleProg, const Stmt *importStmt, int line, int col, const std::string &path);
+void addImported(const std::vector<Stmt *> &moduleProg, const Stmt *importStmt, int line, int col, const std::string &path, const std::string &alias = ""); // alias: `import "m.ymm"` (the namespace form): the generic functions are called `m.f(...)`
 bool isImported(const std::string &generic);
 std::shared_ptr<void> save(); // the registry as it is (a module with generics of its own is checked in between)
 void restore(const std::shared_ptr<void> &saved);
