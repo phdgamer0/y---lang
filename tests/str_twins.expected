@@ -1,0 +1,55 @@
+uppered: [  Hello, wORld  ] -> [  HELLO, WORLD  ]
+lowered: [  Hello, wORld  ] -> [  hello, world  ]
+capitalized: [  Hello, wORld  ] -> [Hello, wORld]
+swapcased: [  Hello, wORld  ] -> [  hELLO, WorLD  ]
+titled: [  Hello, wORld  ] -> [  Hello, World  ]
+reversed: [  Hello, wORld  ] -> [  dlROw ,olleH  ]
+sorted: [banana] -> [aaabnn]
+sorted desc: [banana] -> [nnbaaa]
+stripped: [  Hello, wORld  ] -> [Hello, wORld]
+lstripped: [  Hello, wORld  ] -> [Hello, wORld  ]
+rstripped: [  Hello, wORld  ] -> [  Hello, wORld]
+stripped x: [xxhixx] -> [hi]
+trimmed: [  Hello, wORld  ] -> [Hello, wORld]
+trimmed_left: [  Hello, wORld  ] -> [Hello, wORld  ]
+trimmed_right: [  Hello, wORld  ] -> [  Hello, wORld]
+centered: [ab] -> [  ab  ]
+centered *: [ab] -> [**ab**]
+ljusted: [ab] -> [ab...]
+rjusted: [ab] -> [...ab]
+padded_left: [7] -> [007]
+padded_right: [7] -> [7__]
+zfilled: [-42] -> [-00042]
+replaced: [a-b-c] -> [a+b+c]
+replaced_first: [a-b-c] -> [a+b-c]
+replaced_last: [a-b-c] -> [a-b+c]
+removed: [banana] -> [bana]
+removed_prefix: [prefix_name] -> [name]
+removed_suffix: [name.txt] -> [name]
+inserted: [ac] -> [abc]
+appended: [ab] -> [abcd]
+indented: [a
+b] -> [  a
+  b]
+dedented: [  a
+  b] -> [a
+b]
+wrapped: [one two three four] -> [one two
+three
+four]
+truncated: [abcdefghij] -> [abc...]
+repeated: [ab] -> [ababab]
+squeezed: [a  b   c] -> [a b c]
+snake_cased: [HelloWorld] -> [hello_world]
+kebab_cased: [HelloWorld] -> [hello-world]
+camel_cased: [hello_world] -> [helloWorld]
+slugged: [Hello, World!] -> [hello-world]
+escaped: [a	b] -> [a\tb]
+unescaped: [a\tb] -> [a	b]
+resized: [abc] -> [abc  ]
+receiver unchanged: true
+ABC ABC ABC ABC
+CONST konst const
+upper() on a const string: ConstError
+Program finished successfully in X seconds with code 0
+rc=0

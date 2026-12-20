@@ -79,6 +79,13 @@ warning[W0044 never-changed]: 's' is never changed
    = suggestion: make it const: `const s`
 38 ~ define function has3(const s: set[int]) -> bool: { return 3 is in s }
 
+warning[W0048 dropped-mutation]: 'xs' is a copy: the change made with an element store is lost when 'setidx' returns
+  --> typed_args_readonly.Y:40:44
+   |
+40 | define function setidx(xs: list[int]): { xs[0] += 1 }
+   |                                            ^ the caller's collection is not changed
+   = help: return it (`return xs`) and use the result, take it by reference (`@xs`), or keep it in a field
+
 warning[W0044 never-changed]: 'x' is never changed
   --> typed_args_readonly.Y:46:14
    |
@@ -115,7 +122,7 @@ warning[W0001 unused-variable]: 'e' is never read
    = suggestion: mark it as unused on purpose: `_e`
 65 ~    try: { total([true]) println("bool is an int") } catch TypeError as _e do: { println("TypeError bool") }
 
-warning: typed_args_readonly.Y (13 warnings)
+warning: typed_args_readonly.Y (14 warnings)
 6 5
 5 0
 TypeError total

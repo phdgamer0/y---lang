@@ -2367,6 +2367,23 @@ ymm says: 'malloc' returns a raw ptr: wrap it in a class method
 How to fix:
 Move the call into a method of a class that owns the pointer and releases it in __destruct__.
 )TXT"},
+		{"dropped-mutation", R"TXT(A parameter is a copy of what the caller passed. A function that only changes a list, set or
+dict parameter (`xs.append(..)`, `xs.sort()`, `xs[i] = ..`, `delete xs[i]`) and never reads, returns, stores
+or passes it on throws the change away when it returns: the caller's collection is as it was.
+
+Example:
+    define function add_item(items, x): {
+       items.append(x)
+    }
+
+ymm says: 'items' is a copy: the change made with .append() is lost when 'add_item' returns
+
+How to fix:
+Return the changed collection and use the result (`return items`; `items = add_item(items, 1)`), or take the
+parameter by reference (`define function add_item(@items, x)` and call `add_item(@items, 1)`), or keep the
+data in a field of an object. The lint is silent when the name is used in any other way (read, returned,
+stored, passed on, captured), so a parameter used as scratch space is not reported.
+)TXT"},
 		{"shadowed-builtin", R"TXT(A declaration (variable, parameter, function, class or global) has the name of a
 built-in function or class, such as list, length, string or max. While it exists, calls
 to the built-in reach your value instead, and `list(...)` fails with an error about

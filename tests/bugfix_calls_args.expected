@@ -5,6 +5,13 @@ warning[W0024 unused-parameter]: parameter 'a' is never read
   |                        ^
   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
 
+warning[W0048 dropped-mutation]: 'xs' is a copy: the change made with .clear() is lost when 'wipe' returns
+ --> bugfix_calls_args.Y:4:32
+  |
+4 | define function wipe($xs): { xs.clear() }
+  |                                ^ the caller's collection is not changed
+  = help: return it (`return xs`) and use the result, take it by reference (`@xs`), or keep it in a field
+
 warning[W0044 never-changed]: 'a' is never changed
  --> bugfix_calls_args.Y:6:20
   |
@@ -145,7 +152,7 @@ warning[W0044 never-changed]: 'g' is never changed
    = suggestion: make it const: `let const g`
 36 ~   let const g = two
 
-warning: bugfix_calls_args.Y (19 warnings)
+warning: bugfix_calls_args.Y (20 warnings)
 []
 100
 [1, 9]

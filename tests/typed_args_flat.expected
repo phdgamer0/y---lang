@@ -43,6 +43,13 @@ warning[W0044 never-changed]: 'xs' is never changed
   = suggestion: make it const: `const xs`
 7 ~ define function fu(const xs: list[int | str]) -> int: { return length(xs) }
 
+warning[W0048 dropped-mutation]: 'xs' is a copy: the change made with .append() is lost when 'mut' returns
+ --> typed_args_flat.Y:9:6
+  |
+9 |    xs.append("x")
+  |      ^ the caller's collection is not changed
+  = help: return it (`return xs`) and use the result, take it by reference (`@xs`), or keep it in a field
+
 warning[W0001 unused-variable]: 'e' is never read
   --> typed_args_flat.Y:13:71
    |
@@ -241,7 +248,7 @@ warning[W0001 unused-variable]: 'e' is never read
    = suggestion: mark it as unused on purpose: `_e`
 64 ~    try: { println("fi bool ok " + string(fi(q))) } catch TypeError as _e do: { println("fi bool TypeError") }
 
-warning: typed_args_flat.Y (27 warnings)
+warning: typed_args_flat.Y (28 warnings)
 fi good ok 3
 fi append TypeError
 fi insert TypeError

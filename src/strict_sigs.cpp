@@ -842,6 +842,51 @@ str.ascii() -> int
 str.repeat(int) -> str
 str.reserve(int) -> str
 str.resize(int) -> str
+# non-mutating twins of the methods above (include/ylang/str_twins.hpp): a new string, the receiver stays
+str.uppered() -> str
+str.lowered() -> str
+str.capitalized() -> str
+str.casefolded() -> str
+str.swapcased() -> str
+str.titled() -> str
+str.reversed() -> str
+str.sorted() -> str
+str.sorted(bool) -> str
+str.stripped(str?) -> str
+str.lstripped(str?) -> str
+str.rstripped(str?) -> str
+str.trimmed(str?) -> str
+str.trimmed_left(str?) -> str
+str.trimmed_right(str?) -> str
+str.centered(int, str?) -> str
+str.ljusted(int, str?) -> str
+str.rjusted(int, str?) -> str
+str.padded_left(int, str?) -> str
+str.padded_right(int, str?) -> str
+str.zfilled(int) -> str
+str.replaced(str, str) -> str
+str.replaced_first(str, str) -> str
+str.replaced_last(str, str) -> str
+str.removed(str) -> str
+str.removed_prefix(str) -> str
+str.removed_suffix(str) -> str
+str.inserted(int, str) -> str
+str.appended(str) -> str
+str.indented(int) -> str
+str.indented(int, str) -> str
+str.dedented() -> str
+str.wrapped(int) -> str
+str.truncated(int) -> str
+str.truncated(int, str) -> str
+str.repeated(int) -> str
+str.squeezed() -> str
+str.snake_cased() -> str
+str.kebab_cased() -> str
+str.camel_cased() -> str
+str.slugged() -> str
+str.escaped() -> str
+str.unescaped() -> str
+str.resized(int) -> str
 str.count(str) -> int
 str.count(str, int, int) -> int
 str.index(str) -> int

@@ -1,0 +1,46 @@
+warning[W0048 dropped-mutation]: 'items' is a copy: the change made with .append() is lost when 'lost_append' returns
+  --> lint_dropped_mutation.Y:10:9
+   |
+10 |    items.append(x)
+   |         ^ the caller's collection is not changed
+   = help: return it (`return items`) and use the result, take it by reference (`@items`), or keep it in a field
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> lint_dropped_mutation.Y:12:31
+   |
+12 | define function lost_store(d, k): {
+   |                               ^ only read
+   = help: write `const k` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const k`
+12 ~ define function lost_store(d, const k): {
+
+warning[W0048 dropped-mutation]: 'd' is a copy: the change made with an element store is lost when 'lost_store' returns
+  --> lint_dropped_mutation.Y:13:5
+   |
+13 |    d[k] = 1
+   |     ^ the caller's collection is not changed
+   = help: return it (`return d`) and use the result, take it by reference (`@d`), or keep it in a field
+
+warning[W0048 dropped-mutation]: 'xs' is a copy: the change made with .sort() is lost when 'lost_sort' returns
+  --> lint_dropped_mutation.Y:17:6
+   |
+17 |    xs.sort()
+   |      ^ the caller's collection is not changed
+   = help: return it (`return xs`) and use the result, take it by reference (`@xs`), or keep it in a field
+
+warning[W0044 never-changed]: 'items' is never changed
+  --> lint_dropped_mutation.Y:39:28
+   |
+39 | define function only_reads(items): {
+   |                            ^^^^^ only read
+   = help: write `const items` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const items`
+39 ~ define function only_reads(const items): {
+
+warning: lint_dropped_mutation.Y (5 warnings)
+[3, 1, 2]
+{"old" : 1}
+5
+[3, 1, 2, 5, 7] 5
+Program finished successfully in X seconds with code 0
+rc=0

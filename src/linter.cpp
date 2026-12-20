@@ -7,6 +7,7 @@
 #include <set>
 #include "strict_walk.hpp"
 #include "ylang/ffi.hpp"
+#include "ylang/str_twins.hpp"
 #include <functional>
 #include <unordered_map>
 #include <unordered_set>
@@ -978,7 +979,7 @@ struct Linter {
 					bool copies = m->args.size() > keepArg && m->args[keepArg]->type == ExprType::BOOL && !static_cast<BoolExpr *>(m->args[keepArg])->value;
 					if (!copies && recv != "self" && recv != "obj" && recv != l->name && !topClasses.count(recv))
 						addFix(warn("inplace-result", "'" + m->method + "' also changes '" + recv + "' itself", m->object->line, m->object->col,
-									 "methods work in place and return the receiver, so '" + l->name + "' and '" + recv + "' both hold the new value; `($" + recv + ")." + m->method + "(...)` works on a copy", "", recv),
+									 "methods work in place and return the receiver, so '" + l->name + "' and '" + recv + "' both hold the new value; `($" + recv + ")." + m->method + "(...)` works on a copy" + (strTwinOf(m->method).empty() ? string() : "; a string also has the twin `" + strTwinOf(m->method) + "()`, which returns a new string and leaves '" + recv + "' alone"), "", recv),
 							m->object->line, m->object->col, recv, "($" + recv + ")", "work on a copy: `($" + recv + ")." + m->method + "(...)`");
 				}
 			}
@@ -1726,7 +1727,8 @@ struct ConstLint {
 					writeRoot(src); // a reference into it: writes through the binding change the source
 				ex(src, false);
 				Expr *srcRoot = root(src);
-				D *parentD = srcRoot ? find(static_cast<VarExpr *>(srcRoot)->name) : nullptr;
+				bool copied = l->value && l->value->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(l->value)->mode == CopyMode::DEEP; // `as $n` binds a copy
+				D *parentD = srcRoot && !copied ? find(static_cast<VarExpr *>(srcRoot)->name) : nullptr;
 				declLet(l, scopes.size() == 1);
 				if (parentD)
 					if (D *nd = find(l->name))
@@ -2198,6 +2200,95 @@ static void ffiRawPointerLint(const std::vector<Stmt *> &program, std::vector<Di
 	}
 }
 
+// ---- W0048 dropped-mutation (D172): a parameter is a copy, so a list / set / dict parameter that the function only changes (append, sort, `p[i] = v` ...)
+// and never reads, returns, stores or passes on loses the change when the function returns: the caller's collection is unchanged.
+// Judged on the names alone and kept narrow: every other occurrence of the name (a read, `return p`, `x = p`, an argument, a capture, `@p`) means the
+// parameter is used and nothing is said. Methods named like a mutator in a user class are skipped (`add` may be the user's own).
+static void droppedMutationLint(const std::vector<Stmt *> &program, std::vector<Diagnostic> &out) {
+	static const std::unordered_set<string> mutators = {"append", "extend", "insert", "remove", "clear", "sort", "reverse", "add", "discard", "update", "setdefault", "push", "pop", "popitem", "fill", "shuffle"};
+	std::unordered_set<string> userMethodNames;
+	std::vector<const FuncStmt *> funcs;
+	std::function<void(const std::vector<Stmt *> &)> collect = [&](const std::vector<Stmt *> &ss) {
+		for (Stmt *s : ss) {
+			if (!s)
+				continue;
+			if (s->type == StmtType::FUNC) {
+				funcs.push_back(static_cast<FuncStmt *>(s));
+				collect(static_cast<FuncStmt *>(s)->body);
+			} else if (s->type == StmtType::CLASS) {
+				auto *c = static_cast<ClassStmt *>(s);
+				for (auto *body : {&c->publicBody, &c->privateBody, &c->protectedBody})
+					for (Stmt *m : *body)
+						if (m && m->type == StmtType::FUNC) {
+							userMethodNames.insert(static_cast<FuncStmt *>(m)->name);
+							funcs.push_back(static_cast<FuncStmt *>(m));
+							collect(static_cast<FuncStmt *>(m)->body);
+						}
+			}
+		}
+	};
+	collect(program);
+	for (const FuncStmt *f : funcs) {
+		if (!f->ffiKey.empty() || f->name == "__construct__")
+			continue;
+		for (const auto &p : f->params) {
+			if (p.name.empty() || p.mode == CopyMode::REF || p.isConst || p.isVariadic || p.isKwargs || p.defaultValue)
+				continue;
+			if (p.type != ValueType::NOTYPE && p.type != ValueType::LIST && p.type != ValueType::SET && p.type != ValueType::DICT && p.type != ValueType::VECTOR)
+				continue;
+			int total = 0, mut = 0, firstLine = 0, firstCol = 0;
+			string firstHow;
+			auto rootIs = [&](Expr *e) {
+				while (e && e->type == ExprType::INDEX)
+					e = static_cast<IndexExpr *>(e)->base;
+				return e && e->type == ExprType::VAR && static_cast<VarExpr *>(e)->name == p.name;
+			};
+			auto note = [&](int line, int col, const string &how) {
+				if (mut++ == 0) {
+					firstLine = line;
+					firstCol = col;
+					firstHow = how;
+				}
+			};
+			sw::visitStmts(f->body, [&](Stmt *s) {
+				if (s->type == StmtType::EXPR) {
+					Expr *e = static_cast<ExprStmt *>(s)->expr;
+					if (e && e->type == ExprType::METHOD_CALL) {
+						auto *m = static_cast<MethodCallExpr *>(e);
+						if (m->object && m->object->type == ExprType::VAR && static_cast<VarExpr *>(m->object)->name == p.name && mutators.count(m->method) && !userMethodNames.count(m->method))
+							note(m->line, m->col, "." + m->method + "()");
+					}
+				} else if (s->type == StmtType::ASSIGN) {
+					auto *a = static_cast<AssignStmt *>(s);
+					if (a->target && a->target->type == ExprType::INDEX && rootIs(a->target))
+						note(a->target->line, a->target->col, "an element store");
+				} else if (s->type == StmtType::DELETE) {
+					auto *d = static_cast<DeleteStmt *>(s);
+					if (d->target && d->target->type == ExprType::INDEX && rootIs(d->target))
+						note(d->target->line, d->target->col, "delete");
+				}
+			}, [&](Expr *e) {
+				if (e->type == ExprType::VAR && static_cast<VarExpr *>(e)->name == p.name)
+					total++;
+				else if (e->type == ExprType::LAMBDA)
+					total += 1000; // a lambda may capture it: not judged
+			});
+			if (mut == 0 || total != mut)
+				continue;
+			Diagnostic d;
+			d.severity = Severity::Warning;
+			d.kind = "dropped-mutation";
+			d.title = "'" + p.name + "' is a copy: the change made with " + firstHow + " is lost when '" + f->name + "' returns";
+			d.line = firstLine;
+			d.col = firstCol;
+			d.focus = p.name;
+			d.label = "the caller's collection is not changed";
+			d.helps.push_back("return it (`return " + p.name + "`) and use the result, take it by reference (`@" + p.name + "`), or keep it in a field");
+			out.push_back(std::move(d));
+		}
+	}
+}
+
 std::vector<Diagnostic> lintProgram(const std::vector<Stmt *> &program, const std::vector<string> &knownNames) {
 	Linter l;
 	l.builtins.insert(knownNames.begin(), knownNames.end());
@@ -2265,6 +2356,7 @@ std::vector<Diagnostic> lintProgram(const std::vector<Stmt *> &program, const st
 	l.block(program, false);
 	ConstLint(l.builtins, l.out).run(program);
 	ffiRawPointerLint(program, l.out);
+	droppedMutationLint(program, l.out);
 	for (auto &kv : l.importUse)
 		if (!kv.second.used && !l.dynamicNames)
 			l.warn("unused-import", "'" + kv.first + "' is imported but never used", kv.second.line, kv.second.col,

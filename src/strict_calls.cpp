@@ -3,6 +3,7 @@
 #include "ylang/ffi.hpp"
 #include "strict_generic.hpp"
 #include "strict_walk.hpp"
+#include "ylang/str_twins.hpp"
 #include <algorithm>
 
 const std::vector<std::string> &builtinMethodNames(const std::string &kind); // src/methods.cpp
@@ -1182,6 +1183,29 @@ TypeP StrictTc::builtinMethod(MethodCallExpr *m, TypeP recv, TypeP) {
 				err("type-mismatch", "a reference (@x) cannot be put in a " + recv->str() + ": a typed collection holds values (the VM raises TypeError)", a->line, a->col, "", "reference value");
 				return tInvalid();
 			}
+	if (key == "str") {
+		std::string original = strTwinOriginal(m->method);
+		if (!original.empty()) { // D172: `s.uppered()` is `($s).upper()`: the copy is changed, s is not (the VM and the native backends then see the form they already know)
+			auto *copy = new OwnershipExpr(CopyMode::DEEP, m->object);
+			copy->line = m->object->line;
+			copy->col = m->object->col;
+			copy->sty = recv;
+			m->object = copy;
+			m->method = original;
+		} else if (strMutatingMethod(m->method)) {
+			std::string cw0;
+			bool copyFlag = false; // `s.upper(false)`: the flag asks for a copy
+			for (auto *a : m->args)
+				if (a->type == ExprType::BOOL && !static_cast<BoolExpr *>(a)->value)
+					copyFlag = true;
+			if (!copyFlag && isConstTarget(m->object, &cw0, true)) {
+				std::string twin = strTwinOf(m->method);
+				Diagnostic &d = err("const-write", "'" + m->method + "' changes its receiver, which is const (ConstError at run time)", m->line, m->col, m->method, "const");
+				if (!twin.empty())
+					d.helps.push_back("'" + cw0 + "' is const: use `" + twin + "()`, which returns a new string and leaves '" + cw0 + "' alone");
+			}
+		}
+	}
 	std::string cw;
 	bool constRecv = isConstTarget(m->object, &cw, true);
 	bool found = false;

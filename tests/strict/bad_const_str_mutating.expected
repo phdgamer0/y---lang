@@ -1,0 +1,23 @@
+error[S0026 const-write]: 'upper' changes its receiver, which is const (ConstError at run time)
+ --> bad_const_str_mutating.Y:4:13
+  |
+4 |    return s.upper()
+  |             ^^^^^ const
+  = help: 's' is const: use `uppered()`, which returns a new string and leaves 's' alone
+
+error[S0026 const-write]: 'replace' changes its receiver, which is const (ConstError at run time)
+ --> bad_const_str_mutating.Y:9:9
+  |
+9 |    name.replace("a", "o")
+  |         ^^^^^^^ const
+  = help: 'name' is const: use `replaced()`, which returns a new string and leaves 'name' alone
+
+error[S0026 const-write]: 'trim' changes its receiver, which is const (ConstError at run time)
+  --> bad_const_str_mutating.Y:10:9
+   |
+10 |    name.trim()
+   |         ^^^^ const
+   = help: 'name' is const: use `trimmed()`, which returns a new string and leaves 'name' alone
+
+error: could not compile bad_const_str_mutating.Y (3 errors)
+rc=1
