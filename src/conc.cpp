@@ -11,6 +11,7 @@
 // every sync operation is a scheduling point where a seeded generator may switch, the clock is virtual and choices (select) are seeded.
 #if defined(__APPLE__) && !defined(_XOPEN_SOURCE)
 #define _XOPEN_SOURCE 600
+#define _DARWIN_C_SOURCE // keep MAP_ANONYMOUS and the other Darwin names that _XOPEN_SOURCE hides
 #endif
 #include "ylang/conc.hpp"
 #include "ylang/fixed.hpp"
@@ -38,6 +39,9 @@
 #else
 #include <sys/mman.h>
 #include <ucontext.h>
+#ifndef MAP_ANONYMOUS
+#define MAP_ANONYMOUS MAP_ANON
+#endif
 #endif
 
 bool g_concActive = false;
