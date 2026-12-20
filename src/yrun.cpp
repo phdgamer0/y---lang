@@ -16,6 +16,7 @@ const std::vector<std::string> &builtinMethodNames(const std::string &kind);
 #include "ylang/transpiler.hpp"
 #include "ylang/strict_emit.hpp"
 #include "ylang/vm.hpp"
+#include "ylang/conc.hpp"
 #include <cerrno>
 #include <chrono>
 #include <thread>
@@ -69,6 +70,80 @@ static int runArgv(const std::vector<std::string> &args, bool quiet) {
 	if (waitpid(pid, &st, 0) < 0) return -1;
 	return WIFEXITED(st) ? WEXITSTATUS(st) : -1;
 #endif
+}
+// like runArgv, but returns what the program wrote to stdout and stderr (merged); status -1 when it could not be started
+static std::string runArgvCapture(const std::vector<std::string> &args, int &status) {
+	std::string out;
+	status = -1;
+#ifdef _WIN32
+	std::string cmd = "\"";
+	for (const std::string &a : args) {
+		std::string q = "\"";
+		for (char c : a) q += (c == '"' ? std::string("\\\"") : std::string(1, c));
+		cmd += q + "\" ";
+	}
+	cmd += "\" 2>&1";
+	std::cout.flush();
+	FILE *f = _popen(cmd.c_str(), "r");
+	if (!f) return out;
+	char buf[4096];
+	size_t n;
+	while ((n = fread(buf, 1, sizeof buf, f)) > 0) out.append(buf, n);
+	status = _pclose(f);
+#else
+	std::vector<char *> av;
+	for (const std::string &a : args)
+		av.push_back(const_cast<char *>(a.c_str()));
+	av.push_back(nullptr);
+	int fds[2];
+	if (pipe(fds) != 0) return out;
+	std::cout.flush();
+	pid_t pid = fork();
+	if (pid < 0) return out;
+	if (pid == 0) {
+		dup2(fds[1], 1);
+		dup2(fds[1], 2);
+		close(fds[0]);
+		close(fds[1]);
+		execvp(av[0], av.data());
+		_exit(127);
+	}
+	close(fds[1]);
+	char buf[4096];
+	ssize_t n;
+	while ((n = read(fds[0], buf, sizeof buf)) > 0) out.append(buf, (size_t)n);
+	close(fds[0]);
+	int st = 0;
+	if (waitpid(pid, &st, 0) >= 0) status = WIFEXITED(st) ? WEXITSTATUS(st) : -1;
+#endif
+	return out;
+}
+// --deterministic=A..B: the program runs once per seed (a new process each: a program leaves global state behind); the first seed that fails is reported
+static int runSeedRange(int argc, char **argv, unsigned long long first, unsigned long long last) {
+	for (unsigned long long seed = first; seed <= last; seed++) {
+		std::vector<std::string> cmd;
+		for (int i = 0; i < argc; i++) {
+			std::string a = argv[i];
+			cmd.push_back(i > 0 && a.compare(0, 16, "--deterministic=") == 0 ? "--deterministic=" + std::to_string(seed) : a);
+		}
+		int st = 0;
+		std::string out = runArgvCapture(cmd, st);
+		if (st != 0) {
+			std::string what = "exit status " + std::to_string(st);
+			size_t at = out.find("error[");
+			if (at != std::string::npos) { // error[E0017 TypeError]: message
+				size_t sp = out.find(' ', at), rb = out.find("]: ", at);
+				size_t eol = out.find('\n', rb);
+				if (sp != std::string::npos && rb != std::string::npos && sp < rb)
+					what = out.substr(sp + 1, rb - sp - 1) + ": " + out.substr(rb + 3, eol == std::string::npos ? std::string::npos : eol - rb - 3);
+			}
+			std::cout << "seed " << seed << " failed: " << what << "\n";
+			return 1;
+		}
+		if (seed == last) break; // (a range ending at the largest unsigned value must not wrap)
+	}
+	std::cout << "seeds " << first << ".." << last << ": all passed\n";
+	return 0;
 }
 static std::string joinArgs(const std::vector<std::string> &args) {
 	std::string r;
@@ -203,6 +278,7 @@ static void runProgram(Chunk &chunk, VM &vm, const std::vector<std::string> &scr
 			throw;
 		}
 	}
+	concFinishMain(); // tasks nobody joined end here; a failure among them is raised
 	runExitDestructors(); // before the "finished" line
 	std::chrono::duration<double> elapsed = std::chrono::steady_clock::now() - start;
 	std::cout << "Program finished successfully in " << elapsed.count() << " seconds with code 0\n";
@@ -382,6 +458,8 @@ int main(int argc, char *argv[]) {
 	bool strictReport = std::getenv("YMM_STRICT_REPORT") != nullptr; // --strict-report: say on stderr whether a strict file took the native backend
 	std::string emitPath;
 	long flagDepth = 0; // --max-depth
+	bool detOn = false, detRange = false; // --deterministic=SEED[..SEED2]
+	unsigned long long detSeed = 0, detLast = 0;
 	std::vector<std::string> scriptArgs;
 
 	// flags only before the script path; everything after it belongs to the script
@@ -418,6 +496,31 @@ int main(int argc, char *argv[]) {
 				std::cerr << "FATAL ERROR: --int-overflow needs bigint, raise or wrap\n";
 				return 1;
 			}
+		} else if (scriptArgs.empty() && arg.compare(0, 16, "--deterministic=") == 0) { // --deterministic=SEED (a range SEED..SEED2 runs the program once per seed and reports the first that fails)
+			std::string v = arg.substr(16);
+			size_t dots = v.find("..");
+			char *endp = nullptr;
+			unsigned long long a = std::strtoull(v.c_str(), &endp, 10);
+			if (v.empty() || (dots == std::string::npos && *endp != 0) || (dots != std::string::npos && endp != v.c_str() + dots)) {
+				std::cerr << "FATAL ERROR: --deterministic needs a seed (--deterministic=7) or a range (--deterministic=0..100)\n";
+				return 1;
+			}
+			detSeed = a;
+			detLast = a;
+			if (dots != std::string::npos) {
+				detLast = std::strtoull(v.c_str() + dots + 2, &endp, 10);
+				if (*endp != 0 || detLast < a) {
+					std::cerr << "FATAL ERROR: --deterministic=A..B needs B >= A\n";
+					return 1;
+				}
+				detRange = true;
+			}
+			detOn = true;
+		} else if (scriptArgs.empty() && arg.compare(0, 13, "--task-stack=") == 0) {
+			concSetTaskStack((size_t)std::strtoull(arg.c_str() + 13, nullptr, 10));
+		} else if (scriptArgs.empty() && arg.compare(0, 14, "--task-budget=") == 0) {
+			concSetTaskBudget(std::strtol(arg.c_str() + 14, nullptr, 10));
+		} else if (scriptArgs.empty() && arg == "--no-move") { // moves of a last use are an unobservable optimisation (design 10.3); the VM copies, so the flag changes nothing
 		} else if (scriptArgs.empty() && arg == "--dump-types") {
 			dumpTypes = true;
 		} else if (scriptArgs.empty() && arg == "--max-depth") {
@@ -465,6 +568,10 @@ int main(int argc, char *argv[]) {
 		return 1;
 	}
 
+	if (detOn && detRange)
+		return runSeedRange(argc, argv, detSeed, detLast);
+	if (detOn)
+		concSetDeterministic(detSeed);
 	std::string path = scriptArgs[0];
 	std::filesystem::path p(path);
 	std::string n = p.filename().string();
@@ -782,6 +889,19 @@ int main(int argc, char *argv[]) {
 				}
 			if (std::getenv("YMM_TP_POS"))
 				transpiler.posTracking = true; // forced on: used to check that the wrappers compile everywhere
+			{ // concurrency (spawn, select, Channel, Mutex, Atomic) runs in the VM only: a native build would miscompile it, so it is refused with a reason
+				std::vector<Token> ctoks = tokenize(code);
+				for (size_t i = 0; i + 1 < ctoks.size(); i++) {
+					const Token &t = ctoks[i], &n = ctoks[i + 1];
+					if (t.type != TokenType::IDENTIFIER)
+						continue;
+					bool sp = t.value == "spawn" && n.line == t.line && (n.type == TokenType::BITWISE_SHL || n.type == TokenType::IDENTIFIER);
+					bool sel = t.value == "select" && n.type == TokenType::COLON && i + 2 < ctoks.size() && ctoks[i + 2].type == TokenType::LBRACE;
+					bool gen = (t.value == "Channel" || t.value == "Atomic" || t.value == "Mutex") && n.type == TokenType::LBRACKET;
+					if (sp || sel || gen)
+						transpiler.unsupportedAt("concurrency (`" + t.value + "`: spawn, select, Task, Channel, Mutex, Atomic) is VM-only for now; run the program with `ymm file.ymm` instead of building it natively", t.line, t.col);
+				}
+			}
 			bool strictOnce = false; // a strict program the strict backend refuses: its reason is reported once, at its own position
 			auto strictRefusal = [&](int fallLine, int fallCol) {
 				if (strictOnce) return;

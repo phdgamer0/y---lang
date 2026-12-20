@@ -292,7 +292,7 @@ Value errorInstance(const LangError &e) {
 
 bool errorValueMatches(const Value &err, const string &catchType) {
 	if (catchType == "Error")
-		return true;
+		return !(err.type == ValueType::ERROR && static_cast<ErrorObject *>(err.ref.get())->errType == "CancelledError") && !(asInstance(err) && classIsA(asInstance(err)->klass, "CancelledError"));
 	if (InstanceObject *inst = asInstance(err))
 		return classIsA(inst->klass, catchType);
 	if (err.type == ValueType::ERROR)

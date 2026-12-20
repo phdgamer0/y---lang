@@ -1,0 +1,23 @@
+#pragma once
+#ifndef YLANG_CONC_HPP
+#define YLANG_CONC_HPP
+// Concurrency in the VM (docs/concurrency.md): tasks on ONE worker thread, each on its own coroutine stack with its own VM value stack.
+// Everything lives in src/conc.cpp; this header is what the rest of the interpreter needs.
+#include "objects.hpp"
+#include <string>
+
+struct Env;
+// registers spawn/yield/sleep/current_task and Task, Channel, Mutex, Atomic in the built-in environment (Interpreter::registerBuiltins)
+void registerConcurrency(Env &env);
+// run flags (src/yrun.cpp)
+void concSetDeterministic(unsigned long long seed); // --deterministic=SEED: seeded scheduling choices and a virtual clock
+void concSetTaskStack(size_t bytes);                 // --task-stack=BYTES: the value stack of a task (default 64 KB)
+void concSetTaskBudget(long loopTurns);              // --task-budget=N: loop back-edges a task may run before others get a turn (default 10000)
+// the end of the program: waits for every task still alive (errors of tasks nobody joined are raised)
+void concFinishMain();
+// true once any task other than main exists (the VM's hot loop ticks its budget only then)
+extern bool g_concActive;
+// the loop budget of the running task is used up (a loop turn or a call counted it down to zero): refill it, let timers fire, and give
+// the worker to another ready task; also where a cancelled task gets its CancelledError in a loop that never blocks
+void concPreempt();
+#endif

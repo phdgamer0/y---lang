@@ -180,7 +180,8 @@ struct TaskHot {
 	bool markDraining = false;
 	int destroyDepth = 0; // instance fields freed past a depth are parked in TaskCtx::destroyBacklog
 	int destructorDepth = 0; // > 0 while a __destruct__ runs: no sweeping of the VM stacks from inside (they may be mid-resize)
-	bool pendingWarning = false; // a destructor failed under a `catch Warning`: VM::raisePendingWarning() throws it
+	bool pendingWarning = false; // a destructor failed under a `catch Warning`, or a task failed at a scope exit: VM::raisePendingWarning() throws it
+	int unwinding = 0; // > 0 while the VM drops the stack for an error that a handler takes (a task handle that dies then cancels its task)
 	int warnLine = 0, warnCol = 0; // where the VM is, for a warning raised below it with no position of its own (printWarning)
 	// preemption budget (phase 1 measurement only: counted at loop back-edges when built with -DYLANG_BACKEDGE_BUDGET, never read otherwise)
 	int backedgeBudget = 10000;
@@ -203,6 +204,10 @@ struct TaskCtx {
 	std::unique_ptr<LangError> pendingDestructorWarning; // a destructor's error that a `catch Warning` will take
 	Value tomb; // what a dead reference reads and writes
 	// Random: one generator per task, seeded from std::random_device on first use
+	void seedRng(uint32_t s) { // a task under --deterministic: a generator derived from the process seed and its id
+		gen.seed(s);
+		rngReady = true;
+	}
 	std::mt19937 &rng() {
 		if (!rngReady) {
 			std::random_device rd;
@@ -219,6 +224,13 @@ private:
 // the main task's context lives for the whole process (never destroyed: objects freed during static destruction still touch it)
 // made on first use, not by a static initialiser: another translation unit may allocate a HeapObject before this one's initialisers ran
 inline TaskCtx *g_taskCtx = nullptr;
+// concurrency (src/conc.cpp), all null until the first spawn: every live task's context (the cycle collector marks from all of them: one
+// heap and one collector list serve every task at one worker), a hook marking what tasks and sync objects hold, and the test "may a collection run now"
+inline std::vector<TaskCtx *> *g_allCtx = nullptr;
+inline void (*g_concMarkRoots)(VM &) = nullptr;
+inline void (*g_concMarkInstance)(VM &, InstanceObject *) = nullptr;
+inline bool (*g_concGcSafe)() = nullptr;
+inline void (*g_concRaisePending)() = nullptr; // throws the error(s) of tasks that failed at a scope exit, if any
 TaskCtx *taskCtxInit(); // objects.cpp
 inline TaskCtx &taskCtx() {
 	TaskCtx *c = g_taskCtx;
@@ -1184,6 +1196,9 @@ extern std::function<bool(const Value &, std::string &)> instanceTextHook;
 extern std::function<bool(const Value &, std::string &)> instanceInspectHook; // __inspect__, for repr()
 // `$x` / `$param`: while g_cloneDunders is set, deepCopy hands every object that has a __clone__ to the hook (installed by the VM) and uses its result
 extern bool g_cloneDunders;
+// task transfer (src/conc.cpp): while set, deepCopy hands an object whose class has __copy__ to this hook (the hook runs __copy__ once, in the sender)
+extern bool g_transferCopy;
+extern bool (*transferHook)(const Value &, Value &); // objects and functions: a sync object is shared, a closure is cloned with transferred captures, __copy__ runs; true: out is the result
 extern bool (*instanceCloneHook)(const Value &, Value &); // a plain pointer: constant-initialised, so a static initialiser elsewhere can set it
 struct CloneDunderScope {
 	bool saved = g_cloneDunders;
@@ -1901,6 +1916,7 @@ struct Chunk {
 		AttrSlot get, set, invoke;
 	};
 	vector<AttrCache> attrCache;
+	vector<std::string> captureNames; // a closure template: the names of its captures, in order (TransferError texts)
 	vector<int> lines;
 	vector<int> columns;
 	bool quickened = false;

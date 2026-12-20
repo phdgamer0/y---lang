@@ -1,4 +1,5 @@
 #include "ylang/vm.hpp"
+#include "ylang/conc.hpp"
 #include "ylang/fixed.hpp"
 static inline bool isNanValue(const Value &v) { return (v.type == ValueType::FLOAT || (v.type == ValueType::FIXED && (v.fw & 0x0F) >= 9)) && std::isnan(v.fVal); }
 #include "ylang/strict_check.hpp"
@@ -348,7 +349,11 @@ struct BackedgeReport { // prints how often the budget ran out, to check the cou
 		} \
 	} while (0)
 #else
-#define YLANG_BACKEDGE_TICK() ((void)0)
+#define YLANG_BACKEDGE_TICK() \
+	do { \
+		if (g_concActive && --g_hot.backedgeBudget <= 0) \
+			concPreempt(); \
+	} while (0)
 #endif
 void VM::run(Chunk &chunk) {
 	// run() nested through natives and dunders uses the C stack; refuse before it overflows
@@ -902,8 +907,10 @@ void VM::run(Chunk &chunk) {
 				ExceptionHandler h = frame->handlerStack.back();
 				frame->handlerStack.pop_back();
 				stackLife->kill(h.stackDepth);
+				g_hot.unwinding++;
 				while ((int)stack.size() > h.stackDepth)
 					stack.pop_back();
+				g_hot.unwinding--;
 				Value errVal = errorInstance(e); // what `catch ... as name` binds
 				if (h.catchAddress != -1) {
 					stack.push_back(errVal);
@@ -930,7 +937,7 @@ void VM::run(Chunk &chunk) {
 			DISPATCH();
 #else
 		loop_start:
-			if (g_hot.gcAllocCount > 50000 && taskCtx().activeVMs.size() == 1 && !isCTLE) {  // GC only in the outermost VM: nested VMs (native callbacks) hold unrooted temporaries
+			if (g_hot.gcAllocCount > 50000 && taskCtx().activeVMs.size() == 1 && (!g_concGcSafe || g_concGcSafe()) && !isCTLE) {  // GC only in the outermost VM: nested VMs (native callbacks) hold unrooted temporaries
 				gc_collect();
 			}
 			currentChunk = frame->function ? frame->function->chunk : &chunk;
@@ -1760,7 +1767,8 @@ void VM::run(Chunk &chunk) {
 					DISPATCH();
 				}
 				OP(OP_CALL) : {
-					if (g_hot.gcAllocCount > 50000 && taskCtx().activeVMs.size() == 1 && !isCTLE) {
+					YLANG_BACKEDGE_TICK(); // a call counts too: a recursion without a loop must not starve the other tasks
+					if (g_hot.gcAllocCount > 50000 && taskCtx().activeVMs.size() == 1 && (!g_concGcSafe || g_concGcSafe()) && !isCTLE) {
 						gc_collect();
 					}
 					{
@@ -3612,7 +3620,7 @@ void VM::run(Chunk &chunk) {
 						uint16_t offset = (hi << 8) | lo;
 						ip -= offset;
 						YLANG_BACKEDGE_TICK();
-						if (g_hot.gcAllocCount > 50000 && taskCtx().activeVMs.size() == 1 && !isCTLE) {
+						if (g_hot.gcAllocCount > 50000 && taskCtx().activeVMs.size() == 1 && (!g_concGcSafe || g_concGcSafe()) && !isCTLE) {
 							gc_collect();
 						}
 					}
@@ -5376,8 +5384,11 @@ void VM::run(Chunk &chunk) {
 							Value result = pop();
 							if (result.type == ValueType::REFERENCE) {
 								auto *sr = dynamic_cast<StackRefObject *>(result.ref.get());
-								if (sr && sr->index >= (size_t)frame->basePointer && sr->get_ptr() != deadRefTarget())
+								if (sr && sr->index >= (size_t)frame->basePointer && sr->get_ptr() != deadRefTarget()) {
+									if (taskRoot && frames.size() == 2)
+										throw TransferError("a task cannot return a reference: the variable belongs to the task and dies with it (return the value, not '@')", line, col);
 									throw OwnershipError("Cannot return a reference to a local variable", line, col);
+								}
 							}
 							FunctionObject *func = frame->function;
 							if (func) {
@@ -5717,7 +5728,7 @@ void VM::run(Chunk &chunk) {
 						ip += 3;
 						ip -= offset;
 						YLANG_BACKEDGE_TICK();
-						if (g_hot.gcAllocCount > 50000 && taskCtx().activeVMs.size() == 1 && !isCTLE) {
+						if (g_hot.gcAllocCount > 50000 && taskCtx().activeVMs.size() == 1 && (!g_concGcSafe || g_concGcSafe()) && !isCTLE) {
 							gc_collect();
 						}
 					}

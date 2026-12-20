@@ -21,6 +21,7 @@ struct ByteCodeCompiler {
 	vector<TryCtx> tryStack;
 	void emitTryUnwind(int minLoopDepth, int line, int col);
 	void compileTry(TryStmt *t);
+	void compileShieldEnd(int line);
 	void pushTemp() { addLocal(""); }       // a value an enclosing expression keeps on the stack: keeps local slot numbers right
 	void popTemps(int n) { while (n-- > 0 && !locals.empty()) locals.pop_back(); }
 	void compileCompoundLogical(TokenType op, Expr *value, int line, int col); // `a &= v`; the current value of a is on the stack

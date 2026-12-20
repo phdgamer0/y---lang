@@ -27,6 +27,8 @@ TaskCtx *taskCtxInit() { return g_taskCtx = new TaskCtx; }
 bool g_cloneDunders = false;
 bool g_shareInstances = false;
 bool (*instanceCloneHook)(const Value &, Value &) = nullptr;
+bool g_transferCopy = false;
+bool (*transferHook)(const Value &, Value &) = nullptr;
 static std::string instanceText(const Value &v) {
 	auto *inst = static_cast<InstanceObject *>(v.ref.get());
 	int &depth = g_hot.instTextDepth;
@@ -117,6 +119,11 @@ static Value deepCopyImpl(const Value &src, std::unordered_map<const HeapObject 
 	if (v.type == ValueType::INT || v.type == ValueType::FLOAT ||
 		 v.type == ValueType::BOOL || v.type == ValueType::FIXED) {
 		return v;
+	}
+	if (g_transferCopy && transferHook && (v.type == ValueType::INSTANCE || v.type == ValueType::FUNCTION)) {
+		Value handled;
+		if (transferHook(v, handled))
+			return handled;
 	}
 	switch (v.type) {
 	case ValueType::REFERENCE: // a copy holds the value, not a handle on the original
