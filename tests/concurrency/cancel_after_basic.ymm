@@ -1,3 +1,4 @@
+~ native: refused
 ~ cancel_after(seconds): the task gets a DeadlineError (a CancelledError, not an Error); timed_out() tells a deadline from a manual cancel
 define function main(): {
    let t = spawn<<>>: {

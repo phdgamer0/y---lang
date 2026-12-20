@@ -1,3 +1,4 @@
+~ native: refused
 ~ RwLock[T]: readers share the value (a read guard is const), a writer is alone, the guards unlock at the end of their scope
 define function main(): {
    let rw = RwLock[list[int]]([1, 2, 3])

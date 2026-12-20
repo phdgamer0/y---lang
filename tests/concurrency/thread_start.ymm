@@ -1,3 +1,4 @@
+~ native: refused
 ~ Thread.start in the VM: a task of its own class on the one worker; the same transfer rules and the same join as a task
 define function worker(const n: int, const label: str) -> str: {
    sleep(0.01)

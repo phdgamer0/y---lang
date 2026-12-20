@@ -1,3 +1,4 @@
+~ native: refused
 ~ Task.map / Task.each / Task.fold: results in index order, the elements are read-only values, errors are the first failing element's
 define class Item: {
    #public:
