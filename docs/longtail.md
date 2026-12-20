@@ -1581,6 +1581,19 @@ Branch `generics/v4`, user text `docs/generics.md` ("Version 4", "v4 decisions")
 - Tests: `ok_generic_has` / `_tests` / `_float_slots` / `_names` / `_namespace` / `_import_helper`, `bad_generic_has` / `_variance`, native twins `generic_has` / `_tests` / `_float_slots` / `_names` / `_namespace` / `_import_helper` (module `mod_gen_helper.ymm`); `bad_generic_narrow.expected` changed (the collection and downcast cases are accepted).
 - Perf: only the checker and the emitter changed; the VM and the compiler are untouched (see the numbers in the final report of the task).
 - Not done: see the report entry (5a, helper classes, namespaced generic classes as types).
+## Stdlib 2
+
+Branch `stdlib/v2` (D176), owner request 2026-12-20. User text in `docs/stdlib-2.md`.
+
+1. **Regex on PCRE2.** `src/stdlib/regex_pcre.cpp` replaces `std::regex` for every backend (the VM module, strict native and the old native backend all call `ylt::Regex*` in `libylang_core`). PCRE2 was chosen over RE2 (needs abseil, no back-references or lookaround, a much heavier build) and a hand-written engine (a backtracking engine without JIT would still be 5 to 20 times slower than PCRE2-JIT and would have to be maintained). CMake uses a system `libpcre2-8` when there is one, else fetches PCRE2 10.44 and builds it static with JIT (`YLANG_FETCH_PCRE2=ON` forces the fetch). It is linked privately into `libylang_core`, like replxx, so native programs need nothing more on Linux and macOS; where `libylang_core` is a static library (Windows) the PCRE2 library must be next to it, as replxx is. Patterns are compiled once per thread and cached (512). Matches are searched with `PCRE2_NOTEMPTY_ATSTART` after an empty match, which gives the same empty-match results as before (`tests/transpile` and the book programs are unchanged). Differences from the ECMAScript flavour are listed in `docs/stdlib-2.md`; the one old test that expected `(?i)` to be an error now uses another bad pattern (`tests/bugfix4_runtime_errors`).
+2. **New Regex functions:** `span`, `spans`, `find_iter`, `named`, `count`, `split`, `replace_with` (callback through `callFunctionFromNative`, a small wrapper added at the end of `src/conc.cpp`), `escape`; `replace` gained `$&`, `` $` ``, `$'`, `$<name>`, `$$`.
+3. **Gaps of D171 / D173:** `Os.Exists(path)`, `Os.Remove(path, missing_ok)`, `System.Argv()`; `Os.Run` (D172) already returns the exit status. `str.join` was not added (the form is `list.join(sep)`).
+4. **New modules** (`src/stdlib/stdlib2.cpp`, `src/stdlib/json.cpp`): `Process`, `Hash`, `Encoding`, `Csv`, `Json`, `Itertools`, `Collections`; plus `Os.Walk/Glob/MTime`, `Time.Parse`, `Random.Seed`, `Math.Isqrt`. They are plain functions over str / list / dict / tuple, so no new checker type was needed; the strict signatures are in `src/strict_sigs.cpp` ("Stdlib 2" block) and the strict native backend reaches them through the boxed `ys::call_mod` path.
+5. **Speed:** `formatNumber` (float to text: `string(x)`, `println(x)`) now builds the text straight from `std::to_chars` (no `snprintf`/`strtod` round trips). Identical to the old function on 11 million doubles and float32 values, including every power of two (powers of two still take the old loop, where the interval below is narrower). `scripts/bench/stdlib_bench.ymm` has the micro benchmarks.
+6. **Tests:** `tests/stdlib2_regex`, `tests/strict/native/sl2_regex_gaps`, `sl2_modules`, `sl2_extras`, `sl2_json` (VM output equals the native output).
+
+Not done: Process handles (spawn without waiting, pipes, kill), `Deque` / `DefaultDict`, datetime objects, seeded generator objects, a buffered FileStream write (every `write` flushes, which other readers of the file depend on), `str.join`. Windows: `Process.run` has a `CreateProcess` path that was not compiled here; the PCRE2 link for a static `libylang_core` is not tested.
+
 
 ## Concurrency workers
 

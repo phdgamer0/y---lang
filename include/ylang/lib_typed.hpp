@@ -3,6 +3,7 @@
 // the same results and the same error texts. No VM types: this header is included by native programs.
 #pragma once
 #include <cmath>
+#include <functional>
 #include <random>
 #include <string>
 #include <vector>
@@ -70,6 +71,7 @@ void TimeSleep(double ms, int l, int c);
 std::string TimeFormat(double ts, const std::string &fmt, int l, int c);
 
 // ---- Os
+bool OsExistsPath(const std::string &path);
 bool OsExists(const std::string &path, const std::string &name);
 bool OsIsDir(const std::string &path);
 bool OsIsFile(const std::string &path);
@@ -87,6 +89,14 @@ bool RegexMatch(const std::string &pattern, const std::string &subject, int l, i
 std::string RegexReplace(const std::string &pattern, const std::string &subject, const std::string &repl, int l, int c);
 std::vector<std::string> RegexSearch(const std::string &pattern, const std::string &subject, int l, int c);
 std::vector<std::string> RegexFindAll(const std::string &pattern, const std::string &subject, int l, int c);
+std::vector<std::vector<std::string>> RegexFindIter(const std::string &pattern, const std::string &subject, int l, int c); // every match: the match, then its groups
+std::vector<long long> RegexSpan(const std::string &pattern, const std::string &subject, long long from, int l, int c); // [start0, end0, start1, end1, ...] of the first match at or after `from` (-1 for a group that did not take part); [] = none
+std::vector<std::vector<long long>> RegexSpans(const std::string &pattern, const std::string &subject, int l, int c);
+std::vector<std::string> RegexNamed(const std::string &pattern, const std::string &subject, int l, int c); // [name, text, name, text, ...] of the first match
+long long RegexCount(const std::string &pattern, const std::string &subject, int l, int c);
+std::vector<std::string> RegexSplit(const std::string &pattern, const std::string &subject, long long maxsplit, int l, int c);
+std::string RegexReplaceWith(const std::string &pattern, const std::string &subject, const std::function<std::string(const std::vector<std::string> &)> &f, int l, int c);
+std::string RegexEscape(const std::string &s);
 
 // ---- Random: one generator, seeded from std::random_device (the library has no seed function)
 double RandFloat();

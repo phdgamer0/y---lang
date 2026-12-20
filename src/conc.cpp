@@ -2483,3 +2483,5 @@ bool concStdinBuffered() {
 	return false;
 #endif
 }
+// a y-- function called from a native library function (Regex.replace_with): runs in a nested VM like Task.each does
+Value callFunctionFromNative(const Value &fn, const std::vector<Value> &args, int l, int c) { return callFn(fn, args, l, c); }

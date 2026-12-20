@@ -1,0 +1,22 @@
+{"name" : "y--", "tags" : [1, 2.5, true, None], "nested" : {"a" : "é
+"}}
+{"name":"y--","tags":[1,2.5,true,null],"nested":{"a":"é\n"}}
+{
+  "name": "y--",
+  "tags": [
+    1,
+    2.5,
+    true,
+    null
+  ],
+  "nested": {
+    "a": "é\n"
+  }
+}
+[1,"two",3.0] "q\"uote" {"k":[1,2]}
+[] {:} -12 1000.0 😀
+Json.parse: expected ',' or ']' at position 5
+Json.parse: expected ':' at position 5
+Json.parse: extra text after the value at position 4
+Program finished successfully in X seconds with code 0
+rc=0

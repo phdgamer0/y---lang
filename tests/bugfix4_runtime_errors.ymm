@@ -30,7 +30,7 @@ define function main(): {
 
     ~ empty range
     try: { Random.RandChoice(range(0, 0)) } catch EmptyContainerError as e do: { println(e.message) }
-    try: { Regex.match("(?i)a", "A") } catch Error as e do: { println(e.message) }
+    try: { Regex.match("(a", "a") } catch Error as e do: { println(e.message) }
 
     ~ containers
     let l = [1]

@@ -1,0 +1,745 @@
+// Stdlib 2 (D176): the modules Process, Hash, Encoding, Csv, Itertools and Collections. Plain functions over str / list / dict / tuple values:
+// the strict checker, the strict native backend (boxed call_mod) and the old native backend reach them the same way as Math or Os.
+#include "ylang/vm.hpp"
+#include "objects.hpp"
+#include "types.hpp"
+#include "ylang/stdlib_args.hpp"
+#include "ylang/lib_typed.hpp"
+#include "ylang/stdlib2.hpp"
+#include <algorithm>
+#include <cctype>
+#include <cerrno>
+#include <cmath>
+#include <fstream>
+#include <functional>
+#include <sstream>
+#include <chrono>
+#include <cstdint>
+#include <cstdlib>
+#include <cstring>
+#include <filesystem>
+#include <map>
+#include <string>
+#include <vector>
+
+#ifdef _WIN32
+#include <windows.h>
+#else
+#include <fcntl.h>
+#include <poll.h>
+#include <signal.h>
+#include <sys/wait.h>
+#include <unistd.h>
+extern char **environ;
+#endif
+
+namespace fs = std::filesystem;
+using std::string;
+using std::vector;
+
+namespace ylt {
+// ------------------------------------------------------------------ Hash
+namespace {
+inline uint32_t rotl(uint32_t x, int n) { return (x << n) | (x >> (32 - n)); }
+inline uint32_t rotr(uint32_t x, int n) { return (x >> n) | (x << (32 - n)); }
+string hexOf(const unsigned char *d, size_t n) {
+	static const char *H = "0123456789abcdef";
+	string r;
+	r.reserve(n * 2);
+	for (size_t i = 0; i < n; i++) {
+		r += H[d[i] >> 4];
+		r += H[d[i] & 15];
+	}
+	return r;
+}
+// the padded message of a Merkle-Damgard hash: bytes, 0x80, zeros, the bit length (big or little endian)
+string padded(const string &s, bool bigEndian) {
+	string m = s;
+	m += (char)0x80;
+	while (m.size() % 64 != 56) m += (char)0;
+	uint64_t bits = (uint64_t)s.size() * 8;
+	for (int i = 0; i < 8; i++) m += (char)(bigEndian ? (bits >> (56 - 8 * i)) & 255 : (bits >> (8 * i)) & 255);
+	return m;
+}
+} // namespace
+string Sha256(const string &s) {
+	static const uint32_t K[64] = {0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2};
+	uint32_t h[8] = {0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19};
+	string m = padded(s, true);
+	for (size_t off = 0; off < m.size(); off += 64) {
+		uint32_t w[64];
+		for (int i = 0; i < 16; i++) w[i] = ((uint32_t)(unsigned char)m[off + 4 * i] << 24) | ((uint32_t)(unsigned char)m[off + 4 * i + 1] << 16) | ((uint32_t)(unsigned char)m[off + 4 * i + 2] << 8) | (unsigned char)m[off + 4 * i + 3];
+		for (int i = 16; i < 64; i++) {
+			uint32_t s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >> 3), s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >> 10);
+			w[i] = w[i - 16] + s0 + w[i - 7] + s1;
+		}
+		uint32_t a = h[0], b = h[1], c = h[2], d = h[3], e = h[4], f = h[5], g = h[6], hh = h[7];
+		for (int i = 0; i < 64; i++) {
+			uint32_t t1 = hh + (rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i];
+			uint32_t t2 = (rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) + ((a & b) ^ (a & c) ^ (b & c));
+			hh = g; g = f; f = e; e = d + t1; d = c; c = b; b = a; a = t1 + t2;
+		}
+		h[0] += a; h[1] += b; h[2] += c; h[3] += d; h[4] += e; h[5] += f; h[6] += g; h[7] += hh;
+	}
+	unsigned char out[32];
+	for (int i = 0; i < 8; i++)
+		for (int j = 0; j < 4; j++) out[4 * i + j] = (unsigned char)(h[i] >> (24 - 8 * j));
+	return hexOf(out, 32);
+}
+string Sha1(const string &s) {
+	uint32_t h[5] = {0x67452301, 0xEFCDAB89, 0x98BADCFE, 0x10325476, 0xC3D2E1F0};
+	string m = padded(s, true);
+	for (size_t off = 0; off < m.size(); off += 64) {
+		uint32_t w[80];
+		for (int i = 0; i < 16; i++) w[i] = ((uint32_t)(unsigned char)m[off + 4 * i] << 24) | ((uint32_t)(unsigned char)m[off + 4 * i + 1] << 16) | ((uint32_t)(unsigned char)m[off + 4 * i + 2] << 8) | (unsigned char)m[off + 4 * i + 3];
+		for (int i = 16; i < 80; i++) w[i] = rotl(w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16], 1);
+		uint32_t a = h[0], b = h[1], c = h[2], d = h[3], e = h[4];
+		for (int i = 0; i < 80; i++) {
+			uint32_t f, k;
+			if (i < 20) { f = (b & c) | (~b & d); k = 0x5A827999; }
+			else if (i < 40) { f = b ^ c ^ d; k = 0x6ED9EBA1; }
+			else if (i < 60) { f = (b & c) | (b & d) | (c & d); k = 0x8F1BBCDC; }
+			else { f = b ^ c ^ d; k = 0xCA62C1D6; }
+			uint32_t t = rotl(a, 5) + f + e + k + w[i];
+			e = d; d = c; c = rotl(b, 30); b = a; a = t;
+		}
+		h[0] += a; h[1] += b; h[2] += c; h[3] += d; h[4] += e;
+	}
+	unsigned char out[20];
+	for (int i = 0; i < 5; i++)
+		for (int j = 0; j < 4; j++) out[4 * i + j] = (unsigned char)(h[i] >> (24 - 8 * j));
+	return hexOf(out, 20);
+}
+string Md5(const string &s) {
+	static const int R[64] = {7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21};
+	static uint32_t K[64];
+	static bool init = false;
+	if (!init) {
+		for (int i = 0; i < 64; i++) K[i] = (uint32_t)(uint64_t)(std::fabs(std::sin((double)i + 1)) * 4294967296.0);
+		init = true;
+	}
+	uint32_t h[4] = {0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476};
+	string m = padded(s, false);
+	for (size_t off = 0; off < m.size(); off += 64) {
+		uint32_t w[16];
+		for (int i = 0; i < 16; i++) w[i] = (uint32_t)(unsigned char)m[off + 4 * i] | ((uint32_t)(unsigned char)m[off + 4 * i + 1] << 8) | ((uint32_t)(unsigned char)m[off + 4 * i + 2] << 16) | ((uint32_t)(unsigned char)m[off + 4 * i + 3] << 24);
+		uint32_t a = h[0], b = h[1], c = h[2], d = h[3];
+		for (int i = 0; i < 64; i++) {
+			uint32_t f;
+			int g;
+			if (i < 16) { f = (b & c) | (~b & d); g = i; }
+			else if (i < 32) { f = (d & b) | (~d & c); g = (5 * i + 1) % 16; }
+			else if (i < 48) { f = b ^ c ^ d; g = (3 * i + 5) % 16; }
+			else { f = c ^ (b | ~d); g = (7 * i) % 16; }
+			uint32_t t = d;
+			d = c;
+			c = b;
+			b = b + rotl(a + f + K[i] + w[g], R[i]);
+			a = t;
+		}
+		h[0] += a; h[1] += b; h[2] += c; h[3] += d;
+	}
+	unsigned char out[16];
+	for (int i = 0; i < 4; i++)
+		for (int j = 0; j < 4; j++) out[4 * i + j] = (unsigned char)(h[i] >> (8 * j));
+	return hexOf(out, 16);
+}
+// FNV-1a, 63 bits so that it is a plain y-- int
+long long Fnv(const string &s) {
+	uint64_t h = 1469598103934665603ULL;
+	for (unsigned char ch : s) {
+		h ^= ch;
+		h *= 1099511628211ULL;
+	}
+	return (long long)(h >> 1);
+}
+long long Crc32(const string &s) {
+	static uint32_t T[256];
+	static bool init = false;
+	if (!init) {
+		for (uint32_t i = 0; i < 256; i++) {
+			uint32_t c = i;
+			for (int k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320u ^ (c >> 1) : c >> 1;
+			T[i] = c;
+		}
+		init = true;
+	}
+	uint32_t c = 0xFFFFFFFFu;
+	for (unsigned char ch : s) c = T[(c ^ ch) & 255] ^ (c >> 8);
+	return (long long)(c ^ 0xFFFFFFFFu);
+}
+
+// ------------------------------------------------------------------ Encoding
+string Base64Encode(const string &s, bool url) {
+	const char *A = url ? "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_" : "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+	string r;
+	size_t i = 0;
+	for (; i + 2 < s.size(); i += 3) {
+		uint32_t v = ((unsigned char)s[i] << 16) | ((unsigned char)s[i + 1] << 8) | (unsigned char)s[i + 2];
+		r += A[v >> 18]; r += A[(v >> 12) & 63]; r += A[(v >> 6) & 63]; r += A[v & 63];
+	}
+	if (i + 1 == s.size()) {
+		uint32_t v = (unsigned char)s[i] << 16;
+		r += A[v >> 18]; r += A[(v >> 12) & 63];
+		if (!url) r += "==";
+	} else if (i + 2 == s.size()) {
+		uint32_t v = ((unsigned char)s[i] << 16) | ((unsigned char)s[i + 1] << 8);
+		r += A[v >> 18]; r += A[(v >> 12) & 63]; r += A[(v >> 6) & 63];
+		if (!url) r += '=';
+	}
+	return r;
+}
+bool Base64Decode(const string &s, string &out) {
+	out.clear();
+	uint32_t acc = 0;
+	int bits = 0;
+	for (char ch : s) {
+		int v;
+		if (ch >= 'A' && ch <= 'Z') v = ch - 'A';
+		else if (ch >= 'a' && ch <= 'z') v = ch - 'a' + 26;
+		else if (ch >= '0' && ch <= '9') v = ch - '0' + 52;
+		else if (ch == '+' || ch == '-') v = 62;
+		else if (ch == '/' || ch == '_') v = 63;
+		else if (ch == '=' || ch == '\n' || ch == '\r' || ch == ' ') continue;
+		else return false;
+		acc = (acc << 6) | (uint32_t)v;
+		bits += 6;
+		if (bits >= 8) {
+			bits -= 8;
+			out += (char)((acc >> bits) & 255);
+		}
+	}
+	return true;
+}
+string HexEncode(const string &s) { return hexOf((const unsigned char *)s.data(), s.size()); }
+bool HexDecode(const string &s, string &out) {
+	out.clear();
+	if (s.size() % 2) return false;
+	auto nib = [](char ch) { return ch >= '0' && ch <= '9' ? ch - '0' : ch >= 'a' && ch <= 'f' ? ch - 'a' + 10 : ch >= 'A' && ch <= 'F' ? ch - 'A' + 10 : -1; };
+	for (size_t i = 0; i < s.size(); i += 2) {
+		int a = nib(s[i]), b = nib(s[i + 1]);
+		if (a < 0 || b < 0) return false;
+		out += (char)(a * 16 + b);
+	}
+	return true;
+}
+string UrlEncode(const string &s) {
+	string r;
+	for (unsigned char ch : s) {
+		if (isalnum(ch) || ch == '-' || ch == '_' || ch == '.' || ch == '~') r += (char)ch;
+		else {
+			static const char *H = "0123456789ABCDEF";
+			r += '%'; r += H[ch >> 4]; r += H[ch & 15];
+		}
+	}
+	return r;
+}
+bool UrlDecode(const string &s, string &out) {
+	out.clear();
+	for (size_t i = 0; i < s.size(); i++) {
+		if (s[i] == '%') {
+			string h;
+			if (i + 2 >= s.size()) return false;
+			if (!HexDecode(s.substr(i + 1, 2), h)) return false;
+			out += h;
+			i += 2;
+		} else if (s[i] == '+') out += ' ';
+		else out += s[i];
+	}
+	return true;
+}
+
+// ------------------------------------------------------------------ Csv
+vector<vector<string>> CsvParse(const string &text, char sep, int l, int c) {
+	vector<vector<string>> rows;
+	vector<string> row;
+	string field;
+	bool inQ = false, any = false;
+	for (size_t i = 0; i < text.size(); i++) {
+		char ch = text[i];
+		if (inQ) {
+			if (ch == '"') {
+				if (i + 1 < text.size() && text[i + 1] == '"') { field += '"'; i++; }
+				else inQ = false;
+			} else field += ch;
+		} else if (ch == '"' && field.empty()) { inQ = true; any = true; }
+		else if (ch == sep) { row.push_back(field); field.clear(); any = true; }
+		else if (ch == '\n' || ch == '\r') {
+			if (ch == '\r' && i + 1 < text.size() && text[i + 1] == '\n') i++;
+			if (any || !field.empty() || !row.empty()) { row.push_back(field); rows.push_back(row); }
+			row.clear(); field.clear(); any = false;
+		} else { field += ch; any = true; }
+	}
+	if (inQ) fail("ValueError", "Csv.parse: a quoted field is not closed", l, c);
+	if (any || !field.empty() || !row.empty()) { row.push_back(field); rows.push_back(row); }
+	return rows;
+}
+string CsvField(const string &f, char sep) {
+	if (f.find_first_of(string("\"\r\n") + sep) == string::npos) return f;
+	string r = "\"";
+	for (char ch : f) {
+		if (ch == '"') r += '"';
+		r += ch;
+	}
+	return r + "\"";
+}
+
+// ------------------------------------------------------------------ Process
+// Runs a program without a shell: argv[0] is searched on PATH. out, err, exit status (a signal gives -signal). timeout <= 0: none.
+string ProcessWhich(const string &name) {
+	std::error_code ec;
+	if (name.find('/') != string::npos || name.find('\\') != string::npos) return fs::exists(name, ec) ? name : string();
+	const char *pe = std::getenv("PATH");
+	if (!pe) return "";
+#ifdef _WIN32
+	const char sepc = ';';
+	vector<string> exts = {"", ".exe", ".cmd", ".bat", ".com"};
+#else
+	const char sepc = ':';
+	vector<string> exts = {""};
+#endif
+	string path = pe;
+	size_t at = 0;
+	while (at <= path.size()) {
+		size_t e = path.find(sepc, at);
+		string dir = path.substr(at, e == string::npos ? string::npos : e - at);
+		if (dir.empty()) dir = ".";
+		for (auto &x : exts) {
+			fs::path p = fs::path(dir) / (name + x);
+			if (fs::is_regular_file(p, ec)) {
+#ifndef _WIN32
+				if (access(p.string().c_str(), X_OK) != 0) continue;
+#endif
+				return p.string();
+			}
+		}
+		if (e == string::npos) break;
+		at = e + 1;
+	}
+	return "";
+}
+ProcessResult ProcessRun(const vector<string> &argv, const string &input, const string &cwd, double timeout, const vector<string> &env, int l, int c) {
+	if (argv.empty()) fail("ValueError", "Process.run: the argument list is empty", l, c);
+	string exe = ProcessWhich(argv[0]);
+	if (exe.empty()) fail("FileNotFoundError", "Process.run: program not found: '" + argv[0] + "'", l, c);
+	ProcessResult res;
+	auto start = std::chrono::steady_clock::now();
+	auto elapsed = [&] { return std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count(); };
+#ifdef _WIN32
+	SECURITY_ATTRIBUTES sa{sizeof sa, nullptr, TRUE};
+	HANDLE inR, inW, outR, outW, errR, errW;
+	CreatePipe(&inR, &inW, &sa, 0);
+	CreatePipe(&outR, &outW, &sa, 0);
+	CreatePipe(&errR, &errW, &sa, 0);
+	SetHandleInformation(inW, HANDLE_FLAG_INHERIT, 0);
+	SetHandleInformation(outR, HANDLE_FLAG_INHERIT, 0);
+	SetHandleInformation(errR, HANDLE_FLAG_INHERIT, 0);
+	string cmd;
+	for (size_t i = 0; i < argv.size(); i++) {
+		string a = i == 0 ? exe : argv[i];
+		bool q = a.empty() || a.find_first_of(" \t\"") != string::npos;
+		if (i) cmd += ' ';
+		if (!q) { cmd += a; continue; }
+		cmd += '"';
+		size_t bs = 0;
+		for (char ch : a) {
+			if (ch == '\\') { bs++; continue; }
+			if (ch == '"') cmd += string(bs * 2 + 1, '\\');
+			else cmd += string(bs, '\\');
+			bs = 0;
+			cmd += ch;
+		}
+		cmd += string(bs * 2, '\\');
+		cmd += '"';
+	}
+	string envBlock;
+	if (!env.empty()) {
+		for (char **e = environ; e && *e; e++) { envBlock += *e; envBlock += '\0'; }
+		for (auto &kv : env) { envBlock += kv; envBlock += '\0'; }
+		envBlock += '\0';
+	}
+	STARTUPINFOA si{};
+	si.cb = sizeof si;
+	si.dwFlags = STARTF_USESTDHANDLES;
+	si.hStdInput = inR;
+	si.hStdOutput = outW;
+	si.hStdError = errW;
+	PROCESS_INFORMATION pi{};
+	BOOL ok = CreateProcessA(nullptr, &cmd[0], nullptr, nullptr, TRUE, 0, env.empty() ? nullptr : &envBlock[0], cwd.empty() ? nullptr : cwd.c_str(), &si, &pi);
+	CloseHandle(inR); CloseHandle(outW); CloseHandle(errW);
+	if (!ok) {
+		CloseHandle(inW); CloseHandle(outR); CloseHandle(errR);
+		fail("IOError", "Process.run: cannot start '" + argv[0] + "'", l, c);
+	}
+	DWORD n;
+	WriteFile(inW, input.data(), (DWORD)input.size(), &n, nullptr); // shortcut: a large input to a program that does not read it can block; use a file then
+	CloseHandle(inW);
+	char buf[4096];
+	// shortcut: stdout is drained before stderr; a program that fills the stderr pipe first can block
+	while (ReadFile(outR, buf, sizeof buf, &n, nullptr) && n) res.out.append(buf, n);
+	while (ReadFile(errR, buf, sizeof buf, &n, nullptr) && n) res.err.append(buf, n);
+	DWORD wait = timeout > 0 ? (DWORD)std::max(0.0, (timeout - elapsed()) * 1000) : INFINITE;
+	if (WaitForSingleObject(pi.hProcess, wait) == WAIT_TIMEOUT) {
+		TerminateProcess(pi.hProcess, 1);
+		CloseHandle(pi.hProcess); CloseHandle(pi.hThread); CloseHandle(outR); CloseHandle(errR);
+		fail("TimeoutError", "Process.run: '" + argv[0] + "' did not finish in time", l, c);
+	}
+	DWORD code = 0;
+	GetExitCodeProcess(pi.hProcess, &code);
+	res.code = (int)code;
+	CloseHandle(pi.hProcess); CloseHandle(pi.hThread); CloseHandle(outR); CloseHandle(errR);
+	return res;
+#else
+	int pin[2], pout[2], perr[2], pexec[2];
+	if (pipe(pin) || pipe(pout) || pipe(perr) || pipe(pexec)) fail("IOError", string("Process.run: pipe failed: ") + std::strerror(errno), l, c);
+	fcntl(pexec[1], F_SETFD, FD_CLOEXEC); // exec closes it: an empty read means the program started
+	vector<char *> av;
+	for (size_t i = 0; i < argv.size(); i++) av.push_back(const_cast<char *>(i == 0 ? exe.c_str() : argv[i].c_str()));
+	av.push_back(nullptr);
+	vector<string> envStore;
+	vector<char *> ev;
+	bool ownEnv = !env.empty();
+	if (ownEnv) {
+		for (char **e = environ; e && *e; e++) {
+			string kv = *e, key = kv.substr(0, kv.find('='));
+			bool over = false;
+			for (auto &x : env)
+				if (x.compare(0, key.size() + 1, key + "=") == 0) over = true;
+			if (!over) envStore.push_back(kv);
+		}
+		for (auto &x : env) envStore.push_back(x);
+		for (auto &x : envStore) ev.push_back(const_cast<char *>(x.c_str()));
+		ev.push_back(nullptr);
+	}
+	fflush(nullptr);
+	pid_t pid = fork();
+	if (pid < 0) fail("IOError", string("Process.run: fork failed: ") + std::strerror(errno), l, c);
+	if (pid == 0) { // only async-signal-safe calls from here
+		dup2(pin[0], 0); dup2(pout[1], 1); dup2(perr[1], 2);
+		for (int fd : {pin[0], pin[1], pout[0], pout[1], perr[0], perr[1], pexec[0]}) close(fd);
+		if (!cwd.empty() && chdir(cwd.c_str()) != 0) { int e = errno; ssize_t w = write(pexec[1], &e, sizeof e); (void)w; _exit(127); }
+		execve(av[0], av.data(), ownEnv ? ev.data() : environ);
+		int e = errno;
+		ssize_t w = write(pexec[1], &e, sizeof e);
+		(void)w;
+		_exit(127);
+	}
+	close(pin[0]); close(pout[1]); close(perr[1]); close(pexec[1]);
+	int childErr = 0;
+	ssize_t got = read(pexec[0], &childErr, sizeof childErr);
+	close(pexec[0]);
+	if (got == (ssize_t)sizeof childErr) {
+		waitpid(pid, nullptr, 0);
+		close(pin[1]); close(pout[0]); close(perr[0]);
+		fail(childErr == ENOENT ? "FileNotFoundError" : "IOError", "Process.run: cannot start '" + argv[0] + "': " + std::strerror(childErr), l, c);
+	}
+	signal(SIGPIPE, SIG_IGN); // a program that ends without reading its input
+	fcntl(pin[1], F_SETFL, O_NONBLOCK);
+	size_t wrote = 0;
+	if (input.empty()) { close(pin[1]); pin[1] = -1; }
+	bool timedOut = false;
+	char buf[65536];
+	int openOut = pout[0], openErr = perr[0];
+	while (openOut >= 0 || openErr >= 0 || pin[1] >= 0) {
+		struct pollfd fds[3];
+		int n = 0, iIn = -1, iOut = -1, iErr = -1;
+		if (pin[1] >= 0) { iIn = n; fds[n++] = {pin[1], POLLOUT, 0}; }
+		if (openOut >= 0) { iOut = n; fds[n++] = {openOut, POLLIN, 0}; }
+		if (openErr >= 0) { iErr = n; fds[n++] = {openErr, POLLIN, 0}; }
+		int ms = -1;
+		if (timeout > 0) {
+			double left = timeout - elapsed();
+			if (left <= 0) { timedOut = true; break; }
+			ms = (int)std::min(left * 1000 + 1, 1e9);
+		}
+		int r = poll(fds, (nfds_t)n, ms);
+		if (r < 0 && errno == EINTR) continue;
+		if (r < 0) break;
+		if (iIn >= 0 && (fds[iIn].revents & (POLLOUT | POLLERR | POLLHUP))) {
+			ssize_t w = write(pin[1], input.data() + wrote, input.size() - wrote);
+			if (w > 0) wrote += (size_t)w;
+			if (w < 0 && errno != EAGAIN && errno != EINTR) wrote = input.size();
+			if (wrote >= input.size()) { close(pin[1]); pin[1] = -1; }
+		}
+		if (iOut >= 0 && (fds[iOut].revents & (POLLIN | POLLHUP | POLLERR))) {
+			ssize_t k = read(openOut, buf, sizeof buf);
+			if (k > 0) res.out.append(buf, (size_t)k);
+			else if (k == 0 || errno != EINTR) { close(openOut); openOut = -1; }
+		}
+		if (iErr >= 0 && (fds[iErr].revents & (POLLIN | POLLHUP | POLLERR))) {
+			ssize_t k = read(openErr, buf, sizeof buf);
+			if (k > 0) res.err.append(buf, (size_t)k);
+			else if (k == 0 || errno != EINTR) { close(openErr); openErr = -1; }
+		}
+	}
+	if (pin[1] >= 0) close(pin[1]);
+	if (openOut >= 0) close(openOut);
+	if (openErr >= 0) close(openErr);
+	if (timedOut) {
+		kill(pid, SIGKILL);
+		waitpid(pid, nullptr, 0);
+		fail("TimeoutError", "Process.run: '" + argv[0] + "' did not finish in " + std::to_string(timeout) + " s", l, c);
+	}
+	int st = 0;
+	while (waitpid(pid, &st, 0) < 0 && errno == EINTR) {}
+	res.code = WIFEXITED(st) ? WEXITSTATUS(st) : WIFSIGNALED(st) ? -WTERMSIG(st) : -1;
+	return res;
+#endif
+}
+} // namespace ylt
+
+// ------------------------------------------------------------------ the modules
+namespace {
+using ylt::fail;
+vector<string> strsOf(const Value &v, const char *what, int l, int c) {
+	if (v.type != ValueType::LIST) throw TypeError(string(what) + " needs a list of strings", l, c);
+	vector<string> r;
+	for (auto &e : static_cast<ListObject *>(v.ref.get())->elements) {
+		if (e.type != ValueType::STRING) throw TypeError(string(what) + " needs a list of strings", l, c);
+		r.push_back(e.asString());
+	}
+	return r;
+}
+Value strList(const vector<string> &v) {
+	vector<Value> r;
+	r.reserve(v.size());
+	for (auto &s : v) r.push_back(Value::String(s));
+	return Value::List(r);
+}
+const vector<Value> &elemsOf(const Value &v, const char *what, int l, int c) {
+	if (v.type != ValueType::LIST) throw TypeError(string(what) + " needs a list", l, c);
+	return static_cast<ListObject *>(v.ref.get())->elements;
+}
+bool lessV(const Value &a, const Value &b, int l, int c) {
+	auto num = [](const Value &v) { return v.type == ValueType::INT || v.type == ValueType::FLOAT; };
+	if (num(a) && num(b)) return a.asFloat() < b.asFloat();
+	if (a.type == ValueType::STRING && b.type == ValueType::STRING) return a.asString() < b.asString();
+	throw TypeError("Collections.bisect needs a list of numbers or of strings", l, c);
+}
+} // namespace
+
+void Interpreter::registerStdlib2Modules() {
+	using Def = std::function<void(const string &, NativeFunc, const char *)>;
+	auto mod = [this](const string &name, std::function<void(const Def &)> body) {
+		modules[name] = [name, body](std::shared_ptr<Env> env, const vector<string> &symbols) {
+			auto ns = std::make_shared<ClassObject>(name);
+			ns->mro.push_back(ns.get());
+			Def define = [&](const string &fn, NativeFunc f, const char *spec) {
+				if (spec) f = guardNative(name + "." + fn, spec, f);
+				ns->staticFields[fn] = Value::Native(f);
+				if (symbols.size() == 1 && symbols[0] == "*") {
+					env->set(fn, Value::Native(f), true);
+					return;
+				}
+				for (const auto &s : symbols)
+					if (s == fn) {
+						env->set(fn, Value::Native(f), true);
+						break;
+					}
+			};
+			body(define);
+			Value modVal;
+			modVal.type = ValueType::CLASS;
+			modVal.ref = ns;
+			if (symbols.empty()) env->set(name, modVal, true, true);
+		};
+	};
+
+	mod("Process", [](const Def &define) {
+		// Process.run(args, input = "", cwd = "", timeout = 0, env = []) -> (out, err, status): a program without a shell, args[0] searched on PATH
+		define("run", [](const vector<Value> &a, int l, int c) {
+			auto argv = strsOf(a[0], "Process.run", l, c);
+			vector<string> env;
+			if (a.size() > 4) env = strsOf(a[4], "Process.run env", l, c);
+			auto r = ylt::ProcessRun(argv, a.size() > 1 ? a[1].asString() : "", a.size() > 2 ? a[2].asString() : "", a.size() > 3 ? a[3].asFloat() : 0, env, l, c);
+			return Value::Tuple({Value::String(r.out), Value::String(r.err), Value::Int(r.code)});
+		}, "args:a, ?input:s, ?cwd:s, ?timeout:n, ?env:a");
+		define("which", [](const vector<Value> &a, int, int) {
+			string p = ylt::ProcessWhich(a[0].asString());
+			return p.empty() ? Value::None() : Value::String(p);
+		}, "name:s");
+	});
+	mod("Hash", [](const Def &define) {
+		define("sha256", [](const vector<Value> &a, int, int) { return Value::String(ylt::Sha256(a[0].asString())); }, "data:s");
+		define("sha1", [](const vector<Value> &a, int, int) { return Value::String(ylt::Sha1(a[0].asString())); }, "data:s");
+		define("md5", [](const vector<Value> &a, int, int) { return Value::String(ylt::Md5(a[0].asString())); }, "data:s");
+		define("fast", [](const vector<Value> &a, int, int) { return Value::Int(ylt::Fnv(a[0].asString())); }, "data:s");
+		define("crc32", [](const vector<Value> &a, int, int) { return Value::Int(ylt::Crc32(a[0].asString())); }, "data:s");
+		auto fileHash = [](const char *fn, string (*h)(const string &)) {
+			return [fn, h](const vector<Value> &a, int l, int c) {
+				std::ifstream in(a[0].asString(), std::ios::binary);
+				if (!in) throw FileNotFoundError(string("Hash.") + fn + ": cannot open '" + a[0].asString() + "'", l, c);
+				std::ostringstream ss;
+				ss << in.rdbuf();
+				return Value::String(h(ss.str()));
+			};
+		};
+		define("sha256_file", fileHash("sha256_file", ylt::Sha256), "path:s");
+		define("md5_file", fileHash("md5_file", ylt::Md5), "path:s");
+	});
+	mod("Encoding", [](const Def &define) {
+		define("base64_encode", [](const vector<Value> &a, int, int) { return Value::String(ylt::Base64Encode(a[0].asString(), a.size() > 1 && a[1].asBool())); }, "data:s, ?url_safe:b");
+		define("base64_decode", [](const vector<Value> &a, int l, int c) {
+			string out;
+			if (!ylt::Base64Decode(a[0].asString(), out)) throw ValueError("Encoding.base64_decode: not valid base64", l, c);
+			return Value::String(out);
+		}, "text:s");
+		define("hex_encode", [](const vector<Value> &a, int, int) { return Value::String(ylt::HexEncode(a[0].asString())); }, "data:s");
+		define("hex_decode", [](const vector<Value> &a, int l, int c) {
+			string out;
+			if (!ylt::HexDecode(a[0].asString(), out)) throw ValueError("Encoding.hex_decode: not valid hex text", l, c);
+			return Value::String(out);
+		}, "text:s");
+		define("url_encode", [](const vector<Value> &a, int, int) { return Value::String(ylt::UrlEncode(a[0].asString())); }, "text:s");
+		define("url_decode", [](const vector<Value> &a, int l, int c) {
+			string out;
+			if (!ylt::UrlDecode(a[0].asString(), out)) throw ValueError("Encoding.url_decode: bad % escape", l, c);
+			return Value::String(out);
+		}, "text:s");
+	});
+	mod("Csv", [](const Def &define) {
+		define("parse", [](const vector<Value> &a, int l, int c) {
+			string sep = a.size() > 1 ? a[1].asString() : ",";
+			if (sep.size() != 1) throw ValueError("Csv.parse: the separator must be one character", l, c);
+			vector<Value> rows;
+			for (auto &r : ylt::CsvParse(a[0].asString(), sep[0], l, c)) rows.push_back(strList(r));
+			return Value::List(rows);
+		}, "text:s, ?separator:s");
+		define("stringify", [](const vector<Value> &a, int l, int c) {
+			string sep = a.size() > 1 ? a[1].asString() : ",";
+			if (sep.size() != 1) throw ValueError("Csv.stringify: the separator must be one character", l, c);
+			string out;
+			for (auto &row : elemsOf(a[0], "Csv.stringify", l, c)) {
+				auto f = strsOf(row, "Csv.stringify", l, c);
+				for (size_t i = 0; i < f.size(); i++) out += (i ? sep : "") + ylt::CsvField(f[i], sep[0]);
+				out += '\n';
+			}
+			return Value::String(out);
+		}, "rows:a, ?separator:s");
+	});
+	mod("Itertools", [](const Def &define) {
+		define("chain", [](const vector<Value> &a, int l, int c) {
+			vector<Value> r;
+			for (auto &sub : elemsOf(a[0], "Itertools.chain", l, c))
+				for (auto &e : elemsOf(sub, "Itertools.chain", l, c)) r.push_back(e);
+			return Value::List(r);
+		}, "lists:a");
+		define("product", [](const vector<Value> &a, int l, int c) {
+			vector<Value> r;
+			for (auto &x : elemsOf(a[0], "Itertools.product", l, c))
+				for (auto &y : elemsOf(a[1], "Itertools.product", l, c)) r.push_back(Value::Tuple({x, y}));
+			return Value::List(r);
+		}, "a:a, b:a");
+		define("zip_longest", [](const vector<Value> &a, int l, int c) {
+			auto &x = elemsOf(a[0], "Itertools.zip_longest", l, c);
+			auto &y = elemsOf(a[1], "Itertools.zip_longest", l, c);
+			vector<Value> r;
+			for (size_t i = 0; i < std::max(x.size(), y.size()); i++) r.push_back(Value::Tuple({i < x.size() ? x[i] : a[2], i < y.size() ? y[i] : a[2]}));
+			return Value::List(r);
+		}, "a:a, b:a, fill:a");
+		define("combinations", [](const vector<Value> &a, int l, int c) {
+			auto &v = elemsOf(a[0], "Itertools.combinations", l, c);
+			long long k = a[1].asInt();
+			vector<Value> r;
+			if (k < 0 || k > (long long)v.size()) return Value::List(r);
+			vector<size_t> idx((size_t)k);
+			for (size_t i = 0; i < idx.size(); i++) idx[i] = i;
+			while (true) {
+				vector<Value> one;
+				for (size_t i : idx) one.push_back(v[i]);
+				r.push_back(Value::List(one));
+				if (r.size() > 5000000) throw RuntimeError("Itertools.combinations: more than 5 million results", l, c);
+				long long i = k - 1;
+				while (i >= 0 && idx[(size_t)i] == v.size() - (size_t)k + (size_t)i) i--;
+				if (i < 0) break;
+				idx[(size_t)i]++;
+				for (size_t j = (size_t)i + 1; j < idx.size(); j++) idx[j] = idx[j - 1] + 1;
+			}
+			return Value::List(r);
+		}, "items:a, k:i");
+		define("permutations", [](const vector<Value> &a, int l, int c) {
+			auto &v = elemsOf(a[0], "Itertools.permutations", l, c);
+			size_t k = a.size() > 1 ? (size_t)std::max(0LL, a[1].asInt()) : v.size();
+			vector<Value> r;
+			if (k > v.size()) return Value::List(r);
+			vector<size_t> cur;
+			vector<bool> used(v.size(), false);
+			std::function<void()> rec = [&] {
+				if (cur.size() == k) {
+					vector<Value> one;
+					for (size_t i : cur) one.push_back(v[i]);
+					r.push_back(Value::List(one));
+					if (r.size() > 5000000) throw RuntimeError("Itertools.permutations: more than 5 million results", l, c);
+					return;
+				}
+				for (size_t i = 0; i < v.size(); i++) {
+					if (used[i]) continue;
+					used[i] = true;
+					cur.push_back(i);
+					rec();
+					cur.pop_back();
+					used[i] = false;
+				}
+			};
+			rec();
+			return Value::List(r);
+		}, "items:a, ?k:i");
+		define("windows", [](const vector<Value> &a, int l, int c) {
+			auto &v = elemsOf(a[0], "Itertools.windows", l, c);
+			long long n = a[1].asInt();
+			if (n < 1) throw ValueError("Itertools.windows: the size must be at least 1", l, c);
+			vector<Value> r;
+			for (size_t i = 0; i + (size_t)n <= v.size(); i++) r.push_back(Value::List(vector<Value>(v.begin() + (long)i, v.begin() + (long)i + n)));
+			return Value::List(r);
+		}, "items:a, size:i");
+		define("group_runs", [](const vector<Value> &a, int l, int c) { // consecutive equal elements together, like Python's groupby on sorted data
+			auto &v = elemsOf(a[0], "Itertools.group_runs", l, c);
+			vector<Value> r, cur;
+			ValueEqual eq;
+			for (auto &e : v) {
+				if (!cur.empty() && !eq(cur.back(), e)) {
+					r.push_back(Value::List(cur));
+					cur.clear();
+				}
+				cur.push_back(e);
+			}
+			if (!cur.empty()) r.push_back(Value::List(cur));
+			return Value::List(r);
+		}, "items:a");
+	});
+	mod("Collections", [](const Def &define) {
+		define("counter", [](const vector<Value> &a, int l, int c) { // each distinct element and how often it occurs, in first-seen order
+			ValueMap m;
+			for (auto &e : elemsOf(a[0], "Collections.counter", l, c)) {
+				auto it = m.find(e);
+				if (it == m.end()) m[e] = Value::Int(1);
+				else it->second = Value::Int(it->second.asInt() + 1);
+			}
+			return Value::Dict(m);
+		}, "items:a");
+		define("most_common", [](const vector<Value> &a, int l, int c) { // (element, count) pairs, the most frequent first (ties keep first-seen order)
+			if (a[0].type != ValueType::DICT) throw TypeError("Collections.most_common needs a dict of counts", l, c);
+			vector<std::pair<Value, long long>> v;
+			for (auto &kv : static_cast<DictObject *>(a[0].ref.get())->items) v.push_back({kv.first, kv.second.asInt()});
+			std::stable_sort(v.begin(), v.end(), [](const auto &x, const auto &y) { return x.second > y.second; });
+			if (a.size() > 1 && a[1].asInt() >= 0 && (size_t)a[1].asInt() < v.size()) v.resize((size_t)a[1].asInt());
+			vector<Value> r;
+			for (auto &p : v) r.push_back(Value::Tuple({p.first, Value::Int(p.second)}));
+			return Value::List(r);
+		}, "counts:a, ?n:i");
+		auto bisect = [](bool right) {
+			return [right](const vector<Value> &a, int l, int c) {
+				auto &v = elemsOf(a[0], "Collections.bisect", l, c);
+				size_t lo = 0, hi = v.size();
+				while (lo < hi) {
+					size_t mid = (lo + hi) / 2;
+					if (right ? !lessV(a[1], v[mid], l, c) : lessV(v[mid], a[1], l, c)) lo = mid + 1;
+					else hi = mid;
+				}
+				return Value::Int((long long)lo);
+			};
+		};
+		define("bisect_left", bisect(false), "sorted:a, x:a");
+		define("bisect_right", bisect(true), "sorted:a, x:a");
+	});
+}
