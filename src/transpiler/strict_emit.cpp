@@ -12602,6 +12602,7 @@ bool Emitter::concCallEmit(CallExpr *c, Em &out) {
 // `spawn f(args)` / `Thread.start(f, args)` of a named function: the call is emitted from the checked copy, inside the task
 bool Emitter::spawnNamedEmit(CallExpr *in, TypeP styT, const std::string &R, int line, int col, const std::string &L, const std::string &spawnTail, Em &out) {
 	if (!in) unsup("spawn of a function value (only `spawn name(args)` of a named function is native)", line, col);
+	if (find(in->name)) unsup("spawn of a function value held in a variable (only `spawn name(args)` of a named function is native)", line, col);
 	std::vector<Em> ev;
 	std::vector<Expr *> srcs;
 	for (Expr *a : in->args) {
