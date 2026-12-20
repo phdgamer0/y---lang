@@ -1581,3 +1581,16 @@ Branch `generics/v4`, user text `docs/generics.md` ("Version 4", "v4 decisions")
 - Tests: `ok_generic_has` / `_tests` / `_float_slots` / `_names` / `_namespace` / `_import_helper`, `bad_generic_has` / `_variance`, native twins `generic_has` / `_tests` / `_float_slots` / `_names` / `_namespace` / `_import_helper` (module `mod_gen_helper.ymm`); `bad_generic_narrow.expected` changed (the collection and downcast cases are accepted).
 - Perf: only the checker and the emitter changed; the VM and the compiler are untouched (see the numbers in the final report of the task).
 - Not done: see the report entry (5a, helper classes, namespaced generic classes as types).
+
+## Concurrency workers
+
+Done (branch `conc/workers`, D177): the native multi-worker task runtime (`docs/concurrency-workers.md`): workers = hardware threads, `--workers=N` / `YMM_WORKERS`, `--deterministic` one worker, pinned tasks with stealing of unstarted tasks, one scheduler lock, atomic handle counts, thread-local `strict_rt` globals, TSan/ASan stress runner, benchmarks.
+
+Open:
+* **Speed of communication.** One global scheduler lock: message and lock bound programs are slower than with one worker (`pipeline` 0.58x, `mutex_contention` 0.02x on 12 workers). Per-object locks for channels and mutexes, a worker-local fast path for a channel whose two ends run on one worker, `spawn`+`join` placement on the parent's worker, a lighter `spawn`.
+* **Programs that stay on one worker** (`mtUnsafeCode`): the VM bridge (dict, set, unions, vectors, bytes, FileStream, json), big ints, classes with destructors or cycles (their registries and the collector are global), `input()`, `exit()`, FFI. Each one needs per-worker or locked state (the `DReg`/`CReg` registries per worker with an atomic sequence number is the plan) before the gate can drop it. FFI affinity (`ThreadAffinityError`) is trivially true while FFI programs run one worker.
+* **Started tasks do not migrate.** A worker with a long queue of started tasks cannot give them away. Only a measured need justifies migration (it makes every `thread_local` access in inlined code suspect).
+* `Task.each/map/fold` are still plain loops; a parallel version over the workers (chunks as tasks) is straightforward now. `@const` captures of flat lists are copies per task (shared-bit sharing is the follow-up for huge constants).
+* Priorities are per worker queue; a global ordering across workers is not built. `Thread.start` is a task (no OS thread of its own).
+* A failing task joined by two tasks at the same moment rethrows one `ys::Error` object in two threads (the error payload `sp` count is non-atomic): rare, not fixed.
+* arm64 and macOS: the multi-worker code is platform independent but has only run on Linux x86-64 (and `portable` mode); the CI jobs have to confirm it.

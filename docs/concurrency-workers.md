@@ -110,3 +110,39 @@ Guard slots (`--guard-slots`, 20000) are one process wide atomic counter. `YS_AS
 (a) thread_local per-worker state, `Worker` struct, one worker, no behaviour change (perf equal). (b) N workers, `g_lock`, inbox wakes, placement, TSan clean.
 (c) stealing of unstarted tasks, per worker idle sleep. (d) refcount: measured, decision below. (e) `--workers`, `YMM_WORKERS`, default hardware threads, `--deterministic` 1.
 Stress runner and speedups: `tests/native_rt/stress.sh`, numbers at the end of this file.
+
+## 9. What was built (differences from the plan above)
+
+* `src/task_rt.cpp`: `Sched` per worker (`thread_local Sched *W`), `Shared G`, one `std::mutex` (`g_mu`) taken through `Lk` / `SchedLock` only when `g_mt` (several workers run). `park()` drops the lock for the switch and takes it again on resume
+  (safe: only the home worker can run the task). `make_ready` queues on `t->home` and nudges it (`hint` counter + eventfd when it sleeps; a spinning worker watches `hint`, so a wake costs no system call when the target is awake).
+  Stealing takes tasks that have not started (never the root, never one with a deadline), highest level first, scanning at most 64 entries per queue. Deadlock detection (`all_quiet`) looks at every worker under the lock.
+* `include/ylang/strict_task.hpp`, `src/strict_task_rt.cpp`: `SchedLock` at the start of every channel / select / mutex / rwlock / join / scope operation, `RcBase` counts atomic only when `g_mt`, `Atomic[T]` is `std::atomic<T>` (CAS loops for the overflow checks), `MutexBase::locked` atomic with a short spin before parking.
+* `strict_rt.hpp`: `depth`, `soft_depth`, `stack_floor`, `try_regs`, `g_pend`, `gc_ticks/limit`, `gCurFile`, the clone/display positions, `nest_depth`, `disp_depth` and the slab free lists are `thread_local` (initial-exec).
+* Not built: per-worker registries for `DReg` / `CReg` (programs with destructors or cycles stay on one worker), the shared-bit refcount (not needed: see 10), per-object locks (one global scheduler lock, see the numbers), parallel `Task.each/map/fold`, migration of started tasks.
+* The emitter bakes `mt-unsafe` into the flags of programs whose generated C++ mentions the VM bridge, big ints, destructor/cycle registries, `input`, `exit`, FFI (`mtUnsafeCode`).
+
+## 10. Measured (this machine: 12 hardware threads, shared with two other builds, so the speedups are lower bounds)
+
+Reference counts (script over `tests/transpile/bench/strict`, one thread running the program, best of 5; "atomic" = `YS_ATOMIC_RC` with a second live thread so libstdc++ counts are atomic, plus `Obj::rc` and `CellBox::rc` through `__atomic_*`):
+linked_list 1.81x, object_tree 1.29x, string_list 1.21x, matrix_nested 1.05x, state_machine 1.07x, list_build_sum 1.06x, fib / method_calls / particles / lambda_apply / string_build 1.01 to 1.03x.
+Note that `YS_ATOMIC_RC` alone changes nothing in a process without a second thread (libstdc++ checks `__libc_single_threaded`), and that `Obj::rc` and `CellBox::rc` are plain integers in every build.
+Choice: pinned tasks keep every ordinary count non-atomic (no cost, no shared bit needed because no ordinary value is touched by two workers at once); only the runtime handles pay for atomics, and only while several workers run. An all-atomic count would cost up to 1.8x on object-chain code and is not built into the runtime.
+
+Programs without `spawn` (strict benchmarks, old runtime against new, best of 15): 0.95x to 1.03x, no regression (`fib` 1.00, `object_tree` 1.00, `linked_list` 0.98, `collatz` 1.03, `errors` 1.00).
+Runtime micro benchmarks, one worker (`tests/native_rt/run.sh`): yield 39 ns to 43 ns per yield, spawn+run+join 109 ns to 125 ns, channel ping-pong 109 ns to 111 ns, `task_tick` unchanged (1.3 ns). Programs that spawn, one worker (`bench.sh`, old runtime / new runtime): par_map 1.040 s / 1.027 s, pipeline 0.159 s / 0.161 s, spawn_only 2.03 s / 2.04 s.
+
+Several workers (`tests/native_rt/bench.sh`, 1 worker against 12):
+
+| program | 1 worker | 12 workers | speedup |
+|---|---|---|---|
+| par_map (24 CPU-bound tasks) | 1.027 s | 0.233 s | 4.40x |
+| pipeline (3 stages of tiny messages) | 0.161 s | 0.279 s | 0.58x |
+| mutex_contention (8 tasks, 160k lock/unlock) | 0.006 s | 0.244 s | 0.02x |
+| spawn_only (100k tiny tasks) | 2.035 s | 2.455 s | 0.83x |
+| no_spawn | 0.061 s | 0.062 s | 0.99x |
+
+CPU-bound tasks scale; message- and lock-bound programs lose to the single worker because every operation takes the one scheduler lock and a hand-off to a task on another worker costs a wake-up. Follow-ups, in the order they would pay: per-object locks for
+channels (the lock is the bottleneck of `pipeline`), a spin-then-park mutex that parks only after the holder is known to be descheduled, putting the child on its parent's worker when the parent is about to wait for it (the `spawn` + `join` pattern), a lighter `spawn` (the stack
+slot is `madvise`d beyond 1024 free slots). Use `--workers=1` for such programs until then.
+
+Tests: `tests/native_rt/run.sh` (plain, portable, tsan, asan; 8 runtime and 10 strict-layer multi-worker tests) clean under ThreadSanitizer; `tests/native_rt/stress.sh tsan 4` (45 programs x 4 rounds x 5 worker counts, the runtime files instrumented too) and `stress.sh asan 3`: no race, no hang, no crash, same lines as one worker.
