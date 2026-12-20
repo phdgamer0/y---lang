@@ -871,6 +871,77 @@ TypeP StrictTc::superCall(MethodCallExpr *m) {
 	return tInvalid();
 }
 
+// the root of `self.a.b[i]`-like chains is `self`: the part of the receiver the expression reaches
+static bool rootedAtSelf(Expr *e, Expr **direct = nullptr) {
+	Expr *prev = nullptr;
+	while (e && (e->type == ExprType::INDEX || e->type == ExprType::GET)) {
+		prev = e;
+		e = e->type == ExprType::INDEX ? static_cast<IndexExpr *>(e)->base : static_cast<GetExpr *>(e)->object;
+	}
+	if (direct)
+		*direct = prev;
+	return e && e->type == ExprType::VAR && static_cast<VarExpr *>(e)->name == "self";
+}
+
+// D172: does method `name` of class `cls` (or of the class it inherits it from) write to `self`? A call on a const receiver then raises ConstError.
+// Provable cases only: a store into self.x / self.x[i] / self.x.y, `self.x++`, `delete self.x`, a mutating list / set / dict / vector method on a field of
+// self, and a call of another such method of the same object or of a field's class. A constructor is never asked (it builds the object).
+bool StrictTc::methodMutatesSelf(const std::string &cls, const std::string &name, std::set<std::string> &visiting) {
+	std::string where;
+	auto *ms = findMethods(cls, name, &where);
+	if (!ms || ms->empty())
+		return false;
+	std::string key = where + "." + name;
+	if (!visiting.insert(key).second)
+		return false;
+	static const std::set<std::string> mutatingBuiltin = {"append", "extend", "insert", "pop", "remove", "clear", "sort", "reverse", "add", "discard", "update", "setdefault", "popitem", "push", "fill", "swap", "shuffle", "resize"};
+	bool any = false;
+	for (auto &mi : *ms) {
+		if (!mi->decl || any)
+			continue;
+		sw::visitStmts(mi->decl->body, [&](Stmt *s) {
+			if (s->type == StmtType::ASSIGN) {
+				auto *a = static_cast<AssignStmt *>(s);
+				if (a->target && a->target->type != ExprType::VAR && rootedAtSelf(a->target))
+					any = true;
+			} else if (s->type == StmtType::MULTI_ASSIGN) {
+				for (auto *t : static_cast<MultiAssignStmt *>(s)->targets)
+					if (t && t->type != ExprType::VAR && rootedAtSelf(t))
+						any = true;
+			} else if (s->type == StmtType::DELETE) {
+				auto *d = static_cast<DeleteStmt *>(s);
+				if (d->target && d->target->type != ExprType::VAR && rootedAtSelf(d->target))
+					any = true;
+			}
+		}, [&](Expr *x) {
+			if (x->type == ExprType::INC_DEC) {
+				Expr *t = static_cast<IncDecExpr *>(x)->expr;
+				if (t && t->type != ExprType::VAR && rootedAtSelf(t))
+					any = true;
+			} else if (x->type == ExprType::METHOD_CALL) {
+				auto *c = static_cast<MethodCallExpr *>(x);
+				Expr *direct = nullptr;
+				if (c->object && c->object->type == ExprType::VAR && static_cast<VarExpr *>(c->object)->name == "self") {
+					if (methodMutatesSelf(cls, c->method, visiting))
+						any = true;
+				} else if (c->object && c->object->type == ExprType::GET && rootedAtSelf(c->object, &direct) && direct == c->object &&
+							  static_cast<GetExpr *>(c->object)->object->type == ExprType::VAR) {
+					// self.field.method(...): the field's type decides
+					const FieldInfo *f = findField(cls, static_cast<GetExpr *>(c->object)->name);
+					if (f && f->type) {
+						if ((f->type->k == TK::List || f->type->k == TK::Set || f->type->k == TK::Dict || f->type->k == TK::Vector) && mutatingBuiltin.count(c->method))
+							any = true;
+						else if (f->type->k == TK::Class && findClass(f->type->name) && !strictOpaqueClass(f->type->name) && methodMutatesSelf(f->type->name, c->method, visiting))
+							any = true;
+					}
+				}
+			}
+		});
+	}
+	visiting.erase(key);
+	return any;
+}
+
 TypeP StrictTc::methodCall(MethodCallExpr *m, TypeP expected) {
 	if (m->object && m->object->type == ExprType::CALL && !static_cast<CallExpr *>(m->object)->callee && static_cast<CallExpr *>(m->object)->name == "super")
 		return superCall(m);
@@ -992,6 +1063,13 @@ TypeP StrictTc::methodCall(MethodCallExpr *m, TypeP expected) {
 					return tInvalid();
 				}
 			std::vector<std::shared_ptr<FuncInfo>> cands = *ms;
+			{ // D172: a method that writes to self, called on a const receiver (`for const f in xs: { f.mark() }`): ConstError at run time
+				std::string cw;
+				std::set<std::string> visiting;
+				if (m->method != "__construct__" && isConstTarget(m->object, &cw, true) && methodMutatesSelf(ot->name, m->method, visiting))
+					err("const-write", "'" + m->method + "' changes its receiver, which is const (ConstError at run time)", m->line, m->col, m->method, "const")
+						.helps.push_back("'" + cw + "' is const, and so is everything reached through it: work on a copy `$x`, or drop `const` where '" + cw + "' is declared");
+			}
 			bool genericMethod = !m->typeArgs.empty();
 			for (auto &mi : cands) genericMethod = genericMethod || (mi->decl && !mi->decl->typeParams.empty());
 			if (genericMethod)

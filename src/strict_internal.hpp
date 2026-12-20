@@ -260,6 +260,7 @@ struct StrictTc {
 	bool bindArgs(FuncInfo &fi, std::vector<Expr *> &args, std::vector<TypeP> &argTypes, std::string &problem, std::vector<int> *map);
 	bool lvalue(Expr *e);
 	bool isConstTarget(Expr *e, std::string *what, bool recv = false);
+	bool methodMutatesSelf(const std::string &cls, const std::string &name, std::set<std::string> &visiting); // D172: a method that provably writes to `self` (a const receiver refuses it at run time)
 	bool typeMatchesLiteralContext(Expr *e, TypeP want);
 	Resolved *newRes(Resolved::Kind k, const std::string &name, const std::string &owner, const FuncStmt *decl = nullptr, int ov = 0, const std::string &sig = "");
 	std::string describeFn(const FuncInfo &f);

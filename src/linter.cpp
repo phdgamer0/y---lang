@@ -1388,6 +1388,7 @@ struct ConstLint {
 		int line, col;
 		int kind; // 0 let / global, 1 parameter, 2 loop variable, 3 `as` binding
 		bool written = false, read = false;
+		D *parent = nullptr; // `x is T as n`: n names (a part of) x, so a change through n is a change of x
 		bool ref = false; // `for @v`, `as @n`
 		string fixOld, fixNew;
 		int fixLine = 0, fixCol = 0;
@@ -1648,8 +1649,17 @@ struct ConstLint {
 			report(d);
 		scopes.pop_back();
 	}
+	// written itself, or through a binding made from it (`as n` and then `n.m()`): the object is shared, a const name would refuse that write
+	bool changed(D *d) {
+		if (d->written)
+			return true;
+		for (D &o : store)
+			if (o.parent == d && changed(&o))
+				return true;
+		return false;
+	}
 	void report(D *d) {
-		if (d->written || !d->read || d->name[0] == '_' || d->line <= 0)
+		if (!d->read || d->name[0] == '_' || d->line <= 0 || changed(d))
 			return;
 		Diagnostic g;
 		g.severity = Severity::Warning;
@@ -1715,6 +1725,14 @@ struct ConstLint {
 				if (ref)
 					writeRoot(src); // a reference into it: writes through the binding change the source
 				ex(src, false);
+				Expr *srcRoot = root(src);
+				D *parentD = srcRoot ? find(static_cast<VarExpr *>(srcRoot)->name) : nullptr;
+				declLet(l, scopes.size() == 1);
+				if (parentD)
+					if (D *nd = find(l->name))
+						if (nd != parentD)
+							nd->parent = parentD;
+				break;
 			} else
 				ex(l->value, true);
 			declLet(l, scopes.size() == 1);

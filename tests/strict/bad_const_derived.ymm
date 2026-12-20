@@ -1,0 +1,44 @@
+#mode=strict
+~ a method that writes to self, called on a const receiver or on something reached through a const name: the checker refuses it (ConstError at run time otherwise)
+define class Field: {
+   #public:
+      define function __construct__(n: str) -> object: {
+         let self.name: str = n
+         let self.seen: int = 0
+         let self.tags: list[str] = []
+      }
+      define function mark() -> None: { self.seen += 1 }
+      define function tag(t: str) -> None: { self.tags.append(t) }
+      define function bump() -> None: { self.mark() }
+      define function describe() -> str: { return self.name }
+   #private:
+   #protected:
+}
+
+define class Holder: {
+   #public:
+      define function __construct__() -> object: {
+         let self.items: list[Field] = [Field("a")]
+         let self.main: Field = Field("m")
+      }
+      define function touch_main() -> None: { self.main.mark() }
+   #private:
+   #protected:
+}
+
+define function walk(const fields: list[Field], const h: Holder) -> None: {
+   for const f in fields do: {
+      f.mark()
+      f.tag("x")
+      f.bump()
+      println(f.describe())
+   }
+   h.touch_main()
+}
+
+define function main() -> None: {
+   let const f: Field = Field("z")
+   f.mark()
+   let h: Holder = Holder()
+   walk([Field("q")], h)
+}
