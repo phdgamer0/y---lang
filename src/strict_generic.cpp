@@ -10,7 +10,8 @@
 namespace {
 struct State {
 	std::map<std::string, GenericDecl> decls;
-	std::vector<std::string> order;					  // generic names in program order
+	std::vector<std::string> order;					  // generic keys in program order
+	std::map<std::string, std::vector<std::string>> overloads; // user name -> keys (generic functions of one name)
 	std::map<std::string, GenInst> byName;
 	std::map<std::string, std::string> byKey;		  // key -> instance name
 	std::map<std::string, std::vector<std::string>> perGeneric; // generic -> instance names in creation order
@@ -129,6 +130,13 @@ const GenericDecl *decl(const std::string &name) {
 	auto it = S().decls.find(name);
 	return it == S().decls.end() ? nullptr : &it->second;
 }
+std::vector<const GenericDecl *> overloads(const std::string &name) {
+	std::vector<const GenericDecl *> r;
+	auto it = S().overloads.find(name);
+	if (it != S().overloads.end())
+		for (auto &k : it->second) r.push_back(&S().decls[k]);
+	return r;
+}
 const GenInst *instOf(const std::string &n) {
 	auto it = S().byName.find(n);
 	return it == S().byName.end() ? nullptr : &it->second;
@@ -156,6 +164,17 @@ std::string fixText(const std::string &text) {
 				at = e;
 		}
 	}
+	for (auto &kv : S().overloads) // `f#2` is the second generic `f`
+		for (size_t i = kv.second.size(); i-- > 1;) {
+			const std::string &k = kv.second[i];
+			size_t at = 0;
+			while ((at = r.find(k, at)) != std::string::npos) {
+				size_t e = at + k.size();
+				if (e < r.size() && std::isdigit((unsigned char)r[e])) { at = e; continue; }
+				r.replace(at, k.size(), kv.first);
+				at += kv.first.size();
+			}
+		}
 	return r;
 }
 bool pendingSeen() { return S().seen; }
@@ -174,7 +193,7 @@ const GenInst *request(const std::string &generic, const std::vector<TypeP> &arg
 	State &st = S();
 	auto d = st.decls.find(generic);
 	if (d == st.decls.end()) return nullptr;
-	std::string key = generic + "[", ikey = key;
+	std::string key = d->second.userName + "[", ikey = generic + "[";
 	for (size_t i = 0; i < args.size(); i++) {
 		if (args[i]->k == TK::Invalid) return nullptr;
 		key += (i ? ", " : "") + args[i]->str();
@@ -188,7 +207,7 @@ const GenInst *request(const std::string &generic, const std::vector<TypeP> &arg
 	if (it != st.byKey.end()) return &st.byName[it->second];
 	for (auto &p : st.pend)
 		if (p.ikey == ikey) { st.seen = true; return nullptr; }
-	std::string base = mangle(key), name = base;
+	std::string base = mangle(generic == d->second.userName ? key : generic + key.substr(d->second.userName.size())), name = base;
 	for (int n = 2; st.usedNames.count(name); n++) name = base + "_" + std::to_string(n);
 	st.usedNames.insert(name);
 	st.pend.push_back({generic, key, ikey, name, args});
@@ -203,7 +222,7 @@ static std::vector<Stmt *> *bodyHolding(ClassStmt *c, const Stmt *f) {
 }
 const MethodInst *requestMethod(const std::string &owner, const FuncStmt *generic, const std::vector<TypeP> &args) {
 	State &st = S();
-	std::string key = owner + "." + generic->name + "[", ikey = key;
+	std::string key = owner + "." + generic->name + "[", ikey = owner + "." + generic->name + "@" + std::to_string(generic->line) + ":" + std::to_string(generic->col) + "["; // the position tells overloaded generic methods apart
 	for (size_t i = 0; i < args.size(); i++) {
 		if (args[i]->k == TK::Invalid) return nullptr;
 		key += (i ? ", " : "") + args[i]->str();
@@ -306,6 +325,7 @@ bool isImported(const std::string &generic) {
 }
 void addImported(const std::vector<Stmt *> &moduleProg, const Stmt *importStmt, int line, int col, const std::string &path) {
 	State &st = S();
+	std::map<std::string, int> ordinal; // the second generic function of a name in the module is an overload
 	for (Stmt *s : moduleProg) {
 		if (!s) continue;
 		GenericDecl g;
@@ -320,6 +340,9 @@ void addImported(const std::vector<Stmt *> &moduleProg, const Stmt *importStmt, 
 			g.bounds = static_cast<FuncStmt *>(s)->typeBounds;
 		} else
 			continue;
+		g.userName = g.name;
+		int ord = ordinal[g.userName]++;
+		if (ord > 0 && !g.isClass) g.name += "#" + std::to_string(ord + 1);
 		auto have = st.decls.find(g.name);
 		if (have != st.decls.end()) {
 			if (have->second.imported) have->second.decl = s; // the module was parsed again for a new pass
@@ -327,21 +350,62 @@ void addImported(const std::vector<Stmt *> &moduleProg, const Stmt *importStmt, 
 			if (have->second.imported && std::find(lst.begin(), lst.end(), g.name) == lst.end()) lst.push_back(g.name);
 			continue;
 		}
-		if (st.usedNames.count(g.name)) continue; // the importing file has its own declaration of that name
+		if (ord == 0 && st.usedNames.count(g.name)) continue; // the importing file has its own declaration of that name
+		if (ord > 0 && !st.decls.count(g.userName)) continue;  // the first of the set was not taken
 		g.decl = s;
 		g.imported = true;
 		g.importPath = path;
 		g.importLine = line;
 		g.importCol = col;
 		st.decls[g.name] = g;
+		st.overloads[g.userName].push_back(g.name);
 		st.order.push_back(g.name);
-		st.usedNames.insert(g.name);
+		st.usedNames.insert(g.userName);
 		st.importedAt[importStmt].push_back(g.name);
 		gStrictClassDisplay = display;
 		std::vector<TypeP> args;
 		for (auto &tp : g.tparams) args.push_back(tVar(tp));
 		request(g.name, args); // the checking instance: its signature is what a call infers from
 	}
+}
+// generics 3: the VM erases type parameters, so it tells overloads apart by arity and by the kind of each parameter only (an erased `T` fits anything).
+// Two overloads of which one is generic are accepted when no call can fit both on the VM: different numbers of parameters (no defaults or
+// variadics involved) or a position where both parameters have a definite, different kind (list, dict, set, str, number, class vs a non-class ...).
+// Then the checker's choice and the VM's cannot differ. Returns 0 when told apart, 1 when they overlap, 2 when the parameter kinds are identical
+// (the checker already reports those as a duplicate definition).
+static std::string paramKind(const ParamSpec &p) {
+	if (p.isVariadic || p.isKwargs) return "";
+	const TypeSpec *t = p.spec.get();
+	if (t && (!t->tvar.empty() || !t->alts.empty() || t->isJson)) return "";
+	ValueType v = t ? t->base : p.type;
+	switch (v) {
+	case ValueType::INT: case ValueType::FLOAT: case ValueType::BIGINT: case ValueType::BOOL: return "num";
+	case ValueType::STRING: return "str";
+	case ValueType::LIST: return "list";
+	case ValueType::DICT: return "dict";
+	case ValueType::VECTOR: return "vector";
+	case ValueType::SET: return "set";
+	case ValueType::TUPLE: return "tuple";
+	case ValueType::FUNCTION: return "function";
+	case ValueType::INSTANCE: return "class";
+	default: return "";
+	}
+}
+int overloadsOverlap(const FuncStmt *a, const FuncStmt *b) {
+	auto simple = [](const FuncStmt *f) {
+		for (auto &p : f->params)
+			if (p.defaultValue || p.defaultChunk || p.isVariadic || p.isKwargs) return false;
+		return true;
+	};
+	if (a->params.size() != b->params.size() && simple(a) && simple(b)) return 0;
+	bool same = a->params.size() == b->params.size();
+	for (size_t i = 0; i < a->params.size() && i < b->params.size(); i++) {
+		std::string ka = paramKind(a->params[i]), kb = paramKind(b->params[i]);
+		if (!ka.empty() && !kb.empty() && ka != kb && ka != "class" && kb != "class") return 0;
+		if (!ka.empty() && !kb.empty() && ((ka == "class") != (kb == "class"))) return 0;
+		if (ka != kb) same = false;
+	}
+	return same ? 2 : 1;
 }
 void reset(const std::vector<Stmt *> &prog) {
 	State &st = S();
@@ -372,8 +436,13 @@ void reset(const std::vector<Stmt *> &prog) {
 			g.bounds = static_cast<FuncStmt *>(s)->typeBounds;
 		} else
 			continue;
-		if (st.decls.count(g.name)) continue; // a second one with the name: the checker reports it
+		g.userName = g.name;
+		if (st.decls.count(g.name)) { // a second generic function of the name is an overload (generics 3); a second class is reported by the checker
+			if (g.isClass || st.decls[g.name].isClass) continue;
+			g.name += "#" + std::to_string(st.overloads[g.userName].size() + 1);
+		}
 		g.decl = s;
+		st.overloads[g.userName].push_back(g.name);
 		st.decls[g.name] = g;
 		st.order.push_back(g.name);
 	}
@@ -410,7 +479,11 @@ std::vector<Stmt *> augment(const std::vector<Stmt *> &prog, bool emission) {
 	for (Stmt *s : prog) {
 		std::string gname;
 		if (s && s->type == StmtType::CLASS && !static_cast<ClassStmt *>(s)->typeParams.empty()) gname = static_cast<ClassStmt *>(s)->name;
-		else if (s && s->type == StmtType::FUNC && !static_cast<FuncStmt *>(s)->typeParams.empty()) gname = static_cast<FuncStmt *>(s)->name;
+		else if (s && s->type == StmtType::FUNC && !static_cast<FuncStmt *>(s)->typeParams.empty()) {
+			gname = static_cast<FuncStmt *>(s)->name;
+			for (auto &k : st.overloads[gname]) // an overload: its registry key
+				if (st.decls[k].decl == s) gname = k;
+		}
 		if (gname.empty()) {
 			out.push_back(emission ? withoutGenericMethods(s) : s);
 			auto ia = st.importedAt.find(s);
@@ -540,7 +613,7 @@ static bool isNamed(Expr *a) { return a && a->type == ExprType::BINARY && static
 bool StrictTc::refuseVar(TypeP t, const std::string &what, Expr *at, const char *kind) {
 	if (!t || t->k != TK::Var) return false;
 	if (std::string(kind) == "generic-narrow") {
-		err(kind, what + " on a value of type " + t->str() + ": a generic body does the same for every type, so a type parameter cannot be narrowed", at->line, at->col, "", t->str())
+		err(kind, what + " on a value of type " + t->str() + ": only int, float, bool, str, None or a class can be tested (a collection or a fixed-width type cannot be narrowed from a type parameter)", at->line, at->col, "", t->str())
 			.helps.push_back("write one function per type (overloads), or test the value where its type is known, at the call site");
 		return true;
 	}
@@ -779,6 +852,74 @@ TypeP StrictTc::genericCall(CallExpr *c, const GenericDecl &g, TypeP expected) {
 	return strictUserCall(*this, c, c->args, cands, "'" + gi->key + "'", Resolved::UserFunction, &c->modes);
 }
 
+// Several generic functions of one name, or a generic and a plain one (generics 3): every generic whose type parameters can be inferred (or are
+// written) and whose constraints hold contributes its instance; the instances and the plain functions are resolved like ordinary overloads
+// (most exact argument types win, a plain function wins an exact tie, anything else is ambiguous).
+std::string StrictTc::argTypes(std::vector<Expr *> &args) {
+	std::string r;
+	quiet++;
+	for (size_t i = 0; i < args.size(); i++)
+		r += (i ? ", " : "") + expr(isNamed(args[i]) ? static_cast<BinExpr *>(args[i])->right : args[i])->str();
+	quiet--;
+	return r;
+}
+TypeP StrictTc::genericOverloadCall(CallExpr *c, const std::vector<const GenericDecl *> &gds, TypeP expected) {
+	auto evalArgs = [&]() {
+		for (auto *a : c->args)
+			expr(isNamed(a) ? static_cast<BinExpr *>(a)->right : a);
+	};
+	const std::string &name = c->name;
+	std::vector<std::shared_ptr<FuncInfo>> fits;
+	std::vector<std::string> defs;
+	bool pending = false;
+	for (const GenericDecl *g : gds) {
+		std::vector<TypeP> varArgs;
+		for (auto &tp : g->tparams) varArgs.push_back(tVar(tp));
+		const GenInst *pat = gen::request(g->name, varArgs);
+		auto fit = pat ? funcs.find(pat->name) : funcs.end();
+		if (fit == funcs.end() || fit->second.empty()) { pending = true; continue; }
+		defs.push_back(describeFn(*fit->second[0])); // shown through fixText as `name[T](...)`
+		if (!c->typeArgs.empty() && c->typeArgs.size() != g->tparams.size()) continue;
+		std::vector<TypeP> targs;
+		quiet++;
+		bool ok = true;
+		if (!c->typeArgs.empty()) {
+			for (auto &ta : c->typeArgs) targs.push_back(resolveSpec(ta.get(), ValueType::NOTYPE, false, c->line, c->col, "a type argument of '" + name + "'"));
+		} else
+			ok = inferGeneric(name, g->tparams, *fit->second[0], c->args, expected, c->line, c->col, targs, false);
+		for (TypeP t : targs) ok = ok && t->k != TK::Invalid;
+		ok = ok && checkBounds(*g, targs, c->line, c->col);
+		quiet--;
+		if (!ok) continue;
+		const GenInst *gi = gen::request(g->name, targs);
+		if (!gi) { pending = true; continue; }
+		auto it = funcs.find(gi->name);
+		if (it == funcs.end() || it->second.empty()) { pending = true; continue; }
+		fits.push_back(it->second[0]);
+	}
+	if (c->typeArgs.empty())
+		if (VarInfo *vi = lookup(name); vi && vi->kind == VarInfo::Function)
+			for (auto &f : vi->funcs) {
+				fits.push_back(f);
+				defs.push_back(describeFn(*f));
+			}
+	if (fits.empty()) {
+		evalArgs();
+		if (pending) return tInvalid(); // an instance is made between two passes
+		std::string sigs;
+		for (auto &d : defs) sigs += "  " + d + "\n";
+		err("overload-resolution", "no overload of '" + name + "' takes (" + argTypes(c->args) + "): every generic one needs its type parameters inferred or written, within its constraints", c->line, c->col, name, "no matching overload")
+			.helps.push_back("the overloads are:\n" + sigs.substr(0, sigs.empty() ? 0 : sigs.size() - 1));
+		return tInvalid();
+	}
+	TypeP r = strictUserCall(*this, c, c->args, fits, "'" + name + "'", Resolved::UserFunction, &c->modes);
+	if (mono) {
+		if (c->res && c->res->decl && gen::instOf(c->res->decl->name)) c->name = c->res->decl->name; // the chosen instance
+		c->typeArgs.clear();
+	}
+	return r;
+}
+
 // A call of a generic method: `s.map[str](f)` or `s.map(f)`. `cands` are the methods of that name; one of them has type parameters of its own.
 // Without `mono` the call is checked against the signature with the type parameters replaced; with `mono` it calls (and is rewritten to) the
 // method instance `map_str`, an ordinary method added to the class between two passes.
@@ -795,11 +936,63 @@ TypeP StrictTc::genericMethodCall(MethodCallExpr *m, const std::string &cls, con
 		err("generic-arity", "the method '" + m->method + "' has no type parameters: it takes no type arguments", m->line, m->col, m->method, "not generic");
 		return tInvalid();
 	}
-	if (cands.size() > 1) {
-		evalArgs();
-		err("generic-unsupported", "the method '" + m->method + "' has type parameters and another definition of the same name: a generic method cannot be overloaded", m->line, m->col, m->method, "overloaded generic method")
-			.helps.push_back("give the generic method its own name");
-		return tInvalid();
+	if (cands.size() > 1) { // generics 3: overloaded generic methods (and plain ones of the name): every candidate that fits contributes, then ordinary overload resolution
+		std::vector<std::shared_ptr<FuncInfo>> fits;
+		std::vector<std::string> defs;
+		bool pending = false;
+		for (auto &cand : cands) {
+			defs.push_back(describeFn(*cand));
+			const FuncStmt *cd = cand->decl;
+			if (!cd || cd->typeParams.empty()) {
+				if (m->typeArgs.empty()) fits.push_back(cand);
+				continue;
+			}
+			if (!m->typeArgs.empty() && m->typeArgs.size() != cd->typeParams.size()) continue;
+			std::vector<TypeP> ta;
+			quiet++;
+			bool ok = true;
+			if (!m->typeArgs.empty()) {
+				for (auto &x : m->typeArgs) ta.push_back(resolveSpec(x.get(), ValueType::NOTYPE, false, m->line, m->col, "a type argument of '" + m->method + "'"));
+			} else
+				ok = inferGeneric(m->method, cd->typeParams, *cand, m->args, expected, m->line, m->col, ta, false);
+			for (TypeP t : ta) ok = ok && t->k != TK::Invalid;
+			ok = ok && checkBoundsOf(m->method, cd->typeParams, cd->typeBounds, ta, m->line, m->col);
+			quiet--;
+			if (!ok) continue;
+			bool open = false;
+			for (TypeP t : ta) open = open || gen::hasVar(t);
+			if (mono && !open) {
+				const MethodInst *mi = gen::requestMethod(cand->owner, cd, ta);
+				if (!mi) { pending = true; continue; }
+				auto *ms = findMethods(cls, mi->name);
+				if (!ms || ms->empty()) { pending = true; continue; }
+				fits.push_back((*ms)[0]);
+				continue;
+			}
+			std::map<std::string, TypeP> b;
+			for (size_t i = 0; i < cd->typeParams.size() && i < ta.size(); i++) b[cd->typeParams[i]] = ta[i];
+			auto spec = std::make_shared<FuncInfo>(*cand);
+			for (auto &p : spec->params) p.type = gen::subst(p.type, b);
+			if (spec->ret) spec->ret = gen::subst(spec->ret, b);
+			if (spec->type) spec->type = gen::subst(spec->type, b);
+			if ((spec->ret && spec->ret->k == TK::Invalid) || (spec->type && spec->type->k == TK::Invalid)) { pending = true; continue; }
+			fits.push_back(spec);
+		}
+		if (fits.empty()) {
+			evalArgs();
+			if (pending) return tInvalid();
+			std::string sigs;
+			for (auto &d : defs) sigs += "  " + d + "\n";
+			err("overload-resolution", "no overload of " + shown + " takes (" + argTypes(m->args) + "): every generic one needs its type parameters inferred or written, within its constraints", m->line, m->col, m->method, "no matching overload")
+				.helps.push_back("the overloads are:\n" + sigs.substr(0, sigs.empty() ? 0 : sigs.size() - 1));
+			return tInvalid();
+		}
+		TypeP r = strictUserCall(*this, m, m->args, fits, shown, (Resolved::Kind)kind, nullptr);
+		if (mono) {
+			if (m->res && m->res->decl && !m->res->decl->genericOrigin.empty()) m->method = m->res->decl->name; // the chosen method instance
+			m->typeArgs.clear();
+		}
+		return r;
 	}
 	const FuncStmt *d = gf->decl;
 	std::vector<TypeP> targs;
@@ -844,4 +1037,102 @@ TypeP StrictTc::genericMethodCall(MethodCallExpr *m, const std::string &cls, con
 	if ((spec->ret && spec->ret->k == TK::Invalid) || (spec->type && spec->type->k == TK::Invalid)) { evalArgs(); return tInvalid(); }
 	std::vector<std::shared_ptr<FuncInfo>> one{spec};
 	return strictUserCall(*this, m, m->args, one, shown, (Resolved::Kind)kind, nullptr);
+}
+
+// ------------------------------------------------------------------ generics 3: narrowing a T value by a type test
+// The generic body is checked once with T opaque: `x is int` narrows x to int in the true branch (the false branch keeps T). In an instance the
+// same test is decided by the concrete types (T = str: `x is int` is false, the branch is dead code and is neither checked nor emitted).
+TypeP StrictTc::genericTestType(const TestInfo &ti) {
+	if (!ti.cls.empty()) return tClass(ti.cls);
+	TypeP found = nullptr;
+	for (TypeP c : {tNone(), tBool(), tInt(), tFloat(), tStr()})
+		if (ti.pick(c)) {
+			if (found) return nullptr;
+			found = c;
+		}
+	return found; // list, dict, tuple, fixed-width ...: the element types are not known
+}
+
+int StrictTc::decideTest(Expr *c) {
+	if (!c || c->type != ExprType::BINARY) return -1;
+	auto *b = static_cast<BinExpr *>(c);
+	if (b->op == TokenType::NOT && b->right) {
+		int r = decideTest(b->right);
+		return r < 0 ? r : 1 - r;
+	}
+	if ((b->op == TokenType::AND || b->op == TokenType::OR) && b->left && b->right) {
+		int l = decideTest(b->left);
+		if (l == -2) return -2;
+		if (b->op == TokenType::AND) return l == 0 ? 0 : l == 1 ? decideTest(b->right) : -1;
+		return l == 1 ? 1 : l == 0 ? decideTest(b->right) : -1;
+	}
+	TestInfo ti;
+	if (!parseTest(c, ti) || !ti.src || !ti.src->sty) return -1;
+	TypeP t = ti.src->sty;
+	int r = -1;
+	switch (t->k) {
+	case TK::Invalid: case TK::Var: case TK::Any: case TK::Json: return -1;
+	case TK::Union: {
+		size_t n = 0;
+		for (TypeP a : t->args) n += ti.pick(a) ? 1 : 0;
+		if (n == 0) r = 0;
+		else if (n == t->args.size() && ti.cls.empty()) r = 1;
+		break;
+	}
+	case TK::Class:
+		if (!ti.cls.empty()) {
+			if (t->name == ti.cls || descends(t->name, ti.cls)) r = 1;
+			else if (descends(ti.cls, t->name)) {
+				err("generic-narrow", "the test `is " + ti.cls + "` on a value of type " + t->str() + " (a type parameter bound to a base class) would need a downcast: a generic body cannot narrow a type parameter to a subclass of its argument", c->line, c->col, "", t->str())
+					.helps.push_back("test where the type is known (at the call site), or take the narrowing as a function argument");
+				return -2;
+			} else r = 0;
+			break;
+		}
+		r = 0;
+		break;
+	default:
+		r = ti.cls.empty() && ti.pick(t) ? 1 : 0;
+		break;
+	}
+	if (r < 0) return r;
+	return ti.neg ? 1 - r : r;
+}
+
+// `if x is int as i:` inside an instance: a branch whose test is false for the concrete types is removed, a branch that is always taken
+// replaces the whole chain (so the dead code is neither checked nor emitted, and "every path returns" sees the live branch)
+void StrictTc::pruneDeadBranches(IfStmt *i) {
+	auto lit = [&](bool v) {
+		auto *e = new BoolExpr(v);
+		e->line = i->condition ? i->condition->line : i->line;
+		e->col = i->condition ? i->condition->col : i->col;
+		e->sty = tBool();
+		return e;
+	};
+	for (int guard = 0; guard < 64; guard++) {
+		int d = decideTest(i->condition);
+		if (d == 1) {
+			i->condition = lit(true);
+			i->elifs.clear();
+			i->elseBody.clear();
+			return;
+		}
+		if (d != 0) return;
+		if (!i->elifs.empty()) {
+			i->condition = i->elifs[0].first;
+			i->body = i->elifs[0].second;
+			i->elifs.erase(i->elifs.begin());
+			checkCondition(i->condition);
+			continue;
+		}
+		if (!i->elseBody.empty()) {
+			i->condition = lit(true);
+			i->body = i->elseBody;
+			i->elseBody.clear();
+			return;
+		}
+		i->condition = lit(false);
+		i->body.clear();
+		return;
+	}
 }

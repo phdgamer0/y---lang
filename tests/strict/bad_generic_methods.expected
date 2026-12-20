@@ -5,6 +5,13 @@ error[S0043 generic-operation]: '+' on a value of type U: a type parameter can o
   |                                                            ^ U
   = help: version 1 of generics has no constraints: take a function argument that does the work, or write the function for the concrete types
 
+error[S0046 generic-unsupported]: the generic method 'dup' overlaps the definition on line 9: the VM erases type parameters, so overloads of a generic must differ in the number of parameters or in the kind of a parameter (list, dict, set, str, number, class)
+  --> bad_generic_methods.Y:10:23
+   |
+10 |       define function dup(const o: int) -> int: { return o }
+   |                       ^^^ not told apart from line 9
+   = help: give one of them another name, or a parameter whose kind differs; a call that fits both would be resolved differently by the checker and by the VM
+
 warning[W0001 unused-variable]: 'r' is never read
   --> bad_generic_methods.Y:23:8
    |
@@ -48,12 +55,15 @@ error[S0017 type-mismatch]: cannot call 'map': argument 1 ('f') is int but the p
    |             ^
    = help: the definition is map(f: function[(int) -> U]) -> Box[U]
 
-error[S0046 generic-unsupported]: the method 'dup' has type parameters and another definition of the same name: a generic method cannot be overloaded
-  --> bad_generic_methods.Y:28:14
+error[S0028 overload-resolution]: the call to 'Box[int].dup' is ambiguous: several overloads fit equally well
+  --> bad_generic_methods.Y:28:13
    |
 28 |    println(b.dup(1))
-   |              ^^^ overloaded generic method
-   = help: give the generic method its own name
+   |             ^ ambiguous
+   = help: the candidates are:
+  dup(o: int) -> int
+  dup(o: int) -> int
+cast an argument or rename an overload
 
 warning[W0001 unused-variable]: 't' is never read
   --> bad_generic_methods.Y:29:8
@@ -110,5 +120,5 @@ error[S0046 generic-unsupported]: the nested function 'inner' has type parameter
    |                    ^^^^^ type parameters here
    = help: move the function to the top level, or put the type parameter on the enclosing generic
 
-error: could not compile bad_generic_methods.Y (11 errors, 4 warnings)
+error: could not compile bad_generic_methods.Y (12 errors, 4 warnings)
 rc=1

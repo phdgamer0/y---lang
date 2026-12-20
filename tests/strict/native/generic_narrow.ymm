@@ -1,0 +1,96 @@
+#mode=strict
+
+define class Shape: {
+   #public:
+      define function __construct__(const n: str) -> object: { let self.name: str = n }
+      define function area() -> float: { return 0.0 }
+   #protected:
+   #private:
+}
+define class Circle: inherits Shape: {
+   #public:
+      define function __construct__(const r: float) -> object: { super().__construct__("circle")
+         let self.r: float = r }
+      define function area() -> float: { return 3.0 * self.r * self.r }
+   #protected:
+   #private:
+}
+
+define function describe[T](const x: T) -> str: {
+   if x is int as const i: {
+      return "int " + string(i + 1)
+   } elif x is str as const s: {
+      return "str " + s + "!"
+   } elif x is Circle as const c: {
+      return "circle " + string(c.area())
+   } else: {
+      return "other " + string(x)
+   }
+}
+
+define function twice[T](const x: T) -> T: {
+   if x is int and x > 3: {
+      println("big int")
+   }
+   if x is not None: { println("not none") }
+   return x
+}
+
+define function kind[T](const x: T) -> str: {
+   if x is float: { return "float" }
+   if x is str or x is bool: { return "strbool" }
+   return "else"
+}
+
+define class Box[T]: {
+   #public:
+      define function __construct__(const x: T) -> object: { let self.value: T = x }
+      define function show() -> str: {
+         if self.value is int as const i: { return "int:" + string(i) }
+         if typeof(self.value) === "string": { return "text" }
+         return "?"
+      }
+      define function num() -> int: {
+         if self.value is int as const i: { return i + 100 }
+         else: { return 0 }
+      }
+      define function keep() -> T: {
+         if self.value is not None: { return self.value }
+         return self.value
+      }
+   #protected:
+   #private:
+}
+
+define function classify[T](const x: T) -> str: {
+   let tag := "plain"
+   if x is Circle as const c: { tag = "circle" } elif x is str or x is bool: { tag = "str-or-bool" }
+   if not (x is int): { return tag }
+   return "int-" + tag
+}
+
+define function main() -> None: {
+   println(describe(4))
+   println(describe("hi"))
+   println(describe(2.5))
+   println(describe(Circle(2.0)))
+   println(describe(true))
+   println(describe[int | str](7))
+   println(twice(9))
+   println(twice("a"))
+   println(kind(1.5))
+   println(kind(true))
+   println(kind("s"))
+   println(kind(3))
+   println(Box(5).show())
+   println(Box("s").show())
+   println(Box(2.5).show())
+   println(Box(5).num())
+   println(Box("s").num())
+   println(Box[int | str](3).num())
+   println(Box(7).keep())
+   println(classify(1))
+   println(classify("a"))
+   println(classify(Circle(1.0)))
+   println(classify(2.5))
+}

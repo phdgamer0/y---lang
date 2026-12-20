@@ -1,0 +1,26 @@
+#mode=strict
+
+define function show[T](const x: T) -> str: { return "one:" + string(x) }
+define function show[T](const x: T, const y: T) -> str: { return "two:" + string(x) + "," + string(y) }
+define function show[A, B, C](const a: A, const b: B, const c: C) -> str: { return "three:" + string(a) + string(b) + string(c) }
+define function show(const a: str, const b: str, const c: str, const d: str) -> str: { return "plain-four:" + a + b + c + d }
+define function size_of[T](const xs: list[T]) -> int: { return length(xs) }
+define function size_of[K, V](const d: dict[K, V]) -> int: { return length(d) * 10 }
+define function pick[T: int | float](const a: list[T]) -> str: { return "nums" + string(length(a)) }
+define function pick[T](const a: set[T]) -> str: { return "set" + string(length(a)) }
+
+define function main() -> None: {
+   println(show(1))
+   println(show(1, 2))
+   println(show(1, 2, "a"))
+   println(show("s", "t", "u", "v"))
+   println(show("s"))
+   println(show[float](2.5))
+   println(show[int, str, int](1, "b", 2))
+   println(size_of([1, 2, 3]))
+   println(size_of({"a": 1}))
+   println(pick([2, 3]))
+   println(pick({"q"}))
+   let const f := size_of[str, int]
+   println(f({"k": 1, "j": 2}))
+}

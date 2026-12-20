@@ -482,15 +482,15 @@ ymm says: the arguments give T both int and str
 How to fix:
 Pass values of one type, or write the type argument: `same[str](...)`.
 )TXT"},
-		{"generic-narrow", R"TXT(A type test on a value of type `T` (`x is int`) would make a generic function do different things for different types. That is overloading, not generics.
+		{"generic-narrow", R"TXT(A type test on a value of type `T` may test int, float, bool, str, None or a class: `if x is int as const i:` narrows x to int in the true branch (the generic is checked once with T opaque; in an instance a test that cannot be true for the concrete type is dead code). Not possible: a test for a collection (`is list`, `is dict`: the element types are unknown), a fixed-width type, and a class test that would need a downcast (T = Shape, `x is Circle`).
 
 Example:
-    define function f[T](x: T) -> None: { if x is int: { println("int") } }
+    define function f[T](x: T) -> None: { if x is list: { println("list") } }
 
-ymm says: 'x' has the type parameter T: it cannot be narrowed
+ymm says: a type test on a value of type T: only int, float, bool, str, None or a class can be tested
 
 How to fix:
-Write one function per type (overloads), or test the value at the call site where its type is known.
+Test where the type is known (at the call site), or write one function per type (overloads).
 )TXT"},
 		{"generic-bound", R"TXT(A type parameter can carry a constraint: `[T: int | float]` allows only those types, `[T: Shape]` allows Shape and its subclasses. A call or a type argument that gives T another type breaks it.
 

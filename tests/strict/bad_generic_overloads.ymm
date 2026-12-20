@@ -1,0 +1,23 @@
+#mode=strict
+define function mix[T](const _x: T, const _y: int) -> str: { return "first" }
+define function mix[T](const _x: int, const _y: T) -> str: { return "second" }
+define function area[T: int | float](const _x: list[T]) -> str: { return "nums" }
+define function area[T: str](const _x: list[T]) -> str: { return "text" }
+define function lone[T](const x: list[T]) -> int: { return length(x) }
+define function lone[K, V](const d: dict[K, V]) -> int: { return length(d) }
+define function lone[T: int | float](const a: T, const b: T) -> T: { return a + b }
+define class Holder[T]: {
+   #public:
+      define function __construct__(const x: T) -> object: { let self.v: T = x }
+      define function put[U](const u: U) -> str: { return "u" }
+      define function put[V: int | float](const v: V, const n: int) -> str: { return "v" }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   println(mix(1, 2))
+   println(lone("text"))
+   println(lone[str, int, int](1))
+   let const f := lone[int]
+   println(Holder(1).put("a", "b"))
+}

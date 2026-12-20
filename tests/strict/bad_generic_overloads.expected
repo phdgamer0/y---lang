@@ -1,0 +1,69 @@
+error[S0046 generic-unsupported]: the generic function 'mix' overlaps the definition on line 2: the VM erases type parameters, so overloads of a generic must differ in the number of parameters or in the kind of a parameter (list, dict, set, str, number, class)
+ --> bad_generic_overloads.Y:3:17
+  |
+3 | define function mix[T](const _x: int, const _y: T) -> str: { return "second" }
+  |                 ^^^ not told apart from line 2
+  = help: give one of them another name, or a parameter whose kind differs; a call that fits both would be resolved differently by the checker and by the VM
+
+error[duplicate-definition]: 'area' is defined twice with the same parameters
+ --> bad_generic_overloads.Y:5:17
+  |
+5 | define function area[T: str](const _x: list[T]) -> str: { return "text" }
+  |                 ^^^^
+  = help: the earlier definition is on line 4; remove one, or give the two different parameters (an overload)
+
+error[S0028 overload-resolution]: the call to 'mix' is ambiguous: several overloads fit equally well
+  --> bad_generic_overloads.Y:18:12
+   |
+18 |    println(mix(1, 2))
+   |            ^^^ ambiguous
+   = help: the candidates are:
+  mix[int](_x: int, _y: int) -> str
+  mix[int](_x: int, _y: int) -> str
+cast an argument or rename an overload
+
+error[S0028 overload-resolution]: no overload of 'lone' takes (str): every generic one needs its type parameters inferred or written, within its constraints
+  --> bad_generic_overloads.Y:19:12
+   |
+19 |    println(lone("text"))
+   |            ^^^^ no matching overload
+   = help: the overloads are:
+  lone[T](x: list[T]) -> int
+  lone[K, V](d: dict[K, V]) -> int
+  lone[T](a: T, b: T) -> T
+
+error[S0028 overload-resolution]: no overload of 'lone' takes (int): every generic one needs its type parameters inferred or written, within its constraints
+  --> bad_generic_overloads.Y:20:12
+   |
+20 |    println(lone[str, int, int](1))
+   |            ^^^^ no matching overload
+   = help: the overloads are:
+  lone[T](x: list[T]) -> int
+  lone[K, V](d: dict[K, V]) -> int
+  lone[T](a: T, b: T) -> T
+
+warning[W0001 unused-variable]: 'f' is never read
+  --> bad_generic_overloads.Y:21:14
+   |
+21 |    let const f := lone[int]
+   |              ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_f`
+21 ~    let const _f := lone[int]
+
+error[S0046 generic-unsupported]: 'lone' names several generic functions with 1 type parameter(s): it cannot be used as a value
+  --> bad_generic_overloads.Y:21:19
+   |
+21 |    let const f := lone[int]
+   |                   ^^^^ overloaded generic
+   = help: wrap the call you want in a lambda: `define lambda function(x: int) -> int: { return lone(x) }`
+
+error[S0019 bad-call]: cannot call 'Holder[int].put': 'put' takes 1 argument, got more
+  --> bad_generic_overloads.Y:22:21
+   |
+22 |    println(Holder(1).put("a", "b"))
+   |                     ^
+   = help: the definition is put(u: str) -> str
+
+error: could not compile bad_generic_overloads.Y (7 errors, 1 warning)
+rc=1

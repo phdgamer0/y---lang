@@ -418,9 +418,15 @@ TypeP StrictTc::call(CallExpr *c, TypeP expected) {
 		return tInvalid();
 	}
 	const std::string &name = c->name;
-	if (const GenericDecl *gd = gen::decl(name))
-		if (!lookup(name))
+	if (const GenericDecl *gd = gen::decl(name)) {
+		VarInfo *plain = lookup(name);
+		if (!plain && !gd->isClass && gen::overloads(name).size() > 1)
+			return genericOverloadCall(c, gen::overloads(name), expected);
+		if (!plain)
 			return genericCall(c, *gd, expected);
+		if (!gd->isClass && plain->kind == VarInfo::Function) // a generic function next to a plain one of its name
+			return genericOverloadCall(c, gen::overloads(name), expected);
+	}
 	if (name == "cppCompile") { // S0013 reports it
 		for (auto *a : c->args)
 			expr(isNamedArg(a) ? static_cast<BinExpr *>(a)->right : a);
