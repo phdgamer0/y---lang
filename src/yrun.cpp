@@ -200,6 +200,7 @@ static void printUsage(std::ostream &out) {
 		 << "       ymm file.ymc|file.yb         run a compiled program\n"
 		 << "       ymm fix file.ymm             apply the suggestions of the diagnostics to the file\n"
 		 << "       ymm fix --dry-run file.ymm   show what `fix` would change\n"
+		 << "       ymm strictify file.ymm       convert a dynamic program to #mode=strict (ymm strictify --help)\n"
 		 << "       ymm explain E0012            explain an error code, an error type or a lint in depth\n"
 		 << "       ymm explain                  list every error code and lint\n"
 		 << "       ymm --max-depth N file.ymm   allow N nested calls before RecursionError (default 20000; also ymm.json\n"
@@ -393,6 +394,43 @@ static int fixCommand(const std::string &path, bool dryRun) {
 #else
 #define EXE_SUFFIX ""
 #endif
+// `ymm strictify file.ymm...` (docs/strictify.md): runs tools/strictify/strictify.ymm, a strict y-- program, on this same ymm.
+// Looked for, in order: $YMM_STRICTIFY (a .ymm script or a native build of it), a native `ymm-strictify` next to ymm, the script in
+// <ymm dir>/../share/ymm/tools/strictify/ (cmake --install), next to ymm, or in the source tree this ymm was built from.
+static int strictifyCommand(int argc, char *argv[]) {
+	namespace fs = std::filesystem;
+	std::error_code ec;
+	fs::path exe = fs::read_symlink("/proc/self/exe", ec);
+	if (ec || exe.empty()) { ec.clear(); exe = fs::weakly_canonical(argv[0], ec); }
+	fs::path dir = exe.parent_path();
+	fs::path found;
+	bool native = false;
+	const char *env = getenv("YMM_STRICTIFY");
+	if (env && *env) {
+		found = env;
+		native = found.extension() != ".ymm";
+	} else {
+		for (const char *n : {"ymm-strictify", "ymm-strictify.exe"})
+			if (found.empty() && fs::is_regular_file(dir / n, ec)) { found = dir / n; native = true; }
+		std::vector<fs::path> where = {dir / ".." / "share" / "ymm" / "tools" / "strictify" / "strictify.ymm", dir / "strictify.ymm"};
+#ifdef YLANG_SOURCE_DIR
+		where.push_back(fs::path(YLANG_SOURCE_DIR) / "tools" / "strictify" / "strictify.ymm");
+#endif
+		for (const fs::path &w : where)
+			if (found.empty() && fs::is_regular_file(w, ec)) found = w;
+	}
+	if (found.empty() || !fs::is_regular_file(found, ec)) {
+		std::cerr << "ymm strictify: tools/strictify/strictify.ymm was not found (set YMM_STRICTIFY to it)\n";
+		return 2;
+	}
+	std::vector<std::string> cmd;
+	if (native) cmd = {found.string(), "--ymm", exe.string()};
+	else cmd = {exe.string(), found.string(), "--", "--ymm", exe.string()};
+	for (int i = 2; i < argc; i++) cmd.push_back(argv[i]);
+	int rc = runArgv(cmd, false);
+	return rc < 0 ? 2 : rc;
+}
+
 // the core library next to ymm: shared on Linux/macOS, static on Windows (see CMakeLists.txt)
 static const char *coreLibName() {
 #if defined(_WIN32)
@@ -441,6 +479,7 @@ int main(int argc, char *argv[]) {
 		}
 		return rc;
 	}
+	if (std::string(argv[1]) == "strictify") return strictifyCommand(argc, argv);
 	if (std::string(argv[1]) == "fix") {
 		bool dry = argc > 2 && std::string(argv[2]) == "--dry-run";
 		if (argc < (dry ? 4 : 3)) {
