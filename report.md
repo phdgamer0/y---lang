@@ -2263,3 +2263,13 @@ Branch `strict/generics2` from `feature-transpiler`; user text `docs/generics.md
 - Recommendation: libffi (optional dependency, vendored for MSVC) in the VM; `extern "C"` declarations with run-time `dlsym` loading in the strict native backend (`--ffi=link` optional); `ptr`/`ptr[T]` fixed kind, `extern struct` (C layout), `@` out-params, `owned_str`, synchronous callbacks first (thunk pool in native), `int`/`float` banned in extern signatures, lint (not `unsafe` blocks) in v1, crash-trace names the foreign function.
 - Library impact (estimate): raylib about 85-90% and sdl3 about 80% of calls could become pure `.ymm` + extern (generator already exists); 6 of 9 libraries stay C++ (no C ABI). Phases 0-2 (useful core) 14-17 days, everything 45-60.
 - 15 owner questions in section 9. Nothing started.
+
+## Leftovers 2 (D164)
+
+Branch `strict/left2` from `feature-transpiler`; notes in `docs/longtail.md` ("Leftovers 2").
+
+- Method calls on a union of classes need no narrowing when every class has the method with the same signature (checker + native `std::get` chain).
+- Manifest native 2516 -> 2517 (strict 2579, problems 0).
+- Native `__var_values__`, `__var_pairs__`, `__var_reverse_pairs__`, `__variable_pairs__` in the VM's exact order (base first, constructor order, inherited private shown public, one class variable per access level); refused cases stay on the old backend.
+- Old backend: `self.__super__` lexical like the VM (`ch09/super_lexical`); `ch04/generic_first` no longer differs.
+- `filestream_meta` flake: nondeterministic `modified_time()` (two clock reads), fixed in the library; check lock file moved to `/tmp`.

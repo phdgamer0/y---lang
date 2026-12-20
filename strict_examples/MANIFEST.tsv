@@ -937,7 +937,7 @@ book/ch04/pair_type.ymm	strict	yes
 book/ch04/print_pair.ymm	strict	yes	
 book/ch04/project_stock.ymm	dynamic-by-purpose	no	the program uses an operator on the wrong types: '<' does not work on str and int (the original catches an error and prints it)
 book/ch04/q.ymm	strict	yes	
-book/ch04/reflect_json.ymm	strict	no	field of type json at 14:25
+book/ch04/reflect_json.ymm	strict	yes	
 book/ch04/scope_blocks.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'y' is not defined (the original catches an error and prints it)
 book/ch04/scope_clash.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with nested-function-clash too (nested function 'helper' has the same name as a global function)
 book/ch04/scope_dup.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with duplicate-definition too ('total' is defined twice with the same parameters) [after a missing annotation the checker also reports it]
