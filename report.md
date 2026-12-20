@@ -2263,3 +2263,10 @@ Branch `strict/generics2` from `feature-transpiler`; user text `docs/generics.md
 - Recommendation: libffi (optional dependency, vendored for MSVC) in the VM; `extern "C"` declarations with run-time `dlsym` loading in the strict native backend (`--ffi=link` optional); `ptr`/`ptr[T]` fixed kind, `extern struct` (C layout), `@` out-params, `owned_str`, synchronous callbacks first (thunk pool in native), `int`/`float` banned in extern signatures, lint (not `unsafe` blocks) in v1, crash-trace names the foreign function.
 - Library impact (estimate): raylib about 85-90% and sdl3 about 80% of calls could become pure `.ymm` + extern (generator already exists); 6 of 9 libraries stay C++ (no C ABI). Phases 0-2 (useful core) 14-17 days, everything 45-60.
 - 15 owner questions in section 9. Nothing started.
+
+## Native task runtime (D163)
+
+- Branch `conc/native-rt`: the native side of the concurrency plan, runtime only. `include/ylang/task_rt.hpp`, `src/task_rt.cpp`, `src/ctx_switch_x86_64.S`, CMake target `ylang_task_rt`, tests in `tests/native_rt/` (20 tests, `run.sh` and `run.sh asan`).
+- Stackful tasks on 64 KB virtual stacks with a guard page, hand asm switch, single worker, seeded deterministic mode with a virtual clock, epoll+timerfd timers and fd waits, `Channel<T>`, cancellation, deadlock detection by quiescence, `TaskLocal<T>`, `task_tick()` hook, exceptions caught at the task entry and rethrown at join.
+- Numbers: 18.8 ns per switch, 37.6 ns per yield, 9.9 M short tasks/s on one core, 4.1 KB per blocked task, 103 ns per channel round trip. ASan+UBSan clean. Linux x86-64 only; other platforms get a compile-time "native tasks not available on this platform yet".
+- Details and open points: `docs/concurrency-proposal.md` section 8, `docs/longtail.md` "Native task runtime".

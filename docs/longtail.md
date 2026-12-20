@@ -1384,3 +1384,15 @@ Owner GO 2026-12-20, branch `strict/generics2` from `feature-transpiler`. User t
 - Not done: a "validated" flag/version cache. There is no mutation choke point (about 130 direct writes to the public `elements` / `items` containers), inner-collection mutation cannot reach the outer cache, and the argument is a fresh copy per call.
 - Done instead: single-pass validation for collections of one plain scalar element type (and plain dict sides), no cached state. 1000-element `list[int]`: 0.055 -> 0.020 s per 3000 calls (untyped 0.017). Test `tests/typed_args_flat`.
 - Open: a typed list argument is still shallow-copied on each call (about 55% of what is left); untyped read-only parameters are not. A ruling on that copy is the next lever.
+
+## Native task runtime
+
+Branch `conc/native-rt`. Runtime foundation only (`docs/concurrency-proposal.md` section 8); the emitter does not use it yet.
+
+- Linux x86-64 only. arm64 `.S` is assembled with clang but never run and not in CMake. MSVC, macOS: header errors on purpose, CMake skips the target.
+- Guard pages only for the first 20000 live stacks (VMA limit 65530); beyond that the emitter must call `ys::stack_check()` in function prologues.
+- A slot keeps what a deep task touched until more than 1024 slots are free (then `madvise`).
+- `Cancelled` thrown while a destructor runs during unwinding terminates; blocking in destructors is not supported yet (shielded cleanup is a later design item).
+- The runtime's own error texts (`DeadlockError`, `ClosedError`) are placeholders until the language names them.
+- Multi-worker: the scheduler globals (`S`, `g_budget`, `g_stack_limit`) become per-worker; tasks, wait lists and join states do not change. The accessors need the compiler barrier from the prototype trap 2 then.
+- Not measured: arm64, an idle machine, 1M simultaneously blocked tasks (4 GB).
