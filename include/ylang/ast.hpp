@@ -137,6 +137,7 @@ struct MethodCallExpr : Expr {
 	Expr *object;
 	string method;
 	vector<Expr *> args;
+	vector<std::shared_ptr<TypeSpec>> typeArgs; // `s.map[str](f)`: explicit type arguments of a generic method (the VM ignores them)
 	MethodCallExpr(Expr *o, const string &m, const vector<Expr *> &a)
 		 : Expr(ExprType::METHOD_CALL), object(o), method(m), args(a) {};
 };
@@ -159,6 +160,7 @@ struct TypeSpec {
 	string className; // base is INSTANCE: only instances of this class (or a subclass) fit; base is CLASS (`class[Shape]`): only that class or a subclass
 	bool isJson = false; // `json` (2026-12-19): alts are None, bool, int, bigint, float, str, list, dict (all the VM checks); the strict checker knows the type
 	string tvar;			// a type parameter of the enclosing generic declaration (base is NOTYPE: the VM does not check it)
+	std::shared_ptr<TypeSpec> tbound; // generics 2: the constraint of that type parameter (`[T: int | float]`), checker only
 	vector<std::shared_ptr<TypeSpec>> typeArgs; // base is INSTANCE: `Stack[int]` (the VM checks only the class)
 	bool variadic = false; // `tuple[int, ...]`: any length, every element fits args[0]
 	// `function[(int, str) -> int]` (strict files): the signature of a function value. The VM ignores it (a plain `function`).
@@ -341,6 +343,7 @@ struct GenericSrc {
 };
 struct FuncStmt : Stmt {
 	vector<string> typeParams; // `define function first[T](...)`: non-empty = generic (the VM erases them)
+	vector<std::shared_ptr<TypeSpec>> typeBounds; // per type parameter: its constraint (`[T: int | float]`) or null
 	std::shared_ptr<GenericSrc> gsrc;
 	string genericOrigin; // an instance made from a generic: the name the program wrote
 	vector<CaptureSpec> captures;
@@ -466,6 +469,7 @@ struct MultiAssignStmt : Stmt {
 struct ClassStmt : Stmt {
 	string name;
 	vector<string> typeParams; // `define class Stack[T]`
+	vector<std::shared_ptr<TypeSpec>> typeBounds;
 	std::shared_ptr<GenericSrc> gsrc;
 	string genericOrigin;
 	vector<string> parents;

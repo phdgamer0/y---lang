@@ -1,0 +1,45 @@
+#mode=strict
+define function first[T](const xs: list[T]) -> T: { return xs[0] }
+define function last[T](const xs: list[T]) -> T: { return xs[length(xs) - 1] }
+define function pick[T](const xs: list[T], const i: int) -> T: { return xs[i] }
+define class Bag[T]: {
+   #public:
+      define function __construct__() -> object: { let self.items: list[T] = [] }
+      define function add(const x: T) -> Bag[T]: { self.items.append(x) return self }
+      define function top() -> T: { return self.items[0] }
+      define function at(const i: int) -> T: { return self.items[i] }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let names: list[str] = ["ann", "bob", "cy"]
+   let a := first(names)
+   let b := last(names)
+   a += "!"
+   b[0] = "B"
+   println(names, a, b)
+   let grid: list[list[int]] = [[1, 2], [3], [4, 5, 6]]
+   let g := first(grid)
+   g.append(99)
+   let h := pick(grid, 2)
+   h.append(7)
+   println(grid, g, h)
+   let bag := Bag[str]()
+   bag.add("x").add("y")
+   let t := bag.top()
+   t += "?"
+   println(bag.items, t, bag.at(1))
+   let bl := Bag[list[int]]()
+   bl.add([1]).add([2, 3])
+   let q := bl.at(1)
+   q.append(4)
+   println(bl.items, q, bl.top())
+   println(first(names), first(grid), last(grid))
+   let nested: list[list[str]] = [["a"], ["b", "c"]]
+   let n := first(nested)
+   n.append("z")
+   println(nested, n, first(first(nested)))
+   let total := 0
+   for const s in names do: { total += length(pick(names, 0)) + length(s) }
+   println(total)
+}

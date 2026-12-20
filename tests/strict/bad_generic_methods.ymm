@@ -1,0 +1,35 @@
+#mode=strict
+define class Box[T]: {
+   #public:
+      define function __construct__(const x: T) -> object: { let self.value: T = x }
+      define function map[U](const f: function[(T) -> U]) -> Box[U]: { return Box[U](f(self.value)) }
+      define function plus[U](const o: U) -> U: { return o + o }
+      define function keep[U: int | float](const o: U) -> U: { return o }
+      define function same(const o: T) -> T: { return o }
+      define function dup[U](const o: U) -> U: { return o }
+      define function dup(const o: int) -> int: { return o }
+   #protected:
+   #private:
+}
+define class Two[A, B]: {
+   #public:
+      define function __construct__(const a: A, const b: B) -> object: { let self.a: A = a let self.b: B = b }
+   #protected:
+   #private:
+}
+define function to_str(const n: int) -> str: { return string(n) }
+define function main() -> None: {
+   let b := Box[int](1)
+   let r: Box[int] = b.map(to_str)
+   println(b.map[int, int](to_str))
+   println(b.keep("x"))
+   println(b.keep[str]("x"))
+   println(b.map(5))
+   println(b.dup(1))
+   let t := Two(1)
+   let u := Box()
+   let v := Box(1, 2)
+}
+define function nested() -> None: {
+   define function inner[V](const x: V) -> V: { return x }
+}

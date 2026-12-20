@@ -1,0 +1,34 @@
+#mode=strict
+define class Shape: {
+   #public:
+      define function __construct__(const n: str) -> object: { let self.name: str = n }
+      define function area() -> float: { return 1.5 }
+   #protected:
+   #private:
+}
+define class Sq: inherits Shape: {
+   #public:
+      define function __construct__() -> object: { super().__construct__("sq") }
+   #protected:
+   #private:
+}
+define function total[T: int | float](const xs: list[T], const start: T) -> T: { return start + xs[0] * xs[0] }
+define function pick[T: int | float](const a: T, const b: T) -> T: { if a < b: { return b } return a }
+define function names[S: Shape](const xs: list[S]) -> list[str]: {
+   let r: list[str] = []
+   for const s in xs do: { r.append(s.name) }
+   return r
+}
+define function widen[T: int | float](const a: T) -> int | float: { return a }
+define function nest[T: int | float](const xs: list[T]) -> T: { return total(xs, xs[0]) }
+define function main() -> None: {
+   println(total([1, 2], 10))
+   println(total([0.5], 1.0))
+   println(pick(4, 7))
+   println(names([Sq(), Sq()]))
+   println(names([Shape("a")]))
+   println(widen(3))
+   println(nest([2, 3]))
+   let const f := total[float]
+   println(f([1.0], 2.0))
+}

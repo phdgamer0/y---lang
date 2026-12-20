@@ -825,7 +825,7 @@ TypeP StrictTc::superCall(MethodCallExpr *m) {
 TypeP StrictTc::methodCall(MethodCallExpr *m, TypeP expected) {
 	if (m->object && m->object->type == ExprType::CALL && !static_cast<CallExpr *>(m->object)->callee && static_cast<CallExpr *>(m->object)->name == "super")
 		return superCall(m);
-	TypeP ot = expr(m->object);
+	TypeP ot = unbound(expr(m->object));
 	if (ot->k == TK::Invalid || ot->k == TK::Var) {
 		for (auto *a : m->args)
 			expr(isNamedArg(a) ? static_cast<BinExpr *>(a)->right : a);
@@ -905,6 +905,10 @@ TypeP StrictTc::methodCall(MethodCallExpr *m, TypeP expected) {
 					return tInvalid();
 				}
 				std::vector<std::shared_ptr<FuncInfo>> cands = *ms;
+				bool genericMethod = !m->typeArgs.empty();
+				for (auto &mi : cands) genericMethod = genericMethod || (mi->decl && !mi->decl->typeParams.empty());
+				if (genericMethod)
+					return genericMethodCall(m, ot->name, cands, expected, "'" + ot->name + "." + m->method + "'", (int)Resolved::StaticMethod);
 				return strictUserCall(*this, m, m->args, cands, "'" + ot->name + "." + m->method + "'", Resolved::StaticMethod, nullptr);
 			}
 			for (auto *a : m->args)
@@ -934,6 +938,10 @@ TypeP StrictTc::methodCall(MethodCallExpr *m, TypeP expected) {
 					return tInvalid();
 				}
 			std::vector<std::shared_ptr<FuncInfo>> cands = *ms;
+			bool genericMethod = !m->typeArgs.empty();
+			for (auto &mi : cands) genericMethod = genericMethod || (mi->decl && !mi->decl->typeParams.empty());
+			if (genericMethod)
+				return genericMethodCall(m, ot->name, cands, expected, "'" + ot->name + "." + m->method + "'", (int)Resolved::Method);
 			return strictUserCall(*this, m, m->args, cands, "'" + ot->name + "." + m->method + "'", Resolved::Method, nullptr);
 		}
 		// a field that holds a function

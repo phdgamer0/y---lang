@@ -1,0 +1,9 @@
+#mode=strict
+~ imported generics: the constraint is checked in this file, a generic that needs a helper of its module is refused at the import
+import uses_helper, fine, bounded from "mod_generics_helper.ymm"
+
+define function main() -> None: {
+   println(fine[int](1))
+   println(bounded("x"))
+   println(uses_helper(3))
+}

@@ -1,0 +1,25 @@
+#mode=strict
+
+import first, twice, Stack, Pair, zip_first, module_note from "mod_generics.ymm"
+
+define class IntStack: inherits Stack[int]: {
+   #public:
+   #protected:
+   #private:
+}
+define function label(const n: int) -> str: { return "#" + string(n) }
+define function main() -> None: {
+   println(first([3, 4]), first(["a", "b"]), first[float]([1.5]))
+   println(twice(21), twice(1.25))
+   let s := Stack[str]()
+   s.push("x").push("y")
+   println(s.pop(), s.size())
+   let t := IntStack()
+   t.push(2).push(3)
+   println(t.mapped(label), t.mapped[float](define lambda function(const n: int) -> float: { return n / 4 }))
+   let p := Pair("k", 5)
+   println(p.show(), p.swap().show())
+   let z := zip_first([1, 2], ["a"])
+   println(z.show())
+   println(module_note())
+}

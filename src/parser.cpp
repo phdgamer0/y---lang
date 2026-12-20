@@ -2,6 +2,11 @@
 #include "ylang/parser.hpp"
 #include <algorithm>
 #include <set>
+#include <filesystem>
+#include <fstream>
+#include <regex>
+#include <sstream>
+#include "ylang/lexer.hpp"
 
 // the left side of an assignment must be something that can hold a value
 static void checkAssignTarget(Expr *e, int line, int col) {
@@ -319,7 +324,38 @@ Token Parser::consume(TokenType type, const string &message) {
 		error(message);
 	}
 
+// generics across import: `import first, Stack from "m.ymm"` names the generics of that file that this file may write type arguments for
+static void probeImportedGenerics(const string &modulePath, const std::set<string> &wanted, bool all, std::set<string> &out) {
+	if (modulePath.size() < 5 || modulePath.compare(modulePath.size() - 4, 4, ".ymm") != 0) return;
+	std::filesystem::path fp(modulePath);
+	if (fp.is_relative() && !lexSourcePath.empty()) fp = std::filesystem::path(lexSourcePath).parent_path() / fp;
+	std::ifstream in(fp, std::ios::binary);
+	if (!in) return;
+	std::stringstream ss;
+	ss << in.rdbuf();
+	string text = ss.str();
+	static const std::regex re("define\\s+(?:cached\\s+)?(?:class|function)\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*\\[");
+	std::set<string> found;
+	for (auto it = std::sregex_iterator(text.begin(), text.end(), re); it != std::sregex_iterator(); ++it) found.insert((*it)[1].str());
+	bool hit = all;
+	for (auto &n : found) hit = hit || wanted.count(n);
+	if (hit) // a generic of the module is imported: its generic methods (`s.mapped[float](f)`) and the module's other generics are written with type arguments too
+		out.insert(found.begin(), found.end());
+}
 Parser::Parser(vector<Token> &t) : tokens(t) {
+	for (size_t i = 0; i + 3 < tokens.size(); i++) // `import a, b from "file.ymm"` / `import * from "file.ymm"`
+		if (tokens[i].type == TokenType::IMPORT) {
+			size_t k = i + 1;
+			std::set<string> names;
+			bool all = false;
+			while (k < tokens.size() && (tokens[k].type == TokenType::IDENTIFIER || tokens[k].type == TokenType::STAR || tokens[k].type == TokenType::COMMA)) {
+				if (tokens[k].type == TokenType::STAR) all = true;
+				else if (tokens[k].type == TokenType::IDENTIFIER) names.insert(tokens[k].value);
+				k++;
+			}
+			if (k + 1 < tokens.size() && tokens[k].type == TokenType::FROM && tokens[k + 1].type == TokenType::STRING && (all || !names.empty()))
+				probeImportedGenerics(tokens[k + 1].value, names, all, genericNames);
+		}
 	for (size_t i = 0; i + 1 < tokens.size(); i++)
 		if (tokens[i].type == TokenType::CLASS && tokens[i + 1].type == TokenType::IDENTIFIER)
 			classNames.insert(tokens[i + 1].value);
@@ -1399,6 +1435,20 @@ Expr *Parser::parsePrimary() {
 				Token dot = tokens[pos - 1];
 				consume(TokenType::IDENTIFIER, "Expected method name after '.'");
 				string method = tokens[pos - 1].value;
+				vector<std::shared_ptr<TypeSpec>> methodTypeArgs;
+				if (peek().type == TokenType::LBRACKET && genericNames.count(method)) { // `s.map[str](f)`: a generic method with its type arguments (a `[` then `](`)
+					size_t k = pos + 1;
+					int depth = 1;
+					while (k < tokens.size() && depth > 0) {
+						if (tokens[k].type == TokenType::LBRACKET) depth++;
+						else if (tokens[k].type == TokenType::RBRACKET) depth--;
+						k++;
+					}
+					if (depth == 0 && k < tokens.size() && tokens[k].type == TokenType::LPAREN) {
+						advance();
+						methodTypeArgs = parseTypeArgs();
+					}
+				}
 				if (match(TokenType::LPAREN)) {
 					vector<Expr *> args;
 						bool seenKeyword = false;
@@ -1429,6 +1479,7 @@ Expr *Parser::parsePrimary() {
 							} while (match(TokenType::COMMA));
 						consume(TokenType::RPAREN, "Expected ')' to close the call");
 					expr = setPos(new MethodCallExpr(expr, method, args), dot);
+					static_cast<MethodCallExpr *>(expr)->typeArgs = methodTypeArgs;
 				} else
 					expr = setPos(new GetExpr(expr, method), dot);
 			} else if (sameLine && match(TokenType::PLUS_PLUS)) {
@@ -1496,6 +1547,7 @@ std::shared_ptr<TypeSpec> Parser::parseTypeSpec(bool topLevel, bool elemConst) {
 			if (tvars.count(t)) { // a type parameter: no run-time check
 				a->base = ValueType::NOTYPE;
 				a->tvar = t;
+				if (tbounds.count(t)) a->tbound = tbounds[t];
 				alts.push_back(a);
 				continue;
 			}
@@ -1939,10 +1991,12 @@ Stmt *Parser::parseStmt() {
 			string className = tokens[pos - 1].value;
 			string genericName = className;
 			vector<string> typeParams;
+			vector<std::shared_ptr<TypeSpec>> typeBounds;
 			if (match(TokenType::LBRACKET)) { // define class Stack[T]
 				do {
 					consume(TokenType::IDENTIFIER, "Expected a type parameter name");
 					typeParams.push_back(tokens[pos - 1].value);
+					typeBounds.push_back(match(TokenType::COLON) ? parseTypeSpec(false) : nullptr); // `[T: int | float]`, `[T: Shape]`
 				} while (match(TokenType::COMMA));
 				consume(TokenType::RBRACKET, "Expected ']' after the type parameters");
 			}
@@ -1952,8 +2006,12 @@ Stmt *Parser::parseStmt() {
 				typeParams.clear();
 			}
 			std::set<string> savedTvars = tvars;
-			for (auto &tp : typeParams)
-				tvars.insert(tp);
+			auto savedBounds = tbounds;
+			for (size_t bi = 0; bi < typeParams.size(); bi++) {
+				tvars.insert(typeParams[bi]);
+				if (bi < typeBounds.size() && typeBounds[bi]) tbounds[typeParams[bi]] = typeBounds[bi];
+				else tbounds.erase(typeParams[bi]);
+			}
 			consume(TokenType::COLON, "Expected ':' after class name");
 			vector<string> parents;
 			vector<vector<std::shared_ptr<TypeSpec>>> parentArgs;
@@ -2022,8 +2080,10 @@ Stmt *Parser::parseStmt() {
 					startTok.line, startTok.col);
 			}
 			tvars = savedTvars;
+			tbounds = savedBounds;
 			auto *cls = new ClassStmt(className, parents, publicBody, privateBody, protectedBody);
 			cls->typeParams = typeParams;
+			cls->typeBounds = typeBounds;
 			bool anyArgs = false;
 			for (auto &pa : parentArgs) anyArgs |= !pa.empty();
 			if (anyArgs) cls->parentArgs = parentArgs;
@@ -2043,10 +2103,12 @@ Stmt *Parser::parseStmt() {
 			int fnameLine = tokens[pos - 1].line, fnameCol = tokens[pos - 1].col;
 			string genericName = fname;
 			vector<string> typeParams;
+			vector<std::shared_ptr<TypeSpec>> typeBounds;
 			if (match(TokenType::LBRACKET)) { // define function first[T](...)
 				do {
 					consume(TokenType::IDENTIFIER, "Expected a type parameter name");
 					typeParams.push_back(tokens[pos - 1].value);
+					typeBounds.push_back(match(TokenType::COLON) ? parseTypeSpec(false) : nullptr); // `[T: int | float]`, `[T: Shape]`
 				} while (match(TokenType::COMMA));
 				consume(TokenType::RBRACKET, "Expected ']' after the type parameters");
 			}
@@ -2056,8 +2118,12 @@ Stmt *Parser::parseStmt() {
 				typeParams.clear();
 			}
 			std::set<string> savedTvars = tvars;
-			for (auto &tp : typeParams)
-				tvars.insert(tp);
+			auto savedBounds = tbounds;
+			for (size_t bi = 0; bi < typeParams.size(); bi++) {
+				tvars.insert(typeParams[bi]);
+				if (bi < typeBounds.size() && typeBounds[bi]) tbounds[typeParams[bi]] = typeBounds[bi];
+				else tbounds.erase(typeParams[bi]);
+			}
 			vector<CaptureSpec> fcaptures;
 			bool fHasCaptures = parseCaptureList(fcaptures);
 			ValueType retType = ValueType::NOTYPE;
@@ -2200,8 +2266,10 @@ Stmt *Parser::parseStmt() {
 				throw SyntaxError("'" + fname + "' is declared `-> " + retText + "` but can reach its end without returning a value", fnameLine, fnameCol)
 					.help("every path must `return` a value, `throw`, or loop forever; a function that returns nothing is written `-> None`");
 			tvars = savedTvars;
+			tbounds = savedBounds;
 			auto *fn = new FuncStmt(fname, params, retArgs, body, retType, retConst, isCached, retRef);
 			fn->typeParams = typeParams;
+			fn->typeBounds = typeBounds;
 			if (!typeParams.empty()) fn->gsrc = captureGeneric(declFrom);
 			if (isInstance) fn->genericOrigin = genericName;
 			fn->captures = fcaptures;
