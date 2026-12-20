@@ -77,7 +77,7 @@ The `\d+` row is dominated by building 220000 result strings.
 so nothing is quoted or expanded. `input` is written to its stdin; `cwd` is the folder it runs in; `env` is a list of `"NAME=value"` added to the environment;
 `timeout > 0` kills it after that many seconds and raises `TimeoutError`. `status` is the exit code (`-n` when signal `n` ended it). A program that cannot start raises
 `FileNotFoundError` (not found) or `IOError`. `Process.which(name)` -> the path or `None`.
-Not there yet: handles for a running child (spawn, pipes, wait, kill); the call returns when the child has ended.
+Handles for a running child (`Process.start`, `Process.Child`; POSIX only) were added in D179: see `docs/collections-2.md`. `Process.run` still returns when the child has ended.
 
 ## Hash, Encoding, Csv
 
@@ -90,4 +90,4 @@ Not there yet: handles for a running child (spawn, pipes, wait, kill); the call 
 * `Itertools.chain(lists)`, `product(a, b)` -> list of pairs, `zip_longest(a, b, fill)` (a, b and fill of one type in strict files), `combinations(items, k)`, `permutations(items, k = all)`, `windows(items, n)`, `group_runs(items)` (equal neighbours together). Results are lists (not lazy); more than 5 million results is a `RuntimeError`.
 * `Collections.counter(items)` -> `dict[T, int]` in first-seen order; `most_common(counts, n = all)` -> list of `(item, count)`; `bisect_left(sorted, x)`, `bisect_right(sorted, x)`.
 * Heaps are list methods already (`MinHeapPush`, `MaxHeapPop`, ...); `chunk` is a list method.
-* Not done: Deque, DefaultDict, OrderedDict (dicts are ordered), `Json` (the `json` type and its functions exist already), datetime objects, seeded generator objects, spawned processes. They need object types in the checker and both native backends.
+* D179 (`docs/collections-2.md`) added `Deque`, `DefaultDict`, `OrderedMap`, `CappedList`, `BitSet`, `FixedArray`, `Date`/`DateTime`/`TimeDelta`, `Random.Generator`, `Process.Child` and `FileStream.Mode.BUFFERED`, written in y-- (embedded modules) so both backends run the same text. Not done: OrderedDict (dicts are ordered), `stack_array[T, N]` / `span[T]` as types.

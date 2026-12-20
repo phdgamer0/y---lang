@@ -50,7 +50,8 @@ enum : long long {
 	F_FOLLOW = 1LL << 16,
 	F_NOFOLLOW = 1LL << 17,
 	F_PARENTS = 1LL << 18,
-	F_ALL = (1LL << 19) - (1LL << 8),
+	F_BUFFERED = 1LL << 19,
+	F_ALL = (1LL << 20) - (1LL << 8),
 };
 
 // a number made only of the flag bits (and at least one): `Direction.READ || Mode.BINARY`
@@ -308,6 +309,7 @@ std::shared_ptr<FileObject> openFile(const string &path, long long flags, const 
 	if (f->append)
 		f->stream.seekp(0, std::ios::end); // an APPEND handle starts at the end, every other handle at 0
 	f->binary = flags & F_BINARY;
+	f->buffered = flags & F_BUFFERED; // write() leaves the data in the stream buffer until flush(), a read, close() or the end of the handle
 	return f;
 }
 Value fileValue(std::shared_ptr<FileObject> f) {
@@ -859,7 +861,7 @@ void Interpreter::registerFileStreamModule() {
 				throw;
 			}
 		});
-		exported("Mode", makeEnum("Mode", {{"TEXT", F_TEXT}, {"BINARY", F_BINARY}}));
+		exported("Mode", makeEnum("Mode", {{"TEXT", F_TEXT}, {"BINARY", F_BINARY}, {"BUFFERED", F_BUFFERED}}));
 		exported("Direction", makeEnum("Direction", {{"READ", F_READ}, {"WRITE", F_WRITE}, {"READ_WRITE", F_READ | F_WRITE}, {"APPEND", F_APPEND}, {"CREATE", F_CREATE}, {"TRUNCATE", F_TRUNCATE}, {"EXCLUSIVE", F_EXCLUSIVE}}));
 		exported("PathOption", makeEnum("PathOption", {{"FOLLOW_SYMLINKS", F_FOLLOW}, {"NO_FOLLOW", F_NOFOLLOW}, {"CREATE_PARENTS", F_PARENTS}}));
 		exported("Whence", makeEnum("Whence", {{"START", 0}, {"CURRENT", 1}, {"END", 2}}));

@@ -1,0 +1,58 @@
+#mode=strict
+import DefaultDict from Collections
+import OrderedMap from Collections
+import CappedList from Collections
+import Math
+import BitSet from Collections
+
+define function zero() -> int: { return 0 }
+
+define function main() -> None: {
+   let counts := DefaultDict[str, int](zero)
+   for const w in ["a", "b", "a", "c", "a"] do: { counts[w] = counts[w] + 1 }
+   println(counts, length(counts), "a" is in counts, "z" is in counts)
+   println(counts["q"], length(counts), counts.keys(), counts.values())
+   for const k in counts do: { print(k, "") }
+   println()
+
+   let m := OrderedMap[str, int]()
+   m["pear"] = 3
+   m["apple"] = 5
+   m["fig"] = 1
+   println(m, m.first_key(), m.last_key(), m.lower_bound("b"), m.has_lower_bound("z"))
+   println(m.range("b", "pear"), m["fig"], length(m), "fig" is in m)
+   println(m.pop_first(), m.remove("pear"), m)
+   try: { println(m["nope"]) } catch KeyError as e do: { println(e.message) }
+   let fm := OrderedMap[float, int]()
+   fm[2.5] = 2
+   fm[-1.0] = 1
+   println(fm, fm.keys())
+   try: { fm[Math.NAN] = 0 } catch ValueError as e do: { println(e.message) }
+   for const k in m do: { println(k, m[k]) }
+   println(m.items())
+
+   let c := CappedList[int](3)
+   c.append(1)
+   c.append(2)
+   c.append(3)
+   println(c, c.is_full(), c[0], length(c))
+   try: { c.append(4) } catch OverflowError as e do: { println(e.message) }
+   println(c.pop(), c)
+   c.insert(0, 9)
+   println(c.to_list(), 9 is in c)
+
+   let b := BitSet(70)
+   b[3] = true
+   b.set(65)
+   b.flip(5)
+   println(b.count(), b.any(), b.all(), b[3], b[4], length(b))
+   let s := BitSet(8)
+   s.set_int(0b10110)
+   println(s, s.to_int(), s.shift_left(2), s.shift_right(2), s.intersect(s.shift_left(1)))
+   s.flip_all()
+   println(s, s.count(), s.xor_with(s).none())
+   try: { println(s[8]) } catch IndexError as e do: { println(e.message) }
+   let o := BitSet(6)
+   o.set_int(0b101001)
+   println(o && o.shift_left(3), o || o.shift_right(1), o ^^ o.shift_right(1), !!o, o << 2, o >> 2, o === o.copy(), o !== !!o)
+}

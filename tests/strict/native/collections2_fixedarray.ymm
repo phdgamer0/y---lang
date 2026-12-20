@@ -1,0 +1,30 @@
+#mode=strict
+import FixedArray from Collections
+
+define function bump(a: FixedArray[int]) -> FixedArray[int]: {
+   a[0] = a[0] + 100
+   return a
+}
+define function main() -> None: {
+   let a := FixedArray[int](4, 0)
+   a[1] = 7
+   a[-1] = 9
+   let b := a
+   b[0] = 5
+   println(a, b, length(a), a === b, a !== b)
+   let const c := bump(a)
+   println(a, c)
+   a.reverse()
+   a.fill(2)
+   a.set_all([1, 2, 3, 4])
+   println(a, a.to_list(), 3 is in a, 8 is in a)
+   for const x in a do: { print(x, "") }
+   println()
+   try: { println(a[4]) } catch IndexError as e do: { println(e.message) }
+   try: { a.set_all([1]) } catch ValueError as e do: { println(e.message) }
+   let s := FixedArray[str](2, "x")
+   s[0] = "y"
+   let t := s
+   t[1] = "z"
+   println(s, t)
+}

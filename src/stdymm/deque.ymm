@@ -17,11 +17,11 @@ define class Deque[T]: {
       }
       define function is_empty() -> bool: { return self.__count__() === 0 }
       define function is_full() -> bool: { return self.maxlen > 0 and self.__count__() >= self.maxlen }
-      define function push_back(const x: T) -> None: {
+      define function push_back(x: T) -> None: {
          self.back.append(x)
          if self.maxlen > 0 and self.__count__() > self.maxlen: { self.pop_front() }
       }
-      define function push_front(const x: T) -> None: {
+      define function push_front(x: T) -> None: {
          self.front.append(x)
          if self.maxlen > 0 and self.__count__() > self.maxlen: { self.pop_back() }
       }
@@ -66,7 +66,7 @@ define class Deque[T]: {
          if k < nf: { return self.front[length(self.front) - 1 - k] }
          return self.back[self.bh + k - nf]
       }
-      define function __put__(const i: int, const x: T) -> None: {
+      define function __put__(const i: int, x: T) -> None: {
          let n := self.__count__()
          let k := i
          if k < 0: { k += n }
@@ -108,7 +108,7 @@ define class Deque[T]: {
          for let i = self.bh if i < length(self.back) then i++ do: { r.append(self.back[i]) }
          return r
       }
-      define function __has__(const x: T) -> bool: {
+      define function __has__(x: T) -> bool: {
          for const y in self.to_list() do: { if y === x: { return true } }
          return false
       }

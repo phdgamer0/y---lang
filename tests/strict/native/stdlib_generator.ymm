@@ -1,0 +1,20 @@
+#mode=strict
+import Generator from Random
+
+define function main() -> None: {
+   let g := Generator(42)
+   let h := Generator(42)
+   println(g, g.next_u32(), h.next_u32(), g.next_u32() === h.next_u32())
+   let xs: list[int] = []
+   for const i in 0..8 do: { xs.append(g.randint(1, 6)) }
+   println(xs)
+   println(g.next_float() < 1.0, g.below(1000000000000))
+   let k := g.copy()
+   println(g.next_u32() === k.next_u32(), Generator(-5).next_u32(), Generator(0).next_u32(), Generator(2 ** 40 + 7).next_u32())
+   let deck: list[int] = [1, 2, 3, 4, 5, 6]
+   println([deck[i] for i in g.permutation(length(deck))], deck[g.below(length(deck))])
+   let counts: list[int] = [0, 0, 0]
+   for const i in 0..3000 do: { counts[g.below(3)] += 1 }
+   println(counts)
+   try: { g.below(0) } catch ValueError as e do: { println(e.message) }
+}

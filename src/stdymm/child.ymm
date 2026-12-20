@@ -6,9 +6,11 @@ import Process
 define class Child: {
    #public:
       define function __construct__(const args: list[str], const cwd: str = "", const env: list[str] = []) -> object: {
-         let self.handle: int = Process.spawn(args, cwd, env)
-         let self.freed: bool = false
+         let self.handle: int = 0
+         let self.freed: bool = true
          let self.pending: str = ""
+         self.handle = Process.spawn(args, cwd, env)
+         self.freed = false
       }
       define function pid() -> int: { return Process.pid(self.handle) }
       ~ the exit status when it has ended, None while it runs
@@ -60,14 +62,13 @@ define class Child: {
          while Process.stream_open(self.handle, 2) do: { err += Process.read(self.handle, 2, true) }
          return (out, err, status)
       }
-      ~ closes the pipes (also done when the object goes away)
+      ~ closes the pipes and forgets the handle (the process itself is not stopped; no destructor does it, because the native backend takes no __destruct__ in a module)
       define function close() -> None: {
          if not self.freed: {
             self.freed = true
             Process.free(self.handle)
          }
       }
-      define function __destruct__() -> None: { self.close() }
    #protected:
    #private:
 }

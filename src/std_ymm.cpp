@@ -25,6 +25,7 @@ const Export kExports[] = {
     {"Collections", "OrderedMap", "orderedmap.ymm"},
     {"Collections", "CappedList", "cappedlist.ymm"},
     {"Collections", "BitSet", "bitset.ymm"},
+    {"Collections", "FixedArray", "fixedarray.ymm"},
     {"Time", "Date", "datetime.ymm"},
     {"Time", "DateTime", "datetime.ymm"},
     {"Time", "TimeDelta", "datetime.ymm"},

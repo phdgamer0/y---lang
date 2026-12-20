@@ -1,0 +1,13 @@
+Deque([-1, 0, 1, 2, 3, 4]) 6 -1 4 2
+-1 4 Deque([0, 1, 2, 3])
+0 99 2 3 
+true true false
+[3, 0, 99, 2]
+Deque(["c", "d", "e"]) true
+Deque(["z", "c", "d"])
+434550 100 600 699
+pop from an empty Deque
+Deque([3, 4, 5, 1, 2]) 3 2 false false
+Deque([]) 0 true
+Program finished successfully in X seconds with code 0
+rc=0

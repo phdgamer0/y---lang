@@ -1,0 +1,24 @@
+#mode=strict
+import FileStream
+import Os
+
+define function main() -> None: {
+   let p := "filestream_buffered.tmp"
+   let const w := FileStream.open(p, FileStream.Direction.WRITE, FileStream.Direction.CREATE, FileStream.Direction.TRUNCATE)
+   w.write("plain")
+   println("per-write:", Os.FileSize(p))
+   w.close()
+   let const b := FileStream.open(p, FileStream.Direction.WRITE, FileStream.Direction.CREATE, FileStream.Direction.TRUNCATE, FileStream.Mode.BUFFERED)
+   b.write("0123456789")
+   b.write("abc")
+   println("buffered before flush:", Os.FileSize(p))
+   b.flush()
+   println("after flush:", Os.FileSize(p))
+   b.write("xyz")
+   b.close()
+   println("after close:", Os.FileSize(p))
+   let const r := FileStream.open(p, FileStream.Direction.READ)
+   println(r.read())
+   r.close()
+   Os.Remove(p)
+}

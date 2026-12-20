@@ -35,7 +35,7 @@ define class OrderedMap[K: int | float | str, V]: {
          if i < length(self.ks) and self.ks[i] === k: { return self.vs[i] }
          throw KeyError("OrderedMap: key not found: " + repr(k))
       }
-      define function __put__(const k: K, const v: V) -> None: {
+      define function __put__(const k: K, v: V) -> None: {
          let i := self.lower_index(k)
          if i < length(self.ks) and self.ks[i] === k: {
             self.vs[i] = v
@@ -44,7 +44,7 @@ define class OrderedMap[K: int | float | str, V]: {
             self.vs.insert(i, v)
          }
       }
-      define function get(const k: K, const fallback: V) -> V: {
+      define function get(const k: K, fallback: V) -> V: {
          let i := self.lower_index(k)
          if i < length(self.ks) and self.ks[i] === k: { return self.vs[i] }
          return fallback

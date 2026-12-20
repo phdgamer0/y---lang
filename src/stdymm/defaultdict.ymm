@@ -19,7 +19,7 @@ define class DefaultDict[K, V]: {
          self.vs.append(v)
          return v
       }
-      define function __put__(const k: K, const v: V) -> None: {
+      define function __put__(const k: K, v: V) -> None: {
          if self.pos.has_key(k): {
             self.vs[self.pos[k]] = v
          } else: {
@@ -29,7 +29,7 @@ define class DefaultDict[K, V]: {
          }
       }
       define function __has__(const k: K) -> bool: { return self.pos.has_key(k) }
-      define function get(const k: K, const fallback: V) -> V: {
+      define function get(const k: K, fallback: V) -> V: {
          if self.pos.has_key(k): { return self.vs[self.pos[k]] }
          return fallback
       }

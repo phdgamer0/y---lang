@@ -486,7 +486,7 @@ struct FileObject : HeapObject {
 	// FileStream.Open(path, flags...): what the handle may do. The old one-argument Open is read/write, binary stream, no flags.
 	std::ios::openmode mode = std::ios::in | std::ios::out | std::ios::binary;
 	long long flags = 0; // the FileStream flag bits it was opened with (0: opened the old way)
-	bool canRead = true, canWrite = true, append = false, binary = false;
+	bool canRead = true, canWrite = true, append = false, binary = false, buffered = false; // buffered: Mode.BUFFERED, write() does not flush
 	FileObject(const string &p) : HeapObject(ValueType::FILE), path(p) {
 		stream.open(p, mode);
 		isOpen = stream.is_open();

@@ -1,0 +1,34 @@
+#mode=strict
+import Deque from Collections
+
+define function main() -> None: {
+   let d := Deque[int]()
+   for let i = 0 if i < 5 then i++ do: { d.push_back(i) }
+   d.push_front(-1)
+   println(d, length(d), d[0], d[-1], d[3])
+   println(d.pop_front(), d.pop_back(), d)
+   d[1] = 99
+   for const x in d do: { print(x, "") }
+   println()
+   println(3 is in d, 99 is in d, 7 is in d)
+   d.rotate(1)
+   println(d.to_list())
+   let r := Deque[str](3)
+   for const s in ["a", "b", "c", "d", "e"] do: { r.push_back(s) }
+   println(r, r.is_full())
+   r.push_front("z")
+   println(r)
+   let big := Deque[int]()
+   let total := 0
+   for let i = 0 if i < 1000 then i++ do: { big.push_back(i) }
+   for let i = 0 if i < 600 then i++ do: { total += big.pop_front() }
+   for let i = 0 if i < 300 then i++ do: { total += big.pop_back() }
+   println(total, length(big), big[0], big[-1])
+   try: { let e := Deque[int]() e.pop_back() } catch IndexError as ex do: { println(ex.message) }
+   let q := Deque[int]()
+   q.extend([1, 2, 3, 4, 5])
+   q.rotate(-2)
+   println(q, q.peek_front(), q.peek_back(), q.is_empty(), q.is_full())
+   q.clear()
+   println(q, length(q), q.is_empty())
+}

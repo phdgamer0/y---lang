@@ -1,0 +1,19 @@
+#mode=strict
+import Date, DateTime, TimeDelta, date_from_days, datetime_at, datetime_parse from Time
+
+define function main() -> None: {
+   let d := Date(2026, 12, 21)
+   println(d, d.weekday(), d.day_of_year(), d.to_days(), d.is_leap(), d.format("%A %e %B %Y (%a %b %j)"))
+   println(d.plus_days(11), d.plus_days(-21), d.plus_months(2), Date(2024, 1, 31).plus_months(1), date_from_days(0), date_from_days(-1))
+   let const e := Date(2027, 3, 1)
+   println(e - d, (e - d).days_part(), d < e, d === Date(2026, 12, 21), d !== e)
+   let t := DateTime(2026, 12, 21, 13, 5, 9, 250)
+   println(t, t.format("%d/%m/%y %I:%M:%S %p .%f"), t.to_epoch(), t.weekday(), t.date())
+   let delta := TimeDelta(1, 2, 3, 4)
+   println(delta, delta.total_seconds(), -delta, delta * 2, TimeDelta(0, 0, 0, 1, 500), TimeDelta(-1))
+   println(t + delta, (t + delta) - t, t + delta > t, datetime_at(0.0), datetime_at(1766322309.25))
+   println(datetime_parse("2026-12-21 08:30:00", "%Y-%m-%d %H:%M:%S"), datetime_at(-86400.5))
+   try: { println(Date(2026, 2, 29)) } catch ValueError as err do: { println(err.message) }
+   try: { println(DateTime(2026, 2, 3, 24)) } catch ValueError as err do: { println(err.message) }
+   println(Date(1900, 2, 28).plus_days(1), Date(2000, 2, 28).plus_days(1), Date(1, 1, 1).to_days(), Date(9999, 12, 31).weekday())
+}
