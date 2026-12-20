@@ -1,0 +1,6 @@
+97 int8 98 -1
+10 32
+ValueError: c_char() needs a string of exactly one byte (a one-character ASCII string), not 2 bytes
+OverflowError
+Program finished successfully in X seconds with code 0
+rc=0

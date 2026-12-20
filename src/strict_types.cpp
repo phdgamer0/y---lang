@@ -722,6 +722,7 @@ std::shared_ptr<StrictModule> StrictTc::loadModule(const std::string &path, Impo
 	auto tokens = tokenize(pragma.cleaned);
 	Parser parser(tokens);
 	parser.checkFallOff = false; // the strict checker reports it
+	parser.strictFile = true;
 	while (!parser.isAtEnd())
 		if (Stmt *st = parser.parseStmtRecovering())
 			mod->program.push_back(st);
@@ -807,6 +808,7 @@ void vmParseModuleOrThrow(const std::string &file, const std::string &source) {
 		lexSourcePath = savedLexPath;
 		Parser parser(tokens);
 		parser.checkFallOff = !pragma.strict;
+		parser.strictFile = pragma.strict;
 		while (!parser.isAtEnd()) parser.parseStmtRecovering();
 		if (!pragma.errors.empty()) throw pragma.errors.front();
 		if (!lexErrors.empty()) { LangError first = lexErrors.front(); throw first; }

@@ -1,7 +1,7 @@
 #mode=strict
 ~ y-ffi-gen end to end (VM only: structs, callbacks and lists are not native yet): bindings generated from the whole of genlib.h.
 import gl_vec2, gl_vadd, gl_vlen2, gl_vscale, gl_sum, gl_apply from "genlib_bindings.ymm"
-import gl_counter_new, gl_counter_add, gl_counter_free from "genlib_bindings.ymm"
+import gl_counter_new, gl_counter_add, gl_counter_free, gl_sum_var from "genlib_bindings.ymm"
 
 define function twice_plus_one(const x: int32) -> int32: {
    return x * 2 + 1
@@ -17,4 +17,5 @@ define function main() -> None: {
    let const h := gl_counter_new(10)
    println(gl_counter_add(h, 5), gl_counter_add(h, 1))
    gl_counter_free(h)
+   println(gl_sum_var(int32(3), int32(1), int32(2), int32(3))) ~ a C varargs function in strict bindings (D172)
 }

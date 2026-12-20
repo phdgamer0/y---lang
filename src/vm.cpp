@@ -1965,6 +1965,7 @@ void VM::run(Chunk &chunk) {
 										std::string savedLexPath = lexSourcePath; lexSourcePath = info->file; auto tokens = tokenize(pragma.cleaned); lexSourcePath = savedLexPath; // <<import>> in a module is relative to the module
 										Parser parser(tokens);
 										parser.checkFallOff = !pragma.strict;
+										parser.strictFile = pragma.strict;
 										ByteCodeCompiler moduleCompiler(moduleChunk);
 										// the same strict parse as the main file: any lexer or syntax error stops the import
 										vector<Stmt *> moduleStmts;

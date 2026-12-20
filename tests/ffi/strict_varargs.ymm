@@ -1,0 +1,16 @@
+#mode=strict
+~ no-native: C varargs in a strict extern block (D172): the `...` becomes a typed *args (fixed-width numbers, bool, str, ptr); c_char('a') for a C char
+extern "ffitest": {
+   define function ft_sum_var(n: int32, ...) -> int32
+   define function ft_avg_var(n: int32, ...) -> float64
+   define function ft_mixed_var(tags: str, ...) -> float64
+   define function ft_char_code(c: c_char) -> int32
+   define function ft_next_char(c: c_char) -> c_char
+}
+
+define function main() -> None: {
+   println(ft_sum_var(int32(3), int32(10), int32(20), int32(12)))
+   println(ft_avg_var(int32(2), 1.5, 2.5))
+   println(ft_mixed_var("isd", int32(4), "hello", 0.5))
+   println(ft_char_code(c_char('a')), ft_char_code(c_char(98)), ft_next_char(c_char('a')), typeof(c_char('z')))
+}

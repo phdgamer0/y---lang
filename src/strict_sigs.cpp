@@ -559,6 +559,7 @@ static const char *kRows = R"ROWS(
 .bool(any) -> bool
 .bigint(any) -> bigint
 .int8(any) -> int8
+.c_char(any) -> int8
 .int16(any) -> int16
 .int32(any) -> int32
 .int64(any) -> int64

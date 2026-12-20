@@ -26,5 +26,5 @@ extern "unsupported": {
    define function second_decl(b: float64) -> int32
    ~ y-ffi-gen: skipped callback_var: variable (extern data cannot be declared as a function)
    define function const_ptr_result() -> ptr
-   ~ y-ffi-gen: skipped variadic_size: C varargs cannot be declared in a strict file (S0004), use --dynamic or declare it by hand in a dynamic file: define function variadic_size(n: c_size, ...) -> int32
+   define function variadic_size(n: c_size, ...) -> int32
 }

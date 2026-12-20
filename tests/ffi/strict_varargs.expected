@@ -1,0 +1,27 @@
+warning[W0047 ffi-raw-pointer]: 'ft_sum_var' is variadic: call it from a method of a class that owns the resource
+  --> strict_varargs.ymm:12:12
+   |
+12 |    println(ft_sum_var(int32(3), int32(10), int32(20), int32(12)))
+   |            ^^^^^^^^^^
+   = help: a class can hold the ptr and free it in __destruct__ (docs/ffi.md); a call outside a class method is not checked by anything
+
+warning[W0047 ffi-raw-pointer]: 'ft_avg_var' is variadic: call it from a method of a class that owns the resource
+  --> strict_varargs.ymm:13:12
+   |
+13 |    println(ft_avg_var(int32(2), 1.5, 2.5))
+   |            ^^^^^^^^^^
+   = help: a class can hold the ptr and free it in __destruct__ (docs/ffi.md); a call outside a class method is not checked by anything
+
+warning[W0047 ffi-raw-pointer]: 'ft_mixed_var' is variadic: call it from a method of a class that owns the resource
+  --> strict_varargs.ymm:14:12
+   |
+14 |    println(ft_mixed_var("isd", int32(4), "hello", 0.5))
+   |            ^^^^^^^^^^^^
+   = help: a class can hold the ptr and free it in __destruct__ (docs/ffi.md); a call outside a class method is not checked by anything
+
+warning: strict_varargs.ymm (3 warnings)
+42
+2.0
+9.5
+97 98 98 int8
+Program finished successfully in X seconds with code 0

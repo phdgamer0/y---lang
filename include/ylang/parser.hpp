@@ -53,6 +53,7 @@ class Parser {
  public:
 	Parser(vector<Token> &t);
 	bool checkFallOff = true; // a declared result type needs a return on every path (a #mode=strict file gets the strict checker's own message instead)
+	bool strictFile = false; // the file is #mode=strict: an extern block declares its C varargs with a typed *args
 	bool isAtEnd();
 	int parseSpawnPriority();
 	Token &peek();

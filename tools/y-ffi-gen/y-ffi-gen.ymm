@@ -1340,7 +1340,6 @@ define class Gen: {
          let const shown : str = self.stripPrefix(name)
          let line : str = f"   define function {safeIdent(shown)}({ps.join(', ')}) -> {rt}"
          if safeIdent(shown) !== symbol: { line += f" as \"{symbol}\"" }
-         if f.variadic and not self.opts.dynamic: { throw SkipError("C varargs cannot be declared in a strict file (S0004), use --dynamic or declare it by hand in a dynamic file: " + line.trim_left()) }
          if f.emptyParams: { self.note("empty parameter list: C leaves the parameters unspecified, check the real signature") }
          if length(self.notes) > 0: { line += "   ~ review: " + self.notes.join("; ") }
          return line

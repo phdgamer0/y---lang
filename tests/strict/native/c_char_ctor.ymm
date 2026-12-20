@@ -1,0 +1,9 @@
+#mode=strict
+~ c_char('a') / c_char(97): a C char is an int8 holding the byte (D172); the native program prints what the VM prints
+define function main() -> None: {
+   let const a: int8 = c_char('a')
+   println(a, typeof(a), c_char(98), c_char(-1))
+   println(c_char('\n'), c_char(' '))
+   try: { c_char("ab") } catch ValueError as e do: { println("ValueError:", e.message) }
+   try: { c_char(200) } catch OverflowError as _e do: { println("OverflowError") }
+}

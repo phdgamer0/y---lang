@@ -1,0 +1,14 @@
+~ a block comment fenced by three or more backticks may hold single backticks (D172); one and two backticks work as before
+define function main(): {
+   ` an old comment `
+   `` `` ` an old comment after an empty one `
+   ``` a comment with a ` single backtick and `` two ``` println("code after the fence")
+   println("one")
+   ````
+   four-backtick fence: ``` does not end it, `code` inside is text
+   println("hidden 2")
+   ````
+   println("two") ``` a trailing comment
+   over two lines with `ticks` ```
+   println("three")
+}

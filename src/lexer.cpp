@@ -517,9 +517,34 @@ vector<Token> tokenize(const string &code, std::unordered_map<std::string, std::
 		}
 		if (c == '`') {
 			int startLine = line, startCol = col;
-			i++;
-			col++;
-			while (i < code.size() && code[i] != '`') {
+			// D172: a fence of three or more backticks ends at the next run of at least as many, so a comment can hold single backticks; one or two stay as before
+			size_t fence = 1;
+			while (i + fence < code.size() && code[i + fence] == '`')
+				fence++;
+			if (fence > 3 || fence == 3) {
+				i += fence;
+				col += (int)fence;
+			} else {
+				fence = 1;
+				i++;
+				col++;
+			}
+			bool closed = false;
+			while (i < code.size()) {
+				if (code[i] == '`') {
+					size_t run = 0;
+					while (i + run < code.size() && code[i + run] == '`')
+						run++;
+					if (fence == 1 || run >= fence) {
+						i += fence == 1 ? 1 : run;
+						col += fence == 1 ? 1 : (int)run;
+						closed = true;
+						break;
+					}
+					i += run;
+					col += (int)run;
+					continue;
+				}
 				if (code[i] == '\n') {
 					line++;
 					col = 1;
@@ -528,12 +553,10 @@ vector<Token> tokenize(const string &code, std::unordered_map<std::string, std::
 				}
 				i++;
 			}
-			if (i < code.size()) {
-				i++;
-				col++;
+			if (closed) {
 			} else
 				lexErrors.push_back(UnterminatedLiteralError("block comment is never closed", startLine, startCol)
-											  .help("add a closing ` where the comment should end"));
+											  .help(fence >= 3 ? "add a closing fence of " + std::to_string(fence) + " backticks where the comment should end" : "add a closing ` where the comment should end"));
 			continue;
 		}
 		if (c == '<' && i + 3 < code.size() && code[i + 1] == '<' && islower((unsigned char)code[i + 2])) {
@@ -1298,11 +1321,29 @@ PragmaInfo scanPragma(const string &code) {
 			while (i < code.size() && code[i] != '\n')
 				adv();
 		} else if (c == '`') {
-			adv();
-			while (i < code.size() && code[i] != '`')
+			size_t fence = 1;
+			while (i + fence < code.size() && code[i + fence] == '`')
+				fence++;
+			if (fence < 3)
+				fence = 1;
+			for (size_t k = 0; k < fence; k++)
 				adv();
-			if (i < code.size())
+			while (i < code.size()) {
+				if (code[i] == '`') {
+					size_t run = 0;
+					while (i + run < code.size() && code[i + run] == '`')
+						run++;
+					if (fence == 1 || run >= fence) {
+						for (size_t k = 0; k < (fence == 1 ? 1 : run); k++)
+							adv();
+						break;
+					}
+					for (size_t k = 0; k < run; k++)
+						adv();
+					continue;
+				}
 				adv();
+			}
 		} else if (c == '#' && code.compare(i, 5, "#mode") == 0 && (i + 5 >= code.size() || !(isalnum((unsigned char)code[i + 5]) || code[i + 5] == '_'))) {
 			int pline = line, pcol = col;
 			size_t start = i;

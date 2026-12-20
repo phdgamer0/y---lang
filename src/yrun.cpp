@@ -320,6 +320,7 @@ static int fixCommand(const std::string &path, bool dryRun) {
 		auto tokens = tokenize(pragma.cleaned);
 		Parser parser(tokens);
 		parser.checkFallOff = !pragma.strict;
+		parser.strictFile = pragma.strict;
 		vector<Stmt *> program;
 		ASTCleaner cleanup_guard{program};
 		while (!parser.isAtEnd())
@@ -727,6 +728,7 @@ int main(int argc, char *argv[]) {
 		auto tokens = tokenize(pragma.cleaned);
 		Parser parser(tokens);
 		parser.checkFallOff = !pragma.strict;
+		parser.strictFile = pragma.strict;
 		vector<Stmt *> program;
 		ASTCleaner cleanup_guard{program};
 		while (!parser.isAtEnd()) {
