@@ -1,0 +1,40 @@
+import Regex import Time
+
+~ Regex benchmark: typical tool patterns over a 1.5 MB log. Prints milliseconds per pattern.
+~ Run: ymm scripts/bench/regex_bench.ymm   (compare with scripts/bench/regex_std.cpp, the old std::regex engine)
+
+define function make_log(lines: int) -> str: {
+   let out: list[str] = []
+   for i in range(0, lines) do: {
+      out.append("2026-12-" + string(10 + i % 20) + " 12:" + string(10 + i % 50) + ":07 INFO user" + string(i % 977) + "@example.com GET /api/v1/items/" + string(i) + " 200 " + string(i % 4000) + "ms")
+   }
+   return out.join("\n")
+}
+
+define function bench(name: str, pattern: str, text: str) -> None: {
+   let t0 = Time.Clock()
+   let n = length(Regex.find_all(pattern, text))
+   let dt = Time.Clock() - t0
+   println(name, n, "matches", dt, "ms")
+}
+
+define function main() -> None: {
+   let text = make_log(20000)
+   println("input bytes", length(text))
+   bench("literal", "ERROR", text)
+   bench("digits", "\\d+", text)
+   bench("email", "[a-z0-9]+@[a-z]+\\.com", text)
+   bench("date-time", "\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d", text)
+   bench("alternation", "GET|POST|PUT|DELETE", text)
+   bench("groups", "(\\w+)@(\\w+)\\.com", text)
+   bench("path", "/api/v1/items/\\d+", text)
+   let t0 = Time.Clock()
+   let r = Regex.replace("\\d+ms", text, "Nms")
+   println("replace", length(r), Time.Clock() - t0, "ms")
+   t0 = Time.Clock()
+   let k = 0
+   for i in range(0, 20000) do: {
+      if Regex.match("[a-z]+[0-9]+@example\\.com", "user" + string(i) + "@example.com"): { k += 1 }
+   }
+   println("20000 matches of one pattern (cache)", k, Time.Clock() - t0, "ms")
+}

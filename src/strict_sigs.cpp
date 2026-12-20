@@ -1182,6 +1182,7 @@ range.reverse(bool) -> range
 @Time.Clock() -> float
 # ---- module Os
 @Os.Exists(str, str) -> bool
+@Os.Exists(str) -> bool
 @Os.IsDir(str) -> bool
 @Os.IsFile(str) -> bool
 @Os.FileSize(str) -> int
@@ -1225,7 +1226,7 @@ vector[T].map(function[(T) -> U]) -> list[U]
 @Time.Local(num) -> dict[str, int]
 # ---- module Os, rest
 @Os.Make(str, str) -> None
-@Os.Remove(str) -> None
+@Os.Remove(str, bool?) -> None
 @Os.MkDir(str) -> None
 @Os.RmDir(str, bool?) -> None
 @Os.Cd(str) -> None
@@ -1239,6 +1240,7 @@ vector[T].map(function[(T) -> U]) -> list[U]
 # ---- module System
 @System.Exit(int?) -> None
 @System.Args() -> list[str]
+@System.Argv() -> list[str]
 @System.ProcessId() -> int
 @System.Platform() -> str
 @System.Color(str, str) -> str
@@ -1272,6 +1274,43 @@ serial.close() -> None
 @Regex.search(str, str | file) -> list[str]
 @Regex.find_all(str, str | file) -> list[str]
 @Regex.replace(str, str | file, str) -> str
+@Regex.span(str, str | file, int?) -> list[int]
+@Regex.spans(str, str | file) -> list[list[int]]
+@Regex.find_iter(str, str | file) -> list[list[str]]
+@Regex.named(str, str | file) -> dict[str, str]
+@Regex.count(str, str | file) -> int
+@Regex.split(str, str | file, int?) -> list[str]
+@Regex.escape(str) -> str
+@Regex.replace_with(str, str | file, function[(list[str]) -> str]) -> str
+# ---- Stdlib 2 (D176): Process, Hash, Encoding, Csv, Itertools, Collections
+@Process.run(list[str], str?, str?, num?, list[str]?) -> tuple[str, str, int]
+@Process.which(str) -> str | None
+@Hash.sha256(str) -> str
+@Hash.sha1(str) -> str
+@Hash.md5(str) -> str
+@Hash.fast(str) -> int
+@Hash.crc32(str) -> int
+@Hash.sha256_file(str) -> str
+@Hash.md5_file(str) -> str
+@Encoding.base64_encode(str, bool?) -> str
+@Encoding.base64_decode(str) -> str
+@Encoding.hex_encode(str) -> str
+@Encoding.hex_decode(str) -> str
+@Encoding.url_encode(str) -> str
+@Encoding.url_decode(str) -> str
+@Csv.parse(str, str?) -> list[list[str]]
+@Csv.stringify(list[list[str]], str?) -> str
+@Itertools.chain(list[list[T]]) -> list[T]
+@Itertools.product(list[T], list[U]) -> list[tuple[T, U]]
+@Itertools.zip_longest(list[T], list[U], V) -> list[tuple[T | V, U | V]]
+@Itertools.combinations(list[T], int) -> list[list[T]]
+@Itertools.permutations(list[T], int?) -> list[list[T]]
+@Itertools.windows(list[T], int) -> list[list[T]]
+@Itertools.group_runs(list[T]) -> list[list[T]]
+@Collections.counter(list[T]) -> dict[T, int]
+@Collections.most_common(dict[T, int], int?) -> list[tuple[T, int]]
+@Collections.bisect_left(list[T], T) -> int
+@Collections.bisect_right(list[T], T) -> int
 # ---- module FileStream and the file handle it returns
 @FileStream.open(str | path, *int) -> file
 @FileStream.safe_open(str | path) -> file | None
@@ -1481,7 +1520,7 @@ const std::map<std::string, TypeP> &strictModuleConstants(const std::string &mod
 	auto it = moduleConstants().find(module);
 	return it == moduleConstants().end() ? none : it->second;
 }
-bool strictKnownModule(const std::string &module) { return module == "Math" || module == "Random" || module == "Time" || module == "Os" || module == "System" || module == "Regex" || module == "FileStream" || module == "Events" || module == "Serial" || module == "Vector" || module == "Ffi" || strictLibrary(module) != nullptr; }
+bool strictKnownModule(const std::string &module) { return module == "Math" || module == "Random" || module == "Time" || module == "Os" || module == "System" || module == "Regex" || module == "Process" || module == "Hash" || module == "Encoding" || module == "Csv" || module == "Itertools" || module == "Collections" || module == "FileStream" || module == "Events" || module == "Serial" || module == "Vector" || module == "Ffi" || strictLibrary(module) != nullptr; }
 // S19: handles of the libraries, typed as a class that no user class can have; their methods are rows of the scope `file`
 bool strictOpaqueClass(const std::string &name) { return libOpaque().count(name) || name == "file" || name == "path" || name == "permission" || name == "serial" || name == "outstream" || name == "instream" || name == "task" || name == "thread" || name == "channel" || name == "mutex" || name == "rwlock" || name == "atomic" || name == "selecth"; }
 

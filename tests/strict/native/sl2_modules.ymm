@@ -1,0 +1,35 @@
+#mode=strict import Process import Hash import Encoding import Csv import Itertools import Collections
+
+define function main() -> None: {
+   ~ Hash and Encoding
+   println(Hash.sha256("abc"))
+   println(Hash.sha1("abc"), Hash.md5("abc"))
+   println(Hash.sha256(""), Hash.crc32("123456789"), Hash.fast("a") === Hash.fast("a"))
+   println(Encoding.base64_encode("hello world"), Encoding.base64_decode("aGVsbG8gd29ybGQ="), Encoding.base64_encode("ab", true))
+   println(Encoding.hex_encode("hi!"), Encoding.hex_decode("686921"), Encoding.url_encode("a b&c=d/é"), Encoding.url_decode("a%20b+c"))
+   ~ Csv
+   let const rows := Csv.parse("name,age\n\"Smith, J\",42\n\"say \"\"hi\"\"\",7\n")
+   println(rows, length(rows))
+   print(Csv.stringify(rows))
+   println(Csv.parse("a;b\n1;2", ";"))
+   ~ Itertools
+   println(Itertools.chain([[1, 2], [3], [4, 5, 6]]), Itertools.product([1, 2], ["a", "b"]))
+   println(Itertools.combinations([1, 2, 3, 4], 2), Itertools.permutations([1, 2, 3], 2))
+   println(Itertools.windows([1, 2, 3, 4], 2), Itertools.group_runs([1, 1, 2, 3, 3, 3]))
+   println(Itertools.zip_longest([1, 2, 3], ["a"], "-"))
+   ~ Collections
+   let const counts := Collections.counter(["a", "b", "a", "c", "a", "b"])
+   println(counts, Collections.most_common(counts, 2))
+   println(Collections.bisect_left([1, 3, 3, 5], 3), Collections.bisect_right([1, 3, 3, 5], 3), Collections.bisect_left([1, 3], 9))
+   ~ Process: no shell, argument list, status, input, cwd, env, timeout
+   let const r := Process.run(["echo", "a  b", "$HOME"])
+   println(r)
+   let const r2 := Process.run(["cat"], "piped in")
+   println(r2[0], r2[2])
+   println(Process.run(["sh", "-c", "echo oops >&2; exit 3"]))
+   println(Process.run(["pwd"], "", "/")[0])
+   println(Process.run(["sh", "-c", "echo $SL2_VAR"], "", "", 0.0, ["SL2_VAR=set"])[0])
+   try: { Process.run(["sleep", "5"], "", "", 0.2) } catch TimeoutError as _e do: { println("timeout") }
+   try: { Process.run(["no_such_program_sl2"]) } catch FileNotFoundError as _e do: { println("missing program") }
+   println(Process.which("sh") !== None, Process.which("no_such_program_sl2") === None)
+}

@@ -11,6 +11,8 @@
 #include <dlfcn.h>
 #endif
 
+Value callFunctionFromNative(const Value &fn, const std::vector<Value> &args, int l, int c); // conc.cpp
+
 void Interpreter::registerRegexModule() {
 
 #ifndef _WIN32
@@ -90,6 +92,61 @@ void Interpreter::registerRegexModule() {
 			string repl = args[2].asString();
 			return Value::String(ylt::RegexReplace(pattern, subject, repl, l, c));
 		}, "pattern:s, subject:a, replacement:s");
+
+		auto strList = [](const std::vector<std::string> &v) {
+			std::vector<Value> r;
+			r.reserve(v.size());
+			for (auto &m : v) r.push_back(Value::String(m));
+			return Value::List(r);
+		};
+		auto intList = [](const std::vector<long long> &v) {
+			std::vector<Value> r;
+			r.reserve(v.size());
+			for (auto m : v) r.push_back(Value::Int(m));
+			return Value::List(r);
+		};
+
+		// ---- Stdlib 2: spans, named groups, iteration, split, replace with a function, escape, count
+		define("span", [=](const vector<Value> &args, int l, int c) {
+			if (args.size() < 2 || args.size() > 3)
+				throw ArgumentError("Regex.span(pattern, string/file, start = 0)", l, c);
+			return intList(ylt::RegexSpan(args[0].asString(), getSubject(args[1], l, c), args.size() == 3 ? args[2].asInt() : 0, l, c));
+		}, "pattern:s, subject:a, ?start:i");
+		define("spans", [=](const vector<Value> &args, int l, int c) {
+			std::vector<Value> r;
+			for (auto &sp : ylt::RegexSpans(args[0].asString(), getSubject(args[1], l, c), l, c)) r.push_back(intList(sp));
+			return Value::List(r);
+		}, "pattern:s, subject:a");
+		define("find_iter", [=](const vector<Value> &args, int l, int c) {
+			std::vector<Value> r;
+			for (auto &g : ylt::RegexFindIter(args[0].asString(), getSubject(args[1], l, c), l, c)) r.push_back(strList(g));
+			return Value::List(r);
+		}, "pattern:s, subject:a");
+		define("named", [=](const vector<Value> &args, int l, int c) {
+			auto kv = ylt::RegexNamed(args[0].asString(), getSubject(args[1], l, c), l, c);
+			ValueMap m;
+			for (size_t i = 0; i + 1 < kv.size(); i += 2) m[Value::String(kv[i])] = Value::String(kv[i + 1]);
+			return Value::Dict(m);
+		}, "pattern:s, subject:a");
+		define("count", [=](const vector<Value> &args, int l, int c) {
+			return Value::Int(ylt::RegexCount(args[0].asString(), getSubject(args[1], l, c), l, c));
+		}, "pattern:s, subject:a");
+		define("split", [=](const vector<Value> &args, int l, int c) {
+			return strList(ylt::RegexSplit(args[0].asString(), getSubject(args[1], l, c), args.size() == 3 ? args[2].asInt() : 0, l, c));
+		}, "pattern:s, subject:a, ?max_splits:i");
+		define("escape", [=](const vector<Value> &args, int l, int c) { return Value::String(ylt::RegexEscape(args[0].asString())); }, "text:s");
+		define("replace_with", [=](const vector<Value> &args, int l, int c) {
+			Value fn = args[2];
+			string out = ylt::RegexReplaceWith(args[0].asString(), getSubject(args[1], l, c), [&](const std::vector<std::string> &gs) {
+				std::vector<Value> g;
+				for (auto &x : gs) g.push_back(Value::String(x));
+				Value r = callFunctionFromNative(fn, {Value::List(g)}, l, c);
+				if (r.type != ValueType::STRING)
+					throw TypeError("Regex.replace_with: the function must return a string", l, c);
+				return r.asString();
+			}, l, c);
+			return Value::String(out);
+		}, "pattern:s, subject:a, fn:a");
 
 		Value modVal;
 		modVal.type = ValueType::CLASS;

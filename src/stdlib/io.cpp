@@ -82,21 +82,26 @@ void Interpreter::registerIoModules() {
 			return Value::None();
 		}, "path:s, name:s");
 		define("Remove", [](const vector<Value> &args, int l, int c) {
-			if (args.size() != 1)
-				throw ArgumentError("Remove() expects 1 argument (path)", l, c);
+			if (args.size() < 1 || args.size() > 2)
+				throw ArgumentError("Remove() expects (path, missing_ok = false)", l, c);
 			string path = valueToString(args[0]);
 			std::error_code isdirEc;
 			if (fs::is_directory(path, isdirEc))
 				throw IOError("cannot remove '" + path + "': is a directory (use Os.RmDir)", l, c);
-			if (std::remove(path.c_str()) != 0)
+			if (std::remove(path.c_str()) != 0) {
+				if (args.size() == 2 && args[1].asBool() && errno == ENOENT)
+					return Value::None(); // missing_ok
 				ioFail(errno, "cannot remove", path, l, c);
+			}
 			return Value::None();
-		}, "path:s");
+		}, "path:s, ?missing_ok:b");
 		define("Exists", [](const vector<Value> &args, int l, int c) {
-			if (args.size() != 2)
-				throw ArgumentError("Exists() expects 2 arguments (path, name)", l, c);
+			if (args.size() < 1 || args.size() > 2)
+				throw ArgumentError("Exists() expects (path) or (directory, name)", l, c);
+			if (args.size() == 1)
+				return Value::Bool(ylt::OsExistsPath(valueToString(args[0]))); // a file or a directory
 			return Value::Bool(ylt::OsExists(valueToString(args[0]), valueToString(args[1])));
-		}, "path:s, name:s");
+		}, "path:s, ?name:s");
 		define("ListNames", [](const vector<Value> &args, int l, int c) {
 			if (args.size() != 1)
 				throw ArgumentError("ListNames() expects 1 argument (path)", l, c);
@@ -317,6 +322,16 @@ void Interpreter::registerIoModules() {
 			exit(code);
 			return Value::None(); // Never reached
 		}, "?code:i");
+		// Stdlib 2: the words after the script, nothing else (no script path, no leading `--`)
+		define("Argv", [](const vector<Value> &args, int l, int c) {
+			vector<Value> words;
+			size_t i = 2;
+			if (i < g_scriptArgs.size() && g_scriptArgs[i] == "--")
+				i++;
+			for (; i < g_scriptArgs.size(); i++)
+				words.push_back(Value::String(g_scriptArgs[i]));
+			return Value::List(words);
+		}, "");
 		define("Args", [](const vector<Value> &args, int l, int c) {
 			vector<Value> argsList;
 			// ruling 5 (2026-12-14): [script path, user arguments...]; the interpreter's own name and flags are not part of it

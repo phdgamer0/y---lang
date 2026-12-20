@@ -2080,6 +2080,7 @@ struct Interpreter {
 	void registerEventsModule();
 	void registerMathModules();
 	void registerRegexModule();
+	void registerStdlib2Modules(); // src/stdlib/stdlib2.cpp: Process, Hash, Encoding, Csv, Itertools, Collections
 	void registerBuiltins();
 	void registerFfi();
 	LValue resolveLValue(Expr *e);
