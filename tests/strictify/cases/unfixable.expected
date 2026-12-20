@@ -1,0 +1,11 @@
+#mode=strict
+~ a function-typed parameter: the converter marks it for review and exits with status 1
+~ strictify: review: S0004 untyped-parameter: parameter 'f' of 'apply_twice' has no type
+define function apply_twice(f, x: int) -> int: {
+   return f(f(x))
+}
+
+define function main() -> None: {
+   let inc := define lambda function(v: int) -> int: { return v + 1 }
+   println(apply_twice(inc, 3))
+}

@@ -1,0 +1,1768 @@
+#mode=strict
+`
+  strictify: moves a dynamic y-- program to '#mode=strict' (docs/strictify.md).
+
+  usage: ymm strictify [options] file.ymm...
+         ymm tools/strictify/strictify.ymm -- [options] file.ymm...
+
+    -o OUT         write the converted program to OUT (one input file; default: standard output)
+    --in-place     replace each input file (the old text is kept as FILE.bak)
+    --check        convert in memory and report only: nothing is written; exit 1 when a file does not convert
+    --no-run       do not run the program: types come from the source text and the checker only
+    --no-verify    do not run the result against the original (by default both run with empty standard input; a difference is marked, exit 1)
+    --keep-lines   put the pragma on line 1 (in place of a blank or comment line, else in front of the code) so that no line number moves
+    --ymm PATH     the ymm to run (default: $YMM, then 'ymm')
+    --quiet        no summary on standard error
+
+  How it works. The program is copied with probes (every parameter, every 'return', every 'let', every append / add reports
+  the type it saw) and that copy runs on the VM with empty standard input; the types it saw are written into the source:
+  '-> T', 'name: T', 'let x: T = ...' (or 'let x := ...' where the checker can infer the type). The strict checker ('ymm -c')
+  then reports what is still missing, and a repair loop tries candidate types where it is. Whatever stays red is marked with
+  a '~ strictify: review: ...' comment above the line, and the exit status is 1.
+  A function that never ran keeps what the checker and the return expressions allow: run the program with inputs that reach it.
+`
+
+import Os
+import System
+import FileStream
+
+~ ---------------------------------------------------------------------------------------------------------------
+~ small helpers
+~ ---------------------------------------------------------------------------------------------------------------
+
+define class ToolError: inherits Error: {
+   #public:
+      define function __construct__(msg: str) -> object: {
+         super().__construct__(msg, 2)
+      }
+   #protected:
+   #private:
+}
+
+define function shq(const s: str) -> str: {
+   return "'" + ($s).replace("'", "'\\''") + "'"
+}
+
+define function trimmed(const s: str) -> str: {
+   return ($s).trim()
+}
+
+define function eprintln(msg: str) -> None: {
+   Os.Console("printf '%s\\n' " + shq(msg) + " 1>&2")
+}
+
+define function isIdStart(ch: str) -> bool: {
+   return ch.is_alpha() or ch === "_"
+}
+
+define function isIdPart(ch: str) -> bool: {
+   return ch.is_alnum() or ch === "_"
+}
+
+define function isSpace(const ch: str) -> bool: {
+   return ch === " " or ch === "\t" or ch === "\n" or ch === "\r"
+}
+
+define function dirOf(path: str) -> str: {
+   let const at : int = path.rfind("/")
+   if at < 0: { return "." }
+   if at === 0: { return "/" }
+   return path[0:at]
+}
+
+define function baseOf(path: str) -> str: {
+   let const at : int = path.rfind("/")
+   if at < 0: { return path }
+   return path[at + 1:]
+}
+
+define function absPath(path: str) -> str: {
+   if path.startswith("/"): { return path }
+   return trimmed(Os.Cwd()) + "/" + path
+}
+
+define function readFile(path: str) -> str: {
+   if not Os.IsFile(path): { throw ToolError(f"cannot read {path}") }
+   let const f := FileStream.open(path, FileStream.Direction.READ)
+   let const t : str = f.read()
+   f.close()
+   return ($t).replace("\r\n", "\n")
+}
+
+define function removeIf(path: str) -> None: {
+   if Os.IsFile(path): { Os.Remove(path) }
+}
+
+define function writeFile(path: str, text: str) -> None: {
+   let const f := FileStream.open(path, FileStream.Direction.CREATE, FileStream.Direction.TRUNCATE)
+   f.write(text, true)
+   f.close()
+}
+
+define function lineStarts(const tc: list[str]) -> list[int]: {
+   let out : list[int] = [0]
+   let i : int = 0
+   while i < length(tc) do: {
+      if tc[i] === "\n": { out.append(i + 1) }
+      i += 1
+   }
+   return out
+}
+
+~ the offset of line:col (both 1-based) in the text
+define function offsetOf(const starts: list[int], const line: int, const col: int) -> int: {
+   if line < 1 or line > length(starts): { return -1 }
+   return starts[line - 1] + col - 1
+}
+
+define function lineOf(const starts: list[int], const pos: int) -> int: {
+   let lo : int = 0
+   let hi : int = length(starts) - 1
+   while lo < hi do: {
+      let const mid : int = (lo + hi + 1) // 2
+      if starts[mid] <= pos: { lo = mid }
+      else: { hi = mid - 1 }
+   }
+   return lo + 1
+}
+
+define function joinChars(const cs: list[str], const a: int, const b: int) -> str: {
+   if b <= a: { return "" }
+   return cs[a:b].join("")
+}
+
+~ ---------------------------------------------------------------------------------------------------------------
+~ lexical scan: a copy of the text where strings and comments are blanks
+~ ---------------------------------------------------------------------------------------------------------------
+
+define function maskText(const tc: list[str]) -> list[str]: {
+   let out : list[str] = []
+   for const c in tc do: { out.append(c) }
+   let const n : int = length(tc)
+   let i : int = 0
+   while i < n do: {
+      let const c : str = tc[i]
+      if c === "\"" or c === "'": {
+         let j : int = i + 1
+         while j < n and tc[j] !== c and tc[j] !== "\n" do: {
+            if tc[j] === "\\": { j += 1 }
+            j += 1
+         }
+         let k : int = i + 1
+         while k < j and k < n do: {
+            if out[k] !== "\n": { out[k] = " " }
+            k += 1
+         }
+         i = j + 1
+      }
+      elif c === "`": {
+         let j : int = i + 1
+         while j < n and tc[j] !== "`" do: { j += 1 }
+         if j >= n: { j = n - 1 }
+         let k : int = i
+         while k <= j do: {
+            if out[k] !== "\n": { out[k] = " " }
+            k += 1
+         }
+         i = j + 1
+      }
+      elif c === "~" and (i + 1 >= n or tc[i + 1] === " " or tc[i + 1] === "\t" or tc[i + 1] === "\n" or tc[i + 1] === "~") and (i === 0 or isSpace(tc[i - 1])): {
+         let j : int = i
+         while j < n and tc[j] !== "\n" do: {
+            out[j] = " "
+            j += 1
+         }
+         i = j
+      }
+      else: { i += 1 }
+   }
+   return out
+}
+
+define function matchClose(const mc: list[str], i: int, const o: str, const c: str) -> int: {
+   let d : int = 0
+   let j : int = i
+   while j < length(mc) do: {
+      if mc[j] === o: { d += 1 }
+      elif mc[j] === c: {
+         d -= 1
+         if d === 0: { return j }
+      }
+      j += 1
+   }
+   return -1
+}
+
+define function wordAt(const mc: list[str], const i: int) -> str: {
+   let const n : int = length(mc)
+   if i < 0 or i >= n or not isIdStart(mc[i]): { return "" }
+   let j : int = i + 1
+   while j < n and isIdPart(mc[j]) do: { j += 1 }
+   return mc[i:j].join("")
+}
+
+~ the word in front of position i (blanks skipped), or ""
+define function wordBefore(const mc: list[str], i: int) -> str: {
+   let j : int = i
+   while j > 0 and isSpace(mc[j - 1]) do: { j -= 1 }
+   let k : int = j
+   while k > 0 and isIdPart(mc[k - 1]) do: { k -= 1 }
+   return mc[k:j].join("")
+}
+
+define function skipWs(const mc: list[str], i: int) -> int: {
+   let j : int = i
+   while j < length(mc) and isSpace(mc[j]) do: { j += 1 }
+   return j
+}
+
+let const INFIX : list[str] = ["if", "else", "elif", "and", "or", "xor", "nand", "nor", "nxor", "is", "in", "not", "for", "then", "do", "as", "to", "step", "inherits", "omit", "unless", "define", "lambda", "function", "cached", "static", "const"]
+
+~ an operand ends at j and another statement starts on the same line: `let self.x = x  let self.y = y`
+define function endsOperand(const mc: list[str], j: int) -> bool: {
+   let const pc : str = mc[j - 1]
+   if not (pc.is_alnum() or pc === "_" or pc === ")" or pc === "]" or pc === "}" or pc === "\"" or pc === "'"): { return false }
+   let k : int = j
+   while k < length(mc) and (mc[k] === " " or mc[k] === "\t") do: { k += 1 }
+   let const w : str = wordAt(mc, k)
+   if w === "" or w is in INFIX: { return false }
+   return wordBefore(mc, j) is not in INFIX
+}
+
+~ end of the expression that starts at i: a newline or `;` at depth 0, or a closer that is not ours
+define function exprEnd(const mc: list[str], i: int) -> int: {
+   let d : int = 0
+   let j : int = i
+   while j < length(mc) do: {
+      let const c : str = mc[j]
+      if c === "(" or c === "[" or c === "{": { d += 1 }
+      elif c === ")" or c === "]" or c === "}": {
+         if d === 0: { return j }
+         d -= 1
+      }
+      elif (c === "\n" or c === ";") and d === 0: { return j }
+      elif d === 0 and (c === " " or c === "\t") and j > i and endsOperand(mc, j): { return j }
+      j += 1
+   }
+   return length(mc)
+}
+
+define function trimEnd(const mc: list[str], const s: int, e: int) -> int: {
+   let j : int = e
+   while j > s and isSpace(mc[j - 1]) do: { j -= 1 }
+   return j
+}
+
+define function splitTopSpans(const mc: list[str], s: int, e: int) -> list[list[int]]: {
+   let out : list[list[int]] = []
+   let d : int = 0
+   let last : int = s
+   let j : int = s
+   while j < e do: {
+      let const c : str = mc[j]
+      if c === "(" or c === "[" or c === "{": { d += 1 }
+      elif c === ")" or c === "]" or c === "}": { d -= 1 }
+      elif c === "," and d === 0: {
+         out.append([last, j])
+         last = j + 1
+      }
+      j += 1
+   }
+   out.append([last, e])
+   return out
+}
+
+~ ---------------------------------------------------------------------------------------------------------------
+~ types as text: `list[int]`, `dict[str, int]`, `int | None`, a class name
+~ ---------------------------------------------------------------------------------------------------------------
+
+define function splitTop(const s: str, const sep: str) -> list[str]: {
+   let out : list[str] = []
+   let cur : str = ""
+   let d : int = 0
+   for const c in s.chars() do: {
+      if c === "[" or c === "(": { d += 1 }
+      elif c === "]" or c === ")": { d -= 1 }
+      if c === sep and d === 0: {
+         out.append(cur)
+         cur = ""
+      }
+      else: { cur += c }
+   }
+   out.append(cur)
+   return out
+}
+
+define function typeHead(const t: str) -> str: {
+   let const i : int = t.find("[")
+   if i <= 0: { return t }
+   return t[0:i]
+}
+
+define function typeArgs(const t: str) -> list[str]: {
+   let const i : int = t.find("[")
+   if i <= 0 or not t.endswith("]"): { return [] }
+   let out : list[str] = []
+   for const a in splitTop(t[i + 1:length(t) - 1], ",") do: { out.append(trimmed(a)) }
+   return out
+}
+
+define function render(const t: str) -> str: {
+   let const parts : list[str] = splitTop(t, "|")
+   if length(parts) > 1: {
+      let rs : list[str] = []
+      for const p in parts do: { rs.append(render(trimmed(p))) }
+      return rs.join(" | ")
+   }
+   let const h : str = typeHead(trimmed(t))
+   let const a : list[str] = typeArgs(trimmed(t))
+   if length(a) === 0: { return h }
+   let rs : list[str] = []
+   for const x in a do: { rs.append(render(x)) }
+   return h + "[" + rs.join(", ") + "]"
+}
+
+let const ATOMS : list[str] = ["int", "float", "str", "bool", "bigint", "None", "..."]
+
+define class Types: {
+   #public:
+      define function __construct__(parents: dict[str, list[str]]) -> object: {
+         let self.parents : dict[str, list[str]] = parents
+      }
+
+      define function ancestors(c: str) -> list[str]: {
+         let out : list[str] = []
+         let work : list[str] = [c]
+         while length(work) > 0 do: {
+            let const x : str = work[0]
+            work = work[1:]
+            if x is not in out: {
+               out.append(x)
+               if x is in self.parents: {
+                  for const p in self.parents[x] do: { work.append(p) }
+               }
+            }
+         }
+         return out
+      }
+
+      define function isClass(const t: str) -> bool: {
+         return t is in self.parents or t.endswith("Error")
+      }
+
+      ~ a type that cannot be written: an unknown element, a function, an instance of nothing known
+      define function hole(t: str) -> bool: {
+         let const parts : list[str] = splitTop(t, "|")
+         if length(parts) > 1: {
+            for const p in parts do: {
+               if self.hole(trimmed(p)): { return true }
+            }
+            return false
+         }
+         let const h : str = typeHead(trimmed(t))
+         if h === "list" or h === "set" or h === "dict" or h === "tuple" or h === "vector": {
+            let const a : list[str] = typeArgs(trimmed(t))
+            if length(a) === 0: { return true }
+            for const x in a do: {
+               if self.hole(x): { return true }
+            }
+            return false
+         }
+         if h === "class": { return true }
+         return not (h is in ATOMS or self.isClass(h))
+      }
+
+      ~ one type for two, or "" when they do not fit together
+      define function two(a: str, b: str) -> str: {
+         if a === b: { return a }
+         if a === "?": { return b }
+         if b === "?": { return a }
+         if (a === "int" and b === "bigint") or (a === "bigint" and b === "int"): { return "bigint" }
+         let const ha : str = typeHead(a)
+         let const hb : str = typeHead(b)
+         if ha === hb and (ha === "list" or ha === "set" or ha === "dict" or ha === "tuple" or ha === "vector"): {
+            let const xa : list[str] = typeArgs(a)
+            let const xb : list[str] = typeArgs(b)
+            if length(xa) !== length(xb): { return "" }
+            let rs : list[str] = []
+            let i : int = 0
+            while i < length(xa) do: {
+               let const u : str = self.two(xa[i], xb[i])
+               if u === "": { return "" }
+               rs.append(u)
+               i += 1
+            }
+            return ha + "[" + rs.join(", ") + "]"
+         }
+         if ha is in self.parents and hb is in self.parents: {
+            let const bs : list[str] = self.ancestors(hb)
+            for const x in self.ancestors(ha) do: {
+               if x is in bs: { return x }
+            }
+         }
+         return ""
+      }
+
+      ~ one type from several observations (None joins as `T | None`), or ""
+      define function many(obs: list[str]) -> str: {
+         let cur : str = ""
+         let sawNone : bool = false
+         for const o in obs do: {
+            if o === "None": { sawNone = true }
+            elif cur === "": { cur = o }
+            else: {
+               cur = self.two(cur, o)
+               if cur === "": { return "" }
+            }
+         }
+         if cur === "": { return "None" if sawNone else "" }
+         if self.hole(cur): { return "" }
+         if sawNone: { return render(cur) + " | None" }
+         return render(cur)
+      }
+
+      ~ several plain types with no common one: their union (at most 4 members)
+      define function union(obs: list[str]) -> str: {
+         let ms : list[str] = []
+         for const o in obs do: {
+            for const p in splitTop(o, "|") do: {
+               let const q : str = trimmed(p)
+               if q is not in ms and q !== "": { ms.append(q) }
+            }
+         }
+         let merged : list[str] = []
+         for const m in ms do: {
+            let done : bool = false
+            let i : int = 0
+            while i < length(merged) do: {
+               if m !== "None" and merged[i] !== "None": {
+                  let const u : str = self.two(merged[i], m)
+                  if u !== "": {
+                     merged[i] = u
+                     done = true
+                     break
+                  }
+               }
+               i += 1
+            }
+            if not done: { merged.append(m) }
+         }
+         if length(merged) < 2 or length(merged) > 4: { return "" }
+         for const m in merged do: {
+            if self.hole(m): { return "" }
+         }
+         let ints : list[str] = []
+         let others : list[str] = []
+         let none : bool = false
+         for const m in merged do: {
+            if m === "None": { none = true }
+            elif m === "int": { ints.append(m) }
+            else: { others.append(m) }
+         }
+         others.sort()
+         let merged_all : list[str] = ints + others
+         if none: { merged_all.append("None") }
+         let rs : list[str] = []
+         for const m in merged_all do: { rs.append(render(m)) }
+         return rs.join(" | ")
+      }
+
+      define function best(obs: list[str]) -> str: {
+         if length(obs) === 0: { return "" }
+         let const m : str = self.many(obs)
+         if m !== "": { return m }
+         return self.union(obs)
+      }
+   #protected:
+   #private:
+}
+
+~ ---------------------------------------------------------------------------------------------------------------
+~ the program: functions, parameters, returns, lets, classes
+~ ---------------------------------------------------------------------------------------------------------------
+
+define class Param: {
+   #public:
+      define function __construct__() -> object: {
+         let self.kind : str = ""
+         let self.isConst : bool = false
+         let self.name : str = ""
+         let self.nameEnd : int = 0
+         let self.typed : bool = false
+         let self.hasDefault : bool = false
+         let self.dflt : str = ""
+      }
+   #protected:
+   #private:
+}
+
+define class Fn: {
+   #public:
+      define function __construct__(id: int, name: str) -> object: {
+         let self.id : int = id
+         let self.name : str = name
+         let self.isLambda : bool = false
+         let self.start : int = 0
+         let self.po : int = 0
+         let self.pc : int = 0
+         let self.bo : int = 0
+         let self.bc : int = 0
+         let self.hasRet : bool = false
+         let self.ret : str = ""
+         let self.params : list[Param] = []
+         let self.retStarts : list[int] = []
+         let self.retEnds : list[int] = []
+         let self.retTexts : list[str] = []
+         let self.bareStarts : list[int] = []
+      }
+
+      define function bareReturns() -> int: {
+         return length(self.bareStarts)
+      }
+   #protected:
+   #private:
+}
+
+define class LetSite: {
+   #public:
+      define function __construct__(id: int) -> object: {
+         let self.id : int = id
+         let self.name : str = ""
+         let self.start : int = 0
+         let self.eq : int = 0
+         let self.vs : int = 0
+         let self.ve : int = 0
+         let self.multi : bool = false
+         let self.unpack : bool = false
+         let self.fn : int = -1
+         let self.value : str = ""
+         let self.inFor : bool = false
+      }
+   #protected:
+   #private:
+}
+
+define class Edit: {
+   #public:
+      define function __construct__(start: int, end: int, text: str) -> object: {
+         let self.start : int = start
+         let self.end : int = end
+         let self.text : str = text
+      }
+   #protected:
+   #private:
+}
+
+define function applyEdits(const tc: list[str], edits: list[Edit]) -> str: {
+   let byKey : dict[int, Edit] = {}
+   let keys : list[int] = []
+   for const e in edits do: {
+      let const k : int = e.start * 2 + (0 if e.end === e.start else 1)
+      if k is not in byKey: {
+         byKey[k] = e
+         keys.append(k)
+      }
+   }
+   keys.sort()
+   let parts : list[str] = []
+   let last : int = 0
+   for const k in keys do: {
+      let const e : Edit = byKey[k]
+      if e.start < last: { continue }
+      parts.append(joinChars(tc, last, e.start))
+      parts.append(e.text)
+      last = e.end
+   }
+   parts.append(joinChars(tc, last, length(tc)))
+   return parts.join("")
+}
+
+let const MODS : list[str] = ["private", "public", "protected", "static", "const", "cached", "override", "final"]
+let const LET_MODS : list[str] = ["const", "private", "public", "protected", "static"]
+let const NOT_ASSIGN : list[str] = ["let", "return", "if", "elif", "else", "for", "while", "do", "then", "define", "import", "from", "try", "catch", "throw", "delete", "assert", "switch", "case", "default", "print", "println", "break", "continue", "skip", "finally"]
+
+define class Analysis: {
+   #public:
+      define function __construct__(const text: str) -> object: {
+         let self.tc : list[str] = text.chars()
+         let self.mc : list[str] = maskText(self.tc)
+         let self.fns : list[Fn] = []
+         let self.lets : list[LetSite] = []
+         let self.parents : dict[str, list[str]] = {}
+         let self.appends : list[Edit] = []
+         let self.assigns : list[Edit] = []
+         self.scan()
+      }
+
+      define function textOf(a: int, b: int) -> str: {
+         return trimmed(joinChars(self.tc, a, b))
+      }
+
+      ~ the innermost function whose body holds pos, or -1
+      define function fnAt(const pos: int) -> int: {
+         let best : int = -1
+         let bestBo : int = -1
+         for const f in self.fns do: {
+            if f.bo < pos and pos < f.bc and f.bo > bestBo: {
+               best = f.id
+               bestBo = f.bo
+            }
+         }
+         return best
+      }
+
+      define function scan() -> None: {
+         let const n : int = length(self.mc)
+         let i : int = 0
+         let prevSig : str = "\n"
+         while i < n do: {
+            let const c : str = self.mc[i]
+            if c.is_digit(): {
+               while i < n and isIdPart(self.mc[i]) do: { i += 1 }
+               prevSig = "0"
+            }
+            elif isIdStart(c): {
+               let const w : str = wordAt(self.mc, i)
+               if w === "define": { self.onDefine(i) }
+               elif w === "return": { self.onReturn(i) }
+               elif w === "let": { self.onLet(i) }
+               elif w === "append" or w === "add": { self.onAppend(i, prevSig) }
+               elif prevSig === "\n" or prevSig === "{" or prevSig === ";": { self.onAssign(i, w) }
+               i += length(w)
+               prevSig = "a"
+            }
+            else: {
+               if not isSpace(c): { prevSig = c }
+               elif c === "\n" and prevSig !== "{" and prevSig !== ";": { prevSig = "\n" }
+               i += 1
+            }
+         }
+      }
+
+      define function onDefine(at: int) -> None: {
+         let j : int = skipWs(self.mc, at + 6)
+         let w : str = wordAt(self.mc, j)
+         while w is in MODS do: {
+            j = skipWs(self.mc, j + length(w))
+            w = wordAt(self.mc, j)
+         }
+         if w === "class": {
+            j = skipWs(self.mc, j + 5)
+            let const name : str = wordAt(self.mc, j)
+            if name === "": { return }
+            j = skipWs(self.mc, j + length(name))
+            let ps : list[str] = []
+            if j < length(self.mc) and self.mc[j] === ":": {
+               j = skipWs(self.mc, j + 1)
+               if wordAt(self.mc, j) === "inherits": {
+                  let k : int = j + 8
+                  while k < length(self.mc) and self.mc[k] !== ":" and self.mc[k] !== "{" do: { k += 1 }
+                  for const p in self.textOf(j + 8, k).split(",") do: {
+                     let q : str = trimmed(p)
+                     let const dot : int = q.rfind(".")
+                     if dot >= 0: { q = q[dot + 1:] }
+                     if q !== "": { ps.append(q) }
+                  }
+               }
+            }
+            self.parents[name] = ps
+            return
+         }
+         let name : str = ""
+         let lambda_ : bool = false
+         if w === "function": {
+            j = skipWs(self.mc, j + 8)
+            name = wordAt(self.mc, j)
+            j = skipWs(self.mc, j + length(name))
+         }
+         elif w === "lambda": {
+            j = skipWs(self.mc, j + 6)
+            if wordAt(self.mc, j) !== "function": { return }
+            j = skipWs(self.mc, j + 8)
+            if j + 1 < length(self.mc) and self.mc[j] === "<" and self.mc[j + 1] === "<": {
+               while j + 1 < length(self.mc) and not (self.mc[j] === ">" and self.mc[j + 1] === ">") do: { j += 1 }
+               j = skipWs(self.mc, j + 2)
+            }
+            name = "lambda"
+            lambda_ = true
+         }
+         else: { return }
+         if j >= length(self.mc) or self.mc[j] !== "(": { return }
+         let const pc : int = matchClose(self.mc, j, "(", ")")
+         if pc < 0: { return }
+         let bo : int = pc + 1
+         while bo < length(self.mc) and self.mc[bo] !== "{" do: { bo += 1 }
+         if bo >= length(self.mc): { return }
+         let const bc : int = matchClose(self.mc, bo, "{", "}")
+         if bc < 0: { return }
+         let f : Fn = Fn(length(self.fns), name)
+         f.isLambda = lambda_
+         f.start = at
+         f.po = j
+         f.pc = pc
+         f.bo = bo
+         f.bc = bc
+         let const tail : str = self.textOf(pc + 1, bo)
+         if tail.startswith("->"): {
+            f.hasRet = true
+            let r : str = trimmed(tail[2:])
+            if r.endswith(":"): { r = trimmed(r[0:length(r) - 1]) }
+            f.ret = r
+         }
+         for const sp in splitTopSpans(self.mc, j + 1, pc) do: {
+            let const p : Param = self.parseParam(sp[0], sp[1])
+            if p.name !== "": { f.params.append(p) }
+         }
+         self.fns.append(f)
+      }
+
+      define function parseParam(s0: int, e0: int) -> Param: {
+         let p : Param = Param()
+         let k : int = skipWs(self.mc, s0)
+         let const e : int = trimEnd(self.mc, k, e0)
+         while k < e do: {
+            let const c : str = self.mc[k]
+            if c === "*": {
+               p.kind = "**" if p.kind === "*" else "*"
+               k = skipWs(self.mc, k + 1)
+            }
+            elif c === "@" or c === "$": {
+               p.kind = c
+               k = skipWs(self.mc, k + 1)
+            }
+            elif wordAt(self.mc, k) === "const": {
+               p.isConst = true
+               k = skipWs(self.mc, k + 5)
+            }
+            else: { break }
+         }
+         let const name : str = wordAt(self.mc, k)
+         if name === "" or k >= e: { return p }
+         p.name = name
+         p.nameEnd = k + length(name)
+         let x : int = skipWs(self.mc, p.nameEnd)
+         if x < e and self.mc[x] === ":": {
+            p.typed = true
+            while x < e and not (self.mc[x] === "=" and (x + 1 >= length(self.mc) or self.mc[x + 1] !== "=")) do: { x += 1 }
+         }
+         if x < e and self.mc[x] === "=": {
+            p.hasDefault = true
+            p.dflt = self.textOf(x + 1, e)
+         }
+         return p
+      }
+
+      define function onReturn(at: int) -> None: {
+         let const fid : int = self.fnAt(at)
+         if fid < 0: { return }
+         let const s : int = at + 6
+         let const e : int = trimEnd(self.mc, s, exprEnd(self.mc, s))
+         let const t : str = self.textOf(s, e)
+         if t === "": { self.fns[fid].bareStarts.append(at) }
+         else: {
+            self.fns[fid].retStarts.append(s)
+            self.fns[fid].retEnds.append(e)
+            self.fns[fid].retTexts.append(t)
+         }
+      }
+
+      define function onLet(at: int) -> None: {
+         let const n : int = length(self.mc)
+         let j : int = skipWs(self.mc, at + 3)
+         let w : str = wordAt(self.mc, j)
+         while w is in LET_MODS do: {
+            j = skipWs(self.mc, j + length(w))
+            w = wordAt(self.mc, j)
+         }
+         let names : list[str] = []
+         while true do: {
+            let k : int = j
+            while k < n and (isIdPart(self.mc[k]) or self.mc[k] === ".") do: { k += 1 }
+            if k === j: { return }
+            names.append(joinChars(self.tc, j, k))
+            j = skipWs(self.mc, k)
+            if j < n and self.mc[j] === ",": { j = skipWs(self.mc, j + 1) }
+            else: { break }
+         }
+         if j + 1 >= n or self.mc[j] !== "=" or self.mc[j + 1] === "=" or self.mc[j + 1] === ">": { return }
+         let st : LetSite = LetSite(length(self.lets))
+         st.name = names[0]
+         st.start = at
+         st.eq = j
+         st.vs = j + 1
+         st.ve = trimEnd(self.mc, j + 1, exprEnd(self.mc, j + 1))
+         st.multi = length(names) > 1
+         st.unpack = st.multi and length(splitTopSpans(self.mc, st.vs, st.ve)) === 1
+         st.fn = self.fnAt(at)
+         st.value = self.textOf(st.vs, st.ve)
+         if st.value === "": { return }
+         st.inFor = wordBefore(self.mc, at) === "for"
+         self.lets.append(st)
+      }
+
+      ~ `recv.append(arg)`: the receiver is the name chain in front of the dot
+      define function onAppend(at: int, const prevSig: str) -> None: {
+         if prevSig !== ".": { return }
+         let const w : str = wordAt(self.mc, at)
+         let const po : int = skipWs(self.mc, at + length(w))
+         if po >= length(self.mc) or self.mc[po] !== "(": { return }
+         let const pc : int = matchClose(self.mc, po, "(", ")")
+         if pc < 0: { return }
+         let k : int = at - 1
+         while k > 0 and (isIdPart(self.mc[k - 1]) or self.mc[k - 1] === ".") do: { k -= 1 }
+         let const recv : str = joinChars(self.tc, k, at - 1)
+         if recv === "" or self.fnAt(at) < 0: { return }
+         if length(splitTopSpans(self.mc, po + 1, pc)) !== 1: { return }
+         let const s : int = skipWs(self.mc, po + 1)
+         let const e : int = trimEnd(self.mc, s, pc)
+         if e <= s: { return }
+         self.appends.append(Edit(s, e, "e:" + recv + "|" + self.textOf(s, e)))
+      }
+
+      ~ `name[key] = value` at the start of a statement: the key and value types give the types of an empty dict
+      define function onIndexAssign(const name: str, bo: int) -> None: {
+         let const bc : int = matchClose(self.mc, bo, "[", "]")
+         if bc < 0 or self.fnAt(bo) < 0: { return }
+         let const x : int = skipWs(self.mc, bc + 1)
+         if x + 1 >= length(self.mc) or self.mc[x] !== "=" or self.mc[x + 1] === "=" or self.mc[x + 1] === ">": { return }
+         let const ks : int = skipWs(self.mc, bo + 1)
+         let const ke : int = trimEnd(self.mc, ks, bc)
+         let const vs : int = skipWs(self.mc, x + 1)
+         let const ve : int = trimEnd(self.mc, vs, exprEnd(self.mc, vs))
+         if ke <= ks or ve <= vs or length(splitTopSpans(self.mc, bo + 1, bc)) !== 1: { return }
+         self.appends.append(Edit(ks, ke, "k:" + name + "|" + self.textOf(ks, ke)))
+         self.appends.append(Edit(vs, ve, "v:" + name + "|" + self.textOf(vs, ve)))
+      }
+
+      ~ `name = value` at the start of a statement
+      define function onAssign(at: int, const w: str) -> None: {
+         if w is in NOT_ASSIGN: { return }
+         let k : int = at
+         while k < length(self.mc) and (isIdPart(self.mc[k]) or self.mc[k] === ".") do: { k += 1 }
+         let const name : str = joinChars(self.tc, at, k)
+         if k < length(self.mc) and self.mc[k] === "[": {
+            self.onIndexAssign(name, k)
+            return
+         }
+         let const x : int = skipWs(self.mc, k)
+         if x + 1 >= length(self.mc) or self.mc[x] !== "=" or self.mc[x + 1] === "=" or self.mc[x + 1] === ">": { return }
+         let const fid : int = self.fnAt(at)
+         if fid < 0: { return }
+         let const s : int = skipWs(self.mc, x + 1)
+         let const e : int = trimEnd(self.mc, s, exprEnd(self.mc, s))
+         if e <= s: { return }
+         self.assigns.append(Edit(s, e, f"a:{fid}:{name}|" + self.textOf(s, e)))
+      }
+   #protected:
+   #private:
+}
+
+~ ---------------------------------------------------------------------------------------------------------------
+~ options, the checker, the probe run
+~ ---------------------------------------------------------------------------------------------------------------
+
+define class Options: {
+   #public:
+      define function __construct__() -> object: {
+         let self.ymm : str = ""
+         let self.output : str = ""
+         let self.inPlace : bool = false
+         let self.check : bool = false
+         let self.noRun : bool = false
+         let self.noVerify : bool = false
+         let self.keepLines : bool = false
+         let self.quiet : bool = false
+         let self.timeout : int = 30
+         let self.files : list[str] = []
+      }
+   #protected:
+   #private:
+}
+
+define class Diag: {
+   #public:
+      define function __construct__(code: str, name: str, msg: str, line: int, col: int) -> object: {
+         let self.code : str = code
+         let self.name : str = name
+         let self.msg : str = msg
+         let self.line : int = line
+         let self.col : int = col
+      }
+
+      define function same(const o: Diag) -> bool: {
+         return self.code === o.code and self.msg === o.msg
+      }
+   #protected:
+   #private:
+}
+
+define function parseDiags(const out: str) -> list[Diag]: {
+   let res : list[Diag] = []
+   let const lines : list[str] = out.split("\n")
+   let i : int = 0
+   while i < length(lines) do: {
+      let const ln : str = lines[i]
+      if ln.startswith("error[") and i + 1 < length(lines): {
+         let const close : int = ln.find("]")
+         let const head : list[str] = ln[6:close].split(" ")
+         let const msg : str = ln[close + 3:]
+         let const loc : str = trimmed(lines[i + 1])
+         if loc.startswith("-->"): {
+            let const parts : list[str] = trimmed(loc[3:]).split(":")
+            if length(parts) >= 3: {
+               let const li : int = int(parts[length(parts) - 2])
+               let const co : int = int(parts[length(parts) - 1])
+               res.append(Diag(head[0], head[1] if length(head) > 1 else "", msg, li, co))
+            }
+         }
+      }
+      i += 1
+   }
+   return res
+}
+
+define class Runner: {
+   #public:
+      define function __construct__(ymm: str, dir: str, timeout: int) -> object: {
+         let self.ymm : str = ymm
+         let self.dir : str = dir
+         let self.timeout : int = timeout
+         let self.runs : int = 0
+      }
+
+      ~ stdout of a program text run from the source's folder (imports and data files are found there), standard input empty
+      define function run(text: str, name: str) -> str: {
+         let const p : str = self.dir + "/" + name
+         writeFile(p, text)
+         self.runs += 1
+         let const out : str = Os.Exec(f"cd {shq(self.dir)} && timeout {self.timeout} {shq(self.ymm)} {shq(name)} < /dev/null 2>/dev/null; echo \"@@rc=$?\"")
+         removeIf(p)
+         return out
+      }
+
+      ~ stdout (with the exit status as a last line) and stderr of a program text
+      define function runFull(text: str, name: str) -> list[str]: {
+         let const p : str = self.dir + "/" + name
+         writeFile(p, text)
+         self.runs += 1
+         let const out : str = Os.Exec(f"cd {shq(self.dir)} && {{ timeout {self.timeout} {shq(self.ymm)} {shq(name)} < /dev/null 2>__sfy_err.txt; echo \"@@rc=$?\"; }}")
+         removeIf(p)
+         let err : str = ""
+         if Os.IsFile(self.dir + "/__sfy_err.txt"): {
+            err = readFile(self.dir + "/__sfy_err.txt")
+            removeIf(self.dir + "/__sfy_err.txt")
+         }
+         return [out, err]
+      }
+
+      ~ the errors the strict checker reports for a text
+      define function errors(text: str) -> list[Diag]: {
+         let const name : str = "__sfy_chk.ymm"
+         let const p : str = self.dir + "/" + name
+         writeFile(p, text)
+         self.runs += 1
+         let const out : str = Os.Exec(f"cd {shq(self.dir)} && {shq(self.ymm)} -c {shq(name)} 2>&1 < /dev/null")
+         removeIf(p)
+         removeIf(self.dir + "/__sfy_chk.ymc")
+         let res : list[Diag] = parseDiags(out)
+         if length(res) === 0 and out.contains("could not compile"): { res.append(Diag("E0000", "", "the checker failed: " + trimmed(out.split("\n")[0]), 1, 1)) }
+         return res
+      }
+   #protected:
+   #private:
+}
+
+~ the probes: dynamic y-- appended in front of the copy that runs
+define function preamble() -> list[str]: {
+   return [
+   "let __sfy_seen = {}",
+   "define function __sfy_join(names): {",
+   "   let seen = {}",
+   "   let out = []",
+   "   for n in names do: {",
+   "      if n is not in seen: { seen[n] = true",
+   "         out.append(n) }",
+   "   }",
+   "   if length(out) === 0: { return \"?\" }",
+   "   return out.join(\"|\")",
+   "}",
+   "define function __sfy_d(v): {",
+   "   let t = typeof(v)",
+   "   if t === \"integer\": {",
+   "      if v > 9223372036854775807 or v < -9223372036854775807: { return \"bigint\" }",
+   "      return \"int\"",
+   "   }",
+   "   if t === \"float\": { return \"float\" }",
+   "   if t === \"string\": { return \"str\" }",
+   "   if t === \"boolean\": { return \"bool\" }",
+   "   if t === \"None\": { return \"None\" }",
+   "   if t === \"list\" or t === \"set\": {",
+   "      let parts = []",
+   "      let i = 0",
+   "      for e in v do: {",
+   "         if i < 8: { parts.append(__sfy_d(e)) }",
+   "         i = i + 1",
+   "      }",
+   "      return t + \"[\" + __sfy_join(parts) + \"]\"",
+   "   }",
+   "   if t === \"vector\": {",
+   "      let parts = []",
+   "      let i = 0",
+   "      for e in v do: {",
+   "         if i < 8: { parts.append(__sfy_d(e)) }",
+   "         i = i + 1",
+   "      }",
+   "      return \"vector[\" + __sfy_join(parts) + \"]\"",
+   "   }",
+   "   if t === \"tuple\": {",
+   "      let parts = []",
+   "      for e in v do: { parts.append(__sfy_d(e)) }",
+   "      return \"tuple[\" + parts.join(\",\") + \"]\"",
+   "   }",
+   "   if t === \"dictionary\": {",
+   "      let ks = []",
+   "      let vs = []",
+   "      let i = 0",
+   "      for k, e in v do: {",
+   "         if i < 8: { ks.append(__sfy_d(k))",
+   "            vs.append(__sfy_d(e)) }",
+   "         i = i + 1",
+   "      }",
+   "      return \"dict[\" + __sfy_join(ks) + \",\" + __sfy_join(vs) + \"]\"",
+   "   }",
+   "   if t === \"instance\": { return v.__class_name__ }",
+   "   return t",
+   "}",
+   "define function __sfy_tr(key, v): {",
+   "   let d = __sfy_d(v)",
+   "   let k = key + \"|\" + d",
+   "   if k is not in __sfy_seen: {",
+   "      __sfy_seen[k] = true",
+   "      println(\"@@sfy|\" + k)",
+   "   }",
+   "   return v",
+   "}"
+   ]
+}
+
+define function keyOf(const t: str) -> str: {
+   let const i : int = t.find("|")
+   return t[0:i]
+}
+
+define function argOf(const t: str) -> str: {
+   let const i : int = t.find("|")
+   return t[i + 1:]
+}
+
+define function skipTrace(const v: str) -> bool: {
+   return v.startswith("define") or v.startswith("lambda")
+}
+
+define function tracedText(a: Analysis) -> str: {
+   let edits : list[Edit] = []
+   for const f in a.fns do: {
+      let pre : str = ""
+      for const p in f.params do: {
+         pre += f"\n__sfy_tr(\"d{f.id}:p:{p.name}\", {p.name})"
+      }
+      if pre !== "": { edits.append(Edit(f.bo + 1, f.bo + 1, pre + "\n")) }
+      let k : int = 0
+      while k < length(f.retStarts) do: {
+         if not skipTrace(f.retTexts[k]): { edits.append(Edit(f.retStarts[k], f.retEnds[k], f" __sfy_tr(\"d{f.id}:ret\", ({f.retTexts[k]}))")) }
+         k += 1
+      }
+   }
+   for const f in a.fns do: {
+      for const at in f.bareStarts do: { edits.append(Edit(at, at + 6, f"__sfy_tr(\"d{f.id}:ret\", None)\nreturn")) }
+   }
+   for const st in a.lets do: {
+      if not st.multi and not st.inFor and not skipTrace(st.value): { edits.append(Edit(st.vs, st.ve, f" __sfy_tr(\"s{st.id}\", ({st.value}))")) }
+   }
+   for const e in a.appends do: {
+      if not skipTrace(argOf(e.text)): { edits.append(Edit(e.start, e.end, f"__sfy_tr(\"{keyOf(e.text)}\", ({argOf(e.text)}))")) }
+   }
+   for const e in a.assigns do: {
+      if not skipTrace(argOf(e.text)): { edits.append(Edit(e.start, e.end, f"__sfy_tr(\"{keyOf(e.text)}\", ({argOf(e.text)}))")) }
+   }
+   return preamble().join("\n") + "\n" + applyEdits(a.tc, edits)
+}
+
+define function observations(const out: str) -> dict[str, list[str]]: {
+   let res : dict[str, list[str]] = {}
+   for const line in out.split("\n") do: {
+      if line.startswith("@@sfy|"): {
+         let const rest : str = line[6:]
+         let const k : str = keyOf(rest)
+         let const t : str = argOf(rest)
+         let cur : list[str] = res[k] if k is in res else []
+         if t is not in cur: { cur.append(t) }
+         res[k] = cur
+      }
+   }
+   return res
+}
+
+~ ---------------------------------------------------------------------------------------------------------------
+~ the conversion
+~ ---------------------------------------------------------------------------------------------------------------
+
+define function literalType(const s0: str) -> str: {
+   let const s : str = trimmed(s0)
+   if s === "true" or s === "false": { return "bool" }
+   if s === "None": { return "None" }
+   let const q : int = s.count("\"")
+   if q === 2 and s.endswith("\"") and (s.startswith("\"") or s.startswith("f\"")): { return "str" }
+   let body : str = s
+   if body.startswith("-"): { body = body[1:] }
+   if length(body) === 0: { return "" }
+   let digits : int = 0
+   let dots : int = 0
+   for const c in body.chars() do: {
+      if c.is_digit(): { digits += 1 }
+      elif c === ".": { dots += 1 }
+      else: { return "" }
+   }
+   if dots === 0 and digits > 0: { return "bigint" if digits > 18 else "int" }
+   if dots === 1 and digits > 0 and not body.startswith(".") and not body.endswith("."): { return "float" }
+   return ""
+}
+
+define function isPlace(const v: str) -> bool: {
+   if length(v) === 0 or not isIdStart(v[0]): { return false }
+   for const c in v.chars() do: {
+      if not (isIdPart(c) or c === "."): { return false }
+   }
+   return true
+}
+
+let const BASIC : list[str] = ["int", "str", "float", "bool", "list[int]", "list[str]", "list[float]", "dict[str, int]", "dict[str, str]", "bigint"]
+
+define class Conv: {
+   #public:
+      define function __construct__(text: str, runner: Runner) -> object: {
+         let self.runner : Runner = runner
+         let self.an : Analysis = Analysis(text)
+         let self.ty : Types = Types(self.an.parents)
+         let self.obs : dict[str, list[str]] = {}
+         let self.ran : bool = false
+         let self.note : str = ""
+         let self.firstMode : str = ""
+         let self.firstLine : str = ""
+      }
+
+      define function observe(const key: str) -> list[str]: {
+         if key is in self.obs: { return self.obs[key] }
+         return []
+      }
+
+      ~ run the probed copy
+      define function probe() -> None: {
+         let const out : str = self.runner.run(tracedText(self.an), "__sfy_trace.ymm")
+         self.obs = observations(out)
+         self.ran = true
+         if length(self.obs) === 0: { self.note = "the probed run saw no call (the program failed early, or only defines functions): types come from the text and the checker" }
+      }
+
+      define function retType(f: Fn) -> str: {
+         if f.name === "__construct__": { return "object" }
+         if f.name === "__destruct__": { return "None" }
+         if length(f.retStarts) === 0: { return "None" }
+         let const o : list[str] = self.observe(f"d{f.id}:ret")
+         let const t : str = self.ty.best(o)
+         if t !== "": { return t }
+         let lits : list[str] = []
+         for const r in f.retTexts do: {
+            let const l : str = literalType(r)
+            if l === "": { return "" }
+            if l is not in lits: { lits.append(l) }
+         }
+         if f.bareReturns() > 0: { lits.append("None") }
+         return self.ty.best(lits)
+      }
+
+      ~ *rest: the element types of the tuples seen; **opts: the value types of the dictionaries seen
+      define function variadicType(const f: Fn, const p: Param) -> str: {
+         let els : list[str] = []
+         for const o in self.observe(f"d{f.id}:p:{p.name}") do: {
+            let const a : list[str] = typeArgs(o)
+            if p.kind === "*" and typeHead(o) === "tuple": {
+               for const x in a do: {
+                  if x !== "" and x !== "?" and x !== "..." and x is not in els: { els.append(x) }
+               }
+            }
+            elif p.kind === "**" and typeHead(o) === "dict" and length(a) === 2 and a[1] !== "?": {
+               for const x in splitTop(a[1], "|") do: {
+                  if x is not in els: { els.append(x) }
+               }
+            }
+         }
+         if length(els) === 0: { return "" }
+         let const one : str = self.ty.many(els)
+         if one !== "": { return one }
+         return self.ty.union(els)
+      }
+
+      define function paramType(f: Fn, p: Param) -> str: {
+         if p.kind === "*" or p.kind === "**": { return self.variadicType(f, p) }
+         let const t : str = self.ty.best(self.observe(f"d{f.id}:p:{p.name}"))
+         if t !== "" and t !== "None": { return t }
+         if p.hasDefault: {
+            let const l : str = literalType(p.dflt)
+            if l !== "" and l !== "None": { return l }
+         }
+         if f.name === "main" and p.name === "args": { return "list[str]" }
+         return ""
+      }
+
+      ~ what replaces the `=` of a let: ":=" (the checker reads the type), ": T =", or "" (leave it)
+      define function letDecl(st: LetSite) -> str: {
+         if st.multi: { return "" if st.unpack else ":=" }
+         let seen : list[str] = []
+         for const x in self.observe(f"s{st.id}") do: { seen.append(x) }
+         let aobs : list[str] = []
+         for const k in self.obs.keys() do: {
+            if st.fn >= 0 and k === f"a:{st.fn}:{st.name}": { aobs += self.obs[k] }
+            elif st.fn < 0 and k.startswith("a:") and k.endswith(":" + st.name): { aobs += self.obs[k] }
+         }
+         let t : str = ""
+         let const v : str = st.value
+         let const emptyish : bool = v === "[]" or v === "{}" or v === "None" or v === "set()"
+         let const raw : list[str] = self.observe(f"s{st.id}")
+         if (v === "[]" or v === "set()") and length(raw) > 0: {
+            let elems : list[str] = self.observe("e:" + st.name)
+            let const e : str = self.ty.best(elems)
+            if e !== "": { t = ("list[" if v === "[]" else "set[") + e + "]" }
+         }
+         elif v === "{}" and length(raw) > 0: {
+            let const kt : str = self.ty.best(self.observe("k:" + st.name))
+            let const vt : str = self.ty.best(self.observe("v:" + st.name))
+            if kt !== "" and vt !== "": { t = f"dict[{kt}, {vt}]" }
+         }
+         elif not emptyish: { t = self.ty.best(seen + aobs) }
+         if t === "" or t === "None": { return ":=" }
+         if emptyish or isPlace(v) or t.contains("|"): { return ": " + t + " =" }
+         return ":="
+      }
+
+      define function build() -> str: {
+         let edits : list[Edit] = []
+         for const f in self.an.fns do: {
+            if not f.hasRet: {
+               let const rt : str = self.retType(f)
+               if rt !== "": { edits.append(Edit(f.pc + 1, f.pc + 1, " -> " + rt)) }
+            }
+            for const p in f.params do: {
+               if not p.typed: {
+                  let const pt : str = self.paramType(f, p)
+                  if pt !== "": { edits.append(Edit(p.nameEnd, p.nameEnd, ": " + pt)) }
+               }
+            }
+         }
+         for const st in self.an.lets do: {
+            let const d : str = self.letDecl(st)
+            if d !== "": { edits.append(Edit(st.eq, st.eq + 1, d)) }
+         }
+         let const body : str = applyEdits(self.an.tc, edits)
+         return self.withPragma(body)
+      }
+
+      ~ the pragma goes on line 1 so that no line moves (errors print line numbers): in place of a blank or comment first line,
+      ~ in front of the code of any other; a shebang line stays first and the pragma follows it on a line of its own
+      define function withPragma(body: str) -> str: {
+         let const nl : int = body.find("\n")
+         let const first : str = body[0:nl] if nl >= 0 else body
+         if body.startswith("#!"): {
+            self.firstMode = "shebang"
+            return first + "\n#mode=strict" + body[nl:]
+         }
+         let const t : str = trimmed(first)
+         if t === "" or t.startswith("~"): {
+            self.firstMode = "replaced"
+            self.firstLine = first
+            return "#mode=strict" + body[nl:] if nl >= 0 else "#mode=strict"
+         }
+         self.firstMode = "prefix"
+         return "#mode=strict " + body
+      }
+
+      ~ the form the user gets: the pragma on a line of its own, the first line as it was
+      define function unkeep(text: str) -> str: {
+         if self.firstMode === "prefix": { return "#mode=strict\n" + text[13:] }
+         if self.firstMode === "replaced": { return "#mode=strict\n" + self.firstLine + text[12:] }
+         return text
+      }
+
+      ~ the types the probed run saw at a parameter or return, one by one and as a union
+      define function hints(const fname: str, const pname: str) -> list[str]: {
+         let out : list[str] = []
+         for const f in self.an.fns do: {
+            if f.name === fname: {
+               let const o : list[str] = self.observe(f"d{f.id}:ret") if pname === "->" else self.observe(f"d{f.id}:p:{pname}")
+               for const x in o do: {
+                  if not self.ty.hole(x) and render(x) is not in out: { out.append(render(x)) }
+               }
+               let const u : str = self.ty.union(o)
+               if u !== "" and u is not in out: { out.append(u) }
+            }
+         }
+         return out
+      }
+
+      define function staticReturns(const fname: str) -> list[str]: {
+         let out : list[str] = []
+         for const f in self.an.fns do: {
+            if f.name === fname and not f.hasRet and length(f.retStarts) > 0: {
+               let lits : list[str] = []
+               for const r in f.retTexts do: {
+                  let const l : str = literalType(r)
+                  if l === "": {
+                     if r.startswith("not ") or r.contains("===") or r.contains("!==") or r.contains("<=") or r.contains(">="): { lits.append("bool") }
+                     else: { return out }
+                  }
+                  elif l is not in lits: { lits.append(l) }
+               }
+               if f.bareReturns() > 0: { lits.append("None") }
+               let const u : str = self.ty.best(lits)
+               if u !== "": { out.append(u) }
+            }
+         }
+         return out
+      }
+   #protected:
+   #private:
+}
+
+~ ---------------------------------------------------------------------------------------------------------------
+~ repair: the checker names what is still missing; candidate types are tried and the best one is kept
+~ ---------------------------------------------------------------------------------------------------------------
+
+define function quoted(const msg: str, const nth: int) -> str: {
+   let cur : int = 0
+   let k : int = 0
+   while k < nth do: {
+      let const a : int = msg.find("'", cur)
+      if a < 0: { return "" }
+      cur = msg.find("'", a + 1) + 1
+      if cur <= 0: { return "" }
+      k += 1
+   }
+   let const a : int = msg.find("'", cur)
+   if a < 0: { return "" }
+   let const b : int = msg.find("'", a + 1)
+   if b < 0: { return "" }
+   return msg[a + 1:b]
+}
+
+define class Repair: {
+   #public:
+      define function __construct__(runner: Runner, conv: Conv) -> object: {
+         let self.runner : Runner = runner
+         let self.conv : Conv = conv
+         let self.last : list[Diag] = []
+         let self.pickedAt : int = -1
+         let self.guesses : dict[int, str] = {}
+         let self.classes : list[str] = []
+         for const c in conv.an.parents.keys() do: {
+            if length(self.classes) < 6: { self.classes.append(c) }
+         }
+      }
+
+      define function guess(const line: int, const what: str) -> None: {
+         if line is in self.guesses: { self.guesses[line] = self.guesses[line] + "; " + what }
+         else: { self.guesses[line] = what + " (no value was seen)" }
+      }
+
+      define function count(errs: list[Diag], d: Diag) -> int: {
+         let n : int = 0
+         for const e in errs do: {
+            if e.same(d): { n += 1 }
+         }
+         return n
+      }
+
+      ~ the candidate text with the fewest errors among those that remove an error like d; "" when none does
+      ~ the first `sure` candidates come from what the run saw or from the text; the others are guesses and must lower the error count
+      define function pick(errs: list[Diag], d: Diag, texts: list[str], const sure: int) -> str: {
+         let const before : int = self.count(errs, d)
+         let bestText : str = ""
+         let bestN : int = 1000000
+         self.pickedAt = -1
+         let i : int = 0
+         for const t in texts do: {
+            let const e2 : list[Diag] = self.runner.errors(t)
+            if self.count(e2, d) < before and length(e2) < bestN and (i < sure or length(e2) < length(errs)): {
+               bestN = length(e2)
+               bestText = t
+               self.last = e2
+               self.pickedAt = i
+            }
+            i += 1
+            if bestN === 0: { break }
+         }
+         return bestText
+      }
+
+      define function cands(extra: list[str], tail: list[str]) -> list[str]: {
+         let out : list[str] = []
+         for const x in extra do: {
+            if x is not in out: { out.append(x) }
+         }
+         for const x in tail do: {
+            if x is not in out: { out.append(x) }
+         }
+         for const c in self.classes do: {
+            if c is not in out: { out.append(c) }
+         }
+         return out
+      }
+
+      define function mainHint(const fname: str) -> list[str]: {
+         let out : list[str] = []
+         if fname === "main": { out.append("list[str]") }
+         return out
+      }
+
+      define function fix(const text: str, errs: list[Diag], d: Diag) -> str: {
+         let const starts : list[int] = lineStarts(text.chars())
+         let const off : int = offsetOf(starts, d.line, d.col)
+         if off < 0 or off > length(text): { return "" }
+         let const lineEnd : int = text.find("\n", off) if text.find("\n", off) >= 0 else length(text)
+         let texts : list[str] = []
+         if d.code === "S0004": {
+            let name : str = quoted(d.msg, 0)
+            while name.startswith("*") or name.startswith("@") or name.startswith("$") do: { name = name[1:] }
+            let const fname : str = quoted(d.msg, 1)
+            let pos : int = off
+            while pos < off + 4 and not text[pos:].startswith(name) do: { pos += 1 }
+            if not text[pos:].startswith(name): { return "" }
+            let const at : int = pos + length(name)
+            let const hs : list[str] = self.conv.hints(fname, name) + self.mainHint(fname)
+            let const cs : list[str] = self.cands(hs, BASIC)
+            for const c in cs do: { texts.append(text[0:at] + ": " + c + text[at:]) }
+            let const got : str = self.pick(errs, d, texts, length(hs))
+            if got !== "" and self.pickedAt >= length(hs): { self.guess(d.line, f"guessed parameter {name}: {cs[self.pickedAt]}") }
+            return got
+         }
+         elif d.code === "S0005": {
+            let const fname : str = quoted(d.msg, 0)
+            let const po : int = text.find("(", off)
+            if po < 0: { return "" }
+            let mc : list[str] = maskText(text.chars())
+            let const pc : int = matchClose(mc, po, "(", ")")
+            if pc < 0: { return "" }
+            let const hs : list[str] = self.conv.hints(fname, "->") + self.conv.staticReturns(fname)
+            let const cs : list[str] = self.cands(hs, BASIC + ["None"])
+            for const c in cs do: { texts.append(text[0:pc + 1] + " -> " + c + text[pc + 1:]) }
+            let const got : str = self.pick(errs, d, texts, length(hs))
+            if got !== "" and self.pickedAt >= length(hs): { self.guess(d.line, f"guessed return type of {fname}: {cs[self.pickedAt]}") }
+            return got
+         }
+         elif d.code === "S0023": {
+            if d.msg.contains("would have the type None"): {
+               let const k : int = text.find(":=", off)
+               if k < 0 or k > lineEnd: { return "" }
+               for const c in self.cands([], ["int", "float", "str", "bool", "list[int]", "list[str]", "bigint"]) do: { texts.append(text[0:k] + ": " + c + " | None =" + text[k + 2:]) }
+            }
+            elif d.msg.contains("cannot be inferred: the value is "): {
+               let const k : int = text.find(":=", off)
+               if k < 0 or k > lineEnd: { return "" }
+               let const v : str = d.msg[d.msg.find("the value is ") + 13:]
+               texts.append(text[0:k] + ": " + v + " =" + text[k + 2:])
+            }
+            elif d.msg.contains("`[]`") or d.msg.contains("`{}`"): {
+               let const ls : int = starts[d.line - 1]
+               let const k : int = text[ls:off].rfind(":=")
+               if k < 0: { return "" }
+               let const at : int = ls + k
+               if d.msg.contains("`{}`"): {
+                  for const kt in ["str", "int"] do: {
+                     for const vt in ["int", "str", "float", "bool", "list[int]", "list[str]", "list[float]", "bigint"] do: { texts.append(text[0:at] + f": dict[{kt}, {vt}] =" + text[at + 2:]) }
+                  }
+               }
+               else: {
+                  for const c in self.cands([], BASIC) do: { texts.append(text[0:at] + f": list[{c}] =" + text[at + 2:]) }
+               }
+            }
+         }
+         elif d.code === "S0001": {
+            let const k : int = text.find("=", off)
+            if k < 0 or k > lineEnd or text[k + 1:k + 2] === "=": { return "" }
+            texts.append(text[0:k] + ":=" + text[k + 1:])
+         }
+         elif d.code === "S0017": {
+            let const nm : str = quoted(d.msg, 0)
+            let const fi : int = d.msg.find("found ")
+            let const ei : int = d.msg.find(", expected ")
+            if nm === "" or fi < 0 or ei < 0: { return "" }
+            let const found : str = d.msg[fi + 6:ei]
+            let const expected : str = d.msg[ei + 11:]
+            let const ds : int = text[0:off].rfind("let " + nm + " ")
+            let const dc : int = text[0:off].rfind("let " + nm + ":")
+            let const at : int = max(ds, dc)
+            if at < 0: { return "" }
+            let const eol : int = text.find("\n", at) if text.find("\n", at) >= 0 else length(text)
+            let const eq : int = text.find("=", at)
+            let const colon : int = text.find(":", at)
+            if eq < 0 or eq > eol or colon < 0 or colon > eq: { return "" }
+            let const isInfer : bool = text[colon:colon + 2] === ":="
+            let const b : int = eq if not isInfer else colon + 2
+            for const c in [expected + " | " + found, found] do: {
+               let const nt : str = text[0:colon] + ": " + c + " =" + text[b + (1 if not isInfer else 0):]
+               texts.append(nt)
+            }
+         }
+         if length(texts) === 0: { return "" }
+         let const sure : int = length(texts) if d.code !== "S0023" or d.msg.contains("the value is ") else 0
+         let const got : str = self.pick(errs, d, texts, sure)
+         if got !== "" and sure === 0: { self.guess(d.line, "guessed the type of this variable") }
+         return got
+      }
+
+      define function run(text0: str) -> str: {
+         let text : str = text0
+         let errs : list[Diag] = self.runner.errors(text)
+         let stuck : list[str] = []
+         let rounds : int = 0
+         while length(errs) > 0 and rounds < 200 do: {
+            rounds += 1
+            let progressed : bool = false
+            for const d in errs do: {
+               let const key : str = f"{d.code}|{d.line}|{d.msg}"
+               if key is in stuck: { continue }
+               let const r : str = self.fix(text, errs, d)
+               if r !== "": {
+                  text = r
+                  errs = self.last
+                  progressed = true
+                  break
+               }
+               stuck.append(key)
+            }
+            if not progressed: { break }
+         }
+         return text
+      }
+   #protected:
+   #private:
+}
+
+~ a `~ strictify: review:` comment above each line that has a note
+define function markNotes(const text: str, const notes: dict[int, str]) -> str: {
+   let const lines : list[str] = text.split("\n")
+   let out : list[str] = []
+   let i : int = 1
+   for const ln in lines do: {
+      let ind : int = 0
+      while ind < length(ln) and (ln[ind] === " " or ln[ind] === "\t") do: { ind += 1 }
+      if i is in notes and i > 1: { out.append(ln[0:ind] + "~ strictify: review: " + notes[i]) }
+      out.append(ln)
+      if i === 1 and 1 is in notes: { out.append("~ strictify: review: line 1: " + notes[1]) }
+      i += 1
+   }
+   return out.join("\n")
+}
+
+~ ---------------------------------------------------------------------------------------------------------------
+~ files and the command line
+~ ---------------------------------------------------------------------------------------------------------------
+
+define function usage() -> str: {
+   return "usage: ymm strictify [-o OUT | --in-place | --check] [--no-run] [--no-verify] [--keep-lines] [--ymm PATH] [--quiet] file.ymm...\n(docs/strictify.md)"
+}
+
+define function parseArgs(argv: list[str]) -> Options: {
+   let o : Options = Options()
+   let const fromEnv : str | None = Os.Env("YMM")
+   o.ymm = fromEnv if fromEnv is not None and fromEnv !== "" else "ymm"
+   let i : int = 1
+   while i < length(argv) do: {
+      let const a : str = argv[i]
+      let const hasNext : bool = i + 1 < length(argv)
+      if a === "--": { i += 0 }
+      elif a === "-o" and hasNext: {
+         i += 1
+         o.output = argv[i]
+      }
+      elif a === "--ymm" and hasNext: {
+         i += 1
+         o.ymm = argv[i]
+      }
+      elif a === "--timeout" and hasNext: {
+         i += 1
+         o.timeout = int(argv[i])
+      }
+      elif a === "--in-place": { o.inPlace = true }
+      elif a === "--check": { o.check = true }
+      elif a === "--no-run": { o.noRun = true }
+      elif a === "--no-verify": { o.noVerify = true }
+      elif a === "--keep-lines": { o.keepLines = true }
+      elif a === "--quiet": { o.quiet = true }
+      elif a === "-h" or a === "--help": {
+         print(usage() + "\n")
+         System.Exit(0)
+      }
+      elif a.startswith("-") and length(a) > 1: { throw ToolError(f"unknown option {a}\n" + usage()) }
+      else: { o.files.append(a) }
+      i += 1
+   }
+   if length(o.files) === 0: { throw ToolError(usage()) }
+   if o.output !== "" and (length(o.files) > 1 or o.inPlace): { throw ToolError("-o takes one input file and no --in-place") }
+   return o
+}
+
+define function stripFinished(const out: str) -> str: {
+   let keep : list[str] = []
+   for const l in out.split("\n") do: {
+      if not l.startswith("Program finished"): { keep.append(l) }
+   }
+   return keep.join("\n")
+}
+
+define class Outcome: {
+   #public:
+      define function __construct__() -> object: {
+         let self.text : str = ""
+         let self.errors : int = 0
+         let self.differs : bool = false
+         let self.note : str = ""
+         let self.runs : int = 0
+      }
+   #protected:
+   #private:
+}
+
+~ the text with one declaration widened: `let k: int` that got a float (`k **= -1`) or a bigint (`big *= 4`) at run time
+define function widened(const text: str, const name: str, const oldT: str, const newT: str) -> str: {
+   let const inferred : int = text.find("let " + name + " :=")
+   if inferred >= 0: {
+      let const k : int = text.find(":=", inferred)
+      return text[0:k] + ": " + newT + " =" + text[k + 2:]
+   }
+   let const typed : int = text.find("let " + name + " : " + oldT + " =")
+   if typed >= 0: {
+      let const k : int = text.find(oldT, typed + 4 + length(name))
+      return text[0:k] + newT + text[k + length(oldT):]
+   }
+   return ""
+}
+
+~ [name, old type, new type] of the run-time error "a value of another type went into a typed variable", or []
+define function typeMismatch(err: str, const text: str) -> list[str]: {
+   let at : int = err.find("Type mismatch for '")
+   if at >= 0: {
+      let const rest : str = err[at + 19:]
+      let const name : str = rest[0:rest.find("'")]
+      let const m : str = rest[rest.find("expected ") + 9:]
+      let const gotT : str = m[m.find("got ") + 4:]
+      return [name, m[0:m.find("(")], gotT[0:gotT.find("(")]]
+   }
+   at = err.find("it holds ")
+   let const bigger : bool = err.contains("no growing into a BigInt")
+   if at < 0 and not bigger: { return [] }
+   let oldT : str = "int"
+   let newT : str = "bigint"
+   if not bigger: {
+      let const m : str = err[at + 9:]
+      oldT = m[0:m.find("(")]
+      let const gotT : str = m[m.find("got ") + 4:]
+      newT = gotT[0:gotT.find("(")]
+   }
+   let const loc : int = err.find("--> ")
+   if loc < 0: { return [] }
+   let const parts : list[str] = trimmed(err[loc + 4:err.find("\n", loc)]).split(":")
+   if length(parts) < 3: { return [] }
+   let const lines : list[str] = text.split("\n")
+   let const ln : int = int(parts[length(parts) - 2])
+   if ln < 1 or ln > length(lines): { return [] }
+   let const w : str = wordAt(lines[ln - 1].chars(), skipWs(lines[ln - 1].chars(), 0))
+   if w === "": { return [] }
+   return [w, oldT, newT]
+}
+
+define function convertFile(o: Options, path: str) -> Outcome: {
+   let res : Outcome = Outcome()
+   let const text : str = readFile(path)
+   let const dir : str = dirOf(absPath(path))
+   let runner : Runner = Runner(o.ymm, dir, o.timeout)
+   if text.startswith("#mode=strict") or text.contains("\n#mode=strict"): {
+      res.text = text
+      res.note = "already strict"
+      res.errors = length(runner.errors(text))
+      return res
+   }
+   let conv : Conv = Conv(text, runner)
+   if not o.noRun: { conv.probe() }
+   let draft : str = conv.build()
+   let rep : Repair = Repair(runner, conv)
+   let fixed : str = rep.run(draft)
+   let left : list[Diag] = runner.errors(fixed)
+   res.note = conv.note
+   if length(left) === 0 and not o.noVerify: {
+      let const want : str = stripFinished(runner.runFull(text, "__sfy_new.ymm")[0])
+      let tries : int = 0
+      while tries < 8 do: {
+         tries += 1
+         let const got : list[str] = runner.runFull(fixed, "__sfy_new.ymm")
+         if stripFinished(got[0]) === want: { break }
+         let const mm : list[str] = typeMismatch(got[1], fixed)
+         if length(mm) === 0: {
+            res.differs = true
+            break
+         }
+         let const next : str = widened(fixed, mm[0], mm[1], mm[2])
+         if next === "" or (mm[1] !== "int" or (mm[2] !== "float" and mm[2] !== "bigint")): {
+            res.differs = true
+            break
+         }
+         fixed = next
+      }
+      left = runner.errors(fixed)
+   }
+   res.errors = length(left)
+   let notes : dict[int, str] = {}
+   for const e in left do: {
+      if e.line >= 1 and e.line is not in notes: { notes[e.line] = f"{e.code} {e.name}: {e.msg}" }
+   }
+   for const k in rep.guesses.keys() do: {
+      if k is not in notes: { notes[k] = rep.guesses[k] }
+   }
+   if length(notes) > 0: { fixed = markNotes(fixed, notes) }
+   if not o.keepLines: { fixed = conv.unkeep(fixed) }
+   if res.differs: {
+      let const nl : int = fixed.find("\n")
+      fixed = fixed[0:nl + 1] + "~ strictify: review: the output of this program differs from the dynamic original on a test run\n" + fixed[nl + 1:]
+   }
+   res.text = fixed
+   res.runs = runner.runs
+   return res
+}
+
+define function main() -> None: {
+   try: {
+      let const o : Options = parseArgs(System.Args())
+      let failed : int = 0
+      for const path in o.files do: {
+         let const r : Outcome = convertFile(o, path)
+         let const bad : bool = r.errors > 0 or r.differs
+         if bad: { failed += 1 }
+         if not o.quiet: {
+            let msg : str = f"strictify: {path}: " + ("converted" if not bad else ("does not pass the checker yet: " + f"{r.errors}" + " error(s) marked with '~ strictify: review:'" if r.errors > 0 else "output differs from the original"))
+            if r.note !== "": { msg += " (" + r.note + ")" }
+            eprintln(msg)
+         }
+         if o.check: { continue }
+         if o.inPlace: {
+            writeFile(path + ".bak", readFile(path))
+            writeFile(path, r.text)
+         }
+         elif o.output !== "": { writeFile(o.output, r.text) }
+         else: { print(r.text) }
+      }
+      System.Exit(1 if failed > 0 else 0)
+   }
+   catch ToolError as e do: {
+      eprintln("strictify: " + e.message)
+      System.Exit(2)
+   }
+}

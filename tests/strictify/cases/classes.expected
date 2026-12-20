@@ -1,0 +1,37 @@
+#mode=strict
+define class Shape: {
+   #public:
+      define function __construct__(name: str) -> object: {
+         let self.name : str = name
+         let self.sides : list[int] = []
+      }
+      define function add_side(length: int) -> None: {
+         self.sides.append(length)
+      }
+      define function perimeter() -> int: {
+         let total := 0
+         for s in self.sides do: { total = total + s }
+         return total
+      }
+   #protected:
+   #private:
+}
+
+define class Square: inherits Shape: {
+   #public:
+      define function __construct__(size: int) -> object: {
+         super().__construct__("square")
+         for i in range(0, 4) do: { self.add_side(size) }
+      }
+   #protected:
+   #private:
+}
+
+define function describe(shape: Square) -> str: {
+   return shape.name + " " + f"{shape.perimeter()}"
+}
+
+define function main() -> None: {
+   let sq := Square(3)
+   println(describe(sq))
+}

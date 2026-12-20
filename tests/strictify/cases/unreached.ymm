@@ -1,0 +1,12 @@
+~ never_called is not reached by the program: strictify cannot learn its types from a run
+define function never_called(x, y): {
+   return x * y
+}
+
+define function double(n): {
+   return n * 2
+}
+
+define function main(): {
+   println(double(21))
+}

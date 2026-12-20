@@ -1,0 +1,22 @@
+#mode=strict
+define function find(items: list[int], wanted: int) -> int | None: {
+   let at := 0
+   for it in items do: {
+      if it === wanted: { return at }
+      at += 1
+   }
+   return None
+}
+
+define function half(x: int | float) -> float: {
+   return x / 2
+}
+
+define function main() -> None: {
+   let hit : int | None = find([4, 5, 6], 5)
+   let miss : int | None = find([4, 5, 6], 9)
+   println(hit)
+   println(miss)
+   println(half(3))
+   println(half(4.5))
+}

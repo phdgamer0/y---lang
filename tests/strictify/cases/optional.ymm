@@ -1,0 +1,21 @@
+define function find(items, wanted): {
+   let at = 0
+   for it in items do: {
+      if it === wanted: { return at }
+      at += 1
+   }
+   return None
+}
+
+define function half(x): {
+   return x / 2
+}
+
+define function main(): {
+   let hit = find([4, 5, 6], 5)
+   let miss = find([4, 5, 6], 9)
+   println(hit)
+   println(miss)
+   println(half(3))
+   println(half(4.5))
+}

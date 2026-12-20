@@ -1,0 +1,9 @@
+~ a function-typed parameter: the converter marks it for review and exits with status 1
+define function apply_twice(f, x): {
+   return f(f(x))
+}
+
+define function main(): {
+   let inc = define lambda function(v): { return v + 1 }
+   println(apply_twice(inc, 3))
+}
