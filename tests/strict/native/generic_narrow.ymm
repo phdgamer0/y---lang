@@ -64,7 +64,7 @@ define class Box[T]: {
 
 define function classify[T](const x: T) -> str: {
    let tag := "plain"
-   if x is Circle as const c: { tag = "circle" } elif x is str or x is bool: { tag = "str-or-bool" }
+   if x is Circle as const _c: { tag = "circle" } elif x is str or x is bool: { tag = "str-or-bool" }
    if not (x is int): { return tag }
    return "int-" + tag
 }

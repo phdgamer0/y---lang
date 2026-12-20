@@ -1,13 +1,3 @@
-warning[W0001 unused-variable]: 'c' is never read
-  --> ok_generic_narrow.Y:67:28
-   |
-67 |    if x is Circle as const c: { tag = "circle" } elif x is str or x is bool: { tag = "str-or-bool" }
-   |                            ^
-   = help: remove it, or start its name with '_' if it is unused on purpose
-   = suggestion: mark it as unused on purpose: `_c`
-67 ~    if x is Circle as const _c: { tag = "circle" } elif x is str or x is bool: { tag = "str-or-bool" }
-
-warning: ok_generic_narrow.Y (1 warning)
 int 5
 str hi!
 other 2.5
