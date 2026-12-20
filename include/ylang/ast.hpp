@@ -159,6 +159,7 @@ struct TypeSpec {
 	vector<std::shared_ptr<TypeSpec>> alts;
 	string className; // base is INSTANCE: only instances of this class (or a subclass) fit; base is CLASS (`class[Shape]`): only that class or a subclass
 	bool isJson = false; // `json` (2026-12-19): alts are None, bool, int, bigint, float, str, list, dict (all the VM checks); the strict checker knows the type
+	bool fromTvar = false; // an instance's parameter written `T`: the bound type came from a type parameter (generics 3: the VM keeps an int in it, the checker converts at the call)
 	string tvar;			// a type parameter of the enclosing generic declaration (base is NOTYPE: the VM does not check it)
 	std::shared_ptr<TypeSpec> tbound; // generics 2: the constraint of that type parameter (`[T: int | float]`), checker only
 	vector<std::shared_ptr<TypeSpec>> typeArgs; // base is INSTANCE: `Stack[int]` (the VM checks only the class)
@@ -187,6 +188,7 @@ struct ParamSpec {
 	int line = 0, col = 0; // where the name is written (strict mode points here)
 	bool written = false;  // `: T` was written (spec/type alone cannot tell `x` from `x: NoType`)
 	const SType *sty = nullptr; // strict files: the parameter's static type
+	bool viaTvar = false; // generics 3: an instance parameter written `T` (see TypeSpec::fromTvar)
 	bool readOnly = false; // the compiler proved a typed flat collection parameter is only read (src/readonly_param.hpp): the call skips the copy
 };
 // `function<<@a, $b, c, *>>(...)`: what a lambda or nested function takes from the scope that creates it, when it is created

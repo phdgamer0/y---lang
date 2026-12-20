@@ -1105,6 +1105,7 @@ Expr *Parser::parsePrimary() {
 					if (!paramNames.insert(pname).second)
 						throw SyntaxError("Duplicate parameter name '" + pname + "'", tokens[pos - 1].line, tokens[pos - 1].col);
 					std::shared_ptr<TypeSpec> pspec = nullptr;
+					bool viaT = false;
 					ValueType ptype = ValueType::NOTYPE;
 					Expr *defaultExpr = nullptr;
 					if (match(TokenType::COLON)) {
@@ -1121,6 +1122,7 @@ Expr *Parser::parsePrimary() {
 							mode = CopyMode::REF;
 						if (pspec->alts.empty() && pspec->isConst)
 							isConst = true;
+						viaT = pspec->fromTvar || (pspec->alts.size() == 1 && pspec->alts[0]->fromTvar);
 						if (pspec->isPlain())
 							pspec = nullptr;
 					}
@@ -1136,6 +1138,7 @@ Expr *Parser::parsePrimary() {
 					}
 					params.push_back({pname, mode, ptype, defaultExpr, nullptr, isConst,
 						isVariadic, isKwargs, pspec, pnameLine, pnameCol, pwritten});
+					params.back().viaTvar = viaT;
 				} while (match(TokenType::COMMA));
 			}
 			consume(TokenType::RPAREN, "Expected ')' after parameters");
@@ -1586,6 +1589,7 @@ std::shared_ptr<TypeSpec> Parser::parseTypeSpec(bool topLevel, bool elemConst) {
 			t = tokens[pos - 1].value;
 			if (tsubst.count(t)) { // making an instance: the type parameter is the type it is bound to
 				auto b = std::make_shared<TypeSpec>(*tsubst[t]);
+				b->fromTvar = true;
 				b->isRef |= a->isRef;
 				b->isConst |= a->isConst;
 				alts.push_back(b);
@@ -2323,6 +2327,7 @@ Stmt *Parser::parseStmt() {
 					if (!paramNames.insert(pname).second)
 						throw SyntaxError("Duplicate parameter name '" + pname + "'", tokens[pos - 1].line, tokens[pos - 1].col);
 					std::shared_ptr<TypeSpec> pspec = nullptr;
+					bool viaT = false;
 					ValueType ptype = ValueType::NOTYPE;
 					Expr *defaultExpr = nullptr;
 					if (match(TokenType::COLON)) {
@@ -2339,6 +2344,7 @@ Stmt *Parser::parseStmt() {
 							mode = CopyMode::REF;
 						if (pspec->alts.empty() && pspec->isConst)
 							isConst = true;
+						viaT = pspec->fromTvar || (pspec->alts.size() == 1 && pspec->alts[0]->fromTvar);
 						if (pspec->isPlain())
 							pspec = nullptr;
 					}
@@ -2354,6 +2360,7 @@ Stmt *Parser::parseStmt() {
 					}
 					params.push_back({pname, mode, ptype, defaultExpr, nullptr, isConst,
 						isVariadic, isKwargs, pspec, pnameLine, pnameCol, pwritten});
+					params.back().viaTvar = viaT;
 				} while (match(TokenType::COMMA));
 			}
 			consume(TokenType::RPAREN, "Expected ')' after function parameters");
