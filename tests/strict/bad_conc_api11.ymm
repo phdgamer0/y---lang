@@ -1,0 +1,16 @@
+#mode=strict
+~ concurrency 1.1: a write through a read guard, wrong types for RwLock / Task.map / Task.fold, a reference captured by Task.each
+define function main() -> None: {
+   let const rw := RwLock[list[int]]([1, 2, 3])
+   let r := rw.read()
+   r.append(4)
+   r = [9]
+   let bad: RwLock[int] = RwLock[str]("x")
+   let const strs: list[int] = Task.map([1, 2], define lambda function<<>>(x: int) -> str: { return "s" })
+   let const total: str = Task.fold([1, 2], 0, define lambda function<<>>(acc: int, x: int) -> int: { return acc + x }, define lambda function<<>>(a: int, b: int) -> int: { return a + b })
+   let count := 0
+   Task.each([1, 2], define lambda function<<@count>>(x: int) -> None: { count = count + x })
+   let t := spawn<<>>: { return 1 }
+   t.cancel_after("soon")
+   println(r, bad, strs, total, count)
+}

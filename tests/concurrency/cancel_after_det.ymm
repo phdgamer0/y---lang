@@ -1,0 +1,16 @@
+~ flags: --deterministic=4
+~ under --deterministic the deadline is on the virtual clock: no real waiting, the same result for the same seed
+define function main(): {
+   let slow = spawn<<>>: {
+      try: { sleep(1000) } catch DeadlineError do: { println("slow: deadline") }
+   }
+   let fast = spawn<<>>: {
+      sleep(0.5)
+      println("fast: done")
+   }
+   slow.cancel_after(2.5)
+   fast.cancel_after(2.5)
+   slow.join()
+   fast.join()
+   println(slow.timed_out(), fast.timed_out())
+}

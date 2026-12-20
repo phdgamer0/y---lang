@@ -141,6 +141,7 @@ struct BaseError : LangError {
 	X(AggregateError, RuntimeError, -3570000, "several tasks failed at one scope exit")               \
 	X(CancelledError, BaseError, -3580000, "the task was cancelled (not an Error: `catch Error` never sees it)") \
 	X(FFIError, SystemError, -3710000, "a foreign function could not be declared, loaded or called")
+	X(DeadlineError, CancelledError, -3590000, "a task was cancelled by its own `cancel_after` deadline")
 
 #define YLANG_DEFINE_ERROR(Name, Parent, Code, Doc)                     \
 	struct Name : Parent {                                              \

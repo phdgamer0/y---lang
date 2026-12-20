@@ -346,7 +346,7 @@ static void probeImportedGenerics(const string &modulePath, const std::set<strin
 		out.insert(found.begin(), found.end());
 }
 Parser::Parser(vector<Token> &t) : tokens(t) {
-	for (const char *n : {"Channel", "Atomic", "Mutex"}) // built-in generic constructors: `Channel[int](4)` (the element type travels as a marker string, see concTypeMarker)
+	for (const char *n : {"Channel", "Atomic", "Mutex", "RwLock"}) // built-in generic constructors: `Channel[int](4)` (the element type travels as a marker string, see concTypeMarker)
 		genericNames.insert(n);
 	for (size_t i = 0; i + 3 < tokens.size(); i++) // `import a, b from "file.ymm"` / `import * from "file.ymm"`
 		if (tokens[i].type == TokenType::IMPORT) {
@@ -994,6 +994,18 @@ bool Parser::parseCaptureList(vector<CaptureSpec> &out) {
 	return true;
 }
 
+// `at low`, `at normal`, `at high` after a spawn: 0, 1, 2; -1 when there is none
+int Parser::parseSpawnPriority() {
+	if (!(peek().type == TokenType::IDENTIFIER && peek().value == "at" && pos + 1 < tokens.size() && tokens[pos + 1].type == TokenType::IDENTIFIER && tokens[pos + 1].line == peek().line))
+		return -1;
+	const Token &lv = tokens[pos + 1];
+	int prio = lv.value == "low" ? 0 : lv.value == "normal" ? 1 : lv.value == "high" ? 2 : -1;
+	if (prio < 0)
+		throw SyntaxError("a task priority is `low`, `normal` or `high` (`spawn work(5) at low`), not '" + lv.value + "'", lv.line, lv.col);
+	advance();
+	advance();
+	return prio;
+}
 Expr *Parser::parsePrimary() {
 		Expr *expr = nullptr;
 		Token startTok = peek();
@@ -1008,6 +1020,7 @@ Expr *Parser::parsePrimary() {
 				advance();
 				vector<CaptureSpec> caps;
 				parseCaptureList(caps);
+				int prio = parseSpawnPriority();
 				consume(TokenType::COLON, "Expected ':' before the task body (`spawn<<captures>>: { ... }`)");
 				const size_t bodyStart = pos;
 				vector<Stmt *> body = parseBlock();
@@ -1023,7 +1036,11 @@ Expr *Parser::parsePrimary() {
 				setPos(lam, startTok);
 				vector<Expr *> sargs{lam};
 				vector<CopyMode> smodes{CopyMode::SHALLOW};
-				return setPos(new CallExpr("__spawn_block", sargs, smodes), startTok);
+				if (prio >= 0) { // `at low|normal|high`: the level goes in front as a number
+					sargs.insert(sargs.begin(), setPos(new NumberExpr((double)prio, false, std::to_string(prio)), startTok));
+					smodes.insert(smodes.begin(), CopyMode::SHALLOW);
+				}
+				return setPos(new CallExpr(prio >= 0 ? "__spawn_block_at" : "__spawn_block", sargs, smodes), startTok);
 			}
 			if (nx.type == TokenType::IDENTIFIER) {
 				advance();
@@ -1038,10 +1055,40 @@ Expr *Parser::parsePrimary() {
 						sargs.push_back(tc->args[i]);
 						smodes.push_back(i < tc->modes.size() ? tc->modes[i] : CopyMode::SHALLOW);
 					}
-					return setPos(new CallExpr("__spawn", sargs, smodes), startTok);
+					int prio = parseSpawnPriority();
+					if (prio >= 0) {
+						sargs.insert(sargs.begin(), setPos(new NumberExpr((double)prio, false, std::to_string(prio)), startTok));
+						smodes.insert(smodes.begin(), CopyMode::SHALLOW);
+					}
+					return setPos(new CallExpr(prio >= 0 ? "__spawn_at" : "__spawn", sargs, smodes), startTok);
 				}
 				throw SyntaxError("`spawn` needs a function call (`spawn work(5)`) or a capture list and a body (`spawn<<x>>: { ... }`)", startTok.line, startTok.col);
 			}
+		}
+		// `Thread.start<<caps>>: { body }` (concurrency 1.1): a thread is a task with its own handle class; a plain `Thread.start(f, args)` is an ordinary method call
+		if (startTok.type == TokenType::IDENTIFIER && startTok.value == "Thread" && pos + 3 < tokens.size() && tokens[pos + 1].type == TokenType::DOT && tokens[pos + 2].type == TokenType::IDENTIFIER && tokens[pos + 2].value == "start" && tokens[pos + 3].type == TokenType::BITWISE_SHL && !classNames.count("Thread")) {
+			ByteCodeCompiler::programSpawns = g_ymcNeedsCaps = true;
+			advance();
+			advance();
+			advance();
+			vector<CaptureSpec> caps;
+			parseCaptureList(caps);
+			consume(TokenType::COLON, "Expected ':' before the thread body (`Thread.start<<captures>>: { ... }`)");
+			const size_t bodyStart = pos;
+			vector<Stmt *> body = parseBlock();
+			bool returnsValue = false;
+			for (size_t k = bodyStart; k + 1 < pos; k++)
+				if (tokens[k].type == TokenType::RETURN && tokens[k + 1].type != TokenType::RBRACE && tokens[k + 1].line == tokens[k].line)
+					returnsValue = true;
+			auto *lam = new LambdaExpr({}, returnsValue ? ValueType::NOTYPE : ValueType::NONE, {}, false, body, false, false);
+			lam->captures = caps;
+			lam->hasCaptures = true;
+			lam->retWritten = !returnsValue;
+			lam->spawnBody = returnsValue;
+			setPos(lam, startTok);
+			vector<Expr *> sargs{lam};
+			vector<CopyMode> smodes{CopyMode::SHALLOW};
+			return setPos(new CallExpr("__thread_block", sargs, smodes), startTok);
 		}
 		if (match(TokenType::DEFINE)) {
 			if (match(TokenType::CACHED)) {
@@ -1439,7 +1486,7 @@ Expr *Parser::parsePrimary() {
 					}
 					consume(TokenType::RPAREN, "Expected ')' to close the call");
 				if (auto v = dynamic_cast<VarExpr *>(expr)) {
-					if (!v->typeArgs.empty() && (v->name == "Channel" || v->name == "Atomic" || v->name == "Mutex") && !classNames.count(v->name)) { // the element type goes in front as a marker string
+					if (!v->typeArgs.empty() && (v->name == "Channel" || v->name == "Atomic" || v->name == "Mutex" || v->name == "RwLock") && !classNames.count(v->name)) { // the element type goes in front as a marker string
 						args.insert(args.begin(), setPos(new StringExpr(string("\x01T:") + v->typeArgs[0]->str()), startTok));
 						modes.insert(modes.begin(), CopyMode::SHALLOW);
 					}

@@ -231,7 +231,7 @@ std::string SType::str() const {
 	case TK::Pair: return list("pair[");
 	case TK::Tuple: return flex ? "tuple[" + args[0]->str() + ", ...]" : list("tuple[");
 	case TK::Class:
-		if (!args.empty() && (name == "task" || name == "channel" || name == "mutex" || name == "atomic")) return std::string(1, (char)(name[0] - 32)) + name.substr(1) + "[" + args[0]->str() + "]";
+		if (!args.empty() && (name == "task" || name == "thread" || name == "channel" || name == "mutex" || name == "rwlock" || name == "atomic")) return (name == "rwlock" ? std::string("RwLock") : std::string(1, (char)(name[0] - 32)) + name.substr(1)) + "[" + args[0]->str() + "]";
 		return name == "path" ? "Path" : name == "permission" ? "Permission" : name == "serial" ? "Serial" : gStrictClassDisplay ? gStrictClassDisplay(name) : name; // the FileStream types are written with a capital
 	case TK::ClassObj: return name.empty() ? "class" : "class[" + name + "]";
 	case TK::Enum: return name;
@@ -535,6 +535,10 @@ static const char *kRows = R"ROWS(
 .__shield_end() -> None
 .Channel(*any) -> channel[any]
 .Mutex(*any) -> mutex[any]
+.RwLock(*any) -> rwlock[any]
+.__spawn_at(int, any, *any) -> task[any]
+.__spawn_block_at(int, any) -> task[any]
+.__thread_block(any) -> thread[any]
 .Atomic(*any) -> atomic[any]
 .__select_new(bool, any) -> selecth
 .__ffi_bind(int, str) -> int
@@ -1228,6 +1232,17 @@ task[U].join() -> U
 task.done() -> bool
 task.cancel() -> None
 task.cancelled() -> bool
+task.cancel_after(num | None) -> None
+task.timed_out() -> bool
+thread[U].join() -> U
+thread.done() -> bool
+thread.cancel() -> None
+thread.cancelled() -> bool
+thread.cancel_after(num | None) -> None
+thread.timed_out() -> bool
+@Task.each(seq[T], function[(T) -> None]) -> None
+@Task.map(seq[T], function[(T) -> U]) -> list[U]
+@Task.fold(seq[T], U, function[(U, T) -> U], function[(U, U) -> U]) -> U
 channel[T].send(T, num?) -> None
 channel[T].recv(num?) -> T
 channel[T].try_send(T) -> bool
@@ -1238,6 +1253,10 @@ channel.len() -> int
 channel.capacity() -> int
 mutex[T].lock() -> T
 mutex[T].try_lock() -> T | None
+rwlock[T].read() -> T
+rwlock[T].write() -> T
+rwlock[T].try_read() -> T | None
+rwlock[T].try_write() -> T | None
 atomic[T].load() -> T
 atomic[T].store(T) -> None
 atomic[T].exchange(T) -> T
@@ -1408,7 +1427,7 @@ const std::map<std::string, TypeP> &strictModuleConstants(const std::string &mod
 }
 bool strictKnownModule(const std::string &module) { return module == "Math" || module == "Random" || module == "Time" || module == "Os" || module == "System" || module == "Regex" || module == "FileStream" || module == "Events" || module == "Serial" || module == "Vector" || module == "Ffi" || strictLibrary(module) != nullptr; }
 // S19: handles of the libraries, typed as a class that no user class can have; their methods are rows of the scope `file`
-bool strictOpaqueClass(const std::string &name) { return libOpaque().count(name) || name == "file" || name == "path" || name == "permission" || name == "serial" || name == "task" || name == "channel" || name == "mutex" || name == "atomic" || name == "selecth"; }
+bool strictOpaqueClass(const std::string &name) { return libOpaque().count(name) || name == "file" || name == "path" || name == "permission" || name == "serial" || name == "task" || name == "thread" || name == "channel" || name == "mutex" || name == "rwlock" || name == "atomic" || name == "selecth"; }
 
 TypeP strictAnyWith(const std::string &name, const std::vector<TypeP> &args);
 namespace {
@@ -1517,8 +1536,8 @@ struct RowParser {
 		if (n == "list") return tList(a[0]);
 		if (n == "set") return tSet(a[0]);
 		if (n == "vector") return tVector(a[0]);
-		if ((n == "task" || n == "channel" || n == "mutex" || n == "atomic") && a.size() == 1) return tClassArgs(n, a);
-		if (n == "task" || n == "channel" || n == "mutex" || n == "atomic" || n == "selecth") return tClass(n.c_str()); // concurrency handles (VM only; element types are erased)
+		if ((n == "task" || n == "thread" || n == "channel" || n == "mutex" || n == "rwlock" || n == "atomic") && a.size() == 1) return tClassArgs(n, a);
+		if (n == "task" || n == "thread" || n == "channel" || n == "mutex" || n == "rwlock" || n == "atomic" || n == "selecth") return tClass(n.c_str()); // concurrency handles (VM only; element types are erased)
 		if (n == "file") return tClass("file");
 		if (n == "path") return tClass("path");
 		if (n == "permission") return tClass("permission");

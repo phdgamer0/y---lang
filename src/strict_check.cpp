@@ -54,15 +54,16 @@ const std::vector<LintInfo> &strictTable() {
 		{"generic-narrow", "a type test on a value whose type is a type parameter that generics cannot narrow (a collection, a fixed-width type, a downcast to a subclass)"},
 		{"generic-unsupported", "a generic form generics do not have (an overload of a generic that the VM could not tell apart, a generic class defined twice, a nested generic function, a generic imported from a module that needs a name its importer lacks, a generic function used as a value without type arguments)"},
 		{"generic-bound", "a type argument that breaks the constraint of a type parameter (`[T: int | float]`, `[T: Shape]`)"},
-		{"transfer-reference", "an `@x` (or `@const x` of a variable that is not const) given to a task or channel where x is not a Mutex, Atomic, Channel or Task: a value cannot cross a task as a reference"},
+		{"transfer-reference", "an `@x` (or `@const x` of a variable that is not const) given to a task or channel where x is not a Mutex, RwLock, Atomic, Channel or Task: a value cannot cross a task as a reference"},
 		{"transfer-file", "a FileStream (or a collection of them) given to a task or sent through a channel: a file belongs to the task that opened it"},
-		{"transfer-closure", "a lambda with an `@` capture of a value that is not a Mutex, Atomic, Channel or Task given to a task or channel"},
+		{"transfer-closure", "a lambda with an `@` capture of a value that is not a Mutex, RwLock, Atomic, Channel or Task given to a task or channel"},
 		{"ffi-type", "a type in an `extern` signature that cannot cross the C boundary (dict, set, a class, a union other than `T | None`, a list of non-scalars)"},
 		{"ffi-plain-number", "a plain `int` or `float` in an `extern` signature: C `int` is 32 bits and y-- `int` is 64 bits"},
 		{"ffi-callback", "a callback type or argument that the FFI cannot call through (a result C cannot own, a bare function for a `retained` callback, a signature that does not match)"},
 		{"ffi-struct", "an `extern struct` that C layout cannot express (a union, a bit-field, a field of a type C does not have)"},
 		{"ffi-unavailable-platform", "an `extern` block in a program built for a target without dynamic libraries (WASM)"},
 		{"ffi-call", "a call of an extern function that breaks its declaration (a variadic argument without a fixed-width type, an out-parameter that is not a variable)"},
+		{"read-guard-write", "a write through the guard of `RwLock.read()`: a read guard is a const view of the value (use write() to change it)"},
 	};
 	return table;
 }

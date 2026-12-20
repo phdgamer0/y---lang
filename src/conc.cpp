@@ -60,6 +60,8 @@ constexpr int kTaskRunDepth = 24;    // nested run() calls (natives calling back
 constexpr int kTaskNestDepth = 500;  // starting NestGuard depth: a task may nest containers 500 deep (the main task 1000)
 
 struct TaskRec;
+struct MutexRec;
+struct RwRec;
 using TaskP = std::shared_ptr<TaskRec>;
 enum class Wake { None, Woken, Timeout, Cancelled, Deadlock };
 
@@ -121,8 +123,16 @@ struct TaskRec {
 	// waiting
 	std::string waitWhat;
 	int waitLine = 0;
-	TaskRec *waitOn = nullptr; // the task this one waits for (join, lock holder): the edge of a wait cycle
+	TaskRec *waitOn = nullptr; // the task this one waits for (join): the edge of a wait cycle
+	MutexRec *waitMtx = nullptr; // the Mutex / RwLock this one waits for: its holders are the edges (they change at every hand-off)
+	RwRec *waitRw = nullptr;
 	bool waitIsLock = false;
+	int basePrio = 1, effPrio = 1; // 0 low, 1 normal, 2 high: the base level and the level after inheritance (docs/concurrency-1.1-design.md 4.3)
+	// cancel_after: one deadline timer per task
+	std::multimap<std::pair<double, uint64_t>, TaskRec *>::iterator dlIt;
+	bool hasDl = false;
+	bool deadlineHit = false; // the deadline fired: the task's cancellation is a DeadlineError
+	double dlSecs = 0;
 	Wake wake = Wake::None;
 	std::string wakeMsg;
 	std::multimap<std::pair<double, uint64_t>, TaskRec *>::iterator timerIt;
@@ -175,6 +185,18 @@ struct MutexRec {
 	TaskRec *holder = nullptr;
 	std::deque<TaskRec *> waitq;
 };
+// RwLock[T]: many readers or one writer; a reader that arrives while a writer waits queues behind it (writer preference); no upgrade
+struct RwRec {
+	Value value;
+	Value constView; // what a read guard points at: `value` with the const flag, refreshed at every read grant
+	TaskRec *writer = nullptr;
+	std::vector<TaskRec *> readers; // one entry per read guard alive
+	struct Waiter {
+		TaskRec *t;
+		bool write;
+	};
+	std::deque<Waiter> waitq;
+};
 struct AtomicRec {
 	y_i128 v = 0;
 	uint8_t kind = 0; // FW_* of a fixed-width atomic, 0: a plain int (64-bit)
@@ -197,7 +219,34 @@ struct SelRec {
 
 struct Sched {
 	bool inited = false;
-	std::deque<TaskRec *> ready;
+	std::deque<TaskRec *> readyQ[3]; // by effective priority: 0 low, 1 normal, 2 high
+	unsigned long tick = 0;          // scheduling decisions: every 61st takes from the lowest non-empty queue (nothing starves)
+	bool prioUsed = false;           // a task with a non-normal priority was spawned: only then does inheritance do any work
+	std::multimap<std::pair<double, uint64_t>, TaskRec *> dls; // cancel_after deadlines
+	bool anyReady() const { return !readyQ[0].empty() || !readyQ[1].empty() || !readyQ[2].empty(); }
+	size_t readyCount() const { return readyQ[0].size() + readyQ[1].size() + readyQ[2].size(); }
+	void pushReady(TaskRec *t) { readyQ[t->effPrio].push_back(t); }
+	TaskRec *popReady() {
+		int lvl = -1;
+		if (++tick % 61 == 0) {
+			for (int i = 0; i < 3; i++)
+				if (!readyQ[i].empty()) {
+					lvl = i;
+					break;
+				}
+		}
+		if (lvl < 0)
+			for (int i = 2; i >= 0; i--)
+				if (!readyQ[i].empty()) {
+					lvl = i;
+					break;
+				}
+		auto &q = readyQ[lvl];
+		size_t pick = det && q.size() > 1 ? (size_t)(rng() % q.size()) : 0;
+		TaskRec *n = q[pick];
+		q.erase(q.begin() + pick);
+		return n;
+	}
 	std::unordered_map<TaskRec *, TaskP> live;
 	std::vector<TaskCtx *> ctxs;
 	std::multimap<std::pair<double, uint64_t>, TaskRec *> timers;
@@ -229,19 +278,21 @@ Sched &S() {
 }
 
 struct SyncObject : InstanceObject {
-	enum Kind { TASK, CHANNEL, MUTEX, ATOMIC, SELECT } kind;
+	enum Kind { TASK, CHANNEL, MUTEX, ATOMIC, SELECT, RWLOCK } kind;
 	TaskP task;
 	bool owner = false; // the handle spawn returned: its death at a scope exit joins the task
 	std::shared_ptr<ChanRec> chan;
 	std::shared_ptr<MutexRec> mtx;
+	std::shared_ptr<RwRec> rw;
 	std::shared_ptr<AtomicRec> atom;
 	std::shared_ptr<SelRec> sel;
 	SyncObject(ClassObject *k, Kind kd) : InstanceObject(k, false), kind(kd) {}
 	~SyncObject() override;
 };
 
-ClassObject *g_taskCls = nullptr, *g_chanCls = nullptr, *g_mutexCls = nullptr, *g_atomicCls = nullptr, *g_selCls = nullptr;
+ClassObject *g_threadCls = nullptr, *g_taskCls = nullptr, *g_chanCls = nullptr, *g_mutexCls = nullptr, *g_rwCls = nullptr, *g_atomicCls = nullptr, *g_selCls = nullptr;
 std::vector<Value> g_classVals;
+Value g_threadVal; // the `Thread` class value (Thread.start: a task with its own name and class; docs/concurrency-1.1-design.md 4.4)
 
 SyncObject *asSync(const Value &v) {
 	if (v.type != ValueType::INSTANCE)
@@ -426,7 +477,7 @@ void makeReady(TaskRec *t, Wake why) {
 	}
 	t->wake = why;
 	t->st = TaskRec::Ready;
-	S().ready.push_back(t);
+	S().pushReady(t);
 }
 
 // wake the tasks whose descriptor is ready; waits at most `timeout` seconds (< 0: for ever, 0: just look). POSIX poll; Windows has no waiting list
@@ -466,18 +517,41 @@ std::string blockedList() {
 	return r;
 }
 
+// the time of the next wait timer or cancel_after deadline, or -1
+double nextDue() {
+	Sched &s = S();
+	double d = -1;
+	if (!s.timers.empty())
+		d = s.timers.begin()->first.first;
+	if (!s.dls.empty() && (d < 0 || s.dls.begin()->first.first < d))
+		d = s.dls.begin()->first.first;
+	return d;
+}
+void cancelTask(TaskRec *t);
+// timers whose time has come: a waiting task wakes with Timeout; a deadline cancels its task (as `t.cancel()`, but the error is a DeadlineError)
+void fireDue(double nowT) {
+	Sched &s = S();
+	while (!s.timers.empty() && s.timers.begin()->first.first <= nowT)
+		makeReady(s.timers.begin()->second, Wake::Timeout);
+	while (!s.dls.empty() && s.dls.begin()->first.first <= nowT) {
+		TaskRec *t = s.dls.begin()->second;
+		s.dls.erase(s.dls.begin());
+		t->hasDl = false;
+		if (t->st != TaskRec::Done && !t->cancelReq) {
+			t->deadlineHit = true;
+			cancelTask(t);
+		}
+	}
+}
+
 // Nothing is ready: advance the clock to the next timer, or find that nothing can ever run.
 void runNext() {
 	Sched &s = S();
 	for (;;) {
 		if (!s.io.empty() && !s.det)
 			pollIo(0); // a task may be ready to read
-		if (!s.ready.empty()) {
-			size_t pick = 0;
-			if (s.det && s.ready.size() > 1)
-				pick = s.rng() % s.ready.size();
-			TaskRec *n = s.ready[pick];
-			s.ready.erase(s.ready.begin() + pick);
+		if (s.anyReady()) {
+			TaskRec *n = s.popReady();
 			if (n == s.cur) {
 				n->st = TaskRec::Running;
 				return;
@@ -486,15 +560,12 @@ void runNext() {
 			return;
 		}
 		if (!s.io.empty() && !s.det) { // nothing to run: wait for a descriptor, or for the next timer
-			pollIo(s.timers.empty() ? -1 : std::max(0.0, s.timers.begin()->first.first - nowSecs()));
-			double nowT = nowSecs();
-			while (!s.timers.empty() && s.timers.begin()->first.first <= nowT)
-				makeReady(s.timers.begin()->second, Wake::Timeout);
+			pollIo(nextDue() < 0 ? -1 : std::max(0.0, nextDue() - nowSecs()));
+			fireDue(nowSecs());
 			continue;
 		}
-		if (!s.timers.empty()) {
-			auto it = s.timers.begin();
-			double dl = it->first.first;
+		if (nextDue() >= 0) {
+			double dl = nextDue();
 			if (s.det)
 				s.vclock = std::max(s.vclock, dl);
 			else {
@@ -502,9 +573,7 @@ void runNext() {
 				if (d > 0)
 					std::this_thread::sleep_for(std::chrono::duration<double>(d));
 			}
-			double nowT = nowSecs();
-			while (!s.timers.empty() && s.timers.begin()->first.first <= nowT)
-				makeReady(s.timers.begin()->second, Wake::Timeout);
+			fireDue(nowSecs());
 			continue;
 		}
 		// quiescence: every task is blocked and nothing external can wake one
@@ -525,19 +594,94 @@ void runNext() {
 	}
 }
 
+// the tasks a blocked task waits for: the joined task, the holder of a Mutex, the holders of a RwLock (they change at every hand-off, so this is read when needed)
+void waitTargets(TaskRec *t, std::vector<TaskRec *> &out);
+// ---- priorities (docs/concurrency-1.1-design.md 4.3, design 12.4). The effective level of a task is the maximum of its base level and the
+// effective level of every blocked task that waits for something it holds; it is recomputed at every change of the wait graph. Nothing
+// here runs in a program that never spawned a task with a non-normal level (Sched::prioUsed).
+void setEff(TaskRec *x, int p) {
+	if (x->effPrio == p)
+		return;
+	if (x->st == TaskRec::Ready) { // queued again at the new level
+		auto &q = S().readyQ[x->effPrio];
+		auto it = std::find(q.begin(), q.end(), x);
+		if (it != q.end())
+			q.erase(it);
+		x->effPrio = p;
+		S().pushReady(x);
+		return;
+	}
+	x->effPrio = p;
+}
+void prioRaise(TaskRec *x, int p, int depth = 0) {
+	if (x->effPrio >= p || depth > 1024)
+		return;
+	setEff(x, p);
+	if (x->st == TaskRec::Blocked) {
+		std::vector<TaskRec *> tg;
+		waitTargets(x, tg);
+		for (TaskRec *y : tg)
+			prioRaise(y, p, depth + 1);
+	}
+}
+void prioRecompute(TaskRec *x, int depth = 0) {
+	Sched &s = S();
+	if (depth > 1024)
+		return;
+	int want = x->basePrio;
+	std::vector<TaskRec *> tg;
+	for (auto &kv : s.live) {
+		TaskRec *w = kv.first;
+		if (w->st != TaskRec::Blocked || w->effPrio <= want)
+			continue;
+		tg.clear();
+		waitTargets(w, tg);
+		if (std::find(tg.begin(), tg.end(), x) != tg.end())
+			want = w->effPrio;
+	}
+	if (want == x->effPrio)
+		return;
+	const bool raised = want > x->effPrio;
+	setEff(x, want);
+	if (x->st == TaskRec::Blocked) {
+		tg.clear();
+		waitTargets(x, tg);
+		for (TaskRec *y : tg) {
+			if (raised)
+				prioRaise(y, want, depth + 1);
+			else
+				prioRecompute(y, depth + 1);
+		}
+	}
+}
+bool aliveTask(TaskRec *y) { return S().live.count(y) > 0; }
+
 // the current task stops until woken (or the timeout, in seconds, passes: timeout < 0 waits for ever)
 Wake park(const char *what, int line, double timeout = -1) {
-	TaskRec *t = S().cur;
+	Sched &s = S();
+	TaskRec *t = s.cur;
 	t->st = TaskRec::Blocked;
 	t->waitWhat = what;
 	t->waitLine = line;
 	t->wake = Wake::None;
 	if (timeout >= 0)
 		addTimer(t, nowSecs() + timeout);
+	std::vector<TaskRec *> tg;
+	if (s.prioUsed) {
+		waitTargets(t, tg);
+		for (TaskRec *y : tg)
+			prioRaise(y, t->effPrio);
+	}
 	runNext();
 	t->waitWhat.clear();
 	t->waitOn = nullptr;
+	t->waitMtx = nullptr;
+	t->waitRw = nullptr;
 	t->waitIsLock = false;
+	if (s.prioUsed)
+		for (TaskRec *y : tg) // this wait is over (woken, timed out, cancelled): what the holders held for it ends
+			if (aliveTask(y) && y->effPrio > y->basePrio)
+				prioRecompute(y);
 	return t->wake;
 }
 
@@ -568,12 +712,12 @@ void ensureInit() {
 // deterministic mode: every sync operation may hand the worker to another ready task
 void syncPoint() {
 	Sched &s = S();
-	if (!s.det || s.ready.empty())
+	if (!s.det || !s.anyReady())
 		return;
 	if (s.rng() & 1) {
 		TaskRec *t = s.cur;
 		t->st = TaskRec::Ready;
-		s.ready.push_back(t);
+		s.pushReady(t);
 		runNext();
 	}
 }
@@ -584,6 +728,8 @@ void syncPoint() {
 		t->shield = 1; // the handler of this CancelledError is shielded: cleanup may block (`__shield_end` ends it)
 		t->shieldSince = nowSecs();
 	}
+	if (t->deadlineHit)
+		raise("DeadlineError", "task '" + t->name + "' hit its deadline (cancel_after " + num(t->dlSecs) + " s)", l, 0);
 	raise("CancelledError", "task '" + t->name + "' was cancelled", l, 0);
 }
 void checkCancel(int l) {
@@ -809,6 +955,80 @@ bool transferHookImpl(const Value &v, Value &out) {
 	return false;
 }
 
+// ---------------------------------------------------------------- Task.each / Task.map / Task.fold
+// At one worker these are a plain loop in the calling task (docs/concurrency-1.1-design.md 4.2): the same checks, the same results and the
+// same order as the parallel form will give (map: index order; each and fold: in order here), no task is created.
+Value callFn(const Value &fn, const std::vector<Value> &args, int l, int c) {
+	VM *cur = taskCtx().activeVMs.empty() ? nullptr : taskCtx().activeVMs.back();
+	if (!cur)
+		throw InternalError("Task.each/map/fold outside a running program", l, c);
+	VM vm;
+	vm.globals = cur->globals;
+	vm.homeGlobals = cur->homeGlobals;
+	vm.methodResolver = cur->methodResolver;
+	vm.importResolver = cur->importResolver;
+	vm.moduleDir = cur->moduleDir;
+	Chunk ch;
+	auto pushConst = [&](const Value &v) {
+		int i = ch.addConstant(v);
+		ch.write(OpCode::OP_CONSTANT, l, c);
+		ch.write((uint8_t)i, l, c);
+	};
+	for (auto &a : args)
+		pushConst(a);
+	pushConst(fn);
+	ch.write(OpCode::OP_CALL, l, c);
+	ch.write((uint8_t)args.size(), l, c);
+	ch.write(OpCode::OP_RETURN, l, c);
+	vm.run(ch);
+	Value r = vm.stack.empty() ? Value::None() : vm.stack.back();
+	vm.stack.clear();
+	return r.type == ValueType::NOTYPE ? Value::None() : r;
+}
+bool isScalarValue(const Value &v) {
+	return v.type == ValueType::INT || v.type == ValueType::FLOAT || v.type == ValueType::BOOL || v.type == ValueType::FIXED || v.type == ValueType::NONE || v.type == ValueType::STRING;
+}
+// the function of Task.each/map/fold: it runs for the elements as if on helper tasks, so a closure that holds a reference to a local is refused like in spawn
+Value eachFunction(const Value &f, const char *what, int l, int c) {
+	Value fn = f;
+	while (fn.type == ValueType::REFERENCE && fn.get_ptr_safe())
+		fn = *fn.get_ptr_safe();
+	if (fn.type != ValueType::FUNCTION && fn.type != ValueType::NATIVE_FUNCTION && fn.type != ValueType::OVERLOAD)
+		throw TypeError(std::string("Task.") + what + " needs a function, got " + typeName(fn.type) + "()", l, c);
+	return fn.type == ValueType::FUNCTION ? transferFunction(fn) : fn;
+}
+// the elements the function sees: a `let const` list as it is, a list or tuple of scalars as it is (nobody else can change it while the caller waits), anything else a
+// deep copy made once (a TransferError for what cannot cross); each element goes to the function as a read-only value
+std::vector<Value> eachItems(const Value &items0, const char *what, int l, int c) {
+	Value items = items0;
+	while (items.type == ValueType::REFERENCE && items.get_ptr_safe())
+		items = *items.get_ptr_safe();
+	if (items.type != ValueType::LIST && items.type != ValueType::TUPLE)
+		throw TypeError(std::string("Task.") + what + " takes a list or a tuple, got " + typeName(items.type) + "()", l, c);
+	const std::vector<Value> &src = items.type == ValueType::LIST ? static_cast<ListObject *>(items.ref.get())->elements : static_cast<TupleObject *>(items.ref.get())->elements;
+	bool scalar = true;
+	if (!items.isConst)
+		for (auto &e : src)
+			if (!isScalarValue(e)) {
+				scalar = false;
+				break;
+			}
+	std::vector<Value> out;
+	if (items.isConst || scalar)
+		out = src;
+	else {
+		Value cp = transferOut(items);
+		out = cp.type == ValueType::LIST ? static_cast<ListObject *>(cp.ref.get())->elements : static_cast<TupleObject *>(cp.ref.get())->elements;
+	}
+	for (auto &e : out)
+		e.isConst = true;
+	return out;
+}
+void eachStep(int l) {
+	checkCancel(l);
+	syncPoint();
+}
+
 // ---------------------------------------------------------------- tasks
 struct JoinGuard {
 	int &n;
@@ -816,8 +1036,8 @@ struct JoinGuard {
 	~JoinGuard() { n--; }
 };
 
-std::shared_ptr<SyncObject> makeTaskHandle(const TaskP &t, bool owner) {
-	auto h = std::make_shared<SyncObject>(g_taskCls, SyncObject::TASK);
+std::shared_ptr<SyncObject> makeTaskHandle(const TaskP &t, bool owner, ClassObject *cls = nullptr) {
+	auto h = std::make_shared<SyncObject>(cls ? cls : g_taskCls, SyncObject::TASK);
 	h->task = t;
 	h->owner = owner;
 	h->fields["id"] = Value::Int(t->id);
@@ -828,6 +1048,10 @@ std::shared_ptr<SyncObject> makeTaskHandle(const TaskP &t, bool owner) {
 void finishTask(TaskRec *t) {
 	Sched &s = S();
 	t->st = TaskRec::Done;
+	if (t->hasDl) {
+		s.dls.erase(t->dlIt);
+		t->hasDl = false;
+	}
 	for (TaskRec *j : t->joiners)
 		if (j->waitOn == t)
 			makeReady(j, Wake::Woken);
@@ -888,7 +1112,7 @@ void taskBody(TaskRec *t) {
 			transferFail("a task cannot return a reference: it belongs to the task and dies with it (return the value, not '@')");
 		t->result = r.type == ValueType::NOTYPE ? Value::None() : transferOut(r);
 	} catch (LangError &e) {
-		if (e.type == "CancelledError")
+		if (errorTypeMatches(e.type, "CancelledError"))
 			t->cancelledEnd = true;
 		else
 			t->failed = true;
@@ -934,27 +1158,63 @@ Wake waitDone(TaskRec *t, int line) {
 	return Wake::Woken;
 }
 
-std::string waitEdge(TaskRec *t) {
-	return std::string(t->waitIsLock ? "waits for a lock held by " : "waits to join ") + "task '" + t->waitOn->name + "'";
+void waitTargets(TaskRec *t, std::vector<TaskRec *> &out) {
+	if (t->waitMtx) {
+		if (TaskRec *h = t->waitMtx->holder)
+			out.push_back(h);
+	} else if (t->waitRw) {
+		if (t->waitRw->writer)
+			out.push_back(t->waitRw->writer);
+		else
+			for (TaskRec *r : t->waitRw->readers)
+				if (std::find(out.begin(), out.end(), r) == out.end())
+					out.push_back(r);
+	} else if (t->waitOn)
+		out.push_back(t->waitOn);
 }
-// a wait for `target` by the current task would close a cycle: the message, else ""
-std::string cycleMessage(TaskRec *target, bool isLock, int line) {
+std::string waitEdge(TaskRec *t, TaskRec *to) {
+	return std::string(t->waitIsLock ? "waits for a lock held by " : "waits to join ") + "task '" + to->name + "'";
+}
+// a wait for one of `targets` by the current task would close a cycle: the message, else ""
+std::string cycleMessage(const std::vector<TaskRec *> &targets, bool isLock, int line) {
 	TaskRec *me = S().cur;
-	std::vector<TaskRec *> chain;
-	for (TaskRec *t = target; t; t = t->st == TaskRec::Blocked ? t->waitOn : nullptr) {
-		chain.push_back(t);
-		if (t == me)
-			break;
-		if (chain.size() > 100000)
-			return "";
+	// depth-first walk of the wait graph from the targets; `via` remembers the way back to find the chain
+	std::unordered_map<TaskRec *, TaskRec *> via;
+	std::vector<TaskRec *> stack;
+	for (auto it = targets.rbegin(); it != targets.rend(); ++it) {
+		via.emplace(*it, nullptr);
+		stack.push_back(*it);
 	}
-	if (chain.empty() || chain.back() != me)
+	bool found = false;
+	size_t steps = 0;
+	std::vector<TaskRec *> tg;
+	while (!stack.empty() && !found) {
+		TaskRec *t = stack.back();
+		stack.pop_back();
+		if (t == me) {
+			found = true;
+			break;
+		}
+		if (t->st != TaskRec::Blocked || ++steps > 100000)
+			continue;
+		tg.clear();
+		waitTargets(t, tg);
+		for (auto it = tg.rbegin(); it != tg.rend(); ++it)
+			if (via.emplace(*it, t).second)
+				stack.push_back(*it);
+	}
+	if (!found)
 		return "";
+	std::vector<TaskRec *> chain; // from the first target to me
+	for (TaskRec *t = me; t; t = via[t])
+		chain.push_back(t);
+	std::reverse(chain.begin(), chain.end());
+	TaskRec *target = chain[0];
 	std::string msg = "task '" + me->name + "' (line " + std::to_string(line) + ") " + (isLock ? "waits for a lock held by task '" : "waits to join task '") + target->name + "'";
 	if (target->st == TaskRec::Blocked)
 		msg += " (line " + std::to_string(target->waitLine) + ")";
 	for (size_t i = 1; i < chain.size(); i++)
-		msg += ", which " + waitEdge(chain[i - 1]);
+		msg += ", which " + waitEdge(chain[i - 1], chain[i]);
 	return msg;
 }
 
@@ -966,7 +1226,7 @@ Value joinTask(const TaskP &t, int l, int c) {
 	if (t.get() == me)
 		raise("DeadlockError", "task '" + me->name + "' (line " + std::to_string(l) + ") waits to join itself", l, c);
 	if (t->st != TaskRec::Done) {
-		std::string cyc = cycleMessage(t.get(), false, l);
+		std::string cyc = cycleMessage({t.get()}, false, l);
 		if (!cyc.empty())
 			raise("DeadlockError", cyc, l, c);
 		Wake w = waitDone(t.get(), l);
@@ -1080,7 +1340,7 @@ void mergeUnwoundImpl(LangError &e) {
 	e = makeAggregate(all);
 }
 
-Value spawnImpl(const std::vector<Value> &a, int l, int c, bool direct) {
+Value spawnImpl(const std::vector<Value> &a, int l, int c, bool direct, int prio = -1, bool thread = false) {
 	ensureInit();
 	Sched &s = S();
 	if (a.empty())
@@ -1092,8 +1352,12 @@ Value spawnImpl(const std::vector<Value> &a, int l, int c, bool direct) {
 		throw TypeError("spawn needs a function, got " + std::string(typeName(fn.type)) + "()", l, c);
 	auto rec = std::make_shared<TaskRec>();
 	rec->id = s.nextId++;
-	rec->name = "task " + std::to_string(++s.spawnSeq);
+	rec->name = std::string(thread ? "thread " : "task ") + std::to_string(++s.spawnSeq);
+	// TODO(ffi): a library handle opened inside a Thread.start thread is pinned to it (ThreadAffinityError on another thread): record the opening task here once FFI handles exist
 	rec->line = l;
+	rec->basePrio = rec->effPrio = prio >= 0 ? prio : s.cur->basePrio; // a child starts at its parent's base level, not at a boosted one
+	if (rec->basePrio != 1)
+		s.prioUsed = true;
 	rec->fn = fn.type == ValueType::FUNCTION ? transferFunction(fn, direct) : fn;
 	for (size_t i = 1; i < a.size(); i++) {
 		if (isKwPack(a[i]))
@@ -1117,9 +1381,9 @@ Value spawnImpl(const std::vector<Value> &a, int l, int c, bool direct) {
 	s.cur->children.push_back(rec);
 	s.live[rec.get()] = rec;
 	s.ctxs.push_back(rec->ctx);
-	s.ready.push_back(rec.get());
+	s.pushReady(rec.get());
 	g_concActive = true;
-	Value h = makeInst(makeTaskHandle(rec, true));
+	Value h = makeInst(makeTaskHandle(rec, true, thread ? g_threadCls : nullptr));
 	syncPoint();
 	return h;
 }
@@ -1322,6 +1586,17 @@ int selectWait(SelRec &sr, int l, int cc) {
 	throwWake(wk, "select timed out", l, cc);
 }
 
+// the lock changed hands (or was just let go): the releasing task loses what the waiters gave it, the new holder gets the boost of those still waiting
+void prioAfterRelease(TaskRec *newHolder) {
+	Sched &s = S();
+	if (!s.prioUsed || !s.inited || !s.cur)
+		return;
+	if (s.cur->effPrio > s.cur->basePrio)
+		prioRecompute(s.cur);
+	if (newHolder && aliveTask(newHolder))
+		prioRecompute(newHolder);
+}
+
 // ---------------------------------------------------------------- mutex
 struct GuardRef : RefObject {
 	std::shared_ptr<MutexRec> m;
@@ -1341,6 +1616,7 @@ struct GuardRef : RefObject {
 				break;
 			}
 		}
+		prioAfterRelease(mr.holder);
 	}
 };
 Value mutexLock(const std::shared_ptr<MutexRec> &m, int l, int c) {
@@ -1352,12 +1628,12 @@ Value mutexLock(const std::shared_ptr<MutexRec> &m, int l, int c) {
 		if (m->holder == me)
 			raise("DeadlockError", "task '" + me->name + "' (line " + std::to_string(l) + ") locks a Mutex it already holds", l, c);
 		if (m->holder) {
-			std::string cyc = cycleMessage(m->holder, true, l);
+			std::string cyc = cycleMessage({m->holder}, true, l);
 			if (!cyc.empty())
 				raise("DeadlockError", cyc, l, c);
 		}
 		m->waitq.push_back(me);
-		me->waitOn = m->holder;
+		me->waitMtx = m.get();
 		me->waitIsLock = true;
 		Wake w = park("Mutex.lock", l);
 		if (w != Wake::Woken) {
@@ -1374,6 +1650,116 @@ Value mutexLock(const std::shared_ptr<MutexRec> &m, int l, int c) {
 		m->holder = me;
 	}
 	return Value::FromExisting(std::make_shared<GuardRef>(m), ValueType::REFERENCE);
+}
+
+// ---------------------------------------------------------------- rwlock
+// grant the lock to the waiters at the front of the queue that can enter now: one writer, or every reader up to the next writer
+void rwPump(RwRec &r) {
+	while (!r.waitq.empty()) {
+		RwRec::Waiter w = r.waitq.front();
+		if (w.write) {
+			if (r.writer || !r.readers.empty())
+				break;
+			r.writer = w.t;
+			r.waitq.pop_front();
+			makeReady(w.t, Wake::Woken);
+			break;
+		}
+		if (r.writer)
+			break;
+		r.readers.push_back(w.t);
+		r.waitq.pop_front();
+		makeReady(w.t, Wake::Woken);
+	}
+}
+void rwRelease(RwRec &r, TaskRec *owner, bool write) {
+	if (write)
+		r.writer = nullptr;
+	else {
+		auto it = std::find(r.readers.begin(), r.readers.end(), owner);
+		if (it != r.readers.end())
+			r.readers.erase(it);
+	}
+	rwPump(r);
+	Sched &s = S();
+	if (s.prioUsed && s.inited && s.cur) {
+		if (s.cur->effPrio > s.cur->basePrio)
+			prioRecompute(s.cur);
+		std::vector<TaskRec *> now;
+		if (r.writer)
+			now.push_back(r.writer);
+		else
+			now = r.readers;
+		for (TaskRec *h : now)
+			if (aliveTask(h))
+				prioRecompute(h);
+	}
+}
+struct RwGuardRef : RefObject {
+	std::shared_ptr<RwRec> r;
+	TaskRec *owner;
+	bool write;
+	RwGuardRef(std::shared_ptr<RwRec> rr, TaskRec *o, bool w) : r(std::move(rr)), owner(o), write(w) {}
+	Value *get_ptr() override { return write ? &r->value : &r->constView; }
+	~RwGuardRef() override { rwRelease(*r, owner, write); }
+};
+Value rwAcquire(const std::shared_ptr<RwRec> &r, bool write, bool tryOnly, int l, int c) {
+	Sched &s = S();
+	TaskRec *me = s.cur;
+	const char *what = write ? "RwLock.write" : "RwLock.read";
+	if (!tryOnly) {
+		checkCancel(l);
+	}
+	syncPoint();
+	const bool holdsRead = std::find(r->readers.begin(), r->readers.end(), me) != r->readers.end();
+	if (tryOnly && (r->writer == me || (write && holdsRead)))
+		return Value::None(); // a try_ never raises: this task cannot get it
+	if (r->writer == me)
+		raise("DeadlockError", "task '" + me->name + "' (line " + std::to_string(l) + ") " + (write ? "writes" : "reads") + " a RwLock it already holds for writing", l, c);
+	if (write && holdsRead)
+		raise("DeadlockError", "task '" + me->name + "' (line " + std::to_string(l) + ") asks for write() of a RwLock it holds a read guard of: there is no upgrade (use write() from the start)", l, c);
+	const bool free = write ? (!r->writer && r->readers.empty() && r->waitq.empty()) : (!r->writer && r->waitq.empty());
+	if (free) {
+		if (write)
+			r->writer = me;
+		else
+			r->readers.push_back(me);
+	} else {
+		if (tryOnly)
+			return Value::None();
+		std::vector<TaskRec *> holders;
+		if (r->writer)
+			holders.push_back(r->writer);
+		else
+			holders = r->readers;
+		std::string cyc = cycleMessage(holders, true, l);
+		if (!cyc.empty())
+			raise("DeadlockError", cyc, l, c);
+		r->waitq.push_back({me, write});
+		me->waitRw = r.get();
+		me->waitIsLock = true;
+		Wake w = park(what, l);
+		if (w != Wake::Woken) {
+			auto &q = r->waitq;
+			bool queued = false;
+			for (auto it = q.begin(); it != q.end(); ++it)
+				if (it->t == me) {
+					q.erase(it);
+					queued = true;
+					break;
+				}
+			if (queued)
+				rwPump(*r); // a reader behind a cancelled writer may enter now
+			else
+				rwRelease(*r, me, write); // granted and woken for another reason in the same turn: give it back
+			throwWake(w, "lock timed out", l, c);
+		}
+	}
+	if (!write) {
+		r->constView = r->value;
+		r->constView.isConst = true;
+	}
+	return Value::FromExisting(std::make_shared<RwGuardRef>(r, me, write), ValueType::REFERENCE);
 }
 
 // ---------------------------------------------------------------- atomic
@@ -1483,36 +1869,68 @@ void setupClasses(Env &env) {
 	g_taskCls = mk("Task");
 	g_chanCls = mk("Channel");
 	g_mutexCls = mk("Mutex");
+	g_rwCls = mk("RwLock");
 	g_atomicCls = mk("Atomic");
 	g_selCls = mk("__Select");
+	g_threadCls = mk("Thread");
+	g_threadVal = g_classVals.back();
 	auto dsp = [](const char *kind) {
 		return [kind](SyncObject *so, const ArgView &, int, int) -> Value {
 			if (so->kind == SyncObject::TASK)
-				return Value::String("<Task '" + so->task->name + "'>");
+				return Value::String("<" + so->klass->name + " '" + so->task->name + "'>");
 			return Value::String(std::string("<") + kind + ">");
 		};
 	};
-	for (ClassObject *cls : {g_taskCls, g_chanCls, g_mutexCls, g_atomicCls}) {
+	for (ClassObject *cls : {g_taskCls, g_threadCls, g_chanCls, g_mutexCls, g_rwCls, g_atomicCls}) {
 		addMethod(cls, "__display__", dsp(cls->name.c_str()));
 		addMethod(cls, "__inspect__", dsp(cls->name.c_str()));
 	}
-	// ---- Task
-	addMethod(g_taskCls, "join", [](SyncObject *so, const ArgView &a, int l, int c) -> Value {
+	// ---- Task and Thread (a Thread handle is a task handle of the class Thread)
+	auto addBoth = [](const char *name, Method f) {
+		addMethod(g_taskCls, name, f);
+		addMethod(g_threadCls, name, f);
+	};
+	addBoth("join", [](SyncObject *so, const ArgView &a, int l, int c) -> Value {
 		needN(a, 0, 0, "join", l, c);
 		return joinTask(so->task, l, c);
 	});
-	addMethod(g_taskCls, "done", [](SyncObject *so, const ArgView &a, int l, int c) -> Value {
+	addBoth("done", [](SyncObject *so, const ArgView &a, int l, int c) -> Value {
 		needN(a, 0, 0, "done", l, c);
 		return Value::Bool(so->task->st == TaskRec::Done);
 	});
-	addMethod(g_taskCls, "cancel", [](SyncObject *so, const ArgView &a, int l, int c) -> Value {
+	addBoth("cancel", [](SyncObject *so, const ArgView &a, int l, int c) -> Value {
 		needN(a, 0, 0, "cancel", l, c);
 		cancelTask(so->task.get());
 		return Value::None();
 	});
-	addMethod(g_taskCls, "cancelled", [](SyncObject *so, const ArgView &a, int l, int c) -> Value {
+	addBoth("cancelled", [](SyncObject *so, const ArgView &a, int l, int c) -> Value {
 		needN(a, 0, 0, "cancelled", l, c);
 		return Value::Bool(so->task->cancelReq);
+	});
+	addBoth("cancel_after", [](SyncObject *so, const ArgView &a, int l, int c) -> Value {
+		needN(a, 1, 1, "cancel_after", l, c);
+		TaskRec *t = so->task.get();
+		double secs = 0;
+		if (a[0].type != ValueType::NONE) {
+			secs = secondsOf(a[0], "cancel_after", l, c);
+			if (secs != secs || secs < 0)
+				throw ValueError("cancel_after() takes a number of seconds that is not negative (0 or None clears the deadline)", l, c);
+		}
+		Sched &s = S();
+		if (t->hasDl) {
+			s.dls.erase(t->dlIt);
+			t->hasDl = false;
+		}
+		if (secs > 0 && t->st != TaskRec::Done) {
+			t->dlSecs = secs;
+			t->dlIt = s.dls.emplace(std::make_pair(nowSecs() + secs, s.timerSeq++), t);
+			t->hasDl = true;
+		}
+		return Value::None();
+	});
+	addBoth("timed_out", [](SyncObject *so, const ArgView &a, int l, int c) -> Value {
+		needN(a, 0, 0, "timed_out", l, c);
+		return Value::Bool(so->task->deadlineHit);
 	});
 	// ---- Channel
 	addMethod(g_chanCls, "send", [](SyncObject *so, const ArgView &a0, int l, int c) -> Value {
@@ -1582,6 +2000,73 @@ void setupClasses(Env &env) {
 		if (so->mtx->locked)
 			return Value::None();
 		return mutexLock(so->mtx, l, c);
+	});
+	// ---- Task.each / map / fold (static: the receiver slot is None, the arguments start at index 2)
+	auto statics = [](const char *name, size_t lo, size_t hi, std::function<Value(const ArgView &, int, int)> f) {
+		g_taskCls->methods[name] = {Value::Native([=](const std::vector<Value> &a, int l, int c) -> Value {
+										 ArgView av{&a, a.size() > 2 ? 2 : a.size(), a.size() > 2 ? a.size() - 2 : 0};
+										 needN(av, lo, hi, (std::string("Task.") + name).c_str(), l, c);
+										 ensureInit();
+										 return f(av, l, c);
+									 }),
+			AccessLevel::PUBLIC};
+		g_classEpoch++;
+	};
+	g_threadCls->methods["start"] = {Value::Native([](const std::vector<Value> &a, int l, int c) -> Value { // Thread.start(f, args...)
+									 ensureInit();
+									 if (a.size() < 3)
+										 throw MissingArgumentError("Thread.start needs a function", l, c);
+									 return spawnImpl(std::vector<Value>(a.begin() + 2, a.end()), l, c, false, -1, true);
+								 }),
+		AccessLevel::PUBLIC};
+	g_classEpoch++;
+	statics("each", 2, 2, [](const ArgView &a, int l, int c) -> Value {
+		Value fn = eachFunction(a[1], "each", l, c);
+		std::vector<Value> items = eachItems(a[0], "each", l, c);
+		for (auto &e : items) {
+			eachStep(l);
+			callFn(fn, {e}, l, c);
+		}
+		return Value::None();
+	});
+	statics("map", 2, 2, [](const ArgView &a, int l, int c) -> Value {
+		Value fn = eachFunction(a[1], "map", l, c);
+		std::vector<Value> items = eachItems(a[0], "map", l, c);
+		std::vector<Value> out;
+		out.reserve(items.size());
+		for (auto &e : items) {
+			eachStep(l);
+			out.push_back(transferOut(callFn(fn, {e}, l, c)));
+		}
+		return Value::List(out);
+	});
+	statics("fold", 4, 4, [](const ArgView &a, int l, int c) -> Value {
+		Value fn = eachFunction(a[2], "fold", l, c);
+		eachFunction(a[3], "fold", l, c); // the combine function: checked, but with one worker there is nothing to combine
+		std::vector<Value> items = eachItems(a[0], "fold", l, c);
+		Value acc = transferOut(a[1]);
+		for (auto &e : items) {
+			eachStep(l);
+			acc = transferOut(callFn(fn, {acc, e}, l, c));
+		}
+		return acc;
+	});
+	// ---- RwLock
+	addMethod(g_rwCls, "read", [](SyncObject *so, const ArgView &a, int l, int c) -> Value {
+		needN(a, 0, 0, "read", l, c);
+		return rwAcquire(so->rw, false, false, l, c);
+	});
+	addMethod(g_rwCls, "write", [](SyncObject *so, const ArgView &a, int l, int c) -> Value {
+		needN(a, 0, 0, "write", l, c);
+		return rwAcquire(so->rw, true, false, l, c);
+	});
+	addMethod(g_rwCls, "try_read", [](SyncObject *so, const ArgView &a, int l, int c) -> Value {
+		needN(a, 0, 0, "try_read", l, c);
+		return rwAcquire(so->rw, false, true, l, c);
+	});
+	addMethod(g_rwCls, "try_write", [](SyncObject *so, const ArgView &a, int l, int c) -> Value {
+		needN(a, 0, 0, "try_write", l, c);
+		return rwAcquire(so->rw, true, true, l, c);
 	});
 	// ---- Atomic
 	auto atom = [](SyncObject *so) -> AtomicRec & { return *so->atom; };
@@ -1674,6 +2159,7 @@ void setupClasses(Env &env) {
 	for (auto &cv : g_classVals)
 		(void)cv;
 	env.set("Task", g_classVals[0], true);
+	env.set("Thread", g_threadVal, true);
 }
 
 std::shared_ptr<SyncObject> newSync(ClassObject *cls, SyncObject::Kind k) { return std::make_shared<SyncObject>(cls, k); }
@@ -1740,6 +2226,10 @@ void markInstance(VM &vm, InstanceObject *inst) {
 	}
 	if (so->mtx)
 		vm.markValue(so->mtx->value);
+	if (so->rw) {
+		vm.markValue(so->rw->value);
+		vm.markValue(so->rw->constView);
+	}
 	if (so->sel) {
 		vm.markValue(so->sel->value);
 		for (auto &c : so->sel->cases) {
@@ -1763,11 +2253,9 @@ namespace {
 // real clock only: timers whose time has come make their tasks ready (the virtual clock moves only when every task is blocked)
 void pollTimers() {
 	Sched &s = S();
-	if (s.det || s.timers.empty())
+	if (s.det || nextDue() < 0)
 		return;
-	double nowT = nowSecs();
-	while (!s.timers.empty() && s.timers.begin()->first.first <= nowT)
-		makeReady(s.timers.begin()->second, Wake::Timeout);
+	fireDue(nowSecs());
 }
 } // namespace
 void concPreempt() {
@@ -1777,11 +2265,11 @@ void concPreempt() {
 		return;
 	pollTimers();
 	checkCancel(0);
-	if (s.ready.empty())
+	if (!s.anyReady())
 		return;
 	TaskRec *t = s.cur;
 	t->st = TaskRec::Ready;
-	s.ready.push_back(t);
+	s.pushReady(t);
 	runNext();
 }
 
@@ -1830,8 +2318,10 @@ void concFinishMain() {
 void registerConcurrency(Env &env) {
 	if (!g_taskCls)
 		setupClasses(env);
-	else
+	else {
 		env.set("Task", g_classVals[0], true);
+		env.set("Thread", g_threadVal, true);
+	}
 	g_concMarkRoots = markRoots;
 	g_concMarkInstance = markInstance;
 	g_concGcSafe = gcSafe;
@@ -1840,16 +2330,19 @@ void registerConcurrency(Env &env) {
 	transferHook = transferHookImpl;
 	env.set("__spawn", Value::Native([](const std::vector<Value> &a, int l, int c) { return spawnImpl(a, l, c, false); }), false);
 	env.set("__spawn_block", Value::Native([](const std::vector<Value> &a, int l, int c) { return spawnImpl(a, l, c, true); }), false); // `spawn<<caps>>: {...}`: the closure was written right here
+	env.set("__thread_block", Value::Native([](const std::vector<Value> &a, int l, int c) { return spawnImpl(a, l, c, true, -1, true); }), false); // `Thread.start<<caps>>: {...}`
+	env.set("__spawn_at", Value::Native([](const std::vector<Value> &a, int l, int c) { return spawnImpl(std::vector<Value>(a.begin() + 1, a.end()), l, c, false, (int)a[0].iVal); }), false);
+	env.set("__spawn_block_at", Value::Native([](const std::vector<Value> &a, int l, int c) { return spawnImpl(std::vector<Value>(a.begin() + 1, a.end()), l, c, true, (int)a[0].iVal); }), false);
 	env.set("yield", Value::Native([](const std::vector<Value> &a, int l, int c) -> Value {
 		needN(a, 0, 0, "yield", l, c);
 		ensureInit();
 		checkCancel(l);
 		Sched &s = S();
 		pollTimers();
-		if (!s.ready.empty()) {
+		if (s.anyReady()) {
 			TaskRec *t = s.cur;
 			t->st = TaskRec::Ready;
-			s.ready.push_back(t);
+			s.pushReady(t);
 			runNext();
 		}
 		return Value::None();
@@ -1908,6 +2401,17 @@ void registerConcurrency(Env &env) {
 		auto o = newSync(g_mutexCls, SyncObject::MUTEX);
 		o->mtx = std::make_shared<MutexRec>();
 		o->mtx->value = transferOut(a[0]);
+		return makeInst(o);
+	}),
+		false);
+	env.set("RwLock", Value::Native([](const std::vector<Value> &a0, int l, int c) -> Value {
+		ensureInit();
+		std::vector<Value> a = a0;
+		takeTypeMarker(a);
+		needN(a, 1, 1, "RwLock", l, c);
+		auto o = newSync(g_rwCls, SyncObject::RWLOCK);
+		o->rw = std::make_shared<RwRec>();
+		o->rw->value = transferOut(a[0]);
 		return makeInst(o);
 	}),
 		false);

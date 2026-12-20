@@ -597,6 +597,18 @@ ymm says: this lambda captures 'n' by reference (@n) and is sent through a chann
 How to fix:
 Capture by value (`<<n>>`), or `@const n` of a `let const` value.
 )TXT"},
+		{"read-guard-write", R"TXT(`rw.read()` gives a guard that is a const view of the value inside a RwLock: many readers hold one at the same time, so none of them may change it. A write through it (an assignment, a changing method such as `append`, `r[i] = ...`) is a ConstError at run time and a compile error in a strict file.
+
+Example:
+    let const rw := RwLock[list[int]]([1, 2, 3])
+    let r := rw.read()
+    r.append(4)
+
+ymm says: list[int].append() changes its receiver, which is a read guard of a RwLock
+
+How to fix:
+Take the lock with `rw.write()` to change the value (there is no upgrade from read to write: ask for write() from the start), or only read through the guard.
+)TXT"},
 		{"generic-unsupported", R"TXT(Generics have: generic functions, classes and methods, constraints, explicit type arguments, inference from the call and from a constructor, generics across import. Generic functions and methods may be overloaded when the VM can tell the overloads apart (different numbers of parameters, or parameters of different kinds: list, dict, str, number, class). They do not have: an overload the VM could not tell apart from a generic (`f[T](x: T)` next to `f(x: str)`), a generic class defined twice, a generic nested function, one function value for several generic functions, an imported generic whose body needs a name only its module has.
 
 Example:
@@ -2067,6 +2079,29 @@ Let it unwind (do cleanup in `finally`), or catch it only to stop cleanly and re
 
 To catch it: try: { ... } catch CancelledError as e do: { ... }
 Not caught by: Error.
+)TXT"},
+		{"DeadlineError", R"TXT(DeadlineError is a CancelledError that a task gets when the deadline set with `t.cancel_after(seconds)` passes
+before the task ended. It is not an Error either: `catch Error` does not see it; `catch DeadlineError` sees only deadlines,
+`catch CancelledError` sees deadlines and manual cancels. (`TimeoutError`, which Channel timeouts raise, is an ordinary
+Error and unrelated.) Like any cancellation it is sticky, and cleanup (finally, the body of the catch) may block.
+
+Example:
+    define function main(): {
+        let t = spawn<<>>: {
+            try: { sleep(10) } catch DeadlineError do: { println("deadline") }
+        }
+        t.cancel_after(0.1)
+        t.join()
+        println(t.timed_out())
+    }
+
+ymm says: deadline, then true
+
+How to fix:
+Let it unwind, or catch it to clean up. Raise the deadline, or make the work faster.
+
+To catch it: try: { ... } catch DeadlineError as e do: { ... }
+Also caught by: CancelledError. Not caught by: Error.
 )TXT"},
 		{"MemoryError", R"TXT(MemoryError means memory ran out or a size limit was passed. ymm raises it for absurd
 sizes, such as repeating a string so many times the result cannot exist, and when one

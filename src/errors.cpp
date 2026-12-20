@@ -52,7 +52,7 @@ bool isWarningError(const LangError &e) {
 
 bool errorTypeMatches(const std::string &errType, const std::string &catchType) {
 	if (catchType == "Error") // CancelledError is not an Error (concurrency design 10.7): only `catch CancelledError` takes it
-		return errType != "CancelledError";
+		return !errorTypeMatches(errType, "CancelledError");
 	for (const ErrorTypeInfo *e = findErrorType(errType); e; e = findErrorType(e->parent))
 		if (catchType == e->name)
 			return true;

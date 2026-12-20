@@ -1,0 +1,27 @@
+~ native: refused
+~ RwLock[T]: readers share the value (a read guard is const), a writer is alone, the guards unlock at the end of their scope
+define function main(): {
+   let rw = RwLock[list[int]]([1, 2, 3])
+   let log = Mutex[list[str]]([])
+   let ts = []
+   for i in range(0, 3) do: {
+      ts.append(spawn<<@rw, @log, i>>: {
+         let r = rw.read()
+         yield()
+         let total = r[0] + r[1] + r[2]
+         let l = log.lock()
+         l.append("reader " + string(i) + " saw " + string(length(r)) + " items, sum " + string(total))
+      })
+   }
+   let w = spawn<<@rw>>: {
+      let g = rw.write()
+      g.append(4)
+   }
+   for t in ts do: { t.join() }
+   w.join()
+   let r = rw.read()
+   println(r)
+   println(length(log.lock()))
+   try: { r.append(9) } catch ConstError do: { println("ConstError") }
+   try: { r = [] } catch ConstError do: { println("ConstError on assign") }
+}

@@ -1,0 +1,63 @@
+error[S0051 read-guard-write]: list[int].append() changes its receiver, which is a read guard of a RwLock (ConstError at run time)
+ --> bad_conc_api11.Y:6:5
+  |
+6 |    r.append(4)
+  |     ^ const
+  = help: take the lock with write() to change the value; read() is for readers
+  = help: work on a copy: `$x`, or drop `const`
+
+error[S0051 read-guard-write]: cannot assign to 'r': it is a read guard of a RwLock (ConstError at run time)
+ --> bad_conc_api11.Y:7:4
+  |
+7 |    r = [9]
+  |    ^ const
+  = help: take the lock with write() to change the value; read() is for readers
+  = help: drop `const` from the declaration, or keep the value as it is
+
+warning[W0044 never-changed]: 'bad' is never changed
+ --> bad_conc_api11.Y:8:8
+  |
+8 |    let bad: RwLock[int] = RwLock[str]("x")
+  |        ^^^ only read
+  = help: a variable that is only read can be `let const bad = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const bad`
+8 ~    let const bad: RwLock[int] = RwLock[str]("x")
+
+error[S0017 type-mismatch]: cannot initialise 'bad': found RwLock[str], expected RwLock[int]
+ --> bad_conc_api11.Y:8:27
+  |
+8 |    let bad: RwLock[int] = RwLock[str]("x")
+  |                           ^^^^^^ RwLock[str]
+  = help: the only implicit conversion is int to float (and int to bigint)
+
+error[S0017 type-mismatch]: cannot initialise 'strs': found list[str], expected list[int]
+ --> bad_conc_api11.Y:9:36
+  |
+9 |    let const strs: list[int] = Task.map([1, 2], define lambda function<<>>(x: int) -> str: { return "s" })
+  |                                    ^ list[str]
+  = help: the only implicit conversion is int to float (and int to bigint)
+
+error[S0017 type-mismatch]: cannot initialise 'total': found int, expected str
+  --> bad_conc_api11.Y:10:31
+   |
+10 |    let const total: str = Task.fold([1, 2], 0, define lambda function<<>>(acc: int, x: int) -> int: { return acc + x }, ...
+   |                               ^ int
+   = help: the only implicit conversion is int to float (and int to bigint)
+
+error[S0048 transfer-reference]: cannot capture 'count' by reference into a task: it is a int; only a Mutex, RwLock, Atomic, Channel, Task or a `let const` value can be shared
+  --> bad_conc_api11.Y:12:47
+   |
+12 |    Task.each([1, 2], define lambda function<<@count>>(x: int) -> None: { count = count + x })
+   |                                               ^^^^^ @count
+   = help: give the task a copy (`x` or `$x`), share a `let const` value with `@const x`, or share a Mutex, RwLock, Atomic, Channel or Task
+
+error[S0028 overload-resolution]: no signature of Task[int].cancel_after() takes (str) on a Task[int]
+  --> bad_conc_api11.Y:14:5
+   |
+14 |    t.cancel_after("soon")
+   |     ^
+   = help: the signatures are:
+  task.cancel_after(num | None) -> None
+
+error: could not compile bad_conc_api11.Y (7 errors, 1 warning)
+rc=1

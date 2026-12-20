@@ -10,6 +10,7 @@
 #include <charconv>
 #include <cstring>
 #include <algorithm>
+#include <atomic>
 #include <climits>
 #include <cmath>
 #include <cstdio>
@@ -731,25 +732,31 @@ struct ClassObject : HeapObject {
 	bool hasFieldInit = false;      // methods["__fields__"]: the body-level `let self.x` of a class without a constructor
 	bool inheritsFieldInit = false; // an ancestor has one
 	bool isErrorClass = false;      // Error or a class inheriting it: instances start with message and code
-	int8_t copyState = -1;          // -1 unknown, 0/1: does the class or an ancestor define __copy__ (cached on the first binding)
+	// lazy answers of hasCopyHook / hasDestructor: -1 unknown, 0/1 known. Written by a read (the first binding, the first instance), so they are relaxed atomics
+	// that are stored once with the final answer (never an intermediate one): safe when several workers ask at the same time (docs/concurrency.md, "Read paths")
+	std::atomic<int8_t> copyState{-1};
 	bool hasCopyHook() {
-		if (copyState < 0) {
-			copyState = 0;
+		int8_t st = copyState.load(std::memory_order_relaxed);
+		if (st < 0) {
+			st = 0;
 			for (auto *c : mro)
 				if (c->methods.count("__copy__"))
-					copyState = 1;
+					st = 1;
+			copyState.store(st, std::memory_order_relaxed);
 		}
-		return copyState == 1;
+		return st == 1;
 	}
-	int8_t destructState = -1;      // -1 unknown, 0/1: does the class or an ancestor define __destruct__ (cached on first instance)
+	std::atomic<int8_t> destructState{-1};
 	bool hasDestructor() {
-		if (destructState < 0) {
-			destructState = 0;
+		int8_t st = destructState.load(std::memory_order_relaxed);
+		if (st < 0) {
+			st = 0;
 			for (auto *c : mro)
 				if (c->methods.count("__destruct__"))
-					destructState = 1;
+					st = 1;
+			destructState.store(st, std::memory_order_relaxed);
 		}
-		return destructState == 1;
+		return st == 1;
 	}
 	ClassObject(const string &n) : HeapObject(ValueType::CLASS), name(n) {
 		mro.push_back(this);

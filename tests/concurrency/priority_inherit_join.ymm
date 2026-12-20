@@ -1,0 +1,33 @@
+~ priority inheritance through join and through a chain: high joins mid, mid waits for a lock that low holds
+~ so low and mid run before the other normal task (without inheritance: other normal, low releases, mid got the lock)
+define function main(): {
+   let m = Mutex[int](0)
+   let log = Mutex[list[str]]([])
+   let ch = Channel[int](1)
+   let low = spawn<<@m, @log, @ch>> at low: {
+      let _g = m.lock()
+      ch.send(1)
+      yield()
+      let l = log.lock()
+      l.append("low releases")
+   }
+   ch.recv()
+   let mid = spawn<<@m, @log>>: {
+      let _g = m.lock()
+      let l = log.lock()
+      l.append("mid got the lock")
+   }
+   let other = spawn<<@log>>: {
+      let l = log.lock()
+      l.append("other normal")
+   }
+   let high = spawn<<@mid>> at high: {
+      mid.join()
+      return 1
+   }
+   high.join()
+   other.join()
+   low.join()
+   let l = log.lock()
+   for const s in l do: { println(s) }
+}

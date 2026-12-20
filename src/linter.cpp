@@ -787,8 +787,8 @@ struct Linter {
 		expr(c);
 	}
 	bool catches(const string &earlier, const string &later, int depth = 0) { // does `catch earlier` take everything `catch later` takes?
-		if (earlier == "Error")
-			return true;
+		if (earlier == "Error") // everything but a cancellation (CancelledError and DeadlineError are not Errors)
+			return !catches("CancelledError", later, depth + 1);
 		if (depth > 64) // cyclic `inherits`
 			return false;
 		for (string cur = later; !cur.empty();) {

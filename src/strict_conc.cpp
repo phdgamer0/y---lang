@@ -1,13 +1,14 @@
 // Strict typing of the concurrency built-ins (docs/concurrency.md): Task[R], Channel[T], Mutex[T], Atomic[T], `spawn`, `select`,
 // and the compile-time TransferErrors that can be proved from static types (S-codes transfer-reference / transfer-file / transfer-closure).
 #include "strict_internal.hpp"
+#include "strict_generic.hpp"
 #include <algorithm>
 #include <string>
 #include <vector>
 
 namespace {
 bool isNamedArg(Expr *a) { return a && a->type == ExprType::BINARY && static_cast<BinExpr *>(a)->op == TokenType::COLON; }
-bool isSync(TypeP t) { return t->k == TK::Class && (t->name == "channel" || t->name == "mutex" || t->name == "atomic" || t->name == "task"); }
+bool isSync(TypeP t) { return t->k == TK::Class && (t->name == "channel" || t->name == "mutex" || t->name == "rwlock" || t->name == "atomic" || t->name == "task" || t->name == "thread"); }
 bool holdsFile(TypeP t) {
 	if (t->k == TK::Class)
 		return t->name == "file";
@@ -15,7 +16,7 @@ bool holdsFile(TypeP t) {
 		return std::any_of(t->args.begin(), t->args.end(), [](TypeP a) { return holdsFile(a); });
 	return false;
 }
-const char *kRefHelp = "give the task a copy (`x` or `$x`), share a `let const` value with `@const x`, or share a Mutex, Atomic, Channel or Task";
+const char *kRefHelp = "give the task a copy (`x` or `$x`), share a `let const` value with `@const x`, or share a Mutex, RwLock, Atomic, Channel or Task";
 } // namespace
 
 void StrictTc::concTransfer(Expr *a, const char *where, bool refMode) {
@@ -50,7 +51,7 @@ void StrictTc::concTransfer(Expr *a, const char *where, bool refMode) {
 		VarInfo *vi = e->type == ExprType::VAR ? lookup(static_cast<VarExpr *>(e)->name) : nullptr;
 		if (vi && vi->isConst)
 			return;
-		err("transfer-reference", "a reference (@x) to a " + t->str() + " cannot be " + where + ": only a Mutex, Atomic, Channel, Task or a `let const` value can be shared", e->line, e->col, "", "@" + t->str())
+		err("transfer-reference", "a reference (@x) to a " + t->str() + " cannot be " + where + ": only a Mutex, RwLock, Atomic, Channel, Task or a `let const` value can be shared", e->line, e->col, "", "@" + t->str())
 			.helps.push_back(kRefHelp);
 	}
 }
@@ -73,7 +74,7 @@ void StrictTc::concCaptures(LambdaExpr *l) {
 			continue;
 		if (c.isConst && vi->isConst)
 			continue;
-		err("transfer-reference", std::string("cannot capture '") + c.name + "' by reference into a task: it is a " + t->str() + (c.isConst ? " that is not `let const`" : "") + "; only a Mutex, Atomic, Channel, Task or a `let const` value can be shared", line, col, c.name, "@" + c.name)
+		err("transfer-reference", std::string("cannot capture '") + c.name + "' by reference into a task: it is a " + t->str() + (c.isConst ? " that is not `let const`" : "") + "; only a Mutex, RwLock, Atomic, Channel, Task or a `let const` value can be shared", line, col, c.name, "@" + c.name)
 			.helps.push_back(kRefHelp);
 	}
 }
@@ -82,43 +83,32 @@ bool StrictTc::concCall(CallExpr *c, TypeP expected, TypeP *out) {
 	const std::string &name = c->name;
 	if (c->callee || name.empty())
 		return false;
-	if (name == "__spawn" && !c->args.empty()) {
-		Expr *callee = c->args[0];
-		std::vector<Expr *> rest(c->args.begin() + 1, c->args.end());
-		std::vector<CopyMode> modes(c->modes.begin() + (c->modes.empty() ? 0 : 1), c->modes.end());
-		TypeP r = tInvalid();
-		if (callee->type == ExprType::VAR) {
-			auto *sc = new CallExpr(static_cast<VarExpr *>(callee)->name, rest, modes); // checked like the plain call (generics, overloads, defaults); lives as long as the AST
-			sc->line = c->line;
-			sc->col = c->col;
-			r = call(sc, nullptr);
-			c->spawnInner = sc;
-		} else {
-			TypeP ft = expr(callee);
-			if (ft->k == TK::Func)
-				r = funcValueCall(c, ft, rest, "the spawned function");
-			else
-				for (auto *a : rest)
-					expr(isNamedArg(a) ? static_cast<BinExpr *>(a)->right : a);
-		}
-		for (size_t i = 0; i < rest.size(); i++)
-			concTransfer(rest[i], "given to a task", i < modes.size() && modes[i] == CopyMode::REF);
-		*out = tClassArgs("task", {r});
+	const bool atLevel = name == "__spawn_at" || name == "__spawn_block_at"; // `spawn ... at high`: the level is the first argument (a number)
+	const std::string base = atLevel ? name.substr(0, name.size() - 3) : name;
+	std::vector<Expr *> cargs(c->args.begin() + (atLevel && !c->args.empty() ? 1 : 0), c->args.end());
+	std::vector<CopyMode> cmodes(c->modes.begin() + (atLevel && !c->modes.empty() ? 1 : 0), c->modes.end());
+	if (atLevel && !c->args.empty())
+		expr(c->args[0]);
+	if (base == "__spawn" && !cargs.empty()) {
+		Expr *callee = cargs[0];
+		std::vector<Expr *> rest(cargs.begin() + 1, cargs.end());
+		std::vector<CopyMode> modes(cmodes.begin() + (cmodes.empty() ? 0 : 1), cmodes.end());
+		*out = concSpawn(callee, rest, modes, c, "task", "given to a task");
 		return true;
 	}
-	if (name == "__spawn_block" && c->args.size() == 1 && c->args[0]->type == ExprType::LAMBDA) {
-		auto *l = static_cast<LambdaExpr *>(c->args[0]);
+	if ((base == "__spawn_block" || name == "__thread_block") && cargs.size() == 1 && cargs[0]->type == ExprType::LAMBDA) {
+		auto *l = static_cast<LambdaExpr *>(cargs[0]);
 		concCaptures(l);
 		TypeP ft = expr(l);
-		*out = tClassArgs("task", {ft->k == TK::Func ? ft->ret : tInvalid()});
+		*out = tClassArgs(name == "__thread_block" ? "thread" : "task", {ft->k == TK::Func ? ft->ret : tInvalid()});
 		return true;
 	}
-	if ((name == "Channel" || name == "Mutex" || name == "Atomic") && !lookup(name) && !findClass(name)) {
+	if ((name == "Channel" || name == "Mutex" || name == "RwLock" || name == "Atomic") && !lookup(name) && !findClass(name)) {
 		std::vector<Expr *> args = c->args;
 		if (!args.empty() && args[0]->type == ExprType::STRING && static_cast<StringExpr *>(args[0])->val.compare(0, 3, "\x01T:") == 0)
 			args.erase(args.begin()); // the element type the parser put in front for the VM
-		std::string lc = name;
-		lc[0] = (char)(lc[0] + 32);
+		std::string lc = name == "RwLock" ? "rwlock" : name;
+		lc[0] = (char)(lc[0] + (name == "RwLock" ? 0 : 32));
 		TypeP T = nullptr;
 		if (!c->typeArgs.empty())
 			T = resolveSpec(c->typeArgs[0].get(), ValueType::NOTYPE, false, c->line, c->col, "the element type of " + name);
@@ -158,6 +148,67 @@ bool StrictTc::concCall(CallExpr *c, TypeP expected, TypeP *out) {
 		return true;
 	}
 	return false;
+}
+
+// `spawn f(x)` and `Thread.start(f, x)`: typed like the plain call; the arguments cross to the new task
+TypeP StrictTc::concSpawn(Expr *callee, std::vector<Expr *> &rest, std::vector<CopyMode> &modes, Expr *node, const char *cls, const char *given) {
+	TypeP r = tInvalid();
+	if (callee->type == ExprType::VAR) {
+		auto *sc = new CallExpr(static_cast<VarExpr *>(callee)->name, rest, modes); // checked like the plain call (generics, overloads, defaults); lives as long as the AST
+		sc->line = node->line;
+		sc->col = node->col;
+		r = call(sc, nullptr);
+		if (auto *ce = dynamic_cast<CallExpr *>(node))
+			ce->spawnInner = sc; // the native emitter emits the spawned call from the checked copy
+	} else {
+		TypeP ft = expr(callee);
+		if (ft->k == TK::Func)
+			r = funcValueCall(node, ft, rest, "the spawned function");
+		else
+			for (auto *a : rest)
+				expr(isNamedArg(a) ? static_cast<BinExpr *>(a)->right : a);
+	}
+	for (size_t i = 0; i < rest.size(); i++)
+		concTransfer(rest[i], given, i < modes.size() && modes[i] == CopyMode::REF);
+	return tClassArgs(cls, {r});
+}
+
+// `Task.each(items, f)`, `Task.map`, `Task.fold` and `Thread.start(f, args)`: the receiver is the built-in class, not a variable
+bool StrictTc::concStatic(MethodCallExpr *m, TypeP *out) {
+	if (!m->object || m->object->type != ExprType::VAR)
+		return false;
+	const std::string &cls = static_cast<VarExpr *>(m->object)->name;
+	if ((cls != "Task" && cls != "Thread") || lookup(cls) || findClass(cls) || gen::decl(cls))
+		return false;
+	if (cls == "Thread") {
+		if (m->method != "start" || m->args.empty()) {
+			for (auto *a : m->args)
+				expr(isNamedArg(a) ? static_cast<BinExpr *>(a)->right : a);
+			err("no-such-member", "Thread has only start(function, arguments...)", m->line, m->col, m->method, "unknown");
+			*out = tInvalid();
+			return true;
+		}
+		std::vector<Expr *> rest(m->args.begin() + 1, m->args.end());
+		std::vector<CopyMode> modes;
+		*out = concSpawn(m->args[0], rest, modes, m, "thread", "given to a thread");
+		return true;
+	}
+	if (m->method != "each" && m->method != "map" && m->method != "fold") {
+		for (auto *a : m->args)
+			expr(isNamedArg(a) ? static_cast<BinExpr *>(a)->right : a);
+		err("no-such-member", "Task has no static function '" + m->method + "' (there are each, map and fold)", m->line, m->col, m->method, "unknown");
+		*out = tInvalid();
+		return true;
+	}
+	for (auto *a : m->args)
+		if (a->type == ExprType::LAMBDA)
+			concCaptures(static_cast<LambdaExpr *>(a)); // the function runs as if on another task: its captures follow the spawn rules
+	bool found = false;
+	TypeP r = sigCall("@Task", m->method, "Task." + m->method, m->args, nullptr, m, &found, Resolved::ModuleFunction, "Task", false);
+	if (!found)
+		err("no-signature", "'Task." + m->method + "' has no strict signature", m->line, m->col, m->method, "no signature");
+	*out = r;
+	return true;
 }
 
 TypeP StrictTc::concSelect(MethodCallExpr *m, TypeP r) {

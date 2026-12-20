@@ -1,0 +1,30 @@
+~ writer preference: a reader that arrives while a writer waits queues behind the writer, even though other readers hold the lock
+define function main(): {
+   let rw = RwLock[int](0)
+   let log = Mutex[list[str]]([])
+   let first = spawn<<@rw, @log>>: {
+      let _r = rw.read()
+      sleep(0.05)
+      let l = log.lock()
+      l.append("first reader leaves")
+   }
+   yield()
+   let w = spawn<<@rw, @log>>: {
+      let g = rw.write()
+      g = g + 1
+      let l = log.lock()
+      l.append("writer done")
+   }
+   yield()
+   let late = spawn<<@rw, @log>>: {
+      let r = rw.read()
+      let l = log.lock()
+      l.append("late reader sees " + string(r))
+   }
+   first.join()
+   w.join()
+   late.join()
+   let l = log.lock()
+   for const s in l do: { println(s) }
+   println(rw.try_write() === None)
+}

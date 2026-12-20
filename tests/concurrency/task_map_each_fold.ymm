@@ -1,0 +1,38 @@
+~ native: refused
+~ Task.map / Task.each / Task.fold: results in index order, the elements are read-only values, errors are the first failing element's
+define class Item: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+   #protected:
+   #private:
+}
+define function main(): {
+   let items = [3, 1, 4, 1, 5]
+   let const squares = Task.map(items, define lambda function<<>>(x: int) -> int: { return x * x })
+   println(squares)
+   let hits = Mutex[list[int]]([])
+   Task.each(items, define lambda function<<@hits>>(x: int): {
+      let h = hits.lock()
+      h.append(x)
+   })
+   println(hits.lock())
+   let w = 10
+   let const total = Task.fold(items, 0, define lambda function<<w>>(acc: int, x: int) -> int: { return acc + x * w }, define lambda function<<>>(a: int, b: int) -> int: { return a + b })
+   println(total)
+   let const words = Task.map(["a", "bb", "ccc"], define lambda function<<>>(s: str) -> int: { return length(s) })
+   println(words)
+   let objs = [Item(1), Item(2)]
+   let const ns = Task.map(objs, define lambda function<<>>(o: Item) -> int: { return o.n * 10 })
+   println(ns, objs[0].n)
+   try: { Task.each(objs, define lambda function<<>>(o: Item): { o.n = 0 }) } catch ConstError do: { println("an element is read-only") }
+   println(objs[0].n)
+   try: {
+      Task.each([1, 2, 3, 4], define lambda function<<>>(x: int): {
+         if x === 3: { throw ValueError, "bad " + string(x) }
+      })
+   } catch ValueError as e do: { println(e.message) }
+   let counter = 0
+   try: { Task.each([1], define lambda function<<@counter>>(x: int): { counter = counter + x }) } catch TransferError do: { println("TransferError: a closure with @ of a local") }
+   println(counter)
+   println(length(Task.map([], define lambda function<<>>(x: int) -> int: { return x })))
+}
