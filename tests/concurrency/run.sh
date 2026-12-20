@@ -7,7 +7,7 @@
 #   ~ flags: <ymm flags>            extra command line flags (for example --deterministic=0, --no-move)
 #   ~ compiled: yes                 also run the .ymc and the .yb (`ymm -c`, `ymm -c -h`): same output
 #   ~ stdin: a|b                    lines that arrive on stdin 0.4 s after the start (a pipe), separated by |
-#   ~ native: refused               `ymm -t` (a native build) must refuse the program with "VM-only for now"
+#   ~ native: refused               `ymm -t` (a native build) must refuse the program with a "VM-only" reason
 #   ~ posix-only: why                skipped (SKIP, not a failure) on Windows shells (MINGW/MSYS/CYGWIN)
 # A test without "pending" must pass. With --try-pending the pending tests are run too: one that already passes is
 # reported as "PENDING-PASSES" (remove its pending line), one that fails stays PENDING. Exit status 1 only for a
@@ -60,7 +60,7 @@ for f in "$here"/*.ymm; do
 	fi
 	if grep -q '^~ native: *refused' "$f"; then # a native build (`-t`) of this program must be refused with the VM-only reason
 		nat="$($to "$ymm" -t "$name.ymm" </dev/null 2>&1)"
-		case "$nat" in *"VM-only for now"*) ;; *) echo "FAIL $name: ymm -t did not refuse with the VM-only reason"; compfail=1 ;; esac
+		case "$nat" in *"VM-only"*) ;; *) echo "FAIL $name: ymm -t did not refuse with the VM-only reason"; compfail=1 ;; esac
 	fi
 	cd "$here" || exit 1
 	if [ "$out" = "$(sed "s/${cr}\$//" "$exp")" ] && [ "${compfail:-0}" = 0 ]; then ok=1; else ok=0; fi

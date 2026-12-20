@@ -1,4 +1,4 @@
-error[S0051 read-guard-write]: list[int].append() changes its receiver, which is a read guard of a RwLock (ConstError at run time)
+error[S0057 read-guard-write]: list[int].append() changes its receiver, which is a read guard of a RwLock (ConstError at run time)
  --> bad_conc_api11.Y:6:5
   |
 6 |    r.append(4)
@@ -6,7 +6,7 @@ error[S0051 read-guard-write]: list[int].append() changes its receiver, which is
   = help: take the lock with write() to change the value; read() is for readers
   = help: work on a copy: `$x`, or drop `const`
 
-error[S0051 read-guard-write]: cannot assign to 'r': it is a read guard of a RwLock (ConstError at run time)
+error[S0057 read-guard-write]: cannot assign to 'r': it is a read guard of a RwLock (ConstError at run time)
  --> bad_conc_api11.Y:7:4
   |
 7 |    r = [9]
