@@ -61,7 +61,7 @@ for n in $names; do
 	fi
 	ref="$(cd "$out" && YMM_WORKERS=1 timeout 120 "./p_$n" </dev/null 2>&1; echo "rc=$?")"
 	refrc="$(printf '%s\n' "$ref" | tail -1)"
-	refsorted="$(printf '%s\n' "$ref" | sed 's/Program finished successfully in .*//; s/in [0-9.e+-]* seconds//' | sort)"
+	refsorted="$(printf '%s\n' "$ref" | sed '/doesn.t fully support makecontext/d; s/Program finished successfully in .*//; s/in [0-9.e+-]* seconds//' | sort)"
 	fails=0
 	for r in $(seq 1 "$rounds"); do
 		for w in 2 3 4 8 $nw; do
@@ -72,7 +72,7 @@ for n in $names; do
 			case "$rc" in rc=13[0-9]|rc=134|rc=139) echo "CRASH $n ($rc, workers $w)"; fails=1; break 2;; esac
 			case "$sched_dep" in *" $n "*) continue;; esac
 			[ "$rc" = "$refrc" ] || { echo "EXIT $n: $rc, one worker gave $refrc (workers $w)"; fails=1; break 2; }
-			got="$(printf '%s\n' "$res" | sed 's/Program finished successfully in .*//; s/in [0-9.e+-]* seconds//' | sort)"
+			got="$(printf '%s\n' "$res" | sed '/doesn.t fully support makecontext/d; s/Program finished successfully in .*//; s/in [0-9.e+-]* seconds//' | sort)"
 			[ "$got" = "$refsorted" ] || { echo "OUTPUT $n differs from the one-worker run (workers $w)"; fails=1; break 2; }
 		done
 	done
