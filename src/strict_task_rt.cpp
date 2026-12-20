@@ -269,7 +269,7 @@ void shield_end() {
 }
 long next_task_id() { return g_next_id.fetch_add(1, std::memory_order_relaxed) + 1; }
 std::string &current_name() { return me().name; }
-void set_id(long id, const std::string &name) { me().id = id; me().name = name; }
+void set_id(long id, const std::string &name) { ys::SchedLock lk_; me().id = id; me().name = name; }
 
 Info *find_info(long id) { // the scheduler lock is held
 	for (Info *i : infos())

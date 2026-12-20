@@ -160,7 +160,6 @@ template <class R, class F> Task<R> spawn(F f, int line = 0, int col = 0, int pr
 	s->id = next_task_id();
 	s->name = std::string(thread ? "thread " : "task ") + std::to_string(s->id);
 	std::function<void()> fn = [s, f = std::move(f)]() mutable {
-		current_name() = s->name;
 		if constexpr (std::is_void_v<decltype(f())>) f();
 		else s->val = f();
 	};

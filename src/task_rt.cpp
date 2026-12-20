@@ -723,7 +723,7 @@ Task *steal() {
 			size_t seen = 0;
 			for (auto it = q->rbegin(); it != q->rend() && seen < 64; ++it, ++seen) {
 				Task *t = *it;
-				if (t->started || t->has_dl || t->state != READY) continue;
+				if (t->started || t->has_dl || t->state != READY || t == G.root) continue; // the root stays on worker 0 (the main thread, its big stack)
 				q->erase(std::next(it).base());
 				(t->aprev ? t->aprev->anext : v->live_head) = t->anext; // moves to this worker's live list
 				if (t->anext) t->anext->aprev = t->aprev;
