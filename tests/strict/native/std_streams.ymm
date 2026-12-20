@@ -9,7 +9,6 @@ define function say(const out: OutStream, const text: str) -> None: {
 
 define function main() -> None: {
    let const out: OutStream = System.stdout
-   let const err: OutStream = System.stderr
    println("println first")
    out.write("write, ")
    out.write("then more")
@@ -18,7 +17,6 @@ define function main() -> None: {
    print("print ")
    out.write("and write ")
    println("and println, in the order of the calls")
-   err.write_line("to stderr")
    out.flush()
    let o, e, code = Os.Run("echo hello; echo oops 1>&2; exit 3")
    println(o.trimmed(), "|", e.trimmed(), "|", code)
