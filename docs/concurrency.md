@@ -3,7 +3,7 @@
 Status 2026-12-20, phase 2 of `docs/concurrency-proposal.md`. Tasks run in the VM on ONE worker thread; a task is a coroutine with its
 own call stack and its own value stack. There is no second OS thread in the VM (a thread, even an idle one, would make every `shared_ptr`
 count atomic: +15-42% on object-heavy programs). Native builds (`ymm -t`) refuse programs that use any of this (see "Not yet").
-The 36 programs in `tests/concurrency/` are the spec and all pass.
+The 40 programs in `tests/concurrency/` (35 spec programs, `state_guards`, 4 more for the runtime) all pass.
 
 ## Starting tasks
 
