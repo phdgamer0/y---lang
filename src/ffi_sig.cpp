@@ -321,6 +321,10 @@ bool parseKey(const std::string &key, Sig &out) {
 	return any;
 }
 
+std::string msgNul(const std::string &sym, const std::string &param) { return "extern " + sym + "(): a str passed to C may not contain a NUL byte (parameter '" + param + "')"; }
+std::string msgNullResult(const std::string &sym, const std::string &typeText) { return "extern " + sym + "(): the function returned NULL for a `" + typeText + "` result"; }
+std::string msgBadUtf8(const std::string &sym, long long at) { return "extern " + sym + "(): the str result is not valid UTF-8 at byte " + std::to_string(at); }
+
 std::string makeStructKey(const std::string &name, size_t pack, size_t alignAttr, bool opaque, const std::vector<std::vector<std::string>> &fields) {
 	std::string k = "N:" + name + "\nK:" + std::to_string(pack) + "," + std::to_string(alignAttr) + "\nO:" + (opaque ? "1" : "0");
 	for (auto &f : fields)

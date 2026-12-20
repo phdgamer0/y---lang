@@ -1382,6 +1382,8 @@ TypeP StrictTc::binaryTypes(TokenType op, TypeP L, TypeP R, BinExpr *node, bool 
 			return tStr();
 		return bad(std::string("class '") + (L->k == TK::Class ? L : R)->name + "' defines no " + (dunderFor(op) ? dunderFor(op) : "operator method"));
 	}
+	if ((L->k == TK::Fixed && L->name == "ptr") || (R->k == TK::Fixed && R->name == "ptr")) // an address: compared with === / !==, nothing else (docs/ffi.md)
+		return bad("a ptr has no arithmetic or ordering: only === and !== work on it");
 	if (L->k == TK::Fixed || R->k == TK::Fixed) { // fixed-width numbers: same kind with same kind; anything else needs a cast (a fitting literal already took the kind)
 		bool cmpOp = op == TokenType::LT || op == TokenType::GT || op == TokenType::LTE || op == TokenType::GTE;
 		TypeP other = L->k == TK::Fixed ? R : L, fx = L->k == TK::Fixed ? L : R;

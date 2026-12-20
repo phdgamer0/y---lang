@@ -1,0 +1,15 @@
+error[S0022 operator-type]: '+' does not work on ptr and ptr
+  --> bad_ptr_retained.ymm:14:25
+   |
+14 |    let const q: ptr = h + 1
+   |                         ^ unsupported operands
+   = help: a ptr has no arithmetic or ordering: only === and !== work on it
+
+error[S0053 ffi-callback]: the parameter 'f' of 'ft_set_event' is a `retained` callback: the library keeps it after the call returns, so a bare function cannot be passed
+  --> bad_ptr_retained.ymm:15:17
+   |
+15 |    ft_set_event(on_event)
+   |                 ^^^^^^^^ a bare function
+   = help: make it with `Ffi.callback(fn, "(...) -> ...")`, pass its `.pointer`, and call `.release()` when the library no longer uses it
+
+error: could not compile bad_ptr_retained.ymm (2 errors)

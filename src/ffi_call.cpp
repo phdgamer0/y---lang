@@ -313,24 +313,25 @@ Value bindForeign(const std::vector<Value> &args, int l, int c) {
 #ifndef YLANG_HAVE_FFI
 	fail("this ymm was built without FFI support: `extern` needs libffi at build time", l, c, "install libffi (libffi-dev, brew install libffi) and rebuild ymm; cmake -DYLANG_FFI=ON makes the build fail when it is missing");
 #else
-	LibH lib;
-	std::string tried;
-	if (!openAny(f->sig.libs, lib, tried)) {
-		std::string names;
-		for (auto &n : f->sig.libs) names += (names.empty() ? "" : " | ") + n;
-		throw ImportError("extern: cannot load the library '" + names + "' (tried: " + tried + ")", l, c);
+	{
+		std::string et, em;
+		void *sym = nullptr;
+		if (f->sig.symbol.empty()) { // an empty block: the library is all it loads
+			LibH lib;
+			std::string tried;
+			if (!openAny(f->sig.libs, lib, tried)) {
+				std::string names;
+				for (auto &n : f->sig.libs) names += (names.empty() ? "" : " | ") + n;
+				throw ImportError("extern: cannot load the library '" + names + "' (tried: " + tried + ")", l, c);
+			}
+			return Value::Int((long long)h);
+		}
+		if (!ffi::resolveSymbol(f->sig.libs, f->sig.symbol, &sym, et, em)) throw ImportError(em, l, c);
+		f->fn = sym;
 	}
-	f->libName = lib.name;
-	if (f->sig.symbol.empty()) return Value::Int((long long)h); // an empty block: the library is all it loads
-	f->fn = findSym(lib, f->sig.symbol.c_str());
-	if (!f->fn) throw ImportError("extern: the symbol '" + f->sig.symbol + "' was not found in the library '" + lib.name + "'", l, c);
 	if (f->sig.ret.k == ffi::K::OwnedStr) {
 		std::string fr = f->sig.freeName.empty() ? "free" : f->sig.freeName;
-		LibH cl;
-		std::string t2;
-		if (f->sig.freeName.empty() || !(f->freeFn = findSym(lib, fr.c_str()))) {
-			if (openAny({"c"}, cl, t2)) f->freeFn = findSym(cl, fr.c_str());
-		}
+		f->freeFn = ffi::freeFunction(f->sig.libs, fr);
 		if (!f->freeFn) throw ImportError("extern: the free function '" + fr + "' for the owned_str result of " + f->sig.symbol + "() was not found", l, c);
 	}
 	for (auto &p : f->sig.params) f->argT.push_back(ffiOf(p.second, true));
@@ -412,7 +413,7 @@ size_t fixedSize(uint8_t fw) { return fw == FW_PTR ? sizeof(void *) : (size_t)fw
 Value strResult(const char *p, size_t n, const Foreign &f, int l, int c) {
 	std::vector<uint8_t> d((const uint8_t *)p, (const uint8_t *)p + n);
 	long long bad = bytesBadUtf8(d);
-	if (bad >= 0) throw ValueError("extern " + f.sig.symbol + "(): the str result is not valid UTF-8 at byte " + std::to_string(bad), l, c);
+	if (bad >= 0) throw ValueError(ffi::msgBadUtf8(f.sig.symbol, bad), l, c);
 	return Value::String(std::string(p, n));
 }
 
@@ -679,7 +680,7 @@ Value callForeign(const std::vector<Value> &args, int l, int c) {
 		case ffi::K::Str:
 			if (v.type == ValueType::NONE && t.nullable) { put<void *>(s, nullptr); break; }
 			if (v.type != ValueType::STRING) fail("extern " + f.sig.symbol + "(): parameter '" + pn + "' needs a str, got " + what(v), l, c);
-			if (v.asString().find('\0') != std::string::npos) throw ValueError("extern " + f.sig.symbol + "(): a str passed to C may not contain a NUL byte (parameter '" + pn + "')", l, c);
+			if (v.asString().find('\0') != std::string::npos) throw ValueError(ffi::msgNul(f.sig.symbol, pn), l, c);
 			put<const char *>(s, v.asString().c_str());
 			break;
 		case ffi::K::Bytes:
@@ -810,7 +811,7 @@ Value callForeign(const std::vector<Value> &args, int l, int c) {
 		const char *cs = (const char *)r.p;
 		if (!cs) {
 			if (rt.nullable) return Value::None();
-			throw ValueError("extern " + f.sig.symbol + "(): the function returned NULL for a `" + rt.text + "` result", l, c).help("declare the result `-> str | None` when NULL is a possible answer");
+			throw ValueError(ffi::msgNullResult(f.sig.symbol, rt.text), l, c).help("declare the result `-> str | None` when NULL is a possible answer");
 		}
 		Value out;
 		try {
@@ -904,8 +905,41 @@ ClassObject *cbClass() {
 	return cls.get();
 }
 #endif
-// the errno / GetLastError value of the last call whose declaration carries `errno`
-int ffiLastErrno() { return g_errno; }
+namespace ffi {
+bool resolveSymbol(const std::vector<std::string> &libs, const std::string &symbol, void **out, std::string &errType, std::string &errMsg) {
+	LibH lib;
+	std::string tried;
+	if (!openAny(libs, lib, tried)) {
+		std::string names;
+		for (auto &n : libs) names += (names.empty() ? "" : " | ") + n;
+		errType = "ImportError";
+		errMsg = "extern: cannot load the library '" + names + "' (tried: " + tried + ")";
+		return false;
+	}
+	if (symbol.empty()) { // an empty block: only the library is loaded
+		*out = nullptr;
+		return true;
+	}
+	*out = findSym(lib, symbol.c_str());
+	if (!*out) {
+		errType = "ImportError";
+		errMsg = "extern: the symbol '" + symbol + "' was not found in the library '" + lib.name + "'";
+		return false;
+	}
+	return true;
+}
+void *freeFunction(const std::vector<std::string> &libs, const std::string &name) {
+	std::string et, em;
+	void *p = nullptr;
+	if (!name.empty() && name != "free" && resolveSymbol(libs, name, &p, et, em)) return p;
+	LibH cl;
+	std::string tried;
+	if (openAny({"c"}, cl, tried)) return findSym(cl, name.empty() ? "free" : name.c_str());
+	return nullptr;
+}
+void setErrno(int e) { g_errno = e; }
+int lastErrno() { return g_errno; }
+} // namespace ffi
 
 void registerFfiRuntime(Interpreter &in) {
 	g_in = &in;

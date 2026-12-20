@@ -65,6 +65,14 @@ std::string makeStructKey(const std::string &name, size_t pack, size_t alignAttr
 bool parseStructKey(const std::string &key, SInfo &out);
 // offsets and size; `lookup` finds an already declared struct (nested fields). A problem is added for an unknown or opaque field type.
 void layoutStruct(SInfo &s, const std::function<const SInfo *(const std::string &)> &lookup);
+// run-time services shared by the VM (src/ffi_call.cpp) and the strict native runtime (src/strict_rt.cpp), so both load libraries the same way and word errors alike
+bool resolveSymbol(const std::vector<std::string> &libs, const std::string &symbol, void **out, std::string &errType, std::string &errMsg); // ImportError texts
+void *freeFunction(const std::vector<std::string> &libs, const std::string &name); // `-> owned_str free "name"`: the library's own, else the C runtime's (null: not found)
+void setErrno(int e);
+int lastErrno();
+std::string msgNul(const std::string &sym, const std::string &param);
+std::string msgNullResult(const std::string &sym, const std::string &typeText);
+std::string msgBadUtf8(const std::string &sym, long long at);
 // the C++ spelling of a fixed kind for the native backend / the C test library
 const char *cTypeName(uint8_t fw);
 } // namespace ffi

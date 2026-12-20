@@ -53,11 +53,18 @@ for f in "$here"/*.ymm; do
 		fail=$((fail + 1))
 		continue
 	fi
-	if head -1 "$name.ymm" | grep -q '^#mode=strict' && ! head -3 "$name.ymm" | grep -q 'no-native'; then
-		nout="$($to "$ymm" -t "$name.ymm" </dev/null 2>&1 | norm)"
-		# the native program prints its own timing line (or none); compare what the program printed
+	if head -1 "$name.ymm" | grep -q "^#mode=strict" && [ "${name#bad_}" = "$name" ] && ! head -3 "$name.ymm" | grep -q "no-native"; then
+		if ! $to "$ymm" -t "$name.ymm" </dev/null >"$work/$name.build" 2>&1; then
+			echo "FAIL $name (native): ymm -t refused it"
+			head -8 "$work/$name.build"
+			fail=$((fail + 1))
+			continue
+		fi
+		exe="./$name"
+		[ -x "$exe" ] || exe="./$name.exe"
+		nout="$($to "$exe" </dev/null 2>&1 | norm)"
 		a="$(printf '%s\n' "$out" | grep -v '^Program finished')"
-		b="$(printf '%s\n' "$nout" | grep -v '^Program finished\|^Transpil\|^Compil\|^Built\|^Running')"
+		b="$(printf '%s\n' "$nout" | grep -v '^Program finished')"
 		if [ "$a" != "$b" ]; then
 			echo "FAIL $name (native): output differs from the VM"
 			diff <(printf '%s\n' "$a") <(printf '%s\n' "$b") | head -10

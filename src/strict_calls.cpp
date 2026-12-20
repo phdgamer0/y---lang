@@ -1,5 +1,6 @@
 // Stage S2 of `#mode=strict`: calls (functions, methods, constructors, built-ins, function values) resolved at compile time.
 #include "strict_internal.hpp"
+#include "ylang/ffi.hpp"
 #include "strict_generic.hpp"
 #include "strict_walk.hpp"
 #include <algorithm>
@@ -266,6 +267,15 @@ TypeP strictUserCall(StrictTc &ck, Expr *node, std::vector<Expr *> &args, std::v
 		chosen = best;
 	}
 	FuncInfo &fi = *cands[chosen];
+	if (fi.decl && !fi.decl->ffiKey.empty()) { // an extern function: a callback the library keeps needs the pointer of an Ffi.callback, not a bare function (its trampoline would be freed under the library)
+		ffi::Sig sig;
+		ffi::parseKey(fi.decl->ffiKey, sig);
+		size_t pi = 0;
+		for (size_t i = 0; i < args.size() && !isNamedArg(args[i]) && args[i]->type != ExprType::SPREAD; i++, pi++)
+			if (pi < sig.params.size() && sig.params[pi].second.k == ffi::K::Callback && sig.params[pi].second.retained && types[i]->k == TK::Func)
+				ck.err("ffi-callback", "the parameter '" + sig.params[pi].first + "' of " + shown + " is a `retained` callback: the library keeps it after the call returns, so a bare function cannot be passed", args[i]->line, args[i]->col, "", "a bare function")
+					.helps.push_back("make it with `Ffi.callback(fn, \"(...) -> ...\")`, pass its `.pointer`, and call `.release()` when the library no longer uses it");
+	}
 	if (fi.decl && fi.decl->params.size() == fi.params.size()) { // generics 3: an int passed for a `T` that is float here: the VM keeps the int in the erased parameter, so convert at the call (the native instance widens)
 		size_t pi = 0;
 		for (size_t i = 0; i < args.size(); i++) {

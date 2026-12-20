@@ -1,0 +1,17 @@
+#mode=strict
+~ a ptr has no arithmetic; a retained callback cannot take a bare function
+import Ffi
+
+extern "ffitest": {
+   define function ft_set_event(f: callback(v: int32) -> None retained) -> None
+   define function ft_counter_new(start: int32) -> ptr
+}
+
+define function on_event(const v: int32) -> None: { println(v) }
+
+define function main() -> None: {
+   let const h: ptr = ft_counter_new(1)
+   let const q: ptr = h + 1
+   ft_set_event(on_event)
+   println(q)
+}

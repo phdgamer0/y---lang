@@ -1,0 +1,13 @@
+#mode=strict
+~ the checker refuses what C cannot take: plain int / float, dict, unions, a callback result C cannot own, an unknown struct
+extern "m": {
+   define function cos(x: float) -> float64
+   define function bad(a: int, b: dict[str, int]) -> int32
+   define function ok(a: str | int) -> None
+   define function cb(f: callback(a: ptr) -> str) -> None
+   define function st(p: Vec2) -> None
+}
+
+define function main() -> None: {
+   println(cos(0.0))
+}
