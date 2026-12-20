@@ -250,9 +250,21 @@ TypeP StrictTc::exprInner(Expr *e, TypeP expected) {
 		if (v->name == "None")
 			return tNone();
 		VarInfo *vi = lookup(v->name);
-		if (!vi)
-			if (const GenericDecl *gd = gen::decl(v->name))
+		if (!vi || (vi->kind == VarInfo::Function && !v->typeArgs.empty()))
+			if (const GenericDecl *gd = gen::decl(v->name)) {
+				if (!gd->isClass && gen::overloads(v->name).size() > 1) { // `f[int]` names the generic with that many type parameters
+					std::vector<const GenericDecl *> same;
+					for (auto *o : gen::overloads(v->name))
+						if (v->typeArgs.empty() || o->tparams.size() == v->typeArgs.size()) same.push_back(o);
+					if (same.size() > 1) {
+						err("generic-unsupported", "'" + v->name + "' names several generic functions" + (v->typeArgs.empty() ? "" : " with " + std::to_string(v->typeArgs.size()) + " type parameter(s)") + ": it cannot be used as a value", e->line, e->col, v->name, "overloaded generic")
+							.helps.push_back("wrap the call you want in a lambda: `define lambda function(x: int) -> int: { return " + v->name + "(x) }`");
+						return tInvalid();
+					}
+					if (same.size() == 1) gd = same[0];
+				}
 				return genericValue(v, *gd);
+			}
 		if (vi) {
 			switch (vi->kind) {
 			case VarInfo::Function:
@@ -1583,10 +1595,20 @@ TypeP StrictTc::binary(BinExpr *b, TypeP expected) {
 	if (b->op == TokenType::AND || b->op == TokenType::OR) {
 		std::map<std::string, TypeP> pos, neg;
 		narrowFor(b->left, pos, neg);
-		push();
-		applyNarrow(b->op == TokenType::AND ? pos : neg);
-		R = expr(b->right);
-		pop();
+		int decided = genInst ? decideTest(b->left) : -1; // generics 3: `x is int and x > 3` in an instance where T is not int
+		if ((b->op == TokenType::AND && decided == 0) || (b->op == TokenType::OR && decided == 1)) {
+			auto *dead = new BoolExpr(false);
+			dead->line = b->right->line;
+			dead->col = b->right->col;
+			dead->sty = tBool();
+			b->right = dead;
+			R = tBool();
+		} else {
+			push();
+			applyNarrow(b->op == TokenType::AND ? pos : neg);
+			R = expr(b->right);
+			pop();
+		}
 	} else if ((b->op == TokenType::IS || b->op == TokenType::IS_NOT) && b->right && b->right->type == ExprType::VAR && ylang_tt::isTypeName(static_cast<VarExpr *>(b->right)->name)) {
 		R = tBool(); // `x is int`: a type, not a value
 		b->right->sty = R;
@@ -1599,7 +1621,8 @@ TypeP StrictTc::binary(BinExpr *b, TypeP expected) {
 	(void)expected;
 	if (b->op == TokenType::IS || b->op == TokenType::IS_NOT) {
 		if (L->k == TK::Var) {
-			refuseVar(L, "a type test", b, "generic-narrow");
+			TestInfo ti;
+			if (!parseTest(b, ti) || !genericTestType(ti)) refuseVar(L, "a type test", b, "generic-narrow");
 			return tBool();
 		}
 	} else if (b->op != TokenType::STRICT_EQ && b->op != TokenType::STRICT_NEQ) {

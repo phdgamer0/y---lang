@@ -1,8 +1,31 @@
 #mode=strict
+define class Shape: {
+   #public:
+      define function __construct__(const n: str) -> object: { let self.name: str = n }
+   #protected:
+   #private:
+}
+define class Circle: inherits Shape: {
+   #public:
+      define function __construct__(const r: float) -> object: {
+         super().__construct__("circle")
+         let self.r: float = r
+      }
+   #protected:
+   #private:
+}
 define function kind[T](const a: T) -> str: {
-   if a is int: { return "int" }
-   if a is not None: { return "something" }
+   if a is list: { return "list" }
+   if a is uint8: { return "byte" }
    return "none"
+}
+define function same_type[T](const a: T) -> T: {
+   if a is int as const i: { return i }
+   return a
+}
+define function circle_area[T](const a: T) -> float: {
+   if a is Circle as const c: { return c.r * c.r }
+   return 0.0
 }
 define class Box[T]: {
    #public:
@@ -13,4 +36,5 @@ define class Box[T]: {
 }
 define function main() -> None: {
    println(kind(1))
+   println(circle_area(Shape("base")))
 }

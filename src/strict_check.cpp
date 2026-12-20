@@ -51,8 +51,8 @@ const std::vector<LintInfo> &strictTable() {
 		{"generic-arity", "a generic function or class written with the wrong number of type arguments, or a generic class named without any"},
 		{"generic-operation", "an operation on a value of a type parameter `T` (`+`, `<`, a method, an index, a call): version 1 has no constraints"},
 		{"generic-conflict", "the arguments of a call to a generic function give different types to one type parameter"},
-		{"generic-narrow", "a type test on a value whose type is a type parameter: a generic body behaves the same for every type"},
-		{"generic-unsupported", "a generic form generics do not have (an overloaded generic or generic method, a nested generic function, a generic imported from a module that needs a name its importer lacks, a generic function used as a value without type arguments)"},
+		{"generic-narrow", "a type test on a value whose type is a type parameter that generics cannot narrow (a collection, a fixed-width type, a downcast to a subclass)"},
+		{"generic-unsupported", "a generic form generics do not have (an overload of a generic that the VM could not tell apart, a generic class defined twice, a nested generic function, a generic imported from a module that needs a name its importer lacks, a generic function used as a value without type arguments)"},
 		{"generic-bound", "a type argument that breaks the constraint of a type parameter (`[T: int | float]`, `[T: Shape]`)"},
 	};
 	return table;

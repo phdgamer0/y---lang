@@ -266,6 +266,32 @@ TypeP strictUserCall(StrictTc &ck, Expr *node, std::vector<Expr *> &args, std::v
 		chosen = best;
 	}
 	FuncInfo &fi = *cands[chosen];
+	if (fi.decl && fi.decl->params.size() == fi.params.size()) { // generics 3: an int passed for a `T` that is float here: the VM keeps the int in the erased parameter, so convert at the call (the native instance widens)
+		size_t pi = 0;
+		for (size_t i = 0; i < args.size(); i++) {
+			if (args[i]->type == ExprType::SPREAD) break;
+			Expr *&slot = args[i];
+			bool named = isNamedArg(slot);
+			size_t k = pi;
+			if (named) {
+				k = fi.params.size();
+				if (static_cast<BinExpr *>(slot)->left->type == ExprType::STRING)
+					for (size_t q = 0; q < fi.params.size(); q++)
+						if (fi.params[q].name == static_cast<StringExpr *>(static_cast<BinExpr *>(slot)->left)->val) k = q;
+			} else
+				pi++;
+			if (k >= fi.decl->params.size() || !fi.decl->params[k].viaTvar || fi.decl->params[k].type != ValueType::FLOAT) continue;
+			Expr *&val = named ? static_cast<BinExpr *>(slot)->right : slot;
+			if (!val || !val->sty || val->sty->k != TK::Int) continue;
+			std::vector<CopyMode> wm(1, CopyMode::SHALLOW);
+			auto *w = new CallExpr("float", {val}, wm);
+			w->line = val->line;
+			w->col = val->col;
+			val = w;
+			types[i] = ck.expr(w);
+			slot->sty = types[i];
+		}
+	}
 	node->res = ck.newRes(kind, fi.name, fi.owner.empty() ? fi.modulePath : fi.owner, fi.decl, fi.index, ck.describeFn(fi));
 	if (fi.module)
 		const_cast<Resolved *>(node->res)->kind = kind == Resolved::UserFunction ? Resolved::ImportedFunction : kind;
@@ -418,9 +444,15 @@ TypeP StrictTc::call(CallExpr *c, TypeP expected) {
 		return tInvalid();
 	}
 	const std::string &name = c->name;
-	if (const GenericDecl *gd = gen::decl(name))
-		if (!lookup(name))
+	if (const GenericDecl *gd = gen::decl(name)) {
+		VarInfo *plain = lookup(name);
+		if (!plain && !gd->isClass && gen::overloads(name).size() > 1)
+			return genericOverloadCall(c, gen::overloads(name), expected);
+		if (!plain)
 			return genericCall(c, *gd, expected);
+		if (!gd->isClass && plain->kind == VarInfo::Function) // a generic function next to a plain one of its name
+			return genericOverloadCall(c, gen::overloads(name), expected);
+	}
 	if (name == "cppCompile") { // S0013 reports it
 		for (auto *a : c->args)
 			expr(isNamedArg(a) ? static_cast<BinExpr *>(a)->right : a);

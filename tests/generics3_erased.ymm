@@ -1,0 +1,153 @@
+~ generics 3 (docs/generics.md): narrowing a T value, overloaded generic functions and methods are accepted and erased in a dynamic file
+
+define class Shape: {
+   #public:
+      define function __construct__(const n: str) -> object: { let self.name: str = n }
+      define function area() -> float: { return 0.0 }
+   #protected:
+   #private:
+}
+define class Circle: inherits Shape: {
+   #public:
+      define function __construct__(const r: float) -> object: { super().__construct__("circle")
+         let self.r: float = r }
+      define function area() -> float: { return 3.0 * self.r * self.r }
+   #protected:
+   #private:
+}
+
+define function describe[T](const x: T) -> str: {
+   if x is int as const i: {
+      return "int " + string(i + 1)
+   } elif x is str as const s: {
+      return "str " + s + "!"
+   } elif x is Circle as const c: {
+      return "circle " + string(c.area())
+   } else: {
+      return "other " + string(x)
+   }
+}
+
+define function twice[T](const x: T) -> T: {
+   if x is int and x > 3: {
+      println("big int")
+   }
+   if x is not None: { println("not none") }
+   return x
+}
+
+define function kind[T](const x: T) -> str: {
+   if x is float: { return "float" }
+   if x is str or x is bool: { return "strbool" }
+   return "else"
+}
+
+define class Box[T]: {
+   #public:
+      define function __construct__(const x: T) -> object: { let self.value: T = x }
+      define function show() -> str: {
+         if self.value is int as const i: { return "int:" + string(i) }
+         if typeof(self.value) === "string": { return "text" }
+         return "?"
+      }
+      define function num() -> int: {
+         if self.value is int as const i: { return i + 100 }
+         else: { return 0 }
+      }
+      define function keep() -> T: {
+         if self.value is not None: { return self.value }
+         return self.value
+      }
+   #protected:
+   #private:
+}
+
+define function classify[T](const x: T) -> str: {
+   let tag := "plain"
+   if x is Circle as const c: { tag = "circle" } elif x is str or x is bool: { tag = "str-or-bool" }
+   if not (x is int): { return tag }
+   return "int-" + tag
+}
+
+define function main_narrow() -> None: {
+   println(describe(4))
+   println(describe("hi"))
+   println(describe(2.5))
+   println(describe(Circle(2.0)))
+   println(describe(true))
+   println(describe[int | str](7))
+   println(twice(9))
+   println(twice("a"))
+   println(kind(1.5))
+   println(kind(true))
+   println(kind("s"))
+   println(kind(3))
+   println(Box(5).show())
+   println(Box("s").show())
+   println(Box(2.5).show())
+   println(Box(5).num())
+   println(Box("s").num())
+   println(Box[int | str](3).num())
+   println(Box(7).keep())
+   println(classify(1))
+   println(classify("a"))
+   println(classify(Circle(1.0)))
+   println(classify(2.5))
+}
+
+define function show[T](const x: T) -> str: { return "one:" + string(x) }
+define function show[T](const x: T, const y: T) -> str: { return "two:" + string(x) + "," + string(y) }
+define function show[A, B, C](const a: A, const b: B, const c: C) -> str: { return "three:" + string(a) + string(b) + string(c) }
+define function show(const a: str, const b: str, const c: str, const d: str) -> str: { return "plain-four:" + a + b + c + d }
+define function size_of[T](const xs: list[T]) -> int: { return length(xs) }
+define function size_of[K, V](const d: dict[K, V]) -> int: { return length(d) * 10 }
+define function pick[T: int | float](const a: list[T]) -> str: { return "nums" + string(length(a)) }
+define function pick[T](const a: set[T]) -> str: { return "set" + string(length(a)) }
+
+define function main_over() -> None: {
+   println(show(1))
+   println(show(1, 2))
+   println(show(1, 2, "a"))
+   println(show("s", "t", "u", "v"))
+   println(show("s"))
+   println(show[float](2.5))
+   println(show[int, str, int](1, "b", 2))
+   println(size_of([1, 2, 3]))
+   println(size_of({"a": 1}))
+   println(pick([2, 3]))
+   println(pick({"q"}))
+   let const f := size_of[str, int]
+   println(f({"k": 1, "j": 2}))
+}
+define class Cell[T]: {
+   #public:
+      define function __construct__(const x: T) -> object: { let self.value: T = x }
+      define function map[U](const f: function[(T) -> U]) -> Cell[U]: { return Cell[U](f(self.value)) }
+      define function map[U](const f: function[(T, T) -> U], const other: T) -> Cell[U]: { return Cell[U](f(self.value, other)) }
+      define function tag[U](const u: U) -> str: { return "one:" + string(u) }
+      define function tag[U, V](const u: U, const v: V) -> str: { return "two:" + string(u) + string(v) }
+      define function tag(const s: str, const t: str, const u: str) -> str: { return "plain:" + s + t + u }
+      define function get() -> T: { return self.value }
+   #protected:
+   #private:
+}
+
+define function dbl2(const x: int) -> int: { return x * 2 }
+define function add2(const x: int, const y: int) -> int: { return x + y }
+
+define function main_cell() -> None: {
+   let b := Cell(10)
+   println(b.map(dbl2).get())
+   println(b.map(add2, 5).get())
+   println(b.tag(1))
+   println(b.tag(1, "x"))
+   println(b.tag("s", "t", "u"))
+   println(b.tag("s"))
+   println(b.tag[float](2.5))
+   println(b.tag[int, int](3, 4))
+}
+define function main() -> None: {
+   main_narrow()
+   main_over()
+   main_cell()
+}

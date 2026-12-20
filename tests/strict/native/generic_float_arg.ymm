@@ -1,0 +1,27 @@
+#mode=strict
+define class Box[T]: {
+   #public:
+      define function __construct__(const x: T) -> object: { let self.value: T = x }
+      define function put(const x: T) -> None: { self.value = x }
+      define function get() -> T: { return self.value }
+   #protected:
+   #private:
+}
+define function same[T](const a: T, const _b: T) -> T: { return a }
+define function pick_second[T](const _a: T, const b: T) -> T: { return b }
+
+define function main() -> None: {
+   let a := Box[float](1)
+   println(a.get())
+   a.put(2)
+   println(a.get())
+   let b: Box[float] = Box(3)
+   println(b.get())
+   println(same(1, 2.5))
+   println(pick_second(2.5, 1))
+   println(same[float](4, 5))
+   let c := Box(7)
+   println(c.get())
+   let n: Box[float] = Box[float](x=8)
+   println(n.get())
+}

@@ -119,6 +119,7 @@ struct StrictTc {
 	bool dumping = false;
 	bool mono = false;  // generics: rewrite the AST to the instances (native backend only)
 	bool isSub = false; // checking an imported module
+	bool genInst = false; // checking an instance of a generic (generics 3: a type test on a value that came from T is decided here)
 	bool inImported = false; // checking an instance of a generic imported from a module (its diagnostics are folded into one message at the import)
 	std::string importedMsg, importedWhat, importedCur;
 	std::string curFn;
@@ -199,6 +200,9 @@ struct StrictTc {
 	std::map<std::string, std::pair<int, int>> narrowAt; // where the test that produced the narrowing of a name is
 	TestInfo *asTest = nullptr;									 // set while the `as` binding of an if / while is checked
 	bool parseTest(Expr *c, TestInfo &t);
+	int decideTest(Expr *cond);					 // generics 3: 1 / 0 when a type test is decided by concrete types, -1 unknown, -2 refused (reported)
+	TypeP genericTestType(const TestInfo &ti); // the type a test narrows a `T` value to (null: not supported)
+	void pruneDeadBranches(IfStmt *i);
 	TypeP narrowedBy(TypeP t, const TestInfo &ti, bool positive);
 	void narrowedBlock(std::vector<Stmt *> &body, Expr *cond, const std::map<std::string, TypeP> &pos);
 	void finishNarrowing(FuncStmt *f);
@@ -227,6 +231,8 @@ struct StrictTc {
 	bool checkBoundsOf(const std::string &gname, const std::vector<std::string> &tparams, const std::vector<std::shared_ptr<TypeSpec>> &bounds, const std::vector<TypeP> &targs, int line, int col);
 	TypeP genericMethodCall(MethodCallExpr *m, const std::string &cls, const std::vector<std::shared_ptr<FuncInfo>> &cands, TypeP expected, const std::string &shown, int kind);
 	TypeP genericCall(CallExpr *c, const GenericDecl &g, TypeP expected);
+	std::string argTypes(std::vector<Expr *> &args);
+	TypeP genericOverloadCall(CallExpr *c, const std::vector<const GenericDecl *> &gds, TypeP expected); // generics 3: several generic functions of one name, or a generic and a plain one
 	TypeP genericValue(VarExpr *v, const GenericDecl &g);
 	TypeP unbound(TypeP t) { TypeP b = varBound(t); return b ? b : t; } // a constrained type parameter seen as its constraint
 	bool checkBounds(const GenericDecl &g, const std::vector<TypeP> &targs, int line, int col); // false (and an error) when a type argument breaks a constraint

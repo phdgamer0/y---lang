@@ -1080,6 +1080,8 @@ bool StrictTc::terminates(const std::vector<Stmt *> &body) {
 			return true;
 		case StmtType::IF: {
 			auto *i = static_cast<IfStmt *>(s);
+			if (i->condition && i->condition->type == ExprType::BOOL && static_cast<BoolExpr *>(i->condition)->value && terminates(i->body))
+				return true; // a pruned generic test (genericNarrow): only this branch is left
 			if (i->elseBody.empty())
 				break;
 			bool all = terminates(i->body) && terminates(i->elseBody);
@@ -1120,6 +1122,8 @@ bool StrictTc::alwaysLeaves(Stmt *last, bool isLast) { return [&] {
 		return true;
 	case StmtType::IF: {
 		auto *i = static_cast<IfStmt *>(last);
+		if (i->condition && i->condition->type == ExprType::BOOL && static_cast<BoolExpr *>(i->condition)->value && alwaysReturns(i->body))
+			return true;
 		if (i->elseBody.empty())
 			return false;
 		bool all = alwaysReturns(i->body) && alwaysReturns(i->elseBody);
@@ -1798,16 +1802,27 @@ void StrictTc::stmt(Stmt *s) {
 						}
 		}
 		checkCondition(i->condition);
+		if (genInst) pruneDeadBranches(i);
 		std::map<std::string, TypeP> pos, neg;
 		narrowFor(i->condition, pos, neg);
 		std::vector<Narrow> pathsBefore = narrows; // the field narrowings that hold when the condition is false (the body ran only on the true side)
 		narrowedBlock(i->body, i->condition, pos);
 		std::map<std::string, TypeP> chainNeg = neg;
 		bool allTerminate = terminates(i->body);
-		for (auto &e : i->elifs) {
+		std::vector<size_t> deadElif; // generics 3: an `elif x is Circle` that cannot be taken in this instance
+		size_t finalElif = i->elifs.size(); // ... or one that always is: it becomes the `else`
+		for (size_t ei = 0; ei < i->elifs.size() && finalElif == i->elifs.size(); ei++) {
+			auto &e = i->elifs[ei];
 			push();
 			applyNarrow(chainNeg);
 			checkCondition(e.first);
+			int dec = genInst ? decideTest(e.first) : -1;
+			if (dec == 0) {
+				deadElif.push_back(ei);
+				pop();
+				continue;
+			}
+			if (dec == 1) finalElif = ei;
 			std::map<std::string, TypeP> p2, n2;
 			narrowFor(e.first, p2, n2);
 			narrowedBlock(e.second, e.first, p2);
@@ -1816,7 +1831,14 @@ void StrictTc::stmt(Stmt *s) {
 			pop();
 			allTerminate = allTerminate && terminates(e.second);
 		}
-		if (!i->elseBody.empty()) {
+		bool elseChecked = false;
+		if (finalElif < i->elifs.size()) {
+			i->elseBody = i->elifs[finalElif].second;
+			i->elifs.erase(i->elifs.begin() + finalElif, i->elifs.end());
+			elseChecked = true;
+		}
+		for (size_t k = deadElif.size(); k-- > 0;) i->elifs.erase(i->elifs.begin() + deadElif[k]);
+		if (!i->elseBody.empty() && !elseChecked) {
 			push();
 			applyNarrow(chainNeg);
 			block(i->elseBody, false);
@@ -2288,7 +2310,9 @@ void StrictTc::program(const std::vector<Stmt *> &prog) {
 			auto *f = static_cast<FuncStmt *>(s);
 			inImported = !f->genericOrigin.empty() && gen::isImported(f->genericOrigin);
 			if (inImported) importedCur = f->genericOrigin;
+			genInst = !f->genericOrigin.empty();
 			checkFunc(f, nullptr);
+			genInst = false;
 			inImported = false;
 		} else if (s->type == StmtType::CLASS) {
 			auto *c = static_cast<ClassStmt *>(s);
@@ -2297,13 +2321,15 @@ void StrictTc::program(const std::vector<Stmt *> &prog) {
 				continue;
 			inImported = !c->genericOrigin.empty() && gen::isImported(c->genericOrigin);
 			if (inImported) importedCur = c->genericOrigin;
+			genInst = !c->genericOrigin.empty();
 			for (auto *body : {&c->publicBody, &c->privateBody, &c->protectedBody})
 				for (Stmt *m : *body) {
 					if (!m)
 						continue;
-					if (m->type == StmtType::FUNC)
+					if (m->type == StmtType::FUNC) {
+						genInst = !c->genericOrigin.empty() || !static_cast<FuncStmt *>(m)->genericOrigin.empty();
 						checkFunc(static_cast<FuncStmt *>(m), cd);
-					else if (m->type == StmtType::LET || m->type == StmtType::MULTI_LET) {
+					} else if (m->type == StmtType::LET || m->type == StmtType::MULTI_LET) {
 						fn = FnCtx();
 						fn.cls = cd;
 						curFn = c->name + ".<fields>";
@@ -2313,6 +2339,7 @@ void StrictTc::program(const std::vector<Stmt *> &prog) {
 						curFn = "";
 					}
 				}
+			genInst = false;
 			inImported = false;
 		}
 	}
@@ -2343,21 +2370,54 @@ std::vector<Diagnostic> strictTypeCheck(const std::vector<Stmt *> &prog, const S
 	gen::reset(prog);
 	bool generic = gen::any();
 	std::vector<Diagnostic> result;
-	if (generic) { // a name used by a generic and by another declaration: the generic takes the calls, the other could never be reached
+	if (generic) { // a generic class cannot share its name; generic functions may overload (generics 3)
 		std::map<std::string, int> seen;
 		for (Stmt *s : prog) {
 			std::string n = !s ? "" : s->type == StmtType::CLASS ? static_cast<ClassStmt *>(s)->name : s->type == StmtType::FUNC ? static_cast<FuncStmt *>(s)->name : "";
 			if (n.empty() || !gen::decl(n)) continue;
-			if (++seen[n] > 1) {
+			if (++seen[n] > 1 && (s->type == StmtType::CLASS || gen::decl(n)->isClass)) {
 				Diagnostic d;
 				d.kind = "generic-unsupported";
-				d.title = "'" + n + "' is a generic declaration and is defined again: version 1 of generics has no overloads of a generic";
+				d.title = "'" + n + "' is a generic class and is defined again: a generic class cannot be overloaded";
 				d.line = s->line;
 				d.col = s->col;
 				d.label = "second definition";
 				result.push_back(d);
 			}
 		}
+	}
+	if (generic) { // generics 3: overloads of which one is generic must be told apart by the VM too (arity or the kind of a parameter)
+		auto refuse = [&](const FuncStmt *later, const FuncStmt *earlier, const std::string &what) {
+			Diagnostic d;
+			d.kind = "generic-unsupported";
+			d.title = what + " '" + later->name + "' overlaps the definition on line " + std::to_string(earlier->line) + ": the VM erases type parameters, so overloads of a generic must differ in the number of parameters or in the kind of a parameter (list, dict, set, str, number, class)";
+			d.line = later->nameLine ? later->nameLine : later->line;
+			d.col = later->nameLine ? later->nameCol : later->col;
+			d.label = "not told apart from line " + std::to_string(earlier->line);
+			d.helps.push_back("give one of them another name, or a parameter whose kind differs; a call that fits both would be resolved differently by the checker and by the VM");
+			result.push_back(d);
+		};
+		auto pairs = [&](const std::vector<FuncStmt *> &v, const std::string &what) {
+			for (size_t j = 1; j < v.size(); j++)
+				for (size_t i = 0; i < j; i++)
+					if ((!v[i]->typeParams.empty() || !v[j]->typeParams.empty()) && gen::overloadsOverlap(v[i], v[j]) == 1) {
+						refuse(v[j], v[i], what);
+						break;
+					}
+		};
+		std::map<std::string, std::vector<FuncStmt *>> byName;
+		for (Stmt *s : prog)
+			if (s && s->type == StmtType::FUNC) byName[static_cast<FuncStmt *>(s)->name].push_back(static_cast<FuncStmt *>(s));
+		for (auto &kv : byName) pairs(kv.second, "the generic function");
+		for (Stmt *s : prog)
+			if (s && s->type == StmtType::CLASS) {
+				auto *c = static_cast<ClassStmt *>(s);
+				std::map<std::string, std::vector<FuncStmt *>> ms;
+				for (auto *body : {&c->publicBody, &c->privateBody, &c->protectedBody})
+					for (Stmt *m : *body)
+						if (m && m->type == StmtType::FUNC) ms[static_cast<FuncStmt *>(m)->name].push_back(static_cast<FuncStmt *>(m));
+				for (auto &kv : ms) pairs(kv.second, "the generic method");
+			}
 	}
 	for (int pass = 0;; pass++) {
 		gModuleSources.clear();

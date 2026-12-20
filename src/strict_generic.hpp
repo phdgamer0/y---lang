@@ -13,7 +13,8 @@
 struct GenericDecl {
 	Stmt *decl = nullptr;
 	bool isClass = false;
-	std::string name;
+	std::string name;		// the registry key: the name, or `name#2` for the second generic function of that name (generics 3: overloads)
+	std::string userName; // the name the program wrote
 	std::vector<std::string> tparams;
 	std::vector<std::shared_ptr<TypeSpec>> bounds; // per type parameter: its constraint or null (generics 2)
 	bool imported = false; // declared in an imported module: its instances are made in the importing file (generics 2)
@@ -43,8 +44,10 @@ std::shared_ptr<void> save(); // the registry as it is (a module with generics o
 void restore(const std::shared_ptr<void> &saved);
 const MethodInst *requestMethod(const std::string &owner, const FuncStmt *generic, const std::vector<TypeP> &args); // null while it is pending
 void reset(const std::vector<Stmt *> &prog); // finds the generic declarations of a program and makes their checking instances
+int overloadsOverlap(const FuncStmt *a, const FuncStmt *b); // 0 told apart by arity or parameter kinds, 1 overlap (refused), 2 same kinds (a duplicate definition)
 bool any();
-const GenericDecl *decl(const std::string &name);
+const GenericDecl *decl(const std::string &name);						  // the first generic declaration of that name
+std::vector<const GenericDecl *> overloads(const std::string &name); // every generic function of that name (generics 3), in program order
 const GenInst *instOf(const std::string &instanceName);
 // the instance of `generic` for these type arguments; null when it does not exist yet (it is made between two checker passes) or an argument is invalid
 const GenInst *request(const std::string &generic, const std::vector<TypeP> &args);

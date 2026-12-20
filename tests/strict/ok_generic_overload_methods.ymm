@@ -1,0 +1,29 @@
+#mode=strict
+
+define class Box[T]: {
+   #public:
+      define function __construct__(const x: T) -> object: { let self.value: T = x }
+      define function map[U](const f: function[(T) -> U]) -> Box[U]: { return Box[U](f(self.value)) }
+      define function map[U](const f: function[(T, T) -> U], const other: T) -> Box[U]: { return Box[U](f(self.value, other)) }
+      define function tag[U](const u: U) -> str: { return "one:" + string(u) }
+      define function tag[U, V](const u: U, const v: V) -> str: { return "two:" + string(u) + string(v) }
+      define function tag(const s: str, const t: str, const u: str) -> str: { return "plain:" + s + t + u }
+      define function get() -> T: { return self.value }
+   #protected:
+   #private:
+}
+
+define function dbl(const x: int) -> int: { return x * 2 }
+define function add(const x: int, const y: int) -> int: { return x + y }
+
+define function main() -> None: {
+   let b := Box(10)
+   println(b.map(dbl).get())
+   println(b.map(add, 5).get())
+   println(b.tag(1))
+   println(b.tag(1, "x"))
+   println(b.tag("s", "t", "u"))
+   println(b.tag("s"))
+   println(b.tag[float](2.5))
+   println(b.tag[int, int](3, 4))
+}

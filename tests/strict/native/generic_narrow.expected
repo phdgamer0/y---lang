@@ -1,0 +1,38 @@
+warning[W0001 unused-variable]: 'c' is never read
+  --> generic_narrow.Y:67:28
+   |
+67 |    if x is Circle as const c: { tag = "circle" } elif x is str or x is bool: { tag = "str-or-bool" }
+   |                            ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_c`
+67 ~    if x is Circle as const _c: { tag = "circle" } elif x is str or x is bool: { tag = "str-or-bool" }
+
+warning: generic_narrow.Y (1 warning)
+int 5
+str hi!
+other 2.5
+circle 12.0
+other true
+int 8
+big int
+not none
+9
+not none
+a
+float
+strbool
+strbool
+else
+int:5
+text
+?
+105
+0
+103
+7
+int-plain
+str-or-bool
+circle
+plain
+Program finished successfully in X seconds with code 0
+rc=0

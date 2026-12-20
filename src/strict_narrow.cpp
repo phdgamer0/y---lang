@@ -121,6 +121,11 @@ bool StrictTc::parseTest(Expr *c, TestInfo &t) {
 
 // the type of the tested value inside the branch where the condition is true (positive) or false
 TypeP StrictTc::narrowedBy(TypeP t, const TestInfo &ti, bool positive) {
+	if (t->k == TK::Var) { // generics 3: the true branch of a test on a T value sees the tested type, the false branch still has T
+		if (positive == ti.neg) return t;
+		TypeP tt = genericTestType(ti);
+		return tt ? tt : t;
+	}
 	if (t->k == TK::Json) { // `if v is dict as d:` only (the `as` binding; the test alone does not change v): the json members the test lets through
 		if (!asTest || !positive || ti.neg || !ti.cls.empty())
 			return t;

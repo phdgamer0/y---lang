@@ -2238,6 +2238,17 @@ Branch `strict/generics2` from `feature-transpiler`; user text `docs/generics.md
 - Tests: `tests/generics2_erased`, `ok_generic_bounds` / `_methods` / `_import`, `bad_generic_bounds` / `_methods` / `_import`, native `generic_bounds` / `_methods` / `_infer_ctor` / `_first` / `_import`.
 - Not done: variance, `has __plus__` constraints, narrowing `T`, overloaded generics, namespace-form import of generics.
 
+## Generics 3 (D166)
+
+Branch `strict/generics3` from `feature-transpiler`; user text `docs/generics.md` ("Version 3", "v3 decisions"), notes in `docs/longtail.md` ("Generics 3").
+
+- Variance: analysed and not implemented. Writable fields and shared mutable collections make `out T` unsound; native monomorphisation gives unrelated classes (`Box_Circle` is not a `Box_Shape`, a copy loses identity and state); `Box[int]` as `Box[float]` diverges on the VM. `[S: Shape]` covers the use cases (`ok_generic_views`).
+- Narrowing of `T`: `x is int as const i`, `is None`, `is Circle`, `typeof`, `and`/`or`/`not` narrow in the true branch (checked once with the narrowed type); instances decide the test from the concrete type and the dead branches are removed from the instance AST (native never sees them). S0045 stays for collections, fixed-width types and downcasts.
+- Overloaded generic functions and methods (also next to plain ones): candidates are the instances that infer and satisfy their bounds, resolved by the normal overload scoring; S0028 for a tie or no fit. They must be told apart by the VM too (arity or parameter kind) or S0046, because the VM's choice (typed beats erased) differs from the checker's.
+- `Box[float](1)` / `put(2)` / `same(1, 2.5)`: the checker wraps an int argument for a `T`-written float parameter in `float(...)`; VM and native print `1.0`.
+- Tests: `generics3_erased`, `ok_generic_narrow` / `_overloads` / `_overload_methods` / `_views`, `bad_generic_narrow` / `_overloads`, native `generic_narrow` / `_overloads` / `_overload_methods` / `_views` / `_float_arg`.
+- Not done: trait-like constraints, downcast narrowing, ints stored into `T` fields of a `Box[float]`.
+
 ## Concurrency proposal (D155)
 
 - `docs/concurrency-proposal.md` (design only, nothing in `src/`): survey of threads+locks, one-worker tasks, channels, isolated tasks with frozen sharing, async/await and structured scopes against this codebase; recommends the existing isolated-task design delivered in two steps: 1.0 single worker with the full transfer rules (`spawn`, `Task`, `Channel[T]`, scope-exit join, cancellation, `--deterministic`), 1.1 multi-worker with locks and atomics.
