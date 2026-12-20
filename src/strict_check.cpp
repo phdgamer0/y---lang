@@ -54,6 +54,9 @@ const std::vector<LintInfo> &strictTable() {
 		{"generic-narrow", "a type test on a value whose type is a type parameter: a generic body behaves the same for every type"},
 		{"generic-unsupported", "a generic form generics do not have (an overloaded generic or generic method, a nested generic function, a generic imported from a module that needs a name its importer lacks, a generic function used as a value without type arguments)"},
 		{"generic-bound", "a type argument that breaks the constraint of a type parameter (`[T: int | float]`, `[T: Shape]`)"},
+		{"transfer-reference", "an `@x` (or `@const x` of a variable that is not const) given to a task or channel where x is not a Mutex, Atomic, Channel or Task: a value cannot cross a task as a reference"},
+		{"transfer-file", "a FileStream (or a collection of them) given to a task or sent through a channel: a file belongs to the task that opened it"},
+		{"transfer-closure", "a lambda with an `@` capture of a value that is not a Mutex, Atomic, Channel or Task given to a task or channel"},
 	};
 	return table;
 }
@@ -487,7 +490,8 @@ struct Checker {
 			inner.cls = c.cls;
 			inner.funcName = "lambda";
 			checkParams(l->params, "lambda", inner);
-			checkReturn(l->retWritten, l->returnSpec, l->returnType, "lambda", false, l->line, l->col, "");
+			if (!(l->spawnBody && !l->retWritten))
+				checkReturn(l->retWritten, l->returnSpec, l->returnType, "lambda", false, l->line, l->col, "");
 			for (auto &p : l->params)
 				expr(p.defaultValue, inner);
 			block(l->body, inner);

@@ -1,0 +1,40 @@
+error[unmutated-ref-capture]: 'xs' is captured by reference but the closure never changes it
+ --> bad_conc_transfer.Y:9:21
+  |
+9 |    let a := spawn<<@xs>>: { return length(xs) }
+  |                     ^^ only read in the body
+  = note: this is an error because the file is in strict mode
+  = help: capture it with `@const xs`: it still sees later changes of the outer variable, and the compiler refuses a write
+  = suggestion: capture it read-only: `@const xs`
+9 ~    let a := spawn<<@const xs>>: { return length(xs) }
+
+error[S0048 transfer-reference]: cannot capture 'xs' by reference into a task: it is a list[int]; only a Mutex, Atomic, Channel, Task or a `let const` value can be shared
+ --> bad_conc_transfer.Y:9:21
+  |
+9 |    let a := spawn<<@xs>>: { return length(xs) }
+  |                     ^^ @xs
+  = help: give the task a copy (`x` or `$x`), share a `let const` value with `@const x`, or share a Mutex, Atomic, Channel or Task
+
+error[S0048 transfer-reference]: a reference (@x) to a list[int] cannot be given to a task: only a Mutex, Atomic, Channel, Task or a `let const` value can be shared
+  --> bad_conc_transfer.Y:10:25
+   |
+10 |    let b := spawn work(@xs)
+   |                         ^^ @list[int]
+   = help: give the task a copy (`x` or `$x`), share a `let const` value with `@const x`, or share a Mutex, Atomic, Channel or Task
+
+error[S0049 transfer-file]: 'f' is a file: a FileStream cannot be captured by a task, it belongs to the task that opened it
+  --> bad_conc_transfer.Y:11:20
+   |
+11 |    let c := spawn<<f>>: { return 1 }
+   |                    ^ file
+   = help: open the file inside the task body
+
+error[S0050 transfer-closure]: this lambda captures 'n' by reference (@n) and is sent through a channel: a closure that leaves its task cannot hold a reference
+  --> bad_conc_transfer.Y:14:11
+   |
+14 |    d.send(define lambda function<<@n>>() -> int: { return n })
+   |           ^^^^^^ @n
+   = help: capture 'n' by value (`n`), or `@const n` of a `let const` value
+
+error: could not compile bad_conc_transfer.Y (5 errors)
+rc=1

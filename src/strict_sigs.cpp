@@ -120,6 +120,13 @@ TypeP tClass(const std::string &n) {
 	t.name = n;
 	return intern(t);
 }
+TypeP tClassArgs(const std::string &n, const std::vector<TypeP> &args) { // Task[R], Channel[T], Mutex[T], Atomic[T]
+	SType t;
+	t.k = TK::Class;
+	t.name = n;
+	t.args = args;
+	return intern(t);
+}
 TypeP tClassObj(const std::string &n) {
 	SType t;
 	t.k = TK::ClassObj;
@@ -223,7 +230,9 @@ std::string SType::str() const {
 	case TK::Dict: return list("dict[");
 	case TK::Pair: return list("pair[");
 	case TK::Tuple: return flex ? "tuple[" + args[0]->str() + ", ...]" : list("tuple[");
-	case TK::Class: return name == "path" ? "Path" : name == "permission" ? "Permission" : name == "serial" ? "Serial" : gStrictClassDisplay ? gStrictClassDisplay(name) : name; // the FileStream types are written with a capital
+	case TK::Class:
+		if (!args.empty() && (name == "task" || name == "channel" || name == "mutex" || name == "atomic")) return std::string(1, (char)(name[0] - 32)) + name.substr(1) + "[" + args[0]->str() + "]";
+		return name == "path" ? "Path" : name == "permission" ? "Permission" : name == "serial" ? "Serial" : gStrictClassDisplay ? gStrictClassDisplay(name) : name; // the FileStream types are written with a capital
 	case TK::ClassObj: return name.empty() ? "class" : "class[" + name + "]";
 	case TK::Enum: return name;
 	case TK::Var: return name;
@@ -310,8 +319,11 @@ bool strictAssignable(TypeP from, TypeP to) {
 		return true;
 	if (from->k == TK::Range && to->k == TK::Range)
 		return to->args.empty() || (!from->args.empty() && from->args[0] == to->args[0]);
-	if (from->k == TK::Class && to->k == TK::Class)
+	if (from->k == TK::Class && to->k == TK::Class) {
+		if (!from->args.empty() && !to->args.empty()) // Channel[int] is not a Channel[float]: invariant (a bare `task` from current_task() fits any Task[R])
+			return from->name == to->name && from->args.size() == to->args.size() && (from->args[0]->k == TK::Any || to->args[0]->k == TK::Any || (strictAssignable(from->args[0], to->args[0]) && strictAssignable(to->args[0], from->args[0])));
 		return classAssignable(from->name, to->name);
+	}
 	if (from->k == TK::ClassObj && to->k == TK::ClassObj) // class[Dog] goes where class[Animal] (or any class) is wanted
 		return to->name.empty() || (!from->name.empty() && classAssignable(from->name, to->name));
 	if (from->k == TK::Tuple && to->k == TK::Tuple && to->flex) { // tuple[int, str] / tuple[int, ...] into tuple[T, ...]
@@ -368,7 +380,7 @@ TypeP strictIterElem(TypeP c) {
 		if (c->name == "file")
 			return tStr(); // `for line in f`
 		if (c->name == "channel")
-			return tAny(""); // `for v in ch`
+			return c->args.empty() ? tAny("") : c->args[0]; // `for v in ch`
 		return gStrictClassIter ? gStrictClassIter(c->name) : nullptr;
 	default:
 		return nullptr;
@@ -452,6 +464,12 @@ bool strictUnify(TypeP p, TypeP a, Bindings &b) {
 			if (!strictUnify(p->args[i], a->args[i], b))
 				return false;
 		return true;
+	case TK::Class:
+		if (p->args.empty())
+			return strictAssignable(a, p);
+		if (a->k != TK::Class || a->name != p->name || a->args.empty())
+			return false;
+		return strictUnify(p->args[0], a->args[0], b);
 	case TK::Func:
 		if (a->k != TK::Func || a->args.size() != p->args.size())
 			return false;
@@ -494,6 +512,8 @@ TypeP strictSubst(TypeP p, const Bindings &b, TypeP self) {
 			e.push_back(strictSubst(x, b, self));
 		return tFunc(e, strictSubst(p->ret, b, self));
 	}
+	case TK::Class:
+		return p->args.empty() ? p : tClassArgs(p->name, {strictSubst(p->args[0], b, self)});
 	default:
 		return p;
 	}
@@ -507,15 +527,15 @@ TypeP strictSubst(TypeP p, const Bindings &b, TypeP self) {
 static const char *kRows = R"ROWS(
 # ---- global functions
 # concurrency (VM only, docs/concurrency.md): handles are opaque classes, the element types of Channel[T] / Task / Mutex / Atomic are erased to any
-.__spawn(any, *any) -> task
-.__spawn_block(any) -> task
-.current_task() -> task
+.__spawn(any, *any) -> task[any]
+.__spawn_block(any) -> task[any]
+.current_task() -> task[any]
 .yield() -> None
 .sleep(num) -> None
 .__shield_end() -> None
-.Channel(*any) -> channel
-.Mutex(*any) -> mutex
-.Atomic(*any) -> atomic
+.Channel(*any) -> channel[any]
+.Mutex(*any) -> mutex[any]
+.Atomic(*any) -> atomic[any]
 .__select_new(bool, any) -> selecth
 .println(*any) -> None
 .print(*any) -> None
@@ -1202,34 +1222,34 @@ serial.close() -> None
 @FileStream.Direction.name(int) -> str
 @FileStream.PathOption.name(int) -> str
 @FileStream.Whence.name(int) -> str
-task.join() -> any
+task[U].join() -> U
 task.done() -> bool
 task.cancel() -> None
 task.cancelled() -> bool
-channel.send(*any) -> None
-channel.recv(*any) -> any
-channel.try_send(any) -> bool
-channel.try_recv() -> any
+channel[T].send(T, num?) -> None
+channel[T].recv(num?) -> T
+channel[T].try_send(T) -> bool
+channel[T].try_recv() -> T
 channel.close() -> None
 channel.is_closed() -> bool
 channel.len() -> int
 channel.capacity() -> int
-mutex.lock() -> any
-mutex.try_lock() -> any
-atomic.load() -> any
-atomic.store(any) -> None
-atomic.exchange(any) -> any
-atomic.compare_exchange(any, any) -> bool
-atomic.add(any) -> any
-atomic.sub(any) -> any
-atomic.wrapping_add(any) -> any
-atomic.wrapping_sub(any) -> any
-atomic.fetch_add(any) -> any
-atomic.fetch_sub(any) -> any
+mutex[T].lock() -> T
+mutex[T].try_lock() -> T | None
+atomic[T].load() -> T
+atomic[T].store(T) -> None
+atomic[T].exchange(T) -> T
+atomic[T].compare_exchange(T, T) -> bool
+atomic[T].add(T) -> T
+atomic[T].sub(T) -> T
+atomic[T].wrapping_add(T) -> T
+atomic[T].wrapping_sub(T) -> T
+atomic[T].fetch_add(T) -> T
+atomic[T].fetch_sub(T) -> T
 selecth.recv(any) -> None
 selecth.send(any, any) -> None
 selecth.wait() -> int
-selecth.value() -> any
+selecth.value(*int) -> any
 file.is_open() -> bool
 file.write(any) -> None
 file.write(any, bool) -> None
@@ -1462,6 +1482,7 @@ struct RowParser {
 		if (n == "list") return tList(a[0]);
 		if (n == "set") return tSet(a[0]);
 		if (n == "vector") return tVector(a[0]);
+		if ((n == "task" || n == "channel" || n == "mutex" || n == "atomic") && a.size() == 1) return tClassArgs(n, a);
 		if (n == "task" || n == "channel" || n == "mutex" || n == "atomic" || n == "selecth") return tClass(n.c_str()); // concurrency handles (VM only; element types are erased)
 		if (n == "file") return tClass("file");
 		if (n == "path") return tClass("path");
@@ -1571,7 +1592,7 @@ struct Tables {
 		else if (sc == "bytes") add("bytes", raw);
 		else if (sc == "fixed") add("fixed", raw);
 		else if (sc.compare(0, 6, "vector") == 0) add("vector", raw);
-		else if (strictOpaqueClass(sc)) add(sc, raw);
+		else if (strictOpaqueClass(sc.substr(0, sc.find('[')))) add(sc.substr(0, sc.find('[')), raw);
 	}
 };
 Tables &tables() {

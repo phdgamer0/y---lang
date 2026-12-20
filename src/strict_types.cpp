@@ -215,6 +215,17 @@ TypeP StrictTc::resolveSpec(const TypeSpec *s, ValueType base, bool havePlain, i
 			if (mono) { const_cast<TypeSpec *>(s)->className = gi->name; const_cast<TypeSpec *>(s)->typeArgs.clear(); }
 			return tClass(gi->name);
 		}
+		if ((s->className == "Task" || s->className == "Channel" || s->className == "Mutex" || s->className == "Atomic") && s->typeArgs.size() == 1 && !findClass(s->className) && !gen::decl(s->className)) {
+			TypeP el = resolveSpec(s->typeArgs[0].get(), ValueType::NOTYPE, false, line, col, what);
+			if (el->k == TK::Invalid) return tInvalid();
+			if (s->className == "Atomic" && el->k != TK::Int && el->k != TK::Bool && !(el->k == TK::Fixed && el->name.find("float") == std::string::npos)) {
+				err("type-mismatch", "an Atomic holds bool, int or a fixed-width integer (int8 ... uint64), not " + el->str(), line, col, s->className, "in the type of " + what);
+				return tInvalid();
+			}
+			std::string lc = s->className;
+			lc[0] = (char)(lc[0] + 32);
+			return tClassArgs(lc, {el});
+		}
 		if (!s->typeArgs.empty() && !gen::decl(s->className)) {
 			err("generic-arity", "'" + s->className + "' is not a generic class: it takes no type arguments", line, col, s->className, "not generic");
 			return tInvalid();
@@ -1718,6 +1729,8 @@ void StrictTc::doReturn(ReturnStmt *r) {
 		return;
 	}
 	TypeP vt = expr(r->value, fn.ret);
+	if (fn.retCollect)
+		fn.retCollect->push_back(vt);
 	if (fn.isCtor)
 		return; // a constructor's `return` value is ignored by the VM; keep it quiet
 	if (!fn.ret)

@@ -1,0 +1,25 @@
+#mode=strict
+~ Task[R], Channel[T], Mutex[T], Atomic[T], select arms and spawn blocks are typed
+define function sq(const n: int) -> int: { return n * n }
+define function main() -> None: {
+   let t := spawn sq(4)
+   let const r: int = t.join()
+   let jobs := Channel[int](4)
+   jobs.send(3)
+   let const v: int = jobs.recv()
+   let m := Mutex[int](10)
+   let g := m.lock()
+   g = g + 1
+   let a := Atomic[int8](5)
+   let const old: int8 = a.add(2)
+   let b := spawn<<>>: { return "done" }
+   let const s: str = b.join()
+   let words := Channel[str](1)
+   words.send("hi")
+   select: {
+      when words.recv() as w: { println(w + "!") }
+      after 1.0: { println("late") }
+   }
+   let typed: Task[int] = spawn sq(2)
+   println(r, v, old, s, typed.join())
+}

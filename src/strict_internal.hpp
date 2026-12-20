@@ -100,6 +100,7 @@ struct FnCtx {
 	bool sawReturnValue = false;
 	std::vector<std::shared_ptr<FuncInfo>> *dummy = nullptr;
 	int loopDepth = 0;
+	std::vector<TypeP> *retCollect = nullptr; // a spawn body without `-> T`: the types of its `return` values
 };
 
 struct StrictTc {
@@ -222,6 +223,11 @@ struct StrictTc {
 	TypeP rowAsValue(const std::string &scope, const std::string &name, TypeP expected);
 	TypeP getExpected = nullptr;
 	TypeP lambda(LambdaExpr *l, TypeP expected);
+	bool concCall(CallExpr *c, TypeP expected, TypeP *out); // spawn, Channel[T](...), Mutex[T](...), Atomic[T](...) (src/strict_conc.cpp)
+	void concTransfer(Expr *a, const char *where, bool refMode = false); // an argument or sent value that crosses a task: S-codes of provable TransferErrors
+	void concCaptures(LambdaExpr *l);
+	TypeP concSelect(MethodCallExpr *m, TypeP r);
+	std::map<std::string, std::vector<TypeP>> selElems; // select object -> the element type of each case (a `when ch.recv() as x` binding)
 	TypeP call(CallExpr *c, TypeP expected);
 	bool inferGeneric(const std::string &gname, const std::vector<std::string> &tparams, FuncInfo &fi, const std::vector<Expr *> &args, TypeP expected, int line, int col, std::vector<TypeP> &targs, bool report);
 	bool checkBoundsOf(const std::string &gname, const std::vector<std::string> &tparams, const std::vector<std::shared_ptr<TypeSpec>> &bounds, const std::vector<TypeP> &targs, int line, int col);

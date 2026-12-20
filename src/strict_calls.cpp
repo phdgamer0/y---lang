@@ -418,6 +418,11 @@ TypeP StrictTc::call(CallExpr *c, TypeP expected) {
 		return tInvalid();
 	}
 	const std::string &name = c->name;
+	{
+		TypeP cr;
+		if (concCall(c, expected, &cr))
+			return cr;
+	}
 	if (const GenericDecl *gd = gen::decl(name))
 		if (!lookup(name))
 			return genericCall(c, *gd, expected);
@@ -637,6 +642,8 @@ TypeP StrictTc::sigCall(const std::string &scope, const std::string &name, const
 		}
 		if (a->type == ExprType::NUMBER && recv && recv->k == TK::Fixed) // `a.wrapping_add(10)`: a literal next to a fixed-width receiver takes its kind
 			hint = recv;
+		if (a->type == ExprType::NUMBER && recv && recv->k == TK::Class && recv->name == "atomic" && !recv->args.empty() && recv->args[0]->k == TK::Fixed) // `a.add(1)` on an Atomic[int8]
+			hint = recv->args[0];
 		TypeP fnHint = nullptr; // a built-in passed by name (`xs.map(abs)`): the function type the parameter wants picks the row
 		if (a->type == ExprType::VAR || a->type == ExprType::GET)
 			for (const SigRow *r : rows)
@@ -1012,8 +1019,13 @@ TypeP StrictTc::builtinMethod(MethodCallExpr *m, TypeP recv, TypeP) {
 	bool constRecv = isConstTarget(m->object, &cw, true);
 	bool found = false;
 	TypeP r = sigCall(key, m->method, recv->str() + "." + m->method + "()", m->args, recv, m, &found, Resolved::BuiltinMethod, key, constRecv);
-	if (found)
+	if (found) {
+		if (key == "selecth")
+			return concSelect(m, r);
+		if (key == "channel" && (m->method == "send" || m->method == "try_send") && !m->args.empty())
+			concTransfer(m->args[0], "sent through a channel");
 		return r;
+	}
 	if (key.empty()) {
 		err("no-such-member", "a " + recv->str() + " has no method '" + m->method + "'", m->line, m->col, m->method, recv->str());
 		return tInvalid();

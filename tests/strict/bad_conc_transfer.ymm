@@ -1,0 +1,16 @@
+#mode=strict
+~ provable TransferErrors: a reference, a closure with a reference, a FileStream
+import FileStream
+define function work(const xs: list[int]) -> int: { return length(xs) }
+define function main() -> None: {
+   let xs: list[int] = [1, 2]
+   let f := FileStream.open("x.txt")
+   let ch := Channel[list[int]](1)
+   let a := spawn<<@xs>>: { return length(xs) }
+   let b := spawn work(@xs)
+   let c := spawn<<f>>: { return 1 }
+   let n: int = 1
+   let d := Channel[function[() -> int]](1)
+   d.send(define lambda function<<@n>>() -> int: { return n })
+   println(a.join(), b.join(), c.join(), ch.len())
+}

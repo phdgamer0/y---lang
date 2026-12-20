@@ -1,0 +1,64 @@
+error[S0028 overload-resolution]: no signature of Channel[int].send() takes (str) on a Channel[int]
+ --> bad_conc_types.Y:6:6
+  |
+6 |    ch.send("x")
+  |      ^
+  = help: the signatures are:
+  channel[T].send(T, num?) -> None
+
+error[S0017 type-mismatch]: cannot initialise 's': found int, expected str
+ --> bad_conc_types.Y:8:24
+  |
+8 |    let const s: str = t.join()
+  |                        ^ int
+  = help: the only implicit conversion is int to float (and int to bigint)
+
+warning[W0044 never-changed]: 'c2' is never changed
+ --> bad_conc_types.Y:9:8
+  |
+9 |    let c2: Channel[float] = ch
+  |        ^^ only read
+  = help: a variable that is only read can be `let const c2 = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const c2`
+9 ~    let const c2: Channel[float] = ch
+
+error[S0017 type-mismatch]: cannot initialise 'c2': found Channel[int], expected Channel[float]
+ --> bad_conc_types.Y:9:29
+  |
+9 |    let c2: Channel[float] = ch
+  |                             ^^ Channel[int]
+  = help: the only implicit conversion is int to float (and int to bigint)
+
+warning[W0044 never-changed]: 'a' is never changed
+  --> bad_conc_types.Y:10:8
+   |
+10 |    let a := Atomic[float](1.0)
+   |        ^ only read
+   = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const a`
+10 ~    let const a := Atomic[float](1.0)
+
+error[S0017 type-mismatch]: an Atomic holds bool, int or a fixed-width integer (int8 ... uint64), not float
+  --> bad_conc_types.Y:10:13
+   |
+10 |    let a := Atomic[float](1.0)
+   |             ^^^^^^
+
+warning[W0001 unused-variable]: 'n' is never read
+  --> bad_conc_types.Y:13:43
+   |
+13 |       when words.recv() as w: { let const n: int = w }
+   |                                           ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_n`
+13 ~       when words.recv() as w: { let const _n: int = w }
+
+error[S0017 type-mismatch]: cannot initialise 'n': found str, expected int
+  --> bad_conc_types.Y:13:52
+   |
+13 |       when words.recv() as w: { let const n: int = w }
+   |                                                    ^ str
+   = help: the only implicit conversion is int to float (and int to bigint)
+
+error: could not compile bad_conc_types.Y (5 errors, 3 warnings)
+rc=1

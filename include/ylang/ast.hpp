@@ -210,6 +210,7 @@ struct LambdaExpr : Expr {
 	bool isCached;
 	std::shared_ptr<TypeSpec> returnSpec = nullptr;
 	bool retWritten = false; // `-> T` was written
+	bool spawnBody = false; // the body of `spawn<<...>>: {}` that returns a value: strict files infer its result type
 	const SType *retSty = nullptr; // strict files: static result type
 	LambdaExpr(const vector<ParamSpec> &p, ValueType rt, vector<Expr *> dra,
 		bool rc, const vector<Stmt *> &b, bool cached, bool rr = false)
