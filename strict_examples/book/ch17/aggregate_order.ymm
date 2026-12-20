@@ -1,0 +1,13 @@
+#mode=strict define function fail(const n: int, const delay: float) -> None: {
+   sleep(delay)
+   throw ValueError, "task " + n
+}
+define function main() -> None: {
+   try: {
+      let _a := spawn fail(1, 0.3)
+      let _b := spawn fail(2, 0.1)
+      let _c := spawn fail(3, 0.2)
+   } catch AggregateError as e do: {
+      for const x in e.errors do: { println(x.message) }
+   }
+}

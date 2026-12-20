@@ -1022,6 +1022,27 @@ TypeP StrictTc::methodCall(MethodCallExpr *m, TypeP expected) {
 
 TypeP StrictTc::builtinMethod(MethodCallExpr *m, TypeP recv, TypeP) {
 	std::string key = strictScopeKey(recv);
+	if (key == "channel" && (m->method == "send" || m->method == "recv")) { // `timeout: seconds` (docs/concurrency.md)
+		std::vector<Expr *> plain;
+		bool timeoutOk = true;
+		for (auto *a : m->args) {
+			if (isNamedArg(a) && static_cast<BinExpr *>(a)->left->type == ExprType::STRING && static_cast<StringExpr *>(static_cast<BinExpr *>(a)->left)->val == "timeout") {
+				TypeP tt = expr(static_cast<BinExpr *>(a)->right, tFloat());
+				if (tt->k != TK::Invalid && !tt->isNum()) {
+					mismatch("use as the timeout", tt, tFloat(), static_cast<BinExpr *>(a)->right);
+					timeoutOk = false;
+				}
+			} else
+				plain.push_back(a);
+		}
+		if (plain.size() != m->args.size() && timeoutOk) {
+			bool found = false;
+			TypeP r = sigCall(key, m->method, recv->str() + "." + m->method + "()", plain, recv, m, &found, Resolved::BuiltinMethod, key, false);
+			if (m->method == "send" && !plain.empty())
+				concTransfer(plain[0], "sent through a channel");
+			return r;
+		}
+	}
 	for (auto *a : m->args)
 		if (isNamedArg(a)) {
 			expr(static_cast<BinExpr *>(a)->right);

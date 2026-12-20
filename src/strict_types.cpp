@@ -215,6 +215,11 @@ TypeP StrictTc::resolveSpec(const TypeSpec *s, ValueType base, bool havePlain, i
 			if (mono) { const_cast<TypeSpec *>(s)->className = gi->name; const_cast<TypeSpec *>(s)->typeArgs.clear(); }
 			return tClass(gi->name);
 		}
+		if ((s->className == "Task" || s->className == "Channel" || s->className == "Mutex" || s->className == "Atomic") && s->typeArgs.empty() && !findClass(s->className) && !gen::decl(s->className) && s->className != "Atomic" && s->className != "Mutex") { // a bare `Task` / `Channel`: any element type
+			std::string lc = s->className;
+			lc[0] = (char)(lc[0] + 32);
+			return tClassArgs(lc, {tAny("")});
+		}
 		if ((s->className == "Task" || s->className == "Channel" || s->className == "Mutex" || s->className == "Atomic") && s->typeArgs.size() == 1 && !findClass(s->className) && !gen::decl(s->className)) {
 			TypeP el = resolveSpec(s->typeArgs[0].get(), ValueType::NOTYPE, false, line, col, what);
 			if (el->k == TK::Invalid) return tInvalid();
@@ -1591,7 +1596,7 @@ void StrictTc::checkForEach(ForEachStmt *f) {
 	} else if (f->collections.size() == 1) {
 		Expr *col = f->collections[0];
 		TypeP ct = expr(col);
-		if (ct->k == TK::Class && ct->name != "file") {
+		if (ct->k == TK::Class && ct->name != "file" && ct->name != "channel") {
 			// __traverse__: the elements come from the collection it returns
 			auto *ms = findMethods(ct->name, "__traverse__");
 			if (ms && !ms->empty() && (*ms)[0]->ret) {
@@ -2220,6 +2225,13 @@ void StrictTc::program(const std::vector<Stmt *> &prog) {
 		m.type = tStr();
 		m.owner = "Error";
 		cd->fields["message"] = m;
+		if (std::string(e.name) == "AggregateError") { // `e.errors`: the errors of the failed tasks, in spawn order
+			FieldInfo f;
+			f.name = "errors";
+			f.type = tList(tClass("Error"));
+			f.owner = "AggregateError";
+			cd->fields["errors"] = f;
+		}
 		if (std::string(e.name) == "Error") {
 			for (const char *n : {"line", "col", "code"}) {
 				FieldInfo f;

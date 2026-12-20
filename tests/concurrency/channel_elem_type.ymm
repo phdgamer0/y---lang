@@ -1,0 +1,19 @@
+~ Channel[T] checks what is sent: a wrong type is a TypeError in the sender, an int on a Channel[float] arrives as a float
+define function main(): {
+   let ch = Channel[int](4)
+   ch.send(1)
+   try: { ch.send("two") } catch TypeError as e do: { println("send:", e.message) }
+   try: { ch.try_send(2.5) } catch TypeError as e do: { println("try_send:", e.message) }
+   println(ch.len())
+   let fl = Channel[float](2)
+   fl.send(3)
+   println(typeof(fl.recv()))
+   let ls = Channel[list[str]](1)
+   try: { ls.send([1, 2]) } catch TypeError as e do: { println("list:", e.message) }
+   try: {
+      select: {
+         when ch.send("x"): { println("not reached") }
+         else: { println("else") }
+      }
+   } catch TypeError as e do: { println("select:", e.message) }
+}

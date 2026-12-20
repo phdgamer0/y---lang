@@ -1,0 +1,7 @@
+#mode=strict define function main() -> None: {
+   let c := Channel[int](1)
+   try: { c.recv(timeout: 1.5) } catch TimeoutError as e do: { println(e.message) }
+   let t := spawn<<@c>>: { sleep(0.5) c.send(7) }
+   println(c.recv(timeout: 2.0))
+   t.join()
+}

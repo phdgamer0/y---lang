@@ -1,8 +1,0 @@
-#mode=strict define function main() -> None: {
-   let items : list[int] = [1, 2, 3]
-   try: {
-      let t := spawn<<@items>>: { items.append(4) }
-      t.join()
-   } catch TransferError as e do: { println(e.message) }
-   println(items)
-}

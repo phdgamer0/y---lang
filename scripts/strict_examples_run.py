@@ -85,7 +85,8 @@ DYNAMIC = {"S0011": "deletes a variable", "S0012": "deletes a field", "S0018": "
            "S0020": "uses a member that does not exist", "S0021": "touches a private member", "S0033": "calls something that is not a function",
            "S0022": "uses an operator on the wrong types", "S0032": "indexes with the wrong type", "S0024": "uses a value that may be None",
            "S0006": "writes a type where none is allowed", "S0009": "assigns an undeclared field", "S0010": "assigns a method",
-           "S0013": "has a C++ compile error", "S0025": "reaches the end of a typed function", "S0029": "uses a bad conversion"}
+           "S0013": "has a C++ compile error", "S0025": "reaches the end of a typed function", "S0029": "uses a bad conversion",
+           "S0048": "gives a task a reference that cannot cross (TransferError)", "S0049": "gives a task a FileStream (TransferError)", "S0050": "sends a closure with a reference (TransferError)"}
 
 def classify(reason, o, text, later=()):
     """(status, reason) for a conversion that failed the checker. Rules are by the first checker error and what the ORIGINAL does."""

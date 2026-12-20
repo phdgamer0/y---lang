@@ -1,0 +1,13 @@
+#mode=strict define function main() -> None: {
+   let c := Channel[int](1)
+   let t := spawn<<@c>>: {
+      let hits := 0
+      for i in range(0, 3) do: {
+         try: { c.recv() } catch CancelledError do: { hits = hits + 1 }
+      }
+      return hits
+   }
+   yield()
+   t.cancel()
+   println(t.join())
+}

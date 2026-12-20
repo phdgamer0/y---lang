@@ -53,3 +53,7 @@ book/ch14/filestream_position.ymm
 book/ch14/filestream_read_forms.ymm
 book/ch14/fs_flags_perm.ymm
 book/ch14/fs_new.ymm
+book/ch17/copy_hook.ymm
+book/ch17/deadlock_lock.ymm
+book/ch17/task_failed_error.ymm
+book/ch17/many_tasks.ymm

@@ -1,0 +1,13 @@
+#mode=strict define function main() -> None: {
+   let data : list[list[int]] = [[1, 2], [3]]
+   let t := spawn<<data>>: {
+      data[0].append(99)
+      return length(data[0])
+   }
+   println(t.join())
+   println(data)
+   let c : list[int] = [10]
+   let u := spawn<<$c>>: { c.append(11) return c }
+   println(u.join())
+   println(c)
+}

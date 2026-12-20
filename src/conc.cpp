@@ -14,6 +14,8 @@
 #endif
 #include "ylang/conc.hpp"
 #include "ylang/fixed.hpp"
+#include "ylang/lexer.hpp"
+#include "ylang/parser.hpp"
 #include "ylang/vm.hpp"
 #include <chrono>
 #include <deque>
@@ -111,7 +113,34 @@ struct ChanRec {
 	bool closed = false;
 	std::deque<WaiterP> rq, sq;
 	std::string elem;
+	std::shared_ptr<TypeSpec> espec; // `Channel[T]`: what a send checks (and converts: an int sent on a Channel[float] becomes a float)
 };
+// `Channel[T]`: the element type as a TypeSpec (null for none and for `any`)
+std::shared_ptr<TypeSpec> elemSpec(const std::string &text, int l, int c) {
+	if (text.empty() || text == "any")
+		return nullptr;
+	try {
+		auto toks = tokenize(text);
+		Parser p(toks);
+		return p.parseTypeSpec(false, false);
+	} catch (...) {
+		throw TypeError("Channel[" + text + "]: not a type", l, c);
+	}
+}
+// the value to send: `in` itself (checked) or the converted `tmp`; an object is only checked, never copied here (a copy would run its
+// __copy__ and make it look shared: a send moves a value nothing else holds)
+const Value &fitElem(const ChanRec &ch, const Value &in, Value &tmp, int l, int c) {
+	if (!ch.espec)
+		return in;
+	const std::string what = "a value sent on Channel[" + ch.elem + "]";
+	if (in.type == ValueType::INSTANCE || in.type == ValueType::REFERENCE) {
+		checkFitOnly(in, ch.espec, what, l, c);
+		return in;
+	}
+	tmp = in;
+	enforceType(tmp, ch.espec, what, l, c);
+	return tmp;
+}
 struct MutexRec {
 	Value value;
 	bool locked = false;
@@ -1370,7 +1399,8 @@ void setupClasses(Env &env) {
 		double t = 0;
 		bool ht = takeTimeout(a, t, l, c);
 		needN(a, 1, 1, "send", l, c);
-		return chanSend(*so->chan, a[0], ht, t, l, c);
+		Value tmp;
+		return chanSend(*so->chan, fitElem(*so->chan, a[0], tmp, l, c), ht, t, l, c);
 	});
 	addMethod(g_chanCls, "recv", [](SyncObject *so, const ArgView &a0, int l, int c) -> Value {
 		ArgView a = a0;
@@ -1385,7 +1415,8 @@ void setupClasses(Env &env) {
 		syncPoint();
 		if (so->chan->closed)
 			raise("ClosedError", "channel is closed", l, c);
-		return Value::Bool(trySend(*so->chan, a[0], true) == Try::Ok);
+		Value tmp;
+		return Value::Bool(trySend(*so->chan, fitElem(*so->chan, a[0], tmp, l, c), true) == Try::Ok);
 	});
 	addMethod(g_chanCls, "try_recv", [](SyncObject *so, const ArgView &a, int l, int c) -> Value {
 		needN(a, 0, 0, "try_recv", l, c);
@@ -1510,7 +1541,8 @@ void setupClasses(Env &env) {
 		SyncObject *ch = asSync(a[0]);
 		if (!ch || ch->kind != SyncObject::CHANNEL)
 			throw TypeError("a select case needs a Channel, got " + std::string(typeName(a[0].type)) + "()", l, c);
-		so->sel->cases.push_back({true, ch->chan, a[0], a[1]});
+		Value tmp;
+		so->sel->cases.push_back({true, ch->chan, a[0], fitElem(*ch->chan, a[1], tmp, l, c)});
 		return Value::None();
 	});
 	addMethod(g_selCls, "wait", [](SyncObject *so, const ArgView &a, int l, int c) -> Value {
@@ -1742,6 +1774,7 @@ void registerConcurrency(Env &env) {
 		o->chan = std::make_shared<ChanRec>();
 		o->chan->cap = (size_t)cap;
 		o->chan->elem = elem;
+		o->chan->espec = elemSpec(elem, l, c);
 		return makeInst(o);
 	}),
 		false);

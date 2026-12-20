@@ -1,0 +1,11 @@
+#mode=strict define function main() -> None: {
+   let data : list[int] = [1, 2, 3]
+   let const config : list[int] = [8080]
+   let hits := Atomic[int](0)
+   let t := spawn<<data, @const config, @hits>>: {
+      hits.add(1)
+      return length(data) + config[0]
+   }
+   println(t.join())
+   println(hits.load())
+}

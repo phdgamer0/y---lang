@@ -1,0 +1,7 @@
+#mode=strict define function main() -> None: {
+   let t := spawn<<>>: {
+      let y := 100
+      return @y
+   }
+   try: { t.join() } catch TransferError as e do: { println(e.message) }
+}

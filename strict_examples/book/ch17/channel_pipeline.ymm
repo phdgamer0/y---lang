@@ -1,0 +1,12 @@
+#mode=strict define function main() -> None: {
+   let jobs := Channel[int](2)
+   let out := Channel[int](8)
+   let worker := spawn<<@jobs, @out>>: {
+      for const n in jobs do: { out.send(n * n) }
+      out.close()
+   }
+   for i in range(1, 6) do: { jobs.send(i) }
+   jobs.close()
+   for const r in out do: { println(r) }
+   worker.join()
+}
