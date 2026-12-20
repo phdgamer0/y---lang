@@ -2330,3 +2330,10 @@ Branch `strict/left2` from `feature-transpiler`; notes in `docs/longtail.md` ("L
 - Cost without `spawn`: instructions -0.04..+0.18% on the 17 VM benchmarks.
 - Tests: `tests/concurrency` 44 programs (new: `channel_elem_type`, `scope_error_aggregate`, `scope_return_cancels`, `io_input_yields`; `~ compiled: yes` / `~ stdin:` header lines in `run.sh`), `tests/strict` `ok_conc_types`, `bad_conc_types`, `bad_conc_transfer`.
 - Next: native tasks through the native runtime (`include/ylang/task_rt.hpp`).
+
+## Concurrency 1.1 design (D169)
+
+- Design only, no code: `docs/concurrency-1.1-design.md` (branch `docs/conc11`). Multi-worker native runtime: per-worker Chase-Lev deques (3 priorities), stealing, eventfd/epoll parking, per-worker timers and slab, lazy thread start, `--workers=N`; `--deterministic` stays one worker.
+- Refcounts: local objects keep plain counts (tasks move only at release/acquire hand-offs); frozen graphs and sync objects get atomic counts (shared bit in the count word, 1% gate, fallback scoped borrows). New finding: about 22 plain `std::shared_ptr` uses in `strict_rt.hpp` turn atomic once any thread exists (same +15-42% trap as the VM) and `thread_local`s must become `TaskLocal`.
+- Also specified: `RwLock`, `Task.each/map/fold` (lazy splitting), priorities with inheritance, `Thread.start` (FFI thread affinity), `cancel_after`.
+- VM (Q7): recommend staying single worker in 1.1 (phase-1 numbers), revisit an opt-in multi-worker VM after native numbers; process pool rejected. Platforms, tests (TSan now meaningful), benchmark gates B0-B5, phases M0-M8 (native Linux core about 37-50 sessions). 11 owner questions.
