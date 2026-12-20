@@ -264,10 +264,13 @@ static const bool cloneHookInstalled = [] {
 }();
 
 void VM::raisePendingWarning() {
+	g_hot.earlyExit = 0; // a `return` that left task handles has dropped its frame (OP_SKIP set the mark and pendingWarning)
 	if (g_concRaisePending)
 		g_concRaisePending(); // a task that failed at a scope exit (throws); leaves g_hot.pendingWarning set while a destructor warning waits
-	if (!taskCtx().pendingDestructorWarning)
+	if (!taskCtx().pendingDestructorWarning) {
+		g_hot.pendingWarning = false;
 		return;
+	}
 	LangError w = *taskCtx().pendingDestructorWarning;
 	taskCtx().pendingDestructorWarning.reset();
 	g_hot.pendingWarning = false;

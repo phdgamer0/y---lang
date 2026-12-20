@@ -181,12 +181,12 @@ struct TaskHot {
 	int destroyDepth = 0; // instance fields freed past a depth are parked in TaskCtx::destroyBacklog
 	int destructorDepth = 0; // > 0 while a __destruct__ runs: no sweeping of the VM stacks from inside (they may be mid-resize)
 	bool pendingWarning = false; // a destructor failed under a `catch Warning`, or a task failed at a scope exit: VM::raisePendingWarning() throws it
-	int earlyExit = 0; // > 0 while a `return` / `break` / `continue` drops the locals of a program that spawns (OP_BREAK .. OP_CONTINUE): a task handle that dies then cancels its task
 	int unwinding = 0; // > 0 while the VM drops the stack for an error that a handler takes (a task handle that dies then cancels its task)
 	int warnLine = 0, warnCol = 0; // where the VM is, for a warning raised below it with no position of its own (printWarning)
 	// preemption budget (phase 1 measurement only: counted at loop back-edges when built with -DYLANG_BACKEDGE_BUDGET, never read otherwise)
 	int backedgeBudget = 10000;
 	long backedgeExpiries = 0;
+	int earlyExit = 0; // > 0 while a `return` / `break` / `continue` drops the locals of a program that spawns (OP_BREAK .. OP_CONTINUE): a task handle that dies then cancels its task
 };
 inline TaskHot g_hot;
 

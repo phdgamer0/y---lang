@@ -1022,7 +1022,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 			popTemps(1);
 		}
 		if (programSpawns)
-			emitByte(OpCode::OP_BREAK, r->line, r->col); // see BREAK: the frame's locals die by an early exit
+			emitByte(OpCode::OP_SKIP, r->line, r->col); // the frame's locals die by an early exit (see BREAK); the VM clears the mark where it checks pending warnings
 		emitByte(OpCode::OP_RETURN, r->line, r->col);
 		break;
 	}
