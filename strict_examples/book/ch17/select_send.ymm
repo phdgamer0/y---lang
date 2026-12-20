@@ -1,0 +1,18 @@
+#mode=strict define class H: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+      define function __copy__() -> H: { println("__copy__", self.n) return H(self.n) }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let full := Channel[H](1)
+   let open := Channel[H](1)
+   full.send(H(0))
+   let v := H(1)
+   select: {
+      when full.send(v): { println("sent to full") }
+      when open.send(v): { println("sent to open") }
+   }
+   println(v.n)
+}

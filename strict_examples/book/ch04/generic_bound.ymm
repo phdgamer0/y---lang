@@ -1,0 +1,40 @@
+#mode=strict
+
+define class Shape: {
+   #public:
+      define function __construct__(const name: str) -> object: { let self.name: str = name }
+      define function describe() -> str: { return "shape " + self.name }
+   #protected:
+   #private:
+}
+
+define class Circle: inherits Shape: {
+   #public:
+   #protected:
+   #private:
+}
+
+define function total[T: int | float](const xs: list[T], const start: T) -> T: {
+   let acc: T = start
+   for const x in xs do: { acc = acc + x }
+   return acc
+}
+
+define function biggest[T: int | float](const a: T, const b: T) -> T: {
+   if a > b: { return a }
+   return b
+}
+
+define function names[S: Shape](const xs: list[S]) -> list[str]: {
+   let out: list[str] = []
+   for const s in xs do: { out.append(s.describe()) }
+   return out
+}
+
+define function main() -> None: {
+   println(total([1, 2, 3], 0))
+   println(total([1.5, 2.5], 0.0))
+   println(biggest(3, 9), biggest(2.5, 1.5))
+   let const shapes: list[Shape] = [Circle("round"), Shape("plain")]
+   println(names(shapes))
+}

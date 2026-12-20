@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-782cee17.js";
+            window.path_to_searchindex_js = "searchindex-ef415c8c.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-a46c433f.js"></script>
+        <script src="toc-c652d217.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -388,7 +388,7 @@ define function main(): {
 <p>Exercise 8-16. Write <code>repeat(s: string(), n: int())</code> that returns <code>s</code> repeated <code>n</code> times with a loop. Call it with <code>n = 2.9</code>, and then with <code>n = "2"</code>. What happens in each case?</p>
 <p>Exercise 8-17. Write <code>average(xs: list()[float()])</code>. Call it with <code>[1, 2, 3]</code> and with <code>[1.0, 2.0, 3.0]</code>. Does the first call work?</p>
 <p>Exercise 8-18. Write a function that accepts <code>int()|string()</code> and returns the integer value of either (use the <code>int</code> conversion; Chapter 4). What does the function do with <code>"12"</code>?</p>
-<p>A function that must work for any element type can name the type with a type parameter, <code>define function first[T](const xs: list[T]) -&gt; T</code>, and the checker of a strict file fills <code>T</code> in at each call. Section 4.5.18 explains generic functions; a generic cannot be overloaded, so give each overload its own name or write it as an ordinary overload set (section 8.8).</p>
+<p>A function that must work for any element type can name the type with a type parameter, <code>define function first[T](const xs: list[T]) -&gt; T</code>, and the checker of a strict file fills <code>T</code> in at each call. Section 4.5.18 explains generic functions; a generic cannot be overloaded, and <code>[T: int | float]</code> limits <code>T</code> to the types that have the operations the body uses; give each overload its own name or write it as an ordinary overload set (section 8.8).</p>
 
                     </main>
 

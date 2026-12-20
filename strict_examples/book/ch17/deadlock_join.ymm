@@ -1,0 +1,9 @@
+#mode=strict define function main() -> None: {
+   let box := Channel[Task](1)
+   let t := spawn<<@box>>: {
+      let parent := box.recv()
+      parent.join()
+   }
+   box.send(current_task())
+   try: { t.join() } catch DeadlockError as e do: { println(e.message) }
+}

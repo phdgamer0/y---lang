@@ -1,0 +1,11 @@
+#mode=strict define function fib(n: int) -> int: {
+   if n < 2: { return n }
+   return fib(n - 1) + fib(n - 2)
+}
+define function main() -> None: {
+   let a := spawn fib(20)
+   let b := spawn fib(21)
+   println("spawned")
+   println(a.join() + b.join())
+   println(a.join())
+}

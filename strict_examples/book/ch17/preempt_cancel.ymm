@@ -1,0 +1,14 @@
+#mode=strict define function count(const n: int) -> int: {
+   let total := 0
+   for const i in range(0, n) do: { total = total + 1 }
+   return total
+}
+define function main() -> None: {
+   let a := spawn count(50000)
+   let b := spawn count(30000)
+   let spinner := spawn<<>>: { let x := 0 while x >= 0 do: { x = x + 1 } }
+   yield()
+   spinner.cancel()
+   println(spinner.join())
+   println(a.join() + b.join())
+}

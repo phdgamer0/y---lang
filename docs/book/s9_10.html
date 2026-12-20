@@ -34,10 +34,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-782cee17.js";
+            window.path_to_searchindex_js = "searchindex-ef415c8c.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-a46c433f.js"></script>
+        <script src="toc-c652d217.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -191,7 +191,7 @@
 <li>Do not give a class a field that can be derived from the others: it will fall out of date.</li>
 <li>Name an accessor differently from its field (<code>_balance</code> and <code>balance()</code>), since a field and a method share one namespace.</li>
 </ol>
-<p>A class that holds items of one type chosen by its user, such as a stack or a queue, is written once as <code>define class Stack[T]</code> and used as <code>Stack[int]()</code> or <code>Stack[str]()</code>. The checker of a strict file then knows that <code>pop()</code> on a <code>Stack[int]</code> returns an <code>int</code>. Section 4.5.18 has the full example and its limits (a <code>T</code> can be stored and returned, not added or compared with <code>&lt;</code>).</p>
+<p>A class that holds items of one type chosen by its user, such as a stack or a queue, is written once as <code>define class Stack[T]</code> and used as <code>Stack[int]()</code> or <code>Stack[str]()</code>. The checker of a strict file then knows that <code>pop()</code> on a <code>Stack[int]</code> returns an <code>int</code>. Section 4.5.18 has the full example and its limits (an unconstrained <code>T</code> can be stored and returned, not added or compared with <code>&lt;</code>; <code>[T: int | float]</code> allows them), generic methods such as <code>map[U]</code>, <code>Box(1)</code> without type arguments, and generics from <code>import</code>.</p>
 <h3 id="9104-a-worked-example-an-inventory"><a class="header" href="#9104-a-worked-example-an-inventory">9.10.4 A worked example: an inventory</a></h3>
 <p>Here is a program that uses most of the chapter: a base class with a class field for ids, a subclass that overrides and extends with <code>super()</code>, a container class that owns a list of items, errors thrown from methods, and a <code>main</code> that only uses the public interface.</p>
 <pre><code class="language-ymm">define class Item: {

@@ -1,0 +1,11 @@
+#mode=strict define function named() -> str: { return "named ok" }
+define function main() -> None: {
+   let t := spawn named()
+   println(t.join())
+   let n := 2
+   let held := define lambda function<<@n>>() -> int: { return n }
+   try: { spawn held() } catch TransferError do: { println("lambda with @ capture refused") }
+   let fine := define lambda function<<n>>() -> int: { return n * 2 }
+   let u := spawn fine()
+   println(u.join())
+}

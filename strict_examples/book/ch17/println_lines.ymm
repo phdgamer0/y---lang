@@ -1,0 +1,7 @@
+#mode=strict define function say(const tag: str) -> None: {
+   for const i in range(0, 3) do: { println(tag, "line", i) yield() }
+}
+define function main() -> None: {
+   let _a := spawn say("A")
+   let _b := spawn say("B")
+}

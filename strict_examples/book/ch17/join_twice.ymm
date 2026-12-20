@@ -1,0 +1,8 @@
+#mode=strict define function make() -> list[int]: { return [1, 2, 3] }
+define function main() -> None: {
+   let t := spawn make()
+   let a := t.join()
+   let const b := t.join()
+   a.append(4)
+   println(a, b)
+}

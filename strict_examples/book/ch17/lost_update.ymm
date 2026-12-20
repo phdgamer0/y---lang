@@ -1,0 +1,8 @@
+#mode=strict define function main() -> None: {
+   let counter := Atomic[int](0)
+   let t1 := spawn<<@counter>>: { let x := counter.load() counter.store(x + 1) }
+   let t2 := spawn<<@counter>>: { let x := counter.load() counter.store(x + 1) }
+   t1.join()
+   t2.join()
+   assert counter.load() === 2, "lost update"
+}

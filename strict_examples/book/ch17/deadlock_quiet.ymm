@@ -1,0 +1,4 @@
+#mode=strict define function main() -> None: {
+   let a := Channel[int](1)
+   try: { a.recv() } catch DeadlockError as e do: { println(e.message) }
+}

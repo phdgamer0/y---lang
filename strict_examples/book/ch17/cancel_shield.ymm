@@ -1,0 +1,12 @@
+#mode=strict define function main() -> None: {
+   let c := Channel[int]()
+   let t := spawn<<@c>>: {
+      try: { c.recv() } finally do: {
+         sleep(0.2)
+         println("cleanup finished")
+      }
+   }
+   yield()
+   t.cancel()
+   println(t.join(), t.cancelled())
+}

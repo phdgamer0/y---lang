@@ -1,0 +1,8 @@
+#mode=strict define function main() -> None: {
+   let a := Atomic[int8](120)
+   println(a.add(5))
+   try: { a.add(10) } catch OverflowError do: { println("overflow") }
+   println(a.wrapping_add(10))
+   println(a.compare_exchange(-121, 0))
+   println(a.load())
+}

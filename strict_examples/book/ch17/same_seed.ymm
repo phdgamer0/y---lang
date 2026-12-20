@@ -1,0 +1,9 @@
+#mode=strict define function say(const name: str) -> None: {
+   for const i in range(0, 3) do: { println(name, i) yield() }
+}
+define function main() -> None: {
+   let a := spawn say("a")
+   let b := spawn say("b")
+   a.join()
+   b.join()
+}
