@@ -1,4 +1,5 @@
 #include "ylang/lexer.hpp"
+#include "ylang/std_ymm.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -1293,7 +1294,9 @@ vector<Token> tokenize(const string &code) {
 		std::error_code ec;
 		importedFiles.insert(std::filesystem::weakly_canonical(lexSourcePath, ec).string());
 	}
-	return tokenize(code, macros);
+	auto toks = tokenize(code, macros);
+	rewriteStdImports(toks);
+	return toks;
 }
 
 // `#mode=strict` / `#mode=dynamic`: only a shebang line, blank lines and comments (`~...`, backtick blocks) may come before it

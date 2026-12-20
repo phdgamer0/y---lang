@@ -1,0 +1,67 @@
+#mode=strict
+~ Collections.DefaultDict[K, V]: a dict that makes the value of a missing key with a factory function: d[k] on a missing key
+~ stores factory() under k and returns it (the dict is changed by a read, as in Python's defaultdict). Insertion order, like dict.
+~ Stored as two lists and an index dict (a dict with list values is not a field type the native backend takes).
+define class DefaultDict[K, V]: {
+   #public:
+      define function __construct__(const factory: function[() -> V]) -> object: {
+         let self.factory: function[() -> V] = factory
+         let self.ks: list[K] = []
+         let self.vs: list[V] = []
+         let self.pos: dict[K, int] = {}
+      }
+      define function __count__() -> int: { return length(self.ks) }
+      define function __at__(const k: K) -> V: {
+         if self.pos.has_key(k): { return self.vs[self.pos[k]] }
+         let v: V = self.factory()
+         self.pos[k] = length(self.ks)
+         self.ks.append(k)
+         self.vs.append(v)
+         return v
+      }
+      define function __put__(const k: K, const v: V) -> None: {
+         if self.pos.has_key(k): {
+            self.vs[self.pos[k]] = v
+         } else: {
+            self.pos[k] = length(self.ks)
+            self.ks.append(k)
+            self.vs.append(v)
+         }
+      }
+      define function __has__(const k: K) -> bool: { return self.pos.has_key(k) }
+      define function get(const k: K, const fallback: V) -> V: {
+         if self.pos.has_key(k): { return self.vs[self.pos[k]] }
+         return fallback
+      }
+      define function remove(const k: K) -> V: {
+         if not self.pos.has_key(k): { throw KeyError("DefaultDict: key not found") }
+         let i: int = self.pos[k]
+         self.pos.pop(k)
+         self.ks.pop(i)
+         for let j = i if j < length(self.ks) then j++ do: { self.pos[self.ks[j]] = j }
+         return self.vs.pop(i)
+      }
+      define function clear() -> None: {
+         self.ks.clear()
+         self.vs.clear()
+         self.pos.clear()
+      }
+      define function keys() -> list[K]: {
+         let r: list[K] = []
+         for let i = 0 if i < length(self.ks) then i++ do: { r.append(self.ks[i]) }
+         return r
+      }
+      define function values() -> list[V]: {
+         let r: list[V] = []
+         for let i = 0 if i < length(self.vs) then i++ do: { r.append(self.vs[i]) }
+         return r
+      }
+      define function __traverse__() -> list[K]: { return [k for k in self.ks] }
+      define function __to_string__() -> str: {
+         let parts: list[str] = []
+         for let i = 0 if i < length(self.ks) then i++ do: { parts.append(repr(self.ks[i]) + ": " + repr(self.vs[i])) }
+         return "DefaultDict({" + parts.join(", ") + "})"
+      }
+   #protected:
+   #private:
+}

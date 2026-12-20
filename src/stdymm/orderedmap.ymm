@@ -1,0 +1,117 @@
+#mode=strict
+~ Collections.OrderedMap[K, V]: a map sorted by key (C++ std::map). Two parallel sorted lists and a binary search: lookup is
+~ O(log n), insert and delete are O(n) (a memmove). Keys: int, float (never nan: ValueError), str. Use dict unless the order matters.
+define class OrderedMap[K: int | float | str, V]: {
+   #public:
+      define function __construct__() -> object: {
+         let self.ks: list[K] = []
+         let self.vs: list[V] = []
+      }
+      ~ a < b for two keys (the type tests are decided when the class is instantiated)
+      define function less(const a: K, const b: K) -> bool: {
+         if a is int as x: { if b is int as y: { return x < y } }
+         if a is float as x: { if b is float as y: { return x < y } }
+         if a is str as x: { if b is str as y: { return x < y } }
+         return false
+      }
+      ~ the index of the first key >= k
+      define function lower_index(const k: K) -> int: {
+         if k !== k: { throw ValueError("OrderedMap: a nan key has no place in the order") }
+         let lo := 0
+         let hi := length(self.ks)
+         while lo < hi do: {
+            let mid := (lo + hi) // 2
+            if self.less(self.ks[mid], k): { lo = mid + 1 } else: { hi = mid }
+         }
+         return lo
+      }
+      define function __count__() -> int: { return length(self.ks) }
+      define function __has__(const k: K) -> bool: {
+         let i := self.lower_index(k)
+         return i < length(self.ks) and self.ks[i] === k
+      }
+      define function __at__(const k: K) -> V: {
+         let i := self.lower_index(k)
+         if i < length(self.ks) and self.ks[i] === k: { return self.vs[i] }
+         throw KeyError("OrderedMap: key not found: " + repr(k))
+      }
+      define function __put__(const k: K, const v: V) -> None: {
+         let i := self.lower_index(k)
+         if i < length(self.ks) and self.ks[i] === k: {
+            self.vs[i] = v
+         } else: {
+            self.ks.insert(i, k)
+            self.vs.insert(i, v)
+         }
+      }
+      define function get(const k: K, const fallback: V) -> V: {
+         let i := self.lower_index(k)
+         if i < length(self.ks) and self.ks[i] === k: { return self.vs[i] }
+         return fallback
+      }
+      define function remove(const k: K) -> V: {
+         let i := self.lower_index(k)
+         if i < length(self.ks) and self.ks[i] === k: {
+            self.ks.pop(i)
+            return self.vs.pop(i)
+         }
+         throw KeyError("OrderedMap: key not found: " + repr(k))
+      }
+      define function clear() -> None: {
+         self.ks = []
+         self.vs = []
+      }
+      define function keys() -> list[K]: { return self.ks.copy() }
+      define function values() -> list[V]: { return self.vs.copy() }
+      define function items() -> list[tuple[K, V]]: {
+         let r: list[tuple[K, V]] = []
+         for let i = 0 if i < length(self.ks) then i++ do: { r.append((self.ks[i], self.vs[i])) }
+         return r
+      }
+      define function first_key() -> K: {
+         if length(self.ks) === 0: { throw KeyError("OrderedMap: the map is empty") }
+         return self.ks[0]
+      }
+      define function last_key() -> K: {
+         if length(self.ks) === 0: { throw KeyError("OrderedMap: the map is empty") }
+         return self.ks[length(self.ks) - 1]
+      }
+      define function pop_first() -> tuple[K, V]: {
+         if length(self.ks) === 0: { throw KeyError("OrderedMap: the map is empty") }
+         let k0: K = self.ks.pop(0)
+         let v0: V = self.vs.pop(0)
+         return (k0, v0)
+      }
+      define function pop_last() -> tuple[K, V]: {
+         if length(self.ks) === 0: { throw KeyError("OrderedMap: the map is empty") }
+         let k0: K = self.ks.pop()
+         let v0: V = self.vs.pop()
+         return (k0, v0)
+      }
+      ~ is there a key >= k?  (a result type `K | None` is not available inside a generic class, so the test is separate)
+      define function has_lower_bound(const k: K) -> bool: { return self.lower_index(k) < length(self.ks) }
+      ~ the first key >= k; KeyError when there is none
+      define function lower_bound(const k: K) -> K: {
+         let i := self.lower_index(k)
+         if i >= length(self.ks): { throw KeyError("OrderedMap: no key >= " + repr(k)) }
+         return self.ks[i]
+      }
+      ~ the pairs with lo <= key < hi, in key order (a copy)
+      define function range(const lo: K, const hi: K) -> list[tuple[K, V]]: {
+         let r: list[tuple[K, V]] = []
+         let i := self.lower_index(lo)
+         while i < length(self.ks) and self.less(self.ks[i], hi) do: {
+            r.append((self.ks[i], self.vs[i]))
+            i += 1
+         }
+         return r
+      }
+      define function __traverse__() -> list[K]: { return [k for k in self.ks] }
+      define function __to_string__() -> str: {
+         let parts: list[str] = []
+         for let i = 0 if i < length(self.ks) then i++ do: { parts.append(repr(self.ks[i]) + ": " + repr(self.vs[i])) }
+         return "OrderedMap({" + parts.join(", ") + "})"
+      }
+   #protected:
+   #private:
+}

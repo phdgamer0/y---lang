@@ -134,6 +134,19 @@ endif()
 
 
 
+# y-- standard modules (src/stdymm/*.ymm) are embedded as C++ raw strings
+file(GLOB STD_YMM_FILES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/src/stdymm/*.ymm)
+set(STD_YMM_INC "")
+foreach(f ${STD_YMM_FILES})
+    get_filename_component(fn ${f} NAME)
+    file(READ ${f} body)
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${f})
+    string(APPEND STD_YMM_INC "{\"${fn}\", R\"YMMSRC(${body})YMMSRC\"},\n")
+endforeach()
+file(WRITE ${CMAKE_BINARY_DIR}/gen/std_ymm_data.inc.tmp "${STD_YMM_INC}")
+execute_process(COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_BINARY_DIR}/gen/std_ymm_data.inc.tmp ${CMAKE_BINARY_DIR}/gen/std_ymm_data.inc)
+include_directories(${CMAKE_BINARY_DIR}/gen)
+
 # Core Source files (everything except main/yrun)
 set(CORE_SOURCES
     src/types.cpp
@@ -198,6 +211,7 @@ set(CORE_SOURCES
     src/stdlib/regex_pcre.cpp
     src/stdlib/stdlib2.cpp
     src/stdlib/json.cpp
+    src/std_ymm.cpp
 )
 
 # Native tasks (Linux x86-64 and arm64, macOS; include/ylang/task_platform.hpp): the task runtime and its strict glue live in libylang_core, so every native program links them

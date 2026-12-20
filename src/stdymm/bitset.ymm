@@ -1,0 +1,124 @@
+#mode=strict
+~ Collections.BitSet(n): n bits (n >= 1), all zero at first, packed 32 to a word. Bit 0 is the rightmost digit when printed,
+~ as std::bitset::to_string. A copy of a BitSet is made with copy(). Shifts drop the bits that leave the set.
+define class BitSet: {
+   #public:
+      define function __construct__(const n: int) -> object: {
+         if n < 1: { throw ValueError("BitSet: the size must be at least 1") }
+         let self.n: int = n
+         let self.words: list[int] = [0] * ((n + 31) // 32)
+      }
+      define function size() -> int: { return self.n }
+      define function __count__() -> int: { return self.n }
+      define function check(const i: int) -> int: {
+         let k := i
+         if k < 0: { k += self.n }
+         if k < 0 or k >= self.n: { throw IndexError("BitSet index out of range") }
+         return k
+      }
+      define function __at__(const i: int) -> bool: {
+         let k := self.check(i)
+         return ((self.words[k // 32] >> (k % 32)) && 1) === 1
+      }
+      define function __put__(const i: int, const v: bool) -> None: {
+         let k := self.check(i)
+         if v: { self.words[k // 32] = self.words[k // 32] || (1 << (k % 32)) } else: { self.words[k // 32] = self.words[k // 32] && (4294967295 ^^ (1 << (k % 32))) }
+      }
+      define function set(const i: int) -> None: { self.__put__(i, true) }
+      define function reset(const i: int) -> None: { self.__put__(i, false) }
+      define function flip(const i: int) -> None: { self.__put__(i, not self.__at__(i)) }
+      define function flip_all() -> None: {
+         for let w = 0 if w < length(self.words) then w++ do: { self.words[w] = self.words[w] ^^ 4294967295 }
+         self.trim()
+      }
+      ~ clears the unused bits of the last word
+      define function trim() -> None: {
+         let r := self.n % 32
+         if r !== 0: {
+            let last := length(self.words) - 1
+            self.words[last] = self.words[last] && ((1 << r) - 1)
+         }
+      }
+      define function count() -> int: {
+         let c := 0
+         for const w in self.words do: {
+            let x := w
+            while x !== 0 do: {
+               x = x && (x - 1)
+               c += 1
+            }
+         }
+         return c
+      }
+      define function any() -> bool: { return self.count() > 0 }
+      define function none() -> bool: { return self.count() === 0 }
+      define function all() -> bool: { return self.count() === self.n }
+      define function copy() -> BitSet: {
+         let r := BitSet(self.n)
+         for let w = 0 if w < length(self.words) then w++ do: { r.words[w] = self.words[w] }
+         return r
+      }
+      define function same_size(const o: BitSet) -> None: {
+         if o.n !== self.n: { throw ValueError("BitSet: the sizes differ (" + string(self.n) + " and " + string(o.n) + ")") }
+      }
+      define function intersect(const o: BitSet) -> BitSet: {
+         self.same_size(o)
+         let r := BitSet(self.n)
+         for let w = 0 if w < length(self.words) then w++ do: { r.words[w] = self.words[w] && o.words[w] }
+         return r
+      }
+      define function union_with(const o: BitSet) -> BitSet: {
+         self.same_size(o)
+         let r := BitSet(self.n)
+         for let w = 0 if w < length(self.words) then w++ do: { r.words[w] = self.words[w] || o.words[w] }
+         return r
+      }
+      define function xor_with(const o: BitSet) -> BitSet: {
+         self.same_size(o)
+         let r := BitSet(self.n)
+         for let w = 0 if w < length(self.words) then w++ do: { r.words[w] = self.words[w] ^^ o.words[w] }
+         return r
+      }
+      define function shift_left(const k: int) -> BitSet: {
+         if k < 0: { throw ValueError("BitSet: negative shift") }
+         let r := BitSet(self.n)
+         for let i = 0 if i + k < self.n then i++ do: { if self.__at__(i): { r.set(i + k) } }
+         return r
+      }
+      define function shift_right(const k: int) -> BitSet: {
+         if k < 0: { throw ValueError("BitSet: negative shift") }
+         let r := BitSet(self.n)
+         for let i = k if i < self.n then i++ do: { if self.__at__(i): { r.set(i - k) } }
+         return r
+      }
+      ~ the bits as an int (OverflowError when the set has more than 62 bits)
+      define function to_int() -> int: {
+         if self.n > 62: { throw OverflowError("BitSet: " + string(self.n) + " bits do not fit an int") }
+         let v := 0
+         for let w = length(self.words) - 1 if w >= 0 then w-- do: { v = (v << 32) || self.words[w] }
+         return v
+      }
+      define function set_int(const v: int) -> None: {
+         if self.n > 62: { throw OverflowError("BitSet: " + string(self.n) + " bits do not fit an int") }
+         if v < 0 or v >= (1 << self.n): { throw OverflowError("BitSet: " + string(v) + " does not fit " + string(self.n) + " bits") }
+         let x := v
+         for let w = 0 if w < length(self.words) then w++ do: {
+            self.words[w] = x && 4294967295
+            x = x >> 32
+         }
+      }
+      define function __equals__(const o: BitSet) -> bool: {
+         if o.n !== self.n: { return false }
+         for let w = 0 if w < length(self.words) then w++ do: { if self.words[w] !== o.words[w]: { return false } }
+         return true
+      }
+      define function __to_string__() -> str: {
+         let digits: list[str] = []
+         for let i = self.n - 1 if i >= 0 then i-- do: {
+            if self.__at__(i): { digits.append("1") } else: { digits.append("0") }
+         }
+         return "0b" + digits.join("")
+      }
+   #protected:
+   #private:
+}
