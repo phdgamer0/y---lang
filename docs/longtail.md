@@ -1520,3 +1520,13 @@ Branch `conc/api11` (on `feature-transpiler` after the 1.1 design merge). Owner 
 - Tests: `tests/concurrency` `rwlock_basic`, `rwlock_writer_pref`, `rwlock_deadlock`, `cancel_after_basic`, `cancel_after_busy`, `cancel_after_det`, `priority_order`, `priority_det`, `priority_inherit_lock`, `priority_inherit_join`, `task_map_each_fold`, `thread_start`; `tests/strict` `ok_conc_api11`, `bad_conc_api11`.
 - Not done / next: a real parallel `Task.each` (needs the native workers), `Thread` as an OS thread (VM refuses: +15-42% on object-heavy code for any thread), priority-ordered hand-off of locks, `Task.effective_priority()` under `--debug-sched`, native runtime parity (`conc/native-tasks` branch handles spawn/Channel natively; RwLock, priorities, cancel_after, Task.each, Thread are not there), TaskLocal.
 
+
+## y-ffi-gen
+
+Branch `ffi/gen` (from `feature-transpiler` at `6f8c9acf`, 2026-12-20, D171). User documentation: `docs/ffi.md` "Generating declarations: y-ffi-gen". Owner idea: write the header tool in y-- strict mode as a real-world dogfood.
+
+- **Tool**: `tools/y-ffi-gen/y-ffi-gen.ymm`, one strict file (`--release` clean, no warnings): `Source` (reads the `cc -E -dD` text: line markers give the file of every token, `#define` / `#undef` build the macro table), `lexLine`, `ExprEval` (integer constants, precedence climbing), `Parser` (declaration specifiers, declarators with the nested `(*f)(...)` trick, struct / enum bodies, per-declaration error recovery: a `SkipError` drops the broken declaration and the parse goes on), `Gen` (C model to y-- text, struct emission in dependency order, handle detection, `--only` / `--prefix`). It builds natively (`ymm -t`) and prints the same as the VM; 0.07 s for a small header, 0.25 s for `<stdlib.h>`.
+- **Runs the preprocessor** through `Os.Exec` (popen, stdout only): `printf '#include <x.h>\n' | cc -E -dD -x c - ...`; the compiler's own errors are fetched with a second run when the output is empty.
+- **Not done**: no libclang, so no `sizeof` in constants, no `_Static_assert`, no bit-field or union layout (opaque), no C++ headers, no macros that call functions; a POSIX shell is needed (Windows needs msys2); `#pragma pack` is only reported; integer constants stop at 63 bits; the output is for human review, not for blind use (the `ptr` vs array vs out-parameter choice is a guess that is marked).
+- **Language and library gaps found by writing it** (for the owner; none fixed here): see `report.md` "y-ffi-gen (D171)".
+- **Tests**: `tests/ffi_gen/run.sh`.
