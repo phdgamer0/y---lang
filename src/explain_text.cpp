@@ -1851,6 +1851,118 @@ Check elapsed time inside the loop that waits, and throw when it passes the limi
 To catch it: try: { ... } catch TimeoutError as e do: { ... }
 Also caught by: RuntimeError, Error.
 )TXT"},
+		{"ClosedError", R"TXT(ClosedError means a channel was used after it was closed: send on a closed channel, or
+recv on a channel that is closed and has nothing left in it. A `for v in ch do:` loop ends
+quietly at that point instead.
+
+Example:
+    define function main(): {
+        let ch = Channel[int](1)
+        ch.close()
+        ch.send(1)
+    }
+
+ymm says: channel is closed
+
+How to fix:
+Check `ch.is_closed()`, or loop with `for v in ch do:` so the end of the data ends the loop.
+
+To catch it: try: { ... } catch ClosedError as e do: { ... }
+Also caught by: RuntimeError, Error.
+)TXT"},
+		{"TransferError", R"TXT(TransferError means a value cannot cross a task boundary: `spawn`, `Channel.send`, a task result.
+A reference (`@x`) to a local, a closure that captures by reference, a FileStream and a
+frozen value holding an object with __destruct__ or __copy__ never cross. Everything else is
+copied for the receiving task; `let const` values and sync objects (Channel, Mutex, Atomic,
+Task) are shared.
+
+Example:
+    define function main(): {
+        let items = [1, 2, 3]
+        spawn<<@items>>: { items.append(4) }
+    }
+
+ymm says: cannot capture 'items' by reference into a task: it is a list; ...
+
+How to fix:
+Capture the value (`spawn<<items>>: ...`) to give the task its own copy, capture a `let const` value
+with `@const`, or share a Mutex[T] / Channel[T] / Atomic[T] instead.
+
+To catch it: try: { ... } catch TransferError as e do: { ... }
+Also caught by: RuntimeError, Error.
+)TXT"},
+		{"DeadlockError", R"TXT(DeadlockError means no task can ever run again: a join or lock cycle among known tasks, or
+every task is blocked and nothing (timer, I/O) can wake any of them. It is raised in the task
+that would close the cycle, or in the main task.
+
+Example:
+    define function main(): {
+        let ch = Channel[int](1)
+        ch.recv()
+    }
+
+ymm says: all tasks are blocked and no timer, I/O or thread can wake them: main (line 3) in Channel.recv
+
+How to fix:
+Make sure somebody sends (or closes the channel), or give the wait a timeout: ch.recv(timeout: 1.0).
+
+To catch it: try: { ... } catch DeadlockError as e do: { ... }
+Also caught by: RuntimeError, Error.
+)TXT"},
+		{"TaskFailedError", R"TXT(TaskFailedError is what `join()` raises when the task failed with an error that cannot cross a task
+boundary (its fields hold a closure that captures by reference, for example). The original class
+is lost; the message names it.
+
+Example:
+    task 'task 1' failed with MyErr
+
+How to fix:
+Do not store references or by-reference closures in the fields of an error that leaves a task.
+
+To catch it: try: { ... } catch TaskFailedError as e do: { ... }
+Also caught by: RuntimeError, Error.
+)TXT"},
+		{"AggregateError", R"TXT(AggregateError is raised at the end of a scope when several tasks started in it failed. `e.errors` is
+the list of the errors, in the order the tasks were spawned. One failure is raised as itself.
+
+Example:
+    define function main(): {
+        try: {
+            let _a = spawn failing(1)
+            let _b = spawn failing(2)
+        } catch AggregateError as e do: {
+            println(length(e.errors))
+        }
+    }
+
+How to fix:
+Handle the errors of the tasks (`t.join()` raises a task own error) or catch AggregateError around the scope.
+
+To catch it: try: { ... } catch AggregateError as e do: { ... }
+Also caught by: RuntimeError, Error.
+)TXT"},
+		{"CancelledError", R"TXT(CancelledError is delivered to a task that was cancelled (`t.cancel()`, or its scope ended by an error)
+at its next wait or loop turn. It is NOT an Error: `catch Error` does not see it, only
+`catch CancelledError` and `finally` do. Cancellation is sticky: a task that caught it gets it again at
+its next wait. Cleanup (finally, the body of `catch CancelledError`) may block.
+
+Example:
+    define function main(): {
+        let ch = Channel[int](1)
+        let t = spawn<<@ch>>: { ch.recv() }
+        yield()
+        t.cancel()
+        println(t.join())
+    }
+
+ymm says: None (the cancelled task ended quietly)
+
+How to fix:
+Let it unwind (do cleanup in `finally`), or catch it only to stop cleanly and return.
+
+To catch it: try: { ... } catch CancelledError as e do: { ... }
+Not caught by: Error.
+)TXT"},
 		{"MemoryError", R"TXT(MemoryError means memory ran out or a size limit was passed. ymm raises it for absurd
 sizes, such as repeating a string so many times the result cannot exist, and when one
 chunk would need more than 65535 constants.

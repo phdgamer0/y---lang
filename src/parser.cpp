@@ -968,10 +968,16 @@ Expr *Parser::parsePrimary() {
 				vector<CaptureSpec> caps;
 				parseCaptureList(caps);
 				consume(TokenType::COLON, "Expected ':' before the task body (`spawn<<captures>>: { ... }`)");
+				const size_t bodyStart = pos;
 				vector<Stmt *> body = parseBlock();
-				auto *lam = new LambdaExpr({}, ValueType::NOTYPE, {}, false, body, false, false);
+				bool returnsValue = false; // a `return x` anywhere in the body (a nested lambda counts too: then a strict file has to use `spawn f(x)`)
+				for (size_t k = bodyStart; k + 1 < pos; k++)
+					if (tokens[k].type == TokenType::RETURN && tokens[k + 1].type != TokenType::RBRACE && tokens[k + 1].line == tokens[k].line)
+						returnsValue = true;
+				auto *lam = new LambdaExpr({}, returnsValue ? ValueType::NOTYPE : ValueType::NONE, {}, false, body, false, false);
 				lam->captures = caps;
 				lam->hasCaptures = true;
+				lam->retWritten = !returnsValue; // a task body that returns nothing is `-> None` (a strict file needs no annotation)
 				setPos(lam, startTok);
 				vector<Expr *> sargs{lam};
 				vector<CopyMode> smodes{CopyMode::SHALLOW};
@@ -1761,7 +1767,7 @@ Stmt *Parser::parseSelect() {
 	{
 		vector<Expr *> args{setPos(new BoolExpr(hasElse), st), afterE ? afterE : V("None")};
 		vector<CopyMode> modes(args.size(), CopyMode::SHALLOW);
-		out.push_back(setPos(new LetStmt(sel, setPos(new CallExpr("__select_new", args, modes), st), false, false, AccessLevel::PUBLIC), st));
+		out.push_back(setPos(new LetStmt(sel, setPos(new CallExpr("__select_new", args, modes), st), false, true, AccessLevel::PUBLIC), st));
 	}
 	for (auto &c : cases) {
 		vector<Expr *> args{c.ch};
@@ -1769,14 +1775,14 @@ Stmt *Parser::parseSelect() {
 			args.push_back(c.val);
 		out.push_back(setPos(new ExprStmt(call(V(sel), c.isSend ? "send" : "recv", args)), c.tok));
 	}
-	out.push_back(setPos(new LetStmt(idx, call(V(sel), "wait", {}), false, false, AccessLevel::PUBLIC), st));
+	out.push_back(setPos(new LetStmt(idx, call(V(sel), "wait", {}), false, true, AccessLevel::PUBLIC), st));
 	auto isIdx = [&](int i) { return static_cast<Expr *>(setPos(new BinExpr(V(idx), setPos(new NumberExpr(i, false, std::to_string(i)), st), TokenType::STRICT_EQ), st)); };
 	vector<Stmt *> first;
 	vector<std::pair<Expr *, vector<Stmt *>>> elifs;
 	for (size_t i = 0; i < cases.size(); i++) {
 		vector<Stmt *> body;
 		if (!cases[i].binding.empty())
-			body.push_back(setPos(new LetStmt(cases[i].binding, call(V(sel), "value", {}), true, false, AccessLevel::PUBLIC), cases[i].tok)); // a received value is read-only in its case
+			body.push_back(setPos(new LetStmt(cases[i].binding, call(V(sel), "value", {}), true, true, AccessLevel::PUBLIC), cases[i].tok)); // a received value is read-only in its case
 		body.insert(body.end(), cases[i].body.begin(), cases[i].body.end());
 		if (i == 0)
 			first = body;

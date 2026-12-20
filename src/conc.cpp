@@ -1640,6 +1640,7 @@ void concSetDeterministic(unsigned long long seed) {
 	taskCtx().seedRng((uint32_t)seed);
 }
 void concSetTaskStack(size_t bytes) { S().taskSlots = std::max<size_t>(256, bytes / sizeof(Value)); }
+void concSetCleanupGrace(double secs) { S().grace = secs; }
 void concSetTaskBudget(long n) { S().budget = std::max<long>(1, n); }
 
 void concFinishMain() {

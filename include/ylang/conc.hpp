@@ -12,6 +12,7 @@ void registerConcurrency(Env &env);
 // run flags (src/yrun.cpp)
 void concSetDeterministic(unsigned long long seed); // --deterministic=SEED: seeded scheduling choices and a virtual clock
 void concSetTaskStack(size_t bytes);                 // --task-stack=BYTES: the value stack of a task (default 64 KB)
+void concSetCleanupGrace(double seconds);             // --cleanup-grace=S: how long cleanup of a cancelled task may block (default 5)
 void concSetTaskBudget(long loopTurns);              // --task-budget=N: loop back-edges a task may run before others get a turn (default 10000)
 // the end of the program: waits for every task still alive (errors of tasks nobody joined are raised)
 void concFinishMain();

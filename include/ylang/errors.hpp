@@ -125,12 +125,6 @@ struct BaseError : LangError {
 	X(CastError, RuntimeError, -3500000, "a value cannot be converted to the requested type")         \
 	X(IteratorError, RuntimeError, -3510000, "iteration failed or ended")                             \
 	X(TimeoutError, RuntimeError, -3520000, "an operation took too long")                             \
-	X(ClosedError, RuntimeError, -3530000, "a channel was closed")                                    \
-	X(TransferError, RuntimeError, -3540000, "a value cannot cross a task boundary")                  \
-	X(DeadlockError, RuntimeError, -3550000, "no task can ever run again")                            \
-	X(TaskFailedError, RuntimeError, -3560000, "a task failed and its error could not cross")         \
-	X(AggregateError, RuntimeError, -3570000, "several tasks failed at one scope exit")               \
-	X(CancelledError, BaseError, -3580000, "the task was cancelled (not an Error: `catch Error` never sees it)") \
 	X(MemoryError, RuntimeError, -3600000, "memory ran out")                                          \
 	X(SystemError, RuntimeError, -3700000, "the operating system reported a failure")                 \
 	X(OSError, SystemError, -3700100, "an operating system call failed")                              \
@@ -139,7 +133,13 @@ struct BaseError : LangError {
 	X(Warning, BaseError, -7000000, "not an error: something looks wrong")                            \
 	X(DeprecationWarning, Warning, -7010000, "a feature is going away")                               \
 	X(RuntimeWarning, Warning, -7020000, "suspicious behaviour at run time")                          \
-	X(ImportWarning, Warning, -7030000, "suspicious import")
+	X(ImportWarning, Warning, -7030000, "suspicious import") \
+	X(ClosedError, RuntimeError, -3530000, "a channel was closed")                                    \
+	X(TransferError, RuntimeError, -3540000, "a value cannot cross a task boundary")                  \
+	X(DeadlockError, RuntimeError, -3550000, "no task can ever run again")                            \
+	X(TaskFailedError, RuntimeError, -3560000, "a task failed and its error could not cross")         \
+	X(AggregateError, RuntimeError, -3570000, "several tasks failed at one scope exit")               \
+	X(CancelledError, BaseError, -3580000, "the task was cancelled (not an Error: `catch Error` never sees it)")
 
 #define YLANG_DEFINE_ERROR(Name, Parent, Code, Doc)                     \
 	struct Name : Parent {                                              \
