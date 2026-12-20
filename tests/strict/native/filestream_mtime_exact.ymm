@@ -1,0 +1,24 @@
+#mode=strict
+import FileStream
+import Os
+
+define function main() -> None: {
+   let const D := FileStream.Direction
+   let const dir: str = "/tmp/ymm_left2_mtime"
+   Os.MkDir(dir)
+   let f := FileStream.open(dir + "/t.bin", D.CREATE, D.TRUNCATE)
+   f.write("x")
+   f.flush()
+   let const ints: list[int] = [1000000000, 1, 86400]
+   for const n in ints do: {
+      f.set_modified_time(n)
+      println(n, f.modified_time(), f.modified_time() === float(n))
+   }
+   let const fl: list[float] = [1000000000.5, 1.25, 1700000000.75, 3.0]
+   for const x in fl do: {
+      f.set_modified_time(x)
+      println(x, f.modified_time(), f.modified_time() === x)
+   }
+   f.close()
+   Os.RmDir(dir, true)
+}

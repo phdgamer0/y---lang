@@ -968,6 +968,7 @@ std::vector<B8> as_lb(const V &v);
 V call_method(V &recv, const char *name, std::initializer_list<V> args, int line, int col);
 V call_func(const char *name, std::initializer_list<V> args, int line, int col);
 V get_field(V &recv, const char *name, int line, int col); // a field of a library object (the kit's `properties`)
+V reflect_ref(const V &v); // a const reference to a private copy of v: what the VM's __variable_pairs__ holds for a field
 V make_ref(V &target); // a reference value to `target`, for a library's @x out-parameter; read the result back from `target`
 V call_mod(const char *mod, const char *fn, std::initializer_list<V> args, int line, int col);
 inline std::vector<ys::Cp<std::string>> strvec(const std::vector<std::string> &v) { // list[str] from a library result

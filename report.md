@@ -2274,6 +2274,16 @@ Branch `strict/generics2` from `feature-transpiler`; user text `docs/generics.md
 - Library impact (estimate): raylib about 85-90% and sdl3 about 80% of calls could become pure `.ymm` + extern (generator already exists); 6 of 9 libraries stay C++ (no C ABI). Phases 0-2 (useful core) 14-17 days, everything 45-60.
 - 15 owner questions in section 9. Nothing started.
 
+## Leftovers 2 (D164)
+
+Branch `strict/left2` from `feature-transpiler`; notes in `docs/longtail.md` ("Leftovers 2").
+
+- Method calls on a union of classes need no narrowing when every class has the method with the same signature (checker + native `std::get` chain).
+- Manifest native 2516 -> 2517 (strict 2579, problems 0).
+- Native `__var_values__`, `__var_pairs__`, `__var_reverse_pairs__`, `__variable_pairs__` in the VM's exact order (base first, constructor order, inherited private shown public, one class variable per access level); refused cases stay on the old backend.
+- Old backend: `self.__super__` lexical like the VM (`ch09/super_lexical`); `ch04/generic_first` no longer differs.
+- `filestream_meta` flake: nondeterministic `modified_time()` (two clock reads), fixed in the library; check lock file moved to `/tmp`.
+
 ## Fixes 13 (D159)
 
 - Typed collection parameters (`list[int]`, `set[int]`, `dict[str,int]`, flat `int` / `str` / `bool` elements) that the body provably only reads are no longer shallow-copied per call in the VM (`src/readonly_param.hpp`, `ParamSpec::readOnly`, `checkFitOnly`). Proof: every use of the name is an index read, a `for` / comprehension source, a non-identity operand or a plain argument of `length` / `print` / `sum` / `min` / `max` / `str`; the body calls nothing else and no method; no closure, return, store, `is`, `@`. Otherwise the copy stays. Residual limit: implicit operator overloads / `__str__` that change the caller's list through a global. `YMM_NO_READONLY_ARGS=1` turns it off.
