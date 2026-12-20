@@ -12,6 +12,8 @@
 extern int gIntOverflow; // `--int-overflow=`: 0 bigint (the VM's rule), 1 raise OverflowError, 2 wrap, for `+ - * // %` and unary minus of plain ints
 extern bool gFxRelease; // `--release`: the generated program wraps fixed-width overflow instead of raising
 extern bool gPrettyCpp; // `--emit-cpp`: readable names, `ys::i64`, indentation (the text `-t` compiles is not rewritten)
+// `--task-stack=N --cleanup-grace=S --task-budget=N --deterministic=SEED` of `ymm -t`: baked into a program that uses native tasks (include/ylang/strict_task.hpp)
+void strictSetTaskFlags(const std::string &flags, bool usesSpawn);
 bool strictEmitCpp(const std::vector<Stmt *> &program, const std::string &scriptName, std::string &cpp, std::string &why);
 
 #endif

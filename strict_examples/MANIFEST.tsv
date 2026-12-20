@@ -3930,47 +3930,47 @@ book/ch16/try2.ymm	strict	yes
 book/ch16/trycatch.ymm	strict	yes	
 book/ch16/typed.ymm	strict	yes	
 book/ch16/while.ymm	strict	yes	
-book/ch17/aggregate_order.ymm	strict	no	variable type Task[None] at 7:7
+book/ch17/aggregate_order.ymm	strict	no	error attribute .errors at 11:23
 book/ch17/atomic_ops.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of Atomic[int8].compare_exchange() takes (int, int8) on a Atomic[int8] (the original catches an error and prints it)
-book/ch17/cancel_basic.ymm	strict	no	variable type Channel[int] at 2:4
-book/ch17/cancel_scope_error.ymm	strict	no	variable type Channel[int] at 3:7
-book/ch17/cancel_shield.ymm	strict	no	variable type Channel[int] at 2:4
-book/ch17/cancel_sticky.ymm	strict	no	variable type Channel[int] at 2:4
+book/ch17/cancel_basic.ymm	strict	yes	
+book/ch17/cancel_scope_error.ymm	strict	yes	
+book/ch17/cancel_shield.ymm	strict	yes	
+book/ch17/cancel_sticky.ymm	strict	yes	
 book/ch17/capture_const.ymm	strict	no	__destruct__ outside the matched shapes: a lambda in the file at 10:13
-book/ch17/capture_copy.ymm	strict	no	variable type Task[int] at 3:4
-book/ch17/channel_closed.ymm	strict	no	variable type Channel[int] at 2:4
-book/ch17/channel_pipeline.ymm	strict	no	variable type Channel[int] at 2:4
-book/ch17/channel_timeout.ymm	strict	no	variable type Channel[int] at 2:4
-book/ch17/cleanup_grace.ymm	strict	no	variable type Channel[int] at 2:4
+book/ch17/capture_copy.ymm	strict	yes	
+book/ch17/channel_closed.ymm	strict	yes	
+book/ch17/channel_pipeline.ymm	strict	yes	
+book/ch17/channel_timeout.ymm	strict	yes	
+book/ch17/cleanup_grace.ymm	strict	yes	
 book/ch17/copy_hook.ymm	strict	no	__copy__ outside the matched shapes: a lambda in a file with __copy__ at 11:13
 book/ch17/deadlock_join.ymm	strict	no	variable type Channel[Task[any]] at 2:4
-book/ch17/deadlock_lock.ymm	strict	no	variable type Mutex[int] at 2:4
-book/ch17/deadlock_quiet.ymm	strict	no	variable type Channel[int] at 2:4
+book/ch17/deadlock_lock.ymm	strict	yes	
+book/ch17/deadlock_quiet.ymm	strict	yes	
 book/ch17/filestream_local.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: unknown class 'Direction' in class[Direction] of 'D' (the original catches an error and prints it)
-book/ch17/join_twice.ymm	strict	no	variable type Task[list[int]] at 3:4
-book/ch17/lambda_transfer.ymm	strict	no	variable type Task[str] at 3:4
-book/ch17/lost_update.ymm	strict	no	variable type Atomic[int] at 2:4
-book/ch17/lost_update_fixed.ymm	strict	no	variable type Atomic[int] at 2:4
-book/ch17/many_tasks.ymm	strict	no	variable type list[Task[int]] at 3:4
-book/ch17/mutex_guard.ymm	strict	no	variable type Mutex[int] at 2:4
-book/ch17/native_refused.ymm	strict	no	variable type Task[None] at 1:48
-book/ch17/preempt_cancel.ymm	strict	no	variable type Task[int] at 7:4
-book/ch17/println_lines.ymm	strict	no	variable type Task[None] at 5:4
-book/ch17/rendezvous.ymm	strict	no	variable type Channel[str] at 2:4
-book/ch17/return_ref.ymm	strict	no	variable type Task[int] at 2:4
-book/ch17/same_seed.ymm	strict	no	variable type Task[None] at 5:4
-book/ch17/scope_join.ymm	strict	no	variable type Task[None] at 3:4
-book/ch17/select_basic.ymm	strict	no	variable type Channel[int] at 2:4
+book/ch17/join_twice.ymm	strict	yes	
+book/ch17/lambda_transfer.ymm	strict	no	expression without a type at 8:16
+book/ch17/lost_update.ymm	strict	yes	
+book/ch17/lost_update_fixed.ymm	strict	yes	
+book/ch17/many_tasks.ymm	strict	yes	
+book/ch17/mutex_guard.ymm	strict	yes	
+book/ch17/native_refused.ymm	strict	yes	
+book/ch17/preempt_cancel.ymm	strict	yes	
+book/ch17/println_lines.ymm	strict	yes	
+book/ch17/rendezvous.ymm	strict	yes	
+book/ch17/return_ref.ymm	strict	yes	
+book/ch17/same_seed.ymm	strict	yes	
+book/ch17/scope_join.ymm	strict	yes	
+book/ch17/select_basic.ymm	strict	yes	
 book/ch17/select_send.ymm	strict	no	__copy__ outside the matched shapes: an object with the hook passed to a built-in, a function value or a constructor without a body at 11:8
-book/ch17/spawn_block.ymm	strict	no	variable type Atomic[int] at 4:4
-book/ch17/spawn_call.ymm	strict	no	variable type Task[int] at 6:4
-book/ch17/strict_conc.ymm	strict	no	variable type Task[int] at 6:4
-book/ch17/task_error.ymm	strict	no	variable type Task[None] at 3:4
+book/ch17/spawn_block.ymm	strict	yes	
+book/ch17/spawn_call.ymm	strict	yes	
+book/ch17/strict_conc.ymm	strict	yes	
+book/ch17/task_error.ymm	strict	yes	
 book/ch17/task_failed_error.ymm	strict	no	variable type Task[<error>] at 9:4
-book/ch17/task_methods.ymm	strict	no	variable type Task[str] at 3:4
-book/ch17/task_recursion.ymm	strict	no	variable type Task[int] at 3:4
+book/ch17/task_methods.ymm	strict	yes	
+book/ch17/task_recursion.ymm	strict	yes	
 book/ch17/transfer_ref.ymm	dynamic-by-purpose	no	the program gives a task a reference that cannot cross (TransferError): cannot capture 'items' by reference into a task: it is a list[int]; only a Mutex, Atomic, Channel, T (the original catches an er
-book/ch17/unjoined_failure.ymm	strict	no	variable type Task[None] at 4:7
+book/ch17/unjoined_failure.ymm	strict	yes	
 book/ch17/virtual_clock.ymm	skip	no	original times out (60 s)
 book/ch17/worker_pool.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
 example programs/analog_clock.ymm	library	no	the library 'Raylib' has no strict signatures yet

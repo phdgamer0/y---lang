@@ -52,6 +52,15 @@ void set_budget(int back_edges);                // task_tick() budget between pr
 using StackOverflowHook = void (*)(size_t stack_bytes); // runs in a signal handler: async-signal-safe calls only
 void set_stack_overflow_hook(StackOverflowHook h);      // default: RecursionError text on stderr, _exit(1)
 
+// Per-task state of a host runtime's globals (strict_rt's call depth, stack floor, ...): `enter` runs on the scheduler just before a
+// task is switched in, `leave` right after it switched out, `destroy` when the task is done. `st` is the task's own slot (null at first).
+struct ContextHooks {
+	void (*enter)(void *&st);
+	void (*leave)(void *&st);
+	void (*destroy)(void *&st);
+};
+void set_context_hooks(const ContextHooks *h);
+
 // ---- tasks ---------------------------------------------------------------------------------------------
 class Handle {
 public:
@@ -63,6 +72,7 @@ public:
 	~Handle();
 	bool valid() const { return js_ != nullptr; }
 	bool done() const;
+	WaitList &waiters(); // joiners park here until done()
 	void join();   // blocks the calling task; rethrows the task's exception (Cancelled included)
 	void cancel(); // sets the flag and wakes the task from whatever it waits on
 private:
@@ -76,6 +86,8 @@ Handle spawn(std::function<void()> fn);
 // Run `root` as the first task and drive the scheduler until it ends; tasks still alive are then cancelled and
 // drained. Rethrows the root's exception; throws DeadlockError on quiescence.
 void run(std::function<void()> root);
+// The same on a stack region the caller mapped (the main program's big stack): its lowest page becomes the guard page.
+void run(std::function<void()> root, char *slot, size_t bytes);
 
 bool in_task();
 void yield();                                    // let other runnable tasks run
@@ -84,9 +96,16 @@ int64_t now_ns();                                // monotonic (virtual under --d
 // Park until `fd` is ready for `events` (EPOLLIN, EPOLLOUT, ...); returns the ready events.
 uint32_t wait_fd(int fd, uint32_t events);
 bool cancelled();                                // flag of the current task
-void check_cancel();                             // throws Cancelled when flagged
+void check_cancel();                             // throws Cancelled when flagged (not while shielded)
+void set_shield(bool on);                        // the running task: waits are not cancelled while on
+bool cancel_pending();                           // cancelled, shielded or not
+Task *current_task_ptr();
+void wake_task(Task *t);                         // make a parked task runnable (it returns from its wait normally)
+void set_quiesce_hook(bool (*h)());              // every task is blocked and nothing is pending: return true after waking one (else DeadlockError)
 void sync_point();                               // deterministic mode: seeded chance to switch here
 void block_on(WaitList &wl);                     // park on a list (throws Cancelled if woken by cancel)
+// Park on a list with a deadline (now_ns() based); returns true when the deadline fired, false when a wake came first.
+bool block_on_until(WaitList &wl, int64_t deadline_ns);
 bool wake_one(WaitList &wl);
 void wake_all(WaitList &wl);
 

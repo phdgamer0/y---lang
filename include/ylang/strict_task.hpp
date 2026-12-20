@@ -1,0 +1,408 @@
+// Native tasks for `#mode=strict` programs (docs/concurrency.md, "Native tasks"): Task[R], Channel[T], Mutex[T], Atomic[T], select, sleep, yield
+// on top of the stackful single-worker runtime of ylang/task_rt.hpp. Included by generated code only when the program spawns.
+// Linux x86-64 only; the emitter refuses concurrency on every other platform.
+#pragma once
+#ifdef _MSC_VER
+#include "msvc_compat.hpp" // like the other public headers (this header is Linux-only today)
+#endif
+#include "ylang/strict_rt.hpp"
+#include "ylang/task_rt.hpp"
+#include <cstdint>
+#include <deque>
+#include <algorithm>
+#include <exception>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <string>
+#include <type_traits>
+#include <utility>
+#include <vector>
+
+namespace ys {
+namespace tk {
+
+struct Unit {}; // the value of a task that returns None
+
+// ---- non-template core (src/strict_task_rt.cpp) -------------------------------------------------------------------
+[[noreturn]] void raise_cancelled();
+[[noreturn]] void raise_closed(bool empty, int line, int col);
+[[noreturn]] void raise_timeout(const char *what, double seconds, int line, int col);
+long current_id();
+void sleep_s(double seconds, int line, int col);
+void yield_(int line, int col);
+void block(ys::WaitList &wl, const char *what, int line, int col);                      // park (CancelledError, DeadlockError converted)
+bool block_until(ys::WaitList &wl, double seconds, const char *what, int line, int col); // true = timed out
+void tick_slow();
+inline void tick() { if (__builtin_expect(--ys::g_budget < 0, 0)) tick_slow(); }
+int run_main(const char *script, void (*body)(), const char *flags);
+void sync();                           // deterministic mode: seeded chance to switch
+uint64_t rnd();                        // the select's random choice (seeded under --deterministic)
+void shield_begin();                   // a CancelledError handler / finally runs: waits are not cancelled (bounded by --cleanup-grace)
+void shield_end();
+void set_id(long id, const std::string &name);
+long next_task_id();
+std::string &current_name();
+void note_wait(const char *what, int line); // what the running task waits in (for the DeadlockError text)
+
+// ---- intrusive reference ---------------------------------------------------------------------------------------------
+struct RcBase {
+	int rc = 0;
+	virtual ~RcBase() {}
+};
+template <class T> struct Ref {
+	T *p = nullptr;
+	Ref() = default;
+	explicit Ref(T *q) : p(q) { if (p) p->rc++; }
+	Ref(const Ref &o) : p(o.p) { if (p) p->rc++; }
+	Ref(Ref &&o) noexcept : p(o.p) { o.p = nullptr; }
+	Ref &operator=(const Ref &o) { Ref t(o); std::swap(p, t.p); return *this; }
+	Ref &operator=(Ref &&o) noexcept { std::swap(p, o.p); return *this; }
+	~Ref() { if (p && --p->rc == 0) delete p; }
+	T *operator->() const { return p; }
+	T &operator*() const { return *p; }
+	T *get() const { return p; }
+};
+
+// ---- Task[R] -----------------------------------------------------------------------------------------------------------
+struct ScopeMark;
+struct TaskBase : RcBase {
+	ScopeMark *scope = nullptr; // the innermost ScopeMark of the spawning task when it spawned (null: none)
+	~TaskBase();
+	ys::Handle h;
+	long id = 0;
+	std::string name;
+	bool joined = false, was_cancelled = false, cancel_requested = false;
+	std::exception_ptr err;     // the task's own failure (a CancelledError is `was_cancelled`, not an error)
+	bool failure_seen = false;  // join() delivered the error
+	void settle(int line, int col); // join the OS-level handle once: fills err / was_cancelled; throws CancelledError only when the joiner itself is cancelled
+	void scope_end();           // the last handle died: join (cancel first when the scope is unwinding); throws the task's error
+};
+// A block that holds task handles: `return`, `break` and `continue` that leave it set `early` first, so the handles die by cancelling their task, then joining it.
+extern ScopeMark *g_scope_top; // the running task's innermost mark (saved and restored at every task switch)
+struct ScopeMark {
+	ScopeMark *prev;
+	bool early = false;
+	std::vector<TaskBase *> tasks;
+	ScopeMark() : prev(g_scope_top) { g_scope_top = this; }
+	ScopeMark(const ScopeMark &) = delete;
+	~ScopeMark() {
+		g_scope_top = prev;
+		for (TaskBase *t : tasks) t->scope = nullptr;
+	}
+};
+inline TaskBase::~TaskBase() {
+	if (scope) scope->tasks.erase(std::remove(scope->tasks.begin(), scope->tasks.end(), this), scope->tasks.end());
+}
+template <class R> struct TaskSt : TaskBase {
+	std::optional<R> val;
+};
+// a handle of any task (a bare `Task`); Task<R> is the same handle that also knows its result type
+class TaskH {
+protected:
+	TaskBase *s_ = nullptr;
+public:
+	TaskH() = default;
+	explicit TaskH(TaskBase *s) : s_(s) { if (s_) s_->rc++; }
+	TaskH(const TaskH &o) : s_(o.s_) { if (s_) s_->rc++; }
+	TaskH(TaskH &&o) noexcept : s_(o.s_) { o.s_ = nullptr; }
+	TaskH &operator=(const TaskH &o) { TaskH t(o); std::swap(s_, t.s_); return *this; }
+	TaskH &operator=(TaskH &&o) noexcept { std::swap(s_, o.s_); return *this; }
+	~TaskH() noexcept(false) {
+		if (!s_) return;
+		TaskBase *s = s_;
+		s_ = nullptr;
+		if (--s->rc != 0) return;
+		struct Del { TaskBase *s; ~Del() { delete s; } } d{s};
+		s->scope_end(); // the scope that owned the last handle ends: join (an unjoined failure is raised here)
+	}
+	TaskBase *base() const { return s_; }
+	Unit join(int line, int col);
+	bool done() const { return s_->h.done(); }
+	void cancel() { s_->cancel_requested = true; s_->h.cancel(); }
+	bool cancelled() const { return s_->was_cancelled || s_->cancel_requested; }
+	long id() const { return s_->id; }
+	const std::string &name() const { return s_->name; }
+};
+template <class R> class Task : public TaskH {
+public:
+	typedef R value_type;
+	Task() = default;
+	explicit Task(TaskSt<R> *s) : TaskH(s) {}
+	TaskSt<R> *st() const { return static_cast<TaskSt<R> *>(s_); }
+	R join(int line, int col);
+};
+ys::Handle spawn_core(std::function<void()> fn, TaskBase *owner);
+void error_from(const std::exception_ptr &e, int line, int col); // rethrows e as a ys::Error
+template <class R, class F> Task<R> spawn(F f, int line = 0, int col = 0) {
+	auto *s = new TaskSt<R>();
+	Task<R> keep(s);
+	s->scope = g_scope_top;
+	if (s->scope) s->scope->tasks.push_back(s);
+	s->id = next_task_id();
+	s->name = "task " + std::to_string(s->id);
+	std::function<void()> fn = [s, f = std::move(f)]() mutable {
+		current_name() = s->name;
+		if constexpr (std::is_void_v<decltype(f())>) f();
+		else s->val = f();
+	};
+	s->h = spawn_core(std::move(fn), s);
+	return keep;
+}
+inline Unit TaskH::join(int line, int col) {
+	TaskBase *b = s_;
+	b->settle(line, col);
+	if (b->err) {
+		b->failure_seen = true;
+		error_from(b->err, line, col);
+	}
+	return Unit{};
+}
+template <class R> R Task<R>::join(int line, int col) {
+	TaskBase *b = s_;
+	b->settle(line, col);
+	if (b->err) {
+		b->failure_seen = true;
+		error_from(b->err, line, col);
+	}
+	if constexpr (std::is_same_v<R, Unit>) return Unit{};
+	else return st()->val ? *st()->val : R{};
+}
+
+// ---- Channel[T] ---------------------------------------------------------------------------------------------------------
+struct ChanBase : RcBase {
+	size_t cap = 0;
+	bool closed = false;
+	ys::WaitList sendq, recvq, ackq;
+	std::vector<ys::WaitList *> selw; // selects waiting on this channel
+	void notify() { for (auto *w : selw) ys::wake_all(*w); }
+	virtual size_t size() const = 0;
+	virtual bool recv_ready() const = 0;
+	virtual bool send_ready() const = 0;
+};
+template <class T> struct ChanSt : ChanBase {
+	std::deque<T> q;
+	uint64_t pushed = 0, popped = 0;
+	size_t size() const override { return q.size(); }
+	bool recv_ready() const override { return !q.empty() || closed; }
+	bool send_ready() const override { return closed || (cap ? q.size() < cap : (!recvq.empty() && q.empty())); }
+};
+template <class T> class Channel {
+	Ref<ChanSt<T>> s_;
+public:
+	typedef T value_type;
+	Channel() = default;
+	explicit Channel(long long capacity, int line = 0, int col = 0) : s_(new ChanSt<T>()) {
+		if (capacity < 0) ys::raise("ValueError", "channel capacity must be 0 or more", line, col);
+		s_->cap = (size_t)capacity;
+	}
+	ChanSt<T> *st() const { return s_.get(); }
+	// send: blocks while full; a rendezvous channel (capacity 0) waits until a receiver took the value
+	void send(T v, int line = 0, int col = 0) {
+		sync();
+		ChanSt<T> &c = *s_;
+		for (;;) {
+			if (c.closed) raise_closed(false, line, col);
+			if (c.q.size() < (c.cap ? c.cap : 1)) break;
+			block(c.sendq, "Channel.send", line, col);
+		}
+		c.q.push_back(std::move(v));
+		uint64_t ticket = ++c.pushed;
+		const bool taken_at_once = !c.cap && !c.recvq.empty(); // a receiver already waits: the value is handed over, the sender runs on
+		ys::wake_one(c.recvq);
+		c.notify();
+		if (!c.cap && !taken_at_once) {
+			while (c.popped < ticket) {
+				if (c.closed) raise_closed(false, line, col);
+				block(c.ackq, "Channel.send", line, col);
+			}
+		}
+	}
+	void send_t(T v, double seconds, int line, int col) {
+		if (!send_timeout(std::move(v), seconds, line, col)) raise_timeout("send", seconds, line, col);
+	}
+	T recv_t(double seconds, int line, int col) {
+		std::optional<T> o;
+		T tmp{};
+		if (!recv_timeout(tmp, seconds, line, col)) raise_timeout("recv", seconds, line, col);
+		return tmp;
+	}
+	bool send_timeout(T v, double seconds, int line, int col) { // false = timed out
+		sync();
+		ChanSt<T> &c = *s_;
+		int64_t dl = ys::now_ns() + (int64_t)(seconds * 1e9);
+		for (;;) {
+			if (c.closed) raise_closed(false, line, col);
+			if (c.q.size() < (c.cap ? c.cap : 1)) break;
+			if (block_until(c.sendq, std::max(0.0, (double)(dl - ys::now_ns()) / 1e9), "Channel.send", line, col)) return false;
+		}
+		c.q.push_back(std::move(v));
+		uint64_t ticket = ++c.pushed;
+		ys::wake_one(c.recvq);
+		c.notify();
+		if (!c.cap)
+			while (c.popped < ticket) {
+				if (c.closed) raise_closed(false, line, col);
+				if (block_until(c.ackq, std::max(0.0, (double)(dl - ys::now_ns()) / 1e9), "Channel.send", line, col)) return true;
+			}
+		return true;
+	}
+	T take_() { // the queue is not empty
+		ChanSt<T> &c = *s_;
+		T v = std::move(c.q.front());
+		c.q.pop_front();
+		c.popped++;
+		ys::wake_one(c.sendq);
+		ys::wake_all(c.ackq);
+		c.notify();
+		return v;
+	}
+	std::optional<T> recv_or_end(int line = 0, int col = 0) { // `for v in ch`: nullopt when the channel is closed and empty
+		sync();
+		ChanSt<T> &c = *s_;
+		for (;;) {
+			if (!c.q.empty()) return take_();
+			if (c.closed) return std::nullopt;
+			block(c.recvq, "Channel.recv", line, col);
+		}
+	}
+	T recv(int line = 0, int col = 0) {
+		sync();
+		ChanSt<T> &c = *s_;
+		for (;;) {
+			if (!c.q.empty()) return take_();
+			if (c.closed) raise_closed(true, line, col);
+			block(c.recvq, "Channel.recv", line, col);
+		}
+	}
+	bool recv_timeout(T &out, double seconds, int line, int col) { // false = timed out
+		sync();
+		ChanSt<T> &c = *s_;
+		int64_t dl = ys::now_ns() + (int64_t)(seconds * 1e9);
+		for (;;) {
+			if (!c.q.empty()) { out = take_(); return true; }
+			if (c.closed) raise_closed(true, line, col);
+			if (block_until(c.recvq, std::max(0.0, (double)(dl - ys::now_ns()) / 1e9), "Channel.recv", line, col)) return false;
+		}
+	}
+	bool try_send(T v, int line = 0, int col = 0) {
+		sync();
+		ChanSt<T> &c = *s_;
+		if (c.closed) return false;
+		if (c.cap ? c.q.size() >= c.cap : (c.recvq.empty() || !c.q.empty())) return false;
+		c.q.push_back(std::move(v));
+		c.pushed++;
+		ys::wake_one(c.recvq);
+		c.notify();
+		return true;
+	}
+	std::optional<T> try_recv() {
+		sync();
+		ChanSt<T> &c = *s_;
+		if (c.q.empty()) return std::nullopt;
+		return take_();
+	}
+	void close() {
+		ChanSt<T> &c = *s_;
+		c.closed = true;
+		ys::wake_all(c.sendq);
+		ys::wake_all(c.recvq);
+		ys::wake_all(c.ackq);
+		c.notify();
+	}
+	bool is_closed() const { return s_->closed; }
+	long long len() const { return (long long)s_->q.size(); }
+	long long capacity() const { return (long long)s_->cap; }
+};
+
+// ---- select ---------------------------------------------------------------------------------------------------------------
+// Cases are registered in text order. recv cases hold a thunk that takes a value into the binding, send cases a thunk that sends.
+struct SelCase {
+	ChanBase *ch;
+	bool is_send;
+	std::function<void()> fire; // runs when the case is chosen (the channel is ready)
+	std::shared_ptr<void> slot; // recv: the received value (std::optional<T>), send: the value to send (T)
+};
+class Select {
+	std::vector<SelCase> cases_;
+	bool has_else_, has_after_;
+	double after_;
+public:
+	Select(bool has_else, bool has_after, double after) : has_else_(has_else), has_after_(has_after), after_(after) {}
+	Select(const Select &) = delete;
+	Select(Select &&) = default;
+	template <class T> void recv(const Channel<T> &c) {
+		auto slot = std::make_shared<std::optional<T>>();
+		Channel<T> ch = c;
+		cases_.push_back({c.st(), false, [ch, slot]() mutable { *slot = ch.recv(); }, slot});
+	}
+	template <class T> void send(const Channel<T> &c, T v) { // evaluated once; copied into the channel only when the case is chosen
+		auto slot = std::make_shared<T>(std::move(v));
+		Channel<T> ch = c;
+		cases_.push_back({c.st(), true, [ch, slot]() mutable { ch.send(*slot); }, slot});
+	}
+	template <class T> T value(size_t i) { return **static_cast<std::optional<T> *>(cases_[i].slot.get()); }
+	int wait(int line, int col); // the index of the case to run, or cases.size() for else / after
+};
+
+// ---- Mutex[T] / Atomic[T] -------------------------------------------------------------------------------------------------
+struct MutexBase : RcBase {
+	bool locked = false;
+	void *owner = nullptr;
+	ys::WaitList q;
+	void lock(int line, int col);
+	void unlock();
+};
+template <class T> struct MutexSt : MutexBase {
+	T val;
+	explicit MutexSt(T v) : val(std::move(v)) {}
+};
+template <class T> class Mutex {
+	Ref<MutexSt<T>> s_;
+public:
+	Mutex() = default;
+	explicit Mutex(T v) : s_(new MutexSt<T>(std::move(v))) {}
+	MutexSt<T> *st() const { return s_.get(); }
+};
+template <class T> class Guard { // `let g = m.lock()`: g refers to the value, the scope's end unlocks
+	Ref<MutexSt<T>> s_;
+public:
+	Guard(const Mutex<T> &m, int line, int col) : s_(m.st()) { sync(); s_->lock(line, col); }
+	Guard(const Guard &) = delete;
+	Guard &operator=(const Guard &) = delete;
+	~Guard() { s_->unlock(); }
+	T &ref() { return s_->val; }
+};
+template <class T> T lock_copy(const Mutex<T> &m, int line, int col) { Guard<T> g(m, line, col); return g.ref(); }
+
+template <class T> struct AtomicSt : RcBase {
+	T v;
+	explicit AtomicSt(T x) : v(x) {}
+};
+template <class T> class Atomic {
+	Ref<AtomicSt<T>> s_;
+public:
+	Atomic() = default;
+	explicit Atomic(T v) : s_(new AtomicSt<T>(v)) {}
+	AtomicSt<T> *st() const { return s_.get(); }
+	T load() const { sync(); return s_->v; }
+	void store(T v) { sync(); s_->v = v; }
+	T exchange(T v) { sync(); T o = s_->v; s_->v = v; return o; }
+	bool compare_exchange(T old, T nv) { sync(); if (s_->v == old) { s_->v = nv; return true; } return false; }
+	T add(T d, int line, int col) { sync(); T r; if (__builtin_add_overflow(s_->v, d, &r)) ovf(line, col); s_->v = r; return r; }
+	T sub(T d, int line, int col) { sync(); T r; if (__builtin_sub_overflow(s_->v, d, &r)) ovf(line, col); s_->v = r; return r; }
+	T wrapping_add(T d) { sync(); s_->v = (T)(s_->v + d); return s_->v; }
+	T wrapping_sub(T d) { sync(); s_->v = (T)(s_->v - d); return s_->v; }
+	T fetch_add(T d, int line, int col) { T o = s_->v; add(d, line, col); return o; }
+	T fetch_sub(T d, int line, int col) { T o = s_->v; sub(d, line, col); return o; }
+private:
+	[[noreturn]] static void ovf(int line, int col) { ys::raise("OverflowError", "Atomic operation overflows its type", line, col); }
+};
+
+struct Shield { // the body of a `finally` or a `catch CancelledError`: waits are not cancelled in it (bounded by --cleanup-grace)
+	Shield() { shield_begin(); }
+	~Shield() { shield_end(); }
+};
+
+} // namespace tk
+} // namespace ys

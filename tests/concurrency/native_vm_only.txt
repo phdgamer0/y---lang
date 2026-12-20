@@ -1,0 +1,3 @@
+# Programs of strict_examples/book/ch17 that the native lane (native.sh) skips because their output cannot be the VM's on purpose: `name: reason`.
+# A program the native backend refuses is not listed here: native.sh reports it as REFUSED with the refusal text.
+# Empty on purpose today: every program that builds natively prints what the VM prints (seeded interleavings differ, but the ch17 programs do not depend on them).

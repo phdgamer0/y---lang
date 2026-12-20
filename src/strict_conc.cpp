@@ -92,6 +92,7 @@ bool StrictTc::concCall(CallExpr *c, TypeP expected, TypeP *out) {
 			sc->line = c->line;
 			sc->col = c->col;
 			r = call(sc, nullptr);
+			c->spawnInner = sc;
 		} else {
 			TypeP ft = expr(callee);
 			if (ft->k == TK::Func)
