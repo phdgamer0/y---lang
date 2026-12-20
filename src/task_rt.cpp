@@ -63,7 +63,7 @@ constexpr size_t kChunkSlots = 256;
 struct JoinState {
 	Task *task = nullptr;
 	int refs = 2; // the task and the handle
-	bool done = false, observed = false;
+	bool done = false, observed = false, deadline_hit = false;
 	std::exception_ptr exc;
 	WaitList waiters;
 };
@@ -85,6 +85,9 @@ struct Task {
 	bool pooled = true;     // false: the root's own region (not returned to the pool)
 	bool shield = false;    // waits are not cancelled while set (a CancelledError handler)
 	bool timed_out = false; // block_on_until: the timer fired before a wake
+	bool deadline_hit = false, has_dl = false; // cancel_after: the deadline fired (the cancellation is a DeadlineError) / a deadline timer is pending
+	int8_t prio = 1, base = 1;                 // 0 low, 1 normal, 2 high: the level now (after inheritance) and the task's own
+	std::pair<int64_t, uint64_t> dkey{0, 0};
 	void *user = nullptr;   // the context hooks' state of this task
 };
 
@@ -116,7 +119,11 @@ struct TimerLess {
 
 struct Sched {
 	Ctx ctx;
-	std::deque<Task *> runq;
+	std::deque<Task *> runq; // the normal level (the only queue of a program that never uses `at`)
+	std::deque<Task *> rq_lo, rq_hi;
+	bool prio_used = false;
+	uint64_t decisions = 0;
+	std::map<std::pair<int64_t, uint64_t>, Task *, TimerLess> dls; // cancel_after deadlines
 	Task *cur = nullptr, *live_head = nullptr;
 	size_t live = 0;
 	std::map<std::pair<int64_t, uint64_t>, Task *, TimerLess> timers;
@@ -277,7 +284,15 @@ void do_switch(Ctx &from, Ctx &to, bool dead = false) {
 
 void make_ready(Task *t) {
 	t->state = READY;
-	S.runq.push_back(t);
+	if (!S.prio_used) S.runq.push_back(t);
+	else (t->prio == 1 ? S.runq : t->prio == 2 ? S.rq_hi : S.rq_lo).push_back(t);
+}
+bool runq_empty() { return S.runq.empty() && (!S.prio_used || (S.rq_lo.empty() && S.rq_hi.empty())); }
+bool tm_empty() { return S.timers.empty() && S.dls.empty(); }
+int64_t tm_next() { // the earliest wait timer or deadline (not empty)
+	if (S.dls.empty()) return S.timers.begin()->first.first;
+	if (S.timers.empty()) return S.dls.begin()->first.first;
+	return std::min(S.timers.begin()->first.first, S.dls.begin()->first.first);
 }
 
 void wl_push(WaitList &wl, Task *t) {
@@ -328,8 +343,16 @@ void ensure_epoll() {
 	epoll_ctl(S.epfd, EPOLL_CTL_ADD, S.tfd, &ev);
 }
 
+void cancel_task(Task *t);
 void fire_timers() {
 	int64_t n = S.det ? S.vclock : real_now();
+	while (!S.dls.empty() && S.dls.begin()->first.first <= n) { // a deadline cancels its task (as Handle::cancel, but the error is a DeadlineError)
+		Task *t = S.dls.begin()->second;
+		S.dls.erase(S.dls.begin());
+		t->has_dl = false;
+		t->deadline_hit = true;
+		cancel_task(t);
+	}
 	while (!S.timers.empty() && S.timers.begin()->first.first <= n) {
 		Task *t = S.timers.begin()->second;
 		S.timers.erase(S.timers.begin());
@@ -361,7 +384,7 @@ void poll_io(int timeout_ms) {
 
 // Non-blocking look at timers and IO.
 void poll_now() {
-	if (!S.timers.empty()) fire_timers();
+	if (!tm_empty()) fire_timers();
 	if (S.io_waiters) poll_io(0);
 }
 
@@ -370,10 +393,10 @@ void idle_wait() {
 	if (S.det) {
 		if (S.io_waiters) {
 			poll_io(0);
-			if (!S.runq.empty()) return;
+			if (!runq_empty()) return;
 		}
-		if (!S.timers.empty()) {
-			S.vclock = std::max(S.vclock, S.timers.begin()->first.first); // virtual clock: jump, never sleep
+		if (!tm_empty()) {
+			S.vclock = std::max(S.vclock, tm_next()); // virtual clock: jump, never sleep
 			fire_timers();
 			return;
 		}
@@ -382,8 +405,8 @@ void idle_wait() {
 	}
 	ensure_epoll();
 	itimerspec its{};
-	if (!S.timers.empty()) {
-		int64_t w = std::max<int64_t>(S.timers.begin()->first.first, 1);
+	if (!tm_empty()) {
+		int64_t w = std::max<int64_t>(tm_next(), 1);
 		its.it_value.tv_sec = w / 1000000000;
 		its.it_value.tv_nsec = w % 1000000000;
 	}
@@ -423,6 +446,7 @@ void ys_task_boot(Task *t) {
 		t->js->exc = std::current_exception();
 	}
 	t->fn = nullptr; // closure state dies on the task's own stack
+	if (t->has_dl) { S.dls.erase(t->dkey); t->has_dl = false; }
 	for (size_t i = 0; i < t->tls.size(); i++)
 		if (t->tls[i]) {
 			void *p = t->tls[i];
@@ -431,6 +455,7 @@ void ys_task_boot(Task *t) {
 		}
 	JoinState *js = t->js;
 	js->done = true;
+	js->deadline_hit = t->deadline_hit;
 	js->task = nullptr;
 	if (js->refs == 1) report_unjoined(js);
 	wake_all(js->waiters);
@@ -464,10 +489,19 @@ void cancel_all() {
 }
 
 Task *pick() {
-	size_t n = S.runq.size();
-	if (S.det && n > 1) std::swap(S.runq[next_rand() % n], S.runq[0]);
-	Task *t = S.runq.front();
-	S.runq.pop_front();
+	std::deque<Task *> *q = &S.runq;
+	if (S.prio_used) { // high before normal before low; every 61st decision takes from the lowest non-empty level, so nothing starves
+		std::deque<Task *> *qs[3] = {&S.rq_lo, &S.runq, &S.rq_hi};
+		int lvl = -1;
+		if (++S.decisions % 61 == 0)
+			for (int i = 0; i < 3 && lvl < 0; i++) if (!qs[i]->empty()) lvl = i;
+		for (int i = 2; i >= 0 && lvl < 0; i--) if (!qs[i]->empty()) lvl = i;
+		q = qs[lvl];
+	}
+	size_t n = q->size();
+	if (S.det && n > 1) std::swap((*q)[next_rand() % n], (*q)[0]);
+	Task *t = q->front();
+	q->pop_front();
 	return t;
 }
 
@@ -478,10 +512,10 @@ void loop() {
 			S.draining = true;
 			cancel_all();
 		}
-		if (S.runq.empty()) {
+		if (runq_empty()) {
 			poll_now();
-			if (S.runq.empty()) {
-				if (S.timers.empty() && S.io_waiters == 0) {
+			if (runq_empty()) {
+				if (tm_empty() && S.io_waiters == 0) {
 					if (g_quiesce && !S.draining && g_quiesce()) continue; // the host woke a task with a DeadlockError
 					if (S.deadlock) return; // cancelled tasks blocked again: give up rather than spin
 					S.deadlock = true;
@@ -491,7 +525,7 @@ void loop() {
 				}
 				continue;
 			}
-		} else if ((++S.iter & 31) == 0 && (!S.timers.empty() || S.io_waiters)) {
+		} else if ((++S.iter & 31) == 0 && (!tm_empty() || S.io_waiters)) {
 			poll_now();
 		}
 		Task *t = pick();
@@ -549,6 +583,22 @@ void set_stack_overflow_hook(StackOverflowHook h) { g_hook = h; }
 void stack_overflow_now() { overflow(S.pool.stack); }
 
 bool in_task() { return S.cur != nullptr; }
+bool task_deadline_hit(Task *t) { return t && t->deadline_hit; }
+bool prio_used() { return S.prio_used; }
+int task_prio(Task *t) { return t->prio; }
+int task_base_prio(Task *t) { return t->base; }
+void set_task_prio(Task *t, int p) { // inheritance: the level a task runs at now (a queued one moves to the new level's queue)
+	if (t->prio == p) return;
+	if (t->state == READY) {
+		std::deque<Task *> &q = t->prio == 1 ? S.runq : t->prio == 2 ? S.rq_hi : S.rq_lo;
+		auto it = std::find(q.begin(), q.end(), t);
+		if (it != q.end()) q.erase(it);
+		t->prio = (int8_t)p;
+		make_ready(t);
+		return;
+	}
+	t->prio = (int8_t)p;
+}
 bool cancelled() { return S.cur && S.cur->cancelled; }
 void check_cancel() {
 	if (S.cur && S.cur->cancelled && !S.cur->shield) throw Cancelled();
@@ -571,8 +621,8 @@ void sync_point() {
 void yield() {
 	Task *t = need_task("yield");
 	check_cancel();
-	if (S.runq.empty()) poll_now();
-	if (S.runq.empty()) return;
+	if (runq_empty()) poll_now();
+	if (runq_empty()) return;
 	make_ready(t);
 	park();
 }
@@ -641,11 +691,11 @@ void tick_slow() {
 	Task *t = S.cur;
 	if (!t) return;
 	if (t->cancelled && !t->shield) throw Cancelled();
-	if (S.runq.empty() && S.timers.empty() && S.io_waiters == 0) return; // alone: nothing else could run
+	if (runq_empty() && tm_empty() && S.io_waiters == 0) return; // alone: nothing else could run
 	yield();
 }
 
-Handle spawn(std::function<void()> fn) {
+Handle spawn(std::function<void()> fn, int prio) {
 	sync_point();
 	bool custom = g_next_slot != nullptr;
 	char *slot = custom ? g_next_slot : pool_alloc();
@@ -654,6 +704,8 @@ Handle spawn(std::function<void()> fn) {
 	uintptr_t a = (top - sizeof(Task)) & ~uintptr_t(63);
 	Task *t = new (reinterpret_cast<void *>(a)) Task();
 	t->fn = std::move(fn);
+	t->base = t->prio = (int8_t)(prio >= 0 ? prio : S.cur ? S.cur->base : 1); // a child starts at its parent's own level, not a boosted one
+	if (t->base != 1) S.prio_used = true;
 	t->pooled = !custom;
 	t->slot = slot;
 	t->limit = slot + kGuard + kHeadroom;
@@ -737,6 +789,17 @@ Handle::~Handle() {
 	if (js_->done) report_unjoined(js_);
 	js_release(js_);
 }
+void Handle::cancel_after(int64_t ns) {
+	if (!js_ || !js_->task) return;
+	Task *t = js_->task;
+	if (t->has_dl) { S.dls.erase(t->dkey); t->has_dl = false; }
+	if (ns <= 0) return;
+	t->dkey = {now_ns() + ns, S.timer_seq++};
+	S.dls[t->dkey] = t;
+	t->has_dl = true;
+}
+bool Handle::deadline_hit() const { return js_ && (js_->task ? js_->task->deadline_hit : js_->deadline_hit); }
+Task *Handle::task_ptr() const { return js_ ? js_->task : nullptr; }
 bool Handle::done() const { return js_ && js_->done; }
 WaitList &Handle::waiters() { return js_->waiters; }
 void Handle::join() {

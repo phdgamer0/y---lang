@@ -13,6 +13,7 @@ ymm="${1:-$here/../../build/release/ymm}"
 ymm="$(cd "$(dirname "$ymm")" && pwd)/$(basename "$ymm")"
 shift || true
 src="$here/../../strict_examples/book/ch17"
+src2="$here/native" # strict programs of the 1.1 API (RwLock, priorities, cancel_after, Task.each/map/fold, Thread.start): same lane
 vmonly="$here/native_vm_only.txt"
 to=""; command -v timeout >/dev/null && to="timeout 60"
 work="$(mktemp -d)"
@@ -20,9 +21,10 @@ trap 'rm -rf "$work"' EXIT
 pass=0 fail=0 refused=0 vmo=0
 norm() { sed -E "/^Program finished successfully in /d; s/\r\$//; s/in [0-9.e+-]+ seconds/in X seconds/; s#$work/[^ ]*/##g"; }
 names="$*"
-[ -z "$names" ] && names="$(ls "$src" | sed 's/\.ymm$//')"
+[ -z "$names" ] && names="$(ls "$src" "$src2" | grep '\.ymm$' | sed 's/\.ymm$//')"
 for name in $names; do
 	f="$src/$name.ymm"
+	[ -f "$f" ] || f="$src2/$name.ymm"
 	[ -f "$f" ] || { echo "BAD $name: no such program"; fail=$((fail + 1)); continue; }
 	why="$(sed -n "s/^$name: *//p" "$vmonly" 2>/dev/null | head -1)"
 	if [ -n "$why" ]; then echo "VM-ONLY $name: $why" | cut -c1-120; vmo=$((vmo + 1)); continue; fi

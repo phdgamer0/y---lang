@@ -139,6 +139,7 @@ struct MethodCallExpr : Expr {
 	string method;
 	vector<Expr *> args;
 	vector<std::shared_ptr<TypeSpec>> typeArgs; // `s.map[str](f)`: explicit type arguments of a generic method (the VM ignores them)
+	CallExpr *spawnInner = nullptr; // `Thread.start(f, x)`: the plain call the strict checker resolved (the native backend emits it inside the thread)
 	MethodCallExpr(Expr *o, const string &m, const vector<Expr *> &a)
 		 : Expr(ExprType::METHOD_CALL), object(o), method(m), args(a) {};
 };

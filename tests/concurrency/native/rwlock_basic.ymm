@@ -1,0 +1,24 @@
+#mode=strict
+define function main() -> None: {
+   let rw := RwLock[list[int]]([1, 2, 3])
+   let log := Mutex[str]("")
+   let ts: list[Task] = []
+   for const i in range(0, 3) do: {
+      ts.append(spawn<<@rw, @log, i>>: {
+         let const r := rw.read()
+         yield()
+         let total := r[0] + r[1] + r[2]
+         let l := log.lock()
+         l = l + "reader " + string(i) + " saw " + string(length(r)) + " items, sum " + string(total) + ";"
+      })
+   }
+   let w := spawn<<@rw>>: {
+      let g := rw.write()
+      g.append(4)
+   }
+   for const t in ts do: { t.join() }
+   w.join()
+   let const r := rw.read()
+   println(r)
+   println(length(log.lock()))
+}

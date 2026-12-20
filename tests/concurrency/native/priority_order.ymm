@@ -1,0 +1,11 @@
+#mode=strict
+define function main() -> None: {
+   let log := Mutex[str]("")
+   let a := spawn<<@log>> at low: { let l := log.lock() l = l + "low;" }
+   let b := spawn<<@log>>: { let l := log.lock() l = l + "normal;" }
+   let c := spawn<<@log>> at high: { let l := log.lock() l = l + "high;" }
+   a.join()
+   b.join()
+   c.join()
+   println(log.lock())
+}

@@ -1,0 +1,28 @@
+#mode=strict
+define function main() -> None: {
+   let m := Mutex[int](0)
+   let log := Mutex[str]("")
+   let ch := Channel[int](1)
+   let low := spawn<<@m, @log, @ch>> at low: {
+      let _g := m.lock()
+      ch.send(1)
+      yield()
+      let l := log.lock()
+      l = l + "low releases" + ";"
+   }
+   ch.recv()
+   let high := spawn<<@m, @log>> at high: {
+      let _g := m.lock()
+      let l := log.lock()
+      l = l + "high got the lock" + ";"
+   }
+   let normal := spawn<<@log>>: {
+      let l := log.lock()
+      l = l + "normal" + ";"
+   }
+   low.join()
+   high.join()
+   normal.join()
+   let const l := log.lock()
+   println(l)
+}

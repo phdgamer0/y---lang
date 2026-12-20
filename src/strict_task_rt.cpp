@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <functional>
 #include <map>
 #include <set>
 #include <sstream>
@@ -26,6 +27,8 @@ struct Info { // what the DeadlockError text and CancelledError need to know abo
 	ys::Task *tp = nullptr;
 	Info *wait_on = nullptr; // the task (join) or the holder (lock) this one waits for
 	bool wait_is_lock = false;
+	MutexBase *wait_mx = nullptr; // the Mutex / RwLock this one waits for: its holders change at every hand-off, so they are read when needed
+	RwBase *wait_rw = nullptr;
 	Info();
 	~Info();
 };
@@ -34,6 +37,47 @@ Info::Info() { tp = ys::current_task_ptr(); infos().insert(this); }
 Info::~Info() { infos().erase(this); }
 ys::TaskLocal<Info> g_info;
 Info &me() { return g_info.get(); }
+
+// the tasks a blocked task waits for: the joined task, the holder of a Mutex, the holders of a RwLock
+void targets(Info *w, std::vector<Info *> &out) {
+	if (w->wait_mx) { if (w->wait_mx->locked && w->wait_mx->owner) out.push_back(static_cast<Info *>(w->wait_mx->owner)); }
+	else if (w->wait_rw) {
+		if (w->wait_rw->writer) out.push_back(static_cast<Info *>(w->wait_rw->writer));
+		else for (void *r : w->wait_rw->readers) out.push_back(static_cast<Info *>(r));
+	} else if (w->wait_on) out.push_back(w->wait_on);
+}
+std::map<long, double> g_dl_secs; // cancel_after seconds per task id, for the DeadlineError text
+
+// ---- priorities (docs/concurrency.md, "Concurrency 1.1 API"). The level of a task is the maximum of its own and of every blocked task that waits for
+// something it holds; recomputed when a wait ends or a lock changes hands. Nothing here runs in a program that never spawned a task `at` a level.
+void prio_raise(Info *x, int p, int depth = 0) {
+	if (!x->tp || ys::task_prio(x->tp) >= p || depth > 1024) return;
+	ys::set_task_prio(x->tp, p);
+	if (x->blocked) {
+		std::vector<Info *> tg;
+		targets(x, tg);
+		for (Info *y : tg) prio_raise(y, p, depth + 1);
+	}
+}
+void prio_recompute(Info *x, int depth = 0) {
+	if (!x->tp || depth > 1024) return;
+	int want = ys::task_base_prio(x->tp);
+	std::vector<Info *> tg;
+	for (Info *w : infos()) {
+		if (!w->blocked || !w->tp || ys::task_prio(w->tp) <= want) continue;
+		tg.clear();
+		targets(w, tg);
+		if (std::find(tg.begin(), tg.end(), x) != tg.end()) want = ys::task_prio(w->tp);
+	}
+	int cur = ys::task_prio(x->tp);
+	if (want == cur) return;
+	ys::set_task_prio(x->tp, want);
+	if (x->blocked) {
+		tg.clear();
+		targets(x, tg);
+		for (Info *y : tg) { if (want > cur) prio_raise(y, want, depth + 1); else prio_recompute(y, depth + 1); }
+	}
+}
 
 }
 ScopeMark *g_scope_top = nullptr;
@@ -126,6 +170,15 @@ bool wait_core(ys::WaitList &wl, bool timed, double secs, const char *what, int 
 	i.line = line;
 	i.blocked = true;
 	bool to = false;
+	std::vector<Info *> tg;
+	if (ys::prio_used() && i.tp) {
+		targets(&i, tg);
+		for (Info *y : tg) prio_raise(y, ys::task_prio(i.tp));
+	}
+	struct Lower { // this wait is over (woken, timed out, cancelled): what the holders held for it ends
+		std::vector<Info *> &tg;
+		~Lower() { if (!tg.empty()) for (Info *y : tg) if (infos().count(y) && y->tp && ys::task_prio(y->tp) > ys::task_base_prio(y->tp)) prio_recompute(y); }
+	} lower{tg};
 	try {
 		if (i.shielded) { // a handler of a CancelledError may block, but only up to --cleanup-grace seconds
 			int64_t now = ys::now_ns();
@@ -157,7 +210,15 @@ bool wait_core(ys::WaitList &wl, bool timed, double secs, const char *what, int 
 
 } // namespace
 
-void raise_cancelled() { ys::raise("CancelledError", "task '" + me().name + "' was cancelled", 0, 0); }
+void raise_cancelled() {
+	Info &i = me();
+	if (ys::task_deadline_hit(i.tp)) {
+		auto it = g_dl_secs.find(i.id);
+		ys::raise("DeadlineError", "task '" + i.name + "' hit its deadline (cancel_after " + num(it == g_dl_secs.end() ? 0 : it->second) + " s)", 0, 0);
+	}
+	ys::raise("CancelledError", "task '" + i.name + "' was cancelled", 0, 0);
+}
+void set_deadline_secs(long id, double secs) { g_dl_secs[id] = secs; }
 void raise_timeout(const char *what, double seconds, int line, int col) { ys::raise("TimeoutError", std::string(what) + " timed out after " + num(seconds) + " seconds", line, col); }
 long current_id() { return me().id; }
 void raise_closed(bool empty, int line, int col) { ys::raise("ClosedError", empty ? "channel is closed and empty" : "channel is closed", line, col); }
@@ -203,20 +264,31 @@ Info *find_info(long id) {
 		if (i->id == id) return i;
 	return nullptr;
 }
-// a wait for `target` by the running task would close a cycle: the VM's message, else ""
-std::string cycle_message(Info *target, bool is_lock, int line, const std::string &target_name) {
-	Info &m = me();
-	std::vector<Info *> chain;
-	for (Info *t = target; t; t = t->blocked ? t->wait_on : nullptr) {
-		chain.push_back(t);
-		if (t == &m) break;
-		if (chain.size() > 100000) return "";
-	}
-	if (chain.empty() || chain.back() != &m) return "";
-	std::string msg = "task '" + m.name + "' (line " + std::to_string(line) + ") " + (is_lock ? "waits for a lock held by task '" : "waits to join task '") + target_name + "'";
+// a wait for one of `first` by the running task would close a cycle: the VM's message, else ""
+std::string cycle_message(const std::vector<Info *> &first, bool is_lock, int line) {
+	Info &m = *&me();
+	std::vector<Info *> path;
+	std::set<Info *> seen;
+	std::function<bool(Info *)> dfs = [&](Info *t) {
+		if (!seen.insert(t).second) return false;
+		path.push_back(t);
+		if (t == &m) return true;
+		if (t->blocked) {
+			std::vector<Info *> tg;
+			targets(t, tg);
+			for (Info *y : tg) if (dfs(y)) return true;
+		}
+		path.pop_back();
+		return false;
+	};
+	bool found = false;
+	for (Info *t : first) if (dfs(t)) { found = true; break; }
+	if (!found) return "";
+	Info *target = path[0];
+	std::string msg = "task '" + m.name + "' (line " + std::to_string(line) + ") " + (is_lock ? "waits for a lock held by task '" : "waits to join task '") + target->name + "'";
 	if (target->blocked) msg += " (line " + std::to_string(target->line) + ")";
-	for (size_t i = 1; i < chain.size(); i++)
-		msg += std::string(", which ") + (chain[i - 1]->wait_is_lock ? "waits for a lock held by task '" : "waits to join task '") + chain[i - 1]->wait_on->name + "'";
+	for (size_t i = 1; i < path.size(); i++)
+		msg += std::string(", which ") + (path[i - 1]->wait_is_lock ? "waits for a lock held by task '" : "waits to join task '") + path[i]->name + "'";
 	return msg;
 }
 void TaskBase::settle(int line, int col) {
@@ -226,9 +298,11 @@ void TaskBase::settle(int line, int col) {
 		if (m.id == id) ys::raise("DeadlockError", "task '" + m.name + "' (line " + std::to_string(line) + ") waits to join itself", line, col);
 		Info *t = find_info(id);
 		if (t) {
-			std::string cyc = cycle_message(t, false, line, name);
+			std::string cyc = cycle_message({t}, false, line);
 			if (!cyc.empty()) ys::raise("DeadlockError", cyc, line, col);
 		}
+		if (!t && ys::prio_used() && m.tp && h.task_ptr() && ys::task_prio(h.task_ptr()) < ys::task_prio(m.tp)) // the task has not started: it has no Info yet, its level is lifted directly
+			ys::set_task_prio(h.task_ptr(), ys::task_prio(m.tp));
 		m.wait_on = t;
 		m.wait_is_lock = false;
 		struct Clear { Info &m; ~Clear() { m.wait_on = nullptr; } } clear{m};
@@ -265,13 +339,13 @@ void TaskBase::scope_end() {
 }
 void error_from(const std::exception_ptr &e, int, int) { std::rethrow_exception(e); }
 
-ys::Handle spawn_core(std::function<void()> fn, TaskBase *owner) {
+ys::Handle spawn_core(std::function<void()> fn, TaskBase *owner, int prio) {
 	long id = owner->id;
 	std::string name = owner->name;
 	return ys::spawn([fn = std::move(fn), id, name]() {
 		set_id(id, name);
 		fn();
-	});
+	}, prio);
 }
 
 int Select::wait(int line, int col) {
@@ -317,11 +391,12 @@ void MutexBase::lock(int line, int col) {
 	while (locked) {
 		if (owner == &i) ys::raise("DeadlockError", "task '" + i.name + "' (line " + std::to_string(line) + ") locks a Mutex it already holds", line, col);
 		Info *h = static_cast<Info *>(owner);
-		std::string cyc = cycle_message(h, true, line, h->name);
+		std::string cyc = cycle_message({h}, true, line);
 		if (!cyc.empty()) ys::raise("DeadlockError", cyc, line, col);
 		i.wait_on = h;
 		i.wait_is_lock = true;
-		struct Clear { Info &i; ~Clear() { i.wait_on = nullptr; } } clear{i};
+		i.wait_mx = this;
+		struct Clear { Info &i; ~Clear() { i.wait_on = nullptr; i.wait_mx = nullptr; } } clear{i};
 		block(q, "Mutex.lock", line, col);
 	}
 	locked = true;
@@ -331,6 +406,84 @@ void MutexBase::unlock() {
 	locked = false;
 	owner = nullptr;
 	ys::wake_one(q);
+	if (ys::prio_used()) { // the releasing task loses what the waiters gave it
+		Info &m = me();
+		if (m.tp && ys::task_prio(m.tp) > ys::task_base_prio(m.tp)) prio_recompute(&m);
+	}
+}
+
+// ---- RwLock -----------------------------------------------------------------------------------------------------------------
+// grant the lock to the waiters at the front of the queue that can enter now: one writer, or every reader up to the next writer
+void RwBase::pump() {
+	while (!waitq.empty()) {
+		Waiter *w = waitq.front();
+		if (w->write) {
+			if (writer || !readers.empty()) break;
+			writer = w->who;
+		} else {
+			if (writer) break;
+			readers.push_back(w->who);
+		}
+		waitq.pop_front();
+		w->granted = true;
+		ys::wake_one(w->wl);
+		if (w->write) break;
+	}
+}
+void RwBase::release(bool write) {
+	void *who = &me();
+	if (write) writer = nullptr;
+	else {
+		auto it = std::find(readers.begin(), readers.end(), who);
+		if (it != readers.end()) readers.erase(it);
+	}
+	pump();
+	if (ys::prio_used()) {
+		Info &m = me();
+		if (m.tp && ys::task_prio(m.tp) > ys::task_base_prio(m.tp)) prio_recompute(&m);
+		std::vector<void *> now;
+		if (writer) now.push_back(writer); else now = readers;
+		for (void *h : now) if (infos().count(static_cast<Info *>(h))) prio_recompute(static_cast<Info *>(h));
+	}
+}
+void RwBase::acquire(bool write, int line, int col) {
+	Info &i = me();
+	const bool holds_read = std::find(readers.begin(), readers.end(), (void *)&i) != readers.end();
+	if (writer == &i)
+		ys::raise("DeadlockError", "task '" + i.name + "' (line " + std::to_string(line) + ") " + (write ? "writes" : "reads") + " a RwLock it already holds for writing", line, col);
+	if (write && holds_read)
+		ys::raise("DeadlockError", "task '" + i.name + "' (line " + std::to_string(line) + ") asks for write() of a RwLock it holds a read guard of: there is no upgrade (use write() from the start)", line, col);
+	const bool free = write ? (!writer && readers.empty() && waitq.empty()) : (!writer && waitq.empty());
+	if (free) {
+		if (write) writer = &i; else readers.push_back(&i);
+		return;
+	}
+	std::vector<Info *> holders;
+	if (writer) holders.push_back(static_cast<Info *>(writer));
+	else for (void *r : readers) holders.push_back(static_cast<Info *>(r));
+	std::string cyc = cycle_message(holders, true, line);
+	if (!cyc.empty()) ys::raise("DeadlockError", cyc, line, col);
+	Waiter w{&i, write, {}, false};
+	waitq.push_back(&w);
+	i.wait_rw = this;
+	i.wait_is_lock = true;
+	i.wait_on = holders.empty() ? nullptr : holders[0];
+	struct Done { // however the wait ends, a cancelled or failed waiter leaves the queue (and gives back a grant it did not use)
+		RwBase *r; Waiter &w; Info &i; bool write;
+		~Done() {
+			i.wait_rw = nullptr;
+			i.wait_on = nullptr;
+			if (w.granted) return;
+			auto it = std::find(r->waitq.begin(), r->waitq.end(), &w);
+			if (it != r->waitq.end()) { r->waitq.erase(it); r->pump(); } // a reader behind a cancelled writer may enter now
+		}
+	} done{this, w, i, write};
+	try {
+		while (!w.granted) block(w.wl, write ? "RwLock.write" : "RwLock.read", line, col);
+	} catch (...) {
+		if (w.granted) { w.granted = false; release(write); } // granted and woken for another reason in the same turn: give it back
+		throw;
+	}
 }
 
 int run_main(const char *script, void (*body)(), const char *flags) {

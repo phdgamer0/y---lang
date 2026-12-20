@@ -75,14 +75,17 @@ public:
 	WaitList &waiters(); // joiners park here until done()
 	void join();   // blocks the calling task; rethrows the task's exception (Cancelled included)
 	void cancel(); // sets the flag and wakes the task from whatever it waits on
+	void cancel_after(int64_t ns); // a deadline: the task is cancelled when it passes (0 clears it); deadline_hit() tells it from a plain cancel
+	bool deadline_hit() const;
+	Task *task_ptr() const; // the running task, null once it is done
 private:
-	friend Handle spawn(std::function<void()>);
+	friend Handle spawn(std::function<void()>, int);
 	explicit Handle(JoinState *j) : js_(j) {}
 	JoinState *js_ = nullptr;
 };
 
 // Start a task. Allowed before run() (it starts when run() does) and from inside any task.
-Handle spawn(std::function<void()> fn);
+Handle spawn(std::function<void()> fn, int prio = -1); // prio: 0 low, 1 normal, 2 high; -1 = the spawning task's own level
 // Run `root` as the first task and drive the scheduler until it ends; tasks still alive are then cancelled and
 // drained. Rethrows the root's exception; throws DeadlockError on quiescence.
 void run(std::function<void()> root);
@@ -100,6 +103,12 @@ void check_cancel();                             // throws Cancelled when flagge
 void set_shield(bool on);                        // the running task: waits are not cancelled while on
 bool cancel_pending();                           // cancelled, shielded or not
 Task *current_task_ptr();
+bool task_deadline_hit(Task *t);
+// priorities: the level of a task now (after inheritance) and its own; set_task_prio moves it between the run queues
+bool prio_used();
+int task_prio(Task *t);
+int task_base_prio(Task *t);
+void set_task_prio(Task *t, int p);
 void wake_task(Task *t);                         // make a parked task runnable (it returns from its wait normally)
 void set_quiesce_hook(bool (*h)());              // every task is blocked and nothing is pending: return true after waking one (else DeadlockError)
 void sync_point();                               // deterministic mode: seeded chance to switch here
