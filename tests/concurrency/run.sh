@@ -11,7 +11,8 @@
 # A test without "pending" must pass. With --try-pending the pending tests are run too: one that already passes is
 # reported as "PENDING-PASSES" (remove its pending line), one that fails stays PENDING. Exit status 1 only for a
 # failing non-pending test or a malformed test (missing .expected, pending line without a reason).
-# usage: tests/concurrency/run.sh [path/to/ymm] [--try-pending]
+# usage: tests/concurrency/run.sh [path/to/ymm] [--try-pending | --native]
+#   --native: the native lane instead (tests/concurrency/native.sh: the strict ports of strict_examples/book/ch17 run by the VM and as `ymm -t` programs, same output)
 set -u
 here="$(cd "$(dirname "$0")" && pwd)"
 ymm="${1:-$here/../../build/release/ymm}"
@@ -20,6 +21,7 @@ ymm="${1:-$here/../../build/release/ymm}"
 ymm="$(cd "$(dirname "$ymm")" && pwd)/$(basename "$ymm")"
 try=0
 [ "${2:-}" = "--try-pending" ] && try=1
+[ "${2:-}" = "--native" ] && exec bash "$here/native.sh" "$ymm"
 to=""; command -v timeout >/dev/null && to="timeout 20"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT

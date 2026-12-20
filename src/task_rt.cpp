@@ -55,7 +55,7 @@ void tls_destroy(int key, void *p);
 namespace {
 
 constexpr size_t kGuard = 4096;     // lowest page of every slot: PROT_NONE when the slot is guarded
-constexpr size_t kHeadroom = 4096;  // software limit sits this far above the guard (glibc lazy binding needs ~4 KB)
+constexpr size_t kHeadroom = 16384; // software limit sits this far above the guard: raising an exception on a nearly full stack needs ~12 KB (the unwinder), glibc lazy binding ~4 KB; the slot is that much larger, the usable stack stays as set
 constexpr size_t kChunkSlots = 256;
 
 } // namespace
@@ -217,7 +217,7 @@ void pool_init() {
 	Pool &p = S.pool;
 	if (!p.started) {
 		p.started = true;
-		p.slot_bytes = p.stack + kGuard;
+		p.slot_bytes = p.stack + kGuard + kHeadroom;
 		install_handler();
 	}
 }
@@ -251,10 +251,10 @@ char *pool_alloc() {
 void pool_release(char *s) {
 	Pool &p = S.pool;
 #ifdef YS_ASAN
-	ASAN_UNPOISON_MEMORY_REGION(s + kGuard, p.stack); // dead frames leave stale redzones
+	ASAN_UNPOISON_MEMORY_REGION(s + kGuard, p.slot_bytes - kGuard); // dead frames leave stale redzones
 #endif
 	// shortcut: a hot slot keeps whatever a deep task touched; trim only beyond hot_keep free slots
-	if (p.freel.size() >= p.hot_keep) madvise(s + kGuard, p.stack, MADV_DONTNEED);
+	if (p.freel.size() >= p.hot_keep) madvise(s + kGuard, p.slot_bytes - kGuard, MADV_DONTNEED);
 	p.freel.push_back(s);
 }
 
