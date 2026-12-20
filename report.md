@@ -2226,6 +2226,18 @@ Branch `strict/generics1` from `feature-transpiler`; user text `docs/generics.md
 - Tests: `tests/generics_erased`, `ok_generic_basic`, five `bad_generic_*`, native `generic_basic` / `_nested` / `_objects` / `_compose`. Checks: `tests/run.sh` 341/0, `tests/strict/run.sh` 256/0, examples 0 failures, sanitizer clean 1,002.
 - Not done (version 2): constraints, generic methods, class type arguments from constructor arguments, generics across imports, variance.
 
+## Generics 2 (D160)
+
+Branch `strict/generics2` from `feature-transpiler`; user text `docs/generics.md` ("Version 2", "v2 decisions"), notes in `docs/longtail.md` ("Generics 2").
+
+- Constraints `[T: int | float]` / `[T: Shape]`: body checked as the constraint (every allowed type), call sites checked (new S0047 generic-bound).
+- Generic methods (`map[U]`, `obj.m[int](...)`), also in plain classes; native instances `map_str` added to the class. `Box(1)` infers `Box[int]` from the constructor.
+- Generics across `import`: the importing file makes the instances; a module with generics is checked with its own registry; VM unaffected.
+- Native rule: `let v := f()` / `v = f()` copy in the VM, so `first[str]` / `first[list[int]]` instances stay native; kept results (list element, receiver, index base, returned call) still fall back. Book row `ch04/generic_first` is now native.
+- Manifest: strict 2,579 / native 2,515 -> 2,516 (one row, `ch04/generic_first`).
+- Tests: `tests/generics2_erased`, `ok_generic_bounds` / `_methods` / `_import`, `bad_generic_bounds` / `_methods` / `_import`, native `generic_bounds` / `_methods` / `_infer_ctor` / `_first` / `_import`.
+- Not done: variance, `has __plus__` constraints, narrowing `T`, overloaded generics, namespace-form import of generics.
+
 ## Concurrency proposal (D155)
 
 - `docs/concurrency-proposal.md` (design only, nothing in `src/`): survey of threads+locks, one-worker tasks, channels, isolated tasks with frozen sharing, async/await and structured scopes against this codebase; recommends the existing isolated-task design delivered in two steps: 1.0 single worker with the full transfer rules (`spawn`, `Task`, `Channel[T]`, scope-exit join, cancellation, `--deterministic`), 1.1 multi-worker with locks and atomics.

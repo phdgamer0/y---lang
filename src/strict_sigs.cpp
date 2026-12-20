@@ -101,6 +101,19 @@ TypeP tVarTuple(TypeP e) {
 	return intern(t);
 }
 TypeP tVar(const std::string &n) { return simple(TK::Var, n.c_str()); }
+// a constrained type parameter (`[T: int | float]`): args are the allowed types
+TypeP tVarBound(const std::string &n, const std::vector<TypeP> &allowed) {
+	if (allowed.empty()) return tVar(n);
+	SType t;
+	t.k = TK::Var;
+	t.name = n;
+	t.args = allowed;
+	return intern(t);
+}
+TypeP varBound(TypeP v) { // the type every value of a constrained type parameter has (null when there is no constraint)
+	if (!v || v->k != TK::Var || v->args.empty()) return nullptr;
+	return v->args.size() == 1 ? v->args[0] : tUnion(v->args);
+}
 TypeP tClass(const std::string &n) {
 	SType t;
 	t.k = TK::Class;
@@ -263,6 +276,10 @@ bool strictAssignable(TypeP from, TypeP to) {
 		return true;
 	if (to->k == TK::Any)
 		return true;
+	if (from->k == TK::Var && to->k != TK::Var) { // a constrained T fits where its constraint fits
+		TypeP b = varBound(from);
+		return b && strictAssignable(b, to);
+	}
 	if (to->k == TK::Json)
 		return strictJsonFits(from);
 	if (to->k == TK::Union) {

@@ -6,6 +6,7 @@
 #define YLANG_STRICT_GENERIC_HPP
 #include "ylang/strict_sigs.hpp"
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -14,6 +15,10 @@ struct GenericDecl {
 	bool isClass = false;
 	std::string name;
 	std::vector<std::string> tparams;
+	std::vector<std::shared_ptr<TypeSpec>> bounds; // per type parameter: its constraint or null (generics 2)
+	bool imported = false; // declared in an imported module: its instances are made in the importing file (generics 2)
+	std::string importPath;
+	int importLine = 0, importCol = 0;
 };
 struct GenInst {
 	std::string name;	  // `Stack_int`
@@ -24,7 +29,19 @@ struct GenInst {
 	bool hasVar = false;  // an argument contains a type parameter: a checking instance, never emitted
 	bool isClass = false;
 };
+// an instance of a generic method (`map[str]` of `Stack_int`): an ordinary method added to its class, named `map_str`
+struct MethodInst {
+	std::string owner, method, name, key;
+	std::vector<TypeP> args;
+	FuncStmt *decl = nullptr;
+};
 namespace gen {
+// generics across import: registers the generic declarations of an imported module (`import first, Stack from "m.ymm"`); instances are made in this file
+void addImported(const std::vector<Stmt *> &moduleProg, const Stmt *importStmt, int line, int col, const std::string &path);
+bool isImported(const std::string &generic);
+std::shared_ptr<void> save(); // the registry as it is (a module with generics of its own is checked in between)
+void restore(const std::shared_ptr<void> &saved);
+const MethodInst *requestMethod(const std::string &owner, const FuncStmt *generic, const std::vector<TypeP> &args); // null while it is pending
 void reset(const std::vector<Stmt *> &prog); // finds the generic declarations of a program and makes their checking instances
 bool any();
 const GenericDecl *decl(const std::string &name);

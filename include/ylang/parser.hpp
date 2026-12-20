@@ -2,6 +2,8 @@
 #ifndef YLANG_PARSER_HPP
 #define YLANG_PARSER_HPP
 #include "ast.hpp"
+#include <map>
+#include <memory>
 #include <set>
 class Parser {
 	std::set<string> modNames; // names bound by `import "f.ymm"`: a module is aliased only as `let const d = @mod`
@@ -14,6 +16,7 @@ class Parser {
 	int nestDepth = 0; // parseExpr/parseBlock nesting, capped so deep source gives a SyntaxError instead of a stack overflow
 	std::set<string> classNames; // `define class X` seen anywhere in the tokens: X is usable as a type
 	std::set<string> genericNames; // `define class X[T]` / `define function f[T]` seen anywhere: `X[int]` in an expression names type arguments
+	std::map<string, std::shared_ptr<TypeSpec>> tbounds; // constraints of those type parameters (`[T: int | float]`)
 	std::set<string> tvars;		  // the type parameters of the generic declaration being parsed
 	std::map<string, std::shared_ptr<TypeSpec>> tsubst; // making an instance: type parameter -> the type it is bound to
 	string instName;				  // making an instance: the name of the declaration

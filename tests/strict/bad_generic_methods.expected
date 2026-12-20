@@ -1,0 +1,114 @@
+error[S0043 generic-operation]: '+' on a value of type U: a type parameter can only be stored, returned, passed on, printed and compared with `===`
+ --> bad_generic_methods.Y:6:60
+  |
+6 |       define function plus[U](const o: U) -> U: { return o + o }
+  |                                                            ^ U
+  = help: version 1 of generics has no constraints: take a function argument that does the work, or write the function for the concrete types
+
+warning[W0001 unused-variable]: 'r' is never read
+  --> bad_generic_methods.Y:23:8
+   |
+23 |    let r: Box[int] = b.map(to_str)
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_r`
+23 ~    let _r: Box[int] = b.map(to_str)
+
+error[S0017 type-mismatch]: cannot initialise 'r': found Box[str], expected Box[int]
+  --> bad_generic_methods.Y:23:23
+   |
+23 |    let r: Box[int] = b.map(to_str)
+   |                       ^ Box[str]
+   = help: the only implicit conversion is int to float (and int to bigint)
+
+error[S0042 generic-arity]: the method 'map' takes 1 type argument(s), got 2
+  --> bad_generic_methods.Y:24:14
+   |
+24 |    println(b.map[int, int](to_str))
+   |              ^^^ wrong number of type arguments
+
+error[S0047 generic-bound]: the type argument str for U of 'keep' is not one of int | float
+  --> bad_generic_methods.Y:25:14
+   |
+25 |    println(b.keep("x"))
+   |              ^^^^ breaks the constraint U: int | float
+   = help: the declaration says `U: int | float`: use a type that fits it
+
+error[S0047 generic-bound]: the type argument str for U of 'keep' is not one of int | float
+  --> bad_generic_methods.Y:26:14
+   |
+26 |    println(b.keep[str]("x"))
+   |              ^^^^ breaks the constraint U: int | float
+   = help: the declaration says `U: int | float`: use a type that fits it
+
+error[S0017 type-mismatch]: cannot call 'map': argument 1 ('f') is int but the parameter is function[(int) -> U]
+  --> bad_generic_methods.Y:27:13
+   |
+27 |    println(b.map(5))
+   |             ^
+   = help: the definition is map(f: function[(int) -> U]) -> Box[U]
+
+error[S0046 generic-unsupported]: the method 'dup' has type parameters and another definition of the same name: a generic method cannot be overloaded
+  --> bad_generic_methods.Y:28:14
+   |
+28 |    println(b.dup(1))
+   |              ^^^ overloaded generic method
+   = help: give the generic method its own name
+
+warning[W0001 unused-variable]: 't' is never read
+  --> bad_generic_methods.Y:29:8
+   |
+29 |    let t := Two(1)
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_t`
+29 ~    let _t := Two(1)
+
+error[S0023 cannot-infer-type]: Two() needs its type arguments: the class is generic
+  --> bad_generic_methods.Y:29:13
+   |
+29 |    let t := Two(1)
+   |             ^^^ generic class
+   = help: write `Two[A]()` with the type, or declare the variable: `let s: Two[int] = Two()`
+
+warning[W0001 unused-variable]: 'u' is never read
+  --> bad_generic_methods.Y:30:8
+   |
+30 |    let u := Box()
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_u`
+30 ~    let _u := Box()
+
+error[S0023 cannot-infer-type]: Box() needs its type arguments: the class is generic
+  --> bad_generic_methods.Y:30:13
+   |
+30 |    let u := Box()
+   |             ^^^ generic class
+   = help: write `Box[T]()` with the type, or declare the variable: `let s: Box[int] = Box()`
+
+warning[W0001 unused-variable]: 'v' is never read
+  --> bad_generic_methods.Y:31:8
+   |
+31 |    let v := Box(1, 2)
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_v`
+31 ~    let _v := Box(1, 2)
+
+error[S0019 bad-call]: cannot call the constructor of 'Box[int]': '__construct__' takes 1 argument, got more
+  --> bad_generic_methods.Y:31:13
+   |
+31 |    let v := Box(1, 2)
+   |             ^^^
+   = help: the definition is __construct__(x: int)
+
+error[S0046 generic-unsupported]: the nested function 'inner' has type parameters of its own: generics are allowed on a top-level function, a class and a method
+  --> bad_generic_methods.Y:34:20
+   |
+34 |    define function inner[V](const x: V) -> V: { return x }
+   |                    ^^^^^ type parameters here
+   = help: move the function to the top level, or put the type parameter on the enclosing generic
+
+error: could not compile bad_generic_methods.Y (11 errors, 4 warnings)
+rc=1

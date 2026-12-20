@@ -1,0 +1,16 @@
+<20>
+2.5
+(20, "x")
+(20, true)
+20*3
+20*1.5
+["<1>", "<2>", "<3>"]
+14
+123
+[4, 4]
+["ab", "ab"]
+util:7
+util:z
+6
+Program finished successfully in X seconds with code 0
+rc=0

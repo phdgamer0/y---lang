@@ -1,0 +1,6 @@
+#mode=strict
+~ a module whose generic uses a helper of the module: the importing file does not have the helper
+define function private_helper(const n: int) -> int: { return n * 100 }
+define function uses_helper[T](const x: T) -> int: { return private_helper(2) }
+define function fine[T](const x: T) -> T: { return x }
+define function bounded[T: int | float](const x: T) -> T: { return x }

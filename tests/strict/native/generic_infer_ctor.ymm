@@ -1,0 +1,43 @@
+#mode=strict
+define class Box[T]: {
+   #public:
+      define function __construct__(const x: T) -> object: { let self.value: T = x }
+      define function get() -> T: { return self.value }
+   #protected:
+   #private:
+}
+define class Pair[K, V]: {
+   #public:
+      define function __construct__(const k: K, const v: V) -> object: { let self.k: K = k let self.v: V = v }
+      define function show() -> str: { return string(self.k) + "=" + string(self.v) }
+   #protected:
+   #private:
+}
+define class Wrap[T]: {
+   #public:
+      define function __construct__(const xs: list[T]) -> object: { let self.xs: list[T] = xs }
+      define function first() -> T: { return self.xs[0] }
+   #protected:
+   #private:
+}
+define class Item: {
+   #public:
+      define function __construct__(const n: int) -> object: { let self.n: int = n }
+      define function __display__() -> str: { return "Item" + string(self.n) }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let a := Box(1)
+   let b := Box("s")
+   let c := Box(2.5)
+   println(a.get() + 1, b.get() + "!", c.get() * 2.0)
+   let p := Pair("k", 3)
+   println(p.show())
+   let w := Wrap([4, 5, 6])
+   println(w.first())
+   let i := Box(Item(9))
+   println(i.get())
+   let nested := Box(Box(7))
+   println(nested.get().get())
+}

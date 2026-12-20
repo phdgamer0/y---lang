@@ -1,0 +1,103 @@
+error[S0017 type-mismatch]: cannot return from 'bad_str[T]': found T, expected str
+  --> bad_generic_bounds.Y:19:70
+   |
+19 | define function bad_str[T: int | float](const a: T) -> str: { return a }
+   |                                                                      ^ T
+   = help: the only implicit conversion is int to float (and int to bigint)
+
+error[S0017 type-mismatch]: cannot initialise 'x': found int, expected T
+  --> bad_generic_bounds.Y:20:66
+   |
+20 | define function bad_literal[T: int | float]() -> T: { let x: T = 0 return x }
+   |                                                                  ^ int
+   = help: the only implicit conversion is int to float (and int to bigint)
+
+error[S0020 no-such-member]: '.size()' on a value of the union type int | float: the alternatives have different methods; narrow it first: `if x is int: { ... }` or `if x is int as v: { ... }`
+  --> bad_generic_bounds.Y:21:75
+   |
+21 | define function bad_method[T: int | float](const a: T) -> int: { return a.size() }
+   |                                                                           ^^^^ int | float
+   = help: narrow the value first: `if x is int: { ... }` or `if x is int as v: { ... }`
+
+error[S0020 no-such-member]: class 'Shape' has no field 'nothing'
+  --> bad_generic_bounds.Y:22:68
+   |
+22 | define function bad_field[S: Shape](const s: S) -> int: { return s.nothing }
+   |                                                                    ^^^^^^^ no such field
+
+error[S0022 operator-type]: '+' does not work on Shape and Shape
+  --> bad_generic_bounds.Y:23:77
+   |
+23 | define function bad_plus[S: Shape](const a: S, const b: S) -> S: { return a + b }
+   |                                                                             ^ unsupported operands
+   = help: class 'Shape' defines no __plus__
+
+error[S0045 generic-narrow]: a type test on a value of type T: a generic body does the same for every type, so a type parameter cannot be narrowed
+  --> bad_generic_bounds.Y:24:71
+   |
+24 | define function bad_narrow[T: int | float](const a: T) -> int: { if a is int: { return 1 } return 0 }
+   |                                                                       ^^ T
+   = help: write one function per type (overloads), or test the value where its type is known, at the call site
+
+error[S0047 generic-bound]: the type argument T for T of 'total' is not one of int | float
+  --> bad_generic_bounds.Y:25:55
+   |
+25 | define function nobound[T](const a: T) -> T: { return total([a], a) }
+   |                                                       ^^^^^ breaks the constraint T: int | float
+   = help: the declaration says `T: int | float`: use a type that fits it
+
+error[S0047 generic-bound]: the type argument str for T of 'total' is not one of int | float
+  --> bad_generic_bounds.Y:33:12
+   |
+33 |    println(total(["a"], "b"))
+   |            ^^^^^ breaks the constraint T: int | float
+   = help: the declaration says `T: int | float`: use a type that fits it
+
+error[S0047 generic-bound]: the type argument str for T of 'total' is not one of int | float
+  --> bad_generic_bounds.Y:34:12
+   |
+34 |    println(total[str](["a"], "b"))
+   |            ^^^^^ breaks the constraint T: int | float
+   = help: the declaration says `T: int | float`: use a type that fits it
+
+warning[W0001 unused-variable]: 'b' is never read
+  --> bad_generic_bounds.Y:35:8
+   |
+35 |    let b := Box[Other](Other())
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_b`
+35 ~    let _b := Box[Other](Other())
+
+error[S0047 generic-bound]: the type argument Other for T of 'Box' is not Shape or a subclass of it
+  --> bad_generic_bounds.Y:35:13
+   |
+35 |    let b := Box[Other](Other())
+   |             ^^^ breaks the constraint T: Shape
+   = help: the declaration says `T: Shape`: use a type that fits it
+
+warning[W0001 unused-variable]: 'c' is never read
+  --> bad_generic_bounds.Y:36:8
+   |
+36 |    let c: Box[int] = Box[int](1)
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_c`
+36 ~    let _c: Box[int] = Box[int](1)
+
+error[S0047 generic-bound]: the type argument int for T of 'Box' is not Shape or a subclass of it
+  --> bad_generic_bounds.Y:36:11
+   |
+36 |    let c: Box[int] = Box[int](1)
+   |           ^^^ breaks the constraint T: Shape
+   = help: the declaration says `T: Shape`: use a type that fits it
+
+error[S0047 generic-bound]: the type argument int for T of 'Box' is not Shape or a subclass of it
+  --> bad_generic_bounds.Y:36:22
+   |
+36 |    let c: Box[int] = Box[int](1)
+   |                      ^^^ breaks the constraint T: Shape
+   = help: the declaration says `T: Shape`: use a type that fits it
+
+error: could not compile bad_generic_bounds.Y (12 errors, 2 warnings)
+rc=1
