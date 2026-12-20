@@ -32,7 +32,7 @@ struct Unsup {
 };
 [[noreturn]] void unsup(const std::string &what, int line, int col) { throw Unsup{what, line, col}; }
 
-enum class K { TO, CL, I, F, B, S, N, LI, LF, LB, G, X, O, LO, NL, P, ER, D, T, SE, FN, NM, U, RG, VC, TL, FX, LX }; // LX: a list of fixed-width numbers (a std::vector of the C++ type, int64 / float64 excluded); FX: a fixed-width number (int8 .. uint64, float32, float64) held as the C++ type of the same width (docs/strict-mode-log-fixed.md); // TL: a tuple that holds lists (LT3: the VM's tuple in a ys::V); VC: a vector (LT3: the VM's own VectorObject held in a ys::Vec, every operation through the VM); // U: a union of scalars with no cheaper kind (ys::Un, the VM's value); // NM: `int | float` (ys::Num); FN: a function value (ys::Fn: captureless, a lambda sees only its parameters and the globals); // SE: a set[int | str] (ys::Set, the VM's hash); T: a tuple of int, float, bool, str or tuples (a std::tuple); D: a dict[K, V] (K int or str, V int, float, bool or str) held as ys::Dict, the VM's hash and order; ER: a caught error held as a ys::Error (printing and `.message`/`.code`/`.line`/`.col` only); P: `T | None` for an int, float, bool, str or enum T (a std::optional of the scalar); G: a list whose elements are cells (strings or lists); O: a class instance (or None: the null handle); LO: a list of them; NL: the literal None
+enum class K { TO, CL, I, F, B, S, N, LI, LF, LB, G, X, O, LO, NL, P, ER, D, T, SE, FN, NM, U, RG, VC, TL, FX, LX, HD }; // HD: a native task handle (Task[R], Channel[T], Mutex[T], Atomic[T]: ys::tk::*, include/ylang/strict_task.hpp) // LX: a list of fixed-width numbers (a std::vector of the C++ type, int64 / float64 excluded); FX: a fixed-width number (int8 .. uint64, float32, float64) held as the C++ type of the same width (docs/strict-mode-log-fixed.md); // TL: a tuple that holds lists (LT3: the VM's tuple in a ys::V); VC: a vector (LT3: the VM's own VectorObject held in a ys::Vec, every operation through the VM); // U: a union of scalars with no cheaper kind (ys::Un, the VM's value); // NM: `int | float` (ys::Num); FN: a function value (ys::Fn: captureless, a lambda sees only its parameters and the globals); // SE: a set[int | str] (ys::Set, the VM's hash); T: a tuple of int, float, bool, str or tuples (a std::tuple); D: a dict[K, V] (K int or str, V int, float, bool or str) held as ys::Dict, the VM's hash and order; ER: a caught error held as a ys::Error (printing and `.message`/`.code`/`.line`/`.col` only); P: `T | None` for an int, float, bool, str or enum T (a std::optional of the scalar); G: a list whose elements are cells (strings or lists); O: a class instance (or None: the null handle); LO: a list of them; NL: the literal None
 
 std::map<std::string, K> gEnumKind; // enum class -> the kind its members have at run time (int or str)
 std::set<std::string> gUserClasses; // classes the emitter compiles (filled before any type is looked at)
@@ -171,6 +171,8 @@ bool tupKey(TypeP t) { // LT7: a tuple of ints and strings as a dict key / set e
 static bool libList(TypeP t) { return t && t->k == TK::List && t->args.size() == 1 && libClassType(t->args[0]); } // list[KitTest.Buffer]: the VM's own list of library objects, held as a ys::V (reads only)
 // `json`, `list[json]`, `dict[str, json]` (docs/json-type.md): the VM's own value held as a ys::V; narrowing (`is dict as d`) and reads go through the VM
 static bool jsonT(TypeP t) { return t && (t->k == TK::Json || (t->k == TK::Dict && t->args.size() == 2 && t->args[0]->k == TK::Str && t->args[1]->k == TK::Dict && jsonT(t->args[1])) || (t->k == TK::List && t->args.size() == 1 && t->args[0]->k == TK::Json) || (t->k == TK::Dict && t->args.size() == 2 && t->args[0]->k == TK::Str && t->args[1]->k == TK::Json)); }
+bool gUsesConc = false; // the program uses native tasks: it includes ylang/strict_task.hpp and runs in the task scheduler
+bool concHandleOk(TypeP t);
 K kindOf(TypeP t) {
 	if (!t) return K::X;
 	if (isWideUnion(t) || isFxUnion(t) || libList(t) || jsonT(t)) return K::RG;
@@ -183,7 +185,8 @@ K kindOf(TypeP t) {
 	case TK::Bool: return K::B;
 	case TK::Str: return K::S;
 	case TK::None: return K::N;
-	case TK::Class: return t->name == "file" || t->name == "serial" || libClassType(t) ? K::RG : t->name == "object" || classOfType(t) ? K::O : builtinErrType(t->name) ? K::ER : K::X; // LT1: a built-in error held as a value (ys::Error) // S22: a FileStream handle is the VM's own FileObject held as a ys::V, like a range value
+	case TK::Class: if (t->name == "task" || t->name == "channel" || t->name == "mutex" || t->name == "atomic" || t->name == "selecth") return concHandleOk(t) ? K::HD : K::X;
+		return t->name == "file" || t->name == "serial" || libClassType(t) ? K::RG : t->name == "object" || classOfType(t) ? K::O : builtinErrType(t->name) ? K::ER : K::X; // LT1: a built-in error held as a value (ys::Error) // S22: a FileStream handle is the VM's own FileObject held as a ys::V, like a range value
 	case TK::Union: if ([&] { // 8L: `file | str` (a library fallback result): the VM's own value, held as a ys::V
 			bool ok = t->args.size() >= 2, anyFile = false;
 			for (auto *a : t->args) { if (a->k == TK::Class && a->name == "file") anyFile = true; else if (!(a->k == TK::Str || a->k == TK::None)) ok = false; }
@@ -246,6 +249,7 @@ K kindOf(TypeP t) {
 			if (t->args[0]->k == TK::None) return K::RG; // 8L: a list of None (a map whose function returns nothing): the VM's own list, held as a ys::V
 			if (t->args[0]->k == TK::Fixed) { uint8_t fk = fxK(t->args[0]); return fk == FW_NONE ? K::X : K::LX; } // (int64 / float64 elements are ys::fx::I64 / F64: a vector<long long> / vector<double> is the plain int / float list type)
 			if (classOfType(t->args[0])) return K::LO;
+			if (t->args[0]->k == TK::Class && kindOf(t->args[0]) == K::HD) return K::G; // a list of tasks / channels: shared cells of handles
 			if (t->args[0]->k == TK::Enum) { K e = kindOf(t->args[0]); return e == K::I ? K::LI : e == K::S ? K::G : K::X; }
 			if (t->args[0]->k == TK::Int) return K::LI;
 			if (t->args[0]->k == TK::Float) return K::LF;
@@ -276,6 +280,7 @@ static bool holdsObj(const TypeP &t) {
 	return false;
 }
 std::string cppT(TypeP t);
+std::string concCppT(TypeP t);
 bool objKey(TypeP t) { return t && t->k == TK::Class && gHashCls.count(t->name); }
 std::string cppKey(TypeP t) { return objKey(t) ? "ys::OKey<C_" + t->name + ">" : cppT(t); } // 8J: the element of a set / key of a dict
 bool objKeyed(TypeP t) { return t && ((t->k == TK::Set && t->args.size() == 1 && objKey(t->args[0])) || (t->k == TK::Dict && t->args.size() == 2 && objKey(t->args[0]))); }
@@ -295,6 +300,7 @@ std::string cppT(TypeP t) {
 		return r + ">";
 	}
 	case K::FX: return fxCpp(fxK(t));
+	case K::HD: return concCppT(t);
 	case K::LX: return "std::vector<ys::fx::Elem<" + fxCpp(fxK(t->args[0])) + ">>";
 	case K::NM: return "ys::Num";
 	case K::ER: return "ys::Error";
@@ -330,6 +336,42 @@ std::string cppT(TypeP t) {
 	case K::G: return (holdsObj(t->args[0]) ? "ys::Lst<ys::Cp<" : "std::vector<ys::Cp<") + cppT(t->args[0]) + ">>";
 	default: return "?";
 	}
+}
+// ---- native tasks: the C++ types of the handles (docs/concurrency.md, "Native tasks")
+#if defined(__x86_64__) && defined(__linux__)
+static const bool kNativeTasks = true;
+#else
+static const bool kNativeTasks = false;
+#endif
+bool gSpawnTicks = false; // the source mentions `spawn`: every loop turn runs ys::tk::tick() (the back-edge budget, counted only while another task could run)
+std::string gTaskFlags; // `--task-stack=..` etc. as given to `ymm -t`: baked into the program
+// the C++ type of the value a task result / channel element / mutex value of static type t is held as ("" when the native backend cannot hold it)
+std::string concElem(TypeP t, bool allowNone) {
+	if (!t) return "";
+	if (t->k == TK::None) return allowNone ? "ys::tk::Unit" : "";
+	if (bigT(t)) return "";
+	switch (kindOf(t)) {
+	case K::I: case K::F: case K::B: case K::S: case K::LI: case K::LF: case K::LB: case K::FX: return cppT(t);
+	default: return "";
+	}
+}
+bool concHandleOk(TypeP t) {
+	if (!kNativeTasks) return false;
+	if (t->name == "selecth") return true;
+	if (t->name == "task" && (t->args.empty() || t->args[0]->k == TK::Any)) return true; // a bare `Task`: ys::tk::TaskH
+	if (t->args.size() != 1) return false;
+	TypeP a = t->args[0];
+	if (t->name == "task") return !concElem(a, true).empty();
+	if (t->name == "atomic") return a->k == TK::Bool || (a->k == TK::Int && !bigT(a)) || (a->k == TK::Fixed && kindOf(a) == K::FX && cppT(a) != "float" && cppT(a) != "double");
+	return !concElem(a, false).empty();
+}
+std::string concCppT(TypeP t) {
+	gUsesConc = true;
+	if (t->name == "selecth") return "ys::tk::Select";
+	if (t->name == "task" && (t->args.empty() || t->args[0]->k == TK::Any)) return "ys::tk::TaskH";
+	std::string e = concElem(t->args[0], t->name == "task");
+	const char *n = t->name == "task" ? "Task" : t->name == "channel" ? "Channel" : t->name == "mutex" ? "Mutex" : "Atomic";
+	return std::string("ys::tk::") + n + "<" + (t->name == "atomic" ? cppT(t->args[0]) : e) + ">";
 }
 const char *cppOf(K k) {
 	switch (k) {
@@ -739,7 +781,7 @@ public:
 		return nullptr;
 	}
 	std::set<std::string> boxedNames; // names that appear where the VM shares a string or list with a list element
-	std::string cppK(K k, TypeP t) { return k == K::I && bigT(t) ? "ys::I" : (k == K::G || k == K::O || k == K::LO || k == K::P || k == K::D || k == K::T || k == K::TO || k == K::SE || k == K::FN || k == K::NM || k == K::U || k == K::RG || k == K::VC || k == K::TL || k == K::ER || k == K::CL || k == K::FX || k == K::LX) ? cppT(t) : cppOf(k); }
+	std::string cppK(K k, TypeP t) { return k == K::I && bigT(t) ? "ys::I" : (k == K::G || k == K::O || k == K::LO || k == K::P || k == K::D || k == K::T || k == K::TO || k == K::SE || k == K::FN || k == K::NM || k == K::U || k == K::RG || k == K::VC || k == K::TL || k == K::ER || k == K::CL || k == K::FX || k == K::LX || k == K::HD) ? cppT(t) : cppOf(k); }
 	std::set<std::string> redeclNames; // S23: names of references and of what they refer to: a `let` of the same name again in the same scope is a new variable (the reference keeps the old one)
 	VarInfo &declare(const std::string &n, K k, bool locked, int line, int col, TypeP ty = nullptr) {
 		if (scopes.back().count(n) && !redeclNames.count(n)) {
@@ -2742,7 +2784,7 @@ public:
 		for (size_t vi_ = 0; vi_ < pendingVariants.size(); vi_++) emitFunc(fns[pendingVariants[vi_]]);
 		for (auto &m : mods) defs += "static void ymod_" + std::to_string(m.id) + "() {\n    static bool _done = false;\n    if (_done) return;\n    _done = true;\n" + m.body + "}\n";
 		std::ostringstream o;
-		o << "// Auto generated by y-- strict native backend (docs/strict-mode-log-s3.md, s5)\n" << (gFxRelease ? "#define YS_FX_RELEASE 1\n" : "") << "#include \"ylang/strict_rt.hpp\"\n\n";
+		o << "// Auto generated by y-- strict native backend (docs/strict-mode-log-s3.md, s5)\n" << (gFxRelease ? "#define YS_FX_RELEASE 1\n" : "") << "#include \"ylang/strict_rt.hpp\"\n" << (gUsesConc ? "#include \"ylang/strict_task.hpp\"\n" : "") << "\n";
 		for (const std::string &n : rebound) {
 			FuncStmt *fd = nullptr;
 			for (FuncStmt *f : funcs) if (f->name == n) fd = f;
@@ -2763,7 +2805,8 @@ public:
 		}
 		o << top;
 		if (hasMain) o << mainCall(mainF, script + ".ymm");
-		o << "}\nint main(int argc, char* argv[]) { ys::g_argc = argc; ys::g_argv = argv; return ys::run_main(" << quote(script + ".ymm") << ", y_top); }\n";
+		if (gUsesConc) o << "}\nint main(int argc, char* argv[]) { ys::g_argc = argc; ys::g_argv = argv; return ys::tk::run_main(" << quote(script + ".ymm") << ", y_top, " << quote(gTaskFlags) << "); }\n";
+		else o << "}\nint main(int argc, char* argv[]) { ys::g_argc = argc; ys::g_argv = argv; return ys::run_main(" << quote(script + ".ymm") << ", y_top); }\n";
 		cpp = o.str();
 		return true;
 	}
@@ -4561,6 +4604,7 @@ public:
 	}
 	void letStmt(LetStmt *l, std::string &out, bool global) {
 		letNow = l;
+		if (concLetEmit(l, out, global)) return;
 		if (l->sty && l->sty->k == TK::Module) return; // `let const d := @f`: another name of the namespace `f`; calls through it resolve by the type
 		if (kindOf(l->sty) == K::RG) { if (l->isConst && l->value && intRangeExpr(l->value)) intRangeVars.insert(l->name); else intRangeVars.erase(l->name); }
 		if (l->asNarrow) { asLet(l, out, global); return; }
@@ -6840,7 +6884,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 	std::map<const ForEachStmt *, std::function<void(std::string &, int)>> compBodies;
 	// a loop body; when a `continue` inside a switch jumps to its end the body gets its own scope and the label
 	void wrapBody(const std::string &body0, std::string &out, int d) {
-		const std::string body = gcOn ? ind(d) + "ys::gc_poll();\n" + body0 : body0;
+		const std::string body = (gcOn ? ind(d) + "ys::gc_poll();\n" : std::string()) + (gSpawnTicks ? ind(d) + "ys::tk::tick();\n" : std::string()) + body0;
 		if (loops.back().label.empty()) { out += body; return; }
 		out += ind(d) + "{\n" + body + ind(d) + "}\n" + ind(d) + loops.back().label + ": ;\n";
 	}
@@ -7090,6 +7134,12 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		return false;
 	}
 	Em methodCall(MethodCallExpr *m);
+	bool spawnLam = false; // the lambda being emitted is the body of a `spawn<<..>>`: its captures are copies (a handle is shared)
+	std::map<std::string, std::vector<TypeP>> selElems; // select object -> the element type of each case
+	bool concCallEmit(CallExpr *c, Em &out);
+	bool concMethodEmit(MethodCallExpr *m, Em &out);
+	bool concGetEmit(GetExpr *g, Em &out);
+	bool concLetEmit(LetStmt *l, std::string &out, bool global);
 	Em indexExpr(IndexExpr *ix);
 	std::string handle(Expr *x, TypeP et);
 	bool isPlace(Expr *x);
@@ -7149,6 +7199,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 // ======================================================================================================= expressions
 Em Emitter::ex0(Expr *e, bool discard) {
 	if (!e->sty) unsup("expression without a type", e->line, e->col);
+	if (e->type == ExprType::GET) { Em cr; if (concGetEmit(static_cast<GetExpr *>(e), cr)) return cr; }
 	switch (e->type) {
 	case ExprType::NUMBER: {
 		auto *n = static_cast<NumberExpr *>(e);
@@ -9399,6 +9450,26 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 		if (!calls) for (Expr *fc : f->collections) forColls.insert(fc);
 	}
 	std::string I = ind(d);
+	if (f->collections.size() == 1 && f->loopVars.size() == 1 && f->collections[0]->sty && f->collections[0]->sty->k == TK::Class && f->collections[0]->sty->name == "channel") { // `for v in ch`: until the channel is closed and empty
+		TypeP ct = f->collections[0]->sty;
+		if (!kNativeTasks) unsup("concurrency is VM-only on this platform: native tasks need Linux x86-64", f->line, f->col);
+		if (kindOf(ct) != K::HD) unsup("a loop over a Channel whose element type native tasks cannot hold", f->line, f->col);
+		gUsesConc = true;
+		TypeP want = ct->args[0];
+		Em c = ex(f->collections[0]);
+		std::string chn = tmp(), on = tmp();
+		out += I + "{\n" + I + "    auto " + chn + " = " + c.c + ";\n" + I + "    for (;;) {\n";
+		out += I + "        auto " + on + " = " + chn + ".recv_or_end(" + std::to_string(f->line) + ", " + std::to_string(f->col) + ");\n" + I + "        if (!" + on + ") break;\n";
+		push();
+		VarInfo &vi = declare(f->loopVars[0], kindOf(want), false, f->line, f->col, want);
+		out += I + "        " + cppT(want) + " " + vi.cpp + " = std::move(*" + on + ");\n";
+		loops.push_back({});
+		bodyOf(f, out, d + 2);
+		loops.pop_back();
+		pop();
+		out += I + "    }\n" + I + "}\n";
+		return;
+	}
 	if (f->collections.size() == 1 && f->loopVars.size() == 1 && f->collections[0]->sty && f->collections[0]->sty->k == TK::Vector) { vecLoop(f, out, d); return; }
 	// `for @v in xs`: matched only for ONE local list of int / float / bool that the body never mentions (so it cannot change size or be reassigned), the variable
 	// being the element itself; every other reference loop is refused (also `for k, @v in d`: S15 n01)
@@ -10908,6 +10979,10 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 			VarInfo *vi = find(w.first);
 			if (!vi) unsup("capture of '" + w.first + "' (not a variable here)", l->line, l->col);
 			K k = vi->k;
+			if (spawnLam) { // a task owns copies; a handle (Channel, Mutex, Atomic, Task) and a `let const` value (`@const x`) are shared, which a copy of the handle / of the constant is
+				if (!(k == K::I || k == K::F || k == K::B || k == K::S || k == K::LI || k == K::LF || k == K::LB || k == K::FX || k == K::HD) || vi->k == K::I && bigT(vi->ty)) unsup("native task capture of '" + w.first + "' (a " + (vi->ty ? vi->ty->str() : std::string("?")) + " is not held by native tasks yet: int, float, bool, str, flat lists of them and handles)", l->line, l->col);
+				if (w.second == CopyMode::REF) w.second = CopyMode::SHALLOW;
+			}
 			if (k == K::X || k == K::N || k == K::NL || (k == K::RG && !(vi->ty && vi->ty->k == TK::Bytes)) || k == K::TL || k == K::VC)
 				unsup("capture of '" + w.first + "' (a variable of type " + (vi->ty ? vi->ty->str() : std::string("?")) + " is not captured natively)", l->line, l->col);
 			if (vi->boxed || vi->isAlias || vi->viaRef || vi->eref || vi->refElem || vi->dyn || vi->typedBig || vi->vmixed || !vi->vrefVec.empty() || vi->constRef || !vi->gcnt.empty())
@@ -11216,6 +11291,7 @@ Em Emitter::libCall0(const std::string &owner, const std::string &name, const st
 }
 
 Em Emitter::callExpr(CallExpr *c) {
+	{ Em cr; if (concCallEmit(c, cr)) return cr; }
 	if (c->res && c->res->kind == Resolved::FunctionValue) return callValue(c);
 	if (c->callee) unsup("call of a value", c->line, c->col);
 	if (!c->res) unsup("unresolved call", c->line, c->col);
@@ -11736,6 +11812,7 @@ Em Emitter::nsCall(MethodCallExpr *m) {
 }
 
 Em Emitter::methodCall(MethodCallExpr *m) {
+	{ Em cr; if (concMethodEmit(m, cr)) return cr; }
 	if (!m->res && m->object->sty && m->object->sty->k == TK::Module && m->object->sty->name.compare(0, 5, "file:") == 0) return nsCall(m);
 	if (!m->res) unsup("unresolved method call", m->line, m->col);
 	// resize() that shrinks and reserve() that has no effect raise a Warning in the VM (shown, or taken by a `catch Warning`): not matched (S15 n22)
@@ -12390,7 +12467,276 @@ static std::string prettyCpp(const std::string &s) {
 	return res;
 }
 
+
+// ======================================================================================================= native tasks
+// spawn, Task / Channel / Mutex / Atomic methods, select, sleep / yield (docs/concurrency.md, "Native tasks"). The values a task holds are copied when they cross: the closure of a
+// task is built from init-captures (a copy of each scalar, string and flat list), a handle (Channel, Mutex, Atomic, Task) is shared.
+static bool concHeldKind(K k) { return k == K::I || k == K::F || k == K::B || k == K::S || k == K::LI || k == K::LF || k == K::LB || k == K::FX || k == K::HD; }
+bool Emitter::concCallEmit(CallExpr *c, Em &out) {
+	if (c->callee) return false;
+	const std::string &n = c->name;
+	bool spawnC = n == "__spawn" || n == "__spawn_block";
+	bool ctor = (n == "Channel" || n == "Mutex" || n == "Atomic") && c->sty && c->sty->k == TK::Class;
+	bool glob = (n == "sleep" || n == "yield" || n == "current_task") && c->res && c->res->kind == Resolved::Builtin;
+	bool sel = n == "__select_new";
+	if (!spawnC && !ctor && !glob && !sel) return false;
+	if (!kNativeTasks) unsup("concurrency (Task, Channel, Mutex, Atomic, spawn, select) is VM-only on this platform: native tasks need Linux x86-64", c->line, c->col);
+	gUsesConc = true;
+	const std::string L = loc(c);
+	if (glob) {
+		if (n == "yield") { out = Em{"ys::tk::yield_(" + L + ")", K::N}; return true; }
+		if (n == "sleep") {
+			Em a = ex(c->args.at(0));
+			if (a.big || !(a.k == K::I || a.k == K::F)) unsup("sleep with this argument", c->line, c->col);
+			out = Em{"ys::tk::sleep_s((double)(" + a.c + "), " + L + ")", K::N};
+			return true;
+		}
+		unsup("current_task() as a value (only `current_task().id` and `.name` are native)", c->line, c->col);
+	}
+	if (sel) {
+		bool hasElse = c->args.size() > 0 && c->args[0]->type == ExprType::BOOL && static_cast<BoolExpr *>(c->args[0])->value;
+		Expr *af = c->args.size() > 1 ? c->args[1] : nullptr;
+		std::string after = "0", has = "false";
+		if (af && af->sty && af->sty->k != TK::None) {
+			Em a = ex(af);
+			if (a.big || !(a.k == K::I || a.k == K::F)) unsup("select after with this argument", c->line, c->col);
+			after = "(double)(" + a.c + ")";
+			has = "true";
+		}
+		out = Em{std::string("ys::tk::Select(") + (hasElse ? "true" : "false") + ", " + has + ", " + after + ")", K::HD, false, c->sty};
+		return true;
+	}
+	if (ctor) {
+		if (kindOf(c->sty) != K::HD) unsup("a " + c->name + " of this element type (native tasks hold int, float, bool, str and flat lists of them)", c->line, c->col);
+		std::vector<Expr *> args = c->args;
+		if (!args.empty() && args[0]->type == ExprType::STRING && static_cast<StringExpr *>(args[0])->val.compare(0, 3, "\x01T:") == 0) args.erase(args.begin());
+		TypeP et = c->sty->args[0];
+		std::string T = cppT(c->sty);
+		if (n == "Channel") {
+			std::string cap = "0";
+			if (!args.empty()) { Em a = ex(args[0]); if (a.big || a.k != K::I) unsup("a channel capacity of this type", c->line, c->col); cap = a.c; }
+			out = Em{T + "(" + cap + ", " + L + ")", K::HD, false, c->sty};
+		} else {
+			Em a = ex(args.at(0));
+			if (a.big) unsup("a " + n + " holding a big int", c->line, c->col);
+			std::string v = a.c;
+			if (kindOf(et) == K::F && a.k == K::I) v = "(double)(" + v + ")";
+			out = Em{T + "(" + v + ")", K::HD, false, c->sty};
+		}
+		return true;
+	}
+	// spawn
+	TypeP tt = c->sty;
+	if (!tt || tt->k != TK::Class || kindOf(tt) != K::HD) unsup("spawn of a task whose result type is not held natively (int, float, bool, str, flat lists of them, None)", c->line, c->col);
+	std::string R = concElem(tt->args[0], true);
+	if (n == "__spawn_block") {
+		auto *lam = static_cast<LambdaExpr *>(c->args.at(0));
+		bool saved = spawnLam;
+		spawnLam = true;
+		Em f = ex(lam);
+		spawnLam = saved;
+		out = Em{"ys::tk::spawn<" + R + ">(" + f.c + ", " + L + ")", K::HD, false, c->sty};
+		return true;
+	}
+	CallExpr *in = c->spawnInner;
+	if (!in) unsup("spawn of a function value (only `spawn name(args)` of a named function is native)", c->line, c->col);
+	std::vector<Em> ev;
+	std::vector<Expr *> srcs;
+	for (Expr *a : in->args) {
+		Expr *a0 = a;
+		if (a0->type == ExprType::BINARY && static_cast<BinExpr *>(a0)->op == TokenType::COLON) unsup("spawn with a named argument", c->line, c->col);
+		while (a0->type == ExprType::OWNERSHIP) a0 = static_cast<OwnershipExpr *>(a0)->expr;
+		Em e = ex(a0);
+		if (e.big || !concHeldKind(e.k)) unsup("spawn with an argument of type " + (a0->sty ? a0->sty->str() : std::string("?")) + " (native tasks take int, float, bool, str, flat lists of them and handles)", c->line, c->col);
+		ev.push_back(e);
+		srcs.push_back(a0);
+	}
+	std::string caps;
+	push();
+	auto *syn = new CallExpr(*in);
+	syn->args.clear();
+	for (size_t i = 0; i < ev.size(); i++) {
+		std::string pn = "sp" + std::to_string(++uniq);
+		caps += (caps.empty() ? "" : ", ") + pn + " = " + ev[i].c;
+		VarInfo v;
+		v.cpp = pn;
+		v.k = ev[i].k;
+		v.ty = srcs[i]->sty;
+		v.locked = true;
+		std::string vn = "__spawn_arg" + std::to_string(i);
+		scopes.back()[vn] = v;
+		auto *ve = new VarExpr(vn);
+		ve->sty = srcs[i]->sty;
+		ve->line = srcs[i]->line;
+		ve->col = srcs[i]->col;
+		syn->args.push_back(ve);
+	}
+	syn->modes.assign(syn->args.size(), CopyMode::SHALLOW);
+	Em r = callExpr(syn);
+	pop();
+	std::string body = kindOf(in->sty) == K::N ? r.c + ";" : "return " + r.c + ";";
+	out = Em{"ys::tk::spawn<" + R + ">([" + caps + "]() mutable { " + body + " }, " + L + ")", K::HD, false, c->sty};
+	return true;
+}
+
+static std::string concNamed(Emitter *, MethodCallExpr *m, const char *name, Expr *&val) { // `timeout: 0.5` among the arguments
+	val = nullptr;
+	std::string rest;
+	for (Expr *a : m->args)
+		if (a->type == ExprType::BINARY && static_cast<BinExpr *>(a)->op == TokenType::COLON && static_cast<BinExpr *>(a)->left->type == ExprType::VAR && static_cast<VarExpr *>(static_cast<BinExpr *>(a)->left)->name == name) val = static_cast<BinExpr *>(a)->right;
+	return rest;
+}
+
+bool Emitter::concMethodEmit(MethodCallExpr *m, Em &out) {
+	TypeP ot = m->object->sty;
+	if (!ot || ot->k != TK::Class || !(ot->name == "task" || ot->name == "channel" || ot->name == "mutex" || ot->name == "atomic" || ot->name == "selecth")) return false;
+	if (!kNativeTasks) unsup("concurrency (Task, Channel, Mutex, Atomic, spawn, select) is VM-only on this platform: native tasks need Linux x86-64", m->line, m->col);
+	if (kindOf(ot) != K::HD) unsup("a " + ot->str() + " whose element type native tasks cannot hold (int, float, bool, str and flat lists of them)", m->line, m->col);
+	gUsesConc = true;
+	const std::string L = loc(m), &mn = m->method;
+	Expr *timeout = nullptr;
+	concNamed(this, m, "timeout", timeout);
+	std::vector<Expr *> pos;
+	for (Expr *a : m->args)
+		if (!(a->type == ExprType::BINARY && static_cast<BinExpr *>(a)->op == TokenType::COLON)) pos.push_back(a);
+		else if (a != nullptr && !timeout) unsup("a named argument of " + mn, m->line, m->col);
+	auto valueOf = [&](Expr *a, TypeP want) {
+		Em e = ex(a);
+		if (e.big || !concHeldKind(e.k)) unsup("a value of type " + (a->sty ? a->sty->str() : std::string("?")) + " given to " + ot->name + "." + mn, m->line, m->col);
+		if (want && kindOf(want) == K::F && e.k == K::I) return "(double)(" + e.c + ")";
+		return e.c;
+	};
+	auto secs = [&](Expr *t) {
+		Em e = ex(t);
+		if (e.big || !(e.k == K::I || e.k == K::F)) unsup("a timeout of this type", m->line, m->col);
+		return "(double)(" + e.c + ")";
+	};
+	K rk = m->sty ? kindOf(m->sty) : K::N;
+	auto res = [&](const std::string &c, K k) { out = Em{c, k, false, m->sty}; return true; };
+	auto elemT = [&](TypeP t) { return t->args.empty() ? std::string() : cppT(t->args[0]); };
+	if (ot->name == "selecth") {
+		const std::string sv = ex(m->object).c;
+		if (mn == "recv" && pos.size() == 1) {
+			TypeP ct = pos[0]->sty;
+			if (!ct || ct->k != TK::Class || ct->name != "channel" || kindOf(ct) != K::HD) unsup("a select case on this channel", m->line, m->col);
+			Em c = ex(pos[0]);
+			selElems[sv].push_back(ct->args[0]);
+			return res(sv + ".recv<" + elemT(ct) + ">(" + c.c + ")", K::N);
+		}
+		if (mn == "send" && pos.size() == 2) {
+			TypeP ct = pos[0]->sty;
+			if (!ct || ct->k != TK::Class || ct->name != "channel" || kindOf(ct) != K::HD) unsup("a select case on this channel", m->line, m->col);
+			Em c = ex(pos[0]);
+			selElems[sv].push_back(ct->args[0]);
+			return res(sv + ".send<" + elemT(ct) + ">(" + c.c + ", " + valueOf(pos[1], ct->args[0]) + ")", K::N);
+		}
+		if (mn == "wait" && pos.empty()) return res("(long long)" + sv + ".wait(" + L + ")", K::I);
+		if (mn == "value" && pos.size() == 1 && pos[0]->type == ExprType::NUMBER) {
+			size_t i = (size_t)static_cast<NumberExpr *>(pos[0])->val;
+			auto it = selElems.find(sv);
+			if (it == selElems.end() || i >= it->second.size()) unsup("select value", m->line, m->col);
+			return res(sv + ".value<" + cppT(it->second[i]) + ">(" + std::to_string(i) + ")", kindOf(it->second[i]));
+		}
+		unsup("select method " + mn, m->line, m->col);
+	}
+	Em r = ex(m->object);
+	if (ot->name == "task") {
+		if (mn == "join" && pos.empty()) return res(r.c + ".join(" + L + ")", ot->args.empty() || ot->args[0]->k == TK::Any || ot->args[0]->k == TK::None ? K::N : rk);
+		if (mn == "done" && pos.empty()) return res(r.c + ".done()", K::B);
+		if (mn == "cancel" && pos.empty()) return res(r.c + ".cancel()", K::N);
+		if (mn == "cancelled" && pos.empty()) return res(r.c + ".cancelled()", K::B);
+		unsup("Task." + mn, m->line, m->col);
+	}
+	if (ot->name == "channel") {
+		TypeP el = ot->args[0];
+		if (mn == "send" && pos.size() == 1) {
+			if (timeout) return res(r.c + ".send_t(" + valueOf(pos[0], el) + ", " + secs(timeout) + ", " + L + ")", K::N);
+			return res(r.c + ".send(" + valueOf(pos[0], el) + ", " + L + ")", K::N);
+		}
+		if (mn == "recv" && pos.empty()) {
+			if (timeout) return res(r.c + ".recv_t(" + secs(timeout) + ", " + L + ")", rk);
+			return res(r.c + ".recv(" + L + ")", rk);
+		}
+		if (mn == "try_send" && pos.size() == 1) return res(r.c + ".try_send(" + valueOf(pos[0], el) + ", " + L + ")", K::B);
+		if (mn == "try_recv" && pos.empty()) {
+			if (rk != K::P) unsup("try_recv of a channel of this element type", m->line, m->col);
+			return res(r.c + ".try_recv()", K::P);
+		}
+		if (mn == "close" && pos.empty()) return res(r.c + ".close()", K::N);
+		if (mn == "is_closed" && pos.empty()) return res(r.c + ".is_closed()", K::B);
+		if (mn == "len" && pos.empty()) return res(r.c + ".len()", K::I);
+		if (mn == "capacity" && pos.empty()) return res(r.c + ".capacity()", K::I);
+		unsup("Channel." + mn, m->line, m->col);
+	}
+	if (ot->name == "mutex") {
+		if (mn == "lock" && pos.empty()) return res("ys::tk::lock_copy(" + r.c + ", " + L + ")", rk);
+		unsup("Mutex." + mn, m->line, m->col);
+	}
+	// atomic
+	TypeP el = ot->args[0];
+	if ((mn == "load") && pos.empty()) return res(r.c + ".load()", rk);
+	if ((mn == "store" || mn == "exchange" || mn == "wrapping_add" || mn == "wrapping_sub") && pos.size() == 1) return res(r.c + "." + mn + "(" + valueOf(pos[0], el) + ")", mn == "store" ? K::N : rk);
+	if ((mn == "add" || mn == "sub" || mn == "fetch_add" || mn == "fetch_sub") && pos.size() == 1) return res(r.c + "." + mn + "(" + valueOf(pos[0], el) + ", " + L + ")", rk);
+	if (mn == "compare_exchange" && pos.size() == 2) return res(r.c + ".compare_exchange(" + valueOf(pos[0], el) + ", " + valueOf(pos[1], el) + ")", K::B);
+	unsup("Atomic." + mn, m->line, m->col);
+	return false;
+}
+
+// `t.id`, `t.name`, `current_task().name`
+bool Emitter::concGetEmit(GetExpr *g, Em &out) {
+	if (g->object->type == ExprType::CALL && !static_cast<CallExpr *>(g->object)->callee && static_cast<CallExpr *>(g->object)->name == "current_task" && static_cast<CallExpr *>(g->object)->res && static_cast<CallExpr *>(g->object)->res->kind == Resolved::Builtin) {
+		if (!kNativeTasks) unsup("concurrency is VM-only on this platform: native tasks need Linux x86-64", g->line, g->col);
+		gUsesConc = true;
+		if (g->name == "name") { out = Em{"ys::tk::current_name()", K::S, false, g->sty}; return true; }
+		if (g->name == "id") { out = Em{"ys::tk::current_id()", K::I, false, g->sty}; return true; }
+		unsup("current_task()." + g->name, g->line, g->col);
+	}
+	TypeP ot = g->object->sty;
+	if (!ot || ot->k != TK::Class || ot->name != "task") return false;
+	if (kindOf(ot) != K::HD) unsup("a Task whose result type native tasks cannot hold", g->line, g->col);
+	gUsesConc = true;
+	Em r = ex(g->object);
+	if (g->name == "name") { out = Em{r.c + ".name()", K::S, false, g->sty}; return true; }
+	if (g->name == "id") { out = Em{r.c + ".id()", K::I, false, g->sty}; return true; }
+	unsup("Task." + g->name, g->line, g->col);
+	return false;
+}
+
+// `let n = m.lock()`: the guard is held to the end of the scope and n is a reference to the value; `let x = __select_new(...)`: the select object
+bool Emitter::concLetEmit(LetStmt *l, std::string &out, bool global) {
+	if (!l->value || !l->sty) return false;
+	if (l->value->type == ExprType::CALL && !static_cast<CallExpr *>(l->value)->callee && static_cast<CallExpr *>(l->value)->name == "__select_new") {
+		Em e = ex(l->value);
+		VarInfo &vi = declare(l->name, K::HD, true, l->line, l->col, l->sty);
+		out += ind(1) + "ys::tk::Select " + vi.cpp + " = " + e.c + ";\n";
+		return true;
+	}
+	if (l->value->type == ExprType::METHOD_CALL) {
+		auto *m = static_cast<MethodCallExpr *>(l->value);
+		if (m->method == "lock" && m->args.empty() && m->object->sty && m->object->sty->k == TK::Class && m->object->sty->name == "mutex") {
+			if (!kNativeTasks) unsup("concurrency is VM-only on this platform: native tasks need Linux x86-64", l->line, l->col);
+			if (global) unsup("a mutex guard in a global variable", l->line, l->col);
+			TypeP vt = m->object->sty->args.empty() ? nullptr : m->object->sty->args[0];
+			K k = kindOf(vt);
+			if (kindOf(m->object->sty) != K::HD || !(k == K::I || k == K::F || k == K::B || k == K::S || k == K::LI || k == K::LF || k == K::LB)) unsup("a lock guard of this value type", l->line, l->col);
+			gUsesConc = true;
+			Em r = ex(m->object);
+			VarInfo &vi = declare(l->name, k, false, l->line, l->col, vt);
+			vi.aliasOk = true;
+			vi.viaRef = true;
+			vi.locked = true;
+			std::string g = "g_" + vi.cpp;
+			out += ind(1) + "ys::tk::Guard<" + cppT(vt) + "> " + g + "(" + r.c + ", " + loc(m) + ");\n";
+			out += ind(1) + (l->isConst ? "const " : "") + cppT(vt) + " &" + vi.cpp + " = " + g + ".ref();\n";
+			return true;
+		}
+	}
+	return false;
+}
+
+void strictSetTaskFlags(const std::string &flags, bool usesSpawn) { gTaskFlags = flags; gSpawnTicks = usesSpawn && kNativeTasks; }
 bool strictEmitCpp(const std::vector<Stmt *> &program, const std::string &scriptName, std::string &cpp, std::string &why) {
+	gUsesConc = false;
 	Emitter em;
 	try {
 		if (!em.run(program, scriptName, cpp)) return false;

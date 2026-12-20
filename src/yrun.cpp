@@ -462,6 +462,7 @@ int main(int argc, char *argv[]) {
 	long flagDepth = 0; // --max-depth
 	bool detOn = false, detRange = false; // --deterministic=SEED[..SEED2]
 	unsigned long long detSeed = 0, detLast = 0;
+	std::string taskFlagsStr; // --task-stack=.. --task-budget=.. --cleanup-grace=.. as written (baked into native programs that use tasks)
 	std::vector<std::string> scriptArgs;
 
 	// flags only before the script path; everything after it belongs to the script
@@ -520,10 +521,13 @@ int main(int argc, char *argv[]) {
 			detOn = true;
 		} else if (scriptArgs.empty() && arg.compare(0, 13, "--task-stack=") == 0) {
 			concSetTaskStack((size_t)std::strtoull(arg.c_str() + 13, nullptr, 10));
+			taskFlagsStr += arg.substr(2) + " "; // `ymm -t` bakes the flags into a native program that uses tasks
 		} else if (scriptArgs.empty() && arg.compare(0, 16, "--cleanup-grace=") == 0) {
 			concSetCleanupGrace(std::strtod(arg.c_str() + 16, nullptr));
+			taskFlagsStr += arg.substr(2) + " ";
 		} else if (scriptArgs.empty() && arg.compare(0, 14, "--task-budget=") == 0) {
 			concSetTaskBudget(std::strtol(arg.c_str() + 14, nullptr, 10));
+			taskFlagsStr += arg.substr(2) + " ";
 		} else if (scriptArgs.empty() && arg == "--no-move") { // moves of a last use are an unobservable optimisation (design 10.3); the VM copies, so the flag changes nothing
 		} else if (scriptArgs.empty() && arg == "--dump-types") {
 			dumpTypes = true;
@@ -884,7 +888,8 @@ int main(int argc, char *argv[]) {
 						mo.monoOut = &monoProgram;
 						strictTypeCheck(program, mo);
 					}
-					nativeStrict = strictEmitCpp(hasGenerics ? monoProgram : program, p.stem().string(), nativeCpp, nativeWhy);
+					strictSetTaskFlags(taskFlagsStr + (detOn ? "deterministic=" + std::to_string(detSeed) : std::string()), code.find("spawn") != std::string::npos);
+			nativeStrict = strictEmitCpp(hasGenerics ? monoProgram : program, p.stem().string(), nativeCpp, nativeWhy);
 				});
 				if (strictReport) std::cerr << "strict-native: " << (nativeStrict ? "yes" : "no: " + nativeWhy) << "\n";
 			}
@@ -898,19 +903,6 @@ int main(int argc, char *argv[]) {
 				}
 			if (std::getenv("YMM_TP_POS"))
 				transpiler.posTracking = true; // forced on: used to check that the wrappers compile everywhere
-			{ // concurrency (spawn, select, Channel, Mutex, Atomic) runs in the VM only: a native build would miscompile it, so it is refused with a reason
-				std::vector<Token> ctoks = tokenize(code);
-				for (size_t i = 0; i + 1 < ctoks.size(); i++) {
-					const Token &t = ctoks[i], &n = ctoks[i + 1];
-					if (t.type != TokenType::IDENTIFIER)
-						continue;
-					bool sp = t.value == "spawn" && n.line == t.line && (n.type == TokenType::BITWISE_SHL || n.type == TokenType::IDENTIFIER);
-					bool sel = t.value == "select" && n.type == TokenType::COLON && i + 2 < ctoks.size() && ctoks[i + 2].type == TokenType::LBRACE;
-					bool gen = (t.value == "Channel" || t.value == "Atomic" || t.value == "Mutex") && n.type == TokenType::LBRACKET;
-					if (sp || sel || gen)
-						transpiler.unsupportedAt("concurrency (`" + t.value + "`: spawn, select, Task, Channel, Mutex, Atomic) is VM-only for now; run the program with `ymm file.ymm` instead of building it natively", t.line, t.col);
-				}
-			}
 			bool strictOnce = false; // a strict program the strict backend refuses: its reason is reported once, at its own position
 			auto strictRefusal = [&](int fallLine, int fallCol) {
 				if (strictOnce) return;
@@ -924,6 +916,21 @@ int main(int argc, char *argv[]) {
 				}
 				transpiler.unsupportedAt("this strict program (the strict native backend refuses it: " + why + ")", ln, cl);
 			};
+			if (!nativeStrict) { // concurrency (spawn, select, Channel, Mutex, Atomic): the strict native backend compiles it on Linux x86-64 (docs/concurrency.md, "Native tasks"); everything else is VM-only: a native build would miscompile it, so it is refused with a reason
+				std::vector<Token> ctoks = tokenize(code);
+				for (size_t i = 0; i + 1 < ctoks.size(); i++) {
+					const Token &t = ctoks[i], &n = ctoks[i + 1];
+					if (t.type != TokenType::IDENTIFIER)
+						continue;
+					bool sp = t.value == "spawn" && n.line == t.line && (n.type == TokenType::BITWISE_SHL || n.type == TokenType::IDENTIFIER);
+					bool sel = t.value == "select" && n.type == TokenType::COLON && i + 2 < ctoks.size() && ctoks[i + 2].type == TokenType::LBRACE;
+					bool gen = (t.value == "Channel" || t.value == "Atomic" || t.value == "Mutex") && n.type == TokenType::LBRACKET;
+					if (sp || sel || gen) {
+						if (pragma.strict) { strictRefusal(t.line, t.col); break; }
+						transpiler.unsupportedAt("concurrency (`" + t.value + "`: spawn, select, Task, Channel, Mutex, Atomic) is VM-only for a file that is not `#mode=strict` (a strict file compiles it natively on Linux x86-64); run the program with `ymm file.ymm` instead of building it natively", t.line, t.col);
+					}
+				}
+			}
 			if (!nativeStrict) { // fixed-width numbers (int8 .. float64, `255u8`): the strict native backend takes them (docs/strict-mode-log-fixed.md); the old backend and a strict program the strict backend refuses stop here with a reason
 				std::vector<Token> toks = tokenize(code);
 				for (size_t i = 0; i < toks.size(); i++) {

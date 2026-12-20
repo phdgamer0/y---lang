@@ -38,6 +38,8 @@ namespace ys {
 
 int g_budget = 10000;
 char *g_stack_limit = nullptr;
+static const ContextHooks *g_hooks = nullptr;
+static bool (*g_quiesce)() = nullptr;
 
 enum State : uint8_t { READY, RUNNING, BLOCKED, SLEEPING, IOWAIT, DONE };
 
@@ -80,6 +82,10 @@ struct Task {
 	uint32_t io_events = 0;
 	State state = READY;
 	bool cancelled = false;
+	bool pooled = true;     // false: the root's own region (not returned to the pool)
+	bool shield = false;    // waits are not cancelled while set (a CancelledError handler)
+	bool timed_out = false; // block_on_until: the timer fired before a wake
+	void *user = nullptr;   // the context hooks' state of this task
 };
 
 namespace {
@@ -207,13 +213,19 @@ void install_handler() {
 }
 
 // ---- stack pool -----------------------------------------------------------------------------------------
-char *pool_alloc() {
+void pool_init() {
 	Pool &p = S.pool;
 	if (!p.started) {
 		p.started = true;
 		p.slot_bytes = p.stack + kGuard;
 		install_handler();
 	}
+}
+char *g_next_slot = nullptr; // run(root, slot, bytes): the root task runs on this region instead of a pooled stack
+size_t g_next_bytes = 0;
+char *pool_alloc() {
+	Pool &p = S.pool;
+	pool_init();
 	if (!p.freel.empty()) {
 		char *s = p.freel.back();
 		p.freel.pop_back();
@@ -297,7 +309,7 @@ void wake(Task *t) {
 void park() {
 	Task *t = S.cur;
 	do_switch(t->ctx, S.ctx);
-	if (t->cancelled) throw Cancelled();
+	if (t->cancelled && !t->shield) throw Cancelled();
 }
 
 Task *need_task(const char *what) {
@@ -321,6 +333,10 @@ void fire_timers() {
 	while (!S.timers.empty() && S.timers.begin()->first.first <= n) {
 		Task *t = S.timers.begin()->second;
 		S.timers.erase(S.timers.begin());
+		if (t->wq) {
+			wl_unlink(t); // block_on_until: the timer wins
+			t->timed_out = true;
+		}
 		make_ready(t);
 	}
 }
@@ -430,8 +446,9 @@ void ys_task_boot(Task *t) {
 
 void reap(Task *t) {
 	char *slot = t->slot;
+	bool pooled = t->pooled;
 	t->~Task();
-	pool_release(slot);
+	if (pooled) pool_release(slot);
 }
 
 void cancel_task(Task *t) {
@@ -465,6 +482,7 @@ void loop() {
 			poll_now();
 			if (S.runq.empty()) {
 				if (S.timers.empty() && S.io_waiters == 0) {
+					if (g_quiesce && !S.draining && g_quiesce()) continue; // the host woke a task with a DeadlockError
 					if (S.deadlock) return; // cancelled tasks blocked again: give up rather than spin
 					S.deadlock = true;
 					cancel_all();
@@ -482,9 +500,14 @@ void loop() {
 		g_stack_limit = t->limit;
 		g_budget = S.budget;
 		S.st.switches++;
+		if (g_hooks) g_hooks->enter(t->user);
 		do_switch(S.ctx, t->ctx);
 		S.cur = nullptr;
 		g_stack_limit = nullptr;
+		if (g_hooks) {
+			g_hooks->leave(t->user);
+			if (t->state == DONE) g_hooks->destroy(t->user);
+		}
 		if (t->state == DONE) reap(t);
 	}
 }
@@ -520,6 +543,7 @@ void set_deterministic(uint64_t seed) {
 	S.rng = seed;
 	S.vclock = 0;
 }
+void set_context_hooks(const ContextHooks *h) { g_hooks = h; }
 void set_budget(int n) { S.budget = std::max(1, n); }
 void set_stack_overflow_hook(StackOverflowHook h) { g_hook = h; }
 void stack_overflow_now() { overflow(S.pool.stack); }
@@ -527,8 +551,17 @@ void stack_overflow_now() { overflow(S.pool.stack); }
 bool in_task() { return S.cur != nullptr; }
 bool cancelled() { return S.cur && S.cur->cancelled; }
 void check_cancel() {
-	if (S.cur && S.cur->cancelled) throw Cancelled();
+	if (S.cur && S.cur->cancelled && !S.cur->shield) throw Cancelled();
 }
+void set_shield(bool on) {
+	if (S.cur) S.cur->shield = on;
+}
+bool cancel_pending() { return S.cur && S.cur->cancelled; }
+Task *current_task_ptr() { return S.cur; }
+void wake_task(Task *t) {
+	if (t->state == BLOCKED || t->state == SLEEPING || t->state == IOWAIT) wake(t);
+}
+void set_quiesce_hook(bool (*h)()) { g_quiesce = h; }
 int64_t now_ns() { return S.det ? S.vclock : real_now(); }
 
 void sync_point() {
@@ -555,6 +588,7 @@ bool wake_one(WaitList &wl) {
 	Task *t = wl.head;
 	if (!t) return false;
 	wl_unlink(t);
+	if (t->state == SLEEPING) S.timers.erase(t->tkey); // block_on_until
 	make_ready(t);
 	return true;
 }
@@ -572,6 +606,18 @@ void sleep_ns(int64_t ns) {
 	S.timers[t->tkey] = t;
 	t->state = SLEEPING;
 	park();
+}
+
+bool block_on_until(WaitList &wl, int64_t deadline_ns) {
+	Task *t = need_task("block_on_until");
+	check_cancel();
+	t->timed_out = false;
+	wl_push(wl, t);
+	t->tkey = {deadline_ns, S.timer_seq++};
+	S.timers[t->tkey] = t;
+	t->state = SLEEPING;
+	park();
+	return t->timed_out;
 }
 
 uint32_t wait_fd(int fd, uint32_t events) {
@@ -594,18 +640,21 @@ void tick_slow() {
 	g_budget = S.budget;
 	Task *t = S.cur;
 	if (!t) return;
-	if (t->cancelled) throw Cancelled();
+	if (t->cancelled && !t->shield) throw Cancelled();
 	if (S.runq.empty() && S.timers.empty() && S.io_waiters == 0) return; // alone: nothing else could run
 	yield();
 }
 
 Handle spawn(std::function<void()> fn) {
 	sync_point();
-	char *slot = pool_alloc();
-	uintptr_t top = reinterpret_cast<uintptr_t>(slot) + S.pool.slot_bytes;
+	bool custom = g_next_slot != nullptr;
+	char *slot = custom ? g_next_slot : pool_alloc();
+	uintptr_t top = reinterpret_cast<uintptr_t>(slot) + (custom ? g_next_bytes : S.pool.slot_bytes);
+	g_next_slot = nullptr;
 	uintptr_t a = (top - sizeof(Task)) & ~uintptr_t(63);
 	Task *t = new (reinterpret_cast<void *>(a)) Task();
 	t->fn = std::move(fn);
+	t->pooled = !custom;
 	t->slot = slot;
 	t->limit = slot + kGuard + kHeadroom;
 	JoinState *js = new JoinState();
@@ -630,6 +679,15 @@ Handle spawn(std::function<void()> fn) {
 	return Handle(js);
 }
 
+void run(std::function<void()> root, char *slot, size_t bytes) {
+	if (slot) {
+		pool_init();
+		mprotect(slot, kGuard, PROT_NONE);
+		g_next_slot = slot;
+		g_next_bytes = bytes;
+	}
+	run(std::move(root));
+}
 void run(std::function<void()> root) {
 	if (S.running) throw std::logic_error("ys::run is not reentrant");
 	S.running = true;
@@ -680,6 +738,7 @@ Handle::~Handle() {
 	js_release(js_);
 }
 bool Handle::done() const { return js_ && js_->done; }
+WaitList &Handle::waiters() { return js_->waiters; }
 void Handle::join() {
 	if (!js_) throw std::logic_error("ys::Handle::join on an empty handle");
 	need_task("join");
