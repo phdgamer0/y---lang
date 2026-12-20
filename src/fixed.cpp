@@ -7,7 +7,7 @@
 uint8_t fwFromName(const std::string &n) {
 	if (n == "byte")
 		return FW_U8; // an alias: same kind, same typeof text
-	for (uint8_t k = FW_I8; k <= FW_F64; k++)
+	for (uint8_t k = FW_I8; k <= FW_PTR; k++)
 		if (n == fwName(k))
 			return k;
 	return FW_NONE;
@@ -194,6 +194,8 @@ bool bigToI128(const Value &v, y_i128 &out) {
 
 Value fixedToPlain(const Value &v) {
 	uint8_t k = fwKind(v);
+	if (k == FW_PTR)
+		throw TypeError("a ptr cannot be turned into a number", 0, 0);
 	if (fwIsFloat(k))
 		return Value::Float(v.fVal);
 	if (k == FW_U64 && (unsigned long long)v.iVal > (unsigned long long)LLONG_MAX)
@@ -203,6 +205,11 @@ Value fixedToPlain(const Value &v) {
 
 std::string fixedToString(const Value &v) {
 	uint8_t k = fwKind(v);
+	if (k == FW_PTR) {
+		char buf[32];
+		std::snprintf(buf, sizeof buf, "ptr(0x%llx)", (unsigned long long)v.iVal);
+		return buf;
+	}
 	if (k == FW_F32)
 		return formatNumber(v.fVal, true);
 	if (k == FW_F64)
@@ -211,6 +218,15 @@ std::string fixedToString(const Value &v) {
 }
 
 Value fixedConvert(uint8_t k, const Value &x) {
+	if (k == FW_PTR) { // ptr(0) is the null pointer; a ptr converts to itself; nothing else becomes a pointer
+		if (x.type == ValueType::FIXED && fwKind(x) == FW_PTR)
+			return x;
+		if (x.type == ValueType::NONE || (x.type == ValueType::INT && x.iVal == 0))
+			return Value::Fixed(FW_PTR, 0);
+		throw TypeError("ptr() takes 0, None or a ptr: an address cannot be made from a " + std::string(typeName(x.type)) + "()", 0, 0);
+	}
+	if (x.type == ValueType::FIXED && fwKind(x) == FW_PTR)
+		throw TypeError("a ptr cannot be converted to " + std::string(fwName(k)), 0, 0);
 	if (fwIsFloat(k)) {
 		double d;
 		if (x.type == ValueType::FIXED)
@@ -522,6 +538,8 @@ bool fixedBinary(TokenType op, const Value &a, const Value &b, Value &out) {
 	bool arith = op == TokenType::PLUS || op == TokenType::MINUS || op == TokenType::STAR || op == TokenType::SLASH || op == TokenType::FLOOR_DIV || op == TokenType::MOD || op == TokenType::POW ||
 					 op == TokenType::BITWISE_AND || op == TokenType::BITWISE_OR || op == TokenType::BITWISE_XOR || op == TokenType::BITWISE_SHL || op == TokenType::BITWISE_SHR;
 	bool order = op == TokenType::LT || op == TokenType::LTE || op == TokenType::GT || op == TokenType::GTE;
+	if ((arith || order) && ((a.type == ValueType::FIXED && fwKind(a) == FW_PTR) || (b.type == ValueType::FIXED && fwKind(b) == FW_PTR)))
+		throw TypeError("a ptr has no arithmetic or ordering: only === and !== (and `is None` tests) work on it", 0, 0);
 	if (!arith && !order)
 		return false; // ==, ===, and, or: the generic code (a fixed value is truthy when non-zero; === needs the same kind)
 	auto numeric = [](const Value &v) { return v.type == ValueType::FIXED || v.type == ValueType::INT || v.type == ValueType::FLOAT || v.type == ValueType::BIGINT; };

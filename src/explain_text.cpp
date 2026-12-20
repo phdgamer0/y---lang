@@ -525,6 +525,67 @@ ymm says: 'f' is a file: a FileStream cannot be captured by a task, it belongs t
 How to fix:
 Open the file inside the task body, or send the path or the data that was read.
 )TXT"},
+		{"ffi-type", R"TXT(An `extern` signature is the only description C has of a function, so every type in it must be one C understands: int8..int64, uint8..uint64, byte, float32, float64, the platform aliases (c_int, c_long, c_size, ...), bool, str, owned_str (a result), bytes, ptr, ptr[T], list of scalars, an `extern struct` and callback(...). A dict, a set, a class, or a union other than `T | None` cannot cross the boundary.
+
+Example:
+    extern "c": {
+       define function f(m: dict[str, int]) -> int32
+    }
+
+ymm says: extern f(): 'dict' cannot cross the C boundary
+
+How to fix:
+Pass what C takes: a ptr to memory you filled with Ffi.write_*, a bytes buffer, or a list of scalars.
+)TXT"},
+		{"ffi-plain-number", R"TXT(C `int` is 32 bits and y-- `int` is 64 bits (and can grow into a bigint). A declaration with plain `int` or `float` would be a guess, and a wrong guess breaks results and struct fields silently. Both modes refuse them in `extern` signatures; a dynamic program may still pass a plain int value where the declared parameter is int32 and the value fits.
+
+Example:
+    extern "c": {
+       define function abs(x: int) -> int
+    }
+
+ymm says: plain `int` is not allowed in an extern signature
+
+How to fix:
+Write the C type: int32 (c_int), int64, c_long, c_size, float32 or float64.
+)TXT"},
+		{"ffi-callback", R"TXT(A callback parameter is a y-- function C can call. It is `callback(a: ptr, b: ptr) -> int32`, with the C types of section ffi-type. A callback cannot return str, owned_str, bytes or a list: C would not know who frees the memory. A callback the library keeps after the call returns is marked `retained` and must be made with Ffi.callback(fn, "(ptr) -> None"); a bare function there is refused because its trampoline would be freed under the library.
+
+Example:
+    extern "c": {
+       define function qsort(base: ptr, n: c_size, size: c_size, cmp: callback(a: ptr, b: ptr) -> str) -> None
+    }
+
+ymm says: a callback cannot return 'str'
+
+How to fix:
+Return int32, a scalar, bool, ptr or None.
+)TXT"},
+		{"ffi-struct", R"TXT(`extern struct` describes C layout: fields in order with natural alignment, `packed(n)` and `align(n)`. A field is a scalar, a ptr, a fixed array `T[n]` or another extern struct. Unions and bit-fields are not expressible in version 1 (read a union through Ffi.read_* on a pointer).
+
+Example:
+    extern struct Bad: { flags: int }
+
+ymm says: extern struct Bad: field 'flags' has a plain int
+
+How to fix:
+Write the exact C type of every field.
+)TXT"},
+		{"ffi-unavailable-platform", R"TXT(`extern` loads shared libraries with dlopen / LoadLibrary. A WASM build has no such loader, so the block is a compile error there.
+
+How to fix:
+Run the program with a desktop ymm, or bind the function from JavaScript or WASI.
+)TXT"},
+		{"ffi-call", R"TXT(A call of an extern function must match what was declared: an out-parameter `@int32` takes a variable written `@name`, and a variadic argument needs a fixed-width type because C promotes small integers and floats and y-- cannot guess.
+
+Example:
+    ft_divmod(17, 5, rem)
+
+ymm says: parameter 'rem' is an out-parameter: pass a variable written `@name`
+
+How to fix:
+Write `@rem`; for varargs write printf("%d", int32(7)).
+)TXT"},
 		{"transfer-closure", R"TXT(A lambda that leaves its task (sent through a channel, handed to a task) cannot hold a reference: its `@x` capture would be a second way to reach the sender's variable.
 
 Example:
@@ -2079,6 +2140,21 @@ Set the variable before starting ymm, or give your program a default:
     ~ Os.SetEnv(name, value) sets a variable for the program
 
 To catch it: try: { ... } catch EnvironmentError as e do: { ... }
+Also caught by: SystemError, RuntimeError, Error.
+)TXT"},
+		{"FFIError", R"TXT(FFIError means a foreign function could not be declared, loaded or called: the program was built without libffi, an extern signature is wrong, a callback came from a thread that does not own the interpreter, or the runtime refused an unsafe request (Ffi.free of memory that Ffi.alloc did not return). A library or symbol that cannot be found is an ImportError instead.
+
+Example:
+    import Ffi
+    Ffi.free(Ffi.alloc(8))
+    Ffi.free(Ffi.null)
+
+ymm says: nothing: freeing a null pointer is allowed; Ffi.free(Ffi.offset(p, 1)) raises FFIError
+
+How to fix:
+Check the declaration against the C header, and free only what Ffi.alloc returned.
+
+To catch it: try: { ... } catch FFIError as e do: { ... }
 Also caught by: SystemError, RuntimeError, Error.
 )TXT"},
 		{"SignalError", R"TXT(SignalError means the process received a signal, such as an interrupt from the keyboard.

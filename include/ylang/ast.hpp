@@ -362,6 +362,7 @@ struct FuncStmt : Stmt {
 	bool isCached;
 	std::shared_ptr<TypeSpec> returnSpec = nullptr;
 	bool retWritten = false; // `-> T` was written
+	string ffiKey;			 // a function an extern block declared (FFI): its declaration, see include/ylang/ffi.hpp; the body is the generated call
 	int nameLine = 0, nameCol = 0;
 	const SType *retSty = nullptr; // strict files: static result type
 	const SType *sty = nullptr;	  // strict files: the function type (function[(params) -> result])
@@ -481,6 +482,7 @@ struct ClassStmt : Stmt {
 	vector<Stmt *> publicBody;
 	vector<Stmt *> privateBody;
 	vector<Stmt *> protectedBody;
+	string ffiKey; // a class an `extern struct` declared: the struct key (include/ylang/ffi.hpp)
 	ClassStmt(string n, const vector<string> &p, const vector<Stmt *> &pub,
 		const vector<Stmt *> &priv, const vector<Stmt *> &prot)
 		 : Stmt(StmtType::CLASS),

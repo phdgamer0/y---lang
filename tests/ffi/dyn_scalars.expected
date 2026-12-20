@@ -1,0 +1,36 @@
+1.0 true
+6 uint64 42 7
+true true
+-128 0
+-4 -4 9000000001
+0 0 42
+int8 uint64 float32
+3.0 0.75 false true
+15
+18446744073709551615 -9223372036854775808
+42 2
+OverflowError
+6 int32
+TypeError
+TypeError
+ValueError extern strlen(): a str passed to C may not contain a NUL byte (parameter 's')
+hello from C true 0 3
+ValueError extern ft_bad_utf8(): the str result is not valid UTF-8 at byte 2
+SHOUT owned!! 2
+15
+bytes([9, 9, 9, 4, 5])
+4.0
+[2, 4, 6]
+3 2 int32
+true false
+ptr 15 16
+true 1 0 true false
+TypeError
+0 1 4 9
+bytes([255, 255, 255, 255])
+IndexError
+ReferenceError
+77 true
+-1 2 true
+5 0
+Program finished successfully in X seconds with code 0

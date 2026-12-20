@@ -6,6 +6,7 @@
 #include "strict_walk.hpp"
 #include "ylang/lexer.hpp"
 #include "ylang/fixed_kinds.hpp"
+#include "ylang/ffi.hpp"
 #include "ylang/parser.hpp"
 #include <algorithm>
 #include <fstream>
@@ -2044,6 +2045,9 @@ std::vector<std::pair<std::string, VarInfo>> StrictTc::captureVars(const std::ve
 	return out;
 }
 
+static std::set<std::string> gExternStructs; // names declared by `extern struct` in the program being checked
+static bool externStructKnown(const std::string &n) { return gExternStructs.count(n) > 0; }
+
 void StrictTc::checkFunc(FuncStmt *f, ClassData *cls) {
 	if (!f->typeParams.empty() && !cls)
 		err("generic-unsupported", "the nested function '" + f->name + "' has type parameters of its own: generics are allowed on a top-level function, a class and a method", f->nameLine ? f->nameLine : f->line, f->nameLine ? f->nameCol : f->col, f->name, "type parameters here")
@@ -2092,6 +2096,27 @@ void StrictTc::checkFunc(FuncStmt *f, ClassData *cls) {
 				checkAgainst(p.defaultValue, p.sty, "use as the default of '" + p.name + "'");
 			(void)dt;
 		}
+	if (!f->ffiKey.empty()) { // a function an `extern` block declared: the body is the generated call; the declaration is what gets checked
+		ffi::Sig sig;
+		ffi::parseKey(f->ffiKey, sig);
+		int fl = f->nameLine ? f->nameLine : f->line, fc = f->nameLine ? f->nameCol : f->col;
+#if defined(__EMSCRIPTEN__) || defined(YLANG_WASM)
+		err("ffi-unavailable-platform", "`extern` is not available on a WASM target: there is no dynamic library loader", fl, fc, f->name, "declared here")
+			.helps.push_back("import the function from JavaScript or WASI instead, or run the program with ymm on a desktop platform");
+#endif
+		for (auto &pr : sig.problems) {
+			auto &d = err(pr.code.c_str(), "extern " + f->name + "(): " + pr.msg, fl, fc, f->name, "declared here");
+			if (!pr.help.empty()) d.helps.push_back(pr.help);
+		}
+		for (auto &p : sig.params)
+			if (p.second.k == ffi::K::Struct && !externStructKnown(p.second.name))
+				err("ffi-type", "extern " + f->name + "(): '" + p.second.name + "' is not a type C can take: declare it with `extern struct " + p.second.name + ": { ... }`", fl, fc, f->name, "declared here");
+		if (sig.ret.k == ffi::K::Struct && !externStructKnown(sig.ret.name))
+			err("ffi-type", "extern " + f->name + "(): '" + sig.ret.name + "' is not a type C can return: declare it with `extern struct " + sig.ret.name + ": { ... }`", fl, fc, f->name, "declared here");
+		pop();
+		curFn = saveFn;
+		return;
+	}
 	auto savedPending = std::move(pendingNarrow);
 	auto savedAs = std::move(asRefAll);
 	pendingNarrow.clear();
@@ -2112,6 +2137,23 @@ static bool gHookDescends(const std::string &, const std::string &) { return fal
 static StrictTc *gCurrent = nullptr;
 
 void StrictTc::collect(const std::vector<Stmt *> &prog) {
+	gExternStructs.clear();
+	{
+		std::map<std::string, ffi::SInfo> infos;
+		for (Stmt *s : prog)
+			if (s && s->type == StmtType::CLASS && !static_cast<ClassStmt *>(s)->ffiKey.empty()) {
+				auto *c = static_cast<ClassStmt *>(s);
+				gExternStructs.insert(c->name);
+				ffi::SInfo si;
+				ffi::parseStructKey(c->ffiKey, si);
+				ffi::layoutStruct(si, [&](const std::string &n) -> const ffi::SInfo * { auto it = infos.find(n); return it == infos.end() ? nullptr : &it->second; });
+				for (auto &pr : si.problems) {
+					auto &d = err(pr.code.c_str(), pr.msg, c->line, c->col, c->name, "declared here");
+					if (!pr.help.empty()) d.helps.push_back(pr.help);
+				}
+				infos[c->name] = si;
+			}
+	}
 	// classes first (names), then function infos, then class bodies
 	std::set<std::string> seenClasses; // `decl` is set later, in buildClass
 	for (Stmt *s : prog)

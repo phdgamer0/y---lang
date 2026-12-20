@@ -12,6 +12,8 @@ inline bool fixedFast(char op, Value &fa, const Value &fb) {
 	if (fa.type != ValueType::FIXED || fb.type != ValueType::FIXED || fa.fw != fb.fw)
 		return false;
 	uint8_t k = fa.fw & FW_KIND_MASK;
+	if (k == FW_PTR)
+		return false; // the slow path refuses arithmetic on a ptr
 	if (fwIsFloat(k)) {
 		double r = op == '+' ? fa.fVal + fb.fVal : op == '-' ? fa.fVal - fb.fVal : fa.fVal * fb.fVal;
 		fa.fVal = k == FW_F32 ? (double)(float)r : r;

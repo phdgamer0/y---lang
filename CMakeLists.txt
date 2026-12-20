@@ -133,6 +133,8 @@ set(CORE_SOURCES
     src/lexer.cpp
     src/ast.cpp
     src/parser.cpp
+    src/parser_extern.cpp
+    src/ffi_sig.cpp
     src/objects.cpp
     src/fixed.cpp
     src/compiler.cpp
@@ -161,6 +163,7 @@ set(CORE_SOURCES
     src/stdlib/events.cpp
     src/stdlib/filestream.cpp
     src/stdlib/ffi.cpp
+    src/ffi_call.cpp
     src/stdlib/io.cpp
     src/stdlib/math.cpp
     src/stdlib/regex.cpp
@@ -228,6 +231,38 @@ else()
     else()
         message(STATUS "X11/XTest not found: Events module will be a no-op")
     endif()
+endif()
+
+# FFI (`extern` blocks, docs/ffi.md): libffi is optional. YLANG_FFI=AUTO uses it when found, ON makes a missing libffi an error, OFF builds without.
+set(YLANG_FFI "AUTO" CACHE STRING "libffi for extern blocks: AUTO, ON or OFF")
+set(YLANG_HAVE_LIBFFI OFF)
+if(NOT YLANG_FFI STREQUAL "OFF")
+    find_package(PkgConfig QUIET)
+    if(PkgConfig_FOUND)
+        pkg_check_modules(YLANG_LIBFFI QUIET libffi)
+    endif()
+    if(YLANG_LIBFFI_FOUND)
+        target_include_directories(ylang_core PRIVATE ${YLANG_LIBFFI_INCLUDE_DIRS})
+        target_link_libraries(ylang_core PUBLIC ${YLANG_LIBFFI_LINK_LIBRARIES})
+        set(YLANG_HAVE_LIBFFI ON)
+    else()
+        find_path(YLANG_FFI_INCLUDE ffi.h)
+        find_library(YLANG_FFI_LIB NAMES ffi libffi)
+        if(YLANG_FFI_INCLUDE AND YLANG_FFI_LIB)
+            target_include_directories(ylang_core PRIVATE ${YLANG_FFI_INCLUDE})
+            target_link_libraries(ylang_core PUBLIC ${YLANG_FFI_LIB})
+            set(YLANG_HAVE_LIBFFI ON)
+        endif()
+    endif()
+    if(NOT YLANG_HAVE_LIBFFI AND YLANG_FFI STREQUAL "ON")
+        message(FATAL_ERROR "YLANG_FFI=ON but libffi was not found (install libffi-dev / brew install libffi / vcpkg install libffi)")
+    endif()
+endif()
+if(YLANG_HAVE_LIBFFI)
+    target_compile_definitions(ylang_core PRIVATE YLANG_HAVE_FFI)
+    message(STATUS "FFI: libffi found, extern blocks are enabled")
+else()
+    message(STATUS "FFI: libffi not found, extern blocks raise FFIError at run time (cmake -DYLANG_FFI=ON to require it)")
 endif()
 
 # Native task runtime (Linux x86-64 only; every other platform keeps VM tasks)

@@ -1,0 +1,16 @@
+11.0 22.0 float32
+5.0
+3.0 6.0
+3.0 0.5
+75 150 127 255 uint8
+8 6.0 7
+640480 640 480 307200
+1007
+[1.5, 3.0, 4.5, 6.0] 4
+true true 5 20 4
+TypeError
+TypeError
+TypeError
+ptr
+5.0 6.0 4.0
+Program finished successfully in X seconds with code 0

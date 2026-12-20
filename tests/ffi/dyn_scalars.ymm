@@ -1,0 +1,116 @@
+~ FFI in dynamic mode: scalars, bool, strings both ways, bytes, pointers, out-parameters, errno, early errors
+import Ffi
+
+extern "m" | "libm.so.6": {
+   define function cos(x: float64) -> float64
+   define function pow(x: float64, y: float64) -> float64
+}
+
+extern "c": {
+   define function strlen(s: str) -> c_size
+   define function getenv(name: str) -> str | None
+   define function c_abs(x: c_int) -> c_int as "abs"
+   define function c_atoi(s: str) -> int32 as "atoi"
+}
+
+extern "ffitest": {
+   define function ft_i8(a: int8) -> int8
+   define function ft_i16(a: int16) -> int16
+   define function ft_i32(a: int32) -> int32
+   define function ft_i64(a: int64) -> int64
+   define function ft_u8(a: uint8) -> uint8
+   define function ft_u16(a: uint16) -> uint16
+   define function ft_u32(a: uint32) -> uint32
+   define function ft_u64(a: uint64) -> uint64
+   define function ft_f32(a: float32) -> float32
+   define function ft_f64(a: float64, b: float64) -> float64
+   define function ft_not(a: bool) -> bool
+   define function ft_mix(a: int8, b: float64, c: uint16, d: float32, e: int64) -> int32
+   define function ft_u64_max() -> uint64
+   define function ft_i64_min() -> int64
+   define function ft_long(a: c_long) -> c_long
+   define function ft_size(a: c_size) -> c_size
+   define function ft_greeting() -> str
+   define function ft_null_str() -> str | None
+   define function ft_bad_utf8() -> str
+   define function ft_strlen(s: str | None) -> c_size
+   define function ft_dup_upper(s: str) -> owned_str free "ft_release"
+   define function ft_make_owned() -> owned_str free "ft_release"
+   define function ft_freed_count() -> int32
+   define function ft_sum_bytes(b: bytes, n: c_size) -> int32
+   define function ft_fill(b: bytes, n: c_size, v: uint8) -> None
+   define function ft_sum_f32(xs: list[float32], n: c_size) -> float32
+   define function ft_double_all(xs: @list[int32], n: c_size) -> None
+   define function ft_divmod(a: int32, b: int32, rem: @int32) -> int32
+   define function ft_flag(f: @bool) -> bool
+   define function ft_counter_new(start: int32) -> ptr
+   define function ft_counter_add(c: ptr, d: int32) -> int32
+   define function ft_counter_free(c: ptr) -> None
+   define function ft_counter_none() -> ptr | None
+   define function ft_ptr_is_null(p: ptr | None) -> int32
+   define function ft_ptr_echo(p: ptr) -> ptr
+   define function ft_write_ints(p: ptr, n: int32) -> None
+   define function ft_new_int(out: @ptr) -> None
+   define function ft_fail(code: int32) -> int32 errno
+   define function ft_ok() -> int32 errno
+}
+
+define function main() -> None: {
+   println(cos(0.0), pow(2.0, 10.0) === float64(1024.0))
+   println(strlen("héllo"), typeof(strlen("x")), c_atoi("42"), c_abs(-7))
+   let const home = getenv("YMM_FFI_SURELY_UNSET_VARIABLE")
+   println(home === None, getenv("PATH") !== None)
+   println(ft_i8(int8(127)), ft_u8(uint8(255)))
+   println(ft_i16(int16(-5)), ft_i32(int32(-5)), ft_i64(int64(9000000000)))
+   println(ft_u16(uint16(65535)), ft_u32(uint32(4294967295)), ft_u64(uint64(41)))
+   println(typeof(ft_i8(int8(1))), typeof(ft_u64(uint64(1))), typeof(ft_f32(float32(1.5))))
+   println(ft_f32(float32(1.5)), ft_f64(0.25, 0.5), ft_not(true), ft_not(false))
+   println(ft_mix(int8(1), 2.0, uint16(3), float32(4.0), int64(5)))
+   println(ft_u64_max(), ft_i64_min())
+   println(ft_long(21), ft_size(1))
+   try: { println(ft_i8(int8(100) + 100)) } catch Error as e do: { println(e.__class_name__) }
+   println(ft_i32(5), typeof(ft_i32(5)))
+   try: { println(ft_i8(300)) } catch Error as e do: { println(e.__class_name__) }
+   try: { println(strlen(5)) } catch Error as e do: { println(e.__class_name__) }
+   try: { println(strlen("a\0b")) } catch Error as e do: { println(e.__class_name__, e.message) }
+
+   println(ft_greeting(), ft_null_str() === None, ft_strlen(None), ft_strlen("abc"))
+   try: { println(ft_bad_utf8()) } catch Error as e do: { println(e.__class_name__, e.message) }
+   println(ft_dup_upper("shout"), ft_make_owned(), ft_freed_count())
+
+   let buf = bytes([1, 2, 3, 4, 5])
+   println(ft_sum_bytes(buf, 5))
+   ft_fill(buf, 3, uint8(9))
+   println(buf)
+   println(ft_sum_f32([float32(1.5), float32(2.5)], 2))
+   let xs: list[int32] = [int32(1), int32(2), int32(3)]
+   ft_double_all(@xs, 3)
+   println(xs)
+
+   let rem: int32 = int32(0)
+   let const q = ft_divmod(17, 5, @rem)
+   println(q, rem, typeof(rem))
+   let fl = true
+   println(ft_flag(@fl), fl)
+
+   let h = ft_counter_new(10)
+   println(typeof(h), ft_counter_add(h, 5), ft_counter_add(h, 1))
+   ft_counter_free(h)
+   println(ft_counter_none() === None, ft_ptr_is_null(None), ft_ptr_is_null(h), ft_ptr_echo(h) === h, h === Ffi.null)
+   try: { println(h + 1) } catch Error as e do: { println(e.__class_name__) }
+
+   let mem = Ffi.alloc(16)
+   ft_write_ints(mem, 4)
+   println(Ffi.read_int32(mem, 0), Ffi.read_int32(mem, 4), Ffi.read_int32(mem, 8), Ffi.read_int32(mem, 12))
+   Ffi.write_int32(mem, 0, int32(-1))
+   println(Ffi.read_bytes(mem, 4))
+   try: { println(Ffi.read_int32(mem, 14)) } catch Error as e do: { println(e.__class_name__) }
+   Ffi.free(mem)
+   try: { println(Ffi.read_int32(mem, 0)) } catch Error as e do: { println(e.__class_name__) }
+   let p: ptr = Ffi.null
+   ft_new_int(@p)
+   println(Ffi.read_int32(p, 0), p !== Ffi.null)
+
+   println(ft_fail(int32(2)), Ffi.errno(), length(Ffi.strerror(Ffi.errno())) > 0)
+   println(ft_ok(), Ffi.errno())
+}
