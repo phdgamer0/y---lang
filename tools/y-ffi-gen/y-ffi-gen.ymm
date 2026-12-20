@@ -318,11 +318,11 @@ define function intLiteral(const text: str) -> int: {
    }
    while length(t) > 0 and (t.endswith("u") or t.endswith("l")) do: { t = t[0:length(t) - 1] }
    if length(t) === 0: { throw SkipError(f"bad number {text}") }
-   if length(t) > (15 if base === 16 else 18): { throw SkipError(f"integer constant {text} does not fit in 63 bits") }
    let v : int = 0
    for const c in t.chars() do: {
       let const d : int = digitValue(c)
       if d < 0 or d >= base: { throw SkipError(f"not an integer constant: {text}") }
+      if v > (9223372036854775807 - d) // base: { throw SkipError(f"integer constant {text} does not fit in 63 bits") }
       v = v * base + d
    }
    return v
@@ -1436,7 +1436,7 @@ define class Gen: {
 
          ~ roots: the structs the header declares itself
          for st in self.parser.structs do: {
-            if self.opts.only === "" and self.source.inScope(st.file) and (st.name !== "" or st.tag !== ""): {
+            if self.opts.only === "" and self.source.inScope(st.file) and (st.name !== "" or st.tag !== "") and not st.name.startswith("__"): {
                if st.defined or st.tag !== "": { self.emitStruct(st) }
             }
             elif self.opts.only !== "" and st.name !== "" and length(search(self.opts.only, st.name)) > 0: { self.emitStruct(st) }

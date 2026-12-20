@@ -52,6 +52,23 @@ for h in "$here"/cases/*.h; do
 	pass=$((pass + 1))
 done
 
+# ---- the tool built natively (ymm -t) prints the same as the VM run
+if [ $update = 0 ] && [ "$(uname -s | cut -c1-5)" != MINGW ]; then
+	if ! (cd "$work" && $to "$ymm" -t "$gen" -o "$work/y-ffi-gen.bin" </dev/null >"$work/native.build" 2>&1); then
+		echo "FAIL native: ymm -t refused the tool"; head -8 "$work/native.build"; fail=$((fail + 1))
+	else
+		nbad=0
+		for h in "$here"/cases/*.h; do
+			name="$(basename "${h%.h}")"
+			argv=(--lib "$name")
+			[ -f "$here/cases/$name.args" ] && read -r -a argv < "$here/cases/$name.args"
+			nout="$(cd "$here" && "$work/y-ffi-gen.bin" -- cases/$name.h "${argv[@]}" </dev/null 2>&1 | clean)"
+			[ "$nout" = "$(clean < "$here/cases/$name.expected")" ] || { echo "FAIL $name (native tool): output differs from cases/$name.expected"; nbad=1; }
+		done
+		[ $nbad = 0 ] && pass=$((pass + 1)) || fail=$((fail + 1))
+	fi
+fi
+
 # ---- system headers
 for a in "$here"/sys/*.args; do
 	[ -f "$a" ] || continue
