@@ -13,6 +13,8 @@ define function sum_all[T: has __plus__](const xs: list[T], const start: T) -> T
 define function minus[T: has __plus__](const a: T) -> T: { return a - a }
 define function plus1[T: has __plus__](const a: T) -> T: { return a + 1 }
 define function odd[T: has __frobnicate__](const a: T) -> T: { return a }
+define function lt[T: has __less__](const a: T, const b: T) -> bool: { return a < b }
+define function chain[T: has __plus__](const a: T) -> bool: { return lt(a, a) }
 define function main() -> None: {
    println(sum_all([Plain()], Plain()))
    println(sum_all([1, 2], 0), sum_all([[1], [2]], [0]))

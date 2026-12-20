@@ -19,19 +19,26 @@ error[S0047 generic-bound]: '__frobnicate__' in the constraint of T is not an op
    |                            ^^^^^^^^^^^^^^ unknown operator method
    = help: the names are the operator methods of the language: __plus__, __minus__, __times__, __divide__, __int_divide__, __modulo__, __power__, __less__, __greater__, __less_eq__, __greater_eq__, __negative__, __bit_and__, __bit_or__, __bit_xor__, __bit_shl__, __bit_shr__
 
-error[S0047 generic-bound]: the type argument Plain for T of 'sum_all' has no `__plus__`: `T: has __plus__` needs `a op b` to work on two values of that type
-  --> bad_generic_has.Y:17:12
+error[S0047 generic-bound]: the type argument T for T of 'lt' has no `__less__`: `T: has __less__` needs `a op b` to work on two values of that type
+  --> bad_generic_has.Y:17:70
    |
-17 |    println(sum_all([Plain()], Plain()))
+17 | define function chain[T: has __plus__](const a: T) -> bool: { return lt(a, a) }
+   |                                                                      ^^ breaks the constraint T: has __less__
+   = help: use a type that has it (a number or str for the arithmetic and ordering operators, or a class that defines `__less__`)
+
+error[S0047 generic-bound]: the type argument Plain for T of 'sum_all' has no `__plus__`: `T: has __plus__` needs `a op b` to work on two values of that type
+  --> bad_generic_has.Y:19:12
+   |
+19 |    println(sum_all([Plain()], Plain()))
    |            ^^^^^^^ breaks the constraint T: has __plus__
    = help: use a type that has it (a number or str for the arithmetic and ordering operators, or a class that defines `__plus__`)
 
 error[S0047 generic-bound]: the type argument bool for T of 'sum_all' has no `__plus__`: `T: has __plus__` needs `a op b` to work on two values of that type
-  --> bad_generic_has.Y:20:12
+  --> bad_generic_has.Y:22:12
    |
-20 |    println(sum_all([true], false))
+22 |    println(sum_all([true], false))
    |            ^^^^^^^ breaks the constraint T: has __plus__
    = help: use a type that has it (a number or str for the arithmetic and ordering operators, or a class that defines `__plus__`)
 
-error: could not compile bad_generic_has.Y (5 errors)
+error: could not compile bad_generic_has.Y (6 errors)
 rc=1
