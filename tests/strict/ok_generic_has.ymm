@@ -11,22 +11,18 @@ define class Vec: {
    #private:
 }
 define function sum_all[T: has __plus__](const xs: list[T], start: T) -> T: {
-   let acc: T = start
-   for const x in xs do: { acc = acc + x }
-   return acc
+   for const x in xs do: { start = start + x }
+   return start
 }
 define function bump[T: has __plus__](a: T) -> T: {
-   let t: T = a
-   t += a
-   return t
+   a += a
+   return a
 }
 define function biggest[T: has __less__](const a: T, const b: T) -> T: {
    if a < b: { return b }
    return a
 }
-define function range_of[T: has __less__ and __plus__](const xs: list[T]) -> T: {
-   let best: T = xs[0]
-   let acc: T = xs[0]
+define function range_of[T: has __less__ and __plus__](const xs: list[T], best: T, acc: T) -> T: {
    for const x in xs do: {
       if best < x: { best = x }
       acc = acc + x
@@ -46,7 +42,7 @@ define function main() -> None: {
    println(sum_all([Vec(1, 2), Vec(3, 4)], Vec(0, 0)).show())
    println(bump(21), bump("ab"), bump(Vec(1, 1)).show())
    println(biggest(3, 7), biggest("b", "a"), biggest(2.5, 1.5), biggest(Vec(1, 1), Vec(2, 2)).show())
-   println(range_of([4, 9, 2]), range_of(["x", "y"]))
+   println(range_of([4, 9, 2], 4, 4), range_of(["x", "y"], "x", "x"))
    println(flip(5), flip(2.5), flip(Vec(1, 2)).show())
    let a := Acc(10)
    a.add(5).add(6)

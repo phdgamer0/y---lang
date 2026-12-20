@@ -230,7 +230,7 @@ TypeP strictUserCall(StrictTc &ck, Expr *node, std::vector<Expr *> &args, std::v
 				if (!gi || !wi || gi->generic != wi->generic || gi->args.size() != wi->args.size()) continue;
 				for (size_t k = 0; k < gi->args.size(); k++)
 					if (gi->args[k] != wi->args[k] && (strictAssignable(gi->args[k], wi->args[k]) || strictAssignable(wi->args[k], gi->args[k])))
-						varianceHelp = "`" + a->str() + "` and `" + p->str() + "` are different types (as `list[Circle]` is not a `list[Shape]`): the value can be changed through either name, and natively they are two classes. Make the value with the wanted type (`let b: " + p->str() + " = " + gi->generic + "(...)` takes the type argument from the declaration), or write the function for any argument: `[S: Shape](b: " + gi->generic + "[S])`";
+						varianceHelp = "`" + a->str() + "` and `" + p->str() + "` are different types (as `list[Circle]` is not a `list[Shape]`): the value can be changed through either name, and natively they are two classes. Make the value with the wanted type (`let b: " + p->str() + " = " + gi->generic + "(...)` takes the type argument from the declaration), or give the function a type parameter: `[S](b: " + gi->generic + "[S])` (a constraint such as `[S: Shape]` gives it the members it needs)";
 			}
 			Diagnostic &d = ck.err(arity ? "bad-call" : varianceHelp.empty() ? "type-mismatch" : "generic-variance", "cannot call " + shown + ": " + problems[0] + (varianceHelp.empty() ? "" : ": a generic class is invariant"), node->line, node->col, "", "");
 			if (!varianceHelp.empty()) d.helps.push_back(varianceHelp);

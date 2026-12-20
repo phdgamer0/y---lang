@@ -59,12 +59,12 @@ warning[W0001 unused-variable]: 'd' is never read
    = suggestion: mark it as unused on purpose: `_d`
 27 ~    let _d: Box[int | str] = Box[int](1)
 
-error[S0017 type-mismatch]: cannot initialise 'd': found Box[int], expected Box[int | str]
+error[S0058 generic-variance]: cannot initialise 'd': found Box[int], expected Box[int | str]: a generic class is invariant
   --> bad_generic_classes.Y:27:28
    |
 27 |    let d: Box[int | str] = Box[int](1)
    |                            ^^^ Box[int]
-   = help: the only implicit conversion is int to float (and int to bigint)
+   = help: `Box[int]` and `Box[int | str]` are different types (as `list[Circle]` is not a `list[Shape]`): the value can be changed through either name, and natively they are two classes. Make the value with the wanted type (`let b: Box[int | str] = Box(...)` takes the type argument from the declaration), or give the function a type parameter: `[S](b: Box[S])` (a constraint such as `[S: Shape]` gives it the members it needs)
 
 warning[W0001 unused-variable]: 'e' is never read
   --> bad_generic_classes.Y:28:8
@@ -129,11 +129,12 @@ error[S0017 type-mismatch]: cannot call 'Box[int].put': argument 1 ('v') is str 
    |     ^
    = help: the definition is put(v: int) -> None
 
-error[S0017 type-mismatch]: cannot call 'takes': argument 1 ('b') is Box[int] but the parameter is Box[int | str]
+error[S0058 generic-variance]: cannot call 'takes': argument 1 ('b') is Box[int] but the parameter is Box[int | str]: a generic class is invariant
   --> bad_generic_classes.Y:34:4
    |
 34 |    takes(Box[int](2))
    |    ^^^^^
+   = help: `Box[int]` and `Box[int | str]` are different types (as `list[Circle]` is not a `list[Shape]`): the value can be changed through either name, and natively they are two classes. Make the value with the wanted type (`let b: Box[int | str] = Box(...)` takes the type argument from the declaration), or give the function a type parameter: `[S](b: Box[S])` (a constraint such as `[S: Shape]` gives it the members it needs)
    = help: the definition is takes(b: Box[int | str]) -> None
 
 error[S0042 generic-arity]: 'Box' takes 1 type argument(s), got 2

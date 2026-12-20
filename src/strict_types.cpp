@@ -61,7 +61,7 @@ void StrictTc::mismatch(const std::string &what, TypeP got, TypeP want, Expr *at
 				related = related || (gi->args[i] != wi->args[i] && (strictAssignable(gi->args[i], wi->args[i]) || strictAssignable(wi->args[i], gi->args[i])));
 			if (related) {
 				err("generic-variance", "cannot " + what + ": found " + got->str() + ", expected " + want->str() + ": a generic class is invariant", at->line, at->col, "", got->str())
-					.helps.push_back("`" + got->str() + "` and `" + want->str() + "` are different types (as `list[Circle]` is not a `list[Shape]`): the value can be changed through either name, and natively they are two classes. Make the value with the wanted type (`let b: " + want->str() + " = " + gi->generic + "(...)` takes the type argument from the declaration), or write the function for any argument: `[S: Shape](b: " + gi->generic + "[S])`");
+					.helps.push_back("`" + got->str() + "` and `" + want->str() + "` are different types (as `list[Circle]` is not a `list[Shape]`): the value can be changed through either name, and natively they are two classes. Make the value with the wanted type (`let b: " + want->str() + " = " + gi->generic + "(...)` takes the type argument from the declaration), or give the function a type parameter: `[S](b: " + gi->generic + "[S])` (a constraint such as `[S: Shape]` gives it the members it needs)");
 				return;
 			}
 		}

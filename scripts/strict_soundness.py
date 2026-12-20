@@ -64,6 +64,7 @@ def main():
             continue
         out = list(src)
         for L, name, ty in sorted(set(lets), key=lambda t: (-t[0], t[1])):
+            if L > len(src): continue # a `let` of an instance of an imported generic: its line is a line of the module
             text = src[L - 1]
             if not re.match(r"\s*let\s", text) or text.count("{") != text.count("}") or text.rstrip().endswith(("{", "(", ",")):
                 continue

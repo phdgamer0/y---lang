@@ -3,7 +3,7 @@ error[S0058 generic-variance]: cannot call 'show': argument 1 ('b') is Box[Circl
    |
 29 |    println(show(c))
    |            ^^^^
-   = help: `Box[Circle]` and `Box[Shape]` are different types (as `list[Circle]` is not a `list[Shape]`): the value can be changed through either name, and natively they are two classes. Make the value with the wanted type (`let b: Box[Shape] = Box(...)` takes the type argument from the declaration), or write the function for any argument: `[S: Shape](b: Box[S])`
+   = help: `Box[Circle]` and `Box[Shape]` are different types (as `list[Circle]` is not a `list[Shape]`): the value can be changed through either name, and natively they are two classes. Make the value with the wanted type (`let b: Box[Shape] = Box(...)` takes the type argument from the declaration), or give the function a type parameter: `[S](b: Box[S])` (a constraint such as `[S: Shape]` gives it the members it needs)
    = help: the definition is show(b: Box[Shape]) -> str
 
 warning[W0044 never-changed]: 'back' is never changed
@@ -20,7 +20,7 @@ error[S0058 generic-variance]: cannot initialise 'back': found Box[Shape], expec
    |
 30 |    let back: Box[Circle] = ok
    |                            ^^ Box[Shape]
-   = help: `Box[Shape]` and `Box[Circle]` are different types (as `list[Circle]` is not a `list[Shape]`): the value can be changed through either name, and natively they are two classes. Make the value with the wanted type (`let b: Box[Circle] = Box(...)` takes the type argument from the declaration), or write the function for any argument: `[S: Shape](b: Box[S])`
+   = help: `Box[Shape]` and `Box[Circle]` are different types (as `list[Circle]` is not a `list[Shape]`): the value can be changed through either name, and natively they are two classes. Make the value with the wanted type (`let b: Box[Circle] = Box(...)` takes the type argument from the declaration), or give the function a type parameter: `[S](b: Box[S])` (a constraint such as `[S: Shape]` gives it the members it needs)
 
 error: could not compile bad_generic_variance.Y (2 errors, 1 warning)
 rc=1

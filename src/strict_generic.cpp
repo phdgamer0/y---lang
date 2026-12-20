@@ -202,7 +202,7 @@ const GenInst *request(const std::string &generic, const std::vector<TypeP> &arg
 		if (args[i]->k == TK::Invalid) return nullptr;
 		key += (i ? ", " : "") + args[i]->str();
 		ikey += (i ? ", " : "") + args[i]->str();
-		if (args[i]->k == TK::Var && !args[i]->args.empty() && !(i < d->second.tparams.size() && args[i]->name == d->second.tparams[i])) // a constrained parameter of another generic is a different type from an unconstrained one of the same name
+		if (args[i]->k == TK::Var && !args[i]->args.empty()) // a constrained parameter is another type than an unconstrained one of the same name, and than one with other constraints (`[T: has __plus__]` calling `[T: has __plus__ and __less__]`)
 			ikey += "#" + std::to_string(reinterpret_cast<uintptr_t>(args[i]));
 	}
 	key += "]";
