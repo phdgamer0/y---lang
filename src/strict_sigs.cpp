@@ -1310,7 +1310,7 @@ serial.close() -> None
 @Csv.stringify(list[list[str]], str?) -> str
 @Itertools.chain(list[list[T]]) -> list[T]
 @Itertools.product(list[T], list[U]) -> list[tuple[T, U]]
-@Itertools.zip_longest(list[T], list[U], V) -> list[tuple[T | V, U | V]]
+@Itertools.zip_longest(list[T], list[T], T) -> list[tuple[T, T]]
 @Itertools.combinations(list[T], int) -> list[list[T]]
 @Itertools.permutations(list[T], int?) -> list[list[T]]
 @Itertools.windows(list[T], int) -> list[list[T]]

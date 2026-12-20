@@ -87,7 +87,7 @@ Not there yet: handles for a running child (spawn, pipes, wait, kill); the call 
 
 ## Itertools and Collections (functions over lists)
 
-* `Itertools.chain(lists)`, `product(a, b)` -> list of pairs, `zip_longest(a, b, fill)`, `combinations(items, k)`, `permutations(items, k = all)`, `windows(items, n)`, `group_runs(items)` (equal neighbours together). Results are lists (not lazy); more than 5 million results is a `RuntimeError`.
+* `Itertools.chain(lists)`, `product(a, b)` -> list of pairs, `zip_longest(a, b, fill)` (a, b and fill of one type in strict files), `combinations(items, k)`, `permutations(items, k = all)`, `windows(items, n)`, `group_runs(items)` (equal neighbours together). Results are lists (not lazy); more than 5 million results is a `RuntimeError`.
 * `Collections.counter(items)` -> `dict[T, int]` in first-seen order; `most_common(counts, n = all)` -> list of `(item, count)`; `bisect_left(sorted, x)`, `bisect_right(sorted, x)`.
 * Heaps are list methods already (`MinHeapPush`, `MaxHeapPop`, ...); `chunk` is a list method.
 * Not done: Deque, DefaultDict, OrderedDict (dicts are ordered), `Json` (the `json` type and its functions exist already), datetime objects, seeded generator objects, spawned processes. They need object types in the checker and both native backends.

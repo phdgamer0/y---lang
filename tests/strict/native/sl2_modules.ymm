@@ -8,7 +8,7 @@ define function main() -> None: {
    println(Encoding.base64_encode("hello world"), Encoding.base64_decode("aGVsbG8gd29ybGQ="), Encoding.base64_encode("ab", true))
    println(Encoding.hex_encode("hi!"), Encoding.hex_decode("686921"), Encoding.url_encode("a b&c=d/é"), Encoding.url_decode("a%20b+c"))
    ~ Csv
-   let const rows := Csv.parse("name,age\n\"Smith, J\",42\n\"say \"\"hi\"\"\",7\n")
+   let rows := Csv.parse("name,age\n\"Smith, J\",42\n\"say \"\"hi\"\"\",7\n")
    println(rows, length(rows))
    print(Csv.stringify(rows))
    println(Csv.parse("a;b\n1;2", ";"))
@@ -16,7 +16,7 @@ define function main() -> None: {
    println(Itertools.chain([[1, 2], [3], [4, 5, 6]]), Itertools.product([1, 2], ["a", "b"]))
    println(Itertools.combinations([1, 2, 3, 4], 2), Itertools.permutations([1, 2, 3], 2))
    println(Itertools.windows([1, 2, 3, 4], 2), Itertools.group_runs([1, 1, 2, 3, 3, 3]))
-   println(Itertools.zip_longest([1, 2, 3], ["a"], "-"))
+   println(Itertools.zip_longest(["x", "y", "z"], ["a"], "-"))
    ~ Collections
    let const counts := Collections.counter(["a", "b", "a", "c", "a", "b"])
    println(counts, Collections.most_common(counts, 2))
