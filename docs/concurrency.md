@@ -88,7 +88,7 @@ rw.try_read()   rw.try_write()           ~ the guard, or None when the lock is n
 * Writer preference: a reader that arrives while a writer waits queues behind it, even if other readers hold the lock; locks are handed to the waiters in order
   (a run of readers at the front enters together). No upgrade or downgrade: `write()` while the task holds a `read()` guard is `DeadlockError` ("use write() from the
   start"), `read()` while it holds the write guard too. A deadlock cycle through RwLocks and Mutexes and joins is found like before (the reader set is searched).
-  A read guard is `@const`: a write through it is `ConstError` (and the strict S-code `read-guard-write`, S0051). `@rw` is the capture, as for `Mutex`.
+  A read guard is `@const`: a write through it is `ConstError` (and the strict S-code `read-guard-write`, S0057). `@rw` is the capture, as for `Mutex`.
 
 ```
 t.cancel_after(2.5)          ~ seconds; the task gets DeadlineError after 2.5 s; 0 or None clears; negative or NaN is ValueError
@@ -130,7 +130,7 @@ println(t.join())
   there are no FFI handles in the VM yet (hook: `spawnImpl` in `src/conc.cpp`).
 
 Strict files: `RwLock[T]` (`read()`, `write()` give `T`; `try_read()`, `try_write()` give `T | None`), `Thread[R]`, `t.cancel_after(num | None)`, `t.timed_out()`, `spawn f(x) at high`,
-`Task.map` gives `list[R]`, `Task.fold` gives its accumulator type, `Thread.start(f, x)` gives `Thread[R]`; a write through a read guard is S0051 `read-guard-write`.
+`Task.map` gives `list[R]`, `Task.fold` gives its accumulator type, `Thread.start(f, x)` gives `Thread[R]`; a write through a read guard is S0057 `read-guard-write`.
 Lambdas given to `Task.each/map/fold` go through the same capture checks as `spawn<<>>` (S0048). Not done in the checker: the "items is deeply copied" note.
 
 ### Read paths and hidden mutation (audit for several workers)
@@ -149,7 +149,7 @@ A `RwLock` read guard may be used by several workers at once, so reading a value
 | `InstanceObject::fields` | `operator[]` on a missing key inserts | clean on the property read (find); the 6 `fields[...]` uses in `vm.cpp` are in the set-property / define-field paths; other native methods not audited, confirm with TSan when workers exist |
 | collector: `gc_marked`, `gc_next/prev`, `gcHead` | the collector writes marks; allocation links into one list | stop-the-world at one worker; per-worker lists in a multi-worker design |
 
-Strict backstop: a write through a read guard (assignment, a changing method, `r[i] = v`) is `read-guard-write` (S0051). Calling a cached function from a reader is not refused (the open row above).
+Strict backstop: a write through a read guard (assignment, a changing method, `r[i] = v`) is `read-guard-write` (S0057). Calling a cached function from a reader is not refused (the open row above).
 
 ## Strict files (`#mode=strict`)
 

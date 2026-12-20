@@ -342,7 +342,7 @@ Owner answers (dialog 2026-12-20) to the questions above:
 * **Q3.** A first release with all counts atomic (`YS_ATOMIC_RC`) is an internal milestone only (for TSan), not a release.
 * **Q4.** Workers = hardware threads for native; `--workers=1` always for the VM and under `--deterministic`.
 * **Q5.** The VM stays single worker. `Thread.start` in the VM is a coroutine on the one worker (option b).
-* **Q6.** `RwLock` and hidden mutation: audit the read paths (list in `docs/concurrency.md`, "Read paths and hidden mutation"), fix what is cheap, and the strict checker refuses writes through a read guard as a backstop (S0051 `read-guard-write`).
+* **Q6.** `RwLock` and hidden mutation: audit the read paths (list in `docs/concurrency.md`, "Read paths and hidden mutation"), fix what is cheap, and the strict checker refuses writes through a read guard as a backstop (S0057 `read-guard-write`).
 * **Q7.** `cancel_after` ends the task with a subclass of `CancelledError` (still not an `Error`). **Name deviation:** the question called it `TimeoutError`, but `TimeoutError` already exists as an ordinary `Error` (`RuntimeError` child, raised by Channel `send`/`recv`/`select`/join timeouts, error code -3520000), and it cannot also be a `CancelledError`. The new class is `DeadlineError` (code -3590000, appended at the end of the table so no code shifts). If the owner wants the name `TimeoutError` for it, the channel timeouts would have to change name first: not done.
 * **Q8.** Priorities `low`, `normal`, `high` with inheritance (A). No `realtime`, no numbers.
 * **Q9.** FFI library handles are pinned to the thread that opened them, `ThreadAffinityError` on another thread (A); no hand-off. Not built: the VM has no FFI handles yet (hook and TODO in `spawnImpl`).
