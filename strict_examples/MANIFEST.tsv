@@ -3948,7 +3948,7 @@ book/ch17/deadlock_lock.ymm	strict	yes
 book/ch17/deadlock_quiet.ymm	strict	yes	
 book/ch17/filestream_local.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: unknown class 'Direction' in class[Direction] of 'D' (the original catches an error and prints it)
 book/ch17/join_twice.ymm	strict	yes	
-book/ch17/lambda_transfer.ymm	strict	no	expression without a type at 8:16
+book/ch17/lambda_transfer.ymm	strict	yes	
 book/ch17/lost_update.ymm	strict	yes	
 book/ch17/lost_update_fixed.ymm	strict	yes	
 book/ch17/many_tasks.ymm	strict	yes	
