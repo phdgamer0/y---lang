@@ -2710,7 +2710,7 @@ book/ch10/inc4.ymm	strict	yes
 book/ch10/inc5.ymm	strict	yes	
 book/ch10/inc6.ymm	strict	yes	
 book/ch10/inc7.ymm	strict	yes	
-book/ch10/info1.ymm	strict	no	field of type set[str] at 17:30
+book/ch10/info1.ymm	strict	no	attribute .__var_count__ at 17:13
 book/ch10/inh1.ymm	strict	yes	
 book/ch10/insp1.ymm	strict	yes	
 book/ch10/insp2.ymm	strict	yes	
@@ -3526,7 +3526,7 @@ book/ch14/fs_methods.ymm	strict	yes
 book/ch14/fs_new.ymm	strict	no	variable type Path at 8:4
 book/ch14/fs_safeopen.ymm	strict	no	library result of type file | bool at 6:22
 book/ch14/fs_truncate.ymm	strict	yes	
-book/ch14/fs_types.ymm	strict	no	function result type Permission at 4:1
+book/ch14/fs_types.ymm	strict	no	function result type Permission of mode_of at 4:1
 book/ch14/logbook.ymm	strict	no	function returning a dict (the VM folds a call with constant arguments at compile time and the folded dict comes back with its keys re-inserted: another order) at 12:1
 book/ch14/logtools.ymm	strict	no	function returning a dict (the VM folds a call with constant arguments at compile time and the folded dict comes back with its keys re-inserted: another order) at 12:1
 book/ch14/math_argcount.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: wrong number of arguments for Math.Sqrt: got 0 (the original ends with E0020 MissingArgumentError)
