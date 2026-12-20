@@ -1151,6 +1151,7 @@ range.reverse(bool) -> range
 @Math.Exp(num) -> float
 @Math.Hypot(num, num) -> float
 @Math.Lerp(num, num, num) -> float
+@Math.Isqrt(int) -> int
 @Math.Gcd(int, int) -> int
 @Math.Gcd(bigint, bigint) -> bigint
 @Math.Lcm(int, int) -> int
@@ -1188,6 +1189,9 @@ range.reverse(bool) -> range
 @Os.FileSize(str) -> int
 @Os.Cwd() -> str
 @Os.ListNames(str) -> list[str]
+@Os.Walk(str) -> list[str]
+@Os.Glob(str) -> list[str]
+@Os.MTime(str) -> float
 # ---- vector (library Vector)
 vector[T].dimension() -> int
 vector[T].magnitude() -> float
@@ -1218,12 +1222,14 @@ vector[T].map(function[(T) -> U]) -> list[U]
 @Math.RoundToPower(int, num) -> int | float
 @Math.RoundToPower(float, num) -> float
 # ---- module Random, rest
+@Random.Seed(int) -> None
 @Random.Shuffle(list[T]) -> list[T]
 @Random.Shuffle(str) -> str
 @Random.Shuffle(tuple[T, ...]) -> tuple[T, ...]
 # ---- module Time, rest
 @Time.Format(num, str) -> str
 @Time.Local(num) -> dict[str, int]
+@Time.Parse(str, str) -> float
 # ---- module Os, rest
 @Os.Make(str, str) -> None
 @Os.Remove(str, bool?) -> None

@@ -314,6 +314,11 @@ void Interpreter::registerMathModules() {
 		define("RandFloat", [=](const vector<Value> &args, int l, int c) {
 			return Value::Float(ylt::RandFloat());
 		}, "");
+		// Stdlib 2: a reproducible sequence (the generator of the current task)
+		define("Seed", [=](const vector<Value> &args, int l, int c) {
+			getGen().seed((std::mt19937::result_type)args[0].asInt());
+			return Value::None();
+		}, "seed:i");
 		define("RandChoice", [=](const vector<Value> &args, int l, int c) {
 			if (args.size() != 1)
 				throw ArgumentError("RandChoice() expects 1 argument", l, c);
