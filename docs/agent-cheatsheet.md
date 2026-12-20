@@ -1,0 +1,249 @@
+# y-- cheat sheet for AI agents (strict mode first)
+
+One page of syntax, library signatures and traps, for an agent that has to write y-- (`.ymm`) code. Every program block below was run with `ymm`.
+Signatures come from `src/strict_sigs.cpp` (the strict checker's tables), the other docs are the long form: `docs/generics.md`, `docs/closures.md`,
+`docs/stdlib-2.md`, `docs/std-streams.md`, `docs/strict-mode-design.md`, `docs/book/appendix-e-grammar-summary.html` (grammar).
+
+## Rules that decide everything
+
+1. **Compare with `===` and `!==`. Never `==` / `!=`: they compare truthiness** (`1 == 2` is `true`; the lint W0018 warns). `1 === 1.0` is `false`: convert first.
+2. Strict file = first line `#mode=strict`. Every parameter has a type, every function has `-> T` (`-> None` if it returns nothing), every `let` has `:=` or `: T =`.
+3. Only `let`, `define` and `import` may stand at the top level. `main()` or `main(args: list[str])` is **called by itself**: never write `main()`.
+4. Comments: `~ to end of line` (may contain anything); a backtick pair `` `...` `` is a block/doc comment and **a backtick inside it ends it**, so never quote code in one.
+5. `length(x)` is a function, there is no `x.length()`. `string(x)`, `int(x)`, `float(x)`: there is no `str(x)`. `from` is a keyword (not a name).
+6. `let x = e` is S0001 in strict code. A bare `[]`, `{}` or `list` needs a type: `let xs: list[int] = []`.
+7. Run with `ymm --quiet f.ymm` (no "Program finished" line on stderr). Warnings are loud (W0044 "never changed"): write `const` where it says so.
+
+## Declarations
+
+```ymm
+#mode=strict
+import Os                                    ~ library module: Os.Exists(...)
+import * from Random                         ~ all names; or: import Hypot, Gcd from Math
+let const LIMIT: int = 10                    ~ top-level let: type needed, `const` for constants
+
+define class Color: inherits Enum: {         ~ enum: members are ints (or strs with = "x")
+   #public:
+      let RED
+      let GREEN
+      let BLUE = 10
+   #protected:
+   #private:                                 ~ all three tags are required, even if empty
+}
+
+define class Animal: {
+   #public:
+      define function __construct__(name: str) -> object: { let self.name: str = name }
+      define function speak() -> str: { return "..." }
+   #protected:
+   #private:
+}
+define class Dog: inherits Animal: {
+   #public:
+      define function __construct__(name: str) -> object: { super().__construct__(name) }
+      define function speak() -> str: { return "woof" }       ~ same result type as the parent (no covariance)
+   #protected:
+   #private:
+}
+
+define function area(s: Animal) -> int: {
+   if s is Dog as d: { return length(d.name) }                  ~ narrowing: is T / is T as n
+   return 0
+}
+define function add(const a: int, b: int = 1) -> int: { return a + b }   ~ const param: read-only; default value
+define function bump(@n: int) -> None: { n += 1 }                          ~ @ = by reference; call bump(@k)
+define function find(d: dict[str, int], k: str) -> int | None: {
+   if k is in d: { return d[k] }
+   return None
+}
+define function first[T](const xs: list[T]) -> T: { return xs[0] }     ~ generic: first([4, 5]) or first[int]([4])
+define function total[T: int | float](const xs: list[T], const z: T) -> T: {
+   let acc: T = z
+   for const x in xs do: { acc = acc + x }
+   return acc
+}
+define class Stack[T]: {
+   #public:
+      define function __construct__() -> object: { let self.items: list[T] = [] }
+      define function push(const x: T) -> Stack[T]: { self.items.append(x) return self }
+      define function pop() -> T: { return self.items.pop() }
+   #protected:
+   #private:
+}
+define function counter(start: int) -> function[() -> int]: {
+   let n := start
+   return define lambda function<<@n>>() -> int: { n += 1 return n }   ~ capture list: @n ref, @const n, $n deep copy, n copy, *
+}
+
+define function main() -> None: {
+   let a := 5                                ~ := fixes the type from the value (int)
+   let b: float = 2.5                        ~ int widens to float, never the reverse
+   let const c := "hi"                       ~ const: any later write is S0026
+   let xs: list[int] = [1, 2, 3]
+   let d: dict[str, int] = {"a": 1}
+   let e: set[int] = {1, 2}
+   let t: tuple[int, str] = (1, "x")
+   let lo, hi := 1, 2                        ~ unpack needs := (not `=`); with types: let x: int, y: int = 3, 4
+   let p: int | None = None                  ~ union; test before use (S0024 otherwise)
+   let st := Stack[int]()
+   st.push(1).push(2)
+   let f := counter(10)
+   let sq := define lambda function(x: int) -> int: { return x * x }
+   println(a, b, c, xs, d, e, t, lo, hi, p, st.pop(), f(), f(), sq(4), area(Dog("rex")), Color.BLUE, first(xs))
+   println(total([1, 2, 3], 0), find(d, "a"), add(1), add(1, 2), Os.Exists("/tmp"))
+   let k := 1
+   bump(@k)
+   println(k)
+}
+```
+
+**Copy rules** (checked): `let b := a`, `let b: T = a`, a by-value parameter and a return copy the *container* (the elements stay shared; objects are always shared). `@a` shares the variable,
+`$a` deep-copies, `[t]` puts `t` itself into the list (shared), `[$t]` a copy. `let copy := v` with `v` another variable makes a new container: append to `copy` and `v` is unchanged.
+Fixed-width types `int8`..`uint64`, `float32`, `bigint`, `bytes` exist (`docs/fixed-width-proto.md`, `docs/bytes-type.md`).
+
+## Control flow
+
+```ymm
+#mode=strict
+define function main() -> None: {
+   let xs: list[int] = [1, 2, 3, 4, 5]
+   for const x in xs do: { print(x) }                         ~ for const i, x in enumerate(xs); for const k, v in dict
+   for const i in 1..4 do: { print(i) }                       ~ 1..4 is half-open: 1 2 3; also range(a, b, step)
+   for let j = 0 if j < 3 then j++ do: { print(j) }           ~ C-style loop
+   let n := 0
+   while n < 3 do: { n += 1 }
+   do: { n += 1 } while n < 5
+   if n === 5: { println("five") } elif n > 5: { println("big") } else: { println("small") }
+   let word := "yes" if n > 0 else "no"                       ~ ternary
+   let sq: list[int] = [x * x for x in xs if x % 2 === 1]     ~ also {k: v for ...}, {x for ...}
+   switch n: {
+      case 1 then do: { println("one") break }                ~ every case MUST end in break (or return) or it loops forever
+      case 5 do: { println("five") break }                    ~ `then do` on all but the last case; last case before default: `do`
+      default do: { println("other") break }
+   }
+   try: {
+      let z: int = n // 0
+      println(z)
+   } catch DivisionByZeroError as e do: {                     ~ several: catch A, B as e do: ; then do: = another catch follows
+      println("caught", e.message)
+   } finally do: { println("fin") }
+   try: { throw ValueError("bad") } catch ValueError as e do: { println(e.message) }
+   assert n === 5, "n must be 5"
+   println(word, sq, xs[1:3], xs[-1], xs[::2], f"n={n} pi={3.14159:.2f} {"ab":>5}")
+}
+```
+
+Operators: `and or not`, bit ops `& | ^^ << >>` (`^` and `|` on bools are logical xor/or), `**`, `//` (int division), `/` (always float), `%`, `x is int`, `x is in d` (key / member), `is not`.
+Calls: keyword arguments `f(1, c = 9)`; `*xs` and `**d` spread. Errors: `Error`, `ValueError`, `TypeError`, `IndexError`, `KeyError`, `IOError`, `FileNotFoundError`, `EOFError`, `TimeoutError`, `ConstError`, `OverflowError`, `DivisionByZeroError`; user errors: `define class AppError: inherits Error: {...}`; `ymm explain` lists all.
+
+## Which methods change the receiver (the biggest trap)
+
+| type | **mutates the receiver** (and returns it) | returns a new value, receiver untouched |
+|---|---|---|
+| `str` | `upper lower capitalize casefold swapcase title reverse sort trim trim_left trim_right strip lstrip rstrip center ljust rjust pad_left pad_right zfill replace replace_first replace_last remove remove_prefix remove_suffix insert append indent dedent wrap truncate repeat squeeze snake_case kebab_case camel_case slug escape unescape resize` | `split lines words chars find rfind count index contains startswith endswith starts_with ends_with partition before after between to_int to_float is_alpha is_digit is_alnum is_space is_upper is_lower` and **the twins** `uppered lowered trimmed stripped replaced reversed sorted ...` (past participle of each mutating name) |
+| `list` | `append insert remove(value) pop pop(i) clear extend sort sort_by reverse shuffle rotate unique dedup fill swap resize retain remove_if remove_all repeat MinHeapPush MinHeapPop ...` | `sorted sorted(true) sorted_by reversed map filter select reject take drop flatten compact copy zip enumerate chunk partition windows first last min max sum average contains index join(sep) find fold` |
+| `dict` | `clear update pop merge get_default get_or_insert merge_with` | `get(k) get(k, default) keys values items copy has_key map_values filter_keys sorted_keys invert` |
+| `set` | `add remove discard pop clear add_all remove_all` | `union intersection difference symmetric_difference issubset to_list copy` |
+
+`let s: str = "  x "; s.trim()` **changes `s`**. Copy first, `($s).trim()`, or use the twin `s.trimmed()`. A mutating str method on a `const` string is S0026 (use the twin).
+No `str.join`: `["a", "b"].join(",")`. `list.sorted()` returns a list, `list.sort()` returns the list but you rarely want it. `dict.get(k)` is `V | None`; `d[k]` raises `KeyError`.
+
+## Library signatures (module name, then `import Name`)
+
+**global functions**: `println(*any)`, `print(*any)`, `length(x)`, `input()`, `input(prompt)` (`EOFError` at end of input), `int(x) float(x) bool(x) string(x) bigint(x)`, `range(a[, b[, step]])`, `min max sum abs round(x[, nd])`, `chr ord divmod clamp sorted(xs[, desc]) reversed enumerate(xs[, start]) zip any all typeof repr`.
+
+**System**: `Exit(int?)`, `Args() -> list[str]` (script name first, `--` kept), `Argv() -> list[str]` (the words after the script, `--` dropped), `ProcessId() -> int`, `Platform() -> str`, `ReadKey() -> str`.
+Streams: `System.stdout`, `System.stderr` are `OutStream`: `write(str)`, `write_line(str?)`, `flush()`; `System.stdin` is `InStream`: `read_line() -> str`, `read() -> str`, `lines() -> list[str]` (`read_line` raises `EOFError` at the end, like `input()`).
+
+**Os** (paths are `str`): `Exists(path) -> bool` (also `Exists(dir, name)`), `IsFile IsDir -> bool`, `FileSize -> int`, `MTime -> float`, `Cwd() -> str`, `Cd(path)`, `ListNames(dir) -> list[str]` (names only, directory order), `Walk(dir) -> list[str]` (files below dir, sorted),
+`Glob(pattern) -> list[str]` (`* ? **/`, sorted), `Make(dir, name)` (creates an empty file), `MkDir(path)`, `Remove(path, missing_ok = false)` (raises if missing; not for dirs), `RmDir(path, recursive?)`, `Rename(old, new)`, `Copy(from, to)`,
+`Env(name) -> str | None`, `SetEnv(name, value)`. Commands: `Exec(cmd) -> str` (stdout only, no status), `Console(cmd) -> int` (output goes to the terminal, returns the exit code), `Run(cmd) -> tuple[str, str, int]` (stdout, stderr, status; through the shell).
+
+**Process** (no shell, no kwargs): `Process.run(args: list[str], input = "", cwd = "", timeout = 0.0, env = []) -> tuple[str, str, int]`, `Process.which(name) -> str | None`.
+
+**FileStream** (`import FileStream`): `FileStream.open(path, *flags) -> file`; flags are ints OR-ed by listing them: `FileStream.Direction.READ | WRITE | READ_WRITE | APPEND | CREATE | TRUNCATE | EXCLUSIVE`, `FileStream.Mode.TEXT | BINARY`;
+`safe_open(path) -> file | None`. File methods: `read() -> str`, `read_lines() -> list[str]`, `read_line() -> str | None`, `write(any)` (`write(x, true)` empties the file first), `write_bytes`, `read_bytes(n?)`, `seek(n[, whence])`, `tell()`, `rewind()`, `eof()`, `size()`, `flush()`, `close()`, `truncate(n?)`, `path()`, `remove()`.
+Write a file: `FileStream.open(p, FileStream.Direction.WRITE, FileStream.Direction.CREATE, FileStream.Direction.TRUNCATE)`; read: `FileStream.open(p, FileStream.Direction.READ)`. Always `close()`.
+
+**Regex** (PCRE2, subject is bytes; `(*UTF)` at the start reads UTF-8; double the backslash in a string: `"\\d+"`): `match(p, s) -> bool` (whole string), `search(p, s) -> list[str]` (match then groups), `find_all(p, s) -> list[str]`, `replace(p, s, text)` (`$1`, `$&`, `$<name>`),
+`span(p, s, start = 0) -> list[int]` (`[start0, end0, start1, end1, ...]` byte offsets, `[]` when none), `spans(p, s)`, `find_iter(p, s) -> list[list[str]]`, `named(p, s) -> dict[str, str]`, `count`, `split(p, s, max = 0)`, `escape(text)`, `replace_with(p, s, f: function[(list[str]) -> str])`.
+
+**Time** (`Sleep` takes **milliseconds**): `Now() -> float` (epoch seconds), `Clock() -> float` (monotonic), `Sleep(num)`, `Format(secs, "%Y-%m-%d %H:%M:%S") -> str`, `Parse(text, format) -> float` (UTC; `ValueError` on mismatch), `Local(secs) -> dict[str, int]`.
+**Random**: `RandFloat() -> float`, `RandChoice(iter[T]) -> T` (a random int: `RandChoice(range(lo, hi))`), `Sample(xs, n)`, `Shuffle(xs) -> copy` (does not shuffle in place), `Seed(int)`.
+**Math** (`Math.PI E TAU INF NAN`): `Sqrt Floor Ceil Trunc Sin Cos Tan Arctan Atan2 Log Log2 Log10 Exp Hypot Cbrt Sgn(num)`, `Abs`, `Isqrt(int)`, `Gcd Lcm Factorial Comb Perm Fib IsPrime Clamp(x, lo, hi)`, `Mean Median Variance StdDev Product(iter)`. `Floor` and `Ceil` return `int`, `Sqrt` a `float`.
+**Hash**: `sha256 sha1 md5(text)` hex, `crc32 fast(text) -> int`, `sha256_file md5_file(path)`. **Encoding**: `base64_encode(text, url_safe?) base64_decode hex_encode hex_decode url_encode url_decode` (`ValueError` on bad input).
+**Csv**: `parse(text, sep = ",") -> list[list[str]]`, `stringify(rows, sep?)`. **Json**: `parse(str) -> json`, `stringify(json, indent?)`. **Itertools**: `chain product zip_longest combinations(xs, k) permutations windows(xs, n) group_runs`. **Collections**: `counter(xs) -> dict[T, int]`, `most_common(d, n?) -> list[tuple[T, int]]`, `bisect_left bisect_right`.
+
+```ymm
+#mode=strict
+import System
+import Os
+import FileStream
+import Regex
+import Process
+
+define function main() -> None: {
+   let dir := "agent_tmp_dir"
+   if not Os.Exists(dir): { Os.MkDir(dir) }
+   let const w := FileStream.open(dir + "/a.txt", FileStream.Direction.WRITE, FileStream.Direction.CREATE, FileStream.Direction.TRUNCATE)
+   w.write("line1\nline2\n")
+   w.close()
+   let const r := FileStream.open(dir + "/a.txt", FileStream.Direction.READ)
+   let const text: str = r.read()
+   r.close()
+   println(text.lines(), Os.Walk(dir), Os.Glob(dir + "/*.txt"))
+   Os.Remove(dir + "/a.txt")
+   Os.Remove(dir + "/a.txt", true)               ~ missing_ok
+   Os.RmDir(dir)
+   let out, err, code = Os.Run("echo out; echo err 1>&2; exit 3")
+   println(out.trim(), err.trim(), code)
+   let po, pe, pc = Process.run(["sh", "-c", "echo $0"], "", "", 0.0, [])
+   println(po.trim(), pc, Regex.span("(\\d+)-(\\d+)", "tel 12-34"), Regex.named("(?<y>\\d{4})-(?<m>\\d\\d)", "2026-12-20"))
+   System.stdout.write_line("to stdout")
+   System.stderr.write_line("to stderr")
+   System.Exit(0)
+}
+```
+
+## Limits and quirks
+
+* At most **256 locals plus temporaries in one function** (RangeError E0033): a 300-element list literal inside a function fails; build long tables with `append` in a loop or split them over several functions.
+* A strict program may not call itself `main()` at top level (E0008); strictify output and a hand-written file both must leave it out.
+* `#mode=strict` must come before any code (S0016); only comments may precede it; `ymm strictify --keep-lines` keeps line numbers when it adds the pragma.
+* Imported files (`import "f.ymm"`, `import a, B from "f.ymm"`, called as `f.a()`) must be strict too (S0030). Imported functions are const and an import is scoped to its block (owner rules, not re-run for this sheet).
+* `ymm file.ymm` prints `Program finished ...` to **stderr** unless `--quiet`; diagnostics have the form `error[S0017 type-mismatch]: msg` then `--> file:line:col`.
+* A `switch` case without `break`/`return` repeats forever (observed, not documented); `then do` is only a parser marker.
+* Run-time type errors for typed variables come in several message formats; only some name the variable.
+* No `Deque`, `DefaultDict`, spawned process handles, datetime objects; `str.join` does not exist.
+
+## Common errors and fixes
+
+| code | meaning | fix |
+|---|---|---|
+| S0001 | `let x = 5` has no type | `let x := 5` or `let x: int = 5` |
+| S0004 / S0005 | parameter without a type / function without `-> T` | write them; `-> None` for no result |
+| S0007 / S0023 | bare `list` / `[]` | `let xs: list[int] = []` |
+| S0017 | value does not fit (found str, expected int ...) | convert (`int(s)`), or widen the declared type: `int \| str` |
+| S0024 | `T \| None` used as `T` (`m + 1`, `m.x`) | `if m is int: { ... }` or `if m !== None: { ... }` |
+| S0023 | type of `let r := f()` cannot be inferred (a union) | write it: `let r: int \| None = f()` |
+| S0020 | no such method/field (`xs.length()`, `s.size()`) | check the tables above; `length(xs)` |
+| S0026 | write to a const (variable, parameter, or mutating str method on a const) | drop `const`, or `($s).m()` / the twin method |
+| S0027 | library function without a strict signature | use another function, or the library has no strict description yet |
+| S0030 | import of a file that is not strict | add `#mode=strict` there |
+| E0008 | syntax: a top-level statement, `main()` called at top level, `from` as a name, `let a, b = ...` with a typed or const name (use `:=`) | move it into `main`, rename, use `:=` |
+| W0044 | variable/parameter never changed | `const` (`ymm fix f.ymm` applies it; it can cause a ConstError if the lint is wrong) |
+
+## How to check, run, ship
+
+```
+ymm --quiet prog.ymm [args]         run on the VM (strict files are checked first; errors stop the run)
+ymm -c prog.ymm                     compile only: runs the whole strict check, writes prog.ymc in the current folder (run it in a scratch folder)
+ymm --release -c prog.ymm           every warning is an error (use before you hand code over)
+ymm -t prog.ymm -o prog             native build through C++ (about 6 s for a small file); also --emit-cpp, --strict-report
+ymm strictify prog.ymm              dynamic program -> strict (runs it with empty stdin to learn types; --check, --in-place, -o out; see docs/strictify.md)
+ymm fix prog.ymm                    apply the suggestions of the diagnostics (--dry-run to look)
+ymm explain S0017                   long text for an error code or lint; ymm explain lists them all
+ymm tests: tests/strict/run.sh      strict checker/VM suite; scripts/checks_for_change.sh <base> picks the checks a change needs
+```
+
+Quiet error view of a long diagnostic dump: `ymm -c prog.ymm 2>&1 | grep -A3 '^error'`. Fix errors top to bottom (later ones are often consequences).
