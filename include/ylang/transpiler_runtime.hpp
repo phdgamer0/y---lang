@@ -2354,6 +2354,7 @@ inline Value __y_get_prop(__YOp &op, const Value &obj) {
     }
     return op(obj);
 }
+inline Value __y_get_super(__YOp &op, const Value &self, const Value &obj) { return op.run(self, __y_any_class(), &obj, 1); } // `obj.__super__` inside a method: the op's frame has the site's class (owner) and its self
 inline Value __y_op2(__YOp &op, const Value &a, const Value &b) { return op(a, b); }
 inline Value __y_vm_mul(const Value& a, const Value& b) { static __YOp op(OpCode::OP_MUL, 2); return op(a, b); }
 inline Value __y_set_prop(__YOp &op, const Value &obj, const Value &val) {

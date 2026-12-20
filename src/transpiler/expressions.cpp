@@ -1255,6 +1255,13 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 	case ExprType::GET: {
 		auto g = static_cast<GetExpr *>(e);
 		std::string op = newOp("OP_GET_PROPERTY", 1, g->name, "", e->line, e->col);
+		if (g->name == "__super__" && inMethod()) { // lexical in a method (Rulings 6): the VM compares the object with the frame's self, so the site passes its own self
+			VarExpr selfVar("self");
+			const bool wasUsingSelf = methodUsesSelf; // as for super(): the VM's compiler does not count this use of self
+			std::string selfText = "__y_val(" + transpileExpr(&selfVar) + ")";
+			methodUsesSelf = wasUsingSelf;
+			return "__y_get_super(" + op + ", " + selfText + ", __y_val(" + transpileExpr(g->object) + "))";
+		}
 		if (programHasDelete && tempObject(g->object)) // the VM drops a temporary receiver as soon as the field is read
 			return "[&]() -> Value { Value _t = __y_val(" + transpileExpr(g->object) + "); Value _r = __y_get_prop(" + op + ", _t); _t = Value::None(); return _r; }()";
 		return "__y_get_prop(" + op + ", __y_cv(" + transpileExpr(g->object) + "))"; // a local is read in place: the read is done before the call returns
