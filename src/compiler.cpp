@@ -2304,9 +2304,9 @@ int ByteCodeCompiler::resolveLocal(string name) {
 	}
 
 void ByteCodeCompiler::addLocal(string name) {
-	if (locals.size() >= 250) { // a local's slot is one byte (a few more slots go to temporaries): refuse instead of wrapping onto another variable
+	if (locals.size() >= 256) { // a local slot is one byte (temporaries take slots too): refuse instead of wrapping onto another variable
 		int ln = chunk->lines.empty() ? 0 : chunk->lines.back(), cl = chunk->columns.empty() ? 0 : chunk->columns.back();
-		throw RangeError("Too many local variables in one function (limit about 250 at the same time; '" + name + "' is the first one over it)", ln, cl);
+		throw RangeError("Too many local variables in one function (limit 256 at the same time, temporaries count too; '" + name + "' is the first one over it)", ln, cl);
 	}
 	locals.push_back({name, scopeDepth});
 }
