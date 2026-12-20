@@ -160,6 +160,8 @@ TypeP StrictTc::concSpawn(Expr *callee, std::vector<Expr *> &rest, std::vector<C
 		r = call(sc, nullptr);
 		if (auto *ce = dynamic_cast<CallExpr *>(node))
 			ce->spawnInner = sc; // the native emitter emits the spawned call from the checked copy
+		else if (auto *me = dynamic_cast<MethodCallExpr *>(node))
+			me->spawnInner = sc;
 	} else {
 		TypeP ft = expr(callee);
 		if (ft->k == TK::Func)

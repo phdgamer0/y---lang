@@ -1,0 +1,31 @@
+#mode=strict
+define function worker(const n: int, const label: str) -> str: {
+   sleep(0.01)
+   return label + " " + string(n * 2)
+}
+define function main() -> None: {
+   let t := Thread.start(worker, 21, "answer")
+   println(t.id >= 0, t.name)
+   println(t.join())
+   println(t.done())
+   let table := [1, 2, 3]
+   let log := Mutex[str]("")
+   let t2 := Thread.start<<@log, table>>: {
+      table.append(4)
+      let l := log.lock()
+      l = l + "thread sees " + string(length(table)) + ";"
+      return length(table)
+   }
+   println(t2.join())
+   println(length(table))
+   println(log.lock())
+   let t3 := Thread.start(worker, 1, "late")
+   t3.cancel()
+   t3.join()
+   let t4 := Thread.start(worker, 1, "never")
+   t4.cancel_after(0.001)
+   t4.join()
+   println(t4.timed_out())
+   let t5 := Thread.start<<>>: { throw ValueError, "thread failed" }
+   try: { t5.join() } catch ValueError as e do: { println(e.message) }
+}

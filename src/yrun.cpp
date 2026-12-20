@@ -953,23 +953,6 @@ int main(int argc, char *argv[]) {
 				}
 			if (std::getenv("YMM_TP_POS"))
 				transpiler.posTracking = true; // forced on: used to check that the wrappers compile everywhere
-			{ // the concurrency 1.1 API (RwLock, Task.each/map/fold, Thread.start) runs in the VM only, also for strict files: a native build would miscompile it, so it is refused with a reason
-				std::vector<Token> ctoks = tokenize(code);
-				for (size_t i = 0; i + 1 < ctoks.size(); i++) {
-					const Token &t = ctoks[i], &n = ctoks[i + 1];
-					if (t.type != TokenType::IDENTIFIER)
-						continue;
-					bool gen = t.value == "RwLock" && n.type == TokenType::LBRACKET;
-					bool userCls = false; // a program's own class named Task or Thread is not the built-in
-					if ((t.value == "Task" || t.value == "Thread") && n.type == TokenType::DOT)
-						for (size_t k = 0; k + 2 < ctoks.size() && !userCls; k++)
-							userCls = ctoks[k].type == TokenType::CLASS && ctoks[k + 1].type == TokenType::IDENTIFIER && ctoks[k + 1].value == t.value;
-					if ((t.value == "Task" || t.value == "Thread") && n.type == TokenType::DOT && !userCls)
-						gen = true; // Task.each / Task.map / Task.fold, Thread.start
-					if (gen)
-						transpiler.unsupportedAt("concurrency (`" + t.value + "`: RwLock, Task.each/map/fold, Thread.start) is VM-only for now; run the program with `ymm file.ymm` instead of building it natively", t.line, t.col);
-				}
-			}
 			bool strictOnce = false; // a strict program the strict backend refuses: its reason is reported once, at its own position
 			auto strictRefusal = [&](int fallLine, int fallCol) {
 				if (strictOnce) return;
@@ -983,6 +966,25 @@ int main(int argc, char *argv[]) {
 				}
 				transpiler.unsupportedAt("this strict program (the strict native backend refuses it: " + why + ")", ln, cl);
 			};
+			if (!nativeStrict) { // the concurrency 1.1 API (RwLock, Task.each/map/fold, Thread.start) is native for strict files the strict backend takes; anything else is VM-only: a native build would miscompile it, so it is refused with a reason
+				std::vector<Token> ctoks = tokenize(code);
+				for (size_t i = 0; i + 1 < ctoks.size(); i++) {
+					const Token &t = ctoks[i], &n = ctoks[i + 1];
+					if (t.type != TokenType::IDENTIFIER)
+						continue;
+					bool gen = t.value == "RwLock" && n.type == TokenType::LBRACKET;
+					bool userCls = false; // a program's own class named Task or Thread is not the built-in
+					if ((t.value == "Task" || t.value == "Thread") && n.type == TokenType::DOT)
+						for (size_t k = 0; k + 2 < ctoks.size() && !userCls; k++)
+							userCls = ctoks[k].type == TokenType::CLASS && ctoks[k + 1].type == TokenType::IDENTIFIER && ctoks[k + 1].value == t.value;
+					if ((t.value == "Task" || t.value == "Thread") && n.type == TokenType::DOT && !userCls)
+						gen = true; // Task.each / Task.map / Task.fold, Thread.start
+					if (gen) {
+						if (pragma.strict) { strictRefusal(t.line, t.col); break; }
+						transpiler.unsupportedAt("concurrency (`" + t.value + "`: RwLock, Task.each/map/fold, Thread.start) is VM-only for a file that is not `#mode=strict`; run the program with `ymm file.ymm` instead of building it natively", t.line, t.col);
+					}
+				}
+			}
 			if (!nativeStrict) { // concurrency (spawn, select, Channel, Mutex, Atomic): the strict native backend compiles it on Linux x86-64 (docs/concurrency.md, "Native tasks"); everything else is VM-only: a native build would miscompile it, so it is refused with a reason
 				std::vector<Token> ctoks = tokenize(code);
 				for (size_t i = 0; i + 1 < ctoks.size(); i++) {

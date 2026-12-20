@@ -1,15 +1,29 @@
-// Native task runtime: see include/ylang/task_rt.hpp. Linux x86-64 only; elsewhere this file is empty.
-#if defined(__x86_64__) && defined(__linux__)
+// Native task runtime: see include/ylang/task_rt.hpp. Where there are no native tasks (task_platform.hpp) this file is empty.
+#include "task_platform.hpp"
+#ifdef YS_NATIVE_TASKS
 #include "task_rt.hpp"
 
 #include <cxxabi.h>
 #include <errno.h>
 #include <signal.h>
-#include <sys/epoll.h>
 #include <sys/mman.h>
-#include <sys/timerfd.h>
 #include <time.h>
 #include <unistd.h>
+#ifdef YS_IO_POLL
+#include <poll.h>
+#else
+#include <sys/epoll.h>
+#include <sys/timerfd.h>
+#endif
+#ifdef YS_CTX_UCONTEXT
+#include <ucontext.h>
+#endif
+#ifndef MAP_NORESERVE
+#define MAP_NORESERVE 0 // macOS has no such flag
+#endif
+#ifndef MAP_ANONYMOUS
+#define MAP_ANONYMOUS MAP_ANON
+#endif
 
 #include <algorithm>
 #include <cstdio>
@@ -31,12 +45,15 @@
 #include <sanitizer/common_interface_defs.h>
 #endif
 
+#ifndef YS_CTX_UCONTEXT
 extern "C" void ys_ctx_switch(void **save_sp, void *new_sp);
 extern "C" void ys_ctx_entry();
+#endif
 
 namespace ys {
 
 int g_budget = 10000;
+bool g_prio_used = false;
 char *g_stack_limit = nullptr;
 static const ContextHooks *g_hooks = nullptr;
 static bool (*g_quiesce)() = nullptr;
@@ -44,6 +61,10 @@ static bool (*g_quiesce)() = nullptr;
 enum State : uint8_t { READY, RUNNING, BLOCKED, SLEEPING, IOWAIT, DONE };
 
 struct Ctx {
+#ifdef YS_CTX_UCONTEXT
+	ucontext_t uc;
+	bool fresh = false; // a task that has not run yet: its first switch-in starts ys_task_boot
+#endif
 	void *sp = nullptr;
 	void *fake = nullptr; // ASan fake-stack handle
 	char *lo = nullptr;   // stack bounds, needed by ASan
@@ -63,7 +84,7 @@ constexpr size_t kChunkSlots = 256;
 struct JoinState {
 	Task *task = nullptr;
 	int refs = 2; // the task and the handle
-	bool done = false, observed = false;
+	bool done = false, observed = false, deadline_hit = false;
 	std::exception_ptr exc;
 	WaitList waiters;
 };
@@ -85,6 +106,9 @@ struct Task {
 	bool pooled = true;     // false: the root's own region (not returned to the pool)
 	bool shield = false;    // waits are not cancelled while set (a CancelledError handler)
 	bool timed_out = false; // block_on_until: the timer fired before a wake
+	bool deadline_hit = false, has_dl = false; // cancel_after: the deadline fired (the cancellation is a DeadlineError) / a deadline timer is pending
+	int8_t prio = 1, base = 1;                 // 0 low, 1 normal, 2 high: the level now (after inheritance) and the task's own
+	std::pair<int64_t, uint64_t> dkey{0, 0};
 	void *user = nullptr;   // the context hooks' state of this task
 };
 
@@ -116,13 +140,19 @@ struct TimerLess {
 
 struct Sched {
 	Ctx ctx;
-	std::deque<Task *> runq;
+	std::deque<Task *> runq; // the normal level (the only queue of a program that never uses `at`)
+	std::deque<Task *> rq_lo, rq_hi;
+	uint64_t decisions = 0;
+	std::map<std::pair<int64_t, uint64_t>, Task *, TimerLess> dls; // cancel_after deadlines
 	Task *cur = nullptr, *live_head = nullptr;
 	size_t live = 0;
 	std::map<std::pair<int64_t, uint64_t>, Task *, TimerLess> timers;
 	uint64_t timer_seq = 1;
 	int epfd = -1, tfd = -1;
 	size_t io_waiters = 0;
+#ifdef YS_IO_POLL
+	std::vector<Task *> iow; // the tasks parked in wait_fd (YS_IO_POLL: no epoll, poll(2) over this list)
+#endif
 	bool det = false, running = false, root_done = false, draining = false, deadlock = false;
 	uint64_t rng = 0;
 	int64_t vclock = 0;
@@ -238,7 +268,9 @@ char *pool_alloc() {
 			perror("ys: mmap task stacks");
 			abort();
 		}
+#ifdef MADV_NOHUGEPAGE
 		madvise(m, bytes, MADV_NOHUGEPAGE); // THP would commit 2 MB per touched stack
+#endif
 		p.chunks.push_back({static_cast<char *>(m), bytes});
 		p.fresh = 0;
 	}
@@ -259,6 +291,9 @@ void pool_release(char *s) {
 }
 
 // ---- switching --------------------------------------------------------------------------------------------
+#ifdef YS_CTX_UCONTEXT
+Task *g_boot = nullptr; // the task whose first switch-in is under way (ucontext entry functions take no pointer)
+#endif
 void do_switch(Ctx &from, Ctx &to, bool dead = false) {
 	EhGlobals saved = *eh(); // __cxa globals are per thread, not per task: a yield inside a catch block must not leak
 	int e = errno;
@@ -266,7 +301,12 @@ void do_switch(Ctx &from, Ctx &to, bool dead = false) {
 #ifdef YS_ASAN
 	__sanitizer_start_switch_fiber(dead ? nullptr : &from.fake, to.lo, to.size);
 #endif
+#ifdef YS_CTX_UCONTEXT
+	if (to.fresh) { to.fresh = false; g_boot = reinterpret_cast<Task *>(&to); } // Ctx is the first member of Task
+	swapcontext(&from.uc, &to.uc);
+#else
 	ys_ctx_switch(&from.sp, to_sp);
+#endif
 #ifdef YS_ASAN
 	__sanitizer_finish_switch_fiber(from.fake, nullptr, nullptr);
 #endif
@@ -277,7 +317,15 @@ void do_switch(Ctx &from, Ctx &to, bool dead = false) {
 
 void make_ready(Task *t) {
 	t->state = READY;
-	S.runq.push_back(t);
+	if (!g_prio_used) S.runq.push_back(t);
+	else (t->prio == 1 ? S.runq : t->prio == 2 ? S.rq_hi : S.rq_lo).push_back(t);
+}
+bool runq_empty() { return S.runq.empty() && (!g_prio_used || (S.rq_lo.empty() && S.rq_hi.empty())); }
+bool tm_empty() { return S.timers.empty() && S.dls.empty(); }
+int64_t tm_next() { // the earliest wait timer or deadline (not empty)
+	if (S.dls.empty()) return S.timers.begin()->first.first;
+	if (S.timers.empty()) return S.dls.begin()->first.first;
+	return std::min(S.timers.begin()->first.first, S.dls.begin()->first.first);
 }
 
 void wl_push(WaitList &wl, Task *t) {
@@ -300,7 +348,11 @@ void wake(Task *t) {
 	if (t->wq) wl_unlink(t);
 	if (t->state == SLEEPING) S.timers.erase(t->tkey);
 	if (t->state == IOWAIT) {
+#ifdef YS_IO_POLL
+		S.iow.erase(std::remove(S.iow.begin(), S.iow.end(), t), S.iow.end());
+#else
 		epoll_ctl(S.epfd, EPOLL_CTL_DEL, t->io_fd, nullptr);
+#endif
 		S.io_waiters--;
 	}
 	make_ready(t);
@@ -318,6 +370,9 @@ Task *need_task(const char *what) {
 }
 
 // ---- timers and IO ----------------------------------------------------------------------------------------
+#ifdef YS_IO_POLL
+void ensure_epoll() {}
+#else
 void ensure_epoll() {
 	if (S.epfd >= 0) return;
 	S.epfd = epoll_create1(EPOLL_CLOEXEC);
@@ -327,9 +382,18 @@ void ensure_epoll() {
 	ev.data.ptr = nullptr; // null = the timerfd
 	epoll_ctl(S.epfd, EPOLL_CTL_ADD, S.tfd, &ev);
 }
+#endif
 
+void cancel_task(Task *t);
 void fire_timers() {
 	int64_t n = S.det ? S.vclock : real_now();
+	while (!S.dls.empty() && S.dls.begin()->first.first <= n) { // a deadline cancels its task (as Handle::cancel, but the error is a DeadlineError)
+		Task *t = S.dls.begin()->second;
+		S.dls.erase(S.dls.begin());
+		t->has_dl = false;
+		t->deadline_hit = true;
+		cancel_task(t);
+	}
 	while (!S.timers.empty() && S.timers.begin()->first.first <= n) {
 		Task *t = S.timers.begin()->second;
 		S.timers.erase(S.timers.begin());
@@ -341,6 +405,28 @@ void fire_timers() {
 	}
 }
 
+#ifdef YS_IO_POLL
+void poll_io(int timeout_ms) {
+	std::vector<pollfd> fds(S.iow.size());
+	for (size_t i = 0; i < S.iow.size(); i++) {
+		fds[i].fd = S.iow[i]->io_fd;
+		fds[i].events = (short)(((S.iow[i]->io_events & 1u) ? POLLIN : 0) | ((S.iow[i]->io_events & 4u) ? POLLOUT : 0)); // the numbers are the epoll ones: 1 in, 4 out
+		fds[i].revents = 0;
+	}
+	int n;
+	do n = poll(fds.data(), (nfds_t)fds.size(), timeout_ms); while (n < 0 && errno == EINTR);
+	if (n <= 0) return;
+	std::vector<Task *> still;
+	for (size_t i = 0; i < fds.size(); i++) {
+		Task *t = S.iow[i];
+		if (!fds[i].revents) { still.push_back(t); continue; }
+		t->io_events = (uint32_t)(((fds[i].revents & POLLIN) ? 1u : 0u) | ((fds[i].revents & POLLOUT) ? 4u : 0u) | ((fds[i].revents & (POLLERR | POLLHUP | POLLNVAL)) ? 8u | 16u : 0u));
+		S.io_waiters--;
+		make_ready(t);
+	}
+	S.iow.swap(still);
+}
+#else
 void poll_io(int timeout_ms) {
 	epoll_event evs[32];
 	int n;
@@ -358,10 +444,11 @@ void poll_io(int timeout_ms) {
 		make_ready(t);
 	}
 }
+#endif
 
 // Non-blocking look at timers and IO.
 void poll_now() {
-	if (!S.timers.empty()) fire_timers();
+	if (!tm_empty()) fire_timers();
 	if (S.io_waiters) poll_io(0);
 }
 
@@ -370,26 +457,33 @@ void idle_wait() {
 	if (S.det) {
 		if (S.io_waiters) {
 			poll_io(0);
-			if (!S.runq.empty()) return;
+			if (!runq_empty()) return;
 		}
-		if (!S.timers.empty()) {
-			S.vclock = std::max(S.vclock, S.timers.begin()->first.first); // virtual clock: jump, never sleep
+		if (!tm_empty()) {
+			S.vclock = std::max(S.vclock, tm_next()); // virtual clock: jump, never sleep
 			fire_timers();
 			return;
 		}
 		poll_io(-1);
 		return;
 	}
+#ifdef YS_IO_POLL
+	int to = -1;
+	if (!tm_empty()) to = (int)std::min<int64_t>(std::max<int64_t>((tm_next() - real_now() + 999999) / 1000000, 0), 1 << 30); // rounded up: never wake early
+	poll_io(to);
+	fire_timers();
+#else
 	ensure_epoll();
 	itimerspec its{};
-	if (!S.timers.empty()) {
-		int64_t w = std::max<int64_t>(S.timers.begin()->first.first, 1);
+	if (!tm_empty()) {
+		int64_t w = std::max<int64_t>(tm_next(), 1);
 		its.it_value.tv_sec = w / 1000000000;
 		its.it_value.tv_nsec = w % 1000000000;
 	}
 	timerfd_settime(S.tfd, TFD_TIMER_ABSTIME, &its, nullptr);
 	poll_io(-1);
 	fire_timers();
+#endif
 }
 
 // ---- task life --------------------------------------------------------------------------------------------
@@ -423,6 +517,7 @@ void ys_task_boot(Task *t) {
 		t->js->exc = std::current_exception();
 	}
 	t->fn = nullptr; // closure state dies on the task's own stack
+	if (t->has_dl) { S.dls.erase(t->dkey); t->has_dl = false; }
 	for (size_t i = 0; i < t->tls.size(); i++)
 		if (t->tls[i]) {
 			void *p = t->tls[i];
@@ -431,6 +526,7 @@ void ys_task_boot(Task *t) {
 		}
 	JoinState *js = t->js;
 	js->done = true;
+	js->deadline_hit = t->deadline_hit;
 	js->task = nullptr;
 	if (js->refs == 1) report_unjoined(js);
 	wake_all(js->waiters);
@@ -443,6 +539,10 @@ void ys_task_boot(Task *t) {
 	do_switch(t->ctx, S.ctx, true);
 	abort();
 }
+
+#ifdef YS_CTX_UCONTEXT
+void uc_entry() { ys_task_boot(g_boot); }
+#endif
 
 void reap(Task *t) {
 	char *slot = t->slot;
@@ -464,10 +564,19 @@ void cancel_all() {
 }
 
 Task *pick() {
-	size_t n = S.runq.size();
-	if (S.det && n > 1) std::swap(S.runq[next_rand() % n], S.runq[0]);
-	Task *t = S.runq.front();
-	S.runq.pop_front();
+	std::deque<Task *> *q = &S.runq;
+	if (g_prio_used) { // high before normal before low; every 61st decision takes from the lowest non-empty level, so nothing starves
+		std::deque<Task *> *qs[3] = {&S.rq_lo, &S.runq, &S.rq_hi};
+		int lvl = -1;
+		if (++S.decisions % 61 == 0)
+			for (int i = 0; i < 3 && lvl < 0; i++) if (!qs[i]->empty()) lvl = i;
+		for (int i = 2; i >= 0 && lvl < 0; i--) if (!qs[i]->empty()) lvl = i;
+		q = qs[lvl];
+	}
+	size_t n = q->size();
+	if (S.det && n > 1) std::swap((*q)[next_rand() % n], (*q)[0]);
+	Task *t = q->front();
+	q->pop_front();
 	return t;
 }
 
@@ -478,10 +587,10 @@ void loop() {
 			S.draining = true;
 			cancel_all();
 		}
-		if (S.runq.empty()) {
+		if (runq_empty()) {
 			poll_now();
-			if (S.runq.empty()) {
-				if (S.timers.empty() && S.io_waiters == 0) {
+			if (runq_empty()) {
+				if (tm_empty() && S.io_waiters == 0) {
 					if (g_quiesce && !S.draining && g_quiesce()) continue; // the host woke a task with a DeadlockError
 					if (S.deadlock) return; // cancelled tasks blocked again: give up rather than spin
 					S.deadlock = true;
@@ -491,7 +600,7 @@ void loop() {
 				}
 				continue;
 			}
-		} else if ((++S.iter & 31) == 0 && (!S.timers.empty() || S.io_waiters)) {
+		} else if ((++S.iter & 31) == 0 && (!tm_empty() || S.io_waiters)) {
 			poll_now();
 		}
 		Task *t = pick();
@@ -549,6 +658,21 @@ void set_stack_overflow_hook(StackOverflowHook h) { g_hook = h; }
 void stack_overflow_now() { overflow(S.pool.stack); }
 
 bool in_task() { return S.cur != nullptr; }
+bool task_deadline_hit(Task *t) { return t && t->deadline_hit; }
+int task_prio(Task *t) { return t->prio; }
+int task_base_prio(Task *t) { return t->base; }
+void set_task_prio(Task *t, int p) { // inheritance: the level a task runs at now (a queued one moves to the new level's queue)
+	if (t->prio == p) return;
+	if (t->state == READY) {
+		std::deque<Task *> &q = t->prio == 1 ? S.runq : t->prio == 2 ? S.rq_hi : S.rq_lo;
+		auto it = std::find(q.begin(), q.end(), t);
+		if (it != q.end()) q.erase(it);
+		t->prio = (int8_t)p;
+		make_ready(t);
+		return;
+	}
+	t->prio = (int8_t)p;
+}
 bool cancelled() { return S.cur && S.cur->cancelled; }
 void check_cancel() {
 	if (S.cur && S.cur->cancelled && !S.cur->shield) throw Cancelled();
@@ -571,8 +695,8 @@ void sync_point() {
 void yield() {
 	Task *t = need_task("yield");
 	check_cancel();
-	if (S.runq.empty()) poll_now();
-	if (S.runq.empty()) return;
+	if (runq_empty()) poll_now();
+	if (runq_empty()) return;
 	make_ready(t);
 	park();
 }
@@ -623,12 +747,17 @@ bool block_on_until(WaitList &wl, int64_t deadline_ns) {
 uint32_t wait_fd(int fd, uint32_t events) {
 	Task *t = need_task("wait_fd");
 	check_cancel();
+#ifdef YS_IO_POLL
+	t->io_events = events;
+	S.iow.push_back(t);
+#else
 	ensure_epoll();
 	epoll_event ev{};
 	ev.events = events | EPOLLONESHOT;
 	ev.data.ptr = t;
 	if (epoll_ctl(S.epfd, EPOLL_CTL_ADD, fd, &ev) != 0 && (errno != EEXIST || epoll_ctl(S.epfd, EPOLL_CTL_MOD, fd, &ev) != 0))
 		throw std::runtime_error(std::string("ys::wait_fd: epoll_ctl: ") + strerror(errno));
+#endif
 	t->io_fd = fd;
 	t->state = IOWAIT;
 	S.io_waiters++;
@@ -641,11 +770,11 @@ void tick_slow() {
 	Task *t = S.cur;
 	if (!t) return;
 	if (t->cancelled && !t->shield) throw Cancelled();
-	if (S.runq.empty() && S.timers.empty() && S.io_waiters == 0) return; // alone: nothing else could run
+	if (runq_empty() && tm_empty() && S.io_waiters == 0) return; // alone: nothing else could run
 	yield();
 }
 
-Handle spawn(std::function<void()> fn) {
+Handle spawn(std::function<void()> fn, int prio) {
 	sync_point();
 	bool custom = g_next_slot != nullptr;
 	char *slot = custom ? g_next_slot : pool_alloc();
@@ -654,6 +783,8 @@ Handle spawn(std::function<void()> fn) {
 	uintptr_t a = (top - sizeof(Task)) & ~uintptr_t(63);
 	Task *t = new (reinterpret_cast<void *>(a)) Task();
 	t->fn = std::move(fn);
+	t->base = t->prio = (int8_t)(prio >= 0 ? prio : S.cur ? S.cur->base : 1); // a child starts at its parent's own level, not a boosted one
+	if (t->base != 1) g_prio_used = true;
 	t->pooled = !custom;
 	t->slot = slot;
 	t->limit = slot + kGuard + kHeadroom;
@@ -662,6 +793,22 @@ Handle spawn(std::function<void()> fn) {
 	t->js = js;
 	t->ctx.lo = slot + kGuard;
 	t->ctx.size = a - reinterpret_cast<uintptr_t>(t->ctx.lo);
+#if defined(YS_CTX_UCONTEXT)
+	getcontext(&t->ctx.uc);
+	t->ctx.uc.uc_stack.ss_sp = t->ctx.lo;
+	t->ctx.uc.uc_stack.ss_size = t->ctx.size;
+	t->ctx.uc.uc_link = nullptr;
+	makecontext(&t->ctx.uc, reinterpret_cast<void (*)()>(&uc_entry), 0);
+	t->ctx.fresh = true;
+#elif defined(__aarch64__)
+	// initial frame for ys_ctx_switch (src/ctx_switch_aarch64.S, 176 bytes): x19..x28, x29, x30, d8..d15; x19 -> the argument, x20 -> the function, x30 -> ys_ctx_entry
+	auto *w = reinterpret_cast<uint64_t *>((a & ~uintptr_t(15)) - 176);
+	for (int i = 0; i < 22; i++) w[i] = 0;
+	w[0] = reinterpret_cast<uint64_t>(t);
+	w[1] = reinterpret_cast<uint64_t>(&ys_task_boot);
+	w[11] = reinterpret_cast<uint64_t>(&ys_ctx_entry);
+	t->ctx.sp = w;
+#else
 	// initial frame for ys_ctx_switch: [mxcsr|fpucw] r15 r14 r13 r12 rbx rbp ret; rsp is 16-aligned at ys_ctx_entry
 	auto *w = reinterpret_cast<uint64_t *>((a & ~uintptr_t(15)) - 80);
 	for (int i = 0; i < 8; i++) w[i] = 0;
@@ -670,6 +817,7 @@ Handle spawn(std::function<void()> fn) {
 	w[4] = reinterpret_cast<uint64_t>(&ys_task_boot);    // r12
 	w[7] = reinterpret_cast<uint64_t>(&ys_ctx_entry);
 	t->ctx.sp = w;
+#endif
 	t->anext = S.live_head;
 	if (S.live_head) S.live_head->aprev = t;
 	S.live_head = t;
@@ -737,6 +885,17 @@ Handle::~Handle() {
 	if (js_->done) report_unjoined(js_);
 	js_release(js_);
 }
+void Handle::cancel_after(int64_t ns) {
+	if (!js_ || !js_->task) return;
+	Task *t = js_->task;
+	if (t->has_dl) { S.dls.erase(t->dkey); t->has_dl = false; }
+	if (ns <= 0) return;
+	t->dkey = {now_ns() + ns, S.timer_seq++};
+	S.dls[t->dkey] = t;
+	t->has_dl = true;
+}
+bool Handle::deadline_hit() const { return js_ && (js_->task ? js_->task->deadline_hit : js_->deadline_hit); }
+Task *Handle::task_ptr() const { return js_ ? js_->task : nullptr; }
 bool Handle::done() const { return js_ && js_->done; }
 WaitList &Handle::waiters() { return js_->waiters; }
 void Handle::join() {

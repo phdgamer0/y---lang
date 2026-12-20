@@ -1,12 +1,13 @@
 // Native task runtime (concurrency proposal, "Native task runtime"): stackful tasks, a single-worker
 // scheduler, timers/IO waits (epoll + timerfd), channels, cancellation, deadlock detection.
-// Linux x86-64 only for now. Link src/task_rt.cpp and src/ctx_switch_x86_64.S (CMake target ylang_task_rt).
+// Linux x86-64 and arm64, macOS (ucontext + poll). Link src/task_rt.cpp and the context switch of the platform (CMake target ylang_task_rt).
 //
 // Layout rule for the later multi-worker version: a Task is self contained (its own stack slot, wait link,
 // task-local storage, join state). Only Sched (run queue, timers, epoll) knows about workers.
 #pragma once
-#if !(defined(__x86_64__) && defined(__linux__))
-#error "native tasks not available on this platform yet (Linux x86-64 only; arm64, macOS and Windows follow)"
+#include "task_platform.hpp"
+#ifndef YS_NATIVE_TASKS
+#error "native tasks not available on this platform yet (Linux x86-64 and arm64 and macOS; Windows follows)"
 #endif
 #include <cstddef>
 #include <cstdint>
@@ -75,14 +76,17 @@ public:
 	WaitList &waiters(); // joiners park here until done()
 	void join();   // blocks the calling task; rethrows the task's exception (Cancelled included)
 	void cancel(); // sets the flag and wakes the task from whatever it waits on
+	void cancel_after(int64_t ns); // a deadline: the task is cancelled when it passes (0 clears it); deadline_hit() tells it from a plain cancel
+	bool deadline_hit() const;
+	Task *task_ptr() const; // the running task, null once it is done
 private:
-	friend Handle spawn(std::function<void()>);
+	friend Handle spawn(std::function<void()>, int);
 	explicit Handle(JoinState *j) : js_(j) {}
 	JoinState *js_ = nullptr;
 };
 
 // Start a task. Allowed before run() (it starts when run() does) and from inside any task.
-Handle spawn(std::function<void()> fn);
+Handle spawn(std::function<void()> fn, int prio = -1); // prio: 0 low, 1 normal, 2 high; -1 = the spawning task's own level
 // Run `root` as the first task and drive the scheduler until it ends; tasks still alive are then cancelled and
 // drained. Rethrows the root's exception; throws DeadlockError on quiescence.
 void run(std::function<void()> root);
@@ -100,6 +104,12 @@ void check_cancel();                             // throws Cancelled when flagge
 void set_shield(bool on);                        // the running task: waits are not cancelled while on
 bool cancel_pending();                           // cancelled, shielded or not
 Task *current_task_ptr();
+bool task_deadline_hit(Task *t);
+// priorities: the level of a task now (after inheritance) and its own; set_task_prio moves it between the run queues
+extern bool g_prio_used; // a task with a non-normal level was spawned: only then does inheritance do any work
+int task_prio(Task *t);
+int task_base_prio(Task *t);
+void set_task_prio(Task *t, int p);
 void wake_task(Task *t);                         // make a parked task runnable (it returns from its wait normally)
 void set_quiesce_hook(bool (*h)());              // every task is blocked and nothing is pending: return true after waking one (else DeadlockError)
 void sync_point();                               // deterministic mode: seeded chance to switch here

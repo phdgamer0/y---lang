@@ -120,6 +120,8 @@ public:
 	Unit join(int line, int col);
 	bool done() const { return s_->h.done(); }
 	void cancel() { s_->cancel_requested = true; s_->h.cancel(); }
+	void cancel_after(double seconds, int line, int col); // 0 clears; a negative or NaN value is a ValueError
+	bool timed_out() const { return s_->h.deadline_hit(); } // the deadline fired
 	bool cancelled() const { return s_->was_cancelled || s_->cancel_requested; }
 	long id() const { return s_->id; }
 	const std::string &name() const { return s_->name; }
@@ -132,21 +134,23 @@ public:
 	TaskSt<R> *st() const { return static_cast<TaskSt<R> *>(s_); }
 	R join(int line, int col);
 };
-ys::Handle spawn_core(std::function<void()> fn, TaskBase *owner);
+ys::Handle spawn_core(std::function<void()> fn, TaskBase *owner, int prio);
+void set_deadline_secs(long id, double secs);
 void error_from(const std::exception_ptr &e, int line, int col); // rethrows e as a ys::Error
-template <class R, class F> Task<R> spawn(F f, int line = 0, int col = 0) {
+// prio: 0 low, 1 normal, 2 high, -1 the spawning task's own level (`spawn f(x) at low`); thread: a `Thread.start` task (named "thread N")
+template <class R, class F> Task<R> spawn(F f, int line = 0, int col = 0, int prio = -1, bool thread = false) {
 	auto *s = new TaskSt<R>();
 	Task<R> keep(s);
 	s->scope = g_scope_top;
 	if (s->scope) s->scope->tasks.push_back(s);
 	s->id = next_task_id();
-	s->name = "task " + std::to_string(s->id);
+	s->name = std::string(thread ? "thread " : "task ") + std::to_string(s->id);
 	std::function<void()> fn = [s, f = std::move(f)]() mutable {
 		current_name() = s->name;
 		if constexpr (std::is_void_v<decltype(f())>) f();
 		else s->val = f();
 	};
-	s->h = spawn_core(std::move(fn), s);
+	s->h = spawn_core(std::move(fn), s, prio);
 	return keep;
 }
 inline Unit TaskH::join(int line, int col) {
@@ -157,6 +161,11 @@ inline Unit TaskH::join(int line, int col) {
 		error_from(b->err, line, col);
 	}
 	return Unit{};
+}
+inline void TaskH::cancel_after(double seconds, int line, int col) {
+	if (!(seconds >= 0)) ys::raise("ValueError", "cancel_after() takes a number of seconds that is not negative (0 or None clears the deadline)", line, col);
+	set_deadline_secs(s_->id, seconds);
+	s_->h.cancel_after((int64_t)(seconds * 1e9));
 }
 template <class R> R Task<R>::join(int line, int col) {
 	TaskBase *b = s_;
@@ -398,6 +407,62 @@ public:
 private:
 	[[noreturn]] static void ovf(int line, int col) { ys::raise("OverflowError", "Atomic operation overflows its type", line, col); }
 };
+
+// ---- RwLock[T]: many readers or one writer; a reader that arrives while a writer waits queues behind it; no upgrade -----------------------------
+struct RwBase : RcBase {
+	void *writer = nullptr;       // the Info of the task that holds the write guard
+	std::vector<void *> readers;  // the Infos of the tasks that hold a read guard (one entry per guard)
+	struct Waiter { void *who; bool write; ys::WaitList wl; bool granted = false; };
+	std::deque<Waiter *> waitq;
+	void acquire(bool write, int line, int col);
+	void release(bool write);
+	void pump();
+};
+template <class T> struct RwSt : RwBase {
+	T val;
+	explicit RwSt(T v) : val(std::move(v)) {}
+};
+template <class T> class RwLock {
+	Ref<RwSt<T>> s_;
+public:
+	RwLock() = default;
+	explicit RwLock(T v) : s_(new RwSt<T>(std::move(v))) {}
+	RwSt<T> *st() const { return s_.get(); }
+};
+template <class T> class ReadGuard { // `let r = rw.read()`: r is a const view, the scope's end unlocks
+	Ref<RwSt<T>> s_;
+public:
+	ReadGuard(const RwLock<T> &m, int line, int col) : s_(m.st()) { sync(); s_->acquire(false, line, col); }
+	ReadGuard(const ReadGuard &) = delete;
+	ReadGuard &operator=(const ReadGuard &) = delete;
+	~ReadGuard() { s_->release(false); }
+	const T &ref() { return s_->val; }
+};
+template <class T> class WriteGuard {
+	Ref<RwSt<T>> s_;
+public:
+	WriteGuard(const RwLock<T> &m, int line, int col) : s_(m.st()) { sync(); s_->acquire(true, line, col); }
+	WriteGuard(const WriteGuard &) = delete;
+	WriteGuard &operator=(const WriteGuard &) = delete;
+	~WriteGuard() { s_->release(true); }
+	T &ref() { return s_->val; }
+};
+template <class T> T read_copy(const RwLock<T> &m, int line, int col) { ReadGuard<T> g(m, line, col); return g.ref(); }
+template <class T> T write_copy(const RwLock<T> &m, int line, int col) { WriteGuard<T> g(m, line, col); return g.ref(); }
+
+// ---- Task.each / Task.map / Task.fold: one worker, so a plain loop in the calling task (docs/concurrency.md, "Concurrency 1.1 API") -------------------
+template <class V, class F> void task_each(const std::vector<V> &items, F f) { for (const V &x : items) f(x); }
+template <class R, class V, class F> std::vector<R> task_map(const std::vector<V> &items, F f) {
+	std::vector<R> out;
+	out.reserve(items.size());
+	for (const V &x : items) out.push_back(f(x));
+	return out;
+}
+template <class A, class V, class F, class G> A task_fold(const std::vector<V> &items, A init, F f, G) { // the combine function is only checked: with one worker it is never called
+	A acc = std::move(init);
+	for (const V &x : items) acc = f(acc, x);
+	return acc;
+}
 
 struct Shield { // the body of a `finally` or a `catch CancelledError`: waits are not cancelled in it (bounded by --cleanup-grace)
 	Shield() { shield_begin(); }
