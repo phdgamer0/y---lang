@@ -1,9 +1,9 @@
 # Concurrency (VM): what works now
 
-Status 2026-12-20, phase 3 (typing, I/O, errors, bytecode) on top of phase 2 of `docs/concurrency-proposal.md`. Tasks run in the VM on ONE worker thread; a task is a coroutine with its
+Status 2026-12-20, phase 3 (typing, I/O, errors, bytecode) on top of phase 2 of `docs/concurrency-proposal.md`, plus the 1.1 API features (`RwLock`, `cancel_after`, priorities, `Task.each/map/fold`, `Thread.start`; section "Concurrency 1.1 API" below) at one worker. Tasks run in the VM on ONE worker thread; a task is a coroutine with its
 own call stack and its own value stack. There is no second OS thread in the VM (a thread, even an idle one, would make every `shared_ptr`
 count atomic: +15-42% on object-heavy programs). Native builds (`ymm -t`) refuse programs that use any of this (see "Not yet").
-The 40 programs in `tests/concurrency/` (35 spec programs, `state_guards`, 4 more for the runtime) all pass.
+The programs in `tests/concurrency/` all pass.
 
 ## Starting tasks
 
@@ -70,9 +70,86 @@ who waits for you is `DeadlockError`.
 `sleep(seconds)`, `yield()`. `t.cancel()` cancels the task and the tasks it started: the task gets `CancelledError` at its next wait or loop
 turn, again at every later wait (sticky). `CancelledError` is not an `Error`: `catch Error` does not see it; `finally` and `catch CancelledError`
 do. While a `finally` or a `catch CancelledError` body runs, waits are not cancelled (cleanup may block), at most 5 s (`--cleanup-grace=S`).
-New errors: `TransferError`, `ClosedError`, `DeadlockError`, `TaskFailedError` (the task's error could not cross), `AggregateError`, `CancelledError`
+New errors: `TransferError`, `ClosedError`, `DeadlockError`, `TaskFailedError` (the task's error could not cross), `AggregateError`, `CancelledError`, `DeadlineError`
 (`ymm explain NAME`). Deadlock: a join or lock cycle is raised in the task that would close it; if every task is blocked and no timer is pending,
 `DeadlockError` is raised in the main task listing every blocked task. A pending `sleep` is never a deadlock.
+
+## Concurrency 1.1 API (one worker)
+
+These features are the API of concurrency 1.1 (`docs/concurrency-1.1-design.md`, section 4), built and tested at one worker: semantics and ordering are the final
+ones, there is still no second OS thread in the VM (owner decision 2026-12-20: the VM stays single worker). Native builds refuse all of them ("VM-only for now").
+
+```
+let rw = RwLock[dict[str, int]]({})
+let r = rw.read()            ~ a read guard: a const view, many readers at once, unlocks at scope end
+let w = rw.write()           ~ the write guard: one writer, nobody else; w["k"] = 1
+rw.try_read()   rw.try_write()           ~ the guard, or None when the lock is not free
+```
+* Writer preference: a reader that arrives while a writer waits queues behind it, even if other readers hold the lock; locks are handed to the waiters in order
+  (a run of readers at the front enters together). No upgrade or downgrade: `write()` while the task holds a `read()` guard is `DeadlockError` ("use write() from the
+  start"), `read()` while it holds the write guard too. A deadlock cycle through RwLocks and Mutexes and joins is found like before (the reader set is searched).
+  A read guard is `@const`: a write through it is `ConstError` (and the strict S-code `read-guard-write`, S0051). `@rw` is the capture, as for `Mutex`.
+
+```
+t.cancel_after(2.5)          ~ seconds; the task gets DeadlineError after 2.5 s; 0 or None clears; negative or NaN is ValueError
+t.timed_out()                ~ true when the deadline fired
+```
+* A deadline does what `t.cancel()` does (sticky, children cancelled, cleanup grace) but the error is a `DeadlineError`, a subclass of `CancelledError`: `catch CancelledError` sees both,
+  `catch DeadlineError` only deadlines, `catch Error` neither. It is on the task's clock (virtual under `--deterministic`); a task that ends first drops it; a pending deadline
+  counts as a pending timer (a task that waits for ever with a deadline is not a deadlock). **Name:** the 1.1 design called the error `TimeoutError`, but `TimeoutError` already exists
+  and Channel timeouts raise it (an ordinary `Error` that must keep working), so the new one is `DeadlineError` (`ymm explain DeadlineError`).
+
+```
+let a = spawn work(5) at low            ~ levels: low, normal (the default), high
+let b = spawn<<@log>> at high: { ... }
+```
+* A child starts at its parent's base level. The level orders *runnable* tasks only (high before normal before low; every 61st decision takes from the lowest non-empty queue, so nothing starves);
+  it never interrupts the running task except at its normal budget turn. `yield()` of a normal task does not give the worker to a low one.
+* Priority inheritance on `Mutex`, `RwLock` (the writer, and the readers while a writer waits), `join` and the scope-exit join: a task that waits for a holder lifts it to its own level for as long as it waits (transitive: a chain of
+  waits lifts the whole chain; lowered again when the wait ends by hand-off, timeout or cancel). Channels have no holder: no inheritance (documented limit). Under `--deterministic` the seeded pick is among the highest runnable level.
+  Programs that never use `at` pay nothing for it.
+
+```
+let squares = Task.map(items, define lambda function<<>>(x: int) -> int: { return x * x })      ~ list in index order
+Task.each(items, define lambda function<<@hits>>(x: int): { hits.add(x) })
+let total = Task.fold(items, 0, define lambda function<<>>(acc: int, x: int) -> int: { return acc + x },
+                                define lambda function<<>>(a: int, b: int) -> int: { return a + b })
+```
+* A blocking call in the calling task (at one worker: a plain loop, no task is created). `items` is a list or tuple: a `let const` one or one of scalars is used as it is, anything else is deep-copied once
+  (a `TransferError` for what cannot cross); every element reaches the function as a read-only value (writing to it is `ConstError`). The function is checked like a task's: a closure with an `@` capture of a local is `TransferError`
+  (a sync object or `@const` of a frozen value is fine). A failing element stops the loop and its error is raised. `map` and `fold` results are transferred like a task result. `fold`: the combine function must be associative with `init`
+  its identity (that is what splitting over workers needs); with one worker it is checked but not called.
+
+```
+let t = Thread.start(worker_main, config)      ~ a function call: the arguments are transferred like spawn's
+let t2 = Thread.start<<@const table, jobs>>: { ... }
+println(t.join())
+```
+* In the VM `Thread.start` is a task on the one worker with the class `Thread` (`t.name` is `thread N`): same API as `Task` (`join done cancel cancelled cancel_after timed_out`), same transfer rules, joined at scope exit.
+  It exists so programs written for it today keep working when threads become real. FFI affinity (a library handle opened in a `Thread.start` thread is pinned to it, `ThreadAffinityError`) is not here:
+  there are no FFI handles in the VM yet (hook: `spawnImpl` in `src/conc.cpp`).
+
+Strict files: `RwLock[T]` (`read()`, `write()` give `T`; `try_read()`, `try_write()` give `T | None`), `Thread[R]`, `t.cancel_after(num | None)`, `t.timed_out()`, `spawn f(x) at high`,
+`Task.map` gives `list[R]`, `Task.fold` gives its accumulator type, `Thread.start(f, x)` gives `Thread[R]`; a write through a read guard is S0051 `read-guard-write`.
+Lambdas given to `Task.each/map/fold` go through the same capture checks as `spawn<<>>` (S0048). Not done in the checker: the "items is deeply copied" note.
+
+### Read paths and hidden mutation (audit for several workers)
+
+A `RwLock` read guard may be used by several workers at once, so reading a value must not write to it. Audit of the VM runtime (2026-12-20); one worker makes all of it harmless today:
+
+| path | what a read writes | status |
+|---|---|---|
+| `ClassObject::hasCopyHook` / `hasDestructor` | lazy answer cached in the class (`copyState`, `destructState`), first set to 0 then to 1 | fixed: relaxed atomics, stored once with the final answer |
+| `StringObject`, `ListObject`, `TupleObject`, `SetObject`, `DictObject` | no lazy hash, length or iteration state (`gen` changes only when elements are removed) | clean |
+| `Value` copies | reference count of the element object (`std::shared_ptr`) | not hidden state of the value, but a write to the shared object: atomic counts are the 1.1 native design (2.6); the VM stays single worker |
+| `FunctionObject::cache`, `singleArgCache` (`define cached function`) | the memo table, written by a call | open: needs a lock or per-worker tables; a read guard may call one |
+| `OverloadObject::signatureCache` | cache filled by a call | open |
+| `Chunk::attrCache`, `globalCache`, quickening (`quickened`, `quickOrig`) | inline caches written by property reads and calls, shared by every task that runs the code | open: per-worker or atomic slots |
+| `DictObject::refreshModule` | a module dict refreshes its entry from the module's globals when read | open (module dicts are not usually in a RwLock) |
+| `InstanceObject::fields` | `operator[]` on a missing key inserts | clean on the property read (find); the 6 `fields[...]` uses in `vm.cpp` are in the set-property / define-field paths; other native methods not audited, confirm with TSan when workers exist |
+| collector: `gc_marked`, `gc_next/prev`, `gcHead` | the collector writes marks; allocation links into one list | stop-the-world at one worker; per-worker lists in a multi-worker design |
+
+Strict backstop: a write through a read guard (assignment, a changing method, `r[i] = v`) is `read-guard-write` (S0051). Calling a cached function from a reader is not refused (the open row above).
 
 ## Strict files (`#mode=strict`)
 
@@ -117,7 +194,7 @@ waiting); `select` and each task's `Random` generator are seeded. The same seed 
 
 ## Not yet
 
-* Native builds: `ymm -t` refuses `spawn`, `select`, `Channel[...]`, `Mutex[...]`, `Atomic[...]` with the reason "concurrency is VM-only for now".
+* Native builds: `ymm -t` refuses `spawn`, `select`, `Channel[...]`, `Mutex[...]`, `RwLock[...]`, `Atomic[...]`, `Task.each/map/fold` and `Thread.start` with the reason "concurrency is VM-only for now".
 * I/O that is not in the list above blocks every task (regular files, writes, `FileStream` reads other than `read_line`).
 * Windows uses fibers and is not tested; macOS uses ucontext (not tested).
-* More than one worker (1.1), `Task.each/map/fold`, priorities, `RwLock`, `Thread.start`, `cancel_after`, detached tasks.
+* More than one worker (1.1: native only; the VM stays single worker), detached tasks. A real parallel `Task.each/map/fold`, preemption by priority inside a running task, a `Thread` that is an OS thread.

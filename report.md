@@ -2337,3 +2337,13 @@ Branch `strict/left2` from `feature-transpiler`; notes in `docs/longtail.md` ("L
 - Refcounts: local objects keep plain counts (tasks move only at release/acquire hand-offs); frozen graphs and sync objects get atomic counts (shared bit in the count word, 1% gate, fallback scoped borrows). New finding: about 22 plain `std::shared_ptr` uses in `strict_rt.hpp` turn atomic once any thread exists (same +15-42% trap as the VM) and `thread_local`s must become `TaskLocal`.
 - Also specified: `RwLock`, `Task.each/map/fold` (lazy splitting), priorities with inheritance, `Thread.start` (FFI thread affinity), `cancel_after`.
 - VM (Q7): recommend staying single worker in 1.1 (phase-1 numbers), revisit an opt-in multi-worker VM after native numbers; process pool rejected. Platforms, tests (TSan now meaningful), benchmark gates B0-B5, phases M0-M8 (native Linux core about 37-50 sessions). 11 owner questions.
+
+## Concurrency 1.1 API (D170)
+
+- Branch `conc/api11` (on `feature-transpiler`). Owner GO 2026-12-20: the API features of the 1.1 design first, at one worker, in the VM; the owner's answers to Q1-Q11 are recorded in `docs/concurrency-1.1-design.md` "Decided 2026-12-20". User doc `docs/concurrency.md` "Concurrency 1.1 API"; details `docs/longtail.md` "Concurrency 1.1 API".
+- `RwLock[T]` (`read()` const guard, `write()`, `try_read`, `try_write`; writer preference, no upgrade, `DeadlockError` found by one wait-graph walk shared with `Mutex` and `join`); `t.cancel_after(s)` / `t.timed_out()` with `DeadlineError` (subclass of `CancelledError`, code -3590000 appended to the table; named `DeadlineError` and not `TimeoutError` because `TimeoutError` is the existing Channel timeout `Error`); `spawn ... at low|normal|high` with priority inheritance through `Mutex`, `RwLock` and `join` (deterministic under `--deterministic`); `Task.each/map/fold` (a loop in the caller at one worker); `Thread.start` as a coroutine on the one worker.
+- Strict: `RwLock[T]`, `Thread[R]`, typed `Task.map/each/fold`, `at` levels, `cancel_after`; S0051 `read-guard-write` for a write through a read guard (the backstop for readers); native builds refuse all of it with the VM-only reason.
+- Read-path audit for a future multi-worker VM/native (table in `docs/concurrency.md`): fixed the lazy `copyState` / `destructState` of classes; open (listed): cached-function memo tables, overload signature cache, chunk inline caches and quickening, module dict refresh, collector marks, non-atomic counts.
+- Tests: 12 new `tests/concurrency` programs, `tests/strict/ok_conc_api11`, `bad_conc_api11`.
+- Next: native runtime parity and real workers (design sections 2, 7); FFI thread pinning (`ThreadAffinityError`) when the VM has FFI handles.
+

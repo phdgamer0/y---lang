@@ -1,6 +1,7 @@
 # Concurrency 1.1: many workers (design)
 
 Status 2026-12-20. DESIGN ONLY: nothing in `src/` or `include/` changes with this document. Owner GO for a 1.1 design; the owner questions are in section 8.
+**Implementation status 2026-12-20 (branch `conc/api11`):** the API features of section 4 are built in the VM at one worker (`RwLock`, `cancel_after`, priorities with inheritance, `Task.each/map/fold`, `Thread.start` as a coroutine); the native runtime and any second worker are NOT started. Owner answers: end of section 8. User documentation: `docs/concurrency.md` "Concurrency 1.1 API".
 Base: `docs/concurrency.md` (what 1.0 does today in the VM), `docs/concurrency-proposal.md` (sections 8 decisions, 9 phase-1 measurements, 10 native runtime, 11 phase 2),
 `docs/concurrency-design.md` (R1-R3, B1-B9, 10.6 priorities, 12.4 inheritance, 12.5 `Task.each`), `report.md` D158-D165, `include/ylang/task_rt.hpp`, `src/task_rt.cpp`, `src/conc.cpp`.
 
@@ -331,3 +332,25 @@ Recommendation: A, with Windows only after the count-policy decision for MSVC (i
 **Q11. TSan as a merge gate.**
 Context: 7.2. A TSan job doubles CI time for the concurrency suite. Options: (A) required on every change to `task_rt`, `strict_rt` and `tests/concurrency` (via `scripts/checks_for_change.sh`); (B) nightly only; (C) manual.
 Recommendation: A for the runtime files, B for the rest.
+
+### Decided 2026-12-20
+
+Owner answers (dialog 2026-12-20) to the questions above:
+
+* **Q1.** API features first, at one worker (option B for all of them, not only `RwLock`, `cancel_after` and priorities). Done in the VM: see the status line at the top.
+* **Q2.** Measure first (B0, B1), then the shared-bit reference count (F1); the scoped-borrow fallback only if the 1% gate fails.
+* **Q3.** A first release with all counts atomic (`YS_ATOMIC_RC`) is an internal milestone only (for TSan), not a release.
+* **Q4.** Workers = hardware threads for native; `--workers=1` always for the VM and under `--deterministic`.
+* **Q5.** The VM stays single worker. `Thread.start` in the VM is a coroutine on the one worker (option b).
+* **Q6.** `RwLock` and hidden mutation: audit the read paths (list in `docs/concurrency.md`, "Read paths and hidden mutation"), fix what is cheap, and the strict checker refuses writes through a read guard as a backstop (S0051 `read-guard-write`).
+* **Q7.** `cancel_after` ends the task with a subclass of `CancelledError` (still not an `Error`). **Name deviation:** the question called it `TimeoutError`, but `TimeoutError` already exists as an ordinary `Error` (`RuntimeError` child, raised by Channel `send`/`recv`/`select`/join timeouts, error code -3520000), and it cannot also be a `CancelledError`. The new class is `DeadlineError` (code -3590000, appended at the end of the table so no code shifts). If the owner wants the name `TimeoutError` for it, the channel timeouts would have to change name first: not done.
+* **Q8.** Priorities `low`, `normal`, `high` with inheritance (A). No `realtime`, no numbers.
+* **Q9.** FFI library handles are pinned to the thread that opened them, `ThreadAffinityError` on another thread (A); no hand-off. Not built: the VM has no FFI handles yet (hook and TODO in `spawnImpl`).
+* **Q10.** Platform order after Linux x86-64: Linux arm64, macOS arm64, Windows.
+* **Q11.** TSan is required for changes to the runtime files (`task_rt`, `strict_rt`, `tests/concurrency` via `scripts/checks_for_change.sh`).
+
+Implementation notes (VM, one worker), differences from the text of section 4:
+* Priority queues: three FIFO deques in the scheduler; inheritance is recomputed from the wait graph at every change (`prioRaise` / `prioRecompute` in `src/conc.cpp`), only in a program that spawned a non-normal task (`Sched::prioUsed`). The effective level is a pure function of the wait graph as in 12.4; the per-level counters are not kept (the one-worker scan is simple and rare). The aging tick is 61.
+* Lock hand-off stays FIFO (not by priority); the boost makes the holder run, not the waiter first in line.
+* `Task.each/map/fold` are a loop in the caller: no helper tasks, no splitting, `fold`'s combine function is checked and not called, the strict "deeply copied" note is not written.
+* `RwLock` deadlock detection walks the wait graph depth first with the reader set of a lock as edges (also used by `Mutex` and `join` now).
