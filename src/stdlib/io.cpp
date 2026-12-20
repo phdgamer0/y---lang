@@ -4,6 +4,8 @@
 #include "ylang/stdlib_args.hpp"
 #include "ylang/lib_typed.hpp"
 #include "ylang/conc.hpp"
+#include <algorithm>
+#include <chrono>
 #include <iostream>
 #include <sstream>
 
@@ -82,21 +84,26 @@ void Interpreter::registerIoModules() {
 			return Value::None();
 		}, "path:s, name:s");
 		define("Remove", [](const vector<Value> &args, int l, int c) {
-			if (args.size() != 1)
-				throw ArgumentError("Remove() expects 1 argument (path)", l, c);
+			if (args.size() < 1 || args.size() > 2)
+				throw ArgumentError("Remove() expects (path, missing_ok = false)", l, c);
 			string path = valueToString(args[0]);
 			std::error_code isdirEc;
 			if (fs::is_directory(path, isdirEc))
 				throw IOError("cannot remove '" + path + "': is a directory (use Os.RmDir)", l, c);
-			if (std::remove(path.c_str()) != 0)
+			if (std::remove(path.c_str()) != 0) {
+				if (args.size() == 2 && args[1].asBool() && errno == ENOENT)
+					return Value::None(); // missing_ok
 				ioFail(errno, "cannot remove", path, l, c);
+			}
 			return Value::None();
-		}, "path:s");
+		}, "path:s, ?missing_ok:b");
 		define("Exists", [](const vector<Value> &args, int l, int c) {
-			if (args.size() != 2)
-				throw ArgumentError("Exists() expects 2 arguments (path, name)", l, c);
+			if (args.size() < 1 || args.size() > 2)
+				throw ArgumentError("Exists() expects (path) or (directory, name)", l, c);
+			if (args.size() == 1)
+				return Value::Bool(ylt::OsExistsPath(valueToString(args[0]))); // a file or a directory
 			return Value::Bool(ylt::OsExists(valueToString(args[0]), valueToString(args[1])));
-		}, "path:s, name:s");
+		}, "path:s, ?name:s");
 		define("ListNames", [](const vector<Value> &args, int l, int c) {
 			if (args.size() != 1)
 				throw ArgumentError("ListNames() expects 1 argument (path)", l, c);
@@ -122,6 +129,62 @@ void Interpreter::registerIoModules() {
 				throw FileNotFoundError(
 					"Path is not a valid file or directory: " + pathStr, l, c);
 			return Value::List(results);
+		}, "path:s");
+		// Stdlib 2: Os.Walk(dir) = every file below dir (not the directories), as paths that start with dir, sorted; Os.Glob(pattern) with * ? and **; Os.MTime(path) = modification time in seconds, like Time.Now
+		auto walkFiles = [](const string &root, int l, int c) {
+			std::error_code ec;
+			if (!fs::is_directory(root, ec))
+				throw FileNotFoundError("Path is not a directory: " + root, l, c);
+			vector<string> found;
+			for (fs::recursive_directory_iterator it(root, fs::directory_options::skip_permission_denied, ec), end; it != end; it.increment(ec)) {
+				if (ec)
+					break;
+				std::error_code e2;
+				if (it->is_regular_file(e2))
+					found.push_back(it->path().generic_string());
+			}
+			std::sort(found.begin(), found.end());
+			return found;
+		};
+		define("Walk", [=](const vector<Value> &args, int l, int c) {
+			vector<Value> out;
+			for (auto &f : walkFiles(valueToString(args[0]), l, c))
+				out.push_back(Value::String(f));
+			return Value::List(out);
+		}, "path:s");
+		define("Glob", [=](const vector<Value> &args, int l, int c) {
+			string pat = valueToString(args[0]);
+			std::replace(pat.begin(), pat.end(), '\\', '/');
+			size_t wild = pat.find_first_of("*?"), slash = wild == string::npos ? pat.rfind('/') : pat.rfind('/', wild);
+			string root = slash == string::npos ? "." : (slash == 0 ? "/" : pat.substr(0, slash));
+			string rx;
+			for (size_t i = slash == string::npos || root == "." ? 0 : slash + 1; i < pat.size(); i++) {
+				char ch = pat[i];
+				if (ch == '*' && i + 2 < pat.size() + 0 && pat[i + 1] == '*' && pat[i + 2] == '/') { rx += "(?:.*/)?"; i += 2; }
+				else if (ch == '*' && i + 1 < pat.size() && pat[i + 1] == '*') { rx += ".*"; i++; }
+				else if (ch == '*') rx += "[^/]*";
+				else if (ch == '?') rx += "[^/]";
+				else rx += ylt::RegexEscape(string(1, ch));
+			}
+			vector<Value> out;
+			std::error_code ec;
+			if (!fs::is_directory(root, ec))
+				return Value::List(out);
+			string prefix = slash == string::npos ? "" : root == "/" ? "/" : root + "/";
+			for (auto &f : walkFiles(root, l, c)) {
+				string rel = f.compare(0, 2, "./") == 0 && root == "." ? f.substr(2) : f.substr(root == "/" ? 1 : (root == "." ? 0 : root.size() + 1));
+				if (ylt::RegexMatch(rx, rel, l, c))
+					out.push_back(Value::String(prefix + rel));
+			}
+			return Value::List(out);
+		}, "pattern:s");
+		define("MTime", [](const vector<Value> &args, int l, int c) {
+			std::error_code ec;
+			auto t = fs::last_write_time(valueToString(args[0]), ec);
+			if (ec)
+				throw FileNotFoundError("cannot stat '" + valueToString(args[0]) + "': " + ec.message(), l, c);
+			auto sys = std::chrono::time_point_cast<std::chrono::system_clock::duration>(t - fs::file_time_type::clock::now() + std::chrono::system_clock::now());
+			return Value::Float(std::chrono::duration<double>(sys.time_since_epoch()).count() ); // seconds since the epoch, as Time.Now
 		}, "path:s");
 		define("MkDir", [](const vector<Value> &args, int l, int c) {
 			if (args.size() != 1)
@@ -317,6 +380,16 @@ void Interpreter::registerIoModules() {
 			exit(code);
 			return Value::None(); // Never reached
 		}, "?code:i");
+		// Stdlib 2: the words after the script, nothing else (no script path, no leading `--`)
+		define("Argv", [](const vector<Value> &args, int l, int c) {
+			vector<Value> words;
+			size_t i = 2;
+			if (i < g_scriptArgs.size() && g_scriptArgs[i] == "--")
+				i++;
+			for (; i < g_scriptArgs.size(); i++)
+				words.push_back(Value::String(g_scriptArgs[i]));
+			return Value::List(words);
+		}, "");
 		define("Args", [](const vector<Value> &args, int l, int c) {
 			vector<Value> argsList;
 			// ruling 5 (2026-12-14): [script path, user arguments...]; the interpreter's own name and flags are not part of it

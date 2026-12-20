@@ -2330,7 +2330,7 @@ std::vector<Diagnostic> lintProgram(const std::vector<Stmt *> &program, const st
 			if (im->symbols.empty() && im->libName.size() > 4 && im->libName.compare(im->libName.size() - 4, 4, ".ymm") == 0)
 				l.fileImport = true;
 			string lib = Linter::libShortName(im->libName);
-			static const std::unordered_set<string> pureModules = {"Math", "Random", "Time", "System", "Os", "Regex", "Serial", "FileStream", "Vector"};
+			static const std::unordered_set<string> pureModules = {"Math", "Random", "Time", "System", "Os", "Regex", "Serial", "FileStream", "Vector", "Json", "Hash", "Encoding", "Csv", "Itertools", "Collections"};
 			bool fileNames = !im->symbols.empty() && im->libName.size() > 4 && im->libName.compare(im->libName.size() - 4, 4, ".ymm") == 0; // `import f from "x.ymm"`: the names are the point
 			if (pureModules.count(im->libName) || fileNames) { // other modules may be imported for what loading them does
 				bool star = false;

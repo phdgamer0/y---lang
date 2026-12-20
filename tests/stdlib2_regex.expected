@@ -1,0 +1,19 @@
+warning[W0025 unused-import]: 'System' is imported but never used
+ --> stdlib2_regex.ymm:3:8
+  |
+3 | import System
+  |        ^^^^^^
+  = help: remove the import, or use the name
+
+warning: stdlib2_regex.ymm (1 warning)
+true true ["12-34", "12", "34"]
+[3, 6, 3, 6] [[1, 2], [3, 4]]
+{"y" : "2026", "m" : "12"}
+["a", "b", "c", "d"] ["a", "-", "b"] 3
+world hello -a-b-c-
+a<1>b<22>
+a\.b\*c [["ab", "a", "b"], ["a", "a", ""]]
+true
+true false
+Program finished successfully in X seconds with code 0
+rc=0

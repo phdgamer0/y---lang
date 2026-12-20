@@ -1,0 +1,13 @@
+#mode=strict import Json
+
+define function main() -> None: {
+   let const v := Json.parse("{\"name\": \"y--\", \"tags\": [1, 2.5, true, null], \"nested\": {\"a\": \"\\u00e9\\n\"}}")
+   println(v)
+   println(Json.stringify(v))
+   println(Json.stringify(v, 2))
+   println(Json.stringify([1, "two", 3.0]), Json.stringify("q\"uote"), Json.stringify({"k": [1, 2]}))
+   println(Json.parse("[]"), Json.parse("{}"), Json.parse("  -12  "), Json.parse("1e3"), Json.parse("\"\\ud83d\\ude00\""))
+   try: { Json.parse("[1, 2") } catch ValueError as e do: { println(e.message) }
+   try: { Json.parse("{\"a\" 1}") } catch ValueError as e do: { println(e.message) }
+   try: { Json.parse("[1] x") } catch ValueError as e do: { println(e.message) }
+}

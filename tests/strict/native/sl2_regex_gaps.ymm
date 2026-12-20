@@ -1,0 +1,26 @@
+#mode=strict import Regex import Os import System
+
+define function double_it(const g: list[str]) -> str: {
+   return g[0] + g[0]
+}
+
+define function main() -> None: {
+   ~ the old four, now PCRE2
+   println(Regex.match("a+b", "aaab"), Regex.match("a|ab", "ab"), Regex.match("a", "ab"))
+   println(Regex.search("(\\d+)-(\\d+)", "tel 12-34 x"), Regex.find_all("\\d", "a1b22"))
+   println(Regex.replace("(\\w+) (\\w+)", "hello world", "$2 $1"), Regex.replace("x*", "abc", "-"))
+   println(Regex.match("(?i)abc", "ABC"), Regex.find_all("(?<=a)b", "ab cb ab"))
+   ~ spans, named groups, iteration, split, count, escape, function replace
+   println(Regex.span("(\\d+)", "ab 123 cd"), Regex.span("z", "abc"), Regex.span("\\d", "1a2", 1))
+   println(Regex.spans("\\d", "a1b2"), Regex.find_iter("(a)(b)?", "ab a"))
+   println(Regex.named("(?<year>\\d{4})-(?<month>\\d\\d)", "on 2026-12-20"))
+   println(Regex.split("[,;]\\s*", "a, b;c,d"), Regex.split("(-)", "a-b-c", 1), Regex.count("a", "banana"))
+   println(Regex.escape("a.b*c"), Regex.replace_with("\\d+", "a1b22", double_it))
+   try: { Regex.match("(a", "a") } catch Error as e do: { println(e.message) }
+   try: { Regex.match("*", "a") } catch Error as e do: { println(e.message) }
+   ~ the library gaps
+   println(Os.Exists("/"), Os.Exists("/no/such/path_sl2"), Os.Exists("/", "tmp"))
+   Os.Remove("/no/such/path_sl2", true)
+   try: { Os.Remove("/no/such/path_sl2") } catch FileNotFoundError as _e do: { println("not found") }
+   println(length(System.Argv()))
+}

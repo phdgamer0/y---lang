@@ -1,0 +1,15 @@
+import Regex
+import Os
+import System
+define function main() -> None: {
+   println(Regex.match("a+b", "aaab"), Regex.match("a|ab", "ab"), Regex.search("(\\d+)-(\\d+)", "tel 12-34 x"))
+   println(Regex.span("(\\d+)", "ab 123 cd"), Regex.spans("\\d", "a1b2"))
+   println(Regex.named("(?<y>\\d{4})-(?<m>\\d\\d)", "on 2026-12-20"))
+   println(Regex.split("[,;]\\s*", "a, b;c,d"), Regex.split("(-)", "a-b"), Regex.count("a", "banana"))
+   println(Regex.replace("(\\w+) (\\w+)", "hello world", "$2 $1"), Regex.replace("x*", "abc", "-"))
+   println(Regex.replace_with("\\d+", "a1b22", define lambda function(g): { return "<" + g[0] + ">" }))
+   println(Regex.escape("a.b*c"), Regex.find_iter("(a)(b)?", "ab a"))
+   println(Regex.match("(?i)abc", "ABC"))
+   println(Os.Exists("/tmp"), Os.Exists("/tmp/nonexist_zz"))
+   Os.Remove("/tmp/nonexist_zz", true)
+}
