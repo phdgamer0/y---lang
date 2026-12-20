@@ -8,7 +8,7 @@
 
 namespace ylang_tt {
 inline bool isTypeName(const std::string &n) {
-	static const char *names[] = {"int", "float", "str", "string", "bool", "bigint", "list", "dict", "set", "tuple", "vector", "range", "bytes", "int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64", "byte", "float32", "float64"};
+	static const char *names[] = {"int", "float", "str", "string", "bool", "bigint", "list", "dict", "set", "tuple", "vector", "range", "bytes", "int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64", "byte", "float32", "float64", "ptr"};
 	for (auto *s : names)
 		if (n == s)
 			return true;

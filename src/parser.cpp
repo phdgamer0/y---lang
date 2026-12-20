@@ -123,10 +123,11 @@ static bool blockLeaves(const vector<Stmt *> &body) {
 }
 
 #include "ylang/fixed_kinds.hpp"
+#include "ylang/ffi.hpp"
 
 // the names `x is NAME` takes as a type test (the same list as ylang_tt::isTypeName in type_test.hpp)
 static bool isTypeNameWord(const std::string &n) {
-	static const char *names[] = {"int", "float", "str", "string", "bool", "bigint", "list", "dict", "set", "tuple", "vector", "range", "bytes", "int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64", "byte", "float32", "float64"};
+	static const char *names[] = {"int", "float", "str", "string", "bool", "bigint", "list", "dict", "set", "tuple", "vector", "range", "bytes", "int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64", "byte", "float32", "float64", "ptr"};
 	for (auto *s : names)
 		if (n == s)
 			return true;
@@ -1592,6 +1593,10 @@ std::shared_ptr<TypeSpec> Parser::parseTypeSpec(bool topLevel, bool elemConst) {
 		else {
 			consume(TokenType::IDENTIFIER, "Expected type name");
 			t = tokens[pos - 1].value;
+			if (t.size() > 2 && t[0] == 'c' && t[1] == '_') { // c_int, c_long, c_size, ...: the C type of this platform (include/ylang/ffi.hpp)
+				std::string al = ffi::aliasFor(t);
+				if (!al.empty()) t = al;
+			}
 			if (tsubst.count(t)) { // making an instance: the type parameter is the type it is bound to
 				auto b = std::make_shared<TypeSpec>(*tsubst[t]);
 				b->fromTvar = true;
@@ -1667,6 +1672,9 @@ std::shared_ptr<TypeSpec> Parser::parseTypeSpec(bool topLevel, bool elemConst) {
 		} else if (a->base == ValueType::INSTANCE && peek().type == TokenType::LBRACKET && !a->className.empty()) { // Stack[int]
 			advance();
 			a->typeArgs = parseTypeArgs();
+		} else if (a->base == ValueType::FIXED && a->fw == FW_PTR && match(TokenType::LBRACKET)) { // ptr[T]: the element type is documentation and, in strict files, checked by the FFI declarations; the value is an address
+			parseTypeSpec(false);
+			consume(TokenType::RBRACKET, "Expected ']' after the element type of ptr");
 		} else if (match(TokenType::LBRACKET)) {
 			if (a->base != ValueType::LIST && a->base != ValueType::SET && a->base != ValueType::VECTOR &&
 				 a->base != ValueType::TUPLE && a->base != ValueType::DICT && a->base != ValueType::PAIRED)
@@ -1855,6 +1863,10 @@ Stmt *Parser::parseSelect() {
 }
 
 Stmt *Parser::parseStmt() {
+		if (atExtern()) { // `extern "m": { ... }` is rewritten into ordinary tokens (src/parser_extern.cpp) and parsed as such
+			expandExtern();
+			return parseStmt();
+		}
 		// `x := v` and `x : T = v` declare like `let`
 		if (pos + 2 < tokens.size() && peek().type == TokenType::IDENTIFIER) {
 			TokenType n1 = tokens[pos + 1].type, n2 = tokens[pos + 2].type;
@@ -2236,6 +2248,7 @@ Stmt *Parser::parseStmt() {
 			tvars = savedTvars;
 			tbounds = savedBounds;
 			auto *cls = new ClassStmt(className, parents, publicBody, privateBody, protectedBody);
+			if (!ffiStructs.empty() && ffiStructs.count(className)) cls->ffiKey = ffiStructs[className];
 			cls->typeParams = typeParams;
 			cls->typeBounds = typeBounds;
 			bool anyArgs = false;
@@ -2432,6 +2445,12 @@ Stmt *Parser::parseStmt() {
 			fn->captures = fcaptures;
 			fn->hasCaptures = fHasCaptures;
 			fn->returnSpec = returnSpec;
+			if (!ffiKeys.empty() && body.size() == 1 && body[0]->type == StmtType::RETURN) {
+				auto *rs = static_cast<ReturnStmt *>(body[0]);
+				auto it = ffiKeys.find(fname);
+				if (it != ffiKeys.end() && rs->value && rs->value->type == ExprType::CALL && static_cast<CallExpr *>(rs->value)->name == "__ffi_call")
+					fn->ffiKey = it->second;
+			}
 			fn->retWritten = retWritten;
 			fn->nameLine = fnameLine;
 			fn->nameCol = fnameCol;

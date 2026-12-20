@@ -1,0 +1,48 @@
+~ FFI in dynamic mode: errors at declaration time (the block runs inside a try) and at the call
+import Ffi
+
+define function declare(const which: int) -> None: {
+   if which === 1: {
+      extern "no_such_library_anywhere": {
+         define function f() -> int32
+      }
+   }
+   if which === 2: {
+      extern "c": {
+         define function no_such_symbol_in_libc(x: int32) -> int32
+      }
+   }
+   if which === 3: {
+      extern "c": {
+         define function atoi(x: int) -> int32
+      }
+   }
+   if which === 4: {
+      extern "c": {
+         define function atoi(x: dict) -> int32
+      }
+   }
+   if which === 5: {
+      extern "c": {
+         define function atoi(x: Nope) -> int32
+      }
+   }
+}
+
+define function main() -> None: {
+   for const w in 1..6 do: {
+      try: { declare(w) } catch Error as e do: { println(w, e.__class_name__, e.message.find("no_such_symbol_in_libc") >= 0, e.message.find("no_such_library_anywhere") >= 0) }
+   }
+   extern "c": {
+      define function strlen(s: str) -> c_size
+      define function atoi(s: str) -> int32
+   }
+   try: { println(strlen(5)) } catch Error as e do: { println(e.__class_name__) }
+   try: { println(strlen()) } catch Error as e do: { println(e.__class_name__) }
+   try: { println(atoi("1", "2")) } catch Error as e do: { println(e.__class_name__) }
+   try: { println(Ffi.free(Ffi.alloc(4)), Ffi.free(Ffi.null)) } catch Error as e do: { println(e.__class_name__) }
+   let const mem: ptr = Ffi.alloc(4)
+   Ffi.free(mem)
+   try: { Ffi.free(mem) } catch Error as e do: { println(e.__class_name__, e.message) }
+   try: { Ffi.read_int32(Ffi.null, 0) } catch Error as e do: { println(e.__class_name__) }
+}

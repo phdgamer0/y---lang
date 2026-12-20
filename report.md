@@ -2346,3 +2346,15 @@ Owner GO 2026-12-20 for native tasks on one worker. Strict files that use `spawn
 - Semantics that match the VM and are tested: scope-exit join, early-exit cancel (`ScopeMark`), sticky cancellation and `CancelledError` not being an `Error` (also fixed in `ys::Error::is`), shielded `finally` / `catch CancelledError` with `--cleanup-grace`, `DeadlockError` text and join / lock cycles, rendezvous hand-off order, timeouts, `OverflowError` of `Atomic`, a runaway recursion in a task is a catchable `RecursionError`.
 - Differences: several unjoined failures raise the first instead of an `AggregateError`; `.errors`, `TaskFailedError`, objects / dicts / sets / tuples / closures as task values are refused; `--deterministic` is reproducible but its interleaving is the runtime's, not the VM's.
 - Lane: `tests/concurrency/native.sh` 31 of the ch17 strict ports build and print what the VM prints, 7 are refused with a reason, 0 differ. Manifest: ch17 native 0 -> 31 of 38 strict rows (problems 0). No cost for programs without tasks (identical C++, instructions within 0.3%).
+
+## FFI 1 (D167)
+
+Branch `ffi/core` from `feature-transpiler` (`9baea0b4`). `extern` blocks call C libraries; user documentation `docs/ffi.md`, rulings in `docs/ffi-proposal.md`, details `docs/longtail.md` "FFI 1".
+
+- Syntax as decided: `extern "m" | "libm.so.6": { define function cos(x: float64) -> float64 }`, `extern "m" as M:`, `as "symbol"`, `-> int32 errno`, `owned_str free "fn"`, `callback(...) [retained]`, `extern struct` (`packed(n)`, `align(n)`, nested, arrays). Plain `int` / `float` are refused in both modes.
+- VM through libffi (optional, `-DYLANG_FFI`); strict native calls scalars, bool, str, `owned_str`, ptr and `@scalar` directly through pointers resolved at program start; everything else in native is refused with a reason.
+- S0051-S0056, W0047, `FFIError`; `ptr` kind; `Ffi` module; `ymm explain` texts for all of them.
+- Cost for programs without `extern`: none measurable (17 benchmarks, two rounds). Extern call: about 0.75 us in the VM.
+- Tests: `tests/ffi` 9 programs plus the C library; platform notes: Linux built and tested; macOS and msys2 use pkg-config / find_library, MSVC keeps FFI disabled (documented).
+- Next: native structs and callbacks, `--ffi=link`, the header tool `y-ffi-gen`.
+

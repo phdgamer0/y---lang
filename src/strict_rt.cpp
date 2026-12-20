@@ -1374,3 +1374,71 @@ namespace ys {
 void ovf_bin2(int op, i64 a, i64 b, const OvfSite *s) { ovf_bin(op, a, b, s->sink, s->name, s->line, s->col); }
 void ovf_bin(int op, i64 a, i64 b, int sink, const char *name, int line, int col) { raise_big(slow_bin(op, mk(a), mk(b), 0, 0).b, sink, name, line, col); }
 }
+
+// ---------------------------------------------------------------------------------------------------- FFI (docs/ffi.md)
+#include "ylang/ffi.hpp"
+#include "ylang/bytes_kit.hpp"
+namespace ys {
+namespace ffi_rt {
+static std::vector<std::string> libList(std::initializer_list<const char *> libs) {
+	std::vector<std::string> v;
+	for (const char *l : libs) v.push_back(l);
+	return v;
+}
+void *resolve(std::initializer_list<const char *> libs, const char *symbol, int l, int c) {
+	void *p = nullptr;
+	std::string et, em;
+	if (!::ffi::resolveSymbol(libList(libs), symbol, &p, et, em)) raise(et.c_str(), em, l, c);
+	return p;
+}
+void *free_fn(std::initializer_list<const char *> libs, const char *name, int l, int c) {
+	void *p = ::ffi::freeFunction(libList(libs), name);
+	if (!p) raise("ImportError", std::string("extern: the free function '") + name + "' for an owned_str result was not found", l, c);
+	return p;
+}
+void nul(const char *fn, const char *param, int l, int c) { raise("ValueError", ::ffi::msgNul(fn, param), l, c); }
+static std::string checked(const char *p, const char *fn, int l, int c) {
+	size_t n = std::strlen(p);
+	std::vector<uint8_t> d((const uint8_t *)p, (const uint8_t *)p + n);
+	long long bad = bytesBadUtf8(d);
+	if (bad >= 0) raise("ValueError", ::ffi::msgBadUtf8(fn, bad), l, c);
+	return std::string(p, n);
+}
+std::string str_result(const char *p, const char *fn, const char *typeText, int l, int c) {
+	if (!p) raise("ValueError", ::ffi::msgNullResult(fn, typeText), l, c);
+	return checked(p, fn, l, c);
+}
+std::optional<std::string> str_opt(const char *p, const char *fn, int l, int c) {
+	if (!p) return std::nullopt;
+	return checked(p, fn, l, c);
+}
+std::string owned_result(char *p, void *freeFn, const char *fn, const char *typeText, int l, int c) {
+	if (!p) raise("ValueError", ::ffi::msgNullResult(fn, typeText), l, c);
+	try {
+		std::string r = checked(p, fn, l, c);
+		((void (*)(void *))freeFn)(p);
+		return r;
+	} catch (...) {
+		((void (*)(void *))freeFn)(p);
+		throw;
+	}
+}
+std::optional<std::string> owned_opt(char *p, void *freeFn, const char *fn, int l, int c) {
+	if (!p) return std::nullopt;
+	return owned_result(p, freeFn, fn, "", l, c);
+}
+void errno_pre() {
+#ifdef _WIN32
+	SetLastError(0);
+#endif
+	errno = 0;
+}
+void errno_post() {
+#ifdef _WIN32
+	::ffi::setErrno((int)GetLastError());
+#else
+	::ffi::setErrno(errno);
+#endif
+}
+} // namespace ffi_rt
+} // namespace ys

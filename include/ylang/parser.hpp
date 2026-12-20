@@ -22,6 +22,11 @@ class Parser {
 	string instName;				  // making an instance: the name of the declaration
 	std::vector<std::shared_ptr<TypeSpec>> parseTypeArgs(); // after `[`: `int, str]`
 	std::shared_ptr<GenericSrc> captureGeneric(size_t from);
+	std::map<string, string> ffiKeys; // function name -> FFI declaration key, for the functions an `extern` block was rewritten into (src/parser_extern.cpp)
+	std::map<string, string> ffiStructs; // class name -> extern struct key
+	bool atExtern();
+	void expandExtern();
+	void expandExternStruct(size_t start, const Token &ext);
 
  public:
 	bool anyClassType = false; // loading saved type text: any unknown name is a class

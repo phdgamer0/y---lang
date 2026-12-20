@@ -256,7 +256,7 @@ FunctionObject *loadFunction(std::istream &is) {
 		p.isConst = rdv<bool>(is);
 		p.isVariadic = rdv<bool>(is);
 		p.isKwargs = rdv<bool>(is);
-		if ((int)p.mode < 0 || (int)p.mode > (int)CopyMode::REF || (int)p.type < 0 || (int)p.type > (int)ValueType::FIXED)
+		if ((int)p.mode < 0 || (int)p.mode > (int)CopyMode::REF || (int)p.type < 0 || (int)p.type > (int)ValueType::BYTES)
 			throw std::runtime_error("damaged compiled file: bad parameter type");
 		p.spec = loadSpec(is);
 		bool hasDefault = rdv<bool>(is);
@@ -266,7 +266,7 @@ FunctionObject *loadFunction(std::istream &is) {
 	}
 
 	ValueType returnType = rdv<ValueType>(is);
-	if ((int)returnType < 0 || (int)returnType > (int)ValueType::FIXED)
+	if ((int)returnType < 0 || (int)returnType > (int)ValueType::BYTES)
 		throw std::runtime_error("damaged compiled file: bad return type");
 	std::shared_ptr<TypeSpec> returnSpec = loadSpec(is);
 

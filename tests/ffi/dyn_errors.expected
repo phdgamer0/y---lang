@@ -1,0 +1,12 @@
+1 ImportError false true
+2 ImportError true false
+3 FFIError false false
+4 FFIError false false
+5 FFIError false false
+TypeError
+MissingArgumentError
+TooManyArgumentsError
+None None
+FFIError Ffi.free(): the memory was already freed
+NullReferenceError
+Program finished successfully in X seconds with code 0

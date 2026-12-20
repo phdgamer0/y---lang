@@ -1225,6 +1225,7 @@ void Interpreter::registerBuiltins() {
 		false);
 }
 
+void registerFfiRuntime(Interpreter &in); // src/ffi_call.cpp
 void Interpreter::registerStdLib() {
 	registerIoModules();
 	registerTimeModule();
@@ -1236,4 +1237,5 @@ void Interpreter::registerStdLib() {
 	registerConcurrency(*env);
 	registerExtBuiltins(*this);
 	registerFfi();
+	registerFfiRuntime(*this);
 }

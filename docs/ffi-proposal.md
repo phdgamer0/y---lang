@@ -1,6 +1,6 @@
 # FFI proposal: calling plain C functions from a shared library
 
-Status: PROPOSAL for the owner to decide (2026-12-20, task D161). Design only: nothing here is implemented and nothing in `src/` or `include/` changes.
+Status: DECIDED and implemented as FFI 1 on 2026-12-20 (task D167; user documentation `docs/ffi.md`, tests `tests/ffi/`). Section 9 records the owner's answers; deviations of the implementation from the text below are listed under "Built differently" at its end. This file was the proposal of task D161.
 
 Owner request: call C ABI functions from any shared library (`.so`, `.dylib`, `.dll`) without writing a C++ wrapper, like Python `ctypes` or Rust `extern "C"`.
 
@@ -452,3 +452,33 @@ Each question stands alone. The recommendation is mine; the owner decides.
 14. **Move raylib and sdl3 to FFI?** Once FFI works, both can be regenerated as `.ymm` libraries (extern blocks plus y-- classes with `__destruct__`) covering roughly 85% (raylib) and 80% (sdl3) of their calls. That removes the ABI-stamp coupling and gives faster native calls, but VM calls get about 10x slower per call (estimate) and callback-heavy parts stay C++. Option A: do it library by library, keeping the C++ versions published until the FFI version passes the same test suites. Option B: keep the C++ libraries, use FFI only for new ones. Option C: replace outright. Recommendation: A, raylib first (its generator already exists).
 
 15. **A header-to-declaration tool?** Option A: a separate script `y-ffi-gen` (Python with `libclang` or `pycparser`) outside `ymm`, generating reviewed `.ymm` files, in phase 7. Option B: build header parsing into `ymm` (`extern from "raylib.h":`); needs a C parser and preprocessor in the compiler. Option C: no tool; declarations by hand. Recommendation: A. B pulls a C front end into the compiler and makes builds depend on the headers.
+
+## Decided 2026-12-20
+
+The owner answered section 9 with GO and these rulings (numbers are the questions above):
+
+1. Yes, now (before concurrency).
+2. Syntax `extern "m" | "libm.so.6": { define function cos(x: float64) -> float64 }`; `extern "m" as M:` is a namespace; `as "symbol"` renames; declared functions are const like imports.
+3. VM calls through libffi, optional at build time (CMake option, found by pkg-config / find_library); without it `extern` raises a clear error at run time and the FFI tests are skipped; vcpkg or a vendored copy for MSVC, and if vendoring is heavy MSVC keeps FFI disabled and documents it; CI stays green on MSVC, macOS, Linux and msys2.
+4. Lint `ffi-raw-pointer` for `ptr` and varargs outside class methods; no `unsafe` blocks.
+5. `-> str` copies borrowed memory; `-> owned_str` copies, then calls `free` (or a named free function).
+6. No `buffer[T]`: `list[T]` by copy, `bytes` / `list[byte]` for bulk data.
+7. Plain `int` / `float` are forbidden in extern signatures in both modes (int8..uint64, float32/float64, `c_long`, `c_size`, ...); dynamic mode passes a plain int value when it fits.
+8. errno is opt-in: `-> int32 errno`, read with `Ffi.errno()` (`GetLastError` on Windows).
+9. A callback parameter is synchronous and freed on return; a retained one needs `Ffi.callback(fn, sig)` (`release()` / `__destruct__`) and the declaration marks it `retained`; in dynamic mode a bare function for a retained parameter lives until the program ends.
+10. Callbacks only on the calling thread; a callback from another thread aborts with a clear message.
+11. `extern` on a WASM target is a compile error (there is no WASM build yet: guarded and documented).
+12. `extern struct Vec2: { x: float32  y: float32 }`: a record over raw C bytes, copied on assignment, typed fields, by value or by address with `@Vec2`, `packed(n)` / `align(n)`; no unions or bit-fields in v1.
+13. Library names: bare names expand per platform, `c` / `m` portable aliases, `|` alternatives, the search includes `~/.yenv/lib`.
+14. raylib and sdl3 are NOT moved to FFI (the C++ libraries stay); FFI is for hand-written libraries and libraries not worth porting.
+15. The header tool `y-ffi-gen` comes later, written by another agent in y-- strict: not part of this work.
+
+### Built differently
+
+* The parser rewrites an `extern` block into ordinary tokens (a `let __ffib_N := __ffi_bind(...)` per function and a function whose body is `__ffi_call(...)`) instead of keeping a new statement node; a struct becomes a class with a `__copy__` (copy on every binding) plus `__ffi_struct(...)`. `FuncStmt::ffiKey` / `ClassStmt::ffiKey` hold the declaration.
+* `ptr` is a fixed-width kind (`FW_PTR`) with a checker refusal of arithmetic; `ptr[T]` parses and is stored as `ptr` (the element is not yet checked). `c_*` aliases are usable as types anywhere.
+* `Ffi.read[T](p, off)` became `Ffi.read_int32(p, off)` and friends: the VM erases type arguments. `Ffi.read_struct("Vec2", p, off)` / `write_struct` cover structs.
+* A `bytes` parameter binds by reference (the callee writes into the caller's buffer); `@Vec2` passes a temporary copy and stores the result back.
+* The native backend calls scalars, bool, str, str | None, owned_str, ptr and `@scalar` directly; structs, callbacks, bytes, lists, varargs and `ptr | None` are VM-only for now, and `--ffi=link` is not built.
+* Error type `FFIError` (E0072); S-codes S0051-S0056; lint W0047.
+

@@ -1,0 +1,43 @@
+~ FFI in dynamic mode: `extern "lib" as Name:` namespaces, `as "symbol"` renames, varargs with fixed-width arguments, `|` alternatives, a library handle wrapped in a class
+import Ffi
+
+extern "m" | "libm.so.6" | "libm.dylib" | "ucrtbase.dll" as M: {
+   define function cos(x: float64) -> float64
+   define function pow(x: float64, y: float64) -> float64
+   define function hypot_c(x: float64, y: float64) -> float64 as "hypot"
+}
+
+extern "ffitest" as T: {
+   define function ft_sum_var(n: int32, ...) -> int32
+   define function ft_avg_var(n: int32, ...) -> float64
+   define function ft_counter_new(start: int32) -> ptr
+   define function ft_counter_add(c: ptr, d: int32) -> int32
+   define function ft_counter_free(c: ptr) -> None
+}
+
+define class Counter: {
+   #public:
+      define function __construct__(start: int32) -> object: {
+         let self.handle: ptr = T.ft_counter_new(start)
+      }
+      define function add(d: int32) -> int32: { return T.ft_counter_add(self.handle, d) }
+      define function __destruct__() -> None: {
+         println("freeing the handle")
+         T.ft_counter_free(self.handle)
+      }
+   #private:
+   #protected:
+}
+
+define function use_counter() -> None: {
+   let c = Counter(int32(5))
+   println(c.add(int32(2)), c.add(int32(3)))
+}
+
+define function main() -> None: {
+   println(M.cos(0.0), M.pow(2.0, 8.0), M.hypot_c(3.0, 4.0))
+   println(T.ft_sum_var(int32(3), int32(10), int32(20), int32(30)))
+   println(T.ft_avg_var(int32(2), 1.5, 2.5))
+   use_counter()
+   println("after")
+}

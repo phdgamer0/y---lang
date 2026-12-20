@@ -7,6 +7,7 @@
 #include "ylang/strict_sigs.hpp" // strictEnumUnder
 #include "ylang/strict_types.hpp" // strictModuleSource
 #include "strict_range.hpp" // value ranges: which checks a function can drop
+#include "ylang/ffi.hpp" // extern functions: the declaration key
 #include "ylang/errors.hpp" // findErrorType: the built-in error hierarchy
 #include "ylang/objects.hpp" // Value and EvaluateConstBinary: literal-only operations are folded by the VM compiler, which rounds signed zeros differently from run-time arithmetic
 #include <algorithm>
@@ -72,6 +73,7 @@ std::string fxCpp(uint8_t k) {
 	case FW_I8: return "int8_t"; case FW_I16: return "int16_t"; case FW_I32: return "int32_t"; case FW_I64: return "long long";
 	case FW_U8: return "uint8_t"; case FW_U16: return "uint16_t"; case FW_U32: return "uint32_t"; case FW_U64: return "unsigned long long";
 	case FW_F32: return "float"; case FW_F64: return "double";
+	case FW_PTR: return "ys::fx::Ptr";
 	default: return "?";
 	}
 }
@@ -2445,6 +2447,7 @@ public:
 			if (t && t->type == StmtType::CLASS && !static_cast<ClassStmt *>(t)->genericOrigin.empty()) gMonoDisplay[static_cast<ClassStmt *>(t)->name] = static_cast<ClassStmt *>(t)->genericOrigin;
 			if (t && t->type == StmtType::FUNC && !static_cast<FuncStmt *>(t)->genericOrigin.empty()) gMonoDisplay[static_cast<FuncStmt *>(t)->name] = static_cast<FuncStmt *>(t)->genericOrigin;
 		}
+		ffiPrepare(program0);
 		push(); // globals
 		{ // LT3: a top-level `let g : int = 6` after `let g : int = 5` of the file is the same name bound again (the functions read the latest value): an assignment, when both are plain scalars of one type
 			std::map<std::string, LetStmt *> firstLet;
@@ -3552,13 +3555,14 @@ public:
 		case StmtType::CLASS: return;
 		case StmtType::IMPORT: {
 			auto *im = static_cast<ImportStmt *>(s);
-			static const std::set<std::string> ok = {"Math", "Random", "Time", "Os", "System", "Regex", "FileStream", "Vector", "Events", "Serial"};
+			static const std::set<std::string> ok = {"Math", "Random", "Time", "Os", "System", "Regex", "FileStream", "Vector", "Events", "Serial", "Ffi"};
 			if (modId.count(im->libName)) { top += "    " + fileImport(im, false) + "\n"; return; }
 			if (!ok.count(im->libName) && !libImport(im)) unsup("import of " + im->libName, s->line, s->col);
 			return;
 		}
 		case StmtType::LET: {
 			auto *l = static_cast<LetStmt *>(s);
+			if (l->name.compare(0, 7, "__ffib_") == 0 || l->name.compare(0, 7, "__ffis_") == 0) { ffiTop(l); return; }
 			checkNoCalls(l->value, s);
 			std::string body;
 			letStmt(l, body, true);
@@ -4179,7 +4183,8 @@ public:
 		cur = &fi;
 		zeroSign = 0;
 		std::string body;
-		block(f->body, body, 1);
+		if (!f->ffiKey.empty()) body = ffiBody(f);
+		else block(f->body, body, 1);
 		pop();
 		std::string inner;
 		inner += std::string(pendOn ? "    ys::PendGuard _pg;\n" : "") + (fi.leaf ? "    ys::leaf_check();\n" : "    ys::Frame _frame;\n" + std::string(gcOn ? "    ys::gc_poll();\n" : ""));
@@ -5936,7 +5941,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		case StmtType::IMPORT: {
 			auto *im = static_cast<ImportStmt *>(s);
 			if (modId.count(im->libName)) { out += I + fileImport(im, true) + "\n"; return; }
-			if (!std::set<std::string>{"Math", "Random", "Time", "Os", "System", "Regex", "FileStream", "Vector", "Events", "Serial"}.count(im->libName) && !libImport(im)) unsup("import of " + im->libName, s->line, s->col);
+			if (!std::set<std::string>{"Math", "Random", "Time", "Os", "System", "Regex", "FileStream", "Vector", "Events", "Serial", "Ffi"}.count(im->libName) && !libImport(im)) unsup("import of " + im->libName, s->line, s->col);
 			return;
 		}
 		case StmtType::FUNC:
@@ -7212,6 +7217,11 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 	std::string loc(Expr *e) { return std::to_string(e->line) + ", " + std::to_string(e->col); }
 	Em libCall(const std::string &owner, const std::string &name, const std::vector<Expr *> &args, TypeP sty, int line, int col);
 	Em libCall0(const std::string &owner, const std::string &name, const std::vector<Expr *> &args, TypeP sty, int line, int col);
+	// FFI (docs/ffi.md): `extern` functions are direct calls through function pointers that are resolved when the program starts (src/transpiler/ffi_emit.inc)
+	std::set<uint64_t> ffiDeclared;
+	void ffiPrepare(const std::vector<Stmt *> &prog);
+	void ffiTop(LetStmt *l);
+	std::string ffiBody(FuncStmt *f);
 };
 
 // ======================================================================================================= expressions
@@ -7649,7 +7659,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			std::string v = "ys::get_mod(" + quote(g->object->sty->name) + ", " + quote(g->name) + ")";
 			Em r = fromV(v, e->sty, e->line, e->col);
 			// a constant: read it once
-			r.c = "([]() { static const " + std::string(cppOf(k)) + " _c = " + (k == K::I ? "ys::to_int(" + r.c + ", ys::S_TYPED, \"\", 0, 0)" : r.c) + "; return _c; })()";
+			r.c = "([]() { static const " + (k == K::FX ? cppT(e->sty) : std::string(cppOf(k))) + " _c = " + (k == K::I ? "ys::to_int(" + r.c + ", ys::S_TYPED, \"\", 0, 0)" : r.c) + "; return _c; })()";
 			r.big = false;
 			return r;
 		}
@@ -12788,5 +12798,113 @@ bool strictEmitCpp(const std::vector<Stmt *> &program, const std::string &script
 	} catch (const Unsup &u) {
 		why = u.what + " at " + std::to_string(u.line) + ":" + std::to_string(u.col);
 		return false;
+	}
+}
+
+// ---------------------------------------------------------------------------------------------- FFI (docs/ffi.md)
+// An `extern` block was parsed into ordinary statements (src/parser_extern.cpp): a `let __ffib_N := __ffi_bind(H, "key")` per function and a function whose
+// body is the generated `__ffi_call`. Native code does not run those: the let becomes "load the library and find the symbol, now" (the same ImportError as the VM,
+// raised at the same point of the program) and the function body becomes a direct call through the resolved pointer.
+static std::string ffiCType(const ffi::Type &t) {
+	if (t.ref) return std::string(t.k == ffi::K::Bool ? "bool" : t.k == ffi::K::Ptr ? "void *" : ffi::cTypeName(t.fw)) + " *";
+	switch (t.k) {
+	case ffi::K::Void: return "void";
+	case ffi::K::Fixed: return ffi::cTypeName(t.fw);
+	case ffi::K::Bool: return "bool";
+	case ffi::K::Str: return "const char *";
+	case ffi::K::OwnedStr: return "char *";
+	default: return "void *"; // Ptr
+	}
+}
+// what the native backend can call directly; anything else (structs, callbacks, buffers, lists, varargs) runs in the VM (`ymm file.ymm`)
+static bool ffiNative(const ffi::Sig &s, std::string &why) {
+	if (!s.problems.empty()) { why = s.problems[0].msg; return false; }
+	if (s.varargs) { why = "a variadic extern function"; return false; }
+	auto ok = [&](const ffi::Type &t, bool res) {
+		if (t.ref) return t.k == ffi::K::Fixed || t.k == ffi::K::Bool || (t.k == ffi::K::Ptr && !t.nullable);
+		switch (t.k) {
+		case ffi::K::Fixed: case ffi::K::Bool: return true;
+		case ffi::K::Str: return true;
+		case ffi::K::OwnedStr: return res;
+		case ffi::K::Ptr: return !t.nullable;
+		case ffi::K::Void: return res;
+		default: return false;
+		}
+	};
+	for (auto &p : s.params)
+		if (!ok(p.second, false)) { why = "the parameter '" + p.first + "' of type " + p.second.text; return false; }
+	if (!ok(s.ret, true)) { why = "the result type " + s.ret.text; return false; }
+	return true;
+}
+void Emitter::ffiPrepare(const std::vector<Stmt *> &prog) {
+	for (Stmt *st : prog) {
+		if (!st) continue;
+		if (st->type == StmtType::FUNC && !static_cast<FuncStmt *>(st)->ffiKey.empty()) static_cast<FuncStmt *>(st)->body.clear();
+		if (st->type != StmtType::CLASS) continue;
+		auto *c = static_cast<ClassStmt *>(st);
+		if (!c->ffiKey.empty()) unsup("an extern struct (the VM passes structs through libffi; native support is not built yet)", c->line, c->col);
+		for (auto *body : {&c->publicBody, &c->privateBody, &c->protectedBody})
+			for (Stmt *m : *body)
+				if (m->type == StmtType::FUNC && !static_cast<FuncStmt *>(m)->ffiKey.empty()) static_cast<FuncStmt *>(m)->body.clear();
+	}
+}
+void Emitter::ffiTop(LetStmt *l) {
+	if (l->name.compare(0, 7, "__ffis_") == 0) unsup("an extern struct (the VM passes structs through libffi; native support is not built yet)", l->line, l->col);
+	auto *call = l->value && l->value->type == ExprType::CALL ? static_cast<CallExpr *>(l->value) : nullptr;
+	if (!call || call->args.size() != 2 || call->args[1]->type != ExprType::STRING) unsup("an extern declaration of this shape", l->line, l->col);
+	const std::string &key = static_cast<StringExpr *>(call->args[1])->val;
+	ffi::Sig sig;
+	ffi::parseKey(key, sig);
+	std::string why;
+	if (!ffiNative(sig, why)) unsup("extern " + sig.symbol + "(): " + why + " is not called directly by the native backend (the VM supports it)", l->line, l->col);
+	uint64_t h = ffi::keyHash(key);
+	std::string libs;
+	for (auto &n : sig.libs) libs += (libs.empty() ? "" : ", ") + quote(n);
+	std::string where = std::to_string(l->line) + ", " + std::to_string(l->col);
+	if (sig.symbol.empty()) { // an empty block: the library is all it loads
+		top += "    ys::ffi_rt::resolve({" + libs + "}, \"\", " + where + ");\n";
+		return;
+	}
+	if (!ffiDeclared.insert(h).second) { // the same declaration again: resolved again (a missing symbol raises there too)
+		top += "    ys::ffi_rt::resolve({" + libs + "}, " + quote(sig.symbol) + ", " + where + ");\n";
+		return;
+	}
+	std::string ps;
+	for (size_t i = 0; i < sig.params.size(); i++) ps += (i ? ", " : "") + ffiCType(sig.params[i].second);
+	std::string id = std::to_string(h);
+	protos += "static " + ffiCType(sig.ret) + " (*ffi_fp_" + id + ")(" + (ps.empty() ? "void" : ps) + ") = nullptr;\nstatic void *ffi_fr_" + id + " = nullptr;\n";
+	top += "    ffi_fp_" + id + " = (decltype(ffi_fp_" + id + "))ys::ffi_rt::resolve({" + libs + "}, " + quote(sig.symbol) + ", " + where + ");\n";
+	if (sig.ret.k == ffi::K::OwnedStr)
+		top += "    ffi_fr_" + id + " = ys::ffi_rt::free_fn({" + libs + "}, " + quote(sig.freeName.empty() ? "free" : sig.freeName) + ", " + where + ");\n";
+}
+std::string Emitter::ffiBody(FuncStmt *f) {
+	ffi::Sig sig;
+	ffi::parseKey(f->ffiKey, sig);
+	std::string why;
+	if (!ffiNative(sig, why)) unsup("extern " + sig.symbol + "(): " + why + " is not called directly by the native backend (the VM supports it)", f->line, f->col);
+	std::string id = std::to_string(ffi::keyHash(f->ffiKey)), where = std::to_string(f->line) + ", " + std::to_string(f->col), fn = quote(sig.symbol);
+	std::string args;
+	for (size_t i = 0; i < sig.params.size() && i < f->params.size(); i++) {
+		const ffi::Type &t = sig.params[i].second;
+		std::string v = "v_" + f->params[i].name, a;
+		if (t.ref) a = t.k == ffi::K::Ptr ? "(void **)&" + v + ".v" : "&" + v;
+		else if (t.k == ffi::K::Ptr) a = "(void *)" + v + ".v";
+		else if (t.k == ffi::K::Str) {
+			std::string conv = "ys::ffi_rt::cstr(" + std::string(t.nullable ? "*" : "") + v + ", " + fn + ", " + quote(sig.params[i].first) + ", " + where + ")";
+			a = t.nullable ? "(" + v + " ? " + conv + " : nullptr)" : conv;
+		} else a = v;
+		args += (i ? ", " : "") + a;
+	}
+	std::string call = "ffi_fp_" + id + "(" + args + ")";
+	std::string pre = sig.errnoMark ? "    ys::ffi_rt::errno_pre();\n" : "", post = sig.errnoMark ? "    ys::ffi_rt::errno_post();\n" : "";
+	const ffi::Type &r = sig.ret;
+	if (r.k == ffi::K::Void) return pre + "    " + call + ";\n" + post;
+	std::string out = pre + "    auto _r = " + call + ";\n" + post;
+	switch (r.k) {
+	case ffi::K::Fixed: return out + "    return (" + fxCpp(r.fw) + ")_r;\n";
+	case ffi::K::Bool: return out + "    return _r;\n";
+	case ffi::K::Ptr: return out + "    return ys::fx::Ptr((uintptr_t)_r);\n";
+	case ffi::K::Str: return out + "    return ys::ffi_rt::" + (r.nullable ? "str_opt(_r, " + fn + ", " + where + ")" : "str_result(_r, " + fn + ", " + quote(r.text) + ", " + where + ")") + ";\n";
+	default: return out + "    return ys::ffi_rt::" + (r.nullable ? "owned_opt(_r, ffi_fr_" + id + ", " + fn + ", " + where + ")" : "owned_result(_r, ffi_fr_" + id + ", " + fn + ", " + quote(r.text) + ", " + where + ")") + ";\n";
 	}
 }

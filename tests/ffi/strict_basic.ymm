@@ -1,0 +1,60 @@
+#mode=strict
+~ FFI in strict mode: the checker types extern functions like ordinary ones; the VM and the native program print the same
+import Ffi
+
+extern "m": {
+   define function cos(x: float64) -> float64
+   define function floor(x: float64) -> float64
+}
+extern "c": {
+   define function strlen(s: str) -> c_size
+   define function getenv(name: str) -> str | None
+}
+extern "ffitest": {
+   define function ft_i8(a: int8) -> int8
+   define function ft_u16(a: uint16) -> uint16
+   define function ft_i64(a: int64) -> int64
+   define function ft_u64(a: uint64) -> uint64
+   define function ft_f32(a: float32) -> float32
+   define function ft_f64(a: float64, b: float64) -> float64
+   define function ft_not(a: bool) -> bool
+   define function ft_greeting() -> str
+   define function ft_null_str() -> str | None
+   define function ft_strlen(s: str | None) -> c_size
+   define function ft_dup_upper(s: str) -> owned_str free "ft_release"
+   define function ft_freed_count() -> int32
+   define function ft_divmod(a: int32, b: int32, rem: @int32) -> int32
+   define function ft_flag(f: @bool) -> bool
+   define function ft_counter_new(start: int32) -> ptr
+   define function ft_counter_add(c: ptr, d: int32) -> int32
+   define function ft_counter_free(c: ptr) -> None
+   define function ft_write_ints(p: ptr, n: int32) -> None
+   define function ft_fail(code: int32) -> int32 errno
+}
+
+define function main() -> None: {
+   let const home: str | None = getenv("YMM_FFI_SURELY_UNSET_VARIABLE")
+   println(cos(0.0), floor(2.7), strlen("héllo"), home === None)
+   println(ft_i8(int8(127)), ft_u16(uint16(65535)), ft_i64(int64(9000000000)), ft_u64(uint64(41)))
+   println(ft_f32(float32(1.5)), ft_f64(0.25, 0.5), ft_not(true), ft_not(false))
+   println(typeof(ft_i8(int8(1))), typeof(ft_u64(uint64(1))), typeof(ft_f32(float32(1.5))))
+   let const nothing: str | None = ft_null_str()
+   println(ft_greeting(), nothing === None, ft_strlen(None), ft_strlen("abc"))
+   println(ft_dup_upper("shout"), ft_freed_count())
+   let rem: int32 = 0
+   let const q: int32 = ft_divmod(17, 5, @rem)
+   println(q, rem)
+   let flag: bool = true
+   println(ft_flag(@flag), flag)
+   let const h: ptr = ft_counter_new(10)
+   println(ft_counter_add(h, 5), ft_counter_add(h, 1))
+   ft_counter_free(h)
+   let const mem: ptr = Ffi.alloc(16)
+   ft_write_ints(mem, 4)
+   println(Ffi.read_int32(mem, 4), Ffi.read_int32(mem, 12))
+   Ffi.write_int32(mem, 0, int32(-1))
+   println(Ffi.read_int32(mem, 0), Ffi.read_bytes(mem, 4))
+   Ffi.free(mem)
+   println(ft_fail(int32(2)), Ffi.errno())
+   try: { println(ft_i8(int8(100) + int8(100))) } catch Error as e do: { println(e.__class_name__) }
+}

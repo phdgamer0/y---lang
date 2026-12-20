@@ -1,0 +1,3 @@
+before
+FFIError: the callback 'function' was called from a thread that does not own the interpreter
+  help: only the thread that called the foreign function may run y-- code; let the library's thread queue the data and poll it from the program

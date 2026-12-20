@@ -17,6 +17,7 @@ enum : uint8_t {
 	FW_U64,
 	FW_F32,
 	FW_F64,
+	FW_PTR, // FFI: an opaque machine address, stored zero-extended like a uint64; no arithmetic (docs/ffi.md)
 	FW_KIND_MASK = 0x0F,
 	FW_LITERAL = 0x40, // on a plain INT / FLOAT constant that is an operand written in the source: it adopts a fixed-width partner silently; a variable does not
 	FW_PROMOTE = 0x80, // the value was stored under a `T | bigint` type: overflow widens it (8 -> 16 -> 32 -> 64 bits -> bigint) instead of raising
@@ -24,11 +25,11 @@ enum : uint8_t {
 inline bool fwIsFloat(uint8_t k) { return k == FW_F32 || k == FW_F64; }
 inline bool fwIsSigned(uint8_t k) { return k >= FW_I8 && k <= FW_I64; }
 inline int fwBits(uint8_t k) {
-	static const int b[] = {0, 8, 16, 32, 64, 8, 16, 32, 64, 32, 64};
+	static const int b[] = {0, 8, 16, 32, 64, 8, 16, 32, 64, 32, 64, 64};
 	return b[k];
 }
 inline const char *fwName(uint8_t k) {
-	static const char *n[] = {"", "int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64", "float32", "float64"};
+	static const char *n[] = {"", "int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64", "float32", "float64", "ptr"};
 	return n[k];
 }
 uint8_t fwFromName(const std::string &name); // "uint8", "byte" (= uint8), ...; FW_NONE when it is not one

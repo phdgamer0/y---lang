@@ -1,0 +1,12 @@
+~ posix-only: a callback called from a thread of the library's own aborts with a clear message (the interpreter does not live on that thread)
+import Ffi
+
+extern "ffitest": {
+   define function ft_fire_from_thread(f: callback(v: int32) -> None) -> None
+}
+
+define function main() -> None: {
+   println("before")
+   ft_fire_from_thread(define lambda function(const v: int32) -> None: { println("never", v) })
+   println("not reached")
+}

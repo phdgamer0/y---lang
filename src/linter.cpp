@@ -6,6 +6,7 @@
 #include <deque>
 #include <set>
 #include "strict_walk.hpp"
+#include "ylang/ffi.hpp"
 #include <functional>
 #include <unordered_map>
 #include <unordered_set>
@@ -2145,6 +2146,40 @@ static bool fileTypesTrusted(const std::vector<Stmt *> &program, const std::vect
 	}
 }
 
+// W: a call of an `extern` function with a raw ptr (parameter or result) or varargs, written outside a class method (docs/ffi.md)
+static void ffiRawPointerLint(const std::vector<Stmt *> &program, std::vector<Diagnostic> &out) {
+	std::map<string, string> risky; // function name -> why
+	for (Stmt *s : program) {
+		if (!s || s->type != StmtType::FUNC || static_cast<FuncStmt *>(s)->ffiKey.empty()) continue;
+		ffi::Sig sig;
+		ffi::parseKey(static_cast<FuncStmt *>(s)->ffiKey, sig);
+		string why;
+		for (auto &p : sig.params)
+			if (p.second.k == ffi::K::Ptr) why = "takes a raw ptr";
+		if (sig.ret.k == ffi::K::Ptr) why = why.empty() ? "returns a raw ptr" : "takes and returns a raw ptr";
+		if (sig.varargs) why = "is variadic";
+		if (!why.empty()) risky[static_cast<FuncStmt *>(s)->name] = why;
+	}
+	if (risky.empty()) return;
+	for (Stmt *s : program) {
+		if (!s || s->type != StmtType::FUNC || !static_cast<FuncStmt *>(s)->ffiKey.empty()) continue; // class methods are the place for such calls
+		sw::visitStmts(static_cast<FuncStmt *>(s)->body, [](Stmt *) {}, [&](Expr *e) {
+			if (e->type != ExprType::CALL || static_cast<CallExpr *>(e)->callee) return;
+			auto it = risky.find(static_cast<CallExpr *>(e)->name);
+			if (it == risky.end()) return;
+			Diagnostic d;
+			d.severity = Severity::Warning;
+			d.kind = "ffi-raw-pointer";
+			d.title = "'" + it->first + "' " + it->second + ": call it from a method of a class that owns the resource";
+			d.line = e->line;
+			d.col = e->col;
+			d.focus = it->first;
+			d.helps.push_back("a class can hold the ptr and free it in __destruct__ (docs/ffi.md); a call outside a class method is not checked by anything");
+			out.push_back(std::move(d));
+		});
+	}
+}
+
 std::vector<Diagnostic> lintProgram(const std::vector<Stmt *> &program, const std::vector<string> &knownNames) {
 	Linter l;
 	l.builtins.insert(knownNames.begin(), knownNames.end());
@@ -2211,6 +2246,7 @@ std::vector<Diagnostic> lintProgram(const std::vector<Stmt *> &program, const st
 			Linter::warningClasses().insert(kv.first);
 	l.block(program, false);
 	ConstLint(l.builtins, l.out).run(program);
+	ffiRawPointerLint(program, l.out);
 	for (auto &kv : l.importUse)
 		if (!kv.second.used && !l.dynamicNames)
 			l.warn("unused-import", "'" + kv.first + "' is imported but never used", kv.second.line, kv.second.col,

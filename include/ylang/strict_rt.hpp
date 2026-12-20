@@ -990,7 +990,21 @@ V range_v(std::initializer_list<V> startEndStep, bool startInclusive, bool endIn
 // int8_t .. uint64_t (`long long` / `unsigned long long` for the 64-bit kinds), float, double. Every operation is the VM's (src/fixed.cpp): a result that does not fit raises OverflowError
 // with the VM's text. Overflow is detected with the compiler builtins (never by letting a signed value wrap). `YS_FX_RELEASE` (a `--release` build): the same operations wrap, as the VM's do.
 namespace fx {
+// `ptr` (docs/ffi.md): an address held as a number nobody may do arithmetic on; only === / !== and printing
+struct Ptr {
+	uintptr_t v = 0;
+	Ptr() = default;
+	constexpr explicit Ptr(uintptr_t x) : v(x) {}
+	bool operator==(const Ptr &o) const { return v == o.v; }
+	bool operator!=(const Ptr &o) const { return v != o.v; }
+};
+inline std::string fmt_ptr(Ptr p) {
+	char b[40];
+	std::snprintf(b, sizeof b, "ptr(0x%llx)", (unsigned long long)p.v);
+	return b;
+}
 template <class T> struct kd;
+template <> struct kd<Ptr> { static constexpr uint8_t v = FW_PTR; };
 template <> struct kd<int8_t> { static constexpr uint8_t v = FW_I8; };
 template <> struct kd<int16_t> { static constexpr uint8_t v = FW_I16; };
 template <> struct kd<int32_t> { static constexpr uint8_t v = FW_I32; };
@@ -1005,7 +1019,7 @@ template <class T> constexpr bool isf = std::is_floating_point<T>::value;
 std::string fmt_f32(float x);
 inline std::string fmt_f64(double x) { return fmt_f(x); }
 template <class T> inline std::string sh(T v) { if constexpr (isf<T>) return fmt_f((double)v); else return fwI128ToString((y_i128)v); }
-template <class T> inline std::string fmt(T v) { if constexpr (std::is_same_v<T, float>) return fmt_f32(v); else if constexpr (std::is_same_v<T, double>) return fmt_f64(v); else return sh(v); }
+template <class T> inline std::string fmt(T v) { if constexpr (std::is_same_v<T, Ptr>) return fmt_ptr(v); else if constexpr (std::is_same_v<T, float>) return fmt_f32(v); else if constexpr (std::is_same_v<T, double>) return fmt_f64(v); else return sh(v); }
 template <class T> [[noreturn]] inline void ovf(const char *op, T a, T b, int l, int c) { raise("OverflowError", fwArithOverflowMsg(kd<T>::v, op, sh(a), sh(b)), l, c); }
 template <class T> [[noreturn]] inline void ovf128(uint8_t k, const char *op, T a, T b, int l, int c) { raise("OverflowError", fwArithOverflowMsg(k, op, sh(a), sh(b)), l, c); }
 template <class T> inline T wrap128(y_i128 r) { return (T)(typename std::make_unsigned<T>::type)(y_u128)r; }
@@ -1152,10 +1166,13 @@ V vfx(uint8_t kind, long long bits);
 V vfxf(uint8_t kind, double d);
 long long as_fx_bits(const V &v);
 double as_fx_d(const V &v);
-template <class T> inline V to_v(T x) { if constexpr (isf<T>) return vfxf(kd<T>::v, (double)x); else return vfx(kd<T>::v, (long long)(unsigned long long)(y_u128)(y_i128)x); }
-template <class T> inline T from_v(const V &v) { if constexpr (isf<T>) return (T)as_fx_d(v); else return (T)as_fx_bits(v); }
+template <class T> inline V to_v(T x) { if constexpr (std::is_same_v<T, Ptr>) return vfx(FW_PTR, (long long)x.v); else if constexpr (isf<T>) return vfxf(kd<T>::v, (double)x); else return vfx(kd<T>::v, (long long)(unsigned long long)(y_u128)(y_i128)x); }
+template <class T> inline T from_v(const V &v) { if constexpr (std::is_same_v<T, Ptr>) return Ptr((uintptr_t)as_fx_bits(v)); else if constexpr (isf<T>) return (T)as_fx_d(v); else return (T)as_fx_bits(v); }
 } // namespace fx
 #define YS_FX_PRINT(T) inline std::string fmt_x(T v) { return fx::fmt<T>(v); } inline std::string dfmt(T v) { return fx::fmt<T>(v); } inline bool tv(T v) { return v != 0; }
+inline std::string fmt_x(fx::Ptr v) { return fx::fmt_ptr(v); }
+inline std::string dfmt(fx::Ptr v) { return fx::fmt_ptr(v); }
+inline bool tv(fx::Ptr v) { return v.v != 0; }
 YS_FX_PRINT(int8_t) YS_FX_PRINT(int16_t) YS_FX_PRINT(int32_t) YS_FX_PRINT(uint8_t) YS_FX_PRINT(uint16_t) YS_FX_PRINT(uint32_t) YS_FX_PRINT(unsigned long long) YS_FX_PRINT(float)
 #undef YS_FX_PRINT
 // a list of fixed-width numbers: std::vector of the C++ type (uint8_t lists hold U8: a vector<unsigned char> is the list[bool] type); int64 / float64 lists are not native
@@ -1995,5 +2012,24 @@ template <class S> inline bool feq(const Lst<S> &a, const Lst<S> &b) { return fe
 template <class S> inline bool deq(const Lst<S> &a, const Lst<S> &b) { return deq(static_cast<const std::vector<S> &>(a), static_cast<const std::vector<S> &>(b)); }
 template <class S> inline Lst<S> deep(const Lst<S> &v, DMemo &m) { return Lst<S>(deep(static_cast<const std::vector<S> &>(v), m)); }
 template <class S> inline V vof(const Lst<S> &x) { return vof(static_cast<const std::vector<S> &>(x)); }
+} // namespace ys
+
+// ---------------------------------------------------------------------------------------------------- FFI (docs/ffi.md): extern functions are called directly
+namespace ys {
+namespace ffi_rt {
+void *resolve(std::initializer_list<const char *> libs, const char *symbol, int l, int c);			 // loads the library, finds the symbol: ImportError like the VM
+void *free_fn(std::initializer_list<const char *> libs, const char *name, int l, int c);
+[[noreturn]] void nul(const char *fn, const char *param, int l, int c);
+inline const char *cstr(const std::string &s, const char *fn, const char *param, int l, int c) {
+	if (s.find('\0') != std::string::npos) nul(fn, param, l, c);
+	return s.c_str();
+}
+std::string str_result(const char *p, const char *fn, const char *typeText, int l, int c);				 // NULL and bad UTF-8 raise ValueError
+std::optional<std::string> str_opt(const char *p, const char *fn, int l, int c);						 // NULL is None
+std::string owned_result(char *p, void *freeFn, const char *fn, const char *typeText, int l, int c); // copy, then free
+std::optional<std::string> owned_opt(char *p, void *freeFn, const char *fn, int l, int c);
+void errno_pre();
+void errno_post();
+} // namespace ffi_rt
 } // namespace ys
 #endif

@@ -139,7 +139,8 @@ struct BaseError : LangError {
 	X(DeadlockError, RuntimeError, -3550000, "no task can ever run again")                            \
 	X(TaskFailedError, RuntimeError, -3560000, "a task failed and its error could not cross")         \
 	X(AggregateError, RuntimeError, -3570000, "several tasks failed at one scope exit")               \
-	X(CancelledError, BaseError, -3580000, "the task was cancelled (not an Error: `catch Error` never sees it)")
+	X(CancelledError, BaseError, -3580000, "the task was cancelled (not an Error: `catch Error` never sees it)") \
+	X(FFIError, SystemError, -3710000, "a foreign function could not be declared, loaded or called")
 
 #define YLANG_DEFINE_ERROR(Name, Parent, Code, Doc)                     \
 	struct Name : Parent {                                              \

@@ -537,6 +537,8 @@ static const char *kRows = R"ROWS(
 .Mutex(*any) -> mutex[any]
 .Atomic(*any) -> atomic[any]
 .__select_new(bool, any) -> selecth
+.__ffi_bind(int, str) -> int
+.__ffi_struct(int, str, any) -> int
 .println(*any) -> None
 .print(*any) -> None
 .length(sized) -> int
@@ -1346,6 +1348,38 @@ permission.remove(*int | permission) -> permission
 permission.to_int() -> int
 permission.to_octal() -> str
 permission.to_string() -> str
+# ---- module Ffi (docs/ffi.md): raw memory and the last errno
+@Ffi.alloc(int) -> ptr
+@Ffi.free(ptr) -> None
+@Ffi.offset(ptr, int) -> ptr
+@Ffi.sizeof(str) -> uint64
+@Ffi.read_bytes(ptr, int) -> bytes
+@Ffi.write_bytes(ptr, int, bytes) -> None
+@Ffi.cstr(ptr) -> str
+@Ffi.errno() -> int32
+@Ffi.strerror(int) -> str
+@Ffi.read_int8(ptr, int) -> int8
+@Ffi.write_int8(ptr, int, int8) -> None
+@Ffi.read_int16(ptr, int) -> int16
+@Ffi.write_int16(ptr, int, int16) -> None
+@Ffi.read_int32(ptr, int) -> int32
+@Ffi.write_int32(ptr, int, int32) -> None
+@Ffi.read_int64(ptr, int) -> int64
+@Ffi.write_int64(ptr, int, int64) -> None
+@Ffi.read_uint8(ptr, int) -> uint8
+@Ffi.write_uint8(ptr, int, uint8) -> None
+@Ffi.read_uint16(ptr, int) -> uint16
+@Ffi.write_uint16(ptr, int, uint16) -> None
+@Ffi.read_uint32(ptr, int) -> uint32
+@Ffi.write_uint32(ptr, int, uint32) -> None
+@Ffi.read_uint64(ptr, int) -> uint64
+@Ffi.write_uint64(ptr, int, uint64) -> None
+@Ffi.read_float32(ptr, int) -> float32
+@Ffi.write_float32(ptr, int, float32) -> None
+@Ffi.read_float64(ptr, int) -> float64
+@Ffi.write_float64(ptr, int, float64) -> None
+@Ffi.read_ptr(ptr, int) -> ptr
+@Ffi.write_ptr(ptr, int, ptr) -> None
 )ROWS";
 
 static const std::map<std::string, std::map<std::string, TypeP>> &moduleConstants() {
@@ -1358,6 +1392,7 @@ static const std::map<std::string, std::map<std::string, TypeP>> &moduleConstant
 		{"FileStream.PathOption", {{"FOLLOW_SYMLINKS", tInt()}, {"NO_FOLLOW", tInt()}, {"CREATE_PARENTS", tInt()}}},
 		{"FileStream.Whence", {{"START", tInt()}, {"CURRENT", tInt()}, {"END", tInt()}}},
 		{"FileStream.Permission", {{"OWNER_READ", tClass("permission")}, {"OWNER_WRITE", tClass("permission")}, {"OWNER_EXEC", tClass("permission")}, {"OWNER_ALL", tClass("permission")}, {"GROUP_READ", tClass("permission")}, {"GROUP_WRITE", tClass("permission")}, {"GROUP_EXEC", tClass("permission")}, {"GROUP_ALL", tClass("permission")}, {"OTHERS_READ", tClass("permission")}, {"OTHERS_WRITE", tClass("permission")}, {"OTHERS_EXEC", tClass("permission")}, {"OTHERS_ALL", tClass("permission")}, {"ALL", tClass("permission")}, {"SETUID", tClass("permission")}, {"SETGID", tClass("permission")}, {"STICKY", tClass("permission")}, {"NONE", tClass("permission")}}},
+		{"Ffi", {{"null", tFixed("ptr")}}},
 		{"Math", {{"PI", tFloat()}, {"E", tFloat()}, {"PHI", tFloat()}, {"G", tFloat()}, {"G_EARTH", tFloat()}, {"EPSILON_0", tFloat()}, {"PLANCK_H", tFloat()}, {"TAU", tFloat()}, {"NAN", tFloat()}, {"INF", tFloat()}}},
 	};
 	return m;
@@ -1371,7 +1406,7 @@ const std::map<std::string, TypeP> &strictModuleConstants(const std::string &mod
 	auto it = moduleConstants().find(module);
 	return it == moduleConstants().end() ? none : it->second;
 }
-bool strictKnownModule(const std::string &module) { return module == "Math" || module == "Random" || module == "Time" || module == "Os" || module == "System" || module == "Regex" || module == "FileStream" || module == "Events" || module == "Serial" || module == "Vector" || strictLibrary(module) != nullptr; }
+bool strictKnownModule(const std::string &module) { return module == "Math" || module == "Random" || module == "Time" || module == "Os" || module == "System" || module == "Regex" || module == "FileStream" || module == "Events" || module == "Serial" || module == "Vector" || module == "Ffi" || strictLibrary(module) != nullptr; }
 // S19: handles of the libraries, typed as a class that no user class can have; their methods are rows of the scope `file`
 bool strictOpaqueClass(const std::string &name) { return libOpaque().count(name) || name == "file" || name == "path" || name == "permission" || name == "serial" || name == "task" || name == "channel" || name == "mutex" || name == "atomic" || name == "selecth"; }
 

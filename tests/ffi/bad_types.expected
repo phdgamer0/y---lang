@@ -1,0 +1,49 @@
+error[S0052 ffi-plain-number]: extern cos(): plain `float` is not allowed in an extern signature: say how many bits the C function takes
+ --> bad_types.ymm:4:20
+  |
+4 |    define function cos(x: float) -> float64
+  |                    ^^^ declared here
+  = help: write float32 (C `float`) or float64 (C `double`)
+
+error[S0052 ffi-plain-number]: extern bad(): plain `int` is not allowed in an extern signature: C `int` is 32 bits and y-- `int` is 64 bits
+ --> bad_types.ymm:5:20
+  |
+5 |    define function bad(a: int, b: dict[str, int]) -> int32
+  |                    ^^^ declared here
+  = help: write int32 or int64 (c_int, c_long, c_size, ... follow the platform's C types)
+
+error[S0051 ffi-type]: extern bad(): 'dict' cannot cross the C boundary
+ --> bad_types.ymm:5:20
+  |
+5 |    define function bad(a: int, b: dict[str, int]) -> int32
+  |                    ^^^ declared here
+  = help: the types an extern signature takes: int8..int64, uint8..uint64, byte, float32, float64, c_int/c_long/c_size/... , bool, str, owned_str (result only), bytes, ptr, ptr[T], list[scalar], an extern struct, callback(...) -> R
+
+error[S0051 ffi-type]: extern ok(): a union in an extern signature may only be `str | None` or `ptr | None` (C has no tagged unions)
+ --> bad_types.ymm:6:20
+  |
+6 |    define function ok(a: str | int) -> None
+  |                    ^^ declared here
+  = help: the types an extern signature takes: int8..int64, uint8..uint64, byte, float32, float64, c_int/c_long/c_size/... , bool, str, owned_str (result only), bytes, ptr, ptr[T], list[scalar], an extern struct, callback(...) -> R
+
+error[S0053 ffi-callback]: extern cb(): a callback cannot return 'str' (C would not know who frees it)
+ --> bad_types.ymm:7:20
+  |
+7 |    define function cb(f: callback(a: ptr) -> str) -> None
+  |                    ^^ declared here
+  = help: return a scalar, bool, ptr or None
+
+error[S0018 unknown-name]: unknown type 'Vec2' in the type of parameter 'p' of 'st'
+ --> bad_types.ymm:8:26
+  |
+8 |    define function st(p: Vec2) -> None
+  |                          ^^^^ not a class
+  = help: types are int, float, bool, str, bigint, None, list[T], set[T], dict[K, V], tuple[...], function[(...) -> R] and class names
+
+error[S0051 ffi-type]: extern st(): 'Vec2' is not a type C can take: declare it with `extern struct Vec2: { ... }`
+ --> bad_types.ymm:8:20
+  |
+8 |    define function st(p: Vec2) -> None
+  |                    ^^ declared here
+
+error: could not compile bad_types.ymm (7 errors)

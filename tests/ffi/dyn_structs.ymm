@@ -1,0 +1,60 @@
+~ FFI in dynamic mode: extern struct by value, by address, nested, arrays, packed, results
+import Ffi
+
+extern struct Vec2: { x: float32  y: float32 }
+extern struct Color: { r: byte  g: byte  b: byte  a: byte }
+extern struct Mixed: { a: int32  b: float64  c: int8 }
+extern struct Tex: { id: int64  w: int32  h: int32 }
+extern struct Packed: packed(1): { tag: uint8  value: uint32 }
+extern struct Arr4: { m: float32[4]  n: int32 }
+extern struct Opaque
+
+extern "ffitest": {
+   define function ft_vadd(a: Vec2, b: Vec2) -> Vec2
+   define function ft_vlen2(p: @Vec2) -> float32
+   define function ft_vscale(p: @Vec2, s: float32) -> None
+   define function ft_color_mix(a: Color, b: Color) -> Color
+   define function ft_mixed(m: Mixed, k: int32) -> Mixed
+   define function ft_tex(w: int32, h: int32) -> Tex
+   define function ft_tex_area(t: Tex) -> int32
+   define function ft_packed_value(p: @Packed) -> uint32
+   define function ft_arr4(s: float32) -> Arr4
+   define function ft_sizeof_vec2() -> c_size
+   define function ft_sizeof_mixed() -> c_size
+   define function ft_counter_new(start: int32) -> ptr[Opaque]
+}
+
+define function main() -> None: {
+   let a = Vec2(1.0, 2.0)
+   let b = Vec2(10.0, 20.0)
+   let const r = ft_vadd(a, b)
+   println(r.x, r.y, typeof(r.x))
+   println(ft_vlen2(@a))
+   ft_vscale(@a, 3.0)
+   println(a.x, a.y)
+   let c = a
+   c.x = float32(0.5)
+   println(a.x, c.x)
+   let const m = ft_color_mix(Color(100, 200, 0, 0), Color(50, 100, 255, 0))
+   println(m.r, m.g, m.b, m.a, typeof(m.r))
+   let const mx = ft_mixed(Mixed(2, 1.5, int8(3)), 4)
+   println(mx.a, mx.b, mx.c)
+   let const t = ft_tex(640, 480)
+   println(t.id, t.w, t.h, ft_tex_area(t))
+   let pk = Packed(uint8(7), uint32(1000))
+   println(ft_packed_value(@pk))
+   let const ar = ft_arr4(1.5)
+   println(ar.m, ar.n)
+   println(ft_sizeof_vec2() === Ffi.sizeof("Vec2"), ft_sizeof_mixed() === Ffi.sizeof("Mixed"), Ffi.sizeof("Packed"), Ffi.sizeof("Arr4"), Ffi.sizeof("Color"))
+   try: { ft_vadd(a, 5) } catch Error as e do: { println(e.__class_name__) }
+   try: { ft_vadd(a, Color(1, 2, 3, 4)) } catch Error as e do: { println(e.__class_name__) }
+   try: { ft_color_mix(Color(1, 2, 3, 300), Color(1, 2, 3, 4)) } catch Error as e do: { println(e.__class_name__) }
+   let const h = ft_counter_new(1)
+   println(typeof(h))
+   let mem = Ffi.alloc(16)
+   Ffi.write_struct(mem, 0, Vec2(3.0, 4.0))
+   Ffi.write_struct(mem, 8, Vec2(5.0, 6.0))
+   let const back = Ffi.read_struct("Vec2", mem, 8)
+   println(back.x, back.y, Ffi.read_float32(mem, 4))
+   Ffi.free(mem)
+}
