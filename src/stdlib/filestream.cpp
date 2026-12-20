@@ -24,6 +24,17 @@ ClassObject *builtinClass(const string &name); // error_runtime.cpp
 namespace {
 namespace fs = std::filesystem;
 
+// file clock minus system clock, read once: two now() calls per conversion gave a different offset (microsecond noise) every time
+static std::chrono::nanoseconds fileClockOffset_() {
+	auto f = fs::file_time_type::clock::now();
+	auto s = std::chrono::system_clock::now();
+	return std::chrono::duration_cast<std::chrono::nanoseconds>(f.time_since_epoch() - s.time_since_epoch());
+}
+static std::chrono::nanoseconds fileClockOffset() {
+	static const std::chrono::nanoseconds off = fileClockOffset_();
+	return off;
+}
+
 enum : long long {
 	F_TEXT = 1LL << 8,
 	F_BINARY = 1LL << 9,
@@ -368,14 +379,14 @@ bool commonOp(const string &name, FileObject *f, const string &path, const Args 
 				f->stream.flush();
 			notThere();
 			auto ft = fs::last_write_time(p);
-			auto sys = std::chrono::system_clock::now() + std::chrono::duration_cast<std::chrono::system_clock::duration>(ft - fs::file_time_type::clock::now());
+			auto sys = std::chrono::system_clock::time_point(std::chrono::duration_cast<std::chrono::system_clock::duration>(ft.time_since_epoch() - fileClockOffset()));
 			out = Value::Float(std::chrono::duration<double>(sys.time_since_epoch()).count());
 		} else if (name == "set_modified_time") {
 			g.argc(1, 1);
 			double secs = g.n(0, "seconds");
 			notThere();
 			auto sys = std::chrono::system_clock::time_point(std::chrono::duration_cast<std::chrono::system_clock::duration>(std::chrono::duration<double>(secs)));
-			fs::last_write_time(p, fs::file_time_type::clock::now() + std::chrono::duration_cast<fs::file_time_type::duration>(sys - std::chrono::system_clock::now()));
+			fs::last_write_time(p, fs::file_time_type(std::chrono::duration_cast<fs::file_time_type::duration>(sys.time_since_epoch() + fileClockOffset())));
 			out = Value::None();
 		} else if (name == "copy_to") {
 			g.argc(1, 2);
