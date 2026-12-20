@@ -1581,6 +1581,20 @@ Branch `generics/v4`, user text `docs/generics.md` ("Version 4", "v4 decisions")
 - Tests: `ok_generic_has` / `_tests` / `_float_slots` / `_names` / `_namespace` / `_import_helper`, `bad_generic_has` / `_variance`, native twins `generic_has` / `_tests` / `_float_slots` / `_names` / `_namespace` / `_import_helper` (module `mod_gen_helper.ymm`); `bad_generic_narrow.expected` changed (the collection and downcast cases are accepted).
 - Perf: only the checker and the emitter changed; the VM and the compiler are untouched (see the numbers in the final report of the task).
 - Not done: see the report entry (5a, helper classes, namespaced generic classes as types).
+
+## Generics v4.1 and modules
+
+Branch `generics/v41` from `feature-transpiler`, user texts `docs/modules.md` and `docs/generics.md` ("Version 4.1"), report entry "Generics v4.1 and modules (D178)".
+
+- `#module` pragma: `scanPragma` (`src/lexer.cpp`, `PragmaInfo::module`), checks in `moduleDiagnostics` (`src/strict_check.cpp`: S0060 module-main, S0061 module-name), refusal of run / build in `src/yrun.cpp` (ModuleError E0074), the `.ymc` flag bit 4 / `.yb` line `.module` (`src/serialization.cpp`, `src/assembler.cpp`, same format version), no `missing-main` lint (`lintModuleFile`).
+- Access sections: the parser (`Parser::parseStmtRecovering`, top level only) sets `privateNames`; the VM module loader keeps them in `ModuleInfo::privateNames` (export dictionary, `import *`, `import x from`, `m.x`, `m.x()` all refuse or skip); the checker keeps them in `StrictModule::privateNames` and `StrictModuleSource` (S0062, `m.keys()` natively).
+- `m.Stack[int]`: parser (`parseTypeSpec` drops a module qualifier), checker (`strict_calls.cpp`, the module method-call branch builds a constructor call of the generic class), emitter (`methodCall`: a `Resolved::Constructor` result on a module value is the constructor of the instance). `gen::isImportedOrigin` makes the helper lookup work for namespace-form instances.
+- None-first `T` field: `TypeSpec::strictTvar` and the two lock-bit sites of `src/compiler.cpp`.
+- Tools: `tools/y-ffi-gen` (`#module`, `#public:`), `tools/strictify` (`#module` first line, no probe run).
+- Not done: 5a (cell-returning generic instances, see `docs/generics.md` "5a is still open").
+- Tests: `tests/module_*.ymm` (VM), `tests/run.sh` driver checks (module run / -c / .ymc / -t refusals, main, name, plain-file sections), `tests/strict/ok_module_private`, `bad_private_*`, `bad_module_main`, `bad_access_section_plain`, native twins `generic_ns_class`, `generic_none_field`, `tests/strictify/cases/module_sections`, regenerated `tests/ffi_gen/cases/*.expected`.
+
+
 ## Stdlib 2
 
 Branch `stdlib/v2` (D176), owner request 2026-12-20. User text in `docs/stdlib-2.md`.

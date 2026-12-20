@@ -1,0 +1,8 @@
+#module mod_geo
+~ a module with a public and a private part (docs/modules.md)
+#public:
+define function area(const r: float) -> float: { return square(r) * 3.0 }
+let PI: float = 3.0
+#private:
+define function square(const x: float) -> float: { return x * x }
+let secret: int = 7

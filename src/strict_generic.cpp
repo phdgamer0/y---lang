@@ -333,7 +333,17 @@ bool isImported(const std::string &generic) {
 	auto it = S().decls.find(generic);
 	return it != S().decls.end() && it->second.imported;
 }
-void addImported(const std::vector<Stmt *> &moduleProg, const Stmt *importStmt, int line, int col, const std::string &path, const std::string &alias) {
+bool isImportedOrigin(const std::string &origin) {
+	if (isImported(origin)) return true;
+	if (S().decls.count(origin)) return false; // the importing file's own generic of that name
+	for (auto &kv : S().decls) {
+		if (!kv.second.imported || !kv.second.decl) continue;
+		const std::string &n = kv.second.isClass ? static_cast<ClassStmt *>(kv.second.decl)->name : static_cast<FuncStmt *>(kv.second.decl)->name;
+		if (n == origin) return true;
+	}
+	return false;
+}
+void addImported(const std::vector<Stmt *> &moduleProg, const Stmt *importStmt, int line, int col, const std::string &path, const std::string &alias, const std::set<std::string> *hide) {
 	State &st = S();
 	std::map<std::string, int> ordinal; // the second generic function of a name in the module is an overload
 	for (Stmt *s : moduleProg) {
@@ -350,6 +360,7 @@ void addImported(const std::vector<Stmt *> &moduleProg, const Stmt *importStmt, 
 			g.bounds = static_cast<FuncStmt *>(s)->typeBounds;
 		} else
 			continue;
+		bool isPriv = hide && hide->count(g.name); // a `#private:` generic of the module: instances may call it, the importer's own code may not
 		if (!alias.empty() && !g.isClass) g.name = alias + "." + g.name; // the namespace form: a generic function is called `m.first` (a generic class keeps its name, file-wide as in a named import)
 		g.userName = g.name;
 		int ord = ordinal[g.userName]++;
@@ -365,6 +376,7 @@ void addImported(const std::vector<Stmt *> &moduleProg, const Stmt *importStmt, 
 		if (ord > 0 && !st.decls.count(g.userName)) continue;  // the first of the set was not taken
 		g.decl = s;
 		g.imported = true;
+		g.priv = isPriv;
 		g.importPath = path;
 		g.importLine = line;
 		g.importCol = col;

@@ -54,6 +54,7 @@ struct StrictModule {
 	std::map<std::string, TypeP> globals;
 	std::map<std::string, std::shared_ptr<ClassData>> classes;
 	bool strict = false;
+	std::set<std::string> privateNames; // `#private:` names of a `#module` file: importers may not use them
 };
 
 struct VarInfo {
@@ -280,6 +281,7 @@ struct StrictTc {
 
 	// ---- modules
 	std::shared_ptr<StrictModule> loadModule(const std::string &path, ImportStmt *at);
+	bool privateModuleName(const StrictModule &mod, const std::string &name, const std::string &lib, int line, int col); // reports a use of a `#private:` name
 };
 
 // strict_calls.cpp: the one overload of `cands` that fits a call

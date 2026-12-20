@@ -1,0 +1,9 @@
+error[S0018 unknown-name]: 'square' is not defined
+ --> bad_private_star.Y:5:12
+  |
+5 |    println(square(2.0))
+  |            ^^^^^^ not declared
+  = help: declare the function first
+
+error: could not compile bad_private_star.Y (1 error)
+rc=1

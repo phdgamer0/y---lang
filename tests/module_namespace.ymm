@@ -1,0 +1,18 @@
+~ import "m.ymm" of a #module file: public names work, a private name is a ModuleError (docs/modules.md)
+import "modules_data/mod_geo.ymm"
+import "modules_data/mod_plain.ymm"
+define function main(): {
+   println(mod_geo.area(2.0), mod_geo.PI)
+   println(mod_plain.twice(4), mod_plain.LIMIT)
+   try: {
+      println(mod_geo.square(2.0))
+   } catch ModuleError as e do: {
+      println("call:", e.message)
+   }
+   try: {
+      println(mod_geo.secret)
+   } catch ModuleError as e do: {
+      println("read:", e.message)
+   }
+   println(mod_geo.keys())
+}

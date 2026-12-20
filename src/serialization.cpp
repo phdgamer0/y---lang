@@ -63,14 +63,14 @@ uint64_t hashSource(const std::string &text) {
 
 void saveCompiled(Chunk *chunk, std::ostream &os, const CompiledSource &src) {
 	os.write(YMC_MAGIC, 4);
-	uint32_t version = ymcVersionFor(src.strict || src.release);
+	uint32_t version = ymcVersionFor(src.strict || src.release || src.module);
 	g_ymcVersion = version;
 	os.write(reinterpret_cast<const char *>(&version), sizeof version);
 	saveString(src.path, os);
 	os.write(reinterpret_cast<const char *>(&src.size), sizeof src.size);
 	os.write(reinterpret_cast<const char *>(&src.hash), sizeof src.hash);
-	if (src.strict || src.release) {
-		uint8_t flags = (src.strict ? 1 : 0) | (src.release ? 2 : 0);
+	if (src.strict || src.release || src.module) {
+		uint8_t flags = (src.strict ? 1 : 0) | (src.release ? 2 : 0) | (src.module ? 4 : 0);
 		os.write(reinterpret_cast<const char *>(&flags), 1);
 	}
 	saveChunk(chunk, os);
@@ -93,6 +93,7 @@ Chunk *loadCompiled(std::istream &is, CompiledSource &src) {
 		uint8_t fl = rdv<uint8_t>(is);
 		src.strict = (fl & 1) != 0;
 		src.release = (fl & 2) != 0;
+		src.module = (fl & 4) != 0;
 	}
 	std::unique_ptr<Chunk> chunk(loadChunk(is));
 	if (is.peek() != std::char_traits<char>::eof())

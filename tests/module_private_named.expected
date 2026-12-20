@@ -1,0 +1,18 @@
+warning[W0025 unused-import]: 'square' is imported but never used
+ --> module_private_named.Y:2:14
+  |
+2 | import area, square from "modules_data/mod_geo.Y"
+  |              ^^^^^^
+  = help: remove the import, or use the name
+
+warning: module_private_named.Y (1 warning)
+error[E0074 ModuleError]: 'square' is private in the module 'modules_data/mod_geo.Y'
+ --> module_private_named.Y:2
+  |
+2 | import area, square from "modules_data/mod_geo.Y"
+  | ^^^^^^
+  = note: ModuleError (code -3200400): a `#module` file was run as a program, or a `#private:` name of a module was used
+  = help: a name under `#private:` is for the module's own code; import a public name, or move 'square' above `#private:` in the module
+
+Program crashed: error code -3200400, process exit status 1
+rc=1

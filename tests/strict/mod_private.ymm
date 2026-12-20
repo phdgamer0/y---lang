@@ -1,0 +1,12 @@
+#mode=strict
+#module mod_private
+~ a strict module with a public and a private part (docs/modules.md)
+#public:
+define function area(const r: float) -> float: { return square(r) * 3.0 }
+define function first[T](const xs: list[T]) -> T: { return xs[0] }
+define function shown[T](const x: T) -> str: { return tag() + string(x) }
+let PI: float = 3.0
+#private:
+define function square(const x: float) -> float: { return x * x }
+define function tag() -> str: { return "[m] " }
+let secret: int = 7

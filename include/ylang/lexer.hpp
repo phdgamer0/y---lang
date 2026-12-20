@@ -138,6 +138,9 @@ vector<Token> tokenize(const string &code);
 struct PragmaInfo {
 	bool found = false, strict = false;
 	int line = 0;
+	bool module = false;	  // `#module` / `#module name`: the file is a module (it is imported, never run)
+	string moduleName;		  // the optional name after `#module`
+	int moduleLine = 0, moduleCol = 0;
 	vector<LangError> errors;
 	string cleaned;
 };

@@ -754,13 +754,20 @@ std::shared_ptr<StrictModule> StrictTc::loadModule(const std::string &path, Impo
 	Parser parser(tokens);
 	parser.checkFallOff = false; // the strict checker reports it
 	parser.strictFile = true;
+	parser.moduleFile = pragma.module;
 	while (!parser.isAtEnd())
 		if (Stmt *st = parser.parseStmtRecovering())
 			mod->program.push_back(st);
 	bool bad = !lexErrors.empty() || !parser.errors.empty();
+	mod->privateNames = parser.privateNames;
 	lexErrors = saveLex;
 	if (bad) {
 		dynImport = true; // the import fails (or not) at run time, like any other import of a file the checker cannot type
+		return modules[path] = nullptr;
+	}
+	if (auto md = moduleDiagnostics(pragma, mod->program, full); !md.empty()) { // `#module`: a main(), a wrong name
+		err("interop-import", "the module \"" + path + "\" has errors (line " + std::to_string(md[0].line) + ": " + md[0].title + ")", at->line, at->col, "", "module has errors")
+			.helps.push_back("run `ymm -c " + path + "` to see them");
 		return modules[path] = nullptr;
 	}
 	modules[path] = mod; // before checking: a module importing itself cycles once
@@ -824,6 +831,16 @@ std::shared_ptr<StrictModule> StrictTc::loadModule(const std::string &path, Impo
 		if (!e.full.empty() && e.full != full) e.ambiguous = true;
 		e.full = full;
 		e.program = emitProg;
+		e.privateNames = mod->privateNames;
+		e.keyNames.clear();
+		e.keysOk = true;
+		for (Stmt *st : mod->program) { // what the VM's module dictionary lists, in definition order (LT8K)
+			if (st->type == StmtType::LET) e.keyNames.push_back(static_cast<LetStmt *>(st)->name);
+			else if (st->type == StmtType::FUNC) e.keyNames.push_back(static_cast<FuncStmt *>(st)->name);
+			else if (st->type == StmtType::CLASS) e.keyNames.push_back(static_cast<ClassStmt *>(st)->name);
+			else if (st->type == StmtType::IMPORT && static_cast<ImportStmt *>(st)->symbols.empty() && static_cast<ImportStmt *>(st)->libName.find_first_of("./\\") == std::string::npos) e.keyNames.push_back(static_cast<ImportStmt *>(st)->libName);
+			else e.keysOk = false;
+		}
 	}
 	return mod;
 }
@@ -859,6 +876,14 @@ const StrictModuleSource *strictModuleSource(const std::string &path) {
 	return it == gModuleSources.end() ? nullptr : &it->second;
 }
 
+bool StrictTc::privateModuleName(const StrictModule &mod, const std::string &name, const std::string &lib, int line, int col) {
+	if (!mod.privateNames.count(name))
+		return false;
+	err("private-name", "'" + name + "' is private in the module \"" + lib + "\"", line, col, name, "private")
+		.helps.push_back("a name under `#private:` is for the module's own code: use a public name, or move '" + name + "' above `#private:` in the module");
+	return true;
+}
+
 void StrictTc::checkImport(ImportStmt *s) {
 	const std::string &lib = s->libName;
 	bool isFile = lib.size() > 4 && (lib.compare(lib.size() - 4, 4, ".ymm") == 0 || lib.find('/') != std::string::npos);
@@ -880,7 +905,7 @@ void StrictTc::checkImport(ImportStmt *s) {
 			vi.type = tModule(vi.module);
 			vi.isConst = true;
 			declare(nm, vi);
-			gen::addImported(mod->program, s, s->line, s->col, lib, nm); // generic functions of the module: `nm.first(xs)` (the instances are made in this file)
+			gen::addImported(mod->program, s, s->line, s->col, lib, nm, &mod->privateNames); // generic functions of the module: `nm.first(xs)` (the instances are made in this file)
 			for (auto &kv : mod->funcs) { // the helpers an instance may call, found in the module's scope
 				if (kv.second.empty() || (kv.second[0]->decl && !kv.second[0]->decl->typeParams.empty())) continue;
 				VarInfo hv;
@@ -892,7 +917,7 @@ void StrictTc::checkImport(ImportStmt *s) {
 			}
 			return;
 		}
-		gen::addImported(mod->program, s, s->line, s->col, lib); // generics of the module: their instances are made in this file
+		gen::addImported(mod->program, s, s->line, s->col, lib, "", &mod->privateNames); // generics of the module: their instances are made in this file
 		for (auto &kv : mod->funcs) { // the helpers an instance of one of those generics may call, found in the module's scope
 			if (kv.second.empty() || (kv.second[0]->decl && !kv.second[0]->decl->typeParams.empty())) continue;
 			VarInfo hv;
@@ -906,16 +931,18 @@ void StrictTc::checkImport(ImportStmt *s) {
 		if (names.size() == 1 && names[0] == "*") {
 			names.clear();
 			for (auto &kv : mod->funcs)
-				names.push_back(kv.first);
+				if (!mod->privateNames.count(kv.first)) names.push_back(kv.first);
 			for (auto &kv : mod->classes)
-				names.push_back(kv.first);
+				if (!mod->privateNames.count(kv.first)) names.push_back(kv.first);
 			for (auto &kv : mod->globals)
-				names.push_back(kv.first);
+				if (!mod->privateNames.count(kv.first)) names.push_back(kv.first);
 		}
 		for (auto &n : names) {
 			VarInfo vi;
 			vi.isConst = true;
-			if (mod->funcs.count(n)) {
+			if (privateModuleName(*mod, n, lib, s->line, s->col)) {
+				vi.type = tInvalid();
+			} else if (mod->funcs.count(n)) {
 				vi.kind = VarInfo::Function;
 				vi.funcs = mod->funcs[n];
 				vi.type = vi.funcs[0]->type;
@@ -2462,7 +2489,7 @@ void StrictTc::program(const std::vector<Stmt *> &prog) {
 			continue;
 		if (s->type == StmtType::FUNC) {
 			auto *f = static_cast<FuncStmt *>(s);
-			inImported = !f->genericOrigin.empty() && gen::isImported(f->genericOrigin);
+			inImported = !f->genericOrigin.empty() && gen::isImportedOrigin(f->genericOrigin);
 			if (inImported) importedCur = f->genericOrigin;
 			genInst = !f->genericOrigin.empty();
 			checkFunc(f, nullptr);
@@ -2473,7 +2500,7 @@ void StrictTc::program(const std::vector<Stmt *> &prog) {
 			ClassData *cd = findClass(c->name);
 			if (!cd || cd->decl != c)
 				continue;
-			inImported = !c->genericOrigin.empty() && gen::isImported(c->genericOrigin);
+			inImported = !c->genericOrigin.empty() && gen::isImportedOrigin(c->genericOrigin);
 			if (inImported) importedCur = c->genericOrigin;
 			genInst = !c->genericOrigin.empty();
 			for (auto *body : {&c->publicBody, &c->privateBody, &c->protectedBody})

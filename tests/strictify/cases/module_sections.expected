@@ -1,0 +1,8 @@
+#module
+#mode=strict
+#public:
+~ strictify: review: guessed return type of add: int (no value was seen); guessed parameter a: int; guessed parameter b: int
+define function add(a: int, b: int) -> int: { return a + b }
+#private:
+~ strictify: review: guessed return type of helper: int (no value was seen); guessed parameter x: int
+define function helper(x: int) -> int: { return x * 2 }

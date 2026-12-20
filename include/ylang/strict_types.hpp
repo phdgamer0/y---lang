@@ -4,6 +4,7 @@
 #include "ast.hpp"
 #include <functional>
 #include <map>
+#include <set>
 #include "diagnostics.hpp"
 
 // Stage S2 of `#mode=strict` (docs/strict-mode-log-s2.md): the static types of a strict file.
@@ -82,6 +83,9 @@ struct StrictModuleSource {
 	std::string full;
 	std::vector<Stmt *> program; // every Expr has `sty`
 	bool ambiguous = false;
+	std::set<std::string> privateNames; // `#private:` names (`m.keys()` leaves them out)
+	std::vector<std::string> keyNames; // the names `m.keys()` lists, in definition order, generics included (the emitted program has instances instead)
+	bool keysOk = true;					 // false: the module has a top-level statement whose names keys() does not model
 };
 const StrictModuleSource *strictModuleSource(const std::string &path);
 // a module file that is not strict and does not parse: the file name as the VM shows it (the string written in the import) and its source

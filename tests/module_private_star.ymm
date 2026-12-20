@@ -1,0 +1,10 @@
+~ import * from "m.ymm" leaves the private names out
+import * from "modules_data/mod_geo.ymm"
+define function main(): {
+   println(area(2.0), PI)
+   try: {
+      println(square(2.0))
+   } catch NameError as e do: {
+      println("square:", e.message)
+   }
+}

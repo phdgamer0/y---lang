@@ -53,6 +53,9 @@ class Parser {
  public:
 	Parser(vector<Token> &t);
 	bool checkFallOff = true; // a declared result type needs a return on every path (a #mode=strict file gets the strict checker's own message instead)
+	bool moduleFile = true; // the file has `#module`: top-level `#public:` / `#private:` sections are allowed (callers that know the pragma set it)
+	std::set<string> privateNames; // top-level names declared under `#private:` (a module hides them from its importers)
+	bool topPrivate = false;		  // the current top-level section is `#private:`
 	bool strictFile = false; // the file is #mode=strict: an extern block declares its C varargs with a typed *args
 	bool isAtEnd();
 	int parseSpawnPriority();

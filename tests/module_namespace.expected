@@ -1,0 +1,7 @@
+12.0 3.0
+8 10
+call: 'square' is private in the module 'mod_geo.Y'
+read: 'secret' is private in the module 'mod_geo.Y'
+["area", "PI"]
+Program finished successfully in X seconds with code 0
+rc=0

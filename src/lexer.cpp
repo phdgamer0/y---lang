@@ -1238,6 +1238,9 @@ vector<Token> tokenize(const string &code, std::unordered_map<std::string, std::
 				 (i + 5 >= code.size() || code[i + 5] != '_')) // the pragma line itself is blanked by scanPragma, so this one is out of place
 				lexErrors.push_back(LangError("misplaced-mode-pragma", "'#mode' must come before any code", 0, line, tokCol)
 											  .help("put `#mode=strict` at the very top of the file: only a shebang line, blank lines and comments may come before it"));
+			else if (expandingMacros.empty() && code.compare(i, 7, "#module") == 0 && (i + 7 >= code.size() || !(isalnum((unsigned char)code[i + 7]) || code[i + 7] == '_')))
+				lexErrors.push_back(LangError("misplaced-mode-pragma", "'#module' must come before any code", 0, line, tokCol)
+											  .help("put `#module` at the top of the file: only a shebang line, blank lines, comments and `#mode=...` may come before it"));
 			pushToken(TokenType::HASHTAG, "#");
 			break;
 		case ':':
@@ -1344,6 +1347,39 @@ PragmaInfo scanPragma(const string &code) {
 				}
 				adv();
 			}
+		} else if (c == '#' && code.compare(i, 7, "#module") == 0 && (i + 7 >= code.size() || !(isalnum((unsigned char)code[i + 7]) || code[i + 7] == '_'))) {
+			// `#module` or `#module name`; anything after it (a `~` comment aside) is an error
+			int pline = line, pcol = col;
+			size_t start = i;
+			while (i < code.size() && code[i] != '\n')
+				adv();
+			string text = code.substr(start, i - start);
+			size_t k = 7;
+			auto skipWs = [&]() {
+				while (k < text.size() && (text[k] == ' ' || text[k] == '\t' || text[k] == '\r'))
+					k++;
+			};
+			skipWs();
+			string word;
+			while (k < text.size() && (isalnum((unsigned char)text[k]) || text[k] == '_'))
+				word += text[k++];
+			skipWs();
+			bool ok = k >= text.size() || text[k] == '~';
+			if (info.module) {
+				info.errors.push_back(LangError("module-pragma", "the file is already marked by the '#module' on line " + std::to_string(info.moduleLine), 0, pline, pcol)
+												  .help("a file is a module once: remove this line"));
+			} else if (!ok) {
+				info.errors.push_back(LangError("module-pragma", "malformed '#module' line", 0, pline, pcol)
+												  .help("write `#module` or `#module name` (the name is the file name without `.ymm`) on a line of its own"));
+			} else {
+				info.module = true;
+				info.moduleName = word;
+				info.moduleLine = pline;
+				info.moduleCol = pcol;
+			}
+			for (size_t q = start; q < start + text.size(); q++)
+				if (info.cleaned[q] != '\r')
+					info.cleaned[q] = ' ';
 		} else if (c == '#' && code.compare(i, 5, "#mode") == 0 && (i + 5 >= code.size() || !(isalnum((unsigned char)code[i + 5]) || code[i + 5] == '_'))) {
 			int pline = line, pcol = col;
 			size_t start = i;

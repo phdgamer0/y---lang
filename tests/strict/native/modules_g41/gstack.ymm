@@ -1,0 +1,19 @@
+#mode=strict
+#module gstack
+~ generics 4.1: a generic class and generic functions of a module, one private helper
+#public:
+define class Stack[T]: {
+   #public:
+   define function __construct__() -> object: { let self.items: list[T] = [] }
+   define function push(x: T) -> None: { self.items.append(x) }
+   define function pop() -> T: { return self.items.pop() }
+   define function size() -> int: { return length(self.items) }
+   #protected:
+   #private:
+}
+define function first[T](const xs: list[T]) -> T: { return xs[0] }
+define function tagged[T](const x: T) -> str: { return tag() + string(x) }
+let LIMIT: int = 3
+#private:
+define function tag() -> str: { return "<gstack> " }
+let hidden: int = 99

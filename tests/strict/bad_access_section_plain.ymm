@@ -1,0 +1,5 @@
+#mode=strict
+~ top-level #public: / #private: need a #module file
+#private:
+define function helper() -> int: { return 1 }
+define function main() -> None: { println(helper()) }

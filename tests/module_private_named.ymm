@@ -1,0 +1,5 @@
+~ import name from "m.ymm" of a private name stops the import with a ModuleError
+import area, square from "modules_data/mod_geo.ymm"
+define function main(): {
+   println(area(1.0))
+}
