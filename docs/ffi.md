@@ -132,7 +132,7 @@ ymm tools/y-ffi-gen/y-ffi-gen.ymm -- <header.h | '<system.h>'> --lib <name> [--p
 
 * It runs the system C preprocessor (`$CC`, else `cc`, `gcc`, `clang`) with `-E -dD` and your `-I` / `-D`; so it needs a POSIX shell and a C compiler, and the macros are read from the same run.
 * `--lib` is the name written in `extern "name":`. `--only REGEX` keeps the functions, constants and structs whose name matches (a system header needs it: `'<math.h>' --lib m --only '^(cos|sin|pow)$'`). `--prefix gl_` strips the prefix from function and constant names and keeps the C name in `as "gl_add"`. Without `--only` only the declarations of the header itself and of the headers in its folder are kept (not `<stdint.h>`).
-* The output goes to stdout or to `-o`: the generated-file comment, `extern struct` declarations, one `extern "lib": { ... }` block, then the constants. It starts with `#mode=strict` and passes the strict checker. Use the names in a program with `import f, g, CONST from "bindings.ymm"`.
+* The output goes to stdout or to `-o`: the generated-file comment, `extern struct` declarations, one `extern "lib": { ... }` block, then the constants. It starts with `#mode=strict`, `#module` and `#public:` (a binding file is a module: it is imported, never run; docs/modules.md) and passes the strict checker. Use the names in a program with `import f, g, CONST from "bindings.ymm"`.
 * `--dynamic`: no `#mode` line. C varargs functions are declared in both modes (`...`); in a strict file the checker types the variadic arguments, so each one needs a fixed-width number, `bool`, `str` or `ptr` at the call (`int32(7)`), and a plain `int` is refused.
 
 What it maps (C to y--):

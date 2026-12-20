@@ -1272,7 +1272,7 @@ define class Conv: {
       define function withPragma(body: str) -> str: {
          let const nl : int = body.find("\n")
          let const first : str = body[0:nl] if nl >= 0 else body
-         if body.startswith("#!"): {
+         if body.startswith("#!") or body.startswith("#module"): { ~ a `#module` line stays first too (the pragma may follow it on a line of its own)
             self.firstMode = "shebang"
             return first + "\n#mode=strict" + body[nl:]
          }
@@ -1692,7 +1692,8 @@ define function convertFile(o: Options, path: str) -> Outcome: {
       return res
    }
    let conv : Conv = Conv(text, runner)
-   if not o.noRun: { conv.probe() }
+   let const isModule : bool = text.startswith("#module") or text.contains("\n#module")
+   if not o.noRun and not isModule: { conv.probe() } ~ a module cannot be run: its types come from the code alone
    let draft : str = conv.build()
    let rep : Repair = Repair(runner, conv)
    let fixed : str = rep.run(draft)
