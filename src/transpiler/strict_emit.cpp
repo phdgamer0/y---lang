@@ -5984,6 +5984,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			push();
 			block(t->finallyBlock, finBody, d + 2);
 			pop();
+			if (gSpawnTicks) finBody = I + "        ys::tk::Shield _sh;\n" + finBody;
 		}
 		const std::string okv = "_ok" + std::to_string(++uniq); // `else` runs only when the try block finished without an error
 		std::string pre, o;
@@ -6037,6 +6038,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 					errVars.insert(c.binding);
 					o += I + "            ys::Error " + v.cpp + " = _e;\n";
 				}
+				if (gSpawnTicks) for (auto &n : c.types) if (n == "CancelledError") { o += I + "            ys::tk::Shield _sh;\n"; break; }
 				block(c.body, o, d + 3);
 				errVars.erase(c.binding);
 				pop();
@@ -12546,7 +12548,12 @@ bool Emitter::concCallEmit(CallExpr *c, Em &out) {
 		Expr *a0 = a;
 		if (a0->type == ExprType::BINARY && static_cast<BinExpr *>(a0)->op == TokenType::COLON) unsup("spawn with a named argument", c->line, c->col);
 		while (a0->type == ExprType::OWNERSHIP) a0 = static_cast<OwnershipExpr *>(a0)->expr;
-		Em e = ex(a0);
+		Sink sk;
+		sk.name = "spawn";
+		sk.line = c->line;
+		sk.col = c->col;
+		K ak = kindOf(a0->sty);
+		Em e = concHeldKind(ak) ? Em{convE(a0, ak, sk, a0->sty), ak, false, a0->sty} : ex(a0);
 		if (e.big || !concHeldKind(e.k)) unsup("spawn with an argument of type " + (a0->sty ? a0->sty->str() : std::string("?")) + " (native tasks take int, float, bool, str, flat lists of them and handles)", c->line, c->col);
 		ev.push_back(e);
 		srcs.push_back(a0);
@@ -12583,7 +12590,7 @@ static std::string concNamed(Emitter *, MethodCallExpr *m, const char *name, Exp
 	val = nullptr;
 	std::string rest;
 	for (Expr *a : m->args)
-		if (a->type == ExprType::BINARY && static_cast<BinExpr *>(a)->op == TokenType::COLON && static_cast<BinExpr *>(a)->left->type == ExprType::VAR && static_cast<VarExpr *>(static_cast<BinExpr *>(a)->left)->name == name) val = static_cast<BinExpr *>(a)->right;
+		if (a->type == ExprType::BINARY && static_cast<BinExpr *>(a)->op == TokenType::COLON && static_cast<BinExpr *>(a)->left->type == ExprType::STRING && static_cast<StringExpr *>(static_cast<BinExpr *>(a)->left)->val == name) val = static_cast<BinExpr *>(a)->right;
 	return rest;
 }
 
@@ -12600,11 +12607,15 @@ bool Emitter::concMethodEmit(MethodCallExpr *m, Em &out) {
 	for (Expr *a : m->args)
 		if (!(a->type == ExprType::BINARY && static_cast<BinExpr *>(a)->op == TokenType::COLON)) pos.push_back(a);
 		else if (a != nullptr && !timeout) unsup("a named argument of " + mn, m->line, m->col);
-	auto valueOf = [&](Expr *a, TypeP want) {
-		Em e = ex(a);
-		if (e.big || !concHeldKind(e.k)) unsup("a value of type " + (a->sty ? a->sty->str() : std::string("?")) + " given to " + ot->name + "." + mn, m->line, m->col);
-		if (want && kindOf(want) == K::F && e.k == K::I) return "(double)(" + e.c + ")";
-		return e.c;
+	auto valueOf = [&](Expr *a, TypeP want) -> std::string {
+		TypeP w = want ? want : a->sty;
+		K wk = kindOf(w);
+		if (!concHeldKind(wk) || (wk == K::I && bigT(w))) unsup("a value of type " + (a->sty ? a->sty->str() : std::string("?")) + " given to " + ot->name + "." + mn, m->line, m->col);
+		Sink sk;
+		sk.name = ot->name + "." + mn;
+		sk.line = m->line;
+		sk.col = m->col;
+		return convE(a, wk, sk, w);
 	};
 	auto secs = [&](Expr *t) {
 		Em e = ex(t);

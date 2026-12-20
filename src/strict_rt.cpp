@@ -47,6 +47,7 @@ static Error wrap(const LangError &e) {
 }
 static const LangError &le(const Error &e) { return *static_cast<const LangError *>(e.p.get()); }
 bool Error::is(const char *type) const {
+	if (type[0] == 'E' && !std::strcmp(type, "Error") && le(*this).type == "CancelledError") return false; // CancelledError is not an Error (errorTypeMatches): only `catch CancelledError` takes it
 	for (const auto &n : le(*this).lineage)
 		if (n == type) return true;
 	std::string t = le(*this).type;

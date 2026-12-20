@@ -68,7 +68,7 @@ struct TaskBase : RcBase {
 	bool joined = false, was_cancelled = false, cancel_requested = false;
 	std::exception_ptr err;     // the task's own failure (a CancelledError is `was_cancelled`, not an error)
 	bool failure_seen = false;  // join() delivered the error
-	void settle();              // join the OS-level handle once: fills err / was_cancelled; throws CancelledError only when the joiner itself is cancelled
+	void settle(int line, int col); // join the OS-level handle once: fills err / was_cancelled; throws CancelledError only when the joiner itself is cancelled
 	void scope_end();           // the last handle died: join (cancel first when the scope is unwinding); throws the task's error
 };
 template <class R> struct TaskSt : TaskBase {
@@ -126,7 +126,7 @@ template <class R, class F> Task<R> spawn(F f, int line = 0, int col = 0) {
 }
 inline Unit TaskH::join(int line, int col) {
 	TaskBase *b = s_;
-	b->settle();
+	b->settle(line, col);
 	if (b->err) {
 		b->failure_seen = true;
 		error_from(b->err, line, col);
@@ -135,7 +135,7 @@ inline Unit TaskH::join(int line, int col) {
 }
 template <class R> R Task<R>::join(int line, int col) {
 	TaskBase *b = s_;
-	b->settle();
+	b->settle(line, col);
 	if (b->err) {
 		b->failure_seen = true;
 		error_from(b->err, line, col);
@@ -183,9 +183,10 @@ public:
 		}
 		c.q.push_back(std::move(v));
 		uint64_t ticket = ++c.pushed;
+		const bool taken_at_once = !c.cap && !c.recvq.empty(); // a receiver already waits: the value is handed over, the sender runs on
 		ys::wake_one(c.recvq);
 		c.notify();
-		if (!c.cap) {
+		if (!c.cap && !taken_at_once) {
 			while (c.popped < ticket) {
 				if (c.closed) raise_closed(false, line, col);
 				block(c.ackq, "Channel.send", line, col);
@@ -371,6 +372,11 @@ public:
 	T fetch_sub(T d, int line, int col) { T o = s_->v; sub(d, line, col); return o; }
 private:
 	[[noreturn]] static void ovf(int line, int col) { ys::raise("OverflowError", "Atomic operation overflows its type", line, col); }
+};
+
+struct Shield { // the body of a `finally` or a `catch CancelledError`: waits are not cancelled in it (bounded by --cleanup-grace)
+	Shield() { shield_begin(); }
+	~Shield() { shield_end(); }
 };
 
 } // namespace tk

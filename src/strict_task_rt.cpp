@@ -24,6 +24,8 @@ struct Info { // what the DeadlockError text and CancelledError need to know abo
 	int64_t shield_deadline = 0;
 	std::string deadlock_msg;
 	ys::Task *tp = nullptr;
+	Info *wait_on = nullptr; // the task (join) or the holder (lock) this one waits for
+	bool wait_is_lock = false;
 	Info();
 	~Info();
 };
@@ -190,9 +192,42 @@ long next_task_id() { return ++g_next_id; }
 std::string &current_name() { return me().name; }
 void set_id(long id, const std::string &name) { me().id = id; me().name = name; }
 
-void TaskBase::settle() {
+Info *find_info(long id) {
+	for (Info *i : infos())
+		if (i->id == id) return i;
+	return nullptr;
+}
+// a wait for `target` by the running task would close a cycle: the VM's message, else ""
+std::string cycle_message(Info *target, bool is_lock, int line, const std::string &target_name) {
+	Info &m = me();
+	std::vector<Info *> chain;
+	for (Info *t = target; t; t = t->blocked ? t->wait_on : nullptr) {
+		chain.push_back(t);
+		if (t == &m) break;
+		if (chain.size() > 100000) return "";
+	}
+	if (chain.empty() || chain.back() != &m) return "";
+	std::string msg = "task '" + m.name + "' (line " + std::to_string(line) + ") " + (is_lock ? "waits for a lock held by task '" : "waits to join task '") + target_name + "'";
+	if (target->blocked) msg += " (line " + std::to_string(target->line) + ")";
+	for (size_t i = 1; i < chain.size(); i++)
+		msg += std::string(", which ") + (chain[i - 1]->wait_is_lock ? "waits for a lock held by task '" : "waits to join task '") + chain[i - 1]->wait_on->name + "'";
+	return msg;
+}
+void TaskBase::settle(int line, int col) {
 	if (joined) return;
-	while (!h.done()) block(h.waiters(), "Task.join", me().line, 0);
+	if (!h.done()) {
+		Info &m = me();
+		if (m.id == id) ys::raise("DeadlockError", "task '" + m.name + "' (line " + std::to_string(line) + ") waits to join itself", line, col);
+		Info *t = find_info(id);
+		if (t) {
+			std::string cyc = cycle_message(t, false, line, name);
+			if (!cyc.empty()) ys::raise("DeadlockError", cyc, line, col);
+		}
+		m.wait_on = t;
+		m.wait_is_lock = false;
+		struct Clear { Info &m; ~Clear() { m.wait_on = nullptr; } } clear{m};
+		while (!h.done()) block(h.waiters(), "Task.join", line, col);
+	}
 	joined = true;
 	try {
 		h.join();
@@ -212,10 +247,10 @@ void TaskBase::scope_end() {
 	}
 	if (std::uncaught_exceptions() > 0) { // the scope is unwinding on an error: cancel the task, wait for it, drop its outcome
 		h.cancel();
-		try { settle(); } catch (...) {}
+		try { settle(0, 0); } catch (...) {}
 		return;
 	}
-	settle();
+	settle(0, 0);
 	if (err && !failure_seen) {
 		failure_seen = true;
 		std::rethrow_exception(err);
@@ -274,6 +309,12 @@ void MutexBase::lock(int line, int col) {
 	Info &i = me();
 	while (locked) {
 		if (owner == &i) ys::raise("DeadlockError", "task '" + i.name + "' (line " + std::to_string(line) + ") locks a Mutex it already holds", line, col);
+		Info *h = static_cast<Info *>(owner);
+		std::string cyc = cycle_message(h, true, line, h->name);
+		if (!cyc.empty()) ys::raise("DeadlockError", cyc, line, col);
+		i.wait_on = h;
+		i.wait_is_lock = true;
+		struct Clear { Info &i; ~Clear() { i.wait_on = nullptr; } } clear{i};
 		block(q, "Mutex.lock", line, col);
 	}
 	locked = true;
