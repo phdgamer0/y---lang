@@ -32,6 +32,10 @@ void Parser::expandExtern() {
 	Token ext = tokens[pos];
 	size_t start = pos;
 	advance(); // `extern`
+#if defined(__EMSCRIPTEN__) || defined(YLANG_WASM)
+	throw SyntaxError("`extern` is not available on a WASM target: there is no dynamic library loader (S0055 ffi-unavailable-platform)", ext.line, ext.col)
+		.help("import the function from JavaScript or WASI instead, or run the program with ymm on a desktop platform");
+#endif
 	if (peek().type == TokenType::IDENTIFIER && peek().value == "struct") {
 		expandExternStruct(start, ext);
 		return;

@@ -63,7 +63,7 @@ for f in "$here"/*.ymm; do
 		exe="./$name"
 		[ -x "$exe" ] || exe="./$name.exe"
 		nout="$($to "$exe" </dev/null 2>&1 | norm)"
-		a="$(printf '%s\n' "$out" | grep -v '^Program finished')"
+		a="$(printf '%s\n' "$out" | awk '/^warning\[/ { skip = 1 } skip { if ($0 == "") skip = 0; next } /^warning: / { next } { print }' | grep -v '^Program finished')"
 		b="$(printf '%s\n' "$nout" | grep -v '^Program finished')"
 		if [ "$a" != "$b" ]; then
 			echo "FAIL $name (native): output differs from the VM"
