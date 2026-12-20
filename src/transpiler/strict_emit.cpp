@@ -1,6 +1,7 @@
 // Native backend for `#mode=strict` files: unboxed C++ from the static types of stage S2.
 // Design and evidence: docs/strict-mode-log-s3.md. A file is emitted natively only when every construct is inside the subset;
 // the first construct outside it is reported and the caller uses the old backend for the whole file.
+#include "ylang/task_platform.hpp" // YS_NATIVE_TASKS
 #include "ylang/strict_emit.hpp"
 #include "ylang/strict_types.hpp"
 #include "ylang/type_test.hpp"
@@ -342,7 +343,7 @@ std::string cppT(TypeP t) {
 }
 // ---- native tasks: the C++ types of the handles (docs/concurrency.md, "Native tasks")
 static bool tkName(const std::string &n) { return n == "task" || n == "thread"; } // `Thread[R]` is a task handle too
-#if defined(__x86_64__) && defined(__linux__)
+#ifdef YS_NATIVE_TASKS
 static const bool kNativeTasks = true;
 #else
 static const bool kNativeTasks = false;

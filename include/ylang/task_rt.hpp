@@ -1,12 +1,13 @@
 // Native task runtime (concurrency proposal, "Native task runtime"): stackful tasks, a single-worker
 // scheduler, timers/IO waits (epoll + timerfd), channels, cancellation, deadlock detection.
-// Linux x86-64 only for now. Link src/task_rt.cpp and src/ctx_switch_x86_64.S (CMake target ylang_task_rt).
+// Linux x86-64 and arm64, macOS (ucontext + poll). Link src/task_rt.cpp and the context switch of the platform (CMake target ylang_task_rt).
 //
 // Layout rule for the later multi-worker version: a Task is self contained (its own stack slot, wait link,
 // task-local storage, join state). Only Sched (run queue, timers, epoll) knows about workers.
 #pragma once
-#if !(defined(__x86_64__) && defined(__linux__))
-#error "native tasks not available on this platform yet (Linux x86-64 only; arm64, macOS and Windows follow)"
+#include "task_platform.hpp"
+#ifndef YS_NATIVE_TASKS
+#error "native tasks not available on this platform yet (Linux x86-64 and arm64 and macOS; Windows follows)"
 #endif
 #include <cstddef>
 #include <cstdint>

@@ -172,10 +172,15 @@ set(CORE_SOURCES
     src/stdlib/lib_typed.cpp
 )
 
-# Native tasks (Linux x86-64 only): the task runtime and its strict glue live in libylang_core, so every native program links them
+# Native tasks (Linux x86-64 and arm64, macOS; include/ylang/task_platform.hpp): the task runtime and its strict glue live in libylang_core, so every native program links them
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64")
     enable_language(ASM)
     list(APPEND CORE_SOURCES src/task_rt.cpp src/ctx_switch_x86_64.S src/strict_task_rt.cpp)
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64|arm64|ARM64")
+    enable_language(ASM)
+    list(APPEND CORE_SOURCES src/task_rt.cpp src/ctx_switch_aarch64.S src/strict_task_rt.cpp)
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+    list(APPEND CORE_SOURCES src/task_rt.cpp src/strict_task_rt.cpp) # ucontext + poll: no assembly
 endif()
 
 # Windows: static, since MinGW can't import data (globals) from a DLL without dllimport annotations
@@ -271,9 +276,15 @@ else()
     message(STATUS "FFI: libffi not found, extern blocks raise FFIError at run time (cmake -DYLANG_FFI=ON to require it)")
 endif()
 
-# Native task runtime (Linux x86-64 only; every other platform keeps VM tasks)
+# Native task runtime (every other platform keeps VM tasks)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64")
     add_library(ylang_task_rt STATIC src/task_rt.cpp src/ctx_switch_x86_64.S)
+    target_include_directories(ylang_task_rt PUBLIC include/ylang)
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64|arm64|ARM64")
+    add_library(ylang_task_rt STATIC src/task_rt.cpp src/ctx_switch_aarch64.S)
+    target_include_directories(ylang_task_rt PUBLIC include/ylang)
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+    add_library(ylang_task_rt STATIC src/task_rt.cpp)
     target_include_directories(ylang_task_rt PUBLIC include/ylang)
 endif()
 

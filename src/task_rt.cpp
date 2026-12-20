@@ -1,15 +1,29 @@
-// Native task runtime: see include/ylang/task_rt.hpp. Linux x86-64 only; elsewhere this file is empty.
-#if defined(__x86_64__) && defined(__linux__)
+// Native task runtime: see include/ylang/task_rt.hpp. Where there are no native tasks (task_platform.hpp) this file is empty.
+#include "task_platform.hpp"
+#ifdef YS_NATIVE_TASKS
 #include "task_rt.hpp"
 
 #include <cxxabi.h>
 #include <errno.h>
 #include <signal.h>
-#include <sys/epoll.h>
 #include <sys/mman.h>
-#include <sys/timerfd.h>
 #include <time.h>
 #include <unistd.h>
+#ifdef YS_IO_POLL
+#include <poll.h>
+#else
+#include <sys/epoll.h>
+#include <sys/timerfd.h>
+#endif
+#ifdef YS_CTX_UCONTEXT
+#include <ucontext.h>
+#endif
+#ifndef MAP_NORESERVE
+#define MAP_NORESERVE 0 // macOS has no such flag
+#endif
+#ifndef MAP_ANONYMOUS
+#define MAP_ANONYMOUS MAP_ANON
+#endif
 
 #include <algorithm>
 #include <cstdio>
@@ -31,8 +45,10 @@
 #include <sanitizer/common_interface_defs.h>
 #endif
 
+#ifndef YS_CTX_UCONTEXT
 extern "C" void ys_ctx_switch(void **save_sp, void *new_sp);
 extern "C" void ys_ctx_entry();
+#endif
 
 namespace ys {
 
@@ -45,6 +61,10 @@ static bool (*g_quiesce)() = nullptr;
 enum State : uint8_t { READY, RUNNING, BLOCKED, SLEEPING, IOWAIT, DONE };
 
 struct Ctx {
+#ifdef YS_CTX_UCONTEXT
+	ucontext_t uc;
+	bool fresh = false; // a task that has not run yet: its first switch-in starts ys_task_boot
+#endif
 	void *sp = nullptr;
 	void *fake = nullptr; // ASan fake-stack handle
 	char *lo = nullptr;   // stack bounds, needed by ASan
@@ -130,6 +150,9 @@ struct Sched {
 	uint64_t timer_seq = 1;
 	int epfd = -1, tfd = -1;
 	size_t io_waiters = 0;
+#ifdef YS_IO_POLL
+	std::vector<Task *> iow; // the tasks parked in wait_fd (YS_IO_POLL: no epoll, poll(2) over this list)
+#endif
 	bool det = false, running = false, root_done = false, draining = false, deadlock = false;
 	uint64_t rng = 0;
 	int64_t vclock = 0;
@@ -245,7 +268,9 @@ char *pool_alloc() {
 			perror("ys: mmap task stacks");
 			abort();
 		}
+#ifdef MADV_NOHUGEPAGE
 		madvise(m, bytes, MADV_NOHUGEPAGE); // THP would commit 2 MB per touched stack
+#endif
 		p.chunks.push_back({static_cast<char *>(m), bytes});
 		p.fresh = 0;
 	}
@@ -266,6 +291,9 @@ void pool_release(char *s) {
 }
 
 // ---- switching --------------------------------------------------------------------------------------------
+#ifdef YS_CTX_UCONTEXT
+Task *g_boot = nullptr; // the task whose first switch-in is under way (ucontext entry functions take no pointer)
+#endif
 void do_switch(Ctx &from, Ctx &to, bool dead = false) {
 	EhGlobals saved = *eh(); // __cxa globals are per thread, not per task: a yield inside a catch block must not leak
 	int e = errno;
@@ -273,7 +301,12 @@ void do_switch(Ctx &from, Ctx &to, bool dead = false) {
 #ifdef YS_ASAN
 	__sanitizer_start_switch_fiber(dead ? nullptr : &from.fake, to.lo, to.size);
 #endif
+#ifdef YS_CTX_UCONTEXT
+	if (to.fresh) { to.fresh = false; g_boot = reinterpret_cast<Task *>(&to); } // Ctx is the first member of Task
+	swapcontext(&from.uc, &to.uc);
+#else
 	ys_ctx_switch(&from.sp, to_sp);
+#endif
 #ifdef YS_ASAN
 	__sanitizer_finish_switch_fiber(from.fake, nullptr, nullptr);
 #endif
@@ -315,7 +348,11 @@ void wake(Task *t) {
 	if (t->wq) wl_unlink(t);
 	if (t->state == SLEEPING) S.timers.erase(t->tkey);
 	if (t->state == IOWAIT) {
+#ifdef YS_IO_POLL
+		S.iow.erase(std::remove(S.iow.begin(), S.iow.end(), t), S.iow.end());
+#else
 		epoll_ctl(S.epfd, EPOLL_CTL_DEL, t->io_fd, nullptr);
+#endif
 		S.io_waiters--;
 	}
 	make_ready(t);
@@ -333,6 +370,9 @@ Task *need_task(const char *what) {
 }
 
 // ---- timers and IO ----------------------------------------------------------------------------------------
+#ifdef YS_IO_POLL
+void ensure_epoll() {}
+#else
 void ensure_epoll() {
 	if (S.epfd >= 0) return;
 	S.epfd = epoll_create1(EPOLL_CLOEXEC);
@@ -342,6 +382,7 @@ void ensure_epoll() {
 	ev.data.ptr = nullptr; // null = the timerfd
 	epoll_ctl(S.epfd, EPOLL_CTL_ADD, S.tfd, &ev);
 }
+#endif
 
 void cancel_task(Task *t);
 void fire_timers() {
@@ -364,6 +405,28 @@ void fire_timers() {
 	}
 }
 
+#ifdef YS_IO_POLL
+void poll_io(int timeout_ms) {
+	std::vector<pollfd> fds(S.iow.size());
+	for (size_t i = 0; i < S.iow.size(); i++) {
+		fds[i].fd = S.iow[i]->io_fd;
+		fds[i].events = (short)(((S.iow[i]->io_events & 1u) ? POLLIN : 0) | ((S.iow[i]->io_events & 4u) ? POLLOUT : 0)); // the numbers are the epoll ones: 1 in, 4 out
+		fds[i].revents = 0;
+	}
+	int n;
+	do n = poll(fds.data(), (nfds_t)fds.size(), timeout_ms); while (n < 0 && errno == EINTR);
+	if (n <= 0) return;
+	std::vector<Task *> still;
+	for (size_t i = 0; i < fds.size(); i++) {
+		Task *t = S.iow[i];
+		if (!fds[i].revents) { still.push_back(t); continue; }
+		t->io_events = (uint32_t)(((fds[i].revents & POLLIN) ? 1u : 0u) | ((fds[i].revents & POLLOUT) ? 4u : 0u) | ((fds[i].revents & (POLLERR | POLLHUP | POLLNVAL)) ? 8u | 16u : 0u));
+		S.io_waiters--;
+		make_ready(t);
+	}
+	S.iow.swap(still);
+}
+#else
 void poll_io(int timeout_ms) {
 	epoll_event evs[32];
 	int n;
@@ -381,6 +444,7 @@ void poll_io(int timeout_ms) {
 		make_ready(t);
 	}
 }
+#endif
 
 // Non-blocking look at timers and IO.
 void poll_now() {
@@ -403,6 +467,12 @@ void idle_wait() {
 		poll_io(-1);
 		return;
 	}
+#ifdef YS_IO_POLL
+	int to = -1;
+	if (!tm_empty()) to = (int)std::min<int64_t>(std::max<int64_t>((tm_next() - real_now() + 999999) / 1000000, 0), 1 << 30); // rounded up: never wake early
+	poll_io(to);
+	fire_timers();
+#else
 	ensure_epoll();
 	itimerspec its{};
 	if (!tm_empty()) {
@@ -413,6 +483,7 @@ void idle_wait() {
 	timerfd_settime(S.tfd, TFD_TIMER_ABSTIME, &its, nullptr);
 	poll_io(-1);
 	fire_timers();
+#endif
 }
 
 // ---- task life --------------------------------------------------------------------------------------------
@@ -468,6 +539,10 @@ void ys_task_boot(Task *t) {
 	do_switch(t->ctx, S.ctx, true);
 	abort();
 }
+
+#ifdef YS_CTX_UCONTEXT
+void uc_entry() { ys_task_boot(g_boot); }
+#endif
 
 void reap(Task *t) {
 	char *slot = t->slot;
@@ -672,12 +747,17 @@ bool block_on_until(WaitList &wl, int64_t deadline_ns) {
 uint32_t wait_fd(int fd, uint32_t events) {
 	Task *t = need_task("wait_fd");
 	check_cancel();
+#ifdef YS_IO_POLL
+	t->io_events = events;
+	S.iow.push_back(t);
+#else
 	ensure_epoll();
 	epoll_event ev{};
 	ev.events = events | EPOLLONESHOT;
 	ev.data.ptr = t;
 	if (epoll_ctl(S.epfd, EPOLL_CTL_ADD, fd, &ev) != 0 && (errno != EEXIST || epoll_ctl(S.epfd, EPOLL_CTL_MOD, fd, &ev) != 0))
 		throw std::runtime_error(std::string("ys::wait_fd: epoll_ctl: ") + strerror(errno));
+#endif
 	t->io_fd = fd;
 	t->state = IOWAIT;
 	S.io_waiters++;
@@ -713,6 +793,22 @@ Handle spawn(std::function<void()> fn, int prio) {
 	t->js = js;
 	t->ctx.lo = slot + kGuard;
 	t->ctx.size = a - reinterpret_cast<uintptr_t>(t->ctx.lo);
+#if defined(YS_CTX_UCONTEXT)
+	getcontext(&t->ctx.uc);
+	t->ctx.uc.uc_stack.ss_sp = t->ctx.lo;
+	t->ctx.uc.uc_stack.ss_size = t->ctx.size;
+	t->ctx.uc.uc_link = nullptr;
+	makecontext(&t->ctx.uc, reinterpret_cast<void (*)()>(&uc_entry), 0);
+	t->ctx.fresh = true;
+#elif defined(__aarch64__)
+	// initial frame for ys_ctx_switch (src/ctx_switch_aarch64.S, 176 bytes): x19..x28, x29, x30, d8..d15; x19 -> the argument, x20 -> the function, x30 -> ys_ctx_entry
+	auto *w = reinterpret_cast<uint64_t *>((a & ~uintptr_t(15)) - 176);
+	for (int i = 0; i < 22; i++) w[i] = 0;
+	w[0] = reinterpret_cast<uint64_t>(t);
+	w[1] = reinterpret_cast<uint64_t>(&ys_task_boot);
+	w[11] = reinterpret_cast<uint64_t>(&ys_ctx_entry);
+	t->ctx.sp = w;
+#else
 	// initial frame for ys_ctx_switch: [mxcsr|fpucw] r15 r14 r13 r12 rbx rbp ret; rsp is 16-aligned at ys_ctx_entry
 	auto *w = reinterpret_cast<uint64_t *>((a & ~uintptr_t(15)) - 80);
 	for (int i = 0; i < 8; i++) w[i] = 0;
@@ -721,6 +817,7 @@ Handle spawn(std::function<void()> fn, int prio) {
 	w[4] = reinterpret_cast<uint64_t>(&ys_task_boot);    // r12
 	w[7] = reinterpret_cast<uint64_t>(&ys_ctx_entry);
 	t->ctx.sp = w;
+#endif
 	t->anext = S.live_head;
 	if (S.live_head) S.live_head->aprev = t;
 	S.live_head = t;

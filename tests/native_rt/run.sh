@@ -2,25 +2,38 @@
 # Build and run the native task runtime tests (Linux x86-64).
 #   tests/native_rt/run.sh            plain build, flags of native programs (-std=c++17 -O3 -fPIE)
 #   tests/native_rt/run.sh asan       ASan + UBSan build
+#   tests/native_rt/run.sh portable   the macOS backends on Linux: ucontext context switch + poll(2) waits (-DYS_CTX_UCONTEXT -DYS_IO_POLL), no assembly
+#   tests/native_rt/run.sh arm64      compile check only: the arm64 context switch assembled for aarch64 with clang (nothing is run)
 #   tests/native_rt/run.sh NAME...    only these tests (after the optional mode word)
 set -u
 cd "$(dirname "$0")/../.."
 mode=plain
-if [ "${1:-}" = asan ] || [ "${1:-}" = plain ]; then mode=$1; shift; fi
+if [ "${1:-}" = asan ] || [ "${1:-}" = plain ] || [ "${1:-}" = portable ] || [ "${1:-}" = arm64 ]; then mode=$1; shift; fi
 out=${NRT_OUT:-/tmp/nrt_tests}
 mkdir -p "$out"
 cxx=${CXX:-c++}
 exe=$out/test_$mode
 if [ "$(uname -s)-$(uname -m)" != Linux-x86_64 ]; then echo "native tasks not available on this platform yet: skipped"; exit 0; fi
+if [ "$mode" = arm64 ]; then # no arm64 machine needed: assemble the switch and check the runtime compiles for the target
+	cl=${CLANG:-clang++}
+	command -v "$cl" >/dev/null || { echo "arm64 compile check skipped: no clang"; exit 0; }
+	# only the switch is assembled: a syntax check of task_rt.cpp needs an arm64 sysroot (the host x86 headers make clang cross-compile it as 32 bit)
+	$cl --target=aarch64-linux-gnu -c src/ctx_switch_aarch64.S -o "$out/ctx_arm64.o" &&
+		echo "arm64 compile check ok (src/ctx_switch_aarch64.S assembled, nothing run; the C++ runtime is built and run by the arm64 CI job)" && exit 0
+	echo "arm64 compile check FAILED"; exit 1
+fi
 if [ "$mode" = asan ]; then
 	flags="-std=c++17 -O1 -g -w -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer"
 	export ASAN_OPTIONS=detect_leaks=1:abort_on_error=0 UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1
+elif [ "$mode" = portable ]; then
+	flags="-std=c++17 -O2 -w -fPIE -DYS_CTX_UCONTEXT -DYS_IO_POLL"
 else
 	flags="-std=c++17 -O3 -w -fPIE -ffp-contract=off"
 fi
+ctxo=""
+if [ "$mode" != portable ]; then $cxx $flags -c src/ctx_switch_x86_64.S -o "$out/ctx_$mode.o" && ctxo="$out/ctx_$mode.o"; fi
 $cxx $flags -Iinclude/ylang -c src/task_rt.cpp -o "$out/task_rt_$mode.o" &&
-	$cxx $flags -c src/ctx_switch_x86_64.S -o "$out/ctx_$mode.o" &&
-	$cxx $flags -Iinclude/ylang tests/native_rt/test_native_rt.cpp "$out/task_rt_$mode.o" "$out/ctx_$mode.o" -o "$exe" || { echo "build failed"; exit 1; }
+	$cxx $flags -Iinclude/ylang tests/native_rt/test_native_rt.cpp "$out/task_rt_$mode.o" $ctxo -o "$exe" || { echo "build failed"; exit 1; }
 tests=("$@")
 [ ${#tests[@]} -eq 0 ] && tests=($("$exe" list))
 bad=0

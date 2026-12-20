@@ -1,5 +1,6 @@
-// Native tasks of `#mode=strict` programs: the part of include/ylang/strict_task.hpp that is not a template. Linux x86-64 only (elsewhere empty).
-#if defined(__x86_64__) && defined(__linux__)
+// Native tasks of `#mode=strict` programs: the part of include/ylang/strict_task.hpp that is not a template. Empty where there are no native tasks (task_platform.hpp).
+#include "ylang/task_platform.hpp"
+#ifdef YS_NATIVE_TASKS
 #include "ylang/strict_task.hpp"
 #include <sys/mman.h>
 #include <algorithm>
