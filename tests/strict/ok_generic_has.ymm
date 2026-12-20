@@ -1,0 +1,57 @@
+#mode=strict
+~ generics 4: `[T: has __plus__ and __less__]`, checked at each instantiation, static dispatch
+define class Vec: {
+   #public:
+      define function __construct__(const x: int, const y: int) -> object: { let self.x: int = x let self.y: int = y }
+      define function __plus__(const o: Vec) -> Vec: { return Vec(self.x + o.x, self.y + o.y) }
+      define function __less__(const o: Vec) -> bool: { return self.x < o.x }
+      define function __negative__() -> Vec: { return Vec(0 - self.x, 0 - self.y) }
+      define function show() -> str: { return "(" + string(self.x) + ", " + string(self.y) + ")" }
+   #protected:
+   #private:
+}
+define function sum_all[T: has __plus__](const xs: list[T], start: T) -> T: {
+   let acc: T = start
+   for const x in xs do: { acc = acc + x }
+   return acc
+}
+define function bump[T: has __plus__](a: T) -> T: {
+   let t: T = a
+   t += a
+   return t
+}
+define function biggest[T: has __less__](const a: T, const b: T) -> T: {
+   if a < b: { return b }
+   return a
+}
+define function range_of[T: has __less__ and __plus__](const xs: list[T]) -> T: {
+   let best: T = xs[0]
+   let acc: T = xs[0]
+   for const x in xs do: {
+      if best < x: { best = x }
+      acc = acc + x
+   }
+   return best + acc
+}
+define function flip[T: has __negative__](const a: T) -> T: { return -a }
+define class Acc[T: has __plus__]: {
+   #public:
+      define function __construct__(start: T) -> object: { let self.total: T = start }
+      define function add(const x: T) -> Acc[T]: { self.total = self.total + x return self }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   println(sum_all([1, 2, 3], 0), sum_all(["a", "b"], ""), sum_all([1.5, 2.5], 0.0))
+   println(sum_all([Vec(1, 2), Vec(3, 4)], Vec(0, 0)).show())
+   println(bump(21), bump("ab"), bump(Vec(1, 1)).show())
+   println(biggest(3, 7), biggest("b", "a"), biggest(2.5, 1.5), biggest(Vec(1, 1), Vec(2, 2)).show())
+   println(range_of([4, 9, 2]), range_of(["x", "y"]))
+   println(flip(5), flip(2.5), flip(Vec(1, 2)).show())
+   let a := Acc(10)
+   a.add(5).add(6)
+   println(a.total)
+   let v := Acc[Vec](Vec(0, 0))
+   v.add(Vec(2, 3))
+   println(v.total.show())
+}

@@ -1,0 +1,29 @@
+#mode=strict
+~ generics 4: an int that reaches a T slot of a Box[float] is a float on the VM too
+define class Box[T]: {
+   #public:
+      define function __construct__(const x: T) -> object: { let self.value: T = x let self.items: list[T] = [] }
+      define function put(const x: T) -> Box[T]: { self.value = x return self }
+      define function fill(const xs: list[T]) -> Box[T]: { self.items.clear() for const x in xs do: { self.items.append(x) } return self }
+      define function get() -> T: { return self.value }
+   #protected:
+   #private:
+}
+define function wrap[T](const xs: list[T]) -> list[T]: { return xs }
+define function pairs[K, V](const d: dict[K, V]) -> list[V]: { let r: list[V] = [] for const k, v in d do: { r.append(v) } return r }
+define function main() -> None: {
+   let b: Box[float] = Box[float](1)
+   println(b.value, b.get())
+   b.value = 3
+   println(b.value)
+   b.put(4)
+   println(b.value)
+   b.items = [1, 2]
+   println(b.items)
+   b.items[0] = 5
+   println(b.items)
+   b.fill([7, 8, 9])
+   println(b.items)
+   println(wrap[float]([1, 2, 3]))
+   println(pairs[str, float]({"a": 1, "b": 2}))
+}

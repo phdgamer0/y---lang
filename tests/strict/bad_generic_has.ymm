@@ -1,0 +1,21 @@
+#mode=strict
+define class Plain: {
+   #public:
+      define function __construct__() -> object: { let self.n: int = 0 }
+   #protected:
+   #private:
+}
+define function sum_all[T: has __plus__](const xs: list[T], const start: T) -> T: {
+   let acc: T = start
+   for const x in xs do: { acc = acc + x }
+   return acc
+}
+define function minus[T: has __plus__](const a: T) -> T: { return a - a }
+define function plus1[T: has __plus__](const a: T) -> T: { return a + 1 }
+define function odd[T: has __frobnicate__](const a: T) -> T: { return a }
+define function main() -> None: {
+   println(sum_all([Plain()], Plain()))
+   println(sum_all([1, 2], 0), sum_all([[1], [2]], [0]))
+   println(odd(1))
+   println(sum_all([true], false))
+}

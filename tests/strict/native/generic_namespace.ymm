@@ -1,0 +1,10 @@
+#mode=strict
+import "mod_generics.ymm"
+
+define function main() -> None: {
+   println(mod_generics.first([3, 4]), mod_generics.first(["a", "b"]), mod_generics.twice(2.5), mod_generics.first[float]([1.5]))
+   let xs: list[int] = [7, 8]
+   let n: int = mod_generics.first(xs)
+   println(n + 1, mod_generics.twice(n))
+   println(mod_generics.module_note())
+}

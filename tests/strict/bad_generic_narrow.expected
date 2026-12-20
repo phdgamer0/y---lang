@@ -1,17 +1,3 @@
-error[S0045 generic-narrow]: a type test on a value of type T: only int, float, bool, str, None or a class can be tested (a collection or a fixed-width type cannot be narrowed from a type parameter)
-  --> bad_generic_narrow.Y:18:9
-   |
-18 |    if a is list: { return "list" }
-   |         ^^ T
-   = help: write one function per type (overloads), or test the value where its type is known, at the call site
-
-error[S0045 generic-narrow]: a type test on a value of type T: only int, float, bool, str, None or a class can be tested (a collection or a fixed-width type cannot be narrowed from a type parameter)
-  --> bad_generic_narrow.Y:19:9
-   |
-19 |    if a is uint8: { return "byte" }
-   |         ^^ T
-   = help: write one function per type (overloads), or test the value where its type is known, at the call site
-
 error[S0017 type-mismatch]: cannot return from 'same_type[T]': found int, expected T
   --> bad_generic_narrow.Y:23:37
    |
@@ -19,12 +5,5 @@ error[S0017 type-mismatch]: cannot return from 'same_type[T]': found int, expect
    |                                     ^ int
    = help: the only implicit conversion is int to float (and int to bigint)
 
-error[S0045 generic-narrow]: the test `is Circle` on a value of type Shape (a type parameter bound to a base class) would need a downcast: a generic body cannot narrow a type parameter to a subclass of its argument
-  --> bad_generic_narrow.Y:27:9
-   |
-27 |    if a is Circle as const c: { return c.r * c.r }
-   |         ^^ Shape
-   = help: test where the type is known (at the call site), or take the narrowing as a function argument
-
-error: could not compile bad_generic_narrow.Y (4 errors)
+error: could not compile bad_generic_narrow.Y (1 error)
 rc=1

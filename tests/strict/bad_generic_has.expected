@@ -1,0 +1,37 @@
+error[S0043 generic-operation]: '-' on a value of type T: the constraint does not say it has `__minus__`
+  --> bad_generic_has.Y:13:69
+   |
+13 | define function minus[T: has __plus__](const a: T) -> T: { return a - a }
+   |                                                                     ^ T
+   = help: add it to the constraint: `T: has __minus__ and __plus__`
+
+error[S0043 generic-operation]: '+' on T and int: a type parameter with `has` supports its operators between two values of that type parameter only
+  --> bad_generic_has.Y:14:69
+   |
+14 | define function plus1[T: has __plus__](const a: T) -> T: { return a + 1 }
+   |                                                                     ^ T
+   = help: `a + b` needs both operands to be T (a literal does not fit a type parameter: start from a parameter or an element)
+
+error[S0047 generic-bound]: '__frobnicate__' in the constraint of T is not an operator method
+  --> bad_generic_has.Y:15:28
+   |
+15 | define function odd[T: has __frobnicate__](const a: T) -> T: { return a }
+   |                            ^^^^^^^^^^^^^^ unknown operator method
+   = help: the names are the operator methods of the language: __plus__, __minus__, __times__, __divide__, __int_divide__, __modulo__, __power__, __less__, __greater__, __less_eq__, __greater_eq__, __negative__, __bit_and__, __bit_or__, __bit_xor__, __bit_shl__, __bit_shr__
+
+error[S0047 generic-bound]: the type argument Plain for T of 'sum_all' has no `__plus__`: `T: has __plus__` needs `a op b` to work on two values of that type
+  --> bad_generic_has.Y:17:12
+   |
+17 |    println(sum_all([Plain()], Plain()))
+   |            ^^^^^^^ breaks the constraint T: has __plus__
+   = help: use a type that has it (a number or str for the arithmetic and ordering operators, or a class that defines `__plus__`)
+
+error[S0047 generic-bound]: the type argument bool for T of 'sum_all' has no `__plus__`: `T: has __plus__` needs `a op b` to work on two values of that type
+  --> bad_generic_has.Y:20:12
+   |
+20 |    println(sum_all([true], false))
+   |            ^^^^^^^ breaks the constraint T: has __plus__
+   = help: use a type that has it (a number or str for the arithmetic and ordering operators, or a class that defines `__plus__`)
+
+error: could not compile bad_generic_has.Y (5 errors)
+rc=1
