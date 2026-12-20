@@ -1,0 +1,2 @@
+task 'task 1' (line 5) waits to join task 'main' (line 9), which waits to join task 'task 1'
+rc=0

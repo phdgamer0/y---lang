@@ -1,0 +1,9 @@
+~ pending: phase 2. recv(timeout: s) raises TimeoutError; the virtual clock makes this instant under --deterministic.
+~ flags: --deterministic=0
+define function main(): {
+   let c = Channel[int](1)
+   try: { c.recv(timeout: 1.5) } catch TimeoutError as e do: { println(e.message) }
+   let t = spawn<<@c>>: { sleep(0.5) c.send(7) }
+   println(c.recv(timeout: 2.0))
+   t.join()
+}

@@ -19,7 +19,7 @@ book="$(cd "$(git rev-parse --git-common-dir)/../.." && pwd)/ylang-book-work"
 changed=$( { git diff --name-only "$base"...HEAD; git diff --name-only HEAD; git ls-files --others --exclude-standard; } | sort -u)
 [ -n "$changed" ] || { echo "nothing changed since $base"; exit 0; }
 
-vm=0 old=0 checker=0 native=0 strict_tests=0
+vm=0 old=0 checker=0 native=0 strict_tests=0 conc=0
 while IFS= read -r f; do
 	case "$f" in
 	src/strict_rt.cpp | include/ylang/strict_rt.hpp | src/transpiler/strict_emit.cpp | include/ylang/strict_emit.hpp) native=1 ;;
@@ -28,6 +28,7 @@ while IFS= read -r f; do
 	tests/transpile/bench/*) ;; # benchmark programs: scripts/strict_bench.py measures them, no check reads them
 	include/ylang/transpiler_runtime.hpp | src/transpiler/* | include/ylang/transpiler.hpp | tests/transpile/*) old=1 ;;
 	src/* | include/* | CMakeLists.txt) vm=1 ;; # the VM, compiler, parser, objects, stdlib: everything runs on them
+	tests/concurrency/*) conc=1 ;; # pending spec programs and their runner
 	tests/*.ymm | tests/*.expected | tests/run.sh) vm=1 ;;
 	docs/* | book/* | report.md | *.md | strict_examples/* | scripts/*) ;; # no program output can change
 	*) vm=1 ;; # unknown: be safe
@@ -36,6 +37,7 @@ done <<< "$changed"
 
 checks=()
 [ $vm = 1 ] && checks+=("bash tests/run.sh $ymm")
+[ $vm = 1 ] || [ $conc = 1 ] && checks+=("bash tests/concurrency/run.sh $ymm")
 # tests/run.sh runs tests/transpile and tests/strict itself: never both at once (they would share build paths)
 [ $vm = 0 ] && [ $old = 1 ] && checks+=("bash tests/transpile/run.sh $ymm")
 [ $vm = 0 ] && { [ $old = 1 ] || [ $checker = 1 ] || [ $native = 1 ] || [ $strict_tests = 1 ]; } && checks+=("bash tests/strict/run.sh $ymm")

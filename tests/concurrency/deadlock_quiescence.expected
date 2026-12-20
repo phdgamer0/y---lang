@@ -1,0 +1,2 @@
+all tasks are blocked and no timer, I/O or thread can wake them: main (line 4) in Channel.recv
+rc=0

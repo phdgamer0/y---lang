@@ -1,0 +1,8 @@
+~ pending: phase 2. design 10.1: a task cannot return a reference to its own local.
+define function main(): {
+   let t = spawn<<>>: {
+      let y = 100
+      return @y
+   }
+   try: { t.join() } catch TransferError as e do: { println(e.message) }
+}

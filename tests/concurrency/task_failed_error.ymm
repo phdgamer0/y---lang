@@ -1,0 +1,14 @@
+~ pending: phase 2. design 12.6: an error whose fields cannot cross (they hold an @ closure) reaches the joiner as TaskFailedError (text provisional).
+define class MyErr: inherits Error: {
+   #public:
+      define function __construct__(f): { let self.f = f }
+   #protected:
+   #private:
+}
+define function main(): {
+   let t = spawn<<>>: {
+      let n = 1
+      throw MyErr(define lambda function<<@n>>(): { return n })
+   }
+   try: { t.join() } catch TaskFailedError as e do: { println(e.message) }
+}

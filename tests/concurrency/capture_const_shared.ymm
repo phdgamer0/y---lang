@@ -1,0 +1,10 @@
+~ pending: phase 2. `@const x` shares a frozen (let const) value: no copy, read only, writes raise ConstError in the task.
+define function main(): {
+   let const config = [1, 2, 3]
+   let t = spawn<<@const config>>: {
+      try: { config.append(4) } catch ConstError as e do: { println("task:", e.message) }
+      return config[1]
+   }
+   println(t.join())
+   println(config)
+}

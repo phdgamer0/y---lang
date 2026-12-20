@@ -1,0 +1,8 @@
+~ pending: phase 2. under --deterministic a virtual clock advances only when every task is blocked: sleeps cost no real time and wake in deadline order.
+~ flags: --deterministic=0
+define function nap(name: str, s: float): { sleep(s) println(name) }
+define function main(): {
+   let a = spawn nap("slow", 3600.0)
+   let b = spawn nap("fast", 1.0)
+   println("start")
+}

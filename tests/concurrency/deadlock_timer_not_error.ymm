@@ -1,0 +1,8 @@
+~ pending: phase 2. a pending sleep is an external waker: blocking on a channel while a timer exists is NOT a deadlock.
+~ flags: --deterministic=0
+define function main(): {
+   let a = Channel[int](1)
+   let t = spawn<<@a>>: { sleep(1.0) a.send(42) }
+   println(a.recv())
+   t.join()
+}

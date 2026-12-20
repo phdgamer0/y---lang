@@ -1,0 +1,11 @@
+~ pending: phase 2. tasks not joined are joined when their scope ends (the handle is destroyed); FIFO start order at one worker.
+define function child(name: str): { println("child", name) }
+define function work(): {
+   let a = spawn child("a")
+   let b = spawn child("b")
+   println("work body done")
+}
+define function main(): {
+   work()
+   println("after work")
+}
